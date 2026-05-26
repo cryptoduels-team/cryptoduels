@@ -6,7 +6,8 @@
  * (`--pk-env`), player RON balance pre-flight, and rollback on failure.
  */
 
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 // Relative path (not the `@cryptoduels/shared` alias) — `scripts/` is not a
 // pnpm workspace member so the alias does not resolve here. Verified empirically.
@@ -115,14 +116,16 @@ async function rollbackOnFailure(): Promise<void> {
 }
 
 /** Probe wallet-bridge with POST eth_chainId — distinguishes broken from ECONNREFUSED. */
-async function probeBridge(port: number): Promise<void> {
+async function probeBridge(port: number, authToken: string): Promise<void> {
   const deadline = Date.now() + 30_000;
   let lastError: unknown = null;
   while (Date.now() < deadline) {
     try {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (authToken) headers['authorization'] = `Bearer ${authToken}`;
       const res = await fetch(`http://localhost:${port}/rpc`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers,
         body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_chainId', id: 1 }),
       });
       if (res.ok) {
@@ -296,6 +299,15 @@ export default async function globalSetupSaigon(): Promise<void> {
       ENV_TMP_PATH,
     );
 
+    // Generate a fresh 32-byte hex auth token for this test run. The token is
+    // passed to the wallet-bridge processes via --auth-token CLI arg AND
+    // BRIDGE_AUTH_TOKEN env var (defense-in-depth — both paths are accepted).
+    // Appended to the env file so test workers (which read process.env) see it.
+    const authToken = randomBytes(32).toString('hex');
+    process.env.BRIDGE_AUTH_TOKEN = authToken;
+    appendFileSync(ENV_OUT_PATH, `\nBRIDGE_AUTH_TOKEN=${authToken}\n`, 'utf8');
+    console.log('[globalSetup.saigon] bridge auth token generated and written to env file');
+
     // 5. Spawn 2 wallet bridges with --pk-env (no key in argv). Use shell:true
     // on Windows so the pnpm exec wrapper resolves correctly; non-windows uses
     // direct spawn.
@@ -325,14 +337,20 @@ export default async function globalSetupSaigon(): Promise<void> {
           rpcUrl,
           '--chain-id',
           String(SAIGON_CHAIN_ID),
+          '--auth-token',
+          authToken,
         ],
-        { cwd: REPO_ROOT },
+        {
+          cwd: REPO_ROOT,
+          // Pass via env as well (defense-in-depth: bridge accepts both paths).
+          env: { ...process.env, BRIDGE_AUTH_TOKEN: authToken },
+        },
       );
     };
     spawnBridge(BRIDGE_PORT_A, 'PRIVATE_KEY_PLAYER_A', 'wallet-bridge-A');
     spawnBridge(BRIDGE_PORT_B, 'PRIVATE_KEY_PLAYER_B', 'wallet-bridge-B');
-    await probeBridge(BRIDGE_PORT_A); // POST handshake — see probeBridge docs
-    await probeBridge(BRIDGE_PORT_B);
+    await probeBridge(BRIDGE_PORT_A, authToken); // POST handshake — see probeBridge docs
+    await probeBridge(BRIDGE_PORT_B, authToken);
 
     // 6. Spawn worker. --env-file for non-secret config; OPERATOR_PRIVATE_KEY
     // injected via `env:` (memory-only, never persisted). /healthz signals ready.

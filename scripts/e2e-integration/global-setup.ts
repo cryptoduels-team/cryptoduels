@@ -17,7 +17,8 @@
  * On any failure, attempts cleanup and rethrows.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import {
   killGracefully,
@@ -40,14 +41,16 @@ const PLAYER_A_PK =
 const PLAYER_B_PK =
   '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
 
-async function probeBridge(port: number): Promise<void> {
+async function probeBridge(port: number, authToken: string): Promise<void> {
   const deadline = Date.now() + 30_000;
   let lastError: unknown = null;
   while (Date.now() < deadline) {
     try {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (authToken) headers['authorization'] = `Bearer ${authToken}`;
       const res = await fetch(`http://localhost:${port}/rpc`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers,
         body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_chainId', id: 1 }),
       });
       if (res.ok) return;
@@ -101,6 +104,16 @@ export default async function globalSetup(): Promise<void> {
     process.env[key] = value;
   }
 
+  // Generate a fresh 32-byte hex auth token for this test run. The token is
+  // passed to the wallet-bridge processes via --auth-token CLI arg AND
+  // BRIDGE_AUTH_TOKEN env var (defense-in-depth — both paths are accepted).
+  // The env file is also updated so test workers (which read process.env)
+  // and any other consumer can retrieve it.
+  const authToken = randomBytes(32).toString('hex');
+  process.env.BRIDGE_AUTH_TOKEN = authToken;
+  appendFileSync(envPath, `\nBRIDGE_AUTH_TOKEN=${authToken}\n`, 'utf8');
+  console.log('[globalSetup] bridge auth token generated and written to env file');
+
   // PID file was initialized by prepare-stack (which clearPidFile'd it
   // before spawning hardhat-node). We append more children below.
 
@@ -152,10 +165,17 @@ export default async function globalSetup(): Promise<void> {
           port,
           '--pk',
           pk,
+          '--auth-token',
+          authToken,
         ],
         {
           cwd: REPO_ROOT,
-          env: { ...process.env, WALLET_BRIDGE_LOG_FILE: logFile ?? '' },
+          // Pass via env as well (defense-in-depth: bridge accepts both paths).
+          env: {
+            ...process.env,
+            WALLET_BRIDGE_LOG_FILE: logFile ?? '',
+            BRIDGE_AUTH_TOKEN: authToken,
+          },
         },
       );
     };
@@ -165,9 +185,9 @@ export default async function globalSetup(): Promise<void> {
     // Wait for bridges to actually be listening, not just spawned.
     // POST eth_chainId — distinguishes "server up" (200) from timeout
     // (throws). A swallowed catch would silently let setup continue with
-    // a dead bridge.
-    await probeBridge(8901);
-    await probeBridge(8902);
+    // a dead bridge. Auth token passed so the probe sends Authorization header.
+    await probeBridge(8901, authToken);
+    await probeBridge(8902, authToken);
 
     // 4. Spawn worker — env file is in place (prepare-stack wrote it), worker
     // reads it via tsx --env-file. Done here (NOT in webServer) because:

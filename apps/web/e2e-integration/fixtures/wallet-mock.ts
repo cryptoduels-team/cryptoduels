@@ -50,11 +50,15 @@ export const PLAYER_B: TestPlayer = {
  * Bridge handler: scripts/e2e-integration/wallet-bridge.ts:231-241.
  */
 export async function resetBridgeApproval(bridgePort: number): Promise<void> {
+  const authToken = process.env.BRIDGE_AUTH_TOKEN ?? '';
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (authToken) headers['authorization'] = `Bearer ${authToken}`;
+
   let res: Response;
   try {
     res = await fetch(`http://localhost:${bridgePort}/rpc`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: 1,
@@ -84,8 +88,13 @@ export async function injectWallet(
   player: TestPlayer,
   bridgePort: number,
 ): Promise<void> {
+  // Read auth token at Node side (serialization time) — browser sandboxes
+  // cannot access process.env at runtime. Empty string preserves fail-open
+  // behavior: no Authorization header is sent when no token is configured.
+  const authToken = process.env.BRIDGE_AUTH_TOKEN ?? '';
+
   await context.addInitScript(
-    ({ address, port, label }) => {
+    ({ address, port, label, token }) => {
       // Listener registry — wagmi calls `on('accountsChanged', ...)` etc.
       // No proactive emits: wagmi v2 settles state via request/response.
       const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
@@ -94,9 +103,11 @@ export async function injectWallet(
         isCryptoDuelsTest: true,
         chainId: '0x7a69',
         request: async ({ method, params }: { method: string; params?: unknown[] }) => {
+          const headers: Record<string, string> = { 'content-type': 'application/json' };
+          if (token) headers['authorization'] = `Bearer ${token}`;
           const res = await fetch(`http://localhost:${port}/rpc`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers,
             body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: params ?? [] }),
           });
           const raw: unknown = await res.json();
@@ -120,7 +131,7 @@ export async function injectWallet(
       Object.defineProperty(window, 'ethereum', { value: provider, writable: false });
       Object.defineProperty(provider, 'cryptoDuelsLabel', { value: label, writable: false });
     },
-    { address: player.address, port: bridgePort, label: player.label },
+    { address: player.address, port: bridgePort, label: player.label, token: authToken },
   );
 }
 

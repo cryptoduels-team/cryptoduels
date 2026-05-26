@@ -87,17 +87,24 @@ async function injectSaigonWallet(
   player: SaigonUIPlayer,
   bridgePort: number,
 ): Promise<void> {
+  // Read auth token at Node side (serialization time) — browser sandboxes
+  // cannot access process.env at runtime. Empty string preserves fail-open
+  // behavior: no Authorization header is sent when no token is configured.
+  const authToken = process.env.BRIDGE_AUTH_TOKEN ?? '';
+
   await context.addInitScript(
-    ({ address, port, label, chainIdHex }) => {
+    ({ address, port, label, chainIdHex, token }) => {
       const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
       const provider = {
         isMetaMask: false,
         isCryptoDuelsTest: true,
         chainId: chainIdHex,
         request: async ({ method, params }: { method: string; params?: unknown[] }) => {
+          const headers: Record<string, string> = { 'content-type': 'application/json' };
+          if (token) headers['authorization'] = `Bearer ${token}`;
           const res = await fetch(`http://localhost:${port}/rpc`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers,
             body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: params ?? [] }),
           });
           const json = (await res.json()) as { result?: unknown; error?: { message: string } };
@@ -123,6 +130,7 @@ async function injectSaigonWallet(
       port: bridgePort,
       label: player.label,
       chainIdHex: SAIGON_CHAIN_ID_HEX,
+      token: authToken,
     },
   );
 }
