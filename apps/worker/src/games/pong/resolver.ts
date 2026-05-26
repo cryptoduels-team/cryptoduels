@@ -2,7 +2,6 @@
 
 import { setTimeout as sleep } from 'node:timers/promises';
 import { getAddress, keccak256, toBytes, BaseError, ContractFunctionRevertedError } from 'viem';
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 import type { PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
 import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
@@ -80,7 +79,7 @@ export class PongResolver {
   }
 
   // @security Funds path. Guards: (1) idempotency — skip if duelState.status !== ACTIVE;
-  // (2) sudden-death tiebreak — deterministic mulberry32(seed), logged with roll+winner;
+  // (2) sudden-death tiebreak — crypto.getRandomValues at resolve time, logged with randomByte+winner;
   // (3) terminal reverts — NotSkillGame/DuelNotActive stop retries immediately;
   // (4) exhaustion — FATAL log with p1/p2/replayHash for manual recovery;
   // (5) abort — stop() cancels in-flight retries cleanly.
@@ -102,15 +101,14 @@ export class PongResolver {
 
     let resolvedWinner = result.winner;
     if (result.reason === 'sudden_death' && result.winner === null) {
-      const rng = mulberry32(result.seed);
-      const roll = rng();
-      const winnerIndex: 1 | 2 = roll < 0.5 ? 1 : 2;
+      const randomBytes = new Uint8Array(1);
+      crypto.getRandomValues(randomBytes);
+      const winnerIndex: 1 | 2 = randomBytes[0]! % 2 === 0 ? 1 : 2;
       resolvedWinner = winnerIndex === 1 ? result.p1Address : result.p2Address;
       logger.info('pong:sudden_death_winner', {
         action: 'pong_sudden_death',
         duelId: duelIdStr,
-        seed: result.seed,
-        roll,
+        randomByte: randomBytes[0],
         winnerIndex,
         winner: resolvedWinner,
       });

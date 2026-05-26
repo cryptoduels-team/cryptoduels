@@ -78,14 +78,13 @@ describe('ChessGameManager · property-based invariants', () => {
           // Sanity: el juego está activo antes del intento (rules out vacuous pass).
           expect(manager.getGameSnapshot(1n)?.status).toBe('active');
 
-          // Invariant 1: cualquier badMove lanza error — dos formatos válidos:
+          // Invariant 1: cualquier badMove lanza error — tres formatos válidos:
           //   - `chess:invalid_move_format:{uci}` cuando UCI parser rechaza (length/regex).
-          //   - `Invalid move: {...}` cuando chess.js@1.x lanza nativo en move ilegal.
-          // Ambos garantizan que el SUT NO acepta UCIs no legales (anti-cheat #1).
-          // Gap conocido (CHESS-CONSTITUTION §13): el guard `if (!result)` con la string
-          // `chess:illegal_move:` es código muerto bajo chess.js@1.x — fuera de scope P4.1.
+          //   - `chess:illegal_move:{uci}` cuando pre-validation via chess.moves() rechaza.
+          //   - `Invalid move: {...}` cuando chess.js@1.x lanza nativo (fallback path).
+          // Todos garantizan que el SUT NO acepta UCIs no legales (anti-cheat #1).
           expect(() => manager.applyMove(1n, WHITE, badMove)).toThrow(
-            /chess:invalid_move_format:|Invalid move/,
+            /chess:invalid_move_format:|chess:illegal_move:|Invalid move/,
           );
 
           // Invariant 2: rechazo NO muta el estado — el juego sigue activo, sin endGame.

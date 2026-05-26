@@ -205,7 +205,7 @@ describe('PongResolver — sudden death', () => {
     vi.clearAllMocks();
   });
 
-  it('T17-14: sudden_death + winner=null → uses mulberry32(seed) to pick winner, calls resolveSkillDuel', async () => {
+  it('T17-14: sudden_death + winner=null → uses crypto.getRandomValues to pick winner, calls resolveSkillDuel', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
     const resolver = new PongResolver(
@@ -223,7 +223,11 @@ describe('PongResolver — sudden death', () => {
     expect([1, 2]).toContain(callArgs![1]);
   });
 
-  it('T17-15: sudden_death deterministic — same seed → same winner across runs', async () => {
+  it('T17-15: sudden_death non-deterministic — same seed does NOT guarantee same winner (crypto.getRandomValues drives the pick)', async () => {
+    // Inject alternating bytes: first run → p1, second run → p2, third run → p1.
+    // This proves the seed is irrelevant and only the injected random byte matters.
+    const bytes = [0x00, 0xff, 0x00]; // 0x00 → p1, 0xff → p2, 0x00 → p1
+    const expectedIndices: (1 | 2)[] = [1, 2, 1];
     const winnerIndices: (1 | 2)[] = [];
 
     for (let i = 0; i < 3; i++) {
@@ -234,16 +238,24 @@ describe('PongResolver — sudden death', () => {
         state as unknown as import('../../duels/state.js').DuelStateManager,
       );
 
+      const spy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
+        if (arr instanceof Uint8Array || arr instanceof Uint32Array) {
+          (arr as Uint8Array | Uint32Array).fill(0);
+          (arr as Uint8Array)[0] = bytes[i]!;
+        }
+        return arr;
+      });
+
       await resolver.resolve(
         makeResult({ winner: null, reason: 'sudden_death', timeRemainingMs: 0, seed: SEED }),
       );
 
+      spy.mockRestore();
       const callArgs = creator.resolveSkillDuel.mock.calls[0];
       winnerIndices.push(callArgs![1] as 1 | 2);
     }
 
-    expect(winnerIndices[0]).toBe(winnerIndices[1]);
-    expect(winnerIndices[1]).toBe(winnerIndices[2]);
+    expect(winnerIndices).toEqual(expectedIndices);
   });
 
   it('T17-16: sudden_death emits audit log pong:sudden_death_winner', async () => {
