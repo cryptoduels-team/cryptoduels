@@ -260,10 +260,20 @@ export class DuelReaper {
           duelId: duelIdStr,
           txHash: result.txHash,
         });
-        await this.publicClient.waitForTransactionReceipt({
+        const receipt = await this.publicClient.waitForTransactionReceipt({
           hash: result.txHash as `0x${string}`,
           timeout: 30_000,
         });
+
+        if (receipt.status !== 'success') {
+          logger.error('reaper:emergency_cancel_reverted', {
+            action: 'duel:reaper_reverted',
+            duelId: duelIdStr,
+            txHash: result.txHash,
+            blockNumber: receipt.blockNumber.toString(),
+          });
+          return false;
+        }
 
         // NOW safe to update in-memory state
         await this.reapDuel(duel, duelIdStr, 'emergency');

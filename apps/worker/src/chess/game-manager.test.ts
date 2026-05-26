@@ -117,8 +117,8 @@ describe('ChessGameManager', () => {
 
     it('throws on illegal move', () => {
       // e2e5 is not a legal pawn move from starting position
-      // chess.js v1.x throws "Invalid move" directly before code reaches chess:illegal_move
-      expect(() => manager.applyMove(1n, PLAYER_A, 'e2e5')).toThrow('Invalid move');
+      // Pre-validation via chess.moves({verbose:true}) detects illegality before clock deduction
+      expect(() => manager.applyMove(1n, PLAYER_A, 'e2e5')).toThrow('chess:illegal_move:e2e5');
     });
 
     it('throws on invalid UCI format', () => {

@@ -19,7 +19,6 @@ import {
   FIXED_DT_NS,
   GRACE_PERIOD_MS,
 } from '@cryptoduels/shared/src/games/pong/constants.js';
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 
@@ -244,7 +243,16 @@ describe('Pong integration — manager → loop → resolver → DuelCreator', (
     expect(driftMs).toBeLessThanOrEqual(100);
   });
 
-  it('IT.5 — sudden_death tiebreak: resolver uses mulberry32(seed) deterministically', async () => {
+  it('IT.5 — sudden_death tiebreak: resolver uses crypto.getRandomValues (not seed)', async () => {
+    // Inject a controlled byte so the winner is deterministic for this test run.
+    const spy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
+      if (arr instanceof Uint8Array || arr instanceof Uint32Array) {
+        (arr as Uint8Array | Uint32Array).fill(0);
+        (arr as Uint8Array)[0] = 0x00; // even byte → winnerIndex 1
+      }
+      return arr;
+    });
+
     h.startGame();
     const game = h.manager.getGameByPlayer(PLAYER_A);
     if (!game) throw new Error('test setup: game not created');
@@ -252,10 +260,12 @@ describe('Pong integration — manager → loop → resolver → DuelCreator', (
     h.manager.endGame(game, null, 'sudden_death');
     await flushResolver();
 
-    const expectedWinnerIndex = mulberry32(SEED)() < 0.5 ? 1 : 2;
+    spy.mockRestore();
+
     const resolveFn = vi.mocked(h.duelCreator.resolveSkillDuel);
     expect(resolveFn).toHaveBeenCalledTimes(1);
-    expect(resolveFn.mock.calls[0]?.[1]).toBe(expectedWinnerIndex);
+    // 0x00 % 2 === 0 → winnerIndex 1
+    expect(resolveFn.mock.calls[0]?.[1]).toBe(1);
   });
 
   it('IT.6 — winner=null + reason=draw routes to resolveSkillDuelDraw', async () => {

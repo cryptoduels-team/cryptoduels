@@ -100,7 +100,21 @@ export class ChessGameManager {
       throw new Error('chess:not_your_turn');
     }
 
-    // Deduct elapsed time from the moving player's clock
+    // Step 1: Parse UCI move BEFORE touching the clock (e.g., "e2e4" → { from: "e2", to: "e4" })
+    const parsed = this.parseUciMove(moveStr);
+    if (!parsed) {
+      throw new Error(`chess:invalid_move_format:${moveStr}`);
+    }
+
+    // Step 2: Check legality without mutating board state — find matching lan entry
+    const legalMoves = state.chess.moves({ verbose: true });
+    const parsedLan = parsed.from + parsed.to + (parsed.promotion ?? '');
+    const isLegal = legalMoves.some((m) => m.lan === parsedLan);
+    if (!isLegal) {
+      throw new Error(`chess:illegal_move:${moveStr}`);
+    }
+
+    // Step 3: Deduct elapsed time from the moving player's clock
     const now = Date.now();
     const elapsed = now - state.lastMoveTimestamp;
 
@@ -120,13 +134,7 @@ export class ChessGameManager {
       }
     }
 
-    // Parse UCI move (e.g., "e2e4" → { from: "e2", to: "e4" })
-    const parsed = this.parseUciMove(moveStr);
-    if (!parsed) {
-      throw new Error(`chess:invalid_move_format:${moveStr}`);
-    }
-
-    // Validate and apply via chess.js
+    // Step 4: Apply via chess.js — move is guaranteed legal at this point
     const result = state.chess.move(parsed);
     if (!result) {
       throw new Error(`chess:illegal_move:${moveStr}`);
