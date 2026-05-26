@@ -160,9 +160,13 @@ async function main(): Promise<void> {
       chessBotDelayMaxMs: config.chessBotDelayMaxMs,
     },
     (duelId, move) => {
-      // Bot moves bypass the WS command handler — broadcast chess:move_made
+      // Bot moves bypass the WS command handler — broadcast chess:move_made.
+      // Same status guard as chess-move.ts: if the bot's own clock expired
+      // during applyMove, endGameWin sets status to 'resolving' and returns
+      // state without applying the move — broadcasting would send a never-
+      // applied move to the players (closes deepsec adversarial finding).
       const snapshot = chessManager.getGameSnapshot(duelId);
-      if (!snapshot) return;
+      if (!snapshot || snapshot.status !== 'active') return;
       sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {
         type: 'chess:move_made',
         payload: {

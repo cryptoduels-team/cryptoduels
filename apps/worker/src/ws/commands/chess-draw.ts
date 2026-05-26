@@ -21,7 +21,13 @@ export function handleChessDrawOffer(
     return;
   }
 
-  const duelId = BigInt(payload.duelId);
+  let duelId: bigint;
+  try {
+    duelId = BigInt(payload.duelId);
+  } catch {
+    sendError(ws, 'CHESS_GAME_NOT_FOUND');
+    return;
+  }
 
   try {
     deps.chessManager.handleDrawOffer(duelId, ws.address);
@@ -42,7 +48,7 @@ export function handleChessDrawOffer(
 
   // Game may have ended if opponent already offered (auto-accept by manager)
   const snapshot = deps.chessManager.getGameSnapshot(duelId);
-  if (!snapshot) return; // Game ended (draw accepted via double-offer)
+  if (!snapshot || snapshot.status !== 'active') return; // Game ended or resolving (draw accepted via double-offer)
 
   // Notify opponent about the draw offer
   const opponent =
@@ -75,7 +81,13 @@ export function handleChessDrawAccept(
     return;
   }
 
-  const duelId = BigInt(payload.duelId);
+  let duelId: bigint;
+  try {
+    duelId = BigInt(payload.duelId);
+  } catch {
+    sendError(ws, 'CHESS_GAME_NOT_FOUND');
+    return;
+  }
 
   try {
     deps.chessManager.handleDrawAccept(duelId, ws.address);
