@@ -20,7 +20,13 @@ export function handleChessResign(
     return;
   }
 
-  const duelId = BigInt(payload.duelId);
+  let duelId: bigint;
+  try {
+    duelId = BigInt(payload.duelId);
+  } catch {
+    sendError(ws, 'CHESS_GAME_NOT_FOUND');
+    return;
+  }
 
   try {
     deps.chessManager.handleResign(duelId, ws.address);

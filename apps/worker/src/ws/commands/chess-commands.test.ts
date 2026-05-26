@@ -54,6 +54,7 @@ function makeSnapshot(overrides?: Record<string, unknown>) {
     whiteTimeMs: 300_000,
     blackTimeMs: 300_000,
     isBot: false,
+    status: 'active' as const,
     ...overrides,
   };
 }

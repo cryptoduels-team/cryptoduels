@@ -21,7 +21,13 @@ export function handleChessMove(
     return;
   }
 
-  const duelId = BigInt(payload.duelId);
+  let duelId: bigint;
+  try {
+    duelId = BigInt(payload.duelId);
+  } catch {
+    sendError(ws, 'CHESS_GAME_NOT_FOUND');
+    return;
+  }
 
   let _state: ReturnType<typeof deps.chessManager.applyMove> | undefined;
   try {
@@ -52,7 +58,7 @@ export function handleChessMove(
 
   // Get read-only snapshot for broadcasting (no further mutation needed)
   const snapshot = deps.chessManager.getGameSnapshot(duelId);
-  if (!snapshot) return; // Game ended during applyMove (timeout/checkmate)
+  if (!snapshot || snapshot.status !== 'active') return; // Game ended during applyMove (timeout/checkmate) or resolving
 
   // Broadcast chess:move_made to both players
   deps.sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {
