@@ -17,6 +17,15 @@ import { CLOSE_CODES } from './close-codes.js';
 import { type HandlerDeps, handleAuthMessage, handleMessage } from './handlers.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
+/**
+ * When behind a reverse proxy (Railway, Render, Fly, Vercel),
+ * `request.socket.remoteAddress` returns the proxy IP — this cap then applies
+ * to the *proxy*, not the real client. Set `TRUST_PROXY=true` and implement an
+ * X-Forwarded-For parser before relying on this limit in production.
+ * The WsServer constructor emits a structured WARN (ws:ip_cap_per_proxy_warning)
+ * when deployment env vars are detected and `config.trustProxy` is false.
+ * Future: gate on `config.trustProxy` and parse X-Forwarded-For for real per-IP limit.
+ */
 const MAX_CONNECTIONS_PER_IP = 3;
 const AUTH_TIMEOUT_MS = 45_000; // 45 seconds — wallet signing popup can be slow
 
@@ -41,6 +50,33 @@ export class WsServer {
 
     this.setupUpgradeHandler();
     this.setupConnectionHandler();
+
+    // Startup check: warn when the IP cap is likely ineffective because the
+    // server is running behind a proxy but TRUST_PROXY is not set.
+    if (!this.deps.config.trustProxy) {
+      // Non-exhaustive list — extend when targeting additional platforms.
+      // Covers: Railway, Render, Fly.io, Vercel, AWS Lambda/ECS, GCP Cloud Run,
+      // Azure App Service, Heroku, DigitalOcean App Platform.
+      const deploymentMarkers = [
+        'RAILWAY_DEPLOYMENT_ID',
+        'RAILWAY_SERVICE_ID',
+        'RENDER',
+        'FLY_APP_NAME',
+        'VERCEL',
+        'AWS_EXECUTION_ENV',
+        'LAMBDA_TASK_ROOT',
+        'K_SERVICE',
+        'WEBSITE_INSTANCE_ID',
+        'DYNO',
+        'DIGITALOCEAN_APP_ID',
+      ].filter((key) => process.env[key]);
+      if (deploymentMarkers.length > 0) {
+        logger.warn('ws:ip_cap_per_proxy_warning', {
+          detectedDeploymentMarkers: deploymentMarkers,
+          hint: 'Set TRUST_PROXY=true and implement X-Forwarded-For parser before production traffic.',
+        });
+      }
+    }
   }
 
   /** Handle HTTP upgrade to WebSocket */
