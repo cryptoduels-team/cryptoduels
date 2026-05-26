@@ -31,6 +31,7 @@ export default defineConfig({
     : [['list'], ['html', { open: 'on-failure' }]],
 
   globalSetup: require.resolve('../../scripts/e2e-integration/global-setup.saigon.ts'),
+  globalTeardown: require.resolve('../../scripts/e2e-integration/global-teardown.ts'),
 
   use: {
     baseURL: 'http://localhost:3000',
