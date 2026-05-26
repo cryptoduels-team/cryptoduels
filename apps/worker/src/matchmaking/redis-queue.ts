@@ -82,16 +82,19 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     // Grace gameType is stored as `null` for instant; normalize both sides for comparison.
     const graceGameTypeForMatch = gameType ?? null;
 
-    // Check for grace period — restore original FIFO position if tier+gameType match
+    // Check for grace period — restore original FIFO position if tier+gameType match.
+    // The grace key is deleted ONLY on a successful match so a mismatch rejoin
+    // (different tier or gameType) preserves the key for the eventual correct rejoin.
     const graceRaw = await this.redis.get(GRACE_KEY(addr));
     if (graceRaw) {
-      await this.redis.del(GRACE_KEY(addr));
       const grace = parseGraceData(graceRaw, addr);
 
       if (grace && grace.tierId === tierId && grace.gameType === graceGameTypeForMatch) {
+        await this.redis.del(GRACE_KEY(addr));
         joinedAt = grace.joinedAt;
         logger.info('mm:grace_restored', { address: addr, tierId, gameType, joinedAt });
       } else if (grace) {
+        // Grace key is preserved — player may correct their rejoin tier/gameType.
         logger.info('mm:grace_ignored_different_queue', {
           address: addr,
           graceTier: grace.tierId,

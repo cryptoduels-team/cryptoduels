@@ -37,8 +37,12 @@ describe('RedisMatchmakingQueue — grace period', () => {
   beforeEach(async () => {
     vi.useFakeTimers();
     redis = new RedisMock() as unknown as Redis;
+    // flushdb clears both the native and Lua-eval data stores in ioredis-mock.
+    // queue.clear() (scan+del) only clears the native store; ioredis-mock's
+    // eval/evalsha shares a global in-process store across instances, so
+    // flushdb is required to prevent state leak from Lua-written keys.
+    await redis.flushdb();
     queue = new RedisMatchmakingQueue(redis);
-    await queue.clear();
   });
 
   afterEach(() => {
@@ -146,6 +150,91 @@ describe('RedisMatchmakingQueue — grace period', () => {
     expect(await queue.isInQueue(PLAYER_A)).toBe(false);
   });
 
+  // ── Finding C RED tests ────────────────────────────────────────────────
+  //
+  // Bug (redis-queue.ts:88): redis.del(GRACE_KEY(addr)) runs UNCONDITIONALLY
+  // before the tier+gameType match check at line 91. When a player disconnects
+  // from tier=1, then mistakenly joins tier=2, the grace key is permanently
+  // deleted even though it should be preserved for the eventual correct rejoin.
+  //
+  // CONFLICT NOTE: C2.5 below asserts `graceRaw).toBeNull()` after a mismatch
+  // — that reflects the current BUGGY behavior. When Finding C is fixed, C2.5
+  // must be updated to expect `toBeNull()` ONLY after the player's final
+  // mismatch join (or removed and replaced by the new test). The orchestrator
+  // must flip C2.5 as part of the fix PR.
+
+  // RED: current code deletes the grace key on mismatch; this test expects it
+  // to be preserved so a subsequent correct rejoin can still restore FIFO position.
+  it('C2.6 (RED): preserves grace key when player joins different tier than grace context', async () => {
+    const baseTime = 1000000;
+    vi.setSystemTime(baseTime);
+
+    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+
+    // Disconnect — grace key is created for TIER_1 + COIN_FLIP
+    await queue.removePlayer(PLAYER_A, true);
+
+    // Mismatched rejoin: player joins TIER_2 instead of their original TIER_1.
+    // The grace key should NOT be deleted because tier/gameType don't match.
+    vi.setSystemTime(baseTime + 5000);
+    await queue.addPlayer(PLAYER_A, TIER_2, DICE);
+
+    // RED: current code deletes the grace key unconditionally at line 88,
+    // so this assertion fails. After the fix, the grace key should still exist.
+    const graceRaw = await redis.get(`mm:grace:${PLAYER_A}`);
+    expect(graceRaw).not.toBeNull();
+  });
+
+  // RED (cascading from C2.6): when a player does a mismatch rejoin, the grace key
+  // is deleted by the bug. A subsequent CORRECT rejoin to the original tier cannot
+  // restore the FIFO position because the key is already gone.
+  //
+  // Scenario:
+  //   - PLAYER_A joins tier=1 at T=0 (PLAYER_B joins at T=1000)
+  //   - PLAYER_A disconnects (grace key for tier=1 saved)
+  //   - PLAYER_A mistakenly joins tier=2 at T=5000 (bug: grace key deleted here)
+  //   - PLAYER_A corrects and joins tier=1 at T=8000 (no grace key → new joinedAt)
+  //   - PLAYER_B now has a lower joinedAt and matches first (FIFO lost)
+  //
+  // After the fix: the mismatch at tier=2 does NOT delete the grace key, so
+  // the correct rejoin at tier=1 restores the original FIFO position.
+  it('C2.7 (RED): FIFO position is lost when correct rejoin follows a mismatch rejoin', async () => {
+    const baseTime = 1000000;
+    vi.setSystemTime(baseTime);
+
+    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    vi.setSystemTime(baseTime + 1000);
+    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+
+    // PLAYER_A disconnects — grace key saved for tier=1
+    await queue.removePlayer(PLAYER_A, true);
+
+    // PLAYER_A mistakenly joins tier=2 — bug deletes the grace key unconditionally
+    vi.setSystemTime(baseTime + 5000);
+    await queue.addPlayer(PLAYER_A, TIER_2, DICE);
+    // Remove from tier=2 (player realises the mistake)
+    await queue.removePlayer(PLAYER_A, false);
+
+    // PLAYER_A now correctly joins tier=1 — grace key is gone (bugged behavior)
+    vi.setSystemTime(baseTime + 8000);
+    const result = await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    expect(result.success).toBe(true);
+
+    // RED: because the grace key was deleted during the mismatch rejoin,
+    // PLAYER_A gets joinedAt=baseTime+8000 instead of baseTime.
+    // PLAYER_B (joinedAt=baseTime+1000) should then match FIRST — FIFO is broken.
+    //
+    // After the fix: the mismatch does NOT delete the grace key, the correct
+    // rejoin restores joinedAt=baseTime, and PLAYER_A matches first.
+    const match = await queue.tryMatch(TIER_1, COIN_FLIP);
+    expect(match).not.toBeNull();
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
+    //
+    // Desired post-fix behavior: PLAYER_A matches first (original FIFO preserved).
+    // Current buggy behavior: PLAYER_B matches first (PLAYER_A lost their position).
+    expect(match!.player1).toBe(PLAYER_A);
+  });
+
   it('C2.5: addPlayer with DIFFERENT tier/gameType during grace ignores grace', async () => {
     const baseTime = 1000000;
     vi.setSystemTime(baseTime);
@@ -160,9 +249,9 @@ describe('RedisMatchmakingQueue — grace period', () => {
     const result = await queue.addPlayer(PLAYER_A, TIER_2, DICE);
     expect(result.success).toBe(true);
 
-    // Grace key should be cleaned up
+    // Grace key is preserved on mismatch — available for a subsequent correct rejoin
     const graceRaw = await redis.get(`mm:grace:${PLAYER_A}`);
-    expect(graceRaw).toBeNull();
+    expect(graceRaw).not.toBeNull();
 
     // Player is in the new queue, not the old one
     expect(await queue.queueDepth(TIER_2, DICE)).toBe(1);
