@@ -277,11 +277,11 @@ check_rules_hardcoded() {
     hook_emit_deny "BLOCKED: Destructive rm -rf on root/home/cwd"
     return 0
   fi
-  if echo "$STRIPPED" | grep -qEi 'git\s+push\s+.*--force.*\s+(main|master)'; then
+  if echo "$STRIPPED" | grep -qEi 'git\s+push\s+.*--force.*(\s|:)(main|master)(\s|$)'; then
     hook_emit_deny "BLOCKED: Force push to main/master"
     return 0
   fi
-  if echo "$STRIPPED" | grep -qEi 'git\s+push\s+.*(main|master)'; then
+  if echo "$STRIPPED" | grep -qEi 'git\s+push\s+.*(\s|:)(main|master)(\s|$)'; then
     hook_emit_deny "$(printf 'BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch')"
     return 0
   fi

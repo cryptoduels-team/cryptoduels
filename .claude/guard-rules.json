@@ -34,14 +34,14 @@
       },
       {
         "id": "force-push-main",
-        "pattern": "git\\s+push\\s+.*--force.*\\s+(main|master)",
+        "pattern": "git\\s+push\\s+.*--force.*(\\s|:)(main|master)(\\s|$)",
         "category": "history-destruction",
         "reason": "Reescribe historial compartido en main/master",
         "alternative": "git push --force-with-lease origin feature-branch"
       },
       {
         "id": "force-push-main-reversed",
-        "pattern": "git\\s+push\\s+.*\\s+(main|master).*--force",
+        "pattern": "git\\s+push\\s+.*(\\s|:)(main|master)(\\s|$).*--force",
         "category": "history-destruction",
         "reason": "Reescribe historial compartido en main/master (orden invertido)",
         "alternative": "git push --force-with-lease origin feature-branch"
@@ -55,7 +55,7 @@
       },
       {
         "id": "direct-push-main",
-        "pattern": "git\\s+push\\s+.*(main|master)",
+        "pattern": "git\\s+push\\s+.*(\\s|:)(main|master)(\\s|$)",
         "category": "history-destruction",
         "reason": "Push directo a main — crear rama y PR con review",
         "alternative": "1. git checkout -b fix/nombre && git push -u origin fix/nombre  2. gh pr create  3. /enterprise-review (recomendado para cambios significativos)  4. gh pr merge --squash --delete-branch"
@@ -77,7 +77,7 @@
       },
       {
         "id": "git-rebase-interactive-main",
-        "pattern": "git\\s+rebase\\s+-i.*main",
+        "pattern": "git\\s+rebase\\s+-i.*(\\s|:)main(\\s|$)",
         "category": "history-destruction",
         "reason": "Rebase interactivo contra main reescribe historial publico",
         "alternative": "git rebase main (sin -i) o merge"
