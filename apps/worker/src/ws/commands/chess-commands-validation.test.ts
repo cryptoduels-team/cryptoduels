@@ -194,10 +194,9 @@ describe('deepsec UX — spurious draw_offered on auto-accept (finding #8)', () 
     handleChessDrawOffer(ws, { duelId: '42' }, deps);
 
     // MUST NOT notify the opponent with a draw offer for a resolved game
-    const notifyPlayerCalls = (deps.sessions.notifyPlayer as ReturnType<typeof vi.fn>).mock.calls;
-    const drawOfferedCall = notifyPlayerCalls.find(
-      ([, msg]: [unknown, { type?: string }]) => msg?.type === 'chess:draw_offered',
-    );
+    const notifyPlayerCalls = (deps.sessions.notifyPlayer as ReturnType<typeof vi.fn>).mock
+      .calls as unknown as ReadonlyArray<[unknown, { type?: string }]>;
+    const drawOfferedCall = notifyPlayerCalls.find(([, msg]) => msg?.type === 'chess:draw_offered');
     expect(drawOfferedCall).toBeUndefined();
 
     // No error should be sent either — this is a silent short-circuit
@@ -244,10 +243,9 @@ describe('deepsec UX — move_made broadcast on clock-timeout race (finding #10)
     handleChessMove(ws, { duelId: '42', move: MOVE, fen: FEN_START }, deps);
 
     // MUST NOT broadcast a move for a game that has already ended via timeout
-    const notifyPlayersCalls = (deps.sessions.notifyPlayers as ReturnType<typeof vi.fn>).mock.calls;
-    const moveMadeCall = notifyPlayersCalls.find(
-      ([, msg]: [unknown, { type?: string }]) => msg?.type === 'chess:move_made',
-    );
+    const notifyPlayersCalls = (deps.sessions.notifyPlayers as ReturnType<typeof vi.fn>).mock
+      .calls as unknown as ReadonlyArray<[unknown, { type?: string }]>;
+    const moveMadeCall = notifyPlayersCalls.find(([, msg]) => msg?.type === 'chess:move_made');
     expect(moveMadeCall).toBeUndefined();
 
     // No error either — silent short-circuit like game ended (null snapshot path)

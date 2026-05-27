@@ -16,6 +16,7 @@ import {
   getPendingOffersCount,
   hasPendingOffer,
   offerBotMatch,
+  type ConsentDeps,
 } from './bot-consent.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -35,17 +36,29 @@ const TIER = 1;
 const GAME: GameType = 0;
 const OFFER_TIMEOUT_MS = 10_000;
 
+/**
+ * Concrete shape so tests can read `.mock.calls` after dispatching — the
+ * underlying ConsentDeps fields are functions, vi.fn() produces a Mock that
+ * is structurally assignable to those signatures. Returning `ConsentDeps`
+ * directly would erase the `.mock` surface, so we widen by intersection.
+ */
+type ConsentDepsWithMocks = ConsentDeps & {
+  notifyPlayer: ReturnType<typeof vi.fn>;
+  onAccept: ReturnType<typeof vi.fn>;
+  removePlayer: ReturnType<typeof vi.fn>;
+};
+
 function makeDeps(overrides: Partial<{
   notifyPlayer: ReturnType<typeof vi.fn>;
   onAccept: ReturnType<typeof vi.fn>;
   removePlayer: ReturnType<typeof vi.fn>;
-}> = {}) {
+}> = {}): ConsentDepsWithMocks {
   return {
     notifyPlayer: overrides.notifyPlayer ?? vi.fn().mockReturnValue(true),
     onAccept: overrides.onAccept ?? vi.fn().mockResolvedValue(undefined),
     removePlayer: overrides.removePlayer ?? vi.fn().mockResolvedValue(true),
     timeoutMs: OFFER_TIMEOUT_MS,
-  };
+  } as ConsentDepsWithMocks;
 }
 
 // ── Setup ──────────────────────────────────────────────────────────────

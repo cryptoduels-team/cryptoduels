@@ -186,7 +186,7 @@ describe('logger', () => {
       const { logger } = await import('./logger.js');
 
       // Reject warn must have been emitted at module load
-      const rejectCalls = consoleWarn.mock.calls.filter((args) => {
+      const rejectCalls = consoleWarn.mock.calls.filter((args: unknown[]) => {
         const line = args[0];
         return typeof line === 'string' && line.includes('worker_log_file_rejected');
       });
@@ -205,7 +205,7 @@ describe('logger', () => {
       await import('./logger.js');
 
       // Probe-failed warn must have been emitted at module load
-      const probeCalls = consoleWarn.mock.calls.filter((args) => {
+      const probeCalls = consoleWarn.mock.calls.filter((args: unknown[]) => {
         const line = args[0];
         return typeof line === 'string' && line.includes('worker_log_file_probe_failed');
       });
@@ -217,7 +217,7 @@ describe('logger', () => {
       const { logger } = await import('./logger.js');
 
       // No rejection / probe-failure warn
-      const setupWarns = consoleWarn.mock.calls.filter((args) => {
+      const setupWarns = consoleWarn.mock.calls.filter((args: unknown[]) => {
         const line = args[0];
         return (
           typeof line === 'string' &&
