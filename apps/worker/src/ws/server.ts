@@ -102,11 +102,36 @@ export class WsServer {
       socket.removeAllListeners('error');
 
       this.wss.handleUpgrade(request, socket, head, (ws) => {
-        // Decrement IP count on close
-        ws.on('close', () => {
+        const aws = ws as AuthenticatedWebSocket;
+        const decrementSlot = (): void => {
           const count = this.connectionsByIp.get(ip) ?? 1;
           if (count <= 1) this.connectionsByIp.delete(ip);
           else this.connectionsByIp.set(ip, count - 1);
+        };
+        // Auth handler invokes this once on SIWE success — returns the slot
+        // to the pre-auth pool so users behind the same NAT aren't blocked
+        // by already-authenticated peers from their network.
+        aws.releaseIpCapSlot = () => {
+          if (aws.releaseIpCapSlot === undefined) return;
+          aws.releaseIpCapSlot = undefined;
+          decrementSlot();
+          logger.info('ws:ip_slot_released_postauth', {
+            ip,
+            address: aws.address,
+            count: this.connectionsByIp.get(ip) ?? 0,
+          });
+        };
+        // Decrement on close only when the slot is still held — auth-success
+        // path already released it, so a second decrement here would orphan
+        // the counter (drift toward negative).
+        ws.on('close', () => {
+          if (aws.releaseIpCapSlot === undefined) return;
+          aws.releaseIpCapSlot = undefined;
+          decrementSlot();
+          logger.info('ws:ip_slot_released_close', {
+            ip,
+            count: this.connectionsByIp.get(ip) ?? 0,
+          });
         });
 
         this.wss.emit('connection', ws, request);

@@ -19,4 +19,12 @@ export interface AuthenticatedWebSocket extends WebSocket {
   rateLimitViolations: number;
   /** The nonce sent to this client for SIWE verification */
   expectedNonce?: string;
+  /**
+   * Release the connections-by-IP slot held by this socket. Attached by the
+   * upgrade handler; invoked by `handleAuthMessage` the moment SIWE auth
+   * succeeds so the pre-auth DoS budget is returned to the pool. Idempotent —
+   * the handler clears the field after the first call, and the close handler
+   * skips its own decrement when this field is undefined.
+   */
+  releaseIpCapSlot?: () => void;
 }
