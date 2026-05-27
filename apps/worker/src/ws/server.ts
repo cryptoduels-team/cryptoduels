@@ -115,7 +115,11 @@ export class WsServer {
           if (aws.releaseIpCapSlot === undefined) return;
           aws.releaseIpCapSlot = undefined;
           decrementSlot();
-          logger.info('ws:ip_slot_released_postauth', { ip, address: aws.address });
+          logger.info('ws:ip_slot_released_postauth', {
+            ip,
+            address: aws.address,
+            count: this.connectionsByIp.get(ip) ?? 0,
+          });
         };
         // Decrement on close only when the slot is still held — auth-success
         // path already released it, so a second decrement here would orphan
@@ -124,6 +128,10 @@ export class WsServer {
           if (aws.releaseIpCapSlot === undefined) return;
           aws.releaseIpCapSlot = undefined;
           decrementSlot();
+          logger.info('ws:ip_slot_released_close', {
+            ip,
+            count: this.connectionsByIp.get(ip) ?? 0,
+          });
         });
 
         this.wss.emit('connection', ws, request);

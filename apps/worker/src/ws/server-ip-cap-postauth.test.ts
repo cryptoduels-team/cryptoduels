@@ -1,5 +1,5 @@
 /**
- * TDD RED tests — IP cap decrements post-SIWE-auth.
+ * IP cap decrements post-SIWE-auth.
  *
  * The pre-SIWE IP cap (`MAX_CONNECTIONS_PER_IP`) protects the upgrade path
  * against connection flooding by unauthenticated peers. Once a socket

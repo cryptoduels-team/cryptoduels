@@ -186,6 +186,53 @@ describe('handleAuthMessage', () => {
     expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A, ws);
     expect(ws.authenticated).toBe(true);
   });
+
+  // ── H.5d: per-IP cap release on successful auth ──────────────────────
+  //
+  // @security The pre-SIWE IP cap holds a slot per upgrade. handleAuthMessage
+  // MUST invoke `ws.releaseIpCapSlot` so users behind the same NAT aren't
+  // blocked by already-authenticated peers. Without this line the cap defends
+  // the upgrade path correctly but never returns slots — the NAT collision
+  // scenario from engram #2191 reappears silently.
+  it('H.5d: auth success → invokes ws.releaseIpCapSlot to free the pre-auth IP slot', async () => {
+    const releaseIpCapSlot = vi.fn();
+    ws.releaseIpCapSlot = releaseIpCapSlot;
+
+    await handleAuthMessage(ws, buf(VALID_AUTH_MSG), deps);
+
+    expect(releaseIpCapSlot).toHaveBeenCalledTimes(1);
+    // Release must precede session registration so the slot returns to the
+    // pool the moment the wallet is verified, not after downstream side
+    // effects run.
+    const sessionsRegister = deps.sessions.register as ReturnType<typeof vi.fn>;
+    expect(releaseIpCapSlot.mock.invocationCallOrder[0]).toBeLessThan(
+      sessionsRegister.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('H.5e: auth success tolerates a socket without releaseIpCapSlot (optional surface)', async () => {
+    // Sockets stamped before the upgrade-handler refactor — or test stubs
+    // that never attach the closure — must still authenticate cleanly.
+    ws.releaseIpCapSlot = undefined;
+
+    await expect(handleAuthMessage(ws, buf(VALID_AUTH_MSG), deps)).resolves.toBeUndefined();
+    expect(ws.authenticated).toBe(true);
+    expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A, ws);
+  });
+
+  it('H.5f: auth failure (siweVerifier rejects) does NOT invoke releaseIpCapSlot', async () => {
+    // The cap-decrement on auth failure must come from the close-handler
+    // path, not the release path — otherwise an attacker who keeps sending
+    // garbage SIWE payloads would chip away at the cap.
+    const releaseIpCapSlot = vi.fn();
+    ws.releaseIpCapSlot = releaseIpCapSlot;
+    (deps.siweVerifier.verify as ReturnType<typeof vi.fn>).mockResolvedValue({ success: false });
+
+    await handleAuthMessage(ws, buf(VALID_AUTH_MSG), deps);
+
+    expect(releaseIpCapSlot).not.toHaveBeenCalled();
+    expect(ws.close).toHaveBeenCalledWith(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
+  });
 });
 
 describe('handleMessage', () => {
