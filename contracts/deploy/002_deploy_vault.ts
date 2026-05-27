@@ -1,3 +1,5 @@
+import type { Artifact } from '@rocketh/core';
+import { getAddress } from 'viem';
 import { artifacts, deployScript } from '../rocketh/deploy.js';
 
 /** Known USDC addresses per chain ID. Lowercase to match on-chain canonical form. */
@@ -73,8 +75,21 @@ export default deployScript(
       'CryptoDuelsVault',
       {
         account: deployer,
-        artifact: artifacts.CryptoDuelsVault,
-        args: [vrfAddress],
+        // OpenZeppelin contracts-upgradeable emits `@custom:oz-upgrades-unsafe-allow`
+        // natspec on UUPS constructors, which Solidity compiles into
+        // `devdoc.methods.constructor` carrying that custom key. @rocketh/deploy
+        // 0.19.7 tightened `DevMethodDoc` to forbid custom keys, so the inferred
+        // artifact type no longer assigns. The runtime structure is unchanged
+        // and other artifacts without the natspec (e.g. GameResolver) deploy
+        // through `deploy(...)` with no cast — only the proxy path needs this.
+        artifact: artifacts.CryptoDuelsVault as Artifact<
+          typeof artifacts.CryptoDuelsVault.abi
+        >,
+        // `getAddress` runs an EIP-55 checksum and returns the branded
+        // `0x${string}` literal type viem 2.51 now requires for constructor args.
+        // The regex pre-check above still earns its keep — it fails fast on
+        // length/prefix issues before reaching this call.
+        args: [getAddress(vrfAddress)],
       },
       {
         proxyContract: 'UUPS',

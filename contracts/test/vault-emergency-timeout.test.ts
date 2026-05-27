@@ -211,12 +211,12 @@ describe('CryptoDuelsVault V4 — emergencyTimeoutBlocks configurable', () => {
     // The reinitializer is idempotent in value (only seeds if zero) — for fresh
     // deploys initialize() already sets emergencyTimeoutBlocks=300, so reinitializeV4
     // re-execution does not overwrite the existing value.
-    const tx1 = await base.vault.write.reinitializeV4([], { account: base.owner.account });
+    const tx1 = await base.vault.write.reinitializeV4({ account: base.owner.account });
     await base.publicClient.waitForTransactionReceipt({ hash: tx1 });
 
     // Second call MUST revert — _initialized is now 4, no further reinits allowed.
     await assert.rejects(
-      base.vault.write.reinitializeV4([], { account: base.owner.account }),
+      base.vault.write.reinitializeV4({ account: base.owner.account }),
       /InvalidInitialization|reverted/,
     );
 
@@ -233,7 +233,7 @@ describe('CryptoDuelsVault V4 — emergencyTimeoutBlocks configurable', () => {
   it('G.8: non-admin cannot call reinitializeV4', async () => {
     const base = await deployFixture();
     await assert.rejects(
-      base.vault.write.reinitializeV4([], { account: base.operator.account }),
+      base.vault.write.reinitializeV4({ account: base.operator.account }),
       /AccessControl|reverted/,
     );
   });
