@@ -41,7 +41,7 @@ describe('PongDisconnectBanner', () => {
     vi.clearAllMocks();
   });
 
-  it('PDB.1 — renders "Esperando oponente — 5s" when disconnect just started', () => {
+  it('PDB.1 — renders "Esperando oponente: 5s" when disconnect just started', () => {
     mockUseWsContext.mockReturnValue({
       pongOpponentDisconnect: makeDisconnect({ startedAtMs: BASE_MS }),
     } as ReturnType<typeof useWsContext>);
@@ -49,10 +49,10 @@ describe('PongDisconnectBanner', () => {
     render(<PongDisconnectBanner />);
 
     expect(screen.getByRole('status')).toBeInTheDocument();
-    expect(screen.getByText(/^Esperando oponente — 5s$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Esperando oponente: 5s$/)).toBeInTheDocument();
   });
 
-  it('PDB.2 — after 1000ms advance, renders "Esperando oponente — 4s"', () => {
+  it('PDB.2 — after 1000ms advance, renders "Esperando oponente: 4s"', () => {
     mockUseWsContext.mockReturnValue({
       pongOpponentDisconnect: makeDisconnect({ startedAtMs: BASE_MS }),
     } as ReturnType<typeof useWsContext>);
@@ -64,7 +64,7 @@ describe('PongDisconnectBanner', () => {
       vi.advanceTimersByTime(250);
     });
 
-    expect(screen.getByText(/^Esperando oponente — 4s$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Esperando oponente: 4s$/)).toBeInTheDocument();
   });
 
   it('PDB.3 — pongOpponentDisconnect === null → component returns null', () => {
@@ -93,7 +93,7 @@ describe('PongDisconnectBanner', () => {
       vi.advanceTimersByTime(250);
     });
 
-    expect(screen.getByText(/^Esperando oponente — 2s$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Esperando oponente: 2s$/)).toBeInTheDocument();
 
     // New disconnect arrives — same system time, new startedAtMs
     mockUseWsContext.mockReturnValue({
@@ -103,7 +103,7 @@ describe('PongDisconnectBanner', () => {
     rerender(<PongDisconnectBanner />);
 
     // Effect re-runs with new object: elapsed = 0 → back to 5s
-    expect(screen.getByText(/^Esperando oponente — 5s$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Esperando oponente: 5s$/)).toBeInTheDocument();
   });
 
   it('PDB.5 — role="status" and aria-live="polite" are present', () => {
@@ -117,14 +117,14 @@ describe('PongDisconnectBanner', () => {
     expect(el).toHaveAttribute('aria-live', 'polite');
   });
 
-  it('PDB.6 — RAE check: text starts with "Esperando oponente —" (first word only capitalised, em-dash)', () => {
+  it('PDB.6 — RAE check: text starts with "Esperando oponente:" (first word only capitalised, colon separator)', () => {
     mockUseWsContext.mockReturnValue({
       pongOpponentDisconnect: makeDisconnect(),
     } as ReturnType<typeof useWsContext>);
 
     render(<PongDisconnectBanner />);
 
-    expect(screen.getByText(/^Esperando oponente —/)).toBeInTheDocument();
+    expect(screen.getByText(/^Esperando oponente:/)).toBeInTheDocument();
   });
 
   it('PDB.7 — unmount during countdown clears interval (no leak)', () => {
@@ -164,6 +164,6 @@ describe('PongDisconnectBanner', () => {
     });
 
     // elapsed = 3250ms → remaining = ceil((5000 - 3250) / 1000) = ceil(1.75) = 2
-    expect(screen.getByText(/^Esperando oponente — 2s$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Esperando oponente: 2s$/)).toBeInTheDocument();
   });
 });

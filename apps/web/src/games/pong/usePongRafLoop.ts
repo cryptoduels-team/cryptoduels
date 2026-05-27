@@ -22,11 +22,14 @@ interface UsePongRafLoopArgs {
  * monitors with different pixel densities).
  */
 export function usePongRafLoop({ canvasRef, stateRef, enabled }: UsePongRafLoopArgs): void {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: canvasRef + stateRef are stable refs.
   useEffect(() => {
     // Local-per-run flags: a remount/enable-flip never sees stale state from
     // the previous run, and the queued `loop()` from the previous run respects
     // its own `cancelled` capture even if a new effect run is already starting.
+    //
+    // canvasRef + stateRef are stable refs across renders, so listing them in
+    // the deps array does NOT cause re-runs — the array exists to satisfy
+    // exhaustive-deps lint (React 19 + react.review) without suppressions.
     let cancelled = false;
     let rafId = 0;
     const tokens = getCanvasTokens();
@@ -57,5 +60,5 @@ export function usePongRafLoop({ canvasRef, stateRef, enabled }: UsePongRafLoopA
       cancelled = true;
       cancelAnimationFrame(rafId);
     };
-  }, [enabled]);
+  }, [enabled, canvasRef, stateRef]);
 }
