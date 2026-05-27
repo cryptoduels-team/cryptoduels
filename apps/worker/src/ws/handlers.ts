@@ -105,6 +105,11 @@ export async function handleAuthMessage(
     clearTimeout(ws.authTimeout);
     ws.authTimeout = undefined;
   }
+  // Release the pre-auth IP-cap slot so users behind the same NAT can still
+  // reach the upgrade handler. The pre-auth cap exists to absorb connection
+  // flooding by anonymous peers — a verified wallet has already paid that
+  // entry cost, so it doesn't need to hold the slot for the rest of its session.
+  ws.releaseIpCapSlot?.();
 
   deps.sessions.register(ws.address, ws);
   // @security Funds path: cancel any pending Pong forfeit timer armed by the
