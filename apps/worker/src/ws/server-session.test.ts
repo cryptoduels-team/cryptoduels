@@ -22,6 +22,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import WebSocketClient from 'ws';
 import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1 } from '../__tests__/factories/constants.js';
 import {
   bootWsHarness,
@@ -89,7 +90,7 @@ describe('S5: Session replacement preserves duel state (real WsServer)', () => {
 
     // Wait for client1 to receive the SESSION_REPLACED close + microtask flush
     await new Promise<void>((resolve) => {
-      if (client1.readyState === client1.constructor.CLOSED) resolve();
+      if (client1.readyState === WebSocketClient.CLOSED) resolve();
       else client1.once('close', () => resolve());
     });
     await new Promise<void>((r) => setImmediate(r));

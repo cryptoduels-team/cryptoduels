@@ -14,6 +14,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import WebSocketClient from 'ws';
 import { BOT, COIN_FLIP, PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import {
   bootWsHarness,
@@ -115,7 +116,7 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
     // Old socket was closed automatically by SessionManager.register; wait
     // for the 'close' event AND microtask flush.
     await new Promise<void>((resolve) => {
-      if (client1.readyState === client1.constructor.CLOSED) resolve();
+      if (client1.readyState === WebSocketClient.CLOSED) resolve();
       else client1.once('close', () => resolve());
     });
     await new Promise<void>((r) => setImmediate(r));
@@ -142,7 +143,7 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
 
     // Wait for client1 close AND microtask chain to flush
     await new Promise<void>((resolve) => {
-      if (client1.readyState === client1.constructor.CLOSED) resolve();
+      if (client1.readyState === WebSocketClient.CLOSED) resolve();
       else client1.once('close', () => resolve());
     });
     await new Promise<void>((r) => setImmediate(r));
@@ -309,7 +310,7 @@ describe('D-pong: pong handleDisconnect respects session-replaced guard', () => 
 
     // Wait for client1 close + microtask flush so the close handler fully runs.
     await new Promise<void>((resolve) => {
-      if (client1.readyState === client1.constructor.CLOSED) resolve();
+      if (client1.readyState === WebSocketClient.CLOSED) resolve();
       else client1.once('close', () => resolve());
     });
     await new Promise<void>((r) => setImmediate(r));
