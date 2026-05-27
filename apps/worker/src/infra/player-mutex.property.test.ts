@@ -69,7 +69,7 @@ describe('PlayerMutex · property-based invariants', () => {
           expect(redis.set).toHaveBeenCalledOnce();
 
           // Invariant: args structure exact.
-          const args = redis.set.mock.calls[0] as readonly [
+          const args = redis.set.mock.calls[0] as unknown as readonly [
             string,
             string,
             string,
@@ -161,7 +161,7 @@ describe('PlayerMutex · property-based invariants', () => {
           expect(release).not.toBeNull();
 
           // Capture token from acquire's set call BEFORE invoking release.
-          const setArgs = redis.set.mock.calls[0] as readonly [string, string, ...unknown[]];
+          const setArgs = redis.set.mock.calls[0] as unknown as readonly [string, string, ...unknown[]];
           const acquireToken = setArgs[1];
 
           // biome-ignore lint/style/noNonNullAssertion: verified non-null by prior expect
@@ -171,7 +171,7 @@ describe('PlayerMutex · property-based invariants', () => {
           expect(redis.eval).toHaveBeenCalledOnce();
 
           // Invariant 2: eval received the SAME token + key passed to acquire.
-          const evalArgs = redis.eval.mock.calls[0] as readonly [
+          const evalArgs = redis.eval.mock.calls[0] as unknown as readonly [
             string,
             number,
             string,

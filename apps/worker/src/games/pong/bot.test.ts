@@ -63,6 +63,7 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     tick: 1,
     disconnectedSince: null,
     disconnectedSlot: null,
+    lastEndReason: null,
     ...opts,
   };
 }

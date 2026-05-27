@@ -6,50 +6,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { instances, loggerMock } = vi.hoisted(() => {
-  const list: FakeRedis[] = [];
-
-  // biome-ignore lint/suspicious/noExplicitAny: FakeRedis ctor accepts ioredis options
-  class FakeRedis {
-    readonly url: string;
-    // biome-ignore lint/suspicious/noExplicitAny: ioredis options shape
-    readonly options: any;
-    handlers: Record<string, (arg?: unknown) => void> = {};
-    pingResult: 'PONG' | 'OTHER' | 'throw' = 'PONG';
-    // biome-ignore lint/suspicious/noExplicitAny: quit is variadic
-    quit = vi.fn(() => Promise.resolve('OK' as any));
-
-    // biome-ignore lint/suspicious/noExplicitAny: ioredis options shape
-    constructor(url: string, options: any) {
-      this.url = url;
-      this.options = options;
-      list.push(this);
-    }
-
-    on(event: string, handler: (arg?: unknown) => void): this {
-      this.handlers[event] = handler;
-      return this;
-    }
-
-    ping(): Promise<string> {
-      if (this.pingResult === 'throw') {
-        return Promise.reject(new Error('redis_down'));
-      }
-      return Promise.resolve(this.pingResult);
-    }
-  }
-
-  return {
-    instances: list as FakeRedis[],
-    loggerMock: {
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      debug: vi.fn(),
-    },
-  };
-});
-
 type FakeRedis = {
   url: string;
   // biome-ignore lint/suspicious/noExplicitAny: test capture
@@ -60,6 +16,24 @@ type FakeRedis = {
   on: (event: string, handler: (arg?: unknown) => void) => unknown;
   ping: () => Promise<string>;
 };
+
+const { instances, loggerMock } = vi.hoisted(() => {
+  // Instances are created inside the ioredis mock (vi.mock below) using
+  // Object.create(null) — the FakeRedis class previously declared here was
+  // unreachable dead code that only confused TypeScript with a duplicate
+  // declaration vs the external `type FakeRedis`.
+  const list: FakeRedis[] = [];
+
+  return {
+    instances: list,
+    loggerMock: {
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+    },
+  };
+});
 
 vi.mock('ioredis', () => {
   return {
