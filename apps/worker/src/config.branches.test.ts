@@ -186,6 +186,24 @@ describe('config.ts — env loading and validation', () => {
 
       expect(config.port).toBe(4000);
     });
+
+    it('CFG-18 defaults eventsPollIntervalMs to 2000ms (one poll per measured Ronin L2 ~2s block)', async () => {
+      setValidEnv();
+      // EVENTS_POLL_INTERVAL_MS intentionally not set — exercises the fallback.
+
+      const { config } = await import('./config.js');
+
+      expect(config.eventsPollIntervalMs).toBe(2000);
+    });
+
+    it('CFG-19 parses an explicit EVENTS_POLL_INTERVAL_MS override', async () => {
+      setValidEnv();
+      process.env.EVENTS_POLL_INTERVAL_MS = '5000';
+
+      const { config } = await import('./config.js');
+
+      expect(config.eventsPollIntervalMs).toBe(5000);
+    });
   });
 
   describe('bot configuration — IIFE branches', () => {

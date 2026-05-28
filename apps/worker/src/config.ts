@@ -202,11 +202,20 @@ export const config = Object.freeze({
   vrfCheckIntervalMs: optionalInt('VRF_CHECK_INTERVAL_MS', 60000),
 
   /**
-   * Polling interval for on-chain event listener fallback (default: 250ms).
-   * Tuned for Ronin L2 ~150ms block time post-hardfork (12 may 2026).
-   * Pre-L2 sidechain (3s blocks) used 3000ms — set EVENTS_POLL_INTERVAL_MS=3000 to revert.
+   * Polling interval for the on-chain event listener HTTP fallback (default: 2000ms).
+   * Active only when the WebSocket primary is down — one poll per Ronin L2 block.
+   *
+   * Calibrated to the MEASURED block time: Ronin L2 produces a block every ~2s
+   * (mainnet RPC sampled 2026-05-28; CryptoDuelsVault constants and
+   * recover-stuck-duel.ts independently confirm ~2s on Saigon). The OP Stack
+   * "100-200ms" figure was a migration proposal, never the production cadence.
+   *
+   * Polling faster than the block cadence only burns the shared HTTP RPC budget
+   * (~140k req/day): at 2000ms a sustained fallback is ~65k/day; the prior 250ms
+   * was ~8 polls/block (budget risk). Lower via EVENTS_POLL_INTERVAL_MS only if
+   * ops want tighter fallback latency and have RPC headroom.
    */
-  eventsPollIntervalMs: optionalInt('EVENTS_POLL_INTERVAL_MS', 250),
+  eventsPollIntervalMs: optionalInt('EVENTS_POLL_INTERVAL_MS', 2000),
 
   // --- Duel Reaper — zombie duel cleanup ---
   /** Interval between reaper scans in milliseconds (default: 30s) */

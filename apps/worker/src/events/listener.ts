@@ -18,7 +18,7 @@ export class EventListener {
   private unwatch: (() => void) | null = null;
   // setTimeout (not setInterval) — re-scheduled after each tick completes to
   // prevent overlapping callbacks when a poll exceeds eventsPollIntervalMs
-  // (relevant on Ronin L2 with 250ms default vs slow RPC responses).
+  // (a slow Ronin RPC response can outlast the 2000ms default).
   private pollingTimer: ReturnType<typeof setTimeout> | null = null;
   private lastProcessedBlock = 0n;
   private isPolling = false;
@@ -64,6 +64,10 @@ export class EventListener {
         address: this.cfg.vaultAddress,
         abi: vaultAbi,
         onLogs: (logs) => {
+          // Bridge cast: viem's decoded vaultAbi log union isn't structurally
+          // assignable to the generic Log[]. processLogs only reads blockNumber
+          // then forwards the batch to onLogs untouched, so erasing to Log[] is
+          // safe. Proper retype = engram tech-debt (worker-events-listener/log-type-bridge).
           void this.processLogs(logs as unknown as Log[]);
         },
         onError: (error) => {
@@ -106,6 +110,7 @@ export class EventListener {
               toBlock,
             });
 
+            // Bridge cast — see startWsSubscription (viem decoded-log → Log[] friction).
             await this.processLogs(logs as unknown as Log[], toBlock);
             fromBlock = toBlock + 1n;
           }
@@ -212,6 +217,7 @@ export class EventListener {
         toBlock: to,
       });
 
+      // Bridge cast — see startWsSubscription (viem decoded-log → Log[] friction).
       await this.processLogs(logs as unknown as Log[], to);
 
       from = to + 1n;
