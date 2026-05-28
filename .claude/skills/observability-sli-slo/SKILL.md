@@ -360,11 +360,11 @@ Para un SLO de 99% → divisor = `0.01`. Para 99.5% → `0.005`.
 
 ## 13. Ronin L2 Hardfork — Latency Target Re-evaluation
 
-> **TRIGGER (mandatory re-tuning event):** When Ronin migrates from current ~3s block times to L2-style 100–200ms block times, the latency-based SLOs in section 5 become artificially loose. Re-tune as follows:
+> **RE-TUNING REQUIRED:** Ronin migrated to L2 (OP Stack) on 2026-05-12. Deployed block time is ~2s (100–200ms was the marketing target, not the live cadence; measured 2026-05-28). The latency-based SLOs in section 5 are now artificially loose. Re-tune as follows:
 
-| SLI | Current target (3s blocks) | Post-L2 target (100–200ms blocks) | Reason |
+| SLI | Pre-L2 target (~3s blocks) | Post-L2 target (~2s blocks) | Reason |
 |-----|---------------------------|----------------------------------|--------|
-| Duel resolution p95 | < 10s | **< 5s** | tx confirmation drops from ~3s to <1s; VRF still dominates |
+| Duel resolution p95 | < 10s | **< 5s** | tx confirmation drops ~33% (~3s → ~2s); VRF still dominates |
 | Duel resolution p99 | < 20s | **< 10s** | Tail bounded by VRF + 1 block buffer |
 | VRF callback p95 | < 8s | **< 5s** | Block-time component shrinks; VRF computation unchanged |
 

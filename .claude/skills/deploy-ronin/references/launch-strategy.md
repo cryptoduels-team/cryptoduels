@@ -45,7 +45,7 @@ npx hardhat run scripts/post-deploy/001_set_tiers.ts --network ronin
 
 ### Post-L2 Mainnet Considerations (12 mayo 2026)
 
-- **Block times nuevos**: 100-200 ms (15× más rápido que pre-L2). El frontend debe re-medir polling intervals — `useBlockNumber({ watch: true })` ahora dispara mucho más seguido. Ajustar `query.refetchInterval` a >= 2s para no saturar el RPC.
+- **Block times nuevos**: ~2s (~1.5× más rápido que los ~3s pre-L2; 100-200ms era el target de marketing, no la cadencia desplegada). El frontend debe re-medir polling intervals — `useBlockNumber({ watch: true })` ahora dispara algo más seguido. Ajustar `query.refetchInterval` a >= 2s para no saturar el RPC.
 - **Tokenomics shift**: RON inflation < 1% (vs 20% previo), marketplace fees 0.5% → 1.25%. NO afecta Vault directamente, pero el costo en USD del `feeReceiverRON` cambia.
 - **Proof of Distribution rewards**: builders activos reciben rewards on-chain automáticos. CryptoDuels potencialmente califica — verificar con Sky Mavis post-L2.
 

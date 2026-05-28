@@ -381,13 +381,13 @@ cd contracts && npx hardhat sourcify --endpoint https://sourcify.roninchain.com/
 
 ## Ronin L2 Migration (OP Stack) — COMPLETADO 12 mayo 2026
 
-Ronin migró de sidechain a Ethereum L2 con **OP Stack de Optimism**. **Hardfork ejecutado: 12 mayo 2026, block #55,577,490, ~10h downtime. Ronin es ahora Ethereum L2.** RON sigue como gas token (custom gas token de OP Stack). DA via EigenDA. Block times: **100–200ms** (vs 3s anteriores).
+Ronin migró de sidechain a Ethereum L2 con **OP Stack de Optimism**. **Hardfork ejecutado: 12 mayo 2026, block #55,577,490, ~10h downtime. Ronin es ahora Ethereum L2.** RON sigue como gas token (custom gas token de OP Stack). DA via EigenDA. Block times: **~2s** (vs 3s anteriores; ~1.5× más rápido — el target 100-200ms era marketing de la propuesta OP Stack).
 
 **Cambios económicos ya activos**:
 - **Inflación RON: >20% → <1%** (Proof of Distribution — recompensas a builders activos según gas generado, TVL, mindshare).
 - **Marketplace fee 0.5% → 1.25%** al Treasury. Sequencer profits también al Treasury.
 - **CREATE2 factory canónico (`0x4e59b...`) ya disponible** — blacklist levantado.
-- **Block time 3s → 100–200ms** — si tu contrato usa `block.number` para timing (e.g. `CancelTooEarly`), recalibra AHORA: 100 blocks = ~10–20s (antes ~5min). Migra a `block.timestamp` para ventanas semánticas.
+- **Block time 3s → ~2s** (~1.5× más rápido; el target 100-200ms era marketing de la propuesta OP Stack, no la cadencia desplegada) — si tu contrato usa `block.number` para timing (e.g. `CancelTooEarly`), recalibra AHORA: 100 blocks = ~200s (~3.3 min) (antes ~5min @ 3s). Migra a `block.timestamp` para ventanas semánticas.
 
 ### EIP-7702 en Ronin
 
@@ -424,7 +424,7 @@ Ronin VRF es nativo (no OP Stack predeploy) — Sky Mavis lo migró con el hardf
 | ⚠️ `gasPriceToFulfill` inválido | `basefee*2+20gwei` asumía floor 20gwei de sidechain; L2 basefee es micro-gwei | **Recalibrar NOW** — hacer configurable via admin setter |
 | ⚠️ `callbackGasLimit` pendiente de validar | L2 gas pricing cambia; 500k puede ser excesivo/insuficiente | Monitorear post-deploy; hacer configurable |
 | ⚠️ `msg.value` for VRF fee | Fee formula puede cambiar con nuevo gas model L2 | Monitor docs.roninchain.com para VRF pricing actualizado |
-| ✅ `block.number` semantics | Bloques 100–200ms; callback VRF es más rápido | Audit lógica de timeout (e.g., `CancelTooEarly`) si usa block deltas |
+| ✅ `block.number` semantics | Bloques ~2s (desplegado); callback VRF es más rápido | Audit lógica de timeout (e.g., `CancelTooEarly`) si usa block deltas |
 
 ### Contract Compatibility (post-hardfork)
 

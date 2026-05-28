@@ -2,7 +2,7 @@
 
 ## Context
 
-Ronin gas model (post-L2 hardfork 2026-05-12): EIP-1559 on OP Stack. `maxPriorityFeePerGas` floor = 20 gwei. `baseFee` dynamic, starts ~1 gwei. Blocks 100–200ms. **Two-fee structure**: L2 execution fee + L1 data fee (EigenDA). L1 data fee can be 90–99% of total cost during L1 congestion — **optimize calldata size**, not just opcode gas. L2 execution is cheap (~$0.001 per `createDuel` at low congestion).
+Ronin gas model (post-L2 hardfork 2026-05-12): EIP-1559 on OP Stack. `maxPriorityFeePerGas` floor = 20 gwei. `baseFee` dynamic, starts ~1 gwei. Blocks ~2s (OP Stack default; 100–200ms was the marketing target, not the live cadence). **Two-fee structure**: L2 execution fee + L1 data fee (EigenDA). L1 data fee can be 90–99% of total cost during L1 congestion — **optimize calldata size**, not just opcode gas. L2 execution is cheap (~$0.001 per `createDuel` at low congestion).
 
 ## Storage Packing
 

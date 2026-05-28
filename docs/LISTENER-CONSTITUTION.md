@@ -13,8 +13,8 @@ El listener es el **único hilo de ingesta on-chain → off-chain** del worker. 
 
 Tiene **dos modos de operación complementarios**:
 
-- **WebSocket primary** — `viem.watchContractEvent` sobre `wsClient` cuando el endpoint WS está disponible. Latencia ~1 bloque (~3s en Ronin DPoS).
-- **HTTP polling fallback** — `viem.getContractEvents` chunked sobre `httpClient` con intervalo `cfg.eventsPollIntervalMs` (default 3000ms). Activado al arrancar sin WS, o tras error WS, o tras `tryReconnectWs` fallido.
+- **WebSocket primary** — `viem.watchContractEvent` sobre `wsClient` cuando el endpoint WS está disponible. Latencia ~1 bloque (~2s post-L2, era ~3s en Ronin DPoS).
+- **HTTP polling fallback** — `viem.getContractEvents` chunked sobre `httpClient` con intervalo `cfg.eventsPollIntervalMs` (default 2000ms post-L2, era 3000ms en DPoS). Activado al arrancar sin WS, o tras error WS, o tras `tryReconnectWs` fallido.
 
 En ambos modos mantiene un **checkpoint persistente** (`lastProcessedBlock` + `ICheckpointStore`) que sobrevive a restarts. Al arrancar replaya desde `checkpoint+1` hasta el head actual; durante operación normal avanza el checkpoint solo después de procesar exitosamente cada batch.
 
@@ -270,7 +270,7 @@ Las decisiones arquitecturales del dominio no son obvias. Documentadas aquí par
 | **`max(blockNumber)` para el avance, NO `last.blockNumber`** | Asumir orden cronológico de logs | Algunos RPC nodes con réplicas desincronizadas entregan logs out-of-order. `last` rompería la monotonicidad. `max` es robusto |
 | **`queriedToBlock` para empty-range advance** | Solo avanzar si hay eventos | Polling stuck en chains con baja actividad: re-querying del mismo rango vacío × eternamente. `queriedToBlock` cierra esa rate-limit DoS |
 | **`RONIN_MAX_BLOCK_RANGE = 200n` constante con comentario** | Inline 200n en cada llamada | Documentar la motivación (Ronin RPC limit). Si Ronin sube el límite, un cambio en una línea |
-| **WS primary + HTTP polling fallback (no solo HTTP)** | Solo HTTP polling siempre | WS latencia ~1 bloque (3s), HTTP ~3000ms+RPC roundtrip. UX matchmaking se beneficia de WS. Fallback cubre WS unstable |
+| **WS primary + HTTP polling fallback (no solo HTTP)** | Solo HTTP polling siempre | WS latencia ~1 bloque (~2s post-L2), HTTP ~2000ms+RPC roundtrip. UX matchmaking se beneficia de WS. Fallback cubre WS unstable |
 | **`tryReconnectWs` chequea `this.unwatch`** | Asumir éxito de `startWsSubscription` | Issue #231: `startWsSubscription` con catch interno + caller asumiendo éxito → listener stuck. Verificación del side-effect observable |
 | **`ICheckpointStore` interfaz inyectable** | Hard-code Redis o in-memory | Tests usan in-memory; prod usa Redis. Inyección permite swap sin tocar listener |
 | **Fire-and-forget en `setLastProcessedBlock`** | `await` con propagación de error | Persistencia es non-fatal: peor caso replay en restart. Bloquear processing por escritura del store sería worse UX |

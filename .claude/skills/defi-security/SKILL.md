@@ -60,7 +60,7 @@ metadata:
 - **Bybit $1.4B (feb 2025)**: Safe{Wallet} UI compromised; signers blind-signed `delegatecall`. Lesson: verify raw TX data offline, monitorizar `delegatecall`.
 - **EIP-7702 (Pectra, may 2025)**: 2-3M delegations/día en EVM chains. Rompe `tx.origin`/`isContract()`. **CryptoDuels impact**: LOW directo, ALTO indirecto vía frontend wallet phishing (usuario delega, atacante drena tras `withdraw()` legítimo).
 - **Intent-based / cross-chain (2026)**: liquidity exhaustion contra ERC-7683 bridges (Across, deBridge, UniswapX). **CryptoDuels impact**: NULA single-chain Ronin. Re-evaluar post-MVP.
-- **Ronin OP Stack completado 12-may-2026**: migración sidechain→L2 ejecutada. EIP-1153 (TSTORE/TLOAD) activo via Ecotone. VRF coordinator, gas model y block times (~100-200ms) verificados post-fork. `ReentrancyGuardTransient` ya disponible en Ronin.
+- **Ronin OP Stack completado 12-may-2026**: migración sidechain→L2 ejecutada. EIP-1153 (TSTORE/TLOAD) activo via Ecotone. VRF coordinator, gas model y block times (~2s desplegado; 100-200ms era el target de marketing) verificados post-fork. `ReentrancyGuardTransient` ya disponible en Ronin.
 - **Off-chain dominan**: 80.5% fondos robados 2024-2025 = compromised accounts, supply chain, UI/social. Smart contract bugs ya NO son #1 vector.
 - **Audit landscape**: Cyfrin/OZ/ToB/ChainSecurity ofrecen formal verification (Certora, Halmos) pre-audit. Dual-audit (private + contest) estándar 2026 para high-TVL.
 

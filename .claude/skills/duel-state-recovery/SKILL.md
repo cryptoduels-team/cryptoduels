@@ -260,7 +260,7 @@ Stale entries en Redis queue: remover players cuyo duelo ya se resolvió on-chai
 
 ## 9. Incremental vs Full Recovery
 
-Threshold en **tiempo wall-clock** (no bloques fijos — post-L2 hay 15-30× más bloques/min).
+Threshold en **tiempo wall-clock** (no bloques fijos — post-L2 hay ~1.5× más bloques/min: ~30/min @ 2s vs ~20/min @ 3s pre-L2).
 
 ```typescript
 const INCREMENTAL_THRESHOLD_SECONDS = 1800; // 30 min post-L2

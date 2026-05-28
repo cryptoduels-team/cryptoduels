@@ -65,7 +65,7 @@ Ronin VRF is **native** — NOT Chainlink. **Confirmed post-hardfork:**
 
 3. **`callbackGasLimit` = 500_000.** Still in use; re-measure dynamics before mainnet deploy.
 
-4. **Block time 3s → 100–200ms.** VRF callbacks arrive faster. Audit `CANCEL_DELAY` and `emergencyTimeoutBlocks` — both use `block.number`. `CANCEL_DELAY = 300 blocks` = ~10 min @ 2s/block (Saigon). Migrar a `block.timestamp` para ventanas semánticas en futuras versiones.
+4. **Block time 3s → ~2s** (~1.5× más rápido; 100–200ms era el target de marketing, no la cadencia desplegada). VRF callbacks arrive faster. Audit `CANCEL_DELAY` and `emergencyTimeoutBlocks` — both use `block.number`. `CANCEL_DELAY = 300 blocks` = ~10 min @ 2s/block (Saigon). Migrar a `block.timestamp` para ventanas semánticas en futuras versiones.
 
 5. **VRF proof verification gas** (EC ops) is pure L2 execution — cheaper post-migration.
 
@@ -97,7 +97,7 @@ function setVRFParams(uint256 _callbackGas, uint256 _gasPriceMultiplier)
 ### Post-Hardfork Status (confirmed 2026-05-22)
 - ✅ **VRF Coordinator address** — unchanged on mainnet + Saigon
 - ✅ **Chain ID mainnet** — still `2020`; EIP-712 `DOMAIN_SEPARATOR` unaffected
-- ⚠️ **`block.number` semantics** — blocks now 100–200ms. `CANCEL_DELAY=300 blocks` ≈ 10 min. `emergencyTimeoutBlocks` admin-tunable. Migrate timing to `block.timestamp` in future upgrades.
+- ⚠️ **`block.number` semantics** — blocks now ~2s (deployed; 100–200ms was the marketing target). `CANCEL_DELAY=300 blocks` ≈ 10 min @ 2s. `emergencyTimeoutBlocks` admin-tunable. Migrate timing to `block.timestamp` in future upgrades.
 - ⚠️ **`block.basefee`** — returns L2-only base fee (not L1 data component). Gas estimation via `block.basefee` must add priority floor.
 - ✅ **Gas price floor (effective total)** — removed. `maxPriorityFeePerGas` floor of 20 gwei persists.
 - ⚠️ **VRF `gasPriceToFulfill`** — recalibrated; use `block.basefee + vrfGasPriceOffset` (see vrf-integration.md)
@@ -118,7 +118,7 @@ function setVRFParams(uint256 _callbackGas, uint256 _gasPriceMultiplier)
 3. **Sourcify**: Re-verificar con `pnpm rocketh-verify -e <network> sourcify --endpoint https://sourcify.roninchain.com/server/`
 4. **Gas monitoring**: L1 data fee puede ser 90–99% del costo total durante congestion L1. Usar `GasPriceOracle` predeploy para estimación on-chain.
 5. **UUPS upgrade**: Documentar storage layout antes. Deploy nueva implementación. Llamar `upgradeToAndCall` desde Gnosis Safe. Ejecutar reinitializerVN si aplica.
-6. **Timing**: Auditar toda lógica con `block.number` — bloques 100–200ms. Migrar a `block.timestamp` en próximos upgrades.
+6. **Timing**: Auditar toda lógica con `block.number` — bloques ~2s (desplegado; 100–200ms era el target de marketing). Migrar a `block.timestamp` en próximos upgrades.
 
 ## Gas Optimization Shifts
 

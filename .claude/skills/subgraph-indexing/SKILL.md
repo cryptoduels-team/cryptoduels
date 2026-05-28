@@ -352,7 +352,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 |---------|--------------|------------------------|
 | Chain ID mainnet | 2020 | 2020 (sin cambio) |
 | Chain ID Saigon | 2021 | 202601 |
-| Block time | ~3s | ~100–200ms (10–30x más eventos/s) |
+| Block time | ~3s | ~2s (~1.5× más bloques/s; 100–200ms era el target de marketing) |
 | Backend RPC | Ronin geth | reth + op-node |
 | Network identifier en The Graph | `ronin` | `ronin` — **sin cambio; verificado** |
 
@@ -381,7 +381,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | `save()` order | Save referenced entities (Player) before the entity that references them (Duel). |
 | Hosted Service deprecated | The Graph Hosted Service is fully deprecated since June 2024. In 2026 only Studio + decentralized network. |
 | Ronin L2 hardfork (12 may 2026, completado) | Migración completada. Network identifier The Graph sigue siendo `ronin`. Para Vault desplegado post-hardfork no hay acción requerida. Para subgraphs pre-hardfork: redeploy con `grafting`. |
-| Block time post-L2 (~100–200ms) | 10–30x más bloques/día. Recalibrar `startBlock` defensivo y considerar costo de query por rango de bloques. |
+| Block time post-L2 (~2s desplegado; 100–200ms era target marketing) | ~1.5× más bloques/día (~43200/día @ 2s vs ~28800/día @ 3s). Recalibrar `startBlock` defensivo y considerar costo de query por rango de bloques. |
 | Saigon chain ID changed | Saigon migró el 5 feb 2026, chain ID pasó de 2021 a 202601. Mainnet conserva 2020. |
 | AssemblyScript compiler | Subgraph apiVersion 0.0.9 requiere `asc` (assemblyscript) >= 0.27.x. Validar con `asc --version` antes de `graph build`. |
 | `graph init` auto-migrates | Ejecutar `graph init` puede generar specVersion/apiVersion superiores al máximo soportado por el indexer. Pinear manualmente a 1.3.0 / 0.0.9 si hay rechazo de deploy. |

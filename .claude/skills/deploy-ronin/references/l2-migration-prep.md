@@ -77,7 +77,7 @@ Endpoints may change post-migration. Current endpoints might redirect or be depr
 
 | Aspect | Pre-L2 | Post-L2 (actual) |
 |--------|---------|------------------|
-| Block time | ~3 seconds | **100-200ms** (15× más rápido) |
+| Block time | ~3 seconds | **~2s** (~1.5× más rápido; 100-200ms era el target de marketing) |
 | Finality | DPoS finality (~6s) | L1 finality (~12 min para full security) |
 | Soft finality | Instant (sequencer) | Instant (sequencer) |
 
@@ -100,7 +100,7 @@ Endpoints may change post-migration. Current endpoints might redirect or be depr
 |---|--------|-----------|--------|
 | 1 | Confirmar VRF coordinator address mainnet post-hardfork | Crítico | Pendiente verificación |
 | 2 | RPC en `.env` apunta a Dwellir/Alchemy/QuickNode/Chainstack | Crítico | Pendiente (Skynet sunset) |
-| 3 | Worker: polling intervals ajustados (100-200ms bloques) | Alto | Pendiente |
+| 3 | Worker: polling intervals ajustados (~2s bloques post-L2) | Alto | Pendiente |
 | 4 | Frontend: `query.refetchInterval >= 2000ms` | Alto | Pendiente |
 | 5 | Verificar Sourcify funciona post-hardfork en Saigon | Medio | Endpoint sin cambios |
 | 6 | Histórico `eth_getLogs` no span block 55,577,490 en mainnet | Medio | Pendiente |
