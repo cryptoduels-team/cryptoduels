@@ -144,7 +144,7 @@ La resolución de duelos sigue uno de dos caminos según el tipo de juego:
   - `uint256 public constant CANCEL_DELAY = 300` — bloques para cancelar (~10 min en Ronin L2 @ ~2s)
   - `uint256 public emergencyTimeoutBlocks` — bloques para `emergencyCancel` operator-only, admin-tunable en `[75, 6000]` (default 300 = ~10 min @ ~2s; reemplaza la antigua constante `EMERGENCY_TIMEOUT`)
 - **Struct TierConfig**: `{ uint256 amount, uint16 feeBps, bool active }` — feeBps en basis points (350 = 3.5%)
-- **Struct Duel**: `{ address player1, address player2, uint256 amount, uint8 gameType, DuelStatus status, uint256 createdBlock, bytes32 vrfRequestHash }`
+- **Struct Duel**: `{ address player1, address player2, uint256 amount, uint8 gameType, uint8 tier, DuelStatus status, uint256 createdBlock, bytes32 vrfRequestHash }`
 - **Enum DuelStatus**: `{ NONE, ACTIVE, RESOLVED, CANCELLED }`
 - **Funciones principales**:
   - `deposit(uint256 amount)` — transferir USDC al contrato (whenNotPaused)
