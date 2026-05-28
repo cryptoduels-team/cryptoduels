@@ -21,34 +21,22 @@
  */
 
 import {
-  checkPaddleCollision,
-  checkScore,
+  GRACE_PERIOD_MS,
+  PONG_MAX_CONCURRENT_GAMES,
+} from '@cryptoduels/shared/src/games/pong/constants.js';
+import {
   FIELD_HEIGHT,
   GAME_DURATION_MS,
-  interpolatePaddle,
-  POINTS_TO_WIN,
   resetBall,
-  SERVE_PAUSE_MS,
-  SUDDEN_DEATH_MAX_MS,
-  updateBall,
 } from '@cryptoduels/shared/src/games/pong/physics.js';
 import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
-import type {
-  PongInput,
-  PongReplayEntry,
-  PongStateSnapshot,
-} from '@cryptoduels/shared/src/games/pong/types.js';
-import {
-  GRACE_PERIOD_MS,
-  PONG_BACKPRESSURE_THRESHOLD,
-  PONG_MAX_CONCURRENT_GAMES,
-  SNAPSHOT_EVERY_N_TICKS,
-} from '@cryptoduels/shared/src/games/pong/constants.js';
-import { WebSocket } from 'ws';
+import type { PongInput } from '@cryptoduels/shared/src/games/pong/types.js';
 import { logger } from '../../logger.js';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import { type AntiCheat, createAntiCheat } from './anticheat.js';
-import type { PongGame, PongGameState } from './types.js';
+import { broadcastPongSnapshots } from './snapshots.js';
+import { stepPongGame } from './step.js';
+import type { PongEndReason, PongGame, PongGameState } from './types.js';
 
 export class QueueFullError extends Error {
   constructor() {
@@ -71,7 +59,7 @@ export interface CreateGameOptions {
 export interface GameEndContext {
   readonly game: PongGame;
   readonly winner: 'p1' | 'p2' | null;
-  readonly reason: 'points' | 'time' | 'forfeit' | 'sudden_death' | 'draw';
+  readonly reason: PongEndReason;
 }
 
 /**
@@ -100,6 +88,15 @@ export class PongGameManager {
   private readonly playerToGame = new Map<`0x${string}`, bigint>();
   /** Pending forfeit timers (one per disconnected player). Cleared on reconnect. */
   private readonly forfeitTimers = new Map<bigint, ForfeitTimer>();
+  /**
+   * Bound PRNG per active duel. Kept here — not on `PongGameState` — so the
+   * state stays plain serialisable data. Previously this was stored as a
+   * non-enumerable property via `Object.defineProperty(state, '__rng', …)`
+   * and read back through `(state as unknown as { __rng })` (closes Engram
+   * #2087). Lifecycle is paired with `games`: written in `createGame`,
+   * cleared in `removeGame` and `shutdown`.
+   */
+  private readonly rngByDuel = new Map<bigint, () => number>();
   private readonly antiCheat: AntiCheat;
   private onGameEnd: GameEndHandler | null = null;
 
@@ -161,8 +158,10 @@ export class PongGameManager {
       disconnectedSlot: null,
       lastEndReason: null,
     };
-    // The PRNG itself is bound at create-time; serves draw from it.
-    Object.defineProperty(state, '__rng', { value: rng, enumerable: false });
+    // The PRNG itself is bound at create-time; serves draw from it. We keep
+    // the binding in `rngByDuel` rather than on `state` so the state stays
+    // plain serialisable data (closes Engram #2087).
+    this.rngByDuel.set(opts.duelId, rng);
     // Kick off the first serve immediately so the simulation has motion.
     state.ball = resetBall('right', rng);
     state.serving = false;
@@ -189,7 +188,7 @@ export class PongGameManager {
    */
   handleInput(address: `0x${string}`, input: PongInput, ws: AuthenticatedWebSocket): boolean {
     const game = this.getGameByPlayer(address);
-    if (!game || game.state.status !== 'active') return false;
+    if (game?.state.status !== 'active') return false;
 
     const slot: 1 | 2 = address === game.state.p1Address ? 1 : 2;
     const normalised: PongInput = { ...input, playerSlot: slot };
@@ -214,7 +213,7 @@ export class PongGameManager {
    */
   handleDisconnect(address: `0x${string}`, nowNs: bigint): void {
     const game = this.getGameByPlayer(address);
-    if (!game || game.state.status !== 'active') return;
+    if (game?.state.status !== 'active') return;
     if (game.state.isBot) return; // Bot games skip grace path (REQ-W8).
 
     const slot: 1 | 2 = address === game.state.p1Address ? 1 : 2;
@@ -239,7 +238,7 @@ export class PongGameManager {
    */
   handleReconnect(address: `0x${string}`, ws: AuthenticatedWebSocket): void {
     const game = this.getGameByPlayer(address);
-    if (!game || game.state.status !== 'active') return;
+    if (game?.state.status !== 'active') return;
 
     const slot: 1 | 2 = address === game.state.p1Address ? 1 : 2;
     game.state.disconnectedSince = null;
@@ -273,155 +272,29 @@ export class PongGameManager {
   }
 
   private stepGame(game: PongGame, dtMs: number): void {
-    const state = game.state;
-
-    // 1. Drain input queues — apply latest target Y per player, log to replay.
-    state.p1Y = this.applyQueuedInput(state, 1, dtMs);
-    state.p2Y = this.applyQueuedInput(state, 2, dtMs);
-
-    // 2. Advance physics.
-    let ball = updateBall(state.ball, dtMs);
-
-    // 3. Paddle collisions — only one paddle can hit per tick (ball travels < paddle width).
-    const left = checkPaddleCollision(ball, state.p1Y, 'left');
-    if (left) ball = left;
-    else {
-      const right = checkPaddleCollision(ball, state.p2Y, 'right');
-      if (right) ball = right;
+    const rng = this.rngByDuel.get(game.state.duelId);
+    if (!rng) {
+      // Should be unreachable — createGame populates rngByDuel atomically
+      // with games.set. Defensive guard to surface a stale-state bug fast.
+      throw new Error(`pong: rng slot missing for duel ${game.state.duelId}`);
     }
-
-    state.ball = ball;
-
-    // 4. Scoring.
-    const scorer = checkScore(ball);
-    if (scorer) {
-      state.score[scorer] += 1;
-      // Re-serve toward the player who was just scored on.
-      const towards: 'left' | 'right' = scorer === 'p1' ? 'right' : 'left';
-      // Pull the bound PRNG out of the non-enumerable slot we set in createGame.
-      const rng = (state as unknown as { __rng: () => number }).__rng;
-      state.ball = resetBall(towards, rng);
-      state.serving = true;
-      logger.info('pong:point_scored', {
-        duelId: state.duelId,
-        scorer,
-        score: state.score,
-      });
-
-      // First-to-N win check.
-      if (state.score[scorer] >= POINTS_TO_WIN) {
-        this.endGame(game, scorer, 'points');
-        return;
-      }
-    }
-
-    // 5. Timer countdown + time/sudden-death end.
-    state.timeRemainingMs = Math.max(0, state.timeRemainingMs - dtMs);
-    if (state.timeRemainingMs <= 0) {
-      if (state.score.p1 !== state.score.p2) {
-        const winner: 'p1' | 'p2' = state.score.p1 > state.score.p2 ? 'p1' : 'p2';
-        this.endGame(game, winner, 'time');
-        return;
-      }
-      // Tied at clock-out → sudden death; cap at `SUDDEN_DEATH_MAX_MS` past zero.
-      if (state.timeRemainingMs <= -SUDDEN_DEATH_MAX_MS) {
-        // Hard cap — `resolver.ts` (T17 / P2b) decides the deterministic winner.
-        this.endGame(game, null, 'sudden_death');
-      }
-    }
-
-    state.tick += 1;
-  }
-
-  /**
-   * Consume the per-player queue, interpolate toward the latest accepted
-   * target, and append every accepted intent to the replay log. The
-   * anti-cheat validator already clamped each entry; here we only smooth
-   * the motion across the fixed timestep.
-   *
-   * If the queue is empty, the paddle holds its current position (frozen
-   * paddle when the player is disconnected — design §4.3).
-   */
-  private applyQueuedInput(state: PongGameState, slot: 1 | 2, dtMs: number): number {
-    const queue = slot === 1 ? state.inputQueues.p1 : state.inputQueues.p2;
-    if (queue.length === 0) {
-      return slot === 1 ? state.p1Y : state.p2Y;
-    }
-    const currentY = slot === 1 ? state.p1Y : state.p2Y;
-    // Latest target wins (target-Y semantics, design §5.3 — intermediate
-    // intents are idempotent under loss). The replay log keeps ALL accepted
-    // entries so the on-chain replay hash matches what the validator saw.
-    const latest = queue[queue.length - 1];
-    if (!latest) return currentY;
-
-    for (const input of queue) {
-      state.replayLog.push({
-        tick: state.tick,
-        playerSlot: input.playerSlot,
-        sequenceNumber: input.sequenceNumber,
-        paddleY: input.paddleY,
-      });
-    }
-    if (slot === 1) state.lastProcessedSeq.p1 = latest.sequenceNumber;
-    else state.lastProcessedSeq.p2 = latest.sequenceNumber;
-
-    queue.length = 0; // Clear in place.
-    return interpolatePaddle(currentY, latest.paddleY, dtMs);
+    // Delegate the hot path to the pure helper. The callback only fires
+    // for `points` / `time` / `sudden_death` ends — `forfeit` / `draw`
+    // are decided outside this loop.
+    stepPongGame(game.state, dtMs, rng, (winner, reason) => {
+      this.endGame(game, winner, reason);
+    });
   }
 
   /**
    * Emit `pong:state_snapshot` to both participants of every active game
-   * whose tick is on the broadcast cadence. Skips sockets that are not
-   * OPEN or whose outbound buffer exceeds `PONG_BACKPRESSURE_THRESHOLD` —
-   * the broadcast loop logs the skip so the operator can see the drop.
+   * whose tick is on the broadcast cadence. Delegates to `snapshots.ts`
+   * (extracted to keep this file under the 400 LoC convention); the helper
+   * applies the active-status gate, cadence gate, OPEN check, and the
+   * backpressure budget before each `ws.send`.
    */
   broadcastSnapshots(): void {
-    for (const game of this.games.values()) {
-      if (game.state.status !== 'active') continue;
-      if (game.state.tick % SNAPSHOT_EVERY_N_TICKS !== 0) continue;
-      const snapshot = this.buildSnapshot(game);
-      const payload = JSON.stringify({ type: 'pong:state_snapshot', payload: snapshot });
-      this.sendIfOpen(game.p1Ws, payload, game.state.duelId, game.state.p1Address);
-      this.sendIfOpen(game.p2Ws, payload, game.state.duelId, game.state.p2Address);
-    }
-  }
-
-  private sendIfOpen(
-    ws: AuthenticatedWebSocket | null,
-    payload: string,
-    duelId: bigint,
-    address: `0x${string}`,
-  ): void {
-    if (!ws) return;
-    if (ws.readyState !== WebSocket.OPEN) {
-      logger.warn('pong:snapshot_skipped', { duelId, address, reason: 'not_open' });
-      return;
-    }
-    if (ws.bufferedAmount > PONG_BACKPRESSURE_THRESHOLD) {
-      logger.warn('pong:snapshot_skipped', {
-        duelId,
-        address,
-        reason: 'backpressure',
-        buffered: ws.bufferedAmount,
-      });
-      return;
-    }
-    ws.send(payload);
-  }
-
-  private buildSnapshot(game: PongGame): PongStateSnapshot {
-    const s = game.state;
-    return {
-      duelId: s.duelId.toString(),
-      tick: s.tick,
-      lastProcessedSequenceNumber: { p1: s.lastProcessedSeq.p1, p2: s.lastProcessedSeq.p2 },
-      ball: { x: s.ball.x, y: s.ball.y, vx: s.ball.vx, vy: s.ball.vy },
-      p1Y: s.p1Y,
-      p2Y: s.p2Y,
-      score: { p1: s.score.p1, p2: s.score.p2 },
-      timeRemainingMs: s.timeRemainingMs,
-      serving: s.serving,
-    };
+    broadcastPongSnapshots(this.games.values());
   }
 
   /**
@@ -429,7 +302,7 @@ export class PongGameManager {
    * The manager itself never calls on-chain — that boundary lives in the
    * callback so this module stays free of operator / RPC concerns.
    */
-  endGame(game: PongGame, winner: 'p1' | 'p2' | null, reason: GameEndContext['reason']): void {
+  endGame(game: PongGame, winner: 'p1' | 'p2' | null, reason: PongEndReason): void {
     if (game.state.status === 'ended') return;
     game.state.status = 'ended';
     game.state.lastEndReason = reason; // Set BEFORE onGameEnd fires so cache populates with correct reason.
@@ -457,6 +330,7 @@ export class PongGameManager {
     this.playerToGame.delete(game.state.p1Address);
     this.playerToGame.delete(game.state.p2Address);
     this.games.delete(duelId);
+    this.rngByDuel.delete(duelId);
     this.antiCheat.forgetGame(duelId);
     const pending = this.forfeitTimers.get(duelId);
     if (pending) {
@@ -478,6 +352,7 @@ export class PongGameManager {
     this.forfeitTimers.clear();
     this.games.clear();
     this.playerToGame.clear();
+    this.rngByDuel.clear();
   }
 
   private armForfeitTimer(game: PongGame, disconnectedSlot: 1 | 2): void {

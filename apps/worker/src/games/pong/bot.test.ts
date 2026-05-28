@@ -6,7 +6,7 @@
  * env var parsing, and defensive null-state guard.
  *
  * Bot state is per-duelId. PRNG is mulberry32(seed + slot * 0x9E3779B1) —
- * separate from the physics PRNG bound to `state.__rng`.
+ * separate from the physics PRNG that PongGameManager owns in `rngByDuel`.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

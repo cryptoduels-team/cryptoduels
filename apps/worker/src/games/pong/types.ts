@@ -15,11 +15,24 @@
  */
 
 import type { BallState } from '@cryptoduels/shared/src/games/pong/physics.js';
-import type {
-  PongInput,
-  PongReplayEntry,
-} from '@cryptoduels/shared/src/games/pong/types.js';
+import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
+
+/**
+ * Reasons a Pong game can transition to `status='ended'`.
+ *
+ *   - `points`        — first-to-N (`POINTS_TO_WIN`) win.
+ *   - `time`          — clock expired with a non-tied score.
+ *   - `forfeit`       — grace timer fired without a reconnect.
+ *   - `sudden_death`  — clock expired tied AND `SUDDEN_DEATH_MAX_MS` elapsed
+ *                       past zero with the tie unresolved (resolver picks the
+ *                       deterministic winner from `crypto.getRandomValues`).
+ *   - `draw`          — bookkeeping for explicit draw resolutions.
+ *
+ * Extracted from `game-manager.ts` so that `step.ts` and `game-manager.ts`
+ * share the same literal source without importing each other.
+ */
+export type PongEndReason = 'points' | 'time' | 'forfeit' | 'sudden_death' | 'draw';
 
 /**
  * Full server-side state for a single Pong duel.
@@ -70,7 +83,7 @@ export interface PongGameState {
   /** Which player slot is currently disconnected (paddle frozen). Null when both online. */
   disconnectedSlot: 1 | 2 | null;
   /** The reason passed to `endGame()`. Set once when the game ends; null until then. */
-  lastEndReason: 'points' | 'time' | 'forfeit' | 'sudden_death' | 'draw' | null;
+  lastEndReason: PongEndReason | null;
 }
 
 /**
