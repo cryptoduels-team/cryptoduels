@@ -162,7 +162,7 @@ export async function startEventListener(
 Si el contrato tiene poca actividad (no siempre hay DuelCreated), usar `watchBlocks` como heartbeat de la conexión WS es más fiable que el watchdog de silencio de eventos:
 
 ```ts
-// Post-L2: Ronin produce bloques cada 100-200ms. Si no llega ninguno en 10s → WS muerta.
+// Post-L2: Ronin produce bloques cada ~2s (medido). Si no llega ninguno en 10s (~5 bloques) → WS muerta.
 // (Pre-L2 era 30s threshold con bloques cada 3s)
 let lastBlockAt = Date.now()
 const unwatchBlocks = wsClient.watchBlocks({

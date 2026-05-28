@@ -75,7 +75,7 @@ interface ListenerMetrics {
 
 **Alerting thresholds** (sintonizar por época):
 - Pre-L2: alert if `blockLag > 50` (~2.5 min at 3s/block) or `degradedTotalMs > 0` in 5 min window
-- Post-L2: alert if `blockLag > 600` (~2.5 min at 250ms/block) — same temporal threshold, 12× more blocks
+- Post-L2: alert if `blockLag > 75` (~2.5 min at ~2s/block, medido) — same temporal threshold, ~1.5× more blocks than pre-L2
 
 ## Network-Aware batchSize
 
