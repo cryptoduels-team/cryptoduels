@@ -145,7 +145,7 @@ describe('EventListener', () => {
       // Now simulate block advancement
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
 
-      // Advance timer to trigger polling (well past eventsPollIntervalMs default 250ms)
+      // Advance timer past the 3000ms test poll interval to trigger one tick.
       await vi.advanceTimersByTimeAsync(3100);
 
       const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
