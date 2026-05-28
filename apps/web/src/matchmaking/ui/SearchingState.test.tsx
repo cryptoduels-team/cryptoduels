@@ -59,9 +59,16 @@ describe('SearchingState — render contract', () => {
   it('SS.4 — IS_MOCK_MODE=true: queue count loads via dynamic import + renders', async () => {
     mockEnv.IS_MOCK_MODE = true;
     render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
-    await waitFor(() => {
-      expect(screen.getByText(/Jugadores en cola: \d+/)).toBeInTheDocument();
-    });
+    // Timeout extended to 5000ms (Vitest default testTimeout) because the
+    // default 1000ms waitFor budget is insufficient under fork-pool contention
+    // for JIT transform + dynamic import resolution + render + effects. See
+    // engram tech-debt/flaky-dynamic-import-waitfor for the diagnostic trail.
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Jugadores en cola: \d+/)).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
   });
 
   it('SS.5 — IS_MOCK_MODE=false: useEffect early-returns, queue count NOT rendered', async () => {

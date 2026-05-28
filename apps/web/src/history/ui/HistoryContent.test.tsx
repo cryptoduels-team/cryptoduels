@@ -41,19 +41,29 @@ describe('HistoryContent — IS_MOCK_MODE branch', () => {
     mockEnv.IS_MOCK_MODE = true;
     render(<HistoryContent />);
     // Wait for the dynamic import to resolve. The data-table renders the
-    // verified-on-chain caption once duels are loaded.
-    await waitFor(() => {
-      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
-    });
+    // verified-on-chain caption once duels are loaded. Timeout extended to
+    // 5000ms (Vitest default testTimeout) because the default 1000ms waitFor
+    // budget is insufficient under fork-pool contention for JIT transform +
+    // dynamic import resolution + render + effects. See engram tech-debt
+    // /flaky-dynamic-import-waitfor for the diagnostic trail.
+    await waitFor(
+      () => {
+        expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
   });
 });
 
 describe('HistoryContent — integration with FilterBar', () => {
   it('HC.3 — filter "Victorias": only winning duels remain in the visible rows', async () => {
     render(<HistoryContent />);
-    await waitFor(() => {
-      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Victorias' }));
     // Result cells with "Derrota" should NOT exist after the wins filter.
     expect(screen.queryByText('Derrota')).not.toBeInTheDocument();
@@ -61,9 +71,12 @@ describe('HistoryContent — integration with FilterBar', () => {
 
   it('HC.4 — filter "Derrotas": only losing duels remain', async () => {
     render(<HistoryContent />);
-    await waitFor(() => {
-      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Derrotas' }));
     expect(screen.queryByText('Victoria')).not.toBeInTheDocument();
   });
@@ -72,9 +85,12 @@ describe('HistoryContent — integration with FilterBar', () => {
 describe('HistoryContent — Pagination integration', () => {
   it('HC.5 — Pagination nav renders when filtered.length > PAGE_SIZE', async () => {
     render(<HistoryContent />);
-    await waitFor(() => {
-      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
     // MOCK_DUELS has > PAGE_SIZE (10) entries for the "all" filter; pagination
     // nav should render.
     expect(screen.getByRole('navigation', { name: 'Paginación' })).toBeInTheDocument();
@@ -82,9 +98,12 @@ describe('HistoryContent — Pagination integration', () => {
 
   it('HC.6 — clicking "Página siguiente" updates the displayed range', async () => {
     render(<HistoryContent />);
-    await waitFor(() => {
-      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
     const initialLabel = screen.getByText(/Mostrando 1–/);
     expect(initialLabel).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
@@ -99,9 +118,12 @@ describe('HistoryContent — Pagination integration', () => {
 describe('HistoryContent — heading + stats', () => {
   it('HC.7 — heading and stats region render once duels load', async () => {
     render(<HistoryContent />);
-    await waitFor(() => {
-      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
     expect(screen.getByRole('heading', { level: 1, name: 'Historial de duelos' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Estadísticas de duelos' })).toBeInTheDocument();
   });
