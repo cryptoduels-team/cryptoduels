@@ -56,16 +56,16 @@ async function backfillSafeAcrossHardfork(
 
 **Para CryptoDuels (deploy post-hardfork)**: el Vault se desplegará en L2, así que `VAULT_DEPLOY_BLOCK ≥ boundary` siempre. El boundary problem solo aplica si se lee un contrato externo desplegado pre-hardfork (ej. USDC proxy, que existe pre-L2). Para esos casos, snapshot the deploy block en post-L2 si solo importan eventos futuros.
 
-## Block Time: 15-30× más rápido (post-L2 activo)
+## Block Time: ~2s (post-L2 activo, ~1.5× más rápido)
 
 | Métrica | Pre-L2 (sidechain, histórico) | Post-L2 (OP Stack, ACTIVO) |
 |---------|-------------------------------|---------------------------|
-| Block time | ~3 s | **100-200 ms** (~5-10 bloques/s) |
-| Bloques/min | 20 | 300-600 |
-| Bloques/hora | 1.200 | 18.000-36.000 |
-| Bloques/día | 28.800 | 432.000-864.000 |
+| Block time | ~3 s | **~2 s** (medido 2026-05-28; ~0.5 bloque/s) |
+| Bloques/min | 20 | 30 |
+| Bloques/hora | 1.200 | 1.800 |
+| Bloques/día | 28.800 | 43.200 |
 
-Fuente oficial Ronin: "15-30x faster transactions". Target: **100-200ms** (Ronin anuncia 100-200ms; 250ms es el default OP Stack genérico). Saigon post-fork ya corre en este rango.
+Medición empírica 2026-05-28 (RPC oficial mainnet `api.roninchain.com`, media sobre 100 bloques): **2.000 s/bloque** — coincide con las constantes de `CryptoDuelsVault.sol` ("@2s Saigon") y `recover-stuck-duel.ts`. El "15-30x faster / 100-200ms" que anunció Ronin era el target de la propuesta OP Stack, NO la cadencia de producción (3s→2s es ~1.5×). 2s es el `l2BlockTime` típico de OP Stack (Optimism, Base).
 
 ### Re-evaluación de Constantes
 
@@ -78,16 +78,16 @@ const WATCHDOG_INTERVAL_MS = 60_000   // 60s sin bloque = WS muerta
 
 **Post-L2 (recomendado):**
 ```ts
-const GETLOGS_BATCH_SIZE = 2000n      // ~8 min de historia (similar cobertura temporal)
-const POLL_INTERVAL_MS = 1_000        // 4 bloques nuevos por ciclo (no más, rate limit)
-const WATCHDOG_INTERVAL_MS = 10_000   // 10s sin bloque = WS muerta (40 bloques de margen)
+const GETLOGS_BATCH_SIZE = 2000n      // ~67 min de historia @ 2s (solo con RPC dedicado; worker default sigue 200n)
+const POLL_INTERVAL_MS = 2_000        // ~1 bloque nuevo por ciclo @ ~2s (1 poll/bloque)
+const WATCHDOG_INTERVAL_MS = 10_000   // 10s sin bloque = ~5 bloques perdidos @ 2s = WS muerta
 ```
 
-**Por qué no chunking más grande**: el límite real no es bloques por request — es eventos por response. Si Vault emite 1 evento cada 50 bloques (~12s post-L2), 2000 bloques = ~40 eventos = response manageable. Chunks > 5000n pueden timeout en RPCs públicos. Si tu RPC dedicado lo soporta, hasta 10000n es estándar OP Stack.
+**Por qué no chunking más grande**: el límite real no es bloques por request — es eventos por response. Si Vault emite 1 evento cada 50 bloques (~100s @ 2s), 2000 bloques = ~40 eventos = response manageable. Chunks > 5000n pueden timeout en RPCs públicos. Si tu RPC dedicado lo soporta, hasta 10000n es estándar OP Stack.
 
-**Por qué `POLL_INTERVAL_MS = 1_000`**: pollar más rápido (100-200ms) saturaría el budget con varios consumidores. 1s = 5-10 bloques por ciclo con 100-200ms block time, ~86.400 req/día → ~2.9% del budget Chainstack free tier. Aceptable.
+**Por qué `POLL_INTERVAL_MS = 2_000`**: a ~2s/bloque, pollar más rápido sólo consulta bloques que aún no existen y quema el budget HTTP compartido (140k/día). 2s = ~1 bloque nuevo por ciclo; cada tick hace getBlockNumber + getContractEvents → ~65k req/día en fallback sostenido. Coincide con el default `eventsPollIntervalMs` del worker; env-overridable si ops quiere menos latencia y tiene margen de RPC.
 
-**Por qué `WATCHDOG_INTERVAL_MS = 10_000`**: post-L2, 10s sin bloque = 50-100 bloques perdidos = clara señal de WS muerta. Pre-L2 esto era 3 bloques (zona ambigua); post-L2 es inequívoco.
+**Por qué `WATCHDOG_INTERVAL_MS = 10_000`**: a ~2s/bloque, 10s sin bloque = ~5 bloques perdidos = señal de WS muerta. Pre-L2 (3s) esto eran ~3 bloques (zona ambigua); a 2s da algo más de margen.
 
 ## Reorgs en OP Stack
 
@@ -95,7 +95,7 @@ OP Stack tiene **finalidad determinística más rápida** que sidechain Ronin pr
 
 | Tag | Latencia post-L2 | Reorg-safe |
 |-----|-----------------|-----------|
-| `latest` / `unsafe` | 100-200 ms | NO — puede reorg |
+| `latest` / `unsafe` | ~2 s | NO — puede reorg |
 | `safe` | **pocos minutos** (tras batch L1) | Casi seguro |
 | `finalized` | **~15 min** (L1 finality, ~2 épocas Ethereum) | Sí, definitivo |
 
@@ -144,7 +144,7 @@ Sky Mavis sunsetting Skynet — confirmado en Ronin homecoming announcement. Sta
 ## Checklist Post-Hardfork (worker) — VERIFICAR si aún pendiente
 
 - [ ] Confirmar `client.getChainId()` sigue devolviendo 2020 (mainnet) o 202601 (Saigon)
-- [ ] Activar nuevas constantes (`POLL_INTERVAL_MS = 1_000`, `GETLOGS_BATCH_SIZE = 2000n`)
+- [ ] Activar nuevas constantes (`POLL_INTERVAL_MS = 2_000`, `GETLOGS_BATCH_SIZE = 2000n` solo con RPC dedicado)
 - [ ] Verificar `safe`/`finalized` block tags — `safe` lag real (pocos min), `finalized` (~15 min)
 - [ ] `RONIN_MAX_BLOCK_RANGE` en `listener.ts` aún es `200n` — actualizar a `2000n` con paid RPC
 - [ ] `log.removed` handling en `processor.ts` — pendiente implementar para reorgs post-L2

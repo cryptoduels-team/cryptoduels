@@ -15,8 +15,8 @@ const BATCH_SIZE_PRE_L2    = 200n     // nodos L1 pueden timeout con rangos > ~2
 const POLL_INTERVAL_PRE_L2 = 4_000   // ~3s/block → 1-2 bloques por ciclo
 
 // Post-L2 / OP Stack (block ≥ boundary)
-const BATCH_SIZE_POST_L2    = 2000n   // ~8 min historia; paid RPC soporta hasta 10k
-const POLL_INTERVAL_POST_L2 = 1_000  // ~250ms/block → ~4 bloques por ciclo
+const BATCH_SIZE_POST_L2    = 2000n   // ~67 min historia @ 2s; paid RPC soporta hasta 10k
+const POLL_INTERVAL_POST_L2 = 2_000  // ~2s/block (medido) → ~1 bloque por ciclo
 
 // Selección automática
 const RONIN_MAINNET_L2_BOUNDARY = 55_577_490n

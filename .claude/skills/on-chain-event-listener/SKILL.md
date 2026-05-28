@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. viem 2.50.4 (latest): `fromBlock` disponible en `watchContractEvent`, `poll`/`pollingInterval` opciones nativas. `onError` callback sigue siendo el único hook de reconnect — no hay auto-reconnect productivo. **Ronin OP Stack L2 hardfork COMPLETADO: Saigon migró 2026-02-05 (chain ID 2021→202601), mainnet migró 2026-05-12 en bloque 55.577.490 (chain ID 2020 sin cambio). Block times 3s → 100-200ms (~15-30× más rápido). `eth_getLogs` NO puede cruzar boundary L1↔L2 — split obligatorio (confirmado Chainstack docs). Finality: `safe` = pocos minutos (tras batch L1), `finalized` = ~15 min.** Sky Mavis Skynet sunset completado — usar Chainstack/Alchemy/Dwellir/QuickNode/dRPC.
+> Verificado: 2026-05-28. viem 2.50.4 (latest): `fromBlock` disponible en `watchContractEvent`, `poll`/`pollingInterval` opciones nativas. `onError` callback sigue siendo el único hook de reconnect — no hay auto-reconnect productivo. **Ronin OP Stack L2 hardfork COMPLETADO: Saigon migró 2026-02-05 (chain ID 2021→202601), mainnet migró 2026-05-12 en bloque 55.577.490 (chain ID 2020 sin cambio). Block time 3s → ~2s (MEDIDO 2026-05-28 vía RPC oficial mainnet = 2.000s/bloque; ~1.5× más rápido. El "100-200ms / 15-30×" anunciado era target de la propuesta OP Stack, NUNCA la cadencia de producción). `eth_getLogs` NO puede cruzar boundary L1↔L2 — split obligatorio (confirmado Chainstack docs). Finality: `safe` = pocos minutos (tras batch L1), `finalized` = ~15 min.** Sky Mavis Skynet sunset completado — usar Chainstack/Alchemy/Dwellir/QuickNode/dRPC.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
@@ -73,7 +73,7 @@ Ronin completó la migración de sidechain independiente a Ethereum L2 sobre OP 
 
 | Métrica | Pre-L2 (sidechain, histórico) | Post-L2 (OP Stack, ACTIVO) | Acción worker |
 |---------|-------------------------------|---------------------------|----------------|
-| Block time | ~3 s | **100-200 ms** (~15-30× más rápido) | `POLL_INTERVAL_MS` 4000 → 1000, `WATCHDOG_INTERVAL_MS` 60000 → 10000 |
+| Block time | ~3 s | **~2 s** (medido; ~1.5× más rápido) | `POLL_INTERVAL_MS` 4000 → 2000, `WATCHDOG_INTERVAL_MS` 60000 → 10000 |
 | `getLogs` chunk | 200n (timeout limit sidechain) | hasta 2000n con paid RPC | `GETLOGS_BATCH_SIZE` 200 → 2000 (1/10 las requests) |
 | `eth_getLogs` cross-boundary | N/A | **NO PUEDE** cruzar L1↔L2 | Split obligatorio en backfill (ver `references/post-l2-hardfork.md`) |
 | Chain ID Mainnet | 2020 | 2020 (sin cambio) | OK |
@@ -252,7 +252,7 @@ Switch from WS to HTTP polling when ANY of these occur:
 | WS disconnect | `onError` / `onclose` event | Save checkpoint, start HTTP poll |
 | 100 sub/day limit hit | Error code or 429 from WS RPC | Log warning, start HTTP poll, skip WS retry until next UTC day |
 | 3 consecutive reconnect failures | Counter in `EventListenerState` | Abandon WS, start HTTP poll, schedule WS retry in 5 min |
-| Watchdog silence | No blocks in 30s (Ronin ~3s/block) | Force reconnect; if that fails → HTTP poll |
+| Watchdog silence | No blocks in 30s (Ronin ~2s/block = ~15 blocks) | Force reconnect; if that fails → HTTP poll |
 
 ### HTTP Polling Configuration
 
@@ -260,11 +260,11 @@ Switch from WS to HTTP polling when ANY of these occur:
 // Ronin-specific: max 200 blocks per getLogs call (larger ranges may timeout or error)
 const GETLOGS_BATCH_SIZE = 200n
 
-// Polling interval: respect 100 req/s HTTP limit, leave room for operator txs
-const POLL_INTERVAL_MS = 4_000   // ~0.25 req/s for polling alone
+// Polling interval: respect the shared HTTP budget, leave room for operator txs
+const POLL_INTERVAL_MS = 2_000   // one poll per ~2s Ronin L2 block (matches worker eventsPollIntervalMs default)
 
 // Each poll cycle = 1 getBlockNumber + N getLogs requests (N = ceil(newBlocks / 200))
-// At 3s/block and 4s interval → ~1-2 new blocks per cycle → 1 getLogs call
+// At ~2s/block and 2s interval → ~1 new block per cycle → 1 getLogs call (~65k req/day sustained)
 ```
 
 **Ronin-specific getLogs limit**: Ronin RPC nodes may timeout or return errors for ranges larger than ~200 blocks. Always chunk with `batchSize = 200n` (not the 500 used in generic examples). This applies to both backfill and steady-state polling.
@@ -276,7 +276,7 @@ Detalles de implementación (replay function, circuit breaker state, métricas a
 - **Replay on WS recovery**: stop HTTP poll → `loadCheckpoint` → backfill gap con `GETLOGS_BATCH_SIZE` correcto por época → re-subscribe
 - **Dedup cross-mode**: `txHash:logIndex` ya cubre overlap WS↔HTTP — no logic extra
 - **Circuit breaker**: 3 HTTP fails consecutivos → degraded mode (exp backoff 30→60→120s, cap 5min) + WS retry cada 5 min + alert ops
-- **Métricas clave**: `blockLag`, `modeSwitchCount`, `wsDisconnects`, `degradedTotalMs`. Alert thresholds: pre-L2 `blockLag > 50`, post-L2 `blockLag > 600` (~2.5 min en ambos casos)
+- **Métricas clave**: `blockLag`, `modeSwitchCount`, `wsDisconnects`, `degradedTotalMs`. Alert thresholds: pre-L2 `blockLag > 50` (~2.5 min @ 3s), post-L2 `blockLag > 75` (~2.5 min @ ~2s)
 - **batchSize por época**: 200n pre-L2, 2000n post-L2 (paid RPC con OP Stack soporta 10k)
 
 ## Last Processed Block — Checkpoint
@@ -383,7 +383,7 @@ export async function startWorker(): Promise<void> {
 
 ```
 Tiempo real → WS watchContractEvent (wsClient)
-  WS no disponible → HTTP getLogs polling (httpClient, 4s pre-L2 / 1s post-L2)
+  WS no disponible → HTTP getLogs polling (httpClient, 4s pre-L2 / 2s post-L2)
   Ambos fallan → Degraded mode (ver WS→HTTP Fallback Strategy)
 Backfill/histórica → getLogs httpClient
   Pre-L2 (sidechain) → batchSize 200n
@@ -405,10 +405,10 @@ Fondos críticos (Withdrawn, DuelResolved payout) → confirmar en `safe` block 
 | Guardar checkpoint solo al cerrar | Gap de eventos en crash | Guardar tras cada batch exitoso |
 | Usar `watchContractEvent` con `fallback()` transport | El transport type es "fallback", no "webSocket" → polling forzado, no subscriptions | Clientes separados: wsClient + httpClient |
 | Ignorar `log.removed === true` | Estado corrupto en reorgs | Deshacer o reprocessar el evento |
-| `pollingInterval` < 2000ms con HTTP Ronin pre-L2 | Rate limit (100 req/min público, 140k/día Skynet legacy) | Mínimo 4000ms pre-L2; 1000ms post-L2 (100-200ms/block) |
+| `pollingInterval` por debajo del block cadence | Sobre-polla bloques inexistentes → quema el budget HTTP (140k/día) | Mínimo 4000ms pre-L2; ~2000ms post-L2 (1 poll por bloque @ ~2s) |
 | `getLogs(fromBlock, toBlock)` cruzando L1↔L2 boundary | Error o resultado parcial silencioso (chain ID 2020 mainnet, 202601 Saigon) | Detectar boundary y splittear en dos llamadas — ver `references/post-l2-hardfork.md` |
 | Pagar `DuelResolved` o `Withdrawn` desde `latest` post-L2 | Reorg de 1-2 bloques puede invalidar el evento → doble pago / pérdida | Esperar `safe` block tag (pocos min, tras batch L1) antes de mover fondos críticos |
-| Mantener `BATCH_SIZE=200n` / `POLL=4000ms` post-hardfork | Sub-utilizas RPC paid; lag innecesario | Re-tunear a `2000n` / `1000ms` — ya es el estado activo desde 2026-05-12 |
+| Mantener `POLL=4000ms` post-hardfork | Lag de detección innecesario en fallback | Re-tunear poll a ~2000ms (1 poll/bloque @ ~2s) — default activo en worker config; batch `200n→2000n` solo con RPC dedicado |
 
 ## Estado en Producción (gaps skill vs listener.ts)
 
@@ -447,12 +447,12 @@ Reorgs are analogous to **compensating events**: `log.removed === true` signals 
 
 | Consumer | Purpose | Latency |
 |----------|---------|---------|
-| Internal State (`balanceCache`, `activeDuels`) | Real-time game state | < 1 block (~3s) |
+| Internal State (`balanceCache`, `activeDuels`) | Real-time game state | < 1 block (~2s) |
 | WebSocket Notifications | Push updates to players | < 1 block |
 | Analytics / Stats | Player history, statistics | Best-effort |
 | Reconciliation | Verify `sum(balances) == USDC.balanceOf(vault)` | Periodic |
 
-Consumer lag is explicit: `blockLag = currentHead - lastProcessedBlock`. Alert if > 50 blocks (~2.5 min). Always recoverable via checkpoint replay.
+Consumer lag is explicit: `blockLag = currentHead - lastProcessedBlock`. Alert if > 75 blocks (~2.5 min @ ~2s). Always recoverable via checkpoint replay.
 
 ### Cross-References
 
@@ -469,7 +469,7 @@ USDC is a proxy contract. If Circle upgrades the implementation, behavior could 
 - **`Paused()` / `Unpaused()`** on USDC — enter/exit degraded mode (block new deposits, allow withdrawals).
 - **`Blacklisted(address indexed account)`** — detect if any deposited player is affected. If so, flag their account and prevent new duels.
 
-These are rare events. Poll every 100 blocks (~5 min on Ronin), not real-time WS subscription:
+These are rare events. Poll every 100 blocks (~3.3 min @ ~2s on Ronin), not real-time WS subscription:
 
 ```ts
 // USDC proxy monitoring — separate from main Vault event loop
