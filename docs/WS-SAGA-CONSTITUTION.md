@@ -256,7 +256,7 @@ Las decisiones arquitecturales del saga no son obvias. Documentadas aquí para q
 | **Optional chaining en `bus?.emit`** | Bus obligatorio | El bus es feature de observabilidad — su ausencia no debe romper la saga. Permite tests sin event-bus mock + entornos minimalistas |
 | **Single-worker assumption** | Distributed lock para multi-instance | MVP es single-worker. Multi-instance requiere reescribir el módulo entero (Redis-backed locks, sagas idempotentes) — out-of-scope hasta justificar la complejidad con tracción real |
 
-**Cuándo revisitar**: si Ronin L2 cambia las semantics post-12 mayo 2026 (block time 100-200ms en vez de 3s), revisar el row de `SAGA_TIMEOUT_MS`. Si añadimos juegos asíncronos (chess) con flujos multi-hour, revisar el row de single-worker assumption.
+**Cuándo revisitar**: si Ronin L2 cambia las semantics post-12 mayo 2026 (block time actual ~2s, era ~3s pre-hardfork), revisar el row de `SAGA_TIMEOUT_MS`. Si añadimos juegos asíncronos (chess) con flujos multi-hour, revisar el row de single-worker assumption.
 
 ## 14. Glosario
 

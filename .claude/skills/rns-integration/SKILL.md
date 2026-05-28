@@ -406,7 +406,7 @@ Ronin migrated to Ethereum L2 (OP Stack) at block #55,577,490 on May 12 2026. RN
 
 - **Contract addresses confirmed unchanged** — verified against official docs post-fork. RNS state was preserved via state snapshot.
 - **tanto-widget hooks abstract the migration** — if Sky Mavis updates the SDK to point at new RPC endpoints, hooks continue to work transparently. Pin `@sky-mavis/tanto-widget` to a known-good version.
-- **Faster block times (100-200ms post-fork)** mean resolution latency may improve slightly. TanStack Query's 24h `staleTime` remains appropriate.
+- **Faster block times (~2s post-fork, ~1.5× vs pre-L2; 100-200ms was the marketing target)** mean resolution latency may improve slightly. TanStack Query's 24h `staleTime` remains appropriate.
 - **Action required:** Verify via `id.roninchain.com` or by calling `name()` on the Reverse Registrar if you suspect a future contract upgrade. The docs page carries no explicit revision date.
 
 ## 12. Identity Anti-Pattern — RNS is Cosmetic Only

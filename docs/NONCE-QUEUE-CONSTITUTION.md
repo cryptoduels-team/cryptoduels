@@ -241,7 +241,7 @@ Las decisiones arquitecturales del NonceQueue no son obvias. Documentadas aquí 
 | **In-memory queue** (no Redis) | Redis INCR + sorted set como backing store | Para single-worker MVP, in-memory es 0-deps y rápido. Redis se introduce en operator-wallet-management §3 cuando escalemos a multi-instance. Trade-off: pérdida de `inflight` tracking ante crash — mitigado por sync en startup |
 | **`MAX_NONCE_RETRIES = 3`** (no 1, no 10) | Más conservador (1) o más agresivo (10) | 1 retry es insuficiente cuando un script externo consume varios nonces. 10 retries en un loop infinito de RPC malicioso bloquea jugadores en cola. 3 con sync entre cada uno es suficiente para corregir drift razonable y converger rápido |
 
-**Cuándo revisitar**: si Ronin L2 cambia las semantics post-12 mayo 2026 (block time 100-200ms en vez de 3s), revisar el row de mutex (mayor concurrencia justifica Redis-tier). Si aparece un patrón de error nuevo (ej. "transaction underpriced" sin "replacement"), revisar el row de resync.
+**Cuándo revisitar**: si Ronin L2 cambia las semantics post-12 mayo 2026 (block time actual ~2s, era ~3s pre-hardfork), revisar el row de mutex (mayor concurrencia justifica Redis-tier). Si aparece un patrón de error nuevo (ej. "transaction underpriced" sin "replacement"), revisar el row de resync.
 
 ## 14. Glosario
 

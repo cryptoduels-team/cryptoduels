@@ -336,7 +336,7 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 **Impacto en CryptoDuels:**
 - `chainId` en `keylessWalletConfig`: sin cambio (mainnet sigue en 2020)
 - `eth_getLogs`: no puede abarcar rango L1+L2 en una sola call → separar por rango de bloques
-- Block times: 100-200ms (15× más rápido que antes)
+- Block times: ~2s (~1.5× más rápido que los ~3s pre-L2; 100-200ms era el target de marketing, no la cadencia desplegada)
 - **Skynet RPC: SUNSET** → configurar `transports` con terceros (ver §4)
 - RON sigue siendo gas token. Gas Sponsoring sin cambios mecánicos.
 

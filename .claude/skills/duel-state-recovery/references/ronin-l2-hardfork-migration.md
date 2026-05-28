@@ -8,7 +8,7 @@
 
 | Aspecto | Pre-L2 (sidechain) | Post-L2 (OP Stack) |
 |---|---|---|
-| Block time | ~3s | 100-200ms |
+| Block time | ~3s | ~2s (desplegado; 100-200ms era target marketing) |
 | Finality | 6s (Shillin fast finality, 22 validators DPoS) | `safe` ~10-30 min (batch a L1), `finalized` ~12-15 min (ZK proof) |
 | Reorg model | Shallow reorgs raros | Sequencer reorgs hasta `safe`; cero post-`finalized` |
 | Confirmation primitive | `CONFIRMATION_DEPTH = 5` (15s buffer) | Block tag `safe` (~30 min buffer criptoeconómico) |
@@ -49,7 +49,7 @@ const CONFIRMATION_DEPTH = 5n;
 
 **Pre-L2**: 200-block chunks a ~3s/block → 600s = 10 min de chain por chunk. 24h downtime = ~36k bloques = ~180 chunks = 360 RPC requests.
 
-**Post-L2**: 200-block chunks a ~200ms/block → 40s de chain por chunk. 24h downtime = ~432k bloques = ~2160 chunks = 4320 RPC requests. Sigue dentro de la cuota diaria (140k/día), throughput trivial (~0.05 req/s sostenido).
+**Post-L2**: 200-block chunks a ~2s/block → 400s (~6.7 min) de chain por chunk. 24h downtime = ~43k bloques = ~216 chunks = 432 RPC requests. Sigue dentro de la cuota diaria (140k/día), throughput trivial (~0.005 req/s sostenido).
 
 **Recomendación post-L2**: subir `CHUNK_SIZE` a 500-1000 bloques una vez confirmado el límite del nuevo RPC (probable que sea más permisivo en OP Stack que el `200` heredado de Ronin geth).
 

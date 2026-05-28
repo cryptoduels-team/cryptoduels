@@ -11,7 +11,7 @@
 | **Gas (post-L2 hardfork 2026-05-12)** | EIP-1559 OP Stack: `priority_fee` floor 20 gwei + `base_fee` dinámica (starts 1 gwei). NO hardcodear — usar `provider.getFeeData()` | Mismo modelo |
 | **Consensus** | DPoS (22 validators: 12 governing + 10 rotating) | DPoS |
 | **EVM** | OP Stack (osaka EVM version en solc 0.8.31+) | OP Stack |
-| **Bloques** | 100-200ms post-L2 (era ~3s pre-hardfork) | 100-200ms |
+| **Bloques** | ~2s post-L2 (era ~3s pre-hardfork) | ~2s |
 | **Finalidad** | ~6 segundos | ~6 segundos |
 
 ## Contratos Clave
@@ -276,7 +276,7 @@ Ronin migró a OP Stack L2 con éxito. Estado confirmado:
   - `base_fee` dinámico desde 1 gwei
   - Componente L1 data fee añadido por tx (típicamente bajo en stable blob market)
   - Costes pre-hardfork ($0.10/duelo) pueden variar — re-medir con `eth_feeHistory`
-- **Block time**: 100-200ms (era ~3s) → `query.refetchInterval >= 2000ms` recomendado en frontend para no saturar al RPC
+- **Block time**: ~2s (era ~3s; ~1.5× más rápido — el target 100-200ms era marketing de la propuesta OP Stack) → `query.refetchInterval >= 2000ms` recomendado en frontend para no saturar al RPC
 - **`eth_getLogs` split point**: bloques `< 55,577,490` (mainnet) o `< 45,528,550` (Saigon) son pre-hardfork. Queries no pueden abarcar pre/post — usar 2 batches si se necesita historial completo
 - **EVM version**: cambió a `osaka` (solc 0.8.31+). Solc 0.8.35 (abr 2026) trae `erc7201` builtin
 - **CREATE2 standard factory `0x4e59b...`** ya disponible (blacklist levantado)

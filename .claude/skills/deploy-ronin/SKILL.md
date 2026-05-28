@@ -329,7 +329,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | `deployments/` must be committed | Required for upgrades and Sourcify re-verification |
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | `vrfGasPriceOffset` default 30 gwei. Ajustar via `setVrfGasPriceOffset()` si VRF atascado |
-| Block time post-L2 | **100-200ms** (15× más rápido). Ajustar polling intervals en worker/frontend |
+| Block time post-L2 | **~2s** (~1.5× más rápido que los ~3s pre-L2; 100-200ms era el target de marketing). Ajustar polling intervals en worker/frontend |
 | MAINNET_RPC_URL drift | `hardhat.config.ts` usa `MAINNET_RPC_URL`; mantener en sync con `.env` |
 
 ## L2 Migration — Invariantes Post-Hardfork
@@ -344,7 +344,7 @@ Mainnet L2 completado el **12 mayo 2026** (block 55,577,490). **Deep dive → [r
 |---|--------|--------|
 | 1 | VRF coordinator mainnet confirmado en [docs.roninchain.com/developers/tools/vrf](https://docs.roninchain.com/developers/tools/vrf) | ✅ Sin cambios post-hardfork |
 | 2 | `.env` usa `MAINNET_RPC_URL` con provider externo (NO Skynet) | Pendiente |
-| 3 | Worker: polling intervals ajustados (100-200ms bloques) | Pendiente |
+| 3 | Worker: polling intervals ajustados (~2s bloques post-L2) | Pendiente |
 | 4 | Frontend: `query.refetchInterval >= 2000ms` | Pendiente |
 | 5 | Test flujo completo en Saigon (post-L2) antes de mainnet | Pendiente |
 | 6 | `eth_getLogs` no abarcan block 55,577,490 (split obligatorio) | Pendiente |
