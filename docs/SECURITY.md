@@ -23,7 +23,7 @@
 ## Edge Cases
 
 ### VRF no responde
-- **Trigger**: VRF oracle no envía callback en `CANCEL_DELAY` bloques (2000 bloques @ ~150ms = ~5 minutos en Ronin L2)
+- **Trigger**: VRF oracle no envía callback en `CANCEL_DELAY` bloques (300 bloques @ ~2s = ~10 minutos en Ronin L2)
 - **Solución**: `cancelDuel(duelId)` disponible para cualquier jugador del duelo
 - **Access control**: `require(msg.sender == duel.player1 || msg.sender == duel.player2)`
 - **Condición**: `require(block.number > duel.createdBlock + CANCEL_DELAY)`
