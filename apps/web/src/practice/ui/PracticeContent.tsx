@@ -1,13 +1,7 @@
 'use client';
 
-import {
-  ArrowsDownUp,
-  CoinVertical,
-  Crown,
-  DiceFive,
-  GameController,
-} from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
+import { ArrowsDownUp, CoinVertical, Crown, DiceFive, GameController } from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -15,12 +9,12 @@ import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
 import { DiceAnimation } from '@/games/dice/DiceAnimation';
 import { HigherLowerAnimation } from '@/games/higher-lower/HigherLowerAnimation';
 import type { GameResult } from '@/games/types';
+import { usePracticeMachine } from '@/practice/hooks/usePracticeMachine';
+import type { PracticeGameId, PracticeResult } from '@/practice/types';
 import { PracticeChessGame } from '@/practice/ui/PracticeChessGame';
 import { PracticeContextPill } from '@/practice/ui/PracticeContextPill';
 import { PracticePongGame } from '@/practice/ui/PracticePongGame';
 import { PracticeResultState } from '@/practice/ui/PracticeResultState';
-import type { PracticeGameId, PracticeResult } from '@/practice/types';
-import { usePracticeMachine } from '@/practice/hooks/usePracticeMachine';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 
@@ -77,16 +71,10 @@ function PracticeChoosingState({
         >
           Modo práctica
         </h1>
-        <p className="text-sm text-text-secondary">
-          Juega contra la máquina sin dinero real.
-        </p>
+        <p className="text-sm text-text-secondary">Juega contra la máquina sin dinero real.</p>
       </div>
 
-      <ul
-        className="flex flex-col gap-3 w-full"
-        role="list"
-        aria-label="Elige un juego"
-      >
+      <ul className="flex flex-col gap-3 w-full" aria-label="Elige un juego">
         {GAME_LIST.map(({ id, label, Icon: GameIcon }) => (
           <li key={id}>
             <Button
@@ -121,19 +109,11 @@ function InstantGameAnimation({ gameId, result, onComplete }: InstantAnimationPr
   switch (gameId) {
     case 'coin-flip':
       return (
-        <CoinFlipAnimation
-          result={result}
-          playerAddress={PLAYER_ADDRESS}
-          onComplete={onComplete}
-        />
+        <CoinFlipAnimation result={result} playerAddress={PLAYER_ADDRESS} onComplete={onComplete} />
       );
     case 'dice':
       return (
-        <DiceAnimation
-          result={result}
-          playerAddress={PLAYER_ADDRESS}
-          onComplete={onComplete}
-        />
+        <DiceAnimation result={result} playerAddress={PLAYER_ADDRESS} onComplete={onComplete} />
       );
     case 'higher-lower':
       return (
@@ -186,21 +166,19 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   // (i.e., after a restart), not on first render.
   const hasMountedRef = useRef(false);
 
-  // On mount or when initialGameId is set, auto-select the game
+  // On mount or when initialGameId is set, auto-select the game.
+  // `actions` is referentially stable (see usePracticeMachine — useRef lazy
+  // init) so listing it in deps is safe and honest.
   useEffect(() => {
     if (initialGameId) {
       actions.selectGame(initialGameId);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialGameId]);
+  }, [initialGameId, actions]);
 
   // For instant games: when entering playing phase, resolve immediately.
-  // state.phase + gameId determine when this effect should run.
-  // actions.resolveInstantGame is a stable dispatch wrapper — intentionally
-  // omitted from deps to avoid an extra render cycle on mount.
+  // state.phase + gameId + stable `actions` are the genuine deps.
   const gameIdInPlaying = state.phase === 'playing' ? state.gameId : null;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: actions.resolveInstantGame is a stable dispatch wrapper; intentionally omitted
   useEffect(() => {
     if (
       state.phase === 'playing' &&
@@ -211,17 +189,21 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
       setAnimationDone(false);
       actions.resolveInstantGame();
     }
-  }, [state.phase, gameIdInPlaying]);
+  }, [state.phase, gameIdInPlaying, actions]);
 
-  // Reset animation flag when entering a new game
+  // Reset animation flag when entering a new game. The body only reads
+  // state.phase, so that is the only legitimate reactive dependency. (Game
+  // transitions always route through choosing/result before re-entering
+  // playing, so phase change is sufficient.)
   useEffect(() => {
     if (state.phase === 'playing') {
       setAnimationDone(false);
     }
-  }, [state.phase, gameIdInPlaying]);
+  }, [state.phase]);
 
-  // Focus result heading when entering result phase
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional — only fire on phase change
+  // Focus result heading when entering result phase. Refs are exempt from
+  // dependency arrays per React's rules — only state.phase and animationDone
+  // are listed because they are the actual reactive triggers.
   useEffect(() => {
     if (state.phase === 'result' && animationDone) {
       resultHeadingRef.current?.focus();
@@ -285,8 +267,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
 
     // For instant games, show animation first
     const needsAnimation =
-      !animationDone &&
-      (gameId === 'coin-flip' || gameId === 'dice' || gameId === 'higher-lower');
+      !animationDone && (gameId === 'coin-flip' || gameId === 'dice' || gameId === 'higher-lower');
 
     if (needsAnimation) {
       // Build a GameResult-compatible object from PracticeResult

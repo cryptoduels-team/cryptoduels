@@ -11,19 +11,28 @@
  * Design notes:
  *  - useMemo/useCallback are intentionally omitted — React Compiler handles
  *    memoization automatically (project convention).
+ *  - `actions` is stabilised via a lazy-init `useRef` so its identity is
+ *    constant across renders. `dispatch` from `useReducer` is guaranteed
+ *    stable by React, so each closure inside `actions` keeps working with
+ *    the same dispatch reference forever. This is what allows consumers to
+ *    list `actions.<method>` in their `useEffect` dependency arrays without
+ *    triggering re-renders or needing `biome-ignore` suppressions.
+ *  - `useRef` is not "manual memoization" — it is React's primitive for
+ *    stable mutable references, and is therefore CLAUDE.md-compliant even
+ *    in projects that ban `useMemo`/`useCallback`.
  *  - No wallet, wagmi, WebSocket, or contract imports allowed here.
  */
 
-import { useReducer } from 'react';
-import { cryptoRandomByte } from '@/shared/lib/random';
+import { useReducer, useRef } from 'react';
 import {
   gameOver,
   practiceReducer,
-  restart,
   resolveInstantGame,
+  restart,
   selectGame,
 } from '@/practice/practiceReducer';
 import type { PracticeGameId, PracticeResult, PracticeState } from '@/practice/types';
+import { cryptoRandomByte } from '@/shared/lib/random';
 
 export interface PracticeMachineActions {
   selectGame: (gameId: PracticeGameId) => void;
@@ -61,16 +70,22 @@ const INITIAL_STATE: PracticeState = { phase: 'choosing' };
 export function usePracticeMachine(): PracticeMachine {
   const [state, dispatch] = useReducer(practiceReducer, INITIAL_STATE);
 
-  const actions: PracticeMachineActions = {
-    selectGame: (gameId) => dispatch(selectGame(gameId)),
-    /**
-     * Generates a fresh seed outside the reducer (keeps reducer pure) then
-     * dispatches the RESOLVE_INSTANT action with the seed attached.
-     */
-    resolveInstantGame: () => dispatch(resolveInstantGame(buildSeed())),
-    gameOver: (result) => dispatch(gameOver(result)),
-    restart: () => dispatch(restart()),
-  };
+  // Build `actions` exactly once. `dispatch` is stable by React contract,
+  // so the closures captured on first render keep dispatching to the same
+  // reducer forever — no useMemo/useCallback needed.
+  const actionsRef = useRef<PracticeMachineActions | null>(null);
+  if (actionsRef.current === null) {
+    actionsRef.current = {
+      selectGame: (gameId) => dispatch(selectGame(gameId)),
+      /**
+       * Generates a fresh seed outside the reducer (keeps reducer pure) then
+       * dispatches the RESOLVE_INSTANT action with the seed attached.
+       */
+      resolveInstantGame: () => dispatch(resolveInstantGame(buildSeed())),
+      gameOver: (result) => dispatch(gameOver(result)),
+      restart: () => dispatch(restart()),
+    };
+  }
 
-  return { state, actions };
+  return { state, actions: actionsRef.current };
 }
