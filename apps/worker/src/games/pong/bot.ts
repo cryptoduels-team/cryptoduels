@@ -127,7 +127,9 @@ export class PongBot {
   private getOrCreateBotState(game: PongGameState, slot: 1 | 2): BotGameState {
     let s = this.perGame.get(game.duelId);
     if (!s) {
-      // 0x9E3779B1 = Fibonacci hash multiplier — keeps slot PRNGs uncorrelated from state.__rng
+      // 0x9E3779B1 = Fibonacci hash multiplier — keeps the bot's slot PRNG
+      // uncorrelated from the physics PRNG that PongGameManager owns in
+      // `rngByDuel` (both are seeded by `game.seed`).
       const prng = mulberry32(game.seed + slot * 0x9e3779b1);
       s = { prng, pending: null, lastBallVxSign: 0, lastSeqNumber: 0 };
       this.perGame.set(game.duelId, s);
