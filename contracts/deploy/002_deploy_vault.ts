@@ -82,6 +82,11 @@ export default deployScript(
         // artifact type no longer assigns. The runtime structure is unchanged
         // and other artifacts without the natspec (e.g. GameResolver) deploy
         // through `deploy(...)` with no cast — only the proxy path needs this.
+        //
+        // Re-verified empirically on 2026-05-28 against `@rocketh/proxy@^0.19.13`
+        // (bumped in PR #570): removing the cast still produces TS2322 with the
+        // same 1-entry mismatch in the inferred ABI tuple, so the upstream fix
+        // has not landed yet. Tracked in issue #246.
         artifact: artifacts.CryptoDuelsVault as Artifact<
           typeof artifacts.CryptoDuelsVault.abi
         >,
