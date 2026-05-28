@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  canonicalizeType,
   extractLayoutFromBuildInfo,
   compareLayouts,
   type StorageLayout,
@@ -264,6 +265,170 @@ describe('compareLayouts', () => {
     assert.ok(
       result.diffs.some((d) => d.kind === 'ADDED' && d.severity === 'SAFE'),
       'debe registrar el ADDED como SAFE',
+    );
+  });
+});
+
+// ─── canonicalizeType — AST ID stripping ──────────────────────────────────
+
+/**
+ * Closes tech-debt engram #2214.
+ *
+ * solc emits internal AST node IDs inside type strings like
+ * `t_contract(IERC20)1632`, `t_struct(Duel)3001_storage`. Those numbers are
+ * NOT canonical — they change across compiles depending on import order,
+ * file count, or compiler version, even when the contract source is
+ * untouched and the on-chain storage layout is binary-identical.
+ *
+ * Without canonicalization, the sentinel sees `1632 → 2383` as a UNSAFE
+ * type change and trips on every recompile. The comparator's real job
+ * (detecting actual slot moves and reinterpretations) gets buried in noise.
+ *
+ * These tests pin the contract: AST IDs are stripped before comparison,
+ * primitive types stay untouched, and the sentinel still detects real
+ * type changes and slot moves.
+ */
+describe('canonicalizeType — strips non-deterministic solc AST IDs', () => {
+  it('C1: strips contract AST IDs', () => {
+    assert.equal(canonicalizeType('t_contract(IERC20)1632'), 't_contract(IERC20)');
+    assert.equal(canonicalizeType('t_contract(IERC20)2383'), 't_contract(IERC20)');
+  });
+
+  it('C2: strips struct AST IDs while preserving the _storage suffix', () => {
+    assert.equal(
+      canonicalizeType('t_struct(Duel)3001_storage'),
+      't_struct(Duel)_storage',
+    );
+    assert.equal(
+      canonicalizeType('t_struct(TierConfig)2983_storage'),
+      't_struct(TierConfig)_storage',
+    );
+  });
+
+  it('C3: strips enum AST IDs', () => {
+    assert.equal(canonicalizeType('t_enum(DuelStatus)2976'), 't_enum(DuelStatus)');
+  });
+
+  it('C4: strips AST IDs nested inside mapping value types', () => {
+    assert.equal(
+      canonicalizeType('t_mapping(t_uint256,t_struct(Duel)3001_storage)'),
+      't_mapping(t_uint256,t_struct(Duel)_storage)',
+    );
+    assert.equal(
+      canonicalizeType('t_mapping(t_uint8,t_struct(TierConfig)2983_storage)'),
+      't_mapping(t_uint8,t_struct(TierConfig)_storage)',
+    );
+  });
+
+  it('C5: leaves primitive types untouched', () => {
+    assert.equal(canonicalizeType('t_address'), 't_address');
+    assert.equal(canonicalizeType('t_uint256'), 't_uint256');
+    assert.equal(canonicalizeType('t_bool'), 't_bool');
+    assert.equal(canonicalizeType('t_bytes32'), 't_bytes32');
+    assert.equal(
+      canonicalizeType('t_mapping(t_address,t_uint256)'),
+      't_mapping(t_address,t_uint256)',
+    );
+  });
+
+  it('C6: is idempotent (already-canonical input round-trips)', () => {
+    const once = canonicalizeType('t_mapping(t_uint256,t_struct(Duel)3001_storage)');
+    const twice = canonicalizeType(once);
+    assert.equal(twice, once);
+  });
+});
+
+describe('compareLayouts — AST ID resilience (regression barrier for engram #2214)', () => {
+  it('AST1: pure AST ID drift on a contract type is NOT reported as a diff', () => {
+    const BASELINE_WITH_OLD_AST: StorageLayout = {
+      storage: [
+        { label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)1632' },
+      ],
+      types: {},
+    };
+    const CURRENT_WITH_NEW_AST: StorageLayout = {
+      storage: [
+        { label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)2383' },
+      ],
+      types: {},
+    };
+    const result = compareLayouts(BASELINE_WITH_OLD_AST, CURRENT_WITH_NEW_AST);
+    assert.equal(result.safe, true, 'AST-only drift must NOT trip the sentinel');
+    assert.equal(result.diffs.length, 0, 'no diffs expected when only AST IDs changed');
+  });
+
+  it('AST2: AST ID drift nested inside a mapping value type is also ignored', () => {
+    const BASELINE: StorageLayout = {
+      storage: [
+        {
+          label: 'duels',
+          slot: '0',
+          offset: 0,
+          type: 't_mapping(t_uint256,t_struct(Duel)3001_storage)',
+        },
+      ],
+      types: {},
+    };
+    const CURRENT: StorageLayout = {
+      storage: [
+        {
+          label: 'duels',
+          slot: '0',
+          offset: 0,
+          type: 't_mapping(t_uint256,t_struct(Duel)3808_storage)',
+        },
+      ],
+      types: {},
+    };
+    const result = compareLayouts(BASELINE, CURRENT);
+    assert.equal(result.safe, true);
+    assert.equal(result.diffs.length, 0);
+  });
+
+  it('AST3: a REAL type change (different base type) is still detected as UNSAFE', () => {
+    // Regression barrier: canonicalization must not blunt the sentinel's
+    // actual job. If a developer accidentally changes `usdc` from IERC20 to
+    // IERC721, the sentinel must catch it.
+    const BASELINE: StorageLayout = {
+      storage: [
+        { label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)1632' },
+      ],
+      types: {},
+    };
+    const CURRENT_WITH_TYPE_CHANGE: StorageLayout = {
+      storage: [
+        { label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC721)9999' },
+      ],
+      types: {},
+    };
+    const result = compareLayouts(BASELINE, CURRENT_WITH_TYPE_CHANGE);
+    assert.equal(result.safe, false);
+    assert.ok(result.diffs.some((d) => d.kind === 'TYPE_CHANGED' && d.field === 'usdc'));
+  });
+
+  it('AST4: a REAL slot swap is still detected as UNSAFE even with AST drift', () => {
+    // End-to-end regression barrier per engram #2214's explicit requirement:
+    // "Verify the new comparator catches an actual slot move."
+    const BASELINE: StorageLayout = {
+      storage: [
+        { label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)1632' },
+        { label: 'feeReceiver', slot: '1', offset: 0, type: 't_address' },
+      ],
+      types: {},
+    };
+    const CURRENT_WITH_SWAPPED_SLOTS: StorageLayout = {
+      storage: [
+        // AST ID drift PLUS real slot swap — canonicalization must not hide the swap.
+        { label: 'feeReceiver', slot: '0', offset: 0, type: 't_address' },
+        { label: 'usdc', slot: '1', offset: 0, type: 't_contract(IERC20)2383' },
+      ],
+      types: {},
+    };
+    const result = compareLayouts(BASELINE, CURRENT_WITH_SWAPPED_SLOTS);
+    assert.equal(result.safe, false, 'real slot swap must be caught even with AST drift around it');
+    assert.ok(
+      result.diffs.some((d) => d.kind === 'SLOT_MOVED'),
+      'must report SLOT_MOVED for at least one swapped field',
     );
   });
 });

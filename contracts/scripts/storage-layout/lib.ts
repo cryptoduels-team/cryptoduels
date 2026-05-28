@@ -66,6 +66,53 @@ export type CompareResult = {
   diffs: Diff[];
 };
 
+// ─── canonicalizeType ──────────────────────────────────────────────────
+
+/**
+ * Matches a solc-emitted AST node ID embedded inside a type string. solc
+ * emits patterns like `t_contract(IERC20)1632`, `t_struct(Duel)3001_storage`,
+ * `t_enum(DuelStatus)2976`. The trailing digits are AST node IDs assigned
+ * during compilation — they are NOT deterministic: import order, file count,
+ * or compiler version can renumber them even when the storage layout is
+ * binary-identical.
+ *
+ * The regex captures the bracketed prefix (group 1) and the optional storage
+ * suffix (group 2). The numeric ID between them is dropped on replace.
+ *
+ * Scope: only the keywords known to embed AST IDs in this codebase
+ * (`contract`, `struct`, `enum`). Solc also emits `userDefinedValueType` and
+ * memory-location suffixes (`_memory`, `_calldata`, `_ptr`) for UDVTs and
+ * function arguments — none are present in any current baseline or build-info
+ * under `storage-layouts/`. Adding them here is defensive coverage; storage
+ * layouts only ever carry `_storage`. Verified empirically against the
+ * generated baselines on 2026-05-28.
+ *
+ * Closes tech-debt engram #2214.
+ */
+const AST_ID_RE =
+  /(\bt_(?:contract|struct|enum|userDefinedValueType)\([^)]+\))\d+(_storage|_memory|_calldata|_ptr)?/g;
+
+/**
+ * Removes solc-assigned AST node IDs from a type string, preserving the
+ * structural shape (`t_contract(IERC20)`, `t_struct(Duel)_storage`, etc.).
+ *
+ * Idempotent: an already-canonical input round-trips unchanged because the
+ * regex requires `\d+` to match and stripped strings no longer have digits
+ * in those positions.
+ *
+ * @example
+ *   canonicalizeType('t_contract(IERC20)1632') === 't_contract(IERC20)'
+ *   canonicalizeType('t_struct(Duel)3001_storage') === 't_struct(Duel)_storage'
+ *   canonicalizeType('t_mapping(t_uint256,t_struct(Duel)3001_storage)')
+ *     === 't_mapping(t_uint256,t_struct(Duel)_storage)'
+ *   canonicalizeType('t_address') === 't_address'  // primitives untouched
+ */
+export function canonicalizeType(type: string): string {
+  return type.replace(AST_ID_RE, (_match, prefix: string, suffix: string | undefined) =>
+    suffix ? `${prefix}${suffix}` : prefix,
+  );
+}
+
 // ─── validateLayoutShape ────────────────────────────────────────────────
 
 /**
@@ -227,7 +274,12 @@ export function compareLayouts(
     const curEntry = currentByLabel.get(baseEntry.label);
     if (!curEntry) continue;
 
-    if (baseEntry.type !== curEntry.type) {
+    // Canonicalize before comparing so that solc-assigned AST node IDs
+    // (which are non-deterministic across compiles) don't generate spurious
+    // TYPE_CHANGED diffs. The raw `from`/`to` are still reported when the
+    // canonical forms differ, so a genuine type change keeps its full
+    // diagnostic detail. Closes tech-debt engram #2214.
+    if (canonicalizeType(baseEntry.type) !== canonicalizeType(curEntry.type)) {
       if (baseEntry.label === GAP_LABEL) {
         gapTypeChanged = { from: baseEntry.type, to: curEntry.type };
       } else {
@@ -367,5 +419,13 @@ function parseGapType(type: string): { base: string; size: number } {
       `Unable to parse gap type '${type}' — expected pattern 't_array(<BASE>)<N>_storage'`,
     );
   }
-  return { base: match[1]!, size: Number.parseInt(match[2]!, 10) };
+  // Canonicalize `base` so that an AST ID embedded inside a non-primitive
+  // gap element (e.g. `t_array(t_struct(Foo)42_storage)46_storage`) does
+  // not falsely trip `gapBaseChanged` between compiles. Today every gap
+  // in the codebase has a primitive base (`t_uint256`) so this is purely
+  // defensive — but cheap to do consistently with the rest of the comparator.
+  return {
+    base: canonicalizeType(match[1]!),
+    size: Number.parseInt(match[2]!, 10),
+  };
 }
