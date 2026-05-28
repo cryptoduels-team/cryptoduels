@@ -51,9 +51,23 @@ gga run || exit 1
 # ======== GGA END ========
 HOOK
 
-# Semgrep pre-push
+# Pre-push chain: F3-G7 file-size gate (WARN) + Semgrep security scan
 cat > "$HOOKS_DIR/pre-push" << 'HOOK'
 #!/usr/bin/env bash
+
+# Capture git's pre-push stdin once: bash's stdin is consumed by the first
+# reader and the file-size gate needs the same protocol that the rest of the
+# hook would otherwise eat.
+STDIN_BUF=$(cat)
+
+# === F3-G7 file-size gate (WARN-only today) ===
+# Convention: CLAUDE.md "Maximo 400 lineas por archivo".
+# Differential mode — warns only when this push moves a file across the
+# 400 LoC threshold; pre-existing violators stay silent. See AGENTS.md
+# "Pre-push gates" section. Exit code is always 0 — does NOT block the push.
+printf '%s' "$STDIN_BUF" | node scripts/check-file-size.mjs
+
+# === Semgrep security scan ===
 echo "Running Semgrep security scan..."
 export PYTHONUTF8=1
 
@@ -82,4 +96,4 @@ echo "Semgrep: no security issues found."
 HOOK
 
 chmod +x "$HOOKS_DIR/pre-commit" "$HOOKS_DIR/pre-push"
-echo "Git hooks installed: pre-commit (skip-policy + storage-drift + Solhint + GGA) + pre-push (Semgrep)"
+echo "Git hooks installed: pre-commit (skip-policy + storage-drift + Solhint + GGA) + pre-push (file-size + Semgrep)"
