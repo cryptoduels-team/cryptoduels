@@ -1,0 +1,352 @@
+'use client';
+
+import {
+  ArrowsDownUp,
+  CoinVertical,
+  Crown,
+  DiceFive,
+  GameController,
+} from '@phosphor-icons/react';
+import type { Icon } from '@phosphor-icons/react';
+import { AnimatePresence } from 'motion/react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
+import { DiceAnimation } from '@/games/dice/DiceAnimation';
+import { HigherLowerAnimation } from '@/games/higher-lower/HigherLowerAnimation';
+import type { GameResult } from '@/games/types';
+import { PracticeChessGame } from '@/practice/ui/PracticeChessGame';
+import { PracticeContextPill } from '@/practice/ui/PracticeContextPill';
+import { PracticePongGame } from '@/practice/ui/PracticePongGame';
+import { PracticeResultState } from '@/practice/ui/PracticeResultState';
+import type { PracticeGameId, PracticeResult } from '@/practice/types';
+import { usePracticeMachine } from '@/practice/hooks/usePracticeMachine';
+import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
+
+interface PracticeContentProps {
+  /** Optional: skip the choosing phase and go straight to this game. */
+  initialGameId?: PracticeGameId;
+}
+
+// ── Game metadata (display only) ─────────────────────────────────────────────
+
+interface GameMeta {
+  id: PracticeGameId;
+  label: string;
+  Icon: Icon;
+}
+
+const GAME_LIST: GameMeta[] = [
+  { id: 'coin-flip', label: 'Cara o cruz', Icon: CoinVertical },
+  { id: 'dice', label: 'Dado', Icon: DiceFive },
+  { id: 'higher-lower', label: 'Mayor o menor', Icon: ArrowsDownUp },
+  { id: 'chess', label: 'Ajedrez', Icon: Crown },
+  { id: 'pong', label: 'Pong', Icon: GameController },
+];
+
+/**
+ * Synthetic player address used by instant game animations.
+ * Sufficiently long to survive truncateAddress, not a real wallet address.
+ */
+const PLAYER_ADDRESS = 'practice-player';
+/** Synthetic opponent address — paired with PLAYER_ADDRESS for animation IDs. */
+const BOT_ADDRESS = 'practice-machine';
+
+// ── Choosing phase ────────────────────────────────────────────────────────────
+
+function PracticeChoosingState({
+  onSelect,
+  headingRef,
+}: {
+  onSelect: (gameId: PracticeGameId) => void;
+  // React 19's `useRef<T>(null)` returns `RefObject<T | null>` (the
+  // initial-value type is preserved in the ref type, unlike React 18 which
+  // collapsed it to `RefObject<T>`). Match the caller's type to keep
+  // assignment safe without a non-null assertion.
+  headingRef?: React.RefObject<HTMLHeadingElement | null>;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-6 py-8 w-full max-w-[480px] mx-auto">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <h1
+          ref={headingRef}
+          className="font-display text-3xl font-semibold tracking-tight text-foreground"
+          tabIndex={-1}
+          id="practice-heading"
+        >
+          Modo práctica
+        </h1>
+        <p className="text-sm text-text-secondary">
+          Juega contra la máquina sin dinero real.
+        </p>
+      </div>
+
+      <ul
+        className="flex flex-col gap-3 w-full"
+        role="list"
+        aria-label="Elige un juego"
+      >
+        {GAME_LIST.map(({ id, label, Icon: GameIcon }) => (
+          <li key={id}>
+            <Button
+              variant="outline"
+              onClick={() => onSelect(id)}
+              className={cn(
+                'w-full h-14 justify-start gap-3 px-5',
+                'text-base font-medium text-foreground',
+                'hover:bg-surface-elevated',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
+              )}
+            >
+              <GameIcon size={20} weight="light" aria-hidden="true" />
+              {label}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// ── Playing phase — instant games ─────────────────────────────────────────────
+
+interface InstantAnimationProps {
+  gameId: PracticeGameId;
+  result: GameResult;
+  onComplete: () => void;
+}
+
+function InstantGameAnimation({ gameId, result, onComplete }: InstantAnimationProps) {
+  switch (gameId) {
+    case 'coin-flip':
+      return (
+        <CoinFlipAnimation
+          result={result}
+          playerAddress={PLAYER_ADDRESS}
+          onComplete={onComplete}
+        />
+      );
+    case 'dice':
+      return (
+        <DiceAnimation
+          result={result}
+          playerAddress={PLAYER_ADDRESS}
+          onComplete={onComplete}
+        />
+      );
+    case 'higher-lower':
+      return (
+        <HigherLowerAnimation
+          result={result}
+          playerAddress={PLAYER_ADDRESS}
+          onComplete={onComplete}
+        />
+      );
+    default:
+      // Should never reach here — instant games are coin-flip, dice, higher-lower
+      onComplete();
+      return null;
+  }
+}
+
+// ── PracticeContent — main orchestrator ──────────────────────────────────────
+
+/**
+ * Orchestrates the full practice mode flow:
+ *   choosing → playing → (animation for instant games) → result
+ *
+ * Phase notes:
+ *  - Instant games (coin-flip, dice, higher-lower): dispatches resolveInstantGame()
+ *    when entering playing phase. State immediately transitions to `result` in
+ *    the reducer. PracticeContent then shows the animation using the resolved
+ *    result; when the animation completes, transitions to the result screen.
+ *  - Interactive games (chess, pong): mounts PracticeChessGame / PracticePongGame
+ *    which call onGameOver(result) when the game ends. PracticeContent then shows
+ *    the result screen directly.
+ *
+ * WCAG 2.2:
+ *  - aria-live="polite" on the phase container for phase change announcements.
+ *  - Focus moves to the heading on phase change (choosing → result).
+ */
+export function PracticeContent({ initialGameId }: PracticeContentProps) {
+  const { state, actions } = usePracticeMachine();
+  const router = useRouter();
+
+  // For instant games: track whether the animation has finished playing.
+  // When state.phase === 'result' but animationDone === false → show animation.
+  // When animationDone === true → show PracticeResultState.
+  const [animationDone, setAnimationDone] = useState(false);
+
+  // Result heading ref — focus is moved here on entering result phase.
+  const resultHeadingRef = useRef<HTMLHeadingElement>(null);
+  const choosingHeadingRef = useRef<HTMLHeadingElement>(null);
+  // Guard: skip the initial mount fire for the choosing focus effect.
+  // Focus should only move to the choosing heading on phase transitions
+  // (i.e., after a restart), not on first render.
+  const hasMountedRef = useRef(false);
+
+  // On mount or when initialGameId is set, auto-select the game
+  useEffect(() => {
+    if (initialGameId) {
+      actions.selectGame(initialGameId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialGameId]);
+
+  // For instant games: when entering playing phase, resolve immediately.
+  // state.phase + gameId determine when this effect should run.
+  // actions.resolveInstantGame is a stable dispatch wrapper — intentionally
+  // omitted from deps to avoid an extra render cycle on mount.
+  const gameIdInPlaying = state.phase === 'playing' ? state.gameId : null;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: actions.resolveInstantGame is a stable dispatch wrapper; intentionally omitted
+  useEffect(() => {
+    if (
+      state.phase === 'playing' &&
+      (gameIdInPlaying === 'coin-flip' ||
+        gameIdInPlaying === 'dice' ||
+        gameIdInPlaying === 'higher-lower')
+    ) {
+      setAnimationDone(false);
+      actions.resolveInstantGame();
+    }
+  }, [state.phase, gameIdInPlaying]);
+
+  // Reset animation flag when entering a new game
+  useEffect(() => {
+    if (state.phase === 'playing') {
+      setAnimationDone(false);
+    }
+  }, [state.phase, gameIdInPlaying]);
+
+  // Focus result heading when entering result phase
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional — only fire on phase change
+  useEffect(() => {
+    if (state.phase === 'result' && animationDone) {
+      resultHeadingRef.current?.focus();
+    }
+  }, [state.phase, animationDone]);
+
+  // Focus choosing heading on restart — skips initial mount to avoid
+  // stealing focus on page load (only fires on transitions back to choosing).
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    if (state.phase === 'choosing') {
+      choosingHeadingRef.current?.focus();
+    }
+  }, [state.phase]);
+
+  function handleGameSelect(gameId: PracticeGameId) {
+    actions.selectGame(gameId);
+  }
+
+  function handleInteractiveGameOver(result: PracticeResult) {
+    actions.gameOver(result);
+  }
+
+  function handleAnimationComplete() {
+    setAnimationDone(true);
+  }
+
+  function handleRestart() {
+    setAnimationDone(false);
+    actions.restart();
+  }
+
+  // Determine what to render in the playing phase
+  function renderPlayingPhase() {
+    if (state.phase !== 'playing') return null;
+    const { gameId } = state;
+
+    if (gameId === 'chess') {
+      return <PracticeChessGame onGameOver={handleInteractiveGameOver} />;
+    }
+    if (gameId === 'pong') {
+      return <PracticePongGame onGameOver={handleInteractiveGameOver} />;
+    }
+
+    // Instant games: state has already transitioned to 'result' by the time
+    // we re-render (resolveInstantGame dispatches synchronously via useReducer).
+    // This branch renders a loading placeholder if the reducer hasn't processed yet.
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="text-sm text-text-muted">Resolviendo…</span>
+      </div>
+    );
+  }
+
+  function renderResultOrAnimation() {
+    if (state.phase !== 'result') return null;
+    const { result, gameId } = state;
+
+    // For instant games, show animation first
+    const needsAnimation =
+      !animationDone &&
+      (gameId === 'coin-flip' || gameId === 'dice' || gameId === 'higher-lower');
+
+    if (needsAnimation) {
+      // Build a GameResult-compatible object from PracticeResult
+      // Instant games set playerResult / opponentResult as the display values
+      const gameResult: GameResult = {
+        winnerId: result.outcome === 'win' ? PLAYER_ADDRESS : BOT_ADDRESS,
+        loserId: result.outcome === 'win' ? BOT_ADDRESS : PLAYER_ADDRESS,
+        winnerDisplay: result.outcome === 'win' ? result.playerResult : result.opponentResult,
+        loserDisplay: result.outcome === 'win' ? result.opponentResult : result.playerResult,
+        isTie: result.outcome === 'draw',
+      };
+
+      return (
+        <InstantGameAnimation
+          gameId={gameId}
+          result={gameResult}
+          onComplete={handleAnimationComplete}
+        />
+      );
+    }
+
+    return (
+      <PracticeResultState
+        result={result}
+        headingRef={resultHeadingRef}
+        onRestart={handleRestart}
+        onExit={() => router.push('/lobby')}
+      />
+    );
+  }
+
+  return (
+    <div
+      className="flex flex-col items-center gap-6 px-4 py-8 min-h-[100dvh]"
+      aria-live="polite"
+      aria-atomic="false"
+    >
+      {/* Persistent badge — visible in all phases */}
+      <PracticeContextPill className="self-center" />
+
+      {/* Phase content — AnimatePresence enables smooth phase transitions */}
+      <AnimatePresence mode="wait">
+        {state.phase === 'choosing' && (
+          <div key="choosing" className="w-full">
+            <PracticeChoosingState onSelect={handleGameSelect} headingRef={choosingHeadingRef} />
+          </div>
+        )}
+
+        {state.phase === 'playing' && (
+          <div key={`playing-${state.gameId}`} className="w-full">
+            {renderPlayingPhase()}
+          </div>
+        )}
+
+        {state.phase === 'result' && (
+          <div key={`result-${animationDone ? 'screen' : 'anim'}`} className="w-full">
+            {renderResultOrAnimation()}
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

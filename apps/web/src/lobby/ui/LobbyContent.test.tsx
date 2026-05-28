@@ -304,6 +304,36 @@ describe('LobbyContent — Suspense skeleton + remaining onClick coverage', () =
   });
 });
 
+// === Practice CTA ===
+
+describe('LobbyContent — practice mode CTA', () => {
+  it('LC.21 — "Practicar sin dinero" link is present and points to /practica', () => {
+    render(<LobbyContent />);
+    const practiceLink = screen.getByRole('link', { name: /Practicar sin dinero/i });
+    expect(practiceLink).toBeInTheDocument();
+    expect(practiceLink).toHaveAttribute('href', '/practica');
+  });
+
+  it('LC.22 — practice CTA is secondary (rendered alongside search button)', () => {
+    render(<LobbyContent />);
+    // Primary CTA (search button) still present
+    expect(screen.getByRole('button', { name: 'Buscar oponente' })).toBeInTheDocument();
+    // Secondary CTA present without replacing primary
+    expect(screen.getByRole('link', { name: /Practicar sin dinero/i })).toBeInTheDocument();
+  });
+
+  it('LC.23 — practice CTA does not interfere with matchmaking state', () => {
+    // Clicking the practice CTA must not change game mode or tier state
+    render(<LobbyContent />);
+    const practiceLink = screen.getByRole('link', { name: /Practicar sin dinero/i });
+    // Verify it is a link (not a button that fires side effects)
+    expect(practiceLink.tagName).toBe('A');
+    // Game cards are still rendering correctly after practice link is present
+    const modeGroup = screen.getByRole('radiogroup', { name: 'Modo de juego' });
+    expect(modeGroup.querySelectorAll('[role="radio"]')).toHaveLength(3);
+  });
+});
+
 // NOTE: LobbyContentSkeleton (lines 22-49) is the Suspense fallback that
 // renders only when a descendant of LobbyContentInner suspends. In the test
 // environment, no descendant suspends because all dynamic imports (useEffect
