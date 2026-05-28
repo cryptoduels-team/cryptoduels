@@ -110,4 +110,39 @@ describe('usePracticeMachine', () => {
       expect(result.current.state.result.playerResult).toBe('CARA');
     }
   });
+
+  it('UPM.8 — actions reference is referentially stable across re-renders (invariant)', () => {
+    // Why this matters: consumers list `actions.<method>` in useEffect deps.
+    // If the actions object identity changes per render, those effects re-fire
+    // on every parent render, causing infinite render loops or dropped state.
+    // Three biome-ignore suppressions in PracticeContent.tsx existed precisely
+    // because actions was being recreated on every render. Stabilising the
+    // reference here removes the need for those suppressions and keeps consumer
+    // effects honest about their dependencies.
+    const { result, rerender } = renderHook(() => usePracticeMachine());
+
+    const actionsOnFirstRender = result.current.actions;
+    rerender();
+    const actionsOnSecondRender = result.current.actions;
+    rerender();
+    const actionsOnThirdRender = result.current.actions;
+
+    expect(actionsOnSecondRender).toBe(actionsOnFirstRender);
+    expect(actionsOnThirdRender).toBe(actionsOnFirstRender);
+  });
+
+  it('UPM.9 — individual action callbacks are referentially stable across re-renders', () => {
+    // Defensive: even if `actions` object becomes stable, a future refactor
+    // could rebuild the inner callbacks. Pin each callback identity so the
+    // contract is explicit at the method level.
+    const { result, rerender } = renderHook(() => usePracticeMachine());
+
+    const { selectGame, resolveInstantGame, gameOver, restart } = result.current.actions;
+    rerender();
+
+    expect(result.current.actions.selectGame).toBe(selectGame);
+    expect(result.current.actions.resolveInstantGame).toBe(resolveInstantGame);
+    expect(result.current.actions.gameOver).toBe(gameOver);
+    expect(result.current.actions.restart).toBe(restart);
+  });
 });
