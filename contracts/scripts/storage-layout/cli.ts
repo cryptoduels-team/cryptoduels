@@ -21,6 +21,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
+  canonicalizeType,
   extractLayoutFromBuildInfo,
   compareLayouts,
   validateLayoutShape,
@@ -76,9 +77,22 @@ function loadBaseline(contractName: string): StorageLayout | null {
 
 function saveBaseline(contractName: string, layout: StorageLayout): void {
   if (!existsSync(BASELINE_DIR)) mkdirSync(BASELINE_DIR, { recursive: true });
+  // Canonicalize the persisted `type` strings so that baselines do not carry
+  // solc-assigned AST node IDs across compiles. `compareLayouts` already
+  // canonicalizes at compare time (retrocompatible with pre-existing
+  // baselines), but persisting canonical forms lets old baselines drift back
+  // to clean shape the next time `storage:update` runs — no forced migration
+  // and no in-flight PR breaks. Closes tech-debt engram #2214.
+  const canonicalLayout: StorageLayout = {
+    ...layout,
+    storage: layout.storage.map((entry) => ({
+      ...entry,
+      type: canonicalizeType(entry.type),
+    })),
+  };
   writeFileSync(
     baselinePath(contractName),
-    `${JSON.stringify(layout, null, 2)}\n`,
+    `${JSON.stringify(canonicalLayout, null, 2)}\n`,
     'utf8',
   );
 }
