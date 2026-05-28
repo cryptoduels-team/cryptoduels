@@ -267,8 +267,13 @@ describe('LobbyContent — IS_MOCK_MODE gate (mockStats lazy load)', () => {
     mockEnv.IS_MOCK_MODE = true;
     render(<LobbyContent />);
     // mockStats is loaded via dynamic import in useEffect; wait for the indicator section.
-    const status = await waitFor(() =>
-      screen.getByRole('status', { name: 'Estado del lobby' }),
+    // Timeout extended to 5000ms (Vitest default testTimeout) because the
+    // default 1000ms waitFor budget is insufficient under fork-pool contention
+    // for JIT transform + dynamic import resolution + render + effects. See
+    // engram tech-debt/flaky-dynamic-import-waitfor for the diagnostic trail.
+    const status = await waitFor(
+      () => screen.getByRole('status', { name: 'Estado del lobby' }),
+      { timeout: 5000 },
     );
     expect(status).toBeInTheDocument();
     // playersOnline and avgWaitTime from MOCK_STATS are rendered.
