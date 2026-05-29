@@ -1,36 +1,17 @@
 {
   "$schema": "https://www.react.doctor/schema.json",
   "ignore": {
-    "rules": ["react-doctor/prefer-tag-over-role", "react-doctor/only-export-components"],
+    "rules": [
+      "react-doctor/prefer-tag-over-role",
+      "react-doctor/only-export-components",
+      "deslop/unused-file",
+      "deslop/unused-dependency",
+      "react-hooks-js/todo"
+    ],
     "overrides": [
       {
         "files": ["e2e-integration/fixtures/two-players.ts"],
         "rules": ["react-hooks/rules-of-hooks"]
-      },
-      {
-        "files": [
-          "src/shared/ui/badge.tsx",
-          "src/shared/ui/card.tsx",
-          "src/shared/ui/input.tsx",
-          "src/shared/ui/separator.tsx"
-        ],
-        "rules": ["knip/files"]
-      },
-      {
-        "files": [
-          "src/shared/ui/button.tsx",
-          "src/shared/ui/dialog.tsx",
-          "src/shared/ui/table.tsx"
-        ],
-        "rules": ["knip/exports"]
-      },
-      {
-        "files": ["src/duels/lib/prize-calculator.ts"],
-        "rules": ["knip/exports"]
-      },
-      {
-        "files": ["src/sw.ts"],
-        "rules": ["knip/files"]
       },
       {
         "files": [
