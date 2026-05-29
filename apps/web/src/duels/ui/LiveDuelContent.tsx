@@ -25,10 +25,10 @@ import { usePublicClient } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
 import { phaseVariants } from '@/duels/lib/phase-variants';
-import type { DuelPhase } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { CancelledState } from '@/duels/ui/CancelledState';
+import { DuelConnectWalletGate, getGlowColor, LiveDuelFallback } from '@/duels/ui/live-duel-helpers';
 import { initialLiveDuelState, liveDuelReducer } from '@/duels/ui/live-duel-reducer';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
@@ -56,20 +56,6 @@ const PHASE_PANEL_PROPS = {
   transition: { duration: 0.3 },
   className: 'flex w-full flex-col items-center',
 } as const;
-
-function getGlowColor(phase: DuelPhase, isWin: boolean): string {
-  if (phase === 'choosing' || phase === 'resolving' || phase === 'cancelled')
-    return 'var(--matchmaking-glow-searching)';
-  return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
-}
-
-function LiveDuelFallback() {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background">
-      <p className="font-display text-[16px] text-text-secondary">Cargando duelo…</p>
-    </div>
-  );
-}
 
 /**
  * Wraps `LiveDuelContentInner` in a `<Suspense>` boundary so that
@@ -211,20 +197,7 @@ function LiveDuelContentInner() {
   // Block render until the wallet is connected. In live mode the player
   // address is authoritative — there is no mock fallback.
   if (!address) {
-    return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-6">
-        <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
-        <m.button
-          type="button"
-          onClick={() => push('/lobby')}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
-        >
-          Volver al lobby
-        </m.button>
-      </div>
-    );
+    return <DuelConnectWalletGate onBackToLobby={() => push('/lobby')} />;
   }
 
   // Skill games. Narrowing via the discriminant tag (`resolutionMode`) is the

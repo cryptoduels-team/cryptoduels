@@ -1,0 +1,43 @@
+import type { DuelOutcome, DuelResult } from '@/duels/types';
+import type { GameResult } from '@/games/types';
+import type { getTierById } from '@/matchmaking/data/matchmaking-data';
+
+/**
+ * Pure helper: maps a `GameResult` (from the game plugin's onGameOver callback)
+ * to a `DuelResult` suitable for the ResultState component.
+ *
+ * Extracted from `handleGameOver` in `SkillDuelContent.tsx`.
+ * The sentinel guard (PROD_ADDRESS_SENTINEL check) REMAINS in `handleGameOver`
+ * — only the pure result-building logic lives here.
+ *
+ * Display mapping contract:
+ *  - win:  playerResult = winnerDisplay, opponentResult = loserDisplay
+ *  - draw: same as win (both sides show the same display string typically)
+ *  - lose: playerResult = loserDisplay,  opponentResult = winnerDisplay
+ */
+export function buildSkillDuelResult(
+  result: GameResult,
+  playerAddress: `0x${string}`,
+  tier: ReturnType<typeof getTierById>,
+): DuelResult {
+  const outcome: DuelOutcome = result.isTie
+    ? 'draw'
+    : result.winnerId === playerAddress
+      ? 'win'
+      : 'lose';
+
+  const playerDisplay =
+    outcome === 'lose' ? result.loserDisplay : result.winnerDisplay;
+  const opponentDisplay =
+    outcome === 'lose' ? result.winnerDisplay : result.loserDisplay;
+
+  return {
+    outcome,
+    playerResult: playerDisplay,
+    opponentResult: opponentDisplay,
+    prizeAmount: tier?.prizePool ?? '0.00',
+    entryAmount: tier?.amount ?? '0.00',
+    feeAmount: tier?.fee ?? '0.00',
+    txHash: '',
+  };
+}
