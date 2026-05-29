@@ -24,7 +24,9 @@ const mockTier = {
   amount: '1.00',
   prizePool: '1.94',
   fee: '0.06',
-};
+  feeLabel: '3% comisión',
+  feeBps: 300,
+} as const;
 
 function makeResult(overrides: Partial<GameResult> = {}): GameResult {
   return {
