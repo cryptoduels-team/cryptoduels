@@ -12,7 +12,7 @@ Ambas son válidas en 2026. Default para CryptoDuels worker: **cockatiel** (comp
 | Métricas Prometheus out-of-box | Manual via events | ✓ `opossum-prometheus` |
 | Estado serializable | ✓ `toJSON()` + `initialState` | No nativo |
 | Madurez / adopción | Alta (TS) | Muy alta (Node Foundation) |
-| Última mayor | **3.2.1** npm; **4.0.0** en GitHub master (Node ≥22, ESM-only, policies como funciones libres — no publicado en npm aún) | 9.0 (jun 2025) — Node 20+, WHATWG Fetch |
+| Última mayor | **3.2.1** npm; **4.0.0** en GitHub master (Node ≥22, ESM-only, policies como funciones libres — no publicado en npm aún, confirmado may 2026) | 9.0 (jun 2025) — Node 20+, WHATWG Fetch |
 
 **Cuándo opossum**:
 - Stack ya tiene Prometheus → `opossum-prometheus` plug-and-play
@@ -52,7 +52,7 @@ const block = await breaker.fire(breaker.getSignal());
 
 ## Migración cockatiel 3.x → 4.x (cuando salga en npm)
 
-Cockatiel 4.0.0 está en GitHub master (Node ≥22, ESM-only) pero **aún no publicado en npm** (latest = 3.2.1). El worker ya cumple ambos requisitos. Cambios breaking:
+Cockatiel 4.0.0 está en GitHub master (Node ≥22, ESM-only) pero **aún no publicado en npm** (latest = 3.2.1, confirmado may 2026). El worker ya cumple ambos requisitos (Node 22/24 LTS + ESM). Cambios breaking:
 
 1. **API**: policies pasan de métodos estáticos a funciones libres — `circuitBreaker(handleAll, { ... })` ya es el patrón actual desde v3; la migración no afecta proyectos que ya usan la API funcional.
 2. **Backoff factories**: `ExponentialBackoff` ahora separa factory de instancia; `duration` es property (no método). Revisar si se accede a `.duration()` directamente (poco común en uso normal vía `wrap()`).

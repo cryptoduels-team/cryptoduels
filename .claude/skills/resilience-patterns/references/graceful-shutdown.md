@@ -231,6 +231,8 @@ async function closeRedis(redis: Redis): Promise<void> {
 | Hard watchdog keeps event loop alive | Process never exits cleanly on its own | Call `hardKill.unref()` |
 | Submitting new txs during drain | Nonce gaps, partial state | Check `!accepting` guard in NonceQueue |
 | Not saving matchmaking state | Queue orphans on restart | `matchmaking.pauseAndSave()` before exit |
+| Relying on `closeAllConnections()` to close WS | Upgraded sockets excluded (Node.js issue #53536) | Always call `drainWebSockets()` explicitly BEFORE `closeHttpServer()` |
+| No `overlapSeconds` in railway.toml | SIGTERM fires before new instance is ready → brief gap | Set `overlapSeconds` + `drainingSeconds` together for true zero-downtime |
 
 ---
 
@@ -241,6 +243,34 @@ function sleep(ms: number): Promise<void> {
 }
 
 async function closeHttpServer(server: import('http').Server): Promise<void> {
-  return new Promise(resolve => server.close(() => resolve()));
+  return new Promise(resolve => {
+    // Node 19+: server.close() already closes idle keep-alive connections automatically.
+    // closeIdleConnections() is kept for belt-and-suspenders and pre-v19 compat.
+    // ⚠️ closeAllConnections() does NOT close upgraded WebSocket sockets (Node.js issue #53536,
+    // documented in official Node.js HTTP docs since v22). Always drain WS BEFORE this call.
+    server.close(() => resolve());
+    server.closeIdleConnections();
+  });
 }
 ```
+
+---
+
+## Debugging Handle Leaks (Node 24+)
+
+If shutdown hangs past the hard watchdog budget, use `process.getActiveResourcesInfo()` to find what is keeping the event loop alive:
+
+```typescript
+// In the hard watchdog timeout handler:
+const hardKill = setTimeout(() => {
+  console.log(JSON.stringify({
+    action: 'shutdown_timeout_force_exit',
+    // Node 22.16+ / Node 24+: stable API (was experimental before)
+    activeHandles: process.getActiveResourcesInfo(),
+  }));
+  process.exit(1);
+}, HARD_EXIT_AFTER_MS);
+hardKill.unref();
+```
+
+Typical offenders: open `net.Socket` (HTTP keep-alive), WS upgraded sockets not terminated, `setInterval` timers not cleared, Redis pub/sub channels not unsubscribed.

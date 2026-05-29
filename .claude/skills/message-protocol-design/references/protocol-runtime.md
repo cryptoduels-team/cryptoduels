@@ -193,7 +193,68 @@ export type WsErrorCode = (typeof WsErrorCode)[keyof typeof WsErrorCode];
 
 ---
 
-## Zod 4 Updates (2026-05-22)
+## Zod 4 Updates (2026-05-29)
+
+### Zod 4 — Composable `discriminatedUnion`
+
+Zod 4 expande `z.discriminatedUnion` en dos dimensiones relevantes para el protocolo:
+
+**1. Discriminated unions anidadas (composable):**
+```typescript
+// Zod 4 — un discriminatedUnion puede ser miembro de otro
+const InboundError = z.discriminatedUnion('code', [
+  EnvelopeBase.extend({ type: z.literal('error'), data: z.object({ code: z.literal(4001), message: z.string() }) }),
+  EnvelopeBase.extend({ type: z.literal('error'), data: z.object({ code: z.literal(4010), message: z.string() }) }),
+]);
+
+const InboundMessageSchema = z.discriminatedUnion('type', [
+  AuthSchema,
+  JoinQueueSchema,
+  LeaveQueueSchema,
+  PingSchema,
+  InboundError, // ← discriminatedUnion como miembro
+]);
+```
+> En CryptoDuels este patrón aplica si los errores inbound algún día se ramifican por código. Por ahora el `InboundMessageSchema` no incluye errores; documentado para cuando escale.
+
+**2. `.encode()` con discriminador que usa codec:**
+Si el discriminador de un `discriminatedUnion` es un campo que pasa por un `z.codec()`, la llamada `.encode()` ahora funciona correctamente. Esto es relevante en schemas de salida que combinan `UsdcAmountCodec` con un `discriminatedUnion` (e.g., un mensaje unificado de resultado).
+
+**3. Discriminador acepta `z.union` y `z.pipe`:**
+```typescript
+// Nuevo en Zod 4 — discriminador puede ser una unión de literales
+z.object({ type: z.union([z.literal('duel_result'), z.literal('duel_result_v2')]) })
+// Útil para la ventana de migración v1→v2 sin duplicar la definición del handler
+```
+
+---
+
+### Exhaustiveness Checking en el Worker Dispatcher
+
+El router del CLIENTE ignora tipos desconocidos a propósito (forward-compat). El dispatcher del WORKER, sin embargo, opera sobre un conjunto CERRADO de mensajes inbound — todo lo que no pase el `discriminatedUnion` ya fue rechazado en el boundary. Por eso se puede (y debe) aplicar exhaustiveness con `never`:
+
+```typescript
+// apps/worker/src/ws/dispatcher.ts
+import type { InboundMessage } from '@cryptoduels/shared/ws/messages';
+
+function assertNever(x: never): never {
+  throw new Error(`Unhandled inbound message type: ${(x as { type: string }).type}`);
+}
+
+export function dispatch(msg: InboundMessage): void {
+  switch (msg.type) {
+    case 'auth':        return handleAuth(msg);
+    case 'join_queue':  return handleJoinQueue(msg);
+    case 'leave_queue': return handleLeaveQueue(msg);
+    case 'ping':        return handlePing(msg);
+    default:            return assertNever(msg); // TypeScript error si falta un case
+  }
+}
+```
+
+> `assertNever` convierte un olvido de compile-time en un error de runtime explícito — útil al añadir un nuevo `type` al `InboundMessageSchema`: el compilador señala el `default` hasta que se añada el `case` correspondiente. NO aplicar en el router del cliente (forward-compat exige `console.debug` + ignore, ver `message-router.ts`).
+
+---
 
 ### Zod 4.1 Codecs — BigInt Serialization
 

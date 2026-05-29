@@ -40,7 +40,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. ioredis v5.8.2 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar; v5.8.x: fix re-subscribe sharded pubsub + `CLIENT SETINFO` en handshake). Redis 8.6 GA (mayo 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (`XADD IDMP`/`IDMPAUTO` — no usar con `appendonly yes` + `aof-use-rdb-preamble no`, limitación conocida), `allkeys-lrm` eviction policy (Least Recently Modified), hot key detection (`HOTKEYS`), TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos (v5.12.1, añade client-side caching + OpenTelemetry nativo); ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible — no hay valor en migrar). **Licencia Redis 8**: tri-licencia RSALv2+SSPLv1+AGPLv3; CryptoDuels usa Redis como servidor sin redistribuirlo → sin impacto. Redis 8.6 incluye múltiples CVEs RCE — mantener version actualizada: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
+> Verificado: 2026-05-29. **ioredis v5.10.1** (latest marzo 2026; modo mantenimiento — node-redis recomendado para proyectos nuevos). **Redis 8.8 GA (2026-05-25)**: `INCREX` (window counter atómico — reemplaza INCR+EXPIRE+Lua, ver §11), `XNACK` (libera PEL sin ACK, ver §8), `ZUNION`/`ZINTER`/`ZUNIONSTORE`/`ZINTERSTORE` con agregador `COUNT`, hash field notifications, native Array. CVE-2026-25243 (RCE en RESTORE). Redis 8.6: >5x throughput vs 7.2, sorted sets -30.5% memoria, `allkeys-lrm`, `HOTKEYS`, stream idempotency (`XADD IDMP` — no usar con `appendonly yes` + `aof-use-rdb-preamble no`). Redis 8.4: `XREADGROUP CLAIM`. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. Redis 8.0: `HGETEX`/`HSETEX`/`HGETDEL` (field TTL). Railway provisiona Redis 7.x por defecto — validar con `INFO server`. **node-redis vs ioredis**: node-redis v5.12.1 tiene RESP3 + client-side caching + OTel nativo; ioredis es la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams, BullMQ-compatible). Mantener Redis actualizado (CVEs): https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
 
 # Redis Patterns — CryptoDuels Worker
 
@@ -299,10 +299,11 @@ Reglas clave (detalle completo en `references/streams-cluster.md`):
 - **Janitor con XAUTOCLAIM**: background loop por consumer reclama mensajes huerfanos (idle > 60s) de workers caidos. Redis 8.4 unifica esto con `XREADGROUP CLAIM <ms>`.
 - **Connection pool gotcha**: `BLOCK` bloquea la conexion entera — usa cliente ioredis dedicado para el consumer loop.
 - **Trim obligatorio**: `XADD ... MAXLEN ~ N *` (approximate, mucho mas barato).
+- **Redis 8.8**: `XNACK` — libera mensajes del PEL sin ACK, haciéndolos disponibles para re-delivery a otro consumer. Util cuando un worker no puede procesar un mensaje (formato inválido, downstream caído) sin descartarlo ni reintentar infinitamente. Detalle + sintaxis en `references/streams-cluster.md`.
 - **Redis 8.6**: stream idempotency nativo en XADD via `IDMP`/`IDMPAUTO`; **caveat**: no usar con `appendonly yes` + `aof-use-rdb-preamble no` (bug conocido, se corrige en el proximo patch). Antes de 8.6, dedup es responsabilidad del producer (eventId + SET).
 - **Redis 8.2**: `XDELEX` (borra si ACKed) y `XACKDEL` (ack+delete atomico) — liberar memoria del outbox sin esperar trim.
 
-Comandos: `XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK`, `XPENDING`, `XAUTOCLAIM`, `XDELEX` (8.2+), `XACKDEL` (8.2+).
+Comandos: `XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK`, `XNACK` (8.8+), `XPENDING`, `XAUTOCLAIM`, `XDELEX` (8.2+), `XACKDEL` (8.2+).
 
 ---
 
@@ -359,17 +360,11 @@ maxmemory-policy allkeys-lru     # Redis 7 default for CryptoDuels
 maxmemory-policy allkeys-lrm     # Redis 8.6+ — least recently MODIFIED
 ```
 
-`allkeys-lru` evicta el key menos recientemente **leido**. Funciona para CryptoDuels porque keys permanentes (leaderboards, checkpoints) se leen regularmente.
-
-**Redis 8.6+ alternativa: `allkeys-lrm`** (Least Recently Modified). Mejor para workloads donde un key se escribe una vez y se lee muchas veces — tipico de leaderboards. LRU los marca como "calientes" cada lectura aunque sean estables; LRM solo cuenta writes, dando ventaja a evictar caches volatiles antes que estructuras estables. Si pasamos a Redis 8.6 considerar `allkeys-lrm` para CryptoDuels.
+`allkeys-lru` evicta por último acceso (lectura). `allkeys-lrm` (Redis 8.6+, Least Recently Modified) evicta por último write — mejor para leaderboards que se leen mucho pero rara vez se escriben; LRU los marcaría como "calientes" en cada read aunque sean datos estables. Considerar `allkeys-lrm` si se migra a Redis 8.6.
 
 ### Hot key detection (Redis 8.6+)
 
-`HOTKEYS` y comandos asociados detectan keys con trafico desbalanceado (un key recibiendo >X% de operaciones). Util para descubrir contention en `cryptoduels:queue:tier:1` si se vuelve cuello de botella, o `cryptoduels:lock:player:{addr}` si un player esta atascado en un loop.
-
-**Monitor**: `MEMORY USAGE cryptoduels:leaderboard:wins` — sorted sets grow with player count. Redis 8.6 reduce sorted set memory ~30%, asi que 10k players ≈ 350 KB (antes 500 KB).
-
-**NEVER use `KEYS *` in production** — it blocks Redis on the full keyspace. Use `SCAN` with a cursor instead.
+`HOTKEYS` detecta keys con tráfico desbalanceado (>X% de operaciones). Útil para descubrir contention en `cryptoduels:queue:tier:1` o locks atascados. `MEMORY USAGE cryptoduels:leaderboard:wins` — Redis 8.6 reduce sorted sets ~30% (10k players ≈ 350 KB). **NEVER use `KEYS *` in production** — bloquea el event loop; usar `SCAN` con cursor.
 
 ---
 
@@ -407,7 +402,9 @@ Apply cheapest check first: type-specific sliding window → global token bucket
 
 **Fail open**: if Redis is unreachable, log the error and allow the message through. A Redis outage causing total traffic block is worse than briefly allowing excess messages.
 
-> **Full detail**: Lua scripts, `defineCommand` integration, `PenaltyManager` class, monitoring metrics → `references/rate-limiting.md`
+### INCREX — Rate Limiting Nativo (Redis 8.8+)
+
+`INCREX` = INCR + EXPIRE + bounds en un solo comando atómico, sin Lua. Devuelve `[newValue, appliedIncrement]`; `appliedIncrement === 0` → límite alcanzado. `ENX` asegura que `EX` solo aplica al crear la ventana. Railway provisiona Redis 7.x → verificar `INFO server` al startup. Usar solo para contadores de baja precisión (IP connections); para límites críticos seguir con Lua (evita boundary bursts). Ejemplo completo + feature-detect → `references/rate-limiting.md`.
 
 ### Lua Scripts vs Redis Functions (Redis 7.0+)
 
@@ -476,6 +473,8 @@ Reglas no negociables si pasamos a cluster:
 | Cluster sin hash tags entre keys del mismo player | MULTI/script Lua falla con CROSSSLOT | Hash tag `{playerAddress}` en keys relacionadas — §13 |
 | `slotsRefreshInterval: 0` en ioredis 5 cluster | Cluster topology cambia y cliente queda desactualizado | Habilitar explicitamente (`5000`ms tipico) — §13 |
 | Asumir Redis 7 features en Railway | Railway puede provisionar 6.x o 7.x — features 8.x faltan | Validar con `INFO server` al startup, fallback paths |
+| `INCREX` sin verificar version | Requiere Redis 8.8+; falla en Railway 7.x | `INFO server` al startup; fallback a Lua sliding window — §11 |
+| PEL atascado sin liberar mensajes | Workers faulty bloquean PEL; mensajes nunca llegan a otro consumer | `XNACK` (8.8+) libera inmediatamente; pre-8.8 usar `XAUTOCLAIM` manual — §8 |
 
 ---
 
@@ -485,7 +484,7 @@ Reglas no negociables si pasamos a cluster:
 |------|----------|
 | `references/redis-examples.md` | Full TypeScript: client setup, leaderboard, pub/sub, key registry, pipeline examples |
 | `references/rate-limiting.md` | Lua scripts (sliding window + token bucket), algorithm comparison, PenaltyManager, monitoring metrics |
-| `references/streams-cluster.md` | Streams consumer groups (two-phase, janitor, XAUTOCLAIM, Redis 8.x XDELEX/XACKDEL/idempotency) + Cluster mode (hash tags, sharded pub/sub, slotsRefreshInterval) |
+| `references/streams-cluster.md` | Streams consumer groups (two-phase, janitor, XAUTOCLAIM, XNACK 8.8+, XDELEX/XACKDEL 8.2+, idempotency) + Cluster mode (hash tags, sharded pub/sub, slotsRefreshInterval) |
 
 ### Related skills
 

@@ -3,6 +3,63 @@
 Detailed Lua scripts, algorithm comparisons, penalty escalation, and full RateLimiter class.
 Load this file only when implementing or debugging rate limiting in the worker.
 
+## INCREX — Rate Limiting Nativo Redis 8.8+
+
+> Requiere Redis 8.8+. Railway provisiona Redis 7.x por defecto — verificar con `INFO server` al startup. Si versión < 8.8, usar Lua `slidingWindowScript` (más abajo).
+
+`INCREX` combina INCR + EXPIRE + bounds en un solo comando atómico. Elimina la necesidad de Lua para el patrón contador+ventana.
+
+**Sintaxis:**
+```
+INCREX key [BYFLOAT f | BYINT n] [LBOUND lb] [UBOUND ub] [SATURATE]
+          [EX s | PX ms | EXAT ts | PXAT ts | PERSIST] [ENX]
+```
+
+- `UBOUND` — límite superior; si se alcanza, operación se omite por defecto (increment = 0)
+- `SATURATE` — en vez de omitir, clampea al bound
+- `ENX` — aplica `EX`/`PX` solo si la key no existe aún (no extiende ventana activa)
+- Devuelve `[newValue, appliedIncrement]` — si `appliedIncrement === 0`, el límite se alcanzó
+
+### Ejemplo: IP connection rate limit (reemplaza Lua)
+
+```typescript
+// Verificar version al startup una sola vez y cachear
+let redis88 = false
+redis.on("ready", async () => {
+  const info = await redis.info("server")
+  const match = info.match(/redis_version:(\d+)\.(\d+)/)
+  if (match) redis88 = Number(match[1]) > 8 || (Number(match[1]) === 8 && Number(match[2]) >= 8)
+})
+
+async function checkIpConnectionRate(ip: string, limit = 100, windowSec = 60): Promise<boolean> {
+  if (redis88) {
+    const [, applied] = await redis.call(
+      "INCREX", `cryptoduels:ratelimit:${ip}:conn`,
+      "BYINT", 1, "UBOUND", limit, "EX", windowSec, "ENX",
+    ) as [number, number]
+    return applied > 0 // true = allowed
+  }
+  // fallback: INCR + EXPIRE (no atómico — aceptable para IP connections)
+  const count = await redis.incr(`cryptoduels:ratelimit:${ip}:conn`)
+  if (count === 1) await redis.expire(`cryptoduels:ratelimit:${ip}:conn`, windowSec)
+  return count <= limit
+}
+```
+
+### Comparación con Lua sliding window
+
+| Aspecto | Lua sliding window | `INCREX` (8.8+) |
+|---------|-------------------|-----------------|
+| Precisión | Exacta (cada request = timestamp en sorted set) | Ventana fija (fixed window counter) |
+| Memoria | Alta (un entry por request) | Muy baja (un string) |
+| Burst boundary | Manejado (ventana deslizante) | Posible burst en boundary (fixed window) |
+| Disponibilidad | Redis 7+ | Redis 8.8+ |
+| Complejidad | Media (Lua) | Mínima (1 comando) |
+
+**Decisión CryptoDuels**: usar `INCREX` solo para contadores de baja precisión (IP connections). Para límites críticos por tipo de mensaje (`auth`, `join_queue`) seguir con Lua sliding window — mayor precisión y evita boundary bursts.
+
+---
+
 ## Algorithm Comparison
 
 | Algorithm | Accuracy | Memory | Burst handling | Complexity | Best for |

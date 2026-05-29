@@ -37,15 +37,17 @@ metadata:
 
 ## Critical Rules
 
-- Vitest pinned `4.1.6` (worker package.json). `pool: 'forks'` is MANDATORY — process isolation prevents WS/Redis leaks and is required for worker code that uses `process.chdir` and signal handlers (not available in `worker_threads`). In Vitest 4 it's the default, but keep the explicit flag for clarity.
+- Vitest pinned `4.1.7` (worker package.json — latest stable as of 2026-05-29). `pool: 'forks'` is MANDATORY — process isolation prevents WS/Redis leaks and is required for worker code that uses `process.chdir` and signal handlers (not available in `worker_threads`). In Vitest 4 it's the default, but keep the explicit flag for clarity.
 - vitest.config.ts canonical fields: `environment: 'node'` (NEVER `jsdom`), `globals: false` (explicit `import { describe, it, expect, vi } from 'vitest'`), `setupFiles: ['./test/setup.ts']`, `detectAsyncLeaks: true`, `testTimeout: 10_000`, `hookTimeout: 15_000`.
 - Vitest 4 breaking changes: accessing an unmocked export now THROWS (not `undefined`) — always spread `importOriginal()` in `vi.mock` factories. `vi.restoreAllMocks` only restores `vi.spyOn`-created spies, NOT automocks. `poolOptions` is removed (use top-level fields). `singleFork: true` → `maxWorkers: 1, isolate: false` (debug only, NEVER in CI).
-- Node Module Loader API (used by `vi.mock` / `vi.hoisted` in 4.1+) requires Node >= 22.15. Node 20 EOL was 2026-04-30 — worker MUST run on 22 LTS or 24 LTS. CI matrix should pin Node 22.x.
+- Node Module Loader API (used by `vi.mock` / `vi.hoisted` in 4.1+) requires Node >= 22.15. Node 20 EOL was 2026-04-30 — worker MUST run on 22 LTS or 24 LTS. CI matrix should pin Node 22.x. With Node 22.18+ TypeScript is stripped natively (`--strip-types`) with no extra config needed.
+- **`experimental.viteModuleRunner: false`** (Vitest 4.1, `pool: 'forks'` ONLY): bypasses Vite's module runner entirely, runs tests with native `import`. Faster startup, closer-to-production behavior. Restrictions: no `import.meta.env`, no aliases, no Vite plugins, no istanbul coverage (use v8). Relevant for the CryptoDuels worker (server-side, no Vite transforms needed). `vi.mock`/`vi.hoisted` still work via Node Module Loader API. Do NOT enable on jsdom/Edge runtime test suites.
 - Test patterns: use the REAL implementation of internal collaborators (`MatchmakingQueue`, `RateLimiter`) — mock ONLY external I/O (`duelCreator`, `sessions`, `publicClient`, `walletClient`). For WS tests use `ws-test-harness.ts` (canonical pattern from PR-A/B/C #388/389/390), not ad-hoc `new WebSocket()`.
 - Redis testing: `ioredis-mock` (unit tests, fast, in-memory) vs `testcontainers` (integration tests, real Redis behavior). Cluster scenarios use `vi.hoisted` mock + `globalSetup` with `provide` / `inject`. Always validate Lua scripts against a real Redis container before merge.
 - Fake timers: `vi.useFakeTimers()` is REQUIRED for heartbeat/queue/reconnect tests. Vitest 4.1+ uses `vi.setTimerTickMode('nextTimerAsync')` (sinon/fake-timers v15) for async-aware advance — never `setTimeout(0)` + real timers.
 - BigInt assertions: `expect(actual).toBe(expected)` where both are BigInt. NEVER `JSON.stringify` BigInt values in snapshots — serializer throws `TypeError`. Use string conversion in test fixtures.
-- Test execution: `pnpm vitest run` (CI single pass, no watch), `pnpm vitest --reporter=agent` (AI-friendly reduced noise), `pnpm vitest run --coverage` (V8 provider, AST-based). NEVER `npm` or `yarn` — packageManager is `pnpm@9.x`.
+- Test execution: `pnpm vitest run` (CI single pass, no watch), `pnpm vitest --reporter=agent` (AI-friendly: suppresses passing tests and console logs), `pnpm vitest run --coverage` (V8 provider, AST-based). NEVER `npm` or `yarn` — packageManager is `pnpm@9.x`. GitHub Actions reporter (Vitest 4.1) now auto-generates a **Job Summary** with test statistics and flaky test links — no config needed if running in GH Actions.
+- Test tag filtering supports logical operators: `pnpm vitest run --tags-filter="unit && !slow"`, `--tags-filter="integration || e2e"`. Use `TestRunner.matchesTags(tags[])` (since 4.1.1) to skip expensive setup when relevant tests are excluded.
 
 ## Context Economy
 
@@ -55,7 +57,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.6 (pinned). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul), **`vi.setTimerTickMode('nextTimerAsync')`** (sinon/fake-timers v15, ver §5). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), **`vi.restoreAllMocks` ya NO afecta automocks** — solo restaura spies creados con `vi.spyOn` (ver §11), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based + `ignoreEmptyLines` removido + `experimentalAstAwareRemapping` removido (activo por defecto). **`pool: 'forks'` es el default en Vitest 4** — el flag en CLAUDE.md sigue siendo obligatorio para claridad, pero ya no es un workaround. Requiere Vite >= 6.0. **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` introducido como patrón canónico — ver §4.
+> Verificado: 2026-05-29. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. **Vitest 4.1.7** (latest stable, pinned). **Vitest 5.0 en beta** (latest: v5.0.0-beta.3, 19-may-2026) — NO subir: requiere Node 22 + Vite 6.4; breaking changes: `expect.poll` falla si no resuelve, `sequential` test option removido, `attachmentsDir` movido a `.vitest/attachments/`, `--merge-reports` a `.vitest/blob/`, `loupe.inspect` → `pretty-format`. Vitest 4.1 (Mar 2026): Test Tags con filter `&&`/`!`/`||`, `matchesTags()` API (4.1.1+), `aroundEach`/`aroundAll`, `--detect-async-leaks` + `detectAsyncLeaks: true`, `test.extend` con `scope: 'file'|'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul), **`vi.setTimerTickMode('nextTimerAsync')`** (ver §5), `mockThrow`/`mockThrowOnce`, GH Actions reporter con Job Summary, `experimental.viteModuleRunner: false` (native Node.js, solo forks/threads — ver §2.1), **Vite 8 support** (4.1 es la primera versión con soporte day-1 Vite 8). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), **`vi.restoreAllMocks` ya NO afecta automocks** — solo restaura spies creados con `vi.spyOn` (ver §11). V8 coverage AST-based + `ignoreEmptyLines` removido + `experimentalAstAwareRemapping` removido (activo por defecto). **`pool: 'forks'` es el default en Vitest 4** — el flag en CLAUDE.md sigue siendo obligatorio para claridad, pero ya no es un workaround. **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` (irrelevante para `environment: 'node'`, relevante si añades Edge runtime tests). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` canónico — ver §4.
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -95,6 +97,16 @@ export default defineConfig({
   },
 });
 ```
+
+### 2.1 Experimental: `viteModuleRunner: false` (Vitest 4.1)
+
+Permite correr tests con `import` nativo de Node.js, sin la capa de transformación de Vite. Solo compatible con `pool: 'forks'` o `pool: 'threads'`.
+
+**Cuándo usarlo en CryptoDuels**: el worker no usa `import.meta.env` ni aliases de Vite. Si el proyecto no tiene transforms personalizados, activar esta opción reduce startup latency. **No activar** si se añaden tests de Edge runtime (que necesitan jsdom o `import.meta.env`).
+
+**Restricciones**: no `import.meta.env`, no aliases, no plugins Vite, no istanbul (usar v8 — ya es el default). `vi.mock`/`vi.hoisted` siguen funcionando via Node Module Loader API (Node >= 22.15). `vi.resetModules()` no puede invalidar el cache ES modules en este modo.
+
+**Config y ejemplo de setup condicional de containers**: ver `references/vitest-examples.md` (sección viteModuleRunner).
 
 **`pool: 'forks'` is mandatory** — el `ws.Server` bindea puertos. Sin process isolation, los test files paralelos comparten el mismo event loop de Node.js y las instancias `ws` se filtran entre archivos. Además, `pool: 'forks'` es necesario porque varios componentes del worker usan APIs de proceso (`process.chdir`, signal handlers para graceful shutdown) que NO están disponibles en `worker_threads`. El tradeoff es ~10-20% más lento que `threads`, aceptable para el tamaño del worker.
 
@@ -379,10 +391,33 @@ it('logs incluyen correlationId', async () => {
 
 ```typescript
 it('matches two players', { tag: ['unit'] }, async () => { /* ... */ });
+it('real Redis pair', { tag: ['integration'] }, async () => { /* ... */ });
 describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ });
 ```
 
 `describe.concurrent` is safe ONLY for stateless unit tests — NEVER for tests sharing a real WS server.
+
+**Filter syntax (Vitest 4.1)** — operadores lógicos y wildcards:
+
+```bash
+pnpm vitest run --tags-filter="unit"                   # solo unit
+pnpm vitest run --tags-filter="unit && !slow"          # unit excluyendo lentos
+pnpm vitest run --tags-filter="integration || e2e"    # integración o e2e
+```
+
+**`matchesTags(tags[])` (desde 4.1.1)** — útil para saltarse setup costoso (levantar container Redis) cuando los tests con `integration` tag no están incluidos en el filter:
+
+```typescript
+// vitest.global-setup.ts
+import { matchesTags } from 'vitest/node';
+
+export default async function ({ provide }) {
+  if (!matchesTags(['integration'])) return; // skip container si no hay tests de integración
+  const container = await new RedisContainer().start();
+  provide('redisUrl', container.getConnectionUrl());
+  return async () => container.stop();
+}
+```
 
 ## 10. Testing Error Scenarios — Summary
 
@@ -422,6 +457,8 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `vi.advanceTimersByTime` con callbacks async (sagas, redis) | Promesas no se resuelven dentro del avance — asserts fallan | Usar `vi.advanceTimersByTimeAsync`; sync es correcto solo para callbacks síncronos |
 | `vi.restoreAllMocks()` para limpiar automocks (Vitest 4) | Automocks ya no son afectados — solo restaura `vi.spyOn` spies | Llamar `vi.clearAllMocks()` o `vi.resetAllMocks()` para automocks |
 | `test.sequential` (Vitest 4) | API deprecated — ya no se garantiza el orden en futuros releases | Usar `{ concurrent: false }` en el test individual para overridear herencia |
+| `sequential` option en Vitest 5 beta | Removido completamente en v5.0.0-beta.2 | Migrar a `{ concurrent: false }` antes de subir a v5 |
+| `experimental.viteModuleRunner: false` con `pool: 'vmThreads'` | Incompatible — solo funciona con `forks` o `threads` | Mantener `pool: 'forks'` (ya es el default correcto) |
 | `coverage.ignoreEmptyLines` o `coverage.experimentalAstAwareRemapping` en config | Opciones removidas en Vitest 4 — build falla | Eliminar ambas opciones; AST remapping activo por defecto |
 
 ## 12. Redis Integration Testing — Resumen

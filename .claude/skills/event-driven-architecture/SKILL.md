@@ -36,7 +36,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. **Bus real**: `TypedEventBus` (node:events + rawListeners loop con `.catch()` por subscriber). Evento names en **PascalCase**. Bridge integrado en `EventProcessor.processLog()`. `captureRejections` de Node.js es una alternativa nativa válida pero el patrón hand-rolled da más control por handler. Resto de patrones EDA vigentes.
+> Verificado: 2026-05-29. **Bus real**: `TypedEventBus` (node:events + rawListeners loop con `.catch()` por subscriber). Evento names en **PascalCase**. Bridge integrado en `EventProcessor.processLog()`. `captureRejections` de Node.js es una alternativa nativa válida pero el patrón hand-rolled da más control por handler. Node.js **26** es el LTS actual (mayo 2026); Node 24+ usa `AsyncContextFrame` (V8-backed) para `AsyncLocalStorage` — no afectado por el crash bug `async_hooks` (CVE enero 2026, fix en v24.13.0+). Resto de patrones EDA vigentes.
 
 # Event-Driven Architecture — CryptoDuels Worker
 
@@ -126,7 +126,9 @@ Why `rawListeners()` instead of `emitter.emit()`:
 - Standard `emitter.emit()` stops at the first synchronous throw; this loop continues to all subscribers
 - Async rejections are caught via `.catch()` — they do not become unhandled rejections
 
-**Alternative**: `new EventEmitter({ captureRejections: true })` routes async rejections to `[Symbol.for('nodejs.rejection')]` or the `'error'` event. Simpler, but routes all async rejections to a single handler rather than isolating per-event. The hand-rolled loop gives us structured logging per subscriber. Node.js v22+ (stable, not experimental).
+**Alternative**: `new EventEmitter({ captureRejections: true })` routes async rejections to `[Symbol.for('nodejs.rejection')]` or the `'error'` event. Simpler, but routes all async rejections to a single handler rather than isolating per-event. The hand-rolled loop gives us structured logging per subscriber. Stable since Node.js v22; available in current Active LTS (Node 24).
+
+> **EventTarget vs EventEmitter (2026)**: `EventTarget` (`addEventListener` / `dispatchEvent`) is the web-platform API — use it only for code shared between Node.js and browsers, or when consuming Node built-ins that already return `EventTarget` (e.g., `AbortController`). For all server-side worker code in CryptoDuels, use `EventEmitter` — it supports multiple-arg payloads, chaining, `rawListeners`, and max-listener warnings that `EventTarget` lacks.
 
 **TypeScript type safety**: `@types/node` supports generics on `EventEmitter<EventMap>` since July 2024. `TypedEventBus` uses its own interface `DomainEvents` — equivalent safety without an extra package.
 
@@ -311,6 +313,7 @@ Key design implications:
 2. **VRF is the weakest link** — only at-most-once layer that cannot be upgraded (coordinator controls delivery). `VrfTimeout` event + manual cancel is the recovery path.
 3. **Bus is ephemeral** — crash mid-event = in-flight side effects lost. Crash recovery replays on-chain events, re-triggering handlers. Replay must not re-send WS messages.
 4. **True exactly-once is impossible** — the system achieves effectively-exactly-once via at-least-once delivery + idempotent processing at each boundary.
+5. **Outbox events need a DLQ** — any event written to Redis Streams that fails after N retries must route to a dead-letter queue (`events:dlq`) rather than stalling the consumer group. Alert via `CompensationEscalation`. See `references/eda-evolution.md §15`.
 
 ---
 
@@ -320,11 +323,11 @@ The following topics live in `references/eda-evolution.md` to keep this file und
 
 | Section | Topic | Trigger to load |
 |---------|-------|-----------------|
-| 12 | AsyncLocalStorage correlation context (Node 24) | Implementing handler logging/tracing or connecting `correlationId` across async chains |
-| 13 | Domain event versioning (V1 → V2 strategy)      | About to change a payload shape on the bus |
-| 14 | CQRS Lite vs Full CQRS — when to graduate       | Team debates "should we adopt full CQRS?" |
-| 15 | Internal bus vs Redis Streams vs Kafka          | Team debates moving off `node:events` |
-| 16 | AsyncIterator pull pattern (`events.on()`)      | Writing test helpers, VRF timeout monitors, or "await next event for this duelId" |
+| 12 | AsyncLocalStorage correlation context (Node 24+) | Implementing handler logging/tracing or connecting `correlationId` across async chains |
+| 13 | Domain event versioning (V1 → V2 strategy)       | About to change a payload shape on the bus |
+| 14 | CQRS Lite vs Full CQRS — when to graduate        | Team debates "should we adopt full CQRS?" |
+| 15 | Internal bus vs Redis Streams vs Kafka + Outbox + Inbox + DLQ | Team debates moving off `node:events`; implementing durable outbox; Redis 8.6 `IDMP` |
+| 16 | AsyncIterator pull pattern (`events.on()`)       | Writing test helpers, VRF timeout monitors, or "await next event for this duelId" |
 
 Quick rules without loading the file:
 - **Correlation**: use `AsyncLocalStorage` (Node 24 `AsyncContextFrame`) wrapping `bus.emit`. Never a global var.

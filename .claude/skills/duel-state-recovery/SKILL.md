@@ -45,7 +45,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-05-22. viem 2.x. ioredis v5 — `enableAutoPipelining: true` seguro en single-node; evitar en Redis Cluster con resharding dinámico (issue #2075). **Ronin L2 completado 12-may-2026** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Conduit (§8b). Backfill post-fork: chunk 500 (pendiente confirmar con RPC provider). Real code usa `getContractEvents` (no `getLogs` raw), key checkpoint `worker:lastProcessedBlock`, Redis queue keys `mm:queue:*` / `mm:induel` / `mm:duel:*`.
+> Verificado: 2026-05-29 contra `apps/worker/src/index.ts` (commit debb65a) y `apps/worker/src/duels/reconcile.ts`. viem 2.x. ioredis v5 — `enableAutoPipelining: true` seguro en single-node; evitar en Redis Cluster con resharding dinámico (issue #2075). **Ronin L2 completado 12-may-2026** — OP Stack + EigenDA activo, block time ~2s. **Skynet RPC SUNSET** → Chainstack / dRPC / Conduit (§9b). Backfill post-fork: chunk 500 (límite impuesto por RPC provider, no por viem; verificar con provider). Real code usa `getContractEvents` (no `getLogs` raw), key checkpoint `worker:lastProcessedBlock`, Redis queue keys `mm:queue:*` / `mm:induel` / `mm:duel:*`. **VrfTimeoutMonitor reemplazado por DuelReaper** — ver §7b.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -57,6 +57,7 @@ The CryptoDuels worker runs on Railway and restarts on every deploy, OOM kill, o
 |---|---|---|
 | Active duels (ACTIVE, not resolved) | On-chain + EventProcessor replay | Replay `DuelCreated` / `DuelResolved` via `EventListener.start()` |
 | Stale duels (resolved while down) | On-chain | `reconcileDuelState()` checks each tracked duel via `readContract` |
+| Zombie duels (timed out, stuck ACTIVE) | On-chain | `DuelReaper.tick()` — periodic self-heal + `emergencyCancel()` on-chain |
 | Matchmaking queue (waiting players) | In-memory / Redis | Lost on restart — players re-join; Redis-backed queue survives |
 | Last processed block | Redis checkpoint (`worker:lastProcessedBlock`) | `RedisCheckpointStore.getLastProcessedBlock()` |
 | Operator nonce | On-chain | `NonceQueue.sync()` → `getTransactionCount(operator, 'pending')` |
@@ -84,12 +85,16 @@ Orden estricto en `apps/worker/src/index.ts`:
 1. **Create RPC clients** — `createClients(config)`: HTTP + WS `PublicClient`, `WalletClient`, `OperatorAccount`
 2. **Verify RPC connectivity** — `getBlockNumber()`. Fatal si falla → `process.exit(1)`
 3. **Sync operator nonce** — `NonceQueue.sync()`. Fatal si falla → `process.exit(1)`
-4. **Connect Redis (optional)** — si `REDIS_URL` presente: `redis.connect()`. Sin Redis → `InMemoryCheckpointStore` + `MatchmakingQueue` (in-memory)
-5. **Start HTTP server** — health endpoints en `config.port` ANTES del WS
-6. **Start WS server** — acepta upgrades pero `workerState !== 'ready'` puede rechazar conexiones
-7. **Start EventListener** — `eventListener.start()` → replay desde checkpoint → subscribe (WS/HTTP). **Luego** `reconcileDuelState()` y set state `ready`
+   - **3b.** Connect Redis (optional) — si `REDIS_URL` presente: `redis.connect()`. Sin Redis → `InMemoryCheckpointStore` + `MatchmakingQueue` (in-memory). **Redis NO es fatal** si falla — worker continúa en modo degradado.
+4. **Start HTTP server** — health endpoints en `config.port` ANTES del WS
+5. **Start WS server** — acepta upgrades pero `healthServer.state !== 'ready'` rechaza conexiones hasta step 7
+6. **Start EventListener** — `eventListener.start()` → replay desde checkpoint → subscribe vía WS/HTTP.
+   - **6a.** Start chess/pong resolvers DESPUÉS del replay (evita desync de NonceQueue durante replay de eventos históricos)
+   - **6b.** `reconcileDuelState()` — verifica cada ACTIVE duel contra on-chain, limpia los stale
+   - **6c.** Start `DuelReaper` — loop periódico de auto-reparación y emergency cancel (reemplaza VrfTimeoutMonitor)
+7. **Set state → ready** — `healthServer.setState('ready')`. `/health/ready` devuelve 200. WS acepta nuevas conexiones.
 
-**Reglas críticas**: nunca skippear nonce sync (paso 3). Redis es opcional — el worker funciona en modo degradado (in-memory) sin él. El `reconcileDuelState()` ocurre DESPUÉS de `eventListener.start()` — el replay llena `DuelStateManager`, luego reconcile verifica cada duel activo contra on-chain.
+**Reglas críticas**: nunca skippear nonce sync (paso 3). Redis es opcional — el worker funciona en modo degradado (in-memory) sin él. El `reconcileDuelState()` ocurre DESPUÉS de `eventListener.start()` — el replay llena `DuelStateManager`, luego reconcile verifica cada duel activo contra on-chain. Los resolvers de chess/pong arrancan DESPUÉS del replay para evitar que desync el NonceQueue con txs fantasma.
 
 ---
 
@@ -222,7 +227,7 @@ export async function reconcileDuelState(
 }
 ```
 
-Reconcile no hace batch paralelo — itera secuencialmente. Ajustar si el número de duelos activos crece. Loguear siempre `reconcile:stale_duel` con `onChainStatus` para auditoría.
+Reconcile itera secuencialmente (un `readContract` por duel). Esto es correcto con volúmenes pequeños. Si el número de duelos activos crece, usar bounded concurrency: `Promise.all` sobre los reads (safe porque son pure reads) con un semáforo (`p-limit`) para no superar el budget de RPC HTTP (100 req/s según `.claude/rules/worker.md`). No implementar hoy — medir primero. Loguear siempre `reconcile:stale_duel` con `onChainStatus` para auditoría.
 
 ---
 
@@ -234,7 +239,28 @@ Flujo: `attemptBotRecovery()` → `scanForStuckDuel()` → walk `duelCounter` ba
 
 Rate-limited: 1 intento/min. Deshabilita bot tras 3 fallos consecutivos. Errores de revert `NotDuelParticipant` deshabilitan inmediatamente (config mismatch irrecuperable).
 
-**No confundir con VRF recovery de duelos de jugadores** — VRF callbacks los capta el `EventListener` vía `DuelResolved` event en el live subscription post-replay.
+**No confundir con DuelReaper (§7b)** — el bot-recovery es específico del bot player; DuelReaper cubre todos los duelos de jugadores reales.
+
+---
+
+## 7b. DuelReaper (duel-reaper.ts) — Zombie Duel Cleanup
+
+`DuelReaper` reemplaza `VrfTimeoutMonitor`. Arranca en **step 6c** (después de reconcile) y corre como loop periódico con intervalo configurable (`reaperIntervalMs`).
+
+**Dos umbrales de timeout** configurables en `config.ts`:
+- `reaperInstantTimeoutMs` — duelos de juegos instantáneos (sin juego de habilidad)
+- `reaperSkillTimeoutMs` — duelos con juego de habilidad (chess, pong, etc.)
+
+**Flujo por duel candidato** (filter: `now - createdAt >= timeout`):
+1. `readContract(duels, [duelId])` — verificar estado on-chain (source of truth)
+2. Si on-chain RESOLVED/CANCELLED pero en memoria ACTIVE → **self-heal**: `duelState.resolveDuel/cancelDuel()` + `matchmaking.clearDuel()` (sin tx)
+3. Si on-chain ACTIVE + `blocksElapsed >= reaperEmergencyTimeoutBlocks` → `creator.emergencyCancel(duelId)` on-chain (OPERATOR_ROLE)
+4. Si on-chain ACTIVE + bloques insuficientes → skip, reintentar en el siguiente tick (`reaper:soft_timeout_pending`)
+5. Tras `emergencyCancel` confirmado (receipt OK) → limpiar in-memory + notificar players con `duel:force_cancelled`
+
+**Invariante de seguridad**: el estado in-memory NUNCA se muta antes de confirmar el receipt de la tx on-chain. `Promise.allSettled` para limpiar matchmaking (no bloquea si uno falla).
+
+Logs clave: `reaper:self_heal_resolved`, `reaper:soft_timeout_pending`, `reaper:emergency_cancel`, `reaper:emergency_cancel_too_early`.
 
 ---
 
@@ -343,7 +369,8 @@ const watchdog = setTimeout(() => {
 | Redis down en startup | Worker continúa in-memory | Loguea `redis:disabled`; checkpoint se pierde al reiniciar |
 | Checkpoint corrompido | Gap parece incorrecto | `redis-cli DEL worker:lastProcessedBlock`; próximo boot hace full rebuild |
 | Duel bot stuck | `bot:recovery:stuck_duel_found` en logs | `attemptBotRecovery()` cancela on-chain; si falla 3×: `bot:recovery:disabled_permanently` |
-| VRF resuelto mientras caído | Duel se muestra ACTIVE en memory | `reconcileDuelState()` lo detecta via `readContract`; lo limpia |
+| VRF/game resuelto mientras caído | Duel se muestra ACTIVE en memory | `reconcileDuelState()` lo detecta via `readContract` al arrancar; lo limpia. `DuelReaper` lo detecta en runtime si el evento se pierde post-arrange. |
+| Duel zombie (stuck ACTIVE, sin resolver) | Duel ACTIVE on-chain + timeout superado | `DuelReaper` llama `emergencyCancel()` on-chain tras confirmar `blocksElapsed >= reaperEmergencyTimeoutBlocks` |
 | Player en queue + en duel | Doble estado (Redis queue) | `reconcileDuelState()` llama `matchmaking.clearDuel()` que limpia `mm:induel` |
 
 **Emergency reset**: `redis-cli DEL worker:lastProcessedBlock` → próximo boot hace full rebuild desde `vaultDeployBlock`.
@@ -366,6 +393,8 @@ const watchdog = setTimeout(() => {
 | Bot recovery confundido con startup recovery | Patrones mezclados | `bot-recovery.ts` es auto-healing loop; startup recovery es `EventListener + reconcile` |
 | Backfill sin split en hardfork | Rango que cruza #55,577,490 (mainnet) / #45,528,550 (Saigon) → error o logs incompletos | Ver §4a y `references/ronin-l2-hardfork-migration.md` |
 | Usar Skynet RPC post-hardfork | 100% fallos | Migrar a Conduit / Chainstack / dRPC |
+| `reconcileDuelState` sin bounded concurrency con muchos duelos activos | N requests en serie ≫ startup lento; en paralelo sin límite → burst > 100 req/s (RPC rate limit) | Usar `p-limit` con concurrency = 10–20 cuando el número de duelos activos supere ~50 (medir primero) |
+| Mutar estado in-memory antes del receipt de emergencyCancel | DuelReaper cancela en memoria antes de que la tx se confirme → inconsistencia si la tx revierte | El código real espera `waitForTransactionReceipt` antes de cualquier mutación in-memory |
 
 ---
 
@@ -402,6 +431,7 @@ Resumen: exactly-once *delivery* es imposible (Two Generals). CryptoDuels logra 
 | Duel state manager | `apps/worker/src/duels/state.ts` |
 | Startup reconcile | `apps/worker/src/duels/reconcile.ts` |
 | Bot self-healing | `apps/worker/src/matchmaking/bot-recovery.ts` |
+| Zombie duel cleanup (DuelReaper) | `apps/worker/src/duels/duel-reaper.ts` |
 | Redis queue keys reales | `apps/worker/src/matchmaking/redis-queue.ts` |
 | Queue state structure | `.claude/skills/matchmaking-engine` |
 | Operator nonce recovery | `.claude/skills/operator-wallet-management` |

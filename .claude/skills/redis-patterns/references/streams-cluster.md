@@ -52,6 +52,31 @@ const [nextId, claimed] = await redis.xautoclaim(
 
 Redis 8.4 simplifica esto con `XREADGROUP CLAIM <ms>`: lee nuevos Y reclama idle en una sola RT.
 
+### Redis 8.8: XNACK — Liberar mensajes sin ACK
+
+`XNACK` permite a un consumer liberar mensajes del PEL sin reconocerlos, devolviéndolos al grupo para re-delivery. Útil cuando un worker detecta un mensaje que no puede procesar (payload inválido, dependencia caída) sin querer perderlo ni reintentar infinitamente.
+
+```typescript
+// Liberar mensajes 1234-0 y 1235-0 de vuelta al grupo para otro consumer
+await redis.call(
+  "XNACK", "duel:outbox", "duel-events",
+  "SILENT",   // SILENT = no error si el ID no existe en el PEL
+  "IDS", 2,
+  "1234-0", "1235-0",
+)
+// FAIL: error si algún ID no existe (útil para assertions)
+// FATAL: libera Y reclama para re-deliver inmediatamente
+```
+
+**Comportamiento por mode:**
+| Mode | Comportamiento |
+|------|---------------|
+| `SILENT` | Ignora IDs que no están en el PEL — idempotente |
+| `FAIL` | Error si algún ID no existe en el PEL del consumer |
+| `FATAL` | Libera Y re-entrega inmediatamente a otro consumer disponible |
+
+**Pre-8.8**: la única alternativa era `XAUTOCLAIM` con un idle timeout (esperar que el mensaje quede huérfano), lo que introducía latencia artificial. `XNACK` permite liberar inmediatamente cuando el consumer sabe que no puede procesar.
+
 ### Redis 8.6 stream idempotency (NEW)
 
 Redis 8.6 anadio dedup nativo en `XADD` para evitar entradas duplicadas en at-least-once delivery. Hasta entonces, dedup sigue siendo responsabilidad del producer (incluir `eventId` en el payload + verificar contra SET de procesados — ver `idempotency-patterns`).

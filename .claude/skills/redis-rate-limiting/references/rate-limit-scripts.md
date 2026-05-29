@@ -390,3 +390,116 @@ export async function handleMessage(
 | 4000 | Generic server error |
 
 Standard codes 4000–4999 are reserved for application use per RFC 6455.
+
+---
+
+## increx-fixed-window.ts
+
+Redis 8.8.0 (GA 2026-05-25) — fixed-window counter atómico sin Lua.
+`INCREX` combina `INCR + EXPIRE + UBOUND` en un solo comando nativo.
+
+**Cuándo usar**: contadores de alta frecuencia donde la precisión de borde no es crítica
+(ping, chat, IP connections). Para `auth` y `join_queue` seguir con sliding window log.
+
+```typescript
+// apps/worker/src/rate-limiting/increx-fixed-window.ts
+import type { RedisClientType } from 'redis';
+
+export interface FixedWindowResult {
+  allowed: boolean;
+  current: number;
+  /** 0 if allowed; positive if denied (no retry-after from INCREX — use windowMs) */
+  retryAfterMs: number;
+  windowMs: number;
+}
+
+/**
+ * Fixed-window rate limiter using Redis 8.8+ INCREX.
+ *
+ * INCREX key BYINT 1 UBOUND <limit> PX <windowMs> ENX
+ *   - UBOUND: skips increment (returns delta=0) once cap is reached
+ *   - ENX: only sets TTL when key has no TTL → window does not reset on each request
+ *   - Returns [new_value, actual_increment]
+ *
+ * node-redis native binding not yet available (May 2026) → sendCommand.
+ */
+export async function checkFixedWindow(
+  redis: RedisClientType,
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<FixedWindowResult> {
+  const [newVal, delta] = await redis.sendCommand([
+    'INCREX', key,
+    'BYINT', '1',
+    'UBOUND', String(limit),
+    'PX',    String(windowMs),
+    'ENX',
+  ]) as [number, number];
+
+  const allowed = delta > 0;
+  return {
+    allowed,
+    current:      newVal,
+    retryAfterMs: allowed ? 0 : windowMs,
+    windowMs,
+  };
+}
+
+/**
+ * Drop-in integration for the message handler.
+ * Usage: replace checkSlidingWindow for high-volume, low-precision types.
+ *
+ * Fail-open rule (CryptoDuels): only for matchmaking / chat.
+ * Operations touching funds or SIWE → MUST fail-closed (throw, don't catch).
+ */
+export async function checkFixedWindowSafe(
+  redis: RedisClientType,
+  key: string,
+  limit: number,
+  windowMs: number,
+  failOpen: boolean
+): Promise<FixedWindowResult> {
+  try {
+    return await checkFixedWindow(redis, key, limit, windowMs);
+  } catch (err) {
+    if (failOpen) {
+      // Redis unavailable — allow through, log
+      return { allowed: true, current: 0, retryAfterMs: 0, windowMs };
+    }
+    throw err;   // fail-closed for fund operations
+  }
+}
+```
+
+### Comparación: INCREX fixed-window vs sliding window log
+
+| Criterio | INCREX fixed-window | Sliding window log (sorted set + Lua) |
+|---|---|---|
+| Atomicidad | Nativa (sin Lua) | Lua EVAL |
+| Precisión | ±1 ventana en bordes (burst posible) | Exacta — cada timestamp almacenado |
+| Memoria Redis | O(1) por clave | O(n) — n requests en ventana |
+| Velocidad | ~0.3ms | ~0.8ms (ZREMRANGEBYSCORE + ZADD) |
+| Usar para | ping, chat, IP connections | auth, join_queue, leave_queue |
+| Redis mínimo | 8.8.0 | Cualquier versión |
+
+### Degradation path (Redis < 8.8)
+
+Si el servidor Redis es anterior a 8.8, `INCREX` devuelve error `ERR unknown command`.
+Detectar en startup y caer a Lua:
+
+```typescript
+let supportsIncreX = false;
+
+async function detectIncreX(redis: RedisClientType): Promise<void> {
+  try {
+    // Probe con clave temporal
+    await redis.sendCommand(['INCREX', '__probe__', 'BYINT', '1', 'PX', '100', 'ENX']);
+    supportsIncreX = true;
+  } catch {
+    supportsIncreX = false;
+  }
+}
+```
+
+_Añadido 2026-05-29 — Redis 8.8.0 GA._

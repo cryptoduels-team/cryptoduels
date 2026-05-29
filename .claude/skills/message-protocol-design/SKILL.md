@@ -46,9 +46,10 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. Zod 4 GA (4.3.x). ws 8.20.1. Protocolo vigente.
+> Verificado: 2026-05-29. Zod 4 GA (4.3.x). ws 8.20.1. Protocolo vigente.
 > Iteraciones 2026-05: compatibilidad formal BACKWARD/FORWARD/FULL, pipelining, trace context, in-band token renewal, serialize-once-broadcast-many, boundary validation con `z.discriminatedUnion` + `safeParse`, `maxPayload` DoS.
-> Deep 2026-05-22: Zod 4.1 `z.codec()` para BigInt↔string (ver § Serialization + references), gotcha `z.coerce.bigint()`, error API v3→v4 (`treeifyError`/`flattenError`/`prettifyError`), brand type inference actualizada. Ver `references/protocol-runtime.md § Zod 4 Updates`.
+> Deep 2026-05-22: Zod 4.1 `z.codec()` para BigInt↔string, gotcha `z.coerce.bigint()`, error API v3→v4. Ver `references/protocol-runtime.md § Zod 4 Updates`.
+> Deep 2026-05-29: `discriminatedUnion` composable (anidado + `z.union`/`z.pipe` como discriminador), `.encode()` con codec, exhaustiveness checking en worker dispatcher. Ver `references/protocol-runtime.md § Zod 4 — Composable discriminatedUnion` y `§ Exhaustiveness`.
 
 # WebSocket Message Protocol Design
 
@@ -490,3 +491,4 @@ Factory functions that accept `DuelId` will reject a plain `string` at compile t
 | `.claude/skills/siwe-authentication/SKILL.md` | SIWE token generation and validation |
 | `.claude/skills/data-validation-patterns/SKILL.md` | Zod schemas, inbound message validation |
 | `docs/SPEC.md` | Authoritative spec — matchmaking flow, duel lifecycle |
+| AsyncAPI 3.1.0 | Estándar de especificación para protocolos event-driven/WS — referencia externa si se necesita documentación formal del catálogo de mensajes |

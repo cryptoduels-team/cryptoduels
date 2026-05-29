@@ -32,7 +32,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. Patrones DI sin framework siguen vigentes. Node.js 24.15.0 LTS: `require(esm)` marcado estable (PR #60959). TypeScript 6.0 (23 mar 2026): bridge hacia TS 7 (Go nativo, Beta 21 abr 2026, ~10× más rápido); `strict: true` por defecto, target mínimo ES2015. `Symbol.metadata` llegó a Stage 3 (TC39 may 2023) pero implementación de runtimes aún incompleta — `reflect-metadata` sigue siendo polyfill necesario para DI por tipos en runtime. tsyringe: sin mantenimiento activo (fork comunitario: `tsyringe-neo`); InversifyJS migrando a monorepo, Stage 3 decorators pendiente. **Drift detectado (2026-05-22):** el worker real supera los ~25 servicios en la composition root — se mantiene DI manual por decisión explícita (ver §10.5 actualizado). Interfaces reales en `infra/interfaces.ts`, no en `types/deps.ts`. Tests usan `vi.fn()` dentro de objetos manuales (patrón legítimo — ver §8 actualizado).
+> Verificado: 2026-05-29. Patrones DI sin framework siguen vigentes. Node.js 24.15.0 LTS: `require(esm)` marcado estable (PR #60959). TypeScript 6.0 (23 mar 2026): bridge hacia TS 7 (Go nativo, Beta 21 abr 2026, ~10× más rápido); `strict: true` por defecto, target mínimo ES2015. `Symbol.metadata` llegó a Stage 3 (TC39 may 2023) pero implementación de runtimes aún incompleta — `reflect-metadata` sigue siendo polyfill necesario para DI por tipos en runtime. Confirmado TSKaigi 2026 (mayo 2026): InversifyJS, tsyringe, TypeDI, TypeORM y NestJS **aún no han migrado** a TC39 Stage 3 — la ausencia de parameter decorators y `--emitDecoratorMetadata` bloquea la migración. tsyringe: sin mantenimiento activo (fork comunitario: `tsyringe-neo`); InversifyJS migrado a monorepo. awilix v10: nuevo `strict mode` (ver §10.5). **Drift detectado (2026-05-22):** el worker real supera los ~25 servicios en la composition root — se mantiene DI manual por decisión explícita (ver §10.5 actualizado). Interfaces reales en `infra/interfaces.ts`, no en `types/deps.ts`. Tests usan `vi.fn()` dentro de objetos manuales (patrón legítimo — ver §8 actualizado).
 
 # Dependency Injection — Node.js Worker (No Framework)
 
@@ -359,11 +359,13 @@ Adding a new dep only touches the interface and the composition root — not the
 **Why awilix over Inversify/tsyringe if/when the time comes:**
 - `asFunction` / `asClass` resolvers map 1:1 to existing `createX(deps)` and `new X(deps)` patterns
 - No `reflect-metadata` or decorators required
-- ESM-native — no module interop issues
+- ESM-native — `"module": "NodeNext"` supported natively
 - `SINGLETON` / `SCOPED` / `TRANSIENT` lifetime management without decorator magic
-- `InferCradleFromResolvers<typeof registrations>` provides full TypeScript inference
+- `InferCradleType<typeof container>` provides full TypeScript inference on the resolved container
 
-**tsyringe:** not recommended — no active maintenance since 2023, issues untriaged. Fork `tsyringe-neo` exists but has limited adoption.
+**awilix v10 strict mode** (nuevo en 2026): detecta y lanza error cuando un singleton depende de un transient no-value, y desactiva singleton resolution en scopes — evita bugs de lifetime leaks silenciosos. Habilitar en proyectos nuevos que adopten awilix.
+
+**Por qué NO Inversify ni tsyringe (confirmado TSKaigi 2026, mayo 2026):** InversifyJS, tsyringe, TypeDI y NestJS **aún no han migrado** a TC39 Stage 3 decorators. El bloqueo es estructural: la spec Stage 3 no incluye parameter decorators ni `--emitDecoratorMetadata`, lo que requeriría cambios de API mayores. Estos proyectos siguen en `--experimentalDecorators` + `reflect-metadata` sin fecha de migración. tsyringe: sin releases activos desde 2023, fork `tsyringe-neo` con adopción limitada.
 
 ---
 
@@ -455,5 +457,9 @@ In tests: pass a fresh `new AsyncLocalStorage()` (zero cost, no globals leaked b
 | `testing-patterns` | Unit test structure, fake implementations, test isolation |
 | `resilience-patterns` | Retry/circuit-breaker wrappers implement the same interface |
 | `concurrency-patterns` | Mutex and nonce queue are injectable services |
+
+**Referencias externas:**
+- [Martin Fowler — Dependency Composition](https://martinfowler.com/articles/dependency-composition.html) — artículo canónico sobre composition root y DI sin contenedores
+- [TSKaigi 2026 — Stage 3 Decorators: what works and what doesn't](https://speakerdeck.com/susisu/tskaigi-2026) — confirmación de mayo 2026 del bloqueo de migración en InversifyJS/tsyringe/TypeDI
 
 Full code examples in `references/di-examples.md`.
