@@ -6,10 +6,12 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-05-22. Sources: OWASP Top 10:2025 (owasp.org/Top10/2025/),
+  Last updated: 2026-05-30. Sources: OWASP Top 10:2025 (owasp.org/Top10/2025/),
   OWASP SC Top 10:2026 (scs.owasp.org/sctop10/), Helmet.js v8 (helmetjs.github.io),
   OWASP WebSocket Cheat Sheet, CertiK/Hacken/PeckShield Q1 2026, DefiLlama.
-  Safe versions: Next.js >= 16.2.6, React >= 19.2.6, undici >= 7.24.0.
+  Safe versions: Next.js >= 16.2.6 (CVE-2026-45109, GHSA-26hh-7cqf-hhc6 — Turbopack fix),
+  React >= 19.2.6, undici >= 7.24.0 (GHSA-vrm6-8vpv-qv8q et al., 2026-03-12).
+  CryptoDuels pina undici ^7.26.0 — excede el floor verificado → COMPLIANT.
   Full CVE catalog + DeFi stats: references/cves-2026.md.
 scope: contracts
 auto_invoke:
@@ -28,10 +30,10 @@ auto_invoke:
 ## 1. Content Security Policy (CSP)
 
 **RULE CSP-1 — Nonce per-request, never static** (BLOCKER)
-| CWE-693 | OWASP A02:2025 Security Misconfiguration |
+| CWE-693 | OWASP A02:2025 Security Misconfiguration | CVE-2026-44581 (GHSA-ffhc-5mcf-pf4q, CVSS 4.7) |
 CSP nonces MUST be generated in `app/proxy.ts` using `crypto.randomUUID()` on every request.
 A nonce generated once at config load time is static — meaningless as a security control.
-Note: Next.js 16 uses `app/proxy.ts` (NOT root `middleware.ts` — that was deprecated after CVE-2025-29927).
+Note: CVE-2026-44581 = malformed nonces desde request headers reflejados en HTML → XSS en caché. Defensa: `strip inbound Content-Security-Policy request headers` en el proxy/WAF. Fix: Next.js >= **16.2.5**.
 Nonce requires **at least 128 bits of entropy**; `randomUUID()` gives 122 bits — acceptable.
 Pattern:
 ```ts
@@ -459,10 +461,9 @@ Reglas: (1) auth throws → UNAUTHENTICATED, (2) VRF malformed → log+reject, n
 (3) WS handlers → try/catch obligatorio, (4) stack traces NUNCA al cliente.
 
 **RULE FE-7 — `proxy.ts` es solo routing; auth va en Layouts o Route Handlers** (WARNING)
-| CVE-2025-29927 (CVSS 9.1) |
-`app/proxy.ts` reemplazó `middleware.ts` precisamente por CVE-2025-29927 (Edge Runtime auth bypass).
-Auth checks en `proxy.ts` NO son fiables como boundary — pueden saltarse en edge cases.
-Enforcar auth en: Server Components (`layout.tsx`), Route Handlers, Server Actions.
+| CVE-2025-29927 (CVSS 9.1) + CVE-2026-45109 (CVSS 7.5, GHSA-26hh-7cqf-hhc6) + CVE-2026-44574 (CVSS 8.1, GHSA-492v-c6pp-mqqv) |
+`app/proxy.ts` reemplazó `middleware.ts` por CVE-2025-29927 (auth bypass en Edge Runtime). Tres CVEs posteriores confirman que middleware es un boundary frágil: CVE-2026-45109 = fix incompleto de CVE-2026-44575 cuando se usa Turbopack; CVE-2026-44574 = bypass vía parámetros de ruta dinámica (CVSS 8.1 — High).
+Enforcar auth en: Server Components (`layout.tsx`), Route Handlers, Server Actions. Fix: Next.js >= **16.2.6** (CVE-2026-45109). Proyecto pina `^16.2.6` → COMPLIANT.
 `proxy.ts` puede verificar la cookie y redirigir a `/login`, pero NO debe ser el único punto de control.
 
 ---
