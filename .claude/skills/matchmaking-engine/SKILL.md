@@ -38,7 +38,8 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/matchmaking-examples.md` — load only when implementing concrete queue or pairing code
+> - `references/matchmaking-examples.md` — §1-9: ioredis client setup, Lua/defineCommand, ZMPOP multi-tier, composite score, chess SBMM, pub/sub, ZREMRANGEBYSCORE, testing patterns, Redis encoding. Load when implementing core pairing or queue infrastructure.
+> - `references/matchmaking-examples-lifecycle.md` — §11-15: bot fallback (Redis Hash variant), join/leave, reconnect/grace, queue stats, sources. Load when implementing bot consent, queue lifecycle ops, or stats reporting.
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -101,7 +102,7 @@ In a single round-trip: checks `EXISTS playerKey` (already in queue) and `SISMEM
 
 ## 5. Queue Join / Leave
 
-See `references/matchmaking-examples.md` for full TypeScript code. Rules:
+See `references/matchmaking-examples-lifecycle.md` for full TypeScript code. Rules:
 
 - **Join**: atomic Lua check prevents ALREADY_IN_QUEUE / ALREADY_IN_DUEL races. `mm:player:{addr}` has a **crash-recovery TTL of 600s** — 10× the default queue timeout. This cleans up orphaned keys when the worker crashes between `addPlayer` and `removePlayer` (the lost `setTimeout` would otherwise leave `mm:player` forever). The sorted set queue has **no TTL** — adding one would cascade-remove other active players.
 - **Leave**: pipeline `ZREM + DEL mm:player`. On disconnect: also `SET mm:grace:{addr}` with 15s TTL (same pipeline — atomic).
@@ -205,7 +206,7 @@ Structured log obligatorio en cada transición (mandatado por `MATCHMAKING-CONST
 ```
 Alert if `latencyMs` de `locks_acquired → tx_submitted` supera 300ms.
 
-Ver `references/matchmaking-examples.md` para código completo de `updateQueueStats`.
+Ver `references/matchmaking-examples-lifecycle.md` para código completo de `updateQueueStats`.
 
 ## 12. Decision Matrix
 
@@ -283,7 +284,7 @@ Escalada: join → `startQueueTimeout` armado → timeout → `leaveQueue` + `qu
 - `cancelAllOffers()` en graceful shutdown.
 - Tests: `bot-consent.test.ts`, `bot-consent-wiring.test.ts`, `matchmaking-invariants.property.test.ts::INV-Consent`.
 
-Ver `references/matchmaking-examples.md §11` para implementación legacy de Redis Hash (referencia histórica).
+Ver `references/matchmaking-examples-lifecycle.md §11` para implementación legacy de Redis Hash (referencia histórica).
 
 ## 17. Latency Budget
 
