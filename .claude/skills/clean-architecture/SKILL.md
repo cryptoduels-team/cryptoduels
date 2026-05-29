@@ -35,7 +35,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. TypeScript 6, Node.js 22+, Next.js 16. Añadido: no-barrel-imports (justificación técnica), domain events tácticos, TypeScript Project References para enforcement de fronteras, ESLint boundaries. Sin delta conceptual — SOLID/hexagonal/DDD son evergreen.
+> Verificado: 2026-05-29. Sin delta conceptual — SOLID/hexagonal/DDD son evergreen. Corrección de consistencia: eliminado `ports/index.ts # Barrel re-exports` del árbol en `examples/nextjs-clean-architecture.md` (contradecía la Critical Rule no-barrel); rutas `from '../errors'` reemplazadas por `from '../errors/DomainError'` (explícitas, sin barrel).
 
 # Clean Architecture Patterns
 

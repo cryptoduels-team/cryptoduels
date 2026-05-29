@@ -308,6 +308,22 @@ Then open `chrome://inspect` in Chrome (auto-discovers port 9229) or attach VSCo
 
 **`--inspect-wait` (Node 24 LTS):** if your IDE sets breakpoints before execution, `--inspect-wait` is a cleaner alternative — it holds execution until the debugger connects, then runs freely (no forced break on line 1). Use `--inspect-brk` when you need to step through startup/initialization; use `--inspect-wait` when your breakpoints are already set and you just need the process to wait for attach.
 
+**`node inspect --probe/--expr` (Node 24.16.0 LTS, 2026-05-21):** printf-style debugging without editing source. Sets breakpoints, evaluates expressions at each hit, and prints a final report — no cleanup needed afterwards. Useful for inspecting a variable deep in a worker handler without adding temporary `console.log` calls:
+
+```bash
+# Inspect `payload` at line 42 of the WS message handler
+node inspect --probe apps/worker/src/ws-handler.ts:42 --expr "payload" \
+  --json -- apps/worker/src/index.ts
+
+# Multiple probes + JSON output for structured reporting
+node inspect \
+  --probe apps/worker/src/duel-engine.ts:88 --expr "duelState" \
+  --probe apps/worker/src/nonce-queue.ts:31 --expr "queue.length" \
+  --json --timeout=10000 -- apps/worker/src/index.ts
+```
+
+Rules: `--probe` and `--expr` are strict pairs — each `--probe` must be followed immediately by its `--expr`. Global options (`--json`, `--timeout`, `--port`) go before or between pairs, never between a `--probe` and its `--expr`. This does NOT replace `--inspect-brk` for interactive step-through debugging — it complements it for "I just need the value of X at line Y" scenarios.
+
 ## AI-Assisted Debugging (2026)
 
 This codebase is vibe-coded. AI proposes most fixes. Debugging research from 2026 (ICST 2026, Scientific Reports 2025) reveals failure modes you MUST guard against:

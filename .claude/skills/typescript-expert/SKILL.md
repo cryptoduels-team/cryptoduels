@@ -11,14 +11,14 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable released **Mar 23, 2026**. TS 7.0 Beta lanzado **21 abr 2026** — stable esperado **jun/jul 2026**.
+> Verificado: 2026-05-29. CryptoDuels usa `typescript: "~6.0.3"` (latest patch, abr 2026). TS 6.0 stable released **Mar 23, 2026**. TS 7.0 Beta lanzado **21 abr 2026** — stable esperado **jun/jul 2026** (API programática estable en **7.1**, meses después).
 
 ## Critical Rules
 
 - TypeScript `~6.0.3` (Apr 2026 patch). NEVER drop `strict`, `module`, or `esModuleInterop` from `tsconfig.json` — Next.js 16 rewrites the file during `next build` and will reset `strict: false` if the field is missing.
-- TS 6.0 defaults (no longer need explicit config): `strict: true`, `esModuleInterop: true`, `allowSyntheticDefaultImports: true`, `alwaysStrict: true`, `types: []` (empty — was auto-include all `@types/*`, 20-50% build speedup), `target: ES2023`, `module: ESNext`.
-- TS 7.0 Beta (Apr 2026): Go-native compiler, ~10x speedup (VS Code 77.8s → 7.5s), ~3x less memory, >95% parity. Install: `pnpm add -D @typescript/native-preview@beta`; CLI: `tsgo`. **No TS 6.1 — only patches.** Stable jun/jul 2026.
-- Deprecations (warnings now, REMOVED in 7.0; silenceable with `"ignoreDeprecations": "6.0"`): `target: ES5` (min ES2015), `moduleResolution: node10/classic/node` (use `bundler` or `nodenext`), `module: AMD/UMD/SystemJS`, `--outFile` (use bundler), import assertion `assert {}` (use `with {}`).
+- TS 6.0 defaults (no longer need explicit config, **9 changed**): `strict: true`, `esModuleInterop: true`, `allowSyntheticDefaultImports: true`, `alwaysStrict: true`, `types: []` (empty — was auto-include all `@types/*`, 20-50% build speedup), `target: ES2025` (floating "latest", actualmente ES2025), `module: ESNext`, `moduleResolution: bundler`, `noUncheckedSideEffectImports: true`, `rootDir: <tsconfig dir>`, `libReplacement: false`.
+- TS 7.0 Beta (Apr 2026): Go-native compiler, ~10x speedup (VS Code 77.8s → 7.5s), **sin garantía de mejora de memoria** (benchmarks oficiales no muestran reducción; `--checkers`/`--builders` paralelos pueden incrementarla). >95% parity. Install: `pnpm add -D @typescript/native-preview@beta`; CLI: `tsgo`. **No TS 6.1 — only patches.** Stable jun/jul 2026. **API programática estable: TS 7.1** (meses después del stable).
+- Deprecations (warnings now, REMOVED in 7.0; silenceable with `"ignoreDeprecations": "6.0"`): `target: ES5` (min ES2015), `moduleResolution: node10/classic/node` (use `bundler` or `nodenext`), `module: AMD/UMD/SystemJS`, `--outFile` (use bundler), import assertion `assert {}` (use `with {}`), `--downlevelIteration` (era no-op para targets ≥ ES2015 — eliminar del tsconfig), `--baseUrl` (reemplazar con `paths` + `moduleResolution: bundler`), `--esModuleInterop false` / `--allowSyntheticDefaultImports false` / `--alwaysStrict false` (desactivar defaults ahora es deprecado).
 - `using` / `await using` (Explicit Resource Management, Stage 4): REQUIRED for `apps/worker/` resources — WebSocket connections, player mutexes, nonce queue locks, DB connections. Replaces manual `try/finally/emit('close')`. `DisposableStack` / `AsyncDisposableStack` group resources; dispose order is LIFO.
 - New ES2025 features available via `target: es2025` or `lib: ["es2025"]`: `RegExp.escape`, `Promise.try`, Iterator/Set methods, `Map.getOrInsert()` / `Map.getOrInsertComputed()`. Temporal API types built-in via `lib: ["esnext"]`.
 - `#/` subpath imports work with `moduleResolution: node20|nodenext|bundler` — use for monorepo internal modules over relative paths (`#/shared/foo` not `../../../shared/foo`).
@@ -43,10 +43,10 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | Version | Status | Key Features |
 |---------|--------|-------------|
 | **6.0.3** | **Latest stable (Apr 2026 patch)** | Patch sobre 6.0 GA con bugfixes y ajustes de DOM types Temporal |
-| **6.0** | **GA Mar 23, 2026** | Nuevos defaults (strict, esModuleInterop always on), ES2025 support, `using` keyword, Temporal API types, `--stableTypeOrdering`, Map upsert methods, `--ignoreConfig`, `#/` subpath imports, `--moduleResolution bundler` + `--module commonjs`. Deprecated (NO eliminados): target ES5, moduleResolution `node10`/`classic`/`node`, `outFile`, `module` AMD/UMD/SystemJS — todos siguen funcionando con `"ignoreDeprecations": "6.0"`, removed en 7.0 |
+| **6.0** | **GA Mar 23, 2026** | 9 nuevos defaults (strict, esModuleInterop, target=ES2025 floating, moduleResolution=bundler, noUncheckedSideEffectImports=true…), ES2025 support, `using` keyword, Temporal API types, `--stableTypeOrdering`, Map upsert methods, `--ignoreConfig`, `#/` subpath imports, `--moduleResolution bundler` + `--module commonjs`. Deprecated: target ES5, moduleResolution node/classic, outFile, AMD/UMD/SystemJS, downlevelIteration, baseUrl, esModuleInterop false. Removed en 7.0 |
 | **5.9.3** | Previous stable | `import defer` (stage-3), `--module node20`, type instantiation caching |
 | **5.8** | Stable | `--erasableSyntaxOnly`, `require()` of ESM in nodenext, return type narrowing |
-| **7.0** | **Beta (21 abr 2026)** | Native Go compiler, ~10x speedup (VS Code 77.8s→7.5s), ~3x menos memoria, >95% parity. Stable esperado **jun/jul 2026**. `npm i @typescript/native-preview@beta`, CLI: `tsgo`. No habra TS 6.1 |
+| **7.0** | **Beta (21 abr 2026)** | Native Go compiler, ~10x speedup (VS Code 77.8s→7.5s), sin mejora de memoria garantizada (puede aumentar con paralelismo), >95% parity. Stable esperado **jun/jul 2026**. API programática: **TS 7.1**. `pnpm add -D @typescript/native-preview@beta`, CLI: `tsgo`. No habra TS 6.1 |
 
 **CryptoDuels**: `"typescript": "~6.0.3"` (latest patch). `moduleResolution: "bundler"`, `strict: true`. Next.js 16.2.4 + Turbopack. Monorepo Turborepo + pnpm 9.15.
 
@@ -60,7 +60,7 @@ TS 6.0 es el ultimo release basado en JS ("Strada"). GA **Mar 23, 2026** (v6.0.0
 - `allowSyntheticDefaultImports: true` — siempre activo
 - `alwaysStrict: true` — todo codigo asume JS strict mode
 - **`types: []`** — ahora array vacío por defecto (antes: auto-include todos los `@types/*`). Mejora build time **20-50%** en proyectos que no declaran el array. CryptoDuels ya tiene `types` explícito — sin impacto.
-- `target: ES2023` — nuevo default (antes: ES3). `module: ESNext` — nuevo default.
+- `target: ES2025` — nuevo default floating (siempre apunta al spec más reciente soportado; ahora ES2025). `module: ESNext` — nuevo default. `moduleResolution: bundler` — nuevo default. `noUncheckedSideEffectImports: true` — nuevo default. `rootDir: <tsconfig dir>` — nuevo default. `libReplacement: false` — nuevo default.
 
 > **CRITICO para Next.js 16**: Aunque TS 6.0 defaultea `strict: true`, Next.js 16 REESCRIBE `tsconfig.json` durante `next build` y pone `strict: false` si no lo encuentra explicitamente. NUNCA quitar `strict`, `module`, ni `esModuleInterop` del tsconfig.
 
@@ -75,6 +75,9 @@ TS 6.0 es el ultimo release basado en JS ("Strada"). GA **Mar 23, 2026** (v6.0.0
 - `module: "AMD"`, `"UMD"`, `"SystemJS"` — deprecated, removed en 7.0 (TS5107)
 - `module` keyword como alias de `namespace`
 - Import assertion syntax (`assert {}`) — extendido a `import()` calls en stable (usar `with {}`)
+- `--downlevelIteration` → deprecado, era no-op para targets ≥ ES2015. **Eliminar del tsconfig** (TS5101). Si se hereda de una base config sin control: `"downlevelIteration": null` para neutralizar
+- `--baseUrl` → deprecado. Reemplazar con `paths` relativo al tsconfig + `moduleResolution: bundler`
+- `--esModuleInterop false`, `--allowSyntheticDefaultImports false`, `--alwaysStrict false` → deprecado desactivar defaults. Simplemente omitir (los nuevos defaults son los correctos)
 
 **Migration tool**: `ts5to6` (experimental, oficial de Microsoft) — ajusta `baseUrl` y `rootDir` automaticamente en codebase.
 
@@ -229,7 +232,7 @@ Setup minimo `turbo.json` para typecheck:
 
 > **Gotcha CryptoDuels**: `packages/shared` debe declarar `composite: true`, `declaration: true`, `declarationMap: true` (para "Go to definition" funcione en apps) y `noEmitOnError: true` para que apps/web y apps/worker lo consuman como project reference. Sin esto, cada app re-typechecka shared en cada build. La raiz `tsconfig.json` solo debe listar `references` — sin `compilerOptions` para evitar referencias circulares.
 >
-> **2026 path**: `tsgo -b --noEmit` como type-check gate en CI, `tsc -b` para emit — hasta que `tsgo` alcance emit completo (>es2021 targets) en 7.0 stable. Cross-ref: `clean-architecture` (enforcement de boundaries via project references).
+> **2026 path**: `tsgo -b --noEmit` como type-check gate en CI (>98% parity, production-ready), `tsc -b` para emit — `tsgo` emit limitado a `es2021` max hasta 7.0 stable. API programática estable hasta **TS 7.1**. Cross-ref: `clean-architecture` (enforcement de boundaries via project references).
 
 ## Error Patterns
 
@@ -405,17 +408,18 @@ TS 7.0 Beta lanzado **21 abr 2026**. Stable esperado **jun/jul 2026**. No habra 
 ### Performance (benchmarks oficiales)
 - ~10x mas rapido en full builds (VS Code: 77.8s → 7.5s; Playwright: 11.1s → 1.1s)
 - ~8x mas rapido en startup del language service
-- **~3x menos memoria** (correccion: el "50%" era estimado inicial; benchmarks recientes muestran 3x reduction)
+- **Memoria: sin mejora garantizada.** El anuncio oficial de beta no cita reducción; en benchmarks de las native previews el uso de memoria fue *mayor* que con `tsc` JS en algunas codebases. Las opciones `--checkers`/`--builders` para paralelismo aumentan memoria. No asumir ahorro.
 - Shared-memory parallelism via goroutines: type checking paralelo cross-package real
 
 ### Estado actual (Beta, May 2026)
-- Type-checking **>95% parity** — de ~20.000 test cases, solo 74 fallan vs TS 6.0
+- Type-checking **>98% parity** (benchmarks de mayo: solo 74 edge cases vs TS 6.0, muchos cambios intencionales)
 - CLI parity: `--incremental`, project references, `--build` mode todos portados
 - **LSP nativo**: adopta Language Server Protocol estandar (reemplaza TSServer custom). Mejor compatibilidad con editores no-VS Code
-- Adopcion: equipos dentro y fuera de Microsoft ya lo usan diariamente sin blockers
+- Adopcion: equipos en Bloomberg, Canva, Figma, Google, Slack, Vercel ya lo usan sin blockers para type-checking
 - **Limitaciones**: emit pipeline incompleto (solo hasta `es2021` target), no soporta decorators downlevel. API de Strada NO compatible (linters/formatters deben adaptarse)
+- **API programática estable: TypeScript 7.1** — meses después del stable 7.0. Tooling (linters, formatters, plugins) NO puede adoptar Corsa API hasta entonces
 - **Coexistencia**: `@typescript/typescript6` expone `tsc6` para evitar conflictos de nombre. Split setup: `typescript` para API tooling, `@typescript/native-preview@beta` para type-checking
-- Long-term: `tsgo` se renombrara a `tsc` y se mergeara en `typescript`. Repo `typescript-go` cerrara tras merge
+- Long-term: `tsgo` se renombrara a `tsc` y se mergeara en `typescript`. Repo `typescript-go` cerrara tras merge. El repo `microsoft/TypeScript` (JS) ya esta en **maintenance mode** — solo fixes de crashers/security/regressions
 
 ### Probar ahora
 ```bash
@@ -427,10 +431,11 @@ Extension VS Code: "TypeScript (Native Preview)". Usar junto a TS 6.0 — Corsa 
 
 ### Preparacion para migracion 6.0 → 7.0
 1. Eliminar deprecaciones de TS 6.0 (no depender de `"ignoreDeprecations": "6.0"`)
-2. Probar con `--stableTypeOrdering` para detectar diferencias de inferencia
-3. Verificar que `target` >= `"ES2015"` (idealmente `"ES2022"`)
-4. No depender de `baseUrl` (sera eliminado)
-5. Usar `moduleResolution: "bundler"` o `"nodenext"` (no `"node10"`)
+2. Eliminar `downlevelIteration` del tsconfig (era no-op; TS5101 en 6.0)
+3. Eliminar `baseUrl` — reemplazar con paths relativo + `moduleResolution: bundler`
+4. Probar con `--stableTypeOrdering` para detectar diferencias de inferencia
+5. Verificar que `target` >= `"ES2015"` (idealmente `"ES2022"`)
+6. Usar `moduleResolution: "bundler"` o `"nodenext"` (no `"node10"`)
 
 ## Resources
 

@@ -18,10 +18,9 @@ packages/shared/
 │   ├── ports/
 │   │   ├── IVaultContract.ts          # Blockchain output port
 │   │   ├── IMatchmaker.ts             # Matchmaking output port
-│   │   ├── IVRFProvider.ts            # VRF output port
-│   │   └── index.ts                   # Barrel re-exports
+│   │   └── IVRFProvider.ts            # VRF output port
 │   └── errors/
-│       └── index.ts                   # DomainError hierarchy
+│       └── DomainError.ts             # DomainError hierarchy (no barrel)
 
 apps/worker/src/                        # Screaming Architecture — domain folders
 ├── index.ts                           # Composition root (DI wiring)
@@ -179,7 +178,7 @@ export interface TierConfig {
 ```typescript
 // packages/shared/domain/models/DuelStateMachine.ts
 import { DuelStatus } from '../entities/Duel'
-import { ForbiddenError } from '../errors'
+import { ForbiddenError } from '../errors/DomainError'
 
 const VALID_TRANSITIONS: Record<DuelStatus, DuelStatus[]> = {
     [DuelStatus.NONE]: [DuelStatus.ACTIVE],
@@ -221,7 +220,7 @@ export const DuelStateMachine = {
 
 ```typescript
 // packages/shared/domain/models/FeeCalculator.ts
-import { BusinessRuleError } from '../errors'
+import { BusinessRuleError } from '../errors/DomainError'
 
 export class FeeError extends BusinessRuleError {
     constructor(message: string) {

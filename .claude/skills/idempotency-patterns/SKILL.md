@@ -15,13 +15,14 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/stripe-pattern.md` — load only when implementing idempotency key patterns inspired by Stripe's API design
+> - `references/redis-8x-commands.md` — load only when implementando INCREX (rate limiting) o XADD IDMP (outbox) con Redis 8.x
 > - `examples/idempotency-examples.md` — load only when the user asks for concrete code examples
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.49.0 + ioredis 5.x / Redis 7.x), frontend (viem 2.49.0), Ronin VRF nativo. Adaptado a CryptoDuels.
+> Verificado: 2026-05-29. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.49.0 + ioredis 5.x / Redis 8.x), frontend (viem 2.49.0), Ronin VRF nativo. Adaptado a CryptoDuels.
 >
-> **Refresh 2026-05-22**: Alineados §On-Chain Event Dedup y §Operator Nonce Queue con implementación real (in-memory Set + NonceQueue custom). Patrón Redis SISMEMBER marcado como variante multi-worker. IETF Idempotency-Key draft a rev-07 (sigue como Internet-Draft, no RFC final).
+> **Refresh 2026-05-29**: Añadido §Redis 8.x — Nuevos comandos (INCREX en 8.8, IDMP/IDMPAUTO en Streams 8.6). Actualizado §Outbox con nota de dedup nativa de Streams. Stack actualizado Redis 7.x → 8.x. IETF Idempotency-Key draft-07 sigue como Internet-Draft (no RFC). Resto del contenido evergreen — sin cambios estructurales.
 
 # Idempotency Patterns
 
@@ -418,6 +419,14 @@ Toda clave de idempotencia tiene una **ventana de validez** — pasada esa venta
 | VRF callback (Redis `withIdempotency`) | 1 h | Callbacks tardíos > 1h son anomalías on-chain |
 
 **Regla**: siempre usar `SET key val NX EX ttl` (atómico) en lugar de `SETNX` + `EXPIRE` separados. Un crash entre los dos comandos deja la clave sin TTL — deadlock permanente.
+
+## Redis 8.x — Nuevos comandos relevantes
+
+> Detalle completo (código TypeScript, configuración XCFGSET, comparación con patrón actual) en `references/redis-8x-commands.md`.
+
+- **`INCREX` (Redis 8.8)**: atomic increment + TTL + bounds en un comando. Flag `ENX` fija TTL solo si la clave no tiene uno (ideal para ventanas de rate limiting). Devuelve `[new_value, actual_increment]` — si `actual_increment === 0` el límite fue alcanzado.
+- **`XADD IDMP pid iid` (Redis 8.6)**: dedup nativa de productores en Streams. Si `pid + iid` ya se procesó, devuelve el ID original sin crear duplicado. Simplifica el outbox pattern (elimina el `SET NX EX` previo al `XADD`). Prerequisito: Redis 8.6+; en Redis 7.x continúa con SETNX+XADD.
+- **Para CryptoDuels hoy**: `SET NX EX` sigue siendo la primitiva correcta para dedup de eventos y WS — no requiere Redis 8.x. `INCREX` y `IDMP` son mejoras para cuando se actualice a Redis 8.x.
 
 ## HTTP Idempotency-Key (si se añaden endpoints REST)
 

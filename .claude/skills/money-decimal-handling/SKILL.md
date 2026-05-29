@@ -19,7 +19,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22 (viem 2.50.4 — formatUnits/parseUnits sin cambios breaking; `parseUnits` sigue requiriendo `${number}` literal type; ECMAScript Decimal sigue en Stage 1, NO en ES2026; JSON.rawJSON() llega en ES2026 — Stage 4)
+> Verificado: 2026-05-29 (viem 2.51.0 — formatUnits/parseUnits sin cambios breaking; `parseUnits` sigue requiriendo `${number}` literal type; ECMAScript Decimal sigue en Stage 1, NO en ES2026; JSON.rawJSON() es Stage 4 / ES2026 — Safari con soporte desde mar 2025, uso en prod ya viable)
 
 # Money & Decimal Handling
 
@@ -232,12 +232,12 @@ export const bigintReplacer = (_k: string, v: unknown): unknown =>
 ws.send(JSON.stringify(gameState, bigintReplacer))
 ```
 
-### JSON.rawJSON() — ES2026 (futuro nativo)
+### JSON.rawJSON() — ES2026 (disponible en todos los navegadores modernos)
 
 ES2026 introduce `JSON.rawJSON()` para serializar BigInt como numero JSON nativo (sin comillas), eliminando el problema de precision en el receptor:
 
 ```typescript
-// ES2026 — Stage 4, Chrome/Firefox OK, Safari pendiente (2026-05)
+// ES2026 — Stage 4. Soporte universal: Chrome, Firefox, Safari (desde mar 2025), Node.js 22+
 const payload = {
   balance: JSON.rawJSON(balance.toString()),  // → {"balance":10000000} (numero, no string)
 }
@@ -250,7 +250,7 @@ JSON.parse('{"balance":10000000}', (key, value, context) => {
 })
 ```
 
-**Estado CryptoDuels**: NO usar aun en produccion — Safari no lo soporta. Mantener patron `.toString()`. Revisar en Q4 2026 cuando Safari actualice. Cuando llegue, `bigintReplacer` podra eliminarse gradualmente.
+**Estado CryptoDuels**: Safari soporta `JSON.rawJSON()` desde marzo 2025, por lo que el blocker anterior ya no existe. Sin embargo, mantener el patron `.toString()` como default sigue siendo la opcion mas segura para compatibilidad con entornos Node.js <22 y navegadores no actualizados. Migrar a `JSON.rawJSON()` es una mejora opcional — cuando se adopte, `bigintReplacer` puede eliminarse gradualmente del lado cliente.
 
 ### En el cliente: formateo para display
 
@@ -419,8 +419,8 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 | Tema | Estado 2026-05 | Accion |
 |------|----------------|--------|
 | ECMAScript Decimal proposal (TC39) | **Stage 1** — base IEEE 754 Decimal128. NO esta en ES2026 | Vigilar pero NO migrar — BigInt sigue siendo la opcion correcta para CryptoDuels (representamos enteros, no decimales arbitrarios) |
-| `JSON.rawJSON()` (TC39) | **Stage 4** — parte de ES2026. Chrome/Firefox OK. Safari pendiente (2026-05) | NO usar aun en prod — Safari blocker. Revisar Q4 2026. Patron `.toString()` sigue siendo el correcto |
-| viem 3.0 | No anunciado a 2026-05. v2.50.4 estable (ultimo: patch fix Tempo chain types — sin cambios en parseUnits/formatUnits) | Sin accion |
+| `JSON.rawJSON()` (TC39) | **Stage 4** — ES2026. Chrome/Firefox/Safari con soporte desde mar 2025. Universalmente soportado en navegadores modernos | Ya viable en prod para apps que no soporten Safari <18. El patron `.toString()` sigue siendo el default seguro para compatibilidad maxima. Si migras, usa `bigintReplacer` como fallback para entornos Node.js <22 |
+| viem 3.0 | No anunciado a 2026-05. v2.51.0 estable (sin cambios breaking en parseUnits/formatUnits desde 2.50.x) | Sin accion |
 | Wagmi v3 | No anunciado. v2 sigue siendo el standard | Sin accion |
 | USDC nativo en Ronin (no CCIP) | No anunciado | Si llega, reemplazar address — el patron BigInt/6-dec no cambia |
 

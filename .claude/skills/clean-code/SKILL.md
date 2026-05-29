@@ -12,7 +12,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22. Principios de codigo limpio evergreen. Vigente.
+> Verificado: 2026-05-29. Principios de codigo limpio evergreen. Alineado con TypeScript 6.0 (strict default, `using`, `import with`).
 
 # Clean Code - Pragmatic AI Coding Standards
 
@@ -220,6 +220,9 @@ Rules specific to this project. They extend (never replace) the general principl
 | **`BigInt` → `string` in JSON** | Never serialize `BigInt` directly; call `.toString()` first |
 | **Explicit type exports** | In `packages/shared/`, always `export type { Foo }` — no value exports |
 | **`import type` para tipos** | Biome 2.4 `useImportType` activo — `import type { Foo }` cuando solo se usa como tipo, evita imports en runtime |
+| **`strict: true` es el default en TS6** | Ya no hace falta declararlo en tsconfig — pero el proyecto lo mantiene explícito para claridad; nunca desactivarlo |
+| **`import ... with {}` en lugar de `assert`** | TS6 depreca `import ... assert {...}`; usar `import data from './x.json' with { type: 'json' }` |
+| **`using` para resource management** | Patrón TS6 — `using conn = db.connect()` garantiza cleanup automático sin `try/finally`; preferirlo para handles de DB, file streams, locks |
 
 ### Language rules
 

@@ -35,8 +35,10 @@ async function processMatch(match: PendingMatch): Promise<Result<DuelId, MatchEr
 
 ## Horizonte ECMAScript (no usar todavia)
 
-- **TC39 throw expressions** (Stage 2, estancado desde hace años): permite `throw` en posicion de expresion (`x ?? throw new Error(...)`). Spec text y reviews completos pero sin avance a Stage 3. No en TS 6 ni V8 mainline.
-- **TC39 try operator / Result** (Stage 0 — pre-Stage 1): `const result = try expr()` produciria `{ ok, value | error }` nativo. Propuesta de Arthur Fiorette, repo aún externo (no transferido a la org `tc39`) — significa que ni siquiera tiene Stage 1 formal. Lejano — implementarlo en userland con neverthrow v8.2.0 es lo correcto hoy.
+- **TC39 throw expressions** (Stage 2, estancado desde hace años): permite `throw` en posicion de expresion (`x ?? throw new Error(...)`). Última actividad: TC39 Feb 2024. Sin avance a Stage 3. No en TS 6 ni V8 mainline.
+- **TC39 try operator / Result** (Stage 0 — pre-Stage 1): `const result = try expr()` produciría `{ ok, value | error }` nativo. Repo aún externo a la org `tc39` — ni Stage 1 formal. Lejano — neverthrow v8.2.0 sigue siendo lo correcto en userland.
+- **TC39 Error Stack Accessor** (Stage 2.7, marzo 2026): estandariza `Error.prototype.stack` como accessor (getter/setter). Muy implementado en V8/JSC/SpiderMonkey pero sin spec formal hasta ahora. Impacto práctico: cuando llegue a Stage 4, `error.stack` tendrá comportamiento garantizado entre runtimes. Por ahora, no cambiar nada — solo evitar depender de su formato exacto.
+- **TC39 Error code property** (Stage 1, marzo 2026): exploración temprana de añadir un campo `code` estándar a los objetos `Error`. Relevante: el proyecto ya usa `error.code` en `DuelError` — cuando avance a Stage 3+, revisar si la implementación es compatible.
 
 ## Result type en WS handlers (CryptoDuels Worker)
 
