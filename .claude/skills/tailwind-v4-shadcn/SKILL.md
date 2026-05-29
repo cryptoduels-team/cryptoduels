@@ -203,7 +203,7 @@ shadcn/ui depreco `tailwindcss-animate` para v4.
 /* NO usar tailwindcss-animate (solo v3) */
 ```
 
-> **tw-animate-css v2.0.0** — Breaking changes anunciados (sin fecha confirmada). Tendrá migration script. Cambio clave ya activo: usar `animation-duration-*` en vez de `duration-*` para animaciones (aunque `duration-*` sigue funcionando por compatibilidad).
+> **tw-animate-css v1.4.0** (latest stable, Feb 2026) — Añade export prefijado: `import "tw-animate-css/prefix"` para proyectos que requieren aislamiento CSS. **v2.0.0 aún no publicado** (anunciado con breaking changes + migration script). Cambio clave ya activo: usar `animation-duration-*` en vez de `duration-*` para animaciones (aunque `duration-*` sigue funcionando por compatibilidad).
 
 ### 2. Colors Not Working
 
@@ -302,10 +302,11 @@ text-shadow, mask, colored drop-shadow, overflow-wrap, fallbacks Safari. Bug con
 
 ### v4.3 (May 8 2026) → engine 4.3.x, `@tailwindcss/postcss` 4.3.0
 
-- **Scrollbar utilities**: `scrollbar-auto`, `scrollbar-thin`, `scrollbar-none` (CSS `scrollbar-width`). `scrollbar-thumb-*`/`scrollbar-track-*` para colores ([docs](https://tailwindcss.com/blog/tailwindcss-v4-3))
+- **Scrollbar utilities**: `scrollbar-auto`, `scrollbar-thin`, `scrollbar-none` (CSS `scrollbar-width`). `scrollbar-thumb-*`/`scrollbar-track-*` para colores con modificadores de opacidad (`scrollbar-thumb-slate-900/60`). Gutter: `scrollbar-gutter-auto`, `scrollbar-gutter-stable` (previene layout shift). ([docs](https://tailwindcss.com/blog/tailwindcss-v4-3))
 - **`@container-size`**: container queries que responden a altura además de ancho
-- **`zoom-*` / `tab-*`**: controlan CSS `zoom` y ancho de tab characters
-- **`@variant` apilado**: stacked + compound variants directamente en CSS (`@variant hover { @variant dark { ... } }`)
+- **`zoom-*` / `tab-*`**: controlan CSS `zoom` y ancho de tab characters (útil para `<pre>` con tabs)
+- **`@variant` apilado**: dos formas válidas — nested `@variant hover { @variant dark { ... } }` Y colon-joined `@variant hover:focus { ... }` (ambas producen CSS equivalente)
+- **Default values para utilities funcionales**: utilities que funcionan con o sin valor — `@utility foo { ... }` + `@utility foo-* { ... }` en el mismo bloque
 - **Webpack plugin mejorado**: `@tailwindcss/webpack` ahora 2x+ más rápido (3.8x recompilación) — alternativa válida a `@tailwindcss/postcss` para Next.js cuando Turbopack causa problemas
 - **Bug Windows + Turbopack**: Tailwind v4 + `@tailwindcss/postcss` + Next.js 16 en Windows crea literal `nul` en project root y panic fatal ([#90860](https://github.com/vercel/next.js/issues/90860)). Workaround: `next dev --webpack`
 
@@ -395,6 +396,7 @@ Docs oficiales:
 - `forwardRef` removido en componentes (React 19)
 - CLI `shadcn@latest init` puede fallar validando TW si no encuentra config — usar `"tailwind.config": ""` en components.json
 - **Estilos renombrados**: `default`/`new-york` legacy → ahora **nova, vega, maia, lyra, mira**. Proyectos existentes no se rompen pero los nuevos ya no usan `new-york`
+- **Rhea** (Mar 2026): nuevo estilo compacto — versión más densa de Luma (menor spacing, controles más pequeños, más densidad de información). Disponible en `shadcn/create` para Radix y Base UI. Usa sus propias variables de tamaño en vez de modificar `--spacing` (que sería un multiplicador global)
 
 #### shadcn/ui CLI v4 (Mar 2026) + Apr–May 2026
 
@@ -494,6 +496,5 @@ Key rules (full catalog with code examples in [references/anti-patterns.md](refe
 ```
 
 ---
-
-Skill v4.6.0 | 2026-05-22 | tailwindcss@4.2.4 (engine pinned) | @tailwindcss/postcss@^4.3.0 (adapter)
-Changelog: v4.6.0 shadcn CLI v4 (Mar 2026): --dry-run/--diff/--view, registry:base, fonts first-class, shadcn docs; shadcn May 2026: #imports target aliases, multi-registry build; estilos nova/vega/maia/lyra/mira reemplazan new-york; @keyframes inside @theme rule; namespace reset --color-*:initial pattern; font-features-* ejemplo práctico tabular-nums | v4.5.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+ faster; adapter 4.3.0 confirmed backward-compatible with engine 4.2.4 (CryptoDuels PR #395 May 15); Windows fatal panic #90860 documented; v4.1 section compressed | v4.4.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 tracking-* canonicalization, v4.2.4 fixes (Vite alias #19947, @plugin JS entries #19949), #19726 sigue "needs reproduction" en 4.2.4, shadcn/ui Apr 2026 (preset, Partial Preset Apply, Pointer Cursor, Sera, shadcn apply), @theme vs @theme inline pattern formal (discussion #18560) — override TOKEN vs override SOURCE, 2 nuevas filas en tabla (Vite alias, @plugin entry resolution) | v4.3.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes (Vite 8, crash fixes, Oxide perf), #19726 confirmado aun abierto en 4.2.2, tw-animate-css v2.0.0 breaking changes anunciados, shadcn/ui estilo new-york default, nota Sileo vs sonner para CryptoDuels, 2 nuevas filas en tabla (CSS one-revision-behind fix, postcss.config.ts Next.js 16.2) | v4.2.0 Added v4.1 features, v4.2 recursion bug, deprecation start-*/end-*, shadcn/ui updates | v4.1.0 @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix → references/ | v4.0.0 Error #10 Turbopack | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial
+Skill v4.7.0 | 2026-05-29 | tailwindcss@4.2.4 (engine pinned) | @tailwindcss/postcss@^4.3.0 (adapter)
+Changelog: v4.7.0 scrollbar-gutter-* utilities; @variant colon-joined syntax (hover:focus); default values para utilities funcionales; shadcn Rhea style (compact Luma); tw-animate-css v1.4.0 stable + prefix export, v2.0.0 aún no publicado | v4.6.0 shadcn CLI v4 (Mar 2026): --dry-run/--diff/--view, registry:base, fonts, #imports target aliases, multi-registry; estilos nova/vega/maia/lyra/mira; namespace reset pattern; font-features-* tabular-nums | v4.5.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+; adapter 4.3.0 backward-compatible (CryptoDuels PR #395); Windows panic #90860 | v4.4.0 4.2.2→4.2.4 (commit 4d6fcb9), v4.2.3/4 fixes, shadcn/ui Apr 2026, @theme vs @theme inline (#18560) | v4.3.0 4.2.1→4.2.2, tw-animate-css v2.0.0 anunciado, Sileo vs sonner | v4.2.0 v4.1, v4.2 recursion bug, deprecations | v4.0.0-v2.0.0 errores Turbopack, OKLCH, migración, release inicial

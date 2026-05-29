@@ -26,8 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-05-22 — Motion 12.39.0 (`motion` package), React 19, React Compiler 1.0 (CryptoDuels)
-
+> Verificado: 2026-05-29 — Motion 12.40.0 (`motion` package), React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -68,7 +67,7 @@ metadata:
 | `useSpring` | Reactive spring from motion value | Use for trailing/follow effects |
 | `useTransform` | Map one value to another | `useTransform(x, [0,1], ['red','blue'])` |
 | `LazyMotion` | Code-split motion features | `features={domAnimation}` → ~5kb vs ~25kb |
-| `MotionConfig` | Global animation defaults | Wrap app for `reducedMotion`, `transition` defaults |
+| `MotionConfig` | Global animation defaults | Wrap app for `reducedMotion`, `transition` defaults, `skipAnimations` (v12.30+) |
 | `usePresence` | Custom exit sequencing | Call `safeToRemove()` when exit done |
 | `usePageInView` | Tab visibility tracking | Pause/resume on background tab; replaces manual `visibilitychange` for simple cases |
 
@@ -169,6 +168,18 @@ useEffect(() => {
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.2 } } };
 const item = { hidden: { y: 20, opacity: 0 }, show: { y: 0, opacity: 1 } };
 // Parent animate="show" propagates to all motion children using item variants
+```
+
+### Bi-directional callbacks in sequences (v12.31+)
+
+`animate([...])` segments can now include inline callbacks — useful for triggering side effects at exact animation milestones without breaking the `await` chain:
+
+```ts
+await animate([
+  ['#coin-body', { rotateY: 720 }, { duration: 1.1 }],
+  [() => setPhase('result'), {}, { at: '<' }], // side-effect at step boundary
+  ['.result', { opacity: [0, 1] }, { duration: 0.3 }],
+]);
 ```
 
 `stagger()` extended options (v12.19+):
@@ -288,7 +299,6 @@ const handleResult = useCallback(async (result: DuelResult) => { // WS delivers 
 - `MotionConfig reducedMotion="user"` — respects OS accessibility preference.
 
 ```tsx
-// App root
 <MotionConfig reducedMotion="user">
   <LazyMotion features={domAnimation}>
     <App />
@@ -298,7 +308,7 @@ const handleResult = useCallback(async (result: DuelResult) => { // WS delivers 
 
 ### data-reduce-motion attribute (from HeroUI v3)
 
-HTML attribute for programmatic control (UI toggle, tests, demos). CSS kills UI animations; `data-reduce-motion="false"` forces animations even if OS disables them.
+Programmatic control (UI toggle, tests). CSS kills UI animations; `data-reduce-motion="false"` forces animations even if OS disables them.
 
 ```css
 @media (prefers-reduced-motion: reduce) {
@@ -383,13 +393,12 @@ const loserVariants = { // shake + red flash
 
 ## 12. Package Note & Version
 
-Library renamed from `framer-motion` to **`motion`** in v11; independent project since mid-2025. Latest: **v12.38.0** (April 2026). CryptoDuels installed: `framer-motion@^12.38.0` (alias still works — zero breaking changes, migration is import-path-only).
+Library renamed from `framer-motion` to **`motion`** in v11; independent project since mid-2025. Latest: **v12.40.0** (May 2026). CryptoDuels installed: `motion@^12.40.0`.
 
 ```ts
 import { motion, AnimatePresence } from 'motion/react';   // preferred
 import { motion, AnimatePresence } from 'framer-motion';  // legacy alias, identical
 ```
-
 ### React 19 + React Compiler 1.0 compatibility
 
 Motion 12 is **fully compatible** with React 19 concurrent rendering AND React Compiler 1.0 (CryptoDuels uses both):
@@ -399,29 +408,27 @@ Motion 12 is **fully compatible** with React 19 concurrent rendering AND React C
 - Per CryptoDuels convention (React Compiler active): NEVER manually `useMemo`/`useCallback` for motion values — the compiler handles ordinary deps and motion values are already opt-out of re-render.
 - Minimum React: **18.2+**. React 19 fully supported since Motion 12.0.
 
-### Motion 12.36–12.38+ highlights (relevant for CryptoDuels games)
+### Motion 12.x highlights relevant to CryptoDuels games
 
-- **Modern color animations**: `oklch`, `oklab`, `lab`, `lch`, `color-mix(...)` animate directly. Use these for tier-based glow (Bronze/Silver/Gold) — Tailwind v4 already exposes `oklch` design tokens.
-- **`skipInitialAnimation`** on `useSpring` — prevents spring firing on mount (useful for dice that must NOT spin until VRF arrives)
-- **Axis-locked layout animations**: `layout="x"` / `layout="y"` for single-axis layout transitions
-- **Reduced Motion fix**: `transition` no longer overrides instant transitions when reduced motion is on — `MotionConfig reducedMotion="user"` now behaves predictably
-- **`pointercancel` no longer pollutes pan gesture history** — fewer ghost gestures on touch
-- **`framer-motion-3d` REMOVED** — CryptoDuels does NOT use 3D scenes; coin flip is CSS `rotateY` + `perspective`, no R3F needed
-- **Mini `animate` is 2.5kb** — viable for utility animations outside React
-- **`view` renamed to `animateView`** with new `interrupt: "wait"` default
-- **`useSpring` framerate fix**: spring timing no longer affected by monitor refresh rate (144Hz vs 60Hz)
-- **Firefox flash fix**: final WAAPI styles committed synchronously on animation end — no flash of incorrect styles
-- **`ViewTimeline` support** added to `scroll` / `useScroll` for native scroll-driven animations
-- **React 19 strict mode**: `AnimatePresence` bug (double-mount in dev) fixed; types updated for React 19
-- **`AnimatePresence` `mode` prop** can now change dynamically at runtime
-- **No breaking changes** in Motion 12 for React
+| Version | Change | Game relevance |
+|---------|--------|----------------|
+| 12.30 | **`MotionConfig skipAnimations`** — disables all animations globally | Tests / CI screenshot mode: `<MotionConfig skipAnimations={isTestEnv}>` |
+| 12.31 | **Bi-directional callbacks** in `animate([...])` segments | Trigger side effects at exact animation steps — see § 6 |
+| 12.36 | **`oklch`/`oklab`/`color-mix` animation** | Tier-based glows (Bronze/Silver/Gold) via Tailwind v4 `oklch` tokens |
+| 12.36 | **`skipInitialAnimation` on `useSpring`** | Dice: prevent spring firing before VRF arrives |
+| 12.36 | **`layout="x"` / `layout="y"`** axis-locked | Single-axis layout transitions |
+| 12.36 | **`animateView`** (renamed from `view`), `interrupt: "wait"` default | Scroll-triggered entrances in lobby |
+| 12.36 | **`framer-motion-3d` removed** | Not relevant — CryptoDuels uses CSS `rotateY` + `perspective`, no R3F |
+| 12.38 | **`useSpring` framerate fix** | Spring timing independent of monitor refresh rate (144Hz vs 60Hz) |
+| 12.38 | **Firefox flash fix** | WAAPI final styles committed synchronously — no flash on animation end |
+| 12.38 | **`AnimatePresence mode` dynamic** | Can change at runtime |
+| 12.39 | **`repeatType`/`repeatDelay` in sequences** | Suspense loop segments accept these per-segment |
+| 12.39 | **Variants re-run identical keyframes** | Looped suspense phases re-trigger correctly |
+| 12.39 | **LazyMotion CJS context sharing** | `<m.div>` picks up `<LazyMotion>` features in mixed-bundle setups |
+| 12.40 | **`arc()` function** | Curved projectile arcs: `animate('#coin', { x: arc(200), y: arc(-80) })` |
+| 12.40 | **`path` in `transition`** | Animate along SVG path — future trajectory-based games |
 
-### Motion 12.39 (May 2026) — additional deltas
-
-- **`repeatType` / `repeatDelay` in sequences**: now accepted per-segment in `animate([...])` calls — previously silently ignored
-- **Variants re-run identical keyframes**: switching between two variant labels that share the same keyframe array now re-triggers the animation (important for looped suspense phases)
-- **Drag + React 19 reorder**: in-flight motion value animations preserved across unmount/remount caused by list reorder — `dragSnapToOrigin` no longer strands the transform
-- **LazyMotion CJS context sharing**: `motion/react` and `motion/react-m` CJS bundles now share React context — `<m.div>` picks up features from `<LazyMotion>` correctly in mixed-bundle setups
+No breaking changes in Motion 12 for React.
 
 ---
 
@@ -476,16 +483,9 @@ Sufficient for: pause loop when hidden, resume when visible.
 
 ### Tier 2 — Manual `visibilitychange` (CryptoDuels VRF edge cases)
 
-Required when the suspense loop has progress state or a VRF result can arrive while hidden:
+Required when VRF can arrive while the tab is hidden: stop loop on hide, jump-to-final or resume on show, queue VRF result if hidden on delivery. **Use `visibilitychange`, NOT `blur`/`focus`** — `blur` fires on DevTools click even when page is visible.
 
-1. **On hide**: stop suspense controls, stash `wasAnimating` flag
-2. **On show**: if progress > 0.8, jump to final (no replay); otherwise resume
-3. **On mount**: never assume visible — check `visibilityState === 'hidden'` and defer start
-4. **VRF while hidden**: WS still delivers. Skip animation, set `phase = 'feedback'` directly
-
-**Use `visibilitychange`, NOT `blur`/`focus`** — `blur` fires on DevTools click even when page is visible.
-
-> Full implementation with all edge cases: `references/animation-advanced.md` § Page Visibility
+> Full implementation: `references/animation-advanced.md` § Page Visibility
 
 ### Color-Blind Safe Feedback
 

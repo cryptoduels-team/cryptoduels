@@ -101,7 +101,7 @@ useGSAP(() => {
 
 ### React Compiler compatibility (CryptoDuels)
 
-CryptoDuels has **React Compiler active** (`babel-plugin-react-compiler`). Key rules:
+CryptoDuels has **React Compiler active** (`babel-plugin-react-compiler`, stable v1.0). Key rules:
 
 - `useGSAP` itself is compatible — it behaves like `useEffect` from the Compiler's perspective
 - **DO NOT** add `contextSafe`-wrapped functions to React dependency arrays — the Compiler may re-memoize them and break context tracking
@@ -117,6 +117,38 @@ const handleClick = contextSafe(() => { /* tween */ }); // stable ref, no useCal
 // ❌ Dangerous with React Compiler
 const handleClick = useCallback(contextSafe(() => { /* tween */ }), []); // double-wrap breaks context
 ```
+
+### Escape hatch: `"use no memo"` directive
+
+If the Compiler incorrectly memoizes a component and breaks animation initialization or cleanup (e.g. `useGSAP` effect doesn't re-run, or cleanup fires at wrong time), opt the component out using the official escape hatch:
+
+```tsx
+'use client';
+import { useRef } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
+
+export function ProblematicAnimation() {
+  'use no memo'; // ← opts this function out of React Compiler; place FIRST in body
+
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(() => {
+    gsap.from('.hero', { y: 60, autoAlpha: 0, duration: 1 });
+  }, { scope: containerRef });
+
+  return <div ref={containerRef}>...</div>;
+}
+```
+
+Rules for `"use no memo"`:
+- Must be the **first statement** inside the function body (before any code, after comments)
+- Apply per-component, not per-file — other components in the same file still get compiled
+- Treat as **technical debt** — add a TODO and remove once the root conflict is resolved
+- `"use no memo"` does NOT apply recursively to nested functions; add it to each affected component individually
+- If the ESLint rule `react-compiler/react-compiler` fires, the Compiler skips that component automatically — but it won't fix it, only silence it; manual `"use no memo"` makes the opt-out explicit
+
+> Note: GSAP has no official guidance on React Compiler compatibility. The rules above are CryptoDuels project conventions validated against React Compiler v1.0 + React 19.
 
 ## 4. `contextSafe()` for Event Handlers (CRITICAL)
 

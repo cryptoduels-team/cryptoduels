@@ -1,8 +1,8 @@
 # Rule mapping — react-doctor ↔ vercel-react-best-practices
 
-Mapping rule-by-rule entre las reglas activas de `react-doctor@0.2.1` (CryptoDuels: Next.js 16 + React 19.2 + TanStack Query + React Compiler) y las reglas documentadas en `.claude/skills/vercel-react-best-practices/rules/`.
+Mapping rule-by-rule entre las reglas activas de `react-doctor@0.2.11` (CryptoDuels: Next.js 16 + React 19.2 + TanStack Query + React Compiler) y las reglas documentadas en `.claude/skills/vercel-react-best-practices/rules/`.
 
-> Namespace `react-hooks-js/*` es el que react-doctor documentaba en 0.1.2; `eslint-plugin-react-hooks@^6||^7` (peer dep opcional en 0.2.1) usa namespace `react-hooks/*`. **Verificar namespace real al upgradar a 0.2.1** ejecutando `pnpm dlx react-doctor@0.2.1 apps/web --verbose` y observando el prefix en los findings.
+> **Namespace confirmed (0.2.11)**: react-doctor expone las reglas del compilador bajo el prefijo `react-hooks-js/*` en sus propios findings. El peer dep `eslint-plugin-react-hooks@^7` (confirmado v7 en 2026) usa namespace `react-hooks/*` en ESLint, pero react-doctor remapea y emite los findings como `react-hooks-js/*` en la salida CLI. Al suprimir con `// react-doctor-disable-next-line`, usar siempre el namespace `react-hooks-js/*` que aparece en el output del CLI.
 
 **Cómo usar este archivo**: cuando react-doctor flagea una violación, busca la rule key en la columna izquierda. Si tiene equivalente en vercel-react-best-practices (columna derecha), lee ese archivo para la explicación detallada y código antes/después. Si no tiene equivalente, la regla es exclusiva de react-doctor — la documentación corta está en el output del propio `--explain`.
 
@@ -175,11 +175,34 @@ Solapamiento parcial con `taste-skill`, `apple-experience`, `soft-skill` (sin fo
 | `query-mutation-missing-invalidation` | (parcial) | useMutation onSuccess debe invalidar |
 | `query-no-usequery-for-mutation` | — | useQuery con queryFn que muta = bug |
 
-## React Compiler (16 rules — vienen de eslint-plugin-react-hooks v6/v7)
+## React Compiler (reglas de eslint-plugin-react-hooks v7)
 
-Plugin namespace: `react-hooks-js/*`
+Plugin namespace en react-doctor CLI findings: `react-hooks-js/*`
+Plugin namespace en ESLint directo: `react-hooks/*`
 
-`set-state-in-render`, `immutability`, `refs`, `purity`, `hooks`, `set-state-in-effect`, `globals`, `error-boundaries`, `preserve-manual-memoization`, `unsupported-syntax`, `component-hook-factories`, `static-components`, `use-memo`, `void-use-memo`, `incompatible-library`, `todo`.
+Reglas confirmadas en v7 (2026-05-29):
+
+| react-hooks-js/* (CLI) | Severidad v7 | Descripción |
+|------------------------|--------------|-------------|
+| `set-state-in-render` | error | setState incondicional durante el render (causa loop) |
+| `immutability` | error | Mutaciones in-place de props/state (`push`, `sort`, `splice`, asignaciones directas) |
+| `refs` | error | Leer/escribir `ref.current` durante el render |
+| `purity` | error | Funciones impuras en render (`Math.random()`, `Date.now()`, etc.) |
+| `hooks` / `rules-of-hooks` | error | Reglas fundamentales de Hooks |
+| `set-state-in-effect` | error | `setState` síncrono dentro de un effect (fuerza re-render extra) |
+| `globals` | error | Mutaciones de variables globales desde render/hooks |
+| `error-boundaries` | error | try/catch envolviendo JSX o hook calls (los error boundaries no pueden interceptar errores en render de esta forma) |
+| `preserve-manual-memoization` | error | El compilador no puede preservar la memoización manual existente — revisar dependencias |
+| `unsupported-syntax` | warn | Sintaxis no soportada por el React Compiler |
+| `static-components` | error | Componente recreado en cada render (debería ser estático) |
+| `use-memo` | error | Uso incorrecto de useMemo |
+| `void-use-memo` | — | useMemo sin valor de retorno |
+| `incompatible-library` | warn | Librería incompatible con el compilador |
+| `config` | error | Configuración incorrecta del compilador |
+| `gating` | error | Feature flag / gating incorrecto del compilador |
+| `todo` | — | Rule placeholder — no adoptar en config |
+
+**Gotcha confirmado (v7.0.1, ene 2026)**: `preserve-manual-memoization` tiene un bug conocido (#35577) — falla falso-positivo con optional chaining (`obj?.id`) en arrays de dependencias porque infiere `obj` en lugar de `obj?.id`. Workaround: refactorizar `[obj?.id]` → `[id]` donde `const { id } = obj ?? {}`.
 
 Todas alineadas con `vercel-composition-patterns/rules/compiler-no-manual-memoization.md`.
 
@@ -201,7 +224,7 @@ Todas alineadas con `vercel-composition-patterns/rules/compiler-no-manual-memoiz
 
 Las 8 reglas `design-*` documentadas en la sección "Design system" arriba son todas nuevas en v0.2.0. Todas `warn`, Tier 4.
 
-## Tabla resumen (v0.2.1)
+## Tabla resumen (v0.2.11)
 
 | Categoría | react-doctor rules | Mapped 1:1 | Sin equivalente |
 |-----------|---------------------|-------------|------------------|

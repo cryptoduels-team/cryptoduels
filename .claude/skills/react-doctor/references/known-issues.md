@@ -1,8 +1,8 @@
 # Known issues & gotchas
 
-Issues upstream relevantes para CryptoDuels + workarounds + alternativas. Skill actualizada a `v0.2.1` el 2026-05-22; issues re-verificados hasta esa versión.
+Issues upstream relevantes para CryptoDuels + workarounds + alternativas. Skill actualizada a `v0.2.11` el 2026-05-29; issues re-verificados hasta esa versión.
 
-> Estados de issues verificados contra upstream `main` el 2026-05-22 (v0.2.1). Las fechas estampadas en cada subsección reflejan la última verificación.
+> Estados de issues verificados contra upstream `main` el 2026-05-29 (v0.2.11). Las fechas estampadas en cada subsección reflejan la última verificación.
 
 ## Issues upstream relevantes
 
@@ -39,15 +39,15 @@ El issue pide formalizar la feature, pero el schema YA tiene `ignore.overrides[]
 
 `--why` se añadió como alias público de `--explain` en v0.1.5. Ambos funcionan: `--explain <file:line>` y `--why <file:line>`. El flag reference en SKILL.md ya incluye ambos.
 
-### Dead-code (knip) falla silenciosamente en 0.2.x (open, pendiente de reportar upstream) — verificado 2026-05-22
+### Dead-code (knip) falla silenciosamente en 0.2.x (open, pendiente de reportar upstream) — verificado 2026-05-29 con @0.2.11
 
-En `0.2.x`, react-doctor aborta el análisis de dead-code con `✖ Dead-code analysis failed (non-fatal, skipping)` y `Note: dead-code checks failed — score may be incomplete`. **No expone la causa** (traga el error de knip). El score resultante NO contabiliza dead-code, así que sale ligeramente inflado.
+En `0.2.x` (incluido `0.2.11`, confirmado en el re-baseline de 2026-05-29), react-doctor aborta el análisis de dead-code con `✖ Dead-code analysis failed (non-fatal, skipping)` y `Note: dead-code checks failed — score may be incomplete`. **No expone la causa** (traga el error de knip). El score resultante NO contabiliza dead-code, así que sale ligeramente inflado.
 
 **knip standalone SÍ funciona**: `cd apps/web && pnpm dlx knip` corre sin problema y reporta unused files/deps/exports. El bug está en cómo `@react-doctor/core` (refactor de 0.2.0) invoca knip internamente, no en knip.
 
 **Workaround actual**: correr `pnpm dlx knip` aparte para el dead-code (ver tabla "When to run" en SKILL.md). Los hallazgos de knip standalone NO aplican los `ignore.overrides` de `react-doctor.config.json`, así que hay que filtrar manualmente los FP ya conocidos (`src/sw.ts` entry del service worker, `buttonVariants`, `MAX_FEE_BPS`, fixtures de test).
 
-**Pendiente**: reportar upstream con la versión exacta del CLI. Re-validar en cada bump de `0.2.x`; cuando se restaure, re-baselinar el score (ver `## Score floor` en SKILL.md — el 94/100 actual está medido con knip skipped).
+**Estado del score**: el baseline actual es `0 reportable issues` (medido con knip skipped). Cuando el bug upstream se corrija, re-baselinar con knip activo y actualizar `## Score floor` en SKILL.md. Pendiente reportar upstream con versión `0.2.11` y el stack trace del error de knip.
 
 ## Issues cerrados relevantes
 
@@ -142,7 +142,7 @@ export default [
 
 **Presets disponibles** (v0.2.0+): `recommended`, `next`, `react-native`, `tanstack-start`, `tanstack-query`, `all`.
 
-**Peer dep**: `eslint-plugin-react-hooks@^6 || ^7` (opcional). React Compiler rules (`react-hooks-js/*`) llegan de esta dependencia. Si no está instalada, react-doctor la skipea en lugar de crashear (desde v0.0.46).
+**Peer dep**: `eslint-plugin-react-hooks@^6 || ^7` (opcional). La v7 está confirmada en producción (2026). React Compiler rules (`react-hooks-js/*` en CLI findings) llegan de esta dependencia. Si no está instalada, react-doctor la skipea en lugar de crashear (desde v0.0.46). Ver tabla completa de reglas del compilador en `rule-mapping.md`.
 
 ## Preguntas frecuentes implícitas
 

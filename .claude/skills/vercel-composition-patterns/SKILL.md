@@ -9,13 +9,13 @@ description:
 license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
-  version: '2.2.0'
+  version: '2.3.0'
   react: '19.2.6'
   nextjs: '16.2.6'
   react-compiler: 'babel-plugin-react-compiler 1.0'
   tailwind: '4.2.4'
   ui: 'shadcn/ui'
-  last-verified: '2026-05-22'
+  last-verified: '2026-05-29'
 scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
@@ -100,15 +100,17 @@ Referir estas guias cuando:
 - `react19-no-forwardref` — No usar `forwardRef`; usar `use()` en vez de
   `useContext()`. `use()` puede llamarse condicionalmente (inside `if`/loops).
   Syntax simplificada de Provider: `<Ctx value={...}>` sin `.Provider`.
+  Tambien cubre `<Activity>` y `<ViewTransition>` (React 19.2, estable en
+  Next.js 16): `<Activity mode="visible|hidden">` mantiene estado oculto sin
+  desmontar; `<ViewTransition>` para animaciones de navegacion nativas.
 - `react19-actions-composition` — Componer mutaciones con Actions
   (`<form action>`, `useActionState`, `useOptimistic`). Server Functions
-  como props, sin endpoints manuales
-- `react19-activity-viewtransition` *(React 19.2, **estable** en Next.js 16)* —
-  `<Activity mode="visible|hidden">` mantiene estado de UI oculta (vs unmount);
-  `<ViewTransition>` para animaciones de navegacion nativas integradas con
-  `startTransition`/Suspense. Habilitar con `viewTransition: true` en
-  `next.config.ts`. Solo activa en transitions/Suspense, no en setState directo.
-  Soporte de navegadores: Chrome/Edge/Firefox 111+, Safari 16.4+.
+  como props, sin endpoints manuales.
+- **Promise hoisting** *(patron clave 2026)*: fetch en Server Component,
+  pasar Promise SIN await al Client Component, desempaquetar con `use()` +
+  `<Suspense>`. Promesas desde Server Component son estables entre re-renders;
+  las creadas en Client Component se recrean en cada render. Ver detalles en
+  `rules/react19-no-forwardref.md`.
 
 ### 5. React Compiler (ALTO)
 
@@ -134,6 +136,10 @@ Referir estas guias cuando:
   - `cacheTag('tag')` + `updateTag('tag')` en Server Actions para invalidacion
   - `React.cache` tiene scope aislado dentro de `use cache` — no compartir valores
   - **Reemplaza** `unstable_cache`. Habilitar con `cacheComponents: true` en `next.config.ts`
+  - **`'use cache: remote'`** — variante para deploys multi-instancia (Railway/Vercel);
+    externaliza la cache a Redis/KV via `cacheHandlers` en `next.config.ts`
+  - **Edge Runtime**: `'use cache'` requiere Node.js runtime — NO funciona en Edge.
+    Alternativa en Edge: `fetch()` con `cache` + `next.revalidate`
 
 ## Aplicacion en dominios CryptoDuels
 
@@ -157,7 +163,8 @@ rules/state-context-interface.md
 rules/compiler-no-manual-memoization.md
 rules/nextjs-server-client-boundary.md
 rules/react19-actions-composition.md
-rules/nextjs-use-cache-composition.md  ← NUEVO v2.2.0
+rules/react19-no-forwardref.md          ← cubre Activity + ViewTransition + Promise hoisting
+rules/nextjs-use-cache-composition.md   ← use cache: remote + Edge Runtime limit (v2.3.0)
 ```
 
 Cada archivo de regla contiene:

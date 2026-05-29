@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22. Proyecto CryptoDuels usa `next@^16.2.6` (PR #395), `react@^19.2.6`. Ultimo estable: **16.2.6** (patch de seguridad mayo 2026). 16.3.0-canary.25 en desarrollo activo. Turbopack default en dev+build.
+> Verificado: 2026-05-29. Proyecto CryptoDuels usa `next@^16.2.6` (PR #395), `react@^19.2.6`. Ultimo estable: **16.2.6** (patch de seguridad mayo 2026). 16.3.0-canary en desarrollo activo. Turbopack default en dev+build.
 
 ## Context Economy
 
@@ -29,7 +29,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Route groups: `(group)` — no URL impact, organizes layouts
 - Parallel routes: `@slot` — require explicit `default.tsx` (v16 breaking change)
 - Intercepting routes: `(.)`, `(..)`, `(...)` for modals
-- `proxy.ts` reemplaza `middleware.ts` (v16). Edge runtime NO soportado en proxy
+- `proxy.ts` reemplaza `middleware.ts` (v16). Corre en **Node.js runtime** (no Edge). `middleware.ts` sigue soportado para Edge pero deprecated. Codemod: `npx @next/codemod@latest middleware-to-proxy .`
 
 ## RSC Boundaries
 
@@ -59,6 +59,7 @@ Type helpers: `npx next typegen` genera `PageProps`, `LayoutProps`, `RouteContex
 
 - **Server Components**: fetch datos directamente (sin API routes intermedias)
 - **Server Actions**: mutaciones (`'use server'`). Revalidar con `updateTag()` o `revalidateTag()`
+- **`refresh()` de `next/cache`**: llama desde un Server Action para refrescar el router cliente sin revalidar datos cacheados. Usar cuando la mutación no tiene tag (e.g. marcar notificación como leída). NO reemplaza `updateTag`/`revalidateTag` — solo refresca la vista
 - **Route Handlers**: solo para APIs publicas, webhooks, o integraciones externas
 - **Evitar waterfalls**: `Promise.all()` para fetches paralelos, `<Suspense>` para streaming
 - **Client data**: TanStack Query v5 (patron del proyecto). No `useEffect` + `fetch`
@@ -203,6 +204,7 @@ Ver [bundling.md](./bundling.md) para:
 - ESM/CJS issues: `transpilePackages`
 - Bundle analysis (16.1+): `next experimental-analyze`
 - Turbopack es default en v16 (dev + build)
+- **Turbopack FileSystem Cache** (v16.1): artifacts del compilador en disco entre reinicios. Dev: **estable y activo por defecto**. Build: experimental (`experimental.turbopackFileSystemCacheForBuild: true`)
 
 ## Anti-patron: `<a>` en vez de `<Link>` para rutas internas
 
@@ -259,6 +261,14 @@ const nextConfig: NextConfig = {
 - `http-proxy` parcheado contra request smuggling en rewrites (CVE-2026-29057)
 - `maxPostponedStateSize` siempre respetado en cache components (CVE-2026-27979)
 
+### Security Fixes (RSC — Mayo 2026, críticos)
+
+**Actualizar a la última patch inmediatamente.** Dos CVEs adicionales en RSC:
+- **CVE-2025-55184** (High — DoS): agotamiento de recursos en RSC bajo carga específica
+- **CVE-2025-55183** (Medium — Source Exposure): exposición de código fuente en RSC con configuración específica
+
+Afectan Next.js 13.x, 14.x, 15.x, y 16.x. Corregidos en la patch más reciente.
+
 ### Security Fixes (v16.2.5 / v16.2.6 — Mayo 2026, coordinado)
 
 **Actualizar a `next@>=16.2.6` inmediatamente.** Lanzamiento coordinado de 13 advisories:
@@ -291,6 +301,26 @@ Causas comunes:
 - **Atributo `style` con CSS custom properties** (Radix Collapsible, etc.): server serializa minificado, browser normaliza con espacios → attribute mismatch
 
 Fix: mover browser APIs a `useEffect`, usar `suppressHydrationWarning` solo como ultimo recurso
+
+## `unstable_retry()` — Error Recovery (v16.2+)
+
+Combina `router.refresh()` + `reset()` dentro de `startTransition()`. Re-fetches datos del servidor Y limpia el estado de error en una sola operación. Preferido sobre `reset()` para la mayoría de escenarios de recuperación:
+
+```tsx
+// error.tsx
+'use client'
+import { unstable_retry as retry } from 'next/navigation'
+
+export default function ErrorPage({ error, reset }: { error: Error; reset: () => void }) {
+  return (
+    <div role="alert">
+      <p>Algo salió mal</p>
+      <button onClick={() => retry()}>Reintentar</button>  {/* re-fetch + reset */}
+      <button onClick={reset}>Solo limpiar error</button>  {/* solo reset */}
+    </div>
+  )
+}
+```
 
 ### Anti-patron: `suppressHydrationWarning` para attribute diffs
 

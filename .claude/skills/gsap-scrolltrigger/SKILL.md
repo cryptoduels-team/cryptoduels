@@ -31,6 +31,8 @@ Current stable: **GSAP 3.15.0** (April 2026). GSAP — including **all plugins**
 
 **Bug fix 3.15.0 (critical for React):** If GSAP objects were created inside a ScrollTrigger's `snap` `onStart`/`onComplete` callback, and that ScrollTrigger was created inside `gsap.context()` or `useGSAP()`, those objects were not associated with the context and would not be cleaned up on unmount. **Upgrade to 3.15.0 if you use snap callbacks inside `useGSAP`.**
 
+**Bug fix 3.15.0 (pin on resize):** If ScrollTrigger was loaded *after* the GSAP core, Observer would not integrate properly — breaking pin behavior on window resize. Always import ScrollTrigger before the first `gsap.*` call, or use a centralized registration module.
+
 **Bug fix 3.14.2:** If the `<html>` element had `scroll-behavior: smooth`, it would not be properly removed during ScrollTrigger's `refresh()`, breaking pin on resize. Affects sites that set smooth scrolling via CSS.
 
 **Breaking change (3.12.7 → 3.13.0):** ScrollTriggers that fire when the bottom of the page reaches the bottom of the viewport may fire earlier than expected — test after upgrading.
@@ -61,6 +63,19 @@ gsap.registerPlugin(ScrollTrigger);
 | `containerAnimation` | For fake horizontal scroll |
 | `fastScrollEnd` | Completes animation if user exits trigger zone above velocity threshold (default 2500 px/s) |
 | `preventOverlaps` | Forces preceding animations to complete before a new one triggers |
+| `onScrubComplete` | Callback fired when a numeric scrub finishes catching up; receives the ST instance |
+| `callbackScope` | Sets `this` context for all callback functions on the trigger |
+
+**`clamp()` on start/end (3.12+):** Wrap any start/end value in `"clamp(...)"` to keep the calculated position between 0 and the max scroll, preventing partially-scrubbed animations for elements near the page bottom:
+
+```javascript
+scrollTrigger: {
+  trigger: '.last-section',
+  start: 'top 80%',
+  end: 'clamp(bottom top)',
+  scrub: true,
+}
+```
 
 ## React/Next.js Pattern (REQUIRED)
 
@@ -365,6 +380,26 @@ mm.add({
 - `normalizeScroll(true)` smooths inconsistent mobile scroll events
 - Use `start: 'top 85%'` (not `80%`) on mobile — elements enter viewport later
 - Avoid `pin` on mobile unless essential — causes layout shifts on iOS
+
+## CSS Scroll-Driven Animations vs. ScrollTrigger (2026)
+
+Native CSS scroll-driven animations (`animation-timeline: view()`) are production-ready in Chrome/Edge and Safari 18+. Firefox support is still experimental (behind a flag as of May 2026).
+
+**Decision framework:**
+
+| Scenario | Use |
+|---|---|
+| Simple fade-in on scroll, modern-only audience | CSS (`animation-timeline: view()`) |
+| Fade-in, broad browser support (Firefox) | ScrollTrigger with `once: true` |
+| Scrubbed progress / scroll-linked values | ScrollTrigger (`scrub`) |
+| Pinned storytelling sections | ScrollTrigger (`pin`) |
+| Staggered multi-element entrance sequences | ScrollTrigger (`batch`, `stagger`) |
+| Parallax depth layers | ScrollTrigger (`scrub`, `invalidateOnRefresh`) |
+| React dynamic content / conditional DOM | ScrollTrigger (JS control) |
+
+**Rule for CryptoDuels:** Use ScrollTrigger for all landing page animations — the audience spans all browsers, and the sequences (hero stagger, feature batch, pinned sections) require coordinated JS-driven timing that CSS cannot express cleanly. Use CSS transitions only for hover/focus states.
+
+The hybrid approach is valid: CSS hover/focus transitions + ScrollTrigger for scroll sequences + no `window.addEventListener('scroll')` ever.
 
 ## Refresh After Dynamic Content
 

@@ -18,7 +18,7 @@ pnpm dlx shadcn@latest add table
 
 Use **v8 stable** API throughout. Do NOT use v9/alpha API (`useTable`, `tableFeatures`, `createCoreRowModel`).
 
-> **Estado de v9 (verificado 2026-05-22):** alpha `9.0.0-alpha.49` (19 mayo 2026), sin fecha estable. Cambios relevantes (NO migrar todavía): `useReactTable` → `useTable`; bundle ~6–7 kB (v8: ~15–20 kB); features opt-in via `_features`; compatibilidad nativa con React Compiler; AND/OR filtering; `useLegacyTable` bridge (deprecated). Quedarse en `@tanstack/react-table@^8.21.3` hasta estable.
+> **Estado de v9 (verificado 2026-05-29):** alpha `9.0.0-alpha.49` (19 mayo 2026), sin fecha estable anunciada (objetivo 2025 incumplido). Cambios relevantes (NO migrar todavía): `useReactTable` → `useTable`; bundle ~6–7 kB (v8: ~15–20 kB); features tree-shakeable opt-in via `tableFeatures()`; compatibilidad nativa con React Compiler; AND/OR filtering; `useLegacyTable` bridge (deprecated, solo migración incremental). Quedarse en `@tanstack/react-table@^8.21.3` hasta estable.
 
 ---
 
@@ -26,7 +26,7 @@ Use **v8 stable** API throughout. Do NOT use v9/alpha API (`useTable`, `tableFea
 
 **CryptoDuels tiene `reactCompiler: true` en `next.config.ts`. TanStack Table v8 es incompatible con React Compiler** — la razón: `useReactTable()` devuelve una instancia mutable con métodos cuyas referencias cambian entre renders; el compiler no puede memorizarlos de forma segura y **salta silenciosamente la compilación del componente entero**.
 
-Síntomas sin el fix (falla silenciosa, sin error en consola): sorting no responde (#5903), filters no actualizan UI (react#33057), pagination buttons en estado incorrecto (react#36331).
+Síntomas sin el fix (falla silenciosa, sin error en consola): sorting no responde (#5903), filters no actualizan UI (react#33057), pagination buttons en estado incorrecto (react#36331 — abierto abril 2026, pendiente confirmación).
 
 **Fix obligatorio:** `'use no memo'` como primera directiva en todo componente con `useReactTable()`:
 
@@ -37,7 +37,7 @@ Síntomas sin el fix (falla silenciosa, sin error en consola): sorting no respon
 import { useReactTable, ... } from '@tanstack/react-table'
 ```
 
-> **Estado actual (2026-05-22):** `apps/web/src/shared/ui/DataTable.tsx` NO tiene la directiva — único punto de `useReactTable()` en el proyecto, añadir aquí es suficiente. Fix nativo llegará en v9. Solución oficial validada por React team ([PR #31820](https://github.com/facebook/react/pull/31820)).
+> **Estado actual (2026-05-29):** incompatibilidad sigue sin resolver en v8. `@tanstack/react-table` y `@tanstack/react-virtual` figuran en la lista oficial de librerías incompatibles del React Compiler ([incompatible-library lint rule](https://react.dev/reference/eslint-plugin-react-hooks/lints/incompatible-library)). El compiler **auto-skip** los componentes donde detecta estas APIs — pero es silencioso; `'use no memo'` hace el comportamiento explícito y auditable. Fix nativo confirmado para v9. Solución oficial validada por React team ([PR #31820](https://github.com/facebook/react/pull/31820)). `apps/web/src/shared/ui/DataTable.tsx` sigue siendo el único punto de `useReactTable()` en el proyecto — añadir la directiva ahí es suficiente.
 
 **Excepción `useMemo` en resizing:** el patrón CSS vars (references/advanced-patterns.md) usa `useMemo` — válido dentro de un componente con `'use no memo'` activo. No eliminar.
 
@@ -496,5 +496,5 @@ Features: sorting (date) only. No filtering, no pagination (short list). Mismo p
 | Virtualización sin `contain: 'strict'` en el scroll container | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` — previene layout thrash |
 | `ref={el => el && rowVirtualizer.measureElement(el)}` sin `data-index` | Siempre añadir `data-index={vRow.index}` — sin él, `measureElement` no puede asociar la medición |
 | Mezclar virtualización + `scrollToIndex` en v3.13.8 con altura dinámica | Usar v3.13.13+ — tiene fix para `getTotalSize()` desincronizado al cambiar `count` |
-| Componente con `useReactTable()` sin `'use no memo'` (proyecto tiene React Compiler activo) | Añadir `'use no memo'` como primera directiva — sin esto el compiler salta el componente silenciosamente y sorting/filters dejan de funcionar |
+| Componente con `useReactTable()` sin `'use no memo'` (proyecto tiene React Compiler activo) | Añadir `'use no memo'` como primera directiva — el compiler puede auto-skip silenciosamente, pero hacerlo explícito evita comportamiento sorpresivo. `@tanstack/react-table` está en la lista oficial de librerías incompatibles (react#36331, mayo 2026) |
 | `npm install` / `npx` para instalar TanStack Table | Siempre `pnpm add` / `pnpm dlx` — proyecto usa pnpm exclusivamente |

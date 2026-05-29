@@ -9,7 +9,7 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
-> Verificado: 2026-05-22 — Next.js 16.2.6 (security patch, mayo 2026)
+> Verificado: 2026-05-29 — Next.js 16.2.6 (latest stable). 16.3.0-canary.31 en progreso.
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
@@ -280,6 +280,48 @@ export default function RootLayout({ children }) {
 - `devIndicators.appIsrStatus`, `devIndicators.buildActivity`, `devIndicators.buildActivityPosition`
 - Node.js < 20.9 / TypeScript < 5.1
 - `eslint` option en `next.config.js`
+- `unstable_rootParams` — eliminado completamente (era experimental; no hay reemplazo directo)
+
+#### Nuevas capacidades en 16.2
+
+**Adapter API (estable)** — API publica para que plataformas construyan adaptadores de despliegue propios. Vercel, Netlify, etc. usan el mismo API publica. Si CryptoDuels se despliega en Railway u otro PaaS, revisar si hay adaptador disponible:
+
+```bash
+# Referencia: https://nextjs.org/docs/app/api-reference/adapters
+```
+
+**Subresource Integrity (SRI) — experimental** — alternativa a nonces para CSP. Genera hashes de scripts en build time, permite paginas estaticas con CSP estricto. Util para CryptoDuels por el manejo de fondos:
+
+```ts
+// next.config.ts
+experimental: {
+  sri: { algorithm: 'sha256' } // o 'sha384' o 'sha512'
+}
+```
+
+> Si SRI esta activo, agregar la directiva `integrity` al CSP en `proxy.ts`: `script-src 'self'` (sin `'unsafe-inline'`). Incompatible con React DevTools extension en dev — desactivar en `NODE_ENV=development` si es necesario.
+
+**Turbopack 16.2 — mejoras adicionales:**
+- `postcss.config.ts` soportado (antes solo `.js`/`.cjs`)
+- Tree shaking de dynamic imports — exports no usados de `dynamic import()` se eliminan
+- Inline loader config via import attributes
+- LightningCSS experimental (`experimental.lightningcss: true`)
+- Log filtering: suprimir warnings ruidosos con `turbopack.ignoreIssue`
+- Startup ~87% mas rapido vs 16.1 en el mismo proyecto; RSC payload deserialization ~350% mas rapido
+
+**AI DevTools (experimental 16.2):**
+- `create-next-app` genera `AGENTS.md` de base — relevante si se usan agentes de coding en el monorepo
+- Browser Log Forwarding: errores del browser se reenvian al terminal automaticamente (util para debugging de agent-driven sessions)
+- Dev Server Lock File: error accionable cuando un segundo `next dev` intenta arrancar
+
+#### Radar 16.3 canary (no usar en produccion aun)
+
+Flags en v16.3.0-canary.26+ que se activaran por defecto en 16.3 stable:
+- `experimental.varyParams` — por defecto activado
+- `experimental.optimisticRouting` — por defecto activado
+- `experimental.cachedNavigations` — por defecto activado junto con `cacheComponents`
+
+No configurar estos flags manualmente hoy — se activaran solos al upgradar a 16.3 cuando sea stable.
 
 ### 7. Verificar configuracion next.config.ts
 
@@ -293,6 +335,9 @@ Revisar `apps/web/next.config.ts` para:
 - `serverRuntimeConfig`/`publicRuntimeConfig` eliminados si existian
 - `experimental.dynamicIO`/`experimental.useCache` migrados a `cacheComponents`
 - `cacheComponents: true` solo si se esta activando PPR/Cache Components explicitamente
+- `experimental.sri` — si se activa SRI, coordinar con CSP en `proxy.ts`
+- `turbopack.ignoreIssue` — si hay warnings de build ruidosos, filtrar aqui (no silenciar globalmente)
+- `unstable_rootParams` — si se usaba, eliminar (no tiene reemplazo en 16)
 
 ### 8. Verificar Turborepo pipeline
 
@@ -332,6 +377,8 @@ Verificar manualmente:
 - Parallel routes: slots con `default.js` presentes si aplica
 - Sitemaps: `id` awaiteado si CryptoDuels usa `generateSitemaps`
 - Server Actions: `revalidateTag` tiene segundo argumento
+- SRI: si `experimental.sri` activo, verificar que `proxy.ts` CSP usa `integrity` y no `nonces`
+- AI DevTools: revisar si `AGENTS.md` generado por `create-next-app` aplica al monorepo
 
 ### 10. Verificar dependencias del ecosystem
 
@@ -359,6 +406,8 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **`experimental.turbopack` sin efecto en 16** — si existe en `next.config.ts`, moverlo a top-level `turbopack`
 - **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero. Deshabilitar con `turbopack.hotUpdate.serverComponents: false` si hay conflictos
 - **`serverRuntimeConfig`/`publicRuntimeConfig`** — si existian, migrar a env vars ANTES del upgrade
+- **`unstable_rootParams` eliminado** — si existia en el codebase, quitar. No tiene reemplazo directo en v16
+- **SRI (experimental.sri)** — habilitar con `algorithm: 'sha256'` en `next.config.ts`. Al activarlo, el CSP en `proxy.ts` debe dejar de usar nonces y usar hashes. Probar en dev primero (puede interferir con React DevTools browser extension)
 - **Version minima de seguridad: 16.2.6** — 13 CVEs parcheados (mayo 2026). Ver `references/security-16.2.6.md` para detalle
 
 ## Seguridad — patch obligatorio 16.2.6

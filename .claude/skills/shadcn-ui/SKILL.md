@@ -13,12 +13,11 @@ auto_invoke:
   - "elegir primitivos Radix vs Base UI"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
-
 # shadcn/ui Component Integration
 
-Beautifully designed, accessible, and customizable components built with Radix UI or Base UI and Tailwind CSS. Compatible with React 19 y Tailwind CSS v4. CLI v4.7.0 (May 2026), `shadcn apply` (Apr 2026), package imports + target aliases (May 2026).
+Beautifully designed, accessible, and customizable components built with Radix UI or Base UI and Tailwind CSS. Compatible con React 19 y Tailwind CSS v4. CLI v4.7.0 (May 2026), `shadcn apply` (Apr 2026), package imports + target aliases (May 2026), `preset` commands + registry namespaced (Apr–May 2026).
 
-> Verificado: 2026-05-22 (ventana 2026-05-01 → 2026-05-22). Context7 cuota agotada — fuentes: WebSearch + ui.shadcn.com/docs/changelog.
+> Verificado: 2026-05-29 (ventana 2026-05-22 → 2026-05-29). Context7 cuota agotada — fuentes: WebSearch + ui.shadcn.com/docs/changelog.
 
 ## Core Principles
 
@@ -496,5 +495,6 @@ Resumen de cambios clave:
 - **`tw-animate-css`** sustituye al deprecado `tailwindcss-animate`. Proyectos nuevos Tailwind v4 lo instalan por defecto
 - **Visual Styles**: `default`, `new-york`, Vega, Nova, Maia, Lyra, Mira, **Luma**, **Sera**
 - **Deprecaciones**: `toast` → Sileo (CryptoDuels) / sonner (otros). `forwardRef` removido. `data-slot` attribute en todos los primitivos. `default` style → `new-york` en proyectos nuevos. `tailwindcss-animate` → `tw-animate-css`
-- **MCP Server (Aug 2025)**: instalar componentes + leer docs desde el chat
+- **`shadcn preset` commands (Apr 2026)**: `preset decode|open|resolve` — inspeccionar, compartir y resolver presets desde CLI. **Registry namespaced**: `npx shadcn add @<registry>/<component>`. `shadcn build` compone múltiples `registry.json` parciales. Ver `references/novedades-2026.md`
+- **MCP Server (Aug 2025, actualizado 2026)**: instalar componentes + leer docs desde el chat. Config Claude Code en `.mcp.json`. Namespaced + auth privada. Ver `references/novedades-2026.md`
 - **Dark Mode Next.js**: `next-themes` + `<ThemeProvider attribute="class">`

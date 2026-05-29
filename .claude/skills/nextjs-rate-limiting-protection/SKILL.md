@@ -1,8 +1,8 @@
 ---
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
-version: "2.3"
-verificado: 2026-05-22
+version: "2.4"
+verificado: 2026-05-29
 next_version: "16.2.6"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
@@ -50,7 +50,9 @@ Razones para no responder bodies desde `proxy.ts`:
 
 **Migración**: Ejecutar codemod oficial: `npx @next/codemod@latest middleware-to-proxy .`
 
-> **OpenNext**: aun NO soporta el rename a `proxy.ts`. Si self-hosteas con OpenNext, manten `middleware.ts` hasta que se libere el adapter compatible. Verificar antes de migrar en proyectos con `open-next` en `package.json`.
+> **Config rename**: `skipMiddlewareUrlNormalize` pasó a llamarse `skipProxyUrlNormalize`. El codemod lo actualiza automáticamente, pero comprueba `next.config.mjs` si lo usabas manualmente.
+
+> **OpenNext**: la Deployment Adapters API se estabilizó en Next.js 16.2 (marzo 2026) gracias al Deployment Adapters Working Group (Vercel + Cloudflare + Netlify + AWS). Los nuevos adaptadores para AWS, Cloudflare y Netlify están en desarrollo activo y se esperan para finales de 2026. Si usas OpenNext con un adaptador que todavía no tiene soporte estable de `proxy.ts`, mantén `middleware.ts` (deprecado pero funcional) hasta que el adaptador lo soporte. Comprueba la release notes de tu proveedor antes de migrar.
 
 > **Contexto CVE-2025-29927**: bug critico vía `x-middleware-subrequest` que motivó el rename y el patrón "lógica sensible en Route Handler". **Nunca depender exclusivamente de `proxy.ts` para seguridad critica.**
 
@@ -381,6 +383,51 @@ export default {
 }
 ```
 
+### Opciones avanzadas de `@upstash/ratelimit` (v2.0.8)
+
+Tres opciones de configuración que reducen latencia y aumentan resiliencia — declarar la instancia **fuera del handler** para que el cache persista entre invocaciones "calientes".
+
+```typescript
+// apps/web/lib/rate-limits.ts
+import { Ratelimit } from '@upstash/ratelimit'
+import { Redis } from '@upstash/redis'
+
+const redis = Redis.fromEnv()
+
+// ephemeralCache: Map declarado fuera del handler — persiste en hot instances.
+// Para desactivarlo explícitamente: ephemeralCache: false
+const cache = new Map()
+
+export const siweChallengeLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(5, '60 s'),
+  prefix: 'cd:siwe:challenge',
+  analytics: true,
+  ephemeralCache: cache,   // evita llamadas a Redis para IDs ya bloqueados
+  timeout: 2000,           // ms; default 5000. Ajustar para p99 bajo (Vercel ~50ms p50)
+})
+```
+
+**`blockUntilReady`** — útil para matchmaking (reintentos sin rechazar): espera hasta que el token esté disponible en vez de retornar inmediatamente `success: false`. Úsalo solo en contextos donde el tiempo de espera es aceptable (no en endpoints críticos de fondos).
+
+```typescript
+// Espera hasta 5 segundos antes de rechazar — útil en enqueue de matchmaking
+const { success } = await matchmakingLimiter.blockUntilReady(playerId, 5_000)
+```
+
+**Fail-open mode** — cuando Redis no está disponible, el limiter puede permitir el tráfico con `allowOnFailure: true`. Recomendado en CryptoDuels solo para endpoints no financieros (matchmaking); los endpoints de fondos deben fallar cerrado (omitir la opción o `allowOnFailure: false`).
+
+```typescript
+export const matchmakingLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.tokenBucket(20, '60 s', 30),
+  prefix: 'cd:match:enqueue',
+  allowOnFailure: true,  // falla abierto — solo para matchmaking, NO para fondos
+})
+```
+
+> **Regla CryptoDuels**: `siweChallengeLimiter`, `siweVerifyLimiter`, y `fundsLimiter` siempre fallan **cerrado** (comportamiento por defecto). Solo `matchmakingLimiter` puede fallar abierto.
+
 ## Common Mistakes
 
 - **Rate limiting exclusivo en `proxy.ts`**: desde CVE-2025-29927 y el May 2026 security release (13 CVEs, ver `references/may-2026-cves.md`), `proxy.ts` NO es una frontera de seguridad. CVE-2026-44574 en particular bypasea el proxy via query params. Rate limiting DEBE vivir en Route Handler / Server Action / DAL.
@@ -389,7 +436,7 @@ export default {
 - **Missing IP forwarding**: Always check `x-forwarded-for` header for real client IP behind proxies. Preferir `ipAddress()` de `@vercel/functions` en Vercel
 - **Inconsistent user identification**: Use stable user IDs from JWT tokens, not session cookies. En CryptoDuels: usar la `address` del SIWE session, NUNCA cookie raw
 - **No proteger Server Actions**: Son endpoints HTTP publicos, necesitan rate limiting igual que API routes (ver patron `rateLimitAction`)
-- **Usar `middleware.ts` en Next.js 16+**: Renombrar a `proxy.ts` y exportar `proxy()`. Codemod: `npx @next/codemod@latest middleware-to-proxy .`. Excepcion: OpenNext aun no soporta el rename
+- **Usar `middleware.ts` en Next.js 16+**: Renombrar a `proxy.ts` y exportar `proxy()`. Codemod: `npx @next/codemod@latest middleware-to-proxy .`. También renombrar `skipMiddlewareUrlNormalize` → `skipProxyUrlNormalize` en `next.config.mjs`. Excepción: si el adaptador OpenNext de tu proveedor aún no tiene soporte estable de `proxy.ts`, mantén `middleware.ts` (deprecado pero funcional) hasta que lo soporte — comprueba la release notes antes de migrar
 - **Confiar el rate limit para mitigar DoS body-stream o React Flight DoS**: el limiter se ejecuta DESPUÉS de `cloneBodyStream` y DESPUÉS de la deserialización Flight (CVE-2026-23870). Mitigacion real = `bodySizeLimit` en `next.config.mjs` + capa de plataforma
 - **Missing burst protection**: Sliding windows alone allow sudden spikes — combine with token buckets
 - **In-memory en produccion distribuida**: Usar Redis/Upstash cuando hay multiples instancias. In-memory solo para desarrollo o single-instance

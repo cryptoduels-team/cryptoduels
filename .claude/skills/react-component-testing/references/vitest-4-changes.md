@@ -1,6 +1,30 @@
-# Vitest 4 — Mock changes (relevant for CryptoDuels)
+# Vitest 4 — Changes & Vitest 5 Horizon (CryptoDuels)
+
+> Verificado: 2026-05-29
 
 Vitest 4.0 (Oct 2025) and 4.1 (Mar 2026) shipped breaking changes that affect how we mock in tests.
+
+---
+
+## ⚠️ Vitest 5.0 — En beta (v5.0.0-beta.3, mayo 2026)
+
+**No actualizar todavía.** `vitest@4.1` recibe parches activamente. Vitest 5 requiere **Node.js 22** y **Vite 6.4**.
+
+Breaking changes confirmados a vigilar:
+- `expect.poll` falla si la función no resuelve en tiempo (antes: timeout silencioso)
+- `loupe.inspect` reemplazado por `pretty-format` — puede afectar snapshots existentes
+- Opciones `sequential` en `test`/`suite` eliminadas → usar `concurrent: false` explícito
+- Locators en Browser Mode ahora son objetos, no strings
+- Entry points deprecated eliminados — revisar imports de `vitest/utils`, `vitest/reporters`, etc.
+- `defaultAttachmentsDir` cambia a `.vitest/attachments/`
+
+Nuevas funcionalidades en Vitest 5:
+- `createReport` API + directorio `.vitest/` convention
+- Istanbul coverage: opción `instrumenter` 
+- `--project` negation para excluir instancias de browser
+- `expect.poll` con timeout configurable (ahora falla — más correcto)
+
+---
 
 ## Constructor mocks must be `function`/`class`
 ```ts
@@ -52,6 +76,53 @@ render(<App />, { onRecoverableError: () => {} });
 ```
 
 > Full `act` behavior table + error handler examples → `references/react-19-patterns.md`
+
+## Vitest 4.1 — Test Tags
+Filter and configure tests by tag. Useful for separating slow/integration tests in CI:
+
+```ts
+// Mark a test as slow
+it('polls WS until duel resolves', { tags: ['slow'] }, async () => { ... });
+
+// Run only slow tests
+// vitest run --reporter=default --filter-tags=slow
+
+// Apply per-tag config (e.g. different timeout)
+// vitest.config.ts
+export default defineConfig({
+  test: {
+    tags: {
+      slow: { timeout: 10_000 },
+    },
+  },
+});
+```
+
+CryptoDuels use cases: tag matchmaking/WS tests as `slow`, blockchain mocked tests as `unit`.
+
+## Vitest 4.1 — Agent Reporter
+Reduces AI agent token usage when running Vitest from Claude Code or other AI pipelines:
+```bash
+vitest run --reporter=agent
+```
+Add to CI scripts that are invoked by AI agents to keep context windows smaller.
+
+## Vitest 4.1 — `doMock()` disposable
+`vi.doMock()` now returns a disposable — auto-unmocks when the scope exits (useful with `using`):
+```ts
+it('temporarily mocks useWallet', async () => {
+  using _mock = vi.doMock('@/wallet/hooks/useWallet', () => ({
+    useWallet: () => ({ address: '0xABC', isConnected: true }),
+  }));
+  // mock active here
+}); // auto-unmocked here
+```
+
+## Vitest 4.1 — `vitest list` (static collection)
+List all tests without running them. Useful for dry-run planning in CI:
+```bash
+vitest list src/lobby/**/*.test.tsx
+```
 
 ## Vitest 4.1 — Vite 8 support
 Vitest 4.1+ supports Vite 8. No config changes needed — Vitest auto-detects the installed version.

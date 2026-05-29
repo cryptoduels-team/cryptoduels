@@ -320,9 +320,80 @@ Estilos visuales disponibles ademas de `default` y `new-york`:
 
 ---
 
-## MCP Server (Aug 2025)
+## `shadcn preset` Commands (Apr 2026)
 
-shadcn/ui publica un MCP server oficial. Permite a agentes de IA instalar componentes, leer docs y gestionar el registry directamente desde el chat sin salir al terminal.
+Nuevos subcomandos para trabajar con preset codes desde el CLI. Facilita inspeccionar, compartir y pasar presets a agentes de IA sin decodificar manualmente.
+
+```bash
+# Decodificar un preset code (muestra style, baseColor, theme, font, iconLibrary...)
+npx shadcn@latest preset decode b5owWMfJ8l
+
+# Abrir el preset en el browser (shadcn/create)
+npx shadcn@latest preset open b5owWMfJ8l
+
+# Resolver el preset que coincide con la config actual del proyecto
+npx shadcn@latest preset resolve
+```
+
+`preset decode` devuelve el preset completo + URL compartible (`https://ui.shadcn.com/create?preset=<code>`). Útil para capturar el estado exacto de un diseño y distribuirlo al equipo o a un agente.
+
+---
+
+## Registry namespaced y `shadcn build` (CLI v4)
+
+### Namespaced registries
+
+Instalar componentes de registries de terceros usando sintaxis `@namespace`:
+
+```bash
+# Instalar desde registry namespaced
+npx shadcn@latest add @acme/button
+npx shadcn@latest add @motion-primitives/animated-background
+
+# URL directa (sin namespace)
+npx shadcn@latest add https://motion-primitives.com/r/animated-background.json
+```
+
+La resolución del namespace se configura en `components.json` o en la sección `registries` del proyecto.
+
+### Composable registries (`shadcn build`)
+
+Registry authors pueden organizar un registry grande en múltiples archivos `registry.json` y componerlos con `shadcn build`. El output es un registry unificado listo para publicar.
+
+```bash
+npx shadcn@latest build   # compone registries parciales → registry.json final
+```
+
+Útil para equipos que mantienen design systems distribuidos en varios repositorios.
+
+---
+
+## MCP Server (Aug 2025 → actualizado 2026)
+
+shadcn/ui publica un MCP server oficial. Permite a agentes de IA instalar componentes, leer docs y gestionar el registry directamente desde el chat.
+
+### Configuración en Claude Code (`.mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "shadcn": {
+      "command": "npx",
+      "args": ["-y", "shadcn", "mcp"]
+    }
+  }
+}
+```
+
+Tras añadir, reiniciar Claude Code y ejecutar `/mcp` para verificar la conexión. Si aparece **Connected**, está listo.
+
+### Multi-registry y autenticación privada
+
+El MCP server soporta múltiples registries configurados en `components.json`. Para registries privados, métodos de autenticación soportados: basic auth, bearer token, API key query param, custom headers.
+
+### `shadcn/skills` (CLI v4)
+
+URL: `ui.shadcn.com/docs/skills`. Capa de contexto para coding agents — cubre primitivos Radix/Base UI, APIs, patrones de componentes y workflows de registry. El CLI sabe qué flags pasar y cuándo invocar cada comando. Reduce errores de agentes al generar código que coincide con el design system.
 
 ---
 

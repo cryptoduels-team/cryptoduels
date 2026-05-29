@@ -186,6 +186,12 @@ const debouncedSearch = useDebouncedCallback((term: string) => {
 // 7. React <Activity> API (React 19+) — updates de UI oculta a prioridad minima
 // Componentes dentro de <Activity> re-renderizan a lowest priority cuando estan ocultos.
 // Ideal para tabs inactivos, paneles colapsados — sus updates no bloquean interacciones visibles.
+// ADVERTENCIA (mayo 2026): bugs conocidos con libs de terceros:
+//   - deck.gl: la view state se resetea al restaurar un Activity oculto (perder pan/zoom)
+//   - React Aria Tabs: los TabList items desaparecen del DOM al restaurar un Activity
+//   - MobX: warnings al comparar props fuera de una reaction
+// Para CryptoDuels: seguro usar con componentes propios (HistoryTab, LeaderboardTab).
+// Evitar wrapping de componentes de UI libraries hasta que reporten soporte oficial.
 import { Activity } from 'react'
 <Activity mode={activeTab === 'history' ? 'visible' : 'hidden'}>
   <HistoryTab />  {/* Re-renders a minima prioridad cuando esta oculto */}
@@ -469,4 +475,4 @@ export default function Hero() { return <h1>CryptoDuels</h1> }
 > - LCP threshold bajado a 2.0s (web.dev sigue mostrando 2.5s, libreria web-vitals exporta [2500, 4000])
 > - "Core Web Vitals 2.0" con VSI/ER (no existe en docs oficiales)
 
-> Verificado: 2026-05-22 — Fuentes: developers.google.com/search/docs/appearance/core-web-vitals, web.dev/articles/vitals, web.dev/articles/lcp, web.dev/articles/inp, web.dev/articles/optimize-long-tasks, libreria @googlechrome/web-vitals v5.2.0 (LCPThresholds[2500,4000]/INPThresholds[200,500]/CLSThresholds[0.1,0.25]), CrUX snapshot abril 2026, Next.js 16.2.6 docs, React 19.2.6 Performance Tracks, React Compiler 1.0 datos produccion (Subito/Wakelet/Sanity). scheduler.yield MDN + Chrome Platform Status (Firefox soporte ago 2025, Safari pendiente). content-visibility MDN. web-vitals CHANGELOG.md github.com/GoogleChrome/web-vitals. web.dev/case-studies/quintoandar-inp.
+> Verificado: 2026-05-29 — Fuentes: developers.google.com/search/docs/appearance/core-web-vitals, web.dev/articles/vitals, web.dev/articles/lcp, web.dev/articles/inp, web.dev/articles/optimize-long-tasks, libreria @googlechrome/web-vitals v5.2.0 (LCPThresholds[2500,4000]/INPThresholds[200,500]/CLSThresholds[0.1,0.25]), CrUX snapshot abril 2026, Next.js 16 docs (nextjs.org/docs/app/api-reference/components/image), React 19.2.6 Performance Tracks + Activity bugs (react.dev/reference/react/Activity, github.com/facebook/react/releases/tag/v19.2.0), React Compiler 1.0 datos produccion (Subito/Wakelet/Sanity). scheduler.yield: caniuse.com/mdn-api_scheduler_yield (Safari sin soporte mayo 2026). content-visibility MDN. web-vitals CHANGELOG.md github.com/GoogleChrome/web-vitals. web.dev/case-studies/quintoandar-inp.

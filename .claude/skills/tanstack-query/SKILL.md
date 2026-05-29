@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
-> Verificado: 2026-05-22. Proyecto usa `@tanstack/react-query@^5.100.10` (latest: **v5.100.11**, release 2026-05-18, 12M+ weekly downloads). Next.js 16.2 App Router, Wagmi v2 (TanStack Query es peer dependency obligatoria).
+> Verificado: 2026-05-29. Proyecto usa `@tanstack/react-query@^5.100.10` (latest: **v5.100.14**, ~2026-05-24, 12M+ weekly downloads). Next.js 16.2 App Router, Wagmi v2. — **SEGURIDAD CVE-2026-45321 (11-May, CVSS 9.6)**: 42 paquetes `@tanstack/*` comprometidos (supply chain). **`@tanstack/react-query` NO afectado** — solo Router/Start. Verificar lockfile si se instaló 11-May 19:20–19:46 UTC. [Postmortem](https://tanstack.com/blog/npm-supply-chain-compromise-postmortem).
 >
 > **No hay v6 para React** — confirmado May 2026. La "v6" que circula es sólo `@tanstack/svelte-query` (adapter para Svelte 5) corriendo sobre el mismo core v5. La línea v5 sigue activa y estable; no planificar migración. El esquema de versiones es patch-based por fecha (ej: `release-2026-05-18-1948`) — no habrá v5.101/v5.102 como minor semver.
 >

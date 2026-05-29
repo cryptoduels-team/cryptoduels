@@ -154,6 +154,8 @@ Key `Flip.from()` options:
 | `onLeave(els)` | Called with elements that will be hidden (`display:none`) in the new state |
 | `pruneToFit` | Removes unchanged targets from animation to improve stagger intuitiveness and performance |
 
+**`Flip.batch()`** — for complex orchestration scenarios where multiple independent Flip animations need coordination (e.g., simultaneous grid reorders across separate containers). See [Flip docs](https://gsap.com/docs/v3/Plugins/Flip/) for the full API.
+
 **`onEnter` / `onLeave` pattern:**
 
 ```javascript
@@ -248,15 +250,21 @@ Key options:
 
 | Option | Description |
 |--------|-------------|
-| `type` | `"chars"`, `"words"`, `"lines"` (comma-separated) |
-| `mask` | `"lines"`, `"words"`, or `"chars"` — overflow:clip wrappers for mask reveals |
+| `type` | `"chars"`, `"words"`, `"lines"` (comma-separated). Default: `"lines, words, chars"` — specify only what you need for performance |
+| `mask` | `"lines"`, `"words"`, or `"chars"` — overflow:clip wrappers for mask reveals. **Only one type at a time** (cannot combine) |
 | `autoSplit` | Re-splits on font load or container resize (debounced 200ms). Animations MUST be in `onSplit()` |
-| `onSplit(self)` | Called on each split/re-split. Return animation for auto-cleanup on re-split |
+| `onSplit(self)` | Called on each split/re-split. Return animation for auto-cleanup and time-sync on re-split |
 | `aria` | `"auto"` (default — adds aria-label + aria-hidden), `"hidden"`, or `"none"` |
 | `deepSlice` | Handles nested elements spanning multiple lines (default `true`). Set `false` if CSS selectors break |
 | `smartWrap` | Prevents mid-word line breaks when splitting chars only |
 | `ignore` | Selector/element(s) to skip splitting |
 | `propIndex` | Adds CSS `--index` variable to each split element for CSS-driven stagger |
+
+**`masks` array:** when `mask` is set, the SplitText instance exposes a `.masks` array with all the overflow:clip wrapper elements. If `className` is set for lines/words/chars, the mask wrappers receive that class + `"-mask"` suffix for easy CSS targeting.
+
+**Known bugs / gotchas:**
+- `mask` can clip descenders (`g`, `j`, `y`, `p`) — increase line-height or padding on the wrapper if needed
+- `mask: "words"` can cause layout shifts in Safari due to inline height handling — test on Safari early
 
 > **Breaking change (3.13):** `position: "absolute"` removed. Class increment resets per-element, not globally across all targets.
 

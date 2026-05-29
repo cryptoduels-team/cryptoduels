@@ -134,6 +134,45 @@ Gotchas:
 - Solo DOM (no React Native aun)
 - Browser support: Chrome/Edge/Firefox 111+, Safari 16.4+
 
+### 5. Promise hoisting — streaming server→client sin waterfalls
+
+Fetch en el Server Component, pasa la Promise SIN await al Client Component,
+desempaqueta con `use()` + `<Suspense>`. Las Promises del servidor son estables
+entre re-renders; las del cliente se recrean en cada render.
+
+```tsx
+// app/(wallet)/page.tsx — Server Component
+import { WalletBalance } from '@/wallet/wallet-balance'
+
+// NO await — pasar Promise directamente
+export default function WalletPage() {
+  const balancePromise = getUserBalance(playerId)  // empieza fetch YA
+  return (
+    <Suspense fallback={<BalanceSkeleton />}>
+      <WalletBalance promise={balancePromise} />
+    </Suspense>
+  )
+}
+
+// wallet/wallet-balance.tsx — Client Component
+'use client'
+import { use } from 'react'
+
+export function WalletBalance({ promise }: { promise: Promise<Balance> }) {
+  const balance = use(promise)  // suspende hasta que resuelve
+  return <span>{formatUnits(balance.amount, 6)} USDC</span>
+}
+```
+
+**Por que importa en CryptoDuels**: los balances deben mostrarse sin bloquear
+el render de la pagina. Con este patron, la pagina llega al cliente de inmediato
+y el balance se streama cuando esta listo — sin fetch extra desde el cliente.
+
+**Regla**: `async/await` en Server Components para datos criticos (bloquean render);
+Promise hoisting + `use()` para datos secundarios (no bloquean, streaman).
+
+---
+
 ### Resumen de cambios React 19 en composicion
 
 | API | React 18 | React 19+ |
@@ -144,3 +183,4 @@ Gotchas:
 | Proveedor de contexto | `<Ctx.Provider value>` | `<Ctx value>` |
 | Estado de UI oculta | mount/unmount | `<Activity mode="hidden">` |
 | Animaciones de nav | manual CSS | `<ViewTransition>` |
+| Datos secundarios (streaming) | `useEffect` + fetch cliente | Promise hoisting + `use()` |

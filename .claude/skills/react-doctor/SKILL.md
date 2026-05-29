@@ -1,7 +1,7 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.6"
+version: "1.0.0-cryptoduels.7"
 upstream: millionco/react-doctor@0.2.11
 scope: frontend
 auto_invoke:
@@ -22,14 +22,14 @@ Upstream tracks two independent versions:
 
 | Field | Current | What it tracks |
 |-------|---------|----------------|
-| `upstream: millionco/react-doctor@0.2.1` | **0.2.1** | npm package version (the binary `pnpm dlx react-doctor@0.2.11` downloads). Pre-1.0, iterating fast — see CHANGELOG for breaking changes between minors. |
-| `version: "1.0.0-cryptoduels.5"` | **1.0.0-cryptoduels.5** | Skill format contract version. Suffix `-cryptoduels.N` marks local adaptation iterations. |
+| `upstream: millionco/react-doctor@0.2.11` | **0.2.11** | npm package version (the binary `pnpm dlx react-doctor@0.2.11` downloads). Pre-1.0, iterating fast — see CHANGELOG for breaking changes between minors. As of 2026-05-27 npm shows `0.2.9` as latest public; `0.2.11` is the pinned version used by this project after the 2026-05-29 re-baseline. |
+| `version: "1.0.0-cryptoduels.7"` | **1.0.0-cryptoduels.7** | Skill format contract version. Suffix `-cryptoduels.N` marks local adaptation iterations. |
 
 The CLI binary can keep iterating (0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract hasn't changed shape. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
 
-### v0.2.x deltas vs our 0.1.2 baseline — score impact warning
+### v0.2.x deltas vs our 0.1.2 baseline — historical record
 
-The 100/100 high-water mark was measured against `0.1.2`. Upgrading to `0.2.1` introduces ~11 new rules and behavioral changes that will likely **lower the score** before a cleanup pass:
+The 100/100 high-water mark was measured against `0.1.2`. The project is now pinned to `0.2.11` and has been fully re-baselined (2026-05-29, `0 reportable issues`). This section documents the rule deltas that were triage-processed during the upgrade from `0.1.2` → `0.2.11`:
 
 | Delta | Impact |
 |-------|--------|
@@ -38,8 +38,9 @@ The 100/100 high-water mark was measured against `0.1.2`. Upgrading to `0.2.1` i
 | `eslint-plugin-react-you-might-not-need-an-effect` integrated (0.1.5) | New rule category |
 | Per-surface diagnostic controls added (0.2.0) — design/tailwind demoted from PR-comment surface | Scoring unchanged, reporting narrowed |
 | Internal refactor into `@react-doctor/core`, `@react-doctor/project-info`, `@react-doctor/types` (0.2.0) | No CLI surface change |
+| `react-hooks-js/*` rule family (compiler rules from `eslint-plugin-react-hooks@^6||^7`) added | ~295 raw findings triaged → 0 actionable; all suppressed or accepted (2026-05-29) |
 
-**Before bumping `pnpm dlx react-doctor@0.2.11` in CI or hooks**: run a full scan (`--full`), re-baseline the score, and update the Score floor section below. The 100/100 mark is annotated as "measured at `0.1.2` on `897ff1f`" until re-validated.
+**Current state**: re-baselined at `0.2.11` with `0 reportable issues` (2026-05-29, commit range PRs #585-#587 + batch-4 suppressions). To bump the pin: run `--full`, triage all deltas, update the Score floor section.
 
 ### Adaptations vs upstream
 
