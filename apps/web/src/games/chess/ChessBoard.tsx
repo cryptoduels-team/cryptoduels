@@ -16,6 +16,12 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
  * channels because extracting channels from a computed color string requires
  * parsing that is not worth the complexity.
  * --------------------------------------------------------------------------- */
+/** First-paint fallback square colors (dark theme) used before getCanvasTokens()
+ *  resolves the CSS custom properties post-mount. react-chessboard needs literal
+ *  inline values and cannot read CSS vars. rgb() form per the file's color convention. */
+const FALLBACK_LIGHT_SQUARE = 'rgb(39, 39, 42)';   // = --background-elevated dark default
+const FALLBACK_DARK_SQUARE = 'rgb(24, 24, 27)';    // = --background-surface dark default
+
 /** Selected/move-from square highlight — maps to var(--accent) at 25% opacity */
 const SELECTED_SQUARE_STYLE = { backgroundColor: 'rgba(167, 139, 250, 0.25)' };
 /** Legal move target highlight — maps to var(--accent) at 12% opacity */
@@ -92,11 +98,12 @@ export function ChessBoard({
   }
 
   // Read design tokens once on mount — react-chessboard needs inline hex/rgb values.
-  const tokensRef = useRef<CanvasTokens | null>(null);
+  // useState so the value is state (not a render-time ref read): null on first paint
+  // (fallback used), then setTokens triggers one re-render with the real values.
+  const [tokens, setTokens] = useState<CanvasTokens | null>(null);
   useMountEffect(() => {
-    tokensRef.current = getCanvasTokens();
+    setTokens(getCanvasTokens());
   });
-  const tokens = tokensRef.current;
 
   // Clamp board width to [280, 440] — react-chessboard needs a numeric maxWidth
   // and the container's responsive max may exceed 440 on wide viewports.
@@ -249,8 +256,8 @@ export function ChessBoard({
           onPieceDrag: handlePieceDrag,
           onSquareClick: handleSquareClick,
           onPieceDrop: handlePieceDrop,
-          lightSquareStyle: { backgroundColor: tokens?.backgroundElevated ?? '#27272a' },
-          darkSquareStyle: { backgroundColor: tokens?.backgroundSurface ?? '#18181b' },
+          lightSquareStyle: { backgroundColor: tokens?.backgroundElevated ?? FALLBACK_LIGHT_SQUARE },
+          darkSquareStyle: { backgroundColor: tokens?.backgroundSurface ?? FALLBACK_DARK_SQUARE },
           squareStyles: getSquareStyles(),
           boardStyle: {
             borderRadius: '8px',

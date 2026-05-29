@@ -162,6 +162,7 @@ function ThrottleHost({
     canvasRef,
     mouseYRef,
     keysDownRef,
+    // react-doctor-disable-next-line react-hooks-js/refs -- test harness wires a spy via ref; not a production render path
     onPaddleTarget: paddleTargetRef.current,
   });
 

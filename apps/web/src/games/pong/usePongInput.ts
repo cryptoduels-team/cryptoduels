@@ -37,6 +37,7 @@ export function usePongInput({ canvasRef, mouseYRef, keysDownRef, onPaddleTarget
   // re-subscribing the mount-only effect. Mirrors the pattern used in
   // usePongProductionState for onGameOver.
   const onPaddleTargetRef = useRef(onPaddleTarget);
+  // react-doctor-disable-next-line react-hooks-js/refs -- latest-prop ref mirror; read only in the post-commit input dispatch closure, not render
   onPaddleTargetRef.current = onPaddleTarget;
 
   const lastDispatchMsRef = useRef<number>(0);
