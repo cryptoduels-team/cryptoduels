@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-05-22
+  Verified: 2026-05-30
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -53,8 +53,8 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | Aderyn | 0.6.8 | Enero 2026 (MCP integration graduada) |
 | Mythril | latest (pip) | Activo |
 | Foundry | v1.0+ | Febrero 2025 (forge invariant + EIP-7702 cheatcodes) |
-| Echidna | 2.3.0 | **Maintenance Mode** desde 2026 — usar Medusa como successor |
-| Medusa | v1.0 | Febrero 2025 — successor oficial de Echidna |
+| Echidna | 2.3.2 | Marzo 2026 — activo con nuevas features (Foundry mode, Osaka opcodes) |
+| Medusa | v1.5.1 | Marzo 2026 — fuzzer paralelo Go inspirado en Echidna (no su successor oficial) |
 | Halmos | latest | 2026 — symbolic verification para precision proofs |
 | Certora Prover | 8.8.0 | Febrero 2026 |
 | Semgrep | latest | Activo |
@@ -69,8 +69,8 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **Aderyn** v0.6.8 (Cyfrin) | Análisis estático | 100+ detectors: AST traversal, centralización, via_ir semantic ordering | `cd contracts && aderyn .` |
 | **Mythril** | Ejecución simbólica | Reentrancy, integer overflow, unchecked calls, EVM bytecode | `myth analyze contracts/src/CryptoDuelsVault.sol --solv 0.8.28` |
 | **Foundry** v1.0+ | Fuzz testing | `forge invariant` stateful, EIP-7702 cheatcodes (`vm.signDelegation`/`vm.attachDelegation`), afterInvariant() hook, 2x mas rapido | `cd contracts && forge test --match-contract Invariant --gas-report` |
-| **Echidna** v2.3.0 | Property testing | Propiedades violadas, multi-solver. **Maintenance Mode 2026** — usar Medusa para casos nuevos | `echidna contracts/test/VaultEchidna.sol --contract VaultEchidna` |
-| **Medusa** v1.0 | Parallel fuzz testing | Successor oficial de Echidna 2026 — coverage-guided, parallelizado (Go), mutational | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
+| **Echidna** v2.3.2 | Property testing | Propiedades violadas, multi-solver, Foundry mode. Activo con desarrollo continuo (Osaka opcodes, hevm actualizado) | `echidna contracts/test/VaultEchidna.sol --contract VaultEchidna` |
+| **Medusa** v1.5.1 | Parallel fuzz testing | Fuzzer Go inspirado en Echidna — coverage-guided, parallelizado, mutational. Complementa Echidna, no lo reemplaza | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
 | **Halmos** | Symbolic verification | **Precision proofs** ligeras sin escribir CVL — symbolic execution puro, ideal para invariantes simples antes de escalar a Certora | `halmos --contract CryptoDuelsVault` |
 | **Certora Prover** v8.8.0 | Verificación formal | Prueba matemática, uncheckedOverflow built-in, Foundry integration (alpha), read-only reentrancy rule | `certoraRun contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
 | **Solhint** | Linter | Style, mejores prácticas, security rules | `solhint 'contracts/src/**/*.sol'` |
@@ -103,9 +103,9 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **P0** | Certora Prover v8.8 | Contratos | NO TENEMOS | CVL specs + uncheckedOverflow built-in rule + Foundry integration alpha |
 | **P0** | Foundry v1.0 invariant tests | Contratos | Skill existe, faltan tests | afterInvariant() hook, 2x rendimiento, shrinking mejorado |
 | **P0** | TruffleHog CI | Cross | NO TENEMOS | 800+ detectors, TruffleHog Analyze para impacto de keys |
-| **P1** | Medusa v1.0 (nuevo) | Contratos | NO TENEMOS | Parallelized fuzzer Go, supera Echidna en benchmarks 2026 |
+| **P1** | Medusa v1.5.1 | Contratos | NO TENEMOS | Fuzzer Go paralelo inspirado en Echidna, coverage-guided |
 | **P1** | Mythril | Contratos | NO TENEMOS | Symbolic execution, complementa Slither estatico |
-| **P1** | Echidna v2.3.0 | Contratos | NO TENEMOS | Symbolic execution mode, multi-solver (Bitwuzla/cvc5/Z3) |
+| **P1** | Echidna v2.3.2 | Contratos | NO TENEMOS | Property testing, Foundry mode, multi-solver (Bitwuzla/cvc5/Z3) |
 | **P1** | OWASP ZAP v2.17.0 | Backend/Frontend | NO TENEMOS | PTK add-on, bare Docker para CI, reduced duplicate alerts |
 | **P1** | Semgrep + Decurity rules | Contratos | Parcial (solo backend) | Agregar `p/smart-contracts` para Solidity |
 | **P2** | Snyk free | Backend | NO TENEMOS | Complementar pnpm audit |
@@ -145,7 +145,7 @@ Esta skill orquesta otras skills. El orden NO es arbitrario — cada herramienta
 1. Slither      (segundos, AST)             → first-pass cheap, marca todo lo obvio
 2. Aderyn       (segundos, AST)             → segunda opinion, distinta filosofia detector
 3. Halmos       (minutos, symbolic)         → precision proofs ligeras (sin escribir CVL)
-4. Medusa       (horas, parallel fuzz)      → coverage-guided invariantes; supera Echidna
+4. Medusa       (horas, parallel fuzz)      → coverage-guided invariantes; complementa Echidna
 5. Foundry      (horas, stateful invariant) → afterInvariant() + EIP-7702 cheatcodes
 6. Certora      (horas-dias, formal)        → solo invariantes criticas (las 4 del Vault)
 7. AI review    (asincrono)                 → Claude Opus + Aderyn MCP + OZ Contracts MCP
@@ -292,8 +292,8 @@ Las 5 invariantes formales del Vault — el corazon de la seguridad.
 Checklist rapido:
 - [ ] Foundry v1.0 invariant tests para INV-1 a INV-4 (afterInvariant() hook para metricas)
 - [ ] INV-5 sentinel: `contracts/test/helpers/duel-field.sentinel.test.ts` pasando en CI (Hardhat/TS, no forge invariant_)
-- [ ] Medusa v1.0: parallelized coverage-guided fuzzing como complemento principal (reemplaza Echidna para la mayoria de casos)
-- [ ] Echidna v2.3.0: symbolic execution mode para analisis exhaustivo de single-tx paths
+- [ ] Medusa v1.5.1: parallelized coverage-guided fuzzing (complementa Echidna)
+- [ ] Echidna v2.3.2: property testing con Foundry mode, symbolic execution, multi-solver
 - [ ] Fuzz con inputs extremos: 0, MAX_UINT, address(0)
 - [ ] Coverage-guided fuzzing con `corpus_dir` (Foundry) y corpus de Medusa
 - [ ] Minimo 10,000 runs, depth 500

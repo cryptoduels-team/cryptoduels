@@ -190,10 +190,12 @@ WebSocket Hijacking (CSWSH)** — an attack where a malicious page opens a WS
 connection using the victim's browser cookies/context.
 
 **Recent CSWSH CVEs (2026) — same root cause**:
-- **CVE-2026-34403** (nginx-ui, Critical): `gorilla/websocket` Upgrader with
-  `CheckOrigin` returning `true` unconditionally → attacker page hijacks admin sessions
-- **CVE-2026-22689** (Mailpit, High): `CheckOrigin: func() bool { return true }` →
-  attacker reads emails of any developer running Mailpit locally
+- **CVE-2026-34403** (nginx-ui, High CVSS 8.1 / NVD): `gorilla/websocket` Upgrader with
+  `CheckOrigin` returning `true` unconditionally → attacker page hijacks admin sessions.
+  Fixed in nginx-ui 2.3.5. [NVD](https://nvd.nist.gov/vuln/detail/CVE-2026-34403)
+- **CVE-2026-22689** (Mailpit, GHSA-524m-q5m7-79mm): `CheckOrigin: func() bool { return true }` →
+  attacker reads emails of any developer running Mailpit locally. Fixed in Mailpit 1.28.2.
+  [GHSA](https://github.com/advisories/GHSA-524m-q5m7-79mm)
 - Pattern: both cases left the upgrader's origin check as a no-op. For `ws` (Node.js)
   the default is permissive — you MUST opt in. **Same lesson applies**: never deploy a
   WS server without an explicit origin allow-list.
@@ -205,7 +207,7 @@ connection using the victim's browser cookies/context.
 - WS server: `noServer: true`, `maxPayload: 4 * 1024` (4 KB control JSON), `perMessageDeflate: false`
 - IP cap: max 3 concurrent connections per IP, tracked in `connectionsByIp: Map<string, number>`
 
-**Always use `wss://` (TLS 1.2+)** in production — never unencrypted `ws://`.
+**Always use `wss://` (TLS 1.2+)** in production — never plain unencrypted WebSocket (`ws`, not `wss`).
 
 See `references/security-examples.md` → `ws-origin-validator.ts` for full `OriginValidator` class.
 
@@ -415,7 +417,7 @@ the first handshake message.
 | `X-XSS-Protection: 1` | Deprecated, creates new attack vectors — set to `0` |
 | `cacheComponents` + nonce CSP | Inline `<head>` scripts lose nonce — incompatible |
 | `'unsafe-eval'` in production CSP | Opens script injection; use `'wasm-unsafe-eval'` for WebAssembly only |
-| Unencrypted `ws://` in production | Eavesdropping and MITM — always `wss://` with TLS 1.2+ |
+| Unencrypted plain WebSocket in production | Eavesdropping and MITM — always `wss://` with TLS 1.2+ |
 | WS upgrader origin check disabled or missing | Same root cause as CVE-2026-34403 / CVE-2026-22689 — CSWSH |
 | `crypto.randomUUID()` for nonces | 122 bits effective; OWASP minimum is 128. Use `crypto.randomBytes(16)` |
 | Trusted Types policy that returns input unchanged | Defeats the whole point — `createHTML` must actually sanitize |
