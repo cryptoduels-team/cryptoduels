@@ -48,10 +48,11 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-05-22** — refresh deep, grupo `web3`.
-> **Wagmi v3 (latest 3.6.11, May 2026)**: Breaking changes from v2. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Project pins `"wagmi": "^2"`. `@wagmi/core` latest v2.x: `2.20.1`. See §14 for migration map.
-> **Viem 2.50.4 (latest, May 2026)**: project pinned at `^2.50.4`. New in 2.50.x: `AbortSignal` support in request options and `call` action, Tempo chain portable types fix. See §14.
-> **tanto-widget ^0.0.5 (project pin)**: npm latest is `0.0.4` (2 months ago); project uses `^0.0.5`. `waypoint` config opcional, Saigon chainId `202601` corregido.
+> **Verificado: 2026-05-29** — refresh deep, grupo `web3`.
+> **Wagmi v3 (latest 3.6.11, May 2026)**: Breaking changes from v2. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Project pins `"wagmi": "^2"` (resolved `2.19.5`). `@wagmi/core` resolved v2.x: `2.22.1`. See §14 for migration map.
+> **Viem 2.51.3 (latest, May 2026)**: project pinned at `^2.51.3`. New in 2.51.x: builds on 2.50.x (`AbortSignal` support in request options and `call` action, Tempo chain portable types fix). Patch stability series. See §14.
+> **tanto-widget ^0.0.5 (project pin)**: npm latest `0.0.5`. `waypoint` config opcional, Saigon chainId `202601` corregido.
+> **TypeScript 6.0.3**: project now on TS6. Wagmi v3 requires TS 5.7.3 minimum — v2 on TS6 works but check strictness flags.
 > **Ronin L2 completado**: Mainnet hardfork **completado 12-may-2026 (block 55,577,490)**. Skynet RPC **SUNSET** — migrar a Alchemy/Chainstack/dRPC. See §11 gotcha #13, §18.
 
 **Complementary skills (do NOT duplicate):**
@@ -421,7 +422,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem v2 Updates (2026)
 
-> **Verificado 2026-05-22:** `wagmi` pin `^2` (v3 no usar — tanto-widget en v2; `@wagmi/core` latest v2: `2.20.1`), `viem ^2.50.4` (latest npm; new: AbortSignal en request options + call action), `tanto-widget ^0.0.5`.
+> **Verificado 2026-05-29:** `wagmi` pin `^2` (v3 no usar — tanto-widget en v2; `@wagmi/core` resolved v2: `2.22.1`, wagmi resolved `2.19.5`), `viem ^2.51.3` (latest npm; builds on 2.50.x: AbortSignal en request options + call action), `tanto-widget ^0.0.5`.
 
 **Deep dive (changelog, eth_getLogs split point, Skynet config, plan de migración, multicall en publicClient):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
 

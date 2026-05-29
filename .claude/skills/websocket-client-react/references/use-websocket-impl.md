@@ -365,7 +365,7 @@ Use `react-component-testing` patterns (Vitest + RTL); mock WebSocket with a con
 These patterns are described in SKILL.md but not yet implemented. Implement in this order when needed:
 
 1. **Zod wire-boundary validation** — replace `parsed as ServerMessage` with full discriminated-union parse. Low risk, high safety gain.
-2. **`useEffectEvent` for `onMessage`** — removes `onMessage` from `connect` deps, prevents reconnect on parent re-renders. Requires React 19.2+ (already in use). Benefit grows if React Compiler is removed.
+2. **`useEffectEvent` for `onMessage` (RECOMENDADO — React 19.2 estable)** — removes `onMessage` from `connect` deps, prevents reconnect on parent re-renders. React 19.2 is in use; the Compiler currently masks this issue but `useEffectEvent` is the explicit, compiler-independent solution. See SKILL.md §3 for the snippet.
 3. **`AbortSignal` bridge** — enables logout-signal composition (`AbortSignal.any`). See `references/sync-external-store.md §4`.
 4. **`lastSeqRef` + server replay** — track `seq` on inbound messages, send back on `auth`. Requires matching server-side buffer (see `ws-protocol`). Valuable after multi-duel sessions go live.
 5. **Page Visibility + circuit breaker** — `visibilitychange` handler + `maxAttempts`-triggered open circuit. Low complexity, meaningful battery/bandwidth saving. See `references/visibility-circuit.md`.

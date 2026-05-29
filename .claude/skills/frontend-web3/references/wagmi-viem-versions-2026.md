@@ -1,18 +1,20 @@
 # Wagmi v3 & Viem v2 Updates (2026) — Full Reference
 
-> **Verificado 2026-05-22:** wagmi 3.6.11 (no usable, tanto-widget en v2; `@wagmi/core` latest v2: `2.20.1`), viem 2.50.4 (npm latest May 2026; proyecto pinado en `^2.50.4`), tanto-widget npm latest 0.0.4 (proyecto usa `^0.0.5`).
+> **Verificado 2026-05-29:** wagmi 3.6.11 (no usable, tanto-widget en v2; `@wagmi/core` resolved v2: `2.22.1`; wagmi resolved: `2.19.5`), viem 2.51.3 (npm latest May 2026; proyecto pinado en `^2.51.3`), tanto-widget npm latest 0.0.5 (proyecto usa `^0.0.5`). TypeScript 6.0.3 en el proyecto.
 > **Ronin L2 hardfork completado** 12-may-2026 en block 55,577,490. eth_getLogs no puede cruzar ese bloque en queries históricas.
 
 Load this when planning a dependency bump or evaluating breaking changes for `wagmi`, `@wagmi/core`, `viem`, or `@sky-mavis/tanto-*`.
 
 ## Versiones objetivo del proyecto
 
-| Paquete | Pin actual | Recomendado (refresh mayo 2026) | Notas |
+| Paquete | Pin actual | Resuelto (lockfile, May 2026) | Notas |
 |---------|-----------|---------------------------------|-------|
-| `wagmi` | `~2.x` | `~2.x` (NO bumpear a v3) | tanto-widget aun en v2 |
-| `viem` | `^2.50.4` | `^2.50.4` (latest npm, May 2026) | Actualizado de 2.49.x. Nuevo en 2.50.x: AbortSignal en request options + `call` action, Tempo chain portable types. Patches previos 2.49.x: `nonce: 0` fix, stripping creds en URLs, partial event decoding. |
-| `@sky-mavis/tanto-widget` | — | `~0.0.5` | npm verified 2026-05-15: 0.0.5. `waypoint` config opcional desde 0.0.5; Saigon chainId fix incluido. |
-| `@sky-mavis/tanto-wagmi` | — | `~0.0.11` | Sin release 2026 |
+| `wagmi` | `^2` | `2.19.5` (NO bumpear a v3) | tanto-widget aun en v2 |
+| `@wagmi/core` | (peer) | `2.22.1` | Sube rápido en minor; revisar en cada install |
+| `viem` | `^2.51.3` | `2.51.3` (latest npm, May 2026) | Nuevo en 2.51.x: builds on 2.50.x (AbortSignal en request options + `call` action, Tempo chain portable types). Patches previos: `nonce: 0` fix, stripping creds en URLs, partial event decoding. |
+| `@sky-mavis/tanto-widget` | `^0.0.5` | `0.0.5` | `waypoint` config opcional; Saigon chainId `202601` corregido. |
+| `@sky-mavis/tanto-wagmi` | — | `0.0.11` | Sin release 2026 |
+| `typescript` | — | `6.0.3` | TS6 en el proyecto. Wagmi v3 requiere TS 5.7.3 mínimo — v2 en TS6 funciona correctamente. |
 
 ## Wagmi v3 (DO NOT upgrade yet — wait for tanto-widget support)
 
@@ -41,7 +43,7 @@ tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "~2"` i
 
 `useWatchBlockNumber`, `useWatchBlocks`, `useWatchContractEvent`, `useWatchPendingTransactions` — fixed re-subscribe on every render. Si en v2 ves loops de re-subscripcion, es ese bug — workaround: memoizar callbacks.
 
-## Viem v2 (current: 2.49.2 — May 2026, workspace pinned `^2.49.0`) — Key Updates
+## Viem v2 (current: 2.51.3 — May 2026, workspace pinned `^2.51.3`) — Key Updates
 
 - **Multicall batching**: Enable `batch: { multicall: true }` on `createPublicClient` to batch `eth_call` requests — reduces Ronin RPC usage (100 req/s / 140k/day limit). Optional `wait` param to debounce (default 0ms).
 - **`call`/`estimateGas` default to `pending` block**: Fine for CryptoDuels.
@@ -53,7 +55,8 @@ tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "~2"` i
 - **Security fix** (`v2.48.6`, May 2026): `basic-auth` credentials (`user:pass@`) se eliminan de URLs en mensajes de error. Si tu RPC usa basic-auth, las creds ya no leakean en Sentry/logs.
 - **Tempo support**: `viem/tempo` entrypoint (`v2.48.0`). No relevante para Ronin. `withRelay` reemplaza `withFeePayer` (deprecated).
 - **Removed**: `walletActionsErc7715` deprecated export — use `erc7715Actions` instead.
-- **viem 2.49.0** (May 2026): publicada y ya instalada en el workspace (`^2.49.0`). Latest npm es `2.49.2` (patches).
+- **viem 2.50.x** (May 2026): `AbortSignal` support in request options and `call` action. Tempo chain portable types fix.
+- **viem 2.51.x** (May 2026): workspace pinned `^2.51.3` — patch stability series on top of 2.50.x.
 
 ```typescript
 const client = createPublicClient({
@@ -119,8 +122,8 @@ Free tiers (2026): Alchemy 300M CU/mes, Chainstack 3M req/mes, dRPC rate-limited
 
 ## Plan de migracion sugerido
 
-1. ~~Bumpear viem~~ **Ya hecho**: workspace en `^2.49.0` (incluye fix `nonce: 0`, stripping creds en errors, partial event decoding). Latest npm `2.49.2`.
-2. **Inmediato**: verificar `tanto-widget ~0.0.5` (Saigon chainId ya corregido)
-3. **Inmediato**: migrar RPC de Skynet a Alchemy/Chainstack/dRPC (config arriba)
-4. **Diferido**: NO bumpear `wagmi` v2 → v3 hasta que tanto-widget publique compatibilidad
+1. ~~Bumpear viem~~ **Ya hecho**: workspace en `^2.51.3` (incluye fix `nonce: 0`, stripping creds en errors, partial event decoding, AbortSignal support). `@wagmi/core` resolved `2.22.1`.
+2. ~~Verificar tanto-widget~~ **Ya hecho**: `^0.0.5` instalado (Saigon chainId ya corregido).
+3. **Inmediato**: migrar RPC de Skynet a Alchemy/Chainstack/dRPC (config arriba) si no hecho.
+4. **Diferido**: NO bumpear `wagmi` v2 → v3 hasta que tanto-widget publique compatibilidad. TS6 en el proyecto no bloquea v2.
 5. **Watch**: monitorear `skymavis/tanto-kit` releases. Cuando salga tanto-widget compatible con wagmi v3, planificar migracion en sprint dedicado (rename hooks, ajustar mutation calls)

@@ -470,3 +470,42 @@ export function reconnectHeadless() {
   return client.getProvider();
 }
 ```
+
+---
+
+## tanto-wagmi-config.ts
+
+Low-level Wagmi config without the TantoProvider UI layer. Use when building fully custom UI.
+
+```ts
+// apps/web/src/wallet/tanto-wagmi-config.ts
+import { roninWallet, waypoint } from '@sky-mavis/tanto-wagmi';
+import { ronin, saigon } from 'viem/chains';
+import { createConfig, http } from 'wagmi';
+
+const IS_TESTNET = process.env.NEXT_PUBLIC_CHAIN_ID === '202601';
+
+export const config = createConfig({
+  chains: IS_TESTNET ? [saigon, ronin] : [ronin, saigon],
+  transports: {
+    [ronin.id]: http(process.env.NEXT_PUBLIC_RONIN_RPC_URL!),
+    [saigon.id]: http(process.env.NEXT_PUBLIC_SAIGON_RPC_URL!),
+  },
+  // Disable EIP-6963 multi-provider discovery (Ronin wallet handles its own injection)
+  multiInjectedProviderDiscovery: false,
+  connectors: [
+    roninWallet(),
+    waypoint({
+      clientId: process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID!,
+      chainId: Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 2020),
+    }),
+  ],
+});
+```
+
+**Note**: No `TantoProvider` needed — wagmi hooks work directly. Does NOT include UI widget (connect button, modal). Use `useTantoModal` from `tanto-widget` for modal control, or build your own UI with `useConnect` from wagmi.
+
+**Install:**
+```bash
+pnpm add @sky-mavis/tanto-wagmi wagmi viem @tanstack/react-query
+```

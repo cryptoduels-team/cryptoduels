@@ -2,7 +2,7 @@
 
 > Lazy-load: only read this when evaluating alternatives to classic `approve`, designing batch flows, or assessing front-running risks beyond the CryptoDuels base flow.
 
-> Verified: 2026-05-22 (CCIP Bridged USDC on Ronin — `DOMAIN_SEPARATOR()` eth_call returns `execution reverted` on `0x0b70...adc` via `api.roninchain.com/rpc` → confirmed no EIP-2612 permit, no EIP-3009, no Permit2 deployment)
+> Verified: 2026-05-22 — post-migración Ronin L2 (OP Stack hard fork 2026-05-12). CCIP Bridged USDC on Ronin (`0x0b70...adc`) — `DOMAIN_SEPARATOR()` eth_call reverts → no EIP-2612 permit, no EIP-3009. Permit2: claim pre-L2 (§1b); re-verify on explorer post-migration.
 
 ---
 
@@ -47,7 +47,7 @@ Permit2 is a singleton contract (`0x000000000022d473030f116ddee9f6b43ac78ba3`) t
 2. Then sign off-chain EIP-712 messages for granular, time-limited sub-approvals per dApp
 3. Two sub-modes: **AllowanceTransfer** (persistent allowance with deadline) and **SignatureTransfer** (one-shot signed transfer)
 
-**Permit2 deployment (verified 2026-05-01):** Ethereum, Optimism, Arbitrum, Polygon, Celo, Base — and growing across Uniswap-supported chains. **NOT deployed on Ronin.**
+**Permit2 deployment (verified 2026-05-01, pre-L2):** Ethereum, Optimism, Arbitrum, Polygon, Celo, Base — and growing across Uniswap-supported chains. **Status on Ronin post-L2 (OP Stack, 2026-05-12): not confirmed — re-verify on Ronin explorer at `0x000000000022D473030F116dDEE9F6B43aC78BA3`.** Recommendation unchanged regardless: exact approval flow for CryptoDuels.
 
 **CryptoDuels does NOT use Permit2 because:**
 - Not deployed on Ronin (no canonical address)
@@ -342,7 +342,7 @@ Re-open this skill when ANY of the following happens:
 | CCTP V3 brings native USDC to Ronin | Native FiatToken supports `permit()` + `transferWithAuthorization` — rewrite §1a, §1c |
 | EIP-7702 + ERC-7674 mainstream | Single-tx atomic deposit becomes possible — rewrite `useDepositFlow` |
 | `wagmi/tempo` token hooks reach GA | Replace manual approve+wait choreography with hook abstraction |
-| Project migrates to Wagmi v3 (currently on v2) | Re-evaluate hook surfaces: connector deps now optional peer deps; review `useSimulateContract` / `useWriteContract` API surface for breaking changes |
+| Project migrates to Wagmi v3 (~April 2026, project on `^2`) | Breaking: hook results now return mutation objects (`.mutate`/`.mutateAsync`), `useAccount` renamed, connectors require explicit install. Review official [v2→v3 migration guide](https://wagmi.sh/react/guides/migrate-from-v2-to-v3) before upgrading. Approval flow pattern unchanged conceptually — only hook API surface changes. |
 
 ---
 

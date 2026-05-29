@@ -29,12 +29,12 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-05-22"
+  updated: "2026-05-29"
 ---
 
 # RNS Integration Skill
 
-> Verified: 2026-05-22 — Contract addresses confirmed unchanged post-L2 hardfork. tanto-widget v0.0.5 (latest npm; v0.0.6 tagged en GitHub el 06 Feb, aún no publicado en npm). wagmi ^2.14.11, viem 2.x. Wagmi multicall bug #4856 sigue abierto a mayo 2026 (afecta wagmi 2.19.2–2.38.6). ENSIP-15 normalization añadido a gotchas.
+> Verified: 2026-05-29 — Contract addresses confirmadas sin cambios post-L2. tanto-widget v0.0.5 (latest npm, publicado 2025-12-02); v0.0.6 taggeado en GitHub (06 Feb 2026, no publicado en npm) con fix crítico: corrige chainId de Saigon de `2021` → `202601` tras la migración L2 del testnet el 5 Feb 2026. wagmi peer dep: `2.x` (tanto-widget no soporta wagmi 3.x aún). Wagmi multicall bug #4856 cerrado sin fix documentado (probablemente wontfix/duplicado — comportamiento puede persistir; mantener workaround).
 
 ## 1. What is RNS
 
@@ -55,7 +55,9 @@ Every `.ron` domain owner automatically gets an equivalent `.ron.id` domain comp
 
 ## 2. Hooks from tanto-widget
 
-Both hooks are exported from `@sky-mavis/tanto-widget` v0.0.5 (latest npm, May 2026). v0.0.6 está taggeado en GitHub (06 Feb 2026) pero aún no publicado en npm — monitoriza antes de actualizar. No additional package required. Powered by Wagmi v2 + TanStack Query internally.
+Both hooks are exported from `@sky-mavis/tanto-widget` v0.0.5 (latest npm, 2025-12-02). v0.0.6 está taggeado en GitHub (06 Feb 2026) con un fix crítico — corrige el chainId de Saigon de `2021` a `202601` tras la migración L2 del testnet — pero **no está publicado en npm aún**. Cuando se publique, actualizar si se usa Saigon testnet. No additional package required. Powered by Wagmi v2 + TanStack Query internally.
+
+> **Peer deps de v0.0.5:** wagmi `2.x`, viem `2.x`, react `>=18`, @tanstack/react-query `>=5.0.0`. Compatible con React 19. tanto-widget no soporta wagmi 3.x todavía.
 
 ```typescript
 import { useRnsName, useRnsAddress } from '@sky-mavis/tanto-widget';
@@ -365,7 +367,9 @@ export function truncateAddress(address: string): string {
 
 ## 10. Contract Addresses
 
-Verified post-L2 hardfork (May 12 2026). **No changes — same addresses as pre-L2.** RNS contract state was preserved via state snapshot during migration. Source: https://docs.skymavis.com/ronin/rns/reference/deployments
+Verificadas post-L2 hardfork: Saigon testnet (Feb 5 2026) y mainnet (May 12 2026). **Sin cambios en addresses — mismas que pre-L2.** RNS contract state preservada vía state snapshot. Source: https://docs.skymavis.com/ronin/rns/reference/deployments
+
+> **⚠️ Saigon chainId:** cambió de `2021` → `202601` tras la migración L2 del testnet (Feb 5 2026). Las contract addresses siguen siendo las mismas — solo cambia el chainId de red. tanto-widget v0.0.6 (GitHub, no npm) aplica este fix.
 
 | Contract | Mainnet | Saigon Testnet |
 |----------|---------|---------------|
@@ -400,14 +404,16 @@ const { name } = await rns.getName('0xbd4b...0ab5');    // reverse
 
 > Note: rnsjs import is `RNS` (not `RNSInstance`). The class name was corrected from earlier docs.
 
-## 11. Post-L2 Status (May 12 2026)
+## 11. Post-L2 Status (2026)
 
-Ronin migrated to Ethereum L2 (OP Stack) at block #55,577,490 on May 12 2026. RNS-specific status:
+**Saigon testnet** migró a Ethereum L2 (OP Stack) el **5 Feb 2026** en el bloque #45,528,550. **Ronin mainnet** migró el **12 May 2026** en el bloque #55,577,490. RNS-specific status:
 
-- **Contract addresses confirmed unchanged** — verified against official docs post-fork. RNS state was preserved via state snapshot.
-- **tanto-widget hooks abstract the migration** — if Sky Mavis updates the SDK to point at new RPC endpoints, hooks continue to work transparently. Pin `@sky-mavis/tanto-widget` to a known-good version.
-- **Faster block times (~2s post-fork, ~1.5× vs pre-L2; 100-200ms was the marketing target)** mean resolution latency may improve slightly. TanStack Query's 24h `staleTime` remains appropriate.
-- **Action required:** Verify via `id.roninchain.com` or by calling `name()` on the Reverse Registrar if you suspect a future contract upgrade. The docs page carries no explicit revision date.
+- **Contract addresses confirmed unchanged** — verificadas contra docs oficiales post-fork en ambas redes. RNS state preservada vía state snapshot.
+- **⚠️ Saigon chainId cambió:** de `2021` → `202601` (L2). tanto-widget v0.0.6 (GitHub, no npm) incluye este fix. Mientras no se publique en npm, si tu código referencia el chainId de Saigon directamente, usa `202601`.
+- **tanto-widget hooks abstract the migration** — los hooks siguen funcionando transparentemente. Pin `@sky-mavis/tanto-widget` a versión conocida.
+- **Block times ~2s post-fork** (mainnet L2). TanStack Query's 24h `staleTime` sigue siendo apropiado.
+- **rnsjs y chainId legacy:** el código de ejemplo de rnsjs usa `2020` (mainnet) y `202601` (Saigon) — ya correctos en esta skill.
+- **Action required:** Verifica via `id.roninchain.com` o llamando `name()` en el Reverse Registrar si sospechas un upgrade futuro de contratos.
 
 ## 12. Identity Anti-Pattern — RNS is Cosmetic Only
 
@@ -450,8 +456,8 @@ Implications for CryptoDuels:
 | Expired names return null | Names past the 90-day grace period return null. Never use `staleTime: Infinity`. |
 | rnsjs is stale (v0.2.3, 2024) | Ethers-based, no updates in 2 years. In React, always use tanto-widget hooks. |
 | Provider setup required | Hooks need `WagmiProvider` + `QueryClientProvider` + `TantoProvider`. |
-| Wagmi multicall bug (#4856, Nov 2025) | `useReadContracts` may serialize calls instead of batching. Check DevTools network tab if RPC load seems high. |
-| tanto-widget v0.0.5 pre-1.0 | Minor bumps can be breaking. Lock to exact version, review changelog on update. |
+| Wagmi multicall bug (#4856, Nov 2025) | Issue cerrado sin fix documentado (posiblemente wontfix/duplicado). El comportamiento de serializar llamadas puede persistir en wagmi 2.x. Sigue siendo recomendable verificar DevTools si el RPC load parece alto. |
+| tanto-widget v0.0.5 pre-1.0 | Minor bumps can be breaking. Lock to exact version, review changelog on update. v0.0.6 (GitHub, no npm) corrige chainId Saigon `2021`→`202601`. |
 | Reverse node casing is exact | Batch hook: `namehash("{address_no_0x_lowercase}.addr.reverse")` — uppercase causes silent null. |
 | Blocking render on RNS | UX freezes. Show address first, swap to name when ready. |
 | Un-checksummed addresses | May fail silently. Use `getAddress()` from viem to normalize before passing to hooks. |

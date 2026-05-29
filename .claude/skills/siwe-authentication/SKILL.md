@@ -32,7 +32,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-22 (viem 2.50.4 en worker, 2.48.11 latest npm; wagmi v2.x; jose 6.2.3; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-7702 no en Ronin; ERC-8019 DRAFT Sep 2025 — auto-login SIWE, no aplica MVP; SIWX propuesto por Reown — no aplica). Cambios desde 2026-05-19: §2 corregido — **worker usa `siwe` v3 (SiweMessage), no `viem/siwe`** (drift confirmado en código real); §10.5 movido a `references/advanced-standards.md §7`; referencias de versión actualizadas.
+> Verificado: 2026-05-29 (viem 2.51.3 en worker y web; wagmi v2.x; `siwe` npm 3.0.0 **sin actividad de mantenimiento desde >1 año** — migración a `viem/siwe` recomendada; jose 6.2.3 recomendado pero **no instalado en worker aún**; EIP-4361 Final; ERC-1271 Final; ERC-6492 adoptado, `parseErc6492Signature` **promovido a estable** en viem 2.x (ya no experimental); EIP-7702 **exports estabilizados** en viem (fuera de `viem/experimental`); EIP-7702 no soportado en Ronin; ERC-8019 DRAFT Sep 2025 — auto-login SIWE, no aplica MVP; SIWX propuesto por Reown — no aplica). Cambios desde 2026-05-22: versiones actualizadas; §2 reforzado con estado de abandono de `siwe` npm; §8 añadida nota de `parseErc6492Signature` estable; `advanced-standards.md §3` nota EIP-7702 exports estabilizados.
 
 ## Context Economy
 
@@ -58,10 +58,10 @@ metadata:
 
 | Library | Contexto | Notas |
 |---------|----------|-------|
-| `siwe` v3 npm | **Worker actual** (`apps/worker/`) | Usa `SiweMessage` class. Requiere `ethers` v6. Verificado en `siwe.ts`. |
+| `siwe` v3 npm | **Worker actual** (`apps/worker/`) | Usa `SiweMessage` class. Requiere `ethers` v6. Verificado en `siwe.ts`. **Sin mantenimiento activo desde 2025.** |
 | `viem/siwe` | Frontend + nuevos módulos | Pure viem. Zero extra deps. `createSiweMessage`, `parseSiweMessage`, `verifySiweMessage`. |
 
-> **Estado real del worker (verificado 2026-05-22):** `apps/worker/src/auth/siwe.ts` importa `import { SiweMessage } from 'siwe'`. El `package.json` del worker declara `"siwe": "3.0.0"` y `"viem": "^2.50.4"`. La librería `siwe` usa `message.verify({ signature, nonce, domain })` — la interfaz difiere de `verifySiweMessage` de viem. **No migrar sin tests**: ambas rutas son válidas; `viem/siwe` es preferible para código nuevo.
+> **Estado real del worker (verificado 2026-05-29):** `apps/worker/src/auth/siwe.ts` importa `import { SiweMessage } from 'siwe'`. El `package.json` del worker declara `"siwe": "3.0.0"` y `"viem": "^2.51.3"`. La librería `siwe` usa `message.verify({ signature, nonce, domain })` — la interfaz difiere de `verifySiweMessage` de viem. **Migración a `viem/siwe` recomendada**: la librería `siwe` npm no ha recibido actualizaciones desde hace más de un año (paquete efectivamente congelado); `viem/siwe` es el estándar del ecosistema en 2026. No migrar sin test coverage completo de `SiweVerifier`.
 
 > **SIWX notice (Reown, 2026):** Reown recomienda SIWX (multichain: EVM + Solana + Bitcoin). CryptoDuels es Ronin-only y no usa Reown AppKit — SIWE es correcto. Re-evaluar si adoptamos auth cross-chain.
 
@@ -323,8 +323,8 @@ const valid = await verifySiweMessage(roninClient, { message, signature, ... });
 | Standard | Status | Acción CryptoDuels |
 |----------|--------|--------------------|
 | EIP-1271 | Final, soportado | viem lo maneja — sin cambios |
-| ERC-6492 | Adoptado en ecosystem | viem lo maneja — sin cambios |
-| EIP-7702 | NO soportado en Ronin | Sin acción; viem lo manejaría si Ronin lo adopta |
+| ERC-6492 | Adoptado en ecosystem | viem lo maneja — sin cambios. `parseErc6492Signature` **ya es estable** en viem 2.x (antes en `viem/experimental`) |
+| EIP-7702 | NO soportado en Ronin | Sin acción; exports de viem ya estabilizados fuera de `viem/experimental` |
 | ERC-7715/7710 | DRAFT, no en Ronin | Re-evaluar H2 2026 si Waypoint integra delegation toolkit |
 
 **Regla universal:** Nunca asumas que una SIWE signature es ECDSA-only. Usa `verifySiweMessage` que auto-detecta EOA vs contract vs delegated EOA. NO reimplementes la detección con `getCode` (rompe ERC-6492 + EIP-7702).
@@ -436,7 +436,7 @@ Implementación en `apps/worker/src/auth/safe-compare.ts` (17 tests property-bas
 
 | Anti-Pattern | Correct Approach |
 |--------------|------------------|
-| `siwe` npm (ethers) | Use `viem/siwe` — project uses viem |
+| `siwe` npm (ethers) | Use `viem/siwe` — `siwe` npm está sin mantenimiento activo desde 2025; worker debe migrarse |
 | `message.validate()` | Use `verifySiweMessage()` — validate() is deprecated |
 | JWT in query param `?token=` | Post-connect first-message pattern |
 | Nonce from client request body | Server-generates nonce — client only reads it |
