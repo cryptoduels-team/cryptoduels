@@ -72,6 +72,7 @@ export function useWithdrawFlow() {
    * Schedule a delayed invalidation for all balance queries.
    * Ronin public RPC has ~3s read-after-write lag; we wait 4s to be safe.
    */
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- identity is a dep of the withdraw() money-path callback; removing destabilises withdraw
   const scheduleDelayedInvalidation = useCallback(
     (playerAddress: `0x${string}`) => {
       const timer = setTimeout(() => {
@@ -93,6 +94,7 @@ export function useWithdrawFlow() {
    * Apply optimistic cache updates using the confirmed event amount.
    * Vault balance decreases, USDC wallet balance increases.
    */
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- identity is a dep of the withdraw() money-path callback; removing destabilises withdraw
   const applyOptimisticUpdate = useCallback(
     (playerAddress: `0x${string}`, withdrawnAmount: bigint) => {
       // Optimistic: vault balance -= withdrawnAmount
@@ -117,6 +119,7 @@ export function useWithdrawFlow() {
     [queryClient],
   );
 
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- money-path tx; dep array deliberately narrow (exhaustive-deps suppressed); RC would widen deps and re-create it; stable identity is part of the public API
   const withdraw = useCallback(
     async (amountStr: string) => {
       if (!address) {
@@ -220,6 +223,7 @@ export function useWithdrawFlow() {
     [address, publicClient, writeContractAsync, applyOptimisticUpdate, scheduleDelayedInvalidation],
   );
 
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- money-path hook under suppressed exhaustive-deps; keep stable public-API identity (conservative)
   const reset = useCallback(() => {
     // Clear any pending delayed invalidation timers
     for (const timer of pendingTimers.current) {

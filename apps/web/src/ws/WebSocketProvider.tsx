@@ -134,6 +134,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   // Queue for ack messages that need to be sent after `send` is available
   const ackQueueRef = useRef<string[]>([]);
 
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- ref-based subscriber set with a documented stable-identity contract for context consumers
   const subscribe = useCallback((listener: WsMessageListener): (() => void) => {
     listenersRef.current.add(listener);
     return () => {
@@ -141,10 +142,11 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     };
   }, []);
 
-  const clearForceCancelled = useCallback(() => {
+  const clearForceCancelled = () => {
     dispatch({ type: 'CLEAR_FORCE_CANCELLED' });
-  }, []);
+  };
 
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- passed as onMessage into useWebSocket and consumed in connect()'s hand-narrowed dep array; unstable identity causes reconnect storms
   const handleMessage = useCallback(
     (msg: ServerMessage) => {
       dispatch({ type: 'WS_MESSAGE', payload: msg });
