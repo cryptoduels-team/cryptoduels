@@ -6,16 +6,16 @@ description: >
 license: Apache-2.0
 metadata:
   author: gentleman-programming
-  version: "1.3"
-  lastVerified: "2026-05-22"
+  version: "1.4"
+  lastVerified: "2026-05-29"
 scope: shared
 auto_invoke:
   - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
-> Verificado: 2026-05-22. **Zod 4.4.3 stable** — sin Zod 5 anunciado. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan.
+> Verificado: 2026-05-29. **Zod 4.4.3 stable** — sin Zod 5 anunciado. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan.
 >
-> **References**: `references/codec-patterns.md` · `references/rhf-integration.md` · `references/mini-bundle.md`
+> **References**: `references/codec-patterns.md` · `references/rhf-integration.md` · `references/mini-bundle.md` · `references/refine-gotchas.md`
 
 ## Critical Rules
 
@@ -297,6 +297,8 @@ const formSchema = z.object({
   }
 });
 ```
+
+> **Gotchas v4**: `ctx.path` eliminado en `.superRefine()` · type predicates en `.refine()` no narrowan · segundo arg como función eliminado · `.check()` solo en `zod/mini`. Ver `references/refine-gotchas.md`.
 
 ## Optional / Nullable / Default
 

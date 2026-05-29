@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # API Patterns
 
-> API design principles and decision-making. Verificado: 2026-05-22.
+> API design principles and decision-making. Verificado: 2026-05-29.
 > **Learn to THINK, not copy fixed patterns.**
 
 ## 2026 Landscape (Refresh)
@@ -72,6 +72,41 @@ Backend Worker (Node.js — Railway)
 | **Testing** | Harder (wrap business logic) | Easier (standard Request/Response) |
 
 **Security note (May 2026):** Next.js 16.2.6 patches 12 vulnerabilities including CSP nonce XSS (CVE-2026-44581). Middleware is NOT a security boundary — auth checks must live in Route Handlers, Server Actions, and the Data Access Layer. Patch to 16.2.6+ immediately.
+
+**Breaking (Next.js 15→16):** `params` in dynamic Route Handlers is now a Promise — must be awaited:
+
+```typescript
+// ✅ Next.js 16
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  // ...
+}
+
+// ❌ Old (Next.js 14 / pages pattern — breaks in 16)
+export async function GET(req: Request, { params }: { params: { id: string } }) {
+  const { id } = params // TypeError in Next.js 16
+}
+```
+
+**`next/after` (stable in 16.x):** Schedules non-blocking work _after_ the response has been sent — useful for audit logging and analytics in Route Handlers without blocking the user response:
+
+```typescript
+import { after } from 'next/server'
+
+export async function POST(req: Request) {
+  const body = await req.json()
+  const result = await processRequest(body)
+
+  after(async () => {
+    // Runs after response is sent — non-blocking
+    await auditLog({ action: 'deposit', player: body.address, amount: body.amount })
+  })
+
+  return Response.json(result)
+}
+```
+
+> Use `next/after` for structured audit logs in CryptoDuels Route Handlers (deposit, withdraw confirmations). Do NOT use for anything that affects the response — it runs after the client already received the reply.
 
 ### SIWE Nonce Endpoint
 

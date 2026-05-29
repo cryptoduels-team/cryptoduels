@@ -19,45 +19,53 @@ Toda la UI es es-ES (norma RAE) segun CLAUDE.md. Los separadores son:
 
 **SIEMPRE usar `es-ES`** en formatters. Si en el futuro se soportan otros locales, el locale se sacara de contexto (i18n), pero el default es `es-ES`.
 
-## formatUSDC — Funcion principal
+## formatUSDC — Funcion principal (implementacion real)
+
+La implementacion real en `apps/web/src/shared/lib/format.ts` usa aritmética de string sobre BigInt directamente — **cero floats, cero `parseFloat`**. Trunca (no redondea) para nunca mostrar mas de lo que el usuario tiene.
 
 ```typescript
-import { formatUnits } from 'viem'
+// apps/web/src/shared/lib/format.ts — implementacion real
+export function formatUSDC(amount: bigint, decimals: 2 | 6 = 2): string {
+  const negative = amount < 0n;
+  const abs = negative ? -amount : amount;
+  const str = abs.toString().padStart(7, '0');
+  const whole = str.slice(0, -6) || '0';
+  const decimal = str.slice(-6).slice(0, decimals);
+  return `${negative ? '-' : ''}${whole}.${decimal}`;
+}
 
-const usdcFormatter = new Intl.NumberFormat('es-ES', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
+export function formatUSDCFull(amount: bigint): string {
+  return formatUSDC(amount, 6);
+}
 
-const usdcFormatterPrecise = new Intl.NumberFormat('es-ES', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 6,
-})
+export function formatUSDCIntl(amount: bigint): string {
+  const raw = formatUSDC(amount, 6);
+  const [whole, frac] = raw.split('.');
+  const withThousands = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const trimmed = frac.replace(/0+$/, '') || '00';
+  const padded = trimmed.length < 2 ? trimmed.padEnd(2, '0') : trimmed;
+  return `${withThousands},${padded}`;
+}
 
-/**
- * Formatea un monto USDC raw (bigint 6 decimales) para display.
- * Montos >= 1 USDC: 2 decimales. Montos < 1 USDC: hasta 6 decimales.
- */
-export function formatUSDC(rawAmount: bigint): string {
-  const value = formatUnits(rawAmount, 6)
-  const num = parseFloat(value)
-
-  if (num >= 1) {
-    return usdcFormatter.format(num) + ' USDC'
-  }
-
-  return usdcFormatterPrecise.format(num) + ' USDC'
+export function formatUSDCWithPrefix(amount: bigint): string {
+  return `USDC ${formatUSDCIntl(amount)}`;
 }
 
 // Ejemplos:
-formatUSDC(10_000_000n)   // "10,00 USDC"
-formatUSDC(1_500_000_000n) // "1.500,00 USDC"
-formatUSDC(500_000n)      // "0,50 USDC"
-formatUSDC(1_234_567n)    // "1,23 USDC"
-formatUSDC(123n)          // "0,000123 USDC"
+formatUSDC(10_000_000n)          // "10.00"
+formatUSDC(1_500_000_000n)       // "1500000.00" — usar formatUSDCIntl para miles
+formatUSDC(1_005_000n)           // "1.00"  (trunca, no "1.01")
+formatUSDC(1_234_560_000n, 6)    // "1234.560000"
+formatUSDCIntl(1_500_000_000n)   // "1.500,00"
+formatUSDCWithPrefix(1_234_560_000n) // "USDC 1.234,56"
 ```
 
-**Nota**: Los formatters se instancian UNA vez fuera de la funcion — `Intl.NumberFormat` es costoso de crear, barato de usar.
+**Principios clave**:
+- El sufijo `USDC` lo añade el caller salvo `formatUSDCWithPrefix`
+- `formatUSDC` devuelve punto (`.`) como separador decimal — es el formato interno. `formatUSDCIntl` convierte a es-ES (`,` decimal, `.` miles)
+- No se instancian formatters `Intl.NumberFormat` — toda la logica es aritmetica de string
+
+> **Anti-patron historico**: en versiones anteriores de este skill se documentaba `formatUSDC` usando `parseFloat(formatUnits(rawAmount, 6))` + `Intl.NumberFormat`. Ese patron introduce float y redondeo involuntario. El codebase real NUNCA usa ese enfoque.
 
 ## Intl.RelativeTimeFormat — Timestamps de duelos
 
@@ -158,6 +166,15 @@ function BadComponent({ amount }: { amount: bigint }) {
   const fmt = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2 })
   return <span>{fmt.format(Number(formatUnits(amount, 6)))} USDC</span>
 }
+
+// MAL: usar parseFloat para formatear amounts USDC
+import { formatUnits } from 'viem'
+const display = parseFloat(formatUnits(amount, 6)).toFixed(2) + ' USDC'
+// Introduce float → perdida de precision y redondeo no controlado
+
+// BIEN: usar los formatters del codebase real (string-safe, cero float)
+import { formatUSDCIntl } from '@/shared/lib/format'
+const display = formatUSDCIntl(amount) + ' USDC'  // "1.234,56 USDC"
 
 // BIEN: formatter fuera del componente o en un modulo de utilidades
 ```

@@ -37,8 +37,9 @@ function enrichLog(level: string, msg: string, extra: Record<string, unknown>) {
 
 **Notas Node 2026**:
 
-- Node 20/22: ALS funcional pero usa `async_hooks` internamente. **Patch de seguridad enero 2026** — actualizar a Node 20.x mas reciente para evitar crash por stack overflow en callbacks de async_hooks.
-- Node 24+: ALS reimplementado con `AsyncContextFrame` — mas rapido, sin la vulnerabilidad anterior. Si migran a Node 24, no requiere cambios de codigo.
+- **CVE-2025-59466** (parchado 13 enero 2026): crash crítico en Node 20/22 por stack overflow en `async_hooks` — el proceso salía con código 7 antes de que `try/catch` pudiera interceptarlo. Afectaba prácticamente toda app con ALS activo. Parches: Node 20.20.0, 22.22.0, 24.13.0. **Versiones anteriores a esas no son seguras.**
+- Node 24+: ALS reimplementado con `AsyncContextFrame` (V8 nativo) — más rápido, sin la vulnerabilidad anterior, y sin depender de `async_hooks` internamente. Si migran a Node 24, no requiere cambios de código de aplicación.
+- APM tools que usen `async_hooks.createHook()` directamente (Datadog, New Relic) siguen siendo vulnerables al crash en Node 20/22 no parcheado — verificar versión de agente.
 - NO usar ALS para state caching ni session storage — solo correlation context, request-scoped flags, y enriquecer logs/errores.
 
 ## React 19 — Root error callbacks

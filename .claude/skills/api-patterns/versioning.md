@@ -24,6 +24,22 @@ Introduce a new version **only** for breaking changes (removed fields, type chan
 
 Maintain the old version with a `Deprecation` header and a clear sunset timeline. Never force immediate migrations.
 
+### Deprecation & Sunset Headers (RFC 8594)
+
+When a version is deprecated, include these response headers so clients and monitoring tools can detect it automatically:
+
+```http
+Deprecation: true
+Sunset: Wed, 30 Jun 2027 23:59:59 GMT
+Link: <https://cryptoduels.com/docs/api/v1-deprecation>; rel="deprecation"
+```
+
+- **`Deprecation`** — signals that this version is deprecated (can also take a date: `Deprecation: Sat, 01 Jan 2027 00:00:00 GMT`).
+- **`Sunset`** — the date after which the version will return `410 Gone`.
+- **`Link`** — points to migration docs.
+
+Minimum notice: **6 months** before sunset. Automate alerts when clients are still hitting deprecated versions past their notice window.
+
 ## Versioning Philosophy
 
 ```

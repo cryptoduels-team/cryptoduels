@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22
+> Verificado: 2026-05-29
 
 # Error Handling Patterns
 
@@ -70,7 +70,7 @@ Worker internal error
 
 ### Patron en WebSocket Handlers
 
-`error` en `catch` es `unknown` (TS 4.4+, default en TS 6 con `useUnknownInCatchVariables`). NUNCA acceder a `.message` sin narrowing — usar `instanceof` o type guards.
+`error` en `catch` es `unknown` (TS 4.4+). En **TS 6.0** (lanzado marzo 2026), `strict: true` es el default, lo que implica `useUnknownInCatchVariables: true` para todos los proyectos que no lo expliciten. NUNCA acceder a `.message` sin narrowing — usar `instanceof` o type guards.
 
 ```typescript
 ws.on('message', async (raw) => {
@@ -377,7 +377,7 @@ Alternativa al try/catch encadenado para pipelines largos. **No mezclar paradigm
 - **NO filtrar bearer credentials completos a Sentry** — `sessionToken`, `refreshToken`, API keys NUNCA van enteros en `metadata`. Usar prefix de 8 chars para correlacion: `sessionTokenPrefix: token.slice(0, 8)`. Un Sentry comprometido expone credenciales activas. (Detectado: enterprise-review Mar 2026, auth.ts 3 ubicaciones)
 - **NO `return null` en catch generico de SIWE verify** — Si la verificacion SIWE retorna `null` ante errores de infra (RPC caido, nonce mismatch), el usuario ve "firma invalida" cuando el problema es la infra. SIEMPRE distinguir errores de auth de errores de infraestructura.
 
-> Verificado: 2026-05-22 — Delta DEEP: Solidity 0.8.27+ `require(bool, CustomError())` actionable (proyecto en 0.8.28, caveat: args siempre evaluados), `using`/`SuppressedError`/`DisposableStack` (TS 5.2+/Node 20+, pointer a reference), neverthrow v8.2.0, TC39 corregido (throw expressions = Stage 2, try operator = Stage 0), secciones Circuit Breaker/Graceful Degradation/Retry comprimidas a pointer → resilience-patterns (~90L recuperadas). Base previa (2026-05-15): NEVER-PAUSE invariant, logs JSON fondos, parseEventLogs, WalletState, unstable_retry, Result/WS handlers, viem BaseError.walk, Error.cause, AsyncLocalStorage, React 19 root callbacks, TS 6 narrowing, neverthrow safeTry.
+> Verificado: 2026-05-29 — Delta DEEP: TS 6.0 lanzado marzo 2026 (strict por defecto → useUnknownInCatchVariables activo sin configuración explícita), CVE-2025-59466 ALS crash Node 20/22 (parchado 13-ene-2026 en 20.20.0/22.22.0/24.13.0), Node 24 AsyncContextFrame confirmado seguro, TC39 Error Stack Accessor Stage 2.7 + Error code Stage 1 (ambos marzo 2026), neverthrow en 8.2.0 (sin v9). Anteriores (2026-05-22): Solidity 0.8.27+ require CustomError, using/SuppressedError/DisposableStack, TC39 throw Stage 2/try Stage 0, secciones resiliencia comprimidas.
 
 ## CryptoDuels Cross-References
 

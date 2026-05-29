@@ -1,6 +1,6 @@
 # Hono v4 Principles
 
-> Web Standards-first, multi-runtime TypeScript framework. Verificado: 2026-05-01.
+> Web Standards-first, multi-runtime TypeScript framework. Verificado: 2026-05-29. Versión actual: v4.12.18.
 
 ## When to Use
 
@@ -61,4 +61,10 @@ Gives most of tRPC's DX while staying REST-shaped — public consumers can still
 
 - Flexibility = inconsistency: enforce conventions yourself (Hono won't)
 - Different runtimes have different available APIs — validate target before importing Node-only modules
-- 2026 advisories: SSR + JSX attribute validation fixes — keep version current
+- **2026 security patches (v4.12.x):** Keep version current. Fixes in the v4.12 series include:
+  - JWT/JWK: missing scheme validation (non-Bearer tokens passed auth)
+  - Cookie injection via `sameSite`/`priority` options (`;`, `\r`, `\n` not validated)
+  - JSX CSS injection via untrusted style object values
+  - IP restriction bypass with non-canonical IPv6 representations
+  - JWT claims: `exp`/`nbf`/`iat` falsy values silently bypassed per RFC 7519
+  Run on **v4.12.18+** to include all fixes.

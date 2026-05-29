@@ -15,7 +15,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22 (XState v5.x activo — sin v6; TS 6.0 compatible. Cross-checked contra código real del proyecto: `game-reducer.ts`, `state.ts`, `CryptoDuelsVault.sol`. XState NO está instalado en worker — patrón Map-based en producción).
+> Verificado: 2026-05-29 (XState v5.32.0 activo — v6 en desarrollo activo, sin fecha de lanzamiento; TS 6.0 compatible. Cross-checked contra código real del proyecto: `game-reducer.ts`, `state.ts`, `CryptoDuelsVault.sol`. XState NO está instalado en worker — patrón Map-based en producción).
 
 # State Machine Patterns
 
@@ -294,10 +294,30 @@ actor.start()
 | `guards: { name: fn }` en setup | `cond:` en transitions |
 | `actors: { name: fromPromise(...) }` | `services:` |
 | `setup().createMachine()` | `createMachine()` directamente |
-| `actor.select(selector)` | `.subscribe()` manual |
+| `actor.select(selector, equalityFn?)` | `.subscribe()` manual |
 | `assign({ x: ({ context, event }) => ... })` | `assign({ x: (ctx, event) => ... })` (v4) |
 
 **TypeScript 6.0**: compatible. XState v5 requiere TS ≥ 5.0.
+
+**`@xstate/store`** — alternativa ultraligera (<1 KB, sin deps) cuando solo necesitas un store basado en eventos sin la complejidad de state machines jerárquicas. Incluye `persist` para localStorage/sessionStorage:
+
+```typescript
+import { createStore } from '@xstate/store'
+
+const duelStore = createStore({
+  context: { duelId: null as bigint | null, status: 'idle' as WorkerDuelStatus },
+  on: {
+    DUEL_STARTED: (ctx, event: { duelId: bigint }) =>
+      ({ ...ctx, duelId: event.duelId, status: 'ACTIVE' as const }),
+    DUEL_RESOLVED: (ctx) =>
+      ({ ...ctx, status: 'RESOLVED' as const }),
+  },
+})
+```
+
+**XState v6 (en desarrollo — sin fecha)**: el equipo está migrando hacia un enfoque basado en typestates, con contexto tipado por estado y errores tipados. No migrar hasta lanzamiento estable. Seguir en v5 para producción.
+
+**TS 7 en el horizonte**: TypeScript 7 reescribirá el compilador en Go. Sin impacto en la API de TypeScript; solo afecta velocidad del toolchain.
 
 ---
 

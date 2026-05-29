@@ -26,6 +26,8 @@ z.nullable(z.optional(z.string()))
 
 ```typescript
 import { z } from "zod";          // Full Zod — uso estándar
-import { z } from "zod/v4/mini";  // Zod Mini
+import * as z from "zod/mini";    // Zod Mini (API funcional, tree-shakable)
 import * as core from "zod/v4/core"; // Core internals — solo para autores de librerías
 ```
+
+> El alias `"zod/v4/mini"` era la ruta durante el período de transición (zod@3.25.x). Con `zod@4.x` instalado directamente, el import canónico es `"zod/mini"`. **CryptoDuels usa `zod@^4.4` en el worker** — usar `"zod/mini"` si se adopta.

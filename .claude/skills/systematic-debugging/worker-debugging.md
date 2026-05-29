@@ -1,6 +1,6 @@
 # Worker Debugging — CryptoDuels
 
-Stack: Node.js 22, Vitest 4.1+, WebSocket (`ws`), Mutex (per-player), Nonce queue.
+Stack: Node.js 24, Vitest 4.1+, WebSocket (`ws`), Mutex (per-player), Nonce queue.
 
 ## 1. Structured Logs with correlationId
 

@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. ioredis v5.10.1 (Railway usa Redis 7.x; CSC disponible desde Redis 6+). viem 2.49.0. TanStack Query v5.100.11. Singleflight pattern confirmado vigente. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026. **Railway IPv6**: ioredis requiere `family: 0` (dual-stack) — con `family: 4` (default) falla silenciosamente (`ECONNREFUSED` o `ENOTFOUND`). El worker real ya lo tiene.
+> Verificado: 2026-05-29. ioredis v5.x (Railway puede seguir en Redis 7.x; Redis 8.8 GA mayo 2026). viem 2.49.0. TanStack Query v5.100.14. Singleflight confirmado vigente (benchmark Node.js 22: 1 DB query vs ~200 naive). CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026. **Railway IPv6**: ioredis requiere `family: 0` (dual-stack) — con `family: 4` (default) falla silenciosamente (`ECONNREFUSED` o `ENOTFOUND`). El worker real ya lo tiene. **ioredis status (2026)**: en mantenimiento/deprecación — Redis Inc. recomienda node-redis para proyectos nuevos. Migración fuera de scope para CryptoDuels. **Redis 8.4+**: `MSETEX` — set atómico multi-key con TTL unificado (ya no necesita Lua). **Redis 8.6**: políticas `volatile-lrm`/`allkeys-lrm`, comando `HOTKEYS`.
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -59,7 +59,7 @@ On-chain events invalidan ambas capas: `viem watchContractEvent` en el worker bo
 
 > Redis es también el store de mutex/locks (`concurrency-patterns`) y nonces SIWE (`siwe-authentication`). Esta skill cubre solo la **capa de cache** sobre la misma conexión ioredis.
 
-> **ioredis vs node-redis (2026)**: ioredis 5.x es estable en Railway. node-redis es el cliente recomendado para proyectos nuevos (RESP3, CSC nativa, Redis 8+). Migración fuera de scope — usar ioredis as-is.
+> **ioredis vs node-redis (2026)**: ioredis 5.x es estable en Railway pero está en modo mantenimiento/deprecación. Redis Inc. recomienda oficialmente node-redis para proyectos nuevos (RESP3, CSC nativa, soporte Redis 8+, TypeScript first-class). Migración fuera de scope para CryptoDuels — usar ioredis as-is hasta decisión explícita.
 
 > Ronin stack rule: invalidación on-chain usa **viem `watchContractEvent`** (NO `contract.on(...)` de ethers.js). Ver skill `on-chain-event-listener`.
 
@@ -206,6 +206,13 @@ async function getPlayerBalance(address: string): Promise<bigint> {
 const TTL_BASE = 10;
 const jitter = Math.floor(Math.random() * 3); // 0–2s
 await redis.set(key, value, "EX", TTL_BASE + jitter);
+```
+
+**`MSETEX` (Redis 8.4+)** — set atómico multi-key con TTL unificado. Antes requería Lua; ahora es un solo comando. Útil para invalidar y repoblar un grupo de keys relacionadas (p.ej. `balance` + `inDuel` de un jugador) en una única operación atómica:
+```typescript
+// Redis 8.4+ only. No disponible en Railway Redis 7.x.
+// Verificar versión antes de usar: await redis.info("server")
+await redis.msetex(TTL_S, "cryptoduels:balance:0xabc", val1, "cryptoduels:config:tiers", val2);
 ```
 
 ---
@@ -405,7 +412,24 @@ Implementación completa con métricas en `references/caching-examples.md` → `
 
 ---
 
-## 13. Anti-Patterns
+## 13. Redis 8.x — Novedades Relevantes para Caching
+
+> Railway usa Redis 7.x por defecto. Estas features son **informativas** para cuando se migre o se despliegue Redis 8.x en otro entorno.
+
+| Versión | Feature | Relevancia para CryptoDuels |
+|---|---|---|
+| 8.4 | `MSETEX` — set atómico multi-key + TTL | Batch populate sin Lua (Redis 8.4+ solo) |
+| 8.4 | `SET IFEQ/IFNE` — compare-and-set atómico | Alternativa limpia a Lua CAS en distributed locks |
+| 8.6 | `volatile-lrm` / `allkeys-lrm` eviction | Evictar keys no escritas recientemente (útil si hay muchas keys de config inmutables) |
+| 8.6 | Comando `HOTKEYS` | Detectar `cryptoduels:balance:0x…` hot keys en cluster |
+| 8.6 | Idempotent Streams (`IDMPAUTO`) | Refuerza garantías at-most-once en backplane multi-instancia |
+| 8.8 | Array nativo | No relevante para CryptoDuels en fase actual |
+
+**Política de eviction recomendada** para CryptoDuels (Railway Redis 7.x): `allkeys-lru` (default) es suficiente. Si se migra a Redis 8.6+, considerar `volatile-lrm` para que config y contract-address keys (inmutables, solo se leen) puedan ser evictadas si hay presión de memoria.
+
+---
+
+## 14. Anti-Patterns
 
 | Anti-Pattern | Problema | Fix |
 |---|---|---|
@@ -425,7 +449,7 @@ Implementación completa con métricas en `references/caching-examples.md` → `
 
 ---
 
-## 14. Reference Map
+## 15. Reference Map
 
 | Tema | Skill / File |
 |---|---|

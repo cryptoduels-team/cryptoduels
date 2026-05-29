@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22. TS 6.0.0 estable (2026-03-17). Bridge release: último JS-based, prepara TS 7.0 Go-native (Q2 2026). No habrá 6.1 — solo patches críticos 6.0.x.
+> Verificado: 2026-05-29. TS ~6.0.3 estable (bridge release 2026-03-17). Último compilador JS-based; TS 7.0 Go-native en preview (`@typescript/native-preview`), estable tardío 2026.
 > Complementa: `typescript-expert` (generics básicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<>), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
 
 # TypeScript Advanced Types
@@ -429,20 +429,44 @@ test('GameResult discrimina por gameType', () => {
 
 ---
 
-## TS 6.0 Performance (2026-03-17)
+## TS 6.0 — Novedades del sistema de tipos (2026-03-17)
 
-| Mejora | Impacto |
-|--------|---------|
-| `types: []` por defecto | -20–50% build time (no auto-incluye @types/*) |
-| `libReplacement` off por defecto | Elimina overhead de resolución fallida en cada lib |
-| Incremental compilation | -40–60% rebuild time en watch mode |
-| Conditional/mapped type checking | -20–30% (caching mejorado de relaciones de tipos) |
-| Memoria | -25% uso de memoria |
-| Editor operations | -30% latencia (autocomplete, hover, refactor) |
+### Inferencia mejorada en funciones sin `this`
 
-**`--stableTypeOrdering`**: ordenamiento determinista de tipos. Útil para comparar output entre TS 6.0 y 7.0, pero penaliza ~25% de perf — solo para diagnóstico de migración.
+TS 6.0 ya no trata como "contextualmente sensible" una función que no usa `this`. El orden de propiedades en un objeto literal ya no afecta la inferencia:
 
-**TS 7.0 (Go-native, Q2 2026)**: 10x más rápido. TS 6.0 elimina todo lo deprecated para preparar la migración.
+```typescript
+// TS 5.x: y era 'unknown' — consume() llegaba antes que produce()
+// TS 6.0: y: number ✓ — inferido correctamente sin importar el orden
+callIt({
+  consume(y) { return y.toFixed() },
+  produce(x: number) { return x * 2 },
+})
+```
+
+Impacto: callbacks de event emitter y handlers WS se infieren sin anotaciones explícitas.
+
+### Decorator Metadata + nuevas lib (esnext)
+
+TC39 Decorator Metadata en Stage 3: `Symbol.metadata` nativo, **sin `reflect-metadata`**. Relevante si usáis NestJS/Angular. Nuevas lib: `Temporal` (`esnext.temporal`), `Map.getOrInsert/getOrInsertComputed`, `RegExp.escape` (es2025), `dom` absorbe `dom.iterable`. Ver `references/ts6-additions.md`.
+
+### Defaults críticos cambiados
+
+| Opción | Ahora |
+|--------|-------|
+| `strict` | `true` (antes `false`) |
+| `types` | `[]` — declarar explícitamente (antes auto) |
+| `noUncheckedSideEffectImports` | `true` |
+| `target` / `module` | ES2025 (floating "latest") / ESNext |
+| `moduleResolution` | `bundler` si module=ESNext |
+
+### Performance
+
+`types: []` → -20–50% build | Incremental → -40–60% rebuild | Conditional/mapped caching → -20–30% | Memoria → -25% | Editor → -30% latencia.
+
+**`--stableTypeOrdering`**: ordenamiento determinista de unions (alinea con TS 7.0). Penaliza ~25% de perf — solo para diagnóstico de migración.
+
+**TS 7.0 (Go-native)**: en preview (`@typescript/native-preview`). 10x más rápido. Estable tardío 2026 / principios 2027.
 
 ---
 

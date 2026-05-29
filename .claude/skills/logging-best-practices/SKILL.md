@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22 (pino v10.3.x stable — Node 20+ requerido; OTel HTTP semconv opt-in via env hasta ~junio 2026, luego default stable; OTel Logs Bridge API JS en alpha — no producción aún; worker custom logger con tee de diagnóstico documentado)
+> Verificado: 2026-05-29 (pino v10.3.x stable — Node 20+ requerido; OTel SDK 2.0 lanzado — HTTP semconv opt-in via `OTEL_SEMCONV_STABILITY_OPT_IN` sigue presente y requerida; OTel Logs Bridge API JS sigue en alpha — no producción aún; Sentry JS SDK 9.41.0+ tiene logging estructurado first-class `enableLogs: true`; worker custom logger con tee de diagnóstico documentado)
 
 # Logging Best Practices
 
@@ -170,7 +170,7 @@ emisión). Los handlers solo añaden contexto de negocio.
 - **Estilo `ATTR_*`** (stable, semver-compatible): `ATTR_HTTP_ROUTE`, `ATTR_SERVICE_NAME`
 - Estilo antiguo `SEMRESATTRS_*` / `SEMATTRS_*` deprecated desde v1.26.0
 - Incubating entry-point (`/incubating`) NO es semver — puede tener breaking changes en minors
-- **HTTP semconv migration**: `OTEL_SEMCONV_STABILITY_OPT_IN=http` emite stable conventions; `http/dup` emite ambas durante transición. Migración JS completa prevista ~junio 2026 con OTel JS SDK v3 (después: stable por defecto, env var eliminada)
+- **HTTP semconv migration**: `OTEL_SEMCONV_STABILITY_OPT_IN=http` emite stable conventions; `http/dup` emite ambas durante transición. **OTel JS SDK 2.0 lanzado** (no v3): la env var sigue presente y requerida para activar stable semconv — NO fue eliminada en 2.0. Próximo major podría hacer stable por defecto; hasta entonces mantener la env var en producción
 - Logs OTel: el data model envuelve cada log con typed attributes (`duration` número, no string) — acelera percentiles y range queries downstream
 
 ### Correlación de Requests
@@ -311,9 +311,31 @@ Schema completo y mapping CLAUDE.md → campos: ver `references/wide-event-schem
 
 ### Sentry + structured logs
 
-- Sentry 10.46+ captura `logger.error(...)` automáticamente si `Sentry.init()` precede al logger
-- Para wide events de error: emitir `logger.error(action, wideEvent)` Y `Sentry.captureException(err, { extra: wideEvent })` — Sentry es para alerting, los logs para query
-- NO duplicar Sentry breadcrumbs con cada log line — solo errores críticos
+**JS SDK 9.41.0+** — Sentry tiene logging estructurado first-class (antes solo capturaba excepciones automáticamente):
+
+```typescript
+// Habilitar en Sentry.init, antes del logger
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  enableLogs: true,            // activa el pipeline de logs estructurados
+  beforeSendLog: (log) => {
+    // Filtrar o sanear antes de enviar; retorna null para descartar
+    if (log.level === 'debug') return null;
+    return log;
+  },
+});
+
+// Logger API — atributos estructurados buscables en Sentry UI
+Sentry.logger.error('operator_tx_failed', { txHash, playerId, amount_usdc });
+Sentry.logger.warn('nonce_retry', { attempt, nonce });
+```
+
+- `consoleLoggingIntegration` captura niveles de console elegidos automáticamente (`log`, `warn`, `error`, etc.)
+- Los logs se correlacionan automáticamente con trazas y Session Replays en Sentry
+- `beforeSendLog` es el único lugar para sanear: eliminar passwords/signatures antes de enviar a Sentry
+- Para wide events de error: emitir en el logger propio (`logger.error`) Y `Sentry.logger.error` — Sentry es para alerting e investigación, los logs locales para query/audit
+- **Regla crítica**: NO enviar los campos `signature`, `privateKey`, `rawMessage` a Sentry — sanear en `beforeSendLog` o en el esquema del wide event antes de pasar a Sentry
+- NO duplicar Sentry breadcrumbs con cada log line — solo errores y warns críticos
 
 References:
 - [Logging Sucks](https://loggingsucks.com)
@@ -326,6 +348,7 @@ References:
 - [OpenTelemetry HTTP semconv migration](https://opentelemetry.io/docs/specs/semconv/non-normative/http-migration/)
 - [Railway logs & filtering](https://docs.railway.com/observability/logs)
 - [AsyncLocalStorage contextual logging](https://www.dash0.com/guides/contextual-logging-in-nodejs)
+- [Sentry Structured Logs — Node.js](https://docs.sentry.io/platforms/javascript/guides/node/logs/)
 
 ## Anti-patterns (annotated by enterprise-review)
 

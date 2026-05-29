@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Verification Before Completion
 
-> Verificado: 2026-05-22 (Vitest 4.1+ `--reporter=agent`, Biome 2.4, Hardhat 3, viem 2.49.0, TypeScript 6.0 — principios EVERGREEN)
+> Verificado: 2026-05-29 (Vitest 4.1+ `--reporter=agent`, Biome 2.4, Hardhat 3, viem 2.51.3, TypeScript 6.0 — principios EVERGREEN)
 
 ## Overview
 

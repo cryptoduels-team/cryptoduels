@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. **Q2 DEEP refresh (patch).** Zod 4.4.1 stable (canary 4.5.0). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2**: `z.overwrite()`, `.meta()` / `z.globalRegistry`, boundary env vars, `TxHashSchema` brand. **Patch Q2+**: `z.literal([...])` multi-valor, `.merge()` deprecated → `.extend()`, `z.coerce` input→`unknown`, discriminated unions composables.
+> Verificado: 2026-05-29. **Q2 DEEP refresh (patch 2).** Zod 4.4.3 activo en worker (lockfile). Sin Zod 5 anunciado — rama v4 activa. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2**: `z.overwrite()`, `.meta()` / `z.globalRegistry`, boundary env vars, `TxHashSchema` brand. **Patch Q2+**: `z.literal([...])` multi-valor, `.merge()` deprecated → `.extend()`, `z.coerce` input→`unknown`, discriminated unions composables. **Patch Q2 nuevo**: `.superRefine()` deprecated → `.check()`; `.safeExtend()` nuevo método; `.safeParse()` ya no instancia `Error` objects (perf); `.pick()`/`.omit()` en schemas con refinements → usar `.safeExtend()`.
 
 # Data Validation Patterns — CryptoDuels
 
@@ -76,7 +76,9 @@ Validate at EVERY boundary where data crosses trust zones — data flowing INTO 
 | `z.transform(fn)` | Transform output type — unidirectional |
 | `z.preprocess(fn, schema)` | Transform input before validation |
 | `z.refine(fn, msg)` | Custom predicate |
-| `z.superRefine(fn)` | Add multiple issues in one refinement |
+| `z.superRefine(fn)` | **Deprecated** — use `.check()` instead |
+| `.check(...checks)` | Replacement for `.superRefine()`. Accepts one or more check functions/objects; collects multiple issues cleanly. Also works as static `z.check()` in `zod/v4-mini` API. |
+| `.safeExtend(shape)` | Type-safe `.extend()` that (a) prevents overwriting a field with a non-assignable type and (b) preserves refinements from the base schema. Use instead of `.extend()` when the base schema has `.refine()` or `.check()`. |
 | `.pipe(schema)` | Chain schema → transform → schema |
 | `z.infer<typeof S>` | Extract TypeScript type from schema |
 | `z.input<typeof S>` | TypeScript type of schema input (before transforms) |
@@ -280,7 +282,7 @@ Layout: `packages/shared/src/schemas/{ws-messages,blockchain,envelope,duel}.ts`.
 | Method | Throws? | Returns | When to use |
 |--------|---------|---------|-------------|
 | `.parse(data)` | Yes — `ZodError` | Typed data | Internal data you already trust |
-| `.safeParse(data)` | No | `{ success, data } \| { success: false, error }` | Untrusted input (WS, HTTP, events) |
+| `.safeParse(data)` | No | `{ success, data } \| { success: false, error }` | Untrusted input (WS, HTTP, events). **Note**: `result.error` is NOT an `Error` instance — it's a plain `ZodError` object (perf: avoids V8 stack trace capture). Never do `instanceof Error` on it. |
 | `.parseAsync(data)` | Yes | `Promise<typed>` | When schema has async refinements |
 | `.safeParseAsync(data)` | No | `Promise<result>` | Async + untrusted |
 
@@ -439,12 +441,13 @@ Compose: import primitives from `blockchain.ts`, build domain schemas in their o
 | Using `z.string().email()`, `.uuid()`, `.url()` | Method-form deprecated in v4 (worse tree-shaking) | Use top-level `z.email()`, `z.uuid()`, `z.url()` |
 | Reusing `Address` for both player and operator | Brand-less `string` lets you swap them by mistake | `.brand<"PlayerAddress">()` and `.brand<"OperatorAddress">()` |
 | `z.coerce.boolean()` on env vars | Returns `true` for `"false"`, `"0"`, `"no"` | Use `z.stringbool()` for env-style coercion |
-| Using `.pick()` / `.omit()` on schema with refinements | Throws in v4 (silently dropped in v3) | Restructure: refine the picked subset, or use `.partial()` + manual refine |
+| Using `.pick()` / `.omit()` on schema with refinements | Throws in v4 | `.pick()`/`.omit()` are fine on plain schemas; if the schema has `.refine()` / `.check()`, restructure and use `.safeExtend()` to add fields instead |
 | `.merge(schemaB)` | Deprecated en v4 — semántica ambigua de strictness heredada | `schemaA.extend(schemaB.shape)` o spread `z.object({ ...A.shape, ...B.shape })` |
 | Validating outbound messages in tests only | Ships malformed messages to real clients | Always `.parse()` before `ws.send()` |
 | Missing `z.input<>` type for schemas with transforms | Consumers pass wrong wire type | Export both `z.infer<>` and `z.input<>` |
 | Schema defined inline in handler | Schema re-created every call, hard to share | Define at module level, export from `shared/` |
 | `.transform()` for normalization (trim, lowercase) | Changes inferred type unnecessarily — confuses `z.input<>` vs `z.infer<>` callers | `.overwrite(v => v.trim())` — preserves type, better tree-shaking in `zod/v4-mini` |
+| Using `.superRefine()` | Deprecated in v4 — kept for compat, will be removed next major | Use `.check((ctx) => { ctx.issues.push(...) })` — cleaner API, same power |
 
 > **Library choice (senior):** Zod 4 stays. `zod/v4-mini` (~6.88 KB gzip) mitigates bundle weight. If `apps/web` shows a measurable LCP regression, isolate that boundary to Valibot (1.37 KB) — don't migrate the monorepo. Alternatives: ArkType (cyclic types), Standard Schema spec (cross-library interop).
 
