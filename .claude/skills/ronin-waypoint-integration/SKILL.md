@@ -5,7 +5,7 @@ description: >-
   Setup con tanto-widget 0.0.4/tanto-wagmi 0.0.11, post-L2 RPC config (Skynet sunset),
   Trial Mode, production upgrade, fiat on-ramp, Gas Sponsoring,
   backend JWT validation (JWKS, 6-week rotation), Headless SDK delegation,
-  createAccountOnConnect (Ronin Referral Program), TantoEmbeddedWidget,
+  createAccountOnConnect (Builder Revenue Share Program), TantoEmbeddedWidget, useTantoModal,
   RNS hooks (useRnsName/useRnsAddress), Ronin L2 mainnet (12-may-2026), Waypoint vs Ronin Wallet.
   Triggers: Waypoint, keyless, social login, Gas Sponsoring, fiat on-ramp,
   trial mode, Developer Console, JWKS, keylessWalletConfig, HeadlessClient.
@@ -27,15 +27,15 @@ metadata:
     - "**/*waypoint*"
     - "**/*tanto*"
   priority: 75
-  verified: "2026-05-22"
-  last_refresh: "2026-05-22"
+  verified: "2026-05-29"
+  last_refresh: "2026-05-29"
   versions:
     tanto-widget: "0.0.4"
     tanto-wagmi: "0.0.11"
     tanto-connect: "0.0.21 (deprecated for new projects)"
 ---
 
-> **Verificado 2026-05-22** (refresh deep `web3`): Versiones actuales: `tanto-widget@0.0.4`, `tanto-wagmi@0.0.11`. Nuevas features: `createAccountOnConnect` en `TantoProvider` (Ronin Referral Program), `TantoEmbeddedWidget` (embed directo sin modal), hooks RNS (`useRnsName`/`useRnsAddress`). Gas Sponsoring: fallback a global cuando payer wallet `< 0.02 RON`. EIP-1271: confirmado Waypoint sigue siendo EOA — §17 sin cambios. `tanto-widget` sigue siendo ruta primaria CryptoDuels.
+> **Verificado 2026-05-29** (refresh deep `web3`): Versiones actuales: `tanto-widget@0.0.4`, `tanto-wagmi@0.0.11` — sin cambios desde 2026-05-22, tanto-kit última actividad en repositorio febrero 2026. Deltas: `TantoProvider` acepta `disableProfile` y `customThemeToken`; `useTantoModal` hook para control programático del modal; `TantoConnectButton` soporta render prop pattern; Builder Revenue Share actualizado a "up to 10%"; `clientId` required cuando `createAccountOnConnect: true`. EIP-1271: Waypoint sigue siendo EOA — §17 sin cambios.
 
 ## Context Economy
 
@@ -133,9 +133,47 @@ export const wagmiConfig = getDefaultConfig({
 </WagmiProvider>
 ```
 
-### createAccountOnConnect (Ronin Referral Program)
+### Opciones de config en TantoProvider
 
-Parámetro opcional en `TantoProvider.config`. Crea automáticamente una Ronin Account al conectar. Requerido para inscribirse en el **Ronin Referral Program for Studios** (comisión 1-4% por transacciones de usuarios referidos).
+| Opción | Tipo | Descripción |
+|--------|------|-------------|
+| `hideConnectSuccessPrompt` | `boolean` | Oculta la animación de éxito (1.5s) tras conectar |
+| `disableProfile` | `boolean` | Deshabilita el modal de perfil al hacer click en la dirección conectada |
+| `initialChainId` | `number` | Cadena inicial; usar `2020` (mainnet) o `202601` (Saigon L2) |
+| `createAccountOnConnect` | `boolean` | Crea Ronin Account automáticamente al conectar (requiere `clientId`) |
+| `clientId` | `string` | Required cuando `createAccountOnConnect: true` |
+| `customThemeToken` | `object` | Personaliza colores/estilos del widget |
+
+### TantoProvider con theming
+
+```tsx
+<TantoProvider
+  customThemeToken={{
+    colorPrimary: '#your-brand-color',
+    // ver docs para tokens disponibles
+  }}
+  config={{ hideConnectSuccessPrompt: true }}
+>
+```
+
+### useTantoModal (control programático)
+
+Controla el modal de conexión sin botón flotante:
+
+```ts
+import { useTantoModal } from '@sky-mavis/tanto-widget';
+
+const { openModal, closeModal } = useTantoModal();
+
+// Abrir desde cualquier evento
+<button onClick={openModal}>Conectar wallet</button>
+```
+
+Útil cuando se usa `TantoProvider` sin `TantoConnectButton`, por ejemplo en onboarding custom.
+
+### createAccountOnConnect (Builder Revenue Share Program)
+
+Parámetro opcional en `TantoProvider.config`. Crea automáticamente una Ronin Account al conectar. Requerido para inscribirse en el **Builder Revenue Share Program** (hasta **10%** de revenue por transacciones on-chain de usuarios referidos, pagado semanalmente en RON/AXS/USDC).
 
 ```tsx
 <TantoProvider
@@ -147,7 +185,27 @@ Parámetro opcional en `TantoProvider.config`. Crea automáticamente una Ronin A
 >
 ```
 
-> **CryptoDuels decision:** evaluar post-MVP. Requiere aprobación como partner de Ronin. La comisión aplica solo a transacciones on-chain del usuario vía Ronin Wallet, no USDC en Vault.
+> **CryptoDuels decision:** evaluar post-MVP. Requiere aprobación como partner de Ronin. La comisión aplica solo a transacciones on-chain del usuario vía Ronin (NFT trading, swaps, etc.) — **no** aplica a depósitos USDC en el Vault. Tracking via Developer Console.
+
+### TantoConnectButton — Render Prop Pattern
+
+`TantoConnectButton` soporta render prop para botón completamente custom:
+
+```tsx
+import { TantoConnectButton } from '@sky-mavis/tanto-widget';
+
+<TantoConnectButton>
+  {({ isConnected, showModal, address, rns, chainId }) =>
+    isConnected ? (
+      <span>{rns ?? address}</span>
+    ) : (
+      <button onClick={showModal}>Conectar</button>
+    )
+  }
+</TantoConnectButton>
+```
+
+Props disponibles: `isConnected`, `showModal`, `address`, `rns` (nombre RNS si existe), `chainId`.
 
 ### TantoEmbeddedWidget
 
@@ -373,35 +431,7 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 
 ## 15. tanto-wagmi: Alternativa Low-Level
 
-Para equipos que necesitan control total sobre wagmi `createConfig` sin la capa widget:
-
-```bash
-pnpm add @sky-mavis/tanto-wagmi wagmi viem @tanstack/react-query
-```
-
-```ts
-import { roninWallet, waypoint } from '@sky-mavis/tanto-wagmi';
-import { ronin, saigon } from 'viem/chains';
-import { createConfig, http } from 'wagmi';
-
-export const config = createConfig({
-  chains: [ronin, saigon],
-  transports: {
-    [ronin.id]: http(process.env.NEXT_PUBLIC_RONIN_RPC_URL!),
-    [saigon.id]: http(process.env.NEXT_PUBLIC_SAIGON_RPC_URL!),
-  },
-  multiInjectedProviderDiscovery: false,
-  connectors: [
-    roninWallet(),
-    waypoint({
-      clientId: process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID!,
-      chainId: Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 2020),
-    }),
-  ],
-});
-```
-
-Sin `TantoProvider` — los hooks Wagmi funcionan directamente. **No incluye UI widget** (botón connect, modal). Usar cuando se construye UI completamente custom.
+Para equipos que necesitan control total sobre wagmi `createConfig` sin la capa widget. Usa `roninWallet()` y `waypoint()` connectors directamente en `createConfig` — sin `TantoProvider`, sin UI widget incluida. Ver implementación completa en `references/waypoint-examples.md` → `tanto-wagmi-config.ts`.
 
 **CryptoDuels**: usar tanto-widget (§4) para MVP. tanto-wagmi es alternativa si se abandona el widget de Sky Mavis.
 
@@ -452,11 +482,12 @@ Usar `viem.verifyMessage` en backend — funciona para Waypoint, Ronin Wallet, y
 - tanto-widget: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget
 - tanto-wagmi: https://www.npmjs.com/package/@sky-mavis/tanto-wagmi
 - tanto-kit GitHub: https://github.com/skymavis/tanto-kit
-- Ronin Referral Program: https://docs.skymavis.com/mavis/ronin-account/explanation/ronin-wallet-referral
+- Builder Revenue Share Program: https://docs.skymavis.com/mavis/ronin-account/explanation/ronin-wallet-referral
+- Builder Revenue Share blog: https://blog.roninchain.com/p/builder-revenue-share-program
 - RPC providers: https://docs.roninchain.com/developers/tools/node-providers
 - L2 migration: https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum
 
-**Versiones verificadas (2026-05-22):**
+**Versiones verificadas (2026-05-29):**
 - `@sky-mavis/tanto-widget`: 0.0.4
 - `@sky-mavis/tanto-wagmi`: 0.0.11
 - `@sky-mavis/tanto-connect`: 0.0.21 (deprecated para proyectos nuevos)

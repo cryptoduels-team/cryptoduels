@@ -1,6 +1,6 @@
 # SIWE Advanced Standards — EIP-7702, ERC-1271, ERC-6492, ERC-7715/7710
 
-> Verificado: 2026-05-22
+> Verificado: 2026-05-29
 
 Standards adyacentes a SIWE que afectan signature verification, smart wallet support, and delegated permissions. Carga este archivo cuando audites smart wallet support, integres Safe/Waypoint, o evalúes session keys.
 
@@ -116,6 +116,7 @@ Ronin **NO soporta EIP-7702 a 2026-05** (es feature de Ethereum mainnet via Pect
 
 - No requiere acción inmediata
 - Mantener `verifySiweMessage` (que ya maneja ERC-1271) garantiza forward-compatibility si Ronin lo adopta
+- **viem 2.x (≥2.51):** EIP-7702 exports estabilizados — ya no se importan desde `viem/experimental` sino desde `viem` directamente. El `getDelegation` utility también está disponible. Sin impacto operacional para CryptoDuels mientras Ronin no adopte EIP-7702.
 
 ### Regla universal
 

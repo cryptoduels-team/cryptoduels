@@ -41,7 +41,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-22 (Wagmi v2.x, viem 2.50.4 — `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain; CCIP Bridged USDC en Ronin es Circle FiatToken — `DOMAIN_SEPARATOR()` revierte en `0x0b70...adc` → sin EIP-2612 permit, sin EIP-3009, `approve` clásico directo)
+> Verificado: 2026-05-22 — post-migración Ronin L2 (OP Stack, hard fork 2026-05-12). Wagmi v2.x, viem 2.50.4. `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain. USDC en Ronin sigue siendo CCIP Bridged (Chainlink CCIP TokenPools) en la misma dirección `0x0b70...adc` — `DOMAIN_SEPARATOR()` revierte (eth_call verificado). Sin EIP-2612 permit, sin EIP-3009, `approve` clásico directo. Permit2: no verificado en el nuevo L2; ver references/ §1b.
 
 # USDC ERC-20 Approval Flows — CryptoDuels
 

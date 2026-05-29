@@ -1,6 +1,8 @@
 # SIWE Authentication — Implementation Examples
 
-All examples use TypeScript strict mode, `viem/siwe`, `ioredis`, `jsonwebtoken`, and `jose`.
+All examples use TypeScript strict mode, `viem/siwe`, `ioredis`, and `jose`.
+
+> **Estado de dependencias (verificado 2026-05-29):** El worker actual tiene `siwe` 3.0.0 instalado pero **no tiene `jose` ni `jsonwebtoken`**. `jwt-manager.ts` y `waypoint-validator.ts` son ejemplos de referencia para cuando se implemente JWT completo. La recomendación es `jose` (zero-dep, ESM-native, soporta JWKS rotation). El ejemplo `jwt-manager.ts` a continuación usa `jsonwebtoken` por compatibilidad histórica — **nuevo código debe usar `jose`**.
 
 ---
 

@@ -194,8 +194,25 @@ useEffect(() => {
 ## 4. Manual Polling Fallback (wagmi#3883)
 
 `useWatchContractEvent` can silently miss events when combined with other watched hooks
-(known issue: <https://github.com/wevm/wagmi/issues/3883>). Add a 10s fallback that polls
-`getContractEvents` directly:
+(known issue: <https://github.com/wevm/wagmi/issues/3883> — closed as not planned, no official fix).
+
+**Primary mitigation**: add `poll: true` to `useWatchContractEvent`. This forces `eth_getLogs`
+polling instead of `eth_getFilterChanges`, which avoids the "filter not found" error that occurs
+when multiple watch hooks compete for the same filter slot.
+
+```typescript
+useWatchContractEvent({
+  address: VAULT_ADDRESS,
+  abi: vaultAbi,
+  eventName: 'DuelResolved',
+  chainId: CHAIN_ID,
+  enabled: !!VAULT_ADDRESS && !!duelId,
+  poll: true, // ← mitigates wagmi#3883
+  onLogs: (logs) => { /* ... */ },
+});
+```
+
+**Secondary mitigation**: add a 10s fallback that polls `getContractEvents` directly:
 
 ```typescript
 import { useEffect } from 'react';
@@ -215,8 +232,9 @@ useEffect(() => {
       abi: vaultAbi,
       eventName: 'DuelResolved',
       args: { duelId },
-      // Post-L2 hardfork: query from finalized to avoid reorg surprises
-      fromBlock: 'latest',
+      // Post-L2: use blockTag 'safe' to avoid reorg surprises on Ronin L2.
+      // getContractEvents accepts 'safe' | 'finalized' as fromBlock/toBlock.
+      fromBlock: 'safe',
       toBlock: 'latest',
     });
 

@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-05-22 — viem 2.49.0 (project pin ^2.49.0), wagmi v2.x, React 19.2. Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC. Added: Ronin VRF crypto model (gamma/proof), 5 formal invariants, LateVrfCallback event.
+# Verified: 2026-05-29 — viem 2.51.3 (project pin ^2.51.3), wagmi v2.x, React 19.2. Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC. Added: parseEventLogs for batch receipt decoding, wagmi#3883 mitigation (poll:true), getContractEvents blockTag safe/finalized support, DuelResolved gameType factual fix.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -255,9 +255,14 @@ Scenario D (no WS): DuelResolved arrives, WS was lost → hook sets verified fro
 ### 6.1 Manual Polling Fallback (after 10s)
 
 `useWatchContractEvent` can silently miss events when combined with other watched hooks
-([wagmi#3883](https://github.com/wevm/wagmi/issues/3883)). Add a 10s safety net using
-`getContractEvents` (ABI-typed wrapper around `eth_getLogs`) — code in
+([wagmi#3883](https://github.com/wevm/wagmi/issues/3883) — closed as not planned; no official fix).
+**Primary mitigation**: pass `poll: true` to `useWatchContractEvent` to force `eth_getLogs`
+polling instead of relying on `eth_getFilterChanges` (which fails with "filter not found" when
+multiple watch hooks compete). Secondary: add a 10s `getContractEvents` safety net — code in
 [references/hook-implementation.md §4](references/hook-implementation.md).
+
+`getContractEvents` accepts `blockTag: 'safe' | 'finalized'` as `fromBlock`/`toBlock` — use
+`fromBlock: 'safe'` in the fallback query to avoid re-org surprises on Ronin L2.
 
 ### 6.2 React 19 Suspense — Not Applicable
 
@@ -289,8 +294,13 @@ Component with `getContractEvents` — those CAN integrate with Suspense.
 ```
 
 `gameType` is emitted in the event — no need to correlate with `DuelCreated` for the
-verification path. For replay UI (player addresses), pair with `DuelCreated(duelId, player1,
+verification path. For replay UI (player addresses only), pair with `DuelCreated(duelId, player1,
 player2, gameType, tier, amount)`. Source of truth: `apps/web/src/contracts/vault-abi.ts`.
+
+**Decoding utilities:**
+- `getContractEvents` / `useWatchContractEvent` — args already decoded, no manual decode needed.
+- `parseEventLogs({ abi, logs: receipt.logs })` — bulk decode all events from a receipt at once; preferred over a manual `decodeEventLog` loop. Returns `eventName` + typed `args` per entry.
+- `decodeEventLog` — single log decode; use only when you have a raw `Log` without ABI context.
 
 ---
 
@@ -338,6 +348,7 @@ Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
 | Blocking game animation on verification | Run animation immediately on WS result; verify in parallel |
 | Using `useCallback`/`useMemo` in hook | React Compiler active — manual memoization banned |
 | Using `getLogs` without ABI types | Use `getContractEvents` for typed event fetching |
+| Decoding receipt logs manually with `decodeEventLog` in a loop | Use `parseEventLogs({ abi, logs: receipt.logs })` for bulk batch decoding |
 | Not passing `chainId` to watcher | Pin `chainId: CHAIN_ID` — never rely on connected chain |
 | Ignoring `onError` on event watcher | Log to Sentry, trigger manual polling fallback |
 | Assuming WS transport uses subscriptions | viem uses filter polling even on WS; Ronin may not support filters |
@@ -462,7 +473,7 @@ distinguish this from a normal resolution — it explains why a duelId has no `D
 | `docs/SECURITY.md` §Trust Model | Backend trust boundaries |
 | `apps/web/src/duels/hooks/useDuelResultVerification.ts` | Current hook implementation |
 | `apps/web/src/contracts/vault-abi.ts` | Deployed DuelResolved ABI (source of truth) |
-| `frontend-web3` skill §6 | `useWatchContractEvent` setup |
+| `frontend-web3` skill §6 | `useWatchContractEvent` setup (also: `poll: true` for wagmi#3883) |
 | `add-game` skill | Full game plugin structure |
 | `framer-motion-game-animations` skill | Animation components tied to seed |
 | `references/hook-implementation.md` | Extended hook pattern: race conditions, polling fallback, finalized state, tab-close recovery |

@@ -36,7 +36,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-05-22 — React 19.2 (useEffectEvent estable desde Oct 2025), React Compiler 1.0 estable (Oct 2025), useSyncExternalStore canónico para subs externas, AbortSignal bridge sin soporte nativo en WS API estándar (sigue siendo puente manual). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker. **Skill sincronizada** con el hook de producción — `references/use-websocket-impl.md` reemplazado por la implementación real (era aspiracional y divergía en 8+ puntos).
+> Verificado: 2026-05-29 — **React 19.2.4** (parche de seguridad obligatorio: CVE-2025-55182 RCE en RSC, afecta 19.0–19.2.3; si usas Next.js 16 actualiza `react-server-dom-webpack` a ≥19.2.4). `useEffectEvent` estable en React 19.2 — promovido a patrón recomendado para el handler `onMessage` (elimina `onMessage` de los deps de `connect`, evita reconexiones fantasma por re-renders del parent). `<Activity>` (React 19.2) — nueva interacción: si `WebSocketProvider` queda dentro de un `<Activity mode="hidden">`, sus effects se pausan y el WS cierra; mover el Provider fuera del `<Activity>`. React Compiler 1.0 estable (Oct 2025), useSyncExternalStore canónico para subs externas, AbortSignal bridge sin soporte nativo en WS API estándar (sigue siendo puente manual), WebSocketStream sigue siendo Chrome-only y no estándar (no usar). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain. **Skill sincronizada** con el hook de producción.
 
 ## Context Economy
 
@@ -176,7 +176,15 @@ function useWebSocket(opts: UseWebSocketOptions): {
 3. **Two-effect split (engram #1696)** — Ver §6 "Two-useEffect split". Es el gotcha más importante y tiene regresión propia.
 4. **`connectorClient` guard en `connect()`** — wagmi reporta `isConnected: true` antes de que el provider esté listo. Sin este guard, `signMessageAsync` lanza inmediatamente y el popup de wallet nunca aparece.
 
-> **React Compiler 1.0 (estable desde Oct 2025)**: activo en CryptoDuels. NO añadir `useMemo`/`useCallback` manualmente en los handlers de WS — el Compiler los optimiza. Excepciones: `send` y `flushQueue` se mantienen con `useCallback` explícito porque cruzan el boundary de `WebSocketProvider` y el Compiler no garantiza estabilidad referencial a través de consumers de contexto en cualquier path de render. Si necesitas `useEffectEvent` para `onMessage` (eliminar el dep del connect), React 19.2 lo tiene estable — ver `references/use-websocket-impl.md §Future Enhancements`.
+> **React Compiler 1.0 (estable desde Oct 2025)**: activo en CryptoDuels. NO añadir `useMemo`/`useCallback` manualmente en los handlers de WS — el Compiler los optimiza. Excepciones: `send` y `flushQueue` se mantienen con `useCallback` explícito porque cruzan el boundary de `WebSocketProvider` y el Compiler no garantiza estabilidad referencial a través de consumers de contexto en cualquier path de render.
+
+> **`useEffectEvent` para `onMessage` (React 19.2 estable — PATRÓN RECOMENDADO):** Elimina `onMessage` de los deps de `connect`, evitando reconexiones cada vez que el parent re-renderiza con un nuevo `handleMessage`. La producción actual tolera esto gracias al Compiler, pero `useEffectEvent` es la solución explícita y compiler-independiente:
+> ```typescript
+> const onMessageEvent = useEffectEvent((msg: ServerMessage) => { onMessage?.(msg); });
+> // En connect(): reemplazar onMessage?.(serverMsg) → onMessageEvent(serverMsg)
+> // Quitar onMessage de los deps de useCallback(connect, [...])
+> ```
+> No pasar `onMessageEvent` como prop — solo llamarlo dentro del mismo hook. Ver `references/use-websocket-impl.md §Future Enhancements`.
 
 ---
 
@@ -369,6 +377,8 @@ Producción actual: en cada reconexión se ejecuta un nuevo handshake SIWE compl
 | `use(wsPromise)` to suspend on connect | WebSocket is a subscription, NOT a resource — use conditional render |
 | Manual `useMemo`/`useCallback` for WS handlers | React Compiler 1.0 optimizes — leave handlers plain. Excepciones: `send` y `flushQueue` (cruzan context boundary) |
 | Usar `react-use-websocket` en producción | No soporta re-auth diferenciada, message versioning, ni auto-ACK custom. Implementación custom requerida. |
+| **`WebSocketProvider` dentro de `<Activity mode="hidden">`** | React 19.2: `<Activity>` pausa effects al ocultar. El WS se cierra → reconexión al volver. Mover `WebSocketProvider` fuera de cualquier `<Activity>` — debe estar al nivel del layout raíz. |
+| **React 19.2.0–19.2.3 sin parchear** | CVE-2025-55182 (CVSS 10, RCE en RSC). Next.js 16 incluye `react-server-dom-webpack`. Actualizar a React ≥19.2.4 / `react-server-dom-webpack` ≥19.2.4 inmediatamente. No afecta al hook WS directamente, pero el runtime puede estar comprometido. |
 | TanStack Query invalidation en cada mensaje | Solo invalidar en mensajes que cambian estado server-side (`duel:resolved`, `match:found`). Estado efímero de UI (`queuePosition`) → `useReducer`. Ver §15. |
 | **Invalidar balances del vault por queryKey simple** | La key interna de wagmi `readContract` no es construible externamente → usar `predicate` que chequea `functionName === 'balances' && address === VAULT_ADDRESS`. |
 | **Mensajes con `correlationId` sin ACK** | El hook envía ACK automáticamente para cada mensaje con `correlationId`. No duplicar en el `onMessage` handler del Provider. |
@@ -461,4 +471,25 @@ if (msg.type === "match:found") {
 
 **Local references (lazy):** `references/visibility-circuit.md`, `references/sync-external-store.md`, `references/multi-tab.md`, `references/tanstack-query-integration.md`.
 
-**External:** `@cryptoduels/shared/src/types/message.ts` (authoritative types), `docs/SPEC.md §6` (backend WS spec), [React useEffectEvent (stable 19.2)](https://react.dev/reference/react/useEffectEvent), [React useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore), [React Compiler 1.0](https://react.dev/blog/2025/10/07/react-compiler-1), [MDN WebSocket API](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket), [AbortSignal.any()](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static), [TanStack Query invalidateQueries](https://tanstack.com/query/v5/docs/reference/QueryClient), [tkdodo: Using WebSockets with React Query](https://tkdodo.eu/blog/using-web-sockets-with-react-query).
+---
+
+## 16. React 19.2 `<Activity>` + WebSocket
+
+`<Activity>` es el nuevo primitivo de React 19.2 para UI en background — preserva estado pero pausa effects al ocultarse. Esto impacta directamente a `WebSocketProvider`.
+
+**Comportamiento cuando `WebSocketProvider` está dentro de `<Activity mode="hidden">`:** React pausa los effects del subtree → WS cierra → reconexión + handshake SIWE (~5s) al volver. **Regla:** `WebSocketProvider` DEBE estar en `app/layout.tsx`, fuera de cualquier `<Activity>`. Los componentes de juego con `useWsContext()` dentro de un `<Activity>` sí son seguros — el contexto sigue disponible.
+
+```tsx
+// ✅ Provider fuera de <Activity>
+<WebSocketProvider>
+  <Activity mode={activeTab === "lobby" ? "visible" : "hidden"}><LobbyTab /></Activity>
+  <Activity mode={activeTab === "game" ? "visible" : "hidden"}><GameTab /></Activity>
+</WebSocketProvider>
+
+// ❌ Provider dentro de <Activity> → WS se cierra al ocultar
+<Activity mode={...}><WebSocketProvider>...</WebSocketProvider></Activity>
+```
+
+---
+
+**External:** `@cryptoduels/shared/src/types/message.ts` (authoritative types), `docs/SPEC.md §6` (backend WS spec), [React useEffectEvent (stable 19.2)](https://react.dev/reference/react/useEffectEvent), [React Activity component](https://react.dev/reference/react/Activity), [React useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore), [React Compiler 1.0](https://react.dev/blog/2025/10/07/react-compiler-1), [CVE-2025-55182 React RSC vulnerability](https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components), [MDN WebSocket API](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket), [AbortSignal.any()](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static), [TanStack Query invalidateQueries](https://tanstack.com/query/v5/docs/reference/QueryClient), [tkdodo: Using WebSockets with React Query](https://tkdodo.eu/blog/using-web-sockets-with-react-query).

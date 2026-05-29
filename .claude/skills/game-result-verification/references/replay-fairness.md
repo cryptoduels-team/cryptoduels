@@ -65,8 +65,8 @@ function mapLogToReplay(log: Log): DuelReplay {
 
   return {
     duelId: decoded.args.duelId,
-    gameType: 0, // Must be fetched from DuelCreated event or contract storage
-    players: ["0x0", "0x0"], // Same — join from DuelCreated
+    gameType: decoded.args.gameType,   // emitted by DuelResolved (uint8)
+    players: ["0x0", "0x0"],           // NOT emitted — join from DuelCreated
     seed: decoded.args.seed,
     blockNumber: log.blockNumber!,
     txHash: log.transactionHash!,
@@ -78,7 +78,12 @@ function mapLogToReplay(log: Log): DuelReplay {
 }
 ```
 
-**Note:** `DuelResolved` does not emit `gameType` or `players`. To build a complete replay, correlate with `DuelCreated` events (same `duelId`). In a subgraph, this is handled by entity relationships. For on-demand fetching, query both events.
+> **Tip:** If you already have a `PublicClient`, prefer `getContractEvents` over raw `getLogs` +
+> `decodeEventLog` — it delivers typed `args` with no manual decoding. For receipt logs (e.g.
+> after `waitForTransactionReceipt`), use `parseEventLogs({ abi: vaultAbi, logs: receipt.logs })`
+> to batch-decode all events at once.
+
+**Note:** `DuelResolved` emits `gameType` directly — no need to join with `DuelCreated` for that field. Only `players` (player1/player2 addresses) are absent from `DuelResolved` and must be correlated via `DuelCreated(duelId, player1, player2, ...)`. In a subgraph, this is handled by entity relationships. For on-demand fetching, query both events.
 
 ### Chunked getLogs for Ronin
 
