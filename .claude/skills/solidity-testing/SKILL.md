@@ -41,32 +41,29 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-05-22 — Hardhat 3.5.1 stable, `hardhat-node-test-runner` ^3.0.15, `hardhat-viem` ^3.0.7, rocketh ^0.19.7, viem 2.50.4, fast-check ^4.8.0 (4.7 documentado). **Stack real del proyecto: plugins individuales** (`HardhatViem` + `HardhatNodeTestRunner` + `HardhatDeploy`), no `hardhat-toolbox-viem`.
+> Verificado: 2026-05-29 — Hardhat 3.7.0, `hardhat-node-test-runner` ^3.0.16, `hardhat-viem` ^3.0.8, `hardhat-viem-assertions` 3.0.7 (opt-in), rocketh ^0.19.7, viem 2.51.3, fast-check ^4.8.0. **Stack real del proyecto: plugins individuales** (`HardhatViem` + `HardhatNodeTestRunner` + `HardhatDeploy`), no `hardhat-toolbox-viem`.
 
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.5.1** (stable; `network.connect()` deprecado en 3.5 → usar `network.create()`) |
-| Viem plugin | `@nomicfoundation/hardhat-viem` **^3.0.7** | Plugin individual — CryptoDuels NO usa toolbox |
-| Test runner | `@nomicfoundation/hardhat-node-test-runner` **^3.0.15** | node:test nativo Node, sin deps externas |
+| Framework | Hardhat | **3.7.0** (`network.connect()` deprecado → usar `network.create()`; EIP-712 cheatcodes desde 3.5) |
+| Viem plugin | `@nomicfoundation/hardhat-viem` **^3.0.8** | Plugin individual — CryptoDuels NO usa toolbox |
+| Test runner | `@nomicfoundation/hardhat-node-test-runner` **^3.0.16** | node:test nativo Node, sin deps externas |
 | Deploy | `hardhat-deploy` ^2.0.8 + `rocketh` ^0.19.7 | ESM nativo, fixtures manuales en el proyecto |
-| viem | **2.50.4** | Clientes público + wallet ya en `network.create()` |
-| Assertions viem (opt-in) | `@nomicfoundation/hardhat-viem-assertions` | **No instalado** — accesible via `viem.assertions` si se añade |
+| viem | **2.51.3** | Clientes público + wallet ya en `network.create()` |
+| Assertions viem (opt-in) | `@nomicfoundation/hardhat-viem-assertions` **3.0.7** | **No instalado** — accesible via `viem.assertions` si se añade; v3.0.7 añade type-narrowing ABI para emit/revert |
 | Upgrade Testing | `@openzeppelin/hardhat-upgrades` | Solo tests locales — NO usar para deploy en Ronin |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
-| Gas Reporter | Built-in (HH3 `--gas-stats`) | `--snapshot` / `--snapshot-check` para CI budgets |
-| Property testing | `fast-check` **^4.8.0** | 4.7: `stringMatching` Unicode, `fc.json()` reversible |
+| Gas Reporter | Built-in (HH3 `--gas-stats`) | `--snapshot` / `--snapshot-check` estables desde HH3.5 |
+| Property testing | `fast-check` **^4.8.0** | 4.7: `stringMatching` Unicode, `fc.json()` reversible; 4.8: `fc.noBias()` |
 | Language | TypeScript (strict) | 6.0.3 (pinned en el proyecto) |
 
-> **Stack real del proyecto** (`hardhat.config.ts`): `plugins: [HardhatDeploy, HardhatNodeTestRunner, HardhatViem]`. Sin toolbox. `hardhat-viem-assertions` no está instalado — si se adopta, la API es `viem.assertions` (obtenida del objeto devuelto por `network.create()`), NO una importación directa del paquete.
-> **HH 3.4.5**: bootstrap optimizado (coverage/gas managers lazy-loaded, Ignition diferido). ESM obligatorio en `hardhat.config.ts`.
+> **Stack real del proyecto** (`hardhat.config.ts`): `plugins: [HardhatDeploy, HardhatNodeTestRunner, HardhatViem]`. Sin toolbox. `hardhat-viem-assertions` no está instalado — si se adopta, API en `viem.assertions` (del objeto de `network.create()`); v3.0.7 añade type-narrowing ABI. ESM obligatorio en `hardhat.config.ts`.
 
 ## Test Runner: node:test (HH3)
 
-**CryptoDuels usa `node:test` + `hardhat-viem`** (plugins individuales). Mocha solo si arrastras tests HH2 que no compensa migrar.
-
-> Comparativa completa, config real del proyecto, ejemplos `node:test` + viem assertions y anti-patterns: [references/runner-stack.md](references/runner-stack.md)
+**CryptoDuels usa `node:test` + `hardhat-viem`** (plugins individuales). Mocha solo si arrastras tests HH2 que no compensa migrar. Comparativa completa, config real, ejemplos y anti-patterns: [references/runner-stack.md](references/runner-stack.md)
 
 ## Test File Organization
 
@@ -151,7 +148,7 @@ describe('CryptoDuelsVault', () => {
 
 ## Assertion Patterns (HH3 + node:assert + viem)
 
-**CryptoDuels usa `node:assert/strict`** — NO chai. Los matchers `.to.changeTokenBalance` son HH2/ethers.
+**CryptoDuels usa `node:assert/strict`** — NO chai (`.to.changeTokenBalance` es HH2/ethers).
 
 | Qué testear | Assertion (node:assert) |
 |-------------|------------------------|
@@ -369,11 +366,10 @@ export async function checkInvariant(
 ### Coverage
 
 ```bash
-npx hardhat test --coverage          # HH3 built-in (Solidity + TS tests)
-npx hardhat coverage                  # HH2 plugin solidity-coverage (DEPRECATED HH3)
+npx hardhat test --coverage   # HH3 built-in; HH2 "npx hardhat coverage" DEPRECATED
 ```
 
-**HH3**: `coverage/html/index.html` + `coverage/lcov.info`. Fija `allowUnlimitedContractSize: true` auto. **Target**: > 95% Vault, > 90% Resolver. Caveat: instrumentación cambia gas — ejecutar suite normal por separado. HH2→HH3: eliminar `require("solidity-coverage")` y usar `--coverage` (plugin standalone v0.8.x no soporta HH3).
+**HH3**: output `coverage/html/index.html` + `coverage/lcov.info`. **Target**: > 95% Vault, > 90% Resolver. Caveat: instrumentación cambia gas — ejecutar suite normal por separado. Desde HH3.5: deshabilita el gas cap automáticamente bajo `--coverage`.
 
 ### Gas Reporting
 
@@ -386,7 +382,7 @@ npx hardhat test --snapshot                     # escribe snapshots por función
 npx hardhat test --snapshot-check               # falla CI si gas aumenta
 ```
 
-> **HH2 legacy** (`hardhat-gas-reporter` v2.3+): usa `etherscan` key (reemplaza `L1Etherscan`/`L2Etherscan` deprecated). **NO instalar en proyectos HH3** — usar built-in.
+> **NO instalar `hardhat-gas-reporter`** en proyectos HH3 — usar built-in.
 
 ### Gas Budgets
 
@@ -406,17 +402,22 @@ GitHub Actions: compile → test → coverage → gas report. Workflow: [referen
 
 ## Hardhat 3: Solidity Tests & Fuzz Nativo
 
-HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` prefix. Ejecución: `npx hardhat test solidity`. Config: `fuzz.runs`, `fuzz.seed`, `fuzz.dictionaryWeight` en `hardhat.config.ts`.
+HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` prefix. Ejecución: `npx hardhat test solidity`. Config: `fuzz.runs`, `fuzz.seed`, `fuzz.dictionaryWeight` en `hardhat.config.ts`. Desde HH 3.5, la config también acepta `{ profiles: { default: { fuzz: { ... } } } }` (solo perfil `default` por ahora).
+
+### EIP-712 Cheatcodes (HH3.5+)
+
+Habilitar en `hardhat.config.ts`: `solidity.test.eip712Types.include: ['contracts/**/*.sol']` (requerido). Cheatcodes en `.t.sol`: `eip712HashType(string typeName)` y `eip712HashStruct(string typeName, bytes encodedData)`. Útil para firmas USDC `permit` o meta-transacciones futuras.
 
 > Deep dive: [references/solidity-fuzz-testing.md](references/solidity-fuzz-testing.md) — Solidity test structure, fuzz test examples (CoinFlip, Dice, HigherLower), fuzzer config.
 > **Property-based testing avanzado** (Echidna invariants, Foundry `vm.assume`/`bound`): ver `defi-security/SKILL.md`.
 
 ## fast-check 4.x: Highlights para CryptoDuels
 
-Proyecto usa `^4.8.0`. Novedades clave (changelog oficial más reciente: [4.7.0, abr 2026](https://fast-check.dev/blog/2026/04/18/whats-new-in-fast-check-4-7-0)):
+Proyecto usa `^4.8.0`. Novedades clave:
 
 | Versión | Feature | Relevancia |
 |---------|---------|------------|
+| 4.8 (mayo 2026) | `fc.noBias(arb)` — descarta el sesgo del arbitrary base → generador equiprobable | Útil cuando se quiere cobertura uniforme sin sobre-representar valores límite |
 | 4.7 (abril 2026) | `stringMatching` con Unicode property escapes (`\p{Emoji}`, `\p{ASCII}`) | Tests de input validation en GameResolver |
 | 4.7 | `fc.json()` reversible/shrinkable — acepta JSON externo y lo shrinkea | Replay de payloads de producción en tests |
 | 4.0 (mar 2025) | Breaking: APIs streamlinadas, polyfills eliminados, mejor TypeScript | [Guía migración 3.x→4.x](https://fast-check.dev/docs/migration-guide/from-3.x-to-4.x/) |

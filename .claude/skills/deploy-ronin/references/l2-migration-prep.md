@@ -59,13 +59,15 @@ The VRF coordinator contract addresses may change post-migration:
 
 | Network | Current Address | Post-migration |
 |---------|----------------|----------------|
-| Mainnet | `0x16a62a921e7fec5bf867ff5c805b662db757b778` | TBD — monitor Ronin docs |
-| Saigon | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` | May already be updated |
+| Mainnet | `0x16a62a921e7fec5bf867ff5c805b662db757b778` | ✅ Sin cambios post-hardfork (confirmado mayo 2026) |
+| Saigon | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` | ✅ Sin cambios post-hardfork |
 
-**Action**: VRF coordinator is passed via env var in deploy scripts. If address changes:
-1. Update `.env` with new VRF address
-2. Deploy upgrade that re-initializes VRF coordinator (via `reinitializer`)
-3. Or add `setVrfCoordinator()` admin function in V2 if not already present
+**Confirmado**: las direcciones VRF no cambiaron con el hardfork L2. No se requiere acción. La abstracción vía env var sigue siendo buena práctica para futuros cambios.
+
+**Si en el futuro cambiaran**: VRF coordinator se pasa vía env var en deploy scripts.
+1. Actualizar `.env` con la nueva dirección VRF
+2. Deploy upgrade que re-inicialice el coordinator (vía `reinitializer`)
+3. O añadir `setVrfCoordinator()` admin function en V2 si no existe
 
 ### RPC Endpoints
 
@@ -98,8 +100,8 @@ Endpoints may change post-migration. Current endpoints might redirect or be depr
 
 | # | Acción | Prioridad | Estado |
 |---|--------|-----------|--------|
-| 1 | Confirmar VRF coordinator address mainnet post-hardfork | Crítico | Pendiente verificación |
-| 2 | RPC en `.env` apunta a Dwellir/Alchemy/QuickNode/Chainstack | Crítico | Pendiente (Skynet sunset) |
+| 1 | Confirmar VRF coordinator address mainnet post-hardfork | Crítico | ✅ Confirmado sin cambios (mayo 2026) |
+| 2 | RPC en `.env` apunta a Chainstack/dRPC/Dwellir/Moralis (Skynet SUNSET) | Crítico | Pendiente |
 | 3 | Worker: polling intervals ajustados (~2s bloques post-L2) | Alto | Pendiente |
 | 4 | Frontend: `query.refetchInterval >= 2000ms` | Alto | Pendiente |
 | 5 | Verificar Sourcify funciona post-hardfork en Saigon | Medio | Endpoint sin cambios |

@@ -1,6 +1,6 @@
 # Hardhat 3 Runner Stack — node:test vs Mocha
 
-> Verificado: 2026-05-22 — Hardhat 3.5.1, `@nomicfoundation/hardhat-node-test-runner` ^3.0.15, `@nomicfoundation/hardhat-viem` ^3.0.7, viem 2.50.4. **Stack real CryptoDuels: plugins individuales**, no toolbox.
+> Verificado: 2026-05-29 — Hardhat 3.7.0, `@nomicfoundation/hardhat-node-test-runner` ^3.0.16, `@nomicfoundation/hardhat-viem` ^3.0.8, `hardhat-viem-assertions` 3.0.7, viem 2.51.3. **Stack real CryptoDuels: plugins individuales**, no toolbox.
 
 En HH3 el runner es un plugin más; ya **NO viene Mocha bundled**. Decisión por proyecto.
 
@@ -18,7 +18,7 @@ En HH3 el runner es un plugin más; ya **NO viene Mocha bundled**. Decisión por
 
 ## Stack real de CryptoDuels
 
-**No** se usa `hardhat-toolbox-viem`. Los plugins se declaran individualmente:
+**No** se usa `hardhat-toolbox-viem`. Los plugins se declaran individualmente. Versiones actuales (package.json): `hardhat ^3.7.0`, `hardhat-node-test-runner ^3.0.16`, `hardhat-viem ^3.0.8`, `viem 2.51.3`.
 
 ```typescript
 // contracts/hardhat.config.ts (extracto relevante)
@@ -73,18 +73,35 @@ describe("CryptoDuelsVault", () => {
 
 ### node:test + `@nomicfoundation/hardhat-viem-assertions` (opt-in, no instalado en CryptoDuels)
 
-Si se instala el plugin, la API se obtiene del objeto `viem` devuelto por `network.create()` — **no** se importa directamente del paquete:
+Si se instala el plugin (`3.0.7`), la API se obtiene del objeto `viem` devuelto por `network.create()` — **no** se importa directamente del paquete. v3.0.7: `emit`/`emitWithArgs`/`revertWithCustomError`/`revertWithCustomErrorWithArgs` infieren nombres y tipos desde `contract.abi` con autocompletado TypeScript.
 
 ```typescript
 // CORRECTO: viem.assertions viene de network.create()
 const { viem } = await network.create();
-await viem.assertions.emit(tx, vault, "Deposited", [player1.account.address, amount]);
-await viem.assertions.revertWith(tx, vault, "InsufficientBalance");
-await viem.assertions.emitWithArgs(tx, vault, "DuelCreated", [
-  viem.assertions.anyValue, // duelId
-  player1.account.address,
-  player2.account.address,
-]);
+
+// Evento básico
+await viem.assertions.emit(vault.write.deposit([amount], { account: player1.account }), vault, "Deposited");
+
+// Evento con argumentos (anyValue como wildcard)
+import { anyValue } from "@nomicfoundation/hardhat-toolbox-viem/predicates";
+await viem.assertions.emitWithArgs(
+  vault.write.createDuel([p1, p2, 0, 1], { account: operator.account }),
+  vault, "DuelCreated",
+  [anyValue, p1, p2],  // duelId wildcard
+);
+
+// Custom error básico
+await viem.assertions.revertWithCustomError(
+  vault.write.withdraw([0n], { account: player1.account }),
+  vault, "ZeroAmount"
+);
+
+// Custom error con argumentos + predicado
+await viem.assertions.revertWithCustomErrorWithArgs(
+  vault.write.withdraw([0n], { account: player1.account }),
+  vault, "InsufficientBalance",
+  [(arg: bigint) => arg === 0n],  // predicado funcional
+);
 
 // INCORRECTO: importación directa del paquete (no funciona)
 // import { viemAssertions } from "@nomicfoundation/hardhat-viem-assertions"; ← NO

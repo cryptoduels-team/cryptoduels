@@ -39,7 +39,7 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-05-22** (refresh trimestral `blockchain`).
+> **Verificado: 2026-05-29** (refresh `blockchain` --deep).
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601).
 > **Stack actual**: `hardhat@^3.4.5` + `hardhat-deploy@^2.0.8` + `rocketh@^0.19.7`. Los comandos de deploy y verify usan rocketh v2 como default.
@@ -232,7 +232,7 @@ VRF coordinator addresses (**sin cambios post-hardfork** — confirmado en [docs
 | Ownership | Deployer keeps | Transfer to multisig (Gnosis Safe on Ronin) |
 | Fee addresses | Test addresses | Production addresses — IMMUTABLE, triple-check |
 
-**RPC providers para producción** (Skynet SUNSET — confirmado): Chainstack, dRPC ([docs.roninchain.com/developers/tools/node-providers](https://docs.roninchain.com/developers/tools/node-providers)). Public RPC OK solo para el deploy puntual (no para worker/frontend).
+**RPC providers para producción** (Skynet SUNSET — confirmado): Chainstack, dRPC, Dwellir, Moralis, Alchemy ([docs.roninchain.com/developers/tools/node-providers](https://docs.roninchain.com/developers/tools/node-providers)). Public RPC OK solo para el deploy puntual (no para worker/frontend).
 
 ### Mainnet Allowlist
 
@@ -321,7 +321,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | CREATE2 `0x4e59b...` disponible | Blacklist LEVANTADO en el hardfork — ya usable. Alt: `0x47211409ff98f42834203db289387c71e2275eae` |
 | No `selfdestruct` | Prohibido por Ronin guidelines |
 | No returnbomb | Do not return arbitrary data amounts to callers |
-| Public RPC rate limited | HTTP: 100 req/s, 140k/day. Use Chainstack/dRPC para producción |
+| Public RPC rate limited | HTTP: 100 req/s, 140k/day. Use Chainstack/dRPC/Dwellir/Moralis para producción |
 | Skynet RPC **SUNSET** | Migrar a Chainstack/dRPC — Skynet no disponible |
 | Saigon historical queries | `eth_getLogs` no puede abarcar pre/post block 45,528,550 en una sola llamada |
 | Mainnet historical queries | `eth_getLogs` no puede abarcar pre/post block 55,577,490 (hardfork L2) en una sola llamada |
@@ -353,7 +353,7 @@ Mainnet L2 completado el **12 mayo 2026** (block 55,577,490). **Deep dive → [r
 
 Plan de lanzamiento mainnet con TVL cap progresivo (10k → 50k → ilimitado), activación de tiers escalonada, y registro Trusted Domain System.
 
-**TDS resumen**: submit PR a [axieinfinity/ronin-ecosystem-projects](https://github.com/axieinfinity/ronin-ecosystem-projects). Sin TDS, Ronin Wallet muestra **Unknown badge** (amarillo, disuade usuarios). Con TDS aprobado → **"Mavis' Friends" badge** (verde). Tiempo de aprobación: **1–2 semanas**. Ronin Wallet también usa **Blockaid dApp scanning** — CryptoDuels debe pasar este scan automáticamente.
+**TDS resumen**: submit PR a [ronin-chain/dapp-directory](https://github.com/ronin-chain/dapp-directory) (antiguo `axieinfinity/ronin-ecosystem-projects` — URL vieja inactiva). Sin TDS, Ronin Wallet muestra **Unknown badge** (amarillo, disuade usuarios). Con TDS aprobado → **"Mavis' Friends" badge** (verde). Tiempo de aprobación: **1–2 semanas**. Ronin Wallet también usa **Blockaid dApp scanning** — CryptoDuels debe pasar este scan automáticamente.
 
 > **Carga [references/launch-strategy.md](references/launch-strategy.md) cuando estés en T-2/T-4 semanas pre-launch mainnet.** Para deploys regulares testnet/dev, NO es relevante.
 

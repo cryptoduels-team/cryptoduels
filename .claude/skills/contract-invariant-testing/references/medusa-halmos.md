@@ -3,12 +3,21 @@
 > Companion reference for `contract-invariant-testing` SKILL.md.
 > Load when configuring Medusa (parallel coverage-guided fuzzer) or Halmos (symbolic execution).
 > See SKILL.md §7d for the tool decision matrix.
+> **Medusa v1.2.0** — branch coverage, `startPrank`/`stopPrank`/`getCode` cheatcodes, `PruneFrequency`, external libs.
 
 ---
 
 ## 1. Medusa — Parallel Coverage-Guided Fuzzer (Successor to Echidna)
 
-**Medusa** (Trail of Bits) is the Go-based, parallelized successor to Echidna. As of 2026-03-10 it is the recommended primary fuzzer for new projects: parallel execution + coverage guidance reportedly find bugs **5–7x faster** than Echidna on equivalent hardware. Current stable: **v1.1.1** (fixes OOM during corpus init + race condition on coverage maps). Built on `go-ethereum` v1.15.5.
+**Medusa** (Trail of Bits) is the Go-based, parallelized successor to Echidna. Current stable: **v1.2.0**. Parallel execution + branch coverage-guided mutation find bugs **5–7x faster** than Echidna on equivalent hardware.
+
+**v1.2.0 changelog:**
+- `startPrank`, `stopPrank`, `getCode` cheatcodes nativos — el `useActor` modifier funciona sin adaptaciones
+- **Branch coverage** (reemplaza PC coverage) — mejor exploración de condicionales, marcada mejora de velocidad
+- Revert reports — secuencias que revierten son registradas y visibles en output
+- `PruneFrequency` — poda corpus automáticamente para mantenerlo eficiente
+- Soporte librerías externas — elimina necesidad de `PredeployedContracts`/`--compile-libraries`
+- `go install github.com/crytic/medusa@latest` funciona en todos los SO sin configuración extra
 
 ### 1.1 Why Medusa for CryptoDuels
 
@@ -30,6 +39,7 @@
     "callSequenceLength": 100,              // depth equivalent
     "corpusDirectory": "medusa-corpus",     // persistent coverage replay
     "coverageEnabled": true,
+    "pruneFrequency": 50,                   // v1.2.0+: prune corpus every N sequences (0 = disabled)
     "targetContracts": ["VaultHandler"],
     "targetContractsBalances": ["0x0"],
     "constructorArgs": {},
@@ -82,6 +92,7 @@
 | `filterFunctions: [...]` | `fuzzing.targetContracts: ["..."]` | Medusa filters by contract; use handler pattern instead |
 | (none) | `fuzzing.workers: 8` | Medusa-only — set to CPU core count |
 | (none) | `optimizationTesting` | Medusa-only — finds inputs that maximize a return value |
+| (none) | `fuzzing.pruneFrequency: 50` | v1.2.0+ — prune corpus every N sequences to limit disk/memory |
 
 ### 1.5 Optimization Testing — CryptoDuels Adversarial Discovery
 
@@ -382,8 +393,9 @@ Maintained by `devdacian` / Cyfrin: <https://github.com/devdacian/solidity-fuzzi
 Key 2026 findings:
 
 - **Foundry & Echidna in default config** can break the easier "critical exploit" invariant but miss harder "high/medium" invariants
-- **Medusa v1.1.1** outperforms both via parallel coverage-guidance — had a regression in early 2026 on stateless precision-loss benchmarks (fixed in v1.1.1)
+- **Medusa v1.2.0** (branch coverage) outperforms both via parallel coverage-guidance — branch coverage en v1.2.0 supera a PC coverage de versiones anteriores
 - **Halmos & Certora** are the only tools that reliably prove bug **absence** — they win precision-loss benchmarks
 - **Recommended stack 2026:** Medusa for stateful invariants + Foundry for unit properties + Halmos for stateless precision proofs + Slither for static analysis
+- **Foundry v1.6.0-rc1** añade fuzzing paralelo con workers multi-core — a considerar para CI de alta velocidad
 
 For CryptoDuels: this validates our strategy of Foundry primary (dev loop) + Medusa nightly (audit-grade depth) + Halmos pre-deploy (fee math absence proof).

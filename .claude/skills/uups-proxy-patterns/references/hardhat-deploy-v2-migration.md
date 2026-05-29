@@ -1,6 +1,6 @@
 # hardhat-deploy v2 (rocketh) — UUPS Migration Reference
 
-> **Verified: 2026-05-01** — Background and migration plan for moving from hardhat-deploy v1 → v2 on Hardhat 3. **Read only** when actually planning the v1 → v2 cutover. CryptoDuels MVP stays on v1 (see SKILL.md Section 6).
+> **Actualizado: 2026-05-29** — Referencia histórica de la migración hardhat-deploy v1 → rocketh v2. **Migración completada** — el proyecto usa rocketh v2 (`deployViaProxy`) desde antes de V5 del Vault. Este archivo documenta los deltas v1→v2 como referencia si hay que entender scripts legacy. **No leer** para trabajo nuevo — ver SKILL.md §6 para el patrón vigente.
 
 ---
 
@@ -103,12 +103,7 @@ rocketh deploys can run in browser contexts (in-app deploys via wallet signers).
 - Native HH3 path going forward (v1 may bit-rot)
 - Browser-compatible scripts (irrelevant for CryptoDuels)
 
-**Decision rule**: stay on **v1 for the MVP**. Migrate only when:
-1. HH3 forces a v1 incompatibility (e.g., a v1 detector breaks on a future HH3 minor)
-2. A v2-only feature is genuinely needed (Diamond proxy is the realistic trigger — none currently planned)
-3. There is a quiet sprint to absorb the migration cost AND a Saigon-validated test deploy gate
-
-Do NOT migrate mid-MVP — upgrade pipelines are critical-path infrastructure, and v1 is stable on HH3 today.
+**Estado actual (2026-05-29)**: migración completada. El proyecto usa rocketh v2 en producción desde las primeras versiones del Vault. La sección de "cost vs benefit" se mantiene como referencia histórica de la decisión tomada.
 
 ---
 

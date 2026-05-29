@@ -1,8 +1,8 @@
 # 2025-2026 Security Incidents & Developments — Deep Dive
 
-> **Verificado**: 2026-05-22 — Refresh Q2 2026 (Step Finance $27.3M corregido; Resolv Labs $23M confirmado; THORChain $10M+ exploit sospechado may 2026; Ronin OP Stack completado 12-may-2026).
+> **Verificado**: 2026-05-29 — Patch 1: Ronin OP Stack post-migración risks (L2Beat); Verus-ETH bridge $11M may-18; AI exploit acceleration (a16z, OZ founder warning); OZ ReentrancyGuardTransient import correction.
 
-Reference for `defi-security` skill. Load only when discussing recent hacks, EIP-7702, or Ronin OP Stack security.
+Reference for `defi-security` skill. Load only when discussing recent hacks, EIP-7702, Ronin OP Stack security, or AI-assisted exploit acceleration.
 
 ## 0. Q1+Q2 2026 Megahacks (NEW)
 
@@ -49,6 +49,16 @@ Private key-targeted attack. $23M pérdidas confirmadas. Tercer incidente Q1 con
 LayerZero bridge drained de rsETH. **Mayor exploit del año**. Demuestra que bridges custodiados siguen siendo el #1 vector de pérdidas DeFi.
 
 **Lesson CryptoDuels**: si añadimos cross-chain deposits post-MVP, NO usar bridges custodiados. Evaluar intent-based bridges (Across, deBridge) con extrema cautela — ver sección Intent-Based Attacks abajo.
+
+### Verus-Ethereum Bridge — ~$11M (18 mayo 2026)
+
+**Causa raíz**: Validation flaw — el bridge liberó activos en Ethereum sin confirmar respaldo válido en el lado Verus. Atacante abusó de la falla para drenar ~$11M.
+
+**Lesson CryptoDuels**: refuerza la decisión de single-chain Ronin. Todo bridge cross-chain tiene superficie de fallo en la verificación de mensajes. Post-MVP: si añadimos cross-chain, auditoría específica del bridge es obligatoria, no opcional.
+
+**Source**: [CCN DeFi Hacks 2026](https://www.ccn.com/education/crypto/defi-hacks-exploits-causes-crypto-stolen-2026/)
+
+---
 
 ### THORChain — $10M+ (mayo 2026, sospechado)
 
@@ -240,49 +250,46 @@ function createDuel(...) external onlyRole(OPERATOR_ROLE) { ... }
 
 ---
 
-## 3. Ronin OP Stack Migration (Q1-Q2 2026)
+## 3. Ronin OP Stack — Post-Migration Reality (mayo 2026)
 
-### Overview
+### Estado actual (post 12-may-2026)
 
-Ronin is transitioning from an independent sidechain to a full Ethereum Layer 2 using Optimism's OP Stack. This is termed Ronin's "Homecoming to Ethereum."
+Migración completada. EIP-1153 (TSTORE/TLOAD) activo via Ecotone. Block time ~2s. Sin embargo, L2Beat identifica **5 riesgos residuales** que afectan las asunciones de seguridad de CryptoDuels:
 
-### Timeline
+### Riesgos Residuales Verificados (L2Beat, mayo 2026)
 
-- **Phase 1**: Initial L2 infrastructure setup (Q1 2026)
-- **Phase 2**: Final hardfork to full Ethereum-aligned L2 (Q2 2026)
+| Riesgo | Impacto CryptoDuels |
+|--------|---------------------|
+| **Puente OP Stack canónico vacío** — fondos siguen en Chainlink CCIP TokenPools (abr 2025) + legacy MainchainGateway. Sin plan de migración anunciado. | BAJO directo — nuestro contrato no usa el bridge. Relevante para USDC deposits cross-chain futuro. |
+| **Sin proof system permisionless** — un único proposer puede finalizar estado inválido. | MEDIO — si el proposer es malicioso, un estado corrupto podría afectar lectura on-chain de balances. No afecta código del vault. |
+| **EigenDA DA risk** — sequencer publica datos en EigenDA v2, pero data roots NO se verifican on-chain contra DACert Verifier. | MEDIO — estado del contrato derivable solo si el sequencer es honesto. Afecta disponibilidad de `withdraw()`/`deposit()` bajo ataque de sequencer. |
+| **Upgradeability instantánea sin exit window** — contratos del rollup son actualizables al instante. Los usuarios no tienen ventana para salir antes de un upgrade malicioso. | BAJO en vault USDC (es nuestro contrato, bajo nuestro control), pero afecta confianza L2. |
+| **Sequencer failure → 12h delay** — si el sequencer falla, los usuarios pueden forzar inclusión via L1 pero con hasta 12h de espera. | BAJO — `withdraw()` disponible pero con latencia elevada durante outage. |
 
-### Security Model Changes
+### Security Model Changes (pre vs post)
 
-| Aspect | Before (Sidechain) | After (OP Stack L2) |
-|--------|--------------------|--------------------|
-| **Consensus** | DPoS with Governing Validators | Ethereum L1 security + optimistic rollup |
-| **Finality** | ~3s blocks, immediate | Optimistic finality + 7-day challenge window |
-| **Verification** | Validator set (22 validators) | Permissionless verification (anyone can validate) |
-| **Bridge** | Custom bridge (hacked 2022) | OP Stack native bridge |
-| **MEV** | Limited mempool exposure | Sequencer-managed, potentially more MEV |
-| **Block time** | ~3 seconds | TBD (OP Stack default ~2s) |
+| Aspecto | Antes (sidechain) | Después (OP Stack L2, verificado) |
+|---------|-------------------|------------------------------------|
+| Consenso | DPoS, 22 validadores | Ethereum L1 + optimistic rollup |
+| Finalidad | ~3s, inmediata | Optimistic finality + 7-day challenge window |
+| Bridge | Custom bridge (hackeado 2022) → Chainlink CCIP (abr 2025) | OP Stack bridge desplegado pero vacío |
+| MEV | Mempool limitado | Sequencer-managed |
+| Block time | ~3s | ~2s (OP Stack, Ecotone) |
+| EIP-1153 | No disponible | **Activo** — `ReentrancyGuardTransient` disponible |
 
-### CryptoDuels Impact
+### Action Items Post-Migration (pendientes)
 
-1. **VRF Coordinator**: Address may change post-migration. Verify and update if needed.
-2. **Gas model**: EIP-1559 parameters may change. The 20 gwei floor is a Ronin-specific setting that could change post-OP Stack.
-3. **Block time assumptions**: If block times change, VRF callback timing and duel timeout logic may need adjustment.
-4. **Finality**: With optimistic rollup, "finality" includes a challenge period. Consider whether this affects deposit/withdrawal confirmation logic.
-5. **Contract redeployment**: May need fresh deploys on the new L2. Storage migration plan required.
-6. **Oracle infrastructure**: Compound DAO already moving from Chainlink to API3 on Ronin (Feb 2026). Monitor oracle ecosystem changes.
-
-### Action Items Pre-Migration
-
-- [ ] Monitor official Ronin announcements for migration timeline
-- [ ] Test contracts on OP Stack testnet when available
-- [ ] Verify VRF coordinator address post-migration
-- [ ] Validate gas estimation logic with new OP Stack parameters
-- [ ] Plan contract redeployment or state migration strategy
-- [ ] Update RPC endpoints and WebSocket connections
+- [x] Verificar VRF coordinator address post-hardfork
+- [x] Validar gas model con nuevo OP Stack (EIP-1559 params)
+- [ ] Monitorizar si Sky Mavis anuncia migración de liquidez al bridge canónico
+- [ ] Re-evaluar finality assumptions en lógica de confirmación de depósitos si TVL crece
+- [ ] Comprobar cambios en Chainlink CCIP TokenPools que afecten a USDC disponible
 
 ### Sources
 - [Ronin Blog: Homecoming](https://roninchain.com/blog/posts/ronins-homecoming-to-ethereum)
-- [The Block: Ronin L2 Transition](https://www.theblock.co/post/367152/ethereum-is-back-ronin-chain-to-transition-into-layer-2-citing-network-security-scalability-and-success)
+- [L2Beat: Ronin Network](https://l2beat.com/scaling/projects/ronin-network)
+- [The Block: Ronin L2 Transition](https://www.theblock.co/post/400732/from-hack-to-op-stack-ronin-to-migrate-from-gaming-sidechain-to-ethereum-layer-2-four-years-after-lazarus-attack)
+- [CryptoTimes: Migration Live](https://www.cryptotimes.io/2026/05/13/ronin-comes-full-circle-with-ethereum-layer-2-migration/)
 
 ---
 
@@ -305,9 +312,26 @@ The biggest shift in 2025-2026: smart contract bugs are no longer the #1 vector.
 3. **Key management** (multisig, hardware wallets, operational procedures)
 4. **Dependency management** (pinned versions, SBOM, audit trail)
 
-### AI in Security Tooling
+### AI in Security Tooling — 2026 Threat Escalation
 
-- AI models now flag business logic patterns that rule-based scanners miss
+**Dual-use**: la misma IA que ayuda a los defensores está acelerando los atacantes.
+
+**Datos verificados (a16z + Cecuro + Mandiant, 2026)**:
+- a16z: agentes AI detectan vulnerabilidades en **100% de 20 exploits reales** analizados (sin conocimiento previo de DeFi). Coste: **~$1.22 en tokens** por scan exhaustivo.
+- >50% de exploits de 2025 (ejecutados por humanos) son replicables autónomamente por AI actual.
+- Mandiant M-Trends 2026: **28.3% de CVEs explotados dentro de las 24h** tras disclosure.
+- Google GTIG: detectado primer zero-day creado con AI por actor criminal.
+- OpenZeppelin co-founder (may 2026): "todo DeFi es inseguro" — la asimetría defensores/atacantes favorece a atacantes cuando AI elimina el coste de búsqueda.
+- Cecuro: domain-specific AI agents 2-3x más eficaces que generic code review en detección de vulnerabilidades DeFi.
+
+**Implicación práctica para CryptoDuels**:
+1. Auditoría puntual (snapshot) ya no es suficiente como única defensa
+2. Añadir AI-assisted scanning continuo en CI/CD (Slither + Semgrep + herramientas AI como Mithril Security o Cecuro en CI nightly)
+3. Proyectos pequeños/nuevos son ahora objetivo **prioritario** (más fáciles que blue-chips auditados)
+4. Bug bounty Immunefi es más importante que nunca — whitehats con AI tienen ventaja de detección
+
+**Fuentes**: [a16z research](https://cryptobriefing.com/a16z-ai-agents-defi-security/) · [OZ founder warning](https://www.cryptotimes.io/2026/05/27/all-of-defi-is-unsafe-openzeppelin-founder-sounds-alarm-on-ai-exploits/) · [Security Boulevard: 92% detection](https://securityboulevard.com/2026/03/purpose-built-ai-security-agent-detected-92-of-defi-contracts-vulnerabilities/)
+
 - AI-assisted invariant discovery: automatically identifying protocol rules that must hold
 - On-chain monitoring evolving into active defense (auto-pause within 1-2 blocks of attack)
 - Formal verification (Certora, Halmos) becoming standard pre-audit requirement

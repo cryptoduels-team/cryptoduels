@@ -56,7 +56,23 @@ Slither does NOT catch this. Only `slither-check-upgradeability` + manual review
 cd contracts && slither-check-upgradeability . CryptoDuelsVault
 ```
 
-## 7. OZ v4 vs v5 mixing (real issue)
+## 7. `shadowing-state` on `__gap` between OZ base contracts (OZ v5.x)
+
+**What Slither says:** `OwnableUpgradeable.__gap` shadows `ContextUpgradeable.__gap` — High Impact, High Confidence.
+
+**Why it's false:** OpenZeppelin defines `__gap` in multiple base contracts intentionally as a storage gap reservation pattern. The shadowing is expected and harmless.
+
+**Fix:** `--exclude-dependencies` suprime este finding al excluir el paquete OZ. No añadir inline suppression en código tuyo.
+
+## 8. OZ v5.5.0 — imports desde `contracts-upgradeable` deprecados
+
+**What Slither may flag:** Paths duplicados o resolución ambigua si `Initializable`/`UUPSUpgradeable` se importan desde `@openzeppelin/contracts-upgradeable/proxy/utils/`.
+
+**Why it happens:** Desde OZ v5.5.0, esos contratos ya no se transpilas — el paquete upgradeable solo tiene aliases que redirigen a `@openzeppelin/contracts`. Los aliases funcionan hoy pero serán eliminados en la próxima major (v6).
+
+**Fix:** Migrar imports a `@openzeppelin/contracts/proxy/utils/Initializable.sol` y `UUPSUpgradeable.sol`. Mientras tanto, `--exclude-dependencies` limpia el ruido de análisis.
+
+## 9. OZ v4 vs v5 mixing (real issue)
 
 **WARNING:** If upgrading a proxy originally deployed with OZ v4 to an implementation using OZ v5, the proxy can break completely (all values reset to zero/false). This is due to storage layout changes between OZ v4 and v5. CryptoDuels uses OZ v5 from the start, so this only applies if importing third-party contracts built on v4.
 

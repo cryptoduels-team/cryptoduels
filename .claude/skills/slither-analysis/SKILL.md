@@ -11,7 +11,7 @@ triggers:
   - security scan solidity
   - vulnerability scan contracts
   - slither-mcp
-verified: 2026-05-22
+verified: 2026-05-29
 auto_invoke:
   - "run slither on contracts"
   - "static analysis solidity"
@@ -26,7 +26,7 @@ scope: contracts
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
-> **Status (verified 2026-05-22):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Trail of Bits mantiene Slither y Medusa como herramientas **complementarias** (static analysis + coverage-guided fuzzing), NO sustitutivas. Siguen activas releases regulares. Python 3.10–3.14 soportado. Solidity **0.8.35** (29 abr 2026) está disponible; CryptoDuels permanece en 0.8.28 — reevaluar al hacer el próximo upgrade de proxy.
+> **Status (verified 2026-05-29):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Trail of Bits mantiene Slither y Medusa como herramientas **complementarias** (static analysis + coverage-guided fuzzing), NO sustitutivas. Siguen activas releases regulares. Python 3.10–3.14 soportado. Solidity **0.8.35** (29 abr 2026) es la última estable (introduce builtin ERC-7201 para base slot de namespaces); 0.8.36 está en nightly builds. CryptoDuels permanece en 0.8.28 — reevaluar al hacer el próximo upgrade de proxy. **OZ v5.5.0 (2026):** `Initializable` y `UUPSUpgradeable` ya no se transpilas en el paquete upgradeable — los aliases actuales serán eliminados en la próxima major. Actualizar imports a `@openzeppelin/contracts/proxy/utils/` directamente.
 
 > **0.11.x highlights:** 0.11.0 (feb 2025) añadió 7 detectores oracle (Pyth, Chronicle, Gelato, Chainlink) + 2 printers (`entry-points`, `cheatcode`) + soporte de transient storage y custom errors en `require`. 0.11.4 (ene 2026) añadió `unindexed-event-address`. 0.11.5 (ene 2026) corrige source mapping Unicode y añade call-stack info a `calls-loop`, `costly-loop`, `delegatecall-loop`, `msg-value-loop`. `slither-action` v0.4.2 (ene 2026) es la versión estable del GitHub Action.
 
@@ -95,6 +95,15 @@ cd contracts && slither-check-upgradeability . CryptoDuelsVault --proxy-filename
 
 ```bash
 cd contracts && slither . --exclude-dependencies --filter-paths "node_modules|lib" --json slither-output.json
+
+# Scope reducido (solo tus contratos)
+cd contracts && slither . --exclude-dependencies --include-paths "contracts/" --json slither-output.json
+
+# Auto-fix patches (solo con --json; genera sugerencias de corrección)
+cd contracts && slither . --exclude-dependencies --json slither-output.json --generate-patches
+
+# Forzar un detector concreto aunque --exclude-low esté activo
+cd contracts && slither . --exclude-low --include-detectors costly-loop
 ```
 
 ---
@@ -103,38 +112,36 @@ cd contracts && slither . --exclude-dependencies --filter-paths "node_modules|li
 
 Trail of Bits provides [slither-mcp](https://github.com/trailofbits/slither-mcp), an MCP server that wraps Slither for use with LLMs (Claude Code, Cursor, etc.).
 
-### Why use it
-
-- LLMs get structured contract metadata instead of raw `grep`/`read_file`
-- Caches analysis to `artifacts/project_facts.json` — fast subsequent queries
-- Query inheritance hierarchies, function callers, and detector results programmatically
-- Reduces token usage and improves analysis accuracy
+LLMs reciben metadata estructurada del contrato en lugar de depender de `grep`/`read_file`. Cachea en `artifacts/project_facts.json` — consultas posteriores son instantáneas. Reduce token usage y mejora precisión de análisis.
 
 ### Setup
 
-```json
-// .claude/mcp.json or equivalent MCP config
-{
-  "mcpServers": {
-    "slither": {
-      "command": "uvx",
-      "args": ["slither-mcp", "--project-path", "./contracts"]
-    }
-  }
-}
+```bash
+# Claude Code (recomendado)
+claude mcp add --transport stdio --scope user slither -- uvx --from git+https://github.com/trailofbits/slither-mcp slither-mcp
+
+# Manual (mcp.json / Cursor)
+# { "mcpServers": { "slither": { "command": "uvx", "args": ["slither-mcp", "--project-path", "./contracts"] } } }
 ```
 
-### Key MCP tools exposed
+### Key MCP tools exposed (13 total)
 
 | Tool | What it does |
 |------|-------------|
-| `get_contracts` | List all contracts with metadata (abstract, interface, library flags) |
-| `get_function` | Source code + details of a specific function |
-| `find_implementations` | Locate implementations by function signature |
-| `run_detectors` | Run Slither detectors with severity/impact filtering |
-| `get_inheritance` | Inheritance hierarchy for UUPS chain verification |
+| `list_contracts` | Filtra contratos por tipo (concrete, abstract, interface, library) o patrón de ruta |
+| `get_contract` | Metadata completa: funciones, herencia, flags |
+| `get_contract_source` | Código fuente completo del archivo `.sol` del contrato |
+| `get_function_source` | Código fuente de una función específica con números de línea |
+| `get_inherited_contracts` | Árbol de contratos base (ancestros) |
+| `get_derived_contracts` | Árbol recursivo de contratos que heredan de un contrato |
+| `find_function_implementations` | Localiza implementaciones por firma de función |
+| `get_callers` | Quién llama a una función — trazado de call graph sin `grep` |
+| `get_called_functions` | Qué funciones llama una función (análisis outbound) |
+| `list_detectors` | Metadata de detectores: nombre, descripción, impacto, confianza |
+| `run_detectors` | Resultados cacheados; filtra por nombre, impacto o confianza |
+| *(+2 adicionales)* | Cobertura de state variables y metadata extra — ver repo |
 
-**License note:** slither-mcp is AGPLv3. Trail of Bits offers dual licensing for commercial use. Última actividad en el repo: 19 may 2026 (activamente mantenido).
+**License note:** slither-mcp es AGPLv3. Trail of Bits ofrece dual licensing para uso comercial (apps web/SaaS sin publicar el código fuente). Activamente mantenido (último commit: may 2026).
 
 ---
 
@@ -218,17 +225,7 @@ Slither auto-reads `slither.config.json` from the working directory.
 
 ### Oracle Detectors (0.11.0) — Not Applicable to Current Stack
 
-Added in 0.11.0 for Pyth, Chronicle, Gelato and Chainlink integrations. CryptoDuels uses Ronin VRF — these do not fire. Monitor if a Chainlink or Gelato integration is added later.
-
-| Detector | Severity | Context |
-|----------|----------|---------|
-| `pyth-deprecated-functions` | Medium | Pyth deprecated API usage |
-| `pyth-unchecked-confidence` | Medium | Pyth price confidence not verified |
-| `pyth-unchecked-publishtime` | Medium | Pyth `publishTime` not verified |
-| `chronicle-unchecked-price` | Medium | Chronicle price returned unvalidated |
-| `gelato-unprotected-randomness` | Medium | `_requestRandomness` in unprotected function — monitor if Gelato VRF added |
-| `chainlink-feed-registry` | Low | Registry only available on Ethereum mainnet |
-| `optimism-deprecation` | Info | Deprecated Optimism predeploys — not applicable on Ronin |
+CryptoDuels usa Ronin VRF — los 7 detectores de Pyth, Chronicle, Gelato, Chainlink y Optimism no se activan. Monitorizar si se añade integración externa de oracle. Los detectores son: `pyth-deprecated-functions`, `pyth-unchecked-confidence`, `pyth-unchecked-publishtime`, `chronicle-unchecked-price`, `gelato-unprotected-randomness`, `chainlink-feed-registry`, `optimism-deprecation`.
 
 ---
 
@@ -245,8 +242,11 @@ CryptoDuels uses UUPS proxies with OpenZeppelin v5, which triggers several known
 | `pragma` version warnings | We pin `0.8.28` — Slither sometimes misreads fixed versions | `--exclude pragma` |
 | `naming-convention` on `__gap` | OZ storage gap convention — intentional | `--exclude naming-convention` |
 | `missing-zero-check` on initializer params | `initialize()` pattern differs from constructors | Evaluate case-by-case |
+| `shadowing-state` on `__gap` (OZ v5.x) | `OwnableUpgradeable.__gap` shadows `ContextUpgradeable.__gap` — falso positivo conocido del paquete upgradeable | `--exclude-dependencies` |
 
 **Real risk (not false positive):** UUPS "bricking" — if an upgrade removes `upgradeTo`, proxy becomes permanently immutable. Only `slither-check-upgradeability` + manual review catches this.
+
+**OZ v5.5.0 import change:** `Initializable` y `UUPSUpgradeable` ya no se transpilas. Si importas desde `@openzeppelin/contracts-upgradeable/proxy/utils/`, los aliases actualmente funcionan pero serán eliminados en la próxima major. Migrar a `@openzeppelin/contracts/proxy/utils/`. Slither puede reportar paths duplicados si ambos aliases coexisten en `node_modules` — usar `--exclude-dependencies` resuelve el ruido.
 
 ---
 
@@ -328,6 +328,18 @@ Beyond Slither's built-in detectors, manually verify these CryptoDuels invariant
 - [ ] `_fulfillRandomSeed(bytes32, uint256)` signature matches Ronin VRF interface (internal override)
 - [ ] No hardcoded gas prices — EIP-1559 is active on Ronin
 
+### Versioned Initializers (lección del Ronin Bridge hack — ago 2024)
+
+Patrón de riesgo: un upgrade define `initializeV3` e `initializeV4` pero solo llama a `initializeV4`. El estado crítico de `initializeV3` queda a cero. **Coste real: $12M en el bridge de Ronin (ago 2024).**
+
+```bash
+cd contracts && slither-check-upgradeability . CryptoDuelsVault --new-contract-name CryptoDuelsVaultV2
+```
+
+Detecta: `became-constant`, `function-id-collision`, `order-vars-contracts`, `variables-initialized`, `check-initialization`. Ver detalles completos → `references/upgrade-security.md`.
+
+**Regla**: si defines `initializeVN()`, verifica manualmente que es llamada en el script de deploy. Slither detecta que existe pero no que sea llamada en el tx de upgrade.
+
 ---
 
 ## Anti-Patterns
@@ -380,25 +392,20 @@ See `references/custom-detectors.md` for the full Python skeleton (MissingInDuel
 
 **Note:** SARIF upload requires the repository to be public or have GitHub Advanced Security enabled.
 
-### Pin Slither version (recommended)
+### Opciones adicionales de slither-action
 
 ```yaml
+# Pin de versión + plugins externos (v0.4.2+)
 - uses: crytic/slither-action@v0.4.2
   with:
-    slither-version: "0.11.5"  # Pin for reproducibility
+    target: contracts/
+    slither-version: "0.11.5"           # pin para reproducibilidad
+    slither-args: --exclude-dependencies --json slither-output.json
+    fail-on: high
+    slither-plugins: .github/slither-plugins.txt  # requirements file con plugins
 ```
 
-### Dependabot for action updates
-
-```yaml
-# .github/dependabot.yml
-version: 2
-updates:
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "daily"
-```
+Añade `github-actions` a Dependabot para recibir updates de la action automáticamente.
 
 ---
 

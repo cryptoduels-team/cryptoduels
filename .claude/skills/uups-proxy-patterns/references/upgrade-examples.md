@@ -2,6 +2,8 @@
 
 Full working code for Vault V1, V2, deploy scripts, and upgrade tests.
 
+> **Estado 2026-05-29**: Los contratos (secciones 1–2) son ejemplos pedagógicos del patrón V1→V2. El Vault real está en V5 (`reinitializeV5`, 18 slots usados). **Los scripts de deploy (secciones 3–4) usan la API de hardhat-deploy v1** — el proyecto migró a rocketh v2 (`deployViaProxy`). Para la API vigente ver SKILL.md §6 y `contracts/deploy/002_deploy_vault.ts`. Estas secciones se mantienen para entender la mecánica del patrón, no para copiar-pegar.
+
 ---
 
 ## 1. Vault.sol (V1) — Full UUPS Pattern
