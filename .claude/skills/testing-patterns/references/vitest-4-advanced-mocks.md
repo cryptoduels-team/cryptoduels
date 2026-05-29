@@ -93,9 +93,73 @@ test.concurrent('reads block number', async ({ client, expect }) => {
 })
 ```
 
+## 5. `aroundEach` / `aroundAll` — contexto por test y por suite (v4.1)
+
+Nuevos hooks que envuelven la ejecución en lugar de ejecutar setup/teardown separados. Ideales para **DB transactions auto-rollback** y **tracing spans**.
+
+### `aroundEach` — transacción por test
+
+```typescript
+import { aroundEach, test } from 'vitest'
+
+// Cada test se ejecuta dentro de una transacción — si el test pasa o falla,
+// la transacción se revierte automáticamente. No contamina el estado de BD.
+aroundEach(async (runTest) => {
+  await db.transaction(runTest)
+})
+
+test('inserta usuario sin persistir', async () => {
+  await db.insert({ name: 'Alice' })
+  // El insert se revierte al salir del bloque aroundEach
+})
+```
+
+> **Comparación con `beforeEach`/`afterEach`**: la ventaja es que el rollback está garantizado incluso si el test lanza una excepción — no depende de que `afterEach` se ejecute.
+
+### `aroundAll` — contexto para toda la suite (tracing, AsyncLocalStorage)
+
+```typescript
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { aroundAll, describe, test } from 'vitest'
+
+const traceStore = new AsyncLocalStorage<{ spanId: string }>()
+
+aroundAll(async (runSuite) => {
+  await traceStore.run({ spanId: 'test-suite-root' }, runSuite)
+})
+
+test('accede al span del store', () => {
+  expect(traceStore.getStore()?.spanId).toBe('test-suite-root')
+})
+```
+
+### Orden de ejecución
+
+```
+aroundAll.before
+  beforeAll
+  aroundEach.before → beforeEach → test → afterEach → aroundEach.after  (× N tests)
+  afterAll
+aroundAll.after
+```
+
+### Reglas clave
+
+| Regla | Detalle |
+|-------|---------|
+| Obligatorio llamar `runTest()` / `runSuite()` | Si no se llama, el hook falla y los tests se omiten |
+| Timeout independiente | Se aplica por separado a setup (antes de run) y teardown (después) |
+| `aroundEach` + fixtures | Los fixtures de `test.extend` se instancian ANTES del hook — pueden pasarse a `aroundEach` vía contexto |
+| Hooks suite-level (`aroundAll`, `beforeAll`) | Solo acceden a fixtures de scope `file` o `worker`. Test-scoped fixtures no disponibles aquí |
+| Multiple hooks | Se anidan: el primero declarado queda más al exterior |
+
+> **CryptoDuels**: usar `aroundEach` con `db.transaction(runTest)` en tests de integración del worker que toquen Redis o estado persistido. Garantiza aislamiento sin `beforeEach` + `afterEach` acoplados.
+
 ## Resources
 
 - [Vitest Mocking Modules](https://vitest.dev/guide/mocking/modules) — `vi.hoisted`, `importOriginal`
 - [Vitest Parallelism Guide](https://vitest.dev/guide/parallelism) — `test.concurrent` constraints
 - [Vitest Test Context](https://vitest.dev/guide/test-context) — `expect` en concurrent, `onTestFinished`
+- [Vitest Hooks API](https://vitest.dev/api/hooks) — `aroundEach`, `aroundAll`, lifecycle completo
+- [Vitest Lifecycle Guide](https://vitest.dev/guide/lifecycle) — orden de ejecución detallado
 - [Mergify: Flaky tests in Vitest](https://mergify.com/learn/flaky-tests/vitest) — patrones de flakiness

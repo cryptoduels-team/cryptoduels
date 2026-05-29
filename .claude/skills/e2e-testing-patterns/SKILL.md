@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test ^1.60.0`. Verificado contra playwright.dev: 2026-05-22. Features confirmadas a continuación con el changelog en que se introdujeron. **v1.49**: `tracing.startHar()`/`stopHar()` HAR como tracing API con `await using`; `locator.drop()` drag-and-drop externo; ARIA `boxes` option. **v1.59** (confirmado playwright.dev): `page.screencast` (overlays + video receipts), `browser.bind()` (multi-cliente CDP), `--debug=cli`, `init-agents` (planner/generator/healer), `browserContext.setStorageState()`. `test.abort()` disponible desde fixture/hook/route. `trace: 'on-all-retries'` modo válido. Dirección 2026: agentic workflows + AI failure classification.
+> Proyecto usa `@playwright/test ^1.60.0`. Verificado contra playwright.dev: 2026-05-29. Features confirmadas a continuación con el changelog en que se introdujeron. **v1.51**: `page.screencast` (API base de video), `TestStepInfo` (attachments + skip en steps), `contrast` en `emulateMedia`, `indexedDB` en `storageState()`. **v1.52**: `testConfig.failOnFlakyTests` — falla en flaky (CI), `toContainClass()`, `testProject.workers`, glob `?`/`[]` ELIMINADO de `page.route()` (breaking). **v1.53**: `locator.describe()` (trace viewer label), `test.abort()` desde fixture/hook/route, `testInfo.snapshotPath({ kind })`, CLI trace `npx playwright trace actions/action/snapshot`. **v1.59**: overlays en `page.screencast`, `browser.bind()` (multi-cliente CDP), `--debug=cli`, `init-agents`. **v1.60**: `tracing.startHar()`/`stopHar()` HAR tracing API con `await using`; `locator.drop()` drag-and-drop externo; ARIA `boxes` option; `test.abort()` consolidado. `trace: 'on-all-retries'` válido. Dirección 2026: agentic debugging + AI failure classification.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 
@@ -71,6 +71,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
+  failOnFlakyTests: !!process.env.CI,   // v1.52 — falla si detecta flaky en CI
   use: {
     baseURL: process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
     trace: 'on-first-retry',
@@ -131,7 +132,7 @@ export class WalletPage {
 
 ## Fixtures
 
-Extend `test` to share setup/teardown. See `twoPlayers` fixture in the Duel Lifecycle section below.
+Extend `test` to share setup/teardown. See `twoPlayers` fixture en la sección Duel Lifecycle. Desde **v1.51**, los steps reciben un `TestStepInfo` que permite añadir attachments o saltar el step condicionalmente:
 
 ```typescript
 // tests/e2e/fixtures.ts — basic authenticated fixture
@@ -144,6 +145,13 @@ export const test = base.extend<{ authenticatedPage: Page }>({
   },
 });
 export { expect } from '@playwright/test';
+
+// v1.51 — TestStepInfo: skip step o añadir attachment desde el step
+await test.step('Verificar balance', async (stepInfo) => {
+  if (process.env.SKIP_BALANCE_CHECK) { await stepInfo.skip(); return; }
+  await stepInfo.attach('balance-screenshot', { body: await page.screenshot(), contentType: 'image/png' });
+  await playerA.wallet.expectBalance('10.00');
+});
 ```
 
 ## Waiting Strategies
@@ -193,6 +201,9 @@ await expect(page).toHaveScreenshot('dashboard.png', { fullPage: true, maxDiffPi
 import AxeBuilder from '@axe-core/playwright';
 const results = await new AxeBuilder({ page }).analyze();
 expect(results.violations).toEqual([]);
+
+// v1.51 — emular prefers-contrast (nuevo junto a reducedMotion)
+await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce', contrast: 'more' });
 ```
 
 ## Test Organization with test.step
@@ -248,16 +259,20 @@ import { assertVaultInvariant, getFeeReceivers, getVaultBalance, publicClient } 
 - Tests independientes: no shared state; cada fixture crea y destruye sus propios datos
 - Sin `waitForTimeout()` fijo: usar `expect()` con timeout o `waitForResponse`
 - `test.step()` en flujos multi-paso: mejor output en HTML report y mejor localización de fallos
-- `page.route()` para APIs externas y RPC on-chain — **siempre fallback `route.continue()`**
-- CI: `retries: 2`, `test.slow()` en lifecycle tests (30-60s legítimos), `forbidOnly: true`
+- `locator.describe('label')` — añade contexto visible en trace viewer cuando el locator no es auto-descriptivo (v1.53)
+- `test.abort(msg)` — aborta el test desde fixture/hook/route (fallo limpio, no error de timeout) (v1.53)
+- `page.route()` para APIs externas y RPC on-chain — **siempre fallback `route.continue()`**; glob sin `?`/`[]` desde v1.52
+- CI: `retries: 2`, `failOnFlakyTests: true`, `test.slow()` en lifecycle tests (30-60s legítimos), `forbidOnly: true`
 - Chain fixtures: `chain-helpers.ts` solo lee, `chain-actions.ts` escribe — no mezclar
 
 ## Notas de versión clave
 
-- **v1.49**: `tracing.startHar()`/`await using`, `locator.drop()`, ARIA `boxes` option, `toMatchAriaSnapshot()` en `Page`
-- **v1.54**: `page.route()` glob no soporta `?`/`[]` — **usar regex siempre**: `page.route(/\/api\/duels/, handler)`
+- **v1.51**: `page.screencast` API base, `TestStepInfo` (step attachments + skip en steps), `contrast` en `page.emulateMedia()`, `indexedDB` en `browserContext.storageState()`
+- **v1.52**: `testConfig.failOnFlakyTests` — falla CI si detecta flaky; `toContainClass()`; glob `?`/`[]` ELIMINADO de `page.route()` — **usar regex siempre**: `page.route(/\/api\/duels/, handler)`
+- **v1.53**: `locator.describe('label')` — etiqueta visible en trace viewer/reports; `test.abort(msg)` desde fixture, hook o route; `testInfo.snapshotPath({ kind: 'screenshot'|'aria' })`; CLI `npx playwright trace actions/action/snapshot` para análisis sin GUI; `Copy prompt` button en HTML report/trace para LLM fix
 - **v1.57**: `page.accessibility` ELIMINADO — usar `@axe-core/playwright`
-- **v1.59**: `page.screencast`, `browser.bind()`, `--debug=cli`, `init-agents`, `browserContext.setStorageState()`. Pinear **1.59.1+** en Windows (1.59.0 tiene regresión en codegen/--ui)
+- **v1.59**: overlays en `page.screencast`, `browser.bind()`, `--debug=cli`, `init-agents`. Pinear **1.59.1+** en Windows (1.59.0 regresión en codegen/--ui)
+- **v1.60**: `tracing.startHar()`/`stopHar()` con `await using`, `locator.drop()` drag-and-drop externo, ARIA `boxes` option, `expect(page).toMatchAriaSnapshot()` en `Page` directamente
 - `trace: 'on-all-retries'` válido (ver anti-flaky patterns)
 
 ## Full Duel Lifecycle E2E Test

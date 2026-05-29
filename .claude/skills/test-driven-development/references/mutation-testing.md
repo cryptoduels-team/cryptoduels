@@ -1,6 +1,6 @@
 # Mutation Testing con Stryker
 
-> Verificado: 2026-05-22 (Stryker 9.6.1 — 2026-04-10, latest; sin releases nuevas desde entonces)
+> Verificado: 2026-05-29 (Stryker 9.6.1 — 2026-04-10, sigue siendo latest; sin releases nuevas)
 > Stack CryptoDuels: Vitest 4.1+ (worker + frontend), Hardhat 3 + node:test (contratos)
 
 ## Overview

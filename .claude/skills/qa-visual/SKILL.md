@@ -1,7 +1,7 @@
 ---
 name: qa-visual
-description: Visual QA testing — agent-browser smoke checks + agent-browser diff visual regression for critical UI paths
-version: 3.0.0
+description: Visual QA testing — agent-browser smoke checks + agent-browser diff visual regression for critical UI paths + Vitest browser component baselines
+version: 3.1.0
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -25,11 +25,13 @@ cross-references:
   - agent-browser
   - agent-browser-verify
   - playwright-best-practices
+  - vitest-worker-testing
 ---
 
-> Verificado: 2026-05-22. agent-browser 0.26.0+ (pnpm global). CDP 9222 — NUNCA Playwright ni ventanas nuevas.
+> Verificado: 2026-05-29. agent-browser 0.26.0+ (pnpm global). CDP 9222 — NUNCA Playwright ni ventanas nuevas.
 > `agent-browser diff` (v0.26+): pixel diff nativo, diff entre URLs, umbral configurable (-t 0–1).
-> AI visual testing 2026: Applitools (IA perceptual), SSIM/pixelmatch (libre). agent-browser usa pixelmatch internamente.
+> AI visual testing 2026: Applitools Eyes 10.22 (IA perceptual; Storybook addon + Figma plugin, enero 2026), SSIM/pixelmatch (libre), Argos CI (open-source, PR-nativo). agent-browser usa pixelmatch internamente.
+> Vitest 4.0+ Browser Mode estable: `toMatchScreenshot()` para baselines de componentes (en-stack, NO adoptado aún en CryptoDuels).
 > WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automáticamente, 0 falsos positivos.
 > Chrome CDP `Page.captureScreenshot` con `captureBeyondViewport` — no hardcodear a `true` (gotcha 2026-01).
 
@@ -283,6 +285,72 @@ Baselines live in `tests/visual/baselines/` and are committed to git. **Generate
 ### 2026 landscape — AI perceptual diffing
 
 Pixel diff tools (agent-browser, pixelmatch) generate false positives from font anti-aliasing and GPU rendering. AI/perceptual approaches (Applitools Visual AI, SSIM, Drizz Vision AI) understand semantic regions and ignore rendering noise. For CryptoDuels at current scale, `agent-browser diff` with a calibrated threshold is sufficient. Upgrade to Applitools if false-positive rate makes PRs untrustworthy.
+
+| Tool | Approach | Antialiasing | Storybook | Cost | Fit CryptoDuels |
+|------|----------|-------------|-----------|------|----------------|
+| agent-browser diff | pixelmatch | threshold `-t` | No | Free | Primary (Track B) |
+| Vitest `toMatchScreenshot` | pixelmatch | `allowedMismatchedPixelRatio` | No | Free | In-stack option (Track C) |
+| Argos CI | pixelmatch + cloud UI | Medium | Sí | Freemium | PR diff UI si se adopta CI |
+| Chromatic | pixel-perfect cloud | Anti-flakiness AI | Sí | Pago | Exceso para escala actual |
+| Applitools Eyes 10.22 | Visual AI (IA perceptual) | Automático | Addon v1.2026 | Pago (~$699/mes) | Upgrade si tasa falsos positivos > 5% |
+
+---
+
+## Track C: Vitest Browser Mode — Component Baselines (opción en-stack)
+
+> **Estado**: NO adoptado aún en CryptoDuels. Requiere instalar `@vitest/browser-playwright`. Presentado como opción complementaria in-stack para baselines de componentes shadcn/ui.
+
+### Cuándo añadir Track C
+
+- Los componentes personalizados (Sileo toast, Tanto Widget modal, Tier badge) derivan visualmente sin que Track B lo detecte a nivel de página.
+- Se quiere baseline a nivel de componente antes de integrar en páginas completas.
+- Track B genera demasiado ruido por contenido dinámico del lobby.
+
+### Setup (cuando se decida adoptar)
+
+```bash
+pnpm add -D @vitest/browser @vitest/browser-playwright
+```
+
+```ts
+// vitest.config.ts (sección browser)
+browser: {
+  enabled: true,
+  provider: 'playwright',
+  name: 'chromium',
+  expect: {
+    toMatchScreenshot: {
+      comparatorName: 'pixelmatch',
+      comparatorOptions: {
+        threshold: 0.2,           // diferencia de color 0–1
+        allowedMismatchedPixelRatio: 0.01, // 1% píxeles distintos OK
+      },
+    },
+  },
+},
+```
+
+### Uso
+
+```ts
+import { expect, test } from 'vitest'
+import { render } from '@vitest/browser/context'
+import { TierBadge } from '@/duel/tier/tier-badge'
+
+test('TierBadge Gold visual baseline', async () => {
+  const { getByTestId } = render(<TierBadge tier="gold" />)
+  await expect.element(getByTestId('tier-badge')).toMatchScreenshot('tier-badge-gold')
+})
+```
+
+- Primera ejecución: genera PNG de referencia junto al test (commitearlo).
+- Ejecuciones siguientes: compara contra referencia; falla si diff > threshold.
+- Actualizar baselines: `vitest --update-snapshots` (solo cuando el cambio sea intencional).
+- Los PNGs incluyen plataforma en el nombre (`tier-badge-gold-chromium-linux.png`) — generar en CI/Docker, no en Windows local.
+
+### Regla de complementariedad
+
+Track C es para componentes aislados. Track B sigue siendo obligatorio para flujos completos (landing, lobby, duel, wallet). No son excluyentes.
 
 ---
 

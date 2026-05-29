@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22 (TDD principles evergreen — fast-check 4.7.0 última versión documentada, Stryker 9.6.1 latest, @fast-check/vitest 0.4.1, hallazgos AI-TDD 2026 Q2)
+> Verificado: 2026-05-29 (TDD principles evergreen — fast-check 4.8.0 en npm sin blog oficial, última con release notes: 4.7.0; Stryker 9.6.1 latest, @fast-check/vitest 0.4.1, Vitest 4.1.x stable)
 
 # Test-Driven Development (TDD)
 
@@ -24,7 +24,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Each RED test is minimal and tests ONE behavior. Test name describes the behavior in plain language (`'retries failed operations 3 times'`, NOT `'test retry'`). Test real behavior + state transitions, NEVER implementation trivia.
 - Bug fixes ALWAYS start with a failing regression test that reproduces the exact bug. If you can't reproduce it as a test, you haven't understood the bug.
 - Use real implementations of internal collaborators in tests. Mock ONLY external boundaries (RPC, DB, WS connections, on-chain contracts). Heavy mocking signals broken design — refactor instead.
-- Property-based testing (REQUIRED for pure functions with large input space): `fast-check 4.7.0` + `@fast-check/vitest 0.4.1`. Use for fee math, USDC BigInt conversions, mulberry32 determinism, paddle physics invariants. Cover the input space, not just happy-path examples.
+- Property-based testing (REQUIRED for pure functions with large input space): `fast-check 4.8.0` + `@fast-check/vitest 0.4.1`. Use for fee math, USDC BigInt conversions, mulberry32 determinism, paddle physics invariants. Cover the input space, not just happy-path examples.
 - Mutation testing (smart-contract critical paths): `Stryker 9.6.1` for TypeScript, Foundry `forge invariant` for Solidity. Score ≥80% on contract paths that move funds.
 - AI-assisted TDD: when delegating a feature to a sub-agent, the sub-agent receives the failing tests as the spec. NEVER let the sub-agent write tests AND implementation in one shot — that's a recipe for tautological tests that pass without testing anything. Read `references/ai-assisted-tdd.md` BEFORE delegating.
 - Exception triage: throwaway prototypes, generated code (validate post-hoc), config files. Thinking "skip TDD just this once" on production code is rationalization — stop.
@@ -312,7 +312,7 @@ GREEN+: Property test — confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-**Stack actual**: `fast-check` **4.7.0** (2026-04-18, última con release notes) + `@fast-check/vitest` **0.4.1**. Note: v4 cambió defaults — dates incluyen invalid, objects pueden no tener prototype. `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)`.
+**Stack actual**: `fast-check` **4.8.0** (2026-05-11, en npm; sin blog oficial — última con release notes: 4.7.0) + `@fast-check/vitest` **0.4.1**. Note: v4 cambió defaults — dates incluyen invalid, objects pueden no tener prototype. `Arbitrary.prototype.noBias` removed en v4.0 → usar `fc.noBias(arb)` (disponible desde 3.20.0).
 
 **Arbitraries CryptoDuels más usados**:
 ```typescript

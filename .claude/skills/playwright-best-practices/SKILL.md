@@ -1,10 +1,10 @@
 ---
 name: playwright-best-practices
-description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Jerarquia agent-browser CDP (QA visual) > Playwright MCP (IA estructurada) > Playwright directo (CI). POM, flaky tests, accesibilidad, Synpress. v1.60: tracing.startHar, test.abort, ARIA boxes, locator.describe. v1.59: Screencast API, browser.bind, await using."
+description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Jerarquia agent-browser CDP (QA visual) > Playwright MCP (IA estructurada) > Playwright directo (CI). POM, flaky tests, accesibilidad, Synpress. v1.61: page.consoleMessages, page.requests, --test-list, mergeFiles reporter. v1.60: tracing.startHar, test.abort, ARIA boxes, locator.describe."
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
-  version: "2.3"
+  version: "2.4"
   stack: "Next.js 16.2, React 19, pnpm, Vitest (unit), Playwright (E2E)"
   related_skills:
     - e2e-testing-patterns
@@ -17,7 +17,7 @@ auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI, Playwright MCP"
 ---
 
-> Verificado: 2026-05-22. Última estable: **v1.60.0** (2026-05-11). Pin `1.60.0` (sin caret). Windows: mínimo `1.59.1` — v1.59.0 tiene regression en CI. **v1.60**: `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes` para IA, `locator.describe()`, `testInfoError.errorContext`, `updateSnapshots: 'changed'`. **v1.59** (Apr 2026): Screencast API, `browser.bind()`, `--debug=cli`, `await using`, `browserContext.setStorageState()`. **v1.58**: `failOnFlakyTests`, `toContainClass`. **v1.57**: Chrome for Testing, removidos `_react`/`_vue`/`:light`. **v1.56**: Test Agents (planner/generator/healer). **Deprecados**: `page.type()` → `locator.fill()`. **Decisión director**: agent-browser CDP 9222 DEFAULT para QA visual; Playwright MCP para navegación IA estructurada; Playwright directo SOLO CI/CD reproducible.
+> Verificado: 2026-05-29. Última estable: **v1.61.0**. Pin `1.61.0` (sin caret). Windows: mínimo `1.59.1` — v1.59.0 tiene regression en CI. **v1.61** (May 2026): `page.consoleMessages()`, `page.pageErrors()`, `page.requests()`, `--test-list`/`--test-list-invert`, HTML reporter `mergeFiles`, macOS 13 WebKit eliminado. **v1.60** (May 2026): `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes` para IA, `locator.describe()`, `testInfoError.errorContext`, `updateSnapshots: 'changed'`. **v1.59** (Apr 2026): Screencast API, `browser.bind()`, `--debug=cli`, `await using`, `browserContext.setStorageState()`. **v1.58**: `failOnFlakyTests`, `toContainClass`. **v1.57**: Chrome for Testing, removidos `_react`/`_vue`/`:light`. **Deprecados**: `page.type()` → `locator.fill()`. **Decisión director**: agent-browser CDP 9222 DEFAULT para QA visual; Playwright MCP para navegación IA estructurada; Playwright directo SOLO CI/CD reproducible.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -303,16 +303,17 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
 
 ---
 
-## Playwright 1.59+ / Synpress / Auth / a11y — ver referencia
+## Playwright 1.61 / Synpress / Auth / a11y — ver referencia
 
-Para evitar inflar este SKILL.md, las novedades v1.59 (Apr 2026), Synpress, best practices de `storageState` (incluyendo `indexedDB: true` para SIWE), y patrones de accesibilidad axe-core viven en:
+Para evitar inflar este SKILL.md, las novedades v1.61 (May 2026), v1.60, v1.59, Synpress, best practices de `storageState` (incluyendo `indexedDB: true` para SIWE), y patrones de accesibilidad axe-core viven en:
 
 **[advanced/playwright-recent-features.md](advanced/playwright-recent-features.md)** — Lectura obligatoria si vas a:
 
-- Pinear version (v1.60.0 recomendado; Windows mínimo 1.59.1)
+- Pinear versión (`1.61.0` recomendado; Windows mínimo `1.59.1`)
+- Usar `page.consoleMessages()`, `page.pageErrors()`, `page.requests()`, `--test-list` (v1.61)
 - Usar `tracing.startHar()`, `test.abort()`, ARIA `boxes`, `locator.describe()` (v1.60)
 - Usar Screencast API, `browser.bind()`, `--debug=cli`, `await using` (v1.59)
-- Setup `storageState` para SIWE con tanto-widget (atencion: `indexedDB: true`)
+- Setup `storageState` para SIWE con tanto-widget (atención: `indexedDB: true`)
 - Integrar Synpress para tests con MetaMask real (suite de release)
 - Activar `@axe-core/playwright` en CI para WCAG 2.2 AA
 - Configurar Playwright MCP como alternativa a agent-browser para flujos IA

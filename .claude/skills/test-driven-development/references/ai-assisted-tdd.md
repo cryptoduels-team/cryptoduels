@@ -1,6 +1,6 @@
 # AI-Assisted TDD (Vibe Coding Guardrails)
 
-> Verificado: 2026-05-22
+> Verificado: 2026-05-29
 > Crítico para CryptoDuels: 100% del código es AI-driven (vibe coding). TDD es el guardrail principal contra hallucinations.
 
 ## Por qué importa en CryptoDuels
