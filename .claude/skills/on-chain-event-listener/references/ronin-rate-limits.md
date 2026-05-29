@@ -1,20 +1,24 @@
 # Ronin RPC Rate Limits y Estrategia de Throttling
 
-> Verificado: 2026-05-22 (hardfork L2 completado 2026-05-12, bloque 55.577.490). Sky Mavis Skynet SUNSET completado.
-> Fuente: docs.roninchain.com/developers/tools/node-providers, docs.chainstack.com/reference/ronin-getlogs, crypto.news/ronin-l2-hard-fork-completes.
+> Verificado: 2026-05-29 (hardfork L2 completado 2026-05-12, bloque 55.577.490). Sky Mavis Skynet SUNSET completado.
+> Fuente: docs.roninchain.com/developers/tools/node-providers, docs.chainstack.com/reference/ronin-getlogs, crypto.news/ronin-l2-hard-fork-completes, conduit.xyz/blog/how-to-interact-with-ronin-mainnet-using-conduit-rpc, tatum.io/chain/ronin, dwellir.com/blog/top-ronin-rpc-providers-2026.
 
 ## Proveedores Recomendados — Post-L2 (2026)
 
 | Proveedor | WS | Ronin L2 | Saigon | Modelo precio | Notas |
 |-----------|-----|----------|--------|---------------|-------|
-| **Chainstack** | ✅ | ✅ | ✅ | 1 RU/call (flat) | Free tier 3M req; archive desde plan paid. Mejor predicibilidad. |
+| **Conduit** | ✅ | ✅ | ✅ | API key; pricing variable | **Proveedor preferido oficial de Ronin** (infraestructura core). Endpoint: `rpc-ronin-mainnet-<id>.t.conduit.xyz`. Auth vía API key. 20% descuento primer año. Flexible multi-chain. |
+| **Chainstack** | ✅ | ✅ | ✅ | 1 RU/call (flat) | Free tier 3M req; archive desde plan paid. Mejor predicibilidad de coste. |
 | **Alchemy** | ✅ Smart WS | ✅ | ✅ | CU-based (60 CU / getLogs) | Free tier 300M CU; mejor DX y Smart WebSockets. |
-| **Dwellir** | ✅ | ✅ | ✅ | 1 crédito/respuesta | Distributed global; determinismo de coste por método. |
+| **Dwellir** | ✅ | ✅ | ✅ | 1 crédito/respuesta | 100K req/día gratis. Distributed global; determinismo de coste por método. |
 | **dRPC** | ✅ (~2s latencia) | ✅ | ✅ | $6/1M flat, 20 CU/método | Multi-region 5000 RPS. WS ~2s `eth_subscribe` latency — no usar como WS primario; idóneo como fallback HTTP. |
 | **QuickNode** | ✅ | ✅ | ✅ | CU-based (variable) | WS subscriptions premium en paid tiers. |
+| **Tatum** | ✅ (Business) | ✅ | ✅ | Free tier + Business | WS **solo en plan Business** (no en free). Free tier útil solo para dev/testing. 200+ RPS en Business. Endpoint: `ronin-mainnet.gateway.tatum.io`. |
 | ~~Sky Mavis Skynet~~ | ❌ | ❌ | ❌ | DEPRECATED | Sunset confirmado. Migrar ASAP. |
 
 **Nota dRPC WS**: la latencia ~2s en `eth_subscribe` hace que dRPC sea subóptimo para el canal WS primario de tiempo real. Usar como proveedor HTTP fallback, o cuando Alchemy/Chainstack WS no estén disponibles.
+
+**Nota Tatum WS**: WebSocket disponible solo en plan Business. No usar free tier para event listener en producción.
 
 ## Límites Ronin Public RPC (sin proveedor)
 

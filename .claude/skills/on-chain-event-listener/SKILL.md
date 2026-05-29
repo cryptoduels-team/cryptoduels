@@ -30,14 +30,14 @@ metadata:
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/reconnect-strategy.md` — load only when implementing or debugging WebSocket reconnection with missed-block replay
 > - `references/getlogs-polling.md` — load only when implementing the HTTP getLogs polling fallback
-> - `references/ronin-rate-limits.md` — load only when hitting or designing around Ronin WS/RPC rate limits
+> - `references/ronin-rate-limits.md` — load only when hitting or designing around Ronin WS/RPC rate limits (includes Conduit + Tatum)
 > - `references/custom-ws-transport.md` — load only when setting up a custom WebSocket transport for viem
 > - `references/post-l2-hardfork.md` — load when implementing L1↔L2 boundary handling, retuning chunking/polling for OP Stack block times, or planning the 12-mayo-2026 mainnet hardfork cutover
 > - `references/fallback-strategy.md` — load when implementing the WS↔HTTP↔degraded mode lifecycle (replay function, circuit breaker, alerting metrics)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-28. viem 2.50.4 (latest): `fromBlock` disponible en `watchContractEvent`, `poll`/`pollingInterval` opciones nativas. `onError` callback sigue siendo el único hook de reconnect — no hay auto-reconnect productivo. **Ronin OP Stack L2 hardfork COMPLETADO: Saigon migró 2026-02-05 (chain ID 2021→202601), mainnet migró 2026-05-12 en bloque 55.577.490 (chain ID 2020 sin cambio). Block time 3s → ~2s (MEDIDO 2026-05-28 vía RPC oficial mainnet = 2.000s/bloque; ~1.5× más rápido. El "100-200ms / 15-30×" anunciado era target de la propuesta OP Stack, NUNCA la cadencia de producción). `eth_getLogs` NO puede cruzar boundary L1↔L2 — split obligatorio (confirmado Chainstack docs). Finality: `safe` = pocos minutos (tras batch L1), `finalized` = ~15 min.** Sky Mavis Skynet sunset completado — usar Chainstack/Alchemy/Dwellir/QuickNode/dRPC.
+> Verificado: 2026-05-29. viem 2.51.0 (latest — publicado 2026-05-28): `fromBlock` disponible en `watchContractEvent`, `poll`/`pollingInterval` opciones nativas. `onError` callback sigue siendo el único hook de reconnect — no hay auto-reconnect productivo. v2.51.0 añade `AbortSignal` en request options y mejoras `viem/tempo`; sin cambios en `watchContractEvent`/`getLogs`/WS para EVM estándar (issue #2563 WS reconnect sigue abierto). **Ronin OP Stack L2 hardfork COMPLETADO: Saigon migró 2026-02-05 (chain ID 2021→202601), mainnet migró 2026-05-12 en bloque 55.577.490 (chain ID 2020 sin cambio). Block time 3s → ~2s (MEDIDO 2026-05-28 vía RPC oficial mainnet = 2.000s/bloque; ~1.5× más rápido. El "100-200ms / 15-30×" anunciado era target de la propuesta OP Stack, NUNCA la cadencia de producción). `eth_getLogs` NO puede cruzar boundary L1↔L2 — split obligatorio (confirmado Chainstack docs). Finality: `safe` = pocos minutos (tras batch L1), `finalized` = ~15 min.** Sky Mavis Skynet sunset completado — usar Chainstack/Alchemy/Dwellir/QuickNode/dRPC.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 

@@ -1,6 +1,6 @@
 # EDA Evolution & Decisions — CryptoDuels Worker
 
-> Verificado 2026-05-22. Load this file when:
+> Verificado 2026-05-29. Load this file when:
 > - implementing `AsyncLocalStorage` correlation context for handlers
 > - introducing a versioned domain event (V1 → V2)
 > - the team debates "should we adopt CQRS / Redis Streams / Kafka?"
@@ -15,7 +15,9 @@ Cross-references: `error-handling-patterns`, `logging-best-practices`.
 
 The internal event bus is synchronous, but handlers branch into async work (WS sends, Redis writes, operator tx submission). When a handler logs or throws, you want the original `correlationId` (and player address, duel ID) to follow the call stack automatically — without threading it through every function signature.
 
-Node 24 ships an enhanced `AsyncContextFrame`-backed `AsyncLocalStorage` that survives `await`, `setTimeout`, and `EventEmitter` callbacks. Wrap each event emission in a context store so every downstream handler sees the same correlation:
+Node 24+ ships `AsyncLocalStorage` backed by V8's `AsyncContextFrame` (replaces the old `async_hooks` mechanism). Stable since Node.js 16; improved default from Node 24 onward. **Security note**: in January 2026 a crash bug was patched where `AsyncLocalStorage` over `async_hooks` could trigger unrecoverable stack overflows in deeply-nested async flows (fixed in v20.20.0, v22.22.0, v24.13.0). Node 24+ (V8-backed) is not affected. **Always run Node 24.13.0+ or the current LTS (Node 26)** when using `AsyncLocalStorage` in production.
+
+Wrap each event emission in a context store so every downstream handler sees the same correlation:
 
 ```typescript
 // apps/worker/src/events/event-context.ts
@@ -169,20 +171,39 @@ The pragmatic evolution is hybrid, not replacement:
 | Durable outbox        | Redis Streams              | Subgraph indexing, analytics, audit replay |
 | External brokers      | None planned               | Kafka/RabbitMQ overkill for our scale      |
 
-### Outbox Pattern Bridge
+### Outbox + Inbox Pattern Bridge (2026)
 
-For events that MUST survive a crash (e.g., subgraph indexing notifications), use the outbox pattern documented in `idempotency-patterns`: write to Redis Streams atomically alongside the side effect, then have a separate consumer drain the stream. This bridges the in-memory bus to durable delivery without moving the entire EDA layer to a broker.
+For events that MUST survive a crash (e.g., subgraph indexing notifications), use the **outbox pattern**: write to Redis Streams atomically alongside the side effect, then have a separate consumer drain the stream.
+
+**Redis 8.6 update (2026)**: Redis Streams now support native idempotent `XADD` via `IDMP` / `IDMPAUTO` options. Producers provide a unique `iid` (idempotency ID) per message; Redis deduplicates automatically. Performance impact is minimal (2–5% throughput reduction, < 1.5% memory overhead). Use `IDMP` with `correlationId` as the `iid` to avoid duplicate entries on producer retries.
 
 ```typescript
-// inside a handler that needs durability
+// Outbox with Redis 8.6 IDMP — dedup by correlationId
 async function onDuelResolvedDurable(e: DuelResolvedEvent) {
-  await redis.xadd('events:duel-resolved', '*',
+  const ctx = eventCtx.getStore();
+  await redis.xadd(
+    'events:duel-resolved',
+    { IDMP: ctx?.correlationId ?? crypto.randomUUID() },  // idempotency key
     'payload', JSON.stringify(e),
-    'correlationId', eventCtx.getStore()?.correlationId ?? '',
+    'correlationId', ctx?.correlationId ?? '',
   );
-  // separate consumer in the worker (or another service) drains the stream
 }
 ```
+
+**Inbox pattern** (consumer side): to guarantee exactly-once processing, the consumer tracks every processed message ID in a dedup store (Redis SET with TTL, or a DB table). Before processing: check if `iid` is already in the set; after processing: add it. This separates delivery guarantees (broker) from processing guarantees (consumer).
+
+```typescript
+// Inbox guard — consumer side
+async function processStreamEvent(id: string, payload: unknown): Promise<void> {
+  const already = await redis.sismember('inbox:processed', id);
+  if (already) return;
+  await handleEvent(payload);
+  await redis.sadd('inbox:processed', id);
+  await redis.expire('inbox:processed', 7 * 24 * 3600); // 7-day TTL
+}
+```
+
+**Dead Letter Queue (DLQ)**: use a separate `events:dlq` stream for events that fail after N retries. Without a DLQ, a single malformed event stalls the consumer group indefinitely. Route to DLQ after 3 NACK attempts; alert operator via `CompensationEscalation`.
 
 **Anti-pattern**: replacing `TypedEventBus` / `node:events` with Redis Streams as the primary internal bus. You add network hops, serialization, and infra complexity to in-process flows that need none of it. Use the broker for what brokers do well: durability, fanout across processes, replay.
 

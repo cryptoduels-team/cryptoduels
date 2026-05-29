@@ -33,7 +33,7 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-05-22. Skill actualizada con realidad del codebase: saga implementada es `createDuelSaga` (flat function, no step-array), circuit breaker integrado en la saga, `CompensationEscalation` como domain event, `clearDuelWithRetry` con backoff lineal. node-sagas desaconsejado (inactivo). Temporal 25K npm downloads/sem, Restate 3K. Circuit Breaker + Saga confirmado en AWS re:Invent 2025.
+> Verificado: 2026-05-29. Skill actualizada con realidad del codebase: saga implementada es `createDuelSaga` (flat function, no step-array), circuit breaker integrado en la saga, `CompensationEscalation` como domain event, `clearDuelWithRetry` con backoff lineal. node-sagas desaconsejado (inactivo). Temporal 25K npm downloads/sem, Restate 3K. Circuit Breaker + Saga confirmado en AWS re:Invent 2025. Añadidos 2026-05-29: distinción deduplication key vs. idempotency key, saga pivot point como nombre formal del `failed-needs-manual`, saga audit log como patrón propio, whiteboard heuristic para elegir orchestration.
 
 # Saga Orchestration — CryptoDuels
 
@@ -205,6 +205,8 @@ CryptoDuels usa **orchestrator** (coordinador central).
 
 **Por qué orchestrator:** worker single-process, orden estricto (VRF after on-chain create), un único store Redis en arranque.
 
+**Heurística rápida (2026):** si no puedes dibujar toda la saga en una pizarra en menos de un minuto, usa orchestration — la complejidad del flujo ya justifica un coordinador central.
+
 ---
 
 ## 9. Saga Step Interface — para futuros flujos
@@ -241,11 +243,19 @@ await redis.expire('processed:events', 7 * 24 * 3600); // TTL 7 días
 - `resolveDuel`: check duel status antes de resolver; si `COMPLETED`, skip
 - Observer flows: `SISMEMBER` en Redis con `eventKey` antes de cualquier write
 
+**Distinción importante (2026):**
+- **Deduplication key** (`eventKey` Redis SISMEMBER): detecta que la unidad de trabajo ya se ejecutó → la **salta por completo**. Previene la ejecución.
+- **Idempotency key** (`sagaId`, `duelId` en on-chain check): permite que el step corra dos veces pero garantiza que el efecto final sea el mismo. Previene el efecto doble.
+
+En CryptoDuels: los observer flows usan deduplication key (SISMEMBER). Los steps de saga usan idempotency key (query on-chain antes de firmar tx).
+
 Cross-ref: `idempotency-patterns` para checklist completo y estrategias de deduplicación.
 
 ---
 
-## 11. JSON Logs estructurados (obligatorios para movimientos de fondos)
+## 11. Saga Audit Log + JSON Logs estructurados
+
+> **Saga Audit Log (patrón 2026):** además del structured log de fondos, registrar el ciclo de vida de la saga como trail separado: "Saga started", "Step N completed", "Step N failed — compensating". Facilita debugging post-mortem sin tener que reconstruir el orden de los logs de fondos.
 
 > Regla CLAUDE.md: log JSON estructurado para **toda operación que mueva fondos**: `action`, `playerId`, `amount`, `txHash`, `timestamp`.
 
@@ -357,8 +367,11 @@ context     JSON (duelId, player1, player2, entryAmount, vrfRequestId)
 
 La compensación puede fallar. Tratar compensation failures como **ciudadanos de primera clase**.
 
+**Saga Pivot Point (patrón formal — 2026):**
+El "pivot point" es el paso a partir del cual la saga ya NO puede compensar automáticamente. Las transacciones antes del pivot son reversibles (T1, T2...). Las posteriores al pivot son **retriable transactions** — se reintentan hacia adelante, no se compensan hacia atrás. En CryptoDuels: `resolveDuel` (USDC pagado al ganador) es el pivot point.
+
 **Estado `failed-needs-manual`:**
-- Si la operación movió USDC al ganador (post-`resolveDuel`) y falla algo posterior: NO compensar automáticamente. Marcar `status: failed-needs-manual` y emitir alerta.
+- Si la operación movió USDC al ganador (post-`resolveDuel`, cruzado el pivot point) y falla algo posterior: NO compensar automáticamente. Marcar `status: failed-needs-manual` y emitir alerta.
 - Una compensación errónea de USDC ya pagado produce corrupción contable.
 
 **Dead-letter queue en Redis:**

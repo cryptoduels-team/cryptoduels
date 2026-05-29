@@ -2,6 +2,46 @@
 
 Concrete implementations extracted from SKILL.md. Load this when writing actual test code.
 
+## `viteModuleRunner: false` — Native Node.js Execution (Vitest 4.1 experimental)
+
+```typescript
+// apps/worker/vitest.config.ts — habilitar solo si el worker no usa aliases/plugins Vite
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    environment: 'node',
+    pool: 'forks',               // REQUIRED — viteModuleRunner:false solo funciona con forks/threads
+    globals: false,
+    setupFiles: ['./test/setup.ts'],
+    coverage: { provider: 'v8', reporter: ['text', 'lcov'], include: ['src/**/*.ts'] },
+    testTimeout: 10_000,
+    hookTimeout: 15_000,
+    detectAsyncLeaks: true,
+    experimental: {
+      viteModuleRunner: false,   // nativo Node.js: sin sandbox Vite, más rápido
+    },
+  },
+});
+```
+
+**Setup condicional de containers con `matchesTags` (Vitest 4.1.1+)**:
+
+```typescript
+// vitest.global-setup.ts — solo arranca el container Redis si hay tests de integración en el filter
+import { matchesTags } from 'vitest/node';
+import { RedisContainer } from '@testcontainers/redis';
+
+export default async function ({ provide }: { provide: (key: string, value: unknown) => void }) {
+  if (!matchesTags(['integration'])) return; // skip costoso container si no aplica
+  const container = await new RedisContainer().start();
+  provide('redisUrl', container.getConnectionUrl());
+  return async () => container.stop();
+}
+```
+
+---
+
 ## viem Mock Factories
 
 ```typescript

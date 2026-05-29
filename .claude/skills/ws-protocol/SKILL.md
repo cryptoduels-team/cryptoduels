@@ -34,15 +34,9 @@ metadata:
 - Required: `ws@^8.20.1`, `viem@^2.47.6`, `zod@^3.24`. `ws.close(reason)` accepts only `string` or `Buffer` — NEVER `TypedArray` (8.20.1 security: exposes uninitialized memory). Node.js 20 EOL 2026-04-30; worker MUST run on 22 LTS or 24 LTS.
 - Graceful shutdown order (SIGTERM/SIGINT): `server.close()` → notify clients with 4009 → `clearInterval(heartbeatTimer)` → `await nonceQueue.drain()` → `unwatch()` on-chain events → `wss.close()` → `process.exit(0)`. Draining target: 30s.
 
-> Verificado: 2026-05-22. `ws` latest: **8.20.1** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade`). 8.20: exporta `PerMessageDeflate` + headers utils; `closeTimeout` desde 8.19 (default 30000ms). **8.20.1 security rules**: (1) `ws.close(reason)` — usar siempre `string` o `Buffer`, NUNCA `TypedArray` (expone memoria sin inicializar); (2) validar headers count en upgrade handler (crash vía headers > `maxHeadersCount`). Node.js 24 LTS: `WebSocket` nativo solo cliente — `ws` sigue obligatorio para servidor. **Node.js 20 EOL 30-abr-2026** — migrar a 22 LTS o 24 LTS.
+> Verificado: 2026-05-29. `ws` latest: **8.20.1** (sin v9 release ni v8.21.x; última actualización repo 2026-05-22). `verifyClient` discouraged → usar `noServer: true` + `handleUpgrade`. 8.20: exporta `PerMessageDeflate` + headers utils; `closeTimeout` desde 8.19 (default 30000ms). **8.20.1 security rules**: (1) `ws.close(reason)` — usar siempre `string` o `Buffer`, NUNCA `TypedArray` (expone memoria sin inicializar); (2) validar headers count en upgrade handler (crash vía headers > `maxHeadersCount`). Node.js 24 LTS: `WebSocket` nativo solo cliente — `ws` sigue obligatorio para servidor. **Node.js 20 EOL 30-abr-2026** — migrar a 22 LTS o 24 LTS. **CVE-2026-1526** afecta `undici` WebSocket (decompression bomb vía permessage-deflate) — no aplica a `ws` directamente; nuestro `perMessageDeflate: false` ya mitiga el vector.
 >
-> **Hallazgos 2026-05 sin cambios en API:**
-> - **CSWSH activo en 2026** — CVE-2026-34403 (nginx-ui critical) y CVE-2026-22689 (Mailpit) confirman que `CheckOrigin` faltante o que retorna `true` sigue siendo vector #1. El upgrade handler de CryptoDuels ya valida origin contra allow-list — ver § Upgrade Handler.
-> - **Ronin Sky Mavis sunsetting Skynet** — Sky Mavis recomienda migracion a providers third-party (Chainstack, Tatum, Tenderly, dRPC) **antes de Q1 2026**. Endpoint `wss://api-gateway.skymavis.com/rpc/socket` con `X-API-Key` sigue activo durante la transicion pero deprecado. Plan: provider dedicado para mainnet. Ver `references/ronin-event-subscription.md`.
-> - **Saigon ya migro a L2 (OP Stack)** desde 2026-02-05 (block 45528550) — chainId **202601** (skill ya correcto). Mainnet migracion Q1-Q2 2026 — chainId 2020 en mainnet L1 sigue valido hasta corte.
-> - **Pino v10 GA mayo 2026** (de `logging-best-practices`) — usar para structured logging del worker.
-> - **viem `BaseError.walk()`** (de `error-handling-patterns`) — util para diagnosticar errores de `webSocket()` transport en viem.
-> - **Zod 4** (de `zod-4`) — `flatten`/`format` deprecated, usar `treeifyError`/`flattenError` en handlers de validacion de mensajes WS.
+> **Estado ecosistema (2026-05-29):** CSWSH sigue activo (CVE-2026-34403 nginx-ui, CVE-2026-22689 Mailpit) — origin check ya implementado. Skynet (Sky Mavis) en proceso de sunset — migrar a provider dedicado (Chainstack/Tatum/dRPC), ver `references/ronin-event-subscription.md`. Saigon L2 OP Stack desde 2026-02-05 (chainId 202601). Pino v10 GA — usar en worker. Zod 4: `treeifyError`/`flattenError` (no `flatten`/`format`).
 
 ## Context Economy
 
@@ -103,9 +97,7 @@ const wss = new WebSocketServer({
 - `perMessageDeflate: false` — CRIME attack prevention + compression overhead exceeds savings for ~200 byte messages
 - `maxPayload: 4096` — DoS protection; game messages are ~200 bytes
 
-**ws 8.20.0**: `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + utilidades headers (8.20). Node.js 24 LTS tiene `WebSocket` + `WebSocketStream` nativos pero **solo cliente** — `ws` sigue siendo necesario para servidor.
-
-**Node.js 24 LTS relevante para WS workers**: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing mas eficiente), `URLPattern` global (util para origin matching en upgrade handler). **Node.js 20 llegó a EOL el 30-abr-2026** — si el worker corre en 20, el upgrade a 22 LTS o 24 LTS no es opcional.
+**ws 8.20**: `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + headers utils. Node.js 24 LTS tiene `WebSocket` nativo pero **solo cliente** — `ws` sigue obligatorio para servidor. Node.js 24 LTS: `AbortSignal` más rápido, `AsyncLocalStorage` con `AsyncContextFrame`, `URLPattern` global (útil para origin matching). **Node.js 20 EOL 30-abr-2026** — worker DEBE correr en 22 LTS o 24 LTS.
 
 **Required deps**: `ws@^8.20.1`, `viem@^2.47.6`, `zod@^3.24`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
@@ -340,13 +332,7 @@ Register on both `SIGTERM` and `SIGINT`.
 
 ## Upgrade Handler with Connection Limits
 
-Origin validation + IP connection limits. Full implementation in [references/siwe-auth-flow.md](references/siwe-auth-flow.md) (SIWE handshake) and [references/rate-limiting.md](references/rate-limiting.md) (token bucket + upgrade handler).
-
-Steps:
-1. Origin validation (prevent CSWSH) — reject non-allowed origins
-2. IP connection limit — max 3 per IP, respond 429
-3. Track IP count, decrement on close
-4. `wss.handleUpgrade` → `wss.emit("connection")`
+Origin validation (prevent CSWSH) → IP limit (max 3/IP, 429) → track IP count (decrement on close) → `wss.handleUpgrade` → `wss.emit("connection")`. Full impl: [references/siwe-auth-flow.md](references/siwe-auth-flow.md) + [references/rate-limiting.md](references/rate-limiting.md).
 
 ---
 
@@ -361,7 +347,7 @@ Steps:
 - Only acceptable exception: public broadcast channel with zero secrets (e.g., price ticker)
 - CryptoDuels messages are ~200 bytes — compression saves nothing but adds CPU + ~300KB/connection zlib memory
 
-**`ws` 8.20 perMessageDeflate gotcha**: si decides habilitar (NO recomendado), `serverMaxWindowBits: 8-12` reduce memoria zlib pero requiere que cliente acepte el window size negociado. Default sin cap puede usar 15 (~32KB por conexion). Tambien: en Linux con alta concurrencia, `concurrencyLimit` (default 10) puede generar backpressure si tienes >100 conexiones simultaneas comprimiendo — preferir `perMessageDeflate: false`.
+**Si lo habilitases** (NO recomendado): `serverMaxWindowBits: 8-12` reduce memoria zlib; sin cap, default 15 (~32KB/conexión). En Linux con >100 conexiones simultáneas, `concurrencyLimit: 10` genera backpressure.
 
 ---
 
@@ -491,12 +477,7 @@ Full code patterns + rationale → [references/security-hardening.md](references
 
 ## Game State Sync Protocol
 
-CryptoDuels has TWO sync models depending on game type:
-
-- **VRF games** (Coin Flip, Dice, Higher/Lower) — no real-time sync; event-driven flow ending in `duel_resolved` (exactly-once via ACK). Animation is cosmetic over `seed`.
-- **Skill games** (Pong, Chess) — bidirectional sync. Client → Server inputs at up to 60Hz with `seq` + `t`; Server → Client authoritative `game:state` snapshots at 20Hz; `game:end` with replay hash exactly-once.
-
-**Server is always authoritative**. Client interpolates/predicts but loses on conflict. NEVER accept outcome claims from the client.
+TWO sync models: **VRF games** (Coin Flip, Dice, Higher/Lower) → event-driven, no real-time sync; **Skill games** (Pong, Chess) → bidirectional, server-authoritative 20Hz snapshots + client inputs up to 60Hz. Server ALWAYS wins on conflict.
 
 Full specs (message shapes, bandwidth budgets, anti-patterns, compression notes) → [references/game-state-sync.md](references/game-state-sync.md).
 
@@ -514,5 +495,5 @@ Full specs (message shapes, bandwidth budgets, anti-patterns, compression notes)
 | 4 | No invalidar nonce después de auth exitoso | Replay attack: reusar firma SIWE | Eliminar nonce del Map tras verificación |
 | 5 | Confiar resultado de WS para UI final | Backend/WS no es fuente de verdad | Siempre verificar contra evento on-chain `DuelResolved` |
 | 6 | Sin heartbeat ping/pong activo | Sockets en TCP `CLOSE_WAIT` acumulan memoria sin límite — documentado abr-2026 a ~14 MB/s hasta >24 GB | `terminate()` en `isAlive === false` cada 30s es la única defensa efectiva (no TCP keepalive); implementación ya en § Heartbeat |
-| 7 | Monitorizar `bufferedAmount` con `drain` sobre TLS | `ws._socket.on('drain')` **no dispara de forma fiable sobre wss** (issue ws#1643) — el polling cada send es la única estrategia portátil | Usar `setInterval` o comprobación síncrona de `bufferedAmount` antes de cada send; en non-TLS sí funciona el `drain` event sobre `ws._socket` |
+| 7 | Monitorizar `bufferedAmount` con `drain` sobre TLS | `ws._socket.on('drain')` **no dispara de forma fiable sobre wss** (issue ws#1643). TLS añade 256 KiB de buffer de lectura + 32 KiB en Windows — el drain puede llegar muy tarde o no llegar | Usar comprobación síncrona de `bufferedAmount > 64KB` antes de cada send no-crítico; en non-TLS sí funciona el `drain` event sobre `ws._socket` |
 | 8 | Usar `Sec-WebSocket-Protocol` como gate de auth | Pattern CVE-2026-35523 — un cliente puede negociar un subprotocolo antiguo que bypasee hooks de auth | El subprotocolo versiona el contrato WS, NUNCA reemplaza SIWE. Auth siempre post-connect independiente del subprotocolo; ver `references/sub-protocol-versioning.md` |

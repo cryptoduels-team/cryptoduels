@@ -42,7 +42,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.6 GA. Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atómico de múltiples sorted sets en una sola llamada. Cross-check contra `apps/worker/src/matchmaking/**` — código real implementado.
+> Verificado: 2026-05-29. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.8 GA (lanzado 2026-05-25). Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atómico de múltiples sorted sets en una sola llamada. Redis 8.8 añade `INCREX` (rate-limit atómico), Array nativo y `COUNT` aggregator en `ZUNION`/`ZINTER`. Redis 8.6 redujo memoria en sorted sets (unified score/value struct). Cross-check contra `apps/worker/src/matchmaking/**` — código real implementado.
 
 # Matchmaking Engine — CryptoDuels Worker
 
@@ -217,6 +217,8 @@ Ver `references/matchmaking-examples.md` para código completo de `updateQueueSt
 | No Redis (local dev) | `MatchmakingQueue` in-memory (`Map` + `Set`) — misma interface `IMatchmakingQueue` |
 | High-value tiers with low volume | Increase timeout; bot consent flow ofrece oponente bot tras timeout |
 | Multi-tier scan en una llamada (Redis 7.0+) | `ZMPOP n key1 ... keyN MIN COUNT 2` — ver `references/matchmaking-examples.md §3` |
+| Rate-limit de join por jugador (Redis 8.8+) | `INCREX mm:ratelimit:{addr}:joins 1 EX 60` — atómico: incr + expiry en una llamada; fallback a pipeline `INCR`+`EXPIRE` si Redis <8.8 |
+| Detectar hot queues (Redis 8.6+) | `HOTKEYS` command para identificar sorted sets con acceso anómalo |
 | Skill-based para chess (post-MVP) | Glicko-2 bucket en queue key: `mm:queue:{tier}:chess-bucket-3` (NO aplica a coinflip/dados — 50/50, sin habilidad) |
 | Latency-aware (region) | NO aplica a CryptoDuels MVP: duelos son async (VRF callback ~3-5s) |
 
@@ -242,7 +244,7 @@ The frontend needs real-time queue depth and estimated wait time.
 
 **Redis data:**
 - Queue depth: `ZCARD mm:queue:{tierId}:{gameType}`
-- Recent match rate: `INCR matchmaking:matches:{tierId}:{game}:minute:{timestamp}` with 5min TTL
+- Recent match rate: `INCREX matchmaking:matches:{tierId}:{game}:minute:{timestamp} 1 EX 300` (Redis 8.8+ — atómico, deduplicado; fallback: `INCR` + `EXPIRE` en pipeline si Redis < 8.8)
 
 **WS message**: `{ type: 'matchmaking_stats', data: { tierId, gameType, queueDepth, estimatedWaitSeconds, recentMatches } }` — añadir a `packages/shared/src/types/message.ts`.
 
@@ -310,6 +312,8 @@ Ver `references/matchmaking-examples.md §1` para setup completo. Opciones clave
 | `socketTimeout` | `30_000` |
 
 **Sentinel** (HA production): `new Redis({ sentinels: [...], name: 'mymaster', failoverDetector: true })`. Compatible con `ZPOPMIN` y Lua scripts.
+
+**ioredis vs node-redis (2026)**: ioredis sigue siendo la elección sólida para clustering, Sentinel, y estabilidad probada. `node-redis` tiene soporte más rápido para features cutting-edge de Redis 8.x (ej. `INCREX`, Array nativo). Si CryptoDuels necesita `INCREX` nativo sin polyfill de pipeline, evaluar migración. Para MVP y Railway single-instance: ioredis es suficiente. Ver: [ioredis.org](https://ioredis.org).
 
 ## 19. Cross-References
 

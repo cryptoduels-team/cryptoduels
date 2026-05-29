@@ -11,11 +11,9 @@ description: >-
   Railway drainingSeconds integration, and hard-exit watchdog.
   Triggers on circuit breaker, resilience, timeout, retry, backoff,
   fallback, failover, graceful shutdown, SIGTERM, SIGINT, health check,
-  liveness, readiness, bulkhead, degrade, AbortController, drain,
-  startup, initialization, lifecycle, draining, startup order,
-  going away, railway restart, shutdown sequence, nonce flush,
-  ws close, event listener cleanup, redis quit, matchmaking drain,
-  process exit, signal handler.
+  liveness, readiness, bulkhead, degrade, AbortController, drain, startup,
+  initialization, lifecycle, draining, nonce flush, ws close, event
+  listener cleanup, redis quit, matchmaking drain, process exit, signal handler.
 trigger: "cuando se implementa tolerancia a fallos, graceful shutdown, inicialización del worker, o drenado de conexiones"
 scope: backend
 auto_invoke:
@@ -65,7 +63,7 @@ metadata:
 - Health endpoints split: `/livez` (process is up — return 200 unconditionally) vs `/readyz` (worker accepts traffic — checks RPC, Redis, sessions warm). Railway reads `/readyz` for routing decisions.
 - Graceful shutdown sequence (SIGTERM/SIGINT): stop accepting new connections → notify clients with WS close 4009 → `clearInterval(heartbeatTimer)` → `await nonceQueue.drain()` → `unwatch()` event listeners → `wss.close()` → `redis.quit()` → `process.exit(0)`. Register a hard-exit watchdog at 35s — Railway `drainingSeconds = 30`, so worker must finish within 30s.
 - Bulkhead caps per subsystem: matchmaking max 100 in-flight, on-chain reads max 20, operator txs max 1 (single nonce queue). Exceeding cap returns `503 Service Degraded`, never queues unbounded.
-- Undici CVE-2026-22036 (CVSS 3.7): decompression chain unbounded via `Content-Encoding`; fix `undici >= 6.23.0` or `>= 7.18.2`. Verify with `pnpm list undici` before deploy.
+- Undici CVE-2026-22036 (CVSS 3.7): decompression chain unbounded via `Content-Encoding`; fix `undici >= 6.23.0` or `>= 7.18.2`. Verify with `pnpm list undici` before deploy. Node.js 24 is now Active LTS (since Oct 2025); Node 22 is Maintenance LTS. Both remain supported for the worker.
 
 ## Context Economy
 
@@ -80,7 +78,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. Node.js 22 LTS activo (Node 24 estable). Cockatiel **npm latest: 3.2.1** (vigente). Cockatiel **4.0.0** en master (GitHub), no publicado en npm aún — requiere Node ≥22, ESM-only, API de policies cambia a funciones libres (breaking). Worker ya usa ESM + Node 22 → listo para migrar cuando salga en npm. **Opossum 9.0** sin major nuevo desde jun 2025. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici **CVE-2026-22036** (low, CVSS 3.7): decompression chain unbounded vía `Content-Encoding`; fix ≥ 6.23.0 / 7.18.2. Verificar: `npm ls undici`.
+> Verificado: 2026-05-29. Node.js **24 Active LTS** ("Krypton", desde oct 2025; EOL abr 2028). Node 22 en Maintenance LTS (EOL abr 2027). Node 26 es el Current (no-LTS hasta oct 2026). Cockatiel **npm latest: 3.2.1** (vigente). Cockatiel **4.0.0** en master (GitHub), no publicado en npm aún — requiere Node ≥22, ESM-only, API de policies cambia a funciones libres (breaking). Worker ya usa ESM + Node 22/24 → listo para migrar cuando salga en npm. **Opossum 9.0** sin major nuevo desde jun 2025. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici **CVE-2026-22036** (low, CVSS 3.7): decompression chain unbounded vía `Content-Encoding`; fix ≥ 6.23.0 / 7.18.2. Verificar: `pnpm list undici`.
 
 # Worker Resilience — CryptoDuels Worker
 
@@ -211,6 +209,12 @@ const client = createPublicClient({
 
 **Why not `Promise.race()`**: The losing promise keeps running, consuming resources. `AbortSignal` cancels it at the source.
 
+**Combining signals** (Node 20+) — `AbortSignal.any([AbortSignal.timeout(ms), shutdownSignal])` une timeout + señal de shutdown en una sola; la primera en disparar gana.
+
+**Distinguir errores**: `AbortSignal.timeout()` lanza `TimeoutError` (reintentable); `AbortController.abort()` lanza `AbortError` (shutdown — no reintentar). Comprobar `err.name` en el catch.
+
+> **`signal.throwIfAborted()`**: útil en loops de polling — llamar al inicio de cada iteración para salir limpiamente si la señal ya se abortó.
+
 > **Undici retry interceptor**: `interceptors.retry({ maxRetries: 3, timeoutFactor: 2 })` sobre `Agent`. No hace jitter — capear con cockatiel. **CVE-2026-22036**: upgrade undici ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `npm ls undici`.
 
 **Default timeouts for CryptoDuels:**
@@ -320,9 +324,11 @@ Railway sends `SIGTERM` on redeploy. The worker has `drainingSeconds` to finish.
 
 **Orden**: `isShuttingDown = true` (readyz → 503) → detener nuevas WS → notificar clientes (close 1001) → drenar WS (max 10s) → pausar matchmaking → flush nonce queue (max 20s) → unwatch viem events + guardar checkpoint → `redis.quit()` → `httpServer.close()` + `closeIdleConnections()` → `process.exit(0)`.
 
-**Hard watchdog**: `setTimeout(() => process.exit(1), drainingSeconds*1000 - 2000)` corre en paralelo. **Signals**: `process.once('SIGTERM', ...)` (no `.on()`). **`railway.toml`**: `drainingSeconds = 30`, `healthcheckPath = "/healthz"`, `restartPolicyType = "on_failure"`.
+**Hard watchdog**: `setTimeout(() => process.exit(1), drainingSeconds*1000 - 2000)` corre en paralelo. **Signals**: `process.once('SIGTERM', ...)` (no `.on()`). **`railway.toml`**: `drainingSeconds = 30`, `overlapSeconds = 10`, `healthcheckPath = "/healthz"`, `restartPolicyType = "on_failure"`.
 
 Railway timeline: `t=0s` SIGTERM → drain → `t=28s` `process.exit(0)` (watchdog) → `t=30s` SIGKILL.
+
+**⚠️ `closeAllConnections()` no cierra WebSocket/upgraded sockets** (Node.js issue #53536, documentado en los docs oficiales). WS deben drenarse manualmente ANTES de `httpServer.close()`. Para depurar handles que bloquean el shutdown: `process.getActiveResourcesInfo()` (estable desde Node 22.16 / 24.0).
 
 Full `GracefulShutdown` class (WS drain, nonce flush, event cleanup) + `railway.toml` ejemplo + signal handlers completos: `references/graceful-shutdown.md`
 
@@ -463,6 +469,8 @@ CryptoDuels handles **real money** — downtime means stuck duels and locked fun
 | `redis.disconnect()` on shutdown | Buffered writes lost | Always `redis.quit()` |
 | Submitting new txs during drain | Nonce gaps, partial state | Check `!accepting` guard in NonceQueue |
 | No `closeIdleConnections()` after `httpServer.close()` | Keep-alive idle sockets bloquean shutdown forever | Llamar `closeIdleConnections()` justo después de `close()` |
+| Usar `closeAllConnections()` esperando cerrar WS | Upgraded sockets excluidos (issue #53536, documentado en Node.js HTTP docs) | Siempre drenar WS manualmente ANTES de `httpServer.close()` |
+| `railway.toml` con solo `drainingSeconds` sin `overlapSeconds` | SIGTERM llega antes de que la nueva instancia esté ready → gap breve | Usar ambos: `drainingSeconds = 30`, `overlapSeconds = 10` |
 | Circuit breaker sin `minimumRps` en SamplingBreaker | Trips falsos en bajo tráfico (1 fallo = 100%) | Set `minimumRps: 2-5` en producción de bajo volumen |
 | Breaker resetea a CLOSED en cada restart | Thundering herd contra backend roto al boot | Persistir estado con `toJSON()` + restaurar con `initialState` |
 
@@ -470,7 +478,7 @@ CryptoDuels handles **real money** — downtime means stuck duels and locked fun
 
 ## 15. Library Choice — cockatiel vs opossum
 
-Default CryptoDuels: **cockatiel 3.2.1** (npm latest; composición `wrap()`, AbortSignal nativo, TS-first). **Cockatiel 4.0.0** está en master pero no en npm aún: ESM-only, Node ≥22, policies pasan a funciones libres (breaking). Worker ya cumple ambos requisitos — vigilar publicación. Opossum **9.0** (jun 2025, sin nuevo major) es alternativa válida si ya tenés Prometheus (`opossum-prometheus` plug-and-play). Para composición de policies sobre RPC + Redis + WS, cockatiel sigue ganando.
+Default CryptoDuels: **cockatiel 3.2.1** (npm latest; composición `wrap()`, AbortSignal nativo, TS-first). **Cockatiel 4.0.0** está en master pero no en npm aún (confirmado may 2026): ESM-only, Node ≥22 (worker ya en Node 22/24 ✓), policies pasan a funciones libres (breaking). Vigilar https://www.npmjs.com/package/cockatiel. Opossum **9.0** (jun 2025, sin nuevo major; Node 20+ requerido) es alternativa válida si ya tenés Prometheus (`opossum-prometheus` plug-and-play). Para composición de policies sobre RPC + Redis + WS, cockatiel sigue ganando.
 
 Comparativa completa, snippets opossum equivalentes y guía de migración: `references/library-choice.md`
 

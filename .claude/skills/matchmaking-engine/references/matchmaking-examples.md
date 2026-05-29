@@ -2,7 +2,7 @@
 
 > Codigo extendido y patrones avanzados. Cargar SOLO cuando estes implementando matchmaking concreto. Para overview y reglas, ver `../SKILL.md`.
 
-> Verificado: 2026-05-22. ioredis 5.4.0, Redis 8.6. Cross-checked contra apps/worker/src/matchmaking/** (código real implementado).
+> Verificado: 2026-05-29. ioredis 5.4.0, Redis 8.8 GA (2026-05-25). Cross-checked contra apps/worker/src/matchmaking/** (código real implementado). Redis 8.8: `INCREX` nativo (rate-limit atómico), nuevo Array type, `COUNT` aggregator en `ZUNION`/`ZINTER`. Redis 8.6: memoria reducida en sorted sets (unified score/value struct), `HOTKEYS` command.
 
 ---
 
@@ -540,6 +540,10 @@ async function updateQueueStats(redis: Redis, tierId: number, gameType: GameType
 - [ZRANGE command (replaces ZRANGEBYSCORE since 6.2)](https://redis.io/docs/latest/commands/zrange/)
 - [ZMPOP command (Redis 7.0+)](https://redis.io/docs/latest/commands/zmpop/)
 - [Build matchmaking with Redis (official tutorial)](https://redis.io/tutorials/matchmaking-and-game-session-state-with-redis/)
+- [Redis 8.6 release notes](https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/redisce/redisos-8.6-release-notes/) — unified score/value struct, HOTKEYS
+- [Redis 8.8 release notes — INCREX, Array type, COUNT aggregator](https://pbxscience.com/redis-8-8-released-native-array-type-new-commands-and-performance-improvements/) — 2026-05-25
+- [ioredis.org — 2026](https://ioredis.org) — clustering, Sentinel, autopipelining
+- [How to Build Matchmaking Systems with Redis (2026)](https://oneuptime.com/blog/post/2026-01-21-redis-matchmaking-systems/view)
 - [Redis Sorted Sets Best Practices 2026 — Dragonfly](https://www.dragonflydb.io/guides/redis-sorted-sets-best-practices)
 - [ioredis defineCommand docs](https://github.com/redis/ioredis#lua-scripting)
 - [Glicko-2 paper (Glickman, BU)](http://www.glicko.net/glicko/glicko2.pdf) — for chess SBMM (post-MVP)

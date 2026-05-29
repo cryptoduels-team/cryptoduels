@@ -46,7 +46,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.10.1, Redis 8 GA. Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **`using` / `await using` + `Symbol.asyncDispose`**: TC39 proposal-explicit-resource-management Stage 3+ (async variant follow-on); Node.js 24+ graduó `Symbol.asyncDispose` de experimental (PR #58467), TypeScript 5.2+ soporte completo — permite release de mutex determinista sin `try/finally` manual. `async-mutex` 0.5.0 (versión worker) no implementa `Symbol.asyncDispose` nativo → usar wrapper (§16). **p-limit v7.3.0** (Feb 2026): API `pLimit({concurrency: N})`, método `.map()`, `rejectOnClear` (§7). Nuevos patrones §17: nonce queue serializada, in-flight dedupe WS, debounce balance refresh, VRF callback status double-check.
+> Verificado: 2026-05-29. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto (performance+). `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.10.1 (mantenimiento best-effort — Redis recomienda `node-redis` para proyectos nuevos). Redis 8 GA. Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **`using` / `await using` + `Symbol.asyncDispose`**: TC39 split — sync Stage 4, async Stage 2; ambos disponibles en Node.js 24 via V8 13.6, TypeScript 5.2+. `async-mutex` 0.5.0 sin `Symbol.asyncDispose` nativo → wrapper (§16). **p-limit v7.3.0** (Feb 2026): API `pLimit({concurrency: N})`, `.map()`, `rejectOnClear` (§7). **worker_threads/Atomics**: deliberadamente fuera de scope — CryptoDuels worker es I/O-bound (RPC/WS/Redis); el event loop monohilo es el modelo correcto. Patrones §17: nonce queue, in-flight dedupe, balance debounce, VRF double-check.
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -305,7 +305,7 @@ Optimistic with Redis WATCH → `references/concurrency-examples.md` → `optimi
 | RPC read a Ronin con presupuesto de 5s | `AbortSignal.timeout(5000)` propagado a viem |
 | Bounded fan-out con graceful shutdown | `pLimit` + propagar `shutdownController.signal` a cada submit |
 
-**Anti-pattern crítico — `Promise.race(timer, task)` para timeouts**: la operación perdedora **sigue ejecutándose en background** ("orphaned task"). Conexiones RPC zombi a Ronin se acumulan tras timeouts repetidos. Solución: `AbortSignal.timeout(ms)` propagado al RPC. ioredis y viem aceptan signals nativamente desde 2025.
+**Anti-pattern crítico — `Promise.race(timer, task)` para timeouts**: la operación perdedora **sigue ejecutándose en background** ("orphaned task"). Conexiones RPC zombi a Ronin se acumulan tras timeouts repetidos. Solución: `AbortSignal.timeout(ms)` propagado al RPC. **viem** acepta `signal` de forma nativa (usar siempre). **ioredis 5** no tiene cancelación por `AbortSignal` a nivel de comando — usar connection timeouts (`connectTimeout`, `commandTimeout`) para limitar bloqueos. Para proyectos nuevos, `node-redis` es el cliente Redis oficialmente recomendado por Redis Inc. (ioredis: mantenimiento best-effort).
 
 Implementaciones completas (matchmaking cancelable con sleep cancelable, batch RPC, anti-pattern demo) en `references/modern-cancellation.md`. Para `shutdownController` global, ver `resilience-patterns`.
 
@@ -367,7 +367,7 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 
 ## 16. `await using` — Deterministic Mutex Release
 
-TC39 proposal-explicit-resource-management (Stage 3+; async variant en follow-on) introduce `using` / `await using` + `Symbol.asyncDispose` — equivalente a C# `using` / Rust drop. Node.js 24+ graduó `Symbol.asyncDispose` de experimental; TypeScript 5.2+ soporte completo. Elimina el boilerplate `try/finally { release() }`.
+TC39 split el proposal: la parte **síncrona** (`using` + `Symbol.dispose`) alcanzó **Stage 4**; la parte **asíncrona** (`await using` + `Symbol.asyncDispose` + `AsyncDisposableStack`) es un proposal separado en **Stage 2**. Ambas están disponibles en Node.js 24 vía V8 13.6. TypeScript 5.2+ soporte completo. Elimina el boilerplate `try/finally { release() }`.
 
 `async-mutex` 0.5.0 does NOT implement `Symbol.asyncDispose` natively → use a thin wrapper:
 
@@ -382,8 +382,8 @@ export async function acquireUsing(mutex: Mutex) {
 await using _lock = await acquireUsing(getPlayerMutex(address));
 ```
 
-When `async-mutex` adds native support: replace `acquireUsing(m)` with `m.acquire()` directly.
-`DisposableStack` for composite resource cleanup → `references/cryptoduels-patterns.md`.
+Si/cuando `async-mutex` añade soporte nativo: reemplazar `acquireUsing(m)` con `m.acquire()` directamente. Nota: el paquete lleva sin nuevas versiones más de 12 meses (maintenance best-effort) — el wrapper puede ser permanente.
+`AsyncDisposableStack` for composite resource cleanup → `references/cryptoduels-patterns.md`.
 
 ## 17. CryptoDuels-Specific Patterns
 

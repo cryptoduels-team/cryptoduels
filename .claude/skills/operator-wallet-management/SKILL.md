@@ -65,9 +65,11 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. viem 2.50.4 (`^2.50.4` en worker). `nonceManager` default exportado desde `viem/accounts` — API estable. **Deployed pattern**: `NonceQueue` class en memoria (sin Redis, sin `nonceManager` de viem); Redis INCR es el scaling path para multi-worker (ver §3). `prepareTransactionRequest` admite `nonceManager` explícito en 2.50+; el worker no lo usa (envía con nonce explícito). ioredis v5 ESM named import.
+> Verificado: 2026-05-29. viem 2.51.3 (`^2.51.3` en worker). `nonceManager` default exportado desde `viem/accounts` — API estable. **Deployed pattern**: `NonceQueue` class en memoria (sin Redis, sin `nonceManager` de viem); Redis INCR es el scaling path para multi-worker (ver §3). `prepareTransactionRequest` admite `nonceManager` explícito en 2.50+; el worker no lo usa (envía con nonce explícito). ioredis v5 ESM named import.
 >
 > **Ronin L2 hardfork completado — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack confirmado: bloques **2s desplegado** (medido mainnet+Saigon, OP Stack default; el 100-200ms anunciado es target marketing, NO la cadencia real; vs 3s pre-L2), inflación RON <1% anual, base fee treasury-bound (NO burn). `pollingInterval` ~1000ms (≈ block_time/2). `maxPriorityFeePerGas` floor 20 gwei se **mantiene** post-L2. Skynet RPC **sunset** — usar Alchemy/Chainstack/Dwellir/QuickNode. Ver Sección 17.
+>
+> **Delta 2.51.x:** `sendTransactionSync` estable (§5); `assertChainId` param en `sendTransaction`; `eth_fillTransaction` reduce RPCs de preparación de 3-4 a 1; EIP-7702 ya no experimental. **OP Stack L1 data fee** (post-hardfork): cada tx operator lleva coste L1 adicional — ver §4.1.
 
 # Operator Wallet Management
 
@@ -168,6 +170,16 @@ async function getGasParams() {
 
 **NEVER** hardcode `gasPrice` o `gasLimit`. Usar `estimateGas()` + clamp, o `provider.getFeeData()` / `estimateFeesPerGas()`.
 
+### 4.1 OP Stack L1 Data Fee (post-hardfork)
+
+Ronin es OP Stack desde mayo 2026. Cada tx L2 lleva una **L1 data fee** — coste de publicar bytes de la tx en Ethereum L1 — adicional al gas L2.
+
+- GasPriceOracle predeploy: `0x420000000000000000000000000000000000000F` (estándar OP Stack)
+- Estimación L1 fee: `publicClient.estimateL1Fee({ account, to, data, value })` de `@viem/op-stack`
+- Estimación total (L1 + L2 + operator fee): `publicClient.estimateTotalFee(...)`
+
+**Impacto práctico:** L1 data fee típicamente < 0.001 RON por `createDuel`. Añadir **margen ≥10%** en reservas RON y en `projected_runway_hours` (§9.4). Si `@viem/op-stack` no está instalado, el nodo cobra la fee igualmente — la omisión en estimación solo infraestima las reservas, no bloquea txs.
+
 ---
 
 ## 5. Transaction Lifecycle
@@ -203,6 +215,8 @@ const receipt = await publicClient.waitForTransactionReceipt({
   },
 });
 ```
+
+**`sendTransactionSync` (viem 2.51+):** combina send + receipt en una llamada — equivalente a `sendTransaction` + `waitForTransactionReceipt`. **No usar en el hot path principal**: si el proceso cae entre send y receipt, la tx queda huérfana. Reservar para herramientas de admin donde la simplicidad prima sobre la resiliencia.
 
 Full sender with VRF fee: see [`references/operator-send-examples.md`](./references/operator-send-examples.md) § tx-sender.ts
 
@@ -310,11 +324,7 @@ At < 0.1 RON: set `matchmakingPaused = true`; new `JOIN_QUEUE` returns `SERVICE_
 - VRF reserve: `reserveNeeded = VRF_FEE × (SCARD('duels:pending_vrf') + 10)`; baseline ~0.01 RON/req. Alert if `vaultBalance < reserveNeeded`.
 - USDC invariant: `balanceOf(vault) == sum(balances) + sum(escrows)` — any mismatch → pause + full audit (NOT just an alert).
 
-### 9.4 Dashboard Gauges
-
-`operator.ron_balance`, `vault.ron_balance`, `operator.tx_per_hour`, `operator.projected_runway_hours` (= balance / (avg_gas × tx_per_hour)), `operator.alert_tier` (0–3), `operator.matchmaking_paused` (0/1).
-
-Full implementation (thresholds eval, webhookAlert, VRF runway calc, Sentry integration): see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
+Gauges: `operator.ron_balance`, `vault.ron_balance`, `operator.tx_per_hour`, `operator.projected_runway_hours` (= balance / (avg_gas × tx_per_hour)), `operator.alert_tier` (0–3), `operator.matchmaking_paused` (0/1). Full implementation: see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
 
 ---
 
@@ -349,15 +359,7 @@ queue item → checkAndIncrementVolumeCap() → estimateGas() → assign nonce �
 
 If `estimateGas` fails after counter increment, count is slightly inflated. Acceptable — safety mechanism, not billing. TTL resets hourly.
 
-### 10.4 Environment Variables
-
-```bash
-MAX_CREATE_DUEL_PER_HOUR=100
-ALERT_WEBHOOK_URL=https://events.pagerduty.com/v2/enqueue
-PAGERDUTY_ROUTING_KEY=<sealed>
-```
-
-Full implementation (checkAndIncrementVolumeCap, webhookAlert): see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
+Env vars: `MAX_CREATE_DUEL_PER_HOUR=100`, `ALERT_WEBHOOK_URL`, `PAGERDUTY_ROUTING_KEY`. Full implementation: see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
 
 ---
 
@@ -369,7 +371,7 @@ Full implementation (checkAndIncrementVolumeCap, webhookAlert): see [`references
 |---|---|---|---|
 | Dev | `OPERATOR_PRIVATE_KEY` env var | Local only | Plain text in env |
 | Prod minimum | Railway sealed variable | CI/CD | Accessible via Railway API |
-| Recommended | AWS KMS + `@aws-sdk/client-kms` | Production | Key never leaves KMS |
+| Recommended | AWS KMS + `@aws-sdk/client-kms` | Production | Key never leaves KMS (FIPS 140-3 HSM) |
 | Maximum | HSM (Hardware Security Module) | High-value | Cost + complexity |
 
 **Key rotation via `setOperator()`** (zero-downtime):
@@ -422,6 +424,8 @@ Full rotation script: see [`references/operator-recovery-examples.md`](./referen
 | Usando Skynet RPC en producción | Skynet está sunset — migrar a Alchemy/Chainstack/Dwellir/QuickNode |
 | Pausing matchmaking at WARNING | Too aggressive — WARNING has ~40-200 txs runway. Pause at EMERGENCY |
 | `eth_getLogs` cruzando block 55,577,490 | Partir query en dos rangos: pre-fork y post-fork (§ 17.2) |
+| Ignorar L1 data fee en presupuesto RON | Post-hardfork, cada tx tiene coste L1 adicional — sumar margen ≥10% a reservas RON (§ 4.1) |
+| Usar `sendTransactionSync` en el hot path principal | Si el proceso cae entre send y receipt, la tx queda huérfana. Reservar para herramientas de admin (§ 5) |
 
 ---
 
@@ -483,13 +487,11 @@ Contract pattern, sliding-window post-L2 design, tuning guidance: see [`referenc
 | Skynet RPC | Disponible | **SUNSET** | Migrar a Alchemy / Chainstack / Dwellir / QuickNode |
 | `eth_getLogs` cross-block | Soportado | **NO cruzar block 55,577,490** | Queries de eventos deben estar acotadas a pre o post-fork |
 | WS subscriptions | 100/día | Por confirmar | Mantener `setInterval` para balance polling (§ 9) |
+| L1 data fee | N/A (sidechain) | **Sí — coste L1 por cada tx** | Añadir margen ≥10% a reserva RON; usar `estimateL1Fee` de `@viem/op-stack` (§ 4.1) |
 
 ### 17.1 Cambios Aplicados (ya en producción)
 
-- `pollingInterval` 250ms en la codebase worker — fijado asumiendo bloques 100-200ms; con el block time real desplegado (2s), ~1000ms (≈ block_time/2) basta. 250ms funciona pero sobre-pollea ~8×/bloque (re-tunear el worker — tech-debt menor)
-- Gas Suggestion API actualizada a tiers `medium`/`high` en lugar de `standard`
-- RPC provider migrado de Skynet → third-party (configurar `RONIN_RPC_URL`)
-- `maxDuelsPerBlock` a revisar: con bloques de 200ms, `5/block` equivale a ~25 tx/s; pasar a sliding window de 5s o elevar a 30/block (§ 15)
+`pollingInterval` 250ms en worker (sobre-pollea ×8/bloque con 2s real — tech-debt menor; 1000ms basta). Gas API → tiers `medium`/`high`. RPC migrado de Skynet → third-party. `maxDuelsPerBlock` a revisar: con bloques 2s, pasar a sliding window 5s o elevar a 30/block (§15).
 
 ### 17.2 Gotcha: eth_getLogs Cross-Fork
 
