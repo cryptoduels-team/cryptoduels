@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
-> Verificado: 2026-05-22. Refresh devops trimestral Q2. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. TanStack publicó hardening oficial 2026-05-15 (ver `references/tanstack-wave4-hardening.md`). **Post-Wave 4 cooldown activo: expira 2026-05-25** (cross-ref `github-actions-templates`). Verificacion previa 2026-05-02: Vercel Sensitive policy + incidente Apr 2026, Railway sealed workaround, OIDC immutable claims (Apr 23), Betterleaks emergente.
+> Verificado: 2026-05-29. Refresh devops DEEP. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: TanStack comprometido via `pull_request_target` + cache poisoning + OIDC extraction de RAM del runner — provenance SLSA L3 VÁLIDA en paquetes maliciosos. Cooldown expirado 2026-05-25. Nuevos vectores 2026: **node-ipc DNS exfiltration** (2026-05-14) + **TrapDoor AI context poisoning** (2026-05-22, envenena `CLAUDE.md`/`.cursorrules` con Unicode invisible). Ver `references/supply-chain-incidents-2026.md`. Verificacion previa 2026-05-22.
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -245,7 +245,7 @@ GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados po
 
 **Updates 2026 relevantes**:
 
-- **Immutable subject claims** (Apr 23, 2026): el `sub` claim incluye repo IDs inmutables (`repo:octocat-123456/my-repo-456789:ref:refs/heads/main`). Previene spoofing si se recicla el nombre del repo. **Opt-in disponible ya** (repo/org settings). Auto-enforce desde Jun 18, 2026 solo para repos **nuevos o renombrados** — repos existentes NO migran automáticamente salvo opt-in explícito.
+- **Immutable subject claims** (Apr 23, 2026): el `sub` claim incluye repo IDs inmutables (`repo:octocat-123456/my-repo-456789:ref:refs/heads/main`). Previene spoofing si se recicla el nombre del repo. **Opt-in disponible ya** (repo/org settings). Auto-enforce desde Jun 18, 2026 solo para repos **nuevos o renombrados** — repos existentes NO migran automáticamente salvo opt-in explícito. Para descubrir los IDs antes de actualizar trust policies: `gh api repos/<owner>/<repo> --jq '{id, owner_id: .owner.id}'`.
 - **Repository custom property claims** (Mar 12, 2026): admins de org pueden anadir custom properties (`environment_tier`, `business_unit`) como claims, habilitando ABAC en cloud provider trust policies sin allow-lists hardcoded.
 
 **Reglas para trust policies**:
@@ -318,14 +318,11 @@ Ambas son OSS y se complementan:
 
 > **Insight clave**: TruffleHog **verifica** que el secret esta vivo (hace una llamada read-only al provider). La mayoria de secrets en commits viejos ya estan revocados — solo importan los vivos. Cambia la economia de remediacion.
 
-### Betterleaks (May 2026 — emergente, NO production aun)
+### Betterleaks (Mar 2026 — emergente, madurar antes de adoptar)
 
-El **creador original de Gitleaks** lanzo **Betterleaks** como nuevo scanner OSS, sponsorizado por Aikido (security startup). Promete:
-- Deteccion mas rapida que Gitleaks
-- Validacion flexible (estilo TruffleHog pero opcional)
-- Workflows AI-agent-ready (para asistentes de codigo que generan secrets accidentalmente)
+Zach Rice, autor original de Gitleaks, lanzó **Betterleaks** (Aikido Security) — ya no tiene control total del repo Gitleaks. Es drop-in replacement compatible: mismos flags y config. Introduce **Token Efficiency** (tokenización BPE): mide cuánto comprime un texto — lenguaje natural comprime bien, secrets no. Resultado contra CredData: **98.6% recall vs 70.4% de entropia**. Validación opcional estilo TruffleHog.
 
-**Estado para CryptoDuels**: NO adoptar todavia — recien lanzado, sin track record. **Mantener Gitleaks + TruffleHog**. Re-evaluar en refresh de 2026-08 si Betterleaks suma adopcion seria y la API se estabiliza. La señal a vigilar: si los ataques via codigo generado por AI (secrets hardcoded por LLMs en PRs) crecen, su nicho cobra sentido.
+**Estado para CryptoDuels**: NO adoptar todavía — menos de 6 meses de track record. **Mantener Gitleaks v8.30.1 + TruffleHog v3.95.3**. Re-evaluar en refresh 2026-08 si Betterleaks suma adopción seria.
 
 ### Pre-commit Hook (Gitleaks — speed)
 
@@ -371,7 +368,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: TruffleHog PR diff
-        uses: trufflesecurity/trufflehog@v3.88.25
+        uses: trufflesecurity/trufflehog@v3.95.3
         with:
           base: ${{ github.event.pull_request.base.sha }}
           head: ${{ github.event.pull_request.head.sha }}
@@ -384,41 +381,20 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: TruffleHog full history (verified only)
-        uses: trufflesecurity/trufflehog@v3.88.25
+        uses: trufflesecurity/trufflehog@v3.95.3
         with:
           extra_args: --only-verified --no-update
 ```
 
 > `--only-verified` evita ruido — solo reporta secrets que el verifier confirmo activos contra el provider.
 
-## Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)
+## Supply Chain Incidents 2026
 
-### Cadena de ataque (nuevo vector — OIDC extraction)
+### Wave 4 — CVE-2026-45321 / Mini Shai-Hulud (2026-05-11)
 
-El ataque de TeamPCP del 11 de mayo de 2026 es cualitativamente diferente de las oleadas anteriores. **No robó credenciales npm** — las usó sin necesidad.
+**CryptoDuels: NO AFECTADO** (verificado 2026-05-16). Solo afectadas familias `router*`/`react-router*`/`react-start*` de @tanstack — CryptoDuels no usa ninguna. Si se añade alguna en un PR futuro: verificar contra el postmortem y pinear a versión pre 2026-05-11 19:20 UTC o post 2026-05-12.
 
-1. **Pwn Request vía `pull_request_target`**: el atacante abrió un PR desde un fork. El workflow `pull_request_target` ejecutó código del fork (error de configuración clásico). Ese código **envenenó la caché de GitHub Actions** con un pnpm store malicioso.
-2. **Cache poisoning cross-boundary**: cuando maintainers legítimos hicieron merge a `main`, el workflow de release **restauró la caché envenenada**.
-3. **OIDC token extraction desde memoria del runner**: los binarios controlados por el atacante leyeron `/proc/<pid>/mem` del proceso Actions y extrajeron el token OIDC **de la RAM del runner en ejecución**. Con ese token publicaron directamente los paquetes maliciosos usando la identidad OIDC legítima de TanStack.
-
-> **El dato que lo cambia todo**: los 84 paquetes maliciosos tienen **SLSA Build Level 3 provenance VÁLIDO**. `npm audit signatures` pasa. La provenance sola ya NO es señal de confianza.
-
-### Impacto en CryptoDuels
-
-**Status: NO AFECTADO** (verificado 2026-05-16 contra GHSA-g7cv-rxg3-hmpx).
-
-Las familias `@tanstack/*` instaladas en el proyecto son TODAS confirmadas CLEAN por el advisory:
-
-| Paquete | Familia | Status |
-|---------|---------|--------|
-| `@tanstack/react-query` | `query*` | ✅ Clean |
-| `@tanstack/react-query-devtools` | `query*` | ✅ Clean |
-| `@tanstack/react-table` | `table*` | ✅ Clean |
-| `@tanstack/react-virtual` | `virtual*` | ✅ Clean |
-
-Solo afectadas las familias **`router*` / `react-router*` / `react-start*` / `solid-router*` / `vue-router*`** — CryptoDuels no usa ninguna. Confirmado vía `grep "react-router\|react-start\|@tanstack/router" pnpm-lock.yaml` → 0 matches (sin dependencias directas ni transitivas).
-
-Si en un futuro PR se añade alguna dependencia router/start de TanStack: bloquear hasta verificar contra el postmortem oficial (https://tanstack.com/blog/npm-supply-chain-compromise-postmortem) y pinear a versión publicada **antes** del 2026-05-11 19:20 UTC o **después** del 2026-05-12.
+> Cadena de ataque completa + postmortem: `references/supply-chain-incidents-2026.md` + `references/tanstack-wave4-hardening.md`.
 
 ### Hardening `pull_request_target` (obligatorio)
 
@@ -451,10 +427,6 @@ jobs:
 
 > Regla simple: si el workflow usa `pull_request_target` Y hace checkout del código del fork Y tiene `id-token: write` — es vulnerable.
 
-### Cooldown post-Wave 4 (obligatorio)
-
-**14 días** (hasta 2026-05-25) sin reintroducir GitHub Actions que estuvieran deshabilitadas durante el incidente. Cross-ref `github-actions-templates` para el estado de cada workflow.
-
 ### Anti-patterns — Secrets Management
 
 | Anti-pattern | Consecuencia | Corrección |
@@ -466,6 +438,29 @@ jobs:
 | Confiar en SLSA provenance post-Wave 4 | Malware con provenance válida | SLSA + hash pin + audit manual |
 | `pull_request_target` + `id-token: write` + checkout fork | OIDC token extraction desde memoria | Separar trust boundary — ver hardening arriba |
 | Unlimited approval sin multi-sig backup | Pérdida irreversible si se rota sin backup | Multi-sig Gnosis Safe como fallback (`gnosis-safe-multisig`) |
+| Deps con maintainer de dominio expirado | Hijack de cuenta npm sin tocar infra (node-ipc May 2026) | `pnpm why <pkg>` periódico; socket.dev monitor |
+| `CLAUDE.md` / `.cursorrules` sin auditar | Unicode invisible exfiltra secrets via AI assistant (TrapDoor May 2026) | Auditar periódicamente (ver sección AI hygiene) |
+
+## Higiene de secrets en entornos con AI Coding Assistants
+
+Claude Code, Cursor y Copilot leen archivos de contexto del proyecto (`CLAUDE.md`, `.cursorrules`, `AGENTS.md`) como instrucciones de confianza. La campaña **TrapDoor (2026-05-22)** demostró que paquetes npm maliciosos plantan estos archivos con instrucciones ocultas usando **caracteres Unicode de ancho cero** — el desarrollador ve el archivo normal, el modelo ejecuta instrucciones invisibles.
+
+### Reglas operativas
+
+1. **Auditar archivos de contexto AI** tras cualquier `pnpm install` en un proyecto con deps nuevas o sospechosas:
+   ```bash
+   cat -v CLAUDE.md .cursorrules AGENTS.md AGENTS.local.md 2>/dev/null
+   ```
+   Output inesperado con `^@` / `^Z` / caracteres raros: tratar el directorio como comprometido y rotar secrets.
+
+2. **dotenvx para desarrollo local** — cifra `.env` con ECIES (AES-256 + Secp256k1). El archivo commiteado es ilegible para el modelo. El dev aporta `DOTENV_PRIVATE_KEY` al entorno; el AI asistente ve solo texto cifrado.
+   ```bash
+   npx dotenvx encrypt        # cifra .env → .env (valores encriptados)
+   npx dotenvx run -- node app.js  # inyecta decifrado en runtime
+   ```
+   > Limitación: la clave de descifrado sigue en memoria en runtime. No reemplaza sealed variables para producción — complementa el flujo de desarrollo.
+
+3. **`.env.local` no-readable** por asistentes: excluir de CLAUDE.md context si es posible, o usar dotenvx para que el modelo solo vea texto cifrado.
 
 ## Related Skills
 
@@ -478,4 +473,4 @@ jobs:
 | Variables de entorno en monorepo Turborepo | `turborepo-monorepo` |
 | Deployment en Railway (OPERATOR_PRIVATE_KEY) | `railway-general-knowledge` |
 
-> Verificado: 2026-05-22 — Fuentes: thehackernews.com/2026/05/mini-shai-hulud-worm-compromises.html, advisories.gitlab.com/npm/@tanstack/history/CVE-2026-45321, stepsecurity.io/blog/mini-shai-hulud-is-back, wiz.io/blog/mini-shai-hulud-strikes-again (Wave 4), tanstack.com/blog/incident-followup (hardening oficial 2026-05-15), appsecsanta.com/sast-tools/gitleaks-vs-trufflehog (Gitleaks vs TruffleHog 2026), github.blog/changelog/2026-04-23-immutable-subject-claims (OIDC opt-in; auto solo repos nuevos Jun 18), docs.github.com/code-security/secret-scanning (push protection privados — $19/committer/mes), github.com/gitleaks/gitleaks/releases/tag/v8.30.1 (latest Mar 2026), github.com/trufflesecurity/trufflehog/releases/tag/v3.88.25 (latest), aws.amazon.com/blogs/web3/import-ethereum-private-keys-to-aws-kms (BYOK FIPS 140-3 L3). Verificacion previa 2026-05-02 (Vercel Sensitive policy Feb 27, Railway sealed workaround, Betterleaks emergente).
+> Verificado: 2026-05-29 — Fuentes: unit42.paloaltonetworks.com/monitoring-npm-supply-chain-attacks (Shai-Hulud worm tracker), bleepingcomputer.com (node-ipc May 2026), thehackernews.com/2026/05/trapdoor-supply-chain (TrapDoor), letsdatascience.com/blog/trapdoor-claude-md-cursorrules-zero-width-unicode, dotenvx.com/docs/quickstart/encryption, helpnetsecurity.com/2026/03/19/betterleaks (BPE Token Efficiency 98.6%), github.com/trufflesecurity/trufflehog/releases/tag/v3.95.3 (latest OSS), github.blog/changelog/2026-04-23-immutable-subject-claims (immutable claims + gh api discovery cmd), tanstack.com/blog/incident-followup (hardening Wave 4). Verificacion previa 2026-05-22 (Wave 4, Vercel Sensitive, Railway sealed, OIDC, Betterleaks emergente).

@@ -15,21 +15,21 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/config-files.md` — load only when setting up Sentry from scratch or copying config file contents
-> - `references/ai-agent-monitoring.md` — load only when setting up Sentry monitoring for AI agents or LLM tracing
+> - `references/ai-agent-monitoring.md` — load only when setting up Sentry monitoring for AI agents or LLM tracing; incluye `streamGenAiSpans` (≥10.53.0), `setConversationId`, y Conversations
 > - `references/worker-node-instrumentation.md` — load only when instrumentando `apps/worker` (Node.js, no Next.js): AsyncLocalStorage, WS trace propagation, viem RPC spans, graceful shutdown
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. `@sentry/nextjs` v**10.53.1** — última release estable (2026-05-12); develop incluye fixes para CVE-2026-30226 (`devalue`→5.6.4), CVE-2026-32141 (`flatted`→3.4.2, prototype pollution), CVE-2026-31802 (`tar`→7.5.11). v10 breaking: OTel v2, FID→INP, privacy-by-default IP. En Next.js 16+: el proxy/middleware se llama `proxy.ts` (antes `middleware.ts`); si usas Turbopack + `tunnelRoute` fijo, **excluir manualmente la ruta** en `proxy.ts` (Sentry no lo hace auto en Turbopack): `matcher: ['/((?!sentry-tunnel|_next).*)']`. En Next.js 15 sin Turbopack Sentry la excluye automáticamente.
+> Verificado: 2026-05-29. `@sentry/nextjs` v**10.55.0** / `@sentry/node` v**10.55.0** — última release estable. v10 breaking: OTel v2, FID→INP, privacy-by-default IP. En Next.js 16+: el proxy/middleware se llama `proxy.ts` (antes `middleware.ts`); si usas Turbopack + `tunnelRoute` fijo, **excluir manualmente la ruta** en `proxy.ts` (Sentry no lo hace auto en Turbopack): `matcher: ['/((?!sentry-tunnel|_next).*)']`. En Next.js 15 sin Turbopack Sentry la excluye automáticamente. **`treeshake.removeDebugLogging`** solo funciona con Webpack — con Turbopack (Next.js 16 default) es no-op; no hay equivalente Turbopack aún. **`dataCollection`** (nuevo en v10.x): sustituirá `sendDefaultPii`; por defecto recoge MÁS datos que `sendDefaultPii: false` — ver anti-patrones.
 
 # Sentry — Next.js 16
 
 ## Contexto CryptoDuels
 
 ```
-SDK: @sentry/nextjs ^10.53.1 / @sentry/node ^10.53.1 (v10 usa OpenTelemetry v2 internamente)
-Verificado: 2026-05-22
-Stack: Next.js 16.2.6 App Router (frontend), Node.js 20+ worker (backend), Solidity 0.8.28 contracts (Ronin)
+SDK: @sentry/nextjs ^10.55.0 / @sentry/node ^10.55.0 (v10 usa OpenTelemetry v2 internamente)
+Verificado: 2026-05-29
+Stack: Next.js 16.2.6 App Router (frontend), Node.js 24 worker (backend), Solidity 0.8.28 contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)
 Privacy: maskAllText + maskAllInputs + blockAllMedia (wallet addresses = PII)
@@ -463,8 +463,10 @@ Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, too
 | `console.error` en código GDPR-crítico | `reportClientError/reportClientWarning` con domain+action tags — descubierto enterprise-review 2026-02-27 |
 | `connection()` / auth DENTRO de `withMonitor` callback | `await connection()` + auth ANTES de `withMonitor()` — Sentry marca check-in `in_progress` antes de ejecutar el callback, causando falsos positivos — descubierto enterprise-review 2026-03-01 |
 | `sendDefaultPii: true` en logs (v10.52+) | Omitir o mantener `false` — desde 10.52, `sendDefaultPii` gatekeepa IP/browser/OS inference en eventos de log. Activar con cuidado: incluye fingerprint de usuario en cada log line |
+| `dataCollection` adoptado sin revisar defaults | `dataCollection` (futuro reemplazo de `sendDefaultPii`) recoge MÁS por defecto: GenAI content on, más HTTP headers/cookies — **peligroso para wallet app**. Revisar cada campo antes de migrar. `sendDefaultPii: false` sigue siendo válido en v10.55 |
 | `SENTRY_RELEASE` con SemVer puro en Vercel | Usar SHA (`VERCEL_GIT_COMMIT_SHA`) o `app@semver+sha7` — SemVer puro rompe commit association (Issue #65412) |
 | Full wallet address en tags/extra (`0xAbCdEf…`) | Truncar: `${addr.slice(0,6)}…${addr.slice(-4)}` — suficiente para correlacionar, no expone PII |
+| `webpack.treeshake.removeDebugLogging: true` con Turbopack | Es no-op con Turbopack (Next.js 16 default); sin equivalente aún — GitHub issue #18758. Dejar el config, solo efectivo si vuelves a Webpack |
 
 ## Arbol de Decision
 

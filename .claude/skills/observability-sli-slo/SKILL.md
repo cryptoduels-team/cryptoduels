@@ -46,7 +46,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. Sentry v10.47 (OTel v2). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Delta 2026-05-22: OpenSLO v1 (§16), Prometheus recording rules para burn rate (§10.1).
+> Verificado: 2026-05-29. Sentry v10.47 (OTel v2). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Delta 2026-05-22: OpenSLO v1 (§15), Prometheus recording rules para burn rate (§10.1). Delta 2026-05-29: tabla comparativa SLO tooling (Sloth / Pyrra / Grafana SLO / OpenSLO) añadida en §16. OpenSLO v1 apiVersion confirmado estable (v2alpha en draft). Prometheus 3.x recording rules sin cambios de sintaxis.
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -437,7 +437,21 @@ spec:
 
 > **CryptoDuels ahora (MVP)**: OpenSLO es overhead para un equipo de 1 dev. Adoptar si/cuando se integren múltiples backends de observabilidad. Guardar la definición en `apps/worker/observability/slos/` cuando llegue el momento.
 
-## 16. Reference Map
+## 16. SLO Tooling Landscape (2026)
+
+Cuándo usar cada herramienta para implementar SLOs con Prometheus/Grafana. OpenSLO es la capa de definición; el resto son generadores o plataformas.
+
+| Herramienta | Tipo | Stack | Cuándo usarla | CryptoDuels |
+|-------------|------|-------|---------------|-------------|
+| **OpenSLO v1** | Spec YAML | Vendor-neutral | Definir SLOs como código, exportar a múltiples backends | Guardar en `apps/worker/observability/slos/` si se adoptan múltiples backends |
+| **Sloth** | Generator CLI/Operator | Prometheus (bare-metal, Docker, K8s) | Auto-genera recording rules + MWMBR alerts desde YAML simple; soporte OpenSLO nativo; built-in UI (`server` cmd) | Mejor opción si se añade Prometheus self-hosted en Railway |
+| **Pyrra** | K8s Operator | Prometheus / Thanos / Mimir en K8s | CRD `ServiceLevelObjective`; genera PrometheusRules; soporte `latencyNative` (histogramas nativos Prometheus 3.x) | Relevante solo si CryptoDuels migra a K8s |
+| **Grafana SLO** | Managed app | Grafana Cloud exclusivo | UI guiada; auto-genera dashboards + alertas + recording rules; API + Terraform; ventana por defecto **28 días** (≠ 30d) | Relevante si se migra a Grafana Cloud; nota la diferencia de ventana vs SLOs definidos en §5 |
+| **Sentry Metrics** | Managed SDK | Sentry Cloud | Distribuciones + gauges sin infra; burn rate calculado internamente | **Stack actual CryptoDuels MVP** — no requiere ninguno de los anteriores |
+
+> **CryptoDuels ahora (MVP Railway + Sentry)**: ninguna herramienta adicional necesaria. Si se añade Prometheus self-hosted → **Sloth** es la elección natural (más simple que Pyrra, soporta OpenSLO, sin K8s requerido). Pyrra queda para cuando haya un clúster K8s. Grafana SLO queda si se adopta Grafana Cloud.
+
+## 17. Reference Map
 
 | Topic | Skill / File |
 |-------|-------------|

@@ -24,6 +24,35 @@ export const redis = new Redis(process.env.REDIS_URL!, {
 
 **Env var**: `REDIS_URL` = `redis://default:<password>@redis.railway.internal:6379` (URL de Railway dashboard → service → Connect).
 
+## `railway metrics` — Flags de referencia (may 2026)
+
+```bash
+railway metrics                          # Última hora (default)
+railway metrics --since 6h               # Últimas 6 horas; también acepta --since 7d
+railway metrics --cpu --memory           # Solo CPU y RAM
+railway metrics --http --path /health    # Métricas HTTP filtradas por ruta
+railway metrics --http --method POST     # Filtrar por método HTTP
+railway metrics --all                    # Tabla compacta: todos los servicios
+railway metrics --watch                  # TUI live con charts en tiempo real
+railway metrics --json                   # JSON estructurado (útil para CI/scripts)
+railway metrics --raw --json             # Raw data para scripting avanzado
+```
+
+> **NOTA WS**: `--http` excluye tráfico WebSocket desde abr-2026. Para el worker CryptoDuels: usar `--http` para latencias REST, `railway metrics` sin flags para carga total (WS incluido).
+
+## Comandos de agente y MCP (abr 2026)
+
+| Comando | Propósito |
+|---------|-----------|
+| `railway mcp install` | Configura MCP local para Claude Code, Cursor, Codex, OpenCode |
+| `railway skills install` | Instala railway skill en `~/.agents/skills`; `--agent <name>` para target específico |
+| `railway skills update` | Actualiza skills instaladas |
+| `railway skills remove` | Desinstala skills |
+| `railway shell` | Shell local cargado con variables Railway (alternativa ergonómica a `railway run`) |
+| `railway setup agent` | Auto-configura Railway para agentes detectados en la máquina (one-shot) |
+
+Remote MCP (`mcp.railway.com`): conectar desde Claude Code con `claude mcp add railway --transport http https://mcp.railway.com`. Auth via OAuth, 7 tools disponibles incluyendo `railway-agent` escape hatch.
+
 ## Redis Template Version
 
 | Template | Version | Comando Railway |
@@ -56,6 +85,7 @@ export const redis = new Redis(process.env.REDIS_URL!, {
 | Railpack config not found | `railway.json` not in root | Railway does not follow rootDirectory for config — use absolute path from repo root |
 | Build still using Nixpacks | Service was created before Railpack default | Set `"builder": "RAILPACK"` in `railway.json` or update service settings in dashboard |
 | App fails to bind on legacy env | Bound a `0.0.0.0` solo | Cambia a `::` (dual-stack) — IPv6-only legacy envs lo requieren |
+| IPv6 outbound falla con `ENETUNREACH` | Outbound IPv6 desactivado (default) | Activar en Settings → Networking → Enable Outbound IPv6 + redeploy. GA para todos los workspaces desde abr-2026; IPv4 sigue en paralelo al activarlo. |
 | Stale service name en logs (Locomotive) | Metadata cache 10–20 min | Esperar refresh o reiniciar Locomotive; aplica solo si renombraste el servicio |
 
 ---

@@ -6,7 +6,7 @@ description: >
 metadata:
   author: gentleman-programming
   version: "1.2"
-  verified: 2026-05-15
+  verified: 2026-05-29
   gh_cli: ">=2.89.0"
 scope: root
 auto_invoke:
@@ -60,6 +60,17 @@ The GGA pre-commit hook enforces Conventional Commits at write time. Key rules:
 - The hook fires on every `git commit` — there is no bypass in normal workflow.
 
 If the hook rejects your commit, fix the message and re-run. Do NOT use `--no-verify`.
+
+**Windows — push/main hook blocker**: a bash hook blocks any command that contains both `git push` **and** the substring `"main"` in the same string. The safe pattern is to separate push from PR creation — never chain them:
+
+```bash
+# Bad — triggers the hook blocker (one command contains push + "main")
+git push origin HEAD && gh pr create --base main
+
+# Good — two separate commands
+git push origin HEAD
+gh pr create --base main
+```
 
 ---
 
@@ -255,26 +266,26 @@ Copilot is available as a reviewer option on all plans that include Copilot code
 
 ## Auto-merge in 2026 (BREAKING CHANGE)
 
-GitHub changed auto-merge behavior on **2026-03-25**: you can no longer enable auto-merge until ALL PR requirements (required checks, approvals, CODEOWNERS reviews) are already met. The API returns HTTP 422 if you try to enable it earlier.
+GitHub changed auto-merge behavior on **2026-03-25**: `gh pr merge --auto` returns HTTP 422 unless ALL PR requirements (required checks, approvals, CODEOWNERS reviews) are already met. But once all requirements are met you can just merge directly — `--auto` is redundant at that point.
 
-```bash
-# Old workflow (broken since 2026-03-25):
-gh pr create ... && gh pr merge --auto --squash    # 422 if checks/reviews not yet green
-
-# New workflow:
-gh pr create ...                                    # open PR
-# wait for CI green + required reviews
-gh pr merge --auto --squash                         # NOW you can enable auto-merge
-```
-
-CryptoDuels sequence:
+**CryptoDuels canonical sequence (synchronous merge):**
 
 1. `gh pr create ...`
 2. Run `/enterprise-review` and address findings.
-3. Wait until checks pass and required reviewers approve.
-4. `gh pr merge --auto --squash --delete-branch`
+3. `gh pr checks <num> --watch` — block until all checks are green.
+4. `gh pr merge <num> --squash --delete-branch`
 
-> Tip: `gh pr checks --watch` blocks the terminal until all checks finish. Useful right before enabling auto-merge.
+> `--auto` is intentionally omitted from step 4. Before 2026-03-25 it was common to enable auto-merge right after creating the PR and let GitHub merge when ready — that now returns HTTP 422 before requirements are met. Since the CryptoDuels flow already waits for green checks + review before merging, synchronous merge is simpler and avoids the 422 entirely.
+
+```bash
+# BROKEN pattern (pre-2026 habit — avoid):
+gh pr create ... && gh pr merge --auto --squash    # 422 if checks/reviews not yet green
+
+# CryptoDuels correct flow:
+gh pr create --title "feat(vault): add deposit flow" -m "..." --base main
+gh pr checks <num> --watch                         # wait for CI green
+gh pr merge <num> --squash --delete-branch         # synchronous merge once all reqs met
+```
 
 ---
 
@@ -305,9 +316,9 @@ gh pr edit <num> --add-label needs-review
 gh pr edit <num> --title "..." --body "..."
 
 # Merge
-gh pr merge --squash --delete-branch          # immediate squash merge
-gh pr merge --auto --squash --delete-branch   # auto-merge once requirements met
-gh pr ready <num>                             # mark draft as ready for review
+gh pr merge <num> --squash --delete-branch         # synchronous squash merge (preferred — see § Auto-merge)
+gh pr merge --auto --squash --delete-branch        # only valid AFTER all reqs met (redundant post-2026-03-25)
+gh pr ready <num>                                  # mark draft as ready for review
 ```
 
 ---
@@ -378,8 +389,8 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 | Self-assign | `--assignee @me` |
 | Link issue | `Closes #123` in body |
 | Watch CI | `gh pr checks <num> --watch` |
-| Squash merge | `gh pr merge --squash --delete-branch` |
-| Auto-merge (2026) | `gh pr merge --auto --squash` (only AFTER reqs met) |
+| Squash merge | `gh pr merge <num> --squash --delete-branch` |
+| Auto-merge note (2026) | Redundant — merge directly once reqs met. `--auto` → 422 if used before all reqs pass |
 | Mark ready | `gh pr ready <num>` |
 | Split large PR | `/chained-pr` skill |
 

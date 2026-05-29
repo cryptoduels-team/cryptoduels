@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
-> Verificado: 2026-05-22. Delta: Vercel Flags GA + progressive rollouts CLI, GrowthBook en Vercel Marketplace, OpenFeature adapter `@flags-sdk/openfeature`, timelock UUPS ≥48h (contratos >$1M), OWASP SC Top 10 2026 (#10 proxy vulns), observabilidad Speed Insights en Rolling Release. Railway blue-green sin cambios — sigue vigente.
+> Verificado: 2026-05-29. Delta: fix `advancementType: "manual-approval"` (era `"manual"` — incorrecto), alias CLI `vercel rr`, Observability tab con sección Rolling Releases dedicada + logs version-labeled, GrowthBook MCP server para agent workflows, una línea sobre commoditización de flags (Cloudflare Flagship beta). Railway blue-green sin cambios — sigue vigente.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
 
@@ -90,7 +90,7 @@ La forma recomendada de hacer canary en Vercel sin middleware custom. Divide el 
 
 ```bash
 vercel deploy --prod                              # crea release candidate
-vercel rolling-release start --dpl <url>          # arranca el rollout
+vercel rr start --dpl <url>                       # alias corto (equivalente a vercel rolling-release)
 vercel rolling-release fetch                      # check status + metricas
 vercel rolling-release approve --dpl <url>        # avanza al siguiente stage
 vercel rolling-release complete --dpl <url>       # promociona a 100%
@@ -102,7 +102,7 @@ vercel rolling-release abort --dpl <url>          # corta y vuelve a la base
 ```bash
 vercel rolling-release configure --cfg '{
   "enabled": true,
-  "advancementType": "manual",
+  "advancementType": "manual-approval",
   "stages": [
     {"targetPercentage": 10},
     {"targetPercentage": 50},
@@ -113,7 +113,7 @@ vercel rolling-release configure --cfg '{
 
 **Siempre activar Skew Protection junto a Rolling Releases** — sin esto, un usuario puede cargar HTML de v1 y golpear una API de v2, rompiendo Server Actions.
 
-**Observabilidad durante el rollout:** mientras el canary esta activo, el dashboard de Deployments muestra Speed Insights comparando la release candidate vs la base. Complementar con tus propias metricas via Sentry/Datadog antes de aprobar cada stage.
+**Observabilidad durante el rollout:** mientras el canary esta activo, el tab Observability tiene una sección dedicada "Rolling Releases" con metricas en tiempo real (error rates, Core Web Vitals, TTFB) comparando release candidate vs base. Los logs durante el rollout están etiquetados por version (version-labeled) para depuración precisa. La página Deployments muestra la release con badge "Canary" y el porcentaje de trafico activo. Complementar con tus propias metricas via Sentry antes de aprobar cada stage.
 
 #### Preview Deployments
 
@@ -249,9 +249,10 @@ Para CryptoDuels (1 dev, sin lock-in):
 
 **Opcion recomendada: Vercel Flags (GA 2026) + GrowthBook**
 - **Vercel Flags** es GA y tiene dashboard propio en Vercel, evaluaciones con replicacion global en milisegundos, observabilidad en Runtime Logs y Web Analytics integrada
-- **GrowthBook** ahora esta en el Vercel Marketplace (categoria Experimentation): integra con Edge Config via `@flags-sdk/growthbook`, flags evaluados en <15ms p99, sin API call external en cada request
+- **GrowthBook** ahora esta en el Vercel Marketplace (categoria Experimentation): integra con Edge Config via `@flags-sdk/growthbook`, flags evaluados en <15ms p99, sin API call external en cada request. Bonus: tiene MCP server nativo — compatible con Claude Code para gestionar flags directamente desde el entorno de desarrollo sin salir del IDE
 - **Progressive rollouts nativos** en Vercel Flags: `vercel flags rollout` CLI con schedule automatico — trafico se mueve de variante A a B por tiempo sin intervencion manual
 - Compatible con **OpenFeature** (CNCF standard) via `@flags-sdk/openfeature`: si en el futuro cambia de provider, cero cambios en application code
+- **Tendencia 2026:** los flags se están volviendo infraestructura commoditizada (Cloudflare Flagship beta, AWS construyendo su propia solución). El ecosistema open-source (GrowthBook, Unleash) gana terreno frente al SaaS caro
 
 **Anti-patron:** LaunchDarkly — solo justificado si el equipo crece a 5+ devs o se necesita enterprise compliance.
 
@@ -393,4 +394,4 @@ Tiempo: ~2 minutos
 | Multi-sig Gnosis Safe para upgrades | `gnosis-safe-multisig` |
 | Rollback plan UI/UX | `redesign-skill` |
 
-> Verificado: 2026-05-22 — Fuentes: vercel.com/docs/flags/vercel-flags, vercel.com/changelog/progressive-rollouts-in-vercel-flags, vercel.com/docs/rolling-releases, vercel.com/docs/flags/vercel-flags/sdks/openfeature, docs.growthbook.io/integrations/vercel, vercel.com/marketplace/growthbook, openfeature.dev/docs/reference/sdks/client/web, dev.to/ohmygod/owasp-smart-contract-top-10-2026, zealynx.io/blogs/upgrade-patterns-security, docs.railway.com/deployments, vercel.com/docs/skew-protection
+> Verificado: 2026-05-29 — Fuentes: vercel.com/docs/cli/rolling-release, vercel.com/changelog/rolling-releases-are-now-generally-available, vercel.com/changelog/progressive-rollouts-in-vercel-flags, vercel.com/docs/rolling-releases, vercel.com/docs/flags/vercel-flags/sdks/openfeature, docs.growthbook.io/integrations/vercel, vercel.com/marketplace/growthbook, infoq.com/news/2026/05/cloudflare-flagship-openfeature, flagshark.com/blog/open-source-feature-flag-tools-compared-2026, docs.railway.com/deployments, docs.railway.com/deployments/healthchecks, vercel.com/docs/skew-protection

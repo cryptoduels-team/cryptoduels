@@ -36,9 +36,32 @@ La migración principal afecta a los paquetes del worker, no a `@vercel/otel` (q
 | Cambio | Detalle |
 |--------|---------|
 | Versiones estables | `>=2.0.0` (antes `1.x`); inestables `>=0.200.0` (antes `0.x`) |
-| Node.js mínimo | 18+ (dropeado 14/16) |
+| Node.js mínimo | 18+ (dropeado 14/16); worker CryptoDuels usa Node 24 ✓ |
 | `sdk-logs` env vars | Las variables de entorno ya NO se aplican automáticamente al instanciar `LoggerProvider` directamente — usar siempre `NodeSDK` de `@opentelemetry/sdk-node` |
 | `@opentelemetry/api` | Sin breaking changes — código existente compatible |
+| `OTEL_METRICS_EXPORTER` | Nuevo valor `"prometheus"` — activa `PrometheusExporter` automáticamente |
+
+### Nuevas features 2.0 relevantes para CryptoDuels
+
+**PrometheusExporter via NodeSDK** (exposición de métricas en `/metrics`):
+
+```typescript
+import { PrometheusExporter } from '@opentelemetry/exporter-prometheus'
+
+const sdk = new NodeSDK({
+  resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'cryptoduels-worker' }),
+  metricReader: new PrometheusExporter({ port: 9464 }), // Railway puede scrapearlo
+  instrumentations: [getNodeAutoInstrumentations()],
+})
+```
+
+**ComposableAnnotatingSampler + ComposableRuleBasedSampler** (sampling avanzado post-MVP):
+
+```typescript
+// Permite samplear diferente según tipo de span — útil cuando se quiera
+// guardar siempre los spans de accounting invariant sin OTel Collector
+import { ComposableRuleBasedSampler } from '@opentelemetry/sdk-trace-base'
+```
 
 **Logs Bridge API**: `@opentelemetry/api-logs` sigue siendo **alpha** (sin garantía de estabilidad). Para CryptoDuels: mantener Pino → stdout → ingestion Railway/Axiom. No instrumentar vía Logs Bridge en producción hasta que alcance stable en `@opentelemetry/api`.
 
@@ -46,7 +69,7 @@ Referencia: [blog OTel JS SDK 2.0](https://opentelemetry.io/blog/2025/otel-js-sd
 
 ---
 
-## Setup Worker (Node.js 20+)
+## Setup Worker (Node.js 20+ / 24)
 
 ```bash
 pnpm add @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node \
@@ -59,12 +82,17 @@ import { NodeSDK } from '@opentelemetry/sdk-node'
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { resourceFromAttributes } from '@opentelemetry/resources'
-import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions'
+import {
+  ATTR_SERVICE_NAME,
+  ATTR_SERVICE_VERSION,
+  ATTR_SERVICE_INSTANCE_ID,  // nuevo en semconv 1.41 stable
+} from '@opentelemetry/semantic-conventions'
 
 const sdk = new NodeSDK({
   resource: resourceFromAttributes({
     [ATTR_SERVICE_NAME]: 'cryptoduels-worker',
     [ATTR_SERVICE_VERSION]: process.env.npm_package_version ?? 'dev',
+    [ATTR_SERVICE_INSTANCE_ID]: process.env.RAILWAY_REPLICA_ID ?? 'local',
   }),
   traceExporter: new OTLPTraceExporter({ url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT }),
   instrumentations: [getNodeAutoInstrumentations({
@@ -73,6 +101,34 @@ const sdk = new NodeSDK({
 })
 sdk.start()
 ```
+
+### ESM con Node 24 (worker CryptoDuels)
+
+El worker usa ESM. Node 24 soporta `module.register()` sin necesitar `--experimental-loader`:
+
+```typescript
+// apps/worker/src/otel-esm-hook.mts — ejecutar ANTES del entry point
+import { register } from 'node:module'
+import { pathToFileURL } from 'node:url'
+
+// Registra el hook OTel para que la auto-instrumentacion pueda parchear imports ESM
+register('@opentelemetry/instrumentation/hook.mjs', pathToFileURL('./'))
+```
+
+```jsonc
+// package.json — scripts
+{
+  "start": "node --import ./src/otel-esm-hook.mts --import ./src/instrumentation.ts src/index.ts"
+}
+```
+
+Alternativa (`--experimental-loader`, compatible con todos los Node >= 18):
+
+```bash
+NODE_OPTIONS="--experimental-loader=@opentelemetry/instrumentation/hook.mjs" node src/index.ts
+```
+
+> Gotcha: `--import` solo carga el archivo, pero **no registra el loader ESM**. Para auto-instrumentacion correcta en ESM se necesita el hook además del `--import`. Si el worker usa CJS (compilado por tsc), este paso no es necesario.
 
 ## Semantic Conventions 1.41 — naming actual
 
@@ -102,6 +158,10 @@ Deprecaciones notables a tener en cuenta:
 - `ATTR_HTTP_URL` → `ATTR_URL_FULL`
 - `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`
 - `ATTR_NET_PEER_NAME` → `ATTR_SERVER_ADDRESS`
+
+Nuevos exports **stable** en v1.41 (no estaban en versiones anteriores):
+- `ATTR_SERVICE_INSTANCE_ID` → `service.instance.id` (útil en Railway para identificar replica)
+- `ATTR_SERVICE_NAMESPACE` → `service.namespace` (útil para separar prod/staging en dashboards)
 
 **Migración gradual**: la mayoría de SDKs siguen emitiendo atributos HTTP legacy por defecto. Para activar semconv stable HTTP:
 

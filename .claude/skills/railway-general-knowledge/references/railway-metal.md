@@ -45,11 +45,11 @@ Aunque Railway Metal está en producción, el **control plane de Railway** (dash
 - Los edge proxies fallaron al expirar el cache de rutas (dependen del control plane GCP)
 - **~8 horas** de plataforma inaccesible para todos los usuarios
 
-**Lección para CryptoDuels**: Railway Metal no elimina el riesgo de plataforma. El worker debe ser idempotente, reconstruir estado desde on-chain al arrancar, y no asumir disponibilidad continua.
-
 Post-mortem oficial: [blog.railway.com/p/incident-report-may-19-2026-gcp-account-outage](https://blog.railway.com/p/incident-report-may-19-2026-gcp-account-outage)
 
-Railway ha comprometido migrar el control plane fuera de GCP como parte del roadmap post-incidente.
+**Actualización post-incidente (may 2026)**: Railway completó el cutover a un **network router distribuido**. Tráfico ahora puede redirigirse vía enlaces de backup entre Metal/AWS/GCP si un cloud falla. El control plane completo (dashboard API, auth) aún está en proceso de migración fuera de GCP — no eliminado del todo.
+
+**Lección para CryptoDuels**: el worker sigue debiendo ser idempotente y reconstruir estado desde on-chain al arrancar. La resiliencia mejoró (data-plane), pero no está garantizada (control-plane parcial). No depender de Railway uptime para la correctness del juego.
 
 ## Migración a Metal
 
