@@ -48,21 +48,21 @@ best practices. Complementa a `/learn` (que crea skills nuevas).
 ## Modo --list (rapido, sin investigacion)
 
 1. Leer `.claude/skills/update-skills/groups.yaml`
-2. Mostrar tabla al usuario:
+2. Contar las skills de cada grupo **directamente desde el YAML** — NO hardcodear el conteo aqui, se desincroniza cuando el YAML crece. Mostrar tabla al usuario con el conteo en vivo (`<n>` = numero de entradas bajo `skills:` de ese grupo):
 
 ```
 | Grupo | Skills | Descripcion |
 |-------|--------|-------------|
-| frontend | 14 | UI, framework, CSS, componentes |
-| web3 | 7 | Wallet, on-chain frontend, USDC flows |
-| blockchain | 10 | Smart contracts, deploy, audit |
-| backend | 13 | Worker Node.js, WebSocket, matchmaking, Redis |
-| testing | 8 | Unit, integration, E2E, fuzz |
-| security | 7 | Seguridad full-stack: contratos, app, audit |
-| devops | 11 | CI/CD, deploy, monitoring, observabilidad |
-| design | 8 | UI/UX, accesibilidad, SEO, landing |
-| games | 4 | Juegos CryptoDuels, animaciones, anti-cheat |
-| patterns | 10 | Patrones transversales de arquitectura y codigo |
+| frontend | <n> | UI, framework, CSS, componentes |
+| web3 | <n> | Wallet, on-chain frontend, USDC flows |
+| blockchain | <n> | Smart contracts, deploy, audit |
+| backend | <n> | Worker Node.js, WebSocket, matchmaking, Redis |
+| testing | <n> | Unit, integration, E2E, fuzz |
+| security | <n> | Seguridad full-stack: contratos, app, audit |
+| devops | <n> | CI/CD, deploy, monitoring, observabilidad |
+| design | <n> | UI/UX, accesibilidad, SEO, landing |
+| games | <n> | Juegos CryptoDuels, animaciones, anti-cheat |
+| patterns | <n> | Patrones transversales de arquitectura y codigo |
 ```
 
 3. Nota: algunas skills aparecen en multiples grupos (ej: `solidity-testing` en blockchain y testing). Esto es intencional.
