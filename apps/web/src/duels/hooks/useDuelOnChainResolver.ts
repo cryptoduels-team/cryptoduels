@@ -165,7 +165,9 @@ export function useDuelOnChainResolver({
   const fetchAndResolveDuelRef = useRef<
     ((client: PublicClient, duelIdBn: bigint, fromBlock: bigint) => Promise<boolean>) | null
   >(null);
+  // react-doctor-disable-next-line react-hooks-js/refs -- React-sanctioned lazy-init: ref written once when null; never influences render output
   if (fetchAndResolveDuelRef.current === null) {
+    // react-doctor-disable-next-line react-hooks-js/refs -- React-sanctioned lazy-init: ref written once when null; never influences render output
     fetchAndResolveDuelRef.current = async (
       client: PublicClient,
       duelIdBn: bigint,
