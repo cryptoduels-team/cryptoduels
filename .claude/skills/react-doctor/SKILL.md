@@ -1,8 +1,8 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.5"
-upstream: millionco/react-doctor@0.2.1
+version: "1.0.0-cryptoduels.6"
+upstream: millionco/react-doctor@0.2.11
 scope: frontend
 auto_invoke:
   - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
@@ -22,7 +22,7 @@ Upstream tracks two independent versions:
 
 | Field | Current | What it tracks |
 |-------|---------|----------------|
-| `upstream: millionco/react-doctor@0.2.1` | **0.2.1** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Pre-1.0, iterating fast — see CHANGELOG for breaking changes between minors. |
+| `upstream: millionco/react-doctor@0.2.1` | **0.2.1** | npm package version (the binary `pnpm dlx react-doctor@0.2.11` downloads). Pre-1.0, iterating fast — see CHANGELOG for breaking changes between minors. |
 | `version: "1.0.0-cryptoduels.5"` | **1.0.0-cryptoduels.5** | Skill format contract version. Suffix `-cryptoduels.N` marks local adaptation iterations. |
 
 The CLI binary can keep iterating (0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract hasn't changed shape. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
@@ -39,7 +39,7 @@ The 100/100 high-water mark was measured against `0.1.2`. Upgrading to `0.2.1` i
 | Per-surface diagnostic controls added (0.2.0) — design/tailwind demoted from PR-comment surface | Scoring unchanged, reporting narrowed |
 | Internal refactor into `@react-doctor/core`, `@react-doctor/project-info`, `@react-doctor/types` (0.2.0) | No CLI surface change |
 
-**Before bumping `pnpm dlx react-doctor@latest` in CI or hooks**: run a full scan (`--full`), re-baseline the score, and update the Score floor section below. The 100/100 mark is annotated as "measured at `0.1.2` on `897ff1f`" until re-validated.
+**Before bumping `pnpm dlx react-doctor@0.2.11` in CI or hooks**: run a full scan (`--full`), re-baseline the score, and update the Score floor section below. The 100/100 mark is annotated as "measured at `0.1.2` on `897ff1f`" until re-validated.
 
 ### Adaptations vs upstream
 
@@ -53,11 +53,11 @@ The 100/100 high-water mark was measured against `0.1.2`. Upgrading to `0.2.1` i
 
 | Trigger | Command |
 |---------|---------|
-| **After edits to `apps/web/**/*.{ts,tsx}`** (default) | `pnpm dlx react-doctor@latest apps/web --verbose --diff` |
-| **Full audit** (cleanup pass, baseline reset) | `pnpm dlx react-doctor@latest apps/web --verbose` |
-| **Pre-commit hook / CI gate** (changed files only) | `pnpm dlx react-doctor@latest apps/web --staged --fail-on error --offline` |
-| **Score-only check** (cheap signal) | `pnpm dlx react-doctor@latest apps/web --score` |
-| **Diagnose specific finding** | `pnpm dlx react-doctor@latest apps/web --explain <file:line>` |
+| **After edits to `apps/web/**/*.{ts,tsx}`** (default) | `pnpm dlx react-doctor@0.2.11 apps/web --verbose --diff` |
+| **Full audit** (cleanup pass, baseline reset) | `pnpm dlx react-doctor@0.2.11 apps/web --verbose` |
+| **Pre-commit hook / CI gate** (changed files only) | `pnpm dlx react-doctor@0.2.11 apps/web --staged --fail-on error --offline` |
+| **Score-only check** (cheap signal) | `pnpm dlx react-doctor@0.2.11 apps/web --score` |
+| **Diagnose specific finding** | `pnpm dlx react-doctor@0.2.11 apps/web --explain <file:line>` |
 | **Dead-code (knip) — standalone** ⚠ react-doctor 0.2.x skips it internally | `cd apps/web && pnpm dlx knip` (see known-issues) |
 
 Do NOT run on `apps/worker` (Node.js, no React) nor `contracts/` (Solidity).
@@ -73,6 +73,7 @@ Do NOT run on `apps/worker` (Node.js, no React) nor `contracts/` (Solidity).
 - `100/100` — established 2026-05-15 on `main` HEAD `897ff1f` after PRs #392 + #393 + #394 (CLI `0.1.2`, knip OK).
 - `94/100` — established 2026-05-22 on `main` HEAD `e01da65` after the React Review warning batch (PRs #508–#516). CLI `0.2.x`, knip skipped (dead-code not counted), 60 findings, 0 Tier 1 errors.
 - `0 reportable issues` — established 2026-05-22 on `main` HEAD `58d91bd` after the full-scan cleanup (PRs #519–#522). CLI `0.2.x`, knip skipped. Score `No issues detected` (≈100/100 sans the knip bug).
+- `0 reportable issues` — re-established 2026-05-29 on `main` after the v0.2.11 re-baseline (PRs #585-#587 + batch-4 suppressions). CLI **pinned to `@0.2.11`** (was `@latest`, which had silently drifted 0.2.1→0.2.11 and added the `react-hooks-js/*` rule family = ~295 raw findings, ~95% FP/accepted for this codebase). Triage: deslop/unused-file + react-hooks-js/todo not adopted (config); manual-memo 3 removed / 11 documented; refs 1 fixed (ChessBoard) / 21 documented; final 22 all accepted/library/test (0 real). To bump the pin: re-scan the new version, re-triage deltas, update this bullet.
 
 To reset the floor (rare, only after fixing an entire batch of issues), update this section AND upsert the memory entry under `topic_key: tooling/react-doctor-baseline` with the new score, the date, the branch/PR, and the commit SHA that established it. Do not commit code that lowers the score below the floor without explicit director sign-off and a memory entry documenting why the regression is acceptable.
 
@@ -117,7 +118,7 @@ Full schema, env var detection, CLI flags, and config examples: [`references/con
 
 ## Critical gotcha: Claude Code = non-interactive install
 
-`pnpm dlx react-doctor@latest install` from a Claude Code session **installs silently for ALL detected agents** (Claude Code, Codex, Cursor, OpenCode, etc.). This is **intentional behavior**, not a bug — react-doctor detects `CLAUDECODE`/`CLAUDE_CODE` env vars and skips prompts to prevent agentic sessions from hanging on input.
+`pnpm dlx react-doctor@0.2.11 install` from a Claude Code session **installs silently for ALL detected agents** (Claude Code, Codex, Cursor, OpenCode, etc.). This is **intentional behavior**, not a bug — react-doctor detects `CLAUDECODE`/`CLAUDE_CODE` env vars and skips prompts to prevent agentic sessions from hanging on input.
 
 **If you only want Claude Code**: clean up afterwards with `rm -rf .agents .continue .factory .mcpjam .neovate .roo` (preserve only `.claude/skills/react-doctor/`).
 

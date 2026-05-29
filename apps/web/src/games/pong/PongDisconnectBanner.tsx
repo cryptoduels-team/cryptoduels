@@ -26,6 +26,7 @@ export function PongDisconnectBanner() {
 
   const secondsLeft =
     startedAtMs !== null && graceMs !== null
+      // react-doctor-disable-next-line react-hooks-js/purity -- tick-driven countdown display; component re-renders every 250ms to show live wall-clock (canonical tick-display pattern)
       ? Math.max(0, Math.ceil((graceMs - (Date.now() - startedAtMs)) / 1000))
       : DEFAULT_SECONDS_LEFT;
 

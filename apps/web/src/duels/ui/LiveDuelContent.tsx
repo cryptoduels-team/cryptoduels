@@ -170,6 +170,7 @@ function LiveDuelContentInner() {
         payload: {
           duelId,
           choice,
+          // react-doctor-disable-next-line react-hooks-js/purity -- Date.now() read inside the event handler at dispatch time, not render output; idempotent per call
           timestamp: Date.now(),
         },
       });
@@ -260,7 +261,7 @@ function LiveDuelContentInner() {
         <div className="relative z-10 mt-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-elevated px-3 py-1 font-display text-[11px] font-medium text-text-secondary">
             <span className="size-1.5 rounded-full bg-opponent-blue" aria-hidden="true" />
-            Jugando contra Bot
+            Jugando contra bot
           </span>
         </div>
       )}

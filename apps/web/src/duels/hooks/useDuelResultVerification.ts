@@ -73,7 +73,7 @@ export function useDuelResultVerification(
   // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
   useEffect(() => {
     terminalRef.current = false;
-    // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- this effect also resets an imperative ref (terminalRef), which cannot run during render (Rules of React); not convertible to render-time state adjustment. Critical R3-01 reset.
+    // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change, react-hooks-js/set-state-in-effect -- this effect also resets an imperative ref (terminalRef), which cannot run during render (Rules of React); not convertible to render-time state adjustment. Critical R3-01 reset.
     setState(PENDING);
   }, [duelId]);
 
@@ -90,7 +90,7 @@ export function useDuelResultVerification(
       // Collect skip events synchronously (pure) — Sentry side effect after.
       const skips: SkipEvent[] = [];
       const outcome = extractAndVerifyDuelLog(
-        logs as ReadonlyArray<DuelResolvedLog>,
+        logs as ReadonlyArray<DuelResolvedLog>, // wagmi→domain boundary cast; wagmi types the arg as Log[] but our domain type is narrower — safe because the ABI is the source of truth
         duelId,
         wsWinner,
         (s) => {

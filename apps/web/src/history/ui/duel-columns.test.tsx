@@ -29,6 +29,7 @@ function makeRow(overrides: Partial<DuelRecord>): DuelRecord {
 }
 
 function TableHarness({ data }: { data: DuelRecord[] }) {
+  // react-doctor-disable-next-line react-hooks-js/incompatible-library -- test harness (useReactTable); not production
   const table = useReactTable({
     data,
     columns: duelColumns,

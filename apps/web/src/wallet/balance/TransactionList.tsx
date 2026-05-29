@@ -34,6 +34,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
   // Compiler PR #31820). Compiling this component makes the table silently stop
   // reacting to data changes in a production build. See react-table-compiler-optout.test.ts.
   'use no memo';
+  // react-doctor-disable-next-line react-hooks-js/incompatible-library -- TanStack Table v8 compiler incompatibility, already mitigated by the 'use no memo' opt-out above
   const table = useReactTable<Transaction>({
     data: transactions,
     columns: transactionColumns,

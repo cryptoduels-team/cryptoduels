@@ -139,6 +139,7 @@ const ChessGameStub = ({
     isTie: boolean;
   }) => void;
 }) => {
+  // react-doctor-disable-next-line react-hooks-js/immutability -- test stub ref assignment; not production
   gameOverHandlerRef.current = onGameOver;
   return (
     <div

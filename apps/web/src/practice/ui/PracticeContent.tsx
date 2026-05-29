@@ -170,6 +170,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   // `actions` is referentially stable (see usePracticeMachine — useRef lazy
   // init) so listing it in deps is safe and honest.
   useEffect(() => {
+    // react-doctor-disable-next-line react-doctor/no-event-handler -- effect-driven action from async URL-derived initialGameId, not a DOM event
     if (initialGameId) {
       actions.selectGame(initialGameId);
     }
@@ -186,6 +187,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
         gameIdInPlaying === 'dice' ||
         gameIdInPlaying === 'higher-lower')
     ) {
+      // react-doctor-disable-next-line react-hooks-js/set-state-in-effect -- phase-transition reset (animationDone); side-effect that cannot run at render time; non-looping
       setAnimationDone(false);
       actions.resolveInstantGame();
     }
@@ -197,6 +199,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   // playing, so phase change is sufficient.)
   useEffect(() => {
     if (state.phase === 'playing') {
+      // react-doctor-disable-next-line react-hooks-js/set-state-in-effect -- phase-transition reset on phase==='playing'; intentional, non-looping
       setAnimationDone(false);
     }
   }, [state.phase]);
@@ -204,7 +207,9 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   // Focus result heading when entering result phase. Refs are exempt from
   // dependency arrays per React's rules — only state.phase and animationDone
   // are listed because they are the actual reactive triggers.
+  // react-doctor-disable-next-line react-doctor/no-effect-chain -- animationDone is the chain link; focus management after async phase transition requires both conditions; cannot collapse into a single effect without losing the animation sequencing
   useEffect(() => {
+    // react-doctor-disable-next-line react-doctor/no-event-handler -- focus management after async phase transition; target not in DOM at trigger time
     if (state.phase === 'result' && animationDone) {
       resultHeadingRef.current?.focus();
     }
@@ -294,6 +299,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
         result={result}
         headingRef={resultHeadingRef}
         onRestart={handleRestart}
+        // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- inline arrow in prop; router.push is stable (Next.js App Router); destructuring `push` would require an extra variable scope for a single call site
         onExit={() => router.push('/lobby')}
       />
     );
@@ -318,12 +324,14 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
 
         {state.phase === 'playing' && (
           <div key={`playing-${state.gameId}`} className="w-full">
+            {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- in-component render helper; React Compiler inlines it (no new identity per render); non-money-path practice screen */}
             {renderPlayingPhase()}
           </div>
         )}
 
         {state.phase === 'result' && (
           <div key={`result-${animationDone ? 'screen' : 'anim'}`} className="w-full">
+            {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- in-component render helper; React Compiler inlines it; non-money-path practice screen */}
             {renderResultOrAnimation()}
           </div>
         )}

@@ -40,6 +40,7 @@ export function DataTable<TData>({
   // read mutable internal state; compiling this component makes sorting/pagination
   // silently stop reacting in a production build. See react-table-compiler-optout.test.ts.
   'use no memo';
+  // react-doctor-disable-next-line react-hooks-js/incompatible-library -- TanStack Table v8 compiler incompatibility, already mitigated by the 'use no memo' opt-out above
   const table = useReactTable<TData>({
     data,
     columns,
