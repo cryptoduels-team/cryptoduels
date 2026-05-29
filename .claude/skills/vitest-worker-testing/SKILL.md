@@ -9,9 +9,7 @@ description: >-
   fixtures, async leak detection, error scenario testing, and Redis integration
   testing (ioredis-mock for unit tests, testcontainers for integration tests,
   matchmaking queue pairing, nonce management, rate limiting).
-  Triggers on vitest, test.ts, spec.ts, viem mock, ws mock, fake timers,
-  pool:forks, BigInt assertions, duel fixture, heartbeat test, redis test,
-  ioredis-mock, testcontainers, matchmaking test, nonce test, rate limit test.
+  Triggers on vitest, test.ts, spec.ts, viem mock, ws mock, fake timers, pool:forks, BigInt assertions, duel fixture, heartbeat test, redis test, ioredis-mock, testcontainers, matchmaking test, nonce test, rate limit test.
 trigger: "cuando se escriben o depuran tests del worker Node.js con Vitest"
 scope: backend
 auto_invoke:
@@ -52,7 +50,8 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/vitest-examples.md` — implementaciones concretas (mock factories, WS server setup, fixture factories, templates completos).
+> - `references/vitest-examples.md` — config `viteModuleRunner`, mock factories de viem (`PublicClient`/`WalletClient`), harness WS (`bootWsHarness`, gotchas de timing), fake timers (heartbeat, graceful drain).
+> - `references/vitest-examples-fixtures-and-scenarios.md` — aserciones BigInt, fixtures de duel state, setup de async leak detection, test tags/filtering, error scenarios, template completo de `MatchmakingEngine`.
 > - `references/redis-testing.md` — patrones Redis: ioredis-mock vs testcontainers, `vi.hoisted` Cluster mock, `globalSetup` con `provide`/`inject`, MatchmakingQueue/NonceManager/RateLimiter completos.
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
@@ -321,7 +320,7 @@ it('drains immediately if no connected clients', async () => {
 });
 ```
 
-**See `references/vitest-examples.md` for HeartbeatManager and MatchmakingQueue test examples.**
+**See `references/vitest-examples.md` for HeartbeatManager examples. MatchmakingEngine template completo: `references/vitest-examples-fixtures-and-scenarios.md`.**
 
 ## 6. BigInt Assertions
 
@@ -332,13 +331,13 @@ expect(balance).toBe(50_000_000n);          // literal BigInt
 expect(balance).toEqual(BigInt('50000000')); // from string
 ```
 
-Custom `toBeBigInt` matcher and JSON serialization test patterns: **see `references/vitest-examples.md`.**
+Custom `toBeBigInt` matcher and JSON serialization test patterns: **see `references/vitest-examples-fixtures-and-scenarios.md`.**
 
 ## 7. Duel State Fixtures
 
 Use factory functions: `pendingDuel(overrides?)`, `activeDuel(overrides?)`, `resolvedDuel(winner, overrides?)`, `cancelledDuel(overrides?)`, `playerFixture(address?, overrides?)`.
 
-Full implementations in `test/fixtures/duels.ts`: **see `references/vitest-examples.md`.**
+Full implementations in `test/fixtures/duels.ts`: **see `references/vitest-examples-fixtures-and-scenarios.md`.**
 
 ## 8. Async Leak Detection — Vitest 4.1+
 
@@ -428,7 +427,7 @@ export default async function ({ provide }) {
 | Invalid WS JSON | `client.send('not-valid-json')` → `vi.waitFor(() => CLOSED)` |
 | VRF timeout | `vi.useFakeTimers()` → advance 5min → check status === 'CANCELLED' |
 
-**Full implementations: `references/vitest-examples.md`.**
+**Full implementations: `references/vitest-examples-fixtures-and-scenarios.md`.**
 
 ## 11. Common Pitfalls
 
@@ -485,7 +484,8 @@ El worker usa Redis para matchmaking queues, nonce management, rate limiting y p
 | Topic | Reference |
 |---|---|
 | **Shared WS test harness (canónico)** | `apps/worker/src/__tests__/factories/ws-test-harness.ts` |
-| Full examples (mock factories, WS setup, fixtures, templates) | `references/vitest-examples.md` |
+| Config viteModuleRunner, mock factories viem, WS harness, fake timers | `references/vitest-examples.md` |
+| BigInt assertions, fixtures, async leak setup, tags, error scenarios, MatchmakingEngine template | `references/vitest-examples-fixtures-and-scenarios.md` |
 | Redis testing completo (ioredis-mock, testcontainers, queues, nonces, rate limit) | `references/redis-testing.md` |
 | General test best practices | `.claude/skills/testing-patterns` |
 | Hardhat + Chai (contracts) | `.claude/skills/solidity-testing` |
