@@ -35,7 +35,8 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/caching-examples.md` — load only when needing concrete ioredis or TanStack Query caching code
+> - `references/caching-examples.md` — load only when needing concrete ioredis / Worker caching code
+> - `references/caching-examples-frontend.md` — load only when needing TanStack Query / frontend caching code
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -462,4 +463,5 @@ Implementación completa con métricas en `references/caching-examples.md` → `
 | RNS resolution caching | `rns-integration` |
 | Operator wallet balance monitoring | `operator-wallet-management` |
 | Observability / SLI-SLO | `observability-sli-slo` |
-| Código completo (ioredis + TQ) | `references/caching-examples.md` |
+| Código completo — Worker (ioredis) | `references/caching-examples.md` |
+| Código completo — Frontend (TanStack Query) | `references/caching-examples-frontend.md` |
