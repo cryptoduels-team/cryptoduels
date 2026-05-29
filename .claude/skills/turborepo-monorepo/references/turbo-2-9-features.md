@@ -1,6 +1,6 @@
 # Turborepo 2.9 — Features aplicables a CryptoDuels
 
-> Verificado: 2026-05-22. Turborepo 2.9 (Mar 2026), latest stable: 2.9.14. Proyecto en `^2.9.14`.
+> Verificado: 2026-05-29. Turborepo 2.9 (Mar 2026), latest stable: 2.9.15. Proyecto en `^2.9.14` (caret → resuelve a 2.9.15).
 
 Esta es la referencia detallada de las novedades 2.9 que afectan la configuracion de CryptoDuels. La SKILL.md principal solo enumera; aqui van los ejemplos completos.
 

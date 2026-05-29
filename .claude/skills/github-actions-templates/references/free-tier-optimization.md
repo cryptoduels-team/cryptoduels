@@ -47,7 +47,7 @@ runs-on: ubuntu-slim
 - Build Next.js (RAM y CPU intensivo)
 - Hardhat compile + test
 
-Ahorro estimado: ~30% del costo por minute (precios reducidos para slim).
+Ahorro estimado: **75% del costo** por job (ubuntu-slim = 25% del precio de un Linux 2-core normal, GA desde ene 22 2026). Especificaciones: 1 vCPU, 5 GB RAM, max 15 min/job.
 
 ## Estrategias para minimizar minutos
 

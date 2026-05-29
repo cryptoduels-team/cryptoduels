@@ -1,13 +1,12 @@
 # Sentry Node.js — apps/worker (CryptoDuels)
 
-> Reference para `apps/worker` (Node 20+). Cubre setup en worker no-Next.js, AsyncLocalStorage,
+> Reference para `apps/worker` (Node 24). Cubre setup en worker no-Next.js, AsyncLocalStorage,
 > WebSocket trace propagation, Ronin RPC instrumentation, y graceful shutdown. Cargar al
 > instrumentar el worker — no leer en setup de frontend.
 
 ## Setup en `apps/worker`
 
-El worker NO es Next.js — usa `@sentry/node` (no `@sentry/nextjs`). El init MUST ir en un archivo
-preload que se importa antes que cualquier otro modulo (incluido viem, ws, ioredis):
+El worker NO es Next.js — usa `@sentry/node` v10.55.0 (no `@sentry/nextjs`). Node 24 soportado con binarios prebuilt. El init MUST ir en un archivo preload que se importa antes que cualquier otro modulo (incluido viem, ws, ioredis):
 
 ```typescript
 // apps/worker/src/instrument.ts — FIRST IMPORT

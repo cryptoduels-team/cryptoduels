@@ -30,12 +30,12 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-22. CLI v4.26.0. **Delta mayo 2026** (refresh deep):
+> Verificado: 2026-05-29. CLI v4.65.0. **Delta may-2026** (refresh deep):
 > - **Railway Metal GA** — infraestructura propia Railway. Regiones Metal disponibles para **todos los planes** (Trial/Hobby/Pro): US, Europa, SE Asia. Hasta 50% menos egress, 40% menos disk. Ver `references/railway-metal.md`.
-> - **GCP Outage 19-may-2026** — ~8h plataforma caída (GCP suspendió cuenta Railway). Workers en Metal/AWS siguieron up pero edge proxies cayeron al expirar cache de rutas. Actualiza gotcha de reliability (antes: nov-2025).
-> - **`railway scale` TUI** (#0289, 8-may): escalar réplicas por región desde terminal interactivo. **CLI metrics** (#0290, 15-may): métricas de uso de recursos via CLI.
+> - **GCP Outage 19-may-2026** — ~8h plataforma caída (GCP suspendió cuenta Railway). Workers en Metal/AWS siguieron up pero edge proxies cayeron al expirar cache de rutas. Post-incidente: **network router distribuido completado** — tráfico redirige via Metal/AWS/GCP si un cloud falla. Gotcha de idempotencia sigue vigente (control plane completo aún en migración).
+> - **`railway scale` TUI** (#0289, 8-may): escalar réplicas por región sin redeploy (env patch). **`railway metrics`** (#0290, 15-may): CPU/RAM/red/volumen desde CLI; flags `--since 6h`, `--cpu/--memory`, `--http --path /ruta`, `--watch`, `--json`. **WS excluido de HTTP metrics** (abr-2026) — métricas HTTP del worker no se distorsionan con tráfico WS.
 > - **ioredis `family: 0` OBLIGATORIO** — sin este flag el worker no conecta a Redis via `redis.railway.internal`. DNS privado tarda ~3s: retry/backoff en startup. Ver Gotchas + `references/troubleshooting.md`.
-> - **Redis template oficial desactualizado** — Official Railway Redis = v7.x. Para Redis 8: community-maintained (8.6.1). **`rootDirectory` rompe pnpm** en monorepo. **Region** = Metal abierto a todos (fix claim anterior: Pro-only era pre-Metal).
+> - **Redis template oficial desactualizado** — Official Railway Redis = v7.x. Para Redis 8: community-maintained (8.6.1). **`rootDirectory` rompe pnpm** en monorepo. **IPv6 outbound GA** para todos los workspaces sin feature flag (antes opt-in manual); sigue disabled por defecto, requiere redeploy.
 
 # Railway General Knowledge
 
@@ -225,10 +225,11 @@ Or as `railway.json`:
 - **Dual-stack IPv4+IPv6** (envs creados tras 16-oct-2025) — la DNS interna resuelve a ambos. **Legacy envs = IPv6-only** (binding a `0.0.0.0` falla).
 - **Bind a `::`** (todas las interfaces) para compatibilidad legacy + nuevo. En Node: `server.listen({ port, host: '::' })`.
 
-### Outbound IPv6 (opt-in, abr 2026)
+### Outbound IPv6 (GA, abr 2026 — todos los workspaces)
 
 - Disabled por defecto. Activar en Service → Settings → Networking → **Enable Outbound IPv6** + redeploy.
-- IPv4 sigue funcionando en paralelo (no exclusivo). Útil cuando un destino externo (RPC, API) tiene mejor performance o solo soporta IPv6.
+- IPv4 sigue funcionando en paralelo. Sin activarlo: IPv6 falla con `ENETUNREACH`.
+- Útil cuando un destino externo (RPC, API) tiene mejor performance o solo soporta IPv6.
 
 ### Reference Variables (cross-service)
 
@@ -329,8 +330,8 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 | Networking | `railway domain` | Manage domains |
 | AI Agent (abr 2026) | `railway agent` | Sesión interactiva Railway Agent |
 | AI Agent (abr 2026) | `railway agent -p "prompt"` | Query natural-language (debug, redeploy, config) |
-| Scaling TUI (may 2026) | `railway scale` | TUI interactivo: escalar réplicas por región desde terminal |
-| Metrics CLI (may 2026) | `railway metrics` | Métricas de CPU/RAM/egress del servicio desde CLI |
+| Scaling TUI (may 2026) | `railway scale` | TUI interactivo: escalar réplicas por región sin redeploy |
+| Metrics CLI (may 2026) | `railway metrics` | CPU/RAM/red/vol desde CLI; `--watch` para TUI live, `--json` para scripting |
 
 > **Remote MCP** (`mcp.railway.com`): conecta Claude Desktop/Cursor a Railway via OAuth. Listar proyectos, leer/actualizar variables, redeployar, delegar tareas al `railway-agent` interno. Sin tokens en disco. Permisos por workspace, revocable desde Settings.
 
@@ -476,7 +477,8 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 | Operator nonce queue | Rebuild from on-chain state on startup; Railway restart = fresh process |
 | WebSocket auth header | Ronin RPC WS requires `X-API-Key`; set as sealed Railway env var |
 | Bind a `::` no `0.0.0.0` | Private networking dual-stack (IPv4+IPv6 nuevo / IPv6-only legacy) — bind a todas las interfaces |
-| Reliability mitigation | Worker reconstruye estado on-chain en startup (Ronin events). NO depender de Railway uptime para correctness — idempotente + crash-safe. GCP outage 19-may-2026: ~8h caída total (edge proxies fallaron al expirar cache de rutas). Post-mortem: `blog.railway.com/p/incident-report-may-19-2026-gcp-account-outage` |
+| Reliability mitigation | Worker idempotente + on-chain state recovery al arrancar. GCP outage 19-may-2026: ~8h caída. Post-incidente: network router distribuido completado — tráfico redirige via Metal/AWS/GCP si un cloud falla. Control plane completo aún en migración; mitigation sigue vigente. Ver `references/railway-metal.md`. |
+| WS traffic en HTTP metrics | `railway metrics --http` excluye tráfico WS (abr 2026). Usar `--http` para latencias REST, `railway metrics` sin flags para carga total del worker. |
 | Log shipping | Railway sin log drain nativo. Deployar **Locomotive** (mismo proyecto que worker) o app-side via Sentry SDK |
 
 ---
@@ -493,5 +495,5 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 | Railway dashboard → Variables | Set `RONIN_RPC_URL`, `VAULT_ADDRESS`, `SENTRY_DSN`, etc. |
 | Railway dashboard → Networking | TCP proxy config, custom domains, private networking |
 | Railway dashboard → Deployments | Rollback, build logs, deployment history |
-| `references/troubleshooting.md` | Tabla situacional de problemas + tabla de anti-patrones |
+| `references/troubleshooting.md` | Tabla situacional de problemas + anti-patrones + `railway metrics` flags + comandos MCP/agent/shell (abr-may 2026) + IPv6 `ENETUNREACH` fix |
 | `references/railway-metal.md` | Railway Metal GA: regiones, precios, anycast, static IPs, GCP outage may-2026 |

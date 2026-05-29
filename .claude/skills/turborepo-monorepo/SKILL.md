@@ -31,13 +31,14 @@ metadata:
 
 ## Critical Rules
 
-- Turborepo `^2.9.14` minimum (`2.9.12` shipped 3 CVEs: VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE). Upgrade path: `npx @turbo/codemod migrate`. pnpm `9.x` is the only supported package manager (`packageManager` field in root `package.json`) — NEVER `npm` or `yarn`.
+- Turborepo `^2.9.14` minimum (`2.9.12` shipped 3 CVEs: VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE). Latest stable: **2.9.15**. Upgrade path: `npx @turbo/codemod migrate`. pnpm `9.x` is the only supported package manager (`packageManager` field in root `package.json`) — NEVER `npm` or `yarn`.
 - Workspace layout is screaming architecture by domain: `contracts/` (Hardhat), `apps/web/` (Next.js, Vercel deploy), `apps/worker/` (Node.js WS, Railway deploy), `packages/shared/` (types + constants + validation only). Each package has its own `name` field — Turbo uses it for `--filter` and dependency resolution.
 - turbo.json microsyntax (stable in 2.9): use `$TURBO_ROOT$` in `inputs` for repo-root-relative paths (shared `tsconfig.json`, root configs), use `$TURBO_EXTENDS$` in package-level configs to inherit + append arrays instead of replacing. Add `description` to every task — improves onboarding and AI agent comprehension (relevant in vibe-coded project).
 - Schema URL is `https://turbo.build/schema.json` — `.dev` and `.com` redirect but the canonical is `.build`. Always start `turbo.json` with `"$schema": "https://turbo.build/schema.json"`.
 - Selective builds: `turbo run build --filter=worker` (single package), `turbo run test --filter="...[origin/main]"` (changed since main), `turbo run lint --affected` (incremental CI). `turbo prune web` (positional arg) — `--scope` is DEPRECATED.
 - Environment variables: declare in `turbo.json` `env: ["VARNAME"]` and `globalEnv` for cross-task vars. Use `--env-mode=loose` for Railway (worker reads Railway-injected env at runtime). Strict mode breaks Vercel preview deployments — keep loose unless production has been verified.
 - Graceful Shutdown (Turbo 2.9.7+) is critical for `apps/worker` on Railway: Turbo propagates SIGTERM to dev tasks, allowing the worker to drain WS connections before kill. Without it, `turbo dev` killing the worker mid-flight leaks sockets.
+- **3.0 deprecations (in effect from 2.9, removed in 3.0)**: `--parallel` flag (use `persistent: true` + `concurrency`), `--daemon`/`--no-daemon`, `TURBO_REMOTE_ONLY`/`--remote-only` (use `--cache=remote:rw`), `turbo-ignore`, `--graph` with `.png/.pdf/.json`, `globalDependencies`/`globalEnv` at root level (use `globalConfiguration` future flag → `global.inputs`/`global.env`). CryptoDuels' real `turbo.json` uses none of the deprecated paths. See `references/turbo-3-0-migration.md`.
 - Shared types: import from explicit file paths in `@cryptoduels/shared` — NEVER barrel `index.ts` re-exports (causes bundle bloat in `apps/web`, breaks tree-shaking). Example: `import { Envelope } from '@cryptoduels/shared/src/protocol/envelope'`.
 
 ## Context Economy
@@ -47,16 +48,11 @@ metadata:
 > - `references/turbo-2-9-features.md` — load solo cuando aplicas microsyntax (`$TURBO_ROOT$`, `$TURBO_EXTENDS$`), `description` field, `turbo query`, Graceful Shutdown, `turbo watch`/`interruptible`, o future flags
 > - `references/turbo-boundaries.md` — load cuando configures `turbo boundaries` o apliques reglas de tags entre paquetes
 > - `references/pnpm-catalogs.md` — load cuando centralices versiones compartidas con el protocolo `catalog:`
+> - `references/turbo-3-0-migration.md` — load cuando prepares migración a 3.0 o necesites la tabla completa de deprecaciones y future flags
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-22. Proyecto en **Turborepo `^2.9.14`** (root `package.json`). Latest stable: **2.9.14**. Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — actualizar a `^2.9.14` asap si estás en versión anterior.
->
-> **Microsyntax** ya disponible (estables): `$TURBO_ROOT$` en `inputs` (rutas relativas al repo root, ideal para `tsconfig.json` compartido) y `$TURBO_EXTENDS$` en package configs para heredar+append en lugar de reemplazar arrays. **`description` field** en tasks: util para onboarding y AI agents (relevante en proyecto vibe-coded). **`turbo prune` deprecó `--scope`** → usar argumento posicional `turbo prune web`. Nueva `pruneIncludesGlobalFiles` future flag copia `globalDependencies` al output pruned.
->
-> **Schema URL real del repo**: `https://turbo.build/schema.json` (la `.dev` y `.com` redirigen, pero el turbo.json actual usa `.build`).
->
-> Upgrade: `npx @turbo/codemod migrate`.
+> Verificado: 2026-05-29. Proyecto en **Turborepo `^2.9.14`** (root `package.json`). Latest stable: **2.9.15**. Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable, OpenTelemetry experimental, structured logging JSON, future flags para preparar 3.0, Graceful Shutdown (2.9.7+). **2.9.12** trajo 3 CVEs — actualizar a `^2.9.14` asap. **3.0 en canary** (May 2026): `turbo docs`, Bun workspaces nativo, todos los deprecated de 2.9 eliminados. Ver 12.13 + `references/turbo-3-0-migration.md`. **Microsyntax estable**: `$TURBO_ROOT$`, `$TURBO_EXTENDS$`, `description` en tasks. `turbo prune` usa posicional (no `--scope`). Schema: `turbo.build/schema.json`. Upgrade: `npx @turbo/codemod migrate`.
 
 # Turborepo Monorepo — CryptoDuels
 
@@ -464,6 +460,7 @@ jobs:
 | 12.10 | `turbo boundaries` (experimental) | Enforza separación entre packages: detecta imports no declarados y aplica reglas por tags. Alineado con screaming architecture de CryptoDuels. Ver `references/turbo-boundaries.md` |
 | 12.11 | `turbo watch` + `interruptible` | Alternativa a `dev --parallel` cuando las herramientas no detectan cambios en dependencias del workspace. `interruptible: true` reinicia el worker al cambiar `packages/shared`. Ver `references/turbo-2-9-features.md §9` |
 | 12.12 | pnpm `catalog:` protocol | Centraliza versiones compartidas (typescript, viem, vitest) en `pnpm-workspace.yaml`. CryptoDuels no lo usa todavía — recomendado al siguiente bump de deps compartidas. Ver `references/pnpm-catalogs.md` |
+| 12.13 | Deprecaciones 3.0 + `globalConfiguration` future flag | 7 deprecaciones en 2.9 (removidas en 3.0): `--parallel`, `--daemon`, `TURBO_REMOTE_ONLY`, `turbo-ignore`, `--graph png/pdf/json`, `--scope` (prune), `globalDependencies`/`globalEnv` root. CryptoDuels ya está limpio de todas ellas. Ver `references/turbo-3-0-migration.md` |
 
 **Highlight Batch 2026**: Turbo 2.0+ ya incluye TS flags en el cache key (68-74% reduccion en builds incrementales) — esto NO requiere config nueva, viene activo por defecto.
 
@@ -482,7 +479,9 @@ jobs:
 | Including `.next/cache/**` in outputs | Cache artifact is huge | Exclude with `!.next/cache/**` |
 | Committing `.turbo/` directory | Local cache in git history | Add to `.gitignore` |
 | Hardcoding `"pipeline"` key (v1 API) | Deprecated in Turborepo v2 | Use `"tasks"` key |
-| No `globalDependencies` for tsconfig | tsconfig changes miss cache | Add `"tsconfig.json"` to `globalDependencies` |
+| `globalDependencies: ["tsconfig.json"]` | Deprecated in 2.9 (removed in 3.0) | Use `$TURBO_ROOT$` in task `inputs` or enable `globalConfiguration` future flag |
+| `--parallel` flag in scripts | Deprecated — discards task graph and caching | Use `persistent: true` + `concurrency` setting instead |
+| `--daemon` / `TURBO_REMOTE_ONLY` | Deprecated flags (removed in 3.0) | Use `--cache=remote:rw` for remote-only; daemon auto-managed |
 
 ## 14. Reference Map
 
@@ -496,4 +495,5 @@ jobs:
 | `turbo prune` + Docker deploy | `references/turbo-prune-deployment.md` |
 | `turbo boundaries` — lint de dependencias | `references/turbo-boundaries.md` |
 | pnpm `catalog:` — versiones centralizadas | `references/pnpm-catalogs.md` |
+| Deprecaciones 3.0 + future flags | `references/turbo-3-0-migration.md` |
 | Turborepo official docs | https://turbo.build/repo/docs |

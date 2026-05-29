@@ -1,7 +1,7 @@
 # Sentry AI Agent Monitoring — Reference
 
 > Extraido del skill principal para mantenerlo bajo 500 lineas. Leer cuando se implemente AI agent monitoring.
-> Verificado: 2026-05-01.
+> Verificado: 2026-05-29.
 
 ## Overview
 
@@ -96,6 +96,47 @@ Sentry trackea transiciones de span entre agentes — cuando un agente delega a 
 ### Vercel AI SDK v6 Integration
 Auto-instrumentacion con Vercel AI SDK v6. No requiere setup extra mas alla de `tracesSampleRate > 0`.
 
+## streamGenAiSpans (≥10.53.0)
+
+Nueva opción que envía los spans `gen_ai` como items v2 separados en lugar de incluirlos en la transacción. Obligatorio si los spans de AI se descartan por exceder el límite de payload, y **requerido para que Conversations funcione**:
+
+```typescript
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  tracesSampleRate: 0.1,
+  streamGenAiSpans: true,  // recommended para todos los setups de AI monitoring
+  integrations: [openAIIntegration()],
+})
+```
+
+## Conversations (multi-turn)
+
+`setConversationId()` vincula todos los spans AI de la misma conversación. Requiere `streamGenAiSpans: true` y `sendDefaultPii: true` (los inputs/outputs se capturan solo con PII activo):
+
+```typescript
+import * as Sentry from '@sentry/nextjs'
+
+// Al iniciar una conversación con el usuario
+const conversationId = crypto.randomUUID()
+Sentry.setConversationId(conversationId)
+
+// Todos los spans gen_ai dentro de este scope se etiquetan con gen_ai.conversation.id
+// Visible en Sentry UI → Insights → AI → Conversations
+```
+
+> ⚠️ CryptoDuels: si activas Conversations, `sendDefaultPii: true` expone inputs del usuario. Evaluar si el contexto (lobby chat, soporte) justifica el riesgo antes de activar.
+
+## Array Attributes en spans y logs (v10.x)
+
+Arrays de primitivos (`string`, `number`, `boolean`) son ahora valores válidos en `setAttributes`. Arrays con elementos no-primitivos se descartan silenciosamente:
+
+```typescript
+span.setAttributes({
+  'duel.player_addresses': ['0xAbCd…1234', '0xEfGh…5678'],  // válido
+  'duel.game_types': [0, 1, 2],  // válido
+})
+```
+
 ## Anti-patrones AI Monitoring
 
 ```typescript
@@ -109,4 +150,7 @@ console.log('Tokens used:', tokens)
 
 // MAL: tracesSampleRate: 0 con AI monitoring
 // BIEN: tracesSampleRate > 0 (minimo 0.1) — AI monitoring requiere tracing
+
+// MAL: streamGenAiSpans omitido con AI monitoring activo
+// BIEN: streamGenAiSpans: true — previene que spans grandes se descarten
 ```

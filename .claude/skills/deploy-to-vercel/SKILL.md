@@ -17,7 +17,8 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
-> Verificado: 2026-05-22. Deltas 22-may vs 15-may: (a) **corrección crítica** — `proxy.ts` corre en Node.js únicamente (Edge NO soportado en Next.js 16, instrucción previa era incorrecta); (b) `after()` de `next/server` como API nativa para tareas post-respuesta; (c) variables sensibles por defecto en CLI + incidente seguridad abril 2026; (d) Trusted Sources OIDC GA (13-may-2026) → `references/trusted-sources.md`; (e) Skew Protection por defecto en proyectos nuevos + max age = lifetime; (f) Remote Cache gratuito confirmado.
+> Verificado: 2026-05-29. Deltas 29-may vs 22-may: (a) `vercel.ts` — config programática TypeScript con `@vercel/config`, alternativa a `vercel.json`; (b) CLI native binary `@vercel/vc-native` (may-2026) — sin dependencia Node.js, code-signed; (c) `experimental.nodeMiddleware` documentado como opción futura para middleware Node.js adicional; (d) `now.json` removido el 31-mar-2026; (e) sección OG Image movida a `references/og-image.md`.
+> Deltas 22-may vs 15-may (vigentes): `proxy.ts` solo Node.js; `after()` de `next/server`; variables sensibles por defecto CLI; Trusted Sources OIDC GA → `references/trusted-sources.md`; Skew Protection max age = lifetime; Remote Cache gratuito.
 > Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo se paga CPU activa, no I/O idle.
 > Q1 2026 (vigente): Retención smart para previews con PR abierto; Native Deployment Checks; AI agent CLI (`discover`/`guide`); OAuth 2.0 Device Flow (legacy `--github`/`--gitlab`/`--bitbucket` removidos 26-Feb-2026).
 
@@ -126,6 +127,8 @@ Our `proxy.ts` middleware generates a per-request nonce injected into CSP header
 - **XSS en nonces (CVE-2026-44576)**: `next@16.2.6` incluye el fix. Cualquier versión anterior con CSP nonces + App Router es vulnerable.
 
 > **`proxy.ts` corre en Node.js únicamente** — el Edge runtime NO está soportado en `proxy.ts` (Next.js 16). No es configurable. `apps/web/proxy.ts` ya está en Node.js (confirmado en código). Si en algún momento se necesita Edge, usar `middleware.ts` (deprecated) — pero NO es nuestro caso.
+>
+> **`experimental.nodeMiddleware`** (Next.js 16): si en el futuro se necesita middleware Node.js adicional (distinto de `proxy.ts`), añadir `experimental: { nodeMiddleware: true }` en `next.config.ts` y exportar `export const config = { runtime: 'nodejs' }` en el archivo de middleware. Conlleva coste de Vercel Functions + Fluid Compute. No requerido para la configuración actual.
 
 ---
 
@@ -195,32 +198,12 @@ Optimización de costes: `images.minimumCacheTTL: 2678400` (31 días) reduce tra
 
 ## OG Image Generation (`@vercel/og`)
 
-Para generar imágenes dinámicas de Open Graph (social cards, duel previews):
+Ver detalle completo en `references/og-image.md`.
 
-```tsx
-// app/api/og/route.tsx  — App Router incluye @vercel/og via next/og, no instalar aparte
-import { ImageResponse } from 'next/og';
-
-export const runtime = 'edge'; // Excepción válida: @vercel/og es stateless + Edge-optimized
-
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const player = searchParams.get('player') ?? 'Player';
-  return new ImageResponse(
-    <div style={{ display: 'flex', fontSize: 48, background: '#0a0a0a', color: '#fff', padding: 40 }}>
-      {player} · CryptoDuels
-    </div>,
-    { width: 1200, height: 630 }
-  );
-}
-```
-
-- Bundle limit: **500KB** (incluye JSX, fuentes, imágenes).
-- Sólo `Noto Sans` incluida por defecto. Fuentes custom vía opción `fonts`.
-- Añadir la ruta a `robots.txt` → `Allow: /api/og` para que crawlers de redes sociales accedan.
-- Vercel cachea automáticamente las imágenes generadas en CDN (headers correctos inyectados automáticamente).
-
-Cross-ref: skill `seo` (Q2 2026).
+- Usar `ImageResponse` de `next/og` (incluido en App Router — no instalar aparte).
+- `export const runtime = 'edge'` en `/api/og/route.tsx` — única excepción válida a la regla Node.js.
+- Bundle limit: **500KB**. Vercel cachea en CDN automáticamente.
+- Cross-ref: skill `seo`.
 
 ---
 
@@ -310,7 +293,7 @@ vercel teams list --format json 2>/dev/null
 
 If the user belongs to multiple teams, present all team slugs as a bulleted list and ask which one. Once selected, pass `--scope <team-slug>` on all subsequent CLI commands.
 
-If already linked (`.vercel/project.json` or `.vercel/repo.json` exists), the `orgId` in those files determines the team — no need to ask.
+If already linked (`.vercel/project.json` or `.vercel/repo.json` exists), the `orgId` in those files determines the team — confirm it with the user before proceeding if uncertain.
 
 **Do NOT** use `vercel project inspect`, `vercel ls`, or `vercel link` to detect state in an unlinked directory — they will prompt interactively. Only `vercel whoami` is safe to run anywhere.
 
@@ -392,6 +375,12 @@ vercel login
 
 > **Login flow change (Feb-2026)**: `vercel login your@email.com` y los flags `--github`/`--gitlab`/`--bitbucket`/`--oob` están removidos. El flujo actual es OAuth 2.0 Device Flow — `vercel login` abre una URL para autorizar el dispositivo.
 
+> **CLI native binary (may-2026)**: alternativa experimental sin dependencia de Node.js — arranque más rápido, binario firmado con certificado de código, credenciales en macOS Keychain:
+> ```bash
+> pnpm i -g @vercel/vc-native -f
+> ```
+> El flag `-f` es obligatorio porque instala los mismos nombres globales `vercel` / `vc`. Disponible para macOS, Linux y Windows en x64 y arm64.
+
 Then link and deploy as above.
 
 ---
@@ -419,6 +408,32 @@ bash ~/.claude/skills/deploy-to-vercel/resources/deploy.sh apps/web
 ```
 
 **Tell the user:** "Your deployment is ready at [previewUrl]. Claim it at [claimUrl] to manage your deployment."
+
+---
+
+## `vercel.ts` — Configuración programática (2026)
+
+`vercel.ts` es la alternativa TypeScript a `vercel.json`: ejecuta en build time, permite lógica dinámica y tiene tipado completo vía `@vercel/config`. Ambos formatos son mutuamente excluyentes — usar uno u otro.
+
+```bash
+pnpm add -D @vercel/config
+```
+
+```ts
+// vercel.ts (en raíz del monorepo)
+import type { VercelConfig } from '@vercel/config/v1';
+
+export const config: VercelConfig = {
+  fluid: true, // Fluid Compute per-deployment (alternativa al toggle de Dashboard)
+  functions: {
+    'apps/web/app/api/**': { maxDuration: 15 },
+  },
+};
+```
+
+Ventaja vs `vercel.json`: podés leer `process.env` para cambiar config según entorno, compartir helpers entre proyectos del monorepo, y tener autocompletado del IDE.
+
+> **Nota CryptoDuels**: `now.json` fue removido el 31-mar-2026. Si existe un `now.json` en el repo, renombrarlo a `vercel.json` — sin cambios de contenido. `vercel.ts` es la vía recomendada para configuración no trivial.
 
 ---
 

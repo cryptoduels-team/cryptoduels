@@ -123,11 +123,20 @@ export default withSentryConfig(nextConfig, {
     },
   },
 
+  // Tree-shaking (Webpack ONLY — no-op con Turbopack, GitHub issue #18758)
+  webpack: {
+    treeshake: {
+      removeDebugLogging: true,
+    },
+  },
+
   // Turbopack (Next.js 16 default bundler) — experimental
   _experimental: {
     turbopackApplicationKey: 'cryptoduels',
     turbopackReactComponentAnnotation: {
       enabled: true,
+      // Excluir componentes con wallet address / firma (PII)
+      ignoredComponents: ['WalletConnectButton', 'SiweSignature'],
     },
     vercelCronMonitoring: true,
   },

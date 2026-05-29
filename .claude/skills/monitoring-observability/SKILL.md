@@ -38,7 +38,7 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + Railway + OTel cubren el 95%.
 
-> **Versiones actuales (2026-05-22):** `@sentry/nextjs` ^10.46, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.41 (naming `ATTR_*`, dos entry points: stable + `/incubating`), `@opentelemetry/sdk-node` **v2.0+** (stable `>=2.0.0`, unstable `>=0.200.0`; ver `references/opentelemetry-nextjs.md` para guia de migración desde v0.x).
+> **Versiones actuales (2026-05-29):** `@sentry/nextjs` ^10.53 (nuevo: top-level `applicationKey`, span streaming), `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.41 (naming `ATTR_*`, nuevos estables: `ATTR_SERVICE_INSTANCE_ID`, `ATTR_SERVICE_NAMESPACE`), `@opentelemetry/sdk-node` **v2.0+** (nuevas features: `PrometheusExporter` como `metricReader`, `ComposableAnnotatingSampler`; ver `references/opentelemetry-nextjs.md` para guia de migración y ESM Node 24).
 >
 > **Vercel Agent (Public Beta)**: puede instalar Analytics + Speed Insights automaticamente abriendo un PR. Util para bootstrap inicial — el codigo manual abajo sigue siendo valido.
 
@@ -99,14 +99,14 @@ Anti-patron: logs separados sin correlacion (`logger.info('VRF received')`, lueg
 
 > **Skill dedicada**: ver skill `sentry` para setup completo, configuracion, error tracking, Sentry.logger, crons, Session Replay GDPR, span metrics, y AI monitoring.
 
-Resumen rapido (^10.43.0, OTel v2):
+Resumen rapido (^10.53, OTel v2):
 - `npx @sentry/wizard@latest -i nextjs` — genera 5 archivos (incluye `instrumentation-client.ts`)
 - `tunnelRoute: '/monitoring'` — evita ad-blockers
 - `tracesSampleRate: 0.1` en produccion
 - `maskAllText: true` + `blockAllMedia: true` para GDPR
 - `Sentry.captureException(error, { tags, extra })` para contexto
 - `Sentry.logger.info('msg', { attrs })` para structured logging
-- Turbopack: `thirdPartyErrorFilterIntegration` experimental con Next.js 16+ (`_experimental: { turbopackApplicationKey }`)
+- `applicationKey` ahora es opcion top-level (antes `_experimental.turbopackApplicationKey`)
 - `sourcemaps.filesToDeleteAfterUpload` ahora top-level option
 
 ## Vercel Speed Insights — Core Web Vitals

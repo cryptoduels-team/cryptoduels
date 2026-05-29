@@ -1,7 +1,7 @@
 ---
 name: performance-load-testing
 description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels: WS concurrent, matchmaking queue, message flood, reconnect storm. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load, clinic.js, profiling, server-side-profiling.
-verified: 2026-05-22
+verified: 2026-05-29
 versions: { k6: "2.0.0", "@lhci/cli": "0.15.1", "lighthouse": "12.6.1", "web-vitals": "5.2.0", "k6-operator": "1.0.0", "k6-testing": "0.6.1" }
 trigger: "cuando hagas load testing, performance budgets, bundle analysis, stress tests, o WS load testing del worker"
 scope: shared
@@ -29,7 +29,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-05-22. **k6 2.0.0** (estable): import path cambió a `go.k6.io/k6/v2` (solo afecta extensiones), executor `externally-controlled` eliminado, HTTP API server ya no arranca por defecto (`--address`). Sin breaking changes en scripts JS/TS ni thresholds. `k6/websockets` sigue siendo el módulo estable (`k6/experimental/websockets` deprecated). Nueva **Assertions API** (`expect()` / `expect.soft()`) vía `k6-testing@0.6.1` — Playwright-style, para browser tests; el idiom de load tests sigue siendo `check()` + thresholds. Nuevo output JSON estructurado (`--out json`) para CI/AI agents. **k6 Operator v1.0** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. k6 Cloud free tier: 500 VUh. Lighthouse CI en 0.15.1 (Lighthouse 13 requiere Node 22.19+, no soportado aún). Next.js 16.1+ incluye Turbopack Bundle Analyzer experimental nativo. **Server-side profiling** del worker bajo carga: usar `clinic.js` (Doctor → CPU/I/O health check, Flame → flamegraph, Bubbleprof → async delays, Heap → memory leaks) — ver `references/profiling-server-side.md`.
+> Verificado: 2026-05-29. **k6 2.0.0** (estable): import path cambió a `go.k6.io/k6/v2` (solo afecta extensiones), executor `externally-controlled` eliminado, HTTP API server ya no arranca por defecto (`--address`). Sin breaking changes en scripts JS/TS ni thresholds. `k6/websockets` sigue siendo el módulo estable (`k6/experimental/websockets` deprecated). Nueva **Assertions API** (`expect()` / `expect.soft()`) vía `k6-testing@0.6.1` — Playwright-style, para browser tests; el idiom de load tests sigue siendo `check()` + thresholds. Nuevo output JSON estructurado (`--out json`) para CI/AI agents. **k6 Operator v1.0** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. k6 Cloud free tier: 500 VUh. **Nuevos en 2.0**: `k6 x agent` (MCP para AI coding assistants, preview) + `k6 deps` (lista extensiones requeridas por un script). Auto-extension-resolution ahora **solo inspecciona imports ESM** (no `require()`). `k6/experimental/redis` eliminado del core → usar `k6/x/redis`. Lighthouse CI en 0.15.1 (Lighthouse 13 requiere Node 22.19+, no soportado aún). Next.js 16.1+ incluye Turbopack Bundle Analyzer experimental nativo. **Server-side profiling** del worker bajo carga: usar `clinic.js` (Doctor → CPU/I/O health check, Flame → flamegraph, Bubbleprof → async delays, Heap → memory leaks) — ver `references/profiling-server-side.md`.
 
 ## Contexto CryptoDuels
 
@@ -165,9 +165,38 @@ k6 version  # verificar >= 2.0.0
 - Scripts JS/TS, thresholds, scenarios: sin breaking changes para usuarios
 - HTTP API server ya no arranca por defecto — pasar `--address` si se usaba
 - Executor `externally-controlled` eliminado (era legacy de k6 Cloud v1)
-- `k6/websockets` sigue siendo el módulo estable (global event loop)
-- Auto-extension-resolution activo desde v1.7 — solo importar y k6 resuelve binarios
+- `k6/websockets` sigue siendo el módulo estable (global event loop); `k6/ws` legacy sigue disponible pero sin actualizaciones
+- Auto-extension-resolution inspecciona **solo imports ESM** — no funciona con `require()` (CommonJS)
+- `k6/experimental/redis` **eliminado del core** — cambiar imports a `k6/x/redis`; k6 provisionará `xk6-redis` automáticamente
 - **k6 Operator v1.0 estable** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. Alternativa a cloud runners para staging Railway
+- **`k6 deps`** (nuevo en 2.0): lista todas las extensiones requeridas por un script o archive. Útil antes de un distributed run
+
+### AI-Assisted Testing (k6 x agent — preview en 2.0)
+
+k6 2.0 introduce integración nativa con AI coding assistants (Claude Code, Cursor, Codex, GitHub Copilot) mediante un servidor MCP y un conjunto de skills portables.
+
+```bash
+# Registrar el MCP server de k6 en Claude Code
+k6 x agent init claude-code
+
+# Navegar la registry de extensiones desde CLI
+k6 x explore
+
+# Acceder a docs de k6 sin salir de la sesión
+k6 x docs
+
+# Listar extensiones requeridas por un script (útil pre-deploy)
+k6 deps tests/load/ws-concurrent.ts
+```
+
+**Herramientas MCP expuestas** (via `k6 x mcp`, actualmente en preview):
+- `validate_script` — valida sintaxis y módulos de un script k6
+- `run_script` — ejecuta el test e inspecta resultados inline
+- `k6 x docs` — busca en la documentación oficial sin salir del agente
+
+> **Nota**: `k6 x mcp` está en **preview** en 2.0. No usar en CI/CD productivo — la API puede cambiar. Para CI, usar `grafana/setup-k6-action@v1` como hasta ahora.
+
+**Relevancia para CryptoDuels**: con Claude Code activo, `k6 x agent init claude-code` permite que el agente valide scripts de load test en el mismo contexto, sin salir de la sesión. Útil para iterar rápido en los escenarios WS.
 
 ### Scripts de Test
 
@@ -426,4 +455,4 @@ pnpm dev // Dev server no representa produccion (no hay minificacion ni optimiza
 | Concurrencia en worker bajo carga (mutex, queue) | `concurrency-patterns` |
 | Core Web Vitals — diagnóstico y optimización profunda | `core-web-vitals` |
 
-Verificado: 2026-05-22
+Verificado: 2026-05-29
