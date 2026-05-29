@@ -54,6 +54,7 @@ groups:
       - foundry-fuzz-testing
       - gnosis-safe-multisig
       - subgraph-indexing
+      - contract-security-audit-prep
 
   backend:
     description: "Worker Node.js, WebSocket, matchmaking, Redis"
@@ -61,9 +62,12 @@ groups:
       - ws-protocol
       - matchmaking-engine
       - redis-patterns
+      - redis-rate-limiting
       - concurrency-patterns
       - resilience-patterns
+      - graceful-shutdown-node
       - operator-wallet-management
+      - nonce-management
       - on-chain-event-listener
       - duel-state-recovery
       - event-driven-architecture
@@ -97,6 +101,7 @@ groups:
       - self-security-audit
       - slither-analysis
       - aderyn-analysis
+      - contract-security-audit-prep
 
   devops:
     description: "CI/CD, deploy, monitoring, observabilidad"
