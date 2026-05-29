@@ -1,8 +1,15 @@
 /**
  * SiweVerifier tests — message parsing, nonce, domain, chain, URI, expiration, signature.
  *
- * RED phase: all tests define the expected interface contract.
- * Mocks: SiweMessage (siwe package), NonceManager, Config subset.
+ * Mocks: parseSiweMessage (viem/siwe), verifyMessage (viem), NonceManager, Config subset.
+ *
+ * The `siwe` package was replaced by viem utilities in siwe.ts:
+ *   - parseSiweMessage(str)      → returns EIP-4361 fields (never throws; partial on bad input)
+ *   - verifyMessage({address, message, signature}) → Promise<boolean> (EOA-only, no client needed)
+ *
+ * Design note (wellFormed gate): parseSiweMessage never throws — it returns whatever fields
+ * it could extract. The impl checks all 7 required EIP-4361 fields before touching the nonce.
+ * Missing-field scenarios are represented by returning an object with one required field absent.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,52 +17,50 @@ import type { Config } from '../config.js';
 import type { NonceManager } from './nonce.js';
 import { SiweVerifier } from './siwe.js';
 
-// ── Mock SiweMessage ────────────────────────────────────────────────
+// ── Mock setup via vi.hoisted ────────────────────────────────────────
+//
+// vi.mock() factories are hoisted to the top of the file by Vitest. Any
+// top-level variable referenced inside a factory must therefore be created
+// with vi.hoisted() — otherwise the variable is not yet initialized when the
+// factory runs and we get "Cannot access before initialization".
 
-/** Test-only global flag to make SiweMessage constructor throw */
-declare global {
-  var __siweConstructorThrows: boolean;
-}
-
-/** Shape of mock SiweMessage instance */
-interface MockSiweInstance {
-  nonce: string;
-  domain: string;
-  uri: string;
-  chainId: number;
-  expirationTime: string | undefined;
-  verify: ReturnType<typeof vi.fn>;
-}
-
-const mockVerify = vi.fn();
-
-vi.mock('siwe', () => {
-  // Use a regular function (not arrow) so `new` works correctly
-  const MockSiweMessage = vi.fn().mockImplementation(function (this: MockSiweInstance) {
-    if (globalThis.__siweConstructorThrows) {
-      throw new Error('Invalid SIWE message');
-    }
-    this.nonce = 'valid-nonce-abc';
-    this.domain = 'cryptoduels.gg';
-    this.uri = 'https://cryptoduels.gg';
-    this.chainId = 2020;
-    this.expirationTime = '2026-12-31T23:59:59Z';
-    this.verify = mockVerify;
-  });
-  return { SiweMessage: MockSiweMessage };
-});
-
-// Capture logger calls so verbose-log tests can assert payloads.
-// `vi.hoisted` defers the mock instance creation until after `vi.mock` hoists,
-// avoiding the "Cannot access loggerMock before initialization" error.
-const { loggerMock } = vi.hoisted(() => ({
+const { mockParseSiweMessage, mockVerifyMessage, loggerMock } = vi.hoisted(() => ({
+  mockParseSiweMessage: vi.fn(),
+  mockVerifyMessage: vi.fn(),
   loggerMock: { info: vi.fn(), warn: vi.fn() },
 }));
+
+vi.mock('viem/siwe', () => ({
+  parseSiweMessage: mockParseSiweMessage,
+}));
+
+vi.mock('viem', () => ({
+  verifyMessage: mockVerifyMessage,
+}));
+
 vi.mock('../logger.js', () => ({
   logger: loggerMock,
 }));
 
-// ── Helpers ─────────────────────────────────────────────────────────
+// ── Helpers ──────────────────────────────────────────────────────────
+
+/**
+ * A well-formed EIP-4361 fields object — all 7 required fields present.
+ * Each test can override individual fields via mockReturnValueOnce.
+ */
+function wellFormedFields(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    address: VALID_ADDRESS,
+    domain: 'cryptoduels.gg',
+    uri: 'https://cryptoduels.gg',
+    version: '1',
+    chainId: 2020,
+    nonce: 'valid-nonce-abc',
+    issuedAt: new Date(),
+    expirationTime: new Date(Date.now() + 10 * 60 * 1000),
+    ...overrides,
+  };
+}
 
 function createMockNonceManager(consumeResult = true): NonceManager {
   return {
@@ -101,7 +106,7 @@ const VALID_SIGNATURE = '0xvalidsignature';
 const VALID_NONCE = 'valid-nonce-abc';
 const VALID_ADDRESS = '0x1234567890abcdef1234567890abcdef12345678';
 
-// ── Tests ───────────────────────────────────────────────────────────
+// ── Tests ────────────────────────────────────────────────────────────
 
 describe('SiweVerifier', () => {
   let nonceManager: NonceManager;
@@ -109,18 +114,17 @@ describe('SiweVerifier', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    globalThis.__siweConstructorThrows = false;
 
     nonceManager = createMockNonceManager(true);
 
-    mockVerify.mockResolvedValue({
-      success: true,
-      data: { address: VALID_ADDRESS },
-    });
+    // Default: well-formed message with valid address
+    mockParseSiweMessage.mockReturnValue(wellFormedFields());
+    // Default: valid signature (EOA verify → boolean true)
+    mockVerifyMessage.mockResolvedValue(true);
   });
 
   afterEach(() => {
-    globalThis.__siweConstructorThrows = false;
+    // nothing — vi.clearAllMocks() in beforeEach handles cleanup
   });
 
   // ── 1. Happy path ───────────────────────────────────────────────
@@ -149,10 +153,10 @@ describe('SiweVerifier', () => {
   // ── 3. Nonce mismatch ─────────────────────────────────────────
 
   it('fails when expected nonce does not match message nonce', async () => {
+    // parseSiweMessage returns 'valid-nonce-abc' but we pass a different expectedNonce
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);
 
-    // Pass a different nonce than what SiweMessage.nonce returns
     const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, 'different-nonce');
 
     expect(result).toEqual({ success: false });
@@ -172,7 +176,7 @@ describe('SiweVerifier', () => {
   // ── 5. Wrong chainId ──────────────────────────────────────────
 
   it('fails when chainId does not match config', async () => {
-    // Config expects chain 1 but message has chain 2020
+    // Config expects chain 1 but parseSiweMessage returns chainId 2020
     const cfg = createMockConfig({ chainId: 1 });
     verifier = new SiweVerifier(nonceManager, cfg);
 
@@ -195,18 +199,7 @@ describe('SiweVerifier', () => {
   // ── 7. Missing expirationTime ─────────────────────────────────
 
   it('fails when expirationTime is missing', async () => {
-    // Override the mock to return undefined expirationTime.
-    // Cast: the siwe constructor signature is wider than our mock instance shape;
-    // the test only exercises fields populated by this implementation.
-    const { SiweMessage } = await import('siwe');
-    vi.mocked(SiweMessage).mockImplementationOnce(function (this: MockSiweInstance) {
-      this.nonce = VALID_NONCE;
-      this.domain = 'cryptoduels.gg';
-      this.uri = 'https://cryptoduels.gg';
-      this.chainId = 2020;
-      this.expirationTime = undefined;
-      this.verify = mockVerify;
-    } as unknown as (param: string | Partial<import('siwe').SiweMessage>) => void);
+    mockParseSiweMessage.mockReturnValueOnce(wellFormedFields({ expirationTime: undefined }));
 
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);
@@ -218,11 +211,8 @@ describe('SiweVerifier', () => {
 
   // ── 8. Invalid signature ──────────────────────────────────────
 
-  it('fails when message.verify returns success false', async () => {
-    mockVerify.mockResolvedValueOnce({
-      success: false,
-      data: { address: VALID_ADDRESS },
-    });
+  it('fails when verifyMessage returns false', async () => {
+    mockVerifyMessage.mockResolvedValueOnce(false);
 
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);
@@ -232,10 +222,22 @@ describe('SiweVerifier', () => {
     expect(result).toEqual({ success: false });
   });
 
-  // ── 9. Malformed message string ───────────────────────────────
+  // ── 9. Malformed message (missing required field) ─────────────
+  //
+  // In the old mock, a global flag made the SiweMessage constructor throw.
+  // With viem, parseSiweMessage NEVER throws — it returns whatever it could
+  // extract. A malformed message results in a partial object that fails the
+  // wellFormed gate (missing required EIP-4361 field). The semantics preserved:
+  //   - result is { success: false }
+  //   - nonceManager.consume is NOT called (nonce is NOT consumed on malformed input)
+  // This pins the DoS protection: a crafted garbage message cannot burn a pending nonce.
 
-  it('fails when SiweMessage constructor throws', async () => {
-    globalThis.__siweConstructorThrows = true;
+  it('fails and does NOT consume nonce when message is malformed (missing issuedAt)', async () => {
+    // parseSiweMessage returns a partial object: issuedAt is missing
+    // → wellFormed = false → the entire inner block is skipped
+    mockParseSiweMessage.mockReturnValueOnce(
+      wellFormedFields({ issuedAt: undefined }),
+    );
 
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);
@@ -243,6 +245,7 @@ describe('SiweVerifier', () => {
     const result = await verifier.verify('garbage-message', VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
+    expect(nonceManager.consume).not.toHaveBeenCalled();
   });
 
   // ── 10. Uniform failure shape ─────────────────────────────────
@@ -250,10 +253,9 @@ describe('SiweVerifier', () => {
   it('returns identical failure shape for all error types (no info leak)', async () => {
     const cfg = createMockConfig();
 
-    // Collect failure results from different error conditions
     const failures: Array<{ success: boolean; address?: string }> = [];
 
-    // Nonce failure
+    // Nonce consume returns false
     const nm1 = createMockNonceManager(false);
     const v1 = new SiweVerifier(nm1, cfg);
     failures.push(await v1.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE));
@@ -264,15 +266,14 @@ describe('SiweVerifier', () => {
     failures.push(await v2.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE));
 
     // Signature failure
-    mockVerify.mockResolvedValueOnce({ success: false, data: { address: VALID_ADDRESS } });
+    mockVerifyMessage.mockResolvedValueOnce(false);
     const v3 = new SiweVerifier(createMockNonceManager(true), createMockConfig());
     failures.push(await v3.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE));
 
-    // Parse failure
-    globalThis.__siweConstructorThrows = true;
+    // Malformed (missing address → wellFormed false → no consume)
+    mockParseSiweMessage.mockReturnValueOnce(wellFormedFields({ address: undefined }));
     const v4 = new SiweVerifier(createMockNonceManager(true), createMockConfig());
     failures.push(await v4.verify('garbage', VALID_SIGNATURE, VALID_NONCE));
-    globalThis.__siweConstructorThrows = false;
 
     // ALL failures must be identical shape
     for (const f of failures) {
@@ -284,10 +285,7 @@ describe('SiweVerifier', () => {
   // ── 11. Nonce consumed even when signature invalid ────────────
 
   it('consumes nonce even when signature verification fails (replay prevention)', async () => {
-    mockVerify.mockResolvedValueOnce({
-      success: false,
-      data: { address: VALID_ADDRESS },
-    });
+    mockVerifyMessage.mockResolvedValueOnce(false);
 
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);
@@ -299,7 +297,76 @@ describe('SiweVerifier', () => {
     expect(nonceManager.consume).toHaveBeenCalledTimes(1);
   });
 
-  // ── 12. Verbose auth log — integration debugging gate ─────────
+  // ── 12. Temporal validation — expirationTime in the past ────────
+  //
+  // The message IS well-formed (all 7 required EIP-4361 fields present), so
+  // the wellFormed gate passes and nonceManager.consume IS called. Only
+  // timeValid fails — the expiration has already elapsed.
+
+  it('fails when expirationTime is in the past (timeValid = false)', async () => {
+    mockParseSiweMessage.mockReturnValueOnce(
+      wellFormedFields({ expirationTime: new Date(Date.now() - 60_000) }),
+    );
+
+    const cfg = createMockConfig();
+    verifier = new SiweVerifier(nonceManager, cfg);
+
+    const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+    expect(result).toEqual({ success: false });
+    // Message is well-formed → nonce IS consumed (anti-replay contract)
+    expect(nonceManager.consume).toHaveBeenCalledWith(VALID_NONCE);
+    expect(nonceManager.consume).toHaveBeenCalledTimes(1);
+  });
+
+  // ── 13. Temporal validation — notBefore in the future ────────────
+  //
+  // Message is well-formed, expirationTime is valid (future), but notBefore
+  // is still in the future → the client should not be accepted yet.
+  // timeValid is false even though hasExpiration is true.
+
+  it('fails when notBefore is in the future (timeValid = false, expiration future)', async () => {
+    mockParseSiweMessage.mockReturnValueOnce(
+      wellFormedFields({
+        notBefore: new Date(Date.now() + 60_000),
+        // expirationTime stays as the default future value from wellFormedFields()
+      }),
+    );
+
+    const cfg = createMockConfig();
+    verifier = new SiweVerifier(nonceManager, cfg);
+
+    const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+    expect(result).toEqual({ success: false });
+    // Message is well-formed → nonce IS consumed
+    expect(nonceManager.consume).toHaveBeenCalledWith(VALID_NONCE);
+    expect(nonceManager.consume).toHaveBeenCalledTimes(1);
+  });
+
+  // ── 14. Temporal happy path — notBefore in the past + future expiry ─
+  //
+  // Complements the existing happy path (test 1) by explicitly confirming
+  // that a message with a past notBefore + future expirationTime succeeds.
+  // This pins that temporal validation does NOT break the valid-token case.
+
+  it('succeeds when notBefore is in the past and expirationTime is in the future', async () => {
+    mockParseSiweMessage.mockReturnValueOnce(
+      wellFormedFields({
+        notBefore: new Date(Date.now() - 60_000),
+        expirationTime: new Date(Date.now() + 10 * 60 * 1000),
+      }),
+    );
+
+    const cfg = createMockConfig();
+    verifier = new SiweVerifier(nonceManager, cfg);
+
+    const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+    expect(result).toEqual({ success: true, address: VALID_ADDRESS });
+  });
+
+  // ── 15. Verbose auth log — integration debugging gate ─────────
   //
   // Defense-in-depth: a per-check breakdown is logged ONLY when BOTH
   // `nodeEnv !== 'production'` AND `siweVerboseAuthLog === true`.
@@ -334,6 +401,7 @@ describe('SiweVerifier', () => {
       expect(payload).toHaveProperty('chainValid');
       expect(payload).toHaveProperty('uriValid');
       expect(payload).toHaveProperty('hasExpiration');
+      expect(payload).toHaveProperty('timeValid');
       expect(payload).toHaveProperty('hasAddress');
     });
 
@@ -401,17 +469,17 @@ describe('SiweVerifier', () => {
       expect(serialised).not.toContain(VALID_NONCE);
     });
 
-    // ── Regression guard: verbose flag covers the parse-throw path ──
+    // ── Regression guard: verbose flag covers the malformed-message path ──
     //
-    // When `SiweMessage` constructor throws (malformed message), the entire
-    // `try` block aborts BEFORE any boolean is set. Every flag stays at its
-    // initial `false`. Verbose mode must still emit the full payload so the
-    // integration log clearly shows "everything failed because parse threw".
-    // Without this test, a future refactor could short-circuit the verbose
-    // branch on the catch path and we wouldn't notice.
+    // When parseSiweMessage returns an object with a missing required field,
+    // the wellFormed gate is false and the entire inner block is skipped —
+    // every boolean stays at its initial false. Verbose mode must still emit
+    // the full payload so the integration log clearly shows "everything failed
+    // because the message was malformed". Without this test, a future refactor
+    // could short-circuit the verbose branch on the wellFormed=false path.
 
-    it('verbose flag still emits booleans when SiweMessage parse throws', async () => {
-      globalThis.__siweConstructorThrows = true;
+    it('verbose flag still emits booleans when message is malformed (missing issuedAt)', async () => {
+      mockParseSiweMessage.mockReturnValueOnce(wellFormedFields({ issuedAt: undefined }));
       const cfg = createMockConfig({ nodeEnv: 'test', siweVerboseAuthLog: true });
       verifier = new SiweVerifier(nonceManager, cfg);
 
@@ -430,6 +498,7 @@ describe('SiweVerifier', () => {
         chainValid: false,
         uriValid: false,
         hasExpiration: false,
+        timeValid: false,
         hasAddress: false,
       });
     });
