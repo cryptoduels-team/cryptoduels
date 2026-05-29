@@ -98,6 +98,7 @@ export function useWebSocket({
   //   - `enqueue` overflow (`accepted: false`) is LOGGED structured (H1 fix).
   //   - Stale (expired) entries are evicted BEFORE checking capacity, so a
   //     long disconnect cannot block fresh messages with dead ghosts (H2 fix).
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- dep of the keepalive useEffect and returned to the provider; unstable identity restarts the keepalive interval every render
   const send = useCallback(
     (msg: ClientMessage) => {
       const ws = wsRef.current;
@@ -131,6 +132,7 @@ export function useWebSocket({
     [maxQueueSize, messageTtlMs],
   );
 
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- dep of connect(); destabilising it re-creates connect and risks reconnect
   const flushQueue = useCallback((ws: WebSocket) => {
     // `prepareFlush` partitions into (fresh, expired). The hook owns the
     // side effect (`ws.send`) plus the observability of dropped expired
@@ -153,6 +155,7 @@ export function useWebSocket({
   // connectRef avoids stale closure in onclose's setTimeout
   const connectRef = useRef<() => void>(() => {});
 
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- carried via connectRef through the onclose setTimeout closure; dep array deliberately narrow (exhaustive-deps suppressed); a different dep set changes reconnect timing
   const connect = useCallback(() => {
     if (!isBrowser || !isConnected || !address || !connectorClient || !mountedRef.current) return;
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
@@ -377,11 +380,11 @@ export function useWebSocket({
     return () => clearInterval(interval);
   }, [state, send]);
 
-  const disconnect = useCallback(() => {
+  const disconnect = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
     wsRef.current?.close(1000, 'wallet_disconnected');
     setState('disconnected');
-  }, []);
+  };
 
   return { state, send, disconnect };
 }

@@ -31,21 +31,23 @@ export interface BotOfferHandler {
 export function useBotOfferHandler(send: Send): BotOfferHandler {
   const submittedRef = useRef(false);
 
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- returned in public API; stable identity prevents churn at call sites that dep on it
   const acceptBotOffer = useCallback(() => {
     if (submittedRef.current) return;
     submittedRef.current = true;
     send({ type: 'queue:bot_accepted' });
   }, [send]);
 
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- returned in public API; stable identity prevents churn at call sites that dep on it
   const declineBotOffer = useCallback(() => {
     if (submittedRef.current) return;
     submittedRef.current = true;
     send({ type: 'queue:leave' });
   }, [send]);
 
-  const reset = useCallback(() => {
+  const reset = () => {
     submittedRef.current = false;
-  }, []);
+  };
 
   return { acceptBotOffer, declineBotOffer, reset };
 }
