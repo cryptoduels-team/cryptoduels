@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22. Proyecto CryptoDuels usa `next@16.2.6`, `react@^19.2.4`. Ultimo estable: **16.2.6** (coordinated security release Mayo 2026 — 13 advisories). 16.3 en canary (latest: canary.26).
+> Verificado: 2026-05-29. Proyecto CryptoDuels usa `next@16.2.6`, `react@^19.2.4`. Ultimo estable: **16.2.6** (coordinated security release Mayo 2026 — 13 advisories). 16.3 en canary (latest: canary.31; no hay fecha de stable anunciada).
 
 ## Context Economy
 
@@ -59,6 +59,7 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 - **Build Adapters estables**: `adapterPath` promovido a opción top-level estable (antes alpha). Permite deployment platforms y custom integrations modificar el build output.
 - **`browserToTerminal` logging**: por defecto solo errores. Configurable en `next.config.ts` via `logging.browserToTerminal`.
 - **`AGENTS.md` en `create-next-app`**: nuevos proyectos incluyen `AGENTS.md` que instruye a agentes IA (Claude Code, Cursor) a leer docs bundleados en `node_modules/next/dist/docs/` antes de escribir código. 100% pass rate en evals vs 79% sin él.
+- **Multiple icon files fix**: múltiples archivos de icono con el mismo nombre base pero distintas extensiones en `app/` ahora se manejan correctamente (ej. `icon.png` + `icon.svg` → ambos renderizan como `<link>` tags separados). Fix de bug de versiones ≤16.1 donde solo se renderizaba el PNG. Relevante para soporte Safari <26 (no soporta SVG icons).
 - **`@vercel/next-browser`** (experimental): CLI que expone component tree, props, hooks, PPR shells, screenshots vía shell commands para agentes IA. `npx skills add vercel-labs/next-browser`.
 - **~87% faster `next dev` startup** (vs 16.1) — Turbopack defers compilation until browser requests route.
 - **~25–60% faster RSC -> HTML render** (React contribution): payload deserialization 350% más rápida.
@@ -279,12 +280,13 @@ const nextConfig = {
 ## Canary 16.3 (en preparación, no usar en producción)
 
 > Para CryptoDuels: NO upgradear a canary. Esperar al stable. Esta seccion solo informa qué viene.
+> Latest canary confirmado: **v16.3.0-canary.31** (Mayo 2026). Sin fecha de stable anunciada.
 
 - **Auto-generación de `AGENTS.md` / `CLAUDE.md`** en `next dev` (opt-out con `agentRules: false` en `next.config.ts`).
 - **`images.maximumResponseBody`** ahora aplica también a imágenes locales (antes solo remotas).
 - **Static metadata simplifications**: pipeline de generación más rápido y menos memoria.
-- **Authentication primitives** todavía en canary: `forbidden()`, `unauthorized()`, `forbidden.js`, `unauthorized.js`. Requieren `experimental: { authInterrupts: true }` en `next.config.ts`. No hay timeline público para 16.3 estable; basados en cadencia previa esperar Junio–Julio 2026.
-- **Flags flipping on by default en canary.26**: `experimental.varyParams`, `experimental.optimisticRouting`, y `experimental.cachedNavigations` (este último solo con `cacheComponents: true`).
+- **Authentication primitives** todavía en canary y sigue como experimental: `forbidden()`, `unauthorized()`, `forbidden.js`, `unauthorized.js`. Requieren `experimental: { authInterrupts: true }` en `next.config.ts`. NO usar en producción. Sin timeline público para 16.3 estable.
+- **Flags flipping on by default en canary.26+**: `experimental.varyParams`, `experimental.optimisticRouting`, y `experimental.cachedNavigations` (este último solo con `cacheComponents: true`). Señal de que estos tres se estabilizarán en 16.3.
 
   > **CryptoDuels — footgun con `cachedNavigations`**: cuando se habilite en estable, las navegaciones entre páginas usarán la respuesta cacheada del RSC, lo que puede mostrar saldo/estado de wallet desactualizado hasta que el cache expire. Si se activa, añadir `cacheTag` explícito en todos los componentes que leen balance USDC o estado de duel, y forzar `revalidateTag` tras cualquier tx on-chain.
 

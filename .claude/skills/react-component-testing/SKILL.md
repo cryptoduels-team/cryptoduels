@@ -8,13 +8,15 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-05-22
+> Verificado: 2026-05-29
 
 ## Stack
 - Vitest **4.1.7** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14**, `@testing-library/jest-dom` **v6.9.1**
-- Environment: `jsdom` **29**, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
+- Environment: `jsdom` **29**, globals enabled. Requires Vite >= 6.0 and **Node.js >= 20** (Vitest 4 hard requirement).
 - React 19.2 + **React Compiler 1.0 stable (Oct 2025)** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 - 70+ components across: `landing/`, `lobby/`, `matchmaking/`, `duels/`, `wallet/`, `history/`, `shared/`
+
+> **Vitest 5.0 en beta** (v5.0.0-beta.3, mayo 2026): requiere **Node.js 22** y **Vite 6.4**. Breaking changes notables: `expect.poll` falla si no resuelve en tiempo, `loupe.inspect` reemplazado por `pretty-format`, eliminados entry points deprecated y la opción `sequential`. No actualizar hasta release estable. `vitest@4.1` recibe parches de seguridad activamente.
 
 > **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically. If you need to opt out of compiler optimization for a test helper, use `"use no memo"` directive (or `'use memo'` to force-opt-in for a specific component).
 >
@@ -307,15 +309,18 @@ it('shows FoundState when match is found', async () => {
 
 ## 9. Server Components & Server Actions
 
-Async Server Components cannot be rendered in Vitest/jsdom (tracked in [vitest#8526](https://github.com/vitest-dev/vitest/issues/8526)). Test strategy:
+Async Server Components cannot be rendered in Vitest/jsdom. Test strategy actualizada (2026):
 
 | Layer | How to test |
 |-------|-------------|
-| Async Server Component | Skip — use Playwright E2E |
+| Async Server Component (simple) | Skip — use Playwright E2E |
+| Async RSC con pipeline completo | `vitest-plugin-rsc` + Vitest Browser Mode (ver nota abajo) |
 | Sync Server Component | Render directly with RTL (works fine) |
 | Client children | Extract and test with RTL |
 | Data-fetching logic | Test the `async function` directly (no render) |
 | `'use server'` action | Test as plain async function with mocked deps; mock with `vi.mock` from client tests |
+
+> **`vitest-plugin-rsc`** (Storybook, experimental 2026): ejecuta el pipeline RSC completo (server render → Flight → hydration → Server Actions) dentro de Vitest Browser Mode. Útil si CryptoDuels llega a tener RSC con lógica compleja (p.ej. páginas con fetch on-chain en servidor). **Por ahora no es prioridad** — la estrategia jsdom + Playwright cubre el 100% del stack actual. Ver `references/vitest-4-changes.md` para setup si se necesita.
 
 ```tsx
 // DON'T: render(<Page />) where Page is async
@@ -379,7 +384,20 @@ expect(screen.getByRole('button', { name: /depositar/i })).toHaveFocus();
 
 ## 11. Vitest 4 — Mock changes (relevant for CryptoDuels)
 
-Vitest 4.0 (Oct 2025) + 4.1 (Mar 2026) breaking changes that affect mocking: constructor mocks must be `function`/`class` (arrow fns throw "is not a constructor"); `vi.restoreAllMocks` no longer resets automocks (rely on `clearMocks: true`, already on); `mockThrow`/`mockThrowOnce` for error paths; `aroundEach`/`aroundAll` for timing/instrumentation; `--detect-async-leaks` for WS/timer leaks; React 19 render error-handler options (`onCaughtError`/`onRecoverableError`/`onUncaughtError`); Vite 8 support (auto-detected).
+Vitest 4.0 (Oct 2025) + 4.1 (Mar 2026) breaking changes que afectan al mocking: constructor mocks must be `function`/`class` (arrow fns throw "is not a constructor"); `vi.restoreAllMocks` no longer resets automocks (rely on `clearMocks: true`, already on); `mockThrow`/`mockThrowOnce` for error paths; `aroundEach`/`aroundAll` for timing/instrumentation; `--detect-async-leaks` for WS/timer leaks; React 19 render error-handler options (`onCaughtError`/`onRecoverableError`/`onUncaughtError`); Vite 8 support (auto-detected).
+
+### Vitest 4.1 — nuevas funcionalidades adicionales
+
+- **Test Tags**: filtra tests por etiqueta y aplica configuración por tag (p.ej. timeout diferente). Útil para separar tests lentos de los rápidos en CI de CryptoDuels.
+  ```ts
+  it('polls WS events', { tags: ['slow'] }, async () => { ... });
+  // vitest run --reporter=default --filter-tags=slow
+  ```
+- **Agent Reporter**: reduce tokens de AI al ejecutar Vitest desde agentes. Activar con `--reporter=agent` en pipelines AI-driven.
+- **`doMock()` devuelve un disposable**: permite unmock automático al salir de scope.
+- **Chai-style assertions** añadidas: más flexibilidad en assertions personalizadas.
+- **Static collection** (`vitest list`): lista tests sin ejecutarlos — útil para dry-run en CI.
+- **`sinon/fake-timers` v15** con `setTickMode` para control preciso de timers.
 
 > Full detail + snippets → `references/vitest-4-changes.md`
 
@@ -443,7 +461,8 @@ it('renders resolved value from use()', async () => {
 ```
 Need to test a component?
 ├── Is it an async Server Component?
-│   └── YES → Playwright E2E. Don't use RTL.
+│   ├── Simple data fetch → Playwright E2E. Don't use RTL.
+│   └── Full RSC pipeline needed → vitest-plugin-rsc + Browser Mode (experimental)
 ├── Does it use React 19 use(promise)?
 │   └── YES → Wrap in <Suspense> + use findByText / waitFor
 ├── Does it use TanStack Query hooks?

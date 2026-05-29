@@ -292,7 +292,7 @@ Move to React Native when PWA is not enough:
 
 | Gotcha | Detail |
 |--------|--------|
-| iOS PWA push notifications | Only for home screen installs on iOS 16.4+. Not available in Safari browser tab. |
+| iOS PWA push notifications | Only for home screen installs on iOS 16.4+. Not available in Safari browser tab. **Known bug**: iOS push subscriptions expire silently after 1–2 weeks (or after ~3 notifications in some builds). `pushsubscriptionchange` is NOT supported on iOS — you cannot detect revocation passively. Workaround: check subscription validity on every app open and re-subscribe if `getSubscription()` returns `null`. See §10. |
 | Service worker scope | `sw.js` must be at root (`/sw.js`) to control all routes. `swDest: 'public/sw.js'` is correct. |
 | Manifest caching | Browsers cache manifests aggressively. Test installs in incognito. |
 | `standalone` hides URL bar | Expected. Users lose browser back button — implement in-app navigation. |
@@ -301,7 +301,7 @@ Move to React Native when PWA is not enough:
 | `Cache-Control: no-store` blocks SW caching | If your Next.js routes ship `no-store`, runtime caching can't store them. Audit response headers when offline-first behavior breaks. |
 | Service worker headers | Vercel auto-serves `/sw.js` correctly. Self-hosted: ensure `Service-Worker-Allowed: /` header if SW lives outside root. |
 | `updateViaCache: "none"` | Recommended on the registration so the browser doesn't cache `sw.js` itself — guarantees users get the new SW within minutes of deploy. |
-| EU DMA / iOS standalone | Apple initially removed PWA standalone mode in the EU (iOS 17.4, Feb 2024) but reversed after backlash. As of 2026, EU users retain Home Screen PWA support running on WebKit. Monitor Apple's DMA compliance page; this is politically volatile. |
+| EU DMA / iOS standalone | Apple removed standalone PWA in EU (iOS 17.4, Feb 2024) then reversed after backlash (iOS 17.5+). As of 2026 EU users retain Home Screen PWA support on WebKit. However, the WebKit-only mandate stands — BrowserEngineKit remains too restrictive for any third-party engine to ship in practice. PWA capabilities on iOS are therefore entirely at Apple's discretion. This is politically volatile — monitor Apple's DMA compliance page. |
 | iOS LRU + Persistent Storage | iOS Safari evicts PWA storage under device pressure. Request `navigator.storage.persist()` after notification permission is granted — Safari 17+ honors it and prevents eviction. Game state should still be re-fetched from chain/worker on resume regardless. |
 
 ## 9. Anti-Patterns
@@ -388,6 +388,58 @@ self.addEventListener("notificationclick", (event) => {
 | Safari macOS 12.1+ | Full support |
 | iOS Safari (browser tab) | NOT supported — notifications only work in installed PWA |
 | iOS Safari (installed PWA, 16.4+) | Supported — must request permission after user gesture |
+| iOS Safari (installed PWA, 18.4+) | Declarative Web Push available (no SW required for display) |
+
+### Declarative Web Push (Safari 18.4+, iOS 18.4+)
+
+Safari 18.4 introduced Declarative Web Push — push messages can specify their notification contents declaratively (JSON payload), and Safari displays the notification **without running service worker JavaScript**. The SW can still optionally intercept to customize content, but failure to show a notification is no longer a kill condition — the declarative payload acts as an automatic fallback.
+
+**Why it exists**: Safari's ITP (Intelligent Tracking Prevention) deletes site data (including SW registrations) for sites not visited recently. Classic Web Push tied subscriptions to SW registrations, so ITP could silently invalidate subscriptions. Declarative Web Push decouples the subscription from the SW lifecycle.
+
+**Key difference from standard Web Push**:
+- Standard: `push` event fires → your SW code calls `showNotification()`. If your SW is gone (ITP), no notification.
+- Declarative: Push payload contains the notification directly. Safari shows it even if SW was evicted by ITP.
+
+For CryptoDuels, use Declarative Web Push when targeting iOS 18.4+ users — it reduces silent notification drops due to ITP. Keep standard Web Push logic for Android/desktop.
+
+```typescript
+// VAPID push payload for Declarative Web Push (server-side, sent to APNs)
+// Include "web_push": 8030 and a "notification" field in the JSON body
+// Standard Push API subscription + VAPID signing still required
+// Reference: https://webkit.org/blog/16535/meet-declarative-web-push/
+```
+
+### iOS Push Subscription Expiration — Known Bug
+
+**Symptom**: iOS push subscriptions silently expire after 1–2 weeks (sometimes after just 3 notifications). `getSubscription()` returns `null` mid-session. The `pushsubscriptionchange` event is not fired on iOS — there is no passive way to detect revocation.
+
+**Root cause**: Safari/iOS can revoke a subscription due to ITP evicting the SW, storage quota pressure, or internal iOS push quota logic. No official timeline for a fix.
+
+**Workaround for CryptoDuels**:
+
+```typescript
+// Check subscription validity on every app focus/resume
+async function ensurePushSubscription(reg: ServiceWorkerRegistration): Promise<void> {
+  const sub = await reg.pushManager.getSubscription()
+  if (!sub) {
+    // Subscription lost — re-subscribe if permission still granted
+    if (Notification.permission === 'granted') {
+      const newSub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: VAPID_PUBLIC_KEY,
+      })
+      await syncSubscriptionWithServer(newSub) // send new endpoint to worker
+    }
+  }
+}
+
+// Call on visibilitychange → visible
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') ensurePushSubscription(swReg)
+})
+```
+
+> **CryptoDuels context**: a player leaving the matchmaking queue tab and returning 2 weeks later should still receive "oponente encontrado". Without this check, iOS silently drops the notification. Always call `ensurePushSubscription` on app resume.
 
 ### Anti-Patterns
 
@@ -397,6 +449,8 @@ self.addEventListener("notificationclick", (event) => {
 | Use `new Notification()` directly | Use `ServiceWorkerRegistration.showNotification()` — works in background |
 | Skip `tag` option | Always use `tag: "match-found"` to prevent notification spam |
 | Ignore denied state | Show in-app fallback explaining how to re-enable |
+| Assume iOS push subscription persists | Call `getSubscription()` on every app resume — iOS silently expires subscriptions |
+| Rely on `pushsubscriptionchange` on iOS | iOS does NOT fire this event — always poll on resume instead |
 
 ---
 
@@ -412,4 +466,4 @@ self.addEventListener("notificationclick", (event) => {
 
 ---
 
-> Verificado: 2026-05-22 — Serwist 9.5.11, API class-based (`new Serwist().addEventListeners()`). **CORRECCIÓN**: `@serwist/next` requires `--webpack` for `next build` in Next.js 16 (Turbopack default); full Turbopack path = `@serwist/turbopack`. Configurator mode runs post-prerender via `@serwist/cli` (bundler-independent, not via Next.js bundler). svh/dvh Baseline Widely Available (Jun 2025). iOS 26 default web app mode. Safari 18.4 Declarative Web Push + Screen Wake Lock + `navigator.storage.persist()`. EU DMA standalone mode: reversed — EU users retain PWA support. `shortcuts` manifest member documented. Sources: serwist.pages.dev, MDN, web.dev, mobiloud.com, magicbell.com.
+> Verificado: 2026-05-29 — Serwist 9.5.11, API class-based (`new Serwist().addEventListeners()`). **CORRECCIÓN**: `@serwist/next` requires `--webpack` for `next build` in Next.js 16 (Turbopack default); full Turbopack path = `@serwist/turbopack`. Configurator mode runs post-prerender via `@serwist/cli` (bundler-independent, not via Next.js bundler). svh/dvh Baseline Widely Available (Jun 2025). iOS 26 default web app mode. Safari 18.4 Declarative Web Push (no SW required for display, ITP-safe) + Screen Wake Lock + `navigator.storage.persist()`. EU DMA standalone: iOS 17.4 removed → iOS 17.5+ reversed; WebKit-only restriction intact via BrowserEngineKit friction. iOS push subscription expiration bug documented (silent 1-2 week expiry, `pushsubscriptionchange` not fired on iOS) + workaround pattern. Sources: serwist.pages.dev, MDN, web.dev, webkit.org/blog/16535, mobiloud.com, magicbell.com, webscraft.org/blog/pwa-pushspovischennya-na-ios-u-2026.

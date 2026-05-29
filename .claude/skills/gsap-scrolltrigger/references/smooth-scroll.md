@@ -16,7 +16,7 @@ Both integrate with GSAP ScrollTrigger but have different tradeoffs.
 
 **2026 recommendation:** Lenis is the community-default for Next.js App Router. No wrapper div structure needed, easier to colocate with React component tree. ScrollSmoother remains valid — use it when you prefer all-GSAP tooling.
 
-> **Deprecated:** `@studio-freight/react-lenis` and `@studio-freight/hamo` — use `lenis` and `lenis/react` instead. Remove `smoothTouch` option (deprecated in Lenis 1.x).
+> **Deprecated:** `@studio-freight/react-lenis` and `@studio-freight/hamo` — use `lenis` and `lenis/react` instead. Replace `smoothTouch` with `syncTouch: true` (renamed in Lenis 1.x).
 
 ## Lenis + ScrollTrigger Setup (Next.js App Router)
 
@@ -27,8 +27,9 @@ pnpm add lenis
 ```tsx
 // components/smooth-scroll-provider.tsx
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -39,14 +40,16 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
     const lenis = new Lenis({
       duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      syncTouch: true, // replaces deprecated smoothTouch
     });
 
     // Sync Lenis scroll position with ScrollTrigger
     lenis.on('scroll', ScrollTrigger.update);
 
-    // Tick Lenis inside GSAP's RAF loop for frame-perfect sync
+    // Drive Lenis inside GSAP's RAF loop for frame-perfect sync
+    // CRITICAL: avoids 1–2 frame desync when running separate RAF loops
     gsap.ticker.add((time) => {
-      lenis.raf(time * 1000);
+      lenis.raf(time * 1000); // GSAP ticker uses seconds, Lenis expects ms
     });
 
     gsap.ticker.lagSmoothing(0);
@@ -59,6 +62,8 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
   return <>{children}</>;
 }
 ```
+
+> **Why `gsap.ticker` instead of `requestAnimationFrame`?** Lenis and ScrollTrigger run on separate RAF loops by default — Lenis updates `window.scrollY` on its tick, but ScrollTrigger reads it on the *next* tick, causing a 1–2 frame lag visible as jitter. Driving both through `gsap.ticker` guarantees they read/write scroll in the same frame.
 
 ```tsx
 // app/landing/layout.tsx

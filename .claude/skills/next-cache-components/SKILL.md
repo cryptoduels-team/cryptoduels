@@ -8,7 +8,7 @@ auto_invoke:
 
 # Cache Components (Next.js 16.2+)
 
-> Verificado: 2026-05-22 contra Next.js 16.2.6 (stable) · 16.3.0-canary.25 notas al final
+> Verificado: 2026-05-29 contra Next.js 16.2.6 (stable) · 16.3.0-canary.25 notas al final
 
 Cache Components enable Partial Prerendering (PPR) — mix static, cached, and dynamic content in a single route. Stable in Next.js 16: `cacheLife`, `cacheTag`, `revalidateTag`, and `updateTag` are no longer prefixed with `unstable_`. `cacheComponents` replaces both `experimental.ppr` and `experimental.dynamicIO`.
 
@@ -48,9 +48,11 @@ Our `proxy.ts` middleware generates a per-request nonce for CSP headers. This is
 
 If the project moves away from nonce-based CSP to hash-based SRI, `cacheComponents` could be reconsidered. SRI is currently experimental and webpack-only — incompatible with Turbopack (the default bundler in Next.js 16).
 
-### Workaround: `use cache: private` for nonce-aware cache (advanced)
+### Workaround: `use cache: private` para cache con acceso a runtime APIs (avanzado)
 
-`use cache: private` (stable in 16.2) allows `headers()`/`cookies()` access inside a cached scope, but results are stored only in the browser (never on the server). This does NOT solve the PPR static-shell nonce problem (the shell is still built without runtime context), so it does NOT unblock `cacheComponents` for CryptoDuels — but it IS useful for per-user runtime data (e.g. wallet-specific stats) once PPR is enabled in a future post-CSP-rework world.
+`use cache: private` (**experimental en 16.2, no apto para producción**) permite acceder a `headers()`/`cookies()` dentro de un scope cacheado, pero los resultados sólo se almacenan en el navegador (nunca en el servidor). Su estabilización está bloqueada por *runtime prefetching*, aún no estable.
+
+Esto NO resuelve el problema del nonce en el shell estático de PPR (el shell se construye sin contexto de request), por lo que NO desbloquea `cacheComponents` para CryptoDuels. Puede ser útil en el futuro para datos de usuario (p. ej. wallet-specific stats) una vez que PPR esté habilitado y `use cache: private` alcance estabilidad.
 
 ---
 
@@ -120,11 +122,11 @@ export default function LobbyPage() {
 
 ## `use cache` Directive — Three Variants
 
-| Directive | Storage | Runtime APIs (`cookies`/`headers`) | Shared across instances | Use case |
-|-----------|---------|------------------------------------|--------------------------|----------|
-| `'use cache'` | In-memory LRU (server) | No | No (per-instance) | Default — game metadata, tiers |
-| `'use cache: private'` | Browser memory only | Yes | N/A (per-browser) | Per-user runtime data, compliance-sensitive |
-| `'use cache: remote'` | External handler (Redis/KV) | No | Yes | Multi-instance shared cache (Vercel KV, custom Redis) |
+| Directive | Storage | Runtime APIs (`cookies`/`headers`) | Shared across instances | Status | Use case |
+|-----------|---------|------------------------------------|--------------------------|---------|-|
+| `'use cache'` | In-memory LRU (server) | No | No (per-instance) | Stable | Default — game metadata, tiers |
+| `'use cache: private'` | Browser memory only | Yes | N/A (per-browser) | **Experimental** | Escape hatch: compliance or when refactor to pass args is impractical |
+| `'use cache: remote'` | External handler (Redis/KV) | No | Yes | Stable | Multi-instance shared cache (Vercel KV, custom Redis) |
 
 Can be placed at file, component, or function level.
 
@@ -169,7 +171,9 @@ async function getGlobalLeaderboard() {
 
 **Status in CryptoDuels**: not currently relevant — `cacheComponents` is OFF. Document for the post-CSP-rework future. Worker (`apps/worker`) Redis is for matchmaking/sessions, NOT a cache handler for the Next.js frontend.
 
-### `use cache: private` — runtime APIs allowed, browser-only storage
+### `use cache: private` — runtime APIs allowed, browser-only storage ⚠️ Experimental
+
+> **Status**: Experimental. Depends on *runtime prefetching* (not yet stable). Not recommended for production. Use only as escape hatch por compliance o cuando refactorizar para pasar args sea impracticable.
 
 ```tsx
 async function PersonalizedStats({ userId }: { userId: string }) {

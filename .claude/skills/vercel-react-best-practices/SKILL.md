@@ -4,8 +4,8 @@ description: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.3.0"
-  updated: "2026-05-22"
+  version: "2.4.0"
+  updated: "2026-05-29"
   stack:
     react: "19.2.6"
     nextjs: "16.2.6"
@@ -22,6 +22,8 @@ auto_invoke:
 
 Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por Vercel y adaptada al stack de CryptoDuels. Contiene 69 reglas en 8 categorias, priorizadas por impacto para guiar refactoring automatizado y generacion de codigo.
 
+> **Refresh 2026-05-29** (v2.4.0): ESLint: `eslint-plugin-react-hooks` **v7** — 2 configs (`recommended` / `recommended-latest`); removidos `recommended-latest-legacy` y `flat/recommended`; nuevas reglas compiler en `recommended` (`purity`, `refs`, `set-state-in-effect`, `error-boundaries`); ESLint v10 soportado. Next.js 16: `middleware.ts` → `proxy.ts` (runtime Node.js, Edge NO soportado). React 19: `useFormState` **deprecado** — usar `useActionState`. Anadida seccion `useActionState` / `useOptimistic` / `useFormStatus` para formularios de deposito/retiro.
+>
 > **Refresh 2026-05-22** (v2.3.0): **CORRECCIÓN**: CVE-2026-23870 NO tiene mitigacion WAF eficaz — solo upgrade protege. Anadido `cacheSignal` (React 19.2, RSC). Gotcha `useId` prefijo `_r_` (rompe snapshots). ESLint: `eslint-plugin-react-hooks` v6 — flat config por defecto en `recommended`, usuarios legacy migrar a `recommended-legacy`. CVE chain expandida: 4 CVEs adicionales (55183, 55184/67779, 23864, + SSRF WS May 2026). WebSocket upgrade SSRF critico para CryptoDuels (WS en mismo puerto HTTP).
 >
 > **Refresh 2026-05-15**: versiones bumped a React 19.2.6 + Next.js 16.2.6. Anadido `use()` API. CVE-2025-55182 fix en 19.2.1. ESLint: `eslint-plugin-react-compiler` deprecado. `<Activity>` + `<ViewTransition>` documentada. `"use no memo"` documentada.
@@ -166,12 +168,22 @@ El React Compiler (`babel-plugin-react-compiler` 1.0) esta activo en CryptoDuels
 - El compiler estabiliza referencias de objetos automaticamente
 - Seguir las Rules of React estrictamente: no mutacion de estado, no efectos en render
 - El compiler genera memoizacion granular (por expresion, no por componente)
-- **ESLint** (`eslint-plugin-react-hooks` v6): `eslint-plugin-react-compiler` esta **deprecado** — reglas migradas a `eslint-plugin-react-hooks@latest`. En v6 el preset `recommended` usa flat config por defecto; usuarios con legacy `.eslintrc` deben migrar a `recommended-legacy`:
+- **ESLint** (`eslint-plugin-react-hooks` **v7**): `eslint-plugin-react-compiler` esta **deprecado** — reglas migradas aqui. V7 solo tiene **2 configs** (`recommended` / `recommended-latest`); removidos `recommended-latest-legacy` y `flat/recommended`. Soporta ESLint v9/v10:
 
-```diff
-- extends: ['plugin:react-hooks/recommended']
-+ extends: ['plugin:react-hooks/recommended-legacy']
+```js
+// eslint.config.js (flat config — recomendado)
+import reactHooks from 'eslint-plugin-react-hooks'
+import { defineConfig } from 'eslint/config'
+export default defineConfig([reactHooks.configs.flat.recommended])
+// Para reglas experimentales del compiler: usar 'recommended-latest'
 ```
+
+```json
+// .eslintrc legacy (ESLint < 9)
+{ "extends": ["plugin:react-hooks/recommended"] }
+```
+
+Nuevas reglas en `recommended` (v7): `purity`, `refs`, `set-state-in-effect`, `error-boundaries`, `preserve-manual-memoization`. Para reglas experimentales adicionales: `recommended-latest`.
 
 - **Escape hatch**: usar la directiva `"use no memo"` al inicio de un componente para excluirlo del compiler temporalmente (fix el problema subyacente y elimina la directiva despues):
 
@@ -260,22 +272,7 @@ function DuelResult({ resultPromise }: { resultPromise: Promise<Result> }) {
 - **Siempre envolver con `<Suspense>` + ErrorBoundary** (ErrorBoundary envuelve Suspense)
 - **NO llamar dentro de `try/catch`** — usar ErrorBoundary para errores de Promise
 - **En Server Components**, preferir `async/await` sobre `use()` — `use()` es para Client Components con Promises del servidor
-- **En CryptoDuels**: para datos de duelo, usar TanStack Query v5 (gestiona cache). `use()` es util para datos one-shot pasados de Server → Client Components
-
-```tsx
-// Server Component pasa Promise al Client — patron correcto
-// server.tsx
-export default function DuelPage({ params }) {
-  const resultPromise = fetchDuelResult(params.id) // no await
-  return (
-    <ErrorBoundary fallback={<DuelError />}>
-      <Suspense fallback={<ResultSkeleton />}>
-        <DuelResult resultPromise={resultPromise} />
-      </Suspense>
-    </ErrorBoundary>
-  )
-}
-```
+- **En CryptoDuels**: para datos de duelo, usar TanStack Query v5. `use()` es util para datos one-shot Server → Client: pasar `Promise` sin `await` desde el Server Component y leerla con `use()` en el Client, envuelta en `<Suspense>` + `<ErrorBoundary>`
 
 ### Activity (React 19.2)
 
@@ -308,28 +305,7 @@ import { unstable_ViewTransition as ViewTransition } from 'react'
 
 Combinar con Framer Motion solo cuando necesitas physics (spring, drag). Para transiciones de ruta/layout, View Transitions es mas barato y trabaja con SSR.
 
-**Combo `<Activity>` + `<ViewTransition>` + `startTransition`** — patron oficial React para show/hide con animacion y preservacion de estado:
-
-```tsx
-import { Activity, ViewTransition, startTransition } from 'react'
-
-function DuelSection({ isVisible, setIsVisible }) {
-  return (
-    <>
-      <button onClick={() => startTransition(() => setIsVisible(v => !v))}>
-        {isVisible ? 'Ocultar' : 'Mostrar'}
-      </button>
-      <Activity mode={isVisible ? 'visible' : 'hidden'}>
-        <ViewTransition enter="auto" exit="auto" default="none">
-          <GameBoard /> {/* Estado preservado + animado al mostrar/ocultar */}
-        </ViewTransition>
-      </Activity>
-    </>
-  )
-}
-```
-
-Nota: `startTransition` es obligatorio para que `<ViewTransition>` capture el cambio de visibilidad correctamente.
+**Combo `<Activity>` + `<ViewTransition>` + `startTransition`** — patron oficial React para show/hide con animacion y preservacion de estado. Envolver `<GameBoard>` en `<Activity mode={isVisible ? 'visible' : 'hidden'}>` y dentro `<ViewTransition enter="auto" exit="auto">`. Cambiar visibilidad siempre dentro de `startTransition` — es obligatorio para que ViewTransition capture el cambio.
 
 ### Mejoras de rendimiento React 19.2 (no son reglas, son contexto)
 
@@ -378,6 +354,76 @@ Ventajas vs `<ErrorBoundary>` clasico:
 - NO captura `redirect()` ni `notFound()` — framework-aware
 - Auto-clear en navegacion client-side
 - Server Actions (16.2): errores no manejados surfacean al boundary mas cercano o `useActionState` (no crashean la pagina)
+
+### Actions y formularios (React 19 — deposito/retiro en CryptoDuels)
+
+`useFormState` esta **deprecado** en React 19 — usar `useActionState` en su lugar.
+
+Los tres hooks que componen el patron moderno de formularios con Server Actions:
+
+| Hook | Rol |
+|------|-----|
+| `useActionState` | Estado del action + pending + ultima respuesta del servidor |
+| `useOptimistic` | UI optimista instantanea antes de confirmar en servidor |
+| `useFormStatus` | Estado de submission leido desde componentes hijo del `<form>` |
+
+```tsx
+// Server Action (apps/web/src/vault/actions/deposit.ts)
+'use server'
+export async function depositAction(prevState: State, formData: FormData) {
+  const amount = formData.get('amount')
+  // validar y ejecutar tx on-chain
+  if (!amount) return { error: 'Importe requerido' }
+  // ...
+  return { success: true }
+}
+
+// Client Component (apps/web/src/vault/deposit-form.tsx)
+'use client'
+import { useActionState, useOptimistic } from 'react'
+import { depositAction } from '../actions/deposit'
+
+export function DepositForm() {
+  const [state, action, isPending] = useActionState(depositAction, null)
+  return (
+    <form action={action}>
+      <input name="amount" disabled={isPending} />
+      {state?.error && <p role="alert">{state.error}</p>}
+      <SubmitButton /> {/* useFormStatus dentro */}
+    </form>
+  )
+}
+
+// SubmitButton — usa useFormStatus para leer pending del form padre
+import { useFormStatus } from 'react-dom'
+function SubmitButton() {
+  const { pending } = useFormStatus()
+  return <button disabled={pending}>{pending ? 'Procesando…' : 'Depositar'}</button>
+}
+```
+
+**Reglas criticas**:
+- `useFormStatus` solo funciona dentro de un componente hijo del `<form>` — NO en el mismo componente que tiene el `<form>`
+- Para Server Functions fuera de forms (ej. llamada desde click), envolver en `startTransition`
+- `useActionState` es tambien la API para errores conocidos de validacion — devolver el error como parte del state, no lanzar excepciones
+- `useOptimistic` combina con `useActionState` para feedback inmediato (ej. mostrar balance optimista mientras la tx se confirma)
+
+### Next.js 16: proxy.ts (reemplaza middleware.ts)
+
+Desde Next.js 16, `middleware.ts` es `proxy.ts`. El nombre refleja mejor su proposito: interceptar y redirigir peticiones HTTP.
+
+```
+# Codemod oficial para migrar
+npx @next/codemod upgrade major
+```
+
+**Diferencias criticas vs middleware anterior**:
+- Runtime: **Node.js** (no Edge). Edge runtime NO esta soportado en proxy.
+- Funcion exportada: `export function proxy(request)` (antes `middleware`)
+- Config flag: `skipProxyUrlNormalize` (antes `skipMiddlewareUrlNormalize`)
+- `middleware.ts` sigue funcionando pero esta **deprecated**
+
+**CryptoDuels**: usar `proxy.ts` para redirecciones de auth (SIWE) y cabeceras de seguridad. NO para logica de autorizacion compleja ni llamadas a la base de datos — eso va en Server Actions o API routes.
 
 ### Animaciones en CryptoDuels
 

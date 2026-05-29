@@ -34,6 +34,8 @@ Apply when writing or reviewing code that uses **gsap.utils** for math, array/co
 
 **gsap.utils** provides pure helpers; no need to register. Use in tween vars (e.g. function-based values), in ScrollTrigger or Observer callbacks, or in any JS that drives GSAP. All are on **gsap.utils** (e.g. `gsap.utils.clamp()`). Tested against **GSAP 3.15.0** (released April 2026). No new utility methods were added in 3.13–3.15; this skill reflects an API audit against the 3.15 docs.
 
+> **GSAP 3.15 (abril 2026):** La novedad destacada es `easeReverse` (propiedad de tween para controlar el ease en dirección inversa — ver skill **gsap-core**). No se añadió ninguna utility method nueva; `gsap.utils` sigue siendo el mismo conjunto estable de 17 helpers.
+
 **Omitting the value: function form.** Many utils accept the value to transform as the **last** argument. If you omit that argument, the util returns a **function** that accepts the value later. Use the function form when you need to clamp, map, normalize, or snap many values with the same config (e.g. in a mousemove handler or tween callback). **Exception: random()** — pass **true** as the last argument to get a reusable function (do not omit the value); see [random()](https://gsap.com/docs/v3/GSAP/UtilityMethods/random()).
 
 ```javascript
@@ -217,6 +219,10 @@ gsap.utils.getUnit(42);        // "" (unitless)
 **Wraps another utility function** to handle values that have units (e.g. `"150px"`). It strips the unit from the input, passes the numeric part into the wrapped function, then reattaches the unit to the result. Optionally pass a **unit** string to force a specific unit on the output regardless of input.
 
 ```javascript
+// Clamp with unit output — result always carries "px":
+const clampPx = gsap.utils.unitize(gsap.utils.clamp(0, 100), "px");
+clampPx(150); // "100px"
+
 // Wrap wrap(0,100) to work with "px" strings:
 const wrapPx = gsap.utils.unitize(gsap.utils.wrap(0, 100));
 wrapPx("150px"); // "50px" — strips "px", wraps 150→50, reattaches "px"

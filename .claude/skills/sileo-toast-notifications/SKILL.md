@@ -25,7 +25,7 @@ metadata:
 
 # sileo-toast-notifications
 
-> Verificado: 2026-05-22 — versión actual `sileo@0.1.5` (publicada 22 feb 2026). Sin nuevas releases en las últimas ~13 semanas. Ver §13 Maintenance Status + §16 Known Issues.
+> Verificado: 2026-05-29 — versión actual `sileo@0.1.5` (publicada 22 feb 2026). Sin nuevas releases en las últimas ~14 semanas. Ver §13 Maintenance Status + §16 Known Issues.
 
 Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18 (compatible React 19). Runtime dep: `motion ^12.34.0`.
 
@@ -268,7 +268,7 @@ Sileo does not document explicit `role="status"` / `aria-live` support. Apply WC
 - Official docs: https://sileo.aaryan.design/docs/api
 - GitHub: https://github.com/hiaaryan/sileo
 
-## 13. Maintenance Status (verificado 2026-05-15)
+## 13. Maintenance Status (verificado 2026-05-29)
 
 **Estado: DUDOSO — usar con abstracción wrapper (ver §14).**
 
@@ -284,7 +284,7 @@ Sileo does not document explicit `role="status"` / `aria-live` support. Apply WC
 | React 19 compat | peerDep `>=18` | Confirmado compatible (no hay lock en 18) |
 | motion compat | dep `^12.34.0` | Compatible con `framer-motion@^12.38.0` instalado |
 | Issues abiertos | 15→12 visibles (algunos cerrados) | Bugs activos: ver §16 Known Issues |
-| Ports activos | sileo-vanilla (zero deps), vue-sileo, sileo-rails | Señal de que la comunidad valora la lib |
+| Ports activos | sileo-vanilla, vue-sileo, @sgperez/sileo-vue, svelte 5 port, ngx-dynamic-toast (Angular) | Señal de que la comunidad valora la lib |
 
 **No es "abandonada"** (umbral ~6 meses), pero el patrón "burst → silencio" en una librería pre-1.0 con un único maintainer activo es una **señal amarilla** para CryptoDuels — la app maneja flujos USDC reales y el toast es la UI de confirmación de tx. Si Sileo se abandona y aparece un bug con React 19.x o Next 16.x, no hay garantía de fix. libraries.io registra 2 contributors totales pero solo `hiaaryan` tiene commit history significativo — bus factor = 1 en la práctica.
 
@@ -292,7 +292,7 @@ Sileo does not document explicit `role="status"` / `aria-live` support. Apply WC
 
 **Cuándo reevaluar:**
 - Antes de cada deploy a mainnet
-- Si aparece v0.2.0 o el repo cumple 6 meses de inactividad (agosto 2026)
+- Si aparece v0.2.0 o el repo cumple 6 meses de inactividad (agosto 2026 — ya a ~3 meses vista)
 - Si Next.js 17 se anuncia y Sileo sigue sin actualizar peer deps
 - Si los issues #22, #30, #33 o #35 afectan al flujo activo (ver §16)
 
@@ -305,7 +305,7 @@ Aísla la dependencia para permitir swap rápido:
 ```ts
 // apps/web/lib/notify.ts
 import { sileo } from "sileo";
-import type { ToastOptions } from "sileo";
+import type { SileoOptions } from "sileo"; // ToastOptions does not exist in source — use SileoOptions
 
 type N = { title: string; description?: string; duration?: number | null };
 type NBtn = N & { button: { title: string; onClick: () => void } };

@@ -353,9 +353,13 @@ Built-in families: `power1–4`, `back`, `bounce`, `circ`, `elastic`, `expo`, `s
 
 ### easeReverse (3.15+)
 
-Define a different ease for reverse playback — useful for landing-page reveals that bounce in and ease out smoothly:
+Define a different ease for reverse playback — useful for landing-page reveals that bounce in and ease out smoothly. Works even mid-tween if the user changes direction.
 
 ```javascript
+// Option A: same ease adapted for reverse (true = mirror)
+gsap.to(".box", { x: 300, ease: "expo.out", easeReverse: true });
+
+// Option B: completely different ease for reverse
 gsap.to(".card", {
   y: -40,
   duration: 0.8,
@@ -364,6 +368,14 @@ gsap.to(".card", {
   repeat: -1,
   yoyo: true,
 });
+```
+
+Also works in timeline `defaults` — cascades to all child tweens:
+
+```javascript
+const tl = gsap.timeline({ defaults: { ease: "back.out", easeReverse: "expo.in" } });
+tl.to(".hero", { y: -100 }).to(".cta", { scale: 1 });
+tl.reverse(); // each child uses expo.in going back
 ```
 
 > `yoyoEase` is deprecated. Use `easeReverse` instead from 3.15+.

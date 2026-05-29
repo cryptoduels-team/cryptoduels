@@ -2,7 +2,8 @@
 title: Composable Caching with 'use cache' in Next.js 16
 impact: HIGH
 impactDescription: opt-in explicit caching with compiler-assisted cache keys; replaces unstable_cache
-tags: nextjs, use-cache, caching, server-components, composition, ppr
+tags: nextjs, use-cache, caching, server-components, composition, ppr, redis, remote
+last-verified: '2026-05-29'
 ---
 
 ## Caching composable con `'use cache'` (Next.js 16 estable)
@@ -168,6 +169,42 @@ hasta que el background revalida. Usar `updateTag` para casos interactivos
 
 ---
 
+### Patron 6: `'use cache: remote'` para deploys multi-instancia
+
+En Railway (donde corre CryptoDuels), cada instancia tiene su propio LRU
+en memoria. Para cache compartida entre instancias, usar `'use cache: remote'`.
+
+```ts
+// next.config.ts
+const nextConfig = {
+  cacheComponents: true,
+  cacheHandlers: {
+    remote: require.resolve('./cache-handler-redis.js'),
+  },
+}
+```
+
+```tsx
+// lobby/duel-list.tsx
+export async function DuelList() {
+  'use cache: remote'  // Almacena en Redis, compartido entre instancias
+  cacheLife('seconds')
+  cacheTag('duels:active')
+
+  const duels = await fetchActiveDuels()
+  return <ul>{duels.map(d => <DuelCard key={d.id} duel={d} />)}</ul>
+}
+```
+
+Reglas de anidamiento:
+- VALIDO: `remote` dentro de `remote`, `remote` dentro de `cache` regular
+- INVALIDO: `remote` dentro de `private`, `private` dentro de `remote`
+
+> En CryptoDuels con Railway: usar `'use cache: remote'` para `duels:active` y
+> `balance:{playerId}` — son los datos mas compartidos entre usuarios/instancias.
+
+---
+
 ### Gotchas criticos
 
 | Problema | Causa | Solucion |
@@ -175,7 +212,9 @@ hasta que el background revalida. Usar `updateTag` para casos interactivos
 | Build timeout (50s) | Pasar Promise de `cookies()` como prop a `use cache` | Resolver `cookies()` fuera y pasar el valor, no la Promise |
 | `React.cache` aislado | `React.cache` tiene scope propio dentro de `use cache` | Pasar datos como argumentos, no via `React.cache` |
 | No en static exports | `use cache` requiere servidor | No usar en proyectos con `output: 'export'` |
-| Serverless: cache no persiste | Cada instancia tiene su propio LRU | Usar `use cache: remote` (Redis/KV) para datos compartidos entre instancias |
+| Serverless: cache no persiste | Cada instancia tiene su propio LRU | Usar `'use cache: remote'` con `cacheHandlers` (Redis/KV) |
+| **Edge Runtime incompatible** | `'use cache'` requiere Node.js runtime | En Edge usar `fetch()` con `cache` + `next.revalidate` |
+| Soft tags (auto) | Next.js genera tags internos prefijados `_N_T_` por ruta | No mezclar con tus propios tags — no colisionan pero ayuda saberlo |
 
 ```tsx
 // ❌ Incorrecto — build timeout

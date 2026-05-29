@@ -17,7 +17,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "GSAP 3.15.0 / React 19.2.6 / Next.js 16.2.6"
-  updated: "2026-05"
+  updated: "2026-05-29"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -232,6 +232,41 @@ useGSAP(() => {
 - Leaked tweens animate invisible DOM nodes → wasted CPU cycles
 - In CryptoDuels: landing page components mount/unmount on route changes
 
+## Never Mix CSS Transitions with GSAP-Animated Elements
+
+Aplicar `transition: ...` en CSS al mismo elemento que anima GSAP es el error de rendimiento #1 documentado por el equipo de GSAP. En cada tick de RAF, GSAP fija un valor interpolado y el CSS transition lo interrumpe para rehacerlo — el navegador está constantemente en un bucle de conflicto.
+
+```css
+/* ❌ NUNCA — transition en el mismo elemento que GSAP va a animar */
+.card {
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+```
+
+```typescript
+// GSAP intenta animar transform, pero CSS transition lo interrumpe en cada frame
+gsap.to(".card", { x: 200, opacity: 0, duration: 0.5 });
+// Resultado: timing roto, movimiento irregular, doble duración aparente
+```
+
+**Además**, si una regla CSS tiene `transition-timing-function`, sobreescribe silenciosamente el easing de GSAP.
+
+**Regla:** si un elemento va a ser animado por GSAP, elimina cualquier `transition` de su CSS. Deja que GSAP controle la interpolación completamente.
+
+### Inicializar transforms via GSAP, no CSS
+
+Si vas a animar un elemento, fija también su estado inicial con GSAP, no en CSS:
+
+```typescript
+// ❌ Evitar — GSAP no puede leer unidades % o vw de computed styles; lee matrix() ambiguo
+// CSS: .hero { transform: translateX(50%) rotate(10deg); }
+
+// ✅ Correcto — GSAP conoce los valores y puede interpolar con precisión
+gsap.set(".hero", { xPercent: 50, rotation: 10 });
+```
+
+`xPercent` y `yPercent` son las propiedades correctas para traducciones porcentuales. Evitan la confusión de componer `x` (px) y `left` (%) en la misma propiedad.
+
 ## Batch Reads and Writes
 
 GSAP batches updates internally. When mixing GSAP with direct DOM reads/writes or layout-dependent code, avoid interleaving reads and writes in a way that causes repeated layout thrashing. Prefer doing all reads first, then all writes (or let GSAP handle the writes in one go).
@@ -244,9 +279,13 @@ GSAP batches updates internally. When mixing GSAP with direct DOM reads/writes o
 
 ## Frequently Updated Properties (e.g. mouse followers)
 
-Prefer **gsap.quickTo()** for properties that are updated often (e.g. mouse-follower x/y). It reuses a single tween instead of creating new tweens on each update.
+For high-frequency updates, GSAP offers two tools with different trade-offs:
+
+- **`gsap.quickTo()`** — anima hacia el nuevo valor con easing. Ideal para mouse-followers con lerp suave.
+- **`gsap.quickSetter()`** — fija el valor de inmediato, sin tween. Hasta 50–250 % más rápido que `gsap.set()` repetido. Ideal cuando TÚ controlas la interpolación manualmente (e.g. física propia, gameloop).
 
 ```javascript
+// quickTo — anima suavemente al nuevo valor
 let xTo = gsap.quickTo("#id", "x", { duration: 0.4, ease: "power3" }),
     yTo = gsap.quickTo("#id", "y", { duration: 0.4, ease: "power3" });
 
@@ -255,6 +294,19 @@ document.querySelector("#container").addEventListener("mousemove", (e) => {
   yTo(e.pageY);
 });
 ```
+
+```javascript
+// quickSetter — fija valor sin tween (máximo rendimiento en mousemove/scroll handlers)
+const setX = gsap.quickSetter("#cursor", "x", "px");
+const setY = gsap.quickSetter("#cursor", "y", "px");
+
+document.addEventListener("mousemove", (e) => {
+  setX(e.clientX);
+  setY(e.clientY);
+});
+```
+
+**Regla de elección:** si el usuario ve el movimiento como "seguimiento" → `quickTo`. Si es posición exacta gestionada por tu propio loop → `quickSetter`.
 
 ## ScrollTrigger and Performance
 
@@ -314,7 +366,9 @@ mm.add("(prefers-reduced-motion: reduce)", () => {
 
 ## INP and Core Web Vitals
 
-INP (Interaction to Next Paint) replaced FID as a Core Web Vital in March 2024. It measures the time from user interaction (tap, click, key) to the next painted frame. **Target: < 200 ms.**
+INP (Interaction to Next Paint) replaced FID as a Core Web Vital en marzo de 2024. Mide el tiempo desde la interacción del usuario (tap, click, tecla) hasta el siguiente frame pintado. **Target: < 200 ms.**
+
+En 2026, el 23 % de los sitios móviles todavía suspenden INP. Las animaciones GSAP son uno de los vectores principales cuando no se gestionan bien.
 
 GSAP animations directly affect INP by competing for main-thread time. Key connection points:
 
@@ -322,6 +376,32 @@ GSAP animations directly affect INP by competing for main-thread time. Key conne
 - **`scrub: true` on heavy props saturates the main thread** — every scroll event triggers a recalculation. Reserve scrubbed ScrollTriggers for transform/opacity only; never scrub layout properties.
 - **Avoid long-running `onUpdate`/`onComplete` callbacks.** Heavy JS inside tween callbacks blocks the main thread during the same frame as a user interaction.
 - **INP on mobile is tighter:** mobile CPUs are slower; 200 ms that passes on desktop can easily fail on mid-range Android. Test with DevTools CPU throttle (4×) before shipping animated interactions.
+- **Bundle weight matters.** GSAP core pesa ~67 kb minificado; con ScrollTrigger y plugins superas fácilmente 150 kb de JS que debe parsearse en el main thread antes de que cualquier animación arranque. En un Snapdragon 695 (benchmark 2026 de mid-range), eso son 300–500 ms de bloqueo. Usa importaciones explícitas y lazy-load los plugins que no sean críticos en el above-the-fold.
+
+### `autoAlpha` vs `opacity` — impacto en INP
+
+`autoAlpha` es `opacity` + `visibility`. Cuando llega a `0`, GSAP fija `visibility: hidden` automáticamente.
+
+```typescript
+// Peor para INP — el elemento invisible sigue siendo interactivo
+gsap.to(".overlay", { opacity: 0, duration: 0.3 });
+
+// Mejor para INP — al llegar a 0 se quita de la capa de interacción
+gsap.to(".overlay", { autoAlpha: 0, duration: 0.3 });
+```
+
+Con `opacity: 0`, los links y handlers del elemento siguen activos: un tap accidental dispara eventos y aumenta el coste de interacción. `autoAlpha` los elimina al llegar a cero.
+
+**Patrón recomendado** — inicializa con `visibility: hidden` en CSS para evitar FOUC, y anima con `autoAlpha`:
+
+```css
+/* CSS */
+.overlay { visibility: hidden; }
+```
+```typescript
+// GSAP lee visibility: hidden y lo respeta; al animar a autoAlpha:1 activa visibility:visible
+gsap.to(".overlay", { autoAlpha: 1, duration: 0.4 });
+```
 
 For deeper INP guidance, see the **core-web-vitals** skill. For CryptoDuels specifically, pay attention to button/tap handlers that trigger animations — the animation should not delay the response visual by more than one frame.
 
@@ -346,7 +426,8 @@ closeBtn.addEventListener("click", () => tl.timeScale(1.5).reverse()); // faster
 - ✅ Configure `gsap.config({ autoSleep, force3D })` once at app init.
 - ✅ Use `gsap.ticker.lagSmoothing(0)` when integrating smooth-scroll libraries.
 - ✅ Use **stagger** instead of many separate tweens with manual delays.
-- ✅ Use **gsap.quickTo()** for frequently updated properties (e.g. mouse followers).
+- ✅ Use **gsap.quickTo()** for high-frequency updates with easing (mouse followers).
+- ✅ Use **gsap.quickSetter()** for max-performance raw value setting in your own game/physics loop.
 - ✅ Always use `useGSAP({ scope: ref })` in React — even with React 19 Compiler active.
 - ✅ Clean up ticker listeners with `gsap.ticker.remove(fn)`.
 - ✅ Support `prefers-reduced-motion` via `gsap.matchMedia()`.
@@ -354,6 +435,10 @@ closeBtn.addEventListener("click", () => tl.timeScale(1.5).reverse()); // faster
 - ✅ Use `easeReverse` for toggleable UIs; one timeline instead of two.
 - ✅ Use `ScrollTrigger.batch()` for lists of 10+ animated elements.
 - ✅ Animate only transform/opacity under `scrub` — never layout props.
+- ✅ Use `autoAlpha` instead of plain `opacity` for elements que entran/salen — elimina ghost click targets.
+- ✅ Remove CSS `transition` from elements animated by GSAP — mixing both breaks timing and saturates the main thread.
+- ✅ Set initial transform states via `gsap.set()` / `xPercent` / `yPercent`, not CSS rules.
+- ✅ Lazy-load GSAP plugins (ScrollTrigger, MorphSVG) to reduce main-thread parse time on mobile.
 
 ## Do Not
 
@@ -366,3 +451,6 @@ closeBtn.addEventListener("click", () => tl.timeScale(1.5).reverse()); // faster
 - ❌ Use `scrub: true` on layout-heavy properties — saturates the main thread and degrades INP.
 - ❌ Use `yoyoEase` (deprecated 3.15) — use `easeReverse` instead.
 - ❌ Run heavy JS inside `onUpdate`/`onComplete` callbacks on interaction-triggered animations — blocks the main thread and spikes INP.
+- ❌ Apply CSS `transition` to elements that GSAP animates — the tick-loop conflict doubles apparent duration and causes jank.
+- ❌ Use plain `opacity: 0` to hide interactive elements — invisible links still fire events and harm INP.
+- ❌ Set initial transforms in CSS when GSAP will animate the element — GSAP cannot parse `matrix()` values with accuracy.
