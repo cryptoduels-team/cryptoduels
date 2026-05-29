@@ -1,6 +1,6 @@
 # Property-Based Testing con fast-check
 
-> Verificado: 2026-05-22 (fast-check 4.7.0 — 2026-04-18, última versión con release notes; 4.8.0 publicada en npm ~2026-05-16 sin blog/changelog oficial — no verificada)
+> Verificado: 2026-05-29 (fast-check 4.8.0 — 2026-05-11, en npm; sin blog oficial — última con release notes: 4.7.0; @fast-check/vitest 0.4.1; Vitest 4.1.x stable)
 > Stack CryptoDuels: Vitest 4.1+ + `@fast-check/vitest`
 
 ## Overview
@@ -19,16 +19,15 @@ REFACTOR: Property tests sobreviven al refactor si los invariantes se mantienen
 
 | Pkg | Versión actual | Cambios relevantes |
 |---|---|---|
+| `fast-check` | **4.8.0** (2026-05-11) | En npm; sin blog oficial aún. Última con release notes: 4.7.0 |
 | `fast-check` | **4.7.0** (2026-04-18) | Unicode property escapes en `stringMatching`, `fc.json()` reversible con unmapper `JSON.parse` |
 | `fast-check` | **4.0.0** (2025-03) | Major: dates incluyen invalid por defecto; objects pueden no tener prototype; smarter defaults |
 | `@fast-check/vitest` | **0.4.1** (~2026-05-07) | Soporte Vitest 4.x (≥0.2.3), integración nativa de `beforeEach`/`afterEach` en predicados |
 | Node mínimo | **14.x** | (recomendado 20+ por Vitest 4) |
 
-> **Nota 4.8.0**: publicada en npm ~2026-05-16 sin blog ni changelog oficial. No usar como versión de referencia hasta que aparezca release notes en fast-check.dev/blog.
-
 ### Breaking changes 3.x → 4.x relevantes
 
-- `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)` standalone
+- `Arbitrary.prototype.noBias` **removed** en 4.0 (deprecated desde 3.20.0) → usar `fc.noBias(arb)` standalone (disponible desde 3.20.0)
 - Default behavior de `fc.date()` ahora incluye invalid dates → si no las quieres, configurar explícito
 - Default behavior de `fc.object()` puede generar objetos sin prototype → ajustar si tu código asume prototype chain
 

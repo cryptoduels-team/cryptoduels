@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-22 (DEEP patch — GWT alias, vi.hoisted, vi.mock factory positivo, test.concurrent constraints, flakiness controlada: retry v4.1 + seeds deterministas + detectAsyncLeaks)
+> Verificado: 2026-05-30 (DEEP patch — aroundEach/aroundAll v4.1, co-location + test tags org 2026, coverage V8 vs Istanbul, AI agent reporter)
 
 # Testing Patterns
 
@@ -152,70 +152,9 @@ it('resolves a duel and transfers prize to winner', async () => {
 
 ## 6b. Container DI Testing
 
-### When to Use Each Approach
+Patrón para servicios con múltiples dependencias (ports/adapters): reemplazar bindings reales con test doubles por test y restaurar en teardown.
 
-| Approach | Use When | Pros | Cons |
-|----------|----------|------|------|
-| `vi.mock()` | Module-level mocking, quick isolation | Simple, well-known | Hoisted, fragile paths |
-| `vi.spyOn()` | Spy on specific methods | Non-invasive | Can't replace entire deps |
-| Container DI | Service with multiple deps, ports/adapters | Type-safe, explicit | Requires container setup |
-| Constructor injection | Class with 1-2 deps | Simple, no framework | Verbose for many deps |
-
-### Container Swap Pattern
-
-Replace real bindings with test doubles per test, restore in teardown.
-
-```typescript
-// test-utils/container.ts
-import { container } from '@/lib/container'
-
-const originalBindings = new Map()
-
-export function replaceInContainer<T>(token: string, impl: T): void {
-  originalBindings.set(token, container.get(token))
-  container.bind(token, impl)
-}
-
-export function restoreContainer(): void {
-  for (const [token, impl] of originalBindings) {
-    container.bind(token, impl)
-  }
-  originalBindings.clear()
-}
-```
-
-### Usage in Tests
-
-```typescript
-import { replaceInContainer, restoreContainer } from '@/test-utils/container'
-
-describe('EstudioService', () => {
-  afterEach(() => restoreContainer())
-
-  it('should calculate savings', async () => {
-    // Arrange — swap port with test double
-    replaceInContainer('PricingPort', {
-      getPrice: vi.fn().mockResolvedValue(0.15),
-    })
-
-    // Act
-    const result = await estudioService.calculate(input)
-
-    // Assert
-    expect(result.savings).toBeGreaterThan(0)
-  })
-})
-```
-
-### Anti-Patterns
-
-| Don't | Why | Do |
-|-------|-----|----|
-| Mix `vi.mock()` + container DI | Double-mock, inconsistent state | Pick one approach per test file |
-| Forget `afterEach(restoreContainer)` | State leaks between tests | Always restore in teardown |
-| Mock ports you don't own | Fragile, couples to implementation | Use fakes for external APIs |
-
-> **Cross-references:** `clean-architecture` (ports/adapters), `vitest` (mock API), `testing-patterns` sec. 8 (test data factories for building test doubles).
+→ Patrón completo (Container Swap, anti-patterns, ejemplos) en [`references/container-di-testing.md`](references/container-di-testing.md).
 
 ## 7. Test Organization
 
@@ -234,6 +173,25 @@ describe('EstudioService', () => {
 | `it`/`test` | Individual case |
 | `beforeEach` | Common setup |
 | `test.step` | Multi-step flows (E2E) |
+
+### Co-location vs centralizado (2026)
+
+| Estilo | Cuándo | Pros |
+|--------|--------|------|
+| Co-located (`Button.test.tsx` junto a `Button.tsx`) | Componentes, módulos con dueño claro | Descubrimiento inmediato, imports más cortos |
+| Centralizado (`tests/`) | Worker, contratos, suites E2E | Separación clara, CI paths simples |
+
+**CryptoDuels**: co-location en `apps/web/` (componentes + hooks), centralizado en `apps/worker/` y `contracts/`.
+
+### Metadata de tests (tags)
+
+Taggear cada test con `{ tags: [...] }` permite filtrar en CI y quarantine selectivo:
+
+```typescript
+test('balance no cambia si tx falla', { tags: ['wallet', 'integration'] }, async () => { ... })
+// Filtrar: vitest --reporter=verbose --tags-filter="wallet"
+// Quarantine flaky en CI: --tags-filter="!flaky"
+```
 
 ### Table-driven tests (`test.each`)
 
@@ -301,7 +259,7 @@ const resolvedDuel = new DuelBuilder()
 - Defaults realistas pero sintéticos (sin PII ni datos de producción)
 - Una factory por entidad de dominio en `tests/factories/`
 
-## 8b. Vitest Fixtures (`test.extend`)
+## 8b. Vitest Fixtures (`test.extend`) y `aroundEach`/`aroundAll`
 
 Alternativa superior a `beforeEach`/`afterEach` para recursos con ciclo de vida (conexiones, servidores, WS). El fixture solo se inicializa si el test lo usa (lazy).
 
@@ -322,6 +280,8 @@ test('worker envía duel.resolved al cerrar partida', async ({ wsServer, duel })
   expect((await wsServer.nextMessage()).type).toBe('duel.resolved')
 })
 ```
+
+**`aroundEach`/`aroundAll` (v4.1)**: hooks que envuelven la ejecución en un contexto (DB transaction, tracing span, AsyncLocalStorage). Más robusto que `beforeEach`+`afterEach` porque el rollback está garantizado aunque el test lance. Ver patrones completos en [`references/vitest-4-advanced-mocks.md`](references/vitest-4-advanced-mocks.md) sec. 5.
 
 > Para tests del worker ver `vitest-worker-testing` (real WS instances + ws-test-harness PR-A/B/C).
 
@@ -369,6 +329,17 @@ describe('heartbeat disconnect', () => {
 | Descriptive names | Self-documenting |
 | Clean up after each | Avoid side effects |
 | Test behavior, not impl | Survives refactors |
+
+### Coverage: V8 vs Istanbul
+
+| Provider | Velocidad | Precisión TS | Cuándo usar |
+|----------|-----------|--------------|-------------|
+| `v8` | Más rápido (built-in Node) | Engine-level, menos preciso en sourcemaps TS | CI rápido, proyectos JS puro |
+| `istanbul` | Más lento | Instrumenta el source, más preciso con TS | Proyectos TS donde importa la exactitud |
+
+**CryptoDuels**: `istanbul` en `apps/web/` y `apps/worker/` (TypeScript). `v8` en scripts utilitarios JS puros.
+
+> Cobertura sin mutation testing es una métrica de vanidad. Ver `test-driven-development` para mutation testing con Stryker/fast-check.
 
 ## 10. Anti-Patterns
 
@@ -468,7 +439,9 @@ Vitest v4 introduce cambios disruptivos: multi-project architecture (`projects[]
 
 → Detalle completo en [`references/vitest-v4-config.md`](references/vitest-v4-config.md): breaking changes, mock behavior changes, multi-environment setup, V4/V4.1 features.
 
-→ Mocks avanzados (vi.hoisted, vi.mock factory, test.concurrent): [`references/vitest-4-advanced-mocks.md`](references/vitest-4-advanced-mocks.md).
+→ Mocks avanzados (vi.hoisted, vi.mock factory, test.concurrent, **aroundEach/aroundAll**): [`references/vitest-4-advanced-mocks.md`](references/vitest-4-advanced-mocks.md).
+
+→ Container DI swap pattern (vi.mock vs DI, anti-patterns): [`references/container-di-testing.md`](references/container-di-testing.md).
 
 → Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), ver skill `vitest-worker-testing`. Para tests React, skill `react-component-testing`.
 

@@ -4,10 +4,10 @@ description: Run adversarial browser tests against code changes. Use after any b
 license: FSL-1.1-MIT
 metadata:
   author: millionco
-  version: "2.2.0"
-  verified: "2026-05-22"
+  version: "2.3.0"
+  verified: "2026-05-29"
   upstream: "https://github.com/millionco/expect"
-  upstream_version: "0.1.x"
+  upstream_version: "0.1.3"
 scope: shared
 auto_invoke:
   - "Use when relevant: Run adversarial browser tests against code changes"
@@ -53,7 +53,7 @@ expect-cli init
 expect-cli -m "INSTRUCTION" -y
 ```
 
-Always pass `-y` to skip interactive review. Always set `EXPECT_BASE_URL` or `--base-url` if the app isn't on `localhost:3000`. Run `expect-cli --help` for all flags.
+Always pass `-y` to skip interactive review. Pass `-u <url>` if la app no está en `localhost:3000`. Run `expect-cli --help` for all flags.
 
 ### Core flags (2026-05)
 
@@ -62,11 +62,16 @@ Always pass `-y` to skip interactive review. Always set `EXPECT_BASE_URL` or `--
 | `-m "..."` | Free-form instruction for the adversarial agent |
 | `-y` | Skip plan review (mandatory in scripts/CI) |
 | `-t <target>` | What diff to test: `changes` (default), `branch`, `unstaged` |
+| `-u <url>` | Base URL(s) — replaces the old `--base-url` flag |
+| `--browser-mode <mode>` | `headed` (default) or `headless` — explicit browser mode |
+| `--cdp <url>` | Connect to an existing Chrome via CDP WebSocket URL |
+| `--profile <name>` | Reuse a named Chrome profile |
 | `--ci` | CI mode: headless, no cookies, auto-approve, 30-min timeout |
 | `--no-cookies` | Disable browser-cookie auth injection |
+| `--timeout <ms>` | Override execution timeout in milliseconds |
+| `--output <format>` | `text` (default) or `json` — structured output for scripting |
 | `-a <provider>` | Agent: `claude`, `codex`, `copilot`, `gemini`, `cursor`, `opencode`, `droid` (auto-detected) |
 | `-f <slug>` | Re-run a saved flow by slug (YAML in repo) |
-| `--base-url <url>` | Override target URL (or use `EXPECT_BASE_URL` env) |
 | `--verbose` | Verbose logging |
 
 ### Saved flows
@@ -125,20 +130,28 @@ Web3 apps have failure modes that generic checklists miss. Always probe:
 Generic:
 
 ```bash
-EXPECT_BASE_URL=http://localhost:5173 expect-cli -m "Test the checkout flow end-to-end with valid data, then try to break it: empty cart submission, invalid card numbers, double-click place order, back button mid-payment. Verify error states and console errors." -y
+expect-cli -u http://localhost:5173 -m "Test the checkout flow end-to-end with valid data, then try to break it: empty cart submission, invalid card numbers, double-click place order, back button mid-payment. Verify error states and console errors." -y
 ```
 
 CryptoDuels — wallet deposit flow:
 
 ```bash
-EXPECT_BASE_URL=http://localhost:3000 expect-cli -m "Open /wallet, connect via Tanto Widget. Try deposit with: empty amount, 0 USDC, amount > balance, exact balance. Verify approve+deposit two-step (never unlimited approval). Refresh mid-deposit and confirm state reconciles. Check console for BigInt serialization errors." -y
+expect-cli -u http://localhost:3000 -m "Open /wallet, connect via Tanto Widget. Try deposit with: empty amount, 0 USDC, amount > balance, exact balance. Verify approve+deposit two-step (never unlimited approval). Refresh mid-deposit and confirm state reconciles. Check console for BigInt serialization errors." -y
 ```
 
 CryptoDuels — duel matchmaking:
 
 ```bash
-EXPECT_BASE_URL=http://localhost:3000 expect-cli -m "Connect wallet, deposit 10 USDC, go to /lobby, join 'cara o cruz' tier 1. Double-click join button. Open second tab same wallet, attempt to join again — must be blocked (inDuel). Cancel queue, verify USDC unlocked." -y --save lobby-join-duel
+expect-cli -u http://localhost:3000 -m "Connect wallet, deposit 10 USDC, go to /lobby, join 'cara o cruz' tier 1. Double-click join button. Open second tab same wallet, attempt to join again — must be blocked (inDuel). Cancel queue, verify USDC unlocked." -y --save lobby-join-duel
 ```
+
+CryptoDuels — usando el Chrome de agent-browser (CDP 9222):
+
+```bash
+expect-cli --cdp ws://localhost:9222 -u http://localhost:3000 -m "Open /wallet, test deposit flow adversarially." -y
+```
+
+> Usar `--cdp ws://localhost:9222` cuando agent-browser ya tiene el Chrome abierto con la sesión de wallet activa. Expect reutiliza ese proceso en vez de spawnear uno nuevo — evita la fricción de reconectar la wallet desde cero.
 
 ## CI integration (GitHub Actions)
 
@@ -184,12 +197,13 @@ CryptoDuels uses three browser-automation tools. Pick based on intent:
 | Tool | Use when |
 |------|----------|
 | **`expect-cli`** (this skill) | Verifying a code change end-to-end with adversarial intent — the agent decides what to break. Default for "did my change work?" |
+| **`expect-cli --cdp ws://localhost:9222`** | Cuando agent-browser ya tiene el Chrome abierto con sesión activa. Expect reutiliza ese proceso — sin reconectar wallet. |
 | **`agent-browser`** (CDP 9222) | Free-form visual QA, screenshots, responsive checks, manual exploration. Director's preferred raw browser tool. See `.claude/skills/agent-browser/`. |
 | **Playwright MCP** | Avoid. Director prefers `agent-browser` CDP over Playwright MCP for raw browser work. |
 
 `expect-cli` itself runs Playwright internally — that's fine. The rule is about **which tool the agent invokes**, not what's under the hood.
 
-## Known issues (verificados a 2026-05-22)
+## Known issues (verificados a 2026-05-29)
 
 Los issues #98, #80 y #89 están abiertos en el repositorio pero sus títulos/síntomas completos no son públicamente recuperables vía búsqueda. No documentar síntomas no verificados.
 

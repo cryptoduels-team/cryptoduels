@@ -1,18 +1,74 @@
 # Playwright — Features recientes y Web3 (CryptoDuels)
 
-> Verificado: 2026-05-22. Última estable: **v1.60.0** (2026-05-11). Pinear `1.59.1` en Windows (v1.59.0 tiene regression conocida en CI). v1.61 en desarrollo activo — no usar builds canary en producción.
+> Verificado: 2026-05-29. Última estable: **v1.61.0**. Pinear `1.61.0` en Windows (v1.59.0 tiene regression conocida en CI; usar mínimo `1.59.1` si no puedes subir a v1.61). v1.62 en desarrollo activo — no usar builds canary en producción.
 
-Cubre las novedades v1.60 (May 2026) y v1.59 (Apr 2026), Synpress para wallets reales, best practices de `storageState` para SIWE, y accesibilidad con axe-core. Para patterns generales y decisión agent-browser vs Playwright, ver `../SKILL.md`.
+Cubre las novedades v1.61 (May 2026), v1.60 (May 2026) y v1.59 (Apr 2026), Synpress para wallets reales, best practices de `storageState` para SIWE, y accesibilidad con axe-core. Para patterns generales y decisión agent-browser vs Playwright, ver `../SKILL.md`.
+
+## v1.61 — Novedades (May 2026)
+
+### page.consoleMessages() / page.pageErrors() / page.requests()
+
+Tres nuevos métodos para inspeccionar el estado reciente de la página sin necesidad de listeners previos:
+
+```typescript
+// Obtener los últimos mensajes de consola (máx. 200) — útil para debugging post-fallo
+const msgs = await page.consoleMessages();
+// Por defecto devuelve mensajes desde la última navegación; pasar { filter: 'all' } para todos
+
+// Errores no capturados (máx. 200)
+const errors = await page.pageErrors();
+
+// Últimas requests de red (máx. 100) — trade-off: memoria vs. detalle
+const requests = await page.requests();
+// IMPORTANTE: acceder inmediatamente — las requests se reciclan para evitar memory leaks
+```
+
+**Caso CryptoDuels**: tras un fallo en un test de depósito USDC, usar `page.consoleMessages({ filter: 'all' })` para ver si el RPC devolvió un error que no llegó a una assertion.
+
+### --test-list / --test-list-invert CLI
+
+Nuevos flags para especificar manualmente qué tests correr desde un archivo de texto:
+
+```bash
+# Correr solo los tests listados en un archivo
+pnpm exec playwright test --test-list=tests-to-run.txt
+
+# Correr todos los tests EXCEPTO los listados
+pnpm exec playwright test --test-list-invert=tests-to-skip.txt
+```
+
+**Caso CryptoDuels**: útil para correr solo los tests de un área afectada tras un hotfix, sin tener que editar la config.
+
+### HTML Reporter — mergeFiles
+
+Nueva opción `mergeFiles` en el reporter HTML y en UI Mode para colapsar test-files y describe-blocks en una lista unificada. Facilita la revisión cuando hay muchos archivos de test:
+
+```typescript
+// playwright.config.ts
+export default defineConfig({
+  reporter: [['html', { mergeFiles: true }]],
+});
+```
+
+### Breaking change v1.61: macOS 13 WebKit eliminado
+
+Soporte para WebKit en macOS 13 eliminado. Si tus runners de CI usan macOS 13, debes:
+- Actualizar a macOS 14+ o usar runners Linux para WebKit
+- O mantener `@playwright/test@1.60.0` hasta poder actualizar el runner
+
+(En v1.59 ya se había eliminado soporte para macOS 14 WebKit — la tendencia es requerir macOS 15+ para WebKit.)
+
+---
 
 ## Pin de versión (Windows)
 
-Usar `"@playwright/test": "1.60.0"` (última estable, sin caret). En Windows, **nunca** usar `^1.59.0` — v1.59.0 tiene una regression conocida en primer run de CI. Si no puedes subir a v1.60, el mínimo seguro es `1.59.1`.
+Usar `"@playwright/test": "1.61.0"` (última estable, sin caret). En Windows, **nunca** usar `^1.59.0` — v1.59.0 tiene una regression conocida en primer run de CI. Si no puedes subir a v1.61, el mínimo seguro es `1.59.1`.
 
 ```json
 // package.json
 {
   "devDependencies": {
-    "@playwright/test": "1.60.0"
+    "@playwright/test": "1.61.0"
   }
 }
 ```
@@ -382,6 +438,7 @@ Docs: [playwright.dev/docs/getting-started-mcp](https://playwright.dev/docs/gett
 ## Fuentes
 
 - [Playwright release notes](https://playwright.dev/docs/release-notes)
+- [Playwright GitHub releases](https://github.com/microsoft/playwright/releases)
 - [Playwright v1.60.0 GitHub release](https://github.com/microsoft/playwright/releases/tag/v1.60.0)
 - [Playwright MCP docs](https://playwright.dev/docs/getting-started-mcp)
 - [Playwright Aria Snapshots](https://playwright.dev/docs/aria-snapshots)

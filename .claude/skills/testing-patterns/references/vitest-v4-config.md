@@ -94,14 +94,18 @@ test('creates DOM element', () => {
 | Playwright Traces | Trace files para debugging en Playwright Trace Viewer |
 | `expect.schemaMatching` | Asymmetric matcher con Zod/Valibot/ArkType |
 
-## V4.1 New Features (4.1.0, 2026-03-12)
+## V4.1 New Features (4.1.0 → 4.1.7, 2026-03-12 / último patch 4.1.7)
 
 | Feature | Descripcion |
 |---------|-------------|
-| `--detect-async-leaks` | Detecta async operations que escapan del test |
+| `aroundEach` / `aroundAll` | Nuevos hooks que envuelven cada test / toda la suite en un contexto (transacción DB, tracing span, AsyncLocalStorage). Ver patrones en `vitest-4-advanced-mocks.md`. |
+| `--detect-async-leaks` | Detecta async operations que escapan del test (`detectAsyncLeaks: true` en config) |
 | `mockThrow` / `mockThrowOnce` | `vi.fn().mockThrow(error)` — sugar para throw en mocks |
 | `update: "none"` snapshots | Mejor comportamiento de snapshots en CI |
 | Coverage ignore comments | Restaurado soporte `/* v8 ignore start/stop */` para v8 e istanbul |
+| `matchesTags` (experimental) | Utilidad para verificar si el filtro activo coincide con tags específicos. Útil en helpers de CI. |
+| AI Agent Reporter | `reporter: 'agent'` — reduce tokens suprimiendo output de tests que pasan. Ideal cuando Vitest corre dentro de Claude Code u otro agente. |
+| GitHub Actions Job Summary | El reporter `github-actions` genera ahora un Job Summary con estadísticas y highlights de flaky tests. |
 
 ## Resources
 
