@@ -35,7 +35,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-05-22 (OZ v5.6.1 — no UUPS/Initializable/`_authorizeUpgrade` API changes in v5.6.x; v5.5 import migration still mandatory; **rocketh v2 (`deployViaProxy`) IS the project standard** — v1 API is legacy; ERC-7201 namespaced storage canonical)
+> Verified: 2026-05-29 (OZ v5.6.1 — no UUPS/Initializable/`_authorizeUpgrade` API changes in v5.6.x; v5.5 import migration still mandatory; **rocketh v2 (`deployViaProxy`) IS the project standard** — v1 API is legacy; ERC-7201 namespaced storage canonical; **Vault en producción en V5** — `reinitializeV5` en operación, 18 storage slots usados + `__gap[34]`)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -131,7 +131,7 @@ contract Vault is Initializable, OwnableUpgradeable, UUPSUpgradeable {
 - `__UUPSUpgradeable_init()` — call always, even if it currently does nothing; ensures future compatibility
 - `_disableInitializers()` in constructor — locks the bare implementation, preventing attacker takeover (see Kinto Protocol July 2025 — $1.55M drained via uninitialized impl)
 - `/// @custom:oz-upgrades-unsafe-allow constructor` — suppresses OZ plugin warning about constructor usage
-- **OZ v5.5.0 import migration (mandatory before v6)**: import `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ERC721Holder`, `ERC1155Holder` from `@openzeppelin/contracts/...` (canonical), NOT from `-upgradeable`. Aliases still resolve but emit no deprecation warning — silent landmine before next major. Stateful contracts (`OwnableUpgradeable`, `PausableUpgradeable`, `AccessControlUpgradeable`) still come from `-upgradeable` because they hold storage.
+- **OZ v5.5.0 import migration (pendiente antes de v6)**: las aliases en `-upgradeable` para `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ERC721Holder`, `ERC1155Holder` redirigen al canónico pero serán **eliminadas en v6**. El Vault actual en producción (V5) todavía importa `UUPSUpgradeable` desde `@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol` — funciona pero es la ruta a migrar en la próxima versión. El patrón mínimo de esta sección usa ya los imports canónicos (aspiracional). Los contratos con storage (`OwnableUpgradeable`, `PausableUpgradeable`, `AccessControlUpgradeable`) SIEMPRE desde `-upgradeable`.
 - **`reinitializer(N)` for V2+ migration logic**: if V2 needs to set new state, add `function initializeV2() public reinitializer(2)` — NOT a second `initialize()`. The `initializer` modifier will revert on the second call. Each version increment must use the next integer.
 
 ### CryptoDuels Vault pattern (with AccessControl)
@@ -171,6 +171,8 @@ contract CryptoDuelsVault is
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 }
 ```
+
+> **Producción V5**: el Vault real usa `ReentrancyGuard` (non-upgradeable, `@openzeppelin/contracts/utils/ReentrancyGuard.sol`) en lugar de `ReentrancyGuardUpgradeable`. Porque el constructor de `ReentrancyGuard` no corre en un proxy, el `initialize()` debe inicializar manualmente el slot de reentrancy: `_reentrancyGuardStorageSlot().getUint256Slot().value = 1`. Lo mismo aplica a cada `reinitializer` que se ejecute en proxies legacy que no corrieron `initialize()` completo (V2 lo repite). Si usas `ReentrancyGuardUpgradeable`, llama `__ReentrancyGuard_init()` desde el initializer y esto se maneja automáticamente.
 
 ---
 
@@ -410,6 +412,8 @@ For testnet upgrades where deployer is still owner, the deploy script handles it
 
 ## 10. Testing Upgrades
 
+> **Historial en producción**: el Vault ha pasado por 5 versiones (`reinitializeV2` → `reinitializeV4` → `reinitializeV5`). V3 no tuvo reinitializer (sólo nuevos slots de storage). Cada versión siguió el patrón: append-only storage, `reinitializer(N)` con `onlyRole(DEFAULT_ADMIN_ROLE)`, bounds-check antes del zero-guard. El gap actual es `__gap[34]` (18 slots usados de los 52 reservados en base + gap).
+
 Full test code: [`references/upgrade-examples.md`](references/upgrade-examples.md)
 
 ```typescript
@@ -462,6 +466,7 @@ it("preserves state after upgrade", async () => {
 | Calling `initialize()` a second time in V2 | `initializer` modifier reverts | Use `reinitializer(2)` for V2 migration state; increment version each upgrade |
 | OZ v4 → v5 storage migration deadlock | ERC-7201 namespaced slots (v5) are incompatible with sequential slots (v4). Upgrading from OZ v4 to v5 base contracts on live proxy = unrecoverable state | NEVER upgrade OZ major version on a deployed proxy without a full storage migration plan and Saigon validation |
 | Using hardhat-deploy v1 API (`DeployFunction`, `proxy.proxyContract`, `deploy.from`) | Project uses rocketh v2 — v1 API is legacy and not compatible with `hardhat ^3.4.5` | Use `deployScript` + `deployViaProxy` from `@rocketh/proxy` (Section 6) |
+| `ReentrancyGuard` (non-upgradeable) sin inicializar el slot manualmente | El constructor de `ReentrancyGuard` no corre en proxies — el guard queda en estado 0 (unlocked) y puede ser re-entrado si el proxy nunca llamó `initialize()` completo | Añadir `_reentrancyGuardStorageSlot().getUint256Slot().value = 1` en `initialize()`. O usar `ReentrancyGuardUpgradeable` + `__ReentrancyGuard_init()` para eliminar la inicialización manual |
 
 > **OWASP SC Top 10:2026 — SC10 Proxy & Upgradeability** ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/)). New category in 2026 triggered by the 2025 uninitialized proxy attack campaign ($10M+ across protocols). Sub-vector coverage for CryptoDuels:
 >

@@ -60,9 +60,9 @@ TDS registration makes CryptoDuels appear as **verified** ("Mavis' Friends") in 
 
 ### Registration process
 
-1. **Prepare assets**: project name, domain (`cryptoduels.gg`), description, logo (SVG/PNG, min 256x256), deployed contract addresses
-2. **Submit PR** to [axieinfinity/ronin-ecosystem-projects](https://github.com/axieinfinity/ronin-ecosystem-projects) on GitHub following their template
-3. **Required in PR**: project name, category (Gaming), domain(s), logo file, contract addresses (mainnet), brief description
+1. **Prepare assets**: project name, domain (`cryptoduels.gg`), description, logo (`logo.png` — PNG, 1:1 ratio, 256×256 min, 1024×1024 max, <2MB), deployed contract addresses
+2. **Fork and submit PR** to [ronin-chain/dapp-directory](https://github.com/ronin-chain/dapp-directory) — antiguo `axieinfinity/ronin-ecosystem-projects` ya inactivo
+3. **Estructura en `/projects/cryptoduels/`**: `logo.png` + `data.json` con `name`, `description`, `websites`, `contracts` (addresses + labels), `categories: ["game"]`, `social`
 4. **Review**: Sky Mavis reviews — typically **1–2 weeks** for approval
 5. **Merge**: verified status propagates to Ronin Wallet within hours
 

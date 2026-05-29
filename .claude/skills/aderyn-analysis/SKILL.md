@@ -11,7 +11,7 @@ triggers:
   - second opinion security
   - centralization risk
   - aderyn mcp
-verified: 2026-05-22
+verified: 2026-05-29
 version_tracked: "0.6.8"
 scope: contracts
 auto_invoke:
@@ -241,8 +241,9 @@ semantic ordering differences when `via_ir` is enabled in `foundry.toml`.
 | **Taint analysis** | Tracks user input reaching dangerous operations |
 | **Vyper contracts** | Aderyn is Solidity-only |
 | **Deeper call-graph analysis** | SSA-based IR enables cross-function reasoning |
-| **More detector breadth** | 80+ mature detectors with larger community/ecosystem |
+| **More detector breadth** | 93+ mature detectors with larger community/ecosystem |
 | **Python-based customization** | API for writing custom analyses in Python (vs Rust) |
+| **MCP server (Slither-MCP)** | Trail of Bits also ships an MCP server — see below |
 
 ### Honest Assessment
 
@@ -250,12 +251,13 @@ A 2025 Kleros benchmark gave both tools a 'D' grade on a specific 5-vulnerabilit
 test suite: Slither found 2/5, Aderyn found 1/5 — with Aderyn also generating
 more verbose false positives (e.g. "locked ETH", "unchecked addresses"). **2026
 update**: independent reviews still place Aderyn behind Slither in detector
-breadth (Slither 80+, Aderyn 100+ but fewer mature) and ecosystem maturity, but
+breadth (Slither 93+, Aderyn 100+ but fewer mature) and ecosystem maturity, but
 the gap is narrowing. Industry consensus in 2026: **neither tool alone is
-sufficient** — automated static analysis catches ~40-60% of bugs when both tools
-are combined (estimates vary by methodology). The 2026 trend: running 3–5 engines
-in parallel is the minimum for contracts holding real value. Pair Slither + Aderyn
-(or Wake/Mythril) for second opinion, then add manual review.
+sufficient** — automated static analysis catches 60–80% of *known vulnerability
+patterns* (not all bugs; estimates vary by methodology and benchmark scope).
+The 2026 trend: running 3–5 engines in parallel is the minimum for contracts
+holding real value. Pair Slither + Aderyn (or Wake/Mythril) for second opinion,
+then add manual review.
 
 ## VS Code Extension
 
@@ -314,6 +316,24 @@ Instead of manually reading a long Aderyn report, configure the MCP server and
 let the AI agent triage findings — filtering false positives, cross-referencing
 with Slither output, and prioritizing by CryptoDuels-specific context (UUPS proxy,
 VRF callbacks, operator permissions).
+
+### Slither-MCP (Trail of Bits, Nov 2025)
+
+Trail of Bits also ships an MCP server for Slither (`trailofbits/slither-mcp`,
+AGPLv3). It exposes 13 tools covering contract metadata, function lookup,
+inheritance hierarchy, and full detector runs with filtering. Useful to pair
+with Aderyn's MCP for a dual-engine AI-assisted triage:
+
+```bash
+# Add Slither-MCP to Claude Code (stdio transport)
+claude mcp add --transport stdio --scope user slither -- \
+  uvx --from git+https://github.com/trailofbits/slither-mcp slither-mcp
+```
+
+Slither-MCP caches results to `artifacts/project_facts.json` and supports
+multi-project workspaces. Does NOT send contract source or function names to
+Trail of Bits (opt-out metrics only). Dual licensing available for commercial
+LLM apps that don't want AGPL copyleft propagation.
 
 ## CryptoDuels-Specific Usage
 
@@ -414,13 +434,13 @@ real vulnerability. Prioritize these findings above all others.
 > baseline; add fuzzing (Echidna/Medusa) before any external audit.
 
 ```
-1. Slither    →  Deep reentrancy + taint analysis
-2. Aderyn     →  Centralization + event + ERC20 safety
-3. Cross-ref  →  Issues flagged by BOTH = highest priority
-4. AI Triage  →  MCP server for intelligent filtering (optional)
-5. Fix        →  Address confirmed issues
-6. Re-run     →  Both tools again to verify fixes
-7. Document   →  Accepted risks with rationale
+1. Slither       →  Deep reentrancy + taint analysis (93+ detectors)
+2. Aderyn        →  Centralization + event + ERC20 safety (100+ detectors)
+3. Cross-ref     →  Issues flagged by BOTH = highest priority
+4. AI Triage     →  Aderyn MCP + Slither-MCP for intelligent dual-engine filtering
+5. Fix           →  Address confirmed issues
+6. Re-run        →  Both tools again to verify fixes
+7. Document      →  Accepted risks with rationale
 ```
 
 ### CI Integration
@@ -456,7 +476,7 @@ PR analysis. `fail-on` accepts `high`, `low`, or `any`; omit it to emit warnings
 | Ignoring NC findings blindly | Some become critical under specific conditions |
 | Suppressing centralization warnings without review | The whole point of running Aderyn |
 | Not re-running after fixes | Fixes can introduce new issues |
-| Treating tool output as audit replacement | Static analysis catches ~30-40% of bugs |
+| Treating tool output as audit replacement | Tools catch 60-80% of known patterns; business logic errors and economic exploits are mostly missed |
 | Using CLI flags instead of `aderyn.toml` | Extension won't inherit CLI flags |
 | Not using `--highs-only` for quick checks | Full scan when you only need critical issues |
 
@@ -467,6 +487,8 @@ PR analysis. `fail-on` accepts `high`, `low`, or `any`; omit it to emit warnings
 - CLI Options: https://cyfrin.gitbook.io/cyfrin-docs/aderyn/cli-options
 - Custom Detectors: https://docs.cyfrin.io/aderyn-custom-detectors/detectors-quickstart
 - VS Code Extension: https://github.com/Cyfrin/vscode-aderyn
-- MCP Server: `aderyn mcp http-stream` or `aderyn mcp stdio`
+- Aderyn MCP Server: `aderyn mcp http-stream` or `aderyn mcp stdio`
+- Slither-MCP (Trail of Bits): https://github.com/trailofbits/slither-mcp
+- Slither-MCP blog post: https://blog.trailofbits.com/2025/11/15/level-up-your-solidity-llm-tooling-with-slither-mcp/
 - Solodit (vulnerability patterns): https://solodit.xyz
 - npm: https://www.npmjs.com/package/@cyfrin/aderyn

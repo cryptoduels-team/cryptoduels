@@ -47,7 +47,7 @@ metadata:
 
 ## Ronin Gotchas (CRITICAL — overrides general knowledge)
 
-> **Verificado: 2026-05-22** (refresh post-hardfork). **Hardfork L2 COMPLETADO: 12 mayo 2026** (block 55,577,490). Ronin es ahora Ethereum L2 (OP Stack).
+> **Verificado: 2026-05-29** (refresh --deep). **Hardfork L2 COMPLETADO: 12 mayo 2026** (block 55,577,490). Ronin es ahora Ethereum L2 (OP Stack).
 
 These rules override default Solidity/EVM knowledge. Violating any = broken deploy or lost funds.
 
@@ -62,10 +62,10 @@ These rules override default Solidity/EVM knowledge. Violating any = broken depl
 | 7 | **No returnbomb** | Do not return arbitrary amounts of data to callers. |
 | 8 | **CREATE2 factory canónico `0x4e59b...` YA disponible** | El blacklist se levantó con el hardfork L2 (completado 12 mayo 2026). Puedes usar el factory canónico de Arachnid directamente. La alternativa `0x47211409ff98f42834203db289387c71e2275eae` sigue funcionando. |
 | 9 | **Sourcify URL needs trailing slash** | `https://sourcify.roninchain.com/server/` — without `/` it 404s. |
-| 10 | **EVM version — siempre pinear explícitamente** | Post-hardfork OP Stack, el target EVM se alinea con Ethereum L1 (Cancun actualmente). Set `evmVersion: "cancun"` explícito. **Default solc 0.8.30 = `prague`, 0.8.31+ = `osaka`** — la string para el compilador es `osaka` (no `fusaka`). Si usas solc ≥ 0.8.30 sin pinear, compilarás para un EVM más nuevo del que soporta Ronin L2 hoy. Verificar con docs.roninchain.com qué fork EVM soporta la red actualmente. |
+| 10 | **EVM version — siempre pinear explícitamente** | El proyecto usa `evmVersion: "cancun"` en `hardhat.config.ts` (confirmado, compila y funciona en Saigon). **Nota de conflicto**: docs.roninchain.com/developers/smart-contracts/guidelines todavía cita "compatible with London EVM fork" — posiblemente documentación pre-migración no actualizada. OP Stack es EVM-equivalent y el hardfork de Ronin (mayo 2026) es posterior a Cancun (Ethereum, marzo 2024), así que Cancun es la elección correcta. Hasta que Ronin actualice sus docs oficialmente, mantener `evmVersion: "cancun"` es la práctica verificada del proyecto. **Default solc 0.8.30 = `prague`, 0.8.31+ = `osaka`** — la string para el compilador es `osaka` (no `fusaka`). Si usas solc ≥ 0.8.30 sin pinear, compilarás para un EVM más nuevo del que soporta Ronin L2. |
 | 11 | **Solidity 0.8.34 obligatorio si `--via-ir`** | Bug high-severity en 0.8.28–0.8.33 reportado por Hexens (feb 2026): borrar simultáneamente vars transient + persistent del mismo tipo en pipeline IR emite el opcode equivocado (`sstore`/`tstore` cruzados) por colisión de helpers Yul. **CryptoDuels NO usa `--via-ir` por defecto** — solo crítico si lo activamos. Update profiláctico recomendado. |
-| 12 | **OZ v5.6 import shift (breaking en próxima major)** | Desde v5.5: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ReentrancyGuardTransient`, `ERC721Holder`, `ERC1155Holder` movidos a `@openzeppelin/contracts`. En v5.6+: ya **no transpilados** — los alias en `-upgradeable` redirigen pero **serán removidos en la próxima major (v6)**. Update imports ahora. `ReentrancyGuardUpgradeable` (variante stateful con `__ReentrancyGuard_init`) sigue en `contracts-upgradeable`. |
-| 13 | **OZ v5.6 ECDSA change** | Signature malleability protection partly deprecated in v5.6. CryptoDuels no usa ECDSA directo en contratos (viem maneja firmas SIWE off-chain), pero awareness for future features. |
+| 12 | **OZ v5.5/v5.6 import shift (breaking en próxima major)** | **v5.5.0 (Oct 2025)**: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ReentrancyGuardTransient`, `ERC721Holder`, `ERC1155Holder` dejaron de transpilarse (stateless). **v5.6.0 (Feb 25, 2026)**: breaking changes en `Strings.escapeJSON`, `ERC1155` batch, `Memory` API. v5.6.1 (Feb 27): bugfix overflow en `InteroperableAddress`. Los alias en `-upgradeable` redirigen pero **serán removidos en la próxima major (v6)**. Update imports ahora. `ReentrancyGuardUpgradeable` (variante stateful con `__ReentrancyGuard_init`) sigue en `contracts-upgradeable`. |
+| 13 | **OZ v5.5 ECDSA change** | Signature malleability protection partly deprecated in v5.5. CryptoDuels no usa ECDSA directo en contratos (viem maneja firmas SIWE off-chain), pero awareness for future features. |
 | 14 | **`eth_getLogs` split point y Skynet RPC SUNSET** | Mainnet block 55,577,490 / Saigon block 45,528,550. Queries no pueden abarcar pre/post hardfork — hacer 2 batches si se necesita historial completo. **Skynet RPC confirmado SUNSET** — usar Alchemy/Chainstack/dRPC o RPC público de Ronin (rate-limited). |
 
 ## Contract Architecture
@@ -145,9 +145,9 @@ Ronin VRF is native (not Chainlink). The contract must:
 
 Most OZ contracts use the `-Upgradeable` variant. Import from `@openzeppelin/contracts-upgradeable`. **Exception**: `ReentrancyGuard`, `Initializable`, and `UUPSUpgradeable` moved to `@openzeppelin/contracts` in OZ v5.6.
 
-> **OZ v5.6 import change (Feb 2026)**: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, and `ReentrancyGuardTransient` are **no longer transpiled** as of v5.6.0. They live in `@openzeppelin/contracts` (non-upgradeable). Aliases in `contracts-upgradeable` still redirect but **will be removed in the next major version**.
+> **OZ v5.5 import change (Oct 2025)**: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, and `ReentrancyGuardTransient` are **no longer transpiled** as of v5.5.0 (confirmed). They live in `@openzeppelin/contracts` (non-upgradeable). Aliases in `contracts-upgradeable` still redirect but **will be removed in the next major version (v6)**.
 >
-> **v5.6.1 bugfix** (Feb 27, 2026): InteroperableAddress parsing overflow. Not relevant for CryptoDuels but worth knowing when upgrading OZ.
+> **OZ v5.6.0 (Feb 25, 2026)**: Breaking changes in `Strings.escapeJSON`, `ERC1155` batch behavior, and `Memory` API. **v5.6.1 (Feb 27, 2026)**: Bugfix — overflow in `InteroperableAddress` parsing. Not directly relevant to CryptoDuels vault contracts, but validate when upgrading OZ.
 
 ```solidity
 // SPDX-License-Identifier: MIT

@@ -12,9 +12,9 @@ triggers:
   - foundry test
   - property testing
   - fuzzing solidity
-verified: 2026-05-22
+verified: 2026-05-29
 foundry_version: "1.7.1"
-forge_std_version: "1.10.0"
+forge_std_version: "1.16.1"
 hardhat_version: "3.x"
 scope: contracts
 auto_invoke:
@@ -23,7 +23,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-05-22** — Foundry v1.7.1 stable (patch sobre v1.7.0, 2026-05-08), forge-std v1.10.0, Hardhat 3 GA.
+> **Verificado: 2026-05-29** — Foundry v1.7.1 stable (patch sobre v1.7.0, 2026-05-08), forge-std v1.16.1, Hardhat 3 GA.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa, Echidna, formal property catalog, `afterInvariant()` hook). Esta skill se enfoca en **fuzz patterns + cheatcodes
 > + foundry tooling**. `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
@@ -43,6 +43,11 @@ auto_invoke:
 | v1.7.0 | `[invariant]` | `show_metrics = true` — observabilidad por selector | Detectas qué handler funcs cubren mejor |
 | v1.7.1 | nightly track | **`assert_all = true`** por defecto (PR #12587) — evalúa TODAS las `invariant_*` por run | En nightly ya activo; próximo stable lo incluirá |
 | v1.7.1 | forge coverage | **`--fuzz-seed`** ahora es respetado por `forge coverage` | CI determinista con coverage + fuzz combinados |
+| v1.11.0 | forge-std | `vm.bound()` como cheatcode VmSafe; `getChainId`, `resolveEnv`, `getStorageAccesses` | `bound` disponible sin importar StdUtils directamente |
+| v1.12.0 | forge-std | `vm.getEvmVersion()` / `vm.setEvmVersion()`, `vm.getStorageSlots()` | Override EVM version por test; inspección de layout de storage |
+| v1.15.0 | forge-std | Ed25519: `createEd25519Key`, `signEd25519`, `verifyEd25519`; `getRecordedLogsJson()` | Ed25519 útil para bridges/social recovery; no aplica a Ronin hoy |
+| v1.16.0 | forge-std | `expectAndMockCall` — combina expect + mock; `console.table`; `currentFilePath()` | `expectAndMockCall` simplifica tests de VRF coordinator |
+| v1.16.1 | forge-std | Param `error` → `err` en Vm.sol (Solidity 0.8.35 reserva `error` keyword) | No rompe en 0.8.28; actualizar si se sube a 0.8.35+ |
 
 ## When to Run
 
@@ -177,8 +182,10 @@ function testFuzz_withdrawEdgeCases(uint256 idx) public {
 }
 ```
 
-> **Forma función** (más flexible) y **per-test inline config** (`/// forge-config: default.fuzz.runs = N`)
-> en `references/inline-test-config.md`.
+> **Forma función** y **per-test inline config** (`/// forge-config: default.fuzz.runs = N`) en
+> `references/inline-test-config.md`. **Table testing** (tests deterministicos con structs via fixtures
+> `table`-prefixed) y **forge-std v1.11–v1.16 features** (StdConfig, `expectAndMockCall`, Ed25519, etc.)
+> en `references/new-forge-std-features.md`.
 
 ## Invariant Testing (The Crown Jewel)
 

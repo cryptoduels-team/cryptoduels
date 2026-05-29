@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-05-22** — graph-cli `0.98.1` (latest stable, npm; sin release 0.99/1.0 a esta fecha), graph-ts `0.38.2` (actualizado hace ~1 mes), specVersion `1.3.0`, apiVersion `0.0.9`, AssemblyScript `0.27.x` (asc). Ronin oficialmente soportado por The Graph (network identifier: `ronin`, chain ID `eip155:2020`, sin cambio post-L2). Hosted Service deprecado desde junio 2024 — solo Studio + decentralized network. Hardfork L2 completado el 12-may-2026 en bloque 55,577,490. Ronin en decentralized network: servido por **Upgrade Indexer altruista** de Edge & Node — indexing rewards GRT pueden no estar activos (depende del CIP; verificar antes de publicar).
+> **Verificado: 2026-05-29** — graph-cli `0.98.1` (latest stable, npm; sin release 0.99/1.0 a esta fecha), graph-ts `0.38.2`, specVersion `1.3.0`, apiVersion `0.0.9`, AssemblyScript `0.27.x` (asc). Ronin oficialmente soportado por The Graph (network identifier: `ronin`, chain ID `eip155:2020`, sin cambio post-L2). Hosted Service deprecado desde junio 2024 — solo Studio + decentralized network. Hardfork L2 completado el 12-may-2026 en bloque 55,577,490. **Horizon Subgraph Service Mainnet** lanzado Q1 2026 (protocolo modular multi-servicio; REO + DIPs activos). Ronin en decentralized network: servido por **Upgrade Indexer altruista** — GRT indexing rewards NO automáticos: el CIP evolucionado (2025) exige volumen real de queries + subgraphs activos para ser elegible. Goldsky con página dedicada Ronin confirmada (`goldsky.com/chains/ronin`). Envio HyperIndex V3 alpha activo — Ronin via RPC genérico (sin HyperSync nativo para Ronin aún).
 
 # Subgraph Indexing — CryptoDuels on Ronin
 
@@ -259,7 +259,7 @@ graph publish --protocol-network arbitrum-one
 
 Publishing crea un registro on-chain en Arbitrum One (requiere gas en ARB, **no GRT**). Para que los indexers sirvan el subgraph en la decentralized network, añade **curation signal** (~3.000 GRT recomendado). Sin signal, el subgraph puede no atraer indexers fuera del Upgrade Indexer.
 
-> **Nota Ronin 2026**: Ronin está en la decentralized network servido actualmente por el **Upgrade Indexer altruista** de Edge & Node. Los indexing rewards GRT para Ronin pueden no estar activos hasta completar el CIP. Verifica el estado antes de publicar: [thegraph.com/docs/en/supported-networks/ronin/](https://thegraph.com/docs/en/supported-networks/ronin/)
+> **Nota Ronin + Horizon 2026**: Ronin está en la decentralized network servido actualmente por el **Upgrade Indexer altruista** de Edge & Node. Con el **Horizon Subgraph Service Mainnet** (lanzado Q1 2026) y el CIP evolucionado, los GRT indexing rewards ya **no son automáticos** por integración técnica: Ronin necesita demostrar volumen real de queries y subgraphs activos para ser elegible al REO (Rewards Eligibility Oracle). Para CryptoDuels en fase temprana (pre-traction), el Upgrade Indexer es suficiente. Verifica el estado en: [thegraph.com/docs/en/supported-networks/ronin/](https://thegraph.com/docs/en/supported-networks/ronin/)
 
 **Studio endpoint format:**
 ```
@@ -327,10 +327,10 @@ Pagination: use `first` + `skip` or cursor-based (`where: { id_gt: $lastId }`). 
 
 | Platform | Modelo | Ronin support | GRT required | Notas 2026 |
 |----------|--------|---------------|--------------|------------|
-| The Graph Studio | Decentralized network | Sí (`ronin`, chain ID 2020, post-L2 verificado) | Curation signal ~3.000 GRT recomendado (publicar no requiere GRT, solo gas ARB); Upgrade Indexer altruista activo; rewards GRT pendientes de CIP | Oficial; free tier en Studio (límites: ver dashboard) |
-| SubQuery | Hosted + SQD Network (gratis) | Sí — cadálogo nativo Ronin | No | Open-source; free hosting vía SQD Network; usado en proyectos Ronin existentes |
-| Envio HyperIndex | Hosted managed | Sí — cualquier EVM con RPC; HyperSync nativo pendiente | No | 143× más rápido que The Graph (benchmark Sentio 2025); TypeScript handlers |
-| Goldsky | Hosted + streaming | Comprobar dashboard | No | Mirror pipelines — streaming a DB propia; webhooks; ideal para analytics |
+| The Graph Studio | Decentralized network (Horizon) | Sí (`ronin`, chain ID 2020, post-L2 verificado) | Curation signal ~3.000 GRT recomendado (publicar no requiere GRT, solo gas ARB); Upgrade Indexer altruista activo; GRT rewards requieren CIP aprobado (volumen real, REO) | Oficial; free tier en Studio (límites: ver dashboard); Horizon Subgraph Service Mainnet activo Q1 2026 |
+| SubQuery | Hosted + SQD Network (gratis) | Sí — catálogo nativo Ronin | No | Open-source; free hosting vía SQD Network; usado en proyectos Ronin existentes |
+| Envio HyperIndex | Hosted managed (V3 alpha) | Sí via RPC genérico (sin HyperSync nativo para Ronin aún) | No | 143× más rápido que The Graph (benchmark 2025); TypeScript handlers; V3 alpha — 3× backfill más rápido |
+| Goldsky | Hosted + streaming | Sí — página dedicada Ronin confirmada | No | Mirror pipelines — streaming a DB propia; webhooks; pricing: $0.05/hr + $4/100k entities; free tier |
 | Ormi (0xGraph) | Hosted managed | Sí — 70+ EVM | No | Sub-30ms latency; compatible con spec subgraph existente; $4/100k entities |
 | Alchemy Subgraphs (ex-Satsuma) | Hosted (centralizado) | Comprobar dashboard | No | Absorbido por Alchemy 2024; mismo formato subgraph |
 | Subsquid (SQD) | Decentralized datalake | Sí — 200+ EVM vía RPC; Ronin L2 (OP Stack) apto | No | TypeScript handlers; hasta 150k bloques/s históricos; ideal para analytics masivos |
@@ -340,7 +340,7 @@ Pagination: use `first` + `skip` or cursor-based (`where: { id_gt: $lastId }`). 
 
 **Para producción con censorship-resistance:** The Graph decentralized network — el único con garantía de no single-point-of-failure.
 
-> **Nota 2026**: Hosted Service desactivado desde junio 2024. Si encontráis guías que mencionan `thegraph.com/hosted-service`, están obsoletas. Studio es el flujo de desarrollo; decentralized network es producción. Satsuma fue absorbido por Alchemy en 2024 — el branding actual es **Alchemy Subgraphs**.
+> **Nota 2026**: Hosted Service desactivado desde junio 2024. Si encontráis guías que mencionan `thegraph.com/hosted-service`, están obsoletas. Studio es el flujo de desarrollo; decentralized network es producción. Satsuma fue absorbido por Alchemy en 2024 — el branding actual es **Alchemy Subgraphs**. **Horizon** (diciembre 2025) convirtió The Graph en una plataforma multi-servicio modular: además de Subgraphs, soporta Substreams, Token API, Tycho, Amp y Blockchain JSON-RPC. Para CryptoDuels, Subgraphs siguen siendo el producto correcto — las otras capas son para DeFi/analytics/institucional. El **Horizon Subgraph Service Mainnet** lanzó en Q1 2026 con REO (Rewards Eligibility Oracle) para alinear incentivos con uso real.
 
 ## 10b. Ronin L2 Hardfork — 12 May 2026 (COMPLETADO)
 
@@ -373,7 +373,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | `startBlock: 0` performance | Indexing from block 0 on Ronin takes days. Always set to the Vault deployment block. |
 | Network name in subgraph.yaml | Must be exactly `ronin` (not `ronin-mainnet`, not `eip155:2020`). |
 | Arbitrum required to publish | Publishing to the decentralized network creates on-chain records on Arbitrum One, not Ronin. |
-| GRT curation signal | Publishing to the decentralized network requires Arbitrum One gas (not GRT). The ~3,000 GRT is curation signal to attract indexers — not a publish fee. Without signal, only the Upgrade Indexer serves the subgraph. Studio endpoint works without any GRT. |
+| GRT curation signal + REO | Publishing to the decentralized network requires Arbitrum One gas (not GRT). The ~3,000 GRT is curation signal to attract indexers — not a publish fee. Without signal, only the Upgrade Indexer serves the subgraph. Studio endpoint works without any GRT. Con el CIP evolucionado (Horizon 2026), los GRT indexing rewards para Ronin no son automáticos: requieren demostrar volumen real de queries y pasar el REO (Rewards Eligibility Oracle). Para CryptoDuels en fase temprana, el Upgrade Indexer es suficiente — no se necesita GRT hasta tener traction real. |
 | Reindexing delay | Schema changes require full reindex. Plan schema carefully before mainnet launch. |
 | Not real-time | Subgraph lags 1–30 min on initial index. Use the event listener for live duel state. |
 | ABI must match exactly | Event signatures in subgraph.yaml must match the Solidity event signature character-for-character. |
@@ -401,7 +401,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Querying without `first` limit | Default 100 entities per field; paginate explicitly |
 | Using call handlers on Ronin | Call handlers are not supported on all EVM chains; use event handlers only |
 | Hardcoding Studio endpoint in production | Switch to decentralized network endpoint after publishing |
-| Publishing without GRT curation signal | Subgraph may only be served by the altruistic Upgrade Indexer; no redundancy. Add ~3,000 GRT curation signal to attract dedicated indexers. |
+| Publishing without GRT curation signal | Subgraph may only be served by the altruistic Upgrade Indexer; no redundancy. Add ~3,000 GRT curation signal to attract dedicated indexers. En Horizon 2026, los GRT rewards además requieren superar el REO — el signal solo ya no garantiza rewards. Para fase MVP/pre-traction el Upgrade Indexer es aceptable. |
 
 ## 13. Reference Map
 

@@ -207,7 +207,7 @@ pnpm hardhat test test/CryptoDuelsVault.fees.test.ts
 pnpm hardhat test solidity
 
 # Solo TypeScript (node:test)
-pnpm hardhat test node
+pnpm hardhat test nodejs
 
 # Con coverage
 pnpm hardhat test --coverage

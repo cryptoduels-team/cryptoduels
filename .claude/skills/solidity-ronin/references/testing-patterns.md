@@ -4,8 +4,8 @@
 
 ```bash
 cd contracts
-npm install --save-dev hardhat @nomicfoundation/hardhat-toolbox hardhat-deploy
-npm install --save-dev @openzeppelin/contracts @openzeppelin/contracts-upgradeable
+pnpm add -D hardhat @nomicfoundation/hardhat-toolbox hardhat-deploy
+pnpm add -D @openzeppelin/contracts @openzeppelin/contracts-upgradeable
 ```
 
 ## Test Structure

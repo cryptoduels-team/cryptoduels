@@ -283,7 +283,7 @@ async function proposeUpgrade() {
   });
 
   console.log('Upgrade proposed. Tx hash:', txHash);
-  console.log('Remaining owners: confirm at https://multisig.roninchain.com');
+  console.log('Remaining owners: confirm at https://ronin.safe.onchainden.com');
 }
 
 proposeUpgrade().catch(console.error);

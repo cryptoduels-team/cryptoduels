@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-05-22** — Medusa v1.1.1 (AGPL-3.0, package 2026-03-10) scored **8/8** en benchmark Cyfrin/devdacian 2026; única herramienta que captura el precision-loss de acumulación. **Echidna 2.3.0** (last commit 2026-05-06) introduce symbolic execution + verification mode (Bitwuzla/cvc5/Z3) — ya NO es mantenimiento-only; compite con Halmos en análisis estático. Halmos consolidado como capa simbólica complementaria. **Foundry v1.3.0** añade `timeout` (campañas por tiempo), `extra_output = ["storageLayout"]` (generación type-aware), `corpus_min_size/corpus_gzip`. Nuevo `afterInvariant()` hook disponible (ver §11).
+> **Verificado: 2026-05-29** — **Medusa v1.2.0**: branch coverage, `startPrank`/`stopPrank` nativos, `PruneFrequency`, 8/8 benchmark Cyfrin/devdacian 2026. **Echidna 2.3.0**: `--sym-exec true` (Bitwuzla/cvc5/Z3), zero reescritura. **Foundry v1.6.0-rc1**: workers paralelos (3.6x), `check_interval`, Osaka default; v1.5.0 multi-replay shrinking; v1.4.0 elimina `proptest` (+11.41% perf), corpus scoped per suite; `timeout`+`corpus_dir` desde v1.3.0.
 
 ## Context Economy
 
@@ -94,14 +94,15 @@ Foundry is the primary tool. Install Forge and add a `foundry.toml` to `contract
 
 ```toml
 [invariant]
-runs            = 500    # number of call sequences per invariant group
-depth           = 100    # calls per sequence (total calls = runs × depth)
-fail_on_revert  = true   # require handler functions to not revert
-show_metrics    = true   # print selector call counts (debug aid)
-shrink_run_limit = 5000  # attempts to minimize failing sequence
-corpus_dir       = "cache/invariant-corpus"  # coverage-guided replay
-timeout          = 0     # v1.3.0+: time-based campaign (seconds, 0 = run-count mode)
-# extra_output = ["storageLayout"]  # v1.3.0+: type-aware value generation
+runs             = 500    # number of call sequences per invariant group
+depth            = 100    # calls per sequence (total calls = runs × depth)
+fail_on_revert   = true   # require handler functions to not revert
+show_metrics     = true   # print selector call counts (debug aid)
+shrink_run_limit = 5000   # v1.5.0+: replays múltiples hasta completar todos los shrinks
+corpus_dir       = "cache/invariant-corpus"  # v1.3.0+: coverage-guided replay
+timeout          = 0      # v1.3.0+: time-based campaign (seconds, 0 = run-count mode)
+check_interval   = 1      # v1.6.0+: assert invariants each N calls (default 1; mayor = +velocidad)
+# extra_output = ["storageLayout"]  # v1.3.0+: type-aware value generation (typed storage sampling)
 ```
 
 Set `fail_on_revert = true` once your handler properly bounds all inputs — this forces every call to succeed and gives you confidence the fuzzer is reaching meaningful state.
@@ -283,17 +284,13 @@ filterFunctions:
 
 ---
 
-## 7b. Medusa (Successor — 2026 Standard)
+## 7b. Medusa v1.2.0 (Successor — 2026 Standard)
 
-**Medusa** (Trail of Bits, Go-based) is the parallelized successor to Echidna. **5–7x faster** on equivalent hardware via parallel workers + coverage guidance. As of 2026-03-10 it is the recommended primary fuzzer for new audit pipelines.
+**Medusa v1.2.0** (Trail of Bits, Go-based) es el sucesor paralelo de Echidna. **5–7x más rápido** en hardware equivalente. Cambios clave frente a v1.1.1: `startPrank`/`stopPrank`/`getCode` nativos, branch coverage (mejor que PC coverage), revert reports, corpus pruning (`PruneFrequency`), soporte librerías externas. Detalle completo en `references/medusa-halmos.md` §1.
 
-**For CryptoDuels:** the same `VaultHandler` from §5 works directly. Medusa interprets `targetContracts` like Foundry's `targetContract(address)`, runs `echidna_`-prefixed properties unchanged, and adds an `optimizationTesting` mode (find inputs that maximize a numeric return — useful for adversarial fee/escrow extraction). In the 2026 Cyfrin/devdacian benchmark (8 real-exploit patterns), Medusa scored **8/8** — the only tool to catch the precision-loss accumulation bug, validating it as the nightly CI standard for Invariant 3 (fee exactness). Near-term roadmap includes ML-guided mutation; watch for `medusa@2.x` releases.
+**Para CryptoDuels:** el `VaultHandler` del §5 funciona directamente. `targetContracts` equivale a `targetContract(address)` de Foundry. Propiedades `echidna_`-prefixed funcionan sin cambios. `optimizationTesting` busca la secuencia que maximiza el delta de fees — ideal para Invariante 3. En el benchmark 2026 Cyfrin/devdacian (8 patrones de exploit reales), Medusa scored **8/8** — único que captura el precision-loss de acumulación.
 
-**Key differentiators vs. Echidna:**
-- Parallel workers (set `fuzzing.workers` to CPU core count)
-- Persistent on-disk corpus (`corpusDirectory`)
-- `optimizationTesting` (Medusa-only) — finds worst-case fee accounting drift
-- JSON config instead of YAML
+**Key differentiators vs. Echidna:** parallel workers, branch coverage-guided mutation, `PruneFrequency`, `optimizationTesting` (adversarial fee drift), `startPrank`/`stopPrank` nativos, JSON config.
 
 **Run:** `medusa fuzz --config medusa.json`
 
@@ -334,8 +331,8 @@ Full `check_*` examples (stateless + bounded-stateful workaround) and pre-deploy
 
 | Tool | Strength | CryptoDuels Role |
 |------|----------|------------------|
-| **Foundry `forge invariant`** | Native handler/ghost ergonomics, fast iteration | **Primary** — all 4 invariants, dev loop |
-| **Medusa** | Parallel coverage-guided fuzzing, deeper campaigns | **Audit gate** — overnight/CI campaigns, replaces Echidna |
+| **Foundry `forge invariant`** | Native handler/ghost ergonomics, fast iteration; v1.6.0+ parallelized | **Primary** — all 4 invariants, dev loop |
+| **Medusa v1.2.0** | Branch coverage-guided, parallel, `startPrank` nativo, corpus pruning | **Audit gate** — overnight/CI campaigns, replaces Echidna |
 | **Halmos** | Symbolic execution, proves bug absence | **Pre-audit gate** — invariant 3 (fee math precision), stateless properties |
 | Echidna 2.3 | Mature Haskell engine + **symbolic verification mode** | Opt-in — stateless formal proofs without separate Halmos install |
 | Certora | Industrial formal verification | Out of scope for solo MVP (commercial license, hours of setup per spec) |
@@ -436,6 +433,8 @@ Unguided fuzzing (no handler) wastes most runs on reverts. Guided fuzzing techni
 | `corpus_dir` | Coverage-guided replay — re-use sequences that found new code paths |
 | `show_metrics = true` | Reveal which selectors are never called (detect dead test paths) |
 | `afterInvariant()` | Post-campaign hook — called once after all runs complete; use for final state assertions (e.g., close all positions, assert total withdrawable == total deposited) |
+| `check_interval` | v1.6.0+: assert invariants every N calls instead of every call — reduce overhead on expensive assertions; `check_interval = 10` da ~3.6x speedup en campañas largas |
+| Parallel workers (v1.6.0+) | `forge test` distribuye runs en workers multi-core; cada worker mantiene su propio corpus y sincroniza con corpus maestro |
 
 **`afterInvariant()` pattern (Foundry):** Declare it in the invariant test contract alongside `setUp()`. It fires after the entire fuzzing campaign, not after each run — ideal for drain-all style final checks that would be too expensive to assert after every call.
 
@@ -491,6 +490,10 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 | Recon / create-chimera-app starter | https://github.com/Recon-Fuzz/create-chimera-app |
 | Solidity fuzzer benchmark (devdacian/Cyfrin) — 2026 Medusa 8/8 result | https://github.com/devdacian/solidity-fuzzing-comparison |
 | Echidna 2.3.0 release notes (symbolic execution) | https://github.com/crytic/echidna/releases/tag/v2.3.0 |
-| Foundry v1.3.0 release (timeout + storageLayout) | https://github.com/foundry-rs/foundry/releases/tag/v1.3.0 |
+| Foundry v1.3.0 release (timeout + corpus_dir + storageLayout) | https://github.com/foundry-rs/foundry/releases/tag/v1.3.0 |
+| Foundry v1.4.0 release (proptest removal, +11.41% perf, corpus scoping) | https://github.com/foundry-rs/foundry/releases/tag/v1.4.0 |
+| Foundry v1.5.0 release (multi-replay shrinking) | https://github.com/foundry-rs/foundry/releases/tag/v1.5.0 |
+| Foundry v1.6.0-rc1 (parallel workers, check_interval, Osaka default) | https://github.com/foundry-rs/foundry/releases/tag/v1.6.0-rc1 |
+| Medusa v1.2.0 release (branch coverage, startPrank, PruneFrequency) | https://github.com/crytic/medusa/releases |
 | fast-check ^4.8.0 (property-based for worker/JS layer) | `.claude/skills/vitest-worker-testing` |
 | Foundry fuzzing metrics JSON output format | https://getfoundry.sh/forge/advanced-testing/invariant-testing |

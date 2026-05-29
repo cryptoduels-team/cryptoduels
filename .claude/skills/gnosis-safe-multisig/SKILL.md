@@ -35,7 +35,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-05-22** — protocol-kit `7.0.0` / api-kit `4.1.0` / types-kit `3.1.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
+> **Verificado: 2026-05-29** — protocol-kit `7.2.0` / api-kit `4.2.0` / relay-kit `5.0.0` / types-kit `3.1.0` (May 2026). Safe v1.5.0 released (Module Guards, auditado por Certora + Ackee). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY. v1.4.1 y v1.5.0 AUSENTES del registry canónico (`safe-deployments`) para chain 2020 y 202601 — verificado 2026-05-29.
 > **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
 > **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
 > **Repo rename (2026):** `safe-global/safe-contracts` → `safe-global/safe-smart-account`. La npm package `@safe-global/safe-contracts` sigue publicada y funcional — los imports de Solidity existentes no se rompen. Nuevos proyectos: instalar `@safe-global/safe-smart-account`.
@@ -82,14 +82,17 @@ Safe acts as the `owner` of UUPS proxies. All privileged calls
 ## 3. SDK Setup
 
 ```bash
-pnpm add @safe-global/protocol-kit@^7.0.0 \
-         @safe-global/api-kit@^4.1.0 \
+pnpm add @safe-global/protocol-kit@^7.2.0 \
+         @safe-global/api-kit@^4.2.0 \
          @safe-global/types-kit@^3.1.0
 ```
 
-**Versiones (May 2026):** protocol-kit `7.0.0`, api-kit `4.1.0`, relay-kit `5.0.0`, sdk-starter-kit `4.0.0`, types-kit `3.1.0`, testing-kit `0.3.0`.
+**Versiones (May 2026):** protocol-kit `7.2.0`, api-kit `4.2.0`, relay-kit `5.0.0`, sdk-starter-kit `4.0.0`, types-kit `3.1.0`, testing-kit `0.3.0`.
 
-**Breaking changes v7.0.0 (Ronin-relevantes):**
+**7.1.0 (22 Apr 2026):** Exports añadidos — `SAFE_FEATURES`, `hasSafeFeature`, signature utils. Sin breaking changes Ronin-relevantes.
+**7.2.0 (May 2026):** Bump de `safe-deployments` a `^1.37.56`. api-kit `4.2.0` pasa a pedir `protocol-kit ^7.2.0`. Sin breaking changes.
+
+**Breaking changes v7.0.0 (Ronin-relevantes — aplican al migrar desde v6.x):**
 
 | Cambio | Impacto en Ronin |
 |---|---|
@@ -323,7 +326,7 @@ Ninguno fue bug de smart contract — todo operacional. Tu auditoría Solidity N
 |---|---|---|
 | v1.3.0 | **Canonical desplegado** | Status quo (mantener) |
 | v1.4.1 | Solo `canonical` + `zksync` types — Ronin chain id `2020` NO presente en `safe-deployments` registry | Esperar a que Den o Safe Foundation desplieguen oficialmente. NO desplegar manualmente — perderías compatibilidad con UI multisig.roninchain.com |
-| v1.5.0 | Solo zksync canonical inicialmente | N/A para Ronin. Features destacadas cuando llegue: **Module Guards** (ERC-7579), Guard EIP-165 check (`GS300` revert en `setGuard` si guard no implementa interfaz), eliminación de `createProxyWithNonce` via CREATE (reemplazado por CREATE2 con chain ID en salt). EIP-7702 / SafeLite: experimental, sin auditar, incompatible con Safe{Wallet} — no aplica a CryptoDuels |
+| v1.5.0 | Solo zksync canonical inicialmente. **Auditado (Certora + Ackee, 2026)** | N/A para Ronin. Features destacadas cuando llegue: **Module Guards** (ERC-7579, via Safe7579 adapter de Rhinestone), Guard EIP-165 check (`GS300` revert en `setGuard` si guard no implementa `supportsInterface`), eliminación de `createProxyWithNonce` via CREATE (reemplazado por CREATE2 con chain ID en salt), modernización ERC-1271 (deprecated legacy code eliminado). EIP-7702 / SafeLite: experimental, incompatible con Safe{Wallet} — no aplica a CryptoDuels |
 
 **Verificación periódica** (script para `/verify-skills`):
 

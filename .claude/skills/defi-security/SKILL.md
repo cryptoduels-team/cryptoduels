@@ -50,7 +50,7 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-05-22 — Refresh trimestral Q2 2026 (OWASP SC Top 10 2026 nuevo ranking; Slither 0.11.5; Medusa supera Echidna para campañas paralelas; Step Finance $27.3M + Truebit $26.4M + Resolv Labs Q1 2026; Ronin OP Stack completo 12-may-2026 → EIP-1153 disponible; OZ `ReentrancyGuardTransient` v5.1+ recomendado).
+> **Verificado**: 2026-05-29 — Refresh Q2 2026 patch 1 (OZ `ReentrancyGuardTransient` desde `@openzeppelin/contracts` directamente — la variante upgradeable NO existe ni existirá; Ronin OP Stack post-migración: puente canónico vacío, sin proof system permisionless, DA risk EigenDA; AI-assisted exploit acceleration: $1.22 por scan, >50% exploits de 2025 replicables con AI; Verus bridge $11M may-2026).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing ≥21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna→Medusa/Halmos toolchain (ver skills hermanas).
 
@@ -60,7 +60,8 @@ metadata:
 - **Bybit $1.4B (feb 2025)**: Safe{Wallet} UI compromised; signers blind-signed `delegatecall`. Lesson: verify raw TX data offline, monitorizar `delegatecall`.
 - **EIP-7702 (Pectra, may 2025)**: 2-3M delegations/día en EVM chains. Rompe `tx.origin`/`isContract()`. **CryptoDuels impact**: LOW directo, ALTO indirecto vía frontend wallet phishing (usuario delega, atacante drena tras `withdraw()` legítimo).
 - **Intent-based / cross-chain (2026)**: liquidity exhaustion contra ERC-7683 bridges (Across, deBridge, UniswapX). **CryptoDuels impact**: NULA single-chain Ronin. Re-evaluar post-MVP.
-- **Ronin OP Stack completado 12-may-2026**: migración sidechain→L2 ejecutada. EIP-1153 (TSTORE/TLOAD) activo via Ecotone. VRF coordinator, gas model y block times (~2s desplegado; 100-200ms era el target de marketing) verificados post-fork. `ReentrancyGuardTransient` ya disponible en Ronin.
+- **Ronin OP Stack completado 12-may-2026**: EIP-1153 (TSTORE/TLOAD) activo. Tres riesgos residuales post-migración (L2Beat): (1) puente canónico OP Stack desplegado pero **vacío** — fondos siguen en Chainlink CCIP TokenPools + legacy MainchainGateway; (2) sin proof system permisionless (un único proposer puede finalizar estado inválido); (3) EigenDA data roots no verificados on-chain. Impacto en CryptoDuels: finality/availability assumptions de `deposit()`/`withdraw()` — no afecta código del vault. Ver `references/2025-2026-incidents.md`.
+- **AI-assisted exploit acceleration (2026)**: a16z demostró que agentes AI detectan vulnerabilidades en el 100% de 20 exploits reales analizados. Coste de scan exhaustivo: ~$1.22 en tokens. >50% de exploits de 2025 replicables autónomamente. Implicación CryptoDuels: auditoría puntual ya no es suficiente — añadir AI-assisted scanning continuo en CI/CD. Proyectos pequeños ahora objetivo prioritario porque son blancos más fáciles que blue-chips. Fuente: [a16z](https://cryptobriefing.com/a16z-ai-agents-defi-security/) · [OZ founder warning](https://www.cryptotimes.io/2026/05/27/all-of-defi-is-unsafe-openzeppelin-founder-sounds-alarm-on-ai-exploits/) (may 2026).
 - **Off-chain dominan**: 80.5% fondos robados 2024-2025 = compromised accounts, supply chain, UI/social. Smart contract bugs ya NO son #1 vector.
 - **Audit landscape**: Cyfrin/OZ/ToB/ChainSecurity ofrecen formal verification (Certora, Halmos) pre-audit. Dual-audit (private + contest) estándar 2026 para high-TVL.
 
@@ -96,8 +97,9 @@ metadata:
 // 2. CEI pattern: actualizar balances ANTES de safeTransfer
 // 3. OZ v5.1+: ReentrancyGuardTransient (EIP-1153) — ~97% menos gas (~200 gas vs 7100).
 //    Ronin OP Stack (completado 12-may-2026) incluye Ecotone → EIP-1153 activo.
-//    ReentrancyGuard (storage-based) está deprecado en OZ v5.x; se eliminará en v6.0.
-//    Migrar a ReentrancyGuardTransientUpgradeable cuando OZ publique la variante upgradeable.
+//    CORRECCIÓN: OZ NO publica ReentrancyGuardTransientUpgradeable — el guard es sin estado
+//    (usa TLOAD/TSTORE, no persiste en storage), por lo que la variante base es safe en upgradeable.
+//    Migrar usando: import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 ```
 
 ### 2. Flash Loan Amplification
@@ -225,7 +227,8 @@ usdc.forceApprove(spender, amount);
 | Off-chain supply chain attack | **MEDIA** | Pin dependencies, SBOM, audit CI/CD pipeline |
 | Integer overflow en fees | **BAJA** | Solidity 0.8 checked math |
 | Proxy admin takeover | **CRITICA** | Gnosis Safe multisig, timelock en mainnet |
-| Ronin OP Stack migration | **MEDIA** | Re-verify VRF addresses, gas model, block times post-hardfork (12-may-2026) |
+| Ronin OP Stack post-migración | **MEDIA** | Puente canónico vacío, EigenDA DA sin verificar on-chain, sin proof system permisionless — afecta finality assumptions. Re-verificar VRF, gas model, endpoints. |
+| AI-assisted exploit scanning | **MEDIA** | Proyectos pequeños ahora objetivo prioritario. Añadir AI-scanning en CI + Semgrep + Slither. Auditoría puntual no suficiente. |
 | Pre-signed admin TX (Drift-style) | **ALTA** | Safe proposals con expiración corta (<24h), decode obligatorio antes de firmar, alerta en Sentry si TX pendiente >12h |
 | EIP-7702 frontend phishing | **MEDIA** | Frontend NUNCA solicita autorización 7702; warning prominente si wallet de usuario muestra 7702 delegation activa |
 
@@ -405,7 +408,8 @@ function deposit(uint256 amount) external nonReentrant whenNotPaused {
 | Hack | Loss | Root Cause | CryptoDuels Lesson |
 |------|------|------------|-------------------|
 | **Drift (Apr 2026)** | $285M | Pre-signed TXs via durable nonces + social engineering | Safe proposals con expiración <24h, decode obligatorio offline, two-eyes verbal antes de firmar |
-| **Kelp DAO (Apr 2026)** | $292M | LayerZero bridge drained | Si añadimos cross-chain post-MVP: NO usar bridges custodiados, evaluar intent-based con cuidado |
+| **Kelp DAO (Apr 2026)** | $292M | LayerZero bridge drained; single-DVN config | Si añadimos cross-chain post-MVP: NO usar bridges custodiados, mínimo multi-DVN |
+| **Verus-ETH bridge (may 2026)** | ~$11M | Validation flaw — bridge liberó ETH sin confirmar respaldo en Verus | Single-chain Ronin elimina este vector. Confirma: cross-chain = riesgo estructural |
 | **Bybit (Feb 2025)** | $1.4B | Safe{Wallet} UI compromised; blind-signed `delegatecall` | NEVER trust UI alone. Verify raw TX data on device. No arbitrary `delegatecall` |
 | **Ronin Bridge (2022)** | $625M | Operator key SPOF | Rate limits on-chain (`maxDuelsPerHour`, `maxUSDCPerHour`). Timelock post-MVP |
 | **Nomad Bridge (2022)** | $190M | Upgrade corrupted storage root | Invariant check post-upgrade: `sum(balances) + sum(escrows) == USDC.balanceOf(vault)` |

@@ -117,7 +117,7 @@ Public RPC is sufficient for all testnet operations:
 | Use Case | RPC | Notes |
 |----------|-----|-------|
 | One-off deploy | Public RPC | 100 req/s, 140k/day — enough for deploy |
-| Backend worker (production) | Chainstack / dRPC | Skynet SUNSET. Ver [docs.roninchain.com/developers/tools/node-providers](https://docs.roninchain.com/developers/tools/node-providers) |
+| Backend worker (production) | Chainstack / dRPC / Dwellir / Moralis | Skynet SUNSET. Ver [docs.roninchain.com/developers/tools/node-providers](https://docs.roninchain.com/developers/tools/node-providers) |
 | WebSocket events | `wss://api.roninchain.com/ws` | Requires `X-API-Key` header |
 
 ## Verification Checklist
