@@ -412,8 +412,10 @@ duel.isActive = true; duel.isResolved = true  // estado inválido: ambos true
 
 | Archivo | Descripción | Cuándo leer |
 |---------|-------------|-------------|
-| `references/cryptoduels-machines.md` | TypeScript completo (5 machines): types, guards, side effects, diagramas Mermaid | Implementar cualquiera de las 5 machines aspiracionales |
-| `references/domain-state-machines.md` | Verification, Commit-Reveal, Matchmaking Queue machines | Implementar verificación on-chain, RPS o matchmaking |
+| `references/cryptoduels-machines.md` | TypeScript completo (máquinas 1-3): Duel Lifecycle, Player Session, VRF Request | Implementar Duel Lifecycle, Player Session o VRF |
+| `references/cryptoduels-machines-operator-wallet.md` | TypeScript completo (máquinas 4-5): Operator Transaction, Wallet UI + apéndice Commit-Reveal | Implementar tx de operador, wallet UI o commit-reveal |
+| `references/domain-state-machines.md` | Verification, Commit-Reveal, Matchmaking Queue — types, guards, side effects, anti-patterns | Implementar verificación on-chain, RPS o matchmaking |
+| `references/domain-state-machines-diagrams.md` | Diagramas Mermaid de las 3 domain machines (Verification, Commit-Reveal, Matchmaking) | Vista visual de estados y transiciones de dominio |
 | `apps/web/src/ws/state/game-reducer.ts` | MatchPhase reducer — la máquina frontend real | Modificar flujo WS frontend |
 | `apps/worker/src/duels/state.ts` | DuelStateManager — WorkerDuelStatus en producción | Modificar estado del worker |
 | `apps/web/src/duels/lib/duel-status.ts` | classifyDuelStatus — clasificador del enum on-chain | Consumir DuelStatus en frontend |

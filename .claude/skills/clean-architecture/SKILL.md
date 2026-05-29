@@ -31,7 +31,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/hexagonal-architecture.md` — load only when implementing ports and adapters or planning the hexagonal architecture layers
-> - `examples/nextjs-clean-architecture.md` — load only when the user asks for a concrete Next.js clean architecture example
+> - `examples/nextjs-clean-architecture.md` — load only when the user asks for a concrete Next.js clean architecture example (domain layer, entities, ports)
+> - `examples/nextjs-clean-architecture-infra-and-tests.md` — load only when the user needs infrastructure adapters, DI container, application services, or test examples
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -469,7 +470,8 @@ class DuelService {
 ## References
 
 - **[references/hexagonal-architecture.md](references/hexagonal-architecture.md)** — Ports & adapters detallado, layer structure, testing strategy
-- **[examples/nextjs-clean-architecture.md](examples/nextjs-clean-architecture.md)** — Complete example with DI wiring, use cases, and WebSocket adapter
+- **[examples/nextjs-clean-architecture.md](examples/nextjs-clean-architecture.md)** — Domain layer: entities, ports, state machine, fee calculator (inner layers)
+- **[examples/nextjs-clean-architecture-infra-and-tests.md](examples/nextjs-clean-architecture-infra-and-tests.md)** — Infrastructure adapters, DI container, application services, WebSocket adapter, and test suite (outer layers)
 
 ## Related Skills
 

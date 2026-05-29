@@ -16,7 +16,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/stripe-pattern.md` — load only when implementing idempotency key patterns inspired by Stripe's API design
 > - `references/redis-8x-commands.md` — load only when implementando INCREX (rate limiting) o XADD IDMP (outbox) con Redis 8.x
-> - `examples/idempotency-examples.md` — load only when the user asks for concrete code examples
+> - `examples/idempotency-examples.md` — load only when the user asks for concrete code examples (FastAPI middleware, DB-backed idempotency, event consumer dedup)
+> - `examples/idempotency-client-testing.md` — load only when the user asks for client-side retry patterns, cleanup jobs, or testing idempotency
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
