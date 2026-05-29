@@ -122,7 +122,7 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
     }, delay);
 
     return () => clearTimeout(timer);
-  // react-doctor-disable-next-line react-hooks-js/refs -- accepted deviation: stable Chess instance identity (see ChessGame); render-time deref equals passing the ref
+  // react-doctor-disable-next-line react-hooks-js/refs, react-doctor/exhaustive-deps -- accepted deviation: stable Chess instance identity (see ChessGame); render-time deref equals passing the ref
   }, [game.fen(), state.gameOver, isPlayerTurn]);
 
   // react-doctor-disable-next-line react-hooks-js/refs -- read inside the useEffect callback/dep snapshot, not render output — rule mis-attributes the line
@@ -135,6 +135,7 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
   });
 
   // Cleanup resign confirmation timeout on unmount
+  // react-doctor-disable-next-line react-doctor/exhaustive-deps -- cleanup-only unmount effect; resignTimeoutRef is a ref, legitimately excluded from deps
   useEffect(() => {
     return () => {
       if (resignTimeoutRef.current) clearTimeout(resignTimeoutRef.current);
@@ -204,7 +205,7 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
         disabled={state.gameOver || !isPlayerTurn}
         lastMove={state.lastMove}
         getLegalMoves={(square) => {
-          const moves = game.moves({ square: square as Square, verbose: true });
+          const moves = game.moves({ square: square as Square, verbose: true }); // chess.js boundary: getLegalMoves receives string from ChessBoard, Square is a branded string alias — cast is safe
           return moves.map((m) => ({
             to: m.to,
             isCapture: !!m.captured && !m.flags.includes('e'),

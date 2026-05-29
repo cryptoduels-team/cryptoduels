@@ -73,6 +73,7 @@ export function ChessBoard({
   disabled = false,
   lastMove = null,
   getLegalMoves,
+  // react-doctor-disable-next-line react-doctor/prefer-useReducer -- 5 independent visual-state slices (containerWidth, selectedSquare, legalMoves, hoveredSquare, isDragging); each has a distinct lifecycle; useReducer would entangle unrelated state with no correctness benefit
 }: ChessBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(400);
