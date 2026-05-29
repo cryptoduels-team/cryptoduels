@@ -81,14 +81,17 @@ describe('buildSkillDuelResult — display mapping (playerResult/opponentResult)
     expect(result.opponentResult).toBe('Jaque mate');
   });
 
-  it('BSR.6 — draw: playerResult=winnerDisplay, opponentResult=loserDisplay (same as win branch)', () => {
+  it('BSR.6 — draw: playerResult=winnerDisplay, opponentResult=loserDisplay (distinct strings pin the asymmetric mapping)', () => {
+    // A real tie still has DISTINCT displays — e.g. Dice resolves a tie via a
+    // tiebreaker, so winnerDisplay/loserDisplay differ. Identical strings would
+    // make this test tautological and miss a swapped-branch regression.
     const result = buildSkillDuelResult(
-      makeResult({ isTie: true, winnerDisplay: 'Tablas', loserDisplay: 'Tablas' }),
+      makeResult({ isTie: true, winnerDisplay: 'Gana en desempate', loserDisplay: 'Pierde en desempate' }),
       PLAYER,
       mockTier,
     );
-    expect(result.playerResult).toBe('Tablas');
-    expect(result.opponentResult).toBe('Tablas');
+    expect(result.playerResult).toBe('Gana en desempate');
+    expect(result.opponentResult).toBe('Pierde en desempate');
   });
 });
 

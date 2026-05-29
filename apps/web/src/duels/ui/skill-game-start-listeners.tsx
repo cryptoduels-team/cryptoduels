@@ -1,7 +1,7 @@
 'use client';
 
 import { type Dispatch, useEffect, useRef } from 'react';
-import { type SkillDuelAction } from '@/duels/ui/skill-duel-reducer';
+import type { SkillDuelAction } from '@/duels/ui/skill-duel-reducer';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
 /**
@@ -49,7 +49,8 @@ export function ChessGameStartListener({
 /**
  * Listens for `pong:game_start` via WS and dispatches `GAME_STARTED` to the
  * skill-duel reducer. Buffered path (message arrived before mount) is handled
- * by the useMountEffect above. Only mounts at phase=waiting, gameId=PONG_GAME_ID.
+ * by the `useMountEffect` in `SkillDuelContent` (the parent), which mounts this
+ * listener. Only mounts at phase=waiting, gameId=PONG_GAME_ID.
  *
  * Same stable-dispatch + duelId-guard contract as `ChessGameStartListener`.
  */
