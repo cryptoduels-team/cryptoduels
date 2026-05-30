@@ -36,7 +36,7 @@ metadata:
 > - `references/edge-cases.md` — salt recovery, single-commit timeout, gas del segundo revealer
 > - `references/rps-commit-reveal-example.md` — gameType 4 config completa
 
-> Verificado: 2026-05-22. Ronin mainnet completó migración a OP Stack L2 el 12 mayo 2026.
+> Verificado: 2026-05-30. Ronin mainnet completó migración a OP Stack L2 el 12 mayo 2026.
 > **Delta 2026-05 (Q2 refresh)**: `msg.sender` en commitment hash (anti-replay), block time 2s
 > confirmado post-migración, `block.prevrandao` proviene del RANDAO de L1 Ethereum en OP Stack
 > (secuenciador tiene influencia limitada — usar Ronin VRF para stakes > $1k), confirmadas
@@ -155,7 +155,7 @@ el resolver llama `vault.resolveDuel(duelId, winner)` directamente.
 | Tie-break manipulable | `block.prevrandao` (EIP-4399) de L1 via OP Stack. Ronin VRF para stakes altos | randomness-sources.md |
 | Gas segundo revealer | Documentar en UX; EIP-7702 (Prague) pendiente en Ronin | edge-cases.md |
 | DoS lock de fondos | AMBOS timeouts (commit + reveal) implementados. Sin uno de los dos = griefing trivial | — |
-| Weak randomness (SWC-120) | Salt 256 bits off-chain domina la aleatoriedad. prevrandao solo para tie-break low-stake | [swcregistry.io/SWC-120](https://swcregistry.io/docs/SWC-120/) |
+| Weak randomness (SWC-120) | Salt 256 bits off-chain protege la ELECCIÓN (commit). Tie-break (empate): solo `prevrandao` — salt ya consumido. Aceptable low-stake: influencia secuenciador ≈1 bit | [swcregistry.io/SWC-120](https://swcregistry.io/docs/SWC-120/) |
 
 > **Nota last-revealer attack**: Commit-Reveal² (arxiv 2504.03936) mitiga el last-revealer en
 > beacons con N validadores via randomización del orden de reveal. Para CryptoDuels 1v1, el entry

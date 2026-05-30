@@ -51,7 +51,7 @@ Reglas: shared SOLO contiene tipos/constantes/validación transversal. Cero depe
 
 ## Layer 1B: VRF Contract (`GameResolver.sol`)
 
-> Cross-ref: `solidity-ronin` (UUPS, hardhat-deploy v2, Solidity 0.8.31 Q2); `solidity-testing` (loadFixture, fuzz); `defi-security` §Threat Model.
+> Cross-ref: `solidity-ronin` (UUPS, hardhat-deploy v2, Solidity 0.8.28); `solidity-testing` (loadFixture, fuzz); `defi-security` §Threat Model.
 
 ### Pattern: helper interno + case en `resolve()`
 
@@ -98,8 +98,11 @@ contract GameResolver is IGameResolver {
 Skill games NO usan VRF. Patrón:
 
 1. Backend worker es **autoritativo**: cliente envía inputs (move, paddle pos), worker valida + simula
-2. Worker tiene state machine por duelo en `apps/worker/src/<slug>/` (patrón flat por dominio — NO subcarpeta `games/`). Ejemplo real: `apps/worker/src/chess/` contiene `game-manager.ts`, `resolver.ts`, `clock-ticker.ts`, `types.ts`, `bot.ts`.
-3. Resolución llama `vault.setSkillGameWinner(duelId, winner)` (función separada de VRF flow)
+2. Worker tiene state machine por duelo. **Dos layouts coexisten en el repo** (ambos válidos):
+   - `apps/worker/src/<slug>/` — Chess usa este patrón (flat por dominio). Contiene `game-manager.ts`, `resolver.ts`, `clock-ticker.ts`, `types.ts`, `bot.ts`.
+   - `apps/worker/src/games/<slug>/` — Pong usa este patrón. Contiene `game-manager.ts`, `resolver.ts`, `loop.ts`, `bot.ts`, `types.ts`, `bootstrap.ts`.
+   Al añadir un juego nuevo, elige el patrón que mejor encaje y sé consistente dentro de ese módulo.
+3. Resolución llama `vault.resolveSkillDuel(duelId, winner, replayHash)` o `vault.resolveSkillDuelDraw(duelId, replayHash)` (función separada del VRF flow; `replayHash = keccak256(replayLog)`)
 4. Replay log persistido (Redis) — hash on-chain como audit trail
 
 ### Checklist mínimo para skill games
