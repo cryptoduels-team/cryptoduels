@@ -19,32 +19,11 @@
  *        REQUIRE_ALL_SEEDED=1
  */
 /* biome-ignore-all lint/suspicious/noConsole: pre-deploy gate report */
-import { type Address, createPublicClient, http, isAddress } from 'viem';
-import { ADDRESSES } from '../../packages/shared/src/constants/addresses';
-import { findTierParityIssues, type OnChainTier } from '../../packages/shared/src/constants/tier-parity';
-import { TIERS } from '../../packages/shared/src/constants/tiers';
-
-type Network = 'saigon' | 'mainnet';
-
-function parseNetwork(raw: string | undefined): Network {
-  if (raw === undefined || raw === 'saigon') return 'saigon';
-  if (raw === 'mainnet') return 'mainnet';
-  throw new Error(`Invalid NETWORK="${raw}" — expected 'saigon' or 'mainnet'`);
-}
-
-/**
- * Resolve the vault from the env override or the canonical table, failing loud
- * if neither is a real address. The previous `as Address` cast masked the
- * `mainnet.vault === undefined` (pre-deploy) case as a valid address — the exact
- * "TypeScript lie" addresses.ts was refactored to kill (typo mainnet/Saigon = fund loss).
- */
-function resolveVault(envVault: string | undefined, fallback: Address | undefined, network: Network): Address {
-  const candidate = envVault ?? fallback;
-  if (candidate === undefined || !isAddress(candidate)) {
-    throw new Error(`No valid vault for NETWORK=${network}: set VAULT_ADDRESS or seed ADDRESSES.${network}.vault`);
-  }
-  return candidate;
-}
+import { createPublicClient, http } from 'viem';
+import { ADDRESSES } from '../../packages/shared/src/constants/addresses.js';
+import { findTierParityIssues, type OnChainTier } from '../../packages/shared/src/constants/tier-parity.js';
+import { TIERS } from '../../packages/shared/src/constants/tiers.js';
+import { type Network, parseNetwork, resolveVault } from './check-tier-parity.lib.js';
 
 const NETWORK = parseNetwork(process.env.NETWORK);
 const DEFAULT_RPC: Record<Network, string> = {
