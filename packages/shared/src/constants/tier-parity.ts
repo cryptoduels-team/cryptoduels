@@ -11,12 +11,14 @@ export interface OnChainTier {
   readonly active: boolean;
 }
 
-export interface TierMismatch {
-  readonly id: number;
-  readonly field: 'amount' | 'feeBps';
-  readonly expected: bigint | number;
-  readonly onChain: bigint | number;
-}
+/**
+ * A divergence between an active on-chain tier and the shared table. Discriminated
+ * on `field` so `expected`/`onChain` carry the right type: `amount` is a USDC
+ * `bigint`, `feeBps` is a basis-point `number` — they can never be crossed.
+ */
+export type TierMismatch =
+  | { readonly id: number; readonly field: 'amount'; readonly expected: bigint; readonly onChain: bigint }
+  | { readonly id: number; readonly field: 'feeBps'; readonly expected: number; readonly onChain: number };
 
 export interface UnseededTier {
   readonly id: number;
