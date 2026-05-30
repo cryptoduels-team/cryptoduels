@@ -2,3 +2,60 @@ packages:
   - "apps/*"
   - "packages/*"
   - "contracts"
+
+# Settings migrated from .npmrc. pnpm 11 reads pnpm-specific settings ONLY from
+# this file — .npmrc is auth/registry only, and these keys are silently ignored
+# if left there. node-linker=hoisted defines the whole node_modules shape.
+nodeLinker: hoisted
+shamefullyHoist: true
+autoInstallPeers: true
+strictPeerDependencies: false
+publicHoistPattern:
+  - "@biomejs/*"
+  - "@swc/*"
+
+# Overrides migrated from package.json#pnpm. pnpm 11 silently ignores them in the
+# legacy package.json location (pnpm/pnpm#11536) and drops them on install,
+# reverting transitive deps to vulnerable versions. Several pin CVE remediations
+# (undici, elliptic, axios, ws). Acceptance gate: `pnpm why <pkg>` must resolve
+# to these targets after install.
+overrides:
+  "@sentry/cli": "^3.3.3"
+  "brace-expansion": "^5.0.6"
+  "elliptic": ">=6.6.1"
+  "undici": "^7.26.0"
+  "@nomicfoundation/hardhat-utils>undici": "^6.21.4"
+  "lodash": ">=4.18.0"
+  "defu": ">=6.1.5"
+  "@walletconnect/ethereum-provider": ">=2.23.9"
+  "@walletconnect/relay-auth": ">=1.1.0"
+  "vite": "^8.0.5"
+  "axios": "^1.15.1"
+  "hono": ">=4.12.18"
+  "follow-redirects": "^1.16.0"
+  "postcss": "^8.5.13"
+  "qs": "^6.15.2"
+  "uuid": "^14.0.0"
+  "fast-uri": ">=3.1.1"
+  "ws": "^8.21.0"
+  "tmp": "^0.2.6"
+
+packageExtensions:
+  "@sentry/cli":
+    dependencies:
+      undici: "*"
+
+# pnpm 11 blocks dependency build scripts by default (strictDepBuilds). Only
+# native-binary deps the project actually needs compiled are allowed; JS-only
+# postinstalls (appkit version-check, hardhat-deploy notice) stay denied to keep
+# the supply-chain surface minimal.
+allowBuilds:
+  '@parcel/watcher': true   # native fs watcher (turbo/vite dev)
+  '@reown/appkit': false    # node scripts/appkit-version-check.js — version notice, non-native
+  '@sentry/cli': true       # downloads sentry-cli binary (sourcemap upload)
+  bufferutil: true          # native ws frame buffer (worker is WS-heavy)
+  esbuild: true             # platform binary — build (vite/tsup) fails without it
+  hardhat-deploy: false     # node ./dist/postinstall.js — notice, non-native
+  keccak: true              # native keccak256 (ethers/web3 on-chain hashing)
+  sharp: true               # native libvips (next/image optimization)
+  utf-8-validate: true      # native ws UTF-8 validation (worker WS)

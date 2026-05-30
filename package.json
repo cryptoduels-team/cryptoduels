@@ -1,7 +1,7 @@
 {
   "name": "cryptoduels",
   "private": true,
-  "packageManager": "pnpm@9.15.0",
+  "packageManager": "pnpm@11.5.0",
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
@@ -26,36 +26,6 @@
     "test:storage-drift": "node --test scripts/check-storage-on-dep-bump.test.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
     "test:file-size": "node --test scripts/check-file-size.test.mjs"
-  },
-  "pnpm": {
-    "overrides": {
-      "@sentry/cli": "^3.3.3",
-      "brace-expansion": "^5.0.6",
-      "elliptic": ">=6.6.1",
-      "undici": "^7.26.0",
-      "@nomicfoundation/hardhat-utils>undici": "^6.21.4",
-      "lodash": ">=4.18.0",
-      "defu": ">=6.1.5",
-      "@walletconnect/ethereum-provider": ">=2.23.9",
-      "@walletconnect/relay-auth": ">=1.1.0",
-      "vite": "^8.0.5",
-      "axios": "^1.15.1",
-      "hono": ">=4.12.18",
-      "follow-redirects": "^1.16.0",
-      "postcss": "^8.5.13",
-      "qs": "^6.15.2",
-      "uuid": "^14.0.0",
-      "fast-uri": ">=3.1.1",
-      "ws": "^8.21.0",
-      "tmp": "^0.2.6"
-    },
-    "packageExtensions": {
-      "@sentry/cli": {
-        "dependencies": {
-          "undici": "*"
-        }
-      }
-    }
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",
