@@ -385,6 +385,13 @@ describe('WS Game Reducer — play-again + reconnect', () => {
       expect(afterMatchFound.matchPhase).toBe('matched');
       expect(afterMatchFound.activeDuelId).toBe('43');
       expect(afterMatchFound.opponent).toBe('0x2222222222222222222222222222222222222222');
+
+      // Regression (adversarial LOW 1b): the PRIOR duel's result must NOT leak
+      // into the new matched state. The normal play-again path clears duelResult
+      // via queue:joined; the idle-window accept path skips queue:joined, so
+      // match:found itself must clear it — otherwise a future consumer reading
+      // ws.duelResult without checking matchPhase would see duel 42's outcome.
+      expect(afterMatchFound.duelResult).toBeNull();
     });
 
     it('R.30 — queue:joined arriving AFTER the fast match:found still works', () => {

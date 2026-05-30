@@ -167,6 +167,11 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'matched',
         queuePosition: null,
         forceCancelledDuel: null,
+        // Entering a fresh `matched` state: the previous duel's result must not
+        // leak. The normal play-again path already cleared it via queue:joined;
+        // the idle-window accept path (lastDuelId fresh) skips queue:joined, so
+        // clear it here too — keeps `matched` free of any prior `duelResult`.
+        duelResult: null,
       };
     }
     case 'duel:resolving':

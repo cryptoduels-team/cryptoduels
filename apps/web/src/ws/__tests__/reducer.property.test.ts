@@ -369,20 +369,12 @@ describe('gameReducer · property-based invariants', () => {
   // rendering ("cannot read property of undefined").
 
   it('INV-NoUndefinedFields — all GameState keys are defined post-reduce', () => {
-    const REQUIRED_KEYS: ReadonlyArray<keyof GameState> = [
-      'queuePosition',
-      'activeDuelId',
-      'opponent',
-      'isOpponentBot',
-      'matchedGameType',
-      'matchedTierId',
-      'matchPhase',
-      'duelResult',
-      'lastError',
-      'pendingGameStart',
-      'forceCancelledDuel',
-      'lastDuelId',
-    ];
+    // Derive the key set from INITIAL_GAME_STATE (typed `GameState`, so TS
+    // guarantees it carries every field) instead of a hand-maintained list.
+    // A manual list silently drifts when GameState grows — it had already lost
+    // botOfferExpiresInMs, pendingPongGameStart and pongOpponentDisconnect.
+    // Deriving here makes the oracle self-complete and drift-proof.
+    const REQUIRED_KEYS = Object.keys(INITIAL_GAME_STATE) as ReadonlyArray<keyof GameState>;
     fc.assert(
       fc.property(arbReachableState, arbAction, (state, action) => {
         const next = gameReducer(state, action);
