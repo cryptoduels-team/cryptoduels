@@ -54,12 +54,22 @@ async function main(): Promise<void> {
 
   const onChain: OnChainTier[] = [];
   for (const tier of TIERS) {
-    const [amount, feeBps, active] = await client.readContract({
-      address: VAULT,
-      abi: TIERS_ABI,
-      functionName: 'tiers',
-      args: [tier.id],
-    });
+    let amount: bigint;
+    let feeBps: number;
+    let active: boolean;
+    try {
+      [amount, feeBps, active] = await client.readContract({
+        address: VAULT,
+        abi: TIERS_ABI,
+        functionName: 'tiers',
+        args: [tier.id],
+      });
+    } catch (err) {
+      // Name the failing tier — a bare RPC error gives the operator no clue which read broke.
+      throw new Error(
+        `failed to read tier ${tier.id} (${tier.name}) from ${VAULT}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
     onChain.push({ id: tier.id, amount, feeBps, active });
     console.log(`[parity] tier ${tier.id} ${tier.name}: amount=${amount} feeBps=${feeBps} active=${active}`);
   }
@@ -90,6 +100,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  console.error('[parity] ERROR:', err instanceof Error ? err.message : String(err));
+  // Preserve the stack — this is a CLI gate, the trace speeds up diagnosis.
+  console.error('[parity] ERROR:', err instanceof Error ? (err.stack ?? err.message) : String(err));
   process.exit(1);
 });
