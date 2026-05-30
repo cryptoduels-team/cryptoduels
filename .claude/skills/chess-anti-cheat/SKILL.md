@@ -7,7 +7,7 @@ auto_invoke:
   - "Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management"
 ---
 
-> Verificado: 2026-05-22. chess.js 1.4.0 vigente — nuevas APIs documentadas (attackers, getCastlingRights, move exceptions). Stockfish 18 sigue siendo latest (SF19 no lanzado). Maia-2: Maia4All permite baseline individual con solo 20 partidas (vs 5000 anterior). Irwin: metodología con degradación documentada, FP rate puede estar empeorando.
+> Verificado: 2026-05-30. chess.js 1.4.0 vigente. Stockfish 18 sigue siendo el latest estable (2026-01-31; SF19 no lanzado — confirmado contra stockfishchess.org y GitHub releases). Maia4All "20 partidas" confirmado en paper (arxiv 2605.11893). Chess.com "99.99% certainty": no figura en chess.com/cheating — marcado heurístico. "0.98 correlación ACPL/Elo": sin fuente primaria rastreable — marcado heurístico. Código chess en worker existente (apps/worker/src/chess/): solo game logic, sin anti-cheat implementado (esperado: POST-MVP).
 
 # Chess Anti-Cheat — CryptoDuels
 
@@ -64,7 +64,7 @@ auto_invoke:
 
 ### ACPL / STDCPL (Average Centipawn Loss)
 - Mide pérdida promedio por jugada vs Stockfish óptimo.
-- 0.98 correlación con Elo rating (estudio >7800 partidas de GMs).
+- Alta correlación con Elo rating (figura frecuentemente en literatura; el coeficiente exacto ~0.98 citado en otros refreshes no tiene fuente primaria trazada — tratar como estimado heurístico hasta confirmar paper).
 - STDCPL (varianza) cerca de cero = firma de engine.
 
 ### CPL Thresholds por Rating Bracket
@@ -77,7 +77,7 @@ auto_invoke:
 | 2000-2400 | 15-30 | <10 | <4 |
 | >2400 (GM) | 10-20 | <6 | <3 |
 
-> Referencia: Niemann ~25.6, Carlsen/Nepo ~16.9 en partidas de alto nivel. Calibrar thresholds con dataset propio una vez haya masa crítica de duelos CryptoDuels.
+> Referencia (estimado heurístico, sin fuente primaria verificada en esta skill): Niemann ~25.6, Carlsen/Nepo ~16.9 en partidas de alto nivel. Calibrar thresholds con dataset propio una vez haya masa crítica de duelos CryptoDuels.
 
 ### Engine Move Correlation (EMC)
 - Top-1 match >90% sostenido = casi imposible para humano.
@@ -132,7 +132,7 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 
 ### Principios fundamentales
 - **NEVER auto-ban desde una sola partida** — siempre multi-game correlation.
-- Threshold z-score alto: FIDE usa z>4.5 (1 en 300,000). Chess.com usa 99.99% certainty. Con dinero real: aspirar a 99.999%.
+- Threshold z-score alto: FIDE usa z>4.5 (1 en 300,000). Chess.com menciona en reportes informales ~99.99% certainty, pero no figura en su documentación oficial (chess.com/cheating verificado 2026-05-30) — tratar como estimado. Con dinero real: aspirar al mayor threshold posible.
 - Escalado de sanciones: monitoreo → restricción → suspensión → ban.
 - **Los fondos NUNCA se confiscan por flags de anti-cheat.** `withdraw()` siempre disponible.
 - Replay disponible para el jugador sancionado. Transparencia obligatoria.
@@ -165,7 +165,7 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 
 ## Implementation Phases (roadmap post-MVP)
 
-### Phase 1 — MVP chess (catches ~70% cheaters obvios)
+### Phase 1 — MVP chess (catches estimado ~70% cheaters obvios — heurístico)
 1. Servidor autoritativo con chess.js — validar todos los movimientos server-side.
 2. Clock server-side — NUNCA confiar timestamps del cliente.
 3. CSP: `worker-src 'self'`, sin COOP/COEP en rutas de juego (bloquea SAB).
@@ -173,7 +173,7 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 5. WS rate limiting para chess moves.
 6. Replay hash en cadena — para auditabilidad futura.
 
-### Phase 2 — Post-launch (catches ~85%)
+### Phase 2 — Post-launch (catches estimado ~85% — heurístico)
 7. Stockfish 18 post-game analysis (depth 18): ACPL, STDCPL, EMC por partida.
 8. Multi-game score en Redis por wallet (ver código abajo).
 9. Rating system (Elo/Glicko) — performance vs rating check.
@@ -181,7 +181,7 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 11. Appeal process con replay accesible.
 12. `engineVersion` + NNUE weights hash en `anticheat:report:{duelId}` — auditabilidad.
 
-### Phase 3 — Scale (catches ~95%)
+### Phase 3 — Scale (catches estimado ~95% — heurístico)
 13. Maia-2 como segundo motor: humanness probability por movimiento.
 14. Clasificador ML multi-feature (Stockfish + Maia + Sᵢ + timing).
 15. Modelo per-player (Kaladin-like / Maia4All): detecta desviación del baseline histórico propio.
@@ -308,6 +308,16 @@ function hybridSuspicionScore(params: {
 ---
 
 ## Deltas acumulados (historial de refreshes)
+
+### 2026-05-30 (refresh grupo games — deep, fence-numbers + methodology-evergreen)
+- Stockfish 18: confirmado latest estable contra stockfishchess.org y GitHub releases (SF19 no lanzado). Claims técnicos SF18 (SFNNv10, Threat Inputs, Shared Memory, Correction History, +46 Elo) verificados en release notes oficial.
+- Maia4All "20 partidas": confirmado en paper completo (arxiv 2605.11893) — fine-tuning del target player con ≥20 games explícito en texto.
+- Chess.com "99.99% certainty": NO figura en chess.com/cheating (verificado 2026-05-30). Marcado como estimado informal, no hecho documentado.
+- "0.98 correlación ACPL/Elo (>7800 GMs)": sin fuente primaria trazable en esta skill. Marcado como estimado heurístico.
+- "Niemann ~25.6, Carlsen/Nepo ~16.9": números específicos sin fuente citada. Marcados como estimado heurístico.
+- Porcentajes de fases (~70%/~85%/~95%): sin fuente. Marcados como heurísticos — consistente con tratamiento de cifras infladas.
+- Verificación repo: apps/worker/src/chess/ tiene game logic (game-manager, resolver, clock-ticker, bot). Sin implementación de anti-cheat (timingCV, ACPL, score Redis). Esperado: POST-MVP.
+- Metodología evergreen (tabla CPL, CV thresholds, EMC, híbrido suspicion): preservada sin cambios.
 
 ### 2026-05-22 (refresh trimestral — deep, sin Context7)
 - chess.js 1.4.0 confirmado vigente. Documentadas APIs de 1.x críticas para el worker: `move()` lanza excepción, `attackers()`, `isAttacked()`, `getCastlingRights()`, `Move.before`/`after`, `.isCapture()`/`.isEnPassant()` (deprecan `flags`). Parser estricto recomendado en server.

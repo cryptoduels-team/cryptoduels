@@ -46,8 +46,11 @@ Servicio VRF nativo de Ronin, desplegado en mainnet y Saigon:
 Referencia formal: [SWC-120 (swcregistry.io)](https://swcregistry.io/docs/SWC-120/).
 
 El commit-reveal con salt de 256 bits + Ronin VRF para tie-break de alto stake mitiga SWC-120
-completamente. El uso de `block.prevrandao` para tie-break low-stake no es SWC-120 (no es el
-único input de aleatoriedad — el salt off-chain domina). Documentarlo explícitamente en auditorías.
+completamente. El uso de `block.prevrandao` para tie-break low-stake no es SWC-120 — la justificación
+correcta: la influencia del secuenciador es limitada (~1 bit sobre el valor RANDAO de L1) y los
+stakes son bajos (< $1k). Nota: en la rama de empate de `_resolve`, `prevrandao` es la única entropía
+— el salt se consumió en la verificación del commitment y no entra en el tie-break. Eso es esperado:
+el salt protege la ELECCIÓN (fase commit-reveal), no el desempate. Documentarlo explícitamente en auditorías.
 
 ## Tabla de decisión
 
