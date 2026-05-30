@@ -1,4 +1,4 @@
-import type { TierConfig } from './tiers';
+import type { TierConfig } from './tiers.js';
 
 /**
  * On-chain tier record as read from `CryptoDuelsVault.tiers(uint8)` →
