@@ -22,15 +22,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks ===
 
-const { mockEnv, mockRouter, mockUseWallet, mockSearchParamGet, mockAssertMockMode } = vi.hoisted(
-  () => ({
-    mockEnv: { IS_MOCK_MODE: true },
-    mockRouter: { push: vi.fn() },
-    mockUseWallet: vi.fn(),
-    mockSearchParamGet: vi.fn(),
-    mockAssertMockMode: vi.fn(),
-  }),
-);
+const {
+  mockEnv,
+  mockRouter,
+  mockUseWallet,
+  mockSearchParamGet,
+  mockAssertMockMode,
+  mockUseActiveTiers,
+} = vi.hoisted(() => ({
+  mockEnv: { IS_MOCK_MODE: true },
+  mockRouter: { push: vi.fn() },
+  mockUseWallet: vi.fn(),
+  mockSearchParamGet: vi.fn(),
+  mockAssertMockMode: vi.fn(),
+  mockUseActiveTiers: vi.fn(),
+}));
 
 vi.mock('@/shared/lib/env', () => ({
   get IS_MOCK_MODE() {
@@ -49,6 +55,10 @@ vi.mock('@/wallet/context/WalletContext', async (orig) => {
   return { ...real, useWallet: mockUseWallet };
 });
 
+vi.mock('@/lobby/hooks/useActiveTiers', () => ({
+  useActiveTiers: (...args: unknown[]) => mockUseActiveTiers(...args),
+}));
+
 // eslint-disable-next-line import/order
 import { LobbyContent } from '@/lobby/ui/LobbyContent';
 
@@ -62,6 +72,12 @@ beforeEach(() => {
     isConnecting: false,
   });
   mockSearchParamGet.mockReturnValue(null);
+  // Default: no inactive tiers (fail-open)
+  mockUseActiveTiers.mockReturnValue({
+    inactiveTierIds: new Set<number>(),
+    isLoading: false,
+    error: null,
+  });
 });
 
 afterEach(() => {
@@ -336,6 +352,69 @@ describe('LobbyContent — practice mode CTA', () => {
     // Game cards are still rendering correctly after practice link is present
     const modeGroup = screen.getByRole('radiogroup', { name: 'Modo de juego' });
     expect(modeGroup.querySelectorAll('[role="radio"]')).toHaveLength(3);
+  });
+});
+
+// === useActiveTiers guard integration ===
+
+describe('LobbyContent — inactive tier guard via useActiveTiers', () => {
+  it('LC.24 — inactive tiers 4,5,6: those TierCards are rendered with aria-disabled="true"', () => {
+    mockUseActiveTiers.mockReturnValue({
+      inactiveTierIds: new Set([4, 5, 6]),
+      isLoading: false,
+      error: null,
+    });
+    mockUseWallet.mockReturnValue({
+      isConnected: true,
+      openConnectModal: vi.fn(),
+      address: '0xabc',
+      isConnecting: false,
+    });
+    render(<LobbyContent />);
+    const radios = screen.getAllByRole('radio', { name: /Ganar/ });
+    // MOCK_TIERS has 6 tiers; ids 1-3 enabled, ids 4-6 disabled
+    expect(radios[0]).not.toHaveAttribute('aria-disabled', 'true');
+    expect(radios[1]).not.toHaveAttribute('aria-disabled', 'true');
+    expect(radios[2]).not.toHaveAttribute('aria-disabled', 'true');
+    expect(radios[3]).toHaveAttribute('aria-disabled', 'true');
+    expect(radios[4]).toHaveAttribute('aria-disabled', 'true');
+    expect(radios[5]).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('LC.25 — connected + ?tier=4 (inactive): canSearch is false → SearchButton is disabled', () => {
+    mockUseActiveTiers.mockReturnValue({
+      inactiveTierIds: new Set([4, 5, 6]),
+      isLoading: false,
+      error: null,
+    });
+    mockUseWallet.mockReturnValue({
+      isConnected: true,
+      openConnectModal: vi.fn(),
+      address: '0xabc',
+      isConnecting: false,
+    });
+    mockSearchParamGet.mockReturnValue('4'); // pre-select tier 4 (inactive)
+    render(<LobbyContent />);
+    const btn = screen.getByRole('button', { name: 'Buscar oponente' });
+    expect(btn).toBeDisabled();
+  });
+
+  it('LC.26 — connected + ?tier=1 (active): canSearch is true → SearchButton is enabled', () => {
+    mockUseActiveTiers.mockReturnValue({
+      inactiveTierIds: new Set([4, 5, 6]),
+      isLoading: false,
+      error: null,
+    });
+    mockUseWallet.mockReturnValue({
+      isConnected: true,
+      openConnectModal: vi.fn(),
+      address: '0xabc',
+      isConnecting: false,
+    });
+    mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1 (active)
+    render(<LobbyContent />);
+    const btn = screen.getByRole('button', { name: 'Buscar oponente' });
+    expect(btn).not.toBeDisabled();
   });
 });
 

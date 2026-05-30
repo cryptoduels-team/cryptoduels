@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
+import { useActiveTiers } from '@/lobby/hooks/useActiveTiers';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { GameCard } from '@/lobby/ui/GameCard';
 import { SearchButton } from '@/lobby/ui/SearchButton';
@@ -84,6 +85,8 @@ function LobbyContentInner() {
   const [selectedMode, setSelectedMode] = useState<GameMode>('instant');
   const [mockStats, setMockStats] = useState<MockStats | null>(null);
 
+  const { inactiveTierIds } = useActiveTiers();
+
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
     import('@/lobby/data/mock-lobby').then((mod) => setMockStats(mod.MOCK_STATS));
@@ -104,7 +107,7 @@ function LobbyContentInner() {
     }
   }
 
-  const canSearch = selectedTierId !== null;
+  const canSearch = selectedTierId !== null && !inactiveTierIds.has(selectedTierId);
 
   return (
     <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
@@ -165,6 +168,7 @@ function LobbyContentInner() {
             tiers={MOCK_TIERS}
             selectedTierId={selectedTierId}
             onSelectTier={setSelectedTierId}
+            disabledTierIds={inactiveTierIds}
           />
 
           {/* Online indicators */}
