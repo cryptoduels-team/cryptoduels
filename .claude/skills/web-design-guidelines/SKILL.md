@@ -12,11 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-  last_refresh: 2026-05-22
+  last_refresh: 2026-05-30
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-05-22 — Refresh Q2 2026. Vercel WIG agent skill activo desde 2026-01-12; WCAG 3.0 Working Draft (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable. European Accessibility Act en vigor desde Jun 2025 (EU).
+> Verificado: 2026-05-30 — Refresh Q2 2026. Vercel WIG agent skill activo desde 2026-01-12; WCAG 3.0 Working Draft (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable. WCAG 2.2 aprobado también como ISO/IEC 40500:2025 (dic 2024). European Accessibility Act en vigor desde Jun 2025 (EU).
 
 ## Context Economy
 
@@ -37,8 +37,8 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 
 | Estandar | Version vigente | Status | Que aplicar |
 |----------|----------------|--------|-------------|
-| **WCAG 2.2** | Recommendation (Oct 2023) | Legal AA en EU/USA | OBLIGATORIO — usar como baseline |
-| **WCAG 3.0** | Working Draft (Mar 2026, 174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
+| **WCAG 2.2** | Recommendation (Oct 2023) · ISO/IEC 40500:2025 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline |
+| **WCAG 3.0** | Working Draft (Mar 2026) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **Vercel WIG** | Living spec, agent skill (Jan 2026) | Activo | Aplicar todas las reglas |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |

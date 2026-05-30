@@ -1,6 +1,6 @@
 # Motion Values Reference
 
-> **Motion v12 (2026)**: `framer-motion` fue renombrado a `motion`. Usar `import { motion, useSpring, useScroll } from "motion/react"` en todos los archivos. El paquete npm es `motion@^12` (12.38.0 a mayo 2026). No hay breaking changes de API para React — solo el import path.
+> **Motion v12 (2026)**: `framer-motion` fue renombrado a `motion`. Usar `import { motion, useSpring, useScroll } from "motion/react"` en todos los archivos. El paquete npm es `motion@^12` (12.40.0 a mayo 2026). No hay breaking changes de API para React — solo el import path.
 > Fixes relevantes en v12: `useSpring` ya no varía por framerate (60Hz vs 120Hz) — comportamiento consistente en dispositivos de 90/120Hz. `useSpring` añade `skipInitialAnimation` (v12.36.0) para omitir la animación inicial al montar.
 
 Complete mapping of Apple spring parameters to Motion (ex Framer Motion), with specific configs for common UI patterns.

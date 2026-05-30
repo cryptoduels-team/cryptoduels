@@ -108,7 +108,7 @@ Para contenido interactivo dentro de un popover:
 | `popover` API | 114+ | 114+ | 125+ | 17+ |
 | `inert` | 102+ | 102+ | 112+ | 15.5+ |
 
-Soporte global >93% (2025). Producción-ready sin polyfill en proyectos con target moderno.
+Soporte global ~89% (caniuse, 2026) — Baseline 2024 "Newly Available" (aún no "Widely Available"). Producción-ready sin polyfill en proyectos con target moderno (Chrome/Edge 114+, Firefox 125+, Safari 17+); considerar fallback para Samsung Internet <23 o iOS <17.
 
 ## AI Slop traps — modales
 

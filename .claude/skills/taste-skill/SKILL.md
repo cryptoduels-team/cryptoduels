@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Senior UI/UX Engineer"
 ---
 
-> Verificado: 2026-05-22. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados. Delta 2026-05-22: corrección umbral LCP (2.5s oficial), scroll-driven animations (CSS nativo), OKLCH color + Tailwind v4 gradients.
+> Verificado: 2026-05-30. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados. Delta 2026-05-22: corrección umbral LCP (2.5s oficial), scroll-driven animations (CSS nativo), OKLCH color + Tailwind v4 gradients. Delta 2026-05-30: corregida sintaxis OpenType Tailwind v4 (`font-features-['liga']` arbitrary syntax; no existen font-features-liga/kern como utilities nombradas).
 
 # High-Agency Frontend Skill
 
@@ -46,7 +46,7 @@ LLMs have statistical biases toward specific UI cliché patterns. Proactively co
 * **Display/Headlines:** Default to `text-4xl md:text-6xl tracking-tighter leading-none`.
     * **ANTI-SLOP:** Discourage `Inter` for "Premium" or "Creative" vibes. Force unique character using `Geist`, `Outfit`, `Cabinet Grotesk`, or `Satoshi`.
     * **TECHNICAL UI RULE:** Serif fonts are strictly BANNED for Dashboard/Software UIs. For these contexts, use exclusively high-end Sans-Serif pairings (`Geist` + `Geist Mono` or `Satoshi` + `JetBrains Mono`).
-    * **OPENTYPE (Tailwind v4.2+):** Use `font-features-*` utilities for fine-grained OpenType control — e.g., `font-features-liga font-features-kern` to enable ligatures and kerning. Supersedes raw `font-feature-settings` CSS.
+    * **OPENTYPE (Tailwind v4+):** Use `font-features-[<value>]` arbitrary syntax for fine-grained OpenType control — e.g., `font-features-['liga']` (ligatures) and `font-features-['kern']` (kerning). Tailwind has no shorthand classes per feature; all OpenType tags require the arbitrary bracket syntax. Supersedes raw `font-feature-settings` CSS.
     * **TYPE SCALE RHYTHM:** line-height values MUST be divisible by 4 (e.g., 20px, 24px, 28px, 32px). A 4pt baseline grid for typography ensures consistent vertical rhythm. Avoid fractional `leading-[1.37]` — snap to tokens.
 * **Body/Paragraphs:** Default to `text-base leading-relaxed max-w-[65ch]`. Use `text-[var(--color-muted-foreground)]` — never `text-gray-600` directly.
 

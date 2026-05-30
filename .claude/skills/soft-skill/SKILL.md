@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Teaches the AI to design like a high-end agency"
 ---
 
-> Verificado: 2026-05-22. Refresh deep: +Anti-Generic AI 2026 section (shadcn vanilla fatigue, AI slop naming), +saturated accent strategy, +kinetic typography, +CryptoDuels integration section (tokens, vocab, WCAG, cross-refs). Apple Liquid Glass framing expanded as dynamic material principle. +Dark-mode elevation rule (elevation via brightness shifts, not drop shadows). +Motion tokens system (Section 5E).
+> Verificado: 2026-05-30. Re-verificado: WCAG 2.2 sigue siendo la W3C Recommendation vigente (sin sucesor en Rec). OKLCH browser thresholds (Chrome 111 / Safari 15.4 / Firefox 113) confirmados estables. Resto: filosofía/taste evergreen — sin cambios.
 
 # Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 

@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-05-22. Q2 2026 deep refresh: performance budget como guardarraíl de diseño (Phase 0), porcentaje progresivo en Ring 2, flag lifecycle (cleanup 7-14 días), LoAF API como herramienta diagnóstica de INP.
+> Verificado: 2026-05-30. Deep refresh: WCAG 1.4.11 precisado (contraste 3:1, no solo grosor ring), motion/react rebrand confirmado (sin fecha Q2 fantasma). Resto: evergreen — proceso, filosofía y metodología sin claims duros cambiados.
 
 # Redesign Skill
 
@@ -121,12 +121,12 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 ### Focus / Accessibility Debt
 
-- [ ] `ring-1` focus indicator — **fails WCAG 1.4.11 Non-text Contrast** (requires `ring-2` minimum). Cross-ref `accessibility` Q2.
-- [ ] Focus ring color not meeting 3:1 contrast against adjacent background
+- [ ] `ring-1` focus indicator with insufficient color contrast — **WCAG 1.4.11 requires 3:1 contrast** against adjacent background; `ring-2` recommended as a practical baseline. Cross-ref `accessibility` Q2.
+- [ ] Focus ring color not meeting 3:1 contrast against adjacent background (the actual failure criterion)
 - [ ] Non-interactive elements in tab order, or interactive elements missing `role`/`aria-*`
 - [ ] Touch targets < 24×24px (WCAG 2.2 SC 2.5.8)
 
-**Fix**: use `ring-2` minimum across all shadcn focus styles. See `accessibility` Q2 for full shadcn WCAG 2.2 AA audit results (14 components need attention).
+**Fix**: use `ring-2` minimum AND verify ring color achieves 3:1 contrast. See `accessibility` Q2 for full shadcn WCAG 2.2 AA audit results (14 components need attention).
 
 ### Typography Debt
 
@@ -209,7 +209,7 @@ Check for these problems and fix them:
 - **No hover states on buttons.** Add background shift, slight scale, or translate on hover.
 - **No active/pressed feedback.** Add a subtle `scale(0.98)` or `translateY(1px)` on press to simulate a physical click.
 - **Instant transitions with zero duration.** Add smooth transitions (200-300ms) to all interactive elements.
-- **Missing or insufficient focus ring.** Ensure visible focus indicators for keyboard navigation. This is an accessibility requirement, not optional. **`ring-1` fails WCAG 1.4.11** — use `ring-2` minimum. Cross-ref `accessibility` Q2 for full shadcn/ui WCAG 2.2 AA findings.
+- **Missing or insufficient focus ring.** Ensure visible focus indicators for keyboard navigation. This is an accessibility requirement, not optional. **WCAG 1.4.11 requires 3:1 contrast** on focus indicators — `ring-2` is the recommended minimum width, but color matters equally. Cross-ref `accessibility` Q2 for full shadcn/ui WCAG 2.2 AA findings.
 - **No loading states.** Replace generic circular spinners with skeleton loaders that match the layout shape.
 - **No empty states.** An empty dashboard showing nothing is a missed opportunity. Design a composed "getting started" view.
 - **No error states.** Add clear, inline error messages for forms. Do not use `window.alert()`.
@@ -217,7 +217,7 @@ Check for these problems and fix them:
 - **No indication of current page in navigation.** Style the active nav link differently so users know where they are.
 - **Scroll jumping.** Anchor clicks jump instantly. Add `scroll-behavior: smooth`.
 - **Animations using `top`, `left`, `width`, `height`.** Switch to `transform` and `opacity` for GPU-accelerated, smooth animation.
-- **`framer-motion` imports.** The library was rebranded to `motion/react` as of Q2 2026. Update import paths. Cross-ref `apple-experience` Q2.
+- **`framer-motion` imports.** The library was rebranded to `motion/react` (import from `"motion/react"`). Update import paths. Cross-ref `apple-experience` Q2.
 
 ### Content
 
