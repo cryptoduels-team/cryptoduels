@@ -38,19 +38,14 @@ export type MatchPhase =
   | 'resolving'
   | 'resolved';
 
-export interface DuelResolvedPayload {
-  readonly duelId: string;
-  readonly seed: string;
-  readonly winner: `0x${string}`;
-  readonly gameType: number;
-}
+/** Derived from the canonical `duel:resolved` payload — keeps `gameType` narrowed
+ * to the `GameType` union (the hand-redefined shape widened it to `number`,
+ * letting illegal values like 999 be representable in `duelResult`). */
+export type DuelResolvedPayload = Extract<ServerMessage, { type: 'duel:resolved' }>['payload'];
 
-export interface PendingGameStart {
-  readonly duelId: string;
-  readonly color: 'white' | 'black';
-  readonly opponentAddress: `0x${string}`;
-  readonly timeMs: number;
-}
+/** Buffered `chess:game_start` for the lobby → /duel route race (message may
+ * arrive before SkillDuelContent mounts). Derived to track the wire shape. */
+export type PendingGameStart = Extract<ServerMessage, { type: 'chess:game_start' }>['payload'];
 
 export interface GameState {
   readonly queuePosition: number | null;
