@@ -31,6 +31,7 @@ import {
   mockVrfAbi,
   vaultDepositAbi,
   vaultDuelAbi,
+  vaultSkillAbi,
   vaultWithdrawAbi,
 } from './chain-abis';
 import { getAddresses, publicClient } from './chain-helpers';
@@ -296,4 +297,77 @@ export async function waitForDuelResolved(
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`DuelResolved for duelId=${duelId} not seen within ${timeoutMs}ms`);
+}
+
+/**
+ * Polls the chain for a `SkillDuelResolved` or `SkillDuelDraw` event matching
+ * the given duelId. Returns when found, or throws on timeout.
+ *
+ * Mirrors `waitForDuelResolved` but for skill games, which emit
+ * `SkillDuelResolved(duelId, winner, replayHash, gameType, prize, fee)` or
+ * `SkillDuelDraw(duelId, replayHash, gameType)` instead of `DuelResolved`.
+ *
+ * The `draw` property is true when the duel ended in a draw. In that case
+ * `winner` is `null` and `prize`/`fee` are `0n`.
+ *
+ * @param fromBlock Block number to start scanning from. Pass the block of the
+ *   `createDuel` tx (or earlier) to guarantee the event is not missed.
+ */
+export async function waitForSkillDuelResolved(
+  duelId: bigint,
+  fromBlock: bigint,
+  timeoutMs = 30_000,
+): Promise<
+  | { draw: false; winner: Address; prize: bigint; fee: bigint }
+  | { draw: true; winner: null; prize: bigint; fee: bigint }
+> {
+  const { vault } = getAddresses();
+  const deadline = Date.now() + timeoutMs;
+
+  // Polling loop: each iteration scans SkillDuelResolved AND SkillDuelDraw for
+  // this duelId. Short-circuits as soon as either event appears. Parallelising
+  // the two scans per tick is safe — neither depends on the other's result.
+  while (Date.now() < deadline) {
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    const [resolved, draws] = await Promise.all([
+      publicClient.getContractEvents({
+        address: vault,
+        abi: vaultSkillAbi,
+        eventName: 'SkillDuelResolved',
+        fromBlock,
+        toBlock: 'latest',
+      }),
+      publicClient.getContractEvents({
+        address: vault,
+        abi: vaultSkillAbi,
+        eventName: 'SkillDuelDraw',
+        fromBlock,
+        toBlock: 'latest',
+      }),
+    ]);
+
+    // react-doctor-disable-next-line react-doctor/js-index-maps
+    const matchResolved = resolved.find((l) => l.args.duelId === duelId);
+    if (
+      matchResolved?.args.winner &&
+      matchResolved.args.prize !== undefined &&
+      matchResolved.args.fee !== undefined
+    ) {
+      return {
+        draw: false,
+        winner: matchResolved.args.winner,
+        prize: matchResolved.args.prize,
+        fee: matchResolved.args.fee,
+      };
+    }
+
+    // react-doctor-disable-next-line react-doctor/js-index-maps
+    const matchDraw = draws.find((l) => l.args.duelId === duelId);
+    if (matchDraw) {
+      return { draw: true, winner: null, prize: 0n, fee: 0n };
+    }
+
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`SkillDuelResolved/Draw for duelId=${duelId} not seen within ${timeoutMs}ms`);
 }

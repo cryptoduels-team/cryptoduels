@@ -20,9 +20,12 @@ export function buildSkillDuelResult(
   playerAddress: `0x${string}`,
   tier: ReturnType<typeof getTierById>,
 ): DuelResult {
+  // Case-insensitive address compare: the worker lowercases addresses (e.g.
+  // chess:game_over.winner) while playerAddress is EIP-55 checksummed. A strict
+  // === inverted the result — the on-chain winner rendered "Perdiste".
   const outcome: DuelOutcome = result.isTie
     ? 'draw'
-    : result.winnerId === playerAddress
+    : result.winnerId.toLowerCase() === playerAddress.toLowerCase()
       ? 'win'
       : 'lose';
 

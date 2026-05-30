@@ -58,6 +58,16 @@ describe('buildSkillDuelResult — outcome mapping', () => {
     );
     expect(result.outcome).toBe('draw');
   });
+
+  it('BSR.10 — win with case-mismatched winnerId: worker sends lowercase, playerAddress is EIP-55 checksummed → outcome=win', () => {
+    // Regression for the chess result inversion: the worker emits chess:game_over.winner
+    // lowercased, while useAccount() returns the EIP-55 checksummed form. A strict ===
+    // made the on-chain WINNER render "Perdiste". Address comparison MUST be case-insensitive.
+    const checksummed = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8' as const;
+    const lowercased = '0x70997970c51812dc3a010c7d01b50e0d17dc79c8' as const;
+    const result = buildSkillDuelResult(makeResult({ winnerId: lowercased }), checksummed, mockTier);
+    expect(result.outcome).toBe('win');
+  });
 });
 
 describe('buildSkillDuelResult — display mapping (playerResult/opponentResult)', () => {

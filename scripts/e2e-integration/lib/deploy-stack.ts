@@ -199,6 +199,25 @@ export async function deployStack(): Promise<DeployedAddresses> {
   await publicClient.waitForTransactionReceipt({ hash: setTierHash });
   console.log('[deploy] tier 1 set: 1 USDC entry, 5% fee, active');
 
+  // Register skill game types so createDuel(gameType=chess/pong) does not revert.
+  // Without setSkillGameType(gameType, true), the vault reverts with NotSkillGame on
+  // resolveSkillDuel and ALSO misroutes VRF-less duels. The deployer holds
+  // DEFAULT_ADMIN_ROLE — the only role authorised to call setSkillGameType.
+  // CHESS_GAME_ID=3, PONG_GAME_ID=4 — must match apps/web/src/games/registry.ts.
+  for (const [label, gameType] of [
+    ['chess', 3],
+    ['pong', 4],
+  ] as const) {
+    const skillHash = await walletClient.writeContract({
+      address: vaultAddr,
+      abi: vault.abi,
+      functionName: 'setSkillGameType',
+      args: [gameType, true],
+    });
+    await publicClient.waitForTransactionReceipt({ hash: skillHash });
+    console.log(`[deploy] setSkillGameType(${gameType}, true) — ${label} registered as skill game`);
+  }
+
   return {
     vault: vaultAddr,
     usdc,

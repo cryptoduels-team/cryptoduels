@@ -113,7 +113,9 @@ export function ChessGame({
     },
     onGameOver: (result, reason) => actions.endGameFromServer(result, reason),
     onDrawOffered: (by) => {
-      if (by !== playerAddress) {
+      // Case-insensitive: `by` arrives lowercased from the worker; playerAddress
+      // is EIP-55 checksummed.
+      if (by.toLowerCase() !== playerAddress.toLowerCase()) {
         dispatch({ type: 'OPPONENT_OFFERED_DRAW' });
       }
     },

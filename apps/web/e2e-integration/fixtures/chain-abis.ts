@@ -161,3 +161,66 @@ export const mockVrfAbi = [
     type: 'function',
   },
 ] as const;
+
+/**
+ * ABI fragments for skill-game resolution events and the resolveSkillDuel function.
+ *
+ * Event field order MUST match the contract source exactly:
+ *   event SkillDuelResolved(uint256 indexed duelId, address indexed winner,
+ *                           bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee)
+ *   event SkillDuelDraw(uint256 indexed duelId, bytes32 replayHash, uint8 gameType)
+ *
+ * Validated against contracts/contracts/CryptoDuelsVault.sol.
+ */
+export const vaultSkillAbi = [
+  {
+    inputs: [
+      { name: 'duelId', type: 'uint256' },
+      { name: 'winner', type: 'uint8' },
+      { name: 'replayHash', type: 'bytes32' },
+    ],
+    name: 'resolveSkillDuel',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { name: 'duelId', type: 'uint256' },
+      { name: 'replayHash', type: 'bytes32' },
+    ],
+    name: 'resolveSkillDuelDraw',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    // CryptoDuelsVault.sol:
+    //   event SkillDuelResolved(uint256 indexed duelId, address indexed winner,
+    //                           bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee)
+    // NOTE: replayHash, NOT seed. Skill games have no VRF seed.
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: true, name: 'winner', type: 'address' },
+      { indexed: false, name: 'replayHash', type: 'bytes32' },
+      { indexed: false, name: 'gameType', type: 'uint8' },
+      { indexed: false, name: 'prize', type: 'uint256' },
+      { indexed: false, name: 'fee', type: 'uint256' },
+    ],
+    name: 'SkillDuelResolved',
+    type: 'event',
+  },
+  {
+    // CryptoDuelsVault.sol:
+    //   event SkillDuelDraw(uint256 indexed duelId, bytes32 replayHash, uint8 gameType)
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: false, name: 'replayHash', type: 'bytes32' },
+      { indexed: false, name: 'gameType', type: 'uint8' },
+    ],
+    name: 'SkillDuelDraw',
+    type: 'event',
+  },
+] as const;
