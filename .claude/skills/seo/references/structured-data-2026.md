@@ -58,23 +58,27 @@ Google deprecó varios tipos de rich results. **No generan penalización** dejar
 
 Tooling de soporte (Search Console, Rich Results Test) para FAQPage será retirado en **junio 2026**.
 
-### March 2026 core update — schema impact
+### What's documented about schema and AI (Google, mayo 2026)
 
-Google's March 2026 core update **increased** the influence of schema markup, but shifted it. Schema now influences:
+Google's official guide "Optimizing for generative AI search" (developers.google.com/search/docs/fundamentals/ai-optimization-guide) clarifies:
 
-1. **Traditional rich result eligibility** (unchanged)
-2. **AI Mode source selection** (new — schema helps Gemini pick credible sources)
-3. **Knowledge Graph entity relationships** (strengthened)
+1. **Traditional rich result eligibility** — unchanged, schema still required
+2. **AI features** — schema explicitly NOT required; "Structured data isn't required for generative AI search"
+3. **Entity disambiguation** — `sameAs` and deep schema improve how Google resolves your entity, which can support AI source selection indirectly
 
-**Key takeaway**: Sites with shallow schema (just `Organization` with `name` + `url`) get less benefit than sites with deep entity disambiguation.
+**Key takeaway**: Deep entity disambiguation (`Organization` with `sameAs`, `@id` cross-references) has the best documented value. "Schema directly increases AI citations" is not confirmed by Google.
 
-### Confirmed AI uses (Google + Microsoft, March 2025 still active)
+> Note: Any claim that a specific core update "increased schema influence" in 2026 has no verifiable source on developers.google.com/search/updates (page last updated Dec 2025). Treat such claims as unverified.
 
-Both Google and Microsoft publicly stated in March 2025 that they use schema markup in their generative AI features. Microsoft's Fabrice Canel: *"Schema markup helps Microsoft's LLMs understand content."*
+### Schema and AI (verified sources only)
 
-ChatGPT confirmed using product schema for shopping responses.
+Google's official statement (mayo 2026, developers.google.com/search/docs/fundamentals/ai-optimization-guide): *"Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add."*
 
-Esto significa: schema puede influir en la selección de fuentes en AI Mode, pero **no es prerequisito para citación AI** — la guía oficial de Google (mayo 2026) confirma explícitamente que "structured data isn't required for generative AI search". El valor real está en rich results tradicionales y entity disambiguation.
+Microsoft Fabrice Canel stated in 2025 that schema helps their LLMs understand content — this is a public statement from a Microsoft Bing engineer, not an official policy doc. Treat as supportive context, not a guarantee.
+
+The "ChatGPT confirmed product schema for shopping" claim circulates in SEO blogs but has no verifiable URL from OpenAI. **Do not treat as confirmed.**
+
+El valor documentado de schema sigue siendo: rich results tradicionales y entity disambiguation (resolución inequívoca de la entidad CryptoDuels para Knowledge Graph y AI models).
 
 ## Active rich result types (2026)
 
@@ -88,10 +92,10 @@ Esto significa: schema puede influir en la selección de fuentes en AI Mode, per
 | `Product` | Physical/digital products | Not directly applicable |
 | `BreadcrumbList` | Navigation breadcrumbs | Recommended (game pages) |
 | `FAQPage` | FAQ content | Implement, no rich snippet expected (gov/health restriction) |
-| `HowTo` | Step-by-step guides | Optional (deposit/withdraw guides) |
+| `HowTo` | Step-by-step guides | ~~Removed Sep 2023 — no longer shown in Google Search~~ (source: developers.google.com/search/updates) |
 | `Article` | News/blog content | If blog launches |
 | `LocalBusiness` | Physical locations | Not applicable |
-| `VideoGame` | Video game | Recommended (per-game pages) |
+| `VideoGame` | Video game | Recommended (per-game pages) — **must co-type with `SoftwareApplication`** for rich result eligibility; VideoGame-only is blocked (source: developers.google.com/search/docs/appearance/structured-data/software-app) |
 | `Event` | Events | If tournaments launch |
 | `Person` | People | If team page surfaces |
 
@@ -212,7 +216,10 @@ function WebApplicationJsonLd() {
 function VideoGameJsonLd({ game }: { game: GameInfo }) {
   const data = {
     '@context': 'https://schema.org',
-    '@type': 'VideoGame',
+    // VideoGame-only does NOT generate rich results. Co-type with SoftwareApplication.
+    // Source: developers.google.com/search/docs/appearance/structured-data/software-app
+    '@type': ['VideoGame', 'SoftwareApplication'],
+    applicationCategory: 'GameApplication',
     name: game.title, // "Cara o cruz"
     alternateName: game.englishName, // "Coin flip"
     description: game.description,

@@ -4,8 +4,8 @@ description: SEO optimization for CryptoDuels — Next.js 16 App Router metadata
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.2"
-  updated: "2026-05-22"
+  version: "2.3"
+  updated: "2026-05-30"
   stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14"
 scope: frontend
 auto_invoke:
@@ -16,7 +16,7 @@ auto_invoke:
 
 SEO for a Web3 P2P gaming platform on Ronin. Focus on **public pages** (landing, games info, FAQ, legal) — app screens behind wallet auth are NOT indexable.
 
-> **2026 reality check**: AI Overviews appear in ~48% of tracked queries (BrightEdge, Feb 2026) and reduce organic CTR 18-25% on informational queries (Pew Research, 2025-2026). Traditional SEO still matters, but **citation in AI Overviews is the new "rank #1"**. See [references/ai-search-2026.md](references/ai-search-2026.md).
+> **2026 reality check**: Google's official guide "Optimizing for generative AI search" (mayo 2026) confirms that foundational SEO — indexability, crawlability, snippet eligibility — is a prerequisite for AI features. Schema markup helps with rich result eligibility and entity disambiguation but is explicitly **not required for generative AI search**. `llms.txt` is also explicitly not required. See [references/ai-search-2026.md](references/ai-search-2026.md).
 
 ## Scope: what to optimize vs what to skip
 
@@ -215,15 +215,15 @@ function JsonLd<T>({ data }: { data: T }) {
 |------|--------|-------|
 | Root layout | `Organization` (with `sameAs` + `knowsAbout`) | Required day 1 |
 | Landing | `WebApplication` (applicationCategory: `GameApplication`) | Required |
-| Per-game | `VideoGame` + `BreadcrumbList` | Required when games pages launch |
+| Per-game | `VideoGame` + `SoftwareApplication` (co-type) + `BreadcrumbList` | Required when games pages launch — VideoGame-only does not generate rich results |
 | FAQ | `FAQPage` | For AI citation only — see warning below |
 | All public | `WebSite` (with `SearchAction` if search exists) | Recommended |
 
 ### FAQPage warning — definitivamente eliminado (mayo 2026)
 
-**FAQPage rich results fueron eliminados de Google Search el 7 mayo 2026** (fuente: [Google Search Central](https://developers.google.com/search/blog/2025/11/update-on-our-efforts)). Google retirará también el reporte en Search Console y el soporte en el Rich Results Test en junio 2026.
+**FAQPage rich results fueron eliminados de Google Search el 7 mayo 2026** (fuente: [developers.google.com/search/docs/appearance/structured-data/faqpage](https://developers.google.com/search/docs/appearance/structured-data/faqpage)). Reporte en Search Console y soporte en Rich Results Test serán retirados en junio 2026; Search Console API en agosto 2026.
 
-El schema sigue siendo útil exclusivamente como señal de citación para AI Overviews y ChatGPT — los modelos lo extraen para componer respuestas directas. **Implementar para AI extraction**, nunca para rich snippets. No esperar ningún resultado visual en SERPs.
+El schema sigue siendo útil para extracción por modelos AI (Gemini AI Mode, ChatGPT, Perplexity). **Implementar para AI extraction**, nunca para rich snippets. No esperar ningún resultado visual en SERPs.
 
 ### Validation
 
@@ -372,11 +372,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 The detailed playbook lives in [references/ai-search-2026.md](references/ai-search-2026.md). Core rules for CryptoDuels:
 
-1. **Schema markup is now a citation signal** — Google AI Mode and ChatGPT both confirmed using schema.org to verify entities and pick sources
-2. **AI Overviews ≠ death of SEO** — e-commerce queries trigger AI Overviews only ~4% of time (down from 29%); transactional intent still goes through traditional SERP
+1. **Schema markup ayuda pero no es prerequisito** — Google (mayo 2026): "Structured data isn't required for generative AI search." Implementar por rich results y entity disambiguation, no como garantía de citación AI.
+2. **Contenido indexable y con snippet-eligibility es el requisito real** — la guía oficial de Google confirma que las AI features requieren exactamente lo mismo que el SEO tradicional
 3. **GEO/AEO complement SEO, don't replace it** — well-structured content with clear definitions wins citations
 4. **Direct, quotable sentences win**: "CryptoDuels es una plataforma de duelos P2P con USDC en Ronin" beats marketing fluff
-5. **llms.txt is forward-looking but not yet read by major LLMs** — implement if low cost, don't expect traffic
+5. **llms.txt not needed** — Google mayo 2026: "not needed; no special treatment given." Implement if low cost, don't expect traffic.
 
 ---
 
@@ -437,10 +437,11 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 | Web3 providers on landing page | Kills LCP/INP, adds unnecessary JS | Load only in `(app)/` layout |
 | Static `sitemap.xml` file | Goes stale, manual maintenance | Use `sitemap.ts` (auto-generated) |
 | Eliminar FAQPage schema porque no hay rich snippets | Los modelos AI lo extraen para citación — sigue teniendo valor | Mantener el schema; descartar la expectativa de rich snippet |
-| Expecting FAQPage rich snippet | Eliminado definitivamente el 7 mayo 2026 (Google Search Central) | Implementar solo para AI extraction — nunca para rich snippets |
+| Expecting FAQPage rich snippet | Eliminado el 7 mayo 2026 (Google Search Central oficial) | Implementar solo para AI extraction — nunca para rich snippets |
+| VideoGame-only schema en juegos | Google no genera rich results con VideoGame solo | Co-tipar con `SoftwareApplication` — ver structured-data-2026.md |
 | Believing "LCP threshold dropped to 2.0s" | Clickbait myth — Google has not changed it | Verify via web.dev / Google Search Central |
 | Skipping `sameAs` in Organization | Misses AI citation opportunity in 2026 | Link to social + Wikidata/Crunchbase when available |
-| "Schema is required for AI citation" | Google's official May 2026 guide: "not required for generative AI search" | Implementar por rich results y entity disambiguation — no como garantía AI |
+| "Schema is required for AI citation" | Google mayo 2026: "Structured data isn't required for generative AI search" (fuente directa) | Implementar por rich results y entity disambiguation — no como garantía AI |
 
 ---
 

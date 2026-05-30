@@ -313,7 +313,7 @@ Regla: un campo = una pregunta = un dato. Si no es critico, fuera.
 | "Cuanto cuesta?" | "Hay comisiones?" → Solo una fee % del prize pool |
 | "Necesito ETH para gas?" | "Como pago el gas?" → RON (no ETH), o gas sponsored si aplica |
 
-**FAQPage schema (cambio 2026-05-07):** Google elimino los FAQ rich results del SERP tradicional. El schema `FAQPage` sigue siendo valido — Google lo usa para AI Overviews (3.2x mas citas en AI Overview si esta marcado). **Accion**: mantener el markup si el contenido es correcto; reescribir respuestas thin/keyword-stuffed como respuestas directas y standalone. Exportar datos historicos de Search Console antes de junio 2026 (cuando se elimina el report). Cross-ref: skill `seo` para detalles de structured data.
+**FAQPage schema (cambio 2026-05-07):** Google elimino los FAQ rich results del SERP. El schema `FAQPage` sigue siendo inofensivo si ya existe, pero Google no documenta beneficio para AI Overviews. **Accion**: no añadir markup nuevo; exportar datos historicos de Search Console antes de agosto 2026 (cuando desaparece el API). Cross-ref: skill `seo` para detalles de structured data.
 
 ## Hero Video — pattern 2026
 
@@ -389,7 +389,7 @@ MAL: Menu de navegacion completo en la landing page
 BIEN: Nav minima (logo + CTA) o sin nav — datos Unbounce: nav completa = -10-15% conversion
 
 MAL: Focus outline: none en CSS (limpieza visual)
-BIEN: :focus-visible + outline visible, scroll-padding-top en html para evitar que sticky nav tape el foco (WCAG 2.2 SC 2.4.11)
+BIEN: :focus-visible + outline visible, scroll-padding-top en html para evitar que sticky nav tape el foco (WCAG 2.2 SC 2.4.11 Focus Not Obscured)
 ```
 
 ## Conversion Benchmarks (referencia 2026)
@@ -418,7 +418,7 @@ CryptoDuels es **gaming + entertainment** — apuntar al benchmark de 12.3% medi
 | `frontend-web3` | Tanto widget, Wagmi v2, aprobacion USDC | Seccion "Como funciona" |
 | `sileo-toast-notifications` | Feedback al conectar wallet o errores | Interacciones CTA |
 | `qa-visual` | A11y check con WCAG 2.2 (target size 24x24, focus appearance) | QA pre-deploy |
-| `accessibility` | SC 2.4.11 Focus Appearance, combobox gotchas, scroll-padding-top para sticky nav | WCAG 2.2 compliance |
+| `accessibility` | SC 2.4.11 Focus Not Obscured (Minimum), combobox gotchas, scroll-padding-top para sticky nav | WCAG 2.2 compliance |
 | `seo` | JSON-LD structured data, AI Overviews / SGE optimization, FAQPage schema, Next.js metadata API | Visibilidad en AI search (ChatGPT, Perplexity, Google AI Overviews) |
 
 ## Stack pinning
@@ -432,4 +432,4 @@ CryptoDuels es **gaming + entertainment** — apuntar al benchmark de 12.3% medi
 - **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Solo se usa in-app, NUNCA en landing. No hay breaking changes en el API React.
 - shadcn/ui customizado con Radix primitives
 
-> Verificado: 2026-05-22 — Fuentes: digitalapplied (2,000 paginas testeadas Q4 2025-Q1 2026), DappRadar Q1 2026 (account abstraction +28% MAU), OpenAI Sora shutdown 2026-04-26, Veo 3.1 release, Unbounce Conversion Benchmark 2026 (events & entertainment 12.3%), ChainVibe (wallet connect = weak primary CTA), Google Search Central (FAQPage deprecation 2026-05-07), GSAP changelog 3.15.0, Motion changelog v12 (framer-motion rebrand), Superfiles/SaaSFrame (bento grid 2026), WCAG Patterns / TestParty (SC 2.4.11), involve.me / LandingPageFlow / OptiMonk (CTA psychology +104% trial framing, form-length +120% lift), Next.js docs 16.2 (ImageResponse 2-20x, Link transitionTypes stable), WebP 25-35% compression (ConvertCart 2026), 0.1s = +8-10% conv (OptiMonk / LandingPageFlow 2026).
+> Verificado: 2026-05-30 — Fuentes: digitalapplied (2,000 paginas testeadas Q4 2025-Q1 2026), DappRadar Q1 2026 (account abstraction +28% MAU), OpenAI Sora shutdown 2026-04-26, Veo 3.1 release, Unbounce Conversion Benchmark 2026 (events & entertainment 12.3%), ChainVibe (wallet connect = weak primary CTA), Google Search Central (FAQPage deprecation completa 2026-05-07; API hasta ago 2026; sin beneficio documentado para AI Overviews), web.dev (CWV: LCP<2.5s, CLS<0.1, INP<200ms al dia), GSAP changelog 3.15.0, Motion changelog v12 (framer-motion rebrand), Superfiles/SaaSFrame (bento grid 2026), W3C WCAG 2.2 (SC 2.4.11 = Focus Not Obscured Minimum; SC 2.4.13 = Focus Appearance — nombres corregidos), involve.me / LandingPageFlow / OptiMonk (CTA psychology +104% trial framing, form-length +120% lift), Next.js docs 16.2 (ImageResponse 2-20x, Link transitionTypes stable), WebP 25-35% compression (ConvertCart 2026), 0.1s = +8-10% conv (OptiMonk / LandingPageFlow 2026).

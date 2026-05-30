@@ -1,40 +1,45 @@
 # AI search era 2026 — playbook for CryptoDuels
 
-> Verified May 2026 (actualizado 2026-05-22). Sources: Google Search Central (incl. guía oficial "Optimizing for generative AI search", mayo 2026), BrightEdge, Pew Research, Anthropic, llmstxt.org, Stackmatix, Seer Interactive, Ahrefs.
+> Verified May 2026 (actualizado 2026-05-30). Official sources: Google Search Central (incl. guía "Optimizing for generative AI search", mayo 2026), web.dev, schema.org. Third-party data noted with ⚠️ — includes SEO vendors (BrightEdge, Amsive, Seer Interactive, Authoritas) who sell AI-visibility services; treat their numbers as directionally useful but unaudited.
 
 The shift from "10 blue links" to AI-summarized search is real and measurable. This document covers what changed, what works, and what to ignore as clickbait.
 
 ## State of AI search (Q2 2026)
 
+> ⚠️ The table below uses third-party vendor data (BrightEdge, Amsive Digital, Seer Interactive, Authoritas, Stackmatix). None of these figures are published by Google. They are directionally useful but should not be cited as authoritative.
+
 | Metric | 2025 | 2026 | Source |
 |--------|------|------|--------|
-| AI Overviews appearance rate (all queries) | 31% | 48% | BrightEdge (by category) |
-| AI Overviews — U.S. blended all queries | — | **25.8%** (enero 2026) | Stackmatix |
-| AI Overviews on healthcare queries | ~40% | 88% | BrightEdge |
-| AI Overviews on B2B tech queries | 36% | 82% | BrightEdge |
-| AI Overviews on e-commerce queries | 29% | **4%** | BrightEdge |
-| Organic CTR drop on informational queries | -18% | -25% (avg) | Pew Research |
-| CTR drop — rigorous study (68k queries) | — | **-46.7%** relativo | Amsive Digital |
-| Position 1 CTR con AI Overview presente | 31.7% → 23.4% | Sustained | varios |
-| CTR recovery (AIO-present) | — | 1.3% dic-25 → 2.4% feb-26 | Seer Interactive |
-| Zero-click searches U.S. | — | **58.5%** | Pew Research 2026 |
-| Pages cited in AI Overviews que rotan en 90 días | n/a | ~70% | Authoritas |
-| **Ventaja de ser citado en AIO** | — | **+35% organic clicks, +91% paid clicks** | Seer Interactive |
-| Dominios en top-10 orgánico que obtienen citas AIO | — | **92.36%** | Amsive Digital |
+| AI Overviews appearance rate (all queries) | 31% | 48% | ⚠️ BrightEdge (vendor, category-specific) |
+| AI Overviews — U.S. blended all queries | — | **25.8%** (enero 2026) | ⚠️ Stackmatix (vendor) |
+| AI Overviews on healthcare queries | ~40% | 88% | ⚠️ BrightEdge |
+| AI Overviews on B2B tech queries | 36% | 82% | ⚠️ BrightEdge |
+| AI Overviews on e-commerce queries | 29% | **4%** | ⚠️ BrightEdge |
+| Organic CTR drop on informational queries | -18% | -25% (avg) | ⚠️ Pew Research (independent, methodology not audited) |
+| CTR drop — rigorous study (68k queries) | — | **-46.7%** relativo | ⚠️ Amsive Digital (agency) |
+| Position 1 CTR con AI Overview presente | 31.7% → 23.4% | Sustained | ⚠️ varios estudios de agencia |
+| CTR recovery (AIO-present) | — | 1.3% dic-25 → 2.4% feb-26 | ⚠️ Seer Interactive (agency) |
+| Zero-click searches U.S. | — | **58.5%** | ⚠️ Pew Research 2026 |
+| Pages cited in AI Overviews que rotan en 90 días | n/a | ~70% | ⚠️ Authoritas (vendor) |
+| **Ventaja de ser citado en AIO** | — | **+35% organic clicks, +91% paid clicks** | ⚠️ Seer Interactive (agency — no verificado por Google) |
+| Dominios en top-10 orgánico que obtienen citas AIO | — | **92.36%** | ⚠️ Amsive Digital (agency) |
 
-**Implication for CryptoDuels**: El landing page apunta a queries transaccionales/branded ("CryptoDuels", "duelos USDC Ronin", "juegos blockchain Ronin"). Estas son más cercanas a e-commerce (4% AIO) que a informacionales. El riesgo de CTR por AI Overviews es bajo para CryptoDuels. **El dato más accionable**: si CryptoDuels aparece citado en un AIO, obtiene un 35% más de clicks orgánicos — priorizar convertirse en la fuente citada.
+**Implication for CryptoDuels**: El landing page apunta a queries transaccionales/branded ("CryptoDuels", "duelos USDC Ronin", "juegos blockchain Ronin"). Son más cercanas a e-commerce (bajo riesgo de AI Overview según BrightEdge) que a informacionales. Google no publica datos de este tipo; usar para orientación, no para decisiones de arquitectura.
 
-## Why schema markup is now non-negotiable
+## What's actually documented about schema and AI
 
-Both Google (Gemini AI Mode) and Microsoft (Bing/Copilot) confirmed in March 2025 that they use schema.org markup to:
+**Google (mayo 2026, fuente directa)**: "Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add." — [developers.google.com/search/docs/fundamentals/ai-optimization-guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)
 
-1. **Verify entity claims** during answer synthesis
-2. **Establish entity relationships** (Organization ↔ Product ↔ Person)
-3. **Assess source credibility** for citation selection
+Schema sigue siendo valioso para:
+1. **Rich result eligibility** (unchanged — Google's core documented use)
+2. **Entity disambiguation** — `@id` + `sameAs` ayuda a Google a resolver inequívocamente qué es CryptoDuels
+3. **Knowledge Graph relationships** — inferido del comportamiento, no declarado explícitamente
 
-ChatGPT followed in 2025 confirming product schema is used to populate ChatGPT shopping responses.
+Microsoft Bing: Fabrice Canel (Bing engineer) ha declarado públicamente que schema ayuda a los LLMs de Microsoft a entender el contenido. Es una declaración de un empleado, no una política documentada oficial.
 
-**Concrete impact**: Sites with comprehensive schema (Organization with `sameAs`, WebApplication, Product/VideoGame, FAQPage) report higher citation rates in AI-generated responses. Conversely, sites with no schema or generic schema rarely surface in AI Overviews even when traditionally well-ranked.
+"ChatGPT confirmed product schema for shopping" — circula en blogs SEO sin URL oficial de OpenAI. **No tratar como confirmado.**
+
+**Bottom line**: Schema es best practice por rich results y entity disambiguation. No es una palanca documentada para aumentar citas en AI Overviews.
 
 ## Generative Engine Optimization (GEO) — what actually works
 
@@ -211,7 +216,7 @@ Google publicó una guía dedicada en `developers.google.com/search/docs/fundame
 
 E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness) no es un ranking factor directo — es el framework de evaluación de calidad que usan los quality raters de Google para entrenar al algoritmo. Tras el core update de marzo 2026, Google reforzó su peso.
 
-**Dato clave (marzo 2026)**: Sitios con datos originales ganaron +22% de visibilidad. Contenido "AI-paraphrased" (sin fuentes ni datos propios) perdió 71% del tráfico.
+**Dato documentado por Google**: La guía oficial confirma que "first-hand perspectives" y contenido único original tienen más peso que contenido genérico parafraseado. Las cifras específicas "+22% visibilidad" y "-71% tráfico" no tienen fuente verificable en Google Search Central — no citar como hechos.
 
 ### Trust signals técnicos relevantes para CryptoDuels
 
@@ -244,7 +249,7 @@ CryptoDuels maneja USDC (dinero real). Google clasifica estos sites como YMYL-ad
 | "llms.txt is now critical for ranking" | False. AI crawlers don't read it yet. Forward-compatible only |
 | "Schema markup directly increases ranking" | False. Schema improves eligibility for rich results and AI citation, not ranking position |
 | "Just add FAQPage schema for instant rich snippets" | False. Restricted to gov/health since 2023 |
-| "AI is replacing Google search by 2026" | Overstated. Gartner projects 25% traffic shift to AI by end-2026 — still 75% on search |
+| "AI is replacing Google search by 2026" | Overstated. Gartner (analyst firm) projects ~25% shift — not a Google source, treat as directional |
 | "E-E-A-T is a direct ranking factor" | Misleading. E-E-A-T is a quality framework Google's algorithms approximate, not a single signal |
 
 **Senior filter**: When you read an SEO claim that sounds dramatic, verify on:

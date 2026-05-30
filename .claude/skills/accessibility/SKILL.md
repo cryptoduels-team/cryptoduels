@@ -6,9 +6,9 @@ metadata:
   author: web-quality-skills (adapted for CryptoDuels)
   version: "2.2"
   stack: Next.js 16.2, React 19, Tailwind v4, shadcn/ui, Framer Motion 12
-  updated: "2026-05-15"
+  updated: "2026-05-30"
   wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (Oct 2025); Dec 2024 rev → ISO/IEC 40500:2026 en proceso (late 2026)"
-  wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
+  wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030); conformance model still in development, no tier names in current WD"
   aria_watch: "WAI-ARIA 1.3 First Public Working Draft (2024-01, evolving)"
 scope: frontend
 auto_invoke:
@@ -51,9 +51,9 @@ incluso si la app técnicamente es accesible.
 
 ### WCAG 3.0 — horizonte 2028-2030
 
-El Working Draft de marzo 2026 renombró "outcomes" → "requirements" (174 ítems). El modelo
-de conformidad cambia a Bronze/Silver/Gold (Bronze ≈ WCAG 2.2 AA). **No adoptable aún** —
-ningún regulador lo exige. Todo lo que se haga en WCAG 2.2 AA rollforward automáticamente a Bronze.
+El Working Draft de marzo 2026 renombró "outcomes" → "requirements" (estructura más granular
+que WCAG 2). Modelo de conformidad aún en desarrollo — sin tier names definidos en el WD actual.
+**No adoptable aún** — ningún regulador lo exige. Todo el trabajo en WCAG 2.2 AA sigue siendo válido.
 
 ---
 
