@@ -24,7 +24,7 @@ import {
   type PendingGameStart,
   type PendingPongGameStart,
   type PongOpponentDisconnect,
-} from '@/ws/state/game-reducer';
+} from '@/ws/state/game-state';
 import { tracedGameReducer } from '@/ws/state/traced-reducer';
 
 /** Subscriber callback for raw server messages. */
@@ -33,9 +33,9 @@ export type WsMessageListener = (msg: ServerMessage) => void;
 // Re-exports below kept narrow to the types ACTUALLY consumed externally
 // (verified via grep on `apps/web/src`). Internal types (`Action`,
 // `gameReducer`, `INITIAL_GAME_STATE`, `ERROR_DESCRIPTIONS`, `GameState`,
-// `ForceCancelledDuel`, `PendingGameStart`) live in `@/ws/state/game-reducer`
+// `ForceCancelledDuel`, `PendingGameStart`) live in `@/ws/state/game-state`
 // — tests and internal modules import them from there directly.
-export type { DuelResolvedPayload, MatchPhase } from '@/ws/state/game-reducer';
+export type { DuelResolvedPayload, MatchPhase } from '@/ws/state/game-state';
 
 interface WsContextValue {
   /** Current connection state */

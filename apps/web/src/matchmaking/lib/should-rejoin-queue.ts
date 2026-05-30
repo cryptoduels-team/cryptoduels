@@ -31,7 +31,7 @@
  */
 
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
-import type { MatchPhase } from '@/ws/state/game-reducer';
+import type { MatchPhase } from '@/ws/state/game-state';
 
 export interface ShouldRejoinQueueInput {
   readonly prevState: WsConnectionState;

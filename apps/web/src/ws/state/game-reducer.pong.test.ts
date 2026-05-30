@@ -11,7 +11,8 @@
 
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { gameReducer, INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-reducer';
+import { INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-state';
+import { gameReducer } from '@/ws/state/game-reducer';
 
 function wsMsg(payload: ServerMessage) {
   return { type: 'WS_MESSAGE', payload } as const;

@@ -54,7 +54,7 @@ vi.mock('@/ws/lib/ws-log', () => {
 // eslint-disable-next-line import/order
 import { WebSocketProvider, useWsContext } from './WebSocketProvider';
 // eslint-disable-next-line import/order
-import { ERROR_DESCRIPTIONS } from './state/game-reducer';
+import { ERROR_DESCRIPTIONS } from './state/game-state';
 // eslint-disable-next-line import/order
 import { toast } from '@/shared/lib/toast';
 // eslint-disable-next-line import/order

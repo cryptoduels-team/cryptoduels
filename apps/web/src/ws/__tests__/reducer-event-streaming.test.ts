@@ -10,12 +10,8 @@
 import { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { describe, expect, it } from 'vitest';
-import {
-  type Action,
-  type GameState,
-  gameReducer,
-  INITIAL_GAME_STATE,
-} from '@/ws/state/game-reducer';
+import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
+import { gameReducer } from '@/ws/state/game-reducer';
 
 // ---------------------------------------------------------------------------
 // Helpers

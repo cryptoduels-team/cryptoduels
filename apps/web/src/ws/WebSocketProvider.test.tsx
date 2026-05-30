@@ -47,15 +47,11 @@ vi.mock('@/shared/lib/toast', () => ({
 // ── Imports (after mocks) ───────────────────────────────────────────────
 
 import { WebSocketProvider, useWsContext } from './WebSocketProvider';
-// Internal reducer types live in `state/game-reducer` — the provider
+// Internal reducer types live in `state/game-state` — the provider
 // re-exports only the small surface external consumers need
 // (`DuelResolvedPayload`, `MatchPhase`). Tests import from the source.
-import {
-  gameReducer,
-  INITIAL_GAME_STATE,
-  type GameState,
-  type MatchPhase,
-} from './state/game-reducer';
+import { type GameState, INITIAL_GAME_STATE, type MatchPhase } from './state/game-state';
+import { gameReducer } from './state/game-reducer';
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 
@@ -212,6 +208,7 @@ describe('WebSocketProvider exports', () => {
       botOfferExpiresInMs: null,
       pendingPongGameStart: null,
       pongOpponentDisconnect: null,
+      lastDuelId: null,
     });
   });
 });

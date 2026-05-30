@@ -26,7 +26,7 @@ import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
-import { ERROR_DESCRIPTIONS } from '@/ws/state/game-reducer';
+import { ERROR_DESCRIPTIONS } from '@/ws/state/game-state';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
 /** Max wait in 'matching' phase before error recovery (engram #1811). */
