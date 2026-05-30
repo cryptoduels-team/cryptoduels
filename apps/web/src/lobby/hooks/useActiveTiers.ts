@@ -3,6 +3,7 @@
 import { useReadContracts } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
+import { useErrorLogger } from '@/wallet/lib/error-logger';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
 
 /**
@@ -17,7 +18,7 @@ import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
  * requiring a page reload.
  */
 export function useActiveTiers(): {
-  inactiveTierIds: Set<number>;
+  inactiveTierIds: ReadonlySet<number>;
   isLoading: boolean;
   error: Error | null;
 } {
@@ -37,6 +38,10 @@ export function useActiveTiers(): {
       refetchInterval: 30_000,
     },
   });
+
+  // Fail-open is intentional, but a money-gating UI flying blind on a sustained
+  // RPC failure must leave a trace — surface the error once per identity change.
+  useErrorLogger(error as Error | null, '[useActiveTiers] tier active-flag read failed');
 
   // Cast: vaultAbi.tiers outputs [amount: bigint, feeBps: number, active: boolean]
   const resolved = data as readonly (readonly [bigint, number, boolean])[] | undefined;
