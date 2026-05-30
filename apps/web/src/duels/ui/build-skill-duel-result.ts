@@ -34,6 +34,10 @@ export function buildSkillDuelResult(
   const opponentDisplay =
     outcome === 'lose' ? result.winnerDisplay : result.loserDisplay;
 
+  // @security Display-only mapper: prizeAmount/feeAmount/entryAmount are formatted
+  // strings sourced from `tier` for the result UI — this is NOT a canonical funds
+  // path. On-chain amount/winner verification lives in useDuelOnChainResolver and
+  // the vault contract.
   return {
     outcome,
     playerResult: playerDisplay,
