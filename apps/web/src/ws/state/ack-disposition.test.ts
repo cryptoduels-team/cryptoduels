@@ -1,7 +1,7 @@
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { describe, expect, it } from 'vitest';
-import { type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 import { shouldDeferAck } from '@/ws/state/ack-disposition';
+import { type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 
 const DUEL = '43';
 const PRIOR = '42';
@@ -15,7 +15,12 @@ function gameStart(type: 'chess:game_start' | 'pong:game_start', duelId: string)
     return {
       type,
       correlationId: 'c1',
-      payload: { duelId, color: 'white', opponentAddress: '0x1111111111111111111111111111111111111111', timeMs: 600000 },
+      payload: {
+        duelId,
+        color: 'white',
+        opponentAddress: '0x1111111111111111111111111111111111111111',
+        timeMs: 600000,
+      },
     };
   }
   // Minimal pong:game_start — the classifier only reads `type` + `payload.duelId`.
@@ -77,5 +82,26 @@ describe('shouldDeferAck', () => {
       payload: { duelId: DUEL, p1: 1, p2: 0 },
     } as unknown as ServerMessage;
     expect(shouldDeferAck(prev, scoreUpdate, prev)).toBe(false);
+  });
+
+  it('AD.10 — malformed game_start (duelId missing) in pre-match is ABSORBED → ACK', () => {
+    // A game_start without a valid duelId can never be buffered against a real
+    // duel, so deferring it would retry forever. Absorb (ack) instead.
+    const prev = stateIn('idle', null);
+    const malformed = {
+      type: 'chess:game_start',
+      correlationId: 'c4',
+      payload: {
+        color: 'white',
+        opponentAddress: '0x1111111111111111111111111111111111111111',
+        timeMs: 600000,
+      },
+    } as unknown as ServerMessage;
+    expect(shouldDeferAck(prev, malformed, prev)).toBe(false);
+  });
+
+  it('AD.11 — malformed game_start (empty duelId) in pre-match is ABSORBED → ACK', () => {
+    const prev = stateIn('searching', null);
+    expect(shouldDeferAck(prev, gameStart('pong:game_start', ''), prev)).toBe(false);
   });
 });
