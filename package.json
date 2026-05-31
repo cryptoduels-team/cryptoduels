@@ -41,7 +41,10 @@
       "follow-redirects": "^1.16.0",
       "postcss": "^8.5.13",
       "uuid": "^14.0.0",
-      "fast-uri": ">=3.1.1"
+      "fast-uri": ">=3.1.1",
+      "tmp": ">=0.2.7",
+      "ws": ">=8.20.1",
+      "qs": ">=6.15.2"
     },
     "packageExtensions": {
       "@sentry/cli": {
