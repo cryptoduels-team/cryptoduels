@@ -357,7 +357,7 @@ describe('useWebSocket', () => {
     expect(flushedMessages).toHaveLength(2);
   });
 
-  it('auto-ACK: sends ack for messages with correlationId', async () => {
+  it('does NOT auto-ack — acking is the consumer responsibility (ack-disposition)', async () => {
     setWalletConnected(true);
     const onMessage = vi.fn();
     renderWsHook({ onMessage });
@@ -385,8 +385,10 @@ describe('useWebSocket', () => {
       });
     });
 
-    // Should have sent an ack
-    expect(ws.send).toHaveBeenCalledWith(
+    // The hook forwards the message but must NOT ack: only the consumer
+    // (WebSocketProvider) knows whether the reducer applied/absorbed (ack) or
+    // deferred (let the DeliveryManager retry) the message. See ack-disposition.ts.
+    expect(ws.send).not.toHaveBeenCalledWith(
       JSON.stringify({ type: 'ack', correlationId: 'test-correlation-123' }),
     );
     expect(onMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'duel:created' }));

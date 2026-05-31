@@ -251,13 +251,11 @@ export function useWebSocket({
         return;
       }
 
-      // Auto-ACK: if message has a correlationId, send ack back immediately
-      // so the server's DeliveryManager stops retrying.
-      const cid = (serverMsg as Record<string, unknown>).correlationId;
-      if (typeof cid === 'string' && cid.length > 0) {
-        ws.send(JSON.stringify({ type: 'ack', correlationId: cid }));
-      }
-
+      // Acking is the CONSUMER's responsibility: only the reducer knows whether
+      // a critical message was applied/absorbed (ack) or deferred (let the
+      // DeliveryManager retry). The previous unconditional on-receipt auto-ack
+      // neutralised the retry for deferred messages (a too-early game_start was
+      // acked then dropped → lost → frozen game). See ws/state/ack-disposition.ts.
       onMessage?.(serverMsg);
     };
 

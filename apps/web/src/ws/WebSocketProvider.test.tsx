@@ -176,6 +176,85 @@ describe('WebSocketProvider', () => {
     expect(result.current.queuePosition).toBeNull();
     expect(result.current.activeDuelId).toBeNull();
   });
+
+  // ── 8. ack disposition — defer too-early game_start, ack everything else ──
+  it('8a — acks an applied message so the DeliveryManager stops retrying', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    mockSend.mockClear();
+
+    act(() => {
+      capturedOnMessage?.({
+        type: 'queue:joined',
+        correlationId: 'cid-applied',
+        payload: { tier: 1, position: 1, gameType: 0 },
+      });
+    });
+
+    expect(mockSend).toHaveBeenCalledWith({ type: 'ack', correlationId: 'cid-applied' });
+  });
+
+  it('8b — does NOT ack a chess:game_start arriving before matched (deferred → retry)', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    mockSend.mockClear();
+
+    // Client is idle (never matched): the too-early game_start must be retried
+    // by the worker, so the client must NOT ack it.
+    act(() => {
+      capturedOnMessage?.({
+        type: 'chess:game_start',
+        correlationId: 'cid-deferred',
+        payload: {
+          duelId: '43',
+          color: 'white',
+          opponentAddress: '0x1111111111111111111111111111111111111111',
+          timeMs: 600000,
+        },
+      });
+    });
+
+    expect(mockSend).not.toHaveBeenCalledWith({ type: 'ack', correlationId: 'cid-deferred' });
+  });
+
+  it('8c — acks a chess:game_start once the client is matched for that duel', () => {
+    const { result } = renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+
+    act(() => {
+      capturedOnMessage?.({
+        type: 'queue:joined',
+        correlationId: 'q',
+        payload: { tier: 1, position: 1, gameType: 3 },
+      });
+    });
+    act(() => {
+      capturedOnMessage?.({
+        type: 'match:found',
+        correlationId: 'mf',
+        payload: {
+          duelId: '43',
+          opponent: '0x2222222222222222222222222222222222222222',
+          gameType: 3,
+          entryAmount: '1000000',
+        },
+      });
+    });
+    expect(result.current.matchPhase).toBe('matched');
+
+    mockSend.mockClear();
+    act(() => {
+      capturedOnMessage?.({
+        type: 'chess:game_start',
+        correlationId: 'cid-applied-gs',
+        payload: {
+          duelId: '43',
+          color: 'white',
+          opponentAddress: '0x2222222222222222222222222222222222222222',
+          timeMs: 600000,
+        },
+      });
+    });
+
+    expect(mockSend).toHaveBeenCalledWith({ type: 'ack', correlationId: 'cid-applied-gs' });
+  });
 });
 
 // ── Exported type accessibility (compile-time check) ────────────────────
