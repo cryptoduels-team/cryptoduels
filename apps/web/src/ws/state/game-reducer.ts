@@ -295,7 +295,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
       return { ...state, pendingPongGameStart: msg.payload };
     case 'pong:opponent_disconnected':
       if (state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pongOpponentDisconnect: { duelId: msg.payload.duelId, graceMs: msg.payload.graceMs, startedAtMs: Date.now() } };
+      // Store the wire payload verbatim — the countdown start instant is captured
+      // in the view (PongDisconnectBanner), keeping this reducer pure.
+      return { ...state, pongOpponentDisconnect: msg.payload };
     case 'pong:opponent_reconnected':
       if (state.activeDuelId !== msg.payload.duelId) return state;
       return { ...state, pongOpponentDisconnect: null };

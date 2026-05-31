@@ -18,10 +18,10 @@ export type ForceCancelledDuel = Extract<
 /** Buffered pong:game_start payload — survives route transition lobby → /duel. */
 export type PendingPongGameStart = Extract<ServerMessage, { type: 'pong:game_start' }>['payload'];
 
-/** Pong opponent disconnect — timestamp-based so the reducer stays pure (ADR-3). */
-export interface PongOpponentDisconnect {
-  readonly duelId: string; readonly graceMs: 5000; readonly startedAtMs: number;
-}
+/** Pong opponent disconnect grace window — derived from the wire payload. The
+ * countdown start instant is captured client-side in the view
+ * (PongDisconnectBanner), so this reducer state carries no clock read (ADR-3). */
+export type PongOpponentDisconnect = Extract<ServerMessage, { type: 'pong:opponent_disconnected' }>['payload'];
 
 /**
  * Match phase state machine. The `'offered'` phase lives between `'searching'`
