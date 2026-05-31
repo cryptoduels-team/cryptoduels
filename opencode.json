@@ -39,6 +39,6 @@
       "command": ["semgrep", "mcp"]
     }
   },
-  "plugin": ["oh-my-opencode"],
+  "plugin": ["oh-my-opencode", "./.opencode/plugins/claude-hooks-bridge.ts"],
   "instructions": ["AGENTS.md"]
 }
