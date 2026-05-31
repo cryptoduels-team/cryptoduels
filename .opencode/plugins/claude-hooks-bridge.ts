@@ -8,14 +8,23 @@
  *   PostToolUse(Edit|Write) → tool.execute.after (edit | write)
  *   PreToolUse(Bash)        → tool.execute.before (bash)
  *
- * Hooks receive stdin as JSON { tool_input: { file_path | command } }, mirroring
- * Claude Code's contract so the same .sh scripts run unchanged.
+ * Hooks receive stdin as JSON { tool_name, tool_input: { file_path | command } },
+ * mirroring Claude Code's contract so the same .sh scripts run unchanged.
  *
- * Failure model:
- *   - Hook exit != 0 → blocks the tool with stderr+stdout aggregated.
- *   - Hook stdout containing parseable `systemMessage` JSON → propagated as warning.
- *   - Hook stderr with exit 0 → ignored (some scripts log info to stderr without failure).
- *   - Missing hook file → silently skipped (hook may not exist on every checkout).
+ * Hook output contract (see .claude/hooks/lib/emit.sh):
+ *   stdout JSON .hookSpecificOutput.permissionDecision === "deny" → block the tool
+ *   stdout JSON .systemMessage → surface as warning
+ *   The decision lives in the JSON, NOT the exit code. On Windows Git Bash the
+ *   hooks frequently exit non-zero (SIGPIPE from `head` under `set -e`) while
+ *   still emitting valid JSON — so the exit code is unreliable and we parse
+ *   stdout regardless. A hook is only a "crash" if it produced no parseable
+ *   JSON AND exited non-zero (or timed out) → fail-closed in "block" mode.
+ *
+ * Both pre and post batches throw on a finding so the agent sees it. In post
+ * (warn) mode the edit has already been written; the throw surfaces the warning
+ * for the agent to act on, it does not undo the write.
+ *
+ * Missing hook file → silently skipped (hook may not exist on every checkout).
  */
 
 import type { Plugin } from "@opencode-ai/plugin"
@@ -66,6 +75,20 @@ interface ProjectContext {
   worktree?: string
 }
 
+interface HookResult {
+  status: number | null
+  stdout: string
+}
+
+interface HookDecision {
+  parsed: boolean
+  deny: boolean
+  reason: string | undefined
+  warning: string | undefined
+}
+
+type BatchMode = "block" | "warn"
+
 function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined
 }
@@ -82,28 +105,43 @@ function extractCommand(args: Record<string, unknown> | undefined): string | und
 
 function extractWorktree(project: unknown): string | undefined {
   if (project === null || typeof project !== "object") return undefined
-  const candidate = (project as ProjectContext).worktree
-  return asString(candidate)
+  return asString((project as ProjectContext).worktree)
 }
 
-function hasSystemMessage(stdout: string): boolean {
-  // Try strict JSON parse first; fall back to substring for malformed-but-emitting hooks.
+/**
+ * Parse a Claude Code hook's stdout JSON into a normalized decision.
+ * Tolerates non-JSON stdout (parsed=false = nothing to report).
+ */
+function parseDecision(stdout: string): HookDecision {
+  const empty: HookDecision = { parsed: false, deny: false, reason: undefined, warning: undefined }
+  // Strip CR: jq on Windows Git Bash emits CRLF, and a stray \r inside the JSON
+  // body breaks JSON.parse for multi-line escaped values (e.g. push-to-main reason).
+  const trimmed = stdout.replace(/\r/g, "").trim()
+  if (!trimmed.startsWith("{")) return empty
+
+  let parsed: unknown
   try {
-    const parsed: unknown = JSON.parse(stdout)
-    if (parsed !== null && typeof parsed === "object" && "systemMessage" in parsed) {
-      return true
-    }
+    parsed = JSON.parse(trimmed)
   } catch {
-    // Not valid JSON — fall through to substring heuristic.
+    return empty
   }
-  return stdout.includes('"systemMessage"')
+  if (parsed === null || typeof parsed !== "object") return empty
+
+  const root = parsed as Record<string, unknown>
+  const hso =
+    root.hookSpecificOutput !== null && typeof root.hookSpecificOutput === "object"
+      ? (root.hookSpecificOutput as Record<string, unknown>)
+      : undefined
+
+  return {
+    parsed: true,
+    deny: asString(hso?.permissionDecision) === "deny",
+    reason: asString(hso?.permissionDecisionReason),
+    warning: asString(root.systemMessage),
+  }
 }
 
-function runHook(
-  hookPath: string,
-  projectRoot: string,
-  stdin: string,
-): { ok: boolean; stdout: string; stderr: string } {
+function runHook(hookPath: string, projectRoot: string, stdin: string): HookResult {
   const result = spawnSync("bash", [hookPath], {
     input: stdin,
     cwd: projectRoot,
@@ -112,9 +150,8 @@ function runHook(
     shell: false,
   })
   return {
-    ok: result.status === 0,
+    status: result.status,
     stdout: (result.stdout ?? "").toString(),
-    stderr: (result.stderr ?? "").toString(),
   }
 }
 
@@ -126,26 +163,41 @@ export const ClaudeHooksBridge: Plugin = async ({ project }) => {
     return {}
   }
 
-  function runBatch(hookNames: readonly string[], stdin: string): void {
-    const messages: string[] = []
+  function runBatch(hookNames: readonly string[], stdin: string, mode: BatchMode): void {
+    const blockers: string[] = []
+    const warnings: string[] = []
+
     for (const name of hookNames) {
       const hookPath = join(hooksDir, name)
       if (!existsSync(hookPath)) continue
-      const { ok, stdout, stderr } = runHook(hookPath, projectRoot, stdin)
-      if (!ok) {
-        // Only exit-non-zero counts as blocking; aggregate stderr+stdout for visibility.
-        const detail = [stderr.trim(), stdout.trim()].filter(Boolean).join(" | ") || "exit non-zero"
-        messages.push(`[${name}] BLOCKED: ${detail}`)
+
+      const { status, stdout } = runHook(hookPath, projectRoot, stdin)
+      const decision = parseDecision(stdout)
+
+      // The decision lives in stdout JSON. Exit code is unreliable on Windows
+      // Git Bash (SIGPIPE under set -e), so we parse regardless of status.
+      if (decision.parsed) {
+        if (decision.deny) {
+          blockers.push(`[${name}] ${decision.reason ?? "blocked"}`)
+        } else if (decision.warning) {
+          warnings.push(`[${name}] ${decision.warning}`)
+        }
         continue
       }
-      // Exit 0 + structured systemMessage → propagate as visible warning.
-      if (hasSystemMessage(stdout)) {
-        messages.push(`[${name}] ${stdout.trim()}`)
+
+      // No parseable JSON: a crash only if the hook also failed/timed out.
+      // A clean exit with empty stdout just means "nothing to report".
+      if (status === null && mode === "block") {
+        blockers.push(`[${name}] timed out`)
+      } else if (status !== 0 && status !== null && mode === "block") {
+        blockers.push(`[${name}] crashed (exit ${status}), no output`)
       }
-      // stderr with exit 0 is informational — not propagated as failure.
     }
+
+    const messages = [...blockers, ...warnings]
     if (messages.length > 0) {
-      // Throw so the agent sees the aggregated messages (works in both pre and post events).
+      // Throw so the agent sees the aggregated reasons. In warn (post) mode the
+      // write already happened — this surfaces the warning, it does not undo it.
       throw new Error(messages.join("\n"))
     }
   }
@@ -156,19 +208,20 @@ export const ClaudeHooksBridge: Plugin = async ({ project }) => {
 
       if (tool === "bash") {
         const cmd = extractCommand(output.args) ?? ""
-        const stdin = JSON.stringify({ tool_input: { command: cmd } })
+        // Claude Code hooks read tool_name + tool_input.command from stdin.
+        const stdin = JSON.stringify({ tool_name: "Bash", tool_input: { command: cmd } })
 
-        runBatch(PRE_BASH_HOOKS, stdin)
-        if (cmd.startsWith("git commit")) runBatch(PRE_GIT_COMMIT_HOOKS, stdin)
-        if (/^(npm|yarn)\s/.test(cmd)) runBatch(PRE_NPM_YARN_HOOKS, stdin)
+        runBatch(PRE_BASH_HOOKS, stdin, "block")
+        if (cmd.startsWith("git commit")) runBatch(PRE_GIT_COMMIT_HOOKS, stdin, "block")
+        if (/^(npm|yarn)\s/.test(cmd)) runBatch(PRE_NPM_YARN_HOOKS, stdin, "block")
         return
       }
 
       if (tool === "edit" || tool === "write") {
         const filePath = extractFilePath(output.args)
         if (!filePath) return
-        const stdin = JSON.stringify({ tool_input: { file_path: filePath } })
-        runBatch(PRE_EDIT_HOOKS, stdin)
+        const stdin = JSON.stringify({ tool_name: "Edit", tool_input: { file_path: filePath } })
+        runBatch(PRE_EDIT_HOOKS, stdin, "block")
       }
     },
 
@@ -179,8 +232,8 @@ export const ClaudeHooksBridge: Plugin = async ({ project }) => {
       const filePath = extractFilePath(output.args)
       if (!filePath) return
 
-      const stdin = JSON.stringify({ tool_input: { file_path: filePath } })
-      runBatch(POST_EDIT_HOOKS, stdin)
+      const stdin = JSON.stringify({ tool_name: "Edit", tool_input: { file_path: filePath } })
+      runBatch(POST_EDIT_HOOKS, stdin, "warn")
     },
   }
 }

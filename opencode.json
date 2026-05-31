@@ -11,11 +11,13 @@
       "models": {
         "qwen3.6": {
           "name": "Qwen 3.6 (NaN)",
-          "limit": { "context": 256000, "output": 32000 }
+          "contextWindow": 262144,
+          "modalities": { "input": ["text", "image"], "output": ["text"] }
         },
         "gemma4": {
           "name": "Gemma 4 (NaN)",
-          "limit": { "context": 256000, "output": 32000 }
+          "contextWindow": 262144,
+          "modalities": { "input": ["text", "image"], "output": ["text"] }
         }
       }
     }
