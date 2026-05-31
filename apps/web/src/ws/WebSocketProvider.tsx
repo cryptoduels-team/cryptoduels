@@ -13,6 +13,8 @@ import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/shared/lib/toast';
 import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
 import { wsLog } from '@/ws/lib/ws-log';
+import { shouldDeferAck } from '@/ws/state/ack-disposition';
+import { gameReducer } from '@/ws/state/game-reducer';
 import {
   type Action,
   type DuelResolvedPayload,
@@ -95,21 +97,6 @@ const WsContext = createContext<WsContextValue | null>(null);
 
 const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? '';
 
-/**
- * Retriable server message types that carry a `correlationId` and require an
- * ack so the worker's `DeliveryManager` stops retrying. Hoisted to module
- * scope so the Set is allocated once at module load — NOT once per inbound
- * WS message (which under 30Hz pong snapshots would be wasteful).
- */
-const ACKED_MESSAGE_TYPES: ReadonlySet<string> = new Set([
-  'chess:game_start',
-  'pong:game_start',
-  'pong:score_update',
-  'pong:opponent_disconnected',
-  'pong:opponent_reconnected',
-  'pong:game_over',
-]);
-
 interface WebSocketProviderProps {
   children: React.ReactNode;
 }
@@ -131,8 +118,38 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   // Ref-based subscriber set — avoids re-renders when listeners change
   const listenersRef = useRef(new Set<WsMessageListener>());
 
-  // Queue for ack messages that need to be sent after `send` is available
-  const ackQueueRef = useRef<string[]>([]);
+  // Latest `send`, mirrored into a ref so handleMessage can ack
+  // render-independently WITHOUT closing over `send` (declared after
+  // handleMessage — adding it to the dep array would recreate handleMessage on
+  // every reconnect and trigger reconnect storms). Wired by the effect that
+  // follows useWebSocket; the no-op default is never hit (messages only arrive
+  // post-connection, after that effect has run).
+  const sendRef = useRef<(msg: ClientMessage) => void>(() => {});
+
+  // Live game state mirrored into a ref so a message's ack disposition
+  // (apply/absorb → ack vs defer → retry) is classified against the CURRENT
+  // state without waiting for the dispatch to flush. `advanceAndDispatch`
+  // advances it synchronously on EVERY dispatch — WS and non-WS alike — so a
+  // game_start racing a non-WS RESET_MATCH (play-again) classifies against the
+  // post-reset state, not a stale matched/duel-A. The effect is a safety net
+  // re-affirming the ref against the committed render.
+  const gameStateRef = useRef(gameState);
+  useEffect(() => {
+    gameStateRef.current = gameState;
+  }, [gameState]);
+
+  // Advance the state-mirror ref and dispatch in lockstep, returning the
+  // pre/post states for ack classification. Exposed as the context `dispatch`
+  // so non-WS dispatches (RESET_MATCH, CLEAR_*) keep the ref synchronously
+  // current — the fix for the gameStateRef-staleness frozen-game race (#2444).
+  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- exposed as context dispatch and consumed in handleMessage's hand-narrowed dep array; unstable identity breaks consumer deps and recreates handleMessage (reconnect storms)
+  const advanceAndDispatch = useCallback((action: Action): { prev: GameState; next: GameState } => {
+    const prev = gameStateRef.current;
+    const next = gameReducer(prev, action);
+    gameStateRef.current = next;
+    dispatch(action);
+    return { prev, next };
+  }, []);
 
   // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- ref-based subscriber set with a documented stable-identity contract for context consumers
   const subscribe = useCallback((listener: WsMessageListener): (() => void) => {
@@ -143,13 +160,16 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   }, []);
 
   const clearForceCancelled = () => {
-    dispatch({ type: 'CLEAR_FORCE_CANCELLED' });
+    advanceAndDispatch({ type: 'CLEAR_FORCE_CANCELLED' });
   };
 
   // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- passed as onMessage into useWebSocket and consumed in connect()'s hand-narrowed dep array; unstable identity causes reconnect storms
   const handleMessage = useCallback(
     (msg: ServerMessage) => {
-      dispatch({ type: 'WS_MESSAGE', payload: msg });
+      const action: Action = { type: 'WS_MESSAGE', payload: msg };
+      // Advance the state mirror and dispatch in one step. `prev`/`next` drive
+      // the ack disposition; the ref moves exactly once (no double-advance).
+      const { prev, next } = advanceAndDispatch(action);
 
       // Notify all subscribers (game components, etc.)
       for (const listener of listenersRef.current) {
@@ -193,12 +213,17 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         queryClient.invalidateQueries({ queryKey: queryKeys.duels.all });
       }
 
-      // Ack retriable server messages (chess + pong) so the server stops retrying.
-      if ('correlationId' in msg && msg.correlationId && ACKED_MESSAGE_TYPES.has(msg.type)) {
-        ackQueueRef.current.push(msg.correlationId);
+      // Ack every correlationId-bearing message EXCEPT one the reducer deferred
+      // (a too-early game_start): withholding its ack lets the worker's
+      // DeliveryManager retry until the client is matched and buffers it.
+      // Sent synchronously through sendRef — render-independent, so absorbed
+      // acks during steady pong play (the provider does not re-render) are not
+      // delayed. See ws/state/ack-disposition.ts.
+      if ('correlationId' in msg && msg.correlationId && !shouldDeferAck(prev, msg, next)) {
+        sendRef.current({ type: 'ack', correlationId: msg.correlationId });
       }
     },
-    [queryClient],
+    [queryClient, advanceAndDispatch],
   );
 
   const { state, send, disconnect } = useWebSocket({
@@ -206,14 +231,12 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     onMessage: handleMessage,
   });
 
-  // Drain ack queue — sends ack messages queued during handleMessage
+  // Keep the ack sender pointed at the latest `send`. handleMessage acks
+  // through this ref (not a direct `send` closure) to stay off its dependency
+  // array — see the sendRef declaration above.
   useEffect(() => {
-    if (ackQueueRef.current.length === 0) return;
-    const pending = ackQueueRef.current.splice(0);
-    for (const correlationId of pending) {
-      send({ type: 'ack', correlationId });
-    }
-  });
+    sendRef.current = send;
+  }, [send]);
 
   return (
     <WsContext.Provider
@@ -223,7 +246,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         disconnect,
         subscribe,
         clearForceCancelled,
-        dispatch,
+        dispatch: advanceAndDispatch,
         ...gameState,
       }}
     >
