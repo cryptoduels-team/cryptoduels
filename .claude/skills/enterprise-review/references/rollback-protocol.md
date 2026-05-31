@@ -19,13 +19,13 @@ Protocolo de reversión cuando una ronda posterior demuestra que un fix de ronda
 # 1. Identificar SHA del commit a revertir
 git log --oneline | grep "fix(review): R{N}"
 
-# 2. Crear revert commit (NUNCA reset --hard sobre commits commiteados)
-git revert {SHA} --no-edit
+# 2. Crear revert commit con mensaje Enterprise en un solo paso (NUNCA reset --hard
+#    sobre commits commiteados; NUNCA --amend, que reescribe historia ya creada).
+#    --no-commit aplica el revert sin commitear; luego commiteamos con el mensaje.
+git revert --no-commit {SHA}
+git commit -m "revert(review): R{N} fix — {razón} [auto-rollback]"
 
-# 3. Documentar la razón en el commit de revert
-git commit --amend -m "revert(review): R{N} fix — {razón} [auto-rollback]"
-
-# 4. Re-ejecutar la ronda desde cero, excluyendo el fix problemático
+# 3. Re-ejecutar la ronda desde cero, excluyendo el fix problemático
 ```
 
 ### Rollback selectivo (parche, no root-cause)

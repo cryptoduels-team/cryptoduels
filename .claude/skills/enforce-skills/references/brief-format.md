@@ -35,10 +35,10 @@ Referencia para `enforce-skills/SKILL.md` Paso 5. Formato exacto que debe imprim
 ## Filtro senior antes de presentar (gate obligatorio)
 
 ```
-[SENIOR] Revisando el plan: ¿un ingeniero de Apple/Microsoft/Google validaria este enfoque?
-  - Conceptos correctos vs atajos: ✓
-  - Trade-offs explicitos: ✓
-  - Anti-patrones evitados: ✓
+[SENIOR] Filtro de PLAN — subconjunto PLAN de la lista canonica del filtro senior (preguntas 1, 3, 7; fuente unica en enterprise-review/SKILL.md Paso 3.3). Valida el ENFOQUE, no el codigo:
+  - P1 ¿El enfoque es el minimo necesario (sin over-engineering, sin atajos)?: ✓
+  - P3 ¿Las capas estan separadas en el diseño propuesto?: ✓
+  - P7 ¿La complejidad y los trade-offs estan justificados por el dominio?: ✓
   - Si algun punto falla → replantear ANTES de mostrar el brief
 ```
 

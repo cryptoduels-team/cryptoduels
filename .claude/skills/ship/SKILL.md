@@ -19,8 +19,6 @@ allowed-tools:
   - Read
   - Glob
   - Grep
-  - Agent
-  - TodoWrite
 cross-references:
   - enterprise-review
   - github-pr
@@ -89,7 +87,7 @@ git diff --stat
 
 Verificar estado de review en Engram con clave SHA-aware: `review/{branch}/{HEAD-SHA-7}/state`.
 
-**Engram unavailable**: si Engram no responde en 5s, **WARN explícito** al usuario: "Review gate no verificable, qa-visual no consultable, audit trail no persistirá. Continuar requiere `--skip-review` o restaurar conexión." NO degradar silenciosamente.
+**Engram unavailable**: si la llamada a Engram **devuelve error o resultado vacío** (un agente no puede medir "5 segundos" — usa la condición error/vacío), tratarlo como unavailable y dar **WARN explícito** al usuario: "Review gate no verificable, qa-visual no consultable, audit trail no persistirá. Continuar requiere `--skip-review` o restaurar conexión." NO degradar silenciosamente.
 
 ### Step 2: Merge base
 
@@ -111,9 +109,9 @@ git diff --name-only "origin/$BASE_BRANCH"...HEAD
 Correr tests SOLO para paquetes con cambios:
 
 - `contracts/` → `cd contracts && npx hardhat test`
-- `apps/web/` → `cd apps/web && pnpm vitest run && pnpm build`
-- `apps/worker/` → `cd apps/worker && pnpm vitest run && pnpm build`
-- `packages/shared/` → tests downstream según consumidores
+- `apps/web/` → `cd apps/web && pnpm vitest run && pnpm type-check`
+- `apps/worker/` → `cd apps/worker && pnpm vitest run --pool=forks && pnpm type-check`
+- `packages/shared/` → correr los tests de SUS consumidores. En este monorepo los consumidores son `apps/web` y `apps/worker` (ambos importan de `packages/shared`); correr los tests de los dos. (Si el monorepo cambia, confirmar con `pnpm -r why <nombre-del-paquete-shared>`.)
 
 Cualquiera fallando → STOP.
 
@@ -127,6 +125,8 @@ pnpm audit --audit-level=moderate
 
 Threshold **moderate** (no high) porque CryptoDuels mueve USDC real — MEDIUM exploitable bajo composición es riesgo aceptable sólo con justificación documentada.
 
+> **Nota build**: el pipeline NO ejecuta `pnpm build` local (regla global "Never build after changes"). El type-check (`pnpm type-check` = `tsc --noEmit`) cubre errores de compilación; el `pnpm build` completo y el bundle-size se verifican en CI post-merge (Step 8, V4).
+
 | Resultado | Acción |
 |-----------|--------|
 | Sin moderate/high/critical | Continuar |
@@ -138,9 +138,9 @@ Threshold **moderate** (no high) porque CryptoDuels mueve USDC real — MEDIUM e
 Consultar Engram `review/{branch}/{HEAD-SHA-7}/state`:
 
 - **CLEARED en HEAD actual** → continuar.
-- **CLEARED para HEAD distinto** (HEAD avanzó tras review) → si pasaron > 30 min desde el clear, **re-validar HEAD** corriendo `enterprise-review` incremental sobre los commits nuevos. Si pasaron < 30 min, WARN y continuar.
+- **CLEARED para HEAD distinto** (HEAD avanzó tras el review) → comparar el timestamp del clear con ahora. Procedimiento: leer `cleared_at` de `review/{branch}/{OLD-SHA-7}/state`; ahora = `date +%s` (o `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()` en PowerShell). Si `(now - cleared_at) > 1800` (>30 min) → **re-validar**: cargar la skill `enterprise-review` e invocarla con scope = `git diff {OLD-SHA}...HEAD` (solo los commits nuevos); si no acepta scope parcial, review completo. Si ≤ 30 min → WARN y continuar. Si no hay `cleared_at` → asumir > 30 min y re-validar (conservador).
 - **NOT RUN** + diff ≤ 100 líneas → WARN, continuar.
-- **NOT RUN** + diff > 100 líneas → STOP, sugerir `/enterprise-review`.
+- **NOT RUN** + diff > 100 líneas → STOP, sugerir invocar la skill `enterprise-review` (cargarla e invocarla sobre el diff) antes de continuar. No usar sintaxis de slash-command — no existe en hosts sin Claude Code.
 - `--skip-review` → saltar, anotar en PR body bajo "Excepciones de review".
 
 ### Step 5: Push (force-with-lease permitido)
@@ -169,6 +169,8 @@ Guardar URL y `{N}` (número de PR) para verificación post-merge.
 
 ### Step 7: Triage autonomous (default policies)
 
+**(0) Obtener los PRs hermanos abiertos** (sin esto, R1-R12 no tienen sobre qué operar): `gh pr list --state open --json number,title,author,headRefName,mergeable,updatedAt,labels --limit 50`. Excluir el PR recién creado (`{N}`). Para cada hermano, evaluar R1-R12 en orden, primer match gana; para datos extra usar `gh pr view {hermano} --json author,statusCheckRollup`.
+
 Ver `references/triage-policies.md`. Reglas R1-R12 deciden auto MERGE/CLOSE/REBASE/WAIT/SKIP/ESCALATED por PR hermano. Sólo casos genuinamente ambiguos escalan al usuario:
 
 - Identidad sospechosa o impersonation (R1, R2)
@@ -181,9 +183,11 @@ Cooldown evaluado por tier según `references/supply-chain-tiers.md` (Tier 0 = 7
 
 `--skip-triage` para saltarlo entero. `--triage-policy=interactive` para modo legacy.
 
-### Step 8: Post-merge verification (obligatoria)
+### Step 8: Merge + post-merge verification (obligatoria)
 
-Ver `references/post-merge-verification.md`. Tras `gh pr merge --squash --delete-branch`, verificar:
+**(0) NEVER-PAUSE check — ANTES del merge**: `mem_search("ship/production-block")`. Si existe y es truthy → hay una operación de fondos (`withdraw`/`cancelDuel`) en curso. NO ejecutar `gh pr merge`. Notificar: "Operación de fondos en curso — merge pospuesto. Reinvocar cuando `ship/production-block` esté vacío." STOP.
+
+Ver `references/post-merge-verification.md`. Tras `gh pr merge --squash --delete-branch`, verificar **en orden V1→V5**:
 
 - **V1**: `gh pr view {N} --json state` → `MERGED`. Si no → FAILED.
 - **V2**: `git rev-parse origin/main` matchea `mergeCommit.oid`. Si no → race condition, investigar.
@@ -217,7 +221,7 @@ Tras Step 8 OK, presentar resumen narrativo en español (ver "Resumen final" aba
 
 ## Validación
 
-{Prosa compacta. Tests verdes por paquete + builds + audits + post-merge verification (V1..V5).}
+{Prosa compacta. Tests verdes por paquete + type-check + audits + post-merge verification (V1..V5).}
 
 ## Plan de rollback
 
@@ -265,7 +269,7 @@ Verificación post-merge: V1..V5 todos verdes (PR state: MERGED, SHA matchea, ra
 
 Estado del backlog de PRs: {prosa describiendo qué se hizo con cada hermano: triage rules aplicadas, mergeados/cerrados/escalados, cuántos quedan abiertos}.
 
-Validación: {tests + builds + audit threshold moderate + Semgrep si aplica}.
+Validación: {tests + type-check + audit threshold moderate + Semgrep si aplica}.
 
 PR creado: {URL}
 Mergeado en: {commit SHA}
@@ -283,7 +287,7 @@ Plan de rollback documentado en el PR body.
 
 En prosa (no tabla):
 
-- **Conflicto de merge en Step 2**: listar archivos en conflicto, pedir resolución, reinvocar `/ship`.
+- **Conflicto de merge en Step 2**: listar archivos en conflicto, pedir resolución, reiniciar este pipeline desde Step 1.
 - **Test failure en Step 3**: mostrar output, usuario corrige, reinvocar.
 - **Push rechazado en Step 5**: auto-rebase una vez; si sigue fallando → STOP.
 - **Creación de PR falla en Step 6**: mostrar error de `gh`, sugerir `gh pr create` manual con título y body ya generados.
@@ -306,7 +310,7 @@ En prosa (no tabla):
 - **Scopes**: leer dinámicamente de CLAUDE.md sección "Scopes" — no hardcoded en este skill. Si CLAUDE.md no define la lista, fallback a `contracts`, `vault`, `resolver`, `worker`, `ws`, `frontend`, `lobby`, `games`, `wallet`, `shared`, `deploy`.
 - PR body **siempre en español**, **siempre en prosa**.
 - **NUNCA** force-push raw. **`--force-with-lease` permitido** sobre rama propia (no `main`/base) con audit trail.
-- **NUNCA** auto-mergear PRs hermanos fuera de las rules R11 de `triage-policies.md`.
+- **NUNCA** auto-mergear PRs hermanos fuera de la regla R11 de `triage-policies.md`.
 - Verificación post-merge **obligatoria** — el ship no declara éxito sin V1+V2+V4+V5.
 - **Auto-merge breaking change 2026-03-25**: `gh pr merge --auto` falla con HTTP 422 hasta que todos los requisitos del branch protection se cumplan. Secuencia: create → checks → approval (si aplica) → `gh pr merge {N} --squash --delete-branch` síncrono. Para repos sin CI, ir directo al merge síncrono.
 - **gh CLI v2.89+ gotcha**: tras auto-merge en branch protection permisiva, el PR puede aparecer "open" hasta el siguiente refresh (`cli/cli#3367`). Verificar con V1 (`state,mergedAt`) antes de declarar éxito.

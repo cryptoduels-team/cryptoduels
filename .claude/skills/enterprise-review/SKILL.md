@@ -40,7 +40,7 @@ El filtro senior **NO** es un gate exclusivo de R3. Es una lente activa en R0, R
 
 > "¿Un ingeniero senior de Apple/Microsoft/Google validaría esto **HOY (estándar 2026)**?"
 
-Si la respuesta es no en cualquier ronda → finding clasificado por severidad y **resuelto en la ronda actual**, no diferido. R3 mantiene el gate de cierre formal con las 7 preguntas, pero el espíritu se aplica desde R0.
+Si la respuesta es no en cualquier ronda → finding clasificado por severidad y **resuelto en la ronda actual**, no diferido. R3 mantiene el gate de cierre formal con las 9 preguntas, pero el espíritu se aplica desde R0.
 
 ### 2. NO diferir issues pre-existentes ni "out of scope"
 
@@ -124,7 +124,12 @@ R0 (Pre-flight)  →  R1 (Discovery)  →  R2 (Hardening)  →  R3 (Polish)
 ### Paso 0.1: Semgrep Pro (gate de entrada)
 
 ```bash
-export PATH="$PATH:/c/Users/chris/AppData/Roaming/Python/Python314/Scripts" && export PYTHONUTF8=1 && \
+if ! command -v semgrep >/dev/null 2>&1; then
+  SEMGREP_BIN_DIR="${SEMGREP_BIN_DIR:-$(python -m site --user-scripts 2>/dev/null)}"
+  [ -n "$SEMGREP_BIN_DIR" ] && export PATH="$PATH:$SEMGREP_BIN_DIR"
+fi
+command -v semgrep >/dev/null 2>&1 || { echo "[R0] semgrep no encontrado — instalar con 'pip install semgrep' o definir SEMGREP_BIN_DIR"; exit 1; }
+export PYTHONUTF8=1
 semgrep scan --pro --config p/security-audit --config p/owasp-top-ten \
   --include "*.ts" --include "*.tsx" --include "*.sol" --include "*.py" \
   --include "*.mjs" --include "*.js" \
@@ -192,7 +197,7 @@ Invocar `/pr-review-toolkit:review-pr` con scope = diff incremental (`git diff {
 
 Aplicar tabla de severidad + tabla AUTO-FIX-SAFE/REVIEW/ASK (`references/auto-fix-policy.md`).
 
-**Lente senior R1** (no esperar a R3): para cada archivo del diff, pasar las 7 preguntas del Senior Gate (Paso 3.3) en modo rapido. Cualquier respuesta "no" se registra como finding propio de R1 con severidad MEDIUM minimo (HIGH si toca seguridad, fondos o invariantes). NO etiquetar "pre-existente" ni "fuera del scope" para diferir — si esta en el archivo tocado, entra en el batch de R1.
+**Lente senior R1** (no esperar a R3): para cada archivo del diff, pasar las 9 preguntas del Senior Gate (Paso 3.3) en modo rapido. Cualquier respuesta "no" se registra como finding propio de R1 con severidad MEDIUM minimo (HIGH si toca seguridad, fondos o invariantes). NO etiquetar "pre-existente" ni "fuera del scope" para diferir — si esta en el archivo tocado, entra en el batch de R1.
 
 **Verificacion via Context7** (cuando toque libreria): si un finding cuestiona el uso de una API de libreria (React, Next.js, Wagmi, Viem, etc.), contrastar contra Context7 ANTES de aplicar fix. Marcar el finding con `[CTX7]` en el dashboard cuando la decision venga reforzada por doc oficial 2026.
 
@@ -209,10 +214,10 @@ Tests obligatorios según diff:
 cd contracts && npx hardhat test
 
 # worker (si aplica)
-cd apps/worker && pnpm vitest run
+cd apps/worker && pnpm vitest run --pool=forks --coverage
 
-# web (si aplica)
-cd apps/web && pnpm vitest run && pnpm build
+# web (si aplica) — type-check en vez de build (regla "Never build after changes"; bundle-size se mide en CI)
+cd apps/web && pnpm vitest run --coverage && pnpm type-check
 ```
 
 **Retry policy**: si un test falla, reintentar 2 veces antes de declarar failure. Si las 3 ejecuciones fallan → fix obligatorio. Si 1-2 fallan pero la 3ª pasa → flaky test detectado, reportar como MEDIUM finding.
@@ -270,7 +275,7 @@ Si cualquiera falla → activar **rollback selectivo** (`references/rollback-pro
 
 Misma metodología que R1: leer, fix root-cause, verificar. Modo autónomo (`references/auto-fix-policy.md`) — sólo ASK-CRITICAL/HIGH pausan; el resto se aplica con sanity check + audit trail.
 
-**Lente senior R2**: re-pasar las 7 preguntas del Senior Gate sobre los archivos modificados por R1 (efecto del fix) y sobre los archivos del diff todavía no tocados. Findings nuevos detectados por la lente entran en la ronda actual; **prohibido diferir por ser "pre-existente" o "out of scope"**. La excepción documentada en Engram (`tech-debt/{módulo}/{slug}`) requiere ASK al director.
+**Lente senior R2**: re-pasar las 9 preguntas del Senior Gate sobre los archivos modificados por R1 (efecto del fix) y sobre los archivos del diff todavía no tocados. Findings nuevos detectados por la lente entran en la ronda actual; **prohibido diferir por ser "pre-existente" o "out of scope"**. La excepción documentada en Engram (`tech-debt/{módulo}/{slug}`) requiere ASK al director.
 
 **Verificación via Context7**: para cada fix MEDIUM que toque una API de librería, validar contra Context7 (estándar 2026) antes de aceptarlo como bueno.
 
@@ -304,7 +309,7 @@ Modo autónomo: aplicar con sanity check, registrar en Engram + dashboard final.
 
 > "¿Un ingeniero senior de Apple, Microsoft o Google validaría este código **HOY (estándar 2026)**?"
 
-Este es el **cierre formal** del filtro senior, que ya se ha aplicado como lente continua en R0/R1/R2. Para CADA archivo del diff aplicar las 7 preguntas:
+Este es el **cierre formal** del filtro senior, que ya se ha aplicado como lente continua en R0/R1/R2. Para CADA archivo del diff aplicar las 9 preguntas:
 
 1. ¿La lógica es la **mínima** necesaria, o hay over-engineering?
 2. ¿Los nombres comunican intent o son genéricos (`data`, `result`, `temp`)?
@@ -319,6 +324,11 @@ Este es el **cierre formal** del filtro senior, que ya se ha aplicado como lente
 **Pregunta 9 (estándar 2026)**: para cada uso de librería/framework cuestionable, ¿está validado contra Context7 como práctica vigente en 2026? Si una API o patrón parece de 2024 y nadie lo ha verificado → marcar como MEDIUM, validar con Context7, fix si procede.
 
 Si CUALQUIERA de las 9 preguntas falla → MEDIUM o HIGH finding según gravedad. Volver a Paso 3.1 hasta pasar el gate.
+
+> **Lista canónica del filtro senior.** Estas 9 preguntas son la **fuente única** del filtro senior en todo el pipeline. Otros pasos referencian subconjuntos nombrados en lugar de duplicar la lista (evita el drift que ya produjo el desajuste "7 vs 9"):
+> - **Subconjunto PLAN** (preguntas 1, 3, 7): se aplica al Brief antes de escribir código (`enforce-skills` Paso 5, ver `brief-format.md`). Valida el enfoque, no el código.
+> - **Subconjunto CÓDIGO** (preguntas 1-7 + 9): se aplica al cierre del REFACTOR (`enforce-skills` Paso 10). La pregunta 8 (no diferir pre-existing) vive como sección propia en ese paso.
+> - **Lista completa** (1-9): este Paso 3.3, cierre formal del review.
 
 ### Paso 3.4: Anotar anti-patrones (max 3)
 

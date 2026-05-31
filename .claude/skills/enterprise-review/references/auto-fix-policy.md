@@ -23,10 +23,12 @@ Política para fixes automáticos durante el review. **Modo por defecto: autóno
 ### AUTO-FIX-SAFE (lista cerrada)
 
 - Imports no usados, variables no usadas, `console.log` residual.
-- Reemplazos 1:1 con regla del proyecto: `h-screen` → `min-h-[100dvh]`, Lucide → Phosphor, Sonner → Sileo, barrel → directo.
+- Reemplazos 1:1 con regla del proyecto: `h-screen` → `min-h-[100dvh]`, Lucide → Phosphor, barrel → directo.
 - Trailing whitespace, EOL inconsistente, comentarios duplicados o vacíos.
 
 ### AUTO-FIX-REVIEW (con sanity check)
+
+- Migración Sonner → Sileo (biblioteca de toast): cargar skill `sileo-toast-notifications` antes de aplicar — la API de provider y de llamada difiere; no es un reemplazo 1:1. Sanity check post-fix obligatorio.
 
 Tras aplicar el fix:
 

@@ -31,7 +31,7 @@ Y aún así pasar el gate original. Esos PRs rompen producción.
 cd contracts && npx hardhat coverage
 
 # worker
-cd apps/worker && pnpm vitest run --coverage
+cd apps/worker && pnpm vitest run --pool=forks --coverage
 
 # web
 cd apps/web && pnpm vitest run --coverage
@@ -93,9 +93,11 @@ npx type-coverage --strict --at-least 99 --detail
 | Aumento vs main | +10 a +30 KB | WARN, justificar en PR body |
 | Aumento vs main | > +30 KB | HIGH finding — investigar |
 
-**Cómo medir**:
+**Cómo medir** — en CI post-merge (la regla global "Never build after changes" prohíbe el `pnpm build` local dentro del flujo automático):
 ```bash
-cd apps/web && pnpm build && cat .next/build-manifest.json | jq '.pages'
+# CI corre `next build` tras el merge; el umbral de bundle se valida ahí (ship Step 8 / V4).
+# Inspección manual puntual, solo con aprobación explícita del director:
+#   cd apps/web && pnpm build && cat .next/build-manifest.json | jq '.pages'
 ```
 
 ### Security Posture
