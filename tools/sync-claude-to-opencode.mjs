@@ -19,6 +19,7 @@
 
 import { cp, mkdir, readFile, readdir, rm, stat } from "node:fs/promises"
 import { existsSync } from "node:fs"
+import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
@@ -28,6 +29,12 @@ const PROJECT_ROOT = resolve(__dirname, "..")
 const SKILLS_SRC = join(PROJECT_ROOT, ".claude", "skills")
 const SKILLS_DST = join(PROJECT_ROOT, ".opencode", "skills")
 const GROUPS_YAML = join(SKILLS_SRC, "update-skills", "groups.yaml")
+
+// Project slash commands. Canonical source lives in the repo at .opencode/command/.
+// `opencode run` (headless) only discovers commands from the global OMO dir, so we
+// mirror them there too. The TUI reads the project dir directly.
+const COMMANDS_SRC = join(PROJECT_ROOT, ".opencode", "command")
+const COMMANDS_GLOBAL = join(homedir(), ".config", "opencode", "commands")
 
 const { values: flags } = parseArgs({
   options: {
@@ -134,6 +141,31 @@ async function main() {
   }
   log("")
   log(`Done. Synced=${results.synced} Skipped=${results.skipped}`)
+
+  await syncCommands()
+}
+
+// Mirror project slash commands to the global OMO commands dir so `opencode run`
+// (headless) can discover them. The repo copy at .opencode/command/ stays canonical.
+async function syncCommands() {
+  if (!existsSync(COMMANDS_SRC)) {
+    log("")
+    log("Commands: no .opencode/command/ dir — skipping")
+    return
+  }
+  const entries = await readdir(COMMANDS_SRC, { withFileTypes: true })
+  const cmds = entries.filter((e) => e.isFile() && e.name.endsWith(".md")).map((e) => e.name)
+  log("")
+  log(`Commands: ${cmds.length} → ${COMMANDS_GLOBAL}`)
+  if (DRY_RUN) {
+    for (const name of cmds) log(`  WOULD COPY ${name}`)
+    return
+  }
+  await mkdir(COMMANDS_GLOBAL, { recursive: true })
+  for (const name of cmds) {
+    await cp(join(COMMANDS_SRC, name), join(COMMANDS_GLOBAL, name), { dereference: true })
+    log(`  OK ${name}`)
+  }
 }
 
 main().catch((err) => {
