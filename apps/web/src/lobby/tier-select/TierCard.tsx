@@ -9,29 +9,41 @@ interface TierCardProps {
   tier: MockTier;
   isSelected: boolean;
   onClick: () => void;
+  disabled?: boolean;
 }
 
-export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
+export function TierCard({ tier, isSelected, onClick, disabled = false }: TierCardProps) {
+  function handleClick() {
+    if (disabled) return;
+    onClick();
+  }
+
+  // Disabled visual takes precedence over selected styling
+  const effectiveSelected = disabled ? false : isSelected;
+
   return (
     <m.button
       type="button"
       role="radio"
-      aria-checked={isSelected}
-      onClick={onClick}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.97 }}
+      aria-checked={effectiveSelected}
+      aria-disabled={disabled || undefined}
+      onClick={handleClick}
+      whileHover={{ scale: disabled ? 1 : 1.02 }}
+      whileTap={{ scale: disabled ? 1 : 0.97 }}
       transition={spring.press}
       style={
-        isSelected
+        effectiveSelected
           ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' }
           : undefined
       }
       className={cn(
         'w-full rounded-[24px] border p-[16px] text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-        isSelected
-          ? 'border-transparent bg-background-surface ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
-          : 'border-border bg-background-surface hover:border-border-bright',
+        disabled
+          ? 'border-border bg-background-surface opacity-50 cursor-not-allowed'
+          : effectiveSelected
+            ? 'border-transparent bg-background-surface ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
+            : 'border-border bg-background-surface hover:border-border-bright',
       )}
     >
       {/* Amount row */}
@@ -51,6 +63,13 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
       <div className="mt-0.5 font-mono text-[10px] font-normal text-text-dimmed">
         {tier.feeLabel}
       </div>
+
+      {/* Unavailability indicator */}
+      {disabled && (
+        <div className="mt-1 font-mono text-[10px] font-normal text-text-dimmed">
+          No disponible
+        </div>
+      )}
     </m.button>
   );
 }

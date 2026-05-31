@@ -5,9 +5,15 @@ interface TierGridProps {
   tiers: readonly MockTier[];
   selectedTierId: number | null;
   onSelectTier: (id: number) => void;
+  disabledTierIds?: ReadonlySet<number>;
 }
 
-export function TierGrid({ tiers, selectedTierId, onSelectTier }: TierGridProps) {
+export function TierGrid({
+  tiers,
+  selectedTierId,
+  onSelectTier,
+  disabledTierIds,
+}: TierGridProps) {
   return (
     <div
       className="grid grid-cols-2 gap-2.5"
@@ -21,6 +27,7 @@ export function TierGrid({ tiers, selectedTierId, onSelectTier }: TierGridProps)
           tier={tier}
           isSelected={selectedTierId === tier.id}
           onClick={() => onSelectTier(tier.id)}
+          disabled={disabledTierIds?.has(tier.id) ?? false}
         />
       ))}
     </div>

@@ -13,7 +13,7 @@
  *   5. searching — default (searching / idle / unknown)
  */
 
-import type { MatchPhase } from '@/ws/state/game-reducer';
+import type { MatchPhase } from '@/ws/state/game-state';
 
 export type Phase = 'searching' | 'offered' | 'matching' | 'found' | 'error';
 

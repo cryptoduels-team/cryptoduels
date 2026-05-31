@@ -10,12 +10,8 @@
 import { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { describe, expect, it } from 'vitest';
-import {
-  type Action,
-  type GameState,
-  gameReducer,
-  INITIAL_GAME_STATE,
-} from '@/ws/state/game-reducer';
+import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
+import { gameReducer } from '@/ws/state/game-reducer';
 
 // ---------------------------------------------------------------------------
 // Helpers — build typed ServerMessage objects without boilerplate
@@ -346,6 +342,136 @@ describe('WS Game Reducer — play-again + reconnect', () => {
       state = gameReducer(state, wsMsg(queueJoined({ gameType: GameType.DICE, tier: 1 })));
       expect(state.matchPhase).toBe('searching');
       expect(state.matchedGameType).toBe(GameType.DICE);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // G14: Play-again instant re-match race (adversarial ordering)
+  // -----------------------------------------------------------------------
+  describe('play-again instant re-match race', () => {
+    it('R.29 — FRESH match:found arrives BEFORE queue:joined in the play-again idle window', () => {
+      // Simulate the production race:
+      // 1. Player finishes duel → resolved
+      // 2. handlePlayAgain → RESET_MATCH → matchPhase='idle', lastDuelId='42'
+      // 3. Server matches INSTANTLY → match:found{duelId:'43'} arrives BEFORE queue:joined
+      // Expected: reducer ACCEPTS the fresh match (new duelId), not dropped
+      const resolved: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'resolved',
+        activeDuelId: '42',
+        opponent: '0x1111111111111111111111111111111111111111',
+        duelResult: {
+          duelId: '42',
+          seed: '999',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: GameType.COIN_FLIP,
+        },
+        lastDuelId: '42',
+      };
+
+      // Step 1: RESET_MATCH (handlePlayAgain) → idle, lastDuelId preserved
+      const afterReset = gameReducer(resolved, { type: 'RESET_MATCH' });
+      expect(afterReset.matchPhase).toBe('idle');
+      expect(afterReset.activeDuelId).toBeNull();
+      expect(afterReset.lastDuelId).toBe('42'); // preserved through play-again
+
+      // Step 2: FRESH match:found arrives BEFORE queue:joined (the race window)
+      const afterMatchFound = gameReducer(
+        afterReset,
+        wsMsg(matchFound({ duelId: '43', opponent: '0x2222222222222222222222222222222222222222' })),
+      );
+
+      // Must be ACCEPTED — new duelId, came from a resolved duel (play-again context)
+      expect(afterMatchFound.matchPhase).toBe('matched');
+      expect(afterMatchFound.activeDuelId).toBe('43');
+      expect(afterMatchFound.opponent).toBe('0x2222222222222222222222222222222222222222');
+
+      // Regression (adversarial LOW 1b): the PRIOR duel's result must NOT leak
+      // into the new matched state. The normal play-again path clears duelResult
+      // via queue:joined; the idle-window accept path skips queue:joined, so
+      // match:found itself must clear it — otherwise a future consumer reading
+      // ws.duelResult without checking matchPhase would see duel 42's outcome.
+      expect(afterMatchFound.duelResult).toBeNull();
+    });
+
+    it('R.30 — queue:joined arriving AFTER the fast match:found still works', () => {
+      // Continuation of R.29: after match:found was accepted in idle window,
+      // queue:joined arrives (server echo). It must not overwrite the matched state.
+      const afterMatchFound: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'matched',
+        activeDuelId: '43',
+        lastDuelId: '42',
+        opponent: '0x2222222222222222222222222222222222222222',
+      };
+
+      // queue:joined arrives late — must be ignored (not searching/idle/resolved)
+      const afterJoin = gameReducer(afterMatchFound, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1 })));
+      // queue:joined guard: matchPhase !== idle/searching/resolved → absorbed
+      expect(afterJoin).toBe(afterMatchFound);
+      expect(afterJoin.matchPhase).toBe('matched');
+      expect(afterJoin.activeDuelId).toBe('43');
+    });
+
+    it('R.31 — STALE match:found (same duelId as resolved duel) in idle is DROPPED', () => {
+      // During play-again window: if a match:found with the SAME duelId as the
+      // previous duel arrives (impossible in practice but must be guarded), drop it.
+      const afterReset: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'idle',
+        activeDuelId: null,
+        lastDuelId: '42', // previous duel
+      };
+
+      const afterStale = gameReducer(
+        afterReset,
+        wsMsg(matchFound({ duelId: '42' })), // same duelId = stale
+      );
+
+      expect(afterStale).toBe(afterReset); // same reference — absorbed
+      expect(afterStale.matchPhase).toBe('idle');
+      expect(afterStale.activeDuelId).toBeNull();
+    });
+
+    it('R.22 preserved — match:found after RESET (disconnect, no prior duel) is STILL IGNORED', () => {
+      // Original R.22 scenario must be unchanged: RESET from searching (no activeDuelId,
+      // no lastDuelId) → idle → stale match:found arrives → must be dropped.
+      const searching: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'searching',
+        matchedGameType: GameType.COIN_FLIP,
+        // lastDuelId: null (no prior resolved duel)
+      };
+
+      const afterReset = gameReducer(searching, { type: 'RESET' });
+      expect(afterReset.matchPhase).toBe('idle');
+      expect(afterReset.lastDuelId).toBeNull(); // RESET clears everything
+
+      const afterStale = gameReducer(afterReset, wsMsg(matchFound({ duelId: '50' })));
+
+      // Must be dropped — R.22 contract preserved
+      expect(afterStale).toBe(afterReset);
+      expect(afterStale.matchPhase).toBe('idle');
+      expect(afterStale.activeDuelId).toBeNull();
+    });
+
+    it('R.32 — lastDuelId is set when duel:resolved completes', () => {
+      // Verify lastDuelId is populated correctly during the normal duel lifecycle
+      const matched: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'matched',
+        activeDuelId: '42',
+        opponent: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      };
+
+      const afterResolving = gameReducer(matched, wsMsg(duelResolving('42')));
+      const afterResolved = gameReducer(
+        afterResolving,
+        wsMsg(duelResolved({ duelId: '42', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' })),
+      );
+
+      expect(afterResolved.matchPhase).toBe('resolved');
+      expect(afterResolved.lastDuelId).toBe('42');
     });
   });
 });

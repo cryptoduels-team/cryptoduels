@@ -20,9 +20,12 @@ export function buildSkillDuelResult(
   playerAddress: `0x${string}`,
   tier: ReturnType<typeof getTierById>,
 ): DuelResult {
+  // Case-insensitive address compare: the worker lowercases addresses (e.g.
+  // chess:game_over.winner) while playerAddress is EIP-55 checksummed. A strict
+  // === inverted the result — the on-chain winner rendered "Perdiste".
   const outcome: DuelOutcome = result.isTie
     ? 'draw'
-    : result.winnerId === playerAddress
+    : result.winnerId.toLowerCase() === playerAddress.toLowerCase()
       ? 'win'
       : 'lose';
 
@@ -31,6 +34,10 @@ export function buildSkillDuelResult(
   const opponentDisplay =
     outcome === 'lose' ? result.winnerDisplay : result.loserDisplay;
 
+  // @security Display-only mapper: prizeAmount/feeAmount/entryAmount are formatted
+  // strings sourced from `tier` for the result UI — this is NOT a canonical funds
+  // path. On-chain amount/winner verification lives in useDuelOnChainResolver and
+  // the vault contract.
   return {
     outcome,
     playerResult: playerDisplay,

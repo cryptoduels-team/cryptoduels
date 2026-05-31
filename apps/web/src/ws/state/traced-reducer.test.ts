@@ -12,7 +12,7 @@ import { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { wsLog } from '@/ws/lib/ws-log';
-import { type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-reducer';
+import { type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 import { tracedGameReducer } from '@/ws/state/traced-reducer';
 
 vi.mock('@/ws/lib/ws-log', () => {

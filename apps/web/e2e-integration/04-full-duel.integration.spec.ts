@@ -37,7 +37,7 @@ import {
 } from './fixtures/chain-helpers';
 import { PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
 
-const TIER_AMOUNT = parseUnits('5', 6); // tier 1 = 5 USDC entry
+const TIER_AMOUNT = parseUnits('1', 6); // tier 1 = 1 USDC entry (matches Saigon on-chain)
 const TIER_FEE_BPS = 500; // 5%
 const GAME_COINFLIP = 0;
 const TIER_ID = 1;

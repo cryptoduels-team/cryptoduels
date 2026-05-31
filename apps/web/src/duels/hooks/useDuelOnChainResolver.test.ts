@@ -560,6 +560,36 @@ describe('useDuelOnChainResolver', () => {
     expect(consoleErrorSpy).toHaveBeenCalled();
   });
 
+  // 12b. WS verification: on-chain winner is OPPONENT → outcome=lose
+  it('resolves outcome=lose when the on-chain winner is the opponent', async () => {
+    const onResolved = vi.fn<OnResolvedFn>();
+    // Both log and game result must agree: OPPONENT wins, PLAYER loses.
+    const client = makeMockClient({
+      events: [makeDuelResolvedLog(OPPONENT)],
+    });
+    const plugin = makePlugin(makeGameResult(OPPONENT));
+
+    const params = makeDefaultParams({
+      wsMatchPhase: 'resolved',
+      wsDuelResult: makeWsDuelResult(),
+      publicClient: client,
+      gamePlugin: plugin,
+      onResolved,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    expect(onResolved).toHaveBeenCalledTimes(1);
+    const payload = onResolved.mock.calls[0][0];
+    expect(payload.result.outcome).toBe('lose');
+    // biome-ignore lint/style/noNonNullAssertion: test — gameResult non-null verified by outcome assertion above
+    expect(payload.gameResult!.winnerId).toBe(OPPONENT);
+  });
+
   // 13. Prize calculation uses tier config
   it('calls calculateDuelPrize with correct tier config args', async () => {
     const onResolved = vi.fn<OnResolvedFn>();

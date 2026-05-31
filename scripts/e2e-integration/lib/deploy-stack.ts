@@ -5,9 +5,10 @@
  *   1. MockERC20 (acting as USDC, 6 decimals)
  *   2. MockVRFCoordinator
  *   3. GameResolver
- *   4. CryptoDuelsVault (NOT via UUPS proxy — direct deploy + initialize.
- *      Skipping the proxy for F2-P0 is acceptable: we test fund flow, not
- *      upgrade. Production uses UUPS via rocketh.)
+ *   4. CryptoDuelsVault implementation + TestProxy (UUPS proxy). The vault's
+ *      initialize() is embedded as the proxy constructor's initData, so the
+ *      proxy is live-initialized in a single deploy. Mirrors production, which
+ *      also runs UUPS (via rocketh): same implementation + proxy + initialize.
  *   5. Mint 1000 USDC to player A and player B
  *
  * Returns the addresses for `.env.integration`.
@@ -57,8 +58,28 @@ const REPO_ROOT = resolve(__dirname, '..', '..', '..');
 function loadArtifact(folder: string, name: string): Artifact {
   const root = join(REPO_ROOT, 'contracts', 'artifacts', 'contracts');
   const path = join(root, folder, `${name}.json`);
-  const raw = JSON.parse(readFileSync(path, 'utf8')) as Artifact;
-  return { abi: raw.abi, bytecode: raw.bytecode };
+  const raw: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (
+    typeof raw !== 'object' ||
+    raw === null ||
+    !Array.isArray((raw as { abi?: unknown }).abi) ||
+    typeof (raw as { bytecode?: unknown }).bytecode !== 'string'
+  ) {
+    throw new Error(`Invalid artifact ${path}: expected { abi: [], bytecode: "0x.." }`);
+  }
+  // Shape validated above — safe to narrow.
+  const { abi, bytecode } = raw as Artifact;
+  return { abi, bytecode };
+}
+
+/** Narrow viem's `contractAddress: Address | null` — null means the deploy tx
+ *  mined without creating a contract (revert/invalid). Fail loud instead of
+ *  casting null to Address and pointing later calls at a non-existent address. */
+function requireAddress(addr: Address | null, label: string): Address {
+  if (!addr) {
+    throw new Error(`${label} deploy failed: receipt has no contractAddress`);
+  }
+  return addr;
 }
 
 export type DeployedAddresses = {
@@ -95,7 +116,7 @@ export async function deployStack(): Promise<DeployedAddresses> {
     args: ['Mock USDC', 'USDC', 6],
   });
   const usdcReceipt = await publicClient.waitForTransactionReceipt({ hash: usdcHash });
-  const usdc = usdcReceipt.contractAddress as Address;
+  const usdc = requireAddress(usdcReceipt.contractAddress, 'USDC');
   console.log(`[deploy] USDC = ${usdc}`);
 
   console.log('[deploy] MockVRFCoordinator...');
@@ -105,7 +126,7 @@ export async function deployStack(): Promise<DeployedAddresses> {
     args: [],
   });
   const vrfReceipt = await publicClient.waitForTransactionReceipt({ hash: vrfHash });
-  const vrf = vrfReceipt.contractAddress as Address;
+  const vrf = requireAddress(vrfReceipt.contractAddress, 'MockVRFCoordinator');
   console.log(`[deploy] VRF = ${vrf}`);
 
   console.log('[deploy] GameResolver...');
@@ -115,7 +136,7 @@ export async function deployStack(): Promise<DeployedAddresses> {
     args: [],
   });
   const resolverReceipt = await publicClient.waitForTransactionReceipt({ hash: resolverHash });
-  const resolver = resolverReceipt.contractAddress as Address;
+  const resolver = requireAddress(resolverReceipt.contractAddress, 'GameResolver');
   console.log(`[deploy] Resolver = ${resolver}`);
 
   console.log('[deploy] CryptoDuelsVault (implementation)...');
@@ -125,7 +146,7 @@ export async function deployStack(): Promise<DeployedAddresses> {
     args: [vrf],
   });
   const implReceipt = await publicClient.waitForTransactionReceipt({ hash: implHash });
-  const implAddr = implReceipt.contractAddress as Address;
+  const implAddr = requireAddress(implReceipt.contractAddress, 'CryptoDuelsVault impl');
   console.log(`[deploy] Vault impl = ${implAddr}`);
 
   console.log('[deploy] TestProxy(impl, initData) — UUPS proxy with embedded init');
@@ -148,7 +169,7 @@ export async function deployStack(): Promise<DeployedAddresses> {
     args: [implAddr, initData],
   });
   const proxyReceipt = await publicClient.waitForTransactionReceipt({ hash: proxyHash });
-  const vaultAddr = proxyReceipt.contractAddress as Address;
+  const vaultAddr = requireAddress(proxyReceipt.contractAddress, 'TestProxy');
   console.log(`[deploy] Vault proxy = ${vaultAddr}`);
 
   // Mint 1000 USDC to player A and player B
@@ -166,16 +187,36 @@ export async function deployStack(): Promise<DeployedAddresses> {
     console.log(`[deploy] minted 1000 USDC to player ${label} (${addr})`);
   }
 
-  // Configure tier 1: 5 USDC entry, 500 bps (5%) fee. Used by RED-4.
+  // Configure tier 1: 1 USDC entry, 500 bps (5%) fee. Used by RED-4.
+  // Matches on-chain Saigon production config: tiers(1) = 1_000000, 500 bps.
   // The deployer holds DEFAULT_ADMIN_ROLE — only role authorized to set tiers.
   const setTierHash = await walletClient.writeContract({
     address: vaultAddr,
     abi: vault.abi,
     functionName: 'setTier',
-    args: [1, parseUnits('5', 6), 500, true],
+    args: [1, parseUnits('1', 6), 500, true],
   });
   await publicClient.waitForTransactionReceipt({ hash: setTierHash });
-  console.log('[deploy] tier 1 set: 5 USDC entry, 5% fee, active');
+  console.log('[deploy] tier 1 set: 1 USDC entry, 5% fee, active');
+
+  // Register skill game types so createDuel(gameType=chess/pong) does not revert.
+  // Without setSkillGameType(gameType, true), the vault reverts with NotSkillGame on
+  // resolveSkillDuel and ALSO misroutes VRF-less duels. The deployer holds
+  // DEFAULT_ADMIN_ROLE — the only role authorised to call setSkillGameType.
+  // CHESS_GAME_ID=3, PONG_GAME_ID=4 — must match apps/web/src/games/registry.ts.
+  for (const [label, gameType] of [
+    ['chess', 3],
+    ['pong', 4],
+  ] as const) {
+    const skillHash = await walletClient.writeContract({
+      address: vaultAddr,
+      abi: vault.abi,
+      functionName: 'setSkillGameType',
+      args: [gameType, true],
+    });
+    await publicClient.waitForTransactionReceipt({ hash: skillHash });
+    console.log(`[deploy] setSkillGameType(${gameType}, true) — ${label} registered as skill game`);
+  }
 
   return {
     vault: vaultAddr,

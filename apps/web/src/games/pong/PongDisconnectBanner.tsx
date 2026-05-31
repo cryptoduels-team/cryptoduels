@@ -8,21 +8,29 @@ import { spring } from '@/shared/lib/motion';
 const TICK_INTERVAL_MS = 250;
 const DEFAULT_SECONDS_LEFT = 5;
 
-// Banner shown while opponent is disconnected; countdown is derived from
-// (startedAtMs, graceMs, Date.now()) on every render — no cascading setState.
+// Banner shown while opponent is disconnected. The countdown start instant is
+// captured here (client clock) when the disconnect appears — the wire payload
+// carries no timestamp, and stamping it in the reducer would make the reducer
+// impure; a server stamp would skew against this view's Date.now(). The displayed
+// countdown is derived from (startedAtMs, graceMs, Date.now()) every tick.
 export function PongDisconnectBanner() {
   const { pongOpponentDisconnect } = useWsContext();
   // Re-render tick; the displayed countdown is computed below, not stored.
   const [, setTick] = useState(0);
+  const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
 
-  const startedAtMs = pongOpponentDisconnect?.startedAtMs ?? null;
   const graceMs = pongOpponentDisconnect?.graceMs ?? null;
 
   useEffect(() => {
-    if (startedAtMs === null || graceMs === null) return;
+    if (!pongOpponentDisconnect) {
+      setStartedAtMs(null);
+      return;
+    }
+    // New disconnect object → stamp the start instant and arm the tick.
+    setStartedAtMs(Date.now());
     const id = setInterval(() => setTick((t) => t + 1), TICK_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [startedAtMs, graceMs]);
+  }, [pongOpponentDisconnect]);
 
   const secondsLeft =
     startedAtMs !== null && graceMs !== null

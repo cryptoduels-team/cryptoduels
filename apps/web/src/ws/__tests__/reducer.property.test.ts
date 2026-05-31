@@ -22,13 +22,8 @@ import { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  type Action,
-  type GameState,
-  gameReducer,
-  INITIAL_GAME_STATE,
-  type MatchPhase,
-} from '@/ws/state/game-reducer';
+import { type Action, type GameState, INITIAL_GAME_STATE, type MatchPhase } from '@/ws/state/game-state';
+import { gameReducer } from '@/ws/state/game-reducer';
 
 // ─── Arbitrary builders ──────────────────────────────────────────────────
 
@@ -201,8 +196,17 @@ describe('gameReducer · property-based invariants', () => {
             case 'match:pending':
               return state.matchPhase !== 'searching' && state.matchPhase !== 'offered';
             case 'match:found':
+              // 'idle' is stale only when lastDuelId is null (disconnect case,
+              // no prior resolved duel this session) or duelId matches the prior
+              // resolved duel. When lastDuelId is set and duelId is fresh,
+              // the reducer accepts it (play-again instant re-match window).
+              if (state.matchPhase === 'idle') {
+                return (
+                  state.lastDuelId === null ||
+                  msg.payload.duelId === state.lastDuelId
+                );
+              }
               return (
-                state.matchPhase === 'idle' ||
                 state.matchPhase === 'resolving' ||
                 state.matchPhase === 'resolved'
               );
@@ -365,19 +369,12 @@ describe('gameReducer · property-based invariants', () => {
   // rendering ("cannot read property of undefined").
 
   it('INV-NoUndefinedFields — all GameState keys are defined post-reduce', () => {
-    const REQUIRED_KEYS: ReadonlyArray<keyof GameState> = [
-      'queuePosition',
-      'activeDuelId',
-      'opponent',
-      'isOpponentBot',
-      'matchedGameType',
-      'matchedTierId',
-      'matchPhase',
-      'duelResult',
-      'lastError',
-      'pendingGameStart',
-      'forceCancelledDuel',
-    ];
+    // Derive the key set from INITIAL_GAME_STATE (typed `GameState`, so TS
+    // guarantees it carries every field) instead of a hand-maintained list.
+    // A manual list silently drifts when GameState grows — it had already lost
+    // botOfferExpiresInMs, pendingPongGameStart and pongOpponentDisconnect.
+    // Deriving here makes the oracle self-complete and drift-proof.
+    const REQUIRED_KEYS = Object.keys(INITIAL_GAME_STATE) as ReadonlyArray<keyof GameState>;
     fc.assert(
       fc.property(arbReachableState, arbAction, (state, action) => {
         const next = gameReducer(state, action);

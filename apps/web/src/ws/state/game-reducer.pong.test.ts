@@ -11,7 +11,8 @@
 
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { gameReducer, INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-reducer';
+import { INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-state';
+import { gameReducer } from '@/ws/state/game-reducer';
 
 function wsMsg(payload: ServerMessage) {
   return { type: 'WS_MESSAGE', payload } as const;
@@ -104,34 +105,26 @@ describe('gameReducer — pong:opponent_disconnected', () => {
     vi.useRealTimers();
   });
 
-  it('sets pongOpponentDisconnect with correct shape + startedAtMs = Date.now()', () => {
+  it('sets pongOpponentDisconnect to the wire payload (no clock read)', () => {
     const state = matchedState(DUEL_ID);
     const next = gameReducer(
       state,
       wsMsg({ type: 'pong:opponent_disconnected', correlationId: 'c2', payload: { duelId: DUEL_ID, graceMs: 5000 } }),
     );
-    expect(next.pongOpponentDisconnect).toEqual({
-      duelId: DUEL_ID,
-      graceMs: 5000,
-      startedAtMs: FAKE_NOW,
-    });
+    expect(next.pongOpponentDisconnect).toEqual({ duelId: DUEL_ID, graceMs: 5000 });
   });
 
-  it('second message overwrites first with fresh startedAtMs', () => {
+  it('second message replaces the stored disconnect payload', () => {
     const state = matchedState(DUEL_ID);
     const first = gameReducer(
       state,
       wsMsg({ type: 'pong:opponent_disconnected', correlationId: 'c2', payload: { duelId: DUEL_ID, graceMs: 5000 } }),
     );
-
-    // Advance time by 100 ms
-    vi.advanceTimersByTime(100);
-
     const second = gameReducer(
       first,
       wsMsg({ type: 'pong:opponent_disconnected', correlationId: 'c3', payload: { duelId: DUEL_ID, graceMs: 5000 } }),
     );
-    expect(second.pongOpponentDisconnect?.startedAtMs).toBe(FAKE_NOW + 100);
+    expect(second.pongOpponentDisconnect).toEqual({ duelId: DUEL_ID, graceMs: 5000 });
   });
 
   it('ignored when activeDuelId does not match', () => {
@@ -141,6 +134,21 @@ describe('gameReducer — pong:opponent_disconnected', () => {
       wsMsg({ type: 'pong:opponent_disconnected', correlationId: 'c2', payload: { duelId: DUEL_ID, graceMs: 5000 } }),
     );
     expect(next.pongOpponentDisconnect).toBeNull();
+  });
+
+  it('INV-Determinism — same message reduced twice is deep-equal regardless of wall clock', () => {
+    // The reducer must be pure: reducing the same pong:opponent_disconnected at
+    // two different wall-clock instants must produce identical state (no Date.now leak).
+    const state = matchedState(DUEL_ID);
+    const msg = wsMsg({
+      type: 'pong:opponent_disconnected',
+      correlationId: 'c2',
+      payload: { duelId: DUEL_ID, graceMs: 5000 },
+    });
+    const a = gameReducer(state, msg);
+    vi.advanceTimersByTime(5000);
+    const b = gameReducer(state, msg);
+    expect(b).toEqual(a);
   });
 });
 
@@ -152,7 +160,7 @@ describe('gameReducer — pong:opponent_reconnected', () => {
   it('clears pongOpponentDisconnect', () => {
     const state: GameState = {
       ...matchedState(DUEL_ID),
-      pongOpponentDisconnect: { duelId: DUEL_ID, graceMs: 5000, startedAtMs: 1234 },
+      pongOpponentDisconnect: { duelId: DUEL_ID, graceMs: 5000 },
     };
     const next = gameReducer(
       state,
@@ -162,7 +170,7 @@ describe('gameReducer — pong:opponent_reconnected', () => {
   });
 
   it('ignored when activeDuelId does not match', () => {
-    const DISCONNECT = { duelId: DUEL_ID, graceMs: 5000 as const, startedAtMs: 999 };
+    const DISCONNECT = { duelId: DUEL_ID, graceMs: 5000 as const };
     const state: GameState = {
       ...matchedState('other-duel'),
       pongOpponentDisconnect: DISCONNECT,
@@ -183,7 +191,7 @@ describe('gameReducer — pong:game_over', () => {
   it('clears pongOpponentDisconnect on same duelId', () => {
     const state: GameState = {
       ...matchedState(DUEL_ID),
-      pongOpponentDisconnect: { duelId: DUEL_ID, graceMs: 5000, startedAtMs: 1234 },
+      pongOpponentDisconnect: { duelId: DUEL_ID, graceMs: 5000 },
     };
     const next = gameReducer(
       state,
@@ -233,7 +241,7 @@ describe('gameReducer — RESET_MATCH clears pong fields', () => {
     const state: GameState = {
       ...matchedState(DUEL_ID),
       pendingPongGameStart: GAME_START_PAYLOAD,
-      pongOpponentDisconnect: { duelId: DUEL_ID, graceMs: 5000, startedAtMs: 1234 },
+      pongOpponentDisconnect: { duelId: DUEL_ID, graceMs: 5000 },
     };
     const next = gameReducer(state, { type: 'RESET_MATCH' });
     expect(next.pendingPongGameStart).toBeNull();
@@ -250,7 +258,7 @@ describe('gameReducer — duel:force_cancelled clears pong fields', () => {
     const state: GameState = {
       ...matchedState(DUEL_ID),
       pendingPongGameStart: GAME_START_PAYLOAD,
-      pongOpponentDisconnect: { duelId: DUEL_ID, graceMs: 5000, startedAtMs: 1234 },
+      pongOpponentDisconnect: { duelId: DUEL_ID, graceMs: 5000 },
     };
     const next = gameReducer(
       state,

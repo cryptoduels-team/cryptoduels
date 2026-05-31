@@ -23,7 +23,8 @@ vi.mock('@/ws/lib/ws-log', () => {
 });
 
 // eslint-disable-next-line import/order
-import { gameReducer, INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-reducer';
+import { INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-state';
+import { gameReducer } from '@/ws/state/game-reducer';
 // eslint-disable-next-line import/order
 import { wsLog } from '@/ws/lib/ws-log';
 

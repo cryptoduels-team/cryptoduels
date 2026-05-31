@@ -28,7 +28,8 @@
     "check:storage-drift": "node scripts/check-storage-on-dep-bump.mjs",
     "test:storage-drift": "node --test scripts/check-storage-on-dep-bump.test.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
-    "test:file-size": "node --test scripts/check-file-size.test.mjs"
+    "test:file-size": "node --test scripts/check-file-size.test.mjs",
+    "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",

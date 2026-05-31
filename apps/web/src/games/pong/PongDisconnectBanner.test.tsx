@@ -1,8 +1,10 @@
 /**
  * PongDisconnectBanner — countdown banner for opponent disconnect.
  *
- * State comes from the reducer (pongOpponentDisconnect) via useWsContext,
- * NOT local useState — survives navigation away/back.
+ * The disconnect state (pongOpponentDisconnect) comes from the reducer via
+ * useWsContext; the countdown START instant is captured client-side when a new
+ * disconnect object appears (the reducer no longer reads the clock). Date.now()
+ * is driven by fake timers here.
  *
  * T24 — Strict TDD RED-first tests.
  */
@@ -21,11 +23,10 @@ const mockUseWsContext = vi.mocked(useWsContext);
 
 const BASE_MS = 1_000_000;
 
-function makeDisconnect(overrides?: Partial<{ graceMs: number; startedAtMs: number }>) {
+function makeDisconnect(overrides?: Partial<{ graceMs: number; duelId: string }>) {
   return {
     duelId: 'duel-test-1',
-    graceMs: 5000,
-    startedAtMs: BASE_MS,
+    graceMs: 5000 as const,
     ...overrides,
   };
 }
@@ -43,7 +44,7 @@ describe('PongDisconnectBanner', () => {
 
   it('PDB.1 — renders "Esperando oponente: 5s" when disconnect just started', () => {
     mockUseWsContext.mockReturnValue({
-      pongOpponentDisconnect: makeDisconnect({ startedAtMs: BASE_MS }),
+      pongOpponentDisconnect: makeDisconnect(),
     } as ReturnType<typeof useWsContext>);
 
     render(<PongDisconnectBanner />);
@@ -54,7 +55,7 @@ describe('PongDisconnectBanner', () => {
 
   it('PDB.2 — after 1000ms advance, renders "Esperando oponente: 4s"', () => {
     mockUseWsContext.mockReturnValue({
-      pongOpponentDisconnect: makeDisconnect({ startedAtMs: BASE_MS }),
+      pongOpponentDisconnect: makeDisconnect(),
     } as ReturnType<typeof useWsContext>);
 
     render(<PongDisconnectBanner />);
@@ -77,9 +78,9 @@ describe('PongDisconnectBanner', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('PDB.4 — duplicate event with newer startedAtMs resets countdown to 5s', () => {
-    const disconnect1 = makeDisconnect({ startedAtMs: BASE_MS });
-    const disconnect2 = makeDisconnect({ startedAtMs: BASE_MS + 3000 });
+  it('PDB.4 — a fresh disconnect object resets the countdown to 5s', () => {
+    const disconnect1 = makeDisconnect();
+    const disconnect2 = makeDisconnect();
 
     mockUseWsContext.mockReturnValue({
       pongOpponentDisconnect: disconnect1,
@@ -87,7 +88,7 @@ describe('PongDisconnectBanner', () => {
 
     const { rerender } = render(<PongDisconnectBanner />);
 
-    // Advance to 3s elapsed on first disconnect
+    // Advance to 3s elapsed on the first disconnect
     act(() => {
       vi.setSystemTime(BASE_MS + 3000);
       vi.advanceTimersByTime(250);
@@ -95,14 +96,14 @@ describe('PongDisconnectBanner', () => {
 
     expect(screen.getByText(/^Esperando oponente: 2s$/)).toBeInTheDocument();
 
-    // New disconnect arrives — same system time, new startedAtMs
+    // A fresh disconnect object arrives — the effect re-captures the start instant.
     mockUseWsContext.mockReturnValue({
       pongOpponentDisconnect: disconnect2,
     } as ReturnType<typeof useWsContext>);
 
     rerender(<PongDisconnectBanner />);
 
-    // Effect re-runs with new object: elapsed = 0 → back to 5s
+    // Re-captured at the current clock: elapsed = 0 → back to 5s.
     expect(screen.getByText(/^Esperando oponente: 5s$/)).toBeInTheDocument();
   });
 
@@ -152,7 +153,7 @@ describe('PongDisconnectBanner', () => {
   it('PDB.8 — tab-resume: countdown corrects after backgrounded tab drift', () => {
     // Start at BASE_MS, elapsed = 0 → 5s
     mockUseWsContext.mockReturnValue({
-      pongOpponentDisconnect: makeDisconnect({ startedAtMs: BASE_MS }),
+      pongOpponentDisconnect: makeDisconnect(),
     } as ReturnType<typeof useWsContext>);
 
     render(<PongDisconnectBanner />);
@@ -163,7 +164,7 @@ describe('PongDisconnectBanner', () => {
       vi.advanceTimersByTime(250);
     });
 
-    // elapsed = 3250ms → remaining = ceil((5000 - 3250) / 1000) = ceil(1.75) = 2
+    // start captured at mount (BASE_MS); tick at BASE_MS+3000 → elapsed 3000 → ceil(2000/1000) = 2
     expect(screen.getByText(/^Esperando oponente: 2s$/)).toBeInTheDocument();
   });
 });

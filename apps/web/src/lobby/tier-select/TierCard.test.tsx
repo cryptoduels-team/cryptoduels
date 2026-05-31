@@ -65,3 +65,37 @@ describe('TierCard — onClick wiring', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('TierCard — disabled prop', () => {
+  it('TC.6 — disabled=true: has aria-disabled="true"', () => {
+    render(<TierCard tier={TIER} isSelected={false} onClick={() => {}} disabled />);
+    expect(screen.getByRole('radio')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('TC.7 — disabled=true: onClick is NOT called when clicked', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<TierCard tier={TIER} isSelected={false} onClick={onClick} disabled />);
+    await user.click(screen.getByRole('radio'));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('TC.8 — disabled=true: renders "No disponible" text', () => {
+    render(<TierCard tier={TIER} isSelected={false} onClick={() => {}} disabled />);
+    expect(screen.getByText('No disponible')).toBeInTheDocument();
+  });
+
+  it('TC.9 — disabled=false (default): onClick is called normally and no "No disponible" text', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<TierCard tier={TIER} isSelected={false} onClick={onClick} />);
+    await user.click(screen.getByRole('radio'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('No disponible')).not.toBeInTheDocument();
+  });
+
+  it('TC.10 — disabled=true: aria-checked is false even if isSelected would be true', () => {
+    render(<TierCard tier={TIER} isSelected onClick={() => {}} disabled />);
+    expect(screen.getByRole('radio')).toHaveAttribute('aria-checked', 'false');
+  });
+});

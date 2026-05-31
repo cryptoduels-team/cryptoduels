@@ -19,125 +19,17 @@
  *   match state. A regression that allowed `duel:resolved` from a
  *   pre-`matched` phase would freeze the UI in a fake "you won" state
  *   without an on-chain anchor — fund-display divergence.
+ *
+ * Type declarations and initial state live in `./game-state.ts`
+ * (CLAUDE.md 400-line compliance split).
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel';
-import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { wsLog } from '@/ws/lib/ws-log';
-
-/** Derived from the shared ServerMessage union — eliminates manual type duplication. */
-export type ForceCancelledDuel = Extract<
-  ServerMessage,
-  { type: 'duel:force_cancelled' }
->['payload'];
-
-/** Buffered pong:game_start payload — survives route transition lobby → /duel. */
-export type PendingPongGameStart = Extract<ServerMessage, { type: 'pong:game_start' }>['payload'];
-
-/** Pong opponent disconnect — timestamp-based so the reducer stays pure (ADR-3). */
-export interface PongOpponentDisconnect {
-  readonly duelId: string; readonly graceMs: 5000; readonly startedAtMs: number;
-}
-
-/**
- * Match phase state machine. The `'offered'` phase lives between `'searching'`
- * and `'pending'` for the Property #8 (MATCHMAKING-CONSTITUTION) consent flow:
- * the server has dispatched `queue:bot_offered` and is waiting for the client
- * to send `queue:bot_accepted` (→ `'pending'`) or `queue:leave` (→ `'idle'`).
- */
-export type MatchPhase =
-  | 'idle'
-  | 'searching'
-  | 'offered'
-  | 'pending'
-  | 'matched'
-  | 'resolving'
-  | 'resolved';
-
-export interface DuelResolvedPayload {
-  readonly duelId: string;
-  readonly seed: string;
-  readonly winner: `0x${string}`;
-  readonly gameType: number;
-}
-
-export interface PendingGameStart {
-  readonly duelId: string;
-  readonly color: 'white' | 'black';
-  readonly opponentAddress: `0x${string}`;
-  readonly timeMs: number;
-}
-
-export interface GameState {
-  readonly queuePosition: number | null;
-  readonly activeDuelId: string | null;
-  readonly opponent: `0x${string}` | null;
-  readonly isOpponentBot: boolean;
-  /** Server-confirmed game type, narrowed to the registered union so
-   * downstream consumers (URL builders, navigation) need no `as GameType`
-   * cast. The server contract guarantees a registered value when set. */
-  readonly matchedGameType: GameType | null;
-  readonly matchedTierId: number | null;
-  readonly matchPhase: MatchPhase;
-  readonly duelResult: DuelResolvedPayload | null;
-  readonly lastError: ErrorCode | null;
-  /** Buffered chess:game_start for race condition — message may arrive before SkillDuelContent mounts */
-  readonly pendingGameStart: PendingGameStart | null;
-  /** Duel Reaper force-cancelled a stuck duel — triggers StuckDuelBanner */
-  readonly forceCancelledDuel: ForceCancelledDuel | null;
-  /** Buffered pong:game_start — survives route transition lobby → /duel */
-  readonly pendingPongGameStart: PendingPongGameStart | null;
-  /** Opponent disconnect grace window state; null when not disconnected */
-  readonly pongOpponentDisconnect: PongOpponentDisconnect | null;
-  /**
-   * Time window (ms) the player has to accept a bot offer before silent
-   * decline. Set when `queue:bot_offered` arrives (matchPhase → 'offered');
-   * cleared on every transition out of 'offered' (accept → 'pending',
-   * decline / silence → 'idle', RESET_MATCH).
-   */
-  readonly botOfferExpiresInMs: number | null;
-}
-
-// `Object.freeze` mirrors the pattern used for `ERROR_DESCRIPTIONS` below —
-// callers spreading `INITIAL_GAME_STATE` to build new states still works
-// (spread reads the frozen source; the new object is fresh and mutable
-// at the runtime level, immutable at the type level via the `readonly`
-// fields above).
-export const INITIAL_GAME_STATE: GameState = Object.freeze({
-  queuePosition: null,
-  activeDuelId: null,
-  opponent: null,
-  isOpponentBot: false,
-  matchedGameType: null,
-  matchedTierId: null,
-  matchPhase: 'idle' as const,
-  duelResult: null,
-  lastError: null,
-  pendingGameStart: null,
-  forceCancelledDuel: null,
-  botOfferExpiresInMs: null,
-  pendingPongGameStart: null,
-  pongOpponentDisconnect: null,
-});
-
-/** Human-readable descriptions for server error codes. */
-export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = Object.freeze({
-  QUEUE_FULL: 'La cola está llena. Intenta de nuevo en unos segundos.',
-  ALREADY_IN_QUEUE: 'Ya estás en la cola de emparejamiento.',
-  ALREADY_IN_DUEL: 'Ya tienes un duelo activo.',
-  INVALID_TIER: 'Tier no válido. Vuelve al lobby y selecciona otro.',
-  INSUFFICIENT_BALANCE: 'Saldo insuficiente para esta tarifa de entrada.',
-  RATE_LIMITED: 'Demasiadas peticiones. Espera un momento.',
-  INTERNAL_ERROR: 'Error del servidor. Intenta de nuevo.',
-});
-
-export type Action =
-  | { type: 'WS_MESSAGE'; payload: ServerMessage }
-  | { type: 'RESET' }
-  | { type: 'RESET_MATCH' }
-  | { type: 'CLEAR_PENDING_GAME_START' }
-  | { type: 'CLEAR_FORCE_CANCELLED' }
-  | { type: 'CLEAR_PENDING_PONG_GAME_START' };
+import {
+  type Action,
+  type GameState,
+  INITIAL_GAME_STATE,
+} from '@/ws/state/game-state';
 
 /** Bot address from env — used to detect bot opponents on the client side */
 const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
@@ -161,6 +53,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
       pongOpponentDisconnect: null,
       // Clear lastError: derivePhase() freezes UI on stale errors (RESET_MATCH = explicit start-over).
       lastError: null,
+      // NOTE: lastDuelId is intentionally NOT cleared here. It persists through
+      // play-again so the match:found guard can discriminate fresh vs stale
+      // messages arriving in the idle window before queue:joined is processed.
+      // RESET (full disconnect) clears it via INITIAL_GAME_STATE.
     };
   }
   if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
@@ -241,8 +137,17 @@ export function gameReducer(state: GameState, action: Action): GameState {
         botOfferExpiresInMs: null,
       };
     case 'match:found': {
-      // Ignore stale match if user already cancelled (phase reset to idle)
-      if (state.matchPhase === 'idle') return state;
+      // Play-again idle window guard: match:found may arrive in 'idle' if
+      // handlePlayAgain dispatched RESET_MATCH and the server matched the
+      // player BEFORE queue:joined was processed (instant re-match race).
+      // Accept ONLY when lastDuelId is set (player resolved a prior duel this
+      // session = play-again context) AND the incoming duelId is FRESH (not the
+      // same duel being replayed). When lastDuelId is null the player was only
+      // searching when RESET fired (disconnect) — drop to preserve R.22.
+      if (state.matchPhase === 'idle') {
+        if (state.lastDuelId === null || msg.payload.duelId === state.lastDuelId) return state;
+        // Fresh duelId during play-again idle window — fall through to accept.
+      }
       // Idempotency: ignore duplicate match:found for same duel
       if (state.matchPhase === 'matched' && state.activeDuelId === msg.payload.duelId) return state;
       // Stale match:found arriving after the duel already started resolving
@@ -262,6 +167,11 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'matched',
         queuePosition: null,
         forceCancelledDuel: null,
+        // Entering a fresh `matched` state: the previous duel's result must not
+        // leak. The normal play-again path already cleared it via queue:joined;
+        // the idle-window accept path (lastDuelId fresh) skips queue:joined, so
+        // clear it here too — keeps `matched` free of any prior `duelResult`.
+        duelResult: null,
       };
     }
     case 'duel:resolving':
@@ -290,6 +200,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       return {
         ...state,
         matchPhase: 'resolved',
+        lastDuelId: msg.payload.duelId,
         duelResult: {
           duelId: msg.payload.duelId,
           seed: msg.payload.seed,
@@ -384,7 +295,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
       return { ...state, pendingPongGameStart: msg.payload };
     case 'pong:opponent_disconnected':
       if (state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pongOpponentDisconnect: { duelId: msg.payload.duelId, graceMs: msg.payload.graceMs, startedAtMs: Date.now() } };
+      // Store the wire payload verbatim — the countdown start instant is captured
+      // in the view (PongDisconnectBanner), keeping this reducer pure.
+      return { ...state, pongOpponentDisconnect: msg.payload };
     case 'pong:opponent_reconnected':
       if (state.activeDuelId !== msg.payload.duelId) return state;
       return { ...state, pongOpponentDisconnect: null };

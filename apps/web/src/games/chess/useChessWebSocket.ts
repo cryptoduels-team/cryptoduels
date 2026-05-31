@@ -73,8 +73,10 @@ export function useChessWebSocket({
           if (msg.payload.duelId !== duelId) return;
           const winner = msg.payload.winner;
           const reason = msg.payload.reason;
+          // Case-insensitive: the worker sends `winner` lowercased; playerAddress
+          // is EIP-55 checksummed. A strict === inverted winner/loser.
           const loserAddr = winner
-            ? winner === playerAddress
+            ? winner.toLowerCase() === playerAddress.toLowerCase()
               ? opponentAddress
               : playerAddress
             : '';
