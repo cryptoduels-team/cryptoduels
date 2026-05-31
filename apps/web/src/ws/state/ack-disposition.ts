@@ -44,7 +44,13 @@ const PRE_MATCH_PHASES: ReadonlySet<MatchPhase> = new Set<MatchPhase>([
 export function shouldDeferAck(prev: GameState, msg: ServerMessage, next: GameState): boolean {
   if (next !== prev) return false; // APPLIED — state advanced.
   if (msg.type !== 'chess:game_start' && msg.type !== 'pong:game_start') return false;
+  // Runtime guard: a game_start whose duelId is missing or empty (malformed
+  // payload — the static type says string, but the wire can lie) can never be
+  // buffered against a real duel, so deferring it would have the server retry
+  // forever. Absorb (ack) it instead.
+  const { duelId } = msg.payload;
+  if (typeof duelId !== 'string' || duelId.length === 0) return false;
   // game_start dropped (next === prev): DEFER only if the client is pre-match
   // for a duel it has not already resolved. Otherwise it is stale → ABSORBED.
-  return PRE_MATCH_PHASES.has(prev.matchPhase) && msg.payload.duelId !== prev.lastDuelId;
+  return PRE_MATCH_PHASES.has(prev.matchPhase) && duelId !== prev.lastDuelId;
 }
