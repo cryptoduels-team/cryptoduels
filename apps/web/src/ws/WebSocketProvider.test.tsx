@@ -6,9 +6,9 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
 
 // ── Module mocks (hoisted) ──────────────────────────────────────────────
@@ -46,12 +46,12 @@ vi.mock('@/shared/lib/toast', () => ({
 
 // ── Imports (after mocks) ───────────────────────────────────────────────
 
-import { WebSocketProvider, useWsContext } from './WebSocketProvider';
+import { gameReducer } from './state/game-reducer';
 // Internal reducer types live in `state/game-state` — the provider
 // re-exports only the small surface external consumers need
 // (`DuelResolvedPayload`, `MatchPhase`). Tests import from the source.
 import { type GameState, INITIAL_GAME_STATE, type MatchPhase } from './state/game-state';
-import { gameReducer } from './state/game-reducer';
+import { useWsContext, WebSocketProvider } from './WebSocketProvider';
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 
@@ -254,6 +254,69 @@ describe('WebSocketProvider', () => {
     });
 
     expect(mockSend).toHaveBeenCalledWith({ type: 'ack', correlationId: 'cid-applied-gs' });
+  });
+
+  // ── 9. Play-again race: RESET_MATCH then a too-early game_start in the same
+  //       commit window must NOT be acked (regression for the gameStateRef
+  //       staleness HIGH — #2444 adversarial finding). ──────────────────────
+  //
+  // Scenario: client is matched for duel-A. User clicks Play Again →
+  // ws.dispatch(RESET_MATCH) (non-WS, synchronous). The server instantly sends
+  // chess:game_start for the NEW duel-B as a WS macrotask BEFORE React commits
+  // the RESET_MATCH render. handleMessage must classify game_start against the
+  // POST-reset state (idle → DEFER → withhold ack so the worker retries), not
+  // the stale matched/duel-A state (→ premature ack → game_start lost → frozen
+  // game, escrowed funds).
+  //
+  // CRITICAL: the RESET_MATCH dispatch and the game_start delivery share ONE
+  // act() block. Splitting them flushes the effect between calls, the ref
+  // catches up, and the race is hidden — the test would pass on buggy code and
+  // pin nothing. Keep them together.
+  it('9 — does NOT ack a too-early game_start racing a RESET_MATCH (play-again)', () => {
+    const { result } = renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+
+    // Reach matched for duel-A.
+    act(() => {
+      capturedOnMessage?.({
+        type: 'queue:joined',
+        correlationId: 'q9',
+        payload: { tier: 1, position: 1, gameType: 3 },
+      });
+    });
+    act(() => {
+      capturedOnMessage?.({
+        type: 'match:found',
+        correlationId: 'mf9',
+        payload: {
+          duelId: '100',
+          opponent: '0x3333333333333333333333333333333333333333',
+          gameType: 3,
+          entryAmount: '1000000',
+        },
+      });
+    });
+    expect(result.current.matchPhase).toBe('matched');
+
+    mockSend.mockClear();
+
+    // The race — single act() window: RESET_MATCH (non-WS) then game_start for a
+    // fresh duel-B arrive before the React commit reconciles the state ref.
+    act(() => {
+      result.current.dispatch({ type: 'RESET_MATCH' });
+      capturedOnMessage?.({
+        type: 'chess:game_start',
+        correlationId: 'cid-race-gs',
+        payload: {
+          duelId: '200',
+          color: 'white',
+          opponentAddress: '0x4444444444444444444444444444444444444444',
+          timeMs: 600000,
+        },
+      });
+    });
+
+    // Withheld: the worker must retry until the client buffers duel-B's start.
+    expect(mockSend).not.toHaveBeenCalledWith({ type: 'ack', correlationId: 'cid-race-gs' });
   });
 });
 
