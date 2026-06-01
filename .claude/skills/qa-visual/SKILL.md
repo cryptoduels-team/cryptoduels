@@ -11,7 +11,7 @@ auto_invoke:
   - "visual regression"
   - "screenshot comparison"
   - "detectar drift visual"
-allowed-tools: Bash, Read, Glob, Grep, Agent, TodoWrite
+allowed-tools: Bash, Read, Glob, Grep
 metadata:
   filePattern: null
   bashPattern:

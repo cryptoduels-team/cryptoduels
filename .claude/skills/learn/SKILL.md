@@ -35,7 +35,7 @@ en `.claude/skills/`.
 
 #### Step 0: Entrevista de alcance
 
-1. **Entrar en plan mode** (usar `EnterPlanMode` tool)
+1. **Entrar en plan mode** si el host lo soporta (`EnterPlanMode` en Claude Code); si no, presentar las preguntas como lista numerada directamente en el chat y esperar la respuesta del usuario antes de continuar.
 2. Hacer las siguientes preguntas al usuario (adaptar segun contexto):
 
 | # | Pregunta | Proposito |
@@ -52,7 +52,7 @@ en `.claude/skills/`.
    - Profundidad: shallow vs deep
    - Relacion con skills existentes (nueva, extension, o reference)
 4. Presentar el brief al usuario y pedir confirmacion
-5. **Salir de plan mode** (`ExitPlanMode`) y proceder a Fase A con el brief como guia
+5. **Salir de plan mode** (`ExitPlanMode` en Claude Code) o, si el host no lo tiene, confirmar con el usuario que el brief está aprobado.
 
 **Si el usuario ya proporciono contexto extenso**, reducir las preguntas a las 1-2 que no esten respondidas. No ser redundante.
 

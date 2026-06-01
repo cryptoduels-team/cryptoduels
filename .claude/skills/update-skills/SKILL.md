@@ -15,7 +15,7 @@ auto_invoke:
   - "detectar drift de versiones"
   - "sincronizar best practices"
   - "actualizar grupo de skills"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch, Agent
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
 ## Context Economy
@@ -80,7 +80,7 @@ best practices. Complementa a `/learn` (que crea skills nuevas).
 5. **Entrevista de alcance (simplificada)**: preguntar al usuario:
    - "¿Que motiva la actualizacion del grupo?" (version bump, refresh general, bug encontrado)
    - "¿Refresh rapido o profundo?" (normal vs --deep)
-6. **Lanzar agentes en paralelo**: max **5 agentes simultaneos**.
+6. **Lanzar agentes en paralelo**: max **5 agentes simultaneos**. (El modo --group requiere la herramienta `Agent` de sub-agentes — solo disponible en Claude Code. En hosts sin sub-agentes, usar el modo individual: una skill a la vez.)
    - Si el grupo tiene >5 skills, procesar en batches de 5.
    - Esperar a que termine el batch actual antes de lanzar el siguiente.
    - Cada agente ejecuta el flujo completo de Fase A + B + C para su skill.
@@ -143,7 +143,7 @@ Y totales: N actualizadas, N al dia, N con error, N skipped.
 
 #### Step 0: Entrevista de alcance
 
-1. **Entrar en plan mode** (usar `EnterPlanMode` tool)
+1. **Entrar en plan mode** si el host lo soporta (`EnterPlanMode` en Claude Code); si no, presentar las preguntas como lista numerada directamente en el chat y esperar la respuesta del usuario antes de continuar.
 2. Hacer las siguientes preguntas al usuario (adaptar segun contexto):
 
 | # | Pregunta | Proposito |
@@ -155,7 +155,7 @@ Y totales: N actualizadas, N al dia, N con error, N skipped.
 
 3. Con las respuestas, sintetizar un **brief de actualizacion**
 4. Presentar el brief al usuario y pedir confirmacion
-5. **Salir de plan mode** (`ExitPlanMode`) y proceder a Fase A con el brief como guia
+5. **Salir de plan mode** (`ExitPlanMode` en Claude Code) o, si el host no lo tiene, confirmar con el usuario que el brief está aprobado.
 
 ---
 
