@@ -1,5 +1,5 @@
 ---
-description: Pipeline unificado agnostico (v2) — carga skills + TDD + SDD, sin plugins de Claude Code.
+description: Pipeline unificado agnostico — carga skills + TDD + SDD, sin plugins de Claude Code.
 agent: gentle-orchestrator
 ---
 
