@@ -4,7 +4,7 @@ description: >-
   Motor de revisión de código agnóstico (host-independiente). Reemplaza la
   dependencia de plugins de Claude Code (/pr-review-toolkit:review-pr, /simplify)
   por un procedimiento de revisión multi-dimensión mecánico y portable, ejecutable
-  inline por un modelo de cualquier potencia. Usar desde enterprise-review-v2 o
+  inline por un modelo de cualquier potencia. Usar desde enterprise-review o
   standalone. Trigger: revisar un diff/PR sin depender de plugins de un agente.
 trigger: "revisar codigo o PR de forma agnostica al agente, sin plugins de Claude Code"
 scope: root
@@ -28,7 +28,7 @@ El pipeline de review dependía de `/pr-review-toolkit:review-pr` y `/simplify`,
 
 ## Procedimiento inline (sigue estos pasos en orden)
 
-1. **Capturar el diff**: `git diff {BASE}...HEAD` (incremental; `{BASE}` lo aporta la ronda en enterprise-review-v2, o usa `origin/main`/el commit base del PR en standalone). Lista los ficheros tocados.
+1. **Capturar el diff**: `git diff {BASE}...HEAD` (incremental; `{BASE}` lo aporta la ronda en enterprise-review, o usa `origin/main`/el commit base del PR en standalone). Lista los ficheros tocados.
 2. **Escanear por dimensión**: para cada dimensión D1-D4 (abajo), busca en el diff + los ficheros tocados SUS patrones concretos. Anota cada candidato como `{dimension, location, issue}`.
 3. **Clasificar**: a cada candidato asígnale DOS cosas INDEPENDIENTES — `confidence` 0-100 (¿es REAL, no falsa alarma?) y `severity` (qué impacto tiene SI es real; ver "Severidad"). Guía de **confianza** (mide certeza, NO impacto): **0-25** falso positivo · **26-50** dudoso/nitpick · **51-75** probablemente real pero sin evidencia directa que lo confirme · **76-90** casi seguro, evidencia directa en el diff · **91-100** certeza, patrón explícito presente. (Un bug MEDIUM del que estás 100% seguro = severity MEDIUM, confidence 95 → pasa el gate.)
 4. **Gate anti-ruido (CLAVE — es el valor de esta skill)**: el agente real `code-reviewer` reporta SOLO `confidence >= 80` ("filter aggressively, quality over quantity"). Reporta solo los findings con **confidence >= 80**. **Excepción CryptoDuels**: un finding de **seguridad o fund-loss** se reporta aunque `confidence < 80` (mejor un falso positivo que perder fondos) — márcalo para ASK humano. Descarta el resto y cuenta cuántos.
@@ -58,13 +58,13 @@ El plugin real tenía **6** agentes; v2 los mapea así (nada se pierde):
 
 - **D1** ← code-reviewer · **D2** ← code-simplifier (+ `/simplify`) · **D3** ← silent-failure-hunter · **D4** ← type-design-analyzer.
 - **Comentarios** (era comment-analyzer): dentro de D1/D2 — un comentario que miente sobre el código es un finding.
-- **Tests** (era pr-test-analyzer): NO aquí — lo cubren los quality-gates de coverage + la fase TDD del pipeline `enforce-skills-v2`.
-- **Seguridad profunda** (paths de fondos: `contracts/`, `auth/`, `wallet/`, `operator`): D1 hace el triage inline; el toolchain completo (Slither/Semgrep/invariants/OWASP SC Top 10) lo aporta la skill `self-security-audit`, que `enterprise-review-v2` carga en R0.5. code-review NO la reemplaza.
+- **Tests** (era pr-test-analyzer): NO aquí — lo cubren los quality-gates de coverage + la fase TDD del pipeline `enforce-skills`.
+- **Seguridad profunda** (paths de fondos: `contracts/`, `auth/`, `wallet/`, `operator`): D1 hace el triage inline; el toolchain completo (Slither/Semgrep/invariants/OWASP SC Top 10) lo aporta la skill `self-security-audit`, que `enterprise-review` carga en R0.5. code-review NO la reemplaza.
 
 ## Severidad (dos ejes distintos — NO duplicar la escala)
 
 - **`confidence`** 0-100: ¿es real? → es el **GATE** (≥ 80).
-- **`severity`** (impacto): **CRITICAL** (seguridad/fund-loss) · **HIGH** (lógica/arquitectura) · **MEDIUM** (code smell) · **LOW** (estilo). La escala canónica vive en `enterprise-review-v2` sección "Severidad enterprise" + `references/auto-fix-policy.md`. No la redefinas aquí.
+- **`severity`** (impacto): **CRITICAL** (seguridad/fund-loss) · **HIGH** (lógica/arquitectura) · **MEDIUM** (code smell) · **LOW** (estilo). La escala canónica vive en `enterprise-review` sección "Severidad enterprise" + `references/auto-fix-policy.md`. No la redefinas aquí.
 
 ## Salida (formato estable)
 
@@ -81,14 +81,14 @@ Cierra con una línea: `Reportados N | descartados M por el gate (confidence<80,
 
 ## Integración
 
-- `enterprise-review-v2` invoca esta skill en R1/R2/R3 como motor de discovery + simplificación, en lugar de `/pr-review-toolkit:review-pr` y `/simplify`.
+- `enterprise-review` invoca esta skill en R1/R2/R3 como motor de discovery + simplificación, en lugar de `/pr-review-toolkit:review-pr` y `/simplify`.
 - Standalone: "revisar este diff con code-review" para un análisis rápido sin las rondas completas.
-- Los findings alimentan la tabla de severidad y la política AUTO-FIX de `enterprise-review-v2`, que es quien APLICA los fixes — esta skill solo analiza, NO edita código.
+- Los findings alimentan la tabla de severidad y la política AUTO-FIX de `enterprise-review`, que es quien APLICA los fixes — esta skill solo analiza, NO edita código.
 
 ## Reglas
 
 1. Inline es el camino por defecto; "invocar" = cargar y aplicar tú mismo, NO delegar. Sub-agentes = mejora opcional del host, NUNCA requisito.
 2. Gate anti-ruido (paso 4): reportar solo `confidence >= 80` (+ seguridad/fund-loss siempre). "Filter aggressively, quality over quantity" — el valor es la señal, no el volumen.
 3. Sin dependencia de plugins de ningún agente (Claude Code, OpenCode). Solo Read/Grep/Glob/Bash + conocimiento. NO edita código.
-4. Severidad y vocabulario alineados con `enterprise-review-v2` (no re-definir la escala aquí).
+4. Severidad y vocabulario alineados con `enterprise-review` (no re-definir la escala aquí).
 5. Cero terminología casino (regla CryptoDuels). Output al director en español.

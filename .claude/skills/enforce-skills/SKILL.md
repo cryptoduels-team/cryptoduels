@@ -5,6 +5,8 @@ description: >-
   + SDD (Spec-Driven Development). TDD define el comportamiento deseado en
   tests ANTES de implementar. SDD planifica COMO resolver lo que TDD valida.
   Verboso por defecto. Usar como /enforce-skills <descripcion de tarea>.
+  Variante agnóstica/provisional — sin dependencia de plugins de Claude Code;
+  ver references/agnostic-design.md.
 trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar"
 scope: root
 auto_invoke:
@@ -14,7 +16,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
-# Enforce Skills — Pipeline de Conocimiento + TDD + SDD
+# Enforce Skills v2 — Pipeline agnóstico (host-independiente)
 
 ## Problema
 
@@ -22,6 +24,10 @@ Sin carga explicita, las skills se ignoran y se implementa desde pre-training.
 Sin TDD, se implementa a ciegas y los bugs se descubren en produccion.
 Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline
 unico y reporta cada paso al usuario.
+
+## Diseño agnóstico (v2)
+
+Esta es la variante **agnóstica al agente** de `enforce-skills`. La única diferencia con v1 es que la capa de review NO usa plugins de Claude Code (`/pr-review-toolkit:review-pr`, `/simplify`) sino la skill `code-review` (4 dimensiones, inline-first) y `enterprise-review`. Todo lo demás (skills, TDD, SDD, Engram, Context7, Semgrep) es portable. Principio: **inline-first** — los sub-agentes son mejora opcional del host, nunca requisito. Diseño completo, mapa de capacidades del host y supuestos por verificar en `references/agnostic-design.md`.
 
 ## Pipeline completo (15 pasos — pasos 14-15 OBLIGATORIOS al cierre)
 
@@ -44,7 +50,13 @@ unico y reporta cada paso al usuario.
 [15] Ship automático (V1-V5 post-merge verification)                                            ← OBLIGATORIO
 ```
 
-**Secuencia automática OBLIGATORIA al cierre**: tras el Paso 13 (`mem_save`), el pipeline continúa **sin pedir confirmación** con `enterprise-review` (Paso 14) y `ship` (Paso 15). NO son opcionales. NO requieren invocación manual. NO se saltan por inercia, prisa, ni porque "el cambio parezca pequeño". La única manera de inhibirlos es con flag explícito (`--no-review` / `--no-ship` / `--commit-only`) y el agente DEBE imprimir la razón del salto. Cualquier intento de saltar 14 o 15 sin flag explícito es violación de pipeline.
+**Secuencia automática OBLIGATORIA al cierre**: tras el Paso 13 (`mem_save`), el pipeline continúa **sin pedir confirmación** con `enterprise-review` (Paso 14) y `ship` (Paso 15) en tareas MODERADO y SUSTANCIAL. NO se saltan por inercia, prisa, ni porque "el cambio parezca pequeño". Se inhiben SOLO en estas **tres categorías de salto**, y en TODAS el agente DEBE imprimir `[SKIP 14]`/`[SKIP 15]` con la razón:
+
+1. **Flag explícito** — `--no-ship` (salta solo 15) o `--stop-after-save` (salta 14 y 15).
+2. **Tarea TRIVIAL** — un typo, traducción o ajuste CSS salta 14-15 por defecto (su diff no justifica review+ship): `[SKIP 14] tarea TRIVIAL`.
+3. **Fuera de scope de enterprise-review** — PR de 1-3 archivos triviales, docs, configs, draft WIP (ver "Cuándo NO usar este skill" en `enterprise-review/SKILL.md`).
+
+Cualquier salto FUERA de estas tres categorías es violación de pipeline.
 
 Bloqueo único síncrono dentro de la secuencia automática:
 - ASK-CRITICAL/HIGH en `enterprise-review` (security, fund-loss, arquitectura, eliminación de API).
@@ -72,9 +84,14 @@ En el Paso 1, clasificar la tarea en uno de tres niveles:
 
 | Nivel | Criterio | Pipeline |
 |-------|----------|----------|
-| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + 9 (fix directo) + 13 (mem_save si hay aprendizaje). Desglose (Paso 12) opcional — si el diff se entiende solo, saltar. Sin TDD ni SDD. |
-| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 9 (GREEN) + 10 (REFACTOR) + 12 (desglose) + 13 (mem_save). Sin SDD formal. |
-| **SUSTANCIAL** | 3+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-13 con TDD + SDD. Desglose (Paso 12) obligatorio. |
+| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + 9 (fix directo) + 13 (mem_save si hay aprendizaje). Desglose (Paso 12) opcional — si el diff se entiende solo, saltar. Sin TDD ni SDD. **Salta 14-15 por defecto** (`[SKIP 14] tarea TRIVIAL`). |
+| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 9 (GREEN) + 10 (REFACTOR) + 12 (desglose) + 13 (mem_save) + 14-15 (review + ship). Sin SDD formal. |
+| **SUSTANCIAL** | 4+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-15 con TDD + SDD. Desglose (Paso 12) obligatorio. |
+
+**Árbol de decisión** (resuelve el solapamiento en exactamente 3 archivos — evalúa en orden, primer match gana):
+1. ¿1 archivo Y es typo/traducción/ajuste CSS? → **TRIVIAL**.
+2. ¿2-3 archivos Y TODOS en el mismo directorio/capa? → **MODERADO**.
+3. Cualquier otro caso (4+ archivos, O 3 archivos en directorios distintos, O toca a la vez contratos + frontend + worker) → **SUSTANCIAL**.
 
 **Imprimir la clasificacion al usuario:**
 ```
@@ -94,7 +111,7 @@ La carga de skills (Pasos 0-5: rama git + parsear + inventario + Core + Engram +
 Cada paso DEBE imprimir output visible. No es opcional. Formato:
 
 ```
-━━━ Paso N/13: [Nombre del paso] ━━━
+━━━ Paso N/15: [Nombre del paso] ━━━
 ```
 
 Dentro de cada paso, cada accion individual se reporta con prefijo:
@@ -150,7 +167,7 @@ Las skills cargadas son la fuente primaria, pero el cutoff de entrenamiento del 
 
 | Situacion | Fuente principal | Fuente secundaria |
 |-----------|------------------|-------------------|
-| Skill marcada como **post-training** en `AGENTS.md § Post-training Skills` | Context7 — verificar version actual y deltas | Web si Context7 no responde |
+| Skill en tier Core que toca libreria con version pinned en `package.json` (Next.js 16, Tailwind v4, Wagmi v2, Zod 4, etc.) | Context7 — verificar version actual y deltas | Web si Context7 no responde |
 | Skill con `Verificado: <fecha>` vieja (> 3 meses) | Context7 — refrescar reglas | Web — confirmar con changelog upstream |
 | Patron `[RECALL]` de libreria/framework (Paso 9) | Context7 — doc oficial | Web — complementar |
 | Patron `[RECALL]` generico (no atado a libreria) | Web — patron de la industria | — |
@@ -241,7 +258,7 @@ Case-insensitive, match parcial permitido (ej: "solidity" matchea "solidity-roni
 
 **C. Transversales** — siempre incluir: `clean-code`.
 
-**D. Prioridad** — skills listadas en la seccion `## Post-training Skills` de `AGENTS.md` van primero. Esa seccion enumera skills cuyo conocimiento es posterior al cutoff del modelo (Next.js 16, Tailwind v4, Wagmi v2, Zod 4, etc.) — son las mas criticas porque el modelo no las domina por default.
+**D. Prioridad** — van primero las skills que cubren una libreria/framework/herramienta con version pinned en `package.json` (Next.js 16, Tailwind v4, Wagmi v2, Zod 4, etc.). Son las mas criticas porque su conocimiento es posterior al cutoff del modelo: el modelo no las domina por default y el drift de version es alto.
 
 Imprimir solo `[MATCH]` con razon (formato compacto). Al final:
 ```
@@ -256,7 +273,7 @@ Separar en dos tiers:
 
 | Tier | Criterio | Accion |
 |------|----------|--------|
-| **Core** | Post-training (ver `## Post-training Skills` en AGENTS.md) + las que tocan archivos principales de la tarea | `Read(".claude/skills/{id}/SKILL.md")` completo AHORA |
+| **Core** | Cubre libreria con version pinned en `package.json` (conocimiento post-cutoff) + las que tocan archivos principales de la tarea | `Read(".claude/skills/{id}/SKILL.md")` completo AHORA |
 | **Soporte** | Match por archivo secundario, transversales, match parcial | Registrar con 1-2 reglas clave. Deep-read cuando se toque esa capa |
 
 Imprimir `[READ] skill-id — razon` por cada Core leida.
@@ -295,9 +312,9 @@ Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 **No escribir codigo hasta que el usuario confirme.**
 
 Flujo segun nivel:
-- **TRIVIAL**: saltar al Paso 9 (fix directo) → Paso 12 (desglose, opcional si el diff se entiende solo) → Paso 13 (`mem_save` si hay aprendizaje). Sin TDD ni SDD ni REFACTOR.
-- **MODERADO**: Paso 7 (TDD RED) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 12 (desglose) → Paso 13 (`mem_save`). Sin SDD.
-- **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`).
+- **TRIVIAL**: saltar al Paso 9 (fix directo) → Paso 12 (desglose, opcional si el diff se entiende solo) → Paso 13 (`mem_save` si hay aprendizaje). Sin TDD ni SDD ni REFACTOR. Salta 14-15 por defecto (`[SKIP 14]`).
+- **MODERADO**: Paso 7 (TDD RED) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 12 (desglose) → Paso 13 (`mem_save`) → Paso 14 (review) → Paso 15 (ship). Sin SDD.
+- **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`) → Paso 14 (review) → Paso 15 (ship).
 
 ## Paso 7: TDD RED — Escribir tests que describen el comportamiento deseado
 
@@ -373,7 +390,7 @@ para frontend). Los tests DEBEN:
 ### Paso 7.3: Ejecutar tests (verificar RED)
 
 ```bash
-cd apps/worker && npx vitest run src/path/to/test.ts
+cd apps/worker && pnpm vitest run --pool=forks src/path/to/test.ts
 ```
 
 Reportar resultados:
@@ -397,10 +414,17 @@ los tests (no el codigo de produccion) antes de continuar.
 
 **Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
 
-Ejecutar SDD en orden. Cada fase se reporta:
+Ejecutar SDD en orden, **inline** (este pipeline NO depende de sub-agentes). Para CADA fase (explore → propose → spec → design → tasks):
+
+1. ¿El artifact ya existe en Engram (el Paso 4 lo encontró)? → imprimir `[SDD] sdd/{change-name}/{fase} → encontrado, saltando` y pasar a la siguiente.
+2. Si no existe → cargar el skill de la fase (`sdd-{fase}`) y **seguir sus pasos INLINE en este hilo**. Esos skills llevan un **ORCHESTRATOR GATE** ("STOP, delega a sub-agente") dirigido a ejecutores de Claude Code — **ignóralo en modo inline**: NO spawnees sub-agente ni uses la herramienta Task/Agent.
+3. Al terminar la fase → `mem_save` con `topic_key: sdd/{change-name}/{fase}`, `type: architecture`.
+4. Imprimir `[SDD] sdd/{change-name}/{fase} → completado` y pasar a la siguiente.
+
+Cada fase se reporta:
 
 ```
-━━━ Paso 8/13: SDD Pipeline ━━━
+━━━ Paso 8/15: SDD Pipeline ━━━
 
 [SDD] Verificando artifacts existentes...
 [SDD] sdd/{change-name}/explore   → no existe
@@ -450,6 +474,8 @@ Modos segun complejidad:
 | **MODERADO / SUSTANCIAL** | GREEN (TDD) | El MINIMO codigo necesario para que los tests del Paso 7 pasen. NO optimizar, NO refactorizar, NO sobre-disenar — eso vive en el Paso 10. |
 
 ### Deep-read (Fase 2)
+**Trigger mecánico (una vez por archivo, antes de su primera edición):** (1) localiza el archivo que vas a tocar; (2) cotéjalo contra la tabla de Soporte del Paso 2 (columna *Patrón de archivo*); (3) ¿matchea uno o más patrones? → para CADA skill Soporte asociada aún no leída: `Read .claude/skills/{skill-id}/SKILL.md` completo + imprimir `[DEEP] skill-id — archivo X`; (4) ¿no matchea ningún patrón? → no hay deep-read obligatorio.
+
 Antes de tocar un archivo, dos acciones combinadas:
 
 1. **Skill Soporte** — revisar la tabla de Soporte y deep-read de la skill que corresponda:
@@ -486,7 +512,7 @@ Si una skill tiene gaps, info desactualizada, o falta un patron:
 1. Detectar gap al leer/usar la skill
 2. Imprimir `[EVOLVE]` con detalle del gap
 3. Preguntar al usuario si actualizar ahora o anotar para despues
-4. Si confirma → invocar `learn` (tema nuevo) o `update-skills` (enriquecer)
+4. Si confirma → invocar `learn <tema>` (tema nuevo) o `update-skills <skill>` (enriquecer), siempre en modo **INDIVIDUAL**. NO usar `update-skills --group`/`--all`: lanzan hasta 5 sub-agentes en paralelo (mejora opcional del host Claude Code, no disponible en OpenCode). Varios gaps → procesarlos uno a uno en secuencia.
 5. Continuar con la skill actualizada
 
 **Criterio**: solo activar Evolve cuando el gap afecta la calidad de la
@@ -521,18 +547,18 @@ cambio de refactor. Si un test falla, revertir el cambio.
 ```
 
 **Validacion avanzada (opcional)**:
-Ejecutar mutation testing (`npx stryker run`) para verificar que los tests detectan faults reales, no solo cubren lineas.
+Ejecutar mutation testing (`pnpm exec stryker run`) para verificar que los tests detectan faults reales, no solo cubren lineas.
 Ver `test-driven-development/references/mutation-testing.md` para config y targets.
 
 ### Filtro senior (gate obligatorio antes de cerrar el refactor)
 
 ```
-[SENIOR] Revisando el codigo final: ¿un ingeniero de Apple/Microsoft/Google validaria este resultado HOY (estandar 2026)?
+[SENIOR] Filtro de CODIGO — subconjunto CÓDIGO de la lista canonica del filtro senior (preguntas 1-7 + 9; fuente unica en enterprise-review/SKILL.md Paso 3.3). ¿Un ingeniero de Apple/Microsoft/Google validaria este resultado HOY (estandar 2026)?
   - Cumple convenciones de CLAUDE.md (tamaño archivo, naming, screaming arch): ✓
   - Sin atajos que silencian errores (`as any`, `@ts-ignore`, etc.): ✓
   - Manejo explicito de edge cases: ✓
-  - Patrones segun ultimas mejores practicas (verificadas via Context7 si aplica): ✓
-  - Issues pre-existentes detectados durante el trabajo → ¿resueltos en este pase, no diferidos?: ✓
+  - Patrones segun ultimas mejores practicas (P9 — verificadas via Context7 si aplica): ✓
+  - Issues pre-existentes detectados durante el trabajo → ¿resueltos en este pase, no diferidos? (P8, ver Regla anti-aplazamiento abajo): ✓
   - Si algun punto falla → corregir ANTES de avanzar al siguiente paso
 ```
 
@@ -551,7 +577,7 @@ Si el problema esta en el camino de tu trabajo, **resuelvelo en este pase**. El 
 **Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
 
 ```
-━━━ Paso 11/13: Verificar ━━━
+━━━ Paso 11/15: Verificar ━━━
 
 [SDD] Ejecutando sdd-verify contra spec...
 [SDD] Verificacion: X/Y requisitos cumplidos
@@ -616,56 +642,26 @@ Si la siguiente invocacion del pipeline toca ESE topico, el Paso 4 (busqueda Eng
 - Cosas obvias del codebase (las recuperas leyendo).
 - Detalles efimeros de la tarea (estado en progreso, contexto temporal).
 
-## Paso 14: Enterprise-review automático (3 rondas OBLIGATORIAS)
+## Paso 14: Enterprise-review automático (OBLIGATORIO en MODERADO/SUSTANCIAL)
 
-**Ejecutar SIEMPRE tras Paso 13** salvo flag `--no-review` o tarea explícitamente fuera del scope de `enterprise-review` (PR de 1-3 archivos triviales, typos, docs, configs, draft WIP — ver "Cuándo NO usar este skill" en `enterprise-review/SKILL.md`).
+**Ejecutar tras Paso 13** salvo las categorías de salto que aplican al Paso 14 (flag `--stop-after-save`, tarea TRIVIAL, o fuera de scope de `enterprise-review`). En esos casos imprimir `[SKIP 14] razón`. (`--no-ship` NO salta el Paso 14 — solo el 15; el review sí corre.)
 
-```
-━━━ Paso 14/15: Enterprise-review automático ━━━
+Invocar la skill **`enterprise-review`** sobre los commits de los Pasos 9-10. La definición canónica de rondas, gates, cross-model adversarial y audit trail vive en `enterprise-review/SKILL.md` — **no se duplica aquí** (evita el drift de mantenimiento doble que generó este audit). Resumen operativo:
 
-[ENTERPRISE] Invocando enterprise-review sobre commits creados en Pasos 9-10...
-  R0 Pre-flight   → Semgrep Pro + pnpm audit moderate + Slither si contracts/. OBLIGATORIO.
-  R1 Discovery    → pr-review-toolkit + skills inline + lente senior 9Q ligero. OBLIGATORIO.
-  R2 Hardening    → root-cause de R1, resolver MEDIUM, nuevos hallazgos. Condicional: si R1 dejó MEDIUM o Semgrep flagueó algo.
-  R3 Polish + Senior Gate → simplificación + filtro senior 9Q formal + anti-patrones. OBLIGATORIO.
+- Rondas mínimas obligatorias: **R0** (Semgrep + `pnpm audit` moderate + Slither si `contracts/`) + **R1** (discovery) + **R3** (polish + senior gate, 9 preguntas). **R2** si R1 dejó MEDIUM o R0 flagueó algo.
+- **Cross-model adversarial OBLIGATORIO** si el diff toca `contracts/**`, `apps/worker/src/**/auth|session/**`, `apps/web/src/wallet/**` o `**/operator**`.
+- Bloqueo único síncrono: ASK-CRITICAL/HIGH. El resto se resuelve en modo autónomo con audit trail en `review/{branch}/{HEAD-SHA-7}/state`.
+- Si verdict ≠ CLEARED tras las rondas (tope duro R5) → BLOQUEO + escalación al director. El pipeline NO avanza a Paso 15.
 
-  Cross-model adversarial OBLIGATORIO si diff toca:
-    - contracts/**
-    - apps/worker/src/**/auth/**, apps/worker/src/**/session/**
-    - apps/web/src/wallet/**
-    - **/operator**
+## Paso 15: Ship automático (OBLIGATORIO tras Paso 14 CLEARED)
 
-  Audit trail en Engram: review/{branch}/{HEAD-SHA-7}/state
-```
+**Ejecutar tras Paso 14 CLEARED** salvo flag `--no-ship` o si el Paso 14 escaló sin resolución. Imprimir `[SKIP 15] razón` si se salta.
 
-**Enterprise-review con 3 rondas obligatorias** (R0 pre-flight + R1 discovery + R2 hardening + R3 polish & senior gate). El loop adaptativo sigue pudiendo escalar a R4/R5 SOLO si `exit_condition` no se cumple tras R3, pero por defecto el pipeline ejecuta exactamente las 3 rondas formales (R0, R1, R3 — más R2 si MEDIUM/Semgrep abrió ronda intermedia) antes de declarar CLEARED. NO ejecutar menos de R0+R1+R3 nunca.
+Invocar la skill **`ship`** sobre el HEAD verificado. La definición canónica de Steps 1-9, triage de PRs hermanos y post-merge verification vive en `ship/SKILL.md` — **no se duplica aquí**. Resumen operativo:
 
-**Punto de bloqueo único síncrono**: ASK-CRITICAL/HIGH dentro de cada ronda (security, fund-loss, arquitectura, eliminación de API). Todo lo demás se resuelve en modo autónomo con audit trail.
-
-**Si verdict ≠ CLEARED tras las 3 rondas (más extensiones R4/R5 si aplican; tope duro 5)** → BLOQUEO + escalación al director. El pipeline NO avanza a Paso 15.
-
-## Paso 15: Ship automático (V1-V5 OBLIGATORIO)
-
-**Ejecutar SIEMPRE tras Paso 14 CLEARED** salvo flag `--no-ship` o si Paso 14 escaló al director sin resolución.
-
-```
-━━━ Paso 15/15: Ship automático ━━━
-
-[SHIP] Invocando ship pipeline sobre HEAD verificado en Paso 14...
-  Step 1: Pre-flight (branch ≠ main, remote esperado, base branch)
-  Step 2: Merge base (origin/{base})
-  Step 3: Tests + audit moderate por paquete afectado
-  Step 4: Review gate (consulta review/{branch}/{HEAD-SHA-7}/state desde Engram — debe estar CLEARED por Paso 14)
-  Step 5: Push (force-with-lease permitido sobre rama propia)
-  Step 6: Crear PR si no existe (plantilla enterprise con plan de rollback)
-  Step 7: Triage autonomous PRs hermanos
-  Step 8: Post-merge verification V1-V5 OBLIGATORIA
-  Step 9: Resumen final narrativo + Engram ship/{branch}/{HEAD-SHA-7}
-```
-
-**Único punto de bloqueo síncrono**: conflictos de merge no auto-resolubles, tests fallando, vulns sin auto-fix, PR hermano que escala según `triage-policies.md`. Path feliz ejecuta sin preguntar.
-
-**Si V1+V2+V4+V5 no todas verdes** → ship FAILED + reportar al director. El pipeline NO declara éxito sin la post-merge verification verde.
+- Pre-flight (rama ≠ main, remote esperado) → merge base → tests + `pnpm audit` moderate → review gate (lee `review/{branch}/{HEAD-SHA-7}/state`, debe estar CLEARED) → push → crear/actualizar PR → triage autónomo → **post-merge verification V1-V5**.
+- Bloqueo único síncrono: conflictos de merge no auto-resolubles, tests fallando, vulns sin auto-fix, PR hermano que escala.
+- Si V1+V2+V4+V5 no todas verdes → ship FAILED + reportar al director. El pipeline NO declara éxito sin la post-merge verification verde.
 
 ---
 
@@ -700,8 +696,8 @@ produces better results than fixing at review time.
 15. **NO diferir pre-existing** — si durante Deep-read (Paso 9) o REFACTOR (Paso 10) detectas un bug, anti-patron o code smell en un archivo que estas tocando, RESUELVELO en este pase. Prohibido etiquetar "pre-existente", "fuera del scope" o "no lo introduje yo" para esquivar. El filtro senior aplica unconditional sobre todo el codebase tocado. Excepcion solo via ASK explicito al director + registro en Engram (`tech-debt/{modulo}/{slug}`).
 16. **Desglose final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija: Que pasaba / Como se abordo / Como se cerro / Resumen + fuentes consultadas. Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
 17. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
-18. **Secuencia automática OBLIGATORIA al cierre (Pasos 14-15)** — tras `mem_save` (Paso 13), el pipeline continúa SIN pedir confirmación con `enterprise-review` (Paso 14, 3 rondas obligatorias R0+R1+R3, más R2 si MEDIUM) y `ship` (Paso 15, V1-V5 verification). El director NO necesita invocarlos manualmente; son la continuación natural y NO opcional del workflow. Cualquier intento de saltar 14 o 15 sin flag explícito es violación de pipeline. Bloqueo únicamente por: ASK-CRITICAL/HIGH en enterprise-review, verdict ≠ CLEARED tras 3 rondas formales (más extensiones R4/R5), conflictos de merge no auto-resolubles, tests fallando en ship, V1-V5 verification FAIL.
-19. **Flags de salida temprana** — `--no-review` salta Paso 14 y por tanto también Paso 15 (ship sin review previo está mal). `--no-ship` salta Paso 15 (review completo pero merge manual). `--commit-only` salta 14 y 15 (terminar tras Paso 13). El agente DEBE imprimir la razón del salto en el output del paso correspondiente. Usar solo cuando la situación lo requiera (PR de 1-3 archivos triviales, draft WIP, debugging exploratorio).
+18. **Secuencia automática OBLIGATORIA al cierre (Pasos 14-15)** — tras `mem_save` (Paso 13), el pipeline continúa SIN pedir confirmación con `enterprise-review` (Paso 14, 3 rondas obligatorias R0+R1+R3, más R2 si MEDIUM) y `ship` (Paso 15, V1-V5 verification) en tareas MODERADO y SUSTANCIAL. El director NO necesita invocarlos manualmente. Se inhiben SOLO en tres categorías, imprimiendo `[SKIP 14]`/`[SKIP 15]` + razón: (a) flag explícito (`--no-ship`, `--stop-after-save`), (b) tarea TRIVIAL, (c) fuera del scope de enterprise-review (1-3 archivos triviales, docs, configs, draft WIP). Cualquier salto fuera de esas tres categorías es violación de pipeline. Bloqueo únicamente por: ASK-CRITICAL/HIGH en enterprise-review, verdict ≠ CLEARED tras 3 rondas formales (más extensiones R4/R5), conflictos de merge no auto-resolubles, tests fallando en ship, V1-V5 verification FAIL.
+19. **Flags de salida temprana** — `--no-ship` salta solo el Paso 15 (review completo, merge manual). `--stop-after-save` salta los Pasos 14 y 15 (terminar tras el `mem_save` del Paso 13). El agente DEBE imprimir `[SKIP]` con la razón en el output del paso saltado. (Se eliminó `--no-review` por redundante — su efecto era idéntico a `--stop-after-save`, ya que ship sin review previo no es un modo válido; y se renombró `--commit-only` → `--stop-after-save` para describir con precisión que el pipeline para tras el `mem_save`.) Usar los flags solo cuando la situación lo requiera (draft WIP, debugging exploratorio).
 
 ---
 
@@ -712,3 +708,4 @@ Detalle largo movido a `references/` para mantener `SKILL.md` como indice + regl
 - `references/output-example.md` — ejemplo completo de output del pipeline
 - `references/brief-format.md` — formato exacto del Brief (Paso 5) + filtro senior gate
 - `references/desglose-format.md` — estructura del desglose final (Paso 12) + principio sobre vocabulario + flujo de ajustes
+- `references/agnostic-design.md` — diseño agnóstico v2, capacidades del host (sub-agente/skill/memoria/docs) y ASSUMPTION-TO-VERIFY
