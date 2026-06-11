@@ -15,8 +15,8 @@
     "mutation:runner-tests": "node --import tsx --test test/scripts/mutation/classifier.test.ts test/scripts/mutation/reporter.test.ts test/scripts/mutation/runner.test.ts"
   },
   "devDependencies": {
-    "@nomicfoundation/hardhat-node-test-runner": "^3.0.16",
-    "@nomicfoundation/hardhat-viem": "^3.0.8",
+    "@nomicfoundation/hardhat-node-test-runner": "^3.0.17",
+    "@nomicfoundation/hardhat-viem": "^3.0.9",
     "@openzeppelin/contracts": "^5.6.1",
     "@openzeppelin/contracts-upgradeable": "^5.1.0",
     "@rocketh/deploy": "^0.19.7",
@@ -26,10 +26,10 @@
     "@rocketh/viem": "^0.19.3",
     "dotenv": "^17.4.2",
     "fast-check": "^4.8.0",
-    "hardhat": "^3.7.0",
+    "hardhat": "^3.9.0",
     "hardhat-deploy": "^2.0.8",
     "rocketh": "^0.19.7",
     "typescript": "~6.0.3",
-    "viem": "2.51.3"
+    "viem": "2.52.2"
   }
 }

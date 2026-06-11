@@ -7,7 +7,7 @@ Protocolo de reversión cuando una ronda posterior demuestra que un fix de ronda
 | Trigger | Acción |
 |---------|--------|
 | R2 detecta que un fix de R1 introdujo regresión funcional (test verde antes, rojo después) | **Rollback forzado** — revertir commit R1, re-ejecutar R1 sin ese fix |
-| R2 detecta que un fix de R1 fue parche, no root-cause (`pr-review-toolkit:review-pr` lo flaggea de nuevo) | **Rollback selectivo** — revertir el fix concreto, aplicar solución correcta dentro de R2 |
+| R2 detecta que un fix de R1 fue parche, no root-cause (la skill `code-review` lo flaggea de nuevo) | **Rollback selectivo** — revertir el fix concreto, aplicar solución correcta dentro de R2 |
 | R3 detecta arquitectura inconsistente entre fixes de R1 y R2 | **Rollback parcial** — revertir el fix arquitecturalmente débil, justificar en commit |
 | Semgrep R0 falla post-R1 cuando estaba limpio antes | **Rollback inmediato + bloqueo** — el fix introdujo vulnerabilidad |
 

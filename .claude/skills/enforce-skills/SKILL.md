@@ -5,6 +5,8 @@ description: >-
   + SDD (Spec-Driven Development). TDD define el comportamiento deseado en
   tests ANTES de implementar. SDD planifica COMO resolver lo que TDD valida.
   Verboso por defecto. Usar como /enforce-skills <descripcion de tarea>.
+  Variante agnóstica/provisional — sin dependencia de plugins de Claude Code;
+  ver references/agnostic-design.md.
 trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar"
 scope: root
 auto_invoke:
@@ -14,7 +16,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
-# Enforce Skills — Pipeline de Conocimiento + TDD + SDD
+# Enforce Skills v2 — Pipeline agnóstico (host-independiente)
 
 ## Problema
 
@@ -22,6 +24,10 @@ Sin carga explicita, las skills se ignoran y se implementa desde pre-training.
 Sin TDD, se implementa a ciegas y los bugs se descubren en produccion.
 Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline
 unico y reporta cada paso al usuario.
+
+## Diseño agnóstico (v2)
+
+Esta es la variante **agnóstica al agente** de `enforce-skills`. La única diferencia con v1 es que la capa de review NO usa plugins de Claude Code (`/pr-review-toolkit:review-pr`, `/simplify`) sino la skill `code-review` (4 dimensiones, inline-first) y `enterprise-review`. Todo lo demás (skills, TDD, SDD, Engram, Context7, Semgrep) es portable. Principio: **inline-first** — los sub-agentes son mejora opcional del host, nunca requisito. Diseño completo, mapa de capacidades del host y supuestos por verificar en `references/agnostic-design.md`.
 
 ## Pipeline completo (15 pasos — pasos 14-15 OBLIGATORIOS al cierre)
 
@@ -80,7 +86,12 @@ En el Paso 1, clasificar la tarea en uno de tres niveles:
 |-------|----------|----------|
 | **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + 9 (fix directo) + 13 (mem_save si hay aprendizaje). Desglose (Paso 12) opcional — si el diff se entiende solo, saltar. Sin TDD ni SDD. **Salta 14-15 por defecto** (`[SKIP 14] tarea TRIVIAL`). |
 | **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 9 (GREEN) + 10 (REFACTOR) + 12 (desglose) + 13 (mem_save) + 14-15 (review + ship). Sin SDD formal. |
-| **SUSTANCIAL** | 3+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-15 con TDD + SDD. Desglose (Paso 12) obligatorio. |
+| **SUSTANCIAL** | 4+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-15 con TDD + SDD. Desglose (Paso 12) obligatorio. |
+
+**Árbol de decisión** (resuelve el solapamiento en exactamente 3 archivos — evalúa en orden, primer match gana):
+1. ¿1 archivo Y es typo/traducción/ajuste CSS? → **TRIVIAL**.
+2. ¿2-3 archivos Y TODOS en el mismo directorio/capa? → **MODERADO**.
+3. Cualquier otro caso (4+ archivos, O 3 archivos en directorios distintos, O toca a la vez contratos + frontend + worker) → **SUSTANCIAL**.
 
 **Imprimir la clasificacion al usuario:**
 ```
@@ -403,7 +414,14 @@ los tests (no el codigo de produccion) antes de continuar.
 
 **Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
 
-Ejecutar SDD en orden. Cada fase se reporta:
+Ejecutar SDD en orden, **inline** (este pipeline NO depende de sub-agentes). Para CADA fase (explore → propose → spec → design → tasks):
+
+1. ¿El artifact ya existe en Engram (el Paso 4 lo encontró)? → imprimir `[SDD] sdd/{change-name}/{fase} → encontrado, saltando` y pasar a la siguiente.
+2. Si no existe → cargar el skill de la fase (`sdd-{fase}`) y **seguir sus pasos INLINE en este hilo**. Esos skills llevan un **ORCHESTRATOR GATE** ("STOP, delega a sub-agente") dirigido a ejecutores de Claude Code — **ignóralo en modo inline**: NO spawnees sub-agente ni uses la herramienta Task/Agent.
+3. Al terminar la fase → `mem_save` con `topic_key: sdd/{change-name}/{fase}`, `type: architecture`.
+4. Imprimir `[SDD] sdd/{change-name}/{fase} → completado` y pasar a la siguiente.
+
+Cada fase se reporta:
 
 ```
 ━━━ Paso 8/15: SDD Pipeline ━━━
@@ -456,6 +474,8 @@ Modos segun complejidad:
 | **MODERADO / SUSTANCIAL** | GREEN (TDD) | El MINIMO codigo necesario para que los tests del Paso 7 pasen. NO optimizar, NO refactorizar, NO sobre-disenar — eso vive en el Paso 10. |
 
 ### Deep-read (Fase 2)
+**Trigger mecánico (una vez por archivo, antes de su primera edición):** (1) localiza el archivo que vas a tocar; (2) cotéjalo contra la tabla de Soporte del Paso 2 (columna *Patrón de archivo*); (3) ¿matchea uno o más patrones? → para CADA skill Soporte asociada aún no leída: `Read .claude/skills/{skill-id}/SKILL.md` completo + imprimir `[DEEP] skill-id — archivo X`; (4) ¿no matchea ningún patrón? → no hay deep-read obligatorio.
+
 Antes de tocar un archivo, dos acciones combinadas:
 
 1. **Skill Soporte** — revisar la tabla de Soporte y deep-read de la skill que corresponda:
@@ -492,7 +512,7 @@ Si una skill tiene gaps, info desactualizada, o falta un patron:
 1. Detectar gap al leer/usar la skill
 2. Imprimir `[EVOLVE]` con detalle del gap
 3. Preguntar al usuario si actualizar ahora o anotar para despues
-4. Si confirma → invocar `learn` (tema nuevo) o `update-skills` (enriquecer)
+4. Si confirma → invocar `learn <tema>` (tema nuevo) o `update-skills <skill>` (enriquecer), siempre en modo **INDIVIDUAL**. NO usar `update-skills --group`/`--all`: lanzan hasta 5 sub-agentes en paralelo (mejora opcional del host Claude Code, no disponible en OpenCode). Varios gaps → procesarlos uno a uno en secuencia.
 5. Continuar con la skill actualizada
 
 **Criterio**: solo activar Evolve cuando el gap afecta la calidad de la
@@ -688,3 +708,4 @@ Detalle largo movido a `references/` para mantener `SKILL.md` como indice + regl
 - `references/output-example.md` — ejemplo completo de output del pipeline
 - `references/brief-format.md` — formato exacto del Brief (Paso 5) + filtro senior gate
 - `references/desglose-format.md` — estructura del desglose final (Paso 12) + principio sobre vocabulario + flujo de ajustes
+- `references/agnostic-design.md` — diseño agnóstico v2, capacidades del host (sub-agente/skill/memoria/docs) y ASSUMPTION-TO-VERIFY

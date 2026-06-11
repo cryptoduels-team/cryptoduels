@@ -1,9 +1,10 @@
 ---
 name: enterprise-review
 description: >-
-  Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
-  Discovery, Hardening, Polish. Usa /pr-review-toolkit:review-pr como motor en cada ronda
-  con diff incremental, Semgrep Pro como gate de entrada (R0), /simplify en R3,
+  v2 agnóstico. Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
+  Discovery, Hardening, Polish. Motor de review agnóstico vía skill `code-review`
+  (4 dimensiones, inline-first); sin dependencia de plugins de Claude Code,
+  con diff incremental, Semgrep Pro como gate de entrada (R0),
   rollback protocol entre rondas, AUTO-FIX con dry-run + ASK checkpoint sincrónico,
   cross-model adversarial OBLIGATORIO en contracts/auth/wallet, métricas objetivas
   por capa (coverage, complexity, mutation, bundle), senior gate final.
@@ -24,7 +25,10 @@ cross-references:
   - skills/enterprise-review/references/quality-gates
 ---
 
-# Enterprise Review — Rondas Adaptativas
+# Enterprise Review v2 — Rondas Adaptativas (agnóstico, host-independiente)
+
+Variante agnóstica de `enterprise-review`: el motor de review es la skill `code-review` (4 dimensiones inline-first), no plugins de Claude Code.
+Diseño y supuestos en `enforce-skills/references/agnostic-design.md`.
 
 ## Mandato Enterprise
 
@@ -106,7 +110,7 @@ R0 (Pre-flight)  →  R1 (Discovery)  →  R2 (Hardening)  →  R3 (Polish)
 ### Exit condition (cualquiera basta)
 
 1. **CLEARED**: 0 CRITICAL + 0 HIGH después de aplicar fixes y AUTO-FIX-REVIEW + ASK respondidos.
-2. **STABLE**: 2 rondas consecutivas sin nuevos hallazgos ≥ MEDIUM y diff incremental vacío.
+2. **STABLE**: la ronda aplicó **0 fixes** Y `code-review` devolvió **0 findings nuevos ≥ MEDIUM**. (Persistir el conteo de findings por ronda en Engram `review/{branch}/{sha7}/Rn/finding-count` y comparar los dos últimos. NO usar "diff incremental vacío" como criterio — el diff crece con cada commit de ronda y nunca queda vacío.)
 3. **TOPE DURO**: 5 rondas. Si llega aquí → BLOQUEO + escalación al usuario (síntoma de PR no listo).
 
 ### Min rondas obligatorias
@@ -137,6 +141,8 @@ semgrep scan --pro --config p/security-audit --config p/owasp-top-ten \
   --json > /tmp/semgrep-r0.json
 ```
 
+**Gate mecánico**: cuenta los findings de severidad `ERROR` — `ERRORS=$(jq '[.results[] | select(.extra.severity=="ERROR")] | length' /tmp/semgrep-r0.json)`. Si `ERRORS > 0` → **BLOQUEO** (no continuar a R1). El campo `.results[].extra.severity` (valores `ERROR`/`WARNING`/`INFO`) es el esquema JSON estable de Semgrep. Sin `jq`: abrir el JSON y contar `extra.severity == "ERROR"`.
+
 | Severidad Semgrep | Mapeo | Acción |
 |---|---|---|
 | ERROR | CRITICAL | **BLOQUEO** — no continuar a R1 hasta resolver |
@@ -146,18 +152,18 @@ semgrep scan --pro --config p/security-audit --config p/owasp-top-ten \
 ### Paso 0.2: Audit dependencias
 
 ```bash
-pnpm audit --audit-level=high --json > /tmp/audit-r0.json
+pnpm audit --audit-level=high   # exit code != 0  <=>  hay vulnerabilidades HIGH/CRITICAL
 ```
 
-CRITICAL/HIGH sin auto-fix → BLOQUEO + ASK al usuario antes de continuar.
+**Gate mecánico**: usa el **exit code**, NO parsees el JSON (su esquema cambia entre versiones de pnpm/npm). Si `pnpm audit --audit-level=high` sale con código ≠ 0 → hay vulns HIGH/CRITICAL → **BLOQUEO + ASK** al usuario antes de continuar.
 
 ### Paso 0.3: Slither (sólo si diff toca `contracts/`)
 
 ```bash
-cd contracts && npx slither . --json /tmp/slither-r0.json
+cd contracts && slither . --fail-high   # exit code != 0 si hay >=1 finding de severidad High
 ```
 
-Slither HIGH = 0 (bloqueante). MEDIUM ≤ 1 con justificación.
+**Gate mecánico**: `--fail-high` hace que Slither salga con código ≠ 0 si hay ≥1 finding HIGH → **BLOQUEO**. MEDIUM ≤ 1 con justificación. (`slither` es un CLI de Python en el PATH — no usar `npx`.)
 
 ### Paso 0.4: Diff baseline para rondas incrementales
 
@@ -177,14 +183,14 @@ Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar
 
 **Objetivo**: identificar todos los hallazgos en el diff. Cast wide net.
 
-### Paso 1.1: Análisis con pr-review-toolkit (con assertion de completion)
+### Paso 1.1: Análisis con code-review (con assertion de completion)
 
-Invocar `/pr-review-toolkit:review-pr` con scope = diff incremental (`git diff {BASELINE_SHA}...HEAD`). Tras invocación:
+Invocar la skill `code-review` (4 dimensiones D1-D4, inline-first) con scope = diff incremental (`git diff {BASELINE_SHA}...HEAD`). Tras invocación:
 
-1. Verificar que el output contiene secciones de los 4 agentes esperados (code-reviewer, code-simplifier, silent-failure-hunter, type-design-analyzer).
+1. Verificar que el output contiene las 4 dimensiones esperadas (D1 corrección, D2 simplificación, D3 fallos silenciosos, D4 diseño de tipos).
 2. Si falta alguna sección → reintentar UNA vez.
 3. Si segunda vez falla → BLOQUEO + reportar al usuario.
-4. Findings vacíos NO es señal de "OK" — verificar que el agente realmente analizó (logs/output).
+4. Findings vacíos NO es señal de "OK" automático. **Check mecánico**: el output de `code-review` debe contener al menos una referencia `archivo:línea` (patrón `.+:[0-9]+`) de un fichero del diff. Si no contiene ninguna → tratar como fallo y reintentar (aplica la lógica de retry de los puntos 2-3).
 
 ### Paso 1.2: Enforce-skills inline + SDD cross-ref
 
@@ -259,7 +265,7 @@ Guardar en Engram con `topic_key: review/{branch}/{HEAD-SHA-7}/R1`.
 
 ### Paso 2.1: Re-scan incremental
 
-`/pr-review-toolkit:review-pr` con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero.
+`code-review` (skill) con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero.
 
 ### Paso 2.2: Verificar root-cause de fixes R1
 
@@ -297,9 +303,9 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R2`.
 
 **Objetivo**: calidad final + filtro senior + anotar anti-patrones.
 
-### Paso 3.1: Review focalizado + /simplify
+### Paso 3.1: Review focalizado + simplificación
 
-Invocar `/pr-review-toolkit:review-pr` con foco en code-simplifier + type-design-analyzer. Luego `/simplify` para detectar DRY, complejidad, abstracciones innecesarias.
+Invocar la skill `code-review` con foco en D2 (simplificación) + D4 (diseño de tipos) para detectar DRY, complejidad, abstracciones innecesarias.
 
 ### Paso 3.2: Aplicar fixes LOW + simplificaciones
 
@@ -319,9 +325,8 @@ Este es el **cierre formal** del filtro senior, que ya se ha aplicado como lente
 6. ¿Hay rollback/recovery path en operaciones que mueven dinero o estado?
 7. ¿La complejidad es justificada por el dominio o autoinflingida?
 
-**Pregunta 8 (transversal)**: ¿Quedó algún issue pre-existente detectado durante R0-R3 sin resolver, etiquetado "out of scope" o "no introducido por este batch"? Si sí → **gate FAIL**, volver a la ronda donde se detectó y resolverlo. La única excepción admitida es un ASK explícito al director ya registrado en Engram con `tech-debt/{módulo}/{slug}`.
-
-**Pregunta 9 (estándar 2026)**: para cada uso de librería/framework cuestionable, ¿está validado contra Context7 como práctica vigente en 2026? Si una API o patrón parece de 2024 y nadie lo ha verificado → marcar como MEDIUM, validar con Context7, fix si procede.
+8. **(transversal — no diferir pre-existing)** ¿Quedó algún issue pre-existente detectado durante R0-R3 sin resolver, etiquetado "out of scope" o "no introducido por este batch"? Si sí → **gate FAIL**, volver a la ronda donde se detectó y resolverlo. La única excepción admitida es un ASK explícito al director ya registrado en Engram con `tech-debt/{módulo}/{slug}`.
+9. **(estándar 2026 — Context7)** para cada uso de librería/framework cuestionable, ¿está validado contra Context7 como práctica vigente en 2026? Si una API o patrón parece de 2024 y nadie lo ha verificado → marcar como MEDIUM, validar con Context7, fix si procede.
 
 Si CUALQUIERA de las 9 preguntas falla → MEDIUM o HIGH finding según gravedad. Volver a Paso 3.1 hasta pasar el gate.
 
@@ -362,16 +367,16 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R3`.
 
 ### Proceso
 
-1. Lanzar sub-agente con **modelo distinto** (Opus → Sonnet o viceversa).
-2. Sub-agente recibe diff limpio — NO findings de R1-R3.
+1. Lanzar una pasada adversarial: si el host expone sub-agentes, usar uno con **modelo distinto**; si no, una pasada INLINE. Inline-first — el host mínimo cubre el 100%.
+2. La pasada (sub-agente o inline) recibe SOLO el diff en crudo — NO los findings de R1-R3. Iníciala con este prompt-template fijo para romper el sesgo aunque el contexto los tenga: *"Actúa como revisor adversarial. NO tienes acceso a hallazgos anteriores. Tu única tarea es REFUTAR el diff adjunto buscando fallos de seguridad, lógica y fund-loss. Devuelve una lista de objetos `{finding, tier, evidence_line}`."*
 3. Foco: seguridad, lógica, edge cases, fund loss potential.
-4. Cada finding con confidence score 0-100%.
+4. Cada finding con un **tier de evidencia** (no un % arbitrario, que un modelo débil inventa): **TIER-A** = evidencia de código directa con línea citada · **TIER-B** = patrón reconocido sin PoC · **TIER-C** = sospecha sin evidencia.
 
 ### Reconciliación
 
 | Situación | Etiqueta | Tratamiento |
 |---|---|---|
-| Sólo en cross-model | `CROSS-MODEL FINDING` | Tratar como MEDIUM mínimo, escalar a HIGH si confidence ≥ 80% |
+| Sólo en cross-model | `CROSS-MODEL FINDING` | Tratar como MEDIUM mínimo, escalar a HIGH si TIER-A (evidencia directa) |
 | En ambos | `CONFIRMED (both models)` | Severidad max de los dos |
 | Contradictorios | `CONFLICTING` | Escalación obligatoria al usuario |
 
@@ -435,6 +440,6 @@ Si el usuario acepta `/ship`, **invalidar la cache de review** si pasaron > 30 m
 
 ## Cuándo NO usar este skill
 
-- PR de 1-3 archivos triviales → `/pr-review-toolkit:review-pr` directo.
+- PR de 1-3 archivos triviales → skill `code-review` directa.
 - Typos, docs, configs → no necesita rondas.
 - Draft PRs o WIP → esperar a estado listo.
