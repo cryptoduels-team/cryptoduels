@@ -25,13 +25,13 @@
     "@gsap/react": "^2.1.2",
     "@next/bundle-analyzer": "^16.2.9",
     "@phosphor-icons/react": "^2.1.0",
-    "@sentry/nextjs": "^10.57.0",
+    "@sentry/nextjs": "^10.58.0",
     "@serwist/next": "^9.5.11",
     "@sky-mavis/tanto-widget": "^0.0.5",
     "@tanstack/react-query": "^5.101.0",
     "@tanstack/react-query-devtools": "^5.101.0",
     "@tanstack/react-table": "^8.21.3",
-    "@tanstack/react-virtual": "^3.14.2",
+    "@tanstack/react-virtual": "^3.14.3",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "agentation": "^3.0.1",
@@ -43,7 +43,7 @@
     "gsap": "^3.15.0",
     "motion": "^12.40.0",
     "next": "^16.2.9",
-    "radix-ui": "^1.5.0",
+    "radix-ui": "^1.6.0",
     "react": "^19.2.7",
     "react-chessboard": "^5.10.0",
     "react-dom": "^19.2.7",
@@ -56,8 +56,8 @@
     "wagmi": "^2"
   },
   "devDependencies": {
-    "@playwright/test": "^1.60.0",
-    "@tailwindcss/postcss": "^4.3.0",
+    "@playwright/test": "^1.61.0",
+    "@tailwindcss/postcss": "^4.3.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
@@ -65,13 +65,13 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.2",
-    "@vitest/coverage-v8": "^4.1.8",
+    "@vitest/coverage-v8": "^4.1.9",
     "fast-check": "^4.8.0",
     "jsdom": "^29.1.1",
     "tailwindcss": "4.2.4",
     "typescript": "~6.0.3",
-    "undici": "^7.27.2",
+    "undici": "^7.28.0",
     "vite-tsconfig-paths": "^6.1.1",
-    "vitest": "4.1.8"
+    "vitest": "4.1.9"
   }
 }
