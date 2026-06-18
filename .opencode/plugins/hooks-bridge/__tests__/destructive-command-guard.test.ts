@@ -1,0 +1,174 @@
+import { describe, it, expect } from 'vitest';
+import { destructiveCommandGuardHook } from '../hooks/destructive-command-guard';
+import type { HookInput } from '../types';
+
+describe('destructive-command-guard', () => {
+  // ── Happy paths ──────────────────────────────────────────
+
+  it('allows safe commands like git add', async () => {
+    const input: HookInput = { tool: 'bash', command: 'git add .' };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows build commands like pnpm build', async () => {
+    const input: HookInput = { tool: 'bash', command: 'pnpm build' };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows git push to feature branches', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin feature/my-feature',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows git reset on non-protected branch', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git reset --hard origin/feature',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows npm publish with --dry-run', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'npm publish --dry-run',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  // ── Root deletion ────────────────────────────────────────
+
+  it('denies rm -rf /', async () => {
+    const input: HookInput = { tool: 'bash', command: 'rm -rf /' };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/root|deletion/i);
+  });
+
+  it('denies rm -rf ~', async () => {
+    const input: HookInput = { tool: 'bash', command: 'rm -rf ~' };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies rm -rf /*', async () => {
+    const input: HookInput = { tool: 'bash', command: 'rm -rf /*' };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  // ── Force push to protected branches ─────────────────────
+
+  it('denies git push --force to main', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push --force origin main',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/force|push/i);
+  });
+
+  it('denies git push --force to master', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push --force origin master',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  // ── Hard reset on protected branches ─────────────────────
+
+  it('denies git reset --hard on main', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git reset --hard origin/main',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/reset|destructive/i);
+  });
+
+  it('denies git reset --hard on master', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git reset --hard origin/master',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  // ── Fork bombs ───────────────────────────────────────────
+
+  it('denies fork bomb :(){ :|:& };:', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: ':(){ :|:& };:',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/fork|bomb|resource/i);
+  });
+
+  // ── npm publish without dry-run ──────────────────────────
+
+  it('warns on npm publish without --dry-run', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'npm publish',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('warn');
+    expect(result?.message).toMatch(/dry.run/i);
+  });
+
+  // ── node -e destructive eval ─────────────────────────────
+
+  it('denies node -e with execSync', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: `node -e "execSync('rm -rf /')"`,
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/eval|destructive/i);
+  });
+
+  // ── DROP TABLE inline ────────────────────────────────────
+
+  it('denies DROP TABLE in inline SQL', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: `psql -c "DROP TABLE users"`,
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/drop|table|sql/i);
+  });
+
+  // ── Edge cases ───────────────────────────────────────────
+
+  it('handles empty command gracefully', async () => {
+    const input: HookInput = { tool: 'bash' };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows commands that look similar but are safe', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'rm -rf ./node_modules',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+});
