@@ -1,6 +1,6 @@
 # Hooks Inventory — CryptoDuels
 
-Total: 35 hook scripts + 1 lib + 2 test files = 38 files
+Total: 37 hook scripts (35 .sh + 2 .mjs) + 1 lib + 4 test files + 1 guard-rules.json = 43 files
 
 ## How hooks work in OpenCode
 
@@ -104,8 +104,11 @@ Hooks NOT wired in the bridge (orphaned / Claude Code only):
 
 | # | File | Purpose |
 |---|------|---------|
-| 38 | `__tests__/hooks-schema.test.sh` | Validates hooks emit schema-valid JSON per Claude Code spec. |
-| — | `smoke-test-strip.sh` | Tests for bash-pretool-guard.sh strip behavior. |
+| 38 | `__tests__/conventional-commit-check.test.sh` | Tests conventional commit message validation. |
+| 39 | `__tests__/hooks-audit.test.sh` | Audits hook registry for consistency and completeness. |
+| 40 | `__tests__/hooks-schema.test.sh` | Validates hooks emit schema-valid JSON per Claude Code spec. |
+| 41 | `__tests__/hooks.test.sh` | General hook behavior tests. |
+| 42 | `smoke-test-strip.sh` | Tests for bash-pretool-guard.sh strip behavior. |
 
 ## Key Infrastructure
 

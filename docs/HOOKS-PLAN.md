@@ -5,12 +5,12 @@
 
 ## Context
 
-The previous hooks system (38 bash scripts in `.claude/hooks/`) was deleted
+The previous hooks system (37 hook scripts + 1 lib in `.claude/hooks/`) was deleted
 after recurring timeouts caused by a corrupted `lib/emit.sh`. Root causes:
 
 1. Bash scripts via `spawnSync("bash", [script])` on Windows 11: ~50-100ms
    overhead per hook, CRLF corruption risk, jq/perl/grep not guaranteed.
-2. 15 of 38 hooks were orphaned (never wired in the bridge).
+2. 15 of 37 hooks were orphaned (never wired in the bridge).
 3. No internal timeout — if a hook hung, the bridge killed it at 10s.
 4. No fail-safe — `ERR` trap + `hook_emit_deny` created infinite loops.
 5. No tests for hook logic (only 1 schema validation test).
@@ -30,8 +30,8 @@ natively inside the plugin.
 | Testing | 1 schema test, 0 logic tests | Vitest, each hook with full tests |
 | Timeout | 10s external, no internal | Promise.race with 2000ms per hook |
 | Fail-safe | ERR trap caused infinite loops | try/catch, default = allow |
-| Count | 38 files (15 useless) | 8 consolidated hooks |
-| Performance | ~50-100ms spawn × 38 hooks | <5ms per hook (function call) |
+| Count | 37 hooks + 1 lib (15 orphaned) | 8 consolidated hooks |
+| Performance | ~50-100ms spawn × 37 hooks | <5ms per hook (function call) |
 
 ## Architecture
 
