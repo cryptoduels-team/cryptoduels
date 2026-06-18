@@ -1,0 +1,144 @@
+import { describe, it, expect } from 'vitest';
+import { gitConventionsGuardHook } from '../hooks/git-conventions-guard';
+import type { HookInput } from '../types';
+
+describe('git-conventions-guard', () => {
+  // ── Happy paths: valid conventional commits ─────────────
+
+  it('allows conventional commit with scope', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git commit -m "feat(hooks): add git conventions guard"',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows conventional commit without scope', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git commit -m "fix: resolve timeout in matchmaking"',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows chore type commits', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git commit -m "chore(deps): bump lodash to 4.18"',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows revert type commits', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git commit -m "revert: rollback feature flag change"',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  // ── Happy paths: push / clean commands ─────────────────
+
+  it('allows git push to feature branch', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin feature/my-feature',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows pnpm commands', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'pnpm build',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  // ── Deny: non-conventional commit messages ────────────
+
+  it('denies non-conventional commit message', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git commit -m "fixed stuff"',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/conventional|commit/i);
+  });
+
+  it('denies WIP commit message', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git commit -m "WIP"',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  // ── Deny: push to protected branches ───────────────────
+
+  it('denies git push to main', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin main',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/main|master|protected/i);
+  });
+
+  it('denies git push to master', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin master',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  // ── Deny: npm/yarn instead of pnpm ─────────────────────
+
+  it('denies npm command', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'npm install react',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/npm|pnpm/i);
+  });
+
+  it('denies yarn command', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'yarn add lodash',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/yarn|pnpm/i);
+  });
+
+  // ── Edge cases ─────────────────────────────────────────
+
+  it('allows git commit without -m flag (no message to check)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git commit --amend',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('handles empty command gracefully', async () => {
+    const input: HookInput = { tool: 'bash' };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+});
