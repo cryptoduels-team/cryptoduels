@@ -61,6 +61,36 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppressHydrationWarning
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
+        {/*
+          F1 — Static speculation rules: prefetch all same-origin links on hover
+          (200ms). The browser natively caches the HTML response, so subsequent
+          speculation (even cancelled FIFO) reuses the HTTP cache. Excluded:
+          API routes (getLogs, VRF, etc.) and logout.
+
+          F2 — Dynamic rules from useRoutePrefetch add prerender for high-
+          confidence next-page URLs scoped to the current route.
+
+          @see https://developer.chrome.com/docs/web-platform/prerender-pages
+        */}
+        <script
+          type="speculationrules"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              prefetch: [
+                {
+                  where: {
+                    and: [
+                      { href_matches: '/*' },
+                      { not: { href_matches: '/api/*' } },
+                      { not: { href_matches: '/logout*' } },
+                    ],
+                  },
+                  eagerness: 'moderate',
+                },
+              ],
+            }),
+          }}
+        />
         {/* @security DEV ONLY: react-scan loaded from CDN without SRI.
             Never enable in production/preview. Acceptable risk for local dev.
             FP for next/script: react-scan is a dev-only debugging overlay

@@ -69,7 +69,7 @@ export default function proxy(request: NextRequest) {
   // HDR-1: Strict nonce-based CSP.
   const csp = [
     `default-src 'self'`,
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isProd ? '' : " 'unsafe-eval'"}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'inline-speculation-rules'${isProd ? '' : " 'unsafe-eval'"}`,
     `worker-src 'self'`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' blob: data: https://app.roninchain.com`,

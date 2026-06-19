@@ -1,0 +1,174 @@
+---
+name: vercel-composition-patterns
+description:
+  Patrones de composicion React que escalan. Usar al refactorizar componentes
+  con proliferacion de boolean props, construir librerias de componentes
+  flexibles, o disenar APIs reutilizables. Se activa en tareas con compound
+  components, render props, context providers, o arquitectura de componentes.
+  Incluye React 19 APIs y React Compiler.
+license: MIT
+metadata:
+  author: vercel (adaptado para CryptoDuels)
+  version: '2.2.0'
+  react: '19.2'
+  nextjs: '16.2'
+  react-compiler: 'babel-plugin-react-compiler 1.0'
+  tailwind: '4.2.4'
+  ui: 'shadcn/ui'
+  last-verified: '2026-06-17'
+scope: frontend
+auto_invoke:
+  - "Use when relevant: Patrones de composicion React que escalan"
+---
+
+# Patrones de composicion React
+
+Patrones de composicion para construir componentes React flexibles y
+mantenibles. Evitar la proliferacion de boolean props usando compound
+components, elevando estado, y componiendo internals. Estos patrones hacen
+que los codebases sean mas faciles de trabajar a medida que escalan.
+
+## Contexto CryptoDuels
+
+Este proyecto usa **arquitectura domain-first** â€” los componentes viven dentro
+de su dominio de negocio (`duels/`, `games/`, `wallet/`, `lobby/`, `auth/`),
+NO en carpetas genericas `components/`. Cada dominio es autocontenido.
+
+**Stack relevante:**
+- React 19 + React Compiler activo (`babel-plugin-react-compiler`)
+- Next.js 16.2 (App Router, Server Components por defecto)
+- Tailwind CSS v4.2.4 + shadcn/ui customizado
+- NO usar `useMemo`/`useCallback` manualmente â€” el compiler optimiza
+- `use()` en vez de `useContext()`, ref como prop regular (sin `forwardRef`)
+- Server Components por defecto, `'use client'` solo cuando necesario
+
+## Cuando aplicar
+
+Referir estas guias cuando:
+
+- Refactorizando componentes con muchos boolean props
+- Construyendo componentes reutilizables dentro de un dominio
+- Disenando APIs de componentes flexibles (compound pattern)
+- Revisando arquitectura de componentes
+- Trabajando con compound components o context providers
+- Componiendo Server Components y Client Components en Next.js 16
+
+## Categorias de reglas por prioridad
+
+| Prioridad | Categoria | Impacto | Prefijo |
+| --------- | ----------------------- | ------- | --------------- |
+| 1 | Arquitectura de componentes | ALTO | `architecture-` |
+| 2 | Gestion de estado | MEDIO | `state-` |
+| 3 | Patrones de implementacion | MEDIO | `patterns-` |
+| 4 | APIs de React 19 | ALTO | `react19-` |
+| 5 | React Compiler | ALTO | `compiler-` |
+| 6 | Server/Client composition | ALTO | `nextjs-` |
+
+## Referencia rapida
+
+### 1. Arquitectura de componentes (ALTO)
+
+- `architecture-avoid-boolean-props` â€” No agregar boolean props para personalizar
+  comportamiento; usar composicion
+- `architecture-compound-components` â€” Estructurar componentes complejos con
+  contexto compartido. **Gotcha Next.js 16**: namespace exports (`export const
+  Dialog = { Root, Trigger }`) rompen SSR â€” usar named exports siempre.
+- `architecture-generic-compound` â€” Para compound components con valores tipados,
+  usar generics: `Select<string>` o `Select<"heads" | "tails">`. El provider
+  infiere el tipo; los subcomponentes heredan las restricciones. **CryptoDuels**:
+  `GameBoard<"coinflip" | "dice">` para games con tipos restringidos.
+
+### 2. Gestion de estado (MEDIO)
+
+- `state-decouple-implementation` â€” El provider es el unico que sabe como se
+  gestiona el estado
+- `state-context-interface` â€” Definir interfaz generica con state, actions, meta
+  para inyeccion de dependencias
+- `state-lift-state` - Mover estado a componentes provider para acceso entre
+  siblings
+- `state-context-splitting` - Cuando un contexto causa re-renders innecesarios,
+  separar en `state` (lectura) y `dispatch` (acciones). Evita que consumidores
+  de solo lectura se actualicen en cada accion.
+
+- `patterns-explicit-variants` â€” Crear variantes explicitas en vez de modos
+  boolean
+- `patterns-children-over-render-props` â€” Usar children para composicion en vez
+  de props renderX
+
+### 4. APIs de React 19 (ALTO)
+
+- `react19-no-forwardref` â€” No usar `forwardRef`; usar `use()` en vez de
+  `useContext()`. `use()` puede llamarse condicionalmente (inside `if`/loops).
+  Syntax simplificada de Provider: `<Ctx value={...}>` sin `.Provider`.
+- `react19-actions-composition` â€” Componer mutaciones con Actions
+  (`<form action>`, `useActionState`, `useOptimistic`). Server Functions
+  como props, sin endpoints manuales. **CryptoDuels**: DepositForm/WithdrawForm
+  en `wallet/`, SIWE en `auth/`.
+- `react19-activity-viewtransition` *(React 19.2, en evoluciÃ³n)* â€” `<Activity
+  mode="visible|hidden">` para rendering priorizado de sibling branches;
+  `<ViewTransition>` para animaciones de navegacion nativas. Documentacion
+  oficial en desarrollo â€” usar con cautela en produccion.
+
+### 5. React Compiler (ALTO)
+
+- `compiler-no-manual-memoization` â€” NO usar `useMemo`/`useCallback`/`React.memo`
+  manualmente. El React Compiler (babel-plugin-react-compiler) memoriza
+  automaticamente. Usar `"use no memo"` como escape hatch temporal.
+- `compiler-conditional-memoization` â€” El Compiler memoriza incluso tras
+  `return` conditionales. No hay que evitar early returns:
+
+  ```tsx
+  // âœ… El compiler memoriza `theme` incluso con early return
+  export default function ThemeProvider(props) {
+    if (!props.children) return null;
+    const theme = mergeTheme(props.theme, use(ThemeContext));
+    return <ThemeContext value={theme}>{props.children}</ThemeContext>;
+  }
+  ```
+
+- `compiler-rules-of-react` â€” Seguir Rules of React: no mutar estado en render,
+  no efectos secundarios en render. El compiler aplica lint rules via
+  `eslint-plugin-react-hooks` recommended preset (catch render loops, expensive
+  effects, unsafe refs).
+
+### 6. Server/Client composition (ALTO)
+
+- `nextjs-server-client-boundary` â€” Server Components por defecto, `'use client'`
+  solo para interactividad. Pasar Server Components como children de Client
+  Components para composicion optima.
+
+## Aplicacion en dominios CryptoDuels
+
+Estos patrones se aplican directamente a los dominios del proyecto:
+
+| Dominio | Ejemplo de composicion |
+| ------- | ---------------------- |
+| `games/` | Compound GameBoard con GameBoard.Header, GameBoard.Arena, GameBoard.Controls |
+| `duels/` | DuelCard como Server Component, DuelActions como Client Component |
+| `wallet/` | DepositForm con useActionState (pending + error), WalletProvider con state/actions/meta + context splitting |
+| `lobby/` | LobbyLayout compone Server Components (lista) + Client Components (filtros); useOptimistic para join instantaneo |
+| `auth/` | SIWE form con useActionState (nonce â†’ sign â†’ verify) |
+
+## Como usar
+
+Leer archivos de reglas individuales para explicaciones detalladas y ejemplos:
+
+```
+rules/architecture-avoid-boolean-props.md
+rules/state-context-interface.md
+rules/compiler-no-manual-memoization.md
+rules/nextjs-server-client-boundary.md
+rules/react19-actions-composition.md
+```
+
+Cada archivo de regla contiene:
+- Explicacion breve de por que importa
+- Ejemplo incorrecto con explicacion
+- Ejemplo correcto con explicacion
+- Contexto adicional y referencias
+
+## Documento compilado completo
+
+Para la guia completa con todas las reglas expandidas: `AGENTS.md`
+
+

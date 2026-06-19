@@ -1,0 +1,1 @@
+Get-Process -Name docker,dockerd,Docker Desktop -ErrorAction SilentlyContinue | Format-Table Id,ProcessName

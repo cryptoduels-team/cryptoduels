@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   commitQualityHook,
-  _FILE_CHECKERS,
   _checkers,
 } from '../hooks/commit-quality';
 import type { HookInput } from '../types';
@@ -22,17 +21,6 @@ describe('commit-quality', () => {
   });
 
   // ── Checker mapping ─────────────────────────────────────
-
-  it('has pnpm audit checker', () => {
-    expect(_FILE_CHECKERS['package.json']).toBeDefined();
-  });
-
-  it('has biome lint checker', () => {
-    expect(_FILE_CHECKERS['.ts']).toBeDefined();
-    expect(_FILE_CHECKERS['.tsx']).toBeDefined();
-    expect(_FILE_CHECKERS['.js']).toBeDefined();
-    expect(_FILE_CHECKERS['.jsx']).toBeDefined();
-  });
 
   // ── Git commit triggers deny on errors ──────────────────
 

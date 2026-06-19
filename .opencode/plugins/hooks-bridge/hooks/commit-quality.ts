@@ -13,7 +13,7 @@ export interface CheckerResult {
 export type Checker = () => Promise<CheckerResult>;
 
 /** Checkers exposed for test mocking */
-export const _checkers: Record<string, Checker> = {};
+export const _checkers: Record<'audit' | 'lint', Checker> = {} as Record<'audit' | 'lint', Checker>;
 
 async function auditCheck(): Promise<CheckerResult> {
   try {
@@ -57,8 +57,8 @@ async function lintCheck(): Promise<CheckerResult> {
 _checkers.audit = auditCheck;
 _checkers.lint = lintCheck;
 
-/** File patterns that trigger each check */
-export const _FILE_CHECKERS: Record<string, string> = {
+// File type → checker mapping (extensible for future checks)
+const _FILE_CHECKERS: Record<string, string> = {
   'package.json': 'audit',
   '.ts': 'lint',
   '.tsx': 'lint',
