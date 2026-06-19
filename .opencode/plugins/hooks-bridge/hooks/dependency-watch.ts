@@ -23,11 +23,11 @@ function check(input: HookInput): HookResult {
 
   const total = allDeps.length;
   const sample = allDeps.slice(0, 5);
-  const sampleStr = sample.join(', ');
+  const samplePart = sample.length > 0 ? ` Sample: ${sample.join(', ')}.` : '';
 
   return {
     action: 'allow',
-    message: `DEPENDENCY WATCH: ${total} deps. Sample: ${sampleStr}. Review for supply chain risk.`,
+    message: `DEPENDENCY WATCH: ${total} deps.${samplePart} Review for supply chain risk.`,
   };
 }
 

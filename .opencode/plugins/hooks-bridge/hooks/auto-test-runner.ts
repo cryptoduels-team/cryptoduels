@@ -27,8 +27,10 @@ function deriveTestPaths(sourcePath: string): string[] {
     candidates.push(path.join(dir, base + ext));
   }
 
-  // __tests__/foo.test.ts
-  candidates.push(path.join(dir, '__tests__', base + '.test.ts'));
+  // __tests__/foo.test.ts, __tests__/foo.test.tsx, __tests__/foo.spec.ts
+  for (const ext of _TEST_CONVENTIONS) {
+    candidates.push(path.join(dir, '__tests__', base + ext));
+  }
 
   return candidates;
 }

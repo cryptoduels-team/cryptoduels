@@ -102,14 +102,14 @@ describe('auto-test-runner', () => {
     );
   });
 
-  it('runs vitest when __tests__/foo.test.ts exists', async () => {
+  it('runs vitest when __tests__/foo.test.ts exists (fallback path)', async () => {
     const pathSep = path.sep;
-    // Return true for ALL paths — findTestFile will match the first candidate
-    // (same-dir foo.test.ts), which is fine — we just verify execFileAsync is called
-    mocks.exists.mockReturnValue(true);
+    // Only return true for __tests__/ variant, false for same-dir candidates
+    mocks.exists.mockImplementation((p: string) =>
+      p.includes(`${pathSep}__tests__${pathSep}`) && p.endsWith('foo.test.ts'),
+    );
     const result = await check(input('src/foo.ts'));
     expect(result.action).toBe('allow');
-    expect(mocks.exists).toHaveBeenCalled();
     expect(mocks.exec).toHaveBeenCalledTimes(1);
     expect(mocks.exec).toHaveBeenCalledWith(
       'npx',
