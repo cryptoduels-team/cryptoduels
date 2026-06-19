@@ -12,6 +12,16 @@ import {
 } from './lib/registry';
 import type { HookConfig, HookInput, ToolType } from './types';
 
+// Load all hooks so their registerHook() calls fire at module load time
+import './hooks/secrets-guard';
+import './hooks/destructive-command-guard';
+import './hooks/git-conventions-guard';
+import './hooks/code-hygiene';
+import './hooks/solidity-guard';
+import './hooks/design-tokens';
+import './hooks/format-on-save';
+import './hooks/commit-quality';
+
 // Re-export registerHook for Phase 2+ hook modules
 export { registerHook } from './lib/registry';
 
@@ -61,10 +71,13 @@ async function handleBefore(tool: ToolType, args: Record<string, unknown>): Prom
   }
 }
 
-async function handleAfter(tool: ToolType): Promise<void> {
+async function handleAfter(
+  tool: ToolType,
+  args: Record<string, unknown> = {},
+): Promise<void> {
   if (tool === 'edit' || tool === 'write') {
     if (postEditHooks.length === 0) return;
-    await runHooks(postEditHooks, buildInput(tool, {}));
+    await runHooks(postEditHooks, buildInput(tool, args));
   }
 }
 
@@ -80,8 +93,9 @@ export const plugin = async () => ({
 
   'tool.execute.after': async (
     input: { tool: string },
+    output: { args: Record<string, unknown> },
   ) => {
-    await handleAfter(input.tool as ToolType);
+    await handleAfter(input.tool as ToolType, output.args);
   },
 });
 
