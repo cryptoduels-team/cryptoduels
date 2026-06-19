@@ -171,4 +171,106 @@ describe('destructive-command-guard', () => {
     const result = await destructiveCommandGuardHook.hook(input);
     expect(result?.action).toBe('allow');
   });
+
+  // ── Inline eval guard — sh, python, ruby ─────────────────
+
+  it('denies sh -c with rm -rf', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'sh -c "rm -rf /tmp/data"',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/root|deletion|eval|destructive/i);
+  });
+
+  it('denies sh -c with dd disk wipe', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'sh -c "dd if=/dev/zero of=/dev/sda"',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies python -c with os.remove', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "python -c \"import os; os.remove('/etc/passwd')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies python -c with shutil.rmtree', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "python -c \"import shutil; shutil.rmtree('/var')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies python -c with subprocess.run rm -rf', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "python -c \"import subprocess; subprocess.run(['rm', '-rf', '/'])\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies ruby -e with File.delete', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "ruby -e \"File.delete('/etc/shadow')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies ruby -e with FileUtils.rm_rf', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "ruby -e \"require 'fileutils'; FileUtils.rm_rf('/')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('allows sh -c with echo (safe)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'sh -c "echo hello"',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows python -c with print (safe)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "python -c \"print('hello')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows ruby -e with puts (safe)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "ruby -e \"puts 'hello'\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows node -e with console.log (safe)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "node -e \"console.log('test')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
 });

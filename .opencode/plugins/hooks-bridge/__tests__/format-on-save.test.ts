@@ -39,25 +39,24 @@ describe('format-on-save', () => {
 
   // ── File → formatter mapping ────────────────────────────
 
-  it('maps .ts to biome', () => {
-    expect(_FILE_FORMATTERS['.ts']).toBeDefined();
-    expect(_FILE_FORMATTERS['.ts'][0]).toBe('biome');
+  it('maps .ts to biome check', () => {
+    expect(_FILE_FORMATTERS['.ts']).toEqual(['biome', 'check', '--write']);
   });
 
-  it('maps .tsx to biome', () => {
-    expect(_FILE_FORMATTERS['.tsx'][0]).toBe('biome');
+  it('maps .tsx to biome check', () => {
+    expect(_FILE_FORMATTERS['.tsx']).toEqual(['biome', 'check', '--write']);
   });
 
-  it('maps .js to biome', () => {
-    expect(_FILE_FORMATTERS['.js'][0]).toBe('biome');
+  it('maps .js to biome check', () => {
+    expect(_FILE_FORMATTERS['.js']).toEqual(['biome', 'check', '--write']);
   });
 
-  it('maps .jsx to biome', () => {
-    expect(_FILE_FORMATTERS['.jsx'][0]).toBe('biome');
+  it('maps .jsx to biome check', () => {
+    expect(_FILE_FORMATTERS['.jsx']).toEqual(['biome', 'check', '--write']);
   });
 
   it('maps .sol to solhint', () => {
-    expect(_FILE_FORMATTERS['.sol'][0]).toBe('solhint');
+    expect(_FILE_FORMATTERS['.sol']).toEqual(['solhint']);
   });
 
   // ── Error handling ──────────────────────────────────────
