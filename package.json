@@ -32,7 +32,7 @@
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.4.16",
+    "@biomejs/biome": "^2.5.0",
     "turbo": "^2.9.18",
     "typescript": "~6.0.3",
     "vite": "^8.0.16"
