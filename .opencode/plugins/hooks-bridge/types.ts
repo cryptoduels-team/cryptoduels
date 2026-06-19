@@ -8,6 +8,7 @@ export interface HookInput {
   filePath?: string;
   content?: string;
   command?: string;
+  commandOutput?: string;
   oldContent?: string;
 }
 
@@ -24,7 +25,7 @@ export interface HookConfig {
   /** Unique hook identifier */
   name: string;
   /** Events this hook responds to */
-  events: ('pre-edit' | 'post-edit' | 'pre-bash' | 'pre-commit' | 'pre-npm')[];
+  events: ('pre-edit' | 'post-edit' | 'pre-bash' | 'post-bash' | 'pre-commit' | 'pre-npm')[];
   /** The hook function */
   hook: Hook;
   /** Custom timeout in ms (default: 2000) */

@@ -7,6 +7,7 @@ import {
   preEditHooks,
   postEditHooks,
   preBashHooks,
+  postBashHooks,
   preGitCommitHooks,
   preNpmHooks,
 } from './lib/registry';
@@ -22,6 +23,10 @@ import './hooks/design-tokens';
 import './hooks/format-on-save';
 import './hooks/commit-quality';
 import './hooks/solidity-compile-check';
+import './hooks/output-secrets-scanner';
+import './hooks/auto-test-runner';
+import './hooks/dependency-watch';
+import './hooks/evidence-guard';
 
 // Re-export registerHook for Phase 2+ hook modules
 export { registerHook } from './lib/registry';
@@ -79,6 +84,12 @@ async function handleAfter(
   if (tool === 'edit' || tool === 'write') {
     if (postEditHooks.length === 0) return;
     await runHooks(postEditHooks, buildInput(tool, args));
+  }
+
+  if (tool === 'bash') {
+    if (postBashHooks.length === 0) return;
+    const commandOutput = (args.stdout as string) ?? (args.output as string) ?? undefined;
+    await runHooks(postBashHooks, { ...buildInput(tool, args), commandOutput });
   }
 }
 

@@ -4,6 +4,7 @@ import type { HookConfig } from './types';
 export const preEditHooks: HookConfig[] = [];
 export const postEditHooks: HookConfig[] = [];
 export const preBashHooks: HookConfig[] = [];
+export const postBashHooks: HookConfig[] = [];
 export const preGitCommitHooks: HookConfig[] = [];
 export const preNpmHooks: HookConfig[] = [];
 
@@ -17,6 +18,7 @@ export function registerHook(config: HookConfig): void {
       case 'pre-edit': preEditHooks.push(config); break;
       case 'post-edit': postEditHooks.push(config); break;
       case 'pre-bash': preBashHooks.push(config); break;
+      case 'post-bash': postBashHooks.push(config); break;
       case 'pre-commit': preGitCommitHooks.push(config); break;
       case 'pre-npm': preNpmHooks.push(config); break;
     }

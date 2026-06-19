@@ -122,7 +122,7 @@ Hooks NOT wired in the bridge (orphaned / Claude Code only):
 
 8 TypeScript-native hooks shipped to main (PR #623, SHA f107ceca). See `docs/HOOKS-PLAN.md`.
 
-### Covered completely (19 originals → 8 new hooks)
+### Covered completely (19 originals → 15 new hooks)
 
 | New hook | Originals covered |
 |---|---|
@@ -134,23 +134,11 @@ Hooks NOT wired in the bridge (orphaned / Claude Code only):
 | `design-tokens` | #11 `hex-literal-detector.sh`, #12 `casino-terminology-guard.sh` |
 | `format-on-save` | #19 `biome-format.sh`, #21 `solhint-on-sol-edit.sh` |
 | `commit-quality` | #7 `security-audit-precommit.sh`, #9 `biome-lint-precommit.sh` |
-
-### Planned for implementation — 3 real gaps (wired originals not fully covered)
-
-| # | Original hook | Gap | Plan |
-|---|---|---|---|
-| #3 | `inline-eval-guard.sh` | PARCIAL: `destructive-command-guard` solo cubre `node -e`. Faltan `sh -c`, `python -c`, `ruby -e` con código destructivo. | Extender `destructive-command-guard` con patrones para `sh -c`, `python -c`, `ruby -e` |
-| #20 | `typecheck-on-save.sh` | PARCIAL: `format-on-save` ejecuta `biome format` y `solhint` pero no hace typecheck dedicado. | Extender `format-on-save` con `biome check` (syntax + lint) o `tsc --noEmit` ligero |
-| #22 | `solidity-compile-check.sh` | NO CUBIERTO: ningún hook compila Solidity después de editar. | Nuevo hook o extender `format-on-save` para invocar `forge build`/`hardhat compile` en .sol |
-
-### Planned for implementation — 4 orphaned hooks (ALTO valor)
-
-| # | Original hook | Value | Plan |
-|---|---|---|---|
-| #32 | `output-secrets-scanner.sh` | Escanea OUTPUT de bash en busca de secrets filtrados (secrets-guard solo escanea INPUT) | Nuevo hook post-bash |
-| #29 | `auto-test-runner.sh` | Auto-ejecuta test correspondiente al editar source — refuerza TDD sin fricción | Nuevo hook post-edit |
-| #37 | `dependency-watch.mjs` | Alerta al agregar nueva dependencia en package.json — supply chain security | Nuevo hook post-edit |
-| #36 | `evidence-guard.mjs` | Registra evidencia de tests/build tras commit — trazabilidad para verification | Nuevo hook post-commit |
+| `solidity-compile-check` | #22 `solidity-compile-check.sh` (gap) |
+| `output-secrets-scanner` | #32 `output-secrets-scanner.sh` (ALTO valor) |
+| `auto-test-runner` | #29 `auto-test-runner.sh` (ALTO valor) |
+| `dependency-watch` | #37 `dependency-watch.mjs` (ALTO valor) |
+| `evidence-guard` | #36 `evidence-guard.mjs` (ALTO valor) |
 
 ### Planned for implementation — 4 orphaned hooks (MEDIO valor)
 
