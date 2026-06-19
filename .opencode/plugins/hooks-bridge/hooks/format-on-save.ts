@@ -7,10 +7,10 @@ const execFileAsync = promisify(execFile);
 
 /** File extension → [command, ...args] */
 export const _FILE_FORMATTERS: Record<string, string[]> = {
-  '.ts': ['biome', 'format', '--write'],
-  '.tsx': ['biome', 'format', '--write'],
-  '.js': ['biome', 'format', '--write'],
-  '.jsx': ['biome', 'format', '--write'],
+  '.ts': ['biome', 'check', '--write'],
+  '.tsx': ['biome', 'check', '--write'],
+  '.js': ['biome', 'check', '--write'],
+  '.jsx': ['biome', 'check', '--write'],
   '.sol': ['solhint'],
 };
 

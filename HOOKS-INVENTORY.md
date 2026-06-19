@@ -118,6 +118,61 @@ Hooks NOT wired in the bridge (orphaned / Claude Code only):
 | `claude-hooks-bridge.ts` | OpenCode plugin that maps Claude Code hook events to OpenCode tool events. Located at `.opencode/plugins/`. |
 | `guard-rules.json` | JSON rules file for bash-pretool-guard.sh (block/warn patterns). Located at `.claude/guard-rules.json`. |
 
+## Migration to TypeScript Hooks — Status
+
+8 TypeScript-native hooks shipped to main (PR #623, SHA f107ceca). See `docs/HOOKS-PLAN.md`.
+
+### Covered completely (19 originals → 8 new hooks)
+
+| New hook | Originals covered |
+|---|---|
+| `secrets-guard` | #1 `security-gate.sh` |
+| `destructive-command-guard` | #2 `bash-pretool-guard.sh` |
+| `git-conventions-guard` | #4 `main-branch-guard.sh`, #8 `conventional-commit-check.sh`, #10 `pnpm-enforcement.sh` |
+| `code-hygiene` | #5 `console-log-guard.sh`, #6 `todo-fixme-guard.sh`, #13 `console-log-guard.sh` (post), #14 `forward-ref-guard.sh`, #34 `file-size-guard.sh` |
+| `solidity-guard` | #15 `bigint-math-order-guard.sh`, #16 `assert-mock-mode-guard.sh`, #17 `randomness-source-guard.sh`, #18 `unlimited-approval-guard.sh` |
+| `design-tokens` | #11 `hex-literal-detector.sh`, #12 `casino-terminology-guard.sh` |
+| `format-on-save` | #19 `biome-format.sh`, #21 `solhint-on-sol-edit.sh` |
+| `commit-quality` | #7 `security-audit-precommit.sh`, #9 `biome-lint-precommit.sh` |
+
+### Planned for implementation — 3 real gaps (wired originals not fully covered)
+
+| # | Original hook | Gap | Plan |
+|---|---|---|---|
+| #3 | `inline-eval-guard.sh` | PARCIAL: `destructive-command-guard` solo cubre `node -e`. Faltan `sh -c`, `python -c`, `ruby -e` con código destructivo. | Extender `destructive-command-guard` con patrones para `sh -c`, `python -c`, `ruby -e` |
+| #20 | `typecheck-on-save.sh` | PARCIAL: `format-on-save` ejecuta `biome format` y `solhint` pero no hace typecheck dedicado. | Extender `format-on-save` con `biome check` (syntax + lint) o `tsc --noEmit` ligero |
+| #22 | `solidity-compile-check.sh` | NO CUBIERTO: ningún hook compila Solidity después de editar. | Nuevo hook o extender `format-on-save` para invocar `forge build`/`hardhat compile` en .sol |
+
+### Planned for implementation — 4 orphaned hooks (ALTO valor)
+
+| # | Original hook | Value | Plan |
+|---|---|---|---|
+| #32 | `output-secrets-scanner.sh` | Escanea OUTPUT de bash en busca de secrets filtrados (secrets-guard solo escanea INPUT) | Nuevo hook post-bash |
+| #29 | `auto-test-runner.sh` | Auto-ejecuta test correspondiente al editar source — refuerza TDD sin fricción | Nuevo hook post-edit |
+| #37 | `dependency-watch.mjs` | Alerta al agregar nueva dependencia en package.json — supply chain security | Nuevo hook post-edit |
+| #36 | `evidence-guard.mjs` | Registra evidencia de tests/build tras commit — trazabilidad para verification | Nuevo hook post-commit |
+
+### Planned for implementation — 4 orphaned hooks (MEDIO valor)
+
+| # | Original hook | Value | Plan |
+|---|---|---|---|
+| #23 | `file-guard.sh` | Enforces `.agentignore` — protege archivos sensibles | Nuevo hook pre-read/write/edit |
+| #25 | `scope-drift.sh` | Compara archivos planeados vs. cambiados — útil para SDD | Evaluar integración con SDD |
+| #30 | `shared-types-change.sh` | Avisa cuando `packages/shared` cambia — consumidores pueden necesitar updates | Nuevo hook post-edit |
+| #3 | `inline-eval-guard.sh` (completar) | `sh -c`, `python -c` con código destructivo — mismo que gap #3 | Extender `destructive-command-guard` |
+
+### Descartados (7 orphaned — redundantes con Engram/AGENTS.md)
+
+| # | Original hook | Reason |
+|---|---|---|
+| #24 | `enforce-skills-reminder.sh` | Skills ya se cargan contextualmente |
+| #26 | `skill-sync-reminder.sh` | `skill-sync` se ejecuta manualmente |
+| #27 | `notify-stop.sh` | Beep de escritorio — no aporta calidad |
+| #28 | `convention-reminder.sh` | AGENTS.md ya cumple esa función |
+| #31 | `session-start-context.sh` | Engram maneja contexto cross-session |
+| #33 | `identity-reinjection.sh` | Engram + system prompt manejan identity |
+| #35 | `agentation-check.sh` | Caso de uso muy específico |
+
 ## Problems Found
 
 1. **`lib/emit.sh` was corrupted/binary** — caused ALL hooks to timeout when sourcing it. Root cause of the epidemic timeouts.

@@ -21,6 +21,7 @@ import './hooks/solidity-guard';
 import './hooks/design-tokens';
 import './hooks/format-on-save';
 import './hooks/commit-quality';
+import './hooks/solidity-compile-check';
 
 // Re-export registerHook for Phase 2+ hook modules
 export { registerHook } from './lib/registry';

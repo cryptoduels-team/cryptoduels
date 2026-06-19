@@ -51,6 +51,27 @@ const DESTRUCTIVE_RULES: Rule[] = [
     action: 'deny',
     message: 'DROP TABLE detected in inline SQL. This is irreversible — use migrations instead.',
   },
+
+  // 8. sh -c with destructive operations
+  {
+    pattern: /sh\s+-c\s+["'].*\b(?:rm\s+-rf|dd\s+if=|mkfs\.|>\/dev\/sda|of=\/dev\/sda)\b/i,
+    action: 'deny',
+    message: 'Destructive shell command detected. sh -c with disk wipe or root deletion is dangerous.',
+  },
+
+  // 9. python -c with destructive modules
+  {
+    pattern: /python\s+-c\s+["'].*\b(?:os\.(?:remove|unlink)|shutil\.rmtree|subprocess\s*(?:\.run|\.call|\.Popen))\b/i,
+    action: 'deny',
+    message: 'Destructive python eval detected. python -c with os.remove/shutil.rmtree can delete files silently.',
+  },
+
+  // 10. ruby -e with destructive operations
+  {
+    pattern: /ruby\s+-[eep]\s+["'].*\b(?:File\s*\.\s*(?:delete|unlink)|FileUtils\s*\.\s*rm_rf|system\s*\()/i,
+    action: 'deny',
+    message: 'Destructive ruby eval detected. ruby -e with File.delete/FileUtils.rm_rf can delete files silently.',
+  },
 ];
 
 function check(input: HookInput): HookResult {
