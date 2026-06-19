@@ -1,0 +1,144 @@
+# AsyncLocalStorage + React 19 root callbacks
+
+Detalle completo de correlation context en el worker y de los callbacks de error de React 19.
+
+## AsyncLocalStorage para correlation context
+
+Worker Node.js: `AsyncLocalStorage` (ALS) propaga `requestId`, `playerId`, `duelId` por toda la cadena async sin pasarlos por argumento. Un error capturado N capas abajo conserva el contexto del request original.
+
+```typescript
+import { AsyncLocalStorage } from 'node:async_hooks'
+
+interface RequestCtx { requestId: string; playerId?: Address; duelId?: bigint }
+export const requestCtx = new AsyncLocalStorage<RequestCtx>()
+
+// Wrap WS message handler
+ws.on('message', (raw) => {
+    const requestId = crypto.randomUUID()
+    requestCtx.run({ requestId }, async () => {
+        try {
+            await handleMessage(raw)
+        } catch (err) {
+            const ctx = requestCtx.getStore()
+            logger.error('ws_handler_failed', {
+                ...ctx, // requestId, playerId, duelId — automaticamente
+                err: { name: (err as Error).name, message: (err as Error).message },
+            })
+        }
+    })
+})
+
+// En cualquier capa profunda:
+function enrichLog(level: string, msg: string, extra: Record<string, unknown>) {
+    const ctx = requestCtx.getStore() ?? {}
+    return { level, msg, ...ctx, ...extra }
+}
+```
+
+**Notas Node 2026**:
+
+- Node 20/22: ALS funcional pero usa `async_hooks` internamente. **Patch de seguridad enero 2026** — actualizar a Node 20.x mas reciente para evitar crash por stack overflow en callbacks de async_hooks.
+- Node 24+: ALS reimplementado con `AsyncContextFrame` — mas rapido, sin la vulnerabilidad anterior. Si migran a Node 24, no requiere cambios de codigo.
+- NO usar ALS para state caching ni session storage — solo correlation context, request-scoped flags, y enriquecer logs/errores.
+
+## React 19 — Root error callbacks
+
+`createRoot`/`hydrateRoot` aceptan tres callbacks que React invoca antes de loggear a consola. CryptoDuels los usa para reportar a Sentry.
+
+```typescript
+// app/providers.tsx (cliente)
+import { createRoot } from 'react-dom/client'
+import * as Sentry from '@sentry/nextjs'
+
+createRoot(container, {
+    // Caught por un Error Boundary (incluye ErrorBoundary de Next.js)
+    onCaughtError: (error, errorInfo) => {
+        Sentry.captureException(error, {
+            extra: { componentStack: errorInfo.componentStack, source: 'caught' },
+        })
+    },
+    // NO atrapado por ningun boundary — antes de React 19 iba a console.error solamente
+    onUncaughtError: (error, errorInfo) => {
+        Sentry.captureException(error, {
+            level: 'fatal',
+            extra: { componentStack: errorInfo.componentStack, source: 'uncaught' },
+        })
+    },
+    // React auto-recupera (concurrent rendering retry exitoso)
+    onRecoverableError: (error, errorInfo) => {
+        Sentry.captureMessage('react_recovered', {
+            level: 'warning',
+            extra: { error: String(error), componentStack: errorInfo.componentStack },
+        })
+    },
+})
+```
+
+**Cambios de comportamiento en React 19**:
+
+- Errores NO atrapados por Error Boundary: ahora reportan a `window.reportError` (antes solo `console.error`).
+- Errores atrapados: van a `console.error` (sin doble log).
+- Definir `onUncaughtError`/`onCaughtError` **override** los defaults — perdes el log dev-mode automatico. Si lo necesitas, llamar `console.error` manualmente dentro del callback.
+- En Next.js 16 App Router, `error.tsx` y `global-error.tsx` siguen siendo Error Boundaries — los root callbacks complementan, no reemplazan. Sentry recomienda ambos: boundaries para fallback UI con contexto, root callbacks como red de seguridad global.
+
+**Combinacion con `error.tsx`** (Next.js 16):
+
+```typescript
+// app/error.tsx
+'use client'
+import * as Sentry from '@sentry/nextjs'
+import { useEffect } from 'react'
+
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+    useEffect(() => {
+        try {
+            Sentry.captureException(error, { tags: { digest: error.digest } })
+        } catch (sentryError) {
+            // Fallback log — Sentry caido o ad-blocker. Vercel log drains lo capturan.
+            console.error('sentry_failed', sentryError, 'original:', error)
+        }
+    }, [error])
+
+    return <button onClick={reset}>Reintentar</button>
+}
+```
+
+## Next.js 16.2: unstable_retry()
+
+`unstable_retry()` combina `router.refresh()` + `reset()` dentro de un `startTransition`. Preferable a `reset()` cuando el error viene del RSC/data fetching phase, no solo del render.
+
+- `reset()`: limpia el estado del boundary y re-renderiza los children — solo útil para errores de render transitorios.
+- `unstable_retry()`: re-fetches datos + re-renderiza — útil cuando el problema viene de una query o Server Component.
+
+```typescript
+// app/error.tsx — Next.js 16.2+
+'use client'
+import * as Sentry from '@sentry/nextjs'
+import { useEffect } from 'react'
+
+export default function Error({
+    error,
+    unstable_retry,
+}: {
+    error: Error & { digest?: string }
+    unstable_retry: () => void
+}) {
+    useEffect(() => {
+        try {
+            Sentry.captureException(error, { tags: { digest: error.digest } })
+        } catch (sentryError) {
+            console.error('sentry_failed', sentryError, 'original:', error)
+        }
+    }, [error])
+
+    return (
+        <div>
+            <p>Algo salió mal.</p>
+            <button onClick={() => unstable_retry()}>Reintentar</button>
+        </div>
+    )
+}
+```
+
+**Nota**: la firma `{ error, unstable_retry }` es inline para evitar depender del tipo `ErrorInfo` de `'next/error'` que puede cambiar entre minor versions.
+

@@ -256,7 +256,7 @@ Case-insensitive, match parcial permitido (ej: "solidity" matchea "solidity-roni
 | `apps/worker/**` | ws-protocol, resilience-patterns |
 | `packages/shared/**` | clean-architecture |
 
-**C. Transversales** — siempre incluir: `clean-code`.
+**C. Transversales** — siempre incluir: `clean-code`, `ponytail` (minimalismo obligatorio en toda tarea de código).
 
 **D. Prioridad** — van primero las skills que cubren una libreria/framework/herramienta con version pinned en `package.json` (Next.js 16, Tailwind v4, Wagmi v2, Zod 4, etc.). Son las mas criticas porque su conocimiento es posterior al cutoff del modelo: el modelo no las domina por default y el drift de version es alto.
 

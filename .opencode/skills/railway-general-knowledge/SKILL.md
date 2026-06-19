@@ -1,0 +1,497 @@
+---
+name: railway-general-knowledge
+description: >-
+  Railway platform general knowledge — project setup, service configuration, Turborepo
+  monorepo builds, persistent WebSocket workers, environment variables, custom domains,
+  CLI operations, GitHub integration, volumes, scaling, health checks, networking,
+  logs, and troubleshooting.
+  Triggers on Railway, railway, deploy worker, persistent WebSocket, railway up,
+  railway link, railway service, railway domain, railway logs, railway variables.
+trigger: "cuando se deploya a Railway o se configura el worker backend"
+scope: root
+auto_invoke:
+  - "Deploying apps/worker/ to Railway"
+  - "Configuring Railway services or networking"
+  - "Setting up Railway CLI or GitHub integration"
+  - "Troubleshooting Railway deployments or logs"
+allowed-tools: Read Edit Write Glob Grep Bash
+metadata:
+  filePattern:
+    - "**/railway.toml"
+    - "**/railway.json"
+    - "**/Procfile"
+    - "**/nixpacks.toml"
+  bashPattern:
+    - "railway"
+    - "railway up"
+    - "railway deploy"
+    - "railway link"
+    - "railway logs"
+  priority: 85
+---
+
+> Verificado: 2026-05-15. CLI v4.26.0. **Delta mayo 2026** (refresh trimestral deep):
+> - **ioredis `family: 0` OBLIGATORIO** — sin este flag el worker no conecta a Redis via `redis.railway.internal`. DNS privado tarda ~3s al arrancar: retry/backoff en startup. Ver Gotchas + `references/troubleshooting.md`.
+> - **Redis template oficial desactualizado** — Railway official Redis = v7.x. Para Redis 8 + HGETEX (cross-ref `redis-patterns` Q2): usar community-maintained (8.6.1) o Redis Stack (8.2.1).
+> - **`rootDirectory` rompe pnpm** — Railway cae a npm si rootDirectory apunta a subdirectorio (lock file esta en raiz). NUNCA en shared monorepo.
+> - **Build/start commands** corregidos a `pnpm turbo build` / `pnpm --filter worker start`. **Region** = Pro-only; Hobby = US West.
+>
+> Delta abril 2026 integrado: #0284 Skip Rebuilds, #0286 Remote MCP+Agent CLI, #0287 IPv6 outbound; Q1 2026: Series B, Railpack default, Locomotive log drain, dashboard nuevo. Riesgo reliability: incident 20-nov-2025 — worker idempotente + on-chain recovery.
+
+# Railway General Knowledge
+
+## 1. Deploy Pipeline
+
+```
+Git push → Railway detects change → Railpack build → Health check → Swap (zero-downtime) → Live
+                                          ↓ (if build fails)
+                                    Previous deploy stays active
+```
+
+Build system auto-detects language/framework. Override with `railway.toml` or `railway.json` `builder` field.
+
+> **Nixpacks is deprecated** — new services default to Railpack. Existing Nixpacks services keep working but receive no new features. Migrate by setting `"builder": "RAILPACK"` in `railway.json`.
+
+---
+
+## 2. Prerequisites
+
+| Item | Detail |
+|------|--------|
+| CLI | `npm i -g @railway/cli` (or `brew install railway`) |
+| Account | `railway login` (browser OAuth) |
+| Project token | `RAILWAY_TOKEN` (project-scoped, for CI) |
+| Account token | `RAILWAY_API_TOKEN` (account-scoped, broader access) |
+| GitHub linked | Required for auto-deploy; connect in dashboard Settings |
+
+---
+
+## 3. Project Setup
+
+```bash
+railway login          # Authenticate
+railway init           # Create new project (or link existing)
+railway link           # Link local dir to existing project
+railway status         # Show linked project/environment/service
+```
+
+### `railway.toml` / `railway.json` — Full Field Reference
+
+Both formats supported. JSON is recommended for IDE schema validation:
+
+```json
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK"
+  },
+  "deploy": {
+    "startCommand": "node apps/worker/dist/index.js"
+  }
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `$schema` | string | JSON schema URL for IDE completion |
+| `[build]` | section | Build configuration |
+| `build.builder` | string | `RAILPACK` (default), `DOCKERFILE`, `NIXPACKS` (deprecated) |
+| `build.buildCommand` | string | Override default build command |
+| `build.watchPatterns` | string[] | File globs that trigger rebuilds |
+| `build.nixpacksPlan` | string | Path to custom Nixpacks plan (deprecated) |
+| `[deploy]` | section | Runtime/deploy configuration |
+| `deploy.startCommand` | string | Override start command |
+| `deploy.healthcheckPath` | string | HTTP path for health check |
+| `deploy.healthcheckTimeout` | int | Seconds before health check fails (default 300) |
+| `deploy.restartPolicyType` | string | `ON_FAILURE`, `ALWAYS`, `NEVER` |
+| `deploy.restartPolicyMaxRetries` | int | Max retries for `ON_FAILURE` (default 10) |
+| `deploy.numReplicas` | int | Replica count |
+| `deploy.drainingSeconds` | int | Grace period for in-flight connections on shutdown |
+| `deploy.sleepApplication` | bool | Enable scale-to-zero (NOT for WS workers) |
+| `deploy.multiRegionConfig` | object | Multi-region replica distribution |
+| `[environments.NAME]` | section | Per-environment overrides (e.g., `environments.pr`) |
+
+> Note: Railway always uses a Dockerfile if one is found, regardless of builder setting.
+
+---
+
+## 4. Railpack — Build System (Default)
+
+Railpack replaced Nixpacks as Railway's default builder. Go-based, uses BuildKit directly.
+
+| Feature | Railpack | Nixpacks (deprecated) |
+|---------|----------|-----------------------|
+| Status | Active default | Deprecated, maintenance only |
+| Image size | 38–77% smaller than Nixpacks | Large (single `/nix/store` layer) |
+| Caching | BuildKit-powered, sharable across environments | Limited |
+| Versioning | Granular (major.minor.patch) | Approximate |
+| Config file | `railpack.json` | `nixpacks.toml` |
+| Node default | v22 | Varies |
+
+### Migrate existing service to Railpack
+
+```json
+// railway.json
+{
+  "build": {
+    "builder": "RAILPACK"
+  }
+}
+```
+
+Or update in Railway dashboard → Service Settings → Builder.
+
+### Set Node version (Railpack)
+
+Railpack reads `.nvmrc` or `engines.node` in `package.json`:
+
+```json
+// package.json
+{
+  "engines": { "node": "22.x" }
+}
+```
+
+Or create `.nvmrc`:
+```
+22
+```
+
+## 5. Monorepo Config (CryptoDuels-specific)
+
+**Strategy:** Keep a single Railway project linked to the monorepo root. Each Railway service declares its own `buildCommand` and `startCommand`. **NEVER set `rootDirectory`** in a shared monorepo — Railway falls back to npm (abandona pnpm) porque el lock file esta en la raiz, no en el subdirectorio.
+
+### Example `railway.toml` for `apps/worker/` (Railpack)
+
+```toml
+[build]
+builder = "RAILPACK"
+buildCommand = "pnpm turbo build --filter=worker --env-mode=loose"
+watchPatterns = ["apps/worker/**", "packages/shared/**"]
+
+[deploy]
+startCommand = "pnpm --filter worker start"
+healthcheckPath = "/health"
+healthcheckTimeout = 60
+restartPolicyType = "ALWAYS"
+drainingSeconds = 30
+```
+
+Or as `railway.json`:
+
+```json
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "pnpm turbo build --filter=worker --env-mode=loose",
+    "watchPatterns": ["apps/worker/**", "packages/shared/**"]
+  },
+  "deploy": {
+    "startCommand": "pnpm --filter worker start",
+    "healthcheckPath": "/health",
+    "healthcheckTimeout": 60,
+    "restartPolicyType": "ALWAYS",
+    "drainingSeconds": 30
+  }
+}
+```
+
+### Turborepo Gotchas
+
+| Issue | Fix |
+|-------|-----|
+| Railway env vars not visible to turbo tasks | Add `--env-mode=loose` to turbo build command |
+| Cross-service rebuilds (web triggers worker rebuild) | Set `watchPatterns` to limit scope |
+| `pnpm` not found / cae a npm | NO setear `rootDirectory` en monorepo compartido — Railway busca lock file en raiz; si rootDirectory apunta a subdirectorio, no encuentra pnpm-lock y cae a npm |
+| Turbo cache stale | Set `TURBO_REMOTE_ONLY=1` or disable cache on Railway |
+| Railpack Node version | Defaults to Node 22. Pin via `engines.node` in `package.json` or `.nvmrc` |
+
+### Skip Rebuilds + Focused PR Environments (abr 2026)
+
+- `watchPatterns` ahora **skipea el deploy entero** cuando ningun path coincide con el commit (antes solo skipaba el rebuild). Patrones gitignore-style, uno por linea, negaciones requieren regla previa que incluya archivos.
+- **Auto-detect monorepo JS** (pnpm/npm/yarn/bun): Railway detecta el monorepo al importar el repo y crea un servicio por package con `watchPatterns` apuntando al directorio del package.
+- **Focused PR Environments**: en PRs solo se deployan servicios afectados (paths cambiados + dependencias `${{service.URL}}`). Los demas se marcan como skipped en el comentario PR; deployable manualmente desde la canvas.
+- Si configuras `rootDirectory: /app`, los patrones siguen operando desde `/`. Usar `/app/**.js` para matchear el nuevo root.
+
+---
+
+## 6. Services & Networking
+
+### Private Networking
+
+- Format: `<service-name>.railway.internal` (WireGuard-encrypted, free)
+- Only accessible from within the same Railway project
+- Use for worker↔database, worker↔Redis, etc.
+- **Dual-stack IPv4+IPv6** (envs creados tras 16-oct-2025) — la DNS interna resuelve a ambos. **Legacy envs = IPv6-only** (binding a `0.0.0.0` falla).
+- **Bind a `::`** (todas las interfaces) para compatibilidad legacy + nuevo. En Node: `server.listen({ port, host: '::' })`.
+
+### Outbound IPv6 (opt-in, abr 2026)
+
+- Disabled por defecto. Activar en Service → Settings → Networking → **Enable Outbound IPv6** + redeploy.
+- IPv4 sigue funcionando en paralelo (no exclusivo). Útil cuando un destino externo (RPC, API) tiene mejor performance o solo soporta IPv6.
+
+### Reference Variables (cross-service)
+
+```
+${{ServiceName.VARIABLE_NAME}}    # Reference another service's var
+${{shared.VARIABLE_NAME}}         # Reference shared variable set
+```
+
+### TCP Proxy (non-HTTP public access)
+
+- Required for raw TCP, custom protocols, non-HTTP WebSocket on a separate port
+- Configure in service Settings → Networking → TCP Proxy
+- Railway assigns a public host + random port; use `RAILWAY_TCP_PROXY_DOMAIN` / `RAILWAY_TCP_PROXY_PORT`
+
+### WebSocket Specifics
+
+- WS + HTTP **must share the same PORT** — Railway routes HTTP Upgrade transparently
+- No separate TCP proxy needed if WS is on the same HTTP port
+- Always use `process.env.PORT` (Railway sets this dynamically)
+
+### Railway System Variables
+
+| Variable | Value |
+|----------|-------|
+| `PORT` | Assigned HTTP port (always use this) |
+| `RAILWAY_PUBLIC_DOMAIN` | `<service>.up.railway.app` |
+| `RAILWAY_PRIVATE_DOMAIN` | `<service>.railway.internal` |
+| `RAILWAY_ENVIRONMENT_NAME` | `production`, `staging`, etc. |
+| `RAILWAY_SERVICE_NAME` | Service name |
+| `RAILWAY_PROJECT_NAME` | Project name |
+| `RAILWAY_GIT_COMMIT_SHA` | Current deploy commit hash |
+| `RAILWAY_GIT_BRANCH` | Branch that triggered deploy |
+| `RAILWAY_REPLICA_ID` | ID of current replica |
+| `RAILWAY_VOLUME_NAME` | Mounted volume name (if any) |
+| `RAILWAY_VOLUME_MOUNT_PATH` | Volume mount path (if any) |
+
+---
+
+## 7. Environment Variables
+
+```bash
+railway variables set KEY=value                          # Set in current env/service
+railway variables set KEY=value --service worker         # Target specific service
+railway variables set KEY=value --environment production  # Target environment
+railway variables                                        # List all vars
+railway run node script.js                               # Run locally with Railway vars injected
+```
+
+| Concept | Detail |
+|---------|--------|
+| Sealed variables | Set once, never readable again in dashboard (for secrets) |
+| Shared variable sets | Reusable sets referenced by `${{shared.KEY}}` |
+| Reference syntax | `${{ServiceName.VAR}}` — live-linked, updates automatically |
+| Git variables | Auto-injected: `RAILWAY_GIT_COMMIT_SHA`, `RAILWAY_GIT_BRANCH`, `RAILWAY_GIT_AUTHOR` |
+
+---
+
+## 8. Custom Domains
+
+```bash
+railway domain                    # Add auto *.up.railway.app domain
+railway domain add example.com    # Add custom domain (then set CNAME)
+```
+
+| Step | Detail |
+|------|--------|
+| Auto domain | `<project>.up.railway.app` — instant, no DNS config |
+| Custom domain | Add in dashboard → set CNAME to Railway target shown |
+| SSL | Auto Let's Encrypt, no config needed |
+| Cloudflare | Set SSL mode = **Full** (not Flexible); grey-cloud for TCP proxy |
+| Multi-port routing | Different domains point to different internal ports via service settings |
+
+---
+
+## 9. CLI Reference
+
+| Category | Command | Description |
+|----------|---------|-------------|
+| Auth | `railway login` | Authenticate via browser |
+| Auth | `railway logout` | Clear credentials |
+| Project | `railway init` | Create/link project |
+| Project | `railway link` | Link directory to project |
+| Project | `railway status` | Show current context |
+| Deploy | `railway up` | Deploy from local files |
+| Deploy | `railway deploy` | Trigger deploy from linked GitHub |
+| Deploy | `railway rollback` | Rollback to previous deployment |
+| Variables | `railway variables` | List variables |
+| Variables | `railway variables set K=V` | Set variable |
+| Variables | `railway run <cmd>` | Run command with Railway env |
+| Services | `railway service` | Switch active service |
+| Services | `railway open` | Open project in browser |
+| Environments | `railway environment` | Switch active environment |
+| Logs | `railway logs` | Stream live logs |
+| Logs | `railway logs --build` | Show build logs |
+| Logs | `railway logs -n 100` | Last 100 log lines |
+| Debugging | `railway ssh` | SSH into running service |
+| Volumes | `railway volume add` | Add persistent volume |
+| Networking | `railway domain` | Manage domains |
+| AI Agent (abr 2026) | `railway agent` | Interactive Railway Agent session |
+| AI Agent (abr 2026) | `railway agent -p "prompt"` | Single-shot natural-language query (debug logs, redeploy, ask config) |
+
+### Remote MCP server (abr 2026)
+
+`mcp.railway.com` permite conectar clientes (Claude Desktop, Cursor, etc.) a Railway via OAuth — sin tokens en disco, sin `railway login`. El cliente puede listar proyectos, leer/actualizar variables, redeployar, y delegar tareas multi-step al `railway-agent` interno (un solo prompt natural, Railway hace investigacion completa internamente y devuelve respuesta consolidada). Permisos por workspace/proyecto, revocable desde Settings.
+
+---
+
+## 9. GitHub Integration
+
+| Feature | Detail |
+|---------|--------|
+| Auto-deploy | Push to configured branch → Railway auto-builds and deploys |
+| Branch deploys | Any branch can be deployed to any environment |
+| PR environments | Ephemeral environment per PR; torn down on PR close |
+| Rollbacks | One-click in deployment history dashboard |
+| PR env overrides | Use `[environments.pr]` in `railway.toml` for PR-specific config |
+
+```toml
+# railway.toml — PR environment override example
+[environments.pr]
+[environments.pr.deploy]
+startCommand = "node apps/worker/dist/index.js --debug"
+```
+
+---
+
+## 10. Volumes & Persistence
+
+```bash
+railway volume add                    # Interactive volume creation
+railway volume add --mount /data      # Specify mount path
+```
+
+| Item | Detail |
+|------|--------|
+| Default storage | Ephemeral — wiped on each deploy |
+| Volumes | Persistent across deploys; survives restarts |
+| Zero-downtime caveat | Volumes **prevent** zero-downtime deploys (only one replica can mount) |
+| Volume env vars | `RAILWAY_VOLUME_NAME`, `RAILWAY_VOLUME_MOUNT_PATH` auto-injected |
+| Alternative | Use external DB/Redis instead of volumes for stateful data |
+
+---
+
+## 11. Scaling & Resources
+
+| Feature | Detail |
+|---------|--------|
+| Auto-scaling | Enabled by default; no config needed |
+| Manual replicas | `numReplicas` in `railway.toml` or `railway scale --replicas N` |
+| Multi-region | `multiRegionConfig` in `railway.toml`; specify region + replica count. Region selection = **Pro-only**; Hobby = US West por defecto. Elegir region cerca del RPC provider (Alchemy US East, Chainstack global) para minimizar latencia Ronin. |
+| Scale-to-zero | `sleepApplication = true`; sleeps after ~10 min idle — **NOT for WS workers** |
+| Max resources (Pro) | 24 vCPU / 24 GB RAM per replica |
+| Resource limits | Set in dashboard per service (CPU/RAM hard limits) |
+
+---
+
+## 12. Health Checks
+
+| Item | Detail |
+|------|--------|
+| Type | HTTP only (`healthcheckPath` must return 200) |
+| Default timeout | 300 seconds |
+| Zero-downtime | Old deploy stays live until new replica passes health check |
+| Health check origin | Requests come from `healthcheck.railway.app` — whitelist if needed |
+| External monitoring | Railway has no built-in uptime monitoring; use Uptime Kuma or Better Uptime |
+| Worker health endpoint | Implement `GET /health` returning `{"status":"ok"}` + HTTP 200 |
+
+```typescript
+// apps/worker/src/health.ts — minimal health endpoint
+app.get('/health', (_req, res) => res.json({ status: 'ok', uptime: process.uptime() }));
+```
+
+---
+
+## 13. Restart Policy
+
+| Policy | Behavior | Plan |
+|--------|----------|------|
+| `ON_FAILURE` | Restart on non-zero exit, up to `maxRetries` (default 10) | All |
+| `ALWAYS` | Always restart on exit (crash or clean shutdown) | Paid only |
+| `NEVER` | No automatic restart | All |
+
+- Use `ALWAYS` for the CryptoDuels WS worker — ensures persistence through OOM/crash/deploy
+- `restartPolicyMaxRetries` only applies to `ON_FAILURE`
+- With multiple replicas: only the crashed replica restarts, others unaffected
+
+---
+
+## 14. Logs & Observability
+
+```bash
+railway logs                  # Live log stream (current service)
+railway logs --build          # Build phase logs
+railway logs -n 200           # Last 200 lines
+railway logs --service worker # Specific service
+railway ssh                   # SSH session into running container
+```
+
+| Tool | Purpose |
+|------|---------|
+| Railway dashboard | Deployment logs, build logs, history, metrics |
+| `railway logs` CLI | Live streaming in terminal |
+| `railway ssh` | Live debugging inside container |
+| Sentry | Error tracking + stack traces (integrate via `SENTRY_DSN` env var) |
+| Datadog/Grafana | External APM (Railway has no built-in APM) |
+
+### Log Drains — Railway NO tiene log drain nativo
+
+Railway **NO** ofrece un log drain (forward stdout a un intake URL externo). Opciones para shippear logs:
+
+| Opcion | Pros | Cons |
+|--------|------|------|
+| **Locomotive** (template oficial Railway) | Plug-and-play, env-var driven, auto-metadata (project/service/env), modos Axiom / Sentry / SigNoz / OTel HTTP | Refresh metadata cada 10–20 min (nombres pueden quedar stale al renombrar); debe deployarse en el mismo proyecto que el servicio cuyos logs ship |
+| **Vector / Fluent Bit** sidecar | Maximo control, multi-destino | Ops overhead — gestionar otro contenedor |
+| **App-side** (vendor SDK / OTel) | Sin infraestructura extra | Acoplas codigo a vendor; no captura logs nativos del runtime de Railway |
+
+**Locomotive env vars clave**: `LOCOMOTIVE_ENABLE_HTTP_LOGS=true` (logs HTTP), `LOCOMOTIVE_ENABLE_DEPLOY_LOGS=true` (build/deploy logs), `LOCOMOTIVE_MODE=axiom|sentry|signoz|otel_http`, mas las credenciales del destino. Para Sentry: `X-Sentry-Auth` header con DSN. Para OTel self-hosted (SigNoz on-prem, etc.) usar `otel_http` con la URL del Collector.
+
+**CryptoDuels recomendacion**: Sentry (errors) + Locomotive a Axiom (logs estructurados de duels/withdrawals/operator tx) — los wide-events del worker deben ir a un sistema queryable, NO solo al dashboard de Railway.
+
+---
+
+## 15. Troubleshooting & Anti-Patterns
+
+Tablas situacionales (debugging build/runtime/networking + lista de patrones a evitar) movidas a `references/troubleshooting.md` para mantener este archivo bajo el umbral de tamaño. Consultar al diagnosticar fallos de deploy, health checks, WS drops, env vars no visibles, scale-to-zero, IPv6 binding, log shipping, etc.
+
+---
+
+## 16. Gotchas — CryptoDuels
+
+| Gotcha | Detail |
+|--------|--------|
+| PORT must be dynamic | Always `process.env.PORT` — never hardcode 3000/8080 |
+| WS + HTTP same port | Railway routes HTTP Upgrade on the single PORT; no extra config |
+| `restartPolicyType = "ALWAYS"` | Required for persistent WS worker; paid plan feature |
+| No scale-to-zero | `sleepApplication = false` — WS connections must stay alive |
+| Ronin RPC as env var | `RONIN_RPC_URL` env var per environment (mainnet vs Saigon). Post-Skynet sunset: usar Alchemy / Chainstack / dRPC — NO endpoints Sky Mavis directos |
+| Contract addresses as env vars | `USDC_ADDRESS`, `VRF_ADDRESS`, `VAULT_ADDRESS` — set per Railway environment |
+| ioredis `family: 0` OBLIGATORIO | `new Redis(url, { family: 0 })` — sin esto, worker no conecta a Redis via private network (IPv6-only legacy / dual-stack nuevo). Ver `references/troubleshooting.md` |
+| Private networking for DB | Worker → DB via `<db-service>.railway.internal`, no public URL. DNS privado tarda ~3s al arrancar: implementar retry/backoff en conexion Redis al startup |
+| Redis template oficial desactualizado | Official Railway Redis template = v7.x. Para Redis 8 (HGETEX, cross-ref `redis-patterns` Q2): usar community-maintained template (8.6.1) o Redis Stack (8.2.1) |
+| Turbo env-mode | `--env-mode=loose` so `RONIN_RPC_URL` etc. pass through to turbo tasks |
+| Graceful WS disconnect | `drainingSeconds = 30` — allows in-flight duels to complete before shutdown |
+| SIWE nonce state | Store nonces in Redis/DB, not in-memory — restarts wipe memory |
+| Operator nonce queue | Rebuild from on-chain state on startup; Railway restart = fresh process |
+| WebSocket auth header | Ronin RPC WS requires `X-API-Key`; set as sealed Railway env var |
+| Bind a `::` no `0.0.0.0` | Private networking dual-stack (IPv4+IPv6 nuevo / IPv6-only legacy) — bind a todas las interfaces |
+| Reliability mitigation | Worker reconstruye estado on-chain en startup (Ronin events). NO depender de Railway uptime para correctness — el worker debe ser idempotente y crash-safe |
+| Log shipping | Railway sin log drain nativo. Deployar **Locomotive** (mismo proyecto que worker) o app-side via Sentry SDK |
+
+---
+
+## 17. Reference Map
+
+| File / Location | Purpose |
+|----------------|---------|
+| `apps/worker/railway.toml` | Worker service Railway config |
+| `apps/worker/src/index.ts` | Entry point — must use `process.env.PORT` |
+| `apps/worker/src/health.ts` | `GET /health` endpoint for Railway health check |
+| `.railwayignore` | Files excluded from `railway up` uploads |
+| `packages/shared/` | Shared types/constants — included in `watchPatterns` |
+| Railway dashboard → Variables | Set `RONIN_RPC_URL`, `VAULT_ADDRESS`, `SENTRY_DSN`, etc. |
+| Railway dashboard → Networking | TCP proxy config, custom domains, private networking |
+| Railway dashboard → Deployments | Rollback, build logs, deployment history |
+| `references/troubleshooting.md` | Tabla situacional de problemas + tabla de anti-patrones |

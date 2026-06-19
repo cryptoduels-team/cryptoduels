@@ -75,21 +75,12 @@ export default deployScript(
       'CryptoDuelsVault',
       {
         account: deployer,
-        // OpenZeppelin contracts-upgradeable emits `@custom:oz-upgrades-unsafe-allow`
-        // natspec on UUPS constructors, which Solidity compiles into
-        // `devdoc.methods.constructor` carrying that custom key. @rocketh/deploy
-        // 0.19.7 tightened `DevMethodDoc` to forbid custom keys, so the inferred
-        // artifact type no longer assigns. The runtime structure is unchanged
-        // and other artifacts without the natspec (e.g. GameResolver) deploy
-        // through `deploy(...)` with no cast — only the proxy path needs this.
-        //
-        // Re-verified empirically on 2026-05-28 against `@rocketh/proxy@^0.19.13`
-        // (bumped in PR #570): removing the cast still produces TS2322 with the
-        // same 1-entry mismatch in the inferred ABI tuple, so the upstream fix
-        // has not landed yet. Tracked in issue #246.
-        artifact: artifacts.CryptoDuelsVault as Artifact<
-          typeof artifacts.CryptoDuelsVault.abi
-        >,
+        // @rocketh/proxy@0.19.14 still rejects the artifact ABI (TS2322).
+        // Root cause: OpenZeppelin emits `@custom:oz-upgrades-unsafe-allow` in
+        // constructor natspec, and @rocketh's `DevMethodDoc` rejects custom keys.
+        // Bumped in PR #620 (2026-06-12), re-tested — upstream not fixed yet.
+        // Tracked in issue #246.
+        artifact: artifacts.CryptoDuelsVault as Artifact<typeof artifacts.CryptoDuelsVault.abi>,
         // `getAddress` runs an EIP-55 checksum and returns the branded
         // `0x${string}` literal type viem 2.51 now requires for constructor args.
         // The regex pre-check above still earns its keep — it fails fast on

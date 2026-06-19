@@ -1,0 +1,494 @@
+---
+name: accessibility
+description: Audit and improve web accessibility following WCAG 2.2 guidelines for CryptoDuels. Use when asked to "improve accessibility", "a11y audit", "WCAG compliance", "screen reader support", "keyboard navigation", "make accessible", or working on game UI, wallet flows, or duel screens.
+license: MIT
+metadata:
+  author: web-quality-skills (adapted for CryptoDuels)
+  version: "2.2"
+  stack: Next.js 16.2, React 19, Tailwind v4, shadcn/ui, Framer Motion 12
+  updated: "2026-05-15"
+  wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025)"
+  wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
+  aria_watch: "WAI-ARIA 1.3 First Public Working Draft (2024-01, evolving)"
+scope: frontend
+auto_invoke:
+  - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
+---
+
+# Accessibility (a11y) — CryptoDuels
+
+Comprehensive accessibility guidelines based on WCAG 2.2, adapted for CryptoDuels: a real-time P2P
+gaming platform built with Next.js 16.2, React 19, Tailwind CSS v4, shadcn/ui (Radix primitives),
+and Framer Motion 12. Target: WCAG 2.2 AA compliance.
+
+**Standards baseline (2026)**:
+- WCAG 2.2 (Dec 2024 errata applied) — formally **ISO/IEC 40500:2025** (October 2025)
+- ARIA 1.2 (stable) + selectivamente adoptar ARIA 1.3 donde AT support existe
+- NVDA 2025 + JAWS 2025 + VoiceOver iOS 26 / macOS Tahoe 26 como test matrix principal
+- EAA 2025 (EU): deadline June 28 2025 ya pasó — ver sección EAA más abajo
+
+---
+
+## Compliance legal vigente
+
+### EAA (European Accessibility Act) — si CryptoDuels opera en la UE
+
+El EAA (Directiva EU 2019/882) exige accesibilidad para servicios digitales consumer-facing vendidos
+en la UE. **Deadline June 28 2025 ya pasó** — enforcement se intensifica en 2026.
+
+| Aspecto | Detalle |
+|---------|---------|
+| Estándar técnico | EN 301 549 (en proceso de actualización a WCAG 2.2; hoy referencia WCAG 2.1 AA) |
+| Target práctico | WCAG 2.2 AA (cubre la dirección de EN 301 549) |
+| Aplica a | Empresas privadas que vendan a consumidores en la UE, incluidas no-UE |
+| Exención microempresa | < 10 empleados **Y** < €2M facturación anual — CryptoDuels puede calificar |
+| Penalización máxima | Hasta €30.000 por país miembro más restricción de mercado |
+| Obligación adicional | Accessibility statement público visible + procedimiento de conformidad continua |
+
+**Para CryptoDuels**: si la app capta usuarios en la UE, publicar un `Accessibility Statement`
+en el footer referenciando WCAG 2.2 AA + canal de contacto. Omitirlo es incumplimiento directo
+incluso si la app técnicamente es accesible.
+
+### WCAG 3.0 — horizonte 2028-2030
+
+El Working Draft de marzo 2026 renombró "outcomes" → "requirements" (174 ítems). El modelo
+de conformidad cambia a Bronze/Silver/Gold (Bronze ≈ WCAG 2.2 AA). **No adoptable aún** —
+ningún regulador lo exige. Todo lo que se haga en WCAG 2.2 AA rollforward automáticamente a Bronze.
+
+---
+
+## Stack-specific foundations
+
+### React 19: useId para ARIA linking
+
+Siempre usar `useId` para conectar atributos ARIA. Nunca hardcodear IDs.
+
+```tsx
+import { useId } from 'react'
+
+function TierSelector({ tier, error }: { tier: string; error?: string }) {
+  const id = useId()
+  return (
+    <div>
+      <label htmlFor={`${id}-tier`}>Tier de entrada</label>
+      <select
+        id={`${id}-tier`}
+        aria-describedby={error ? `${id}-error` : undefined}
+        aria-invalid={!!error}
+      >
+        <option value="1">1 USDC</option>
+        <option value="5">5 USDC</option>
+        <option value="25">25 USDC</option>
+      </select>
+      {error && <p id={`${id}-error`} role="alert">{error}</p>}
+    </div>
+  )
+}
+```
+
+### Next.js 16: metadata, lang, viewport
+
+```tsx
+// app/layout.tsx
+export const metadata = {
+  title: 'CryptoDuels — Duelos P2P en Ronin',
+  description: 'Plataforma de duelos 1v1 con USDC en blockchain Ronin',
+}
+
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  // NO maximumScale: 1 ni userScalable: false — rompe WCAG 1.4.4
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="es">
+      <body>
+        {/* iOS Safari: SIEMPRE min-h-[100dvh], NUNCA h-screen */}
+        {children}
+      </body>
+    </html>
+  )
+}
+```
+
+**Gotcha iOS Safari — `min-h-[100dvh]` obligatorio**: `h-screen` usa `100vh` que en iOS Safari
+incluye la barra de navegación del browser → el contenido queda cortado y las zonas de tap/focus
+quedan inaccesibles bajo la barra. Esto viola WCAG 2.1.1 (Keyboard) y 2.5.8 (Target Size) en móvil.
+Usar siempre `min-h-[100dvh]` para layouts full-height.
+
+### Tailwind v4 accessibility utilities
+
+| Utility | Propósito | Uso en CryptoDuels |
+|---------|----------|--------------------|
+| `sr-only` | Visualmente oculto, accesible a AT | Botones icon-only (Phosphor) |
+| `focus:not-sr-only` | Restaura visibilidad en focus | Skip links |
+| `focus-visible:ring-2` | Focus ring solo con teclado | Todos los interactivos |
+| `outline-hidden` | Oculta outline, preserva forced-colors (v4) | Estilos focus custom |
+| `motion-reduce:*` | Respeta `prefers-reduced-motion` | Animaciones de duelo |
+| `forced-colors:*` | Windows High Contrast | Tokens, bordes |
+
+**Tailwind v4 breaking change**: `outline-none` ya NO preserva outline en forced-colors.
+Usar `outline-hidden` para ocultar el outline de forma accesible.
+
+### shadcn/ui + Radix: built-in a11y y sus límites
+
+Radix primitivos (Dialog, AlertDialog, DropdownMenu, Select, Tabs) gestionan automáticamente:
+- Focus trapping en modales, keyboard nav (Arrow/Escape), ARIA roles/states, focus return al cerrar.
+
+**Responsabilidad del desarrollador** (Radix NO cubre esto):
+- `aria-label` / `aria-labelledby` en Dialog/AlertDialog
+- HTML semántico dentro de los componentes Radix
+- Orden de lectura lógico en composiciones custom
+- Error messages y validation states
+
+```tsx
+// Patrón CryptoDuels — siempre título accesible en Dialog
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+
+function DepositDialog({ open, onOpenChange }: Props) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogTitle>Depositar USDC</DialogTitle>
+        <DialogDescription>
+          Introduce la cantidad de USDC que quieres depositar en tu cuenta de duelos.
+        </DialogDescription>
+      </DialogContent>
+    </Dialog>
+  )
+}
+```
+
+#### Bug activo: focus-visible ring shadcn por defecto falla contraste
+
+shadcn usa `focus-visible:ring-1 ring-ring/50` en sus temas por defecto. Esto falla el ratio 3:1
+de contraste non-text (WCAG 1.4.11). **Fijar en `globals.css`**:
+
+```css
+:focus-visible {
+  @apply ring-2 ring-primary ring-offset-2 ring-offset-background outline-hidden;
+}
+```
+
+#### Bug conocido: Radix Select + portaled layout (issue #10074, marzo 2026)
+
+`SelectContent` usa Portal → `aria-hidden` se aplica a todo el árbol DOM incluyendo el
+`SelectTrigger` antes de que el foco se mueva. Viola WAI-ARIA spec.
+
+**Workaround**: si el flujo lo permite, usar `DropdownMenu` con `modal={false}` en lugar de
+`Select`. `DropdownMenu` expone `modal` prop; `Select` no tiene escape hatch aún. Afecta
+especialmente a Select dentro de layouts complejos (dentro de Dialog, etc.).
+
+**Estado Radix**: la velocidad de actualización bajó tras la adquisición por WorkOS (mid-2026).
+No esperar fix rápido — planificar workarounds propios para componentes afectados.
+
+#### Combobox shadcn: 3 fallos WCAG 4.1.2 en composición default
+
+shadcn Combobox = Popover + Command. La composición default del docs carece de:
+- `aria-haspopup="listbox"` en el trigger
+- `aria-expanded` que alterne al abrir/cerrar
+- `aria-controls` que enlace trigger con listbox
+
+Añadir estos tres manualmente siempre que se use el patrón Combobox.
+
+### Phosphor Icons — reglas de uso
+
+Ver patrones completos en [A11Y-PATTERNS.md](references/A11Y-PATTERNS.md#phosphor-icons).
+
+Regla rápida:
+- Icono decorativo (junto a texto): `aria-hidden="true"`
+- Icono funcional (único contenido del botón): `aria-label` en el `<button>` + `aria-hidden="true"` en el icono
+- Icono con texto `sr-only`: patrón alternativo equivalente
+
+### ARIA 1.3 — adopción selectiva
+
+Default: ARIA 1.2 en todo código de producción. Adoptar 1.3 solo cuando AT support verificado.
+
+| ARIA 1.3 | Adoptar ahora? | Caso CryptoDuels |
+|----------|----------------|-----------------|
+| `aria-description` | Sí — fallback graceful | Contexto en botones deposit/withdraw |
+| `aria-braillelabel` | Sí — solo valor añadido | "+5 USDC" compacto en braille |
+| `aria-details` (múltiples IDREFs) | Sí — amplio soporte | Enlazar reglas + historial a resultado |
+| `role="mark"` | Opcional | Highlight movimiento ganador |
+| `aria-actions` | No | Solo Safari TP bajo flag |
+
+Regla: nunca reemplazar `aria-describedby` con `aria-description` — usar ambos (aditivo).
+
+---
+
+## Framer Motion: accessible animations
+
+```tsx
+// app/providers.tsx — site-wide reduced motion
+import { MotionConfig } from 'framer-motion'
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <MotionConfig reducedMotion="user">
+      {children}
+    </MotionConfig>
+  )
+}
+```
+
+`reducedMotion="user"` deshabilita transforms, preserva opacity/color. Para animaciones
+de juego con control fino, usar `useReducedMotion()` — ver [A11Y-PATTERNS.md](references/A11Y-PATTERNS.md#framer-motion-reduced-motion-patterns).
+
+| Regla | Implementación |
+|-------|---------------|
+| Resultados anunciados a AT | `role="status"` + `aria-live="polite"` en contenedor resultado |
+| Coin flip/dice: reduced-motion | Sustituir transform por fade-opacity |
+| Countdown timers | `aria-label` con tiempo restante + `aria-live` |
+| Flash/strobe | NUNCA superar 3/segundo — WCAG 2.3.1 |
+| GSAP landing | `gsap.matchMedia()` con `(prefers-reduced-motion: no-preference)` |
+
+---
+
+## WCAG 2.2 POUR — resumen operativo
+
+### Perceivable
+
+**Text alternatives (1.1)**: todos los iconos Phosphor con `aria-hidden="true"` si decorativos.
+Ver [A11Y-PATTERNS.md#phosphor-icons](references/A11Y-PATTERNS.md#phosphor-icons).
+
+**Color contrast (1.4.3/1.4.11)**:
+
+| Texto | AA mínimo | AAA |
+|-------|-----------|-----|
+| Normal (< 18px / < 14px bold) | 4.5:1 | 7:1 |
+| Grande (≥ 18px / ≥ 14px bold) | 3:1 | 4.5:1 |
+| UI components y gráficos | 3:1 | 3:1 |
+
+Cero hex literals en componentes. Colores vía tokens (`bg-background-subtle`, `text-foreground`).
+Si un token tiene contraste insuficiente → fix en `globals.css`, nunca valor arbitrario.
+
+No depender solo del color para resultados: combinar color + icono + texto:
+```tsx
+<div className="flex items-center gap-2 text-emerald-400">
+  <Trophy aria-hidden="true" weight="light" />
+  <span>Victoria — +{prize} USDC</span>
+</div>
+```
+
+### Operable
+
+**Keyboard accessible (2.1)**: todos los flujos CryptoDuels deben ser operables con teclado.
+Usar `<button>` nativo — NUNCA `<div onClick>` para elementos interactivos.
+
+**Focus management en game flows**:
+
+```tsx
+import { useRef, useEffect } from 'react'
+
+function DuelResult({ winner, onRematch }: Props) {
+  const resultRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    resultRef.current?.focus()
+  }, [winner])
+
+  return (
+    <div ref={resultRef} tabIndex={-1} role="status" aria-live="polite">
+      <h2>{winner ? 'Has ganado' : 'Has perdido'}</h2>
+      <button onClick={onRematch}>Revancha</button>
+    </div>
+  )
+}
+```
+
+**Focus visible (2.4.7)** — ver fix de contraste en sección shadcn/ui arriba.
+
+**Focus not obscured (2.4.11)**:
+```css
+:focus { scroll-margin-top: 80px; scroll-margin-bottom: 60px; }
+:target { scroll-margin-top: 80px; }
+```
+
+**Skip link (2.4.1)**:
+```tsx
+<a
+  href="#main-content"
+  className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-background focus:px-4 focus:py-2 focus:rounded-md focus:ring-2 focus:ring-primary"
+>
+  Ir al contenido principal
+</a>
+<main id="main-content" tabIndex={-1}>
+```
+
+**Target size (2.5.8)**: mínimo 24×24px (AA). CryptoDuels es mobile-first (PWA) → 44px estándar:
+```tsx
+<button className="min-h-11 min-w-11 inline-flex items-center justify-center">
+  {/* 44px = min-h-11 en Tailwind (11 × 4px) */}
+</button>
+```
+
+**Dragging alternatives (2.5.7)**: cualquier drag tiene alternativa tap/click. Aplica a juego de
+cartas, sliders, cualquier mechanic drag-based.
+
+### Understandable
+
+**Page language (3.1.1)**: `lang="es"` en `<html>`. Términos blockchain en inglés → `lang="en"`.
+
+**Wallet auth (3.3.8)**: SIWE = firma de wallet, no test cognitivo → satisface WCAG 3.3.8.
+Anunciar el prompt de firma:
+```tsx
+<div role="status" aria-live="polite">
+  Firma el mensaje en tu wallet para iniciar sesion.
+</div>
+```
+
+**Error handling**: `useId` + `aria-invalid` + `aria-describedby` + foco al primer error en submit.
+Ver [A11Y-PATTERNS.md#error-handling](references/A11Y-PATTERNS.md#error-handling-react-19--useid).
+
+**Redundant entry (3.3.7)**: pre-rellenar datos previamente introducidos cuando sea posible
+(importe de depósito reciente, dirección de wallet ya conectada).
+
+**Consistent help (3.2.6)**: si hay mecanismo de ayuda (FAQ, chat, contacto) repetido en múltiples
+páginas, debe aparecer en la misma posición relativa en todas ellas.
+
+### Robust
+
+**Live regions para estado del juego**:
+
+| Contexto | `aria-live` | Por qué |
+|---------|-------------|---------|
+| Matchmaking "Buscando oponente..." | `polite` | No urgente |
+| Countdown "3... 2... 1..." | `assertive` | Time-critical |
+| Resultado duelo VRF | `polite` | Importante, no interrumpe |
+| Estado transacción (depositando) | `polite` | Proceso background |
+| Error "Fondos insuficientes" | `assertive` | Atención inmediata |
+| VRF "Duelo en proceso..." | `polite` | Estado transitorio |
+
+```tsx
+<div role="status" aria-live="polite" aria-atomic="true">
+  {status === 'searching' && 'Buscando oponente...'}
+  {status === 'found' && 'Oponente encontrado. Preparando duelo...'}
+  {status === 'ready' && 'Duelo listo. Comienza en 3 segundos.'}
+</div>
+```
+
+---
+
+## Gaming-specific a11y patterns
+
+1. **Nunca auto-dismiss resultados** — mantener pantalla win/loss hasta que el usuario actúe
+2. **Alternativas de texto para todos los outcomes visuales** — resultado coin, número dados, carta
+3. **Anunciar transiciones de estado** — "Tu turno", "Esperando al oponente", "Duelo resuelto"
+4. **Sin time pressure en acciones non-gameplay** — firma wallet, confirmación depósito
+5. **Sound effects → equivalentes visuales** — icono flash, text label, o haptic
+6. **Chess board**: `role="application"` + `aria-label="Tablero de ajedrez"` + `role="status"` para movimientos
+
+---
+
+## Screen reader / OS test matrix (2026)
+
+| Platform | AT | Browser | Focus areas |
+|----------|----|---------|-------------|
+| Windows | NVDA 2025.x | Firefox | SPA focus management, duel result, deposit/withdraw forms |
+| Windows | JAWS 2025 | Chrome/Edge | Forms mode en deposit input |
+| iOS 26 | VoiceOver | Safari (único) | Touch gestures, Liquid Glass contrast, Accessibility Reader |
+| macOS Tahoe | VoiceOver | Safari | Rotor navigation lobby → duel → wallet |
+| Android | TalkBack | Chrome | Touch targets ≥ 44px, swipe matchmaking |
+
+**NVDA 2025**: mejoró detección de foco en SPA — NO añadir `aria-live` redundante en el mismo
+nodo donde ya hay `useEffect` focus move → NVDA hace doble anuncio.
+
+**iOS 26 Liquid Glass**: UI translúcida de Apple tiene regresiones de contraste para baja visión.
+Los tokens `bg-background-subtle` DEBEN mantener ≥ 4.5:1 incluso detrás de superficies translúcidas.
+Para resultados de juego y confirmaciones de wallet, usar fondos sólidos explícitos.
+
+---
+
+## Testing
+
+### Automatizado
+
+```bash
+# Lighthouse (smoke test rápido)
+npx lighthouse https://localhost:3000 --only-categories=accessibility
+
+# axe-core CLI
+npx @axe-core/cli https://localhost:3000
+
+# vitest-axe (unit tests — React 19 compatible)
+# NOTA: @axe-core/react NO soporta React 18+. Usar vitest-axe.
+# NOTA: NO usar happy-dom (bug Node.prototype.isConnected) — usar jsdom o browser mode
+pnpm add -D vitest-axe
+
+# Biome 2.4 a11y lint
+pnpm exec biome check apps/web --only=a11y
+```
+
+**vitest-axe** (patrón recomendado para unit tests):
+```ts
+import { render } from '@testing-library/react'
+import { axe } from 'vitest-axe'
+import { DepositDialog } from './DepositDialog'
+
+it('DepositDialog is accessible', async () => {
+  const { container } = render(<DepositDialog open onOpenChange={() => {}} />)
+  expect(await axe(container)).toHaveNoViolations()
+})
+```
+
+Para Playwright integration ver `playwright-best-practices` skill.
+
+### Manual checklist
+
+- [ ] **Keyboard**: Tab por flujo completo (connect → deposit → matchmake → play → withdraw)
+- [ ] **NVDA + Firefox**: anuncios matchmaking, resultado duelo, estado transacción
+- [ ] **VoiceOver iOS 26**: gesture flow, Accessibility Reader en resultados, Liquid Glass contrast
+- [ ] **VoiceOver macOS Tahoe**: Rotor — landmarks, headings, links
+- [ ] **Zoom**: usable al 200%, sin scroll horizontal a 320px
+- [ ] **High Contrast**: Windows HC Mode + iOS Increase Contrast, forced-colors tokens
+- [ ] **min-h-[100dvh]**: layouts full-height visibles sin corte en iOS Safari
+- [ ] **Reduced motion**: coin flip/dice fade en vez de transform
+- [ ] **Focus order**: lógico en duel UI, focus return a trigger tras dialog close
+- [ ] **Target size**: ≥ 44px en móvil, ≥ 24px en desktop
+- [ ] **Dragging alt (2.5.7)**: drag tiene alternativa tap/click
+- [ ] **Focus not obscured (2.4.11)**: sticky header/nav no oculta el elemento enfocado
+- [ ] **Color independence**: win/loss distinguibles sin color (icono + texto)
+- [ ] **Combobox ARIA**: trigger tiene `aria-haspopup`, `aria-expanded`, `aria-controls`
+- [ ] **shadcn focus ring**: ring-2 con contraste ≥ 3:1
+
+---
+
+## Common issues por impacto
+
+| Severity | Issue | Fix |
+|----------|-------|-----|
+| Critical | Inputs de depósito/retirada sin label | `<label htmlFor>` + `useId` |
+| Critical | Resultado de duelo no anunciado a AT | `role="status"` + `aria-live="polite"` |
+| Critical | Contraste insuficiente en tema oscuro | Fix token en `globals.css` |
+| Critical | Focus ring shadcn < 3:1 | Override `:focus-visible` en globals |
+| Critical | Keyboard trap en modal wallet connect | Usar Radix Dialog (auto-managed) |
+| Serious | Sin `lang="es"` en `<html>` | `<html lang="es">` en layout.tsx |
+| Serious | Botones sin texto descriptivo | `aria-label` o `sr-only` text |
+| Serious | Animaciones sin reduced-motion | `MotionConfig reducedMotion="user"` |
+| Serious | Sin skip link | Ver patrón en sección Operable |
+| Moderate | Combobox sin aria-haspopup/expanded | Añadir manualmente los 3 atributos |
+| Moderate | Select portaled (Radix bug #10074) | Usar DropdownMenu con modal={false} |
+| Moderate | h-screen en layouts iOS | Cambiar a min-h-[100dvh] |
+
+---
+
+## References
+
+- [WCAG 2.2 Quick Reference](https://www.w3.org/WAI/WCAG22/quickref/)
+- [WCAG 2.2 Errata (W3C)](https://www.w3.org/WAI/WCAG22/errata/)
+- [WCAG 3.0 Working Draft marzo 2026](https://www.w3.org/WAI/news/2026-03-03/wcag3/)
+- [WAI-ARIA 1.3 Editor's Draft](https://w3c.github.io/aria/)
+- [WAI-ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/)
+- [EN 301 549 (EAA technical standard)](https://www.etsi.org/deliver/etsi_en/301500_302000/301549/)
+- [European Accessibility Act — EU Commission](https://commission.europa.eu/strategy-and-policy/policies/justice-and-fundamental-rights/disability/european-accessibility-act-eaa_en)
+- [Radix UI Accessibility Overview](https://www.radix-ui.com/primitives/docs/overview/accessibility)
+- [shadcn/ui a11y audit 2026](https://thefrontkit.com/blogs/shadcn-ui-accessibility-audit-2026)
+- [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/)
+- [Framer Motion Accessibility](https://motion.dev/docs/react-accessibility)
+- [vitest-axe](https://github.com/chaance/vitest-axe)
+- [Apple iOS 26 / macOS Tahoe Accessibility](https://www.apple.com/macos/feature-availability/)
+- [WCAG criteria reference](references/WCAG.md)
+- [Accessibility code patterns](references/A11Y-PATTERNS.md)
+- Cross-ref: `taste-skill` (design tokens), `apple-experience` (motion + reduced-motion)

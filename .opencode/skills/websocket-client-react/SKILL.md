@@ -1,0 +1,427 @@
+---
+name: websocket-client-react
+description: React WebSocket client hook for CryptoDuels — useWebSocket with auto-reconnect (exponential backoff + decorrelated jitter), SIWE authentication flow (post-connect first-message pattern), typed discriminated-union messages from packages/shared, connection state machine (connecting|authenticating|connected|reconnecting|disconnected), message queue for offline state, optimistic updates with correlation IDs, wallet-aware reconnect, WebSocketProvider context, SSR safety, StrictMode double-mount handling, useEffectEvent for stable handlers (React 19.2+), useSyncExternalStore for tearing-safe per-selector subscriptions (React 19), AbortSignal bridge pattern, Page Visibility API integration, circuit breaker for extended outages, multi-tab coordination via BroadcastChannel.
+trigger: "cuando trabajes con WebSocket client React, useWebSocket hook, reconexión automática, autenticación SIWE desde frontend, o mensajes tipados WS"
+scope: frontend
+auto_invoke:
+  - "crear o modificar useWebSocket hook"
+  - "implementar reconexión automática WebSocket"
+  - "autenticar WebSocket con SIWE desde frontend"
+  - "manejar estado de conexión WebSocket en UI"
+  - "crear WebSocketProvider o contexto WS"
+  - "implementar cola de mensajes offline"
+  - "optimistic updates con WebSocket"
+  - "page visibility WebSocket reconnect"
+  - "circuit breaker WebSocket"
+  - "useSyncExternalStore con WebSocket"
+  - "AbortSignal con WebSocket"
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+metadata:
+  filePattern:
+    - "**/websocket/**"
+    - "**/ws/**"
+    - "**/hooks/useWebSocket*"
+    - "**/providers/WebSocket*"
+    - "**/context/WebSocket*"
+    - "**/hooks/useWs*"
+    - "**/lib/websocket*"
+  bashPattern:
+    - "useWebSocket"
+    - "WebSocketProvider"
+    - "ws client"
+    - "websocket reconnect"
+    - "siwe authenticate ws"
+    - "visibilitychange websocket"
+    - "useSyncExternalStore websocket"
+  priority: 75
+---
+
+> Verificado: 2026-05-15 — React 19.2 (useEffectEvent estable), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, Ronin block time 3s sin cambio. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+
+## Context Economy
+
+> **Lazy-load rule**: Load this skill when the task involves the React WebSocket client side (hook, provider, reconnect, SIWE from browser). For the server-side counterpart and SIWE verification, load `ws-protocol` instead. Do not load both unless working on both sides simultaneously.
+>
+> **References (lazy)** — load only when the topic is the active concern:
+> - `references/visibility-circuit.md` → tuning Page Visibility delay or circuit breaker cooldown
+> - `references/sync-external-store.md` → migrating to useSyncExternalStore, AbortSignal bridge, perf tiers by message rate
+> - `references/multi-tab.md` → BroadcastChannel leader election (post-MVP)
+
+# WebSocket Client React — CryptoDuels
+
+Auto-reconnecting, SIWE-authenticated, typed WebSocket hook for Next.js 16 App Router with React 19.
+
+**Complementary skills (do NOT duplicate):**
+- `ws-protocol` → server-side WS handler, SIWE server verification, message protocol versioning, `Sec-WebSocket-Protocol: cryptoduels-vN`
+- `frontend-web3` → Wagmi setup, wallet connection, Tanto Widget
+- `siwe-authentication` → full SIWE flow details, nonce lifecycle
+- `data-validation-patterns` → Zod 4 schemas for inbound message validation
+- `message-protocol-design` → message envelope format, correlation IDs, trace context `tc` field
+- `idempotency-patterns` → correlationId scope (playerId), retry-safe operations
+- `resilience-patterns` → decorrelated jitter formula details, AbortController patterns
+
+---
+
+## 1. Connection State Diagram
+
+```
+                    wallet connected
+                          │
+                    ┌─────▼──────┐
+                    │ CONNECTING │◄──────────────────┐
+                    └─────┬──────┘                   │
+                    ws.onopen                         │
+                    ┌─────▼──────────┐         backoff timer
+                    │ AUTHENTICATING │                │
+                    └─────┬──────────┘                │
+                    auth ok msg                  ws.onclose/
+                    ┌─────▼──────┐               ws.onerror
+                    │ CONNECTED  ├───────────────────►┤
+                    └─────┬──────┘          if circuit CLOSED
+                    wallet disconnect        ┌────────┴──────┐
+                          │                 │ RECONNECTING   │
+                    ┌─────▼──────┐          └───────────────-┘
+                    │DISCONNECTED│◄─── circuit OPEN or wallet off
+                    └────────────┘
+```
+
+---
+
+## 2. Typed Messages (from packages/shared)
+
+```typescript
+// packages/shared/src/ws-messages.ts
+export type ClientMessage =
+  | { type: "auth"; message: string; signature: `0x${string}`; lastSeq?: number }
+  | { type: "join_queue"; gameType: number; tierId: number; correlationId: string }
+  | { type: "leave_queue"; correlationId: string }
+  | { type: "ping" };
+
+export type ServerMessage =
+  | { type: "nonce"; nonce: string }
+  | { type: "auth_ok"; playerId: string; lastSeq?: number }
+  | { type: "auth_error"; reason: string }
+  | { type: "queued"; position: number; correlationId?: string; seq?: number }
+  | { type: "duel_matched"; duelId: string; opponent: `0x${string}`; seq?: number }
+  | { type: "duel_resolved"; duelId: string; winner: `0x${string}`; seed: string; seq?: number }
+  | { type: "error"; code: string; message: string; correlationId?: string }
+  | { type: "pong" };
+
+// BigInt JSON serialization → see `money-decimal-handling` skill (bigIntReplacer / bigIntReviver)
+```
+
+> Inbound validation → `data-validation-patterns` (Zod 4 schemas). Hook trusts shape after boundary parse.
+
+---
+
+## 3. useWebSocket Hook — API and rationale
+
+> **Full implementation** (≈220 lines, copy-pasteable + test checklist) → `references/use-websocket-impl.md`. Read it when you actually implement or modify the hook. This section is the API surface and the design decisions that drive it.
+
+**API surface:**
+
+```typescript
+interface UseWebSocketOptions {
+  url: string;
+  maxAttempts?: number;        // default: 10  — circuit-breaker trip threshold
+  maxQueueSize?: number;       // default: 50  — offline outbound buffer cap
+  messageTtlMs?: number;       // default: 30_000 — drop queued msgs older than this
+  circuitOpenMs?: number;      // default: 60_000 — cooldown after maxAttempts
+  visibilityDelayMs?: number;  // default: 5_000 — delay before close on tab hide
+  enabled?: boolean;           // default: true — gate (e.g. multi-tab leader)
+  onMessage?: (msg: ServerMessage) => void;
+}
+
+function useWebSocket(opts: UseWebSocketOptions): {
+  state: WsConnectionState;
+  send: (msg: ClientMessage) => void;  // queued if not OPEN
+  lastSeq: number;                     // for server replay on reconnect
+};
+```
+
+**Lifecycle skeleton (where each callout lives):**
+
+```typescript
+// connect(): runs once on wallet+enabled, again on each reconnect
+// 1. abort previous AbortController, create new one      → §8 AbortSignal bridge
+// 2. new WebSocket(url) + bind onopen/onmessage/onclose
+// 3. onmessage flow:
+//    nonce  → SIWE sign → send {type:"auth", lastSeq}    → §10 state sync
+//    auth_ok → reset attempts, flushQueue, setState OK
+//    auth_error → close(4002), STOP reconnecting          → §11 pitfall row
+//    other → handleServerMessage(msg) via useEffectEvent  → callout below
+// 4. onclose handler — discriminar por código:
+//    code === 4001 (auth expiró mid-sesión) → re-firmar SIWE y reconectar con nuevo token
+//    code === 4002 (auth rechazada en handshake) → STOP: setState("disconnected"), no reconectar
+//    attempts >= maxAttempts → circuit OPEN               → §7 + visibility-circuit.md
+//    document.hidden → defer to visibility handler        → §7
+//    else → setTimeout(connect, backoffDelay(attempts))   → resilience-patterns
+// NOTA: 4001 ≠ 4002. 4001 = token expiró mientras la sesión estaba activa (flujo re-auth).
+//       4002 = token inválido desde el inicio (flujo normal de rechazo, no reintentar).
+```
+
+**Five design callouts** (each one is the answer to a real bug we would otherwise hit):
+
+1. **`useEffectEvent` for `onMessage`** — Before React 19.2, putting `onMessage` in `useCallback(connect, [..., onMessage])` caused full teardown+reconnect on every parent render. `useEffectEvent` (React 19.2 stable) gives a handler that always sees the latest closure but is excluded from dep arrays by the linter. Rules: call only inside Effects, never include in deps, never pass as a prop.
+2. **`abortRef` per connect** — One AbortController per connection attempt. Bridged to WebSocket via `signal.addEventListener('abort', () => ws.close())` because WebSocket has no native AbortSignal support. Enables logout/route-guard/composition (`AbortSignal.any`) without coupling cleanup to React's lifecycle. Pre-aborted check upfront because aborted signals never fire abort events.
+3. **`connectRef` indirection** — `setTimeout` callbacks need the latest `connect` without putting it in the visibility effect's dep array (would create a cycle). The ref is updated on every render to point at the current `connect`.
+4. **`mountedRef` guard** — Defends against StrictMode double-mount and async callbacks (auth, setTimeout) firing after unmount.
+5. **`lastSeqRef` tracking** — Every inbound message with `seq` bumps the ref. Sent back inside `auth` so the server can replay missed events (`seq > lastSeq`). Server-side replay buffer lives in `ws-protocol`.
+
+> **React Compiler 1.0 note**: React Compiler is active in CryptoDuels. Do NOT manually wrap WS callbacks in `useMemo`/`useCallback` — the compiler optimizes them. Exceptions kept manual: `send` and `flushQueue`, because they cross the WebSocketProvider boundary and the compiler cannot guarantee referential stability across context consumers in every render path. When in doubt, leave as-is and check the compiler output.
+
+---
+
+## 4. WebSocketProvider
+
+```typescript
+// apps/web/src/ws/WebSocketProvider.tsx
+"use client";
+import { createContext, useCallback, useContext, useReducer } from "react";
+import { useWebSocket, WsConnectionState } from "./hooks/useWebSocket";
+import type { ClientMessage, ServerMessage } from "@cryptoduels/shared";
+
+interface WsContextValue {
+  state: WsConnectionState;
+  send: (msg: ClientMessage) => void;
+  queuePosition: number | null;
+  activeDuelId: string | null;
+}
+
+const WsContext = createContext<WsContextValue | null>(null);
+
+export function WebSocketProvider({ children }: { children: React.ReactNode }) {
+  const [gameState, dispatch] = useReducer(gameReducer, initialGameState);
+
+  const handleMessage = useCallback((msg: ServerMessage) => {
+    dispatch({ type: "WS_MESSAGE", payload: msg });
+  }, []);
+
+  const { state, send } = useWebSocket({
+    url: process.env.NEXT_PUBLIC_WS_URL!,
+    onMessage: handleMessage,
+  });
+
+  return (
+    <WsContext.Provider value={{ state, send, ...gameState }}>
+      {children}
+    </WsContext.Provider>
+  );
+}
+
+export function useWsContext() {
+  // React 19: `use(WsContext)` es equivalente a `useContext(WsContext)` para lectura simple,
+  // pero con la ventaja de que puede llamarse dentro de condicionales. Para CryptoDuels,
+  // `useContext` es suficiente — `use()` tiene sentido si necesitas condicionar la lectura.
+  const ctx = useContext(WsContext);
+  if (!ctx) throw new Error("useWsContext must be used within WebSocketProvider");
+  return ctx;
+}
+
+// gameReducer maps ServerMessage → context state. One case per relevant msg.type
+// (queued → set queuePosition; duel_matched → set activeDuelId, clear queue;
+// duel_resolved → clear activeDuelId). Keep it pure — no side effects.
+```
+
+> For per-selector subscriptions (avoid full re-render of all consumers on every message), see `references/sync-external-store.md`.
+
+---
+
+## 5. Optimistic Updates with correlationId
+
+The hook accepts ClientMessages with `correlationId`. The matching pattern (request → response correlation) lives in `idempotency-patterns` (scope: playerId). Quick template:
+
+```typescript
+const id = crypto.randomUUID();
+const timeoutId = setTimeout(() => rollback(id), 5_000);
+pending.set(id, { timeoutId, optimisticState });
+send({ type: "join_queue", gameType, tierId, correlationId: id });
+
+// In onMessage handler:
+if (msg.type === "queued" && msg.correlationId === id) {
+  clearTimeout(pending.get(id)!.timeoutId);
+  pending.delete(id);
+}
+```
+
+Full pattern (rollback strategies, retry semantics, multi-step sagas) → `idempotency-patterns` skill.
+
+---
+
+## 6. SSR Safety & StrictMode
+
+WebSocket is browser-only → mark file `"use client"`. StrictMode double-mount is handled by the existing cleanup chain: `abortRef.current?.abort()` + `wsRef.current?.close()` + `mountedRef.current` guard in `onclose` prevent spurious reconnects on re-mount.
+
+---
+
+## 7. Page Visibility + Circuit Breaker (summary)
+
+After `maxAttempts` consecutive failures, the hook enters circuit-breaker OPEN state and waits `circuitOpenMs` before retrying. Tab-hidden detection delays close by `visibilityDelayMs` (5s default) to avoid churn on brief tab switches.
+
+**Defaults:** `maxAttempts=10`, `circuitOpenMs=60_000`, `visibilityDelayMs=5_000`. Tuning checklist, interaction matrix, mobile considerations → `references/visibility-circuit.md`.
+
+---
+
+## 8. useSyncExternalStore + AbortSignal (summary)
+
+For tearing-free per-component subscriptions in Concurrent Mode (React 19), and for clean lifecycle composition with `AbortSignal.any()` (logout, navigation, timeout sources):
+
+- WebSocket has no native AbortSignal support → bridge via `signal.addEventListener('abort', () => ws.close())` (already integrated in §3).
+- For per-selector subs that don't re-render on every message → `useSyncExternalStore` with a module-scope WS store.
+- Performance tiers by message rate: `<1/s` use `useState` (current default), `1–50/s` migrate to useSyncExternalStore, `>50/s` add ref buffer + 100ms flush, `>200/s` bypass React for hot paths.
+- Suspense + WS: WebSocket is a subscription, NOT a resource → do NOT `use(wsPromise)`. Conditional render on `connectionState` instead.
+
+Full pattern, store implementation, migration path → `references/sync-external-store.md`.
+
+---
+
+## 9. Connection Status UI
+
+Map each `WsConnectionState` to a `{ label, color, pulse }` config, render in a `<span role="status" aria-live="polite">`. Spanish RAE labels — first word capitalised only:
+
+```tsx
+const STATUS_CONFIG: Record<WsConnectionState, { label: string; color: string; pulse: boolean }> = {
+  connecting:     { label: "Conectando...",   color: "text-yellow-400", pulse: true  },
+  authenticating: { label: "Autenticando...", color: "text-yellow-400", pulse: true  },
+  connected:      { label: "Conectado",       color: "text-green-400",  pulse: false },
+  reconnecting:   { label: "Reconectando...", color: "text-orange-400", pulse: true  },
+  disconnected:   { label: "Desconectado",    color: "text-red-400",    pulse: false },
+};
+```
+
+`role="status"` + `aria-live="polite"` is mandatory for screen readers — connection changes announce without stealing focus. See `accessibility` skill for full audit checklist.
+
+---
+
+## 10. State Sync on Reconnect
+
+The hook tracks `lastSeqRef` and sends it inside the `auth` message. The server replays buffered events with `seq > lastSeq` before resuming normal delivery. Server buffer policy (TTL, bounded size, eviction) → `ws-protocol` skill.
+
+---
+
+## 11. Common Pitfalls
+
+| Pitfall | Correct Pattern |
+|---------|----------------|
+| Creating WS in render or component body | Always inside `useEffect` with cleanup |
+| Missing `mountedRef` guard on `onclose` | Guard prevents reconnect after unmount (StrictMode) |
+| No jitter on backoff | Use decorrelated jitter — see `resilience-patterns` |
+| `signMessageAsync` called without wallet | Gate entire connection on `isConnected && address` |
+| Unlimited message queue | Cap at `maxQueueSize`, drop oldest or reject new |
+| Stale messages flushed after long offline | TTL filter in `flushQueue` — skip `expiresAt < Date.now()` |
+| `JSON.stringify` on BigInt values | Use `bigIntReplacer` from shared |
+| `onMessage` callback recreated each render | Use `useEffectEvent` — NOT `useCallback` for WS handlers |
+| Multiple WebSocket instances | Context singleton via `WebSocketProvider` |
+| Reconnecting when wallet locked/disconnected | Check `isConnected` in `onclose` before scheduling |
+| `useWebSocket` in SSR component | Mark file `"use client"` — `WebSocket` is browser-only |
+| Auth failure → infinite reconnect loop | On `auth_error`: `ws.close(4002)` + `setState("disconnected")` |
+| Tab hidden → stale reconnect attempts | Page Visibility API: pause when hidden, resume on visible |
+| Server down → endless retries drain battery | Circuit breaker: stop after maxAttempts, cooldown, then auto-retry |
+| `useEffectEvent` in dep array | NEVER — linter enforces. It's not a stable reference by design |
+| `useEffectEvent` passed as prop | NEVER — define and call only within the same component/hook |
+| Reconnect churn on brief tab switches | Delay WS close by `visibilityDelayMs` (5s) when tab hides |
+| `useSyncExternalStore` with inline subscribe | Module-scope subscribe + getSnapshot — inline = resub each render |
+| `use(wsPromise)` to suspend on connect | WebSocket is a subscription, NOT a resource — use conditional render |
+| AbortSignal already aborted before `new WebSocket()` | Check `signal.aborted` upfront y `ws.close()` inmediatamente |
+| Manual `useMemo`/`useCallback` for WS handlers | React Compiler 1.0 optimizes — leave handlers plain |
+| Server envía `ping`; cliente no responde `pong` | El handler `onmessage` debe responder: `if (msg.type === "ping") send({ type: "pong" })`. Sin esto el server detecta la conexión como muerta (heartbeat 30s) y cierra. |
+| Usar `react-use-websocket` en producción | Biblioteca útil para prototipos, no para CryptoDuels: no soporta re-auth (4001), message versioning, ni heartbeat custom. Implementación custom requerida. |
+| Token 4001 tratado como 4002 | 4001 (auth expiró mid-sesión) → re-firmar SIWE + reconectar. 4002 (token inválido) → `setState("disconnected")`, no reconectar. Son flujos distintos. |
+| TanStack Query invalidation en cada mensaje | Sólo invalidar en mensajes que cambian estado server-side (p.ej. `balance.update`). Estado efímero de UI (`queuePosition`) → `useReducer`. Ver §15. |
+
+---
+
+## 12. Layout in App Router
+
+```tsx
+// app/layout.tsx — Server Component
+import { WebSocketProvider } from "@/ws/WebSocketProvider";
+import { Providers } from "@/providers"; // Wagmi + QueryClient + TantoProvider
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>
+        <Providers>
+          <WebSocketProvider>
+            {children}
+          </WebSocketProvider>
+        </Providers>
+      </body>
+    </html>
+  );
+}
+```
+
+`WebSocketProvider` is `"use client"` — it becomes the client boundary. Children can be Server Components; they receive WS state via context only in their client subtrees.
+
+---
+
+## 13. Multi-Tab Coordination
+
+For users with multiple tabs open, only ONE tab should hold the WebSocket. Implementation via `BroadcastChannel` leader election + `enabled` flag on the hook → `references/multi-tab.md`.
+
+**Status:** post-MVP. Single-tab assumption is acceptable for CryptoDuels MVP. Implement only when users report duplicate-session symptoms (duplicate match prompts, double heartbeats).
+
+---
+
+## 14. Reference Map
+
+---
+
+## 15. TanStack Query Integration
+
+> Detalle completo de patrones y snippets → `references/tanstack-query-integration.md`.
+
+**División de responsabilidades:**
+- `useReducer` (gameReducer en WebSocketProvider) → estado **efímero de UI**: `queuePosition`, `activeDuelId`, `connectionState`.
+- TanStack Query cache → estado **server-side**: `balance`, `duel history`, `player profile`. Los mensajes WS actúan como señales de invalidación.
+
+**Tabla de decisión por tipo de mensaje:**
+
+| Tipo de mensaje WS | Estrategia TanStack Query |
+|--------------------|--------------------------|
+| `balance.update` | `queryClient.invalidateQueries({ queryKey: ['balance', address] })` |
+| `duel_resolved` | `queryClient.invalidateQueries({ queryKey: ['duel', duelId] })` |
+| `duel_matched` | `queryClient.setQueryData(['duel', duelId], matchData)` — no esperar refetch |
+| `queue.position` | `useReducer` — efímero, no cachear |
+| `auth_ok` | `queryClient.invalidateQueries({ queryKey: ['player', address] })` — perfil fresco |
+| `error` con `code: 'INSUFFICIENT_BALANCE'` | `queryClient.invalidateQueries({ queryKey: ['balance', address] })` |
+
+**Patrón en `handleMessage` del WebSocketProvider:**
+
+```typescript
+import { useQueryClient } from "@tanstack/react-query";
+
+// En WebSocketProvider:
+const queryClient = useQueryClient();
+
+const handleMessage = useCallback((msg: ServerMessage) => {
+  // 1. Estado efímero → reducer
+  dispatch({ type: "WS_MESSAGE", payload: msg });
+
+  // 2. Estado server-side → TanStack Query
+  if (msg.type === "duel_resolved") {
+    queryClient.invalidateQueries({ queryKey: ["duel", msg.duelId] });
+    queryClient.invalidateQueries({ queryKey: ["balance", address] });
+  }
+  if (msg.type === "duel_matched") {
+    queryClient.setQueryData(["duel", msg.duelId], {
+      id: msg.duelId,
+      opponent: msg.opponent,
+      status: "active",
+    });
+  }
+  if (msg.type === "auth_ok") {
+    queryClient.invalidateQueries({ queryKey: ["player", address] });
+  }
+}, [queryClient, address]);
+```
+
+**Backpressure:** Si el server envía múltiples `balance.update` en ráfaga (ej: resolución de varios duelos), no llamar `invalidateQueries` N veces. TanStack Query deduplicará refetches activos — `cancelRefetch: true` (por defecto) garantiza que la última invalidación gana. Para ráfagas >10/s, throttlear en userland con un ref de debounce.
+
+**Sister skills (load when topic-active):** `ws-protocol` (server side, sub-protocol versioning), `frontend-web3` (Wagmi/Tanto), `siwe-authentication` (nonce lifecycle), `data-validation-patterns` (Zod 4 inbound), `message-protocol-design` (envelope, `tc` trace field), `idempotency-patterns` (correlationId scope), `resilience-patterns` (jitter formula, circuit math, AbortController patterns), `money-decimal-handling` (BigInt JSON serialization), `tanstack-query` (cache strategies, optimistic updates detalle).
+
+**Local references (lazy):** `references/visibility-circuit.md`, `references/sync-external-store.md`, `references/multi-tab.md`, `references/tanstack-query-integration.md`.
+
+**External:** `packages/shared/src/ws-messages.ts` (authoritative types), `docs/SPEC.md §6` (backend WS spec), [React useEffectEvent](https://react.dev/reference/react/useEffectEvent), [React useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore), [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API), [AbortSignal.any()](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static).

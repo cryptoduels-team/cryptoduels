@@ -1,0 +1,73 @@
+import { registerHook } from '../lib/registry';
+import { matchString, type Rule } from '../lib/patterns';
+import type { HookConfig, HookInput, HookResult } from '../types';
+
+const DESTRUCTIVE_RULES: Rule[] = [
+  // 1. Root deletion: rm -rf /, rm -rf ~, rm -rf /*
+  {
+    pattern: /\brm\s+-rf?\s+(?:\/|\/~?|\/\*|~(?:\s|$))/,
+    action: 'deny',
+    message: 'Root filesystem deletion detected. This command is destructive and unrecoverable.',
+  },
+
+  // 2. Force push to main/master
+  {
+    pattern: /git\s+push\s+.*--force.*\b(main|master)\b/,
+    action: 'deny',
+    message: 'Force push to protected branch (main/master) detected. Use a feature branch and PR instead.',
+  },
+
+  // 3. Hard reset on main/master
+  {
+    pattern: /git\s+reset\s+--hard.*\b(origin\/main|origin\/master|main|master)\b/,
+    action: 'deny',
+    message: 'Destructive git reset on protected branch detected. Use revert instead.',
+  },
+
+  // 4. Fork bombs
+  {
+    pattern: /:\(\s*\)\s*\{[^}]*:[|&][^}]*\};?\s*:/,
+    action: 'deny',
+    message: 'Fork bomb detected. This would crash your system by exhausting process resources.',
+  },
+
+  // 5. npm publish without --dry-run
+  {
+    pattern: /^npm\s+publish(?:\s+--(?!dry-run)\w+)*\s*$/,
+    action: 'warn',
+    message: 'npm publish without --dry-run. Use --dry-run first to preview what would be published.',
+  },
+
+  // 6. node -e with destructive modules
+  {
+    pattern: /node\s+-[eep].*\b(?:rmSync|execSync|spawnSync|child_process)\b/,
+    action: 'deny',
+    message: 'Destructive eval detected. node -e with child_process/rmSync can delete files silently.',
+  },
+
+  // 7. DROP TABLE in inline SQL
+  {
+    pattern: /\bDROP\s+TABLE\s+\w+/i,
+    action: 'deny',
+    message: 'DROP TABLE detected in inline SQL. This is irreversible — use migrations instead.',
+  },
+];
+
+function check(input: HookInput): HookResult {
+  const command = input.command ?? '';
+  if (!command) return { action: 'allow' };
+
+  const result = matchString(command, DESTRUCTIVE_RULES);
+  return result ?? { action: 'allow' };
+}
+
+export const destructiveCommandGuardHook: HookConfig = {
+  name: 'destructive-command-guard',
+  events: ['pre-bash'],
+  hook: check,
+};
+
+registerHook(destructiveCommandGuardHook);
+
+// Export rules for testing
+export const _rules = DESTRUCTIVE_RULES;
