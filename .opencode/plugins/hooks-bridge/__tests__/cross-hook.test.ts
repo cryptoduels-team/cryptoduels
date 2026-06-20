@@ -12,6 +12,8 @@ import '../hooks/output-secrets-scanner';
 import '../hooks/auto-test-runner';
 import '../hooks/dependency-watch';
 import '../hooks/evidence-guard';
+import '../hooks/file-guard';
+import '../hooks/shared-types-change';
 
 import { describe, it, expect } from 'vitest';
 import {
@@ -38,6 +40,7 @@ describe('hook registration (cross-hook)', () => {
     expect(names).toContain('format-on-save');
     expect(names).toContain('auto-test-runner');
     expect(names).toContain('dependency-watch');
+    expect(names).toContain('shared-types-change');
   });
 
   it('registers all expected pre-bash hooks', () => {
@@ -62,7 +65,7 @@ describe('hook registration (cross-hook)', () => {
     expect(preNpmHooks).toHaveLength(0);
   });
 
-  it('registers exactly 13 hooks total', () => {
+  it('registers exactly 15 hooks total', () => {
     const all = new Set([
       ...preEditHooks,
       ...postEditHooks,
@@ -71,7 +74,7 @@ describe('hook registration (cross-hook)', () => {
       ...preGitCommitHooks,
       ...preNpmHooks,
     ]);
-    expect(all.size).toBe(13);
+    expect(all.size).toBe(15);
   });
 
   it('each hook has a non-empty name', () => {
