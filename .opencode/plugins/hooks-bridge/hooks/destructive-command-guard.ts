@@ -72,6 +72,62 @@ const DESTRUCTIVE_RULES: Rule[] = [
     action: 'deny',
     message: 'Destructive ruby eval detected. ruby -e with File.delete/FileUtils.rm_rf can delete files silently.',
   },
+
+  // 11. Node fs: rmdirSync, unlinkSync, renameSync
+  {
+    pattern: /\b(?:fs\.)?(?:rmdirSync|unlinkSync|renameSync)\s*\(/,
+    action: 'deny',
+    message: 'Synchronous file system mutation detected. rmdirSync/unlinkSync/renameSync can delete or rename files unexpectedly.',
+  },
+
+  // 12. writeFileSync targeting .env files
+  {
+    pattern: /writeFileSync.*\.env/i,
+    action: 'deny',
+    message: 'writeFileSync targeting .env file detected. Modifying environment files programmatically is dangerous.',
+  },
+
+  // 13. Python: os.unlink, pathlib unlink
+  {
+    pattern: /(?:os\.unlink|pathlib.*\.unlink)\s*\(/,
+    action: 'deny',
+    message: 'Python file deletion detected. os.unlink/pathlib.unlink removes files without confirmation.',
+  },
+
+  // 14. Python: os.system, os.popen
+  {
+    pattern: /(?:os\.system|os\.popen)\s*\(/,
+    action: 'deny',
+    message: 'Python shell execution detected. os.system/os.popen can execute arbitrary system commands.',
+  },
+
+  // 15. Python: File::Path::rmtree (Perl)
+  {
+    pattern: /File::Path\s*::\s*rmtree\s*\(/,
+    action: 'deny',
+    message: 'Perl recursive directory deletion detected. File::Path::rmtree is irreversible.',
+  },
+
+  // 16. eval() with parentheses (JS/TS/PHP)
+  {
+    pattern: /\beval\s*\(/,
+    action: 'deny',
+    message: 'eval() call detected. This is a security risk — use safe alternatives.',
+  },
+
+  // 17. Function constructor (JS/TS)
+  {
+    pattern: /\bnew\s+Function\s*\(/,
+    action: 'deny',
+    message: 'Function constructor detected. Equivalent to eval — use safe alternatives.',
+  },
+
+  // 18. bash -c and dash -c with destructive ops
+  {
+    pattern: /\b(?:bash|dash)\s+-c\s+["'].*\b(?:rm\s+-rf|dd\s+if=|mkfs\.|>\/dev\/sda)\b/i,
+    action: 'deny',
+    message: 'Destructive bash/dash command detected. bash -c with disk wipe or root deletion is dangerous.',
+  },
 ];
 
 function check(input: HookInput): HookResult {

@@ -27,6 +27,8 @@ import './hooks/output-secrets-scanner';
 import './hooks/auto-test-runner';
 import './hooks/dependency-watch';
 import './hooks/evidence-guard';
+import './hooks/file-guard';
+import './hooks/shared-types-change';
 
 // Re-export registerHook for Phase 2+ hook modules
 export { registerHook } from './lib/registry';

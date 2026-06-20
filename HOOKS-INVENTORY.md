@@ -140,14 +140,19 @@ Hooks NOT wired in the bridge (orphaned / Claude Code only):
 | `dependency-watch` | #37 `dependency-watch.mjs` (ALTO valor) |
 | `evidence-guard` | #36 `evidence-guard.mjs` (ALTO valor) |
 
-### Planned for implementation — 4 orphaned hooks (MEDIO valor)
+### Implementados (3 hooks MEDIO valor — PR #?)
 
-| # | Original hook | Value | Plan |
-|---|---|---|---|
-| #23 | `file-guard.sh` | Enforces `.agentignore` — protege archivos sensibles | Nuevo hook pre-read/write/edit |
-| #25 | `scope-drift.sh` | Compara archivos planeados vs. cambiados — útil para SDD | Evaluar integración con SDD |
-| #30 | `shared-types-change.sh` | Avisa cuando `packages/shared` cambia — consumidores pueden necesitar updates | Nuevo hook post-edit |
-| #3 | `inline-eval-guard.sh` (completar) | `sh -c`, `python -c` con código destructivo — mismo que gap #3 | Extender `destructive-command-guard` |
+| # | Original hook | TS implementation | Event | Tests |
+|---|---|---|---|---|
+| #23 | `file-guard.sh` | `file-guard.ts` | pre-edit (deny) | 19 tests — 10 patrones .agentignore |
+| #30 | `shared-types-change.sh` | `shared-types-change.ts` | post-edit (warn) | 8 tests — packages/shared prefix check |
+| #3 | `inline-eval-guard.sh` | Extiende `destructive-command-guard.ts` | pre-bash (deny) | +8 reglas (18 total), 43 tests |
+
+### Descartados (1 — no implementable sin cambios en OpenCode core)
+
+| # | Original hook | Reason |
+|---|---|---|
+| #25 | `scope-drift.sh` | Sin acceso a `git diff` desde el plugin, sin evento post-session |
 
 ### Descartados (7 orphaned — redundantes con Engram/AGENTS.md)
 

@@ -273,4 +273,140 @@ describe('destructive-command-guard', () => {
     const result = await destructiveCommandGuardHook.hook(input);
     expect(result?.action).toBe('allow');
   });
+
+  // ── Inline eval guard — new patterns ──────────────────────
+
+  it('denies fs.rmdirSync', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "node -e \"fs.rmdirSync('/tmp/data', { recursive: true })\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/rmdirSync|unlinkSync|renameSync|file system/i);
+  });
+
+  it('denies fs.unlinkSync', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "node -e \"fs.unlinkSync('/etc/shadow')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies fs.renameSync', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "node -e \"fs.renameSync('old', 'new')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies writeFileSync targeting .env', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "node -e \"fs.writeFileSync('.env', 'KEY=secret')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/\.env|writeFile/i);
+  });
+
+  it('denies os.unlink in python', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "python -c \"import os; os.unlink('/etc/passwd')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/python|destructive/i);
+  });
+
+  it('denies pathlib.Path.unlink', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "python -c \"from pathlib import Path; Path('/tmp/foo').unlink()\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies os.system', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "python -c \"import os; os.system('rm -rf /')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/shell|system|execution/i);
+  });
+
+  it('denies os.popen', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "python -c \"import os; os.popen('cat /etc/passwd')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('denies File::Path::rmtree (Perl)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "perl -e 'File::Path::rmtree(q{/var/data})'",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/rmtree|recursive|deletion/i);
+  });
+
+  it('denies eval() call', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "node -e \"eval('dangerous code')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/eval/i);
+  });
+
+  it('denies new Function()', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "node -e \"new Function('return 1')()\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/Function constructor/i);
+  });
+
+  it('denies bash -c with rm -rf', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'bash -c "rm -rf /tmp/data"',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/bash|destructive/i);
+  });
+
+  it('denies dash -c with rm -rf', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'dash -c "rm -rf /tmp/data"',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('allows node -e without destructive patterns', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: "node -e \"console.log('hello')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
 });
