@@ -1,140 +1,5 @@
-# AGENTS.md — Coding Standards for GGA Review
+# AGENTS.md — OpenCode Skill Registry
 
-## General
-
-- Code and identifiers in English. UI text in Spanish (español de España, norma RAE).
-- Spanish capitalization: only the first word of a title/heading is capitalized, never title case. "Cara o cruz", not "Cara o Cruz". "Tarifa de entrada", not "Tarifa de Entrada".
-- Max 400 lines per file.
-- **Screaming architecture**: folders named by business domain (`duels/`, `games/`, `wallet/`, `lobby/`, `matchmaking/`, `history/`, `auth/`), NEVER by technical layer. Forbidden at workspace root: `components/`, `services/`, `utils/`, `helpers/`, `hooks/`, `lib/` (except `src/shared/` and `src/lib/` which are the designated cross-cutting locations).
-- No over-engineering. Only add what's directly requested.
-- No unnecessary comments, docstrings, or type annotations on unchanged code.
-- Prefer editing existing files over creating new ones.
-- No TODOs, FIXMEs, or placeholder comments in committed code — complete the work or open a GitHub issue.
-- No `console.log` residual — use structured logging (`console.error` with JSON) or remove entirely.
-
-## TypeScript / JavaScript
-
-- `strict: true` always. No implicit `any` — use `unknown` + type guards.
-- Prefer `interface` for object shapes, `type` for unions/complex types.
-- No barrel exports (`index.ts` re-exporting everything) — causes bundle bloat.
-- Use `satisfies` for constraint validation preserving literal types.
-- Exhaustive checks with `never` in switch statements.
-- No `as` casting without justification — prefer discriminated unions.
-- No `enum` keyword — use `as const` object + union type (`typeof X[keyof typeof X]`). Tree-shakeable, no runtime overhead.
-- `import type` mandatory for type-only imports — enforces erasure at compile time.
-- `forwardRef` is obsolete — React 19 passes `ref` directly as a prop. (BLOCKER)
-
-## React / Next.js
-
-- Default to Server Components. Only `'use client'` when interactivity needed.
-- Push `'use client'` boundaries as far down as possible.
-- Use Server Actions for mutations, Route Handlers only for public APIs/webhooks.
-- All request APIs are async: `await cookies()`, `await headers()`, `await params`.
-- Use `proxy.ts` not `middleware.ts` (Next.js 16).
-- Always `next/link` for internal navigation, never `<a href>`.
-- No `dangerouslySetInnerHTML` with user data.
-- Wrap `useSearchParams()` in `<Suspense>`.
-- No `useEffect` for data fetching — use TanStack Query or Server Components.
-- Error boundaries mandatory on routes handling funds (wallet, duel, deposit, withdraw).
-- `aria-live` mandatory on components displaying game results or transaction status.
-- HTML semántico: `<button>` for actions, `<a>` for navigation, `<nav>`, `<main>`, `<section>` for landmarks.
-- `min-h-[100dvh]` instead of `h-screen` (iOS Safari viewport bug).
-- Zero hex literals in className — all colors via design system tokens. If a token is missing, create it in `globals.css` first.
-
-## Solidity (Ronin)
-
-- Custom errors only, no `require` with strings.
-- Checks-effects-interactions pattern always.
-- `initialize()` not constructor (UUPS proxy).
-- No `selfdestruct`, no `returnbomb`.
-- Only UUPS proxy — TransparentProxy broken on Ronin.
-- Re-verify balances atomically in `createDuel()` (race condition with `withdraw()`).
-- Verify `duel.status == ACTIVE` in VRF callback (late callbacks).
-- `withdraw()` and `cancelDuel()` must NEVER be paused.
-- Emit events for EVERY operation that moves funds or changes state — events are the on-chain audit trail.
-- NEVER `block.timestamp` or `block.number` as randomness source — only VRF. (BLOCKER — miner-influenceable.)
-- Commit-reveal: hash choice BEFORE requesting VRF, never after. Reveal phase must set `revealed` flag atomically with check-effects. (BLOCKER)
-- No `approve()` to change existing allowance — use `safeIncreaseAllowance`/`safeDecreaseAllowance` to prevent race condition. (BLOCKER)
-
-## Security
-
-- No hardcoded secrets or API keys.
-- Input validation at system boundaries (user input, external APIs).
-- No command injection, XSS, SQL injection (OWASP Top 10).
-- USDC: always BigInt, never floating point. `parseUnits`/`formatUnits` for display.
-- Exact USDC approval (never unlimited).
-- NEVER `Math.random()`, `Date.now()`, or `BigInt(Date.now())` for seed/randomness — use `crypto.getRandomValues`. In production, ONLY VRF on-chain seed. (BLOCKER — Date.now() is biased toward even numbers, corrupting game fairness.)
-- Mock files MUST call `assertMockMode()` at module scope — prevents mock data execution in production builds. (BLOCKER — mock data in production shows fake balances/results.)
-- URL params affecting game logic or funds MUST be validated with type guards — NEVER `Number(param ?? '0')` without checking range and registry existence. Invalid → redirect. (BLOCKER — NaN propagation, out-of-range tiers.)
-- BigInt math: multiply BEFORE divide — `(a * b) / c`, NEVER `a * (b / c)`. Early truncation loses precision on USDC 6-decimal amounts. (BLOCKER — fee miscalculation accumulates over thousands of duels.)
-- Code touching funds (deposit, withdraw, fee, prize, escrow) MUST have `// @security` comment explaining the flow and validations. (WARNING — Google standard: security-critical paths are self-documented for reviewers.)
-- NEVER trust WebSocket data alone for displaying results with fund implications — always verify against on-chain event. WS is optimistic, chain is canonical. (BLOCKER — compromised WS could show fake results.)
-- Static configuration registries (game registry, tier config, fee tables) MUST use `Object.freeze()` — prevents runtime mutation via browser console. (WARNING — defense in depth.)
-- No `target="_blank"` without `rel="noopener noreferrer"` on external links. (WARNING)
-- Redirect URLs validated against allow-list — NEVER redirect to unvalidated external URLs. (BLOCKER)
-- CSP nonce must be generated per-request in `proxy.ts`, never static. `unsafe-eval` forbidden in production. (BLOCKER)
-- HSTS header: `max-age=63072000; includeSubDomains; preload`. (BLOCKER)
-- `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`. (WARNING)
-- WebSocket: validate `Origin` header on upgrade — deny unknown origins. `maxPayload: 64KB`. (BLOCKER)
-- WS rate-limit per `(playerId, messageType)` — reject floods. (BLOCKER)
-- SIWE tokens MUST include `expirationTime`; verify `domain`, `uri`, `chainId` on server. Nonce server-generated, session-bound. (BLOCKER)
-- Tokens/nonces in `httpOnly` cookies, NEVER `localStorage`. Cookies: `SameSite=Strict` + `Secure` + `httpOnly`. (BLOCKER)
-- Server Actions MUST verify `session.playerId` before mutating state — no trust in client-provided identity. (BLOCKER)
-- Player wallet address ONLY from `useAccount()` — never from URL params or WS messages. (BLOCKER)
-- UI MUST show exact approval amount — "Aprobar ∞" prohibited. Revoke allowance after deposit. (WARNING)
-- Worker is authoritative — client sends intent, never outcome. State machine in worker rejects out-of-sequence messages. (BLOCKER)
-- Never expose full opponent wallet address before match confirmation. (WARNING)
-- `perMessageDeflate: false` on WS in production — prevents CRIME compression attack. (WARNING)
-- Never log WS payloads or auth tokens — log connection events only. (WARNING)
-- Next.js version MUST be checked against security advisories before each production deploy. Pin exact version, not `^`. CVE-2026-27979 (DoS), CVE-2025-55182 (RCE CVSS 10.0) affected 16.0–16.1.6. (BLOCKER)
-- Smart contract invariants MUST have fuzz/property-based tests (Foundry `forge invariant` or Echidna). Unit tests alone are insufficient per OWASP SC 2026 — Business Logic flaws caused $905M in losses. (BLOCKER)
-- Operator wallet: volume cap per period + key rotation plan. Compromised operator key = ability to call `createDuel` on behalf of any player. (WARNING)
-- `Number()`, `parseFloat()`, or `parseInt()` on any value derived from USDC amounts (BigInt). Use string manipulation or BigInt arithmetic only. Floating point loses precision at amounts > $16M (2^53 limit with 6 decimals). (BLOCKER)
-- New `ServerMessage` variant added without `correlationId` — verify this is intentional. Messages affecting player state or funds (match:found, duel:resolved, duel:cancelled) MUST have correlationId for exactly-once delivery. Progress pings (duel:resolving) are fire-and-forget. (WARNING)
-- `2>/dev/null || true` or `2>/dev/null; exit 0` in hook scripts — this pattern silently swallows errors and gives false confidence. Capture output, check exit code, report failures explicitly. (BLOCKER)
-- `assertMockMode()` must be in the mock MODULE (the file exporting MOCK_* data), NOT in every component that imports it. If the mock file already has the guard, importing components are safe. Check the source module before flagging. (WARNING)
-
-## Design Quality Rules (UI Components)
-
-These rules apply to `.tsx` files in `apps/web/src/` that render visible UI (not types, hooks, or utilities):
-
-| # | Rule | Severity | Applies to |
-|---|------|----------|------------|
-| D1 | Game components (`games/**/*.tsx`) MUST import from `motion/react` (`m`, `AnimatePresence`). Static mount without animation = BLOCKER. Exception: pure CSS 3D visual components (e.g., DiceVisual, CoinVisual) where motion.div would flatten `preserve-3d` — must document exception in JSDoc. | BLOCKER | `apps/web/src/games/**/*.tsx` |
-| D2 | `ease-linear` is BANNED in interactive/game components. Use spring physics from `shared/lib/motion.ts`. Exception: progress bars with `scaleX` transform only. | BLOCKER | `apps/web/src/games/**/*.tsx` |
-| D3 | New UI components with buttons MUST have `whileHover` + `whileTap` (Framer Motion) or `press-feedback` + `hover:` (CSS). Dead buttons = BLOCKER. | BLOCKER | `apps/web/src/**/*.tsx` |
-| D4 | State transitions in interactive components MUST use `AnimatePresence`. Hard DOM swaps between states (conditional returns without exit animations) = WARNING for non-game, BLOCKER for game components. | WARNING/BLOCKER | `apps/web/src/**/*.tsx` |
-| D5 | `animate-pulse` (CSS) is BANNED in game components. Use Framer Motion `animate` with spring or custom keyframes. | WARNING | `apps/web/src/games/**/*.tsx` |
-| D6 | Animating `width`, `height`, `top`, `left` via style prop = WARNING. Use `transform` (scale, translate) for GPU-composited animation. | WARNING | `apps/web/src/**/*.tsx` |
-
-## Naming
-
-- No casino terminology: never "bet/gamble/wager". Always "duel/challenge/entry fee/prize pool".
-- Fee wallets `feeReceiverRON` and `feeReceiverTreasury` are IMMUTABLE.
-
-## Testing
-
-- Bug fix: test that fails FIRST, then fix.
-- Tests must hit real database/blockchain, not mocks (for integration tests).
-- `loadFixture` for Hardhat test setup.
-- `.only` / `.skip` / `.todo` policy — taxonomy (BLOCKER scope below):
-  - **PROHIBITED**: `it.only` / `describe.only` / `test.only` in committed tests — runs only that test in CI, hides all others. Always BLOCKER.
-  - **PROHIBITED**: Unconditional `it.skip` / `describe.skip` / `test.skip` — silently disables a test forever. BLOCKER unless one of the allowed forms below.
-  - **PROHIBITED**: `describe.skip` blocks used as documentation containers (no executable tests inside). Move the content to a comment or a `.md` file. BLOCKER.
-  - **ALLOWED**: `test.skip(condition, "reason")` (Playwright runtime conditional) — skips when an environment / fixture precondition is false. Must have an explicit reason string.
-  - **ALLOWED**: `const describeIfX = X_AVAILABLE ? describe : describe.skip` for external-service-dependent suites (Redis, RPC, network) — must be a boolean gate, not a permanent disable.
-  - **ALLOWED**: `it.todo("<spec name>")` to lock a contract before implementation lands (TDD spec-lock). MUST be preceded by a comment line starting with `// TODO-SPEC:` that names the issue / constitution section / context. The TODO-SPEC marker is the audit trail — without it, the `.todo` is treated as a stale placeholder and rejected.
-  - **ALLOWED**: `test.skip(true, "BLOCKED-BY: <upstream-issue|engram-#> — alt coverage: <path>")` when an upstream library bug or environment mismatch makes a test unrunnable AND a documented alternative test covers the same path. MUST be preceded by a comment line starting with `// BLOCKED-BY:` naming the blocking issue and the alternative coverage. The skip lifts when the upstream fix lands — without the marker, the skip is treated as a permanent disable and rejected.
-  - **Automated enforcement (F3-G2b)**: the pre-commit hook runs `scripts/check-skip-todo-markers.mjs` over every staged test file. The same check is exposed as `pnpm check:skip-policy:all` for repo-wide verification and as `pnpm test:skip-policy` for the script's own test suite. A cluster of consecutive `it.todo(...)` / `test.skip(true,...)` calls separated by blank lines and comments may share a single marker placed above the leader.
-- **Storage layout drift gate (F3-G6)**: the pre-commit hook also runs `scripts/check-storage-on-dep-bump.mjs`. When the staged diff bumps a Solidity-relevant dependency (`@openzeppelin/contracts`, `@openzeppelin/contracts-upgradeable`) in `package.json` or `pnpm-lock.yaml`, it spawns `pnpm --filter contracts storage:check`. If the storage layout sentinel detects AST drift, the commit is blocked with an actionable error pointing at `pnpm --filter contracts storage:update` (interactive, TTY-gated). Without this gate, the drift accumulates silently until a downstream PR's V1 verification surfaces it (the engram-#1113 / PR #333 hotfix scenario). Test suite: `pnpm test:storage-drift`. Manual run: `pnpm check:storage-drift`.
-- **File size gate (F3-G7)**: the pre-push hook runs `scripts/check-file-size.mjs` to enforce the CLAUDE.md "Maximo 400 lineas por archivo" convention. **Differential mode**: warns only when this push moves a file ACROSS the 400 LoC threshold (≤ 400 → > 400) — files already over the limit on the remote stay silent, so the warn channel keeps signal-to-noise high. **Exemptions** (director-confirmed 2026-05-28): test files (`.test.*`, `.spec.*`), `contracts/scripts/` (E2E engineering scripts), and ephemeral / generated paths (`.stryker-tmp/`, `generated/`, `dist/`, `.next/`, `coverage/`, `typechain*/`, `artifacts/`, `cache/`). **WARN-only today** (exit 0); the switch to fail-hard lands after the two pre-existing prod violators are split (`apps/worker/src/matchmaking/bot.ts` 454 LoC and `apps/web/src/games/higher-lower/HigherLowerAnimation.tsx` 439 LoC). Test suite: `pnpm test:file-size`. Manual run: `pnpm check:file-size` (compares working tree vs `origin/main` by default; pass paths as arguments for ad-hoc checks).
-
-## Git
-
-- Conventional Commits required.
-- Scopes: `contracts`, `vault`, `resolver`, `worker`, `ws`, `frontend`, `lobby`, `games`, `wallet`, `shared`, `deploy`.
-
----
 ## Skills — Auto-invocacion
 
 Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/setup.sh --all` para crear symlinks.
@@ -145,12 +10,12 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 |--------|-------|---------|
 | agregar nuevo juego P2P | `add-game` | cuando agregues un juego nuevo, modifiques GameResolver, o extiendas tipos de... |
 | Use agent-browser for browser automation, visual QA, screenshot verification, smoke tests, or responsive testing | `agent-browser` |  |
-| Use when the user asks to \"critique this page,\" \"add design annotations,\" \"review the UI,\" \"self-driving mode,\" \"auto-annotate,\" or wants an AI agent to autonomously add design feedback annotations to a web page via the browser | `agentation-self-driving` |  |
+| Use when the user asks to "critique this page," "add design annotations," "review the UI," "self-driving mode," "auto-annotate," or wants an AI agent to autonomously add design feedback annotations to a web page via the browser | `agentation-self-driving` |  |
 | Use when relevant: Add Agentation visual feedback toolbar to a Next.js project | `agentation` |  |
 | Use when cloning a new repo, onboarding, or evaluating third-party libraries | `analyze-new-repo` |  |
 | revisar diff multidimension | `code-review` | revisar codigo o PR de forma agnostica al agente, sin plugins de Claude Code |
 | implementar juego con elección del jugador | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para V... |
-| Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\" | `deploy-to-vercel` |  |
+| Use when the user requests deployment actions like "deploy my app", "deploy and give me the link", "push this live", or "create a preview deployment" | `deploy-to-vercel` |  |
 | iniciar tarea compleja | `deprecated-enforce-skills` | cuando inicies una tarea multi-archivo o necesites cargar skills antes de imp... |
 | review PR enterprise | `deprecated-enterprise-review` | cuando hagas review de PR enterprise o necesites validacion production-ready |
 | iniciar tarea compleja | `enforce-skills` | cuando inicies una tarea multi-archivo o necesites cargar skills antes de imp... |
@@ -207,7 +72,7 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 
 | Accion | Skill | Trigger |
 |--------|-------|---------|
-| Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens | `accessibility` |  |
+| Use when asked to "improve accessibility", "a11y audit", "WCAG compliance", "screen reader support", "keyboard navigation", "make accessible", or working on game UI, wallet flows, or duel screens | `accessibility` |  |
 | diseño premium o tipo Apple | `apple-experience-design` | cuando diseñes UI premium, animaciones con peso físico, experiencia tipo Appl... |
 | Use when relevant: Raw mechanical interfaces fusing Swiss typographic print with military terminal aesthetics | `industrial-brutalist-ui` |  |
 | diagnosticar Core Web Vitals | `core-web-vitals` | cuando diagnostiques LCP, INP, CLS, o optimices Core Web Vitals |
@@ -225,7 +90,7 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Use when relevant: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag | `next-cache-components` |  |
 | implementar rate limiting API | `nextjs-rate-limiting-protection` | cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js |
 | migrar a Next.js 16 | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
-| Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI, Playwright MCP | `playwright-best-practices` |  |
+| Use when relevant: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI, Playwright MCP | `playwright-best-practices` |  |
 | Setting up PWA for mobile users | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
 | verificar UI antes de ship | `qa-visual` | cuando hagas QA visual, smoke testing, visual regression, o verificacion de U... |
 | Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router | `react-component-testing` |  |
@@ -233,13 +98,13 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Use when relevant: Upgrades existing websites and apps to premium quality | `redesign-existing-projects` |  |
 | Displaying player addresses in lobby or duel screens | `rns-integration` | cuando se muestra un address de jugador en la UI |
 | Integrating Ronin Waypoint keyless wallet | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
-| Use when asked to \"improve SEO\", \"optimize for search\", \"fix meta tags\", \"add structured data\", \"sitemap\", or \"search engine optimization\" | `seo` |  |
+| Use when asked to "improve SEO", "optimize for search", "fix meta tags", "add structured data", "sitemap", or "search engine optimization" | `seo` |  |
 | instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Rad... |
 | Showing toast notifications to users | `sileo-toast-notifications` | cuando se muestran notificaciones toast al usuario |
 | Use when relevant: Teaches the AI to design like a high-end agency | `high-end-visual-design` |  |
 | inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme in... |
 | Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination | `tanstack-query` |  |
-| Use when relevant: TanStack Table v8 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
+| Use when relevant: TanStack Table v8 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, TanStack Query coordination | `tanstack-table` |  |
 | Use when relevant: Senior UI/UX Engineer | `design-taste-frontend` |  |
 | implementar approve USDC | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transfe... |
 | Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
