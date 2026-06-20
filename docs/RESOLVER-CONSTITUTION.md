@@ -147,9 +147,9 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 
 - `docs/VAULT-CONSTITUTION.md` — el vault llama al resolver; los invariantes del vault asumen `winner ∈ {1, 2}` (anclado aquí en `INV-Domain`)
 - `docs/SECURITY.md` — modelo de amenazas global; el resolver es la puerta de "winner attribution"
-- Skill: `.claude/skills/contract-invariant-testing/SKILL.md` — los nombres `INV-*` y la metodología de invariantes salen de aquí
-- Skill: `.claude/skills/solidity-ronin/SKILL.md` — análisis cuantitativo del modulo bias para Ronin VRF (`% 2`, `% 6`, `% 100`)
-- Skill: `.claude/skills/defi-security/SKILL.md` — modelo de amenazas OWASP SC Top 10 2026
+- Skill: `.opencode/skills/contract-invariant-testing/SKILL.md` — los nombres `INV-*` y la metodología de invariantes salen de aquí
+- Skill: `.opencode/skills/solidity-ronin/SKILL.md` — análisis cuantitativo del modulo bias para Ronin VRF (`% 2`, `% 6`, `% 100`)
+- Skill: `.opencode/skills/defi-security/SKILL.md` — modelo de amenazas OWASP SC Top 10 2026
 - Memoria Engram (topic_key `contracts/vault-property-tests`) — patrón `node:test + fast-check` para property tests on-chain (P1.1.b)
 - Memoria Engram (topic_key `architecture/vault-constitution`) — esqueleto canónico de constitución de dominio (14 secciones)
 - Memoria Engram (topic_key `architecture/storage-layout-gate`) — gate de storage layout que cubre la stateless-ness del resolver

@@ -1,80 +1,64 @@
 ﻿# tools/
 
-Scripts y utilidades transversales del proyecto ÔÇö agn├│sticos al agente IA.
+Scripts y utilidades transversales del proyecto — agnosticos al agente IA.
 
-## Convenci├│n multi-agente
+## Convencion multi-agente
 
-CryptoDuels se desarrolla con asistencia de agentes IA (Claude Code, OpenCode + NaN, futuros). La disciplina de desarrollo (skills, hooks, slash commands) se dise├▒a para ser portable entre agentes.
+CryptoDuels se desarrolla con asistencia de agentes IA (OpenCode, NaN y futuros).
 
-### Ubicaci├│n can├│nica (P2, P3 del plan de migraci├│n)
+### Ubicacion canonica
 
-| Activo | Path can├│nico | Notas |
-|---|---|---|
-| Reglas t├®cnicas | `AGENTS.md` (ra├¡z) | Est├índar abierto. Le├¡do por OpenCode, Codex, Cursor, Pi y otros. Claude Code lo lee v├¡a `CLAUDE.md` que apunta aqu├¡ (o directamente). |
-| Preferencias del director | `AGENTS.local.md` + `CLAUDE.local.md` | Ambos gitignored. Mantener sincronizados manualmente. |
-| Hooks (guardrails) | `.claude/hooks/*.sh` | Scripts bash agn├│sticos. La carpeta se llama `.claude/` por inercia hist├│rica pero NO est├í atada a Claude Code ÔÇö cualquier agente puede invocarlos. |
-| Skills | `.claude/skills/*/SKILL.md` | Source ├║nico. OMO (en OpenCode) los consume v├¡a compat layer. Futuros agentes pueden requerir un sync script en este directorio. |
-| Slash commands | `.claude/commands/` (Claude) + `.opencode/commands/` (si OMO no los compat directo) | OMO declara compat directa con los de Claude Code; validar en Fase 2.bis. |
-| MCPs | `.claude/settings.json` (Claude) + `opencode.json` (OpenCode) | Est├índar abierto. La lista de MCPs debe estar en ambos para que cada agente los cargue. |
+| Activo | Path canonico | Notas |
+|--------|---------------|-------|
+| Reglas tecnicas | `AGENTS.md` (raiz) + zona + `GGA-rules.md` | Multiples AGENTS.md por zona cargados via `opencode.json` |
+| Preferencias del director | `AGENTS.local.md` | Gitignored |
+| Hooks (guardrails) | `.opencode/plugins/hooks-bridge/` | TypeScript hooks nativos |
+| Skills | `.opencode/skills/*/SKILL.md` | Source unico. Cargados automaticamente por OpenCode |
+| MCPs | `opencode.json` + `.mcp.json` | Abierto. Configuracion en raiz |
 
-### Agentes soportados (hoy)
+### Agentes soportados
 
 | Agente | Config | Estado |
-|---|---|---|
-| Claude Code | `.claude/`, `CLAUDE.md`, `CLAUDE.local.md` | Producci├│n ÔÇö no se toca |
-| OpenCode + OMO + NaN | `.opencode/`, `opencode.json`, `AGENTS.local.md` | En migraci├│n (mayo 2026) |
+|--------|--------|--------|
+| OpenCode + NaN | `.opencode/`, `opencode.json`, `AGENTS.local.md` | Produccion |
 
-### A├▒adir un agente futuro
+### Anadir un agente futuro
 
-1. Crear `<agente>/config-file` con su configuraci├│n propia.
-2. Si requiere transformaci├│n de skills, a├▒adir `tools/sync-<agente>-skills.mjs` que lea `.claude/skills/` y emita el formato esperado.
-3. Si requiere transformaci├│n de hooks, a├▒adir wrapper en `<agente>/...` que delegue a `.claude/hooks/*.sh`.
-4. Documentar en este README, secci├│n "Agentes soportados".
+1. Crear `<agente>/config-file` con su configuracion propia.
+2. Si requiere transformacion de skills, anadir `tools/sync-<agente>-skills.mjs` que lea `.opencode/skills/` y emita el formato esperado.
+3. Documentar en este README, seccion "Agentes soportados".
 
-**Principio P4**: a├▒adir un agente NO debe modificar `AGENTS.md`, `.claude/hooks/*.sh`, ni `.claude/skills/*/SKILL.md`. Solo a├▒adir archivos en la ubicaci├│n del nuevo agente.
+**Principio P4**: anadir un agente NO debe modificar `AGENTS.md` ni `.opencode/skills/*/SKILL.md`. Solo anadir archivos en la ubicacion del nuevo agente.
 
 ## Scripts disponibles
 
-(vac├¡o por ahora ÔÇö se ir├ín a├▒adiendo en pr├│ximas fases)
+(Vacio — se iran anadiendo en proximas fases)
 
 ## Setup para OpenCode + NaN
 
 ### 1. Variables de entorno
 
-Crear `.env.local` (gitignored) en la ra├¡z con:
+Crear `.env.local` (gitignored) en la raiz con:
 
 ```bash
-# NaN Builders ÔÇö provider LLM para OpenCode + OMO
+# NaN Builders — provider LLM para OpenCode
 # Obtener API key en: https://cloud.nan.builders/settings
 NAN_API_KEY=tu-key-aqui
 ```
 
-OpenCode lee `{env:NAN_API_KEY}` desde `opencode.json` autom├íticamente al arrancar.
+OpenCode lee `{env:NAN_API_KEY}` desde `opencode.json` automaticamente al arrancar.
 
-### 2. Instalaci├│n de OpenCode y OMO
+### 2. Instalacion de OpenCode
 
 ```bash
-# Instalar OpenCode globalmente
 pnpm add -g opencode-ai
-
-# Instalar OMO (oh-my-opencode / oh-my-openagent)
-# Verificar nombre actual del paquete en https://github.com/code-yeongyu/oh-my-openagent
-npm install -g oh-my-opencode
 ```
 
-OpenCode lee `opencode.json` autom├íticamente cuando arranca desde la ra├¡z del repo.
+OpenCode lee `opencode.json` automaticamente cuando arranca desde la raiz del repo.
 
-### 3. Verificaci├│n
+### 3. Verificacion
 
 ```bash
-# Diagn├│stico de OMO
-bunx oh-my-opencode doctor
-
-# Arrancar OpenCode y validar
 opencode
-# En el TUI: /models ÔåÆ debe listar `nan/qwen3.6` y `nan/gemma4`
+# En el TUI: /models → debe listar los modelos configurados
 ```
-
-### 4. Validaci├│n emp├¡rica (checklist V1-V10)
-
-Ver `MIGRATION-CLAUDE-TO-OPENCODE.md` ┬º Fase 2.bis. Decision gate: score ÔëÑ8/10 para continuar con OMO; <8/10 activa plan B (Ap├®ndice D).

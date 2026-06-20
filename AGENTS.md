@@ -2,7 +2,7 @@
 
 ## Skills — Auto-invocacion
 
-Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/setup.sh --all` para crear symlinks.
+Skills ubicadas en `.opencode/skills/`. Se cargan automáticamente via el sistema de skills de OpenCode.
 
 ### Meta-skills (orquestacion)
 

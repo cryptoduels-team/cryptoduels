@@ -40,8 +40,8 @@
       "!**/coverage",
       "!**/*.pen",
       "!**/playwright-report",
-      "!**/.claude/skills",
-      "!**/.claude/hooks",
+"!**/.opencode/skills",
+"!**/.opencode/plugins",
       "!**/tokens/theme.css"
     ]
   }

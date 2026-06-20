@@ -30,7 +30,7 @@ FILE_PATTERNS="*.ts,*.tsx,*.js,*.jsx,*.sol"
 # Examples:
 #   EXCLUDE_PATTERNS="*.test.ts,*.spec.ts"
 #   EXCLUDE_PATTERNS="*_test.go,*.mock.ts"
-EXCLUDE_PATTERNS="*.test.ts,*.spec.ts,*.test.tsx,*.spec.tsx,*.d.ts,.claude/skills/**"
+EXCLUDE_PATTERNS="*.test.ts,*.spec.ts,*.test.tsx,*.spec.tsx,*.d.ts,.opencode/skills/**"
 
 # File containing code review rules
 # Default: AGENTS.md

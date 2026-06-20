@@ -174,8 +174,8 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 - Constitución hermana: `docs/NONCE-QUEUE-CONSTITUTION.md` — consumidor on-chain (operator txs paralelo al listener)
 - Constitución hermana: `docs/WS-SAGA-CONSTITUTION.md` — la saga que recibe del processor
 - Constitución hermana: `docs/SCHEMAS-CONSTITUTION.md` — mismo patrón estructural (P2.3)
-- Skill: `.claude/skills/resilience-patterns/SKILL.md` — circuit breaker, retry, backoff
-- Skill: `.claude/skills/test-driven-development/SKILL.md` — property-based testing fundamentals
+- Skill: `.opencode/skills/resilience-patterns/SKILL.md` — circuit breaker, retry, backoff
+- Skill: `.opencode/skills/test-driven-development/SKILL.md` — property-based testing fundamentals
 - `docs/RONIN.md` — RPC limits (HTTP 100/s, 140k/dia; WS 10/s)
 - `docs/ARCHITECTURE.md` — relación listener→processor→saga
 

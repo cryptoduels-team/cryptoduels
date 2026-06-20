@@ -159,8 +159,8 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 
 - Memoria Engram: `architecture/siwe-grade-up-p2-1` (esta sesión)
 - EIP-4361: Sign-In with Ethereum (https://eips.ethereum.org/EIPS/eip-4361)
-- Skill: `.claude/skills/test-driven-development/SKILL.md` — property-based testing y mutation testing
-- Skill: `.claude/skills/defi-security/SKILL.md` — threat model auth (replay, signature spoofing, origin spoofing)
+- Skill: `.opencode/skills/test-driven-development/SKILL.md` — property-based testing y mutation testing
+- Skill: `.opencode/skills/defi-security/SKILL.md` — threat model auth (replay, signature spoofing, origin spoofing)
 - Constitución hermana: `docs/WS-SAGA-CONSTITUTION.md` — la saga consume sesiones autenticadas
 - Constitución hermana: `docs/NONCE-QUEUE-CONSTITUTION.md` — distinto dominio (operator txs), no confundir con NonceManager de auth
 - `docs/RONIN.md` — chainId 2020 mainnet vs 2021 Saigon vs 202601 testnet local

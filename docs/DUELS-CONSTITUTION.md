@@ -185,8 +185,8 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 - Constitución hermana: `docs/NONCE-QUEUE-CONSTITUTION.md` — la cola que serializa todas las txs del operator
 - Constitución hermana: `docs/SIWE-CONSTITUTION.md` — la auth que precede a saga (mismo patrón estructural de constitución)
 - Constitución hermana: `docs/VAULT-CONSTITUTION.md` — el contrato que valida invariantes on-chain
-- Skill: `.claude/skills/test-driven-development/SKILL.md` — property-based testing
-- Skill: `.claude/skills/defi-security/SKILL.md` — threat model operator wallet (nonce reuse, fee drift)
+- Skill: `.opencode/skills/test-driven-development/SKILL.md` — property-based testing
+- Skill: `.opencode/skills/defi-security/SKILL.md` — threat model operator wallet (nonce reuse, fee drift)
 - `docs/RONIN.md` — VRF coordinator API (estimateRequestRandomFee + fulfillPending para testnet)
 - `docs/SECURITY.md` — vectores cubiertos (fund freeze, double-spend, operator desync)
 - `docs/SPEC.md` — spec global del producto

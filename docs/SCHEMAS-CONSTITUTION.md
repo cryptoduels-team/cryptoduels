@@ -166,10 +166,10 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 - Constitución hermana: `docs/SIWE-CONSTITUTION.md` — la auth que consume `auth:siwe` schema (mismo patrón estructural)
 - Constitución hermana: `docs/WS-SAGA-CONSTITUTION.md` — la saga que consume `queue:*` schemas
 - Constitución hermana: `docs/DUELS-CONSTITUTION.md` — el lifecycle que recibe `duel:choose` y `chess:*`
-- Skill: `.claude/skills/data-validation-patterns/SKILL.md` — Zod boundary patterns
-- Skill: `.claude/skills/zod-4/SKILL.md` — breaking changes v3→v4
-- Skill: `.claude/skills/message-protocol-design/SKILL.md` — envelope, versioning, anti-patterns
-- Skill: `.claude/skills/test-driven-development/SKILL.md` — property-based testing fundamentals
+- Skill: `.opencode/skills/data-validation-patterns/SKILL.md` — Zod boundary patterns
+- Skill: `.opencode/skills/zod-4/SKILL.md` — breaking changes v3→v4
+- Skill: `.opencode/skills/message-protocol-design/SKILL.md` — envelope, versioning, anti-patterns
+- Skill: `.opencode/skills/test-driven-development/SKILL.md` — property-based testing fundamentals
 - `docs/SECURITY.md` — vectores cubiertos (payload smuggling, type confusion, DoS via malformed input)
 - `docs/SPEC.md` — spec global del producto
 

@@ -2,16 +2,16 @@
 set -euo pipefail
 
 # CryptoDuels Skills Setup
-# Creates symlinks/copies for multi-agent support (.claude, .codex, .gemini)
-# Usage: ./skills/setup.sh [--claude|--codex|--gemini|--all]
+# Creates symlinks/copies for multi-agent support (.codex, .gemini)
+# Usage: ./skills/setup.sh [--opencode|--codex|--gemini|--all]
 #
-# Skills are authored in .claude/skills/ (source of truth).
+# Skills are authored in .opencode/skills/ (source of truth).
 # This script creates symlinks (Mac/Linux) or junctions (Windows) so that
 # other AI agents (.codex, .gemini) can discover the same skills.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-SKILLS_SRC="$PROJECT_DIR/.claude/skills"
+SKILLS_SRC="$PROJECT_DIR/.opencode/skills"
 
 # ---------- colors ----------
 RED='\033[0;31m'
@@ -160,7 +160,7 @@ usage() {
   echo "Usage: $0 [--claude|--codex|--gemini|--all] [--generate-agents] [--sync-md]"
   echo ""
   echo "Options:"
-  echo "  --claude           Verify .claude/skills/ exists (source of truth)"
+  echo "  --opencode         Verify .opencode/skills/ exists (source of truth)"
   echo "  --codex            Link/copy skills to .codex/skills/"
   echo "  --gemini           Link/copy skills to .gemini/skills/"
   echo "  --all              All of the above"
@@ -173,7 +173,7 @@ usage() {
 # Validate source exists
 if [ ! -d "$SKILLS_SRC" ]; then
   err "Skills source not found: $SKILLS_SRC"
-  err "Skills must be authored in .claude/skills/ first"
+  err "Skills must be authored in .opencode/skills/ first"
   exit 1
 fi
 
@@ -186,24 +186,24 @@ SKILL_COUNT=$(find "$SKILLS_SRC" -maxdepth 2 -name "SKILL.md" | wc -l | tr -d ' 
 info "Found $SKILL_COUNT skills"
 
 # Parse args
-DO_CLAUDE=false
+DO_OPENCODE=false
 DO_CODEX=false
 DO_GEMINI=false
 DO_GENERATE=false
 DO_SYNC_MD=false
 
 if [ $# -eq 0 ]; then
-  DO_CLAUDE=true
+  DO_OPENCODE=true
   DO_CODEX=true
   DO_GEMINI=true
 fi
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --claude)  DO_CLAUDE=true  ;;
+    --opencode)  DO_OPENCODE=true  ;;
     --codex)   DO_CODEX=true   ;;
     --gemini)  DO_GEMINI=true  ;;
-    --all)     DO_CLAUDE=true; DO_CODEX=true; DO_GEMINI=true ;;
+    --all)     DO_OPENCODE=true; DO_CODEX=true; DO_GEMINI=true ;;
     --generate-agents) DO_GENERATE=true ;;
     --sync-md)  DO_SYNC_MD=true ;;
     -h|--help) usage; exit 0   ;;
@@ -214,13 +214,13 @@ done
 
 echo ""
 
-# Claude (source of truth — just verify)
-if $DO_CLAUDE; then
-  info "Verifying .claude/skills/ ..."
+# OpenCode (source of truth — just verify)
+if $DO_OPENCODE; then
+  info "Verifying .opencode/skills/ ..."
   if [ -d "$SKILLS_SRC" ]; then
-    ok ".claude/skills/ exists ($SKILL_COUNT skills)"
+    ok ".opencode/skills/ exists ($SKILL_COUNT skills)"
   else
-    err ".claude/skills/ missing!"
+    err ".opencode/skills/ missing!"
     exit 1
   fi
 fi
@@ -252,7 +252,7 @@ ok "Skills setup complete!"
 echo ""
 
 # Summary
-echo "  Source:  .claude/skills/ ($SKILL_COUNT skills)"
+echo "  Source:  .opencode/skills/ ($SKILL_COUNT skills)"
 $DO_CODEX  && echo "  Linked:  .codex/skills/"
 $DO_GEMINI && echo "  Linked:  .gemini/skills/"
 echo ""

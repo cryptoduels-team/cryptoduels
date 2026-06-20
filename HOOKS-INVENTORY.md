@@ -5,8 +5,8 @@ Total: 37 hook scripts (35 .sh + 2 .mjs) + 1 lib + 4 test files + 1 guard-rules.
 ## How hooks work in OpenCode
 
 OpenCode does NOT have native hooks. A plugin (`claude-hooks-bridge.ts`) maps
-Claude Code hook events to OpenCode tool events and executes `.claude/hooks/*.sh`
-scripts via `spawnSync("bash", [hookPath])`.
+Claude Code hook events to OpenCode tool events and executes hooks via the
+hooks-bridge plugin (`.opencode/plugins/hooks-bridge/`).
 
 Events mapped:
 - `tool.execute.before` (bash) → PRE_BASH_HOOKS (block mode)
@@ -116,7 +116,7 @@ Hooks NOT wired in the bridge (orphaned / Claude Code only):
 |------|---------|
 | `lib/emit.sh` | JSON emit functions sourced by ALL bash hooks. **ROOT CAUSE of timeouts** — was corrupted/binary, now rewritten with pure bash string substitution. |
 | `claude-hooks-bridge.ts` | OpenCode plugin that maps Claude Code hook events to OpenCode tool events. Located at `.opencode/plugins/`. |
-| `guard-rules.json` | JSON rules file for bash-pretool-guard.sh (block/warn patterns). Located at `.claude/guard-rules.json`. |
+| `guard-rules.json` | JSON rules file for bash-pretool-guard.sh (block/warn patterns). Migrated to TypeScript hooks in `.opencode/plugins/hooks-bridge/hooks/`. |
 
 ## Migration to TypeScript Hooks — Status
 
