@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": ["GGA-rules.md"],
+  "instructions": ["GGA-rules.md", "contracts/AGENTS.md", "apps/*/AGENTS.md", "packages/*/AGENTS.md"],
   "permission": {
     "bash": {
       "*": "allow",
