@@ -126,6 +126,7 @@ contract CryptoDuelsVault is
     error ForceClearDuelStillActive(uint256 duelId);
     error EmergencyTimeoutOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
     error FallbackOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+    error BatchTooLarge();
 
     // ─── Constructor & Initializer ────────────────────────────────────
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -221,6 +222,27 @@ contract CryptoDuelsVault is
     }
 
     // ─── Operator Functions ─────────────────────────────────────────────
+    /// @notice Cancel multiple duels that have passed CANCEL_DELAY. Max 50 per call. @security operator-only, atomic revert on any failure, CEI pattern per duel.
+    function batchCancel(uint256[] calldata duelIds) external onlyRole(OPERATOR_ROLE) nonReentrant {
+        uint256 len = duelIds.length;
+        if (len == 0) revert ZeroAmount();
+        if (len > 50) revert BatchTooLarge();
+        for (uint256 i = 0; i < len; ++i) {
+            uint256 duelId = duelIds[i];
+            Duel storage duel = duels[duelId];
+            if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
+            uint256 requiredBlock = duel.createdBlock + CANCEL_DELAY;
+            if (block.number <= requiredBlock) revert CancelTooEarly(duelId, block.number, requiredBlock);
+            duel.status = DuelStatus.CANCELLED;
+            inDuel[duel.player1] = false;
+            inDuel[duel.player2] = false;
+            balances[duel.player1] += duel.amount;
+            balances[duel.player2] += duel.amount;
+            totalEscrow -= duel.amount * 2;
+            duel.vrfRequestHash = bytes32(0);
+            emit DuelCancelled(duelId);
+        }
+    }
     /// @notice Create a duel between two players. Requests VRF for chance games. @security escrow from internal balances, inDuel guard, atomic check.
     function createDuel(address p1, address p2, uint8 gameType, uint8 tierId) external payable onlyRole(OPERATOR_ROLE) whenNotPaused nonReentrant {
         TierConfig memory tier = tiers[tierId];

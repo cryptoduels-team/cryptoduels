@@ -43,6 +43,11 @@ export type Abi_CryptoDuelsVaultV2Mock = [
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "BatchTooLarge",
+    "type": "error"
+  },
+  {
     "inputs": [
       {
         "internalType": "uint256",
@@ -1146,6 +1151,19 @@ export type Abi_CryptoDuelsVaultV2Mock = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256[]",
+        "name": "duelIds",
+        "type": "uint256[]"
+      }
+    ],
+    "name": "batchCancel",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
