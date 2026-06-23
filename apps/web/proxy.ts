@@ -18,12 +18,14 @@
  * CVE-2025-29927: middleware.ts was deprecated; proxy.ts runs on Node.js (not
  * Edge Runtime) and is the safe replacement.
  */
+import crypto from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 import { buildConnectSrcExtra } from '@/lib/csp';
 
 export default function proxy(request: NextRequest) {
   // HDR-1: Generate a fresh cryptographic nonce for each request.
-  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  // 16 bytes = 128 bits CSPRNG (OWASP minimum) — explicit over crypto.randomUUID() (122 bits).
+  const nonce = crypto.randomBytes(16).toString('base64');
   const isProd = process.env.NODE_ENV === 'production';
   // @security Integration tests run a PRODUCTION build (`next start`) to
   // avoid the dev-mode wagmi disconnect cycle (engram-#1102), but they need
@@ -85,6 +87,12 @@ export default function proxy(request: NextRequest) {
     .filter(Boolean)
     .join('; ');
 
+  // HDR-1a: Trusted Types — report-only rollout (Baseline cross-browser Feb 2026).
+  // Blocks DOM-API-driven XSS (innerHTML, script.src, etc.) that bypasses nonce CSP.
+  // Start as Report-Only to detect violations in production traffic without blocking.
+  const trustedTypesCsp =
+    `trusted-types default react react-dom dompurify; require-trusted-types-for 'script'`;
+
   // Pass nonce to Server Components via request header.
   // layout.tsx reads x-nonce via `headers()` to stamp <script> tags.
   const requestHeaders = new Headers(request.headers);
@@ -95,6 +103,10 @@ export default function proxy(request: NextRequest) {
 
   // HDR-1: Enforce CSP on the response (browser only reads response headers).
   response.headers.set('Content-Security-Policy', csp);
+
+  // HDR-1a: Trusted Types as Content-Security-Policy-Report-Only — detects violations
+  // without blocking. Switch to enforcing Content-Security-Policy once clean.
+  response.headers.set('Content-Security-Policy-Report-Only', trustedTypesCsp);
 
   // HDR-2: HSTS — 2 years, includeSubDomains + preload for HSTS preload list eligibility.
   response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
