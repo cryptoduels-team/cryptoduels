@@ -11,23 +11,18 @@ trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes
 scope: root
 auto_invoke:
   - "iniciar tarea compleja"
-  - "cargar skills antes de implementar"
-  - "verificar skills relevantes"
+  - "cargar skills"
+  - "crea"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
-# Enforce Skills v2 — Pipeline agnóstico (host-independiente)
+# Enforce Skills — Pipeline agnóstico (host-independiente)
 
 ## Problema
 
 Sin carga explicita, las skills se ignoran y se implementa desde pre-training.
 Sin TDD, se implementa a ciegas y los bugs se descubren en produccion.
-Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline
-unico y reporta cada paso al usuario.
-
-## Diseño agnóstico (v2)
-
-Esta es la variante **agnóstica al agente** de `enforce-skills`. La única diferencia con v1 es que la capa de review NO usa plugins de Claude Code (`/pr-review-toolkit:review-pr`, `/simplify`) sino la skill `code-review` (4 dimensiones, inline-first) y `enterprise-review`. Todo lo demás (skills, TDD, SDD, Engram, Context7, Semgrep) es portable. Principio: **inline-first** — los sub-agentes son mejora opcional del host, nunca requisito. Diseño completo, mapa de capacidades del host y supuestos por verificar en `references/agnostic-design.md`.
+Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline unico y reporta cada paso al usuario.
 
 ## Pipeline completo (15 pasos — pasos 14-15 OBLIGATORIOS al cierre)
 
@@ -70,7 +65,7 @@ Bloqueo único síncrono dentro de la secuencia automática:
 
 > **Si no puedes simular el comportamiento deseado en un test, no estas listo
 > para implementar.** Los tests son la especificacion ejecutable. SDD es el plan
-> en palabras; TDD es el plan en codigo. Ambos se complementan: SDD dice QUE
+> en palabras; TDD es el plan en codigo. Ambos se complementan: SDD dice QUÉ
 > construir, TDD verifica que lo construido FUNCIONA antes de tocar produccion.
 
 El flujo es siempre RED → GREEN → REFACTOR:
@@ -708,4 +703,3 @@ Detalle largo movido a `references/` para mantener `SKILL.md` como indice + regl
 - `references/output-example.md` — ejemplo completo de output del pipeline
 - `references/brief-format.md` — formato exacto del Brief (Paso 5) + filtro senior gate
 - `references/desglose-format.md` — estructura del desglose final (Paso 12) + principio sobre vocabulario + flujo de ajustes
-- `references/agnostic-design.md` — diseño agnóstico v2, capacidades del host (sub-agente/skill/memoria/docs) y ASSUMPTION-TO-VERIFY

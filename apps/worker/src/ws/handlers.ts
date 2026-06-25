@@ -56,6 +56,8 @@ export interface HandlerDeps {
   readonly pongManager?: PongGameManager;
   /** Called after saga compensation re-queues players — used to reschedule bot matches */
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
+  /** Optional matchmaking pause controller for autonomous queue pause/resume */
+  readonly pauseController?: import('../matchmaking/pause-controller.js').MatchmakingPauseController;
 }
 
 /**

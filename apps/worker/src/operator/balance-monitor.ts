@@ -1,0 +1,150 @@
+/**
+ * Operator Balance Monitor — periodic RON balance check for the operator wallet.
+ *
+ * Polls getBalance() every 60s and evaluates against 4 tiers:
+ *   HEALTHY  (>= 5 RON)  — normal operation
+ *   WARNING  (< 5 RON)   — log warning, no action
+ *   CRITICAL (< 1 RON)   — log error
+ *   EMERGENCY(< 0.1 RON) — fires callback so caller can pause matchmaking
+ *
+ * Debounces transitions: only acts after 2 consecutive checks in the same tier.
+ * Uses committedTier (what we acted on) vs observed tier (what RPC returned)
+ * to implement debounce without losing the transition edge.
+ */
+
+import { parseEther, type PublicClient } from 'viem';
+import type { BalanceTier, BalanceStatus } from '@cryptoduels/shared/src/types/watchdog.js';
+import { logger } from '../logger.js';
+
+const HEALTHY_THRESHOLD = parseEther('5');
+const CRITICAL_THRESHOLD = parseEther('1');
+const EMERGENCY_THRESHOLD = parseEther('0.1');
+
+const POLL_INTERVAL_MS = 60_000;
+const DEBOUNCE_COUNT = 2;
+
+export type BalanceTierChangeCallback = (newTier: BalanceTier, previousTier: BalanceTier) => void;
+
+export class OperatorBalanceMonitor {
+  private timer: ReturnType<typeof setInterval> | null = null;
+
+  /** The tier we last committed to (acted on). */
+  private committedTier: BalanceTier | null = null;
+  /** The most recently observed tier from RPC. */
+  private lastObservedTier: BalanceTier | null = null;
+  /** Consecutive checks that saw `lastObservedTier`. */
+  private consecutiveAgree = 0;
+
+  constructor(
+    private readonly publicClient: PublicClient,
+    private readonly operatorAddress: `0x${string}`,
+    private readonly onTierChange: BalanceTierChangeCallback,
+  ) {}
+
+  /** Start periodic polling. Runs an immediate check first. */
+  start(): void {
+    if (this.timer) return;
+    this.check(); // fire-and-forget; first check completes asynchronously
+    this.timer = setInterval(() => void this.check(), POLL_INTERVAL_MS);
+    this.timer.unref();
+    logger.info('balance:monitor_started', {
+      operatorAddress: this.operatorAddress,
+      pollIntervalMs: POLL_INTERVAL_MS,
+    });
+  }
+
+  /** Stop periodic polling. Idempotent. */
+  stop(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  /** The committed tier (last acted on). Null before first check. */
+  getCommittedTier(): BalanceTier | null {
+    return this.committedTier;
+  }
+
+  /** Evaluate a raw wei balance against thresholds. */
+  static evaluateTier(balanceWei: bigint): BalanceTier {
+    if (balanceWei >= HEALTHY_THRESHOLD) return 'HEALTHY';
+    if (balanceWei >= CRITICAL_THRESHOLD) return 'WARNING';
+    if (balanceWei >= EMERGENCY_THRESHOLD) return 'CRITICAL';
+    return 'EMERGENCY';
+  }
+
+  /** Perform a single balance check. Public for testing. */
+  async check(): Promise<BalanceStatus> {
+    let operatorWei = 0n;
+    try {
+      operatorWei = await this.publicClient.getBalance({ address: this.operatorAddress });
+    } catch (err) {
+      logger.error('balance:check_failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      // On RPC failure, return last known state without changing anything
+      return {
+        tier: this.committedTier ?? 'HEALTHY',
+        operatorRon: 0n,
+        vaultRon: 0n,
+        vrfReserveNeeded: 0n,
+        matchmakingPaused: this.committedTier === 'EMERGENCY',
+        checkedAt: Date.now(),
+      };
+    }
+
+    const newTier = OperatorBalanceMonitor.evaluateTier(operatorWei);
+    const prevCommitted = this.committedTier;
+
+    // Track how many consecutive checks agree on the same observed tier
+    if (newTier === this.lastObservedTier) {
+      this.consecutiveAgree++;
+    } else {
+      this.consecutiveAgree = 1;
+      this.lastObservedTier = newTier;
+    }
+
+    // First check: set committed tier silently with no callback
+    if (prevCommitted === null) {
+      this.committedTier = newTier;
+      this.lastObservedTier = newTier;
+      this.consecutiveAgree = 1;
+      logger.info('balance:initial_tier', { tier: newTier });
+      return {
+        tier: newTier,
+        operatorRon: operatorWei,
+        vaultRon: 0n,
+        vrfReserveNeeded: 0n,
+        matchmakingPaused: false,
+        checkedAt: Date.now(),
+      };
+    }
+
+    // Debounced transition: commit only when the new tier is stable AND differs
+    if (this.consecutiveAgree >= DEBOUNCE_COUNT && prevCommitted !== newTier) {
+      this.committedTier = newTier;
+      this.consecutiveAgree = 0;
+      logger.info('balance:tier_change', { from: prevCommitted, to: newTier });
+      this.onTierChange(newTier, prevCommitted);
+    }
+
+    // Per-tier logging
+    if (newTier === 'EMERGENCY') {
+      logger.warn('balance:emergency', { balanceWei: operatorWei.toString() });
+    } else if (newTier === 'CRITICAL') {
+      logger.error('balance:critical', { balanceWei: operatorWei.toString() });
+    } else if (newTier === 'WARNING') {
+      logger.warn('balance:warning', { balanceWei: operatorWei.toString() });
+    }
+
+    return {
+      tier: this.committedTier,
+      operatorRon: operatorWei,
+      vaultRon: 0n,
+      vrfReserveNeeded: 0n,
+      matchmakingPaused: this.committedTier === 'EMERGENCY',
+      checkedAt: Date.now(),
+    };
+  }
+}

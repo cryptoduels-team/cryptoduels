@@ -26,13 +26,19 @@ Política para fixes automáticos durante el review. **Modo por defecto: autóno
 - Reemplazos 1:1 con regla del proyecto: `h-screen` → `min-h-[100dvh]`, Lucide → Phosphor, barrel → directo.
 - Trailing whitespace, EOL inconsistente, comentarios duplicados o vacíos.
 
-### AUTO-FIX-REVIEW (con sanity check)
+### AUTO-FIX-REVIEW (con sanity check + escalado visual frontend)
 
 - Migración Sonner → Sileo (biblioteca de toast): cargar skill `sileo-toast-notifications` antes de aplicar — la API de provider y de llamada difiere; no es un reemplazo 1:1. Sanity check post-fix obligatorio.
 
-Tras aplicar el fix:
+**Escalado visual frontend**: si el fix toca `apps/web/` Y modifica archivos `.tsx` con cambios en CSS/Tailwind classes, componentes visuales, o estructura de layout (flex, grid, positioning):
 
-1. Re-ejecutar tests del paquete afectado.
+- **NO aplicar en silencio** — los tests unitarios de Vitest no garantizan integridad visual. Un cambio de `flex-col` a `flex-row` pasa los tests pero puede romper el layout.
+- **Escalar a ASK-MEDIUM** — el fix se reporta en el dashboard para revisión humana post-merge, no se aplica automáticamente.
+- **Sanity check ampliado**: además de tests, ejecutar `pnpm type-check` en `apps/web/`.
+
+Tras aplicar el fix (para fixes que NO tocan CSS/Tailwind/componentes visuales):
+
+1. Re-ejecutar tests del paquete afectado. Para `apps/web/`, también ejecutar `pnpm type-check`.
 2. Si pasan → fix queda. Diff exacto se registra en Engram con `topic_key: review/{branch}/{sha7}/auto-fixes`.
 3. Si rompen → rollback automático del fix concreto (no de toda la ronda), marcar como `ASK-MEDIUM` para reporte en dashboard.
 

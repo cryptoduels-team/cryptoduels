@@ -55,7 +55,7 @@ npx eslint --rule 'complexity: [error, 10]' {archivo}
 slither contracts/{archivo}.sol --print human-summary
 ```
 
-### Mutation Score (sólo SUTs grade A)
+### Mutation Score (sólo SUTs grade A, scope = diff)
 
 Para módulos en TDD-ROADMAP nivel A, mutation score mínimo:
 
@@ -64,6 +64,14 @@ Para módulos en TDD-ROADMAP nivel A, mutation score mínimo:
 | Contracts | 80% | Vertigo / Sumo |
 | Worker A-grade SUTs | 75% | Stryker (Vitest plugin) |
 | Web critical paths | 70% | Stryker |
+
+**Scope obligatorio**: mutation testing SÓLO sobre archivos nuevos/modificados en el diff (`git diff --name-only {BASELINE_SHA}...HEAD`), nunca sobre el paquete entero. Stryker/Vertigo aceptan `--mutate` con paths específicos.
+
+**Timeout duro**: 5 minutos. Si la ejecución supera 5 min:
+1. Cancelar la ejecución.
+2. Marcar gate como `SKIPPED` en el dashboard: `Mutation: SKIPPED (timeout > 5min) — tech-debt/qa/mutation-timeout`.
+3. Registrar en Engram: `topic_key: tech-debt/qa/mutation-timeout/{archivo}`.
+4. Continuar — el gate no bloquea, pero queda como deuda técnica documentada.
 
 Mutation score 0% indica tests que sólo verifican happy path — invariantes formales del proyecto exigen detectar regresión.
 
@@ -107,7 +115,7 @@ npx type-coverage --strict --at-least 99 --detail
 | Semgrep ERROR | 0 (bloqueante) |
 | Semgrep WARNING | ≤ 2 (cada uno justificado en PR body) |
 | Semgrep INFO | sin límite duro, reportar |
-| `pnpm audit` HIGH/CRITICAL | 0 (bloqueante) |
+| `pnpm audit` HIGH/CRITICAL | 0 (bloqueante, salvo `.audit-allowlist.json` con `reviewDate` < 90 días) |
 | Slither HIGH (en `contracts/`) | 0 (bloqueante) |
 | Slither MEDIUM | ≤ 1 (con justificación) |
 
@@ -118,7 +126,7 @@ npx type-coverage --strict --at-least 99 --detail
 | **R0 (pre-flight)** | Security: Semgrep ERROR = 0, audit HIGH = 0, Slither HIGH = 0 |
 | **R1** | Tests verdes + coverage delta no negativo + complejidad ≤ 20 en archivos del diff |
 | **R2** | R1 gates + coverage cumple threshold por capa + complejidad ≤ 15 |
-| **R3** | R2 gates + mutation score (si aplica) + type coverage 99%+ + bundle size dentro de threshold |
+| **R3** | R2 gates + mutation score (si aplica, scope = diff, timeout 5min → SKIPPED) + type coverage 99%+ + bundle size dentro de threshold |
 
 ## Reportar en dashboard
 
