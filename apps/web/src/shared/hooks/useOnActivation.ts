@@ -35,7 +35,10 @@ export function useOnActivation(callback: () => undefined | (() => void)) {
   savedCallback.current = callback;
 
   useEffect(() => {
-    if (document.prerendering) {
+    // document.prerendering was removed from TS 6.0 DOM lib.
+    // Use bracket access to avoid type error while keeping the runtime check.
+    const isPrerendered = (document as { prerendering?: boolean }).prerendering;
+    if (isPrerendered) {
       // Defer until the user actually navigates to this page
       const onActivate = () => savedCallback.current();
       document.addEventListener('prerenderingchange', onActivate, { once: true });
