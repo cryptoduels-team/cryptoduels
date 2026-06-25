@@ -22,7 +22,7 @@
  * @returns A TrustedTypePolicy with a createHTML method, or null if
  *   Trusted Types are not supported by the browser.
  */
-export function createDompurifyPolicy(): TrustedTypePolicy | null {
+export function createDompurifyPolicy(): Pick<TrustedTypePolicy, 'name' | 'createHTML'> | null {
   if (typeof window === 'undefined') return null;
   if (!window.trustedTypes?.createPolicy) return null;
 
@@ -30,17 +30,17 @@ export function createDompurifyPolicy(): TrustedTypePolicy | null {
     createHTML: (input: string) => {
       // Lazy-load DOMPurify only on first invocation (code-split).
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const purify = require('dompurify') as typeof import('dompurify');
+      const { default: purify } = require('dompurify') as typeof import('dompurify');
       return purify.sanitize(input);
     },
   });
 }
 
 // Singleton — register once at module level so the CSP allow-list trusts it.
-let policy: TrustedTypePolicy | null = null;
+let policy: Pick<TrustedTypePolicy, 'name' | 'createHTML'> | null = null;
 
 /** Lazily-initialized singleton accessor for the DOMPurify policy. */
-export function getDompurifyPolicy(): TrustedTypePolicy | null {
+export function getDompurifyPolicy(): Pick<TrustedTypePolicy, 'name' | 'createHTML'> | null {
   if (policy === undefined) {
     policy = createDompurifyPolicy();
   }
