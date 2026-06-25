@@ -62,7 +62,43 @@ mem_save(
 3. **Cada rollback se commitea independientemente** — no fusionar revert con nuevo fix en el mismo commit.
 4. **Documentar en Engram** el rollback con `topic_key: review/{branch}/{SHA}/rollback`.
 5. **Re-ejecución obligatoria** — tras rollback, la ronda se reinicia desde su Paso .1 (no se puede saltar).
-6. **Límite de rollbacks por ronda**: 2. Si una ronda requiere ≥3 rollbacks, parar el pipeline y escalar al usuario — síntoma de que el cambio no está listo para review.
+6. **Límite de rollbacks por ronda**: 2. Si una ronda requiere ≥3 rollbacks, activar **Escape Route** (ver abajo).
+
+## Escape Route — Lienzo Limpio tras Límite de Rollbacks
+
+Cuando se alcanza el límite de 2 rollbacks en una ronda y se necesita un tercero, el pipeline NO deja el repo en estado híbrido. Ejecuta automáticamente:
+
+```bash
+# 1. Volver al estado exacto anterior al review — lienzo limpio
+git reset --hard {BASELINE_SHA}
+
+# 2. Limpiar archivos no commiteados (sólo los del diff, no todo el repo)
+git clean -fd -- $(git diff --name-only {BASELINE_SHA}..HEAD)
+```
+
+Tras el reset, el agente:
+
+1. **Guarda análisis en Engram** — por qué el PR fue irrecuperable:
+   ```
+   mem_save(
+     title: "Rollback limit reached — {branch} — {sha7}",
+     type: "decision",
+     topic_key: "review/{branch}/{sha7}/rollback-limit",
+     content: |
+       Round: R{N}
+       BASELINE_SHA: {sha}
+       Rollback count: {N}
+       Rollbacks attempted:
+         1. {razón rollback 1}
+         2. {razón rollback 2}
+       Root cause analysis: {por qué el PR no pudo ser estabilizado — patrón recurrente, dependencia circular de fixes, etc.}
+       Recommended action: {qué debe hacer el director antes de re-abrir review — refactor previo, dividir PR, etc.}
+   )
+   ```
+2. **Reporta al usuario** con el análisis y recomendaciones.
+3. **PARAR** — no reintentar. El director necesita un lienzo limpio para re-pensar la estrategia, no un campo de batalla de commits revertidos.
+
+**Por qué `reset --hard` aquí y no `revert`**: la regla "NUNCA reset --hard" aplica a commits ya pusheados o de ronda anterior. El escape route se ejecuta sobre commits LOCALES del review en curso (no pusheados), volviendo al BASELINE_SHA capturado en R0. Es seguro porque preserva el estado pre-review exacto.
 
 ## Audit trail
 

@@ -76,9 +76,30 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
    - `mem_context(project: "cryptoduels")` — sesiones recientes.
    - `mem_search("review/{branch}/{HEAD-SHA-7}/state")` — review previo de **este HEAD exacto**.
    - `mem_search("sdd/{change-name}")` — artifacts SDD para cross-ref.
+   - **Stale check**: tras recuperar memorias, verificar que las rutas de archivo referenciadas existen en el codebase (`Test-Path` o `git ls-files`). Si una memoria referencia archivos que ya no existen → descartarla e imprimir `[ENGRAM] Stale memory discarded: {topic_key}`. Las memorias vectoriales pueden devolver contexto obsoleto; no actuar sobre él.
 4. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
 5. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
 6. **SDD cross-ref**: si existen specs/design/tasks en Engram, comparar contra implementación. Discrepancias → MEDIUM o HIGH según severidad.
+
+## Clasificación de Complejidad
+
+Antes de iniciar rondas, clasificar el diff mecánicamente. Esto determina qué rondas ejecutar y si cross-model adversarial aplica.
+
+| Clasificación | Criterio mecánico | Rondas mínimas | Cross-model |
+|---|---|---|---|
+| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | No (salvo `--adversarial`) |
+| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | Sí (si toca paths críticos) |
+
+**Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
+
+```bash
+FILES_CHANGED=$(git diff main...HEAD --name-only | wc -l)
+CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/worker/|auth/|wallet/|operator' | wc -l)
+# MODERATE si FILES_CHANGED <= 3 AND CRITICAL_PATHS == 0
+# SUBSTANTIAL en caso contrario
+```
+
+**Reclasificación**: si durante R1 se detecta que el scope real es mayor del estimado (más archivos tocados por fixes, dependencias no previstas) → reclasificar a SUBSTANTIAL y ejecutar rondas faltantes (R0 si no se ejecutó, R2, cross-model).
 
 ## Tablas de soporte (referencias)
 
@@ -113,11 +134,19 @@ R0 (Pre-flight)  →  R1 (Discovery)  →  R2 (Hardening)  →  R3 (Polish)
 2. **STABLE**: la ronda aplicó **0 fixes** Y `code-review` devolvió **0 findings nuevos ≥ MEDIUM**. (Persistir el conteo de findings por ronda en Engram `review/{branch}/{sha7}/Rn/finding-count` y comparar los dos últimos. NO usar "diff incremental vacío" como criterio — el diff crece con cada commit de ronda y nunca queda vacío.)
 3. **TOPE DURO**: 5 rondas. Si llega aquí → BLOQUEO + escalación al usuario (síntoma de PR no listo).
 
-### Min rondas obligatorias
+### Min rondas obligatorias (según complejidad)
 
+**SUBSTANTIAL** (default si no se clasifica explícitamente):
 - R0 + R1 + R3 son **siempre** ejecutadas (R3 contiene senior gate).
 - R2 se ejecuta si R1 dejó algún hallazgo MEDIUM o si Semgrep flagueó algo en R0.
 - R4/R5 sólo si exit_condition no se cumple.
+
+**MODERATE** (≤3 archivos, sin paths críticos):
+- R1 + R3 son **siempre** ejecutadas.
+- R0 sólo si el diff toca `contracts/` o `apps/worker/`.
+- R2 sólo si R1 dejó hallazgos MEDIUM o HIGH.
+- Cross-model adversarial: NO (salvo flag `--adversarial`).
+- **Escalada automática**: si R1 descubre que el scope es mayor → reclasificar a SUBSTANTIAL y ejecutar rondas faltantes.
 
 ---
 
@@ -155,7 +184,14 @@ semgrep scan --pro --config p/security-audit --config p/owasp-top-ten \
 pnpm audit --audit-level=high   # exit code != 0  <=>  hay vulnerabilidades HIGH/CRITICAL
 ```
 
-**Gate mecánico**: usa el **exit code**, NO parsees el JSON (su esquema cambia entre versiones de pnpm/npm). Si `pnpm audit --audit-level=high` sale con código ≠ 0 → hay vulns HIGH/CRITICAL → **BLOQUEO + ASK** al usuario antes de continuar.
+**Gate mecánico**: usa el **exit code**, NO parsees el JSON (su esquema cambia entre versiones de pnpm/npm). Si `pnpm audit --audit-level=high` sale con código ≠ 0:
+
+1. Extraer los CVE IDs del output de `pnpm audit --json` (sólo los IDs, no el esquema completo).
+2. Comprobar contra `.audit-allowlist.json` en la raíz del repo (formato: `{ "CVE-2024-XXXX": { "reason": "transitive via vite, no patch upstream", "reviewDate": "2026-06-25" }, "CVE-2025-YYYY": { "reason": "...", "reviewDate": "..." } }`).
+3. Si TODOS los CVEs están en la allowlist Y sus `reviewDate` tienen < 90 días → imprimir `[R0] Known transitive vulnerability ignored: CVE-XXXX — {reason}` por cada uno y **continuar**.
+4. Si hay CVEs NO listados O con `reviewDate` > 90 días → **BLOQUEO + ASK** al usuario antes de continuar.
+
+La allowlist NO es permanente: cada entrada debe incluir `reviewDate`. Si han pasado > 90 días sin revisión, tratar como no listada y bloquear.
 
 ### Paso 0.3: Slither (sólo si diff toca `contracts/`)
 
@@ -341,7 +377,7 @@ Criterios: 2+ archivos, anti-patrón confirmado, no mencionado en skill relevant
 
 ### Paso 3.5: Quality gates R3
 
-R2 gates + mutation score (si aplica) + type coverage 99%+ + bundle size dentro de threshold.
+R2 gates + mutation score (si aplica, scope = diff-only SUTs, timeout 5min → SKIPPED con tech-debt) + type coverage 99%+ + bundle size dentro de threshold.
 
 ### Paso 3.6: Commit + Engram
 
@@ -368,9 +404,10 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R3`.
 ### Proceso
 
 1. Lanzar una pasada adversarial: si el host expone sub-agentes, usar uno con **modelo distinto**; si no, una pasada INLINE. Inline-first — el host mínimo cubre el 100%.
-2. La pasada (sub-agente o inline) recibe SOLO el diff en crudo — NO los findings de R1-R3. Iníciala con este prompt-template fijo para romper el sesgo aunque el contexto los tenga: *"Actúa como revisor adversarial. NO tienes acceso a hallazgos anteriores. Tu única tarea es REFUTAR el diff adjunto buscando fallos de seguridad, lógica y fund-loss. Devuelve una lista de objetos `{finding, tier, evidence_line}`."*
-3. Foco: seguridad, lógica, edge cases, fund loss potential.
-4. Cada finding con un **tier de evidencia** (no un % arbitrario, que un modelo débil inventa): **TIER-A** = evidencia de código directa con línea citada · **TIER-B** = patrón reconocido sin PoC · **TIER-C** = sospecha sin evidencia.
+2. **Extraer firmas de dependencias externas**: antes de lanzar la pasada, extraer las firmas TypeScript (type signatures / interfaces) de las funciones, tipos y APIs externas referenciadas en el diff — pero SIN su implementación. Esto ancla al modelo adversarial a la realidad del codebase sin revelarle la lógica interna ni los findings previos. Patrón SRE: el revisor sabe qué hace `matchmakingQueue.add(player)` por su firma `(player: Player): Promise<void>`, pero no cómo lo hace.
+3. La pasada (sub-agente o inline) recibe el diff en crudo + las firmas extraídas — NO los findings de R1-R3. Iníciala con este prompt-template fijo para romper el sesgo aunque el contexto los tenga: *"Actúa como revisor adversarial. NO tienes acceso a hallazgos anteriores. Aquí tienes el diff y las firmas TypeScript de las funciones/tipos externos referenciados en él. Tu única tarea es REFUTAR el diff buscando fallos de seguridad, lógica y fund-loss, anclándote a las firmas para no alucinar comportamiento. Devuelve una lista de objetos `{finding, tier, evidence_line}`."*
+4. Foco: seguridad, lógica, edge cases, fund loss potential.
+5. Cada finding con un **tier de evidencia** (no un % arbitrario, que un modelo débil inventa): **TIER-A** = evidencia de código directa con línea citada · **TIER-B** = patrón reconocido sin PoC · **TIER-C** = sospecha sin evidencia.
 
 ### Reconciliación
 
@@ -412,12 +449,16 @@ Persistir en `review/{branch}/{HEAD-SHA-7}/state` con dashboard, métricas, narr
 
 Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope drift, security grade, métricas. Guardar en `sprint/{branch}/{HEAD-SHA-7}`.
 
-### F.1-F.4: Decisión de ship
+### F.1-F.4: Decisión de ship con Soft Gate
 
 | Situación | Acción |
 |---|---|
-| 0 CRITICAL + 0 HIGH sin resolver | Ofrecer `/ship` al usuario |
+| 0 CRITICAL + 0 HIGH sin resolver | Mostrar dashboard final + `git diff --stat` → **Soft Gate**: `Automated review CLEARED. ¿Proceder con Ship? (y/n)` |
 | 1+ CRITICAL/HIGH sin resolver | BLOQUEO — listar issues pendientes |
+
+**Soft Gate**: por defecto, el humano debe confirmar antes del ship. Ningún agente hace merge automático a main/producción sin validación humana final — un LLM puede haber alucinado un test que pasa pero valida un comportamiento incorrecto.
+
+Flag `--auto-ship`: omite el gate para CI/CD desatendido. Requiere registrar en Engram `review/{branch}/{sha7}/auto-ship` con justificación del contexto automatizado.
 
 Si el usuario acepta `/ship`, **invalidar la cache de review** si pasaron > 30 min desde el último gate (HEAD puede haber cambiado fuera del control del review).
 
@@ -430,6 +471,7 @@ Si el usuario acepta `/ship`, **invalidar la cache de review** si pasaron > 30 m
 - **Gate obligatorio**: tests + quality gates + Semgrep deben pasar antes de cada commit. Sin excepciones.
 - **Un commit por ronda**: audit trail.
 - **Root cause siempre**: si un fix es parche → rollback (`references/rollback-protocol.md`).
+- **Max 2 intentos de fix por finding**: si un fix falla 2 veces (tests no pasan tras aplicar), revertir al último estado GREEN (`git checkout -- .` del último commit de ronda) y reportar `Fix no seguro tras 2 intentos — revertido al estado GREEN`. No loop infinito. El finding se reclasifica como ASK-HIGH con el contexto de los 2 intentos fallidos para que el director decida.
 - **Modo autónomo por defecto**: el review aplica fixes con audit trail en Engram + dashboard final. Sólo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` activa el modo legacy con bloqueo en cada categoría.
 - **Topic key con SHA**: `review/{branch}/{sha7}/...` siempre — el reuse de branch no debe colisionar.
 - **Cross-model OBLIGATORIO** en `contracts/`, `auth/`, `wallet/`, `operator`.

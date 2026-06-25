@@ -1,0 +1,10 @@
+{
+  "description": "Vulnerabilidades conocidas aceptadas temporalmente. Cada entrada expira a los 90 días de reviewDate.",
+  "_example": {
+    "CVE-2026-XXXXX": {
+      "reason": "transitive via vite@6, no patch upstream — tracked in GH-XXXX",
+      "reviewDate": "2026-06-25"
+    }
+  },
+  "entries": {}
+}
