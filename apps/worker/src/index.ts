@@ -36,8 +36,10 @@ import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { cancelAllOffers } from './matchmaking/bot-consent.js';
 import { MatchmakingQueue } from './matchmaking/queue.js';
+import { MatchmakingPauseController } from './matchmaking/pause-controller.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
 import { CompensationMonitor } from './monitoring/compensation-monitor.js';
+import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
@@ -76,7 +78,10 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // --- Step 3b: Connect Redis (optional) ---
+  // --- Step 3b: Create the matchmaking pause controller ---
+  const pauseController = new MatchmakingPauseController();
+
+  // --- Step 3c: Connect Redis (optional) ---
   const redisEnabled = config.redisUrl.length > 0;
   const redis = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
   if (redis) {
@@ -201,6 +206,8 @@ async function main(): Promise<void> {
     getQueueDepth: () => matchmaking.getTotalWaiting(),
     getActiveDuels: () => duelState.getActiveDuels().length,
     checkRedis: redisEnabled ? redisHealthCheck : undefined,
+    isMatchmakingPaused: () => pauseController.isPaused(),
+    getPauseReason: () => pauseController.getReason(),
   });
   await healthServer.listen(config.port);
 
@@ -223,6 +230,7 @@ async function main(): Promise<void> {
     chessManager,
     chessBot,
     pongManager: pong.manager,
+    pauseController,
   });
 
   // Start pong tick loop now that the manager is reachable from the WS deps.
@@ -277,6 +285,20 @@ async function main(): Promise<void> {
   const duelReaper = new DuelReaper(duelState, duelCreator, matchmaking, sessions, clients.publicClient, config);
   duelReaper.start();
 
+  // --- Step 6d: Start Operator Balance Monitor ---
+  const balanceMonitor = new OperatorBalanceMonitor(
+    clients.publicClient,
+    clients.operatorAccount.address,
+    (newTier, prevTier) => {
+      if (newTier === 'EMERGENCY') {
+        pauseController.pause('OPERATOR_BALANCE_EMERGENCY');
+      } else if (prevTier === 'EMERGENCY') {
+        pauseController.resume('OPERATOR_BALANCE_EMERGENCY');
+      }
+    },
+  );
+  balanceMonitor.start();
+
   // --- Step 7: Set health state → ready ---
   healthServer.setState('ready');
 
@@ -327,6 +349,10 @@ async function main(): Promise<void> {
 
     // 2b. Stop Duel Reaper
     duelReaper.stop();
+
+    // 2c. Stop Balance Monitor
+    balanceMonitor.stop();
+    pauseController.resume('OPERATOR_BALANCE_EMERGENCY'); // clear pause on shutdown
 
     // 2c'. Shutdown pong infrastructure (unsubscribe → drain → stop tick → clear state)
     await shutdownPongBootstrap(pong);

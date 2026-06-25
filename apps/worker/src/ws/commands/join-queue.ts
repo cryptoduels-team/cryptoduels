@@ -77,6 +77,18 @@ async function doJoinQueue(
 ): Promise<void> {
   if (!ws.address) return;
 
+  // @security Matchmaking pause gate — if the operator wallet is in EMERGENCY
+  // (below 0.1 RON), reject new queue joins. Players already in queue are not
+  // affected. LEAVE_QUEUE is always allowed regardless of pause state.
+  if (deps.pauseController?.isPaused()) {
+    sendError(ws, 'INTERNAL_ERROR');
+    logger.warn('queue:join_rejected_paused', {
+      address: ws.address,
+      reason: deps.pauseController.getReason(),
+    });
+    return;
+  }
+
   // @security S7 — Vault balance gate (escrow read).
   //   Reads `vault.balances(player)` and rejects with INSUFFICIENT_BALANCE
   //   when below `tier.entryAmount`. Address taken from authenticated `ws`

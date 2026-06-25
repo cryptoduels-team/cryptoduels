@@ -25,6 +25,10 @@ export interface HealthDeps {
   getActiveDuels: () => number | Promise<number>;
   /** Optional Redis health check. Returns true if Redis responds to PING. */
   checkRedis?: () => Promise<boolean>;
+  /** Optional matchmaking pause check. Returns true if matchmaking is paused. */
+  isMatchmakingPaused?: () => boolean;
+  /** Optional reason when matchmaking is paused. */
+  getPauseReason?: () => string | null;
 }
 
 export class HealthServer {
@@ -138,18 +142,24 @@ export class HealthServer {
       }
     }
 
-    const ready = rpcOk && (redisOk === null || redisOk);
+    // Check matchmaking pause status (optional — only when a pause controller is wired)
+    const matchmakingPaused = this.deps.isMatchmakingPaused?.() ?? false;
+    const pauseReason = this.deps.getPauseReason?.() ?? null;
+
+    const ready = rpcOk && (redisOk === null || redisOk) && !matchmakingPaused;
     const statusCode = ready ? 200 : 503;
     const status = ready ? 'ready' : 'degraded';
 
     const checks: Record<string, boolean> = { rpc: rpcOk };
     if (redisOk !== null) checks.redis = redisOk;
+    if (matchmakingPaused) checks.matchmakingPaused = true;
 
     res.writeHead(statusCode, { 'Content-Type': 'application/json' });
     res.end(
       JSON.stringify({
         status,
         checks,
+        pauseReason: pauseReason ?? undefined,
         stats: {
           online: await this.deps.getOnlineCount(),
           queued: await this.deps.getQueueDepth(),
