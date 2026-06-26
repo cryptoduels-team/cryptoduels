@@ -1,9 +1,9 @@
 'use client';
 
 import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { SiweMessage } from 'siwe';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
+import { createSiweMessage } from 'viem/siwe';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { backoffDelay } from '@/ws/lib/ws-backoff';
 import { wsLog } from '@/ws/lib/ws-log';
@@ -85,9 +85,16 @@ export function useWebSocket({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueRef = useRef<WsMessageQueue>(EMPTY_QUEUE);
   const mountedRef = useRef(false);
+  // Batch 2.2: AbortController bridge — one per connection, cancelled on close/unmount
+  const abortRef = useRef<AbortController | null>(null);
+  // Batch 2.5: Circuit breaker state — CLOSED (normal) | OPEN (failing) | HALF-OPEN (testing)
+  const circuitRef = useRef<'closed' | 'open' | 'half-open'>('closed');
+  const circuitOpenAtRef = useRef(0);
 
-  /** Max consecutive auth failures before giving up (wallet likely broken) */
+  /** Max consecutive auth failures before opening circuit breaker */
   const MAX_AUTH_FAILURES = 3;
+  /** How long the circuit stays open before trying half-open (30s) */
+  const CIRCUIT_OPEN_MS = 30_000;
 
   // Stable send — queues if not connected, respects backpressure.
   // Pure queue logic lives in `ws-message-queue.ts`; the side effect
@@ -152,6 +159,13 @@ export function useWebSocket({
     }
   }, []);
 
+  // Batch 2.1: useEffectEvent — stable onMessage reference that always calls
+  // the latest prop without being in connect's dep array. Prevents unnecessary
+  // connect recreation (and potential reconnect triggers) when parent re-renders.
+  const onMessageEvent = useEffectEvent((msg: ServerMessage) => {
+    onMessage?.(msg);
+  });
+
   // connectRef avoids stale closure in onclose's setTimeout
   const connectRef = useRef<() => void>(() => {});
 
@@ -160,11 +174,19 @@ export function useWebSocket({
     if (!isBrowser || !isConnected || !address || !connectorClient || !mountedRef.current) return;
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
+    // Batch 2.2: Abort previous connection's controller before opening new one
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setState(attemptsRef.current === 0 ? 'connecting' : 'reconnecting');
     const ws = new WebSocket(url);
     wsRef.current = ws;
 
     ws.onmessage = async (event: MessageEvent<string>) => {
+      // Batch 2.2: Abort guard — discard messages from a stale (aborted) connection
+      if (controller.signal.aborted) return;
+
       let parsed: unknown;
       try {
         parsed = JSON.parse(event.data);
@@ -199,7 +221,7 @@ export function useWebSocket({
         const nonce = String(nonceValue);
         try {
           const expirationTime = new Date(Date.now() + 5 * 60 * 1000); // 5 min
-          const siwe = new SiweMessage({
+          const messageStr = createSiweMessage({
             domain: window.location.host,
             address,
             chainId: CHAIN_ID,
@@ -207,9 +229,8 @@ export function useWebSocket({
             version: '1',
             statement: 'Sign in to CryptoDuels',
             nonce,
-            expirationTime: expirationTime.toISOString(),
+            expirationTime,
           });
-          const messageStr = siwe.prepareMessage();
           const signature = await signMessageAsync({ message: messageStr });
           ws.send(
             JSON.stringify({
@@ -222,7 +243,12 @@ export function useWebSocket({
             error: err instanceof Error ? err.message : String(err),
             attempt: authFailuresRef.current + 1,
           });
-          authFailuresRef.current += 1;
+          // R1-H3: Distinguish user rejection (transient) from infra failure
+          // User dismissing wallet popup should NOT count toward circuit breaker
+          const isUserRejected = err instanceof Error && /reject/i.test(err.message);
+          if (!isUserRejected) {
+            authFailuresRef.current += 1;
+          }
           ws.close(4001, 'auth_failed');
         }
         return;
@@ -236,9 +262,10 @@ export function useWebSocket({
       if (serverMsg.type === 'auth:success') {
         attemptsRef.current = 0;
         authFailuresRef.current = 0;
+        circuitRef.current = 'closed';
         setState('connected');
         flushQueue(ws);
-        onMessage?.(serverMsg);
+        onMessageEvent(serverMsg);
         return;
       }
 
@@ -256,11 +283,13 @@ export function useWebSocket({
       // DeliveryManager retry). The previous unconditional on-receipt auto-ack
       // neutralised the retry for deferred messages (a too-early game_start was
       // acked then dropped → lost → frozen game). See ws/state/ack-disposition.ts.
-      onMessage?.(serverMsg);
+      onMessageEvent(serverMsg);
     };
 
     ws.onclose = (event: CloseEvent) => {
-      if (!mountedRef.current) return;
+      // R1-C2: Guard — discard close events from stale (aborted) connections
+      // to prevent old onclose from triggering reconnect after a new connection is established.
+      if (controller.signal.aborted || !mountedRef.current) return;
 
       // Do not reconnect on session-replaced, rate-limited, or policy violations
       const noRetryCodes = new Set([4002, 4003, 4008]);
@@ -269,10 +298,28 @@ export function useWebSocket({
         return;
       }
 
-      // Auth failures (4001): retry up to MAX_AUTH_FAILURES, then stop
+      // R1-C1 + Batch 2.5: Circuit breaker — CLOSED → OPEN → HALF-OPEN
       if (event.code === 4001) {
+        if (circuitRef.current === 'open') {
+          // R1-C1: Check if enough time has passed to try half-open
+          const elapsed = Date.now() - circuitOpenAtRef.current;
+          if (elapsed >= CIRCUIT_OPEN_MS) {
+            circuitRef.current = 'half-open';
+            wsLog('ws:circuit_half_open', { elapsed });
+            // Fall through to reconnect — single probe attempt
+          } else {
+            wsLog('ws:circuit_open', { failures: authFailuresRef.current, remainingMs: CIRCUIT_OPEN_MS - elapsed });
+            setState('disconnected');
+            return;
+          }
+        }
+
+        authFailuresRef.current += 1;
         if (authFailuresRef.current >= MAX_AUTH_FAILURES) {
-          wsLog('ws:auth_exhausted', { failures: authFailuresRef.current });
+          // Open circuit breaker — stop trying for CIRCUIT_OPEN_MS
+          circuitRef.current = 'open';
+          circuitOpenAtRef.current = Date.now();
+          wsLog('ws:circuit_opened', { failures: authFailuresRef.current, openMs: CIRCUIT_OPEN_MS });
           setState('disconnected');
           return;
         }
@@ -315,7 +362,6 @@ export function useWebSocket({
     address,
     connectorClient,
     signMessageAsync,
-    onMessage,
     flushQueue,
     maxAttempts,
   ]);
@@ -378,6 +424,29 @@ export function useWebSocket({
     }, WS_KEEPALIVE_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [state, send]);
+
+  // Batch 2.4: Page Visibility API — when tab becomes visible and we're in
+  // reconnecting state with a pending timer, cancel the timer and reconnect
+  // immediately. Prevents stale backoff delays when user returns to tab.
+  useEffect(() => {
+    if (!isBrowser) return;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && state === 'reconnecting' && timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+        connectRef.current();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [state]);
+
+  // Batch 2.2: Abort cleanup on unmount
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const disconnect = () => {
     if (timerRef.current) clearTimeout(timerRef.current);

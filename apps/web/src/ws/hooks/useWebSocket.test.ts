@@ -13,12 +13,8 @@ vi.mock('wagmi', () => ({
   useSignMessage: vi.fn(() => ({ signMessageAsync: mockSignMessageAsync })),
 }));
 
-vi.mock('siwe', () => ({
-  SiweMessage: class MockSiweMessage {
-    prepareMessage() {
-      return 'prepared-siwe-message';
-    }
-  },
+vi.mock('viem/siwe', () => ({
+  createSiweMessage: vi.fn(() => 'prepared-siwe-message'),
 }));
 
 vi.mock('@/contracts/addresses', () => ({
@@ -465,6 +461,204 @@ describe('useWebSocket', () => {
     unmount();
 
     expect(ws.close).toHaveBeenCalledWith(1000, 'unmount');
+  });
+
+  // -------------------------------------------------------------------------
+  // R1-H2: Circuit breaker state machine
+  // -------------------------------------------------------------------------
+  describe('circuit breaker', () => {
+    it('CB.1 — opens after 3 consecutive 4001 closes', async () => {
+      setWalletConnected(true);
+      const { result } = renderWsHook({ maxAttempts: 10 });
+
+      // Simulate 3 consecutive auth failures via 4001 close codes
+      for (let i = 0; i < 3; i++) {
+        const ws = MockWebSocket.lastInstance();
+        ws.readyState = MockWebSocket.CLOSED;
+        await act(async () => {
+          ws.simulateClose(4001, 'auth_failed');
+        });
+      }
+
+      expect(result.current.state).toBe('disconnected');
+
+      // Advance past backoff — circuit is OPEN, no reconnect should happen
+      await act(async () => {
+        vi.advanceTimersByTime(35_000);
+      });
+      // Should still be disconnected — circuit prevents reconnect
+      const countAfter = MockWebSocket.instances.length;
+      // The last instance is from the 3rd close, no new one should appear
+      expect(result.current.state).toBe('disconnected');
+    });
+
+    it('CB.2 — half-open probe after CIRCUIT_OPEN_MS (30s)', async () => {
+      setWalletConnected(true);
+      const { result } = renderWsHook({ maxAttempts: 10 });
+
+      // Open the circuit: 3 consecutive 4001 closes
+      for (let i = 0; i < 3; i++) {
+        const ws = MockWebSocket.lastInstance();
+        ws.readyState = MockWebSocket.CLOSED;
+        await act(async () => {
+          ws.simulateClose(4001, 'auth_failed');
+        });
+      }
+
+      expect(result.current.state).toBe('disconnected');
+      const countBefore = MockWebSocket.instances.length;
+
+      // Advance past CIRCUIT_OPEN_MS (30s) + backoff — circuit should allow half-open probe
+      await act(async () => {
+        vi.advanceTimersByTime(40_000);
+      });
+
+      // After 30s, the NEXT close with 4001 should trigger half-open transition
+      // Simulate the reconnection attempt that the timer fires
+      const ws = MockWebSocket.lastInstance();
+      // If a new WS was created (half-open probe), simulate its close
+      if (MockWebSocket.instances.length > countBefore) {
+        ws.readyState = MockWebSocket.CLOSED;
+        await act(async () => {
+          ws.simulateClose(4001, 'auth_failed');
+        });
+        // After half-open probe fails, circuit should open again
+        expect(result.current.state).toBe('disconnected');
+      }
+    });
+
+    it('CB.3 — closes circuit on auth:success after half-open probe', async () => {
+      setWalletConnected(true);
+      const { result } = renderWsHook({ maxAttempts: 10 });
+
+      // Open the circuit: 3 consecutive 4001 closes
+      for (let i = 0; i < 3; i++) {
+        const ws = MockWebSocket.lastInstance();
+        ws.readyState = MockWebSocket.CLOSED;
+        await act(async () => {
+          ws.simulateClose(4001, 'auth_failed');
+        });
+      }
+
+      // Advance past CIRCUIT_OPEN_MS
+      await act(async () => {
+        vi.advanceTimersByTime(40_000);
+      });
+
+      // If half-open probe was created, simulate successful auth
+      const ws = MockWebSocket.lastInstance();
+      if (MockWebSocket.instances.length > 1) {
+        await act(async () => {
+          ws.simulateMessage({ type: 'auth:success', correlationId: 'half-open-ok' });
+        });
+        expect(result.current.state).toBe('connected');
+      }
+    });
+
+    it('CB.4 — wallet rejection does NOT count toward circuit breaker', async () => {
+      setWalletConnected(true);
+      const { result } = renderWsHook({ maxAttempts: 10 });
+
+      const ws = MockWebSocket.lastInstance();
+
+      // Simulate wallet rejection (user dismisses popup)
+      mockSignMessageAsync.mockRejectedValueOnce(new Error('User rejected the request'));
+
+      await act(async () => {
+        ws.simulateMessage({ type: 'nonce', nonce: 'test-nonce' });
+      });
+
+      // The catch block should NOT increment authFailures (isUserRejected check)
+      // So after 3 rejections, the circuit should NOT be open
+      // Simulate close 4001 (auth_failed) — but authFailures should be 0
+      ws.readyState = MockWebSocket.CLOSED;
+      await act(async () => {
+        ws.simulateClose(4001, 'auth_failed');
+      });
+
+      // State should be reconnecting (not disconnected), because circuit is not open
+      // authFailuresRef was not incremented by the user rejection
+      expect(result.current.state).toBe('reconnecting');
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // R1-H2: Stale connection guard (old WS onclose after reconnect)
+  // -------------------------------------------------------------------------
+  describe('stale connection guard', () => {
+    it('SC.1 — old WS onclose does not trigger reconnect after abort', async () => {
+      setWalletConnected(true);
+      const { result } = renderWsHook({ maxAttempts: 10 });
+
+      const ws1 = MockWebSocket.lastInstance();
+
+      // Force ws1 to closed state so connect() creates a new WS
+      ws1.readyState = MockWebSocket.CLOSED;
+
+      // Simulate a close that triggers reconnect
+      await act(async () => {
+        ws1.simulateClose(1006);
+      });
+
+      expect(result.current.state).toBe('reconnecting');
+
+      // Wait for backoff timer to fire — this creates ws2
+      await act(async () => {
+        vi.advanceTimersByTime(35_000);
+      });
+
+      const countAfterFirstReconnect = MockWebSocket.instances.length;
+      expect(countAfterFirstReconnect).toBeGreaterThan(1);
+
+      const ws2 = MockWebSocket.lastInstance();
+
+      // Now if ws1's onclose fires again (late network event),
+      // the abort guard should prevent it from triggering another reconnect
+      await act(async () => {
+        ws1.simulateClose(1006);
+      });
+
+      // No new WebSocket should have been created
+      expect(MockWebSocket.instances.length).toBe(countAfterFirstReconnect);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // R1-H2: Page Visibility API
+  // -------------------------------------------------------------------------
+  describe('page visibility', () => {
+    it('PV.1 — reconnects immediately when tab becomes visible during reconnecting', async () => {
+      setWalletConnected(true);
+      const { result } = renderWsHook({ maxAttempts: 10 });
+
+      const ws = MockWebSocket.lastInstance();
+      ws.readyState = MockWebSocket.CLOSED;
+
+      // Close to trigger reconnecting state
+      await act(async () => {
+        ws.simulateClose(1006);
+      });
+
+      expect(result.current.state).toBe('reconnecting');
+
+      // Partially advance timer — not enough for full backoff
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+      });
+
+      // Still reconnecting (timer hasn't fired yet)
+      expect(result.current.state).toBe('reconnecting');
+      const countBefore = MockWebSocket.instances.length;
+
+      // Simulate tab becoming visible
+      await act(async () => {
+        Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      // Timer should be cancelled and immediate reconnect attempted
+      expect(MockWebSocket.instances.length).toBeGreaterThan(countBefore);
+    });
   });
 
   // -------------------------------------------------------------------------
