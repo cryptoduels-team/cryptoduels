@@ -10,7 +10,7 @@
  * SiweVerifier.verify()". That is THIS file.
  *
  * The test uses:
- *   - real `siwe` package (no mock) — same SiweMessage + .verify() as production
+ *   - real `viem/siwe` `createSiweMessage` (no mock) — same message format as production
  *   - real `viem/accounts` + `privateKeyToAccount` + `account.signMessage`
  *     — same EIP-191 prefix that the wallet bridge applies in integration
  *   - real `OriginValidator.fromEnv` — same parser the worker uses at startup
@@ -25,9 +25,9 @@
  *      hasExpiration) is identified deterministically via verbose log payload.
  */
 
-import { SiweMessage } from 'siwe';
 import { type Hex, stringToHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { createSiweMessage } from 'viem/siwe';
 import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
 import { NonceManager } from './nonce.js';
@@ -45,6 +45,12 @@ const HARDHAT_ADDR_1 = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8' as const;
 
 // Build a Config object exactly like the worker would load in integration mode
 // (mirrors .env.integration values written by prepare-stack.ts).
+//
+// Only the 5 fields consumed by SiweVerifier are provided. The `as unknown as Config`
+// cast is required because Config is a concrete `typeof config` (frozen object) with
+// 40+ fields — the test intentionally avoids loading the full config to stay isolated.
+// If SiweVerifier adds new config dependencies, this cast will cause a type error
+// at the next `Config` interface change, not silently pass with undefined.
 function buildIntegrationConfig(): Config {
   return {
     siweDomains: OriginValidator.fromEnv('localhost:3000'),
@@ -65,7 +71,7 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
     const nonceManager = new NonceManager();
     const expectedNonce = nonceManager.generate();
 
-    const siwe = new SiweMessage({
+    const messageStr = createSiweMessage({
       domain: 'localhost:3000',
       address: account.address,
       chainId: 31337,
@@ -73,10 +79,9 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
       version: '1',
       statement: 'Sign in to CryptoDuels',
       nonce: expectedNonce,
-      expirationTime: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      expirationTime: new Date(Date.now() + 5 * 60 * 1000),
     });
 
-    const messageStr = siwe.prepareMessage();
     const signature = await account.signMessage({ message: messageStr });
 
     const cfg = buildIntegrationConfig();
@@ -106,7 +111,7 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
     const nonceManager = new NonceManager();
     const expectedNonce = nonceManager.generate();
 
-    const siwe = new SiweMessage({
+    const messageStr = createSiweMessage({
       domain: 'localhost:3000',
       address: claimedAddress, // <-- HARDHAT_ADDR_1
       chainId: 31337,
@@ -114,10 +119,9 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
       version: '1',
       statement: 'Sign in to CryptoDuels',
       nonce: expectedNonce,
-      expirationTime: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      expirationTime: new Date(Date.now() + 5 * 60 * 1000),
     });
 
-    const messageStr = siwe.prepareMessage();
     // Sign with HARDHAT_KEY_0 — recovered address will be HARDHAT_ADDR_0,
     // not HARDHAT_ADDR_1 → SIWE verify must reject.
     const signature = await signerAccount.signMessage({ message: messageStr });
@@ -156,7 +160,7 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
     const nonceManager = new NonceManager();
     const expectedNonce = nonceManager.generate();
 
-    const siwe = new SiweMessage({
+    const messageStr = createSiweMessage({
       domain: 'localhost:3000',
       address: account.address,
       chainId: 31337,
@@ -164,13 +168,12 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
       version: '1',
       statement: 'Sign in to CryptoDuels',
       nonce: expectedNonce,
-      expirationTime: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      expirationTime: new Date(Date.now() + 5 * 60 * 1000),
     });
-    const plaintext = siwe.prepareMessage();
 
     // Simulate the BUGGY bridge path: frontend hex-encodes the message,
     // bridge passes that hex as `message: string` to viem → double-encoding.
-    const hexEncodedFromFrontend = stringToHex(plaintext);
+    const hexEncodedFromFrontend = stringToHex(messageStr);
     const buggySignature = await account.signMessage({
       message: hexEncodedFromFrontend, // ← typeof string → re-encodes
     });
@@ -181,7 +184,7 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
     // The verify pipeline takes the SIWE plaintext from the worker side
     // (parsed from `auth:siwe` payload). The signature, however, was made
     // over the WRONG bytes. So the recovered signer won't match message.address.
-    const result = await verifier.verify(plaintext, buggySignature, expectedNonce);
+    const result = await verifier.verify(messageStr, buggySignature, expectedNonce);
 
     expect(result).toEqual({ success: false });
   });
@@ -191,7 +194,7 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
     const nonceManager = new NonceManager();
     const expectedNonce = nonceManager.generate();
 
-    const siwe = new SiweMessage({
+    const messageStr = createSiweMessage({
       domain: 'localhost:3000',
       address: account.address,
       chainId: 31337,
@@ -199,13 +202,12 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
       version: '1',
       statement: 'Sign in to CryptoDuels',
       nonce: expectedNonce,
-      expirationTime: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      expirationTime: new Date(Date.now() + 5 * 60 * 1000),
     });
-    const plaintext = siwe.prepareMessage();
 
     // Same hex-encoded payload the bridge receives from the frontend RPC call,
     // BUT now passing `{ raw }` so viem uses the bytes directly.
-    const hexEncodedFromFrontend = stringToHex(plaintext) as Hex;
+    const hexEncodedFromFrontend = stringToHex(messageStr) as Hex;
     const fixedSignature = await account.signMessage({
       message: { raw: hexEncodedFromFrontend }, // ← raw path, no re-encoding
     });
@@ -213,7 +215,7 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
     const cfg = buildIntegrationConfig();
     const verifier = new SiweVerifier(nonceManager, cfg);
 
-    const result = await verifier.verify(plaintext, fixedSignature, expectedNonce);
+    const result = await verifier.verify(messageStr, fixedSignature, expectedNonce);
 
     expect(result).toEqual({ success: true, address: account.address });
   });
