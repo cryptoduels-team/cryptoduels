@@ -2,7 +2,7 @@
 
 import { AnimatePresence, m } from 'motion/react';
 import { cn } from '@/shared/lib/cn';
-import { truncateAddress } from '@/shared/lib/format';
+import { PlayerName } from '@/shared/ui/PlayerName';
 import { spring } from '@/shared/lib/motion';
 
 type CardVariant = 'resolving' | 'winner' | 'loser' | 'draw';
@@ -33,7 +33,9 @@ function AddressDisplay({
         <span className={cn('h-1.5 w-1.5 rounded-full', dotColor)} aria-hidden="true" />
         <span className={cn('font-display text-[12px] font-semibold', labelColor)}>{label}</span>
       </div>
-      <span className="font-mono text-[11px] text-text-muted">{truncateAddress(address)}</span>
+      <span className="font-mono text-[11px] text-text-muted">
+        <PlayerName address={address} />
+      </span>
     </div>
   );
 }
