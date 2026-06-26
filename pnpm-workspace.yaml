@@ -42,6 +42,8 @@ overrides:
   "form-data": ">=4.0.6"
   "ua-parser-js": ">=2.0.10"
   "@opentelemetry/core": ">=2.8.0"
+  "esbuild": ">=0.28.1"
+  "@babel/core": ">=7.29.1"
 
 packageExtensions:
   "@sentry/cli":
