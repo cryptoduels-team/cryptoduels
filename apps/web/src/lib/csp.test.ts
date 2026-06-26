@@ -30,7 +30,7 @@ describe('buildConnectSrcExtra', () => {
 
   it('CSP-3 — production allowlist is byte-identical (exact snapshot guard)', () => {
     // Membership checks give false confidence: a refactor that silently drops
-    // the WalletConnect/Sentry origins would still pass. Pin the exact string so
+    // the WalletConnect origins would still pass. Pin the exact string so
     // any accidental edit to the production allowlist fails loudly.
     const extra = buildConnectSrcExtra(true, false, WS);
     expect(extra).toBe(
@@ -38,7 +38,6 @@ describe('buildConnectSrcExtra', () => {
         WS,
         'https://api.roninchain.com',
         SAIGON_RPC_ORIGIN,
-        'https://*.ingest.sentry.io',
         'https://x.skymavis.com',
         'wss://relay.walletconnect.org',
         'wss://relay.walletconnect.com',

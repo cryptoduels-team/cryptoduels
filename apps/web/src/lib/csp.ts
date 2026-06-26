@@ -17,7 +17,7 @@ export const SAIGON_RPC_ORIGIN = 'https://saigon-testnet.roninchain.com';
 /**
  * Build the `connect-src` allowlist extra (appended after `'self'`).
  *
- * - Production (non-integration): production WS endpoint + Ronin RPC + Sentry +
+ * - Production (non-integration): production WS endpoint + Ronin RPC +
  *   WalletConnect relays.
  * - Dev / integration: local WS/HTTP servers (Turbopack HMR, local worker,
  *   hardhat RPC, wallet-bridges).
@@ -32,7 +32,6 @@ export function buildConnectSrcExtra(
       wsUrl,
       'https://api.roninchain.com',
       SAIGON_RPC_ORIGIN,
-      'https://*.ingest.sentry.io',
       'https://x.skymavis.com',
       'wss://relay.walletconnect.org',
       'wss://relay.walletconnect.com',

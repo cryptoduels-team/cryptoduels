@@ -26,9 +26,7 @@ export function Web3WalletBridge({ children }: { children: ReactNode }) {
 
   // Structured diagnostic when wallet is connected but vault balance read
   // fails — fund-adjacent signal (user might be about to deposit/withdraw
-  // against a stale view). Shape is prepared for Sentry.captureException once
-  // the SDK is wired (tech-debt: shared/observability/sentry-setup). Until
-  // then this surfaces in browser devtools + Vercel function logs only.
+  // against a stale view). Surfaces in browser devtools + Vercel function logs.
   useEffect(() => {
     if (isConnected && balanceError) {
       console.error('[Web3WalletBridge] balance-read-failed', {
