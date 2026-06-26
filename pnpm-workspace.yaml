@@ -20,7 +20,6 @@ publicHoistPattern:
 # (undici, elliptic, axios, ws). Acceptance gate: `pnpm why <pkg>` must resolve
 # to these targets after install.
 overrides:
-  "@sentry/cli": "^3.3.3"
   "brace-expansion": "^5.0.6"
   "elliptic": ">=6.6.1"
   "undici": ">=7.28.0"
@@ -45,22 +44,17 @@ overrides:
   "esbuild": ">=0.28.1"
   "@babel/core": ">=7.29.1"
 
-packageExtensions:
-  "@sentry/cli":
-    dependencies:
-      undici: "*"
-
 # pnpm 11 blocks dependency build scripts by default (strictDepBuilds). Only
 # native-binary deps the project actually needs compiled are allowed; JS-only
 # postinstalls (appkit version-check, hardhat-deploy notice) stay denied to keep
 # the supply-chain surface minimal.
 allowBuilds:
-  '@parcel/watcher': true   # native fs watcher (turbo/vite dev)
-  '@reown/appkit': false    # node scripts/appkit-version-check.js — version notice, non-native
-  '@sentry/cli': true       # downloads sentry-cli binary (sourcemap upload)
-  bufferutil: true          # native ws frame buffer (worker is WS-heavy)
-  esbuild: true             # platform binary — build (vite/tsup) fails without it
-  hardhat-deploy: false     # node ./dist/postinstall.js — notice, non-native
-  keccak: true              # native keccak256 (ethers/web3 on-chain hashing)
-  sharp: true               # native libvips (next/image optimization)
-  utf-8-validate: true      # native ws UTF-8 validation (worker WS)
+  '@parcel/watcher': true # native fs watcher (turbo/vite dev)
+  '@reown/appkit': false
+  '@sentry/cli': set this to true or false
+  bufferutil: true # native ws frame buffer (worker is WS-heavy)
+  esbuild: true # platform binary — build (vite/tsup) fails without it
+  hardhat-deploy: false # node ./dist/postinstall.js — notice, non-native
+  keccak: true # native keccak256 (ethers/web3 on-chain hashing)
+  sharp: true # native libvips (next/image optimization)
+  utf-8-validate: true # native ws UTF-8 validation (worker WS)

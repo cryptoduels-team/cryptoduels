@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/nextjs';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { useWatchContractEvent } from 'wagmi';
@@ -8,16 +7,9 @@ vi.mock('wagmi', () => ({
   useWatchContractEvent: vi.fn(),
 }));
 
-vi.mock('@sentry/nextjs', () => ({
-  captureMessage: vi.fn(),
-  addBreadcrumb: vi.fn(),
-}));
-
-vi.mock('@/contracts/vault-abi', async () => {
-  const actual =
-    await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
-  return actual;
-});
+vi.mock('@/contracts/vault-abi', () =>
+  vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi'),
+);
 
 vi.mock('@/contracts/addresses', () => ({
   VAULT_ADDRESS: '0x1234567890123456789012345678901234567890' as `0x${string}`,
@@ -102,7 +94,7 @@ describe('useDuelResultVerification', () => {
     }
   });
 
-  it('transitions to mismatch and calls Sentry when chain winner differs from WS winner', () => {
+  it('transitions to mismatch when chain winner differs from WS winner', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
@@ -115,19 +107,6 @@ describe('useDuelResultVerification', () => {
     });
 
     expect(result.current.state.kind).toBe('mismatch');
-    expect(Sentry.captureMessage).toHaveBeenCalledOnce();
-    expect(Sentry.captureMessage).toHaveBeenCalledWith(
-      'Duel result mismatch: WS vs on-chain winner',
-      expect.objectContaining({
-        level: 'fatal',
-        tags: { security: 'result-mismatch' },
-        extra: expect.objectContaining({
-          wsWinner: PLAYER_A,
-          chainWinner: PLAYER_B,
-          duelId: DUEL_ID.toString(),
-        }),
-      }),
-    );
   });
 
   it('returns chain winner as source of truth on mismatch', () => {
@@ -169,7 +148,7 @@ describe('useDuelResultVerification', () => {
   it('onLogs replay does not downgrade mismatch back to verified', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
-    // First batch: chain disagrees → mismatch + Sentry fatal
+    // First batch: chain disagrees → mismatch
     act(() => {
       // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
@@ -187,51 +166,12 @@ describe('useDuelResultVerification', () => {
       // The chain truth is still the original disagreement
       expect(result.current.state.verifiedResult.winner).toBe(PLAYER_B);
     }
-    // Sentry fatal fired exactly once — replay did not retrigger
-    expect(Sentry.captureMessage).toHaveBeenCalledOnce();
   });
 
-  it('emits Sentry breadcrumb on partial-decode for the watched duelId', () => {
-    renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
-
-    act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
-      capturedOnLogs!([
-        {
-          args: {
-            duelId: DUEL_ID,
-            // winner missing → partial decode
-            seed: 1n,
-            gameType: 1,
-            prize: 10n,
-          },
-        },
-      ]);
-    });
-
-    // R2 FN-R2-06: assert exact call count (1) — under StrictMode an unfixed
-    // in-updater side effect would fire twice; the ref-guard fix prevents it.
-    expect(Sentry.addBreadcrumb).toHaveBeenCalledTimes(1);
-    expect(Sentry.addBreadcrumb).toHaveBeenCalledWith(
-      expect.objectContaining({
-        category: 'duel-log-verifier',
-        level: 'warning',
-        data: expect.objectContaining({
-          duelId: DUEL_ID.toString(),
-          missing: ['winner'],
-        }),
-      }),
-    );
-  });
-
-  // R2 FN-R2-02: discriminator scenario — a regression like "early-return on
-  // any non-pending state" would pass replay-no-downgrade. This test feeds a
-  // partial decode FIRST (must NOT change state, must NOT increment Sentry),
-  // then a valid mismatch (must reach mismatch with Sentry fatal called once).
   it('partial-decode does not freeze state machine — subsequent valid log still resolves', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
-    // First: partial decode → no state change, breadcrumb only
+    // First: partial decode → no state change
     act(() => {
       // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([
@@ -248,7 +188,6 @@ describe('useDuelResultVerification', () => {
     });
 
     expect(result.current.state.kind).toBe('pending');
-    expect(Sentry.captureMessage).not.toHaveBeenCalled();
 
     // Second: valid mismatch → must reach mismatch
     act(() => {
@@ -257,7 +196,6 @@ describe('useDuelResultVerification', () => {
     });
 
     expect(result.current.state.kind).toBe('mismatch');
-    expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
   });
 
   // R2 FN-R2-02 (paired): markOptimistic discriminator — the original
@@ -303,11 +241,7 @@ describe('useDuelResultVerification', () => {
     rerender({ duelId: SECOND_DUEL });
     expect(result.current.state.kind).toBe('pending');
 
-    // Second duel must accept chain events normally. wsWinner is still
-    // PLAYER_A (from initial render) — feeding a chain log with winner
-    // PLAYER_B exercises the mismatch path (the real assertion: the new
-    // duel's events are PROCESSED rather than silently ignored by stale
-    // terminalRef).
+    // Second duel must accept chain events normally.
     act(() => {
       // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(SECOND_DUEL, PLAYER_B)]);

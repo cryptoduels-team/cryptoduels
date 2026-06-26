@@ -1,6 +1,5 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 /**
@@ -26,7 +25,6 @@ export function ServiceWorkerProvider() {
             timestamp: Date.now(),
           }),
         );
-        Sentry.captureException(err, { level: 'warning' });
       });
     }
   });

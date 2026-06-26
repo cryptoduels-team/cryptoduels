@@ -1,5 +1,4 @@
 import withBundleAnalyzer from '@next/bundle-analyzer';
-import { withSentryConfig } from '@sentry/nextjs';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
@@ -50,15 +49,4 @@ const withAnalyzer = withBundleAnalyzer({ enabled: process.env.ANALYZE === 'true
 const configWithAnalyzer =
   process.env.ANALYZE === 'true' ? withAnalyzer(configWithSerwist) : configWithSerwist;
 
-export default withSentryConfig(configWithAnalyzer, {
-  silent: !process.env.CI,
-  tunnelRoute: '/monitoring',
-  widenClientFileUpload: true,
-  sourcemaps: {
-    deleteSourcemapsAfterUpload: true,
-  },
-  webpack: {
-    treeshake: { removeDebugLogging: true },
-    automaticVercelMonitors: true,
-  },
-});
+export default configWithAnalyzer;
