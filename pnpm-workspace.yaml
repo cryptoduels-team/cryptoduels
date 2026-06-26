@@ -20,11 +20,10 @@ publicHoistPattern:
 # (undici, elliptic, axios, ws). Acceptance gate: `pnpm why <pkg>` must resolve
 # to these targets after install.
 overrides:
-  "@sentry/cli": "^3.3.3"
   "brace-expansion": "^5.0.6"
   "elliptic": ">=6.6.1"
-  "undici": ">=7.28.0"
-  "@nomicfoundation/hardhat-utils>undici": "^6.21.4"
+  "undici": "^7.28.0"
+  "@nomicfoundation/hardhat-utils>undici": "^6.27.0"
   "lodash": ">=4.18.0"
   "defu": ">=6.1.5"
   "@walletconnect/ethereum-provider": ">=2.23.9"
@@ -43,19 +42,13 @@ overrides:
   "ua-parser-js": ">=2.0.10"
   "@opentelemetry/core": ">=2.8.0"
 
-packageExtensions:
-  "@sentry/cli":
-    dependencies:
-      undici: "*"
-
 # pnpm 11 blocks dependency build scripts by default (strictDepBuilds). Only
 # native-binary deps the project actually needs compiled are allowed; JS-only
 # postinstalls (appkit version-check, hardhat-deploy notice) stay denied to keep
 # the supply-chain surface minimal.
 allowBuilds:
   '@parcel/watcher': true   # native fs watcher (turbo/vite dev)
-  '@reown/appkit': false    # node scripts/appkit-version-check.js — version notice, non-native
-  '@sentry/cli': true       # downloads sentry-cli binary (sourcemap upload)
+  '@reown/appkit': false   
   bufferutil: true          # native ws frame buffer (worker is WS-heavy)
   esbuild: true             # platform binary — build (vite/tsup) fails without it
   hardhat-deploy: false     # node ./dist/postinstall.js — notice, non-native

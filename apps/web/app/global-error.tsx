@@ -1,6 +1,5 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
 /**
  * global-error.tsx — Catches errors in the root layout itself.
  *
@@ -13,7 +12,6 @@ import * as Sentry from '@sentry/nextjs';
  * this boundary fires (the bundle that defines them might be the thing that
  * crashed).
  */
-import { useEffect } from 'react';
 import {
   BRAND_ACCENT_ALT,
   BRAND_DARK,
@@ -30,9 +28,6 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    Sentry.captureException(error);
-  }, [error]);
 
   return (
     <html lang="es">
