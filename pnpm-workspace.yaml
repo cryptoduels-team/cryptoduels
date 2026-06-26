@@ -22,8 +22,8 @@ publicHoistPattern:
 overrides:
   "brace-expansion": "^5.0.6"
   "elliptic": ">=6.6.1"
-  "undici": "^7.28.0"
-  "@nomicfoundation/hardhat-utils>undici": "^6.27.0"
+  "undici": ">=7.28.0"
+  "@nomicfoundation/hardhat-utils>undici": ">=6.27.0"
   "lodash": ">=4.18.0"
   "defu": ">=6.1.5"
   "@walletconnect/ethereum-provider": ">=2.23.9"
@@ -41,17 +41,20 @@ overrides:
   "form-data": ">=4.0.6"
   "ua-parser-js": ">=2.0.10"
   "@opentelemetry/core": ">=2.8.0"
+  "esbuild": ">=0.28.1"
+  "@babel/core": ">=7.29.1"
 
 # pnpm 11 blocks dependency build scripts by default (strictDepBuilds). Only
 # native-binary deps the project actually needs compiled are allowed; JS-only
 # postinstalls (appkit version-check, hardhat-deploy notice) stay denied to keep
 # the supply-chain surface minimal.
 allowBuilds:
-  '@parcel/watcher': true   # native fs watcher (turbo/vite dev)
-  '@reown/appkit': false   
-  bufferutil: true          # native ws frame buffer (worker is WS-heavy)
-  esbuild: true             # platform binary — build (vite/tsup) fails without it
-  hardhat-deploy: false     # node ./dist/postinstall.js — notice, non-native
-  keccak: true              # native keccak256 (ethers/web3 on-chain hashing)
-  sharp: true               # native libvips (next/image optimization)
-  utf-8-validate: true      # native ws UTF-8 validation (worker WS)
+  '@parcel/watcher': true # native fs watcher (turbo/vite dev)
+  '@reown/appkit': false
+  '@sentry/cli': set this to true or false
+  bufferutil: true # native ws frame buffer (worker is WS-heavy)
+  esbuild: true # platform binary — build (vite/tsup) fails without it
+  hardhat-deploy: false # node ./dist/postinstall.js — notice, non-native
+  keccak: true # native keccak256 (ethers/web3 on-chain hashing)
+  sharp: true # native libvips (next/image optimization)
+  utf-8-validate: true # native ws UTF-8 validation (worker WS)
