@@ -14,7 +14,7 @@
 | message-protocol-design | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | saga-orchestration | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | redis-patterns | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
-| operator-wallet-management | 4 | 0 | 2 | 0 | 67% | Parcial |
+| operator-wallet-management | 4 | 0 | 1 | 0 | 75% | Parcial |
 | concurrency-patterns | 3 | 0 | 3 | 0 | 50% | Parcial |
 | on-chain-event-listener | 2 | 0 | 3 | 0 | 40% | Pre-impl |
 | vitest-worker-testing | 2 | 0 | 3 | 0 | 40% | Pre-impl |
@@ -40,7 +40,7 @@
 - [x] **Leaderboard sorted set** — Win counts and earnings per player via `ZINCRBY`/`ZREVRANGE`. ✅ Implemented: `Leaderboard` class with 5 methods. 15 tests.
 
 ### operator-wallet-management
-- [ ] **Volume caps** — Redis counter with TTL for configurable tx/hour limit per operator. Prevents runaway nonce queue on bug or attack.
+- [x] **Volume caps** — Redis counter with TTL for configurable tx/hour limit per operator. ✅ Implemented: `VolumeCap` class with `checkAndIncrement()`, `getCount()`, `getRemaining()`. 14 tests.
 - [ ] **Key rotation via setOperator()** — On-chain owner call to rotate operator address. Currently single-key, no rotation mechanism.
 
 ### concurrency-patterns
