@@ -16,7 +16,7 @@
 | redis-patterns | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | operator-wallet-management | 4 | 0 | 1 | 0 | 75% | Parcial |
 | concurrency-patterns | 3 | 0 | 0 | 0 | 100% | ✅ Completo |
-| on-chain-event-listener | 2 | 0 | 3 | 0 | 40% | Pre-impl |
+| on-chain-event-listener | 2 | 0 | 0 | 0 | 100% | ✅ Completo |
 | vitest-worker-testing | 2 | 0 | 3 | 0 | 40% | Pre-impl |
 | duel-state-recovery | 1 | 0 | 4 | 0 | 20% | Pre-impl |
 
@@ -49,9 +49,9 @@
 - [x] **Balance refresh debounce** — Debounced balance query after deposit/withdraw to avoid RPC flooding. ✅ Implemented: `BalanceDebouncer` class with Map + clearTimeout. 3 tests.
 
 ### on-chain-event-listener
-- [ ] **getLogs HTTP fallback** — Polling fallback when WebSocket subscription fails. Currently only WS mode; no HTTP getLogs reconnection path.
-- [ ] **Event deduplication** — `txHash+logIndex` dedup for on-chain events. Currently no explicit dedup layer on event processing.
-- [ ] **Reconnection with missed-block replay** — On WS disconnect, replay events from last checkpoint block. Currently no reconnect replay logic.
+- [x] **getLogs HTTP fallback** — ✅ Already implemented: `EventListener.startPolling()` with `switchToPolling()` fallback.
+- [x] **Event deduplication** — ✅ Implemented: `EventDedup` class with txHash+logIndex key and max-age eviction. 3 tests.
+- [x] **Reconnection with missed-block replay** — ✅ Already implemented: `EventListener.replayMissedEvents()` with checkpoint.
 
 ### vitest-worker-testing
 - [ ] **ws-test-harness canonical pattern** — `ws-test-harness.ts` exists in `__tests__/factories/` but not referenced as the canonical test pattern in vitest config or test files.
