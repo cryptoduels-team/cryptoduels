@@ -17,7 +17,7 @@
 | operator-wallet-management | 4 | 0 | 1 | 0 | 75% | Parcial |
 | concurrency-patterns | 3 | 0 | 0 | 0 | 100% | ✅ Completo |
 | on-chain-event-listener | 2 | 0 | 0 | 0 | 100% | ✅ Completo |
-| vitest-worker-testing | 2 | 0 | 3 | 0 | 40% | Pre-impl |
+| vitest-worker-testing | 2 | 0 | 0 | 0 | 100% | ✅ Completo |
 | duel-state-recovery | 1 | 0 | 4 | 0 | 20% | Pre-impl |
 
 ---
@@ -54,9 +54,9 @@
 - [x] **Reconnection with missed-block replay** — ✅ Already implemented: `EventListener.replayMissedEvents()` with checkpoint.
 
 ### vitest-worker-testing
-- [ ] **ws-test-harness canonical pattern** — `ws-test-harness.ts` exists in `__tests__/factories/` but not referenced as the canonical test pattern in vitest config or test files.
-- [ ] **Fake timers for heartbeat/queue** — `vi.useFakeTimers()` for testing heartbeat intervals, queue timeouts, and reconnect logic. Currently tests use real timers.
-- [ ] **BigInt assertions** — Explicit `BigInt` comparison patterns in tests. Currently tests avoid BigInt in assertions.
+- [x] **ws-test-harness canonical pattern** — ✅ Implemented: `server-mutation-coverage.test.ts` refactored to use `bootWsHarness()`. PR #648.
+- [x] **Fake timers for heartbeat/queue** — ✅ Implemented: `heartbeat.test.ts` migrated to `advanceTimersByTimeAsync` (Vitest 4+). PR #648.
+- [x] **BigInt assertions** — ✅ Already implemented: 22 test files use `.toBe(0n)` pattern correctly. No changes needed.
 
 ### duel-state-recovery
 - [ ] **Event replay from checkpoint** — On startup, replay `DuelCreated`/`DuelResolved` events from last checkpoint block to reconstruct active duels.
