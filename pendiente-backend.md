@@ -15,7 +15,7 @@
 | saga-orchestration | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | redis-patterns | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | operator-wallet-management | 4 | 0 | 1 | 0 | 75% | Parcial |
-| concurrency-patterns | 3 | 0 | 3 | 0 | 50% | Parcial |
+| concurrency-patterns | 3 | 0 | 0 | 0 | 100% | ✅ Completo |
 | on-chain-event-listener | 2 | 0 | 3 | 0 | 40% | Pre-impl |
 | vitest-worker-testing | 2 | 0 | 3 | 0 | 40% | Pre-impl |
 | duel-state-recovery | 1 | 0 | 4 | 0 | 20% | Pre-impl |
@@ -44,9 +44,9 @@
 - [ ] **Key rotation via setOperator()** — On-chain owner call to rotate operator address. Currently single-key, no rotation mechanism.
 
 ### concurrency-patterns
-- [ ] **Fencing tokens** — Monotonic token on mutex acquire to detect stale lock holders. Current SETNX mutex has TTL expiry but no fencing on the lock holder side.
-- [ ] **In-flight request dedupe** — Prevent duplicate WS messages (e.g., double-click "join duel") from creating concurrent saga executions. Currently handled per-player mutex but not cross-message dedup.
-- [ ] **Balance refresh debounce** — Debounced balance query after deposit/withdraw to avoid RPC flooding. Currently no debounce on balance reads.
+- [x] **Fencing tokens** — Monotonic token on mutex acquire to detect stale lock holders. ✅ Implemented: `FencingToken` class with Redis INCR. 3 tests.
+- [x] **In-flight request dedupe** — Prevent duplicate WS messages from creating concurrent saga executions. ✅ Implemented: `InFlightDedupe` class with Set key tracking. 4 tests.
+- [x] **Balance refresh debounce** — Debounced balance query after deposit/withdraw to avoid RPC flooding. ✅ Implemented: `BalanceDebouncer` class with Map + clearTimeout. 3 tests.
 
 ### on-chain-event-listener
 - [ ] **getLogs HTTP fallback** — Polling fallback when WebSocket subscription fails. Currently only WS mode; no HTTP getLogs reconnection path.
