@@ -14,6 +14,17 @@ import { z } from 'zod';
  */
 const versionField = z.number().int().min(1).default(1).optional();
 
+/**
+ * BigInt decimal string — validates that a string represents a valid unsigned
+ * decimal integer (no hex, no negatives, no floats). Used for on-chain uint256
+ * values serialized as JSON-safe strings (duelId, entryAmount, seed, etc.).
+ * Max 78 chars = uint256 max decimal representation.
+ */
+const BigIntDecimal = z
+  .string()
+  .regex(/^\d+$/, 'must be a decimal integer string')
+  .max(78, 'uint256 decimal string too long');
+
 // --- Inbound (Client → Server) ---
 
 export const AuthMessageSchema = z.object({
@@ -45,7 +56,7 @@ export const DuelChooseSchema = z.object({
   type: z.literal('duel:choose'),
   requestId: z.string().min(1).max(64),
   payload: z.object({
-    duelId: z.string().min(1).max(78), // uint256 as decimal string
+    duelId: BigIntDecimal,
     choice: z.enum(['CARA', 'CRUZ']),
     timestamp: z.number().int().positive(),
   }),
@@ -65,7 +76,7 @@ export const PingSchema = z.object({
 export const ChessMoveSchema = z.object({
   type: z.literal('chess:move'),
   payload: z.object({
-    duelId: z.string().min(1).max(78),
+    duelId: BigIntDecimal,
     move: z.string().min(2).max(10), // UCI or SAN notation (e.g. "e2e4", "Nf3")
     fen: z.string().min(10).max(100), // FEN string
   }),
@@ -74,21 +85,21 @@ export const ChessMoveSchema = z.object({
 export const ChessResignSchema = z.object({
   type: z.literal('chess:resign'),
   payload: z.object({
-    duelId: z.string().min(1).max(78),
+    duelId: BigIntDecimal,
   }),
 });
 
 export const ChessDrawOfferSchema = z.object({
   type: z.literal('chess:draw_offer'),
   payload: z.object({
-    duelId: z.string().min(1).max(78),
+    duelId: BigIntDecimal,
   }),
 });
 
 export const ChessDrawAcceptSchema = z.object({
   type: z.literal('chess:draw_accept'),
   payload: z.object({
-    duelId: z.string().min(1).max(78),
+    duelId: BigIntDecimal,
   }),
 });
 
@@ -106,7 +117,7 @@ export const ChessDrawAcceptSchema = z.object({
 export const PongPaddleInputSchema = z.object({
   type: z.literal('pong:paddle_input'),
   payload: z.object({
-    duelId: z.string().min(1).max(78),
+    duelId: BigIntDecimal,
     sequenceNumber: z.number().int().nonnegative().max(0xffffffff),
     /**
      * Generous numeric bound caps the anti-amplification cost — without it,
@@ -123,7 +134,7 @@ export const PongPaddleInputSchema = z.object({
 export const PongResignSchema = z.object({
   type: z.literal('pong:resign'),
   payload: z.object({
-    duelId: z.string().min(1).max(78),
+    duelId: BigIntDecimal,
   }),
 });
 

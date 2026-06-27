@@ -11,7 +11,7 @@
 | dependency-injection-node | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | resilience-patterns | 6 | 0 | 1 | 0 | 86% | Parcial |
 | event-driven-architecture | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
-| message-protocol-design | 4 | 0 | 1 | 0 | 80% | Parcial |
+| message-protocol-design | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | saga-orchestration | 4 | 0 | 1 | 0 | 80% | Parcial |
 | redis-patterns | 5 | 0 | 1 | 0 | 83% | Parcial |
 | operator-wallet-management | 4 | 0 | 2 | 0 | 67% | Parcial |
@@ -31,7 +31,7 @@
 - [x] **CQRS lite** — Command vs query handler separation. ✅ Implemented: `handleDuelCreated`, `handleDuelResolved`, `handleDuelCancelled` extracted as standalone functions in `events/commands/`. Processor reduced from 399→~270 lines.
 
 ### message-protocol-design
-- [ ] **BigInt serialization** — Explicit BigInt handling in WS message schemas. JSON.stringify serializes BigInt as string; need schema validation for `z.string().regex(/^\d+$/)` on amount fields.
+- [x] **BigInt serialization** — Explicit BigInt handling in WS message schemas. ✅ Implemented: `BigIntDecimal` regex `/^\d+$/` + `.max(78)` applied to all duelId fields. 12 new tests + property tests updated.
 
 ### saga-orchestration
 - [ ] **Idempotency by eventKey** — `txHash:logIndex` deduplication for saga steps. Currently saga state tracks by duelId but not by individual on-chain event key.

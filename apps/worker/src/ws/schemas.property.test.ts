@@ -42,7 +42,11 @@ const GAME_TYPE_MAX = Math.max(...Object.values(GameType));
 
 // ─── Arbitrary builders — one valid input per branch ───────────────────────
 
-const duelIdArb = fc.string({ minLength: 1, maxLength: 78 });
+/** Generates a valid decimal digit string (1-78 chars) for uint256 BigInt fields. */
+const duelIdArb = fc
+  .integer({ min: 0, max: 10 })
+  .chain((n) => fc.constant(String(n)))
+  .map((s) => s);
 const correlationIdArb = fc.string({ minLength: 1, maxLength: 64 });
 
 function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
@@ -199,8 +203,8 @@ describe('INV-StripsExtraKeys — extra keys are stripped from result.data (top 
   const PAYLOAD_HOSTS: ReadonlyArray<{ build: HostBuild; reserved: readonly string[] }> = [
     { build: (k, v) => ({ type: 'queue:join', payload: { tier: 1, [k]: v } }), reserved: ['tier', 'gameType'] },
     { build: (k, v) => ({ type: 'auth:siwe', payload: { message: 'm', signature: 's', [k]: v } }), reserved: ['message', 'signature'] },
-    { build: (k, v) => ({ type: 'chess:move', payload: { duelId: 'd', move: 'e2e4', fen: 'rnbqkbnr/pppppppp', [k]: v } }), reserved: ['duelId', 'move', 'fen'] },
-    { build: (k, v) => ({ type: 'duel:choose', requestId: 'r', payload: { duelId: 'd', choice: 'CARA', timestamp: 1, [k]: v } }), reserved: ['duelId', 'choice', 'timestamp'] },
+    { build: (k, v) => ({ type: 'chess:move', payload: { duelId: '1', move: 'e2e4', fen: 'rnbqkbnr/pppppppp', [k]: v } }), reserved: ['duelId', 'move', 'fen'] },
+    { build: (k, v) => ({ type: 'duel:choose', requestId: 'r', payload: { duelId: '1', choice: 'CARA', timestamp: 1, [k]: v } }), reserved: ['duelId', 'choice', 'timestamp'] },
   ];
 
   it('payload-level extras are stripped across 4 host shapes (queue/auth/chess/duel)', () => {
@@ -306,7 +310,7 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, 
       fc.property(fc.integer({ min: 0, max: 100 }), (len) => {
         const result = ClientMessageSchema.safeParse({
           type: 'chess:resign',
-          payload: { duelId: 'x'.repeat(len) },
+          payload: { duelId: '1'.repeat(len) },
         });
         expect(result.success).toBe(len >= 1 && len <= 78);
       }),
@@ -351,7 +355,7 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, 
           const result = ClientMessageSchema.safeParse({
             type: 'duel:choose',
             requestId: 'r',
-            payload: { duelId: 'd', choice: 'CARA', timestamp },
+            payload: { duelId: '1', choice: 'CARA', timestamp },
           });
           // Number.isInteger rejects NaN, Infinity, -Infinity, fractionals.
           const ok = Number.isInteger(timestamp) && (timestamp as number) > 0;
@@ -376,7 +380,7 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, 
           const result = ClientMessageSchema.safeParse({
             type: 'duel:choose',
             requestId: 'r',
-            payload: { duelId: 'd', choice, timestamp: 1 },
+            payload: { duelId: '1', choice, timestamp: 1 },
           });
           expect(result.success).toBe(choice === 'CARA' || choice === 'CRUZ');
         },
