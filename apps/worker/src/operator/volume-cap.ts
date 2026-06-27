@@ -1,0 +1,84 @@
+/**
+ * Volume Cap — Redis counter with TTL for operator tx/hour limit.
+ *
+ * Prevents runaway operator spending if a bug causes tx spam.
+ * Key: cryptoduels:operator:createDuel:count (INCR, TTL 3600s).
+ *
+ * Check BEFORE estimateGas in the tx lifecycle:
+ *   queue item → checkAndIncrement() → estimateGas → nonce → send
+ *                        │
+ *                        └── false → reject + alert
+ */
+
+import type { Redis } from 'ioredis';
+import { logger } from '../logger.js';
+
+const COUNTER_KEY = 'cryptoduels:operator:createDuel:count';
+const DEFAULT_MAX_PER_HOUR = 100;
+const DEFAULT_WARNING_PCT = 80;
+const TTL_SECONDS = 3600;
+
+export interface VolumeCapConfig {
+  readonly maxPerHour: number;
+  readonly warningPct: number;
+}
+
+export class VolumeCap {
+  private readonly maxPerHour: number;
+  private readonly warningPct: number;
+
+  constructor(
+    private readonly redis: Redis,
+    config?: Partial<VolumeCapConfig>,
+  ) {
+    this.maxPerHour = config?.maxPerHour ?? DEFAULT_MAX_PER_HOUR;
+    this.warningPct = config?.warningPct ?? DEFAULT_WARNING_PCT;
+  }
+
+  /**
+   * Check if a createDuel transaction is allowed and increment the counter.
+   * Returns { allowed: true, count } or { allowed: false, count, reason }.
+   */
+  async checkAndIncrement(): Promise<
+    | { allowed: true; count: number }
+    | { allowed: true; count: number; reason: 'WARNING' }
+    | { allowed: false; count: number; reason: 'CAP_EXCEEDED' }
+  > {
+    const count = await this.redis.incr(COUNTER_KEY);
+
+    // Set TTL only on first increment (count === 1)
+    if (count === 1) {
+      await this.redis.expire(COUNTER_KEY, TTL_SECONDS);
+    }
+
+    if (count > this.maxPerHour) {
+      logger.error('volume_cap:exceeded', { count, max: this.maxPerHour });
+      return { allowed: false, count, reason: 'CAP_EXCEEDED' };
+    }
+
+    const warningThreshold = Math.floor((this.maxPerHour * this.warningPct) / 100);
+    if (count >= warningThreshold) {
+      logger.warn('volume_cap:warning', { count, max: this.maxPerHour, warningThreshold });
+      return { allowed: true, count, reason: 'WARNING' };
+    }
+
+    return { allowed: true, count };
+  }
+
+  /** Get current count without incrementing. */
+  async getCount(): Promise<number> {
+    const raw = await this.redis.get(COUNTER_KEY);
+    return raw === null ? 0 : Number(raw);
+  }
+
+  /** Get remaining capacity. */
+  async getRemaining(): Promise<number> {
+    const count = await this.getCount();
+    return Math.max(0, this.maxPerHour - count);
+  }
+
+  /** Get config. */
+  getConfig(): VolumeCapConfig {
+    return { maxPerHour: this.maxPerHour, warningPct: this.warningPct };
+  }
+}
