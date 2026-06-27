@@ -22,7 +22,11 @@ export class BalanceDebouncer {
     if (existing) clearTimeout(existing);
     this.timers.set(address, setTimeout(async () => {
       this.timers.delete(address);
-      await this.refresh(address);
+      try {
+        await this.refresh(address);
+      } catch {
+        // Refresh failure is non-fatal — next schedule() will retry
+      }
     }, this.delayMs));
   }
 

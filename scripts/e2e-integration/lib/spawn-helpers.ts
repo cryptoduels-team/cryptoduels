@@ -25,7 +25,7 @@ export function spawnDetached(
   args: readonly string[],
   options: SpawnOptions = {},
 ): ChildProcess {
-  const child = spawn(command, args, {
+  const child = spawn(command, args, { // nosemgrep: detect-child-process — command is always a hardcoded test harness binary (hardhat, tsx), never user-controlled
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: process.platform === 'win32',
