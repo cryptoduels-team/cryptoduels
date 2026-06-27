@@ -12,7 +12,7 @@
 | resilience-patterns | 6 | 0 | 1 | 0 | 86% | Parcial |
 | event-driven-architecture | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | message-protocol-design | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
-| saga-orchestration | 4 | 0 | 1 | 0 | 80% | Parcial |
+| saga-orchestration | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | redis-patterns | 5 | 0 | 1 | 0 | 83% | Parcial |
 | operator-wallet-management | 4 | 0 | 2 | 0 | 67% | Parcial |
 | concurrency-patterns | 3 | 0 | 3 | 0 | 50% | Parcial |
@@ -34,7 +34,7 @@
 - [x] **BigInt serialization** — Explicit BigInt handling in WS message schemas. ✅ Implemented: `BigIntDecimal` regex `/^\d+$/` + `.max(78)` applied to all duelId fields. 12 new tests + property tests updated.
 
 ### saga-orchestration
-- [ ] **Idempotency by eventKey** — `txHash:logIndex` deduplication for saga steps. Currently saga state tracks by duelId but not by individual on-chain event key.
+- [x] **Idempotency by eventKey** — `txHash:logIndex` deduplication for saga steps. ✅ Implemented: `SagaOptions.eventKey` + module-level Set with eviction. 4 new tests.
 
 ### redis-patterns
 - [ ] **Leaderboard sorted set** — Win counts and earnings per player via `ZINCRBY`/`ZREVRANGE`. No leaderboard implementation yet.

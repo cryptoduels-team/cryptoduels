@@ -20,15 +20,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
-import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
+import { createDuelSaga, resetDuelCircuitBreaker, resetProcessedEventKeys } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ── Tests ─────────────────────────────────────────────────────────────
 
 describe('createDuelSaga', () => {
-  // Reset circuit breaker before each test so accumulated failures don't leak
+  // Reset circuit breaker and idempotency set before each test
   beforeEach(() => {
     resetDuelCircuitBreaker();
+    resetProcessedEventKeys();
   });
 
   describe('Happy path', () => {
@@ -272,6 +273,51 @@ describe('createDuelSaga', () => {
 
       // Should handle non-Error throws gracefully (no crash)
       await expect(createDuelSaga(match, COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
+    });
+  });
+
+  describe('Idempotency by eventKey', () => {
+    it('S.idem.1 — first call with eventKey executes createDuel', async () => {
+      const deps = makeDeps();
+      const match = makeMatch();
+      const eventKey = '0xaaa:0';
+
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
+
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+    });
+
+    it('S.idem.2 — second call with same eventKey skips createDuel', async () => {
+      const deps = makeDeps();
+      const match = makeMatch();
+      const eventKey = '0xaaa:0';
+
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
+
+      // createDuel called only once — second call was deduped
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+    });
+
+    it('S.idem.3 — different eventKeys both execute createDuel', async () => {
+      const deps = makeDeps();
+      const match = makeMatch();
+
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey: '0xaaa:0' });
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey: '0xbbb:1' });
+
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+    });
+
+    it('S.idem.4 — saga without eventKey always executes (backward compat)', async () => {
+      const deps = makeDeps();
+      const match = makeMatch();
+
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+
+      // No eventKey → no dedup → both execute
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
     });
   });
 });

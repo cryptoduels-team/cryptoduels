@@ -54,6 +54,7 @@ export interface SagaDeps {
       gameType: GameType,
       tierId: number,
     ): Promise<`0x${string}`>;
+    readonly txHash?: string;
   };
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: {
@@ -62,6 +63,39 @@ export interface SagaDeps {
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
   readonly config?: { sagaTimeoutMs?: number };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
+}
+
+export interface SagaOptions {
+  /** Idempotency key — txHash:logIndex from the originating on-chain event. When provided,
+   *  the saga skips execution if this key was already processed (deduplication). */
+  readonly eventKey?: string;
+}
+
+/**
+ * Module-level set of processed event keys for idempotency.
+ * In production this would be Redis SISMEMBER/SADD; for single-process worker
+ * an in-memory Set is sufficient and avoids Redis dependency in the hot path.
+ * Keys are evicted after MAX_PROCESSED_EVENTS to prevent unbounded growth.
+ */
+const processedEventKeys = new Set<string>();
+const MAX_EVENT_KEYS = 10_000;
+
+function isAlreadyProcessed(eventKey: string): boolean {
+  return processedEventKeys.has(eventKey);
+}
+
+function markProcessed(eventKey: string): void {
+  if (processedEventKeys.size > MAX_EVENT_KEYS) {
+    // Evict oldest half — simple FIFO approximation
+    const entries = Array.from(processedEventKeys);
+    entries.slice(0, entries.length / 2).forEach((k) => processedEventKeys.delete(k));
+  }
+  processedEventKeys.add(eventKey);
+}
+
+/** Reset processed event keys. For testing only. */
+export function resetProcessedEventKeys(): void {
+  processedEventKeys.clear();
 }
 
 /** Extract error message from unknown catch value */
@@ -133,8 +167,18 @@ export async function createDuelSaga(
   gameType: GameType,
   tierId: number,
   deps: SagaDeps,
+  options?: SagaOptions,
 ): Promise<void> {
   const { player1, player2 } = match;
+
+  // Idempotency check — skip if this eventKey was already processed
+  if (options?.eventKey) {
+    if (isAlreadyProcessed(options.eventKey)) {
+      logger.info('saga:duel:dedup', { eventKey: options.eventKey, player1, player2 });
+      return;
+    }
+    markProcessed(options.eventKey);
+  }
 
   logger.info('saga:duel:start', { player1, player2, gameType, tierId });
 
