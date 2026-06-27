@@ -55,7 +55,7 @@ describe('Heartbeat', () => {
     vi.clearAllMocks();
   });
 
-  it('start() begins interval, tick pings alive clients and sets isAlive to false', () => {
+  it('start() begins interval, tick pings alive clients and sets isAlive to false', async () => {
     const ws1 = createMockWs({ isAlive: true });
     const ws2 = createMockWs({ isAlive: true, address: '0xDEF' });
     const sessions = createMockSessionManager([ws1, ws2]);
@@ -64,7 +64,7 @@ describe('Heartbeat', () => {
     hb.start();
 
     // Advance past 30s interval
-    vi.advanceTimersByTime(30_000);
+    await vi.advanceTimersByTimeAsync(30_000);
 
     expect(ws1.ping).toHaveBeenCalledOnce();
     expect(ws2.ping).toHaveBeenCalledOnce();
@@ -76,14 +76,14 @@ describe('Heartbeat', () => {
     hb.stop();
   });
 
-  it('tick terminates dead clients and removes them from sessions', () => {
+  it('tick terminates dead clients and removes them from sessions', async () => {
     const deadWs = createMockWs({ isAlive: false, address: '0xDEAD' });
     const aliveWs = createMockWs({ isAlive: true, address: '0xALIVE' });
     const sessions = createMockSessionManager([deadWs, aliveWs]);
     const hb = new Heartbeat(sessions);
 
     hb.start();
-    vi.advanceTimersByTime(30_000);
+    await vi.advanceTimersByTimeAsync(30_000);
 
     expect(deadWs.terminate).toHaveBeenCalledOnce();
     expect(sessions.remove).toHaveBeenCalledWith('0xDEAD');
@@ -93,7 +93,7 @@ describe('Heartbeat', () => {
     hb.stop();
   });
 
-  it('stop() clears interval so no more ticks fire', () => {
+  it('stop() clears interval so no more ticks fire', async () => {
     const ws = createMockWs({ isAlive: true });
     const sessions = createMockSessionManager([ws]);
     const hb = new Heartbeat(sessions);
@@ -102,18 +102,18 @@ describe('Heartbeat', () => {
     hb.stop();
 
     // Advance well past the interval — nothing should fire
-    vi.advanceTimersByTime(90_000);
+    await vi.advanceTimersByTimeAsync(90_000);
     expect(ws.ping).not.toHaveBeenCalled();
   });
 
-  it('logs terminated count when > 0', () => {
+  it('logs terminated count when > 0', async () => {
     const dead1 = createMockWs({ isAlive: false, address: '0xD1' });
     const dead2 = createMockWs({ isAlive: false, address: '0xD2' });
     const sessions = createMockSessionManager([dead1, dead2]);
     const hb = new Heartbeat(sessions);
 
     hb.start();
-    vi.advanceTimersByTime(30_000);
+    await vi.advanceTimersByTimeAsync(30_000);
 
     expect(logger.info).toHaveBeenCalledWith('heartbeat:terminated', {
       terminated: 2,
@@ -132,7 +132,7 @@ describe('Heartbeat', () => {
   // ws:socket_error logs. Counting CLOSING/CLOSED sockets toward the
   // `terminated` metric inflates the gauge and masks real zombie detections.
 
-  it('HB.6: skips ping on CONNECTING socket and does not toggle isAlive', () => {
+  it('HB.6: skips ping on CONNECTING socket and does not toggle isAlive', async () => {
     const connectingWs = createMockWs({
       isAlive: true,
       address: '0xCONN',
@@ -142,7 +142,7 @@ describe('Heartbeat', () => {
     const hb = new Heartbeat(sessions);
 
     hb.start();
-    vi.advanceTimersByTime(30_000);
+    await vi.advanceTimersByTimeAsync(30_000);
 
     expect(connectingWs.ping).not.toHaveBeenCalled();
     expect(connectingWs.isAlive).toBe(true);
@@ -150,7 +150,7 @@ describe('Heartbeat', () => {
     hb.stop();
   });
 
-  it('HB.7: skips terminate on already-CLOSING socket and does not double-count', () => {
+  it('HB.7: skips terminate on already-CLOSING socket and does not double-count', async () => {
     const closingWs = createMockWs({
       isAlive: false,
       address: '0xCLOSING',
@@ -160,7 +160,7 @@ describe('Heartbeat', () => {
     const hb = new Heartbeat(sessions);
 
     hb.start();
-    vi.advanceTimersByTime(30_000);
+    await vi.advanceTimersByTimeAsync(30_000);
 
     expect(closingWs.terminate).not.toHaveBeenCalled();
     // Heartbeat must NOT log `terminated` for sockets we did not actually
@@ -173,7 +173,7 @@ describe('Heartbeat', () => {
     hb.stop();
   });
 
-  it('HB.8: still pings OPEN sockets when mixed with non-OPEN ones', () => {
+  it('HB.8: still pings OPEN sockets when mixed with non-OPEN ones', async () => {
     const openWs = createMockWs({
       isAlive: true,
       address: '0xOPEN',
@@ -188,7 +188,7 @@ describe('Heartbeat', () => {
     const hb = new Heartbeat(sessions);
 
     hb.start();
-    vi.advanceTimersByTime(30_000);
+    await vi.advanceTimersByTimeAsync(30_000);
 
     expect(openWs.ping).toHaveBeenCalledOnce();
     expect(openWs.isAlive).toBe(false);
