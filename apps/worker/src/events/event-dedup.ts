@@ -6,10 +6,10 @@
  */
 export class EventDedup {
   private readonly keys: string[] = [];
-  private readonly maxAge: number;
+  private readonly maxSize: number;
 
-  constructor(maxAge: number) {
-    this.maxAge = maxAge;
+  constructor(maxSize: number) {
+    this.maxSize = maxSize;
   }
 
   /**
@@ -18,7 +18,7 @@ export class EventDedup {
    */
   check(key: string): boolean {
     if (this.keys.includes(key)) return false;
-    if (this.keys.length >= this.maxAge) this.keys.shift();
+    if (this.keys.length >= this.maxSize) this.keys.shift();
     this.keys.push(key);
     return true;
   }
