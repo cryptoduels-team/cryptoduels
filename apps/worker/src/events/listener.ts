@@ -11,6 +11,7 @@ import type { Config } from '../config.js';
 import type { ICheckpointStore } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
+import { EventDedup } from './event-dedup.js';
 
 const RONIN_MAX_BLOCK_RANGE = 200n; // Ronin RPC limit for eth_getLogs
 
@@ -22,6 +23,8 @@ export class EventListener {
   private pollingTimer: ReturnType<typeof setTimeout> | null = null;
   private lastProcessedBlock = 0n;
   private isPolling = false;
+  /** Deduplicates events when WS and HTTP overlap or on replay. */
+  private readonly dedup = new EventDedup(1000);
 
   constructor(
     private readonly httpClient: PublicClient,
@@ -244,8 +247,16 @@ export class EventListener {
     }
 
     if (logs.length > 0) {
-      // Await processing — if it throws, checkpoint is NOT advanced
-      await this.onLogs(logs);
+      // Deduplicate events — WS and HTTP overlap or replay can deliver the
+      // same txHash:logIndex pair twice. Only new events reach onLogs.
+      const unique = logs.filter(
+        (log) => this.dedup.check(`${log.transactionHash}:${log.logIndex}`),
+      );
+
+      if (unique.length > 0) {
+        // Await processing — if it throws, checkpoint is NOT advanced
+        await this.onLogs(unique);
+      }
 
       // Only advance checkpoint after successful processing
       this.lastProcessedBlock = maxBlock;
