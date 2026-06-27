@@ -258,4 +258,105 @@ describe('ClientMessageSchema', () => {
       expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
     });
   });
+
+  describe('BigInt decimal validation', () => {
+    it('accepts valid decimal duelId', () => {
+      const msg = {
+        type: 'duel:choose',
+        requestId: 'req-1',
+        payload: { duelId: '12345', choice: 'CARA', timestamp: Date.now() },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('accepts large uint256 decimal string', () => {
+      const msg = {
+        type: 'duel:choose',
+        requestId: 'req-1',
+        payload: {
+          duelId: '115792089237316195423570985008687907853269984665640564039457584007913129639935',
+          choice: 'CARA',
+          timestamp: Date.now(),
+        },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('rejects non-numeric duelId', () => {
+      const msg = {
+        type: 'duel:choose',
+        requestId: 'req-1',
+        payload: { duelId: 'abc', choice: 'CARA', timestamp: Date.now() },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects hex-prefixed duelId', () => {
+      const msg = {
+        type: 'duel:choose',
+        requestId: 'req-1',
+        payload: { duelId: '0x123', choice: 'CARA', timestamp: Date.now() },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects negative duelId', () => {
+      const msg = {
+        type: 'duel:choose',
+        requestId: 'req-1',
+        payload: { duelId: '-1', choice: 'CARA', timestamp: Date.now() },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects float duelId', () => {
+      const msg = {
+        type: 'duel:choose',
+        requestId: 'req-1',
+        payload: { duelId: '12.34', choice: 'CARA', timestamp: Date.now() },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects empty duelId', () => {
+      const msg = {
+        type: 'duel:choose',
+        requestId: 'req-1',
+        payload: { duelId: '', choice: 'CARA', timestamp: Date.now() },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('accepts valid decimal duelId in chess:move', () => {
+      const msg = {
+        type: 'chess:move',
+        payload: { duelId: '999', move: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR' },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('rejects non-numeric duelId in chess:move', () => {
+      const msg = {
+        type: 'chess:move',
+        payload: { duelId: 'not-a-number', move: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR' },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('accepts valid decimal duelId in pong:paddle_input', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '42', sequenceNumber: 1, paddleY: 250 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('rejects non-numeric duelId in pong:paddle_input', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: 'abc', sequenceNumber: 1, paddleY: 250 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+  });
 });
