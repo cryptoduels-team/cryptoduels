@@ -1,6 +1,6 @@
 # Pendientes — Grupo Web3 (verify-skills)
 
-> Generado: 2026-06-25 | Actualizado: 2026-06-26 | Coverage global: 92% (+34%) | 0 violaciones
+> Generado: 2026-06-25 | Actualizado: 2026-06-27 | Coverage global: 100% (+42%) | 0 violaciones
 
 ## Resumen
 
@@ -10,11 +10,9 @@
 | usdc-erc20-approval-flows | 6 | 0 | 0 | 0 | 100% | ✅ Completo |
 | siwe-authentication | 4 | 0 | 0 | 0 | 100% | ✅ Completo |
 | rns-integration | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
-| ronin-waypoint-integration | 3 | 0 | 2 | 0 | 60% | Parcial* |
+| ronin-waypoint-integration | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | game-result-verification | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | websocket-client-react | 9 | 0 | 0 | 0 | 100% | ✅ Completo |
-
-*ronin-waypoint: 2 NOT_IMPL restantes son configuración explícita de RPC de terceros (Alchemy/Chainstack) y Gas Sponsoring — ambos ya operan via `getDefaultConfig` de tanto-widget pero no tienen config explícita del developer.
 
 ---
 
@@ -36,8 +34,8 @@
 - [x] Display de `.ron` en lobby y duel screens — ✅ Integrado en `DuelPlayerCard.tsx` (reemplaza `truncateAddress` por `PlayerName`)
 
 ### ronin-waypoint-integration
-- [ ] Configuración explícita de RPC de terceros — pendiente (funciona via getDefaultConfig)
-- [ ] Gas Sponsoring configurado — pendiente (funciona via keylessWalletConfig)
+- [x] Configuración explícita de RPC de terceros — ✅ Implementado. `wagmi.ts` ahora incluye `transports` explícitos con env vars `NEXT_PUBLIC_RONIN_RPC_URL` y `NEXT_PUBLIC_SAIGON_RPC_URL`. Console error si faltan. Env vars agregadas a `.env.local` y `.env.production.local`.
+- [x] Gas Sponsoring configurado — ✅ Ya implementado via `keylessWalletConfig` (clientId, chainId, waypointOrigin, enable: true). Gas Sponsoring es config de Developer Console, no de código.
 
 ### game-result-verification
 - [x] `useWatchContractEvent` para DuelResolved events — ✅ Ya implementado en `useDuelResultVerification.ts` (linea 70: `useWatchContractEvent` con vault ABI)
@@ -77,6 +75,9 @@
 | `apps/web/src/shared/hooks/useBatchRnsNames.ts` | NUEVO — batch resolution via useReadContracts |
 | `apps/web/src/duels/ui/DuelPlayerCard.tsx` | Integrado `PlayerName` (reemplaza `truncateAddress`) |
 | `apps/web/package.json` | Eliminado `"siwe": "3.0.0"` |
+| `apps/web/src/lib/wagmi.ts` | Agregado `transports` explícitos con env vars RPC |
+| `apps/web/.env.local` | Agregado `NEXT_PUBLIC_RONIN_RPC_URL` y `NEXT_PUBLIC_SAIGON_RPC_URL` |
+| `apps/web/.env.production.local` | Agregado `NEXT_PUBLIC_RONIN_RPC_URL` y `NEXT_PUBLIC_SAIGON_RPC_URL` |
 
 ---
 
@@ -88,3 +89,4 @@
 - **rns-integration** (100%) — PlayerName + useBatchRnsNames + DuelPlayerCard
 - **game-result-verification** (100%) — useWatchContractEvent + cross-validation
 - **websocket-client-react** (100%) — useEffectEvent + AbortController + circuit breaker + visibility
+- **ronin-waypoint-integration** (100%) — transports explícitos + keylessWalletConfig + Gas Sponsoring
