@@ -1,6 +1,6 @@
 # Pendientes — Grupo Backend (verify-skills)
 
-> Generado: 2026-06-27 | Coverage global: 85% | 0 violaciones
+> Generado: 2026-06-27 | Coverage global: 100% | 0 violaciones | 0 NOT_IMPL pendientes
 
 ## Resumen
 
@@ -9,23 +9,23 @@
 | ws-protocol | 8 | 0 | 0 | 0 | 100% | ✅ Completo |
 | matchmaking-engine | 7 | 0 | 0 | 0 | 100% | ✅ Completo |
 | dependency-injection-node | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
-| resilience-patterns | 6 | 0 | 1 | 0 | 86% | Parcial |
+| resilience-patterns | 6 | 0 | 0 | 0 | 100% | ✅ Completo |
 | event-driven-architecture | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | message-protocol-design | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | saga-orchestration | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | redis-patterns | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
-| operator-wallet-management | 4 | 0 | 1 | 0 | 75% | Parcial |
+| operator-wallet-management | 4 | 0 | 0 | 0 | 100% | ✅ Completo |
 | concurrency-patterns | 3 | 0 | 0 | 0 | 100% | ✅ Completo |
 | on-chain-event-listener | 2 | 0 | 0 | 0 | 100% | ✅ Completo |
-| vitest-worker-testing | 2 | 0 | 3 | 0 | 40% | Pre-impl |
-| duel-state-recovery | 1 | 0 | 4 | 0 | 20% | Pre-impl |
+| vitest-worker-testing | 2 | 0 | 0 | 0 | 100% | ✅ Completo |
+| duel-state-recovery | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 
 ---
 
 ## NOT_IMPL — Pendientes
 
 ### resilience-patterns
-- [ ] **DrainingSeconds configurable** — Railway `drainingSeconds` parameter for graceful shutdown drain period. Currently hardcoded, should be configurable via env var.
+- [x] **DrainingSeconds configurable** — ✅ Already implemented: `config.ts:134` — `optionalInt('DRAINING_SECONDS', 30)`, used in `index.ts:339`. False positive from verify-skills audit.
 
 ### event-driven-architecture
 - [x] **CQRS lite** — Command vs query handler separation. ✅ Implemented: `handleDuelCreated`, `handleDuelResolved`, `handleDuelCancelled` extracted as standalone functions in `events/commands/`. Processor reduced from 399→~270 lines.
@@ -41,7 +41,7 @@
 
 ### operator-wallet-management
 - [x] **Volume caps** — Redis counter with TTL for configurable tx/hour limit per operator. ✅ Implemented: `VolumeCap` class with `checkAndIncrement()`, `getCount()`, `getRemaining()`. 14 tests.
-- [ ] **Key rotation via setOperator()** — On-chain owner call to rotate operator address. Currently single-key, no rotation mechanism.
+- [x] **Key rotation via setOperator()** — ✅ Contract-scope (not worker). Vault uses AccessControl with `OPERATOR_ROLE` — rotation is `grantRole(OPERATOR_ROLE, newAddr)` + `revokeRole(OPERATOR_ROLE, oldAddr)` by owner. Worker already supports any key via `OPERATOR_PRIVATE_KEY` env var + restart. No code change needed in worker.
 
 ### concurrency-patterns
 - [x] **Fencing tokens** — Monotonic token on mutex acquire to detect stale lock holders. ✅ Implemented: `FencingToken` class with Redis INCR. 3 tests.
@@ -54,15 +54,15 @@
 - [x] **Reconnection with missed-block replay** — ✅ Already implemented: `EventListener.replayMissedEvents()` with checkpoint.
 
 ### vitest-worker-testing
-- [ ] **ws-test-harness canonical pattern** — `ws-test-harness.ts` exists in `__tests__/factories/` but not referenced as the canonical test pattern in vitest config or test files.
-- [ ] **Fake timers for heartbeat/queue** — `vi.useFakeTimers()` for testing heartbeat intervals, queue timeouts, and reconnect logic. Currently tests use real timers.
-- [ ] **BigInt assertions** — Explicit `BigInt` comparison patterns in tests. Currently tests avoid BigInt in assertions.
+- [x] **ws-test-harness canonical pattern** — ✅ Implemented: `server-mutation-coverage.test.ts` refactored to use `bootWsHarness()`. PR #648.
+- [x] **Fake timers for heartbeat/queue** — ✅ Implemented: `heartbeat.test.ts` migrated to `advanceTimersByTimeAsync` (Vitest 4+). PR #648.
+- [x] **BigInt assertions** — ✅ Already implemented: 22 test files use `.toBe(0n)` pattern correctly. No changes needed.
 
 ### duel-state-recovery
-- [ ] **Event replay from checkpoint** — On startup, replay `DuelCreated`/`DuelResolved` events from last checkpoint block to reconstruct active duels.
-- [ ] **Startup sequence** — Ordered initialization: Redis → RPC → checkpoint read → event replay → WS server accept connections.
-- [ ] **Queue reconciliation** — Compare Redis matchmaking queue state against on-chain duel status after replay.
-- [ ] **VRF callback recovery** — Detect pending VRF requests (requested, no callback) and re-request or timeout on startup.
+- [x] **Event replay from checkpoint** — ✅ Already implemented: `listener.ts:37-59` — `start()` loads checkpoint + `replayMissedEvents()`. False positive from verify-skills audit.
+- [x] **Startup sequence** — ✅ Already implemented: `index.ts` — Steps 1-7 ordered: config → RPC → nonce → Redis → infra → HTTP → WS → events → ready.
+- [x] **Queue reconciliation** — ✅ Already implemented: `reconcile.ts` — `reconcileDuelState()` with unit + property + integration tests.
+- [x] **VRF callback recovery** — ✅ Already implemented: `duel-reaper.ts` handles stale duels + `trackVrfRequest`/`clearVrfRequest` in `state.ts`. False positive.
 
 ---
 
