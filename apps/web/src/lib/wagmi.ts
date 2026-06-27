@@ -157,11 +157,29 @@ function createWagmiConfig() {
   if (IS_INTEGRATION) {
     return createIntegrationConfig();
   }
+  // @security Post-Skynet sunset: explicit transports are MANDATORY.
+  // getDefaultConfig falls back to chain.rpcUrls.default which points to
+  // Skynet (sunset) — omitting transports breaks all on-chain reads silently.
+  const roninRpc = process.env.NEXT_PUBLIC_RONIN_RPC_URL;
+  const saigonRpc = process.env.NEXT_PUBLIC_SAIGON_RPC_URL;
+
+  if (!roninRpc || !saigonRpc) {
+    console.error(
+      '[CryptoDuels] Missing RPC config: NEXT_PUBLIC_RONIN_RPC_URL and/or ' +
+        'NEXT_PUBLIC_SAIGON_RPC_URL not set. Using chain defaults (may hit ' +
+        'Skynet sunset endpoint). Set these in .env.local or Vercel dashboard.',
+    );
+  }
+
   return getDefaultConfig({
     appMetadata: {
       appName: 'CryptoDuels',
       appIcon: '/icon.svg',
       appUrl: typeof window !== 'undefined' ? window.location.origin : 'https://cryptoduels.gg',
+    },
+    transports: {
+      [ronin.id]: http(roninRpc),
+      [saigon.id]: http(saigonRpc),
     },
     ...(waypointClientId
       ? {
