@@ -13,7 +13,7 @@
 | event-driven-architecture | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | message-protocol-design | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | saga-orchestration | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
-| redis-patterns | 5 | 0 | 1 | 0 | 83% | Parcial |
+| redis-patterns | 5 | 0 | 0 | 0 | 100% | ✅ Completo |
 | operator-wallet-management | 4 | 0 | 2 | 0 | 67% | Parcial |
 | concurrency-patterns | 3 | 0 | 3 | 0 | 50% | Parcial |
 | on-chain-event-listener | 2 | 0 | 3 | 0 | 40% | Pre-impl |
@@ -37,7 +37,7 @@
 - [x] **Idempotency by eventKey** — `txHash:logIndex` deduplication for saga steps. ✅ Implemented: `SagaOptions.eventKey` + module-level Set with eviction. 4 new tests.
 
 ### redis-patterns
-- [ ] **Leaderboard sorted set** — Win counts and earnings per player via `ZINCRBY`/`ZREVRANGE`. No leaderboard implementation yet.
+- [x] **Leaderboard sorted set** — Win counts and earnings per player via `ZINCRBY`/`ZREVRANGE`. ✅ Implemented: `Leaderboard` class with 5 methods. 15 tests.
 
 ### operator-wallet-management
 - [ ] **Volume caps** — Redis counter with TTL for configurable tx/hour limit per operator. Prevents runaway nonce queue on bug or attack.
