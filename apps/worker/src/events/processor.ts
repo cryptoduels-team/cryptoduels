@@ -4,22 +4,23 @@
  * domain handlers using txHash+logIndex deduplication.
  */
 
-import crypto from 'node:crypto';
 import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
-import { type DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
+import { type DuelStateManager } from '../duels/state.js';
 import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
+import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
+import { handleDuelCreated } from './commands/created.js';
+import { handleDuelCancelled } from './commands/cancelled.js';
+import { handleDuelResolved } from './commands/resolved.js';
 import { handleDepositedEvent, handleWithdrawnEvent } from './balance-handlers.js';
 import { startChessDuel } from './chess-handlers.js';
-import { notifyDuelCancelled, notifyDuelResolved } from './notify-helpers.js';
 import { startPongDuel } from './pong-handlers.js';
 import {
   handleSkillDuelDrawEvent,
@@ -148,102 +149,26 @@ export class EventProcessor {
   // @security Processes on-chain DuelCreated event. Entry amounts escrowed
   // in Vault contract. Registers duel in local state and tracks VRF request.
   private async handleDuelCreated(args: DuelCreatedArgs, log: Log): Promise<void> {
+    await handleDuelCreated(
+      args,
+      { txHash: log.transactionHash ?? '', logIndex: log.logIndex ?? 0 },
+      {
+        duelState: this.duelState,
+        sessions: this.sessions,
+        bus: this.bus,
+        deliveryManager: this.deliveryManager,
+        publicClient: this.publicClient,
+        vaultAddress: this.vaultAddress,
+      },
+    );
+
+    // Skill game routing stays here — it depends on chess/pong managers
+    // not available in the command handler interface.
     const duelId = args.duelId.toString();
     const player1 = args.player1.toLowerCase() as `0x${string}`;
     const player2 = args.player2.toLowerCase() as `0x${string}`;
     const gameType = toGameType(args.gameType);
 
-    logger.info('event:duel_created', {
-      action: 'duel_creation',
-      duelId,
-      player1,
-      player2,
-      gameType,
-      tierId: args.tierId,
-      entryAmount: args.entryAmount.toString(),
-      txHash: log.transactionHash,
-    });
-
-    this.duelState.addDuel({
-      duelId: args.duelId,
-      player1,
-      player2,
-      gameType,
-      tierId: Number(args.tierId),
-      entryAmount: args.entryAmount,
-      status: WorkerDuelStatus.ACTIVE,
-      seed: null,
-      winner: null,
-      createdAt: Date.now(),
-      resolvedAt: null,
-    });
-
-    // Track VRF request for timeout monitoring.
-    // DuelCreated event doesn't include vrfRequestHash — read from on-chain struct.
-    if (this.publicClient && this.vaultAddress) {
-      try {
-        const onChainDuel = await this.publicClient.readContract({
-          address: this.vaultAddress,
-          abi: vaultAbi,
-          functionName: 'duels',
-          args: [args.duelId],
-        });
-        const tuple = onChainDuel as readonly unknown[];
-        const vrfRequestHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string;
-
-        if (
-          vrfRequestHash &&
-          vrfRequestHash !== '0x0000000000000000000000000000000000000000000000000000000000000000'
-        ) {
-          this.duelState.trackVrfRequest(vrfRequestHash, duelId);
-          logger.debug('event:vrf_tracked', { duelId, vrfRequestHash });
-        }
-      } catch (err) {
-        // Non-fatal: VRF timeout monitor can still work without this tracking
-        // by scanning active duels directly. Log and continue.
-        logger.warn('event:vrf_track_failed', {
-          duelId,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
-
-    // Notify players with duel ID (now known from chain event).
-    // match:found is critical — route through DeliveryManager for ACK-based retry.
-    const matchFoundP1 = {
-      type: 'match:found' as const,
-      correlationId: crypto.randomUUID(),
-      payload: {
-        duelId,
-        opponent: player2,
-        gameType,
-        entryAmount: args.entryAmount.toString(),
-      },
-    };
-    const matchFoundP2 = {
-      type: 'match:found' as const,
-      correlationId: crypto.randomUUID(),
-      payload: {
-        duelId,
-        opponent: player1,
-        gameType,
-        entryAmount: args.entryAmount.toString(),
-      },
-    };
-
-    if (this.deliveryManager) {
-      this.deliveryManager.trackCritical(player1, matchFoundP1);
-      this.deliveryManager.trackCritical(player2, matchFoundP2);
-    } else {
-      this.sessions.notifyPlayer(player1, matchFoundP1);
-      this.sessions.notifyPlayer(player2, matchFoundP2);
-    }
-
-    // Skill games: init game and notify players to start playing.
-    // Instant games: notify VRF is pending.
-    // @security Routing split per GameType is CRITICAL — pre-fix a single
-    // `SKILL_TYPES_SET.has(gameType)` block forwarded BOTH chess and pong
-    // duels to `chessGameManager.createGame`, breaking pong entirely.
     if (gameType === GameType.CHESS) {
       if (this.chessGameManager) {
         startChessDuel(args, player1, player2, {
@@ -265,7 +190,6 @@ export class EventProcessor {
         logger.warn('event:pong_no_manager', { duelId, gameType });
       }
     } else {
-      // Notify both that VRF is being requested — fire-and-forget (progress ping, non-critical)
       this.sessions.notifyPlayers([player1, player2], {
         type: 'duel:resolving',
         payload: { duelId },
@@ -276,85 +200,33 @@ export class EventProcessor {
   // @security Processes on-chain DuelResolved event. Prize distribution happened on-chain.
   // Updates local state to match verified on-chain result.
   private async handleDuelResolved(args: DuelResolvedArgs, log: Log): Promise<void> {
-    const duelId = args.duelId.toString();
-    const winner = args.winner.toLowerCase() as `0x${string}`;
-    const gameType = toGameType(args.gameType);
-
-    logger.info('event:duel_resolved', {
-      action: 'duel_resolution',
-      duelId,
-      winner,
-      seed: args.seed.toString(),
-      gameType,
-      prize: args.prize.toString(),
-      fee: args.fee.toString(),
-      txHash: log.transactionHash,
-    });
-
-    const duel = this.duelState.getDuel(duelId);
-    this.duelState.resolveDuel(duelId, winner, args.seed);
-
-    if (duel) {
-      // Clear inDuel status in matchmaking
-      await this.matchmaking.clearDuel(duel.player1);
-      await this.matchmaking.clearDuel(duel.player2);
-
-      // Emit domain event to bus (subscribers: delivery manager, wide logger, etc.)
-      this.bus?.emit('DuelResolved', {
-        duelId,
-        winner,
-        loser: duel.player1 === winner ? duel.player2 : duel.player1,
-        prize: args.prize.toString(),
-        seed: args.seed.toString(),
-        gameType,
-        txHash: log.transactionHash ?? '',
-      });
-
-      // @security Notify both players — critical message with per-player correlationId.
-      // Route through DeliveryManager for ACK-based retry to survive micro-disconnects.
-      notifyDuelResolved(
-        duel.player1,
-        duel.player2,
-        { duelId, seed: args.seed.toString(), winner, gameType },
-        { sessions: this.sessions, deliveryManager: this.deliveryManager },
-      );
-    }
+    await handleDuelResolved(
+      args,
+      { txHash: log.transactionHash ?? '', logIndex: log.logIndex ?? 0 },
+      {
+        duelState: this.duelState,
+        sessions: this.sessions,
+        matchmaking: this.matchmaking,
+        bus: this.bus,
+        deliveryManager: this.deliveryManager,
+      },
+    );
   }
 
   // @security Processes on-chain DuelCancelled event. Escrowed funds returned
   // to players by Vault contract. Clears local duel/matchmaking state.
   private async handleDuelCancelled(args: DuelCancelledArgs, log: Log): Promise<void> {
-    const duelId = args.duelId.toString();
-
-    logger.info('event:duel_cancelled', {
-      action: 'duel_cancellation',
-      duelId,
-      txHash: log.transactionHash,
-    });
-
-    const duel = this.duelState.getDuel(duelId);
-    this.duelState.cancelDuel(duelId);
-
-    if (duel) {
-      await this.matchmaking.clearDuel(duel.player1);
-      await this.matchmaking.clearDuel(duel.player2);
-
-      this.bus?.emit('DuelCancelled', {
-        duelId,
-        player: duel.player1, // initiator not known from event, use player1
-        txHash: log.transactionHash ?? '',
-      });
-
-      // @security duel:cancelled is critical — route through DeliveryManager
-      // for ACK-based retry with per-player correlationId.
-      notifyDuelCancelled(
-        duel.player1,
-        duel.player2,
-        // UI copy reaches the client modal — Spanish RAE per project convention.
-        { duelId, reason: 'Duelo cancelado en cadena' },
-        { sessions: this.sessions, deliveryManager: this.deliveryManager },
-      );
-    }
+    await handleDuelCancelled(
+      args,
+      { txHash: log.transactionHash ?? '', logIndex: log.logIndex ?? 0 },
+      {
+        duelState: this.duelState,
+        sessions: this.sessions,
+        matchmaking: this.matchmaking,
+        bus: this.bus,
+        deliveryManager: this.deliveryManager,
+      },
+    );
   }
 
   // @security Processes on-chain Deposited event. Amount from verified blockchain event
