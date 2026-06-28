@@ -21,11 +21,11 @@
 - [x] WalletState discriminated union — ✅ RESUELTO (2026-06-28). Creado `apps/web/src/wallet/types.ts` con `WalletErrorCode` (7 códigos) + `WalletState` discriminated union (9 estados) + `exhaustive()` helper. TypeScript compila limpio. Los componentes existentes pueden migrar gradualmente usando narrowing automático.
 - [ ] Result type en WS handlers — `Result<T, DuelError>` para pipelines de 4+ pasos; boundary WS siempre try/catch, dominio puede usar Result
 
-## state-machine-patterns (4 NOT_IMPL)
+## state-machine-patterns (4 NOT_IMPL — 3 resueltos)
 
-- [ ] `DuelStateMachine` helper (`makeStateMachine`) — función universal que toma `Record<State, State[]>` y retorna `validate(current, next)`, `allowed(current)`, `isTerminal(state)`
-- [ ] `InvalidTransitionError` class — error tipado `InvalidTransitionError(from, to)` con mensaje descriptivo
-- [ ] `Record<DuelStatus, DuelStatus[]>` transition map — mapeo declarativo de transiciones válidas por estado
+- [x] `DuelStateMachine` helper (`makeStateMachine`) — ✅ RESUELTO (2026-06-28). Creado `packages/shared/src/types/duel-state-machine.ts` con `makeStateMachine<S>()` genérico que retorna `validate()`, `allowed()`, `isTerminal()`. Ver PR #656.
+- [x] `InvalidTransitionError` class — ✅ RESUELTO (2026-06-28). Error tipado con `from`/`to` como `DuelStatus` + mensaje descriptivo. Ver PR #656.
+- [x] `Record<DuelStatus, DuelStatus[]>` transition map — ✅ RESUELTO (2026-06-28). `DUEL_TRANSITIONS` declarativo: PENDING→[ACTIVE,CANCELLED], ACTIVE→[RESOLVED,CANCELLED], RESOLVED→[], CANCELLED→[]. Ver PR #656.
 - [ ] XState v5 — instalar `xstate` para worker (duel lifecycle complejo, VRF request, operator tx). `setup().createActor()` pattern
 
 ## idempotency-patterns (2 NOT_IMPL)
