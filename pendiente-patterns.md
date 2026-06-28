@@ -31,7 +31,7 @@
 ## idempotency-patterns (2 NOT_IMPL)
 
 - [ ] Redis-backed idempotency (`withIdempotency`) — módulo `apps/worker/src/lib/with-idempotency.ts` con SET NX atomic claim + handler execution + cached result
-- [ ] Singleflight class — `apps/worker/src/lib/singleflight.ts` para prevenir cache stampede (100 clientes piden balance simultáneamente → 1 RPC call)
+- [x] Singleflight class — ✅ RESUELTO (2026-06-28). Creado `apps/worker/src/lib/singleflight.ts` con `Singleflight` class genérica. `exec(key, fn)` dedupla llamadas concurrentes con misma key. Promise stored synchronously (critical for dedup). Cleanup automático vía `.finally()`. 7 tests. Ver PR #657.
 
 ## money-decimal-handling (2 NOT_IMPL)
 
