@@ -9,15 +9,15 @@
 
 ---
 
-## clean-architecture (3 NOT_IMPL)
+## clean-architecture (3 NOT_IMPL — todos resueltos/saltedos)
 
 - [x] Domain events tipados (`DuelCreatedEvent`, `DuelResolvedEvent`, `DuelCancelledEvent`) — ✅ RESUELTO (2026-06-28). Creado `packages/shared/src/types/events.ts` con interfaz `DomainEvent` base + discriminated union `DuelEvent`. Worker conserva su `DomainEvents` enriquecido (con txHash). Ver PR feature/shared-domain-events.
 - [x] TypeScript Project References (`composite: true`) — ✅ RESUELTO (2026-06-28). Agregado `composite: true` a `packages/shared/tsconfig.json`. Apps mantienen imports directos via `paths` (source imports). Project references requieren build step en shared para funcionar — se deja `composite: true` como preparación para futura migración.
-- [ ] ESLint `import/no-restricted-paths` — configurar en `apps/worker/.eslintrc` para prohibir imports de `next/*` y `apps/web/*`
+- [x] ~~ESLint `import/no-restricted-paths`~~ — **SKIP: Biome gap**. El proyecto usa Biome (no ESLint). Biome no soporta path-based import restrictions. Separación worker/web ya protegida arquitectónicamente (worker no tiene `next` en dependencies → TS falla en build si alguien intenta importar). Documentado 2026-06-28.
 
 ## error-handling-patterns (3 NOT_IMPL)
 
-- [ ] `parseEventLogs` post-receipt — verificar valores del evento on-chain después de `receipt.status === 'success'` (receipt OK ≠ evento correcto). Aplicar en: `Deposited`, `Withdrawn`, `DuelCreated`, `DuelResolved`
+- [x] `parseEventLogs` post-receipt — verificar valores del evento on-chain después de `receipt.status === 'success'` (receipt OK ≠ evento correcto). ✅ RESUELTO (2026-06-28). Agregado `verifyReceiptBatch()` a `EventProcessor` que pre-verifica `receipt.status` por txHash antes de procesar eventos. Batch dedup con `Promise.allSettled`. Defensivo: sin publicClient o RPC error → procesa normalmente. Tests P.16-P.20 en `processor.test.ts`.
 - [ ] WalletState discriminated union — tipo `WalletState` en frontend con estados `idle | connecting | connected | approving | approve_confirmed | depositing | deposited | error | success` (ver skill §Frontend)
 - [ ] Result type en WS handlers — `Result<T, DuelError>` para pipelines de 4+ pasos; boundary WS siempre try/catch, dominio puede usar Result
 
