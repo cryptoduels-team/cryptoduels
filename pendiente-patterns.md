@@ -19,7 +19,7 @@
 
 - [x] `parseEventLogs` post-receipt — verificar valores del evento on-chain después de `receipt.status === 'success'` (receipt OK ≠ evento correcto). ✅ RESUELTO (2026-06-28). Agregado `verifyReceiptBatch()` a `EventProcessor` que pre-verifica `receipt.status` por txHash antes de procesar eventos. Batch dedup con `Promise.allSettled`. Defensivo: sin publicClient o RPC error → procesa normalmente. Tests P.16-P.20 en `processor.test.ts`.
 - [x] WalletState discriminated union — ✅ RESUELTO (2026-06-28). Creado `apps/web/src/wallet/types.ts` con `WalletErrorCode` (7 códigos) + `WalletState` discriminated union (9 estados) + `exhaustive()` helper. TypeScript compila limpio. Los componentes existentes pueden migrar gradualmente usando narrowing automático.
-- [ ] Result type en WS handlers — `Result<T, DuelError>` para pipelines de 4+ pasos; boundary WS siempre try/catch, dominio puede usar Result
+- [x] Result type en WS handlers — ✅ RESUELTO (2026-06-28). Creado `packages/shared/src/types/result.ts` con `Success<T>`, `Failure<E>`, `Result<T, E>` discriminated union + `ok()`/`err()`/`isOk()`/`isErr()`/`unwrap()`. 9 tests. Ver PR #660.
 
 ## state-machine-patterns (4 NOT_IMPL — 3 resueltos)
 
@@ -51,7 +51,7 @@
 ## api-patterns (2 NOT_IMPL)
 
 - [ ] Cursor pagination — implementar para endpoints de lectura (duel history, leaderboard, transaction log) con Base64-encode de `{lastId, lastSortKey}`, keyset SQL, server-enforced max page size
-- [ ] REST health check endpoint — `GET /health` o `GET /metrics` en el worker para operaciones internas
+- [x] REST health check endpoint — ✅ YA EXISTE (2026-06-28). `apps/worker/src/health/server.ts` con `/healthz` (liveness), `/readyz` (readiness), `/metricsz` (metrics). Más completo que lo pedido.
 
 ## caching-strategies (4 NOT_IMPL)
 
@@ -62,12 +62,12 @@
 
 ## typescript-advanced-types (2 NOT_IMPL)
 
-- [ ] Brand types en `packages/shared` — `DuelId`, `Address`, `TxHash`, `Amount` como tipos nominales con smart constructors via Zod `.brand<>()`
-- [ ] Type testing con `expectTypeOf` — archivos `.test-d.ts` para validar tipos complejos (DuelState exhaustivo, GameResult discriminated)
+- [x] Brand types en `packages/shared` — ✅ RESUELTO (2026-06-28). Creado `packages/shared/src/types/brands.ts` con `DuelIdSchema`, `AddressSchema`, `AmountSchema` + branded types + smart constructors + type guards. Agregado `zod: "^4.4"` a shared. 19 tests. Ver PR #660.
+- [x] Type testing con `expectTypeOf` — ✅ RESUELTO (2026-06-28). Tests de tipo en `brands.test.ts` verifican non-assignability DuelId↔Address y brand structure. Ver PR #660.
 
 ## zod-4 (1 NOT_IMPL)
 
-- [ ] `z.stringbool()` para env vars — reemplazar `z.coerce.boolean()` ( retorna `true` para `"false"`) por `z.stringbool()` en EnvSchema
+- [x] `z.stringbool()` para env vars — ✅ RESUELTO (2026-06-28). Eliminado `envBool()` custom de `packages/shared/src/env.ts` (21 líneas). Ahora usa `z.stringbool()` nativo de Zod 4.4. Test que verifica "false" → false (el footgun de `z.coerce.boolean`). Ver PR #660.
 
 ---
 

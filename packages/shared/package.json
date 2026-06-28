@@ -20,6 +20,9 @@
     "type-check": "tsc --noEmit",
     "lint": "echo 'no linter configured yet'"
   },
+  "dependencies": {
+    "zod": "^4.4"
+  },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.9",
     "fast-check": "^4.8.0",
