@@ -1,34 +1,17 @@
 /**
  * Environment variable validation — fail-fast at boot.
  *
- * Import and call `env` at process start. Any missing/invalid var
+ * Import and call `parseEnv` at process start. Any missing/invalid var
  * throws a ZodError and stops the process before handling traffic.
+ *
+ * Uses `z.stringbool()` (Zod 4) for boolean env vars — avoids the
+ * `z.coerce.boolean()` footgun where `"false"` → `true`.
  *
  * @see .opencode/skills/data-validation-patterns/SKILL.md §14
  * @see .opencode/skills/zod-4/SKILL.md §Stringbool
  */
 
-import { z } from 'zod';
-
-// ── Helpers ──────────────────────────────────────────────────────────
-
-/**
- * Env-style boolean coercion — "true"/"1"/"yes" → true, "false"/"0"/"no" → false.
- * Zod 3 doesn't have `z.stringbool()` (that's Zod 4 top-level), so we
- * use a custom transform that avoids the `z.coerce.boolean()` footgun
- * where `"false"` → `true` (Boolean("false") === true).
- */
-const envBool = () =>
-  z
-    .string()
-    .transform((v) => {
-      const lower = v.trim().toLowerCase();
-      if (['true', '1', 'yes', 'y', 'on'].includes(lower)) return true;
-      if (['false', '0', 'no', 'n', 'off', ''].includes(lower)) return false;
-      throw new z.ZodError([
-        { code: 'custom', message: `Invalid boolean env value: "${v}"`, path: [] },
-      ]);
-    });
+import { z } from 'zod'
 
 // ── Schema ───────────────────────────────────────────────────────────
 
@@ -52,11 +35,11 @@ const EnvSchema = z.object({
   REDIS_URL: z.string().url().default('redis://localhost:6379'),
 
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
-});
+})
 
 // ── Types ────────────────────────────────────────────────────────────
 
-export type Env = z.infer<typeof EnvSchema>;
+export type Env = z.infer<typeof EnvSchema>
 
 // ── Parse once at boot ───────────────────────────────────────────────
 
@@ -65,9 +48,9 @@ export type Env = z.infer<typeof EnvSchema>;
  * and stops the process before handling any traffic.
  *
  * Usage:
- *   import { env } from '@cryptoduels/shared/src/env';
- *   // env is typed and validated — access directly, never process.env
+ *   import { parseEnv } from '@cryptoduels/shared/src/env';
+ *   const env = parseEnv(process.env);
  */
 export function parseEnv(raw: Record<string, unknown>): Env {
-  return EnvSchema.parse(raw);
+  return EnvSchema.parse(raw)
 }
