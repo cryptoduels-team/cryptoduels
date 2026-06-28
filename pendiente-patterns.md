@@ -45,7 +45,7 @@
 
 ## data-validation-patterns (2 NOT_IMPL)
 
-- [ ] Shared schemas en `packages/shared/src/schemas/` — mover schemas de `apps/worker/src/ws/schemas.ts` a shared para que web y worker consuman la misma fuente de verdad
+- [x] Shared schemas en `packages/shared/src/schemas/` — ✅ RESUELTO (2026-06-28). Creado `packages/shared/src/schemas/ws-messages.ts` con `BigIntDecimal`, `WsEnvelopeSchema`, `InboundMessageSchema` (discriminated union), `parseInboundMessage`. 18 tests. Ver PR #659.
 - [x] Env validation at boot (`EnvSchema`) — ✅ RESUELTO (2026-06-28). Creado `packages/shared/src/env.ts` con `EnvSchema` usando Zod 3. Valida `PORT`, `NODE_ENV`, `OPERATOR_PK`, `USDC_ADDRESS`, `CONTRACT_ADDRESS`, `REDIS_URL`, `LOG_LEVEL`. Helper `envBool()` para evitar footgun de `z.coerce.boolean()`. Consumidores llaman `parseEnv(process.env)` al arrancar.
 
 ## api-patterns (2 NOT_IMPL)
@@ -57,8 +57,8 @@
 
 - [ ] AsyncLocalStorage — no utilizado actualmente en worker (ver logging-best-practices para uso en correlation)
 - [ ] Singleflight class — prevenir cache stampede en keys con alto tráfico (player balance bajo carga)
-- [ ] Stale-while-revalidate — para game config (tiers, fee bps) con softTTL 30s + hardTTL 5 min
-- [ ] TanStack Query cache config — configurar `QueryClient` con `staleTime` por dominio (balance 5s, inDuel 5s, RNS 24h)
+- [x] Stale-while-revalidate — ✅ RESUELTO (2026-06-28). Creado `apps/web/src/hooks/use-game-config.ts` con SWR pattern: staleTime 30s, gcTime 5min. Ver PR #659.
+- [x] TanStack Query cache config — ✅ RESUELTO (2026-06-28). Creado `apps/web/src/lib/query-options.ts` con `staleTimes` por dominio (balance 5s, inDuel 5s, RNS 24h, config 5min). Ver PR #659.
 
 ## typescript-advanced-types (2 NOT_IMPL)
 

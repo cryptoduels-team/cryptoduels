@@ -1,0 +1,105 @@
+/**
+ * Shared WebSocket message schemas for CryptoDuels.
+ *
+ * Both worker (inbound validation) and frontend (outbound building)
+ * consume these schemas. Moving them to shared ensures a single source
+ * of truth for message types, versions, and field constraints.
+ *
+ * Boundary: Worker uses safeParse (inbound), frontend uses parse in tests.
+ */
+
+import { z } from 'zod'
+
+/**
+ * BigInt decimal string — validates unsigned decimal integer (no hex, no
+ * negatives, no floats). Max 78 chars = uint256 max decimal representation.
+ */
+export const BigIntDecimal = z
+  .string()
+  .regex(/^\d+$/, 'must be a decimal integer string')
+  .max(78, 'uint256 decimal string too long')
+
+/**
+ * Message version field — forward-compatible schema evolution.
+ * Default: 1. Clients MAY send `v: 2` in the future for new message formats.
+ */
+const versionField = z.number().int().min(1).default(1).optional()
+
+/** Base envelope — all WS messages share `type` and optional `v`. */
+export const WsEnvelopeSchema = z.object({
+  type: z.string().min(1),
+  v: versionField,
+})
+
+// --- Inbound (Client → Server) ---
+
+export const AuthMessageSchema = z.object({
+  v: versionField,
+  type: z.literal('auth:siwe'),
+  payload: z.object({
+    message: z.string().min(1).max(2048),
+    signature: z.string().min(1).max(256),
+  }),
+})
+
+export const QueueJoinSchema = z.object({
+  type: z.literal('queue:join'),
+  payload: z.object({
+    tier: z.number().int().min(1).max(6),
+    gameType: z.number().int().min(0).max(4).optional(),
+  }),
+})
+
+export const QueueLeaveSchema = z.object({
+  type: z.literal('queue:leave'),
+})
+
+export const QueueBotAcceptedSchema = z.object({
+  type: z.literal('queue:bot_accepted'),
+})
+
+export const DuelChooseSchema = z.object({
+  type: z.literal('duel:choose'),
+  requestId: z.string().min(1).max(64),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    choice: z.enum(['CARA', 'CRUZ']),
+  }),
+})
+
+export const DuelCancelSchema = z.object({
+  type: z.literal('duel:cancel'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+  }),
+})
+
+export const PingSchema = z.object({
+  type: z.literal('ping'),
+})
+
+/**
+ * Discriminated union of all inbound WS messages.
+ * Worker uses this for routing: the `type` field selects the schema in O(1).
+ */
+export const InboundMessageSchema = z.discriminatedUnion('type', [
+  AuthMessageSchema,
+  QueueJoinSchema,
+  QueueLeaveSchema,
+  QueueBotAcceptedSchema,
+  DuelChooseSchema,
+  DuelCancelSchema,
+  PingSchema,
+])
+
+export type InboundMessage = z.infer<typeof InboundMessageSchema>
+
+/**
+ * Parse an inbound WS message with safe error handling.
+ * Returns a Result type instead of throwing.
+ */
+export function parseInboundMessage(raw: unknown): { ok: true; data: InboundMessage } | { ok: false; error: string } {
+  const result = InboundMessageSchema.safeParse(raw)
+  if (result.success) return { ok: true, data: result.data }
+  return { ok: false, error: result.error.message }
+}
