@@ -7,7 +7,7 @@ import type {
   ServerMessage,
 } from '@cryptoduels/shared/src/types/message';
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, use, useCallback, useEffect, useReducer, useRef } from 'react';
+import { createContext, use, useEffect, useReducer, useRef } from 'react';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/shared/lib/toast';
@@ -142,89 +142,83 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   // pre/post states for ack classification. Exposed as the context `dispatch`
   // so non-WS dispatches (RESET_MATCH, CLEAR_*) keep the ref synchronously
   // current — the fix for the gameStateRef-staleness frozen-game race (#2444).
-  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- exposed as context dispatch and consumed in handleMessage's hand-narrowed dep array; unstable identity breaks consumer deps and recreates handleMessage (reconnect storms)
-  const advanceAndDispatch = useCallback((action: Action): { prev: GameState; next: GameState } => {
+  const advanceAndDispatch = (action: Action): { prev: GameState; next: GameState } => {
     const prev = gameStateRef.current;
     const next = gameReducer(prev, action);
     gameStateRef.current = next;
     dispatch(action);
     return { prev, next };
-  }, []);
+  };
 
-  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- ref-based subscriber set with a documented stable-identity contract for context consumers
-  const subscribe = useCallback((listener: WsMessageListener): (() => void) => {
+  const subscribe = (listener: WsMessageListener): (() => void) => {
     listenersRef.current.add(listener);
     return () => {
       listenersRef.current.delete(listener);
     };
-  }, []);
+  };
 
   const clearForceCancelled = () => {
     advanceAndDispatch({ type: 'CLEAR_FORCE_CANCELLED' });
   };
 
-  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- passed as onMessage into useWebSocket and consumed in connect()'s hand-narrowed dep array; unstable identity causes reconnect storms
-  const handleMessage = useCallback(
-    (msg: ServerMessage) => {
-      const action: Action = { type: 'WS_MESSAGE', payload: msg };
-      // Advance the state mirror and dispatch in one step. `prev`/`next` drive
-      // the ack disposition; the ref moves exactly once (no double-advance).
-      const { prev, next } = advanceAndDispatch(action);
+  const handleMessage = (msg: ServerMessage) => {
+    const action: Action = { type: 'WS_MESSAGE', payload: msg };
+    // Advance the state mirror and dispatch in one step. `prev`/`next` drive
+    // the ack disposition; the ref moves exactly once (no double-advance).
+    const { prev, next } = advanceAndDispatch(action);
 
-      // Notify all subscribers (game components, etc.)
-      for (const listener of listenersRef.current) {
-        try {
-          listener(msg);
-        } catch (err) {
-          wsLog('ws:subscriber_error', {
-            error: err instanceof Error ? err.message : String(err),
-            msgType: msg.type,
-          });
-        }
-      }
-
-      // Show toast for server errors so the user knows what went wrong.
-      // CHESS_GAME_NOT_FOUND is expected during timeout (server already ended
-      // the game before the client's last move arrived) — not a user error.
-      if (msg.type === 'error' && msg.payload.code !== 'CHESS_GAME_NOT_FOUND') {
-        const description = ERROR_DESCRIPTIONS[msg.payload.code] ?? msg.payload.code;
-        toast.error('Error', description);
-      }
-
-      // Sync TanStack Query cache on critical events
-      if (msg.type === 'duel:resolved') {
-        // Invalidate Wagmi's readContract query for vault balances.
-        // queryKeys.wallet.all does NOT match Wagmi's internal key shape
-        // (['readContract', { functionName, address, args, ... }]), so we
-        // use a predicate that targets the vault `balances` function directly.
-        queryClient.invalidateQueries({
-          predicate: (query) => {
-            const key = query.queryKey;
-            if (!Array.isArray(key) || key.length < 2) return false;
-            const params = key[1] as Record<string, unknown> | undefined;
-            if (!params || typeof params !== 'object') return false;
-            return params.functionName === 'balances' && params.address === VAULT_ADDRESS;
-          },
+    // Notify all subscribers (game components, etc.)
+    for (const listener of listenersRef.current) {
+      try {
+        listener(msg);
+      } catch (err) {
+        wsLog('ws:subscriber_error', {
+          error: err instanceof Error ? err.message : String(err),
+          msgType: msg.type,
         });
-        queryClient.invalidateQueries({ queryKey: queryKeys.duels.all });
       }
+    }
 
-      if (msg.type === 'match:found') {
-        queryClient.invalidateQueries({ queryKey: queryKeys.duels.all });
-      }
+    // Show toast for server errors so the user knows what went wrong.
+    // CHESS_GAME_NOT_FOUND is expected during timeout (server already ended
+    // the game before the client's last move arrived) — not a user error.
+    if (msg.type === 'error' && msg.payload.code !== 'CHESS_GAME_NOT_FOUND') {
+      const description = ERROR_DESCRIPTIONS[msg.payload.code] ?? msg.payload.code;
+      toast.error('Error', description);
+    }
 
-      // Ack every correlationId-bearing message EXCEPT one the reducer deferred
-      // (a too-early game_start): withholding its ack lets the worker's
-      // DeliveryManager retry until the client is matched and buffers it.
-      // Sent synchronously through sendRef — render-independent, so absorbed
-      // acks during steady pong play (the provider does not re-render) are not
-      // delayed. See ws/state/ack-disposition.ts.
-      if ('correlationId' in msg && msg.correlationId && !shouldDeferAck(prev, msg, next)) {
-        sendRef.current({ type: 'ack', correlationId: msg.correlationId });
-      }
-    },
-    [queryClient, advanceAndDispatch],
-  );
+    // Sync TanStack Query cache on critical events
+    if (msg.type === 'duel:resolved') {
+      // Invalidate Wagmi's readContract query for vault balances.
+      // queryKeys.wallet.all does NOT match Wagmi's internal key shape
+      // (['readContract', { functionName, address, args, ... }]), so we
+      // use a predicate that targets the vault `balances` function directly.
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey;
+          if (!Array.isArray(key) || key.length < 2) return false;
+          const params = key[1] as Record<string, unknown> | undefined;
+          if (!params || typeof params !== 'object') return false;
+          return params.functionName === 'balances' && params.address === VAULT_ADDRESS;
+        },
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.duels.all });
+    }
+
+    if (msg.type === 'match:found') {
+      queryClient.invalidateQueries({ queryKey: queryKeys.duels.all });
+    }
+
+    // Ack every correlationId-bearing message EXCEPT one the reducer deferred
+    // (a too-early game_start): withholding its ack lets the worker's
+    // DeliveryManager retry until the client is matched and buffers it.
+    // Sent synchronously through sendRef — render-independent, so absorbed
+    // acks during steady pong play (the provider does not re-render) are not
+    // delayed. See ws/state/ack-disposition.ts.
+    if ('correlationId' in msg && msg.correlationId && !shouldDeferAck(prev, msg, next)) {
+      sendRef.current({ type: 'ack', correlationId: msg.correlationId });
+    }
+  };
 
   const { state, send, disconnect } = useWebSocket({
     url: wsUrl,

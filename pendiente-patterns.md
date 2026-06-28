@@ -1,0 +1,84 @@
+# Pendiente Patterns Group — NOT_IMPL
+
+> Generado por `/verify-skills --group patterns` el 2026-06-28
+> Skills: 16 | Reglas: 80 | OK: 70 | Violation: 0 | NOT_IMPL: 29 | Drift: 0
+
+## VIOLATION
+
+- [x] **useCallback en React 19** — ✅ RESUELTO (2026-06-28). Eliminados 3 `useCallback` de `WebSocketProvider.tsx` (advanceAndDispatch, subscribe, handleMessage). React Compiler maneja memoización automáticamente. Ver PR fix/react-19-usememo-cleanup.
+
+---
+
+## clean-architecture (3 NOT_IMPL)
+
+- [ ] Domain events tipados (`DuelCreatedEvent`, `DuelResolvedEvent`, `DuelCancelledEvent`) — `packages/shared/domain/events/DuelEvents.ts` con interfaz `DomainEvent` base y `DuelEvent = DuelCreatedEvent | DuelResolvedEvent | DuelCancelledEvent`
+- [ ] TypeScript Project References (`composite: true`) — `packages/shared/tsconfig.json` necesita `composite: true`, `declaration: true`, `declarationMap: true` para que apps lo consuman como project reference
+- [ ] ESLint `import/no-restricted-paths` — configurar en `apps/worker/.eslintrc` para prohibir imports de `next/*` y `apps/web/*`
+
+## error-handling-patterns (3 NOT_IMPL)
+
+- [ ] `parseEventLogs` post-receipt — verificar valores del evento on-chain después de `receipt.status === 'success'` (receipt OK ≠ evento correcto). Aplicar en: `Deposited`, `Withdrawn`, `DuelCreated`, `DuelResolved`
+- [ ] WalletState discriminated union — tipo `WalletState` en frontend con estados `idle | connecting | connected | approving | approve_confirmed | depositing | deposited | error | success` (ver skill §Frontend)
+- [ ] Result type en WS handlers — `Result<T, DuelError>` para pipelines de 4+ pasos; boundary WS siempre try/catch, dominio puede usar Result
+
+## state-machine-patterns (4 NOT_IMPL)
+
+- [ ] `DuelStateMachine` helper (`makeStateMachine`) — función universal que toma `Record<State, State[]>` y retorna `validate(current, next)`, `allowed(current)`, `isTerminal(state)`
+- [ ] `InvalidTransitionError` class — error tipado `InvalidTransitionError(from, to)` con mensaje descriptivo
+- [ ] `Record<DuelStatus, DuelStatus[]>` transition map — mapeo declarativo de transiciones válidas por estado
+- [ ] XState v5 — instalar `xstate` para worker (duel lifecycle complejo, VRF request, operator tx). `setup().createActor()` pattern
+
+## idempotency-patterns (2 NOT_IMPL)
+
+- [ ] Redis-backed idempotency (`withIdempotency`) — módulo `apps/worker/src/lib/with-idempotency.ts` con SET NX atomic claim + handler execution + cached result
+- [ ] Singleflight class — `apps/worker/src/lib/singleflight.ts` para prevenir cache stampede (100 clientes piden balance simultáneamente → 1 RPC call)
+
+## money-decimal-handling (2 NOT_IMPL)
+
+- [ ] `formatUSDC` helper — función `formatUSDC(rawAmount: bigint): string` con `Intl.NumberFormat('es-ES')` + sufijo `' USDC'`
+- [ ] `parseUSDC` helper — wrapper sobre `viem.parseUnits` que acepta `string` (forms/API) y retorna `bigint`
+
+## logging-best-practices (2 NOT_IMPL)
+
+- [ ] AsyncLocalStorage para connection context — `WsLogContext` con `connectionId`, `playerId`, `traceId` para correlación automática de logs (overhead <2% en Node.js 22+)
+- [ ] Pino integration (opcional) — evaluar migración del logger custom a Pino v10 GA si el worker crece en complejidad (transports, child loggers, redact)
+
+## data-validation-patterns (2 NOT_IMPL)
+
+- [ ] Shared schemas en `packages/shared/src/schemas/` — mover schemas de `apps/worker/src/ws/schemas.ts` a shared para que web y worker consuman la misma fuente de verdad
+- [ ] Env validation at boot (`EnvSchema`) — `packages/shared/src/env.ts` con `z.object()` que valida `PORT`, `OPERATOR_PK`, `USDC_ADDRESS`, `CONTRACT_ADDRESS`, `REDIS_URL`, `LOG_LEVEL` al arrancar el proceso
+
+## api-patterns (2 NOT_IMPL)
+
+- [ ] Cursor pagination — implementar para endpoints de lectura (duel history, leaderboard, transaction log) con Base64-encode de `{lastId, lastSortKey}`, keyset SQL, server-enforced max page size
+- [ ] REST health check endpoint — `GET /health` o `GET /metrics` en el worker para operaciones internas
+
+## caching-strategies (4 NOT_IMPL)
+
+- [ ] AsyncLocalStorage — no utilizado actualmente en worker (ver logging-best-practices para uso en correlation)
+- [ ] Singleflight class — prevenir cache stampede en keys con alto tráfico (player balance bajo carga)
+- [ ] Stale-while-revalidate — para game config (tiers, fee bps) con softTTL 30s + hardTTL 5 min
+- [ ] TanStack Query cache config — configurar `QueryClient` con `staleTime` por dominio (balance 5s, inDuel 5s, RNS 24h)
+
+## typescript-advanced-types (2 NOT_IMPL)
+
+- [ ] Brand types en `packages/shared` — `DuelId`, `Address`, `TxHash`, `Amount` como tipos nominales con smart constructors via Zod `.brand<>()`
+- [ ] Type testing con `expectTypeOf` — archivos `.test-d.ts` para validar tipos complejos (DuelState exhaustivo, GameResult discriminated)
+
+## zod-4 (1 NOT_IMPL)
+
+- [ ] `z.stringbool()` para env vars — reemplazar `z.coerce.boolean()` ( retorna `true` para `"false"`) por `z.stringbool()` en EnvSchema
+
+---
+
+## Resumen por prioridad
+
+| Prioridad | Items | Descripción |
+|-----------|-------|-------------|
+| **P1 — Fund safety** | parseEventLogs, Env validation | Verificación post-receipt y fail-fast |
+| **P1 — Cross-domain** | Domain events, TS Project References | Decoupling y build boundaries |
+| **P2 — State consistency** | DuelStateMachine, Singleflight | Off-chain state y cache stampede |
+| **P2 — Observability** | AsyncLocalStorage, Pino | Request correlation |
+| **P3 — Type safety** | Brand types, Result type, WalletState | Compile-time guarantees |
+| **P3 — Performance** | Cursor pagination, SWR, TanStack Query | Scale y UX |
+| **P3 — Code quality** | ESLint boundaries, Shared schemas, parseUSDC/formatUSDC | DX y reutilización |
