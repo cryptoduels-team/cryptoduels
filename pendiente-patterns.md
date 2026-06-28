@@ -30,17 +30,17 @@
 
 ## idempotency-patterns (2 NOT_IMPL)
 
-- [ ] Redis-backed idempotency (`withIdempotency`) — módulo `apps/worker/src/lib/with-idempotency.ts` con SET NX atomic claim + handler execution + cached result
+- [x] Redis-backed idempotency (`withIdempotency`) — ✅ RESUELTO (2026-06-28). Creado `apps/worker/src/lib/with-idempotency.ts` con SET NX atómico, claim TTL 60s, resultado configurable (default 1h). Errores nunca se cachean (claim deleted on error). 6 tests. Ver PR #658.
 - [x] Singleflight class — ✅ RESUELTO (2026-06-28). Creado `apps/worker/src/lib/singleflight.ts` con `Singleflight` class genérica. `exec(key, fn)` dedupla llamadas concurrentes con misma key. Promise stored synchronously (critical for dedup). Cleanup automático vía `.finally()`. 7 tests. Ver PR #657.
 
 ## money-decimal-handling (2 NOT_IMPL)
 
-- [ ] `formatUSDC` helper — función `formatUSDC(rawAmount: bigint): string` con `Intl.NumberFormat('es-ES')` + sufijo `' USDC'`
-- [ ] `parseUSDC` helper — wrapper sobre `viem.parseUnits` que acepta `string` (forms/API) y retorna `bigint`
+- [x] `formatUSDC` helper — ✅ RESUELTO (2026-06-28). Creado `packages/shared/src/format.ts` con `Intl.NumberFormat('es-ES')` + sufijo `' USDC'`. Ver PR #658.
+- [x] `parseUSDC` helper — ✅ RESUELTO (2026-06-28). Wrapper sobre `viem.parseUnits` con cast `as \`${number}\``. 12 tests (incluidos roundtrip). Ver PR #658.
 
 ## logging-best-practices (2 NOT_IMPL)
 
-- [ ] AsyncLocalStorage para connection context — `WsLogContext` con `connectionId`, `playerId`, `traceId` para correlación automática de logs (overhead <2% en Node.js 22+)
+- [x] AsyncLocalStorage para connection context — ✅ RESUELTO (2026-06-28). Creado `apps/worker/src/lib/ws-log-context.ts` con `withWsContext()` + `getWsContext()`. Connection-scoped (no message-scoped). 5 tests. Ver PR #658.
 - [ ] Pino integration (opcional) — evaluar migración del logger custom a Pino v10 GA si el worker crece en complejidad (transports, child loggers, redact)
 
 ## data-validation-patterns (2 NOT_IMPL)
