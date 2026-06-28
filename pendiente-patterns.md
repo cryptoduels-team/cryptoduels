@@ -18,7 +18,7 @@
 ## error-handling-patterns (3 NOT_IMPL)
 
 - [x] `parseEventLogs` post-receipt — verificar valores del evento on-chain después de `receipt.status === 'success'` (receipt OK ≠ evento correcto). ✅ RESUELTO (2026-06-28). Agregado `verifyReceiptBatch()` a `EventProcessor` que pre-verifica `receipt.status` por txHash antes de procesar eventos. Batch dedup con `Promise.allSettled`. Defensivo: sin publicClient o RPC error → procesa normalmente. Tests P.16-P.20 en `processor.test.ts`.
-- [ ] WalletState discriminated union — tipo `WalletState` en frontend con estados `idle | connecting | connected | approving | approve_confirmed | depositing | deposited | error | success` (ver skill §Frontend)
+- [x] WalletState discriminated union — ✅ RESUELTO (2026-06-28). Creado `apps/web/src/wallet/types.ts` con `WalletErrorCode` (7 códigos) + `WalletState` discriminated union (9 estados) + `exhaustive()` helper. TypeScript compila limpio. Los componentes existentes pueden migrar gradualmente usando narrowing automático.
 - [ ] Result type en WS handlers — `Result<T, DuelError>` para pipelines de 4+ pasos; boundary WS siempre try/catch, dominio puede usar Result
 
 ## state-machine-patterns (4 NOT_IMPL)
