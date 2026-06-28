@@ -46,7 +46,7 @@
 ## data-validation-patterns (2 NOT_IMPL)
 
 - [ ] Shared schemas en `packages/shared/src/schemas/` — mover schemas de `apps/worker/src/ws/schemas.ts` a shared para que web y worker consuman la misma fuente de verdad
-- [ ] Env validation at boot (`EnvSchema`) — `packages/shared/src/env.ts` con `z.object()` que valida `PORT`, `OPERATOR_PK`, `USDC_ADDRESS`, `CONTRACT_ADDRESS`, `REDIS_URL`, `LOG_LEVEL` al arrancar el proceso
+- [x] Env validation at boot (`EnvSchema`) — ✅ RESUELTO (2026-06-28). Creado `packages/shared/src/env.ts` con `EnvSchema` usando Zod 3. Valida `PORT`, `NODE_ENV`, `OPERATOR_PK`, `USDC_ADDRESS`, `CONTRACT_ADDRESS`, `REDIS_URL`, `LOG_LEVEL`. Helper `envBool()` para evitar footgun de `z.coerce.boolean()`. Consumidores llaman `parseEnv(process.env)` al arrancar.
 
 ## api-patterns (2 NOT_IMPL)
 
