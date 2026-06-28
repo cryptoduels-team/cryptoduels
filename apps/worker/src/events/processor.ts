@@ -66,10 +66,66 @@ export class EventProcessor {
     private readonly pongEndedGames?: Map<bigint, { reason: GameEndContext['reason'] }>,
   ) {}
 
+  /**
+   * @security Verify transaction receipt status before processing events.
+   * receipt.status === 'success' ≠ event correctness, but it's a prerequisite:
+   * a reverted tx should NEVER cause state mutation. Returns true if the tx
+   * succeeded or if verification is unavailable (no publicClient / RPC error).
+   *
+   * Batches receipt checks per txHash to avoid redundant RPC calls when
+   * multiple events come from the same transaction.
+   */
+  private async verifyReceiptBatch(
+    logs: Log[],
+  ): Promise<Map<string, boolean>> {
+    const receiptStatus = new Map<string, boolean>();
+    if (!this.publicClient) return receiptStatus;
+
+    // Deduplicate txHashes within the batch (filter nulls from viem Log type)
+    const uniqueTxHashes = [
+      ...new Set(logs.map((l) => l.transactionHash).filter((h): h is `0x${string}` => !!h)),
+    ];
+
+    await Promise.allSettled(
+      uniqueTxHashes.map(async (txHash) => {
+        try {
+          const receipt = await this.publicClient!.getTransactionReceipt({ hash: txHash });
+          receiptStatus.set(txHash, receipt?.status === 'success');
+        } catch {
+          // @security Receipt check failure is non-fatal — process the event
+          // defensively. The worst case is processing a reverted event, which
+          // is bounded by idempotent handlers (same end state on replay).
+          logger.warn('events:receipt_check_failed', { txHash });
+          receiptStatus.set(txHash, true); // assume success, process defensively
+        }
+      }),
+    );
+
+    return receiptStatus;
+  }
+
   /** Process a batch of on-chain event logs */
   async processLogs(logs: Log[]): Promise<void> {
+    // @security Pre-verify receipt status for ALL events in the batch.
+    // This gates every event behind a success check and batches receipt
+    // RPC calls per unique txHash.
+    const receiptStatus = await this.verifyReceiptBatch(logs);
+
     for (const log of logs) {
       try {
+        // @security Skip events from reverted transactions — receipt status
+        // is checked per-txHash, not per-log. If receipt check was unavailable
+        // (no publicClient or RPC error), receiptStatus map is empty and we
+        // fall through to process normally (defensive mode).
+        const txHash = log.transactionHash;
+        if (txHash && receiptStatus.has(txHash) && !receiptStatus.get(txHash)) {
+          logger.warn('events:skipping_reverted_tx', {
+            txHash,
+            logIndex: log.logIndex,
+          });
+          continue;
+        }
+
         await this.processLog(log);
       } catch (err) {
         // @security Remove from dedup set so this event can be retried on the
