@@ -11,7 +11,7 @@
 
 ## clean-architecture (3 NOT_IMPL)
 
-- [ ] Domain events tipados (`DuelCreatedEvent`, `DuelResolvedEvent`, `DuelCancelledEvent`) — `packages/shared/domain/events/DuelEvents.ts` con interfaz `DomainEvent` base y `DuelEvent = DuelCreatedEvent | DuelResolvedEvent | DuelCancelledEvent`
+- [x] Domain events tipados (`DuelCreatedEvent`, `DuelResolvedEvent`, `DuelCancelledEvent`) — ✅ RESUELTO (2026-06-28). Creado `packages/shared/src/types/events.ts` con interfaz `DomainEvent` base + discriminated union `DuelEvent`. Worker conserva su `DomainEvents` enriquecido (con txHash). Ver PR feature/shared-domain-events.
 - [ ] TypeScript Project References (`composite: true`) — `packages/shared/tsconfig.json` necesita `composite: true`, `declaration: true`, `declarationMap: true` para que apps lo consuman como project reference
 - [ ] ESLint `import/no-restricted-paths` — configurar en `apps/worker/.eslintrc` para prohibir imports de `next/*` y `apps/web/*`
 
