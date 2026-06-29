@@ -77,7 +77,8 @@ if ! command -v semgrep &>/dev/null; then
   exit 0
 fi
 
-SEMGREP_OUTPUT=$(semgrep scan --config p/security-audit \
+SEMGREP_OUTPUT=$(semgrep scan \
+  --config p/security-audit --config p/smart-contracts \
   --include "*.ts" --include "*.tsx" --include "*.sol" \
   --exclude "node_modules" --exclude ".next" --exclude "dist" \
   --quiet 2>&1)
