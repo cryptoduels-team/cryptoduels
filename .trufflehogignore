@@ -1,0 +1,18 @@
+# TruffleHog ignore — false positives and noise
+# Docs: https://github.com/trufflesecurity/trufflehog#customizing-rules
+
+# Test fixtures with fake keys
+contracts/test/
+contracts/lib/
+contracts/node_modules/
+
+# Generated files
+.next/
+dist/
+node_modules/
+
+# Temp directories
+temp-ponytail-clone/
+
+# Lockfiles (no secrets, just hashes)
+pnpm-lock.yaml
