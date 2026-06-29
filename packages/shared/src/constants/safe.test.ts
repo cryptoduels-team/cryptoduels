@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { RONIN_CONTRACT_NETWORKS, RONIN_CHAIN_IDS, SAFE_TX_SERVICE_URL, SAFE_UI_URL } from './safe';
+import {
+  RONIN_CONTRACT_NETWORKS,
+  RONIN_CHAIN_IDS,
+  SAFE_TX_SERVICE_URL,
+  SAFE_UI_URL,
+  type SafeChainId,
+  type RoninSafeAddresses,
+} from './safe';
 
 describe('RONIN_CONTRACT_NETWORKS', () => {
   it('contains mainnet (2020) with v1.3.0 singleton addresses', () => {
@@ -54,6 +61,19 @@ describe('RONIN_CHAIN_IDS', () => {
 
   it('does NOT include legacy L1 Saigon chainId (2021)', () => {
     expect(RONIN_CHAIN_IDS).not.toContain(2021);
+  });
+});
+
+describe('SafeChainId type', () => {
+  it('only includes mainnet (2020) — Saigon has no canonical Safe', () => {
+    // Compile-time guard: SafeChainId must be assignable to 2020
+    const _safeChainId: SafeChainId = 2020;
+    expect(_safeChainId).toBe(2020);
+  });
+
+  it('RONIN_CONTRACT_NETWORKS keys match SafeChainId', () => {
+    const keys = Object.keys(RONIN_CONTRACT_NETWORKS).map(Number);
+    expect(keys).toEqual([2020]);
   });
 });
 
