@@ -1,0 +1,23 @@
+# aderyn.toml — Cyfrin Aderyn configuration for CryptoDuels
+#
+# Usage:
+#   cd contracts && npx hardhat compile && aderyn .
+#
+# IMPORTANT: Hardhat does NOT auto-compile. Always chain compile && aderyn.
+# Found in: .opencode/skills/aderyn-analysis/SKILL.md
+version = 1
+
+# Base path for resolving remappings
+root = "."
+
+# Path segments to exclude
+exclude = ["test/", "mocks/", "node_modules/"]
+
+[detectors]
+# Suppress known false positives for our setup:
+# - push-zero-opcode: Solidity 0.8.28 uses PUSH0 — not a vulnerability
+# - unspecific-solidity-pragma: We pin 0.8.28 in hardhat.config.ts
+exclude = [
+  "push-zero-opcode",
+  "unspecific-solidity-pragma",
+]
