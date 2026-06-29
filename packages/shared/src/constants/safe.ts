@@ -25,12 +25,20 @@ export interface RoninSafeAddresses {
 }
 
 /**
+ * Chain IDs where Safe v1.3.0 is canonically deployed on Ronin.
+ *
+ * Only mainnet (2020) has Safe. Saigon (202601) does NOT — Safe contracts
+ * are not in the safe-deployments registry for that chain.
+ */
+export type SafeChainId = 2020;
+
+/**
  * Safe v1.3.0 canonical addresses on Ronin mainnet (chainId 2020).
  *
  * @security MANDATORY: pass `contractNetworks: RONIN_CONTRACT_NETWORKS` to
  * `Safe.init()` — protocol-kit does NOT auto-detect Ronin.
  */
-export const RONIN_CONTRACT_NETWORKS: Record<number, RoninSafeAddresses> = {
+export const RONIN_CONTRACT_NETWORKS: Record<SafeChainId, RoninSafeAddresses> = {
   [2020]: {
     // mainnet
     safeSingletonAddress: '0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552',
