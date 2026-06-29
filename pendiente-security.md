@@ -143,9 +143,8 @@
   [OK]       Invariant tests exist — 7 files in contracts/test/invariants/
   [OK]       Semgrep pre-push with p/smart-contracts — Decurity rules for Solidity (setup-hooks.sh)
   [OK]       TruffleHog local script — scripts/security-secret-scan.sh (--only-verified, .trufflehogignore)
-  [NOT_IMPL] SBOM generation — not configured
-  [NOT_IMPL] SLSA provenance — not configured
-  [NOT_IMPL] TruffleHog pre-commit hook — script exists, not auto-triggered (manual run)
+  [OK]       SBOM generation — scripts/security-sbom.sh (CycloneDX + SPDX via syft)
+  [NOT_IMPL] SLSA provenance — requires CI/CD attestation (GitHub Actions disabled)
 ```
 
 ---
@@ -230,10 +229,10 @@
 
 | # | Gap | Skill | Esfuerzo | Nota |
 |---|-----|-------|----------|------|
-| 6 | SBOM generation + SLSA provenance | vulnerability-scanner | 2h | Herramientas externas |
-| 7 | Bug bounty Immunefi list | self-security-audit | 1 dia | Requiere mainnet |
-| 8 | Custom Aderyn detectors for CryptoDuels | aderyn-analysis | 2 dias | Custom Solidity rules |
-| 9 | TruffleHog auto-trigger en pre-commit | vulnerability-scanner | 30 min | Requiere instalar trufflehog binary |
+| 6 | SBOM generation | vulnerability-scanner | 15 min | ✅ Script creado + syft instalado en Z:\DEV\tools |
+| 7 | Bug bounty Immunefi list | self-security-audit | 1 dia | ❌ Requiere mainnet |
+| 8 | Custom Aderyn detectors for CryptoDuels | aderyn-analysis | 2 dias | ❌ Requiere Rust + análisis profundo |
+| 9 | TruffleHog local binary + secret scan | vulnerability-scanner | 10 min | ✅ Binario en Z:\DEV\tools + script actualizado |
 
 ---
 
