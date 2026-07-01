@@ -10,11 +10,18 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const { gsapHookSpy, fromToSpy, toArraySpy } = vi.hoisted(() => ({
-  gsapHookSpy: vi.fn(),
-  fromToSpy: vi.fn(),
-  toArraySpy: vi.fn(),
-}));
+const { gsapHookSpy, fromToSpy, toArraySpy, matchMediaSpy } = vi.hoisted(() => {
+  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: { conditions?: Record<string, boolean> }) => void) => {
+    cb({ conditions: { isDesktop: true, reduceMotion: false } });
+  });
+
+  return {
+    gsapHookSpy: vi.fn(),
+    fromToSpy: vi.fn(),
+    toArraySpy: vi.fn(),
+    matchMediaSpy: vi.fn(() => ({ add: mmAdd, revert: vi.fn() })),
+  };
+});
 
 // Defer the callback to a post-mount effect so containerRef.current is populated.
 // Real @gsap/react uses useGSAP under the hood with useLayoutEffect; useEffect
@@ -34,6 +41,7 @@ vi.mock('gsap', () => ({
   default: {
     registerPlugin: vi.fn(),
     fromTo: fromToSpy,
+    matchMedia: matchMediaSpy,
     utils: { toArray: toArraySpy },
   },
 }));
@@ -64,8 +72,8 @@ describe('ScrollReveal — single mode (no staggerSelector)', () => {
     render(<ScrollReveal>single</ScrollReveal>);
     expect(fromToSpy).toHaveBeenCalledTimes(1);
     const [, fromVars, toVars] = fromToSpy.mock.calls[0];
-    expect(fromVars).toEqual({ y: 24, opacity: 0 });
-    expect(toVars).toMatchObject({ y: 0, opacity: 1, duration: 0.8 });
+    expect(fromVars).toEqual({ y: 24, autoAlpha: 0 });
+    expect(toVars).toMatchObject({ y: 0, autoAlpha: 1, duration: 0.8 });
   });
 });
 
@@ -87,7 +95,7 @@ describe('ScrollReveal — stagger mode (staggerSelector set)', () => {
     );
     expect(fromToSpy).toHaveBeenCalledTimes(1);
     const [, fromVars, toVars] = fromToSpy.mock.calls[0];
-    expect(fromVars).toEqual({ y: 30, opacity: 0 });
-    expect(toVars).toMatchObject({ y: 0, opacity: 1, stagger: 0.25 });
+    expect(fromVars).toEqual({ y: 30, autoAlpha: 0 });
+    expect(toVars).toMatchObject({ y: 0, autoAlpha: 1, stagger: 0.25 });
   });
 });
