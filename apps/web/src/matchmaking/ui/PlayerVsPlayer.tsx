@@ -1,6 +1,9 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
+import { useBatchRnsNames, formatRnsDisplay } from '@/shared/hooks/useBatchRnsNames';
 
 interface PlayerVsPlayerProps {
   playerAddress: string;
@@ -10,15 +13,15 @@ interface PlayerVsPlayerProps {
   isBot?: boolean;
 }
 
-function CircleLabel({ children, className }: { children: ReactNode; className?: string }) {
+function CircleLabel({ children, className, title }: { children: ReactNode; className?: string; title?: string }) {
   return (
-    <span className={cn('font-mono text-[12px] font-normal text-text-dimmed', className)}>
+    <span className={cn('font-mono text-[12px] font-normal text-text-dimmed', className)} title={title}>
       {children}
     </span>
   );
 }
 
-function PlayerCircleXl({ address }: { address: string }) {
+function PlayerCircleXl({ address, displayName }: { address: string; displayName: string }) {
   return (
     <div className="flex flex-col items-center gap-3">
       <div
@@ -46,7 +49,7 @@ function PlayerCircleXl({ address }: { address: string }) {
           </div>
         </div>
       </div>
-      <CircleLabel>{truncateAddress(address)}</CircleLabel>
+      <CircleLabel title={address}>{displayName}</CircleLabel>
     </div>
   );
 }
@@ -73,7 +76,7 @@ function OpponentCircleSearching() {
   );
 }
 
-function OpponentCircleFound({ address, isBot }: { address: string; isBot?: boolean }) {
+function OpponentCircleFound({ address, displayName, isBot }: { address: string; displayName?: string; isBot?: boolean }) {
   const label = isBot ? 'Bot' : 'Oponente';
   return (
     <div className="flex flex-col items-center gap-3">
@@ -110,7 +113,7 @@ function OpponentCircleFound({ address, isBot }: { address: string; isBot?: bool
           </div>
         </div>
       </div>
-      <CircleLabel>{isBot ? 'Bot transparente' : truncateAddress(address)}</CircleLabel>
+      <CircleLabel title={address}>{isBot ? 'Bot transparente' : (displayName || truncateAddress(address))}</CircleLabel>
     </div>
   );
 }
@@ -121,9 +124,15 @@ export function PlayerVsPlayer({
   phase,
   isBot,
 }: PlayerVsPlayerProps) {
+  // rns-05: Batch resolve both addresses to .ron names in a single multicall
+  const addresses = [playerAddress, ...(opponentAddress ? [opponentAddress] : [])];
+  const rnsResults = useBatchRnsNames({ addresses });
+  const playerName = formatRnsDisplay(rnsResults[0]);
+  const opponentName = opponentAddress && rnsResults[1] ? formatRnsDisplay(rnsResults[1]) : undefined;
+
   return (
     <section className="flex items-center justify-center gap-16" aria-label="Jugadores enfrentados">
-      <PlayerCircleXl address={playerAddress} />
+      <PlayerCircleXl address={playerAddress} displayName={playerName} />
 
       {/* VS */}
       <div className="flex h-[140px] items-center justify-center w-[100px]">
@@ -137,7 +146,7 @@ export function PlayerVsPlayer({
       </div>
 
       {phase === 'found' && opponentAddress ? (
-        <OpponentCircleFound address={opponentAddress} isBot={isBot} />
+        <OpponentCircleFound address={opponentAddress} displayName={opponentName} isBot={isBot} />
       ) : (
         <OpponentCircleSearching />
       )}
