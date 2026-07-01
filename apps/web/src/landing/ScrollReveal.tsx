@@ -30,46 +30,63 @@ export function ScrollReveal({
       const container = containerRef.current;
       if (!container) return;
 
-      if (staggerSelector) {
-        // Batch mode: stagger multiple children
-        const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
-        if (elements.length) {
-          // Use fromTo (not from) to guarantee final visible state
-          gsap.fromTo(
-            elements,
-            { y: 30, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.8,
-              stagger,
-              ease: 'expo.out',
-              scrollTrigger: {
-                trigger: container,
-                start: 'top 85%',
-                toggleActions: 'play none none none',
+      const mm = gsap.matchMedia();
+
+      mm.add(
+        {
+          isDesktop: '(min-width: 768px)',
+          reduceMotion: '(prefers-reduced-motion: reduce)',
+        },
+        (context) => {
+          const reduceMotion = Boolean(context.conditions?.reduceMotion);
+          const duration = reduceMotion ? 0 : 0.8;
+
+          if (staggerSelector) {
+            // Batch mode: stagger multiple children
+            const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
+            if (elements.length) {
+              // Use autoAlpha (not opacity) — visibility:hidden prevents pointer blocking
+              gsap.fromTo(
+                elements,
+                { y: 30, autoAlpha: 0 },
+                {
+                  y: 0,
+                  autoAlpha: 1,
+                  duration,
+                  stagger,
+                  ease: 'expo.out',
+                  scrollTrigger: {
+                    trigger: container,
+                    start: 'top 85%',
+                    toggleActions: 'play none none none',
+                  },
+                },
+              );
+            }
+          } else {
+            // Single element reveal
+            gsap.fromTo(
+              container,
+              { y: 24, autoAlpha: 0 },
+              {
+                y: 0,
+                autoAlpha: 1,
+                duration,
+                ease: 'expo.out',
+                scrollTrigger: {
+                  trigger: container,
+                  start: 'top 85%',
+                  toggleActions: 'play none none none',
+                },
               },
-            },
-          );
-        }
-      } else {
-        // Single element reveal
-        gsap.fromTo(
-          container,
-          { y: 24, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.8,
-            ease: 'expo.out',
-            scrollTrigger: {
-              trigger: container,
-              start: 'top 85%',
-              toggleActions: 'play none none none',
-            },
-          },
-        );
-      }
+            );
+          }
+        },
+      );
+
+      return () => {
+        mm.revert();
+      };
     },
     { scope: containerRef },
   );
