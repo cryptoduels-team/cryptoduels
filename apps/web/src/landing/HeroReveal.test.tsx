@@ -10,10 +10,16 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 // Use vi.hoisted so the spies survive vi.mock's top-of-file hoisting.
-const { useGSAPSpy, fromToSpy, timelineSpy } = vi.hoisted(() => {
+const { useGSAPSpy, fromToSpy, timelineSpy, matchMediaSpy } = vi.hoisted(() => {
   const fromToInner = vi.fn();
   // Force chainable return so the chained timeline.fromTo(...).fromTo(...) works.
   fromToInner.mockReturnValue({ fromTo: fromToInner });
+
+  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: Record<string, boolean>) => void) => {
+    // Eager-invoke the callback so animations execute during render
+    cb({ conditions: { isDesktop: true, reduceMotion: false } });
+  });
+
   return {
     useGSAPSpy: vi.fn((fn: () => void) => {
       // Eager-invoke the callback as GSAP would, so the timeline assertion fires.
@@ -21,6 +27,7 @@ const { useGSAPSpy, fromToSpy, timelineSpy } = vi.hoisted(() => {
     }),
     fromToSpy: fromToInner,
     timelineSpy: vi.fn(() => ({ fromTo: fromToInner })),
+    matchMediaSpy: vi.fn(() => ({ add: mmAdd, revert: vi.fn() })),
   };
 });
 
@@ -29,6 +36,7 @@ vi.mock('gsap', () => ({
   default: {
     registerPlugin: vi.fn(),
     timeline: timelineSpy,
+    matchMedia: matchMediaSpy,
   },
 }));
 
