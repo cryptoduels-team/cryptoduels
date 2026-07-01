@@ -15,7 +15,7 @@ const { useGSAPSpy, fromToSpy, timelineSpy, matchMediaSpy } = vi.hoisted(() => {
   // Force chainable return so the chained timeline.fromTo(...).fromTo(...) works.
   fromToInner.mockReturnValue({ fromTo: fromToInner });
 
-  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: Record<string, boolean>) => void) => {
+  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: { conditions?: Record<string, boolean> }) => void) => {
     // Eager-invoke the callback so animations execute during render
     cb({ conditions: { isDesktop: true, reduceMotion: false } });
   });

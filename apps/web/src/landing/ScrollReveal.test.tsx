@@ -11,7 +11,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const { gsapHookSpy, fromToSpy, toArraySpy, matchMediaSpy } = vi.hoisted(() => {
-  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: Record<string, boolean>) => void) => {
+  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: { conditions?: Record<string, boolean> }) => void) => {
     cb({ conditions: { isDesktop: true, reduceMotion: false } });
   });
 

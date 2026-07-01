@@ -13,7 +13,7 @@ const { fromToInner, timelineSpy, toArraySpy, gsapMatchMediaSpy } = vi.hoisted((
   const fromToInner = vi.fn();
   fromToInner.mockReturnValue({ fromTo: fromToInner });
 
-  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: Record<string, boolean>) => void) => {
+  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: { conditions?: Record<string, boolean> }) => void) => {
     cb({ conditions: { isDesktop: true, reduceMotion: false } });
   });
 
