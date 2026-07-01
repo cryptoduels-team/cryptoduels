@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "composite": true,
     "types": ["node"],
     "module": "nodenext",
     "moduleResolution": "nodenext",
@@ -9,6 +10,9 @@
     "declaration": true,
     "sourceMap": true
   },
+  "references": [
+    { "path": "../../packages/shared" }
+  ],
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

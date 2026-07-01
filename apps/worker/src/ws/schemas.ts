@@ -27,9 +27,20 @@ const BigIntDecimal = z
 
 // --- Inbound (Client → Server) ---
 
+/**
+ * Optional correlationId for client→server messages.
+ * When present, the worker deduplicates by playerId:correlationId via Redis
+ * SET NX. Clients SHOULD include this on state-mutating messages (queue:join,
+ * duel:choose, chess:move, etc.) to prevent duplicate processing on reconnect.
+ *
+ * @see idempotency-patterns SKILL.md §WebSocket Message Dedup
+ */
+const optionalCorrelationId = z.string().min(1).max(64).optional();
+
 export const AuthMessageSchema = z.object({
   v: versionField,
   type: z.literal('auth:siwe'),
+  correlationId: optionalCorrelationId,
   payload: z.object({
     message: z.string().min(1).max(2048),
     signature: z.string().min(1).max(256),
@@ -38,6 +49,7 @@ export const AuthMessageSchema = z.object({
 
 export const QueueJoinSchema = z.object({
   type: z.literal('queue:join'),
+  correlationId: optionalCorrelationId,
   payload: z.object({
     tier: z.number().int().min(1).max(6),
     gameType: z.number().int().min(0).max(4).optional(),
@@ -46,14 +58,17 @@ export const QueueJoinSchema = z.object({
 
 export const QueueLeaveSchema = z.object({
   type: z.literal('queue:leave'),
+  correlationId: optionalCorrelationId,
 });
 
 export const QueueBotAcceptedSchema = z.object({
   type: z.literal('queue:bot_accepted'),
+  correlationId: optionalCorrelationId,
 });
 
 export const DuelChooseSchema = z.object({
   type: z.literal('duel:choose'),
+  correlationId: optionalCorrelationId,
   requestId: z.string().min(1).max(64),
   payload: z.object({
     duelId: BigIntDecimal,
@@ -69,12 +84,14 @@ export const AckSchema = z.object({
 
 export const PingSchema = z.object({
   type: z.literal('ping'),
+  correlationId: optionalCorrelationId,
 });
 
 // --- Chess messages ---
 
 export const ChessMoveSchema = z.object({
   type: z.literal('chess:move'),
+  correlationId: optionalCorrelationId,
   payload: z.object({
     duelId: BigIntDecimal,
     move: z.string().min(2).max(10), // UCI or SAN notation (e.g. "e2e4", "Nf3")
@@ -84,6 +101,7 @@ export const ChessMoveSchema = z.object({
 
 export const ChessResignSchema = z.object({
   type: z.literal('chess:resign'),
+  correlationId: optionalCorrelationId,
   payload: z.object({
     duelId: BigIntDecimal,
   }),
@@ -91,6 +109,7 @@ export const ChessResignSchema = z.object({
 
 export const ChessDrawOfferSchema = z.object({
   type: z.literal('chess:draw_offer'),
+  correlationId: optionalCorrelationId,
   payload: z.object({
     duelId: BigIntDecimal,
   }),
@@ -98,6 +117,7 @@ export const ChessDrawOfferSchema = z.object({
 
 export const ChessDrawAcceptSchema = z.object({
   type: z.literal('chess:draw_accept'),
+  correlationId: optionalCorrelationId,
   payload: z.object({
     duelId: BigIntDecimal,
   }),
@@ -116,6 +136,7 @@ export const ChessDrawAcceptSchema = z.object({
  */
 export const PongPaddleInputSchema = z.object({
   type: z.literal('pong:paddle_input'),
+  correlationId: optionalCorrelationId,
   payload: z.object({
     duelId: BigIntDecimal,
     sequenceNumber: z.number().int().nonnegative().max(0xffffffff),
@@ -133,6 +154,7 @@ export const PongPaddleInputSchema = z.object({
 
 export const PongResignSchema = z.object({
   type: z.literal('pong:resign'),
+  correlationId: optionalCorrelationId,
   payload: z.object({
     duelId: BigIntDecimal,
   }),

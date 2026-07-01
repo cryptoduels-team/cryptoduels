@@ -12,7 +12,7 @@ export const TIERS: readonly TierConfig[] = Object.freeze([
   Object.freeze({ id: 4, name: 'Pro', entryAmount: 25_000000n, feeBps: 300 }),
   Object.freeze({ id: 5, name: 'Elite', entryAmount: 50_000000n, feeBps: 250 }),
   Object.freeze({ id: 6, name: 'Champion', entryAmount: 100_000000n, feeBps: 200 }),
-] as const);
+] as const satisfies readonly TierConfig[]);
 
 /**
  * Calculate prize for a tier: pot - fee.

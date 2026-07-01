@@ -15,7 +15,7 @@
  * exposes a message dispatcher.
  */
 
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
 
 type Send = (msg: { type: 'queue:bot_accepted' } | { type: 'queue:leave' }) => void;
 
@@ -31,19 +31,17 @@ export interface BotOfferHandler {
 export function useBotOfferHandler(send: Send): BotOfferHandler {
   const submittedRef = useRef(false);
 
-  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- returned in public API; stable identity prevents churn at call sites that dep on it
-  const acceptBotOffer = useCallback(() => {
+  const acceptBotOffer = () => {
     if (submittedRef.current) return;
     submittedRef.current = true;
     send({ type: 'queue:bot_accepted' });
-  }, [send]);
+  };
 
-  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- returned in public API; stable identity prevents churn at call sites that dep on it
-  const declineBotOffer = useCallback(() => {
+  const declineBotOffer = () => {
     if (submittedRef.current) return;
     submittedRef.current = true;
     send({ type: 'queue:leave' });
-  }, [send]);
+  };
 
   const reset = () => {
     submittedRef.current = false;

@@ -20,6 +20,9 @@ import { BOT, BOT_DELAY, CHAIN_ID, DEFAULT_BALANCE, RPC_URL, VAULT } from './con
 export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
   const queue = overrides?.matchmaking ?? new MatchmakingQueue();
   return {
+    redis: {
+      set: vi.fn().mockResolvedValue('OK'),
+    } as unknown as HandlerDeps['redis'],
     matchmaking: queue,
     duelCreator: {
       createDuel: vi.fn().mockResolvedValue(undefined),
