@@ -4,8 +4,22 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
+
+vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
+  useBatchRnsNames: vi.fn(({ addresses }) =>
+    addresses.map((addr: string) => ({
+      address: addr,
+      name: null,
+      isLoading: false,
+      isError: false,
+    })),
+  ),
+  formatRnsDisplay: vi.fn((result: { name: string | null; address: string }) =>
+    result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
+  ),
+}));
 
 const PLAYER = '0xabc1234567890abcdef1234567890abcdef12345';
 const OPPONENT = '0xdef0987654321fedcba0987654321fedcba09876';
