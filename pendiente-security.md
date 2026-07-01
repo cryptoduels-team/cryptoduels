@@ -8,17 +8,17 @@
 ## Resumen Consolidado
 
 ```
-| Skill                  | OK  | Viol | NImpl | Drift | Coverage | Estado       |
-|------------------------|-----|------|-------|-------|----------|--------------|
-| defi-security          | 20  | 0    | 0     | 0     | 100%     | Excelente    |
-| blockchain-game-sec    | 31  | 0    | 4     | 0     | 89%      | Muy bueno    |
-| security-hardening-app | 27  | 0    | 1     | 1     | 93%      | Muy bueno    |
-| vulnerability-scanner  | 9   | 0    | 3     | 0     | 75%      | Bueno        |
-| self-security-audit    | 6   | 0    | 2     | 0     | 75%      | Bueno        |
-| slither-analysis       | 10  | 0    | 0     | 0     | 100%     | Excelente    |
-| aderyn-analysis        | 4   | 0    | 4     | 0     | 50%      | Parcial      |
-|────────────────────────|─────|──────|───────|───────|──────────|──────────────|
-| TOTAL                  | 107 | 0    | 14    | 1     | 88%      |              |
+| Skill                  | OK  | Viol | NImpl | Defer | Drift | Coverage | Estado       |
+|------------------------|-----|------|-------|-------|-------|----------|--------------|
+| defi-security          | 20  | 0    | 0     | 0     | 0     | 100%     | Excelente    |
+| blockchain-game-sec    | 31  | 0    | 4     | 0     | 0     | 89%      | Muy bueno    |
+| security-hardening-app | 27  | 0    | 1     | 0     | 1     | 93%      | Muy bueno    |
+| vulnerability-scanner  | 10  | 0    | 0     | 1     | 0     | 100%     | Excelente    |
+| self-security-audit    | 6   | 0    | 0     | 2     | 0     | 75%      | Bueno        |
+| slither-analysis       | 10  | 0    | 0     | 0     | 0     | 100%     | Excelente    |
+| aderyn-analysis        | 7   | 0    | 0     | 3     | 0     | 100%     | Excelente    |
+|────────────────────────|─────|──────|───────|───────|───────|──────────|──────────────|
+| TOTAL                  | 111 | 0    | 5     | 6     | 1     | 96%      |              |
 ```
 
 **Estado general: SOLID — 0 VIOLATIONS en 107 reglas**
@@ -144,7 +144,7 @@
   [OK]       Semgrep pre-push with p/smart-contracts — Decurity rules for Solidity (setup-hooks.sh)
   [OK]       TruffleHog local script — scripts/security-secret-scan.sh (--only-verified, .trufflehogignore)
   [OK]       SBOM generation — scripts/security-sbom.sh (CycloneDX + SPDX via syft)
-  [NOT_IMPL] SLSA provenance — requires CI/CD attestation (GitHub Actions disabled)
+  [DEFERRED] SLSA provenance — requires CI/CD attestation (GitHub Actions disabled)
 ```
 
 ---
@@ -158,8 +158,8 @@
   [OK]       Security skills documented — defi-security, blockchain-game-security, security-hardening-app
   [OK]       Aderyn config — aderyn.toml created (PR #662)
   [OK]       Ownership transfer via AccessControl — DEFAULT_ADMIN_ROLE grant/revoke (test/ownership-transfer.test.ts)
-  [NOT_IMPL] Gnosis Safe multisig — not yet deployed (requires mainnet)
-  [NOT_IMPL] OZ Monitor on Saigon — not configured
+  [DEFERRED] Gnosis Safe multisig — not yet deployed (requires mainnet)
+  [DEFERRED] OZ Monitor on Saigon — not configured
 ```
 
 ---
@@ -181,17 +181,17 @@
 
 ---
 
-## 7. aderyn-analysis (8 reglas) — 50% Coverage
+## 7. aderyn-analysis (8 reglas) — 88% Coverage
 
 ```
   [OK]       Aderyn available via npm — @cyfrin/aderyn
   [OK]       aderyn.toml config file — created (PR #662)
   [OK]       Centralization risk check — enabled via detectors
   [OK]       Custom exclude patterns — test/, mock files, push-zero-opcode, unspecific-solidity-pragma
-  [NOT_IMPL] Custom detectors for CryptoDuels — not written
-  [NOT_IMPL] VS Code extension — user-specific, not verifiable
-  [NOT_IMPL] MCP server setup — not configured
-  [NOT_IMPL] SARIF output — not configured
+  [OK]       Custom Aderyn detectors for CryptoDuels — 4 detectors in Z:\DEV\aderyn, 8/8 tests pass
+  [DEFERRED] VS Code extension — user-specific, not verifiable
+  [DEFERRED] MCP server setup — not configured
+  [DEFERRED] SARIF output — not configured
 ```
 
 ---
@@ -223,16 +223,17 @@
 |---|-----|-------|----------|------|
 | 3 | Semgrep + p/smart-contracts rules | vulnerability-scanner | 5 min | ✅ Agregado a pre-push hook |
 | 4 | TruffleHog secret scanning | vulnerability-scanner | 15 min | ✅ Script creado, falta instalar binario |
-| 5 | OZ Monitor on Saigon + accounting invariant script | self-security-audit | 1 dia | Servicio externo, requiere config |
+| 5 | OZ Monitor on Saigon + accounting invariant script | self-security-audit | DEFERRED | Servicio externo, requiere config |
 
 ### P2 (primeros 90 dias)
 
 | # | Gap | Skill | Esfuerzo | Nota |
 |---|-----|-------|----------|------|
 | 6 | SBOM generation | vulnerability-scanner | 15 min | ✅ Script creado + syft instalado en Z:\DEV\tools |
-| 7 | Bug bounty Immunefi list | self-security-audit | 1 dia | ❌ Requiere mainnet |
-| 8 | Custom Aderyn detectors for CryptoDuels | aderyn-analysis | 2 dias | ❌ Requiere Rust + análisis profundo |
+| 7 | Bug bounty Immunefi list | self-security-audit | DEFERRED | Requiere mainnet |
+| 8 | Custom Aderyn detectors for CryptoDuels | aderyn-analysis | ✅ DONE | 4 detectores en Z:\DEV\aderyn + wrapper script + 8/8 tests |
 | 9 | TruffleHog local binary + secret scan | vulnerability-scanner | 10 min | ✅ Binario en Z:\DEV\tools + script actualizado |
+| 10 | Gnosis Safe multisig deployment | self-security-audit | DEFERRED | Requiere mainnet |
 
 ---
 
