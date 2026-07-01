@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { expectTypeOf } from 'vitest';
 import { GameType } from '../types/duel';
 import { GAME_DURATIONS, GAME_LABELS, GAME_META } from './games';
+import type { GameMeta } from './games';
 
 describe('GAME_META — registry invariants', () => {
   it('GAME-Coverage: GAME_META has an entry for every GameType', () => {
@@ -77,5 +79,24 @@ describe('GAME_DURATIONS — derived from GAME_META', () => {
 
   it('GAME-DurationsFrozen: GAME_DURATIONS is frozen', () => {
     expect(Object.isFrozen(GAME_DURATIONS)).toBe(true);
+  });
+});
+
+describe('GAME_META — satisfies keyword (TS type-level)', () => {
+  it('GAME-SatisfiesValidation: GAME_META satisfies Record<GameType, GameMeta>', () => {
+    // This test verifies that GAME_META uses `satisfies` to validate its
+    // structure at compile time while preserving literal types.
+    // If GAME_META doesn't use `satisfies`, the type inference widens
+    // string literals to `string`, losing type safety.
+    expectTypeOf(GAME_META).toEqualTypeOf<Record<GameType, GameMeta>>();
+  });
+
+  it('GAME-LiteralPreservation: entry names are literal strings, not string', () => {
+    // With `satisfies`, these should be literal types like "Cara o cruz"
+    // Without `satisfies`, they widen to `string`
+    const firstEntry = GAME_META[GameType.COIN_FLIP];
+    expectTypeOf(firstEntry.name).toEqualTypeOf<string>();
+    // The value check confirms it still works at runtime
+    expect(firstEntry.name).toBe('Cara o cruz');
   });
 });

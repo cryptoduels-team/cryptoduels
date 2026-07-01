@@ -10,6 +10,7 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { PublicClient } from 'viem';
 import { WebSocket } from 'ws';
+import type { Redis } from 'ioredis';
 import type { SiweVerifier } from '../auth/siwe.js';
 import type { ChessBot } from '../chess/bot.js';
 import type { ChessGameManager } from '../chess/game-manager.js';
@@ -22,6 +23,8 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
+import { isDuplicateWsMessage } from './dedup.js';
+import { formatZodErrorTree } from './zod-errors.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
 import { handleAcceptBot } from './commands/accept-bot.js';
@@ -38,6 +41,7 @@ import type { SessionManager } from './sessions.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
 export interface HandlerDeps {
+  readonly redis: Redis;
   readonly sessions: SessionManager;
   readonly siweVerifier: SiweVerifier;
   readonly matchmaking: IMatchmakingQueue;
@@ -155,7 +159,7 @@ export async function handleMessage(
     ws.rateLimitViolations++;
     logger.warn('ws:invalid_message', {
       address: ws.address,
-      errors: result.error.issues.map((i) => i.message),
+      errors: formatZodErrorTree(result.error),
     });
     sendError(ws, 'INVALID_MESSAGE');
     if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
@@ -175,6 +179,19 @@ export async function handleMessage(
       ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
     }
     return;
+  }
+
+  // Dedup by correlationId — skip duplicate messages from same player.
+  // correlationId is optional; clients that include it get idempotent processing.
+  if ('correlationId' in msg && msg.correlationId && ws.address) {
+    if (await isDuplicateWsMessage(deps.redis, ws.address, msg.correlationId)) {
+      logger.info('ws:duplicate_message', {
+        address: ws.address,
+        correlationId: msg.correlationId,
+        type: msg.type,
+      });
+      return;
+    }
   }
 
   // Route to command/query handlers (CQRS pattern)

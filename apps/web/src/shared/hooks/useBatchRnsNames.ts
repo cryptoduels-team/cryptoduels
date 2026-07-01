@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import { namehash, type Address } from 'viem';
 import { useReadContracts } from 'wagmi';
 import { truncateAddress } from '@/shared/lib/format';
@@ -56,18 +55,13 @@ export function useBatchRnsNames({
 }: UseBatchRnsNamesOptions): RnsNameResult[] {
   const resolverAddress = RNS_RESOLVER_ADDRESSES[chainId];
 
-  // Memoize contract array to avoid re-creating on every render
-  const contracts = useMemo(
-    () =>
-      addresses.map((address) => ({
-        address: resolverAddress,
-        abi: RNS_NAME_ABI,
-        functionName: 'name' as const,
-        args: [namehash(`${address.toLowerCase().slice(2)}.addr.reverse`)] as const,
-        chainId,
-      })),
-    [addresses, chainId, resolverAddress],
-  );
+  const contracts = addresses.map((address) => ({
+    address: resolverAddress,
+    abi: RNS_NAME_ABI,
+    functionName: 'name' as const,
+    args: [namehash(`${address.toLowerCase().slice(2)}.addr.reverse`)] as const,
+    chainId,
+  }));
 
   const { data, isLoading } = useReadContracts({
     contracts,

@@ -8,7 +8,7 @@ export interface GameMeta {
   readonly durationSeconds: number;
 }
 
-export const GAME_META: Readonly<Record<GT, GameMeta>> = Object.freeze({
+export const GAME_META: Record<GT, GameMeta> = Object.freeze({
   [GT.COIN_FLIP]: {
     id: GT.COIN_FLIP,
     name: 'Cara o cruz',
@@ -44,7 +44,7 @@ export const GAME_META: Readonly<Record<GT, GameMeta>> = Object.freeze({
     description: 'Reflejos contra reflejos en tiempo real.',
     durationSeconds: 120,
   },
-} as const);
+} as const satisfies Record<GT, GameMeta>);
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */
 export const GAME_LABELS: Record<GT, string> = Object.freeze(

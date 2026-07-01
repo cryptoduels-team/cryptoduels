@@ -69,6 +69,7 @@ function rawBuf(str: string): Buffer {
 /** Auth-specific deps with custom siweVerifier mock. Only for handleAuthMessage tests. */
 function makeAuthDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   return {
+    redis: { set: vi.fn().mockResolvedValue('OK') } as unknown as HandlerDeps['redis'],
     sessions: { register: vi.fn(), unregister: vi.fn() } as unknown as HandlerDeps['sessions'],
     siweVerifier: {
       verify: vi.fn().mockResolvedValue({ success: true, address: PLAYER_A }),

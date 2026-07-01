@@ -1,7 +1,7 @@
 'use client';
 
 import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 import { createSiweMessage } from 'viem/siwe';
 import { CHAIN_ID } from '@/contracts/addresses';
@@ -105,42 +105,37 @@ export function useWebSocket({
   //   - `enqueue` overflow (`accepted: false`) is LOGGED structured (H1 fix).
   //   - Stale (expired) entries are evicted BEFORE checking capacity, so a
   //     long disconnect cannot block fresh messages with dead ghosts (H2 fix).
-  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- dep of the keepalive useEffect and returned to the provider; unstable identity restarts the keepalive interval every render
-  const send = useCallback(
-    (msg: ClientMessage) => {
-      const ws = wsRef.current;
-      if (ws?.readyState === WebSocket.OPEN) {
-        // Backpressure check: skip non-critical messages if buffer is full.
-        if (ws.bufferedAmount > 64 * 1024 && msg.type !== 'ack') {
-          wsLog('ws:backpressure_drop', { msgType: msg.type, buffered: ws.bufferedAmount });
-          return;
-        }
-        ws.send(JSON.stringify(msg));
+  const send = (msg: ClientMessage) => {
+    const ws = wsRef.current;
+    if (ws?.readyState === WebSocket.OPEN) {
+      // Backpressure check: skip non-critical messages if buffer is full.
+      if (ws.bufferedAmount > 64 * 1024 && msg.type !== 'ack') {
+        wsLog('ws:backpressure_drop', { msgType: msg.type, buffered: ws.bufferedAmount });
         return;
       }
-      // Evict expired entries first — otherwise a long disconnect's TTL'd
-      // ghosts would permanently block fresh messages with `accepted: false`.
-      // Single `now` snapshot guarantees monotonicity: `expiresAt = now + ttl`
-      // is strictly > the eviction boundary, so the message we just enqueued
-      // cannot be retroactively killed even under NTP backward correction.
-      // Caught by Sonnet adversarial R2 (P4.4 R2, Finding R2-6).
-      const now = Date.now();
-      const evicted = evictExpired(queueRef.current, now);
-      const result = enqueue(evicted, msg, now + messageTtlMs, maxQueueSize);
-      if (!result.accepted) {
-        wsLog('ws:queue_overflow', {
-          msgType: msg.type,
-          maxSize: maxQueueSize,
-          currentSize: evicted.length,
-        });
-      }
-      queueRef.current = result.queue;
-    },
-    [maxQueueSize, messageTtlMs],
-  );
+      ws.send(JSON.stringify(msg));
+      return;
+    }
+    // Evict expired entries first — otherwise a long disconnect's TTL'd
+    // ghosts would permanently block fresh messages with `accepted: false`.
+    // Single `now` snapshot guarantees monotonicity: `expiresAt = now + ttl`
+    // is strictly > the eviction boundary, so the message we just enqueued
+    // cannot be retroactively killed even under NTP backward correction.
+    // Caught by Sonnet adversarial R2 (P4.4 R2, Finding R2-6).
+    const now = Date.now();
+    const evicted = evictExpired(queueRef.current, now);
+    const result = enqueue(evicted, msg, now + messageTtlMs, maxQueueSize);
+    if (!result.accepted) {
+      wsLog('ws:queue_overflow', {
+        msgType: msg.type,
+        maxSize: maxQueueSize,
+        currentSize: evicted.length,
+      });
+    }
+    queueRef.current = result.queue;
+  };
 
-  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- dep of connect(); destabilising it re-creates connect and risks reconnect
-  const flushQueue = useCallback((ws: WebSocket) => {
+  const flushQueue = (ws: WebSocket) => {
     // `prepareFlush` partitions into (fresh, expired). The hook owns the
     // side effect (`ws.send`) plus the observability of dropped expired
     // messages — operators need visibility into how often TTL is too short
@@ -157,7 +152,7 @@ export function useWebSocket({
     for (const entry of fresh) {
       ws.send(JSON.stringify(entry.msg));
     }
-  }, []);
+  };
 
   // Batch 2.1: useEffectEvent — stable onMessage reference that always calls
   // the latest prop without being in connect's dep array. Prevents unnecessary
@@ -169,8 +164,7 @@ export function useWebSocket({
   // connectRef avoids stale closure in onclose's setTimeout
   const connectRef = useRef<() => void>(() => {});
 
-  // react-doctor-disable-next-line react-doctor/react-compiler-no-manual-memoization -- carried via connectRef through the onclose setTimeout closure; dep array deliberately narrow (exhaustive-deps suppressed); a different dep set changes reconnect timing
-  const connect = useCallback(() => {
+  const connect = () => {
     if (!isBrowser || !isConnected || !address || !connectorClient || !mountedRef.current) return;
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
@@ -356,15 +350,7 @@ export function useWebSocket({
       wsLog('ws:transport_error', { readyState: ws.readyState, url });
       ws.close();
     };
-  }, [
-    url,
-    isConnected,
-    address,
-    connectorClient,
-    signMessageAsync,
-    flushQueue,
-    maxAttempts,
-  ]);
+  };
 
   // Keep ref in sync with latest connect callback. Wrapped in useEffect to
   // avoid mutation during render (Rules of React — same lesson as P4.3 R2
