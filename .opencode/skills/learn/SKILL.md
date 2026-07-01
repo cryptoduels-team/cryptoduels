@@ -164,8 +164,17 @@ Crear el directorio y archivos:
 ```
 .claude/skills/<tema-kebab>/
   SKILL.md
-  references/    (si hay contenido suficiente para separar)
+  references/
+    rules.yaml    (contrato verificable — OBLIGATORIO siempre)
 ```
+
+**`references/rules.yaml` scaffolding** — crear con header comentado, listo para que `update-skills` y `verify-skills` lo consuman:
+
+```yaml
+# Reglas verificables — anadidas por update-skills automaticamente
+# verify-skills evalua estas reglas contra el codigo real
+```
+Este archivo es el CONTRATO VERIFICABLE entre la documentación (SKILL.md) y el código real. Sin él, `verify-skills` no tiene reglas que auditar y la skill queda fuera del sistema de verificación. Siempre crear, aunque esté vacío.
 
 **Estructura del SKILL.md generado:**
 
@@ -215,6 +224,7 @@ Tras escribir el SKILL.md, contar lineas. Si > 500:
 1. **Checklist manual:**
    - [ ] Frontmatter tiene `name` (kebab-case) y `description`
    - [ ] SKILL.md < 500 lineas
+   - [ ] `references/rules.yaml` existe (aunque vacío) — contrato verificable habilitado
    - [ ] No hay TODOs ni placeholders sin completar
    - [ ] Ejemplos de codigo son correctos sintacticamente
    - [ ] Referencias cruzadas a archivos existen realmente
@@ -225,6 +235,7 @@ Tras escribir el SKILL.md, contar lineas. Si > 500:
 Skill creada: .claude/skills/<tema-kebab>/
   SKILL.md (XXX lineas)
   references/
+    rules.yaml (contrato verificable)
     example.md (XXX lineas)
 
 Fuentes:
@@ -232,7 +243,7 @@ Fuentes:
 - WebSearch: X resultados relevantes
 
 Uso: La skill se activa automaticamente cuando trabajes con <tema>.
-Para invocarla manualmente: /learn <tema> (ya esta creada).
+Contrato: rules.yaml listo para verify-skills y update-skills.
 ```
 
 #### Step 8: Sincronizar indice de skills

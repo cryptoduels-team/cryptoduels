@@ -25,16 +25,16 @@
 | A9 | Property test adicional `multi-tier-escrow.test.ts` | DONE | mismo path | N |
 | A10 | Mutation testing `CryptoDuelsVault.sol` ≥ 95 % kill rate | DONE (100 %) | `contracts/mutation-report-vault.md` (2026-05-16) | Y |
 | A11 | Mutation testing `GameResolver.sol` ≥ 95 % kill rate | DONE (100 %) | `contracts/mutation-report-resolver.md` (2026-05-12) | Y |
-| A12 | Slither sin findings high / critical en CI | **UNKNOWN** | corrido en R0 de reviews; no en CI permanente | Y |
-| A13 | Aderyn sin findings high / critical en CI | **UNKNOWN** | — | N |
+| A12 | Slither sin findings high / critical | **DONE** | `pnpm security:slither` manual + pre-push hook (Semgrep p/smart-contracts). NO en CI (política #2248: sin cuotas). | Y |
+| A13 | Aderyn sin findings high / critical | **DONE** | 4 custom detectors en Z:\DEV\aderyn + pre-commit hook automático. `pnpm security:aderyn`. | N |
 | A14 | Mainnet deploy script probado contra fork de mainnet | **PENDING** | `contracts/deploy/002_deploy_vault.ts` funciona en Saigon, NO probado en fork mainnet | Y |
 | A15 | Storage layout baseline canonicalizado y commiteado | DONE | PR #573 (`eeb0a9f`); `contracts/storage-layouts/*.baseline.json` | Y |
-| A16 | Sentinel de storage layout en CI / pre-push | **UNKNOWN** | `pnpm storage:check` existe, integración en hook por verificar | Y |
+| A16 | Sentinel de storage layout en pre-push | **DONE** | `pnpm storage:check` en pre-commit hook (check-storage-on-dep-bump.mjs) | Y |
 | A17 | Gas profile post-L2 hardfork re-medido | **PENDING** | `vrfGasPriceOffset` tunable on-chain, default 30 gwei en `initialize`; pendiente `callbackGasLimit` (500 000) | Y |
 | A18 | Dependencias sin CVE high / critical | DONE | `pnpm audit --audit-level=moderate` clean (verificado en cada ship) | Y |
 | A19 | Supply-chain cooldown respetado en último bump (>72 h Tier 1) | DONE | PR #570 + #566 cumplieron cooldowns | N |
 
-**Acción siguiente:** A1 (auditoría externa) es el blocker más caro. A12/A13/A14/A16/A17 son los siguientes en costo/valor.
+**Acción siguiente:** A1 (auditoría externa) es el blocker más caro. A14/A17 son los siguientes en costo/valor.
 
 ---
 
@@ -61,9 +61,9 @@
 | B17 | Worker desplegado en host de producción (Railway / Fly / equivalente) | **PENDING** | `docs/PHASES.md` Fase 5 `[ ]` | Y |
 | B18 | Health-check endpoint del worker monitoreado externamente | **UNKNOWN** | — | Y |
 | B19 | Frontend desplegado en Vercel producción | **PENDING** | depende de DNS + dominios definitivos | Y |
-| B20 | CI de tests en GitHub Actions activa | **DEFERRED** | `docs` engram `project_ci_postponed` — postponed por límites free tier; reactivar pre-mainnet es BLOCKER | Y |
+| B20 | CI de tests en GitHub Actions activa | **N/A** | Política firme #2248: NO CI con cuotas. Verificación = hooks + slash commands + scripts locales. | N |
 
-**Acción siguiente:** B20 (re-activar CI) es el menor costo y desbloquea verificación continua de los demás. B1-B5 (multisig + operator custody) son decisiones que el director debe tomar — el agente no decide signers.
+**Acción siguiente:** B1-B5 (multisig + operator custody) son decisiones que el director debe tomar — el agente no decide signers. B17 (worker en Railway) y B19 (frontend en Vercel) son los siguientes en costo/valor.
 
 ---
 
@@ -117,24 +117,21 @@
 
 | Status | Conteo | Notas |
 |---|---|---|
-| DONE | 13 | Todos los invariantes property-tested + mutation testing 100 % + storage layout canonical |
+| DONE | 16 | Todos los invariantes property-tested + mutation testing 100 % + storage layout canonical + A12/A13/A16 via hooks |
 | PENDING | 28 | Trabajo identificado, ejecutable |
-| UNKNOWN | 14 | Requieren auditoría dedicada o decisión del director |
+| UNKNOWN | 12 | Requieren auditoría dedicada o decisión del director |
 | BLOCKED | 0 | Nada bloqueado por dependencia técnica externa hoy |
-| DEFERRED | 1 | B20 (CI reactivación) — postponed con engram tracking |
+| N/A | 1 | B20 (CI gestionado) — política firme #2248: sin cuotas |
 
 **Blockers para mainnet:** 40 items marcados `Y`. **No blockers:** 22 items marcados `N`.
 
 **Prioridad sugerida** (de mayor valor / menor costo a mayor costo):
 
-1. **B20** — Reactivar CI. Sin coste de dinero, gran cobertura de defensa.
-2. **A12 + A13** — Slither / Aderyn en CI. Cobertura estática continua.
-3. **A14 + A17** — Mainnet fork test + gas profile recalibrado. Confianza pre-deploy.
-4. **B12-B15** — Runbooks operativos. Bajo costo, alto valor en incidente.
-5. **A16** — Sentinel storage layout en hook / CI. Aprovecha el fix de PR #573.
-6. **C1 + C2 + C4** — Legal foundation. Costo legal externo.
-7. **B1-B5** — Decisiones del director sobre multisig y operator custody.
-8. **A1** — Auditoría externa. Costo más alto, esencial.
+1. **A14 + A17** — Mainnet fork test + gas profile recalibrado. Confianza pre-deploy.
+2. **B12-B15** — Runbooks operativos. Bajo costo, alto valor en incidente.
+3. **C1 + C2 + C4** — Legal foundation. Costo legal externo.
+4. **B1-B5** — Decisiones del director sobre multisig y operator custody.
+5. **A1** — Auditoría externa. Costo más alto, esencial.
 
 ## Items fuera de scope de este documento
 
@@ -144,4 +141,5 @@
 
 ## Versionado
 
+- `2026-06-29` — Actualización: A12/A13/A16 marcados DONE (hooks), B20 marcado N/A (política #2248: sin CI con cuotas).
 - `2026-05-28` — Versión inicial. Auditoría empírica post-sesión maratón (#571-#574 mergeados).

@@ -252,6 +252,48 @@ Principios de merge (detallados en `references/merge-strategy.md`):
 
 **Quality Gate G3 — Limite 500 lineas**: Si > 500 tras merge, mover exceso a references/.
 
+#### Step 6b: Sincronizar rules.yaml (CONTRATO VERIFICABLE)
+
+Tras actualizar el SKILL.md, el contrato de verificación (`references/rules.yaml`) debe reflejar los mismos cambios. Sin esto, `verify-skills` detecta DRIFT entre lo documentado y lo verificado.
+
+**I. Version Sync** — Si el merge modificó una versión de librería:
+
+1. Leer `references/rules.yaml` si existe
+2. Buscar reglas con `type: version` donde `library` coincida con la librería actualizada
+3. Por cada match, actualizar `expect` a la nueva versión
+4. Si no existe regla de version para esa librería pero es una dependencia core del proyecto, añadirla:
+
+```yaml
+type: version
+id: <skill>/<lib-name>
+library: <nombre>
+expect: "<version>"
+rationale: "Version trackeada para deteccion de DRIFT por verify-skills"
+```
+
+**II. Rule Evolution** — Tras el merge, evaluar cada delta significativo:
+
+> Pregunta: "¿Esta nueva información es verificable mecánicamente vía grep/AST?"
+
+Si es SÍ → añadir entrada al final de `references/rules.yaml`:
+
+| Si el delta contiene... | Tipo de regla a crear |
+|---|---|
+| Nueva versión mínima / breaking change | `type: version` con `expect` actualizado |
+| Nuevo anti-patrón documentado | `type: anti-pattern` con `rule` extraída del texto |
+| Nueva convención / best practice | `type: convention` con `rule` y `severity` |
+| Nueva restricción de seguridad | `type: security` con `rule` y `severity: critical` |
+
+Usar el mismo formato plano del archivo existente. Asignar `id` secuencial (`<skill>/<n>` o `<skill>/<topic>`).
+
+Si no existe `references/rules.yaml` → CREARLO con un solo comentario y array vacío:
+
+```yaml
+# Reglas verificables — generado por update-skills
+```
+
+**III. Scaffolding para skills nuevas** — Si update-skills está creando una skill (caso borde, normalmente `/learn` lo hace), el esqueleto inicial DEBE incluir `references/rules.yaml` con el header comentado. Ver `/learn` skill para el template completo.
+
 #### Step 7: Validar y reportar
 
 **Reporte al usuario:**
@@ -259,17 +301,21 @@ Principios de merge (detallados en `references/merge-strategy.md`):
 ```
 Skill actualizada: .claude/skills/<nombre>/
   SKILL.md (XXX lineas, delta: +/-N)
+  rules.yaml (Y reglas, delta: +/-N)
 
 Cambios:
 - [+] Seccion "Known Issues": 2 resueltos, 1 nuevo
 - [~] Version bumped: v5.88 → v5.90.19
 - [+] Nuevo patron: <descripcion breve>
+- [~] rules.yaml: version expect actualizado (v5.88→v5.90.19)
+- [+] rules.yaml: nueva regla <skill>/<id> (convention: <descripcion>)
 
 Fuentes:
 - Context7: <libreria> (X queries)
 - WebSearch: X resultados relevantes
 
 Score de frescura: 45/100 → 92/100
+Score de contrato: rules.yaml sincronizado
 ```
 
 ---
@@ -294,6 +340,8 @@ Score de frescura: 45/100 → 92/100
 | G3 | Step 6 | SKILL.md < 500 lineas post-merge | Mover exceso a references/ |
 | G4 | --group | Grupo existe en groups.yaml | Mostrar grupos disponibles |
 | G5 | --group | Skill del grupo existe en disco | Warning y skip |
+| G6 | Step 6b | Version sync: rules.yaml actualizado si hay `type: version` | Incluir en reporte como "sin cambios" si no hay reglas de version |
+| G7 | Step 6b | Rule evolution: no perder reglas existentes. Siempre ADDITIVO, nunca borrar sin justificacion | Anadir, nunca eliminar del rules.yaml |
 
 ## References
 

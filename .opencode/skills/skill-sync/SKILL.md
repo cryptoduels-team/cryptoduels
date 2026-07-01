@@ -1,6 +1,6 @@
 ---
 name: skill-sync
-description: >
+description: >-
   Syncs skill metadata to AGENTS.md auto-invoke tables and audits the
   update-skills group index for orphaned or phantom skills.
   Trigger: After creating/modifying a skill, or to regenerate AGENTS.md tables.
@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Skill Sync — Auto-invoke Table Generator + Group Auditor
 
-## Parte 1: Sincronizacion de AGENTS.md
+## Part 1: AGENTS.md Sync
 
 ### Purpose
 
@@ -24,34 +24,40 @@ Keeps AGENTS.md auto-invoke sections synchronized with skill metadata.
 
 ### How It Works
 
-1. Read all `.claude/skills/*/SKILL.md` files
+1. Read all `.opencode/skills/*/SKILL.md` files
 2. Extract `name`, `scope`, and `auto_invoke` from frontmatter
 3. Group skills by scope
-4. Generate auto-invoke tables in AGENTS.md (after the coding standards section)
-5. Optionally copy AGENTS.md → CLAUDE.md sections
+4. Generate auto-invoke tables wrapped in `<!-- skill-sync:begin -->` / `<!-- skill-sync:end -->` sentinels
+5. The "Zonas" section is STATIC content outside the sentinels — never touched by the script
 
 ### Scope → File Mapping
 
 | Scope | Updated File |
 |-------|-------------|
 | `root` | `AGENTS.md` (root) |
-| `contracts` | `contracts/AGENTS.md` (future) |
-| `frontend` | `apps/web/AGENTS.md` (future) |
-| `backend` | `apps/worker/AGENTS.md` (future) |
+| `contracts` | `contracts/AGENTS.md` |
+| `frontend` | `apps/web/AGENTS.md` |
+| `backend` | `apps/worker/AGENTS.md` |
 | `shared` | `AGENTS.md` (root, shared section) |
+
+**Note:** The sync script currently only updates the ROOT `AGENTS.md`. The nested AGENTS.md files (`contracts/AGENTS.md`, `apps/web/AGENTS.md`, `apps/worker/AGENTS.md`, `packages/shared/AGENTS.md`) are managed manually.
 
 ### Usage
 
 Run the sync script:
+
 ```bash
-# Sync all scopes
-./skills/sync.sh
+# Full sync
+node .opencode/skills/skill-sync/assets/sync.mjs
 
 # Preview changes without writing
-./skills/sync.sh --dry-run
+node .opencode/skills/skill-sync/assets/sync.mjs --dry-run
 
 # Sync specific scope only
-./skills/sync.sh --scope contracts
+node .opencode/skills/skill-sync/assets/sync.mjs --scope contracts
+
+# CI mode: exit 0 if in sync, 1 if not
+node .opencode/skills/skill-sync/assets/sync.mjs --check
 ```
 
 Or ask the agent: "sincroniza las skills" / "regenera AGENTS.md"
@@ -60,7 +66,7 @@ Or ask the agent: "sincroniza las skills" / "regenera AGENTS.md"
 
 If the script is not available, the agent should:
 
-1. `Glob: .claude/skills/*/SKILL.md` to find all skills
+1. `Glob: .opencode/skills/*/SKILL.md` to find all skills
 2. For each, read the first 15 lines to extract frontmatter
 3. Group by `scope` field
 4. Generate tables with format:
@@ -69,7 +75,13 @@ If the script is not available, the agent should:
    |--------|-------|---------|
    | {auto_invoke[0]} | `{name}` | {trigger keywords} |
    ```
-5. Replace the `## Skills — Auto-invocacion` section in AGENTS.md
+5. Replace the content between `<!-- skill-sync:begin -->` and `<!-- skill-sync:end -->` in AGENTS.md
+
+### Exclusion Rules
+
+- **MERGED skills**: Exclude skills whose SKILL.md contains "MERGED into" (case-insensitive) in the first 5 lines
+- **auto_invoke: false**: Exclude skills with `auto_invoke: false` in frontmatter (e.g., `ship`)
+- **Missing metadata**: Skip skills without `name` or `scope`
 
 ### Checklist After Sync
 
@@ -77,72 +89,75 @@ If the script is not available, the agent should:
 - [ ] All skills have `auto_invoke` in frontmatter
 - [ ] AGENTS.md tables match skill count
 - [ ] No duplicate entries
+- [ ] "Zonas" section is preserved (static content)
 
 ---
 
-## Parte 2: Auditoria de grupos de update-skills
+## Part 2: update-skills Group Audit
 
 ### Purpose
 
-Detecta skills huerfanas (sin grupo) y fantasma (en grupo pero no existen en disco)
-para mantener el indice de grupos actualizado.
+Detects orphaned skills (not in any group) and phantom skills (in groups but not on disk) to keep the group index up to date.
 
 ### When to Run
 
-Ejecutar esta auditoria SIEMPRE despues de completar la Parte 1 (sync de AGENTS.md).
+Always run this audit AFTER completing Part 1 (AGENTS.md sync).
 
 ### How It Works
 
-1. **Leer groups.yaml**: `.claude/skills/update-skills/groups.yaml`
-   - Si no existe → mostrar aviso: "groups.yaml no encontrado. Ejecuta `/update-skills --list` para verificar." y saltar esta parte.
+1. **Read groups.yaml**: `.opencode/skills/update-skills/groups.yaml`
+   - If not found → show warning: "groups.yaml not found. Run `/update-skills --list` to verify." and skip this part.
 
-2. **Obtener skills en disco**: `Glob: .claude/skills/*/SKILL.md`
-   - Extraer nombre de cada skill del path (el directorio padre)
-   - **Excluir meta-skills**: `skill-creator`, `skill-sync`, `update-skills`, `learn`, `enforce-skills`, `output-skill`, `sprint-journal`
-   - **Excluir skills de terceros**: directorios bajo `vendor/` o `_shared/`
-   - **Excluir skills MERGED**: skills cuyo SKILL.md contenga "MERGED into" en las primeras 5 lineas
+2. **Get skills on disk**: `Glob: .opencode/skills/*/SKILL.md`
+   - Extract skill name from the path (parent directory)
+   - **Exclude meta-skills**: `skill-creator`, `skill-sync`, `update-skills`, `learn`, `enforce-skills`, `output-skill`, `sprint-journal`
+   - **Exclude third-party skills**: directories under `vendor/` or `_shared/`
+   - **Exclude MERGED skills**: skills whose SKILL.md contains "MERGED into" (case-insensitive) in the first 5 lines
+   - **Exclude auto_invoke: false**: skills with `auto_invoke: false` in frontmatter
+   - **Exclude project-scope**: skills with `scope: project` (internal project management tools like grilling, domain-modeling, grill-with-docs)
 
-3. **Obtener skills en grupos**: parsear groups.yaml y recopilar TODAS las skills de todos los grupos (una skill puede estar en multiples grupos — esto es valido).
+3. **Get skills in groups**: Parse groups.yaml and collect ALL skills from all groups (a skill can be in multiple groups — this is valid).
 
-4. **Comparar**:
-   - **Huerfanas**: skills en disco que NO aparecen en ningun grupo
-   - **Fantasma**: skills en grupos que NO existen en disco
+4. **Compare**:
+   - **Orphaned**: skills on disk that do NOT appear in any group
+   - **Phantom**: skills in groups that do NOT exist on disk
 
-5. **Para skills huerfanas, sugerir grupo** usando heuristicas:
-   - Nombre contiene "test", "testing", "fuzz", "vitest" → `testing`
-   - Nombre contiene "security", "audit", "vulnerability" → `security`
-   - Nombre contiene "deploy", "railway", "vercel", "sentry", "monitor" → `devops`
-   - Nombre contiene "solidity", "contract", "uups", "proxy" → `blockchain`
-   - Nombre contiene "ws", "websocket", "redis", "match", "operator" → `backend`
-   - Nombre contiene "react", "next", "tailwind", "shadcn", "css", "pwa" → `frontend`
-   - Nombre contiene "wallet", "usdc", "siwe", "web3", "ronin" → `web3`
-   - Nombre contiene "game", "chess", "animation", "duel" → `games`
-   - Nombre contiene "gsap", "scroll", "landing", "design", "seo", "a11y" → `design`
+5. **Suggest groups for orphaned skills** using heuristics:
+   - Use the `scope` field from frontmatter as the primary hint
+   - Name contains "test", "testing", "fuzz", "vitest" → `testing`
+   - Name contains "security", "audit", "vulnerability" → `security`
+   - Name contains "deploy", "railway", "vercel", "sentry", "monitor" → `devops`
+   - Name contains "solidity", "contract", "uups", "proxy" → `blockchain`
+   - Name contains "ws", "websocket", "redis", "match", "operator" → `backend`
+   - Name contains "react", "next", "tailwind", "shadcn", "css", "pwa" → `frontend`
+   - Name contains "wallet", "usdc", "siwe", "web3", "ronin" → `web3`
+   - Name contains "game", "chess", "animation", "duel" → `games`
+   - Name contains "gsap", "scroll", "landing", "design", "seo", "a11y" → `design`
    - Default → `patterns`
-   - Tambien leer `description` del frontmatter para refinar la sugerencia
+   - Also read `description` from frontmatter to refine the suggestion
 
-6. **Reportar al usuario**:
+6. **Report to user**:
 
 ```
-## Auditoria de grupos
+## Group Audit
 
-### Skills huerfanas (sin grupo asignado)
-| Skill | Grupo sugerido | Razon |
-|-------|----------------|-------|
-| zod-4 | patterns | nombre contiene "validation" |
-| next-upgrade | frontend | nombre contiene "next" |
+### Orphaned skills (no group assigned)
+| Skill | Suggested Group | Reason |
+|-------|----------------|--------|
+| zod-4 | patterns | name contains "validation" |
+| next-upgrade | frontend | name contains "next" |
 
-### Skills fantasma (en grupo pero no existen)
-| Skill | Grupo | Accion |
+### Phantom skills (in group but don't exist)
+| Skill | Group | Action |
 |-------|-------|--------|
-| old-skill-removed | testing | Eliminar de groups.yaml |
+| old-skill-removed | testing | Remove from groups.yaml |
 
-### Resumen
-- Skills en disco: 120
-- Skills en grupos: 92 (unicas, sin contar duplicados entre grupos)
-- Huerfanas: 28
-- Fantasma: 0
+### Summary
+- Skills on disk: 120
+- Skills in groups: 92 (unique, no duplicates across groups)
+- Orphaned: 28
+- Phantom: 0
 ```
 
-7. **NUNCA modificar groups.yaml automaticamente**. Solo reportar y sugerir.
-   El usuario decide si quiere aplicar las sugerencias.
+7. **NEVER modify groups.yaml automatically**. Only report and suggest.
+   The user decides whether to apply suggestions.
