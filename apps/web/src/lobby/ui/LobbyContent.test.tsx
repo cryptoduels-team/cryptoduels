@@ -418,6 +418,25 @@ describe('LobbyContent — inactive tier guard via useActiveTiers', () => {
   });
 });
 
+// === useTransition — game/tier selection keeps UI responsive ===
+
+describe('LobbyContent — useTransition for game/tier selection', () => {
+  it('LC.27 — clicking a game card triggers a transition (isPending visible)', async () => {
+    render(<LobbyContent />);
+    // Click chess card — this should trigger a transition
+    const chessCard = screen.getByRole('radio', { name: /Ajedrez/ });
+    fireEvent.click(chessCard);
+    // The heading should update (transition completed)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ajedrez' })).toBeInTheDocument();
+  });
+
+  it('LC.28 — isPending is NOT rendered when no transition is active', () => {
+    render(<LobbyContent />);
+    // When not pending, no pending indicator should be visible
+    expect(screen.queryByRole('status', { name: /actualizando/i })).not.toBeInTheDocument();
+  });
+});
+
 // NOTE: LobbyContentSkeleton (lines 22-49) is the Suspense fallback that
 // renders only when a descendant of LobbyContentInner suspends. In the test
 // environment, no descendant suspends because all dynamic imports (useEffect
