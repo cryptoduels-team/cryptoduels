@@ -1,11 +1,11 @@
 /**
  * SIWE (Sign-In with Ethereum) verification for WebSocket auth.
  *
- * Uses viem's `parseSiweMessage` (field extraction) + `verifyMessage` (EOA
- * signature recovery) instead of the unmaintained `siwe` package. EOA-only —
- * smart-contract (ERC-1271) signatures are NOT verified, matching the prior
- * `siwe.verify()` call which was made without a provider. Validates:
- * signature, nonce (one-time), domain, chain ID, URI, expiration.
+ * Uses viem's `parseSiweMessage` (field extraction) + `verifySiweMessage`
+ * (EOA + EIP-1271 smart contract wallet verification). Handles both ECDSA
+ * signatures (EOA wallets) and smart contract signatures (Waypoint, Safe,
+ * ERC-6492 counterfactual wallets) automatically. Validates: signature,
+ * nonce (one-time), domain, chain ID, URI, expiration.
  *
  * Security: All auth failures return the same generic `result` (`{ success: false }`)
  * — the client cannot tell which check failed. The server log is also uniform by
@@ -25,8 +25,8 @@
  * match) — that is the anti-replay contract.
  */
 
-import { verifyMessage } from 'viem';
-import { parseSiweMessage } from 'viem/siwe';
+import { createPublicClient, http, type Chain, type PublicClient } from 'viem';
+import { parseSiweMessage, verifySiweMessage } from 'viem/siwe';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
 import type { NonceManager } from './nonce.js';
@@ -39,11 +39,45 @@ export interface AuthResult {
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
+/** Lightweight chain definitions for PublicClient creation */
+const RONIN_CHAIN: Chain = {
+  id: 2020,
+  name: 'Ronin',
+  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
+  rpcUrls: { default: { http: ['https://ronin-mainnet.g.alchemy.com/v2/'] } },
+};
+
+const SAIGON_CHAIN: Chain = {
+  id: 202601,
+  name: 'Saigon Testnet',
+  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
+  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
+};
+
+function resolveChain(chainId: number): Chain {
+  if (chainId === 202601) return SAIGON_CHAIN;
+  return RONIN_CHAIN;
+}
+
 export class SiweVerifier {
+  private publicClient: PublicClient | undefined;
+
   constructor(
     private readonly nonceManager: NonceManager,
     private readonly cfg: Config,
   ) {}
+
+  /** Lazily create a PublicClient from config.roninRpcUrl */
+  private getPublicClient(): PublicClient {
+    if (!this.publicClient) {
+      const chain = resolveChain(this.cfg.chainId);
+      this.publicClient = createPublicClient({
+        chain,
+        transport: http(this.cfg.roninRpcUrl, { timeout: 10_000 }),
+      });
+    }
+    return this.publicClient;
+  }
 
   /**
    * Verify a SIWE message + signature against the expected nonce.
@@ -81,8 +115,8 @@ export class SiweVerifier {
         // Always run all checks — no short-circuiting.
         // Consume nonce unconditionally to prevent replay attempts on the same nonce.
         const nonceMatches = safeCompare(fields.nonce as string, expectedNonce);
-        const nonceConsumed = this.nonceManager.consume(expectedNonce);
-        nonceValid = nonceMatches && nonceConsumed;
+        const nonceConsumed = await this.nonceManager.consume(expectedNonce);
+        nonceValid = nonceMatches && nonceConsumed !== null;
 
         // Check message domain against the allowlist of valid SIWE domains.
         domainValid = this.cfg.siweDomains.isAllowedDomain(fields.domain as string);
@@ -106,15 +140,13 @@ export class SiweVerifier {
 
         chainValid = fields.chainId === this.cfg.chainId;
 
-        // Signature gate (EOA-only). The address is trusted ONLY if the
-        // signature recovers to the address CLAIMED in the message: viem's
-        // verifyMessage returns true exactly when the signature was produced by
-        // `fields.address`. This is the recover-and-compare the prior
-        // `siwe.verify()` did internally — we never trust the parsed address
-        // without it.
+        // Signature gate (EOA + EIP-1271). verifySiweMessage auto-detects
+        // whether the signer is an EOA (ECDSA) or a smart contract wallet
+        // (ERC-1271). It calls eth_chainId + eth_call for contract wallets.
+        // The address is trusted ONLY if the signature verifies against the
+        // address CLAIMED in the message.
         const claimedAddress = fields.address as `0x${string}`;
-        sigValid = await verifyMessage({
-          address: claimedAddress,
+        sigValid = await verifySiweMessage(this.getPublicClient(), {
           message: messageStr,
           signature: signature as `0x${string}`,
         });

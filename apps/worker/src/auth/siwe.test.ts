@@ -1,11 +1,11 @@
 /**
  * SiweVerifier tests — message parsing, nonce, domain, chain, URI, expiration, signature.
  *
- * Mocks: parseSiweMessage (viem/siwe), verifyMessage (viem), NonceManager, Config subset.
+ * Mocks: parseSiweMessage + verifySiweMessage (viem/siwe), createPublicClient (viem), NonceManager, Config.
  *
  * The `siwe` package was replaced by viem utilities in siwe.ts:
  *   - parseSiweMessage(str)      → returns EIP-4361 fields (never throws; partial on bad input)
- *   - verifyMessage({address, message, signature}) → Promise<boolean> (EOA-only, no client needed)
+ *   - verifySiweMessage(client, {message, signature}) → Promise<boolean> (EOA + EIP-1271)
  *
  * Design note (wellFormed gate): parseSiweMessage never throws — it returns whatever fields
  * it could extract. The impl checks all 7 required EIP-4361 fields before touching the nonce.
@@ -24,18 +24,20 @@ import { SiweVerifier } from './siwe.js';
 // with vi.hoisted() — otherwise the variable is not yet initialized when the
 // factory runs and we get "Cannot access before initialization".
 
-const { mockParseSiweMessage, mockVerifyMessage, loggerMock } = vi.hoisted(() => ({
+const { mockParseSiweMessage, mockVerifySiweMessage, loggerMock } = vi.hoisted(() => ({
   mockParseSiweMessage: vi.fn(),
-  mockVerifyMessage: vi.fn(),
+  mockVerifySiweMessage: vi.fn(),
   loggerMock: { info: vi.fn(), warn: vi.fn() },
 }));
 
 vi.mock('viem/siwe', () => ({
   parseSiweMessage: mockParseSiweMessage,
+  verifySiweMessage: mockVerifySiweMessage,
 }));
 
 vi.mock('viem', () => ({
-  verifyMessage: mockVerifyMessage,
+  createPublicClient: vi.fn(() => ({})),
+  http: vi.fn(() => ({})),
 }));
 
 vi.mock('../logger.js', () => ({
@@ -62,12 +64,11 @@ function wellFormedFields(overrides: Record<string, unknown> = {}): Record<strin
   };
 }
 
-function createMockNonceManager(consumeResult = true): NonceManager {
+function createMockNonceManager(consumeResult: string | null = '1'): NonceManager {
   return {
-    generate: vi.fn().mockReturnValue('some-nonce'),
-    consume: vi.fn().mockReturnValue(consumeResult),
-    has: vi.fn().mockReturnValue(true),
-    stop: vi.fn(),
+    generate: vi.fn().mockResolvedValue('some-nonce'),
+    consume: vi.fn().mockResolvedValue(consumeResult),
+    has: vi.fn().mockResolvedValue(true),
     size: 0,
   } as unknown as NonceManager;
 }
@@ -120,7 +121,7 @@ describe('SiweVerifier', () => {
     // Default: well-formed message with valid address
     mockParseSiweMessage.mockReturnValue(wellFormedFields());
     // Default: valid signature (EOA verify → boolean true)
-    mockVerifyMessage.mockResolvedValue(true);
+    mockVerifySiweMessage.mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -141,7 +142,7 @@ describe('SiweVerifier', () => {
   // ── 2. Nonce not consumed ─────────────────────────────────────
 
   it('fails when nonceManager.consume returns false', async () => {
-    nonceManager = createMockNonceManager(false);
+    nonceManager = createMockNonceManager(null);
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);
 
@@ -212,7 +213,7 @@ describe('SiweVerifier', () => {
   // ── 8. Invalid signature ──────────────────────────────────────
 
   it('fails when verifyMessage returns false', async () => {
-    mockVerifyMessage.mockResolvedValueOnce(false);
+    mockVerifySiweMessage.mockResolvedValueOnce(false);
 
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);
@@ -255,24 +256,24 @@ describe('SiweVerifier', () => {
 
     const failures: Array<{ success: boolean; address?: string }> = [];
 
-    // Nonce consume returns false
-    const nm1 = createMockNonceManager(false);
+    // Nonce consume returns null (failed)
+    const nm1 = createMockNonceManager(null);
     const v1 = new SiweVerifier(nm1, cfg);
     failures.push(await v1.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE));
 
     // Domain failure
     const cfgBadDomain = createMockConfig({ domainAllowed: false });
-    const v2 = new SiweVerifier(createMockNonceManager(true), cfgBadDomain);
+    const v2 = new SiweVerifier(createMockNonceManager('1'), cfgBadDomain);
     failures.push(await v2.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE));
 
     // Signature failure
-    mockVerifyMessage.mockResolvedValueOnce(false);
-    const v3 = new SiweVerifier(createMockNonceManager(true), createMockConfig());
+    mockVerifySiweMessage.mockResolvedValueOnce(false);
+    const v3 = new SiweVerifier(createMockNonceManager('1'), createMockConfig());
     failures.push(await v3.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE));
 
     // Malformed (missing address → wellFormed false → no consume)
     mockParseSiweMessage.mockReturnValueOnce(wellFormedFields({ address: undefined }));
-    const v4 = new SiweVerifier(createMockNonceManager(true), createMockConfig());
+    const v4 = new SiweVerifier(createMockNonceManager('1'), createMockConfig());
     failures.push(await v4.verify('garbage', VALID_SIGNATURE, VALID_NONCE));
 
     // ALL failures must be identical shape
@@ -285,7 +286,7 @@ describe('SiweVerifier', () => {
   // ── 11. Nonce consumed even when signature invalid ────────────
 
   it('consumes nonce even when signature verification fails (replay prevention)', async () => {
-    mockVerifyMessage.mockResolvedValueOnce(false);
+    mockVerifySiweMessage.mockResolvedValueOnce(false);
 
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);
@@ -502,5 +503,26 @@ describe('SiweVerifier', () => {
         hasAddress: false,
       });
     });
+  });
+
+  // ── 17. EIP-1271 smart contract wallet support ──────────────
+  //
+  // verifySiweMessage auto-detects EOA vs EIP-1271. This test confirms
+  // that a smart contract wallet signature is accepted when verifySiweMessage
+  // returns true (simulating successful EIP-1271 verification).
+
+  it('verifySiweMessage handles smart contract wallet (EIP-1271)', async () => {
+    mockVerifySiweMessage.mockResolvedValueOnce(true);
+
+    const cfg = createMockConfig();
+    verifier = new SiweVerifier(nonceManager, cfg);
+
+    const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+    expect(result).toEqual({ success: true, address: VALID_ADDRESS });
+    expect(mockVerifySiweMessage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ message: VALID_MESSAGE, signature: VALID_SIGNATURE }),
+    );
   });
 });

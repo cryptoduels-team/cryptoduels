@@ -120,6 +120,8 @@ export const config = Object.freeze({
    * Default `false`. Set to `true` only in `.env.integration`.
    */
   siweVerboseAuthLog: optional('SIWE_VERBOSE_AUTH_LOG', 'false') === 'true',
+  /** Waypoint Client ID from Developer Console. Undefined = Waypoint auth disabled. */
+  waypointClientId: process.env.WAYPOINT_CLIENT_ID || undefined,
   nodeEnv: optional('NODE_ENV', 'development'),
 
   /** Allowed origins for WebSocket upgrade (supports *.suffix patterns for Vercel previews) */
