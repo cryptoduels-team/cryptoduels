@@ -128,3 +128,32 @@ describe('HistoryContent — heading + stats', () => {
     expect(screen.getByRole('region', { name: 'Estadísticas de duelos' })).toBeInTheDocument();
   });
 });
+
+// === WCAG 4.1.3: aria-busy on loading state ===
+
+describe('HistoryContent — aria-busy on loading', () => {
+  it('HC.8 — IS_MOCK_MODE=true: component returns null during loading (no aria-busy needed on null)', () => {
+    // HistoryContent returns null while data.loaded=false. Since there's no
+    // rendered DOM, aria-busy is not applicable. This test documents the
+    // current behavior and serves as a regression guard — if someone changes
+    // the loading state to render a skeleton, they should add aria-busy="true".
+    const { container } = render(<HistoryContent />);
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('HC.9 — IS_MOCK_MODE=false: loaded container has no aria-busy after load completes', async () => {
+    mockEnv.IS_MOCK_MODE = false;
+    render(<HistoryContent />);
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { level: 1, name: 'Historial de duelos' })).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
+    // After loading completes, the main wrapper should not have aria-busy="true"
+    const heading = screen.getByRole('heading', { level: 1, name: 'Historial de duelos' });
+    const wrapper = heading.closest('div')?.parentElement;
+    expect(wrapper).toBeDefined();
+    expect(wrapper).not.toHaveAttribute('aria-busy', 'true');
+  });
+});

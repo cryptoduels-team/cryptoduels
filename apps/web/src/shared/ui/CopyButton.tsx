@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { Clipboard, Check } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 
@@ -16,11 +16,15 @@ interface CopyButtonProps {
  * Copy-to-clipboard button with visual feedback.
  * fw3-08: Copies addresses, duel IDs, or tx hashes on click.
  * Shows "¡Copiado!" for 2 seconds, then reverts.
+ *
+ * NOTE: useCallback removed — React Compiler 1.0 (active in this project)
+ * automatically memoizes this handler. Manual memoization is unnecessary
+ * overhead that obscures the component's intent.
  */
 export function CopyButton({ value, label = 'Copiar', className }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = useCallback(async () => {
+  async function handleCopy() {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
@@ -28,7 +32,7 @@ export function CopyButton({ value, label = 'Copiar', className }: CopyButtonPro
     } catch {
       // Clipboard API unavailable (insecure context) — silently fail
     }
-  }, [value]);
+  }
 
   return (
     <button
