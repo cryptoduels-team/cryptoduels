@@ -34,6 +34,7 @@ export function getRedisClient(config: RedisConfig): Redis {
     family: 0,
     lazyConnect: true,
     enableAutoPipelining: true,
+    commandTimeout: 3_000,
     maxRetriesPerRequest: config.maxRetriesPerRequest ?? 3,
     retryStrategy(times: number) {
       if (times > 10) {
@@ -78,6 +79,7 @@ export function getRedisSubscriber(config: RedisConfig): Redis {
     family: 0,
     lazyConnect: true,
     enableAutoPipelining: false, // not applicable in subscribe mode
+    commandTimeout: 3_000,
     maxRetriesPerRequest: config.maxRetriesPerRequest ?? 3,
     retryStrategy(times: number) {
       if (times > 10) return null;
