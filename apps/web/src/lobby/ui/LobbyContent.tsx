@@ -3,7 +3,7 @@
 import { Circle, Clock, Crown, GameController, Lightning, Sword } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, useTransition } from 'react';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { useActiveTiers } from '@/lobby/hooks/useActiveTiers';
@@ -79,6 +79,7 @@ function LobbyContentInner() {
   const searchParams = useSearchParams();
   const { isConnected, openConnectModal } = useWallet();
 
+  const [, startTransition] = useTransition();
   const [selectedTierId, setSelectedTierId] = useState<number | null>(() =>
     resolveTierParam(searchParams.get('tier'), MOCK_TIERS),
   );
@@ -91,6 +92,18 @@ function LobbyContentInner() {
     if (!IS_MOCK_MODE) return;
     import('@/lobby/data/mock-lobby').then((mod) => setMockStats(mod.MOCK_STATS));
   }, []);
+
+  function handleSelectMode(mode: GameMode) {
+    startTransition(() => {
+      setSelectedMode(mode);
+    });
+  }
+
+  function handleSelectTier(tierId: number) {
+    startTransition(() => {
+      setSelectedTierId(tierId);
+    });
+  }
 
   function handleSearch() {
     if (!isConnected) {
@@ -134,7 +147,7 @@ function LobbyContentInner() {
               description="Cara o cruz, dados y mayor/menor al azar"
               duration="~8 segundos"
               isActive={selectedMode === 'instant'}
-              onClick={() => setSelectedMode('instant')}
+              onClick={() => handleSelectMode('instant')}
             />
             <GameCard
               icon={Crown}
@@ -142,7 +155,7 @@ function LobbyContentInner() {
               description="Estrategia pura contra otro jugador"
               duration="1 minuto bala"
               isActive={selectedMode === 'chess'}
-              onClick={() => setSelectedMode('chess')}
+              onClick={() => handleSelectMode('chess')}
             />
             <GameCard
               icon={GameController}
@@ -150,7 +163,7 @@ function LobbyContentInner() {
               description="Reflejos contra reflejos en tiempo real"
               duration="~1 minuto"
               isActive={selectedMode === 'pong'}
-              onClick={() => setSelectedMode('pong')}
+              onClick={() => handleSelectMode('pong')}
             />
           </div>
         </div>
@@ -167,7 +180,7 @@ function LobbyContentInner() {
           <TierGrid
             tiers={MOCK_TIERS}
             selectedTierId={selectedTierId}
-            onSelectTier={setSelectedTierId}
+            onSelectTier={handleSelectTier}
             disabledTierIds={inactiveTierIds}
           />
 
