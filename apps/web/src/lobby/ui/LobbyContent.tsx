@@ -3,7 +3,7 @@
 import { Circle, Clock, Crown, GameController, Lightning, Sword } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState, useTransition } from 'react';
+import { Suspense, useEffect, useOptimistic, useState, useTransition } from 'react';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { useActiveTiers } from '@/lobby/hooks/useActiveTiers';
@@ -83,6 +83,10 @@ function LobbyContentInner() {
   const [selectedTierId, setSelectedTierId] = useState<number | null>(() =>
     resolveTierParam(searchParams.get('tier'), MOCK_TIERS),
   );
+  const [optimisticTierId, setOptimisticTierId] = useOptimistic(
+    selectedTierId,
+    (_current, next: number | null) => next,
+  );
   const [selectedMode, setSelectedMode] = useState<GameMode>('instant');
   const [mockStats, setMockStats] = useState<MockStats | null>(null);
 
@@ -100,6 +104,7 @@ function LobbyContentInner() {
   }
 
   function handleSelectTier(tierId: number) {
+    setOptimisticTierId(tierId);
     startTransition(() => {
       setSelectedTierId(tierId);
     });
@@ -179,7 +184,7 @@ function LobbyContentInner() {
 
           <TierGrid
             tiers={MOCK_TIERS}
-            selectedTierId={selectedTierId}
+            selectedTierId={optimisticTierId}
             onSelectTier={handleSelectTier}
             disabledTierIds={inactiveTierIds}
           />

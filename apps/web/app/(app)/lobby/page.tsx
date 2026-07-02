@@ -5,11 +5,22 @@ import { LobbyContent } from '@/lobby/ui/LobbyContent';
 import { StatsBar } from '@/lobby/ui/StatsBar';
 
 export const metadata: Metadata = {
-  title: 'Lobby',
+  title: 'Salón — CryptoDuels',
 };
 
-export default function LobbyPage() {
+export default async function LobbyPage() {
   const queryClient = getQueryClient();
+
+  // Server-side prefetch: eliminates loading flash on client navigation
+  void queryClient.prefetchQuery({
+    queryKey: ['config', 'feeTiers'],
+    queryFn: async () => {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ''}/api/config/fee-tiers`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    staleTime: 60_000,
+  });
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
