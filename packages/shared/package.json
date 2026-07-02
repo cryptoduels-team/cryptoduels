@@ -21,6 +21,7 @@
     "lint": "echo 'no linter configured yet'"
   },
   "dependencies": {
+    "ulidx": "^2.4.1",
     "zod": "^4.4"
   },
   "devDependencies": {

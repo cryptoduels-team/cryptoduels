@@ -20,6 +20,7 @@
  *   - Default OFF in production. The env is set only by `.env.integration`.
  */
 
+import { bigIntReplacer } from './lib/json.js';
 import { appendFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -127,9 +128,6 @@ function teeToFile(line: string): void {
  * "BigInt → string in JSON serialization". Centralised here so every
  * `logger.info / warn / error / debug` is safe regardless of caller.
  */
-function bigintReplacer(_key: string, value: unknown): unknown {
-  return typeof value === 'bigint' ? value.toString() : value;
-}
 
 function emit(level: LogLevel, action: string, details?: Record<string, unknown>): void {
   const entry: LogEntry = {
@@ -139,7 +137,7 @@ function emit(level: LogLevel, action: string, details?: Record<string, unknown>
     ...details,
   };
 
-  const line = JSON.stringify(entry, bigintReplacer);
+  const line = JSON.stringify(entry, bigIntReplacer);
   if (level === 'error') {
     console.error(line);
   } else if (level === 'warn') {
