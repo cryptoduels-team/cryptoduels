@@ -8,8 +8,19 @@ export const metadata: Metadata = {
   description: 'Revisa tu historial de duelos, estadísticas y resultados verificados on-chain.',
 };
 
-export default function HistoryPage() {
+export default async function HistoryPage() {
   const queryClient = getQueryClient();
+
+  // Server-side prefetch: history data available immediately on client
+  void queryClient.prefetchQuery({
+    queryKey: ['duels', 'history'],
+    queryFn: async () => {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ''}/api/duels/history`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    staleTime: 60_000,
+  });
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

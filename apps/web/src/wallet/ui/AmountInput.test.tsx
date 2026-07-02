@@ -194,4 +194,40 @@ describe('AmountInput', () => {
     render(<AmountInput value="50.00" onChange={onChange} />);
     expect(screen.getByLabelText('Monto en USDC')).not.toBeDisabled();
   });
+
+  it('AI.17 — aria-describedby links input to error message when errorId provided', () => {
+    render(
+      <AmountInput
+        value="50.00"
+        onChange={() => {}}
+        errorId="amount-error"
+      />,
+    );
+    const input = screen.getByLabelText('Monto en USDC');
+    expect(input).toHaveAttribute('aria-describedby', 'amount-error');
+  });
+
+  it('AI.18 — aria-describedby absent when errorId not provided', () => {
+    render(<AmountInput value="50.00" onChange={() => {}} />);
+    const input = screen.getByLabelText('Monto en USDC');
+    expect(input).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('AI.19 — aria-invalid=true when invalid prop is true', () => {
+    render(
+      <AmountInput
+        value="50.00"
+        onChange={() => {}}
+        invalid
+      />,
+    );
+    const input = screen.getByLabelText('Monto en USDC');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('AI.20 — aria-invalid absent when invalid not provided', () => {
+    render(<AmountInput value="50.00" onChange={() => {}} />);
+    const input = screen.getByLabelText('Monto en USDC');
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
 });

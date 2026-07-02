@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Lock, ShieldCheck, SpinnerGap } from '@phosphor-icons/react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { formatUSDC } from '@/shared/lib/format';
@@ -25,6 +25,7 @@ const STEP_LABELS: Record<DepositStep, string> = {
 };
 
 export function DepositPage() {
+  const errorId = useId();
   const [amount, setAmount] = useState('50.00');
   const depositFlow = useDepositFlow();
   const { step, error: depositError, isBusy, deposit, reset, usdcBalance, address } = depositFlow;
@@ -111,6 +112,8 @@ export function DepositPage() {
               label="Cantidad"
               sublabel={`Balance billetera: ${walletBalanceDisplay}`}
               disabled={isBusy}
+              errorId={depositError ? `${errorId}-deposit-error` : undefined}
+              invalid={!!depositError}
             />
 
             <QuickAmountPills
@@ -121,7 +124,7 @@ export function DepositPage() {
 
             {/* 2-step progress (only visible during transaction) */}
             {isBusy && (
-              <div className="flex items-center gap-3 text-sm" role="status">
+              <div className="flex items-center gap-3 text-sm" role="status" aria-live="polite" aria-atomic="true">
                 <StepBadge
                   active={isApproveStep}
                   done={isDepositStep || step === 'done'}
@@ -200,7 +203,7 @@ export function DepositPage() {
 
             {/* Error */}
             {depositError && (
-              <p role="alert" className="text-center font-body text-[13px] text-danger-hover">
+              <p id={`${errorId}-deposit-error`} role="alert" className="text-center font-body text-[13px] text-danger-hover">
                 {depositError}
               </p>
             )}
