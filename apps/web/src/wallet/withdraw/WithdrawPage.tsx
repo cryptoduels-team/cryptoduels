@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowsLeftRight, Clock, GasPump, SpinnerGap } from '@phosphor-icons/react';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { formatUnits } from 'viem';
 import { useAccount } from 'wagmi';
 import { USDC_DECIMALS } from '@/contracts/addresses';
@@ -18,6 +18,7 @@ import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 
 export function WithdrawPage() {
+  const errorId = useId();
   const { address } = useAccount();
   // usePlayerBalance.formatted is guaranteed a string by the hook contract, so
   // no defensive `?? '0'` is needed here — the fallback lives inside the hook.
@@ -174,7 +175,12 @@ export function WithdrawPage() {
               </button>
             </div>
 
-            <AmountInput value={amount} onChange={setAmount} />
+            <AmountInput
+              value={amount}
+              onChange={setAmount}
+              errorId={withdrawError ? `${errorId}-withdraw-error` : undefined}
+              invalid={!!withdrawError}
+            />
 
             <QuickAmountPills
               amounts={WITHDRAW_QUICK_AMOUNTS}
@@ -250,6 +256,7 @@ export function WithdrawPage() {
               {withdrawError && (
                 <m.p
                   key="withdraw-error"
+                  id={`${errorId}-withdraw-error`}
                   role="alert"
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}

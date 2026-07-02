@@ -26,6 +26,16 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Mock tanto-widget getDefaultConfig for configuration tests
+vi.mock('@sky-mavis/tanto-widget', () => ({
+  getDefaultConfig: vi.fn((opts: Record<string, unknown>) => ({
+    chains: [],
+    connectors: [],
+    ...opts,
+  })),
+  darkTheme: vi.fn(() => ({})),
+}));
+
 beforeEach(() => {
   vi.resetModules();
   // Restore the env baseline, dropping any NEXT_PUBLIC_* stub leaked by a
@@ -95,5 +105,23 @@ describe('createIntegrationConfig chain selection', () => {
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '99999');
     const { getWagmiConfig } = await import('./wagmi');
     expect(() => getWagmiConfig()).toThrow(/unsupported.*chain/i);
+  }, 20_000);
+});
+
+describe('Waypoint Gas Sponsoring', () => {
+  it('GS-1 — keylessWalletConfig includes gasSponsoring when waypointClientId is set', async () => {
+    vi.stubEnv('NEXT_PUBLIC_WAYPOINT_CLIENT_ID', 'test-client-id');
+    vi.stubEnv('NEXT_PUBLIC_RONIN_RPC_URL', 'https://mock.ronin.com/rpc');
+    vi.stubEnv('NEXT_PUBLIC_SAIGON_RPC_URL', 'https://mock.saigon.com/rpc');
+
+    // Reimport to reset the lazy _config singleton
+    const { getWagmiConfig } = await import('./wagmi');
+
+    // In production mode (IS_INTEGRATION=false), getWagmiConfig calls
+    // getDefaultConfig from our mock. The keylessWalletConfig should
+    // contain gasSponsoring: true.
+    const config = getWagmiConfig();
+    expect(config.keylessWalletConfig).toBeDefined();
+    expect(config.keylessWalletConfig.gasSponsoring).toBe(true);
   }, 20_000);
 });

@@ -369,3 +369,21 @@ describe('DepositPage — IS_MOCK_MODE branch', () => {
     expect(flow.reset).not.toHaveBeenCalled();
   });
 });
+
+// === WCAG 4.1.3: aria-live on status region ===
+
+describe('DepositPage — aria-live on status', () => {
+  it('DP.29 — step=approving: status region has aria-live="polite" for screen reader announcements', () => {
+    mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approving' }));
+    render(<DepositPage />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('DP.30 — step=approving: status region has aria-atomic="true" for complete announcements', () => {
+    mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approving' }));
+    render(<DepositPage />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveAttribute('aria-atomic', 'true');
+  });
+});

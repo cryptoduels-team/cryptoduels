@@ -188,6 +188,12 @@ function createWagmiConfig() {
             clientId: waypointClientId,
             waypointOrigin: 'https://waypoint.roninchain.com',
             enable: true,
+            // @security Gas Sponsoring — the project sponsor wallet pays tx fees
+            // for keyless users. Without this flag set the wallet defaults to
+            // user-pays-gas mode (Global tier), and Waypoint users' in-game
+            // actions fail at the wallet popup (they have no RON).
+            // Monitor sponsor balance: < 0.02 RON → falls back to Global tier.
+            gasSponsoring: true,
           },
         }
       : {}),

@@ -19,6 +19,10 @@ interface AmountInputProps {
    * to false; pages opt-in by passing `disabled={isBusy}`.
    */
   disabled?: boolean;
+  /** WCAG 3.3.1: links input to error message element for screen readers */
+  errorId?: string;
+  /** WCAG 3.3.1: marks input as invalid for screen readers */
+  invalid?: boolean;
 }
 
 export function AmountInput({
@@ -30,6 +34,8 @@ export function AmountInput({
   placeholder = '0.00',
   className,
   disabled = false,
+  errorId,
+  invalid,
 }: AmountInputProps) {
   // FP: `handleChange` is the canonical React idiom for `onChange` handlers.
   // The rule wants action-named handlers (`saveProfile`, `toggleSidebar`) but
@@ -76,6 +82,8 @@ export function AmountInput({
           onChange={handleChange}
           placeholder={placeholder}
           disabled={disabled}
+          aria-describedby={errorId}
+          aria-invalid={invalid || undefined}
           className={cn(
             'min-w-0 flex-1 bg-transparent',
             'font-mono text-[36px] font-semibold leading-none text-foreground',
