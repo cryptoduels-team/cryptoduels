@@ -146,8 +146,8 @@ export class WsServer {
   }
 
   /** Handle new WebSocket connections */
-  private setupConnectionHandler(): void {
-    this.wss.on('connection', (rawWs: WebSocket, _request: IncomingMessage) => {
+  private async setupConnectionHandler(): Promise<void> {
+    this.wss.on('connection', async (rawWs: WebSocket, _request: IncomingMessage) => {
       // Cast to our extended type
       const ws = rawWs as AuthenticatedWebSocket;
       ws.authenticated = false;
@@ -177,7 +177,7 @@ export class WsServer {
       }, AUTH_TIMEOUT_MS);
 
       // Generate and send nonce for SIWE
-      ws.expectedNonce = this.deps.nonceManager.generate();
+      ws.expectedNonce = await this.deps.nonceManager.generate();
       ws.send(JSON.stringify({ type: 'nonce', nonce: ws.expectedNonce }));
 
       // Message routing

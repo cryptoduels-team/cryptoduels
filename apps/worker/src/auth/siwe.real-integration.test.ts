@@ -28,11 +28,22 @@
 import { type Hex, stringToHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { createSiweMessage } from 'viem/siwe';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import type { Config } from '../config.js';
 import { NonceManager } from './nonce.js';
 import { OriginValidator } from './origin-validator.js';
 import { SiweVerifier } from './siwe.js';
+import Redis from 'ioredis-mock';
+
+vi.mock('../logger.js', () => ({
+  logger: {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    fatal: vi.fn(),
+  },
+}));
 
 // Hardhat default account #0 — well-known dev key, NOT a real secret.
 const HARDHAT_KEY_0 =
@@ -58,18 +69,31 @@ function buildIntegrationConfig(): Config {
       'https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000',
     ),
     chainId: 31337,
+    roninRpcUrl: 'http://localhost:8545',
     nodeEnv: 'test',
     siweVerboseAuthLog: true,
   } as unknown as Config;
 }
 
 describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
+  let redis: ReturnType<typeof Redis>;
+  let nonceManager: NonceManager;
+
+  beforeEach(() => {
+    redis = new Redis();
+    nonceManager = new NonceManager(redis);
+  });
+
+  afterEach(async () => {
+    await redis.flushall();
+    redis.disconnect();
+  });
+
   it('verifies a SIWE message signed with viem under integration-mode params', async () => {
     const account = privateKeyToAccount(HARDHAT_KEY_0);
     expect(account.address.toLowerCase()).toBe(HARDHAT_ADDR_0.toLowerCase());
 
-    const nonceManager = new NonceManager();
-    const expectedNonce = nonceManager.generate();
+    const expectedNonce = await nonceManager.generate();
 
     const messageStr = createSiweMessage({
       domain: 'localhost:3000',
@@ -108,8 +132,7 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
     const claimedAddress = HARDHAT_ADDR_1; // DIFFERENT from signer
     expect(signerAccount.address).not.toBe(claimedAddress);
 
-    const nonceManager = new NonceManager();
-    const expectedNonce = nonceManager.generate();
+    const expectedNonce = await nonceManager.generate();
 
     const messageStr = createSiweMessage({
       domain: 'localhost:3000',
@@ -157,8 +180,7 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
 
   it('REPRODUCES BUG: bridge double-hex re-signing breaks siwe.verify', async () => {
     const account = privateKeyToAccount(HARDHAT_KEY_0);
-    const nonceManager = new NonceManager();
-    const expectedNonce = nonceManager.generate();
+    const expectedNonce = await nonceManager.generate();
 
     const messageStr = createSiweMessage({
       domain: 'localhost:3000',
@@ -191,8 +213,7 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
 
   it('FIX: bridge using { raw } passes siwe.verify (no double-encoding)', async () => {
     const account = privateKeyToAccount(HARDHAT_KEY_0);
-    const nonceManager = new NonceManager();
-    const expectedNonce = nonceManager.generate();
+    const expectedNonce = await nonceManager.generate();
 
     const messageStr = createSiweMessage({
       domain: 'localhost:3000',

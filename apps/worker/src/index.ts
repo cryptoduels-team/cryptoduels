@@ -118,8 +118,7 @@ async function main(): Promise<void> {
   });
 
   // --- Create domain instances ---
-  const nonceManager = new NonceManager();
-  nonceManager.start();
+  const nonceManager = new NonceManager(redis!);
 
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();

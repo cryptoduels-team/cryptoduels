@@ -3,7 +3,7 @@
  * of `docs/SIWE-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
  * Companion to `nonce.property.test.ts` (manager-level §1.5-§1.7).
  *
- * Mocks: parseSiweMessage (viem/siwe), verifyMessage (viem).
+ * Mocks: parseSiweMessage + verifySiweMessage (viem/siwe), createPublicClient (viem).
  * The `siwe` package was replaced by viem utilities — see siwe.ts file header.
  */
 
@@ -20,17 +20,19 @@ import { SiweVerifier } from './siwe.js';
 // with vi.hoisted() — otherwise the variable is not yet initialized when the
 // factory runs and we get "Cannot access before initialization".
 
-const { mockParseSiweMessage, mockVerifyMessage } = vi.hoisted(() => ({
+const { mockParseSiweMessage, mockVerifySiweMessage } = vi.hoisted(() => ({
   mockParseSiweMessage: vi.fn(),
-  mockVerifyMessage: vi.fn(),
+  mockVerifySiweMessage: vi.fn(),
 }));
 
 vi.mock('viem/siwe', () => ({
   parseSiweMessage: mockParseSiweMessage,
+  verifySiweMessage: mockVerifySiweMessage,
 }));
 
 vi.mock('viem', () => ({
-  verifyMessage: mockVerifyMessage,
+  createPublicClient: vi.fn(() => ({})),
+  http: vi.fn(() => ({})),
 }));
 
 vi.mock('../logger.js', () => ({
@@ -76,12 +78,13 @@ interface CollaboratorOpts {
 }
 
 function buildCollaborators(opts: CollaboratorOpts = {}): MockBundle {
-  const nonceConsume = vi.fn().mockReturnValue(opts.nonceConsumed ?? true);
+  const nonceConsume = vi.fn().mockImplementation(async () =>
+    opts.nonceConsumed ?? true ? '1' : null,
+  );
   const nonceManager = {
-    generate: vi.fn().mockReturnValue('any'),
+    generate: vi.fn().mockResolvedValue('any'),
     consume: nonceConsume,
-    has: vi.fn().mockReturnValue(true),
-    stop: vi.fn(),
+    has: vi.fn().mockResolvedValue(true),
     size: 0,
   } as unknown as NonceManager;
 
@@ -107,7 +110,7 @@ function buildBundle(flags: FlagOpts): MockBundle {
   // slots that mockClear leaves intact — a failed iteration mid-shrink could
   // leak a queued return value into the next iteration. Anti-pattern #9.
   mockParseSiweMessage.mockReset();
-  mockVerifyMessage.mockReset();
+  mockVerifySiweMessage.mockReset();
 
   const bundle = buildCollaborators({
     nonceConsumed: flags.nonceConsumed,
@@ -136,7 +139,7 @@ function buildBundle(flags: FlagOpts): MockBundle {
   });
 
   // verifyMessage returns boolean (not { success, data })
-  mockVerifyMessage.mockResolvedValueOnce(flags.sigValid);
+  mockVerifySiweMessage.mockResolvedValueOnce(flags.sigValid);
 
   return bundle;
 }
@@ -147,7 +150,7 @@ function buildBundle(flags: FlagOpts): MockBundle {
 // never throws in viem; a malformed message results in a partial object.
 function buildMalformedParseBundle(): MockBundle {
   mockParseSiweMessage.mockReset();
-  mockVerifyMessage.mockReset();
+  mockVerifySiweMessage.mockReset();
 
   const bundle = buildCollaborators();
 
@@ -221,7 +224,7 @@ describe('INV-NonceConsumption — consume(expectedNonce) called once on every p
     // origin/verify spies to satisfy NoBypass — these assertions block that.
     expect(domainSpy).not.toHaveBeenCalled();
     expect(originSpy).not.toHaveBeenCalled();
-    expect(mockVerifyMessage).not.toHaveBeenCalled();
+    expect(mockVerifySiweMessage).not.toHaveBeenCalled();
   });
 });
 
@@ -295,8 +298,8 @@ describe('INV-AllChecksRun — every check evaluated independently of order', ()
     );
   });
 
-  it('mockVerifyMessage (signature recovery) ALWAYS called when message parses as wellFormed', async () => {
-    // mockVerifyMessage is reset inside buildBundle(); no extra mockClear here.
+  it('mockVerifySiweMessage (signature recovery) ALWAYS called when message parses as wellFormed', async () => {
+    // mockVerifySiweMessage is reset inside buildBundle(); no extra mockClear here.
     await fc.assert(
       fc.asyncProperty(flagsArb, async (flags) => {
         const { verifier } = buildBundle(flags);
@@ -307,7 +310,7 @@ describe('INV-AllChecksRun — every check evaluated independently of order', ()
         // signature verification step still runs. This costs an ECDSA
         // recover but eliminates the timing oracle. Pinned here so a
         // future PR cannot "optimize" by short-circuiting.
-        expect(mockVerifyMessage).toHaveBeenCalledTimes(1);
+        expect(mockVerifySiweMessage).toHaveBeenCalledTimes(1);
       }),
       { numRuns: 40 },
     );
@@ -333,7 +336,7 @@ describe('INV-AllChecksRun — every check evaluated independently of order', ()
 
     // invocationCallOrder is a globally-monotonic counter across all mocks.
     const consumeOrder = nonceManagerSpy.mock.invocationCallOrder[0];
-    const verifyOrder = mockVerifyMessage.mock.invocationCallOrder[0];
+    const verifyOrder = mockVerifySiweMessage.mock.invocationCallOrder[0];
     expect(consumeOrder).toBeLessThan(verifyOrder);
   });
 });

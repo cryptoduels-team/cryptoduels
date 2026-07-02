@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Agentation } from 'agentation';
 import type { Metadata, Viewport } from 'next';
+import { WebVitals } from '@/components/WebVitals';
 import { Geist, Geist_Mono, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Toaster } from 'sileo';
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppressHydrationWarning
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
+        <WebVitals />
         {/*
           F1 — Static speculation rules: prefetch all same-origin links on hover
           (200ms). The browser natively caches the HTML response, so subsequent
