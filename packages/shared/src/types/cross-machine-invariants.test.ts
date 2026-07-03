@@ -4,6 +4,7 @@ import { PlayerSessionState } from './player-session-machine.js'
 import { VrfRequestState } from './vrf-request-machine.js'
 import {
   CROSS_MACHINE_INVARIANTS,
+  PENDING_INVARIANTS,
   assertInvariants,
   checkInvariants,
   type InvariantContext,
@@ -21,11 +22,11 @@ function makeCtx(overrides: Partial<InvariantContext> = {}): InvariantContext {
 }
 
 describe('CROSS_MACHINE_INVARIANTS', () => {
-  it('has at least 5 invariants', () => {
-    expect(CROSS_MACHINE_INVARIANTS.length).toBeGreaterThanOrEqual(5)
+  it('has at least 2 active invariants', () => {
+    expect(CROSS_MACHINE_INVARIANTS.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('every invariant has name and description', () => {
+  it('every active invariant has name, description, and check function', () => {
     for (const inv of CROSS_MACHINE_INVARIANTS) {
       expect(inv.name).toBeTruthy()
       expect(inv.description).toBeTruthy()
@@ -42,9 +43,23 @@ describe('CROSS_MACHINE_INVARIANTS', () => {
     const found = CROSS_MACHINE_INVARIANTS.find((i) => i.name === 'VRF_PENDING_implies_active_request')
     expect(found).toBeDefined()
   })
+})
 
-  it('has accounting_balance invariant', () => {
-    const found = CROSS_MACHINE_INVARIANTS.find((i) => i.name === 'accounting_balance')
+describe('PENDING_INVARIANTS', () => {
+  it('has 3 pending invariants (not yet implementable)', () => {
+    expect(PENDING_INVARIANTS.length).toBe(3)
+  })
+
+  it('every pending invariant has name, description, and reason', () => {
+    for (const inv of PENDING_INVARIANTS) {
+      expect(inv.name).toBeTruthy()
+      expect(inv.description).toBeTruthy()
+      expect(inv.reason).toBeTruthy()
+    }
+  })
+
+  it('includes accounting_balance as pending', () => {
+    const found = PENDING_INVARIANTS.find((i) => i.name === 'accounting_balance')
     expect(found).toBeDefined()
   })
 })

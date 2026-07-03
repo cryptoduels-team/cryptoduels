@@ -1,6 +1,6 @@
 import type { PlayerSessionState } from './player-session-machine.js'
 import type { VrfRequestState } from './vrf-request-machine.js'
-import type { DuelStatus } from './duel.js'
+import { DuelStatus } from './duel.js'
 
 export interface InvariantContext {
   readonly playerSession: PlayerSessionState
@@ -26,22 +26,28 @@ export const CROSS_MACHINE_INVARIANTS: readonly CrossMachineInvariant[] = [
     name: 'VRF_PENDING_implies_active_request',
     description: 'Duel ACTIVE with VRF pending requires exactly 1 VRF request in REQUESTED or PENDING_CALLBACK',
     check: (ctx) =>
-      ctx.duelStatus !== 1 || ctx.vrfRequest === 'REQUESTED' || ctx.vrfRequest === 'PENDING_CALLBACK' || ctx.vrfRequest === null,
+      ctx.duelStatus !== DuelStatus.ACTIVE ||
+      ctx.vrfRequest === 'REQUESTED' ||
+      ctx.vrfRequest === 'PENDING_CALLBACK' ||
+      ctx.vrfRequest === null,
   },
+]
+
+export const PENDING_INVARIANTS: readonly { name: string; description: string; reason: string }[] = [
   {
     name: 'DEPOSITING_requires_APPROVE_CONFIRMED',
     description: 'Wallet DEPOSITING requires APPROVE_CONFIRMED on-chain',
-    check: () => true,
+    reason: 'Requires WalletState in InvariantContext (lives in apps/web, would create circular dep)',
   },
   {
     name: 'RESOLVED_implies_DuelResolved_event',
     description: 'Duel RESOLVED requires DuelResolved event emitted on-chain',
-    check: (ctx) => ctx.duelStatus !== 2 || true,
+    reason: 'Requires event listener state in InvariantContext',
   },
   {
     name: 'accounting_balance',
     description: 'sum(balances) + sum(escrows) == USDC.balanceOf(contract)',
-    check: () => true,
+    reason: 'Requires on-chain balance query at check time (async, not pure invariant)',
   },
 ]
 
