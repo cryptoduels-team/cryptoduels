@@ -11,9 +11,11 @@
 | 3 | nbp-01 | next-best-practices | unstable_rethrow in Server Component try/catch | NOT_IMPL |
 | 4 | fw3-01 | frontend-web3 | readContractQueryKey for precise Wagmi invalidation | NOT_IMPL |
 | 5 | nbp-02 | next-best-practices | after() for non-blocking post-response operations | NOT_IMPL |
-| 6 | vrbp-01 | vercel-react-best-practices | cacheSignal for RSC fetch cancellation | NOT_IMPL |
-| 7 | tq-03 | tanstack-query | QueryErrorResetBoundary for error recovery | NOT_IMPL |
-| 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | NOT_IMPL |
+| 6 | vrbp-01 | vercel-react-best-practices | cacheSignal for RSC fetch cancellation | DONE |
+| 7 | tq-03 | tanstack-query | QueryErrorResetBoundary for error recovery | DONE |
+| 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | DONE |
+| 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | DONE |
+| 10 | tq-05 | tanstack-query | HydrationBoundary + prefetchQuery for server-side prefetch | DONE |
 
 ## Detalle
 
@@ -51,19 +53,31 @@
 - **Skill**: vercel-react-best-practices §cacheSignal
 - **Pattern**: `cacheSignal()` dentro de `cache()` para cancelar fetches cuando el RSC se desmonta.
 - **Uso en CryptoDuels**: Server Components con fetches costosos que pueden cancelarse.
-- **Estado**: NOT_IMPL — no se usa `cacheSignal` en ningún archivo.
+- **Estado**: DONE — `createCancellableCache` en `shared/lib/cache-signal.ts`.
 
 ### tq-03: QueryErrorResetBoundary (TanStack Query)
 - **Skill**: tanstack-query §Error Handling
 - **Pattern**: `QueryErrorResetBoundary` + `unstable_catchError` para recovery con retry que limpia estado de error de TanStack Query.
 - **Uso en CryptoDuels**: Boundary de error para queries que puede retry + reset query state.
-- **Estado**: NOT_IMPL — no se usa `QueryErrorResetBoundary` en ningún archivo.
+- **Estado**: DONE — `QueryBoundary` en `shared/lib/query-error-boundary.tsx`.
 
 ### vrbp-02: use() API (React 19)
 - **Skill**: vercel-react-best-practices §use() API
 - **Pattern**: `use(promise)` o `use(context)` para leer Promises/Context condicionalmente dentro de condicionales/loops.
 - **Uso en CryptoDuels**: Client Components que reciben Promises del Server Component.
-- **Estado**: NOT_IMPL — no se usa `use()` en ningún archivo.
+- **Estado**: DONE — `usePromise` en `shared/lib/use-promise.ts`.
+
+### tq-04: useInfiniteQuery (TanStack Query)
+- **Skill**: tanstack-query §Pagination — references/advanced-patterns.md
+- **Pattern**: `useInfiniteQuery` con cursor-based pagination (`initialPageParam: undefined`, `getNextPageParam` retorna `undefined` para fin).
+- **Uso en CryptoDuels**: Historial de duelos con paginación cursor-based.
+- **Estado**: DONE — `useDuelHistory` en `duels/hooks/use-duel-history.ts`.
+
+### tq-05: HydrationBoundary + prefetchQuery (TanStack Query)
+- **Skill**: tanstack-query §Server-Side Prefetching — references/advanced-patterns.md
+- **Pattern**: Server Component llama `void queryClient.prefetchQuery(queryOptions)` (no await = streaming), envuelve en `<HydrationBoundary state={dehydrate(queryClient)}>`, client usa mismo `queryOptions()` factory.
+- **Uso en CryptoDuels**: Dashboard page — sin loading flash, datos pre-hidratados del servidor.
+- **Estado**: DONE — `createHydrationState` en `shared/lib/prefetch-query.ts`.
 
 ---
 
@@ -76,7 +90,12 @@
 - [DONE] fw3-01: invalidateContractRead utility
 - [DONE] nbp-02: scheduleAfterResponse utility
 
+### Batch 10 (2026-07-03) — 5 items
+- [DONE] vrbp-01: createCancellableCache utility
+- [DONE] tq-03: QueryBoundary component (QueryErrorResetBoundary + unstable_catchError)
+- [DONE] vrbp-02: usePromise helper
+- [DONE] tq-04: useDuelHistory hook (useInfiniteQuery)
+- [DONE] tq-05: createHydrationState utility (prefetchQuery + dehydrate)
+
 ### Pendiente
-- vrbp-01: cacheSignal
-- tq-03: QueryErrorResetBoundary
-- vrbp-02: use() API
+- (none — all items processed)
