@@ -1,33 +1,16 @@
-/** motion-variants.ts — factory for reusable Framer Motion transition variants.
- *
- *  Standardizes game animation patterns (coin flip, dice roll, higher-lower)
- *  with typed presets. Returns a variants object compatible with
- *  `<m.div variants={...} initial="initial" animate="animate" exit="exit" />`.
- *
- *  @example
- *    const variants = createTransitionVariants(
- *      { type: 'spring', preset: 'coinFlip' },
- *      { initial: { rotateY: 0 }, animate: { rotateY: 180 }, exit: { rotateY: 0 } },
- *    );
- */
+/** Factory for reusable Framer Motion transition variants with game presets. */
 
 import type { Transition, Variants } from 'motion/react';
 
 type Preset = 'coinFlip' | 'diceRoll' | 'higherLower';
 
-interface BaseConfig {
+interface VariantConfig {
   type: 'spring' | 'tween';
   stiffness?: number;
   damping?: number;
   duration?: number;
   ease?: string;
   preset?: Preset;
-}
-
-interface StateOverrides {
-  initial?: Record<string, number | string>;
-  animate?: Record<string, number | string>;
-  exit?: Record<string, number | string>;
 }
 
 const PRESETS: Record<Preset, Partial<Transition>> = {
@@ -37,8 +20,8 @@ const PRESETS: Record<Preset, Partial<Transition>> = {
 };
 
 export function createTransitionVariants(
-  config: BaseConfig,
-  overrides: StateOverrides = {},
+  config: VariantConfig,
+  overrides: Variants = {},
 ): Variants & { transition: Transition } {
   const presetConfig = config.preset ? PRESETS[config.preset] : {};
 
@@ -56,9 +39,7 @@ export function createTransitionVariants(
   };
 
   return {
-    initial: overrides.initial ?? {},
-    animate: overrides.animate ?? {},
-    exit: overrides.exit ?? {},
+    ...overrides,
     transition,
   };
 }

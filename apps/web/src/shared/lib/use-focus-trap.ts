@@ -1,13 +1,4 @@
-/** use-focus-trap.ts — focus trap hook for keyboard accessibility (WCAG 2.2).
- *
- *  Traps Tab/Shift+Tab within a container element, cycling focus between
- *  first and last focusable elements. Restores focus to the previously
- *  focused element on unmount.
- *
- *  @example
- *    const ref = useFocusTrap();
- *    return <div ref={ref}>...modal content...</div>;
- */
+/** Focus trap hook for keyboard accessibility (WCAG 2.2). */
 
 import { useCallback, useEffect, useRef } from 'react';
 

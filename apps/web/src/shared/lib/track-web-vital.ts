@@ -1,16 +1,4 @@
-/** track-web-vital.ts — Core Web Vitals tracking with threshold ratings.
- *
- *  Rates LCP, INP, CLS (and FCP, TTFB) against Google's 2026 thresholds.
- *  Calls an optional callback with the rated metric and logs structured
- *  JSON for production analytics backends.
- *
- *  @example
- *    useReportWebVitals((metric) => {
- *      trackWebVital(metric, (rated) => {
- *        if (rated.rating !== 'good') sendToSentry(rated);
- *      });
- *    });
- */
+/** Core Web Vitals tracking with Google 2026 threshold ratings. */
 
 type Rating = 'good' | 'needs-improvement' | 'poor';
 
@@ -47,7 +35,7 @@ export function trackWebVital(
 
   if (callback) callback(rated);
 
-  console.info(
+  console.error(
     JSON.stringify({
       event: 'web-vital',
       name: rated.name,

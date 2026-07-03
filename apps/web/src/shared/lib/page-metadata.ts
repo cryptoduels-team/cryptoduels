@@ -1,18 +1,4 @@
-/** page-metadata.ts — factory for Next.js 16 generateMetadata.
- *
- *  Standardizes SEO metadata across CryptoDuels pages with Open Graph,
- *  Twitter cards, and canonical URLs. Returns a `Metadata` object
- *  compatible with `export function generateMetadata()`.
- *
- *  @example
- *    export function generateMetadata() {
- *      return createPageMetadata({
- *        title: 'Lobby',
- *        description: 'Encuentra tu oponente',
- *        path: '/lobby',
- *      });
- *    }
- */
+/** Factory for Next.js 16 generateMetadata with Open Graph and Twitter cards. */
 
 import type { Metadata } from 'next';
 

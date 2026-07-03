@@ -1,16 +1,4 @@
-/** create-context-hook.ts — factory for typed React context + hook pairs.
- *
- *  Creates a Provider component and a useContext hook with automatic
- *  error boundary for missing provider. Eliminates boilerplate of
- *  createContext + useContext + null check pattern.
- *
- *  @example
- *    const { Provider, useContext: useDuelState } = createContextHook<DuelState>('DuelState');
- *    // In component tree:
- *    <Provider value={duelState}>...</Provider>
- *    // In child:
- *    const duelState = useDuelState(); // throws if outside Provider
- */
+/** Factory for typed React context + hook pairs with error boundary. */
 
 import { createContext, useContext, type ReactNode } from 'react';
 

@@ -69,7 +69,7 @@ describe('trackWebVital', () => {
   });
 
   it('produces structured JSON log entry for production analytics', () => {
-    const logSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     trackWebVital({ name: 'INP', value: 150, id: 'inp-1' });
     expect(logSpy).toHaveBeenCalledTimes(1);
     const logged = JSON.parse(logSpy.mock.calls[0][0] as string);
