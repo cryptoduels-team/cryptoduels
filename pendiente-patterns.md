@@ -15,18 +15,18 @@
 | clean-code | 14 | 13 | 1 | 93% |
 | error-handling-patterns | 14 | 11 | 3 | 79% |
 | state-machine-patterns | 11 | 5 | 5 | 45% |
-| idempotency-patterns | 18 | 14 | 4 | 78% |
+| idempotency-patterns | 18 | 15 | 3 | 83% |
 | money-decimal-handling | 12 | 11 | 1 | 92% |
 | logging-best-practices | 15 | 15 | 0 | 100% |
 | data-validation-patterns | 17 | 16 | 0 | 94% |
 | api-patterns | 10 | 10 | 0 | 100% |
-| caching-strategies | 16 | 13 | 2 | 81% |
+| caching-strategies | 16 | 15 | 1 | 94% |
 | systematic-debugging | — | — | 0 | N/A (proceso) |
 | typescript-expert | 10 | 10 | 0 | 100% |
-| typescript-advanced-types | 19 | 18 | 1 | 95% |
+| typescript-advanced-types | 19 | 19 | 0 | 100% |
 | zod-4 | 18 | 17 | 1 | 94% |
 | verification-before-completion | — | — | 0 | N/A (proceso) |
-| **TOTAL** | **202** | **173** | **18** | **91%** |
+| **TOTAL** | **202** | **178** | **13** | **93%** |
 
 ---
 
@@ -122,7 +122,7 @@
 | ID | Regla | Esperado | Target | Status |
 |----|-------|----------|--------|--------|
 | tat-05 | Exhaustive switch con `never` | `const _exhaustive: never = state` en switch statements | apps/ | ✅ DONE |
-| tat-06 | Wagmi/viem typed ABIs con `as const` | ABI arrays con `as const` para type inference | apps/web/ | NOT_IMPL |
+| tat-06 | Wagmi/viem typed ABIs con `as const` | ABI arrays con `as const` para type inference | apps/web/ | ✅ DONE |
 | tat-07 | `const` type parameters | `<const T>` para preservacion de literales | apps/ | ✅ DONE |
 | tat-09 | Conditional types | `T extends infer U ? U : never` | packages/shared/ | ✅ DONE |
 | tat-10 | Mapped types | `[K in keyof T as ...]` | packages/shared/ | ✅ DONE |
@@ -207,3 +207,8 @@
 | ip-18 | `apps/web/src/shared/lib/inbox.ts` | Inbox con sessionStorage LRU 1000 para deduplicación de mensajes WS (7 tests) |
 | ap-03 | (marcado) | Ya implementado — `packages/shared/src/lib/share-link.ts` con nanoid |
 | z4-10 | (marcado) | Ya implementado — `packages/shared/src/schemas/interface.ts` con `recursiveSchema()` |
+| tat-06 | (marcado) | Ya implementado — `apps/web/src/contracts/vault-abi.ts` con `] as const;` |
+| ip-12 | `apps/worker/src/operator/clients.ts` | `nonceManager` de `viem/accounts` pasado a `privateKeyToAccount()` (2 tests) |
+| cs-06 | `apps/worker/src/matchmaking/redis-queue-keys.ts` | `PREFIX` cambiado de `'mm'` a `'cryptoduels:mm'` + todos los tests actualizados (6 tests) |
+| cs-12 | `apps/web/src/wallet/hooks/useBalanceInvalidation.ts` + `.test.tsx` | Hook `useBalanceInvalidation` que usa `useWatchContractEvent` para Deposited/Withdrawn (3 tests) |
+| ap-09 | `apps/web/src/lobby/actions/game-feedback.ts` + `.test.ts` | Server Action `submitGameFeedback()` con validación Zod, input seguro (5 tests) |

@@ -14,7 +14,7 @@ import {
   type WalletClient,
   webSocket,
 } from 'viem';
-import { type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
+import { type PrivateKeyAccount, nonceManager, privateKeyToAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
 import { wrapWithResilience } from '../infra/resilient-rpc.js';
 import { logger } from '../logger.js';
@@ -86,7 +86,7 @@ export interface Clients {
 
 export function createClients(cfg: Config): Clients {
   const chain = selectChain(cfg.chainId);
-  const operatorAccount = privateKeyToAccount(cfg.operatorPrivateKey);
+  const operatorAccount = privateKeyToAccount(cfg.operatorPrivateKey, { nonceManager });
 
   logger.info('operator:account', { address: operatorAccount.address });
 
