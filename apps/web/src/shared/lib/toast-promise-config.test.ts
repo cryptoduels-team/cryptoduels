@@ -1,0 +1,54 @@
+import { describe, it, expect } from 'vitest';
+import { createToastPromiseConfig, type ToastOperation } from './toast-promise-config';
+
+describe('createToastPromiseConfig', () => {
+  it('returns config with loading, success, and error keys', () => {
+    const config = createToastPromiseConfig('deposit');
+    expect(config.loading).toBeDefined();
+    expect(config.loading.title).toBeTypeOf('string');
+    expect(config.success).toBeDefined();
+    expect(config.error).toBeDefined();
+  });
+
+  it('uses Spanish labels for deposit operation', () => {
+    const config = createToastPromiseConfig('deposit');
+    expect(config.loading.title).toContain('Depósito');
+    expect(config.success.title).toContain('Depósito');
+    expect(config.error.title).toContain('Depósito');
+  });
+
+  it('uses Spanish labels for withdraw operation', () => {
+    const config = createToastPromiseConfig('withdraw');
+    expect(config.loading.title).toContain('Retiro');
+    expect(config.success.title).toContain('Retiro');
+    expect(config.error.title).toContain('Retiro');
+  });
+
+  it('uses Spanish labels for approve operation', () => {
+    const config = createToastPromiseConfig('approve');
+    expect(config.loading.title).toContain('Aprobación');
+    expect(config.success.title).toContain('Aprobación');
+    expect(config.error.title).toContain('Aprobación');
+  });
+
+  it('uses Spanish labels for duel-entry operation', () => {
+    const config = createToastPromiseConfig('duel-entry');
+    expect(config.loading.title).toContain('Duelo');
+    expect(config.success.title).toContain('Duelo');
+  });
+
+  it('falls back to generic labels for unknown operation', () => {
+    const config = createToastPromiseConfig('custom-op' as ToastOperation);
+    expect(config.loading.title).toBe('Procesando...');
+    expect(config.success.title).toBe('Completado');
+    expect(config.error.title).toBe('Error');
+  });
+
+  it('merges custom overrides', () => {
+    const config = createToastPromiseConfig('deposit', {
+      loading: { title: 'Custom loading' },
+    });
+    expect(config.loading.title).toBe('Custom loading');
+    expect(config.success.title).toContain('Depósito');
+  });
+});
