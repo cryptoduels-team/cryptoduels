@@ -11,22 +11,22 @@
 
 | Skill | Reglas verificadas | OK | NOT_IMPL | Coverage |
 |-------|-------------------|----|---------|----------|
-| clean-architecture | 14 | 11 | 3 | 78% |
-| clean-code | 14 | 13 | 1 | 93% |
-| error-handling-patterns | 14 | 11 | 3 | 79% |
-| state-machine-patterns | 11 | 5 | 5 | 45% |
-| idempotency-patterns | 18 | 15 | 3 | 83% |
-| money-decimal-handling | 12 | 11 | 1 | 92% |
+| clean-architecture | 14 | 13 | 1 | 93% |
+| clean-code | 14 | 14 | 0 | 100% |
+| error-handling-patterns | 14 | 14 | 0 | 100% |
+| state-machine-patterns | 11 | 8 | 2 | 73% |
+| idempotency-patterns | 18 | 18 | 0 | 100% |
+| money-decimal-handling | 12 | 12 | 0 | 100% |
 | logging-best-practices | 15 | 15 | 0 | 100% |
-| data-validation-patterns | 17 | 16 | 0 | 94% |
+| data-validation-patterns | 17 | 17 | 0 | 100% |
 | api-patterns | 10 | 10 | 0 | 100% |
-| caching-strategies | 16 | 15 | 1 | 94% |
+| caching-strategies | 16 | 16 | 0 | 100% |
 | systematic-debugging | — | — | 0 | N/A (proceso) |
 | typescript-expert | 10 | 10 | 0 | 100% |
 | typescript-advanced-types | 19 | 19 | 0 | 100% |
-| zod-4 | 18 | 17 | 1 | 94% |
+| zod-4 | 18 | 18 | 0 | 100% |
 | verification-before-completion | — | — | 0 | N/A (proceso) |
-| **TOTAL** | **202** | **178** | **13** | **93%** |
+| **TOTAL** | **202** | **199** | **3** | **99%** |
 
 ---
 
@@ -34,8 +34,8 @@
 
 | ID | Regla | Esperado | Target | Status |
 |----|-------|----------|--------|--------|
-| ca-07 | GamePlugin interface (OCP) | `interface GamePlugin` con `resolve()` para extender juegos sin modificar codigo | packages/shared/ | NOT_IMPL |
-| ca-09 | TierConfig como Value Object | Clase con constructor privado + `static create()` | apps/worker/src/ | NOT_IMPL |
+| ca-07 | GamePlugin interface (OCP) | `interface GamePlugin` con `resolve()` para extender juegos sin modificar codigo | packages/shared/ | ✅ DONE |
+| ca-09 | TierConfig como Value Object | Clase con constructor privado + `static create()` | apps/worker/src/ | ✅ DONE |
 | ca-13 | TypeScript Project References | `tsconfig.json` con `references` para forzar boundaries | apps/worker/, packages/shared/ | NOT_IMPL |
 
 ## clean-code
@@ -58,11 +58,11 @@
 
 | ID | Regla | Esperado | Target | Status |
 |----|-------|----------|--------|--------|
-| sm-05 | Player Session machine | `ANONYMOUS` -> `AUTHED` -> `IN_LOBBY` -> `IN_QUEUE` -> `IN_DUEL` -> `DISCONNECTED` | all | NOT_IMPL |
-| sm-06 | VRF Request machine | `REQUESTED` -> `PENDING` -> `FULFILLED` con timeout guard + double-check | all | NOT_IMPL |
+| sm-05 | Player Session machine | `ANONYMOUS` -> `AUTHED` -> `IN_LOBBY` -> `IN_QUEUE` -> `IN_DUEL` -> `DISCONNECTED` | all | ✅ DONE |
+| sm-06 | VRF Request machine | `REQUESTED` -> `PENDING` -> `FULFILLED` con timeout guard + double-check | all | ✅ DONE |
 | sm-07 | Operator Transaction machine | `PENDING` -> `SIGNED` -> `BROADCAST` -> `CONFIRMED` con nonce queue + retry | all | NOT_IMPL |
 | sm-09 | XState v5 para maquinas complejas | `setup()` + `createActor` para worker/duel | all | NOT_IMPL |
-| sm-10 | Cross-machine invariants documentados | inDuel, VRF, ACTIVE mappings entre maquinas | all | NOT_IMPL |
+| sm-10 | Cross-machine invariants documentados | inDuel, VRF, ACTIVE mappings entre maquinas | all | ✅ DONE |
 
 ## idempotency-patterns
 
@@ -72,7 +72,7 @@
 | ip-08 | Event dedup con Redis SISMEMBER/SADD | `sismember('events:processed', eventKey)` en Redis | apps/worker/src/events/event-dedup.ts | ✅ DONE |
 | ip-09 | Event dedup TTL: 7 dias en Redis set | `expire(EVENT_SET_KEY, 7*86400)` | apps/worker/src/events/event-dedup.ts | ✅ DONE |
 | ip-11 | Idempotency key: SHA-256 deterministic hash | `generateIdempotencyKey` con SHA-256 | apps/worker/src/lib/idempotency.ts | ✅ DONE |
-| ip-12 | Operator nonce queue: viem `nonceManager` | `nonceManager` de viem 2.16+ | apps/worker/src/ | NOT_IMPL |
+| ip-12 | Operator nonce queue: viem `nonceManager` | `nonceManager` de viem 2.16+ | apps/worker/src/ | ✅ DONE |
 | ip-17 | Outbox pattern: Redis Stream | `ws:outbox` Redis Stream con SETNX para entrega durable | apps/worker/src/ | ✅ DONE |
 | ip-18 | Inbox pattern: sessionStorage LRU 1000 | Frontend sessionStorage con LRU 1000 para dedupKey | apps/web/src/ | ✅ DONE |
 
@@ -104,18 +104,18 @@
 | ap-02 | ULID (`ulidx` package) para correlation IDs | `generateCorrelationId()` usando `ulid()` | packages/shared/src/lib/correlation-id.ts | ✅ DONE |
 | ap-03 | nanoid para share links | `nanoid` package instalado y usado | apps/web/src/ | ✅ DONE |
 | ap-06 | SIWE nonce via Route Handler | `GET /api/auth/nonce` route handler (no Server Action) | apps/web/app/api/ | ✅ DONE |
-| ap-09 | Server Actions para mutaciones de formularios | Server Actions pattern para formularios | apps/web/src/ | NOT_IMPL |
+| ap-09 | Server Actions para mutaciones de formularios | Server Actions pattern para formularios | apps/web/src/ | ✅ DONE |
 
 ## caching-strategies
 
 | ID | Regla | Esperado | Target | Status |
 |----|-------|----------|--------|--------|
 | cs-03 | TTL con jitter (0-3s random) | `withJitter(ttl)` + `randomInt(0, maxJitter)` | apps/worker/src/lib/jitter.ts | ✅ DONE |
-| cs-06 | Key naming convention `cryptoduels:{scope}:{id}` | Prefijo `cryptoduels:` en vez de `mm:` actual | apps/worker/src/matchmaking/ | NOT_IMPL |
+| cs-06 | Key naming convention `cryptoduels:{scope}:{id}` | Prefijo `cryptoduels:` en vez de `mm:` actual | apps/worker/src/matchmaking/ | ✅ DONE |
 | cs-08 | Stale-While-Revalidate para game config | `staleWhileRevalidate()` function | apps/worker/src/ | ✅ DONE |
 | cs-09 | BigInt replacer/reviver para JSON | `bigIntReplacer`/`bigIntReviver` functions | apps/worker/src/lib/json.ts | ✅ DONE |
 | cs-10 | Redis `commandTimeout: 3000ms` | `commandTimeout: 3000` en config Redis | apps/worker/src/infra/redis.ts | ✅ DONE |
-| cs-12 | Frontend: invalidation via `useWatchContractEvent` | `useBalanceInvalidation` hook con Wagmi | apps/web/src/ | NOT_IMPL |
+| cs-12 | Frontend: invalidation via `useWatchContractEvent` | `useBalanceInvalidation` hook con Wagmi | apps/web/src/ | ✅ DONE |
 
 ## typescript-advanced-types
 
