@@ -15,18 +15,18 @@
 | clean-code | 14 | 13 | 1 | 93% |
 | error-handling-patterns | 14 | 11 | 3 | 79% |
 | state-machine-patterns | 11 | 5 | 5 | 45% |
-| idempotency-patterns | 18 | 13 | 5 | 72% |
+| idempotency-patterns | 18 | 14 | 4 | 78% |
 | money-decimal-handling | 12 | 11 | 1 | 92% |
 | logging-best-practices | 15 | 15 | 0 | 100% |
 | data-validation-patterns | 17 | 16 | 0 | 94% |
-| api-patterns | 10 | 8 | 2 | 80% |
+| api-patterns | 10 | 10 | 0 | 100% |
 | caching-strategies | 16 | 13 | 2 | 81% |
 | systematic-debugging | — | — | 0 | N/A (proceso) |
 | typescript-expert | 10 | 10 | 0 | 100% |
-| typescript-advanced-types | 19 | 17 | 2 | 89% |
-| zod-4 | 18 | 15 | 3 | 83% |
+| typescript-advanced-types | 19 | 18 | 1 | 95% |
+| zod-4 | 18 | 17 | 1 | 94% |
 | verification-before-completion | — | — | 0 | N/A (proceso) |
-| **TOTAL** | **202** | **166** | **25** | **82%** |
+| **TOTAL** | **202** | **173** | **18** | **91%** |
 
 ---
 
@@ -74,7 +74,7 @@
 | ip-11 | Idempotency key: SHA-256 deterministic hash | `generateIdempotencyKey` con SHA-256 | apps/worker/src/lib/idempotency.ts | ✅ DONE |
 | ip-12 | Operator nonce queue: viem `nonceManager` | `nonceManager` de viem 2.16+ | apps/worker/src/ | NOT_IMPL |
 | ip-17 | Outbox pattern: Redis Stream | `ws:outbox` Redis Stream con SETNX para entrega durable | apps/worker/src/ | ✅ DONE |
-| ip-18 | Inbox pattern: sessionStorage LRU 1000 | Frontend sessionStorage con LRU 1000 para dedupKey | apps/web/src/ | NOT_IMPL |
+| ip-18 | Inbox pattern: sessionStorage LRU 1000 | Frontend sessionStorage con LRU 1000 para dedupKey | apps/web/src/ | ✅ DONE |
 
 ## money-decimal-handling
 
@@ -102,8 +102,8 @@
 | ID | Regla | Esperado | Target | Status |
 |----|-------|----------|--------|--------|
 | ap-02 | ULID (`ulidx` package) para correlation IDs | `generateCorrelationId()` usando `ulid()` | packages/shared/src/lib/correlation-id.ts | ✅ DONE |
-| ap-03 | nanoid para share links | `nanoid` package instalado y usado | apps/web/src/ | NOT_IMPL |
-| ap-06 | SIWE nonce via Route Handler | `GET /api/auth/nonce` route handler (no Server Action) | apps/web/app/api/ | NOT_IMPL |
+| ap-03 | nanoid para share links | `nanoid` package instalado y usado | apps/web/src/ | ✅ DONE |
+| ap-06 | SIWE nonce via Route Handler | `GET /api/auth/nonce` route handler (no Server Action) | apps/web/app/api/ | ✅ DONE |
 | ap-09 | Server Actions para mutaciones de formularios | Server Actions pattern para formularios | apps/web/src/ | NOT_IMPL |
 
 ## caching-strategies
@@ -123,7 +123,7 @@
 |----|-------|----------|--------|--------|
 | tat-05 | Exhaustive switch con `never` | `const _exhaustive: never = state` en switch statements | apps/ | ✅ DONE |
 | tat-06 | Wagmi/viem typed ABIs con `as const` | ABI arrays con `as const` para type inference | apps/web/ | NOT_IMPL |
-| tat-07 | `const` type parameters | `<const T>` para preservacion de literales | apps/ | NOT_IMPL |
+| tat-07 | `const` type parameters | `<const T>` para preservacion de literales | apps/ | ✅ DONE |
 | tat-09 | Conditional types | `T extends infer U ? U : never` | packages/shared/ | ✅ DONE |
 | tat-10 | Mapped types | `[K in keyof T as ...]` | packages/shared/ | ✅ DONE |
 | tat-13 | `NoInfer<T>` (TS 5.4+) | `NoInfer<T>` para prevenir inferencia no deseada | packages/shared/ | ✅ DONE |
@@ -135,10 +135,10 @@
 | z4-01 | Top-level string formats | `z.email()`, `z.uuid()` en vez de `z.string().email()` | packages/shared/src/env.ts (migrated z.url()) | ✅ DONE |
 | z4-02 | `z.strictObject` / `z.looseObject` | Preferidos sobre `.strict()` / `.passthrough()` | packages/shared/src/schemas/ | ✅ DONE |
 | z4-09 | `z.record(K, V)` con 2 args | Requerido en v4 (K y V obligatorios) | packages/shared/ | ✅ DONE |
-| z4-10 | `z.interface()` para tipos recursivos | En vez de `z.lazy()` | packages/shared/ | NOT_IMPL |
+| z4-10 | `z.interface()` para tipos recursivos | En vez de `z.lazy()` | packages/shared/ | ✅ DONE |
 | z4-11 | `z.xor()` para unions exclusivos | v4.4 feature para XOR logico | packages/shared/ | ✅ DONE |
-| z4-12 | `z.templateLiteral()` | v4 new feature para template literal validation | packages/shared/ | NOT_IMPL |
-| z4-13 | `z.file()` para validacion de archivos | v4 new feature | packages/shared/ | NOT_IMPL |
+| z4-12 | `z.templateLiteral()` | v4 new feature para template literal validation | packages/shared/ | ✅ DONE |
+| z4-13 | `z.file()` para validacion de archivos | v4 new feature | packages/shared/ | ✅ DONE |
 | z4-14 | `.overwrite()` para transforms type-preserving | En vez de `.transform()` para normalizacion | packages/shared/ | ✅ DONE |
 
 ---
@@ -200,3 +200,10 @@
 | tat-09 | `packages/shared/src/lib/conditional-types.ts` | `ElementType`, `UnwrapPromise`, `Params` tipos condicionales (6 tests) |
 | tat-10 | `packages/shared/src/lib/mapped-types.ts` | `Getters`, `PickByType` tipos mapeados (3 tests) |
 | tat-13 | `packages/shared/src/lib/no-infer.ts` | `NoInfer<T>` para prevenir inferencia no deseada (2 tests) |
+| z4-12 | `packages/shared/src/schemas/template-literal.ts` | `templateLiteral()` wrapper para `z.templateLiteral()` en Zod 4.4 (4 tests) |
+| z4-13 | `packages/shared/src/schemas/file.ts` | `fileSchema()` wrapper para `z.file()` en Zod 4.4 (4 tests) |
+| tat-07 | `packages/shared/src/types/const-type-params.ts` | `ConstValues`, `ConstKeys`, `Prettify` — `<const T>` type parameter utilities (4 tests) |
+| ap-06 | `apps/web/app/api/auth/nonce/route.ts` | `GET /api/auth/nonce` route handler con `generateSiweNonce()` de viem/siwe |
+| ip-18 | `apps/web/src/shared/lib/inbox.ts` | Inbox con sessionStorage LRU 1000 para deduplicación de mensajes WS (7 tests) |
+| ap-03 | (marcado) | Ya implementado — `packages/shared/src/lib/share-link.ts` con nanoid |
+| z4-10 | (marcado) | Ya implementado — `packages/shared/src/schemas/interface.ts` con `recursiveSchema()` |
