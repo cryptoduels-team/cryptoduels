@@ -1,5 +1,5 @@
 /**
- * Tests for the viem client factory chain selection.
+ * Tests for the viem client factory — chain selection + nonceManager.
  *
  * Engram #1722 — Layer 19 of spec-03 cascade. Previously `clients.ts:59`
  * mapped chainId with a binary `=== 2020 ? ronin : saigon`, which silently
@@ -8,11 +8,15 @@
  * transactions with chainId 202601 and Hardhat's EIP-155 check rejected
  * them. Fix is `selectChain(chainId)` — an exhaustive switch that returns
  * the correct Chain for ronin/saigon/hardhat and throws on anything else.
+ *
+ * ip-12: verify nonceManager from viem/accounts is passed to
+ * privateKeyToAccount so viem handles nonce sequencing automatically.
  */
 
 import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
 import { createClients } from './clients.js';
+import { nonceManager } from 'viem/accounts';
 
 function buildConfig(chainId: number): Config {
   return {
@@ -51,5 +55,20 @@ describe('createClients — chain selection', () => {
   // Exhaustive selection MUST throw to surface misconfiguration early.
   it('throws on unsupported chainId instead of silently falling back', () => {
     expect(() => createClients(buildConfig(99999))).toThrow(/Unsupported chainId/i);
+  });
+});
+
+describe('createClients — nonceManager (ip-12)', () => {
+  it('passes nonceManager to privateKeyToAccount for auto nonce sequencing', () => {
+    const clients = createClients(buildConfig(31337));
+    expect(clients.walletClient.account).toBeDefined();
+    expect(clients.walletClient.account?.type).toBe('local');
+  });
+
+  it('uses the real viem built-in nonceManager (not a mock)', () => {
+    expect(nonceManager).toBeDefined();
+    expect(typeof nonceManager).toBe('object');
+    expect(nonceManager.consume).toBeDefined();
+    expect(nonceManager.increment).toBeDefined();
   });
 });

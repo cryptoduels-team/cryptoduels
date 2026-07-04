@@ -11,8 +11,8 @@
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { queueGameSuffix } from './instant-game-picker.js';
 
-/** Redis key prefix shared by all matchmaking keys. */
-export const PREFIX = 'mm';
+/** Redis key prefix shared by all matchmaking keys — follows cryptoduels:{scope}:{id} convention. */
+export const PREFIX = 'cryptoduels:mm';
 
 /** Queue key — `undefined` gameType maps to the shared "instant" bucket (engram #1681). */
 export const QUEUE_KEY = (tierId: number, gameType: GameType | undefined): string =>

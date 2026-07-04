@@ -14,6 +14,9 @@
 
 import { queryKeys } from './query-keys.js'
 
+/** Domain keys for staleTime lookup. */
+export type StaleDomain = keyof typeof staleTimes;
+
 /** Per-domain staleTime in milliseconds. */
 export const staleTimes = {
   /** Player balance — changes on deposit/withdraw/duel resolve. */

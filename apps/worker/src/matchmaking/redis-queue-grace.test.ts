@@ -57,7 +57,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
     await queue.removePlayer(PLAYER_A, true);
 
     // Grace key should exist with player data
-    const graceRaw = await redis.get(`mm:grace:${PLAYER_A}`);
+    const graceRaw = await redis.get(`cryptoduels:mm:grace:${PLAYER_A}`);
     expect(graceRaw).not.toBeNull();
 
     // biome-ignore lint/style/noNonNullAssertion: test — graceRaw verified non-null above
@@ -67,7 +67,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
     expect(typeof grace.joinedAt).toBe('number');
 
     // TTL should be set
-    const ttl = await redis.ttl(`mm:grace:${PLAYER_A}`);
+    const ttl = await redis.ttl(`cryptoduels:mm:grace:${PLAYER_A}`);
     expect(ttl).toBeGreaterThan(0);
     expect(ttl).toBeLessThanOrEqual(15);
 
@@ -97,7 +97,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
     expect(result.success).toBe(true);
 
     // Grace key should be deleted after restore
-    const graceRaw = await redis.get(`mm:grace:${PLAYER_A}`);
+    const graceRaw = await redis.get(`cryptoduels:mm:grace:${PLAYER_A}`);
     expect(graceRaw).toBeNull();
 
     // Match — PLAYER_A should come first (lower joinedAt = earlier FIFO position)
@@ -123,7 +123,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
 
     // Advance past grace period (15s) — simulate TTL expiry
     vi.setSystemTime(baseTime + 20000);
-    await redis.del(`mm:grace:${PLAYER_A}`);
+    await redis.del(`cryptoduels:mm:grace:${PLAYER_A}`);
 
     // Re-add — no grace, so fresh joinedAt = baseTime + 20000
     const result = await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
@@ -144,7 +144,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
     // Voluntary leave — no grace period
     await queue.removePlayer(PLAYER_A, false);
 
-    const graceRaw = await redis.get(`mm:grace:${PLAYER_A}`);
+    const graceRaw = await redis.get(`cryptoduels:mm:grace:${PLAYER_A}`);
     expect(graceRaw).toBeNull();
 
     expect(await queue.isInQueue(PLAYER_A)).toBe(false);
@@ -181,7 +181,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
 
     // RED: current code deletes the grace key unconditionally at line 88,
     // so this assertion fails. After the fix, the grace key should still exist.
-    const graceRaw = await redis.get(`mm:grace:${PLAYER_A}`);
+    const graceRaw = await redis.get(`cryptoduels:mm:grace:${PLAYER_A}`);
     expect(graceRaw).not.toBeNull();
   });
 
@@ -250,7 +250,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
     expect(result.success).toBe(true);
 
     // Grace key is preserved on mismatch — available for a subsequent correct rejoin
-    const graceRaw = await redis.get(`mm:grace:${PLAYER_A}`);
+    const graceRaw = await redis.get(`cryptoduels:mm:grace:${PLAYER_A}`);
     expect(graceRaw).not.toBeNull();
 
     // Player is in the new queue, not the old one
