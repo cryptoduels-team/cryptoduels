@@ -1,39 +1,64 @@
-import { describe, expect, it } from 'vitest';
-import type { ConstValues, ConstKeys, Prettify } from './const-type-params';
+import { describe, it, expect } from 'vitest'
+import { expectTypeOf } from 'vitest'
+import {
+  makeConst,
+  constTuple,
+  type ConstValues,
+  type ConstKeys,
+  type Prettify,
+} from './const-type-params.js'
 
-describe('ConstValues<T>', () => {
-  it('preserves literal types from a const object', () => {
-    const TIERS = { bronze: 1, silver: 2, gold: 3 } as const;
-    // Without ConstValues, keys would be `string` — with it, they stay `1 | 2 | 3`
-    // This is a compile-time check; we verify at runtime that values are correct.
-    type TierVals = ConstValues<typeof TIERS>;
-    const values: TierVals[] = [1, 2, 3];
-    expect(values).toEqual([1, 2, 3]);
-  });
+describe('const type parameters', () => {
+  describe('makeConst', () => {
+    it('preserves string literals with <const T>', () => {
+      const result = makeConst(['pending', 'settled', 'cancelled'])
+      expect(result).toEqual(['pending', 'settled', 'cancelled'])
+      expectTypeOf(result).toEqualTypeOf<readonly ['pending', 'settled', 'cancelled']>()
+    })
 
-  it('works with readonly arrays', () => {
-    const GAMES = ['coinflip', 'dice', 'higherlower'] as const;
-    type GameVals = ConstValues<typeof GAMES>;
-    const games: GameVals[] = ['coinflip', 'dice', 'higherlower'];
-    expect(games).toHaveLength(3);
-  });
-});
+    it('preserves numeric literals with <const T>', () => {
+      const result = makeConst([1, 2, 3])
+      expect(result).toEqual([1, 2, 3])
+      expectTypeOf(result).toEqualTypeOf<readonly [1, 2, 3]>()
+    })
 
-describe('ConstKeys<T>', () => {
-  it('preserves literal key types from a const object', () => {
-    const TIERS = { bronze: 1, silver: 2, gold: 3 } as const;
-    type TierKeys = ConstKeys<typeof TIERS>;
-    const keys: TierKeys[] = ['bronze', 'silver', 'gold'];
-    expect(keys).toEqual(['bronze', 'silver', 'gold']);
-  });
-});
+    it('preserves mixed literal types', () => {
+      const result = makeConst(['vrf', 42, true] as const)
+      expect(result).toEqual(['vrf', 42, true])
+      expectTypeOf(result).toEqualTypeOf<readonly ['vrf', 42, true]>()
+    })
+  })
 
-describe('Prettify<T>', () => {
-  it('expands complex types for better IDE hints', () => {
-    type Complex = Prettify<{ a: string } & { b: number }>;
-    // Prettify should expand the intersection to { a: string; b: number }
-    const obj: Complex = { a: 'hello', b: 42 };
-    expect(obj.a).toBe('hello');
-    expect(obj.b).toBe(42);
-  });
-});
+  describe('constTuple', () => {
+    it('creates a readonly tuple preserving literal order', () => {
+      const result = constTuple('coin_flip', 'dice', 'higher_lower')
+      expect(result).toEqual(['coin_flip', 'dice', 'higher_lower'])
+      expectTypeOf(result).toEqualTypeOf<readonly ['coin_flip', 'dice', 'higher_lower']>()
+    })
+  })
+
+  describe('ConstValues<T>', () => {
+    it('extracts literal union from a const array', () => {
+      const gameTypes = ['coin_flip', 'dice', 'higher_lower'] as const
+      type Values = ConstValues<typeof gameTypes>
+      expectTypeOf<Values>().toEqualTypeOf<'coin_flip' | 'dice' | 'higher_lower'>()
+    })
+  })
+
+  describe('ConstKeys<T>', () => {
+    it('extracts literal keys from a const object', () => {
+      const config = { vrf: 1, skill: 2, hybrid: 3 } as const
+      type Keys = ConstKeys<typeof config>
+      expectTypeOf<Keys>().toEqualTypeOf<'vrf' | 'skill' | 'hybrid'>()
+    })
+  })
+
+  describe('Prettify<T>', () => {
+    it('flattens intersection types for readability', () => {
+      type A = { a: string }
+      type B = { b: number }
+      type Flat = Prettify<A & B>
+      expectTypeOf<Flat>().toEqualTypeOf<{ a: string; b: number }>()
+    })
+  })
+})

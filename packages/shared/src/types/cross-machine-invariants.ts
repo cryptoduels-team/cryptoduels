@@ -1,71 +1,113 @@
+import type { DuelStatus } from './duel.js'
 import type { PlayerSessionState } from './player-session-machine.js'
 import type { VrfRequestState } from './vrf-request-machine.js'
-import { DuelStatus } from './duel.js'
+import type { OperatorTxState } from './operator-transaction-machine.js'
 
-export interface InvariantContext {
-  readonly playerSession: PlayerSessionState
-  readonly duelStatus: DuelStatus
-  readonly vrfRequest: VrfRequestState | null
-  readonly inDuelOnChain: boolean
-  readonly approveConfirmed: boolean
-}
+export type InvariantCheck = (...args: unknown[]) => boolean | string
 
 export interface CrossMachineInvariant {
   readonly name: string
   readonly description: string
-  readonly check: (ctx: InvariantContext) => boolean
+  readonly check: InvariantCheck
 }
 
-export const CROSS_MACHINE_INVARIANTS: readonly CrossMachineInvariant[] = [
+export const CROSS_MACHINE_INVARIANTS: CrossMachineInvariant[] = Object.freeze([
   {
-    name: 'IN_DUEL_implies_onChain_inDuel',
-    description: 'Player session IN_DUEL requires inDuel[player] == true on-chain',
-    check: (ctx) => ctx.playerSession !== 'IN_DUEL' || ctx.inDuelOnChain,
+    name: 'IN_DUEL_IMPLIES_ON_CHAIN_IN_DUEL',
+    description:
+      'Player session IN_DUEL requires inDuel[player] == true on-chain',
+    check: (
+      playerSession: PlayerSessionState,
+      onChainInDuel: boolean,
+    ): boolean | string =>
+      playerSession === 'IN_DUEL' && !onChainInDuel
+        ? 'IN_DUEL but inDuel is false on-chain'
+        : true,
   },
   {
-    name: 'VRF_PENDING_implies_active_request',
-    description: 'Duel ACTIVE with VRF pending requires exactly 1 VRF request in REQUESTED or PENDING_CALLBACK',
-    check: (ctx) =>
-      ctx.duelStatus !== DuelStatus.ACTIVE ||
-      ctx.vrfRequest === 'REQUESTED' ||
-      ctx.vrfRequest === 'PENDING_CALLBACK' ||
-      ctx.vrfRequest === null,
+    name: 'VRF_PENDING_IMPLIES_VRF_REQUEST_ACTIVE',
+    description:
+      'Duel ACTIVE requires exactly 1 active VRF request (REQUESTED or PENDING_CALLBACK)',
+    check: (
+      duelStatus: DuelStatus,
+      vrfState: VrfRequestState,
+    ): boolean | string =>
+      duelStatus === 1 /* ACTIVE */
+        && vrfState !== 'REQUESTED'
+        && vrfState !== 'PENDING_CALLBACK'
+        ? 'ACTIVE duel but VRF request is not active'
+        : true,
   },
-]
+  {
+    name: 'ACTIVE_IMPLIES_OPERATOR_TX_CONFIRMED',
+    description:
+      'Duel ACTIVE requires operator createDuel tx CONFIRMED',
+    check: (
+      duelStatus: DuelStatus,
+      operatorTxState: OperatorTxState,
+    ): boolean | string =>
+      duelStatus === 1 /* ACTIVE */
+        && operatorTxState !== 'CONFIRMED'
+        ? 'ACTIVE duel but operator tx is not confirmed'
+        : true,
+  },
+  {
+    name: 'DEPOSITING_IMPLIES_APPROVE_CONFIRMED',
+    description:
+      'Wallet DEPOSITING requires APPROVE_CONFIRMED before deposit',
+    check: (
+      walletState: string,
+      approveConfirmed: boolean,
+    ): boolean | string =>
+      walletState === 'DEPOSITING' && !approveConfirmed
+        ? 'DEPOSITING without APPROVE_CONFIRMED'
+        : true,
+  },
+  {
+    name: 'RESOLVED_IMPLIES_DUEL_RESOLVED_EVENT',
+    description:
+      'Duel RESOLVED requires DuelResolved event emitted on-chain',
+    check: (
+      duelStatus: DuelStatus,
+      eventEmitted: boolean,
+    ): boolean | string =>
+      duelStatus === 2 /* RESOLVED */ && !eventEmitted
+        ? 'RESOLVED duel but DuelResolved event not emitted'
+        : true,
+  },
+  {
+    name: 'FINANCIAL_BALANCE_INVARIANT',
+    description:
+      'sum(balances) + sum(escrows) == USDC.balanceOf(contract)',
+    check: (
+      sumBalances: bigint,
+      sumEscrows: bigint,
+      contractBalance: bigint,
+    ): boolean | string =>
+      sumBalances + sumEscrows !== contractBalance
+        ? `Balance mismatch: balances(${sumBalances}) + escrows(${sumEscrows}) != contract(${contractBalance})`
+        : true,
+  },
+])
 
-export const PENDING_INVARIANTS: readonly { name: string; description: string; reason: string }[] = [
-  {
-    name: 'DEPOSITING_requires_APPROVE_CONFIRMED',
-    description: 'Wallet DEPOSITING requires APPROVE_CONFIRMED on-chain',
-    reason: 'Requires WalletState in InvariantContext (lives in apps/web, would create circular dep)',
-  },
-  {
-    name: 'RESOLVED_implies_DuelResolved_event',
-    description: 'Duel RESOLVED requires DuelResolved event emitted on-chain',
-    reason: 'Requires event listener state in InvariantContext',
-  },
-  {
-    name: 'accounting_balance',
-    description: 'sum(balances) + sum(escrows) == USDC.balanceOf(contract)',
-    reason: 'Requires on-chain balance query at check time (async, not pure invariant)',
-  },
-]
-
-export function assertInvariants(context: InvariantContext): void {
-  for (const invariant of CROSS_MACHINE_INVARIANTS) {
-    if (!invariant.check(context)) {
-      throw new Error(
-        `Cross-machine invariant violated: ${invariant.name} — ${invariant.description}`,
-      )
-    }
-  }
+/** Run a single invariant check with the given args. */
+export function validateInvariant(
+  invariant: CrossMachineInvariant,
+  ...args: unknown[]
+): boolean | string {
+  return invariant.check(...args)
 }
 
-export function checkInvariants(context: InvariantContext): { ok: boolean; violated: string | null } {
-  for (const invariant of CROSS_MACHINE_INVARIANTS) {
-    if (!invariant.check(context)) {
-      return { ok: false, violated: invariant.name }
-    }
-  }
-  return { ok: true, violated: null }
+export function validateAll(
+  checks: Array<{
+    invariant: CrossMachineInvariant
+    args: unknown[]
+  }>,
+): string[] {
+  return checks
+    .map(({ invariant, args }) => {
+      const result = invariant.check(...args)
+      return typeof result === 'string' ? result : null
+    })
+    .filter((v): v is string => v !== null)
 }

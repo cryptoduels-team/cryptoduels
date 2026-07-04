@@ -1,16 +1,16 @@
 /** Focus trap hook for keyboard accessibility (WCAG 2.2). */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from "react";
 
 const FOCUSABLE_SELECTOR = [
-  'a[href]:not([disabled])',
-  'button:not([disabled])',
+  "a[href]:not([disabled])",
+  "button:not([disabled])",
   'input:not([disabled]):not([type="hidden"])',
-  'textarea:not([disabled])',
-  'select:not([disabled])',
+  "textarea:not([disabled])",
+  "select:not([disabled])",
   '[tabindex]:not([tabindex="-1"])',
   '[contenteditable="true"]',
-].join(', ');
+].join(", ");
 
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(
@@ -23,7 +23,7 @@ export function useFocusTrap(): (node: HTMLElement | null) => void {
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const handleKeyDown = useCallback((event: KeyboardEvent) => {
-    if (event.key !== 'Tab') return;
+    if (event.key !== "Tab") return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -50,34 +50,37 @@ export function useFocusTrap(): (node: HTMLElement | null) => void {
     }
   }, []);
 
-  const setRef = useCallback((node: HTMLElement | null) => {
-    if (node === null) {
-      if (containerRef.current) {
-        document.removeEventListener('keydown', handleKeyDown);
-        const prev = previousFocusRef.current;
-        if (prev && document.contains(prev)) {
-          prev.focus();
+  const setRef = useCallback(
+    (node: HTMLElement | null) => {
+      if (node === null) {
+        if (containerRef.current) {
+          document.removeEventListener("keydown", handleKeyDown);
+          const prev = previousFocusRef.current;
+          if (prev && document.contains(prev)) {
+            prev.focus();
+          }
+          containerRef.current = null;
         }
-        containerRef.current = null;
+        return;
       }
-      return;
-    }
 
-    containerRef.current = node;
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
+      containerRef.current = node;
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
 
-    const focusable = getFocusableElements(node);
-    if (focusable.length > 0) {
-      focusable[0].focus();
-    }
+      const focusable = getFocusableElements(node);
+      if (focusable.length > 0) {
+        focusable[0].focus();
+      }
 
-    document.addEventListener('keydown', handleKeyDown);
-  }, [handleKeyDown]);
+      document.addEventListener("keydown", handleKeyDown);
+    },
+    [handleKeyDown],
+  );
 
   useEffect(() => {
     return () => {
       if (containerRef.current) {
-        document.removeEventListener('keydown', handleKeyDown);
+        document.removeEventListener("keydown", handleKeyDown);
         const prev = previousFocusRef.current;
         if (prev && document.contains(prev)) {
           prev.focus();

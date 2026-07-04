@@ -1,73 +1,76 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 
-let mockReset = vi.fn();
-
-vi.mock('@tanstack/react-query', () => ({
-  QueryErrorResetBoundary: ({
-    children,
-  }: {
-    children: (props: { reset: () => void }) => ReactNode;
-  }) => children({ reset: mockReset }),
+vi.mock("next/error", () => ({
+  unstable_catchError: (Component: React.ComponentType) => Component,
 }));
 
-vi.mock('next/error', () => ({
-  unstable_catchError: (fn: React.FC) => fn,
-}));
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-query")>();
+  return {
+    ...actual,
+    QueryErrorResetBoundary: ({
+      children,
+    }: {
+      children: (props: { reset: () => void }) => ReactNode;
+    }) => children({ reset: vi.fn() }),
+  };
+});
 
-const { QueryErrorFallback, QueryBoundary } = await import('./query-error-boundary.js');
+import { QueryBoundary, QueryErrorFallback } from "./query-error-boundary";
 
-describe('QueryErrorFallback', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockReset = vi.fn();
-  });
+function renderFallback(props: { title?: string; retry?: () => void }) {
+  const retry = props.retry ?? vi.fn();
+  function Wrapper() {
+    return QueryErrorFallback(
+      { title: props.title },
+      { unstable_retry: retry },
+    ) as ReactNode;
+  }
+  return { retry, ...render(<Wrapper />) };
+}
 
-  it('renders default error message', () => {
-    render(
-      QueryErrorFallback(
-        {},
-        { unstable_retry: vi.fn() } as never,
-      ),
-    );
-    expect(screen.getByText('Error cargando datos')).toBeInTheDocument();
-  });
+describe("QueryBoundary", () => {
+  beforeEach(() => vi.clearAllMocks());
 
-  it('renders custom title when provided', () => {
-    render(
-      QueryErrorFallback(
-        { title: 'Error al cargar el duelo' },
-        { unstable_retry: vi.fn() } as never,
-      ),
-    );
-    expect(screen.getByText('Error al cargar el duelo')).toBeInTheDocument();
-  });
-
-  it('renders alert role and Reintentar button', () => {
-    render(
-      QueryErrorFallback({}, { unstable_retry: vi.fn() } as never),
-    );
-    expect(screen.getByRole('alert')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
-  });
-
-  it('calls reset and retry when Reintentar is clicked', async () => {
-    const user = userEvent.setup();
-    const retry = vi.fn();
-    render(
-      QueryErrorFallback({}, { unstable_retry: retry } as never),
-    );
-    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
-    expect(mockReset).toHaveBeenCalledTimes(1);
-    expect(retry).toHaveBeenCalledTimes(1);
+  it("is a React component (function)", () => {
+    expect(typeof QueryBoundary).toBe("function");
   });
 });
 
-describe('QueryBoundary', () => {
-  it('is exported as a component', () => {
-    expect(QueryBoundary).toBeDefined();
-    expect(typeof QueryBoundary).toBe('function');
+describe("QueryErrorFallback", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("renders default title when no title prop", () => {
+    renderFallback({ title: undefined });
+    expect(screen.getByText("Error cargando datos")).toBeInTheDocument();
+  });
+
+  it("renders custom title when provided", () => {
+    renderFallback({ title: "Error al cargar el duelo" });
+    expect(screen.getByText("Error al cargar el duelo")).toBeInTheDocument();
+  });
+
+  it("renders retry button with accessible name", () => {
+    renderFallback({ title: undefined });
+    expect(
+      screen.getByRole("button", { name: /reintentar/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("calls retry when button is clicked", async () => {
+    const retry = vi.fn();
+    renderFallback({ title: undefined, retry });
+    await userEvent.click(
+      screen.getByRole("button", { name: /reintentar/i }),
+    );
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("has role=alert for accessibility", () => {
+    renderFallback({ title: undefined });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 });

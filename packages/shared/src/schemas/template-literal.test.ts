@@ -1,38 +1,70 @@
-import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import { describe, it, expect } from 'vitest'
+import { expectTypeOf } from 'vitest'
+import { z } from 'zod'
+import {
+  templateLiteralSchema,
+  hexAddressSchema,
+  cssUnitSchema,
+} from './template-literal.js'
 
-describe('z.templateLiteral()', () => {
-  it('creates a template literal from string + schema parts', () => {
-    const schema = z.templateLiteral(['hello, ', z.string()]);
-    const result = schema.safeParse('hello, world');
-    expect(result.success).toBe(true);
-  });
+describe('templateLiteralSchema', () => {
+  describe('basic template literal', () => {
+    it('validates "hello, " + string', () => {
+      const schema = templateLiteralSchema(['hello, ', z.string()])
+      expect(schema.safeParse('hello, world').success).toBe(true)
+      expect(schema.safeParse('goodbye, world').success).toBe(false)
+    })
 
-  it('rejects values that do not match the template', () => {
-    const schema = z.templateLiteral(['hello, ', z.string()]);
-    const result = schema.safeParse('goodbye, world');
-    expect(result.success).toBe(false);
-  });
+    it('infers template literal type', () => {
+      const schema = templateLiteralSchema(['hello, ', z.string()])
+      type Output = z.infer<typeof schema>
+      expectTypeOf<Output>().toEqualTypeOf<`hello, ${string}`>()
+    })
+  })
 
-  it('works with number + enum parts', () => {
-    const cssUnits = z.enum(['px', 'em', 'rem', '%']);
-    const schema = z.templateLiteral([z.number(), cssUnits]);
+  describe('hexAddressSchema', () => {
+    it('validates 0x + 40 hex chars', () => {
+      const addr = '0x' + 'ab'.repeat(20)
+      expect(hexAddressSchema.safeParse(addr).success).toBe(true)
+    })
 
-    expect(schema.safeParse('16px').success).toBe(true);
-    expect(schema.safeParse('2em').success).toBe(true);
-    expect(schema.safeParse('100%').success).toBe(true);
-    expect(schema.safeParse('16pt').success).toBe(false);
-  });
+    it('rejects without 0x prefix', () => {
+      expect(hexAddressSchema.safeParse('ab'.repeat(20)).success).toBe(false)
+    })
 
-  it('validates hex addresses', () => {
-    const hexAddress = z.templateLiteral([
-      '0x',
-      z.string().regex(/^[0-9a-fA-F]{40}$/),
-    ]);
+    it('rejects wrong length', () => {
+      expect(hexAddressSchema.safeParse('0xabc').success).toBe(false)
+    })
 
-    expect(
-      hexAddress.safeParse('0x0b7007c13325c48911f73a2dad5fa5dcbf808adc').success,
-    ).toBe(true);
-    expect(hexAddress.safeParse('0xshort').success).toBe(false);
-  });
-});
+    it('rejects non-hex chars', () => {
+      expect(hexAddressSchema.safeParse('0x' + 'zz'.repeat(20)).success).toBe(false)
+    })
+
+    it('infers `0x${string}` type', () => {
+      type Output = z.infer<typeof hexAddressSchema>
+      expectTypeOf<Output>().toMatchTypeOf<`0x${string}`>()
+    })
+  })
+
+  describe('cssUnitSchema', () => {
+    it('validates number + px', () => {
+      expect(cssUnitSchema.safeParse('100px').success).toBe(true)
+    })
+
+    it('validates number + rem', () => {
+      expect(cssUnitSchema.safeParse('1.5rem').success).toBe(true)
+    })
+
+    it('validates number + %', () => {
+      expect(cssUnitSchema.safeParse('50%').success).toBe(true)
+    })
+
+    it('rejects without unit', () => {
+      expect(cssUnitSchema.safeParse('100').success).toBe(false)
+    })
+
+    it('rejects invalid unit', () => {
+      expect(cssUnitSchema.safeParse('100foo').success).toBe(false)
+    })
+  })
+})

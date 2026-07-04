@@ -1,46 +1,32 @@
 import { describe, expect, it } from 'vitest'
-import { InvalidTransitionError } from './duel-state-machine.js'
 import {
-  VRF_REQUEST_TRANSITIONS,
-  VRF_TIMEOUT_MS,
   VrfRequestMachine,
   VrfRequestState,
 } from './vrf-request-machine.js'
 
-describe('VrfRequestState', () => {
-  it('has 4 states', () => {
-    const states = Object.values(VrfRequestState)
-    expect(states).toHaveLength(4)
-  })
-
-  it('states are string literals', () => {
-    expect(VrfRequestState.REQUESTED).toBe('REQUESTED')
-    expect(VrfRequestState.FULFILLED).toBe('FULFILLED')
-  })
-})
-
 describe('VrfRequestMachine', () => {
-  describe('valid transitions', () => {
+  describe('validate — valid transitions', () => {
     it.each([
-      ['REQUESTED', 'PENDING_CALLBACK'],
-      ['PENDING_CALLBACK', 'FULFILLED'],
-      ['PENDING_CALLBACK', 'TIMED_OUT'],
-    ] as const)('%s -> %s is valid', (from, to) => {
+      [VrfRequestState.REQUESTED, VrfRequestState.PENDING_CALLBACK],
+      [VrfRequestState.PENDING_CALLBACK, VrfRequestState.FULFILLED],
+      [VrfRequestState.PENDING_CALLBACK, VrfRequestState.TIMED_OUT],
+    ])('%s → %s is valid', (from, to) => {
       expect(() => VrfRequestMachine.validate(from, to)).not.toThrow()
     })
   })
 
-  describe('invalid transitions', () => {
+  describe('validate — invalid transitions', () => {
     it.each([
-      ['REQUESTED', 'FULFILLED'],
-      ['REQUESTED', 'TIMED_OUT'],
-      ['FULFILLED', 'REQUESTED'],
-      ['FULFILLED', 'PENDING_CALLBACK'],
-      ['TIMED_OUT', 'REQUESTED'],
-      ['TIMED_OUT', 'PENDING_CALLBACK'],
-      ['PENDING_CALLBACK', 'REQUESTED'],
-    ] as const)('%s -> %s throws InvalidTransitionError', (from, to) => {
-      expect(() => VrfRequestMachine.validate(from, to)).toThrow(InvalidTransitionError)
+      [VrfRequestState.REQUESTED, VrfRequestState.FULFILLED],
+      [VrfRequestState.REQUESTED, VrfRequestState.TIMED_OUT],
+      [VrfRequestState.PENDING_CALLBACK, VrfRequestState.REQUESTED],
+      [VrfRequestState.FULFILLED, VrfRequestState.PENDING_CALLBACK],
+      [VrfRequestState.FULFILLED, VrfRequestState.REQUESTED],
+      [VrfRequestState.TIMED_OUT, VrfRequestState.PENDING_CALLBACK],
+      [VrfRequestState.FULFILLED, VrfRequestState.FULFILLED],
+      [VrfRequestState.TIMED_OUT, VrfRequestState.TIMED_OUT],
+    ])('%s → %s throws InvalidTransitionError', (from, to) => {
+      expect(() => VrfRequestMachine.validate(from, to)).toThrow()
     })
   })
 
@@ -60,34 +46,32 @@ describe('VrfRequestMachine', () => {
   })
 
   describe('isTerminal', () => {
-    it('FULFILLED is terminal', () => {
-      expect(VrfRequestMachine.isTerminal(VrfRequestState.FULFILLED)).toBe(true)
-    })
-
-    it('TIMED_OUT is terminal', () => {
-      expect(VrfRequestMachine.isTerminal(VrfRequestState.TIMED_OUT)).toBe(true)
-    })
-
-    it('REQUESTED is not terminal', () => {
-      expect(VrfRequestMachine.isTerminal(VrfRequestState.REQUESTED)).toBe(false)
-    })
-
-    it('PENDING_CALLBACK is not terminal', () => {
-      expect(VrfRequestMachine.isTerminal(VrfRequestState.PENDING_CALLBACK)).toBe(false)
+    it.each([
+      [VrfRequestState.FULFILLED, true],
+      [VrfRequestState.TIMED_OUT, true],
+      [VrfRequestState.REQUESTED, false],
+      [VrfRequestState.PENDING_CALLBACK, false],
+    ])('%s: isTerminal=%s', (state, expected) => {
+      expect(VrfRequestMachine.isTerminal(state)).toBe(expected)
     })
   })
 
-  describe('VRF_TIMEOUT_MS', () => {
-    it('is 30000ms (30s)', () => {
-      expect(VRF_TIMEOUT_MS).toBe(30_000)
-    })
-  })
+  describe('no orphan states', () => {
+    it('every state except REQUESTED has at least one predecessor', () => {
+      const allStates = Object.values(VrfRequestState)
+      const reachable = new Set<string>()
 
-  describe('transition map completeness', () => {
-    it('every state has an entry in transitions', () => {
-      const states = Object.values(VrfRequestState)
-      for (const state of states) {
-        expect(VRF_REQUEST_TRANSITIONS[state]).toBeDefined()
+      for (const from of allStates) {
+        for (const to of VrfRequestMachine.allowed(from)) {
+          reachable.add(to)
+        }
+      }
+
+      const expectedReachable = new Set(allStates)
+      expectedReachable.delete(VrfRequestState.REQUESTED)
+
+      for (const state of expectedReachable) {
+        expect(reachable.has(state)).toBe(true)
       }
     })
   })

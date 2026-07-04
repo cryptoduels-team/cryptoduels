@@ -2,39 +2,39 @@
  *  Verifies spring/tween creation, override merging, and initial/animate/exit
  *  state production for game animations (coin flip, dice roll, higher-lower). */
 
-import { describe, expect, it } from 'vitest';
-import { createTransitionVariants } from '@/shared/lib/motion-variants';
+import { describe, expect, it } from "vitest";
+import { createTransitionVariants } from "@/shared/lib/motion-variants";
 
-describe('createTransitionVariants', () => {
-  it('creates spring variants with correct type', () => {
+describe("createTransitionVariants", () => {
+  it("creates spring variants with correct type", () => {
     const variants = createTransitionVariants({
-      type: 'spring',
+      type: "spring",
       stiffness: 300,
       damping: 30,
     });
     expect(variants.transition).toMatchObject({
-      type: 'spring',
+      type: "spring",
       stiffness: 300,
       damping: 30,
     });
   });
 
-  it('creates tween variants with correct duration and ease', () => {
+  it("creates tween variants with correct duration and ease", () => {
     const variants = createTransitionVariants({
-      type: 'tween',
+      type: "tween",
       duration: 0.4,
-      ease: 'easeInOut',
+      ease: "easeInOut",
     });
     expect(variants.transition).toMatchObject({
-      type: 'tween',
+      type: "tween",
       duration: 0.4,
-      ease: 'easeInOut',
+      ease: "easeInOut",
     });
   });
 
-  it('produces initial, animate, and exit states', () => {
+  it("produces initial, animate, and exit states", () => {
     const variants = createTransitionVariants(
-      { type: 'spring', stiffness: 200 },
+      { type: "spring", stiffness: 200 },
       {
         initial: { opacity: 0, scale: 0.8 },
         animate: { opacity: 1, scale: 1 },
@@ -46,9 +46,9 @@ describe('createTransitionVariants', () => {
     expect(variants.exit).toEqual({ opacity: 0, scale: 0.8 });
   });
 
-  it('merges custom overrides over defaults', () => {
+  it("merges custom overrides over defaults", () => {
     const variants = createTransitionVariants(
-      { type: 'spring', stiffness: 100 },
+      { type: "spring", stiffness: 100 },
       {
         initial: { opacity: 0 },
         animate: { opacity: 1 },
@@ -59,19 +59,30 @@ describe('createTransitionVariants', () => {
     expect(variants.transition).toMatchObject({ stiffness: 100 });
   });
 
-  it('applies game-specific presets (coinFlip, diceRoll, higherLower)', () => {
-    const coinFlip = createTransitionVariants({ type: 'spring', preset: 'coinFlip' });
+  it("applies game-specific presets (coinFlip, diceRoll, higherLower)", () => {
+    const coinFlip = createTransitionVariants({
+      type: "spring",
+      preset: "coinFlip",
+    });
     expect(coinFlip.transition).toMatchObject({
-      type: 'spring',
+      type: "spring",
       stiffness: expect.any(Number),
       damping: expect.any(Number),
     });
 
-    const diceRoll = createTransitionVariants({ type: 'spring', preset: 'diceRoll' });
-    expect(diceRoll.transition).toMatchObject({ type: 'spring' });
-    expect(diceRoll.transition.stiffness).toBeGreaterThan(coinFlip.transition.stiffness);
+    const diceRoll = createTransitionVariants({
+      type: "spring",
+      preset: "diceRoll",
+    });
+    expect(diceRoll.transition).toMatchObject({ type: "spring" });
+    expect(diceRoll.transition.stiffness).toBeGreaterThan(
+      coinFlip.transition.stiffness,
+    );
 
-    const higherLower = createTransitionVariants({ type: 'tween', preset: 'higherLower' });
-    expect(higherLower.transition).toMatchObject({ type: 'tween' });
+    const higherLower = createTransitionVariants({
+      type: "tween",
+      preset: "higherLower",
+    });
+    expect(higherLower.transition).toMatchObject({ type: "tween" });
   });
 });

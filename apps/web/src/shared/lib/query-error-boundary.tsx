@@ -1,17 +1,12 @@
 'use client';
 
-import { unstable_catchError, type ErrorInfo } from 'next/error';
+import { unstable_catchError as catchError, type ErrorInfo } from 'next/error';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 
-interface QueryErrorFallbackProps {
-  title?: string;
-}
-
-function QueryErrorFallback(
-  props: QueryErrorFallbackProps,
+export function QueryErrorFallback(
+  props: { title?: string },
   { unstable_retry: retry }: ErrorInfo,
-): ReactNode {
+) {
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
@@ -32,6 +27,4 @@ function QueryErrorFallback(
   );
 }
 
-export const QueryBoundary = unstable_catchError(QueryErrorFallback);
-
-export { QueryErrorFallback };
+export const QueryBoundary = catchError(QueryErrorFallback);
