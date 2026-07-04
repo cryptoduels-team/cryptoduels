@@ -10,12 +10,12 @@
 | 1 | tq-01 | tanstack-query | useMutationState for shared pending states | NOT_IMPL |
 | 2 | tq-02 | tanstack-query | useSuspenseQuery for Suspense-based loading | NOT_IMPL |
 | 3 | nbp-01 | next-best-practices | unstable_rethrow in Server Component try/catch | NOT_IMPL |
-| 4 | fw3-01 | frontend-web3 | readContractQueryKey for precise Wagmi invalidation | NOT_IMPL |
+| 4 | fw3-01 | frontend-web3 | readContractQueryKey for precise Wagmi invalidation | ✅ DONE |
 | 5 | nbp-02 | next-best-practices | after() for non-blocking post-response operations | NOT_IMPL |
 | 6 | vrbp-01 | vercel-react-best-practices | cacheSignal for RSC fetch cancellation | NOT_IMPL |
-| 7 | tq-03 | tanstack-query | QueryErrorResetBoundary for error recovery | NOT_IMPL |
+| 7 | tq-03 | tanstack-query | QueryErrorResetBoundary for error recovery | ✅ DONE |
 | 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | NOT_IMPL |
-| 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | NOT_IMPL |
+| 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | ✅ DONE |
 | 10 | tq-05 | tanstack-query | HydrationBoundary + prefetchQuery for server-side prefetch | NOT_IMPL |
 | 11 | a11y-01 | accessibility | useFocusTrap for modal/dialog keyboard navigation | NOT_IMPL |
 | 12 | fmga-01 | framer-motion-game-animations | createTransitionVariants for reusable game animations | NOT_IMPL |
@@ -52,7 +52,7 @@
 - **Skill**: frontend-web3 + tanstack-query §Wagmi v2 Coordination
 - **Pattern**: `readContractQueryKey({ address, abi, functionName, args })` para invalidar queries de Wagmi precisamente desde lógica propia.
 - **Uso en CryptoDuels**: Tras deposit/withdraw, invalidar query de balance on-chain.
-- **Estado**: NOT_IMPL — no se usa `readContractQueryKey` en ningún archivo.
+- **Estado**: ✅ DONE — `apps/web/src/shared/lib/invalidate-contract-read.ts` con `invalidateContractRead()`.
 
 ### nbp-02: after() (Next.js)
 - **Skill**: next-best-practices + vercel-react-best-practices §server-after-nonblocking
@@ -70,7 +70,7 @@
 - **Skill**: tanstack-query §Error Handling
 - **Pattern**: `QueryErrorResetBoundary` + `unstable_catchError` para recovery con retry que limpia estado de error de TanStack Query.
 - **Uso en CryptoDuels**: Boundary de error para queries que puede retry + reset query state.
-- **Estado**: NOT_IMPL — reciclado de DONE a NOT_IMPL para iteración continua.
+- **Estado**: ✅ DONE — `apps/web/src/shared/lib/query-boundary.tsx` con `QueryBoundary` component.
 
 ### vrbp-02: use() API (React 19)
 - **Skill**: vercel-react-best-practices §use() API
@@ -82,7 +82,7 @@
 - **Skill**: tanstack-query §Pagination — references/advanced-patterns.md
 - **Pattern**: `useInfiniteQuery` con cursor-based pagination (`initialPageParam: undefined`, `getNextPageParam` retorna `undefined` para fin).
 - **Uso en CryptoDuels**: Historial de duelos con paginación cursor-based.
-- **Estado**: NOT_IMPL — reciclado de DONE a NOT_IMPL para iteración continua.
+- **Estado**: ✅ DONE — `apps/web/src/duels/hooks/use-duel-history.ts` con `useDuelHistory()` + `createDuelHistoryConfig()`.
 
 ### tq-05: HydrationBoundary + prefetchQuery (TanStack Query)
 - **Skill**: tanstack-query §Server-Side Prefetching — references/advanced-patterns.md

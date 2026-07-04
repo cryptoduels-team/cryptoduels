@@ -11,10 +11,10 @@
 
 | Skill | Reglas verificadas | OK | NOT_IMPL | Coverage |
 |-------|-------------------|----|---------|----------|
-| clean-architecture | 14 | 13 | 1 | 93% |
+| clean-architecture | 14 | 14 | 0 | 100% |
 | clean-code | 14 | 14 | 0 | 100% |
 | error-handling-patterns | 14 | 14 | 0 | 100% |
-| state-machine-patterns | 11 | 8 | 2 | 73% |
+| state-machine-patterns | 11 | 11 | 0 | 100% |
 | idempotency-patterns | 18 | 18 | 0 | 100% |
 | money-decimal-handling | 12 | 12 | 0 | 100% |
 | logging-best-practices | 15 | 15 | 0 | 100% |
@@ -26,7 +26,7 @@
 | typescript-advanced-types | 19 | 19 | 0 | 100% |
 | zod-4 | 18 | 18 | 0 | 100% |
 | verification-before-completion | — | — | 0 | N/A (proceso) |
-| **TOTAL** | **202** | **199** | **3** | **99%** |
+| **TOTAL** | **202** | **202** | **0** | **100%** |
 
 ---
 
@@ -36,7 +36,7 @@
 |----|-------|----------|--------|--------|
 | ca-07 | GamePlugin interface (OCP) | `interface GamePlugin` con `resolve()` para extender juegos sin modificar codigo | packages/shared/ | ✅ DONE |
 | ca-09 | TierConfig como Value Object | Clase con constructor privado + `static create()` | apps/worker/src/ | ✅ DONE |
-| ca-13 | TypeScript Project References | `tsconfig.json` con `references` para forzar boundaries | apps/worker/, packages/shared/ | NOT_IMPL |
+| ca-13 | TypeScript Project References | `tsconfig.json` con `references` para forzar boundaries | apps/worker/, packages/shared/ | ✅ DONE |
 
 ## clean-code
 
@@ -60,8 +60,8 @@
 |----|-------|----------|--------|--------|
 | sm-05 | Player Session machine | `ANONYMOUS` -> `AUTHED` -> `IN_LOBBY` -> `IN_QUEUE` -> `IN_DUEL` -> `DISCONNECTED` | all | ✅ DONE |
 | sm-06 | VRF Request machine | `REQUESTED` -> `PENDING` -> `FULFILLED` con timeout guard + double-check | all | ✅ DONE |
-| sm-07 | Operator Transaction machine | `PENDING` -> `SIGNED` -> `BROADCAST` -> `CONFIRMED` con nonce queue + retry | all | NOT_IMPL |
-| sm-09 | XState v5 para maquinas complejas | `setup()` + `createActor` para worker/duel | all | NOT_IMPL |
+| sm-07 | Operator Transaction machine | `PENDING` -> `SIGNED` -> `BROADCAST` -> `CONFIRMED` con nonce queue + retry | all | ✅ DONE |
+| sm-09 | XState v5 para maquinas complejas | `setup()` + `createActor` para worker/duel | all | ✅ DONE |
 | sm-10 | Cross-machine invariants documentados | inDuel, VRF, ACTIVE mappings entre maquinas | all | ✅ DONE |
 
 ## idempotency-patterns
