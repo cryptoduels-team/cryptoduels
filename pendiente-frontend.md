@@ -7,17 +7,17 @@
 
 | # | ID | Skill | Pattern | Estado |
 |---|-----|-------|---------|--------|
-| 1 | tq-01 | tanstack-query | useMutationState for shared pending states | NOT_IMPL |
-| 2 | tq-02 | tanstack-query | useSuspenseQuery for Suspense-based loading | NOT_IMPL |
-| 3 | nbp-01 | next-best-practices | unstable_rethrow in Server Component try/catch | NOT_IMPL |
-| 4 | fw3-01 | frontend-web3 | readContractQueryKey for precise Wagmi invalidation | DONE |
-| 5 | nbp-02 | next-best-practices | after() for non-blocking post-response operations | NOT_IMPL |
-| 6 | vrbp-01 | vercel-react-best-practices | cacheSignal for RSC fetch cancellation | NOT_IMPL |
-| 7 | tq-03 | tanstack-query | QueryErrorResetBoundary for error recovery | DONE |
-| 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | DONE |
-| 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | DONE |
-| 10 | tq-05 | tanstack-query | HydrationBoundary + prefetchQuery for server-side prefetch | DONE |
-| 11 | a11y-01 | accessibility | useFocusTrap for modal/dialog keyboard navigation | DONE |
+| 1 | tq-01 | tanstack-query | useMutationState for shared pending states | DONE |
+| 2 | tq-02 | tanstack-query | useSuspenseQuery for Suspense-based loading | DONE |
+| 3 | nbp-01 | next-best-practices | unstable_rethrow in Server Component try/catch | DONE |
+| 4 | fw3-01 | frontend-web3 | readContractQueryKey for precise Wagmi invalidation | NOT_IMPL |
+| 5 | nbp-02 | next-best-practices | after() for non-blocking post-response operations | DONE |
+| 6 | vrbp-01 | vercel-react-best-practices | cacheSignal for RSC fetch cancellation | DONE |
+| 7 | tq-03 | tanstack-query | QueryErrorResetBoundary for error recovery | NOT_IMPL |
+| 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | NOT_IMPL |
+| 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | NOT_IMPL |
+| 10 | tq-05 | tanstack-query | HydrationBoundary + prefetchQuery for server-side prefetch | NOT_IMPL |
+| 11 | a11y-01 | accessibility | useFocusTrap for modal/dialog keyboard navigation | NOT_IMPL |
 | 12 | fmga-01 | framer-motion-game-animations | createTransitionVariants for reusable game animations | DONE |
 | 13 | seo-01 | seo | createPageMetadata for Next.js 16 generateMetadata | DONE |
 | 14 | vcp-01 | vercel-composition-patterns | createContextHook for typed context + hook pairs | DONE |
@@ -30,35 +30,35 @@
 
 ## Detalle
 
-### fw3-01: readContractQueryKey (Wagmi)
-- **Skill**: frontend-web3 + tanstack-query §Wagmi v2 Coordination
-- **Pattern**: `readContractQueryKey({ address, abi, functionName, args })` para invalidar queries de Wagmi precisamente desde lógica propia.
-- **Uso en CryptoDuels**: Tras deposit/withdraw, invalidar query de balance on-chain.
-- **Estado**: DONE — `getContractQueryKey` + `createContractInvalidator` en `shared/lib/read-contract-query-key.ts`.
+### tq-01: usePendingMutations (TanStack Query)
+- **Skill**: tanstack-query §useMutationState — pending states compartidos
+- **Pattern**: `createPendingMutationsHook<TVariables>({ mutationKey })` factory que crea hooks con `useMutationState` filtrando por `mutationKey` + `status: "pending"`, extrayendo variables.
+- **Uso en CryptoDuels**: Header del lobby mostrando "1 depósito procesando" sin props entre componentes.
+- **Estado**: DONE — `createPendingMutationsHook` en `shared/lib/use-pending-mutations.ts`.
 
-### tq-03: QueryErrorResetBoundary (TanStack Query)
-- **Skill**: tanstack-query §Error Handling
-- **Pattern**: `QueryErrorResetBoundary` + `unstable_catchError` para recovery con retry que limpia estado de error de TanStack Query.
-- **Uso en CryptoDuels**: Boundary de error para queries que puede retry + reset query state.
-- **Estado**: DONE — `QueryBoundary` + `QueryErrorFallback` en `shared/lib/query-error-boundary.tsx`.
+### tq-02: createSuspenseQueryOptions (TanStack Query)
+- **Skill**: tanstack-query §Suspense + React 19
+- **Pattern**: Factory que crea config tipada para `useSuspenseQuery` — NO incluye `enabled` (no soportado por Suspense).
+- **Uso en CryptoDuels**: Detalle de duel con Suspense boundary — sin gestionar `isPending`/`isError` manualmente.
+- **Estado**: DONE — `createSuspenseQueryOptions` en `shared/lib/suspense-query-options.ts`.
 
-### vrbp-02: use() API (React 19)
-- **Skill**: vercel-react-best-practices §use() API
-- **Pattern**: `use(promise)` o `use(context)` para leer Promises/Context condicionalmente dentro de condicionales/loops.
-- **Uso en CryptoDuels**: Client Components que reciben Promises del Server Component.
-- **Estado**: DONE — `usePromise` en `shared/lib/use-promise.ts`.
+### nbp-01: withServerRethrow (Next.js Best Practices)
+- **Skill**: next-best-practices §Error Handling
+- **Pattern**: Wrapper para try/catch en Server Components que re-lanza `notFound()`/`redirect()`/`unauthorized()` via `unstable_rethrow` antes de envolver errores custom.
+- **Uso en CryptoDuels**: Server Components que fetch data con try/catch — no romper navegación.
+- **Estado**: DONE — `withServerRethrow` en `shared/lib/with-server-rethrow.ts`.
 
-### tq-04: useInfiniteQuery (TanStack Query)
-- **Skill**: tanstack-query §Pagination — references/advanced-patterns.md
-- **Pattern**: `useInfiniteQuery` con cursor-based pagination (`initialPageParam: undefined`, `getNextPageParam` retorna `undefined` para fin).
-- **Uso en CryptoDuels**: Historial de duelos con paginación cursor-based.
-- **Estado**: DONE — `createInfiniteQueryOptions` + `flattenPages` en `shared/lib/infinite-query-options.ts`.
+### nbp-02: scheduleAfterResponse (Next.js Best Practices)
+- **Skill**: next-best-practices §after() + vercel-react-best-practices §server-after-nonblocking
+- **Pattern**: Wrapper para `after()` de Next.js 16 que programa trabajo post-response con error handling estructurado (JSON log).
+- **Uso en CryptoDuels**: Logging de depósitos/duelos tras enviar response al usuario — sin bloquear.
+- **Estado**: DONE — `scheduleAfterResponse` en `shared/lib/schedule-after-response.ts`.
 
-### tq-05: HydrationBoundary + prefetchQuery (TanStack Query)
-- **Skill**: tanstack-query §Server-Side Prefetching — references/advanced-patterns.md
-- **Pattern**: Server Component llama `void queryClient.prefetchQuery(queryOptions)` (no await = streaming), envuelve en `<HydrationBoundary state={dehydrate(queryClient)}>`, client usa mismo `queryOptions()` factory.
-- **Uso en CryptoDuels**: Dashboard page — sin loading flash, datos pre-hidratados del servidor.
-- **Estado**: DONE — `createHydrationState` en `shared/lib/hydration-state.ts`.
+### vrbp-01: createCancellableCache (Vercel React Best Practices)
+- **Skill**: vercel-react-best-practices §cacheSignal
+- **Pattern**: Cache per-request con TTL + `AbortSignal` para cancelar fetches cuando `React.cache()` lifetime expira.
+- **Uso en CryptoDuels**: Server Components con cache cancelable — cleanup al cancelar request.
+- **Estado**: DONE — `createCancellableCache` en `shared/lib/cancellable-cache.ts`.
 
 ### a11y-01: useFocusTrap (Accessibility)
 - **Skill**: accessibility §Operable — Focus management
@@ -115,7 +115,14 @@
 - [DONE] vcp-01: createContextHook (typed context + hook pairs with error boundary)
 - [DONE] cwv-01: trackWebVital + rateWebVital (CWV tracking with Google 2026 thresholds)
 
+### Batch 17 (2026-07-04) — 5 items (items 1, 2, 3, 5, 6)
+- [DONE] tq-01: createPendingMutationsHook (useMutationState for shared pending states)
+- [DONE] tq-02: createSuspenseQueryOptions (useSuspenseQuery options factory)
+- [DONE] nbp-01: withServerRethrow (unstable_rethrow wrapper for Server Components)
+- [DONE] nbp-02: scheduleAfterResponse (after() non-blocking post-response utility)
+- [DONE] vrbp-01: createCancellableCache (cacheSignal + cache for RSC fetch cancellation)
+
 ### Pendiente
-- Items 1, 2, 3, 5, 6, 16-20: NOT_IMPL (10 items reciclados para iteración continua)
-- Items 4, 7, 8, 9, 10, 11, 12, 13, 14, 15: DONE (batches 15-16)
+- Items 4, 7, 8, 9, 10, 11, 16-20: NOT_IMPL (10 items reciclados para iteración continua)
+- Items 1, 2, 3, 5, 6, 12, 13, 14, 15: DONE (batches 16-17)
 - Próximo batch: implementar 5 de los 10 NOT_IMPL restantes
