@@ -231,12 +231,12 @@ describeIfRedis(
     // ─── TTL safety net for crash recovery ────────────────────────────
     // If the worker crashes between addPlayer and tryMatch/removePlayer,
     // the in-memory queue-timeout setTimeout is lost. Without a TTL on
-    // mm:player:{addr}, the key remains in Redis indefinitely and the
+    // cryptoduels:mm:player:{addr}, the key remains in Redis indefinitely and the
     // player sees ALREADY_IN_QUEUE forever on reconnect.
     //
     // The Lua atomic-add-player script must EXPIRE the player key so
     // crash-orphaned entries auto-cleanup after a generous timeout.
-    it('addPlayer sets TTL safety net on mm:player key (crash recovery)', async () => {
+    it('addPlayer sets TTL safety net on cryptoduels:mm:player key (crash recovery)', async () => {
       await redis.flushdb();
       const queue = new RedisMatchmakingQueue(redis);
       const addr = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
@@ -247,7 +247,7 @@ describeIfRedis(
       // TTL must be set (positive integer of seconds remaining).
       // -1 means no TTL (key persists forever — the bug we're fixing).
       // -2 means key doesn't exist.
-      const ttl = await redis.ttl(`mm:player:${addr}`);
+      const ttl = await redis.ttl(`cryptoduels:cryptoduels:mm:player:${addr}`);
       expect(ttl).toBeGreaterThan(60); // at least 1 minute of safety margin
       expect(ttl).toBeLessThanOrEqual(900); // not unreasonably long (15 min cap)
     });
@@ -261,8 +261,8 @@ describeIfRedis(
       await queue.addPlayer(addrA, 1, 0);
       await queue.addPlayer(addrB, 1, 0);
 
-      const ttlA = await redis.ttl(`mm:player:${addrA}`);
-      const ttlB = await redis.ttl(`mm:player:${addrB}`);
+      const ttlA = await redis.ttl(`cryptoduels:cryptoduels:mm:player:${addrA}`);
+      const ttlB = await redis.ttl(`cryptoduels:cryptoduels:mm:player:${addrB}`);
 
       // Both players get fresh TTLs (within a few seconds of each other)
       expect(Math.abs(ttlA - ttlB)).toBeLessThan(5);

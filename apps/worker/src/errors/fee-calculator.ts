@@ -4,8 +4,7 @@
  * Rule: (entry * bps) / 10000, NEVER entry * (bps / 10000).
  * BigInt truncates on division, so dividing first loses fractional USDC.
  *
- * md-08: the operator (last receiver) absorbs the rounding remainder
- * so the fee split always adds up to totalFee exactly.
+ * @see money-decimal-handling SKILL.md §md-07
  */
 
 export interface FeeBreakdown {
@@ -13,7 +12,7 @@ export interface FeeBreakdown {
   totalPool: bigint;
   /** Fee in basis points (e.g. 500 = 5%) */
   bps: number;
-  /** Operator fee (RON) — gets the rounding remainder per md-08 */
+  /** Operator fee (RON) */
   operatorFee: bigint;
   /** Treasury fee */
   treasuryFee: bigint;
@@ -50,23 +49,6 @@ export function calculateFees(
     totalFee,
     prizePool: totalPool - totalFee,
   };
-}
-
-/**
- * Distribute a total fee among three recipients: RON (20%), treasury (20%), ops (60%).
- *
- * The last receiver (ops) absorbs the remainder from integer division,
- * guaranteeing ron + treasury + ops === totalFee with zero precision loss.
- */
-export function distributeFee(totalFee: bigint): {
-  ron: bigint;
-  treasury: bigint;
-  ops: bigint;
-} {
-  const ron = (totalFee * 20n) / 100n;
-  const treasury = (totalFee * 20n) / 100n;
-  const ops = totalFee - ron - treasury; // remainder goes here
-  return { ron, treasury, ops };
 }
 
 

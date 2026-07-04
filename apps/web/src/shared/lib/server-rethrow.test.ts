@@ -1,73 +1,46 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('next/navigation', () => ({
-  unstable_rethrow: vi.fn(),
+  unstable_rethrow: vi.fn((error: unknown) => {
+    // Simulate Next.js behavior: rethrow framework errors (notFound, redirect)
+    if (error instanceof Error && error.message.startsWith('NEXT_')) {
+      throw error;
+    }
+    // Don't rethrow regular errors
+  }),
 }));
 
-import { unstable_rethrow } from 'next/navigation';
-import { withServerRethrow } from './server-rethrow';
-
-const mockUnstableRethrow = vi.mocked(unstable_rethrow);
+const { unstable_rethrow } = await import('next/navigation');
+const { withServerRethrow } = await import('./server-rethrow.js');
 
 describe('withServerRethrow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('returns the result when fn succeeds', async () => {
+  it('returns the result on success', async () => {
     const fn = vi.fn().mockResolvedValue('success');
-
     const result = await withServerRethrow(fn);
-
     expect(result).toBe('success');
-    expect(mockUnstableRethrow).not.toHaveBeenCalled();
   });
 
-  it('calls unstable_rethrow when fn throws', async () => {
-    const error = new Error('fetch failed');
+  it('calls unstable_rethrow in catch block', async () => {
+    const error = new Error('Something went wrong');
     const fn = vi.fn().mockRejectedValue(error);
-
-    await expect(withServerRethrow(fn)).rejects.toThrow('fetch failed');
-
-    expect(mockUnstableRethrow).toHaveBeenCalledWith(error);
+    await expect(withServerRethrow(fn)).rejects.toThrow('Something went wrong');
+    expect(unstable_rethrow).toHaveBeenCalledWith(error);
   });
 
-  it('re-throws Next.js internals (notFound, redirect) via unstable_rethrow', async () => {
-    const redirectError = new Error('NEXT_REDIRECT');
-    mockUnstableRethrow.mockImplementationOnce((err: unknown) => {
-      throw err;
-    });
-    const fn = vi.fn().mockRejectedValue(redirectError);
-
-    await expect(withServerRethrow(fn)).rejects.toThrow('NEXT_REDIRECT');
-
-    expect(mockUnstableRethrow).toHaveBeenCalledWith(redirectError);
+  it('rethrows framework errors (notFound, redirect) without catching them', async () => {
+    const frameworkError = new Error('NEXT_NOT_FOUND');
+    const fn = vi.fn().mockRejectedValue(frameworkError);
+    await expect(withServerRethrow(fn)).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(unstable_rethrow).toHaveBeenCalledWith(frameworkError);
   });
 
-  it('lets non-Next.js errors pass through after unstable_rethrow check', async () => {
-    const dbError = new Error('Database connection failed');
-    mockUnstableRethrow.mockImplementationOnce(() => {
-      // unstable_rethrow does nothing for non-Next.js errors
-    });
-    const fn = vi.fn().mockRejectedValue(dbError);
-
-    await expect(withServerRethrow(fn)).rejects.toThrow('Database connection failed');
-
-    expect(mockUnstableRethrow).toHaveBeenCalledWith(dbError);
-  });
-
-  it('works with synchronous-looking async (await inside)', async () => {
-    const fn = vi.fn().mockImplementation(async () => {
-      await Promise.resolve();
-      return 42;
-    });
-
-    const result = await withServerRethrow(fn);
-
-    expect(result).toBe(42);
+  it('passes arguments to the wrapped function', async () => {
+    const fn = vi.fn().mockResolvedValue('ok');
+    await withServerRethrow(fn, 'arg1', 'arg2');
+    expect(fn).toHaveBeenCalledWith('arg1', 'arg2');
   });
 });

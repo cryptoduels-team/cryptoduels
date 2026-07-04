@@ -1,24 +1,19 @@
-interface SuspenseQueryConfig<TData> {
-  queryKey: readonly unknown[];
-  queryFn: (context: unknown) => Promise<TData>;
+import { type QueryFunction, type QueryKey } from "@tanstack/react-query";
+
+interface SuspenseQueryOptions<TData> {
   staleTime?: number;
   gcTime?: number;
 }
 
 export function createSuspenseQueryOptions<TData>(
-  config: SuspenseQueryConfig<TData>,
-): {
-  queryKey: readonly unknown[];
-  queryFn: (context: unknown) => Promise<TData>;
-  staleTime: number;
-  gcTime?: number;
-} {
+  queryKey: QueryKey,
+  queryFn: QueryFunction<TData, QueryKey>,
+  options?: SuspenseQueryOptions<TData>,
+) {
   return {
-    queryKey: config.queryKey,
-    queryFn: config.queryFn,
-    staleTime: config.staleTime ?? 0,
-    ...(config.gcTime !== undefined && { gcTime: config.gcTime }),
+    queryKey,
+    queryFn,
+    staleTime: options?.staleTime ?? 5_000,
+    ...(options?.gcTime !== undefined ? { gcTime: options.gcTime } : {}),
   };
 }
-
-export type { SuspenseQueryConfig };

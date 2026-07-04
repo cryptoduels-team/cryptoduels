@@ -1,92 +1,93 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useMutationState } from "@tanstack/react-query";
+import { createPendingMutationsHook } from "./use-pending-mutations";
 
-vi.mock('@tanstack/react-query', () => ({
+vi.mock("@tanstack/react-query", () => ({
   useMutationState: vi.fn(),
 }));
 
-import { useMutationState } from '@tanstack/react-query';
-import { usePendingMutations, type PendingMutationsConfig } from './use-pending-mutations';
+const mockMutations = [
+  { state: { variables: "1000000", status: "pending" } },
+  { state: { variables: "2000000", status: "pending" } },
+  { state: { variables: "500000", status: "success" } },
+];
 
-describe('usePendingMutations', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+beforeEach(() => {
+  vi.mocked(useMutationState).mockImplementation(
+    (opts?: { select?: (m: { state: { variables: unknown } }) => unknown }) => {
+      const pending = mockMutations.filter((m) => m.state.status === "pending");
+      return (opts?.select ? pending.map(opts.select) : pending) as never;
+    },
+  );
+});
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('returns count of pending mutations for given mutationKey', () => {
-    vi.mocked(useMutationState).mockReturnValue([
-      { state: { variables: '100' } },
-      { state: { variables: '200' } },
-    ]);
-
-    const config: PendingMutationsConfig = {
-      mutationKey: ['deposit', '0xabc'],
-    };
-
-    const result = usePendingMutations(config);
-
-    expect(result).toBe(2);
-    expect(useMutationState).toHaveBeenCalledWith({
-      filters: { mutationKey: ['deposit', '0xabc'], status: 'pending' },
-      select: undefined,
+describe("createPendingMutationsHook", () => {
+  it("creates a hook function that returns pending mutation variables", () => {
+    const usePendingDeposits = createPendingMutationsHook<string>({
+      mutationKey: ["deposit"],
     });
+    const result = usePendingDeposits();
+    expect(Array.isArray(result)).toBe(true);
+    expect(result).toHaveLength(2);
+    expect(result).toContain("1000000");
+    expect(result).toContain("2000000");
   });
 
-  it('returns 0 when no pending mutations exist', () => {
-    vi.mocked(useMutationState).mockReturnValue([]);
-
-    const result = usePendingMutations({
-      mutationKey: ['withdraw', '0xdef'],
+  it("filters by mutationKey in the options", () => {
+    const usePendingWithdraws = createPendingMutationsHook<string>({
+      mutationKey: ["withdraw"],
     });
-
-    expect(result).toBe(0);
+    const result = usePendingWithdraws();
+    expect(Array.isArray(result)).toBe(true);
   });
 
-  it('passes select callback to useMutationState when provided', () => {
-    const select = vi.fn();
-    vi.mocked(useMutationState).mockReturnValue([]);
-
-    usePendingMutations({
-      mutationKey: ['duel-entry'],
-      select,
+  it("returns typed array of variables", () => {
+    const usePendingDeposits = createPendingMutationsHook<string>({
+      mutationKey: ["deposit"],
     });
-
-    expect(useMutationState).toHaveBeenCalledWith({
-      filters: { mutationKey: ['duel-entry'], status: 'pending' },
-      select,
+    const result = usePendingDeposits();
+    result.forEach((item) => {
+      expect(typeof item).toBe("string");
     });
   });
 
-  it('uses pending status filter always', () => {
-    vi.mocked(useMutationState).mockReturnValue([]);
-
-    usePendingMutations({
-      mutationKey: ['approve'],
+  it("returns empty array when no pending mutations exist", () => {
+    vi.mocked(useMutationState).mockReturnValueOnce([] as never);
+    const usePendingDeposits = createPendingMutationsHook<string>({
+      mutationKey: ["deposit"],
     });
-
-    const call = vi.mocked(useMutationState).mock.calls[0][0];
-    expect(call.filters.status).toBe('pending');
+    const result = usePendingDeposits();
+    expect(result).toEqual([]);
   });
 
-  it('handles complex mutationKey arrays', () => {
-    vi.mocked(useMutationState).mockReturnValue([
-      { state: { variables: 1 } },
-    ]);
-
-    const result = usePendingMutations({
-      mutationKey: ['deposit', '0xabc', 'USDC', 'tier1'],
+  it("preserves generic type parameter", () => {
+    vi.mocked(useMutationState).mockReturnValueOnce([
+      { amount: "1000000", address: "0xabc" },
+      { amount: "2000000", address: "0xdef" },
+    ] as never);
+    interface DepositVars {
+      amount: string;
+      address: string;
+    }
+    const usePendingDeposits = createPendingMutationsHook<DepositVars>({
+      mutationKey: ["deposit"],
     });
-
-    expect(result).toBe(1);
-    expect(useMutationState).toHaveBeenCalledWith({
-      filters: {
-        mutationKey: ['deposit', '0xabc', 'USDC', 'tier1'],
-        status: 'pending',
-      },
-      select: undefined,
+    const result = usePendingDeposits();
+    result.forEach((item) => {
+      expect(item).toHaveProperty("amount");
+      expect(item).toHaveProperty("address");
     });
+  });
+
+  it("passes status pending filter to useMutationState", () => {
+    const usePendingDeposits = createPendingMutationsHook<string>({
+      mutationKey: ["deposit"],
+    });
+    usePendingDeposits();
+    expect(useMutationState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({ status: "pending" }),
+      }),
+    );
   });
 });

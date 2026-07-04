@@ -106,12 +106,12 @@ describe('RedisMatchmakingQueue', () => {
       // the single popped entry must be re-added with its original joinedAt
       // score so FIFO order is preserved across spurious tryMatch calls.
       await queue.addPlayer('0xaaa', 1, 0);
-      const beforeScore = await redis.zscore('mm:queue:1:0', '0xaaa');
+      const beforeScore = await redis.zscore('cryptoduels:mm:queue:1:0', '0xaaa');
 
       expect(await queue.tryMatch(1, 0)).toBeNull();
 
-      expect(await redis.zcard('mm:queue:1:0')).toBe(1);
-      expect(await redis.zscore('mm:queue:1:0', '0xaaa')).toBe(beforeScore);
+      expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(1);
+      expect(await redis.zscore('cryptoduels:mm:queue:1:0', '0xaaa')).toBe(beforeScore);
     });
 
     it('marks matched players as in duel', async () => {
@@ -140,8 +140,8 @@ describe('RedisMatchmakingQueue', () => {
     it('keeps PLAYER_KEY + DUEL_KEY consistent with the popped sorted set under post-pop failure (atomicity invariant)', async () => {
       await queue.addPlayer('0xaaa', 1, 0);
       await queue.addPlayer('0xbbb', 1, 0);
-      expect(await redis.exists('mm:player:0xaaa')).toBe(1);
-      expect(await redis.exists('mm:player:0xbbb')).toBe(1);
+      expect(await redis.exists('cryptoduels:mm:player:0xaaa')).toBe(1);
+      expect(await redis.exists('cryptoduels:mm:player:0xbbb')).toBe(1);
 
       // Inject a failure into redis.pipeline().exec(). On the OLD pipeline-
       // based implementation, the Lua atomicPair already popped the sorted set
@@ -169,16 +169,16 @@ describe('RedisMatchmakingQueue', () => {
       }
 
       // Sorted set popped by the Lua.
-      expect(await redis.zcard('mm:queue:1:0')).toBe(0);
+      expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
       // Both marked in-duel by the Lua.
-      expect(await redis.sismember('mm:induel', '0xaaa')).toBe(1);
-      expect(await redis.sismember('mm:induel', '0xbbb')).toBe(1);
+      expect(await redis.sismember('cryptoduels:mm:induel', '0xaaa')).toBe(1);
+      expect(await redis.sismember('cryptoduels:mm:induel', '0xbbb')).toBe(1);
       // PLAYER_KEYs cleaned — the atomicity invariant the refactor enforces.
-      expect(await redis.exists('mm:player:0xaaa')).toBe(0);
-      expect(await redis.exists('mm:player:0xbbb')).toBe(0);
+      expect(await redis.exists('cryptoduels:mm:player:0xaaa')).toBe(0);
+      expect(await redis.exists('cryptoduels:mm:player:0xbbb')).toBe(0);
       // DUEL_KEYs populated with the partner mapping — same invariant.
-      expect(await redis.hget('mm:duel:0xaaa', 'partner')).toBe('0xbbb');
-      expect(await redis.hget('mm:duel:0xbbb', 'partner')).toBe('0xaaa');
+      expect(await redis.hget('cryptoduels:mm:duel:0xaaa', 'partner')).toBe('0xbbb');
+      expect(await redis.hget('cryptoduels:mm:duel:0xbbb', 'partner')).toBe('0xaaa');
     });
   });
 
@@ -293,10 +293,10 @@ describe('RedisMatchmakingQueue', () => {
         callCount++;
         if (callCount === 1) {
           // Return one key and a non-zero cursor
-          return ['42', ['mm:queue:1:0']];
+          return ['42', ['cryptoduels:mm:queue:1:0']];
         }
         // Second call: return remaining key and cursor '0'
-        return ['0', ['mm:queue:2:0']];
+        return ['0', ['cryptoduels:mm:queue:2:0']];
       });
 
       const total = await queue.getTotalWaiting();

@@ -1,75 +1,48 @@
-import { describe, expect, it } from 'vitest';
-import { createSuspenseQueryOptions, type SuspenseQueryConfig } from './suspense-query-options';
+import { describe, it, expect, vi } from "vitest";
+import { createSuspenseQueryOptions } from "./suspense-query-options";
 
-describe('createSuspenseQueryOptions', () => {
-  it('creates options with queryKey and queryFn', () => {
+describe("createSuspenseQueryOptions", () => {
+  it("returns config with queryKey and queryFn", () => {
     const queryFn = vi.fn();
-    const config: SuspenseQueryConfig<string> = {
-      queryKey: ['duels', 'detail', '123'],
-      queryFn,
-    };
-
-    const options = createSuspenseQueryOptions(config);
-
-    expect(options.queryKey).toEqual(['duels', 'detail', '123']);
-    expect(options.queryFn).toBe(queryFn);
+    const config = createSuspenseQueryOptions(["duels", "detail", "123"], queryFn);
+    expect(config).toHaveProperty("queryKey", ["duels", "detail", "123"]);
+    expect(config).toHaveProperty("queryFn", queryFn);
   });
 
-  it('includes staleTime when provided', () => {
-    const config: SuspenseQueryConfig<string> = {
-      queryKey: ['duels', 'list'],
-      queryFn: vi.fn(),
+  it("does NOT include enabled property (useSuspenseQuery does not support it)", () => {
+    const config = createSuspenseQueryOptions(["test"], vi.fn());
+    expect(config).not.toHaveProperty("enabled");
+  });
+
+  it("accepts staleTime option", () => {
+    const config = createSuspenseQueryOptions(["test"], vi.fn(), {
       staleTime: 5_000,
-    };
-
-    const options = createSuspenseQueryOptions(config);
-
-    expect(options.staleTime).toBe(5_000);
+    });
+    expect(config).toHaveProperty("staleTime", 5_000);
   });
 
-  it('includes gcTime when provided', () => {
-    const config: SuspenseQueryConfig<string> = {
-      queryKey: ['leaderboard'],
-      queryFn: vi.fn(),
-      gcTime: 10 * 60 * 1000,
-    };
-
-    const options = createSuspenseQueryOptions(config);
-
-    expect(options.gcTime).toBe(600_000);
+  it("defaults staleTime to 5 seconds when not provided", () => {
+    const config = createSuspenseQueryOptions(["test"], vi.fn());
+    expect(config).toHaveProperty("staleTime", 5_000);
   });
 
-  it('defaults staleTime to 0 when not provided', () => {
-    const config: SuspenseQueryConfig<string> = {
-      queryKey: ['duels'],
-      queryFn: vi.fn(),
-    };
-
-    const options = createSuspenseQueryOptions(config);
-
-    expect(options.staleTime).toBe(0);
+  it("preserves generic type parameter for queryFn return", () => {
+    interface DuelStatus {
+      id: string;
+      status: "active" | "resolved";
+    }
+    const queryFn = vi.fn(async (): Promise<DuelStatus> => ({
+      id: "1",
+      status: "active",
+    }));
+    const config = createSuspenseQueryOptions(["duels", "1"], queryFn);
+    expect(config.queryFn).toBe(queryFn);
   });
 
-  it('does NOT include enabled property (useSuspenseQuery does not support it)', () => {
-    const config: SuspenseQueryConfig<string> = {
-      queryKey: ['duels'],
-      queryFn: vi.fn(),
-    };
-
-    const options = createSuspenseQueryOptions(config);
-
-    expect(options).not.toHaveProperty('enabled');
-  });
-
-  it('preserves queryKey as readonly tuple', () => {
-    const key = ['duels', 'detail', 'abc'] as const;
-    const config: SuspenseQueryConfig<string> = {
-      queryKey: key,
-      queryFn: vi.fn(),
-    };
-
-    const options = createSuspenseQueryOptions(config);
-
-    expect(options.queryKey).toBe(key);
+  it("accepts gcTime option", () => {
+    const config = createSuspenseQueryOptions(["test"], vi.fn(), {
+      gcTime: 60_000,
+    });
+    expect(config).toHaveProperty("gcTime", 60_000);
   });
 });

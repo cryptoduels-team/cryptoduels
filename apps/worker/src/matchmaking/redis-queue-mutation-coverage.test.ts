@@ -53,7 +53,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      */
     it('grace data containing non-object JSON is ignored — fresh add', async () => {
       // Inject malformed grace data manually
-      await redis.set('mm:grace:' + ADDR_A.toLowerCase(), '"plain string"', 'EX', 60);
+      await redis.set('cryptoduels:mm:grace:' + ADDR_A.toLowerCase(), '"plain string"', 'EX', 60);
 
       const result = await q.addPlayer(ADDR_A, 1, 0);
       expect(result.success).toBe(true);
@@ -67,7 +67,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      */
     it('grace data missing tierId field is ignored', async () => {
       await redis.set(
-        'mm:grace:' + ADDR_A.toLowerCase(),
+        'cryptoduels:mm:grace:' + ADDR_A.toLowerCase(),
         JSON.stringify({ gameType: 0, joinedAt: 1000 }),
         'EX',
         60,
@@ -82,7 +82,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      */
     it('grace data with non-number gameType is ignored', async () => {
       await redis.set(
-        'mm:grace:' + ADDR_A.toLowerCase(),
+        'cryptoduels:mm:grace:' + ADDR_A.toLowerCase(),
         JSON.stringify({ tierId: 1, gameType: 'invalid', joinedAt: 1000 }),
         'EX',
         60,
@@ -97,7 +97,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      */
     it('grace data with non-number joinedAt is ignored', async () => {
       await redis.set(
-        'mm:grace:' + ADDR_A.toLowerCase(),
+        'cryptoduels:mm:grace:' + ADDR_A.toLowerCase(),
         JSON.stringify({ tierId: 1, gameType: 0, joinedAt: 'now' }),
         'EX',
         60,
@@ -112,7 +112,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      * Mutation in the catch path is impossible without throwing here.
      */
     it('grace data with invalid JSON is ignored — fresh add proceeds', async () => {
-      await redis.set('mm:grace:' + ADDR_A.toLowerCase(), '{not json', 'EX', 60);
+      await redis.set('cryptoduels:mm:grace:' + ADDR_A.toLowerCase(), '{not json', 'EX', 60);
 
       const result = await q.addPlayer(ADDR_A, 1, 0);
       expect(result.success).toBe(true);
@@ -131,7 +131,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       const t0 = Date.now();
       // Manually set a grace with specific joinedAt
       await redis.set(
-        'mm:grace:' + ADDR_A.toLowerCase(),
+        'cryptoduels:mm:grace:' + ADDR_A.toLowerCase(),
         JSON.stringify({ tierId: 1, gameType: 0, joinedAt: t0 }),
         'EX',
         60,
@@ -144,7 +144,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       // Grace should be CONSUMED (deleted)
       expect(await q.isInGracePeriod(ADDR_A)).toBe(false);
       // Player is in queue with restored timestamp (not new)
-      const score = await redis.zscore('mm:queue:1:0', ADDR_A.toLowerCase());
+      const score = await redis.zscore('cryptoduels:mm:queue:1:0', ADDR_A.toLowerCase());
       expect(Number(score)).toBe(t0);
     });
 
@@ -154,7 +154,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
     it('grace match DIFFERENT tier → grace ignored, fresh add', async () => {
       const t0 = Date.now() - 30_000;
       await redis.set(
-        'mm:grace:' + ADDR_A.toLowerCase(),
+        'cryptoduels:mm:grace:' + ADDR_A.toLowerCase(),
         JSON.stringify({ tierId: 1, gameType: 0, joinedAt: t0 }),
         'EX',
         60,
@@ -164,7 +164,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       expect(result.success).toBe(true);
 
       // Score should be FRESH (close to current time), not the old t0
-      const score = Number(await redis.zscore('mm:queue:2:0', ADDR_A.toLowerCase()));
+      const score = Number(await redis.zscore('cryptoduels:mm:queue:2:0', ADDR_A.toLowerCase()));
       expect(score).toBeGreaterThan(t0 + 25_000);
     });
 
@@ -174,7 +174,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
     it('grace match DIFFERENT gameType → grace ignored, fresh add', async () => {
       const t0 = Date.now() - 30_000;
       await redis.set(
-        'mm:grace:' + ADDR_A.toLowerCase(),
+        'cryptoduels:mm:grace:' + ADDR_A.toLowerCase(),
         JSON.stringify({ tierId: 1, gameType: 0, joinedAt: t0 }),
         'EX',
         60,
@@ -183,7 +183,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       const result = await q.addPlayer(ADDR_A, 1, 1);
       expect(result.success).toBe(true);
 
-      const score = Number(await redis.zscore('mm:queue:1:1', ADDR_A.toLowerCase()));
+      const score = Number(await redis.zscore('cryptoduels:mm:queue:1:1', ADDR_A.toLowerCase()));
       expect(score).toBeGreaterThan(t0 + 25_000);
     });
   });
@@ -236,7 +236,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       expect(removed).toBe(true);
 
       // Grace key must exist with TTL (not -1, not -2)
-      const ttl = await redis.ttl('mm:grace:' + ADDR_A.toLowerCase());
+      const ttl = await redis.ttl('cryptoduels:mm:grace:' + ADDR_A.toLowerCase());
       expect(ttl).toBeGreaterThan(0);
       expect(ttl).toBeLessThanOrEqual(60); // GRACE_PERIOD_SECONDS = 60
     });
@@ -248,7 +248,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       await q.addPlayer(ADDR_A, 1, 0);
       await q.removePlayer(ADDR_A, false);
 
-      const exists = await redis.exists('mm:grace:' + ADDR_A.toLowerCase());
+      const exists = await redis.exists('cryptoduels:mm:grace:' + ADDR_A.toLowerCase());
       expect(exists).toBe(0);
     });
 
@@ -324,7 +324,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      * MK-RQ-16 — `null` value is explicitly rejected by `parsed !== null` check.
      */
     it('grace data === "null" (parsed to null) is ignored', async () => {
-      await redis.set('mm:grace:' + ADDR_A.toLowerCase(), 'null', 'EX', 60);
+      await redis.set('cryptoduels:mm:grace:' + ADDR_A.toLowerCase(), 'null', 'EX', 60);
       const result = await q.addPlayer(ADDR_A, 1, 0);
       expect(result.success).toBe(true);
       if (result.success) expect(result.position).toBe(1);
@@ -334,7 +334,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      * MK-RQ-17 — Array as grace JSON is rejected (typeof === 'object' but not record).
      */
     it('grace data being an array is ignored', async () => {
-      await redis.set('mm:grace:' + ADDR_A.toLowerCase(), '[1,2,3]', 'EX', 60);
+      await redis.set('cryptoduels:mm:grace:' + ADDR_A.toLowerCase(), '[1,2,3]', 'EX', 60);
       const result = await q.addPlayer(ADDR_A, 1, 0);
       expect(result.success).toBe(true);
     });
@@ -343,7 +343,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      * MK-RQ-18 — Number as grace JSON is rejected (typeof !== 'object').
      */
     it('grace data being a plain number is ignored', async () => {
-      await redis.set('mm:grace:' + ADDR_A.toLowerCase(), '12345', 'EX', 60);
+      await redis.set('cryptoduels:mm:grace:' + ADDR_A.toLowerCase(), '12345', 'EX', 60);
       const result = await q.addPlayer(ADDR_A, 1, 0);
       expect(result.success).toBe(true);
     });
@@ -352,7 +352,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      * MK-RQ-19 — Empty object `{}` is rejected (missing all required fields).
      */
     it('grace data being empty object {} is ignored', async () => {
-      await redis.set('mm:grace:' + ADDR_A.toLowerCase(), '{}', 'EX', 60);
+      await redis.set('cryptoduels:mm:grace:' + ADDR_A.toLowerCase(), '{}', 'EX', 60);
       const result = await q.addPlayer(ADDR_A, 1, 0);
       expect(result.success).toBe(true);
     });
@@ -456,7 +456,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
     it('grace with different tier+game logs grace_ignored_different_queue', async () => {
       const t0 = Date.now() - 5_000;
       await redis.set(
-        'mm:grace:' + ADDR_A.toLowerCase(),
+        'cryptoduels:mm:grace:' + ADDR_A.toLowerCase(),
         JSON.stringify({ tierId: 1, gameType: 0, joinedAt: t0 }),
         'EX',
         60,
