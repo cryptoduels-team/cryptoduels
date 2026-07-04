@@ -1,6 +1,6 @@
 /** Core Web Vitals tracking with Google 2026 threshold ratings. */
 
-type Rating = 'good' | 'needs-improvement' | 'poor';
+type Rating = "good" | "needs-improvement" | "poor";
 
 interface WebVitalMetric {
   name: string;
@@ -20,10 +20,10 @@ const THRESHOLDS: Record<string, { good: number; poor: number }> = {
 
 export function rateWebVital(name: string, value: number): Rating {
   const thresholds = THRESHOLDS[name];
-  if (!thresholds) return 'needs-improvement';
-  if (value < thresholds.good) return 'good';
-  if (value >= thresholds.poor) return 'poor';
-  return 'needs-improvement';
+  if (!thresholds) return "needs-improvement";
+  if (value < thresholds.good) return "good";
+  if (value >= thresholds.poor) return "poor";
+  return "needs-improvement";
 }
 
 export function trackWebVital(
@@ -37,7 +37,7 @@ export function trackWebVital(
 
   console.error(
     JSON.stringify({
-      event: 'web-vital',
+      event: "web-vital",
       name: rated.name,
       value: rated.value,
       rating: rated.rating,

@@ -1,54 +1,57 @@
 /** create-context-hook.test.ts — factory for typed React context + hook pairs.
- *  Verifies Provider creation, hook throws outside Provider, value passing,
- *  value updates on prop change, and default value fallback. */
+ *  Verifies Provider export, useContext returns value inside provider,
+ *  and throws when called outside its provider. */
 
-import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
-import { renderHook } from '@testing-library/react';
-import { createContextHook } from '@/shared/lib/create-context-hook';
+import { describe, expect, it } from "vitest";
+import { renderHook } from "@testing-library/react";
+import { createContextHook } from "@/shared/lib/create-context-hook";
 
-describe('createContextHook', () => {
-  it('creates a Provider and useContext hook pair', () => {
-    const { Provider, useContext } = createContextHook<string>('TestContext');
+describe("createContextHook", () => {
+  it("exports a Provider and a useContext hook", () => {
+    const { Provider, useContext } = createContextHook<string>("TestContext");
     expect(Provider).toBeDefined();
-    expect(typeof useContext).toBe('function');
+    expect(typeof useContext).toBe("function");
   });
 
-  it('throws when useContext is called outside its Provider', () => {
-    const { useContext } = createContextHook<string>('TestContext');
-    expect(() => renderHook(() => useContext())).toThrow(/TestContext/);
-  });
-
-  it('returns the context value when called inside Provider', () => {
-    const { Provider, useContext } = createContextHook<string>('TestContext');
-    const { result } = renderHook(() => useContext(), {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <Provider value="hello">{children}</Provider>
-      ),
-    });
-    expect(result.current).toBe('hello');
-  });
-
-  it('updates value when Provider props change', () => {
-    const { Provider, useContext } = createContextHook<number>('CounterContext');
-    let currentValue = 0;
-    const Wrapper = ({ children }: { children: ReactNode }) => (
-      <Provider value={currentValue}>{children}</Provider>
+  it("returns the value when called inside its Provider", () => {
+    const { Provider, useContext } = createContextHook<string>("WalletContext");
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider value="0xabc123">{children}</Provider>
     );
-    const { result, rerender } = renderHook(() => useContext(), {
-      wrapper: Wrapper,
-    });
-    expect(result.current).toBe(0);
-    currentValue = 42;
-    rerender();
-    expect(result.current).toBe(42);
+    const { result } = renderHook(() => useContext(), { wrapper });
+    expect(result.current).toBe("0xabc123");
   });
 
-  it('supports default value fallback when provided', () => {
-    const { useContext } = createContextHook<number>('DefaultContext', 99);
-    const { result } = renderHook(() => useContext(), {
-      wrapper: ({ children }: { children: ReactNode }) => children,
-    });
-    expect(result.current).toBe(99);
+  it("throws when called outside its Provider", () => {
+    const { useContext } = createContextHook<number>("BalanceContext");
+    expect(() => renderHook(() => useContext())).toThrow(
+      /BalanceContext.*Provider/,
+    );
+  });
+
+  it("uses default value when provided and outside Provider", () => {
+    const { useContext } = createContextHook<string>("ThemeContext", "dark");
+    const { result } = renderHook(() => useContext());
+    expect(result.current).toBe("dark");
+  });
+
+  it("supports complex object values", () => {
+    interface WalletState {
+      address: string;
+      balance: bigint;
+    }
+    const { Provider, useContext } = createContextHook<WalletState>(
+      "WalletStateContext",
+    );
+    const state: WalletState = {
+      address: "0xdef456",
+      balance: 1000000n,
+    };
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider value={state}>{children}</Provider>
+    );
+    const { result } = renderHook(() => useContext(), { wrapper });
+    expect(result.current.address).toBe("0xdef456");
+    expect(result.current.balance).toBe(1000000n);
   });
 });

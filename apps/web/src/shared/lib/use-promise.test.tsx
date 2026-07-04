@@ -1,86 +1,84 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
-import { Suspense } from 'react';
-import { usePromise } from './use-promise.js';
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, act } from "@testing-library/react";
+import { Suspense, Component, type ReactNode } from "react";
 
-describe('usePromise', () => {
-  it('returns resolved value from promise', async () => {
-    const promise = Promise.resolve('test-value');
+import { usePromise } from "./use-promise";
 
-    function TestComponent() {
-      const result = usePromise(promise);
-      return <div>{result}</div>;
-    }
+function TestComponent({ promise }: { promise: Promise<string> }) {
+  const value = usePromise(promise);
+  return <div>{value}</div>;
+}
 
+class TestErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { hasError: boolean },
+> {
+  constructor(props: { children: ReactNode; fallback: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    return this.state.hasError ? this.props.fallback : this.props.children;
+  }
+}
+
+describe("usePromise", () => {
+  it("is a function that accepts a Promise", () => {
+    expect(typeof usePromise).toBe("function");
+  });
+
+  it("resolves and displays value from promise", async () => {
+    const promise = Promise.resolve("hello world");
     await act(async () => {
       render(
-        <Suspense fallback={<div>loading</div>}>
-          <TestComponent />
+        <Suspense fallback={<div>Loading...</div>}>
+          <TestComponent promise={promise} />
         </Suspense>,
       );
     });
-
-    expect(await screen.findByText('test-value')).toBeInTheDocument();
+    expect(screen.getByText("hello world")).toBeInTheDocument();
   });
 
-  it('suspends while promise is pending', () => {
-    const promise = new Promise<string>(() => {});
-
-    function TestComponent() {
-      const result = usePromise(promise);
-      return <div>{result}</div>;
-    }
-
+  it("shows suspense fallback while promise is pending", () => {
+    let _resolve: (value: string) => void = () => {};
+    const pendingPromise = new Promise<string>((resolve) => {
+      _resolve = resolve;
+    });
     render(
-      <Suspense fallback={<div>loading</div>}>
-        <TestComponent />
+      <Suspense fallback={<div>Loading...</div>}>
+        <TestComponent promise={pendingPromise} />
       </Suspense>,
     );
-
-    expect(screen.getByText('loading')).toBeInTheDocument();
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
+    _resolve("done");
   });
 
-  it('works with complex object types', async () => {
-    interface DuelData {
-      id: string;
-      status: string;
-      amount: string;
-    }
-    const duel: DuelData = { id: 'duel-1', status: 'active', amount: '1000000' };
-    const promise = Promise.resolve(duel);
-
-    function TestComponent() {
-      const result = usePromise(promise);
-      return <div>{result.id}</div>;
-    }
-
+  it("throws error boundary when promise rejects", async () => {
+    const promise = Promise.reject(new Error("promise failed"));
     await act(async () => {
       render(
-        <Suspense fallback={<div>loading</div>}>
-          <TestComponent />
-        </Suspense>,
+        <TestErrorBoundary fallback={<div>Error caught</div>}>
+          <Suspense fallback={<div>Loading...</div>}>
+            <TestComponent promise={promise} />
+          </Suspense>
+        </TestErrorBoundary>,
       );
     });
-
-    expect(await screen.findByText('duel-1')).toBeInTheDocument();
+    expect(screen.getByText("Error caught")).toBeInTheDocument();
   });
 
-  it('works with number types', async () => {
-    const promise = Promise.resolve(42);
-
-    function TestComponent() {
-      const result = usePromise(promise);
-      return <div>{result}</div>;
-    }
-
-    await act(async () => {
-      render(
-        <Suspense fallback={<div>loading</div>}>
-          <TestComponent />
-        </Suspense>,
-      );
-    });
-
-    expect(await screen.findByText('42')).toBeInTheDocument();
+  it("suspends on first render even with already-resolved promise", () => {
+    const promise = Promise.resolve("instant");
+    render(
+      <Suspense fallback={<div>Loading...</div>}>
+        <TestComponent promise={promise} />
+      </Suspense>,
+    );
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
   });
 });

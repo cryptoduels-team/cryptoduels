@@ -1,9 +1,9 @@
 /** Factory for Next.js 16 generateMetadata with Open Graph and Twitter cards. */
 
-import type { Metadata } from 'next';
+import type { Metadata } from "next";
 
-const BASE_URL = 'https://cryptoduels.app';
-const SITE_NAME = 'CryptoDuels';
+const BASE_URL = "https://cryptoduels.app";
+const SITE_NAME = "CryptoDuels";
 
 interface PageMetadataConfig {
   title: string;
@@ -29,10 +29,10 @@ export function createPageMetadata({
       description,
       url,
       siteName: SITE_NAME,
-      type: 'website',
+      type: "website",
     },
     twitter: {
-      card: 'summary_large_image',
+      card: "summary_large_image",
       title: fullTitle,
       description,
     },

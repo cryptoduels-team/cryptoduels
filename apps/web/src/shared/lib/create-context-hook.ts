@@ -1,6 +1,6 @@
 /** Factory for typed React context + hook pairs with error boundary. */
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext } from "react";
 
 export function createContextHook<T>(
   name: string,

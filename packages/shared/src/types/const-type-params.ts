@@ -1,33 +1,59 @@
 /**
- * `<const T>` — preserves literal types in generic functions.
+ * `const` type parameters — preserve literal types in generic functions.
  *
- * Without `<const T>`, TS widens `"bronze"` to `string`.
- * With `<const T>`, TS keeps `"bronze"` as the literal type.
+ * `<const T>` (TS 5.0+) prevents TypeScript from widening literal types
+ * to their base types when inferring generics. Without `const`, an array
+ * `['pending', 'settled']` infers as `string[]`. With `const`, it infers
+ * as `readonly ['pending', 'settled']`.
+ *
+ * @see .opencode/skills/typescript-advanced-types/SKILL.md §const Type Parameters
  */
-
-/** Extract literal value types from a `as const` object or array. */
-export type ConstValues<T> = T extends ReadonlyArray<infer U> ? U : T[keyof T];
-
-/** Extract literal key types from a `as const` object. */
-export type ConstKeys<T extends Record<string, unknown>> = keyof T;
 
 /**
- * Expand a complex type (intersections, nested generics) into a flat object
- * for better IDE hover hints and error messages.
+ * Create a readonly tuple preserving literal types via `<const T>`.
  *
  * @example
- * type Expanded = Prettify<{ a: string } & { b: number }>;
- * // { a: string; b: number }
+ * const labels = makeConst(['pending', 'settled'])
+ * // type: readonly ['pending', 'settled'] — literals preserved
  */
-export type Prettify<T> = {
-  [K in keyof T]: T[K];
-} & {};
+export function makeConst<const T extends readonly unknown[]>(values: T): T {
+  return values
+}
 
 /**
- * Mark a function parameter as `<const T>` to preserve literal types.
+ * Create a readonly tuple from individual arguments, preserving order.
  *
  * @example
- * function createTier<T extends string>(name: ConstParam<T>) { ... }
- * createTier('bronze'); // T is 'bronze', not string
+ * const games = constTuple('coin_flip', 'dice', 'higher_lower')
+ * // type: readonly ['coin_flip', 'dice', 'higher_lower']
  */
-export type ConstParam<T> = T;
+export function constTuple<const T extends readonly unknown[]>(...values: T): T {
+  return values
+}
+
+/**
+ * Extract a literal union from a `const` array.
+ *
+ * @example
+ * const gameTypes = ['coin_flip', 'dice'] as const
+ * type Values = ConstValues<typeof gameTypes> // 'coin_flip' | 'dice'
+ */
+export type ConstValues<T extends readonly unknown[]> = T[number]
+
+/**
+ * Extract literal keys from a `const` object.
+ *
+ * @example
+ * const config = { vrf: 1, skill: 2 } as const
+ * type Keys = ConstKeys<typeof config> // 'vrf' | 'skill'
+ */
+export type ConstKeys<T> = keyof T
+
+/**
+ * Flatten intersection types for readable hover tooltips.
+ *
+ * @example
+ * type Flat = Prettify<{ a: string } & { b: number }>
+ * // hover shows { a: string; b: number } instead of { a: string } & { b: number }
+ */
+export type Prettify<T> = { [K in keyof T]: T[K] } & {}
