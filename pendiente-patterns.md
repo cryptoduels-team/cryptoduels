@@ -1,9 +1,10 @@
 # Pendiente Patterns — NOT_IMPL a nivel de codigo
 
 > **Regenerado**: 2026-07-04 by `/verify-skills --deep --group patterns` (re-verificacion)
+> **Actualizado**: 2026-07-04 batch17 — tat-07, tat-13, z4-02, z4-12, z4-13 implementados en `feature/notimpl-batch17`
 > **Filtro**: Solo NOT_IMPL a nivel de codigo. Excluye tooling, CI, reglas de proceso, y DRIFT.
-> **Branch**: `feature/notimpl-batch15` — Los commits de batch12 (`2ec86783`) y batch13 (`aea79407`) NO estan mergeados. Los items de batch15 SI estan mergeados (sm-05/06/07/10, ip-17).
-> **Estado**: 0 VIOLATIONS, 0 UNKNOWN, 13 NOT_IMPL verificados
+> **Branch**: `feature/notimpl-batch17` — 5 NOT_IMPL implementados (ts+zod utilities). Pendiente de merge.
+> **Estado**: 0 VIOLATIONS, 0 UNKNOWN, 8 NOT_IMPL verificados
 
 ---
 
@@ -23,14 +24,14 @@
 | caching-strategies | 11 | 7 | 3 | 1 | 64% |
 | systematic-debugging | — | — | 0 | — | N/A (proceso) |
 | typescript-expert | 8 | 8 | 0 | 0 | 100% |
-| typescript-advanced-types | 15 | 11 | 2 | 2 | 73% |
-| zod-4 | 12 | 9 | 3 | 0 | 75% |
+| typescript-advanced-types | 15 | 13 | 0 | 2 | 87% |
+| zod-4 | 12 | 12 | 0 | 0 | 100% |
 | verification-before-completion | — | — | 0 | — | N/A (proceso) |
-| **TOTAL** | **117** | **93** | **13** | **11** | **79%** |
+| **TOTAL** | **117** | **98** | **8** | **11** | **84%** |
 
 ---
 
-## NOT_IMPL — 13 items pendientes
+## NOT_IMPL — 8 items pendientes
 
 ### state-machine-patterns (2)
 
@@ -60,20 +61,15 @@
 | cs-08 | Stale-While-Revalidate para game config | `staleWhileRevalidate()` function | apps/worker/src/ | `grep -r "staleWhileRevalidate\|StaleWhileRevalidate" apps/worker/src/` → 0 matches (solo en json.ts como comentario). |
 | cs-12 | Frontend: invalidation via `useWatchContractEvent` | `useBalanceInvalidation` hook con Wagmi | apps/web/src/ | `useWatchContractEvent` existe en `duels/hooks/useDuelResultVerification.ts` pero NO para balance. Hook `useBalanceInvalidation` no existe. `usePlayerBalance.ts` usa `useReadContract` sin invalidacion on-chain. |
 
-### typescript-advanced-types (2)
+### DONE — batch17 (implementados en `feature/notimpl-batch17`)
 
-| ID | Regla | Esperado | Target | Verificacion |
-|----|-------|----------|--------|--------------|
-| tat-07 | `const` type parameters | `<const T>` para preservacion de literales | packages/shared/ | `grep -r "<const T" packages/shared/src/` → 0 matches. Pattern no implementado. |
-| tat-13 | `NoInfer<T>` (TS 5.4+) | `NoInfer<T>` para prevenir inferencia no deseada | packages/shared/ | `grep -r "NoInfer" packages/shared/src/` → 0 matches. Archivo `no-infer.ts` NO existe (marcado DONE en version anterior era falso positivo). |
-
-### zod-4 (3)
-
-| ID | Regla | Esperado | Target | Verificacion |
-|----|-------|----------|--------|--------------|
-| z4-02 | `z.strictObject` / `z.looseObject` | Preferidos sobre `.strict()` / `.passthrough()` | packages/shared/src/schemas/ | `grep -r "z.strictObject\|z.looseObject\|strictObject(\|looseObject(" packages/shared/src/` → 0 matches. Archivos `strict-object.ts` y `loose-object.ts` NO existen (marcados DONE en version anterior eran falsos positivos). |
-| z4-12 | `z.templateLiteral()` | v4 new feature para template literal validation | packages/shared/ | `grep -r "z.templateLiteral" packages/shared/src/` → 0 matches. No usado. |
-| z4-13 | `z.file()` para validacion de archivos | v4 new feature para file validation | packages/shared/ | `grep -r "z.file(" packages/shared/src/` → 0 matches. No usado. |
+| ID | Skill | Archivo | Estado |
+|----|-------|---------|--------|
+| tat-07 | typescript-advanced-types | `packages/shared/src/types/const-type-params.ts` | ✓ DONE batch17 |
+| tat-13 | typescript-advanced-types | `packages/shared/src/types/no-infer.ts` | ✓ DONE batch17 |
+| z4-02 | zod-4 | `packages/shared/src/schemas/strict-object.ts` + `loose-object.ts` | ✓ DONE batch17 |
+| z4-12 | zod-4 | `packages/shared/src/schemas/template-literal.ts` | ✓ DONE batch17 |
+| z4-13 | zod-4 | `packages/shared/src/schemas/file.ts` | ✓ DONE batch17 |
 
 ---
 
