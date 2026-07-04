@@ -1,10 +1,10 @@
 import type { DuelStatus } from './duel.js'
 
-export class InvalidTransitionError extends Error {
-  readonly from: DuelStatus
-  readonly to: DuelStatus
+export class InvalidTransitionError<S extends string | number = DuelStatus> extends Error {
+  readonly from: S
+  readonly to: S
 
-  constructor(from: DuelStatus, to: DuelStatus) {
+  constructor(from: S, to: S) {
     super(`Invalid transition: ${from} → ${to}`)
     this.name = 'InvalidTransitionError'
     this.from = from
@@ -25,10 +25,7 @@ export function makeStateMachine<S extends string | number>(
   return {
     validate(current: S, next: S): void {
       if (!transitions[current].includes(next)) {
-        throw new InvalidTransitionError(
-          current as unknown as DuelStatus,
-          next as unknown as DuelStatus,
-        )
+        throw new InvalidTransitionError<S>(current, next)
       }
     },
     allowed(current: S): S[] {

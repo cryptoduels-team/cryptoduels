@@ -30,7 +30,7 @@ export function CopyButton({ value, label = 'Copiar', className }: CopyButtonPro
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard API unavailable (insecure context) — silently fail
+      console.error({ event: 'clipboard', action: 'writeText', result: 'denied' });
     }
   }
 

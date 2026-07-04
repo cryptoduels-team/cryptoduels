@@ -9,9 +9,11 @@
     ".": "./src/index.ts",
     "./src/constants/*": "./src/constants/*",
     "./src/types/*": "./src/types/*",
+    "./src/schemas/*": "./src/schemas/*",
     "./src/validation/*": "./src/validation/*",
     "./src/testing/*": "./src/testing/*",
-    "./src/games/*": "./src/games/*"
+    "./src/games/*": "./src/games/*",
+    "./src/lib/*": "./src/lib/*"
   },
   "scripts": {
     "test": "vitest run",
@@ -21,6 +23,7 @@
     "lint": "echo 'no linter configured yet'"
   },
   "dependencies": {
+    "nanoid": "^5.1.16",
     "ulidx": "^2.4.1",
     "zod": "^4.4"
   },
