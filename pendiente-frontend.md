@@ -1,7 +1,7 @@
 # Pendiente Frontend — Verificación Skills Frontend vs Código
 
 > Generado: 2026-07-03. Verificación manual de patrones documentados en skills frontend.
-> Actualizado: 2026-07-04 — Batch 15 añadido, items 1/2/3/5/6/16-20 reciclados a NOT_IMPL para iteración continua.
+> Actualizado: 2026-07-04 — Batch 16 añadido, items 11-15 DONE, items 1/2/3/5/6/16-20 reciclados a NOT_IMPL para iteración continua.
 
 ## Resumen
 
@@ -17,11 +17,11 @@
 | 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | DONE |
 | 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | DONE |
 | 10 | tq-05 | tanstack-query | HydrationBoundary + prefetchQuery for server-side prefetch | DONE |
-| 11 | a11y-01 | accessibility | useFocusTrap for modal/dialog keyboard navigation | NOT_IMPL |
-| 12 | fmga-01 | framer-motion-game-animations | createTransitionVariants for reusable game animations | NOT_IMPL |
-| 13 | seo-01 | seo | createPageMetadata for Next.js 16 generateMetadata | NOT_IMPL |
-| 14 | vcp-01 | vercel-composition-patterns | createContextHook for typed context + hook pairs | NOT_IMPL |
-| 15 | cwv-01 | core-web-vitals | trackWebVital for CWV tracking with threshold ratings | NOT_IMPL |
+| 11 | a11y-01 | accessibility | useFocusTrap for modal/dialog keyboard navigation | DONE |
+| 12 | fmga-01 | framer-motion-game-animations | createTransitionVariants for reusable game animations | DONE |
+| 13 | seo-01 | seo | createPageMetadata for Next.js 16 generateMetadata | DONE |
+| 14 | vcp-01 | vercel-composition-patterns | createContextHook for typed context + hook pairs | DONE |
+| 15 | cwv-01 | core-web-vitals | trackWebVital for CWV tracking with threshold ratings | DONE |
 | 16 | wcr-01 | websocket-client-react | createConnectionStatusConfig — WS state → Spanish UI labels | NOT_IMPL |
 | 17 | grv-01 | game-result-verification | createVerificationReducer — verification state machine | NOT_IMPL |
 | 18 | rns-01 | rns-integration | formatPlayerName — RNS name + address truncation | NOT_IMPL |
@@ -60,6 +60,36 @@
 - **Uso en CryptoDuels**: Dashboard page — sin loading flash, datos pre-hidratados del servidor.
 - **Estado**: DONE — `createHydrationState` en `shared/lib/hydration-state.ts`.
 
+### a11y-01: useFocusTrap (Accessibility)
+- **Skill**: accessibility §Operable — Focus management
+- **Pattern**: Hook que atrapa el foco dentro de un contenedor (modal/dialog), cicla Tab/Shift+Tab entre elementos focuseables, y restaura el foco al elemento previo al desmontar.
+- **Uso en CryptoDuels**: DepositDialog, WithdrawDialog, GameRulesModal — navegación con teclado sin escapar del diálogo.
+- **Estado**: DONE — `useFocusTrap` en `shared/lib/use-focus-trap.ts`.
+
+### fmga-01: createTransitionVariants (Framer Motion)
+- **Skill**: framer-motion-game-animations §Orchestration Patterns
+- **Pattern**: Factory que crea `Variants` con `transition` configurado (spring/tween) + presets para juegos (coinFlip, diceRoll, higherLower) + overrides para initial/animate/exit.
+- **Uso en CryptoDuels**: Animaciones reutilizables de coin flip, dice roll y higher/lower con física consistente.
+- **Estado**: DONE — `createTransitionVariants` en `shared/lib/motion-variants.ts`.
+
+### seo-01: createPageMetadata (SEO)
+- **Skill**: seo §Next.js 16 metadata API
+- **Pattern**: Factory para `generateMetadata` que genera title, description, Open Graph, Twitter card y canonical URL con un solo call. Merge de overrides por campo.
+- **Uso en CryptoDuels**: Páginas públicas (landing, games, FAQ) con metadata SEO consistente.
+- **Estado**: DONE — `createPageMetadata` en `shared/lib/page-metadata.ts`.
+
+### vcp-01: createContextHook (Composition Patterns)
+- **Skill**: vercel-composition-patterns §Gestion de estado — state-context-interface
+- **Pattern**: Factory que crea un context tipado + hook con error boundary. El hook lanza si se usa fuera del Provider. Soporta defaultValue.
+- **Uso en CryptoDuels**: WalletContext, GameContext, MatchmakingContext — pares context+hook tipados sin boilerplate.
+- **Estado**: DONE — `createContextHook` en `shared/lib/create-context-hook.ts`.
+
+### cwv-01: trackWebVital (Core Web Vitals)
+- **Skill**: core-web-vitals §Medicion
+- **Pattern**: `rateWebVital(name, value)` asigna rating (good/needs-improvement/poor) según thresholds Google 2026 (LCP 2500/4000, INP 200/500, CLS 0.1/0.25). `trackWebVital` invoca callback + log estructurado JSON.
+- **Uso en CryptoDuels**: Monitoring de LCP/INP/CLS en producción, envío a analytics.
+- **Estado**: DONE — `trackWebVital` + `rateWebVital` en `shared/lib/track-web-vital.ts`.
+
 ---
 
 ## Implementación por batch
@@ -78,7 +108,14 @@
 - [DONE] tq-04: createInfiniteQueryOptions + flattenPages (cursor-based pagination)
 - [DONE] tq-05: createHydrationState (prefetchQuery + dehydrate for server-side prefetch)
 
+### Batch 16 (2026-07-04) — 5 items (items 11, 12, 13, 14, 15)
+- [DONE] a11y-01: useFocusTrap (focus trap hook for modal/dialog keyboard nav, WCAG 2.2)
+- [DONE] fmga-01: createTransitionVariants (reusable Framer Motion variants with game presets)
+- [DONE] seo-01: createPageMetadata (Next.js 16 generateMetadata factory with OG + Twitter)
+- [DONE] vcp-01: createContextHook (typed context + hook pairs with error boundary)
+- [DONE] cwv-01: trackWebVital + rateWebVital (CWV tracking with Google 2026 thresholds)
+
 ### Pendiente
-- Items 1, 2, 3, 5, 6, 11-20: NOT_IMPL (15 items reciclados para iteración continua)
-- Items 4, 7, 8, 9, 10: DONE (batch 15)
-- Próximo batch: implementar 5 de los 15 NOT_IMPL restantes
+- Items 1, 2, 3, 5, 6, 16-20: NOT_IMPL (10 items reciclados para iteración continua)
+- Items 4, 7, 8, 9, 10, 11, 12, 13, 14, 15: DONE (batches 15-16)
+- Próximo batch: implementar 5 de los 10 NOT_IMPL restantes
