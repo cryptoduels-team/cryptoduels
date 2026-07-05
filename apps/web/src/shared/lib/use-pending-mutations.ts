@@ -8,7 +8,7 @@ export function createPendingMutationsHook<TVariables>(
   options: PendingMutationsOptions,
 ) {
   return function usePendingMutations(): TVariables[] {
-    return useMutationState<TVariables[]>({
+    return useMutationState<TVariables>({
       filters: { mutationKey: options.mutationKey, status: "pending" },
       // Cast is safe: mutationKey filter ensures only mutations from the
       // corresponding useMutation call are selected, and TVariables is

@@ -1,6 +1,6 @@
 /** Factory for reusable Framer Motion transition variants with game presets. */
 
-import type { Transition, Variants } from "motion/react";
+import type { Easing, Transition, Variants } from "motion/react";
 
 type Preset = "coinFlip" | "diceRoll" | "higherLower";
 
@@ -9,7 +9,7 @@ interface VariantConfig {
   stiffness?: number;
   damping?: number;
   duration?: number;
-  ease?: string;
+  ease?: Easing;
   preset?: Preset;
 }
 
@@ -22,7 +22,7 @@ const PRESETS: Record<Preset, Partial<Transition>> = {
 export function createTransitionVariants(
   config: VariantConfig,
   overrides: Variants = {},
-): Variants & { transition: Transition } {
+) {
   const presetConfig = config.preset ? PRESETS[config.preset] : {};
 
   const transition: Transition = {
@@ -36,7 +36,7 @@ export function createTransitionVariants(
       : {
           duration:
             config.duration ?? (presetConfig.duration as number) ?? 0.3,
-          ease: config.ease ?? (presetConfig.ease as string) ?? "easeInOut",
+          ease: config.ease ?? (presetConfig.ease as Easing) ?? "easeInOut",
         }),
   };
 
