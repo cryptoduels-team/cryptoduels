@@ -76,6 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         */}
         <script
           type="speculationrules"
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               prefetch: [

@@ -1,30 +1,24 @@
 /**
- * GSAP patterns tests — verifies 3 NOT_IMPL patterns:
+ * GSAP patterns tests — verifies 2 NOT_IMPL patterns:
  * 1. autoAlpha (not opacity) in HeroReveal, ScrollReveal
- * 2. matchMedia wrapper for prefers-reduced-motion
- * 3. Centralized plugin registry (src/lib/gsap.ts)
+ * 2. Centralized plugin registry (src/lib/gsap.ts)
+ *
+ * NOTE: matchMedia wrapper was removed to fix GSAP not rendering in production.
+ * gsap.matchMedia() callback didn't fire reliably in Turbopack/React 19 context.
  */
 
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 // ─── Shared GSAP mock infrastructure ───────────────────────────
-const { fromToInner, timelineSpy, toArraySpy, gsapMatchMediaSpy } = vi.hoisted(() => {
+const { fromToInner, timelineSpy, toArraySpy } = vi.hoisted(() => {
   const fromToInner = vi.fn();
   fromToInner.mockReturnValue({ fromTo: fromToInner });
-
-  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: { conditions?: Record<string, boolean> }) => void) => {
-    cb({ conditions: { isDesktop: true, reduceMotion: false } });
-  });
 
   return {
     fromToInner,
     timelineSpy: vi.fn(() => ({ fromTo: fromToInner })),
     toArraySpy: vi.fn(),
-    gsapMatchMediaSpy: vi.fn(() => ({
-      add: mmAdd,
-      revert: vi.fn(),
-    })),
   };
 });
 
@@ -43,7 +37,6 @@ vi.mock('gsap', () => ({
     registerPlugin: vi.fn(),
     timeline: timelineSpy,
     fromTo: fromToInner,
-    matchMedia: gsapMatchMediaSpy,
     utils: { toArray: toArraySpy },
   },
 }));
@@ -108,30 +101,11 @@ describe('autoAlpha — ScrollReveal', () => {
   });
 });
 
-// ─── Test 3: matchMedia wrapper ────────────────────────────────
-describe('matchMedia — prefers-reduced-motion', () => {
-  beforeEach(() => {
-    gsapMatchMediaSpy.mockClear();
-  });
-
-  it('MM.1 — gsap.matchMedia is called on HeroReveal mount', () => {
-    render(
-      <HeroReveal>
-        <span>hero</span>
-      </HeroReveal>,
-    );
-    expect(gsapMatchMediaSpy).toHaveBeenCalled();
-  });
-
-  it('MM.2 — matchMedia.add receives reduceMotion condition', () => {
-    render(
-      <HeroReveal>
-        <span>hero</span>
-      </HeroReveal>,
-    );
-    const mmInstance = gsapMatchMediaSpy.mock.results[0].value;
-    expect(mmInstance.add).toHaveBeenCalled();
-    const [conditions] = mmInstance.add.mock.calls[0];
-    expect(conditions).toHaveProperty('reduceMotion');
+// ─── Test 3: ScrollReveal stagger mode ─────────────────────────
+describe('ScrollReveal — stagger mode', () => {
+  it('SR-stagger — uses gsap.utils.toArray for batch animation', () => {
+    toArraySpy.mockReturnValue([document.createElement('span')]);
+    render(<ScrollReveal staggerSelector=".child">stagger</ScrollReveal>);
+    expect(toArraySpy).toHaveBeenCalled();
   });
 });
