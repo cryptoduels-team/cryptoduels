@@ -51,4 +51,23 @@ describe('createToastPromiseConfig', () => {
     expect(config.loading.title).toBe('Custom loading');
     expect(config.success.title).toContain('Depósito');
   });
+
+  it('duel-entry error title contains Duelo', () => {
+    const config = createToastPromiseConfig('duel-entry');
+    expect(config.error.title).toContain('Duelo');
+  });
+
+  it('matchmaking operation uses Spanish labels', () => {
+    const config = createToastPromiseConfig('matchmaking');
+    expect(config.loading.title).toContain('Buscando');
+    expect(config.success.title).toContain('oponente');
+  });
+
+  it('merges description overrides without losing base title', () => {
+    const config = createToastPromiseConfig('deposit', {
+      error: { description: 'Saldo insuficiente.' },
+    });
+    expect(config.error.title).toContain('Depósito');
+    expect(config.error.description).toBe('Saldo insuficiente.');
+  });
 });

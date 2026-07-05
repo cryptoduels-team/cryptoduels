@@ -10,8 +10,12 @@ export interface PlayerNameInput {
   address: string;
 }
 
+function isValidRnsName(name: string): boolean {
+  return typeof name === 'string' && name.endsWith('.ron') && name.length > 4;
+}
+
 export function formatPlayerName({ rnsName, address }: PlayerNameInput): string {
   if (!address) return '';
-  if (rnsName) return rnsName;
+  if (rnsName && isValidRnsName(rnsName)) return rnsName;
   return truncateAddress(address);
 }

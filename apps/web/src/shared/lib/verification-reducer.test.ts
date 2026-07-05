@@ -63,4 +63,27 @@ describe('createVerificationReducer', () => {
       expect(reducer('timeout', action)).toBe('timeout');
     }
   });
+
+  it('transitions verified → finalized on FINALIZE action', () => {
+    const reducer = createVerificationReducer();
+    expect(reducer('verified', { type: 'FINALIZE' })).toBe('finalized');
+  });
+
+  it('finalized state only responds to RESET', () => {
+    const reducer = createVerificationReducer();
+    expect(reducer('finalized', { type: 'WS_RESULT' })).toBe('finalized');
+    expect(reducer('finalized', { type: 'CHAIN_VERIFIED' })).toBe('finalized');
+    expect(reducer('finalized', { type: 'RESET' })).toBe('pending');
+  });
+
+  it('ignores FINALIZE from non-verified states', () => {
+    const reducer = createVerificationReducer();
+    expect(reducer('pending', { type: 'FINALIZE' })).toBe('pending');
+    expect(reducer('optimistic', { type: 'FINALIZE' })).toBe('optimistic');
+  });
+
+  it('transitions verified → mismatch on late CHAIN_MISMATCH', () => {
+    const reducer = createVerificationReducer();
+    expect(reducer('verified', { type: 'CHAIN_MISMATCH' })).toBe('mismatch');
+  });
 });
