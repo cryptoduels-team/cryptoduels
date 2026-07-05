@@ -53,4 +53,25 @@ describe('createConnectionStatusConfig', () => {
     expect(config.connecting.label).toBe('Conectando...');
     expect(config.disconnected.label).toBe('Desconectado');
   });
+
+  it('provides ariaLabel for screen readers (WCAG 2.2)', () => {
+    const config = createConnectionStatusConfig();
+    for (const state of ['connecting', 'authenticating', 'connected', 'reconnecting', 'disconnected'] as const) {
+      expect(config[state].ariaLabel).toBeTypeOf('string');
+      expect(config[state].ariaLabel.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('ariaLabel describes connection state for assistive technology', () => {
+    const config = createConnectionStatusConfig();
+    expect(config.disconnected.ariaLabel).toContain('Desconectado');
+    expect(config.reconnecting.ariaLabel).toContain('Reconectando');
+  });
+
+  it('default config is frozen — immutable', () => {
+    const config = createConnectionStatusConfig();
+    expect(() => {
+      (config.connected as any).label = 'Hacked';
+    }).toThrow();
+  });
 });

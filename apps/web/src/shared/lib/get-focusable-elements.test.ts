@@ -105,4 +105,31 @@ describe('getFocusableElements', () => {
     expect(result[1].textContent).toBe('Second');
     expect(result[2].tagName).toBe('INPUT');
   });
+
+  it('excludes elements with inert attribute', () => {
+    container.innerHTML = '<button inert>Not focusable</button><button>Focusable</button>';
+    const result = getFocusableElements(container);
+    expect(result).toHaveLength(1);
+    expect(result[0].textContent).toBe('Focusable');
+  });
+
+  it('excludes elements with aria-disabled="true"', () => {
+    container.innerHTML = '<button aria-disabled="true">Not focusable</button><button>Focusable</button>';
+    const result = getFocusableElements(container);
+    expect(result).toHaveLength(1);
+    expect(result[0].textContent).toBe('Focusable');
+  });
+
+  it('finds audio elements with controls', () => {
+    container.innerHTML = '<audio controls></audio>';
+    const result = getFocusableElements(container);
+    expect(result).toHaveLength(1);
+    expect(result[0].tagName).toBe('AUDIO');
+  });
+
+  it('excludes audio elements without controls', () => {
+    container.innerHTML = '<audio></audio>';
+    const result = getFocusableElements(container);
+    expect(result).toEqual([]);
+  });
 });

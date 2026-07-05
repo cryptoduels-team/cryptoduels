@@ -42,4 +42,22 @@ describe('formatPlayerName', () => {
   it('returns short address as-is when no RNS name', () => {
     expect(formatPlayerName({ address: '0x1234' })).toBe('0x1234');
   });
+
+  it('falls back to address when rnsName is null', () => {
+    expect(
+      formatPlayerName({ rnsName: null, address: '0xbd4b5c2e8a1f3b4d5e6f7a8b9c0d1e2f3a4b5c0d' }),
+    ).toBe('0xbd4b...5c0d');
+  });
+
+  it('falls back to address when rnsName is empty string', () => {
+    expect(
+      formatPlayerName({ rnsName: '', address: '0xbd4b5c2e8a1f3b4d5e6f7a8b9c0d1e2f3a4b5c0d' }),
+    ).toBe('0xbd4b...5c0d');
+  });
+
+  it('validates RNS name format — must end with .ron', () => {
+    expect(
+      formatPlayerName({ rnsName: 'alice.eth', address: '0xbd4b5c2e8a1f3b4d5e6f7a8b9c0d1e2f3a4b5c0d' }),
+    ).toBe('0xbd4b...5c0d');
+  });
 });

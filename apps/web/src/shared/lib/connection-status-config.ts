@@ -1,4 +1,4 @@
-/** WebSocket connection state UI config — maps state to Spanish labels, color, pulse. */
+/** WebSocket connection state UI config — maps state to Spanish labels, color, pulse, ariaLabel. */
 
 export type ConnectionState =
   | 'connecting'
@@ -11,6 +11,7 @@ export interface ConnectionStatusConfig {
   label: string;
   color: string;
   pulse: boolean;
+  ariaLabel: string;
 }
 
 export type ConnectionStatusRecord = Record<
@@ -18,21 +19,25 @@ export type ConnectionStatusRecord = Record<
   ConnectionStatusConfig
 >;
 
-const DEFAULT_CONFIG: ConnectionStatusRecord = {
-  connecting: { label: 'Conectando...', color: 'text-yellow-400', pulse: true },
-  authenticating: { label: 'Autenticando...', color: 'text-yellow-400', pulse: true },
-  connected: { label: 'Conectado', color: 'text-green-400', pulse: false },
-  reconnecting: { label: 'Reconectando...', color: 'text-orange-400', pulse: true },
-  disconnected: { label: 'Desconectado', color: 'text-red-400', pulse: false },
-};
+const DEFAULT_CONFIG: ConnectionStatusRecord = Object.freeze({
+  connecting: Object.freeze({ label: 'Conectando...', color: 'text-yellow-400', pulse: true, ariaLabel: 'Conectando al servidor' }),
+  authenticating: Object.freeze({ label: 'Autenticando...', color: 'text-yellow-400', pulse: true, ariaLabel: 'Autenticando sesión' }),
+  connected: Object.freeze({ label: 'Conectado', color: 'text-green-400', pulse: false, ariaLabel: 'Conectado al servidor' }),
+  reconnecting: Object.freeze({ label: 'Reconectando...', color: 'text-orange-400', pulse: true, ariaLabel: 'Reconectando al servidor' }),
+  disconnected: Object.freeze({ label: 'Desconectado', color: 'text-red-400', pulse: false, ariaLabel: 'Desconectado del servidor' }),
+});
+
+export type ConnectionStatusOverrides = Partial<
+  Record<ConnectionState, Partial<ConnectionStatusConfig>>
+>;
 
 export function createConnectionStatusConfig(
-  overrides?: Partial<ConnectionStatusRecord>,
+  overrides?: ConnectionStatusOverrides,
 ): ConnectionStatusRecord {
   if (!overrides) return { ...DEFAULT_CONFIG };
   const result = { ...DEFAULT_CONFIG };
   for (const key of Object.keys(overrides) as ConnectionState[]) {
-    result[key] = { ...result[key], ...overrides[key] };
+    result[key] = Object.freeze({ ...result[key], ...overrides[key] });
   }
-  return result;
+  return Object.freeze(result);
 }
