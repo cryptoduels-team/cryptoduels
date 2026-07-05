@@ -15,7 +15,7 @@
  *   reads + the chain config exports needed by saigon-actions.ts.
  */
 
-import { type Address, createPublicClient, http } from 'viem';
+import { type Address, type PublicClient, createPublicClient, http } from 'viem';
 import { erc20Abi, vaultBalancesAbi } from './chain-abis';
 
 export const SAIGON_RPC_URL =
@@ -39,7 +39,7 @@ export const SAIGON_CHAIN_DEF = {
   rpcUrls: { default: { http: [SAIGON_RPC_URL] } },
 } as const;
 
-export const saigonPublicClient = createPublicClient({
+export const saigonPublicClient: PublicClient = createPublicClient({
   chain: SAIGON_CHAIN_DEF,
   transport: http(SAIGON_RPC_URL),
 });

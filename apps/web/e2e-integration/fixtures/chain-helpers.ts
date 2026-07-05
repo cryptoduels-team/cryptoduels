@@ -16,7 +16,7 @@
  *   this as the runtime verification of fund safety.
  */
 
-import { type Address, createPublicClient, formatUnits, http } from 'viem';
+import { type Address, type PublicClient, createPublicClient, formatUnits, http } from 'viem';
 import { erc20Abi, vaultBalancesAbi } from './chain-abis';
 
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
@@ -28,7 +28,7 @@ const hardhatLocal = {
   rpcUrls: { default: { http: [RPC_URL] } },
 } as const;
 
-export const publicClient = createPublicClient({
+export const publicClient: PublicClient = createPublicClient({
   chain: hardhatLocal,
   transport: http(RPC_URL),
 });
