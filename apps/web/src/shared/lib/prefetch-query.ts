@@ -1,4 +1,4 @@
-import { dehydrate, type QueryClient, type QueryOptions } from '@tanstack/react-query';
+import { dehydrate, type FetchQueryOptions, type QueryClient } from '@tanstack/react-query';
 
 /**
  * Prefetches multiple queries on the server and returns the dehydrated
@@ -29,7 +29,7 @@ import { dehydrate, type QueryClient, type QueryOptions } from '@tanstack/react-
  */
 export function createHydrationState(
   queryClient: QueryClient,
-  optionsList: ReadonlyArray<QueryOptions>,
+  optionsList: ReadonlyArray<FetchQueryOptions>,
 ) {
   for (const options of optionsList) {
     void queryClient.prefetchQuery(options);

@@ -1,7 +1,9 @@
 'use client';
 
 import type { QueryClient } from '@tanstack/react-query';
-import { readContractQueryKey, type ReadContractQueryKeyParameters } from 'wagmi/query';
+import { readContractQueryKey } from 'wagmi/query';
+
+type ReadContractQueryKeyParams = Parameters<typeof readContractQueryKey>[0];
 
 /**
  * Invalidates a specific Wagmi contract read query with precise cache scoping.
@@ -25,7 +27,7 @@ import { readContractQueryKey, type ReadContractQueryKeyParameters } from 'wagmi
  */
 export function invalidateContractRead(
   queryClient: QueryClient,
-  params: ReadContractQueryKeyParameters,
+  params: ReadContractQueryKeyParams,
   options?: { refetchType?: 'active' | 'inactive' | 'all' },
 ): Promise<void> {
   return queryClient.invalidateQueries({

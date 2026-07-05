@@ -20,7 +20,7 @@ export function createCancellableCache<TArgs extends unknown[], TResult>(
   fetcher: (signal: AbortSignal, ...args: TArgs) => Promise<TResult>,
 ): (...args: TArgs) => Promise<TResult> {
   return cache(async (...args: TArgs) => {
-    const signal = cacheSignal();
+    const signal = cacheSignal() ?? new AbortController().signal;
     return fetcher(signal, ...args);
   });
 }
