@@ -16,43 +16,26 @@ export function HeroReveal({ children }: HeroRevealProps) {
 
   useGSAP(
     () => {
-      const mm = gsap.matchMedia();
+      const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.0 } });
 
-      mm.add(
-        {
-          isDesktop: '(min-width: 768px)',
-          reduceMotion: '(prefers-reduced-motion: reduce)',
-        },
-        (context) => {
-          const reduceMotion = Boolean(context.conditions?.reduceMotion);
-          const tl = gsap.timeline({
-            defaults: { ease: 'expo.out', duration: reduceMotion ? 0 : 1.0 },
-          });
-
-          // Use autoAlpha (not opacity) — sets visibility:hidden at 0,
-          // preventing invisible elements from blocking pointer interactions.
-          tl.fromTo('.hero-eyebrow', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 })
-            .fromTo('.hero-headline', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.5')
-            .fromTo(
-              '.hero-subheadline',
-              { y: 24, autoAlpha: 0 },
-              { y: 0, autoAlpha: 1 },
-              '-=0.4',
-            )
-            .fromTo('.hero-ctas', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.3')
-            .fromTo('.hero-trust', { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.2')
-            .fromTo(
-              '.hero-visual',
-              { autoAlpha: 0, scale: 0.97 },
-              { autoAlpha: 1, scale: 1, duration: reduceMotion ? 0 : 1 },
-              '-=0.6',
-            );
-        },
-      );
-
-      return () => {
-        mm.revert();
-      };
+      // Use autoAlpha (not opacity) — sets visibility:hidden at 0,
+      // preventing invisible elements from blocking pointer interactions.
+      tl.fromTo('.hero-eyebrow', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 })
+        .fromTo('.hero-headline', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.5')
+        .fromTo(
+          '.hero-subheadline',
+          { y: 24, autoAlpha: 0 },
+          { y: 0, autoAlpha: 1 },
+          '-=0.4',
+        )
+        .fromTo('.hero-ctas', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.3')
+        .fromTo('.hero-trust', { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.2')
+        .fromTo(
+          '.hero-visual',
+          { autoAlpha: 0, scale: 0.97 },
+          { autoAlpha: 1, scale: 1, duration: 1 },
+          '-=0.6',
+        );
     },
     { scope: containerRef },
   );
