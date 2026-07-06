@@ -1,7 +1,7 @@
 # Pendiente Frontend — Verificación Skills Frontend vs Código
 
 > Generado: 2026-07-03. Verificación manual de patrones documentados en skills frontend.
-> Actualizado: 2026-07-04 — Batch 16 añadido, items 11-15 DONE, items 1/2/3/5/6/16-20 reciclados a NOT_IMPL para iteración continua.
+> Actualizado: 2026-07-06 — Batch 19 añadido, items 4,7,8,9,10 DONE, items 16-20 reciclados a NOT_IMPL para iteración continua.
 
 ## Resumen
 
@@ -10,23 +10,23 @@
 | 1 | tq-01 | tanstack-query | useMutationState for shared pending states | NOT_IMPL |
 | 2 | tq-02 | tanstack-query | useSuspenseQuery for Suspense-based loading | NOT_IMPL |
 | 3 | nbp-01 | next-best-practices | unstable_rethrow in Server Component try/catch | NOT_IMPL |
-| 4 | fw3-01 | frontend-web3 | readContractQueryKey for precise Wagmi invalidation | NOT_IMPL |
+| 4 | fw3-01 | frontend-web3 | readContractQueryKey for precise Wagmi invalidation | DONE |
 | 5 | nbp-02 | next-best-practices | after() for non-blocking post-response operations | NOT_IMPL |
 | 6 | vrbp-01 | vercel-react-best-practices | cacheSignal for RSC fetch cancellation | NOT_IMPL |
-| 7 | tq-03 | tanstack-query | QueryErrorResetBoundary for error recovery | NOT_IMPL |
-| 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | NOT_IMPL |
-| 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | NOT_IMPL |
-| 10 | tq-05 | tanstack-query | HydrationBoundary + prefetchQuery for server-side prefetch | NOT_IMPL |
+| 7 | tq-03 | tanstack-query | QueryErrorResetBoundary for error recovery | DONE |
+| 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | DONE |
+| 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | DONE |
+| 10 | tq-05 | tanstack-query | HydrationBoundary + prefetchQuery for server-side prefetch | DONE |
 | 11 | a11y-01 | accessibility | useFocusTrap for modal/dialog keyboard navigation | NOT_IMPL |
 | 12 | fmga-01 | framer-motion-game-animations | createTransitionVariants for reusable game animations | NOT_IMPL |
 | 13 | seo-01 | seo | createPageMetadata for Next.js 16 generateMetadata | NOT_IMPL |
 | 14 | vcp-01 | vercel-composition-patterns | createContextHook for typed context + hook pairs | NOT_IMPL |
 | 15 | cwv-01 | core-web-vitals | trackWebVital for CWV tracking with threshold ratings | NOT_IMPL |
-| 16 | wcr-01 | websocket-client-react | createConnectionStatusConfig — WS state → Spanish UI labels | DONE |
-| 17 | grv-01 | game-result-verification | createVerificationReducer — verification state machine | DONE |
-| 18 | rns-01 | rns-integration | formatPlayerName — RNS name + address truncation | DONE |
-| 19 | stn-01 | sileo-toast-notifications | createToastPromiseConfig — toast promise factory | DONE |
-| 20 | a11y-02 | accessibility | getFocusableElements — DOM helper for focusable elements | DONE |
+| 16 | wcr-01 | websocket-client-react | createConnectionStatusConfig — WS state → Spanish UI labels | NOT_IMPL |
+| 17 | grv-01 | game-result-verification | createVerificationReducer — verification state machine | NOT_IMPL |
+| 18 | rns-01 | rns-integration | formatPlayerName — RNS name + address truncation | NOT_IMPL |
+| 19 | stn-01 | sileo-toast-notifications | createToastPromiseConfig — toast promise factory | NOT_IMPL |
+| 20 | a11y-02 | accessibility | getFocusableElements — DOM helper for focusable elements | NOT_IMPL |
 
 ## Detalle
 
@@ -94,31 +94,31 @@
 - **Skill**: websocket-client-react §Connection State
 - **Pattern**: Factory que mapea estados de conexión WebSocket (connecting|authenticating|connected|reconnecting|disconnected) a labels español, color, pulse y ariaLabel. Config congelada (Object.freeze) para immutabilidad. Overrides parciales por estado.
 - **Uso en CryptoDuels**: Indicador de conexión en lobby — "Conectando...", "Reconectando...", "Conectado" con ariaLabel para lectores de pantalla.
-- **Estado**: DONE — `createConnectionStatusConfig` en `shared/lib/connection-status-config.ts`.
+- **Estado**: NOT_IMPL (reciclado) — `createConnectionStatusConfig` en `shared/lib/connection-status-config.ts`.
 
 ### grv-01: createVerificationReducer (Game Result Verification)
 - **Skill**: game-result-verification §Verification State Machine
 - **Pattern**: Reducer puro para state machine de verificación: pending → optimistic → verified → finalized | mismatch | timeout. Soporta FINALIZE (3+ confirmaciones) y late mismatch (verified → mismatch).
 - **Uso en CryptoDuels**: Verificar resultado de duelo contra blockchain — mostrar "You won X USDC" solo tras DuelResolved event confirmado.
-- **Estado**: DONE — `createVerificationReducer` en `shared/lib/verification-reducer.ts`.
+- **Estado**: NOT_IMPL (reciclado) — `createVerificationReducer` en `shared/lib/verification-reducer.ts`.
 
 ### rns-01: formatPlayerName (RNS Integration)
 - **Skill**: rns-integration §Display Pattern
 - **Pattern**: Función que formatea nombre de jugador: muestra RNS name (.ron) si válido, sino trunca address (0xabc...123). Valida formato RNS (debe terminar en .ron, mínimo 5 chars).
 - **Uso en CryptoDuels**: Lobby y duel screen — "alice.ron" vs "0xdef...123" sin bloquear render.
-- **Estado**: DONE — `formatPlayerName` + `truncateAddress` en `shared/lib/format-player-name.ts`.
+- **Estado**: NOT_IMPL (reciclado) — `formatPlayerName` + `truncateAddress` en `shared/lib/format-player-name.ts`.
 
 ### stn-01: createToastPromiseConfig (Sileo Toast Notifications)
 - **Skill**: sileo-toast-notifications §Promise-Based Toasts
 - **Pattern**: Factory que crea config para `sileo.promise()` con labels español por operación (deposit, withdraw, approve, duel-entry, matchmaking). Merge de overrides parciales (title + description).
 - **Uso en CryptoDuels**: Toasts de depósito/retiro/aprobación/duelo/matchmaking — "Depósito en proceso" → "Depósito confirmado" / "Depósito fallido".
-- **Estado**: DONE — `createToastPromiseConfig` en `shared/lib/toast-promise-config.ts`.
+- **Estado**: NOT_IMPL (reciclado) — `createToastPromiseConfig` en `shared/lib/toast-promise-config.ts`.
 
 ### a11y-02: getFocusableElements (Accessibility)
 - **Skill**: accessibility §Operable — Focus management
 - **Pattern**: DOM helper que retorna elementos focuseables dentro de un contenedor. Excluye disabled, inert, aria-disabled="true", tabindex="-1", hidden inputs. Incluye audio[controls], video[controls], contenteditable.
 - **Uso en CryptoDuels**: DepositDialog, WithdrawDialog — trap de foco para navegación con teclado (WCAG 2.2).
-- **Estado**: DONE — `getFocusableElements` + `FOCUSABLE_SELECTOR` en `shared/lib/get-focusable-elements.ts`.
+- **Estado**: NOT_IMPL (reciclado) — `getFocusableElements` + `FOCUSABLE_SELECTOR` en `shared/lib/get-focusable-elements.ts`.
 
 ---
 
@@ -159,7 +159,14 @@
 - [DONE] stn-01: createToastPromiseConfig + matchmaking operation (toast promise factory)
 - [DONE] a11y-02: getFocusableElements + inert + aria-disabled + audio/video controls (DOM helper)
 
+### Batch 19 (2026-07-06) — 5 items (items 4, 7, 8, 9, 10) — improved data-fetching patterns
+- [DONE] fw3-01: createContractRefetch + createBatchInvalidator (Wagmi refetch + batch invalidation)
+- [DONE] tq-03: createErrorFallback factory (custom error UI + onError + retryLabel)
+- [DONE] vrbp-02: createResolvablePromise + usePromiseOrThrow (React 19 use() + null-safe)
+- [DONE] tq-04: hasMorePages + getTotalCount + maxPages + getPreviousPageParam (InfiniteQuery)
+- [DONE] tq-05: Race condition fix (await Promise.all) + createHydrationBoundary + shouldDehydrateQuery
+
 ### Pendiente
-- Items 1-15: NOT_IMPL (15 items reciclados para iteración continua)
-- Items 16-20: DONE (batch 18)
+- Items 1-3, 5-6, 11-20: NOT_IMPL (15 items reciclados para iteración continua)
+- Items 4, 7, 8, 9, 10: DONE (batch 19)
 - Próximo batch: implementar 5 de los 15 NOT_IMPL restantes

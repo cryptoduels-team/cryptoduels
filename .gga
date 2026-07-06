@@ -4,7 +4,7 @@
 # AI Provider (required)
 # Options: claude, gemini, codex, opencode, ollama:<model>, lmstudio[:model], github:<model>
 # Examples:
-#   PROVIDER="opencode:nan/deepseek-v4-flash"
+#   PROVIDER="opencode:nan/qwen3.6"
 #   PROVIDER="gemini"
 #   PROVIDER="codex"
 #   PROVIDER="opencode"
@@ -15,7 +15,7 @@
 #   PROVIDER="lmstudio:qwen2.5-coder-7b-instruct"
 #   PROVIDER="github:gpt-4o"
 #   PROVIDER="github:deepseek-r1"
-PROVIDER="opencode:nan/deepseek-v4-flash"
+PROVIDER="opencode:nan/qwen3.6"
 
 # File patterns to include in review (comma-separated)
 # Default: * (all files)
