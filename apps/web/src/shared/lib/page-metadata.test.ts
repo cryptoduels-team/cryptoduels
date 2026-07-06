@@ -20,7 +20,7 @@ describe("createPageMetadata", () => {
     );
   });
 
-  it("adds Open Graph tags with absolute URL", () => {
+  it("adds Open Graph tags with absolute URL and es_ES locale", () => {
     const metadata = createPageMetadata({
       title: "Historial",
       description: "Tu historial de duelos",
@@ -31,7 +31,18 @@ describe("createPageMetadata", () => {
       description: "Tu historial de duelos",
       url: `${BASE_URL}/history`,
       type: "website",
+      locale: "es_ES",
+      siteName: "CryptoDuels",
     });
+  });
+
+  it("includes default OG image", () => {
+    const metadata = createPageMetadata({
+      title: "Lobby",
+      description: "Encuentra tu oponente",
+      path: "/lobby",
+    });
+    expect(metadata.openGraph?.images).toEqual([{ url: "/og-default.jpg" }]);
   });
 
   it("adds Twitter card tags", () => {
@@ -58,17 +69,64 @@ describe("createPageMetadata", () => {
     });
   });
 
+  it("includes robots config with index and follow enabled", () => {
+    const metadata = createPageMetadata({
+      title: "Games",
+      description: "Juegos disponibles",
+      path: "/games",
+    });
+    expect(metadata.robots).toMatchObject({
+      index: true,
+      follow: true,
+    });
+  });
+
+  it("includes metadataBase set to the site URL", () => {
+    const metadata = createPageMetadata({
+      title: "Games",
+      description: "Juegos disponibles",
+      path: "/games",
+    });
+    expect(metadata.metadataBase).toBeInstanceOf(URL);
+    expect(metadata.metadataBase?.toString()).toBe(`${BASE_URL}/`);
+  });
+
   it("merges custom overrides over defaults", () => {
     const metadata = createPageMetadata({
       title: "Custom",
       description: "Custom desc",
       path: "/custom",
       overrides: {
-        noIndex: true,
+        robots: { index: false, follow: false },
         openGraph: { images: ["/custom-og.png"] },
       },
     });
-    expect(metadata.noIndex).toBe(true);
+    expect(metadata.robots).toMatchObject({ index: false, follow: false });
     expect(metadata.openGraph?.images).toEqual(["/custom-og.png"]);
+  });
+
+  it("allows overriding OG locale", () => {
+    const metadata = createPageMetadata({
+      title: "English",
+      description: "English page",
+      path: "/en",
+      overrides: {
+        openGraph: { locale: "en_US" },
+      },
+    });
+    expect(metadata.openGraph?.locale).toBe("en_US");
+  });
+
+  it("uses metadataBase from overrides when provided", () => {
+    const customBase = new URL("https://custom.domain");
+    const metadata = createPageMetadata({
+      title: "Custom",
+      description: "Custom domain",
+      path: "/page",
+      overrides: {
+        metadataBase: customBase,
+      },
+    });
+    expect(metadata.metadataBase).toBe(customBase);
   });
 });

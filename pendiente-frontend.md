@@ -1,7 +1,7 @@
 # Pendiente Frontend — Verificación Skills Frontend vs Código
 
 > Generado: 2026-07-03. Verificación manual de patrones documentados en skills frontend.
-> Actualizado: 2026-07-06 — Batch 19 añadido, items 4,7,8,9,10 DONE, items 16-20 reciclados a NOT_IMPL para iteración continua.
+> Actualizado: 2026-07-06 — Batch 20 añadido, items 11-15 DONE (mejoras), items 1-3,5-6,16-20 reciclados a NOT_IMPL para iteración continua.
 
 ## Resumen
 
@@ -17,11 +17,11 @@
 | 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | DONE |
 | 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | DONE |
 | 10 | tq-05 | tanstack-query | HydrationBoundary + prefetchQuery for server-side prefetch | DONE |
-| 11 | a11y-01 | accessibility | useFocusTrap for modal/dialog keyboard navigation | NOT_IMPL |
-| 12 | fmga-01 | framer-motion-game-animations | createTransitionVariants for reusable game animations | NOT_IMPL |
-| 13 | seo-01 | seo | createPageMetadata for Next.js 16 generateMetadata | NOT_IMPL |
-| 14 | vcp-01 | vercel-composition-patterns | createContextHook for typed context + hook pairs | NOT_IMPL |
-| 15 | cwv-01 | core-web-vitals | trackWebVital for CWV tracking with threshold ratings | NOT_IMPL |
+| 11 | a11y-01 | accessibility | useFocusTrap for modal/dialog keyboard navigation | DONE |
+| 12 | fmga-01 | framer-motion-game-animations | createTransitionVariants for reusable game animations | DONE |
+| 13 | seo-01 | seo | createPageMetadata for Next.js 16 generateMetadata | DONE |
+| 14 | vcp-01 | vercel-composition-patterns | createContextHook for typed context + hook pairs | DONE |
+| 15 | cwv-01 | core-web-vitals | trackWebVital for CWV tracking with threshold ratings | DONE |
 | 16 | wcr-01 | websocket-client-react | createConnectionStatusConfig — WS state → Spanish UI labels | NOT_IMPL |
 | 17 | grv-01 | game-result-verification | createVerificationReducer — verification state machine | NOT_IMPL |
 | 18 | rns-01 | rns-integration | formatPlayerName — RNS name + address truncation | NOT_IMPL |
@@ -159,14 +159,14 @@
 - [DONE] stn-01: createToastPromiseConfig + matchmaking operation (toast promise factory)
 - [DONE] a11y-02: getFocusableElements + inert + aria-disabled + audio/video controls (DOM helper)
 
-### Batch 19 (2026-07-06) — 5 items (items 4, 7, 8, 9, 10) — improved data-fetching patterns
-- [DONE] fw3-01: createContractRefetch + createBatchInvalidator (Wagmi refetch + batch invalidation)
-- [DONE] tq-03: createErrorFallback factory (custom error UI + onError + retryLabel)
-- [DONE] vrbp-02: createResolvablePromise + usePromiseOrThrow (React 19 use() + null-safe)
-- [DONE] tq-04: hasMorePages + getTotalCount + maxPages + getPreviousPageParam (InfiniteQuery)
-- [DONE] tq-05: Race condition fix (await Promise.all) + createHydrationBoundary + shouldDehydrateQuery
+### Batch 20 (2026-07-06) — 5 items (items 11-15) — improved utilities (focus trap, variants, metadata, context hook, CWV)
+- [DONE] a11y-01: useFocusTrap + initialFocus option + import shared getFocusableElements (eliminates code duplication with a11y-02)
+- [DONE] fmga-01: createTransitionVariants + deep merge overrides.transition + frozen PRESETS (allows custom transition in overrides)
+- [DONE] seo-01: createPageMetadata + locale es_ES + robots config + OG image defaults + metadataBase (env-based URL with fallback)
+- [DONE] vcp-01: createContextHook + displayName on context + cleaner type inference (DevTools naming)
+- [DONE] cwv-01: trackWebVital + frozen thresholds + custom thresholds override parameter (flexible rating for custom metrics)
 
 ### Pendiente
-- Items 1-3, 5-6, 11-20: NOT_IMPL (15 items reciclados para iteración continua)
-- Items 4, 7, 8, 9, 10: DONE (batch 19)
-- Próximo batch: implementar 5 de los 15 NOT_IMPL restantes
+- Items 1-3, 5-6, 16-20: NOT_IMPL (10 items reciclados para iteración continua)
+- Items 11-15: DONE (batch 20)
+- Próximo batch: implementar 5 de los 10 NOT_IMPL restantes

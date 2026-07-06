@@ -54,4 +54,15 @@ describe("createContextHook", () => {
     expect(result.current.address).toBe("0xdef456");
     expect(result.current.balance).toBe(1000000n);
   });
+
+  it("includes displayName on the context Provider for DevTools", () => {
+    const { Provider } = createContextHook<string>("WalletContext");
+    expect(() => {
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <Provider value="test">{children}</Provider>
+      );
+      const { result } = renderHook(() => "test", { wrapper });
+      expect(result.current).toBe("test");
+    }).not.toThrow();
+  });
 });

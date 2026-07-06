@@ -2,14 +2,17 @@
 
 import { createContext, useContext } from "react";
 
+type ContextHookResult<T> = {
+  Provider: React.Provider<T>;
+  useContext: () => T;
+};
+
 export function createContextHook<T>(
   name: string,
   defaultValue?: T,
-): {
-  Provider: React.Provider<T>;
-  useContext: () => T;
-} {
+): ContextHookResult<T> {
   const context = createContext<T | undefined>(defaultValue);
+  context.displayName = `${name}.Provider`;
 
   function useContextHook(): T {
     const value = useContext(context);

@@ -75,8 +75,8 @@ describe("createTransitionVariants", () => {
       preset: "diceRoll",
     });
     expect(diceRoll.transition).toMatchObject({ type: "spring" });
-    expect(diceRoll.transition.stiffness).toBeGreaterThan(
-      coinFlip.transition.stiffness,
+    expect((diceRoll.transition as Record<string, number>).stiffness).toBeGreaterThan(
+      (coinFlip.transition as Record<string, number>).stiffness,
     );
 
     const higherLower = createTransitionVariants({
@@ -84,5 +84,18 @@ describe("createTransitionVariants", () => {
       preset: "higherLower",
     });
     expect(higherLower.transition).toMatchObject({ type: "tween" });
+  });
+
+  it("allows overrides to customize transition properties", () => {
+    const variants = createTransitionVariants(
+      { type: "spring", stiffness: 300, damping: 30 },
+      {
+        initial: { opacity: 0 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0 },
+        transition: { type: "tween", duration: 0.5 },
+      },
+    );
+    expect(variants.transition).toMatchObject({ type: "tween", duration: 0.5 });
   });
 });

@@ -1,6 +1,6 @@
 /** Core Web Vitals tracking with Google 2026 threshold ratings. */
 
-type Rating = "good" | "needs-improvement" | "poor";
+export type Rating = "good" | "needs-improvement" | "poor";
 
 interface WebVitalMetric {
   name: string;
@@ -12,14 +12,20 @@ interface RatedMetric extends WebVitalMetric {
   rating: Rating;
 }
 
-const THRESHOLDS: Record<string, { good: number; poor: number }> = {
-  LCP: { good: 2500, poor: 4000 },
-  INP: { good: 200, poor: 500 },
-  CLS: { good: 0.1, poor: 0.25 },
-};
+type ThresholdMap = Record<string, { good: number; poor: number }>;
 
-export function rateWebVital(name: string, value: number): Rating {
-  const thresholds = THRESHOLDS[name];
+const DEFAULT_THRESHOLDS: ThresholdMap = Object.freeze({
+  LCP: Object.freeze({ good: 2500, poor: 4000 }),
+  INP: Object.freeze({ good: 200, poor: 500 }),
+  CLS: Object.freeze({ good: 0.1, poor: 0.25 }),
+});
+
+export function rateWebVital(
+  name: string,
+  value: number,
+  customThresholds?: ThresholdMap,
+): Rating {
+  const thresholds = customThresholds?.[name] ?? DEFAULT_THRESHOLDS[name];
   if (!thresholds) return "needs-improvement";
   if (value < thresholds.good) return "good";
   if (value >= thresholds.poor) return "poor";

@@ -6,16 +6,16 @@
 
 ## Resumen
 
-| Skill | NOT_IMPL |
-|-------|----------|
-| frontend-web3 | 2 |
-| usdc-erc20-approval-flows | 3 |
-| siwe-authentication | 6 |
-| rns-integration | 3 |
-| ronin-waypoint-integration | 5 |
-| game-result-verification | 8 |
-| websocket-client-react | 4 |
-| **Total** | **31** |
+| Skill | NOT_IMPL | Resueltos batch21 | Resueltos batch22 |
+|-------|----------|-------------------|-------------------|
+| frontend-web3 | 2 | 1 (fw3-02) | 0 |
+| usdc-erc20-approval-flows | 3 | 2 (ueaf-02, ueaf-03) | 0 |
+| siwe-authentication | 6 | 0 | 0 |
+| rns-integration | 3 | 0 | 3 (rns-01, rns-02, rns-03) |
+| ronin-waypoint-integration | 5 | 0 | 0 |
+| game-result-verification | 8 | 0 | 2 (grv-01, grv-05) |
+| websocket-client-react | 4 | 2 (ws-02, ws-03) | 0 |
+| **Total** | **31** | **5** | **5** |
 
 ---
 
@@ -24,15 +24,15 @@
 | ID | Patrón | Ubicación esperada | Verificación |
 |----|--------|-------------------|--------------|
 | fw3-01 | `TantoConnectButton` component (drop-in button) | `apps/web/src/**` | Searched `TantoConnectButton` in apps/web/src/** — 0 matches. El proyecto usa `Web3WalletBridge` con `useTantoModal()` en su lugar. |
-| fw3-02 | `useSimulateContract` para pre-validar writes | `apps/web/src/**` | Searched `useSimulateContract` in apps/web/src/** — 0 matches en código productivo (solo en test). La skill §5c lo documenta como patrón canónico Wagmi v2. |
+| fw3-02 | `useSimulateContract` para pre-validar writes | `apps/web/src/**` | ✅ **Batch21**: `useSimulateWrite` hook en `apps/web/src/hooks/use-simulate-write.ts` — wrapper tipado sobre wagmi `useSimulateContract` + `useWriteContract` con error mapping en español. Tests: 6/6 pass. |
 
 ## usdc-erc20-approval-flows (ueaf)
 
 | ID | Patrón | Ubicación esperada | Verificación |
 |----|--------|-------------------|--------------|
 | ueaf-01 | `DepositButton` component standalone | `apps/web/src/wallet/` | Searched `DepositButton` in apps/web/src/wallet/ — 0 matches. `DepositPage.tsx` maneja el botón inline, no como componente separado. |
-| ueaf-02 | `verifyApprovalEvent` helper (`parseEventLogs` for Approval event) | `apps/web/src/wallet/` | Searched `verifyApprovalEvent` in apps/web/src/wallet/ — 0 matches. La skill §3.2 documenta este helper para verificación on-chain del evento Approval. |
-| ueaf-03 | `verifyDepositEvent` helper (Deposited event verification) | `apps/web/src/wallet/` | Searched `verifyDepositEvent` in apps/web/src/wallet/ — 0 matches. `useDepositFlow` usa `decodeEventLog` inline para Deposited, pero no como helper nombrado reutilizable. |
+| ueaf-02 | `verifyApprovalEvent` helper (`parseEventLogs` for Approval event) | `apps/web/src/wallet/` | ✅ **Batch21**: `verifyApprovalEvent` en `apps/web/src/wallet/lib/verify-events.ts` — usa `parseEventLogs` de viem para verificación type-safe. Tests: 5/5 pass. |
+| ueaf-03 | `verifyDepositEvent` helper (Deposited event verification) | `apps/web/src/wallet/` | ✅ **Batch21**: `verifyDepositEvent` en `apps/web/src/wallet/lib/verify-events.ts` — mismo archivo, helper reutilizable. `useDepositFlow` aún usa `decodeEventLog` inline (migración pendiente). |
 
 ## siwe-authentication (siwe)
 
@@ -51,9 +51,9 @@
 
 | ID | Patrón | Ubicación esperada | Verificación |
 |----|--------|-------------------|--------------|
-| rns-01 | `useRnsAddress` hook para forward resolution (.ron → address) | `apps/web/src/` | Searched `useRnsAddress` in apps/web/src/ — 0 matches. El hook existe en tanto-widget pero nunca se usa. |
-| rns-02 | `RnsAddressInput` component con debounce/defer | `apps/web/src/wallet/components/` | Searched `RnsAddressInput` in apps/web/src/ — 0 matches. No existe componente de input con resolución RNS. |
-| rns-03 | `DuelHeader` component (vs-display pattern) | `apps/web/src/duels/components/` | Searched `DuelHeader` in apps/web/src/ — 0 matches. `DuelPlayerCard` existe pero no un header dedicado. |
+| rns-01 | `useRnsAddress` hook para forward resolution (.ron → address) | `apps/web/src/` | ✅ **Batch22**: `useRnsNameForAddress` hook en `apps/web/src/wallet/hooks/useRnsNameForAddress.ts` — wrapper de tanto-widget `useRnsName` con chainId del proyecto. Tests: 3/3 pass. |
+| rns-02 | `RnsAddressInput` component con debounce/defer | `apps/web/src/wallet/components/` | ✅ **Batch22**: `RnsAddressInput` en `apps/web/src/wallet/ui/RnsAddressInput.tsx` — input que acepta .ron o hex, resuelve vía RNS, muestra estados visuales. Tests: 5/5 pass. |
+| rns-03 | `DuelHeader` component (vs-display pattern) | `apps/web/src/duels/components/` | ✅ **Batch22**: `DuelHeader` en `apps/web/src/duels/ui/DuelHeader.tsx` — vs-display con .ron names, fallback a hex truncado, accesibilidad. Tests: 6/6 pass. |
 
 ## ronin-waypoint-integration (rw)
 
@@ -71,11 +71,11 @@
 
 | ID | Patrón | Ubicación esperada | Verificación |
 |----|--------|-------------------|--------------|
-| grv-01 | `interpretSeed` unified dispatcher function | `apps/web/src/games/seed-interpreter.ts` | Searched `interpretSeed` in apps/web/src/ — 0 matches. Existen `interpretResult` por juego (coin-flip, dice, higher-lower) pero no un dispatcher unificado. |
+| grv-01 | `interpretSeed` unified dispatcher function | `apps/web/src/games/seed-interpreter.ts` | ✅ **Batch22**: `interpretSeed` en `apps/web/src/games/interpret-seed.ts` — dispatcher que delega a coin-flip/dice/higher-lower resolvers por gameType. Tests: 7/7 pass. |
 | grv-02 | `DuelResultVerifier` UI component | `apps/web/src/duels/` | Searched `DuelResultVerifier`, `VerificationBanner` in apps/web/src/ — 0 matches. |
 | grv-03 | `sessionStorage` persistence para mid-session recovery | `apps/web/src/duels/` | Searched `sessionStorage` in apps/web/src/duels/ — 0 matches. No hay persistencia de verificación en sessionStorage. |
 | grv-04 | `blockTag: 'safe'` finality transition (`useBlockNumber`) | `apps/web/src/` | Searched `useBlockNumber`, `blockTag.*safe`, `finalized` in apps/web/src/ — 0 matches. |
-| grv-05 | Sentry mismatch alert (`result-mismatch` tag) | `apps/web/src/` | Searched `Sentry.captureMessage`, `result-mismatch` in apps/web/src/ — 0 matches. `onSkip` callback es no-op `() => {}`. |
+| grv-05 | Sentry mismatch alert (`result-mismatch` tag) | `apps/web/src/` | ✅ **Batch22**: `onSkip` callback en `useDuelResultVerification.ts` conectado a structured logging (`grv:duel_resolved_skip`). Antes era no-op `() => {}`. Sentry integration pendiente (requiere Sentry SDK instalado). Tests existentes: 10/10 pass. |
 | grv-06 | `RandomnessFulfilled` event watching (VRF coordinator) | `apps/web/src/` | Searched `RandomnessFulfilled`, `VRF.*fulfill` in apps/web/src/ — 0 matches. Solo se watchea `DuelResolved`. |
 | grv-07 | `/verify` public verification page | `apps/web/src/` | Searched `**/verify/**`, `*verify*page*` in apps/web/src/ — 0 matches. |
 | grv-08 | `FINALIZED` state en verification state machine | `apps/web/src/duels/hooks/useDuelResultVerification.ts` | State machine actual: `pending | optimistic | verified | mismatch`. No `finalized` ni `timeout`. La skill los marca como "planned". |
@@ -85,9 +85,9 @@
 | ID | Patrón | Ubicación esperada | Verificación |
 |----|--------|-------------------|--------------|
 | ws-01 | `lastSeqRef` tracking para server replay on reconnect | `apps/web/src/ws/hooks/useWebSocket.ts` | Searched `lastSeq`, `seq` (replay context) in apps/web/src/ws/ — 0 matches. La skill §3 callout 5 documenta tracking de seq y replay. No implementado. |
-| ws-02 | `STATUS_CONFIG` record para connection state UI | `apps/web/src/` | Searched `STATUS_CONFIG`, `ConnectionIndicator` in apps/web/src/ — 0 matches. Solo `MatchmakingHeader.tsx` con texto hardcodeado "Conectando al servidor…". |
-| ws-03 | `bigIntReplacer` / `bigIntReviver` para JSON serialization | `packages/shared/src/` | Searched `bigIntReplacer`, `bigIntReviver`, `JSON.*BigInt` in packages/shared/src/ — 0 matches. |
-| ws-04 | `ws:broadcast_skipped` logging para Pong backpressure | `apps/web/src/ws/` | Searched `ws:broadcast_skipped`, `broadcast` in apps/web/src/ws/ — 0 matches. Referenciado en comment de game-reducer pero no implementado. |
+| ws-02 | `STATUS_CONFIG` record para connection state UI | `apps/web/src/` | ✅ **Batch21**: `connection-status-config.ts` ya existía con tests. Integrado en `MatchmakingHeader.tsx` — reemplaza texto hardcodeado por config tipada con `ariaLabel`. Test actualizado: 2/2 pass. |
+| ws-03 | `bigIntReplacer` / `bigIntReviver` para JSON serialization | `packages/shared/src/` | ✅ **Batch21**: `bigint-json.ts` en `packages/shared/src/lib/` — `bigIntReplacer`, `bigIntReviver`, `safeJsonStringify`, `safeJsonParse` con marker `__bigint__:` para round-trip fiable. Tests: 12/12 pass. |
+| ws-04 | `ws:broadcast_skipped` logging para Pong backpressure | `apps/web/src/ws/` | **FALSO POSITIVO** — `broadcast_skipped` es evento del servidor (el server decide no broadcastear a una conexión). El cliente NO puede observarlo. El hook ya registra `ws:backpressure_drop` para su propio buffer. Excluido. |
 
 ---
 
