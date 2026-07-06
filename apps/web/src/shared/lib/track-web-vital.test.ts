@@ -45,6 +45,20 @@ describe("rateWebVital", () => {
     expect(rateWebVital("FCP", 1800)).toBe("needs-improvement");
     expect(rateWebVital("TTFB", 500)).toBe("needs-improvement");
   });
+
+  it("accepts custom thresholds override", () => {
+    const custom = rateWebVital("FCP", 500, { FCP: { good: 1000, poor: 3000 } });
+    expect(custom).toBe("good");
+    const needsWork = rateWebVital("FCP", 2000, { FCP: { good: 1000, poor: 3000 } });
+    expect(needsWork).toBe("needs-improvement");
+    const poor = rateWebVital("FCP", 3500, { FCP: { good: 1000, poor: 3000 } });
+    expect(poor).toBe("poor");
+  });
+
+  it("uses default thresholds when custom thresholds don't include the metric", () => {
+    const result = rateWebVital("LCP", 3500, { FCP: { good: 1000, poor: 3000 } });
+    expect(result).toBe("needs-improvement");
+  });
 });
 
 describe("trackWebVital", () => {

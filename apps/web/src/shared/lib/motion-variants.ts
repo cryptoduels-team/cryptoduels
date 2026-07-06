@@ -2,7 +2,7 @@
 
 import type { Easing, Transition, Variants } from "motion/react";
 
-type Preset = "coinFlip" | "diceRoll" | "higherLower";
+export type Preset = "coinFlip" | "diceRoll" | "higherLower";
 
 interface VariantConfig {
   type: "spring" | "tween";
@@ -13,16 +13,18 @@ interface VariantConfig {
   preset?: Preset;
 }
 
-const PRESETS: Record<Preset, Partial<Transition>> = {
-  coinFlip: { stiffness: 200, damping: 20 },
-  diceRoll: { stiffness: 400, damping: 15 },
-  higherLower: { duration: 0.3, ease: "easeOut" },
-};
+const PRESETS: Record<Preset, Partial<Transition>> = Object.freeze({
+  coinFlip: Object.freeze({ stiffness: 200, damping: 20 }),
+  diceRoll: Object.freeze({ stiffness: 400, damping: 15 }),
+  higherLower: Object.freeze({ duration: 0.3, ease: "easeOut" as Easing }),
+});
+
+type VariantsWithTransition = Variants & { transition: Transition };
 
 export function createTransitionVariants(
   config: VariantConfig,
   overrides: Variants = {},
-) {
+): VariantsWithTransition {
   const presetConfig = config.preset ? PRESETS[config.preset] : {};
 
   const transition: Transition = {
@@ -40,8 +42,19 @@ export function createTransitionVariants(
         }),
   };
 
+  // Overrides can customize transition too — merge, don't overwrite
+  const mergedTransition = overrides.transition
+    ? { ...transition, ...overrides.transition }
+    : transition;
+
+  // Exclude transition from the overrides spread to avoid double inclusion
+  const { transition: _omit, ...restOverrides } = overrides as Record<
+    string,
+    unknown
+  >;
+
   return {
-    ...overrides,
-    transition,
-  };
+    ...restOverrides,
+    transition: mergedTransition,
+  } as VariantsWithTransition;
 }

@@ -45,7 +45,7 @@ describe("useFocusTrap", () => {
     expect(typeof result.current).toBe("function");
   });
 
-  it("focuses the first focusable element on mount", () => {
+  it("focuses the first focusable element on mount by default", () => {
     const { result } = renderHook(() => useFocusTrap());
     act(() => {
       result.current(container);
@@ -113,5 +113,42 @@ describe("useFocusTrap", () => {
     }).not.toThrow();
 
     emptyContainer.remove();
+  });
+
+  it("focuses initialFocus element when specified", () => {
+    const { result } = renderHook(() =>
+      useFocusTrap({ initialFocus: "#last" }),
+    );
+    act(() => {
+      result.current(container);
+    });
+    const last = container.querySelector("#last") as HTMLElement;
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("falls back to first focusable when initialFocus selector matches nothing", () => {
+    const { result } = renderHook(() =>
+      useFocusTrap({ initialFocus: "#nonexistent" }),
+    );
+    act(() => {
+      result.current(container);
+    });
+    const first = container.querySelector("#first") as HTMLElement;
+    expect(document.activeElement).toBe(first);
+  });
+
+  it("excludes inert and aria-disabled elements from focus trap", () => {
+    container.innerHTML = `
+      <button id="enabled">Enabled</button>
+      <button id="disabled" disabled>Disabled</button>
+      <button id="aria-disabled" aria-disabled="true">ARIA Disabled</button>
+      <div inert><button id="inert">Inert Child</button></div>
+    `;
+    const { result } = renderHook(() => useFocusTrap());
+    act(() => {
+      result.current(container);
+    });
+    const enabled = container.querySelector("#enabled") as HTMLElement;
+    expect(document.activeElement).toBe(enabled);
   });
 });

@@ -1,26 +1,20 @@
 /** Focus trap hook for keyboard accessibility (WCAG 2.2). */
 
 import { useCallback, useEffect, useRef } from "react";
+import { getFocusableElements } from "@/shared/lib/get-focusable-elements";
 
-const FOCUSABLE_SELECTOR = [
-  "a[href]:not([disabled])",
-  "button:not([disabled])",
-  'input:not([disabled]):not([type="hidden"])',
-  "textarea:not([disabled])",
-  "select:not([disabled])",
-  '[tabindex]:not([tabindex="-1"])',
-  '[contenteditable="true"]',
-].join(", ");
-
-function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(
-    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-  );
+interface UseFocusTrapOptions {
+  /** CSS selector for the element to focus on mount. Defaults to first focusable. */
+  initialFocus?: string;
 }
 
-export function useFocusTrap(): (node: HTMLElement | null) => void {
+export function useFocusTrap(
+  options: UseFocusTrapOptions = {},
+): (node: HTMLElement | null) => void {
   const containerRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   const handleKeyDown = useCallback((event: KeyboardEvent) => {
     if (event.key !== "Tab") return;
@@ -69,6 +63,14 @@ export function useFocusTrap(): (node: HTMLElement | null) => void {
 
       const focusable = getFocusableElements(node);
       if (focusable.length > 0) {
+        const { initialFocus } = optionsRef.current;
+        if (initialFocus) {
+          const target = node.querySelector<HTMLElement>(initialFocus);
+          if (target) {
+            target.focus();
+            return;
+          }
+        }
         focusable[0].focus();
       }
 
