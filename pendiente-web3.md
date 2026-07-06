@@ -6,16 +6,16 @@
 
 ## Resumen
 
-| Skill | NOT_IMPL | Resueltos batch21 | Resueltos batch22 |
-|-------|----------|-------------------|-------------------|
-| frontend-web3 | 2 | 1 (fw3-02) | 0 |
-| usdc-erc20-approval-flows | 3 | 2 (ueaf-02, ueaf-03) | 0 |
-| siwe-authentication | 6 | 0 | 0 |
-| rns-integration | 3 | 0 | 3 (rns-01, rns-02, rns-03) |
-| ronin-waypoint-integration | 5 | 0 | 0 |
-| game-result-verification | 8 | 0 | 2 (grv-01, grv-05) |
-| websocket-client-react | 4 | 2 (ws-02, ws-03) | 0 |
-| **Total** | **31** | **5** | **5** |
+| Skill | NOT_IMPL | Resueltos batch21 | Resueltos batch22 | Resueltos batch23 |
+|-------|----------|-------------------|-------------------|-------------------|
+| frontend-web3 | 2 | 1 (fw3-02) | 0 | 0 |
+| usdc-erc20-approval-flows | 3 | 2 (ueaf-02, ueaf-03) | 0 | 0 |
+| siwe-authentication | 6 | 0 | 0 | 0 |
+| rns-integration | 3 | 0 | 3 (rns-01, rns-02, rns-03) | 0 |
+| ronin-waypoint-integration | 5 | 0 | 0 | 0 |
+| game-result-verification | 8 | 0 | 2 (grv-01, grv-05) | 5 (grv-02, grv-03, grv-04, grv-07, grv-08) |
+| websocket-client-react | 4 | 2 (ws-02, ws-03) | 0 | 0 |
+| **Total** | **31** | **5** | **5** | **5** |
 
 ---
 
@@ -67,18 +67,18 @@
 
 ## game-result-verification (grv)
 
-> La skill documenta features planificadas (FINALIZED, TIMEOUT, /verify page, Sentry) como extensiones. El hook core `useDuelResultVerification` existe con states `pending | optimistic | verified | mismatch`.
+> La skill documenta features planificadas (FINALIZED, TIMEOUT, /verify page, Sentry) como extensiones. El hook core `useDuelResultVerification` existe con states `pending | optimistic | verified | finalized | mismatch`.
 
 | ID | Patrón | Ubicación esperada | Verificación |
 |----|--------|-------------------|--------------|
 | grv-01 | `interpretSeed` unified dispatcher function | `apps/web/src/games/seed-interpreter.ts` | ✅ **Batch22**: `interpretSeed` en `apps/web/src/games/interpret-seed.ts` — dispatcher que delega a coin-flip/dice/higher-lower resolvers por gameType. Tests: 7/7 pass. |
-| grv-02 | `DuelResultVerifier` UI component | `apps/web/src/duels/` | Searched `DuelResultVerifier`, `VerificationBanner` in apps/web/src/ — 0 matches. |
-| grv-03 | `sessionStorage` persistence para mid-session recovery | `apps/web/src/duels/` | Searched `sessionStorage` in apps/web/src/duels/ — 0 matches. No hay persistencia de verificación en sessionStorage. |
-| grv-04 | `blockTag: 'safe'` finality transition (`useBlockNumber`) | `apps/web/src/` | Searched `useBlockNumber`, `blockTag.*safe`, `finalized` in apps/web/src/ — 0 matches. |
+| grv-02 | `DuelResultVerifier` UI component | `apps/web/src/duels/` | ✅ **Batch23**: `DuelResultVerifier` en `apps/web/src/duels/ui/DuelResultVerifier.tsx` — componente que envuelve el hook, muestra estados pending/optimistic/verified/finalized/mismatch con accesibilidad. Tests: 14/14 pass. |
+| grv-03 | `sessionStorage` persistence para mid-session recovery | `apps/web/src/duels/` | ✅ **Batch23**: Persistencia en `useDuelResultVerification.ts` — TTL 60s, cleanup en terminal states, restauración al montar. Tests: 4/4 pass. |
+| grv-04 | `blockTag: 'safe'` finality transition (`useBlockNumber`) | `apps/web/src/` | ✅ **Batch23**: `useBlockNumber` con `blockTag: 'safe'` integrado en `useDuelResultVerification.ts` — transición verified→finalized cuando safeBlock pasa event block. Tests: 3/3 pass. |
 | grv-05 | Sentry mismatch alert (`result-mismatch` tag) | `apps/web/src/` | ✅ **Batch22**: `onSkip` callback en `useDuelResultVerification.ts` conectado a structured logging (`grv:duel_resolved_skip`). Antes era no-op `() => {}`. Sentry integration pendiente (requiere Sentry SDK instalado). Tests existentes: 10/10 pass. |
 | grv-06 | `RandomnessFulfilled` event watching (VRF coordinator) | `apps/web/src/` | Searched `RandomnessFulfilled`, `VRF.*fulfill` in apps/web/src/ — 0 matches. Solo se watchea `DuelResolved`. |
-| grv-07 | `/verify` public verification page | `apps/web/src/` | Searched `**/verify/**`, `*verify*page*` in apps/web/src/ — 0 matches. |
-| grv-08 | `FINALIZED` state en verification state machine | `apps/web/src/duels/hooks/useDuelResultVerification.ts` | State machine actual: `pending | optimistic | verified | mismatch`. No `finalized` ni `timeout`. La skill los marca como "planned". |
+| grv-07 | `/verify` public verification page | `apps/web/src/` | ✅ **Batch23**: `VerifyContent` en `apps/web/src/duels/ui/VerifyContent.tsx` — página pública que lee duelo del contrato, muestra datos básicos, enlaza a Ronin Explorer. Tests: 3/3 pass. |
+| grv-08 | `FINALIZED` state en verification state machine | `apps/web/src/duels/hooks/useDuelResultVerification.ts` | ✅ **Batch23**: Estado `finalized` añadido al discriminated union, transición verified→finalized via `useBlockNumber` con `blockTag: 'safe'`. Tests: 3/3 pass. |
 
 ## websocket-client-react (ws)
 
