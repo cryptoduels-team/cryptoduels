@@ -51,7 +51,7 @@
     "sileo": "^0.1.5",
     "tailwind-merge": "^3.6.0",
     "tw-animate-css": "^1.2.0",
-    "viem": "^2.54.1",
+    "viem": "^2.54.3",
     "wagmi": "^2"
   },
   "devDependencies": {
@@ -69,7 +69,7 @@
     "jsdom": "^25.0.1",
     "tailwindcss": "4.2.4",
     "typescript": "~6.0.3",
-    "undici": "^8.6.0",
+    "undici": "^8.7.0",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "4.1.9"
   }
