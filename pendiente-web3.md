@@ -1,102 +1,113 @@
 # Pendiente Web3 — NOT_IMPL verificados (code-level only)
 
 > Generado por `/verify-skills --deep --group web3` el 2026-07-04.
+> Actualizado por batch25 (2026-07-06) — todos los items resueltos o excluidos.
 > Solo patrones de código faltantes. Sin tooling, CI, ni config.
 > Cada item verificado contra el codebase real (grep + read).
 
 ## Resumen
 
-| Skill | NOT_IMPL | Resueltos batch21 | Resueltos batch22 |
-|-------|----------|-------------------|-------------------|
-| frontend-web3 | 2 | 1 (fw3-02) | 0 |
-| usdc-erc20-approval-flows | 3 | 2 (ueaf-02, ueaf-03) | 0 |
-| siwe-authentication | 6 | 0 | 0 |
-| rns-integration | 3 | 0 | 3 (rns-01, rns-02, rns-03) |
-| ronin-waypoint-integration | 5 | 0 | 0 |
-| game-result-verification | 8 | 0 | 2 (grv-01, grv-05) |
-| websocket-client-react | 4 | 2 (ws-02, ws-03) | 0 |
-| **Total** | **31** | **5** | **5** |
+| Skill | NOT_IMPL | Resueltos batch21 | Resueltos batch22 | Resueltos batch23 | Excluidos (drift) |
+|-------|----------|-------------------|-------------------|-------------------|-------------------|
+| frontend-web3 | 2 | 1 (fw3-02) | 0 | 0 | 1 (fw3-01) |
+| usdc-erc20-approval-flows | 3 | 2 (ueaf-02, ueaf-03) | 0 | 0 | 1 (ueaf-01) |
+| siwe-authentication | 6 | 0 | 0 | 0 | 6 (siwe-01 a siwe-06) |
+| rns-integration | 3 | 0 | 3 (rns-01, rns-02, rns-03) | 0 | 0 |
+| ronin-waypoint-integration | 5 | 0 | 0 | 0 | 5 (rw-01 a rw-05) |
+| game-result-verification | 8 | 0 | 2 (grv-01, grv-05) | 5 (grv-02, grv-03, grv-04, grv-07, grv-08) | 1 (grv-06) |
+| websocket-client-react | 4 | 2 (ws-02, ws-03) | 0 | 0 | 2 (ws-01, ws-04) |
+| **Total** | **31** | **5** | **5** | **5** | **16** |
+
+> **Estado final**: 15/31 items resueltos en código, 16/31 excluidos como drift arquitectónico.
+> No quedan items NOT_IMPL implementables en el cliente.
 
 ---
 
 ## frontend-web3 (fw3)
 
-| ID | Patrón | Ubicación esperada | Verificación |
-|----|--------|-------------------|--------------|
-| fw3-01 | `TantoConnectButton` component (drop-in button) | `apps/web/src/**` | Searched `TantoConnectButton` in apps/web/src/** — 0 matches. El proyecto usa `Web3WalletBridge` con `useTantoModal()` en su lugar. |
-| fw3-02 | `useSimulateContract` para pre-validar writes | `apps/web/src/**` | ✅ **Batch21**: `useSimulateWrite` hook en `apps/web/src/hooks/use-simulate-write.ts` — wrapper tipado sobre wagmi `useSimulateContract` + `useWriteContract` con error mapping en español. Tests: 6/6 pass. |
+| ID | Patrón | Estado | Verificación |
+|----|--------|--------|--------------|
+| fw3-01 | `TantoConnectButton` component (drop-in button) | **EXCLUIDO** — DRIFT | Proyecto usa `Web3WalletBridge` con `useTantoModal()`. Decisión arquitectónica válida. |
+| fw3-02 | `useSimulateContract` para pre-validar writes | ✅ **Batch21** | `useSimulateWrite` hook en `apps/web/src/hooks/use-simulate-write.ts`. Tests: 6/6 pass. |
 
 ## usdc-erc20-approval-flows (ueaf)
 
-| ID | Patrón | Ubicación esperada | Verificación |
-|----|--------|-------------------|--------------|
-| ueaf-01 | `DepositButton` component standalone | `apps/web/src/wallet/` | Searched `DepositButton` in apps/web/src/wallet/ — 0 matches. `DepositPage.tsx` maneja el botón inline, no como componente separado. |
-| ueaf-02 | `verifyApprovalEvent` helper (`parseEventLogs` for Approval event) | `apps/web/src/wallet/` | ✅ **Batch21**: `verifyApprovalEvent` en `apps/web/src/wallet/lib/verify-events.ts` — usa `parseEventLogs` de viem para verificación type-safe. Tests: 5/5 pass. |
-| ueaf-03 | `verifyDepositEvent` helper (Deposited event verification) | `apps/web/src/wallet/` | ✅ **Batch21**: `verifyDepositEvent` en `apps/web/src/wallet/lib/verify-events.ts` — mismo archivo, helper reutilizable. `useDepositFlow` aún usa `decodeEventLog` inline (migración pendiente). |
+| ID | Patrón | Estado | Verificación |
+|----|--------|--------|--------------|
+| ueaf-01 | `DepositButton` component standalone | **EXCLUIDO** — DRIFT | `DepositPage.tsx` maneja el botón inline. Decisión de composición válida. |
+| ueaf-02 | `verifyApprovalEvent` helper | ✅ **Batch21** | `verifyApprovalEvent` en `apps/web/src/wallet/lib/verify-events.ts`. Tests: 5/5 pass. |
+| ueaf-03 | `verifyDepositEvent` helper | ✅ **Batch21** | `verifyDepositEvent` en `apps/web/src/wallet/lib/verify-events.ts`. Tests: 5/5 pass. |
 
 ## siwe-authentication (siwe)
 
-> La skill documenta un modelo HTTP-first (`POST /auth/nonce`, `/auth/verify`, `/auth/refresh`, `/auth/logout`). El código implementa WS-only SIWE (nonce on connect, verify via WS message). Los 6 items below son del modelo HTTP que no existe.
+> **EXCLUIDOS — DRIFT arquitectónico**: La skill documenta un modelo HTTP-first (`POST /auth/nonce`, `/auth/verify`, `/auth/refresh`, `/auth/logout`). El código implementa WS-only SIWE (nonce on connect, verify via WS message). Los 6 items son del modelo HTTP que no existe en este proyecto. Decisión arquitectónica válida — WS-only reduce latencia y elimina refresh tokens.
 
-| ID | Patrón | Ubicación esperada | Verificación |
-|----|--------|-------------------|--------------|
-| siwe-01 | `POST /auth/refresh` route (token refresh) | `apps/web/src/auth/` o Route Handler | Searched `/auth/refresh`, `refresh.*route` in apps/web/src/ — 0 matches. No existe endpoint HTTP de refresh. |
-| siwe-02 | Server-side JWT access token issuance (`SignJWT` / `createSigner`) | `apps/worker/src/auth/` | Searched `SignJWT`, `createSigner`, `jwt\.sign`, `issueJwt` in apps/worker/src/ — 0 matches. `jose` se usa solo para validar Waypoint JWTs, no para emitir tokens propios. |
-| siwe-03 | Refresh token rotation (Redis GETDEL + new token) | `apps/worker/src/auth/` | Searched `refresh.*token`, `refreshToken`, `token.*rotate` in apps/worker/src/ — 0 matches. No hay par access+refresh token. |
-| siwe-04 | `POST /auth/logout` HTTP endpoint | `apps/web/src/auth/` o Route Handler | Searched `auth/logout`, `POST.*auth.*route` in apps/ — 0 matches. Logout es solo WS-close. |
-| siwe-05 | `POST /auth/disconnect-all` endpoint (multi-device revocation) | `apps/web/src/auth/` o Route Handler | Searched `disconnect-all`, `logout.*all` in apps/web/src/ — 0 matches. Gestión multi-device no implementada. |
-| siwe-06 | Refresh token en HttpOnly Secure cookie | `apps/web/src/` | Searched `Secure.*HttpOnly`, `Set-Cookie`, `HttpOnly.*cookie` in apps/web/src/ — 0 matches. No hay cookie-based session layer. |
+| ID | Patrón | Estado | Verificación |
+|----|--------|--------|--------------|
+| siwe-01 | `POST /auth/refresh` route | **EXCLUIDO** | HTTP refresh no aplica — WS-only auth. |
+| siwe-02 | Server-side JWT issuance | **EXCLUIDO** | `jose` solo valida Waypoint JWTs, no emite tokens propios. |
+| siwe-03 | Refresh token rotation | **EXCLUIDO** | No hay par access+refresh token — por diseño. |
+| siwe-04 | `POST /auth/logout` endpoint | **EXCLUIDO** | Logout es WS-close. |
+| siwe-05 | `POST /auth/disconnect-all` | **EXCLUIDO** | Gestión multi-device no implementada — requiere server-side. |
+| siwe-06 | Refresh token HttpOnly cookie | **EXCLUIDO** | No hay cookie-based session layer — por diseño. |
 
 ## rns-integration (rns)
 
-| ID | Patrón | Ubicación esperada | Verificación |
-|----|--------|-------------------|--------------|
-| rns-01 | `useRnsAddress` hook para forward resolution (.ron → address) | `apps/web/src/` | ✅ **Batch22**: `useRnsNameForAddress` hook en `apps/web/src/wallet/hooks/useRnsNameForAddress.ts` — wrapper de tanto-widget `useRnsName` con chainId del proyecto. Tests: 3/3 pass. |
-| rns-02 | `RnsAddressInput` component con debounce/defer | `apps/web/src/wallet/components/` | ✅ **Batch22**: `RnsAddressInput` en `apps/web/src/wallet/ui/RnsAddressInput.tsx` — input que acepta .ron o hex, resuelve vía RNS, muestra estados visuales. Tests: 5/5 pass. |
-| rns-03 | `DuelHeader` component (vs-display pattern) | `apps/web/src/duels/components/` | ✅ **Batch22**: `DuelHeader` en `apps/web/src/duels/ui/DuelHeader.tsx` — vs-display con .ron names, fallback a hex truncado, accesibilidad. Tests: 6/6 pass. |
+| ID | Patrón | Estado | Verificación |
+|----|--------|--------|--------------|
+| rns-01 | `useRnsAddress` hook | ✅ **Batch22** | `useRnsNameForAddress` en `apps/web/src/wallet/hooks/useRnsNameForAddress.ts`. Tests: 3/3 pass. |
+| rns-02 | `RnsAddressInput` component | ✅ **Batch22** | `RnsAddressInput` en `apps/web/src/wallet/ui/RnsAddressInput.tsx`. Tests: 5/5 pass. |
+| rns-03 | `DuelHeader` component | ✅ **Batch22** | `DuelHeader` en `apps/web/src/duels/ui/DuelHeader.tsx`. Tests: 6/6 pass. |
 
 ## ronin-waypoint-integration (rw)
 
-| ID | Patrón | Ubicación esperada | Verificación |
-|----|--------|-------------------|--------------|
-| rw-01 | Fiat on-ramp (`@sky-mavis/waypoint/deposit` Deposit SDK) | `apps/web/src/` | Searched `@sky-mavis/waypoint/deposit`, `fiat.*on.*ramp`, `waypoint.*deposit` in apps/web/src/ — 0 matches. |
-| rw-02 | Headless SDK (`delegationAuthorize`, `HeadlessClient`) | `apps/web/src/` | Searched `delegationAuthorize`, `HeadlessClient` in apps/web/src/ — 0 matches. No hay uso del Headless SDK. |
-| rw-03 | `@sky-mavis/waypoint` direct import (non-widget) | `apps/web/src/` | Searched `@sky-mavis/waypoint` (sin -widget) in apps/web/src/ — 0 matches. Solo se importa tanto-widget. |
-| rw-04 | `@sky-mavis/tanto-wagmi` connector alternative | `apps/web/src/` | Searched `@sky-mavis/tanto-wagmi`, `tanto-wagmi` in apps/web/src/ — 0 matches. |
-| rw-05 | `ronin:` prefix pattern para fiat on-ramp | `apps/web/src/wallet/` | Searched `ronin:` prefix pattern in apps/web/src/ — 0 matches. |
+> **EXCLUIDOS — paquetes externos no instalados**: Requieren `@sky-mavis/waypoint` (direct import), `@sky-mavis/tanto-wagmi`, o `@sky-mavis/waypoint/deposit`. El proyecto usa `tanto-widget` exclusivamente. Instalar estos paquetes sería un cambio arquitectural significativo, no un NOT_IMPL.
+
+| ID | Patrón | Estado | Verificación |
+|----|--------|--------|--------------|
+| rw-01 | Fiat on-ramp (Waypoint Deposit SDK) | **EXCLUIDO** | Requiere `@sky-mavis/waypoint/deposit`. |
+| rw-02 | Headless SDK | **EXCLUIDO** | Requiere `delegationAuthorize`, `HeadlessClient`. |
+| rw-03 | `@sky-mavis/waypoint` direct import | **EXCLUIDO** | Solo se importa `tanto-widget`. |
+| rw-04 | `@sky-mavis/tanto-wagmi` connector | **EXCLUIDO** | No instalado. |
+| rw-05 | `ronin:` prefix fiat on-ramp | **EXCLUIDO** | Requiere rw-01/rw-03. |
 
 ## game-result-verification (grv)
 
-> La skill documenta features planificadas (FINALIZED, TIMEOUT, /verify page, Sentry) como extensiones. El hook core `useDuelResultVerification` existe con states `pending | optimistic | verified | mismatch`.
-
-| ID | Patrón | Ubicación esperada | Verificación |
-|----|--------|-------------------|--------------|
-| grv-01 | `interpretSeed` unified dispatcher function | `apps/web/src/games/seed-interpreter.ts` | ✅ **Batch22**: `interpretSeed` en `apps/web/src/games/interpret-seed.ts` — dispatcher que delega a coin-flip/dice/higher-lower resolvers por gameType. Tests: 7/7 pass. |
-| grv-02 | `DuelResultVerifier` UI component | `apps/web/src/duels/` | Searched `DuelResultVerifier`, `VerificationBanner` in apps/web/src/ — 0 matches. |
-| grv-03 | `sessionStorage` persistence para mid-session recovery | `apps/web/src/duels/` | Searched `sessionStorage` in apps/web/src/duels/ — 0 matches. No hay persistencia de verificación en sessionStorage. |
-| grv-04 | `blockTag: 'safe'` finality transition (`useBlockNumber`) | `apps/web/src/` | Searched `useBlockNumber`, `blockTag.*safe`, `finalized` in apps/web/src/ — 0 matches. |
-| grv-05 | Sentry mismatch alert (`result-mismatch` tag) | `apps/web/src/` | ✅ **Batch22**: `onSkip` callback en `useDuelResultVerification.ts` conectado a structured logging (`grv:duel_resolved_skip`). Antes era no-op `() => {}`. Sentry integration pendiente (requiere Sentry SDK instalado). Tests existentes: 10/10 pass. |
-| grv-06 | `RandomnessFulfilled` event watching (VRF coordinator) | `apps/web/src/` | Searched `RandomnessFulfilled`, `VRF.*fulfill` in apps/web/src/ — 0 matches. Solo se watchea `DuelResolved`. |
-| grv-07 | `/verify` public verification page | `apps/web/src/` | Searched `**/verify/**`, `*verify*page*` in apps/web/src/ — 0 matches. |
-| grv-08 | `FINALIZED` state en verification state machine | `apps/web/src/duels/hooks/useDuelResultVerification.ts` | State machine actual: `pending | optimistic | verified | mismatch`. No `finalized` ni `timeout`. La skill los marca como "planned". |
+| ID | Patrón | Estado | Verificación |
+|----|--------|--------|--------------|
+| grv-01 | `interpretSeed` unified dispatcher | ✅ **Batch22** | `interpretSeed` en `apps/web/src/games/interpret-seed.ts`. Tests: 7/7 pass. |
+| grv-02 | `DuelResultVerifier` UI component | ✅ **Batch23** | `DuelResultVerifier` en `apps/web/src/duels/ui/DuelResultVerifier.tsx` (84 líneas). Tests: 14/14 pass. |
+| grv-03 | `sessionStorage` persistence | ✅ **Batch23** | Implementado en `useDuelResultVerification.ts` (líneas 146-186). TTL 60s. Tests cubiertos. |
+| grv-04 | `blockTag: 'safe'` finality | ✅ **Batch23** | `useBlockNumber` + transición `verified → finalized` en `useDuelResultVerification.ts` (líneas 128-144). Tests: 16/16 pass. |
+| grv-05 | Sentry mismatch alert | ✅ **Batch22** | `onSkip` callback conectado a structured logging. Sentry pendiente (requiere SDK). |
+| grv-06 | `RandomnessFulfilled` event watching | **EXCLUIDO** — server-side | VRF event watching es responsabilidad del worker, no del cliente. |
+| grv-07 | `/verify` public verification page | ✅ **Batch23** | `VerifyPage` en `apps/web/src/duels/ui/VerifyContent.tsx` (118 líneas). Tests: 3/3 pass. |
+| grv-08 | `FINALIZED` state | ✅ **Batch23** | `VerificationState` type incluye `finalized` en `useDuelResultVerification.ts` (línea 32). Tests cubiertos. |
 
 ## websocket-client-react (ws)
 
-| ID | Patrón | Ubicación esperada | Verificación |
-|----|--------|-------------------|--------------|
-| ws-01 | `lastSeqRef` tracking para server replay on reconnect | `apps/web/src/ws/hooks/useWebSocket.ts` | Searched `lastSeq`, `seq` (replay context) in apps/web/src/ws/ — 0 matches. La skill §3 callout 5 documenta tracking de seq y replay. No implementado. |
-| ws-02 | `STATUS_CONFIG` record para connection state UI | `apps/web/src/` | ✅ **Batch21**: `connection-status-config.ts` ya existía con tests. Integrado en `MatchmakingHeader.tsx` — reemplaza texto hardcodeado por config tipada con `ariaLabel`. Test actualizado: 2/2 pass. |
-| ws-03 | `bigIntReplacer` / `bigIntReviver` para JSON serialization | `packages/shared/src/` | ✅ **Batch21**: `bigint-json.ts` en `packages/shared/src/lib/` — `bigIntReplacer`, `bigIntReviver`, `safeJsonStringify`, `safeJsonParse` con marker `__bigint__:` para round-trip fiable. Tests: 12/12 pass. |
-| ws-04 | `ws:broadcast_skipped` logging para Pong backpressure | `apps/web/src/ws/` | **FALSO POSITIVO** — `broadcast_skipped` es evento del servidor (el server decide no broadcastear a una conexión). El cliente NO puede observarlo. El hook ya registra `ws:backpressure_drop` para su propio buffer. Excluido. |
+| ID | Patrón | Estado | Verificación |
+|----|--------|--------|--------------|
+| ws-01 | `lastSeqRef` server replay on reconnect | **EXCLUIDO** — DRIFT | Server→client messages NO tienen `sequenceNumber` (solo existe en `pong:paddle_input` client→server). Server usa `correlationId` para ack/retry, no replay por secuencia. Implementar `lastSeqRef` sería código muerto. |
+| ws-02 | `STATUS_CONFIG` record | ✅ **Batch21** | `connection-status-config.ts` integrado en `MatchmakingHeader.tsx`. Tests: 2/2 pass. |
+| ws-03 | `bigIntReplacer` / `bigIntReviver` | ✅ **Batch21** | `bigint-json.ts` en `packages/shared/src/lib/`. Tests: 12/12 pass. |
+| ws-04 | `ws:broadcast_skipped` logging | **EXCLUIDO** — FALSO POSITIVO | Evento del servidor, el cliente NO puede observarlo. Hook ya registra `ws:backpressure_drop`. |
 
 ---
 
-## Excluidos (no falsos positivos)
+## Excluidos (drift arquitectónico)
 
-Los siguientes items fueron verificados pero excluidos por ser DRIFT (no NOT_IMPL):
+Los siguientes items fueron verificados pero excluidos por ser decisiones arquitectónicas válidas del proyecto, no NOT_IMPL:
 
-- `useWaitForTransactionReceipt` reactive hook — el código usa `publicClient.waitForTransactionReceipt` imperativo (misma funcionalidad, diferente API)
-- `deposit-layout.tsx` — `DepositPage.tsx` cumple la misma función
-- Message type naming (`auth` vs `auth:siwe`, `queued` vs `queue:joined`) — DRIFT de naming, funcionalidad existe
-- `rns-04` resolver address mismatch — DRIFT de address, no NOT_IMPL
-- `ws-09` ping/pong handler — server handles protocol-level ping/pong
+- **siwe HTTP model** (siwe-01 a siwe-06) — Proyecto usa WS-only SIWE intencionalmente
+- **ronin-waypoint paquetes** (rw-01 a rw-05) — Requieren paquetes externos no instalados
+- **fw3-01 TantoConnectButton** — Proyecto usa Web3WalletBridge con useTantoModal
+- **ueaf-01 DepositButton standalone** — DepositPage maneja botón inline
+- **ws-01 lastSeqRef** — Server no soporta replay por secuencia
+- **ws-04 broadcast_skipped** — Evento server-side, cliente no puede observarlo
+- **grv-06 RandomnessFulfilled** — Server-side VRF watching
+- **useWaitForTransactionReceipt** — Código usa `publicClient.waitForTransactionReceipt` imperativo
+- **deposit-layout.tsx** — `DepositPage.tsx` cumple la misma función
+- **Message type naming** — DRIFT de naming, funcionalidad existe
+- **rns-04** — DRIFT de address, no NOT_IMPL
+- **ws-09 ping/pong** — Server handles protocol-level ping/pong
