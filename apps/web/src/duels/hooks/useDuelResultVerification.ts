@@ -58,21 +58,6 @@ function onSkipEvent(event: SkipEvent): void {
 }
 
 /**
- * Structured skip-logger for DuelResolved events that don't match the watched duel.
- * Uses console.info (not error) — expected filtering events, not anomalies.
- */
-function onSkipEvent(event: SkipEvent): void {
-  console.info(
-    JSON.stringify({
-      action: 'grv:duel_resolved_skip',
-      reason: event.reason,
-      watchedDuelId: event.duelId.toString(),
-      missing: event.missing,
-    }),
-  );
-}
-
-/**
  * Cross-validate WS duel result against on-chain DuelResolved event.
  *
  * @security CRITICAL: The on-chain event is the source of truth for funds.
