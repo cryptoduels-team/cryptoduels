@@ -30,6 +30,9 @@ export function ScrollReveal({
       const container = containerRef.current;
       if (!container) return;
 
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const duration = prefersReduced ? 0 : 0.8;
+
       if (staggerSelector) {
         // Batch mode: stagger multiple children
         const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
@@ -40,7 +43,7 @@ export function ScrollReveal({
             {
               y: 0,
               autoAlpha: 1,
-              duration: 0.8,
+              duration,
               stagger,
               ease: 'expo.out',
               scrollTrigger: {
@@ -59,7 +62,7 @@ export function ScrollReveal({
           {
             y: 0,
             autoAlpha: 1,
-            duration: 0.8,
+            duration,
             ease: 'expo.out',
             scrollTrigger: {
               trigger: container,

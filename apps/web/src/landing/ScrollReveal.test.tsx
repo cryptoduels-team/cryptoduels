@@ -10,16 +10,11 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const { gsapHookSpy, fromToSpy, toArraySpy, matchMediaSpy } = vi.hoisted(() => {
-  const mmAdd = vi.fn((_conditions: unknown, cb: (ctx: { conditions?: Record<string, boolean> }) => void) => {
-    cb({ conditions: { isDesktop: true, reduceMotion: false } });
-  });
-
+const { gsapHookSpy, fromToSpy, toArraySpy } = vi.hoisted(() => {
   return {
     gsapHookSpy: vi.fn(),
     fromToSpy: vi.fn(),
     toArraySpy: vi.fn(),
-    matchMediaSpy: vi.fn(() => ({ add: mmAdd, revert: vi.fn() })),
   };
 });
 
@@ -41,11 +36,25 @@ vi.mock('gsap', () => ({
   default: {
     registerPlugin: vi.fn(),
     fromTo: fromToSpy,
-    matchMedia: matchMediaSpy,
     utils: { toArray: toArraySpy },
   },
 }));
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
+
+// Mock window.matchMedia for prefers-reduced-motion check
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })),
+});
 
 // eslint-disable-next-line import/order
 import { ScrollReveal } from '@/landing/ScrollReveal';

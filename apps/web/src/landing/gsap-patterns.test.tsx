@@ -43,6 +43,21 @@ vi.mock('gsap', () => ({
 
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
 
+// Mock window.matchMedia for prefers-reduced-motion check
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })),
+});
+
 // eslint-disable-next-line import/order
 import { HeroReveal } from '@/landing/HeroReveal';
 // eslint-disable-next-line import/order

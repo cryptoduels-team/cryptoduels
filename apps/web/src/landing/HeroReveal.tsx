@@ -16,7 +16,9 @@ export function HeroReveal({ children }: HeroRevealProps) {
 
   useGSAP(
     () => {
-      const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.0 } });
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const duration = prefersReduced ? 0 : 1.0;
+      const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration } });
 
       // Use autoAlpha (not opacity) — sets visibility:hidden at 0,
       // preventing invisible elements from blocking pointer interactions.
