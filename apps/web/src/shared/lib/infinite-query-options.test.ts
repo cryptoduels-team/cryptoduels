@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   createInfiniteQueryOptions,
   flattenPages,
+  hasMorePages,
+  getTotalCount,
   type CursorPage,
 } from "./infinite-query-options";
 
@@ -78,5 +80,89 @@ describe("flattenPages", () => {
       { data: ["third"], nextCursor: undefined },
     ];
     expect(flattenPages(pages)).toEqual(["first", "second", "third"]);
+  });
+});
+
+describe("hasMorePages", () => {
+  it("returns true when nextCursor is defined", () => {
+    const page: CursorPage<string> = {
+      data: ["duel1"],
+      nextCursor: "cursor-abc",
+    };
+    expect(hasMorePages(page)).toBe(true);
+  });
+
+  it("returns false when nextCursor is undefined", () => {
+    const page: CursorPage<string> = {
+      data: ["duel1"],
+      nextCursor: undefined,
+    };
+    expect(hasMorePages(page)).toBe(false);
+  });
+
+  it("returns false when nextCursor is empty string", () => {
+    const page: CursorPage<string> = {
+      data: ["duel1"],
+      nextCursor: "",
+    };
+    expect(hasMorePages(page)).toBe(false);
+  });
+});
+
+describe("getTotalCount", () => {
+  it("returns sum of all page data lengths", () => {
+    const pages: CursorPage<string>[] = [
+      { data: ["a", "b"], nextCursor: "1" },
+      { data: ["c", "d", "e"], nextCursor: "2" },
+      { data: ["f"], nextCursor: undefined },
+    ];
+    expect(getTotalCount(pages)).toBe(6);
+  });
+
+  it("returns 0 for empty pages array", () => {
+    expect(getTotalCount([])).toBe(0);
+  });
+
+  it("returns 0 when all pages have empty data", () => {
+    const pages: CursorPage<string>[] = [
+      { data: [], nextCursor: "1" },
+      { data: [], nextCursor: undefined },
+    ];
+    expect(getTotalCount(pages)).toBe(0);
+  });
+});
+
+describe("createInfiniteQueryOptions — advanced options", () => {
+  it("accepts custom initialPageParam", () => {
+    const config = createInfiniteQueryOptions(["test"], vi.fn(), {
+      initialPageParam: "first-cursor",
+    });
+    expect(config).toHaveProperty("initialPageParam", "first-cursor");
+  });
+
+  it("accepts maxPages to limit stored pages", () => {
+    const config = createInfiniteQueryOptions(["test"], vi.fn(), {
+      maxPages: 5,
+    });
+    expect(config).toHaveProperty("maxPages", 5);
+  });
+
+  it("accepts getPreviousPageParam for bidirectional pagination", () => {
+    const getPreviousPageParam = (page: CursorPage<string>) =>
+      page.nextCursor ? page.nextCursor : undefined;
+    const config = createInfiniteQueryOptions(["test"], vi.fn(), {
+      getPreviousPageParam,
+    });
+    expect(config).toHaveProperty("getPreviousPageParam");
+    expect(typeof config.getPreviousPageParam).toBe("function");
+  });
+
+  it("supports both staleTime and maxPages together", () => {
+    const config = createInfiniteQueryOptions(["test"], vi.fn(), {
+      staleTime: 60_000,
+      maxPages: 3,
+    });
+    expect(config).toHaveProperty("staleTime", 60_000);
+    expect(config).toHaveProperty("maxPages", 3);
   });
 });

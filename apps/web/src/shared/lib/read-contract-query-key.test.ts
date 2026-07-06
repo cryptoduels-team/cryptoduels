@@ -13,6 +13,8 @@ vi.mock("wagmi/query", () => ({
 import {
   getContractQueryKey,
   createContractInvalidator,
+  createContractRefetch,
+  createBatchInvalidator,
 } from "./read-contract-query-key";
 
 describe("getContractQueryKey", () => {
@@ -91,5 +93,147 @@ describe("createContractInvalidator", () => {
     });
     await invalidator();
     expect(invalidateQueries).toHaveBeenCalledOnce();
+  });
+});
+
+describe("createContractRefetch", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("returns a function", () => {
+    const queryClient = { refetchQueries: vi.fn() } as unknown as QueryClient;
+    const refetcher = createContractRefetch(queryClient, {
+      address: "0x1" as `0x${string}`,
+      abi: [],
+      functionName: "balanceOf",
+    });
+    expect(typeof refetcher).toBe("function");
+  });
+
+  it("calls refetchQueries with the correct query key", async () => {
+    const refetchQueries = vi.fn().mockResolvedValue(undefined);
+    const queryClient = { refetchQueries } as unknown as QueryClient;
+
+    const refetcher = createContractRefetch(queryClient, {
+      address: "0xvault" as `0x${string}`,
+      abi: [],
+      functionName: "escrowBalance",
+      args: ["0xplayer"],
+    });
+    await refetcher();
+
+    expect(refetchQueries).toHaveBeenCalledOnce();
+    expect(refetchQueries).toHaveBeenCalledWith({
+      queryKey: ["readContract", "0xvault", "escrowBalance", ["0xplayer"]],
+    });
+  });
+
+  it("supports refetchType: 'active' option", async () => {
+    const refetchQueries = vi.fn().mockResolvedValue(undefined);
+    const queryClient = { refetchQueries } as unknown as QueryClient;
+
+    const refetcher = createContractRefetch(
+      queryClient,
+      {
+        address: "0x1" as `0x${string}`,
+        abi: [],
+        functionName: "balanceOf",
+      },
+      { refetchType: "active" },
+    );
+    await refetcher();
+
+    expect(refetchQueries).toHaveBeenCalledWith({
+      queryKey: ["readContract", "0x1", "balanceOf", []],
+      refetchType: "active",
+    });
+  });
+
+  it("supports refetchType: 'none' to invalidate without refetch", async () => {
+    const refetchQueries = vi.fn().mockResolvedValue(undefined);
+    const queryClient = { refetchQueries } as unknown as QueryClient;
+
+    const refetcher = createContractRefetch(
+      queryClient,
+      {
+        address: "0x1" as `0x${string}`,
+        abi: [],
+        functionName: "balanceOf",
+      },
+      { refetchType: "none" },
+    );
+    await refetcher();
+
+    expect(refetchQueries).toHaveBeenCalledWith({
+      queryKey: ["readContract", "0x1", "balanceOf", []],
+      refetchType: "none",
+    });
+  });
+});
+
+describe("createBatchInvalidator", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("invalidates multiple contracts in one call", async () => {
+    const invalidateQueries = vi.fn().mockResolvedValue(undefined);
+    const queryClient = { invalidateQueries } as unknown as QueryClient;
+
+    const batchInvalidate = createBatchInvalidator(queryClient, [
+      {
+        address: "0xvault" as `0x${string}`,
+        abi: [],
+        functionName: "escrowBalance",
+        args: ["0xplayer1"],
+      },
+      {
+        address: "0xusdc" as `0x${string}`,
+        abi: [],
+        functionName: "allowance",
+        args: ["0xplayer1", "0xvault"],
+      },
+      {
+        address: "0xvault" as `0x${string}`,
+        abi: [],
+        functionName: "playerBalance",
+        args: ["0xplayer1"],
+      },
+    ]);
+    await batchInvalidate();
+
+    expect(invalidateQueries).toHaveBeenCalledTimes(3);
+  });
+
+  it("handles empty configs array gracefully", async () => {
+    const invalidateQueries = vi.fn().mockResolvedValue(undefined);
+    const queryClient = { invalidateQueries } as unknown as QueryClient;
+
+    const batchInvalidate = createBatchInvalidator(queryClient, []);
+    await batchInvalidate();
+
+    expect(invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it("awaits all invalidations before resolving", async () => {
+    const callOrder: string[] = [];
+    const invalidateQueries = vi.fn().mockImplementation(() => {
+      callOrder.push("invalidate");
+      return Promise.resolve();
+    });
+    const queryClient = { invalidateQueries } as unknown as QueryClient;
+
+    const batchInvalidate = createBatchInvalidator(queryClient, [
+      {
+        address: "0x1" as `0x${string}`,
+        abi: [],
+        functionName: "balanceOf",
+      },
+      {
+        address: "0x2" as `0x${string}`,
+        abi: [],
+        functionName: "totalSupply",
+      },
+    ]);
+    await batchInvalidate();
+
+    expect(callOrder).toHaveLength(2);
   });
 });

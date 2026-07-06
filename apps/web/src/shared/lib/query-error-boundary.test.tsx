@@ -19,7 +19,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
-import { QueryBoundary, QueryErrorFallback } from "./query-error-boundary";
+import { QueryBoundary, QueryErrorFallback, createErrorFallback } from "./query-error-boundary";
 
 function renderFallback(props: { title?: string; retry?: () => void }) {
   const retry = props.retry ?? vi.fn();
@@ -72,5 +72,70 @@ describe("QueryErrorFallback", () => {
   it("has role=alert for accessibility", () => {
     renderFallback({ title: undefined });
     expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+});
+
+describe("createErrorFallback", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("returns a function (component)", () => {
+    const Fallback = createErrorFallback({ title: "Error personalizado" });
+    expect(typeof Fallback).toBe("function");
+  });
+
+  it("renders custom title from factory config", () => {
+    const Fallback = createErrorFallback({ title: "Error al cargar el duelo" });
+    function Wrapper() {
+      return Fallback(
+        {},
+        { unstable_retry: vi.fn() },
+      ) as ReactNode;
+    }
+    render(<Wrapper />);
+    expect(screen.getByText("Error al cargar el duelo")).toBeInTheDocument();
+  });
+
+  it("calls onError callback when provided", () => {
+    const onError = vi.fn();
+    const Fallback = createErrorFallback({ title: "Error", onError });
+    function Wrapper() {
+      return Fallback(
+        {},
+        { unstable_retry: vi.fn() },
+      ) as ReactNode;
+    }
+    render(<Wrapper />);
+    expect(onError).toHaveBeenCalledOnce();
+  });
+
+  it("renders custom retry button label from factory config", () => {
+    const Fallback = createErrorFallback({
+      title: "Error",
+      retryLabel: "Intentar de nuevo",
+    });
+    function Wrapper() {
+      return Fallback(
+        {},
+        { unstable_retry: vi.fn() },
+      ) as ReactNode;
+    }
+    render(<Wrapper />);
+    expect(
+      screen.getByRole("button", { name: /intentar de nuevo/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("uses default retry label 'Reintentar' when not provided", () => {
+    const Fallback = createErrorFallback({ title: "Error" });
+    function Wrapper() {
+      return Fallback(
+        {},
+        { unstable_retry: vi.fn() },
+      ) as ReactNode;
+    }
+    render(<Wrapper />);
+    expect(
+      screen.getByRole("button", { name: /reintentar/i }),
+    ).toBeInTheDocument();
   });
 });

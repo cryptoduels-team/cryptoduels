@@ -97,3 +97,7 @@ CLAUDE.local.md
 # Vitest coverage (F3-G1 GATE-B observatorio)
 **/coverage/
 
+
+# GGA cache
+.gga
+

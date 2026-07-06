@@ -9,6 +9,12 @@ export interface ContractReadConfig {
   args?: readonly unknown[];
 }
 
+export type RefetchType = "active" | "inactive" | "all" | "none";
+
+export interface RefetchOptions {
+  refetchType?: RefetchType;
+}
+
 export function getContractQueryKey(
   config: ContractReadConfig,
 ): readonly unknown[] {
@@ -23,5 +29,33 @@ export function createContractInvalidator(
     await queryClient.invalidateQueries({
       queryKey: getContractQueryKey(config),
     });
+  };
+}
+
+export function createContractRefetch(
+  queryClient: QueryClient,
+  config: ContractReadConfig,
+  options?: RefetchOptions,
+): () => Promise<void> {
+  return async () => {
+    await queryClient.refetchQueries({
+      queryKey: getContractQueryKey(config),
+      ...options,
+    });
+  };
+}
+
+export function createBatchInvalidator(
+  queryClient: QueryClient,
+  configs: readonly ContractReadConfig[],
+): () => Promise<void> {
+  return async () => {
+    await Promise.all(
+      configs.map((config) =>
+        queryClient.invalidateQueries({
+          queryKey: getContractQueryKey(config),
+        }),
+      ),
+    );
   };
 }
