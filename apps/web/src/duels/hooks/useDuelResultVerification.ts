@@ -8,6 +8,7 @@ import {
   type DuelResolvedLog,
   extractAndVerifyDuelLog,
   type VerifiedResult,
+  type SkipEvent,
 } from '@/duels/lib/duel-log-verifier';
 
 /**
@@ -32,6 +33,21 @@ export type VerificationState =
 
 const PENDING: VerificationState = { kind: 'pending' };
 const OPTIMISTIC: VerificationState = { kind: 'optimistic' };
+
+/**
+ * Structured skip-logger for DuelResolved events that don't match the watched duel.
+ * Uses console.info (not error) — expected filtering events, not anomalies.
+ */
+function onSkipEvent(event: SkipEvent): void {
+  console.info(
+    JSON.stringify({
+      action: 'grv:duel_resolved_skip',
+      reason: event.reason,
+      watchedDuelId: event.duelId.toString(),
+      missing: event.missing,
+    }),
+  );
+}
 
 /**
  * Cross-validate WS duel result against on-chain DuelResolved event.
@@ -78,10 +94,10 @@ export function useDuelResultVerification(
       if (terminalRef.current) return;
 
       const outcome = extractAndVerifyDuelLog(
-        logs as ReadonlyArray<DuelResolvedLog>, // wagmi→domain boundary cast; wagmi types the arg as Log[] but our domain type is narrower — safe because the ABI is the source of truth
+        logs as ReadonlyArray<DuelResolvedLog>,
         duelId,
         wsWinner,
-        () => {}, // skip events — no observability backend wired
+        onSkipEvent,
       );
 
       if (!outcome) return;
