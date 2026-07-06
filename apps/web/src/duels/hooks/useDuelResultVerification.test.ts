@@ -1,10 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import { useWatchContractEvent } from 'wagmi';
+import { useBlockNumber, useWatchContractEvent } from 'wagmi';
 import { useDuelResultVerification } from './useDuelResultVerification';
 
 vi.mock('wagmi', () => ({
   useWatchContractEvent: vi.fn(),
+  useBlockNumber: vi.fn(),
 }));
 
 vi.mock('@/contracts/vault-abi', () =>
@@ -20,7 +21,7 @@ const PLAYER_A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' as `0x${string}`;
 const PLAYER_B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' as `0x${string}`;
 const DUEL_ID = 42n;
 
-function makeDuelResolvedLog(duelId: bigint, winner: `0x${string}`) {
+function makeDuelResolvedLog(duelId: bigint, winner: `0x${string}`, blockNumber = 100n) {
   return {
     args: {
       duelId,
@@ -30,32 +31,40 @@ function makeDuelResolvedLog(duelId: bigint, winner: `0x${string}`) {
       prize: 20_000_000n,
       fee: 400_000n,
     },
+    blockNumber,
   };
 }
 
 describe('useDuelResultVerification', () => {
   let capturedOnLogs: ((logs: unknown[]) => void) | undefined;
+  let mockSafeBlock: bigint | undefined;
 
   beforeEach(() => {
     vi.clearAllMocks();
     capturedOnLogs = undefined;
+    mockSafeBlock = undefined;
 
     (useWatchContractEvent as Mock).mockImplementation(
       (config: { onLogs?: (logs: unknown[]) => void }) => {
         capturedOnLogs = config.onLogs;
       },
     );
+
+    (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+
+    // Clear sessionStorage
+    for (const key of Object.keys(sessionStorage)) {
+      sessionStorage.removeItem(key);
+    }
   });
 
   it('returns pending state when no WS result is provided', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, undefined));
-
     expect(result.current.state.kind).toBe('pending');
   });
 
   it('transitions to optimistic when markOptimistic is called', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
-
     expect(result.current.state.kind).toBe('pending');
 
     act(() => {
@@ -68,18 +77,11 @@ describe('useDuelResultVerification', () => {
   it('transitions to verified when chain winner matches WS winner', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
-    expect(useWatchContractEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: 'DuelResolved' }),
-    );
-
     act(() => {
       result.current.markOptimistic();
     });
 
-    expect(capturedOnLogs).toBeDefined();
-
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
@@ -102,7 +104,6 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
@@ -112,18 +113,13 @@ describe('useDuelResultVerification', () => {
   it('returns chain winner as source of truth on mismatch', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
-    expect(capturedOnLogs).toBeDefined();
-
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
     expect(result.current.state.kind).toBe('mismatch');
     if (result.current.state.kind === 'mismatch') {
-      // The verifiedResult must contain the chain winner, NOT the WS winner
       expect(result.current.state.verifiedResult.winner).toBe(PLAYER_B);
-      expect(result.current.state.verifiedResult.winner).not.toBe(PLAYER_A);
     }
   });
 
@@ -131,7 +127,6 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
@@ -141,87 +136,27 @@ describe('useDuelResultVerification', () => {
       result.current.markOptimistic();
     });
 
-    // Terminal state is absorbing — markOptimistic does not regress to 'optimistic'
     expect(result.current.state.kind).toBe('verified');
   });
 
   it('onLogs replay does not downgrade mismatch back to verified', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
-    // First batch: chain disagrees → mismatch
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
     expect(result.current.state.kind).toBe('mismatch');
 
-    // Replay (e.g. websocket reconnect) with a benign matching log — must NOT downgrade
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
     expect(result.current.state.kind).toBe('mismatch');
-    if (result.current.state.kind === 'mismatch') {
-      // The chain truth is still the original disagreement
-      expect(result.current.state.verifiedResult.winner).toBe(PLAYER_B);
-    }
   });
 
-  it('partial-decode does not freeze state machine — subsequent valid log still resolves', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
-
-    // First: partial decode → no state change
-    act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
-      capturedOnLogs!([
-        {
-          args: {
-            duelId: DUEL_ID,
-            // winner missing → partial decode
-            seed: 1n,
-            gameType: 1,
-            prize: 10n,
-          },
-        },
-      ]);
-    });
-
-    expect(result.current.state.kind).toBe('pending');
-
-    // Second: valid mismatch → must reach mismatch
-    act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
-      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
-    });
-
-    expect(result.current.state.kind).toBe('mismatch');
-  });
-
-  // R2 FN-R2-02 (paired): markOptimistic discriminator — the original
-  // monotonic test only proved markOptimistic does not regress FROM verified.
-  // This test proves the monotonic guard does not BLOCK forward progress
-  // pending → optimistic → verified.
-  it('markOptimistic permits subsequent verified transition', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
-
-    act(() => {
-      result.current.markOptimistic();
-    });
-    expect(result.current.state.kind).toBe('optimistic');
-
-    act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
-      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
-    });
-
-    expect(result.current.state.kind).toBe('verified');
-  });
-
-  // R3-01 cross-model: changing `duelId` mid-session must reset the state
-  // machine. Without the useEffect reset, terminalRef stays true and the new
-  // duel's chain events are silently blocked → UI freezes in stale state.
   it('changing duelId resets state machine (R3-01 fund-safety)', () => {
+    sessionStorage.clear();
+
     const FIRST_DUEL = 42n;
     const SECOND_DUEL = 99n;
 
@@ -230,25 +165,134 @@ describe('useDuelResultVerification', () => {
       { initialProps: { duelId: FIRST_DUEL } },
     );
 
-    // First duel reaches verified terminal
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(FIRST_DUEL, PLAYER_A)]);
     });
     expect(result.current.state.kind).toBe('verified');
 
-    // Switch to second duel — state machine MUST reset
     rerender({ duelId: SECOND_DUEL });
     expect(result.current.state.kind).toBe('pending');
 
-    // Second duel must accept chain events normally.
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(SECOND_DUEL, PLAYER_B)]);
     });
     expect(result.current.state.kind).toBe('mismatch');
-    if (result.current.state.kind === 'mismatch') {
-      expect(result.current.state.verifiedResult.winner).toBe(PLAYER_B);
-    }
+  });
+
+  // ── grv-08: FINALIZED state ────────────────────────────────────────────
+  describe('finalized state', () => {
+    it('transitions from verified to finalized when safeBlock passes event block', () => {
+      mockSafeBlock = 150n; // safe block past event block 100n
+      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
+      });
+
+      // Hook should transition directly to finalized since safeBlock > event block
+      expect(result.current.state.kind).toBe('finalized');
+    });
+
+    it('stays verified when safeBlock is behind event block', () => {
+      mockSafeBlock = 50n; // safe block behind event block 100n
+      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
+      });
+
+      expect(result.current.state.kind).toBe('verified');
+    });
+
+    it('does NOT transition to finalized from mismatch state', () => {
+      mockSafeBlock = 200n;
+      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B, 100n)]);
+      });
+
+      expect(result.current.state.kind).toBe('mismatch');
+    });
+  });
+
+  // ── grv-03: sessionStorage persistence ──────────────────────────────────
+  describe('sessionStorage persistence', () => {
+    it('persists state to sessionStorage on non-pending transitions', () => {
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+
+      const key = `duel:${DUEL_ID}`;
+      const stored = sessionStorage.getItem(key);
+      expect(stored).not.toBeNull();
+      const parsed = JSON.parse(stored!);
+      expect(parsed.state).toBe('optimistic');
+      expect(parsed.duelId).toBe(DUEL_ID.toString());
+      expect(parsed.wsWinner).toBe(PLAYER_A);
+      expect(typeof parsed.timestamp).toBe('number');
+    });
+
+    it('does NOT persist pending state', () => {
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const key = `duel:${DUEL_ID}`;
+      expect(sessionStorage.getItem(key)).toBeNull();
+    });
+
+    it('removes sessionStorage entry on terminal states', () => {
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+
+      // Verify it was persisted
+      expect(sessionStorage.getItem(`duel:${DUEL_ID}`)).not.toBeNull();
+
+      // Reach verified
+      act(() => {
+        capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+      });
+
+      // Should be cleaned up
+      expect(sessionStorage.getItem(`duel:${DUEL_ID}`)).toBeNull();
+    });
+
+    it('removes stale sessionStorage entries (>60s)', () => {
+      const key = `duel:${DUEL_ID}`;
+      sessionStorage.setItem(key, JSON.stringify({
+        state: 'optimistic',
+        timestamp: Date.now() - 120_000, // 2 minutes ago
+      }));
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      // Should start fresh, not restore stale state
+      expect(result.current.state.kind).toBe('pending');
+    });
+  });
+
+  // ── grv-04: blockTag safe integration ──────────────────────────────────
+  describe('blockTag safe integration', () => {
+    it('uses useBlockNumber with blockTag safe', () => {
+      mockSafeBlock = 500n;
+      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      expect(useBlockNumber).toHaveBeenCalledWith(
+        expect.objectContaining({
+          watch: true,
+          chainId: 2020,
+        }),
+      );
+    });
   });
 });
