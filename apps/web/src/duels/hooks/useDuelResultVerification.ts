@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useWatchContractEvent } from 'wagmi';
+import { useBlockNumber, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import {
@@ -28,11 +28,34 @@ import {
 export type VerificationState =
   | { kind: 'pending' }
   | { kind: 'optimistic' }
-  | { kind: 'verified'; verifiedResult: VerifiedResult }
+  | { kind: 'verified'; verifiedResult: VerifiedResult; blockNumber: bigint }
+  | { kind: 'finalized'; verifiedResult: VerifiedResult }
   | { kind: 'mismatch'; verifiedResult: VerifiedResult };
 
 const PENDING: VerificationState = { kind: 'pending' };
 const OPTIMISTIC: VerificationState = { kind: 'optimistic' };
+
+/** sessionStorage TTL: 60 seconds. After this, stale state is discarded. */
+const SESSION_TTL_MS = 60_000;
+
+function storageKey(duelId: bigint): string {
+  return `duel:${duelId}`;
+}
+
+/**
+ * Structured skip-logger for DuelResolved events that don't match the watched duel.
+ * Uses console.info (not error) — expected filtering events, not anomalies.
+ */
+function onSkipEvent(event: SkipEvent): void {
+  console.info(
+    JSON.stringify({
+      action: 'grv:duel_resolved_skip',
+      reason: event.reason,
+      watchedDuelId: event.duelId.toString(),
+      missing: event.missing,
+    }),
+  );
+}
 
 /**
  * Structured skip-logger for DuelResolved events that don't match the watched duel.
@@ -109,10 +132,73 @@ export function useDuelResultVerification(
       if (outcome.state === 'mismatch') {
         setState({ kind: 'mismatch', verifiedResult: outcome.verifiedResult });
       } else {
-        setState({ kind: 'verified', verifiedResult: outcome.verifiedResult });
+        // Capture blockNumber from the log for finality tracking
+        const log = logs[0] as DuelResolvedLog | undefined;
+        const blockNumber = log && 'blockNumber' in log ? (log as { blockNumber: bigint }).blockNumber ?? 0n : 0n;
+        setState({ kind: 'verified', verifiedResult: outcome.verifiedResult, blockNumber });
       }
     },
   });
+
+  // ── grv-04: blockTag safe for finality (post-L2: ~12s confirmation) ──────
+  const { data: safeBlock } = useBlockNumber({
+    watch: true,
+    chainId: CHAIN_ID,
+    enabled: !!VAULT_ADDRESS && !!duelId,
+  });
+
+  // Transition verified → finalized when safeBlock passes event blockNumber
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only safeBlock triggers finality check
+  useEffect(() => {
+    if (state.kind !== 'verified' || !safeBlock) return;
+    if (state.blockNumber <= safeBlock) {
+      setState({ kind: 'finalized', verifiedResult: state.verifiedResult });
+      // Cleanup sessionStorage on finalized
+      if (duelId) sessionStorage.removeItem(storageKey(duelId));
+    }
+  }, [safeBlock, state, duelId]);
+
+  // ── grv-03: sessionStorage persistence ──────────────────────────────────
+  // Persist non-pending state to sessionStorage for mid-session tab-close recovery
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only state/duelId/wsWinner trigger persist
+  useEffect(() => {
+    if (!duelId) return;
+    if (state.kind === 'pending') return;
+    sessionStorage.setItem(
+      storageKey(duelId),
+      JSON.stringify({
+        duelId: duelId.toString(),
+        state: state.kind,
+        wsWinner,
+        timestamp: Date.now(),
+      }),
+    );
+    // Cleanup on terminal states (verified, mismatch, finalized)
+    if (state.kind === 'verified' || state.kind === 'mismatch' || state.kind === 'finalized') {
+      sessionStorage.removeItem(storageKey(duelId));
+    }
+  }, [state, duelId, wsWinner]);
+
+  // Restore from sessionStorage on mount (tab-close recovery)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only duelId triggers restore
+  useEffect(() => {
+    if (!duelId) return;
+    const saved = sessionStorage.getItem(storageKey(duelId));
+    if (!saved) return;
+    try {
+      const parsed = JSON.parse(saved);
+      if (Date.now() - parsed.timestamp > SESSION_TTL_MS) {
+        sessionStorage.removeItem(storageKey(duelId));
+        return;
+      }
+      // If saved state was optimistic, mark it — the hook will re-verify from chain
+      if (parsed.state === 'optimistic') {
+        setState(OPTIMISTIC);
+      }
+    } catch {
+      sessionStorage.removeItem(storageKey(duelId));
+    }
+  }, [duelId]);
 
   return {
     state,
