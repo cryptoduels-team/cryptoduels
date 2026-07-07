@@ -52,7 +52,7 @@ Estos son los **únicos** findings que pausan el review:
 - Race conditions y concurrencia que mueven estado crítico.
 - Cambios arquitecturales (capa nueva, dependencia nueva, cambio de patrón establecido).
 - Eliminación de funcionalidad o cambio a API pública.
-- Findings con confidence ≥ 0.85 del agente cross-model.
+- Findings con confidence ≥ 0.85 del agente judgment-day (TIER-A).
 
 El review pausa, presenta el finding con contexto, y espera respuesta del usuario:
 
