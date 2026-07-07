@@ -28,7 +28,6 @@ cross-references:
 # Enterprise Review v2 — Rondas Adaptativas (agnóstico, host-independiente)
 
 Variante agnóstica de `enterprise-review`: el motor de review es la skill `code-review` (4 dimensiones inline-first), no plugins de Claude Code.
-Diseño y supuestos en `enforce-skills/references/agnostic-design.md`.
 
 ## Mandato Enterprise
 
