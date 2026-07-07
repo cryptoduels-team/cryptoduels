@@ -8,7 +8,7 @@ import {
 type PrefetchOptions = Parameters<QueryClient["prefetchQuery"]>[0];
 
 export interface HydrationOptions extends DehydrateOptions {
-  shouldDehydrateQuery?: (query: { queryKey: unknown[] }) => boolean;
+  shouldDehydrateQuery?: (query: { queryKey: readonly unknown[] }) => boolean;
 }
 
 export async function createHydrationState(

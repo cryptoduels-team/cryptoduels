@@ -129,7 +129,7 @@ export function useDuelResultVerification(
   const { data: safeBlock } = useBlockNumber({
     watch: true,
     chainId: CHAIN_ID,
-    enabled: !!VAULT_ADDRESS && !!duelId,
+    query: { enabled: !!VAULT_ADDRESS && !!duelId },
   });
 
   // Transition verified → finalized when safeBlock passes event blockNumber
@@ -145,6 +145,10 @@ export function useDuelResultVerification(
 
   // ── grv-03: sessionStorage persistence ──────────────────────────────────
   // Persist non-pending state to sessionStorage for mid-session tab-close recovery
+  // @security: stores UI verification state only (not auth tokens/nonces/session).
+  //   Tampering is harmless — on-chain DuelResolved event is the authoritative
+  //   source of truth (defense-in-depth). sessionStorage chosen over localStorage
+  //   for automatic cleanup on tab close.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only state/duelId/wsWinner trigger persist
   useEffect(() => {
     if (!duelId) return;

@@ -60,7 +60,7 @@ export function createVerificationReducer(
   options?: VerificationReducerOptions,
 ): VerificationReducer {
   const resolved = { ...DEFAULT_OPTIONS, ...options };
-  const { finalizeThreshold } = resolved;
+  const { finalizeThreshold = 3 } = resolved;
 
   return (state, action) => {
     const current = state?.state ?? 'pending';
