@@ -117,6 +117,22 @@ Correr tests SOLO para paquetes con cambios:
 
 Cualquiera fallando → STOP.
 
+#### LSP diagnostics (gate rápido de type-check)
+
+Antes de push, correr `lsp_diagnostics` con `severity: "error"` sobre cada archivo del diff:
+
+```
+[LSP] diagnostics: apps/worker/src/matchmaking/queue.ts → 0 errores
+[LSP] diagnostics: apps/web/src/wallet/DepositForm.tsx → 2 errores → STOP
+```
+
+| Resultado | Acción |
+|-----------|--------|
+| 0 errores | Continuar |
+| 1+ errores | STOP — type-check fallando, corregir antes de push |
+
+Más rápido que `pnpm type-check` completo (feedback inline por archivo) y más preciso que `pnpm build` (detecta errores de tipo que el build podría enmascarar). Si LSP no disponible para un lenguaje, fallback a `pnpm type-check` (más lento pero cubre todo).
+
 **Timeout**: configurable por suite via `SHIP_TEST_TIMEOUT_MS` (default 10 min). Antes de matar el proceso por timeout, escalar al usuario con: "{paquete} tarda > {N} min — ¿extender o abortar?". No matar silenciosamente.
 
 #### Audit dependencias (threshold moderate)

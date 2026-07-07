@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { createToastPromiseConfig, type ToastOperation } from './toast-promise-config';
+import {
+  createToastPromiseConfig,
+  type ToastOperation,
+  type ToastAction,
+} from './toast-promise-config';
 
 describe('createToastPromiseConfig', () => {
   it('returns config with loading, success, and error keys', () => {
@@ -69,5 +73,37 @@ describe('createToastPromiseConfig', () => {
     });
     expect(config.error.title).toContain('Depósito');
     expect(config.error.description).toBe('Saldo insuficiente.');
+  });
+
+  it('supports action button config', () => {
+    const action: ToastAction = {
+      label: 'Reintentar',
+      onClick: () => {},
+    };
+    const config = createToastPromiseConfig('deposit', { action });
+    expect(config.action).toBeDefined();
+    expect(config.action?.label).toBe('Reintentar');
+    expect(typeof config.action?.onClick).toBe('function');
+  });
+
+  it('action is undefined when not provided', () => {
+    const config = createToastPromiseConfig('deposit');
+    expect(config.action).toBeUndefined();
+  });
+
+  it('error override can provide custom message per call', () => {
+    const config = createToastPromiseConfig('withdraw', {
+      error: { title: 'Retiro fallido', description: 'Fondo insuficiente en la cuenta.' },
+    });
+    expect(config.error.title).toBe('Retiro fallido');
+    expect(config.error.description).toBe('Fondo insuficiente en la cuenta.');
+  });
+
+  it('loading description override works', () => {
+    const config = createToastPromiseConfig('deposit', {
+      loading: { title: 'Depositando USDC...', description: 'Espera un momento.' },
+    });
+    expect(config.loading.title).toBe('Depositando USDC...');
+    expect(config.loading.description).toBe('Espera un momento.');
   });
 });

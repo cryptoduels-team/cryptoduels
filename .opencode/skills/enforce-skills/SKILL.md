@@ -333,6 +333,13 @@ Flujo segun nivel:
 [WEB] Buscando: site:github.com <libreria-upstream> "<error exacto>"
 ```
 
+3. **grep_app (patrones de uso reales en GitHub) si el test toca una API de libreria que no dominas**. Buscar cómo otros proyectos usan la API en produccion:
+```
+[grep_app] Buscando: useSimulateContract( en repos TypeScript
+[grep_app] Hallazgo: 12 repos usan el patrón { args, value } — confirma firma Wagmi v2
+```
+Complementa Context7 (doc oficial) con codigo real (edge cases que la doc no cubre). Prioridad: Context7 PRIMERO, grep_app SEGUNDO para validar patron, web TERCERO para issues concretos.
+
 Si hay matches, leer con `mem_get_observation(id)` o el issue/PR correspondiente y anadir los escenarios de regresion / casos cubiertos por upstream.
 
 A partir de la descripcion de la tarea, el Brief, y los hallazgos Engram, listar los escenarios que el codigo debe cubrir. Incluir:
@@ -471,6 +478,21 @@ Modos segun complejidad:
 ### Deep-read (Fase 2)
 **Trigger mecánico (una vez por archivo, antes de su primera edición):** (1) localiza el archivo que vas a tocar; (2) cotéjalo contra la tabla de Soporte del Paso 2 (columna *Patrón de archivo*); (3) ¿matchea uno o más patrones? → para CADA skill Soporte asociada aún no leída: `Read .claude/skills/{skill-id}/SKILL.md` completo + imprimir `[DEEP] skill-id — archivo X`; (4) ¿no matchea ningún patrón? → no hay deep-read obligatorio.
 
+### LSP pre-edit (Fase 2.5 — archivos .ts/.tsx/.sol)
+Antes de la primera edición de un archivo, verificar el estado real del código con LSP (más preciso que leer a ojo):
+
+1. **`lsp_diagnostics`** sobre el archivo con `severity: "error"` — si hay errores de tipo existentes, anotarlos. No son introducidos por nosotros, pero el filtro senior (regla 15) exige resolverlos si están en el camino.
+2. **`lsp_goto_definition`** en símbolos clave que vas a modificar — confirma la implementación real antes de tocar, evita asumir comportamiento.
+3. **`lsp_find_references`** en funciones/tipos que vas a cambiar — identifica el blast radius del cambio. Si hay más call sites de los esperados, el cambio es más grande de lo previsto → reclasificar complejidad.
+
+```
+[LSP] diagnostics: apps/worker/src/matchmaking/queue.ts → 0 errores
+[LSP] goto_definition: MatchmakingQueue.add → apps/worker/src/matchmaking/queue.ts:45
+[LSP] find_references: MatchmakingQueue.add → 3 call sites (queue.ts, bot.ts, api.ts)
+```
+
+Si LSP no está disponible para el lenguaje (ej: Solidity sin solc LSP configurado), saltar con `[LSP] SKIPPED — no LSP server for {lang}`. No es bloqueante.
+
 Antes de tocar un archivo, dos acciones combinadas:
 
 1. **Skill Soporte** — revisar la tabla de Soporte y deep-read de la skill que corresponda:
@@ -532,6 +554,22 @@ Despues de GREEN, revisar el codigo implementado:
 2. Extraer funciones/modulos si hay logica repetida
 3. Renombrar variables para claridad
 4. Simplificar condicionales
+
+### LSP rename (refactor seguro — archivos .ts/.tsx)
+
+Para renombrados durante refactor, usar `lsp_rename` en vez de find-replace:
+
+1. **`lsp_prepare_rename`** en el símbolo → verifica que es renombrable y devuelve el rango válido
+2. **`lsp_rename`** con el nuevo nombre → rename seguro across workspace (respeta scope, no toca strings/comentarios por error)
+
+**Nunca** usar find-replace para renombrar símbolos TypeScript — false positives en strings, comentarios y shadowed variables. `lsp_rename` usa el AST del LSP y es preciso al 100%.
+
+```
+[LSP] prepare_rename: MatchmakingQueue.add → renombrable
+[LSP] rename: MatchmakingQueue.add → MatchmakingQueue.enqueue (12 referencias actualizadas)
+```
+
+Si LSP no disponible, fallback a `edit` con `replaceAll` + verificación manual de cada ocurrencia (más lento, más propenso a errores).
 
 **Regla de oro**: los tests del Paso 7 DEBEN seguir pasando despues de cada
 cambio de refactor. Si un test falla, revertir el cambio.

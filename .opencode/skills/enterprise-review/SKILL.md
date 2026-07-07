@@ -228,6 +228,31 @@ Invocar la skill `code-review` (4 dimensiones D1-D4, inline-first) con scope = d
 3. Si segunda vez falla → BLOQUEO + reportar al usuario.
 4. Findings vacíos NO es señal de "OK" automático. **Check mecánico**: el output de `code-review` debe contener al menos una referencia `archivo:línea` (patrón `.+:[0-9]+`) de un fichero del diff. Si no contiene ninguna → tratar como fallo y reintentar (aplica la lógica de retry de los puntos 2-3).
 
+### Paso 1.1b: LSP diagnostics sobre diff (type-check que code-review no ve)
+
+`code-review` analiza lógica y patrones, pero no ejecuta el type-checker. LSP sí. Para cada archivo `.ts`/`.tsx`/`.sol` del diff:
+
+1. **`lsp_diagnostics`** con `severity: "error"` — errores de tipo son findings MEDIUM mínimo (HIGH si tocan fondos/auth/contract).
+2. Errores pre-existentes en archivos tocados → **no diferir** (principio 2). Resolver en R1 o registrar tech-debt con ASK.
+3. Si LSP no disponible para el lenguaje → fallback a `pnpm type-check` / `npx hardhat compile` (más lento).
+
+```
+[LSP] diagnostics: apps/worker/src/matchmaking/queue.ts → 0 errores
+[LSP] diagnostics: apps/web/src/wallet/DepositForm.tsx → 1 error: TS2322 type mismatch
+[R1] LSP finding: DepositForm.tsx:45 — MEDIUM — type mismatch en amount prop
+```
+
+### Paso 1.1c: grep_app (validar patrones idiomáticos)
+
+Si un finding de `code-review` cuestiona si un uso de API es idiomático, validar con grep_app buscando patrones reales en GitHub:
+
+```
+[grep_app] Buscando: useSimulateContract( en TypeScript → 47 repos usan este patrón
+[grep_app] Hallazgo: el patrón { args, value } es correcto en Wagmi v2 — finding RECHAZADO
+```
+
+Complementa Context7 (doc oficial) con código real en producción. Marcar finding con `[grep_app]` en dashboard cuando la decisión viene reforzada por evidencia de uso real.
+
 ### Paso 1.2: Enforce-skills inline + SDD cross-ref
 
 1. Parsear archivos del diff.
@@ -342,6 +367,21 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R2`.
 ### Paso 3.1: Review focalizado + simplificación
 
 Invocar la skill `code-review` con foco en D2 (simplificación) + D4 (diseño de tipos) para detectar DRY, complejidad, abstracciones innecesarias.
+
+### Paso 3.1b: LSP find_references (validación de renombrados y cambios de API)
+
+Para cada renombrado, cambio de signature, o eliminación de función/tipo en el diff:
+
+1. **`lsp_find_references`** en el símbolo modificado/eliminado → verificar que todos los call sites están actualizados.
+2. Si hay referencias no actualizadas → finding **HIGH** (runtime break garantizado).
+3. Si `lsp_prepare_rename` devuelve `false` → el símbolo no es renombrable (macro, generated code) → finding MEDIUM.
+
+```
+[LSP] find_references: MatchmakingQueue.add → 3 referencias (queue.ts:45, bot.ts:78, api.ts:112)
+[R3] Todas actualizadas en el diff → OK
+```
+
+Esto detecta lo que `code-review` no puede: si un renombrado dejó call sites huérfanos que el type-checker capturaría, pero que el review visual puede perder en diffs grandes.
 
 ### Paso 3.2: Aplicar fixes LOW + simplificaciones
 
