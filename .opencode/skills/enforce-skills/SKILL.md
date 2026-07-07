@@ -680,10 +680,11 @@ Si la siguiente invocacion del pipeline toca ESE topico, el Paso 4 (busqueda Eng
 
 **Ejecutar tras Paso 13** salvo las categorías de salto que aplican al Paso 14 (flag `--stop-after-save`, tarea TRIVIAL, o fuera de scope de `enterprise-review`). En esos casos imprimir `[SKIP 14] razón`. (`--no-ship` NO salta el Paso 14 — solo el 15; el review sí corre.)
 
-Invocar la skill **`enterprise-review`** sobre los commits de los Pasos 9-10. La definición canónica de rondas, gates, cross-model adversarial y audit trail vive en `enterprise-review/SKILL.md` — **no se duplica aquí** (evita el drift de mantenimiento doble que generó este audit). Resumen operativo:
+Invocar la skill **`enterprise-review`** sobre los commits de los Pasos 9-10. La definición canónica de rondas, gates, judgment-day adversarial y audit trail vive en `enterprise-review/SKILL.md` — **no se duplica aquí** (evita el drift de mantenimiento doble que generó este audit). Resumen operativo:
 
 - Rondas mínimas obligatorias: **R0** (Semgrep + `pnpm audit --audit-level=high` + Slither si `contracts/`) + **R1** (discovery) + **R3** (polish + senior gate, 9 preguntas). **R2** si R1 dejó MEDIUM o R0 flagueó algo. (Threshold y detalles canónicos en `enterprise-review/SKILL.md` Paso 0.2.)
-- **Cross-model adversarial OBLIGATORIO** si el diff toca `contracts/**`, `apps/worker/src/**/auth|session/**`, `apps/web/src/wallet/**` o `**/operator**`.
+- **Motor según complejidad**: MODERATE → `code-review` inline. SUBSTANTIAL → 4R agents via `task()`. Paths críticos → judgment-day (dual blind: `jd-judge-a` + `jd-judge-b` + `jd-fix-agent`).
+- **Judgment-day OBLIGATORIO** si el diff toca `contracts/**`, `apps/worker/src/**/auth|session/**`, `apps/web/src/wallet/**` o `**/operator**`.
 - Bloqueo único síncrono: ASK-CRITICAL/HIGH. El resto se resuelve en modo autónomo con audit trail en `review/{branch}/{HEAD-SHA-7}/state`.
 - Si verdict ≠ CLEARED tras las rondas (tope duro R5) → BLOQUEO + escalación al director. El pipeline NO avanza a Paso 15.
 

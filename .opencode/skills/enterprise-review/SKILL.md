@@ -2,12 +2,14 @@
 name: enterprise-review
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
-  Discovery, Hardening, Polish. Motor de review agnóstico vía skill `code-review`
-  (4 dimensiones, inline-first); sin dependencia de plugins de Claude Code,
-  con diff incremental, Semgrep Pro como gate de entrada (R0),
-  rollback protocol entre rondas, AUTO-FIX con dry-run + ASK checkpoint sincrónico,
-  cross-model adversarial OBLIGATORIO en contracts/auth/wallet, métricas objetivas
-  por capa (coverage, complexity, mutation, bundle), senior gate final.
+  Discovery, Hardening, Polish. Motor de review seleccionado por complejidad:
+  code-review inline (4 dim D1-D4) para MODERATE, 4R review agents (review-risk,
+  review-readability, review-reliability, review-resilience) para SUBSTANTIAL,
+  judgment-day (jd-judge-a, jd-judge-b, jd-fix-agent) para paths críticos.
+  Sin dependencia de plugins de Claude Code, con diff incremental, Semgrep Pro
+  como gate de entrada (R0), rollback protocol entre rondas, AUTO-FIX con
+  dry-run + ASK checkpoint sincrónico, métricas objetivas por capa (coverage,
+  complexity, mutation, bundle), senior gate final.
   Mandato enterprise: Google/Microsoft/Apple — sin parches, production-ready.
   Usar como /enterprise-review [PR-number o branch].
 trigger: "cuando hagas review de PR enterprise o necesites validacion production-ready"
@@ -82,12 +84,12 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 ## Clasificación de Complejidad
 
-Antes de iniciar rondas, clasificar el diff mecánicamente. Esto determina qué rondas ejecutar y si cross-model adversarial aplica.
+Antes de iniciar rondas, clasificar el diff mecánicamente. Esto determina qué rondas ejecutar, qué motor de review usar y si judgment-day adversarial aplica.
 
-| Clasificación | Criterio mecánico | Rondas mínimas | Cross-model |
-|---|---|---|---|
-| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | No (salvo `--adversarial`) |
-| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | Sí (si toca paths críticos) |
+| Clasificación | Criterio mecánico | Rondas mínimas | Motor de review | Adversarial |
+|---|---|---|---|---|
+| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | `code-review` inline (4 dim D1-D4) | No (salvo `--adversarial`) |
+| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | 4R agents via `task()` (fresh-context, specialized) | judgment-day (paths críticos) |
 
 **Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
 
@@ -98,7 +100,41 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 # SUBSTANTIAL en caso contrario
 ```
 
-**Reclasificación**: si durante R1 se detecta que el scope real es mayor del estimado (más archivos tocados por fixes, dependencias no previstas) → reclasificar a SUBSTANTIAL y ejecutar rondas faltantes (R0 si no se ejecutó, R2, cross-model).
+**Reclasificación**: si durante R1 se detecta que el scope real es mayor del estimado (más archivos tocados por fixes, dependencias no previstas) → reclasificar a SUBSTANTIAL y ejecutar rondas faltantes (R0 si no se ejecutó, R2, judgment-day si toca paths críticos).
+
+## Review Motor Selection
+
+El motor de review se selecciona por complejidad (misma filosofía que enforce-skills: delegar cuando la complejidad lo requiere, no siempre).
+
+### MODERATE — `code-review` inline
+
+Motor: skill `code-review` (4 dimensiones D1-D4, inline-first). Suficiente para ≤3 archivos sin paths críticos. Rápido, sin overhead de delegación.
+
+### SUBSTANTIAL — 4R agents via `task()`
+
+Motor: 4 review agents especializados en paralelo (fresh-context, read-only). Cubre MÁS dimensiones que `code-review` (security + resilience que D1-D4 no cubren directamente). Cada lente tiene foco específico y contexto independiente — valor = independent judgment, no token saving.
+
+| Agente | Cobertura | Equivalencia code-review |
+|--------|-----------|--------------------------|
+| `review-risk` | Security, privileges, data exposure, dependencies | No cubierto por D1-D4 |
+| `review-readability` | Naming, complexity, intention, maintainability | Similar a D2 (simplificación) |
+| `review-reliability` | Tests, behavior, coverage, edge cases, determinism | Similar a D3 (fallos silenciosos) |
+| `review-resilience` | Fallbacks, retry, graceful degradation, observability, SLO | No cubierto por D1-D4 |
+
+**Delegación**: lanzar los 4 agents en paralelo via `task()`. Pasar a cada uno: diff incremental (`git diff {BASELINE_SHA}...HEAD`), firmas TypeScript de dependencias externas (sin implementación), y skills matching por path. NO pasar findings de rondas previas — fresh context. Cada agent devuelve findings con severity: `BLOCKER | CRITICAL | WARNING | SUGGESTION`. Sintetizar los 4 resultados en un dashboard unificado.
+
+### Paths críticos — judgment-day (dual blind adversarial)
+
+Cuando el diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/**`, o `**/operator**` → judgment-day OBLIGATORIO (no opcional). CryptoDuels mueve USDC real — dual blind es el estándar mínimo.
+
+Motor: `jd-judge-a` + `jd-judge-b` (dos jueces ciegos en paralelo) + `jd-fix-agent` (fix surgical). Ver skill `judgment-day` para el protocolo completo.
+
+**Por qué dual blind y no single-pass**: dos jueces con contexto independiente eliminan el sesgo de anclaje. Si ambos encuentran el mismo CRITICAL → confirmed. Si solo uno → suspect (triage, no auto-fix). Si contradicen → escalación al usuario.
+
+### Cuándo NO delegar
+
+- MODERATE sin paths críticos → `code-review` inline. Delegar 4R agents gasta tokens sin aportar valor.
+- Diffs triviales (typos, docs, configs) → no necesita rondas (ver "Cuándo NO usar este skill").
 
 ## Tablas de soporte (referencias)
 
@@ -144,7 +180,7 @@ R0 (Pre-flight)  →  R1 (Discovery)  →  R2 (Hardening)  →  R3 (Polish)
 - R1 + R3 son **siempre** ejecutadas.
 - R0 sólo si el diff toca `contracts/` o `apps/worker/`.
 - R2 sólo si R1 dejó hallazgos MEDIUM o HIGH.
-- Cross-model adversarial: NO (salvo flag `--adversarial`).
+- Judgment-day: NO (salvo flag `--adversarial`).
 - **Escalada automática**: si R1 descubre que el scope es mayor → reclasificar a SUBSTANTIAL y ejecutar rondas faltantes.
 
 ---
@@ -218,14 +254,18 @@ Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar
 
 **Objetivo**: identificar todos los hallazgos en el diff. Cast wide net.
 
-### Paso 1.1: Análisis con code-review (con assertion de completion)
+### Paso 1.1: Análisis con motor seleccionado (con assertion de completion)
 
-Invocar la skill `code-review` (4 dimensiones D1-D4, inline-first) con scope = diff incremental (`git diff {BASELINE_SHA}...HEAD`). Tras invocación:
+**Motor según complejidad** (ver "Review Motor Selection"):
 
-1. Verificar que el output contiene las 4 dimensiones esperadas (D1 corrección, D2 simplificación, D3 fallos silenciosos, D4 diseño de tipos).
-2. Si falta alguna sección → reintentar UNA vez.
-3. Si segunda vez falla → BLOQUEO + reportar al usuario.
-4. Findings vacíos NO es señal de "OK" automático. **Check mecánico**: el output de `code-review` debe contener al menos una referencia `archivo:línea` (patrón `.+:[0-9]+`) de un fichero del diff. Si no contiene ninguna → tratar como fallo y reintentar (aplica la lógica de retry de los puntos 2-3).
+- **MODERATE**: invocar la skill `code-review` (4 dimensiones D1-D4, inline-first) con scope = diff incremental (`git diff {BASELINE_SHA}...HEAD`).
+- **SUBSTANTIAL**: delegar a los 4 review agents en paralelo via `task()`. Pasar a cada uno: diff incremental, firmas TypeScript de dependencias externas (sin implementación), y skills matching por path. NO pasar findings previos — fresh context. Cada agent devuelve findings con severity: `BLOCKER | CRITICAL | WARNING | SUGGESTION`. Sintetizar los 4 resultados.
+
+Tras invocación (cualquier motor):
+
+1. Verificar que el output contiene las dimensiones esperadas (D1-D4 para `code-review`; 4 buckets de findings para 4R agents). Si falta alguna sección → reintentar UNA vez.
+2. Si segunda vez falla → BLOQUEO + reportar al usuario.
+3. Findings vacíos NO es señal de "OK" automático. **Check mecánico**: el output debe contener al menos una referencia `archivo:línea` (patrón `.+:[0-9]+`) de un fichero del diff. Si no contiene ninguna → tratar como fallo y reintentar (aplica la lógica de retry de los puntos 1-2).
 
 ### Paso 1.1b: LSP diagnostics sobre diff (type-check que code-review no ve)
 
@@ -325,7 +365,7 @@ Guardar en Engram con `topic_key: review/{branch}/{HEAD-SHA-7}/R1`.
 
 ### Paso 2.1: Re-scan incremental
 
-`code-review` (skill) con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero.
+Motor seleccionado (ver "Review Motor Selection") con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero. Para SUBSTANTIAL, re-delegar a 4R agents con el diff incremental actualizado.
 
 ### Paso 2.2: Verificar root-cause de fixes R1
 
@@ -365,7 +405,7 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R2`.
 
 ### Paso 3.1: Review focalizado + simplificación
 
-Invocar la skill `code-review` con foco en D2 (simplificación) + D4 (diseño de tipos) para detectar DRY, complejidad, abstracciones innecesarias.
+Motor seleccionado con foco en D2 (simplificación) + D4 (diseño de tipos) para detectar DRY, complejidad, abstracciones innecesarias. Para SUBSTANTIAL con 4R agents, focalizar en `review-readability` (D2) + `review-reliability` (D4); los otros dos lentes no aportan en Polish.
 
 ### Paso 3.1b: LSP find_references (validación de renombrados y cambios de API)
 
@@ -428,7 +468,7 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R3`.
 
 ---
 
-## Cross-Model Adversarial Review (OBLIGATORIO en paths críticos)
+## Judgment-Day Adversarial Review (OBLIGATORIO en paths críticos)
 
 ### Trigger
 
@@ -440,23 +480,44 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R3`.
 - `**/operator**`
 - Flag `--adversarial` para forzar en otros paths.
 
-### Proceso
+CryptoDuels mueve USDC real. Dual blind adversarial es el estándar mínimo para paths críticos — no un nice-to-have.
 
-1. Lanzar una pasada adversarial: si el host expone sub-agentes, usar uno con **modelo distinto**; si no, una pasada INLINE. Inline-first — el host mínimo cubre el 100%.
-2. **Extraer firmas de dependencias externas**: antes de lanzar la pasada, extraer las firmas TypeScript (type signatures / interfaces) de las funciones, tipos y APIs externas referenciadas en el diff — pero SIN su implementación. Esto ancla al modelo adversarial a la realidad del codebase sin revelarle la lógica interna ni los findings previos. Patrón SRE: el revisor sabe qué hace `matchmakingQueue.add(player)` por su firma `(player: Player): Promise<void>`, pero no cómo lo hace.
-3. La pasada (sub-agente o inline) recibe el diff en crudo + las firmas extraídas — NO los findings de R1-R3. Iníciala con este prompt-template fijo para romper el sesgo aunque el contexto los tenga: *"Actúa como revisor adversarial. NO tienes acceso a hallazgos anteriores. Aquí tienes el diff y las firmas TypeScript de las funciones/tipos externos referenciados en él. Tu única tarea es REFUTAR el diff buscando fallos de seguridad, lógica y fund-loss, anclándote a las firmas para no alucinar comportamiento. Devuelve una lista de objetos `{finding, tier, evidence_line}`."*
-4. Foco: seguridad, lógica, edge cases, fund loss potential.
-5. Cada finding con un **tier de evidencia** (no un % arbitrario, que un modelo débil inventa): **TIER-A** = evidencia de código directa con línea citada · **TIER-B** = patrón reconocido sin PoC · **TIER-C** = sospecha sin evidencia.
+### Proceso (via judgment-day skill)
 
-### Reconciliación
+El protocolo completo está en la skill `judgment-day` (`C:\Users\chris\.config\opencode\skills\judgment-day\SKILL.md`). Resumen operativo:
+
+1. **Resolver skills**: leer skill registry, match por path del diff, inyectar `Skills to load before work` en ambos jueces.
+2. **Lanzar dos jueces ciegos en paralelo** via `task()`:
+   - `jd-judge-a` — adversarial reviewer, blind judge A
+   - `jd-judge-b` — adversarial reviewer, blind judge B
+   - Pasar a cada juez: diff en crudo + firmas TypeScript de dependencias externas (sin implementación) + skills matching. **NO pasar findings de R1-R3** — fresh context, romper sesgo de anclaje.
+3. **Sintetizar** findings en 4 buckets: confirmed (ambos), suspect (uno solo), contradiction (discrepan), INFO (theoretical/suggestion).
+4. **Ask antes de fixar** Round 1 confirmed issues.
+5. **Delegar fix** a `jd-fix-agent` (surgical fix agent) para confirmed CRITICAL/WARNING(real) solo.
+6. **Re-judge en paralelo** después de fixes — lanzar ambos jueces otra vez.
+7. **Terminal**: `JUDGMENT: APPROVED` (zero confirmed CRITICALs + zero confirmed real WARNINGs) o `JUDGMENT: ESCALATED` (requiere decisión humana).
+
+### Reglas de evidence tier
+
+Cada finding lleva un tier de evidencia (no un % arbitrario):
+
+- **TIER-A** = evidencia de código directa con línea citada
+- **TIER-B** = patrón reconocido sin PoC
+- **TIER-C** = sospecha sin evidencia
+
+### Reconciliación con findings de R1-R3
 
 | Situación | Etiqueta | Tratamiento |
 |---|---|---|
-| Sólo en cross-model | `CROSS-MODEL FINDING` | Tratar como MEDIUM mínimo, escalar a HIGH si TIER-A (evidencia directa) |
-| En ambos | `CONFIRMED (both models)` | Severidad max de los dos |
+| Sólo en judgment-day | `JD FINDING` | Tratar como MEDIUM mínimo, escalar a HIGH si TIER-A |
+| En ambos (R1-R3 + JD) | `CONFIRMED (both)` | Severidad max de los dos |
 | Contradictorios | `CONFLICTING` | Escalación obligatoria al usuario |
 
-Findings cross-model siguen Fix-First (`references/auto-fix-policy.md`). Findings de seguridad NUNCA son AUTO-FIX.
+Findings de judgment-day siguen Fix-First (`references/auto-fix-policy.md`). Findings de seguridad NUNCA son AUTO-FIX.
+
+### Máximo 2 iteraciones de fix
+
+Tras 2 iteraciones de fix + re-judge con issues restantes → preguntar al usuario si continuar (regla de judgment-day skill).
 
 ---
 
@@ -476,7 +537,8 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen ejecutivo en esp
 | R3      | {ISO}            | {sha7}  | CLEARED   | senior gate OK  |
 +--------------------------------------------------------------------+
 | VERDICT: CLEARED — {summary}                                        |
-| Adversarial: {N/A | CONFIRMED | CROSS-MODEL FINDING resolved}      |
+| Adversarial: {N/A | CONFIRMED | JD FINDING resolved}               |
+| Motor: {code-review inline | 4R agents | judgment-day}             |
 +====================================================================+
 ```
 
@@ -513,7 +575,8 @@ Si el usuario acepta `/ship`, **invalidar la cache de review** si pasaron > 30 m
 - **Max 2 intentos de fix por finding**: si un fix falla 2 veces (tests no pasan tras aplicar), revertir al último estado GREEN (`git checkout -- .` del último commit de ronda) y reportar `Fix no seguro tras 2 intentos — revertido al estado GREEN`. No loop infinito. El finding se reclasifica como ASK-HIGH con el contexto de los 2 intentos fallidos para que el director decida.
 - **Modo autónomo por defecto**: el review aplica fixes con audit trail en Engram + dashboard final. Sólo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` activa el modo legacy con bloqueo en cada categoría.
 - **Topic key con SHA**: `review/{branch}/{sha7}/...` siempre — el reuse de branch no debe colisionar.
-- **Cross-model OBLIGATORIO** en `contracts/`, `auth/`, `wallet/`, `operator`.
+- **Judgment-day OBLIGATORIO** en `contracts/`, `auth/`, `wallet/`, `operator` — via dual blind (`jd-judge-a` + `jd-judge-b` + `jd-fix-agent`).
+- **Motor según complejidad**: MODERATE → `code-review` inline. SUBSTANTIAL → 4R agents via `task()` (fresh-context). Paths críticos → judgment-day. No delegar 4R para MODERATE (gasta tokens sin aportar valor). No usar `code-review` inline para SUBSTANTIAL con paths críticos (fresh-context judgment es objetivamente superior).
 - **Rollback documentado**: cada revert se registra en Engram con razón y plan de re-ejecución.
 - **Conventional Commits estricto**: `fix(review): R{N} {phase} — {prosa}`. Sin enums entre paréntesis.
 - **Max 3 anti-patrones por R3**: prevenir skill bloat.
