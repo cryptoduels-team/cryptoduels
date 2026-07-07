@@ -44,6 +44,13 @@ overrides:
   "esbuild": ">=0.28.1"
   "@babel/core": ">=7.29.1"
 
+# pnpm 11 default: reject package versions published within 24h (supply chain
+# cooldown against compromised packages). Made explicit so the policy is
+# visible to all developers. radix-ui 1.6.2 (published 2026-07-06T22:06) was
+# reverted to 1.6.1 because it fell within this window. Dependabot will re-bump
+# once the version ages past the cooldown.
+minimumReleaseAge: 1440
+
 # pnpm 11 blocks dependency build scripts by default (strictDepBuilds). Only
 # native-binary deps the project actually needs compiled are allowed; JS-only
 # postinstalls (appkit version-check, hardhat-deploy notice) stay denied to keep
