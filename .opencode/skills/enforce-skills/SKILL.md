@@ -5,8 +5,7 @@ description: >-
   + SDD (Spec-Driven Development). TDD define el comportamiento deseado en
   tests ANTES de implementar. SDD planifica COMO resolver lo que TDD valida.
   Verboso por defecto. Usar como /enforce-skills <descripcion de tarea>.
-  Variante agnóstica/provisional — sin dependencia de plugins de Claude Code;
-  ver references/agnostic-design.md.
+  Variante agnóstica/provisional — sin dependencia de plugins de Claude Code.
 trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar"
 scope: root
 auto_invoke:
@@ -268,7 +267,7 @@ Separar en dos tiers:
 
 | Tier | Criterio | Accion |
 |------|----------|--------|
-| **Core** | Cubre libreria con version pinned en `package.json` (conocimiento post-cutoff) + las que tocan archivos principales de la tarea | `Read(".claude/skills/{id}/SKILL.md")` completo AHORA |
+| **Core** | Cubre libreria con version pinned en `package.json` (conocimiento post-cutoff) + las que tocan archivos principales de la tarea | `Read(".opencode/skills/{id}/SKILL.md")` completo AHORA |
 | **Soporte** | Match por archivo secundario, transversales, match parcial | Registrar con 1-2 reglas clave. Deep-read cuando se toque esa capa |
 
 Imprimir `[READ] skill-id — razon` por cada Core leida.
@@ -276,9 +275,10 @@ Si el SKILL.md referencia `references/`, leer tambien.
 
 ### Conflict check
 
-Si 2+ skills Core estan cargadas, consultar `.claude/conflict-precedents.md` para
-identificar conflictos conocidos entre ellas. Incluir las resoluciones relevantes
-en la seccion "Reglas obligatorias" del Brief.
+Si 2+ skills Core estan cargadas Y existe `.opencode/conflict-precedents.md`, consultar
+para identificar conflictos conocidos entre ellas. Incluir las resoluciones relevantes
+en la seccion "Reglas obligatorias" del Brief. Si el archivo no existe, omitir este
+sub-paso (no es bloqueante).
 
 ## Paso 4: Buscar contexto Engram
 
@@ -416,12 +416,14 @@ los tests (no el codigo de produccion) antes de continuar.
 
 **Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
 
-Ejecutar SDD en orden, **inline** (este pipeline NO depende de sub-agentes). Para CADA fase (explore → propose → spec → design → tasks):
+Ejecutar SDD en orden, **delegando cada fase a un sub-agente** via `task()`. El diseño SDD de gentle-ai (https://github.com/Gentleman-Programming/gentle-ai) dicta: el ORCHESTRATOR delega, el EXECUTOR ejecuta. Respeta el ORCHESTRATOR GATE de los skills SDD — no lo overridees.
+
+Para CADA fase en orden (explore → propose → spec → design → tasks):
 
 1. ¿El artifact ya existe en Engram (el Paso 4 lo encontró)? → imprimir `[SDD] sdd/{change-name}/{fase} → encontrado, saltando` y pasar a la siguiente.
-2. Si no existe → cargar el skill de la fase (`sdd-{fase}`) y **seguir sus pasos INLINE en este hilo**. Esos skills llevan un **ORCHESTRATOR GATE** ("STOP, delega a sub-agente") dirigido a ejecutores de Claude Code — **ignóralo en modo inline**: NO spawnees sub-agente ni uses la herramienta Task/Agent.
-3. Al terminar la fase → `mem_save` con `topic_key: sdd/{change-name}/{fase}`, `type: architecture`.
-4. Imprimir `[SDD] sdd/{change-name}/{fase} → completado` y pasar a la siguiente.
+2. Si no existe → delegar al sub-agente `sdd-{fase}` via `task()`. Pasar al sub-agente: la descripción de la tarea, el `change-name`, los topic keys de artifacts anteriores (el sub-agente los lee de Engram directamente — no le pases el contenido inline), y el artifact store mode de la sesión. Instruir al sub-agente: "If you make important discoveries, save them to engram via mem_save with project: 'cryptoduels'."
+3. El sub-agente ejecuta la fase, guarda el artifact en Engram con `topic_key: sdd/{change-name}/{fase}`, y devuelve el resultado.
+4. Imprimir `[SDD] sdd/{change-name}/{fase} → completado` y pasar a la siguiente fase.
 
 Cada fase se reporta:
 
@@ -432,17 +434,16 @@ Cada fase se reporta:
 [SDD] sdd/{change-name}/explore   → no existe
 [SDD] sdd/{change-name}/proposal  → no existe
 
-[SDD] Ejecutando sdd-explore...
-      Investigando codebase + skills cargadas para: {descripcion}
-      ... (output del explore)
+[SDD] Delegando a sdd-explore...
+      ... (resumen del resultado devuelto)
 
-[SDD] Ejecutando sdd-propose...
+[SDD] Delegando a sdd-propose...
       Propuesta: {titulo}
       ... (resumen de propuesta)
 
-[SDD] Ejecutando sdd-spec...
-[SDD] Ejecutando sdd-design...
-[SDD] Ejecutando sdd-tasks...
+[SDD] Delegando a sdd-spec...
+[SDD] Delegando a sdd-design...
+[SDD] Delegando a sdd-tasks...
       Tasks generadas: N
 ```
 
@@ -476,7 +477,7 @@ Modos segun complejidad:
 | **MODERADO / SUSTANCIAL** | GREEN (TDD) | El MINIMO codigo necesario para que los tests del Paso 7 pasen. NO optimizar, NO refactorizar, NO sobre-disenar — eso vive en el Paso 10. |
 
 ### Deep-read (Fase 2)
-**Trigger mecánico (una vez por archivo, antes de su primera edición):** (1) localiza el archivo que vas a tocar; (2) cotéjalo contra la tabla de Soporte del Paso 2 (columna *Patrón de archivo*); (3) ¿matchea uno o más patrones? → para CADA skill Soporte asociada aún no leída: `Read .claude/skills/{skill-id}/SKILL.md` completo + imprimir `[DEEP] skill-id — archivo X`; (4) ¿no matchea ningún patrón? → no hay deep-read obligatorio.
+**Trigger mecánico (una vez por archivo, antes de su primera edición):** (1) localiza el archivo que vas a tocar; (2) cotéjalo contra la tabla de Soporte del Paso 2 (columna *Patrón de archivo*); (3) ¿matchea uno o más patrones? → para CADA skill Soporte asociada aún no leída: `Read .opencode/skills/{skill-id}/SKILL.md` completo + imprimir `[DEEP] skill-id — archivo X`; (4) ¿no matchea ningún patrón? → no hay deep-read obligatorio.
 
 ### LSP pre-edit (Fase 2.5 — archivos .ts/.tsx/.sol)
 Antes de la primera edición de un archivo, verificar el estado real del código con LSP (más preciso que leer a ojo):
@@ -632,7 +633,7 @@ Si el director pide ajustes: aplicar → re-ejecutar filtro senior si tocaste co
 
 ## Paso 13: Guardar aprendizajes en Engram (`mem_save`)
 
-**Obligatorio para TODOS los niveles** (TRIVIAL, MODERADO, SUSTANCIAL). Despues de presentar el desglose y aplicar ajustes si los hubo, guardar lo aprendido en ESTA tarea con `mem_save` — uno o varios, segun haya hallazgos.
+**Ejecutar para TODOS los niveles** (TRIVIAL, MODERADO, SUSTANCIAL). Despues de presentar el desglose y aplicar ajustes si los hubo, evaluar si hubo aprendizaje en ESTA tarea. Si lo hubo, guardar con `mem_save` — uno o varios, segun hallazgos.
 
 > **NO confundir con `mem_session_summary`**: esto NO cierra la sesion. El comando `/enforce-skills` se invoca multiples veces por sesion; el cierre de sesion es aparte y vive en `CLAUDE.md` global. Aqui solo persistimos lo aprendido en la tarea concreta para que futuras invocaciones lo encuentren.
 
@@ -681,7 +682,7 @@ Si la siguiente invocacion del pipeline toca ESE topico, el Paso 4 (busqueda Eng
 
 Invocar la skill **`enterprise-review`** sobre los commits de los Pasos 9-10. La definición canónica de rondas, gates, cross-model adversarial y audit trail vive en `enterprise-review/SKILL.md` — **no se duplica aquí** (evita el drift de mantenimiento doble que generó este audit). Resumen operativo:
 
-- Rondas mínimas obligatorias: **R0** (Semgrep + `pnpm audit` moderate + Slither si `contracts/`) + **R1** (discovery) + **R3** (polish + senior gate, 9 preguntas). **R2** si R1 dejó MEDIUM o R0 flagueó algo.
+- Rondas mínimas obligatorias: **R0** (Semgrep + `pnpm audit --audit-level=high` + Slither si `contracts/`) + **R1** (discovery) + **R3** (polish + senior gate, 9 preguntas). **R2** si R1 dejó MEDIUM o R0 flagueó algo. (Threshold y detalles canónicos en `enterprise-review/SKILL.md` Paso 0.2.)
 - **Cross-model adversarial OBLIGATORIO** si el diff toca `contracts/**`, `apps/worker/src/**/auth|session/**`, `apps/web/src/wallet/**` o `**/operator**`.
 - Bloqueo único síncrono: ASK-CRITICAL/HIGH. El resto se resuelve en modo autónomo con audit trail en `review/{branch}/{HEAD-SHA-7}/state`.
 - Si verdict ≠ CLEARED tras las rondas (tope duro R5) → BLOQUEO + escalación al director. El pipeline NO avanza a Paso 15.
@@ -711,6 +712,8 @@ design quality issues at commit time (rules D1-D6), but loading skills early
 produces better results than fixing at review time.
 
 ## Reglas de este comando
+
+> **Precedencia**: Los Pasos son el contrato operativo. Las Reglas son resumen de referencia rápida — en caso de conflicto, los Pasos prevalecen. Si una Regla y un Paso discrepan, el Paso es correcto y la Regla debe corregirse.
 
 1. **Rama git distinta de main** — Paso 0 obligatorio. `CLAUDE.md` prohibe trabajar en `main`. Si esta en main, BLOQUEAR y proponer rama.
 2. **Filtro senior es gate** — al final del Paso 5 (plan) y Paso 10 (codigo): "¿un ingeniero de Apple/Microsoft/Google validaria esto?". Si NO, replantear antes de avanzar.

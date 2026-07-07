@@ -7,10 +7,6 @@ description: >-
   Verboso por defecto. Usar como /enforce-skills <descripcion de tarea>.
 trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar"
 scope: root
-auto_invoke:
-  - "iniciar tarea compleja"
-  - "cargar skills antes de implementar"
-  - "verificar skills relevantes"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
