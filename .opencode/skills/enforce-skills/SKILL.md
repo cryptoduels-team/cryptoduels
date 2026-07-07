@@ -34,10 +34,10 @@ Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline uni
 [5]  Compilar y presentar Brief (incluye filtro senior)
 [6]  Confirmar con usuario
 [7]  TDD RED: escribir tests que describen el comportamiento deseado
-[8]  SDD: explorar + proponer + spec + design + tasks   ← solo SUSTANCIAL
+[8]  SDD: explorar + proponer + spec + design + tasks   ← MODERADO+
 [9]  Aplicar (GREEN para MODERADO+, fix directo para TRIVIAL)   ← Fases 2, 3, 4
 [10] REFACTOR: simplificar manteniendo tests verdes (incluye filtro senior)
-[11] SDD: verificar                                     ← solo SUSTANCIAL
+[11] SDD: verificar                                     ← MODERADO+
 [12] Desglose final en lenguaje simple                  ← MODERADO+, opcional TRIVIAL
 [13] Guardar aprendizajes en Engram (mem_save)
 [14] Enterprise-review automático (3 rondas obligatorias: R0 + R1 + R3, R2 si MEDIUM/Semgrep)  ← OBLIGATORIO
@@ -79,7 +79,7 @@ En el Paso 1, clasificar la tarea en uno de tres niveles:
 | Nivel | Criterio | Pipeline |
 |-------|----------|----------|
 | **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + 9 (fix directo) + 13 (mem_save si hay aprendizaje). Desglose (Paso 12) opcional — si el diff se entiende solo, saltar. Sin TDD ni SDD. **Salta 14-15 por defecto** (`[SKIP 14] tarea TRIVIAL`). |
-| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 9 (GREEN) + 10 (REFACTOR) + 12 (desglose) + 13 (mem_save) + 14-15 (review + ship). Sin SDD formal. |
+| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 8 (SDD) + 9 (GREEN) + 10 (REFACTOR) + 11 (verify) + 12 (desglose) + 13 (mem_save) + 14-15 (review + ship). |
 | **SUSTANCIAL** | 4+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-15 con TDD + SDD. Desglose (Paso 12) obligatorio. |
 
 **Árbol de decisión** (resuelve el solapamiento en exactamente 3 archivos — evalúa en orden, primer match gana):
@@ -90,12 +90,12 @@ En el Paso 1, clasificar la tarea en uno de tres niveles:
 **Imprimir la clasificacion al usuario:**
 ```
 Complejidad: TRIVIAL — 1 archivo, fix puntual. TDD/SDD no aplica.
-Complejidad: MODERADO — 3 archivos, feature localizada. TDD + aplicar, sin SDD formal.
+Complejidad: MODERADO — 3 archivos, feature localizada. TDD + SDD + aplicar.
 Complejidad: SUSTANCIAL — 8 archivos, feature cross-cutting. Pipeline TDD + SDD completo.
 ```
 
 **TDD se aplica siempre que la complejidad sea MODERADO o superior.** Solo TRIVIAL se salta TDD
-(typos, traducciones, ajustes CSS). SDD se aplica solo en SUSTANCIAL.
+(typos, traducciones, ajustes CSS). SDD se aplica en MODERADO y SUSTANCIAL.
 La carga de skills (Pasos 0-5: rama git + parsear + inventario + Core + Engram + brief) SIEMPRE se ejecuta.
 
 ---
@@ -301,14 +301,14 @@ Formato exacto y filtro senior gate documentados en `references/brief-format.md`
 Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 
 - **TRIVIAL**: `"Brief compilado con N skills. Aplicar fix directo?"`
-- **MODERADO**: `"Brief compilado con N skills. Aplicar con Deep-read?"`
+- **MODERADO**: `"Brief compilado con N skills. Proceder con TDD + SDD pipeline?"`
 - **SUSTANCIAL**: `"Brief compilado con N skills. Proceder con TDD + SDD pipeline?"`
 
 **No escribir codigo hasta que el usuario confirme.**
 
 Flujo segun nivel:
 - **TRIVIAL**: saltar al Paso 9 (fix directo) → Paso 12 (desglose, opcional si el diff se entiende solo) → Paso 13 (`mem_save` si hay aprendizaje). Sin TDD ni SDD ni REFACTOR. Salta 14-15 por defecto (`[SKIP 14]`).
-- **MODERADO**: Paso 7 (TDD RED) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 12 (desglose) → Paso 13 (`mem_save`) → Paso 14 (review) → Paso 15 (ship). Sin SDD.
+- **MODERADO**: Paso 7 (TDD RED) → Paso 8 (SDD) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`) → Paso 14 (review) → Paso 15 (ship).
 - **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`) → Paso 14 (review) → Paso 15 (ship).
 
 ## Paso 7: TDD RED — Escribir tests que describen el comportamiento deseado
@@ -412,9 +412,9 @@ los tests (no el codigo de produccion) antes de continuar.
 
 ---
 
-## Paso 8: SDD Pipeline (solo SUSTANCIAL)
+## Paso 8: SDD Pipeline (MODERADO+)
 
-**Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
+**Saltar este paso si la complejidad es TRIVIAL.**
 
 Ejecutar SDD en orden, **delegando cada fase a un sub-agente** via `task()`. El diseño SDD de gentle-ai (https://github.com/Gentleman-Programming/gentle-ai) dicta: el ORCHESTRATOR delega, el EXECUTOR ejecuta. Respeta el ORCHESTRATOR GATE de los skills SDD — no lo overridees.
 
@@ -606,9 +606,9 @@ Si durante Deep-read (Paso 9) o REFACTOR (Paso 10) detectas un bug, error, anti-
 
 Si el problema esta en el camino de tu trabajo, **resuelvelo en este pase**. El filtro senior aplica unconditional sobre todo el codebase tocado, no solo sobre las lineas del diff original. Cualquier excepcion (problema demasiado grande para esta tarea) requiere ASK explicito al director — y debe quedar registrado en Engram con un topic_key como `tech-debt/{modulo}/{slug}` para no perderse.
 
-## Paso 11: Verificar (solo SUSTANCIAL)
+## Paso 11: Verificar (MODERADO+)
 
-**Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
+**Saltar este paso si la complejidad es TRIVIAL.**
 
 ```
 ━━━ Paso 11/15: Verificar ━━━
@@ -717,7 +717,7 @@ produces better results than fixing at review time.
 
 1. **Rama git distinta de main** — Paso 0 obligatorio. `CLAUDE.md` prohibe trabajar en `main`. Si esta en main, BLOQUEAR y proponer rama.
 2. **Filtro senior es gate** — al final del Paso 5 (plan) y Paso 10 (codigo): "¿un ingeniero de Apple/Microsoft/Google validaria esto?". Si NO, replantear antes de avanzar.
-3. **Skills SIEMPRE, TDD para MODERADO+, SDD solo SUSTANCIAL** — skills (Pasos 1-5) siempre. TDD (Paso 7) para MODERADO y SUSTANCIAL. SDD (Paso 8) solo SUSTANCIAL.
+3. **Skills SIEMPRE, TDD para MODERADO+, SDD para MODERADO+** — skills (Pasos 1-5) siempre. TDD (Paso 7) para MODERADO y SUSTANCIAL. SDD (Paso 8) para MODERADO y SUSTANCIAL.
 4. **TDD antes de SDD** — los tests describen el comportamiento deseado ANTES de disenar la solucion. SDD planifica COMO resolver lo que los tests ya validaron.
 5. **RED obligatorio** — al menos 1 test DEBE fallar en la fase RED. Si todos pasan, los tests no cubren el bug.
 6. **Verbosidad obligatoria, SKIPs opt-in** — cada paso imprime output visible. SKIPs solo con `--verbose-skills` para no saturar la consola con 80+ lineas por defecto.
