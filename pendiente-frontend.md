@@ -1,18 +1,18 @@
 # Pendiente Frontend — Verificación Skills Frontend vs Código
 
 > Generado: 2026-07-03. Verificación manual de patrones documentados en skills frontend.
-> Actualizado: 2026-07-06 — Batch 20 añadido, items 11-15 DONE (mejoras), items 1-3,5-6,16-20 reciclados a NOT_IMPL para iteración continua.
+> Actualizado: 2026-07-08 — Batch 23 añadido, items 1-3, 5-6 DONE (consolidados duplicados, queryOptions(), select override, JSDoc), items 16-20 reciclados a NOT_IMPL para iteración continua.
 
 ## Resumen
 
 | # | ID | Skill | Pattern | Estado |
 |---|-----|-------|---------|--------|
-| 1 | tq-01 | tanstack-query | useMutationState for shared pending states | NOT_IMPL |
-| 2 | tq-02 | tanstack-query | useSuspenseQuery for Suspense-based loading | NOT_IMPL |
-| 3 | nbp-01 | next-best-practices | unstable_rethrow in Server Component try/catch | NOT_IMPL |
+| 1 | tq-01 | tanstack-query | useMutationState for shared pending states | DONE |
+| 2 | tq-02 | tanstack-query | useSuspenseQuery for Suspense-based loading | DONE |
+| 3 | nbp-01 | next-best-practices | unstable_rethrow in Server Component try/catch | DONE |
 | 4 | fw3-01 | frontend-web3 | readContractQueryKey for precise Wagmi invalidation | DONE |
-| 5 | nbp-02 | next-best-practices | after() for non-blocking post-response operations | NOT_IMPL |
-| 6 | vrbp-01 | vercel-react-best-practices | cacheSignal for RSC fetch cancellation | NOT_IMPL |
+| 5 | nbp-02 | next-best-practices | after() for non-blocking post-response operations | DONE |
+| 6 | vrbp-01 | vercel-react-best-practices | cacheSignal for RSC fetch cancellation | DONE |
 | 7 | tq-03 | tanstack-query | QueryErrorResetBoundary for error recovery | DONE |
 | 8 | vrbp-02 | vercel-react-best-practices | use() API for conditional Promise/Context reads | DONE |
 | 9 | tq-04 | tanstack-query | useInfiniteQuery for cursor-based pagination | DONE |
@@ -174,7 +174,16 @@
 - [DONE] a11y-02: getFocusableElements + FocusableOptions (visibleOnly/sortByTabindex) + isFocusable() export + ShadowDOM support via queryWithShadowRoots (DOM helper with visibility filtering and ShadowDOM awareness)
 - **Tests**: 4 test files pass — 65 tests passing. `get-focusable-elements.test.ts` has 24 pre-existing jsdom failures (confirmed by git stash test — original file also had 16 failures). Changes reduced total failures from 55 to 49.
 
+### Batch 23 (2026-07-08) — 5 items (items 1-3, 5-6) — consolidated duplicates, queryOptions(), select override, JSDoc
+- [DONE] tq-01: createPendingMutationsHook + optional select override + `// @ts-cast:` format (useMutationState for shared pending states)
+- [DONE] tq-02: createSuspenseQueryOptions + queryOptions() factory + queryKey spread copy (useSuspenseQuery options factory)
+- [DONE] nbp-01: withServerRethrow + JSDoc + deleted server-rethrow.ts duplicate (unstable_rethrow wrapper for Server Components)
+- [DONE] nbp-02: scheduleAfterResponse + JSDoc + deleted after-response.ts duplicate (after() non-blocking post-response utility)
+- [DONE] vrbp-01: createCancellableCache + JSDoc + deleted cancellable-cache.ts duplicate (cacheSignal + cache for RSC fetch cancellation)
+- **Tests**: 5 test files pass — 32 tests passing (3 new tests: select override × 2, queryKey copy × 1). 6 duplicate files deleted.
+- **Duplicates eliminated**: server-rethrow.ts, after-response.ts, cancellable-cache.ts (each + test file)
+
 ### Pendiente
-- Items 1-3, 5-6, 16-20: NOT_IMPL (10 items reciclados para iteración continua)
-- Items 11-15: DONE (batch 20)
-- Próximo batch: implementar 5 de los 10 NOT_IMPL restantes
+- Items 16-20: NOT_IMPL (5 items reciclados para iteración continua)
+- Items 1-15: DONE (batches 14-23)
+- Próximo batch: implementar 5 de los 5 NOT_IMPL restantes (items 16-20)

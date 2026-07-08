@@ -90,4 +90,33 @@ describe("createPendingMutationsHook", () => {
       }),
     );
   });
+
+  it("uses custom select function when provided", () => {
+    const customSelect = vi.fn(
+      (m: { state: { variables: unknown } }) => m.state.variables as string,
+    );
+    const usePendingDeposits = createPendingMutationsHook<string>({
+      mutationKey: ["deposit"],
+      select: customSelect,
+    });
+    const result = usePendingDeposits();
+    expect(customSelect).toHaveBeenCalled();
+    expect(result).toHaveLength(2);
+  });
+
+  it("passes custom select to useMutationState", () => {
+    const customSelect = vi.fn(
+      (m: { state: { variables: unknown } }) => m.state.variables as string,
+    );
+    const usePendingDeposits = createPendingMutationsHook<string>({
+      mutationKey: ["deposit"],
+      select: customSelect,
+    });
+    usePendingDeposits();
+    expect(useMutationState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: customSelect,
+      }),
+    );
+  });
 });
