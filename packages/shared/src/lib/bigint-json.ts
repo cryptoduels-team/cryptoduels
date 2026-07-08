@@ -11,9 +11,7 @@
  *
  * Consumers: logger, WS message outbox, HTTP responses, frontend WS client.
  *
- * @see apps/worker/src/lib/json.ts — duplicate that exists for the worker
- *      process. This shared copy allows the frontend to import without
- *      crossing the apps/ boundary.
+ * @see apps/worker/src/lib/json.ts — re-exports from here (single source of truth).
  */
 export function bigIntReplacer(_key: string, value: unknown): unknown {
   return typeof value === 'bigint' ? value.toString() : value;
