@@ -13,8 +13,8 @@
  *     hex but Wagmi/viem may return mixed case — comparison MUST be canonical).
  *   - When `wsWinner` is undefined, every well-formed matching log is `verified`
  *     (no cross-validation possible without a hint).
- *   - When skipping, surfaces a structured reason via `onSkip` callback so
- *     observability stays intact (caller receives skip details).
+ *   - When skipping, surfaces a structured reason via the optional `onSkip`
+ *     callback when provided (caller receives skip details for observability).
  *
  * @security CRITICAL: this function decides whether a duel result agrees with
  *   on-chain truth. A bug here masks fund-loss-adjacent state. Property tests
@@ -45,6 +45,7 @@ export interface DuelResolvedLog {
     seed?: bigint;
     gameType?: number;
   };
+  blockNumber?: bigint;
 }
 
 /**
@@ -80,7 +81,7 @@ export interface SkipEvent {
  *
  * `SkipEvent.duelId` carries the LOG'S duelId (or watched id when args is
  * absent / no duelId in args). Callers can compare against the watched id
- * to surface cross-duel leakage attempts. Forward to logs/alerts via `onSkip`.
+ * to surface cross-duel leakage attempts. Forward to logs/alerts by passing an `onSkip` callback.
  */
 export function extractAndVerifyDuelLog(
   logs: ReadonlyArray<DuelResolvedLog>,
