@@ -45,4 +45,11 @@ describe("createSuspenseQueryOptions", () => {
     });
     expect(config).toHaveProperty("gcTime", 60_000);
   });
+
+  it("creates a copy of queryKey (does not pass original reference)", () => {
+    const key = ["duels", "detail", "123"];
+    const config = createSuspenseQueryOptions(key, vi.fn());
+    expect(config.queryKey).not.toBe(key);
+    expect(config.queryKey).toEqual(key);
+  });
 });
