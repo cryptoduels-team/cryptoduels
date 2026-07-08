@@ -79,7 +79,7 @@ describe('DuelLogVerifier · property-based invariants', () => {
   // case-folding) MUST yield `state: 'mismatch'`. The verifiedResult MUST
   // contain the chain winner — never the WS hint.
   //
-  // Why it matters: Sentry alerts and UI banners depend on this state.
+  // Why it matters: UI banners and observability depend on this state.
   // Returning 'verified' on a mismatch would silently mask a fund-loss
   // adjacent disagreement.
   //
@@ -128,7 +128,7 @@ describe('DuelLogVerifier · property-based invariants', () => {
   // well-formed log, since there is nothing to disagree with.
   //
   // Why it matters: a case-sensitive comparison would generate a flood of
-  // false-positive mismatches (Sentry fatal-level), drowning real alerts.
+  // false-positive mismatches, drowning real alerts.
   //
   // L3 fix: case mutation is on the hex body only (preserves '0x' prefix),
   // matching real Wagmi/viem checksum output.
@@ -208,7 +208,7 @@ describe('DuelLogVerifier · property-based invariants', () => {
   // multiple duels resolve in the same block (concurrent matchmaking).
   //
   // Why it matters: returning the wrong duel's data would attribute prize
-  // and seed to the wrong context — Sentry would alert with stale info or
+  // and seed to the wrong context — observability would surface stale info or
   // (worse) the UI would render a winner from another match.
 
   it('INV-VerifierFiltersUnrelatedDuelIds — logs for other duelIds are skipped', () => {

@@ -244,7 +244,7 @@ describe('Web3WalletBridge — balanceError diagnostic logger', () => {
 
   it('W3B.9b — isConnected=true + balanceError + address=undefined: log uses null fallback (race window)', () => {
     // wagmi can briefly report isConnected=true before address is hydrated.
-    // The diagnostic log must coerce undefined → null so Sentry sees the gap.
+    // The diagnostic log must coerce undefined → null so observability sees the gap.
     mockUseAccount.mockReturnValue({
       address: undefined,
       isConnected: true,
