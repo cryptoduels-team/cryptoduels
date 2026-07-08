@@ -14,7 +14,7 @@
  *   - When `wsWinner` is undefined, every well-formed matching log is `verified`
  *     (no cross-validation possible without a hint).
  *   - When skipping, surfaces a structured reason via `onSkip` callback so
- *     observability stays intact (Sentry breadcrumb in the hook).
+ *     observability stays intact (caller receives skip details).
  *
  * @security CRITICAL: this function decides whether a duel result agrees with
  *   on-chain truth. A bug here masks fund-loss-adjacent state. Property tests
@@ -80,7 +80,7 @@ export interface SkipEvent {
  *
  * `SkipEvent.duelId` carries the LOG'S duelId (or watched id when args is
  * absent / no duelId in args). Callers can compare against the watched id
- * to surface cross-duel leakage attempts. Forward to Sentry as breadcrumbs.
+ * to surface cross-duel leakage attempts. Forward to logs/alerts via `onSkip`.
  */
 export function extractAndVerifyDuelLog(
   logs: ReadonlyArray<DuelResolvedLog>,

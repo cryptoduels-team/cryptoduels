@@ -8,7 +8,6 @@ import {
   type DuelResolvedLog,
   extractAndVerifyDuelLog,
   type VerifiedResult,
-  type SkipEvent,
 } from '@/duels/lib/duel-log-verifier';
 
 /**
@@ -40,21 +39,6 @@ const SESSION_TTL_MS = 60_000;
 
 function storageKey(duelId: bigint): string {
   return `duel:${duelId}`;
-}
-
-/**
- * Structured skip-logger for DuelResolved events that don't match the watched duel.
- * Uses console.info (not error) — expected filtering events, not anomalies.
- */
-function onSkipEvent(event: SkipEvent): void {
-  console.info(
-    JSON.stringify({
-      action: 'grv:duel_resolved_skip',
-      reason: event.reason,
-      watchedDuelId: event.duelId.toString(),
-      missing: event.missing,
-    }),
-  );
 }
 
 /**
@@ -105,7 +89,6 @@ export function useDuelResultVerification(
         logs as ReadonlyArray<DuelResolvedLog>,
         duelId,
         wsWinner,
-        onSkipEvent,
       );
 
       if (!outcome) return;

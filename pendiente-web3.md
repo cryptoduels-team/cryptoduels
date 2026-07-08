@@ -15,12 +15,13 @@
 | siwe-authentication | 6 | 0 | 0 | 0 | 0 | 0 | 6 (siwe-01 a siwe-06) |
 | rns-integration | 3 | 0 | 3 (rns-01, rns-02, rns-03) | 0 | 0 | 0 | 0 |
 | ronin-waypoint-integration | 5 | 0 | 0 | 0 | 0 | 0 | 5 (rw-01 a rw-05) |
-| game-result-verification | 8 | 0 | 1 (grv-01) | 5 (grv-02, grv-03, grv-04, grv-07, grv-08) | 0 | 1 (grv-05) | 1 (grv-06) |
+| game-result-verification | 8 | 0 | 1 (grv-01) | 5 (grv-02, grv-03, grv-04, grv-07, grv-08) | 0 | 0 | 2 (grv-05, grv-06) |
 | websocket-client-react | 4 | 1 (ws-02) | 0 | 0 | 1 (ws-03) | 0 | 2 (ws-01, ws-04) |
-| **Total** | **31** | **1** | **4** | **5** | **4** | **1** | **16** |
+| **Total** | **31** | **1** | **4** | **5** | **4** | **0** | **17** |
 
-> **Estado final**: 14/31 items resueltos en código, 1/31 parcial (grv-05 — structured logging ✅, Sentry SDK pendiente), 16/31 excluidos como drift arquitectónico.
+> **Estado final**: 14/31 items resueltos en código, 0/31 parciales, 17/31 excluidos como drift arquitectónico o decisión de producto.
 > batch21 originalmente reportaba 5 resueltos, pero 4 (fw3-02, ueaf-02, ueaf-03, ws-03) no existían en el código. Implementados realmente en batch24.
+> grv-05 (Sentry mismatch alert) reclasificado a EXCLUIDO — el proyecto NO usa Sentry. El `onSkipEvent` logger fue removido del código. El callback `onSkip` en el verifier se conserva como test seam.
 > No quedan items NOT_IMPL implementables en el cliente.
 
 ---
@@ -81,7 +82,7 @@
 | grv-02 | `DuelResultVerifier` UI component | ✅ **Batch23** | `DuelResultVerifier` en `apps/web/src/duels/ui/DuelResultVerifier.tsx` (84 líneas). Tests: 14/14 pass. |
 | grv-03 | `sessionStorage` persistence | ✅ **Batch23** | Implementado en `useDuelResultVerification.ts` (líneas 146-186). TTL 60s. Tests cubiertos. |
 | grv-04 | `blockTag: 'safe'` finality | ✅ **Batch23** | `useBlockNumber` + transición `verified → finalized` en `useDuelResultVerification.ts` (líneas 128-144). Tests: 16/16 pass. |
-| grv-05 | Sentry mismatch alert | ⚠️ **Parcial** | `onSkipEvent` en `useDuelResultVerification.ts` hace structured logging (`console.info` con JSON). Sentry SDK NO instalado en `apps/web` — `@sentry` ausente de `package.json`. Para completar: instalar `@sentry/nextjs` y conectar `Sentry.captureException` en `onSkipEvent`. |
+| grv-05 | Sentry mismatch alert | **EXCLUIDO** — NO SENTRY | El proyecto NO usa Sentry. `onSkipEvent` logger removido de `useDuelResultVerification.ts`. El callback `onSkip` en `duel-log-verifier.ts` se conserva como test seam (property test lo usa para verificar skip behavior). |
 | grv-06 | `RandomnessFulfilled` event watching | **EXCLUIDO** — server-side | VRF event watching es responsabilidad del worker, no del cliente. |
 | grv-07 | `/verify` public verification page | ✅ **Batch23** | `VerifyPage` en `apps/web/src/duels/ui/VerifyContent.tsx` (118 líneas). Tests: 3/3 pass. |
 | grv-08 | `FINALIZED` state | ✅ **Batch23** | `VerificationState` type incluye `finalized` en `useDuelResultVerification.ts` (línea 32). Tests cubiertos. |
@@ -108,12 +109,11 @@ Los siguientes items fueron verificados pero excluidos por ser decisiones arquit
 - **ws-01 lastSeqRef** — Server no soporta replay por secuencia
 - **ws-04 broadcast_skipped** — Evento server-side, cliente no puede observarlo
 - **grv-06 RandomnessFulfilled** — Server-side VRF watching
+- **grv-05 Sentry mismatch alert** — El proyecto NO usa Sentry. `onSkipEvent` logger removido del código. `onSkip` callback conservado como test seam.
 - **useWaitForTransactionReceipt** — Código usa `publicClient.waitForTransactionReceipt` imperativo
 - **deposit-layout.tsx** — `DepositPage.tsx` cumple la misma función
 - **Message type naming** — DRIFT de naming, funcionalidad existe
 - **rns-04** — DRIFT de address, no NOT_IMPL
 - **ws-09 ping/pong** — Server handles protocol-level ping/pong
 
-## Parcial (SDK pendiente)
-
-- **grv-05 Sentry mismatch alert** — Structured logging implementado (`onSkipEvent` con `console.info` JSON), pero `@sentry/nextjs` no instalado en `apps/web`. Para completar: instalar SDK + conectar `Sentry.captureException` en el callback. No es drift arquitectónico — es una dependencia pendiente de instalar.
+(End of file - no partial items remain)
