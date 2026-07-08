@@ -1,8 +1,8 @@
-import { parseEventLogs, erc20Abi, type Hash, type PublicClient } from 'viem';
+import { isAddressEqual, parseEventLogs, erc20Abi, type Hash, type PublicClient } from 'viem';
 import { USDC_ADDRESS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 
-/** Timeout for waiting on a transaction receipt (5 Ronin L2 blocks ~ 60s). */
+/** Timeout for waiting on a transaction receipt (~60s, allows for RPC delays and reorgs). */
 const RECEIPT_TIMEOUT_MS = 60_000;
 
 /**
@@ -35,7 +35,7 @@ export async function verifyApprovalEvent(
   if (receipt.status !== 'success') {
     throw new Error(`Approval tx reverted — hash: ${txHash}`);
   }
-  const usdcLogs = receipt.logs.filter((l) => l.address === USDC_ADDRESS);
+  const usdcLogs = receipt.logs.filter((l) => isAddressEqual(l.address, USDC_ADDRESS));
   const logs = parseEventLogs({
     abi: erc20Abi,
     eventName: 'Approval',
@@ -81,7 +81,7 @@ export async function verifyDepositEvent(
   if (receipt.status !== 'success') {
     throw new Error(`Deposit tx reverted — hash: ${txHash}`);
   }
-  const vaultLogs = receipt.logs.filter((l) => l.address === VAULT_ADDRESS);
+  const vaultLogs = receipt.logs.filter((l) => isAddressEqual(l.address, VAULT_ADDRESS));
   const logs = parseEventLogs({
     abi: vaultAbi,
     eventName: 'Deposited',

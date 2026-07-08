@@ -11,6 +11,7 @@ const mockParseEventLogs = vi.fn();
 
 vi.mock('viem', () => ({
   parseEventLogs: (...args: unknown[]) => mockParseEventLogs(...args),
+  isAddressEqual: (a: string, b: string) => a.toLowerCase() === b.toLowerCase(),
   erc20Abi: [],
 }));
 
