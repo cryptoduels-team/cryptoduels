@@ -482,14 +482,18 @@ describe('useWebSocket', () => {
 
       expect(result.current.state).toBe('disconnected');
 
+      // Capture instance count BEFORE advancing timers — stale reconnect
+      // timers from closes #1 and #2 must NOT bypass the open circuit.
+      const countBefore = MockWebSocket.instances.length;
+
       // Advance past backoff — circuit is OPEN, no reconnect should happen
       await act(async () => {
         vi.advanceTimersByTime(35_000);
       });
       // Should still be disconnected — circuit prevents reconnect
-      const countAfter = MockWebSocket.instances.length;
-      // The last instance is from the 3rd close, no new one should appear
       expect(result.current.state).toBe('disconnected');
+      // No new WebSocket created by stale timers bypassing the circuit
+      expect(MockWebSocket.instances.length).toBe(countBefore);
     });
 
     it('CB.2 — half-open probe after CIRCUIT_OPEN_MS (30s)', async () => {

@@ -168,6 +168,18 @@ export function useWebSocket({
     if (!isBrowser || !isConnected || !address || !connectorClient || !mountedRef.current) return;
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
+    // Circuit breaker guard — stale reconnect timers queued before the circuit
+    // opened must not bypass the breaker by spawning a new WebSocket.
+    if (circuitRef.current === 'open') {
+      const elapsed = Date.now() - circuitOpenAtRef.current;
+      if (elapsed < CIRCUIT_OPEN_MS) {
+        setState('disconnected');
+        return;
+      }
+      circuitRef.current = 'half-open';
+      wsLog('ws:circuit_half_open', { elapsed });
+    }
+
     // Batch 2.2: Abort previous connection's controller before opening new one
     abortRef.current?.abort();
     const controller = new AbortController();
