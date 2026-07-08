@@ -10,7 +10,7 @@
  *   - UW.E5  SIWE signMessageAsync throws → ws:siwe_auth_failed log + close 4001
  *   - UW.E6  flushQueue logs expired entries (ws:flush_expired_dropped)
  *   - UW.E7  ws.onerror → ws:transport_error log + ws.close()
- *   - UW.E8  auth code 4001 with authFailures >= MAX → ws:auth_exhausted + disconnect
+ *   - UW.E8  auth code 4001 with authFailures >= MAX → ws:circuit_opened + disconnect
  *   - UW.E9  disconnect() clears active reconnect timer
  */
 
@@ -25,12 +25,8 @@ vi.mock('wagmi', () => ({
   useSignMessage: vi.fn(() => ({ signMessageAsync: mockSignMessageAsync })),
 }));
 
-vi.mock('siwe', () => ({
-  SiweMessage: class MockSiweMessage {
-    prepareMessage() {
-      return 'prepared-siwe-message';
-    }
-  },
+vi.mock('viem/siwe', () => ({
+  createSiweMessage: vi.fn(() => 'prepared-siwe-message'),
 }));
 
 vi.mock('@/contracts/addresses', () => ({ CHAIN_ID: 2020 }));
@@ -296,7 +292,7 @@ describe('useWebSocket — error/edge paths', () => {
     expect(ws.close).toHaveBeenCalled();
   });
 
-  it('UW.E8 — code 4001 after MAX_AUTH_FAILURES logs ws:auth_exhausted', async () => {
+  it('UW.E8 — code 4001 after MAX_AUTH_FAILURES logs ws:circuit_opened', async () => {
     setWalletConnected(true);
     // SIWE fails 3 times consecutively → authFailuresRef reaches MAX
     mockSignMessageAsync.mockRejectedValue(new Error('persistent-reject'));
@@ -304,7 +300,7 @@ describe('useWebSocket — error/edge paths', () => {
 
     // Walk through 3 SIWE failures. Each triggers close(4001, 'auth_failed')
     // → onclose with code=4001 increments authFailuresRef via SIWE catch.
-    // Once authFailuresRef >= MAX (3), onclose hits ws:auth_exhausted.
+    // Once authFailuresRef >= MAX (3), onclose hits ws:circuit_opened.
     for (let i = 0; i < 3; i++) {
       const ws = MockWebSocket.lastInstance();
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
@@ -322,7 +318,7 @@ describe('useWebSocket — error/edge paths', () => {
     }
 
     expect(wsLog).toHaveBeenCalledWith(
-      'ws:auth_exhausted',
+      'ws:circuit_opened',
       expect.objectContaining({ failures: expect.any(Number) }),
     );
   });

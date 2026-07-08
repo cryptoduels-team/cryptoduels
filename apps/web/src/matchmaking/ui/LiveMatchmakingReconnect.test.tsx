@@ -32,6 +32,20 @@ const { mockRouter, mockUseWallet, mockSearchParamGet, mockWs } = vi.hoisted(() 
   },
 }));
 
+vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
+  useBatchRnsNames: vi.fn(({ addresses }) =>
+    addresses.map((addr: string) => ({
+      address: addr,
+      name: null,
+      isLoading: false,
+      isError: false,
+    })),
+  ),
+  formatRnsDisplay: vi.fn((result: { name: string | null; address: string }) =>
+    result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
+  ),
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),

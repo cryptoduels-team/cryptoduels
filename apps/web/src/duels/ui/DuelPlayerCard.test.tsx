@@ -7,7 +7,11 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@sky-mavis/tanto-widget', () => ({
+  useRnsName: vi.fn(() => ({ data: undefined, isLoading: false })),
+}));
 
 import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
 

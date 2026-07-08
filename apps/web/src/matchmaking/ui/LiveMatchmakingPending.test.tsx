@@ -16,6 +16,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks (hoisted) ===
 
+vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
+  useBatchRnsNames: vi.fn(({ addresses }) =>
+    addresses.map((addr: string) => ({
+      address: addr,
+      name: null,
+      isLoading: false,
+      isError: false,
+    })),
+  ),
+  formatRnsDisplay: vi.fn((result: { name: string | null; address: string }) =>
+    result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
+  ),
+}));
+
 const { mockRouter, mockUseWallet, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
   mockRouter: { push: vi.fn(), replace: vi.fn() },
   mockUseWallet: vi.fn(),
