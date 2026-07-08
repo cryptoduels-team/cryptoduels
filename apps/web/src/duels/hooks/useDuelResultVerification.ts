@@ -86,6 +86,8 @@ export function useDuelResultVerification(
       if (terminalRef.current) return;
 
       // onSkip omitted — structured logging (console.info) was removed with grv-05.
+      // TODO-SPEC: wire onSkip to console.error with JSON for fund-adjacent skip events
+      // (partial-decode, missing-args) — GGA Security Logging rule requires structured logs.
       // The onSkip API remains available in extractAndVerifyDuelLog for future wiring.
       const outcome = extractAndVerifyDuelLog(
         logs as ReadonlyArray<DuelResolvedLog>,
@@ -118,7 +120,7 @@ export function useDuelResultVerification(
   // biome-ignore lint/correctness/useExhaustiveDependencies: only safeBlock triggers finality check
   useEffect(() => {
     if (state.kind !== 'verified' || !safeBlock) return;
-    if (state.blockNumber <= safeBlock) {
+    if (state.blockNumber > 0n && state.blockNumber <= safeBlock) {
       setState({ kind: 'finalized', verifiedResult: state.verifiedResult });
       // Cleanup sessionStorage on finalized
       if (duelId) sessionStorage.removeItem(storageKey(duelId));
