@@ -85,7 +85,7 @@ export function useDuelResultVerification(
       if (!duelId) return;
       if (terminalRef.current) return;
 
-      // onSkip omitted — skip-event observability deferred (grv-05 Sentry removal).
+      // onSkip omitted — structured logging (console.info) was removed with grv-05.
       // The onSkip API remains available in extractAndVerifyDuelLog for future wiring.
       const outcome = extractAndVerifyDuelLog(
         logs as ReadonlyArray<DuelResolvedLog>,
@@ -102,10 +102,7 @@ export function useDuelResultVerification(
       if (outcome.state === 'mismatch') {
         setState({ kind: 'mismatch', verifiedResult: outcome.verifiedResult });
       } else {
-        // Capture blockNumber from the log for finality tracking
-        const log = logs[0];
-        const blockNumber = log?.blockNumber ?? 0n;
-        setState({ kind: 'verified', verifiedResult: outcome.verifiedResult, blockNumber });
+        setState({ kind: 'verified', verifiedResult: outcome.verifiedResult, blockNumber: outcome.verifiedResult.blockNumber });
       }
     },
   });

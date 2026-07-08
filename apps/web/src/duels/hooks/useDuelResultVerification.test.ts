@@ -92,6 +92,7 @@ describe('useDuelResultVerification', () => {
         prize: 20_000_000n,
         seed: 123456n,
         gameType: 1,
+        blockNumber: 100n,
       });
     }
   });
@@ -171,6 +172,9 @@ describe('useDuelResultVerification', () => {
     });
 
     expect(result.current.state.kind).toBe('verified');
+    if (result.current.state.kind === 'verified') {
+      expect(result.current.state.blockNumber).toBe(100n);
+    }
   });
 
   it('changing duelId resets state machine (R3-01 fund-safety)', () => {

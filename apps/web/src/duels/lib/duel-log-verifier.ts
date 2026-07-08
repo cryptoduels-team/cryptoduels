@@ -30,6 +30,7 @@ export interface VerifiedResult {
   prize: bigint;
   seed: bigint;
   gameType: number;
+  blockNumber: bigint;
 }
 
 /**
@@ -113,7 +114,7 @@ export function extractAndVerifyDuelLog(
       onSkip?.({ reason: 'partial-decode', duelId, missing });
       continue;
     }
-    const verifiedResult: VerifiedResult = { winner, prize, seed, gameType };
+    const verifiedResult: VerifiedResult = { winner, prize, seed, gameType, blockNumber: log.blockNumber ?? 0n };
     if (wsWinner && winner.toLowerCase() !== wsWinner.toLowerCase()) {
       return { state: 'mismatch', verifiedResult };
     }
