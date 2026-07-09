@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Teaches the AI to design like a high-end agency"
 ---
 
-> Verificado: 2026-05-15. Refresh deep: +Anti-Generic AI 2026 section (shadcn vanilla fatigue, AI slop naming), +saturated accent strategy, +kinetic typography, +CryptoDuels integration section (tokens, vocab, WCAG, cross-refs). Apple Liquid Glass framing expanded as dynamic material principle.
+> Verificado: 2026-07-09. Refresh deep: +MX/Machine Experience design layer, +new anti-slop patterns (mesh gradients, neon glow), +neobrutalism tactile maximalism archetypes, +motion/react import shift, +Tailwind v4.2 color palettes, +performance-as-design-constraint, +shadcn theme presets.
 
 # Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 
@@ -26,6 +26,7 @@ If your generated code includes ANY of the following, the design instantly fails
   - **Color space preference (2026):** When defining tokens in `globals.css` or `@theme inline`, prefer `oklch()` over `hex`/`hsl()` for new palettes. OKLCH is perceptually uniform — equal numerical L changes produce equal perceived lightness changes across hues, eliminating the "yellow looks brighter than blue at the same `--lightness`" problem of HSL. It also unlocks P3 wide-gamut on modern displays. Tailwind v4 ships its default palette in OKLCH for this reason. Provide a hex/rgb fallback line above the `oklch` declaration only if you must support browsers older than Chrome 111 / Safari 15.4 / Firefox 113 (sub-7% of global users in 2026).
 - **Banned Layouts:** Edge-to-edge sticky navbars glued to the top. Symmetrical, boring 3-column Bootstrap-style grids without massive whitespace gaps.
 - **Banned Motion:** Standard `linear` or `ease-in-out` transitions. Instant state changes without interpolation.
+- **Banned AI Slop Visuals (2026):** Purple-to-blue gradient backgrounds, mesh gradients as default backgrounds, 3D floating blobs/shapes, "dark retro with neon glow" aesthetics, cyan accent text on black backgrounds. These are the new generic defaults — the AI slop of 2026. Every AI-generated UI in March 2026 had this exact combination.
 
 ### 2A. THE AI SLOP TRAP (2026 Anti-Pattern Addendum)
 The following patterns are recognized "tells" that instantly signal an AI-generated default. Their presence signals zero taste investment:
@@ -39,6 +40,10 @@ The following patterns are recognized "tells" that instantly signal an AI-genera
 | Framer Motion `spring` with default stiffness/damping | `useSpring({stiffness:100,damping:10})` is the `linear` of motion. Override with intentional physics (see Section 5). |
 | All icons from same weight/family mix | Mixing Lucide, Phosphor, and HeroIcons destroys visual coherence. CryptoDuels: Phosphor Light ONLY. |
 | Generic `Loading...` spinner with no brand personality | Replace with branded skeleton states or animated token-colored indicators. |
+| Purple-to-blue gradient backgrounds or mesh gradients as default | The 2026 equivalent of "blue background with white text". Over 40% of AI-generated code contains design flaws (Second Talent, 2026). |
+| 3D floating blobs, spheres, or abstract shapes | Default DALL-E/Canva output. Signals zero brand thinking. |
+| "Dark retro with neon glow" aesthetic | Cyan text on black, neon green accents — the new Inter + purple gradient. Recognized as AI slop by the community. |
+| Conversational dark patterns in AI-generated microcopy | AI writing nudges users toward profitable actions without explicit consent. Treat AI behavior as part of the interface. |
 
 ## 3. THE CREATIVE VARIANCE ENGINE
 Before writing code, silently "roll the dice" and select ONE combination from the following archetypes based on the prompt's context to ensure the output is uniquely tailored but always premium:
@@ -59,6 +64,8 @@ Linear: violet-to-blue gradient as a single coherent brand signal. Arc: vibrant 
 2. **Editorial Luxury (Lifestyle / Real Estate / Agency):** Warm creams (`#FDFBF7`), muted sage, or deep espresso tones. High-contrast Variable Serif fonts for massive headings. Subtle CSS noise/film-grain overlay (`opacity-[0.03]`) for a physical paper feel.
 3. **Soft Structuralism (Consumer / Health / Portfolio):** Silver-grey or completely white backgrounds. Massive bold Grotesk typography. Airy, floating components with unbelievably soft, highly diffused ambient shadows.
 4. **Barely There UI (Editorial / Luxury / Author / Read-heavy):** A direct counter-reaction to AI-generated visual noise. Almost-hidden navigation that materializes only on scroll. Ultra-thin (300/Light) typography at large sizes. Massive whitespace as the primary structural element — content does the talking, not chrome. Interactions are so subtle they feel like breathing (e.g., a 1px underline that fades in over 600ms on hover). No cards, no shadows, no gradients — just type, space, and a single accent color used sparingly. Use this archetype when the brand sells trust, taste, or substance over spectacle.
+5. **Tactile Maximalism (Creative / Fashion / Cultural):** Dense, energetic layouts packed with rich content in structured grids. Bold colors, retrofuturist textures, and dark-mode-by-default palettes. The opposite of minimalism — every pixel earns its place through visual density, not emptiness. Paired with kinetic typography and scroll-reactive interactions. Use when the brand has a lot of personality and content to showcase.
+6. **Nature Distilled (Wellness / Sustainable / Lifestyle):** Muted earthy tones celebrating skin, wood, and soil. Warm, subtle sophistication replacing cold tech aesthetics. Organic color palettes with handcrafted texture overlays. Paired with anti-grid layouts and organic shapes. Use when sustainability, warmth, or human-centered values are core to the brand.
 
 ### B. Layout Archetypes (Pick 1)
 1. **The Asymmetrical Bento:** A masonry-like CSS Grid of varying card sizes (e.g., `col-span-8 row-span-2` next to stacked `col-span-4` cards) to break visual monotony.
@@ -110,7 +117,23 @@ High-end UIs in 2026 treat typography as motion. Applicable patterns:
 - **Morphing labels:** Short state-change labels (e.g., "Conectar" → "Conectado") use `AnimatePresence` with a quick exit-up/enter-down crossfade instead of an instant swap.
 - **Caution:** Use kinetic typography for primary headings and state transitions ONLY. Body text, labels, and form fields must remain static for readability and WCAG compliance.
 
+### E. Scroll-Triggered & Gesture Animations (motion/react 2026)
+- **Import from `motion/react`, not `framer-motion`:** The canonical import path in 2026 is `motion/react`. `framer-motion` still works but `motion/react` is the maintained entry point for React 19 projects. Import `useAnimate`, `useScroll`, `useTransform`, `useMotionValue`, `useSpring` from `motion/react`.
+- **`useAnimate` + `useInView` combo:** For scroll-triggered animations scoped to a container, combine `useAnimate` with `useInView` to trigger animations only when the scoped element enters the viewport. No `window.addEventListener('scroll')`.
+- **`useScroll` + `useTransform`:** For parallax effects, scroll-linked opacity, and scroll-driven transforms. Chain multiple `useTransform` calls for compound scroll effects.
+- **Gesture animations:** Use `whileHover`, `whileTap`, `whileFocus` on motion components for haptic feedback. `whileTap={{ scale: 0.95, rotate: 2 }}` simulates physical pressing with a slight rotation for organic feel.
+- **Spring physics with `useSpring`:** Attach motion values via `useSpring(motionValue)` for elastic follow effects. Use `type: "spring", bounce: 0.2` for subtle bounce. Override defaults — never use the out-of-the-box `stiffness: 100, damping: 10`.
+- **`layout` prop for reordering:** When items reorder (e.g., tabs, filtered lists), use `layout` on `motion.div` with Radix components via `asChild` to animate layout changes smoothly.
+
+## 5.5. MX ARCHITECTURE (MACHINE EXPERIENCE — 2026)
+High-end UIs in 2026 serve a dual audience: humans AND AI agents. Interfaces must be structured for LLM interpretation without compromising the human experience.
+
+- **Semantic HTML as primary design constraint:** Proper heading hierarchy (H1→H6), logical sectioning (`<article>`, `<section>`, `<nav>`), accurate ARIA labeling. This is not optional — it's an architectural mandate ensuring AI assistants can correctly summarize content before users even visit the interface.
+- **Design for LLM citation:** Content sections should be self-contained, well-structured blocks that make it easy for AI tools to extract and cite accurate information.
+- **Human-first, machine-readable:** These principles enhance both UX and discoverability. They don't conflict with premium aesthetics — the best award-winning sites in 2026 have impeccable semantic structure.
+
 ## 6. PERFORMANCE GUARDRAILS
+- **Performance as design constraint (2026):** Award-winning sites treat performance from day one, not as an optimization pass before launch. Design decisions (blur, gradients, animations) must be evaluated against their runtime cost. If a visual effect causes mobile frame drops, it must be redesigned — not deferred.
 - **GPU-Safe Animation:** Never animate `top`, `left`, `width`, or `height`. Animate exclusively via `transform` and `opacity`. Use `will-change: transform` sparingly and only on elements that are actively animating.
 - **Blur Constraints:** Apply `backdrop-blur` only to fixed or sticky elements (navbars, overlays). Never apply blur filters to scrolling containers or large content areas — this causes continuous GPU repaints and severe mobile frame drops.
 - **Grain/Noise Overlays:** Apply noise textures exclusively to fixed, `pointer-events-none` pseudo-elements (`position: fixed; inset: 0; z-index: 50`). Never attach them to scrolling containers.
@@ -122,6 +145,11 @@ This section is project-specific. Rules here override the generic patterns above
 
 ### 7A. Token Convention (globals.css)
 All color values live in `globals.css` under `@theme inline`. Zero hex literals in component code.
+
+- **Tailwind v4.2+ built-in neutral palettes:** When brand tokens aren't appropriate, Tailwind ships `mauve`, `olive`, `mist`, and `taupe` palettes (v4.2) as premium neutral alternatives to `gray`, `zinc`, `neutral`, `stone`, and `slate`. These are OKLCH-based and perceptually uniform. Use them for system UI elements, borders, and subtle backgrounds where brand colors would be too loud.
+- **shadcn radius tokens:** Use `radius-sm` (`calc(var(--radius) * 0.6)`), `radius-md` (`calc(var(--radius) * 0.8)`), `radius-lg` (`var(--radius)`), `radius-xl` (`calc(var(--radius) * 1.4)`), `radius-2xl` (`calc(var(--radius) * 1.8)`), `radius-3xl` (`calc(var(--radius) * 2.2)`), `radius-4xl` (`calc(var(--radius) * 2.6)`) for consistent spacing. Never hardcode radius values.
+- **Tailwind v4.3 logical properties:** Use `pbs-*`, `pbe-*`, `mbs-*`, `mbe-*`, `inline-*`, `block-*` utilities for logical padding/margin that respects RTL/LTR.
+- **OpenType features:** Use `font-features-*` utilities for advanced typography (ligatures, swashes, stylistic sets) without custom CSS.
 
 ```css
 /* Example: CryptoDuels brand tokens */
@@ -154,6 +182,8 @@ When a new design token is needed, create it in `globals.css` FIRST, then refere
 ### 7D. Cross-References
 - `taste-skill` — premium standards: what "expensive" looks and feels like, how to evaluate a design's quality tier
 - `apple-experience` — motion physics: spring curves, haptic feedback patterns, transition choreography
+- `security-hardening-app` — CSP headers, security headers, WCAG: premium design must be secure design
+- `vercel-react-best-practices` — React 19 performance, React Compiler, Vue Transition patterns
 - Both skills are mandatory reads before implementing non-trivial UI components
 
 ## 8. EXECUTION PROTOCOL
@@ -166,8 +196,8 @@ When generating UI code, follow this exact sequence:
 
 ## 9. PRE-OUTPUT CHECKLIST
 Evaluate your code against this matrix before delivering. This is the last filter.
-- [ ] No banned fonts, icons, borders, shadows, layouts, or motion patterns from Section 2 are present
-- [ ] No AI Slop patterns from Section 2A are present (no vanilla shadcn cards, no neutral-200 borders, no default spring physics)
+- [ ] No banned fonts, icons, borders, shadows, layouts, motion patterns, or AI slop visuals from Section 2 are present
+- [ ] No AI Slop patterns from Section 2A are present (no vanilla shadcn cards, no neutral-200 borders, no default spring physics, no gradient backgrounds, no 3D blobs, no neon glow)
 - [ ] A Vibe Archetype and Layout Archetype from Section 3 were consciously selected and applied
 - [ ] Saturated accent strategy applied (Section 3A): one bold hue on neutral ground, not everywhere
 - [ ] All major cards and containers use the Double-Bezel nested architecture (outer shell + inner core)
@@ -179,5 +209,10 @@ Evaluate your code against this matrix before delivering. This is the last filte
 - [ ] Layout collapses gracefully below `768px` to single-column with `w-full` and `px-4`
 - [ ] All animations use only `transform` and `opacity` — no layout-triggering properties
 - [ ] `backdrop-blur` is only applied to fixed/sticky elements, never to scrolling content
+- [ ] Semantic HTML is correct: heading hierarchy, ARIA labels, logical sectioning (MX Architecture, Section 5.5)
+- [ ] Motion imports from `motion/react`, not `framer-motion` (Section 5E)
+- [ ] No hardcoded radius values — use shadcn radius tokens (Section 7A)
+- [ ] No hardcoded color values — use OKLCH tokens (Section 7A)
 - [ ] CryptoDuels rules honored: `min-h-[100dvh]`, no hex literals, Phosphor Light icons, WCAG 2.2, domain vocab (Section 7)
+- [ ] Performance evaluated as design constraint: no blur on scroll, no GPU-heavy effects on mobile (Section 6)
 - [ ] The overall impression reads as "$150k agency build", not "template with nice fonts"

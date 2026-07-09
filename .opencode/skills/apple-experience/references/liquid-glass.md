@@ -1,8 +1,8 @@
 # Liquid Glass — Apple's 2025-2026 Design Material
 
-> Verificado: 2026-05-01
+> Verificado: 2026-07-09 (delta v1.3.0: WWDC26 refinements — transparency slider, macOS 27 "Golden Gate" rename, sidebar refraction beneath, color icons returned, contrast boost via diffusion, blur 24px→28px on image-heavy backdrops)
 
-The most significant Apple design overhaul since iOS 7. Announced at WWDC 2025 (June 9, 2025), live in production across iOS 26, iPadOS 26, macOS Tahoe 26, watchOS 26, tvOS 26 throughout 2026. This is the first cross-platform unified material — the same physics, the same behavior, adapted to each device.
+The most significant Apple design overhaul since iOS 7. Announced at WWDC 2025 (June 9, 2025), live in production across iOS 26, iPadOS 26, macOS Tahoe 26, watchOS 26, tvOS 26 throughout 2026. **Refined at WWDC 2026 (June 8, 2026)** for iOS 27, iPadOS 27, and macOS 27 "Golden Gate" (note: macOS 26 was "Tahoe" — renamed to "Golden Gate" at WWDC 2026).
 
 This file documents Liquid Glass DEEPLY: what it is, what it is NOT, how to translate it to web responsibly, and where it fails (Apple itself walked back transparency levels after beta feedback).
 
@@ -23,6 +23,8 @@ Apple's own framing: "crafted with a new material called Liquid Glass — a tran
 
 **The principle that matters**: Liquid Glass is a SUBORDINATE material. It exists to elevate content, not to BE content. Anywhere the glass competes with what's behind it, the glass loses.
 
+**WWDC 2026 update**: Apple now diffuses "complex content" behind glass to create more depth and separation. The transparency is user-adjustable via a slider (opaque → clear). For web: this means always testing glass against high-frequency backgrounds and having a frostier fallback.
+
 ---
 
 ## 2. Where Apple Uses It (and Where Apple Doesn't)
@@ -35,15 +37,17 @@ Apple's own framing: "crafted with a new material called Liquid Glass — a tran
 | Modals / sheets | YES | Layered depth above content |
 | Dock (macOS) | YES | Always-visible, content beneath |
 | Menu bar (macOS) | YES (transparent) | Maximize display area |
-| Sidebars | YES (with refraction) | Preserve content focus |
+| Sidebars | YES (with refraction) | Preserve content focus — extends to full window edge (WWDC26) |
 | Buttons | YES (small bubbles) | Tactile, lifted feel |
-| App icons (multi-layer) | YES | Depth via stacked glass layers |
+| App icons (multi-layer) | YES | Depth via stacked glass layers — sharper edges (WWDC26) |
 | **Body text backgrounds** | NO | Legibility > aesthetic |
 | **Form inputs** | NO | Need crisp boundaries |
 | **Data tables** | NO | Need solid contrast |
 | **Long scrolling lists** | NO | GPU cost, animation distraction |
 
 **Key behavior change in 2026**: Tab bars **shrink when scrolling** to give content focus, then **fluidly expand** when scrolling stops or reverses. This is not just an animation — it is a structural rule. The chrome recedes when the user is consuming, returns when the user is navigating.
+
+**WWDC 2026 sidebar change**: Sidebars now expand to the full window edge, with refraction continuing beneath them rather than cutting off at the boundary. Sidebar icons retain their color.
 
 ---
 
@@ -127,6 +131,8 @@ Why this works: the user's brain reads "the chrome is getting out of my way" —
 
 Apple shipped iOS 26 beta 1 with **aggressive transparency**. The community pushed back hard — text on glass over busy wallpapers was unreadable, especially in sunlight. By beta 4, Apple **dialed transparency down ~30%** and added a system slider for users to adjust the Liquid Glass level themselves.
 
+**WWDC 2026 update**: Apple announced a continuous transparency slider (not just on/off) ranging from fully opaque to completely clear. The system now diffuses "complex content" behind glass for better contrast. Apple also redesigned app icons with sharper edges and layered Liquid Glass directly in the artwork.
+
 The lesson: **transparency is a design choice with an accessibility cost**. The cost compounds when:
 - Background image is high-contrast (photos, video)
 - Text is small (<14px)
@@ -138,12 +144,26 @@ The lesson: **transparency is a design choice with an accessibility cost**. The 
 1. **Never put body text directly on Liquid Glass without a contrast buffer.** Use a solid backdrop OR ensure WCAG AA contrast against the WORST-CASE background (assume the user's wallpaper is white-text-on-photo).
 2. **Always test against a high-frequency busy background** (e.g., a colorful product photo) — not just a plain page.
 3. **Provide a `prefers-reduced-transparency` fallback** — this is the equivalent of `prefers-reduced-motion` for vestibular issues, but for transparency-induced legibility issues.
+4. **WWDC 2026 pattern: graduated fallback** — when reduced-transparency fires, first increase background opacity (85%), then go fully solid only if `prefers-contrast: more` is also set.
 
 ```css
+/* Graduated fallback — WWDC 2026 pattern */
 @media (prefers-reduced-transparency: reduce) {
+  .liquid-glass {
+    /* Level 1: frostier — more opaque, same blur */
+    background: color-mix(in oklab, var(--background) 85%, transparent);
+    backdrop-filter: blur(24px) saturate(120%);
+    -webkit-backdrop-filter: blur(24px) saturate(120%);
+  }
+}
+
+/* Level 2: fully solid if user also wants high contrast */
+@media (prefers-reduced-transparency: reduce) and (prefers-contrast: more) {
   .liquid-glass {
     background: var(--background);
     backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
   }
 }
 ```

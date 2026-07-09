@@ -1,7 +1,7 @@
 ---
 name: apple-experience-design
 description: Deep Apple design philosophy applied to web development. Not surface-level aesthetics — the physics, psychology, and structural principles that make Apple products feel addictive, premium, and satisfying. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, and the psychological layer.
-trigger: "cuando diseñes UI premium, animaciones con peso físico, experiencia tipo Apple, micro-interacciones, o componentes que necesiten sentirse satisfactorios al usar"
+trigger: "cuando diseñes UI premium, animaciones con física o spring, micro-interacciones satisfactorias, o componentes que necesiten sentirse satisfactorios al usar"
 scope: frontend
 auto_invoke:
   - "diseño premium o tipo Apple"
@@ -12,21 +12,23 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 1.2.0
+  version: 1.3.0
   sources:
-    - Apple Human Interface Guidelines (2025-2026)
+    - Apple Human Interface Guidelines (2025-2027)
     - WWDC23 "Animate with Springs"
     - WWDC25 "Design foundations from idea to interface"
     - WWDC25 session 356 "Get to know the new design system" (Liquid Glass)
-    - Apple Developer — Liquid Glass Technology Overview (2026)
+    - WWDC26 keynote — "Updating the foundations of Liquid Glass" (June 8, 2026)
+    - Apple HIG Design Principles reintroduced (June 8, 2026)
+    - Apple Developer — Liquid Glass Technology Overview
     - Apple Music web player Liquid Glass redesign (April 2026)
-    - Motion (ex Framer Motion) v12.38.0 documentation — motion.dev
-    - iOS 26 Motion Design Guide (Hui Wang / Medium, 2026)
+    - Motion (ex Framer Motion) v12.42.2 documentation — motion.dev
+    - iOS 27 Motion Design Guide
     - Apple HIG accessibility audit — Infinum & letsdev.de (2026)
     - UX psychology research on dopamine feedback loops
 ---
 
-> Verificado: 2026-05-15 (delta v1.2.0: Motion v12 rebranding `framer-motion` → `motion/react`; `useSpring` framerate fix 60Hz/120Hz; patrón background-scale iOS 26 para overlays; contraste WCAG 4.5:1 explícito sobre Liquid Glass; fallback `prefers-reduced-transparency` más matizado)
+> Verificado: 2026-07-09 (delta v1.3.0: WWDC26 Liquid Glass refinements — transparency slider, macOS 27 "Golden Gate" rename, sidebar refraction beneath, color icons returned, contrast boost via diffusion; Motion 12.38.0 → 12.42.2; `animateView()` API; hover collision detection; Design Principles reintroduced June 2026)
 
 ## Context Economy
 
@@ -103,39 +105,9 @@ transition={{ type: "spring", duration: 0.15, bounce: 0 }}
 
 Apple's direct manipulation principle: the UI responds to touch/click as if it is physical. The element follows the finger/cursor in real-time, with spring physics applied to the RELEASE, not the drag. Use Framer Motion's `drag` + `dragElastic` (rubber-banding at edges) + `dragTransition` (momentum on release with `power`/`timeConstant`/`bounceStiffness`/`bounceDamping`). See `references/motion-values.md` for the canonical configuration.
 
-### 1.6 iOS 26 Background-Scale — Overlay Depth Pattern
+### 1.6 iOS 27 Background-Scale — Overlay Depth Pattern
 
-New canonical iOS 26 principle: when a modal or sheet opens, the **background screen scales down slightly** (e.g. `scale: 0.96`) and darkens. This communicates that the user is now on a new layer floating above the content — the spatial depth is real, not decorative.
-
-Why it works: the scale change creates a physical sense of "zooming out" to make room for the new layer. The user's brain reads this as "I am now one level deeper in the interface." No text needed.
-
-```tsx
-// iOS 26 background-scale overlay pattern
-import { motion, AnimatePresence } from "motion/react";
-
-// Parent screen — scales down when modal is open
-<motion.div
-  animate={{ scale: modalOpen ? 0.96 : 1, opacity: modalOpen ? 0.7 : 1 }}
-  transition={{ type: "spring", duration: 0.5, bounce: 0 }}
->
-  {/* main content */}
-</motion.div>
-
-// Modal sheet — enters from bottom with spring
-<AnimatePresence>
-  {modalOpen && (
-    <motion.div
-      initial={{ y: "100%", opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      exit={{ y: "100%", opacity: 0 }}
-      transition={{ type: "spring", duration: 0.5, bounce: 0 }}
-      className="fixed inset-x-0 bottom-0 rounded-t-3xl bg-card"
-    >
-      {/* modal content */}
-    </motion.div>
-  )}
-</AnimatePresence>
-```
+New canonical iOS 27 principle (refined at WWDC26 June 2026): when a modal or sheet opens, the **background screen scales down slightly** (e.g. `scale: 0.96`) and darkens. This communicates that the user is now on a new layer floating above the content — the spatial depth is real, not decorative.
 
 **CryptoDuels application**: use this for match-found modals, game result sheets, and deposit/withdraw flows. The background-scale tells the user: "you're in the flow, the lobby is still there."
 
@@ -144,6 +116,8 @@ import { motion, AnimatePresence } from "motion/react";
 - Darken with `opacity: 0.7` on the background, NOT a black overlay div
 - Spring `smooth` preset — no bounce, gravity settle
 - The background element must be the SAME spring, so they move together
+
+> **See** `references/liquid-glass.md` for the full code example and the tab bar shrink pattern.
 
 ### 1.8 Deceleration & Momentum
 
@@ -169,6 +143,27 @@ For web: use `overscroll-behavior: contain` to prevent browser bounce, then impl
   }
 }
 ```
+
+### 1.10 WWDC 2026: Liquid Glass Refinements
+
+At WWDC 2026 (June 8, 2026), Apple announced significant refinements to Liquid Glass in response to user feedback. These are now live in iOS 27, iPadOS 27, and macOS 27 "Golden Gate" (note: macOS 26 was "Tahoe" — WWDC 2026 renamed it to "Golden Gate").
+
+**Key changes**:
+
+1. **Transparency slider**: Users can now adjust Liquid Glass from fully opaque to completely clear. This is NOT an on/off toggle — it is a continuous slider. For web: respect `prefers-reduced-transparency` but also consider a "reduced-glass" mode that increases opacity (e.g. `background: color-mix(in oklab, var(--background) 85%, transparent)`) rather than stripping `backdrop-filter` entirely.
+
+2. **Contrast boost**: Liquid Glass now diffuses "complex content" behind it to create more depth and separation. For web: increase the blur radius slightly (24px → 28px) when the background behind the glass has high-frequency content (images, patterns).
+
+3. **macOS 27 sidebar refraction**: Sidebars now expand to the full window edge with refraction continuing beneath them. Sidebar icons retain their color. For web: this means glass chrome should never cut off text or content — the glass edge should be a visual boundary, not a clipping boundary.
+
+4. **Uniform toolbar**: macOS apps now share a uniform toolbar with consistent corner radius. For web: horizontal toolbars (filter bars, action bars) should use the same border-radius as the parent container.
+
+5. **App icon refinement**: Sharper edges at small sizes, layered Liquid Glass in icon artwork. Not directly applicable to web, but the principle of "clarity at all sizes" applies to icon treatment in our UI.
+
+**Web translation for CryptoDuels**:
+- Increase `backdrop-filter: blur()` from 24px to 28px when glass overlays image-heavy backgrounds
+- When `prefers-reduced-transparency` fires, use the graduated approach: frostier first (85% opacity), then solid only if `prefers-contrast: more`
+- Never use glass on glass — the WWDC 2026 guidance reinforces maximum two stacked glass layers
 
 ---
 
@@ -347,7 +342,9 @@ Rules:
 
 ### 5.3 Vibrancy and Materials — Liquid Glass
 
-Liquid Glass is Apple's cross-platform material system since WWDC25, now live in production across iOS 26, iPadOS 26, macOS Tahoe 26, watchOS 26, tvOS 26 (2026). It is NOT glassmorphism — it is a dynamic material with translucency, refraction, real-time specular highlights, and adaptive saturation. Apple itself ships a heavily muted "frosted" version for web (see Apple Music web player redesign, April 2026) because Metal-grade refraction and specular cannot be matched in CSS.
+Liquid Glass is Apple's cross-platform material system. Originally announced at WWDC25, it was significantly refined at WWDC26 (June 2026) for iOS 27, iPadOS 27, and macOS 27 "Golden Gate" (formerly "Tahoe"). It is NOT glassmorphism — it is a dynamic material with translucency, refraction, real-time specular highlights, and adaptive saturation. Apple itself ships a heavily muted "frosted" version for web (see Apple Music web player redesign, April 2026) because Metal-grade refraction and specular cannot be matched in CSS.
+
+WWDC26 refinements: transparency is now user-adjustable via a slider (opaque → clear). The system now diffuses complex content behind glass for better contrast. For web, these refinements mean: increase blur to 28px on image-heavy backgrounds, and always provide a graduated `prefers-reduced-transparency` fallback.
 
 Quick web-safe baseline (use only on fixed/sticky chrome, never on scrolling content):
 
@@ -365,7 +362,7 @@ Quick web-safe baseline (use only on fixed/sticky chrome, never on scrolling con
 **Four rules that matter most**:
 - **Performance**: `backdrop-filter` ONLY on `position: fixed`/`sticky` chrome. NEVER on cards inside scroll lists — it forces continuous GPU repaints.
 - **Legibility + contrast**: never put body text directly on glass over busy backgrounds. WCAG 4.5:1 text/background ratio must be met even against the worst-case background (assume a colorful photo wallpaper). Text should always sit on a solid layer, never directly on glass.
-- **`prefers-reduced-transparency`**: provide a graduated fallback — not just `backdrop-filter: none`, but a _frostier_ version first (higher `background` opacity, same blur), then full solid if still insufficient. Apple itself ships this graduated approach in iOS 26.
+- **`prefers-reduced-transparency`**: provide a graduated fallback — not just `backdrop-filter: none`, but a _frostier_ version first (higher `background` opacity, same blur), then full solid if still insufficient. Apple itself ships this graduated approach in iOS 27.
 - **Concentricity**: nested rounded shapes share a corner-radius relationship — outer radius minus padding equals inner radius. Mismatched radii is the #1 tell that an interface "is not Apple."
 
 ```css

@@ -84,6 +84,7 @@ groups:
       - contract-invariant-testing
       - qa-visual
       - expect-cli
+      - agent-browser
       - test-driven-development
       - testing-patterns
 
@@ -114,6 +115,7 @@ groups:
       - secrets-management
       - github-pr
       - ship
+      - enterprise-review
 
   design:
     description: "UI/UX, accesibilidad, SEO, landing"
@@ -154,3 +156,5 @@ groups:
       - typescript-advanced-types
       - zod-4
       - verification-before-completion
+      - code-review
+      - analyze-new-repo

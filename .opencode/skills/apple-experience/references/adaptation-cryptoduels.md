@@ -1,6 +1,7 @@
 # CryptoDuels-Specific Adaptations
 
 > **Motion v12 (2026)**: todos los imports de animación usan `"motion/react"`, no `"framer-motion"`. Actualizar en toda la codebase.
+> **WWDC 2026**: macOS 26 "Tahoe" renombrado a macOS 27 "Golden Gate". iOS 26 → iOS 27. Liquid Glass refinements con transparencia ajustable.
 
 Applying Apple design philosophy to a dark-mode P2P gaming platform with USDC.
 

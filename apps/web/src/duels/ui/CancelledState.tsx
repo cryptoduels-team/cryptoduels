@@ -46,8 +46,11 @@ export function CancelledState({
           {REASON_LABEL[reason]}
         </span>
         <p className="font-body text-[15px] leading-relaxed text-text-secondary">
-          No se pudo resolver el duelo a tiempo. Tu entrada de {entryAmount} USDC se reembolsó a tu
-          saldo.
+          No se pudo resolver el duelo a tiempo. Tu entrada de{' '}
+          <span className="tabular-nums font-mono font-semibold text-foreground">
+            {entryAmount} USDC
+          </span>{' '}
+          se reembolsó a tu saldo.
         </p>
       </div>
 

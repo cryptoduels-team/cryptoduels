@@ -66,7 +66,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
     <div
       role="img"
       data-game-animation
-      className="flex flex-col items-center gap-6"
+      className="flex flex-col items-center gap-6 motion-reduce:transition-none"
       aria-live="assertive"
       aria-label={
         showFinalResult

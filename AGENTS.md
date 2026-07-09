@@ -74,7 +74,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Accion | Skill | Trigger |
 |--------|-------|---------|
 | Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens | `accessibility` |  |
-| diseño premium o tipo Apple | `apple-experience-design` | cuando diseñes UI premium, animaciones con peso físico, experiencia tipo Appl... |
+| diseño premium o tipo Apple | `apple-experience-design` | cuando diseñes UI premium, animaciones con física o spring, micro-interaccion... |
 | Use when relevant: Raw mechanical interfaces fusing Swiss typographic print with military terminal aesthetics | `industrial-brutalist-ui` |  |
 | diagnosticar Core Web Vitals | `core-web-vitals` | cuando diagnostiques LCP, INP, CLS, o optimices Core Web Vitals |
 | Implementing game animations (coin flip, dice, higher/lower) | `framer-motion-game-animations` | cuando se implementan animaciones de juego o transiciones de resultado |
@@ -155,14 +155,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Accion | Skill | Trigger |
 |--------|-------|---------|
 | Verifying skill compliance against codebase | `verify-skills` | cuando se quiere verificar que el proyecto cumple lo documentado en las skills |
-
-### Other (project)
-
-| Accion | Skill | Trigger |
-|--------|-------|---------|
-| build and sharpen domain model | `domain-modeling` | domain model, glossary, ubiquitous language, CONTEXT.md, ADR, architectural d... |
-| relentless interviewing with docs | `grill-with-docs` | grill, grill-with-docs, stress-test plan, sharpening design, vetting plan, de... |
-| interview relentlessly about plan or design | `grilling` | grill, grilling, stress-test, interview plan, vet design, sharpening |
 
 <!-- skill-sync:end -->
 

@@ -15,7 +15,7 @@ auto_invoke:
   - "detectar drift de versiones"
   - "sincronizar best practices"
   - "actualizar grupo de skills"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch, Agent
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
 ## Context Economy
@@ -38,7 +38,7 @@ best practices. Complementa a `/learn` (que crea skills nuevas).
 |------|---------|----------------|
 | Individual | `/update-skills tanstack-query` | Actualiza 1 skill por nombre exacto |
 | Keyword | `/update-skills react` | Busca y actualiza skills que matcheen keyword |
-| Grupo | `/update-skills --group security` | Actualiza todas las skills del grupo en paralelo |
+| Grupo | `/update-skills --group security` | Actualiza todas las skills del grupo secuencialmente |
 | Listar | `/update-skills --list` | Muestra tabla de grupos disponibles |
 | Todas | `/update-skills --all` | Procesa todas las skills |
 | Solo check | `/update-skills --check-only tanstack-query` | Solo score de frescura, sin modificar |
@@ -47,25 +47,16 @@ best practices. Complementa a `/learn` (que crea skills nuevas).
 
 ## Modo --list (rapido, sin investigacion)
 
-1. Leer `.claude/skills/update-skills/groups.yaml`
-2. Mostrar tabla al usuario:
+1. Leer `.opencode/skills/update-skills/groups.yaml`
+2. Generar tabla dinamicamente desde el YAML (NO hardcodear):
 
 ```
-| Grupo | Skills | Descripcion |
-|-------|--------|-------------|
-| frontend | 14 | UI, framework, CSS, componentes |
-| web3 | 7 | Wallet, on-chain frontend, USDC flows |
-| blockchain | 10 | Smart contracts, deploy, audit |
-| backend | 13 | Worker Node.js, WebSocket, matchmaking, Redis |
-| testing | 8 | Unit, integration, E2E, fuzz |
-| security | 7 | Seguridad full-stack: contratos, app, audit |
-| devops | 11 | CI/CD, deploy, monitoring, observabilidad |
-| design | 8 | UI/UX, accesibilidad, SEO, landing |
-| games | 4 | Juegos CryptoDuels, animaciones, anti-cheat |
-| patterns | 10 | Patrones transversales de arquitectura y codigo |
+Para cada grupo en groups.yaml:
+  | {grupo} | {count(skills)} | {descripcion} |
 ```
 
-3. Nota: algunas skills aparecen en multiples grupos (ej: `solidity-testing` en blockchain y testing). Esto es intencional.
+3. Mostrar tabla al usuario
+4. Nota: algunas skills aparecen en multiples grupos (ej: `solidity-testing` en blockchain y testing). Esto es intencional.
 
 ---
 
@@ -74,23 +65,25 @@ best practices. Complementa a `/learn` (que crea skills nuevas).
 ### Flujo
 
 1. **Parsear argumento**: extraer nombre del grupo de `--group <nombre>`
-2. **Leer groups.yaml**: `.claude/skills/update-skills/groups.yaml`
+2. **Leer groups.yaml**: `.opencode/skills/update-skills/groups.yaml`
 3. **Validar grupo**: si no existe, mostrar error + tabla de grupos disponibles (como --list)
-4. **Filtrar skills existentes**: para cada skill del grupo, verificar que `.claude/skills/<nombre>/SKILL.md` existe. Skills que no existen → warning y skip.
-5. **Entrevista de alcance (simplificada)**: preguntar al usuario:
+4. **Filtrar skills existentes**: para cada skill del grupo, verificar que `.opencode/skills/<nombre>/SKILL.md` existe. Skills que no existen → warning y skip.
+5. **Dedup entre grupos**: si una skill ya fue procesada en este run (otro grupo anterior), skip y notificar. Mantener un Set de skills procesadas.
+6. **Entrevista de alcance (simplificada)**: preguntar al usuario:
    - "¿Que motiva la actualizacion del grupo?" (version bump, refresh general, bug encontrado)
    - "¿Refresh rapido o profundo?" (normal vs --deep)
-6. **Lanzar agentes en paralelo**: max **5 agentes simultaneos**.
-   - Si el grupo tiene >5 skills, procesar en batches de 5.
-   - Esperar a que termine el batch actual antes de lanzar el siguiente.
-   - Cada agente ejecuta el flujo completo de Fase A + B + C para su skill.
+7. **Checkpoint**: antes de procesar, hacer `git stash` o commit del estado actual para rollback.
+8. **Procesar skills secuencialmente via `task()`**: cada skill se delega a un sub-agente `sdd-apply` via `task()`, uno a la vez (NO paralelo — paralelo no disponible en OpenCode).
+   - Cada sub-agente ejecuta el flujo completo de Fase A + B + C para su skill.
+   - Si una skill falla, registrar en lista de fallidas y continuar con la siguiente.
+9. **Retry de fallidas**: al terminar el batch, re-ejecutar las skills que fallaron (max 1 retry). Si siguen fallando, reportar al usuario.
 
-### Prompt para cada agente
+### Prompt para cada sub-agente
 
-Cada agente recibe:
+Cada sub-agente (via `task()` con `subagent_type: "sdd-apply"`) recibe:
 
 ```
-Actualiza la skill "{nombre}" en .claude/skills/{nombre}/.
+Actualiza la skill "{nombre}" en .opencode/skills/{nombre}/.
 
 Contexto: el usuario quiere actualizar el grupo "{grupo}" ({descripcion}).
 Motivacion: {respuesta del usuario a la entrevista}.
@@ -99,7 +92,7 @@ Profundidad: {normal|deep}.
 Sigue estas fases:
 
 FASE A — DIAGNOSTICO:
-1. Lee .claude/skills/{nombre}/SKILL.md y sus references/ si existen
+1. Lee .opencode/skills/{nombre}/SKILL.md y sus references/ si existen
 2. Extrae versiones mencionadas, fecha ultima modificacion (git log)
 3. Calcula score de frescura (0-100)
 
@@ -110,7 +103,7 @@ FASE B — INVESTIGACION DELTA (si score < 80 o --deep):
 
 FASE C — MERGE:
 7. Merge incremental: preservar estructura, no borrar sin razon, aditivo
-8. Quality gate: SKILL.md < 500 lineas post-merge (exceso → references/)
+8. Quality gate: SKILL.md < 400 lineas post-merge (exceso → references/)
 9. Adaptar al contexto CryptoDuels (stack, convenciones, espanol)
 
 Reportar: skill | lineas | delta | score antes/despues | highlights
@@ -120,7 +113,7 @@ Guardar descubrimientos importantes en engram con project: 'cryptoduels'.
 
 ### Reporte consolidado
 
-Al terminar todos los agentes, mostrar tabla resumen:
+Al terminar todos los sub-agentes, mostrar tabla resumen:
 
 ```
 | Skill | Estado | Score | Highlights |
@@ -135,7 +128,24 @@ Y totales: N actualizadas, N al dia, N con error, N skipped.
 
 ---
 
-## Metodologia Individual/Keyword (4 fases, 8 pasos)
+## Modo --all (procesar todas las skills)
+
+### Flujo
+
+1. **Listar todas las skills**: `Glob: .opencode/skills/*/SKILL.md`
+2. **Ordenar por volatilidad**: priorizar skills que cubren librerias con version pinned en `package.json` (mayor drift potencial). Luego por fecha de ultima modificacion (mas viejas primero).
+3. **Checkpoint**: `git stash` o commit del estado actual para rollback.
+4. **Entrevista de alcance (simplificada)**: igual que --group.
+5. **Procesar secuencialmente via `task()`**: una skill a la vez, mismo flujo que --group.
+6. **Dedup**: si ya procesada en este run, skip.
+7. **Retry de fallidas**: max 1 retry al terminar.
+8. **Reporte consolidado**: igual que --group.
+
+> Nota: con 100+ skills, --all puede tomar mucho tiempo. Considerar --group para lotes focales.
+
+---
+
+## Metodologia Individual/Keyword (4 fases, 9 pasos)
 
 ### Fase 0: PLANIFICACION (obligatoria)
 
@@ -143,8 +153,7 @@ Y totales: N actualizadas, N al dia, N con error, N skipped.
 
 #### Step 0: Entrevista de alcance
 
-1. **Entrar en plan mode** (usar `EnterPlanMode` tool)
-2. Hacer las siguientes preguntas al usuario (adaptar segun contexto):
+1. Hacer las siguientes preguntas al usuario (adaptar segun contexto):
 
 | # | Pregunta | Proposito |
 |---|----------|-----------|
@@ -155,7 +164,7 @@ Y totales: N actualizadas, N al dia, N con error, N skipped.
 
 3. Con las respuestas, sintetizar un **brief de actualizacion**
 4. Presentar el brief al usuario y pedir confirmacion
-5. **Salir de plan mode** (`ExitPlanMode`) y proceder a Fase A con el brief como guia
+5. Proceder a Fase A con el brief como guia
 
 ---
 
@@ -166,11 +175,11 @@ Y totales: N actualizadas, N al dia, N con error, N skipped.
 Parsear argumento y detectar flags: `--all`, `--check-only`, `--deep`.
 
 **Modo A — Nombre exacto**: `/update-skills solidity-ronin`
-- Match directo con `.claude/skills/<nombre>/SKILL.md`
+- Match directo con `.opencode/skills/<nombre>/SKILL.md`
 - Si no existe → sugerir usar `/learn` en su lugar
 
 **Modo B — Concepto/keyword**: `/update-skills ronin` o `/update-skills contracts`
-- Buscar en CLAUDE.md todas las skills que matcheen el keyword
+- Buscar en AGENTS.md todas las skills que matcheen el keyword
 - Si matchea 2+ skills → presentar lista al usuario
 
 **Modo C — Todas**: `/update-skills --all`
@@ -181,27 +190,19 @@ Parsear argumento y detectar flags: `--all`, `--check-only`, `--deep`.
 Leer la skill completa y extraer metricas:
 
 ```
-Read: .claude/skills/<nombre>/SKILL.md
-Read: .claude/skills/<nombre>/references/*  (si existen)
+Read: .opencode/skills/<nombre>/SKILL.md
+Read: .opencode/skills/<nombre>/references/*  (si existen)
 ```
 
 Extraer:
 - Lineas totales del SKILL.md
 - Versiones mencionadas
 - Secciones con contenido volatil ("Known Issues", "Upcoming", "Beta", "Experimental")
-- Fecha de ultima modificacion: `git log -1 --format=%ci .claude/skills/<nombre>/SKILL.md`
+- Fecha de ultima modificacion: `git log -1 --format=%ci .opencode/skills/<nombre>/SKILL.md`
 
 #### Step 3: Score de frescura
 
-Calcular un score 0-100 basado en:
-
-| Factor | Penalizacion |
-|--------|-------------|
-| >90 dias sin modificar | -30 pts |
-| >180 dias sin modificar | -50 pts (reemplaza -30) |
-| Cada version con drift | -15 pts c/u |
-| Secciones "Known Issues" sin verificar | -10 pts |
-| Links rotos a GitHub issues | -5 pts c/u |
+Calcular un score 0-100. La formula completa y factores de penalizacion viven en `references/drift-detection.md` (unica fuente — no duplicar aqui).
 
 | Score | Estado | Accion |
 |-------|--------|--------|
@@ -222,17 +223,25 @@ Para mas detalle, ver `references/drift-detection.md`.
 #### Step 4: Documentacion oficial (Context7)
 
 ```
-1. mcp__plugin_context7_context7__resolve-library-id
-2. mcp__plugin_context7_context7__query-docs (enfocado en DELTAS)
+1. context7_resolve-library-id
+2. context7_query-docs (enfocado en DELTAS)
    → Query A: "What's new in <libreria> since <version-en-skill>"
    → Query B: "Breaking changes <libreria> <version-actual>"
 ```
+
+Con `--deep`: anadir Query C: "Migration guide <libreria> <version>" (total: 3 queries Context7).
 
 #### Step 5: Busqueda complementaria
 
 ```
 WebSearch: "<libreria> changelog 2026"
 WebSearch: "<libreria> new features <version-actual>"
+```
+
+Con `--deep`: anadir 2 busquedas mas (total: 4 WebSearch):
+```
+WebSearch: "<libreria> deprecations <version-actual>"
+WebSearch: "<libreria> breaking changes migration"
 ```
 
 **Quality Gate G2**: Si no hay deltas significativos → reportar "Skill al dia" y terminar.
@@ -250,9 +259,11 @@ Principios de merge (detallados en `references/merge-strategy.md`):
 - **Aditivo por defecto**: anadir info nueva, no reescribir lo existente.
 - **Evergreen intocable**: no modificar conceptos core o principios.
 
-**Quality Gate G3 — Limite 500 lineas**: Si > 500 tras merge, mover exceso a references/.
+**Quality Gate G3 — Limite 400 lineas**: Si > 400 tras merge, mover exceso a references/.
 
-#### Step 6b: Sincronizar rules.yaml (CONTRATO VERIFICABLE)
+#### Step 6b: Sincronizar rules.yaml (CONTRATO VERIFICABLE — solo si existe)
+
+> **Condicional**: este paso SOLO ejecuta si el skill tiene `references/rules.yaml`. Si no existe, skip este paso (la mayoria de skills no lo tienen). Solo 2-3 skills en el proyecto usan rules.yaml actualmente.
 
 Tras actualizar el SKILL.md, el contrato de verificación (`references/rules.yaml`) debe reflejar los mismos cambios. Sin esto, `verify-skills` detecta DRIFT entre lo documentado y lo verificado.
 
@@ -299,7 +310,7 @@ Si no existe `references/rules.yaml` → CREARLO con un solo comentario y array 
 **Reporte al usuario:**
 
 ```
-Skill actualizada: .claude/skills/<nombre>/
+Skill actualizada: .opencode/skills/<nombre>/
   SKILL.md (XXX lineas, delta: +/-N)
   rules.yaml (Y reglas, delta: +/-N)
 
@@ -318,6 +329,16 @@ Score de frescura: 45/100 → 92/100
 Score de contrato: rules.yaml sincronizado
 ```
 
+#### Step 8: Sincronizar AGENTS.md (skill-sync)
+
+Tras actualizar cualquier skill, ejecutar `skill-sync` para regenerar las tablas de auto-invocacion en `AGENTS.md`. Sin esto, AGENTS.md queda desincronizado con el contenido actualizado.
+
+```bash
+node .opencode/skills/skill-sync/assets/sync.mjs
+```
+
+**Quality Gate G8**: AGENTS.md debe estar sincronizado tras el update. Verificar con `--check` mode.
+
 ---
 
 ## Flags
@@ -327,7 +348,7 @@ Score de contrato: rules.yaml sincronizado
 | `--all` | Procesar todas las skills |
 | `--check-only` | Solo calcular score de frescura, no modificar nada |
 | `--deep` | 3 Context7 + 4 WebSearch. Fuerza investigacion aunque score >= 80 |
-| `--group <nombre>` | Actualizar todas las skills del grupo en paralelo (max 5) |
+| `--group <nombre>` | Actualizar todas las skills del grupo secuencialmente via `task()` |
 | `--list` | Mostrar tabla de grupos disponibles |
 
 ## Quality Gates
@@ -337,11 +358,12 @@ Score de contrato: rules.yaml sincronizado
 | G0 | Step 0 | Brief aprobado por usuario | Refinar preguntas o cancelar |
 | G1 | Step 1 | Skill existe | Sugerir `/learn` |
 | G2 | Steps 4-5 | Hay deltas significativos | Reportar "al dia", terminar |
-| G3 | Step 6 | SKILL.md < 500 lineas post-merge | Mover exceso a references/ |
+| G3 | Step 6 | SKILL.md < 400 lineas post-merge | Mover exceso a references/ |
 | G4 | --group | Grupo existe en groups.yaml | Mostrar grupos disponibles |
 | G5 | --group | Skill del grupo existe en disco | Warning y skip |
 | G6 | Step 6b | Version sync: rules.yaml actualizado si hay `type: version` | Incluir en reporte como "sin cambios" si no hay reglas de version |
 | G7 | Step 6b | Rule evolution: no perder reglas existentes. Siempre ADDITIVO, nunca borrar sin justificacion | Anadir, nunca eliminar del rules.yaml |
+| G8 | Step 8 | AGENTS.md sincronizado via skill-sync | Ejecutar skill-sync |
 
 ## References
 

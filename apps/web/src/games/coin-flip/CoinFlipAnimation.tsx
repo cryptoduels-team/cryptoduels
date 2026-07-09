@@ -90,7 +90,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
     <div
       role="img"
       data-game-animation
-      className="flex flex-col items-center gap-8"
+      className="flex flex-col items-center gap-8 motion-reduce:transition-none"
       aria-live="assertive"
       aria-label={showResult ? `Resultado: ${result.winnerDisplay}` : 'Resolviendo duelo...'}
     >

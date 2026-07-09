@@ -41,9 +41,9 @@ Procesar secciones en este orden para minimizar conflictos:
 6. **Anti-patterns** → agregar nuevos
 7. **Links/references** → corregir URLs rotas
 
-## Manejo de exceso (> 500 lineas)
+## Manejo de exceso (> 400 lineas)
 
-Si tras el merge SKILL.md supera 500 lineas:
+Si tras el merge SKILL.md supera 400 lineas:
 
 1. Identificar la seccion mas extensa (usualmente ejemplos o tablas de referencia)
 2. Moverla a `references/<nombre-descriptivo>.md`
@@ -56,4 +56,4 @@ Si tras el merge SKILL.md supera 500 lineas:
 - [ ] Identifique que secciones son evergreen (no tocar)
 - [ ] Tengo evidencia (Context7/WebSearch) para cada cambio
 - [ ] Los cambios son aditivos excepto donde hay razon explicita
-- [ ] El resultado sera < 500 lineas
+- [ ] El resultado sera < 400 lineas

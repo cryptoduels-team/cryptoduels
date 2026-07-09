@@ -233,3 +233,26 @@ select,
 textarea {
   touch-action: manipulation;
 }
+
+/* ===== Global focus-visible ring (WCAG 1.4.11 — 3:1 contrast minimum) =====
+   shadcn default ring-1 fails the 3:1 non-text contrast ratio.
+   This global rule establishes ring-2 as the minimum for all focusable elements.
+   Components with inline focus-visible:ring-2 overrides remain compatible —
+   specificity is equal, and the inline declaration wins the cascade. */
+:focus-visible {
+  @apply ring-2 ring-primary ring-offset-2 ring-offset-background outline-hidden;
+}
+
+/* ===== Windows High Contrast Mode (forced-colors) — WCAG 1.4 =====
+   When the user enables Windows High Contrast, the browser forces a
+   limited system palette. We map core design tokens to system colors
+   so text, backgrounds, and interactive elements remain visible. */
+@media (forced-colors: active) {
+  :root {
+    --background: Canvas;
+    --foreground: CanvasText;
+    --primary: Highlight;
+    --primary-foreground: HighlightText;
+    --border: CanvasText;
+  }
+}

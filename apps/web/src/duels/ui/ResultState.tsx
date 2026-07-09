@@ -84,7 +84,7 @@ export function ResultState({
               +{result.prizeAmount} USDC
             </m.p>
             <p className="font-body text-[14px] text-text-muted">Añadido a tu balance</p>
-            <p className="font-body text-[12px] text-text-dimmed">
+            <p className="font-body text-[12px] text-text-dimmed tabular-nums">
               Comisión: {result.feeAmount} USDC
             </p>
           </>

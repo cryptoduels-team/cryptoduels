@@ -1,0 +1,68 @@
+# Reglas verificables — generado por update-skills (2026-07-09)
+# Skill: apple-experience-design
+
+apple-experience-design/motion-imports:
+  description: "Todos los imports de animación deben usar 'motion/react', no 'framer-motion'"
+  type: grep
+  pattern: 'from ["\']framer-motion["\']'
+  reject: true
+  fix: "Cambiar a 'motion/react'"
+
+apple-experience-design/spring-physics:
+  description: "Elementos interactivos deben usar spring physics, no ease-in-out/linear"
+  type: grep
+  pattern: 'transition.*ease-in-out|transition.*linear'
+  reject: true
+  fix: "Usar type: 'spring'"
+
+apple-experience-design/press-feedback:
+  description: "Elementos interactivos deben tener whileTap con scale 0.97-0.98"
+  type: grep
+  pattern: 'whileTap.*scale.*0\.97|whileTap.*scale.*0\.98'
+  reject: false
+  note: "Verificar manualmente que cada botón/interactivo tenga press feedback"
+
+apple-experience-design/backdrop-filter-fixed:
+  description: "backdrop-filter solo en position: fixed o sticky, nunca en scroll lists"
+  type: grep
+  pattern: 'backdrop-filter.*position.*static|backdrop-filter.*position.*relative'
+  reject: true
+  fix: "Mover a position: fixed/sticky o eliminar"
+
+apple-experience-design/transform-only:
+  description: "Animar solo transform y opacity, nunca width/height/top/left"
+  type: grep
+  pattern: 'animate.*width:|animate.*height:|animate.*top:|animate.*left:'
+  reject: true
+  fix: "Usar transform: scaleX/scaleY/translateY"
+
+apple-experience-design/liquid-glass-text-contrast:
+  description: "Nunca poner texto de cuerpo directamente sobre glass sobre fondos ocupados"
+  type: heuristic
+  note: "Verificar manualmente que glass chrome tenga texto en capa sólida"
+
+apple-experience-design/reduced-motion:
+  description: "Cada spring debe tener fallback opacity-only para prefers-reduced-motion"
+  type: grep
+  pattern: 'prefers-reduced-motion'
+  reject: false
+  note: "Verificar manualmente que cada animación decorativa tenga fallback"
+
+apple-experience-design/reduced-transparency-graduated:
+  description: "prefers-reduced-transparency debe tener fallback graduado (frostier primero, luego solid)"
+  type: grep
+  pattern: 'prefers-reduced-transparency.*reduce'
+  reject: false
+  note: "Verificar que el fallback sea frostier (mayor opacidad) antes de ir a solid"
+
+apple-experience-design/one-accent:
+  description: "Un solo color accent marca interactividad — nada más lo usa"
+  type: heuristic
+  note: "Verificar manualmente que solo botones/links/toggles usen el accent"
+
+apple-experience-design/section-padding:
+  description: "Padding de sección mínimo py-16"
+  type: grep
+  pattern: 'py-[0-4]|py-[0-9]'
+  reject: false
+  note: "Verificar manualmente que secciones tengan py-16 o mayor"
