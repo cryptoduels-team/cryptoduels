@@ -38,9 +38,23 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'CryptoDuels — P2P Duels on Ronin',
+  metadataBase: new URL('https://cryptoduels.gg'),
+  title: {
+    default: 'CryptoDuels — Duelos P2P en Ronin',
+    template: '%s | CryptoDuels',
+  },
   description: 'Duelos P2P con USDC en la blockchain Ronin. Resultados verificados por VRF.',
   manifest: '/manifest.json',
+  openGraph: {
+    title: 'CryptoDuels — Duelos P2P en Ronin',
+    description: 'Duelos instantáneos con USDC. Verificados por VRF en Ronin.',
+    locale: 'es_ES',
+    type: 'website',
+    siteName: 'CryptoDuels',
+  },
+  twitter: {
+    card: 'summary_large_image',
+  },
 };
 
 export const viewport: Viewport = {

@@ -91,7 +91,7 @@ function VerifyDuel({ duelId }: { duelId: bigint }) {
         </div>
         <div>
           <span className="text-text-secondary">Amount:</span>{' '}
-          <span>{formatUnits(amount, 6)} USDC</span>
+          <span className="tabular-nums">{formatUnits(amount, 6)} USDC</span>
         </div>
         <div>
           <span className="text-text-secondary">Game Type:</span>{' '}

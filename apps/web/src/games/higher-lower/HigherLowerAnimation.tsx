@@ -325,7 +325,7 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
   return (
     <section
       data-game-animation
-      className="flex flex-col items-center gap-6"
+      className="flex flex-col items-center gap-6 motion-reduce:transition-none"
       aria-live="assertive"
       aria-label={
         showComparison

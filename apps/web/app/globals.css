@@ -233,3 +233,12 @@ select,
 textarea {
   touch-action: manipulation;
 }
+
+/* ===== Global focus-visible ring (WCAG 1.4.11 — 3:1 contrast minimum) =====
+   shadcn default ring-1 fails the 3:1 non-text contrast ratio.
+   This global rule establishes ring-2 as the minimum for all focusable elements.
+   Components with inline focus-visible:ring-2 overrides remain compatible —
+   specificity is equal, and the inline declaration wins the cascade. */
+:focus-visible {
+  @apply ring-2 ring-primary ring-offset-2 ring-offset-background outline-hidden;
+}
