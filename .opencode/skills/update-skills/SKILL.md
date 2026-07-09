@@ -38,7 +38,7 @@ best practices. Complementa a `/learn` (que crea skills nuevas).
 |------|---------|----------------|
 | Individual | `/update-skills tanstack-query` | Actualiza 1 skill por nombre exacto |
 | Keyword | `/update-skills react` | Busca y actualiza skills que matcheen keyword |
-| Grupo | `/update-skills --group security` | Actualiza todas las skills del grupo en paralelo |
+| Grupo | `/update-skills --group security` | Actualiza todas las skills del grupo secuencialmente |
 | Listar | `/update-skills --list` | Muestra tabla de grupos disponibles |
 | Todas | `/update-skills --all` | Procesa todas las skills |
 | Solo check | `/update-skills --check-only tanstack-query` | Solo score de frescura, sin modificar |
@@ -145,7 +145,7 @@ Y totales: N actualizadas, N al dia, N con error, N skipped.
 
 ---
 
-## Metodologia Individual/Keyword (4 fases, 8 pasos)
+## Metodologia Individual/Keyword (4 fases, 9 pasos)
 
 ### Fase 0: PLANIFICACION (obligatoria)
 
