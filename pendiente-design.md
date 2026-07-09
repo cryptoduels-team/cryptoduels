@@ -2,13 +2,16 @@
 
 > Generado: 2026-07-09. Verificación `verify-skills --deep --group design` (omitidas soft-skill y apple-experience, recién actualizadas).
 > 7 skills verificadas, 132 reglas, 91 OK, 8 Violation, 22 NOT_IMPL, 3 Drift, 8 Unknown.
+> Actualizado: 2026-07-09 — Batch 1 (5 items DONE: dtf-01, a11y-02, a11y-05, rds-01, seo-06).
+> Actualizado: 2026-07-09 — 4 items verificados como DONE (a11y-01, seo-04, seo-05, rds-02) — implementados en batch 1 o preexistentes.
+> Progreso: 9 DONE, 10 NOT_IMPL accionables, 6 NOT_IMPL esperados (bru-01..06).
 
 ## Resumen
 
 | # | ID | Skill | Pattern | Estado |
 |---|-----|-------|---------|--------|
 | 1 | dtf-01 | design-taste-frontend | motionTokens system (TS named easing/duration tokens) | DONE |
-| 2 | a11y-01 | accessibility | Global `:focus-visible { outline-hidden }` en globals.css | NOT_IMPL |
+| 2 | a11y-01 | accessibility | Global `:focus-visible { outline-hidden }` en globals.css | DONE |
 | 3 | a11y-02 | accessibility | `motion-reduce:` Tailwind utility en componentes | DONE |
 | 4 | a11y-03 | accessibility | `forced-colors:` utility tokens (Windows High Contrast) | NOT_IMPL |
 | 5 | a11y-04 | accessibility | Combobox ARIA (aria-haspopup/expanded/controls) | NOT_IMPL |
@@ -17,13 +20,13 @@
 | 8 | seo-01 | seo | `sitemap.ts` en apps/web/app/ | NOT_IMPL |
 | 9 | seo-02 | seo | `robots.ts` en apps/web/app/ | NOT_IMPL |
 | 10 | seo-03 | seo | Structured data (JSON-LD `application/ld+json`) | NOT_IMPL |
-| 11 | seo-04 | seo | Open Graph + Twitter card metadata | NOT_IMPL |
-| 12 | seo-05 | seo | `metadataBase` en root layout | NOT_IMPL |
+| 11 | seo-04 | seo | Open Graph + Twitter card metadata | DONE |
+| 12 | seo-05 | seo | `metadataBase` en root layout | DONE |
 | 13 | seo-06 | seo | `title.template` (`%s \| CryptoDuels`) | DONE |
 | 14 | seo-07 | seo | `robots: { index: false }` en `(app)/layout` (rutas privadas) | NOT_IMPL |
 | 15 | seo-08 | seo | `sitemap.ts` con páginas públicas enumeradas | NOT_IMPL |
 | 16 | rds-01 | redesign-existing-projects | `tabular-nums` consistente en USDC/score display | DONE |
-| 17 | rds-02 | redesign-existing-projects | Skip-to-content link | NOT_IMPL |
+| 17 | rds-02 | redesign-existing-projects | Skip-to-content link | DONE |
 | 18 | rds-03 | redesign-existing-projects | Cookie consent banner | NOT_IMPL |
 | 19 | rds-04 | redesign-existing-projects | Legal links (privacy policy, TOS) en footer | NOT_IMPL |
 | 20 | bru-01 | industrial-brutalist-ui | Substrate palette tokens (Swiss/Telemetry) | NOT_IMPL |
@@ -41,11 +44,11 @@
 - **Uso en CryptoDuels**: Centralizar easing/duration de animaciones en un solo lugar consumible por Framer Motion y CSS.
 - **Implementación**: `apps/web/src/shared/lib/motion-tokens.ts` creado con `motionTokens` Object.freeze: easing (respond, exit, announce, snap) + duration (fast=150, normal=250, slow=400, dramatic=600). Complementa `motion.ts` (springs) y `motion-variants.ts` (variants). 5 tests en `motion-tokens.test.ts`.
 
-### a11y-01: Global :focus-visible en globals.css (accessibility)
+### a11y-01: Global :focus-visible en globals.css (accessibility) — DONE
 - **Skill**: accessibility §Bug activo: focus-visible ring
 - **Pattern**: Regla global `:focus-visible { outline-hidden }` en globals.css para reset consistente, combinada con focus rings inline por componente.
 - **Uso en CryptoDuels**: Evitar focus rings inconsistentes entre navegadores.
-- **Estado**: NOT_IMPL — `globals.css` no contiene regla global `:focus-visible`. Focus rings aplicados inline vía Tailwind utilidades.
+- **Implementación**: `outline-hidden` incluido en la regla `:focus-visible` de a11y-05 (globals.css line 242-244): `@apply ring-2 ring-primary ring-offset-2 ring-offset-background outline-hidden`. El reset global y el ring WCAG-compliant se implementaron juntos.
 
 ### a11y-02: motion-reduce: utility (accessibility) — DONE
 - **Skill**: accessibility §Animaciones de duelo
@@ -95,17 +98,17 @@
 - **Uso en CryptoDuels**: Rich snippets en Google para juegos, organización, FAQ.
 - **Estado**: NOT_IMPL — 0 scripts `application/ld+json` en el codebase.
 
-### seo-04: Open Graph + Twitter card metadata (seo)
+### seo-04: Open Graph + Twitter card metadata (seo) — DONE
 - **Skill**: seo §Metadata API
 - **Pattern**: `openGraph` (title, description, images, url, siteName, type) y `twitter` (card, title, description, images) en metadata export.
 - **Uso en CryptoDuels**: Previews al compartir en redes sociales.
-- **Estado**: NOT_IMPL — no se encontraron `openGraph`, `twitter:`, `alternates`, `canonical` en layout.tsx ni page.tsx.
+- **Implementación**: `openGraph` (title, description, locale: 'es_ES', type: 'website', siteName) y `twitter` (card: 'summary_large_image') añadidos en `layout.tsx` lines 48-57 como parte de seo-06. `metadataBase` resuelve URLs relativas. Pendiente: añadir `images` cuando existan assets OG (separate concern).
 
-### seo-05: metadataBase (seo)
+### seo-05: metadataBase (seo) — DONE
 - **Skill**: seo §Metadata API
 - **Pattern**: `metadataBase: new URL('https://cryptoduels.com')` en root layout metadata export.
 - **Uso en CryptoDuels**: URLs absolutas en metadata (OG, canonical, sitemap).
-- **Estado**: NOT_IMPL — no configurado en root layout.
+- **Implementación**: `metadataBase: new URL('https://cryptoduels.gg')` añadido en `layout.tsx` line 41 como parte de seo-06.
 
 ### seo-06: title.template (seo) — DONE
 - **Skill**: seo §Metadata API
@@ -137,11 +140,11 @@
   5. `AmountInput.tsx` — sublabel en `<span className="... tabular-nums">`
   Nota: globals.css ya aplica tabular-nums a `.font-mono` globalmente. El gap eran componentes sin `font-mono`.
 
-### rds-02: Skip-to-content link (redesign-existing-projects)
+### rds-02: Skip-to-content link (redesign-existing-projects) — DONE
 - **Skill**: redesign-existing-projects §Accessibility
 - **Pattern**: Skip link oculto visible al focus que salta al main content.
 - **Uso en CryptoDuels**: Navegación con teclado en usuarios de screen reader.
-- **Estado**: NOT_IMPL — 0 matches en `apps/web/src/`. NOTA: accessibility skill marca SkipLink como OK (existe en `shared/ui/SkipLink.tsx`), pero redesign-skill no lo detectó en su scope. Posible falso negativo — verificar.
+- **Implementación**: Falso negativo del scan. `SkipLink.tsx` existe en `shared/ui/SkipLink.tsx`, se usa en `AppShell.tsx` line 10, enlaza a `#main-content` (id del `<main>` en AppShell line 12). WCAG 2.4.1 Bypass Blocks cumplido. Test en `SkipLink.test.tsx`.
 
 ### rds-03: Cookie consent banner (redesign-existing-projects)
 - **Skill**: redesign-existing-projects §Legal
