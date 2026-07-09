@@ -4,7 +4,8 @@
 > 7 skills verificadas, 132 reglas, 91 OK, 8 Violation, 22 NOT_IMPL, 3 Drift, 8 Unknown.
 > Actualizado: 2026-07-09 — Batch 1 (5 items DONE: dtf-01, a11y-02, a11y-05, rds-01, seo-06).
 > Actualizado: 2026-07-09 — 4 items verificados como DONE (a11y-01, seo-04, seo-05, rds-02) — implementados en batch 1 o preexistentes.
-> Progreso: 9 DONE, 10 NOT_IMPL accionables, 6 NOT_IMPL esperados (bru-01..06).
+> Actualizado: 2026-07-09 — Batch 2 (5 items DONE: seo-01, seo-02, seo-07, seo-08, a11y-03).
+> Progreso: 14 DONE, 5 NOT_IMPL accionables, 6 NOT_IMPL esperados (bru-01..06).
 
 ## Resumen
 
@@ -13,18 +14,18 @@
 | 1 | dtf-01 | design-taste-frontend | motionTokens system (TS named easing/duration tokens) | DONE |
 | 2 | a11y-01 | accessibility | Global `:focus-visible { outline-hidden }` en globals.css | DONE |
 | 3 | a11y-02 | accessibility | `motion-reduce:` Tailwind utility en componentes | DONE |
-| 4 | a11y-03 | accessibility | `forced-colors:` utility tokens (Windows High Contrast) | NOT_IMPL |
+| 4 | a11y-03 | accessibility | `forced-colors:` utility tokens (Windows High Contrast) | DONE |
 | 5 | a11y-04 | accessibility | Combobox ARIA (aria-haspopup/expanded/controls) | NOT_IMPL |
 | 6 | a11y-05 | accessibility | Global CSS focus ring fix (ring-2 ring-primary ring-offset-2) | DONE |
 | 7 | a11y-06 | accessibility | Accessibility Statement público en footer (EAA) | NOT_IMPL |
-| 8 | seo-01 | seo | `sitemap.ts` en apps/web/app/ | NOT_IMPL |
-| 9 | seo-02 | seo | `robots.ts` en apps/web/app/ | NOT_IMPL |
+| 8 | seo-01 | seo | `sitemap.ts` en apps/web/app/ | DONE |
+| 9 | seo-02 | seo | `robots.ts` en apps/web/app/ | DONE |
 | 10 | seo-03 | seo | Structured data (JSON-LD `application/ld+json`) | NOT_IMPL |
 | 11 | seo-04 | seo | Open Graph + Twitter card metadata | DONE |
 | 12 | seo-05 | seo | `metadataBase` en root layout | DONE |
 | 13 | seo-06 | seo | `title.template` (`%s \| CryptoDuels`) | DONE |
-| 14 | seo-07 | seo | `robots: { index: false }` en `(app)/layout` (rutas privadas) | NOT_IMPL |
-| 15 | seo-08 | seo | `sitemap.ts` con páginas públicas enumeradas | NOT_IMPL |
+| 14 | seo-07 | seo | `robots: { index: false }` en `(app)/layout` (rutas privadas) | DONE |
+| 15 | seo-08 | seo | `sitemap.ts` con páginas públicas enumeradas | DONE |
 | 16 | rds-01 | redesign-existing-projects | `tabular-nums` consistente en USDC/score display | DONE |
 | 17 | rds-02 | redesign-existing-projects | Skip-to-content link | DONE |
 | 18 | rds-03 | redesign-existing-projects | Cookie consent banner | NOT_IMPL |
@@ -56,11 +57,11 @@
 - **Uso en CryptoDuels**: Animaciones de coin flip, dice roll, higher/lower respetando reduced motion.
 - **Implementación**: `motion-reduce:transition-none` añadido a contenedores de `CoinFlipAnimation.tsx`, `DiceAnimation.tsx`, `HigherLowerAnimation.tsx`. Architecture existente ya cubre el 90% (MotionConfig reducedMotion="user" + CSS global prefers-reduced-motion + data-reduce-motion). La utilidad motion-reduce: declara el intento explícitamente en el código del componente.
 
-### a11y-03: forced-colors: utility tokens (accessibility)
+### a11y-03: forced-colors: utility tokens (accessibility) — DONE
 - **Skill**: accessibility §Windows High Contrast Mode
 - **Pattern**: `forced-colors:` utility tokens para Windows High Contrast Mode.
 - **Uso en CryptoDuels**: Soporte de accesibilidad en Windows con High Contrast activado.
-- **Estado**: NOT_IMPL — 0 resultados de `forced-colors:` en todo el codebase.
+- **Implementación**: `@media (forced-colors: active)` block añadido a `globals.css` con mapeo de 5 tokens core a system colors: `--background: Canvas`, `--foreground: CanvasText`, `--primary: Highlight`, `--primary-foreground: HighlightText`, `--border: CanvasText`. Cuando Windows High Contrast está activo, el navegador fuerza una paleta limitada — estos mapeos aseguran que texto, fondos e interactivos permanezcan visibles.
 
 ### a11y-04: Combobox ARIA (accessibility)
 - **Skill**: accessibility §Combobox
@@ -80,17 +81,17 @@
 - **Uso en CryptoDuels**: Cumplimiento legal para usuarios EU.
 - **Estado**: NOT_IMPL — no se encontró componente de accessibility statement en el footer.
 
-### seo-01: sitemap.ts (seo)
+### seo-01: sitemap.ts (seo) — DONE
 - **Skill**: seo §Sitemap
 - **Pattern**: `apps/web/app/sitemap.ts` exportando `default` function que retorna array de URLs con `lastModified`, `changeFrequency`, `priority`.
 - **Uso en CryptoDuels**: Indexación de landing, games, FAQ por buscadores.
-- **Estado**: NOT_IMPL — archivo no existe.
+- **Implementación**: `apps/web/app/sitemap.ts` creado. Retorna array con landing page (`https://cryptoduels.gg`, priority 1.0, weekly). Solo incluye páginas públicas que existen actualmente. Actualizar cuando se añadan páginas públicas (games info, FAQ, legal). 3 tests en `src/shared/lib/sitemap.test.ts`.
 
-### seo-02: robots.ts (seo)
+### seo-02: robots.ts (seo) — DONE
 - **Skill**: seo §Robots
 - **Pattern**: `apps/web/app/robots.ts` exportando `default` function con `rules` (allow/disallow), `sitemap` URL, `host`.
 - **Uso en CryptoDuels**: Bloquear rutas privadas (app, wallet, duels), permitir landing.
-- **Estado**: NOT_IMPL — archivo no existe.
+- **Implementación**: `apps/web/app/robots.ts` creado. Rules: `userAgent: '*'`, `allow: '/'`, `disallow: ['/api/', '/lobby/', '/wallet/', '/matchmaking/', '/duel/']`. Sitemap URL: `https://cryptoduels.gg/sitemap.xml`. 3 tests en `src/shared/lib/robots.test.ts`.
 
 ### seo-03: Structured data JSON-LD (seo)
 - **Skill**: seo §Structured data
@@ -116,17 +117,17 @@
 - **Uso en CryptoDuels**: Títulos consistentes en todas las páginas.
 - **Implementación**: `layout.tsx` metadata actualizada: `title: { default: 'CryptoDuels — Duelos P2P en Ronin', template: '%s | CryptoDuels' }`. Añadido también `metadataBase: new URL('https://cryptoduels.gg')`, `openGraph` (title, description, locale: 'es_ES', type: 'website', siteName), y `twitter: { card: 'summary_large_image' }`. Title corregido de inglés a español (GGA). 3 tests en `layout-metadata.test.ts`.
 
-### seo-07: robots index:false en rutas privadas (seo)
+### seo-07: robots index:false en rutas privadas (seo) — DONE
 - **Skill**: seo §Rutas privadas
 - **Pattern**: `export const metadata = { robots: { index: false, follow: false } }` en `(app)/layout.tsx` para rutas privadas.
 - **Uso en CryptoDuels**: Evitar indexación de wallet, duels, lobby.
-- **Estado**: NOT_IMPL — `(app)/layout.tsx` no exporta metadata.
+- **Implementación**: `export const metadata: Metadata = { robots: { index: false, follow: false } }` añadido a `apps/web/app/(app)/layout.tsx`. Propaga `noindex,nofollow` a TODAS las rutas bajo `(app)/` (lobby, wallet, deposit, withdraw, games, history, practica). 2 tests en `src/shared/lib/app-layout-metadata.test.ts`.
 
-### seo-08: sitemap.ts con páginas públicas (seo)
+### seo-08: sitemap.ts con páginas públicas (seo) — DONE
 - **Skill**: seo §Sitemap
 - **Pattern**: `sitemap.ts` enumerando páginas públicas (landing, games, FAQ, legal) con metadata de frecuencia y prioridad.
 - **Uso en CryptoDuels**: Crawlers descubren todas las páginas indexables.
-- **Estado**: NOT_IMPL — archivo no existe (duplicado intencional con seo-01 para tracking granular).
+- **Implementación**: Cubierto por seo-01. `sitemap.ts` creado con landing page (única página pública actual). Actualizar cuando se añadan más páginas públicas.
 
 ### rds-01: tabular-nums consistente (redesign-existing-projects) — DONE
 - **Skill**: redesign-existing-projects §Typography

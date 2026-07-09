@@ -242,3 +242,17 @@ textarea {
 :focus-visible {
   @apply ring-2 ring-primary ring-offset-2 ring-offset-background outline-hidden;
 }
+
+/* ===== Windows High Contrast Mode (forced-colors) — WCAG 1.4 =====
+   When the user enables Windows High Contrast, the browser forces a
+   limited system palette. We map core design tokens to system colors
+   so text, backgrounds, and interactive elements remain visible. */
+@media (forced-colors: active) {
+  :root {
+    --background: Canvas;
+    --foreground: CanvasText;
+    --primary: Highlight;
+    --primary-foreground: HighlightText;
+    --border: CanvasText;
+  }
+}
