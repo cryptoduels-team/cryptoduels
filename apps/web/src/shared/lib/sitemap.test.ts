@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import sitemap from '../../../app/sitemap';
 
-describe('sitemap.ts (seo-01/seo-08)', () => {
+describe('sitemap.ts', () => {
   it('returns an array of sitemap entries', () => {
     const result = sitemap();
     expect(Array.isArray(result)).toBe(true);
