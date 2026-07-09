@@ -23,7 +23,7 @@ Sin carga explicita, las skills se ignoran y se implementa desde pre-training.
 Sin TDD, se implementa a ciegas y los bugs se descubren en produccion.
 Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline unico y reporta cada paso al usuario.
 
-## Pipeline completo (15 pasos — pasos 14-15 OBLIGATORIOS al cierre)
+## Pipeline completo (13 pasos)
 
 ```
 [0]  Verificar rama git (CLAUDE.md prohíbe trabajar en main)
@@ -39,24 +39,10 @@ Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline uni
 [10] REFACTOR: simplificar manteniendo tests verdes (incluye filtro senior)
 [11] SDD: verificar                                     ← MODERADO+
 [12] Desglose final en lenguaje simple                  ← MODERADO+, opcional TRIVIAL
-[13] Guardar aprendizajes en Engram (mem_save)
-[14] Enterprise-review automático (3 rondas obligatorias: R0 + R1 + R3, R2 si MEDIUM/Semgrep)  ← OBLIGATORIO
-[15] Ship automático (V1-V5 post-merge verification)                                            ← OBLIGATORIO
+[13] Guardar aprendizajes en Engram (mem_save) + reportar próximos pasos
 ```
 
-**Secuencia automática OBLIGATORIA al cierre**: tras el Paso 13 (`mem_save`), el pipeline continúa **sin pedir confirmación** con `enterprise-review` (Paso 14) y `ship` (Paso 15) en tareas MODERADO y SUSTANCIAL. NO se saltan por inercia, prisa, ni porque "el cambio parezca pequeño". Se inhiben SOLO en estas **tres categorías de salto**, y en TODAS el agente DEBE imprimir `[SKIP 14]`/`[SKIP 15]` con la razón:
-
-1. **Flag explícito** — `--no-ship` (salta solo 15) o `--stop-after-save` (salta 14 y 15).
-2. **Tarea TRIVIAL** — un typo, traducción o ajuste CSS salta 14-15 por defecto (su diff no justifica review+ship): `[SKIP 14] tarea TRIVIAL`.
-3. **Fuera de scope de enterprise-review** — PR de 1-3 archivos triviales, docs, configs, draft WIP (ver "Cuándo NO usar este skill" en `enterprise-review/SKILL.md`).
-
-Cualquier salto FUERA de estas tres categorías es violación de pipeline.
-
-Bloqueo único síncrono dentro de la secuencia automática:
-- ASK-CRITICAL/HIGH en `enterprise-review` (security, fund-loss, arquitectura, eliminación de API).
-- Verdict ≠ CLEARED tras las 3 rondas formales (más extensiones R4/R5 si exit_condition no se cumple).
-- Conflictos de merge no auto-resolubles, tests fallando, vulns sin auto-fix en `ship`.
-- V1+V2+V4+V5 no todas verdes en post-merge verification.
+**El pipeline termina en el Paso 13.** No ejecuta enterprise-review ni ship automáticamente. Tras `mem_save`, el agente **reporta al director** que `enterprise-review` y `ship` están disponibles como comandos separados para ejecutar sobre el commit resultante (ver "Cierre del pipeline" al final de este documento). El director decide si los invoca.
 
 ## Filosofia TDD-first
 
@@ -78,9 +64,9 @@ En el Paso 1, clasificar la tarea en uno de tres niveles:
 
 | Nivel | Criterio | Pipeline |
 |-------|----------|----------|
-| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + 9 (fix directo) + 13 (mem_save si hay aprendizaje). Desglose (Paso 12) opcional — si el diff se entiende solo, saltar. Sin TDD ni SDD. **Salta 14-15 por defecto** (`[SKIP 14] tarea TRIVIAL`). |
-| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 8 (SDD) + 9 (GREEN) + 10 (REFACTOR) + 11 (verify) + 12 (desglose) + 13 (mem_save) + 14-15 (review + ship). |
-| **SUSTANCIAL** | 4+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-15 con TDD + SDD. Desglose (Paso 12) obligatorio. |
+| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + 9 (fix directo) + 13 (mem_save si hay aprendizaje). Desglose (Paso 12) opcional — si el diff se entiende solo, saltar. Sin TDD ni SDD. |
+| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 8 (SDD) + 9 (GREEN) + 10 (REFACTOR) + 11 (verify) + 12 (desglose) + 13 (mem_save). |
+| **SUSTANCIAL** | 4+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-13 con TDD + SDD. Desglose (Paso 12) obligatorio. |
 
 **Árbol de decisión** (resuelve el solapamiento en exactamente 3 archivos — evalúa en orden, primer match gana):
 1. ¿1 archivo Y es typo/traducción/ajuste CSS? → **TRIVIAL**.
@@ -105,7 +91,7 @@ La carga de skills (Pasos 0-5: rama git + parsear + inventario + Core + Engram +
 Cada paso DEBE imprimir output visible. No es opcional. Formato:
 
 ```
-━━━ Paso N/15: [Nombre del paso] ━━━
+━━━ Paso N/13: [Nombre del paso] ━━━
 ```
 
 Dentro de cada paso, cada accion individual se reporta con prefijo:
@@ -307,9 +293,9 @@ Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 **No escribir codigo hasta que el usuario confirme.**
 
 Flujo segun nivel:
-- **TRIVIAL**: saltar al Paso 9 (fix directo) → Paso 12 (desglose, opcional si el diff se entiende solo) → Paso 13 (`mem_save` si hay aprendizaje). Sin TDD ni SDD ni REFACTOR. Salta 14-15 por defecto (`[SKIP 14]`).
-- **MODERADO**: Paso 7 (TDD RED) → Paso 8 (SDD) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`) → Paso 14 (review) → Paso 15 (ship).
-- **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`) → Paso 14 (review) → Paso 15 (ship).
+- **TRIVIAL**: saltar al Paso 9 (fix directo) → Paso 12 (desglose, opcional si el diff se entiende solo) → Paso 13 (`mem_save` si hay aprendizaje). Sin TDD ni SDD ni REFACTOR.
+- **MODERADO**: Paso 7 (TDD RED) → Paso 8 (SDD) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`). Sin SDD.
+- **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`).
 
 ## Paso 7: TDD RED — Escribir tests que describen el comportamiento deseado
 
@@ -428,7 +414,7 @@ Para CADA fase en orden (explore → propose → spec → design → tasks):
 Cada fase se reporta:
 
 ```
-━━━ Paso 8/15: SDD Pipeline ━━━
+━━━ Paso 8/13: SDD Pipeline ━━━
 
 [SDD] Verificando artifacts existentes...
 [SDD] sdd/{change-name}/explore   → no existe
@@ -611,7 +597,7 @@ Si el problema esta en el camino de tu trabajo, **resuelvelo en este pase**. El 
 **Saltar este paso si la complejidad es TRIVIAL.**
 
 ```
-━━━ Paso 11/15: Verificar ━━━
+━━━ Paso 11/13: Verificar ━━━
 
 [SDD] Ejecutando sdd-verify contra spec...
 [SDD] Verificacion: X/Y requisitos cumplidos
@@ -654,7 +640,7 @@ Si la tarea no produjo ninguno de estos, no guardar nada. La tarea TRIVIAL puede
 ### Formato
 
 ```
-━━━ Paso 13/15: Guardar aprendizajes Engram ━━━
+━━━ Paso 13/13: Guardar aprendizajes Engram ━━━
 
 [ENGRAM] mem_save:
   title: "Verbo + que (corto, buscable)"
@@ -676,27 +662,25 @@ Si la siguiente invocacion del pipeline toca ESE topico, el Paso 4 (busqueda Eng
 - Cosas obvias del codebase (las recuperas leyendo).
 - Detalles efimeros de la tarea (estado en progreso, contexto temporal).
 
-## Paso 14: Enterprise-review automático (OBLIGATORIO en MODERADO/SUSTANCIAL)
+## Cierre del pipeline: Próximos pasos sugeridos
 
-**Ejecutar tras Paso 13** salvo las categorías de salto que aplican al Paso 14 (flag `--stop-after-save`, tarea TRIVIAL, o fuera de scope de `enterprise-review`). En esos casos imprimir `[SKIP 14] razón`. (`--no-ship` NO salta el Paso 14 — solo el 15; el review sí corre.)
+**El pipeline de `enforce-skills` termina en el Paso 13.** No ejecuta enterprise-review ni ship automáticamente. Tras guardar aprendizajes en Engram y presentar el desglose al director, el agente **reporta** los próximos pasos disponibles:
 
-Invocar la skill **`enterprise-review`** sobre los commits de los Pasos 9-10. La definición canónica de rondas, gates, judgment-day adversarial y audit trail vive en `enterprise-review/SKILL.md` — **no se duplica aquí** (evita el drift de mantenimiento doble que generó este audit). Resumen operativo:
+```
+━━━ Cierre del pipeline (13/13 pasos completados) ━━━
 
-- Rondas mínimas obligatorias: **R0** (Semgrep + `pnpm audit --audit-level=high` + Slither si `contracts/`) + **R1** (discovery) + **R3** (polish + senior gate, 9 preguntas). **R2** si R1 dejó MEDIUM o R0 flagueó algo. (Threshold y detalles canónicos en `enterprise-review/SKILL.md` Paso 0.2.)
-- **Motor según complejidad**: MODERATE → `code-review` inline. SUBSTANTIAL → 4R agents via `task()`. Paths críticos → judgment-day (dual blind: `jd-judge-a` + `jd-judge-b` + `jd-fix-agent`).
-- **Judgment-day OBLIGATORIO** si el diff toca `contracts/**`, `apps/worker/src/**/auth|session/**`, `apps/web/src/wallet/**` o `**/operator**`.
-- Bloqueo único síncrono: ASK-CRITICAL/HIGH. El resto se resuelve en modo autónomo con audit trail en `review/{branch}/{HEAD-SHA-7}/state`.
-- Si verdict ≠ CLEARED tras las rondas (tope duro R5) → BLOQUEO + escalación al director. El pipeline NO avanza a Paso 15.
+[OUTPUT] Pipeline enforce-skills completado.
 
-## Paso 15: Ship automático (OBLIGATORIO tras Paso 14 CLEARED)
+Próximos pasos sugeridos (comandos separados, el director decide):
+  - enterprise-review  → revisar el diff bajo filtro senior (R0+R1+R3, R2 si MEDIUM)
+  - ship               → push + PR + post-merge verification (V1-V5)
 
-**Ejecutar tras Paso 14 CLEARED** salvo flag `--no-ship` o si el Paso 14 escaló sin resolución. Imprimir `[SKIP 15] razón` si se salta.
+Para tareas MODERADO y SUSTANCIAL se recomienda ejecutar enterprise-review
+sobre el commit resultante antes de hacer ship. Para TRIVIAL, normalmente
+no es necesario.
+```
 
-Invocar la skill **`ship`** sobre el HEAD verificado. La definición canónica de Steps 1-9, triage de PRs hermanos y post-merge verification vive en `ship/SKILL.md` — **no se duplica aquí**. Resumen operativo:
-
-- Pre-flight (rama ≠ main, remote esperado) → merge base → tests + `pnpm audit` moderate → review gate (lee `review/{branch}/{HEAD-SHA-7}/state`, debe estar CLEARED) → push → crear/actualizar PR → triage autónomo → **post-merge verification V1-V5**.
-- Bloqueo único síncrono: conflictos de merge no auto-resolubles, tests fallando, vulns sin auto-fix, PR hermano que escala.
-- Si V1+V2+V4+V5 no todas verdes → ship FAILED + reportar al director. El pipeline NO declara éxito sin la post-merge verification verde.
+El agente NO ejecuta estos comandos por sí mismo. Solo los reporta. El director los invoca cuando lo considere oportuno.
 
 ---
 
@@ -733,8 +717,8 @@ produces better results than fixing at review time.
 15. **NO diferir pre-existing** — si durante Deep-read (Paso 9) o REFACTOR (Paso 10) detectas un bug, anti-patron o code smell en un archivo que estas tocando, RESUELVELO en este pase. Prohibido etiquetar "pre-existente", "fuera del scope" o "no lo introduje yo" para esquivar. El filtro senior aplica unconditional sobre todo el codebase tocado. Excepcion solo via ASK explicito al director + registro en Engram (`tech-debt/{modulo}/{slug}`).
 16. **Desglose final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija: Que pasaba / Como se abordo / Como se cerro / Resumen + fuentes consultadas. Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
 17. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
-18. **Secuencia automática OBLIGATORIA al cierre (Pasos 14-15)** — tras `mem_save` (Paso 13), el pipeline continúa SIN pedir confirmación con `enterprise-review` (Paso 14, 3 rondas obligatorias R0+R1+R3, más R2 si MEDIUM) y `ship` (Paso 15, V1-V5 verification) en tareas MODERADO y SUSTANCIAL. El director NO necesita invocarlos manualmente. Se inhiben SOLO en tres categorías, imprimiendo `[SKIP 14]`/`[SKIP 15]` + razón: (a) flag explícito (`--no-ship`, `--stop-after-save`), (b) tarea TRIVIAL, (c) fuera del scope de enterprise-review (1-3 archivos triviales, docs, configs, draft WIP). Cualquier salto fuera de esas tres categorías es violación de pipeline. Bloqueo únicamente por: ASK-CRITICAL/HIGH en enterprise-review, verdict ≠ CLEARED tras 3 rondas formales (más extensiones R4/R5), conflictos de merge no auto-resolubles, tests fallando en ship, V1-V5 verification FAIL.
-19. **Flags de salida temprana** — `--no-ship` salta solo el Paso 15 (review completo, merge manual). `--stop-after-save` salta los Pasos 14 y 15 (terminar tras el `mem_save` del Paso 13). El agente DEBE imprimir `[SKIP]` con la razón en el output del paso saltado. (Se eliminó `--no-review` por redundante — su efecto era idéntico a `--stop-after-save`, ya que ship sin review previo no es un modo válido; y se renombró `--commit-only` → `--stop-after-save` para describir con precisión que el pipeline para tras el `mem_save`.) Usar los flags solo cuando la situación lo requiera (draft WIP, debugging exploratorio).
+18. **El pipeline termina en el Paso 13** — `enforce-skills` no ejecuta enterprise-review ni ship automáticamente. Tras `mem_save` (Paso 13), el agente reporta al director que `enterprise-review` y `ship` están disponibles como comandos separados. El director decide si los invoca. No hay flags `--no-ship` ni `--stop-after-save` porque no hay nada que saltar — el pipeline simplemente termina.
+19. **Flags de salida temprana** — `--stop-after-save` no tiene efecto (el pipeline ya termina en el Paso 13). Si el director quiere solo el desglose sin `mem_save`, puede interrumpir manualmente tras el Paso 12.
 
 ---
 
