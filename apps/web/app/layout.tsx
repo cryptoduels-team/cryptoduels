@@ -1,7 +1,7 @@
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Agentation } from 'agentation';
-import type { Metadata, Viewport } from 'next';
+import type { Viewport } from 'next';
 import { WebVitals } from '@/components/WebVitals';
 import { Geist, Geist_Mono, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
@@ -10,11 +10,14 @@ import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvide
 import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
+import { rootMetadata } from '@/shared/lib/site-metadata';
 import { WalletShell } from '@/wallet/WalletShell';
 import { WsShell } from '@/ws/WsShell';
 import 'sileo/styles.css';
 import { BRAND_DARK } from './_constants/branding';
 import './globals.css';
+
+export const metadata = rootMetadata;
 
 /** SVG paint attributes don't support CSS var() — token: --background-surface */
 const TOASTER_FILL = '#18181b';
@@ -36,26 +39,6 @@ const geistMono = Geist_Mono({
   display: 'swap',
   variable: '--font-mono',
 });
-
-export const metadata: Metadata = {
-  metadataBase: new URL('https://cryptoduels.gg'),
-  title: {
-    default: 'CryptoDuels — Duelos P2P en Ronin',
-    template: '%s | CryptoDuels',
-  },
-  description: 'Duelos P2P con USDC en la blockchain Ronin. Resultados verificados por VRF.',
-  manifest: '/manifest.json',
-  openGraph: {
-    title: 'CryptoDuels — Duelos P2P en Ronin',
-    description: 'Duelos instantáneos con USDC. Verificados por VRF en Ronin.',
-    locale: 'es_ES',
-    type: 'website',
-    siteName: 'CryptoDuels',
-  },
-  twitter: {
-    card: 'summary_large_image',
-  },
-};
 
 export const viewport: Viewport = {
   width: 'device-width',

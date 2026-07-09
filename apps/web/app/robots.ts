@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { SITE_URL } from '@/shared/lib/site-metadata';
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -9,6 +10,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ['/api/', '/lobby/', '/wallet/', '/matchmaking/', '/duel/'],
       },
     ],
-    sitemap: 'https://cryptoduels.gg/sitemap.xml',
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

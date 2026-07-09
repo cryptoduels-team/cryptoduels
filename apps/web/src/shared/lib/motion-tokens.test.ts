@@ -36,7 +36,7 @@ describe('motionTokens (dtf-01)', () => {
     });
   });
 
-  it('is frozen (immutable) — as const assertion', () => {
+  it('top-level object is frozen (Object.freeze is shallow — nested objects rely on `as const` for compile-time protection)', () => {
     expect(Object.isFrozen(motionTokens)).toBe(true);
   });
 });
