@@ -13,10 +13,10 @@ Solo considerar drift si la libreria esta instalada en el proyecto.
 
 ### 2. Temporal drift (fecha de ultima modificacion)
 ```bash
-git log -1 --format=%ci .claude/skills/<nombre>/SKILL.md
+git log -1 --format=%ci .opencode/skills/<nombre>/SKILL.md
 ```
-- < 90 dias: fresca
-- 90-180 dias: envejeciendo
+- < 120 dias: fresca
+- 120-180 dias: envejeciendo
 - > 180 dias: obsoleta
 
 ### 3. Content drift (secciones volatiles)
@@ -36,7 +36,7 @@ Extraer URLs de GitHub issues del SKILL.md:
 
 ```
 score = 100
-score -= temporal_penalty        # -30 o -50
+score -= temporal_penalty        # -30 (>120 dias) o -50 (>180 dias)
 score -= version_drift * 15      # -15 por cada version desactualizada
 score -= volatile_sections * 10  # -10 por seccion sin verificar
 score -= broken_links * 5        # -5 por link roto
