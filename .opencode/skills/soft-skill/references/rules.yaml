@@ -1,0 +1,63 @@
+# Reglas verificables — generado por update-skills (2026-07-09)
+# Scope: high-end-visual-design
+# Estas reglas son ADDITIVE — no reemplazan las reglas existentes en SKILL.md.
+
+# --- motion/react import ---
+- id: motion-import-path
+  description: Las animaciones deben importar de 'motion/react', no 'framer-motion'
+  file_pattern: "**/*.tsx"
+  rule: "import.*from ['\"]motion/react['\"]"
+  reject: "import.*from ['\"]framer-motion['\"]"
+  severity: error
+
+# --- no hardcoded hex in className ---
+- id: no-hex-in-classname
+  description: Cero hex literals en className de Tailwind
+  file_pattern: "**/*.tsx"
+  reject: "bg-\\[#|text-\\[#|border-\\[#|className.*#\\w{6}"
+  severity: error
+
+# --- no hardcoded radius values ---
+- id: no-hardcoded-radius
+  description: Usar shadcn radius tokens, no valores hardcoded
+  file_pattern: "**/*.tsx"
+  reject: "rounded-\\[calc\\(.*\\*\\s*\\d+\\.\\d+\\)"
+  note: "Usar radius-sm, radius-md, radius-lg, radius-xl, radius-2xl, radius-3xl, radius-4xl"
+  severity: warn
+
+# --- OKLCH color tokens ---
+- id: oklch-preference
+  description: Nuevas paletas deben usar oklch() en vez de hex/hsl
+  file_pattern: "**/*.css"
+  rule: "--color-.*: oklch\\("
+  note: "Aplica a tokens nuevos en @theme inline. Paletas existentes no requieren migración."
+  severity: warn
+
+# --- no banned fonts ---
+- id: no-banned-fonts
+  description: No usar fuentes prohibidas
+  file_pattern: "**/*.tsx"
+  reject: "font-(inter|roboto|arial|opensans|helvetica)"
+  severity: error
+
+# --- no default spring physics ---
+- id: no-default-spring
+  description: No usar spring con stiffness:100, damping:10
+  file_pattern: "**/*.tsx"
+  reject: "stiffness:\\s*100[^0-9].*damping:\\s*10|stiffness:\\s*100[,\\s].*damping:\\s*10"
+  severity: warn
+
+# --- semantic HTML heading hierarchy ---
+- id: semantic-headings
+  description: Jerarquía de headings correcta (H1→H6)
+  file_pattern: "**/*.tsx"
+  rule: "No saltar niveles de heading (ej. H1 → H3 sin H2)"
+  severity: error
+
+# --- min-h-[100dvh] not h-screen ---
+- id: no-h-screen
+  description: Usar min-h-[100dvh] en vez de h-screen
+  file_pattern: "**/*.tsx"
+  reject: "h-screen"
+  rule: "min-h-\\[100dvh\\]"
+  severity: error
