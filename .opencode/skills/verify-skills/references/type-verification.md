@@ -6,12 +6,18 @@ Referencia para `verify-skills/SKILL.md` Fase B. Algoritmo detallado de verifica
 
 ```
 Regla: "perMessageDeflate: false en WebSocketServer"
-→ Extract key from expect: texto antes del primer ": " (e.g. "perMessageDeflate" de "perMessageDeflate: false")
-→ Grep for key in target files
-→ Si key no encontrado en ningun archivo → NOT_IMPL
-→ Si encontrado: comparar el valor en la linea encontrada contra el valor esperado
-  - Si valor coincide con expect → OK
-  - Si valor contradice expect (valor distinto) → VIOLATION
+→ Si expect contiene ": " (key-value format):
+  - Extract key from expect: texto antes del primer ": " (e.g. "perMessageDeflate" de "perMessageDeflate: false")
+  - Grep for key in target files
+  - Si key no encontrado → NOT_IMPL
+  - Si encontrado: comparar el valor en la linea encontrada contra el valor esperado
+    - Si valor coincide con expect → OK
+    - Si valor contradice expect (valor distinto) → VIOLATION
+→ Si expect NO contiene ": " (bare-value format, e.g. "SpeedInsights", "OTEL"):
+  - Grep expect (como regex) en target files
+  - Si encuentra → OK
+  - Si no encuentra → NOT_IMPL
+  - (No puede producir VIOLATION — solo verifica presencia)
 → Evidence: mostrar file:line y la linea encontrada
 ```
 

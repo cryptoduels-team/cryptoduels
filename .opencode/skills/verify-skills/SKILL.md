@@ -29,7 +29,7 @@ Complementa a `/update-skills` (que actualiza skills con info externa).
 |---------|------------------|-------------------|
 | Pregunta | "Esta skill actualizada?" | "El proyecto cumple lo que dice esta skill?" |
 | Fuente de verdad | Docs externos (changelogs) | Codigo del proyecto (grep, read) |
-| Output | Skill editada | **NUNCA edita nada** — solo reporta |
+| Output | Skill editada | Reporte de gaps |
 | Accion | Edita SKILL.md | **NUNCA edita nada** — solo reporta |
 
 ## Formato de reglas (rules.yaml)
@@ -70,23 +70,26 @@ rules:
 
 ### Tipos de regla
 
-| Tipo | Como verifica | Ejemplo |
-|------|---------------|---------|
-| `config` | Extract key from `expect` (before `: `), grep key in target, compare value. Contradictory value → VIOLATION | Buscar `perMessageDeflate: false` |
-| `anti-pattern` | Grep expect (regex) in target. If found → VIOLATION. If not → OK | Buscar `socket.io` |
-| `version` | Leer package.json, extraer range de `expect`, comparar con semver.satisfies | Comparar `ws@^8.20.1` |
-| `pattern` | Grep expect (regex) in target. If exists → OK. If not → NOT_IMPL | Buscar `safeParse` |
-| `convention` | Glob target para verificar estructura de directorios | Verificar que `apps/web/src/games/` existe |
-| `llm-eval` | Evaluacion cualitativa via sub-agente (ver Fase B) | "Los callbacks deben memoizarse" |
+| Tipo | Como verifica | VIOLATION? | Ejemplo |
+|------|---------------|------------|---------|
+| `config` | Extract key from `expect` (before `: `), grep key, compare value. Bare-value: grep presence | Si (contradictory value) | Buscar `perMessageDeflate: false` |
+| `anti-pattern` | Grep expect (regex) in target. If found → VIOLATION. If not → OK | Si (pattern found) | Buscar `socket.io` |
+| `version` | Leer package.json, extraer range de `expect`, comparar con semver.satisfies | No (DRIFT instead) | Comparar `ws@^8.20.1` |
+| `pattern` | Grep expect (regex) in target. If exists → OK. If not → NOT_IMPL | No (NOT_IMPL if missing) | Buscar `safeParse` |
+| `convention` | Glob target para verificar estructura de directorios | No (NOT_IMPL if missing) | Verificar que `apps/web/src/games/` existe |
+| `llm-eval` | Evaluacion cualitativa via sub-agente (ver Fase B) | Si (≥3 instancias) | "Los callbacks deben memoizarse" |
 
 ### Interpretacion de `expect`
 
-El campo `expect` se trata como **regex** (expresion regular) en todos los tipos. El verificador usa `RegExp(expect)` para buscar coincidencias. Para buscar literal, escapar caracteres especiales: `expect: "safeParse"` (literal, no regex) vs `expect: "require\\."` (regex).
+El campo `expect` se trata como **regex** (expresion regular) en los tipos `anti-pattern` y `pattern`. El tipo `config` usa regex solo cuando `expect` no contiene `: ` (ver `references/type-verification.md`). El tipo `version` usa semver.satisfies, no regex. Los tipos `convention` y `llm-eval` no usan regex.
 
 **Ejemplos**:
-- `expect: "perMessageDeflate: false"` → regex que matchea la cadena literal (no hay metachars)
-- `expect: "require.*\\"[^"]+\\""` → regex con captura
-- `expect: "socket\\.io"` → regex con punto escapado
+- `expect: "perMessageDeflate: false"` → config type: extrae key `perMessageDeflate`, compara valor `false`
+- `expect: "SpeedInsights"` → config type (bare-value): grep literal `SpeedInsights`
+- `expect: "socket\\.io"` → anti-pattern type: regex con punto escapado
+- `expect: "ws@^8.20.1"` → version type: extrae range `^8.20.1`, usa semver.satisfies
+
+**Error handling**: si `RegExp(expect)` lanza SyntaxError (regex invalido), marcar la regla como `[ERROR]` y continuar con las demas reglas de la skill. No abortar toda la skill.
 
 ### Campo severity (opcional)
 
@@ -172,16 +175,7 @@ Con `--violations-only`: los [SKIP] por directorio faltante se suprimen (no son 
 
 Para cada regla, ejecutar la verificacion segun `type`. Ver `references/type-verification.md` para el algoritmo detallado de cada tipo.
 
-**Resumen rapido**:
-
-| Tipo | Logica | VIOLATION posible? |
-|------|--------|---------------------|
-| `config` | Extract key from expect, grep key, compare value | Si (contradictory value) |
-| `anti-pattern` | Grep expect (regex) in target | Si (pattern found) |
-| `version` | semver.satisfies(installed, range) | No (DRIFT instead) |
-| `pattern` | Grep expect (regex) in target | No (NOT_IMPL if missing) |
-| `convention` | Glob target exists | No (NOT_IMPL if missing) |
-| `llm-eval` | Sub-agente evalua cualitativamente | Si (≥3 instancias) |
+**Nota sobre determinismo**: los tipos `config`, `anti-pattern`, `version`, `pattern` y `convention` son deterministicos (mismo input → mismo output). El tipo `llm-eval` es no-deterministico por diseno (evaluacion cualitativa via sub-agente). UNKNOWN se excluye del denominador de coverage, lo que puede inflar el coverage si reglas deterministicas se mueven a `llm-eval`. Considerar esto al interpretar metricas de coverage.
 
 ### Fase C: CLASIFICACION Y REPORTE
 
