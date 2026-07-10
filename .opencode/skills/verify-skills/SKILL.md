@@ -304,8 +304,7 @@ Si hay ≥1 VIOLATION → el Estado se muestra como `Violation!` sin importar el
 
 ```
 === Skills huerfanas (no en ningun grupo) ===
-  - redis-rate-limiting (merged into redis-patterns, dir still exists)
-  - nonce-management (merged into operator-wallet-management, dir still exists)
+  (merged/deprecated skills have been deleted from the project)
 ```
 
 ---

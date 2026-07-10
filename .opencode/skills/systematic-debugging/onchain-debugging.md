@@ -71,7 +71,7 @@ Diagnostic sequence:
 2. Compare with local nonce counter in the operator wallet queue
 3. If on-chain < local → dropped tx. Replace it or reset local counter to on-chain value.
 
-Cross-ref: `nonce-management` skill for operator queue implementation.
+Cross-ref: `operator-wallet-management` skill for operator queue implementation.
 
 ## 5. Event Not Emitted / Wrong Value
 
