@@ -26,7 +26,7 @@ rules:
 
   - id: monitoring-observability/config-health-endpoint
     type: config
-    target: "apps/web/src/app/api/health/route.ts"
+    target: "apps/worker/src/**/health*"
     expect: "healthy"
     description: "Worker must expose GET /health endpoint returning status"
     severity: warn
@@ -69,6 +69,6 @@ rules:
   - id: monitoring-observability/config-game-analytics
     type: pattern
     target: "apps/web/src/**/*.tsx"
-    expect: "track"
+    expect: "trackEvent|track\\("
     description: "Game events (game_selected, queue_joined, duel_resolved) must be tracked"
     severity: warn

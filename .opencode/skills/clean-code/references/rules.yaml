@@ -27,14 +27,14 @@ rules:
   - id: clean-code/no-implicit-any
     type: anti-pattern
     target: "**/*.ts"
-    expect: ": any"
+    expect: ":\\s*any[^A-Za-z]"
     description: "Implicit any is banned — use unknown or specific types"
     severity: error
 
   - id: clean-code/no-magic-numbers
-    type: anti-pattern
+    type: llm-eval
     target: "**/*.ts"
-    expect: "[^0-9a-zA-Z_\\-](?:[0-9]+)"
+    expect: "Numeric literals should be extracted to named constants"
     description: "Magic numbers — use named constants instead"
     severity: warn
 
@@ -46,29 +46,29 @@ rules:
     severity: warn
 
   - id: clean-code/english-identifiers
-    type: pattern
+    type: llm-eval
     target: "**/*.ts"
-    expect: "function [a-z]"
+    expect: "All identifiers, comments, and variable names must be in English"
     description: "All identifiers, comments, and variable names must be in English"
     severity: warn
 
   - id: clean-code/no-emoji-ui
     type: anti-pattern
     target: "apps/web/src/**/*.tsx"
-    expect: "emoji"
+    expect: "[\\u{1F300}-\\u{1F9FF}]"
     description: "No emojis in UI, code, alt text — use Phosphor icons or SVG"
     severity: warn
 
   - id: clean-code/semantic-html
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.tsx"
-    expect: "<(button|nav|main|section)"
+    expect: "Interactive elements use semantic HTML (button, nav, main, section) instead of div onClick"
     description: "Semantic HTML mandatory: <nav>, <main>, <section>, <button>"
     severity: warn
 
   - id: clean-code/bug-fix-first-test
-    type: pattern
+    type: llm-eval
     target: "**/*.test.ts"
-    expect: "it\\(|test\\(|describe\\("
+    expect: "Bug fix commits should include a failing test that reproduces the bug"
     description: "Bug fixes must include a failing test first (red-green-refactor)"
     severity: warn

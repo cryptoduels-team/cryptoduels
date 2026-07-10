@@ -60,10 +60,10 @@ rules:
     severity: error
 
   - id: ws-protocol/readystate-check
-    type: anti-pattern
+    type: pattern
     target: "apps/worker/src/ws/**/*.ts"
-    expect: "ws.send("
-    description: ws.send() MUST be guarded by readyState check — reject if not OPEN. Anti-pattern: send without readyState check.
+    expect: "readyState"
+    description: ws.send() MUST be guarded by readyState check — reject if not OPEN. Pattern: verify readyState before send.
     severity: error
 
   - id: ws-protocol/ws-dep-version
@@ -95,9 +95,9 @@ rules:
     severity: warn
 
   - id: ws-protocol/siwe-nonce-server-generated
-    type: anti-pattern
+    type: pattern
     target: "apps/worker/src/ws/**/*.ts"
-    expect: "siwe.generateNonce"
+    expect: "generateNonce"
     description: SIWE nonce MUST be server-generated via siwe.generateNonce(), never client-side
     severity: error
 
