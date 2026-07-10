@@ -104,3 +104,5 @@ CLAUDE.local.md
 # Local tracking documents (not for version control)
 pendiente-*.md
 
+# Local AI runtime state
+.atl/
