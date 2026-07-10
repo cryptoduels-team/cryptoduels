@@ -272,7 +272,7 @@ export const KEYS = {
   cacheBlock: (blockNumber: number) =>
     `cryptoduels:cache:block:${blockNumber}`,
 
-  // Rate limiting — redis-rate-limiting skill
+  // Rate limiting — redis-patterns skill (rate limiting section)
   rateLimitIp: (ip: string, window: number) =>
     `cryptoduels:ratelimit:${ip}:${window}`,
 
