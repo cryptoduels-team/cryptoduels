@@ -23,8 +23,8 @@ describe('PongCanvas', () => {
   it('PC.3 — applies cursor-none + touch-none + rounded-lg classes', () => {
     render(<PongCanvas canvasRef={createRef<HTMLCanvasElement>()} />);
     const canvas = screen.getByLabelText('Campo de Pong');
-    expect(canvas.className).toContain('cursor-none');
-    expect(canvas.className).toContain('touch-none');
-    expect(canvas.className).toContain('rounded-lg');
+    expect(canvas).toHaveClass('cursor-none');
+    expect(canvas).toHaveClass('touch-none');
+    expect(canvas).toHaveClass('rounded-lg');
   });
 });

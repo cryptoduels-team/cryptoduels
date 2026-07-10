@@ -25,4 +25,13 @@ describe('sitemap.ts', () => {
     expect(landing).toBeDefined();
     expect(landing?.priority).toBe(1.0);
   });
+
+  it('each URL is a valid HTTPS URL with non-empty hostname', () => {
+    const result = sitemap();
+    for (const entry of result) {
+      const url = new URL(entry.url);
+      expect(url.protocol).toBe('https:');
+      expect(url.hostname).toBeTruthy();
+    }
+  });
 });

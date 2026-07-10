@@ -28,7 +28,7 @@ describe('ChessControls — resign button', () => {
     const { container } = render(<ChessControls {...baseProps} confirmResign />);
     const btn = screen.getByRole('button', { name: 'Confirmar rendición' });
     expect(btn).toBeInTheDocument();
-    expect(btn.className).toContain('text-danger');
+    expect(btn).toHaveClass('text-danger');
     expect(container).toBeTruthy();
   });
 

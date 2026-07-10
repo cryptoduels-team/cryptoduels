@@ -53,19 +53,19 @@ describe('ClockRow — color states', () => {
   it('CR.6 — timeMs > 10000: text-text-primary', () => {
     render(<ClockRow label="P" timeMs={30_000} isActive={false} />);
     const display = screen.getByText('0:30');
-    expect(display.className).toContain('text-text-primary');
+    expect(display).toHaveClass('text-text-primary');
   });
 
   it('CR.7 — 5000 < timeMs < 10000: text-warning', () => {
     render(<ClockRow label="P" timeMs={7_000} isActive={false} />);
     const display = screen.getByText('0:07.0');
-    expect(display.className).toContain('text-warning');
+    expect(display).toHaveClass('text-warning');
   });
 
   it('CR.8 — timeMs <= 5000: text-danger', () => {
     render(<ClockRow label="P" timeMs={4_000} isActive={false} />);
     const display = screen.getByText('0:04.0');
-    expect(display.className).toContain('text-danger');
+    expect(display).toHaveClass('text-danger');
   });
 });
 
@@ -73,14 +73,14 @@ describe('ClockRow — active border state', () => {
   it('CR.9 — isActive=true: border-accent (no opacity-50)', () => {
     const { container } = render(<ClockRow label="P" timeMs={60_000} isActive />);
     const wrapper = container.firstElementChild as HTMLElement;
-    expect(wrapper.className).toContain('border-accent');
-    expect(wrapper.className).not.toContain('opacity-50');
+    expect(wrapper).toHaveClass('border-accent');
+    expect(wrapper).not.toHaveClass('opacity-50');
   });
 
   it('CR.10 — isActive=false: border-border-default + opacity-50', () => {
     const { container } = render(<ClockRow label="P" timeMs={60_000} isActive={false} />);
     const wrapper = container.firstElementChild as HTMLElement;
-    expect(wrapper.className).toContain('border-border-default');
-    expect(wrapper.className).toContain('opacity-50');
+    expect(wrapper).toHaveClass('border-border-default');
+    expect(wrapper).toHaveClass('opacity-50');
   });
 });

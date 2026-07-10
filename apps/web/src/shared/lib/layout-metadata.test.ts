@@ -35,4 +35,13 @@ describe('rootMetadata', () => {
       expect.objectContaining({ card: 'summary_large_image' }),
     );
   });
+
+  it('twitter card includes images for card preview', () => {
+    expect(rootMetadata.twitter).toEqual(
+      expect.objectContaining({
+        card: 'summary_large_image',
+        images: expect.any(Array),
+      }),
+    );
+  });
 });

@@ -16,7 +16,7 @@ describe('CancelledState', () => {
 
     const amountText = screen.getByText(/5\.00 USDC/);
     expect(amountText).toBeInTheDocument();
-    expect(amountText.className).toContain('tabular-nums');
+    expect(amountText).toHaveClass('tabular-nums');
   });
 
   it('renders and fires Jugar de nuevo button', async () => {

@@ -21,6 +21,7 @@ export const rootMetadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
+    images: ['/opengraph-image'],
   },
 };
 
