@@ -1,0 +1,109 @@
+# Reglas verificables — Skill: contract-security
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: contract-security/access-control-public
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "onlyOwner|onlyRole|AccessControl"
+    description: "All public/external functions that move funds or change state must have access control"
+    severity: error
+
+  - id: contract-security/cei-pattern
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "nonReentrant|ReentrancyGuard"
+    description: "Functions with external calls (withdraw, VRF callback) must use nonReentrant modifier"
+    severity: error
+
+  - id: contract-security/safe-erc20
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "SafeERC20"
+    description: "All USDC interactions must use SafeERC20 (safeTransfer, safeTransferFrom, forceApprove)"
+    severity: error
+
+  - id: contract-security/invariant-check
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "sum.*balances|balanceOf.*vault|accounting"
+    description: "Accounting invariant must be verifiable: sum(balances) + sum(escrows) == USDC.balanceOf(vault)"
+    severity: error
+
+  - id: contract-security/inDuel-guard
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "inDuel"
+    description: "createDuel must check inDuel[player] — prevents double-duel"
+    severity: error
+
+  - id: contract-security/vrf-callback-active-check
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "duel\\.status.*ACTIVE|ACTIVE.*duel"
+    description: "VRF callback must verify duel.status == ACTIVE before resolving"
+    severity: error
+
+  - id: contract-security/withdraw-not-pausable
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "whenNotPaused.*withdraw|withdraw.*whenNotPaused"
+    description: "withdraw() and cancelDuel() must NEVER be pausable — users must always access funds"
+    severity: error
+
+  - id: contract-security/custom-errors
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: 'require.*"[^"]+"'
+    description: "require with string messages is forbidden — use custom errors only"
+    severity: error
+
+  - id: contract-security/emit-events
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "emit.*DuelResolved|emit.*Deposited|emit.*Withdrawn"
+    description: "Every operation that moves funds or changes state must emit an event"
+    severity: error
+
+  - id: contract-security/disable-initializers
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "_disableInitializers"
+    description: "UUPS implementation constructor must call _disableInitializers()"
+    severity: error
+
+  - id: contract-security/vrf-idempotency
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "vrfRequestId.*==.*0|vrfRequestToDuelId"
+    description: "Contract must guard against duplicate VRF requests for the same duel"
+    severity: error
+
+  - id: contract-security/natspec
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "@notice|@dev|@param"
+    description: "All public/external functions must have NatSpec documentation for audit"
+    severity: warn
+
+  - id: contract-security/no-delegatecall
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "delegatecall"
+    description: "No delegatecall to user-controlled addresses (Bybit hack lesson)"
+    severity: error
+
+  - id: contract-security/no-tx-origin
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "tx\\.origin"
+    description: "tx.origin must never be used for authentication (EIP-7702 risk)"
+    severity: error
+
+  - id: contract-security/fee-bounds
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "feeBps.*MAX|MAX_FEE|maxFee|10000"
+    description: "Fee BPS must be bounded with a maximum constant (e.g., 1000 = 10%)"
+    severity: error

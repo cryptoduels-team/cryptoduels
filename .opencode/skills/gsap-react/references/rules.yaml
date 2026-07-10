@@ -1,0 +1,109 @@
+# Reglas verificables — Skill: gsap-react
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: gsap-react/version-gsap
+    type: version
+    target: "apps/web/package.json"
+    expect: "gsap@^3.15.0"
+    description: "GSAP 3.15.0 con todos los plugins free desde v3.12"
+    severity: error
+
+  - id: gsap-react/version-gsap-react
+    type: version
+    target: "apps/web/package.json"
+    expect: "@gsap/react@^2.1.2"
+    description: "@gsap/react 2.1.2 — peer dep gsap ^3.12.5, react >=17"
+    severity: error
+
+  - id: gsap-react/anti-pattern-mix-gsap-framer
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "framer-motion"
+    description: "NO mezclar GSAP y Framer Motion en el mismo component tree"
+    severity: error
+
+  - id: gsap-react/anti-pattern-gsap-in-domains
+    type: anti-pattern
+    target: "apps/web/src/domains/**/*.{ts,tsx}"
+    expect: "gsap"
+    description: "GSAP NO en apps/web/src/domains/ — usar Framer Motion para game UI"
+    severity: error
+
+  - id: gsap-react/anti-pattern-register-in-hook
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "registerPlugin"
+    description: "registerPlugin a nivel de modulo, NO dentro de hooks o componentes"
+    severity: error
+
+  - id: gsap-react/anti-pattern-useeffect-gsap
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "useEffect"
+    description: "NO usar useEffect para GSAP — usar useGSAP que maneja cleanup automatico"
+    severity: error
+
+  - id: gsap-react/anti-pattern-contextsafe-callback
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "useCallback"
+    description: "NO envolver contextSafe con useCallback — el Compiler puede re-memoizarlo y romper contexto"
+    severity: error
+
+  - id: gsap-react/anti-pattern-ssr-import
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "ssr: false"
+    description: "NO usar ssr: false en wrapper components — re-exportar normalmente"
+    severity: warn
+
+  - id: gsap-react/config-use-client
+    type: config
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "'use client'"
+    description: "Todo archivo que importe GSAP o useGSAP DEBE tener 'use client'"
+    severity: error
+
+  - id: gsap-react/pattern-useGSAP-hook
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "useGSAP"
+    description: "Usar useGSAP con scope para cleanup automatico en unmount"
+    severity: error
+
+  - id: gsap-react/pattern-context-safe
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "contextSafe"
+    description: "Tweens en event handlers, timeouts, intervals deben usar contextSafe"
+    severity: error
+
+  - id: gsap-react/pattern-revert-on-update
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "revertOnUpdate"
+    description: "Usar revertOnUpdate: true cuando la animacion depende de props cambiantes"
+    severity: warn
+
+  - id: gsap-react/pattern-headless-mode
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "headless"
+    description: "useGSAP.headless para crear contextSafe sin ejecutar animaciones en render"
+    severity: info
+
+  - id: gsap-react/pattern-plugin-registration
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "registerPlugin"
+    description: "Plugins registrados en archivo central (src/lib/gsap.ts) a nivel de modulo"
+    severity: warn
+
+  - id: gsap-react/anti-pattern-opacity-3d-parent
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "opacity"
+    description: "NO animar opacity en padre de elemento 3D GSAP — fuerza transform-style: flat"
+    severity: error

@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: typescript-expert
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: typescript-expert/version
+    type: version
+    target: "**/package.json"
+    expect: "typescript@~6.0.3"
+    description: "CryptoDuels uses TypeScript ~6.0.3 — latest patch of 6.x"
+    severity: warn
+
+  - id: typescript-expert/strict-true
+    type: config
+    target: "**/tsconfig.json"
+    expect: '"strict": true'
+    description: "strict must be explicitly true — Next.js 16 rewrites tsconfig otherwise"
+    severity: error
+
+  - id: typescript-expert/module-resolution-bundler
+    type: config
+    target: "**/tsconfig.json"
+    expect: '"moduleResolution": "bundler"'
+    description: "Next.js 16 + Turbopack requires moduleResolution: bundler"
+    severity: error
+
+  - id: typescript-expert/types-array-explicit
+    type: config
+    target: "**/tsconfig.json"
+    expect: '"types":'
+    description: "Explicit types array in tsconfig improves build time 20-50%"
+    severity: warn
+
+  - id: typescript-expert/type-only-imports
+    type: pattern
+    target: "**/*.ts"
+    expect: "import type"
+    description: "Type-only imports must use 'import type' keyword for better tree-shaking"
+    severity: warn
+
+  - id: typescript-expert/const-derived-types
+    type: pattern
+    target: "**/*.ts"
+    expect: "as const.*typeof"
+    description: "Types should be derived from const objects (single source of truth), not maintained separately"
+    severity: warn
+
+  - id: typescript-expert/decorators-standard
+    type: config
+    target: "**/tsconfig.json"
+    expect: '"experimentalDecorators": false'
+    description: "Standard decorators (TS 5.0+) must NOT use experimentalDecorators: true"
+    severity: error
+
+  - id: typescript-expert/skipLibCheck
+    type: config
+    target: "**/tsconfig.json"
+    expect: '"skipLibCheck": true'
+    description: "skipLibCheck: true should be set for large projects to improve build time"
+    severity: warn
+
+  - id: typescript-expert/no-implicit-any
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: ": any[^a-z]"
+    description: "Implicit any is banned — use unknown or specific types"
+    severity: error
+
+  - id: typescript-expert/turborepo-buildinfo
+    type: pattern
+    target: "turbo.json"
+    expect: "tsbuildinfo"
+    description: "Turborepo typecheck task should cache .tsbuildinfo for incremental builds"
+    severity: warn

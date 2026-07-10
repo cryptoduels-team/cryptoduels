@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: code-review
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: code-review/d1-agents-md-compliance
+    type: pattern
+    target: "**/*.ts"
+    expect: "AGENTS.md|CLAUDE.md|convention"
+    description: "Code reviews must verify explicit compliance with AGENTS.md/CLAUDE.md conventions"
+    severity: warn
+
+  - id: code-review/d3-empty-catch
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "catch\\s*\\{\\s*\\}"
+    description: "Empty catch blocks are forbidden — zero tolerance for silent failures"
+    severity: error
+
+  - id: code-review/d4-any-type
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: ": any[^a-z]"
+    description: "Any type in business logic fails D4 type design — use unknown + type guards"
+    severity: error
+
+  - id: code-review/d4-illegal-state
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "boolean.*boolean.*state|isActive.*isResolved"
+    description: "State machines must use single status field, not multiple boolean flags"
+    severity: error
+
+  - id: code-review/d2-dead-code
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "TODO|FIXME|XXX"
+    description: "Dead code and TODOs in committed code are forbidden"
+    severity: warn
+
+  - id: code-review/d2-deep-nesting
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "if.*\\{.*if.*\\{.*if.*\\{"
+    description: "Deep nesting (>2 levels) should use guard clauses"
+    severity: warn
+
+  - id: code-review/fund-loss-security
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "require|revert|custom error"
+    description: "Fund-loss paths must have explicit security checks — D1 security deep-dive"
+    severity: error
+
+  - id: code-review/severity-critical
+    type: config
+    target: "**/*.ts"
+    expect: "fund.?loss|security|auth"
+    description: "Security and fund-loss findings are reported regardless of confidence threshold"
+    severity: warn
+
+  - id: code-review/d1-bigint-json
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "Response\\.json\\(\\{[^}]*[0-9]+n"
+    description: "BigInt must not be passed directly to JSON — serialized as string"
+    severity: error
+
+  - id: code-review/d1-casino-terminology
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "(bet|gamble|wager)"
+    description: "Casino terminology forbidden — use duel/challenge/entry fee/prize pool"
+    severity: error

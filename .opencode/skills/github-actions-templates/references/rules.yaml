@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: github-actions-templates
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: github-actions-templates/config-sha-pinning
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "checkout@"
+    description: "GitHub Actions workflows must SHA-pin third-party actions (not @latest or @master)"
+    severity: error
+
+  - id: github-actions-templates/config-concurrency
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "cancel-in-progress"
+    description: "PR workflows must have concurrency group with cancel-in-progress"
+    severity: warn
+
+  - id: github-actions-templates/config-permissions
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "permissions"
+    description: "Workflows must declare explicit permissions (least privilege)"
+    severity: error
+
+  - id: github-actions-templates/config-timeout
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "timeout-minutes"
+    description: "Jobs must define timeout-minutes to prevent zombie jobs"
+    severity: warn
+
+  - id: github-actions-templates/anti-pr-target-exfil
+    type: anti-pattern
+    target: ".github/workflows/*.yml"
+    expect: "pull_request_target"
+    description: "NEVER use pull_request_target with checkout of PR head + id-token: write"
+    severity: error
+
+  - id: github-actions-templates/config-frozen-lockfile
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "frozen-lockfile"
+    description: "CI must use pnpm install --frozen-lockfile"
+    severity: error
+
+  - id: github-actions-templates/config-dependabot-actions
+    type: config
+    target: ".github/dependabot.yml"
+    expect: "github-actions"
+    description: "dependabot must include github-actions ecosystem with weekly interval"
+    severity: warn
+
+  - id: github-actions-templates/config-pnpm-version
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "9.15.0"
+    description: "CI must use pnpm 9.15.0 to match root packageManager"
+    severity: warn
+
+  - id: github-actions-templates/config-node-version
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "'22'"
+    description: "CI must use Node 22 LTS (not 20 EOL)"
+    severity: error
+
+  - id: github-actions-templates/anti-matrix-node
+    type: anti-pattern
+    target: ".github/workflows/*.yml"
+    expect: "matrix"
+    description: "NEVER matrix over Node versions when crypto-duels only supports Node 22"
+    severity: warn
+
+  - id: github-actions-templates/config-workspace
+    type: config
+    target: "pnpm-workspace.yaml"
+    expect: "contracts"
+    description: "CI must account for contracts workspace compilation"
+    severity: info
+
+  - id: github-actions-templates/config-affected
+    type: config
+    target: "turbo.json"
+    expect: "tasks"
+    description: "turbo.json tasks must define outputs for affected builds to cache"
+    severity: warn

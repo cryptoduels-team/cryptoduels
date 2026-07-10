@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: aderyn-analysis
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: aderyn-analysis/aderyn-config
+    type: config
+    target: "contracts/aderyn.toml"
+    expect: "version.*=.*1"
+    description: "Aderyn configuration file must exist with version = 1"
+    severity: warn
+
+  - id: aderyn-analysis/exclude-test-paths
+    type: config
+    target: "contracts/aderyn.toml"
+    expect: "exclude.*test|exclude.*mocks|exclude.*node_modules"
+    description: "Aderyn config must exclude test/, mocks/, and node_modules/ paths"
+    severity: warn
+
+  - id: aderyn-analysis/pragma-suppression
+    type: config
+    target: "contracts/aderyn.toml"
+    expect: "unspecific-solidity-pragma"
+    description: "Aderyn must suppress unspecific-solidity-pragma since project pins 0.8.28"
+    severity: warn
+
+  - id: aderyn-analysis/push-zero-suppression
+    type: config
+    target: "contracts/aderyn.toml"
+    expect: "push-zero-opcode"
+    description: "Aderyn must suppress push-zero-opcode for Solidity 0.8.28 which uses PUSH0"
+    severity: warn
+
+  - id: aderyn-analysis/compile-before-aderyn
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "hardhat.*compile.*aderyn|compile.*&&.*aderyn"
+    description: "Hardhat compile must run BEFORE aderyn — Aderyn does not auto-compile Hardhat"
+    severity: error
+
+  - id: aderyn-analysis/highs-only-quick-check
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "highs-only|--highs-only"
+    description: "Quick pre-commit checks should use --highs-only flag for speed"
+    severity: warn
+
+  - id: aderyn-analysis/sarif-output
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "sarif|\\.sarif"
+    description: "Aderyn CI step should output SARIF for GitHub Code Scanning"
+    severity: warn
+
+  - id: aderyn-analysis/centralization-risk
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "onlyOwner|onlyRole"
+    description: "Centralization-risk detector must be run — owner/operator patterns flagged"
+    severity: warn
+
+  - id: aderyn-analysis/weak-randomness
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "block\\.timestamp.*random|blockhash.*random|block\\.timestamp.*seed|blockhash.*seed"
+    description: "block.timestamp and blockhash must NOT be used as randomness sources"
+    severity: error
+
+  - id: aderyn-analysis/unprotected-initializer
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "function initialize[^{]*\\{[^}]*__UUPSUpgradeable_init"
+    description: "initialize() must have the initializer modifier — detected by unprotected-initializer"
+    severity: error
+
+  - id: aderyn-analysis/require-with-string
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: 'require.*"[^"]+"'
+    description: "require with string messages is forbidden — detected by require-with-string detector"
+    severity: error
+
+  - id: aderyn-analysis/state-change-without-event
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "balances\\[|duel\\[|inDuel\\["
+    description: "State changes must emit events — detected by state-change-without-event"
+    severity: warn

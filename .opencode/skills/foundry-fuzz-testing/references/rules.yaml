@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: foundry-fuzz-testing
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: foundry-fuzz-testing/foundry-toml-fuzz
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "\\[fuzz\\]"
+    description: "foundry.toml must have [fuzz] section with runs configuration"
+    severity: error
+
+  - id: foundry-fuzz-testing/fuzz-runs-minimum
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "runs.*=.*(1000|[5-9][0-9]{3}|[1-9][0-9]{4,})"
+    description: "Fuzz runs must be >= 1000 (default 256 is too low for production)"
+    severity: warn
+
+  - id: foundry-fuzz-testing/fuzz-bound-pattern
+    type: pattern
+    target: "contracts/test/fuzz/**/*.sol"
+    expect: "bound\\("
+    description: "Fuzz tests must use bound() for numeric ranges instead of vm.assume()"
+    severity: error
+
+  - id: foundry-fuzz-testing/usdc-decimals
+    type: pattern
+    target: "contracts/test/fuzz/**/*.sol"
+    expect: "1e6|1000000|USDC.*decimal"
+    description: "USDC tests must use 6-decimal amounts, not 18-decimal (masks overflow bugs)"
+    severity: error
+
+  - id: foundry-fuzz-testing/vrf-mock
+    type: pattern
+    target: "contracts/test/mocks/MockVRFCoordinator.sol"
+    expect: "fulfillDeterministic|fulfillWithSeed|rawFulfillRandomSeed"
+    description: "MockVRFCoordinator must provide deterministic fulfillment helpers"
+    severity: error
+
+  - id: foundry-fuzz-testing/vrf-late-callback-test
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "lateCallback|cancel.*fulfill|fulfill.*cancel"
+    description: "Tests must include late VRF callback scenario (cancel then fulfill)"
+    severity: error
+
+  - id: foundry-fuzz-testing/vrf-double-callback-test
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "doubleCallback|fulfillTwice|duplicate.*fulfill"
+    description: "Tests must include double VRF callback scenario — must be idempotent no-op"
+    severity: error
+
+  - id: foundry-fuzz-testing/cheatcode-prank
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "vm\\.prank|vm\\.startPrank|vm\\.stopPrank"
+    description: "Fuzz tests must use vm.prank for impersonating players"
+    severity: warn
+
+  - id: foundry-fuzz-testing/cheatcode-deal
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "vm\\.deal|deal\\("
+    description: "Fuzz tests must use deal() to fund test players with USDC"
+    severity: warn
+
+  - id: foundry-fuzz-testing/custom-error-assertion
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "vm\\.expectRevert|expectRevert"
+    description: "Tests must assert custom error selectors, not generic reverts"
+    severity: error
+
+  - id: foundry-fuzz-testing/invariant-handler
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "invariant_|targetContract.*handler|targetContract.*Handler"
+    description: "Invariant tests must use Handler pattern with targetContract()"
+    severity: error
+
+  - id: foundry-fuzz-testing/evm-version
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "evm_version.*cancun|evm_version.*prague"
+    description: "EVM version must be explicitly set in foundry.toml"
+    severity: warn
+
+  - id: foundry-fuzz-testing/solc-version
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "solc_version.*0\\.8\\.28"
+    description: "Foundry must use the same Solidity version as hardhat (0.8.28)"
+    severity: error
+
+  - id: foundry-fuzz-testing/assume-no-revert
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "assumeNoRevert"
+    description: "Modern fuzz tests should use vm.assumeNoRevert() for pre-condition filtering (forge-std v1.10+)"
+    severity: warn

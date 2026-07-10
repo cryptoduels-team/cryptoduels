@@ -1,0 +1,105 @@
+# Reglas verificables — Skill: siwe-authentication
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- Version rules ---
+  - id: siwe-authentication/viem-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "viem@^2.49.0"
+    description: "viem debe ser ^2.49.0 — viem/siwe integrado"
+    severity: error
+
+  - id: siwe-authentication/jose-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "jose@^6.2.3"
+    description: "jose ^6.2.3 — zero-dep, ESM-native, auto key rotation"
+    severity: warn
+
+  # --- Anti-patterns ---
+  - id: siwe-authentication/no-ethers-siwe
+    type: anti-pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "from ['\"]siwe['\"]"
+    description: "No usar paquete 'siwe' npm (ethers) — usar viem/siwe"
+    severity: error
+
+  - id: siwe-authentication/no-client-nonce
+    type: anti-pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "req.body.*nonce|body\\.nonce"
+    description: "No aceptar nonce del cliente — server-generates nonce"
+    severity: error
+
+  - id: siwe-authentication/no-jwt-query-param
+    type: anti-pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "token=.*\\?|query.*token"
+    description: "No enviar auth token en query param de WS — post-connect first-message pattern"
+    severity: error
+
+  - id: siwe-authentication/no-redis-3-ops
+    type: anti-pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "redis\\.set.*nonce.*redis\\.get.*nonce.*redis\\.del.*nonce"
+    description: "No usar SET+GET+DEL (3 ops) para nonce — usar GETDEL atomico"
+    severity: warn
+
+  - id: siwe-authentication/no-hs256-none
+    type: anti-pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "algorithm.*none|jsonwebtoken"
+    description: "No usar jsonwebtoken (acepta alg:none) — usar jose con algorithm pinning"
+    severity: error
+
+  - id: siwe-authentication/no-localstorage-session
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "localStorage.*token|localStorage.*jwt|localStorage.*session"
+    description: "No almacenar tokens de sesion en localStorage — access en memoria, refresh en HttpOnly cookie"
+    severity: error
+
+  - id: siwe-authentication/no-waypoint-jwks-rsa
+    type: anti-pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "jwks-rsa"
+    description: "No usar jwks-rsa + jsonwebtoken para Waypoint JWT — usar jose"
+    severity: warn
+
+  # --- Pattern rules ---
+  - id: siwe-authentication/verify-not-validate
+    type: pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "verifySiweMessage"
+    description: "Backend debe usar verifySiweMessage (no validateSiweMessage) — verifica firma criptografica"
+    severity: error
+
+  - id: siwe-authentication/redis-getdel-nonce
+    type: pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "getdel.*siwe.*nonce|redis.*getdel"
+    description: "Usar GETDEL atomico para nonce — anti-replay"
+    severity: error
+
+  - id: siwe-authentication/expiry-time
+    type: pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "expirationTime"
+    description: "SiWE message debe incluir expirationTime — sin exp la firma nunca expira"
+    severity: error
+
+  - id: siwe-authentication/wss-only
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "wss://"
+    description: "WS debe usar wss:// — SIWE signatures solo seguras sobre transport encriptado"
+    severity: warn
+
+  - id: siwe-authentication/nonce-ttl
+    type: pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "EX.*300|ttl.*300"
+    description: "Nonce en Redis debe tener TTL de 300s — cleanup automatico"
+    severity: warn

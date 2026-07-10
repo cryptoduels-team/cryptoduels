@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: performance-load-testing
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: performance-load-testing/config-lighthouse
+    type: config
+    target: "apps/web/lighthouserc.cjs"
+    expect: "largest-contentful-paint"
+    description: "Lighthouse CI must define assertions for LCP < 2.5s"
+    severity: warn
+
+  - id: performance-load-testing/config-bundle-analyzer
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "bundle-analyzer"
+    description: "Next.js must include @next/bundle-analyzer for CI bundle checks"
+    severity: warn
+
+  - id: performance-load-testing/anti-production-loadtest
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "wss://worker.cryptoduels.com"
+    description: "NEVER run load tests against production without notice"
+    severity: error
+
+  - id: performance-load-testing/anti-onchain-loadtest
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "transferFrom"
+    description: "NEVER load-test on-chain deposit/withdraw flows (gas cost + real funds)"
+    severity: error
+
+  - id: performance-load-testing/config-k6-thresholds
+    type: config
+    target: "**/tests/load/*.ts"
+    expect: "thresholds"
+    description: "k6 scripts must define thresholds (p95, p99, error rate)"
+    severity: error
+
+  - id: performance-load-testing/config-k6-sleep
+    type: pattern
+    target: "**/tests/load/*.ts"
+    expect: "sleep"
+    description: "k6 load tests must include sleep() between requests (simulates real users)"
+    severity: warn
+
+  - id: performance-load-testing/config-num-runs
+    type: config
+    target: "apps/web/lighthouserc.cjs"
+    expect: "numberOfRuns"
+    description: "Lighthouse must run numberOfRuns >= 3 to reduce variance"
+    severity: warn
+
+  - id: performance-load-testing/config-web-vitals-pwa
+    type: anti-pattern
+    target: "apps/web/lighthouserc.cjs"
+    expect: "\"pwa\""
+    description: "Lighthouse CI must NOT assert PWA category (removed in Lighthouse 12)"
+    severity: warn
+
+  - id: performance-load-testing/config-bundle-script
+    type: config
+    target: "apps/web/scripts/check-bundle-size.mjs"
+    expect: "BUDGETS"
+    description: "Bundle size check script must define per-route budget limits"
+    severity: warn
+
+  - id: performance-load-testing/version-lhci
+    type: version
+    target: "apps/web/package.json"
+    expect: "@lhci/cli@0.15"
+    description: "Lighthouse CI CLI must be 0.15.x (Lighthouse 12 requires Node 22.19+ unsupported)"
+    severity: warn

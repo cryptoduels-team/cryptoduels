@@ -1,0 +1,60 @@
+# Reglas verificables — Skill: analyze-new-repo
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: analyze-new-repo/README-exists
+    type: convention
+    target: "README*"
+    expect: "README"
+    description: "Repository should have a README file for orientation"
+    severity: info
+
+  - id: analyze-new-repo/AGENTS-exists
+    type: convention
+    target: "AGENTS.md"
+    expect: "AGENTS"
+    description: "CryptoDuels requires AGENTS.md with conventions and skill registry"
+    severity: info
+
+  - id: analyze-new-repo/package-json-scripts
+    type: pattern
+    target: "**/package.json"
+    expect: '"scripts"'
+    description: "Monorepo should have workspace manifests (package.json scripts, turbo.json, pnpm-workspace)"
+    severity: info
+
+  - id: analyze-new-repo/test-organization
+    type: pattern
+    target: "**/*.test.ts"
+    expect: "test\\.|describe\\("
+    description: "Test files should exist alongside source for code coverage verification"
+    severity: info
+
+  - id: analyze-new-repo/ci-workflows
+    type: convention
+    target: ".github/workflows/*.yml"
+    expect: ".github"
+    description: "CI workflows should exist for automated testing and deployment"
+    severity: info
+
+  - id: analyze-new-repo/tsconfig-exists
+    type: convention
+    target: "**/tsconfig.json"
+    expect: "tsconfig"
+    description: "TypeScript projects should have tsconfig.json with strict mode enabled"
+    severity: info
+
+  - id: analyze-new-repo/dependency-manifest
+    type: convention
+    target: "**/package.json"
+    expect: "dependencies"
+    description: "Dependency manifest should list all runtime and dev dependencies"
+    severity: info
+
+  - id: analyze-new-repo/docs-directory
+    type: convention
+    target: "docs/"
+    expect: "docs"
+    description: "Documentation directory should exist for architecture and convention docs"
+    severity: info

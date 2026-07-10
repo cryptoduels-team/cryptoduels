@@ -1,0 +1,99 @@
+# Reglas verificables — Skill: accessibility
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- VERSION rules ---
+  - id: accessibility/wcag-baseline
+    type: config
+    target: "apps/web/app/layout.tsx"
+    expect: "lang=\"es\""
+    description: HTML lang attribute must be set to "es" for WCAG 3.1.1
+    severity: error
+
+  - id: accessibility/aria-version
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "useId"
+    description: React 19 useId required for ARIA attribute linking — no hardcoded IDs
+    severity: error
+
+  # --- ANTI-PATTERN rules ---
+  - id: accessibility/no-outline-none-without-replacement
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "outline-none"
+    description: outline-none without alternative ring is a WCAG 2.4.7 failure — must provide focus-visible ring
+    severity: error
+
+  - id: accessibility/no-autodismiss-results
+    type: anti-pattern
+    target: "apps/web/src/games/**/*.{tsx,ts}"
+    expect: "setTimeout"
+    description: Game results must NEVER be auto-dismissed — user must take action
+    severity: error
+
+  - id: accessibility-no-flash-above-3-per-sec
+    type: anti-pattern
+    target: "apps/web/src/games/**/*.{tsx,ts,css}"
+    expect: "animate-pulse"
+    description: Flash/strobe animations must not exceed 3/second — WCAG 2.3.1
+    severity: error
+
+  # --- PATTERN rules ---
+  - id: accessibility/aria-live-game-states
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "aria-live"
+    description: Game state changes must be announced via aria-live regions (polite/assertive)
+    severity: error
+
+  - id: accessibility/reduced-motion-motion-config
+    type: pattern
+    target: "apps/web/src/providers.{tsx,ts}"
+    expect: "reducedMotion"
+    description: MotionConfig reducedMotion="user" required site-wide for Framer Motion
+    severity: error
+
+  - id: accessibility/skip-link
+    type: pattern
+    target: "apps/web/app/layout.tsx"
+    expect: "sr-only"
+    description: Skip link (Ir al contenido principal) required at top of document
+    severity: error
+
+  - id: accessibility/semantic-buttons
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "button"
+    description: Use native <button> — NEVER <div onClick> for interactive elements
+    severity: error
+
+  - id: accessibility/phosphor-aria-hidden
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "aria-hidden"
+    description: Decorative Phosphor icons must have aria-hidden="true"
+    severity: warn
+
+  # --- CONFIG rules ---
+  - id: accessibility/focus-visible-globals
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: ":focus-visible"
+    description: Global :focus-visible style with ring-2 and 3:1 contrast required
+    severity: error
+
+  - id: accessibility/combobox-aria-attrs
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "aria-haspopup"
+    description: shadcn Combobox must manually add aria-haspopup, aria-expanded, aria-controls
+    severity: error
+
+  - id: accessibility/color-independence
+    type: config
+    target: "apps/web/src/games/**/*.{tsx,ts}"
+    expect: "flex items-center gap-2"
+    description: Game outcomes must use icon + text + color (never color alone)
+    severity: error

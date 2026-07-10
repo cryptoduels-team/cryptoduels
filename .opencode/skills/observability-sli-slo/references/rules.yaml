@@ -1,0 +1,60 @@
+# Reglas verificables — Skill: observability-sli-slo
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: observability-sli-slo/config-metrics-naming
+    type: convention
+    target: "apps/worker/src/**/*.ts"
+    expect: "cryptoduels_"
+    description: "Custom metrics must follow cryptoduels_ prefix naming convention"
+    severity: warn
+
+  - id: observability-sli-slo/anti-high-cardinality-labels
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "player_address"
+    description: "NEVER use player_address or duel_id as metric labels (cardinality explosion)"
+    severity: error
+
+  - id: observability-sli-slo/config-histogram-buckets
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "buckets"
+    description: "Histogram metrics must define meaningful buckets around expected range"
+    severity: warn
+
+  - id: observability-sli-slo/config-sentry-metrics-api
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "Sentry.metrics"
+    description: "Worker metrics must use Sentry.metrics.count/distribution/gauge API"
+    severity: warn
+
+  - id: observability-sli-slo/convention-never-pause-slo
+    type: convention
+    target: "**/*.sol"
+    expect: "withdraw"
+    description: "withdraw/cancelDuel SLO must never trigger deploy freeze (NEVER-PAUSE)"
+    severity: error
+
+  - id: observability-sli-slo/config-error-budget-policy
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "error_budget"
+    description: "System must track error budget consumption per SLO"
+    severity: warn
+
+  - id: observability-sli-slo/anti-raw-error-count
+    type: anti-pattern
+    target: "**/*.alert*"
+    expect: "raw_error"
+    description: "NEVER alert on raw error count — alert on SLO burn rate"
+    severity: error
+
+  - id: observability-sli-slo/convention-slo-table
+    type: pattern
+    target: "**/*.md"
+    expect: "SLO"
+    description: "SLOs must be documented in a reference table with target, window, error budget"
+    severity: info

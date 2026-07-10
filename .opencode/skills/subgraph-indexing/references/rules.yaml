@@ -1,0 +1,95 @@
+# Reglas verificables — Skill: subgraph-indexing
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: subgraph-indexing/spec-version
+    type: config
+    target: "subgraph/subgraph.yaml|packages/subgraph/subgraph.yaml"
+    expect: "specVersion.*1\\.3\\.0"
+    description: "Subgraph manifest must use specVersion 1.3.0"
+    severity: error
+
+  - id: subgraph-indexing/network-name
+    type: config
+    target: "subgraph/subgraph.yaml|packages/subgraph/subgraph.yaml"
+    expect: "network:.*ronin"
+    description: "Subgraph must use network: ronin (not ronin-mainnet or eip155:2020)"
+    severity: error
+
+  - id: subgraph-indexing/startblock-configured
+    type: config
+    target: "subgraph/subgraph.yaml|packages/subgraph/subgraph.yaml"
+    expect: "startBlock:.*[1-9]|startBlock.*[1-9]"
+    description: "startBlock must be set to the Vault deployment block, NOT 0"
+    severity: error
+
+  - id: subgraph-indexing/abi-match
+    type: config
+    target: "subgraph/subgraph.yaml|packages/subgraph/subgraph.yaml"
+    expect: "DuelResolved.*address.*address.*address|Deposited.*address|Withdrawn.*address"
+    description: "Event signatures in subgraph.yaml must match Solidity ABI exactly"
+    severity: error
+
+  - id: subgraph-indexing/schema-entities
+    type: pattern
+    target: "subgraph/schema.graphql|packages/subgraph/schema.graphql"
+    expect: "type Duel @entity|type Player @entity|type Deposit @entity|type Withdrawal @entity"
+    description: "Schema must define Duel, Player, Deposit, and Withdrawal entities"
+    severity: error
+
+  - id: subgraph-indexing/player-aggregates
+    type: pattern
+    target: "subgraph/schema.graphql|packages/subgraph/schema.graphql"
+    expect: "wins: Int|totalDuels: Int|totalEntered|totalWon"
+    description: "Player entity must include aggregate fields (wins, totalDuels, totalEntered, totalWon)"
+    severity: error
+
+  - id: subgraph-indexing/derived-from
+    type: pattern
+    target: "subgraph/schema.graphql|packages/subgraph/schema.graphql"
+    expect: "@derivedFrom"
+    description: "Player entity must use @derivedFrom for reverse lookups (deposits, withdrawals, duels)"
+    severity: error
+
+  - id: subgraph-indexing/codegen-step
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "graph.*codegen|codegen"
+    description: "CI must include graph codegen step after schema changes"
+    severity: error
+
+  - id: subgraph-indexing/graph-build
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "graph.*build|graph build"
+    description: "CI must include graph build step (compile to WASM)"
+    severity: warn
+
+  - id: subgraph-indexing/graphql-first-limit
+    type: pattern
+    target: "apps/web/**/*.ts|apps/web/**/*.tsx"
+    expect: "first:|first:"
+    description: "All GraphQL queries must include 'first' limit — default 100 per field"
+    severity: error
+
+  - id: subgraph-indexing/not-for-live-state
+    type: config
+    target: "docs/**/*.md|packages/subgraph/**/*.md"
+    expect: "not.*real-time|not.*live|event.*listener.*live|evm-event-listener"
+    description: "Documentation must clarify subgraph is for historical queries only, not live duel state"
+    severity: warn
+
+  - id: subgraph-indexing/assemblyscript-null-check
+    type: pattern
+    target: "subgraph/src/**/*.ts|packages/subgraph/src/**/*.ts"
+    expect: "== null|!= null|if.*== null"
+    description: "AssemblyScript handlers must use explicit null checks (no optional chaining)"
+    severity: warn
+
+  - id: subgraph-indexing/entity-save
+    type: pattern
+    target: "subgraph/src/**/*.ts|packages/subgraph/src/**/*.ts"
+    expect: "\\.save\\(\\)"
+    description: "All AssemblyScript entity handlers must call .save() — unsaved entities are silently discarded"
+    severity: error

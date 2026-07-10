@@ -1,0 +1,116 @@
+# Reglas verificables — Skill: turborepo-monorepo
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: turborepo-monorepo/version-turbo
+    type: version
+    target: "**/package.json"
+    expect: "turbo@^2.9"
+    description: "Root package.json must pin Turborepo ^2.9.x (currently ^2.9.14)"
+    severity: error
+
+  - id: turborepo-monorepo/config-turbo-json
+    type: config
+    target: "turbo.json"
+    expect: '"$schema": "https://turbo.build/schema.json"'
+    description: "turbo.json must exist with correct schema URL (turbo.build/schema.json)"
+    severity: error
+
+  - id: turborepo-monorepo/config-pnpm-workspace
+    type: config
+    target: "pnpm-workspace.yaml"
+    expect: '"apps/*"'
+    description: "pnpm-workspace.yaml must include apps/*, packages/*, and contracts"
+    severity: error
+
+  - id: turborepo-monorepo/anti-pattern-barrel-imports
+    type: anti-pattern
+    target: "packages/shared/src/**/*.ts"
+    expect: "from \"@cryptoduels/shared\""
+    description: "packages/shared must NOT export barrel imports — import from specific source file"
+    severity: error
+
+  - id: turborepo-monorepo/anti-pattern-barrel-index
+    type: anti-pattern
+    target: "packages/shared/src/index.ts"
+    expect: "export"
+    description: "packages/shared must not have barrel index.ts re-exporting everything"
+    severity: error
+
+  - id: turborepo-monorepo/task-build-depends
+    type: config
+    target: "turbo.json"
+    expect: '"dependsOn": ["^build"]'
+    description: "build task must depend on ^build for topological dependency resolution"
+    severity: error
+
+  - id: turborepo-monorepo/task-dev-no-cache
+    type: config
+    target: "turbo.json"
+    expect: '"cache": false'
+    description: "dev task must have cache: false and persistent: true"
+    severity: warn
+
+  - id: turborepo-monorepo/shared-transpile
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "transpilePackages"
+    description: "Next.js must declare @cryptoduels/shared in transpilePackages"
+    severity: error
+
+  - id: turborepo-monorepo/shared-workspace-dep
+    type: config
+    target: "apps/web/package.json"
+    expect: '"@cryptoduels/shared": "workspace:*"'
+    description: "web package.json must reference @cryptoduels/shared as workspace:*"
+    severity: error
+
+  - id: turborepo-monorepo/shared-workspace-dep-worker
+    type: config
+    target: "apps/worker/package.json"
+    expect: '"@cryptoduels/shared": "workspace:*"'
+    description: "worker package.json must reference @cryptoduels/shared as workspace:*"
+    severity: error
+
+  - id: turborepo-monorepo/anti-env-in-cache
+    type: anti-pattern
+    target: "turbo.json"
+    expect: "OPERATOR_PRIVATE_KEY"
+    description: "NEVER put secrets like OPERATOR_PRIVATE_KEY in globalEnv or inputs in turbo.json"
+    severity: error
+
+  - id: turborepo-monorepo/anti-root-directory
+    type: anti-pattern
+    target: "apps/worker/railway.toml"
+    expect: "rootDirectory"
+    description: "NEVER set rootDirectory in shared monorepo — Railway falls back to npm"
+    severity: error
+
+  - id: turborepo-monorepo/anti-commit-turbo
+    type: anti-pattern
+    target: ".gitignore"
+    expect: ".turbo"
+    description: ".turbo/ directory must be in .gitignore"
+    severity: warn
+
+  - id: turborepo-monorepo/railway-env-mode
+    type: config
+    target: "**/railway.toml"
+    expect: "--env-mode=loose"
+    description: "Railway build command must include --env-mode=loose for Turborepo"
+    severity: error
+
+  - id: turborepo-monorepo/pnpm-lockfile
+    type: config
+    target: "pnpm-lock.yaml"
+    expect: "lockfileVersion"
+    description: "pnpm-lock.yaml must exist and be committed"
+    severity: error
+
+  - id: turborepo-monorepo/pnpm-workspace-contracts
+    type: config
+    target: "pnpm-workspace.yaml"
+    expect: '"contracts"'
+    description: "pnpm-workspace.yaml must include contracts in packages list"
+    severity: error

@@ -1,0 +1,91 @@
+# Reglas verificables — Skill: rns-integration
+# Format: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- Version rules ---
+  - id: rns-integration/tanto-widget-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "@sky-mavis/tanto-widget@^0.0.5"
+    description: "tanto-widget ^0.0.5 — hooks useRnsName/useRnsAddress exportados"
+    severity: error
+
+  - id: rns-integration/wagmi-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "wagmi@~2.x"
+    description: "wagmi ~2.x — peer dep de tanto-widget, useReadContracts batch"
+    severity: error
+
+  # --- Anti-patterns ---
+  - id: rns-integration/no-rns-as-identity
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "rns.*identity|rns.*auth|rns.*trust|\\.ron.*stable.*identity"
+    description: "No usar .ron name como identidad estable — son NFTs transferibles"
+    severity: error
+
+  - id: rns-integration/no-infinity-staletime
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "staleTime.*Infinity"
+    description: "No usar staleTime: Infinity — nombres RNS expiran, usar max 24h"
+    severity: warn
+
+  - id: rns-integration/no-localstorage-rns-cache
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "localStorage.*rns|localStorage.*\.ron"
+    description: "No agregar capa localStorage cache sobre TanStack Query — introduce bugs de desincronizacion"
+    severity: warn
+
+  - id: rns-integration/no-rnsjs-react
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "rnsjs|roninnetwork.*rnsjs"
+    description: "No usar rnsjs en React — ethers-based, stale v0.2.3. Usar tanto-widget hooks"
+    severity: warn
+
+  # --- Pattern rules ---
+  - id: rns-integration/playername-component
+    type: pattern
+    target: "apps/web/**/PlayerName*"
+    expect: "useRnsName"
+    description: "Usar componente PlayerName con useRnsName + fallback truncated address"
+    severity: error
+
+  - id: rns-integration/batch-resolution
+    type: pattern
+    target: "apps/web/**/useRnsNames*"
+    expect: "useReadContracts"
+    description: "Para listas de jugadores, usar batch resolution con useReadContracts"
+    severity: warn
+
+  - id: rns-integration/rns-input-resolution
+    type: pattern
+    target: "apps/web/**/RnsAddressInput*"
+    expect: "useRnsAddress"
+    description: "Input fields con .ron names deben usar useRnsAddress con debounce"
+    severity: warn
+
+  - id: rns-integration/truncation-fallback
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "truncateAddress"
+    description: "Siempre implementar truncated address fallback cuando se resuelve RNS"
+    severity: error
+
+  - id: rns-integration/queryclient-staletime
+    type: pattern
+    target: "apps/web/**/queryClient*"
+    expect: "staleTime.*24.*hour|staleTime.*86400000"
+    description: "QueryClient RNS overrides: staleTime 24h, gcTime 7d"
+    severity: warn
+
+  - id: rns-integration/aria-label-rns
+    type: pattern
+    target: "apps/web/**/PlayerName*"
+    expect: "aria-label"
+    description: "PlayerName debe incluir aria-label con nombre RNS + address para screen readers"
+    severity: warn

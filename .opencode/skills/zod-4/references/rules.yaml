@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: zod-4
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: zod-4/top-level-formats
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "z\\.string\\(\\)\\.(email|uuid|url|cuid2|ipv4|ipv6)"
+    description: "Zod v4 uses top-level formats (z.email(), z.uuid()) — method forms deprecated"
+    severity: warn
+
+  - id: zod-4/treeify-error
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "error\\.format\\(\\)|error\\.flatten\\(\\)"
+    description: "Zod v4 deprecated error.format() and error.flatten() — use z.treeifyError() or z.flattenError()"
+    severity: warn
+
+  - id: zod-4/error-param
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "message:.*Zod|"
+    description: "Zod v4 uses unified { error } param, not message/required_error/invalid_type_error"
+    severity: warn
+
+  - id: zod-4/strict-object
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "\\.strict\\(\\)|\\.passthrough\\(\\)"
+    description: "Zod v4 uses z.strictObject() and z.looseObject() — .strict() and .passthrough() deprecated"
+    severity: warn
+
+  - id: zod-4/discriminated-union-ws
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "discriminatedUnion"
+    description: "WS message schemas must use discriminatedUnion for O(1) routing"
+    severity: warn
+
+  - id: zod-4/record-two-args
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "z\\.record\\(z\\."
+    description: "Zod v4 z.record() requires 2 arguments (key + value schema) — single-arg removed"
+    severity: error
+
+  - id: zod-4/stringbool-env
+    type: pattern
+    target: "packages/shared/src/env.ts"
+    expect: "stringbool"
+    description: "Environment boolean vars must use z.stringbool(), not z.coerce.boolean()"
+    severity: warn
+
+  - id: zod-4/overwrite-normalization
+    type: pattern
+    target: "**/*.ts"
+    expect: "\\.overwrite\\("
+    description: "Type-preserving normalization (trim, lowercase) should use .overwrite(), not .transform()"
+    severity: warn
+
+  - id: zod-4/interface-recursive
+    type: pattern
+    target: "**/*.ts"
+    expect: "z\\.interface\\("
+    description: "Recursive types in Zod v4 should use z.interface() instead of z.lazy()"
+    severity: info
+
+  - id: zod-4/safeParse-boundary
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "safeParse"
+    description: "All inbound WS/HTTP data must use safeParse, never parse"
+    severity: error

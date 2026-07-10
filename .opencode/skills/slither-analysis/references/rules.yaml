@@ -1,0 +1,81 @@
+# Reglas verificables — Skill: slither-analysis
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: slither-analysis/slither-config
+    type: config
+    target: "contracts/slither.config.json"
+    expect: "filter_paths|exclude_dependencies"
+    description: "Slither configuration file must exist with filter_paths and exclude_dependencies"
+    severity: warn
+
+  - id: slither-analysis/exclude-dependencies
+    type: config
+    target: "contracts/**/hardhat.config.*"
+    expect: "slither.*exclude|exclude.*dependencies"
+    description: "Slither must be run with --exclude-dependencies to filter OZ false positives"
+    severity: warn
+
+  - id: slither-analysis/upgradeability-check
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "slither.*upgradeability|slither-check-upgradeability"
+    description: "CI must include slither-check-upgradeability for UUPS contracts"
+    severity: error
+
+  - id: slither-analysis/high-findings-block
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "fail-on.*high|fail_on.*high"
+    description: "CI Slither step must fail on high severity findings"
+    severity: error
+
+  - id: slither-analysis/sarif-export
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "sarif"
+    description: "Slither CI step should export SARIF for GitHub Code Scanning"
+    severity: warn
+
+  - id: slither-analysis/python-version
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "python.*(3\\.1[0-9]|3\\.1[0-9]\\.|3\\.\\d+)"
+    description: "Slither requires Python 3.10+ — CI must use compatible version"
+    severity: warn
+
+  - id: slither-analysis/no-inline-suppress-mass
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "slither-disable-next-line"
+    description: "Inline slither suppressions must have a written justification comment"
+    severity: warn
+
+  - id: slither-analysis/unprotected-upgrade
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "_authorizeUpgrade"
+    description: "UUPS contracts must have _authorizeUpgrade with access control — detected by slither unprotected-upgrade"
+    severity: error
+
+  - id: slither-analysis/reentrancy-detector
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "reentrancy-eth|reentrancy-no-eth|reentrancy"
+    description: "Slither CI must run reentrancy detectors (reentrancy-eth, reentrancy-no-eth)"
+    severity: error
+
+  - id: slither-analysis/unindexed-event-address
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "event.*address[^!]*[^!]*[^!]*[^!]*[^!]"
+    description: "Player/operator addresses in events should be indexed (event unindexed-address)"
+    severity: warn
+
+  - id: slither-analysis/costly-loop
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "for.*\\{|while.*\\{"
+    description: "Loops with storage writes inside should be flagged — costly-loop detector"
+    severity: warn

@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: operator-wallet-management
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: operator-wallet-management/nonce-sync-on-startup
+    type: pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "getTransactionCount"
+    description: On startup, operator nonce MUST be synced from chain via getTransactionCount(address, 'pending')
+    severity: error
+
+  - id: operator-wallet-management/estimate-before-nonce
+    type: anti-pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "estimateGas"
+    description: Nonce MUST be assigned AFTER estimateGas succeeds — a failed estimate must NOT consume a nonce slot
+    severity: error
+
+  - id: operator-wallet-management/gas-floor-20gwei
+    type: config
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "parseGwei('20')"
+    description: maxPriorityFeePerGas MUST respect 20 gwei hard floor on Ronin — below = tx dropped
+    severity: error
+
+  - id: operator-wallet-management/no-hardcoded-gas
+    type: anti-pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "gasPrice"
+    description: NEVER hardcode gasPrice or gasLimit — always use estimateGas() or estimateFeesPerGas()
+    severity: error
+
+  - id: operator-wallet-management/rbf-10pct-bump
+    type: config
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "1.1"
+    description: RBF speed-up MUST bump maxPriorityFeePerGas by at least 10% — below = rejected by mempool
+    severity: error
+
+  - id: operator-wallet-management/volume-cap
+    type: pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "MAX_CREATE_DUEL_PER_HOUR"
+    description: Operator MUST have a volume cap (Redis INCR with TTL) to prevent runaway spending from bugs
+    severity: error
+
+  - id: operator-wallet-management/balance-monitoring
+    type: pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "RON"
+    description: Operator RON balance MUST be monitored via polling (setInterval 60s) with 3-tier alerts and auto-pause at EMERGENCY
+    severity: warn
+
+  - id: operator-wallet-management/key-storage-env
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "OPERATOR_PRIVATE_KEY"
+    description: Private key MUST NOT be hardcoded in source code — use env var minimum, KMS recommended
+    severity: error
+
+  - id: operator-wallet-management/polling-interval-post-l2
+    type: config
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "250"
+    description: Post-L2, waitForTransactionReceipt pollingInterval MUST be 250ms (blocks are 100-200ms)
+    severity: warn
+
+  - id: operator-wallet-management/stuck-recovery-sequential
+    type: pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "stuck"
+    description: Stuck transaction recovery MUST fix nonce N before touching N+1 — never submit N+1 hoping N unblocks
+    severity: error
+
+  - id: operator-wallet-management/nonce-in-flight-persist
+    type: pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "inFlight"
+    description: In-flight transaction data MUST be persisted to Redis — crash loses pending tx without persistence
+    severity: warn
+
+  - id: operator-wallet-management/no-watchblocks-balance
+    type: anti-pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "watchBlocks"
+    description: NEVER use watchBlocks for balance checks — wastes Ronin WS subscriptions (100/day cap). Use setInterval.
+    severity: error
+
+  - id: operator-wallet-management/key-rotation-on-chain-first
+    type: pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "setOperator"
+    description: Key rotation MUST set new operator on-chain BEFORE stopping old process — overlap by >= 1 block confirmation
+    severity: error
+
+  - id: operator-wallet-management/rbf-hard-cap
+    type: config
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "MAX_GAS_CAP"
+    description: RBF gas bump MUST have a hard cap (recommended 100 gwei) to prevent overpaying
+    severity: warn

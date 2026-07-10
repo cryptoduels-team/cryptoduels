@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: nextjs-rate-limiting-protection
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: nextjs-rate-limiting-protection/version-upstash
+    type: version
+    target: "apps/web/package.json"
+    expect: "@upstash/ratelimit@^2"
+    description: "Producción usa @upstash/ratelimit v2.0.8+ con Redis serverless"
+    severity: error
+
+  - id: nextjs-rate-limiting-protection/anti-pattern/proxy-only
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "proxy.ts"
+    description: "Rate limiting exclusivo en proxy.ts — debe vivir en Route Handler / Server Action / DAL"
+    severity: error
+
+  - id: nextjs-rate-limiting-protection/pattern/rate-limit-route-handler
+    type: pattern
+    target: "apps/web/src/app/**/route.ts"
+    expect: "429"
+    description: "Route Handlers deben retornar 429 con headers X-RateLimit-* y Retry-After"
+    severity: warn
+
+  - id: nextjs-rate-limiting-protection/pattern/dal-rate-limit
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "server-only"
+    description: "Patrón DAL: rate limiting centralizado en módulo server-only"
+    severity: warn
+
+  - id: nextjs-rate-limiting-protection/anti-pattern/vercel-firewall-field
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "rateLimitExceeded"
+    description: "El campo correcto en @vercel/firewall es 'rateLimited' (no 'rateLimitExceeded')"
+    severity: error
+
+  - id: nextjs-rate-limiting-protection/pattern/sliding-window
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "slidingWindow"
+    description: "Sliding window es el algoritmo default — 100 req/60s para SIWE challenge"
+    severity: info
+
+  - id: nextjs-rate-limiting-protection/pattern/token-bucket-matchmaking
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "tokenBucket"
+    description: "Matchmaking usa token bucket para tolerar spikes (reconnects)"
+    severity: info
+
+  - id: nextjs-rate-limiting-protection/config/body-size-limit
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "bodySizeLimit"
+    description: "Configurar serverActions.bodySizeLimit para prevenir DoS por body inflado"
+    severity: warn
+
+  - id: nextjs-rate-limiting-protection/pattern/retry-after-header
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "Retry-After"
+    description: "Respuestas 429 deben incluir header Retry-After"
+    severity: warn
+
+  - id: nextjs-rate-limiting-protection/anti-pattern/in-memory-prod
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "in-memory"
+    description: "No usar limiters in-memory en producción distribuida — usar Redis/Upstash"
+    severity: error

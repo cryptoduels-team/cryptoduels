@@ -1,0 +1,99 @@
+# Reglas verificables — Skill: web-design-guidelines
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- VERSION rules ---
+  - id: web-design-guidelines/wcag-baseline
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "focus-visible"
+    description: WCAG 2.2 AA is mandatory — :focus-visible required on all interactive elements
+    severity: error
+
+  # --- ANTI-PATTERN rules ---
+  - id: web-design-guidelines/no-transition-all
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "transition.*all"
+    description: "transition: all" banned — specify explicit properties (opacity, transform)
+    severity: error
+
+  - id: web-design-guidelines/no-h-screen
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "h-screen"
+    description: h-screen must not be used — layouts use min-h-[100dvh]
+    severity: error
+
+  - id: web-design-guidelines/no-hex-literals
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "#[0-9a-fA-F]{6}"
+    description: Hex literals banned — only semantic tokens (bg-background-subtle)
+    severity: error
+
+  - id: web-design-guidelines/no-ring-1
+    type: anti-pattern
+    target: "apps/web/src/components/ui/**/*.{tsx,ts,css}"
+    expect: "ring-1"
+    description: shadcn focus ring must be ring-2 minimum — ring-1 fails WCAG 1.4.11
+    severity: error
+
+  - id: web-design-guidelines/no-lucide-icons
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "lucide-react"
+    description: lucide-react and FontAwesome banned — only @phosphor-icons/react (Light)
+    severity: error
+
+  # --- PATTERN rules ---
+  - id: web-design-guidelines/button-vs-anchor
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "button"
+    description: Use <button> for actions, <a> for navigation — never <div onClick>
+    severity: error
+
+  - id: web-design-guidelines/delayed-feedback
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "spinner"
+    description: All interactions must produce visible feedback within 100ms
+    severity: warn
+
+  - id: web-design-guidelines/prefers-reduced-motion
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "prefers-reduced-motion"
+    description: Animations must be wrapped in @media (prefers-reduced-motion: no-preference)
+    severity: warn
+
+  - id: web-design-guidelines/touch-targets
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "min-h-11"
+    description: Touch targets must be 44x44px mobile / 24x24px desktop minimum
+    severity: warn
+
+  # --- CONFIG rules ---
+  - id: web-design-guidelines/font-size-mobile-inputs
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "text-lg"
+    description: Mobile <input> must have font-size >= 16px to prevent iOS Safari auto-zoom
+    severity: error
+
+  - id: web-design-guidelines/usdc-bigint
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "formatUnits"
+    description: USDC amounts must use BigInt + formatUnits/parseUnits — NEVER parseFloat+toFixed
+    severity: error
+
+  - id: web-design-guidelines/p2p-vocabulary
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "duel"
+    description: P2P language only — zero "bet", "gamble", "wager", "casino"
+    severity: error

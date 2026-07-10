@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: pwa-mobile-optimization
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: pwa-mobile-optimization/config/manifest
+    type: config
+    target: "apps/web/app/manifest.ts"
+    expect: "manifest"
+    description: "Debe existir app/manifest.ts con display: 'standalone', icons, start_url"
+    severity: error
+
+  - id: pwa-mobile-optimization/config/service-worker
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "serwist"
+    description: "Service Worker configurado con Serwist (no next-pwa que está unmaintained)"
+    severity: error
+
+  - id: pwa-mobile-optimization/anti-pattern/next-pwa
+    type: anti-pattern
+    target: "apps/web/package.json"
+    expect: "next-pwa"
+    description: "next-pwa (shadowwalker) está unmaintained — usar @serwist/next"
+    severity: error
+
+  - id: pwa-mobile-optimization/config/viewport
+    type: config
+    target: "apps/web/app/layout.tsx"
+    expect: "viewport"
+    description: "Viewport export con userScalable: false, maximumScale: 1, viewportFit: 'cover'"
+    severity: warn
+
+  - id: pwa-mobile-optimization/anti-pattern/sw-dev
+    type: anti-pattern
+    target: "apps/web/app/sw.ts"
+    expect: "disable"
+    description: "SW debe deshabilitarse en desarrollo (NODE_ENV === 'development')"
+    severity: warn
+
+  - id: pwa-mobile-optimization/config/offline-page
+    type: convention
+    target: "apps/web/app/offline/page.tsx"
+    expect: "offline"
+    description: "Debe existir /offline route para fallback cuando no hay conexión"
+    severity: warn
+
+  - id: pwa-mobile-optimization/anti-pattern/h-screen-game
+    type: anti-pattern
+    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    expect: "h-screen"
+    description: "Game containers deben usar min-h-[100dvh] — h-screen rompe en iOS Safari"
+    severity: error
+
+  - id: pwa-mobile-optimization/pattern/dvh-game-svh-static
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "dvh"
+    description: "dvh para containers interactivos, svh para secciones estáticas (landing/hero)"
+    severity: warn
+
+  - id: pwa-mobile-optimization/anti-pattern/permission-on-load
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "Notification.requestPermission"
+    description: "NO solicitar permiso de notificaciones en page load — hacerlo en primer matchmaking"
+    severity: error
+
+  - id: pwa-mobile-optimization/pattern/notification-tag
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "tag:"
+    description: "Notificaciones deben usar tag para deduplicación (tag: 'match-found')"
+    severity: warn
+
+  - id: pwa-mobile-optimization/anti-pattern/sw-cache-game-state
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "serviceWorker"
+    description: "NO confiar SW cache como fuente de verdad para estado de juego — iOS LRU eviction"
+    severity: error
+
+  - id: pwa-mobile-optimization/config/touch-action
+    type: pattern
+    target: "apps/web/src/**/*.css"
+    expect: "touch-action"
+    description: "globals.css debe incluir touch-action: manipulation para prevenir double-tap zoom"
+    severity: warn

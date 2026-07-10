@@ -1,0 +1,109 @@
+# Reglas verificables — Skill: sileo-toast-notifications
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: sileo-toast-notifications/version-sileo
+    type: version
+    target: "apps/web/package.json"
+    expect: "sileo@^0.1.5"
+    description: "Sileo v0.1.5 — libreria de toasts con spring physics + SVG morphing"
+    severity: error
+
+  - id: sileo-toast-notifications/version-motion
+    type: version
+    target: "apps/web/package.json"
+    expect: "motion@^12"
+    description: "Sileo requiere motion ^12.34.0 como dependencia runtime"
+    severity: warn
+
+  - id: sileo-toast-notifications/config-toaster-layout
+    type: config
+    target: "apps/web/app/layout.tsx"
+    expect: "Toaster"
+    description: "Toaster de Sileo importado y renderizado en app/layout.tsx"
+    severity: error
+
+  - id: sileo-toast-notifications/config-sileo-styles
+    type: config
+    target: "apps/web/app/globals.css"
+    expect: "sileo-state"
+    description: "CSS custom properties para sileo (sileo-state-success, sileo-state-error, etc.)"
+    severity: warn
+
+  - id: sileo-toast-notifications/anti-pattern-direct-import
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "from 'sileo'"
+    description: "NO importar sileo directamente en componentes — usar notify wrapper"
+    severity: error
+
+  - id: sileo-toast-notifications/pattern-notify-wrapper
+    type: pattern
+    target: "apps/web/src/shared/lib/notify.ts"
+    expect: "sileo"
+    description: "Notify wrapper en lib/notify.ts que abstrae sileo para permitir migration a Sonner"
+    severity: error
+
+  - id: sileo-toast-notifications/anti-pattern-toast-only
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "sileo"
+    description: "Toast nunca debe ser la unica UI para eventos criticos (duel result, tx status, balance)"
+    severity: error
+
+  - id: sileo-toast-notifications/config-position
+    type: config
+    target: "apps/web/app/layout.tsx"
+    expect: "bottom-right"
+    description: "Toaster position debe ser bottom-right para no obstruir area de juego"
+    severity: warn
+
+  - id: sileo-toast-notifications/anti-pattern-irreversible-action
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "sileo"
+    description: "NO usar toast para acciones irreversibles — usar modal/dialog para confirm-before-act"
+    severity: warn
+
+  - id: sileo-toast-notifications/anti-pattern-sticky-no-dismiss
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "duration: null"
+    description: "Eventos persistentes (WS disconnected) deben usar duration: null (sticky) con dismiss manual"
+    severity: warn
+
+  - id: sileo-toast-notifications/pattern-promise-toasts
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "sileo.promise"
+    description: "Usar sileo.promise para flujos async (deposit, withdraw, approval) — loading → success/error"
+    severity: warn
+
+  - id: sileo-toast-notifications/pattern-accessibility
+    type: pattern
+    target: "apps/web/app/layout.tsx"
+    expect: "aria-live"
+    description: "Sileo usa aria-live='polite' — verificar en runtime para toasts de acciones de usuario"
+    severity: warn
+
+  - id: sileo-toast-notifications/config-max-stack
+    type: config
+    target: "apps/web/src/shared/lib/notify.ts"
+    expect: "MAX"
+    description: "Notify wrapper debe tener limite de toasts apilados (MAX=3) y clear antes de nuevo emit"
+    severity: warn
+
+  - id: sileo-toast-notifications/pattern-dismiss-sticky
+    type: pattern
+    target: "apps/web/src/shared/lib/notify.ts"
+    expect: "dismiss"
+    description: "Toast sticky (WS disconnected) debe ser dismissado al reconectar"
+    severity: info
+
+  - id: sileo-toast-notifications/anti-pattern-top-center
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "top-center"
+    description: "NO usar top-center during gameplay — cubre area de score/juego"
+    severity: warn

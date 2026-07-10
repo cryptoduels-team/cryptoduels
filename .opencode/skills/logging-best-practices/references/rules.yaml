@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: logging-best-practices
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: logging-best-practices/single-logger
+    type: pattern
+    target: "**/*.ts"
+    expect: "from.*logger|import.*logger"
+    description: "All services must use a single logger instance configured at startup, not multiple loggers"
+    severity: warn
+
+  - id: logging-best-practices/wide-event
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "action.*playerId.*amount|wideEvent"
+    description: "Fund-moving operations must emit wide events with action, playerId, amount, txHash, timestamp"
+    severity: error
+
+  - id: logging-best-practices/no-unstructured-strings
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "console\\.log\\(['\"]"
+    description: "Never log unstructured strings — always use structured JSON logging"
+    severity: error
+
+  - id: logging-best-practices/4-level-model
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "logger\\.(error|warn|info|debug)"
+    description: "CryptoDuels uses exactly 4 log levels: error, warn, info, debug — no 6-level taxonomy"
+    severity: warn
+
+  - id: logging-best-practices/redact-signatures
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "redact.*signature|signature.*redact"
+    description: "WS messages with signatures must be redacted before logging"
+    severity: error
+
+  - id: logging-best-practices/heartbeat-no-log
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "logger.*pong|logger.*ping"
+    description: "Heartbeat ping/pong must NOT be logged — only failures"
+    severity: warn
+
+  - id: logging-best-practices/async-local-storage-context
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "AsyncLocalStorage"
+    description: "Worker logging must use AsyncLocalStorage for connection-scoped context (connectionId, playerId)"
+    severity: warn
+
+  - id: logging-best-practices/environment-context
+    type: pattern
+    target: "**/*.ts"
+    expect: "version|commit|region|environment"
+    description: "Every log event must include environment characteristics: commit hash, service version, region"
+    severity: warn
+
+  - id: logging-best-practices/fund-action-enum
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "(deposit|withdraw|duel_create|duel_resolve|operator_tx|fee_collect)"
+    description: "Fund-moving action field must be a fixed enum from the allowed list"
+    severity: error
+
+  - id: logging-best-practices/pino-v10
+    type: config
+    target: "**/package.json"
+    expect: "pino"
+    description: "Pino v10 GA requires Node.js 20+ — check runtime compatibility"
+    severity: info

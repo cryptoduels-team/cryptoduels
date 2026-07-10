@@ -1,0 +1,60 @@
+# Reglas verificables — Skill: ship
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: ship/convention-post-merge-verification
+    type: convention
+    target: ".github/workflows/*.yml"
+    expect: "merge"
+    description: "Post-merge verification must validate PR state (MERGED), SHA match, CI green"
+    severity: warn
+
+  - id: ship/anti-direct-main
+    type: anti-pattern
+    target: ".husky/.git-commit-msg"
+    expect: "git commit"
+    description: "NEVER commit directly to main — always branch and PR"
+    severity: error
+
+  - id: ship/conventional-commit
+    type: pattern
+    target: "**/AGENTS.md"
+    expect: "Conventional Commits"
+    description: "Ship pipeline must enforce Conventional Commits for PR titles"
+    severity: warn
+
+  - id: ship/anti-force-raw
+    type: anti-pattern
+    target: ".husky/.git-commit-msg"
+    expect: "--force"
+    description: "NEVER use raw --force; use --force-with-lease on own branches only"
+    severity: error
+
+  - id: ship/convention-auto-merge-post-reqs
+    type: pattern
+    target: ".github/workflows/*.yml"
+    expect: "auto-merge"
+    description: "Auto-merge must only be enabled AFTER all CI checks pass and reviews approve"
+    severity: warn
+
+  - id: ship/anti-skip-review-large-diff
+    type: anti-pattern
+    target: "**/*.md"
+    expect: "skip-review"
+    description: "PRs with > 100 line diffs must not skip review"
+    severity: error
+
+  - id: ship/convention-review-gate
+    type: pattern
+    target: ".husky/.git-commit-msg"
+    expect: "enterprise-review"
+    description: "Ship pipeline must verify review gate state in Engram before proceeding"
+    severity: warn
+
+  - id: ship/convention-dry-run-auto-fix
+    type: pattern
+    target: "AGENTS.md"
+    expect: "dry-run"
+    description: "Auto-fixes in ship pipeline must run in dry-run mode before applying"
+    severity: info

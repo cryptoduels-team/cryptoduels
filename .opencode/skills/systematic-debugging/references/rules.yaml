@@ -1,0 +1,53 @@
+# Reglas verificables — Skill: systematic-debugging
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: systematic-debugging/root-cause-first
+    type: pattern
+    target: "**/*.ts"
+    expect: "root.?cause|investigation|Phase 1"
+    description: "Debugging must follow 4-phase process: root cause investigation before any fix"
+    severity: warn
+
+  - id: systematic-debugging/failing-test-first
+    type: pattern
+    target: "**/*.test.ts"
+    expect: "it\\(|test\\("
+    description: "Bug fixes must have a failing test case first (red-green-refactor cycle)"
+    severity: warn
+
+  - id: systematic-debugging/single-hypothesis
+    type: pattern
+    target: "**/*.ts"
+    expect: "hypothesis|Phase 3"
+    description: "Must form a single hypothesis and test minimally — one variable at a time"
+    severity: warn
+
+  - id: systematic-debugging/3-fixes-architectural
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "Fix #4|multiple fixes at once|bundle refactoring"
+    description: "After 3 failed fixes, question the architecture — don't attempt Fix #4"
+    severity: warn
+
+  - id: systematic-debugging/multi-component-diagnosis
+    type: pattern
+    target: "**/*.ts"
+    expect: "diagnostic|instrumentation|layer"
+    description: "Multi-component bugs require diagnostic instrumentation at each boundary"
+    severity: warn
+
+  - id: systematic-debugging/vitest-inspect
+    type: pattern
+    target: "**/package.json"
+    expect: "vitest.*--inspect"
+    description: "For complex bugs, Vitest 4 supports --inspect-brk for Node Inspector debugging"
+    severity: info
+
+  - id: systematic-debugging/git-bisect
+    type: pattern
+    target: "**/*.sh"
+    expect: "git bisect"
+    description: "When a bug was introduced by a recent commit, use git bisect to find it"
+    severity: info

@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: state-machine-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: state-machine-patterns/transition-map
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "DUEL_TRANSITIONS"
+    description: "State transitions must use a Record<State, State[]> transition map, not if/else chains"
+    severity: warn
+
+  - id: state-machine-patterns/invalid-transition-error
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "InvalidTransitionError"
+    description: "Invalid transitions must throw InvalidTransitionError(from, to), not generic Error"
+    severity: warn
+
+  - id: state-machine-patterns/exhaustive-switch
+    type: pattern
+    target: "**/*.ts"
+    expect: "const _exhaustive: never"
+    description: "Discriminated union switches must have exhaustive never check in default branch"
+    severity: warn
+
+  - id: state-machine-patterns/vrf-guard
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "duel.status != DuelStatus.ACTIVE.*return"
+    description: "VRF callback must guard with duel.status check — silent return, not revert"
+    severity: error
+
+  - id: state-machine-patterns/xstate-v5
+    type: config
+    target: "**/*.ts"
+    expect: "createActor"
+    description: "XState v5 uses createActor, not interpret (v4 deprecated). Workers MUST use XState."
+    severity: warn
+
+  - id: state-machine-patterns/wallet-ui-useReducer
+    type: pattern
+    target: "apps/web/src/wallet/**/*.ts"
+    expect: "useReducer"
+    description: "Wallet UI state machine (lineal, ≤7 states) should use useReducer, not XState"
+    severity: warn
+
+  - id: state-machine-patterns/no-boolean-flags
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "duel\\.isActive.*duel\\.isResolved"
+    description: "State machines must use a single status field with enum, not multiple boolean flags"
+    severity: error
+
+  - id: state-machine-patterns/no-side-effects-in-guard
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "guard.*=>.*\\{[^}]*await"
+    description: "State machine guards must be pure boolean functions — no I/O or side effects"
+    severity: error
+
+  - id: state-machine-patterns/duel-status-enum
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "DuelStatus"
+    description: "DuelStatus enum must exist in packages/shared for cross-app consistency"
+    severity: warn
+
+  - id: state-machine-patterns/xstate-setup-pattern
+    type: pattern
+    target: "**/*.ts"
+    expect: "setup\\(\\).*createMachine"
+    description: "XState v5 must use setup().createMachine(), not createMachine() directly"
+    severity: warn

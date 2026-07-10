@@ -1,0 +1,109 @@
+# Reglas verificables — Skill: gsap-performance
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: gsap-performance/version-gsap
+    type: version
+    target: "apps/web/package.json"
+    expect: "gsap@^3.15.0"
+    description: "GSAP 3.15.0 con configuracion de performance optimizada"
+    severity: error
+
+  - id: gsap-performance/anti-pattern-animate-layout
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "width"
+    description: "NO animar width/height/top/left para movimiento — usar x/y/scale"
+    severity: error
+
+  - id: gsap-performance/anti-pattern-overuse-will-change
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "will-change"
+    description: "NO usar will-change en todos los elementos — solo en los que realmente animan"
+    severity: warn
+
+  - id: gsap-performance/anti-pattern-stray-tweens
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "gsap.to"
+    description: "NO crear tweens fuera de useGSAP — causan memory leaks en unmount"
+    severity: error
+
+  - id: gsap-performance/anti-pattern-react-compiler-assumes
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "useEffect"
+    description: "El React Compiler NO limpia GSAP side effects — usar useGSAP con scope siempre"
+    severity: error
+
+  - id: gsap-performance/config-gsap-config
+    type: config
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "gsap.config"
+    description: "Configurar gsap.config({ autoSleep, force3D }) una vez en app init"
+    severity: warn
+
+  - id: gsap-performance/config-force3d
+    type: config
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "force3D"
+    description: "force3D: auto por defecto — true para animaciones repetidas, false para listas scroll en mobile"
+    severity: warn
+
+  - id: gsap-performance/config-autosleep
+    type: config
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "autoSleep"
+    description: "autoSleep: 60 en mobile para ahorro de bateria — ticker para despues de 1s idle"
+    severity: warn
+
+  - id: gsap-performance/config-lag-smoothing
+    type: config
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "lagSmoothing"
+    description: "Usar lagSmoothing(0) cuando se integran smooth-scroll libraries (Lenis, Locomotive)"
+    severity: warn
+
+  - id: gsap-performance/pattern-quickTo
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "quickTo"
+    description: "Usar gsap.quickTo() para propiedades actualizadas frecuentemente (mouse followers)"
+    severity: warn
+
+  - id: gsap-performance/pattern-stagger
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "stagger"
+    description: "Usar stagger en vez de multiples tweens con delays manuales"
+    severity: info
+
+  - id: gsap-performance/pattern-reduced-motion
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "matchMedia"
+    description: "Respetar prefers-reduced-motion con gsap.matchMedia() — gsap.set() en vez de gsap.to()"
+    severity: warn
+
+  - id: gsap-performance/pattern-ticker-remove
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "ticker.remove"
+    description: "Limpiar listeners del ticker con gsap.ticker.remove(fn) en cleanup"
+    severity: warn
+
+  - id: gsap-performance/config-ticker-fps
+    type: config
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "ticker.fps"
+    description: "Caps a 30fps en caminos de baja bateria: gsap.ticker.fps(30)"
+    severity: info
+
+  - id: gsap-performance/anti-pattern-hundreds-tweens
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "gsap.to"
+    description: "NO crear cientos de tweens solapados sin testear en dispositivos low-end"
+    severity: warn

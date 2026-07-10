@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: caching-strategies
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: caching-strategies/two-layer-architecture
+    type: pattern
+    target: "**/*.ts"
+    expect: "TanStack Query|useQuery"
+    description: "Frontend must use TanStack Query for on-chain reads with per-query staleTime"
+    severity: warn
+
+  - id: caching-strategies/redis-cache-aside
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "redis\\.get|cache.?aside"
+    description: "Worker must use cache-aside pattern: check Redis → fetch on-chain → write back"
+    severity: warn
+
+  - id: caching-strategies/event-driven-invalidation
+    type: pattern
+    target: "**/*.ts"
+    expect: "watchContractEvent|Deposited|DuelResolved"
+    description: "Cache invalidation must be event-driven via on-chain events, not polling"
+    severity: error
+
+  - id: caching-strategies/ttl-jitter
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "Math\\.random|jitter"
+    description: "Redis TTL must include jitter (0-N seconds) to prevent synchronized expiry stampede"
+    severity: warn
+
+  - id: caching-strategies/singleflight
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "singleflight|inflight"
+    description: "High-traffic cache keys must use singleflight to prevent stampede on cache miss"
+    severity: warn
+
+  - id: caching-strategies/redis-key-naming
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "cryptoduels:"
+    description: "Redis keys must follow pattern: cryptoduels:{scope}:{identifier}"
+    severity: warn
+
+  - id: caching-strategies/address-lowercase
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "toLowerCase\\(\\)"
+    description: "Address keys in Redis must be lowercased to prevent collision (0xAbc vs 0xabc)"
+    severity: error
+
+  - id: caching-strategies/redis-null-check
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "redis\\.get.*===.*0|cached.*==.*0"
+    description: "redis.get must check !== null, not == 0 — null means cache miss"
+    severity: error
+
+  - id: caching-strategies/bigint-serialization
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "bigIntReplacer|bigIntReviver|.toString\\(\\)"
+    description: "BigInt values in Redis must be serialized as strings, not JSON.stringify"
+    severity: error
+
+  - id: caching-strategies/balance-not-trust-cache
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "cache.*balance.*withdraw"
+    description: "Never serve cached balance as source of truth for on-chain financial decisions"
+    severity: error

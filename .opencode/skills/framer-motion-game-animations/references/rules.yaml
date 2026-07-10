@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: framer-motion-game-animations
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: framer-motion-game-animations/version-motion
+    type: version
+    target: "apps/web/package.json"
+    expect: "motion@^12"
+    description: "CryptoDuels usa motion (framer-motion) v12+ — importar desde motion/react"
+    severity: error
+
+  - id: framer-motion-game-animations/anti-pattern/width-height-animate
+    type: anti-pattern
+    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    expect: "animate.*width"
+    description: "NO animar width/height — usar transform (scaleX, scaleY)"
+    severity: error
+
+  - id: framer-motion-game-animations/anti-pattern/state-animated-values
+    type: anti-pattern
+    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    expect: "useState.*animate"
+    description: "NO usar useState para valores animados — usar useMotionValue + useTransform"
+    severity: error
+
+  - id: framer-motion-game-animations/anti-pattern/motion-div-lazy
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "motion.div"
+    description: "En mobile, usar m.div dentro de LazyMotion — reduce bundle ~80%"
+    severity: warn
+
+  - id: framer-motion-game-animations/anti-pattern/opacity-3d
+    type: anti-pattern
+    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    expect: "opacity.*preserve-3d"
+    description: "opacity < 1 en ancestor de elemento 3D force transform-style: flat — matar preserve-3d"
+    severity: error
+
+  - id: framer-motion-game-animations/anti-pattern/game-in-animate-presence
+    type: anti-pattern
+    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    expect: "AnimatePresence"
+    description: "Game animations deben estar FUERA de AnimatePresence (opacity 0 flatten 3D)"
+    severity: error
+
+  - id: framer-motion-game-animations/pattern/motion-config-reduced
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "MotionConfig"
+    description: "Siempre envolver app root con MotionConfig reducedMotion='user'"
+    severity: warn
+
+  - id: framer-motion-game-animations/pattern/game-animation-attribute
+    type: pattern
+    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    expect: "data-game-animation"
+    description: "Game animation containers deben tener data-game-animation para eximir prefers-reduced-motion"
+    severity: error
+
+  - id: framer-motion-game-animations/anti-pattern/reduce-motion-media-query-game
+    type: anti-pattern
+    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    expect: "prefers-reduced-motion.*game"
+    description: "NO usar matchMedia para game animations — usar dataset.reduceMotion === 'true'"
+    severity: error
+
+  - id: framer-motion-game-animations/pattern/3d-flip
+    type: pattern
+    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    expect: "perspective"
+    description: "3D coin flip requiere perspective en container + backfaceVisibility: hidden en ambas caras"
+    severity: error
+
+  - id: framer-motion-game-animations/anti-pattern/gsap-game
+    type: anti-pattern
+    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    expect: "gsap"
+    description: "GSAP NUNCA en domain folders (games/, duels/, lobby/) — solo landing page"
+    severity: error
+
+  - id: framer-motion-game-animations/config/import-path
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "motion/react"
+    description: "Importar de motion/react (no framer-motion) — motion/react-m para m sub-path"
+    severity: warn

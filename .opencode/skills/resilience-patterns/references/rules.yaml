@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: worker-resilience
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: worker-resilience/circuit-breaker-on-rpc
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "circuitBreaker"
+    description: All RPC calls (publicClient and walletClient) MUST be wrapped with a circuit breaker
+    severity: error
+
+  - id: worker-resilience/timeout-abort-signal
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "AbortSignal"
+    description: Timeouts MUST use AbortSignal.timeout() — not Promise.race() — to actually cancel the underlying operation
+    severity: error
+
+  - id: worker-resilience/retry-backoff-jitter
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "ExponentialBackoff"
+    description: Retry logic MUST use exponential backoff with decorrelated jitter to prevent thundering herd
+    severity: error
+
+  - id: worker-resilience/rpc-fallback-transport
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "fallback"
+    description: Ronin RPC MUST use viem fallback transport with multiple providers (primary + 2+ fallbacks)
+    severity: error
+
+  - id: worker-resilience/bulkhead-per-subsystem
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "bulkhead"
+    description: Separate bulkheads MUST be configured per subsystem (RPC reads, RPC writes, Redis, WS broadcasts)
+    severity: warn
+
+  - id: worker-resilience/graceful-shutdown-sequence
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "SIGTERM"
+    description: Graceful shutdown MUST follow ordered sequence: stop accepting → notify clients → drain → flush nonce → unwatch → quit redis → exit
+    severity: error
+
+  - id: worker-resilience/health-checks-separate
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "/healthz"
+    description: Liveness (/healthz) and readiness (/readyz) MUST be separate endpoints — liveness checks process-only, readiness checks deps
+    severity: error
+
+  - id: worker-resilience/never-pause-withdraw-cancel
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "withdraw"
+    description: Circuit breaker open OR degraded mode MUST NEVER block withdraw() or cancelDuel() — these are on-chain user-initiated
+    severity: error
+
+  - id: worker-resilience/hard-watchdog
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "process.exit"
+    description: Shutdown MUST have a hard watchdog timeout (drainingSeconds - 2s) to prevent hung processes
+    severity: error
+
+  - id: worker-resilience/redis-quit-not-disconnect
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "quit"
+    description: Redis shutdown MUST use quit() not disconnect() — buffered writes are lost with disconnect()
+    severity: error
+
+  - id: worker-resilience/process-once-not-on
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "process.once"
+    description: Signal handlers MUST use process.once() not process.on() — .on() fires multiple times during shutdown
+    severity: error
+
+  - id: worker-resilience/http-close-idle
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "closeIdleConnections"
+    description: HTTP server MUST call closeIdleConnections() after close() to prevent keep-alive sockets blocking shutdown
+    severity: warn
+
+  - id: worker-resilience/error-classification-retry
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "handleAll"
+    description: Retry policy MUST classify errors — never retry contract reverts, nonce errors, or auth failures
+    severity: error
+
+  - id: worker-resilience/cockatiel-dep
+    type: version
+    target: "apps/worker/package.json"
+    expect: "cockatiel"
+    description: Resilience patterns SHOULD use cockatiel library for circuit breaker, bulkhead, retry, and timeout composition
+    severity: warn

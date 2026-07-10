@@ -1,0 +1,106 @@
+# Regles verificables — Skill: seo
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- VERSION rules ---
+  - id: seo/nextjs-metadata-api
+    type: config
+    target: "apps/web/app/layout.tsx"
+    expect: "metadataBase"
+    description: Root layout must set metadataBase for OG image URLs to resolve correctly
+    severity: error
+
+  - id: seo/spatial-metadata
+    type: version
+    target: "package.json"
+    expect: "next@^16"
+    description: Next.js 16 streaming metadata — generateMetadata no longer blocks UI
+    severity: info
+
+  # --- ANTI-PATTERN rules ---
+  - id: seo/no-next-seo-package
+    type: anti-pattern
+    target: "apps/web/app/**/*.{tsx,ts}"
+    expect: "next-seo"
+    description: next-seo package banned — use built-in Metadata API exclusively
+    severity: error
+
+  - id: seo/no-opacity-zero-seo-content
+    type: anti-pattern
+    target: "apps/web/app/(marketing)/**/*.{tsx,ts}"
+    expect: "opacity.*0"
+    description: GSAP content must not start with opacity:0 — Googlebot devalues hidden content
+    severity: error
+
+  - id: seo/no-gambling-metadata
+    type: anti-pattern
+    target: "apps/web/app/**/*.{tsx,ts}"
+    expect: "apuestas"
+    description: Gambling vocabulary in metadata triggers YMYL penalty — use duel, desafio, partida
+    severity: error
+
+  - id: seo/no-web3-providers-on-landing
+    type: anti-pattern
+    target: "apps/web/app/(public)/layout.tsx"
+    expect: "QueryProvider"
+    description: Wallet/Web3 providers must NOT load on landing — separate (public)/ and (app)/ layouts
+    severity: error
+
+  - id: seo/no-static-sitemap
+    type: anti-pattern
+    target: "apps/web/app/sitemap.{ts,js}"
+    expect: "sitemap.ts"
+    description: Static sitemap.xml file banned — use programmatic sitemap.ts
+    severity: warn
+
+  # --- PATTERN rules ---
+  - id: seo/app-layout-noindex
+    type: pattern
+    target: "apps/web/app/(app)/layout.tsx"
+    expect: "robots"
+    description: (app)/ layout must export robots: { index: false } for noindex propagation
+    severity: error
+
+  - id: seo/json-ld-in-server-components
+    type: pattern
+    target: "apps/web/app/**/*.{tsx,ts}"
+    expect: "application/ld+json"
+    description: Structured data must be rendered in Server Components as JSON-LD
+    severity: warn
+
+  - id: seo/single-h1-per-page
+    type: pattern
+    target: "apps/web/app/**/*.{tsx,ts}"
+    expect: "h1"
+    description: Every public page must have exactly one <h1>
+    severity: warn
+
+  - id: seo/organization-schema-sameas
+    type: pattern
+    target: "apps/web/app/**/*.{tsx,ts}"
+    expect: "sameAs"
+    description: Organization schema must include sameAs links for AI citation signals
+    severity: warn
+
+  # --- CONFIG rules ---
+  - id: seo/sitemap-programmatic
+    type: config
+    target: "apps/web/app/sitemap.{ts,js}"
+    expect: "MetadataRoute.Sitemap"
+    description: Sitemap must use MetadataRoute.Sitemap interface (auto-generated)
+    severity: error
+
+  - id: seo/robots-programmatic
+    type: config
+    target: "apps/web/app/robots.{ts,js}"
+    expect: "MetadataRoute.Robots"
+    description: robots.ts must use MetadataRoute.Robots interface with app screens disallowed
+    severity: error
+
+  - id: seo/html-lang-es
+    type: config
+    target: "apps/web/app/layout.tsx"
+    expect: "html.*lang"
+    description: <html lang="es"> required for Spanish locale SEO and WCAG 3.1.1
+    severity: error

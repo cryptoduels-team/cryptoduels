@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: solidity-ronin
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: solidity-ronin/solidity-version
+    type: version
+    target: "contracts/**/hardhat.config.*"
+    expect: "0.8.28"
+    description: "CryptoDuels pins Solidity 0.8.28 in hardhat config"
+    severity: error
+
+  - id: solidity-ronin/uups-only
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "TransparentUpgradeableProxy"
+    description: "TransparentProxy + OZ v5 is broken on Ronin — only UUPS allowed"
+    severity: error
+
+  - id: solidity-ronin/hardhat-deploy-only
+    type: anti-pattern
+    target: "contracts/**/hardhat.config.*"
+    expect: "@openzeppelin/hardhat-upgrades"
+    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy"
+    severity: error
+
+  - id: solidity-ronin/custom-errors
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: 'require.*"[^"]+"'
+    description: "require with string messages is forbidden — use custom errors only"
+    severity: error
+
+  - id: solidity-ronin/no-selfdestruct
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "selfdestruct"
+    description: "selfdestruct is blacklisted on Ronin"
+    severity: error
+
+  - id: solidity-ronin/initialize-not-constructor
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "function constructor"
+    description: "UUPS proxies must use initialize(), not constructor, for initialization logic"
+    severity: error
+
+  - id: solidity-ronin/disable-initializers
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "_disableInitializers"
+    description: "Constructor must call _disableInitializers() to prevent bare impl takeover"
+    severity: error
+
+  - id: solidity-ronin/authorize-upgrade
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "_authorizeUpgrade"
+    description: "UUPS contracts must override _authorizeUpgrade with access control"
+    severity: error
+
+  - id: solidity-ronin/vrf-no-subscriptions
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "VRFCoordinatorV2"
+    description: "Ronin VRF has no subscriptions — use msg.value directly, not Chainlink VRF V2"
+    severity: error
+
+  - id: solidity-ronin/vrf-callback-check
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "_fulfillRandomSeed"
+    description: "VRF callback must override _fulfillRandomSeed and verify duel.status == ACTIVE"
+    severity: error
+
+  - id: solidity-ronin/cei-pattern
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "SafeERC20"
+    description: "All USDC transfers must use SafeERC20"
+    severity: error
+
+  - id: solidity-ronin/evm-version-pinned
+    type: config
+    target: "contracts/**/hardhat.config.*"
+    expect: "cancun"
+    description: "EVM version must be explicitly pinned to cancun (Ronin L2 default)"
+    severity: error
+
+  - id: solidity-ronin/pragma-pinned
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "pragma solidity \\^"
+    description: "Floating pragma is forbidden — must pin exact version (0.8.28)"
+    severity: error
+
+  - id: solidity-ronin/nonce-mgmt
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "getFeeData"
+    description: "Gas pricing must use provider.getFeeData() — never hardcode gas prices post-L2"
+    severity: warn

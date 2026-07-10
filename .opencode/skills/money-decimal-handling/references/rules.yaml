@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: money-decimal-handling
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: money-decimal-handling/bigint-everywhere
+    type: pattern
+    target: "**/*.ts"
+    expect: "bigint|parseUnits|formatUnits"
+    description: "All monetary values must use BigInt — never native number"
+    severity: error
+
+  - id: money-decimal-handling/parseUnits-not-float
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "BigInt\\([^)]*\\*\\s*1e[0-9]+"
+    description: "Never convert float to BigInt — use parseUnits(string, 6) instead"
+    severity: error
+
+  - id: money-decimal-handling/bigint-json-serialize
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "Response\\.json\\(\\{[^}]*balance[^}]*\\}\\)"
+    description: "BigInt cannot be serialized to JSON — must use .toString() or replacer"
+    severity: error
+
+  - id: money-decimal-handling/usdc-6-decimals
+    type: config
+    target: "**/*.ts"
+    expect: "parseUnits\\([^)]+,\\s*6\\)|formatUnits\\([^)]+,\\s*6\\)"
+    description: "USDC always uses 6 decimals — never 18 (that's ETH)"
+    severity: error
+
+  - id: money-decimal-handling/multiply-before-divide
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "\\(/[^)]*\\).*\\*"
+    description: "In BigInt, multiply before divide to avoid truncation"
+    severity: error
+
+  - id: money-decimal-handling/remainder-last
+    type: pattern
+    target: "**/*.ts"
+    expect: "total.*-.*-.*"
+    description: "Fee distribution must give remainder to last receiver to guarantee sum == total"
+    severity: error
+
+  - id: money-decimal-handling/no-bigint-number-mix
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "\\*\\s*0\\.[0-9]+"
+    description: "Never mix BigInt and Number in operations — TypeError at runtime"
+    severity: error
+
+  - id: money-decimal-handling/usdc-formatter-es-ES
+    type: pattern
+    target: "apps/web/src/**/*.ts"
+    expect: "Intl\\.NumberFormat\\('es-ES'"
+    description: "USDC display must use Intl.NumberFormat('es-ES') with manual 'USDC' suffix"
+    severity: warn
+
+  - id: money-decimal-handling/bigint-replacer
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "bigintReplacer"
+    description: "WS messages with multiple BigInt fields must use centralized bigintReplacer"
+    severity: warn
+
+  - id: money-decimal-handling/reconciliation-invariant
+    type: pattern
+    target: "**/*.ts"
+    expect: "sum\\(balances\\).*sum\\(escrows\\).*balanceOf|reconciliation"
+    description: "Accounting invariant: sum(balances) + sum(escrows) == USDC.balanceOf(contract)"
+    severity: error

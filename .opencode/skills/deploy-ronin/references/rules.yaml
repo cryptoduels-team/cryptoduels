@@ -1,0 +1,95 @@
+# Reglas verificables — Skill: deploy-ronin
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: deploy-ronin/env-gitignore
+    type: config
+    target: ".gitignore"
+    expect: "\\.env"
+    description: ".env must be in .gitignore — never commit secrets"
+    severity: error
+
+  - id: deploy-ronin/sourcify-trailing-slash
+    type: config
+    target: "contracts/**/hardhat.config.*"
+    expect: "sourcify.*server/$"
+    description: "Sourcify endpoint on Ronin must have trailing slash (v1 deploy scripts)"
+    severity: error
+
+  - id: deploy-ronin/fee-addresses-immutable
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "IMMUTABLE|immutable.*feeReceiver"
+    description: "feeReceiverRON and feeReceiverTreasury must be immutable (set once in initialize)"
+    severity: error
+
+  - id: deploy-ronin/address-drift-sync
+    type: pattern
+    target: "packages/shared/src/constants/addresses.ts"
+    expect: "vault.*0x[0-9a-fA-F]{40}|gameResolver.*0x[0-9a-fA-F]{40}"
+    description: "packages/shared addresses must be synced post-deploy — no empty strings for deployed contracts"
+    severity: error
+
+  - id: deploy-ronin/health-check-script
+    type: pattern
+    target: "contracts/scripts/post-deploy/*.ts"
+    expect: "verify.*config|verifyConfig"
+    description: "Post-deploy must include a verify_config script to check all contract state"
+    severity: warn
+
+  - id: deploy-ronin/tier-configuration
+    type: pattern
+    target: "contracts/scripts/post-deploy/*.ts"
+    expect: "setTier"
+    description: "Post-deploy must configure tiers via setTier for all active tiers"
+    severity: error
+
+  - id: deploy-ronin/ownership-transfer
+    type: pattern
+    target: "contracts/scripts/post-deploy/*.ts"
+    expect: "transferOwnership"
+    description: "Mainnet deploy must include ownership transfer to multisig"
+    severity: error
+
+  - id: deploy-ronin/deployments-committed
+    type: config
+    target: ".gitignore"
+    expect: "!deployments|^deployments"
+    description: "deployments/ artifacts must be committed to git (not ignored)"
+    severity: error
+
+  - id: deploy-ronin/no-hardcoded-gas
+    type: anti-pattern
+    target: "contracts/deploy/**/*.ts"
+    expect: "gasPrice.*20000000000|gas.*20.*gwei|20.*gwei"
+    description: "Deploy scripts must not hardcode gas price — use provider.getFeeData() post-L2"
+    severity: error
+
+  - id: deploy-ronin/skynet-rpc-deprecated
+    type: anti-pattern
+    target: "contracts/**/.env*"
+    expect: "skynet|SKYNET"
+    description: "Skynet RPC is SUNSET post-L2 hardfork — must use external provider"
+    severity: error
+
+  - id: deploy-ronin/allowlist-mainnet
+    type: config
+    target: "contracts/scripts/post-deploy/*.ts"
+    expect: "allowlist|whitelist|Sky.*Mavis"
+    description: "Mainnet deploy documentation must reference Sky Mavis allowlist requirement"
+    severity: warn
+
+  - id: deploy-ronin/rollback-script
+    type: pattern
+    target: "contracts/scripts/emergency/*.ts"
+    expect: "pause"
+    description: "Emergency pause script must exist for critical bugs"
+    severity: warn
+
+  - id: deploy-ronin/vrf-gas-configurable
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "gasPriceToFulfill|callbackGasLimit"
+    description: "VRF gas parameters must be configurable via admin setter (post-L2 hardfork)"
+    severity: warn

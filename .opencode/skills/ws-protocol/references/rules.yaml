@@ -1,0 +1,109 @@
+# Reglas verificables — Skill: ws-protocol
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: ws-protocol/ws-server-config
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "perMessageDeflate: false"
+    description: WebSocket server MUST disable perMessageDeflate to prevent CRIME compression attacks
+    severity: error
+
+  - id: ws-protocol/max-payload
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "maxPayload"
+    description: WebSocket server MUST set maxPayload for DoS protection (recommended 4096 for ~200 byte game messages)
+    severity: error
+
+  - id: ws-protocol/no-server-mode
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "noServer: true"
+    description: WebSocket server MUST use noServer: true to handle auth in the upgrade event before accepting connections
+    severity: error
+
+  - id: ws-protocol/origin-validation
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "ALLOWED_ORIGINS"
+    description: Upgrade handler MUST validate Origin against an explicit allow-list to prevent CSWSH
+    severity: error
+
+  - id: ws-protocol/auth-timeout
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "4001"
+    description: Unauthenticated connections MUST timeout at 10s and close with code 4001 (AUTH_FAILED)
+    severity: error
+
+  - id: ws-protocol/close-codes-custom
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "4002"
+    description: Custom close codes MUST use 4000-4999 range (4001=AUTH_FAILED, 4002=SESSION_REPLACED, 4003=RATE_LIMITED, 4008=POLICY_VIOLATION, 4009=SERVER_SHUTDOWN)
+    severity: warn
+
+  - id: ws-protocol/heartbeat-interval
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "30_000"
+    description: Heartbeat ping MUST fire every 30 seconds; 1 missed pong → terminate()
+    severity: warn
+
+  - id: ws-protocol/safe-parse-validation
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "safeParse"
+    description: All inbound WS messages MUST be validated with Zod safeParse, never .parse() which throws
+    severity: error
+
+  - id: ws-protocol/readystate-check
+    type: anti-pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "ws.send("
+    description: ws.send() MUST be guarded by readyState check — reject if not OPEN. Anti-pattern: send without readyState check.
+    severity: error
+
+  - id: ws-protocol/ws-dep-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ws@^8.20.1"
+    description: ws dependency MUST be ^8.20.1 or higher for security fixes and PerMessageDeflate exports
+    severity: warn
+
+  - id: ws-protocol/session-map
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "registerSession"
+    description: Player session map MUST implement registerSession/removeSession/notifyPlayer for 1-session-per-address enforcement
+    severity: warn
+
+  - id: ws-protocol/error-handler-first
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "ws.on('error'"
+    description: Error handler MUST be registered FIRST on each socket — without it, errors crash the process
+    severity: error
+
+  - id: ws-protocol/message-validation-schema
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "discriminatedUnion"
+    description: Message validation MUST use Zod discriminatedUnion on the 'type' field for O(1) routing
+    severity: warn
+
+  - id: ws-protocol/siwe-nonce-server-generated
+    type: anti-pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "siwe.generateNonce"
+    description: SIWE nonce MUST be server-generated via siwe.generateNonce(), never client-side
+    severity: error
+
+  - id: ws-protocol/no-auth-in-query-string
+    type: anti-pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "?token="
+    description: Auth tokens MUST NOT be passed in WS query string — use SIWE as first post-connect message
+    severity: error

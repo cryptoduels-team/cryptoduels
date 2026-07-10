@@ -1,0 +1,95 @@
+# Reglas verificables — Skill: next-best-practices
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: next-best-practices/version-next
+    type: version
+    target: "apps/web/package.json"
+    expect: "next@^16.2"
+    description: "CryptoDuels usa Next.js 16.2.x (mínimo 16.2.6 por 12 CVEs)"
+    severity: error
+
+  - id: next-best-practices/version-react
+    type: version
+    target: "apps/web/package.json"
+    expect: "react@^19"
+    description: "CryptoDuels usa React 19 con React Compiler 1.0 estable"
+    severity: error
+
+  - id: next-best-practices/anti-pattern/a-tag-internal
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "<a href=\"/[a-z]"
+    description: "Usar <a href> para rutas internas causa full reload — debe usar next/link"
+    severity: error
+
+  - id: next-best-practices/anti-pattern/use-effect-fetch
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "useEffect.*fetch"
+    description: "useEffect para data fetching — usar TanStack Query o Server Components"
+    severity: error
+
+  - id: next-best-practices/anti-pattern/use-search-params-no-suspense
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "useSearchParams"
+    description: "useSearchParams() debe envolver en <Suspense> para evitar CSR bailout"
+    severity: warn
+
+  - id: next-best-practices/anti-pattern/suppress-hydration-attr
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "suppressHydrationWarning"
+    description: "suppressHydrationWarning solo suprime diffs de texto, no atributos. Usar dynamic({ssr:false}) para mismatches de style/className"
+    severity: warn
+
+  - id: next-best-practices/pattern/use-cache-error-boundary
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "unstable_catchError"
+    description: "Error boundaries en App Router deben usar unstable_catchError de next/error, no react-error-boundary"
+    severity: warn
+
+  - id: next-best-practices/pattern/next-image
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "next/image"
+    description: "Siempre next/image sobre <img> — requiere width+height o fill"
+    severity: warn
+
+  - id: next-best-practices/config/cache-components-off
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "cacheComponents: true"
+    description: "cacheComponents debe estar DESHABILITADO en CryptoDuels (nonce CSP incompatible con PPR)"
+    severity: error
+
+  - id: next-best-practices/config/react-compiler
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "reactCompiler"
+    description: "React Compiler debe estar habilitado en next.config.ts"
+    severity: error
+
+  - id: next-best-practices/config/proxy-ts
+    type: config
+    target: "apps/web/proxy.ts"
+    expect: "export function proxy"
+    description: "Usar proxy.ts (no middleware.ts) en Next.js 16+"
+    severity: error
+
+  - id: next-best-practices/anti-pattern/forward-ref
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "forwardRef"
+    description: "forwardRef is obsolete in React 19 — pass ref directly as a prop"
+    severity: error
+
+  - id: next-best-practices/config/turbopack
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "turbopack"
+    description: "Turbopack config debe estar en top-level (no experimental.turbopack) en v16"
+    severity: warn

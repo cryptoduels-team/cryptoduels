@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: clean-architecture
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: clean-architecture/no-barrel-imports
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "from '\\./index'"
+    description: "Barrel imports (index.ts re-exports) are forbidden in CryptoDuels — kills tree-shaking"
+    severity: error
+
+  - id: clean-architecture/screaming-architecture
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "/(controllers|services|models|adapters)/"
+    description: "Folders must use business domain names (duels/, matchmaking/), not technical layers (controllers/, services/)"
+    severity: error
+
+  - id: clean-architecture/screaming-architecture-web
+    type: anti-pattern
+    target: "apps/web/src/**/*.ts"
+    expect: "/(controllers|services|models|adapters)/"
+    description: "Frontend folders must use business domain names (duels/, games/, wallet/), not technical layers"
+    severity: error
+
+  - id: clean-architecture/dependency-inversion
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "implements"
+    description: "High-level services must depend on port interfaces, not concrete implementations"
+    severity: warn
+
+  - id: clean-architecture/domain-no-framework
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "import.*from 'next/server'"
+    description: "Domain layer must never import framework (NextResponse, etc.)"
+    severity: error
+
+  - id: clean-architecture/domain-no-infra
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "import.*publicClient.*from.*adapters"
+    description: "Domain layer must never import infrastructure (viem publicClient, Redis, etc.)"
+    severity: error
+
+  - id: clean-architecture/project-references
+    type: config
+    target: "packages/shared/tsconfig.json"
+    expect: '"composite": true'
+    description: "packages/shared must declare composite: true for TypeScript Project References boundary enforcement"
+    severity: warn
+
+  - id: clean-architecture/domain-events-past-tense
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "Event"
+    description: "Domain events should use past-tense naming (DuelCreatedEvent, DuelResolvedEvent)"
+    severity: warn
+
+  - id: clean-architecture/never-serialize-bigint
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "Response\\.json\\(\\{[^}]*\\}\\)"
+    description: "BigInt must be converted to string before JSON serialization — never pass raw BigInt to Response.json()"
+    severity: error
+
+  - id: clean-architecture/tsconfig-references
+    type: config
+    target: "apps/worker/tsconfig.json"
+    expect: '"references"'
+    description: "Worker tsconfig must declare references to packages/shared for boundary enforcement"
+    severity: warn

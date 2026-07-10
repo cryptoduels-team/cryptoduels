@@ -1,0 +1,95 @@
+# Reglas verificables — Skill: solidity-testing
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: solidity-testing/hardhat-version
+    type: version
+    target: "contracts/package.json"
+    expect: "hardhat@^3"
+    description: "CryptoDuels uses Hardhat 3.x as primary test framework"
+    severity: error
+
+  - id: solidity-testing/loadfixture-pattern
+    type: anti-pattern
+    target: "contracts/test/**/*.ts"
+    expect: "beforeEach.*deploy"
+    description: "NEVER deploy in beforeEach — always use loadFixture or fixture functions"
+    severity: error
+
+  - id: solidity-testing/node-assert
+    type: pattern
+    target: "contracts/test/**/*.ts"
+    expect: "node:assert"
+    description: "Tests must use node:assert/strict, not chai"
+    severity: error
+
+  - id: solidity-testing/custom-error-assertion
+    type: pattern
+    target: "contracts/test/**/*.ts"
+    expect: "rejects"
+    description: "Custom error assertions must use assert.rejects with error name check"
+    severity: error
+
+  - id: solidity-testing/no-magic-indices
+    type: anti-pattern
+    target: "contracts/test/**/*.ts"
+    expect: "duel\\[6\\]|duel\\[7\\]"
+    description: "Magic indices into structs are forbidden — use named constants from helpers/constants.ts"
+    severity: warn
+
+  - id: solidity-testing/fixture-composition
+    type: pattern
+    target: "contracts/test/**/fixtures.ts"
+    expect: "async function"
+    description: "Fixtures must be named async functions, not arrow functions passed to loadFixture"
+    severity: warn
+
+  - id: solidity-testing/mock-vrf
+    type: pattern
+    target: "contracts/test/**/mock*.sol"
+    expect: "MockVRFCoordinator"
+    description: "Tests must use MockVRFCoordinator for deterministic VRF fulfillment"
+    severity: error
+
+  - id: solidity-testing/reentrancy-attacker
+    type: pattern
+    target: "contracts/test/**/ReentrancyAttacker.sol"
+    expect: "ReentrancyGuardReentrantCall"
+    description: "Reentrancy tests must use ReentrancyAttacker contract verifying ReentrancyGuardReentrantCall"
+    severity: error
+
+  - id: solidity-testing/gas-budgets
+    type: config
+    target: "contracts/**/hardhat.config.*"
+    expect: "gas-stats|snapshot"
+    description: "CI must include gas-stats or snapshot-check for budget regression detection"
+    severity: warn
+
+  - id: solidity-testing/coverage-target
+    type: config
+    target: "contracts/**/hardhat.config.*"
+    expect: "coverage"
+    description: "Vault tests must achieve >95% coverage, resolver >90%"
+    severity: warn
+
+  - id: solidity-testing/invariant-helper
+    type: pattern
+    target: "contracts/test/**/assertions.ts"
+    expect: "checkInvariant|check.*invariant"
+    description: "Accounting invariant check function must exist in helpers/assertions.ts"
+    severity: error
+
+  - id: solidity-testing/fast-check-version
+    type: version
+    target: "contracts/package.json"
+    expect: "fast-check@^4"
+    description: "Property-based tests use fast-check ^4.8.0"
+    severity: warn
+
+  - id: solidity-testing/hardhat-network-helpers
+    type: pattern
+    target: "contracts/test/**/*.ts"
+    expect: "networkHelpers"
+    description: "HH3 tests must use networkHelpers from network.connect(), not direct imports"
+    severity: error

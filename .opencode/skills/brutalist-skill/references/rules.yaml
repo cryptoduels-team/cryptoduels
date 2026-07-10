@@ -1,0 +1,92 @@
+# Regles verificables — Skill: industrial-brutalist-ui
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- CONFIG rules ---
+  - id: industrial-brustalist-ui/no-border-radius
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "--radius.*0"
+    description: All corners must be exactly 90 degrees — border-radius must be overridden to 0px
+    severity: error
+
+  - id: industrial-brutalist-ui/substrate-consistency
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "Swiss"
+    description: Must choose ONE substrate (Swiss light OR tactical dark) per project — never mix
+    severity: error
+
+  - id: industrial-brutalist-ui/tabular-nums
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "tabular-nums"
+    description: Numeric data (balances, leaderboards, timestamps) must use tabular-nums
+    severity: error
+
+  - id: industrial-brutalist-ui/mono-ligatures-disabled
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "font-variant-ligatures.*none"
+    description: Monospace ligatures must be disabled in data/telemetry containers
+    severity: warn
+
+  # --- ANTI-PATTERN rules ---
+  - id: industrial-brutalist-ui/no-gradients
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "gradient"
+    description: Gradients strictly prohibited — simulate physical media, not digital emissive
+    severity: error
+
+  - id: industrial-brutalist-ui/no-drop-shadows
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "box-shadow"
+    description: Soft drop shadows prohibited — use solid borders for compartmentalization
+    severity: error
+
+  - id: industrial-brutalist-ui-no-translucency
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "backdrop-filter"
+    description: Modern translucency/glassmorphism prohibited in brutalist interfaces
+    severity: error
+
+  # --- PATTERN rules ---
+  - id: industrial-brutalist-ui/css-grid-layout
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "grid"
+    description: Layout must use strict CSS Grid — elements anchored to grid tracks
+    severity: warn
+
+  - id: industrial-brutalist-ui/ascii-decoration
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "bracket"
+    description: ASCII brackets (e.g., [ LABEL ]) for framing data points recommended
+    severity: info
+
+  - id: industrial-brutalist-ui/semantic-telemetry-tags
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "<data>"
+    description: DOM must use semantic tags (<data>, <samp>, <kbd>, <output>) for telemetry
+    severity: warn
+
+  # --- VERSION rules ---
+  - id: industrial-brutalist-ui/react-version
+    type: version
+    target: "package.json"
+    expect: "react@^19"
+    description: React 19.2+ required (Compiler confirms compatibility)
+    severity: error
+
+  - id: industrial-brutist-ui/tailwind-v4-theme
+    type: version
+    target: "package.json"
+    expect: "tailwindcss@^4"
+    description: Tailwind v4 @theme inline pattern required for runtime theme switching
+    severity: error

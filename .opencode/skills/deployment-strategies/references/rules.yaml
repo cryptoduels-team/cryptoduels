@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: deployment-strategies
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: deployment-strategies/convention-never-pause-withdraw
+    type: convention
+    target: "contracts/**/*.sol"
+    expect: "withdraw"
+    description: "withdraw() and cancelDuel() must NEVER be pausable — NEVER-PAUSE invariant"
+    severity: error
+
+  - id: deployment-strategies/config-skew-protection
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "skew"
+    description: "Vercel Skew Protection must be active with Rolling Releases"
+    severity: warn
+
+  - id: deployment-strategies/config-drain-seconds
+    type: config
+    target: "**/railway.toml"
+    expect: "drainingSeconds"
+    description: "Railway worker must have drainingSeconds configured"
+    severity: warn
+
+  - id: deployment-strategies/anti-upgrade-without-saigon
+    type: anti-pattern
+    target: "deploy/**/*.ts"
+    expect: "upgradeToAndCall"
+    description: "NEVER upgrade UUPS on mainnet without Saigon first"
+    severity: error
+
+  - id: deployment-strategies/config-feature-flags
+    type: config
+    target: "**/package.json"
+    expect: "@vercel/flags"
+    description: "Project should use @vercel/flags or GrowthBook for feature flags"
+    severity: info
+
+  - id: deployment-strategies/config-timelock
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "timelock"
+    description: "UUPS mainnet upgrades must have timelock >= 24h"
+    severity: error
+
+  - id: deployment-strategies/anti-rollup-without-review
+    type: anti-pattern
+    target: "**/package.json"
+    expect: "rollup"
+    description: "Rollup bundles must be reviewed — avoid bundling dependencies that leak secrets"
+    severity: info
+
+  - id: deployment-strategies/config-proxiable
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "proxiableUUID"
+    description: "UUPS contract must implement proxiableUUID for upgradeability"
+    severity: error
+
+  - id: deployment-strategies/convention-rollback-plan
+    type: pattern
+    target: "apps/**/*.ts"
+    expect: "rollback"
+    description: "Fund-moving operations must have rollback plan documented"
+    severity: warn
+
+  - id: deployment-strategies/anti-tvl-cap-zero
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "setTier"
+    description: "NEVER deploy with TVL cap = 0 without progressive scaling plan"
+    severity: error

@@ -1,0 +1,106 @@
+# Reglas verificables — Skill: landing-page-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- VERSION rules ---
+  - id: landing-page-patterns/nextjs-version
+    type: version
+    target: "package.json"
+    expect: "next@^16"
+    description: Next.js 16 App Router required
+    severity: error
+
+  - id: landing-page-patterns/gsap-version
+    type: version
+    target: "package.json"
+    expect: "gsap@^3.15"
+    description: GSAP 3.15+ for landing scrolltelling (NOT Framer Motion)
+    severity: error
+
+  # --- ANTI-PATTERN rules ---
+  - id: landing-page-patterns/no-multiple-hero-ctas
+    type: anti-pattern
+    target: "apps/web/app/(marketing)/**/*.tsx"
+    expect: "Conectar Wallet"
+    description: "Connect Wallet" must NOT be the primary CTA in hero — use low-friction CTA
+    severity: error
+
+  - id: landing-page-patterns/no-gambling-vocabulary
+    type: anti-pattern
+    target: "apps/web/app/(marketing)/**/*.{tsx,ts}"
+    expect: "bet"
+    description: Gambling vocabulary banned — use duel/challenge/entry fee/prize pool
+    severity: error
+
+  - id: landing-page-patterns/no-generative-filler-words
+    type: anti-pattern
+    target: "apps/web/app/(marketing)/**/*.{tsx,ts}"
+    expect: "delve"
+    description: Filler words (delve, leverage, synergize) kill conversion — ban them
+    severity: warn
+
+  - id: landing-page-patterns/no-center-hero-variance
+    type: anti-pattern
+    target: "apps/web/app/(marketing)/**/*.{tsx,ts}"
+    expect: "justify-center"
+    description: Centered Hero/H1 banned when DESIGN_VARIANCE > 4 — use split screen or left-aligned
+    severity: warn
+
+  - id: landing-page-patterns/no-logo-wall
+    type: anti-pattern
+    target: "apps/web/app/(marketing)/**/*.{tsx,ts}"
+    expect: "logo"
+    description: Logo walls are replaced by live activity feed — logos are easy to fake in Web3
+    severity: warn
+
+  # --- PATTERN rules ---
+  - id: landing-page-patterns/hero-has-trust-cue
+    type: pattern
+    target: "apps/web/app/(marketing)/components/hero-section.tsx"
+    expect: "roninchain.com"
+    description: Hero must include verifiable trust cue linking to on-chain explorer
+    severity: warn
+
+  - id: landing-page-patterns/live-activity-feed
+    type: pattern
+    target: "apps/web/app/(marketing)/components/live-activity.tsx"
+    expect: "DuelResolved"
+    description: Live activity feed should subscribe to DuelResolved events for real-time social proof
+    severity: warn
+
+  - id: landing-page-patterns/bento-grid
+    type: pattern
+    target: "apps/web/app/(marketing)/**/*.{tsx,ts}"
+    expect: "grid"
+    description: Feature sections should use asymmetric bento grid layout, not uniform cards
+    severity: info
+
+  - id: landing-page-patterns/outcome-driven-headlines
+    type: pattern
+    target: "apps/web/app/(marketing)/**/*.{tsx,ts}"
+    expect: "h1"
+    description: Headlines should promise outcome (<10 words), not explain mechanism
+    severity: warn
+
+  # --- CONFIG rules ---
+  - id: landing-page-patterns/cta-secondary-in-nav
+    type: config
+    target: "apps/web/app/(marketing)/components/nav.{tsx,ts}"
+    expect: "nav"
+    description: Secondary CTA (connect wallet) goes in nav, not competing in hero
+    severity: info
+
+  - id: landing-page-patterns/final-cta-after-trust
+    type: config
+    target: "apps/web/app/(marketing)/**/page.tsx"
+    expect: "Conectar"
+    description: "Conectar Wallet" CTA should appear after trust accumulation (section 8+), not in hero
+    severity: warn
+
+  - id: landing-page-patterns/gsap-not-framer-marketing
+    type: config
+    target: "apps/web/app/(marketing)/**/*.{tsx,ts}"
+    expect: "motion/react"
+    description: Framer Motion must NOT be used in marketing pages — GSAP ScrollTrigger only
+    severity: error

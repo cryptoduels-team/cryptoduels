@@ -1,0 +1,119 @@
+# Reglas verificables — Skill: websocket-client-react
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- Version rules ---
+  - id: websocket-client-react/react-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "react@^19.2"
+    description: "React ^19.2 — useEffectEvent estable, useSyncExternalStore canónico"
+    severity: error
+
+  - id: websocket-client-react/viem-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "viem@^2.49.0"
+    description: "viem ^2.49.0 — shared types y BigInt handling"
+    severity: error
+
+  # --- Anti-patterns ---
+  - id: websocket-client-react/no-ws-in-render
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "new WebSocket"
+    description: "No crear WebSocket en render — siempre dentro de useEffect con cleanup"
+    severity: error
+
+  - id: websocket-client-react/no-memo-callback-ws
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "useCallback.*onMessage.*ws|useMemo.*ws.*handler"
+    description: "No usar useCallback/useMemo para handlers WS — React Compiler optimiza"
+    severity: warn
+
+  - id: websocket-client-react/no-react-use-websocket-lib
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "react-use-websocket"
+    description: "No usar react-use-websocket en produccion — no soporta re-auth 4001, message versioning, heartbeat custom"
+    severity: error
+
+  - id: websocket-client-react/no-inf-loop
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "auth_error.*reconnect|reconnect.*auth_error"
+    description: "auth_error debe cerrar WS con 4002 + setState disconnected — no infinite loop"
+    severity: error
+
+  - id: websocket-client-react/no-tanstack-invalidate-each-msg
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "invalidateQueries.*queuePosition|invalidateQueries.*connectionState"
+    description: "No invalidar TanStack Query en cada mensaje — solo en mensajes que cambian estado server-side"
+    severity: warn
+
+  # --- Pattern rules ---
+  - id: websocket-client-react/use-effect-event
+    type: pattern
+    target: "apps/web/**/useWebSocket*"
+    expect: "useEffectEvent"
+    description: "Usar useEffectEvent para onMessage handler — no en dep array"
+    severity: error
+
+  - id: websocket-client-react/abort-signal-bridge
+    type: pattern
+    target: "apps/web/**/useWebSocket*"
+    expect: "AbortController|abortRef|signal.*abort"
+    description: "Bridge AbortSignal a WebSocket via signal.addEventListener('abort', () => ws.close())"
+    severity: error
+
+  - id: websocket-client-react/connection-state-machine
+    type: pattern
+    target: "apps/web/**/useWebSocket*"
+    expect: "connecting.*authenticating.*connected.*reconnecting.*disconnected"
+    description: "Implementar state machine: connecting -> authenticating -> connected | reconnecting | disconnected"
+    severity: error
+
+  - id: websocket-client-react/websocket-provider
+    type: pattern
+    target: "apps/web/**/WebSocketProvider*"
+    expect: "WebSocketProvider"
+    description: "WebSocketProvider como context singleton en layout.tsx"
+    severity: error
+
+  - id: websocket-client-react/dispatcher-reducer
+    type: pattern
+    target: "apps/web/**/WebSocketProvider*"
+    expect: "useReducer.*gameReducer|gameReducer"
+    description: "WebSocketProvider usa useReducer para estado efimero — no TanStack Query"
+    severity: warn
+
+  - id: websocket-client-react/last-seq-tracking
+    type: pattern
+    target: "apps/web/**/useWebSocket*"
+    expect: "lastSeq"
+    description: "Track lastSeqRef y enviar en auth message para server replay"
+    severity: warn
+
+  - id: websocket-client-react/visibility-handler
+    type: pattern
+    target: "apps/web/**/useWebSocket*"
+    expect: "visibilitychange|visibility.*delay|Page.*Visibility"
+    description: "Integrar Page Visibility API — pausar WS cuando tab hidden"
+    severity: warn
+
+  - id: websocket-client-react/circuit-breaker
+    type: pattern
+    target: "apps/web/**/useWebSocket*"
+    expect: "circuit.*breaker|maxAttempts|circuitOpenMs"
+    description: "Circuit breaker: stop after maxAttempts, cooldown circuitOpenMs"
+    severity: warn
+
+  - id: websocket-client-react/ussync-external-store
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "useSyncExternalStore"
+    description: "Para per-selector subscriptions en Concurrent Mode, usar useSyncExternalStore"
+    severity: info

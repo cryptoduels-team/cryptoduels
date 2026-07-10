@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: e2e-testing-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: e2e-testing-patterns/version
+    type: version
+    target: package.json
+    expect: "@playwright/test@^1.58.1"
+    description: "CryptoDuels usa @playwright/test ^1.58.1 (verificado 2026-05-15). Ultima estable v1.60.0."
+    severity: error
+
+  - id: e2e-testing-patterns/anti-pattern/wait-for-timeout
+    type: anti-pattern
+    target: "**/*.spec.ts"
+    expect: "waitForTimeout"
+    description: "NUNCA usar waitForTimeout() en tests E2E — causa flakiness. Usar expect() con timeout o waitForResponse."
+    severity: error
+
+  - id: e2e-testing-patterns/pattern/semantic-locators
+    type: pattern
+    target: "**/*.spec.ts"
+    expect: "getByRole"
+    description: "Los tests E2E deben usar getByRole como locator primario (prioridad 1 en la jerarquia)."
+    severity: warn
+
+  - id: e2e-testing-patterns/anti-pattern/css-selectors
+    type: anti-pattern
+    target: "**/*.spec.ts"
+    expect: "page.locator('.btn"
+    description: "No usar selectores CSS brittle en tests E2E. Priorizar getByRole > getByLabel > getByText > getByTestId."
+    severity: warn
+
+  - id: e2e-testing-patterns/config/playwright-config
+    type: config
+    target: "**/playwright.config.*"
+    expect: "testMatch: '**/*.spec.ts'"
+    description: "E2E tests usan extension .spec.ts y se almacenan en tests/e2e/."
+    severity: config
+
+  - id: e2e-testing-patterns/config/retries-ci
+    type: config
+    target: "**/playwright.config.*"
+    expect: "retries: process.env.CI ? 2"
+    description: "CI debe tener retries: 2 para tolerar flakiness transitoria."
+    severity: warn
+
+  - id: e2e-testing-patterns/config/trace-on-first-retry
+    type: config
+    target: "**/playwright.config.*"
+    expect: "trace: 'on-first-retry'"
+    description: "trace on-first-retry: tests que pasan no generan artefactos (barato), los que fallan y reintentan capturan trace completo."
+    severity: warn
+
+  - id: e2e-testing-patterns/pattern/page-object-model
+    type: pattern
+    target: "**/pages/*.ts"
+    expect: "class.*Page"
+    description: "Page Object Model: cada pagina como clase con locators encapsulados y acciones de alto nivel."
+    severity: warn
+
+  - id: e2e-testing-patterns/anti-pattern/single-browser-context
+    type: anti-pattern
+    target: "**/*.spec.ts"
+    expect: "browser.newContext"
+    description: "Cada jugador en tests P2P debe tener su propio browser.newContext(), no compartir un solo contexto."
+    severity: error
+
+  - id: e2e-testing-patterns/config/service-workers-block
+    type: config
+    target: "**/playwright.config.*"
+    expect: "serviceWorkers: 'block'"
+    description: "Service workers deben bloquearse en tests para evitar interferencia con page.route()."
+    severity: warn
+
+  - id: e2e-testing-patterns/anti-pattern/wallet-real-funds-ci
+    type: anti-pattern
+    target: "**/fixtures/*.ts"
+    expect: "real.*wallet|real.*fund"
+    description: "NEVER usar wallets con fondos reales en CI — generar ephemeras desde seed conocido."
+    severity: error
+
+  - id: e2e-testing-patterns/pattern/route-continue-fallback
+    type: pattern
+    target: "**/*.spec.ts"
+    expect: "route.continue"
+    description: "page.route() SIEMPRE debe tener fallback route.continue() para requests unmatched."
+    severity: error

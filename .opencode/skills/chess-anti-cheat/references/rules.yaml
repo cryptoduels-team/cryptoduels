@@ -1,0 +1,91 @@
+# Regles verificables — Skill: chess-anti-cheat
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- ANTI-PATTERN rules ---
+  - id: chess-anti-cheat/no-autoban
+    type: anti-pattern
+    target: "apps/worker/src/**/*.{ts,js}"
+    expect: "auto-ban"
+    description: Never auto-ban from a single match — requires multi-game correlation + human review
+    severity: error
+
+  - id: chess-anti-cheat/no-confiscate-funds
+    type: anti-pattern
+    target: "contracts/contracts/*.sol"
+    expect: "confiscat"
+    description: Funds must NEVER be confiscated based on anti-cheat flags — withdraw() always available
+    severity: error
+
+  - id: chess-anti-cheat/no-clientside-timestamps
+    type: anti-pattern
+    target: "apps/worker/src/**/*.{ts,js}"
+    expect: "client.*timestamp"
+    description: Never trust client-side timestamps for clock — server is authoritative
+    severity: error
+
+  - id: chess-anti-cheat/no-coop-coep-headers
+    type: anti-pattern
+    target: "apps/web/app/**/*.{tsx,ts}"
+    expect: "Cross-Origin-Opener-Policy"
+    description: Never emit COOP + COEP on game routes — enables SharedArrayBuffer → multi-thread WASM cheating
+    severity: error
+
+  - id: chess-anti-cheat/no-chess.ts
+    type: anti-pattern
+    target: "apps/worker/package.json"
+    expect: "@lubert/chess.ts"
+    description: chess.ts (@lubert) is abandoned — must use chess.js 1.4.0
+    severity: error
+
+  # --- PATTERN rules ---
+  - id: chess-anti-cheat/server-authoritative
+    type: pattern
+    target: "apps/worker/src/**/*.{ts,js}"
+    expect: "server"
+    description: Chess must be server-authoritative — client only sends inputs
+    severity: error
+
+  - id: chess-anti-cheat/move-timing-cv
+    type: pattern
+    target: "apps/worker/src/anticheat/**/*.{ts,js}"
+    expect: "timingCV"
+    description: Move timing CV check required — CV <0.15 with >15 moves is suspicious
+    severity: warn
+
+  - id: chess-anti-cheat/multi-game-score-redis
+    type: pattern
+    target: "apps/worker/src/**/*.{ts,js}"
+    expect: "anticheat:score"
+    description: Multi-game suspicion score tracked in Redis per wallet address
+    severity: warn
+
+  - id: chess-anti-cheat/replay-hash
+    type: pattern
+    target: "apps/worker/src/chess/**/*.{ts,js}"
+    expect: "hash"
+    description: Replay PGN hash stored on-chain post-game for auditability
+    severity: warn
+
+  # --- CONFIG rules ---
+  - id: chess-anti-cheat/chess-js-version
+    type: config
+    target: "apps/worker/package.json"
+    expect: "chess.js"
+    description: Must use chess.js 1.4.0 — the active maintained library
+    severity: error
+
+  - id: chess-anti-cheat/coefficient-variation-threshold
+    type: config
+    target: "apps/worker/src/anticheat/**/*.{ts,js}"
+    expect: "0.15"
+    description: Timing CV threshold <0.15 with >15 moves triggers suspicion
+    severity: warn
+
+  - id: chess-anti-cheat/detection-never-client-only
+    type: config
+    target: "apps/worker/src/anticheat/**/*.{ts,js}"
+    expect: "server"
+    description: Real detection MUST be server-side and post-game — client-side is only friction
+    severity: error

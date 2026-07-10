@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: deploy-to-vercel
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: deploy-to-vercel/config-root-directory
+    type: config
+    target: "apps/web/package.json"
+    expect: "buildCommand"
+    description: "Vercel must target apps/web with correct build command using turbo"
+    severity: error
+
+  - id: deploy-to-vercel/anti-edge-runtime
+    type: anti-pattern
+    target: "apps/web/app/api/**/*.ts"
+    expect: "export const runtime = 'edge'"
+    description: "Route handlers must NOT use edge runtime — use Node.js (default)"
+    severity: error
+
+  - id: deploy-to-vercel/config-next-image-qualities
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "qualities"
+    description: "next.config.ts must define images.qualities array (Next.js 16 requirement)"
+    severity: error
+
+  - id: deploy-to-vercel/anti-priority-prop
+    type: anti-pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "priority"
+    description: "NEVER use priority prop on <Image> — use preload instead (Next.js 16)"
+    severity: error
+
+  - id: deploy-to-vercel/config-node-version
+    type: config
+    target: "apps/web/package.json"
+    expect: "22"
+    description: "Node.js version must be 22 (v20 causes vague build errors)"
+    severity: error
+
+  - id: deploy-to-vercel/config-turbo-build
+    type: config
+    target: "turbo.json"
+    expect: '"NEXT_PUBLIC_WS_URL"'
+    description: "turbo.json build task must declare NEXT_PUBLIC_* env vars for cache invalidation"
+    severity: error
+
+  - id: deploy-to-vercel/anti-cache-components-nonce
+    type: anti-pattern
+    target: "apps/web/next.config.ts"
+    expect: "cacheComponents"
+    description: "NEVER enable cacheComponents with nonce-based CSP (incompatible)"
+    severity: error
+
+  - id: deploy-to-vercel/config-speed-insights
+    type: config
+    target: "apps/web/src/app/layout.tsx"
+    expect: "SpeedInsights"
+    description: "Root layout must include SpeedInsights component"
+    severity: warn
+
+  - id: deploy-to-vercel/config-analytics
+    type: config
+    target: "apps/web/src/app/layout.tsx"
+    expect: "Analytics"
+    description: "Root layout must include Analytics component"
+    severity: warn
+
+  - id: deploy-to-vercel/next-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "next@16.2"
+    description: "Next.js must be >= 16.2.6 (CVE-2026-23870 fix)"
+    severity: error
