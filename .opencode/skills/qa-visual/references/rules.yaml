@@ -1,0 +1,81 @@
+# Reglas verificables — Skill: qa-visual
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: qa-visual/config/toHaveScreenshot
+    type: config
+    target: "**/playwright.config.*"
+    expect: "toHaveScreenshot"
+    description: "Visual regression usa Playwright toHaveScreenshot con maxDiffPixelRatio: 0.01."
+    severity: warn
+
+  - id: qa-visual/config/animations-disabled
+    type: config
+    target: "**/*.spec.ts"
+    expect: "animations: 'disabled'"
+    description: "Siempre deshabilitar animaciones antes de capturar screenshots para estabilidad."
+    severity: warn
+
+  - id: qa-visual/anti-pattern/full-page-screenshot
+    type: anti-pattern
+    target: "**/*.spec.ts"
+    expect: "toHaveScreenshot.*fullPage"
+    description: "No usar full-page screenshots — son lentos, ruidosos, y dificiles de triage. Scopear al componente."
+    severity: warn
+
+  - id: qa-visual/config/reduced-motion
+    type: config
+    target: "**/*.spec.ts"
+    expect: "reducedMotion: 'reduce'"
+    description: "Usar page.emulateMedia({ reducedMotion: 'reduce' }) para senalar a JS animation libraries."
+    severity: warn
+
+  - id: qa-visual/config/baselines-in-ci
+    type: convention
+    target: ".github/workflows/*.yml"
+    expect: "update-snapshots"
+    description: "Baselines deben generarse en CI (Docker), nunca localmente. Nunca commitear baselines generadas en Windows."
+    severity: warn
+
+  - id: qa-visual/anti-pattern/h-screen
+    type: anti-pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "h-screen"
+    description: "NO usar h-screen — usar min-h-[100dvh] (iOS Safari viewport bug)."
+    severity: error
+
+  - id: qa-visual/config/capture-beyond-viewport
+    type: config
+    target: "**/references/*.md"
+    expect: "captureBeyondViewport"
+    description: "Chrome CDP Page.captureScreenshot: captureBeyondViewport NO debe hardcodearse a true."
+    severity: warn
+
+  - id: qa-visual/config/screenshot-annotate
+    type: pattern
+    target: "**/SKILL.md"
+    expect: "screenshot.*--annotate"
+    description: "Track A (manual) usa agent-browser screenshot --annotate para cached refs en interacciones."
+    severity: info
+
+  - id: qa-visual/config/axe-core
+    type: config
+    target: "**/playwright.config.*"
+    expect: "@axe-core/playwright"
+    description: "Accesibilidad automatizada usa @axe-core/playwright — page.accessibility fue eliminado en v1.57."
+    severity: warn
+
+  - id: qa-visual/config/zero-hex-literals
+    type: anti-pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "bg-\\[#|bg-\\["
+    description: "Cero hex literals en className — todo via design system tokens."
+    severity: error
+
+  - id: qa-visual/config/no-casino-terminology
+    type: anti-pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "bet|gamble|wager"
+    description: "NEVER usar terminologia de casino: bet/gamble/wager. Usar duel/challenge/entry fee/prize pool."
+    severity: error

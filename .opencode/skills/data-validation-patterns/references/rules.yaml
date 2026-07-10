@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: data-validation-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: data-validation-patterns/safeParse-boundary
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "safeParse"
+    description: "All inbound WS/HTTP data must use safeParse, never parse"
+    severity: error
+
+  - id: data-validation-patterns/discriminated-union-ws
+    type: pattern
+    target: "packages/shared/src/schemas/**/*.ts"
+    expect: "discriminatedUnion"
+    description: "WS message schemas must use discriminatedUnion on type field"
+    severity: warn
+
+  - id: data-validation-patterns/address-schema
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "AddressSchema|0x\\[0-9a-fA-F\\]\\{40\\}"
+    description: "All address validation must use a shared AddressSchema regex"
+    severity: warn
+
+  - id: data-validation-patterns/bigint-transform-not-coerce
+    type: anti-pattern
+    target: "packages/shared/**/*.ts"
+    expect: "z\\.coerce\\.bigint\\(\\)"
+    description: "USDC amounts must use .string().regex().transform(BigInt), not z.coerce.bigint()"
+    severity: error
+
+  - id: data-validation-patterns/brand-types
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "\\.brand<\""
+    description: "Domain primitives (DuelId, TxHash, PlayerAddress) must use branded types"
+    severity: warn
+
+  - id: data-validation-patterns/env-validation
+    type: pattern
+    target: "packages/shared/src/env.ts"
+    expect: "parse\\(process\\.env\\)"
+    description: "Environment variables must be validated at boot with parse() — fail-fast"
+    severity: error
+
+  - id: data-validation-patterns/zod-v4-top-level-formats
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "z\\.string\\(\\)\\.(email|uuid|url|cuid2)"
+    description: "Zod v4 uses top-level formats (z.email(), z.uuid()) — method forms deprecated"
+    severity: warn
+
+  - id: data-validation-patterns/zod-v4-treeify-error
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "error\\.format\\(\\)|error\\.flatten\\(\\)"
+    description: "Zod v4 deprecated error.format() and error.flatten() — use z.treeifyError() or z.flattenError()"
+    severity: warn
+
+  - id: data-validation-patterns/looseObject-forward-compatible
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "looseObject"
+    description: "Schemas that must accept new server fields should use z.looseObject(), not z.object()"
+    severity: warn
+
+  - id: data-validation-patterns/no-barrel-schemas
+    type: anti-pattern
+    target: "packages/shared/**/*.ts"
+    expect: "from '@cryptoduels/shared'"
+    description: "Schemas must be imported from source file directly, never via barrel index.ts"
+    severity: error

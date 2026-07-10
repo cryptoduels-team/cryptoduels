@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: uups-proxy-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: uups-proxy-patterns/uups-only
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "TransparentUpgradeableProxy"
+    description: "TransparentProxy + OZ v5 is broken on Ronin — only UUPS allowed"
+    severity: error
+
+  - id: uups-proxy-patterns/disable-initializers
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "_disableInitializers"
+    description: "Constructor must call _disableInitializers() to prevent uninitialized implementation takeover"
+    severity: error
+
+  - id: uups-proxy-patterns/authorize-upgrade-access-control
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "_authorizeUpgrade"
+    description: "_authorizeUpgrade must restrict to onlyOwner or onlyRole(DEFAULT_ADMIN_ROLE)"
+    severity: error
+
+  - id: uups-proxy-patterns/initializer-modifier
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "initializer"
+    description: "initialize() function must use the initializer modifier"
+    severity: error
+
+  - id: uups-proxy-patterns/storage-gap
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "__gap"
+    description: "Base contracts must include __gap array to reserve storage slots for future upgrades"
+    severity: error
+
+  - id: uups-proxy-patterns/oz-v5-imports
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "contracts-upgradeable.*Initializable|contracts-upgradeable.*UUPSUpgradeable"
+    description: "OZ v5.5+ Initializable and UUPSUpgradeable must be imported from @openzeppelin/contracts (non-upgradeable), not -upgradeable"
+    severity: warn
+
+  - id: uups-proxy-patterns/no-upgradeTo
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "upgradeTo\\("
+    description: "OZ v5 removed upgradeTo — only upgradeToAndCall exists"
+    severity: error
+
+  - id: uups-proxy-patterns/proxy-deploy
+    type: pattern
+    target: "contracts/deploy/**/*.ts"
+    expect: 'proxyContract.*UUPS'
+    description: "Deploy scripts must use proxyContract: 'UUPS' with hardhat-deploy"
+    severity: error
+
+  - id: uups-proxy-patterns/oz-unsafe-annotation
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "oz-upgrades-unsafe-allow constructor"
+    description: "Constructor with _disableInitializers must have @custom:oz-upgrades-unsafe-allow constructor annotation"
+    severity: warn
+
+  - id: uups-proxy-patterns/reinitializer-pattern
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "reinitializer"
+    description: "V2+ migration logic must use reinitializer(N), not a second initialize()"
+    severity: warn
+
+  - id: uups-proxy-patterns/storage-layout-validation
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "storage-layout|storage:check|storage-layout-changes"
+    description: "CI must include storage layout validation step before upgrades"
+    severity: error
+
+  - id: uups-proxy-patterns/proxiable-uuid
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "proxiableUUID|eip1967.proxy.implementation"
+    description: "New implementation must retain proxiableUUID() returning keccak256('eip1967.proxy.implementation')"
+    severity: error

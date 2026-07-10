@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: playwright-best-practices
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: playwright-best-practices/version
+    type: version
+    target: package.json
+    expect: "@playwright/test@^1.59.1"
+    description: "CryptoDuels pin Playwright >= 1.59.1 (1.59.0 tiene regression Windows). NO pin con ^."
+    severity: error
+
+  - id: playwright-best-practices/anti-pattern/wait-for-timeout
+    type: anti-pattern
+    target: "**/*.spec.ts"
+    expect: "waitForTimeout"
+    description: "NUNCA usar waitForTimeout() — senal de test fragil. Usar web-first assertions."
+    severity: error
+
+  - id: playwright-best-practices/anti-pattern/css-selectors
+    type: anti-pattern
+    target: "**/*.spec.ts"
+    expect: "page.locator('.btn"
+    description: "No usar selectores CSS brittle. Priorizar getByRole (prioridad 1)."
+    severity: warn
+
+  - id: playwright-best-practices/config/fail-on-flaky-tests
+    type: config
+    target: "**/playwright.config.*"
+    expect: "failOnFlakyTests: !!process.env.CI"
+    description: "failOnFlakyTests activado en CI — bloquea merges de tests flaky."
+    severity: warn
+
+  - id: playwright-best-practices/config/trace-viewer
+    type: config
+    target: "**/playwright.config.*"
+    expect: "trace: process.env.CI ? 'on-first-retry'"
+    description: "Trace viewer obligatorio en CI con on-first-retry."
+    severity: warn
+
+  - id: playwright-best-practices/pattern/web3-fixture
+    type: pattern
+    target: "**/fixtures/web3.ts"
+    expect: "addInitScript"
+    description: "Wallet mocking via page.addInitScript inyecta window.ethereum ANTES de navegar."
+    severity: warn
+
+  - id: playwright-best-practices/config/auth-directory-gitignore
+    type: convention
+    target: "playwright/.auth/"
+    expect: ".gitignore"
+    description: "playwright/.auth/ debe estar en .gitignore — NUNCA commitear estado de auth."
+    severity: warn
+
+  - id: playwright-best-practices/anti-pattern/barrel-import-fixtures
+    type: anti-pattern
+    target: "**/*.spec.ts"
+    expect: "import.*test.*from.*../../fixtures"
+    description: "No usar barrel imports de fixtures — especificar la ruta completa."
+    severity: warn
+
+  - id: playwright-best-practices/config/agent-browser-default
+    type: convention
+    target: "**/SKILL.md"
+    expect: "agent-browser.*DEFAULT|DEFAULT.*agent-browser"
+    description: "agent-browser es DEFAULT para QA visual; Playwright SOLO para tests CI reproducibles."
+    severity: info
+
+  - id: playwright-best-practices/version/node-18
+    type: version
+    target: package.json
+    expect: "node@>=18"
+    description: "Playwright requiere Node 18+. Verificar version en engines o .nvmrc."
+    severity: warn

@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: gnosis-safe-multisig
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: gnosis-safe-multisig/safe-version-ronin
+    type: config
+    target: "packages/**/safe.ts|packages/**/safe-config.ts"
+    expect: "safeVersion.*1\\.3\\.0|safeVersion.*'1\\.3\\.0'"
+    description: "protocol-kit must explicitly set safeVersion: '1.3.0' for Ronin (v1.4.1+ not deployed)"
+    severity: error
+
+  - id: gnosis-safe-multisig/contract-networks
+    type: pattern
+    target: "packages/**/safe.ts|packages/**/safe-config.ts"
+    expect: "contractNetworks|RONIN_CONTRACT_NETWORKS|safeSingletonAddress"
+    description: "protocol-kit must pass contractNetworks for Ronin — not auto-detected"
+    severity: error
+
+  - id: gnosis-safe-multisig/authorize-upgrade-safe
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "_authorizeUpgrade.*onlyOwner|onlyRole.*DEFAULT_ADMIN"
+    description: "Vault _authorizeUpgrade must restrict to owner (which is the Safe multisig)"
+    severity: error
+
+  - id: gnosis-safe-multisig/initialize-with-safe
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "initialize.*safeAddress|__Ownable_init.*safeAddress|__Ownable_init\\(owner\\)"
+    description: "Vault initialize should pass Safe address directly — avoid post-deploy transferOwnership"
+    severity: warn
+
+  - id: gnosis-safe-multisig/threshold-minimum
+    type: config
+    target: "packages/**/safe.ts|packages/**/safe-config.ts|docs/**/*.md"
+    expect: "threshold.*2.*3|2.*of.*3|2-of-3|2-of-5|3-of-5"
+    description: "Safe threshold must be at least 2-of-3 (MVP) or 3-of-5 (post-revenue)"
+    severity: error
+
+  - id: gnosis-safe-multisig/singleton-address
+    type: config
+    target: "packages/**/safe.ts|packages/**/safe-config.ts"
+    expect: "0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552"
+    description: "Ronin mainnet Safe singleton address must match canonical v1.3.0 deployment"
+    severity: error
+
+  - id: gnosis-safe-multisig/timelock-guard
+    type: config
+    target: "packages/**/safe.ts|packages/**/safe-config.ts|docs/**/*.md"
+    expect: "TimelockController|timelock|timelock"
+    description: "Mainnet must use TimelockController as Safe Guard for _authorizeUpgrade (24-48h delay)"
+    severity: warn
+
+  - id: gnosis-safe-multisig/hardware-wallet
+    type: config
+    target: "docs/**/*.md|.github/**/*.md"
+    expect: "Ledger|Trezor|hardware.*wallet|hardware wallet"
+    description: "Production Safe owners must use hardware wallets (Ledger/Trezor)"
+    severity: warn
+
+  - id: gnosis-safe-multisig/owner-operator-separation
+    type: config
+    target: "packages/**/safe.ts|packages/**/safe-config.ts|docs/**/*.md"
+    expect: "separate|distinct|NOT.*operator|operator.*separate"
+    description: "Safe owners must be strictly separate from operator hot key"
+    severity: error
+
+  - id: gnosis-safe-multisig/signing-verification
+    type: config
+    target: "docs/**/*.md|packages/**/safe.ts"
+    expect: "EIP-712|safe-tx-hashes|decode.*calldata|raw.*TX|verify.*calldata"
+    description: "Safe transactions must be verified (EIP-712 hash + raw calldata decode) before signing"
+    severity: warn
+
+  - id: gnosis-safe-multisig/no-active-duels-upgrade
+    type: config
+    target: "contracts/scripts/post-deploy/*.ts|contracts/scripts/**/*.ts"
+    expect: "activeDuelCount.*==.*0|activeDuelCount.*0|no.*active.*duel"
+    description: "Upgrade scripts must verify activeDuelCount == 0 before proceeding"
+    severity: error
+
+  - id: gnosis-safe-multisig/ui-domain
+    type: config
+    target: "docs/**/*.md|packages/**/safe.ts"
+    expect: "ronin.safe.onchainden.com|multisig.roninchain.com"
+    description: "Safe UI URL must reference current domain (ronin.safe.onchainden.com or multisig.roninchain.com)"
+    severity: warn

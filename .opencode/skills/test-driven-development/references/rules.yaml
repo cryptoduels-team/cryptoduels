@@ -1,0 +1,67 @@
+# Reglas verificables — Skill: test-driven-development
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: test-driven-development/version/fast-check
+    type: version
+    target: package.json
+    expect: "fast-check@^4.7.0"
+    description: "Property-based testing usa fast-check 4.7.0+. Breaking changes: dates incluyen invalid, noBias moved to fc.noBias()."
+    severity: warn
+
+  - id: test-driven-development/version/stryker
+    type: version
+    target: package.json
+    expect: "@stryker-mutator/core@^9.6.1"
+    description: "Mutation testing usa Stryker 9.6.1+. Mutation switching mejora 20-70% performance."
+    severity: warn
+
+  - id: test-driven-development/anti-pattern/code-before-test
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "production.*code.*before.*test"
+    description: "IRON LAW: NO production code sin un failing test primero. Si el test pasa al escribirlo, se esta testeando behavior existente."
+    severity: error
+
+  - id: test-driven-development/anti-pattern/vague-test-names
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "test\\(['\\\"]retry works|test\\(['\\\"]test1"
+    description: "Nombres de test vagos sin describir comportamiento. Usar 'should return error when invalid input'."
+    severity: warn
+
+  - id: test-driven-development/anti-pattern/as-any-mocks
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "as any"
+    description: "NUNCA usar 'as any' en mocks. Usar 'as unknown as T' o 'Partial<T>'."
+    severity: error
+
+  - id: test-driven-development/pattern/reverify-red
+    type: pattern
+    target: "**/*.test.ts"
+    expect: "verify.*red|watch.*fail"
+    description: "TDD requiere verificar que el test FALLA antes de implementar (RED phase). Nunca saltar."
+    severity: warn
+
+  - id: test-driven-development/version/vitest
+    type: version
+    target: package.json
+    expect: "vitest@^4.1.0"
+    description: "Worker usa Vitest 4.1+. Multi-project architecture, mock behavior changes, Browser Mode estable."
+    severity: warn
+
+  - id: test-driven-development/anti-pattern/llm-hallucinated-apis
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "chess\\.js|viem.*function.*no.*exist"
+    description: "LLMs hallucinan APIs. Tests son la unica especificacion que el LLM no puede negociar."
+    severity: warn
+
+  - id: test-driven-development/pattern/typed-mocks
+    type: pattern
+    target: "**/*.test.ts"
+    expect: "as unknown as|Partial<"
+    description: "Mocks deben ser tipados: 'as unknown as T' o 'Partial<T>'. NUNCA 'as any'."
+    severity: warn

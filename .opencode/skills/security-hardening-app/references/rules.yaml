@@ -1,0 +1,151 @@
+# Reglas verificables — Skill: security-hardening-app
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: security-hardening-app/config/csp-nonce-randombytes
+    type: config
+    target: "apps/web/src/proxy.ts"
+    expect: "crypto.randomBytes\\(16\\)"
+    description: "CSP nonce en proxy.ts usa crypto.randomBytes(16) (128 bits OWASP). NUNCA crypto.randomUUID() (122 bits)."
+    severity: error
+
+  - id: security-hardening-app/config/csp-strict-dynamic
+    type: config
+    target: "apps/web/src/security/*.ts"
+    expect: "strict-dynamic"
+    description: "CSP script-src debe usar 'nonce-{n}' 'strict-dynamic'. No 'unsafe-inline'."
+    severity: error
+
+  - id: security-hardening-app/anti-pattern/unsafe-eval-production
+    type: anti-pattern
+    target: "apps/web/src/security/*.ts"
+    expect: "'unsafe-eval'"
+    description: "'unsafe-eval' NUNCA en CSP de produccion. Solo en dev."
+    severity: error
+
+  - id: security-hardening-app/config/security-headers
+    type: config
+    target: "apps/web/src/proxy.ts"
+    expect: "Strict-Transport-Security|X-Content-Type-Options|X-Frame-Options|Permissions-Policy|Cross-Origin"
+    description: "Todos los security headers obligatorios en proxy.ts: HSTS, nosniff, DENY, Permissions-Policy, COOP, CORP."
+    severity: error
+
+  - id: security-hardening-app/config/x-xss-protection-zero
+    type: config
+    target: "apps/web/src/proxy.ts"
+    expect: "X-XSS-Protection.*0"
+    description: "X-XSS-Protection debe ser 0 (deprecated, crea nuevos vectores de ataque)."
+    severity: warn
+
+  - id: security-hardening-app/config/ws-origin-validator
+    type: config
+    target: "apps/worker/src/auth/origin-validator.ts"
+    expect: "OriginValidator"
+    description: "WS origin validation via OriginValidator class con allow-list desde env."
+    severity: error
+
+  - id: security-hardening-app/config/ws-maxpayload
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "maxPayload.*4.*1024"
+    description: "WS server maxPayload: 4 * 1024 (4 KB) para control JSON."
+    severity: error
+
+  - id: security-hardening-app/config/ws-permessage-deflate-false
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "perMessageDeflate.*false"
+    description: "perMessageDeflate debe ser false en production (CRIME attack CVE-2026-1526/1528)."
+    severity: error
+
+  - id: security-hardening-app/config/rate-limiter-token-bucket
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "TokenBucket|token.*bucket"
+    description: "Per-connection rate limiting usa token bucket en WeakMap, no Redis. Global 60 msg/60s."
+    severity: warn
+
+  - id: security-hardening-app/config/ws-ip-cap
+    type: config
+    target: "apps/worker/src/auth/origin-validator.ts"
+    expect: "connectionsByIp|3.*concurrent"
+    description: "Max 3 concurrent connections per IP tracked en connectionsByIp Map."
+    severity: warn
+
+  - id: security-hardening-app/config/zod-strip
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "\\.strip\\(\\)|not.*\\.passthrough"
+    description: "Zod schemas para input no confiable usan .strip(). NUNCA .passthrough()."
+    severity: error
+
+  - id: security-hardening-app/config/zod-4-prototype-pollution
+    type: config
+    target: package.json
+    expect: "zod@>=4.4"
+    description: "Zod >= 4.4.0 obligatorio: prototype pollution fix en catchall paths (__proto__ keys)."
+    severity: error
+
+  - id: security-hardening-app/config/env-validation
+    type: config
+    target: "apps/worker/src/config/env.ts"
+    expect: "process.exit\\(1\\)"
+    description: "Env vars validadas con Zod schema en startup. process.exit(1) en failure. NUNCA log values."
+    severity: error
+
+  - id: security-hardening-app/anti-pattern/dangerously-set-innerhtml
+    type: anti-pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "dangerouslySetInnerHTML"
+    description: "NUNCA usar dangerouslySetInnerHTML con data de usuario. React auto-escapa — no se necesita."
+    severity: error
+
+  - id: security-hardening-app/anti-pattern/helmet-worker
+    type: anti-pattern
+    target: "apps/worker/package.json"
+    expect: "helmet"
+    description: "Worker NO usa helmet — es una app Express. Worker usa raw http. Helmet es dead weight."
+    severity: warn
+
+  - id: security-hardening-app/anti-pattern/middleware-tsx
+    type: anti-pattern
+    target: "apps/web/src/middleware.ts"
+    expect: "middleware\\.ts"
+    description: "Next.js 16 usa proxy.ts, NO middleware.ts (deprecated post CVE-2025-29927)."
+    severity: error
+
+  - id: security-hardening-app/config/proxy-not-auth-boundary
+    type: config
+    target: "apps/web/src/proxy.ts"
+    expect: "auth.*boundary|Route.*Handler|Server.*Action"
+    description: "proxy.ts NO es auth boundary — auth debe vivir en Route Handlers / Server Actions / DAL."
+    severity: error
+
+  - id: security-hardening-app/config/trusted-types
+    type: config
+    target: "apps/web/src/security/*.ts"
+    expect: "trustedTypes.*createPolicy"
+    description: "Trusted Types Baseline 2026: createPolicy para DOM XSS prevention (innerHTML, document.write)."
+    severity: warn
+
+  - id: security-hardening-app/anti-pattern/chess-coep
+    type: anti-pattern
+    target: "apps/web/src/proxy.ts"
+    expect: "Cross-Origin-Embedder-Policy.*require-corp.*chess"
+    description: "NO COEP+COOP en /chess/* — desbloquea SharedArrayBuffer → Stockfish WASM threaded cheating."
+    severity: error
+
+  - id: security-hardening-app/config/wss-tls
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "wss://"
+    description: "WS en production SIEMPRE wss:// (TLS 1.2+). NUNCA ws:// sin encriptar."
+    severity: error
+
+  - id: security-hardening-app/config/nextjs-version
+    type: version
+    target: package.json
+    expect: "next@^16.2.9"
+    description: "Next.js >= 16.2.9 obligatorio — patchea CVE-2026-44578, -44575, -44579, -45109, -27979."
+    severity: error

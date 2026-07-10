@@ -1,0 +1,81 @@
+# Reglas verificables — Skill: nextjs16-skills
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: nextjs16-skills/version-next
+    type: version
+    target: "apps/web/package.json"
+    expect: "next@^16.2"
+    description: "CryptoDuels usa Next.js 16.2.x (mínimo 16.2.6 por 12 CVEs)"
+    severity: error
+
+  - id: nextjs16-skills/version-node
+    type: config
+    target: "apps/web/package.json"
+    expect: "20.9"
+    description: "Next.js 16 requiere Node.js 20.9+"
+    severity: error
+
+  - id: nextjs16-skills/anti-pattern/middleware-ts
+    type: anti-pattern
+    target: "apps/web/middleware.ts"
+    expect: "middleware"
+    description: "middleware.ts deprecado en Next.js 16 — usar proxy.ts"
+    severity: error
+
+  - id: nextjs16-skills/pattern/proxy-ts
+    type: pattern
+    target: "apps/web/proxy.ts"
+    expect: "export function proxy"
+    description: "proxy.ts debe exportar función 'proxy' (no 'middleware')"
+    severity: error
+
+  - id: nextjs16-skills/anti-pattern/unsafe-eval-prod
+    type: anti-pattern
+    target: "apps/web/proxy.ts"
+    expect: "unsafe-eval"
+    description: "'unsafe-eval' en CSP solo permitido en dev — no en production"
+    severity: error
+
+  - id: nextjs16-skills/config/csp-only-proxy
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "Content-Security-Policy"
+    description: "CSP no debe definirse en next.config.ts headers() cuando proxy.ts ya lo maneja"
+    severity: error
+
+  - id: nextjs16-skills/anti-pattern/dynamic-ssr-false-server
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "ssr: false"
+    description: "dynamic({ssr: false}) no funciona en Server Components — requiere wrapper 'use client'"
+    severity: error
+
+  - id: nextjs16-skills/pattern/async-request-apis
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "await props.params"
+    description: "Todas las APIs de request son async en v16 — params, searchParams, cookies, headers"
+    severity: error
+
+  - id: nextjs16-skills/config/headers-redirect
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "skipProxyUrlNormalize"
+    description: "skipMiddlewareUrlNormalize renombrado a skipProxyUrlNormalize en v16"
+    severity: warn
+
+  - id: nextjs16-skills/anti-pattern/headers-in-not-found
+    type: anti-pattern
+    target: "apps/web/src/**/not-found.tsx"
+    expect: "headers"
+    description: "No usar headers()/cookies() en not-found.tsx — root 404 debe ser prerenderable"
+    severity: error
+
+  - id: nextjs16-skills/version-minimum
+    type: version
+    target: "apps/web/package.json"
+    expect: "16.2.6"
+    description: "Versión mínima: 16.2.6 (12 CVEs parcheados). NO usar versiones anteriores de 16.x"
+    severity: error

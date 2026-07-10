@@ -1,0 +1,67 @@
+# Reglas verificables — Skill: next-cache-components
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: next-cache-components/config/cache-components-off
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "cacheComponents: true"
+    description: "cacheComponents debe estar DESHABILITADO en CryptoDuels (nonce CSP incompatible con PPR)"
+    severity: error
+
+  - id: next-cache-components/anti-pattern/headers-in-cache
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "use cache"
+    description: "No acceder headers()/cookies() dentro de 'use cache' — pasar como argumentos"
+    severity: error
+
+  - id: next-cache-components/anti-pattern/connection-anti-pattern
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "await connection"
+    description: "connection() opta toda la ruta a renderizado dinámico — usar <Suspense> + 'use cache' en su lugar"
+    severity: warn
+
+  - id: next-cache-components/pattern/cache-tag-limits
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "cacheTag"
+    description: "Máx 256 chars por tag, máx 128 tags por entrada cache"
+    severity: warn
+
+  - id: next-cache-components/pattern/cache-life-profiles
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "cacheLife"
+    description: "Usar cacheLife con perfiles ('seconds'|'minutes'|'hours'|'days'|'weeks'|'max') o inline config"
+    severity: info
+
+  - id: next-cache-components/anti-pattern/seconds-becomes-dynamic
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "cacheLife.*seconds"
+    description: "cacheLife('seconds') se excluye automáticamente del prerender — usar 'minutes' o superior para PPR"
+    severity: warn
+
+  - id: next-cache-components/pattern/update-tag-server-action-only
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "updateTag"
+    description: "updateTag() solo callable desde Server Actions — usar revalidateTag en Route Handlers"
+    severity: error
+
+  - id: next-cache-components/pattern/revalidate-tag-profile
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "revalidateTag"
+    description: "revalidateTag requiere segundo argumento (profile o {expire}) — forma single-arg deprecada"
+    severity: error
+
+  - id: next-cache-components/config/revalidate-tagger
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "revalidateTag"
+    description: "Buscar usos de revalidateTag con un solo argumento (deprecado en v16)"
+    severity: error

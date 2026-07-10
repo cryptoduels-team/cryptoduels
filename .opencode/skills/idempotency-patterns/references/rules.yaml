@@ -1,0 +1,67 @@
+# Reglas verificables — Skill: idempotency-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: idempotency-patterns/vrf-idempotency
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "duel.status != DuelStatus.ACTIVE.*return"
+    description: "VRF callback must check duel.status before resolving — prevents double-pay"
+    severity: error
+
+  - id: idempotency-patterns/on-chain-event-dedup
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "eventKey|txHash.*logIndex|SISMEMBER"
+    description: "Worker must deduplicate on-chain events using txHash:logIndex key in Redis"
+    severity: error
+
+  - id: idempotency-patterns/ws-dedup-correlationId
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "correlationId"
+    description: "WS handlers must deduplicate messages using playerId:correlationId key"
+    severity: error
+
+  - id: idempotency-patterns/redis-set-nx
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "NX"
+    description: "Idempotency claims must use SET NX (atomic) not SETNX + EXPIRE separated"
+    severity: error
+
+  - id: idempotency-patterns/no-deterministic-key-timestamp
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "Date\\.now\\(\\).*key|timestamp.*key"
+    description: "Idempotency keys must be deterministic — never include timestamps"
+    severity: error
+
+  - id: idempotency-patterns/idempotency-key-generation
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "generateIdempotencyKey"
+    description: "Idempotency keys must use SHA-256 hash of entityId:action:params"
+    severity: warn
+
+  - id: idempotency-patterns/no-error-caching
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "redis\\.set.*error|failed.*cache"
+    description: "Error results must never be cached — only successful operations"
+    severity: error
+
+  - id: idempotency-patterns/idempotency-ttl
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "TTL|EX|expire"
+    description: "All idempotency keys must have TTL — WS: 5min, on-chain: 7d, saga: 24h"
+    severity: warn
+
+  - id: idempotency-patterns/nonce-queue-idempotency
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "nonceManager|nonceQueue"
+    description: "Operator wallet must use nonce queue for transaction idempotency"
+    severity: warn

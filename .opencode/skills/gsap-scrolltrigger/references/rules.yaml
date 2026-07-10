@@ -1,0 +1,130 @@
+# Reglas verificables — Skill: gsap-scrolltrigger
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: gsap-scrolltrigger/version-gsap
+    type: version
+    target: "apps/web/package.json"
+    expect: "gsap@^3.15.0"
+    description: "GSAP 3.15.0 con ScrollTrigger incluido"
+    severity: error
+
+  - id: gsap-scrolltrigger/version-gsap-react
+    type: version
+    target: "apps/web/package.json"
+    expect: "@gsap/react@^2.1.2"
+    description: "@gsap/react 2.1.2 — require useGSAP para ScrollTrigger en React"
+    severity: error
+
+  - id: gsap-scrolltrigger/anti-pattern-scrolltrigger-outside-usegsap
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "ScrollTrigger"
+    description: "NO crear ScrollTrigger fuera de useGSAP o gsap.context() — leak on unmount"
+    severity: error
+
+  - id: gsap-scrolltrigger/anti-pattern-server-component
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "ScrollTrigger"
+    description: "ScrollTrigger NO en Server Components — requiere DOM (useGSAP con 'use client')"
+    severity: error
+
+  - id: gsap-scrolltrigger/anti-pattern-game-scrolltrigger
+    type: anti-pattern
+    target: "apps/web/src/domains/**/*.{ts,tsx}"
+    expect: "ScrollTrigger"
+    description: "ScrollTrigger NO en in-game/lobby animations — usar Framer Motion"
+    severity: error
+
+  - id: gsap-scrolltrigger/anti-pattern-matchmedia-deprecated
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "ScrollTrigger.matchMedia"
+    description: "ScrollTrigger.matchMedia deprecated desde 3.11 — usar gsap.matchMedia() solo"
+    severity: error
+
+  - id: gsap-scrolltrigger/anti-pattern-pinned-element
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "scrollTrigger"
+    description: "NO animar el elemento pinned mismo — animar hijos del wrapper"
+    severity: error
+
+  - id: gsap-scrolltrigger/anti-pattern-hardcode-pixels
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "scrollTrigger"
+    description: "NO hardcodear offsets sin invalidateOnRefresh — se rompe en resize"
+    severity: warn
+
+  - id: gsap-scrolltrigger/config-usegsap-recommended
+    type: config
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "useGSAP"
+    description: "useGSAP envuelve gsap.context() — ScrollTriggers se revierten automaticamente al unmount"
+    severity: error
+
+  - id: gsap-scrolltrigger/pattern-refresh-after-dynamic
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "refresh"
+    description: "Llamar ScrollTrigger.refresh() despues de cambios de DOM — debounce en resize"
+    severity: warn
+
+  - id: gsap-scrolltrigger/pattern-once-entrance
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "once"
+    description: "Use once: true en entrance animations — no replay en scroll-back"
+    severity: warn
+
+  - id: gsap-scrolltrigger/pattern-scrolltrigger-on-timeline
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "scrollTimeline"
+    description: "Colocar scrollTrigger en el timeline, NO en child tweens"
+    severity: warn
+
+  - id: gsap-scrolltrigger/pattern-matchmedia-reduced
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "matchMedia"
+    description: "Respetar prefers-reduced-motion con gsap.matchMedia() para ScrollTrigger"
+    severity: warn
+
+  - id: gsap-scrolltrigger/pattern-scrub-value
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "scrub"
+    description: "Preferir scrub: 0.3 sobre scrub: 0.1 — mismo efecto visual con menos CPU"
+    severity: info
+
+  - id: gsap-scrolltrigger/anti-pattern-scrub-toggle
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "toggleActions"
+    description: "NO combinar scrub + toggleActions — scrub gana, toggleActions se ignora"
+    severity: warn
+
+  - id: gsap-scrolltrigger/anti-pattern-all-get-kill
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "getAll"
+    description: "NO usar getAll().forEach(t => t.kill()) — mata triggers no relacionados. Usar scope"
+    severity: error
+
+  - id: gsap-scrolltrigger/anti-pattern-pin-reparent
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "pinReparent"
+    description: "NO usar pinReparent: true a menos que sea inevitable — costoso"
+    severity: warn
+
+  - id: gsap-scrolltrigger/config-markers-dev
+    type: config
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "markers"
+    description: "markers: true SOLO para debug dev — remover antes de produccion"
+    severity: warn

@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: railway-general-knowledge
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: railway-general-knowledge/config-builder
+    type: config
+    target: "**/railway.toml"
+    expect: '"RAILPACK"'
+    description: "Railway service must use RAILPACK builder (Nixpacks deprecated)"
+    severity: error
+
+  - id: railway-general-knowledge/config-healthcheck
+    type: config
+    target: "**/railway.toml"
+    expect: "healthcheckPath"
+    description: "Railway service must define healthcheckPath (e.g. /health)"
+    severity: warn
+
+  - id: railway-general-knowledge/config-draining
+    type: config
+    target: "**/railway.toml"
+    expect: "drainingSeconds"
+    description: "Worker service must have drainingSeconds configured (recommended: 30)"
+    severity: warn
+
+  - id: railway-general-knowledge/config-restart-always
+    type: config
+    target: "**/railway.toml"
+    expect: "ALWAYS"
+    description: "WS worker must use restartPolicyType: ALWAYS for persistence"
+    severity: error
+
+  - id: railway-general-knowledge/anti-root-directory
+    type: anti-pattern
+    target: "**/railway.toml"
+    expect: "rootDirectory"
+    description: "NEVER set rootDirectory in shared monorepo — Railway falls back to npm"
+    severity: error
+
+  - id: railway-general-knowledge/config-port-env
+    type: config
+    target: "apps/worker/src/index.ts"
+    expect: "process.env.PORT"
+    description: "Worker must use process.env.PORT (never hardcode port)"
+    severity: error
+
+  - id: railway-general-knowledge/anti-scale-to-zero
+    type: anti-pattern
+    target: "**/railway.toml"
+    expect: "sleepApplication"
+    description: "WS worker must NOT have sleepApplication = true"
+    severity: error
+
+  - id: railway-general-knowledge/config-watch-patterns
+    type: config
+    target: "**/railway.toml"
+    expect: "watchPatterns"
+    description: "Worker service should define watchPatterns to limit rebuild scope"
+    severity: warn
+
+  - id: railway-general-knowledge/health-endpoint
+    type: config
+    target: "apps/worker/src/health.ts"
+    expect: "status"
+    description: "Worker must expose GET /health returning {status: 'ok'}"
+    severity: warn
+
+  - id: railway-general-knowledge/anti-hardcode-port
+    type: anti-pattern
+    target: "apps/worker/src/index.ts"
+    expect: "3000"
+    description: "NEVER hardcode port like 3000 or 8080 — use process.env.PORT"
+    severity: error
+
+  - id: railway-general-knowledge/config-redis-family
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "family: 0"
+    description: "ioredis connection must use family: 0 for Railway private network"
+    severity: error
+
+  - id: railway-general-knowledge/config-bind-all
+    type: config
+    target: "apps/worker/src/index.ts"
+    expect: "::"
+    description: "Worker must bind to :: (all interfaces) for dual-stack private networking"
+    severity: warn
+
+  - id: railway-general-knowledge/schema-url
+    type: config
+    target: "**/railway.json"
+    expect: "railway.com/railway.schema.json"
+    description: "railway.json must include $schema pointing to Railway schema URL"
+    severity: info
+
+  - id: railway-general-knowledge/anti-permessage-deflate
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "perMessageDeflate"
+    description: "NEVER use perMessageDeflate: true (CRIME attack + CVE-2026-1526)"
+    severity: error

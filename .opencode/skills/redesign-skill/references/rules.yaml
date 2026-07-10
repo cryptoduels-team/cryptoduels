@@ -1,0 +1,84 @@
+# Reglas verificables — Skill: redesign-existing-projects
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- ANTI-PATTERN rules ---
+  - id: redesign-existing-projects/no-transition-all
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "transition.*all"
+    description: transition: all is performance hazard — must specify properties explicitly
+    severity: warn
+
+  - id: redesign-existing-projects/no-h-screen
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "h-screen"
+    description: h-screen must be replaced with min-h-[100dvh]
+    severity: error
+
+  - id: redesign-existing-projects/no-ring-1
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "ring-1"
+    description: ring-1 fails WCAG 1.4.11 — replace with ring-2
+    severity: error
+
+  - id: redesign-existing-projects/no-hardcoded-hex
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "#[0-9a-fA-F]{6}"
+    description: Hardcoded hex literals must be replaced with semantic tokens from globals.css
+    severity: error
+
+  - id: redesign-existing-projects/no-purple-gradient
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "紫色"
+    description: Purple/blue AI gradient aesthetic is the most common AI design fingerprint — replace
+    severity: warn
+
+  - id: redesign-existing-projects/no-inter-plus-jakarta
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts,css}"
+    expect: "inter"
+    description: Inter and Plus Jakarta Sans are AI Slop signals — use Geist, Outfit, Satoshi, Cabinet Grotesk
+    severity: warn
+
+  - id: redesign-existing-projects/no-3-equal-card-rows
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "grid-cols-3"
+    description: 3 equal card columns is generic AI layout — use 2-col zig-zag, asymmetric, or horizontal scroll
+    severity: warn
+
+  # --- PATTERN rules ---
+  - id: redesign-existing-projects/incremental-migration
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "feature flag"
+    description: Redesigns must use incremental migration (parallel routes or feature flags), not big-bang swap
+    severity: warn
+
+  - id: redesign-existing-projects/deprecated-markers
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "deprecated"
+    description: Old components must be marked @deprecated with migration guide and EOL date
+    severity: info
+
+  # --- CONFIG rules ---
+  - id: redesign-existing-projects/shadcn-customized
+    type: config
+    target: "apps/web/src/components/ui/**/*.{tsx,ts,css}"
+    expect: "@theme"
+    description: shadcn components must be customized — override radius, primary, ring in globals.css
+    severity: error
+
+  - id: redesign-existing-projects/motion-tokens-in-css
+    type: config
+    target: "apps/web/src/**/*.css"
+    expect: "-moz-document"
+    description: Motion tokens should live in globals.css, not inline component @keyframes
+    severity: info

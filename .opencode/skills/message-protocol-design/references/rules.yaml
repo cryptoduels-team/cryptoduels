@@ -1,0 +1,95 @@
+# Reglas verificables — Skill: message-protocol-design
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: message-protocol-design/envelope-fields
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "type"
+    description: Every WS message MUST use the standard envelope: { type, v, ts, cid?, data }
+    severity: error
+
+  - id: message-protocol-design/bigint-to-string
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "bigint"
+    description: All on-chain numeric values in WS messages MUST be serialized as strings — never raw BigInt or Number
+    severity: error
+
+  - id: message-protocol-design/correlation-id-requests
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "cid"
+    description: All client requests MUST include a UUID v4 correlationId (cid) — server echoes it in the response
+    severity: warn
+
+  - id: message-protocol-design/request-timeout
+    type: config
+    target: "apps/web/src/**/*.ts"
+    expect: "10"
+    description: Client MUST enforce a 10-second timeout per request — no response → reject promise
+    severity: warn
+
+  - id: message-protocol-design/max-payload-1kb
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "maxPayload"
+    description: WS server maxPayload MUST be 1024 (1KB) — oversized frames dropped at transport level with code 1009
+    severity: error
+
+  - id: message-protocol-design/zod-discriminated-union
+    type: pattern
+    target: "packages/shared/src/**/*.ts"
+    expect: "discriminatedUnion"
+    description: Inbound message validation MUST use Zod discriminatedUnion on the 'type' field for O(1) routing
+    severity: error
+
+  - id: message-protocol-design/safe-parse-not-parse
+    type: anti-pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: ".parse("
+    description: Message validation MUST use Zod safeParse — never .parse() which throws in the message handler
+    severity: error
+
+  - id: message-protocol-design/protocol-version-bump
+    type: config
+    target: "packages/shared/src/**/*.ts"
+    expect: '"v":'
+    description: Protocol version field MUST be bumped on breaking changes; worker MUST accept both v1 and v2 during migration window
+    severity: warn
+
+  - id: message-protocol-design/checksum-addresses
+    type: pattern
+    target: "packages/shared/src/**/*.ts"
+    expect: "getAddress"
+    description: Ethereum addresses in messages MUST be checksummed — never lowercase raw
+    severity: error
+
+  - id: message-protocol-design/error-code-format
+    type: pattern
+    target: "packages/shared/src/**/*.ts"
+    expect: "code"
+    description: Error messages MUST use standardized error codes (4001=auth_failed, 4010=invalid_message, etc.) — never ad-hoc
+    severity: warn
+
+  - id: message-protocol-design/serialize-once-broadcast
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "JSON.stringify"
+    description: When broadcasting the same message to multiple recipients, MUST serialize once and reuse the buffer
+    severity: warn
+
+  - id: message-protocol-design/heartbeat-60s-timeout
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "4008"
+    description: Worker MUST close connections with code 4008 after 60s of no ping — client sends ping every 30s
+    severity: warn
+
+  - id: message-protocol-design/fire-and-forget-vs-reqresp
+    type: pattern
+    target: "packages/shared/src/**/*.ts"
+    expect: "type"
+    description: Request/response messages (auth, join_queue, leave_queue, ping) MUST include cid; server push events MUST NOT
+    severity: warn

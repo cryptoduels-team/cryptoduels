@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: gsap-utils
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: gsap-utils/version-gsap
+    type: version
+    target: "apps/web/package.json"
+    expect: "gsap@^3.15.0"
+    description: "gsap.utils disponible en gsap 3.15.0 — no requiere registerPlugin"
+    severity: error
+
+  - id: gsap-utils/pattern-maprange-function-form
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "mapRange"
+    description: "Omitir valor para obtener funcion reutilizable: mapRange(inMin, inMax, outMin, outMax)(value)"
+    severity: warn
+
+  - id: gsap-utils/pattern-omit-value-form
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "clamp"
+    description: "Omitir valor en utils (clamp, mapRange, normalize, snap) para obtener funcion reutilizable"
+    severity: warn
+
+  - id: gsap-utils/pattern-random-function-form
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "random"
+    description: "random() usa true como ultimo arg para obtener funcion reutilizable (excepcion: no omit valor)"
+    severity: warn
+
+  - id: gsap-utils/pattern-snap-tiers
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "snap"
+    description: "Usar snap para valores de tier USDC ([1, 5, 10, 25, 50])"
+    severity: info
+
+  - id: gsap-utils/pattern-distribute-stagger
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "distribute"
+    description: "Usar distribute para spreads de scale/opacity en result cards desde center outward"
+    severity: info
+
+  - id: gsap-utils/pattern-vcf-maprange
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "mapRange"
+    description: "Map VRF seed → rotation angle con mapRange function form"
+    severity: info
+
+  - id: gsap-utils/anti-pattern-maprange-units
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "mapRange"
+    description: "mapRange/normalize NO manejan units — usar getUnit/unitize cuando units importan"
+    severity: warn
+
+  - id: gsap-utils/pattern-selector-scope
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "selector"
+    description: "Usar gsap.utils.selector(scope) en componentes para selectores scoped"
+    severity: warn
+
+  - id: gsap-utils/pattern-pipe-chaining
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "pipe"
+    description: "Usar pipe para cadenas de transform: clamp → normalize → snap → interpolate"
+    severity: info
+
+  - id: gsap-utils/pattern-wrap-array
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "wrap"
+    description: "wrap soporta arrays para cycling — wrap(colors, index) cicla elementos por indice"
+    severity: info
+
+  - id: gsap-utils/pattern-wrappyoyo
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "wrapYoyo"
+    description: "wrapYoyo para valores que rebotean en extremos (bounces at ends)"
+    severity: info
+
+  - id: gsap-utils/pattern-unitize
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "unitize"
+    description: "unitize para que utils acepten valores con units ('20px', '50%') y los procesen"
+    severity: info
+
+  - id: gsap-utils/pattern-toarray
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "toArray"
+    description: "toArray para convertir selector string, NodeList, o elemento unico a array real"
+    severity: info

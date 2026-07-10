@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: matchmaking-engine
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: matchmaking-engine/atomic-pair-lua
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "ZPOPMIN"
+    description: Pair extraction MUST use ZPOPMIN or Lua atomic script — never ZRANGE + ZREM as two separate calls
+    severity: error
+
+  - id: matchmaking-engine/player-lock-setnx
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "acquirePlayerLock"
+    description: Every queue join MUST acquire a per-player Redis lock via SETNX before writing to prevent double-join
+    severity: error
+
+  - id: matchmaking-engine/queue-key-format
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "matchmaking:"
+    description: Queue keys MUST follow pattern matchmaking:{gameType}:{tierUsdc} with sorted set score = Date.now() for FIFO
+    severity: warn
+
+  - id: matchmaking-engine/lock-release-lua
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "RELEASE_LUA"
+    description: Lock release MUST use Lua compare-and-delete (check token matches before DEL) — never blind DEL
+    severity: error
+
+  - id: matchmaking-engine/grace-period-on-disconnect
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "GRACE_PERIOD"
+    description: On WS disconnect, players MUST NOT be immediately removed from queue — use grace period timer for reconnect
+    severity: warn
+
+  - id: matchmaking-engine/max-queue-size
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "ZCARD"
+    description: Queue join MUST check ZCARD before ZADD to enforce max queue size and prevent runaway growth
+    severity: warn
+
+  - id: matchmaking-engine/queue-timeout
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "expireStaleQueueEntries"
+    description: Stale queue entries MUST be expired based on tier-specific timeouts (e.g. 30s for 1 USDC, 120s for 50 USDC)
+    severity: warn
+
+  - id: matchmaking-engine/on-chain-induel-check
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "inDuel"
+    description: Before createDuel, MUST re-verify inDuel on-chain for BOTH players as defense-in-depth
+    severity: error
+
+  - id: matchmaking-engine/tick-interval
+    type: config
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "TICK_INTERVAL"
+    description: Matchmaking tick MUST run at configurable interval (default 500ms) with error handling per tick
+    severity: warn
+
+  - id: matchmaking-engine/redis-define-command
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "defineCommand"
+    description: Lua scripts MUST be registered via redis.defineCommand for EVALSHA caching — never raw redis.eval() per call
+    severity: warn
+
+  - id: matchmaking-engine/ioredis-command-timeout
+    type: config
+    target: "apps/worker/package.json"
+    expect: "ioredis"
+    description: ioredis client MUST have commandTimeout configured (recommended 3000ms) to prevent tick blocking
+    severity: warn
+
+  - id: matchmaking-engine/idempotency-key
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "idempotencyKey"
+    description: createDuel operator tx MUST include idempotency key (addr1:addr2:tier:timestamp) to prevent duplicate submissions
+    severity: error
+
+  - id: matchmaking-engine/notify-after-redis-write
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "player:"
+    description: WS notification MUST be sent AFTER writing Redis state to prevent race on reconnect
+    severity: error
+
+  - id: matchmaking-engine/queue-info-ttl
+    type: config
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "expire"
+    description: Player queue-info hash MUST have TTL expiry (120s safety) to prevent unbounded memory growth
+    severity: warn

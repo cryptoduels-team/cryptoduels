@@ -1,0 +1,99 @@
+# Regles verificables — Skill: commit-reveal-games
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- VERSION rules ---
+  - id: commit-reveal-games/solidity-version
+    type: version
+    target: "contracts/contracts/CommitRevealResolver.sol"
+    expect: "0.8.28"
+    description: Solidity 0.8.28+ required for commit-reveal contract
+    severity: error
+
+  # --- ANTI-PATTERN rules ---
+  - id: commit-reveal-games/no-math-random
+    type: anti-pattern
+    target: "apps/web/src/games/**/*.{tsx,ts}"
+    expect: "Math.random()"
+    description: Math.random() banned for salt generation — use crypto.getRandomValues(32 bytes)
+    severity: error
+
+  - id: commit-reveal-games-no-copied-legacy-blocks
+    type: anti-pattern
+    target: "contracts/contracts/CommitRevealResolver.sol"
+    expect: "const REVEAL_DEADLINE_BLOCKS = 100"
+    description: REVEAL_DEADLINE_BLOCKS=100 is pre-L2 legacy — post-L2 Ronin needs recalibration (~2000 blocks)
+    severity: error
+
+  - id: commit-reveal-games-no-blockhash-tiebreak
+    type: anti-pattern
+    target: "contracts/contracts/*.sol"
+    expect: "blockhash"
+    description: Tie-break must use block.prevrandao, NOT blockhash (post-L2 blockhash expires in ~38s)
+    severity: error
+
+  # --- PATTERN rules ---
+  - id: commit-reveal-games/msg-sender-in-hash
+    type: pattern
+    target: "contracts/contracts/CommitRevealResolver.sol"
+    expect: "msg.sender"
+    description: Commitment hash MUST include msg.sender to prevent cross-player replay attacks
+    severity: error
+
+  - id: commit-reveal-games/duel-id-in-hash
+    type: pattern
+    target: "contracts/contracts/CommitRevealResolver.sol"
+    expect: "duelId"
+    description: Commitment hash MUST include duelId to prevent cross-duelo replay attacks
+    severity: error
+
+  - id: commit-reveal-games/min-blocks-between
+    type: pattern
+    target: "contracts/contracts/CommitRevealResolver.sol"
+    expect: "MIN_BLOCKS_BETWEEN"
+    description: MIN_BLOCKS_BETWEEN_COMMIT_AND_REVEAL >= 5 blocks (~750ms post-L2) required
+    severity: error
+
+  - id: commit-reveal-games/commit-and-reveal-timeouts
+    type: pattern
+    target: "contracts/contracts/CommitRevealResolver.sol"
+    expect: "timeout"
+    description: Timeout claims required in BOTH phases (commit: claimCommitTimeout, reveal: claimTimeout)
+    severity: error
+
+  - id: commit-reveal-games/event-emissions
+    type: pattern
+    target: "contracts/contracts/CommitRevealResolver.sol"
+    expect: "emit"
+    description: All four events must be emitted: CommitmentSubmitted, BothCommitted, ChoiceRevealed, DuelResolved, TimeoutClaimed
+    severity: error
+
+  # --- CONFIG rules ---
+  - id: commit-reveal-games/salt-entropy-minimum
+    type: config
+    target: "apps/web/src/games/**/*.{tsx,ts}"
+    expect: "crypto.getRandomValues"
+    description: Salt must be 32 bytes / 256 bits minimum entropy — NEVER Math.random()
+    severity: error
+
+  - id: commit-reveal-games/block-time-env
+    type: config
+    target: "apps/web/src/games/**/*.{tsx,ts}"
+    expect: "BLOCK_TIME_MS"
+    description: Frontend must read BLOCK_TIME_MS from env, NOT hardcode 3000ms
+    severity: error
+
+  - id: commit-reveal-games/salt-persistence
+    type: config
+    target: "apps/web/src/games/**/*.{tsx,ts}"
+    expect: "localStorage"
+    description: Salt must be persisted in localStorage between commit and reveal, cleared after resolution
+    severity: warn
+
+  - id: commit-reveal-games-determine-winner-parity
+    type: config
+    target: "apps/web/src/games/**/*.{tsx,ts}"
+    expect: "determineWinner"
+    description: Client-side determineWinner MUST produce results identical to contract _resolve()
+    severity: error

@@ -1,0 +1,67 @@
+# Reglas verificables — Skill: expect
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: expect/version
+    type: version
+    target: package.json
+    expect: "expect-cli@^0.1.3"
+    description: "CryptoDuels usa expect-cli 0.1.3+. Instalar con pnpm (NUNCA npm/yarn)."
+    severity: error
+
+  - id: expect/config/ci-mode
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "expect-cli.*--ci"
+    description: "CI mode usa --ci flag: headless, no cookies, auto-approve, 30-min timeout."
+    severity: warn
+
+  - id: expect/config/expect-base-url
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "EXPECT_BASE_URL"
+    description: "Siempre definir EXPECT_BASE_URL o --base-url cuando la app no esta en localhost:3000."
+    severity: warn
+
+  - id: expect/config/y-flag
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "expect-cli.*-y"
+    description: "Siempre pasar -y para skip interactive review en scripts/CI."
+    severity: warn
+
+  - id: expect/config/saved-flows
+    type: convention
+    target: ".expect/flows/"
+    expect: "*.yaml"
+    description: "Flows guardados se almacenan en .expect/flows/*.yaml — diff como cualquier artifact de test."
+    severity: info
+
+  - id: expect/anti-pattern/npm-install
+    type: anti-pattern
+    target: "**/*.md"
+    expect: "npm i.*expect-cli|npm install.*expect-cli"
+    description: "NEVER instalar expect-cli con npm — CryptoDuels usa pnpm exclusivamente."
+    severity: error
+
+  - id: expect/config/crypto-duels-angles
+    type: pattern
+    target: "**/SKILL.md"
+    expect: "inDuel"
+    description: "CryptoDuels adversarial angles incluyen: inDuel invariant, wallet not connected, wrong network, SIWE expiry, WS disconnect."
+    severity: info
+
+  - id: expect/config/token-cap
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "20K.*token|60K.*token"
+    description: "Cost guardrail: expect-cli cap ~20K tokens para review-only, ~60K para fix-and-verify."
+    severity: warn
+
+  - id: expect/config/no-cookies-ci
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "no-cookies"
+    description: "CI mode deshabilita cookie injection por defecto — usar no-cookies explicitamente o seed script."
+    severity: warn

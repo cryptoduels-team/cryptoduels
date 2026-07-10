@@ -1,0 +1,81 @@
+# Reglas verificables — Skill: sentry
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: sentry/version-nextjs
+    type: version
+    target: "apps/web/package.json"
+    expect: "@sentry/nextjs@^10.53"
+    description: "Sentry SDK must be @sentry/nextjs ^10.53.1 (OTel v2 under the hood)"
+    severity: error
+
+  - id: sentry/config-tunnel-route
+    type: config
+    target: "apps/web/src/**/sentry*.ts"
+    expect: "tunnelRoute"
+    description: "Sentry must use tunnelRoute to bypass ad-blockers"
+    severity: warn
+
+  - id: sentry/config-traces-sample-rate
+    type: config
+    target: "apps/web/src/**/sentry*.ts"
+    expect: "tracesSampleRate"
+    description: "Production must have tracesSampleRate: 0.1"
+    severity: warn
+
+  - id: sentry/config-session-replay-masking
+    type: config
+    target: "apps/web/src/**/sentry*.ts"
+    expect: "maskAllText"
+    description: "Session Replay must have maskAllText: true for GDPR compliance"
+    severity: error
+
+  - id: sentry/anti-dsn-in-git
+    type: anti-pattern
+    target: "**/package.json"
+    expect: "SENTRY_DSN"
+    description: "DSN must NOT be hardcoded in source files committed to git"
+    severity: error
+
+  - id: sentry/config-before-send
+    type: config
+    target: "apps/web/src/**/sentry*.ts"
+    expect: "beforeSend"
+    description: "beforeSend must sanitize sensitive data and convert BigInt to string"
+    severity: error
+
+  - id: sentry/config-send-default-pii
+    type: config
+    target: "apps/web/src/**/sentry*.ts"
+    expect: "sendDefaultPii"
+    description: "sendDefaultPii must be false (v10+ privacy by default)"
+    severity: warn
+
+  - id: sentry/config-source-maps-delete
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "filesToDeleteAfterUpload"
+    description: "Sentry build config must clean .map files after upload"
+    severity: warn
+
+  - id: sentry/config-widen-upload
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "widenClientFileUpload"
+    description: "Source map upload must use widenClientFileUpload: true"
+    severity: warn
+
+  - id: sentry/config-debug
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "removeDebugLogging"
+    description: "Build config must tree-shake removeDebugLogging for bundle size"
+    severity: info
+
+  - id: sentry/config-assert-version
+    type: config
+    target: "apps/web/package.json"
+    expect: "16.2.6"
+    description: "Next.js must be >= 16.2.6 (CVE-2026-23870, CVE-2026-44576 fixes)"
+    severity: error

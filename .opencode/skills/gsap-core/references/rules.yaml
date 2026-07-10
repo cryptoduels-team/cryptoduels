@@ -1,0 +1,109 @@
+# Reglas verificables — Skill: gsap-core
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: gsap-core/version-gsap
+    type: version
+    target: "apps/web/package.json"
+    expect: "gsap@^3.15.0"
+    description: "CryptoDuels usa GSAP 3.15.0 con todos los plugins free"
+    severity: error
+
+  - id: gsap-core/version-gsap-react
+    type: version
+    target: "apps/web/package.json"
+    expect: "@gsap/react@^2.1.2"
+    description: "@gsap/react 2.1.2 para useGSAP hook con cleanup automatico"
+    severity: error
+
+  - id: gsap-core/anti-pattern-mix-gsap-framer
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "framer-motion"
+    description: "NO mezclar GSAP y Framer Motion en el mismo component tree — ambos manipulan transforms"
+    severity: error
+
+  - id: gsap-core/anti-pattern-gsap-in-domain
+    type: anti-pattern
+    target: "apps/web/src/domains/**/*.{ts,tsx}"
+    expect: "gsap"
+    description: "GSAP NO debe usarse en domains/ — usar Framer Motion para in-game UI"
+    severity: error
+
+  - id: gsap-core/config-animation-boundary
+    type: config
+    target: "apps/web/app/(marketing)/**/*.{ts,tsx}"
+    expect: "gsap"
+    description: "GSAP solo en route group (marketing) para landing page scrolltelling"
+    severity: error
+
+  - id: gsap-core/anti-pattern-register-inside-hook
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "registerPlugin"
+    description: "registerPlugin debe llamarse a nivel de modulo, NO dentro de hooks o componentes"
+    severity: error
+
+  - id: gsap-core/anti-pattern-tween-in-render
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "gsap.to"
+    description: "NO crear tweens en render body — siempre dentro de useGSAP o contextSafe"
+    severity: error
+
+  - id: gsap-core/pattern-use-gsap
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "useGSAP"
+    description: "Usar useGSAP hook para cleanup automatico en React — envuelve gsap.context()"
+    severity: error
+
+  - id: gsap-core/pattern-context-safe
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "contextSafe"
+    description: "Tweens en event handlers deben usar contextSafe para cleanup"
+    severity: error
+
+  - id: gsap-core/pattern-auto-alpha
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "autoAlpha"
+    description: "Usar autoAlpha en vez de opacity — oculta elementos invisibles de interacciones"
+    severity: warn
+
+  - id: gsap-core/pattern-transform-aliases
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "x"
+    description: "Usar transform aliases (x, y, scale, rotation) en vez de layout properties (top, width, margin)"
+    severity: warn
+
+  - id: gsap-core/anti-pattern-stack-from
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "from"
+    description: "NO stack multiple from() tweens en la misma propiedad sin immediateRender: false"
+    severity: warn
+
+  - id: gsap-core/anti-pattern-nested-scrolltrigger
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "timeline"
+    description: "NO anidar timelines que contienen ScrollTrigger"
+    severity: error
+
+  - id: gsap-core/pattern-reduced-motion
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "matchMedia"
+    description: "Respetar prefers-reduced-motion con gsap.matchMedia() — duration: 0 cuando activo"
+    severity: warn
+
+  - id: gsap-core/pattern-ssr-safety
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "'use client'"
+    description: "GSAP debe estar en archivos 'use client' — nunca en Server Components"
+    severity: error

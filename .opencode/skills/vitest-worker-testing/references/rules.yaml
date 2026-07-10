@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: vitest-worker-testing
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: vitest-worker-testing/pool-forks
+    type: config
+    target: "apps/worker/vitest.config.ts"
+    expect: "forks"
+    description: vitest.config.ts MUST use pool: 'forks' for process isolation — prevents WS/Redis cross-test leaks
+    severity: error
+
+  - id: vitest-worker-testing/environment-node
+    type: config
+    target: "apps/worker/vitest.config.ts"
+    expect: "'node'"
+    description: vitest.config.ts MUST use environment: 'node' — NEVER 'jsdom' for server-side worker tests
+    severity: error
+
+  - id: vitest-worker-testing/globals-false
+    type: config
+    target: "apps/worker/vitest.config.ts"
+    expect: "globals: false"
+    description: vitest.config.ts MUST set globals: false — explicit imports only, no implicit globals
+    severity: warn
+
+  - id: vitest-worker-testing/detect-async-leaks
+    type: config
+    target: "apps/worker/vitest.config.ts"
+    expect: "detectAsyncLeaks"
+    description: vitest.config.ts SHOULD enable detectAsyncLeaks: true to detect unclosed handles (WS, Redis, intervals)
+    severity: warn
+
+  - id: vitest-worker-testing/fake-timers-cleanup
+    type: pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "useRealTimers"
+    description: Tests using vi.useFakeTimers() MUST call vi.useRealTimers() in afterEach — always restore
+    severity: error
+
+  - id: vitest-worker-testing/bigint-assertions
+    type: pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "n"
+    description: BigInt assertions MUST use bigint literals (50_000_000n) — NOT Number (50000000)
+    severity: error
+
+  - id: vitest-worker-testing/viem-mock-factory
+    type: pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "createMock"
+    description: viem clients MUST be mocked with factory functions returning vi.fn() — NOT vi.mock('viem') entire module
+    severity: error
+
+  - id: vitest-worker-testing/ws-real-server
+    type: pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "ws"
+    description: WS tests MUST use real ws.Server on random port — NOT vitest-websocket-mock (browser API only)
+    severity: error
+
+  - id: vitest-worker-testing/ws-close-await-server
+    type: pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "closeAndAwaitServerSide"
+    description: WS close tests MUST use closeAndAwaitServerSide to wait for server-side chain completion — not just closeClient
+    severity: error
+
+  - id: vitest-worker-testing/ws-first-message-timing
+    type: pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "readFirstMessage"
+    description: WS message tests MUST register message listener BEFORE await open — use readFirstMessage or Promise.all pattern
+    severity: error
+
+  - id: vitest-worker-testing/afterall-cleanup
+    type: pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "afterAll"
+    description: All opened resources (WS server, Redis client, intervals) MUST be cleaned in afterAll — never fire-and-forget
+    severity: error
+
+  - id: vitest-worker-testing/viem-import-original
+    type: pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "importOriginal"
+    description: When using vi.mock('viem'), MUST spread ...await importOriginal() — Vitest 4 throws on unlisted exports
+    severity: error
+
+  - id: vitest-worker-testing/describe-concurrent-restriction
+    type: anti-pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "describe.concurrent"
+    description: describe.concurrent MUST NOT be used with shared WS server or shared state — only for stateless unit tests
+    severity: error
+
+  - id: vitest-worker-testing/vitest-dep-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "vitest@^4"
+    description: Vitest dependency MUST be v4.1+ for pool:forks, detectAsyncLeaks, and Chai-style assertions
+    severity: warn

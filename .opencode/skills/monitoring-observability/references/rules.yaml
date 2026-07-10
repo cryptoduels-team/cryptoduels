@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: monitoring-observability
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: monitoring-observability/config-speed-insights
+    type: config
+    target: "apps/web/src/app/layout.tsx"
+    expect: "SpeedInsights"
+    description: "Root layout must include SpeedInsights for Core Web Vitals tracking"
+    severity: warn
+
+  - id: monitoring-observability/config-analytics
+    type: config
+    target: "apps/web/src/app/layout.tsx"
+    expect: "Analytics"
+    description: "Root layout must include Analytics for traffic tracking"
+    severity: warn
+
+  - id: monitoring-observability/config-version-pkg
+    type: version
+    target: "apps/web/package.json"
+    expect: "@vercel/speed-insights@^2"
+    description: "Speed Insights must be v2.x (resilient intake)"
+    severity: warn
+
+  - id: monitoring-observability/config-health-endpoint
+    type: config
+    target: "apps/web/src/app/api/health/route.ts"
+    expect: "healthy"
+    description: "Worker must expose GET /health endpoint returning status"
+    severity: warn
+
+  - id: monitoring-observability/config-invariant-check
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "invariant"
+    description: "Worker must implement accounting invariant check (sum balances + escrows == vault)"
+    severity: error
+
+  - id: monitoring-observability/config-wide-events
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "correlationId"
+    description: "Fund-moving operations must log with correlationId for traceability"
+    severity: error
+
+  - id: monitoring-observability/config-otlp
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "OTEL"
+    description: "Worker should export OTLP spans to Sentry for cross-service tracing"
+    severity: info
+
+  - id: monitoring-observability/anti-console-log
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "console.log"
+    description: "NEVER use console.log — use structured logging (Sentry.logger or Pino)"
+    severity: error
+
+  - id: monitoring-observability/anti-full-address-tags
+    type: anti-pattern
+    target: "**/sentry*.ts"
+    expect: "player_address"
+    description: "Sentry tags must truncate wallet addresses (slice 0,6 + slice -4)"
+    severity: error
+
+  - id: monitoring-observability/config-game-analytics
+    type: pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "track"
+    description: "Game events (game_selected, queue_joined, duel_resolved) must be tracked"
+    severity: warn

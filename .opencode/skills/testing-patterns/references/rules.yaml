@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: testing-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: testing-patterns/version/vitest
+    type: version
+    target: package.json
+    expect: "vitest@^4.1.0"
+    description: "CryptoDuels usa Vitest ^4.1.0. Breaking changes en v4: multi-project, mock behavior, Browser Mode."
+    severity: warn
+
+  - id: testing-patterns/pattern/aaa-pattern
+    type: pattern
+    target: "**/*.test.ts"
+    expect: "// Arrange|// Act|// Assert"
+    description: "AAA Pattern: cada seccion con comentario explícito. No combinar Act + Assert en una linea."
+    severity: warn
+
+  - id: testing-patterns/anti-pattern/waitfor-timeout
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "waitForTimeout"
+    description: "NUNCA usar waitForTimeout en tests. Usar fake timers o web-first assertions."
+    severity: error
+
+  - id: testing-patterns/anti-pattern/toBeDefined-tautology
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "toBeDefined\\(\\)"
+    description: "screen.getByText('X').toBeDefined() es una tautologia que siempre pasa. Usar toBeInTheDocument()."
+    severity: error
+
+  - id: testing-patterns/anti-pattern/discarded-response
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "await GET\\(req\\).*without|expect.*await GET"
+    description: "No descartar response de GET/POST sin capturar. Un 500 error pasa silenciosamente."
+    severity: error
+
+  - id: testing-patterns/anti-pattern/fake-mock-fields
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "vi\\.mock.*factory.*inventado"
+    description: "vi.mock() bypass TS: el test pasa pero valida datos falsos. Verificar campos contra la interfaz real."
+    severity: error
+
+  - id: testing-patterns/anti-pattern/shared-mutable-state
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "let.*describe|mutable.*shared"
+    description: "Estado mutable compartido entre tests (variable let en describe sin reset). Inicializar en beforeEach o usar fixtures."
+    severity: error
+
+  - id: testing-patterns/anti-pattern/mock-logic-production
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "vi\\.fn.*reimplement.*logic"
+    description: "No reimplementar logica de produccion en vi.fn(). Testear la funcion real en su propio test unitario."
+    severity: warn
+
+  - id: testing-patterns/pattern/factory-pattern
+    type: pattern
+    target: "**/factories/*.ts"
+    expect: "create.*Fixture|create.*Builder"
+    description: "Factory pattern para test data: defaults realistas + override por test. Una factory por entidad de dominio."
+    severity: warn
+
+  - id: testing-patterns/pattern/fake-timers
+    type: pattern
+    target: "**/*.test.ts"
+    expect: "vi\\.useFakeTimers|vi\\.advanceTimersByTimeAsync"
+    description: "Para logica basada en tiempo: vi.useFakeTimers() + vi.advanceTimersByTimeAsync(). No setTimeout real en tests."
+    severity: warn
+
+  - id: testing-patterns/anti-pattern/test-file-400-lines
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "archivo de test > 400 LoC"
+    description: "Archivo de test > 400 LoC — dividir por comportamiento o extraer factories/fixtures compartidas."
+    severity: warn
+
+  - id: testing-patterns/pattern/contract-testing-zod
+    type: pattern
+    target: "**/*.contract.test.ts"
+    expect: "Zod.*parse|DuelResolvedMessage.*parse"
+    description: "Contract testing con Zod compartido en packages/shared. Schema-first para fronteras WS/API."
+    severity: warn

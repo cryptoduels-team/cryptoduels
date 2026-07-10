@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: on-chain-event-listener
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: on-chain-event-listener/ws-primary-http-fallback
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "watchContractEvent"
+    description: Real-time event subscription MUST use WebSocket (watchContractEvent) as primary; HTTP getLogs polling as fallback
+    severity: error
+
+  - id: on-chain-event-listener/dedup-txhash-logindex
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "transactionHash"
+    description: Event processing MUST deduplicate by (transactionHash, logIndex) — unique across all chains
+    severity: error
+
+  - id: on-chain-event-listener/checkpoint-after-batch
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "saveCheckpoint"
+    description: Checkpoint MUST be saved after each batch processed, not only on shutdown — prevents event gaps on crash
+    severity: error
+
+  - id: on-chain-event-listener/getlogs-batch-size
+    type: config
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "GETLOGS_BATCH_SIZE"
+    description: getLogs batch size MUST be <= 200 blocks for Ronin HTTP (larger ranges may timeout or error)
+    severity: error
+
+  - id: on-chain-event-listener/reconnect-with-replay
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "onError"
+    description: WS reconnection MUST include backfill from last saved checkpoint — never trust viem auto-reconnect alone
+    severity: error
+
+  - id: on-chain-event-listener/split-l2-boundary
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "HARDFORK_BLOCK"
+    description: getLogs queries crossing L1↔L2 boundary (block 55577490 mainnet) MUST be split into two separate calls
+    severity: error
+
+  - id: on-chain-event-listener/polling-interval
+    type: config
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "POLL_INTERVAL"
+    description: HTTP polling interval MUST respect rate limits: >= 4000ms pre-L2, >= 1000ms post-L2 (250ms blocks)
+    severity: warn
+
+  - id: on-chain-event-listener/removal-flag
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "removed"
+    description: Events with log.removed === true (reorg) MUST be handled — undo or reprocess the event
+    severity: error
+
+  - id: on-chain-event-listener/secure-block-tag
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "safe"
+    description: Fund-critical events (DuelResolved payout, Withdrawn) MUST be confirmed at 'safe' block tag (~12s post-L2) before moving funds
+    severity: error
+
+  - id: on-chain-event-listener/deploy-block-fallback
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "DEPLOY_BLOCK"
+    description: If no checkpoint exists, backfill MUST start from VAULT_DEPLOY_BLOCK — never from genesis (0)
+    severity: warn
+
+  - id: on-chain-event-listener/ws-api-key
+    type: config
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "X-API-Key"
+    description: Ronin WS RPC endpoint MUST include X-API-Key header for authentication
+    severity: error
+
+  - id: on-chain-event-listener/usiocdc-proxy-monitoring
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "Upgraded"
+    description: USDC proxy contract MUST be monitored for Upgraded/Paused/Blacklisted events via periodic getLogs polling
+    severity: warn

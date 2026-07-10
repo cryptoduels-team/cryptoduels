@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: error-handling-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: error-handling-patterns/custom-errors-solidity
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "require\\([^,]+,\\s*['\"]"
+    description: "Solidity must use custom errors, not require with string messages"
+    severity: error
+
+  - id: error-handling-patterns/custom-errors-ts
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "extends Error"
+    description: "Worker errors should be typed classes extending Error with a code property"
+    severity: warn
+
+  - id: error-handling-patterns/cause-chain
+    type: pattern
+    target: "**/*.ts"
+    expect: "new Error\\([^)]+,\\s*\\{\\s*cause"
+    description: "Errors must preserve original cause: new Error(msg, { cause: err })"
+    severity: warn
+
+  - id: error-handling-patterns/ws-error-narrowing
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "instanceof"
+    description: "WS catch blocks must use instanceof for error narrowing, not direct .message access"
+    severity: error
+
+  - id: error-handling-patterns/funds-structured-log
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "logger\\.(info|error)\\("
+    description: "Fund-moving operations must log structured JSON with action, playerId, amount, txHash, timestamp"
+    severity: error
+
+  - id: error-handling-patterns/parseEventLogs
+    type: pattern
+    target: "**/*.ts"
+    expect: "parseEventLogs"
+    description: "On-chain verification must use parseEventLogs — receipt.status !== correct behavior"
+    severity: error
+
+  - id: error-handling-patterns/wallet-state-discriminated
+    type: pattern
+    target: "apps/web/src/**/*.ts"
+    expect: "status:"
+    description: "Wallet state must use discriminated union with explicit status field, not error: any"
+    severity: warn
+
+  - id: error-handling-patterns/catch-empty
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "catch\\s*\\{\\s*\\}"
+    description: "Empty catch blocks are forbidden — always capture error and log or re-throw"
+    severity: error
+
+  - id: error-handling-patterns/circuit-breaker
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "CircuitBreaker|circuitBreaker"
+    description: "External RPC calls should be wrapped with circuit breaker pattern"
+    severity: warn
+
+  - id: error-handling-patterns/result-type
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "Result|neverthrow"
+    description: "Domain logic with 4+ pipeline steps should use Result type instead of try/catch"
+    severity: warn

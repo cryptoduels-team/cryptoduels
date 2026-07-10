@@ -1,0 +1,98 @@
+# Reglas verificables — Skill: ronin-waypoint-integration
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- Version rules ---
+  - id: ronin-waypoint-integration/tanto-widget-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "@sky-mavis/tanto-widget@^0.0.5"
+    description: "tanto-widget ^0.0.5 — keylessWalletConfig integrado"
+    severity: error
+
+  - id: ronin-waypoint-integration/viem-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "viem@^2.49.0"
+    description: "viem ^2.49.0 — transports config para RPC post-Skynet"
+    severity: error
+
+  # --- Anti-patterns ---
+  - id: ronin-waypoint-integration/no-skip-transports
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "getDefaultConfig"
+    description: "No omitir transports en getDefaultConfig — default Skynet sunset, siempre pasar URL tercero"
+    severity: error
+
+  - id: ronin-waypoint-integration/no-waypoint-address-equals-wallet
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "waypoint.*wallet.*address.*same|wallet.*address.*waypoint"
+    description: "No asumir Waypoint address = Ronin Wallet address — son distintas"
+    severity: error
+
+  - id: ronin-waypoint-integration/no-skynet-rpc
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "skynet|transports.*default"
+    description: "No usar transport default (Skynet sunset) — especificar transports explicito"
+    severity: error
+
+  - id: ronin-waypoint-integration/no-tanto-connect
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "tanto-connect"
+    description: "No usar @sky-mavis/tanto-connect — API antigua, usar tanto-widget"
+    severity: warn
+
+  - id: ronin-waypoint-integration/no-audience-skip
+    type: anti-pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "jwtVerify.*audience|jwtVerify.*client"
+    description: "No omitir audience en JWT verify — cualquier JWT Waypoint seria aceptado"
+    severity: error
+
+  # --- Pattern rules ---
+  - id: ronin-waypoint-integration/keyless-config
+    type: pattern
+    target: "apps/web/**/providers*"
+    expect: "keylessWalletConfig"
+    description: "Configurar keylessWalletConfig con clientId en tanto-widget"
+    severity: error
+
+  - id: ronin-waypoint-integration/transports-config
+    type: pattern
+    target: "apps/web/**/providers*"
+    expect: "transports"
+    description: "Especificar transports con RPC de terceros (Alchemy/Chainstack/dRPC)"
+    severity: error
+
+  - id: ronin-waypoint-integration/jwks-cache
+    type: pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "cache.*true|cacheMaxAge"
+    description: "JWKS debe tener cache: true — no fetch por request"
+    severity: warn
+
+  - id: ronin-waypoint-integration/redirect-uri
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "redirectUrl|redirect.*uri"
+    description: "Redirect URI debe coincidir EXACTAMENTE con registrado en Developer Console"
+    severity: warn
+
+  - id: ronin-waypoint-integration/gas-sponsoring-scope
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "depositUSDC|withdraw"
+    description: "Gas Sponsoring solo cubre deposit/withdraw — no createDuel (operador)"
+    severity: info
+
+  - id: ronin-waypoint-integration/fiat-ronin-prefix
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "ronin:"
+    description: "Fiat on-ramp requiere prefix 'ronin:' en wallet address"
+    severity: warn

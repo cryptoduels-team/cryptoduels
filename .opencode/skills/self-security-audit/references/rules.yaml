@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: self-security-audit
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: self-security-audit/config/slither
+    type: config
+    target: "**/Makefile"
+    expect: "slither"
+    description: "Slither 0.11.5 como primer paso del toolchain: 92+ detectores, AST-based, cheap first-pass."
+    severity: warn
+
+  - id: self-security-audit/config/aderyn
+    type: config
+    target: "**/Makefile"
+    expect: "aderyn"
+    description: "Aderyn 0.6.8 como segunda opinion (AST traversal distinta de Slither). MCP integration graduada."
+    severity: warn
+
+  - id: self-security-audit/config/foundry-invariant
+    type: config
+    target: "contracts/test/**/*.t.sol"
+    expect: "forge.*invariant"
+    description: "Foundry invariant tests inline config para las 4 invariantes formales del Vault."
+    severity: error
+
+  - id: self-security-audit/config/medusa
+    type: config
+    target: "contracts/test/**/*.t.sol"
+    expect: "medusa.*fuzz"
+    description: "Medusa v1.5.1: parallel coverage-guided fuzzing como complemento principal (reemplaza Echidna)."
+    severity: warn
+
+  - id: self-security-audit/config/trufflehog-ci
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "trufflehog"
+    description: "TruffleHog en CI: 800+ detectors, TruffleHog Analyze para impacto de keys. 0 verified secrets = pre-deploy gate."
+    severity: error
+
+  - id: self-security-audit/config/semgrep-owasp
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "semgrep.*owasp-top-ten|semgrep.*security-audit"
+    description: "Semgrep p/owasp-top-ten + p/security-audit: 0 HIGH backend = pre-deploy gate."
+    severity: error
+
+  - id: self-security-audit/config/coverage-target
+    type: config
+    target: "**/foundry.toml"
+    expect: "95.*lines|90.*branches"
+    description: "Coverage de tests Solidity: >= 95% lines, >= 90% branches en Vault y GameResolver."
+    severity: error
+
+  - id: self-security-audit/config/gnosis-safe-owner
+    type: config
+    target: "contracts/test/**/*.t.sol"
+    expect: "owner.*Safe|SAFE_ADDR"
+    description: "Owner del Vault DEBE ser Gnosis Safe multisig (NUNCA EOA). Test: vault.owner() == SAFE_ADDR."
+    severity: error
+
+  - id: self-security-audit/config/oZ-monitor
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "openzeppelin.*monitor|OZ.*Monitor"
+    description: "OpenZeppelin Monitor configurado en Saigon con alertas funcionales."
+    severity: warn
+
+  - id: self-security-audit/config/accounting-invariant-script
+    type: config
+    target: "scripts/**/*.ts"
+    expect: "accounting.*invariant|sum.*balances.*escrows"
+    description: "Script de invariante de contabilidad corriendo cada N bloques (verificado en testnet)."
+    severity: error
+
+  - id: self-security-audit/config/volume-caps
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "volume.*cap|redis.*counter"
+    description: "Volume caps del operator implementados: Redis counter con TTL + auto-pause on low balance."
+    severity: error
+
+  - id: self-security-audit/config/code-freeze
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "code.*freeze|7.*days"
+    description: "Code freeze de 7 dias minimo antes de deploy mainnet (sin merges de logica nueva al branch de release)."
+    severity: warn
+
+  - id: self-security-audit/config/4-invariants
+    type: config
+    target: "contracts/test/**/*.t.sol"
+    expect: "solvency|inDuel|fee.*exactness|VRF.*idempotency"
+    description: "Las 4 invariantes formales: Solvencia, Consistencia inDuel, Exactitud de fees, Idempotencia VRF."
+    severity: error
+
+  - id: self-security-audit/config/certiK-or-equivalent
+    type: config
+    target: "**/.github/workflows/*.yml"
+    expect: "certik|CertiK.*AI.*Auditor"
+    description: "CertiK AI Auditor o equivalente ejecutado, findings triageados antes de mainnet."
+    severity: warn

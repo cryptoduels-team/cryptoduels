@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: tailwind-v4-shadcn
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: tailwind-v4-shadcn/version-tailwind
+    type: version
+    target: "apps/web/package.json"
+    expect: "tailwindcss@4"
+    description: "CryptoDuels usa Tailwind CSS v4 (pinned 4.2.4)"
+    severity: error
+
+  - id: tailwind-v4-shadcn/config/no-tailwind-config
+    type: config
+    target: "apps/web/tailwind.config.ts"
+    expect: "tailwind.config"
+    description: "tailwind.config.ts debe eliminarse en v4 — configuración CSS-first via @theme"
+    severity: error
+
+  - id: tailwind-v4-shadcn/anti-pattern/hardcoded-colors
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "bg-\\[#"
+    description: "NO hardcoded colors — usar tokens semanticos (bg-background, bg-primary)"
+    severity: error
+
+  - id: tailwind-v4-shadcn/anti-pattern/tailwindcss-animate
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "tailwindcss-animate"
+    description: "tailwindcss-animate deprecado en v4 — usar tw-animate-css"
+    severity: error
+
+  - id: tailwind-v4-shadcn/pattern/theme-inline
+    type: pattern
+    target: "apps/web/src/**/*.css"
+    expect: "@theme inline"
+    description: "Variables CSS mapeadas via @theme inline en globals.css"
+    severity: warn
+
+  - id: tailwind-v4-shadcn/pattern/tw-animate-css
+    type: pattern
+    target: "apps/web/src/**/*.css"
+    expect: "tw-animate-css"
+    description: "Importar tw-animate-css en lugar de tailwindcss-animate"
+    severity: error
+
+  - id: tailwind-v4-shadcn/config/components-json
+    type: config
+    target: "apps/web/components.json"
+    expect: "tailwind.config"
+    description: "components.json debe tener 'tailwind.config': '' en v4"
+    severity: error
+
+  - id: tailwind-v4-shadcn/anti-pattern/dark-variant-semantic
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "dark:bg-"
+    description: "NO usar dark: variants para colores semanticos — auto-manejado via CSS variables"
+    severity: warn
+
+  - id: tailwind-v4-shadcn/anti-pattern/apply-layer-base
+    type: anti-pattern
+    target: "apps/web/src/**/*.css"
+    expect: "@apply"
+    description: "NO usar @apply con clases de @layer base/components en v4 — usar @utility"
+    severity: warn
+
+  - id: tailwind-v4-shadcn/anti-pattern/dark-theme-nested
+    type: anti-pattern
+    target: "apps/web/src/**/*.css"
+    expect: ".dark.*@theme"
+    description: "v4 no soporta @theme anidado dentro de .dark"
+    severity: error
+
+  - id: tailwind-v4-shadcn/pattern/semantic-tokens
+    type: pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "bg-background"
+    description: "Usar tokens semanticos (bg-background, text-foreground, border-border) en vez de escalas raw"
+    severity: warn
+
+  - id: tailwind-v4-shadcn/config/postcss-adapter
+    type: config
+    target: "apps/web/postcss.config.mjs"
+    expect: "@tailwindcss/postcss"
+    description: "Next.js usa @tailwindcss/postcss como plugin PostCSS (no tailwindcss directo)"
+    severity: error

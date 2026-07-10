@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: concurrency-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: concurrency-patterns/setnx-with-ttl
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "NX"
+    description: Redis lock acquisition MUST use SET with NX + EX/PX in a single call — never SETNX then EXPIRE as two calls
+    severity: error
+
+  - id: concurrency-patterns/lock-token-ownership
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "randomUUID"
+    description: Lock value MUST be a UUID token — Lua release script checks ownership before DEL
+    severity: error
+
+  - id: concurrency-patterns/lock-ttl
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "LOCK_TTL"
+    description: Lock TTL MUST be 2-3x expected duration (matchmaking ~10s, operator tx ~30s)
+    severity: warn
+
+  - id: concurrency-patterns/p-limit-rpc
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "pLimit"
+    description: Concurrent RPC-bound operations MUST use p-limit to respect Ronin rate limits (8-10 for operator tx, 20 for reads)
+    severity: warn
+
+  - id: concurrency-patterns/ws-message-ordering
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "playerQueues"
+    description: WS messages per player MUST be serialized via promise chain to guarantee ordering
+    severity: warn
+
+  - id: concurrency-patterns/async-mutex-finally
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "finally"
+    description: async-mutex release MUST be in finally block — omitting causes permanent deadlock
+    severity: error
+
+  - id: concurrency-patterns/fencing-token-funds
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "fence"
+    description: Fund operations with distributed locks MUST use fencing tokens (INCR + monotonic check) to prevent stale-lock double-spend
+    severity: error
+
+  - id: concurrency-patterns/abort-signal-timeout
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "Promise.race"
+    description: NEVER use Promise.race for timeouts — use AbortSignal.timeout() to prevent orphaned tasks
+    severity: error
+
+  - id: concurrency-patterns/operator-nonce-serialize
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "opQueue"
+    description: Operator nonce queue MUST use a serialized promise chain per operator address to prevent nonce collisions
+    severity: error
+
+  - id: concurrency-patterns/vrf-double-check
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "awaiting_vrf"
+    description: VRF callback handler MUST re-fetch duel status inside the player mutex — never trust fast-path skip alone
+    severity: error
+
+  - id: concurrency-patterns/player-mutex-map-cleanup
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "playerMutexes"
+    description: Per-player mutex map MUST be cleaned up on player disconnect to prevent unbounded memory growth
+    severity: warn
+
+  - id: concurrency-patterns/in-flight-dedupe
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "inFlight"
+    description: Duplicate WS messages MUST be deduplicated via in-flight Set before entering serializer queue
+    severity: warn

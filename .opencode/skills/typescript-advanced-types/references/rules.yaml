@@ -1,0 +1,67 @@
+# Reglas verificables — Skill: typescript-advanced-types
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido by verify-skills.
+
+rules:
+  - id: typescript-advanced-types/branded-domain-types
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "Brand<|\\.brand<\""
+    description: "Domain primitives (DuelId, Address, Amount) must use branded types for nominal typing"
+    severity: warn
+
+  - id: typescript-advanced-types/exhaustive-switch
+    type: pattern
+    target: "**/*.ts"
+    expect: "const _exhaustive: never"
+    description: "All discriminated union switches must have exhaustive never check"
+    severity: warn
+
+  - id: typescript-advanced-types/satisfies-operator
+    type: pattern
+    target: "**/*.ts"
+    expect: "satisfies"
+    description: "Config objects should use satisfies to validate structure while preserving literal types"
+    severity: warn
+
+  - id: typescript-advanced-types/const-type-params
+    type: pattern
+    target: "**/*.ts"
+    expect: "<const T"
+    description: "Generic functions preserving literal types should use <const T extends"
+    severity: warn
+
+  - id: typescript-advanced-types/abi-const
+    type: pattern
+    target: "**/*.ts"
+    expect: "as const.*abi|abi.*as const"
+    description: "ABI must be defined as const for Wagmi/viem type inference"
+    severity: error
+
+  - id: typescript-advanced-types/discriminated-union-ws
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "type:.*literal"
+    description: "WS message types must be discriminated unions with literal type fields"
+    severity: warn
+
+  - id: typescript-advanced-types/unknown-not-any
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: ": any[^a-z]"
+    description: "Use unknown + type guards, never any, for untyped data"
+    severity: error
+
+  - id: typescript-advanced-types/type-testing
+    type: pattern
+    target: "**/*.test-d.ts"
+    expect: "expectTypeOf"
+    description: "Complex types should have type tests with expectTypeOf in .test-d.ts files"
+    severity: info
+
+  - id: typescript-advanced-types/template-literal-address
+    type: pattern
+    target: "packages/shared/**/*.ts"
+    expect: "`0x\\${string}`"
+    description: "Hex addresses should use template literal types (0x${string}) for type safety"
+    severity: warn

@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: dependency-injection-node
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: dependency-injection-node/composition-root
+    type: convention
+    target: "apps/worker/src/index.ts"
+    expect: "new"
+    description: Composition root MUST exist at apps/worker/src/index.ts — all concrete instantiations happen here only
+    severity: error
+
+  - id: dependency-injection-node/constructor-injection
+    type: pattern
+    target: "apps/worker/src/services/**/*.ts"
+    expect: "constructor"
+    description: Services MUST receive dependencies via constructor injection or factory function deps object — never new Redis() inside methods
+    severity: error
+
+  - id: dependency-injection-node/deps-object-3-plus
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "Deps"
+    description: Functions with 3+ dependencies MUST use a typed deps object — never positional constructor arguments
+    severity: warn
+
+  - id: dependency-injection-node/interfaces-minimal
+    type: pattern
+    target: "apps/worker/src/types/**/*.ts"
+    expect: "I"
+    description: Dependencies MUST have minimal interface contracts (IRedisClient, IEventBus, etc.) — not full library types
+    severity: warn
+
+  - id: dependency-injection-node/factory-stateless
+    type: pattern
+    target: "apps/worker/src/services/**/*.ts"
+    expect: "create"
+    description: Stateless services MUST use factory functions (createX) instead of classes
+    severity: warn
+
+  - id: dependency-injection-node/test-mocks-no-jest-mock
+    type: anti-pattern
+    target: "apps/worker/src/**/*.test.ts"
+    expect: "jest.mock"
+    description: Tests MUST NOT use jest.mock() — inject minimal fake objects that satisfy interfaces instead
+    severity: error
+
+  - id: dependency-injection-node/no-global-singletons
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "export const"
+    description: MUST NOT export global singleton instances (export const redis = new Redis()) — impossible to test, order-of-import races
+    severity: error
+
+  - id: dependency-injection-node/asynclocalstorage-injectable
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "AsyncLocalStorage"
+    description: AsyncLocalStorage context MUST be injected as a dependency — not imported as module singleton — for test isolation
+    severity: warn
+
+  - id: dependency-injection-node/no-container-15-services
+    type: anti-pattern
+    target: "apps/worker/src/index.ts"
+    expect: "Container"
+    description: MUST NOT use a DI container (Inversify, tsyringe) when under ~15 services — manual wiring is simpler and type-safe
+    severity: warn
+
+  - id: dependency-injection-node/no-service-locator
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "get("
+    description: Domain code MUST NOT use service locator pattern (Container.get(...)) — hidden dependencies, untestable
+    severity: error

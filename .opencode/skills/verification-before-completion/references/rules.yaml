@@ -1,0 +1,60 @@
+# Reglas verificables — Skill: verification-before-completion
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: verification-before-completion/test-command-output
+    type: pattern
+    target: "**/*.test.ts"
+    expect: "vitest run|hardhat test"
+    description: "Tests must be verified with fresh command output, not assumed to pass"
+    severity: warn
+
+  - id: verification-before-completion/build-exit-zero
+    type: pattern
+    target: "**/package.json"
+    expect: '"build"'
+    description: "Build must exit 0 with fresh run output before declaring complete"
+    severity: warn
+
+  - id: verification-before-completion/react-doctor-score
+    type: pattern
+    target: "apps/web/**/*.tsx"
+    expect: "react-doctor"
+    description: "Frontend changes require react-doctor score ≥ 100 before PR"
+    severity: error
+
+  - id: verification-before-completion/parseEventLogs
+    type: pattern
+    target: "**/*.ts"
+    expect: "parseEventLogs"
+    description: "On-chain TX verification must use parseEventLogs, not just receipt.status"
+    severity: error
+
+  - id: verification-before-completion/accounting-invariant
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "sum.*balances.*escrows.*balanceOf|invariant"
+    description: "Fund-moving tests must verify accounting invariant: sum(balances) + sum(escrows) == vault.balanceOf()"
+    severity: error
+
+  - id: verification-before-completion/lint-biome
+    type: pattern
+    target: "**/package.json"
+    expect: "biome check"
+    description: "Lint must be run with biome check and biome ci before committing"
+    severity: warn
+
+  - id: verification-before-completion/no-skip-without-ticket
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "test\\.skip\\(true|it\\.skip\\("
+    description: "Skipped tests must have a linked ticket — no silent skips"
+    severity: error
+
+  - id: verification-before-completion/saigon-deploy-contracts
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "saigon|deploy"
+    description: "Contract changes must be deployed to Saigon testnet and smoke-tested before declaring complete"
+    severity: error

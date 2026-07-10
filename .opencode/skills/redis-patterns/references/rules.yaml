@@ -1,0 +1,102 @@
+# Reglas verificables — Skill: redis-patterns
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: redis-patterns/key-naming-convention
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "cryptoduels:"
+    description: All Redis keys MUST follow pattern cryptoduels:{scope}:{identifier} with lowercase, colon separator
+    severity: warn
+
+  - id: redis-patterns/ttl-on-transient-keys
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "EXPIRE"
+    description: Every transient Redis key MUST have a TTL — leaderboards and checkpoints are the only exceptions
+    severity: error
+
+  - id: redis-patterns/two-clients-pubsub
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "redisSub"
+    description: Pub/Sub MUST use two separate ioredis clients — one for commands, one for subscribe only
+    severity: error
+
+  - id: redis-patterns/auto-pipelining
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "enableAutoPipelining"
+    description: ioredis client SHOULD have enableAutoPipelining: true for 35-50% throughput gain
+    severity: warn
+
+  - id: redis-patterns/no-keys-command
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: 'redis.keys('
+    description: NEVER use KEYS * in production — use SCAN with cursor instead to avoid blocking Redis
+    severity: error
+
+  - id: redis-patterns/redis-dep-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ioredis@^5"
+    description: ioredis dependency MUST be v5+ for ESM named import and full Cluster/Sentinel support
+    severity: warn
+
+  - id: redis-patterns/pipeline-batch-limit
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "pipeline"
+    description: Pipelines MUST NOT exceed 10k commands per batch to avoid server-side memory pressure
+    severity: warn
+
+  - id: redis-patterns/multi-exec-atomicity
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: ".multi()"
+    description: Related key updates MUST use MULTI/EXEC for atomicity — not separate commands
+    severity: warn
+
+  - id: redis-patterns/stream-trim
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "MAXLEN"
+    description: Redis Streams MUST have MAXLEN trim on XADD to prevent unbounded growth
+    severity: error
+
+  - id: redis-patterns/redis-error-handler
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: ".on('error'"
+    description: ioredis instance MUST have an error handler attached — unhandled errors crash Node.js
+    severity: error
+
+  - id: redis-patterns/redis-retry-strategy
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "retryStrategy"
+    description: ioredis client MUST have retryStrategy configured with exponential backoff and max retries
+    severity: warn
+
+  - id: redis-patterns/max-retries-per-request
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "maxRetriesPerRequest"
+    description: ioredis maxRetriesPerRequest MUST be set (recommended 3) — null causes infinite retry loops
+    severity: warn
+
+  - id: redis-patterns/hash-for-entities
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "hset"
+    description: Objects with named fields MUST use Redis Hash (HSET) — not separate string keys per field
+    severity: warn
+
+  - id: redis-patterns/pubsub-not-durable
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "PUBLISH"
+    description: Pub/Sub MUST NOT be relied upon for durable delivery — use Streams for durability guarantees
+    severity: error

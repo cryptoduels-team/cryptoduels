@@ -1,0 +1,105 @@
+# Reglas verificables — Skill: usdc-erc20-approval-flows
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- Version rules ---
+  - id: usdc-erc20-approval-flows/wagmi-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "wagmi@~2.x"
+    description: "wagmi debe ser ~2.x — tanto-widget requiere v2"
+    severity: error
+
+  - id: usdc-erc20-approval-flows/viem-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "viem@^2.49.0"
+    description: "viem debe ser ^2.49.0 — parseEventLogs requiere v2"
+    severity: error
+
+  # --- Anti-patterns ---
+  - id: usdc-erc20-approval-flows/no-maxuint256
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "MaxUint256"
+    description: "No usar MaxUint256 para approval — siempre exact amount"
+    severity: error
+
+  - id: usdc-erc20-approval-flows/no-permit-ronin
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "permit\\(|Permit2|EIP-3009|EIP-2612"
+    description: "Ronin USDC CCIP Bridged no soporta permit/Permit2/EIP-3009 — classic approve solo"
+    severity: error
+
+  - id: usdc-erc20-approval-flows/no-float-usdc
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "parseFloat.*USDC|parseInt.*USDC|Number\\(.*USDC"
+    description: "No usar parseFloat/parseInt/Number en valores USDC — usar BigInt"
+    severity: error
+
+  - id: usdc-erc20-approval-flows/no-stale-allowance
+    type: anti-pattern
+    target: "apps/web/**/useDeposit*"
+    expect: "refetchAllowance"
+    description: "No usar allowance sin refetch antes de writeContractAsync — stale cache race"
+    severity: error
+
+  - id: usdc-erc20-approval-flows/no-prepare-contract-write
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "usePrepareContractWrite"
+    description: "usePrepareContractWrite deprecated en Wagmi v2 — usar useSimulateContract"
+    severity: warn
+
+  - id: usdc-erc20-approval-flows/no-receipt-only-verify
+    type: anti-pattern
+    target: "apps/web/**/useDeposit*"
+    expect: "parseEventLogs"
+    description: "No confiar solo en receipt.status — usar parseEventLogs para verificar eventos"
+    severity: error
+
+  # --- Pattern rules ---
+  - id: usdc-erc20-approval-flows/exact-approval
+    type: pattern
+    target: "apps/web/**/useDeposit*"
+    expect: "parseUnits.*6"
+    description: "Approval debe usar parseUnits(amount, USDC_DECIMALS) — exact amount"
+    severity: error
+
+  - id: usdc-erc20-approval-flows/simulate-before-write
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "useSimulateContract"
+    description: "Simular contract write antes de enviar — detecta reverts antes del modal de wallet"
+    severity: warn
+
+  - id: usdc-erc20-approval-flows/error-parser
+    type: pattern
+    target: "apps/web/**/parseWriteError*"
+    expect: "BaseError"
+    description: "Usar viem BaseError.walk() para errores tipados — no string matching"
+    severity: warn
+
+  - id: usdc-erc20-approval-flows/deposit-step-state
+    type: pattern
+    target: "apps/web/**/useDeposit*"
+    expect: "DepositStep"
+    description: "Usar enum DepositStep para estado de pasos — no un solo loading boolean"
+    severity: warn
+
+  - id: usdc-erc20-approval-flows/balance-check-before-approve
+    type: pattern
+    target: "apps/web/**/useDeposit*"
+    expect: "balanceOf"
+    description: "Verificar balance USDC antes de llamar approve — evitar gas en tx doomed"
+    severity: warn
+
+  - id: usdc-erc20-approval-flows/revocation-ux
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "approve.*0n"
+    description: "Offer revoke approval UX after long-idle or logout — exact approvals leave residual"
+    severity: info

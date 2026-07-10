@@ -1,0 +1,105 @@
+# Reglas verificables — Skill: game-result-verification
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- Version rules ---
+  - id: game-result-verification/viem-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "viem@^2.49.0"
+    description: "viem ^2.49.0 — getContractEvents typing requerido"
+    severity: error
+
+  - id: game-result-verification/wagmi-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "wagmi@~2.x"
+    description: "wagmi ~2.x — useWatchContractEvent API"
+    severity: error
+
+  # --- Anti-patterns ---
+  - id: game-result-verification/no-ws-seed
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "ws.*seed|wsWinner.*seed|seed.*from.*ws"
+    description: "No usar seed del WS — siempre seed del evento DuelResolved on-chain"
+    severity: error
+
+  - id: game-result-verification/no-prize-before-verified
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "prize.*state.*optimistic|won.*before.*verified"
+    description: "No mostrar prize amount antes de state === 'verified' — backend puede mentir"
+    severity: error
+
+  - id: game-result-verification/no-block-count-finality
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "blockNumber.*confirmations|confirmations.*block"
+    description: "No contar bloques raw para finalidad post-L2 — usar blockTag: 'safe'"
+    severity: error
+
+  - id: game-result-verification/no-strictmode-suspense-ws
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "Suspense.*useWatchContractEvent|useWatchContractEvent.*Suspense"
+    description: "useWatchContractEvent no suspende — no envolver en Suspense boundary"
+    severity: warn
+
+  - id: game-result-verification/no-usecallback-onlogs
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "useCallback.*onLogs|useMemo.*onLogs"
+    description: "No envolver onLogs en useCallback — React Compiler maneja memoizacion"
+    severity: warn
+
+  # --- Pattern rules ---
+  - id: game-result-verification/verification-state-machine
+    type: pattern
+    target: "apps/web/**/useDuelResultVerification*"
+    expect: "pending.*optimistic.*verified.*mismatch|state.*pending.*state.*optimistic"
+    description: "Implementar state machine pending -> optimistic -> verified | mismatch"
+    severity: error
+
+  - id: game-result-verification/seed-interpreter
+    type: pattern
+    target: "apps/web/**/seed-interpreter*"
+    expect: "interpretSeed|interpretCoinFlip|interpretDice|interpretHigherLower"
+    description: "Implementar interpretSeed por gameType — mirror del contract resolver"
+    severity: error
+
+  - id: game-result-verification/cross-validate-winner
+    type: pattern
+    target: "apps/web/**/useDuelResultVerification*"
+    expect: "toLowerCase.*winner|wsWinner.*toLowerCase"
+    description: "Cross-validate WS winner vs chain winner con toLowerCase"
+    severity: error
+
+  - id: game-result-verification/sentry-mismatch
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "Sentry.*mismatch|captureMessage.*mismatch|result-mismatch"
+    description: "MISMATCH debe enviar Sentry fatal alert con tags security"
+    severity: error
+
+  - id: game-result-verification/safe-blocktag
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "blockTag.*safe|blockTag.*finalized"
+    description: "Post-L2 usar blockTag: 'safe' para transicion VERIFIED -> FINALIZED"
+    severity: warn
+
+  - id: game-result-verification/aria-live-result
+    type: pattern
+    target: "apps/web/**/DuelResult*"
+    expect: "aria-live.*polite|role.*status"
+    description: "Result verifier debe tener role='status' aria-live='polite'"
+    severity: warn
+
+  - id: game-result-verification/polling-fallback
+    type: pattern
+    target: "apps/web/**/useDuelResultVerification*"
+    expect: "getContractEvents|polling.*fallback|poll.*true"
+    description: "Implementar polling fallback con getContractEvents para eventos perdidos"
+    severity: warn

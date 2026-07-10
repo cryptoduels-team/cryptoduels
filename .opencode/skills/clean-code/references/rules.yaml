@@ -1,0 +1,74 @@
+# Reglas verificables — Skill: clean-code
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: clean-code/max-file-lines
+    type: config
+    target: "**/*.ts"
+    expect: "400"
+    description: "Files must not exceed 400 lines — split by responsibility"
+    severity: error
+
+  - id: clean-code/no-generic-root-folders
+    type: anti-pattern
+    target: "apps/**/"
+    expect: "/(components|services|utils|helpers|hooks|lib)/"
+    description: "Generic technical layer folders banned at workspace root — use business domain folders"
+    severity: error
+
+  - id: clean-code/no-barrel-imports
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "from '\\./index'"
+    description: "Barrel imports (index.ts re-exports) are forbidden"
+    severity: error
+
+  - id: clean-code/no-implicit-any
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: ": any"
+    description: "Implicit any is banned — use unknown or specific types"
+    severity: error
+
+  - id: clean-code/no-magic-numbers
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "[^0-9a-zA-Z_\\-](?:[0-9]+)"
+    description: "Magic numbers — use named constants instead"
+    severity: warn
+
+  - id: clean-code/ui-spanish-RAE
+    type: pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "es-ES"
+    description: "UI copy must be in Spanish (España RAE), sentence case, no title case"
+    severity: warn
+
+  - id: clean-code/english-identifiers
+    type: pattern
+    target: "**/*.ts"
+    expect: "function [a-z]"
+    description: "All identifiers, comments, and variable names must be in English"
+    severity: warn
+
+  - id: clean-code/no-emoji-ui
+    type: anti-pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "emoji"
+    description: "No emojis in UI, code, alt text — use Phosphor icons or SVG"
+    severity: warn
+
+  - id: clean-code/semantic-html
+    type: pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "<(button|nav|main|section)"
+    description: "Semantic HTML mandatory: <nav>, <main>, <section>, <button>"
+    severity: warn
+
+  - id: clean-code/bug-fix-first-test
+    type: pattern
+    target: "**/*.test.ts"
+    expect: "it\\(|test\\(|describe\\("
+    description: "Bug fixes must include a failing test first (red-green-refactor)"
+    severity: warn

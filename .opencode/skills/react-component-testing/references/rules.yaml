@@ -1,0 +1,123 @@
+# Reglas verificables — Skill: react-component-testing
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: react-component-testing/version-vitest
+    type: version
+    target: "apps/web/package.json"
+    expect: "vitest@^4.1.8"
+    description: "CryptoDuels usa Vitest 4.1.8 con pool: forks"
+    severity: error
+
+  - id: react-component-testing/version-testing-library
+    type: version
+    target: "apps/web/package.json"
+    expect: "@testing-library/react@^16.3.2"
+    description: "React Testing Library v16.3.2 para component tests"
+    severity: error
+
+  - id: react-component-testing/version-jsdom
+    type: version
+    target: "apps/web/package.json"
+    expect: "jsdom@^29"
+    description: "jsdom 29 como environment de tests"
+    severity: warn
+
+  - id: react-component-testing/config-pool-forks
+    type: config
+    target: "apps/web/vitest.config.ts"
+    expect: "pool"
+    description: "vitest.config.ts debe tener pool: 'forks'"
+    severity: error
+
+  - id: react-component-testing/config-jsdom
+    type: config
+    target: "apps/web/vitest.config.ts"
+    expect: "jsdom"
+    description: "vitest.config.ts debe tener environment: 'jsdom'"
+    severity: error
+
+  - id: react-component-testing/config-setup
+    type: config
+    target: "apps/web/vitest.config.ts"
+    expect: "setupFiles"
+    description: "vitest.config.ts debe tener setupFiles apuntando a src/test/setup.ts"
+    severity: warn
+
+  - id: react-component-testing/anti-pattern-fire-event
+    type: anti-pattern
+    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    expect: "fireEvent.change"
+    description: "NO usar fireEvent.change — usar await user.type() en su lugar"
+    severity: warn
+
+  - id: react-component-testing/anti-pattern-single-queryclient
+    type: anti-pattern
+    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    expect: "new QueryClient"
+    description: "Cada test debe crear un nuevo QueryClient — NO compartir entre tests"
+    severity: error
+
+  - id: react-component-testing/anti-pattern-render-async-rsc
+    type: anti-pattern
+    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    expect: "render"
+    description: "NO renderizar async Server Components en Vitest — usar Playwright E2E"
+    severity: error
+
+  - id: react-component-testing/pattern-render-utils
+    type: pattern
+    target: "apps/web/src/test/render-utils.tsx"
+    expect: "QueryClientProvider"
+    description: "Usar renderWithQuery wrapper con TestProviders para tests con TanStack Query"
+    severity: warn
+
+  - id: react-component-testing/pattern-user-event
+    type: pattern
+    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    expect: "userEvent"
+    description: "Usar userEvent.setup() con await para interacciones"
+    severity: warn
+
+  - id: react-component-testing/pattern-aria-assertions
+    type: pattern
+    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    expect: "getByRole"
+    description: "Usar queries por role (getByRole) en vez de getText para accesibilidad"
+    severity: warn
+
+  - id: react-component-testing/pattern-framer-motion-mock
+    type: pattern
+    target: "apps/web/src/test/__mocks__/framer-motion.tsx"
+    expect: "framer-motion"
+    description: "Mock de framer-motion en src/test/__mocks__/ para tests de componentes animados"
+    severity: warn
+
+  - id: react-component-testing/pattern-next-mocks
+    type: pattern
+    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    expect: "vi.mock"
+    description: "Mockear next/link y next/navigation en tests jsdom"
+    severity: warn
+
+  - id: react-component-testing/anti-pattern-assert-tailwind
+    type: anti-pattern
+    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    expect: "toHaveClass"
+    description: "NO testear clases Tailwind — testear comportamiento via roles/text"
+    severity: info
+
+  - id: react-component-testing/config-retry-false
+    type: config
+    target: "apps/web/src/test/render-utils.tsx"
+    expect: "retry"
+    description: "QueryClient de tests debe tener retry: false para evitar timeouts en error paths"
+    severity: warn
+
+  - id: react-component-testing/pattern-test-tags
+    type: pattern
+    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    expect: "tags"
+    description: "Vitest 4.1+: usar test tags para ejecutar subconjuntos de tests en CI"
+    severity: info

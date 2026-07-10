@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: event-driven-architecture
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: event-driven-architecture/typed-event-map
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "EventMap"
+    description: Event bus MUST use a typed EventMap to enforce compile-time safety on event names and payloads
+    severity: error
+
+  - id: event-driven-architecture/one-handler-per-side-effect
+    type: pattern
+    target: "apps/worker/src/events/handlers/**/*.ts"
+    expect: "on"
+    description: Each handler MUST perform exactly one side effect — never combine WS, cache, and stats in one handler
+    severity: warn
+
+  - id: event-driven-architecture/event-name-past-tense
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: ":"
+    description: Domain event names MUST use past-tense verb format (e.g. duel:resolved, player:deposited) with colon namespace
+    severity: warn
+
+  - id: event-driven-architecture/bigint-to-string
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "toString"
+    description: All BigInt values in event payloads MUST be converted to string before emitting (JSON serialization safety)
+    severity: error
+
+  - id: event-driven-architecture/bridge-layer
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "bridge"
+    description: Raw blockchain events MUST pass through a bridge/mapper layer before hitting the domain event bus
+    severity: warn
+
+  - id: event-driven-architecture/command-query-separation
+    type: pattern
+    target: "apps/worker/src/commands/**/*.ts"
+    expect: "command"
+    description: State-mutating functions MUST live in commands/ directory; read-only functions in queries/ — never mix
+    severity: warn
+
+  - id: event-driven-architecture/handler-error-boundary
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "catch"
+    description: Every async handler MUST be wrapped in try/catch with structured logging — never silently swallow rejections
+    severity: error
+
+  - id: event-driven-architecture/dryrun-replay
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "dryRun"
+    description: Event replay during startup MUST suppress WS notifications via dryRun mode to avoid stale messages
+    severity: error
+
+  - id: event-driven-architecture/no-circular-chains
+    type: anti-pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "emit"
+    description: Event handlers MUST NOT emit events that trigger other handlers in a circular chain — map and forbid cycles
+    severity: error
+
+  - id: event-driven-architecture/readonly-payloads
+    type: pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "Readonly"
+    description: Event payloads MUST be treated as Readonly<T> in handlers — never mutate incoming event data
+    severity: warn
+
+  - id: event-driven-architecture/eventemitter3-dep
+    type: version
+    target: "apps/worker/package.json"
+    expect: "eventemitter3"
+    description: Event bus SHOULD use eventemitter3 library for type-safe, high-throughput in-process pub/sub
+    severity: warn
+
+  - id: event-driven-architecture/no-wildcard-listeners
+    type: anti-pattern
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "'*'"
+    description: MUST NOT use wildcard listeners — all subscriptions MUST be explicit by event name
+    severity: warn

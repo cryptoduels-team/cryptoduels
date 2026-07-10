@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: contract-invariant-testing
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: contract-invariant-testing/foundry-toml-invariant
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "\\[invariant\\]"
+    description: "foundry.toml must have [invariant] section with runs and depth config"
+    severity: error
+
+  - id: contract-invariant-testing/invariant-accounting
+    type: pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "invariant_accountingBalance|invariant_accounting"
+    description: "Foundry invariant test suite must include invariant_accountingBalance"
+    severity: error
+
+  - id: contract-invariant-testing/invariant-induel
+    type: pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "invariant_inDuelConsistency|inDuel.*consistency"
+    description: "Invariant test suite must include inDuel consistency check"
+    severity: error
+
+  - id: contract-invariant-testing/invariant-fee
+    type: pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "invariant_feeExactness|fee.*exactness|expectedFees"
+    description: "Invariant test suite must include fee exactness check"
+    severity: error
+
+  - id: contract-invariant-testing/invariant-vrf-idempotency
+    type: pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "invariant_vrfIdempotency|vrf.*idempotency|duplicateResolve"
+    description: "Invariant test suite must include VRF idempotency check"
+    severity: error
+
+  - id: contract-invariant-testing/handler-pattern
+    type: pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "targetContract.*handler|targetContract.*Handler"
+    description: "Invariant tests must target the Handler contract, not the Vault directly"
+    severity: error
+
+  - id: contract-invariant-testing/ghost-variables
+    type: pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "ghost_totalDeposited|ghost_expectedFees|ghost_activeDuels"
+    description: "Handler must use ghost variables to track expected state for invariant assertions"
+    severity: error
+
+  - id: contract-invariant-testing/bound-over-assume
+    type: anti-pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "vm\\.assume\\(.*amount"
+    description: "Handlers must use bound() over vm.assume() for numeric ranges to avoid wasting fuzzer budget"
+    severity: warn
+
+  - id: contract-invariant-testing/multi-actor
+    type: pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "actors\\[\\]|makeAddr.*player|startPrank"
+    description: "Handler must use multiple actor addresses (at least 5) to catch multi-player bugs"
+    severity: error
+
+  - id: contract-invariant-testing/corpus-dir
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "corpus_dir"
+    description: "Invariant tests should use corpus_dir for coverage-guided replay in CI"
+    severity: warn
+
+  - id: contract-invariant-testing/depth-config
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "depth.*=.*(50|[7-9][0-9]|[1-9][0-9]{2,})"
+    description: "Invariant depth must be >= 50 (default 15 is too shallow for complex state)"
+    severity: warn
+
+  - id: contract-invariant-testing/vrf-mock-duplicate
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "fulfillTwice|duplicate.*callback|MockVRF"
+    description: "Tests must include VRF duplicate callback scenario via MockVRF"
+    severity: error

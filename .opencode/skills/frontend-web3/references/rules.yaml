@@ -1,0 +1,105 @@
+# Reglas verificables — Skill: frontend-web3
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  # --- Version rules ---
+  - id: frontend-web3/wagmi-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "wagmi@~2.x"
+    description: "wagmi debe ser ~2.x — tanto-widget requiere v2, no v3"
+    severity: error
+
+  - id: frontend-web3/viem-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "viem@^2.49.0"
+    description: "viem debe ser ^2.49.0+ — workspace pin verificado"
+    severity: error
+
+  - id: frontend-web3/tanto-widget-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "@sky-mavis/tanto-widget@^0.0.5"
+    description: "tanto-widget debe ser ^0.0.5 — pin verificado 2026-05-15"
+    severity: warn
+
+  # --- Anti-patterns ---
+  - id: frontend-web3/no-unlimited-approval
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "MaxUint256"
+    description: "No usar MaxUint256 para approval USDC — siempre exact amount"
+    severity: error
+
+  - id: frontend-web3/no-skynet-rpc
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "skynet"
+    description: "No usar Skynet RPC — sunset post-L2 hardfork"
+    severity: error
+
+  - id: frontend-web3/no-hardcoded-gas
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "gasPrice.*20.*gwei"
+    description: "No hardcodear gas total — usar useEstimateFeesPerGas"
+    severity: warn
+
+  - id: frontend-web3/no-frontend-event-subscriptions
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "watchContractEvent.*VAULT_ADDRESS.*DuelResolved"
+    description: "No mantener suscripciones on-chain desde frontend — todo via backend worker"
+    severity: warn
+
+  - id: frontend-web3/no-wagmi-v3-upgrade
+    type: anti-pattern
+    target: "apps/web/package.json"
+    expect: "wagmi.*3\\."
+    description: "No actualizar wagmi a v3 — tanto-widget requiere v2"
+    severity: error
+
+  # --- Pattern rules ---
+  - id: frontend-web3/exact-approval-pattern
+    type: pattern
+    target: "apps/web/**/useDeposit*"
+    expect: "parseUnits"
+    description: "useDeposit debe usar parseUnits para approval exacto"
+    severity: error
+
+  - id: frontend-web3/on-chain-verification
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "useWatchContractEvent"
+    description: "Verificar resultados on-chain con useWatchContractEvent, no confiar solo en WS"
+    severity: error
+
+  - id: frontend-web3/batch-reads
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "useReadContracts"
+    description: "Usar useReadContracts para multiples lecturas simultaneas — reduce RPC calls"
+    severity: warn
+
+  - id: frontend-web3/provider-tree
+    type: pattern
+    target: "apps/web/**/providers.tsx"
+    expect: "TantoProvider"
+    description: "Provider tree debe incluir TantoProvider con getDefaultConfig"
+    severity: error
+
+  - id: frontend-web3/transaction-states
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "useWaitForTransactionReceipt"
+    description: "Usar useWaitForTransactionReceipt para tracking de estado de transacciones"
+    severity: warn
+
+  - id: frontend-web3/bigint-to-string
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "\\.toString\\(\\)"
+    description: "Convertir BigInt a string antes de JSON.stringify — JSON.stringify throw en BigInt"
+    severity: warn

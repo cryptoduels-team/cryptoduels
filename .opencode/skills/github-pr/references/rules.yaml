@@ -1,0 +1,60 @@
+# Reglas verificables — Skill: github-pr
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: github-pr/convention-commit-format
+    type: convention
+    target: "**/AGENTS.md"
+    expect: "Conventional Commits"
+    description: "PR titles must follow Conventional Commits format (type: description)"
+    severity: warn
+
+  - id: github-pr/convention-branch-naming
+    type: convention
+    target: ".github/PULL_REQUEST_TEMPLATE.md"
+    expect: "feature/"
+    description: "Branch names must follow feature/ fix/ refactor/ chore/ pattern"
+    severity: warn
+
+  - id: github-pr/anti-scope-commas
+    type: anti-pattern
+    target: ".husky/.git-commit-msg"
+    expect: "fix(skills,docs)"
+    description: "Commit message scope must be single token — no commas allowed"
+    severity: error
+
+  - id: github-pr/anti-ai-attribution
+    type: anti-pattern
+    target: ".git/**"
+    expect: "Co-Authored-By: Claude"
+    description: "NEVER add AI attribution in commits or PR bodies"
+    severity: error
+
+  - id: github-pr/config-test-plan
+    type: pattern
+    target: "**/PULL_REQUEST_TEMPLATE.md"
+    expect: "Test plan"
+    description: "PR descriptions must include a ## Test plan section"
+    severity: warn
+
+  - id: github-pr/config-rollback-plan
+    type: pattern
+    target: "**/PULL_REQUEST_TEMPLATE.md"
+    expect: "Rollback"
+    description: "Contract and worker PRs must include a Rollback plan"
+    severity: error
+
+  - id: github-pr/config-title-length
+    type: pattern
+    target: ".husky/.git-commit-msg"
+    expect: "72"
+    description: "PR titles must be <= 72 characters for git log readability"
+    severity: warn
+
+  - id: github-pr/anti-vague-titles
+    type: anti-pattern
+    target: "**/PULL_REQUEST_TEMPLATE.md"
+    expect: "fix bug"
+    description: "PR titles must NOT use vague descriptions like 'fix bug' or 'update stuff'"
+    severity: warn
