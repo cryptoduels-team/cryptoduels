@@ -1,68 +1,64 @@
-# Reglas verificables — generado por update-skills (2026-07-09)
-# Skill: apple-experience-design
+# Reglas verificables — Skill: apple-experience-design
+# Formato: v1
+# Mantenido por update-skills. Consumido por verify-skills.
 
-apple-experience-design/motion-imports:
-  description: "Todos los imports de animación deben usar 'motion/react', no 'framer-motion'"
-  type: grep
-  pattern: 'from ["\']framer-motion["\']'
-  reject: true
-  fix: "Cambiar a 'motion/react'"
+rules:
+  - id: apple-experience-design/motion-imports
+    type: anti-pattern
+    target: "**/*.tsx"
+    expect: "from [\"']framer-motion[\"']"
+    description: "Todos los imports de animacion deben usar 'motion/react', no 'framer-motion'"
 
-apple-experience-design/spring-physics:
-  description: "Elementos interactivos deben usar spring physics, no ease-in-out/linear"
-  type: grep
-  pattern: 'transition.*ease-in-out|transition.*linear'
-  reject: true
-  fix: "Usar type: 'spring'"
+  - id: apple-experience-design/spring-physics
+    type: anti-pattern
+    target: "**/*.tsx"
+    expect: "transition.*ease-in-out|transition.*linear"
+    description: "Elementos interactivos deben usar spring physics, no ease-in-out/linear"
 
-apple-experience-design/press-feedback:
-  description: "Elementos interactivos deben tener whileTap con scale 0.97-0.98"
-  type: grep
-  pattern: 'whileTap.*scale.*0\.97|whileTap.*scale.*0\.98'
-  reject: false
-  note: "Verificar manualmente que cada botón/interactivo tenga press feedback"
+  - id: apple-experience-design/press-feedback
+    type: pattern
+    target: "**/*.tsx"
+    expect: "whileTap.*scale.*0\\.97|whileTap.*scale.*0\\.98"
+    description: "Elementos interactivos deben tener whileTap con scale 0.97-0.98"
 
-apple-experience-design/backdrop-filter-fixed:
-  description: "backdrop-filter solo en position: fixed o sticky, nunca en scroll lists"
-  type: grep
-  pattern: 'backdrop-filter.*position.*static|backdrop-filter.*position.*relative'
-  reject: true
-  fix: "Mover a position: fixed/sticky o eliminar"
+  - id: apple-experience-design/backdrop-filter-fixed
+    type: anti-pattern
+    target: "**/*.tsx"
+    expect: "backdrop-filter.*position.*static|backdrop-filter.*position.*relative"
+    description: "backdrop-filter solo en position: fixed o sticky, nunca en scroll lists"
 
-apple-experience-design/transform-only:
-  description: "Animar solo transform y opacity, nunca width/height/top/left"
-  type: grep
-  pattern: 'animate.*width:|animate.*height:|animate.*top:|animate.*left:'
-  reject: true
-  fix: "Usar transform: scaleX/scaleY/translateY"
+  - id: apple-experience-design/transform-only
+    type: anti-pattern
+    target: "**/*.tsx"
+    expect: "animate.*width:|animate.*height:|animate.*top:|animate.*left:"
+    description: "Animar solo transform y opacity, nunca width/height/top/left"
 
-apple-experience-design/liquid-glass-text-contrast:
-  description: "Nunca poner texto de cuerpo directamente sobre glass sobre fondos ocupados"
-  type: heuristic
-  note: "Verificar manualmente que glass chrome tenga texto en capa sólida"
+  - id: apple-experience-design/liquid-glass-text-contrast
+    type: llm-eval
+    target: "**/*.tsx"
+    expect: "Glass chrome debe tener texto en capa solida, nunca directamente sobre fondos ocupados"
+    description: "Nunca poner texto de cuerpo directamente sobre glass sobre fondos ocupados"
 
-apple-experience-design/reduced-motion:
-  description: "Cada spring debe tener fallback opacity-only para prefers-reduced-motion"
-  type: grep
-  pattern: 'prefers-reduced-motion'
-  reject: false
-  note: "Verificar manualmente que cada animación decorativa tenga fallback"
+  - id: apple-experience-design/reduced-motion
+    type: pattern
+    target: "**/*.tsx"
+    expect: "prefers-reduced-motion"
+    description: "Cada spring debe tener fallback opacity-only para prefers-reduced-motion"
 
-apple-experience-design/reduced-transparency-graduated:
-  description: "prefers-reduced-transparency debe tener fallback graduado (frostier primero, luego solid)"
-  type: grep
-  pattern: 'prefers-reduced-transparency.*reduce'
-  reject: false
-  note: "Verificar que el fallback sea frostier (mayor opacidad) antes de ir a solid"
+  - id: apple-experience-design/reduced-transparency-graduated
+    type: pattern
+    target: "**/*.css"
+    expect: "prefers-reduced-transparency.*reduce"
+    description: "prefers-reduced-transparency debe tener fallback graduado (frostier primero, luego solid)"
 
-apple-experience-design/one-accent:
-  description: "Un solo color accent marca interactividad — nada más lo usa"
-  type: heuristic
-  note: "Verificar manualmente que solo botones/links/toggles usen el accent"
+  - id: apple-experience-design/one-accent
+    type: llm-eval
+    target: "**/*.tsx"
+    expect: "Solo botones/links/toggles usan el accent color"
+    description: "Un solo color accent marca interactividad — nada mas lo usa"
 
-apple-experience-design/section-padding:
-  description: "Padding de sección mínimo py-16"
-  type: grep
-  pattern: 'py-[0-4]|py-[0-9]'
-  reject: false
-  note: "Verificar manualmente que secciones tengan py-16 o mayor"
+  - id: apple-experience-design/section-padding
+    type: pattern
+    target: "**/*.tsx"
+    expect: "py-1[6-9]|py-2[0-9]|py-[3-9][0-9]"
+    description: "Padding de seccion minimo py-16"

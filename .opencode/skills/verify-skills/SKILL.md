@@ -3,17 +3,17 @@ name: verify-skills
 description: >-
   Verify skill content against actual project code. Detects violations (code contradicts skill),
   not-implemented patterns (skill documents something not yet coded), and drift (version mismatches).
-  Uses structured Verifiable Rules blocks (YAML) instead of heuristic extraction. Supports llm-eval
-  for semantic rules. In --group mode, uses up to 4 parallel sub-agents with a queue. Pre-filters
-  by directory existence to collapse noise in pre-implementation. Read-only — never modifies project
-  code or skills. Triggers on verify-skills, verify, audit skills, check compliance, skill coverage.
+  Reads references/rules.yaml from each skill. Supports llm-eval for semantic rules. In --group mode,
+  uses sequential sub-agents via task(). Pre-filters by directory existence to collapse noise in
+  pre-implementation. Read-only — never modifies project code or skills.
+  Triggers on verify-skills, verify, audit skills, check compliance, skill coverage.
 trigger: "cuando se quiere verificar que el proyecto cumple lo documentado en las skills"
 scope: all
 auto_invoke:
   - "Verifying skill compliance against codebase"
   - "Auditing implementation coverage"
   - "Checking if code follows documented patterns"
-allowed-tools: Read, Glob, Grep, Bash, Agent, WebSearch
+allowed-tools: Read, Glob, Grep, Bash
 metadata:
   priority: 80
 ---
@@ -32,14 +32,75 @@ Complementa a `/update-skills` (que actualiza skills con info externa).
 | Output | Skill editada | Reporte de gaps (read-only) |
 | Accion | Edita SKILL.md | **NUNCA edita nada** — solo reporta |
 
+## Formato de reglas (rules.yaml)
+
+Cada skill puede tener `references/rules.yaml` — el contrato verificable entre la documentacion y el codigo real.
+
+```yaml
+# Reglas verificables — Skill: {skill-name}
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: ws-01
+    type: config
+    target: "apps/worker/**"
+    expect: "perMessageDeflate: false"
+    description: "WebSocketServer debe tener compresion desactivada"
+
+  - id: ws-02
+    type: anti-pattern
+    target: "**/package.json"
+    expect: "socket.io"
+    description: "No usar Socket.IO"
+
+  - id: ws-03
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ws@^8.20.0"
+    description: "ws debe estar en version 8.20+"
+
+  - id: dp-01
+    type: llm-eval
+    target: "apps/web/src/"
+    expect: "Los callbacks pesados deben memoizarse con useCallback"
+    description: "Componentes deben memoizar callbacks"
+    severity: warn
+```
+
+### Tipos de regla
+
+| Tipo | Como verifica | Ejemplo |
+|------|---------------|---------|
+| `config` | Grep por `expect` en los archivos del `target`. Si encuentra valor contradictorio → VIOLATION | Buscar `perMessageDeflate: false` |
+| `anti-pattern` | Grep por `expect` en `target`. Si encuentra → VIOLATION. Si no → OK | Buscar `socket.io` |
+| `version` | Leer package.json, comparar version contra `expect` | Comparar `ws@^8.20.0` |
+| `pattern` | Grep por nombre de funcion/clase en `target`. Si existe → OK | Buscar `safeParse` |
+| `convention` | Glob por estructura de directorios | Verificar que `apps/web/src/games/` existe |
+| `llm-eval` | Evaluacion cualitativa via sub-agente (ver Fase B) | "Los callbacks deben memoizarse" |
+
+### Campo severity (opcional)
+
+| Valor | Default si se omite |
+|-------|---------------------|
+| `error` | `error` (default para todos los tipos) |
+| `warn` | Regla informativa, no bloquea CI |
+| `info` | Solo reporta, sin accion |
+
+### Versionado del formato
+
+El header `# Formato: v1` indica la version del esquema. Si el formato evoluciona, bump el version y verificar compatibilidad hacia atras en Fase A.
+
+---
+
 ## Modos de invocacion
 
 | Modo | Ejemplo | Comportamiento |
 |------|---------|----------------|
-| Individual | `/verify-skills solidity-ronin` | Verifica 1 skill contra el proyecto |
-| Grupo | `/verify-skills --group backend` | Verifica todas las skills del grupo |
+| Individual | `/verify-skills solidity-ronin` | Verifica 1 skill contra el proyecto (inline, sin sub-agentes) |
+| Grupo | `/verify-skills --group backend` | Verifica todas las skills del grupo secuencialmente via `task()` |
 | Listar | `/verify-skills --list` | Muestra tabla de grupos (misma que update-skills) |
-| Resumen | `/verify-skills --summary` | Tabla rapida de coverage por grupo sin detalle |
+| Resumen | `/verify-skills --summary` | Una fila por grupo, sin detalle por skill ni por regla |
 
 ---
 
@@ -54,41 +115,35 @@ Leer `.opencode/skills/update-skills/groups.yaml` y mostrar la misma tabla de gr
 ### Flujo
 
 1. **Parsear argumento**: extraer nombre del grupo
-2. **Leer groups.yaml**: `.opencode/skills/update-skills/groups.yaml` (compartido)
+2. **Leer groups.yaml**: `.opencode/skills/update-skills/groups.yaml` (compartido con update-skills)
 3. **Validar grupo**: si no existe, mostrar error + tabla
-4. **Filtrar skills existentes**: verificar que cada SKILL.md existe
-5. **Pre-filtrar por directorio**: para cada skill, verificar si su directorio principal existe. Si no → colapsar (ver mas abajo)
-6. **Lanzar sub-agentes en cola**: max 4 simultaneos. Cada sub-agente ejecuta Fase A + B + C para su skill
-7. **Reporte consolidado**: tabla resumen con coverage
+4. **Filtrar skills existentes**: verificar que cada directorio `.opencode/skills/<nombre>/` existe. Los nombres en groups.yaml son **nombres de directorio**, no frontmatter `name`
+5. **Detectar huerfanas**: skills que existen como directorio pero no estan en ningun grupo → reportar como warning al final
+6. **Pre-filtrar por directorio**: para cada skill, verificar si su directorio principal existe (ver mapeo abajo). Si no → colapsar a un solo [SKIP]
+7. **Procesar secuencialmente via `task()`**: una skill a la vez (NO paralelo — OpenCode no soporta sub-agentes paralelos). Cada sub-agente ejecuta Fase A + B + C para su skill y devuelve SOLO la tabla markdown final
+8. **Reporte consolidado**: tabla resumen con coverage por skill + totales por grupo
 
 ### Profundidad por defecto
 
-- **Normal** (default): extrae las top 5-10 reglas verificables de cada skill, verifica con grep/read
-- **`--deep`**: extrae TODAS las reglas, anti-patrones, y versiones; verifica exhaustivamente
-
-### Paralelismo (solo modo --group)
-
-- **Por defecto: usar sub-agentes** con cola de hasta **4 simultaneos**
-- El orquestador lee groups.yaml, lanza las primeras 4 skills en sub-agentes
-- Conforme un sub-agente termina, lanza la siguiente skill de la cola
-- Cada sub-agente ejecuta Fase A + B + C para su skill y devuelve SOLO la tabla markdown final
-- El orquestador (proceso principal) nunca se satura: es el 5º proceso, solo recolecta resultados
-- Modo individual (`/verify-skills solidity-ronin`) se ejecuta inline sin agentes
+- **Normal** (default): verifica todas las reglas del `rules.yaml`
+- **`--deep`**: ademas de rules.yaml, extrae heuristicamente versiones y patrones del SKILL.md y los verifica
 
 ### Pre-filtro de directorios (control de ruido)
 
-Antes de ejecutar Fase A + B + C para una skill, verificar si su directorio principal existe:
+Antes de ejecutar Fase A + B + C, verificar si el directorio principal de la skill existe:
 
 1. Usar el mapeo `grupo → directorio` (ver tabla abajo)
-2. Si el directorio principal **no existe** → colapsar TODAS las reglas en una sola linea:
+2. Si el directorio **no existe** → colapsar TODAS las reglas en una sola linea:
 
 ```
 [SKIP] ws-protocol — Target directory "apps/worker/" does not exist (Pre-implementation)
 ```
 
-3. Solo si el directorio **existe** se procede a Fase A + B + C desglosando reglas individuales
+3. Solo si el directorio **existe** se procede a Fase A + B + C
 
-Esto evita que 300 reglas de NOT_IMPL en directorios aun no creados hagan el reporte ilegible.
+Con `--include-missing-dirs`: saltar el pre-filtro y evaluar reglas individualmente aunque el target no exista.
+
+Con `--violations-only`: los [SKIP] por directorio faltante se suprimen (no son violations).
 
 ---
 
@@ -96,117 +151,77 @@ Esto evita que 300 reglas de NOT_IMPL en directorios aun no creados hagan el rep
 
 ### Fase A: EXTRACCION DE REGLAS
 
-Leer la skill y buscar un bloque `## Verifiable Rules` al final del SKILL.md en formato YAML.
-
-Cada regla tiene esta estructura:
-
-```yaml
-## Verifiable Rules
-
-verifiable_rules:
-  - id: ws-01
-    type: config
-    target: "apps/worker/**"
-    expect: "perMessageDeflate: false"
-    description: "WebSocketServer debe tener compresion desactivada"
-  
-  - id: ws-02
-    type: anti-pattern
-    target: "package.json"
-    expect: "socket.io"
-    description: "No usar Socket.IO"
-  
-  - id: ws-03
-    type: version
-    target: "apps/worker/package.json"
-    expect: "ws@^8.20.0"
-    description: "ws debe estar en version 8.20+"
-  
-  - id: dp-01
-    type: llm-eval
-    target: "apps/web/src/components/"
-    expect: "Los callbacks pesados deben memoizarse con useCallback"
-    description: "Componentes deben memoizar callbacks"
-```
-
-El tipo `type` en `verifiable_rules` puede ser:
-
-| Tipo | Como verifica | Ejemplo |
-|------|---------------|---------|
-| `config` | Grep por el valor exacto en los archivos del `target` | Buscar `perMessageDeflate: false` |
-| `anti-pattern` | Grep inverso: si encuentra `expect` en `target`, es VIOLATION | Buscar `socket.io` |
-| `version` | Leer package.json y comparar version contra `expect` | Comparar `ws@^8.20.0` |
-| `pattern` | Glob + grep por nombre de funcion/clase | Buscar `safeParse` en archivos |
-| `convention` | Glob por estructura de directorios | Verificar que `apps/web/src/games/` existe |
-| `llm-eval` | Evaluacion cualitativa (ver Fase B) | "Los callbacks deben memoizarse" |
-
-#### Regla de oro
-
-Si una skill **NO tiene** un bloque `## Verifiable Rules`, el verificador la salta con:
-
-```
-[SKIP] ws-protocol — No tiene bloque Verifiable Rules (skill-no-verifiable-rules)
-```
-
-Esto elimina la ambiguedad de la extraccion heuristica. Las skills Sin reglas declarativas se saltan, no se interpretan.
+1. Buscar `references/rules.yaml` en el directorio de la skill
+2. Si **no existe** → `[SKIP] {skill} — No tiene references/rules.yaml (skill-no-rules)`
+3. Si existe → leer y parsear el YAML
+4. Si el YAML esta **malformado** → `[ERROR] {skill} — rules.yaml malformado: {detalle del error de parseo}`
+5. Verificar el header `# Formato: v1`. Si no existe o es desconocido → `[ERROR] {skill} — Formato de rules.yaml no soportado`
+6. Extraer la lista `rules:` del YAML
 
 ### Fase B: VERIFICACION
 
-Para cada regla extraida, ejecutar la verificacion:
+Para cada regla, ejecutar la verificacion segun `type`:
 
-#### Verificacion de config
+#### config
 ```
 Regla: "perMessageDeflate: false en WebSocketServer"
-→ Grep "perMessageDeflate" en apps/worker/**
-→ Si encuentra "perMessageDeflate: true" → VIOLATION
-→ Si encuentra "perMessageDeflate: false" → OK
-→ Si no encuentra nada → NOT_IMPL (no hay WebSocketServer aun)
+→ Grep "perMessageDeflate" en target
+→ Si encuentra valor contradictorio (true) → VIOLATION
+→ Si encuentra el valor esperado (false) → OK
+→ Si no encuentra nada → NOT_IMPL
 ```
 
-#### Verificacion de anti-pattern
+#### anti-pattern
 ```
 Regla: "NEVER use Socket.IO"
-→ Grep "socket.io" en package.json + codigo
+→ Grep "expect" (socket.io) en target
 → Si encuentra → VIOLATION
 → Si no encuentra → OK
 ```
 
-#### Verificacion de version
+#### version
 ```
 Regla: "ws@^8.20.0"
-→ Leer package.json de apps/worker/
-→ Si ws no esta → NOT_IMPL
-→ Si version matchea → OK
+→ Leer package.json del target
+→ Si la libreria no esta → NOT_IMPL
+→ Si version matchea expect → OK
 → Si version es menor → DRIFT
 ```
 
-#### Verificacion de patron
+#### pattern
 ```
 Regla: "Usar Zod safeParse, nunca .parse()"
-→ Grep ".parse(" en apps/worker/src/ (excluyendo safeParse)
-→ Si encuentra → VIOLATION
-→ Grep "safeParse" → si existe → OK
-→ Si no hay ni parse ni safeParse → NOT_IMPL
+→ Grep "expect" (safeParse) en target
+→ Si existe → OK
+→ Si no existe → NOT_IMPL
 ```
 
-#### Verificacion cualitativa (llm-eval)
+#### convention
+```
+Regla: "Directorio apps/web/src/games/ debe existir"
+→ Glob target
+→ Si existe → OK
+→ Si no existe → NOT_IMPL
+```
 
-Para reglas semánticas que no pueden verificarse con grep (ej: "Los callbacks deben memoizarse", "Los handlers deben ser puros"):
+#### llm-eval (evaluacion cualitativa)
 
-1. Leer los archivos del `target` (tipicamente componentes, modulos, o directorios enteros)
-2. Evaluar cualitativamente si el codigo cumple la regla
+Para reglas semanticas que no pueden verificarse con grep:
+
+1. Leer los archivos del `target`
+2. Evaluar cualitativamente si el codigo cumple la regla descrita en `expect`
 3. Usar el contexto completo de los archivos, no solo lineas sueltas
 
-```
-Regla (llm-eval): "Los callbacks pesados deben memoizarse con useCallback"
-→ Leer archivos en apps/web/src/components/
-→ Evaluar si hay callbacks inline que deberian estar memoizados
-→ Si no hay callbacks sin memoizar → OK
-→ Si hay callbacks claramente memoizables sin memoizar → VIOLATION
-→ Si no hay certeza clara → UNKNOWN (NUNCA false-positive)
-```
+**Calibracion de certeza** (obligatoria):
 
-**Regla de UNKNOWN**: Si el sub-agente no tiene suficiente certeza (no vio patrones claros, el codigo usa hooks raros, hay mezcla de patrones), marcar `UNKNOWN`. UNKNOWN no es error ni warning — es "no puedo determinarlo con confianza". Esto evita falsos positivos que ruiden el reporte.
+| Instancias del patron encontradas | Veredicto |
+|-----------------------------------|----------|
+| ≥3 instancias que violan la regla | VIOLATION |
+| 1-2 instancias ambiguas | UNKNOWN |
+| 0 instancias, codigo existe | OK |
+| Codigo no existe (dir vacia o sin archivos) | NOT_IMPL |
+
+**Regla de UNKNOWN**: UNKNOWN no es error ni warning — es "no puedo determinarlo con confianza". Esto evita falsos positivos.
 
 ### Fase C: CLASIFICACION Y REPORTE
 
@@ -220,9 +235,31 @@ Cada regla verificada cae en una de 5 categorias:
 | `DRIFT` | Version o config no coincide | [DRIFT] |
 | `UNKNOWN` | llm-eval sin certeza suficiente | [UNKNOWN] |
 
-**NOT_IMPL no es un error** — el proyecto esta en pre-implementacion. Es informativo: "esto esta pendiente".
+**NOT_IMPL no es un error** — el proyecto esta en pre-implementacion. Es informativo.
 
-**UNKNOWN no es un error** — significa que la verificacion cualitativa no pudo determinar si se cumple o no. Aparece solo en reglas `llm-eval`. No genera falsos positivos.
+**UNKNOWN no es un error** — aparece solo en reglas `llm-eval`. No genera falsos positivos.
+
+---
+
+## Coverage y Estado
+
+### Formula de coverage
+
+```
+coverage = OK / (OK + VIOLATION + NOT_IMPL + DRIFT)
+```
+
+UNKNOWN se excluye del denominador (no se puede verificar, no cuenta contra el coverage).
+
+### Umbrales de Estado
+
+| Coverage | Estado | Significado |
+|----------|--------|--------------|
+| 0-25% | `Pre-impl` | Mayoria no implementado |
+| 26-75% | `Parcial` | Implementacion en progreso |
+| 76-100% | `Completo` | Implementacion madura |
+
+Si hay ≥1 VIOLATION → el Estado se muestra como `Violation!` sin importar el coverage.
 
 ---
 
@@ -232,67 +269,48 @@ Cada regla verificada cae en una de 5 categorias:
 
 ```
 === ws-protocol (8 reglas verificadas) ===
-  [OK]       perMessageDeflate: false — apps/worker/ no existe aun (skip)
-  [NOT_IMPL] WebSocketServer setup — no hay apps/worker/src/ws/
-  [NOT_IMPL] Heartbeat timer 30s — no hay implementacion
-  [NOT_IMPL] SIWE auth flow — no hay auth handler
-  [NOT_IMPL] Custom close codes — no hay WS server
-  [OK]       Socket.IO banned — no aparece en ningun package.json
-  [DRIFT]    ws version: skill dice ^8.20.0, no instalado
-  [NOT_IMPL] Rate limiting per connection — no hay implementacion
+  [OK]         perMessageDeflate: false — encontrado en apps/worker/src/ws/server.ts:42
+  [NOT_IMPL]   Heartbeat timer 30s — no hay implementacion
+  [NOT_IMPL]   SIWE auth flow — no hay auth handler
+  [VIOLATION]  Socket.IO banned — encontrado en apps/worker/package.json:15
+  [DRIFT]      ws version: skill dice ^8.20.0, instalado ^8.18.0
+  [UNKNOWN]    Rate limiting per connection — llm-eval sin certeza (1 instancia ambigua)
 
-  Resultado: 2 OK | 0 Violation | 5 Not Impl | 1 Drift
-  Coverage: 25% (2/8)
+  Resultado: 1 OK | 1 Violation | 3 Not Impl | 1 Drift | 1 Unknown
+  Coverage: 17% (1/6)
+  Estado: Violation!
 ```
 
 ### Reporte consolidado (tabla)
 
 ```
-| Skill | OK | Viol | NImpl | Drift | Unknown | Coverage | Estado |
-|-------|----|------|-------|-------|---------|----------|--------|
-| ws-protocol | 2 | 0 | 5 | 1 | 0 | 25% | Pre-impl |
-| redis-patterns | 1 | 0 | 7 | 0 | 0 | 12% | Pre-impl |
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|-------|----|------|------|-------|-----|----------|--------|
+| ws-protocol | 1 | 1 | 3 | 1 | 1 | 17% | Violation! |
 | solidity-ronin | 5 | 0 | 3 | 0 | 0 | 62% | Parcial |
-| security-hardening | 3 | 1 | 4 | 0 | 1 | 37% | Violation! |
+| security-hardening | 3 | 0 | 4 | 0 | 1 | 43% | Parcial |
 ```
 
-### Reporte con pre-filtro de directorios
+### Reporte --summary (una fila por grupo)
 
 ```
-  [SKIP] ws-protocol — Target directory "apps/worker/" does not exist (Pre-implementation)
-  [SKIP] redis-patterns — Target directory "apps/worker/" does not exist (Pre-implementation)
-  [OK]   solidity-ronin — contracts/ existe, verificando...
-=== solidity-ronin (8 reglas, contracts/ existe) ===
-  [OK]   UUPS proxy pattern — contracts/ usa hardhat-deploy
-  [OK]   VRF integration — contracts/imports/royco/ esta presente
-  ...
+| Grupo | Skills | Reglas | OK | Viol | NImpl | Drift | Unk | Coverage |
+|-------|--------|--------|----|------|-------|-------|-----|----------|
+| backend | 13 | 104 | 12 | 1 | 88 | 3 | 0 | 11% |
+| blockchain | 11 | 87 | 45 | 0 | 35 | 7 | 0 | 52% |
 ```
 
-### Resumen por grupo
+### Skills huerfanas (al final del reporte)
 
 ```
-=== Grupo: backend (13 skills, 104 reglas) ===
-  OK:        12 (11%)
-  Violation:  1 (1%)
-  Not Impl:  88 (85%)
-  Drift:      3 (3%)
-
-  Estado general: PRE-IMPLEMENTACION
-  Prioridad: Las 1 violation(es) requieren atencion
+=== Skills huerfanas (no en ningun grupo) ===
+  - redis-rate-limiting (merged into redis-patterns, dir still exists)
+  - nonce-management (merged into operator-wallet-management, dir still exists)
 ```
 
 ---
 
-## Contexto del proyecto
-
-El proyecto CryptoDuels esta en **pre-implementacion**. La mayoria de skills documentan patrones que AUN no estan codificados. Por lo tanto:
-
-- Un alto % de `NOT_IMPL` es **esperado y normal**
-- Las `VIOLATION` son las unicas que requieren accion inmediata
-- Los `DRIFT` son informativos (version en skill vs version en package.json)
-- El valor real del comando crece conforme se implementa codigo
-
-### Mapeo grupo → directorio principal
+## Mapeo grupo → directorio principal
 
 | Grupo | Directorio(s) a verificar |
 |-------|--------------------------|
@@ -309,45 +327,60 @@ El proyecto CryptoDuels esta en **pre-implementacion**. La mayoria de skills doc
 
 ---
 
+## Exit codes (CI)
+
+| Exit code | Condicion |
+|-----------|-----------|
+| 0 | No hay VIOLATION (puede haber NOT_IMPL, DRIFT, UNKNOWN) |
+| 1 | ≥1 VIOLATION encontrada |
+| 2 | Error de parseo YAML o formato no soportado |
+
+---
+
 ## Flags
 
 | Flag | Efecto |
 |------|--------|
-| `--group <nombre>` | Verificar todas las skills del grupo (usa sub-agentes, max 4 simultaneos) |
+| `--group <nombre>` | Verificar todas las skills del grupo secuencialmente via `task()` |
 | `--list` | Mostrar tabla de grupos |
-| `--summary` | Solo tabla resumen, sin detalle por regla |
-| `--deep` | Extraer TODAS las reglas (no solo top 10) |
-| `--violations-only` | Solo mostrar violaciones (skip OK, NOT_IMPL, UNKNOWN) |
-| `--no-agents` | Forzar ejecucion inline (sin sub-agentes, incluso en --group) |
-| `--include-missing-dirs` | Saltar el pre-filtro de directorios (evaluar reglas aunque el target no exista) |
+| `--summary` | Una fila por grupo, sin detalle por skill ni por regla |
+| `--deep` | Ademas de rules.yaml, extraer heuristicamente versiones y patrones del SKILL.md |
+| `--violations-only` | Solo mostrar VIOLATION (suprime OK, NOT_IMPL, UNKNOWN, SKIP) |
+| `--no-agents` | Forzar ejecucion inline (sin task(), incluso en --group) |
+| `--include-missing-dirs` | Saltar el pre-filtro de directorios |
 
 ## Quality Gates
 
 | Gate | Criterio | Accion si falla |
 |------|----------|-----------------|
-| G1 | Skill existe | Warning y skip |
-| G2 (pre-filter) | Directorio target existe | Colapsar todas las reglas a un solo [SKIP] |
-| G3 | Skill tiene bloque `## Verifiable Rules` | [SKIP] skill-no-verifiable-rules |
-| G4 | Al menos 1 regla verificable en el bloque | Warning: "skill tiene bloque vacio" |
-| G5 | llm-eval: certeza suficiente | Marcar UNKNOWN en lugar de VIOLATION |
+| G1 | Skill directorio existe | Warning y skip |
+| G2 | Directorio target del grupo existe | Colapsar todas las reglas a [SKIP] |
+| G3 | Skill tiene `references/rules.yaml` | [SKIP] skill-no-rules |
+| G4 | rules.yaml parsea correctamente | [ERROR] con detalle del fallo |
+| G5 | Header `# Formato: v1` presente | [ERROR] formato no soportado |
+| G6 | ≥1 regla en el array `rules:` | Warning: "rules.yaml vacio" |
+| G7 | llm-eval: certeza suficiente (≥3 instancias) | Marcar UNKNOWN, no VIOLATION |
 
 ## Anti-patrones del verificador
 
 | Anti-patron | Correcto |
 |-------------|----------|
 | Reportar NOT_IMPL como error | NOT_IMPL es informativo, no error |
-| Reportar UNKNOWN como VIOLATION | UNKNOWN significa "no tengo certeza" — no false-positivos |
+| Reportar UNKNOWN como VIOLATION | UNKNOWN significa "no tengo certeza" |
 | Modificar codigo o skills | NUNCA — verify-skills es read-only |
-| Verificar skills sin bloque `## Verifiable Rules` | [SKIP] skill-no-verifiable-rules |
-| Grep sin scope de directorio | Usar `target` del bloque de reglas o mapeo grupo→directorio |
-| Reportar anti-patron como VIOLATION sin evidencia | Mostrar la linea exacta y archivo donde se encontro |
-| Desglosar NOT_IMPL cuando el directorio no existe | Colapsar a un solo [SKIP] — ahorra ruido |
+| Verificar skills sin `references/rules.yaml` | [SKIP] skill-no-rules |
+| Grep sin scope de directorio | Usar `target` del rules.yaml o mapeo grupo→directorio |
+| Reportar VIOLATION sin evidencia | Mostrar la linea exacta y archivo donde se encontro |
+| Desglosar NOT_IMPL cuando el directorio no existe | Colapsar a un solo [SKIP] |
+| Buscar `## Verifiable Rules` inline en SKILL.md | El formato correcto es `references/rules.yaml` |
 
 ## Cross-references
 
 | Skill | Relacion |
 |-------|----------|
-| `update-skills` | Comparte groups.yaml. verify-skills consume, update-skills mantiene |
+| `update-skills` | Comparte groups.yaml. verify-skills consume rules.yaml, update-skills lo mantiene |
+| `learn` | Crea skills con rules.yaml inicial (puede estar vacio) |
+| `skill-creator` | Documenta el formato rules.yaml en su template |
 | `enforce-skills` | enforce-skills carga skills para ejecutar trabajo; verify-skills audita post-facto |
 | `enterprise-review` | Puede invocar verify-skills como paso previo a review |
 | `skill-sync` | Mantiene groups.yaml actualizado |
