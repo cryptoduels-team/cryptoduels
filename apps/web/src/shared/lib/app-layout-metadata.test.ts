@@ -1,17 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { privateRouteMetadata } from './site-metadata';
 
-describe('(app)/layout.tsx metadata (seo-07)', () => {
-  const layoutPath = resolve(__dirname, '../../../app/(app)/layout.tsx');
-  const content = readFileSync(layoutPath, 'utf-8');
-
-  it('exports metadata with robots index:false', () => {
-    expect(content).toMatch(/robots:\s*\{/);
-    expect(content).toMatch(/index:\s*false/);
+describe('privateRouteMetadata', () => {
+  it('exports robots with index:false', () => {
+    expect(privateRouteMetadata.robots).toEqual(
+      expect.objectContaining({ index: false }),
+    );
   });
 
-  it('exports metadata with robots follow:false', () => {
-    expect(content).toMatch(/follow:\s*false/);
+  it('exports robots with follow:false', () => {
+    expect(privateRouteMetadata.robots).toEqual(
+      expect.objectContaining({ follow: false }),
+    );
   });
 });

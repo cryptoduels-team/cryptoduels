@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
-import { formatUnits } from 'viem';
 import { useDuelResultVerification } from '../hooks/useDuelResultVerification';
+import { PrizeDisplay } from './PrizeDisplay';
 
 interface Props {
   duelId: bigint;
@@ -52,7 +52,7 @@ export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDu
         <div>
           <span aria-label="Resultado verificado en blockchain">Verificado on-chain</span>
           {isWinner && (
-            <p className="tabular-nums">Ganaste {formatUnits(state.verifiedResult.prize, 6)} USDC</p>
+            <PrizeDisplay prize={state.verifiedResult.prize} />
           )}
         </div>
       )}
@@ -61,7 +61,7 @@ export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDu
         <div>
           <span aria-label="Resultado finalizado en blockchain">Finalizado</span>
           {isWinner && (
-            <p className="tabular-nums">Ganaste {formatUnits(state.verifiedResult.prize, 6)} USDC</p>
+            <PrizeDisplay prize={state.verifiedResult.prize} />
           )}
         </div>
       )}
@@ -71,7 +71,7 @@ export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDu
           <strong>Discrepancia detectada</strong>
           <p>El resultado on-chain prevalece. Funds siguen al ganador real.</p>
           {isWinner && (
-            <p className="tabular-nums">Ganaste {formatUnits(state.verifiedResult.prize, 6)} USDC</p>
+            <PrizeDisplay prize={state.verifiedResult.prize} />
           )}
         </div>
       )}

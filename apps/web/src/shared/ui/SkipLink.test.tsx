@@ -18,7 +18,7 @@ describe('SkipLink', () => {
   it('is visually hidden but focusable via Tab', () => {
     render(<SkipLink />);
     const link = screen.getByRole('link', { name: /saltar al contenido/i });
-    expect(link.className).toContain('sr-only');
+    expect(link).toHaveClass('sr-only');
     expect(link.tagName).toBe('A');
   });
 
@@ -27,6 +27,6 @@ describe('SkipLink', () => {
     const link = screen.getByRole('link', { name: /saltar al contenido/i });
     link.focus();
     expect(link).toHaveFocus();
-    expect(link.className).toContain('focus:not-sr-only');
+    expect(link).toHaveClass('focus:not-sr-only');
   });
 });

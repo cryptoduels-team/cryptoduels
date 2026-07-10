@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { motionTokens } from './motion-tokens';
 
-describe('motionTokens (dtf-01)', () => {
+describe('motionTokens', () => {
   describe('easing', () => {
     it('exports four named easing curves as const tuples', () => {
       expect(motionTokens.easing).toBeDefined();
@@ -36,7 +36,7 @@ describe('motionTokens (dtf-01)', () => {
     });
   });
 
-  it('is frozen (immutable) — as const assertion', () => {
+  it('top-level object is frozen (Object.freeze is shallow — nested objects rely on `as const` for compile-time protection)', () => {
     expect(Object.isFrozen(motionTokens)).toBe(true);
   });
 });

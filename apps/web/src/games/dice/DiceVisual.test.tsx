@@ -28,7 +28,7 @@ describe('DiceVisual — render contract', () => {
   it('DV.3 — isRolling=true toggles animate-dice-tumble class and clears the resting transform', () => {
     const { container } = render(<DiceVisual face={2} isRolling />);
     const cube = container.firstElementChild as HTMLElement;
-    expect(cube.className).toContain('animate-dice-tumble');
+    expect(cube).toHaveClass('animate-dice-tumble');
     expect(cube.style.transform).toBe('');
     expect(cube.style.transition).toBe('none');
   });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import sitemap from '../../../app/sitemap';
 
-describe('sitemap.ts (seo-01/seo-08)', () => {
+describe('sitemap.ts', () => {
   it('returns an array of sitemap entries', () => {
     const result = sitemap();
     expect(Array.isArray(result)).toBe(true);
@@ -24,5 +24,14 @@ describe('sitemap.ts (seo-01/seo-08)', () => {
     const landing = result.find((e) => e.url === 'https://cryptoduels.gg');
     expect(landing).toBeDefined();
     expect(landing?.priority).toBe(1.0);
+  });
+
+  it('each URL is a valid HTTPS URL with non-empty hostname', () => {
+    const result = sitemap();
+    for (const entry of result) {
+      const url = new URL(entry.url);
+      expect(url.protocol).toBe('https:');
+      expect(url.hostname).toBeTruthy();
+    }
   });
 });
