@@ -85,6 +85,10 @@ export function useDuelResultVerification(
       if (!duelId) return;
       if (terminalRef.current) return;
 
+      // onSkip omitted — structured logging (console.info) was removed with grv-05.
+      // TODO-SPEC: wire onSkip to console.error with JSON for fund-adjacent skip events
+      // (partial-decode, missing-args) — GGA Security Logging rule requires structured logs.
+      // The onSkip API remains available in extractAndVerifyDuelLog for future wiring.
       const outcome = extractAndVerifyDuelLog(
         logs as ReadonlyArray<DuelResolvedLog>,
         duelId,
@@ -100,10 +104,7 @@ export function useDuelResultVerification(
       if (outcome.state === 'mismatch') {
         setState({ kind: 'mismatch', verifiedResult: outcome.verifiedResult });
       } else {
-        // Capture blockNumber from the log for finality tracking
-        const log = logs[0] as DuelResolvedLog | undefined;
-        const blockNumber = log && 'blockNumber' in log ? (log as { blockNumber: bigint }).blockNumber ?? 0n : 0n;
-        setState({ kind: 'verified', verifiedResult: outcome.verifiedResult, blockNumber });
+        setState({ kind: 'verified', verifiedResult: outcome.verifiedResult, blockNumber: outcome.verifiedResult.blockNumber });
       }
     },
   });
@@ -119,7 +120,7 @@ export function useDuelResultVerification(
   // biome-ignore lint/correctness/useExhaustiveDependencies: only safeBlock triggers finality check
   useEffect(() => {
     if (state.kind !== 'verified' || !safeBlock) return;
-    if (state.blockNumber <= safeBlock) {
+    if (state.blockNumber > 0n && state.blockNumber <= safeBlock) {
       setState({ kind: 'finalized', verifiedResult: state.verifiedResult });
       // Cleanup sessionStorage on finalized
       if (duelId) sessionStorage.removeItem(storageKey(duelId));

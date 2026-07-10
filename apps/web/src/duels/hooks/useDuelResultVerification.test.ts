@@ -92,6 +92,7 @@ describe('useDuelResultVerification', () => {
         prize: 20_000_000n,
         seed: 123456n,
         gameType: 1,
+        blockNumber: 100n,
       });
     }
   });
@@ -152,6 +153,28 @@ describe('useDuelResultVerification', () => {
     });
 
     expect(result.current.state.kind).toBe('mismatch');
+  });
+
+  it('walks past malformed logs and resolves to verified from valid entry', () => {
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+    act(() => {
+      result.current.markOptimistic();
+    });
+
+    act(() => {
+      capturedOnLogs!([
+        {} as Record<string, never>,
+        { args: { duelId: 99n, winner: PLAYER_B } },
+        { args: { duelId: DUEL_ID } },
+        makeDuelResolvedLog(DUEL_ID, PLAYER_A),
+      ]);
+    });
+
+    expect(result.current.state.kind).toBe('verified');
+    if (result.current.state.kind === 'verified') {
+      expect(result.current.state.blockNumber).toBe(100n);
+    }
   });
 
   it('changing duelId resets state machine (R3-01 fund-safety)', () => {
