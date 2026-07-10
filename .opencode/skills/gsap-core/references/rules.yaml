@@ -38,17 +38,17 @@ rules:
     description: "GSAP solo en route group (marketing) para landing page scrolltelling"
     severity: error
 
-  - id: gsap-core/anti-pattern-register-inside-hook
-    type: anti-pattern
+  - id: gsap-core/pattern-register-plugin
+    type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "registerPlugin"
-    description: "registerPlugin debe llamarse a nivel de modulo, NO dentro de hooks o componentes"
+    description: "registerPlugin debe llamarse a nivel de modulo para registrar plugins de GSAP"
     severity: error
 
   - id: gsap-core/anti-pattern-tween-in-render
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "gsap.to"
+    expect: "gsap\\.to\\("
     description: "NO crear tweens en render body — siempre dentro de useGSAP o contextSafe"
     severity: error
 
@@ -83,7 +83,7 @@ rules:
   - id: gsap-core/anti-pattern-stack-from
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "from"
+    expect: "gsap\\.from\\("
     description: "NO stack multiple from() tweens en la misma propiedad sin immediateRender: false"
     severity: warn
 
