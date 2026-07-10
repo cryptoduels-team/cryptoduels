@@ -263,47 +263,49 @@ Principios de merge (detallados en `references/merge-strategy.md`):
 
 #### Step 6b: Sincronizar rules.yaml (CONTRATO VERIFICABLE — solo si existe)
 
-> **Condicional**: este paso SOLO ejecuta si el skill tiene `references/rules.yaml`. Si no existe, skip este paso (la mayoria de skills no lo tienen). Solo 2-3 skills en el proyecto usan rules.yaml actualmente.
+> **Condicional**: este paso SOLO ejecuta si el skill tiene `references/rules.yaml`. Si no existe, skip este paso. Solo 2-3 skills en el proyecto usan rules.yaml actualmente.
 
-Tras actualizar el SKILL.md, el contrato de verificación (`references/rules.yaml`) debe reflejar los mismos cambios. Sin esto, `verify-skills` detecta DRIFT entre lo documentado y lo verificado.
+Tras actualizar el SKILL.md, el contrato de verificacion (`references/rules.yaml`) debe reflejar los mismos cambios. Sin esto, `verify-skills` detecta DRIFT entre lo documentado y lo verificado.
 
-**I. Version Sync** — Si el merge modificó una versión de librería:
-
-1. Leer `references/rules.yaml` si existe
-2. Buscar reglas con `type: version` donde `library` coincida con la librería actualizada
-3. Por cada match, actualizar `expect` a la nueva versión
-4. Si no existe regla de version para esa librería pero es una dependencia core del proyecto, añadirla:
+**Formato del archivo** (schema v1 — ver `verify-skills` SKILL.md seccion "Formato de reglas"):
 
 ```yaml
-type: version
-id: <skill>/<lib-name>
-library: <nombre>
-expect: "<version>"
-rationale: "Version trackeada para deteccion de DRIFT por verify-skills"
+# Reglas verificables — Skill: {skill-name}
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: {skill-name}/{rule-id}
+    type: config | anti-pattern | version | pattern | convention | llm-eval
+    target: "{glob pattern}"
+    expect: "{expected value or pattern}"
+    description: "{what this rule checks}"
+    severity: error | warn | info
 ```
+
+**I. Version Sync** — Si el merge modifico una version de libreria:
+
+1. Leer `references/rules.yaml` si existe
+2. Buscar reglas con `type: version` donde `expect` coincida con la libreria actualizada
+3. Por cada match, actualizar `expect` a la nueva version
+4. Si no existe regla de version para esa libreria pero es una dependencia core del proyecto, anadirla al array `rules:`
 
 **II. Rule Evolution** — Tras el merge, evaluar cada delta significativo:
 
-> Pregunta: "¿Esta nueva información es verificable mecánicamente vía grep/AST?"
+> Pregunta: "Esta nueva informacion es verificable mecanicamente via grep/AST?"
 
-Si es SÍ → añadir entrada al final de `references/rules.yaml`:
+Si es SI → anadir entrada al array `rules:` en `references/rules.yaml`:
 
 | Si el delta contiene... | Tipo de regla a crear |
 |---|---|
-| Nueva versión mínima / breaking change | `type: version` con `expect` actualizado |
-| Nuevo anti-patrón documentado | `type: anti-pattern` con `rule` extraída del texto |
-| Nueva convención / best practice | `type: convention` con `rule` y `severity` |
-| Nueva restricción de seguridad | `type: security` con `rule` y `severity: critical` |
+| Nueva version minima / breaking change | `type: version` con `expect` actualizado |
+| Nuevo anti-patron documentado | `type: anti-pattern` con `expect` extraido del texto |
+| Nueva convencion / best practice | `type: convention` con `expect` y `severity` |
+| Nueva restriccion de seguridad | `type: anti-pattern` con `expect` y `severity: error` |
 
-Usar el mismo formato plano del archivo existente. Asignar `id` secuencial (`<skill>/<n>` o `<skill>/<topic>`).
+Usar el formato array `rules:` del schema v1. Asignar `id` como `{skill-name}/{topic}`.
 
-Si no existe `references/rules.yaml` → CREARLO con un solo comentario y array vacío:
-
-```yaml
-# Reglas verificables — generado por update-skills
-```
-
-**III. Scaffolding para skills nuevas** — Si update-skills está creando una skill (caso borde, normalmente `/learn` lo hace), el esqueleto inicial DEBE incluir `references/rules.yaml` con el header comentado. Ver `/learn` skill para el template completo.
+Si no existe `references/rules.yaml` → CREARLO con header de formato v1 y array `rules: []`.
 
 #### Step 7: Validar y reportar
 

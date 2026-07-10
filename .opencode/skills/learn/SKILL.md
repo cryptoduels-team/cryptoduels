@@ -168,13 +168,27 @@ Crear el directorio y archivos:
     rules.yaml    (contrato verificable — OBLIGATORIO siempre)
 ```
 
-**`references/rules.yaml` scaffolding** — crear con header comentado, listo para que `update-skills` y `verify-skills` lo consuman:
+**`references/rules.yaml` scaffolding** — crear con header de formato, listo para que `update-skills` añada reglas y `verify-skills` las consuma:
 
 ```yaml
-# Reglas verificables — anadidas por update-skills automaticamente
-# verify-skills evalua estas reglas contra el codigo real
+# Reglas verificables — Skill: {skill-name}
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules: []
 ```
-Este archivo es el CONTRATO VERIFICABLE entre la documentación (SKILL.md) y el código real. Sin él, `verify-skills` no tiene reglas que auditar y la skill queda fuera del sistema de verificación. Siempre crear, aunque esté vacío.
+Este archivo es el CONTRATO VERIFICABLE entre la documentacion (SKILL.md) y el codigo real. Sin el, `verify-skills` no tiene reglas que auditar y la skill queda fuera del sistema de verificacion. Siempre crear, aunque el array `rules:` este vacio.
+
+Si la investigacion ya identifico reglas verificables (versiones, anti-patrones, convenciones), anadirlas al array con el formato del schema en `verify-skills` SKILL.md seccion "Formato de reglas". Ejemplo:
+
+```yaml
+rules:
+  - id: {skill-name}/version-check
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ws@^8.20.0"
+    description: "ws debe estar en version 8.20+"
+```
 
 **Estructura del SKILL.md generado:**
 
