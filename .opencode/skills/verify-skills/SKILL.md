@@ -29,7 +29,7 @@ Complementa a `/update-skills` (que actualiza skills con info externa).
 |---------|------------------|-------------------|
 | Pregunta | "Esta skill actualizada?" | "El proyecto cumple lo que dice esta skill?" |
 | Fuente de verdad | Docs externos (changelogs) | Codigo del proyecto (grep, read) |
-| Output | Skill editada | Reporte de gaps (read-only) |
+| Output | Skill editada | Reporte de gaps |
 | Accion | Edita SKILL.md | **NUNCA edita nada** — solo reporta |
 
 ## Formato de reglas (rules.yaml)
@@ -70,14 +70,26 @@ rules:
 
 ### Tipos de regla
 
-| Tipo | Como verifica | Ejemplo |
-|------|---------------|---------|
-| `config` | Grep por `expect` en los archivos del `target`. Si encuentra valor contradictorio → VIOLATION | Buscar `perMessageDeflate: false` |
-| `anti-pattern` | Grep por `expect` en `target`. Si encuentra → VIOLATION. Si no → OK | Buscar `socket.io` |
-| `version` | Leer package.json, comparar version contra `expect` | Comparar `ws@^8.20.0` |
-| `pattern` | Grep por nombre de funcion/clase en `target`. Si existe → OK | Buscar `safeParse` |
-| `convention` | Glob por estructura de directorios | Verificar que `apps/web/src/games/` existe |
-| `llm-eval` | Evaluacion cualitativa via sub-agente (ver Fase B) | "Los callbacks deben memoizarse" |
+| Tipo | Como verifica | VIOLATION? | Ejemplo |
+|------|---------------|------------|---------|
+| `config` | Extract key from `expect` (before `: `), grep key, compare value. Bare-value: grep presence | Si (contradictory value) | Buscar `perMessageDeflate: false` |
+| `anti-pattern` | Grep expect (regex) in target. If found → VIOLATION. If not → OK | Si (pattern found) | Buscar `socket.io` |
+| `version` | Leer package.json, extraer range de `expect`, comparar con semver.satisfies | No (DRIFT instead) | Comparar `ws@^8.20.1` |
+| `pattern` | Grep expect (regex) in target. If exists → OK. If not → NOT_IMPL | No (NOT_IMPL if missing) | Buscar `safeParse` |
+| `convention` | Glob target para verificar estructura de directorios | No (NOT_IMPL if missing) | Verificar que `apps/web/src/games/` existe |
+| `llm-eval` | Evaluacion cualitativa via sub-agente (ver Fase B) | Si (≥3 instancias) | "Los callbacks deben memoizarse" |
+
+### Interpretacion de `expect`
+
+El campo `expect` se trata como **regex** (expresion regular) en los tipos `anti-pattern` y `pattern`. El tipo `config` usa regex solo cuando `expect` no contiene `: ` (ver `references/type-verification.md`). El tipo `version` usa semver.satisfies, no regex. Los tipos `convention` y `llm-eval` no usan regex.
+
+**Ejemplos**:
+- `expect: "perMessageDeflate: false"` → config type: extrae key `perMessageDeflate`, compara valor `false`
+- `expect: "SpeedInsights"` → config type (bare-value): grep literal `SpeedInsights`
+- `expect: "socket\\.io"` → anti-pattern type: regex con punto escapado
+- `expect: "ws@^8.20.1"` → version type: extrae range `^8.20.1`, usa semver.satisfies
+
+**Error handling**: si `RegExp(expect)` lanza SyntaxError (regex invalido), marcar la regla como `[ERROR]` y continuar con las demas reglas de la skill. No abortar toda la skill.
 
 ### Campo severity (opcional)
 
@@ -119,6 +131,7 @@ Leer `.opencode/skills/update-skills/groups.yaml` y mostrar la misma tabla de gr
 3. **Validar grupo**: si no existe, mostrar error + tabla
 4. **Filtrar skills existentes**: verificar que cada directorio `.opencode/skills/<nombre>/` existe. Los nombres en groups.yaml son **nombres de directorio**, no frontmatter `name`
 5. **Detectar huerfanas**: skills que existen como directorio pero no estan en ningun grupo → reportar como warning al final
+5b. **Dedup entre grupos**: si se procesan multiples grupos en un run, mantener un Set de skills ya verificadas. Si una skill ya fue verificada en un grupo anterior, skip y notificar "ya verificada en grupo X".
 6. **Pre-filtrar por directorio**: para cada skill, verificar si su directorio principal existe (ver mapeo abajo). Si no → colapsar a un solo [SKIP]
 7. **Procesar secuencialmente via `task()`**: una skill a la vez (NO paralelo — OpenCode no soporta sub-agentes paralelos). Cada sub-agente ejecuta Fase A + B + C para su skill y devuelve SOLO la tabla markdown final
 8. **Reporte consolidado**: tabla resumen con coverage por skill + totales por grupo
@@ -126,7 +139,7 @@ Leer `.opencode/skills/update-skills/groups.yaml` y mostrar la misma tabla de gr
 ### Profundidad por defecto
 
 - **Normal** (default): verifica todas las reglas del `rules.yaml`
-- **`--deep`**: ademas de rules.yaml, extrae heuristicamente versiones y patrones del SKILL.md y los verifica
+- **`--deep`**: ademas de rules.yaml, extrae heuristicamente versiones y patrones del SKILL.md y los verifica. **Limitacion**: la extraccion es heuristica (basada en secciones y keywords del SKILL.md) y puede variar entre runs. Para resultados reproducibles, usar solo rules.yaml (modo normal).
 
 ### Pre-filtro de directorios (control de ruido)
 
@@ -160,72 +173,13 @@ Con `--violations-only`: los [SKIP] por directorio faltante se suprimen (no son 
 
 ### Fase B: VERIFICACION
 
-Para cada regla, ejecutar la verificacion segun `type`:
+Para cada regla, ejecutar la verificacion segun `type`. Ver `references/type-verification.md` para el algoritmo detallado de cada tipo.
 
-#### config
-```
-Regla: "perMessageDeflate: false en WebSocketServer"
-→ Grep "perMessageDeflate" en target
-→ Si encuentra valor contradictorio (true) → VIOLATION
-→ Si encuentra el valor esperado (false) → OK
-→ Si no encuentra nada → NOT_IMPL
-```
-
-#### anti-pattern
-```
-Regla: "NEVER use Socket.IO"
-→ Grep "expect" (socket.io) en target
-→ Si encuentra → VIOLATION
-→ Si no encuentra → OK
-```
-
-#### version
-```
-Regla: "ws@^8.20.0"
-→ Leer package.json del target
-→ Si la libreria no esta → NOT_IMPL
-→ Si version matchea expect → OK
-→ Si version es menor → DRIFT
-```
-
-#### pattern
-```
-Regla: "Usar Zod safeParse, nunca .parse()"
-→ Grep "expect" (safeParse) en target
-→ Si existe → OK
-→ Si no existe → NOT_IMPL
-```
-
-#### convention
-```
-Regla: "Directorio apps/web/src/games/ debe existir"
-→ Glob target
-→ Si existe → OK
-→ Si no existe → NOT_IMPL
-```
-
-#### llm-eval (evaluacion cualitativa)
-
-Para reglas semanticas que no pueden verificarse con grep:
-
-1. Leer los archivos del `target`
-2. Evaluar cualitativamente si el codigo cumple la regla descrita en `expect`
-3. Usar el contexto completo de los archivos, no solo lineas sueltas
-
-**Calibracion de certeza** (obligatoria):
-
-| Instancias del patron encontradas | Veredicto |
-|-----------------------------------|----------|
-| ≥3 instancias que violan la regla | VIOLATION |
-| 1-2 instancias ambiguas | UNKNOWN |
-| 0 instancias, codigo existe | OK |
-| Codigo no existe (dir vacia o sin archivos) | NOT_IMPL |
-
-**Regla de UNKNOWN**: UNKNOWN no es error ni warning — es "no puedo determinarlo con confianza". Esto evita falsos positivos.
+**Nota sobre determinismo**: los tipos `config`, `anti-pattern`, `version`, `pattern` y `convention` son deterministicos (mismo input → mismo output). El tipo `llm-eval` es no-deterministico por diseno (evaluacion cualitativa via sub-agente). UNKNOWN se excluye del denominador de coverage, lo que puede inflar el coverage si reglas deterministicas se mueven a `llm-eval`. Considerar esto al interpretar metricas de coverage.
 
 ### Fase C: CLASIFICACION Y REPORTE
 
-Cada regla verificada cae en una de 5 categorias:
+Cada regla verificada cae en una de 6 categorias:
 
 | Resultado | Significado | Icono |
 |-----------|-------------|-------|
@@ -234,10 +188,13 @@ Cada regla verificada cae en una de 5 categorias:
 | `NOT_IMPL` | Patron documentado pero no implementado aun | [NOT_IMPL] |
 | `DRIFT` | Version o config no coincide | [DRIFT] |
 | `UNKNOWN` | llm-eval sin certeza suficiente | [UNKNOWN] |
+| `[SKIP]` | Pre-verification skip (no rules.yaml, dir not found, skill not in group) | [SKIP] |
 
 **NOT_IMPL no es un error** — el proyecto esta en pre-implementacion. Es informativo.
 
 **UNKNOWN no es un error** — aparece solo en reglas `llm-eval`. No genera falsos positivos.
+
+`[SKIP]` es un meta-estado de pre-verificacion, no un resultado de verificacion. No cuenta en la formula de coverage.
 
 ---
 
@@ -330,9 +287,13 @@ Si hay ≥1 VIOLATION → el Estado se muestra como `Violation!` sin importar el
 
 | Exit code | Condicion |
 |-----------|-----------|
-| 0 | No hay VIOLATION (puede haber NOT_IMPL, DRIFT, UNKNOWN) |
-| 1 | ≥1 VIOLATION encontrada |
+| 0 | No hay VIOLATION con severity: error (puede haber NOT_IMPL, DRIFT, UNKNOWN, VIOLATION con severity: warn/info) |
+| 1 | ≥1 VIOLATION con severity: error encontrada |
 | 2 | Error de parseo YAML o formato no soportado |
+
+**Severity y exit codes**: Solo `severity: error` causa exit 1. `severity: warn` e `info` se reportan pero no afectan el exit code. Si se omite `severity`, default es `error`.
+
+**Exit code 2 en modo batch (--group)**: Si 1 de N skills tiene rules.yaml malformado, esa skill se marca [ERROR] y se continuan verificando las demas. El exit code final es el mayor encontrado: 2 si hubo parse errors, 1 si hubo violations, 0 si todo OK.
 
 ---
 

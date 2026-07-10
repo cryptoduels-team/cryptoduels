@@ -1,0 +1,39 @@
+# Reglas verificables — Skill: agent-browser
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: agent-browser/chrome-cdp
+    type: pattern
+    target: "apps/web/**/*.ts"
+    expect: "CDP|chrome-remote|playwright|puppeteer"
+    description: "Browser automation must use CDP, Playwright, or Puppeteer"
+    severity: warn
+
+  - id: agent-browser/no-selenium
+    type: anti-pattern
+    target: "apps/web/**/package.json"
+    expect: "selenium"
+    description: "No Selenium — use CDP-based tools for visual QA"
+    severity: warn
+
+  - id: agent-browser/screenshot-in-tests
+    type: pattern
+    target: "apps/web/**/*.test.{ts,tsx}"
+    expect: "screenshot|toHaveScreenshot"
+    description: "Visual QA tests should use screenshot comparison"
+    severity: info
+
+  - id: agent-browser/responsive-breakpoints
+    type: pattern
+    target: "apps/web/**/*.test.{ts,tsx}"
+    expect: "mobile|tablet|desktop|viewport"
+    description: "Responsive tests should cover multiple viewport sizes"
+    severity: info
+
+  - id: agent-browser/no-hardcoded-wait
+    type: anti-pattern
+    target: "apps/web/**/*.test.{ts,tsx}"
+    expect: "setTimeout.*[0-9]{4,}"
+    description: "No hardcoded waits > 1000ms — use waitFor or auto-wait"
+    severity: warn
