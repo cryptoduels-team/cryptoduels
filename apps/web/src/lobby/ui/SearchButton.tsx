@@ -20,7 +20,7 @@ export function SearchButton({ disabled, onClick, label = 'Buscar oponente' }: S
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.97 }}
       transition={spring.press}
-      className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-accent px-6 font-display text-[16px] font-semibold text-accent-foreground transition-all duration-200 hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-accent px-6 font-display text-[16px] font-semibold text-accent-foreground transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span>{label}</span>
       <m.div

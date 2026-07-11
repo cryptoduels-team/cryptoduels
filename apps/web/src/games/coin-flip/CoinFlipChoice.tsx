@@ -113,7 +113,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
               <m.div
                 className="h-full origin-left rounded-full bg-accent"
                 style={{ scaleX: progress }}
-                transition={{ duration: 0.1, ease: 'linear' }}
+                transition={{ duration: 0.1 }}
               />
             </m.div>
             <p className="font-mono text-sm text-text-dimmed" aria-live="polite">
@@ -233,7 +233,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
               transition={{ ...spring.bouncy, delay: 0.1 }}
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
-              className="flex flex-col items-center gap-3 rounded-2xl bg-accent/10 px-10 py-5 ring-1 ring-accent/20 transition-colors hover:bg-accent/15 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="flex flex-col items-center gap-3 rounded-2xl bg-accent/10 px-10 py-5 ring-2 ring-accent/20 transition-colors hover:bg-accent/15 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               <CoinVertical size={44} weight="fill" className="text-accent" />
               <span className="font-display text-lg font-semibold text-foreground">Cara</span>
@@ -247,7 +247,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
               transition={{ ...spring.bouncy, delay: 0.2 }}
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
-              className="flex flex-col items-center gap-3 rounded-2xl bg-foreground/5 px-10 py-5 ring-1 ring-foreground/10 transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="flex flex-col items-center gap-3 rounded-2xl bg-foreground/5 px-10 py-5 ring-2 ring-foreground/10 transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               <CoinVertical size={44} weight="light" className="text-foreground/70" />
               <span className="font-display text-lg font-semibold text-foreground">Cruz</span>

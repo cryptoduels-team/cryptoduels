@@ -75,7 +75,7 @@ export class WalletErrorBoundary extends Component<Props, State> {
               className={cn(
                 'inline-flex items-center gap-2 rounded-full px-6 py-3',
                 'font-display text-[14px] font-bold text-accent-foreground',
-                'bg-accent hover:bg-accent-hover transition-all',
+                'bg-accent hover:bg-accent-hover transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               )}

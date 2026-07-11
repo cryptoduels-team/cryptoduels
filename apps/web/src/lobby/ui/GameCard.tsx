@@ -42,12 +42,12 @@ export function GameCard({
           : undefined
       }
       className={cn(
-        'w-full rounded-2xl border p-1.5 text-left transition-all duration-200',
+        'w-full rounded-2xl border p-1.5 text-left transition-colors duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isComingSoon && 'pointer-events-none opacity-50',
         onClick && !isComingSoon && 'cursor-pointer',
         isActive
-          ? 'border-transparent ring-1 ring-accent/40 [box-shadow:var(--shadow-glow-accent)]'
+          ? 'border-transparent ring-2 ring-accent/40 [box-shadow:var(--shadow-glow-accent)]'
           : 'border-border-subtle bg-background-subtle hover:border-border-bright',
       )}
     >

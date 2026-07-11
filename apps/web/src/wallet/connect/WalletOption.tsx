@@ -36,7 +36,7 @@ export function WalletOption({
       whileTap={disabled ? undefined : { scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 400, damping: 28 }}
       className={cn(
-        'group w-full rounded-2xl border text-left transition-all duration-200',
+        'group w-full rounded-2xl border text-left transition-colors duration-200',
         'flex flex-col gap-1.5 px-4 pt-4 pb-3',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--modal-inner)]',
         muted
