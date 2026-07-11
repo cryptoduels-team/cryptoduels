@@ -10,7 +10,9 @@ import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvide
 import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
+import { CookieConsent } from '@/shared/ui/CookieConsent';
 import { rootMetadata } from '@/shared/lib/site-metadata';
+import { organizationSchema, websiteSchema } from '@/shared/lib/json-ld';
 import { WalletShell } from '@/wallet/WalletShell';
 import { WsShell } from '@/ws/WsShell';
 import 'sileo/styles.css';
@@ -107,6 +109,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             suppressHydrationWarning
           />
         )}
+        {/* JSON-LD structured data (seo-03, seo-11) */}
+        <script
+          type="application/ld+json"
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([organizationSchema(), websiteSchema()]),
+          }}
+        />
         <MotionFeaturesProvider>
           <QueryProvider>
             <WalletShell>
@@ -132,6 +142,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SpeedInsights />
         <Analytics />
         <ServiceWorkerProvider />
+        <CookieConsent />
       </body>
     </html>
   );

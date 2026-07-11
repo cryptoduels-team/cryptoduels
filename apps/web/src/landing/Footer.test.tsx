@@ -57,4 +57,10 @@ describe('Footer — nav links', () => {
     render(<Footer />);
     expect(screen.getByRole('navigation', { name: 'Pie de página' })).toBeInTheDocument();
   });
+
+  it('FT.6 — renders legal links to /privacy and /terms', () => {
+    render(<Footer />);
+    expect(screen.getByRole('link', { name: 'Privacidad' })).toHaveAttribute('href', '/privacy');
+    expect(screen.getByRole('link', { name: 'Términos' })).toHaveAttribute('href', '/terms');
+  });
 });

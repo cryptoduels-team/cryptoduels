@@ -128,6 +128,32 @@ describe('CommandPalette — backdrop close', () => {
   });
 });
 
+describe('CommandPalette — ARIA attributes (WCAG 1.4.12)', () => {
+  it('CP.12 — Command.Input has aria-haspopup="listbox"', () => {
+    render(<CommandPalette />);
+    pressKey('k', { metaKey: true });
+    const input = screen.getByPlaceholderText('¿Qué quieres hacer?');
+    expect(input).toHaveAttribute('aria-haspopup', 'listbox');
+  });
+
+  it('CP.13 — Command.Input has aria-expanded="true"', () => {
+    render(<CommandPalette />);
+    pressKey('k', { metaKey: true });
+    const input = screen.getByPlaceholderText('¿Qué quieres hacer?');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('CP.14 — Command.Input has aria-controls linking to list', () => {
+    render(<CommandPalette />);
+    pressKey('k', { metaKey: true });
+    const input = screen.getByPlaceholderText('¿Qué quieres hacer?');
+    expect(input).toHaveAttribute('aria-controls');
+    const listId = input.getAttribute('aria-controls');
+    expect(listId).toBeTruthy();
+    expect(document.getElementById(listId!)).not.toBeNull();
+  });
+});
+
 describe('CommandPalette — unmount cleanup', () => {
   it('CP.11 — unmounting removes the keydown listener (no toggle after unmount)', () => {
     const { unmount } = render(<CommandPalette />);
