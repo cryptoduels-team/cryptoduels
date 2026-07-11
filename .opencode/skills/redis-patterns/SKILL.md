@@ -40,7 +40,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
+> Verificado: 2026-07-11. ioredis v5.11.1 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). Nuevo en 5.11: `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK` commands, `ZInter`/`ZUnion` COUNT option. Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
 
 # Redis Patterns — CryptoDuels Worker
 
@@ -491,9 +491,9 @@ Reglas no negociables si pasamos a cluster:
 
 | Skill | Path |
 |-------|------|
-| `concurrency-patterns` | `.claude/skills/concurrency-patterns` |
-| `caching-strategies` | `.claude/skills/caching-strategies` |
-| `siwe-authentication` | `.claude/skills/siwe-authentication` |
-| `evm-event-listener` | `.claude/skills/evm-event-listener` |
-| `resilience-patterns` | `.claude/skills/resilience-patterns` |
-| `ws-protocol` | `.claude/skills/ws-protocol` (when available) |
+| `concurrency-patterns` | `.opencode/skills/concurrency-patterns` |
+| `caching-strategies` | `.opencode/skills/caching-strategies` |
+| `siwe-authentication` | `.opencode/skills/siwe-authentication` |
+| `evm-event-listener` | `.opencode/skills/evm-event-listener` |
+| `resilience-patterns` | `.opencode/skills/resilience-patterns` |
+| `ws-protocol` | `.opencode/skills/ws-protocol` (when available) |

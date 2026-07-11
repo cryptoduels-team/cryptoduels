@@ -43,7 +43,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.6 (pinned). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` introducido como patrón canónico — ver §4.
+> Verificado: 2026-07-11. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.10 (pinned, latest stable). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0.0-beta.6 (upcoming)**: `vi.when()` mock API, `--repeats` CLI option, clear mocks by default before each test, `toHaveTextContent` strict + `toMatchTextContent` alternative, `expect.poll` fails on timeout, requires Node.js 22 + Vite 6.4, benchmark API rewrite, `locators.exact` by default, reporters write to `.vitest` by default. No migrar hasta que v5.0.0 sea stable. **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` introducido como patrón canónico — ver §4.
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -429,12 +429,12 @@ El worker usa Redis para matchmaking queues, nonce management, rate limiting y p
 | **Shared WS test harness (canónico)** | `apps/worker/src/__tests__/factories/ws-test-harness.ts` |
 | Full examples (mock factories, WS setup, fixtures, templates) | `references/vitest-examples.md` |
 | Redis testing completo (ioredis-mock, testcontainers, queues, nonces, rate limit) | `references/redis-testing.md` |
-| General test best practices | `.claude/skills/testing-patterns` |
-| Hardhat + Chai (contracts) | `.claude/skills/solidity-testing` |
-| WebSocket protocol spec | `.claude/skills/ws-protocol` |
-| Redis patterns and data structures | `.claude/skills/redis-patterns` |
-| Matchmaking engine design | `.claude/skills/matchmaking-engine` |
-| Operator nonce management | `.claude/skills/operator-wallet-management` |
+| General test best practices | `.opencode/skills/testing-patterns` |
+| Hardhat + Chai (contracts) | `.opencode/skills/solidity-testing` |
+| WebSocket protocol spec | `.opencode/skills/ws-protocol` |
+| Redis patterns and data structures | `.opencode/skills/redis-patterns` |
+| Matchmaking engine design | `.opencode/skills/matchmaking-engine` |
+| Operator nonce management | `.opencode/skills/operator-wallet-management` |
 | Vitest docs | https://vitest.dev/config/ |
 | viem test utilities | https://viem.sh/docs/utilities/getContract |
 | ws library API | https://github.com/websockets/ws |

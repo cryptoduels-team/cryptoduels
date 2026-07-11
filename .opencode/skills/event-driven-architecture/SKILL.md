@@ -36,7 +36,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Node.js 22+: `events.on()` retorna `AsyncIterator` con `highWaterMark`/`lowWaterMark` — patrón pull añadido en `references/eda-evolution.md` §16. `eventemitter3` sigue como mejor opción para single-instance worker (sin v5/v6 release en 2026). Resto de patrones EDA vigentes.
+> Verificado: 2026-07-11. Node.js 22+: `events.on()` retorna `AsyncIterator` con `highWaterMark`/`lowWaterMark` — patrón pull añadido en `references/eda-evolution.md` §16. `eventemitter3` sigue como mejor opción para single-instance worker (sin v5/v6 release en 2026). Resto de patrones EDA vigentes.
 
 # Event-Driven Architecture — CryptoDuels Worker
 

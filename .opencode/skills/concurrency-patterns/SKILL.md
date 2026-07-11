@@ -46,7 +46,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.4.0, Redis 8 GA. Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **ES2026 (TC39 Stage 4)**: `using` / `await using` + `Symbol.asyncDispose` finalizados — permite release de mutex determinista sin `try/finally` manual. `async-mutex` 0.5.0 (versión worker) no implementa `Symbol.asyncDispose` nativo → usar wrapper (§16). Nuevos patrones §17: nonce queue serializada, in-flight dedupe WS, debounce balance refresh, VRF callback status double-check.
+> Verificado: 2026-07-11. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.11.1, Redis 8 GA. Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **ES2022 (TC39 Stage 4, finalized)**: `using` / `await using` + `Symbol.asyncDispose` / `Symbol.dispose` finalizados — permite release de mutex determinista sin `try/finally` manual. `async-mutex` 0.5.0 (versión worker) no implementa `Symbol.asyncDispose` nativo → usar wrapper (§16). Nuevos patrones §17: nonce queue serializada, in-flight dedupe WS, debounce balance refresh, VRF callback status double-check.
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -316,7 +316,7 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | Cancelar matchmaking on disconnect | `AbortSignal.any([wsSignal, timeoutSignal])` (§13) |
 | Timeout en RPC reads sin orphan tasks | `AbortSignal.timeout(ms)` (§13, NO `Promise.race`) |
 | Combinar player disconnect + worker shutdown | `AbortSignal.any([...])` (§13) |
-| Mutex release sin try/finally (ES2026) | `await using _lock = await acquireUsing(mutex)` (§16) |
+| Mutex release sin try/finally (ES2022) | `await using _lock = await acquireUsing(mutex)` (§16) |
 | Prevent operator nonce race | Serialized promise chain per operator address (§17a) |
 | Duplicate WS message (network retry) | In-flight dedupe `Set<string>` (§17b) |
 | Balance refresh flooding RPC on accountChanged | Debounce 300ms with `setTimeout` cancel (§17c) |
@@ -349,9 +349,9 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | `operator.sendTx()` sin serializar por nonce | Nonce race → un tx reverts, fondos bloqueados temporalmente | Promise chain por operator address (§17a) |
 | `using` sin wrapper en async-mutex 0.5.0 | `Symbol.asyncDispose` undefined → TypeError en runtime | Usar `acquireUsing` wrapper hasta que lib lo implemente nativo (§16) |
 
-## 16. ES2026: `await using` — Deterministic Mutex Release
+## 16. ES2022: `await using` — Deterministic Mutex Release
 
-ES2026 (TC39 Stage 4, finalized) introduces `using` / `await using` + `Symbol.asyncDispose` —
+ES2022 (TC39 Stage 4, finalized) introduces `using` / `await using` + `Symbol.asyncDispose` / `Symbol.dispose` —
 equivalent to C# `using` / Rust drop. Eliminates `try/finally { release() }` boilerplate.
 
 `async-mutex` 0.5.0 does NOT implement `Symbol.asyncDispose` natively → use a thin wrapper:
@@ -456,12 +456,12 @@ Full class with structured JSON logs → `references/cryptoduels-patterns.md` �
 | Distributed locks deep dive (Redlock, Kleppmann, fencing tokens concept) | `references/distributed-locks-deep-dive.md` |
 | Fenced lock + AbortSignal patterns | `references/modern-cancellation.md` |
 | Nonce queue / in-flight dedupe / balance debounce / VRF double-check | `references/cryptoduels-patterns.md` |
-| Operator nonce management | `.claude/skills/operator-wallet-management` |
-| Idempotency for tx retries | `.claude/skills/idempotency-patterns` |
-| WebSocket protocol spec | `.claude/skills/ws-protocol` |
-| Circuit breaker / shutdown / timeouts genéricos | `.claude/skills/resilience-patterns` |
-| Redis data structures (sorted sets, streams) | `.claude/skills/redis-patterns` |
-| Matchmaking engine completo | `.claude/skills/matchmaking-engine` |
+| Operator nonce management | `.opencode/skills/operator-wallet-management` |
+| Idempotency for tx retries | `.opencode/skills/idempotency-patterns` |
+| WebSocket protocol spec | `.opencode/skills/ws-protocol` |
+| Circuit breaker / shutdown / timeouts genéricos | `.opencode/skills/resilience-patterns` |
+| Redis data structures (sorted sets, streams) | `.opencode/skills/redis-patterns` |
+| Matchmaking engine completo | `.opencode/skills/matchmaking-engine` |
 | ioredis Lua defineCommand | https://github.com/redis/ioredis#lua-scripting |
 | async-mutex API | https://github.com/DirtyHairy/async-mutex |
 | p-limit API | https://github.com/sindresorhus/p-limit |

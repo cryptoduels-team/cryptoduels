@@ -42,7 +42,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-05-15. viem 2.49.0. ioredis v5 — habilitar `enableAutoPipelining: true`. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s.
+> Verificado: 2026-07-11. viem 2.55.0 — OP Stack transaction receipts ahora incluyen `depositNonce` y `depositReceiptVersion` (relevante para parsear receipts L2 en event replay). ioredis v5.11.1 — habilitar `enableAutoPipelining: true`. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -483,14 +483,14 @@ Ver §4a para split de backfill y §8b para RPCs.
 
 | Topic | Location |
 |---|---|
-| Event subscription (running state) | `.claude/skills/on-chain-event-listener` |
-| Startup sequence + health state machine | `.claude/skills/resilience-patterns` |
-| Queue state structure | `.claude/skills/matchmaking-engine` |
-| Operator nonce recovery | `.claude/skills/operator-wallet-management` |
-| Domain events during recovery | `.claude/skills/event-driven-architecture` |
-| Idempotency + outbox + dedupe inbox | `.claude/skills/idempotency-patterns` |
-| Redis Streams (XAUTOCLAIM, PEL, persistence) | `.claude/skills/redis-patterns` |
-| Railway worker recovery as mitigación | `.claude/skills/railway-general-knowledge` |
+| Event subscription (running state) | `.opencode/skills/on-chain-event-listener` |
+| Startup sequence + health state machine | `.opencode/skills/resilience-patterns` |
+| Queue state structure | `.opencode/skills/matchmaking-engine` |
+| Operator nonce recovery | `.opencode/skills/operator-wallet-management` |
+| Domain events during recovery | `.opencode/skills/event-driven-architecture` |
+| Idempotency + outbox + dedupe inbox | `.opencode/skills/idempotency-patterns` |
+| Redis Streams (XAUTOCLAIM, PEL, persistence) | `.opencode/skills/redis-patterns` |
+| Railway worker recovery as mitigación | `.opencode/skills/railway-general-knowledge` |
 | viem getLogs docs | https://viem.sh/docs/actions/public/getLogs.html |
 | Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |
 | Ronin RPC limits + L2 cutover | CLAUDE.md → Gotchas de Ronin section + RONIN.md |

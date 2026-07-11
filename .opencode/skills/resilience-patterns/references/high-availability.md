@@ -20,7 +20,7 @@ HTTP Polling (dRPC / public, 2s interval)
 
 **WebSocket** is the default because it provides push-based event delivery (deposit confirmations, VRF callbacks). When both WS endpoints fail, the worker degrades to **HTTP polling** — higher latency but still functional.
 
-Implementation: combine viem `fallback()` transport (section 6 of main skill) with the WS reconnect logic from `.claude/skills/on-chain-event-listener`. The event listener skill covers reconnection, block replay from checkpoint, and missed-event backfill.
+Implementation: combine viem `fallback()` transport (section 6 of main skill) with the WS reconnect logic from `.opencode/skills/on-chain-event-listener`. The event listener skill covers reconnection, block replay from checkpoint, and missed-event backfill.
 
 **Key rule**: The fallback chain is for the *transport layer* only. The circuit breaker (section 3) and retry (section 5) handle individual call failures within whichever transport is active.
 
@@ -35,7 +35,7 @@ Railway provides automatic restarts on crash (`restartPolicyType = "on_failure"`
 | Nonce resync | On startup, query `getTransactionCount(operator, 'pending')` to realign (step 4 in section 9) |
 | Duel state rebuild | Scan on-chain `DuelCreated` / `DuelResolved` events to reconstruct in-flight duels |
 
-Duel state recovery detail: `.claude/skills/on-chain-event-listener` (event replay) and `references/lifecycle-management.md` (startup sequence).
+Duel state recovery detail: `.opencode/skills/on-chain-event-listener` (event replay) and `references/lifecycle-management.md` (startup sequence).
 
 **Single-instance constraint**: CryptoDuels runs one worker instance. There is no active-active failover. If the process is down, duels wait. The design accepts brief unavailability (< 30s restart) over the complexity of distributed leader election with operator wallet access.
 
@@ -110,10 +110,10 @@ The most dangerous availability mistake is treating the system as either "fully 
 | Topic | Location |
 |---|---|
 | RPC failover transport | Main skill section 6 (viem `fallback()`) |
-| WS reconnect + block replay | `.claude/skills/on-chain-event-listener` |
-| Duel state recovery on restart | `.claude/skills/resilience-patterns/references/lifecycle-management.md` |
-| Full duel state recovery skill | `.claude/skills/duel-state-recovery` |
+| WS reconnect + block replay | `.opencode/skills/on-chain-event-listener` |
+| Duel state recovery on restart | `.opencode/skills/resilience-patterns/references/lifecycle-management.md` |
+| Full duel state recovery skill | `.opencode/skills/duel-state-recovery` |
 | Circuit breaker driving mode transitions | Main skill section 3 |
 | Health check implementation | Main skill section 10 |
 | Graceful shutdown sequence | Main skill section 8 |
-| Railway deploy config | `.claude/skills/railway-general-knowledge` |
+| Railway deploy config | `.opencode/skills/railway-general-knowledge` |
