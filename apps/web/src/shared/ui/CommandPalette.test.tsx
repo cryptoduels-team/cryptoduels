@@ -136,11 +136,11 @@ describe('CommandPalette — ARIA attributes (WCAG 1.4.12)', () => {
     expect(input).toHaveAttribute('aria-haspopup', 'listbox');
   });
 
-  it('CP.13 — Command.Input has aria-expanded', () => {
+  it('CP.13 — Command.Input has aria-expanded="true"', () => {
     render(<CommandPalette />);
     pressKey('k', { metaKey: true });
     const input = screen.getByPlaceholderText('¿Qué quieres hacer?');
-    expect(input).toHaveAttribute('aria-expanded');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('CP.14 — Command.Input has aria-controls linking to list', () => {

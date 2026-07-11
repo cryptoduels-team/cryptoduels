@@ -163,11 +163,9 @@
   }
 }
 
-/* ===== Reduced transparency: graduated fallback (WCAG 1.3.6) =====
-   When the user prefers reduced transparency, we graduate from frosted glass
-   to more opaque backgrounds. Step 1: reduce blur and increase opacity on
-   glass elements. Step 2 (within the same query): solid backgrounds for
-   critical content areas. */
+/* ===== Reduced transparency: fallback (WCAG 1.3.6) =====
+   When the user prefers reduced transparency, increase opacity on glass
+   elements and disable backdrop-filter for solid backgrounds. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --nav-glass: rgba(24, 24, 27, 0.95);

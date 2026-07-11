@@ -1,7 +1,7 @@
 /**
  * Feature flags tests — env-based incremental migration flags.
  * Covers: unknown flag returns false, enabled flag returns true,
- * flag lookup is case-insensitive.
+ * flag lookup is case-sensitive (matches env var exactly).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

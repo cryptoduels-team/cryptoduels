@@ -6,7 +6,12 @@ export function CookieConsent() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    setShow(localStorage.getItem('cookie-consent') !== 'accepted');
+    try {
+      setShow(localStorage.getItem('cookie-consent') !== 'accepted');
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'cookie-consent-read-error', error: String(error) }));
+      setShow(true);
+    }
   }, []);
 
   if (!show) return null;
@@ -25,7 +30,11 @@ export function CookieConsent() {
         <button
           type="button"
           onClick={() => {
-            localStorage.setItem('cookie-consent', 'accepted');
+            try {
+              localStorage.setItem('cookie-consent', 'accepted');
+            } catch (error) {
+              console.error(JSON.stringify({ event: 'cookie-consent-write-error', error: String(error) }));
+            }
             setShow(false);
           }}
           className="shrink-0 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"

@@ -34,11 +34,12 @@ describe('CookieConsent — banner rendering', () => {
     expect(screen.getByRole('button', { name: /aceptar/i })).toBeInTheDocument();
   });
 
-  it('CC.3 — clicking accept dismisses the banner', () => {
+  it('CC.3 — clicking accept dismisses the banner and stores consent', () => {
     render(<CookieConsent />);
     expect(screen.getByText(/cookies/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /aceptar/i }));
     expect(screen.queryByText(/cookies/i)).not.toBeInTheDocument();
+    expect(localStorage.getItem('cookie-consent')).toBe('accepted');
   });
 
   it('CC.4 — does not render when consent already stored', () => {
