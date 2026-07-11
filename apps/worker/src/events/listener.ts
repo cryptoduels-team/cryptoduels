@@ -13,7 +13,50 @@ import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import { EventDedup } from './event-dedup.js';
 
-const RONIN_MAX_BLOCK_RANGE = 200n; // Ronin RPC limit for eth_getLogs
+// Ronin L2 hardfork block — pre-L2 (single-block) vs post-L2 (OP Stack)
+// have different eth_getLogs performance characteristics.
+const HARDFORK_BLOCK_MAINNET = 55_577_490n;
+const HARDFORK_BLOCK_SAO_GON = 45_528_550n;
+
+function resolveHardforkBlock(): bigint {
+  const env = process.env.NODE_ENV ?? 'development';
+  // chainId 2020 = mainnet, 202601 = Saigon testnet
+  const chainId = Number(process.env.CHAIN_ID ?? 202601);
+  return chainId === 2020 ? HARDFORK_BLOCK_MAINNET : HARDFORK_BLOCK_SAO_GON;
+}
+
+/** Chunk sizes for eth_getLogs — configurable via env, Ronin-specific limits. */
+const CHUNK_PRE_L2 = Number(
+  process.env.RONIN_MAX_BLOCK_RANGE_PRE_L2 ?? '200',
+);
+const CHUNK_POST_L2 = Number(
+  process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? '500',
+);
+
+/** Wall-clock gap threshold: < 1800s → incremental, >= 1800s → full replay. */
+export const INCREMENTAL_THRESHOLD_SECONDS = 1800;
+
+/**
+ * Choose recovery strategy based on the gap between checkpoint and now.
+ * Returns 'incremental' when the gap is small enough to sweep via getLogs,
+ * 'full' when the gap is large and a full replay from deploy block is safer.
+ */
+export function chooseRecoveryStrategy(
+  checkpointBlock: bigint,
+  currentBlock: bigint,
+): 'incremental' | 'full' {
+  const gapSeconds = Number(currentBlock - checkpointBlock) * 2; // Ronin ~2s/block
+  return gapSeconds < INCREMENTAL_THRESHOLD_SECONDS ? 'incremental' : 'full';
+}
+
+/**
+ * Get the chunk size for a given block range, splitting at HARDFORK_BLOCK.
+ * Pre-L2 chunks are smaller (200), post-L2 can handle larger (500).
+ */
+function getChunkSize(block: bigint): number {
+  const hf = resolveHardforkBlock();
+  return block < hf ? CHUNK_PRE_L2 : CHUNK_POST_L2;
+}
 
 export class EventListener {
   private unwatch: (() => void) | null = null;
@@ -98,19 +141,22 @@ export class EventListener {
       try {
         const latestBlock = await this.httpClient.getBlockNumber();
         if (latestBlock > this.lastProcessedBlock) {
-          // Chunk into RONIN_MAX_BLOCK_RANGE segments (Ronin RPC limit)
           let fromBlock = this.lastProcessedBlock + 1n;
           while (fromBlock <= latestBlock) {
-            const toBlock =
-              fromBlock + RONIN_MAX_BLOCK_RANGE - 1n < latestBlock
-                ? fromBlock + RONIN_MAX_BLOCK_RANGE - 1n
+            const chunkSize = getChunkSize(fromBlock);
+            let toBlock =
+              fromBlock + BigInt(chunkSize) - 1n < latestBlock
+                ? fromBlock + BigInt(chunkSize) - 1n
                 : latestBlock;
+            const hf = resolveHardforkBlock();
+            if (fromBlock < hf && toBlock >= hf) toBlock = hf - 1n;
 
             const logs = await this.httpClient.getContractEvents({
               address: this.cfg.vaultAddress,
               abi: vaultAbi,
               fromBlock,
               toBlock,
+              strict: true,
             });
 
             // Bridge cast — see startWsSubscription (viem decoded-log → Log[] friction).
@@ -181,6 +227,22 @@ export class EventListener {
 
   /** Replay events from last processed block to current block */
   private async replayMissedEvents(): Promise<void> {
+    const timeoutId = setTimeout(() => {
+      logger.error('events:replay_timeout', {
+        thresholdMs: 120_000,
+        action: 'hard_exit',
+      });
+      process.exit(1);
+    }, 120_000);
+
+    try {
+      await this._replayMissedEventsInner();
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  private async _replayMissedEventsInner(): Promise<void> {
     if (this.lastProcessedBlock === 0n) {
       // First run — use configured deploy block so we replay from contract
       // creation, not from current head. Falls back to current block if not set.
@@ -208,16 +270,20 @@ export class EventListener {
     let from = this.lastProcessedBlock + 1n;
 
     while (from <= latestBlock) {
-      const to =
-        from + RONIN_MAX_BLOCK_RANGE - 1n > latestBlock
+      const chunkSize = getChunkSize(from);
+      let to =
+        from + BigInt(chunkSize) - 1n > latestBlock
           ? latestBlock
-          : from + RONIN_MAX_BLOCK_RANGE - 1n;
+          : from + BigInt(chunkSize) - 1n;
+      const hf = resolveHardforkBlock();
+      if (from < hf && to >= hf) to = hf - 1n;
 
       const logs = await this.httpClient.getContractEvents({
         address: this.cfg.vaultAddress,
         abi: vaultAbi,
         fromBlock: from,
         toBlock: to,
+        strict: true,
       });
 
       // Bridge cast — see startWsSubscription (viem decoded-log → Log[] friction).

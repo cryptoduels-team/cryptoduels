@@ -63,11 +63,21 @@ import {
 // without churning every spec file.
 export { _resetDefineCommandTracker } from './redis-queue-commands.js';
 
+/** Maximum number of players per tier+gameType queue bucket. */
+export const MAX_QUEUE_SIZE = 100;
+
+export interface RedisMatchmakingQueueConfig {
+  /** Max players per queue bucket. Default: 100 */
+  maxQueueSize?: number;
+}
+
 export class RedisMatchmakingQueue implements IMatchmakingQueue {
   private readonly redis: RedisWithMatchmakingCommands;
+  private readonly maxQueueSize: number;
 
-  constructor(redis: Redis) {
+  constructor(redis: Redis, config?: RedisMatchmakingQueueConfig) {
     this.redis = ensureCommandsRegistered(redis);
+    this.maxQueueSize = config?.maxQueueSize ?? MAX_QUEUE_SIZE;
   }
 
   async addPlayer(
@@ -103,6 +113,17 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
           newGame: gameType,
         });
       }
+    }
+
+    // Reject if queue is at capacity.
+    const depth = await this.redis.zcard(queueKey);
+    if (depth >= this.maxQueueSize) {
+      logger.warn('mm:queue_full', { queueKey, depth, maxQueueSize: this.maxQueueSize });
+      return {
+        success: false,
+        errorCode: 'QUEUE_FULL',
+        errorMessage: 'Queue is full',
+      };
     }
 
     // Atomic check-and-write via Lua — prevents TOCTOU race condition.

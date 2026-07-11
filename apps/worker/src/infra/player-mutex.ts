@@ -88,4 +88,15 @@ export class PlayerMutex {
       }
     }
   }
+
+  /**
+   * Remove a player's lock from Redis. Called on disconnect to prevent
+   * stale locks from blocking reconnection.
+   *
+   * Idempotent: safe to call multiple times. No-op for non-existent players.
+   */
+  async cleanup(address: `0x${string}`): Promise<void> {
+    const key = `${LOCK_PREFIX}${address}`;
+    await this.redis.del(key);
+  }
 }

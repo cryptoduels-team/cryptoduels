@@ -35,7 +35,15 @@ const BigIntDecimal = z
  *
  * @see idempotency-patterns SKILL.md §WebSocket Message Dedup
  */
-const optionalCorrelationId = z.string().min(1).max(64).optional();
+const optionalCorrelationId = z
+  .string()
+  .regex(
+    /^[0-9a-fA-F]{8}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{12}$/,
+    'must be a valid UUID (with or without hyphens)',
+  )
+  .min(1)
+  .max(64)
+  .optional();
 
 export const AuthMessageSchema = z.object({
   v: versionField,

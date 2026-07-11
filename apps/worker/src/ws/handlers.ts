@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { PublicClient } from 'viem';
+import { getAddress } from 'viem';
 import { WebSocket } from 'ws';
 import type { Redis } from 'ioredis';
 import type { SiweVerifier } from '../auth/siwe.js';
@@ -39,6 +40,9 @@ import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
 import { AuthMessageSchema, ClientMessageSchema } from './schemas.js';
 import type { SessionManager } from './sessions.js';
 import type { AuthenticatedWebSocket } from './types.js';
+
+/** Timeout in milliseconds for client requests with a correlationId. */
+export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
 
 export interface HandlerDeps {
   readonly redis: Redis;
@@ -106,7 +110,7 @@ export async function handleAuthMessage(
 
   // Auth successful
   ws.authenticated = true;
-  ws.address = authResult.address.toLowerCase() as `0x${string}`;
+  ws.address = getAddress(authResult.address);
   if (ws.authTimeout) {
     clearTimeout(ws.authTimeout);
     ws.authTimeout = undefined;
