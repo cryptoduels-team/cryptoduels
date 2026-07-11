@@ -163,6 +163,25 @@
   }
 }
 
+/* ===== Reduced transparency: graduated fallback (WCAG 1.3.6) =====
+   When the user prefers reduced transparency, we graduate from frosted glass
+   to more opaque backgrounds. Step 1: reduce blur and increase opacity on
+   glass elements. Step 2 (within the same query): solid backgrounds for
+   critical content areas. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --nav-glass: rgba(24, 24, 27, 0.95);
+    --modal-overlay: rgba(0, 0, 0, 0.95);
+  }
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-lg,
+  .backdrop-blur-xl {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
 /* Programmatic override — affects ALL animations including games (explicit user choice) */
 [data-reduce-motion="true"] *,
 [data-reduce-motion="true"] *::before,
@@ -217,6 +236,16 @@ body {
     "kern" 1,
     "liga" 1;
   font-optical-sizing: auto;
+}
+
+/* ===== Text wrap utilities (typographic refinement) =====
+   text-balance: headings — prevents orphan words in titles
+   text-pretty: body text — avoids awkward line breaks in paragraphs */
+h1, h2, h3, h4, h5, h6 {
+  text-wrap: balance;
+}
+p, li, blockquote {
+  text-wrap: pretty;
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: universal reset for Tailwind border defaults */

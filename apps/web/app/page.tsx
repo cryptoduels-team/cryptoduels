@@ -20,7 +20,7 @@ export default function HomePage() {
   return (
     <>
       <LandingNav />
-      <main>
+      <main className="mx-auto max-w-7xl">
         <HeroReveal>
           <HeroSection />
         </HeroReveal>

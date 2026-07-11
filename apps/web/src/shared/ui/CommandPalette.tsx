@@ -95,11 +95,14 @@ export function CommandPalette() {
               label="Menú de comandos"
             >
               <Command.Input
+                aria-controls="command-palette-list"
+                aria-expanded={true}
+                aria-haspopup="listbox"
                 className="w-full border-b border-[var(--border-subtle)] bg-transparent px-4 py-3 text-[15px] text-foreground placeholder:text-text-dimmed outline-none"
                 placeholder="¿Qué quieres hacer?"
               />
 
-              <Command.List className="max-h-[300px] overflow-y-auto p-2">
+              <Command.List className="max-h-[300px] overflow-y-auto p-2" id="command-palette-list">
                 <Command.Empty className="px-4 py-8 text-center text-sm text-text-dimmed">
                   Sin resultados
                 </Command.Empty>
