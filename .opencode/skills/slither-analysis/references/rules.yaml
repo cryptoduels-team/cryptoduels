@@ -70,7 +70,7 @@ rules:
     type: anti-pattern
     target: "contracts/**/*.sol"
     expect: "event.*address[^!]*[^!]*[^!]*[^!]*[^!]"
-    description: "Player/operator addresses in events should be indexed (event unindexed-address)"
+    description: "Player/operator addresses in events should be indexed (added 0.11.4)"
     severity: warn
 
   - id: slither-analysis/costly-loop
@@ -79,3 +79,17 @@ rules:
     expect: "for.*\\{|while.*\\{"
     description: "Loops with storage writes inside should be flagged — costly-loop detector"
     severity: warn
+
+  - id: slither-analysis/reentrancy-balance
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "balanceOf.*external.*call|balance.*before.*external"
+    description: "Stale balance reads before external calls — reentrancy-balance detector (added 0.11.5)"
+    severity: warn
+
+  - id: slither-analysis/cei-vrf-callback
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "_fulfillRandomSeed|VRF.*callback"
+    description: "VRF callbacks must follow CEI — update state before external calls"
+    severity: error

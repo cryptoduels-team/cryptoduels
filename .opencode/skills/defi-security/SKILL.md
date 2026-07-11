@@ -50,137 +50,78 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-05-15 — Refresh trimestral Q2 2026 (OWASP SC Top 10 2026 nuevo ranking; Slither 0.11.5; Medusa supera Echidna para campañas paralelas; Step Finance $40M + Truebit $26.4M + Resolv Labs incidentes Q1 2026).
+> **Verificado**: 2026-07-11 — Refresh Q3 2026 (OWASP SC Top 10 2026 confirmado; Slither 0.11.5 con 7+ nuevos detectores desde v0.11.0; nuevos incidentes H1 2026: BonkDAO $19.3M, SecondFi $2.4M, Secret Network $4.67M, Aztec $4.5M, Humanity Protocol $36.4M, Gravity Bridge $5.4M; OZ Contracts CLI + Skills + Continuous Security Program).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
-> **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing ≥21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna→Medusa/Halmos toolchain (ver skills hermanas).
+> **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna->Medusa/Halmos toolchain (ver skills hermanas).
 
 ## 2026 Threat Landscape Summary
 
-- **Q1 2026**: $501M drained / 145 events (DefiLlama). Q2 abrió con megahacks en abril. **Drift Protocol $285M (1-abr)** vía social engineering + Solana durable nonces (TX pre-firmadas, atribuido DPRK). **Kelp DAO $292M (19-abr)** vía bridge LayerZero — mayor exploit del año.
-- **Bybit $1.4B (feb 2025)**: Safe{Wallet} UI compromised; signers blind-signed `delegatecall`. Lesson: verify raw TX data offline, monitorizar `delegatecall`.
-- **EIP-7702 (Pectra, may 2025)**: 2-3M delegations/día en EVM chains. Rompe `tx.origin`/`isContract()`. **CryptoDuels impact**: LOW directo, ALTO indirecto vía frontend wallet phishing (usuario delega, atacante drena tras `withdraw()` legítimo).
-- **Intent-based / cross-chain (2026)**: liquidity exhaustion contra ERC-7683 bridges (Across, deBridge, UniswapX). **CryptoDuels impact**: NULA single-chain Ronin. Re-evaluar post-MVP.
-- **Ronin OP Stack hardfork 12-may-2026**: verificar VRF coordinator, gas floor 20 gwei, block times post-fork.
+- **H1 2026**: $100M+ en 12+ incidentes. **Humanity Protocol $36.4M** (Jul 2026) — 7 keys en un laptop, key management roto. **BonkDAO $19.3M** (Jul 2026) — governance attack via token-weighted voting math. **Summer Finance $6M** (Jul 2026) — NAV manipulation via stale asset. **Secret Network $4.67M** (Jun 2026) — bridge IBC contract forked, 2 missing validation checks. **Gravity Bridge $5.4M** (Jun 2026) — token registry poisoning. **SecondFi $2.4M** (Jun 2026) — una linea de codigo faltante revelo private keys.
+- **Q1 2026**: **Drift Protocol $285M** (1-abr) via social engineering + Solana durable nonces. **Kelp DAO $292M** (19-abr) via LayerZero bridge — mayor exploit del ano. **Step Finance $40M**, **Truebit $26.4M**.
+- **Bybit $1.4B** (feb 2025): Safe{Wallet} UI compromised; signers blind-signed `delegatecall`. Lesson: verify raw TX data offline, monitorizar `delegatecall`.
+- **EIP-7702** (Pectra, may 2025): 2-3M delegations/dia en EVM chains. Rompe `tx.origin`/`isContract()`. **CryptoDuels impact**: LOW directo, ALTO indirecto via frontend wallet phishing.
 - **Off-chain dominan**: 80.5% fondos robados 2024-2025 = compromised accounts, supply chain, UI/social. Smart contract bugs ya NO son #1 vector.
-- **Audit landscape**: Cyfrin/OZ/ToB/ChainSecurity ofrecen formal verification (Certora, Halmos) pre-audit. Dual-audit (private + contest) estándar 2026 para high-TVL.
+- **Audit landscape**: Cyfrin/OZ/ToB/ChainSecurity ofrecen formal verification (Certora, Halmos) pre-audit. Dual-audit (private + contest) estandar 2026 para high-TVL.
 
 > **Deep dive**: [references/2025-2026-incidents.md](references/2025-2026-incidents.md)
 
 ## OWASP Smart Contract Top 10 (2026)
 
-**Edición 2026** publicada en febrero 2026 (CredShields + OWASP SCS). Basada en 122 incidentes con $905.4M en pérdidas 2025. **Cambio clave: Reentrancy cae de #2 a #8; Proxy Safety entra como nueva categoría #10.** ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/))
+**Edicion 2026** publicada en febrero 2026 (CredShields + OWASP SCS). Basada en 122 incidentes con $905.4M en perdidas 2025. **Cambio clave: Reentrancy cae de #2 a #8; Proxy Safety entra como nueva categoria #10.** ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/))
 
 | # | Categoria (2026) | Cambio vs 2025 | Relevancia CryptoDuels |
 |---|-----------|---------------|----------------------|
 | SC01 | Access Control Vulnerabilities | = Sin cambio | **ALTA** — OPERATOR_ROLE, DEFAULT_ADMIN_ROLE, _authorizeUpgrade |
 | SC02 | Business Logic Vulnerabilities | ↑ Sube (era Logic Errors #3) | **ALTA** — fee math, game resolution, status transitions |
-| SC03 | Oracle Integration | ↓ Baja (era Price #2) | Baja — sin oracles de precio |
+| SC03 | Price Oracle Manipulation | ↓ Baja (era Price #2) | Baja — sin oracles de precio |
 | SC04 | Flash Loan Resilience | ↑ Sube (era #7) | Baja — VRF async bloquea flash loans en mismo bloque |
 | SC05 | Input Validation | = Similar | **MEDIA** — tier validation, zero-address checks |
 | SC06 | External Call Safety | = Similar | **MEDIA** — SafeERC20 mitiga, pero VRF call needs care |
 | SC07 | Arithmetic (Precision/Rounding) | Reordenado | Baja — Solidity 0.8.28 checked math; cuidado en fee rounding |
-| SC08 | Reentrancy | ↓ Baja (#2→#8) | **ALTA** — withdraw(), VRF callback; CEI + nonReentrant aplicado |
+| SC08 | Reentrancy | ↓ Baja (#2->8) | **ALTA** — withdraw(), VRF callback; CEI + nonReentrant aplicado |
 | SC09 | Overflow/Underflow | = Similar | Baja — Solidity 0.8.28 checked math por defecto |
-| SC10 | Proxy & Upgradeability Safety | ✨ NUEVA categoría | **ALTA** — UUPS vault; storage layout, _authorizeUpgrade, _disableInitializers |
+| SC10 | Proxy & Upgradeability Safety | ✨ NUEVA categoria | **ALTA** — UUPS vault; storage layout, _authorizeUpgrade, _disableInitializers |
 
 ## Ataques DeFi Clasicos
 
-### 1. Reentrancy (Cross-function, Cross-contract, Read-only)
+### 1. Reentrancy
 
 **Relevancia CryptoDuels**: `withdraw()` transfiere USDC externamente.
 
-**Mitigacion**:
-```solidity
-// Ya aplicado en CryptoDuelsVault:
-// 1. ReentrancyGuardUpgradeable en withdraw() y _fulfillRandomSeed()
-// 2. CEI pattern: actualizar balances ANTES de safeTransfer
-// 3. Transient storage (Cancun) disponible para ReentrancyGuard optimizado
-```
+**Mitigacion**: CEI pattern + `nonReentrant` en `withdraw()`, VRF callback, `_fulfillRandomSeed()`. Ver [attack-patterns.md](references/attack-patterns.md) para ejemplos detallados.
 
 ### 2. Flash Loan Amplification
 
-**Relevancia CryptoDuels**: **BAJA**. No hay pools de liquidez, no hay precios on-chain. Un flash loan no puede inflar `balances[attacker]` porque `deposit()` requiere `safeTransferFrom` real.
+**Relevancia CryptoDuels**: **BAJA**. No hay pools de liquidez, no hay precios on-chain. VRF callback asincrono impide flash loan en mismo bloque.
 
 ### 3. Oracle Manipulation
 
-**Relevancia CryptoDuels**: **NULA**. No usamos oracles de precio. El VRF coordinator es el unico "oracle" y es hardcoded + verificado criptograficamente.
+**Relevancia CryptoDuels**: **NULA**. Sin oracles de precio. VRF coordinator es unico "oracle" y es hardcoded + verificado criptograficamente.
 
 ### 4. Front-running / MEV / Sandwich
 
-**Relevancia CryptoDuels**: **MEDIA**.
-- `deposit()` / `withdraw()`: No manipulables
-- `createDuel()`: Solo el operator puede llamar
-- VRF callback: Solo el coordinator puede llamar, no front-runnable
-
-**Mitigacion**: Operator usa nonce queue con gas competitivo.
+**Relevancia CryptoDuels**: **MEDIA**. Operator usa nonce queue con gas competitivo. Solo OPERATOR_ROLE puede llamar `createDuel()`.
 
 ### 5. Griefing (DoS via Revert)
 
-**Relevancia CryptoDuels**: **MEDIA**.
+**Relevancia CryptoDuels**: **MEDIA**. Pull pattern para retiros (ya implementado). Batch operations limitadas a 50 items.
 
-**Mitigacion**:
-```solidity
-// Pull pattern para retiros (ya implementado)
-function withdraw(uint256 amount) external nonReentrant {
-    if (balances[msg.sender] < amount) revert InsufficientBalance(...);
-    balances[msg.sender] -= amount;
-    usdc.safeTransfer(msg.sender, amount);
-}
-
-// Batch operations: limitar iteraciones
-function batchCancel(uint256[] calldata duelIds) external {
-    if (duelIds.length > 50) revert BatchTooLarge();
-}
-```
-
-> **Deep dive**: [references/attack-patterns.md](references/attack-patterns.md)
+> **Deep dive**: [references/attack-patterns.md](references/attack-patterns.md) — code examples detallados para cada ataque
 
 ## Seguridad de Upgrades UUPS
 
 CryptoDuelsVault usa UUPS proxy via `hardhat-deploy`. Las 6 vulnerabilidades criticas:
 
-### 1. Uninitialized Implementation
+1. **Uninitialized Implementation**: `_disableInitializers()` en constructor de implementation
+2. **Storage Layout Collision**: Append-only + `__gap` arrays. Ver [upgrade-security.md](references/upgrade-security.md) para layout examples.
+3. **Missing _authorizeUpgrade Guards**: `onlyRole(DEFAULT_ADMIN_ROLE)` obligatorio
+4. **Upgrade Bricking**: Siempre heredar `UUPSUpgradeable` — test automatizado en CI
+5. **Dangerous delegatecall**: NEVER user-controlled `delegatecall` (Bybit lesson)
+6. **Admin Key Compromise**: Gnosis Safe multisig (2-of3 minimo) + Timelock en mainnet
 
-```solidity
-/// @custom:oz-upgrades-unsafe-allow constructor
-constructor(address vrfCoordinator) VRFConsumer(vrfCoordinator) {
-    _disableInitializers(); // CRITICO: bloquea initialize() en la implementation
-}
-```
-
-### 2. Storage Layout Collision
-
-- Append-only: nuevas variables al final
-- `__gap` arrays en contratos base para reservar slots
-- Usar EIP-7201 (namespaced storage) para contratos complejos
-
-```solidity
-uint256[50] private __gap;
-```
-
-### 3. Missing _authorizeUpgrade Guards
-
-```solidity
-function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
-```
-
-### 4–6. Upgrade Bricking, Dangerous delegatecall, Admin Key Compromise
-
-- Siempre heredar `UUPSUpgradeable` — test automatizado verifica upgradeability
-- No hacer `delegatecall` a direcciones arbitrarias
-- Gnosis Safe multisig (2-of-3 minimo) + Timelock en mainnet para upgrades
-
-> **Deep dive**: [references/upgrade-security.md](references/upgrade-security.md)
+> **Deep dive**: [references/upgrade-security.md](references/upgrade-security.md) — casos reales (Wormhole $326M), layout examples, timelock pattern
 
 ## Seguridad ERC-20 / Token
-
-### Approval Race Condition
-
-```solidity
-// OZ v5: forceApprove sets to 0 first, then to new value
-using SafeERC20 for IERC20;
-usdc.forceApprove(spender, newAmount);
-```
 
 ### SafeERC20 Patterns (OZ v5)
 
@@ -191,46 +132,29 @@ usdc.safeTransferFrom(sender, address(this), amount);
 usdc.forceApprove(spender, amount);
 ```
 
-### USDC Blacklist Impact Analysis
+### USDC Blacklist Impact
 
-**Scenario**: Player deposits USDC, gets blacklisted by Circle, cannot withdraw.
-
-**Impact**: That player's funds are stuck in the Vault contract forever. Other players unaffected (pull pattern).
-
-**Decision: ACCEPTED RISK.** Rationale:
-1. CryptoDuels cannot control Circle's blacklist decisions
-2. Pull pattern ensures one blacklisted player doesn't block others
-3. "Withdraw to alternate address" feature is complex and introduces its own attack surface
-4. Circle blacklists are rare (~200 addresses globally) and target sanctioned entities, not gamers
-
-**Document in audit package as "known limitation".**
-
-**Monitor**: Subscribe to USDC `Blacklisted(address)` event on Ronin to detect if any deposited player is affected.
+**Decision: ACCEPTED RISK.** CryptoDuels cannot control Circle's blacklist. Pull pattern ensures one blacklisted player doesn't block others. Monitor `Blacklisted(address)` event on Ronin.
 
 ## Threat Model — CryptoDuels
 
 | Vector | Severidad | Mitigacion |
 |--------|-----------|-----------|
 | Operator wallet compromise | **CRITICA** | Multisig, rate-limit on-chain, max duel amount per block |
-| Safe{Wallet} UI/infra compromise | **CRITICA** | Verify raw TX data on signing device, monitor `delegatecall` events (Bybit lesson) |
+| Safe{Wallet} UI/infra compromise | **CRITICA** | Verify raw TX data on signing device, monitor `delegatecall` |
 | VRF manipulation | Imposible | Coordinator hardcoded, prueba criptografica |
-| USDC depeg / blacklist | **ALTA** | Pause mechanism, emergency admin withdrawal |
+| USDC depeg / blacklist | **ALTA** | Pull pattern, monitor USDC pause/blacklist events |
 | Storage collision en upgrade | **ALTA** | Append-only, `__gap`, CI test de layout |
 | Reentrancy en withdraw | **ALTA** | nonReentrant + CEI |
-| Front-running createDuel | **MEDIA** | Nonce queue, operator-only, timeout en cancel |
-| Griefing via many duels | **MEDIA** | `inDuel` guard: 1 duel por jugador maximo |
-| Off-chain supply chain attack | **MEDIA** | Pin dependencies, SBOM, audit CI/CD pipeline |
-| Integer overflow en fees | **BAJA** | Solidity 0.8 checked math |
 | Proxy admin takeover | **CRITICA** | Gnosis Safe multisig, timelock en mainnet |
-| Ronin OP Stack migration | **MEDIA** | Re-verify VRF addresses, gas model, block times post-hardfork (12-may-2026) |
-| Pre-signed admin TX (Drift-style) | **ALTA** | Safe proposals con expiración corta (<24h), decode obligatorio antes de firmar, alerta en Sentry si TX pendiente >12h |
-| EIP-7702 frontend phishing | **MEDIA** | Frontend NUNCA solicita autorización 7702; warning prominente si wallet de usuario muestra 7702 delegation activa |
+| Drift-style pre-signed TX | **ALTA** | Safe proposals expiracion <24h, decode offline, two-eyes verbal |
+| EIP-7702 frontend phishing | **MEDIA** | Frontend NUNCA solicita autorizacion 7702; warning prominente |
 
 ### Invariantes de Seguridad
 
 1. **No self-upgrade sin multisig**: `_authorizeUpgrade` requiere DEFAULT_ADMIN_ROLE
 2. **No new roles sin admin**: Solo DEFAULT_ADMIN_ROLE puede `grantRole`
-3. **Operator acotado**: OPERATOR_ROLE solo puede `createDuel`, no `withdraw`, no `upgrade`, no `pause`
+3. **Operator acotado**: OPERATOR_ROLE solo puede `createDuel`
 4. **VRF unico**: Solo el coordinator address (immutable) puede triggear `rawFulfillRandomSeed`
 5. **Fee caps**: `feeBps <= MAX_FEE_BPS` — hardcoded upper bound
 
@@ -240,260 +164,135 @@ usdc.forceApprove(spender, amount);
 
 ```
 1. Threat Model    → Identificar superficies de ataque (este documento)
-2. Static Analysis → Slither (CI, 94 detectors) + Aderyn (segunda pasada)
+2. Static Analysis → Slither 0.11.5 (CI, 94+ detectors) + Aderyn (segunda pasada)
 3. Upgradeability  → slither-check-upgradeability
 4. Symbolic Exec   → Mythril + Halmos (bounded model checking)
-5. Fuzzing         → Echidna + Medusa (parallel) / Foundry (invariant testing)
+5. Fuzzing         → Medusa (parallel) + Echidna (targeted) / Foundry (invariant)
 6. Formal Verif    → Certora Prover (pre-mainnet, critical paths)
-7. Manual Review   → Checklist de 17 items (abajo)
+7. Manual Review   → Manual Review Checklist (17 items, abajo)
 8. Pre-audit Pkg   → Documentacion para auditores externos
 ```
 
-**Multi-tool detection**: Single tool = 40-60% vuln detection. 3+ tools = 75-90% detection rate. **2026: Medusa supera a Echidna en campañas paralelas** — usar Medusa para fuzzing nightly profundo; Echidna para invariantes targeted; Foundry fuzz en CI.
+**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.5** (Jan 2026): new `reentrancy-balance` detector, `unindexed-event-address` (0.11.4), custom storage layout support, CLZ opcode support. **Medusa** supera a Echidna en campaigns paralelas.
 
-### Static Analysis — Slither
-
-**Version actual: 0.11.5** (enero 2026) — 94+ built-in detectors (requiere Python 3.10+). v0.11.3 añadió 7 detectores nuevos, soporte para transient storage y custom errors en `require`. v0.11.5 corrige soporte Unicode y añade call stack info en salida de detectores.
-
-```bash
-# Instalar via uv (recomendado)
-uv tool install slither-analyzer
-
-# Ejecutar (desde directorio contracts/)
-slither . --config-file slither.config.json
-
-# Verificar upgradeability (incluye check para el bug del Ronin hack)
-slither-check-upgradeability . CryptoDuelsVault
-
-# Output detallado
-slither . --print human-summary
-slither . --print entry-points
-```
-
-**Config minima** (`slither.config.json`):
-```json
-{
-  "filter_paths": ["node_modules", "lib"],
-  "exclude_informational": true,
-  "exclude_low": false,
-  "solc_remaps": ["@openzeppelin/=node_modules/@openzeppelin/"]
-}
-```
-
-### Static Analysis — Aderyn (Cyfrin)
-
-```bash
-cargo install aderyn
-aderyn .  # desde contracts/
-aderyn . --output report.json
-```
-
-Complementa Slither con enfoque Rust-based, menor tasa de falsos positivos. Usar como señal adicional.
-
-### Formal Verification — Halmos (a16z) + Certora
-
-```bash
-pip install halmos
-halmos --contract VaultInvariantTest
-```
-
-**Halmos**: Symbolic testing via bounded model checking. Bridges gap between unit tests and formal specs. Usar post-fuzzing para verificar invariantes criticos.
-
-**Certora Prover**: Industry-standard formal verification. Mathematically proves properties hold for ALL possible inputs. Consider for pre-mainnet verification of accounting invariant and fee bounds. Higher cost but strongest guarantee.
-
-### Fuzzing — Echidna + Medusa
-
-```yaml
-# echidna.yaml
-testMode: assertion
-testLimit: 50000
-corpusDir: corpus
-```
-
-**Medusa** (Trail of Bits): Go-based parallel fuzzer, alternative to Echidna. Faster on multi-core machines. Install: `go install github.com/crytic/medusa@latest`.
-
-```solidity
-contract VaultInvariantTest {
-    function echidna_balance_invariant() public view returns (bool) {
-        uint256 contractBalance = usdc.balanceOf(address(vault));
-        return contractBalance >= 0; // placeholder: implement actual sum
-    }
-}
-```
+> **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md) — setup commands, CI integration, Foundry handler pattern
 
 ### Manual Review Checklist (17 items)
 
-- [ ] 1. Todos los external/public tienen access control apropiado
-- [ ] 2. CEI pattern en todas las funciones con external calls
-- [ ] 3. `nonReentrant` en `withdraw()`, `cancelDuel()`, VRF callback
-- [ ] 4. `_disableInitializers()` en constructor de implementation
-- [ ] 5. `__gap` arrays en todos los contratos base
-- [ ] 6. `SafeERC20` para todas las operaciones de token
-- [ ] 7. No arithmetic sin checked (o `unchecked` justificado)
+- [ ] 1. All external/public have appropriate access control
+- [ ] 2. CEI pattern on all functions with external calls
+- [ ] 3. `nonReentrant` on `withdraw()`, `cancelDuel()`, VRF callback
+- [ ] 4. `_disableInitializers()` in implementation constructor
+- [ ] 5. `__gap` arrays in all base contracts
+- [ ] 6. `SafeERC20` for all token operations
+- [ ] 7. No unchecked arithmetic (or `unchecked` justified)
 - [ ] 8. Custom errors (no require strings)
-- [ ] 9. Events emitidos para todos los cambios de estado
-- [ ] 10. No hardcoded addresses (excepto USDC y VRF en deploy)
-- [ ] 11. `withdraw()` y `cancelDuel()` no pausables
-- [ ] 12. Fee wallets inmutables verificadas en `initialize()`
-- [ ] 13. Invariante contable: `sum(balances) + sum(escrows) == USDC.balanceOf(vault)`
-- [ ] 14. VRF callback verifica `duel.status == ACTIVE`
+- [ ] 9. Events emitted for all state changes
+- [ ] 10. No hardcoded addresses (except USDC and VRF in deploy)
+- [ ] 11. `withdraw()` and `cancelDuel()` not pausable
+- [ ] 12. Fee wallets immutable, verified in `initialize()`
+- [ ] 13. Accounting invariant: `sum(balances) + sum(escrows) == USDC.balanceOf(vault)`
+- [ ] 14. VRF callback verifies `duel.status == ACTIVE`
 - [ ] 15. Upgrade test: deploy v1, upgrade to v2, verify state preserved
-- [ ] 16. No `delegatecall` a direcciones controladas por usuarios (Bybit lesson)
-- [ ] 17. No dependencia en `tx.origin == msg.sender` ni `isContract()` (EIP-7702)
-
-> **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md)
+- [ ] 16. No `delegatecall` to user-controlled addresses (Bybit lesson)
+- [ ] 17. No dependency on `tx.origin == msg.sender` nor `isContract()` (EIP-7702)
 
 ## Audit Preparation
 
-### Why Audit
-
-CryptoDuels holds user USDC in escrow on-chain. The $625M Ronin Bridge hack (2022) and $3.35B stolen across Web3 in 2025 illustrate what one unreviewed bug costs. This is non-negotiable before mainnet deployment.
+CryptoDuels holds user USDC in escrow on-chain. Non-negotiable before mainnet deployment.
 
 ### Audit Timeline
 
 ```
-Pre-audit prep (2–4 weeks) → Engagement (1–2 weeks) → Audit (2–6 weeks) → Post-audit (1–2 weeks) → Deploy
+Pre-audit prep (2-4 weeks) -> Engagement (1-2 weeks) -> Audit (2-6 weeks) -> Post-audit (1-2 weeks) -> Deploy
 ```
 
-Total: **8–14 weeks minimum**. Top-tier firms have 2–3 month waiting lists — start engagement **before code is 100% complete**.
+**Total: 8-14 weeks minimum**. Start engagement **before code is 100% complete**.
 
-### Documentation Package
-
-| Document | Location | Status needed |
-|---|---|---|
-| NatSpec on all public/external functions | `contracts/src/*.sol` | All functions annotated |
-| Architecture overview | `docs/ARCHITECTURE.md` | Keep updated |
-| Security invariants | `docs/SECURITY.md` | All invariants listed |
-| Threat model | `docs/THREAT-MODEL.md` | Create before engagement |
-| Known issues / accepted risks | `docs/SECURITY.md` | Documented with rationale |
-| Test suite + coverage report | `contracts/test/` | >90% line coverage |
-
-### NatSpec Standards
-
-```solidity
-/// @notice Deposit USDC into the vault. Caller's balance is credited.
-/// @dev Uses exact approval pattern — caller must approve for exactly `amount`.
-/// @param amount Amount of USDC (6 decimals) to deposit.
-/// @custom:security No reentrancy risk — state updated before transfer.
-function deposit(uint256 amount) external nonReentrant whenNotPaused {
-```
-
-### Scope Definition
+### Scope
 
 | Contract | Purpose | Est. nSLOC |
 |---|---|---|
 | `Vault.sol` | Deposits, escrows, fees, withdrawals | ~300 |
-| `GameResolver.sol` | VRF callback, seed→result mapping | ~150 |
-| `interfaces/IVault.sol` | Public interface | ~40 |
-| `interfaces/IGameResolver.sol` | Public interface | ~30 |
+| `GameResolver.sol` | VRF callback, seed->result mapping | ~150 |
 
-**Out-of-scope**: OpenZeppelin contracts, Ronin VRF oracle, Frontend/Backend/WebSocket
+**Out-of-scope**: OZ contracts, Ronin VRF oracle, Frontend/Backend/WebSocket
 
-### Audit Firm Selection
+### Audit Firm Selection (2026 pricing)
 
-| Firm | Model | Est. price (our scope) | Timeline |
+| Firm | Model | Est. price | Best for |
 |---|---|---|---|
-| **Cyfrin** | Private audit | $15K–$35K | 2–4 weeks |
-| **Sherlock** | Competitive contest | $20K–$50K prize pool | 2–3 weeks |
-| **Code4rena** | Competitive contest | $15K–$40K prize pool | 1–2 weeks |
-| **Hacken** | Private audit | $10K–$30K | 2–4 weeks |
-| OpenZeppelin | Private audit | $60K–$150K | 4–8 weeks |
+| **Cyfrin** | Private | $20K-$40K | EVM standard patterns |
+| **Sherlock** | Contest | $25K-$60K prize | Breadth coverage |
+| **Code4rena** | Contest | $20K-$50K prize | Alternative Sherlock |
+| **Cantina** | Contest/Spear | $15K-$50K | Growing 2026 platform |
+| **OpenZeppelin** | Private | $80K-$180K | Institutional DeFi |
 
-**Recommendation**: Cyfrin or Sherlock/Code4rena contest. ~520 nSLOC of standard EVM patterns — contest breadth finds more issues per dollar.
+**Recommendation**: Cyfrin private + Sherlock/Code4rena contest = ~$45K-$90K dual-audit. Bug bounty on Immunefi post-audit.
 
-### Post-Audit Remediation
-
-| Severity | Required response |
-|---|---|
-| **Critical** | Fix before re-review. No exceptions. |
-| **High** | Fix before re-review. |
-| **Medium** | Fix or formally acknowledge with documented rationale. |
-| **Low** | Fix or acknowledge. |
-| **Informational** | Address at discretion. |
-
-**Per-finding workflow**: Reproduce PoC → Fix in dedicated branch → Add test → Link PR to finding → Submit for re-review
-
-> **Deep dive**: [references/audit-prep.md](references/audit-prep.md) — Full engagement process, NatSpec templates, audit-ready repo structure
+> **Deep dive**: [references/audit-prep.md](references/audit-prep.md) — full engagement process, NatSpec templates, pricing tables, bug bounty setup
 
 ## Real-World Hack Lessons
 
 | Hack | Loss | Root Cause | CryptoDuels Lesson |
 |------|------|------------|-------------------|
-| **Drift (Apr 2026)** | $285M | Pre-signed TXs via durable nonces + social engineering | Safe proposals con expiración <24h, decode obligatorio offline, two-eyes verbal antes de firmar |
-| **Kelp DAO (Apr 2026)** | $292M | LayerZero bridge drained | Si añadimos cross-chain post-MVP: NO usar bridges custodiados, evaluar intent-based con cuidado |
-| **Bybit (Feb 2025)** | $1.4B | Safe{Wallet} UI compromised; blind-signed `delegatecall` | NEVER trust UI alone. Verify raw TX data on device. No arbitrary `delegatecall` |
-| **Ronin Bridge (2022)** | $625M | Operator key SPOF | Rate limits on-chain (`maxDuelsPerHour`, `maxUSDCPerHour`). Timelock post-MVP |
-| **Nomad Bridge (2022)** | $190M | Upgrade corrupted storage root | Invariant check post-upgrade: `sum(balances) + sum(escrows) == USDC.balanceOf(vault)` |
-| **Euler (2023)** | $197M | Donation sin health check | Verify accounting invariant en CADA función que mueva fondos |
-| **Curve (2023)** | $70M | Vyper compiler bug rompió reentrancy guard | NO rely solo en `ReentrancyGuard` — CEI pattern como defense in depth |
+| **Humanity Protocol (Jul 2026)** | $36.4M | 7 keys on one laptop | Multisig + key rotation plan |
+| **BonkDAO (Jul 2026)** | $19.3M | Governance attack via token math | Safe proposals expiracion <24h |
+| **Summer Finance (Jul 2026)** | $6M | NAV manipulation via stale asset | Invariant checks on share prices |
+| **Gravity Bridge (Jun 2026)** | $5.4M | Token registry poisoning | Validate all external inputs |
+| **Secret Network (Jun 2026)** | $4.67M | Bridge IBC contract forked | Never skip validation checks |
+| **SecondFi (Jun 2026)** | $2.4M | Missing secret in signing code | Audit signing infrastructure |
+| **Aztec Bridge (Jun 2026)** | $4.5M | Deprecated ZK contract + broken circuit | Retire deprecated contracts |
+| **Drift (Apr 2026)** | $285M | Pre-signed TXs via durable nonces | Safe proposals <24h, decode offline |
+| **Kelp DAO (Apr 2026)** | $292M | LayerZero bridge drained | NO custodied bridges post-MVP |
+| **Bybit (Feb 2025)** | $1.4B | Safe{Wallet} UI, blind `delegatecall` | NEVER trust UI alone. No arbitrary `delegatecall` |
 
 ## VRF Front-Running Prevention
 
-1. **`cancelDuel()` MUST verify `duel.vrfRequestId == 0`** — once VRF is requested, the duel is irreversible. A cancel after VRF request would leave the VRF callback orphaned (funds stuck in escrow).
-2. **VRF callback MUST verify `duel.status == ACTIVE`** — late callbacks silently return (`return`, not `revert`). This makes callbacks idempotent and prevents double-resolution.
-3. **Operator cannot choose WHEN to process callback** — the VRF coordinator calls `rawFulfillRandomSeed` directly. The operator has no front-running window on the result.
+1. **`cancelDuel()` MUST verify `duel.vrfRequestId == 0`** — irreversible once VRF requested
+2. **VRF callback MUST verify `duel.status == ACTIVE`** — idempotent, prevents double-resolution
+3. **Operator cannot choose WHEN to process callback** — VRF coordinator calls directly
 
-## Fee-on-Transfer Defense Pattern
+## Fee-on-Transfer Defense
 
-USDC currently has NO fee-on-transfer. But if USDC upgrades its proxy (it is a proxy contract), behavior could change silently.
+USDC has NO fee-on-transfer. But if USDC upgrades its proxy, behavior could change silently.
 
-**Defensive pattern**: in `deposit()`, compare `USDC.balanceOf(address(this))` before and after `transferFrom`. Use actual received amount, not the requested amount:
-
-```solidity
-// Defense against fee-on-transfer tokens
-uint256 balanceBefore = usdc.balanceOf(address(this));
-usdc.safeTransferFrom(msg.sender, address(this), amount);
-uint256 actualReceived = usdc.balanceOf(address(this)) - balanceBefore;
-balances[msg.sender] += actualReceived; // NOT += amount
-```
-
-This is standard practice for DeFi protocols that accept arbitrary ERC-20s. For CryptoDuels (USDC-only): **acceptable to skip for MVP** if documented as assumption in `docs/SECURITY.md`. Implement if accepting multiple tokens post-MVP.
-
-**Cross-ref**: `on-chain-event-listener` skill -- USDC Proxy Upgrade Monitoring -- subscribe to `Upgraded` events on the USDC proxy to detect implementation changes early.
+**Defensive pattern**: compare `USDC.balanceOf(address(this))` before and after `transferFrom`. Use actual received amount. **acceptable to skip for MVP** if documented as assumption. Implement if accepting multiple tokens post-MVP.
 
 ## USDC Pause Risk
 
-Circle can pause USDC globally via `pause()` on the token contract. If paused:
-- **No transfers** — `deposit()`, `withdraw()`, and `safeTransfer` all revert.
-- **Existing balances are safe** — on-chain state is unaffected; users just can't move funds.
-- **Degraded mode**: Worker continues matchmaking but blocks new deposits. Show user notice.
-- **Monitor**: Poll `USDC.paused()` state periodically (every 60s). If `true`, enter degraded mode immediately.
-- **Recovery**: When unpaused, resume normal operations. No manual intervention needed.
+Circle can pause USDC globally. If paused: **degraded mode** — worker blocks new deposits, continues matchmaking. Monitor: poll `USDC.paused()` every 60s.
 
-## EIP-7702 + Drift Attacks + Audit Landscape 2026 (Quick Ref)
+## EIP-7702 + Drift + Audit Landscape 2026
 
-**EIP-7702**: activo Pectra (may 2025), 2-3M delegations/día. Frontend CryptoDuels NUNCA pide firmas 7702, pero usuario con wallet ya delegada (sweeper malicioso) puede tener saldo USDC drenado tras `withdraw()` legítimo. Detectar con `eth_getCode` + prefix `0xef0100`.
+**EIP-7702**: activo Pectra (may 2025), 2-3M delegations/dia. Frontend CryptoDuels NUNCA pide firmas 7702. Detectar con `eth_getCode` + prefix `0xef0100`.
 
-**Drift Protocol lesson (abr 2026, $285M)**: NO rompió código, rompió proceso humano via durable nonces (TX pre-firmadas). Multisig ops CryptoDuels DEBEN: Safe proposals expiración <24h, decode calldata offline, Sentry alerta si pendiente >12h, regla two-eyes verbal antes de firmar.
+**Drift Protocol lesson** (abr 2026, $285M): NO rompio codigo, rompio proceso humano via durable nonces. Safe proposals expiracion <24h, decode calldata offline, two-eyes verbal antes de firmar.
 
-**Audit firms pricing 2026** (~520 nSLOC scope): Cyfrin $20-40K, Sherlock contest $25-60K, Code4rena Arenas (rebrand) $20-50K, OpenZeppelin $80-180K, Trail of Bits caro/scope. **Recomendación**: dual-audit estándar (Cyfrin + Sherlock contest ~$50K total). **Bug bounty post-audit**: Immunefi tier Critical 10% TVL cap $50K. Cantina/Hats Finance alternativas.
-
-**OpenZeppelin Advisories** (verificado may 2026, `/openzeppelin/openzeppelin-contracts`): sin Critical/High nuevas afectando OZ v5 desde GHSA-9rcw-c2f9-2j55 (jul 2025, Low). `pnpm audit` mensual.
-
-> **Deep dives**: [references/2025-2026-incidents.md](references/2025-2026-incidents.md) (EIP-7702 vectors, Drift post-mortem) · [references/audit-prep.md](references/audit-prep.md) (pricing tables, bug bounty rules)
+**OpenZeppelin developments 2026**: Contracts CLI (Apr), OpenZeppelin Skills for AI agents (Mar), Continuous Security Program (May), Defender sunset confirmed (Jun 2025). No Critical/High advisories for OZ v5 since GHSA-9rcw-c2f9-2j55 (Jul 2025, Low).
 
 ## Gotchas — Errores Comunes
 
 | # | Gotcha | Consecuencia | Fix |
 |---|--------|-------------|-----|
 | 1 | Revisar solo el contrato sin verificar el deploy script | Initializer no llamado | Siempre revisar `deploy/` junto con `.sol` |
-| 2 | Asumir que `msg.sender` en VRF callback es el jugador | Es el VRF coordinator, no el user | Callback solo debe llamar lógica interna |
+| 2 | Asumir que `msg.sender` en VRF callback es el jugador | Es el VRF coordinator, no el user | Callback solo debe llamar logica interna |
 | 3 | No verificar que `USDC.approve` usa monto exacto | Approval infinito = riesgo | ALWAYS exact approval, NEVER `type(uint256).max` |
-| 4 | Ignorar re-entrancy en funciones view | Views llamadas en mid-transaction ven estado dirty | No depender de views para decisiones críticas en misma tx |
-| 5 | No testear `cancelDuel` + `withdraw` durante pausa | Deben funcionar SIEMPRE | Test explícito: pause → cancel → withdraw |
-| 6 | Auditar código incompleto | Findings se vuelven stale | Esperar 85–90% de completitud |
+| 4 | Ignorar re-entrancy en funciones view | Views llamadas en mid-transaction ven estado dirty | No depender de views para decisiones criticas |
+| 5 | No testear `cancelDuel` + `withdraw` durante pausa | Deben funcionar SIEMPRE | Test explícito: pause -> cancel -> withdraw |
+| 6 | Auditar codigo incompleto | Findings se vuelven stale | Esperar 85-90% de completitud |
 | 7 | No code freeze durante auditoria | Cambios invalidan findings | Tag commit hash; no cambios durante audit |
-| 8 | Publicar auditoría parcial | Destruye confianza | Publicar el reporte completo |
+| 8 | Publicar auditoria parcial | Destruye confianza | Publicar el reporte completo |
 
 ## Reference Map
 
 | File | When to read |
 |------|-------------|
-| [references/attack-patterns.md](references/attack-patterns.md) | Analyzing specific attack vectors, writing exploit tests |
-| [references/upgrade-security.md](references/upgrade-security.md) | Writing upgrade scripts, reviewing proxy security |
-| [references/audit-tooling.md](references/audit-tooling.md) | Setting up Slither/Mythril/Echidna/Medusa, preparing pre-audit package |
-| [references/audit-prep.md](references/audit-prep.md) | Full audit engagement process, NatSpec templates, firm selection details |
-| [references/2025-2026-incidents.md](references/2025-2026-incidents.md) | Bybit hack details, EIP-7702 implications, Ronin OP Stack migration security |
+| [references/attack-patterns.md](references/attack-patterns.md) | Code examples for reentrancy, flash loans, front-running, griefing, access control |
+| [references/upgrade-security.md](references/upgrade-security.md) | UUPS pitfalls, Wormhole case, storage layout, timelock patterns |
+| [references/audit-tooling.md](references/audit-tooling.md) | Slither/Mythril/Echidna/Medusa setup, CI integration, Foundry handler pattern |
+| [references/audit-prep.md](references/audit-prep.md) | Engagement process, NatSpec templates, firm pricing, bug bounty setup |
+| [references/2025-2026-incidents.md](references/2025-2026-incidents.md) | Bybit hack details, EIP-7702 vectors, Drift post-mortem, cross-chain attacks |
 | `docs/SECURITY.md` | Invariants and known risks — share with auditors |
 | `docs/ARCHITECTURE.md` | Architecture doc — provide to auditors at kickoff |
 | `solidity-testing` skill | Test suite structure, loadFixture, coverage targets |
