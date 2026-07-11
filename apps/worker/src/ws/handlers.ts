@@ -9,7 +9,6 @@ import crypto from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { PublicClient } from 'viem';
-import { getAddress } from 'viem';
 import { WebSocket } from 'ws';
 import type { Redis } from 'ioredis';
 import type { SiweVerifier } from '../auth/siwe.js';
@@ -110,7 +109,7 @@ export async function handleAuthMessage(
 
   // Auth successful
   ws.authenticated = true;
-  ws.address = getAddress(authResult.address);
+  ws.address = authResult.address.toLowerCase() as `0x${string}`;
   if (ws.authTimeout) {
     clearTimeout(ws.authTimeout);
     ws.authTimeout = undefined;

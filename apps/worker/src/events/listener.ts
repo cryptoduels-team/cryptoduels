@@ -16,13 +16,12 @@ import { EventDedup } from './event-dedup.js';
 // Ronin L2 hardfork block — pre-L2 (single-block) vs post-L2 (OP Stack)
 // have different eth_getLogs performance characteristics.
 const HARDFORK_BLOCK_MAINNET = 55_577_490n;
-const HARDFORK_BLOCK_SAO_GON = 45_528_550n;
+const HARDFORK_BLOCK_SAIGON = 45_528_550n;
 
 function resolveHardforkBlock(): bigint {
-  const env = process.env.NODE_ENV ?? 'development';
   // chainId 2020 = mainnet, 202601 = Saigon testnet
   const chainId = Number(process.env.CHAIN_ID ?? 202601);
-  return chainId === 2020 ? HARDFORK_BLOCK_MAINNET : HARDFORK_BLOCK_SAO_GON;
+  return chainId === 2020 ? HARDFORK_BLOCK_MAINNET : HARDFORK_BLOCK_SAIGON;
 }
 
 /** Chunk sizes for eth_getLogs — configurable via env, Ronin-specific limits. */

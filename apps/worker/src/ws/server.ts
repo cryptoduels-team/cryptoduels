@@ -40,7 +40,11 @@ export class WsServer {
       maxBufferedChunks: 1024, // DoS defense: limit fragmented chunks before assembly
       maxFragments: 256, // DoS defense: limit fragments per message
     };
-    this.wss = new WebSocketServer(wssOptions as never);
+    // @types/ws doesn't expose maxBufferedChunks/maxFragments — targeted cast preserves partial checking
+    this.wss = new WebSocketServer(wssOptions as ConstructorParameters<typeof WebSocketServer>[0] & {
+      maxBufferedChunks?: number;
+      maxFragments?: number;
+    });
 
     this.setupUpgradeHandler();
     this.setupConnectionHandler();

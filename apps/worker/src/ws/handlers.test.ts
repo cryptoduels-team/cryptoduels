@@ -5,14 +5,11 @@
  */
 
 import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
-import { getAddress } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../__tests__/factories/mock-ws.js';
 import { CLOSE_CODES } from './close-codes.js';
-
-const PLAYER_A_CHECKSUM = getAddress(PLAYER_A);
 
 // ── Mocks ────────────────────────────────────────────────────────────
 
@@ -152,12 +149,12 @@ describe('handleAuthMessage', () => {
     await handleAuthMessage(ws, buf(VALID_AUTH_MSG), deps);
 
     expect(ws.authenticated).toBe(true);
-    expect(ws.address).toBe(PLAYER_A_CHECKSUM);
+    expect(ws.address).toBe(PLAYER_A);
     expect(ws.authTimeout).toBeUndefined();
-    expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A_CHECKSUM, ws);
+    expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A, ws);
 
     const success = findMessageOrFail(sentMessages(ws), 'auth:success');
-    expect(success.payload.address).toBe(PLAYER_A_CHECKSUM);
+    expect(success.payload.address).toBe(PLAYER_A);
     expect(success.correlationId).toEqual(expect.any(String));
   });
 
@@ -179,7 +176,7 @@ describe('handleAuthMessage', () => {
     await handleAuthMessage(ws, buf(VALID_AUTH_MSG), pongDeps);
 
     expect(handleReconnect).toHaveBeenCalledTimes(1);
-    expect(handleReconnect).toHaveBeenCalledWith(PLAYER_A_CHECKSUM, ws);
+    expect(handleReconnect).toHaveBeenCalledWith(PLAYER_A, ws);
   });
 
   it('H.5c: auth success works without pongManager (optional dep stays optional)', async () => {
@@ -187,7 +184,7 @@ describe('handleAuthMessage', () => {
     // and register the session — pongManager?.handleReconnect must not throw.
     await handleAuthMessage(ws, buf(VALID_AUTH_MSG), deps);
 
-    expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A_CHECKSUM, ws);
+    expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A, ws);
     expect(ws.authenticated).toBe(true);
   });
 
@@ -221,7 +218,7 @@ describe('handleAuthMessage', () => {
 
     await expect(handleAuthMessage(ws, buf(VALID_AUTH_MSG), deps)).resolves.toBeUndefined();
     expect(ws.authenticated).toBe(true);
-    expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A_CHECKSUM, ws);
+    expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A, ws);
   });
 
   it('H.5f: auth failure (siweVerifier rejects) does NOT invoke releaseIpCapSlot', async () => {

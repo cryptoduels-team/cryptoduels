@@ -94,8 +94,10 @@ describe('Address checksum normalization (ADDR.CS)', () => {
     expect(checksummed).not.toBe(lowercased);
   });
 
-  it('CS.4 — handleAuthMessage stores CHECKSUMMED address, not lowercase', async () => {
-    // Mock the SIWE verifier to return a lowercase address
+  it('CS.4 — handleAuthMessage stores lowercase address (system-wide convention)', async () => {
+    // The entire matchmaking/duel pipeline uses lowercase addresses.
+    // Using getAddress() (EIP-55 checksum) would break session lookups
+    // because Map.get('0xde0B...') !== Map.get('0xde0b...').
     const siweVerifier = {
       verify: vi.fn().mockResolvedValue({ success: true, address: ETH_FUND_LOWERCASE }),
     };
@@ -129,13 +131,10 @@ describe('Address checksum normalization (ADDR.CS)', () => {
 
     await handleAuthMessage(ws, msg, deps);
 
-    // RED: This assertion expects the checksummed address.
-    // Currently the code does toLowerCase(), so ws.address === ETH_FUND_LOWERCASE.
-    // After implementing getAddress, ws.address === ETH_FUND_CHECKSUMMED.
-    expect(ws.address).toBe(ETH_FUND_CHECKSUMMED);
+    expect(ws.address).toBe(ETH_FUND_LOWERCASE);
   });
 
-  it('CS.5 — Session map receives checksummed address as key', async () => {
+  it('CS.5 — Session map receives lowercase address as key', async () => {
     const registerSpy = vi.fn();
     const siweVerifier = {
       verify: vi.fn().mockResolvedValue({ success: true, address: ETH_FUND_LOWERCASE }),
@@ -170,10 +169,7 @@ describe('Address checksum normalization (ADDR.CS)', () => {
 
     await handleAuthMessage(ws, msg, deps);
 
-    // RED: The session should be registered with the CHECKSUMMED address.
-    // Currently: register is called with lowercase.
-    // After getAddress: register is called with checksummed.
-    expect(registerSpy).toHaveBeenCalledWith(ETH_FUND_CHECKSUMMED, ws);
+    expect(registerSpy).toHaveBeenCalledWith(ETH_FUND_LOWERCASE, ws);
   });
 
   it('CS.6 — Lowercase and checksummed addresses are provably different', () => {

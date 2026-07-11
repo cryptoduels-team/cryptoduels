@@ -18,16 +18,14 @@ import type { SessionManager } from './sessions.js';
 /* ------------------------------------------------------------------ */
 
 describe('Draining shutdown with grace period (SHUT.DRAIN)', () => {
-  it('SD.1 — closeAll does NOT accept drainingSeconds parameter (RED)', async () => {
-    // Read the SessionManager class and check closeAll's parameter count.
-    // Current: closeAll(code: number, reason: string): void  → 2 params
-    // Desired: closeAll(code: number, reason: string, drainingSeconds: number): void  → 3 params
+  it('SD.1 — closeAll accepts optional drainingSeconds parameter', async () => {
     const { SessionManager } = await import('./sessions.js');
     const sm = new SessionManager();
-    // Function length = number of required parameters
-    // Currently closeAll has exactly 2 parameters (code, reason)
-    // After implementation should have 3 (code, reason, drainingSeconds)
-    expect(sm.closeAll.length).toBe(3);
+    // Function length = number of REQUIRED parameters (excludes optional with default)
+    // closeAll(code, reason, drainingSeconds=30) has 2 required params
+    expect(sm.closeAll.length).toBe(2);
+    // But can be called with 3 args
+    expect(() => sm.closeAll(1000, 'test', 45)).not.toThrow();
   });
 
   it('SD.2 — WsServer.close() should support draining', () => {

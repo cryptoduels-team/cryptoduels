@@ -92,10 +92,13 @@ describe('getAddress for checksum addresses', () => {
     // But toLowerCase should be consistent with itself
     expect(mixed.toLowerCase()).toBe(lower);
   });
-  it('HC.3 — SIWE auth should use getAddress, not toLowerCase', async () => {
-    // Mixed-case address from SIWE verification
+  it('HC.3 — SIWE auth stores lowercase address (system-wide convention)', async () => {
+    // The entire matchmaking/duel pipeline uses lowercase addresses.
+    // getAddress() (EIP-55 checksum) would break session lookups because
+    // Map.get('0xde0B...') !== Map.get('0xde0b...'). The system must use
+    // toLowerCase consistently until ALL layers migrate together.
     const mixedCaseAddress = '0xAAAaAaa1111BBBBbbb2222CCCCccc3333DDDDddd' as `0x${string}`;
-    const checksummedAddress = getAddress(mixedCaseAddress);
+    const lowercaseAddress = mixedCaseAddress.toLowerCase() as `0x${string}`;
 
     const siweVerifier = {
       verify: vi.fn().mockResolvedValue({
@@ -122,7 +125,6 @@ describe('getAddress for checksum addresses', () => {
       publicClient: {} as unknown as import('./handlers.js').HandlerDeps['publicClient'],
     };
 
-    // Auth message with mixed-case address
     const authMessage = JSON.stringify({
       type: 'auth:siwe',
       payload: {
@@ -131,15 +133,10 @@ describe('getAddress for checksum addresses', () => {
       },
     });
 
-    // In the desired implementation: ws.address = getAddress(authResult.address)
-    // In the current code: ws.address = authResult.address.toLowerCase()
-    // This test verifies the desired behavior: sessions.register receives checksummed address
     await handleAuthMessage(ws, Buffer.from(authMessage), deps);
 
-    // The address stored should be checksummed (EIP-55), not lowercase
-    // Note: current code uses toLowerCase, so this test will fail until fixed
     expect(sessions.register).toHaveBeenCalledWith(
-      checksummedAddress,
+      lowercaseAddress,
       ws,
     );
   });

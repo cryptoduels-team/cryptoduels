@@ -28,8 +28,11 @@ export async function handleDuelResolved(
 
   const duel = deps.duelState.getDuel(duelId);
 
-  // Guard: skip if duel is not ACTIVE (late/duplicate VRF callback)
-  if (!duel || duel.status !== 'ACTIVE') {
+  // Guard: skip only if already RESOLVED (truly duplicate VRF callback).
+  // CANCELLED duels are allowed through — DuelStateManager.resolveDuel has
+  // explicit logic to override CANCELLED → RESOLVED because on-chain state
+  // is authoritative (late VRF callback means the duel actually resolved).
+  if (!duel || duel.status === 'RESOLVED') {
     logger.info('vrf_duplicate_ignored', {
       action: 'vrf_duplicate_ignored',
       duelId,
