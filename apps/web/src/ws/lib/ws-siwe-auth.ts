@@ -14,18 +14,16 @@ type PerformSiweAuthResult =
 
 /**
  * Build SIWE message, sign with wallet, and send auth:siwe to server.
- *
- * @security
- * - Wallet address ONLY from useAccount() — never from server messages
- * - Re-authenticates on every reconnect (new nonce required)
- * - Stops reconnecting on explicit auth rejection (4001, 4002)
+ * Address provenance and reconnect semantics are enforced by the caller (useWebSocket).
  */
+const SIWE_EXPIRATION_MS = 5 * 60 * 1000; // 5 min
+
 export async function performSiweAuth(
   params: PerformSiweAuthParams,
 ): Promise<PerformSiweAuthResult> {
   const { nonce, address, signMessageAsync, ws } = params;
   try {
-    const expirationTime = new Date(Date.now() + 5 * 60 * 1000);
+    const expirationTime = new Date(Date.now() + SIWE_EXPIRATION_MS);
     const messageStr = createSiweMessage({
       domain: window.location.host,
       address,
