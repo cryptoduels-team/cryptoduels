@@ -84,7 +84,14 @@ rules:
     type: config
     target: package.json
     expect: "zod@>=4.4"
-    description: "Zod >= 4.4.0 obligatorio: prototype pollution fix en catchall paths (__proto__ keys)."
+    description: "Zod >= 4.4.0 obligatorio: prototype pollution fix en catchall paths (__proto__ keys) + CVE-2026-6991 CUID SQLi."
+    severity: error
+
+  - id: security-hardening-app/config/zod-4-cuid-sqli
+    type: config
+    target: package.json
+    expect: "zod@>=4.4"
+    description: "Zod >= 4.4.0 obligatorio: CVE-2026-6991 CUID handler SQL injection (CWE-74). Patched en 4.4."
     severity: error
 
   - id: security-hardening-app/config/env-validation
@@ -146,6 +153,6 @@ rules:
   - id: security-hardening-app/config/nextjs-version
     type: version
     target: package.json
-    expect: "next@^16.2.9"
-    description: "Next.js >= 16.2.9 obligatorio — patchea CVE-2026-44578, -44575, -44579, -45109, -27979."
+    expect: "next@>=16.2.10"
+    description: "Next.js >= 16.2.10 obligatorio — patchea CVE-2026-44578, -44575, -44579, -45109, -27979."
     severity: error

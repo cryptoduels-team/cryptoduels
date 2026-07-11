@@ -7,28 +7,28 @@ rules:
     type: config
     target: "**/Makefile"
     expect: "slither"
-    description: "Slither 0.11.5 como primer paso del toolchain: 92+ detectores, AST-based, cheap first-pass."
+    description: "Slither 0.11.5 como primer paso del toolchain: 92+ detectores, AST-based, cheap first-pass. Incluye detector reentrancy-balance (0.11.5)."
     severity: warn
 
   - id: self-security-audit/config/aderyn
     type: config
     target: "**/Makefile"
     expect: "aderyn"
-    description: "Aderyn 0.6.8 como segunda opinion (AST traversal distinta de Slither). MCP integration graduada."
+    description: "Aderyn 0.6.8 como segunda opinion (AST traversal distinta de Slither). MCP stdio transport, structured responses, via_ir semantic ordering detector."
     severity: warn
 
   - id: self-security-audit/config/foundry-invariant
     type: config
     target: "contracts/test/**/*.t.sol"
     expect: "forge.*invariant"
-    description: "Foundry invariant tests inline config para las 4 invariantes formales del Vault."
+    description: "Foundry invariant tests con Sancov edges coverage para las 4 invariantes formales del Vault."
     severity: error
 
   - id: self-security-audit/config/medusa
     type: config
     target: "contracts/test/**/*.t.sol"
     expect: "medusa.*fuzz"
-    description: "Medusa v1.5.1: parallel coverage-guided fuzzing como complemento principal (reemplaza Echidna)."
+    description: "Medusa v1.5.1: parallel coverage-guided fuzzing como complemento principal (reemplaza Echidna). assert* cheatcodes, corpus clean."
     severity: warn
 
   - id: self-security-audit/config/trufflehog-ci

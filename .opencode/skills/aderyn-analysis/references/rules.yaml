@@ -86,3 +86,17 @@ rules:
     expect: "balances\\[|duel\\[|inDuel\\["
     description: "State changes must emit events — detected by state-change-without-event"
     severity: warn
+
+  - id: aderyn-analysis/version-up-to-date
+    type: config
+    target: ".opencode/skills/aderyn-analysis/SKILL.md"
+    expect: "version_tracked.*0\\.6\\.8"
+    description: "Skill version_tracked must match latest Aderyn release"
+    severity: warn
+
+  - id: aderyn-analysis/mcp-server-available
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "aderyn mcp"
+    description: "MCP server should be available for AI-assisted triage of findings"
+    severity: info

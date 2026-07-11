@@ -107,3 +107,5 @@ rules:
     expect: "feeBps.*MAX|MAX_FEE|maxFee|10000"
     description: "Fee BPS must be bounded with a maximum constant (e.g., 1000 = 10%)"
     severity: error
+
+

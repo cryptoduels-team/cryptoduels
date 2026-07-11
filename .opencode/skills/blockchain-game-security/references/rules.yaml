@@ -135,3 +135,31 @@ rules:
     expect: "requestId.*UUID"
     description: "WS messages state-mutating requieren requestId (UUID) para deduplicacion. Mismo requestId = resultado cached."
     severity: warn
+
+  - id: blockchain-game-security/anti-pattern/csp-nonce-cache-poisoning
+    type: anti-pattern
+    target: "apps/web/src/proxy.ts"
+    expect: "nonce.*sanitize|sanitize.*nonce|Buffer\\.from.*nonce"
+    description: "CSP nonce derived from request headers MUST be sanitized before embedding into HTML (CVE-2026-44581)."
+    severity: error
+
+  - id: blockchain-game-security/config/env-validation-zod
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "z\\.object.*process\\.env|validate.*env|envSchema"
+    description: "Env vars MUST be validated at startup via Zod schema with process.exit(1) on failure."
+    severity: error
+
+  - id: blockchain-game-security/config/nextjs-version
+    type: version
+    target: "package.json"
+    expect: "next.*16\\.2\\.(9|1[0-9])|next.*>=.*16\\.2\\.9"
+    description: "Next.js MUST be >= 16.2.9 to patch all May 2026 security advisories (CVE-2026-44581, 44580, 44579, 45109, 44578)."
+    severity: error
+
+  - id: blockchain-game-security/anti-pattern/untrusted-beforeinteractive
+    type: anti-pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "beforeInteractive.*untrusted|dangerouslySetInnerHTML.*untrusted"
+    description: "beforeInteractive scripts must not receive untrusted data; content must be HTML-escaped (CVE-2026-44580)."
+    severity: warn

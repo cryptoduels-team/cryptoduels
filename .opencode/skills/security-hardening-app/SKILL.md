@@ -4,9 +4,9 @@ description: >-
   Application-level security hardening for CryptoDuels. CSP headers
   for Next.js 16 (proxy.ts nonce-based, strict-dynamic), CORS and WebSocket
   origin validation (CSWSH prevention), per-connection token-bucket rate limiting,
-  HTTP security headers, input sanitization with Zod 4 (4.4 prototype pollution fix),
-  env var validation at startup, XSS/CSRF prevention, supply chain defense,
-  OWASP Top 10:2025 alignment, and security checklist for worker + frontend.
+  HTTP security headers, input sanitization with Zod 4 (4.4 prototype pollution
+  + 4.3.6 CUID SQLi fix), env var validation at startup, XSS/CSRF prevention,
+  supply chain defense, OWASP Top 10:2025 alignment, and security checklist.
   Triggers on CSP, CORS, security headers, rate limit, origin,
   sanitize, XSS, CSRF, Helmet, input validation, env validation.
 trigger: "cuando se endurecen la seguridad de la aplicación web y el worker"
@@ -26,9 +26,9 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-06-18"
+  updated: "2026-07-11"
   versions:
-    nextjs: "16.2.9"
+    nextjs: "16.2.10"
     zod: "4.4"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
@@ -105,36 +105,9 @@ across requests (OWASP WSTG explicitly tests for this).
 
 **CSP Level 1/2 fallback**: Adding `'unsafe-inline' https:` after nonce + `strict-dynamic` is ignored by Level 3 browsers (nonce takes precedence) but provides a fallback for legacy browsers. OWASP confirms this does not weaken modern-browser protection. CryptoDuels opts out — Saigon/mainnet players use modern wallets/browsers.
 
-Key pattern — generate nonce in `proxy.ts`, pass via `x-nonce` request header
-so Server Components can read it via `(await headers()).get('x-nonce')`:
+Key pattern — generate nonce in `proxy.ts` via `crypto.randomBytes(16).toString('base64')` (128-bit OWASP minimum), pass via `x-nonce` request header so Server Components can read it via `(await headers()).get('x-nonce')`. Deploy `Content-Security-Policy-Report-Only` first, then switch to enforcing.
 
-```ts
-// src/proxy.ts
-import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'node:crypto';
-import { buildCsp } from '@/security/csp-config';
-
-export function proxy(request: NextRequest) {
-  // 16 bytes = 128 bits CSPRNG (OWASP minimum) — preferred over crypto.randomUUID()
-  const nonce = crypto.randomBytes(16).toString('base64');
-  const csp = buildCsp(nonce);
-
-  const reqHeaders = new Headers(request.headers);
-  reqHeaders.set('x-nonce', nonce);
-  reqHeaders.set('Content-Security-Policy', csp);
-
-  const res = NextResponse.next({ request: { headers: reqHeaders } });
-  res.headers.set('Content-Security-Policy', csp);
-  addSecurityHeaders(res.headers);
-  return res;
-}
-```
-
-**CSP rollout strategy**: Deploy `Content-Security-Policy-Report-Only` first
-to detect violations in production traffic without blocking. Once clean, switch
-to enforcing `Content-Security-Policy`.
-
-See `references/security-examples.md` → `csp-config.ts` for the full policy builder.
+See `references/security-examples.md` → `csp-config.ts` for the full `buildCsp()` + `proxy.ts` implementation.
 
 ## HTTP Security Headers
 
@@ -180,6 +153,8 @@ const ALLOWED_ORIGINS = new Set(
     : ['https://cryptoduels.gg', 'http://localhost:3000']
 );
 ```
+
+See `references/security-examples.md` → `ws-origin-validator.ts` for the full `OriginValidator` class.
 
 ## WebSocket Origin Validation (CSWSH Prevention)
 
@@ -264,6 +239,9 @@ Use Zod `.strip()` (default) to drop unknown keys. Never use `.passthrough()` on
 
 **Zod 4.4 prototype pollution fix**: `handleCatchall()` in `looseObject`/`passthrough`/`catchall` paths now skips `__proto__` keys from JSON input. Before 4.4, `JSON.parse('{"__proto__":{"isAdmin":true}}')` in a catchall would replace the result object's prototype. Ensure you're on Zod `>=4.4.0`.
 
+**Zod 4.3.6 CVE-2026-6991 (Moderate)**: CUID data type handler in `regexes.ts`
+vulnerable to SQL injection (CWE-74). Patched in 4.4.0. Ensure `zod@>=4.4.0`.
+
 ```ts
 // Parse at WS message handler entry point
 const result = messageSchema.safeParse(rawData);
@@ -281,34 +259,9 @@ Never log env var values (only key names in error output).
 
 **Vercel "sensitive" flag (post-April 2026 incident)**: Vercel disclosed in April 2026 that non-sensitive env vars were exposed in an internal breach. Always mark secrets (`OPERATOR_PRIVATE_KEY`, `SENTRY_DSN`, `REDIS_TOKEN`, wallet/contract keys) as **Sensitive** in the Vercel dashboard — sensitive vars are encrypted at rest in a separate store and were NOT exposed in the incident.
 
-```ts
-// apps/worker/src/config/env.ts
-import { z } from 'zod';
+Pattern: Zod schema with `z.string().regex()` for addresses/keys, `process.exit(1)` on failure, export typed `env` object.
 
-const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
-  RONIN_RPC_URL: z.string().url(),
-  RONIN_WS_URL: z.string().url(),
-  OPERATOR_PRIVATE_KEY: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
-  VAULT_ADDRESS: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
-  USDC_ADDRESS: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
-  VRF_ADDRESS: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
-  SENTRY_DSN: z.string().url().optional(),
-});
-
-const parsed = schema.safeParse(process.env);
-if (!parsed.success) {
-  const missing = parsed.error.errors.map(e => e.path.join('.')).join(', ');
-  console.error(`[startup] Missing/invalid env vars: ${missing}`);
-  process.exit(1);
-}
-
-export const env = parsed.data;
-```
-
-See `references/security-examples.md` → `env-validator.ts` for the frontend
-(`apps/web`) version with `NEXT_PUBLIC_` vars.
+See `references/security-examples.md` → `env-validator.ts` for the full worker + frontend implementation.
 
 ## XSS Prevention (Frontend)
 
@@ -328,42 +281,24 @@ is accidentally introduced.
 ## Trusted Types (DOM XSS — Baseline 2026)
 
 **Trusted Types** went **Baseline cross-browser** in Feb 2026 (Chrome/Edge 83+,
-Firefox 144+, Safari 18.4+). It's a browser-enforced safety net: any assignment
-to dangerous sinks (`innerHTML`, `Document.write`, `script.src`, etc.) is
-blocked unless the value comes from a registered Trusted Types policy.
+Firefox 144+, Safari 18.4+). Browser-enforced safety net: assignments to dangerous
+sinks (`innerHTML`, `Document.write`, `script.src`) are blocked unless the value
+comes from a registered Trusted Types policy.
 
 **Why it complements nonce CSP**: nonce CSP blocks **injected `<script>` tags**;
-Trusted Types blocks **DOM-API-driven XSS** that bypasses CSP. React wraps
-`innerHTML` internally and is compatible by default; third-party libs may
-break, so Google recommends a **report-only rollout** first.
+Trusted Types blocks **DOM-API-driven XSS** that bypasses CSP. React is compatible
+by default; third-party libs may break — Google recommends **report-only rollout**.
 
 **CSP directives** (start as `Content-Security-Policy-Report-Only`):
-
-```
-trusted-types default react react-dom dompurify;
-require-trusted-types-for 'script';
-```
-
-**DOMPurify policy** (canonical for user-controlled HTML — RNS names, future
-profile bios, chat in chess if added):
-
-```ts
-// apps/web/src/security/trusted-types.ts
-import DOMPurify from 'dompurify';
-
-if (typeof window !== 'undefined' && window.trustedTypes?.createPolicy) {
-  window.trustedTypes.createPolicy('dompurify', {
-    createHTML: (input: string) => DOMPurify.sanitize(input),
-  });
-}
-// Usage: element.innerHTML = policy.createHTML(userBio) — raw strings throw
-```
+`trusted-types default react react-dom dompurify; require-trusted-types-for 'script';`
 
 **CryptoDuels gotchas**: Sentry Replay needs its own policy (`sentry-replay`)
 in the allow-list. GSAP SplitText may use `innerHTML` — verify in report-only
 first. Wagmi/viem are pure TS, no policy needed. DOMPurify is **not** the
 sanitizer — Trusted Types only enforces "value passed through a policy"; a
 no-op `createHTML` defeats the protection.
+
+See `references/security-examples.md` → `trusted-types.ts` for the DOMPurify policy implementation.
 
 ## CSRF for WebSocket
 
@@ -404,33 +339,19 @@ the first handshake message.
 
 ## Anti-Patterns
 
-| Anti-Pattern | Why Dangerous |
-|-------------|--------------|
-| `origin: '*'` on WS or HTTP | Allows any domain to connect |
-| Skip origin validation in WS upgrade handler | WS hijacking via malicious page |
-| Fixed-window rate limiting | Boundary burst doubles effective limit |
-| `process.env.SECRET` used without validation | Silent `undefined` causes runtime crash or bypass |
-| Logging `OPERATOR_PRIVATE_KEY` on error | Key leakage in log aggregators |
-| `dangerouslySetInnerHTML` with RNS names | XSS through user-controlled blockchain data |
-| `unsafe-inline` in CSP `script-src` | Nullifies XSS protection entirely |
-| Using `middleware.ts` in Next.js 16 | Deprecated — use `proxy.ts` |
-| No `maxPayload` on WS server | Message flood exhausts memory |
-| `perMessageDeflate: true` on WS | CRIME-style compression side-channel attack |
-| `.passthrough()` on user input schemas | Unknown fields bypass validation |
-| Hardcoding RPC URL with API key in code | Key in git history |
-| `X-XSS-Protection: 1` | Deprecated, creates new attack vectors — set to `0` |
-| `cacheComponents` + nonce CSP | Inline `<head>` scripts lose nonce — incompatible |
-| `'unsafe-eval'` in production CSP | Opens script injection; use `'wasm-unsafe-eval'` for WebAssembly only |
-| Unencrypted plain WebSocket in production | Eavesdropping and MITM — always `wss://` with TLS 1.2+ |
-| WS upgrader origin check disabled or missing | Same root cause as CVE-2026-34403 / CVE-2026-22689 — CSWSH |
-| `crypto.randomUUID()` for nonces | 122 bits effective; OWASP minimum is 128. Use `crypto.randomBytes(16)` |
-| Trusted Types policy that returns input unchanged | Defeats the whole point — `createHTML` must actually sanitize |
-| `Cross-Origin-Embedder-Policy: require-corp` on `/chess/*` | Unlocks `SharedArrayBuffer` → enables threaded Stockfish WASM cheating |
-| SRI on Webpack-only when using Turbopack | Next.js 16 default is Turbopack — SRI integration is unsupported there |
-| Using `proxy.ts` as the auth boundary | CVE-2025-29927: middleware/proxy is NOT a security boundary — auth MUST live in Route Handlers / Server Actions / DAL |
-| Env vars not marked as "Sensitive" on Vercel | Non-sensitive vars were exposed in the April 2026 Vercel breach — always use the Sensitive flag for secrets |
-| Adding `helmet` to the worker | Worker uses raw `http`, no Express. Helmet is an Express middleware — it won't apply and adds dead weight |
-| Wrong message type names in rate limiter config | Rate limits silently fall through to `_default` bucket. Use `queue:join`, `queue:leave`, `duel:choose` |
+See `references/security-examples.md` → `anti-patterns.md` for the full table
+(27 entries). Key ones:
+
+- `origin: '*'` — allows any domain; WS hijacking
+- `unsafe-inline` in CSP `script-src` — nullifies XSS protection
+- `middleware.ts` in Next.js 16 — deprecated, use `proxy.ts`
+- `perMessageDeflate: true` on WS — CRIME attack (CVE-2026-1526/1528)
+- `.passthrough()` on user input — unknown fields bypass validation
+- `X-XSS-Protection: 1` — deprecated, creates new attack vectors
+- `cacheComponents` + nonce CSP — incompatible
+- `proxy.ts` as auth boundary — CVE-2025-29927: NOT a security boundary
+- `helmet` in worker — not Express, dead weight
+- `crypto.randomUUID()` for nonces — 122 bits, OWASP minimum 128
 
 ## Operational Defense (split-out)
 
@@ -469,20 +390,8 @@ Full code examples: `references/security-examples.md`
 
 ---
 
-## Verified 2026-06-18
+## Verified 2026-07-11
 
-**Version bumps:**
-- **Next.js 16.2.6 → 16.2.9**: Additional patch between May security release (16.2.6) and current. Still on the patched v16 branch. Pin to 16.2.9+.
-- **Zod 4.x → 4.4**: Prototype pollution fix in catchall paths (GHSA: `__proto__` key in `looseObject`/`passthrough` bypasses prototype guard). Also stricter URL validation (`z.httpUrl()` rejects malformed URLs), base64 whitespace rejection, CUID v1 deprecated.
-
-**New CVEs (post-2026-05-22):**
-- **CVE-2026-44574** (High): Next.js middleware/proxy bypass via dynamic route parameter injection. Affects `>=16.0.0, <16.2.5`. Patched in 16.2.5+. Reinforces that `proxy.ts` is NOT an auth boundary.
-- **CVE-2026-44572** (Medium): Middleware/proxy redirect cache poisoning via `x-nextjs-data` header. Affects `>=16.0.0, <16.2.5`. CDN-cached 3xx responses become broken.
-- **CVE-2026-27978** (Medium): Server Actions CSRF bypass via `origin: null`. Fixed in 16.1.7+. CryptoDuels not affected (uses SIWE/JWT, not Server Actions).
-
-**No changes to:**
-- OWASP Top 10:2025 confirmed as current (released early 2026). Rankings: A01 Broken Access Control, A02 Security Misconfiguration, A03 Software Supply Chain Failures (new), A04 Cryptographic Failures, A05 Injection, A06 Insecure Design, A07 Authentication Failures, A08 Software/Data Integrity Failures, A09 Security Logging/Alerting, A10 Mishandling of Exceptional Conditions (new).
-- Helmet: worker is not Express — no helmet dependency needed. Anti-pattern confirmed.
-- Trusted Types: Baseline cross-browser since Feb 2026, unchanged.
-- OWASP CSP guidance: nonce + `strict-dynamic` + `object-src 'none'` + `base-uri 'none'` unchanged.
-- SRI on Turbopack: still NOT supported.
+- **Next.js 16.2.10** (bumped from 16.2.9), **Zod 4.4** (unchanged — covers prototype pollution + CVE-2026-6991 CUID SQLi).
+- **CVE-2026-6991** (Moderate): Zod ≤4.3.6 CUID SQL injection (CWE-74). Patched in 4.4.0. Covered by `zod@>=4.4.0`.
+- **No changes**: OWASP Top 10:2025, Helmet.js (no new releases), Trusted Types (Baseline Feb 2026), SRI on Turbopack (still unsupported), CSP nonce pattern (confirmed via Context7).

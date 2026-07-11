@@ -329,3 +329,66 @@ export const clientEnv = parsed.data;
 
 Import `clientEnv` in modules instead of reading `process.env` directly.
 This guarantees type safety and validation at the module level.
+
+---
+
+## 6. Anti-Patterns — Full Table
+
+| Anti-Pattern | Why Dangerous |
+|-------------|--------------|
+| `origin: '*'` on WS or HTTP | Allows any domain to connect |
+| Skip origin validation in WS upgrade handler | WS hijacking via malicious page |
+| Fixed-window rate limiting | Boundary burst doubles effective limit |
+| `process.env.SECRET` used without validation | Silent `undefined` causes runtime crash or bypass |
+| Logging `OPERATOR_PRIVATE_KEY` on error | Key leakage in log aggregators |
+| `dangerouslySetInnerHTML` with RNS names | XSS through user-controlled blockchain data |
+| `unsafe-inline` in CSP `script-src` | Nullifies XSS protection entirely |
+| Using `middleware.ts` in Next.js 16 | Deprecated — use `proxy.ts` |
+| No `maxPayload` on WS server | Message flood exhausts memory |
+| `perMessageDeflate: true` on WS | CRIME-style compression side-channel attack |
+| `.passthrough()` on user input schemas | Unknown fields bypass validation |
+| Hardcoding RPC URL with API key in code | Key in git history |
+| `X-XSS-Protection: 1` | Deprecated, creates new attack vectors — set to `0` |
+| `cacheComponents` + nonce CSP | Inline `<head>` scripts lose nonce — incompatible |
+| `'unsafe-eval'` in production CSP | Opens script injection; use `'wasm-unsafe-eval'` for WebAssembly only |
+| Unencrypted plain WebSocket in production | Eavesdropping and MITM — always `wss://` with TLS 1.2+ |
+| WS upgrader origin check disabled or missing | Same root cause as CVE-2026-34403 / CVE-2026-22689 — CSWSH |
+| `crypto.randomUUID()` for nonces | 122 bits effective; OWASP minimum is 128. Use `crypto.randomBytes(16)` |
+| Trusted Types policy that returns input unchanged | Defeats the whole point — `createHTML` must actually sanitize |
+| `Cross-Origin-Embedder-Policy: require-corp` on `/chess/*` | Unlocks `SharedArrayBuffer` → enables threaded Stockfish WASM cheating |
+| SRI on Webpack-only when using Turbopack | Next.js 16 default is Turbopack — SRI integration is unsupported there |
+| Using `proxy.ts` as the auth boundary | CVE-2025-29927: middleware/proxy is NOT a security boundary — auth MUST live in Route Handlers / Server Actions / DAL |
+| Env vars not marked as "Sensitive" on Vercel | Non-sensitive vars were exposed in the April 2026 Vercel breach — always use the Sensitive flag for secrets |
+| Adding `helmet` to the worker | Worker uses raw `http`, no Express. Helmet is an Express middleware — it won't apply and adds dead weight |
+| Wrong message type names in rate limiter config | Rate limits silently fall through to `_default` bucket. Use `queue:join`, `queue:leave`, `duel:choose` |
+| Zod < 4.4 in catchall paths | Prototype pollution via `__proto__` key in looseObject/passthrough |
+| Zod < 4.4 CUID handler | CVE-2026-6991: SQL injection in CUID data type regexes.ts |
+
+---
+
+## 7. `trusted-types.ts` — DOMPurify Trusted Types Policy
+
+```ts
+// apps/web/src/security/trusted-types.ts
+import DOMPurify from 'dompurify';
+
+if (typeof window !== 'undefined' && window.trustedTypes?.createPolicy) {
+  window.trustedTypes.createPolicy('dompurify', {
+    createHTML: (input: string) => DOMPurify.sanitize(input),
+  });
+}
+// Usage: element.innerHTML = policy.createHTML(userBio) — raw strings throw
+```
+
+CSP directives (start as `Content-Security-Policy-Report-Only`):
+
+```
+trusted-types default react react-dom dompurify sentry-replay;
+require-trusted-types-for 'script';
+```
+
+**CryptoDuels gotchas**: Sentry Replay needs its own policy (`sentry-replay`)
+in the allow-list. GSAP SplitText may use `innerHTML` — verify in report-only
+first. Wagmi/viem are pure TS, no policy needed. DOMPurify is **not** the
+sanitizer — Trusted Types only enforces "value passed through a policy"; a
+no-op `createHTML` defeats the protection.
