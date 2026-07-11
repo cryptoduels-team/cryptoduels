@@ -21,7 +21,7 @@ import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js'
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
-import { createDuelSaga } from '../ws/saga/create-duel-saga.js';
+import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
@@ -64,12 +64,6 @@ export const MAX_DESYNC_RECOVERIES = 3;
 /** Build queue key from tier and game type (undefined → 'instant' bucket) */
 function queueKey(tierId: number, gameType: GameType | undefined): string {
   return `${tierId}:${queueGameSuffix(gameType)}`;
-}
-
-/** Deterministic event key for match deduplication. */
-function generateMatchEventKey(p1: `0x${string}`, p2: `0x${string}`, gameType: number, tierId: number): string {
-  const [first, second] = [p1.toLowerCase(), p2.toLowerCase()].sort();
-  return `match:${first}:${second}:${gameType}:${tierId}`;
 }
 
 /** Check if retry counter is exhausted, emitting event if so. Returns true if exhausted. */

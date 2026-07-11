@@ -32,7 +32,6 @@ it('to.2 — operation completes within 10s → normal response sent', async () 
   // This is the happy path — the handler should not interfere with
   // fast operations.
   expect(CLIENT_REQUEST_TIMEOUT_MS).toBe(10_000);
-  expect(true).toBe(true);
 });
 
 // ── to.3 — timeout sends error response with correlationId ─────────────

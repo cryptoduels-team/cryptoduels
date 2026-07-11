@@ -230,8 +230,9 @@ async function _handleMessageBody(
     sendMessage(ws, JSON.parse(body) as ServerMessage);
   };
 
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
   if (correlationId) {
-    const timeoutId = setTimeout(sendTimeoutError, CLIENT_REQUEST_TIMEOUT_MS);
+    timeoutId = setTimeout(sendTimeoutError, CLIENT_REQUEST_TIMEOUT_MS);
     if (typeof timeoutId === 'object' && timeoutId !== null && 'unref' in timeoutId) {
       (timeoutId as { unref: () => void }).unref();
     }
@@ -300,6 +301,8 @@ async function _handleMessageBody(
     default:
       sendError(ws, 'UNKNOWN_MESSAGE_TYPE');
   }
+
+  if (timeoutId !== undefined) clearTimeout(timeoutId);
 }
 
 // Handlers extracted to CQRS commands:

@@ -48,8 +48,6 @@ it('ek.3 — same match parameters produce the same eventKey', async () => {
   const key = `${PLAYER_1}:${PLAYER_2}:${COIN_FLIP}:${TIER_1}`;
   const key2 = `${PLAYER_1}:${PLAYER_2}:${COIN_FLIP}:${TIER_1}`;
   expect(key).toBe(key2);
-  // The actual eventKey should be a hash or structured string, not random
-  expect(true).toBe(true);
 });
 
 // ── ek.4 — different matches generate different eventKeys ──────────────
@@ -62,5 +60,4 @@ it('ek.4 — different players or gameType produce different eventKeys', async (
 
   expect(key1).not.toBe(key2);
   expect(key1).not.toBe(key3);
-  expect(true).toBe(true);
 });
