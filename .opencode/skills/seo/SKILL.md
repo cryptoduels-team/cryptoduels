@@ -1,15 +1,20 @@
 ---
 name: seo
-description: SEO optimization for CryptoDuels — Next.js 16 App Router metadata API, structured data, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability. Use when asked to "improve SEO", "optimize for search", "fix meta tags", "add structured data", "sitemap", or "search engine optimization".
+description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability"
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.1"
-  updated: "2026-05-15"
+  version: "2.2"
+  updated: "2026-07-11"
   stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14"
 scope: frontend
 auto_invoke:
-  - "Use when asked to \"improve SEO\", \"optimize for search\", \"fix meta tags\", \"add structured data\", \"sitemap\", or \"search engine optimization\""
+  - "improve SEO"
+  - "optimize for search"
+  - "fix meta tags"
+  - "add structured data"
+  - "sitemap"
+  - "search engine optimization"
 ---
 
 # SEO optimization — CryptoDuels
@@ -34,98 +39,9 @@ SEO for a Web3 P2P gaming platform on Ronin. Focus on **public pages** (landing,
 
 ## Next.js 16 metadata API
 
-NEVER use `next/head` or `next-seo` — use the built-in Metadata API exclusively.
+NEVER use `next/head` or `next-seo` — use the built-in Metadata API exclusively. Key patterns: `metadataBase` in root layout, `title.template`, `generateMetadata` with `ResolvingMetadata` parent, `htmlLimitedBots` for bot streaming control, React `cache()` for memoization. App screens use `robots: { index: false }` in `(app)/layout.tsx`.
 
-### Root layout metadata (static)
-
-```tsx
-// apps/web/app/layout.tsx
-import type { Metadata, Viewport } from 'next';
-
-export const metadata: Metadata = {
-  metadataBase: new URL('https://cryptoduels.gg'),
-  title: {
-    default: 'CryptoDuels — Duelos P2P en Ronin',
-    template: '%s | CryptoDuels',
-  },
-  description:
-    'Duelos P2P con USDC en la blockchain Ronin. Cara o cruz, dados y más. Resultados verificados por VRF.',
-  openGraph: {
-    title: 'CryptoDuels — Duelos P2P en Ronin',
-    description: 'Duelos instantáneos con USDC. Verificados por VRF en Ronin.',
-    images: ['/og-default.jpg'],
-    locale: 'es_ES',
-    type: 'website',
-    siteName: 'CryptoDuels',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    site: '@CryptoDuels',
-  },
-  alternates: {
-    canonical: '/',
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
-};
-
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  themeColor: '#0a0a0a',
-};
-```
-
-### Dynamic metadata (per-page)
-
-```tsx
-// apps/web/app/(public)/games/[slug]/page.tsx
-import type { Metadata } from 'next';
-
-type Props = { params: Promise<{ slug: string }> };
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const game = GAMES[slug];
-  if (!game) return {};
-
-  return {
-    title: game.title,
-    description: game.description,
-    openGraph: {
-      title: `${game.title} | CryptoDuels`,
-      description: game.description,
-      images: [`/og-games/${slug}.jpg`],
-    },
-    alternates: {
-      canonical: `/games/${slug}`,
-    },
-  };
-}
-```
-
-> **Streaming metadata (Next.js 15.2+, stable in 16)**: `generateMetadata` ya no bloquea la UI inicial para usuarios normales — Next.js inyecta el metadata en el HTML una vez que la Promise resuelve. **Excepción importante**: el comportamiento de bloqueo se preserva para crawlers mediante `htmlLimitedBots`, por lo que Googlebot y otros bots siguen recibiendo el metadata correctamente en el `<head>` inicial. No requiere cambios de código; es transparente.
-
-### App screens: noindex via layout
-
-```tsx
-// apps/web/app/(app)/layout.tsx
-import type { Metadata } from 'next';
-
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-};
-```
-
-This propagates `noindex` to ALL routes under `(app)/` — lobby, deposit, matchmaking, duel screens. No per-page boilerplate needed.
+> **Full code examples** (root layout, dynamic metadata, noindex layout, streaming notes): see [references/metadata-examples.md](references/metadata-examples.md)
 
 ---
 
@@ -380,47 +296,7 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 
 ## On-page SEO checklist
 
-### Critical
-
-- [ ] `metadataBase` set in root layout
-- [ ] `title.template` configured: `%s | CryptoDuels`
-- [ ] Every public page has unique `title` + `description`
-- [ ] `<html lang="es">` set
-- [ ] Single `<h1>` per page
-- [ ] `(app)/` layout has `robots: { index: false }`
-
-### High priority
-
-- [ ] `sitemap.ts` with all public pages
-- [ ] `robots.ts` blocking app screens
-- [ ] `canonical` on every public page
-- [ ] OG images for landing + game pages
-- [ ] Structured data: Organization (with `sameAs` + `knowsAbout`) + WebApplication + VideoGame per game
-
-### Medium priority
-
-- [ ] FAQ page with FAQPage JSON-LD (for AI citation, not rich snippets)
-- [ ] Game info pages with descriptive metadata + VideoGame schema
-- [ ] Image alt text (in Spanish) on all public page images
-- [ ] Internal linking from landing to game pages
-- [ ] `prefers-reduced-motion` support for GSAP animations
-
-### AI / 2026 layer
-
-- [ ] Direct quotable definitions in landing copy ("CryptoDuels es...")
-- [ ] Entity disambiguation in Organization schema (`sameAs` to Wikidata when listed)
-- [ ] Inverted-pyramid structure on FAQ + games pages (TL;DR first)
-- [ ] AI crawler policy decision documented (allow/block GPTBot, ClaudeBot, etc.) — see references
-
-### Monitoring
-
-- [ ] Google Search Console configured
-- [ ] Rich Results Test passes for all structured data
-- [ ] Core Web Vitals passing (see `core-web-vitals` skill — INP is primary signal)
-- [ ] No crawl errors in Search Console
-- [ ] AI citation tracking (Otterly.ai, Profound, or manual ChatGPT/Perplexity sampling)
-
----
+> **Full checklist** (critical, high, medium, AI/2026, monitoring): see [references/on-page-checklist.md](references/on-page-checklist.md)
 
 ## Anti-patterns
 
@@ -467,7 +343,9 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 
 ### Internal references (deep-dive)
 
+- [Metadata code examples — root layout, dynamic metadata, noindex layout](references/metadata-examples.md)
+- [GSAP SEO — content visibility, ScrollTrigger patterns](references/gsap-seo.md)
+- [On-page SEO checklist — critical, high, medium, AI/2026, monitoring](references/on-page-checklist.md)
 - [AI search era 2026 — AI Overviews, GEO, llms.txt, AI crawlers](references/ai-search-2026.md)
-- [Structured data 2026 — schema priorities, deprecations, entity disambiguation](references/structured-data-2026.md)
-- [Core Web Vitals skill](../core-web-vitals/SKILL.md)
+- [Structured data 2026 — schema patterns, deprecations, entity disambiguation](references/structured-data-2026.md)
 - [GSAP ScrollTrigger SEO discussion](https://gsap.com/community/forums/topic/39195-gsap-and-google-indexing-seo/)

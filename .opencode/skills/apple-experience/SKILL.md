@@ -68,30 +68,9 @@ Apple uses spring physics because they model how objects behave in the real worl
 
 ### 1.3 Apple's Spring Parameter Philosophy
 
-Apple (since iOS 17/WWDC23) simplified springs to just TWO parameters:
-- **Duration** (perceptual): How long the animation FEELS, not its actual duration
-- **Bounce**: From `-1.0` (fully flattened) to `1.0` (maximum overshoot)
+Apple (since iOS 17/WWDC23) simplified springs to just TWO parameters: **Duration** (perceptual) and **Bounce** (-1.0 to 1.0). Key presets: `smooth` (duration: 0.5, bounce: 0), `snappy` (0.35, 0.15), `bouncy` (0.6, 0.3), `interactive` (0.15, 0).
 
-This maps to Framer Motion as:
-
-```tsx
-// Motion v12+ (ex Framer Motion) — import from "motion/react"
-import { motion } from "motion/react";
-
-// Apple "smooth" — default iOS transition feel
-transition={{ type: "spring", duration: 0.5, bounce: 0 }}
-
-// Apple "snappy" — quick interactive feedback
-transition={{ type: "spring", duration: 0.35, bounce: 0.15 }}
-
-// Apple "bouncy" — playful, celebratory
-transition={{ type: "spring", duration: 0.6, bounce: 0.3 }}
-
-// Apple "interactive" — gesture-driven, ultra-responsive
-transition={{ type: "spring", duration: 0.15, bounce: 0 }}
-```
-
-> **See** `references/motion-values.md` for the low-level physics model (stiffness/damping/mass) and the complete mapping table with conversion formulas.
+> **Full code examples** (spring presets, Motion 12 advanced params, low-level physics model): see [references/motion-values.md](references/motion-values.md)
 
 ### 1.4 The Five Motion Principles
 
@@ -132,17 +111,9 @@ For web: use `overscroll-behavior: contain` to prevent browser bounce, then impl
 - State changes that the user initiated and expects: toggle ON/OFF should be near-instant (100-150ms)
 - Repeated actions: if a user clicks a button 10 times, the animation should not make them wait 10 times
 - Content-critical transitions: loading states should appear immediately, not fade in
-- User preference: respect `prefers-reduced-motion` for DECORATIVE animations (parallax, background, celebratory bounces). **CryptoDuels exception**: navigational scroll (logo scroll-to-top, anchor scroll) ALWAYS animates 600ms easeInOutCubic regardless — Windows enables `reduced-motion` by default without user awareness, and scroll is spatial orientation, not decoration.
+- User preference: respect `prefers-reduced-motion` for DECORATIVE animations. **CryptoDuels exception**: navigational scroll ALWAYS animates 600ms easeInOutCubic.
 
-```css
-/* Apply to decorative animations only — NOT to navigational scroll */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-```
+> **Reduced-motion CSS**: see [references/design-tokens.md](references/design-tokens.md)
 
 ### 1.10 WWDC 2026: Liquid Glass Refinements
 
@@ -280,29 +251,9 @@ UI responds AS the user interacts, not AFTER. Drag: follows 1:1, spring physics 
 
 ### 4.4 Shadows That Create Depth
 
-Apple's shadows are not `box-shadow: 0 4px 8px rgba(0,0,0,0.1)`. They use LAYERED shadows — multiple shadows at different offsets and blurs to simulate realistic light diffusion:
+> **Full CSS** (all elevation levels, liquid glass, reduced-transparency fallbacks): see [references/design-tokens.md](references/design-tokens.md)
 
-```css
-/* Apple-style layered shadow (elevation level 1) */
---shadow-sm:
-  0 1px 2px rgba(0, 0, 0, 0.04),
-  0 1px 3px rgba(0, 0, 0, 0.06);
-
-/* Elevation level 2 — cards, popovers */
---shadow-md:
-  0 2px 4px rgba(0, 0, 0, 0.03),
-  0 4px 8px rgba(0, 0, 0, 0.04),
-  0 8px 16px rgba(0, 0, 0, 0.05);
-
-/* Elevation level 3 — modals, floating elements */
---shadow-lg:
-  0 4px 8px rgba(0, 0, 0, 0.03),
-  0 8px 16px rgba(0, 0, 0, 0.04),
-  0 16px 32px rgba(0, 0, 0, 0.05),
-  0 32px 64px rgba(0, 0, 0, 0.06);
-```
-
-In dark mode, shadows are less visible — use **surface color elevation** (lighter surfaces = higher elevation) instead. Shadows become subtle separators rather than depth cues.
+In dark mode, shadows are less visible — use **surface color elevation** (lighter surfaces = higher elevation) instead.
 
 ### 4.5 Focus and Hover States
 
@@ -346,48 +297,13 @@ Liquid Glass is Apple's cross-platform material system. Originally announced at 
 
 WWDC26 refinements: transparency is now user-adjustable via a slider (opaque → clear). The system now diffuses complex content behind glass for better contrast. For web, these refinements mean: increase blur to 28px on image-heavy backgrounds, and always provide a graduated `prefers-reduced-transparency` fallback.
 
-Quick web-safe baseline (use only on fixed/sticky chrome, never on scrolling content):
-
-```css
-/* Liquid Glass — web-safe baseline */
-.liquid-glass {
-  background: color-mix(in oklab, var(--background) 60%, transparent);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 10%, transparent);
-}
-```
+> **Full CSS** (liquid glass web-safe baseline, heavy variant, dark mode, graduated reduced-transparency fallback): see [references/design-tokens.md](references/design-tokens.md). **Full pattern**: see [references/liquid-glass.md](references/liquid-glass.md)
 
 **Four rules that matter most**:
 - **Performance**: `backdrop-filter` ONLY on `position: fixed`/`sticky` chrome. NEVER on cards inside scroll lists — it forces continuous GPU repaints.
 - **Legibility + contrast**: never put body text directly on glass over busy backgrounds. WCAG 4.5:1 text/background ratio must be met even against the worst-case background (assume a colorful photo wallpaper). Text should always sit on a solid layer, never directly on glass.
-- **`prefers-reduced-transparency`**: provide a graduated fallback — not just `backdrop-filter: none`, but a _frostier_ version first (higher `background` opacity, same blur), then full solid if still insufficient. Apple itself ships this graduated approach in iOS 27.
+- **`prefers-reduced-transparency`**: provide a graduated fallback — not just `backdrop-filter: none`, but a _frostier_ version first (higher `background` opacity, same blur), then full solid if still insufficient. Apple itself ships this graduated approach in iOS 27. See [references/design-tokens.md](references/design-tokens.md) for the graduated fallback CSS.
 - **Concentricity**: nested rounded shapes share a corner-radius relationship — outer radius minus padding equals inner radius. Mismatched radii is the #1 tell that an interface "is not Apple."
-
-```css
-/* Graduated reduced-transparency fallback */
-@media (prefers-reduced-transparency: reduce) {
-  .liquid-glass {
-    /* Level 1: frostier — more opaque, same blur */
-    background: color-mix(in oklab, var(--background) 85%, transparent);
-    backdrop-filter: blur(24px) saturate(120%);
-    -webkit-backdrop-filter: blur(24px) saturate(120%);
-  }
-}
-
-/* If user also has increased contrast: go fully solid */
-@media (prefers-reduced-transparency: reduce) and (prefers-contrast: more) {
-  .liquid-glass {
-    background: var(--background);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
-  }
-}
-```
-
-> **See** `references/liquid-glass.md` for the complete pattern: tab bar shrink-on-scroll, the legibility trap (Apple's own beta walkback), the full performance matrix, and the CryptoDuels application map (where we use it, where we don't).
 
 ### 5.4 Color Temperature
 
@@ -451,27 +367,9 @@ Ratio: **95% predictable, 5% surprising**. The button always scales on press (pr
 
 ## 8. IMPLEMENTATION CHECKLIST
 
-Before shipping any UI component, verify:
+> **Full checklist** (19 items): see [references/implementation-checklist.md](references/implementation-checklist.md)
 
-- [ ] All motion uses spring physics (no `ease-in-out`, no `linear` except spinners)
-- [ ] Imports use `"motion/react"` — NOT `"framer-motion"` (rebranded in 2025)
-- [ ] Interactive elements have `whileTap={{ scale: 0.97 }}` or equivalent press feedback
-- [ ] Hover exit is slower than hover enter (asymmetric timing)
-- [ ] Typography hierarchy uses weight/size, not color, for primary structure
-- [ ] ONE accent color marks interactivity — nothing else uses it
-- [ ] Section padding is minimum `py-16` — the layout breathes
-- [ ] Shadows are layered (2-3 levels), not single `box-shadow`
-- [ ] Dark mode uses elevated surfaces, not just flat backgrounds
-- [ ] `prefers-reduced-motion` is respected — opacity-only fallback exists
-- [ ] `prefers-reduced-transparency` has graduated fallback (frostier first, then solid)
-- [ ] Liquid Glass text contrast verified at 4.5:1 against worst-case background
-- [ ] Modals/sheets use background-scale pattern (iOS 26) — parent scales to 0.96
-- [ ] Loading states appear immediately — no delay before showing feedback
-- [ ] Content never jumps — skeleton placeholders reserve exact space
-- [ ] Primary action is visually dominant — secondary actions recede
-- [ ] Max 5-7 competing elements per viewport
-- [ ] Elements enter FROM somewhere and exit TO somewhere (spatial continuity)
-- [ ] Animations are interruptible (spring-based, not duration-locked)
+Key items: spring physics for all motion, `motion/react` imports, `whileTap` press feedback, asymmetric hover timing, weight-based hierarchy, single accent color, `py-16` minimum padding, layered shadows, elevated dark mode surfaces, `prefers-reduced-motion` + `prefers-reduced-transparency` fallbacks.
 
 ---
 

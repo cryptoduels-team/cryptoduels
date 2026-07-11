@@ -343,49 +343,9 @@ Reglas tecnicas:
 
 ## Anti-Patrones (actualizado 2026)
 
-```
-MAL: Multiples CTAs compitiendo en el hero
-BIEN: UN CTA primario unico, secundarios en nav o links discretos
+> **14 anti-patterns completos** (Multi-CTA, wallet connect en hero, lenguaje de casino, stock photos, logo walls, filler words, forms largos, etc.): see [references/details.md](references/details.md)
 
-MAL: "Conectar Wallet" como primer CTA en hero
-BIEN: CTA bajo friccion ("Ver duelos en vivo") en hero, wallet connect post-trust
-
-MAL: "Apuesta ahora" / "Gamble" / "Bet" / "Casino"
-BIEN: "Jugar Ahora" / "Retar" / "Duelo" — SIEMPRE lenguaje P2P
-
-MAL: Generic stock photos de crypto / Lambo / Bitcoin holograms
-BIEN: Loops reales del juego, animaciones GSAP de dados/monedas
-
-MAL: Logo wall ("Featured in CoinDesk") + testimonials estaticos
-BIEN: Live activity feed con tx hashes verificables on-chain
-
-MAL: Headline explicando mecanismo ("Powered by Ronin VRF")
-BIEN: Headline prometiendo outcome ("Gana USDC en 3 segundos")
-
-MAL: Filler words (delve, leverage, amazing, cutting-edge, revolutionary)
-BIEN: Verbos directos + features con nombre concreto
-
-MAL: Copy a nivel "professional" (tech jargon)
-BIEN: 5th-7th grade reading level — abuela-test
-
-MAL: Form de 9 campos para waitlist
-BIEN: Maximo 3 campos (email + un dato critico)
-
-MAL: Video hero pesado que retrasa LCP
-BIEN: Loop corto WebM con poster, o sin video si performance esta en riesgo
-
-MAL: Landing como app (mucho JS client-side)
-BIEN: Server Components, minimal interactivity, lazy below fold
-
-MAL: No mostrar contratos verificados
-BIEN: Links directos al explorer de Ronin con contratos verificados
-
-MAL: Menu de navegacion completo en la landing page
-BIEN: Nav minima (logo + CTA) o sin nav — datos Unbounce: nav completa = -10-15% conversion
-
-MAL: Focus outline: none en CSS (limpieza visual)
-BIEN: :focus-visible + outline visible, scroll-padding-top en html para evitar que sticky nav tape el foco (WCAG 2.2 SC 2.4.11)
-```
+Claves: un solo CTA primario, wallet connect post-scroll, NUNCA terminologia de casino, loops reales > stock photos, live activity > logo walls, headline de outcome no de mecanismo.
 
 ## Conversion Benchmarks (referencia 2026)
 
