@@ -18,10 +18,15 @@ Rubrica de validacion para skills generadas por `/learn`.
 
 | Criterio | Pasa | Falla |
 |----------|------|-------|
-| SKILL.md < 500 lineas | 200-400 lineas tipico | 600+ lineas sin references |
+| SKILL.md < 500 lineas (excepcion: meta-skills) | 200-400 lineas tipico | 600+ lineas sin references |
 | References < 300 lineas c/u | Contenido enfocado | Archivo monolitico |
 | Sin archivos innecesarios | Solo SKILL.md + references/ | README, CHANGELOG, etc. |
 | Sin directorios vacios | Cada dir tiene contenido | references/ vacio |
+
+> **Excepcion de meta-skills**: Las meta-skills (`learn`, `enforce-skills`,
+> `skill-creator`, `skill-sync`, `update-skills`) estan exentas del limite de
+> 500 lineas — su complejidad de pipeline requiere mas lineas. Aplicar juicio
+> sobre si el contenido es esencial vs prescindible.
 
 ### 3. Test de Concision
 
@@ -83,7 +88,7 @@ No todas las skills necesitan todas las secciones.
 ## Checklist Final (Step 7)
 
 ```
-[ ] SKILL.md < 500 lineas
+[ ] SKILL.md < 500 lineas (excepcion: meta-skills sin limite estricto)
 [ ] No hay TODOs, FIXMEs, o placeholders "[...]"
 [ ] Todos los archivos referenciados en "Mapa de Contenido" existen
 [ ] Ejemplos de codigo son sintacticamente correctos

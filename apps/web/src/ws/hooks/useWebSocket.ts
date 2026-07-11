@@ -3,10 +3,9 @@
 import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
-import { createSiweMessage } from 'viem/siwe';
-import { CHAIN_ID } from '@/contracts/addresses';
 import { backoffDelay } from '@/ws/lib/ws-backoff';
 import { wsLog } from '@/ws/lib/ws-log';
+import { performSiweAuth } from '@/ws/lib/ws-siwe-auth';
 import {
   EMPTY_QUEUE,
   enqueue,
@@ -14,56 +13,13 @@ import {
   prepareFlush,
   type WsMessageQueue,
 } from '@/ws/lib/ws-message-queue';
+import { type UseWebSocketOptions, type WsConnectionState, WS_KEEPALIVE_INTERVAL_MS } from './useWebSocket.types';
+// Re-export for backward compatibility — other modules import these from useWebSocket
+export { type UseWebSocketOptions, type WsConnectionState, WS_KEEPALIVE_INTERVAL_MS };
 
 const isBrowser = typeof window !== 'undefined';
 
-/**
- * Application-level keepalive interval. Railway's edge TCP proxy severs idle
- * WebSocket connections (close code 1006, no close frame) after ~15-30s — its
- * documented guidance is to send keepalive traffic every 10-30s. The server's
- * 30s protocol ping is too slow and browsers cannot emit protocol ping frames
- * from JS, so the client sends an app-level `{ type: 'ping' }` (server replies
- * `pong`). 10s sits safely below the proxy timeout. Without this, the idle
- * matchmaking connection drops, forcing a reconnect + SIWE re-sign loop that
- * also churns the queue and starves bot pairing.
- */
-export const WS_KEEPALIVE_INTERVAL_MS = 10_000;
-
-export type WsConnectionState =
-  | 'connecting'
-  | 'authenticating'
-  | 'connected'
-  | 'reconnecting'
-  | 'disconnected';
-
-interface UseWebSocketOptions {
-  /** WebSocket server URL (wss://...) */
-  url: string;
-  /** Max reconnect attempts before giving up. Default: 10 */
-  maxAttempts?: number;
-  /** Max queued messages during disconnect. Default: 50 */
-  maxQueueSize?: number;
-  /** TTL for queued messages in ms. Default: 30000 */
-  messageTtlMs?: number;
-  /** Called for every server message after auth succeeds */
-  onMessage?: (msg: ServerMessage) => void;
-}
-
-/**
- * WebSocket client with SIWE authentication and auto-reconnect.
- *
- * Connection flow:
- *   1. Client connects to WS server
- *   2. Server sends nonce (auth:nonce message parsed from raw nonce string)
- *   3. Client builds SIWE message, signs with wallet, sends auth:siwe
- *   4. Server verifies -> auth:success or auth:error
- *   5. On disconnect: exponential backoff reconnect (if attempts < max)
- *
- * @security
- * - Wallet address ONLY from useAccount() — never from server messages
- * - Re-authenticates on every reconnect (new nonce required)
- * - Stops reconnecting on explicit auth rejection (4001, 4002)
- */
+/** WebSocket client with SIWE auth + auto-reconnect. @see UseWebSocketOptions */
 export function useWebSocket({
   url,
   maxAttempts = 10,
@@ -225,34 +181,13 @@ export function useWebSocket({
       if (msg.type === 'nonce' || (typeof nonceValue === 'string' && !msg.type)) {
         setState('authenticating');
         const nonce = String(nonceValue);
-        try {
-          const expirationTime = new Date(Date.now() + 5 * 60 * 1000); // 5 min
-          const messageStr = createSiweMessage({
-            domain: window.location.host,
-            address,
-            chainId: CHAIN_ID,
-            uri: window.location.origin,
-            version: '1',
-            statement: 'Sign in to CryptoDuels',
-            nonce,
-            expirationTime,
-          });
-          const signature = await signMessageAsync({ message: messageStr });
-          ws.send(
-            JSON.stringify({
-              type: 'auth:siwe',
-              payload: { message: messageStr, signature },
-            }),
-          );
-        } catch (err) {
+        const result = await performSiweAuth({ nonce, address, signMessageAsync, ws });
+        if (!result.ok) {
           wsLog('ws:siwe_auth_failed', {
-            error: err instanceof Error ? err.message : String(err),
+            error: result.error,
             attempt: authFailuresRef.current + 1,
           });
-          // R1-H3: Distinguish user rejection (transient) from infra failure
-          // User dismissing wallet popup should NOT count toward circuit breaker
-          const isUserRejected = err instanceof Error && /reject/i.test(err.message);
-          if (!isUserRejected) {
+          if (!result.isUserRejected) {
             authFailuresRef.current += 1;
           }
           ws.close(4001, 'auth_failed');

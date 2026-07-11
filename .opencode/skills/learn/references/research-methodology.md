@@ -23,7 +23,7 @@ Tecnicas de investigacion organizadas por fuente para maximizar calidad de resul
    - Nombre del proyecto: `hardhat` → `hardhat`
    - Organizacion: `sky-mavis/tanto-widget`
 2. Probar el framework padre si es un sub-modulo
-3. Si nada funciona → marcar como "sin Context7" y pasar a WebSearch
+3. Si nada funciona → marcar como "sin Context7" y pasar a webfetch
 
 ### Extraccion de insights
 
@@ -34,26 +34,30 @@ De cada respuesta de Context7, extraer:
 - **Migracion**: cambios entre versiones recientes
 - **Integracion**: como se conecta con otras librerias
 
-## WebSearch: Conocimiento Complementario
+## webfetch: Conocimiento Complementario
 
-### Construccion de queries efectivos
+OpenCode no tiene un motor de busqueda web. Usar `webfetch` contra URLs conocidas
+para complementar Context7. Construir URLs a partir del tema y framework del proyecto.
 
-Incluir siempre el ano actual (2026) para evitar resultados obsoletos:
+### Construccion de URLs efectivas
+
+Priorizar el ano actual (2026) al filtrar fuentes — buscar contenido reciente:
 
 ```
-"<tema> best practices 2026"
-"<tema> <framework> integration guide"
-"<tema> common mistakes pitfalls"
-"<tema> production tips performance"
+webfetch: https://<framework>.com/docs/<tema>           # docs oficiales
+webfetch: https://github.com/<lib>/blob/main/docs/<tema>.md  # README/docs de repos
+webfetch: https://<framework>.com/blog/<tema>-guide       # blog del core team
+webfetch: https://stackoverflow.com/questions/<id>/<tema>  # SO con +50 votos
 ```
 
 ### Combinar con stack del proyecto
 
 CryptoDuels usa Solidity 0.8.28 + Ronin + Next.js 16:
 ```
-"<tema> ronin blockchain"
-"<tema> solidity 0.8 openzeppelin"
-"<tema> wagmi v2 viem"
+webfetch: https://docs.soliditylang.org/en/latest/<tema>
+webfetch: https://docs.roninchain.com/docs/<tema>
+webfetch: https://nextjs.org/docs/<tema>
+webfetch: https://wagmi.sh/react/<tema>
 ```
 
 ### Evaluacion de resultados
@@ -91,11 +95,11 @@ CryptoDuels usa Solidity 0.8.28 + Ronin + Next.js 16:
 
 ## Presupuesto de Investigacion
 
-| Modo | Context7 queries | WebSearch queries | Tiempo esperado |
+| Modo | Context7 queries | webfetch queries | Tiempo esperado |
 |------|-----------------|-------------------|-----------------|
 | Normal | 2-3 | 2-4 | 3-5 min |
 | `--shallow` | 1 | 2 | 1-2 min |
 | Sin Context7 | 0 | 4-6 | 3-5 min |
 
-Maximo total de queries por investigacion: 9 (3 Context7 + 6 WebSearch).
-Si con 9 queries no hay suficiente material → el tema probablemente necesita subdivision.
+Maximo total de fetches por investigacion: 9 (3 Context7 + 6 webfetch).
+Si con 9 fetches no hay suficiente material → el tema probablemente necesita subdivision.

@@ -1,17 +1,18 @@
 # Ejemplo de output esperado del pipeline
 
-Referencia para `enforce-skills/SKILL.md`. Muestra como deberia verse la consola al ejecutar el pipeline para una tarea concreta (deposit flow USDC).
+Referencia para `enforce-skills/SKILL.md`. Muestra como deberia verse la consola al ejecutar el pipeline para una tarea concreta (deposit flow USDC, MODERADO).
 
 ```
-━━━ Paso 0/13: Verificar rama git ━━━
+━━━ Paso 0/14: Verificar rama git ━━━
 [GIT] Rama actual: feature/deposit-flow ✓ (no es main)
 
-━━━ Paso 1/13: Parsear tarea ━━━
+━━━ Paso 1/14: Parsear tarea ━━━
 Descripcion: Implementar deposit flow USDC en frontend
 Archivos inferidos: apps/web/src/wallet/**, apps/web/src/shared/**
 Conceptos: USDC, deposit, approve, Wagmi, wallet
+Change-name: deposit-flow
 
-━━━ Paso 2/13: Inventario de skills ━━━
+━━━ Paso 2/14: Inventario de skills ━━━
 Leyendo AGENTS.md para match de triggers + archivos...
 
 [MATCH] frontend-web3         — trigger: "USDC deposit/withdraw"
@@ -22,23 +23,160 @@ Leyendo AGENTS.md para match de triggers + archivos...
 
 Skills detectadas: 8 | Descartadas: 84 (no matchean — usar --verbose-skills para detalle)
 
-━━━ Paso 3/13: Clasificar y leer Core ━━━
+━━━ Paso 3/14: Clasificar y leer Core ━━━
 Core (lectura completa ahora):
 [READ] frontend-web3          — tier Core: toca libreria con version pinned (Wagmi v2) + archivo principal
 [READ] usdc-erc20-approval    — tier Core: libreria pinned (viem/Wagmi) + trigger directo
 
 Soporte (deep-read pendiente):
-  shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code...
+  shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code, ponytail
 
-━━━ Paso 4/13: Buscar contexto Engram ━━━
+━━━ Paso 4/14: Buscar contexto Engram ━━━
 [ENGRAM] mem_context → 3 observaciones recientes
 [ENGRAM] mem_search("sdd/deposit-flow") → no encontrado
 [ENGRAM] mem_search("deposit USDC") → 1 resultado (id: 847)
 [ENGRAM] mem_get_observation(847) → decision previa sobre approval flow
 
-━━━ Paso 5/13: Compilar y presentar Brief ━━━
-... (brief con tablas Core/Soporte, reglas obligatorias, anti-patrones, contexto Engram)
-[SENIOR] Filtro senior aplicado al plan: ✓ (¿Apple/MS/Google validaria?)
+━━━ Paso 5/14: Compilar y presentar Brief ━━━
+## Skills Brief — deposit-flow
+
+### Skills detectadas (8 total)
+Core (leidas): frontend-web3, usdc-erc20-approval
+Soporte: shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code, ponytail, vercel-composition-patterns
+
+### Reglas obligatorias
+1. [usdc-erc20-approval] Exact approval — NEVER unlimited
+2. [frontend-web3] 2-step approve+deposit flow, parseEventLogs verification
+
+### Anti-patrones
+1. [usdc-erc20-approval] NO "Aprobar ∞" — must show exact USDC amount
+
+### Contexto Engram
+- [deposit/approval-flow] — decision previa: 2-step approve+deposit
+
+### SDD Status
+- Artifacts existentes: ninguno — se crearan en Paso 8
+
+[SENIOR] Filtro de PLAN: ✓ (¿Apple/MS/Google validaria?)
+
+━━━ Paso 6/14: Confirmar ━━━
+Complejidad: MODERADO — 3 archivos, feature localizada. TDD + SDD + aplicar.
+Brief compilado con 8 skills. Proceder con TDD + SDD pipeline?
+
+━━━ Paso 7/14: TDD RED ━━━
+[TDD] Escenarios identificados (6):
+  1. Happy path: approve exacto → deposit → evento Deposited
+  2. Insufficient allowance: approve menor al deposit → rechazo
+  3. Zero allowance: approve(0) despues de deposit → revocacion
+  4. Network error durante approve: retry → idempotente
+  5. Deposit sin approval previo: revert ERC20InsufficientAllowance
+  6. BigInt precision: parseUnits("10", 6) → 10000000n
+
+[TDD] Escribiendo tests...
+[TDD] Test file: apps/web/src/wallet/deposit-flow.test.ts
+[TDD] Tests escritos: 6
+
+[TDD] Resultados RED: 0 pasan, 6 FALLAN
+[TDD] Fase RED completada — 6 tests definen el comportamiento deseado
+
+━━━ Paso 8/14: SDD Pipeline ━━━
+[SDD] Verificando artifacts existentes...
+[SDD] sdd/deposit-flow/explore   → no existe
+[SDD] sdd/deposit-flow/proposal  → no existe
+
+[SDD] Delegando a sdd-explore...
+      ... (resumen del resultado devuelto)
+
+[SDD] Delegando a sdd-propose...
+      Propuesta: Deposit flow USDC con exact approval
+      ... (resumen de propuesta)
+
+[SDD] Delegando a sdd-spec...
+[SDD] Delegando a sdd-design...
+[SDD] Delegando a sdd-tasks...
+      Tasks generadas: 5
+
+━━━ Paso 9/14: Aplicar (GREEN) ━━━
+[DEEP] Leyendo skill shadcn-ui para archivo wallet/DepositForm.tsx...
+[ENGRAM] mem_search("bugfix/wallet") → 1 resultado (id: 412)
+[ENGRAM] mem_get_observation(412) — gotcha: BigInt serialization en JSON
+
+[SDD] Task 1/5 completada: crear DepositForm component
+[SDD] Task 2/5 en progreso: integrar approve flow...
+[SDD] Task 3/5 completada: parseEventLogs verification
+[SDD] Task 4/5 completada: error states UI
+[SDD] Task 5/5 completada: BigInt serialization
+
+[TDD] Tests despues de GREEN: 6/6 pasan ✓
+
+━━━ Paso 10/14: REFACTOR ━━━
+[TDD] REFACTOR: simplificando...
+[DEEP] Extraido helper parseDepositEvent() duplicado en 2 sitios
+[TDD] Tests despues de refactor: 6/6 pasan ✓
+
+[SENIOR] Filtro de CODIGO:
+  - Cumple convenciones (tamaño, naming, screaming arch): ✓
+  - Sin atajos (as any, @ts-ignore): ✓
+  - Manejo explicito de edge cases: ✓
+  - Patrones 2026 verificados via Context7: ✓
+  - Pre-existing issues resueltos: ✓
+
+━━━ Paso 11/14: Verificar ━━━
+[SDD] Ejecutando sdd-verify contra spec...
+[SDD] Verificacion: 5/5 requisitos cumplidos
+[TDD] Tests finales: 6/6 pasan
+[SDD] Pendientes: ninguno
+
+━━━ Paso 12/14: Desglose final ━━━
+[OUTPUT] Desglose final
+
+### Que pasaba
+El frontend no tenia implementado el flujo de deposito USDC. Sin esto, los
+jugadores no pueden financiar sus duelos.
+
+### Como se abordo
+Se implemento el patron de exact approval (aprobar la cantidad exacta, nunca
+ilimitada) en 2 pasos: approve → deposit. Se verifico el resultado contra el
+evento on-chain Deposited (el recuento que emite el contrato cuando recibe
+los fondos). Skills: usdc-erc20-approval, frontend-web3.
+Fuentes: Context7 (Wagmi v2 useSimulateContract), grep.app (patrones de uso).
+
+### Como se cerro
+6 tests verdes, 5 tasks SDD completadas, archivos creados:
+- apps/web/src/wallet/deposit-form.tsx
+- apps/web/src/wallet/deposit-flow.test.ts
+- apps/web/src/wallet/parse-deposit-event.ts
+
+### Resumen
+El frontend ya permite depositar USDC con aprobacion exacta y verificacion
+on-chain del resultado.
+
+### Fuentes consultadas
+- Context7: Wagmi v2 useSimulateContract, parseEventLogs
+- grep.app: useSimulateContract patterns in TypeScript repos
+
+━━━ Paso 13/14: Guardar aprendizajes Engram ━━━
+[ENGRAM] mem_save:
+  title: "Implemented USDC deposit flow with exact approval"
+  type: architecture
+  scope: project
+  topic_key: "wallet/deposit-flow"
+  content:
+    Que: Implementado deposit flow USDC con exact approval + verificacion on-chain
+    Por que: Jugadores necesitan financiar duelos
+    Donde: apps/web/src/wallet/deposit-form.tsx, deposit-flow.test.ts
+    Aprendido: BigInt serialization en JSON requiere .toString(), parseEventLogs para verificacion
+
+━━━ Cierre del pipeline (14/14 pasos completados) ━━━
+
+[OUTPUT] Pipeline enforce-skills completado.
+
+Proóximos pasos sugeridos (comandos separados, el director decide):
+  - enterprise-review  → revisar el diff bajo filtro senior (R0+R1+R3, R2 si MEDIUM)
+  - ship               → push + PR + post-merge verification (V1-V5)
+
+Para tareas MODERADO y SUSTANCIAL se recomienda ejecutar enterprise-review
+sobre el commit resultante antes de hacer ship.
 ```
 
 Por defecto se imprimen solo los `[MATCH]`. Para listar TODOS los skills evaluados (`[MATCH]` y `[SKIP]`), invocar con `--verbose-skills`.

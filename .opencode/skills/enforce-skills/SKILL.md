@@ -1,18 +1,19 @@
 ---
 name: enforce-skills
+version: "1.0.0"
+verified: 2026-07-11
 description: >-
   Pipeline unificado: carga skills relevantes (4 fases) + TDD (tests primero)
   + SDD (Spec-Driven Development). TDD define el comportamiento deseado en
   tests ANTES de implementar. SDD planifica COMO resolver lo que TDD valida.
   Verboso por defecto. Usar como /enforce-skills <descripcion de tarea>.
-  Variante agnóstica/provisional — sin dependencia de plugins de Claude Code.
 trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar"
 scope: root
 auto_invoke:
   - "iniciar tarea compleja"
   - "cargar skills"
   - "crea"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, Task
 ---
 
 # Enforce Skills — Pipeline agnóstico (host-independiente)
@@ -23,10 +24,10 @@ Sin carga explicita, las skills se ignoran y se implementa desde pre-training.
 Sin TDD, se implementa a ciegas y los bugs se descubren en produccion.
 Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline unico y reporta cada paso al usuario.
 
-## Pipeline completo (13 pasos)
+## Pipeline completo (14 pasos, indices 0-13)
 
 ```
-[0]  Verificar rama git (CLAUDE.md prohíbe trabajar en main)
+[0]  Verificar rama git (AGENTS.md prohíbe trabajar en main)
 [1]  Parsear tarea
 [2]  Inventario de skills            ← Fase 1
 [3]  Clasificar y leer Core          ← Fase 1
@@ -91,7 +92,7 @@ La carga de skills (Pasos 0-5: rama git + parsear + inventario + Core + Engram +
 Cada paso DEBE imprimir output visible. No es opcional. Formato:
 
 ```
-━━━ Paso N/13: [Nombre del paso] ━━━
+━━━ Paso N/14: [Nombre del paso] ━━━
 ```
 
 Dentro de cada paso, cada accion individual se reporta con prefijo:
@@ -110,7 +111,8 @@ Dentro de cada paso, cada accion individual se reporta con prefijo:
 | `[SDD]` | Operacion del pipeline SDD |
 | `[SENIOR]` | Filtro senior — gate de validacion (¿Apple/MS/Google?) |
 | `[CTX7]` | Consulta de doc oficial via Context7 (libreria/framework) |
-| `[WEB]` | Busqueda web (issue trackers, blog posts, errores concretos) |
+| `[WEB]` | Busqueda web (issue trackers, grep.app, blog posts, errores concretos) |
+| `[LSP]` | Operacion de Language Server Protocol (diagnostics, goto, references, rename) |
 | `[OUTPUT]` | Desglose final en lenguaje simple para el director |
 
 ### Verbosidad de SKIPs (opt-in)
@@ -183,7 +185,7 @@ Si Context7 o web aportaron al resultado, incluir la fuente en el Paso 12 (desgl
 
 ## Paso 0: Verificar rama git
 
-`CLAUDE.md` prohibe trabajar en `main`. Antes de hacer NADA, verificar la rama actual:
+`AGENTS.md` prohibe trabajar en `main`. Antes de hacer NADA, verificar la rama actual:
 
 ```bash
 git rev-parse --abbrev-ref HEAD
@@ -240,6 +242,13 @@ Case-insensitive, match parcial permitido (ej: "solidity" matchea "solidity-roni
 
 **D. Prioridad** — van primero las skills que cubren una libreria/framework/herramienta con version pinned en `package.json` (Next.js 16, Tailwind v4, Wagmi v2, Zod 4, etc.). Son las mas criticas porque su conocimiento es posterior al cutoff del modelo: el modelo no las domina por default y el drift de version es alto.
 
+**E. Design skills obligatorias para UI** — si la tarea crea o modifica archivos `.tsx` con UI visible (no types/hooks/utilities), las siguientes skills MUST estar en el tier Core:
+- `taste-skill` — Premium design standards
+- `apple-experience` — Motion physics, psychology, micro-interactions
+- `soft-skill` — Anti-generic-AI patterns
+
+Failure to load these for UI work is a pipeline violation. GGA catchea design quality at commit time (rules D1-D6), but loading skills early produces better results than fixing at review time.
+
 Imprimir solo `[MATCH]` con razon (formato compacto). Al final:
 ```
 Skills detectadas: N | Descartadas: M (no matchean — usar --verbose-skills para detalle)
@@ -292,9 +301,17 @@ Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 
 **No escribir codigo hasta que el usuario confirme.**
 
+### Flag `--auto` (modo autónomo)
+
+Si el director invoca con `--auto` (o si el director tiene preferencia global de autonomía declarada en el contexto de sesion), **saltar la confirmacion del Paso 6** e ir directamente al flujo segun nivel. El brief se imprime pero no se espera respuesta — el pipeline continua automaticamente.
+
+```
+[GIT] --auto activado: saltando confirmacion del Paso 6
+```
+
 Flujo segun nivel:
 - **TRIVIAL**: saltar al Paso 9 (fix directo) → Paso 12 (desglose, opcional si el diff se entiende solo) → Paso 13 (`mem_save` si hay aprendizaje). Sin TDD ni SDD ni REFACTOR.
-- **MODERADO**: Paso 7 (TDD RED) → Paso 8 (SDD) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`). Sin SDD.
+- **MODERADO**: Paso 7 (TDD RED) → Paso 8 (SDD) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`).
 - **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`).
 
 ## Paso 7: TDD RED — Escribir tests que describen el comportamiento deseado
@@ -319,12 +336,12 @@ Flujo segun nivel:
 [WEB] Buscando: site:github.com <libreria-upstream> "<error exacto>"
 ```
 
-3. **grep_app (patrones de uso reales en GitHub) si el test toca una API de libreria que no dominas**. Buscar cómo otros proyectos usan la API en produccion:
+3. **grep.app (patrones de uso reales en GitHub) si el test toca una API de libreria que no dominas**. Buscar cómo otros proyectos usan la API en produccion via `WebFetch` a `https://grep.app/search/<query>`:
 ```
-[grep_app] Buscando: useSimulateContract( en repos TypeScript
-[grep_app] Hallazgo: 12 repos usan el patrón { args, value } — confirma firma Wagmi v2
+[WEB] grep.app: useSimulateContract( en repos TypeScript
+[WEB] Hallazgo: 12 repos usan el patrón { args, value } — confirma firma Wagmi v2
 ```
-Complementa Context7 (doc oficial) con codigo real (edge cases que la doc no cubre). Prioridad: Context7 PRIMERO, grep_app SEGUNDO para validar patron, web TERCERO para issues concretos.
+Complementa Context7 (doc oficial) con codigo real (edge cases que la doc no cubre). Prioridad: Context7 PRIMERO, grep.app SEGUNDO para validar patron, web TERCERO para issues concretos.
 
 Si hay matches, leer con `mem_get_observation(id)` o el issue/PR correspondiente y anadir los escenarios de regresion / casos cubiertos por upstream.
 
@@ -355,7 +372,14 @@ Ver `test-driven-development/references/property-based-testing.md` para setup y 
 ### Paso 7.2: Escribir tests (RED)
 
 Escribir los tests usando el framework del proyecto (Vitest para worker, Vitest+RTL
-para frontend). Los tests DEBEN:
+para frontend).
+
+**Delegacion**: Para SUSTANCIAL (4+ archivos), si los tests cubren multiples modulos
+y el orchestrator ha cargado suficiente contexto, delegar la escritura de tests a un
+sub-agente `task()` pasando el brief + escenarios del Paso 7.1. Para MODERADO, escribir
+inline — el contexto ya está cargado y delegar pierde el hilo.
+
+Los tests DEBEN:
 
 1. Usar la implementacion REAL de dependencias internas (ej: `MatchmakingQueue`)
    en vez de mocks, cuando sea posible
@@ -372,7 +396,7 @@ para frontend). Los tests DEBEN:
 
 **Por capa del stack** (ver `test-driven-development/references/tdd-per-layer.md`):
 - **Worker**: `vi.fn()` factories, real `MatchmakingQueue`, mock solo I/O (`duelCreator`, `sessions`, `publicClient`)
-- **Contracts**: `node:test` + `assert`, fixture chain `deployFixture -> withDepositsFixture -> withActiveDuelFixture`
+- **Contracts**: Hardhat + Ethers v6 (`loadFixture`, `changeTokenBalance`, `revertedWithCustomError`), fixture chain `deployFixture -> withDepositsFixture -> withActiveDuelFixture`
 - **Frontend**: pure function testing (reducers, resolvers), message builder helpers
 
 ### Paso 7.3: Ejecutar tests (verificar RED)
@@ -414,7 +438,7 @@ Para CADA fase en orden (explore → propose → spec → design → tasks):
 Cada fase se reporta:
 
 ```
-━━━ Paso 8/13: SDD Pipeline ━━━
+━━━ Paso 8/14: SDD Pipeline ━━━
 
 [SDD] Verificando artifacts existentes...
 [SDD] sdd/{change-name}/explore   → no existe
@@ -466,7 +490,9 @@ Modos segun complejidad:
 **Trigger mecánico (una vez por archivo, antes de su primera edición):** (1) localiza el archivo que vas a tocar; (2) cotéjalo contra la tabla de Soporte del Paso 2 (columna *Patrón de archivo*); (3) ¿matchea uno o más patrones? → para CADA skill Soporte asociada aún no leída: `Read .opencode/skills/{skill-id}/SKILL.md` completo + imprimir `[DEEP] skill-id — archivo X`; (4) ¿no matchea ningún patrón? → no hay deep-read obligatorio.
 
 ### LSP pre-edit (Fase 2.5 — archivos .ts/.tsx/.sol)
-Antes de la primera edición de un archivo, verificar el estado real del código con LSP (más preciso que leer a ojo):
+Antes de la primera edición de un archivo, verificar el estado real del código con LSP (más preciso que leer a ojo).
+
+> **Disponibilidad**: LSP tools (`lsp_diagnostics`, `lsp_goto_definition`, `lsp_find_references`, `lsp_rename`) requieren un LSP server configurado en OpenCode. Si no están disponibles, saltar esta fase — no es bloqueante. El fallback es leer el archivo completo y buscar referencias con `Grep`.
 
 1. **`lsp_diagnostics`** sobre el archivo con `severity: "error"` — si hay errores de tipo existentes, anotarlos. No son introducidos por nosotros, pero el filtro senior (regla 15) exige resolverlos si están en el camino.
 2. **`lsp_goto_definition`** en símbolos clave que vas a modificar — confirma la implementación real antes de tocar, evita asumir comportamiento.
@@ -478,7 +504,7 @@ Antes de la primera edición de un archivo, verificar el estado real del código
 [LSP] find_references: MatchmakingQueue.add → 3 call sites (queue.ts, bot.ts, api.ts)
 ```
 
-Si LSP no está disponible para el lenguaje (ej: Solidity sin solc LSP configurado), saltar con `[LSP] SKIPPED — no LSP server for {lang}`. No es bloqueante.
+Si LSP no está disponible para el lenguaje (ej: Solidity sin solc LSP configurado), imprimir `[LSP] SKIPPED — no LSP server for {lang}` y usar `Grep` como fallback.
 
 Antes de tocar un archivo, dos acciones combinadas:
 
@@ -574,7 +600,7 @@ Ver `test-driven-development/references/mutation-testing.md` para config y targe
 
 ```
 [SENIOR] Filtro de CODIGO — subconjunto CÓDIGO de la lista canonica del filtro senior (preguntas 1-7 + 9; fuente unica en enterprise-review/SKILL.md Paso 3.3). ¿Un ingeniero de Apple/Microsoft/Google validaria este resultado HOY (estandar 2026)?
-  - Cumple convenciones de CLAUDE.md (tamaño archivo, naming, screaming arch): ✓
+  - Cumple convenciones de AGENTS.md (tamaño archivo, naming, screaming arch): ✓
   - Sin atajos que silencian errores (`as any`, `@ts-ignore`, etc.): ✓
   - Manejo explicito de edge cases: ✓
   - Patrones segun ultimas mejores practicas (P9 — verificadas via Context7 si aplica): ✓
@@ -597,7 +623,7 @@ Si el problema esta en el camino de tu trabajo, **resuelvelo en este pase**. El 
 **Saltar este paso si la complejidad es TRIVIAL.**
 
 ```
-━━━ Paso 11/13: Verificar ━━━
+━━━ Paso 11/14: Verificar ━━━
 
 [SDD] Ejecutando sdd-verify contra spec...
 [SDD] Verificacion: X/Y requisitos cumplidos
@@ -621,7 +647,9 @@ Si el director pide ajustes: aplicar → re-ejecutar filtro senior si tocaste co
 
 **Ejecutar para TODOS los niveles** (TRIVIAL, MODERADO, SUSTANCIAL). Despues de presentar el desglose y aplicar ajustes si los hubo, evaluar si hubo aprendizaje en ESTA tarea. Si lo hubo, guardar con `mem_save` — uno o varios, segun hallazgos.
 
-> **NO confundir con `mem_session_summary`**: esto NO cierra la sesion. El comando `/enforce-skills` se invoca multiples veces por sesion; el cierre de sesion es aparte y vive en `CLAUDE.md` global. Aqui solo persistimos lo aprendido en la tarea concreta para que futuras invocaciones lo encuentren.
+> **NO confundir con `mem_session_summary`**: esto NO cierra la sesion. El comando `/enforce-skills` se invoca multiples veces por sesion; el cierre de sesion es aparte y vive en `AGENTS.md` global. Aqui solo persistimos lo aprendido en la tarea concreta para que futuras invocaciones lo encuentren.
+
+> **Deduplicacion con Paso 8**: El Paso 8 ya guardo artifacts SDD (`sdd/{change-name}/{fase}`). El Paso 13 NO debe re-guardar esos artifacts — solo guarda aprendizajes NUEVOS (decisiones, bugs, patrones, descubrimientos) que no fueron capturados por SDD. Si todo el aprendizaje ya está en artifacts SDD, el Paso 13 puede omitir el `mem_save`.
 
 ### Que guardar
 
@@ -640,7 +668,7 @@ Si la tarea no produjo ninguno de estos, no guardar nada. La tarea TRIVIAL puede
 ### Formato
 
 ```
-━━━ Paso 13/13: Guardar aprendizajes Engram ━━━
+━━━ Paso 13/14: Guardar aprendizajes Engram ━━━
 
 [ENGRAM] mem_save:
   title: "Verbo + que (corto, buscable)"
@@ -667,7 +695,7 @@ Si la siguiente invocacion del pipeline toca ESE topico, el Paso 4 (busqueda Eng
 **El pipeline de `enforce-skills` termina en el Paso 13.** No ejecuta enterprise-review ni ship automáticamente. Tras guardar aprendizajes en Engram y presentar el desglose al director, el agente **reporta** los próximos pasos disponibles:
 
 ```
-━━━ Cierre del pipeline (13/13 pasos completados) ━━━
+━━━ Cierre del pipeline (14/14 pasos completados) ━━━
 
 [OUTPUT] Pipeline enforce-skills completado.
 
@@ -684,23 +712,28 @@ El agente NO ejecuta estos comandos por sí mismo. Solo los reporta. El director
 
 ---
 
-## Mandatory Design Skills for UI Work
+## Recuperacion de errores
 
-**Design skills are MANDATORY for UI work.** If the task creates or modifies `.tsx` files
-with visible UI (not types/hooks/utilities), the following skills MUST be in the Core tier:
-- `taste-skill` — Premium design standards
-- `apple-experience` — Motion physics, psychology, micro-interactions
-- `soft-skill` — Anti-generic-AI patterns
+El pipeline asume happy path. Cuando un paso falla, esta tabla define la accion:
 
-Failure to load these skills for UI work is a pipeline violation. GGA will catch
-design quality issues at commit time (rules D1-D6), but loading skills early
-produces better results than fixing at review time.
+| Fallo en | Accion |
+|----------|--------|
+| **Paso 0**: en `main` y usuario rechaza crear rama | Abortar. No tocar archivos. |
+| **Paso 4**: Engram inalcanzable | Imprimir `[ENGRAM] Inalcanzable — continuando sin contexto previo`. Continuar pipeline sin contexto Engram. No abortar. |
+| **Paso 6**: usuario dice "no" | Replantear: volver al Paso 1 (re-parsear tarea) o abortar si el usuario quiere parar. |
+| **Paso 7.3**: tests RED no compilan y no se pueden arreglar facil | Imprimir el error. Si es de tipado/API, consultar Context7 para la API correcta. Si despues de 2 intentos no compilan, escalar al director con el error concreto. |
+| **Paso 8**: sub-agente `task()` falla | Reintentar una vez. Si falla de nuevo, imprimir `[SDD] Sub-agente fallo — continuando sin SDD`. Continuar al Paso 9 con lo que se tenga (TDD RED ya define el comportamiento). |
+| **Paso 8**: SDD artifact existe pero stale | Avisar al usuario: `[SDD] Artifact stale — ¿regenerar o usar existente?`. Si `--auto`, usar existente y continuar. |
+| **Paso 9**: LSP no disponible | Ya documentado en Paso 9: `SKIPPED — no LSP server for {lang}`. No es bloqueante. |
+| **Paso 9**: reclasificar complejidad (LSP find_references muestra mas call sites) | Si sube de MODERADO a SUSTANCIAL: volver al Paso 7 y anadir tests para los call sites adicionales. Si sube de TRIVIAL a MODERADO: insertar TDD RED antes de continuar GREEN. |
+
+Principio: **fail-forward cuando sea seguro** (Engram, LSP, sub-agente SDD), **fail-stop cuando afecta correccion** (tests, rama git).
 
 ## Reglas de este comando
 
 > **Precedencia**: Los Pasos son el contrato operativo. Las Reglas son resumen de referencia rápida — en caso de conflicto, los Pasos prevalecen. Si una Regla y un Paso discrepan, el Paso es correcto y la Regla debe corregirse.
 
-1. **Rama git distinta de main** — Paso 0 obligatorio. `CLAUDE.md` prohibe trabajar en `main`. Si esta en main, BLOQUEAR y proponer rama.
+1. **Rama git distinta de main** — Paso 0 obligatorio. `AGENTS.md` prohibe trabajar en `main`. Si esta en main, BLOQUEAR y proponer rama.
 2. **Filtro senior es gate** — al final del Paso 5 (plan) y Paso 10 (codigo): "¿un ingeniero de Apple/Microsoft/Google validaria esto?". Si NO, replantear antes de avanzar.
 3. **Skills SIEMPRE, TDD para MODERADO+, SDD para MODERADO+** — skills (Pasos 1-5) siempre. TDD (Paso 7) para MODERADO y SUSTANCIAL. SDD (Paso 8) para MODERADO y SUSTANCIAL.
 4. **TDD antes de SDD** — los tests describen el comportamiento deseado ANTES de disenar la solucion. SDD planifica COMO resolver lo que los tests ya validaron.
@@ -717,8 +750,7 @@ produces better results than fixing at review time.
 15. **NO diferir pre-existing** — si durante Deep-read (Paso 9) o REFACTOR (Paso 10) detectas un bug, anti-patron o code smell en un archivo que estas tocando, RESUELVELO en este pase. Prohibido etiquetar "pre-existente", "fuera del scope" o "no lo introduje yo" para esquivar. El filtro senior aplica unconditional sobre todo el codebase tocado. Excepcion solo via ASK explicito al director + registro en Engram (`tech-debt/{modulo}/{slug}`).
 16. **Desglose final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija: Que pasaba / Como se abordo / Como se cerro / Resumen + fuentes consultadas. Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
 17. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
-18. **El pipeline termina en el Paso 13** — `enforce-skills` no ejecuta enterprise-review ni ship automáticamente. Tras `mem_save` (Paso 13), el agente reporta al director que `enterprise-review` y `ship` están disponibles como comandos separados. El director decide si los invoca. No hay flags `--no-ship` ni `--stop-after-save` porque no hay nada que saltar — el pipeline simplemente termina.
-19. **Flags de salida temprana** — `--stop-after-save` no tiene efecto (el pipeline ya termina en el Paso 13). Si el director quiere solo el desglose sin `mem_save`, puede interrumpir manualmente tras el Paso 12.
+18. **El pipeline termina en el Paso 13** — `enforce-skills` no ejecuta enterprise-review ni ship automáticamente. Tras `mem_save` (Paso 13), el agente reporta al director que `enterprise-review` y `ship` están disponibles como comandos separados. El director decide si los invoca. Para omitir `mem_save` y quedarse solo con el desglose, interrumpir manualmente tras el Paso 12.
 
 ---
 

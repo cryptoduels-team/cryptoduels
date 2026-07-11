@@ -1,17 +1,12 @@
 ---
 name: learn
-description: >-
-  Investigar un tema y crear una skill de produccion en .claude/skills/.
-  Usar cuando se invoca /learn seguido de un tema. Genera skills completas
-  a traves de investigacion sistematica usando Context7, busqueda web y
-  analisis del contexto del proyecto. Flags: --no-project-context, --shallow.
+description: "Trigger: investigar tema nuevo, crear skill de produccion. Genera skills via Context7 + webfetch + analisis del proyecto. Flags: --no-project-context, --shallow."
 trigger: "cuando investigues un tema nuevo y necesites crear una skill"
 scope: root
 auto_invoke:
   - "investigar tema nuevo"
   - "crear skill de produccion"
   - "generar conocimiento con Context7/web"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
 ## Context Economy
@@ -25,7 +20,12 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 # Learn — Creador Automatico de Skills
 
 Investigar un tema usando multiples fuentes y generar una skill lista para produccion
-en `.claude/skills/`.
+en `.opencode/skills/`.
+
+> **Delegacion de estructura**: La estructura, estilo y frontmatter de las skills
+> generadas siguen el skill `skill-creator` (oficial). Este skill se enfoca en su
+> valor unico: investigar y sintetizar contenido. Para estructura de directorios,
+> formato de frontmatter y orden de secciones, consultar `skill-creator`.
 
 ## Metodologia (4 fases, 8 pasos)
 
@@ -35,7 +35,7 @@ en `.claude/skills/`.
 
 #### Step 0: Entrevista de alcance
 
-1. **Entrar en plan mode** (usar `EnterPlanMode` tool)
+1. Usar la `question` tool para hacer las preguntas de alcance al usuario
 2. Hacer las siguientes preguntas al usuario (adaptar segun contexto):
 
 | # | Pregunta | Proposito |
@@ -52,7 +52,7 @@ en `.claude/skills/`.
    - Profundidad: shallow vs deep
    - Relacion con skills existentes (nueva, extension, o reference)
 4. Presentar el brief al usuario y pedir confirmacion
-5. **Salir de plan mode** (`ExitPlanMode`) y proceder a Fase A con el brief como guia
+5. Proceder a Fase A con el brief como guia
 
 **Si el usuario ya proporciono contexto extenso**, reducir las preguntas a las 1-2 que no esten respondidas. No ser redundante.
 
@@ -71,7 +71,7 @@ en `.claude/skills/`.
 2. Verificar si ya existe una skill con ese nombre:
 
 ```bash
-Glob: .claude/skills/<tema-kebab>/**/*
+Glob: .opencode/skills/<tema-kebab>/**/*
 ```
 
 **Si ya existe** → Preguntar al usuario:
@@ -87,12 +87,12 @@ Glob: .claude/skills/<tema-kebab>/**/*
 
 > Skip si `--no-project-context` esta activo.
 
-Leer estos archivos para entender el stack y dominio:
+Leer estos archivos si existen para entender el stack y dominio:
 
 ```
-Read: CLAUDE.md
-Read: docs/SPEC.md (secciones relevantes)
-Read: docs/STACK.md
+Read: AGENTS.md
+Read: docs/SPEC.md (si existe, secciones relevantes)
+Read: docs/STACK.md (si existe)
 ```
 
 Extraer: framework, librerias, blockchain, patrones de arquitectura. Esto enfoca la investigacion posterior para que sea relevante al proyecto.
@@ -104,8 +104,8 @@ Extraer: framework, librerias, blockchain, patrones de arquitectura. Esto enfoca
 #### Step 3: Estructura de skills
 
 Retener mentalmente:
-- Frontmatter: solo `name` + `description` (campos requeridos)
-- SKILL.md < 500 lineas
+- Frontmatter y estructura: seguir `skill-creator` (skill oficial)
+- SKILL.md < 500 lineas (excepcion: meta-skills sin limite estricto)
 - References para contenido extenso
 - Progressive disclosure: metadata → body → references
 
@@ -114,10 +114,10 @@ Retener mentalmente:
 Usar Context7 MCP para obtener documentacion oficial:
 
 ```
-1. mcp__plugin_context7_context7__resolve-library-id
+1. context7_resolve-library-id
    → query: "<tema>", libraryName: "<libreria>"
 
-2. mcp__plugin_context7_context7__query-docs (2-3 queries)
+2. context7_query-docs (2-3 queries)
    → Query A: "Getting started / setup / configuration"
    → Query B: "Best practices / patterns / advanced usage"
    → Query C: "Common errors / troubleshooting" (si aplica)
@@ -130,18 +130,24 @@ Usar Context7 MCP para obtener documentacion oficial:
 **Con `--shallow`**: solo 1 query a Context7.
 
 **Quality Gate G2**: Evaluar si se obtuvieron al menos 5 insights sustanciales.
-Si no → expandir WebSearch en Step 5 (4 queries en vez de 2).
+Si no → expandir webfetch en Step 5 (4 fetches en vez de 2).
 
 #### Step 5: Busqueda complementaria
 
-Ejecutar 2-4 WebSearches para llenar vacios de Context7:
+OpenCode no tiene un motor de busqueda web. Usar `webfetch` contra URLs conocidas para llenar vacios de Context7. Ejecutar 2-4 fetches:
 
 ```
-WebSearch: "<tema> best practices 2026"
-WebSearch: "<tema> <framework-del-proyecto> integration patterns"
-WebSearch: "<tema> common mistakes anti-patterns"
-WebSearch: "<tema> vs alternatives comparison" (si aplica)
+webfetch: https://developer.mozilla.org/en-US/docs/<tema-path>
+webfetch: https://github.com/<libreria>/blob/main/docs/<framework>-integration.md
+webfetch: https://<framework>.com/blog/<tema>-common-mistakes
+webfetch: https://<framework>.com/docs/<tema>-vs-alternatives (si aplica)
 ```
+
+**Estrategia de URLs**: construir URLs a partir del tema y framework del proyecto:
+- Docs oficiales del framework (ej: `nextjs.org/docs`, `docs.soliditylang.org`)
+- README y /docs en repos GitHub oficiales
+- Blog posts del core team (ej: `vercel.com/blog`, `blog.openzeppelin.com`)
+- Stack Overflow questions con +50 votos (URL directa)
 
 **Ranking de fuentes** (de mayor a menor confianza):
 1. Documentacion oficial via Context7
@@ -149,7 +155,7 @@ WebSearch: "<tema> vs alternatives comparison" (si aplica)
 3. Blogs tecnicos reconocidos (oficial del framework, core team)
 4. Articulos tecnicos generales
 
-**Con `--shallow`**: solo 2 WebSearches.
+**Con `--shallow`**: solo 2 webfetch.
 
 Para mas detalle sobre estrategias de investigacion, ver `references/research-methodology.md`.
 
@@ -162,7 +168,7 @@ Para mas detalle sobre estrategias de investigacion, ver `references/research-me
 Crear el directorio y archivos:
 
 ```
-.claude/skills/<tema-kebab>/
+.opencode/skills/<tema-kebab>/
   SKILL.md
   references/
     rules.yaml    (contrato verificable — OBLIGATORIO siempre)
@@ -226,12 +232,15 @@ description: <descripcion concisa con triggers de uso>
 - **Stack-aware**: usar Solidity 0.8.28 / Next.js 16 / Ronin VRF en los ejemplos cuando sea relevante.
 - **Imperativo**: escribir instrucciones, no descripciones.
 
-**Quality Gate G3 — Limite 500 lineas (obligatorio)**:
+**Quality Gate G3 — Limite 500 lineas**:
 Tras escribir el SKILL.md, contar lineas. Si > 500:
 1. Identificar secciones mas largas (ejemplos extensos, tablas de referencia)
 2. Mover a `references/<seccion>.md`
 3. Dejar en SKILL.md un resumen de 3-5 lineas + link: "Ver `references/<seccion>.md`"
 4. Re-contar. Repetir hasta ≤ 500 lineas.
+
+> **Excepcion**: Las meta-skills (`learn`, `enforce-skills`, `skill-creator`,
+> `skill-sync`, `update-skills`) estan exentas — su pipeline requiere mas lineas.
 
 #### Step 7: Validar y reportar
 
@@ -246,7 +255,7 @@ Tras escribir el SKILL.md, contar lineas. Si > 500:
 2. **Reporte al usuario:**
 
 ```
-Skill creada: .claude/skills/<tema-kebab>/
+Skill creada: .opencode/skills/<tema-kebab>/
   SKILL.md (XXX lineas)
   references/
     rules.yaml (contrato verificable)
@@ -254,7 +263,7 @@ Skill creada: .claude/skills/<tema-kebab>/
 
 Fuentes:
 - Context7: <libreria> (X queries)
-- WebSearch: X resultados relevantes
+- webfetch: X resultados relevantes
 
 Uso: La skill se activa automaticamente cuando trabajes con <tema>.
 Contrato: rules.yaml listo para verify-skills y update-skills.
@@ -262,14 +271,13 @@ Contrato: rules.yaml listo para verify-skills y update-skills.
 
 #### Step 8: Sincronizar indice de skills
 
-Ejecutar `/skill-sync` automaticamente para actualizar las tablas de auto-invocacion
-en `AGENTS.md` y `CLAUDE.md` con la nueva skill. Esto garantiza que la skill recien
+Ejecutar el skill `skill-sync` automaticamente para actualizar las tablas de auto-invocacion
+en `AGENTS.md` con la nueva skill. Esto garantiza que la skill recien
 creada aparezca en el indice y sea descubrible por `enforce-skills` y otros agentes.
 
-Si `/skill-sync` no esta disponible, hacer el sync manual:
+Si el skill `skill-sync` no esta disponible, hacer el sync manual:
 1. Leer `AGENTS.md`, encontrar la tabla del scope correspondiente
 2. Añadir entrada con triggers de la nueva skill
-3. Leer `CLAUDE.md`, añadir a la tabla de skills de conocimiento/dominio
 
 ---
 
@@ -277,7 +285,7 @@ Si `/skill-sync` no esta disponible, hacer el sync manual:
 
 | Flag | Efecto |
 |------|--------|
-| `--shallow` | 1 query Context7, 2 WebSearch, sin references/, SKILL.md ~150 lineas |
+| `--shallow` | 1 query Context7, 2 webfetch, sin references adicionales (solo rules.yaml), SKILL.md ~150 lineas |
 | `--no-project-context` | Skip Step 2, sin seccion "Contexto del Proyecto" en output |
 
 ## Casos Edge
@@ -285,7 +293,7 @@ Si `/skill-sync` no esta disponible, hacer el sync manual:
 | Caso | Accion |
 |------|--------|
 | Skill ya existe | Preguntar: sobreescribir, mejorar, o cancelar |
-| Tema no encontrado en Context7 | Mas peso a WebSearch (4 queries en vez de 2) |
+| Tema no encontrado en Context7 | Mas peso a webfetch (4 fetches en vez de 2) |
 | Tema demasiado amplio | Pedir al usuario que concrete con opciones |
 | Tema demasiado estrecho | Sugerir anadir como reference a skill existente |
 
@@ -295,7 +303,7 @@ Si `/skill-sync` no esta disponible, hacer el sync manual:
 |------|-------|----------|-----------------|
 | G0 | Step 0 | Brief aprobado por usuario | Refinar preguntas o cancelar |
 | G1 | Steps 1→2 | Tema valido, no duplicado, no demasiado amplio | Pedir refinamiento |
-| G2 | Steps 4→5 | Al menos 5 insights sustanciales de Context7 | Expandir WebSearch |
+| G2 | Steps 4→5 | Al menos 5 insights sustanciales de Context7 | Expandir webfetch |
 | G3 | Step 6 | SKILL.md < 500 lineas | Mover exceso a references/ |
 | G4 | Step 7 | Frontmatter correcto, kebab-case, sin TODOs | Corregir y re-validar |
 
