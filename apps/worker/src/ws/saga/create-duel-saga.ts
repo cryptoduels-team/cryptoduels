@@ -83,6 +83,17 @@ export interface SagaOptions {
 const processedEventKeys = new Set<string>();
 const MAX_EVENT_KEYS = 10_000;
 
+/** Deterministic event key for match deduplication. */
+export function generateMatchEventKey(
+  p1: `0x${string}`,
+  p2: `0x${string}`,
+  gameType: number,
+  tierId: number,
+): string {
+  const [first, second] = [p1.toLowerCase(), p2.toLowerCase()].sort();
+  return `match:${first}:${second}:${gameType}:${tierId}`;
+}
+
 function isAlreadyProcessed(eventKey: string): boolean {
   return processedEventKeys.has(eventKey);
 }
@@ -90,10 +101,10 @@ function isAlreadyProcessed(eventKey: string): boolean {
 function markProcessed(eventKey: string): void {
   if (processedEventKeys.size > MAX_EVENT_KEYS) {
     // Evict oldest half — simple FIFO approximation
-  const entries = Array.from(processedEventKeys);
-  entries.slice(0, entries.length / 2).forEach((k) => {
-    processedEventKeys.delete(k);
-  });
+    const entries = Array.from(processedEventKeys);
+    entries.slice(0, entries.length / 2).forEach((k) => {
+      processedEventKeys.delete(k);
+    });
   }
   processedEventKeys.add(eventKey);
 }
@@ -233,6 +244,14 @@ export async function createDuelSaga(
       fenceToken: fenceTokenValue?.toString(),
     });
   } catch (err) {
+
+    // Unmark the eventKey so a retry can proceed — the saga failed and
+    // compensation is about to restore players to their pre-match state.
+    // Without this, a re-match of the same pair would be deduped and
+    // players would be permanently stuck (inDuel set, no duel, no queue).
+    if (options?.eventKey) {
+      processedEventKeys.delete(options.eventKey);
+    }
 
     // Step 4: COMPENSATE — restore players to pre-match state
     logger.error('saga:duel:failed', {

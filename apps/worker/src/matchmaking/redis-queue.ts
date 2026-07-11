@@ -212,7 +212,16 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
 
     // Expire stale queue entries before attempting to match — prevents
     // players from being stuck in the sorted set after worker restarts.
-    await expireStaleQueueEntries(this.redis, gameType, tierId);
+    // Best-effort: a Redis error here must NOT block the match attempt.
+    try {
+      await expireStaleQueueEntries(this.redis, gameType, tierId);
+    } catch (err) {
+      logger.warn('queue:expire_stale_failed', {
+        tierId,
+        gameType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
 
     // Resolve a concrete GameType for the pair BEFORE the atomic call so the
     // resolved value is persisted by the Lua into both DUEL_KEY hashes

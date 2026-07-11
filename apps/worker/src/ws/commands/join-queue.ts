@@ -18,14 +18,8 @@ import { cancelQueueTimeout, startQueueTimeout } from '../../matchmaking/queue-t
 import { vaultAbi } from '../../operator/abi.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendError, sendMessage } from '../handlers.js';
-import { createDuelSaga } from '../saga/create-duel-saga.js';
+import { createDuelSaga, generateMatchEventKey } from '../saga/create-duel-saga.js';
 import type { AuthenticatedWebSocket } from '../types.js';
-
-/** Deterministic event key for match deduplication. */
-function generateMatchEventKey(p1: `0x${string}`, p2: `0x${string}`, gameType: number, tierId: number): string {
-  const [first, second] = [p1.toLowerCase(), p2.toLowerCase()].sort();
-  return `match:${first}:${second}:${gameType}:${tierId}`;
-}
 
 /** Valid GameType numeric values, derived from the shared enum. */
 const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));

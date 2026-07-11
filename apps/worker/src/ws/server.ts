@@ -258,7 +258,11 @@ export class WsServer {
                   logger.error('ws:close_queue_info_error', { address: addr, error: String(err) });
                 });
             // Clean up the player mutex to prevent stale locks on reconnect.
-            this.deps.playerMutex?.cleanup(addr);
+            void this.deps.playerMutex?.cleanup(addr)?.catch((err: unknown) => {
+              logger.error('ws:close_mutex_cleanup_error', { address: addr, error: String(err) });
+            });
+            // Clean up the message serializer queue to prevent memory leak.
+            this.deps.messageSerializer?.disconnect(addr);
           }
         }
       });
