@@ -39,7 +39,7 @@ Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline uni
 [9]  Aplicar (GREEN para MODERADO+, fix directo para TRIVIAL)   ← Fases 2, 3, 4
 [10] REFACTOR: simplificar manteniendo tests verdes (incluye filtro senior)
 [11] SDD: verificar                                     ← MODERADO+
-[12] Desglose final en lenguaje simple                  ← MODERADO+, opcional TRIVIAL
+[12] Narrativa final en lenguaje simple                  ← MODERADO+, opcional TRIVIAL
 [13] Guardar aprendizajes en Engram (mem_save) + reportar próximos pasos
 ```
 
@@ -113,7 +113,7 @@ Dentro de cada paso, cada accion individual se reporta con prefijo:
 | `[CTX7]` | Consulta de doc oficial via Context7 (libreria/framework) |
 | `[WEB]` | Busqueda web (issue trackers, grep.app, blog posts, errores concretos) |
 | `[LSP]` | Operacion de Language Server Protocol (diagnostics, goto, references, rename) |
-| `[OUTPUT]` | Desglose final en lenguaje simple para el director |
+| `[OUTPUT]` | Narrativa final en lenguaje simple para el director |
 
 ### Verbosidad de SKIPs (opt-in)
 
@@ -633,13 +633,13 @@ Si el problema esta en el camino de tu trabajo, **resuelvelo en este pase**. El 
 
 Guardar resultado en Engram: `sdd/{change-name}/verify-report`
 
-## Paso 12: Desglose final en lenguaje simple
+## Paso 12: Narrativa final en lenguaje simple
 
 **Obligatorio para MODERADO y SUSTANCIAL. Opcional TRIVIAL** (si el diff se entiende solo, saltar).
 
 El desglose es **output al director**, no a memoria. Diferente proposito que `mem_save` (Paso 13): aqui explicas lo realizado en lenguaje simple para que el director entienda y pueda pedir ajustes ANTES de cerrar la tarea con `mem_save`.
 
-Estructura fija de 4 secciones (Que pasaba / Como se abordo / Como se cerro / Resumen) + Fuentes consultadas. Detalle completo, principio sobre vocabulario y flujo de ajustes en `references/desglose-format.md`.
+Estructura fija de 5 secciones narrativas (Contexto / Como se abordo / Que soluciona / Como se verifico / Fuentes consultadas). La narrativa cuenta la historia completa: que pasaba, como se investigo (codigo leido, skills cargadas, Context7, busquedas web), que se implemento, y que arregla con ejemplos concretos aplicados a CryptoDuels (antes vs. ahora en escenarios reales del proyecto). Ver `references/desglose-format.md` para el formato detallado + ejemplo aplicado a CryptoDuels (14 NOT_IMPL design items), y `references/output-example.md` para el ejemplo completo del pipeline (deposit flow USDC).
 
 Si el director pide ajustes: aplicar → re-ejecutar filtro senior si tocaste codigo → volver al Paso 12 → solo tras aprobacion ir al Paso 13. Razon: si guardas en Engram antes de los ajustes, las memorias reflejan trabajo ya superado.
 
@@ -748,7 +748,7 @@ Principio: **fail-forward cuando sea seguro** (Engram, LSP, sub-agente SDD), **f
 13. **Engram en pasos intermedios** — buscar contexto en Paso 4 (generico de la tarea), Paso 7.1 (especifico del modulo bajo test) y Paso 9 Deep-read (especifico del modulo bajo edicion). Guardar aprendizajes con `mem_save` en Paso 13 (NO `mem_session_summary` — ese es de cierre de sesion, vive aparte y `/enforce-skills` se invoca varias veces por sesion).
 14. **Context7 prioritario, web complementaria, estandares 2026** — orden de prelacion: Context7 PRIMERO para libs/frameworks/SDK/API/CLI; web SEGUNDA solo cuando Context7 no aporta o cuando hay un mensaje de error buscable concreto. Al sintetizar, priorizar siempre la version mas reciente del estandar (2026 > 2024). NO activar en TRIVIAL ni cuando la skill cubre el tema y esta fresca. Citar la fuente en el desglose del Paso 12.
 15. **NO diferir pre-existing** — si durante Deep-read (Paso 9) o REFACTOR (Paso 10) detectas un bug, anti-patron o code smell en un archivo que estas tocando, RESUELVELO en este pase. Prohibido etiquetar "pre-existente", "fuera del scope" o "no lo introduje yo" para esquivar. El filtro senior aplica unconditional sobre todo el codebase tocado. Excepcion solo via ASK explicito al director + registro en Engram (`tech-debt/{modulo}/{slug}`).
-16. **Desglose final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija: Que pasaba / Como se abordo / Como se cerro / Resumen + fuentes consultadas. Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
+16. **Narrativa final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija de 5 secciones: Contexto / Como se abordo / Que soluciona / Como se verifico / Fuentes consultadas. La narrativa cuenta la historia completa con ejemplos concretos aplicados a CryptoDuels (antes vs. ahora). Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
 17. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
 18. **El pipeline termina en el Paso 13** — `enforce-skills` no ejecuta enterprise-review ni ship automáticamente. Tras `mem_save` (Paso 13), el agente reporta al director que `enterprise-review` y `ship` están disponibles como comandos separados. El director decide si los invoca. Para omitir `mem_save` y quedarse solo con el desglose, interrumpir manualmente tras el Paso 12.
 
