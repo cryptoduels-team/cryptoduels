@@ -28,30 +28,30 @@ rules:
 
   - id: seo/no-opacity-zero-seo-content
     type: anti-pattern
-    target: "apps/web/app/(marketing)/**/*.{tsx,ts}"
+    target: "apps/web/src/landing/**/*.{tsx,ts}"
     expect: "opacity.*0"
-    description: GSAP content must not start with opacity:0 — Googlebot devalues hidden content
+    description: "GSAP content must not start with opacity:0 — Googlebot devalues hidden content"
     severity: error
 
   - id: seo/no-gambling-metadata
     type: anti-pattern
     target: "apps/web/app/**/*.{tsx,ts}"
     expect: "apuestas"
-    description: Gambling vocabulary in metadata triggers YMYL penalty — use duel, desafio, partida
+    description: "Gambling vocabulary in metadata triggers YMYL penalty — use duel, desafio, partida"
     severity: error
 
   - id: seo/no-web3-providers-on-landing
     type: anti-pattern
-    target: "apps/web/app/(public)/layout.tsx"
+    target: "apps/web/app/layout.tsx"
     expect: "QueryProvider"
-    description: Wallet/Web3 providers must NOT load on landing — separate (public)/ and (app)/ layouts
+    description: "Wallet/Web3 providers must NOT load on landing — separate (public)/ and (app)/ layouts"
     severity: error
 
   - id: seo/no-static-sitemap
     type: anti-pattern
-    target: "apps/web/app/sitemap.{ts,js}"
-    expect: "sitemap.ts"
-    description: Static sitemap.xml file banned — use programmatic sitemap.ts
+    target: "apps/web/app/sitemap.xml"
+    expect: "sitemap"
+    description: "Static sitemap.xml file banned — use programmatic sitemap.ts with MetadataRoute.Sitemap"
     severity: warn
 
   # --- PATTERN rules ---
@@ -59,7 +59,7 @@ rules:
     type: pattern
     target: "apps/web/app/(app)/layout.tsx"
     expect: "robots"
-    description: (app)/ layout must export robots: { index: false } for noindex propagation
+    description: "(app)/ layout must export robots: { index: false } for noindex propagation"
     severity: error
 
   - id: seo/json-ld-in-server-components
