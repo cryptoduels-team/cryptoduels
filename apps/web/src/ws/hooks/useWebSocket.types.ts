@@ -19,21 +19,6 @@ export type WsConnectionState =
   | 'reconnecting'
   | 'disconnected';
 
-/**
- * WebSocket client with SIWE authentication and auto-reconnect.
- *
- * Connection flow:
- *   1. Client connects to WS server
- *   2. Server sends nonce (auth:nonce message parsed from raw nonce string)
- *   3. Client builds SIWE message, signs with wallet, sends auth:siwe
- *   4. Server verifies -> auth:success or auth:error
- *   5. On disconnect: exponential backoff reconnect (if attempts < max)
- *
- * @security
- * - Wallet address ONLY from useAccount() — never from server messages
- * - Re-authenticates on every reconnect (new nonce required)
- * - Stops reconnecting on explicit auth rejection (4001, 4002)
- */
 export interface UseWebSocketOptions {
   /** WebSocket server URL (wss://...) */
   url: string;

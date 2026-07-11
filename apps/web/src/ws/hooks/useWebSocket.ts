@@ -19,7 +19,12 @@ export { type UseWebSocketOptions, type WsConnectionState, WS_KEEPALIVE_INTERVAL
 
 const isBrowser = typeof window !== 'undefined';
 
-/** WebSocket client with SIWE auth + auto-reconnect. @see UseWebSocketOptions */
+/**
+ * WebSocket client with SIWE auth + auto-reconnect.
+ * Flow: connect → nonce → SIWE sign → auth:success/error → backoff reconnect.
+ * @security Wallet address ONLY from useAccount(). Re-auth on every reconnect.
+ *           Stops on auth rejection (4001, 4002).
+ */
 export function useWebSocket({
   url,
   maxAttempts = 10,
