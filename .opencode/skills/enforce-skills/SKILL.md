@@ -1,12 +1,13 @@
 ---
 name: enforce-skills
-version: "1.0.0"
+version: "1.1.0"
 verified: 2026-07-11
 description: >-
-  Pipeline unificado: carga skills relevantes (4 fases) + TDD (tests primero)
-  + SDD (Spec-Driven Development). TDD define el comportamiento deseado en
-  tests ANTES de implementar. SDD planifica COMO resolver lo que TDD valida.
-  Verboso por defecto. Usar como /enforce-skills <descripcion de tarea>.
+  Pipeline unificado: carga skills (4 fases) + grill gate (alineacion + domain
+  model) + TDD (tests primero) + SDD (Spec-Driven Development). Grill alinea QUE
+  construir. TDD define el comportamiento deseado en tests ANTES de implementar.
+  SDD planifica COMO resolver lo que TDD valida. Verboso por defecto. Usar como
+  /enforce-skills <descripcion de tarea>.
 trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar"
 scope: root
 auto_invoke:
@@ -24,23 +25,24 @@ Sin carga explicita, las skills se ignoran y se implementa desde pre-training.
 Sin TDD, se implementa a ciegas y los bugs se descubren en produccion.
 Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline unico y reporta cada paso al usuario.
 
-## Pipeline completo (14 pasos, indices 0-13)
+## Pipeline completo (15 pasos, indices 0-13 con 6.5)
 
 ```
-[0]  Verificar rama git (AGENTS.md prohíbe trabajar en main)
-[1]  Parsear tarea
-[2]  Inventario de skills            ← Fase 1
-[3]  Clasificar y leer Core          ← Fase 1
-[4]  Buscar contexto Engram
-[5]  Compilar y presentar Brief (incluye filtro senior)
-[6]  Confirmar con usuario
-[7]  TDD RED: escribir tests que describen el comportamiento deseado
-[8]  SDD: explorar + proponer + spec + design + tasks   ← MODERADO+
-[9]  Aplicar (GREEN para MODERADO+, fix directo para TRIVIAL)   ← Fases 2, 3, 4
-[10] REFACTOR: simplificar manteniendo tests verdes (incluye filtro senior)
-[11] SDD: verificar                                     ← MODERADO+
-[12] Narrativa final en lenguaje simple                  ← MODERADO+, opcional TRIVIAL
-[13] Guardar aprendizajes en Engram (mem_save) + reportar próximos pasos
+[0]    Verificar rama git (AGENTS.md prohíbe trabajar en main)
+[1]    Parsear tarea
+[2]    Inventario de skills            ← Fase 1
+[3]    Clasificar y leer Core          ← Fase 1
+[4]    Buscar contexto Engram
+[5]    Compilar y presentar Brief (incluye filtro senior)
+[6]    Confirmar con usuario
+[6.5]  Grill gate: interrogatorio + domain model       ← SUSTANCIAL siempre, MODERADO condicional
+[7]    TDD RED: escribir tests que describen el comportamiento deseado
+[8]    SDD: explorar + proponer + spec + design + tasks   ← MODERADO+
+[9]    Aplicar (GREEN para MODERADO+, fix directo para TRIVIAL)   ← Fases 2, 3, 4
+[10]   REFACTOR: simplificar manteniendo tests verdes (incluye filtro senior)
+[11]   SDD: verificar                                     ← MODERADO+
+[12]   Narrativa final en lenguaje simple                  ← MODERADO+, opcional TRIVIAL
+[13]   Guardar aprendizajes en Engram (mem_save) + reportar próximos pasos
 ```
 
 **El pipeline termina en el Paso 13.** No ejecuta enterprise-review ni ship automáticamente. Tras `mem_save`, el agente **reporta al director** que `enterprise-review` y `ship` están disponibles como comandos separados para ejecutar sobre el commit resultante (ver "Cierre del pipeline" al final de este documento). El director decide si los invoca.
@@ -65,9 +67,9 @@ En el Paso 1, clasificar la tarea en uno de tres niveles:
 
 | Nivel | Criterio | Pipeline |
 |-------|----------|----------|
-| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + 9 (fix directo) + 13 (mem_save si hay aprendizaje). Desglose (Paso 12) opcional — si el diff se entiende solo, saltar. Sin TDD ni SDD. |
-| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 8 (SDD) + 9 (GREEN) + 10 (REFACTOR) + 11 (verify) + 12 (desglose) + 13 (mem_save). |
-| **SUSTANCIAL** | 4+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-13 con TDD + SDD. Desglose (Paso 12) obligatorio. |
+| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + 9 (fix directo) + 13 (mem_save si hay aprendizaje). Desglose (Paso 12) opcional — si el diff se entiende solo, saltar. Sin TDD ni SDD ni grill gate. |
+| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 8 (SDD) + 9 (GREEN) + 10 (REFACTOR) + 11 (verify) + 12 (desglose) + 13 (mem_save). Grill gate (6.5) si Brief marca `grill: needed`. |
+| **SUSTANCIAL** | 4+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-13 con grill gate (6.5) + TDD + SDD. Desglose (Paso 12) obligatorio. |
 
 **Árbol de decisión** (resuelve el solapamiento en exactamente 3 archivos — evalúa en orden, primer match gana):
 1. ¿1 archivo Y es typo/traducción/ajuste CSS? → **TRIVIAL**.
@@ -92,7 +94,7 @@ La carga de skills (Pasos 0-5: rama git + parsear + inventario + Core + Engram +
 Cada paso DEBE imprimir output visible. No es opcional. Formato:
 
 ```
-━━━ Paso N/14: [Nombre del paso] ━━━
+━━━ Paso N/15: [Nombre del paso] ━━━
 ```
 
 Dentro de cada paso, cada accion individual se reporta con prefijo:
@@ -113,6 +115,7 @@ Dentro de cada paso, cada accion individual se reporta con prefijo:
 | `[CTX7]` | Consulta de doc oficial via Context7 (libreria/framework) |
 | `[WEB]` | Busqueda web (issue trackers, grep.app, blog posts, errores concretos) |
 | `[LSP]` | Operacion de Language Server Protocol (diagnostics, goto, references, rename) |
+| `[GRILL]` | Operacion del grill gate (Paso 6.5) — pregunta, decision, CONTEXT.md update, ADR |
 | `[OUTPUT]` | Narrativa final en lenguaje simple para el director |
 
 ### Verbosidad de SKIPs (opt-in)
@@ -238,7 +241,7 @@ Case-insensitive, match parcial permitido (ej: "solidity" matchea "solidity-roni
 | `apps/worker/**` | ws-protocol, resilience-patterns |
 | `packages/shared/**` | clean-architecture |
 
-**C. Transversales** — siempre incluir: `clean-code`, `ponytail` (minimalismo obligatorio en toda tarea de código).
+**C. Transversales** — siempre incluir: `clean-code`, `ponytail` (minimalismo obligatorio en toda tarea de código). Adicionalmente, cargar `grill-with-docs` como transversal de domain-modeling: si existe `CONTEXT.md`, consultarlo para vocabulario; al resolver un termino de dominio durante la implementacion, actualizarlo inline (no batchear); ofrecer ADRs solo cuando los 3 criterios se cumplen (hard-to-reverse + surprising + real trade-off). Esta disciplina aplica en TODO nivel, incluso TRIVIAL si tocas terminos de dominio. El loop de grilling (interrogatorio interactivo) NO es transversal — es el gate condicional del Paso 6.5.
 
 **D. Prioridad** — van primero las skills que cubren una libreria/framework/herramienta con version pinned en `package.json` (Next.js 16, Tailwind v4, Wagmi v2, Zod 4, etc.). Son las mas criticas porque su conocimiento es posterior al cutoff del modelo: el modelo no las domina por default y el drift de version es alto.
 
@@ -313,6 +316,86 @@ Flujo segun nivel:
 - **TRIVIAL**: saltar al Paso 9 (fix directo) → Paso 12 (desglose, opcional si el diff se entiende solo) → Paso 13 (`mem_save` si hay aprendizaje). Sin TDD ni SDD ni REFACTOR.
 - **MODERADO**: Paso 7 (TDD RED) → Paso 8 (SDD) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`).
 - **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`).
+
+> **Grill gate en --auto**: el Paso 6.5 (interrogatorio interactivo) se salta en `--auto`. La capa transversal de domain-modeling (Paso 2C) sigue activa durante toda la implementacion — consultar CONTEXT.md, actualizar terminos inline, ofrecer ADRs.
+
+## Paso 6.5: Grill Gate — Interrogatorio de alineacion + Domain Model
+
+**Saltar para TRIVIAL. Ejecutar para SUSTANCIAL siempre. Ejecutar para MODERADO si el Brief marca `grill: needed`.**
+
+> **Source**: Matt Pocock's `grill-with-docs` skill (mattpocock/skills, 165k stars).
+> Referencia completa: `.opencode/skills/grill-with-docs/SKILL.md`.
+
+### Cuando se activa
+
+| Nivel | ¿Grill? | Razon |
+|-------|---------|-------|
+| TRIVIAL | No | Fix puntual, no hay decisiones de diseño |
+| MODERADO | Si el Brief marca `grill: needed` | Specs parcialmente claras, terminos fuzzy, edge cases sin resolver |
+| SUSTANCIAL | Siempre | Feature complejo requiere alineacion antes de TDD |
+
+El Brief (Paso 5) marca `grill: needed` cuando detecta:
+- Terminos de dominio no definidos en CONTEXT.md (o CONTEXT.md no existe)
+- Decisiones de arquitectura sin resolver
+- Edge cases no claros
+- Ambiguedad en el scope o relaciones entre modulos
+
+### El loop de grilling
+
+Reglas del interrogatorio:
+
+1. **Una pregunta a la vez** — NUNCA multiple. Preguntar, esperar respuesta, continuar.
+2. **Walk the decision tree** — resolver dependencias una por una. Algunas decisiones bloquean otras — resolver las que desbloquean mas primero.
+3. **Recommended answer per question** — para cada pregunta, dar tu recomendacion basada en el codebase. El usuario acepta, rechaza o ajusta.
+4. **Facts vs Decisions** — hechos se buscan en el codebase (no se preguntan). Decisiones pertenecen al usuario — poner cada una y esperar.
+5. **No implementar** — el grill es para alinear, no para construir. No tocar codigo hasta shared understanding confirmado.
+
+```
+━━━ Paso 6.5/15: Grill Gate ━━━
+
+[GRILL] Nivel: SUSTANCIAL → grill obligatorio
+[GRILL] CONTEXT.md: no existe → se creara al primer termino resuelto
+[GRILL] Pregunta 1/N: ¿Como se maneja el empate en un duelo de CoinFlip?
+[GRILL] Recomendado: reenviar el duelo con nuevo seed VRF (no reembolsar)
+[GRILL] → Usuario: "reenviar, pero max 3 reintentos"
+[GRILL] CONTEXT.md += "Re-duel: duelo recreado con nuevo seed tras empate"
+[GRILL] Pregunta 2/N: ...
+```
+
+### Domain modeling inline
+
+Durante el grill, construir y sharpenar el domain model:
+
+- **Challenge against glossary**: si un termino conflictua con CONTEXT.md, señalarlo. "Tu glossary define 'cancelacion' como X, pero parece significar Y — cual es?"
+- **Sharpen fuzzy language**: proponer termino canonico cuando el usuario usa terminos vagos. "Dices 'cuenta' — te refieres a Player o a Wallet? Son cosas distintas."
+- **Discuss concrete scenarios**: stress-test con edge cases que fuercen precision sobre los limites entre conceptos.
+- **Cross-reference with code**: si el usuario dice X pero el codigo dice Y, surfacear la contradiccion.
+- **Update CONTEXT.md inline**: cuando un termino se resuelve, actualizarlo AHORA (no batchear). Formato: ver `.opencode/skills/grill-with-docs/references/context-format.md`.
+- **Offer ADRs sparingly**: solo cuando hard-to-reverse + surprising + real trade-off (los 3 deben cumplirse). Formato: ver `.opencode/skills/grill-with-docs/references/adr-format.md`.
+
+### Output del grill
+
+Al terminar, el agente tiene:
+- **Decisiones resueltas** — cada branch del decision tree decidido
+- **CONTEXT.md actualizado** — terminos sharpened, ubiquitous language
+- **ADRs creados** — si aplicaron (solo con los 3 criterios)
+- **Edge cases identificados** — escenarios stress-testeados
+
+Estos son inputs directos para el Paso 8 (SDD):
+- Decisiones resueltas → alimentan `sdd-explore` y `sdd-propose` (el "que" y "por que" ya alineados)
+- CONTEXT.md actualizado → alimenta el spec (lenguaje de dominio sharpened)
+- ADRs → alimentan `sdd-design` (decisiones arquitecturales ya documentadas)
+- Edge cases → alimentan `sdd-tasks` (cobertura de escenarios)
+
+Imprimir resumen del grill antes de continuar:
+```
+[GRILL] Shared understanding alcanzado:
+  - Decisiones resueltas: N
+  - CONTEXT.md: M terminos actualizados/creados
+  - ADRs: K creados (o "0 — ninguno cumplio los 3 criterios")
+  - Edge cases identificados: J
+[GRILL] Outputs listos para SDD (Paso 8)
+```
 
 ## Paso 7: TDD RED — Escribir tests que describen el comportamiento deseado
 
@@ -427,6 +510,14 @@ los tests (no el codigo de produccion) antes de continuar.
 **Saltar este paso si la complejidad es TRIVIAL.**
 
 Ejecutar SDD en orden, **delegando cada fase a un sub-agente** via `task()`. El diseño SDD de gentle-ai (https://github.com/Gentleman-Programming/gentle-ai) dicta: el ORCHESTRATOR delega, el EXECUTOR ejecuta. Respeta el ORCHESTRATOR GATE de los skills SDD — no lo overridees.
+
+> **Input del grill gate (Paso 6.5)**: Si el grill se ejecuto, sus outputs alimentan las fases SDD:
+> - Decisiones resueltas → `sdd-explore` y `sdd-propose` (el "que" y "por que" ya alineados)
+> - CONTEXT.md actualizado → spec (lenguaje de dominio sharpened)
+> - ADRs creados → `sdd-design` (decisiones arquitecturales ya documentadas)
+> - Edge cases identificados → `sdd-tasks` (cobertura de escenarios)
+>
+> Pasar al sub-agente: referencias a los artifacts del grill (topic keys de ADRs, path de CONTEXT.md), NO el contenido inline. El sub-agente los lee directamente.
 
 Para CADA fase en orden (explore → propose → spec → design → tasks):
 
@@ -695,7 +786,7 @@ Si la siguiente invocacion del pipeline toca ESE topico, el Paso 4 (busqueda Eng
 **El pipeline de `enforce-skills` termina en el Paso 13.** No ejecuta enterprise-review ni ship automáticamente. Tras guardar aprendizajes en Engram y presentar el desglose al director, el agente **reporta** los próximos pasos disponibles:
 
 ```
-━━━ Cierre del pipeline (14/14 pasos completados) ━━━
+━━━ Cierre del pipeline (15/15 pasos completados) ━━━
 
 [OUTPUT] Pipeline enforce-skills completado.
 
@@ -751,6 +842,8 @@ Principio: **fail-forward cuando sea seguro** (Engram, LSP, sub-agente SDD), **f
 16. **Narrativa final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija de 5 secciones: Contexto / Como se abordo / Que soluciona / Como se verifico / Fuentes consultadas. La narrativa cuenta la historia completa con ejemplos concretos aplicados a CryptoDuels (antes vs. ahora). Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
 17. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
 18. **El pipeline termina en el Paso 13** — `enforce-skills` no ejecuta enterprise-review ni ship automáticamente. Tras `mem_save` (Paso 13), el agente reporta al director que `enterprise-review` y `ship` están disponibles como comandos separados. El director decide si los invoca. Para omitir `mem_save` y quedarse solo con el desglose, interrumpir manualmente tras el Paso 12.
+19. **Grill gate antes de TDD** — SUSTANCIAL siempre, MODERADO si Brief marca `grill: needed`, TRIVIAL nunca. Una pregunta a la vez, recommended answer por pregunta, facts del codebase / decisiones del usuario. No implementar hasta shared understanding. Output alimenta Paso 8 (SDD). En `--auto`, el gate interactivo se salta; la capa transversal de domain-modeling sigue activa.
+20. **Domain-modeling transversal** — cargar `grill-with-docs` en Paso 2C como transversal. Si existe CONTEXT.md, consultarlo para vocabulario. Al resolver un termino de dominio durante la implementacion, actualizarlo inline (no batchear). ADRs solo cuando hard-to-reverse + surprising + real trade-off (los 3). Aplica en TODO nivel, incluso TRIVIAL si tocas terminos de dominio.
 
 ---
 

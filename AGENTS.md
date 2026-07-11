@@ -21,6 +21,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | iniciar tarea compleja | `enforce-skills` | cuando inicies una tarea multi-archivo o necesites cargar skills antes de imp... |
 | review PR enterprise | `enterprise-review` | cuando hagas review de PR enterprise o necesites validacion production-ready |
 | Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests | `github-pr` |  |
+| specs no claras | `grill-with-docs` | cuando las specs no esten claras, antes de empezar un feature nuevo, o necesi... |
 | investigar tema nuevo | `learn` | cuando investigues un tema nuevo y necesites crear una skill |
 | Use when relevant: Actualizar Next.js siguiendo guias oficiales de migracion y codemods — adaptado al monorepo CryptoDuels | `next-upgrade` |  |
 | Use when relevant: Overrides default LLM truncation behavior | `full-output-enforcement` |  |

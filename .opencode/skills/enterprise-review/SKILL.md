@@ -292,12 +292,18 @@ Si un finding de `code-review` cuestiona si un uso de API es idiomático, valida
 
 Complementa Context7 (doc oficial) con código real en producción. Marcar finding con `[grep_app]` en dashboard cuando la decisión viene reforzada por evidencia de uso real.
 
-### Paso 1.2: Enforce-skills inline + SDD cross-ref
+### Paso 1.2: Enforce-skills inline + SDD cross-ref + Domain model check
 
 1. Parsear archivos del diff.
 2. Match contra índice `AGENTS.md`/CLAUDE.md.
 3. Leer skills Core. Conflict precedent en `.claude/conflict-precedents.md` si 2+ skills concurren.
-4. SDD check: `mem_search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
+4. **Transversales obligatorias**: cargar `clean-code` y `ponytail` como skills transversales SIEMPRE (igual que enforce-skills Paso 2C). El senior gate (Paso 3.3) ya captura el espíritu, pero cargar las skills da acceso a las reglas concretas: anti-patrones de clean-code, criterios de sobre-ingenieria de ponytail. No delegar el review sin haberlas leído.
+5. SDD check: `mem_search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
+6. **Domain model check**: si existe `CONTEXT.md` en el repo (o `CONTEXT-MAP.md` para multi-context), verificar consistencia del diff contra el glossary:
+   - ¿El código usa terminos inconsistentes con CONTEXT.md? → finding MEDIUM (naming drift).
+   - ¿El diff introduce terminos de dominio nuevos no documentados en CONTEXT.md? → finding MEDIUM (glossary gap). Sugerir añadirlos.
+   - ¿El diff implementa una decision arquitectural que cumple los 3 criterios ADR (hard-to-reverse + surprising + real trade-off) pero no tiene ADR? → finding MEDIUM. Sugerir crearlo en `docs/adr/`.
+   - Si no existe CONTEXT.md → skip (no es bloqueante; la disciplina de crearlo vive en enforce-skills Paso 2C/6.5, no en el review).
 
 ### Paso 1.3: Clasificar hallazgos + filtro senior ligero
 
