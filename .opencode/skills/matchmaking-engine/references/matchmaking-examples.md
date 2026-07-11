@@ -2,7 +2,7 @@
 
 > Codigo extendido y patrones avanzados. Cargar SOLO cuando estes implementando matchmaking concreto. Para overview y reglas, ver `../SKILL.md`.
 
-> Verificado: 2026-05-01. ioredis 5.4.0, Redis 8.6.
+> Verificado: 2026-07-11. ioredis v5.11.1, Redis 8.6.
 
 ---
 
@@ -365,7 +365,7 @@ redis-cli OBJECT ENCODING matchmaking:coinflip:1000000
 
 ---
 
-## 11. Bot Fallback — Implementación completa de `handleBotOffer`
+## 10. Bot Fallback — Implementación completa de `handleBotOffer`
 
 > Solo cargar al implementar el flujo de consentimiento de bot. Fuente de verdad: `SKILL.md` §16 + `docs/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8.
 
@@ -437,7 +437,7 @@ const BOT_ADDRESS = process.env.BOT_OPERATOR_ADDRESS as string;
 
 ---
 
-## 12. Sources & Further Reading
+## 11. Sources & Further Reading
 
 - [Redis sorted sets docs](https://redis.io/docs/latest/develop/data-types/sorted-sets/) — official reference
 - [ZRANGE command (replaces ZRANGEBYSCORE since 6.2)](https://redis.io/docs/latest/commands/zrange/)

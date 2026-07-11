@@ -7,7 +7,7 @@ rules:
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "type"
-    description: Every WS message MUST use the standard envelope: { type, v, ts, cid?, data }
+    description: "Every WS message MUST use the standard envelope: { type, v, ts, cid?, data }"
     severity: error
 
   - id: message-protocol-design/bigint-to-string
@@ -93,3 +93,17 @@ rules:
     expect: "type"
     description: Request/response messages (auth, join_queue, leave_queue, ping) MUST include cid; server push events MUST NOT
     severity: warn
+
+  - id: message-protocol-design/max-buffered-chunks
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "maxBufferedChunks"
+    description: "ws 8.21.0+ — WebSocketServer MUST set maxBufferedChunks to prevent fragmented frame DoS attacks (default 1M is too high)"
+    severity: error
+
+  - id: message-protocol-design/max-fragments
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "maxFragments"
+    description: "ws 8.21.0+ — WebSocketServer MUST set maxFragments to prevent fragmented frame DoS attacks (default 131K is too high)"
+    severity: error

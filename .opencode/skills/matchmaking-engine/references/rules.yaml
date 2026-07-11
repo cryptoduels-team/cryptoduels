@@ -6,8 +6,8 @@ rules:
   - id: matchmaking-engine/atomic-pair-lua
     type: pattern
     target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "ZPOPMIN"
-    description: Pair extraction MUST use ZPOPMIN or Lua atomic script — never ZRANGE + ZREM as two separate calls
+    expect: "ZPOPMIN|ZMPOP"
+    description: Pair extraction MUST use ZPOPMIN or ZMPOP (atomic) — never ZRANGE + ZREM as two separate calls
     severity: error
 
   - id: matchmaking-engine/player-lock-setnx
