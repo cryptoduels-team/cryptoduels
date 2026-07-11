@@ -21,7 +21,7 @@ metadata:
   priority: 80
 ---
 
-> Verificado: 2026-07-11. `ws` latest: **8.21.0** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). Nuevo en 8.21: `maxBufferedChunks` (default 5) y `maxFragments` (default 4) — limitan fragmentos acumulados antes de ensamblar, previenen DoS por memory exhaustion. Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fixes**: (1) `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`; (2) crash del server vía requests con headers > `server.maxHeadersCount` — aplica validación en upgrade handler. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio.
+> Verificado: 2026-07-11. `ws` latest: **8.21.0** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). Nuevo en 8.21: `maxBufferedChunks` (default 5) y `maxFragments` (default 4) — limitan fragmentos acumulados antes de ensamblar, previenen DoS por memory exhaustion. Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fixes**: (1) `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`; (2) crash del server vía requests con headers > `server.maxHeadersCount` — aplica validación en upgrade handler. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio. Refresh jul 2026: §Rate Limiting multi-instance Redis, §Graceful Shutdown Railway drainingSeconds, §Upgrade Handler x-forwarded-for.
 >
 > **Hallazgos 2026-05 sin cambios en API:**
 > - **CSWSH activo en 2026** — CVE-2026-34403 (nginx-ui critical) y CVE-2026-22689 (Mailpit) confirman que `CheckOrigin` faltante o que retorna `true` sigue siendo vector #1. El upgrade handler de CryptoDuels ya valida origin contra allow-list — ver § Upgrade Handler.
@@ -254,6 +254,7 @@ Key rules:
 - Max connections per IP: 3 (enforced in upgrade handler)
 - Max connections per address: 1 (enforced in session map)
 - `WeakMap` for buckets — auto-cleanup when socket is GC'd
+- **Multi-instance**: `WeakMap` is per-process. If worker runs multiple Railway replicas, rate limits MUST be backed by Redis (sliding window or token bucket via Lua script) to enforce limits across replicas. See `redis-patterns` §Rate Limiting.
 
 ---
 
@@ -285,7 +286,7 @@ Shutdown sequence (in order):
 4. `await nonceQueue.drain()` — wait for pending operator txs
 5. `unwatch()` — unsubscribe from on-chain events
 6. `wss.close()`
-7. `process.exit(0)`
+7. Wait for Railway `drainingSeconds` (default 30s) — active connections get a chance to finish in-flight operations before `process.exit(0)`. Railway sends SIGTERM, waits `drainingSeconds`, then SIGKILL.
 
 Register on both `SIGTERM` and `SIGINT`.
 
@@ -311,6 +312,18 @@ Steps:
 2. IP connection limit — max 3 per IP, respond 429
 3. Track IP count, decrement on close
 4. `wss.handleUpgrade` → `wss.emit("connection")`
+
+**Real client IP behind proxy**: Railway/Cloudflare/Nginx terminate TLS and forward to the worker. Use `x-forwarded-for` header (first IP in the chain) instead of `req.socket.remoteAddress` (which is the proxy IP, not the client):
+
+```typescript
+function getClientIP(req: IncomingMessage): string {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string') return xff.split(',')[0].trim();
+  return req.socket.remoteAddress ?? 'unknown';
+}
+```
+
+**Security**: only trust `x-forwarded-for` if the request came through your trusted proxy. If the worker is directly exposed (no proxy), ignore `x-forwarded-for` — it can be spoofed.
 
 ---
 

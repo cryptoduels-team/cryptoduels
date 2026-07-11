@@ -46,7 +46,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.11.1, Redis 8 GA. Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **ES2022 (TC39 Stage 4, finalized)**: `using` / `await using` + `Symbol.asyncDispose` / `Symbol.dispose` finalizados — permite release de mutex determinista sin `try/finally` manual. `async-mutex` 0.5.0 (versión worker) no implementa `Symbol.asyncDispose` nativo → usar wrapper (§16). Nuevos patrones §17: nonce queue serializada, in-flight dedupe WS, debounce balance refresh, VRF callback status double-check.
+> Verificado: 2026-07-11. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.11.1 (`blockingTimeout` opt-in desde v5.9.0 para BLPOP/XREAD BLOCK), Redis 8 GA. **p-limit v7.3.0**: breaking change (Node.js 20+, `activeCount` timing changed), new APIs `rejectOnClear`, `limitFunction`, `.map()`, `limit.concurrency` (§7). Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **ES2022 (TC39 Stage 4, finalized)**: `using` / `await using` + `Symbol.asyncDispose` / `Symbol.dispose` finalizados — permite release de mutex determinista sin `try/finally` manual. `async-mutex` 0.5.0 (frozen 2+ years, no native `Symbol.asyncDispose`) → wrapper permanente (§16). Nuevos patrones §17: nonce queue serializada, in-flight dedupe WS, debounce balance refresh, VRF callback status double-check. Refresh jul 2026: §7 p-limit v7.3.0 APIs.
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -200,6 +200,22 @@ const results = await Promise.all(
 | WebSocket event fan-out | 50 | In-process, not RPC-bound |
 
 **Library alternatives (2026)**: `p-limit` (default), `p-map` con `stopOnError:false` para batch reads, `p-queue` para pause/resume. Tabla completa → `references/concurrency-examples.md` → `bounded-parallelism-libs.md`. Full `bounded-sender.ts` in same file.
+
+**p-limit v7.3.0 (2026)** — breaking change: requires Node.js 20+, `activeCount` now increments when tasks actually start (not when queued). New APIs:
+
+| API | Version | CryptoDuels use case |
+|---|---|---|
+| `rejectOnClear: true` | v7.3.0 | Graceful shutdown — pending operator tx submissions abort with `AbortError` instead of hanging |
+| `limitFunction(fn, { concurrency })` | v6.2.0 | Per-function concurrency control — operator tx submission from any handler |
+| `.map(iterable, mapperFn)` | v7.1.0 | Batch processing — cleaner than `Promise.all` + `txLimit` wrapper |
+| `limit.concurrency` getter/setter | v6.1.0 | Dynamic adjustment under load |
+
+**Graceful shutdown pattern**:
+```typescript
+const txLimit = pLimit({ concurrency: 8, rejectOnClear: true });
+// On SIGTERM:
+txLimit.clearQueue(); // pending tasks reject with AbortError → fast shutdown
+```
 
 ## 8. Atomic Redis Operations (Lua Scripts)
 

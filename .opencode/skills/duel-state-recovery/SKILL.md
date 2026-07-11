@@ -42,7 +42,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-07-11. viem 2.55.0 — OP Stack transaction receipts ahora incluyen `depositNonce` y `depositReceiptVersion` (relevante para parsear receipts L2 en event replay). ioredis v5.11.1 — habilitar `enableAutoPipelining: true`. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s.
+> Verificado: 2026-07-11. viem 2.55.0 — `strict: true` en getLogs previene data corruption silenciosa (logs non-conforming con `args` undefined). `blockHash` param para reorg detection. ioredis v5.11.1 — `enableAutoPipelining: true`, `blockingTimeout: 30000` para XAUTOCLAIM. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Refresh jul 2026: §2 reorg verification step, §3 AOF persistence, §4 strict mode, §10 retry with backoff, §12 new pitfalls.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -75,7 +75,7 @@ The CryptoDuels worker runs on Railway and restarts on every deploy, OOM kill, o
 
 > **Lazy-load**: `references/startup-sequence-diagram.md` contiene el diagrama ASCII completo con cada paso. Cargar SOLO al implementar bootstrap nuevo o debugear orden de arranque.
 
-Orden estricto: (1) validate env → (2) connect Redis → (3) connect Ronin RPC → (4) load checkpoint → (5) replay events 200-block chunks → (6) reconstruct duel map → (7) recover pending VRF → (8) sync operator nonce → (9) reconcile queues → (10) start WS server → (11) set state `ready`.
+Orden estricto: (1) validate env → (2) connect Redis → (3) connect Ronin RPC → (4) load checkpoint → (5) replay events 200-block chunks → (6) reconstruct duel map → (7) recover pending VRF → (8) sync operator nonce → (9) reconcile queues → (10) verify no reorg (block hash check) → (11) start WS server → (12) set state `ready`.
 
 **Reglas críticas**: Nunca aceptar WS antes del paso 10. Nunca saltar sync de nonce (paso 8) — nonce stale rompe todas las operator tx. Decisión incremental vs full rebuild en paso 4 (ver §8 para threshold time-based).
 
@@ -102,6 +102,8 @@ async function saveCheckpoint(redis: Redis, blockNumber: bigint): Promise<void> 
 **Per-event-type vs single checkpoint**: Use a single global checkpoint keyed to the highest block processed across all event types. Separate checkpoints per event add complexity without benefit — all events come from the same contract on the same chain.
 
 **DEPLOY_BLOCK** is the block where the Vault contract was deployed. Store it as a constant or env var — prevents scanning from genesis.
+
+**AOF persistence**: The checkpoint key MUST be persisted with Redis AOF enabled (`appendonly yes`, `appendfsync everysec`). Without AOF, RDB-only snapshots risk losing the last checkpoint between snapshots (up to 15 min). During recovery, this means replaying from an older checkpoint — not data loss, but unnecessary RPC calls.
 
 ---
 
@@ -131,8 +133,8 @@ async function replayChunked(
   for (let start = fromBlock; start <= toBlock; start += chunkSize) {
     const end = start + chunkSize - 1n < toBlock ? start + chunkSize - 1n : toBlock;
     const [created, resolved] = await Promise.all([
-      client.getLogs({ address: vaultAddress, event: DuelCreatedEvent,  fromBlock: start, toBlock: end }),
-      client.getLogs({ address: vaultAddress, event: DuelResolvedEvent, fromBlock: start, toBlock: end }),
+      client.getLogs({ address: vaultAddress, event: DuelCreatedEvent,  fromBlock: start, toBlock: end, strict: true }),
+      client.getLogs({ address: vaultAddress, event: DuelResolvedEvent, fromBlock: start, toBlock: end, strict: true }),
     ]);
     events.push(...created.map(log => ({ type: 'created'  as const, log })));
     events.push(...resolved.map(log => ({ type: 'resolved' as const, log })));
@@ -375,12 +377,35 @@ Railway `healthcheckPath` should point to `/health/live`. Full Railway config: `
 
 | Failure | Action | Rationale |
 |---|---|---|
-| RPC unreachable during replay | `process.exit(1)` | Railway restarts; do not accept connections with incomplete state |
+| RPC unreachable during replay | Retry 3× with exponential backoff; then `process.exit(1)` | Transient failures (timeout, rate limit) are recoverable; only fatal after retries exhausted |
 | Redis unreachable at checkpoint load | `process.exit(1)` | Cannot recover without checkpoint; fatal |
 | Recovery takes > 2 minutes | `process.exit(1)` via `setTimeout` | Hung replay; Railway retry is safer than unknown state |
-| Partial event chunk failure | Log + exit | Skip-and-continue risks silent data loss |
+| Partial event chunk failure | Log + retry chunk with smaller size; then exit | Adaptive chunking handles provider limit changes |
 
 ```typescript
+// Retry wrapper for transient RPC failures
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  maxRetries = 3,
+  baseDelay = 1000,
+): Promise<T> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (err: unknown) {
+      if (attempt === maxRetries) throw err;
+      const msg = String(err);
+      const retryable = msg.includes('timeout') || msg.includes('rate limit')
+        || msg.includes('NETWORK_ERROR') || msg.includes('SERVER_ERROR');
+      if (!retryable) throw err;
+      const delay = baseDelay * Math.pow(2, attempt);
+      console.warn({ action: 'recovery_retry', attempt: attempt + 1, maxRetries, delayMs: delay });
+      await new Promise(r => setTimeout(r, delay));
+    }
+  }
+  throw new Error('unreachable');
+}
+
 // Hard 2-minute timeout — exit and let Railway restart
 const timer = setTimeout(() => {
   console.error({ action: 'recovery_timeout' });
@@ -448,6 +473,8 @@ try {
 | Replay sin dedupe inbox | Mismo `txHash:logIndex` procesado N veces tras crash mid-chunk | Persistir `Set<string>` de processed log keys en Redis (TTL 24h) |
 | Confiar en delivery exactly-once | Imposible (Two Generals); duplicados garantizados | Diseñar **consumers idempotentes** keyed en `txHash:logIndex` — exactly-once **effects**, no delivery |
 | Stream consumer crash sin XAUTOCLAIM | Mensajes en PEL nunca se reclaiman | Otro worker corre `XAUTOCLAIM stream group consumer min-idle-time 0` |
+| ioredis en maintenance mode | README dice "maintenance on best-effort basis"; recomienda node-redis para proyectos nuevos | Riesgo a largo plazo: sin nuevas features, posibles bugs sin patch | Trackear ioredis GitHub issues por signal de deprecación |
+| XAUTOCLAIM BLOCK sin `blockingTimeout` | Conexión zombie TCP cuelga `XAUTOCLAIM BLOCK` indefinidamente | Configurar `blockingTimeout: 30000` en el cliente ioredis |
 
 ---
 
@@ -498,3 +525,6 @@ Ver §4a para split de backfill y §8b para RPCs.
 | Ronin node providers (post-Skynet) | https://docs.roninchain.com/developers/tools/node-providers |
 | Chainstack Ronin docs | https://docs.chainstack.com/docs/ronin-tooling |
 | ioredis auto pipelining | https://github.com/redis/ioredis#auto-pipelining |
+| viem getLogs strict mode | https://viem.sh/docs/actions/public/getLogs#strict |
+| ioredis blockingTimeout | https://github.com/redis/ioredis#blocking-command-timeout |
+| BoltRPC production getLogs pipeline | https://boltrpc.io/blog/eth-getlogs-production-pipeline |

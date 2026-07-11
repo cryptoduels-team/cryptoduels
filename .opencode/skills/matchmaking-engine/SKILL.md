@@ -42,7 +42,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. ioredis v5.11.1 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.6 GA. Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atomico de multiples sorted sets en una sola llamada (util para multi-tier matchmaking tick). `BZMPOP` (blocking variant) desde Redis 7.0. Añadidos en refresh mayo 2026: §16 Bot Fallback con Consentimiento, §17 Latency Budget, §18 ioredis Client Resilience.
+> Verificado: 2026-07-11. ioredis v5.11.1. Redis 8.6 GA. `ZPOPMIN` nativo con count desde Redis 6.2 — preferido sobre Lua en deployments modernos. `ZMPOP` multi-key desde Redis 7.0. `BZMPOP` (blocking) desde Redis 7.0 — alternativa a setInterval (§10). `HEXPIRE` per-field TTL desde Redis 8 / ioredis v5.10 (§18). `ZRANGEBYSCORE` deprecado → `ZRANGE key min max BYSCORE`. `scaleReads` auto-routing desde ioredis v5.9. Refresh jul 2026: §3 native ZPOPMIN, §10 BZMPOP, §13 new pitfalls, §18 v5.11.1 + HEXPIRE.
 
 # Matchmaking Engine — CryptoDuels Worker
 
@@ -106,7 +106,15 @@ async function atomicPair(
 }
 ```
 
-**Why Lua?** `ZPOPMIN key 2` is a single command in Redis 6.2+ (confirmed in Redis 8.x) and is atomic. The Lua script above is equivalent and works on all versions. Either way, never `ZRANGE` + `ZREM` as two separate calls.
+**Why Lua?** `ZPOPMIN key 2` is a single atomic command in Redis 6.2+ (confirmed in Redis 8.x). The Lua wrapper above is equivalent and works on all versions — use the native form on Redis 6.2+ deployments:
+
+```typescript
+// Redis 6.2+: native ZPOPMIN with count — no Lua needed
+const pair = await redis.zpopmin(queueKey, 2);
+// Returns [addr1, score1, addr2, score2] or []
+```
+
+In Redis 7.0+, `ZMPOP` pops from multiple sorted sets in one call — useful for multi-tier scan. Either way, never `ZRANGE` + `ZREM` as two separate calls.
 
 **ioredis best practice 2026**: registra el script via `defineCommand` para que ioredis cachee el SHA1 y use `EVALSHA` automaticamente (con fallback a `EVAL` en `NOSCRIPT`). Mas eficiente que `redis.eval()` raw en cada llamada.
 
@@ -343,6 +351,26 @@ setInterval(() => {
 
 Keep the tick interval configurable. 500ms gives sub-second matching for popular tiers without hammering Redis.
 
+### Alternative: BZMPOP eliminates polling (Redis 7.0+)
+
+`BZMPOP` (blocking ZMPOP) blocks until a pair is available or timeout — no idle polling:
+
+```typescript
+async function blockingMatchTick(keys: string[]): Promise<void> {
+  const result = await redis.bzmpop(0.5, keys.length, ...keys, 'MIN', 'COUNT', 2);
+  if (!result) return; // timeout, no pair
+  const [matchedKey, members] = result;
+  if (members.length < 2) {
+    const [addr, score] = members[0];
+    await redis.zadd(matchedKey, Number(score), addr); // re-enqueue single
+    return;
+  }
+  await processPair(redis, matchedKey, members[0][0], members[1][0]);
+}
+```
+
+**Trade-off**: Pro — no idle polling, immediate response, 90% fewer Redis ops. Con — holds a connection during wait (need connection pool). **MVP**: keep `setInterval` for simplicity; add BZMPOP when <10ms latency is needed.
+
 ## 11. Monitoring & Observability
 
 ```typescript
@@ -405,6 +433,8 @@ Metrics to track per queue:
 | `redis.eval()` raw en cada llamada | Cada call envia el script completo (sin EVALSHA caching) | Usar `redis.defineCommand()` — ioredis cachea SHA1 y hace fallback `EVAL` en `NOSCRIPT` |
 | `ZRANGEBYSCORE` (legacy) en codigo nuevo | Comando deprecado desde Redis 6.2 | Usar `ZRANGE key min max BYSCORE` (forma canonica 2026) |
 | Olvidar `commandTimeout` en cliente ioredis | Una llamada lenta bloquea el matchmaking tick | Configurar `new Redis({ commandTimeout: 3000 })` y wrappear el tick en circuit breaker |
+| No `scaleReads` en Redis Replication/Cluster | Lecturas (`ZCARD`/`ZRANGE`) van a master — latencia mayor | Configurar `scaleReads: 'replicas'` en ioredis v5.9+ |
+| `BZMPOP` con timeout 0 en conexión compartida | Blocking indefinido congela worker si no hay jugadores | Si usas BZMPOP, usa timeout > 0 y conexión dedicada |
 
 ## 14. Queue Depth Communication to Frontend
 
@@ -471,18 +501,49 @@ SLOs del worker (confirmación on-chain Ronin ~3-5s no controlable):
 
 **Tick latency vs. fairness**: 500ms tick da p99 matching gap de ~500ms. Reducir a 200ms mejora latencia media; con 4 gameTypes × 4 tiers = 16 colas → 160 Redis ops/s a 200ms. Aceptable para Redis single-instance.
 
-## 18. ioredis Client — Opciones de Resiliencia Nuevas (2026)
+## 18. ioredis Client — Opciones de Resiliencia (2026)
 
-Base en `references/matchmaking-examples.md` §1. Opciones adicionales confirmadas en ioredis v5.4.0:
+Base en `references/matchmaking-examples.md` §1. Confirmado en ioredis **v5.11.1** (2026-06-04).
+
+### Resiliencia
 
 | Opción | Valor recomendado | Cuándo usar |
 |---|---|---|
 | `reconnectOnError` | `(err) => err.message.includes('READONLY') ? 2 : false` | Failover: réplica ascendida a master |
-| `blockingTimeout` | `30_000` | Solo con `BLPOP`/`XREAD BLOCK`. No necesario para tick `ZPOPMIN`+`setInterval` |
+| `commandTimeout` | `3_000` | Una llamada lenta bloquea el tick — falla rápido |
 | `socketTimeout` | `30_000` | Destruye socket si inactivo >30s (≠ `commandTimeout`) |
 | `maxRetriesPerRequest` | `3` | Falla comandos en cola tras 3 reconexiones fallidas |
+| `enableReadyCheck` | `true` | Verifica conexión al iniciar — previene comandos fallidos en startup race |
+| `scaleReads` | `'replicas'` | (v5.9+) Auto-routing de lecturas (`ZCARD`/`ZRANGE`) a réplicas en Cluster/Replication |
 
-**Sentinel** (HA production): `new Redis({ sentinels: [...], name: 'mymaster', failoverDetector: true })`. Compatible con `ZPOPMIN` y Lua scripts — ambos operan sobre el master en cualquier topología.
+### Sentinel (HA production)
+
+```typescript
+new Redis({
+  sentinels: [{ host: 'sentinel-1', port: 26379 }, { host: 'sentinel-2', port: 26379 }],
+  name: 'mymaster',
+  failoverDetector: true,
+  scaleReads: 'replicas',
+});
+```
+
+Compatible con `ZPOPMIN` y Lua scripts — ambos operan sobre el master en cualquier topología.
+
+### HEXPIRE — Per-field TTL (Redis 8 / ioredis v5.10+)
+
+`HEXPIRE` permite TTL granular por campo de un hash, en lugar del `EXPIRE` global sobre la key completa:
+
+```typescript
+// Before: global TTL on entire hash key
+pipe.hset(infoKey, { gameType, tierUsdc, joinedAt: now });
+pipe.expire(infoKey, 120); // all fields expire together
+
+// After: per-field TTL (when fields need different lifetimes)
+pipe.hset(infoKey, { gameType, tierUsdc, joinedAt: now });
+pipe.hexpire(infoKey, 120, 'FIELDS', 3, 'gameType', 'tierUsdc', 'joinedAt');
+```
+
+**MVP**: keep global `EXPIRE` for simplicity — queue-info fields share the same lifecycle. Use `HEXPIRE` only when fields need differential TTLs.
 
 ## 19. Cross-References
 

@@ -86,3 +86,24 @@ rules:
     expect: "skynet"
     description: MUST NOT use Skynet RPC — it is sunset. Use Chainstack, dRPC, Alchemy, or QuickNode with Ronin L2 support
     severity: error
+
+  - id: duel_state_recovery/getlogs-strict-mode
+    type: pattern
+    target: "apps/worker/src/recovery/**/*.ts"
+    expect: "strict"
+    description: "getLogs calls in recovery MUST use strict: true to prevent silent data corruption from non-conforming logs"
+    severity: error
+
+  - id: duel_state_recovery/retry-rpc-failures
+    type: pattern
+    target: "apps/worker/src/recovery/**/*.ts"
+    expect: "withRetry"
+    description: RPC calls during recovery MUST be wrapped in retry with exponential backoff before declaring fatal
+    severity: error
+
+  - id: duel_state_recovery/blocking-timeout
+    type: config
+    target: "apps/worker/src/recovery/**/*.ts"
+    expect: "blockingTimeout"
+    description: Redis client MUST have blockingTimeout set to prevent zombie XREAD/XAUTOCLAIM calls
+    severity: warn
