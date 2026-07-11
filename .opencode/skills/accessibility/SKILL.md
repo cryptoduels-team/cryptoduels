@@ -61,53 +61,19 @@ ningún regulador lo exige. Todo lo que se haga en WCAG 2.2 AA rollforward autom
 
 ### React 19: useId para ARIA linking
 
-Siempre usar `useId` para conectar atributos ARIA. Nunca hardcodear IDs.
-
-```tsx
-import { useId } from 'react'
-
-function TierSelector({ tier, error }: { tier: string; error?: string }) {
-  const id = useId()
-  return (
-    <div>
-      <label htmlFor={`${id}-tier`}>Tier de entrada</label>
-      <select
-        id={`${id}-tier`}
-        aria-describedby={error ? `${id}-error` : undefined}
-        aria-invalid={!!error}
-      >
-        <option value="1">1 USDC</option>
-        <option value="5">5 USDC</option>
-        <option value="25">25 USDC</option>
-      </select>
-      {error && <p id={`${id}-error`} role="alert">{error}</p>}
-    </div>
-  )
-}
-```
+Siempre usar `useId` para conectar atributos ARIA. Nunca hardcodear IDs. Ver [A11Y-PATTERNS.md#form-labels](references/A11Y-PATTERNS.md#form-labels) para ejemplo completo con Label + Input + error handling.
 
 ### Next.js 16: metadata, lang, viewport
 
 ```tsx
 // app/layout.tsx
-export const metadata = {
-  title: 'CryptoDuels — Duelos P2P en Ronin',
-  description: 'Plataforma de duelos 1v1 con USDC en blockchain Ronin',
-}
-
-export const viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  // NO maximumScale: 1 ni userScalable: false — rompe WCAG 1.4.4
-}
+export const metadata = { title: 'CryptoDuels — Duelos P2P en Ronin' }
+export const viewport = { width: 'device-width', initialScale: 1 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es">
-      <body>
-        {/* iOS Safari: SIEMPRE min-h-[100dvh], NUNCA h-screen */}
-        {children}
-      </body>
+      <body>{/* iOS Safari: SIEMPRE min-h-[100dvh], NUNCA h-screen */}{children}</body>
     </html>
   )
 }
@@ -137,29 +103,7 @@ Usar `outline-hidden` para ocultar el outline de forma accesible.
 Radix primitivos (Dialog, AlertDialog, DropdownMenu, Select, Tabs) gestionan automáticamente:
 - Focus trapping en modales, keyboard nav (Arrow/Escape), ARIA roles/states, focus return al cerrar.
 
-**Responsabilidad del desarrollador** (Radix NO cubre esto):
-- `aria-label` / `aria-labelledby` en Dialog/AlertDialog
-- HTML semántico dentro de los componentes Radix
-- Orden de lectura lógico en composiciones custom
-- Error messages y validation states
-
-```tsx
-// Patrón CryptoDuels — siempre título accesible en Dialog
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-
-function DepositDialog({ open, onOpenChange }: Props) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle>Depositar USDC</DialogTitle>
-        <DialogDescription>
-          Introduce la cantidad de USDC que quieres depositar en tu cuenta de duelos.
-        </DialogDescription>
-      </DialogContent>
-    </Dialog>
-  )
-}
-```
+**Responsabilidad del desarrollador** (Radix NO cubre esto): `aria-label` / `aria-labelledby` en Dialog, HTML semántico, orden de lectura lógico, error messages y validation states. Ver [A11Y-PATTERNS.md#modal-focus-trap](references/A11Y-PATTERNS.md#modal-focus-trap) para el patrón completo.
 
 #### Bug activo: focus-visible ring shadcn por defecto falla contraste
 
@@ -265,26 +209,7 @@ No depender solo del color: combinar color + icono + texto:
 **Keyboard accessible (2.1)**: todos los flujos CryptoDuels deben ser operables con teclado.
 Usar `<button>` nativo — NUNCA `<div onClick>` para elementos interactivos.
 
-**Focus management en game flows**:
-
-```tsx
-import { useRef, useEffect } from 'react'
-
-function DuelResult({ winner, onRematch }: Props) {
-  const resultRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    resultRef.current?.focus()
-  }, [winner])
-
-  return (
-    <div ref={resultRef} tabIndex={-1} role="status" aria-live="polite">
-      <h2>{winner ? 'Has ganado' : 'Has perdido'}</h2>
-      <button onClick={onRematch}>Revancha</button>
-    </div>
-  )
-}
-```
+**Focus management en game flows**: mover foco al resultado al renderizar. Ver [A11Y-PATTERNS.md#modal-focus-trap](references/A11Y-PATTERNS.md#modal-focus-trap).
 
 **Focus visible (2.4.7)** — ver fix de contraste en sección shadcn/ui arriba.
 
@@ -294,16 +219,7 @@ function DuelResult({ winner, onRematch }: Props) {
 :target { scroll-margin-top: 80px; }
 ```
 
-**Skip link (2.4.1)**:
-```tsx
-<a
-  href="#main-content"
-  className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-background focus:px-4 focus:py-2 focus:rounded-md focus:ring-2 focus:ring-primary"
->
-  Ir al contenido principal
-</a>
-<main id="main-content" tabIndex={-1}>
-```
+**Skip link (2.4.1)**: ver [A11Y-PATTERNS.md#skip-link-tailwind-v4](references/A11Y-PATTERNS.md#skip-link-tailwind-v4). Patrón: `sr-only` link que se vuelve visible en focus, apuntando a `#main-content`.
 
 **Target size (2.5.8)**: mínimo 24×24px (AA). CryptoDuels es mobile-first (PWA) → 44px estándar:
 ```tsx

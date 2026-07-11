@@ -97,7 +97,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when relevant: Upgrades existing websites and apps to premium quality | `redesign-existing-projects` |  |
 | Displaying player addresses in lobby or duel screens | `rns-integration` | cuando se muestra un address de jugador en la UI |
 | Integrating Ronin Waypoint keyless wallet | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
-| Use when asked to \"improve SEO\", \"optimize for search\", \"fix meta tags\", \"add structured data\", \"sitemap\", or \"search engine optimization\" | `seo` |  |
+| improve SEO | `seo` |  |
 | instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Rad... |
 | Showing toast notifications to users | `sileo-toast-notifications` | cuando se muestran notificaciones toast al usuario |
 | Use when relevant: Teaches the AI to design like a high-end agency | `high-end-visual-design` |  |
