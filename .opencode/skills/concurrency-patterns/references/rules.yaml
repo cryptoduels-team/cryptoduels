@@ -86,3 +86,10 @@ rules:
     expect: "inFlight"
     description: Duplicate WS messages MUST be deduplicated via in-flight Set before entering serializer queue
     severity: warn
+
+  - id: concurrency-patterns/p-limit-reject-on-clear
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "clearQueue"
+    description: "p-limit instances MUST call clearQueue on graceful shutdown to prevent pending tasks from hanging worker exit"
+    severity: warn

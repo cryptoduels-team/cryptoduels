@@ -33,11 +33,13 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. Zod 4.4 estable para validacion de mensajes (ver skill `zod-4`). ws 8.21.0. Protocolo de mensajes vigente. Zod 4: `z.strictObject()`/`z.looseObject()` reemplazan `.strict()`/`.passthrough()`, `z.treeifyError()`/`z.flattenError()` reemplazan deprecated `.flatten()`/`.format()`.
+> Verificado: 2026-07-11. Zod 4.4 estable para validacion de mensajes (ver skill `zod-4`). ws 8.21.0 — `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. Protocolo de mensajes vigente. Zod 4: `z.uuid()` reemplaza deprecated `z.string().uuid()` (RFC 9562/4122), `z.strictObject()`/`z.looseObject()` reemplazan `.strict()`/`.passthrough()`, `z.treeifyError()`/`z.flattenError()` reemplazan deprecated `.flatten()`/`.format()`.
 >
 > Refresh 2026-05 (primera iteración): añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many.
 >
 > Refresh 2026-05 (segunda iteración — deep): añadida sección "Schema Validation at the Boundary" con patrón `z.discriminatedUnion` + `safeParse`, boundary-validation principle, y `maxPayload` DoS enforcement. Zod schemas en `references/protocol-catalog.md`. Principios evergreen sin cambios.
+>
+> Refresh 2026-07 (deep): ws 8.21.0 DoS defense (`maxBufferedChunks`/`maxFragments`), `ws.terminate()` para heartbeat, `z.uuid()` para cid, BigInt replacer crash warning, nuevos anti-patterns.
 
 # WebSocket Message Protocol Design
 
@@ -255,10 +257,14 @@ Exceeding 1KB inbound is a protocol violation. Legitimate client messages (auth 
 // apps/worker/src/ws/server.ts
 new WebSocketServer({
   server: httpServer,
-  maxPayload: 1024, // 1 KB — terminates frame before reaching handler
+  maxPayload: 1024,          // 1 KB — terminates frame before reaching handler
+  maxBufferedChunks: 1024,   // ws 8.21.0+ — prevents fragmented frame DoS (default 1M)
+  maxFragments: 256,         // ws 8.21.0+ — max fragments per message (default 131K)
 });
 ```
 The `maxPayload` option on `ws.WebSocketServer` drops oversized frames at the transport level with close code `1009`, before any JSON parsing. This prevents memory exhaustion attacks via crafted large frames.
+
+**ws 8.21.0+ DoS defense-in-depth**: `maxBufferedChunks` and `maxFragments` prevent fragmented frame attacks where an attacker sends thousands of tiny fragments that pass `maxPayload` but exhaust memory. Per GGA rules, all three options must be set together for any fund-adjacent service.
 
 ## Heartbeat Protocol
 
@@ -275,7 +281,8 @@ Client (every 30s)              Worker
 
 - **Client** sends `ping` every 30s via `setInterval`.
 - **Worker** resets a 60s inactivity timer on every received message (not just pings).
-- On timer expiry: worker sends close frame `4008`, then terminates the socket.
+- On timer expiry: worker sends close frame `4008`, then calls `ws.terminate()` (immediate `socket.destroy()` — no 30s close handshake delay).
+- **`ws.terminate()` vs `ws.close()`**: `close()` initiates a close handshake with up to 30s delay (`closeTimeout`). For heartbeat timeouts, use `terminate()` for instant teardown. Use `close()` only for graceful shutdown.
 - **Client reconnect** on any unexpected close: exponential backoff starting at 1s, cap at 30s.
 
 ## In-Band Token Renewal
@@ -464,6 +471,11 @@ Factory functions that accept `DuelId` will reject a plain `string` at compile t
 | Hardcode `v:1` check in handlers | Breaks when `v` bumps | Route by `type`, validate `v` separately |
 | Use session-level auth only | Auth bypassed after handshake | Re-validate auth on sensitive operations |
 | Send `duel_result` before tx confirmed | Client shows unconfirmed outcome | Wait for on-chain event before pushing |
+| Set `maxPayload` without `maxBufferedChunks`/`maxFragments` | Fragmented frame DoS attack (ws 8.21.0+) | Set all three together |
+| Use `ws.close()` for heartbeat timeout | 30s close handshake delay before teardown | Use `ws.terminate()` for instant disconnect |
+| Use `z.string().uuid()` for correlation IDs | Deprecated in Zod 4, permissive validation | Use `z.uuid()` (RFC 9562/4122 compliant) |
+| Omit JSON.stringify replacer for BigInt | HARD CRASH — `TypeError` kills the entire worker process | Always use `(_, v) => typeof v === 'bigint' ? v.toString() : v` |
+| Use `ws.close()` code `1000` on rate-limit | 1000 = "Normal Closure" — misleading | Use `1008` (Policy Violation) per RFC 6455 |
 
 ## Reference Map
 
