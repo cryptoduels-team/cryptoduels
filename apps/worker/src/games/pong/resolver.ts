@@ -7,6 +7,7 @@ import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
 import type { DomainEvents, TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
+import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 
 // PongGameResult is the canonical type for the bus payload — same shape, no cast needed.
 export type PongGameResult = DomainEvents['PongGameEnded'];
@@ -53,14 +54,8 @@ export class PongResolver {
   }
 
   async drain(timeoutMs = 5000): Promise<void> {
-    const racePromise = Promise.race([
-      Promise.all(this.inflight),
-      new Promise<void>((_, rej) =>
-        setTimeout(() => rej(new Error('drain timeout')), timeoutMs),
-      ),
-    ]);
     try {
-      await racePromise;
+      await withAbortTimeout(Promise.all(this.inflight), timeoutMs, 'pong:drain');
     } catch (err) {
       logger.warn('pong:resolver:drain_timeout', {
         error: err instanceof Error ? err.message : String(err),

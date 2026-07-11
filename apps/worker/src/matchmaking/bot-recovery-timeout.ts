@@ -13,7 +13,7 @@ export const RPC_CALL_TIMEOUT_MS = 5_000;
 /** Global scan timeout — upper bound for an entire recovery pass. */
 export const SCAN_GLOBAL_TIMEOUT_MS = 30_000;
 
-/** Thrown when a `withTimeout` race wins via the timer. */
+/** Thrown when a `withTimeout` timer fires before the promise settles. */
 export class TimeoutError extends Error {
   readonly label: string;
   readonly timeoutMs: number;
@@ -27,24 +27,28 @@ export class TimeoutError extends Error {
 }
 
 /**
- * Race a promise against a timer. The timer is `.unref()`'d so it never
- * blocks shutdown, and is cleared on BOTH settle paths — so a promise that
- * resolves first does not leave a dangling rejection queued up (which would
- * log as `bot:recovery:failed` on late timer fire).
+ * Race a promise against a timer using AbortController for clean cancellation.
+ * The timer is `.unref()`'d so it never blocks shutdown, and is cleared on
+ * BOTH settle paths — so a promise that resolves first does not leave a
+ * dangling rejection queued up (which would log as `bot:recovery:failed` on
+ * late timer fire).
  */
 export async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race<T>([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new TimeoutError(label, ms)), ms);
-        timer.unref();
-      }),
-    ]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new TimeoutError(label, ms)),
+    ms,
+  );
+  timer.unref();
+
+  return new Promise<T>((resolve, reject) => {
+    controller.signal.addEventListener(
+      'abort',
+      () => reject(controller.signal.reason),
+      { once: true },
+    );
+    promise.then(resolve, reject);
+  }).finally(() => clearTimeout(timer));
 }
 
 /**

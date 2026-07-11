@@ -21,6 +21,12 @@ import { sendError, sendMessage } from '../handlers.js';
 import { createDuelSaga } from '../saga/create-duel-saga.js';
 import type { AuthenticatedWebSocket } from '../types.js';
 
+/** Deterministic event key for match deduplication. */
+function generateMatchEventKey(p1: `0x${string}`, p2: `0x${string}`, gameType: number, tierId: number): string {
+  const [first, second] = [p1.toLowerCase(), p2.toLowerCase()].sort();
+  return `match:${first}:${second}:${gameType}:${tierId}`;
+}
+
 /** Valid GameType numeric values, derived from the shared enum. */
 const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
 
@@ -219,7 +225,8 @@ async function doJoinQueue(
       onCompensationRequeue: (tid: number, gt: GameType | undefined) =>
         scheduleBotMatch(tid, gt, botDeps),
     };
-    await createDuelSaga(match, match.gameType, tierId, depsWithRequeue);
+    const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
+    await createDuelSaga(match, match.gameType, tierId, depsWithRequeue, { eventKey });
   } else {
     scheduleBotMatch(
       tierId,

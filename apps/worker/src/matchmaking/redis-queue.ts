@@ -40,6 +40,7 @@ import type { Redis } from 'ioredis';
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import { expireStaleQueueEntries } from './queue-timeout.js';
 import { parseStoredGameType, pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
 import {
   ensureCommandsRegistered,
@@ -208,6 +209,10 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     gameType: GameType | undefined,
   ): Promise<MatchResult | null> {
     const queueKey = QUEUE_KEY(tierId, gameType);
+
+    // Expire stale queue entries before attempting to match — prevents
+    // players from being stuck in the sorted set after worker restarts.
+    await expireStaleQueueEntries(this.redis, gameType, tierId);
 
     // Resolve a concrete GameType for the pair BEFORE the atomic call so the
     // resolved value is persisted by the Lua into both DUEL_KEY hashes

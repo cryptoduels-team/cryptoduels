@@ -66,6 +66,12 @@ function queueKey(tierId: number, gameType: GameType | undefined): string {
   return `${tierId}:${queueGameSuffix(gameType)}`;
 }
 
+/** Deterministic event key for match deduplication. */
+function generateMatchEventKey(p1: `0x${string}`, p2: `0x${string}`, gameType: number, tierId: number): string {
+  const [first, second] = [p1.toLowerCase(), p2.toLowerCase()].sort();
+  return `match:${first}:${second}:${gameType}:${tierId}`;
+}
+
 /** Check if retry counter is exhausted, emitting event if so. Returns true if exhausted. */
 function isRetryExhausted(
   key: string,
@@ -270,7 +276,8 @@ export async function executeBotMatch(
               scheduleBotMatch(tid, gt, deps);
             },
           };
-          await createDuelSaga(match, match.gameType, tierId, sagaDeps);
+          const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
+          await createDuelSaga(match, match.gameType, tierId, sagaDeps, { eventKey });
         } else {
           // `isInQueue` and `getPlayerQueueInfo` agreed the bot was here, but
           // `tryMatch` (ZPOPMIN x2) returned null — sorted-set desync. Clean
@@ -450,5 +457,6 @@ export async function executeBotMatch(
 
   // Use match.gameType (concrete) for the saga — instant-mode pairs receive
   // their resolved random game from tryMatch (engram #1681).
-  await createDuelSaga(match, match.gameType, tierId, sagaDeps);
+  const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
+  await createDuelSaga(match, match.gameType, tierId, sagaDeps, { eventKey });
 }

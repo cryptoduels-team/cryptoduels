@@ -254,9 +254,11 @@ export class WsServer {
                     });
                   });
               })
-              .catch((err) => {
-                logger.error('ws:close_queue_info_error', { address: addr, error: String(err) });
-              });
+                .catch((err) => {
+                  logger.error('ws:close_queue_info_error', { address: addr, error: String(err) });
+                });
+            // Clean up the player mutex to prevent stale locks on reconnect.
+            this.deps.playerMutex?.cleanup(addr);
           }
         }
       });

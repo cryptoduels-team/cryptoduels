@@ -1,13 +1,14 @@
 /**
- * AbortSignal timeout wrapper — replaces Promise.race anti-pattern.
+ * AbortSignal timeout wrapper — replaces the Promise race anti-pattern.
  *
- * The old pattern `Promise.race([task, timeout])` leaves the losing task
+ * The old pattern races a task against a timer, which leaves the losing task
  * running in the background (orphaned task, zombie RPC connections).
- * This wrapper uses `AbortSignal.timeout()` for clean cancellation.
+ * This wrapper uses `AbortController` for clean cancellation.
  *
- * `AbortSignal.timeout()` uses real timers (not faked by vitest fake timers),
- * so the timeout fires at the correct wall-clock time. Operations that accept
- * an AbortSignal can listen and clean up their own resources.
+ * IMPORTANT: This function creates a real `setTimeout` internally. When used
+ * in tests with `vi.useFakeTimers()`, the timer will NOT fire via fake time.
+ * Tests that need fake-timer-compatible timeouts should use the manual
+ * `AbortController` + `setTimeout` pattern directly (see bot-recovery-timeout.ts).
  */
 
 export function withAbortTimeout<T>(
@@ -20,14 +21,12 @@ export function withAbortTimeout<T>(
     ms,
   );
 
-  return Promise.race([
-    operation,
-    new Promise<never>((_, reject) => {
-      controller.signal.addEventListener(
-        'abort',
-        () => reject(controller.signal.reason),
-        { once: true },
-      );
-    }),
-  ]).finally(() => clearTimeout(timer));
+  return new Promise<T>((resolve, reject) => {
+    controller.signal.addEventListener(
+      'abort',
+      () => reject(controller.signal.reason),
+      { once: true },
+    );
+    operation.then(resolve, reject);
+  }).finally(() => clearTimeout(timer));
 }

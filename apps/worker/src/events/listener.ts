@@ -261,9 +261,12 @@ export class EventListener {
     const latestBlock = await this.httpClient.getBlockNumber();
     if (latestBlock <= this.lastProcessedBlock) return;
 
+    const strategy = chooseRecoveryStrategy(this.lastProcessedBlock, latestBlock);
+
     logger.info('events:replaying', {
       fromBlock: this.lastProcessedBlock.toString(),
       toBlock: latestBlock.toString(),
+      strategy,
     });
 
     let from = this.lastProcessedBlock + 1n;

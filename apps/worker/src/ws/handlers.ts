@@ -20,6 +20,7 @@ import type { DuelStateManager } from '../duels/state.js';
 import type { PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import type { MessageSerializer } from './message-serializer.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
@@ -61,6 +62,8 @@ export interface HandlerDeps {
   // duels — paddle inputs, replay log, and forfeit timer. Optional to keep the
   // type narrowable for unit tests that don't exercise the Pong path.
   readonly pongManager?: PongGameManager;
+  /** Optional message serializer for per-player ordering. */
+  readonly messageSerializer?: MessageSerializer;
   /** Called after saga compensation re-queues players — used to reschedule bot matches */
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
   /** Optional matchmaking pause controller for autonomous queue pause/resume */
@@ -145,6 +148,22 @@ export async function handleMessage(
   data: Buffer,
   deps: HandlerDeps,
 ): Promise<void> {
+  const handler = async (): Promise<void> => {
+    await _handleMessageBody(ws, data, deps);
+  };
+
+  if (deps.messageSerializer && ws.address) {
+    await deps.messageSerializer.enqueue(ws.address, handler);
+  } else {
+    await handler();
+  }
+}
+
+async function _handleMessageBody(
+  ws: AuthenticatedWebSocket,
+  data: Buffer,
+  deps: HandlerDeps,
+): Promise<void> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(data.toString());
@@ -197,11 +216,36 @@ export async function handleMessage(
     }
   }
 
+  // Timeout for request-response patterns with correlationId.
+  // If the handler does not complete within CLIENT_REQUEST_TIMEOUT_MS,
+  // send an error response carrying the original correlationId.
+  const correlationId = 'correlationId' in msg ? msg.correlationId : undefined;
+
+  const sendTimeoutError = (): void => {
+    const body = JSON.stringify({
+      type: 'error',
+      correlationId,
+      payload: { code: 'INTERNAL_ERROR' as ErrorCode },
+    });
+    sendMessage(ws, JSON.parse(body) as ServerMessage);
+  };
+
+  if (correlationId) {
+    const timeoutId = setTimeout(sendTimeoutError, CLIENT_REQUEST_TIMEOUT_MS);
+    if (typeof timeoutId === 'object' && timeoutId !== null && 'unref' in timeoutId) {
+      (timeoutId as { unref: () => void }).unref();
+    }
+  }
+
   // Route to command/query handlers (CQRS pattern)
   switch (msg.type) {
     // --- Commands (mutate state) ---
     case 'queue:join':
-      await handleJoinQueue(ws, msg.payload, deps);
+      await handleJoinQueue(
+        ws,
+        msg.payload as { tier: number; gameType?: GameType },
+        deps,
+      );
       break;
     case 'queue:leave':
       await handleLeaveQueue(ws, deps);
@@ -210,21 +254,25 @@ export async function handleMessage(
       await handleAcceptBot(ws, deps);
       break;
     case 'duel:choose':
-      handleChoose(ws, msg.payload);
+      handleChoose(ws, msg.payload as { duelId: string; choice: string });
       break;
 
     // --- Chess commands ---
     case 'chess:move':
-      await handleChessMove(ws, msg.payload, deps);
+      await handleChessMove(
+        ws,
+        msg.payload as { duelId: string; move: string; fen: string },
+        deps,
+      );
       break;
     case 'chess:resign':
-      await handleChessResign(ws, msg.payload, deps);
+      await handleChessResign(ws, msg.payload as { duelId: string }, deps);
       break;
     case 'chess:draw_offer':
-      await handleChessDrawOffer(ws, msg.payload, deps);
+      await handleChessDrawOffer(ws, msg.payload as { duelId: string }, deps);
       break;
     case 'chess:draw_accept':
-      await handleChessDrawAccept(ws, msg.payload, deps);
+      await handleChessDrawAccept(ws, msg.payload as { duelId: string }, deps);
       break;
 
     // --- Pong commands ---
@@ -232,14 +280,14 @@ export async function handleMessage(
       await handlePongPaddleInput(ws, msg.payload, deps);
       break;
     case 'pong:resign':
-      await handlePongResign(ws, msg.payload, deps);
+      await handlePongResign(ws, msg.payload as { duelId: string }, deps);
       break;
 
     // --- Protocol messages ---
     case 'ack':
       // Acknowledge critical message — delivery manager + log
-      if (deps.deliveryManager) {
-        deps.deliveryManager.acknowledge(msg.correlationId);
+      if (deps.deliveryManager && correlationId) {
+        deps.deliveryManager.acknowledge(correlationId);
       }
       logger.debug('ws:ack', { address: ws.address, correlationId: msg.correlationId });
       break;

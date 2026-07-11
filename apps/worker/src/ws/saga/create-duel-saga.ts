@@ -19,11 +19,13 @@
 
 import crypto from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { FencingToken } from '../../concurrency/fencing-token.js';
 import { CircuitBreaker } from '../../infra/circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { wideLogger } from '../../infra/wide-logger.js';
 import { logger } from '../../logger.js';
+import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 
 // ── Circuit breaker for createDuel on-chain calls ────────────────────
 
@@ -63,6 +65,7 @@ export interface SagaDeps {
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
   readonly config?: { sagaTimeoutMs?: number };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
+  readonly fencingToken?: FencingToken;
 }
 
 export interface SagaOptions {
@@ -87,8 +90,10 @@ function isAlreadyProcessed(eventKey: string): boolean {
 function markProcessed(eventKey: string): void {
   if (processedEventKeys.size > MAX_EVENT_KEYS) {
     // Evict oldest half — simple FIFO approximation
-    const entries = Array.from(processedEventKeys);
-    entries.slice(0, entries.length / 2).forEach((k) => processedEventKeys.delete(k));
+  const entries = Array.from(processedEventKeys);
+  entries.slice(0, entries.length / 2).forEach((k) => {
+    processedEventKeys.delete(k);
+  });
   }
   processedEventKeys.add(eventKey);
 }
@@ -202,38 +207,32 @@ export async function createDuelSaga(
 
   // Step 2: Submit createDuel on-chain (with timeout protection)
   const SAGA_TIMEOUT_MS = deps.config?.sagaTimeoutMs ?? 45_000;
-  let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
-  let resolveTimeout: (() => void) | undefined;
+  let fenceTokenValue: bigint | undefined;
 
   try {
+    // Acquire fencing token if available (prevents stale-lock scenarios)
+    if (deps.fencingToken) {
+      fenceTokenValue = await deps.fencingToken.next(
+        `duel:${player1.toLowerCase()}:${player2.toLowerCase()}`,
+      );
+    }
+
     // Fail-fast if circuit breaker is open (too many recent failures)
     await duelCircuitBreaker.execute(async () => {
-      const timeoutPromise = new Promise<void>((resolve, reject) => {
-        resolveTimeout = resolve;
-        timeoutTimer = setTimeout(
-          () =>
-            reject(
-              new Error(`Saga timeout: createDuel did not complete within ${SAGA_TIMEOUT_MS}ms`),
-            ),
-          SAGA_TIMEOUT_MS,
-        );
-        // Don't block process shutdown
-        if (timeoutTimer.unref) timeoutTimer.unref();
-      });
-
-      await Promise.race([
+      await withAbortTimeout(
         deps.duelCreator.createDuel(player1, player2, gameType, tierId),
-        timeoutPromise,
-      ]);
+        SAGA_TIMEOUT_MS,
+      );
     });
 
-    // Success — clean up timer and resolve the timeout promise to avoid leak
-    clearTimeout(timeoutTimer);
-    resolveTimeout?.();
-    logger.info('saga:duel:tx_submitted', { player1, player2, gameType, tierId });
+    logger.info('saga:duel:tx_submitted', {
+      player1,
+      player2,
+      gameType,
+      tierId,
+      fenceToken: fenceTokenValue?.toString(),
+    });
   } catch (err) {
-    // Clean up timer on error path too
-    clearTimeout(timeoutTimer);
 
     // Step 4: COMPENSATE — restore players to pre-match state
     logger.error('saga:duel:failed', {
