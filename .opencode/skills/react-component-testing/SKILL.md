@@ -8,10 +8,10 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-06-17
+> Verificado: 2026-07-11
 
 ## Stack
-- Vitest **4.1.8** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14**, `@testing-library/jest-dom` **v6.9+**
+- Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14**, `@testing-library/jest-dom` **v6.9+**
 - Environment: `jsdom` **29**, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
 - React 19.2 + **React Compiler 1.0 stable (Oct 2025)** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 - 70+ components across: `landing/`, `lobby/`, `matchmaking/`, `duels/`, `wallet/`, `history/`, `shared/`
@@ -305,7 +305,7 @@ expect(screen.getByRole('button', { name: /depositar/i })).toHaveFocus();
 
 ## 11. Vitest 4 — Mock changes and new features
 
-Vitest 4.0 (Oct 2025) through 4.1.9 (Jun 2026) — current installed: **4.1.8**.
+Vitest 4.0 (Oct 2025) through 4.1.10 (Jul 2026) — current installed: **4.1.10**.
 
 ### Constructor mocks must be `function`/`class`
 ```ts

@@ -9,13 +9,13 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
-> Verificado: 2026-06-17 — Next.js 16.2.9 (proyecto), 16.2.9 estable, 16.3.0-canary.53 activo
+> Verificado: 2026-07-11 — Next.js 16.2.9 (proyecto), 16.2.10 estable (sin breaking changes), 16.3.0-canary.53 activo
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.2.9 (App Router) — **version minima obligatoria**: 16.2.6 parchea 12 CVEs (mayo 2026)
+- **Next.js actual**: 16.2.9 (App Router) — **version minima obligatoria**: 16.2.6 parchea 12 CVEs (mayo 2026). 16.2.10 stable sin breaking changes.
 - **React**: 19.2 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
 - **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
 - **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
@@ -31,7 +31,7 @@ Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias o
 
 | Componente | Version actual | Ultima estable | Canary |
 |---|---|---|---|
-| Next.js | 16.2.9 | 16.2.9 | 16.3.0-canary.53 |
+| Next.js | 16.2.9 | 16.2.10 | 16.3.0-canary.53 |
 | React | 19.2.7 | 19.2.7 | — |
 | @sentry/nextjs | ^10.57.0 | ^10.57.0 | — |
 | serwist | ^9.5.11 | ^9.5.11 | — |

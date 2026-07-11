@@ -5,12 +5,12 @@ license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
   version: "2.3.0"
-  updated: "2026-06-17"
+  updated: "2026-07-11"
   stack:
-    react: "19.2.7"
+    react: "19.2.x"
     nextjs: "16.2.6"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
-    tailwind: "4.2.4"
+    tailwind: "4.3.2"
     ui: "shadcn/ui"
     animations: "Framer Motion 12 (game UI) + GSAP 3.15 (landing/scroll)"
 scope: frontend

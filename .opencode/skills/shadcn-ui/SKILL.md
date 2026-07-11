@@ -356,56 +356,11 @@ When customizing, maintain accessibility:
 - Test with screen readers
 - Maintain focus indicators
 
-## Common Patterns
-
-### Form Building
-```typescript
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-
-// Use with react-hook-form for validation
-import { useForm } from "react-hook-form"
-```
-
-### Dialog/Modal Patterns
-```typescript
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-```
-
-### Data Display
-```typescript
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-```
-
 ## Troubleshooting
 
 ### Import Errors
 - Check `components.json` for correct alias configuration
-- Verify `tsconfig.json` includes the `@` path alias:
-  ```json
-  {
-    "compilerOptions": {
-      "paths": {
-        "@/*": ["./src/*"]
-      }
-    }
-  }
-  ```
+- Verify `tsconfig.json` includes the `@` path alias
 
 ### Style Conflicts
 - Ensure Tailwind CSS is properly configured
@@ -415,7 +370,6 @@ import {
 ### Missing Dependencies
 - Run component installation via CLI to auto-install deps
 - Manually check `package.json` for required Radix UI packages
-- Use `get_component_metadata` to see dependency lists
 
 ### Version Compatibility
 - CLI v4.0+ supports React 18/19, Tailwind CSS v3/v4, Next.js 13+ (App Router recommended)
@@ -424,10 +378,10 @@ import {
 - `new-york` style uses unified `radix-ui` package (Feb 2026)
 
 ### Deprecaciones (Tailwind v4 / CLI v4)
-- **`toast` component → `sonner`**: `npx shadcn@latest add toast` ahora imprime advertencia. shadcn recomienda `sonner`, pero **CryptoDuels usa Sileo** (`sileo` npm) para toasts — ver skill `sileo-toast-notifications`. NO instalar `sonner`.
-- **`default` style deprecado**: nuevos proyectos usan `new-york` por defecto. `default` sigue funcionando para proyectos existentes.
-- **`forwardRef` removidos**: en componentes Tailwind v4, `forwardRef` fue eliminado y los tipos ajustados.
-- **`data-slot` attribute**: todos los primitivos tienen ahora un atributo `data-slot` para targeting CSS selectivo (ej: `[data-slot="button"]`). Útil en `globals.css` para estilos globales sin clases dinámicas.
+- **`toast` component → `sonner`**: `npx shadcn@latest add toast` imprime advertencia. **CryptoDuels usa Sileo** — NO instalar `sonner`.
+- **`default` style deprecado**: nuevos proyectos usan `new-york` por defecto.
+- **`forwardRef` removidos**: en componentes Tailwind v4.
+- **`data-slot` attribute**: todos los primitivos tienen `data-slot` para targeting CSS selectivo.
 
 ## Anti-patron: Radix Accordion hydration mismatch (React 19)
 
@@ -471,26 +425,6 @@ Before committing components:
 
 ## Novedades 2026
 
-Ver detalles completos en [`references/novedades-2026.md`](references/novedades-2026.md). Cargar al configurar proyectos nuevos o migrar.
+Ver detalles completos en [`references/novedades-2026.md`](references/novedades-2026.md).
 
-Resumen de cambios clave:
-- **GitHub Registries (`shadcn@4.10.0`, Jun 2026)**: cualquier repositorio público de GitHub puede ser un registry. Añadir `registry.json` en la raíz y usar `npx shadcn@latest add owner/repo/item`. Soporta `list`, `search`, `view` con GitHub sources. No necesita `shadcn build` ni servidor de registry.
-- **Registry Include & Validate (May 2026)**: composer grandes registries desde múltiples `registry.json` con `include`. `shadcn registry validate` para validar antes de publicar. `loadRegistry` resuelve includes localmente.
-- **shadcn eject (May 2026)**: inlinar `shadcn/tailwind.css` en CSS global y eliminar dependencia del paquete `shadcn`. Irreversible. Útil para eliminar dependencias CSS externas. `npx shadcn eject -c <dir>` para monorepos.
-- **Rhea style (May 2026)**: Luma compacto — menor spacing, superficies más densas, controles más pequeños. Pensado para interfaces de producto donde el espacio importa. Mantiene la base redondeada de Luma.
-- **Preset commands (Apr 2026)**: `preset decode`, `preset resolve`, `preset url`, `preset open` para inspeccionar, compartir y abrir presets sin decodificar manualmente.
-- **Package imports + target aliases (`shadcn@4.7.0`, May 2026)**: CLI soporta `package.json#imports` para alias privados `#...` como alternativa a `tsconfig.json` paths. Target aliases en `files[].target` de registry items para instalar en subdirectorios configurados (`@ui/ai/prompt-input.tsx`). Funciona en monorepos con workspace exports
-- **`shadcn apply` (Apr 2026)**: nuevo comando para aplicar preset a proyecto existente sin re-init. Soporta `--only theme`, `--only font`, `--only theme,font` (partial preset apply). Mantiene `base` y `rtl` actuales aunque el preset URL traiga otros valores
-- **Sera style (Apr 2026)**: typography-first, basado en print design, con underline controls y uppercase headings
-- **Luma style (Mar 2026)**: rounded geometry, soft elevation, breathable layouts (inspired macOS Tahoe sin glass). Disponible en `shadcn/create` para Radix y Base UI
-- **CLI v4 (Mar 2026)**: nuevos comandos `info`, `docs`, flags `--dry-run/--diff/--view`, presets portables, `shadcn/skills` para AI agents, fonts como registry type, flag `--monorepo`, `init --template <next|vite|...>`, `init --base <radix|base-ui>`
-- **Blocks for Radix and Base UI (Feb 2026)**: todos los blocks (login, signup, sidebar, dashboard) ahora vienen en variantes Radix y Base UI. `npx shadcn add` resuelve la variante automáticamente según `components.json`
-- **`radix-ui` package unificado (Feb 2026)**: `new-york` style migra de `@radix-ui/react-*` → `radix-ui`. Script automático: `npx shadcn@latest migrate radix`
-- **Base UI support (Jan 2026)**: alternativa a Radix UI. Sin `asChild` (usa render prop `render`). Elegir durante `init --base radix|base-ui`. Para activar Base UI en proyecto existente: cambiar `style: "new-york"` → `style: "base-vega"` en `components.json` o instalar `@base-ui-components/react`
-- **`tw-animate-css`** sustituye al deprecado `tailwindcss-animate`. Proyectos nuevos Tailwind v4 lo instalan por defecto
-- **Visual Styles**: `default`, `new-york`, Vega, Nova, Maia, Lyra, Mira, **Rhea**, **Luma**, **Sera**
-- **Registry types**: `registry:ui`, `registry:block`, `registry:hook`, `registry:lib`, `registry:theme`, `registry:style`, `registry:base`, `registry:font`, `registry:item`
-- **Programmatic API (`shadcn/registry`)**: `getRegistryItems`, `resolveRegistryItems`, `searchRegistries`, `getRegistries`, `loadRegistry`, `loadRegistryItem`, schemas Zod para validación. Útil para tooling custom y routes dinámicas.
-- **Deprecaciones**: `toast` → Sileo (CryptoDuels) / sonner (otros). `forwardRef` removido. `data-slot` attribute en todos los primitivos. `default` style → `new-york` en proyectos nuevos. `tailwindcss-animate` → `tw-animate-css`
-- **MCP Server (Aug 2025)**: instalar componentes + leer docs desde el chat
-- **Dark Mode Next.js**: `next-themes` + `<ThemeProvider attribute="class">`
+Resumen: GitHub Registries (4.10.0), `shadcn eject`, Rhea/Luma/Sera styles, CLI v4, Base UI support, `tw-animate-css`, `data-slot` attributes, `shadcn apply`, package imports aliases, registry include/validate.

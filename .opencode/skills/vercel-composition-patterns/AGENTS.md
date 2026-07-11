@@ -1,8 +1,8 @@
 # Patrones de composicion React
 
-**Version 2.1.0**
+**Version 2.2.0**
 Vercel Engineering (adaptado para CryptoDuels)
-Verificado: 2026-05-01
+Verificado: 2026-07-11
 
 > **Nota:**
 > Este documento es principalmente para agentes y LLMs al mantener,
@@ -17,7 +17,7 @@ Verificado: 2026-05-01
   `lobby/`, `auth/` -- NO en carpetas genericas `components/`
 - **React 19** + **React Compiler** activo (`babel-plugin-react-compiler`)
 - **Next.js 16.2** (App Router, Server Components por defecto)
-- **Tailwind CSS v4.2.2** + **shadcn/ui** customizado
+- **Tailwind CSS v4.3.2** + **shadcn/ui** customizado
 - NO `useMemo`/`useCallback` manual -- el compiler optimiza
 - `use()` en vez de `useContext()`, ref como prop regular
 

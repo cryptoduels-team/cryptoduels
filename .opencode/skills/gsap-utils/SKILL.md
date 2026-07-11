@@ -14,6 +14,7 @@ auto_invoke:
   - "snap valores"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
+  version: "3.15.0"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -24,23 +25,17 @@ metadata:
 
 # gsap.utils
 
-## When to Use This Skill
-
-Apply when writing or reviewing code that uses **gsap.utils** for math, array/collection handling, unit parsing, or value mapping in animations (e.g. mapping scroll to a value, randomizing, snapping to a grid, or normalizing inputs).
-
-**Related skills:** Use with **gsap-core**, **gsap-timeline**, and **gsap-scrolltrigger** when building animations; CustomEase and other easing utilities are in **gsap-plugins**.
-
 ## Overview
 
-**gsap.utils** provides pure helpers; no need to register. Use in tween vars (e.g. function-based values), in ScrollTrigger or Observer callbacks, or in any JS that drives GSAP. All are on **gsap.utils** (e.g. `gsap.utils.clamp()`). Tested against **GSAP 3.15.0**.
+**gsap.utils** provides pure helpers; no need to register. All are on **gsap.utils** (e.g. `gsap.utils.clamp()`). Tested against **GSAP 3.15.0**.
 
-**Omitting the value: function form.** Many utils accept the value to transform as the **last** argument. If you omit that argument, the util returns a **function** that accepts the value later. Use the function form when you need to clamp, map, normalize, or snap many values with the same config (e.g. in a mousemove handler or tween callback). **Exception: random()** — pass **true** as the last argument to get a reusable function (do not omit the value); see [random()](https://gsap.com/docs/v3/GSAP/UtilityMethods/random()).
+**Function form:** Many utils accept the value as the **last** argument. Omit it to get a reusable function: `clamp(min, max)(value)` or `mapRange(...)(value)`. **Exception: random()** — pass **true** as the last arg to get a function.
 
 ```javascript
 // With value: returns the result
 gsap.utils.clamp(0, 100, 150); // 100
 
-// Without value: returns a function you call with the value later
+// Without value: returns a function
 let c = gsap.utils.clamp(0, 100);
 c(150);  // 100
 c(-10);  // 0
@@ -50,104 +45,70 @@ c(-10);  // 0
 
 ### clamp(min, max, value?)
 
-Constrains a value between min and max. Omit **value** to get a function: `clamp(min, max)(value)`.
-
 ```javascript
 gsap.utils.clamp(0, 100, 150); // 100
 gsap.utils.clamp(0, 100, -10); // 0
-
-let clampFn = gsap.utils.clamp(0, 100);
-clampFn(150); // 100
 ```
 
 ### mapRange(inMin, inMax, outMin, outMax, value?)
 
-Maps a value from one range to another. Use when converting scroll position, progress (0–1), or input range to an animation range. Omit **value** to get a function: `mapRange(inMin, inMax, outMin, outMax)(value)`.
+Maps a value from one range to another. Essential for converting scroll progress or VRF seed to animation values.
 
 ```javascript
 gsap.utils.mapRange(0, 100, 0, 500, 50);  // 250
-gsap.utils.mapRange(0, 1, 0, 360, 0.5);   // 180 (progress to degrees)
-
-let mapFn = gsap.utils.mapRange(0, 100, 0, 500);
-mapFn(50);  // 250
+gsap.utils.mapRange(0, 1, 0, 360, 0.5);   // 180 (progress → degrees)
 ```
 
 ### normalize(min, max, value?)
 
-Returns a value normalized to 0–1 for the given range. Inverse of mapping when the target range is 0–1. Omit **value** to get a function: `normalize(min, max)(value)`.
+Returns value normalized to 0–1. Inverse of mapping when target range is 0–1.
 
 ```javascript
 gsap.utils.normalize(0, 100, 50);   // 0.5
 gsap.utils.normalize(100, 300, 200); // 0.5
-
-let normFn = gsap.utils.normalize(0, 100);
-normFn(50); // 0.5
 ```
 
 ### interpolate(start, end, progress?)
 
-Interpolates between two values at a given progress (0–1). Handles numbers, colors, and objects with matching keys. Omit **progress** to get a function: `interpolate(start, end)(progress)`.
+Interpolates between two values. Handles numbers, colors, and objects with matching keys.
 
 ```javascript
 gsap.utils.interpolate(0, 100, 0.5);       // 50
 gsap.utils.interpolate("#ff0000", "#0000ff", 0.5); // mid color
 gsap.utils.interpolate({ x: 0, y: 0 }, { x: 100, y: 50 }, 0.5); // { x: 50, y: 25 }
-
-let lerp = gsap.utils.interpolate(0, 100);
-lerp(0.5); // 50
 ```
 
 ## Random and Snap
 
-### random(minimum, maximum[, snapIncrement, returnFunction]) / random(array[, returnFunction])
+### random(min, max[, snap, returnFunction]) / random(array[, returnFunction])
 
-Returns a random number in the range **minimum**–**maximum**, or a random element from an **array**. Optional **snapIncrement** snaps the result to the nearest multiple (e.g. `5` → multiples of 5). **To get a reusable function**, pass **true** as the last argument (**returnFunction**); the returned function takes no args and returns a new random value each time. This is the only util that uses `true` for the function form instead of omitting the value.
+Returns a random number or array element. **Pass `true` as last arg** to get a reusable function.
 
 ```javascript
-// immediate value: number in range
 gsap.utils.random(-100, 100);        // e.g. 42.7
 gsap.utils.random(0, 500, 5);        // 0–500, snapped to nearest 5
+gsap.utils.random(["red", "blue", "green"]);  // one of them
 
-// reusable function: pass true as last argument
-let randomFn = gsap.utils.random(-200, 500, 10, true);
-randomFn();  // random value in range, snapped to 10
-randomFn();  // another random value
-
-// array: pick one value at random
-gsap.utils.random(["red", "blue", "green"]);  // "red", "blue", or "green"
-let randomFromArray = gsap.utils.random([0, 100, 200], true);
-randomFromArray();  // 0, 100, or 200
+// Reusable function:
+let r = gsap.utils.random(-200, 500, 10, true);
+r();  // random value snapped to 10
 ```
 
-**String form in tween vars:** use `"random(-100, 100)"`, `"random(-100, 100, 5)"`, or `"random([0, 100, 200])"`; GSAP evaluates it per target.
-
-```javascript
-gsap.to(".box", { x: "random(-100, 100, 5)", duration: 1 });
-gsap.to(".item", { backgroundColor: "random([red, blue, green])" });
-```
+**String form in tween vars:** `"random(-100, 100)"`, `"random([red, blue, green])"`.
 
 ### snap(snapTo, value?)
 
-Snaps a value to the nearest multiple of **snapTo**, or to the nearest value in an array of allowed values. Omit **value** to get a function: `snap(snapTo)(value)` (or `snap(snapArray)(value)`).
+Snaps to nearest multiple or array element.
 
 ```javascript
 gsap.utils.snap(10, 23);     // 20
 gsap.utils.snap(0.25, 0.7);  // 0.75
-gsap.utils.snap([0, 100, 200], 150); // 100 or 200 (nearest in array)
-
-let snapFn = gsap.utils.snap(10);
-snapFn(23); // 20
+gsap.utils.snap([0, 100, 200], 150); // 100 or 200 (nearest)
 ```
 
-Use in tweens for grid or step-based animation:
-
-```javascript
-gsap.to(".x", { x: 200, snap: { x: 20 } });
-```
+In tweens: `gsap.to(".x", { x: 200, snap: { x: 20 } })`.
 
 ### shuffle(array)
-
-Returns a new array with the same elements in random order. Use for randomizing order (e.g. stagger from "random" with a copy).
 
 ```javascript
 gsap.utils.shuffle([1, 2, 3, 4]); // e.g. [3, 1, 4, 2]
@@ -155,226 +116,130 @@ gsap.utils.shuffle([1, 2, 3, 4]); // e.g. [3, 1, 4, 2]
 
 ### distribute(config)
 
-**Returns a function** that assigns a value to each target based on its position in the array (or in a grid). Used internally for advanced staggers; use it whenever you need values spread across many elements (e.g. scale, opacity, x, delay). The returned function receives `(index, target, targets)` — either call it manually or pass the result directly into a tween; GSAP will call it per target with index, element, and array.
-
-**Config (all optional):**
+Returns a function that assigns values across targets. Use for advanced staggers, scale distributions, grid layouts.
 
 | Property | Type | Description |
 |----------|------|-------------|
 | `base` | Number | Starting value. Default `0`. |
-| `amount` | Number | Total to distribute across all targets (added to base). E.g. `amount: 1` with 100 targets → 0.01 between each. Use **each** instead to set a fixed step per target. |
-| `each` | Number | Amount to add between each target (added to base). E.g. `each: 1` with 4 targets → 0, 1, 2, 3. Use **amount** instead to split a total. |
-| `from` | Number \| String \| Array | Where distribution starts: index, or `"start"`, `"center"`, `"edges"`, `"random"`, `"end"`, or ratios like `[0.25, 0.75]`. Default `0`. |
-| `grid` | String \| Array | Use grid position instead of flat index: `[rows, columns]` (e.g. `[5, 10]`) or `"auto"` to detect. Omit for flat array. |
-| `axis` | String | For grid: limit to one axis (`"x"` or `"y"`). |
-| `ease` | Ease | Distribute values along an ease curve (e.g. `"power1.inOut"`). Default `"none"`. |
-
-**In a tween:** pass the result of `distribute(config)` as the property value; GSAP calls the function for each target with `(index, target, targets)`.
+| `amount` | Number | Total to distribute across all targets. |
+| `each` | Number | Fixed step per target. |
+| `from` | Number/String | `"start"`, `"center"`, `"edges"`, `"random"`, `"end"`. Default `0`. |
+| `grid` | Array | `[rows, columns]` for grid position distribution. |
+| `axis` | String | `"x"` or `"y"` for grid. |
+| `ease` | Ease | Distribute along an ease curve. |
 
 ```javascript
-// Scale: middle elements 0.5, outer edges 3 (amount 2.5 distributed from center)
 gsap.to(".class", {
-  scale: gsap.utils.distribute({
-    base: 0.5,
-    amount: 2.5,
-    from: "center"
-  })
+  scale: gsap.utils.distribute({ base: 0.5, amount: 2.5, from: "center" })
 });
 ```
-
-**Manual use:** call the returned function with `(index, target, targets)` to get the value for that index.
-
-```javascript
-const distributor = gsap.utils.distribute({
-  base: 50,
-  amount: 100,
-  from: "center",
-  ease: "power1.inOut"
-});
-const targets = gsap.utils.toArray(".box");
-const valueForIndex2 = distributor(2, targets[2], targets);
-```
-
-See [distribute()](https://gsap.com/docs/v3/GSAP/UtilityMethods/distribute/) for more.
 
 ## Units and Parsing
 
 ### getUnit(value)
 
-Returns the unit string of a value (e.g. `"px"`, `"%"`, `"deg"`). Use when normalizing or converting values.
+Returns the unit string: `"px"`, `"%"`, `"deg"`.
 
 ```javascript
 gsap.utils.getUnit("100px");   // "px"
-gsap.utils.getUnit("50%");     // "%"
-gsap.utils.getUnit(42);        // "" (unitless)
+gsap.utils.getUnit(42);        // ""
 ```
 
 ### unitize(wrappedFn, unit?)
 
-Wraps around another utility function, allowing it to accept values with units like `"20px"` or `"50%"`, stripping off the unit before processing and adding it back to the result. In 3.14+, the first argument is a **function** (not a value). Optionally pass a **unit** string to force a specific unit on the output.
+Wraps a utility to accept values with units, strips/re-adds the unit.
 
 ```javascript
-// Wrap wrap() to accept "150px" → strips "px", wraps, re-adds "px"
 const wrap = gsap.utils.wrap(0, 100);
 const unitWrapped = gsap.utils.unitize(wrap);
 unitWrapped("150px"); // "50px"
-
-// Force a specific unit on mapRange output
-const percentMapped = gsap.utils.unitize(
-  gsap.utils.mapRange(-10, 10, 0, 100),
-  "%"
-);
-percentMapped(-5); // "75%"
 ```
 
 ### checkPrefix(property)
 
-Returns a vendor-prefixed CSS property name if needed by the current browser, or the property as-is if no prefix is required. Returns `null` if the property is not supported at all. Use when feature-detecting or applying low-level CSS transforms.
+Returns vendor-prefixed CSS property if needed, or `null`.
 
 ```javascript
-gsap.utils.checkPrefix("transform");   // "transform" (no prefix needed in modern browsers)
-gsap.utils.checkPrefix("perspective"); // "perspective" or vendor-prefixed equivalent
+gsap.utils.checkPrefix("transform");   // "transform"
 gsap.utils.checkPrefix("unsupported"); // null
 ```
 
 ### splitColor(color, returnHSL?)
 
-Converts a color string into an array: **[red, green, blue]** (0–255), or **[red, green, blue, alpha]** (4 elements for RGBA when alpha is present or required). Pass **true** as the second argument (**returnHSL**) to get **[hue, saturation, lightness]** or **[hue, saturation, lightness, alpha]** (HSL/HSLA) instead. Works with `"rgb()"`, `"rgba()"`, `"hsl()"`, `"hsla()"`, hex, and named colors (e.g. `"red"`). Use when animating color components or building gradients. See [splitColor()](https://gsap.com/docs/v3/GSAP/UtilityMethods/splitColor/).
+Converts color string to `[r, g, b]` or `[h, s, l]` array.
 
 ```javascript
 gsap.utils.splitColor("red");                    // [255, 0, 0]
 gsap.utils.splitColor("#6fb936");                // [111, 185, 54]
-gsap.utils.splitColor("rgba(204, 153, 51, 0.5)"); // [204, 153, 51, 0.5] (4 elements)
-gsap.utils.splitColor("#6fb936", true);          // [94, 55, 47] (HSL: hue, saturation, lightness)
+gsap.utils.splitColor("rgba(204, 153, 51, 0.5)"); // [204, 153, 51, 0.5]
+gsap.utils.splitColor("#6fb936", true);          // [94, 55, 47] (HSL)
 ```
 
 ## Arrays and Collections
 
 ### selector(scope)
 
-Returns a scoped selector function that finds elements only within the given element (or ref). Use in components so selectors like `".box"` match only descendants of that component, not the whole document. Accepts a DOM element or a ref (e.g. React ref; handles `.current`).
+Returns a scoped selector function:
 
 ```javascript
 const q = gsap.utils.selector(containerRef);
-q(".box");        // array of .box elements inside container
+q(".box");        // array of .box inside container
 gsap.to(q(".circle"), { x: 100 });
 ```
 
 ### toArray(value, scope?)
 
-Converts a value to an array: selector string (scoped to element), NodeList, HTMLCollection, single element, or array. Use when passing mixed inputs to GSAP (e.g. targets) and a true array is needed.
+Converts selector string, NodeList, or element to a real array.
 
 ```javascript
-gsap.utils.toArray(".item");           // array of elements
-gsap.utils.toArray(".item", container); // scoped to container
-gsap.utils.toArray(nodeList);          // [ ... ] from NodeList
+gsap.utils.toArray(".item");           // array
+gsap.utils.toArray(".item", container); // scoped
 ```
 
 ### pipe(...functions)
 
-Composes functions: **pipe(f1, f2, f3)(value)** returns f3(f2(f1(value))). Use when applying a chain of transforms (e.g. normalize → mapRange → snap) in a tween or callback.
+Composes functions: `pipe(f1, f2, f3)(value)` returns f3(f2(f1(value))).
 
 ```javascript
 const fn = gsap.utils.pipe(
-  (v) => gsap.utils.normalize(0, 100, v),
-  (v) => gsap.utils.snap(0.1, v)
-);
-fn(50); // normalized then snapped
-```
-
-**Classic three-stage pipeline** (clamp → map to screen → snap to grid):
-
-```javascript
-const transformer = gsap.utils.pipe(
   gsap.utils.clamp(0, 100),
   gsap.utils.mapRange(0, 100, 0, window.innerWidth),
   gsap.utils.snap(20)
 );
-transformer(25.874); // clamped, mapped, snapped in one call
+fn(25.874); // clamped, mapped, snapped in one call
 ```
 
-**Color mapping pipeline** (clamp → normalize → interpolate color):
+### wrap(min, max, value?) / wrap(array, index?)
+
+Wraps value into range or cycles through array elements.
 
 ```javascript
-const colorizer = gsap.utils.pipe(
-  gsap.utils.clamp(0, 100),
-  gsap.utils.normalize(0, 100),
-  gsap.utils.interpolate("red", "blue")
-);
-colorizer(25.874); // e.g. "rgba(191,0,64,1)"
-```
-
-**Advanced: `weightedRandom` helper using `pipe`** — picks a random element from an array weighted by an ease curve:
-
-```javascript
-function weightedRandom(collection, ease) {
-  return gsap.utils.pipe(
-    Math.random,                                                    // 0–1
-    gsap.parseEase(ease),                                           // apply ease curve
-    gsap.utils.mapRange(0, 1, -0.5, collection.length - 0.5),      // map to index range
-    gsap.utils.snap(1),                                             // round to integer
-    (i) => collection[i]                                            // pick element
-  );
-}
-const getRandom = weightedRandom([0, 100, 200, 300], "power4");
-getRandom(); // heavily weighted toward higher values
-```
-
-### wrap(values, index?) / wrap(min, max, index?)
-
-Wraps a value (or array index) into the range min–max (inclusive min, exclusive max). Also supports **arrays**: cycles through elements by index. Omit **index** to get a function: `wrap(min, max)(value)` or `wrap(array)(index)`.
-
-```javascript
-// Number range
 gsap.utils.wrap(0, 360, 370);  // 10
 gsap.utils.wrap(0, 360, -10);   // 350
 
-let wrapFn = gsap.utils.wrap(0, 360);
-wrapFn(370); // 10
-
-// Array cycling (3.7+)
 const colors = ["red", "green", "blue"];
 gsap.utils.wrap(colors, 5); // "blue" (index 5 → index 2)
-
-let colorPicker = gsap.utils.wrap(colors);
-colorPicker(5); // "blue"
-colorPicker(6); // "red" (wraps)
 ```
 
-### wrapYoyo(values, index?) / wrapYoyo(min, max, index?)
+### wrapYoyo(min, max, value?) / wrapYoyo(array, index?)
 
-Wraps value in range with a yoyo (bounces at ends). Also supports **arrays**: cycles through elements with yoyo direction. Omit **index** to get a function: `wrapYoyo(min, max)(value)` or `wrapYoyo(array)(index)`.
+Wraps with yoyo (bounces at ends).
 
 ```javascript
-// Number range
 gsap.utils.wrapYoyo(0, 100, 150); // 50 (bounces back)
-
-let wrapY = gsap.utils.wrapYoyo(0, 100);
-wrapY(150); // 50
-
-// Array cycling with yoyo (3.7+)
-const states = ["start", "middle", "end"];
-gsap.utils.wrapYoyo(states, 4); // "middle" (index 4 → 2 → 1, yoyo)
-
-let yoyoPicker = gsap.utils.wrapYoyo(states);
-yoyoPicker(4); // "middle"
+gsap.utils.wrapYoyo(states, 4); // array cycling with yoyo direction
 ```
 
-## CryptoDuels patterns
+## CryptoDuels Patterns
 
 ### VRF seed → coin rotation
 
-Map the VRF-derived result (a large uint, normalized 0–1 off-chain) to a visual spin angle. Uses `mapRange` function form so the same mapper is reused per frame.
-
 ```javascript
-// vrfProgress: number 0–1 derived from uint256 seed
 const mapToSpin = gsap.utils.mapRange(0, 1, 0, 1800); // 5 full rotations max
 gsap.to(".coin", { rotation: mapToSpin(vrfProgress), duration: 2, ease: "power2.out" });
 ```
 
 ### Snap to USDC tier amounts
-
-Snap a raw input value to the nearest valid duel amount (e.g. 1, 5, 10, 25, 50 USDC).
 
 ```javascript
 const TIERS = [1, 5, 10, 25, 50];
@@ -383,30 +248,26 @@ snapTier(7); // 5
 snapTier(18); // 10
 ```
 
-### Distribute stagger for duel result cards
-
-Spread scale or opacity across multiple result cards from the center outward.
+### Distribute stagger for result cards
 
 ```javascript
 gsap.to(".result-card", {
   scale: gsap.utils.distribute({ base: 0.8, amount: 0.4, from: "center", ease: "power1.inOut" }),
   opacity: gsap.utils.distribute({ base: 0.5, amount: 0.5, from: "center" }),
-  duration: 0.6,
-  stagger: { amount: 0.3, from: "center" }
+  duration: 0.6, stagger: { amount: 0.3, from: "center" }
 });
 ```
 
-## Best practices
+## Best Practices
 
-- ✅ Omit the value argument to get a reusable function when the same range/config is used many times (e.g. scroll handler, tween callback): `let mapFn = gsap.utils.mapRange(0, 1, 0, 360); mapFn(progress)`.
-- ✅ Use **snap** for grid-aligned or step-based values; use **toArray** when GSAP or your code needs a real array from a selector or NodeList.
-- ✅ Use **gsap.utils.selector(scope)** in components so selectors are scoped to a container or ref.
+- ✅ Omit the value argument to get a reusable function when reusing the same config
+- ✅ Use **snap** for grid-aligned or step-based values
+- ✅ Use **gsap.utils.selector(scope)** in components so selectors are scoped
+- ✅ Use **pipe** to chain transforms: `clamp → mapRange → snap`
 
 ## Do Not
 
-- ❌ Assume **mapRange** / **normalize** handle units; they work on numbers. Use **getUnit** / **unitize** when units matter.
-- ❌ Override or rely on undocumented behavior; stick to the documented API.
+- ❌ Assume **mapRange** / **normalize** handle units — they work on numbers only
+- ❌ Override or rely on undocumented behavior
 
-### Learn More
-
-https://gsap.com/docs/v3/HelperFunctions
+Learn more: https://gsap.com/docs/v3/HelperFunctions
