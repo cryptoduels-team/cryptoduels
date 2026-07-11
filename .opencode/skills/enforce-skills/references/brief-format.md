@@ -30,6 +30,10 @@ Referencia para `enforce-skills/SKILL.md` Paso 5. Formato exacto que debe imprim
 
 ### SDD Status
 - Artifacts existentes: (listar o "ninguno — se crearan en Paso 8")
+
+### Grill gate
+- `grill: needed` — (SUSTANCIAL siempre; MODERADO si se marca aqui. Razon: terminos fuzzy / decisiones sin resolver / edge cases / CONTEXT.md ausente)
+- `grill: skip` — (TRIVIAL siempre; MODERADO si specs claras y dominio establecido)
 ```
 
 ## Filtro senior antes de presentar (gate obligatorio)
