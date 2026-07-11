@@ -33,9 +33,9 @@ rules:
 
   - id: gsap-core/config-animation-boundary
     type: config
-    target: "apps/web/app/(marketing)/**/*.{ts,tsx}"
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
     expect: "gsap"
-    description: "GSAP solo en route group (marketing) para landing page scrolltelling"
+    description: "GSAP solo en src/landing/ para landing page scrolltelling"
     severity: error
 
   - id: gsap-core/pattern-register-plugin

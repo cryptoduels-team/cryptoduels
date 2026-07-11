@@ -29,7 +29,7 @@ rules:
     type: version
     target: "package.json"
     expect: "@phosphor-icons/react"
-    description: @phosphor-icons/react is the required icon library, not lucide-react
+    description: "@phosphor-icons/react is the required icon library, not lucide-react"
     severity: error
 
   # --- ANTI-PATTERN rules ---
@@ -65,14 +65,14 @@ rules:
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts,css}"
     expect: "transition.*all"
-    description: transition: all is banned — must specify explicit property + motion token
+    description: "transition: all is banned — must specify explicit property + motion token"
     severity: warn
 
   - id: design-taste-frontend/no-emoji
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "aria-hidden.*true"
-    description: Emojis banned in code/markup — use Radix, Phosphor, or SVG primitives instead
+    expect: '[\x{1F300}-\x{1F9FF}]'
+    description: Emojis banned in code/markup — use Radix, Phosphor, or SVG primitives instead. aria-hidden on decorative icons is correct a11y, not emoji usage.
     severity: warn
 
   # --- PATTERN rules ---
