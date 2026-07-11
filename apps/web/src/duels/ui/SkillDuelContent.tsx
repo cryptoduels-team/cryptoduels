@@ -10,7 +10,10 @@ import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResultState } from '@/duels/ui/ResultState';
 import { buildSkillDuelResult } from '@/duels/ui/build-skill-duel-result';
-import { ChessGameStartListener, PongGameStartListener } from '@/duels/ui/skill-game-start-listeners';
+import {
+  ChessGameStartListener,
+  PongGameStartListener,
+} from '@/duels/ui/skill-game-start-listeners';
 import {
   initialSkillDuelState,
   type SkillPhase,
@@ -188,7 +191,7 @@ export function SkillDuelContent({
     >
       {/* Background radial glow */}
       <div
-        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-all duration-[800ms] ease-out"
+        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[800ms] ease-out"
         aria-hidden="true"
         style={{
           width: 680,
@@ -305,4 +308,3 @@ export function SkillDuelContent({
     </div>
   );
 }
-

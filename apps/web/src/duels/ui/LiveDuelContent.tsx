@@ -28,7 +28,11 @@ import { phaseVariants } from '@/duels/lib/phase-variants';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { CancelledState } from '@/duels/ui/CancelledState';
-import { DuelConnectWalletGate, getGlowColor, LiveDuelFallback } from '@/duels/ui/live-duel-helpers';
+import {
+  DuelConnectWalletGate,
+  getGlowColor,
+  LiveDuelFallback,
+} from '@/duels/ui/live-duel-helpers';
 import { initialLiveDuelState, liveDuelReducer } from '@/duels/ui/live-duel-reducer';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
@@ -241,7 +245,7 @@ function LiveDuelContentInner() {
     >
       {/* Background radial glow */}
       <div
-        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-all duration-[800ms] ease-out"
+        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[800ms] ease-out"
         aria-hidden="true"
         style={{
           width: 680,
@@ -286,10 +290,7 @@ function LiveDuelContentInner() {
       >
         <AnimatePresence mode="wait">
           {phase === 'choosing' && (
-            <m.div
-              key="choosing"
-              {...PHASE_PANEL_PROPS}
-            >
+            <m.div key="choosing" {...PHASE_PANEL_PROPS}>
               <CoinFlipChoice
                 isChooser={isChooser}
                 onChoice={handleChoice}
@@ -299,19 +300,13 @@ function LiveDuelContentInner() {
           )}
 
           {phase === 'resolving' && (
-            <m.div
-              key="resolving"
-              {...PHASE_PANEL_PROPS}
-            >
+            <m.div key="resolving" {...PHASE_PANEL_PROPS}>
               <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />
             </m.div>
           )}
 
           {phase === 'result' && result && (
-            <m.div
-              key="result"
-              {...PHASE_PANEL_PROPS}
-            >
+            <m.div key="result" {...PHASE_PANEL_PROPS}>
               <ResultState
                 result={result}
                 playerAddress={address}
@@ -322,10 +317,7 @@ function LiveDuelContentInner() {
           )}
 
           {phase === 'cancelled' && (
-            <m.div
-              key="cancelled"
-              {...PHASE_PANEL_PROPS}
-            >
+            <m.div key="cancelled" {...PHASE_PANEL_PROPS}>
               <CancelledState
                 reason={cancelReason ?? 'emergency'}
                 entryAmount={tier?.amount ?? '0.00'}

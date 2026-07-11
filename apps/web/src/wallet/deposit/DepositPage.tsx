@@ -124,7 +124,12 @@ export function DepositPage() {
 
             {/* 2-step progress (only visible during transaction) */}
             {isBusy && (
-              <div className="flex items-center gap-3 text-sm" role="status" aria-live="polite" aria-atomic="true">
+              <div
+                className="flex items-center gap-3 text-sm"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+              >
                 <StepBadge
                   active={isApproveStep}
                   done={isDepositStep || step === 'done'}
@@ -172,15 +177,13 @@ export function DepositPage() {
                 // (cross-model R1 MEDIUM: appending !isWalletReady at the top of
                 // the gate would trap users in an unrecoverable state if wagmi
                 // flips back to undefined post-success).
-                step !== 'done' &&
-                step !== 'error' &&
-                (!isWalletReady || !hasAmount || isBusy)
+                step !== 'done' && step !== 'error' && (!isWalletReady || !hasAmount || isBusy)
               }
               onClick={handleDeposit}
               className={cn(
                 'flex w-full items-center justify-center gap-2 rounded-full py-4',
                 'font-display text-[16px] font-bold text-accent-foreground',
-                'transition-all active:scale-[0.97] focus-visible:outline-none',
+                'transition-[colors,transform] active:scale-[0.97] focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
                 isWalletReady && hasAmount && !isBusy
@@ -190,9 +193,7 @@ export function DepositPage() {
               )}
               aria-busy={isBusy}
               aria-disabled={
-                step !== 'done' &&
-                step !== 'error' &&
-                (!isWalletReady || !hasAmount || isBusy)
+                step !== 'done' && step !== 'error' && (!isWalletReady || !hasAmount || isBusy)
               }
             >
               {isBusy && (
@@ -203,7 +204,11 @@ export function DepositPage() {
 
             {/* Error */}
             {depositError && (
-              <p id={`${errorId}-deposit-error`} role="alert" className="text-center font-body text-[13px] text-danger-hover">
+              <p
+                id={`${errorId}-deposit-error`}
+                role="alert"
+                className="text-center font-body text-[13px] text-danger-hover"
+              >
                 {depositError}
               </p>
             )}

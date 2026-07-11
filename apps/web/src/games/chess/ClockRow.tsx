@@ -37,7 +37,7 @@ export function ClockRow({
     <m.div
       animate={{ scale: isActive ? 1.02 : 1 }}
       transition={spring.gentle}
-      className={`flex items-center justify-between rounded-lg border px-3 py-1.5 transition-all duration-200 ${borderClass}`}
+      className={`flex items-center justify-between rounded-lg border px-3 py-1.5 transition-colors duration-200 ${borderClass}`}
       aria-label={`${label}: ${display}`}
     >
       <span className="text-[10px] uppercase tracking-widest text-text-dimmed">{label}</span>

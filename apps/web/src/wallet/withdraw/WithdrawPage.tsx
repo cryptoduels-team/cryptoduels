@@ -164,7 +164,7 @@ export function WithdrawPage() {
                   'rounded-full px-3.5 py-1.5',
                   'font-body text-[12px] font-semibold text-accent',
                   'bg-accent/[0.094] border border-accent/25',
-                  'transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                   balanceLoading
                     ? 'cursor-not-allowed opacity-50'
                     : 'hover:bg-accent/[0.14] active:scale-[0.95]',
@@ -229,7 +229,7 @@ export function WithdrawPage() {
               className={cn(
                 'flex w-full items-center justify-center gap-2 rounded-full py-4',
                 'font-display text-[16px] font-bold text-accent-foreground',
-                'transition-all active:scale-[0.97] focus-visible:outline-none',
+                'transition-[colors,transform] active:scale-[0.97] focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
                 address && hasAmount && !exceedsBalance && !isBusy && !balanceLoading
