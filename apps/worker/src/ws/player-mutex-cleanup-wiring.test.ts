@@ -42,5 +42,4 @@ it('pm.2 — after connect/disconnect cycles, mutex map stays bounded', async ()
   // cleanup should use the address parameter in the del key
   expect(playerMutexSource.includes('LOCK_PREFIX')).toBe(true);
   expect(playerMutexSource.includes('address')).toBe(true);
-  expect(true).toBe(true);
 });

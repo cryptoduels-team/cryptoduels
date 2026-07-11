@@ -59,9 +59,6 @@ it('abort.2 — drain resolves when all inflight promises complete before timeou
   // drain should complete since inflight resolves quickly
   await resultPromise;
   await fastResolver.drain(1000);
-
-  // If drain works normally (all inflight resolved), this passes
-  expect(true).toBe(true);
 });
 
 // ── abort.3 — drain timeout doesn't leave orphaned promises ────────────
