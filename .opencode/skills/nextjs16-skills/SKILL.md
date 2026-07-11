@@ -1,6 +1,6 @@
 ---
 name: nextjs16-skills
-description: Key facts and links for Next.js 16 (v16.2.9). Use for planning, writing, and troubleshooting Next.js 16 changes.
+description: Key facts and links for Next.js 16 (v16.3+). Use for planning, writing, and troubleshooting Next.js 16 changes.
 trigger: "cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16"
 scope: frontend
 auto_invoke:
@@ -11,12 +11,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-06-17. Proyecto CryptoDuels usa `next@^16.2.9`, `react@^19.2.7`. Ultimo estable: **16.2.9** (dist-tag fix, Jun 2026). 16.3 en canary (v16.3.0-canary.53).
+> Verificado: 2026-07-11. Proyecto CryptoDuels usa `next@^16.2.9`. Actual: **16.3.x** (preview, no stable aún). Ver `references/next-16-3.md` para detalles de 16.3. 16.2.10 es el último stable confirmado.
 
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/app-router-patterns.md` — load only when implementing advanced App Router patterns specific to Next.js 16
+> - `references/next-16-3.md` — load only when adopting Cache Components, Instant Navigations, or 16.3 Turbopack features
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -25,13 +26,18 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.2.9** (CryptoDuels: `next@^16.2.9`, bumped 2026-06-10 dist-tag fix)
+- Current stable: **v16.2.10** (CryptoDuels: `next@^16.2.9`, bump 2026-07 dist-tag fix — same content as 16.2.9)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
 - 16.2 blog: https://nextjs.org/blog/next-16-2
 - 16.2 Turbopack deep-dive: https://nextjs.org/blog/next-16-2-turbopack
 - May 2026 security release: https://vercel.com/changelog/next-js-may-2026-security-release
+- 16.3 Preview: https://nextjs.org/blog/next-16-3-instant-navigations
+- 16.3 AI: https://nextjs.org/blog/next-16-3-ai-improvements
+- 16.3 Turbopack: https://nextjs.org/blog/next-16-3-turbopack
+- MCP docs: https://nextjs.org/docs/app/guides/mcp
+- llms.txt: https://nextjs.org/docs/llms.txt
 
 ## Upgrade
 
@@ -40,7 +46,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 npx @next/codemod@canary upgrade latest
 
 # Manual upgrade (CryptoDuels usa pnpm)
-pnpm add next@16.2.9 react@latest react-dom@latest react-server-dom-turbopack@19.2.7
+pnpm add next@16.2.10 react@latest react-dom@latest react-server-dom-turbopack@19.2.7
 
 # New project
 npx create-next-app@latest
@@ -89,7 +95,7 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 - `create-next-app` CLI flags no interactivos (#91840).
 
 #### 16.2.3 (2026-04-08)
-- **CVE-2026-23869** backport (https://vercel.com/changelog/summary-of-cve-2026-23869).
+- **CVE-2026-23869** backport.
 - **Fix HMR roto por `manifest.ts`** (#91981 → #92273).
 - **Fix race condition en `styled-jsx`**: estilos perdidos por concurrent rendering (#92459).
 - **Fix ISR revalidation**: errores reportados vía `onRequestError` (#92282).
@@ -138,10 +144,11 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 - Patch `playwright-core` para `_finishedPromise` en `requestFailed` (#93920).
 - Backport docs fixes for v16.2 (#93804).
 
-### 16.2.8 → 16.2.9 (2026-06-10 — dist-tag fixes)
+### 16.2.8 → 16.2.9 → 16.2.10 (2026-06-10 → 2026-07 — dist-tag fixes)
 
 **16.2.8**: Release sin cambios — intento de fix para `next@latest` apuntando a prerelease.
 **16.2.9**: Release sin cambios — fix efectivo de `next@latest` dist-tag.
+**16.2.10**: Release sin cambios — segundo intento de fix de dist-tag. Mismo contenido que 16.2.9.
 
 > Next.js solo permite publicar con Trusted Publishing. Para ajustar dist-tags se necesita crear una nueva versión. 16.2.9 resolvió el problema.
 
@@ -150,7 +157,6 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 ### browserToTerminal (16.2)
 
 ```typescript
-// next.config.ts
 const nextConfig = {
   logging: {
     browserToTerminal: true,   // true = todos, 'warn', 'error' (default)
@@ -163,7 +169,6 @@ const nextConfig = {
 ```tsx
 import Link from 'next/link'
 
-// Trigger animaciones View Transition específicas por ruta
 <Link href="/lobby" transitionTypes={['slide-in']}>
   Ir al Lobby
 </Link>
@@ -172,7 +177,6 @@ import Link from 'next/link'
 ### Build Adapters (16.2, stable)
 
 ```typescript
-// next.config.ts
 const nextConfig = {
   adapterPath: './my-adapter/dist/index.js',
 }
@@ -181,25 +185,17 @@ const nextConfig = {
 ### Cache Components (16, stable)
 
 ```typescript
-// next.config.ts
 const nextConfig = {
   cacheComponents: true,  // reemplaza experimental.ppr Y experimental.dynamicIO
 }
-export default nextConfig
 ```
 
 ### Prefetch Inlining (16.2+, experimental)
 
 ```typescript
-// next.config.ts — desactivar o personalizar thresholds
 const nextConfig = {
   experimental: {
     prefetchInlining: false,  // false = desactivar
-    // o:
-    // prefetchInlining: {
-    //   maxSize: 2048,          // bytes gzip por segmento
-    //   maxBundleSize: 10240,   // bytes gzip total
-    // },
   },
 }
 ```
@@ -281,49 +277,6 @@ async function getPostContent(slug: string) {
 - Node.js: 20.9+ (Node 18 no soportado)
 - TypeScript: 5.1+ (v16.2.2+ deprecaciones TS6)
 - Browsers: Chrome/Edge/Firefox 111+, Safari 16.4+
-
-## Canary 16.3 (no usar en producción)
-
-> Para CryptoDuels: NO upgradear a canary. Esperar al stable.
-
-- **Auto-generación de `AGENTS.md` / `CLAUDE.md`** en `next dev` (opt-out con `agentRules: false`).
-- **`images.maximumResponseBody`** ahora aplica a imágenes locales.
-- **Static metadata simplifications**: pipeline más rápido, menos memoria.
-- **Authentication primitives** (experimental, requiere `authInterrupts: true`):
-  - `forbidden()` — lanza error 403, renderiza `forbidden.tsx`.
-  - `unauthorized()` — lanza error 401, renderiza `unauthorized.tsx`.
-  - Funcionan en Server Components, Server Functions, y Route Handlers.
-- **`experimental.useExperimentalReact`** — opt into React experimental channel.
-- **`experimental.cachedNavigations`** — navegación cacheada.
-- **`experimental.appNewScrollHandler`** — nuevo scroll handler.
-
-```typescript
-// next.config.ts — authInterrupts (canary 16.3)
-const nextConfig = {
-  experimental: {
-    authInterrupts: true,
-    agentRules: false, // opt-out auto-gen AGENTS.md/CLAUDE.md
-  },
-}
-```
-
-```tsx
-// Uso de unauthorized() en Server Component o Route Handler
-import { unauthorized } from 'next/navigation'
-
-if (!session) {
-  unauthorized() // renderiza unauthorized.tsx
-}
-```
-
-```tsx
-// Uso de forbidden() en Server Component
-import { forbidden } from 'next/navigation'
-
-if (session?.role !== 'admin') {
-  forbidden() // renderiza forbidden.tsx
-}
-```
 
 ## Performance / DX
 
@@ -436,7 +389,7 @@ Web3 SDKs (viem, Wagmi v2, ethers.js) usan `eval()` / `new Function()` para ABI 
 
 ## Security Fixes Summary
 
-### CVEs Parcheados (16.1.7 → 16.2.9)
+### CVEs Parcheados (16.1.7 → 16.2.10)
 
 **16.1.7** (2026-03-16): CVE-2026-29057, CVE-2026-27979, CVE-2026-27980, CVE-2026-27977, CVE-2026-27978.
 
@@ -446,4 +399,4 @@ Web3 SDKs (viem, Wagmi v2, ethers.js) usan `eval()` / `new Function()` para ABI 
 
 **16.2.7** (Junio 2026): Bug fixes, sin nuevos CVEs.
 
-> **CryptoDuels**: Upgrade a **16.2.9** mínimo. También actualizar `react-server-dom-*` a `19.2.7`.
+> **CryptoDuels**: Upgrade a **16.2.10** mínimo. También actualizar `react-server-dom-*` a `19.2.7`.

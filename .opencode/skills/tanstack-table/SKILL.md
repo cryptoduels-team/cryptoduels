@@ -12,121 +12,46 @@ auto_invoke:
 
 ```bash
 pnpm add @tanstack/react-table
-# shadcn Table component (HTML shell only — no logic)
-npx shadcn@latest add table
+npx shadcn@latest add table  # HTML shell only — no logic
 ```
 
-Use **v8 stable** API throughout. Do NOT use v9/alpha API (`useTable`, `tableFeatures`, `createCoreRowModel`).
+Use **v8 stable API**. Do NOT use v9/alpha API (`useTable`, `tableFeatures`, `createCoreRowModel`).
 
-> **Estado de v9 (verificado 2026-06-16):** v9 en **beta** (`9.0.0-beta.12`, 14 jun 2026) — salió de alpha. Cambios: `features` público (antes `_features`), `useReactTable` → `useTable`, row models dentro de `tableFeatures()`. Proyecto se queda en v8 (`@tanstack/react-table@^8.21.3`).
-
----
+> **Estado de v9 (verificado 2026-07):** v9 en **beta** (`9.0.0-beta.12`). Cambios: `features` público, `useReactTable` → `useTable`, row models dentro de `tableFeatures()`. Proyecto se queda en v8 (`@tanstack/react-table@^8.21.3`).
 
 ## Column Definitions
 
-Use `createColumnHelper<TData>()` for type-safe columns. Three column types:
-
-- **accessor** — maps to a data field, sortable/filterable
-- **display** — no data field, for action buttons or computed cells
-- **group** — groups columns under a header
+Use `createColumnHelper<TData>()` for type-safe columns. Three types: **accessor**, **display**, **group**.
 
 ```typescript
-// duels/components/duel-table/columns.tsx
-import { createColumnHelper } from '@tanstack/react-table'
-import type { DuelRecord } from '@/history/data/duel-types'
-
 const col = createColumnHelper<DuelRecord>()
 
 export const duelColumns = col.columns([
-  col.accessor('game', {
-    header: 'Juego',
-    cell: (info) => <GameIcon game={info.getValue()} />,
-    enableSorting: false,
-  }),
-  col.accessor('opponentAddress', {
-    header: 'Oponente',
-    cell: (info) => <AddressBadge address={info.getValue()} />,
-    enableColumnFilter: false,
-  }),
-  col.accessor('entryAmount', {
-    header: 'Entrada',
-    cell: (info) => <UsdcAmount value={info.getValue()} />,
-    sortingFn: 'alphanumeric',
-  }),
-  col.accessor('result', {
-    header: 'Resultado',
-    cell: (info) => <ResultBadge result={info.getValue()} />,
-    filterFn: 'equals',
-  }),
-  col.accessor('resolvedAt', {
-    header: 'Fecha',
-    cell: (info) => <RelativeTime timestamp={info.getValue()} />,
-    sortingFn: 'datetime',
-  }),
-  col.display({
-    id: 'tx',
-    header: 'TX',
-    cell: (info) => (
-      <TxLink txHash={info.row.original.txHash} />
-    ),
-  }),
+  col.accessor('game', { header: 'Juego', cell: (info) => <GameIcon game={info.getValue()} /> }),
+  col.accessor('entryAmount', { header: 'Entrada', cell: (info) => <UsdcAmount value={info.getValue()} />, sortingFn: 'alphanumeric' }),
+  col.accessor('result', { header: 'Resultado', cell: (info) => <ResultBadge result={info.getValue()} />, filterFn: 'equals' }),
+  col.display({ id: 'tx', header: 'TX', cell: (info) => <TxLink txHash={info.row.original.txHash} /> }),
 ])
 ```
 
 Wrap in `col.columns([...])` for better inference — never export a raw array.
-
----
 
 ## Basic Table Component
 
 shadcn `<Table>` renders HTML. TanStack `useReactTable` owns all state logic.
 
 ```typescript
-// shared/ui/DataTable.tsx
-'use client'
-
-import {
-  useReactTable,
-  getCoreRowModel,
-  flexRender,
-  type ColumnDef,
-  type SortingState,
-  type ColumnFiltersState,
-  type PaginationState,
-} from '@tanstack/react-table'
-import {
-  Table, TableBody, TableCell, TableHead,
-  TableHeader, TableRow,
-} from '@/shared/ui/table'
-
-interface DataTableProps<TData> {
-  columns: ColumnDef<TData, unknown>[]
-  data: TData[]
-  rowCount?: number
-  sorting?: SortingState
-  onSortingChange?: (s: SortingState) => void
-  pagination?: PaginationState
-  onPaginationChange?: (p: PaginationState) => void
-  emptyMessage?: string
-  ariaLabel?: string
-}
-
 export function DataTable<TData>({
   columns, data, rowCount,
-  sorting, onSortingChange,
-  columnFilters, onColumnFiltersChange,
+  sorting, onSortingChange, columnFilters, onColumnFiltersChange,
   pagination, onPaginationChange,
 }: DataTableProps<TData>) {
   const table = useReactTable({
-    data,
-    columns,
-    rowCount,                         // required for server-side page count
+    data, columns, rowCount,
     state: { sorting, columnFilters, pagination },
-    onSortingChange,
-    onColumnFiltersChange,
-    onPaginationChange,
+    onSortingChange, onColumnFiltersChange, onPaginationChange,
     getCoreRowModel: getCoreRowModel(),
-    manualSorting: true,              // always — server-side ready from day 1
+    manualSorting: true,
     manualFiltering: true,
     manualPagination: true,
   })
@@ -135,41 +60,28 @@ export function DataTable<TData>({
     <div className="rounded-border border border-border-subtle">
       <Table>
         <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead
-                  key={header.id}
-                  onClick={header.column.getToggleSortingHandler()}
-                  className={header.column.getCanSort() ? 'cursor-pointer select-none' : ''}
-                >
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(header.column.columnDef.header, header.getContext())}
-                  {header.column.getIsSorted() === 'asc' && ' ↑'}
-                  {header.column.getIsSorted() === 'desc' && ' ↓'}
+          {table.getHeaderGroups().map((hg) => (
+            <TableRow key={hg.id}>
+              {hg.headers.map((h) => (
+                <TableHead key={h.id} onClick={h.column.getToggleSortingHandler()}
+                  className={h.column.getCanSort() ? 'cursor-pointer select-none' : ''}>
+                  {!h.isPlaceholder && flexRender(h.column.columnDef.header, h.getContext())}
+                  {h.column.getIsSorted() === 'asc' && ' ↑'}
+                  {h.column.getIsSorted() === 'desc' && ' ↓'}
                 </TableHead>
               ))}
             </TableRow>
           ))}
         </TableHeader>
         <TableBody>
-          {table.getRowModel().rows.length ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="h-24 text-center text-foreground-muted">
-                Sin resultados
-              </TableCell>
+          {table.getRowModel().rows.length ? table.getRowModel().rows.map((row) => (
+            <TableRow key={row.id}>
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+              ))}
             </TableRow>
+          )) : (
+            <TableRow><TableCell colSpan={columns.length} className="h-24 text-center text-foreground-muted">Sin resultados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
@@ -178,131 +90,53 @@ export function DataTable<TData>({
 }
 ```
 
----
-
 ## React Compiler Compatibility (CRITICAL)
 
-TanStack Table v8 is **incompatible with React Compiler** (React Compiler PR #31820). `useReactTable` returns a stable object whose methods read mutable internal state — the compiler memoizes the render and the table silently stops reacting to data/sorting/pagination changes in a production build.
+`useReactTable` returns a stable object whose methods read mutable internal state — React Compiler memoizes the render and the table silently stops reacting to changes in production.
 
-**Mandate:** Every component that calls `useReactTable` MUST declare `'use no memo'` as the first statement inside the function body.
+**Mandate**: Every component that calls `useReactTable` MUST declare `'use no memo'` as the FIRST statement inside the function body.
 
-Enforced by invariant test: `src/shared/ui/react-table-compiler-optout.test.ts` — fails the build if any production `.tsx` uses `useReactTable` without the directive.
+Enforced by invariant test: `src/shared/ui/react-table-compiler-optout.test.ts`.
 
-**Future path:** React Compiler PR #34027 teaches the compiler to auto-skip known-incompatible libraries (including TanStack Table).
+## Sorting & Filtering & Pagination
 
----
-
-## Sorting
-
-Always use `manualSorting: true` — even during the mock-data phase. This ensures zero migration cost when the API is ready.
+Always `manualSorting: true`, `manualFiltering: true`, `manualPagination: true`.
 
 ```typescript
-// State lives in the parent page component
-const [sorting, setSorting] = useState<SortingState>([
-  { id: 'resolvedAt', desc: true },   // default: newest first
-])
-```
-
-Map TanStack sort state to API params:
-
-```typescript
-const sortParam = sorting[0]
-  ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}`
-  : '-resolvedAt'
-```
-
----
-
-## Filtering
-
-Always use `manualFiltering: true`. For game type, use a faceted select outside the table:
-
-```typescript
+// State in parent page
+const [sorting, setSorting] = useState<SortingState>([{ id: 'resolvedAt', desc: true }])
 const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
+const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
 
-// Extract filter values for the query
-const gameFilter = columnFilters.find((f) => f.id === 'game')?.value as string | undefined
-const resultFilter = columnFilters.find((f) => f.id === 'result')?.value as string | undefined
+// Map to API params
+const sortParam = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : '-resolvedAt'
 ```
 
-Toolbar (`duel-table-toolbar.tsx`) con `FunnelSimple` de `@phosphor-icons/react` (weight="light"). El helper `setFilter(id, value)` añade o elimina el filtro del array `columnFilters` y propaga vía `onColumnFiltersChange`. Renderiza `<GameFilterSelect>` y `<ResultFilterSelect>` como selects externos — no inputs en celdas.
+**Pagination controls**: prev/next buttons with `table.previousPage()` / `table.nextPage()`, disabled via `table.getCanPreviousPage()` / `table.getCanNextPage()`.
 
----
+**Filtering**: Use faceted selects outside the table (not inline inputs). Reset `pageIndex: 0` when filters change.
 
-## Pagination
+## Virtualization (> 500 filas)
 
-Always use `manualPagination: true`. Pass `rowCount` so TanStack can compute `pageCount`.
-
-```typescript
-const [pagination, setPagination] = useState<PaginationState>({
-  pageIndex: 0,
-  pageSize: 20,
-})
-```
-
-Pagination controls:
-
-```tsx
-// duels/components/duel-table/duel-table-pagination.tsx
-export function TablePagination({
-  table,
-}: { table: ReturnType<typeof useReactTable<DuelRecord>> }) {
-  return (
-    <div className="flex items-center justify-between px-2 py-3">
-      <span className="text-sm text-foreground-muted">
-        Página {table.getState().pagination.pageIndex + 1} de{' '}
-        {table.getPageCount()}
-      </span>
-      <div className="flex gap-2">
-        <button
-          onClick={() => table.previousPage()}
-          disabled={!table.getCanPreviousPage()}
-          className="btn-ghost text-sm disabled:opacity-40"
-        >
-          Anterior
-        </button>
-        <button
-          onClick={() => table.nextPage()}
-          disabled={!table.getCanNextPage()}
-          className="btn-ghost text-sm disabled:opacity-40"
-        >
-          Siguiente
-        </button>
-      </div>
-    </div>
-  )
-}
-```
-
----
-
-## Virtualización (> 500 filas)
-
-TanStack Table NO trae virtualización built-in. Para listas largas usa `@tanstack/react-virtual` (ya instalado: `^3.13.24`).
+TanStack Table NO includes virtualization. Use `@tanstack/react-virtual` (installed: `^3.13.24`).
 
 | Tabla | Virtualizar |
 |------|---|
-| `DuelTable`, `TransactionTable` (paginadas 20/page) | NO |
-| `LeaderboardTable` (top 100 con scroll infinito > 200 filas en DOM) | SÍ |
-| `LobbyPlayerList` (jugadores online > 500) | SÍ |
+| `DuelTable`, `TransactionTable` (paginated 20/page) | NO |
+| `LeaderboardTable` (> 200 rows) | SÍ |
+| `LobbyPlayerList` (> 500) | SÍ |
 
-### Patrón base — altura fija (recomendado para CryptoDuels)
+### Fixed height pattern (recommended)
 
 ```tsx
-// lobby/components/lobby-player-table.tsx
-const parentRef = useRef<HTMLDivElement>(null)
-const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel() })
-const { rows } = table.getRowModel()
-
 const rowVirtualizer = useVirtualizer({
   count: rows.length,
   getScrollElement: () => parentRef.current,
-  estimateSize: () => 48,           // altura FIJA: sin jitter
-  overscan: 10,                     // buffer fuera del viewport
+  estimateSize: () => 48,
+  overscan: 10,
 })
 
 return (
-  // contain: strict y overflowAnchor: none son OBLIGATORIOS (v3.13+)
   <div ref={parentRef} className="h-[600px] overflow-auto"
        style={{ contain: 'strict', overflowAnchor: 'none' }}>
     <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}>
@@ -324,167 +158,89 @@ return (
 )
 ```
 
-### Patrón dinámico — altura variable (v3.13+)
+**Rules**: `<div>` with flex (not `<table>` — `position: absolute` breaks native `<tr>/<td>` layout). Virtualize over TanStack's already-sorted/filtered `rows`. **DO NOT mix virtualization + pagination**.
 
-Para filas con altura variable, usa `measureElement` + `data-index` en cada fila. Ver implementación completa en `references/advanced-patterns.md`.
+> **v3.13.13 fix**: `getTotalSize()` auto-updates when `count` changes — critical for filter resets.
+> **v3.13.8 regression**: `scrollToIndex` with dynamic height can fail. Use v3.13.13+.
 
-Claves:
-- `estimateSize` debe devolver el tamaño MÁXIMO esperado
-- `ref={rowVirtualizer.measureElement}` directo (no callback) + `data-index={vRow.index}` obligatorio en el nodo
-- `contain: 'strict'` y `overflowAnchor: 'none'` en el contenedor scroll
+## Advanced Features (v8.14+)
 
-> **v3.13.13 fix:** `getTotalSize()` ahora se actualiza automáticamente cuando cambia `count` — crítico al resetear filtros.
-> **Regresión v3.13.8:** `scrollToIndex` con altura dinámica puede fallar. Usar v3.13.13+.
-
-**Reglas:** `<div>` con flex en lugar de `<table>` (`position: absolute` rompe layout nativo de `<tr>/<td>`). El row model de TanStack sigue funcionando — virtualizas sobre `rows` ya sorteado/filtrado. NO mezclar virtualización + paginación: una u otra.
-
----
-
-## Características avanzadas (v8.14+)
-
-### Custom Features (`_features`)
-
-Desde v8.14, puedes extender el table instance con features propias usando la opción `_features`. La feature objeto define `getInitialState`, `createTable` y declara sus tipos vía module augmentation. Ver ejemplo type-safe completo en `references/advanced-patterns.md`.
-
-```ts
-const table = useReactTable({
-  _features: [DensityFeature],
-  columns,
-  data,
-  // ...
-})
-```
-
-Útil para encapsular comportamiento repetido (ej: row density, row highlighting). Los tipos se extienden via module augmentation sobre `@tanstack/react-table`.
-
-### Column Pinning (sticky)
+### Column Pinning
 
 ```typescript
 const table = useReactTable({
   enableColumnPinning: true,
   initialState: { columnPinning: { left: ['game'], right: ['tx'] } },
-  // ...
 })
 ```
 
-Aplicar en cada `<th>` y `<td>` un helper `getCommonPinningStyles(column)` que calcula `position: sticky`, `left`/`right` con `getStart`/`getAfter`, `zIndex`, y sombras en los bordes izquierdo/derecho del grupo. Ver implementación completa en `references/advanced-patterns.md`.
+Apply `getCommonPinningStyles(column)` to `<th>` and `<td>`. Requires `border-collapse: separate`.
 
-> En CryptoDuels: considerar pin de `game` (izquierda) y `tx` (derecha) en tablas con muchas columnas en mobile landscape. Requiere `border-collapse: separate`.
+### Column Resizing — performant pattern
 
-### Column Resizing — patrón performant
+`column.getSize()` in each cell causes lag. Official pattern:
+1. `useMemo` over `columnSizingInfo` + `columnSizing` → CSS vars `--header-{id}-size` / `--col-{id}-size`
+2. Inject vars in wrapper with `style={{ ...columnSizeVars }}`
+3. Each cell uses `width: calc(var(--col-{id}-size) * 1px)`
+4. `MemoizedTableBody` with `data` reference comparison
 
-`column.getSize()` en cada celda causa lag en tablas grandes. Patrón oficial:
+Use `columnResizeMode: 'onEnd'` (default); `'onChange'` only with CSS vars pattern active.
 
-1. **`useMemo`** sobre `columnSizingInfo` + `columnSizing` → genera CSS vars `--header-{id}-size` y `--col-{id}-size`
-2. Inyectar las vars en el wrapper con `style={{ ...columnSizeVars }}`
-3. Cada celda usa `width: calc(var(--col-{id}-size) * 1px)` — sin llamar `getSize()`
-4. `MemoizedTableBody` con comparación por `data` referencia — evita re-render de filas durante drag
+### Custom Features (`_features`)
 
-Ver implementación completa en `references/advanced-patterns.md`.
-
-Usar `columnResizeMode: 'onEnd'` (default); `'onChange'` solo con el patrón CSS vars activo.
-
----
+Extend table instance with custom features via `_features` option. Define `getInitialState`, `createTable`, and declare types via module augmentation.
 
 ## TanStack Query Integration
 
 Table state drives query keys. When state changes, React Query refetches automatically.
 
 ```typescript
-// duels/components/duel-table/use-duel-table-query.ts
-export function useDuelTableQuery(
-  sorting: SortingState,
-  columnFilters: ColumnFiltersState,
-  pagination: PaginationState,
-) {
-  const gameFilter = columnFilters.find((f) => f.id === 'game')?.value as string | undefined
-  const resultFilter = columnFilters.find((f) => f.id === 'result')?.value as string | undefined
+export function useDuelTableQuery(sorting, columnFilters, pagination) {
   const sortParam = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : '-resolvedAt'
+  const gameFilter = columnFilters.find((f) => f.id === 'game')?.value as string | undefined
 
   return useQuery({
-    queryKey: [
-      'duels', 'history',
-      { sort: sortParam, game: gameFilter, result: resultFilter },
-      { page: pagination.pageIndex, pageSize: pagination.pageSize },
-    ],
-    queryFn: () => fetchDuelHistory({ sort: sortParam, game: gameFilter, result: resultFilter,
-      page: pagination.pageIndex, pageSize: pagination.pageSize }),
-    placeholderData: (prev) => prev,   // keep stale data while loading
+    queryKey: ['duels', 'history', { sort: sortParam, game: gameFilter },
+      { page: pagination.pageIndex, pageSize: pagination.pageSize }],
+    queryFn: () => fetchDuelHistory({ sort: sortParam, game: gameFilter, page: pagination.pageIndex, pageSize: pagination.pageSize }),
+    placeholderData: (prev) => prev,
     staleTime: 30_000,
   })
 }
 ```
 
-The composed `DuelHistoryTable` component (`duel-history-table.tsx`) owns all state, resets `pageIndex: 0` en los handlers de sorting y filters, llama `useDuelTableQuery`, y renderiza `<TableSkeleton>` durante `isPending` y `<DataTable>` cuando hay datos. Los handlers de sorting y filter siempre resetean `pagination.pageIndex` a 0 antes de propagar el cambio al query key.
-
----
+Compose: page component owns all state, resets `pageIndex: 0` on sort/filter changes, calls query hook, renders `<TableSkeleton>` during `isPending`.
 
 ## CryptoDuels Tables
 
-### DuelTable (historial de duelos)
+### DuelTable
+`history/ui/duel-table/` — columns: `game` | `opponentAddress` | `entryAmount` | `result` | `resolvedAt` | `tx`. Features: sorting + filtering + pagination (20/page).
 
-File structure: `history/ui/duel-table/`
-
-| File | Purpose |
-|------|---------|
-| `columns.tsx` | Column definitions using `DuelRecord` type |
-| `DataTable.tsx` | Generic `<DataTable>` shell (shared) |
-| `duel-table-toolbar.tsx` | Game + result filter selects |
-| `duel-table-pagination.tsx` | Pagination controls |
-| `duel-history-table.tsx` | Composed feature component with Query |
-| `use-duel-table-query.ts` | TanStack Query hook |
-
-Columns: `game` | `opponentAddress` | `entryAmount` | `result` | `resolvedAt` | `tx` (display)
-
-Features: sorting (amount, date) + filtering (game type, result) + pagination (20/page)
-
-### TransactionTable (wallet overview)
-
-File structure: `wallet/balance/`
-
-Simpler — no filtering needed. Sorting by date only.
-
-Columns: `type` | `description` | `amount` (signed, alphanumeric sort) | `timestamp` (datetime sort) | `status`
-
-Features: sorting (date) only. No filtering, no pagination (short list). Mismo patrón genérico `<DataTable>` que DuelTable, columnas concretas en `transaction-columns.tsx`.
-
----
+### TransactionTable
+`wallet/balance/` — simpler. Columns: `type` | `description` | `amount` | `timestamp` | `status`. Sorting by date only.
 
 ## Decision Tree
 
 ```
-¿Los usuarios necesitan ordenar, filtrar o paginar?
-  No → HTML <table> simple, sin TanStack
-  Sí → ¿Cuántas filas en total?
-        < 200 → manualSorting/Filtering/Pagination = true igual (server-side ready)
-        ≥ 200 → manualSorting/Filtering/Pagination = true (necesario)
-
-¿Los datos vienen de la API?
-  Sí (siempre en CryptoDuels) → manual* = true, rowCount desde API
-  No (datos estáticos) → manual* = false, getCoreRowModel + getSortedRowModel, etc.
-
-¿El mismo componente <DataTable> para DuelTable y TransactionTable?
-  Sí → genérico con <TData>, los tipos concretos van en columns.tsx de cada dominio
+¿Ordenar, filtrar o paginar?
+  No → HTML <table> simple
+  Sí → ¿Datos de API? → manual* = true, rowCount desde API
+       ¿Mismo <DataTable> para varias tablas? → genérico con <TData>
 ```
-
----
 
 ## Anti-Patterns
 
 | Anti-pattern | Correcto |
 |--------------|---------|
-| `manualPagination: false` con datos de API | Siempre `true` — sin excepciones |
-| Omitir `rowCount` prop | Requerido para calcular `pageCount` en manual mode |
-| Resetear pagination en el mismo handler que cambia filter | Sí hacerlo — `pageIndex: 0` al cambiar filtros |
-| `getCoreRowModel` sin los otros row models | `getCoreRowModel()` siempre presente; en manual mode no necesitas los otros |
-| Mezclar `table.FlexRender` (v9 API) | Usar `flexRender` importado de `@tanstack/react-table` |
+| `manualPagination: false` con datos de API | Siempre `true` |
+| Omitir `rowCount` prop | Requerido para `pageCount` |
+| Resetear pagination en handler de filter | Sí hacerlo — `pageIndex: 0` |
 | `useReactTable` → `useTable` (v9 API) | `useReactTable` — v8 stable |
-| Column defs en el mismo archivo del componente tabla | Separar en `columns.tsx` — las defs no son JSX puro y crecen |
-| `enableSorting: true` sin `onSortingChange` | Siempre pasar `onSortingChange` cuando sorting está habilitado |
-| Hex literals en celdas (`className="text-[#999]"`) | Token: `className="text-foreground-muted"` |
-| `column.getSize()` en cada celda durante resize | CSS vars + `useMemo` sobre `columnSizingInfo` — ver sección Características avanzadas |
-| Virtualización sin `contain: 'strict'` en el scroll container | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` — previene layout thrash |
-| `ref={el => el && rowVirtualizer.measureElement(el)}` sin `data-index` | Siempre añadir `data-index={vRow.index}` — sin él, `measureElement` no puede asociar la medición |
-| Mezclar virtualización + `scrollToIndex` en v3.13.8 con altura dinámica | Usar v3.13.13+ — tiene fix para `getTotalSize()` desincronizado al cambiar `count` |
-| useReactTable sin use-no-memo | OBLIGATORIO - React Compiler PR #31820 |
-| use-no-memo fuera de la funcion | PRIMERA instruccion dentro del componente |
+| Column defs en mismo archivo del componente | Separar en `columns.tsx` |
+| Hex literals en celdas | Token: `text-foreground-muted` |
+| `column.getSize()` en cada celda | CSS vars + `useMemo` |
+| Virtualización sin `contain: 'strict'` | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` |
+| `ref` callback sin `data-index` | Siempre `data-index={vRow.index}` |
+| useReactTable sin `use no memo` | PRIMERA instruccion dentro del componente |
+
+> Verificado: 2026-07-11 — @tanstack/react-table v8.21.3 (latest stable v8), v9 en beta 9.0.0-beta.12, @tanstack/react-virtual ^3.13.24, React Compiler incompatibility confirmed (PR #31820), v3.13.13 fix for getTotalSize().

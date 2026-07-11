@@ -273,49 +273,9 @@ export const fundsLimiter = new Ratelimit({
 
 ### DDoS Protection with IP Filtering
 
-> Para patrones de IP filtering y geo-blocking en `proxy.ts` (filtros adicionales, no rate limiting primario), ver `references/ddos-ip-filtering.md`.
-
-### Patrón DAL (Data Access Layer) — Recomendado por Next.js docs oficiales
-
-El patrón DAL centraliza auth, authz, y rate limiting en un módulo `server-only`. Server Actions y Route Handlers delegan a la DAL, que aplica todas las verificaciones de seguridad en un único punto. Esto garantiza que incluso si `proxy.ts` es bypaseado, la seguridad se mantiene.
-
-```typescript
-// lib/dal/rate-limit.ts — módulo server-only
-import 'server-only'
-import { headers } from 'next/headers'
-import { siweChallengeLimiter, fundsLimiter } from '@/lib/rate-limits'
-
-export async function requireRateLimit(
-  limiter: typeof siweChallengeLimiter,
-  key?: string,
-) {
-  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0] ?? '127.0.0.1'
-  const identifier = key ?? ip
-  const { success, reset, limit } = await limiter.limit(identifier)
-
-  if (!success) {
-    const retryAfter = Math.ceil((reset - Date.now()) / 1000)
-    const error = Object.assign(new Error('Demasiadas peticiones'), {
-      status: 429,
-      retryAfter,
-      limit,
-    })
-    throw error
-  }
-}
-
-// Uso en Server Action — DAL aplica rate limit antes de tocar datos
-'use server'
-import { requireRateLimit } from '@/lib/dal/rate-limit'
-import { siweChallengeLimiter } from '@/lib/rate-limits'
-
-export async function requestSiweChallenge(address: string) {
-  await requireRateLimit(siweChallengeLimiter, address)
-  // ... emitir nonce SIWE — rate limit ya verificado en DAL
-}
-```
-
-> **Fuente oficial**: `docs/01-app/02-guides/data-security.mdx` y `use-server.mdx` — "implement rate limiting for expensive operations to protect against abuse" dentro de la DAL.
+> Para patrones de IP filtering y geo-blocking en `proxy.ts` (filtros adicionales), ver `references/ddos-ip-filtering.md`.
+>
+> Para patrón DAL, defense-in-depth Vercel, y body-size limit, ver `references/ddos-advanced.md`.
 
 ### Proteger Server Actions
 
@@ -362,48 +322,7 @@ Siempre incluir headers informativos en respuestas rate-limited:
 | `X-RateLimit-Reset` | Timestamp (epoch ms) cuando se resetea |
 | `Retry-After` | Segundos hasta que se puede reintentar |
 
-### Defense-in-depth: capa de plataforma (Vercel)
-
-Rate limiting en codigo es la 3a linea de defensa. Capas anteriores:
-
-| Capa | Mecanismo | Cubre |
-|------|-----------|-------|
-| 1 | Cloudflare / Vercel Attack Challenge Mode (free, todos los planes) | DDoS volumetrico, bots |
-| 2 | Vercel WAF rate limiting + `@vercel/firewall` SDK | Reglas declarativas que aplican sin redeploy |
-| 3 | `proxy.ts` + `@upstash/ratelimit` | Logica fina por dominio (SIWE, matchmaking) |
-| 4 | `next.config.js` `serverActions.bodySizeLimit` | DoS por body inflado en Server Actions |
-
-```typescript
-// apps/web/lib/firewall.ts — rate limit con condiciones de aplicacion
-import { checkRateLimit } from '@vercel/firewall'
-
-export async function checkPlayerLimit(request: Request, playerAddress: string) {
-  // API: checkRateLimit retorna { rateLimited: boolean } — NO rateLimitExceeded
-  const { rateLimited } = await checkRateLimit('per-player-deposit', {
-    request,
-    rateLimitKey: playerAddress, // condicion app-level (no IP)
-  })
-  if (!rateLimited) return null
-  return new Response('Demasiadas peticiones', {
-    status: 429,
-    headers: { 'Retry-After': '60' },
-  })
-}
-```
-
-> **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: el bug en `cloneBodyStream` permite a un atacante mandar un stream infinito y agotar la memoria del server **antes** de que el rate limiter corra. Mitigacion correcta: reverse proxy con `client_max_body_size` (nginx default 1MB), o estar en Vercel/Cloudflare delante. CryptoDuels (Vercel) esta cubierto por defecto, pero verificar `client_max_body_size` si se introduce un reverse proxy custom.
-
-```javascript
-// next.config.mjs — limitar body de Server Actions
-export default {
-  experimental: {
-    serverActions: {
-      bodySizeLimit: '256kb', // override del default 1MB
-      allowedOrigins: ['cryptoduels.com'],
-    },
-  },
-}
-```
+> **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: Ver `references/ddos-advanced.md` para defense-in-depth completo y patrón DAL.
 
 ## Common Mistakes
 

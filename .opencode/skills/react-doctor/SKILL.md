@@ -1,8 +1,8 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.5"
-upstream: millionco/react-doctor@0.1.2
+version: "1.0.0-cryptoduels.6"
+upstream: millionco/react-doctor@0.7.4
 scope: frontend
 auto_invoke:
   - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
@@ -10,7 +10,23 @@ auto_invoke:
 
 # React Doctor (CryptoDuels)
 
-Diagnoses React codebases for security, performance, correctness, accessibility, bundle size, and architecture issues. Returns a 0–100 health score plus per-rule findings. Active rule count: ~152 (Next.js + React 19.2 + TanStack Query + React Compiler).
+Diagnoses React codebases for security, performance, correctness, accessibility, bundle size, and architecture issues. Returns a 0–100 health score plus per-rule findings. Active rule count: ~152+ (Next.js + React 19.2 + TanStack Query + React Compiler + supply-chain + framework gating).
+
+### 0.7.x changelog — breaking deltas from 0.1.x
+
+**v0.7.4 (Jul 10 2026)** — new rules: `no-match-media-in-state-initializer`, `effect-listener-cleanup-mismatch`, `no-indeterminate-attribute`.
+
+**v0.7.3 (Jul 9 2026)** — major release with 15+ new rules and severity shifts:
+- **New rules**: `no-locale-format-in-render` (warn, SSR locale mismatches), `prefer-use-sync-external-store` (module-scope stores), `rerender-lazy-ref-init` (exempts trivial constructors), `no-jsx-element-type` (demoted error→warn), `no-nested-component-definition` (demoted error→warn, unified with `no-unstable-nested-components`), `no-adjust-state-on-prop-change` (demoted error→warn), `no-prevent-default` (Next.js static export support)
+- **Severity changes**: `no-jsx-element-type` error→warn, `no-nested-component-definition` error→warn, `no-adjust-state-on-prop-change` error→warn
+- **Framework gating**: Next.js rules now wrapped with `isNextFileActive` — no longer fire on Vite playgrounds in monorepos. `output: "export"` projects skip server-only fix recommendations
+- **Detection robustness**: rules match through TS cast wrappers, skip no-op statements in effect bodies
+- **FP fixes**: `no-react19-deprecated-apis` no longer flags `useContext` (additive, not deprecated); `exhaustive-deps` skips non-React `useEffectEvent` polyfills; `only-export-components` exempts unknown factory functions
+- **Supply-chain scan**: new `--supply-chain` / `--no-supply-chain` CLI flags
+
+**v0.7.2 (Jul 8 2026)** — FP sweep aligning 30+ rules with documented behavior: `jsx-key` now flags key-after-spread, `no-did-update-set-state` honors prop-comparison guard, `query-mutation-missing-invalidation` exempts read-only mutations, `insecure-crypto-risk` requires crypto context, `no-flush-sync` implements DOM-measurement carve-out. Fix whole-repo cache cross-project replay.
+
+**Migration note**: v0.7.x adds many new rules and reclassifies severities. Run `pnpm dlx react-doctor@latest apps/web --verbose` to audit new findings before adopting. The score floor may need adjustment after migration.
 
 ## Source
 
@@ -22,7 +38,7 @@ Upstream tracks two independent versions:
 
 | Field | Current | What it tracks |
 |-------|---------|----------------|
-| `upstream: millionco/react-doctor@0.1.2` | **0.1.2** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Pre-1.0, iterating fast — the CHANGELOG shows breaking changes between minor versions (e.g. v0.1.0 added the ESLint plugin export, removed the browser CLI). |
+| `upstream: millionco/react-doctor@0.7.4` | **0.7.4** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Major jump from 0.1.x → 0.7.x with 30+ new rules, severity reclassifications, framework gating, supply-chain scan, and FP fixes. See changelog below. |
 | `version: "1.0.0-cryptoduels.5"` | **1.0.0-cryptoduels.5** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
 
 The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract (32 lines, 4 fields) hasn't changed. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
@@ -36,7 +52,9 @@ The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the 
 - Cross-ref to `vercel-react-best-practices` skill for detailed rule explanations
 - React Compiler 1.0 stable (shipped Oct 2025) — rules about manual memoization differ from pre-Compiler codebases
 
-If upstream releases v0.2.x or v1.x of the **CLI binary**, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes — that's how we catch SKILL.md format changes (which would also bump the upstream `version:` field beyond `1.0.0`).
+If upstream releases v0.8.x or v1.x of the **CLI binary**, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes — that's how we catch SKILL.md format changes (which would also bump the upstream `version:` field beyond `1.0.0`).
+
+**Post-0.1.x migration**: v0.7.x adds ~15 new rules and reclassifies severities. After updating the upstream version, run a full audit (`pnpm dlx react-doctor@latest apps/web --verbose`) to identify new findings, then adjust the score floor and tier triage if needed.
 
 ## When to run
 

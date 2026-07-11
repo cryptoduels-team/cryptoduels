@@ -13,9 +13,9 @@ metadata:
   react: '19.2'
   nextjs: '16.2'
   react-compiler: 'babel-plugin-react-compiler 1.0'
-  tailwind: '4.2.4'
+  tailwind: '4.3.2'
   ui: 'shadcn/ui'
-  last-verified: '2026-06-17'
+  last-verified: '2026-07-11'
 scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
@@ -37,7 +37,7 @@ NO en carpetas genericas `components/`. Cada dominio es autocontenido.
 **Stack relevante:**
 - React 19 + React Compiler activo (`babel-plugin-react-compiler`)
 - Next.js 16.2 (App Router, Server Components por defecto)
-- Tailwind CSS v4.2.4 + shadcn/ui customizado
+- Tailwind CSS v4.3.2 + shadcn/ui customizado
 - NO usar `useMemo`/`useCallback` manualmente â€” el compiler optimiza
 - `use()` en vez de `useContext()`, ref como prop regular (sin `forwardRef`)
 - Server Components por defecto, `'use client'` solo cuando necesario

@@ -1,295 +1,85 @@
-# shadcn/ui — Novedades 2026
+# Novedades shadcn/ui 2026
 
-Full details for CLI v4, new primitives, and ecosystem updates. Load when setting up new projects or migrating.
+## GitHub Registries (`shadcn@4.10.0`, Jun 2026)
 
-> Verificado: 2026-06-17.
+Cualquier repositorio público de GitHub puede ser un registry. Añadir `registry.json` en la raíz y usar `npx shadcn@latest add owner/repo/item`. Soporta `list`, `search`, `view` con GitHub sources. No necesita `shadcn build` ni servidor de registry.
 
-## Package Imports & Target Aliases (`shadcn@4.7.0`, May 2026)
+## Registry Include & Validate (May 2026)
 
-Nueva integración entre CLI y el sistema de módulos de Node.js. Elimina la dependencia exclusiva de `tsconfig.json` paths, útil especialmente en monorepos.
+Composer grandes registries desde múltiples `registry.json` con `include`. `shadcn registry validate` para validar antes de publicar. `loadRegistry` resuelve includes localmente.
 
-### Package Imports (`package.json#imports`)
+## shadcn eject (May 2026)
 
-El CLI ahora entiende el campo `imports` de `package.json` para:
-- Instalar componentes usando alias privados `#...`
-- Reescribir imports en tiempo de `add`
-- Resolver registros de terceros
+Inlinar `shadcn/tailwind.css` en CSS global y eliminar dependencia del paquete `shadcn`. Irreversible. Útil para eliminar dependencias CSS externas. `npx shadcn eject -c <dir>` para monorepos.
 
-```json
-{
-  "imports": {
-    "#components/*": "./src/components/*.tsx",
-    "#lib/*":        "./src/lib/*.ts",
-    "#hooks/*":      "./src/hooks/*.ts"
-  }
-}
-```
+## Rhea style (May 2026)
 
-Configurar en `components.json`:
-```json
-{
-  "aliases": {
-    "components": "#components",
-    "ui":         "#components/ui",
-    "lib":        "#lib",
-    "hooks":      "#hooks",
-    "utils":      "#lib/utils"
-  }
-}
-```
+Luma compacto — menor spacing, superficies más densas, controles más pequeños. Pensado para interfaces de producto donde el espacio importa. Mantiene la base redondeada de Luma.
 
-Funciona en monorepos donde app-local usa package imports y UI compartida viene de workspace exports.
+## Preset commands (Apr 2026)
 
-### Target Aliases en Registry Items
+`preset decode`, `preset resolve`, `preset url`, `preset open` para inspeccionar, compartir y abrir presets sin decodificar manualmente.
 
-Los items del registry pueden usar aliases `@ui/...` en `files[].target` para instalar en subdirectorios configurados del usuario:
+## Package imports + target aliases (`shadcn@4.7.0`, May 2026)
 
-```json
-{
-  "files": [
-    {
-      "path":   "registry/default/ai/prompt-input.tsx",
-      "type":   "registry:ui",
-      "target": "@ui/ai/prompt-input.tsx"
-    }
-  ]
-}
-```
+CLI soporta `package.json#imports` para alias privados `#...` como alternativa a `tsconfig.json` paths. Target aliases en `files[].target` de registry items para instalar en subdirectorios configurados (`@ui/ai/prompt-input.tsx`). Funciona en monorepos con workspace exports.
 
-Esto instala `prompt-input.tsx` bajo el directorio `ui/ai/` configurado en el proyecto, no en `components/ui/` por defecto.
+## `shadcn apply` (Apr 2026)
 
----
-
-## `shadcn apply` (Apr 2026) — Aplicar presets a proyecto existente
-
-`apply` es el complemento de `init` para reconfigurar un proyecto sin re-inicializarlo. Reinstala los componentes existentes y actualiza theme, colores, CSS variables, fonts e icons.
-
-```bash
-# Apply completo (theme + fonts + componentes)
-npx shadcn@latest apply --preset b2D0vQ7G4
-
-# Solo theme
-npx shadcn@latest apply --preset b2D0vQ7G4 --only theme
-
-# Solo fonts
-npx shadcn@latest apply --preset b2D0vQ7G4 --only font
-
-# Combinado
-npx shadcn@latest apply --preset b2D0vQ7G4 --only theme,font
-```
-
-Notas clave:
-- `apply` mantiene los settings actuales de `base` y `rtl` aunque el preset URL traiga otros valores. Esto evita romper proyectos que ya migraron primitivas.
-- `--only` actualmente soporta `theme` y `font` (futuras versiones añadirán otros parts).
-- Útil para CryptoDuels al evaluar nuevos themes (Luma, Sera) sin tocar componentes ya customizados.
-
----
+Nuevo comando para aplicar preset a proyecto existente sin re-init. Soporta `--only theme`, `--only font`, `--only theme,font` (partial preset apply). Mantiene `base` y `rtl` actuales aunque el preset URL traiga otros valores.
 
 ## Sera style (Apr 2026)
 
-Nuevo style typography-first basado en print design. Características:
-- Uppercase headings
-- Underline controls (en vez de borders/shadows)
-- Construido sobre principios de diseño tipográfico clásico
-
-Probar en `shadcn/create` (web) antes de aplicar.
-
----
+Typography-first, basado en print design, con underline controls y uppercase headings.
 
 ## Luma style (Mar 2026)
 
-Inspirado en macOS Tahoe (sin glass). Diseño "calmo":
-- Rounded geometry (radio mayor que default)
-- Soft elevation (sombras suaves, no flat)
-- Breathable layouts (más spacing entre elementos)
+Rounded geometry, soft elevation, breathable layouts (inspired macOS Tahoe sin glass). Disponible en `shadcn/create` para Radix y Base UI.
 
-Preset Luma incluye: `style: luma`, `baseColor: olive`, `theme: lime`, `chartColor: sky`, `iconLibrary: hugeicons`, `font: geist`. Disponible para Radix y Base UI.
+## CLI v4 (Mar 2026)
 
-> Para CryptoDuels NO recomendado adoptar Luma/Sera tal cual: el proyecto usa shadcn customizado (no defaults genéricos) con `@phosphor-icons/react` y tokens propios. Estos styles sirven como referencia visual o para mostrar variantes.
+Nuevos comandos `info`, `docs`, flags `--dry-run/--diff/--view`, presets portables, `shadcn/skills` para AI agents, fonts como registry type, flag `--monorepo`, `init --template <next|vite|...>`, `init --base <radix|base-ui>`.
 
----
+## Blocks for Radix and Base UI (Feb 2026)
 
-## CLI v4 (Mar 2026) — Update Principal
+Todos los blocks (login, signup, sidebar, dashboard) ahora vienen en variantes Radix y Base UI. `npx shadcn add` resuelve la variante automáticamente según `components.json`.
 
-El CLI ya no es solo un instalador; es una herramienta completa de gestion de proyecto.
+## `radix-ui` package unificado (Feb 2026)
 
-### Nuevos comandos
+`new-york` style migra de `@radix-ui/react-*` → `radix-ui`. Script automático: `npx shadcn@latest migrate radix`.
 
-```bash
-npx shadcn@latest info          # config del proyecto, componentes instalados, links a docs
-npx shadcn@latest docs combobox # docs + ejemplos de un componente directo en terminal
-```
+## Base UI support (Jan 2026)
 
-### Flags de inspeccion (add)
+Alternativa a Radix UI. Sin `asChild` (usa render prop `render`). Elegir durante `init --base radix|base-ui`. Para activar Base UI en proyecto existente: cambiar `style: "new-york"` → `style: "base-vega"` en `components.json` o instalar `@base-ui-components/react`.
 
-```bash
-npx shadcn@latest add button --dry-run   # archivos afectados sin escribir
-npx shadcn@latest add button --diff      # diff contra version local
-npx shadcn@latest add button --diff button.tsx  # diff de archivo especifico
-npx shadcn@latest add button --view      # payload completo del registry
-```
+## `tw-animate-css`
 
-### Presets
-
-Colores, fuentes, radio e icon library empaquetados en un solo string portable.
-
-```bash
-npx shadcn@latest init --preset a2r6bw --force
-npx shadcn@latest init --preset radix-nova --force
-npx shadcn@latest init --reinstall  # actualizar componentes existentes al nuevo preset
-npx shadcn@latest init --preset "https://ui.shadcn.com/init?base=radix&style=nova&theme=blue&..." --force
-```
-
-### Init templates y primitivas
-
-```bash
-npx shadcn@latest init --template next    # scaffold completo (Next.js, Vite, Laravel, React Router, Astro, TanStack Start)
-npx shadcn@latest init --base radix       # elegir Radix o Base UI como primitiva
-```
-
-Dark mode incluido por defecto para Next.js y Vite.
-
-### `shadcn/skills`
-
-Capa de contexto para coding agents (IA). Cubre primitives Radix/Base UI, APIs, patterns de componentes y workflows de registry.
-
-### Fonts como registry type
-
-Fuentes son first-class — instalar y configurar igual que componentes.
-
-### Nuevos base colors
-
-mauve, olive, mist, taupe (ademas de los existentes).
-
-### Monorepo
-
-Flag `--monorepo` con soporte para Vite, TanStack Start y React Router.
-
-### Deprecaciones
-
-`create` ahora es alias de `init`. Flags `--base-color`, `--src-dir`, `--no-base-style` deprecados.
-
-### Registry enhancements
-
-Tipo `registry:base` permite distribuir un design system completo (componentes, deps, CSS vars, fonts, config) como un solo payload. Tipo `registry:font` para fuentes como first-class items.
-
-```json
-{
-  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
-  "name": "my-design-system",
-  "type": "registry:base",
-  "extends": "none",
-  "config": { "style": "my-design-system", "iconLibrary": "lucide", "tailwind": { "baseColor": "slate" } },
-  "dependencies": ["tailwind-merge", "clsx", "tw-animate-css", "lucide-react"],
-  "registryDependencies": ["utils", "font-geist"],
-  "cssVars": { "light": { "background": "oklch(1 0 0)" }, "dark": { "background": "oklch(0.141 0.005 285.823)" } }
-}
-```
-
-```json
-{
-  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
-  "name": "font-inter",
-  "type": "registry:font",
-  "font": { "family": "'Inter Variable', sans-serif", "provider": "google", "import": "Inter", "variable": "--font-sans", "subsets": ["latin"] }
-}
-```
-
----
-
-## Unified `radix-ui` Package (Feb 2026)
-
-El estilo `new-york` ahora usa el paquete unificado `radix-ui` en vez de paquetes individuales `@radix-ui/react-*`.
-
-```diff
-- import * as DialogPrimitive from "@radix-ui/react-dialog"
-+ import { Dialog as DialogPrimitive } from "radix-ui"
-```
-
-Migracion automatica:
-```bash
-npx shadcn@latest migrate radix
-npx shadcn@latest migrate radix "src/components/ui/**"
-```
-
-Tras migrar, eliminar paquetes `@radix-ui/react-*` del package.json.
-
----
-
-## Base UI Support (Jan 2026)
-
-Documentacion completa para todos los componentes con Base UI. Se elige durante `init`.
-
-**Diferencias clave Radix → Base UI:**
-- **`asChild` → `render` prop**: Base UI usa render props (`render={...}`) en vez de `asChild` para composicion — mas explicito, evita bugs de Slot. Eliminar `asChild` globalmente al migrar
-- **Floating UI**: Base UI usa `@floating-ui/react` para posicionamiento de popovers (en vez del sistema interno de Radix). Custom popovers deben importar de `@floating-ui/react`
-- **`checked` estricto**: Requiere boolean. Nuevo parametro `indeterminate` para seleccion parcial
-- **Paquete unificado**: `@base-ui-components/react` es un solo paquete (como el nuevo `radix-ui` unificado)
-- **`Select` rework**: `<Select.Content>` + `<Select.Viewport>` no mapean 1:1 — mas cercano a `Select.Content → Select.Popup`. Reorganizar donde se ponen los estilos
-- **Bonus**: `<Select multiple>`, Combobox no-dialog y Autocomplete (no existen en Radix)
-
-**Activar Base UI en proyecto existente:**
-- Editar `components.json`: `"style": "new-york"` → `"style": "base-vega"`
-- O instalar dep directa: `pnpm add @base-ui-components/react`
-
-**Estrategia de migracion Radix → Base UI (4 fases):**
-1. **Independent components**: Atomicos sin dependencias internas (Button, Badge)
-2. **Composite components**: Con dependencias internas (Dialog, Dropdown)
-3. **Native extensions**: Componentes que extienden APIs de Radix directamente
-4. **Global regression testing**: Style deviations e interaction issues residuales
-
-NO "big bang" global. Migracion componente-a-componente.
-
----
-
-## RTL Support (Jan 2026)
-
-Soporte first-class para layouts RTL (arabe, hebreo, persa). El CLI transforma clases en install-time. Habilitar con `rtl: true` en `components.json`.
-
----
+Sustituye al deprecado `tailwindcss-animate`. Proyectos nuevos Tailwind v4 lo instalan por defecto.
 
 ## Visual Styles
 
-Estilos visuales disponibles ademas de `default` y `new-york`:
-- **Vega, Nova, Maia, Lyra, Mira** (existentes)
-- **Luma** (Mar 2026) — macOS Tahoe sin glass
-- **Sera** (Apr 2026) — typography-first / print design
+`default`, `new-york`, Vega, Nova, Maia, Lyra, Mira, **Rhea**, **Luma**, **Sera**.
 
----
+## Registry types
+
+`registry:ui`, `registry:block`, `registry:hook`, `registry:lib`, `registry:theme`, `registry:style`, `registry:base`, `registry:font`, `registry:item`.
+
+## Programmatic API (`shadcn/registry`)
+
+`getRegistryItems`, `resolveRegistryItems`, `searchRegistries`, `getRegistries`, `loadRegistry`, `loadRegistryItem`, schemas Zod para validación. Útil para tooling custom y routes dinámicas.
+
+## Deprecaciones
+
+- `toast` → Sileo (CryptoDuels) / sonner (otros)
+- `forwardRef` removido en componentes Tailwind v4
+- `data-slot` attribute en todos los primitivos
+- `default` style → `new-york` en proyectos nuevos
+- `tailwindcss-animate` → `tw-animate-css`
 
 ## MCP Server (Aug 2025)
 
-shadcn/ui publica un MCP server oficial. Permite a agentes de IA instalar componentes, leer docs y gestionar el registry directamente desde el chat sin salir al terminal.
+Instalar componentes + leer docs desde el chat.
 
----
+## Dark Mode Next.js
 
-## Ecosistema de Registries Comunitarios
-
-Directorio oficial en `ui.shadcn.com/docs/directory`:
-
-- **Motion Primitives** — 150+ componentes animados con React + Framer Motion
-- **Kibo UI** — componentes compuestos y accesibles para shadcn
-- **Eldora UI** — componentes con Tailwind CSS y Framer Motion
-
-Instalar desde un registry de terceros:
-```bash
-npx shadcn@latest add https://motion-primitives.com/r/animated-background.json
-```
-
----
-
-## Dark Mode en Next.js
-
-Usar `next-themes`: envolver root layout con `<ThemeProvider attribute="class">`. Los componentes shadcn adaptan colores via CSS variables al cambiar la clase `.dark` en `<html>`. Recomendado `suppressHydrationWarning` en `<html>`.
-
----
-
-## Deprecaciones (Tailwind v4 / CLI v4)
-
-- **`toast` component → `sonner`**: `npx shadcn@latest add toast` ahora imprime advertencia. shadcn recomienda `sonner`, pero **CryptoDuels usa Sileo** (`sileo` npm) para toasts — ver skill `sileo-toast-notifications`. NO instalar `sonner`.
-- **`default` style deprecado**: nuevos proyectos usan `new-york` por defecto. `default` sigue funcionando para proyectos existentes.
-- **`forwardRef` removidos**: en componentes Tailwind v4, `forwardRef` fue eliminado y los tipos ajustados.
-- **`data-slot` attribute**: todos los primitivos tienen ahora un atributo `data-slot` para targeting CSS selectivo (ej: `[data-slot="button"]`). Útil en `globals.css` para estilos globales sin clases dinámicas.
-- **`tailwindcss-animate` → `tw-animate-css`**: deprecado en favor de `tw-animate-css`. Proyectos nuevos Tailwind v4 lo instalan por defecto. Migrar manualmente: `pnpm remove tailwindcss-animate && pnpm add tw-animate-css` y actualizar imports en tu CSS.
-- **CLI flags deprecados**: `--base-color`, `--src-dir`, `--no-base-style` (usar presets en su lugar).
-- **`create` deprecado**: alias de `init` en CLI v4.
+`next-themes` + `<ThemeProvider attribute="class">`.
