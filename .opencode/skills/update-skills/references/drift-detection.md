@@ -36,12 +36,44 @@ Extraer URLs de GitHub issues del SKILL.md:
 
 ```
 score = 100
+
+# Temporal drift (igual para todas las skills)
 score -= temporal_penalty        # -30 (>120 dias) o -50 (>180 dias)
-score -= version_drift * 15      # -15 por cada version desactualizada
+
+# Version drift (peso por tipo de semver)
+score -= version_drift * semver_weight   # major=3, minor=2, patch=1 (por version desactualizada)
+
+# Content drift
 score -= volatile_sections * 10  # -10 por seccion sin verificar
+
+# Link drift
 score -= broken_links * 5        # -5 por link roto
+
+# Library type modifier (ajusta sensibilidad del score)
+# Frameworks (Next.js, React) cambian rapido → penalty x1.5
+# Utilities (gsap, ioredis) cambian lento → penalty x1.0
+# Contracts (Solidity, OZ) cambian muy lento → penalty x0.7
+score = apply_library_type_modifier(score)
+
 score = max(0, score)
 ```
+
+### Semantic version weight
+
+| Tipo de bump | Peso | Razon |
+|--------------|------|-------|
+| Major (5.x → 6.x) | 3 | Breaking changes garantizados — investigacion profunda obligatoria |
+| Minor (5.90 → 5.91) | 2 | Nuevas features, posible deprecations — investigacion media |
+| Patch (5.90.19 → 5.90.20) | 1 | Bug fixes, sin nuevas features — verificar links basta |
+
+### Library type modifier
+
+| Tipo | Multiplicador | Ejemplos |
+|------|---------------|----------|
+| Framework | x1.5 | Next.js, React, Wagmi, Viem |
+| Utility | x1.0 | gsap, ioredis, zod, sileo |
+| Contract | x0.7 | OpenZeppelin, Solidity libs, VRF |
+| Meta-skill | x0.5 | clean-code, testing-patterns (conceptos estables) |
 
 ## Umbrales de accion
 

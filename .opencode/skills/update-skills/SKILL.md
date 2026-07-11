@@ -73,14 +73,17 @@ Para cada grupo en groups.yaml:
    - "¿Que motiva la actualizacion del grupo?" (version bump, refresh general, bug encontrado)
    - "¿Refresh rapido o profundo?" (normal vs --deep)
 7. **Checkpoint**: antes de procesar, hacer `git stash` o commit del estado actual para rollback.
-8. **Procesar skills secuencialmente via `task()`**: cada skill se delega a un sub-agente `sdd-apply` via `task()`, uno a la vez (NO paralelo — paralelo no disponible en OpenCode).
-   - Cada sub-agente ejecuta el flujo completo de Fase A + B + C para su skill.
-   - Si una skill falla, registrar en lista de fallidas y continuar con la siguiente.
-9. **Retry de fallidas**: al terminar el batch, re-ejecutar las skills que fallaron (max 1 retry). Si siguen fallando, reportar al usuario.
+8. **Research compartida por familia**: antes de procesar skill por skill, identificar familias de skills que cubren la misma libreria/framework (ej: las 6 skills GSAP, las 3 skills TanStack). Para cada familia:
+   - Resolver Context7 + WebSearch UNA vez para la libreria compartida
+   - Distribuir el delta a todas las skills de la familia
+   - Evita duplicar 18 queries Context7 + 24 WebSearch para 6 skills que cubren la misma libreria
+9. **Procesar skills secuencialmente inline**: ejecutar el flujo completo de Fase A + B + C para cada skill, una a la vez. NO delegar a `sdd-apply` — ese sub-agente esta disenado para implementar tasks de SDD (specs → codigo), no para merge de documentacion. Ejecutar inline preserva el contexto acumulado entre skills de la misma familia.
+    - Si una skill falla, registrar en lista de fallidas con tipo de fallo (ver #10) y continuar con la siguiente.
+10. **Retry condicional de fallidas**: al terminar el batch, re-ejecutar las skills que fallaron (max 1 retry) solo si el fallo fue por red/servicio externo (Context7 down, WebSearch timeout). Si el fallo fue por complejidad de la skill (merge conflict, contenido ambiguo), NO reintentar — reportar al usuario para decision manual.
 
-### Prompt para cada sub-agente
+### Prompt para cada skill (ejecucion inline)
 
-Cada sub-agente (via `task()` con `subagent_type: "sdd-apply"`) recibe:
+Cada skill se procesa inline (no delegada a sub-agente). El flujo por skill:
 
 ```
 Actualiza la skill "{nombre}" en .opencode/skills/{nombre}/.
@@ -94,19 +97,21 @@ Sigue estas fases:
 FASE A — DIAGNOSTICO:
 1. Lee .opencode/skills/{nombre}/SKILL.md y sus references/ si existen
 2. Extrae versiones mencionadas, fecha ultima modificacion (git log)
-3. Calcula score de frescura (0-100)
+3. Calcula score de frescura (0-100) con formula de drift-detection.md
 
 FASE B — INVESTIGACION DELTA (si score < 80 o --deep):
 4. Context7: resolve-library-id + query-docs para deltas
-5. WebSearch: changelog, nuevas features, breaking changes
+5. WebSearch: site:github.com releases, CHANGELOG.md, nuevas features, breaking changes
+5b. Cross-check: verifica cada claim contra fuente primaria (GitHub releases, RFC, docs)
 6. Si no hay deltas significativos → reportar "al dia" y terminar
 
 FASE C — MERGE:
 7. Merge incremental: preservar estructura, no borrar sin razon, aditivo
-8. Quality gate: SKILL.md < 400 lineas post-merge (exceso → references/)
+7b. verify-skills --check-only para score independiente
+8. Quality gate: SKILL.md < 800 lineas post-merge (exceso → references/)
 9. Adaptar al contexto CryptoDuels (stack, convenciones, espanol)
 
-Reportar: skill | lineas | delta | score antes/despues | highlights
+Reportar: skill | lineas | delta | score antes/despues (auto + independiente) | highlights
 
 Guardar descubrimientos importantes en engram con project: 'cryptoduels'.
 ```
@@ -134,14 +139,30 @@ Y totales: N actualizadas, N al dia, N con error, N skipped.
 
 1. **Listar todas las skills**: `Glob: .opencode/skills/*/SKILL.md`
 2. **Ordenar por volatilidad**: priorizar skills que cubren librerias con version pinned en `package.json` (mayor drift potencial). Luego por fecha de ultima modificacion (mas viejas primero).
-3. **Checkpoint**: `git stash` o commit del estado actual para rollback.
-4. **Entrevista de alcance (simplificada)**: igual que --group.
-5. **Procesar secuencialmente via `task()`**: una skill a la vez, mismo flujo que --group.
-6. **Dedup**: si ya procesada en este run, skip.
-7. **Retry de fallidas**: max 1 retry al terminar.
-8. **Reporte consolidado**: igual que --group.
+3. **Branch automatica**: crear rama `chore/update-skills-<fecha>` antes de empezar. Esto aísla los cambios del trabajo en curso.
+4. **Checkpoint de progreso**: escribir `.opencode/skills/update-skills/.checkpoint.json` con la lista de skills procesadas y su estado. Esto permite resume si el proceso se interrumpe.
+   ```json
+   {
+     "started_at": "2026-07-11T10:00:00Z",
+     "branch": "chore/update-skills-2026-07-11",
+     "skills": {
+       "tanstack-query": { "status": "completed", "score_before": 45, "score_after": 92 },
+       "gsap-core": { "status": "completed", "score_before": 78, "score_after": 95 },
+       "ws-protocol": { "status": "in_progress" },
+       "matchmaking-engine": { "status": "pending" }
+     }
+   }
+   ```
+5. **Resume**: si `.checkpoint.json` existe al iniciar, preguntar: "Checkpoint encontrado (N completadas, M pendientes). ¿Continuar desde donde quedo o empezar de nuevo?"
+6. **Entrevista de alcance (simplificada)**: igual que --group.
+7. **Research compartida por familia**: igual que --group (identificar familias, resolver una vez, distribuir).
+8. **Procesar secuencialmente inline**: una skill a la vez, mismo flujo que --group. Actualizar `.checkpoint.json` tras cada skill.
+9. **Dedup**: si ya procesada en este run, skip.
+10. **Retry condicional de fallidas**: max 1 retry (solo fallos de red/servicio). Si siguen fallando, reportar al usuario.
+11. **Reporte consolidado**: igual que --group.
+12. **Cleanup**: al terminar, eliminar `.checkpoint.json` y mergear la rama `chore/update-skills-<fecha>` a la rama de trabajo.
 
-> Nota: con 100+ skills, --all puede tomar mucho tiempo. Considerar --group para lotes focales.
+> Nota: con 100+ skills, --all puede tomar mucho tiempo. El checkpoint + resume permite interrumpir y continuar. Considerar --group para lotes focales.
 
 ---
 
@@ -229,22 +250,46 @@ Para mas detalle, ver `references/drift-detection.md`.
    → Query B: "Breaking changes <libreria> <version-actual>"
 ```
 
-Con `--deep`: anadir Query C: "Migration guide <libreria> <version>" (total: 3 queries Context7).
+Con `--deep`: anadir Query C: "Migration guide <libreria> <version>" (total: 3 queries Context7). Ademas, --deep activa verificacion contra source code del repo y/o correr la tool real para validar ejemplos.
 
 #### Step 5: Busqueda complementaria
 
 ```
-WebSearch: "<libreria> changelog 2026"
-WebSearch: "<libreria> new features <version-actual>"
+WebSearch: "site:github.com <org>/<repo> releases <año>"
+WebSearch: "<libreria> CHANGELOG.md <version-actual>"
 ```
 
 Con `--deep`: anadir 2 busquedas mas (total: 4 WebSearch):
 ```
 WebSearch: "<libreria> deprecations <version-actual>"
-WebSearch: "<libreria> breaking changes migration"
+WebSearch: "<libreria> breaking changes migration guide"
 ```
 
-**Quality Gate G2**: Si no hay deltas significativos → reportar "Skill al dia" y terminar.
+> **Quality Gate G2a**: Priorizar fuentes primarias (GitHub releases, CHANGELOG.md, RFCs, docs oficiales). Los blogs de terceros son complementarios, nunca fuente unica para claims que afectan el merge.
+
+#### Step 5b: Cross-check de claims contra source oficial
+
+> Antes de mergear, validar que la informacion obtenida de Context7/WebSearch es correcta. No confiar ciegamente en output de LLM-harvested docs.
+
+Para cada claim significativo (nueva version, breaking change, nuevo patron, deprecation):
+
+1. **Identificar la fuente primaria**: GitHub release notes, RFC, CHANGELOG.md raw, docs oficiales — NO un blog de terceros
+2. **Cross-check**: comparar el claim contra la fuente primaria via `WebFetch` o `context7_query-docs`
+3. **Marcar verificacion**: cada claim que entra al merge debe tener `[verified: <fuente>]` o `[unverified: <razon>]`
+
+```
+[VERIFY] Claim: "Wagmi v2.14 anade useSimulateContract"
+[VERIFY] Source: site:github.com wevm/wagmi releases v2.14
+[VERIFY] Resultado: confirmado en release notes ✓
+
+[VERIFY] Claim: "Zod 4.4 corrige prototype pollution"
+[VERIFY] Source: site:github.com colinhacks/zod CHANGELOG.md
+[VERIFY] Resultado: confirmado en v4.4.0 ✓
+```
+
+**Quality Gate G2b**: Si un claim no puede verificarse contra fuente primaria → marcar como `[unverified]` en el merge y notificar al usuario. NO bloquear, pero SI ser transparente sobre la certidumbre.
+
+**Quality Gate G2**: Si no hay deltas significativos tras Steps 4-5b → reportar "Skill al dia" y terminar.
 
 ---
 
@@ -259,7 +304,7 @@ Principios de merge (detallados en `references/merge-strategy.md`):
 - **Aditivo por defecto**: anadir info nueva, no reescribir lo existente.
 - **Evergreen intocable**: no modificar conceptos core o principios.
 
-**Quality Gate G3 — Limite 400 lineas**: Si > 400 tras merge, mover exceso a references/.
+**Quality Gate G3 — Limite 800 lineas**: Si > 800 tras merge, mover exceso a references/. Las skills son documentos de referencia, no codigo de produccion — 800 es el limite apropiado (el doble que codigo).
 
 #### Step 6b: Sincronizar rules.yaml (CONTRATO VERIFICABLE — solo si existe)
 
@@ -307,6 +352,27 @@ Usar el formato array `rules:` del schema v1. Asignar `id` como `{skill-name}/{t
 
 Si no existe `references/rules.yaml` → CREARLO con header de formato v1 y array `rules: []`.
 
+#### Step 6c: Diff approval gate
+
+> Antes de escribir cambios al disco, mostrar el diff propuesto al usuario para aprobacion. El usuario aprobo el PLAN en Step 0, pero no ha visto QUE se va a cambiar especificamente.
+
+1. Compilar lista de cambios propuestos (secciones afectadas, lineas a anadir/modificar/eliminar)
+2. Presentar resumen estructurado:
+
+```
+Cambios propuestos para {skill-name}:
+  [+] Anadir seccion "Known Issues": 2 entradas nuevas
+  [~] Modificar version: v5.88 → v5.90.19
+  [-] Eliminar workaround: issue #123 resuelto
+  [+] rules.yaml: nueva regla {skill}/{id}
+```
+
+3. Preguntar: "Aplicar estos cambios? (y/n)"
+4. Si "n" → preguntar que ajustar, volver a Step 6 con feedback
+5. Si "y" → proceder a escribir
+
+**Quality Gate G3b**: NO escribir al disco sin approval explicito del diff. Excepcion: `--auto` mode (el usuario ya delego confianza).
+
 #### Step 7: Validar y reportar
 
 **Reporte al usuario:**
@@ -331,6 +397,20 @@ Score de frescura: 45/100 → 92/100
 Score de contrato: rules.yaml sincronizado
 ```
 
+#### Step 7b: Verificacion independiente (verify-skills)
+
+> El score "despues" es auto-reportado — el mismo agente que hizo el update lo calcula. Para evitar sesgo, correr verificacion independiente.
+
+Tras el merge, ejecutar `verify-skills --check-only <skill-name>` para obtener un score independiente basado en rules.yaml y contenido del SKILL.md.
+
+```
+[VERIFY] verify-skills --check-only {skill-name}
+[VERIFY] Score independiente: 89/100 (vs auto-reportado 92/100)
+[VERIFY] Delta: -3 puntos (margen aceptable)
+```
+
+Si el delta entre auto-reportado y independiente es > 10 puntos → investigar discrepancia y ajustar. Incluir ambos scores en el reporte final.
+
 #### Step 8: Sincronizar AGENTS.md (skill-sync)
 
 Tras actualizar cualquier skill, ejecutar `skill-sync` para regenerar las tablas de auto-invocacion en `AGENTS.md`. Sin esto, AGENTS.md queda desincronizado con el contenido actualizado.
@@ -349,8 +429,8 @@ node .opencode/skills/skill-sync/assets/sync.mjs
 |------|--------|
 | `--all` | Procesar todas las skills |
 | `--check-only` | Solo calcular score de frescura, no modificar nada |
-| `--deep` | 3 Context7 + 4 WebSearch. Fuerza investigacion aunque score >= 80 |
-| `--group <nombre>` | Actualizar todas las skills del grupo secuencialmente via `task()` |
+| `--deep` | 3 Context7 + 4 WebSearch + verificacion contra source code. Fuerza investigacion aunque score >= 80. --deep no es solo mas busquedas — es verificacion mas profunda: cross-check claims contra source code del repo, correr la tool real si es posible, validar ejemplos contra comportamiento actual. |
+| `--group <nombre>` | Actualizar todas las skills del grupo secuencialmente inline |
 | `--list` | Mostrar tabla de grupos disponibles |
 
 ## Quality Gates
@@ -359,13 +439,17 @@ node .opencode/skills/skill-sync/assets/sync.mjs
 |------|-------|----------|----------|
 | G0 | Step 0 | Brief aprobado por usuario | Refinar preguntas o cancelar |
 | G1 | Step 1 | Skill existe | Sugerir `/learn` |
-| G2 | Steps 4-5 | Hay deltas significativos | Reportar "al dia", terminar |
-| G3 | Step 6 | SKILL.md < 400 lineas post-merge | Mover exceso a references/ |
+| G2 | Steps 4-5b | Hay deltas significativos | Reportar "al dia", terminar |
+| G2a | Step 5 | Priorizar fuentes primarias sobre blogs | Marcar claim como unverified |
+| G2b | Step 5b | Claims verificados contra source primaria | Marcar [unverified], notificar |
+| G3 | Step 6 | SKILL.md < 800 lineas post-merge (skills son docs de referencia, no codigo) | Mover exceso a references/ |
+| G3b | Step 6c | Diff aprobado por usuario antes de escribir | Volver a Step 6 con feedback |
 | G4 | --group | Grupo existe en groups.yaml | Mostrar grupos disponibles |
 | G5 | --group | Skill del grupo existe en disco | Warning y skip |
 | G6 | Step 6b | Version sync: rules.yaml actualizado si hay `type: version` | Incluir en reporte como "sin cambios" si no hay reglas de version |
 | G7 | Step 6b | Rule evolution: no perder reglas existentes. Siempre ADDITIVO, nunca borrar sin justificacion | Anadir, nunca eliminar del rules.yaml |
 | G8 | Step 8 | AGENTS.md sincronizado via skill-sync | Ejecutar skill-sync |
+| G9 | Step 7b | Score independiente (verify-skills) dentro de 10 pts del auto-reportado | Investigar discrepancia |
 
 ## References
 

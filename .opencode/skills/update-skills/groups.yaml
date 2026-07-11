@@ -1,5 +1,7 @@
 # Indice de skills agrupadas por dominio para actualizacion por lotes.
-# Mantenido por skill-sync. Editar manualmente si es necesario.
+# GENERADO por skill-sync. NO editar manualmente — cambios manuales se pierden
+# al regenerar. Para anadir/quitar skills de un grupo, modificar el skill-sync
+# y regenerar este archivo.
 
 groups:
   frontend:
