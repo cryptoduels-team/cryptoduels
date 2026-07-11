@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Zod 4 disponible para validacion de mensajes (ver skill `zod-4`). ws 8.20.1. Protocolo de mensajes vigente.
+> Verificado: 2026-07-11. Zod 4.4 estable para validacion de mensajes (ver skill `zod-4`). ws 8.21.0. Protocolo de mensajes vigente. Zod 4: `z.strictObject()`/`z.looseObject()` reemplazan `.strict()`/`.passthrough()`, `z.treeifyError()`/`z.flattenError()` reemplazan deprecated `.flatten()`/`.format()`.
 >
 > Refresh 2026-05 (primera iteración): añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many.
 >
@@ -190,7 +190,7 @@ Borrowed from schema-registry vocabulary. CryptoDuels target: **`FULL` compatibi
 **Schema evolution rules (cryptoduels playbook):**
 - **Additive only within a `v`** — never rename or delete a field; only add.
 - **New fields MUST have a sensible default** the worker substitutes when reading old client messages, and old clients tolerate when reading new worker messages.
-- **Tolerant reader on both sides** — Zod 4 schemas use `.passthrough()` on outbound parsing in clients; worker uses `.strict()` on inbound (security boundary).
+- **Tolerant reader on both sides** — Zod 4 schemas use `z.looseObject()` on outbound parsing in clients; worker uses `z.strictObject()` on inbound (security boundary).
 - **Renames require an alias period** — emit both `oldField` and `newField` in outbound for one full migration window, then drop `oldField` when bumping `v`.
 - **Type widening is safe** (e.g. `number` → `number | string` for amounts), narrowing is breaking.
 - **Lint in CI** — every PR that touches `packages/shared/messages/*` must pass a schema-diff check (proposed: a script that compares Zod schemas across branches and flags removals/renames).
@@ -371,7 +371,7 @@ const EnvelopeBase = z.object({
 const AuthSchema       = EnvelopeBase.extend({ type: z.literal('auth'),       data: z.object({ token: z.string().min(1).max(2048) }) });
 const JoinQueueSchema  = EnvelopeBase.extend({ type: z.literal('join_queue'), data: z.object({ gameType: z.enum(['coin_flip','dice','higher_lower']), tier: z.enum(['1','5','10','25','100']) }) });
 const LeaveQueueSchema = EnvelopeBase.extend({ type: z.literal('leave_queue'),data: z.object({}) });
-const PingSchema       = EnvelopeBase.extend({ type: z.literal('heartbeat.pong').or(z.literal('ping')), data: z.object({}) });
+const PingSchema       = EnvelopeBase.extend({ type: z.literal('ping'), data: z.object({}) });
 
 export const InboundMessageSchema = z.discriminatedUnion('type', [
   AuthSchema,
@@ -470,7 +470,7 @@ Factory functions that accept `DuelId` will reject a plain `string` at compile t
 | File | Contents |
 |------|----------|
 | `references/protocol-catalog.md` | Full TypeScript types, factory functions, CorrelationManager, message router |
-| `.claude/skills/ws-protocol/SKILL.md` | Worker WebSocket server setup, SIWE auth flow, connection lifecycle |
-| `.claude/skills/siwe-authentication/SKILL.md` | SIWE token generation and validation |
-| `.claude/skills/data-validation-patterns/SKILL.md` | Zod schemas, inbound message validation |
+| `.opencode/skills/ws-protocol/SKILL.md` | Worker WebSocket server setup, SIWE auth flow, connection lifecycle |
+| `.opencode/skills/siwe-authentication/SKILL.md` | SIWE token generation and validation |
+| `.opencode/skills/data-validation-patterns/SKILL.md` | Zod schemas, inbound message validation |
 | `docs/SPEC.md` | Authoritative spec — matchmaking flow, duel lifecycle |

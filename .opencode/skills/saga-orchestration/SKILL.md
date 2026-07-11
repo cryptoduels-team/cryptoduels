@@ -33,7 +33,7 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-05-15. Cuatro sagas documentadas. NEVER-PAUSE rule añadida. eventKey idempotency, JSON logs, outbox y DLQ incorporados. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows son forma distinta (sin saga state machine). viem 2.49.0 estable.
+> Verificado: 2026-07-11. Cuatro sagas documentadas. NEVER-PAUSE rule añadida. eventKey idempotency, JSON logs, outbox y DLQ incorporados. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows son forma distinta (sin saga state machine). viem 2.55.0 estable.
 
 # Saga Orchestration — CryptoDuels
 
@@ -311,7 +311,7 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 
 ## 12. Compensation Semantics — Business-Aware Undo
 
-> Verificado: 2026-05-15. Consenso industry: compensation NO es rollback técnico — es operación de negocio que ejecuta en un mundo que ya cambió.
+> Verificado: 2026-07-11. Consenso industry: compensation NO es rollback técnico — es operación de negocio que ejecuta en un mundo que ya cambió.
 
 | Concepto | Rollback (DB) | Compensation (saga) |
 |----------|--------------|---------------------|
@@ -346,7 +346,7 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 
 ## 14. Durable Execution — Decisión arquitectónica
 
-> Verificado: 2026-05-15. Temporal y Restate son "enterprise default" en 2026. Netflix, Stripe, Coinbase usan Temporal.
+> Verificado: 2026-07-11. Temporal y Restate son "enterprise default" en 2026. Netflix, Stripe, Coinbase usan Temporal.
 
 | Approach | Pros | Contras para CryptoDuels |
 |----------|------|--------------------------|

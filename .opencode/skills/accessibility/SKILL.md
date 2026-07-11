@@ -220,21 +220,9 @@ Regla: nunca reemplazar `aria-describedby` con `aria-description` — usar ambos
 
 ## Framer Motion: accessible animations
 
-```tsx
-// app/providers.tsx — site-wide reduced motion
-import { MotionConfig } from 'framer-motion'
+> Patrón completo: [references/A11Y-PATTERNS.md#framer-motion-reduced-motion-patterns](references/A11Y-PATTERNS.md#framer-motion-reduced-motion-patterns)
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  return (
-    <MotionConfig reducedMotion="user">
-      {children}
-    </MotionConfig>
-  )
-}
-```
-
-`reducedMotion="user"` deshabilita transforms, preserva opacity/color. Para animaciones
-de juego con control fino, usar `useReducedMotion()` — ver [A11Y-PATTERNS.md](references/A11Y-PATTERNS.md#framer-motion-reduced-motion-patterns).
+`MotionConfig reducedMotion="user"` deshabilita transforms, preserva opacity/color. Para control fino usar `useReducedMotion()`.
 
 | Regla | Implementación |
 |-------|---------------|
@@ -264,7 +252,7 @@ Ver [A11Y-PATTERNS.md#phosphor-icons](references/A11Y-PATTERNS.md#phosphor-icons
 Cero hex literals en componentes. Colores vía tokens (`bg-background-subtle`, `text-foreground`).
 Si un token tiene contraste insuficiente → fix en `globals.css`, nunca valor arbitrario.
 
-No depender solo del color para resultados: combinar color + icono + texto:
+No depender solo del color: combinar color + icono + texto:
 ```tsx
 <div className="flex items-center gap-2 text-emerald-400">
   <Trophy aria-hidden="true" weight="light" />

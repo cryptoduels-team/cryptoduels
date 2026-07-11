@@ -42,7 +42,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.6 GA. Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atomico de multiples sorted sets en una sola llamada (util para multi-tier matchmaking tick). Añadidos en refresh mayo 2026: §16 Bot Fallback con Consentimiento, §17 Latency Budget, §18 ioredis Client Resilience.
+> Verificado: 2026-07-11. ioredis v5.11.1 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.6 GA. Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atomico de multiples sorted sets en una sola llamada (util para multi-tier matchmaking tick). `BZMPOP` (blocking variant) desde Redis 7.0. Añadidos en refresh mayo 2026: §16 Bot Fallback con Consentimiento, §17 Latency Budget, §18 ioredis Client Resilience.
 
 # Matchmaking Engine — CryptoDuels Worker
 
