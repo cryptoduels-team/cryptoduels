@@ -48,9 +48,9 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-05-15** — refresh trimestral deep, grupo `web3`.
+> **Verificado: 2026-07-11** — refresh trimestral deep, grupo `web3`.
 > **Wagmi v3 (latest 3.6.11, May 2026)**: Breaking changes from v2. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. See §14 for migration map.
-> **Viem 2.49.2 (latest, May 2026)**: workspace pinned at `^2.49.0` (workspace `2.49.0` instalado). Patches: nonce-0 fix, creds stripping en URL errors, partial event decoding. See §14.
+> **Viem 2.55.0 (latest, Jul 2026)**: workspace pinned at `^2.55.0`. Patches: nonce-0 fix, creds stripping en URL errors, partial event decoding. See §14.
 > **tanto-widget 0.0.5 (npm verified 2026-05-15)**: latest release. `waypoint` config opcional, Saigon chainId `202601` corregido. Project should track `~0.0.5`.
 > **Ronin L2 completado**: Mainnet hardfork **completado 12-may-2026 (block 55,577,490)**. Skynet RPC **SUNSET** — migrar a Alchemy/Chainstack/dRPC. See §11 gotcha #13, §18.
 > **Smart wallet onboarding (DappRadar Q1 2026)**: smart wallets +28% MAU vs +4% wallets tradicionales. Justifica priorizar Waypoint (keyless) sobre extensiones para nuevos usuarios.
@@ -420,7 +420,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem v2 Updates (2026)
 
-> **Verificado 2026-05-15:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.49.0` (workspace; latest npm `2.49.2`), `tanto-widget ~0.0.5`.
+> **Verificado 2026-07-11:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace), `tanto-widget ~0.0.5`.
 
 Habilitar multicall en `createPublicClient` para reducir RPC calls (límite Ronin 100 req/s):
 ```typescript
