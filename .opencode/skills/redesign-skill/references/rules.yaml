@@ -79,6 +79,6 @@ rules:
   - id: redesign-existing-projects/motion-tokens-in-css
     type: config
     target: "apps/web/src/**/*.css"
-    expect: "-moz-document"
-    description: Motion tokens should live in globals.css, not inline component @keyframes
+    expect: "--motion-"
+    description: Motion duration tokens (--motion-duration-*) should live in CSS globals, not inline component @keyframes
     severity: info
