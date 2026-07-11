@@ -127,33 +127,56 @@ Brief compilado con 8 skills. Proceder con TDD + SDD pipeline?
 [TDD] Tests finales: 6/6 pasan
 [SDD] Pendientes: ninguno
 
-━━━ Paso 12/14: Desglose final ━━━
-[OUTPUT] Desglose final
+━━━ Paso 12/14: Narrativa final ━━━
+[OUTPUT] Narrativa final
 
-### Que pasaba
+### Contexto: que pasaba
+
 El frontend no tenia implementado el flujo de deposito USDC. Sin esto, los
-jugadores no pueden financiar sus duelos.
+jugadores no pueden financiar sus duelos — la funcionalidad principal de
+CryptoDuels. Un jugador con saldo en wallet (su monedero digital) no podia
+transferir USDC (la moneda estable que usa el juego) al contrato del juego
+para participar en duelos.
 
 ### Como se abordo
-Se implemento el patron de exact approval (aprobar la cantidad exacta, nunca
-ilimitada) en 2 pasos: approve → deposit. Se verifico el resultado contra el
-evento on-chain Deposited (el recuento que emite el contrato cuando recibe
-los fondos). Skills: usdc-erc20-approval, frontend-web3.
-Fuentes: Context7 (Wagmi v2 useSimulateContract), grep.app (patrones de uso).
 
-### Como se cerro
-6 tests verdes, 5 tasks SDD completadas, archivos creados:
-- apps/web/src/wallet/deposit-form.tsx
-- apps/web/src/wallet/deposit-flow.test.ts
-- apps/web/src/wallet/parse-deposit-event.ts
+Se leyo el codigo existente en apps/web/src/wallet/ para entender la
+arquitectura actual. Se cargo la skill usdc-erc20-approval que documenta el
+patron de exact approval (aprobar la cantidad exacta, nunca ilimitada) en
+2 pasos: approve → deposit. Se consulto Context7 para Wagmi v2
+useSimulateContract (el hook que pre-valida transacciones antes de
+enviarlas) y parseEventLogs (la funcion que lee eventos del contrato para
+confirmar que el deposito llego). Se buscaron patrones reales en grep.app
+para confirmar la firma correcta de useSimulateContract en Wagmi v2. Se
+escribieron 6 tests TDD primero (RED), luego se implemento el minimo codigo
+para que pasaran (GREEN), y se simplifico sin romperlos (REFACTOR). El
+filtro senior valido el resultado contra el estandar Apple/Microsoft/Google.
 
-### Resumen
-El frontend ya permite depositar USDC con aprobacion exacta y verificacion
-on-chain del resultado.
+### Que soluciona
+
+Antes, un jugador que queria entrar a un duelo no podia depositar USDC —
+no habia formulario, no habia flujo, no habia nada. Ahora, el jugador ve
+un formulario de deposito, aprueba la cantidad exacta (ej: 10 USDC, nunca
+"cantidad ilimitada"), y la transaccion se envia. Cuando el contrato
+confirma el deposito, el frontend verifica el evento Deposited (el recibo
+digital que emite el contrato) y actualiza el saldo del jugador. Si la
+transaccion falla por falta de aprobacion, el usuario ve un mensaje claro
+en español, no un error criptico.
+
+### Como se verifico
+
+- 6 tests escritos (TDD RED → GREEN → REFACTOR), 6/6 pasando
+- 5 tasks SDD completadas
+- Archivos creados:
+  - apps/web/src/wallet/deposit-form.tsx
+  - apps/web/src/wallet/deposit-flow.test.ts
+  - apps/web/src/wallet/parse-deposit-event.ts
+- sdd-verify: 5/5 requisitos cumplidos
 
 ### Fuentes consultadas
 - Context7: Wagmi v2 useSimulateContract, parseEventLogs
 - grep.app: useSimulateContract patterns in TypeScript repos
+- Skills: usdc-erc20-approval (exact approval pattern), frontend-web3 (Wagmi v2 hooks)
 
 ━━━ Paso 13/14: Guardar aprendizajes Engram ━━━
 [ENGRAM] mem_save:

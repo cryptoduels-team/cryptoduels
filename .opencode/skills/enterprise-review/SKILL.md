@@ -544,6 +544,63 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen ejecutivo en esp
 
 Persistir en `review/{branch}/{HEAD-SHA-7}/state` con dashboard, métricas, narrativa, commits.
 
+## Narrativa final en lenguaje simple
+
+Tras el dashboard, generar una narrativa en español simple que el director pueda leer de principio a fin y entender qué pasó, cómo se abordó, qué se arregló, y cómo se verificó. Esta narrativa va **antes** de la Fase Final: Ship y es el último output que el director lee antes de decidir si hace ship.
+
+Ver `references/narrative-example.md` para un ejemplo completo aplicado a CryptoDuels (PR #730 — 14 NOT_IMPL design items).
+
+Estructura fija de 5 secciones (misma filosofía que `enforce-skills` Paso 12):
+
+```
+[OUTPUT] Narrativa final del review
+
+### Contexto: qué pasaba
+<Narrativa de 3-5 frases. Qué diff se revisó, qué rama, qué complejidad, qué paths
+críticos tocaba. Por qué importaba para CryptoDuels — qué riesgo había para los
+jugadores, los fondos, o la seguridad.>
+
+### Cómo se abordó
+<Narrativa contando el proceso: qué motor de review se usó (code-review inline para
+MODERATE, 4R agents para SUBSTANTIAL, judgment-day para paths críticos), qué rondas
+se ejecutaron (R0 pre-flight, R1 discovery, R2 hardening, R3 polish), qué encontraron
+los agents, qué fixes se aplicaron, qué se consultó en Context7 o web. Contar la
+historia de las rondas, no listar bullets.>
+
+### Qué se arregló
+<Ejemplos concretos aplicados a CryptoDuels. Antes vs. ahora. Qué findings se
+encontraron (CRITICAL, HIGH, MEDIUM, LOW), qué código estaba mal, qué impacto tenía
+en el proyecto, y cómo quedó después del fix. Escenarios reales: "En R1 el agente
+review-risk encontró que X. Antes, esto significaba que Y. Ahora, Z.">
+
+### Cómo se verificó
+<Evidencia concreta: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, senior
+gate 9/9, quality gates aprobados, judgment-day APPROVED si aplica. Datos que el
+director pueda comprobar.>
+
+### Fuentes consultadas (si aplica)
+- Context7: <librería> <feature>
+- Web: <URL/issue concreto>
+- Skills: <skills cargadas para el review>
+```
+
+### Principio sobre vocabulario
+
+Cualquier término de dominio (Semgrep, Slither, CRITICAL, judgment-day, etc.) se define una vez entre paréntesis la primera vez. El director es informático pero quiere entender — simple pero preciso.
+
+### Principio sobre narrativa
+
+La narrativa NO es un listado de bullets ni un resumen técnico denso. Es un relato que cuenta la historia del review: qué se encontró, cómo se investigó, cómo se arregló, y cómo se verificó. Si el director puede leerla y explicarle a otro humano qué pasó y por qué, cumple su propósito.
+
+### Diferencia con el Dashboard
+
+| Aspecto | Dashboard | Narrativa final |
+|---------|-----------|-----------------|
+| Formato | Tabla compacta (rondas, SHAs, gates) | Relato en lenguaje simple |
+| Audiencia | revisión técnica rápida | comprensión humana completa |
+| Contenido | estado y métricas | historia con ejemplos CryptoDuels |
+| Cuando | durante el review (cada ronda) | al final, antes de ship |
+
 ## Fase Final: Ship (opcional)
 
 ### F.0: Sprint Journal
