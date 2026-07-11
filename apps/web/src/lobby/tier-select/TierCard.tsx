@@ -37,12 +37,12 @@ export function TierCard({ tier, isSelected, onClick, disabled = false }: TierCa
           : undefined
       }
       className={cn(
-        'w-full rounded-[24px] border p-[16px] text-left transition-all duration-200',
+        'w-full rounded-[24px] border p-[16px] text-left transition-colors duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         disabled
           ? 'border-border bg-background-surface opacity-50 cursor-not-allowed'
           : effectiveSelected
-            ? 'border-transparent bg-background-surface ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
+            ? 'border-transparent bg-background-surface ring-2 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
             : 'border-border bg-background-surface hover:border-border-bright',
       )}
     >
@@ -66,9 +66,7 @@ export function TierCard({ tier, isSelected, onClick, disabled = false }: TierCa
 
       {/* Unavailability indicator */}
       {disabled && (
-        <div className="mt-1 font-mono text-[10px] font-normal text-text-dimmed">
-          No disponible
-        </div>
+        <div className="mt-1 font-mono text-[10px] font-normal text-text-dimmed">No disponible</div>
       )}
     </m.button>
   );
