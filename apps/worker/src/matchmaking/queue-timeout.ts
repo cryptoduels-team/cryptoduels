@@ -149,7 +149,7 @@ export function getQueueTimeout(tierUsdc: number): number {
 import type { Redis } from 'ioredis';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import { QUEUE_KEY } from './redis-queue-keys.js';
+import { PLAYER_KEY, QUEUE_KEY } from './redis-queue-keys.js';
 
 /**
  * Remove players who have waited longer than their tier's timeout.
@@ -178,7 +178,7 @@ export async function expireStaleQueueEntries(
   const pipeline = redis.pipeline();
   for (const addr of stale) {
     pipeline.zrem(queueKey, addr);
-    pipeline.del(`cryptoduels:mm:player:${addr}`);
+    pipeline.del(PLAYER_KEY(addr));
   }
   await pipeline.exec();
 

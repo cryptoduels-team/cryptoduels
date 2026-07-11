@@ -51,7 +51,7 @@ describe('PlayerMutex cleanup on disconnect', () => {
     expect(release).not.toBeNull();
 
     // cleanup() should exist and call redis.del to remove the lock
-    // @ts-expect-error cleanup() doesn't exist yet — RED phase
+
     await mutex.cleanup(PLAYER_A);
 
     // Redis DEL should have been called to remove the lock key
@@ -65,9 +65,9 @@ describe('PlayerMutex cleanup on disconnect', () => {
     expect(releaseB).not.toBeNull();
 
     // Disconnect both
-    // @ts-expect-error cleanup() doesn't exist yet — RED phase
+
     await mutex.cleanup(PLAYER_A);
-    // @ts-expect-error cleanup() doesn't exist yet — RED phase
+
     await mutex.cleanup(PLAYER_B);
 
     // Both locks should have been deleted from Redis
@@ -81,7 +81,7 @@ describe('PlayerMutex cleanup on disconnect', () => {
     const release1 = await mutex.acquire(PLAYER_A);
     expect(release1).not.toBeNull();
 
-    // @ts-expect-error cleanup() doesn't exist yet — RED phase
+
     await mutex.cleanup(PLAYER_A);
 
     // Reconnect: acquire again — should succeed with a fresh lock
@@ -96,7 +96,7 @@ describe('PlayerMutex cleanup on disconnect', () => {
 
   it('MC.4 — disconnect non-existent player is no-op (no error)', async () => {
     // Disconnect a player who never connected — should not throw
-    // @ts-expect-error cleanup() doesn't exist yet — RED phase
+
     await expect(mutex.cleanup(PLAYER_C)).resolves.toBeUndefined();
   });
 
@@ -105,9 +105,9 @@ describe('PlayerMutex cleanup on disconnect', () => {
     expect(release).not.toBeNull();
 
     // Disconnect twice — should not throw
-    // @ts-expect-error cleanup() doesn't exist yet — RED phase
+
     await mutex.cleanup(PLAYER_A);
-    // @ts-expect-error cleanup() doesn't exist yet — RED phase
+
     await expect(mutex.cleanup(PLAYER_A)).resolves.toBeUndefined();
   });
 
@@ -118,7 +118,7 @@ describe('PlayerMutex cleanup on disconnect', () => {
     expect(releaseB).not.toBeNull();
 
     // Disconnect A only
-    // @ts-expect-error cleanup() doesn't exist yet — RED phase
+
     await mutex.cleanup(PLAYER_A);
 
     // B's lock should still be valid — only A's del was called

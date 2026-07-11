@@ -4,9 +4,10 @@
  * Extracted from EventProcessor.handleDuelResolved (CQRS lite).
  * Responsibilities: state mutation + matchmaking clear + bus emit + WS notification.
  *
- * VRF double-check: before resolving, verify duel.status === ACTIVE.
- * If not ACTIVE (RESOLVED, CANCELLED), skip and log vrf_duplicate_ignored.
- * Prevents late VRF callbacks from double-processing already-resolved duels.
+ * VRF double-check: before resolving, verify duel is not already RESOLVED.
+ * If already RESOLVED, skip and log vrf_duplicate_ignored.
+ * CANCELLED duels are allowed through — DuelStateManager.resolveDuel overrides
+ * CANCELLED → RESOLVED because on-chain state is authoritative.
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
