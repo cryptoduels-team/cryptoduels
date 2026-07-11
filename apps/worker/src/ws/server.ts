@@ -32,17 +32,18 @@ export class WsServer {
     private readonly httpServer: Server,
     private readonly deps: WsServerDeps,
   ) {
-    this.wss = new WebSocketServer({
+    const wssOptions = {
       noServer: true,
       maxPayload: 4 * 1024, // 4KB — control JSON only
       clientTracking: false, // We manage sessions ourselves
       perMessageDeflate: false, // CRIME attack prevention
-      // ws 8.21.0 ships built-in defaults for `maxFragments` (131072) and
-      // `maxBufferedChunks` (1 MiB) that close the fragment-flood DoS patched
-      // upstream. We rely on the library defaults rather than overriding them
-      // because @types/ws (currently 8.18.1) does not yet expose the new
-      // options. Once the types catch up, tighten these values for our 4 KB
-      // control-JSON profile (≤8 fragments would be plenty).
+      maxBufferedChunks: 1024, // DoS defense: limit fragmented chunks before assembly
+      maxFragments: 256, // DoS defense: limit fragments per message
+    };
+    // @types/ws doesn't expose maxBufferedChunks/maxFragments — targeted cast preserves partial checking
+    this.wss = new WebSocketServer(wssOptions as ConstructorParameters<typeof WebSocketServer>[0] & {
+      maxBufferedChunks?: number;
+      maxFragments?: number;
     });
 
     this.setupUpgradeHandler();

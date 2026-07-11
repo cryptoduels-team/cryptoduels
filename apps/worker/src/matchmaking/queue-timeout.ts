@@ -125,3 +125,69 @@ export function cancelAllQueueTimeouts(): void {
   for (const entry of pendingTimeouts.values()) clearTimeout(entry.timer);
   pendingTimeouts.clear();
 }
+
+// ── Queue Timeout Tier Map ─────────────────────────────────────────────
+
+/** Tier (USDC entry amount) → queue timeout in seconds. Default tier (100) maps to 60s. */
+export const QUEUE_TIMEOUT_S: Readonly<Record<number, number>> = Object.freeze({
+  1: 30,
+  5: 45,
+  10: 60,
+  50: 120,
+  100: 60,
+});
+
+const DEFAULT_QUEUE_TIMEOUT_S = 60;
+
+/** Look up timeout for a tier, falling back to default. */
+export function getQueueTimeout(tierUsdc: number): number {
+  return QUEUE_TIMEOUT_S[tierUsdc] ?? DEFAULT_QUEUE_TIMEOUT_S;
+}
+
+// ── Stale Entry Expiry ─────────────────────────────────────────────────
+
+import type { Redis } from 'ioredis';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { PLAYER_KEY, QUEUE_KEY } from './redis-queue-keys.js';
+
+/**
+ * Remove players who have waited longer than their tier's timeout.
+ * Removes them from the sorted set and notifies via session callback.
+ *
+ * @param redis — Redis client
+ * @param gameType — Game type bucket
+ * @param tierUsdc — Tier (entry amount in USDC) for timeout lookup
+ * @param notifyPlayer — Optional callback to notify removed player
+ */
+export async function expireStaleQueueEntries(
+  redis: Redis,
+  gameType: GameType | undefined,
+  tierUsdc: number,
+  notifyPlayer?: (address: string, message: ServerMessage) => void,
+): Promise<void> {
+  const queueKey = QUEUE_KEY(tierUsdc, gameType);
+  const timeoutMs = getQueueTimeout(tierUsdc) * 1000;
+  const cutoff = Date.now() - timeoutMs;
+
+  // Find entries with score (joinedAt) before the cutoff
+  const stale = await redis.zrangebyscore(queueKey, '-inf', String(cutoff));
+
+  if (stale.length === 0) return;
+
+  const pipeline = redis.pipeline();
+  for (const addr of stale) {
+    pipeline.zrem(queueKey, addr);
+    pipeline.del(PLAYER_KEY(addr));
+  }
+  await pipeline.exec();
+
+  for (const addr of stale) {
+    const msg: ServerMessage = {
+      type: 'queue:timeout',
+      payload: { tier: tierUsdc, gameType },
+    };
+    notifyPlayer?.(addr, msg);
+    logger.debug('mm:expired_stale_entry', { address: addr, tier: tierUsdc });
+  }
+}

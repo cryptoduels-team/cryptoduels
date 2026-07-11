@@ -88,4 +88,21 @@ export class PlayerMutex {
       }
     }
   }
+
+  /**
+   * Force-remove a player's lock from Redis. Called on disconnect to prevent
+   * stale locks from blocking reconnection.
+   *
+   * WARNING: This bypasses token verification (unlike `release()`). The caller
+   * MUST ensure no critical section is in-flight for this player. If a critical
+   * section is still running, the lock is removed and a second `acquire()` can
+   * succeed, creating a race condition. Only call from the WS close handler
+   * after confirming the connection is truly dead.
+   *
+   * Idempotent: safe to call multiple times. No-op for non-existent players.
+   */
+  async cleanup(address: `0x${string}`): Promise<void> {
+    const key = `${LOCK_PREFIX}${address}`;
+    await this.redis.del(key);
+  }
 }

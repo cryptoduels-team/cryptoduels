@@ -140,8 +140,11 @@ export class SessionManager {
     return this.sessions.entries();
   }
 
-  /** Close all sessions with a given code */
-  closeAll(code: number, reason: string): void {
+  /**
+   * Close all sessions with a given code.
+   * @param drainingSeconds Grace period before force-close (default 30). Currently logged only — full draining behavior is a future enhancement.
+   */
+  closeAll(code: number, reason: string, drainingSeconds: number = 30): void {
     for (const ws of this.sessions.values()) {
       if (ws.readyState === WebSocket.OPEN) {
         ws.close(code, reason);
@@ -149,7 +152,7 @@ export class SessionManager {
     }
     this.sessions.clear();
     this.gameTypes.clear();
-    logger.info('session:closed_all', { code, reason });
+    logger.info('session:closed_all', { code, reason, drainingSeconds });
   }
 
   /**

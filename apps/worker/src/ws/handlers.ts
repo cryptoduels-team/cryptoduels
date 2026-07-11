@@ -40,6 +40,9 @@ import { AuthMessageSchema, ClientMessageSchema } from './schemas.js';
 import type { SessionManager } from './sessions.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
+/** Timeout in milliseconds for client requests with a correlationId. */
+export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
+
 export interface HandlerDeps {
   readonly redis: Redis;
   readonly sessions: SessionManager;
