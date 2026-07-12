@@ -108,9 +108,11 @@ export async function clearDuelWithRetry(
         maxRetries,
         error: errorMsg(err),
       });
-      // Linear backoff before next retry (100ms, 200ms, ...)
+      // Linear backoff with decorrelated jitter before next retry (50-150ms, 100-300ms, 150-450ms)
       if (attempt < maxRetries) {
-        await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
+        const base = 100 * attempt;
+        const jitter = Math.floor(base * (0.5 + Math.random() * 0.5));
+        await new Promise((resolve) => setTimeout(resolve, jitter));
       }
     }
   }
