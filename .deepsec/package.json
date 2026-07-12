@@ -8,7 +8,8 @@
   "packageManager": "pnpm@9.15.0",
   "pnpm": {
     "overrides": {
-      "tar": ">=7.5.16"
+      "tar": ">=7.5.16",
+      "undici": "7.28.0"
     }
   },
   "dependencies": {
