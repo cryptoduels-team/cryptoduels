@@ -5,5 +5,5 @@ agent: gentle-orchestrator
 
 Run skill-sync with arguments: $ARGUMENTS
 
-Read the skill at .claude/skills/skill-sync/SKILL.md and follow it exactly. The skill
+Read the skill at .opencode/skills/skill-sync/SKILL.md and follow it exactly. The skill
 is the single source of truth for the sync and audit process.

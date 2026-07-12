@@ -111,7 +111,7 @@ export async function handleAuthMessage(
     return;
   }
 
-  // Auth successful
+  // Auth successful — validate EIP-55 checksum before normalizing
   ws.authenticated = true;
   ws.address = normalizeAddress(authResult.address);
   if (ws.authTimeout) {

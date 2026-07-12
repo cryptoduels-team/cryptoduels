@@ -121,8 +121,7 @@ async function markProcessed(eventKey: string, redis?: Redis): Promise<void> {
 
 async function removeProcessed(eventKey: string, redis?: Redis): Promise<void> {
   if (redis) {
-    await redis.srem(PROCESSED_EVENTS_KEY, eventKey);
-    return;
+    await redis.srem(PROCESSED_EVENTS_KEY, eventKey).catch(() => {});
   }
   processedEventKeys.delete(eventKey);
 }

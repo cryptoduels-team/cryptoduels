@@ -5,5 +5,5 @@ agent: gentle-orchestrator
 
 Update skills with arguments: $ARGUMENTS
 
-Read the skill at .claude/skills/update-skills/SKILL.md and follow it exactly,
+Read the skill at .opencode/skills/update-skills/SKILL.md and follow it exactly,
 including drift detection and merge strategy. The skill is the single source of truth.

@@ -1,8 +1,8 @@
 /**
  * Safe block tag in event listener recovery — TDD tests.
  *
- * Verifies the listener source code uses getBlockNumber() for block queries.
- * Safe block tag support would use getBlock({ blockTag: 'safe' }).
+ * Verifies the listener source code uses getBlockNumberSafe() which wraps
+ * getBlock({ blockTag: 'safe' }) for the replay path, preventing reorgs.
  */
 
 import { readFileSync } from 'node:fs';
