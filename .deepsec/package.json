@@ -6,6 +6,11 @@
   "type": "module",
   "workspaces": [],
   "packageManager": "pnpm@9.15.0",
+  "pnpm": {
+    "overrides": {
+      "tar": ">=7.5.16"
+    }
+  },
   "dependencies": {
     "deepsec": "^2.0.10"
   }
