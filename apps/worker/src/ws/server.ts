@@ -18,7 +18,7 @@ import { extractClientIp } from './extract-client-ip.js';
 import { type HandlerDeps, handleAuthMessage, handleMessage } from './handlers.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
-const AUTH_TIMEOUT_MS = 45_000; // 45 seconds — wallet signing popup can be slow
+const AUTH_TIMEOUT_MS = 10_000; // 10 seconds — wallet signing should be fast
 
 export interface WsServerDeps extends HandlerDeps {
   readonly nonceManager: NonceManager;
@@ -169,7 +169,7 @@ export class WsServer {
         ws.isAlive = true;
       });
 
-      // Auth timeout: 45s to authenticate or get kicked (wallet signing popup can be slow)
+      // Auth timeout: 10s to authenticate or get kicked (wallet signing should be fast)
       ws.authTimeout = setTimeout(() => {
         if (!ws.authenticated) {
           logger.warn('ws:auth_timeout', { connectedAt: ws.connectedAt });

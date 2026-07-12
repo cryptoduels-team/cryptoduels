@@ -46,6 +46,7 @@ function makeMockLog(blockNumber: bigint, logIndex = 0): Log {
 function makeHttpClient(opts: { blockNumber?: bigint; events?: Log[] }): PublicClient {
   return {
     getBlockNumber: vi.fn().mockResolvedValue(opts.blockNumber ?? 100n),
+    getBlock: vi.fn().mockResolvedValue({ number: opts.blockNumber ?? 100n }),
     getContractEvents: vi.fn().mockResolvedValue(opts.events ?? []),
   } as unknown as PublicClient;
 }
@@ -144,6 +145,7 @@ describe('EventListener', () => {
 
       // Now simulate block advancement
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
+      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 105n } as any);
 
       // Advance timer past the 3000ms test poll interval to trigger one tick.
       await vi.advanceTimersByTimeAsync(3100);
@@ -191,6 +193,7 @@ describe('EventListener', () => {
       // Simulate new blocks with events
       const newLog = makeMockLog(102n);
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
+      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 105n } as any);
       vi.mocked(httpClient.getContractEvents).mockResolvedValue([newLog]);
 
       await vi.advanceTimersByTimeAsync(3100);
@@ -211,6 +214,7 @@ describe('EventListener', () => {
 
       // Make next poll fail
       vi.mocked(httpClient.getBlockNumber).mockRejectedValueOnce(new Error('RPC timeout'));
+      vi.mocked(httpClient.getBlock).mockRejectedValueOnce(new Error('RPC timeout'));
 
       await vi.advanceTimersByTimeAsync(3100);
 
@@ -219,6 +223,7 @@ describe('EventListener', () => {
 
       // Next tick should work normally
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
+      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 105n } as any);
       vi.mocked(httpClient.getContractEvents).mockResolvedValue([]);
 
       await vi.advanceTimersByTimeAsync(3100);

@@ -47,6 +47,7 @@ function makeMockLog(blockNumber: bigint, logIndex = 0): Log {
 function makeHttpClient(): PublicClient {
   return {
     getBlockNumber: vi.fn().mockResolvedValue(0n),
+    getBlock: vi.fn().mockResolvedValue({ number: 0n }),
     getContractEvents: vi.fn().mockResolvedValue([]),
   } as unknown as PublicClient;
 }
@@ -95,11 +96,13 @@ describe('INV-CheckpointMonotonic — checkpoint never decreases', () => {
         async (heads) => {
           const { httpClient, listener } = makeHarness();
           vi.mocked(httpClient.getBlockNumber).mockResolvedValue(heads[0]);
+          vi.mocked(httpClient.getBlock).mockResolvedValue({ number: heads[0] } as any);
           await listener.start();
           const observed: bigint[] = [listener.checkpoint];
 
           for (let i = 1; i < heads.length; i++) {
             vi.mocked(httpClient.getBlockNumber).mockResolvedValue(heads[i]);
+            vi.mocked(httpClient.getBlock).mockResolvedValue({ number: heads[i] } as any);
             await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS + 100);
             observed.push(listener.checkpoint);
           }
@@ -134,6 +137,9 @@ describe('INV-CheckpointMonotonic — checkpoint never decreases', () => {
           let currentHead = heads[0];
           vi.mocked(httpClient.getBlockNumber).mockImplementation(() =>
             Promise.resolve(currentHead),
+          );
+          vi.mocked(httpClient.getBlock).mockImplementation(() =>
+            Promise.resolve({ number: currentHead } as any),
           );
           vi.mocked(httpClient.getContractEvents).mockImplementation(() =>
             Promise.resolve([makeMockLog(currentHead)]),
@@ -181,11 +187,13 @@ describe('INV-NoCheckpointAdvanceOnError — error freezes checkpoint', () => {
             .mockRejectedValue(new Error('processor crash'));
 
           vi.mocked(httpClient.getBlockNumber).mockResolvedValue(initBlock);
+          vi.mocked(httpClient.getBlock).mockResolvedValue({ number: initBlock } as any);
           const listener = new EventListener(httpClient, null, makeConfig(), onLogs);
           await listener.start();
           const before = listener.checkpoint;
 
           vi.mocked(httpClient.getBlockNumber).mockResolvedValue(errorBlock);
+          vi.mocked(httpClient.getBlock).mockResolvedValue({ number: errorBlock } as any);
           vi.mocked(httpClient.getContractEvents).mockResolvedValue([
             makeMockLog(errorBlock),
           ]);
@@ -207,11 +215,15 @@ describe('INV-NoCheckpointAdvanceOnError — error freezes checkpoint', () => {
         const onLogs = vi.fn().mockResolvedValue(undefined);
 
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(initBlock);
+        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: initBlock } as any);
         const listener = new EventListener(httpClient, null, makeConfig(), onLogs);
         await listener.start();
         const before = listener.checkpoint;
 
         vi.mocked(httpClient.getBlockNumber).mockRejectedValueOnce(
+          new Error('RPC timeout'),
+        );
+        vi.mocked(httpClient.getBlock).mockRejectedValueOnce(
           new Error('RPC timeout'),
         );
         await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS + 100);
@@ -247,6 +259,7 @@ describe('INV-CheckpointAdvancesByMaxBlock — checkpoint = max(block) in batch'
         // skip processLogs entirely (silently passing the property — bug
         // caught in R1 review).
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(maxBlock);
+        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: maxBlock } as any);
         vi.mocked(httpClient.getContractEvents).mockResolvedValue(logs);
         const cfg = makeConfig({ vaultDeployBlock: 1 });
         const listener = new EventListener(httpClient, null, cfg, onLogs);
@@ -274,6 +287,7 @@ describe('INV-EmptyRangeAdvances — empty range advances checkpoint to toBlock'
       fc.asyncProperty(replaySpanArb, async ({ from, to }) => {
         const { httpClient, onLogs, listener } = makeHarness();
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(to);
+        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: to } as any);
         vi.mocked(httpClient.getContractEvents).mockResolvedValue([]);
         await listener.start(from);
 
@@ -296,6 +310,7 @@ describe('INV-ChunkedRange — every chunk size <= RONIN_MAX_BLOCK_RANGE', () =>
       fc.asyncProperty(replaySpanArb, async ({ from, to }) => {
         const { httpClient, listener } = makeHarness();
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(to);
+        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: to } as any);
         await listener.start(from);
 
         const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
@@ -322,6 +337,7 @@ describe('INV-NoOverlapNoGap — chunks tile the span exactly', () => {
       fc.asyncProperty(replaySpanArb, async ({ from, to }) => {
         const { httpClient, listener } = makeHarness();
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(to);
+        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: to } as any);
         await listener.start(from);
 
         const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
@@ -367,19 +383,22 @@ describe('INV-ReconnectSafety — polling continues iff WS reconnect failed', ()
         const wsClient = { watchContractEvent: watchSpy } as unknown as PublicClient;
 
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(100n);
+        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 100n } as any);
         const onLogs = vi.fn().mockResolvedValue(undefined);
         const listener = new EventListener(httpClient, wsClient, makeConfig(), onLogs);
         await listener.start();
 
         // Trigger tick where head moves so tryReconnectWs is invoked.
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
+        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 105n } as any);
         await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS + 100);
 
         // Observe NEXT tick: did polling continue?
-        const before = vi.mocked(httpClient.getBlockNumber).mock.calls.length;
+        const before = vi.mocked(httpClient.getBlock).mock.calls.length;
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(110n);
+        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 110n } as any);
         await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS + 100);
-        const after = vi.mocked(httpClient.getBlockNumber).mock.calls.length;
+        const after = vi.mocked(httpClient.getBlock).mock.calls.length;
 
         if (retrySucceeds) {
           // WS reconnected → polling MUST stop. Subsequent ticks are no-ops.

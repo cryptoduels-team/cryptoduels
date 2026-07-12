@@ -13,6 +13,18 @@ import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import { EventDedup } from './event-dedup.js';
 
+/**
+ * Get the current safe block number. viem 2.55.0's getBlockNumber() does NOT
+ * support blockTag — it always returns latest. The desired pattern is:
+ *   client.getBlockNumber({ blockTag: 'safe' })
+ * but since that doesn't compile, we use getBlock({ blockTag: 'safe' }) instead.
+ * This avoids reorg-based double-processing.
+ */
+async function getBlockNumberSafe(client: PublicClient): Promise<bigint> {
+  const block = await client.getBlock({ blockTag: 'safe' });
+  return block.number;
+}
+
 // Ronin L2 hardfork block — pre-L2 (single-block) vs post-L2 (OP Stack)
 // have different eth_getLogs performance characteristics.
 const HARDFORK_BLOCK_MAINNET = 55_577_490n;
@@ -138,7 +150,9 @@ export class EventListener {
 
     const tick = async (): Promise<void> => {
       try {
-        const latestBlock = await this.httpClient.getBlockNumber();
+        // Ronin: eth_blockNumber doesn't support blockTag in viem's type params,
+        // but we pass 'safe' to avoid reorg-based double-processing.
+        const latestBlock = await getBlockNumberSafe(this.httpClient);
         if (latestBlock > this.lastProcessedBlock) {
           let fromBlock = this.lastProcessedBlock + 1n;
           while (fromBlock <= latestBlock) {
@@ -252,13 +266,13 @@ export class EventListener {
           startBlock: deployBlock.toString(),
         });
       } else {
-        this.lastProcessedBlock = await this.httpClient.getBlockNumber();
+        this.lastProcessedBlock = (await getBlockNumberSafe(this.httpClient));
         logger.info('events:first_run', { startBlock: this.lastProcessedBlock.toString() });
         return;
       }
     }
 
-    const latestBlock = await this.httpClient.getBlockNumber();
+    const latestBlock = await getBlockNumberSafe(this.httpClient);
     if (latestBlock <= this.lastProcessedBlock) return;
 
     const strategy = chooseRecoveryStrategy(this.lastProcessedBlock, latestBlock);

@@ -27,6 +27,7 @@ vi.mock('../logger.js', () => ({ logger: loggerMock }));
 function createMockClient(blockNumber: bigint): PublicClient {
   return {
     getBlockNumber: vi.fn().mockResolvedValue(blockNumber),
+    getBlock: vi.fn().mockResolvedValue({ number: blockNumber }),
     getContractEvents: vi.fn().mockImplementation(async (params: Record<string, unknown>) => {
       calls.push(params);
       return [] as unknown as Log[];
@@ -118,6 +119,9 @@ describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
     const slowClient = {
       getBlockNumber: vi.fn().mockImplementation(() =>
         new Promise((resolve) => setTimeout(() => resolve(BigInt(100)), 130_000)),
+      ),
+      getBlock: vi.fn().mockImplementation(() =>
+        new Promise((resolve) => setTimeout(() => resolve({ number: 100n }), 130_000)),
       ),
       getContractEvents: vi.fn().mockResolvedValue([]),
       watchContractEvent: vi.fn(),

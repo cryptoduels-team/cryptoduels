@@ -8,6 +8,7 @@
 import crypto from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 import type { PublicClient } from 'viem';
 import { WebSocket } from 'ws';
 import type { Redis } from 'ioredis';
@@ -112,7 +113,7 @@ export async function handleAuthMessage(
 
   // Auth successful
   ws.authenticated = true;
-  ws.address = authResult.address.toLowerCase() as `0x${string}`;
+  ws.address = normalizeAddress(authResult.address);
   if (ws.authTimeout) {
     clearTimeout(ws.authTimeout);
     ws.authTimeout = undefined;

@@ -40,6 +40,7 @@ export function makeHttpClient(opts: { blockNumber?: bigint; events?: Log[] | Lo
   const events = opts.events ?? [];
   return {
     getBlockNumber: vi.fn().mockResolvedValue(opts.blockNumber ?? 100n),
+    getBlock: vi.fn().mockResolvedValue({ number: opts.blockNumber ?? 100n }),
     getContractEvents: vi.fn().mockImplementation(() => {
       // If events is array of arrays, return per-call. Else return same array.
       if (Array.isArray(events) && Array.isArray(events[0])) {

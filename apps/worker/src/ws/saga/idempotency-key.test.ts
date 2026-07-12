@@ -93,23 +93,23 @@ describe('IdempotencyKey in createDuelSaga', () => {
     expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
   });
 
-  it('IK.6 — eventKey dedup survives saga failure (compensation path)', async () => {
+  it('IK.6 — eventKey removed on compensation failure to allow retry', async () => {
     const queue = new MatchmakingQueue();
     const deps = makeDeps({ matchmaking: queue });
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValueOnce(new Error('tx reverted'));
 
     const match = makeMatch();
     const eventKey = '0xfail:0';
 
-    // First call fails → compensates
+    // First call fails → compensates → eventKey removed (allows retry)
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
     expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
 
-    // Second call with same key → should be deduped even though first failed
+    // Second call with same key → proceeds because eventKey was removed on compensation
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-    // Still only 1 call — the eventKey was marked processed before the saga ran
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+    // 2 calls — eventKey was removed during compensation, allowing retry
+    expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
   });
 
   it('IK.7 — eventKey is case-sensitive', async () => {

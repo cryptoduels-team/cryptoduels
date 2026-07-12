@@ -96,8 +96,7 @@ describe('Address checksum normalization (ADDR.CS)', () => {
 
   it('CS.4 — handleAuthMessage stores lowercase address (system-wide convention)', async () => {
     // The entire matchmaking/duel pipeline uses lowercase addresses.
-    // Using getAddress() (EIP-55 checksum) would break session lookups
-    // because Map.get('0xde0B...') !== Map.get('0xde0b...').
+    // getAddress() validates checksum then toLowerCase() for session key compatibility.
     const siweVerifier = {
       verify: vi.fn().mockResolvedValue({ success: true, address: ETH_FUND_LOWERCASE }),
     };
@@ -131,6 +130,7 @@ describe('Address checksum normalization (ADDR.CS)', () => {
 
     await handleAuthMessage(ws, msg, deps);
 
+    // ws.address should be lowercase(getAddress(input)) which equals lowercase for lowercase input
     expect(ws.address).toBe(ETH_FUND_LOWERCASE);
   });
 
@@ -169,6 +169,7 @@ describe('Address checksum normalization (ADDR.CS)', () => {
 
     await handleAuthMessage(ws, msg, deps);
 
+    // register receives lowercase address (system convention)
     expect(registerSpy).toHaveBeenCalledWith(ETH_FUND_LOWERCASE, ws);
   });
 

@@ -310,10 +310,10 @@ describe('EventListener mutation coverage', () => {
       // Trigger ws error
       onErrorCb?.(new Error('WS disconnected'));
 
-      // Polling should be active. Advance time and verify getBlockNumber called more.
-      const initialBlockCalls = vi.mocked(httpClient.getBlockNumber).mock.calls.length;
+      // Polling should be active. Advance time and verify getBlock called more.
+      const initialBlockCalls = vi.mocked(httpClient.getBlock).mock.calls.length;
       await vi.advanceTimersByTimeAsync(1100);
-      const newBlockCalls = vi.mocked(httpClient.getBlockNumber).mock.calls.length;
+      const newBlockCalls = vi.mocked(httpClient.getBlock).mock.calls.length;
       expect(newBlockCalls).toBeGreaterThan(initialBlockCalls);
 
       listener.stop();
