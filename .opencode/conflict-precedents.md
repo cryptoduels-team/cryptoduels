@@ -60,7 +60,7 @@ Antes de decidir por tu cuenta, consulta este documento.
 
 ---
 
-## 7. Reglas CLAUDE.md (cero hex) vs Canvas/WebGL
+## 7. Reglas AGENTS.md (cero hex) vs Canvas/WebGL
 
 **Conflicto**: AGENTS.md dice "zero hex literals en className — todo via design token" vs componentes Canvas/WebGL/Three.js donde los colores se pasan como hex a APIs graficas que no aceptan tokens CSS.
 **Resolucion**: La regla de cero hex aplica a Tailwind className y style props de React. Para Canvas 2D (`ctx.fillStyle`), WebGL uniforms, y Three.js materials, hex literals son aceptables SOLO dentro del archivo del componente grafico. Extraer a constantes nombradas en la parte superior del archivo (`const WINNER_GLOW = '#22c55e'`). Si el color ya existe como token CSS, leerlo con `getComputedStyle` cuando sea posible.
@@ -70,7 +70,7 @@ Antes de decidir por tu cuenta, consulta este documento.
 
 ## 8. React Compiler vs escape hatches para game loops
 
-**Conflicto**: CLAUDE.md dice "React Compiler activo, NO usar `useMemo`/`useCallback` manualmente" vs game loops y animaciones que necesitan refs mutables y callbacks estables para `requestAnimationFrame`.
+**Conflicto**: AGENTS.md dice "React Compiler activo, NO usar `useMemo`/`useCallback` manualmente" vs game loops y animaciones que necesitan refs mutables y callbacks estables para `requestAnimationFrame`.
 **Resolucion**: React Compiler gestiona la memoizacion general. Para game loops: usar `useRef` para estado mutable no-reactivo (posicion, velocidad, frame count) — esto NO viola Rules of React porque refs no participan en render. `useEffect` permitido SOLO para setup/cleanup de `requestAnimationFrame` loop y event listeners de Canvas. Si el Compiler rompe una animacion (render innecesario), aislar en un componente hijo `memo()` con comentario `// @perf: aislado del Compiler para game loop`. Jamas `useMemo`/`useCallback` — dejar que el Compiler decida.
 **Aplica a**: Game animations, `requestAnimationFrame` loops, Canvas rendering, Framer Motion `useAnimate`.
 

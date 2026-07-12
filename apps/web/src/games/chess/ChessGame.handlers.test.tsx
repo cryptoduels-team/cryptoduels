@@ -3,7 +3,7 @@
  *
  * Sibling of ChessGame.test.tsx (composition contract + useChessActions wiring +
  * onDrawOffered routing, CG.1-9). Split was preventive: combined file was 403
- * LoC > CLAUDE.md 400 LoC limit. The mocks are duplicated by design — each
+ * LoC > AGENTS.md 400 LoC limit. The mocks are duplicated by design — each
  * test file owns its mock surface so failures stay localized.
  *
  * Coverage focus: lines 82-137 (onMoveMade + onIllegalMoveRejected), 167-193

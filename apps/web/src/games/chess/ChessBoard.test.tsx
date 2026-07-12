@@ -205,4 +205,4 @@ describe('ChessBoard — last move highlight', () => {
 
 // CB.13-20 branch tests (handlePieceClick early returns, handlePieceDrag,
 // handleSquareClick, prevPosition diff) live in ChessBoard.branches.test.tsx.
-// Split was preventive: combined file was 410 LoC > CLAUDE.md 400 LoC limit.
+// Split was preventive: combined file was 410 LoC > AGENTS.md 400 LoC limit.

@@ -5,7 +5,7 @@
 
 ## Context
 
-Three orphaned bash hooks (and one incomplete extension) from the original .claude/hooks/ system need TypeScript-native implementations in the hooks-bridge plugin. The ALTO valor merge shipped 13 hooks (8 original + 4 ALTO valor) with 179 tests. These 3 hooks fill remaining gaps.
+Three orphaned bash hooks (and one incomplete extension) from the original .opencode/hooks/ system need TypeScript-native implementations in the hooks-bridge plugin. The ALTO valor merge shipped 13 hooks (8 original + 4 ALTO valor) with 179 tests. These 3 hooks fill remaining gaps.
 
 ## Architecture Handoff
 

@@ -319,7 +319,7 @@ En prosa (no tabla):
 
 - `gh` CLI para PRs (no API directa).
 - Conventional Commits para título.
-- **Scopes**: leer dinámicamente de CLAUDE.md sección "Scopes" — no hardcoded en este skill. Si CLAUDE.md no define la lista, fallback a `contracts`, `vault`, `resolver`, `worker`, `ws`, `frontend`, `lobby`, `games`, `wallet`, `shared`, `deploy`.
+- **Scopes**: leer dinámicamente de AGENTS.md sección "Scopes" — no hardcoded en este skill. Si AGENTS.md no define la lista, fallback a `contracts`, `vault`, `resolver`, `worker`, `ws`, `frontend`, `lobby`, `games`, `wallet`, `shared`, `deploy`.
 - PR body **siempre en español**, **siempre en prosa**.
 - **NUNCA** force-push raw. **`--force-with-lease` permitido** sobre rama propia (no `main`/base) con audit trail.
 - **NUNCA** auto-mergear PRs hermanos fuera de las rules R11 de `triage-policies.md`.

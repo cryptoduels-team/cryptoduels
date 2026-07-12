@@ -66,7 +66,7 @@ Si CUALQUIERA está set, los prompts (`prompts.multiselect`) se skippean y se ap
 
 ```bash
 rm -rf .agents .continue .factory .mcpjam .neovate .roo
-# Conservar solo .claude/skills/react-doctor/
+# Conservar solo .opencode/skills/react-doctor/
 ```
 
 ### 2. Hyphen-aware path comparison (Windows)

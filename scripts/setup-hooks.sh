@@ -61,7 +61,7 @@ cat > "$HOOKS_DIR/pre-push" << 'HOOK'
 STDIN_BUF=$(cat)
 
 # === F3-G7 file-size gate (WARN-only today) ===
-# Convention: CLAUDE.md "Maximo 400 lineas por archivo".
+# Convention: AGENTS.md "Maximo 400 lineas por archivo".
 # Differential mode — warns only when this push moves a file across the
 # 400 LoC threshold; pre-existing violators stay silent. See AGENTS.md
 # "Pre-push gates" section. Exit code is always 0 — does NOT block the push.

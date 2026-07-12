@@ -463,10 +463,10 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 |-------|----------|
 | Full handler + invariant test code | `references/invariant-examples.md` |
 | Medusa config + Halmos stateful patterns | `references/medusa-halmos.md` |
-| Hardhat test patterns | `.claude/skills/solidity-testing` |
+| Hardhat test patterns | `.opencode/skills/solidity-testing` |
 | Security invariant definitions | `docs/SECURITY.md` |
-| Ronin VRF interface | `.claude/skills/solidity-ronin` |
-| DeFi security audit checklist | `.claude/skills/defi-security` |
+| Ronin VRF interface | `.opencode/skills/solidity-ronin` |
+| DeFi security audit checklist | `.opencode/skills/defi-security` |
 | Foundry official invariant docs | https://getfoundry.sh/forge/advanced-testing/invariant-testing/ |
 | WETH handler reference | https://github.com/horsefacts/weth-invariant-testing |
 | Echidna repository | https://github.com/crytic/echidna |
@@ -475,5 +475,5 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 | Halmos stateful invariants guide | https://a16zcrypto.com/posts/article/implementing-stateful-invariant-testing-with-halmos/ |
 | Recon / create-chimera-app starter | https://github.com/Recon-Fuzz/create-chimera-app |
 | Solidity fuzzer benchmark (devdacian/Cyfrin) — 2026 Medusa 8/8 result | https://github.com/devdacian/solidity-fuzzing-comparison |
-| fast-check ^4.8.0 (property-based for worker/JS layer) | `.claude/skills/vitest-worker-testing` |
+| fast-check ^4.8.0 (property-based for worker/JS layer) | `.opencode/skills/vitest-worker-testing` |
 | Foundry fuzzing metrics JSON output format | https://getfoundry.sh/forge/advanced-testing/invariant-testing |

@@ -252,7 +252,7 @@ const { writeContract, isPending } = useWriteContract();
 
 ## 3.2. On-Chain Event Verification (viem `parseEventLogs`)
 
-After each tx mines, **verify the outcome against events** — not just a successful receipt. `status: 'success'` only means the tx didn't revert; it doesn't confirm the contract recorded the right value. CLAUDE.md explicitly requires: *"Verificar resultado de la tx vs evento on-chain"*.
+After each tx mines, **verify the outcome against events** — not just a successful receipt. `status: 'success'` only means the tx didn't revert; it doesn't confirm the contract recorded the right value. AGENTS.md explicitly requires: *"Verificar resultado de la tx vs evento on-chain"*.
 
 **Two helpers, one per step:**
 

@@ -89,8 +89,8 @@ generate_agents_md() {
   info "Run this script with --generate-agents to regenerate the skills section"
 }
 
-# Sync AGENTS.md → CLAUDE.md / GEMINI.md / CODEX.md in subdirectories
-# Skips root CLAUDE.md (has project-specific content)
+# Sync AGENTS.md → GEMINI.md / CODEX.md in subdirectories
+# Skips root AGENTS.md (has project-specific content)
 sync_agents_md() {
   info "Syncing AGENTS.md files to agent-specific filenames..."
 
@@ -120,16 +120,10 @@ sync_agents_md() {
     dir="$(dirname "$agents_file")"
 
     # Determine which target files to create
-    local targets=("CLAUDE.md" "GEMINI.md" "CODEX.md")
+    local targets=("GEMINI.md" "CODEX.md")
 
     for target_name in "${targets[@]}"; do
       local target_file="$dir/$target_name"
-
-      # NEVER overwrite root CLAUDE.md — it has project-specific content
-      if [ "$target_name" = "CLAUDE.md" ] && [ "$dir" = "$PROJECT_DIR" ]; then
-        info "Skipping root CLAUDE.md (project-specific content)"
-        continue
-      fi
 
       # Skip if target exists and is NOT a managed copy (user-authored)
       if [ -f "$target_file" ]; then
@@ -157,7 +151,7 @@ sync_agents_md() {
 
 # ---------- main ----------
 usage() {
-  echo "Usage: $0 [--claude|--codex|--gemini|--all] [--generate-agents] [--sync-md]"
+  echo "Usage: $0 [--opencode|--codex|--gemini|--all] [--generate-agents] [--sync-md]"
   echo ""
   echo "Options:"
   echo "  --opencode         Verify .opencode/skills/ exists (source of truth)"
@@ -165,7 +159,7 @@ usage() {
   echo "  --gemini           Link/copy skills to .gemini/skills/"
   echo "  --all              All of the above"
   echo "  --generate-agents  Regenerate AGENTS.md skills section"
-  echo "  --sync-md          Sync AGENTS.md -> CLAUDE.md/GEMINI.md/CODEX.md in subdirs"
+  echo "  --sync-md          Sync AGENTS.md -> GEMINI.md/CODEX.md in subdirs"
   echo ""
   echo "Default (no args): --all"
 }
@@ -242,7 +236,7 @@ if $DO_GENERATE; then
   generate_agents_md
 fi
 
-# Sync AGENTS.md -> CLAUDE.md/GEMINI.md/CODEX.md
+# Sync AGENTS.md -> GEMINI.md/CODEX.md
 if $DO_SYNC_MD; then
   sync_agents_md
 fi

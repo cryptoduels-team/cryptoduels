@@ -33,7 +33,7 @@ refactor/<short-name>     Refactor (no behavior change)
 chore/<short-name>        Tooling, deps, config
 ```
 
-**Allowed scopes** (from `CLAUDE.md`):
+**Allowed scopes** (from `AGENTS.md`):
 
 ```
 contracts  vault    resolver  worker   ws
@@ -42,7 +42,7 @@ frontend   lobby    games     wallet   shared    deploy
 
 If your change does not fit one of those scopes, ask before inventing a new one.
 
-**Commit attribution rule** (global `CLAUDE.md`):
+**Commit attribution rule** (global `AGENTS.md`):
 
 > NEVER add `Co-Authored-By: Claude` or any AI attribution to commits or PR bodies. Conventional commits only.
 
@@ -348,7 +348,7 @@ PR 3: feat(frontend): add higher-lower UI
 
 ### Don't: AI attribution in commits or PR body
 
-CryptoDuels rule (global `CLAUDE.md`): NEVER add `Co-Authored-By: Claude` or similar. Conventional Commits only.
+CryptoDuels rule (global `AGENTS.md`): NEVER add `Co-Authored-By: Claude` or similar. Conventional Commits only.
 
 ### Don't: commit directly to `main`
 

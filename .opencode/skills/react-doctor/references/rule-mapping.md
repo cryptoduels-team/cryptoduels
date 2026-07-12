@@ -1,6 +1,6 @@
 # Rule mapping — react-doctor ↔ vercel-react-best-practices
 
-Mapping rule-by-rule entre las reglas activas de `react-doctor@0.1.2` (CryptoDuels: Next.js 16 + React 19.2 + TanStack Query + React Compiler) y las reglas documentadas en `.claude/skills/vercel-react-best-practices/rules/`.
+Mapping rule-by-rule entre las reglas activas de `react-doctor@0.1.2` (CryptoDuels: Next.js 16 + React 19.2 + TanStack Query + React Compiler) y las reglas documentadas en `.opencode/skills/vercel-react-best-practices/rules/`.
 
 **Cómo usar este archivo**: cuando react-doctor flagea una violación, busca la rule key en la columna izquierda. Si tiene equivalente en vercel-react-best-practices (columna derecha), lee ese archivo para la explicación detallada y código antes/después. Si no tiene equivalente, la regla es exclusiva de react-doctor — la documentación corta está en el output del propio `--explain`.
 

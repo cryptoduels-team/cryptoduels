@@ -18,7 +18,7 @@
  *    list `actions.<method>` in their `useEffect` dependency arrays without
  *    triggering re-renders or needing `biome-ignore` suppressions.
  *  - `useRef` is not "manual memoization" — it is React's primitive for
- *    stable mutable references, and is therefore CLAUDE.md-compliant even
+ *    stable mutable references, and is therefore AGENTS.md-compliant even
  *    in projects that ban `useMemo`/`useCallback`.
  *  - No wallet, wagmi, WebSocket, or contract imports allowed here.
  */

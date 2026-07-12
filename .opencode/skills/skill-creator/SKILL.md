@@ -29,7 +29,7 @@ Don't create when:
 ## Skill Structure
 
 ```
-.claude/skills/{skill-name}/
+.opencode/skills/{skill-name}/
 ├── SKILL.md              # Required — main skill file
 ├── assets/               # Optional — templates, schemas, examples
 ├── references/           # Optional — extracted docs, long examples
@@ -106,7 +106,7 @@ DON'T:
 
 ## Checklist
 
-- [ ] Skill doesn't already exist (check `.claude/skills/`)
+- [ ] Skill doesn't already exist (check `.opencode/skills/`)
 - [ ] Pattern is reusable (not one-off)
 - [ ] Name follows conventions
 - [ ] Frontmatter complete (name, description, trigger, scope, auto_invoke)

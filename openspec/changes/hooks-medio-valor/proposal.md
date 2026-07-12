@@ -5,7 +5,7 @@
 
 ## Intent
 
-Implementar 3 hooks TypeScript-native para el plugin hooks-bridge que cubren gaps restantes del sistema de hooks original (.claude/hooks/):
+Implementar 3 hooks TypeScript-native para el plugin hooks-bridge que cubren gaps restantes del sistema de hooks original (.opencode/hooks/):
 
 1. **file-guard**: Proteger archivos sensibles definidos en .agentignore contra ediciones/escrituras
 2. **shared-types-change**: Alertar cuando se modifican archivos en packages/shared
@@ -69,7 +69,7 @@ Patrón .agentignore → regex:
 - contracts/deployments/**/solcInputs/ → /contracts\/deployments\/[^\/]+\/solcInputs\//
 - **/private-key* → /private-key/
 - **/keystore/ → /keystore/
-- .claude/settings.local.json → /\.claude\/settings\.local\.json/
+- .opencode/settings.local.json → /\.claude\/settings\.local\.json/
 - 
 ode_modules/, .next/, dist/, contracts/artifacts/, contracts/cache/ → /\/(node_modules|\.next|dist|contracts\/artifacts|contracts\/cache)\//
 

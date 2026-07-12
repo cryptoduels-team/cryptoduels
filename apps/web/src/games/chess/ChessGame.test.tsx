@@ -216,4 +216,4 @@ describe('ChessGame — WebSocket onDrawOffered routing', () => {
 
 // CG.10-19 (WS onMoveMade/onGameOver/onIllegalMoveRejected, useChessTimer
 // onTimeout, useChessBot onMoveApplied) live in ChessGame.handlers.test.tsx.
-// Split was preventive: combined file was 403 LoC > CLAUDE.md 400 LoC limit.
+// Split was preventive: combined file was 403 LoC > AGENTS.md 400 LoC limit.

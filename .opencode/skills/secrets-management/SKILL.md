@@ -126,7 +126,7 @@ Si tenias env vars no-Sensitive antes del incidente:
 
 ```bash
 # Production env vars configuradas en Vercel Dashboard:
-# (ver CLAUDE.md para la lista completa de variables)
+# (ver AGENTS.md para la lista completa de variables)
 NEXT_PUBLIC_WS_URL=wss://ws.cryptoduels.gg
 NEXT_PUBLIC_CHAIN_ID=2020
 NEXT_PUBLIC_USDC_ADDRESS=0x0b7007c13325c48911f73a2dad5fa5dcbf808adc
@@ -189,7 +189,7 @@ La clave privada del operador firma TODAS las transacciones del protocolo. Su co
 - **NUNCA en `.env.local`** de ningún dev — usar wallet de desarrollo separada para local testing.
 - Rotar cada **90 días** (ver tabla de rotación más abajo).
 - Backup obligatorio en **multi-sig Gnosis Safe** — si la clave se pierde, el acceso al wallet operador no desaparece. Ver `gnosis-safe-multisig` para la estructura recomendada.
-- Log estructurado CRÍTICO en cada uso (JSON): `{ action, playerId, amount, txHash, timestamp }`. Requerido por `CLAUDE.md`.
+- Log estructurado CRÍTICO en cada uso (JSON): `{ action, playerId, amount, txHash, timestamp }`. Requerido por `AGENTS.md`.
 - Auditar logs del wallet operador ante cualquier rotación o sospecha de exposición.
 
 > El worker solo tiene acceso a `OPERATOR_PRIVATE_KEY` — el frontend nunca la toca. Si en algún momento el frontend la necesita (por la razón que sea), eso es un **error de diseño**, no de configuración.

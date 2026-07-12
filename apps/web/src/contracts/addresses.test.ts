@@ -2,7 +2,7 @@
  * Tests para `validateAddressConfig` — validación de coherencia entre el chain
  * ID y las direcciones canónicas.
  *
- * Por qué este test existe (CLAUDE.md): "typo mainnet vs Saigon = fund loss".
+ * Por qué este test existe (AGENTS.md): "typo mainnet vs Saigon = fund loss".
  * Un dev configura `NEXT_PUBLIC_CHAIN_ID=2020` (mainnet) pero deja el
  * `NEXT_PUBLIC_USDC_ADDRESS` apuntando al USDC de Saigon. La app arranca, lee
  * balances de un USDC equivocado, y los depósitos van a contratos que no son

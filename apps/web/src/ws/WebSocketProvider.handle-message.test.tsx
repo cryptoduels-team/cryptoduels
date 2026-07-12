@@ -2,7 +2,7 @@
  * WebSocketProvider — handleMessage flow tests.
  *
  * Sibling of WebSocketProvider.test.tsx (which covers shell + exports).
- * Split for CLAUDE.md 400-LoC compliance. Covers:
+ * Split for AGENTS.md 400-LoC compliance. Covers:
  *   - WP.8/8b  subscribe lifecycle + clearForceCancelled
  *   - WP.9/9b  subscriber-throw caught (Error + non-Error variants)
  *   - WP.10/10b/11  toast on server error (description + raw-code fallback + chess silence)

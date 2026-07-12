@@ -61,7 +61,7 @@ export function initialSkillDuelState(input: InitialSkillDuelInput): SkillDuelSt
 /**
  * Discriminated union for GAME_STARTED — chess uses color assignment, pong uses
  * side assignment. Optional fields are rejected in favour of the discriminated
- * union so exhaustive switch checks remain sound (CLAUDE.md: "exhaustive switch
+ * union so exhaustive switch checks remain sound (AGENTS.md: "exhaustive switch
  * with `never`").
  */
 export type SkillDuelAction =

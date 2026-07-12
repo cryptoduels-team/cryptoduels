@@ -12,7 +12,7 @@
  * written by globalSetup).
  *
  * @security The invariant verified at the close of every lifecycle test is
- *   `sum(balances) + sum(escrows) == USDC.balanceOf(vault)`. CLAUDE.md marks
+ *   `sum(balances) + sum(escrows) == USDC.balanceOf(vault)`. AGENTS.md marks
  *   this as the runtime verification of fund safety.
  */
 
@@ -94,7 +94,7 @@ export async function getUsdcBalance(account: Address): Promise<bigint> {
 }
 
 /**
- * The fund-safety invariant. CLAUDE.md:
+ * The fund-safety invariant. AGENTS.md:
  *   sum(balances) + sum(escrows) == USDC.balanceOf(contract)
  *
  * For F2-P0 we verify the invariant against the players involved in the

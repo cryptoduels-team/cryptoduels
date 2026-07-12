@@ -6,7 +6,7 @@
  * which is a TypeScript lie — runtime can be empty but the compiler treats it
  * as a valid hex address. That cast was the root cause of the F2-P3.1 refactor:
  * downstream code assumed the type contract held when it didn't, opening the
- * door to "typo mainnet vs Saigon = fund loss" (CLAUDE.md).
+ * door to "typo mainnet vs Saigon = fund loss" (AGENTS.md).
  */
 
 import type { Address } from 'viem';

@@ -267,7 +267,7 @@ The worker subscribes to `CryptoDuelsVault` contract events via Ronin WS RPC:
 - `DuelResolved(duelId, winner, prize)`
 - `DuelCancelled(duelId, player)`
 
-**Ronin WS gotchas** (from CLAUDE.md):
+**Ronin WS gotchas** (from AGENTS.md):
 - Endpoint requires `X-API-Key` header (gotcha #9)
 - Limit: 10 req/s, 100 subs/day
 - HTTP polling as fallback if WS disconnects
@@ -418,7 +418,7 @@ On reconnect, server re-sends any pending ACK messages for the player's address.
 
 | Anti-Pattern | Correct Approach |
 |-------------|-----------------|
-| Socket.IO | `ws` library (CLAUDE.md mandate) |
+| Socket.IO | `ws` library (AGENTS.md mandate) |
 | Auth in query params (`?token=...`) | SIWE as first message post-connect |
 | Trust WS data for duel result | Verify against on-chain event (`GAMES.md`) |
 | `ws.send()` without checking `readyState` | Always `if (ws.readyState === WebSocket.OPEN)` |

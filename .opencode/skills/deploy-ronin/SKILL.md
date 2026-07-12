@@ -422,7 +422,7 @@ UUPS proxies son **upgradeable, NO downgradeable instantáneamente**. Hay 3 nive
 npx hardhat run scripts/emergency/pause.ts --network ronin
 ```
 
-`pause()` bloquea `deposit()`, `createDuel()`. **`withdraw()` y `cancelDuel()` NUNCA se pausan** (CLAUDE.md). Players pueden retirar fondos siempre.
+`pause()` bloquea `deposit()`, `createDuel()`. **`withdraw()` y `cancelDuel()` NUNCA se pausan** (AGENTS.md). Players pueden retirar fondos siempre.
 
 ### Nivel 2 — Hotfix Upgrade (1-4 horas)
 

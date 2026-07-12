@@ -129,7 +129,7 @@ This style is **NOT for the player-facing landing or game UI** (which target a b
 **Mandatory pairings when applying to CryptoDuels admin:**
 *   Numeric BigInt USDC balances → tabular nums + monospace + `formatUnits` (see `money-decimal-handling`).
 *   Live data tables → `tanstack-table` + virtualization (see `tanstack-table`).
-*   Color tokens → still go through `globals.css` + `@theme inline` even if the palette is `#0A0A0A` / `#EAEAEA` — no hex literals in components (project convention, see CLAUDE.md). Add `--color-telemetry-bg`, `--color-telemetry-fg`, `--color-hazard-red` tokens.
+*   Color tokens → still go through `globals.css` + `@theme inline` even if the palette is `#0A0A0A` / `#EAEAEA` — no hex literals in components (project convention, see AGENTS.md). Add `--color-telemetry-bg`, `--color-telemetry-fg`, `--color-hazard-red` tokens.
 *   Accessibility: red (`#E61919`) as the only accent fails WCAG AA contrast on `#F4F4F0` for body text — restrict to ≥18pt or bold ≥14pt, OR use it only for borders/strikes, never for sustained reading copy.
 
 ### Tailwind v4 Token Pattern for Brutalist Palettes (CryptoDuels)
