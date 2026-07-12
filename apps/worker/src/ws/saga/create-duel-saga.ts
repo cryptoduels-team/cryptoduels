@@ -27,6 +27,12 @@ import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { wideLogger } from '../../infra/wide-logger.js';
 import { logger } from '../../logger.js';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
+import {
+  errorMsg,
+  isAlreadyProcessed,
+  markProcessed,
+  removeProcessed,
+} from './create-duel-saga-idempotency.js';
 
 // ── Circuit breaker for createDuel on-chain calls ────────────────────
 
@@ -76,66 +82,7 @@ export interface SagaOptions {
   readonly eventKey?: string;
 }
 
-/** Module-level set of processed event keys for idempotency.
- * In production this is backed by Redis (SISMEMBER/SADD/SREM) with a 7-day TTL.
- * The in-memory fallback (used when Redis is unavailable) evicts after
- * MAX_EVENT_KEYS entries to prevent unbounded growth. */
-const processedEventKeys = new Set<string>();
-const MAX_EVENT_KEYS = 10_000;
-const PROCESSED_EVENTS_KEY = 'saga:processed-events';
-const PROCESSED_EVENTS_TTL_SECONDS = 7 * 24 * 3600; // 604800
-
-/** Deterministic event key for match deduplication. */
-export function generateMatchEventKey(
-  p1: `0x${string}`,
-  p2: `0x${string}`,
-  gameType: number,
-  tierId: number,
-): string {
-  const [first, second] = [p1.toLowerCase(), p2.toLowerCase()].sort();
-  return `match:${first}:${second}:${gameType}:${tierId}`;
-}
-
-async function isAlreadyProcessed(eventKey: string, redis?: Redis): Promise<boolean> {
-  if (redis) {
-    return (await redis.sismember(PROCESSED_EVENTS_KEY, eventKey)) === 1;
-  }
-  return processedEventKeys.has(eventKey);
-}
-
-async function markProcessed(eventKey: string, redis?: Redis): Promise<void> {
-  if (redis) {
-    await redis.sadd(PROCESSED_EVENTS_KEY, eventKey);
-    await redis.expire(PROCESSED_EVENTS_KEY, PROCESSED_EVENTS_TTL_SECONDS);
-    return;
-  }
-  if (processedEventKeys.size > MAX_EVENT_KEYS) {
-    // Evict oldest half — simple FIFO approximation
-    const entries = Array.from(processedEventKeys);
-    entries.slice(0, entries.length / 2).forEach((k) => {
-      processedEventKeys.delete(k);
-    });
-  }
-  processedEventKeys.add(eventKey);
-}
-
-async function removeProcessed(eventKey: string, redis?: Redis): Promise<void> {
-  if (redis) {
-    await redis.srem(PROCESSED_EVENTS_KEY, eventKey).catch(() => {});
-  }
-  processedEventKeys.delete(eventKey);
-}
-
-/** Reset processed event keys. For testing only. */
-export function resetProcessedEventKeys(): void {
-  processedEventKeys.clear();
-}
-
-/** Extract error message from unknown catch value */
-function errorMsg(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  return String(err);
-}
+export { resetProcessedEventKeys, generateMatchEventKey } from './create-duel-saga-idempotency.js';
 
 /**
  * Clear a player's inDuel flag with retry and linear backoff.
@@ -161,9 +108,11 @@ export async function clearDuelWithRetry(
         maxRetries,
         error: errorMsg(err),
       });
-      // Linear backoff before next retry (100ms, 200ms, ...)
+      // Linear backoff with decorrelated jitter before next retry (50-150ms, 100-300ms, 150-450ms)
       if (attempt < maxRetries) {
-        await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
+        const base = 100 * attempt;
+        const jitter = Math.floor(base * (0.5 + Math.random() * 0.5));
+        await new Promise((resolve) => setTimeout(resolve, jitter));
       }
     }
   }
@@ -220,11 +169,11 @@ export async function createDuelSaga(
         error: errorMsg(redisErr),
       });
       // Fallback to in-memory check — don't block the saga on Redis failure
-      if (processedEventKeys.has(options.eventKey)) {
+      if (await isAlreadyProcessed(options.eventKey)) {
         logger.info('saga:duel:dedup_fallback', { eventKey: options.eventKey, player1, player2 });
         return;
       }
-      processedEventKeys.add(options.eventKey);
+      await markProcessed(options.eventKey);
     }
   }
 

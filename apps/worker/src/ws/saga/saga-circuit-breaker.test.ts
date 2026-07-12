@@ -185,11 +185,11 @@ describe('Saga circuit breaker integration', () => {
       // Attempt 1 happens immediately
       await vi.advanceTimersByTimeAsync(0);
 
-      // Attempt 2 needs 100ms delay (100 * 1)
-      await vi.advanceTimersByTimeAsync(100);
+      // Attempt 2 needs 50-150ms delay with jitter (100 * 1 * [0.5, 1.0])
+      await vi.advanceTimersByTimeAsync(150);
 
-      // Attempt 3 needs 200ms delay (100 * 2)
-      await vi.advanceTimersByTimeAsync(200);
+      // Attempt 3 needs 100-300ms delay with jitter (100 * 2 * [0.5, 1.0])
+      await vi.advanceTimersByTimeAsync(300);
 
       const result = await promise;
       expect(result).toBe(false);
@@ -200,8 +200,8 @@ describe('Saga circuit breaker integration', () => {
       expect(timestamps.length).toBe(3);
       const gap1 = timestamps[1] - timestamps[0];
       const gap2 = timestamps[2] - timestamps[1];
-      expect(gap1).toBeGreaterThanOrEqual(100);
-      expect(gap2).toBeGreaterThanOrEqual(200);
+      expect(gap1).toBeGreaterThanOrEqual(50);  // min jitter for attempt 1 (100 * 1 * 0.5)
+      expect(gap2).toBeGreaterThanOrEqual(100); // min jitter for attempt 2 (100 * 2 * 0.5)
     });
   });
 });
