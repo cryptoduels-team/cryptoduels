@@ -10,7 +10,7 @@
 | Mainnet (post-L2, recommended) | Provider-dependent (Chainstack/Tatum/Tenderly/dRPC) | Provider auth | Required for production after Sky Mavis sunset |
 | Saigon (testnet, post-L2) | `wss://saigon-testnet.roninchain.com/ws` | No auth required | chainId 202601 (was 2021 pre-feb 2026) |
 
-**Rate limits Skynet** (CLAUDE.md gotchas #8-9):
+**Rate limits Skynet** (AGENTS.md gotchas #8-9):
 - HTTP: 100 req/s, 140k/day
 - WS: 10 req/s, 100 subs/day
 - Production requires dedicated provider for higher limits
@@ -216,7 +216,7 @@ function processEvent(log: ContractEventLog) {
             type: "duel_resolved",
             duelId: duelId.toString(),
             winner: winner.toLowerCase(),
-            prize: prize.toString(), // BigInt → string (CLAUDE.md convention)
+            prize: prize.toString(), // BigInt → string (AGENTS.md convention)
           },
         );
       }
@@ -228,6 +228,6 @@ function processEvent(log: ContractEventLog) {
 ```
 
 **Key rules:**
-- BigInt values serialized as strings in WS messages (see CLAUDE.md)
+- BigInt values serialized as strings in WS messages (see AGENTS.md)
 - Process events idempotently — same event may arrive via replay and subscription (see `idempotency-patterns` skill)
 - Always update `lastProcessedBlock` and persist checkpoint after processing

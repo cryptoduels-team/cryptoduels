@@ -14,7 +14,7 @@
 - RF-02b: Rutas de deployment solcInputs (contracts/deployments/**/solcInputs/)
 - RF-02c: Archivos private-key (cualquier path que contenga private-key)
 - RF-02d: Directorios keystore (cualquier path que contenga keystore)
-- RF-02e: settings.local.json (.claude/settings.local.json)
+- RF-02e: settings.local.json (.opencode/settings.local.json)
 - RF-02f: Directorios de build/cache (node_modules, .next, dist, contracts/artifacts, contracts/cache)
 
 **RF-03**: El hook file-guard debe normalizar paths con path.normalize() para manejar Windows (backslash) y Unix (forward-slash).
@@ -59,7 +59,7 @@
 
 **RNF-03**: El hook inline-eval-guard (extendido) debe mantener el comportamiento fail-safe: exception → allow, timeout → allow.
 
-**RNF-04**: Cada nuevo archivo de hook debe tener menos de 400 lineas (regla CLAUDE.md).
+**RNF-04**: Cada nuevo archivo de hook debe tener menos de 400 lineas (regla AGENTS.md).
 
 **RNF-05**: Los patrones de file-guard deben ser expresables como RegExp compilado en tiempo de carga del modulo (no I/O en runtime).
 
@@ -77,7 +77,7 @@
 | ESC-FG-04 | Editar archivo contracts/deployments/ronin/solcInputs/1.json | DENY: SolcInputs directory detected |
 | ESC-FG-05 | Editar archivo con path que contiene private-key en ruta | DENY: Private key file detected |
 | ESC-FG-06 | Editar archivo con path que contiene keystore en ruta | DENY: Keystore directory detected |
-| ESC-FG-07 | Editar archivo .claude/settings.local.json | DENY: Local settings file detected |
+| ESC-FG-07 | Editar archivo .opencode/settings.local.json | DENY: Local settings file detected |
 | ESC-FG-08 | Editar archivo en node_modules/ | DENY: node_modules directory detected |
 | ESC-FG-09 | Editar archivo en contracts/artifacts/ | DENY: Artifacts directory detected |
 | ESC-FG-10 | Editar archivo src/app.ts con contenido normal | ALLOW |

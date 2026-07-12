@@ -88,7 +88,7 @@ describe('logger', () => {
     // identifier, bigint) and `startedAtNs` (`process.hrtime.bigint()`) reach
     // logger.info. Pre-existing escape: unit tests mock the logger entirely,
     // so the JSON.stringify throw never surfaced until live integration ran.
-    it('serialises BigInt fields as strings (CLAUDE.md JSON rule)', async () => {
+    it('serialises BigInt fields as strings (AGENTS.md JSON rule)', async () => {
       delete process.env.WORKER_LOG_FILE;
       const { logger } = await import('./logger.js');
 

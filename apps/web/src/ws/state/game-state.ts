@@ -1,7 +1,7 @@
 /**
  * Game state types and initial state for the WS game reducer.
  *
- * Extracted from `game-reducer.ts` (CLAUDE.md 400-line compliance).
+ * Extracted from `game-reducer.ts` (AGENTS.md 400-line compliance).
  * Consumed by `game-reducer.ts` and all external importers that only need
  * types/constants (not the reducer function itself).
  */

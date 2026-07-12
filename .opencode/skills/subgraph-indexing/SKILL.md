@@ -403,9 +403,9 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Topic | Path |
 |-------|------|
 | Full subgraph.yaml, schema.graphql, vault.ts | `references/subgraph-examples.md` |
-| Live event listening (WebSocket, real-time) | `.claude/skills/evm-event-listener` |
-| Vault contract events and ABI | `.claude/skills/solidity-ronin` (or `contracts/artifacts`) |
-| Monorepo placement for `packages/subgraph` | `.claude/skills/turborepo-monorepo` |
+| Live event listening (WebSocket, real-time) | `.opencode/skills/evm-event-listener` |
+| Vault contract events and ABI | `.opencode/skills/solidity-ronin` (or `contracts/artifacts`) |
+| Monorepo placement for `packages/subgraph` | `.opencode/skills/turborepo-monorepo` |
 | The Graph official docs | https://thegraph.com/docs/en/subgraphs/quick-start/ |
 | Ronin network page on The Graph | https://thegraph.com/docs/en/supported-networks/ronin/ |
 | Publishing to decentralized network | https://thegraph.com/docs/en/subgraphs/developing/publishing/publishing-a-subgraph/ |

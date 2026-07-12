@@ -2,7 +2,7 @@
  * useWebSocket — error/edge path tests.
  *
  * Sibling of useWebSocket.test.ts (which covers happy path + reconnect).
- * Split for CLAUDE.md 400-LoC compliance. Covers:
+ * Split for AGENTS.md 400-LoC compliance. Covers:
  *   - UW.E1  backpressure drop (bufferedAmount > 64KB, non-ack)
  *   - UW.E2  invalid JSON on first frame → ws:invalid_json log + skip
  *   - UW.E3  payload non-object (array/null/primitive) → ws:invalid_payload_shape log

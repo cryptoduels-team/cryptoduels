@@ -486,7 +486,7 @@ Per the official RNS frontend design guidelines:
 | Wagmi multicall bug #4856 | https://github.com/wevm/wagmi/issues/4856 |
 | rnsjs npm (v0.2.3, stale) | https://www.npmjs.com/package/@roninnetwork/rnsjs |
 | Ronin L2 hardfork blog | https://blog.roninchain.com/p/powering-ronins-homecoming-to-ethereum |
-| Related skill | `.claude/skills/frontend-web3/SKILL.md` |
-| Related skill | `.claude/skills/ronin-waypoint-integration/SKILL.md` |
-| Related skill | `.claude/skills/tanstack-query/SKILL.md` (cache coordination) |
-| Related skill | `.claude/skills/deploy-ronin/SKILL.md` (L2 migration timeline) |
+| Related skill | `.opencode/skills/frontend-web3/SKILL.md` |
+| Related skill | `.opencode/skills/ronin-waypoint-integration/SKILL.md` |
+| Related skill | `.opencode/skills/tanstack-query/SKILL.md` (cache coordination) |
+| Related skill | `.opencode/skills/deploy-ronin/SKILL.md` (L2 migration timeline) |

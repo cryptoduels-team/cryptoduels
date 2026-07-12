@@ -2,7 +2,7 @@
  * ABI fragments used by F2-P0 integration tests.
  *
  * Kept in a dedicated file so the chain-helpers logic stays under the
- * 400-LoC ceiling from CLAUDE.md and so a future RED-5 (or skill-game
+ * 400-LoC ceiling from AGENTS.md and so a future RED-5 (or skill-game
  * variant) can reuse the same fragments without re-declaring them.
  *
  * @security Event signatures MUST match the contract source EXACTLY —

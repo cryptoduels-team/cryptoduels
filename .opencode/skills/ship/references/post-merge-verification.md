@@ -63,7 +63,7 @@ git pull --ff-only origin main
 git rev-parse HEAD  # debe matchear EXPECTED_SHA
 ```
 
-`--ff-only` es obligatorio: si hay commits locales sobre `main` (lo cual viola CLAUDE.md), el pull falla en lugar de hacer merge silencioso. Esa detección temprana es intencional.
+`--ff-only` es obligatorio: si hay commits locales sobre `main` (lo cual viola AGENTS.md), el pull falla en lugar de hacer merge silencioso. Esa detección temprana es intencional.
 
 Si tras `git pull --ff-only` el HEAD local no matchea `EXPECTED_SHA`, hubo merges adicionales — informar al usuario que main avanzó más allá del PR recién mergeado.
 
@@ -120,7 +120,7 @@ git log HEAD..origin/main --oneline  # qué falta local
 git log origin/main..HEAD --oneline  # qué tiene local que no está en remote
 ```
 
-Reportar al usuario. Si hay commits locales no pusheados sobre main, ALERTA — el usuario está trabajando directamente en main, lo cual viola CLAUDE.md.
+Reportar al usuario. Si hay commits locales no pusheados sobre main, ALERTA — el usuario está trabajando directamente en main, lo cual viola AGENTS.md.
 
 ## Audit trail
 

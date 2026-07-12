@@ -41,7 +41,7 @@ en `%APPDATA%\npm\node_modules\agent-browser\bin\` pero Git Bash puede no
 resolverlo. Si falla, usar CMD/PowerShell para el primer `agent-browser install`,
 luego funciona desde Git Bash.
 
-Integración Claude Code (añadir a `.claude/skills/`):
+Integración Claude Code (añadir a `.opencode/skills/`):
 ```bash
 # Ya tienes esta skill — no necesitas nada más
 ```

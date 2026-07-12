@@ -60,7 +60,7 @@ export class CompensationMonitor {
    * Handle a single escalation — log critical entry and accumulate incident.
    *
    * Must NEVER throw: the TypedEventBus already wraps subscribers in try/catch,
-   * but defensive hygiene is required by the project contract (CLAUDE.md).
+    * but defensive hygiene is required by the project contract (AGENTS.md).
    * Both logger.error and array push are non-throwing by nature.
    */
   private handleEscalation(

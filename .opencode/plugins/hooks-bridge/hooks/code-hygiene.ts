@@ -57,7 +57,7 @@ function check(input: HookInput): HookResult {
     if (lineCount > 400) {
       return {
         action: 'deny',
-        message: `File exceeds 400 lines (${lineCount}). Split into smaller modules per CLAUDE.md convention.`,
+        message: `File exceeds 400 lines (${lineCount}). Split into smaller modules per AGENTS.md convention.`,
       };
     }
   }

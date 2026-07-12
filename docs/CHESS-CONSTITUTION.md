@@ -113,7 +113,7 @@ Crear un property test redundante violaría el principio "1 INV-X = 1 garantía 
 
 - **Aislamiento entre SUTs**: los 4 SUTs colaboran a través de interfaces estables (`ChessGameManager`, `DuelCreator`, `DuelStateManager`, `TypedEventBus`). Ningún property test depende del estado de otro SUT.
 - **Composición esperada**: bot + orphan + resolver todos consumen `ChessGameManager` como hub central; el ticker es el único callback pull-mode periódico.
-- **Log structured (CLAUDE.md `worker.md`)**: todo log JSON estructurado con `action` corto (`chess:game_created`, `chess:resolving_winner`, `chess:player_disconnected`).
+- **Log structured (AGENTS.md `worker.md`)**: todo log JSON estructurado con `action` corto (`chess:game_created`, `chess:resolving_winner`, `chess:player_disconnected`).
 
 ## §8 Test architecture
 

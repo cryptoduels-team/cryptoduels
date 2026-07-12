@@ -130,7 +130,7 @@ Usar `BaseError.walk()` + `ContractFunctionRevertedError` para capturar custom e
 
 `withdraw()` y `cancelDuel()` NUNCA se bloquean por errores del sistema. El jugador los ejecuta on-chain directamente sin pasar por el worker. Un error handler que pausa estas rutas es un bug de diseño.
 
-> Detalle completo: `.claude/skills/resilience-patterns` → Degraded Mode Hierarchy.
+> Detalle completo: `.opencode/skills/resilience-patterns` → Degraded Mode Hierarchy.
 
 ### Logs JSON estructurados para fondos
 

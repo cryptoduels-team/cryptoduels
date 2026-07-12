@@ -1,12 +1,11 @@
 ---
 name: code-review
 description: >-
-  Motor de revisión de código agnóstico (host-independiente). Reemplaza la
-  dependencia de plugins de Claude Code (/pr-review-toolkit:review-pr, /simplify)
-  por un procedimiento de revisión multi-dimensión mecánico y portable, ejecutable
-  inline por un modelo de cualquier potencia. Usar desde enterprise-review o
-  standalone. Trigger: revisar un diff/PR sin depender de plugins de un agente.
-trigger: "revisar codigo o PR de forma agnostica al agente, sin plugins de Claude Code"
+  Motor de revisión de código agnóstico (host-independiente). Procedimiento
+  de revisión multi-dimensión mecánico y portable, ejecutable inline por un
+  modelo de cualquier potencia. Usar desde enterprise-review o standalone.
+  Trigger: revisar un diff/PR de forma agnóstica.
+trigger: "revisar codigo o PR de forma agnostica al agente"
 scope: root
 auto_invoke:
   - "revisar diff multidimension"
@@ -18,13 +17,13 @@ allowed-tools: Read, Glob, Grep, Bash
 
 ## Por qué existe
 
-El pipeline de review dependía de `/pr-review-toolkit:review-pr` y `/simplify`, comandos de PLUGINS de Claude Code. En OpenCode/NaN (vía OMO) esos plugins NO existen — solo migran las skills de `.claude/skills/`. Esta skill reimplementa la revisión como conocimiento portable y **mecánico**: un procedimiento que un modelo de cualquier potencia (incluidos los de NaN: qwen3.6, gemma4) puede seguir paso a paso, sin plugin.
+El pipeline de review es un procedimiento **mecánico y portable**: un procedimiento que un modelo de cualquier potencia (incluidos los de NaN: qwen3.6, gemma4) puede seguir paso a paso, sin plugin.
 
 > Las dimensiones, el gate de confianza y los checklists están **destilados de los agentes reales** de `pr-review-toolkit` (code-reviewer, code-simplifier, silent-failure-hunter, type-design-analyzer) — leídos de su fuente, no reconstruidos de memoria.
 
 ## Modelo de ejecución (inline-first)
 
-"Invocar `code-review`" significa **cargar estas reglas y aplicarlas tú mismo, inline** — NO delegar a un sub-agente. Por DEFECTO un solo agente ejecuta el procedimiento completo sobre el diff. Si el host expone sub-agentes (Claude Code Agent/Task, OMO parallel agents), pueden usarse como MEJORA opcional (una pasada por dimensión en paralelo); cobertura y salida son idénticas. Si no hay sub-agentes o el provider limita tokens, el modo inline cubre el 100%.
+"Invocar `code-review`" significa **cargar estas reglas y aplicarlas tú mismo, inline** — NO delegar a un sub-agente. Por DEFECTO un solo agente ejecuta el procedimiento completo sobre el diff. Si el host expone sub-agentes (OpenCode parallel agents), pueden usarse como MEJORA opcional (una pasada por dimensión en paralelo); cobertura y salida son idénticas. Si no hay sub-agentes o el provider limita tokens, el modo inline cubre el 100%.
 
 ## Procedimiento inline (sigue estos pasos en orden)
 
@@ -41,7 +40,7 @@ El pipeline de review dependía de `/pr-review-toolkit:review-pr` y `/simplify`,
 Scope = `git diff` incremental (los ficheros tocados).
 
 ### D1 — Corrección y bugs  (agente: code-reviewer)
-Responsabilidad #1: **cumplimiento explícito de `AGENTS.md`/`CLAUDE.md`** (imports, convenciones, naming, error handling, BigInt→string, exact approval USDC, terminología NO-casino, screaming architecture). Más bugs reales: lógica, off-by-one, condiciones de borde, null/undefined, race conditions, memory leaks, y seguridad (auth, injection, fund-loss en paths de USDC). **Minimiza falsos positivos**: si no estás seguro de que es un bug real o una violación de regla explícita, baja la confianza (no lo infles).
+Responsabilidad #1: **cumplimiento explícito de `AGENTS.md`** (imports, convenciones, naming, error handling, BigInt→string, exact approval USDC, terminología NO-casino, screaming architecture). Más bugs reales: lógica, off-by-one, condiciones de borde, null/undefined, race conditions, memory leaks, y seguridad (auth, injection, fund-loss en paths de USDC). **Minimiza falsos positivos**: si no estás seguro de que es un bug real o una violación de regla explícita, baja la confianza (no lo infles).
 
 ### D2 — Simplificación  (agentes: code-simplifier + `/simplify`)
 **Preservar funcionalidad EXACTA** — nunca cambies QUÉ hace el código, solo CÓMO (los tests verdes lo garantizan). Duplicación (DRY), código muerto, abstracciones innecesarias, naming genérico (`data`/`result`/`temp`), funciones que hacen demasiado, anidación profunda. **Evita ternarios anidados** (usa `switch`/`if-else`). **Claridad > brevedad**: no priorices "menos líneas" (one-liners densos, código clever). NO over-simplifiques: no combines responsabilidades ni quites abstracciones útiles.
@@ -89,6 +88,6 @@ Cierra con una línea: `Reportados N | descartados M por el gate (confidence<80,
 
 1. Inline es el camino por defecto; "invocar" = cargar y aplicar tú mismo, NO delegar. Sub-agentes = mejora opcional del host, NUNCA requisito.
 2. Gate anti-ruido (paso 4): reportar solo `confidence >= 80` (+ seguridad/fund-loss siempre). "Filter aggressively, quality over quantity" — el valor es la señal, no el volumen.
-3. Sin dependencia de plugins de ningún agente (Claude Code, OpenCode). Solo Read/Grep/Glob/Bash + conocimiento. NO edita código.
+3. Sin dependencia de plugins de ningún agente. Solo Read/Grep/Glob/Bash + conocimiento. NO edita código.
 4. Severidad y vocabulario alineados con `enterprise-review` (no re-definir la escala aquí).
 5. Cero terminología casino (regla CryptoDuels). Output al director en español.

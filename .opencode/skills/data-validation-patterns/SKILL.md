@@ -482,13 +482,13 @@ Use `z.url()` (top-level, v4) not `z.string().url()`. Use `z.stringbool()` for b
 
 | Topic | Skill / Reference |
 |-------|-------------------|
-| Zod v3→v4 breaking changes | `.claude/skills/zod-4` |
-| WS protocol structure | `.claude/skills/ws-protocol` |
-| WS message protocol envelope + safeParse boundary | `.claude/skills/message-protocol-design` §3 (Q2 refresh — boundary pattern) |
-| USDC decimal handling | `.claude/skills/money-decimal-handling` |
-| SIWE message validation | `.claude/skills/siwe-authentication` |
-| Idempotency on WS handlers | `.claude/skills/idempotency-patterns` |
-| TypeScript advanced types | `.claude/skills/typescript-expert` |
+| Zod v3→v4 breaking changes | `.opencode/skills/zod-4` |
+| WS protocol structure | `.opencode/skills/ws-protocol` |
+| WS message protocol envelope + safeParse boundary | `.opencode/skills/message-protocol-design` §3 (Q2 refresh — boundary pattern) |
+| USDC decimal handling | `.opencode/skills/money-decimal-handling` |
+| SIWE message validation | `.opencode/skills/siwe-authentication` |
+| Idempotency on WS handlers | `.opencode/skills/idempotency-patterns` |
+| TypeScript advanced types | `.opencode/skills/typescript-expert` |
 | Full schema code examples | `references/schema-examples.md` |
 | Zod v4 docs | https://zod.dev/v4 |
 | Zod v4 changelog | https://zod.dev/v4/changelog |

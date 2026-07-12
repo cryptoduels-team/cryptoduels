@@ -16,7 +16,7 @@
  *     entire vault balance. Invariant still holds — escrow has been zeroed,
  *     the winner's balance moves out as USDC, the loser keeps any residual.
  *
- * @security `withdraw()` is NEVER paused (CLAUDE.md / AGENTS.md). The
+ * @security `withdraw()` is NEVER paused (AGENTS.md / AGENTS.md). The
  *   invariant assertion at the end of every test is the runtime gate that
  *   catches a regression where withdraw silently double-debits or skips the
  *   safeTransfer that hands USDC back to the player.

@@ -293,7 +293,7 @@ Las decisiones arquitecturales del dominio no son obvias. Documentadas aquí par
 | Decisión | Alternativas descartadas | Por qué |
 |---|---|---|
 | **3 SUTs en una sola constitución, no 3 docs separados** | Doc por clase (sessions/delivery/heartbeat) | Las invariantes se cruzan: heartbeat usa sessions.values()+remove; delivery usa sessions.notifyPlayer+get; server.ts usa los 3. Una sola fuente de verdad evita drift |
-| **Property tests divididos por archivo (3 files), una sola constitución** | Un sólo property file de 600 LoC | Cap 400 LoC del proyecto (CLAUDE.md). Splitting por SUT preserva cohesión semántica del archivo |
+| **Property tests divididos por archivo (3 files), una sola constitución** | Un sólo property file de 600 LoC | Cap 400 LoC del proyecto (AGENTS.md). Splitting por SUT preserva cohesión semántica del archivo |
 | **Backpressure threshold 64KB constante con motivación** | Inline `64 * 1024` | Documentar es no-overhead. Si TCP buffer crece (ej. WebSockets sobre HTTP/3), un cambio en una línea |
 | **Heartbeat `setInterval` con `unref()`** | `setTimeout` recursivo | `setInterval` está OK aquí (a diferencia del listener) porque `tick()` es síncrono — no hay riesgo de overlap. `unref()` cubre el shutdown |
 | **DeliveryManager backpressure-vs-offline distinguidos** | Tratar ambos como "delete pending" | Backpressure es transitorio (cliente alcanza al worker) — reschedule. Offline es permanent en este socket — delete. Conflated abortaría sends transitorios o eternizar offline. H6.1, H6.2, H6.3 cubren el split |

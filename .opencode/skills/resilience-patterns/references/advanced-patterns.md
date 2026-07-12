@@ -176,7 +176,7 @@ async function sendToDlq(entry: DlqEntry): Promise<void> {
   await redis.lPush(DLQ_KEY, JSON.stringify(entry));
   await redis.lTrim(DLQ_KEY, 0, DLQ_MAX - 1);
 
-  // Log estructurado obligatorio (CLAUDE.md: todo movimiento de fondos)
+  // Log estructurado obligatorio (AGENTS.md: todo movimiento de fondos)
   logger.error({
     action: 'ws_dlq_push',
     messageId: entry.messageId,

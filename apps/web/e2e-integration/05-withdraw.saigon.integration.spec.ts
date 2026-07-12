@@ -11,7 +11,7 @@
  * @design Bypass-UI — same rationale as RED-2/3/4. The full `deposit → duel →
  *   withdraw` round-trip is what TDD-ROADMAP calls "the F2-P0 acceptance criterion".
  *
- * @security `withdraw()` is NEVER paused (CLAUDE.md / AGENTS.md). This spec is the
+ * @security `withdraw()` is NEVER paused (AGENTS.md / AGENTS.md). This spec is the
  *   runtime proof against real Saigon that the contract honours that contract — the
  *   invariant assertion at the end catches a regression where withdraw silently
  *   double-debits or skips the safeTransfer that hands USDC back to the player.

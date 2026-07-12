@@ -33,7 +33,7 @@ GitHub Actions está **intencionalmente desactivado** en CryptoDuels (PR #205, M
 
 **Por qué desactivado**:
 1. Pre-revenue, free tier (2,000 min/mes) demasiado ajustado para monorepo con contracts + worker + web
-2. Local quality gates ya cubren la superficie: `pnpm -w turbo run type-check`, vitest, hardhat test, pre-commit/pre-push hooks (`.claude/hooks/`)
+2. Local quality gates ya cubren la superficie: `pnpm -w turbo run type-check`, vitest, hardhat test, pre-commit/pre-push hooks (`.opencode/hooks/`)
 3. Equipo 1-dev + AI — el AI valida pre-commit antes de push
 4. **Vercel native checks** ya hacen lint/typecheck en build de `apps/web` (paralelo a deploy) — duplicar en GH Actions sería desperdicio
 

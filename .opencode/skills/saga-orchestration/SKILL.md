@@ -182,7 +182,7 @@ Cross-ref: `idempotency-patterns` para checklist completo y estrategias de dedup
 
 ## 7. JSON Logs estructurados (obligatorios para movimientos de fondos)
 
-> Regla CLAUDE.md: log JSON estructurado para **toda operación que mueva fondos**: `action`, `playerId`, `amount`, `txHash`, `timestamp`.
+> Regla AGENTS.md: log JSON estructurado para **toda operación que mueva fondos**: `action`, `playerId`, `amount`, `txHash`, `timestamp`.
 
 ```typescript
 // Forma mínima obligatoria para steps que mueven fondos

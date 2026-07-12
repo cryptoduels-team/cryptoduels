@@ -194,7 +194,7 @@ File to edit: UserService.ts
 
 ## CryptoDuels conventions
 
-Rules specific to this project. They extend (never replace) the general principles above. Source of truth: `CLAUDE.md` + `docs/CONVENTIONS.md`.
+Rules specific to this project. They extend (never replace) the general principles above. Source of truth: `AGENTS.md` + `docs/CONVENTIONS.md`.
 
 ### File and folder rules
 

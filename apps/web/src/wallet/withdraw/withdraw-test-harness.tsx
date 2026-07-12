@@ -2,7 +2,7 @@
  * Shared test harness for the WithdrawPage suite.
  *
  * WithdrawPage's tests were split by concern across two files to stay under the
- * 400-line file cap (CLAUDE.md): render/balance/Max in `WithdrawPage.test.tsx`,
+ * 400-line file cap (AGENTS.md): render/balance/Max in `WithdrawPage.test.tsx`,
  * the state machine + guards in `WithdrawPage.flows.test.tsx`. The per-file
  * `vi.hoisted` + `vi.mock` wiring cannot be shared (Vitest hoists it per
  * module), but the pure reusable pieces — the flow factory, the sub-component

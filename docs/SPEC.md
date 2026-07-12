@@ -469,7 +469,7 @@ cryptoduels/
 ├── docs/                         # Documentación del proyecto
 ├── turbo.json                    # Turborepo config
 ├── package.json                  # Root workspace
-└── CLAUDE.md
+└── AGENTS.md
 ```
 
 ---

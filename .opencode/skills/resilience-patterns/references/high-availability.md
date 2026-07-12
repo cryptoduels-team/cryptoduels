@@ -93,7 +93,7 @@ Transitions are driven by the health check tier results:
 | Maintenance → Full | Operator funded AND nonce queue unstuck |
 | Any → Offline | Process crash (Railway handles restart) |
 
-**Critical invariant**: `withdraw()` and `cancelDuel()` are smart contract functions that players call directly — they work even when the worker is completely offline. The contract NEVER pauses these functions (see CLAUDE.md conventions).
+**Critical invariant**: `withdraw()` and `cancelDuel()` are smart contract functions that players call directly — they work even when the worker is completely offline. The contract NEVER pauses these functions (see AGENTS.md conventions).
 
 ## Anti-Pattern: Binary Up/Down
 

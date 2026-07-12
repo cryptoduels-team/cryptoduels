@@ -6,8 +6,8 @@ rules:
   - id: code-review/d1-agents-md-compliance
     type: pattern
     target: "**/*.ts"
-    expect: "AGENTS.md|CLAUDE.md|convention"
-    description: "Code reviews must verify explicit compliance with AGENTS.md/CLAUDE.md conventions"
+    expect: "AGENTS.md|AGENTS.md|convention"
+    description: "Code reviews must verify explicit compliance with AGENTS.md/AGENTS.md conventions"
     severity: warn
 
   - id: code-review/d3-empty-catch

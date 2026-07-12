@@ -77,7 +77,7 @@ cryptoduels/
 ├── docs/                         # Documentacion
 ├── turbo.json                    # Turborepo config
 ├── package.json                  # Root workspace
-└── CLAUDE.md                     # Instrucciones para IA
+└── AGENTS.md                     # Instrucciones para IA
 ```
 
 ## Dependencias por Workspace

@@ -322,7 +322,7 @@ For PRs, `--affected` is simpler. For push to main, use `--filter=[origin/main~1
 
 Exporting raw `.ts` (not compiled `dist/`) keeps things simple for a private monorepo. Next.js uses `transpilePackages`, worker uses `ts-node` or builds via Turborepo.
 
-**NO barrel imports** — import from source file directly. Ver también regla en `clean-architecture` (Q2 2026) y CLAUDE.md §convenciones:
+**NO barrel imports** — import from source file directly. Ver también regla en `clean-architecture` (Q2 2026) y AGENTS.md §convenciones:
 ```typescript
 // WRONG — barrel import (fuerza carga de todo el paquete)
 import { DuelStatus } from "@cryptoduels/shared"
@@ -472,9 +472,9 @@ jobs:
 
 | Topic | Skill / Doc |
 |-------|-------------|
-| Railway deploy setup | `.claude/skills/railway-general-knowledge` |
-| GitHub Actions CI patterns | `.claude/skills/github-actions-templates` |
-| Deploy strategies (Vercel/Railway split) | `.claude/skills/deployment-strategies` |
+| Railway deploy setup | `.opencode/skills/railway-general-knowledge` |
+| GitHub Actions CI patterns | `.opencode/skills/github-actions-templates` |
+| Deploy strategies (Vercel/Railway split) | `.opencode/skills/deployment-strategies` |
 | Full config examples | `references/turbo-config-examples.md` |
 | Novedades 2.9 (microsyntax, query, etc.) | `references/turbo-2-9-features.md` |
 | `turbo prune` + Docker deploy | `references/turbo-prune-deployment.md` |

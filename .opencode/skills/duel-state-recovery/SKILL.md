@@ -520,7 +520,7 @@ Ver §4a para split de backfill y §8b para RPCs.
 | Railway worker recovery as mitigación | `.opencode/skills/railway-general-knowledge` |
 | viem getLogs docs | https://viem.sh/docs/actions/public/getLogs.html |
 | Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |
-| Ronin RPC limits + L2 cutover | CLAUDE.md → Gotchas de Ronin section + RONIN.md |
+| Ronin RPC limits + L2 cutover | AGENTS.md → Gotchas de Ronin section + RONIN.md |
 | OP Stack block tags (safe/finalized) | https://docs.optimism.io/ |
 | Ronin node providers (post-Skynet) | https://docs.roninchain.com/developers/tools/node-providers |
 | Chainstack Ronin docs | https://docs.chainstack.com/docs/ronin-tooling |
