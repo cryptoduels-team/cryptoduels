@@ -37,8 +37,11 @@ export async function isAlreadyProcessed(eventKey: string, redis?: Redis): Promi
 
 export async function markProcessed(eventKey: string, redis?: Redis): Promise<void> {
   if (redis) {
-    await redis.sadd(PROCESSED_EVENTS_KEY, eventKey);
-    await redis.expire(PROCESSED_EVENTS_KEY, PROCESSED_EVENTS_TTL_SECONDS);
+    // Use pipeline for atomic SADD + EXPIRE — prevents unbounded set growth on crash between calls
+    const pipeline = redis.pipeline();
+    pipeline.sadd(PROCESSED_EVENTS_KEY, eventKey);
+    pipeline.expire(PROCESSED_EVENTS_KEY, PROCESSED_EVENTS_TTL_SECONDS);
+    await pipeline.exec();
     return;
   }
   if (processedEventKeys.size > MAX_EVENT_KEYS) {

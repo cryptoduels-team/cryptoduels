@@ -36,7 +36,7 @@ function createMockRedis(): MockRedisCommands & {
   const sremCalls: Array<[string, string]> = [];
   const expireCalls: Array<[string, number]> = [];
 
-  return {
+  const mock = {
     members,
     sismemberCalls,
     saddCalls,
@@ -60,7 +60,51 @@ function createMockRedis(): MockRedisCommands & {
       expireCalls.push([_key, ttl]);
       return 1;
     }),
+    pipeline: vi.fn(() => ({
+      sadd: vi.fn((key: string, member: string) => {
+        saddCalls.push([key, member]);
+        members.add(member);
+        // Return pipeline for chaining
+        return pipelineObj;
+      }),
+      expire: vi.fn((_key: string, ttl: number) => {
+        expireCalls.push([_key, ttl]);
+        return pipelineObj;
+      }),
+      exec: vi.fn(async () => {
+        return [] as Array<[Error | null, unknown]>;
+      }),
+    })),
   };
+
+  const pipelineObj = {
+    sadd: mock.pipeline().sadd as ReturnType<typeof vi.fn>,
+    expire: mock.pipeline().expire as ReturnType<typeof vi.fn>,
+    exec: vi.fn(async () => [] as Array<[Error | null, unknown]>),
+  };
+
+  // Fix: make pipeline return the actual pipelineObj
+  function makePipeline() {
+    const p = {
+      sadd: vi.fn((key: string, member: string) => {
+        saddCalls.push([key, member]);
+        members.add(member);
+        return p;
+      }),
+      expire: vi.fn((_key: string, ttl: number) => {
+        expireCalls.push([_key, ttl]);
+        return p;
+      }),
+      exec: vi.fn(async () => {
+        return [] as Array<[Error | null, unknown]>;
+      }),
+    };
+    return p;
+  }
+
+  mock.pipeline = vi.fn(makePipeline);
+
+  return mock;
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────
@@ -90,17 +134,15 @@ describe('Idempotency Key Saga — Redis path (IKS.REDIS)', () => {
     );
   });
 
-  it('IKS.REDIS.2 — SADD called to mark eventKey as processed', async () => {
+  it('IKS.REDIS.2 — SADD called via pipeline to mark eventKey as processed', async () => {
     const deps = makeDeps({ redis: mockRedis as never });
     const match = makeMatch();
     const eventKey = '0xaaa:0';
 
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-    expect(mockRedis.sadd).toHaveBeenCalledWith(
-      'saga:processed-events',
-      eventKey,
-    );
+    expect(mockRedis.saddCalls).toContainEqual(['saga:processed-events', eventKey]);
+    expect(mockRedis.sadd).not.toHaveBeenCalled(); // SADD goes through pipeline
   });
 
   it('IKS.REDIS.3 — SREM called on compensation failure (createDuel rejects)', async () => {
@@ -129,17 +171,15 @@ describe('Idempotency Key Saga — Redis path (IKS.REDIS)', () => {
     );
   });
 
-  it('IKS.REDIS.4 — EXPIRE called with correct TTL after SADD', async () => {
+  it('IKS.REDIS.4 — EXPIRE called via pipeline with correct TTL after SADD', async () => {
     const deps = makeDeps({ redis: mockRedis as never });
     const match = makeMatch();
     const eventKey = '0xaaa:0';
 
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-    expect(mockRedis.expire).toHaveBeenCalledWith(
-      'saga:processed-events',
-      7 * 24 * 3600,
-    );
+    expect(mockRedis.expireCalls).toContainEqual(['saga:processed-events', 7 * 24 * 3600]);
+    expect(mockRedis.expire).not.toHaveBeenCalled(); // EXPIRE goes through pipeline
   });
 
   it('IKS.REDIS.5 — duplicate eventKey via Redis SISMEMBER skips execution', async () => {
