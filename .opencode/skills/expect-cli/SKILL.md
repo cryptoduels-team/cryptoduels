@@ -174,7 +174,7 @@ CryptoDuels uses three browser-automation tools. Pick based on intent:
 | Tool | Use when |
 |------|----------|
 | **`expect-cli`** (this skill) | Verifying a code change end-to-end with adversarial intent — the agent decides what to break. Default for "did my change work?" |
-| **`agent-browser`** (CDP 9222) | Free-form visual QA, screenshots, responsive checks, manual exploration. Director's preferred raw browser tool. See `.claude/skills/agent-browser/`. |
+| **`agent-browser`** (CDP 9222) | Free-form visual QA, screenshots, responsive checks, manual exploration. Director's preferred raw browser tool. See `.opencode/skills/agent-browser/`. |
 | **Playwright MCP** | Avoid. Director prefers `agent-browser` CDP over Playwright MCP for raw browser work. |
 
 `expect-cli` itself runs Playwright internally — that's fine. The rule is about **which tool the agent invokes**, not what's under the hood.

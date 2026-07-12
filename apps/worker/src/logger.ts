@@ -3,7 +3,7 @@
  *
  * Format: { action, timestamp, ...context }
  * All critical operations (deposits, withdrawals, duel creation/resolution,
- * operator tx, fee collection) MUST be logged per CLAUDE.md conventions.
+ * operator tx, fee collection) MUST be logged per AGENTS.md conventions.
  *
  * Optional `WORKER_LOG_FILE` env: when set, every log line is ALSO appended
  * to that file (in addition to stdout/stderr). This exists for integration
@@ -124,7 +124,7 @@ function teeToFile(line: string): void {
  * `process.hrtime.bigint()`), gas units, and balances. Pre-existing escapes
  * from unit tests because Vitest mocks `logger` and skips this serialiser.
  * Live Saigon E2E surfaces the throw — the pong-game-init flow has been
- * hitting this and silently rolling back since P2. CLAUDE.md mandates
+ * hitting this and silently rolling back since P2. AGENTS.md mandates
  * "BigInt → string in JSON serialization". Centralised here so every
  * `logger.info / warn / error / debug` is safe regardless of caller.
  */

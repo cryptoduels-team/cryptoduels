@@ -5,7 +5,7 @@
 
 ## Context
 
-The previous hooks system (37 hook scripts + 1 lib in `.claude/hooks/`) was deleted
+The previous hooks system (37 hook scripts + 1 lib) was deleted
 after recurring timeouts caused by a corrupted `lib/emit.sh`. Root causes:
 
 1. Bash scripts via `spawnSync("bash", [script])` on Windows 11: ~50-100ms
@@ -205,7 +205,7 @@ export async function runHooks(
 - `console.log` in .ts/.tsx (console.error/warn allowed)
 - `TODO`, `FIXME`, `XXX`, `HACK` new additions
 - `forwardRef` usage (React 19 — pass ref as prop)
-- File exceeds 400 lines (CLAUDE.md rule)
+- File exceeds 400 lines (AGENTS.md rule)
 
 ### Hook 5: solidity-guard (ALTA)
 
@@ -364,7 +364,7 @@ export async function runHooks(
 | T5.1 | Connect all hooks in index.ts, verify router |
 | T5.2 | Run full test suite, verify 80% coverage |
 | T5.3 | Update HOOKS-INVENTORY.md |
-| T5.4 | Update CLAUDE.md hooks reference |
+| T5.4 | Update AGENTS.md hooks reference |
 
 ### Dependency graph
 

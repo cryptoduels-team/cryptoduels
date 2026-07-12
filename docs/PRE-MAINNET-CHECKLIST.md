@@ -73,7 +73,7 @@
 |---|---|---|---|---|
 | C1 | Términos de servicio publicados | **PENDING** | — | Y |
 | C2 | Privacy policy publicada (datos personales tratados) | **PENDING** | SIWE = address pseudónimo; aún así PII por logs / IP | Y |
-| C3 | Disclaimer "no es casino" visible en UI | **UNKNOWN** | convención CLAUDE.md aplicada al código, presencia en UI por verificar | Y |
+| C3 | Disclaimer "no es casino" visible en UI | **UNKNOWN** | convención AGENTS.md aplicada al código, presencia en UI por verificar | Y |
 | C4 | Jurisdicción legal de operación documentada | **PENDING** | — | Y |
 | C5 | Geo-blocking si jurisdicción lo requiere | **UNKNOWN** | depende de C4 | Y / N según C4 |
 | C6 | TVL cap inicial implementado on-chain o en operator | **PENDING** | mencionado en Fase 5 `[ ]` "10 000 USDC soft launch" | Y |

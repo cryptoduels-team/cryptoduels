@@ -102,10 +102,10 @@ describe('file-guard', () => {
 
   // ── Claude settings ───────────────────────────────────────
 
-  it('denies editing .claude/settings.local.json', async () => {
+  it('denies editing .opencode/settings.local.json', async () => {
     const input: HookInput = {
       tool: 'edit',
-      filePath: '.claude/settings.local.json',
+      filePath: '.opencode/settings.local.json',
       content: '{"settings":{}}',
     };
     const result = await fileGuardHook.hook(input);

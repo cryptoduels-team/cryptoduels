@@ -10,7 +10,7 @@ USDC **no es ISO 4217**. No existe un codigo de moneda registrado para USDC, asi
 
 ## Locale es-ES (obligatorio)
 
-Toda la UI es es-ES (norma RAE) segun CLAUDE.md. Los separadores son:
+Toda la UI es es-ES (norma RAE) segun AGENTS.md. Los separadores son:
 
 | Locale | Miles | Decimal | Ejemplo |
 |--------|-------|---------|---------|
@@ -164,4 +164,4 @@ function BadComponent({ amount }: { amount: bigint }) {
 
 ## Nota sobre expansion futura
 
-Toda la UI es actualmente **es-ES (norma RAE)** segun CLAUDE.md. Si en el futuro se soportan mas locales, los formatters deben recibir el locale como parametro (o via React context i18n). `Intl` maneja esto nativamente — por eso se usa en vez de formateo manual con `toFixed()` o string manipulation, que solo funcionaria para un locale hardcoded.
+Toda la UI es actualmente **es-ES (norma RAE)** segun AGENTS.md. Si en el futuro se soportan mas locales, los formatters deben recibir el locale como parametro (o via React context i18n). `Intl` maneja esto nativamente — por eso se usa en vez de formateo manual con `toFixed()` o string manipulation, que solo funcionaria para un locale hardcoded.

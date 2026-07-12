@@ -4,7 +4,7 @@
  * `NEXT_PUBLIC_CHAIN_ID=2020` (mainnet) + `NEXT_PUBLIC_USDC_ADDRESS` pointing
  * to Saigon's USDC. The app would happily read balances from the wrong USDC,
  * route deposits to a non-existent contract on mainnet, and quietly burn user
- * funds. CLAUDE.md flags this as a top-tier fund-loss risk.
+ * funds. AGENTS.md flags this as a top-tier fund-loss risk.
  *
  * Strategy:
  *   - The exported constants stay the same (consumers in apps/web import these).

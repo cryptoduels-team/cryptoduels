@@ -77,11 +77,11 @@
 
 - **Aislamiento entre SUTs**: los 3 SUTs no se comunican entre sí (zero coupling). Ningún property test debe depender del estado de otro.
 - **Composición esperada (no testeada aquí)**: `withRetry` puede envolver `circuit.execute()` en consumidores como `resilient-rpc.ts`; eso vive en `resilient-rpc.test.ts`, no en property infra.
-- **Log structured (CLAUDE.md `worker.md`)**: todo log debe ser `logger.{level}(action, payload)` con `action` como string corto (`mutex:contention`, `circuit:transition`, `retry:retrying`).
+- **Log structured (AGENTS.md `worker.md`)**: todo log debe ser `logger.{level}(action, payload)` con `action` como string corto (`mutex:contention`, `circuit:transition`, `retry:retrying`).
 
 ## §6 Test architecture
 
-- **Framework**: Vitest 4.1 con `pool: 'forks'` (CLAUDE.md `worker.md`).
+- **Framework**: Vitest 4.1 con `pool: 'forks'` (AGENTS.md `worker.md`).
 - **Property library**: `fast-check` 4.7 (`fc.assert(fc.asyncProperty(...))`).
 - **Timers**: `vi.useFakeTimers()` + `vi.advanceTimersByTime` / `advanceTimersByTimeAsync` para CircuitBreaker (Date.now) y withRetry (sleep).
 - **Mocks**: módulo-level `vi.mock('../logger.js', ...)` para suprimir IO; SUTs reales sin spy.

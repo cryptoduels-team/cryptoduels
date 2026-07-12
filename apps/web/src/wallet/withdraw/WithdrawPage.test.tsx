@@ -3,7 +3,7 @@
  * Max button. The state machine (getButtonLabel transitions), error banner,
  * a11y status region, error-throw contract, and IS_MOCK_MODE guard live in
  * `WithdrawPage.flows.test.tsx`. Split to stay under the 400-line file cap
- * (CLAUDE.md); shared wiring is in `withdraw-test-harness.tsx`.
+ * (AGENTS.md); shared wiring is in `withdraw-test-harness.tsx`.
  *
  * The page is presentational around the useWithdrawFlow state machine
  * (idle → withdrawing → confirming → done | error). Mocks the three hooks at

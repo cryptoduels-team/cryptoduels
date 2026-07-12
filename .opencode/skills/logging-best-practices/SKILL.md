@@ -326,11 +326,11 @@ export const logger = new Proxy(baseLogger, {
 - Para wide events de errores: emitir `logger.error(wideEvent)` ademas de `Sentry.captureException(err, { extra: wideEvent })` — Sentry es para alerting, los logs son para query
 - NO duplicar Sentry breadcrumbs con cada log line — solo errores criticos. Configurar `Sentry.addIntegration(new Sentry.Integrations.Console({ levels: ['error'] }))`
 
-### Campos mínimos obligatorios (CLAUDE.md)
+### Campos mínimos obligatorios (AGENTS.md)
 
-CLAUDE.md exige: `{ action, playerId, amount, txHash, timestamp }`. En el schema completo abajo:
+AGENTS.md exige: `{ action, playerId, amount, txHash, timestamp }`. En el schema completo abajo:
 
-| Campo CLAUDE.md | Campo en schema | Tipo |
+| Campo AGENTS.md | Campo en schema | Tipo |
 |----------------|-----------------|------|
 | `action` | `action` | string enum |
 | `playerId` | `player.id` | string (wallet address) |
@@ -339,11 +339,11 @@ CLAUDE.md exige: `{ action, playerId, amount, txHash, timestamp }`. En el schema
 | `timestamp` | `timestamp` | ISO 8601 string |
 | `correlationId` | `request_id` / `connection_id` | string |
 
-`correlationId` en CLAUDE.md mapea a `request_id` (HTTP) o al `connectionId` del store de AsyncLocalStorage (WS). Son la misma semántica — identifica la unidad de trabajo que originó la operación.
+`correlationId` en AGENTS.md mapea a `request_id` (HTTP) o al `connectionId` del store de AsyncLocalStorage (WS). Son la misma semántica — identifica la unidad de trabajo que originó la operación.
 
 ### Wide events para CryptoDuels (eventos criticos)
 
-**Acciones que SIEMPRE requieren wide event** (per CLAUDE.md, "log critico obligatorio"):
+**Acciones que SIEMPRE requieren wide event** (per AGENTS.md, "log critico obligatorio"):
 - `deposit` — USDC entra al Vault
 - `withdraw` — USDC sale del Vault
 - `duel_create` — operator firma createDuel

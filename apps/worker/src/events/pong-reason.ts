@@ -2,7 +2,7 @@
  * Pure helpers for the pong end-of-game `reason` plumbing.
  *
  * Extracted from `pong-handlers.ts` to keep that file under the 400-LoC
- * convention (CLAUDE.md). Two concerns live here:
+ * convention (AGENTS.md). Two concerns live here:
  *
  *   1. `humanReason()` — maps the union variant to the Spanish RAE string
  *      shown to players in the `pong:game_over.finalReason` field.

@@ -21,7 +21,7 @@
  *   without an on-chain anchor — fund-display divergence.
  *
  * Type declarations and initial state live in `./game-state.ts`
- * (CLAUDE.md 400-line compliance split).
+ * (AGENTS.md 400-line compliance split).
  */
 
 import { wsLog } from '@/ws/lib/ws-log';

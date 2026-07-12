@@ -6,7 +6,7 @@ description: >-
   code-review inline (4 dim D1-D4) para MODERATE, 4R review agents (review-risk,
   review-readability, review-reliability, review-resilience) para SUBSTANTIAL,
   judgment-day (jd-judge-a, jd-judge-b, jd-fix-agent) para paths críticos.
-  Sin dependencia de plugins de Claude Code, con diff incremental, Semgrep Pro
+  Sin dependencia de plugins, con diff incremental, Semgrep Pro
   como gate de entrada (R0), rollback protocol entre rondas, AUTO-FIX con
   dry-run + ASK checkpoint sincrónico, métricas objetivas por capa (coverage,
   complexity, mutation, bundle), senior gate final.
@@ -29,7 +29,7 @@ cross-references:
 
 # Enterprise Review v2 — Rondas Adaptativas (agnóstico, host-independiente)
 
-Variante agnóstica de `enterprise-review`: el motor de review es la skill `code-review` (4 dimensiones inline-first), no plugins de Claude Code.
+Variante agnóstica de `enterprise-review`: el motor de review es la skill `code-review` (4 dimensiones inline-first), no plugins.
 
 ## Mandato Enterprise
 
@@ -295,8 +295,8 @@ Complementa Context7 (doc oficial) con código real en producción. Marcar findi
 ### Paso 1.2: Enforce-skills inline + SDD cross-ref + Domain model check
 
 1. Parsear archivos del diff.
-2. Match contra índice `AGENTS.md`/CLAUDE.md.
-3. Leer skills Core. Conflict precedent en `.claude/conflict-precedents.md` si 2+ skills concurren.
+2. Match contra índice `AGENTS.md`.
+3. Leer skills Core. Conflict precedent en `.opencode/conflict-precedents.md` si 2+ skills concurren.
 4. **Transversales obligatorias**: cargar `clean-code` y `ponytail` como skills transversales SIEMPRE (igual que enforce-skills Paso 2C). El senior gate (Paso 3.3) ya captura el espíritu, pero cargar las skills da acceso a las reglas concretas: anti-patrones de clean-code, criterios de sobre-ingenieria de ponytail. No delegar el review sin haberlas leído.
 5. SDD check: `mem_search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
 6. **Domain model check**: si existe `CONTEXT.md` en el repo (o `CONTEXT-MAP.md` para multi-context), verificar consistencia del diff contra el glossary:

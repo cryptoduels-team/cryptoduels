@@ -3,7 +3,7 @@
  * banner, a11y status live region, error-throw contract, and the IS_MOCK_MODE
  * production-leak guard. Render contract, balance display, and the Max button
  * live in `WithdrawPage.test.tsx`. Split to stay under the 400-line file cap
- * (CLAUDE.md); shared wiring is in `withdraw-test-harness.tsx`.
+ * (AGENTS.md); shared wiring is in `withdraw-test-harness.tsx`.
  *
  * Coverage targets (this file):
  *  - getButtonLabel ternary chain (idle / hasAmount / exceedsBalance / done /

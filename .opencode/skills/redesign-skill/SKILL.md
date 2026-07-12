@@ -101,7 +101,7 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 ### Layout / Viewport Debt
 
-- [ ] `h-screen` usage → replace with `min-h-[100dvh]` (iOS Safari viewport bug, CLAUDE.md convention)
+- [ ] `h-screen` usage → replace with `min-h-[100dvh]` (iOS Safari viewport bug, AGENTS.md convention)
 - [ ] Fixed pixel widths in cards or layouts
 - [ ] Missing `max-width` container on wide screens
 - [ ] Sidebar-first dashboard layout where alternatives exist
@@ -127,7 +127,7 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 - [ ] Plus Jakarta Sans used as primary font — it is the new Inter-generic (AI Slop signal, Q2 2026). Replace with a font with character. See `soft-skill` Q2 for alternatives.
 - [ ] Inter everywhere with no secondary face
-- [ ] Title Case headers — use sentence case (CLAUDE.md convention)
+- [ ] Title Case headers — use sentence case (AGENTS.md convention)
 - [ ] Missing `tabular-nums` on USDC/score display (critical for duel amounts)
 
 ### AI Slop Signals

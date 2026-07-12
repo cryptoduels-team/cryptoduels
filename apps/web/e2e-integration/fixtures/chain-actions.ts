@@ -10,7 +10,7 @@
  * effect, not the Next 16 + wagmi 2 + StrictMode connect cycle (tracked
  * separately by engram-#1099 / RED-1).
  *
- * @security `withdraw()` is NEVER paused (CLAUDE.md / AGENTS.md). The
+ * @security `withdraw()` is NEVER paused (AGENTS.md / AGENTS.md). The
  *   `assertVaultInvariant` call at the close of every lifecycle test is
  *   the runtime gate; this module's role is to apply the mutating
  *   sequences the invariant runs against.
@@ -101,7 +101,7 @@ export async function depositAsPlayer(
  * on-chain effect (balance debit, USDC transferOut, fund-safety invariant)
  * independent of the wagmi/Next 16 UI cycle tracked in engram-#1099.
  *
- * @security `withdraw()` is NEVER paused (CLAUDE.md / AGENTS.md). Tests that
+ * @security `withdraw()` is NEVER paused (AGENTS.md / AGENTS.md). Tests that
  * exercise this path are the runtime proof that the contract honours that
  * contract — invariant verification at the close is what catches a regression
  * where withdraw silently double-debits or skips the safeTransfer.

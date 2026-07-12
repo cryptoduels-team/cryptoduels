@@ -3,7 +3,7 @@
  *
  * Sibling of ChessBoard.test.tsx (which holds the canonical render contract +
  * canDragPiece + handlePieceDrop + selection + last-move tests, CB.1-12).
- * Split was preventive (CLAUDE.md max 400 LoC): combined file was 410 LoC.
+ * Split was preventive (AGENTS.md max 400 LoC): combined file was 410 LoC.
  *
  * This file covers the defensive branches in handlePieceClick, handlePieceDrag,
  * handleSquareClick, and the prevPosition diff path (CB.13-20) — closing

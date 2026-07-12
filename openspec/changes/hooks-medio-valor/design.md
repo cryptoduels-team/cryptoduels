@@ -25,7 +25,7 @@ Los patrones de .agentignore (21 líneas, 6 líneas de patrones) se convierten a
 | contracts/deployments/**/solcInputs/ | /contracts\/deployments\/[^\/]+\/solcInputs\// |
 | **/private-key* | /private-key/i |
 | **/keystore/ | /keystore/i |
-| .claude/settings.local.json | /\.claude\/settings\.local\.json$/ |
+| .opencode/settings.local.json | /\.claude\/settings\.local\.json$/ |
 | node_modules/, .next/, dist/, contracts/artifacts/, contracts/cache/ | /(node_modules|\.next|dist|contracts\/artifacts|contracts\/cache)\// |
 
 Razón: No hay shell access desde el plugin. path.match/RegExp es la alternativa más cercana a bash glob matching.

@@ -2,7 +2,7 @@
  * gameReducer — invalid duel:force_cancelled payload guard.
  *
  * Sibling of reducer.test.ts (which covers happy paths and is already over
- * the 400-LoC CLAUDE.md limit — pre-existing). Split keeps the new tests
+ * the 400-LoC AGENTS.md limit — pre-existing). Split keeps the new tests
  * out of the existing file and CLOSES ws/state/game-reducer.ts to 100%
  * by covering lines 264-268 (the wsLog + return-state-untouched path on
  * malformed payloads).
