@@ -23,7 +23,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-05-15** — Foundry v1.7.0 stable, nightly 2026-05-12 (`assert_all` por defecto), forge-std v1.10.0, Hardhat 3 GA.
+> **Verificado: 2026-07-13** — Foundry v1.7.0 stable (sin nuevo stable), nightlies activos julio 2026. forge-std v1.10.0, Hardhat 3 GA.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa, Echidna, formal property catalog, `afterInvariant()` hook). Esta skill se enfoca en **fuzz patterns + cheatcodes
 > + foundry tooling**. `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
