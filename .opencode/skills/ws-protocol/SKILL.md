@@ -128,7 +128,7 @@ Key interface and implementation in [references/connection-lifecycle.md](referen
 WS auth flow (code in [references/connection-lifecycle.md](references/connection-lifecycle.md), full SIWE detail in [references/siwe-auth-flow.md](references/siwe-auth-flow.md)):
 
 1. Client opens WS connection (unauthenticated)
-2. Server generates random nonce, stores in `Map<nonce, { createdAt }>`, sends as first message
+2. Server generates random nonce via `nonceManager.generate()` (crypto.randomBytes(32).toString('hex')), stores in Redis with TTL, sends as first message
 3. Client builds SIWE message (domain, address, chainId, nonce, issuedAt), signs with wallet
 4. Client sends `{ type: "auth", message: "<siwe-string>", signature: "0x..." }`
 5. Server verifies with `viem/siwe`: signature, nonce, domain, chainId, expiration
@@ -144,7 +144,7 @@ WS auth flow (code in [references/connection-lifecycle.md](references/connection
 
 Implementation in [references/connection-lifecycle.md](references/connection-lifecycle.md).
 
-**API**: `registerSession(address, ws)`, `removeSession(address)`, `notifyPlayer(address, payload)`, `notifyPlayers(addresses, payload)`, `getSession(address)`, `getOnlineCount()`.
+**API**: `SessionManager.register(address, ws)`, `SessionManager.remove(address)`, `notifyPlayer(address, payload)`, `notifyPlayers(addresses, payload)`, `SessionManager.get(address)`, `getOnlineCount()`.
 
 **Key rules:**
 - **1 session per address** — reconnect closes previous session with code 4002
@@ -350,17 +350,14 @@ function getClientIP(req: IncomingMessage): string {
 
 ```typescript
 // apps/worker/src/ws/upgrade-handler.ts
-const ALLOWED_ORIGINS = new Set([
-  "https://cryptoduels.app",
-  "https://www.cryptoduels.app",
-  // Dev:
-  ...(process.env.NODE_ENV === "development" ? ["http://localhost:3000"] : []),
-]);
+// Origin validation via OriginValidator class (auth/origin-validator.ts)
+// Configured via deps.config.allowedOrigins.isAllowedOrigin(origin)
+// Supports exact matches + suffix patterns (e.g. *.cryptoduels-teams-projects.vercel.app)
 
 server.on("upgrade", (req, socket, head) => {
   const origin = req.headers.origin;
   // Reject missing or non-allowed origins
-  if (!origin || !ALLOWED_ORIGINS.has(origin)) {
+  if (!origin || !this.deps.config.allowedOrigins.isAllowedOrigin(origin)) {
     logger.warn({ origin, ip: req.socket.remoteAddress }, "ws: rejected origin");
     socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
     socket.destroy();
@@ -371,7 +368,7 @@ server.on("upgrade", (req, socket, head) => {
 ```
 
 **Reglas:**
-- **Allow-list explicito**, NEVER reflejar `req.headers.origin` o aceptar `*`
+- **Allow-list via OriginValidator class**, NEVER reflejar `req.headers.origin` o aceptar `*`
 - **Reject si `origin` falta** — clientes browser legitimos siempre lo envian; clientes server-to-server pueden saltarse esta capa con un header API key adicional
 - **Logueo de rechazos** — patron de probing puede indicar ataque dirigido
 - **Sub-protocol como segundo factor**: CryptoDuels usa `Sec-WebSocket-Protocol: cryptoduels-v1` (ver § Sub-Protocol Versioning); el upgrade handler verifica que coincida — atacante CSRF no puede setear este header arbitrariamente desde browser sin la API `WebSocket(url, [protocols])`, lo cual exige codigo cliente cooperativo
