@@ -21,7 +21,7 @@ Leyendo AGENTS.md para match de triggers + archivos...
 [MATCH] tailwind-v4-shadcn    — archivo: apps/web/**
 [MATCH] next-best-practices   — trigger: "Next.js App Router"
 
-Skills detectadas: 8 | Descartadas: 84 (no matchean — usar --verbose-skills para detalle)
+Skills detectadas: 8 | Descartadas: 84 (no matchean)
 
 ━━━ Paso 3/14: Clasificar y leer Core ━━━
 Core (lectura completa ahora):
@@ -201,5 +201,3 @@ Proóximos pasos sugeridos (comandos separados, el director decide):
 Para tareas MODERADO y SUSTANCIAL se recomienda ejecutar enterprise-review
 sobre el commit resultante antes de hacer ship.
 ```
-
-Por defecto se imprimen solo los `[MATCH]`. Para listar TODOS los skills evaluados (`[MATCH]` y `[SKIP]`), invocar con `--verbose-skills`.

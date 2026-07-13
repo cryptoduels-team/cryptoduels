@@ -60,6 +60,7 @@ function createMockConfig(overrides?: Partial<Config>): Config {
 function createMockHttpClient(overrides?: Record<string, unknown>): PublicClient {
   return {
     getBlockNumber: vi.fn().mockResolvedValue(1100n),
+    getBlock: vi.fn().mockResolvedValue({ number: 1100n }),
     getContractEvents: vi.fn().mockResolvedValue([]),
     readContract: vi.fn().mockResolvedValue(0n),
     ...overrides,
