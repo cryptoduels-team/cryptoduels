@@ -56,27 +56,29 @@ metadata:
 
 ## 2. Queue Data Model
 
-Each queue is keyed by `gameType` and `tier` (entry amount in USDC micro-units):
+Each queue is keyed by `tierId` and `gameType`. The prefix is `cryptoduels:mm` (see `redis-queue-keys.ts`):
 
 ```
-matchmaking:{gameType}:{tierUsdc}   → Redis Sorted Set
-  score  = Date.now()               (Unix ms — FIFO ordering)
-  member = playerAddress            (checksummed lowercase)
+cryptoduels:mm:queue:{tierId}:{gameType}   → Redis Sorted Set
+  score  = Date.now()                       (Unix ms — FIFO ordering)
+  member = playerAddress                    (lowercase)
 ```
 
 Examples:
 ```
-matchmaking:coinflip:1000000        # CoinFlip 1 USDC tier
-matchmaking:dice:5000000            # Dice 5 USDC tier
-matchmaking:higherLower:10000000    # HigherLower 10 USDC tier
+cryptoduels:mm:queue:1:0        # Tier 1 USDC, instant game bucket
+cryptoduels:mm:queue:2:0        # Tier 2 USDC, instant game bucket
+cryptoduels:mm:queue:1:1        # Tier 1 USDC, game-specific bucket
 ```
+
+> **Key format note**: `queueGameSuffix(gameType)` maps game types to numeric suffixes (`0` = instant/shared bucket). See `instant-game-picker.ts`.
 
 Supporting keys:
 ```
-player:{address}:queue-info         # Hash: gameType, tier, joinedAt, position
-player:{address}:lock               # String (UUID token): per-player mutex
-player:{address}:duel               # Hash: active duel state (if in duel)
-matchmaking:stats:{gameType}:{tier} # Hash: depth, totalMatched, avgWaitMs
+cryptoduels:mm:player:{address}  # Hash: gameType, tier, joinedAt, position (TTL 600s)
+cryptoduels:mm:grace:{address}   # String: disconnect grace period marker
+cryptoduels:mm:duel:{address}    # Hash: active duel state (if in duel)
+cryptoduels:mm:induel            # Set: all addresses currently in duel
 ```
 
 ## 3. Pairing Algorithm — FIFO Atomic
@@ -99,7 +101,7 @@ async function atomicPair(
   gameType: string,
   tierUsdc: number
 ): Promise<[string, string] | null> {
-  const queueKey = `matchmaking:${gameType}:${tierUsdc}`;
+  const queueKey = `cryptoduels:mm:queue:${tierId}:${gameType}`;
   const result = await redis.eval(PAIR_LUA, 1, queueKey) as string[];
   if (result.length < 4) return null;
   return [result[0], result[2]]; // [addr1, addr2]
@@ -179,8 +181,8 @@ async function joinQueue(
   gameType: GameType,
   tierUsdc: number
 ): Promise<void> {
-  const queueKey = `matchmaking:${gameType}:${tierUsdc}`;
-  const infoKey = `player:${address}:queue-info`;
+  const queueKey = `cryptoduels:mm:queue:${tierId}:${gameType}`;
+  const infoKey = `cryptoduels:mm:player:${address}`;
   const now = Date.now();
 
   // Idempotency: already in this queue → no-op
@@ -194,7 +196,7 @@ async function joinQueue(
   const pipe = redis.pipeline();
   pipe.zadd(queueKey, now, address);
   pipe.hset(infoKey, { gameType, tierUsdc, joinedAt: now });
-  pipe.expire(infoKey, QUEUE_INFO_TTL_S); // 120s safety expiry
+  pipe.expire(infoKey, PLAYER_KEY_TTL_SECONDS); // 600s safety expiry (crash recovery)
   await pipe.exec();
 }
 
@@ -203,7 +205,7 @@ async function leaveQueue(redis: Redis, address: string): Promise<void> {
   const info = await redis.hgetall(infoKey);
   if (!info.gameType) return; // not in queue
 
-  const queueKey = `matchmaking:${info.gameType}:${info.tierUsdc}`;
+  const queueKey = `cryptoduels:mm:queue:${info.tierId}:${info.gameType}`;
   const pipe = redis.pipeline();
   pipe.zrem(queueKey, address);
   pipe.del(infoKey);
@@ -239,12 +241,12 @@ function onPlayerReconnect(address: string, ws: WebSocket): void {
 }
 
 async function restorePlayerContext(redis: Redis, address: string, ws: WebSocket): Promise<void> {
-  const queueInfo = await redis.hgetall(`player:${address}:queue-info`);
+  const queueInfo = await redis.hgetall(`cryptoduels:mm:player:${address}`);
   if (queueInfo.gameType) {
     ws.send(JSON.stringify({ type: 'QUEUE_RESTORED', gameType: queueInfo.gameType, tierUsdc: Number(queueInfo.tierUsdc) }));
     return;
   }
-  const duelInfo = await redis.hgetall(`player:${address}:duel`);
+  const duelInfo = await redis.hgetall(`cryptoduels:mm:duel:${address}`);
   if (duelInfo.duelId) {
     ws.send(JSON.stringify({ type: 'DUEL_ACTIVE', duelId: duelInfo.duelId, opponentAddress: duelInfo.opponent }));
   }
@@ -375,8 +377,8 @@ async function blockingMatchTick(keys: string[]): Promise<void> {
 
 ```typescript
 async function updateQueueStats(redis: Redis, gameType: string, tierUsdc: number): Promise<void> {
-  const queueKey = `matchmaking:${gameType}:${tierUsdc}`;
-  const statsKey = `matchmaking:stats:${gameType}:${tierUsdc}`;
+  const queueKey = `cryptoduels:mm:queue:${tierId}:${gameType}`;
+  const statsKey = `cryptoduels:mm:stats:${tierId}:${gameType}`;
   const depth = await redis.zcard(queueKey);
 
   // Oldest entry wait time
