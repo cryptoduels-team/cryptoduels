@@ -9,8 +9,3 @@ Read the skill at .opencode/skills/enforce-skills/SKILL.md and follow it exactly
 step by step, with the mandatory verbosity it specifies. The skill is the single
 source of truth — do not summarize or skip steps. The review engine is the agnostic
 `code-review` skill (inline-first).
-
-Flags:
-  --auto            Skip Paso 6 confirmation (autonomous mode — brief is printed
-                    but pipeline continues without waiting for user input)
-  --verbose-skills  Print every [SKIP] with reason during skill inventory (Paso 2)

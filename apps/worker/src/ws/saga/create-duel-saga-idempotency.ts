@@ -17,7 +17,29 @@ const MAX_EVENT_KEYS = 10_000;
 export const PROCESSED_EVENTS_KEY = 'saga:processed-events';
 const PROCESSED_EVENTS_TTL_SECONDS = 7 * 24 * 3600; // 604800
 
-/** Deterministic event key for match deduplication. */
+/**
+ * Monotonically increasing counter for unique event keys.
+ * Increments on every call to generateMatchEventKey, ensuring unique keys
+ * even when Date.now() is frozen by vi.useFakeTimers() in tests.
+ */
+let matchSequenceCounter = 0;
+
+/** Reset sequence counter — for testing only. */
+export function resetMatchSequenceCounter(): void {
+  matchSequenceCounter = 0;
+}
+
+/**
+ * Generate a unique event key for match deduplication.
+ *
+ * Includes a monotonic counter so the same player pair playing multiple games
+ * (play-again flow) gets unique keys per match attempt. Without this,
+ * the idempotency check dedupes the second match as "already processed"
+ * because the player addresses + gameType + tierId are identical.
+ *
+ * The key is still deterministic enough for debugging (sorted addresses,
+ * game type, tier) but unique per attempt for dedup safety.
+ */
 export function generateMatchEventKey(
   p1: `0x${string}`,
   p2: `0x${string}`,
@@ -25,7 +47,7 @@ export function generateMatchEventKey(
   tierId: number,
 ): string {
   const [first, second] = [p1.toLowerCase(), p2.toLowerCase()].sort();
-  return `match:${first}:${second}:${gameType}:${tierId}`;
+  return `match:${first}:${second}:${gameType}:${tierId}:${++matchSequenceCounter}`;
 }
 
 export async function isAlreadyProcessed(eventKey: string, redis?: Redis): Promise<boolean> {
@@ -63,9 +85,10 @@ export async function removeProcessed(eventKey: string, redis?: Redis): Promise<
   processedEventKeys.delete(eventKey);
 }
 
-/** Reset processed event keys. For testing only. */
+/** Reset processed event keys AND the match sequence counter. For testing only. */
 export function resetProcessedEventKeys(): void {
   processedEventKeys.clear();
+  resetMatchSequenceCounter();
 }
 
 /** Extract error message from unknown catch value */

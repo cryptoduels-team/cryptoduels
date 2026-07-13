@@ -103,7 +103,7 @@ Dentro de cada paso, cada accion individual se reporta con prefijo:
 |---------|-------------|
 | `[GIT]` | Verificacion o accion sobre rama git |
 | `[MATCH]` | Skill detectada por trigger o archivo |
-| `[SKIP]` | Skill descartada (no matchea) — solo se imprime con `--verbose-skills` |
+| `[SKIP]` | Skill descartada (no matchea) |
 | `[READ]` | Leyendo archivo de skill completo |
 | `[DEEP]` | Deep-read de skill Soporte al tocar esa capa |
 | `[RECALL]` | Recargando skill por patron desconocido |
@@ -118,25 +118,9 @@ Dentro de cada paso, cada accion individual se reporta con prefijo:
 | `[GRILL]` | Operacion del grill gate (Paso 6.5) — pregunta, decision, CONTEXT.md update, ADR |
 | `[OUTPUT]` | Narrativa final en lenguaje simple para el director |
 
-### Verbosidad de SKIPs (opt-in)
-
-Por defecto, el inventario de skills (Paso 2) imprime SOLO los `[MATCH]` y un agregado al final:
-
-```
-[MATCH] frontend-web3 — trigger: "USDC deposit/withdraw"
-[MATCH] usdc-erc20-approval — trigger: "approve USDC, deposit flow"
-... (8 matches en total)
-
-Skills detectadas: 8 | Descartadas: 84 (no matchean)
-```
-
-Para depurar el matcher, invocar con flag `--verbose-skills`. Eso lista CADA skill descartada con su razon. Razon: con 90+ skills, listar todos los SKIPs es ruido por defecto.
-
 ### Ejemplo de output esperado
 
 Ver `references/output-example.md` para el ejemplo completo del pipeline ejecutado en una tarea concreta (deposit flow USDC).
-
-Por defecto se imprimen solo los `[MATCH]`. Para listar TODOS los skills evaluados (`[MATCH]` y `[SKIP]`), invocar con `--verbose-skills`.
 
 ---
 
@@ -254,10 +238,8 @@ Failure to load these for UI work is a pipeline violation. GGA catchea design qu
 
 Imprimir solo `[MATCH]` con razon (formato compacto). Al final:
 ```
-Skills detectadas: N | Descartadas: M (no matchean — usar --verbose-skills para detalle)
+Skills detectadas: N | Descartadas: M (no matchean)
 ```
-
-Con `--verbose-skills`, imprimir tambien CADA `[SKIP]` con razon para depurar el matcher.
 
 ## Paso 3: Clasificar y leer Core
 
@@ -303,21 +285,6 @@ Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 - **SUSTANCIAL**: `"Brief compilado con N skills. Proceder con TDD + SDD pipeline?"`
 
 **No escribir codigo hasta que el usuario confirme.**
-
-### Flag `--auto` (modo autónomo)
-
-Si el director invoca con `--auto` (o si el director tiene preferencia global de autonomía declarada en el contexto de sesion), **saltar la confirmacion del Paso 6** e ir directamente al flujo segun nivel. El brief se imprime pero no se espera respuesta — el pipeline continua automaticamente.
-
-```
-[GIT] --auto activado: saltando confirmacion del Paso 6
-```
-
-Flujo segun nivel:
-- **TRIVIAL**: saltar al Paso 9 (fix directo) → Paso 12 (desglose, opcional si el diff se entiende solo) → Paso 13 (`mem_save` si hay aprendizaje). Sin TDD ni SDD ni REFACTOR.
-- **MODERADO**: Paso 7 (TDD RED) → Paso 8 (SDD) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`).
-- **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`).
-
-> **Grill gate en --auto**: el Paso 6.5 (interrogatorio interactivo) se salta en `--auto`. La capa transversal de domain-modeling (Paso 2C) sigue activa durante toda la implementacion — consultar CONTEXT.md, actualizar terminos inline, ofrecer ADRs.
 
 ## Paso 6.5: Grill Gate — Interrogatorio de alineacion + Domain Model
 
@@ -814,7 +781,7 @@ El pipeline asume happy path. Cuando un paso falla, esta tabla define la accion:
 | **Paso 6**: usuario dice "no" | Replantear: volver al Paso 1 (re-parsear tarea) o abortar si el usuario quiere parar. |
 | **Paso 7.3**: tests RED no compilan y no se pueden arreglar facil | Imprimir el error. Si es de tipado/API, consultar Context7 para la API correcta. Si despues de 2 intentos no compilan, escalar al director con el error concreto. |
 | **Paso 8**: sub-agente `task()` falla | Reintentar una vez. Si falla de nuevo, imprimir `[SDD] Sub-agente fallo — continuando sin SDD`. Continuar al Paso 9 con lo que se tenga (TDD RED ya define el comportamiento). |
-| **Paso 8**: SDD artifact existe pero stale | Avisar al usuario: `[SDD] Artifact stale — ¿regenerar o usar existente?`. Si `--auto`, usar existente y continuar. |
+| **Paso 8**: SDD artifact existe pero stale | Avisar al usuario: `[SDD] Artifact stale — ¿regenerar o usar existente?`. |
 | **Paso 9**: LSP no disponible | Ya documentado en Paso 9: `SKIPPED — no LSP server for {lang}`. No es bloqueante. |
 | **Paso 9**: reclasificar complejidad (LSP find_references muestra mas call sites) | Si sube de MODERADO a SUSTANCIAL: volver al Paso 7 y anadir tests para los call sites adicionales. Si sube de TRIVIAL a MODERADO: insertar TDD RED antes de continuar GREEN. |
 
@@ -829,7 +796,7 @@ Principio: **fail-forward cuando sea seguro** (Engram, LSP, sub-agente SDD), **f
 3. **Skills SIEMPRE, TDD para MODERADO+, SDD para MODERADO+** — skills (Pasos 1-5) siempre. TDD (Paso 7) para MODERADO y SUSTANCIAL. SDD (Paso 8) para MODERADO y SUSTANCIAL.
 4. **TDD antes de SDD** — los tests describen el comportamiento deseado ANTES de disenar la solucion. SDD planifica COMO resolver lo que los tests ya validaron.
 5. **RED obligatorio** — al menos 1 test DEBE fallar en la fase RED. Si todos pasan, los tests no cubren el bug.
-6. **Verbosidad obligatoria, SKIPs opt-in** — cada paso imprime output visible. SKIPs solo con `--verbose-skills` para no saturar la consola con 80+ lineas por defecto.
+6. **Verbosidad obligatoria** — cada paso imprime output visible.
 7. **Brief es contrato** — violar una regla del brief es un bug.
 8. **Deep-read es obligatorio** — al tocar una capa con skills Soporte, leer ANTES de editar.
 9. **No codigo de produccion sin tests** — para MODERADO+, NO escribir codigo de produccion hasta que existan tests que fallen (Paso 7 completado).
@@ -842,7 +809,7 @@ Principio: **fail-forward cuando sea seguro** (Engram, LSP, sub-agente SDD), **f
 16. **Narrativa final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija de 5 secciones: Contexto / Como se abordo / Que soluciona / Como se verifico / Fuentes consultadas. La narrativa cuenta la historia completa con ejemplos concretos aplicados a CryptoDuels (antes vs. ahora). Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
 17. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
 18. **El pipeline termina en el Paso 13** — `enforce-skills` no ejecuta enterprise-review ni ship automáticamente. Tras `mem_save` (Paso 13), el agente reporta al director que `enterprise-review` y `ship` están disponibles como comandos separados. El director decide si los invoca. Para omitir `mem_save` y quedarse solo con el desglose, interrumpir manualmente tras el Paso 12.
-19. **Grill gate antes de TDD** — SUSTANCIAL siempre, MODERADO si Brief marca `grill: needed`, TRIVIAL nunca. Una pregunta a la vez, recommended answer por pregunta, facts del codebase / decisiones del usuario. No implementar hasta shared understanding. Output alimenta Paso 8 (SDD). En `--auto`, el gate interactivo se salta; la capa transversal de domain-modeling sigue activa.
+19. **Grill gate antes de TDD** — SUSTANCIAL siempre, MODERADO si Brief marca `grill: needed`, TRIVIAL nunca. Una pregunta a la vez, recommended answer por pregunta, facts del codebase / decisiones del usuario. No implementar hasta shared understanding. Output alimenta Paso 8 (SDD). La capa transversal de domain-modeling sigue activa.
 20. **Domain-modeling transversal** — cargar `grill-with-docs` en Paso 2C como transversal. Si existe CONTEXT.md, consultarlo para vocabulario. Al resolver un termino de dominio durante la implementacion, actualizarlo inline (no batchear). ADRs solo cuando hard-to-reverse + surprising + real trade-off (los 3). Aplica en TODO nivel, incluso TRIVIAL si tocas terminos de dominio.
 
 ---
