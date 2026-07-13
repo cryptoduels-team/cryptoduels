@@ -6,8 +6,11 @@ Complete, production-ready implementations for CryptoDuels.
 
 ## 1. `csp-config.ts` — CSP Policy Builder
 
+> **Actual implementation:** `apps/web/src/lib/csp-config.ts` — parameterized `buildCsp(isProd, isIntegration, wsUrl)` returning `{ nonce, cspHeader, trustedTypesReportOnly }`.
+> The doc below shows an older inline-approach variant. The actual code delegates `connect-src` building to `src/lib/csp.ts` (`buildConnectSrcExtra`).
+
 ```ts
-// apps/web/src/security/csp-config.ts
+// apps/web/src/lib/csp-config.ts
 
 const WORKER_WS_ORIGIN = process.env.NEXT_PUBLIC_WS_URL
   ? new URL(process.env.NEXT_PUBLIC_WS_URL).origin

@@ -1,0 +1,21 @@
+[profile.default]
+src      = "contracts"
+test     = "test"
+out      = "out-foundry"
+libs     = ["node_modules", "lib"]
+remappings = [
+    "@openzeppelin/contracts/=node_modules/@openzeppelin/",
+    "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
+]
+evm_version = "cancun"
+verbosity = 3
+
+[invariant]
+runs      = 500
+depth     = 100
+fail_on_revert = false
+shrink_run_limit = 5000
+show_metrics = true
+
+[fuzz]
+runs = 10000
