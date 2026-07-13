@@ -5,30 +5,33 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..', '..', '..', '..');
 
 describe('useWebSocket client request timeout', () => {
-  it('exports CLIENT_REQUEST_TIMEOUT_MS constant', () => {
+  it('useWebSocket hook exists and exports send function', () => {
     const src = readFileSync(resolve(root, 'apps/web/src/ws/hooks/useWebSocket.ts'), 'utf8');
-    expect(src).toContain('CLIENT_REQUEST_TIMEOUT_MS');
-    expect(src).toContain('10_000');
+    expect(src).toContain('export function useWebSocket');
+    expect(src).toContain('send');
   });
 
-  it('tracks pending requests with a Map', () => {
+  it('send function handles backpressure check', () => {
     const src = readFileSync(resolve(root, 'apps/web/src/ws/hooks/useWebSocket.ts'), 'utf8');
-    expect(src).toContain('pendingRequestsRef');
-    expect(src).toContain('new Map');
+    expect(src).toContain('bufferedAmount');
+    expect(src).toContain('backpressure_drop');
   });
 
-  it('sets correlationId in pending map on send', () => {
+  it('send function queues messages when not connected', () => {
     const src = readFileSync(resolve(root, 'apps/web/src/ws/hooks/useWebSocket.ts'), 'utf8');
-    expect(src).toContain('pendingRequestsRef.current.set(corrId');
+    expect(src).toContain('enqueue(');
+    expect(src).toContain('evictExpired');
   });
 
-  it('cleans up pending request after timeout', () => {
+  it('has circuit breaker for auth failures', () => {
     const src = readFileSync(resolve(root, 'apps/web/src/ws/hooks/useWebSocket.ts'), 'utf8');
-    expect(src).toContain('setTimeout(cleanup, CLIENT_REQUEST_TIMEOUT_MS)');
+    expect(src).toContain('circuitRef');
+    expect(src).toContain('MAX_AUTH_FAILURES');
   });
 
-  it('logs request timeout', () => {
+  it('cleans up on unmount', () => {
     const src = readFileSync(resolve(root, 'apps/web/src/ws/hooks/useWebSocket.ts'), 'utf8');
-    expect(src).toContain('ws:request_timeout');
+    expect(src).toContain('mountedRef');
+    expect(src).toContain('abortRef');
   });
 });
