@@ -27,14 +27,8 @@ type GameTypeMarker = 'pong' | 'chess';
 
 export class SessionManager {
   private readonly sessions = new Map<`0x${string}`, AuthenticatedWebSocket>();
-  /**
-   * Per-address gameType marker — set by EventProcessor when a Pong/Chess
-   * duel starts, cleared on SkillDuelResolved/Draw. Absent entry → default
-   * threshold applies (lobby, queue, idle, instant games).
-   */
   private readonly gameTypes = new Map<`0x${string}`, GameTypeMarker>();
 
-  /** Register a new session. Closes previous session for the same address with 4002. */
   register(address: `0x${string}`, ws: AuthenticatedWebSocket): void {
     const existing = this.sessions.get(address);
     if (existing && existing.readyState === WebSocket.OPEN) {
@@ -42,39 +36,25 @@ export class SessionManager {
       existing.close(CLOSE_CODES.SESSION_REPLACED, 'New session opened');
     }
     this.sessions.set(address, ws);
-    // Fresh session — wipe any stale gameType so the new socket starts on the
-    // default threshold until the next DuelCreated event re-marks it.
     this.gameTypes.delete(address);
     logger.info('session:registered', { address, online: this.sessions.size });
   }
 
-  /** Remove a session by address */
   remove(address: `0x${string}`): void {
     this.sessions.delete(address);
-    // Defense in depth — clear marker even if the SkillDuelResolved event
-    // beat us here. Stale 8KB threshold on a lobby session would cause silent
-    // skips on legitimate notifications.
     this.gameTypes.delete(address);
     logger.debug('session:removed', { address, online: this.sessions.size });
   }
 
-  /** Get a session by address */
   get(address: `0x${string}`): AuthenticatedWebSocket | undefined {
     return this.sessions.get(address);
   }
 
-  /**
-   * Mark a session as currently inside a typed duel (Pong/Chess).
-   * @security Pong's 8KB threshold surfaces backpressure inside the 5s
-   * disconnect grace window; 64KB would hide it for ~7.6s and the player
-   * would be auto-forfeited without log trail.
-   */
   markGameType(address: `0x${string}`, type: GameTypeMarker): void {
     this.gameTypes.set(address, type);
     logger.debug('session:game_type_marked', { address, type });
   }
 
-  /** Clear the per-gameType marker after the duel resolves. */
   clearGameType(address: `0x${string}`): void {
     if (this.gameTypes.delete(address)) {
       logger.debug('session:game_type_cleared', { address });
@@ -142,17 +122,29 @@ export class SessionManager {
 
   /**
    * Close all sessions with a given code.
-   * @param drainingSeconds Grace period before force-close (default 30). Currently logged only — full draining behavior is a future enhancement.
+   * @param drainingSeconds Grace period before force-close (default 30).
    */
   closeAll(code: number, reason: string, drainingSeconds: number = 30): void {
-    for (const ws of this.sessions.values()) {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.close(code, reason);
+    const snapshot = Array.from(this.sessions.values());
+    const deadline = Date.now() + drainingSeconds * 1000;
+
+    const tick = () => {
+      const remaining = deadline - Date.now();
+      if (remaining > 0) {
+        setTimeout(tick, 100);
+        return;
       }
-    }
-    this.sessions.clear();
-    this.gameTypes.clear();
-    logger.info('session:closed_all', { code, reason, drainingSeconds });
+      for (const ws of snapshot) {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.close(code, reason);
+        }
+      }
+      this.sessions.clear();
+      this.gameTypes.clear();
+      logger.info('session:closed_all', { code, reason, drainingSeconds });
+    };
+
+    setTimeout(tick, 100);
   }
 
   /**

@@ -155,6 +155,7 @@ export class WsServer {
       ws.connectedAt = Date.now();
       ws.isAlive = true;
       ws.rateLimitViolations = 0;
+      ws.lastAuthValidation = 0; // re-auth required on first critical action
 
       // ALWAYS register error handler first — without it, errors crash the process
       ws.on('error', (err) => {

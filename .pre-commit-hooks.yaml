@@ -1,0 +1,22 @@
+# Pre-commit hooks for CryptoDuels — framework-agnostic registry
+#
+# This file is compatible with the pre-commit framework (https://pre-commit.com).
+# Install with: pre-commit install
+#
+# To run manually: pre-commit run --all-files
+#
+# Each hook also works standalone — the entry command is documented
+# so it can be wired into other tooling (GitHub Actions, Husky, etc.)
+# without depending on pre-commit itself.
+
+repos:
+  - repo: local
+    hooks:
+      - id: aderyn-contracts
+        name: Aderyn Solidity static analysis
+        description: Run Aderyn --highs-only on contracts/ changes. Fails on any HIGH finding.
+        entry: cd contracts && npx hardhat compile && aderyn --highs-only -x test,mocks,node_modules
+        language: system
+        files: ^contracts/.*\.sol$
+        pass_filenames: false
+        stages: [commit]

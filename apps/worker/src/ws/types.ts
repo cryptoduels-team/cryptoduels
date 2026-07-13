@@ -27,4 +27,6 @@ export interface AuthenticatedWebSocket extends WebSocket {
    * skips its own decrement when this field is undefined.
    */
   releaseIpCapSlot?: () => void;
+  /** Timestamp of last SIWE re-validation — 0 = not yet validated (forces re-auth on first critical action) */
+  lastAuthValidation: number;
 }

@@ -42,6 +42,8 @@ import { CompensationMonitor } from './monitoring/compensation-monitor.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
+import { clearTxLimit } from './operator/tx-limiter.js';
+import { FencingToken } from './concurrency/fencing-token.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
@@ -52,10 +54,8 @@ import { StatsBroadcaster } from './ws/stats-broadcaster.js';
 async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
 
-  // --- Step 1: Create RPC clients ---
   const clients = createClients(config);
 
-  // --- Step 2: Verify RPC connectivity ---
   let blockNumber: bigint;
   try {
     blockNumber = await clients.publicClient.getBlockNumber();
@@ -67,7 +67,6 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // --- Step 3: Sync operator nonce ---
   const nonceQueue = new NonceQueue(clients.publicClient, clients.operatorAccount.address);
   try {
     await nonceQueue.sync();
@@ -78,10 +77,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // --- Step 3b: Create the matchmaking pause controller ---
   const pauseController = new MatchmakingPauseController();
 
-  // --- Step 3c: Connect Redis (optional) ---
   const redisEnabled = config.redisUrl.length > 0;
   const redis = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
   if (redis) {
@@ -91,15 +88,12 @@ async function main(): Promise<void> {
     logger.info('redis:disabled', { reason: 'REDIS_URL not set' });
   }
 
-  // --- Create infrastructure ---
-  const bus = new TypedEventBus();
+  const fencingToken = redis ? new FencingToken(redis) : undefined;
 
-  // Subscribe compensation monitor before any saga can run — catches escalations
-  // emitted during startup (e.g., state reconciliation or early bot matches).
+  const bus = new TypedEventBus();
   const compensationMonitor = new CompensationMonitor(bus);
   compensationMonitor.start();
 
-  // Select implementations based on Redis availability
   const checkpointStore: ICheckpointStore = redis
     ? new RedisCheckpointStore(redis)
     : new InMemoryCheckpointStore();
@@ -117,7 +111,6 @@ async function main(): Promise<void> {
     mutex: redis ? 'redis' : 'none',
   });
 
-  // --- Create domain instances ---
   const nonceManager = new NonceManager(redis!);
 
   const siweVerifier = new SiweVerifier(nonceManager, config);
@@ -130,7 +123,6 @@ async function main(): Promise<void> {
     config,
   );
 
-  // --- Step 3d: Create chess game infrastructure ---
   const chessManager = new ChessGameManager(
     {
       chessTimeLimitMs: config.chessTimeLimitMs,
@@ -189,16 +181,12 @@ async function main(): Promise<void> {
 
   const orphanHandler = new OrphanHandler(chessManager, config.chessDisconnectGraceMs);
 
-  // --- Step 3e: Create chess resolver (on-chain bridge) ---
-  // NOTE: chessResolver.start(bus) is deferred to AFTER eventListener.start()
-  // to prevent event replay from triggering resolve() on already-settled duels,
-  // which would desync the NonceQueue nonce counter.
+  // Start resolvers AFTER event replay to prevent nonce desync on already-settled duels.
+
   const chessResolver = new ChessResolver(duelCreator, duelState);
 
-  // --- Step 3f: Pong infrastructure (composition root for the money path) ---
   const pong = createPongBootstrap({ bus, duelCreator, duelState });
 
-  // --- Step 4: Start HTTP server (health checks) ---
   const healthServer = new HealthServer({
     publicClient: clients.publicClient,
     getOnlineCount: () => sessions.onlineCount,
@@ -210,10 +198,8 @@ async function main(): Promise<void> {
   });
   await healthServer.listen(config.port);
 
-  // --- Step 5: Create delivery manager + stats broadcaster ---
   const deliveryManager = new DeliveryManager(sessions);
 
-  // --- Step 5b: Start WebSocket server ---
   const wsServer = new WsServer(healthServer.httpServer, {
     config,
     sessions,
@@ -230,11 +216,9 @@ async function main(): Promise<void> {
     chessBot,
     pongManager: pong.manager,
     pauseController,
+    fencingToken,
   });
 
-  // Start pong tick loop now that the manager is reachable from the WS deps.
-  // The loop runs even when no games exist (size=0 short-circuits each step),
-  // so a single start point at boot keeps the lifecycle symmetric with chess.
   pong.loop.start();
 
   const heartbeat = new Heartbeat(sessions);
@@ -242,7 +226,6 @@ async function main(): Promise<void> {
   const statsBroadcaster = new StatsBroadcaster(matchmaking, sessions, bus);
   statsBroadcaster.start();
 
-  // --- Step 6: Start event listener ---
   const eventProcessor = new EventProcessor(
     duelState,
     sessions,
@@ -271,20 +254,16 @@ async function main(): Promise<void> {
   // the NonceQueue nonce without successful broadcasts → nonce desync.
   chessResolver.start(bus);
 
-  // --- Step 6a': Start pong resolver — same defer-until-after-replay rule. ---
   // @security The pong resolver subscribes to PongGameEnded on the bus and
   // settles the duel on-chain via DuelCreator. Starting BEFORE replay would
   // cause the same nonce desync as chess.
   pong.resolver.start(bus);
 
-  // --- Step 6b: Reconcile in-memory duel state with on-chain ---
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
-  // --- Step 6c: Start Duel Reaper (replaces VRF timeout monitor) ---
   const duelReaper = new DuelReaper(duelState, duelCreator, matchmaking, sessions, clients.publicClient, config);
   duelReaper.start();
 
-  // --- Step 6d: Start Operator Balance Monitor ---
   const balanceMonitor = new OperatorBalanceMonitor(
     clients.publicClient,
     clients.operatorAccount.address,
@@ -298,7 +277,6 @@ async function main(): Promise<void> {
   );
   balanceMonitor.start();
 
-  // --- Step 7: Set health state → ready ---
   healthServer.setState('ready');
 
   if (config.botEnabled && config.botAddress) {
@@ -316,11 +294,9 @@ async function main(): Promise<void> {
     botEnabled: config.botEnabled,
   });
 
-  // --- Periodic cleanup (every 10 minutes) ---
   const cleanupTimer = setInterval(() => duelState.cleanup(), 10 * 60 * 1000);
   cleanupTimer.unref();
 
-  // --- Graceful shutdown ---
   let isShuttingDown = false;
 
   async function shutdown(signal: string): Promise<void> {
@@ -373,13 +349,11 @@ async function main(): Promise<void> {
     clearInterval(cleanupTimer);
 
     // 6. Drain nonce queue (wait for pending operator txs)
+    clearTxLimit();
     await nonceQueue.drain(20_000);
 
     // 7. Stop event listener
     eventListener.stop();
-
-    // 8. Stop nonce manager
-    nonceManager.stop();
 
     // 9. Stop stats broadcaster + delivery manager
     statsBroadcaster.stop();
@@ -412,7 +386,6 @@ async function main(): Promise<void> {
 main().catch((err) => {
   logger.error('worker:fatal', {
     error: err instanceof Error ? err.message : String(err),
-    stack: err instanceof Error ? err.stack : undefined,
   });
   process.exit(1);
 });

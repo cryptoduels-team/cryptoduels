@@ -45,6 +45,20 @@ import type { AuthenticatedWebSocket } from './types.js';
 /** Timeout in milliseconds for client requests with a correlationId. */
 export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
 
+/** Message types that require SIWE re-validation (fund-critical actions). */
+const FUND_CRITICAL_TYPES = new Set<string>([
+  'queue:join',
+  'duel:choose',
+  'chess:resign',
+  'pong:resign',
+]);
+
+/**
+ * Session lifetime before re-validation is required (30 minutes).
+ * On-demand check before fund-critical actions — not a periodic timer.
+ */
+const AUTH_SESSION_LIFETIME_MS = 30 * 60 * 1000;
+
 export interface HandlerDeps {
   readonly redis: Redis;
   readonly sessions: SessionManager;
@@ -114,6 +128,7 @@ export async function handleAuthMessage(
   // Auth successful — validate EIP-55 checksum before normalizing
   ws.authenticated = true;
   ws.address = normalizeAddress(authResult.address);
+  ws.lastAuthValidation = Date.now();
   if (ws.authTimeout) {
     clearTimeout(ws.authTimeout);
     ws.authTimeout = undefined;
@@ -213,6 +228,26 @@ async function _handleMessageBody(
         correlationId: msg.correlationId,
         type: msg.type,
       });
+      return;
+    }
+  }
+
+  // @security SIWE re-validation: on-demand check before fund-critical actions.
+  // If the session is older than AUTH_SESSION_LIFETIME_MS, close with 4010.
+  if (FUND_CRITICAL_TYPES.has(msg.type)) {
+    const now = Date.now();
+    if (
+      ws.lastAuthValidation === 0 ||
+      now - ws.lastAuthValidation > AUTH_SESSION_LIFETIME_MS
+    ) {
+      logger.warn('ws:revalidation_required', {
+        address: ws.address,
+        connectedAt: ws.connectedAt,
+        lastAuthValidation: ws.lastAuthValidation,
+        messageType: msg.type,
+      });
+      sendError(ws, 'AUTH_EXPIRED');
+      ws.close(CLOSE_CODES.AUTH_EXPIRED, 'Session expired - re-auth required');
       return;
     }
   }

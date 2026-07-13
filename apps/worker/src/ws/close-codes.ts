@@ -21,6 +21,8 @@ export const CLOSE_CODES = {
   POLICY_VIOLATION: 4008,
   /** Graceful shutdown in progress */
   SERVER_SHUTDOWN: 4009,
+  /** Session expired — re-auth required (SIWE token older than 30 min) */
+  AUTH_EXPIRED: 4010,
 } as const;
 
 export type CloseCode = (typeof CLOSE_CODES)[keyof typeof CLOSE_CODES];
