@@ -171,13 +171,16 @@ contract CryptoDuelsVault is
     }
 
     // ─── Player Functions ───────────────────────────────────────────────
-    /// @notice Deposit USDC. Credits actual received (fee-on-transfer safe). @security pull-pattern, balance-before/after defense.
+    /// @notice Deposit USDC. Credits actual received (fee-on-transfer safe). Revoke approval post-deposit for safety. @security pull-pattern, balance-before/after defense, auto-revoke approval.
     function deposit(uint256 amount) external nonReentrant whenNotPaused {
         if (amount == 0) revert ZeroAmount();
         uint256 balanceBefore = usdc.balanceOf(address(this));
         usdc.safeTransferFrom(msg.sender, address(this), amount);
         uint256 actualReceived = usdc.balanceOf(address(this)) - balanceBefore;
         balances[msg.sender] += actualReceived;
+        // Revoke approval — forces explicit per-deposit approval (ERC-2).
+        // @security exact approval per-deposit prevents drainer attacks.
+        usdc.approve(msg.sender, 0);
         emit Deposited(msg.sender, actualReceived);
     }
     /// @notice Withdraw USDC. NEVER paused — users must always access funds. @security CEI pattern, msg.sender-only target.

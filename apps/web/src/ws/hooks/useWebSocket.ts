@@ -17,6 +17,8 @@ import { type UseWebSocketOptions, type WsConnectionState, WS_KEEPALIVE_INTERVAL
 // Re-export for backward compatibility — other modules import these from useWebSocket
 export { type UseWebSocketOptions, type WsConnectionState, WS_KEEPALIVE_INTERVAL_MS };
 
+export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
+
 const isBrowser = typeof window !== 'undefined';
 
 /**
@@ -46,6 +48,7 @@ export function useWebSocket({
   const abortRef = useRef<AbortController | null>(null);
   const circuitRef = useRef<'closed' | 'open' | 'half-open'>('closed');
   const circuitOpenAtRef = useRef(0);
+  const pendingRequestsRef = useRef<Map<string, { ts: number; resolved: boolean }>>(new Map());
 
   const MAX_AUTH_FAILURES = 3;
   const CIRCUIT_OPEN_MS = 30_000;
@@ -58,6 +61,18 @@ export function useWebSocket({
         return;
       }
       ws.send(JSON.stringify(msg));
+      const corrId = (msg as Record<string, unknown>).correlationId as string | undefined;
+      if (corrId) {
+        pendingRequestsRef.current.set(corrId, { ts: Date.now(), resolved: false });
+        const cleanup = () => {
+          const entry = pendingRequestsRef.current.get(corrId);
+          if (entry && !entry.resolved) {
+            wsLog('ws:request_timeout', { correlationId: corrId, age: Date.now() - entry.ts });
+            pendingRequestsRef.current.delete(corrId);
+          }
+        };
+        setTimeout(cleanup, CLIENT_REQUEST_TIMEOUT_MS);
+      }
       return;
     }
     const now = Date.now();
