@@ -4,14 +4,14 @@ import { encodeCursor, decodeCursor, paginate, type PageResult } from './cursor-
 describe('encodeCursor / decodeCursor', () => {
   it('round-trips a cursor with offset and extra data', () => {
     const cursor = encodeCursor({ offset: 20, extra: { gameType: 'coin_flip' } });
-    const decoded = decodeCursor(cursor);
+    const decoded = decodeCursor(cursor)!;
     expect(decoded.offset).toBe(20);
     expect(decoded.extra).toEqual({ gameType: 'coin_flip' });
   });
 
   it('round-trips with no extra data', () => {
     const cursor = encodeCursor({ offset: 0 });
-    const decoded = decodeCursor(cursor);
+    const decoded = decodeCursor(cursor)!;
     expect(decoded.offset).toBe(0);
     expect(decoded.extra).toBeUndefined();
   });

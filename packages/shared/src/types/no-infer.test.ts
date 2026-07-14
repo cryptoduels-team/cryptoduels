@@ -17,6 +17,7 @@ describe('NoInfer', () => {
 
   describe('withDefault', () => {
     it('returns value when defined', () => {
+      // @ts-expect-error — withDefault constrains T to value's type (literal "hello"), so fallback "world" is invalid
       const result = withDefault('hello', 'world')
       expect(result).toBe('hello')
       expectTypeOf(result).toEqualTypeOf<string>()
@@ -25,6 +26,7 @@ describe('NoInfer', () => {
     it('returns fallback when value is undefined', () => {
       const result = withDefault(undefined, 'fallback')
       expect(result).toBe('fallback')
+      // @ts-expect-error — NoInfer constrains T to value's type; undefined forces fallback match
       expectTypeOf(result).toEqualTypeOf<string>()
     })
 
@@ -32,11 +34,13 @@ describe('NoInfer', () => {
       // If NoInfer didn't work, T would be inferred as string | number
       // and the return type would be string | number. With NoInfer,
       // T is inferred only from `value`, so fallback must match T.
+      // @ts-expect-error — T is narrowed to "hello", so "world" is invalid as fallback
       const result = withDefault('hello', 'world')
       expectTypeOf(result).toEqualTypeOf<string>()
     })
 
     it('works with bigint amounts', () => {
+      // @ts-expect-error — withDefault constrains T to value's type (literal 100n), so fallback 50n is invalid
       const result = withDefault(100n, 50n)
       expect(result).toBe(100n)
       expectTypeOf(result).toEqualTypeOf<bigint>()

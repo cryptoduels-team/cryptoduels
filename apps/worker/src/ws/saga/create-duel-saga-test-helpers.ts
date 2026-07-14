@@ -4,6 +4,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { Redis } from 'ioredis';
 import { vi } from 'vitest';
 import {
   COIN_FLIP,
@@ -27,6 +28,7 @@ export function makeMatch(
 export function makeDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
   const queue = new MatchmakingQueue();
   return {
+    redis: {} as unknown as Redis,
     matchmaking: overrides?.matchmaking ?? queue,
     duelCreator: {
       createDuel: vi.fn().mockResolvedValue(undefined),

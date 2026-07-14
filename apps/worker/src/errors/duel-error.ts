@@ -17,7 +17,7 @@ export type DuelErrorCode =
   | 'INTERNAL_ERROR';
 
 export class DuelError extends Error {
-  override readonly name = 'DuelError';
+  override readonly name: string = 'DuelError';
   constructor(
     message: string,
     public readonly code: DuelErrorCode,
@@ -35,7 +35,7 @@ export class PlayerNotFoundError extends DuelError {
 }
 
 export class InsufficientBalanceError extends DuelError {
-  override readonly name = 'InsufficientBalanceError';
+  override readonly name: string = 'InsufficientBalanceError';
   constructor(address: string, required: bigint, available: bigint) {
     super(
       `Insufficient balance: ${address} has ${available} but needs ${required}`,
@@ -45,21 +45,21 @@ export class InsufficientBalanceError extends DuelError {
 }
 
 export class AlreadyInDuelError extends DuelError {
-  override readonly name = 'AlreadyInDuelError';
+  override readonly name: string = 'AlreadyInDuelError';
   constructor(address: string) {
     super(`Player already in duel: ${address}`, 'ALREADY_IN_DUEL');
   }
 }
 
 export class InvalidTierError extends DuelError {
-  override readonly name = 'InvalidTierError';
+  override readonly name: string = 'InvalidTierError';
   constructor(tierId: number) {
     super(`Invalid tier: ${tierId}`, 'INVALID_TIER');
   }
 }
 
 export class DuelNotActiveError extends DuelError {
-  override readonly name = 'DuelNotActiveError';
+  override readonly name: string = 'DuelNotActiveError';
   constructor(duelId: bigint) {
     super(`Duel not active: ${duelId}`, 'DUEL_NOT_ACTIVE');
   }
