@@ -31,6 +31,6 @@
     "hardhat-deploy": "^2.0.8",
     "rocketh": "^0.19.8",
     "typescript": "~6.0.3",
-    "viem": "2.55.0"
+    "viem": "2.55.1"
   }
 }
