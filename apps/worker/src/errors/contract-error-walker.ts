@@ -48,16 +48,11 @@ export function extractContractRevert(error: unknown): ContractRevertInfo | null
   }
 
   // Fallback: check for ContractFunctionExecutionError (simulation failures)
-  const execution = error.walk(
-    (e): e is BaseError => e instanceof BaseError,
-  );
-  if (!execution) return null;
-
-  if (execution instanceof ContractFunctionExecutionError) {
+  if (base instanceof ContractFunctionExecutionError) {
     return {
       revertName: null,
       revertArgs: null,
-      message: execution.message,
+      message: base.message,
     };
   }
 
