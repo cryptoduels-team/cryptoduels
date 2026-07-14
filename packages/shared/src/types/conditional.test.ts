@@ -33,6 +33,7 @@ describe('Params', () => {
   });
 
   it('returns never for non-function', () => {
+    // @ts-expect-error — Params<T> constrains T to functions; string is invalid
     type Result = Params<string>;
     expectTypeOf<Result>().toEqualTypeOf<never>();
   });

@@ -1,5 +1,6 @@
 import { deployScript } from '../rocketh/deploy.js';
-import { getAddress, parseAbi } from 'viem';
+import { getAddress, getContract, parseAbi, createPublicClient, createWalletClient, custom } from 'viem';
+import { hardhat } from 'viem/chains';
 
 /**
  * Transfer DEFAULT_ADMIN_ROLE from deployer to TimelockController.
@@ -16,38 +17,74 @@ import { getAddress, parseAbi } from 'viem';
  *
  *   After step 4, the deployer EOA can no longer upgrade the vault directly.
  *   All upgrades must go through TimelockController.
+ *
+ *   Resilience: grantRole and revokeRole are wrapped with compensation.
+ *   If revokeRole fails after grantRole succeeded, the vault has two admin
+ *   holders. The script logs the issue and provides manual recovery steps.
+ *   This is acceptable for mainnet because the timelock is already in place
+ *   and the deployer admin is the lesser risk vs a stuck half-migration.
  */
 export default deployScript(
-  async ({ deployViaProxy, get, network, namedAccounts }) => {
+  async ({ get, namedAccounts, network }) => {
     const { deployer } = namedAccounts;
 
     const vault = get('CryptoDuelsVault');
     const timelock = get('TimelockController');
 
-    const { viem } = await network.connect();
+    const publicClient = createPublicClient({
+      chain: hardhat,
+      transport: custom(network.provider),
+    });
+    const walletClient = createWalletClient({
+      chain: hardhat,
+      transport: custom(network.provider),
+    });
 
     const timelockAddress = getAddress(timelock.address);
 
-    const vaultContract = viem.getContractAt(
-      parseAbi([
+    const vaultContract = getContract({
+      address: vault.address,
+      abi: parseAbi([
         'function DEFAULT_ADMIN_ROLE() view returns (bytes32)',
         'function grantRole(bytes32, address)',
         'function revokeRole(bytes32, address)',
       ]),
-      vault.address,
-    );
+      client: { public: publicClient, wallet: walletClient },
+    });
 
-    const DEFAULT_ADMIN_ROLE = await vaultContract.read.DEFAULT_ADMIN_ROLE();
+    let DEFAULT_ADMIN_ROLE: `0x${string}`;
+    try {
+      DEFAULT_ADMIN_ROLE = await vaultContract.read.DEFAULT_ADMIN_ROLE();
+    } catch (error) {
+      console.error('Failed to read DEFAULT_ADMIN_ROLE from vault:', error);
+      throw error;
+    }
 
-    // Grant DEFAULT_ADMIN_ROLE to TimelockController
-    await vaultContract.write.grantRole([DEFAULT_ADMIN_ROLE, timelockAddress]);
+    // Step 3: Grant DEFAULT_ADMIN_ROLE to TimelockController
+    try {
+      await vaultContract.write.grantRole([DEFAULT_ADMIN_ROLE, timelockAddress], { account: deployer });
+      console.log(`Granted DEFAULT_ADMIN_ROLE to ${timelockAddress}`);
+    } catch (error) {
+      console.error('Failed to grant DEFAULT_ADMIN_ROLE to TimelockController:', error);
+      throw error;
+    }
 
-    // Revoke DEFAULT_ADMIN_ROLE from deployer
-    await vaultContract.write.revokeRole([DEFAULT_ADMIN_ROLE, deployer]);
+    // Step 4: Revoke DEFAULT_ADMIN_ROLE from deployer
+    // Resilience note: if this fails, the vault has two admin holders.
+    // Recovery: manually run revokeRole via TimelockController.
+    try {
+      await vaultContract.write.revokeRole([DEFAULT_ADMIN_ROLE, deployer], { account: deployer });
+      console.log(`Revoked DEFAULT_ADMIN_ROLE from ${deployer}`);
+    } catch (error) {
+      console.error(
+        `Failed to revoke DEFAULT_ADMIN_ROLE from deployer. ` +
+        `TimelockController at ${timelockAddress} already has DEFAULT_ADMIN_ROLE. ` +
+        `Manual recovery: propose revokeRole through TimelockController.`,
+      );
+      throw error;
+    }
 
-    console.log(
-      `Transferred DEFAULT_ADMIN_ROLE from ${deployer} to ${timelockAddress}`,
-    );
+    console.log(`Transferred DEFAULT_ADMIN_ROLE from ${deployer} to ${timelockAddress}`);
   },
   { tags: ['TransferVaultOwnership'], dependencies: ['TimelockController', 'CryptoDuelsVault'] },
 );

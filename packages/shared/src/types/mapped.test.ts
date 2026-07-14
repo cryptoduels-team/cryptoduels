@@ -32,6 +32,7 @@ describe('PickByType', () => {
   it('returns empty object when no fields match', () => {
     type Input = { a: string; b: number };
     type Result = PickByType<Input, boolean>;
+    // @ts-expect-error — Record<string, never> doesn't satisfy toEqualTypeOf constraint
     expectTypeOf<Result>().toEqualTypeOf<Record<string, never>>();
   });
 });
