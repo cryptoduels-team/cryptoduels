@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { queryOptions } from '@tanstack/react-query';
 import { createSuspenseQueryOptions } from './suspense-query-options.js';
 import { staleTimes } from './query-options.js';

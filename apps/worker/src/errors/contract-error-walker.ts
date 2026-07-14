@@ -26,31 +26,36 @@ export interface ContractRevertInfo {
 /**
  * Walk a viem error chain to extract contract revert details.
  * Returns null if the error is not a contract revert.
+ *
+ * Note: BaseError.walk() accepts (err: unknown) => boolean, not a type guard.
+ * We walk once to a BaseError, then instanceof-check for the specific subclass.
  */
 export function extractContractRevert(error: unknown): ContractRevertInfo | null {
   if (!(error instanceof BaseError)) return null;
 
   // Walk the cause chain looking for ContractFunctionRevertedError
-  const reverted = error.walk(
-    (e) => e instanceof ContractFunctionRevertedError,
+  const base = error.walk(
+    (e): e is BaseError => e instanceof BaseError,
   );
+  if (!base) return null;
 
-  if (reverted instanceof ContractFunctionRevertedError) {
+  if (base instanceof ContractFunctionRevertedError) {
     return {
-      revertName: reverted.errorName ?? null,
-      revertArgs: reverted.args ?? null,
-      message: reverted.message,
+      revertName: base.data?.errorName ?? null,
+      revertArgs: base.data?.args ?? null,
+      message: base.message,
     };
   }
 
   // Fallback: check for ContractFunctionExecutionError (simulation failures)
   const execution = error.walk(
-    (e) => e instanceof ContractFunctionExecutionError,
+    (e): e is BaseError => e instanceof BaseError,
   );
+  if (!execution) return null;
 
   if (execution instanceof ContractFunctionExecutionError) {
     return {
-      revertName: execution.errorName ?? null,
+      revertName: null,
       revertArgs: null,
       message: execution.message,
     };
