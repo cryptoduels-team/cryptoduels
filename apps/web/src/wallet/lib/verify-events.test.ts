@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { PublicClient, Hash, TransactionReceipt, Log } from 'viem';
+import type { PublicClient, Hash, TransactionReceipt, Log, Address } from 'viem';
 import { verifyApprovalEvent, verifyDepositEvent } from './verify-events';
 
 // ---------------------------------------------------------------------------
@@ -45,7 +45,7 @@ function makeMockClient(receiptOverrides: Partial<TransactionReceipt> = {}): Pub
   } as unknown as PublicClient;
 }
 
-function makeLog(address: string, eventName: string, args: Record<string, unknown>): Log {
+function makeLog(address: Address, eventName: string, args: Record<string, unknown>): Log<bigint, number, false> {
   return {
     address,
     topics: [],
@@ -53,12 +53,12 @@ function makeLog(address: string, eventName: string, args: Record<string, unknow
     blockNumber: 0n,
     transactionHash: TX_HASH,
     transactionIndex: 0,
-    blockHash: '0x' + '0'.repeat(64),
+    blockHash: ('0x' + '0'.repeat(64)) as Hash,
     logIndex: 0,
     removed: false,
     eventName,
     args,
-  } as unknown as Log;
+  } as Log<bigint, number, false>;
 }
 
 function makeApprovalLog(owner: string, spender: string, value: bigint) {

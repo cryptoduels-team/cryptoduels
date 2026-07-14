@@ -117,12 +117,12 @@ describe("createHydrationState", () => {
     ];
 
     const state = await createHydrationState(queryClient, options, {
-      shouldDehydrateQuery: (query: { queryKey: unknown[] }) =>
+      shouldDehydrateQuery: (query: { queryKey: readonly unknown[] }) =>
         query.queryKey[0] === "a",
     });
 
     const queryKeys = state.queries.map(
-      (q: { queryKey: unknown[] }) => q.queryKey[0],
+      (q: { queryKey: readonly unknown[] }) => q.queryKey[0],
     );
     expect(queryKeys).toContain("a");
     expect(queryKeys).not.toContain("b");

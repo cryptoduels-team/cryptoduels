@@ -13,12 +13,14 @@ const mockMutations = [
 ];
 
 beforeEach(() => {
-  vi.mocked(useMutationState).mockImplementation(
-    (opts?: { select?: (m: { state: { variables: unknown } }) => unknown }) => {
-      const pending = mockMutations.filter((m) => m.state.status === "pending");
-      return (opts?.select ? pending.map(opts.select) : pending) as never;
-    },
-  );
+  vi.mocked(useMutationState).mockImplementation((opts) => {
+    const pending = mockMutations.filter((m) => m.state.status === "pending");
+    return opts?.select
+      ? pending.map((m) =>
+          opts.select!({ state: m.state } as never),
+        )
+      : (pending as never);
+  });
 });
 
 describe("createPendingMutationsHook", () => {

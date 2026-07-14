@@ -25,24 +25,24 @@ describe('invalidateContractRead', () => {
 
   it('calls invalidateQueries with queryKey from readContractQueryKey', () => {
     const params = {
-      address: '0xVault',
+      address: '0xVault000000000000000000000000000000000000' as const,
       abi: [],
       functionName: 'escrowBalance',
-      args: ['0xPlayer'],
+      args: ['0xPlayer0000000000000000000000000000000000000000'],
     };
     invalidateContractRead(mockQueryClient, params);
     expect(readContractQueryKey).toHaveBeenCalledWith(params);
     expect(mockInvalidate).toHaveBeenCalledWith({
-      queryKey: expect.arrayContaining(['readContract', '0xVault', 'escrowBalance']),
+      queryKey: expect.arrayContaining(['readContract', '0xVault000000000000000000000000000000000000', 'escrowBalance']),
     });
   });
 
   it('passes args correctly to readContractQueryKey', () => {
     const params = {
-      address: '0xUsdc',
+      address: '0xUsdc00000000000000000000000000000000000000' as const,
       abi: [],
       functionName: 'balanceOf',
-      args: ['0xPlayer'] as const,
+      args: ['0xPlayer0000000000000000000000000000000000000000'] as const,
     };
     invalidateContractRead(mockQueryClient, params);
     expect(readContractQueryKey).toHaveBeenCalledWith(params);
@@ -50,10 +50,10 @@ describe('invalidateContractRead', () => {
 
   it('returns the promise from invalidateQueries', () => {
     const params = {
-      address: '0xVault',
+      address: '0xVault000000000000000000000000000000000000' as const,
       abi: [],
       functionName: 'playerBalance',
-      args: ['0xPlayer'] as const,
+      args: ['0xPlayer0000000000000000000000000000000000000000'] as const,
     };
     const result = invalidateContractRead(mockQueryClient, params);
     expect(result).toBeInstanceOf(Promise);
@@ -61,10 +61,10 @@ describe('invalidateContractRead', () => {
 
   it('supports refetchType option', () => {
     const params = {
-      address: '0xVault',
+      address: '0xVault000000000000000000000000000000000000' as const,
       abi: [],
       functionName: 'playerBalance',
-      args: ['0xPlayer'] as const,
+      args: ['0xPlayer0000000000000000000000000000000000000000'] as const,
     };
     invalidateContractRead(mockQueryClient, params, { refetchType: 'active' as const });
     expect(mockInvalidate).toHaveBeenCalledWith(

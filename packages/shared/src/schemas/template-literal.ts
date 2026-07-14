@@ -8,7 +8,7 @@
  * @see .opencode/skills/zod-4/SKILL.md §Template Literals
  */
 
-import { z, type ZodTypeAny } from 'zod'
+import { z } from 'zod'
 
 /**
  * Create a template literal schema from parts.
@@ -21,8 +21,8 @@ import { z, type ZodTypeAny } from 'zod'
  * const hex = templateLiteralSchema(['0x', z.string().regex(/^[0-9a-fA-F]{40}$/)])
  * hex.parse('0x' + 'ab'.repeat(20))  // OK
  */
-export function templateLiteralSchema(parts: readonly ZodTypeAny[]) {
-  return z.templateLiteral(parts as [ZodTypeAny, ...ZodTypeAny[]])
+export function templateLiteralSchema(parts: readonly (string | z.core.$ZodType)[]) {
+  return z.templateLiteral(parts as z.core.$ZodTemplateLiteralPart[])
 }
 
 /**

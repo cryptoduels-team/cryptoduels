@@ -26,7 +26,7 @@ function renderFallback(props: { title?: string; retry?: () => void }) {
   function Wrapper() {
     return QueryErrorFallback(
       { title: props.title },
-      { unstable_retry: retry },
+      { error: new Error('test'), reset: vi.fn(), unstable_retry: retry },
     ) as ReactNode;
   }
   return { retry, ...render(<Wrapper />) };
@@ -88,7 +88,7 @@ describe("createErrorFallback", () => {
     function Wrapper() {
       return Fallback(
         {},
-        { unstable_retry: vi.fn() },
+        { error: new Error('test'), reset: vi.fn(), unstable_retry: vi.fn() },
       ) as ReactNode;
     }
     render(<Wrapper />);
@@ -101,7 +101,7 @@ describe("createErrorFallback", () => {
     function Wrapper() {
       return Fallback(
         {},
-        { unstable_retry: vi.fn() },
+        { error: new Error('test'), reset: vi.fn(), unstable_retry: vi.fn() },
       ) as ReactNode;
     }
     render(<Wrapper />);
@@ -116,7 +116,7 @@ describe("createErrorFallback", () => {
     function Wrapper() {
       return Fallback(
         {},
-        { unstable_retry: vi.fn() },
+        { error: new Error('test'), reset: vi.fn(), unstable_retry: vi.fn() },
       ) as ReactNode;
     }
     render(<Wrapper />);
@@ -130,7 +130,7 @@ describe("createErrorFallback", () => {
     function Wrapper() {
       return Fallback(
         {},
-        { unstable_retry: vi.fn() },
+        { error: new Error('test'), reset: vi.fn(), unstable_retry: vi.fn() },
       ) as ReactNode;
     }
     render(<Wrapper />);
