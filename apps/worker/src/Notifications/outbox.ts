@@ -3,7 +3,7 @@ import type {
   DuelCreatedEvent,
   DuelCancelledEvent,
   DuelResolvedEvent,
-} from '@cryptoduels/shared'
+} from '@cryptoduels/shared/src/types/events.js'
 
 const OUTBOX_STREAM = 'ws:outbox'
 const PROCESSED_PREFIX = 'ws:processed:'
@@ -18,9 +18,10 @@ export interface OutboxEntry {
 
 type DuelEvent = DuelResolvedEvent | DuelCreatedEvent | DuelCancelledEvent
 
-export interface ChainEvent extends DuelEvent {
+export type ChainEvent = DuelEvent & {
   readonly transactionHash: `0x${string}`
   readonly logIndex: number
+  [key: string]: unknown
 }
 
 function buildDedupKey(event: ChainEvent): string {

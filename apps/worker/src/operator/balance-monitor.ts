@@ -139,7 +139,7 @@ export class OperatorBalanceMonitor {
     }
 
     return {
-      tier: this.committedTier,
+      tier: this.committedTier ?? 'HEALTHY',
       operatorRon: operatorWei,
       vaultRon: 0n,
       vrfReserveNeeded: 0n,

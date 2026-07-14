@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Redis } from 'ioredis'
-import { enqueueNotification } from './outbox.js'
+import { enqueueNotification, type ChainEvent } from './outbox.js'
 
 function createMockRedis(): Redis {
   const set = vi.fn().mockResolvedValue('OK')
@@ -31,7 +31,7 @@ describe('enqueueNotification', () => {
         logIndex: 0,
         timestamp: Date.now(),
         aggregateId: '42',
-      }
+      } as ChainEvent
 
       const result = await enqueueNotification(redis, event)
 
@@ -80,7 +80,7 @@ describe('enqueueNotification', () => {
         logIndex: 1,
         timestamp: Date.now(),
         aggregateId: '42',
-      }
+      } as ChainEvent
 
       const result = await enqueueNotification(redis, event)
 
@@ -107,7 +107,7 @@ describe('enqueueNotification', () => {
         logIndex: 3,
         timestamp: Date.now(),
         aggregateId: '7',
-      }
+      } as ChainEvent
 
       const result = await enqueueNotification(redis, event)
 
@@ -142,7 +142,7 @@ describe('enqueueNotification', () => {
         logIndex: 2,
         timestamp: Date.now(),
         aggregateId: '15',
-      }
+      } as ChainEvent
 
       const result = await enqueueNotification(redis, event)
 

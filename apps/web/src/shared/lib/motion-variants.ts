@@ -19,7 +19,7 @@ const PRESETS: Record<Preset, Partial<Transition>> = Object.freeze({
   higherLower: Object.freeze({ duration: 0.3, ease: "easeOut" as Easing }),
 });
 
-type VariantsWithTransition = Variants & { transition: Transition };
+export type VariantsWithTransition = Variants & { transition: Transition };
 
 export function createTransitionVariants(
   config: VariantConfig,

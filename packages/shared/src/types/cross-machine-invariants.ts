@@ -3,7 +3,10 @@ import type { PlayerSessionState } from './player-session-machine.js'
 import type { VrfRequestState } from './vrf-request-machine.js'
 import type { OperatorTxState } from './operator-transaction-machine.js'
 
-export type InvariantCheck = (...args: unknown[]) => boolean | string
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// Needed: contravariance — unknown[] params don't match specific callback signatures.
+// This is internal validation code, never user-facing.
+export type InvariantCheck = (...args: any[]) => boolean | string
 
 export interface CrossMachineInvariant {
   readonly name: string
@@ -11,7 +14,7 @@ export interface CrossMachineInvariant {
   readonly check: InvariantCheck
 }
 
-export const CROSS_MACHINE_INVARIANTS: CrossMachineInvariant[] = Object.freeze([
+export const CROSS_MACHINE_INVARIANTS: readonly CrossMachineInvariant[] = Object.freeze([
   {
     name: 'IN_DUEL_IMPLIES_ON_CHAIN_IN_DUEL',
     description:

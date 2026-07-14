@@ -76,7 +76,7 @@ describe('VolumeCap', () => {
       const result = await cap.checkAndIncrement();
       expect(result.allowed).toBe(false);
       expect(result.count).toBe(101);
-      expect(result.reason).toBe('CAP_EXCEEDED');
+      expect(result).toHaveProperty('reason', 'CAP_EXCEEDED');
     });
 
     it('emits WARNING when crossing the warning threshold', async () => {
@@ -89,7 +89,7 @@ describe('VolumeCap', () => {
       const result = await cap.checkAndIncrement();
       expect(result.allowed).toBe(true);
       expect(result.count).toBe(80);
-      expect(result.reason).toBe('WARNING');
+      expect(result).toHaveProperty('reason', 'WARNING');
     });
 
     it('does not emit WARNING below the threshold', async () => {
@@ -118,7 +118,7 @@ describe('VolumeCap', () => {
       // 11th should be rejected
       const over = await customCap.checkAndIncrement();
       expect(over.allowed).toBe(false);
-      expect(over.reason).toBe('CAP_EXCEEDED');
+      expect(over).toHaveProperty('reason', 'CAP_EXCEEDED');
     });
   });
 

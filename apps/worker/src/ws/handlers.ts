@@ -11,6 +11,7 @@ import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/mes
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 import type { PublicClient } from 'viem';
 import { WebSocket } from 'ws';
+import type { FencingToken } from '../concurrency/fencing-token.js';
 import type { Redis } from 'ioredis';
 import type { SiweVerifier } from '../auth/siwe.js';
 import type { ChessBot } from '../chess/bot.js';
@@ -60,7 +61,7 @@ const FUND_CRITICAL_TYPES = new Set<string>([
 const AUTH_SESSION_LIFETIME_MS = 30 * 60 * 1000;
 
 export interface HandlerDeps {
-  readonly redis: Redis;
+  readonly redis?: Redis;
   readonly sessions: SessionManager;
   readonly siweVerifier: SiweVerifier;
   readonly matchmaking: IMatchmakingQueue;
@@ -83,6 +84,8 @@ export interface HandlerDeps {
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
   /** Optional matchmaking pause controller for autonomous queue pause/resume */
   readonly pauseController?: import('../matchmaking/pause-controller.js').MatchmakingPauseController;
+  /** Fencing token for SIWE re-validation deduplication. */
+  readonly fencingToken?: FencingToken;
 }
 
 /**
@@ -222,7 +225,7 @@ async function _handleMessageBody(
   // Dedup by correlationId — skip duplicate messages from same player.
   // correlationId is optional; clients that include it get idempotent processing.
   if ('correlationId' in msg && msg.correlationId && ws.address) {
-    if (await isDuplicateWsMessage(deps.redis, ws.address, msg.correlationId)) {
+    if (deps.redis && await isDuplicateWsMessage(deps.redis, ws.address, msg.correlationId)) {
       logger.info('ws:duplicate_message', {
         address: ws.address,
         correlationId: msg.correlationId,

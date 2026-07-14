@@ -6,7 +6,7 @@ export interface GamePlugin {
 }
 
 export class CoinFlipPlugin implements GamePlugin {
-  readonly gameType = GameType.COIN_FLIP as const
+  readonly gameType = GameType.COIN_FLIP
 
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
     return seed % 2n === 0n ? p1 : p2
@@ -14,7 +14,7 @@ export class CoinFlipPlugin implements GamePlugin {
 }
 
 export class DicePlugin implements GamePlugin {
-  readonly gameType = GameType.DICE as const
+  readonly gameType = GameType.DICE
 
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
     const d1 = (seed % 6n) + 1n
@@ -25,7 +25,7 @@ export class DicePlugin implements GamePlugin {
 }
 
 export class HigherLowerPlugin implements GamePlugin {
-  readonly gameType = GameType.HIGHER_LOWER as const
+  readonly gameType = GameType.HIGHER_LOWER
 
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
     const v1 = (seed % 100n) + 1n
