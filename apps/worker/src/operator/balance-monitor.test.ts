@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseEther, type PublicClient } from 'viem';
+import type { BalanceTier } from '@cryptoduels/shared/src/types/watchdog.js';
 import { logger } from '../logger.js';
 import { OperatorBalanceMonitor } from './balance-monitor.js';
 
@@ -20,7 +21,7 @@ function createMockClient(balanceWei: bigint): PublicClient {
 describe('OperatorBalanceMonitor', () => {
   let monitor: OperatorBalanceMonitor;
   let client: PublicClient;
-  let onTierChange: ReturnType<typeof vi.fn>;
+  let onTierChange = vi.fn() as unknown as (newTier: BalanceTier, previousTier: BalanceTier) => void;
 
   beforeEach(() => {
     vi.spyOn(logger, 'info').mockImplementation(() => {});

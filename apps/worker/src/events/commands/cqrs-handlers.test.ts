@@ -44,7 +44,7 @@ describe('Command: handleDuelCreated', () => {
         entryAmount: 1_000000n,
       },
       { txHash: '0xaaa', logIndex: 0 },
-      { duelState, sessions, matchmaking, bus, deliveryManager, vaultAddress: VAULT },
+      { duelState, sessions, bus, deliveryManager, vaultAddress: VAULT },
     );
 
     const duel = duelState.getDuel('1');
@@ -71,7 +71,7 @@ describe('Command: handleDuelCreated', () => {
         entryAmount: 1_000000n,
       },
       { txHash: '0xaaa', logIndex: 0 },
-      { duelState, sessions, matchmaking, bus, deliveryManager, vaultAddress: VAULT },
+      { duelState, sessions, bus, deliveryManager, vaultAddress: VAULT },
     );
 
     expect(bus.emit).toHaveBeenCalledWith(
@@ -103,7 +103,7 @@ describe('Command: handleDuelCreated', () => {
         entryAmount: 5_000000n,
       },
       { txHash: '0xbbb', logIndex: 0 },
-      { duelState, sessions, matchmaking, bus, deliveryManager, vaultAddress: VAULT },
+      { duelState, sessions, bus, deliveryManager, vaultAddress: VAULT },
     );
 
     const calls = vi.mocked(deliveryManager.trackCritical).mock.calls;
@@ -141,7 +141,7 @@ describe('Command: handleDuelCreated', () => {
         entryAmount: 1_000000n,
       },
       { txHash: '0xccc', logIndex: 0 },
-      { duelState, sessions, matchmaking, bus, vaultAddress: VAULT },
+      { duelState, sessions, bus, vaultAddress: VAULT },
     );
 
     expect(sessions.notifyPlayer).toHaveBeenCalled();

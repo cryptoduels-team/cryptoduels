@@ -1,10 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const mockUseRnsNameForAddress = vi.fn(() => ({ data: undefined }));
+const mockUseRnsNameForAddress = vi.hoisted(() =>
+  vi.fn<({ address }: { address?: `0x${string}` }) => { data: string | undefined }>()
+    .mockReturnValue({ data: undefined }),
+);
 
 vi.mock('@/wallet/hooks/useRnsNameForAddress', () => ({
-  useRnsNameForAddress: (...args: unknown[]) => mockUseRnsNameForAddress(...args),
+  useRnsNameForAddress: (args: { address?: `0x${string}` }) => mockUseRnsNameForAddress(args),
 }));
 
 import { DuelHeader } from './DuelHeader';
