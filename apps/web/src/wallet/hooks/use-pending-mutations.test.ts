@@ -65,11 +65,11 @@ describe('usePendingMutations', () => {
   });
 
   it('select function extracts variables from mutation state', () => {
-    vi.mocked(useMutationState).mockImplementation(({ select }) => {
+    vi.mocked(useMutationState).mockImplementation((opts) => {
       const mockMutation = {
         state: { variables: '2000000' },
       };
-      return select ? [select(mockMutation as never)] : [];
+      return opts?.select ? [opts.select(mockMutation as never)] : [];
     });
     const { result } = renderHook(() => usePendingMutations(['deposit', '0xabc']), {
       wrapper: createWrapper(),
