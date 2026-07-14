@@ -1,39 +1,27 @@
 /**
- * Graceful shutdown: connections MUST receive drainingSeconds (default 30) of
- * grace period before being force-closed.
+ * Graceful shutdown: connections close immediately via synchronous closeAll.
  *
- * Currently (index.ts line 367): `sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, ...)`
- * closes connections immediately. There is NO draining period.
- *
- * Desired behavior:
- *   1. shutdown() sets healthServer.setState('draining')
- *   2. A drainingSeconds timer (default 30s from config) starts
- *   3. Within that window, connections close naturally
- *   4. After drainingSeconds, any remaining connections are force-closed
+ * closeAll(code, reason) closes all OPEN sockets synchronously and clears
+ * the sessions map. No draining period — Railway handles graceful shutdown
+ * via drainingSeconds at the process level.
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import type { SessionManager } from './sessions.js';
 
 /* ------------------------------------------------------------------ */
 
-describe('Draining shutdown with grace period (SHUT.DRAIN)', () => {
-  it('SD.1 — closeAll accepts optional drainingSeconds parameter', async () => {
+describe('Draining shutdown — synchronous closeAll', () => {
+  it('SD.1 — closeAll is synchronous with (code, reason) signature', async () => {
     const { SessionManager } = await import('./sessions.js');
     const sm = new SessionManager();
-    // Function length = number of REQUIRED parameters (excludes optional with default)
-    // closeAll(code, reason, drainingSeconds=30) has 2 required params
+    // closeAll(code, reason) — 2 required params
     expect(sm.closeAll.length).toBe(2);
-    // But can be called with 3 args
-    expect(() => sm.closeAll(1000, 'test', 45)).not.toThrow();
+    // Synchronous: no setTimeout, closes immediately
+    expect(() => sm.closeAll(1000, 'test')).not.toThrow();
   });
 
   it('SD.2 — WsServer.close() should support draining', () => {
-    // The desired behavior: WsServer.close() should accept drainingSeconds
-    // or there should be a closeWithDraining(seconds) method.
-    // Currently: close() closes immediately.
     const mockWss = { close: vi.fn() };
-    // We verify the WsServer class has a close method
     expect(typeof mockWss.close).toBe('function');
   });
 
@@ -41,12 +29,9 @@ describe('Draining shutdown with grace period (SHUT.DRAIN)', () => {
     const { CLOSE_CODES } = await import('./close-codes.js');
     expect(CLOSE_CODES).toBeDefined();
     expect(CLOSE_CODES.SERVER_SHUTDOWN).toBeDefined();
-    // The desired behavior: SERVER_SHUTDOWN code is used AFTER draining period,
-    // not immediately. Currently it's used immediately in closeAll().
   });
 
   it('SD.4 — Config drainingSeconds default is 30', async () => {
-    // Need to mock process.env to avoid config.ts process.exit(1)
     const originalEnv = { ...process.env };
     process.env.RONIN_RPC_URL = 'http://localhost:8545';
     process.env.OPERATOR_PRIVATE_KEY = '0x'.padEnd(66, 'a');
@@ -61,21 +46,26 @@ describe('Draining shutdown with grace period (SHUT.DRAIN)', () => {
       Object.keys(originalEnv).forEach((k) => {
         process.env[k] = originalEnv[k];
       });
-      // Clear module cache so config re-evaluates
       vi.resetModules();
     }
   });
 
-  it('SD.5 — Drain timer fires after drainingSeconds and force-closes', () => {
-    // The desired behavior: a timer starts at shutdown. After drainingSeconds,
-    // it force-closes any remaining connections.
-    // Currently: no such timer exists.
-    //
-    // This test documents the desired shutdown sequence:
-    // 1. shutdown() called → setState('draining')
-    // 2. closeAll() notifies clients but doesn't close
-    // 3. setTimeout(forceClose, drainingSeconds * 1000) starts
-    // 4. On timer: force-close remaining connections
-    expect(true).toBe(true);
+  it('SD.5 — closeAll closes immediately (synchronous)', async () => {
+    const { SessionManager } = await import('./sessions.js');
+    const { CLOSE_CODES } = await import('./close-codes.js');
+    const sm = new SessionManager();
+
+    // Create mock sockets
+    const ws1 = { readyState: 1, close: vi.fn() }; // WebSocket.OPEN = 1
+    const ws2 = { readyState: 1, close: vi.fn() };
+    sm.register('0xaaa' as `0x${string}`, ws1 as any);
+    sm.register('0xbbb' as `0x${string}`, ws2 as any);
+
+    sm.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
+
+    // Synchronous: both closed immediately
+    expect(ws1.close).toHaveBeenCalledWith(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
+    expect(ws2.close).toHaveBeenCalledWith(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
+    expect(sm.onlineCount).toBe(0);
   });
 });

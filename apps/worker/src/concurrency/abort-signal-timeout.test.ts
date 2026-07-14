@@ -28,7 +28,10 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
       setTimeout(() => resolve('done'), 5000);
     });
 
-    const promise = withAbortTimeout(operation, 100);
+    const promise = withAbortTimeout(operation, 100, {
+      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+    });
     await vi.advanceTimersByTimeAsync(100);
     await expect(promise).rejects.toThrow(/timeout/i);
   });
@@ -38,7 +41,10 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
       setTimeout(() => resolve('fast-result'), 50);
     });
 
-    const promise = withAbortTimeout(operation, 500);
+    const promise = withAbortTimeout(operation, 500, {
+      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+    });
     await vi.advanceTimersByTimeAsync(50);
     const result = await promise;
     expect(result).toBe('fast-result');
@@ -76,7 +82,10 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
       setTimeout(() => reject(new Error('operation failed')), 5000);
     });
 
-    const promise = withAbortTimeout(operation, 100);
+    const promise = withAbortTimeout(operation, 100, {
+      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+    });
     await vi.advanceTimersByTimeAsync(100);
     await promise.catch(() => {});
 
@@ -86,28 +95,32 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
   it('AT.5 — multiple operations with timeout are all cancelled', async () => {
     const results: string[] = [];
 
-    const op1 = withAbortTimeout(
-      new Promise<void>((resolve) => {
-        setTimeout(() => {
-          results.push('op1');
-          resolve();
-        }, 1000);
-      }),
-      50,
-    ).catch(() => {});
+    const op1 = new Promise<void>((resolve) => {
+      setTimeout(() => {
+        results.push('op1');
+        resolve();
+      }, 1000);
+    });
 
-    const op2 = withAbortTimeout(
-      new Promise<void>((resolve) => {
-        setTimeout(() => {
-          results.push('op2');
-          resolve();
-        }, 1000);
-      }),
-      50,
-    ).catch(() => {});
+    const op2 = new Promise<void>((resolve) => {
+      setTimeout(() => {
+        results.push('op2');
+        resolve();
+      }, 1000);
+    });
+
+    const p1 = withAbortTimeout(op1, 50, {
+      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+    }).catch(() => {});
+
+    const p2 = withAbortTimeout(op2, 50, {
+      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+    }).catch(() => {});
 
     await vi.advanceTimersByTimeAsync(50);
-    await Promise.all([op1, op2]);
+    await Promise.all([p1, p2]);
     expect(results).toEqual([]);
   });
 
@@ -116,7 +129,10 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
       setTimeout(() => resolve('done'), 5000);
     });
 
-    const promise = withAbortTimeout(operation, 100);
+    const promise = withAbortTimeout(operation, 100, {
+      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+    });
     await vi.advanceTimersByTimeAsync(100);
     await expect(promise).rejects.toThrow();
   });

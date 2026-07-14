@@ -121,30 +121,18 @@ export class SessionManager {
   }
 
   /**
-   * Close all sessions with a given code.
-   * @param drainingSeconds Grace period before force-close (default 30).
+   * Close all OPEN sessions immediately with the given code and reason.
+   * Synchronous — sockets are closed in-place, sessions map is cleared.
    */
-  closeAll(code: number, reason: string, drainingSeconds: number = 30): void {
-    const snapshot = Array.from(this.sessions.values());
-    const deadline = Date.now() + drainingSeconds * 1000;
-
-    const tick = () => {
-      const remaining = deadline - Date.now();
-      if (remaining > 0) {
-        setTimeout(tick, 100);
-        return;
+  closeAll(code: number, reason: string): void {
+    for (const ws of this.sessions.values()) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.close(code, reason);
       }
-      for (const ws of snapshot) {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.close(code, reason);
-        }
-      }
-      this.sessions.clear();
-      this.gameTypes.clear();
-      logger.info('session:closed_all', { code, reason, drainingSeconds });
-    };
-
-    setTimeout(tick, 100);
+    }
+    this.sessions.clear();
+    this.gameTypes.clear();
+    logger.info('session:closed_all', { code, reason });
   }
 
   /**
