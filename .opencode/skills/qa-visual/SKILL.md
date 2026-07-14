@@ -28,7 +28,7 @@ cross-references:
   - playwright-best-practices
 ---
 
-> Verificado: 2026-05-15. agent-browser 0.26.0 (npm). Playwright 1.52+ (toHaveScreenshot built-in, pixelmatch).
+> Verificado: 2026-07-13. agent-browser 0.26.0 (npm). Playwright 1.61.1 (latest stable). `toHaveScreenshot` built-in desde v1.27. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). Docker baselines: `mcr.microsoft.com/playwright:v1.61.1-jammy`.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
 > WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automaticamente, 0 falsos positivos.
