@@ -55,7 +55,7 @@ export class PongResolver {
 
   async drain(timeoutMs = 5000): Promise<void> {
     try {
-      await withAbortTimeout(Promise.all(this.inflight), timeoutMs, 'pong:drain');
+      await withAbortTimeout(Promise.all(this.inflight), timeoutMs);
     } catch (err) {
       logger.warn('pong:resolver:drain_timeout', {
         error: err instanceof Error ? err.message : String(err),

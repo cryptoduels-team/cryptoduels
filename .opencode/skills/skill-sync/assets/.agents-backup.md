@@ -15,7 +15,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when relevant: Add Agentation visual feedback toolbar to a Next.js project | `agentation` |  |
 | Use when the user asks to \"critique this page,\" \"add design annotations,\" \"review the UI,\" \"self-driving mode,\" \"auto-annotate,\" or wants an AI agent to autonomously add design feedback annotations to a web page via the browser | `agentation-self-driving` |  |
 | Use when cloning a new repo, onboarding, or evaluating third-party libraries | `analyze-new-repo` |  |
-| revisar diff multidimension | `code-review` | revisar codigo o PR de forma agnostica al agente, sin plugins de Claude Code |
+| revisar diff multidimension | `code-review` | revisar codigo o PR de forma agnostica al agente |
 | implementar juego con elección del jugador | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para V... |
 | Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\" | `deploy-to-vercel` |  |
 | iniciar tarea compleja | `enforce-skills` | cuando inicies una tarea multi-archivo o necesites cargar skills antes de imp... |
