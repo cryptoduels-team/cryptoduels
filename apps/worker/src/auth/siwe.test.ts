@@ -116,7 +116,7 @@ describe('SiweVerifier', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    nonceManager = createMockNonceManager(true);
+    nonceManager = createMockNonceManager('1');
 
     // Default: well-formed message with valid address
     mockParseSiweMessage.mockReturnValue(wellFormedFields());

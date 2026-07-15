@@ -73,7 +73,9 @@ export async function enqueueNotification(
   }
 
   const fields = buildFields(event)
-  await redis.xadd(OUTBOX_STREAM, '*', fields)
+  // ioredis runtime accepts Record<string,string> but TS types only allow RedisValue
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (redis as any).xadd(OUTBOX_STREAM, '*', fields)
 
   return { enqueued: true, dedupKey }
 }
