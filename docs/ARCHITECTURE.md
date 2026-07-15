@@ -70,7 +70,7 @@ Player A                  Worker                  Contract           VRF
 |---|---|---|
 | **Vault** | Escrow USDC, VRF, fees, pausable | [VAULT-CONSTITUTION.md](VAULT-CONSTITUTION.md) |
 | **GameResolver** | Seed → winner (stateless) | [RESOLVER-CONSTITUTION.md](RESOLVER-CONSTITUTION.md) |
-| **ChessResolver** | Chess VRF + ELO | [CHESS-CONSTITUTION.md](CHESS-CONSTITUTION.md) |
+| **ChessResolver** | Settles skill duels on-chain (worker-determined) | [CHESS-CONSTITUTION.md](CHESS-CONSTITUTION.md) |
 | **Matchmaking** | Colas Redis por tier, pairing FIFO | [MATCHMAKING-CONSTITUTION.md](MATCHMAKING-CONSTITUTION.md) |
 | **EventListener** | Subscripción eventos on-chain | [LISTENER-CONSTITUTION.md](LISTENER-CONSTITUTION.md) |
 | **Processor** | Procesa DuelResolved, actualiza estado | [PROCESSOR-CONSTITUTION.md](PROCESSOR-CONSTITUTION.md) |

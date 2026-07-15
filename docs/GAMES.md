@@ -150,7 +150,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 
 **Resolución**: `resolveSkillDuel(duelId, winner, replayHash)` publica el resultado on-chain con hash de replay para auditabilidad y disputa.
 
-> Para un deep-dive en la constitución de ajedrez, ver `docs/CHESS-CONSTITUTION.md`.
+> Para un deep-dive en la constitución de ajedrez, ver [CHESS-CONSTITUTION.md](CHESS-CONSTITUTION.md).
 
 ---
 

@@ -4,7 +4,7 @@
 
 ## Qué es CryptoDuels
 
-Plataforma web de duelos 1v1 P2P en la blockchain Ronin donde dos usuarios compiten en juegos simples e instantáneos (Cara o Cruz, Dados, Higher/Lower) apostando USDC. La plataforma actúa como **intermediario P2P**, no como casa de apuestas.
+Plataforma web de duelos 1v1 P2P en la blockchain Ronin donde dos usuarios compiten en juegos simples e instantáneos (Cara o Cruz, Dados, Higher/Lower) con entrada USDC. La plataforma actúa como **intermediario P2P**, no como casa de apuestas.
 
 - **Equipo**: 1 desarrollador + IA (parte técnica) + 1 socia (Web3/Ronin, teoría y documentación).
 - **Posicionamiento**: "duel", "challenge", "entry fee", "prize pool" — nunca "bet", "gamble", "wager". La plataforma no es la banca; facilita enfrentamientos entre pares.
