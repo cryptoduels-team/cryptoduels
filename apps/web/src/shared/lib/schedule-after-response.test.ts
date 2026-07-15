@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { AfterTask } from "next/dist/server/after";
 
 vi.mock("next/server", () => ({
-  after: vi.fn((callback: () => void | Promise<void>) => {
-    callback();
+  after: vi.fn((task: AfterTask<unknown>) => {
+    if (typeof task === "function") task();
   }),
 }));
 
@@ -11,8 +12,10 @@ import { after } from "next/server";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(after).mockImplementation((callback: () => void | Promise<void>) => {
-    callback();
+  vi.mocked(after).mockImplementation((task: AfterTask<unknown>) => {
+    if (typeof task === "function") {
+      task();
+    }
   });
 });
 
@@ -55,7 +58,7 @@ describe("scheduleAfterResponse", () => {
   });
 
   it("supports callbacks that return a promise", () => {
-    const callback = vi.fn(async () => 42);
+    const callback = vi.fn(async () => { await Promise.resolve(); });
     scheduleAfterResponse(callback);
     expect(callback).toHaveBeenCalledTimes(1);
   });

@@ -76,7 +76,7 @@ function buildIntegrationConfig(): Config {
 }
 
 describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
-  let redis: ReturnType<typeof Redis>;
+  let redis: InstanceType<typeof Redis>;
   let nonceManager: NonceManager;
 
   beforeEach(() => {

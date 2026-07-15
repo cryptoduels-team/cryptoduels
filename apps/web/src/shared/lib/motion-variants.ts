@@ -23,7 +23,7 @@ export type VariantsWithTransition = Variants & { transition: Transition };
 
 export function createTransitionVariants(
   config: VariantConfig,
-  overrides: Variants = {},
+  overrides: Record<string, unknown> = {},
 ): VariantsWithTransition {
   const presetConfig = config.preset ? PRESETS[config.preset] : {};
 

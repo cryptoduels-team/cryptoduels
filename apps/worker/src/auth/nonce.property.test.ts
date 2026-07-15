@@ -20,7 +20,7 @@ vi.mock('../logger.js', () => ({
   },
 }));
 
-let redis: ReturnType<typeof Redis>;
+let redis: InstanceType<typeof Redis>;
 let manager: NonceManager;
 
 beforeEach(() => {
