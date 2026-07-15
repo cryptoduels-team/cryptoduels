@@ -2,7 +2,7 @@
 
 ## Juegos del MVP (Instantáneos)
 
-Los tres juegos del MVP son de resultado inmediato. El VRF genera un `uint256` aleatorio (hash keccak256, uniforme en 256 bits) y el contrato resuelve el ganador determinísticamente.
+Los juegos del MVP son de resultado inmediato. El VRF genera un `uint256` aleatorio (hash keccak256, uniforme en 256 bits) y el contrato resuelve el ganador determinísticamente.
 
 **Nota sobre modulo bias**: `seed % 6` y `seed % 100` sobre un uint256 tienen un bias despreciable (~10^-77). Para un rango N donde N no es potencia de 2, el bias es `(2^256 mod N) / 2^256`, que es insignificante para N pequeños.
 
@@ -10,20 +10,26 @@ Los tres juegos del MVP son de resultado inmediato. El VRF genera un `uint256` a
 
 ---
 
-## Modelo de juegos unificados
+## Categorias de Juegos
 
-Los tres juegos instantaneos (Cara o cruz, Dados, Mayor/menor) comparten una **unica cola de
-emparejamiento**. El jugador elige un tier (cuota de entrada) y se une a la cola. Al emparejarse,
-el servidor asigna aleatoriamente uno de los tres juegos. El jugador no elige el juego.
+CryptoDuels distingue dos categorías según cómo se determina el resultado:
 
-**Por que**: Los tres juegos son azar puro (50/50). La eleccion del jugador no anade valor
-estrategico. Una cola unica maximiza la velocidad de emparejamiento y anade un elemento de
-sorpresa.
+| Categoria | Determinación | Cola | Ejemplos |
+|-----------|---------------|------|----------|
+| **VRF Games** | Azar puro — seed VRF on-chain | Única compartida | CoinFlip, Dice, HigherLower |
+| **Skill Games** | Habilidad del jugador — worker verifica jugada | Cola por juego | Chess |
 
-**Flujo**: Lobby → elige tier → cola unica → match → juego aleatorio → VRF resuelve → ganador
+**VRF Games**: El jugador NO elige el juego. Una cola única maximiza la velocidad de emparejamiento y añade sorpresa.
 
-**Juegos futuros de habilidad** (Ajedrez, Pong) tendran colas separadas porque la eleccion
-del juego SI importa — cada uno requiere habilidades diferentes.
+**Skill Games**: El juego SÍ importa — cada uno requiere habilidades diferentes. Colas separadas por tipo de juego.
+
+---
+
+## VRF Games
+
+Los tres juegos instantáneos comparten una **única cola de emparejamiento**. El jugador elige un tier (cuota de entrada) y se une a la cola. Al emparejarse, el servidor asigna aleatoriamente uno de los tres juegos.
+
+**Flujo**: Lobby → elige tier → cola única → match → juego aleatorio → VRF resuelve → ganador
 
 ---
 
@@ -45,23 +51,22 @@ Lógica frontend (display):
   yourSide = (you == player1) ? "HEADS" : "TAILS"
 ```
 
-### Fase de eleccion (v2)
+### Fase de elección (v2)
 
-Tras el emparejamiento, uno de los dos jugadores (elegido 50/50 aleatoriamente por el servidor)
-tiene 10 segundos para elegir Cara o Cruz:
+Tras el emparejamiento, uno de los dos jugadores (elegido 50/50 aleatoriamente por el servidor) tiene 10 segundos para elegir Cara o Cruz:
 
 1. `match:found` — ambos jugadores notificados
 2. `duel:choice_required` — servidor elige al azar quien decide
 3. El jugador elegido tiene 10s para enviar `duel:choose` con `CARA` o `CRUZ`
 4. Si no elige en 10s — servidor asigna lado aleatoriamente
 5. `duel:choice_made` — ambos notificados
-6. `setChoice()` on-chain — contrato almacena la eleccion
+6. `setChoice()` on-chain — contrato almacena la elección
 7. VRF request — `duel:resolving` — `duel:resolved`
 
-**On-chain**: `setChoice(duelId, choice)` almacena la eleccion antes del VRF.
-La resolucion usa la eleccion: `isHeads ? caraPlayer : cruzPlayer`.
+**On-chain**: `setChoice(duelId, choice)` almacena la elección antes del VRF.
+La resolución usa la elección: `isHeads ? caraPlayer : cruzPlayer`.
 
-**Probabilidad**: 50/50 sin cambio. La eleccion solo da agencia psicologica al jugador.
+**Probabilidad**: 50/50 sin cambio. La elección solo da agencia psicológica al jugador.
 
 ---
 
@@ -113,9 +118,46 @@ Lógica frontend (display):
 
 ---
 
+## Skill Games
+
+Los juegos de habilidad tienen colas separadas porque el jugador elige el juego antes de entrar a la cola. El resultado lo determina el worker tras verificar el replay de acciones, no un seed VRF.
+
+---
+
+### 4. Ajedrez (Chess)
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Game Type** | `3` |
+| **Resolución** | Worker verifica jugadas via `resolveSkillDuel()` |
+| **Duración** | Variable (5-60 min según clock) |
+| **Stack** | `chess.js` (reglas + validación UCI), `ChessGameManager`, `ChessBot`, `OrphanHandler` |
+
+**Stack de ajedrez**:
+
+- **chess.js**: Motor de reglas — valida movimientos legales, detecta jaque mate, stalemate, tablas por repetición, regla de 50 movimientos.
+- **UCI validation**: Cada movimiento se valida en formato UCI (e.g. `e2e4`, `e7e8q`) contra el estado interno de chess.js antes de aceptarlo.
+- **ChessGameManager**: Gestiona el ciclo de vida de la partida — turnos, reloj, estado del tablero, sincronización entre jugadores.
+- **ChessBot**: Bot nivel configurable para modo PvE o matchmaking cuando no hay oponente humano disponible.
+- **OrphanHandler**: Detecta partidas sin actividad (timeout, desconexión) y resuelve automáticamente según las reglas de timeout.
+
+**Anti-cheat** (ver `chess-anti-cheat` skill):
+- **Engine detection**: Análisis post-partida con Stockfish — ACPL (Average Centipawn Loss), timing CV (coefficient of variation).
+- **Timing analysis**: Patrones de tiempo por movimiento sospechosos (tiempo uniforme, respuestas instantáneas en posiciones complejas).
+- **Post-game audit**: Cada duelo se analiza tras la resolución. Flags por engine level.
+
+**Relojes**: Cada jugador tiene un reloj descentralizado en el worker. Los turnos se validan contra el tiempo restante. Time control configurable por tier.
+
+**Resolución**: `resolveSkillDuel(duelId, winner, replayHash)` publica el resultado on-chain con hash de replay para auditabilidad y disputa.
+
+> Para un deep-dive en la constitución de ajedrez, ver `docs/CHESS-CONSTITUTION.md`.
+
+---
+
 ## Sistema de Plugins
 
 ### Estructura de archivos
+
 ```
 src/games/
   coin-flip/
@@ -127,6 +169,10 @@ src/games/
     animation.tsx
     resolver.ts
   higher-lower/
+    config.ts
+    animation.tsx
+    resolver.ts
+  chess/
     config.ts
     animation.tsx
     resolver.ts
@@ -148,56 +194,6 @@ Cada juego declara su `resolutionMode` en la configuración del plugin. Este cam
 - **Juegos VRF**: `interpretResult` en el plugin TypeScript es solo para **display** — replica la misma lógica que el contrato Solidity para mostrar la animación. La fuente de verdad es siempre el evento `DuelResolved` on-chain.
 - **Juegos Skill**: `interpretResult` en el worker **es** la resolución real. El resultado se publica on-chain con un hash de replay para auditabilidad y disputa.
 
-### Interfaz de un Plugin
-```typescript
-interface GamePlugin {
-  id: number;    // Debe coincidir con gameType en el contrato
-  name: string;
-  description: string;
-  icon: string;  // Nombre del icono Phosphor (variante Light)
-
-  /**
-   * 'vrf'   → resultado calculado ON-CHAIN en GameResolver.sol durante el callback VRF.
-   *           interpretResult aquí es solo para display (animar el resultado).
-   * 'skill' → resultado calculado en el WORKER tras verificar el replay de acciones.
-   *           interpretResult aquí es la resolución real; publica replayHash on-chain.
-   */
-  resolutionMode: 'vrf' | 'skill';
-
-  Animation: React.ComponentType<GameAnimationProps>;
-
-  /**
-   * Deriva el resultado del duelo a partir del seed VRF on-chain y las dos
-   * direcciones de jugador.
-   *
-   * Diseño intencional: recibe `players` explícitamente (no `winner: 1|2`) porque:
-   *  1. El frontend ya tiene ambas direcciones del evento `DuelCreated`.
-   *  2. Devolver direcciones concretas elimina la ambigüedad de "quién es player1"
-   *     en el call site — el resolver es dueño del mapping.
-   *  3. Paridad con el contrato: el resolver on-chain opera sobre las mismas
-   *     direcciones emitidas en `DuelCreated`, garantizando output idéntico.
-   *
-   * @security El `seed` SIEMPRE debe obtenerse del evento `DuelResolved` on-chain.
-   * Nunca del WebSocket — ese canal es solo para notificación rápida.
-   *
-   * Para juegos 'skill': recibe el log de acciones en lugar del seed VRF.
-   */
-  interpretResult: (seed: bigint, players: [string, string]) => GameResult;
-}
-
-interface GameAnimationProps {
-  result: GameResult;
-  onComplete: () => void;
-}
-
-interface GameResult {
-  winnerId: string;       // dirección Ethereum del ganador
-  loserId: string;        // dirección Ethereum del perdedor
-  winnerDisplay: string;  // p.ej. "HEADS" / "6" / "78"
-  loserDisplay: string;   // p.ej. "TAILS" / "3" / "42"
-}
-```
-
 ### Agregar un Juego Nuevo
 
 1. Desplegar nuevo `GameResolver.sol` con la lógica adicional
@@ -217,12 +213,7 @@ interface GameResult {
 | Juego | Tipo | Complejidad | Notas |
 |-------|------|-------------|-------|
 | Piedra/Papel/Tijera | Instantáneo + commit-reveal | Media | Necesita 2 fases: commit choices → reveal |
-| Ajedrez | Multi-turno | Muy alta | Requiere motor de ajedrez, timers, anti-cheat |
 | Trivia/Quiz | Multi-turno rápido | Media | Preguntas con timer, el que acierte más gana |
 | Pong / Mini-juego arcade | Tiempo real | Alta | Requiere sincronización P2P o servidor de estado |
 
 Los juegos multi-turno requieren un patrón diferente: escrow sin VRF, backend gestiona turnos, sistema de disputa.
-
-### Anti-cheat
-Resolucion por worker (`resolveSkillDuel`). Analisis post-partida con Stockfish (ACPL, timing CV).
-Detalles en skill `chess-anti-cheat` y `docs/SECURITY.md`.

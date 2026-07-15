@@ -1,71 +1,81 @@
 # CryptoDuels — Fases de Implementación
 
+> Last updated: 2026-07-15
+
 ## Fase 1: Smart Contracts
 - [x] Setup Hardhat project con Solidity 0.8.28
 - [x] CryptoDuelsVault.sol (deposit, withdraw, createDuel, VRF, fees)
-  - [x] UUPS Proxy pattern con `initialize()` (no constructor)
-  - [x] Mapping `vrfRequestToDuelId` para routear callbacks VRF
-  - [x] Balance re-check atómico dentro de `createDuel()`
-  - [x] `setGameResolver(address)` para actualizar resolver sin UUPS upgrade
-  - [x] `pause()` / `unpause()` — solo pausa `createDuel()` y `deposit()`, NUNCA `withdraw()`
-  - [x] Manejo de VRF callback tardío (verificar `duel.status == ACTIVE`)
-- [x] GameResolver.sol (CoinFlip, Dice, HigherLower)
-- [x] Tests unitarios exhaustivos (Hardhat + 7 invariants property tests + storage layout sentinel — ver `contracts/test/invariants/README.md`)
-- [ ] Fondear contrato con RON para VRF requests en Saigon testnet
+- [x] GameResolver.sol (CoinFlip, Dice, HigherLower, Chess, Pong)
+- [x] UUPS Proxy pattern + `initialize()` + balance re-check atómico
+- [x] Tests unitarios exhaustivos + invariants property tests (`contracts/test/invariants/`)
 - [x] Deploy en Saigon testnet (Proxy + Implementation + initialize)
+- [ ] Fondear contrato con RON para VRF requests en Saigon testnet
 - [ ] Configurar Gnosis Safe como owner del contrato
 - [ ] Verificación Sourcify
 
 ## Fase 2: Backend Worker
-- [ ] Setup Node.js project con TypeScript
-- [ ] Matchmaking engine (colas por gameType+tier)
-  - [ ] Mutex por jugador para prevenir doble-match
-  - [ ] Nonce management para tx del operator (cola de transacciones)
-- [ ] WebSocket server (`ws`) con autenticación SIWE
-- [ ] Operator wallet (firma y envía createDuel)
-- [ ] Listener de eventos on-chain (DuelCreated, DuelResolved)
-  - [ ] Polling fallback si WebSocket RPC se desconecta
-  - [ ] Replay desde último bloque procesado al reconectar
-- [ ] Reconstrucción de duelos en vuelo al arrancar (query on-chain)
-- [ ] Validaciones (firma SIWE, balance on-chain, duplicados)
-- [ ] Conexión con contrato en testnet
+- [x] Setup Node.js project con TypeScript (`apps/worker/`)
+- [x] Matchmaking engine (colas por gameType+tier con Redis sorted sets) — `apps/worker/src/matchmaking/`
+  - [x] Mutex por jugador (SETNX+TTL) — `apps/worker/src/concurrency/`
+  - [x] Nonce management para tx del operator — `apps/worker/src/operator/nonce-queue.ts`
+- [x] WebSocket server (`ws`) con autenticación SIWE — `apps/worker/src/ws/`
+  - [x] Heartbeat ping/pong, rate limiting, draining shutdown
+  - [x] Schemas Zod + message serializer
+- [x] Operator wallet (firma y envía createDuel) — `apps/worker/src/operator/`
+  - [x] Balance monitor, volume cap, tx limiter
+- [x] Listener de eventos on-chain (DuelCreated, DuelResolved) — `apps/worker/src/events/`
+  - [x] Event dedup (txHash+logIndex), processor con mutation coverage
+  - [x] Chess handlers, skill handlers, pong handlers
+- [x] Reconstrucción de duelos en vuelo al arrancar — `apps/worker/src/duels/reconcile.ts`
+- [x] Chess game manager + bot + orphan handler — `apps/worker/src/chess/`
+- [x] Saga orchestration — `apps/worker/src/ws/saga/`
+- [x] SIWE auth (nonce, verify, Waypoint JWT) — `apps/worker/src/auth/`
+- [x] Validaciones (firma SIWE, balance on-chain, duplicados)
+- [x] Conexión con contrato en testnet
 
 ## Fase 3: Frontend
-- [ ] Setup Next.js 16.2 (App Router)
-- [ ] Wagmi/viem providers + QueryClient setup
-- [ ] Ronin Wallet connection (Tanto Widget)
-- [ ] Landing page
-- [ ] Deposit/Withdraw UI (exact approval por cada deposit, no unlimited)
-- [ ] Lobby (selección de juego y tier)
-- [ ] Sistema de plugins de juegos
-  - [ ] `types.ts`, `registry.ts`
-  - [ ] Cada juego: `config.ts`, `animation.tsx`, `resolver.ts`
-- [ ] Animaciones de cada juego (Coin Flip, Dice, Higher/Lower)
-- [ ] Pantalla de duelo activo
-  - [ ] Verificar resultado contra evento on-chain (no confiar solo en WebSocket)
-- [ ] Página de wallet/balance (`/wallet`)
+- [x] Setup Next.js 16.2 (App Router) — `apps/web/`
+- [x] Wagmi/viem providers + QueryClient setup — `apps/web/src/contracts/`
+- [x] Ronin Wallet connection (Tanto Widget) — `apps/web/src/wallet/connect/`
+- [x] Landing page (Hero, Games, HowItWorks, Stats, CTA, Footer) — `apps/web/src/landing/`
+- [x] Deposit/Withdraw UI (exact approval por cada deposit) — `apps/web/src/wallet/`
+- [x] Lobby (selección de juego y tier) — `apps/web/src/lobby/`
+- [x] Sistema de plugins de juegos — `apps/web/src/games/registry.ts`
+  - [x] `types.ts`, `registry.ts`, `interpret-seed.ts`
+- [x] Game implementations:
+  - [x] Coin Flip — `apps/web/src/games/coin-flip/`
+  - [x] Dice — `apps/web/src/games/dice/`
+  - [x] Higher/Lower — `apps/web/src/games/higher-lower/`
+  - [x] Chess (board, bot, timer, controls, reducer) — `apps/web/src/games/chess/`
+  - [x] Pong (canvas, bot, input, game loop) — `apps/web/src/games/pong/`
+- [x] WebSocket client (auto-reconnect, SIWE auth flow) — `apps/web/src/ws/`
+- [x] Duel screen + result verification — `apps/web/src/duels/`
+- [x] Wallet/balance page (`/wallet`) — `apps/web/src/wallet/`
 
 ## Fase 4: Integración y Polish
-- [ ] End-to-end testing en testnet (2 wallets)
-- [ ] Verificar que ganador recibe monto correcto
+- [x] End-to-end unit + property tests por módulo (matchmaking, duels, events, chess, games)
+- [x] Verificar invariante contable post-resolución — `apps/worker/src/duels/reconcile.ts`
+- [x] Test de reinicio del backend con duelos en vuelo — `apps/worker/src/duels/reconcile.integration.test.ts`
+- [x] Operator wallet balance bajo (alertas) — `apps/worker/src/operator/balance-monitor.ts`
+- [x] Chess anti-cheat — `apps/web/src/games/chess/anticheat.ts`
+- [ ] End-to-end testing en testnet (2 wallets) — smoke test manual
+- [ ] Verificar que ganador recibe monto correcto (on-chain verification)
 - [ ] Verificar distribución de fees a 3 wallets
 - [ ] Verificar cancelDuel si VRF no responde (~100 bloques)
 - [ ] Verificar withdraw independiente del backend
 - [ ] Verificar que VRF callback tardío tras cancelDuel no causa doble resolución
-- [ ] Verificar invariante contable post-resolución
 - [ ] Verificar pause() no bloquea withdraw()
-- [ ] Test de reinicio del backend con duelos en vuelo
-- [ ] Test de operator wallet balance bajo (alertas)
+- [ ] Test de operator wallet balance bajo en producción
 - [ ] Polish de UX y animaciones
-- [ ] Error handling completo
-- [ ] Performance optimization
+- [ ] Error handling completo (error boundaries en rutas de fondos)
+- [ ] Performance optimization (Core Web Vitals, bundle size)
 
 ## Fase 5: Launch
 - [ ] Deploy contratos en mainnet Ronin (Proxy + Implementation + initialize)
 - [ ] Configurar Gnosis Safe como owner en mainnet
 - [ ] Verificación Sourcify mainnet
 - [ ] Deploy frontend en Vercel (producción)
-- [ ] Deploy worker en Railway o Fly.io
+- [ ] Deploy worker en Railway
 - [ ] Configurar wallets de fee (RON, Treasury, Ops)
 - [ ] Fondear operator wallet con RON
 - [ ] Fondear contrato con RON para VRF requests en mainnet
@@ -86,9 +96,8 @@
 
 ### Medio plazo
 - Token propio del proyecto
-- Juegos con turnos (Ajedrez, Pong/Mini-juego arcade)
 - App nativa (React Native + Ronin Wallet mobile)
-- Indexador (Satsuma subgraph)
+- Indexador (The Graph / SubQuery)
 
 ### Largo plazo
 - Geo-blocking si regulación lo requiere

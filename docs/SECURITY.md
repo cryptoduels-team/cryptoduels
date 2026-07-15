@@ -49,9 +49,7 @@
 
 ### Operator wallet sin RON (gas)
 - **Impacto**: No se pueden enviar transacciones `createDuel()`
-- **Prevención**: Monitoreo de balance de la operator wallet
-- **Alerta**: Notificación cuando balance < umbral (ej: 1 RON)
-- **Acción**: Recarga manual (automática en futuras iteraciones)
+- **Prevención**: Monitoreo de balance con alertas. Ver [Operator Wallet Security](#operator-wallet-security)
 
 ### Doble-match (race condition)
 - **Escenario**: Dos matches se detectan simultáneamente para el mismo jugador
@@ -119,11 +117,6 @@ CryptoDuels usa un modelo **híbrido** de resolución según el tipo de juego:
 
 ---
 
-### Operator wallet comprometida
-- **Impacto**: Puede crear duelos falsos entre direcciones coludidas, inflando fees. NO puede robar fondos de otros jugadores directamente (los balances se verifican on-chain).
-- **Mitigación**: Rotación de operator key via `setOperator(address)` (onlyOwner). Key storage: env var para MVP, KMS/HSM para producción.
-- **Detección**: Monitoreo de patrones anómalos en duelos creados.
-
 ### UUPS Upgrades
 - **Autorización**: `_authorizeUpgrade()` es `onlyOwner` (Gnosis Safe multisig)
 - **Timelock**: Para MVP no se requiere timelock. Post-MVP considerar timelock de 24h para dar tiempo a los usuarios de salir antes de un upgrade.
@@ -139,22 +132,49 @@ CryptoDuels usa un modelo **híbrido** de resolución según el tipo de juego:
 
 ---
 
-## Anti-cheat: ajedrez
+## Chess Security — Anti-cheat
 
-El ajedrez es el unico juego de habilidad donde la asistencia de motor es el vector de ataque principal.
+El ajedrez es el único juego de habilidad donde la asistencia de motor es el vector de ataque principal.
 
-### Defensa en profundidad (3 fases)
-1. **Servidor autoritativo**: worker valida todos los movimientos con chess.js
-2. **Deteccion estadistica post-partida**: ACPL, timing CV, engine correlation
-3. **Flagging multi-partida**: score acumulado por wallet en Redis
+### Defensa en profundidad
+1. **Servidor autoritativo**: chess.js valida movimientos — `INV-MoveLegality` + `INV-TurnEnforcement` + `INV-ClockDeductedOnMove`
+2. **Detección post-partida**: ACPL, timing CV, correlación con Stockfish — flags cuando ACPL > 20 o correlation > 0.85
+3. **Flagging multi-partida**: score en Redis — escalación: monitoreo → restricción → suspensión → ban
 
-### Politica de sanciones
-- Los fondos depositados NUNCA se confiscan
-- withdraw() siempre disponible independientemente del estado de la cuenta
-- Escalonamiento: monitoreo → restriccion → suspension → ban
-- Proceso de apelacion desde el dia 1
+### Orphan games
+- Grace period para desconexiones — reconexión cancela forfeit (`INV-OrphanGraceCancelOnReconnect`)
+- Ambos desconectados = DRAW (`INV-OrphanBothDisconnectedDraw`). Fondos NUNCA confiscados
 
-Ver skill `chess-anti-cheat` para implementacion detallada.
+Ver [CHESS-CONSTITUTION.md](./CHESS-CONSTITUTION.md) para las 7 invariantes formales.
+
+---
+
+## WebSocket Security
+
+Frontera de transporte — validar origen, rate-limit, gestionar sesiones.
+
+- **Origin validation**: whitelist de dominios en upgrade — previene CSWSH
+- **Rate limiting**: token bucket por conexión (100 msg/min, match-join ≤5/min)
+- **SIWE nonce**: server-side, consume en primer uso, invalida en disconnect — previene replay
+- **Sessions**: 1 por address (replace con `4002`) + heartbeat 30s. Auth token NUNCA en query string
+- **Validation**: schemas Zod en boundaries. Mensajes críticos at-least-once con ACK. Backpressure >64KB → skip
+
+Ver [WS-SERVER-CONSTITUTION.md](./WS-SERVER-CONSTITUTION.md) para las 7 propiedades del transport layer.
+
+---
+
+## Operator Wallet Security
+
+La operator wallet puede crear duelos on-chain — vector de mayor impacto después del contrato.
+
+- **Volume caps**: Redis counter con TTL (tx/hour limit)
+- **Key rotation**: `setOperator(address)` (onlyOwner) — MVP: env var. Producción: KMS/HSM
+- **Nonce queue**: viem `nonceManager` + Redis INCR — startup sync con `getTransactionCount('pending')`
+- **Balance monitoring**: 3-tier threshold — auto-pause si bajo umbral de emergencia
+
+Si se compromete: duelos falsos (inflando fees) pero **NO** robo de fondos (on-chain verificado). Mitigación: rotación inmediata.
+
+Ver [GGA-rules.md](../GGA-rules.md) §Seguridad para volume caps y key rotation.
 
 ---
 
