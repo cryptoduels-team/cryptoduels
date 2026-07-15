@@ -8,12 +8,13 @@
 ┌──────────────────────────────────────────────────────────────────┐
 │  SMART CONTRACTS (Ronin L2)                                      │
 │                                                                  │
-│  CryptoDuelsVault          GameResolver         ChessResolver    │
-│  ├─ deposit/withdraw       ├─ resolve(seed)     ├─ chess VRF    │
-│  ├─ createDuel             ├─ CoinFlip          └─ ELO rating   │
+│  CryptoDuelsVault          GameResolver                           │
+│  ├─ deposit/withdraw       ├─ resolve(seed)                      │
+│  ├─ createDuel             ├─ CoinFlip                           │
 │  ├─ VRF request            ├─ Dice                               │
-│  ├─ fee collection         └─ HigherLower                        │
-│  └─ cancelDuel                                                   │
+│  ├─ resolveSkillDuel       └─ HigherLower                        │
+│  ├─ fee collection                                                │
+│  └─ cancelDuel                                                    │
 ├──────────────────────────────────────────────────────────────────┤
 │  WORKER (Node.js)                                                │
 │                                                                  │
@@ -35,7 +36,7 @@
 │  ├─ RSC         ├─ USDC deposit   ├─ CoinFlip       ├─ queue    │
 │  ├─ metadata    ├─ USDC withdraw  ├─ Dice            ├─ tiers    │
 │  └─ proxy.ts    ├─ approve        ├─ HigherLower     └─ match    │
-│                 └─ RNS display    └─ Chess (WIP)                 │
+│                 └─ RNS display    └─ Chess                 │
 └──────────────────────────────────────────────────────────────────┘
 
   Frontend ◄──WS──► Worker ◄──wss/getLogs──► Contracts ──► VRF Oracle
@@ -78,7 +79,7 @@ Player A                  Worker                  Contract           VRF
 | **SIWE Auth** | Autenticación EIP-4361 | [SIWE-CONSTITUTION.md](SIWE-CONSTITUTION.md) |
 | **SessionManager** | Mapa playerId → WebSocket | [WS-SERVER-CONSTITUTION.md](WS-SERVER-CONSTITUTION.md) |
 
-## Decisas de Diseno
+## Decisiones de Diseno
 
 | Decision | Eleccion | Razon |
 |---|---|---|

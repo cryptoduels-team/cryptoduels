@@ -11,12 +11,12 @@ A P2P competition between two players with matching USDC entry fees and a winner
 _Avoid_: Match, game, round
 
 **Tier**:
-A predefined USDC entry fee level (1, 5, 10, 25, 100) that determines the prize pool magnitude.
+A predefined USDC entry fee level (1, 5, 10, 25, 50, 100) that determines the prize pool magnitude.
 _Avoid_: Level, stake, bet amount
 
 **Matchmaking**:
 The process of pairing two players from the same game type and tier into a duel via FIFO queue.
-_Aavoid_: Pairing, matching, queue processing
+_Avoid_: Pairing, matching, queue processing
 
 ### Infrastructure
 
@@ -32,7 +32,7 @@ _Avoid_: Random number generator, RNG, oracle (too vague)
 
 **Skill Game**:
 A game where the outcome depends on player decisions (e.g., chess). Currently: Chess.
-_Aavoid_: Strategy game, brain game
+_Avoid_: Strategy game, brain game
 
 **VRF Game**:
 A game where the outcome is determined by a random seed (e.g., CoinFlip, Dice, HigherLower).
@@ -42,7 +42,7 @@ _Avoid_: Chance game, random game
 
 **Constitution**:
 A formal document defining non-negotiable invariants for a module. Each constitution specifies SUTs (Systems Under Test), INV-X properties, and failure modes.
-_Aavoid_: Spec, contract, invariant doc
+_Avoid_: Spec, contract, invariant doc
 
 **Saga**:
 An orchestration pattern for multi-step on-chain flows with compensation (rollback) on failure.

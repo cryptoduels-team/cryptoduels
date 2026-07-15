@@ -5,7 +5,7 @@
 ## Fase 1: Smart Contracts
 - [x] Setup Hardhat project con Solidity 0.8.28
 - [x] CryptoDuelsVault.sol (deposit, withdraw, createDuel, VRF, fees)
-- [x] GameResolver.sol (CoinFlip, Dice, HigherLower, Chess, Pong)
+- [x] GameResolver.sol (CoinFlip, Dice, HigherLower)
 - [x] UUPS Proxy pattern + `initialize()` + balance re-check atómico
 - [x] Tests unitarios exhaustivos + invariants property tests (`contracts/test/invariants/`)
 - [x] Deploy en Saigon testnet (Proxy + Implementation + initialize)
@@ -61,7 +61,7 @@
 - [ ] End-to-end testing en testnet (2 wallets) — smoke test manual
 - [ ] Verificar que ganador recibe monto correcto (on-chain verification)
 - [ ] Verificar distribución de fees a 3 wallets
-- [ ] Verificar cancelDuel si VRF no responde (~100 bloques)
+- [ ] Verificar cancelDuel si VRF no responde (~300 bloques / ~10 min)
 - [ ] Verificar withdraw independiente del backend
 - [ ] Verificar que VRF callback tardío tras cancelDuel no causa doble resolución
 - [ ] Verificar pause() no bloquea withdraw()

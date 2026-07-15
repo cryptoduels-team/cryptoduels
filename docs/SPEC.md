@@ -32,7 +32,7 @@ Plataforma web de duelos 1v1 P2P en la blockchain Ronin donde dos usuarios compi
 | Camino | Dónde se calcula el resultado | Confianza | Juegos |
 |--------|-------------------------------|-----------|--------|
 | **VRF** (`resolutionMode: 'vrf'`) | On-chain, en `GameResolver.resolve()` durante callback VRF | **Trustless** — el backend solo observa | CoinFlip, Dice, HigherLower |
-| **Skill** (`resolutionMode: 'skill'`) | Worker tras verificar replay, publica `replayHash` on-chain | **Trusted** pero auditable y disputable | Chess (post-MVP) |
+| **Skill** (`resolutionMode: 'skill'`) | Worker tras verificar replay, publica `replayHash` on-chain | **Trusted** pero auditable y disputable | Chess |
 
 ### Flujo técnico de un duelo
 
@@ -143,7 +143,7 @@ Los tres juegos comparten una **única cola de matchmaking** — el servidor asi
 | Dados | `1` | `(seed % 6)+1` vs `((seed>>8)%6)+1`, mayor gana | ~9s |
 | Higher/Lower | `2` | `(seed % 100)+1` vs `((seed>>8)%100)+1`, mayor gana | ~8s |
 
-### Skill Games (post-MVP)
+### Skill Games
 
 | Juego | Game Type | Resolución | Cola |
 |-------|-----------|------------|------|

@@ -185,8 +185,8 @@ Ver [GGA-rules.md](../GGA-rules.md) §Seguridad para volume caps y key rotation.
 - [ ] Access control en todas las funciones admin
 - [ ] VRF callback solo acepta del coordinator autorizado (address hardcoded)
 - [ ] Fee calculation en basis points no pierde precisión (USDC = 6 decimals, redondeo floor; remainder absorbido por `prize`, contabilizado vía `INV-Accounting`)
-- [ ] cancelDuel delay es suficiente para VRF normal (CANCEL_DELAY = 2000 bloques ~5 min en Ronin L2)
-- [ ] emergencyCancel timeout es razonable para incidentes (EMERGENCY_TIMEOUT = 6000 bloques ~15 min en Ronin L2)
+- [ ] cancelDuel delay es suficiente para VRF normal (CANCEL_DELAY = 300 bloques ~10 min en Ronin L2 @ ~2s)
+- [ ] emergencyCancel timeout es razonable para incidentes (EMERGENCY_TIMEOUT = 6000 bloques ~3.3h en Ronin L2 @ ~2s)
 - [ ] VRF callback tardío tras cancelación no causa doble resolución
 - [ ] Doble cancelación no devuelve fondos dos veces (status check)
 - [ ] Pause mechanism: `withdraw()` y `cancelDuel()` NUNCA se pausan

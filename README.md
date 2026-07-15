@@ -31,12 +31,16 @@ pnpm dev
 ## Documentation
 
 - [CONTEXT.md](CONTEXT.md) — Domain terminology and glossary
+- [docs/SPEC.md](docs/SPEC.md) — Project specification and overview
 - [docs/STACK.md](docs/STACK.md) — Full tech stack and versions
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System architecture
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — Coding conventions and standards
 - [docs/ECONOMY.md](docs/ECONOMY.md) — USDC economy, fees, tier system
 - [docs/GAMES.md](docs/GAMES.md) — Game types and rules
 - [docs/SECURITY.md](docs/SECURITY.md) — Security model and threat analysis
+- [docs/PHASES.md](docs/PHASES.md) — Implementation phases and roadmap
+- [docs/RONIN.md](docs/RONIN.md) — Ronin ecosystem reference
+- [docs/COMPETITORS.md](docs/COMPETITORS.md) — Competitor analysis
 - [GGA-rules.md](GGA-rules.md) — Automated code review rules (GGA)
 
 ## Contributing
