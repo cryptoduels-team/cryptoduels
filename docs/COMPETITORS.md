@@ -1,6 +1,9 @@
 # Competidores y oportunidades
 
-Estudio de mercado realizado 2026-03-27. Fuentes: 25+ sitios web, repos, documentacion publica.
+Estudio de mercado inicial realizado 2026-03-27, actualizado 2026-07-15.
+Fuentes: 25+ sitios web, repos, documentacion publica.
+**Nota**: Datos de mercado al 2026-03-27. Volumenes, fees y modelos pueden haber
+cambiado desde la ultima revision. Verificar fuentes antes de decisiones estrategicas.
 
 ## Competidores directos
 
@@ -61,29 +64,19 @@ Estudio de mercado realizado 2026-03-27. Fuentes: 25+ sitios web, repos, documen
 ## Ideas de competidores (evaluar post-MVP)
 
 ### Jackpot progresivo (inspirado en Cambria Excalibur)
-Parte del fee (ej: 0.5%) alimenta un pot comunitario que se sortea periodicamente.
-Genera retencion y expectativa. Cambria reporta que su jackpot Excalibur es uno de
-los mayores drivers de engagement.
+Parte del fee (0.5%) alimenta un pot comunitario sortea periodicamente. Driver principal de engagement en Cambria.
 
 ### YOLO mode (inspirado en Rollspace)
-Pot comunitario donde N jugadores (3-10) depositan la misma cantidad y uno gana todo.
-Mas viral que 1v1 (comparten en redes). Mecanica simple: cada jugador = 1 ticket,
-VRF elige el ganador. Fee sobre el pot total.
+N jugadores (3-10) depositan, uno gana todo. Mas viral que 1v1. Cada jugador = 1 ticket, VRF elige ganador.
 
 ### NFT profit-sharing (inspirado en Degen Coin Flip)
-Coleccion de NFTs cuyos holders reciben porcentaje de las fees de la plataforma.
-Incentiva retencion a largo plazo sin crear un token especulativo. DCF reporta que
-sus NFTs tienen floor price estable porque el yield es real (basado en volumen).
+NFTs cuyos holders reciben % de fees. Yield real (basado en volumen) mantiene floor price estable.
 
 ### Rakeback por volumen (inspirado en Cambria)
-Devolver parte del fee como recompensa proporcional al volumen del jugador.
-Retiene a los jugadores de alto volumen (whales). Implementable como credito
-de balance interno, no como token.
+Devolver parte del fee proporcional al volumen. Retiene whales. Implementable como credito de balance interno.
 
 ### Gasless gameplay (inspirado en Token Yugijo)
-Firmas EIP-712 en vez de transacciones on-chain para cada accion. CryptoDuels
-ya planea esto con el modelo deposito+operator (el jugador deposita una vez,
-juega N duelos sin firmar, el operator envia las TX).
+EIP-712 en vez de transacciones por accion. CryptoDuels ya planea esto con deposito+operator.
 
 ## Analisis regulatorio
 
@@ -98,43 +91,31 @@ juega N duelos sin firmar, el operator envia las TX).
 Analisis etico de las webs publicas de Rollspace, Degen Coin Flip y Cambria.
 
 ### Rollspace — Mejores patrones
-
-- **Resultado instantaneo sin matchmaking**: No espera oponente. Contrato resuelve directo. Elimina cold-start.
-- **Historial en tiempo real**: Tabla "Recent Flip Stats" via WebSocket. Crea sensacion de actividad.
-- **Input de cantidad libre**: Sin tiers fijos. Botones 1/2 y 2x para ajuste rapido.
-- **i18n automatico**: Detecta idioma del navegador.
-- **Audio toggle visible**: Sonido on/off en esquina. Los juegos necesitan feedback sonoro.
-- **Debilidad**: Sin USDC, estetica meme (Pepe), multiplicadores variables sugieren pool model no P2P puro.
+- **Resultado instantaneo sin matchmaking**: Contrato resuelve directo, elimina cold-start.
+- **Historial en tiempo real**: "Recent Flip Stats" via WebSocket. Sensacion de actividad.
+- **Input libre + i18n + audio toggle**: UX sin friccion. Debilidad: estetica meme, sin USDC.
 
 ### Degen Coin Flip — Mejores patrones
-
-- **LAST FLIPS ticker**: Barra superior con resultados H/T en tiempo real. Accion constante.
-- **Fairness bar**: HEADS 50% / TAILS 50% historico visible. Transparencia verificable.
-- **Streak display**: "Doubled 7 times" en recent plays. Gamificacion + FOMO.
-- **Compliance visible**: Licencia Anjouan Gaming Board, links KYC y Responsible Gaming en footer.
-- **Eventos tematicos**: "$125K Spirit Gate Breach" — retencion via eventos temporales.
-- **Debilidad**: No es P2P (casa), 3.5% edge, solo SOL, estetica degen no premium.
+- **LAST FLIPS ticker + fairness bar + streaks**: Transparencia + gamificacion + FOMO.
+- **Compliance visible**: Licencia Anjouan, KYC, Responsible Gaming en footer.
+- **Eventos tematicos**: Retencion via eventos temporales. Debilidad: no P2P, 3.5% edge, solo SOL.
 
 ### Cambria — Mejores patrones
-
-- **Prueba social masiva**: "360K registered" en hero. Numero concreto genera confianza.
-- **"Risk-to-earn"**: Framing inteligente que evita "gambling". Mejor posicion regulatoria.
-- **Produccion visual alta**: Pixel art profesional, animaciones en hero. Se siente como juego real.
-- **Seasons**: Eventos temporales con leaderboard + premios. Genera urgencia y retencion.
-- **Debilidad**: Barrera de entrada alta (RPG), sin USDC, sin juegos instantaneos.
+- **Prueba social masiva + "risk-to-earn" framing**: 360K registered, posicion regulatoria inteligente.
+- **Seasons + leaderboard**: Urgencia y retencion. Debilidad: barrera alta (RPG), sin USDC.
 
 ### Mejores practicas que CryptoDuels debe implementar
 
-| Practica | Fuente | Prioridad | Fase |
-|----------|--------|-----------|------|
-| Feed de actividad en vivo (jugadas recientes) | Rollspace, DCF | Alta | MVP |
-| Fairness stats visibles (% Cara/Cruz historico) | DCF | Alta | MVP |
-| Audio feedback (flip, win, lose) | Rollspace | Alta | MVP |
-| Streaks/rachas en lobby | DCF | Media | Post-MVP |
-| Eventos temporales/seasons | DCF, Cambria | Media | Post-MVP |
-| i18n (espanol + ingles) | Rollspace | Media | Post-MVP |
-| Compliance visible (responsible gaming) | DCF | Media | Pre-mainnet |
-| Prueba social en hero (duelos jugados, volumen) | Cambria | Baja | Landing page |
+| Practica | Fuente | Fase |
+|----------|--------|------|
+| Feed de actividad en vivo | Rollspace, DCF | MVP |
+| Fairness stats visibles (%) | DCF | MVP |
+| Audio feedback (flip, win, lose) | Rollspace | MVP |
+| Streaks/rachas en lobby | DCF | Post-MVP |
+| Eventos temporales/seasons | DCF, Cambria | Post-MVP |
+| i18n (espanol + ingles) | Rollspace | Post-MVP |
+| Compliance visible (responsible gaming) | DCF | Pre-mainnet |
+| Prueba social en hero | Cambria | Landing |
 
 ## Riesgos de mercado
 
