@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. Zod 4.4 estable para validacion de mensajes (ver skill `zod-4`). ws 8.21.0 — `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. Protocolo de mensajes vigente. Zod 4: `z.uuid()` reemplaza deprecated `z.string().uuid()` (RFC 9562/4122), `z.strictObject()`/`z.looseObject()` reemplazan `.strict()`/`.passthrough()`, `z.treeifyError()`/`z.flattenError()` reemplazan deprecated `.flatten()`/`.format()`.
+> Verificado: 2026-07-16. Zod 4.4 estable para validacion de mensajes (ver skill `zod-4`). ws 8.21.1 (latest, 2026-07-14) — `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. 8.21.1 bugfix: empty fragments cuentan hacia limite; defaults de `maxBufferedChunks` y `maxFragments` reducidos (fuente: https://github.com/websockets/ws/releases/tag/8.21.1). Protocolo de mensajes vigente. Zod 4: `z.uuid()` reemplaza deprecated `z.string().uuid()` (RFC 9562/4122), `z.strictObject()`/`z.looseObject()` reemplazan `.strict()`/`.passthrough()`, `z.treeifyError()`/`z.flattenError()` reemplazan deprecated `.flatten()`/`.format()`.
 >
 > Refresh 2026-05 (primera iteración): añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many.
 >
@@ -372,7 +372,7 @@ import { z } from 'zod';
 const EnvelopeBase = z.object({
   v:   z.literal(1),
   ts:  z.number().int().positive(),
-  cid: z.string().uuid().optional(),
+  cid: z.uuid().optional(),
 });
 
 const AuthSchema       = EnvelopeBase.extend({ type: z.literal('auth'),       data: z.object({ token: z.string().min(1).max(2048) }) });
