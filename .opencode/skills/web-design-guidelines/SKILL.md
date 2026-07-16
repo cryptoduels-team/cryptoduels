@@ -16,7 +16,7 @@ metadata:
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-05-15 — Refresh Q2 2026. Vercel WIG agent skill activo desde 2026-01-12; WCAG 3.0 Working Draft (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
+> Verificado: 2026-07-16 — Refresh Q3 2026. ARIA 1.3 Editor's Draft (Jul 2026) — cambios substantivos integrados. Vercel WIG activo desde 2026-01-12; WCAG 3.0 WD (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
 
 ## Context Economy
 
@@ -37,6 +37,8 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 |----------|----------------|--------|-------------|
 | **WCAG 2.2** | Recommendation (Oct 2023) | Legal AA en EU/USA | OBLIGATORIO — usar como baseline |
 | **WCAG 3.0** | Working Draft (Mar 2026, 174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
+| **WCAG 2.3** | Working Draft (2026) | Borrador temprano | Monitorear, no migrar |
+| **ARIA 1.3** | Editor's Draft (Jul 9, 2026) | ED — no Recommendation | Watch-breaking + new features (ver sección ARIA 1.3 Delta) |
 | **Vercel WIG** | Living spec, agent skill (Jan 2026) | Activo | Aplicar todas las reglas |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
@@ -102,6 +104,38 @@ WCAG 2.2 (Recommendation Oct 2023) anadio 9 criterios sobre 2.1. Los 3 mas relev
 | **2.5.7 Dragging Movements** | AA | Toda accion con drag tiene alternativa single-pointer (click, tap). Aplica a sliders, drag-to-reorder, swipe gestures |
 | **2.5.8 Target Size (Minimum)** | AA | Targets >= 24x24 CSS px (excepciones: inline en texto, default UA, esencial) |
 
+## ARIA 1.3 Delta (Editor's Draft — Jul 9, 2026)
+
+ARIA 1.3 Editor's Draft trae cambios substantivos que afectan directamente la implementacion de atributos ARIA en CryptoDuels. **No es Recommendation** — pero si ya se usa `aria-errormessage`, `aria-haspopup`, o live regions, las reglas siguientes aplican. (fuente: https://w3c.github.io/aria/)
+
+### Breaking changes — verificar y adaptar
+
+| Atributo | Cambio ARIA 1.3 | Impacto en CryptoDuels |
+|----------|-----------------|------------------------|
+| `aria-haspopup` | `false` debe ser **ignorado** por UAs. No exponer a AT APIs. | Si algo lee el valor expuesto, comportamiento asincronico puede cambiar. Reemplazar con `aria-expanded` donde aplique. |
+| `aria-atomic` | **Sin default**. Debe declararse explicitamente. | Live regions sin `aria-atomic` pueden anunciarse parcial en AT. Declarar `aria-atomic="true"` o `false` explicitamente. |
+| `aria-errormessage` | Pasa a **IDREF list** (multi-valued). Antes era IDREF simple. | Si hay codigo JS que lee el atributo expectando un solo target, adaptar para leer `aria-errormessage.split(/\s+/)`. |
+| `aria-level` | Restringido a valores **solo 1–6** (alineado con heading levels HTML). | Validar que cualquier `aria-level` manual este dentro del rango. |
+
+### Patrones nuevos recomendados
+
+| Patron | Descripcion | Cuando usar |
+|--------|-------------|-------------|
+| `role="presentation"` | Elemento sin exposicion AT. | Reemplazar `role="none"` (sinonimo, pero `presentation` es el termino normativo). |
+| `role="generic"` | Mantiene en accessibility tree sin rol especial. | Contenedores estructurales sin semantica de rol (en vez de confusion entre `role="none"` y `aria-hidden`). |
+| `aria-details` | Atributo IDREF list (multi-valued). | Vincular un elemento a multiples fuentes de detalle (ej. reglas + historial en resultado de juego). |
+| `search` role | Role base; concept point al HTML spec. | Para elementos que cumplen la funcion de busqueda de la pagina (search form). |
+| `aria-braillelabel` | Alineado con prohibiciones de `aria-label`. | Si se usa braille AT, respetar misma regla de exclusion. |
+| Live region user-trigger | UAs pueden ignorar cambios dentro de live regions trigger de usuario. | Previene doble-anuncio — no es bug, es feature (ARIA 1.3, [1939]) |
+
+### Validacion pre-commit — nuevos atributos
+
+Anadir al Pre-Commit Checklist:
+- [ ] `aria-haspopup` NO se usa con valor `false` — usar `aria-expanded` donde aplique. (ARIA 1.3 ED [2030](https://w3c.github.io/aria/#2030))
+- [ ] `aria-atomic` declarado explicitamente en live regions. (ARIA 1.3 ED [1894](https://w3c.github.io/aria/#1894))
+- [ ] `aria-errormessage` compatible con IDREF multi-valued. (ARIA 1.3 ED [1802](https://w3c.github.io/aria/#1802))
+- [ ] `aria-level` entre 1 y 6 si se usa. (ARIA 1.3 ED [1873](https://w3c.github.io/aria/#1873))
+
 ## Vercel WIG — reglas adicionales (Jan 2026 agent skill)
 
 Mas alla de las 10 core, WIG enfatiza:
@@ -153,6 +187,10 @@ Cross-ref: ver `core-web-vitals` skill para diagnostico y fixes.
 - Fechas, horas, números y moneda formateados según el locale del usuario. Usar `Intl.NumberFormat`, `Intl.DateTimeFormat`.
 - **USDC amounts** (crítico CryptoDuels): `BigInt → string → Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })`. NUNCA `parseFloat(formatUnits(...)).toFixed(2)`.
 
+### SEO y AI crawlers
+- **`htmlLimitedBots`** (Next.js 16): considerar agregar `GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended` para bloquear AI training crawlers. Disponible desde Next.js v15.2.0. (fuente: https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots)
+- **FAQPage rich results** eliminados por Google (May 2026). JSON-LD sigue util como senal de citacion para AI Overviews. (fuente: https://developers.google.com/search/blog/2025/11/update-on-our-efforts)
+
 ### AI Slop Traps (anti-patterns de generación AI)
 Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: `soft-skill#ai-slop-traps`.
 
@@ -165,6 +203,7 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | `ring-1` focus | shadcn default `focus-visible:ring-1` | Cambiar a `ring-2` |
 | `h-screen` | Layout wrapper con `h-screen` | `min-h-[100dvh]` |
 | Lucide icons | `import { X } from 'lucide-react'` | `import { X } from '@phosphor-icons/react'` |
+| `aria-haspopup="false"` | Atributo con valor `false` — ARIA 1.3 UAs ignoran | Eliminar o reemplazar con `aria-expanded` |
 
 ## Pre-Commit Review Checklist
 
@@ -185,6 +224,8 @@ Ejecutar antes de cada PR que toque UI. Si algún item falla → NO mergear sin 
 - [ ] Formularios: Enter submits, labels en cada input, idempotency key en TXs
 - [ ] Animaciones respetan `prefers-reduced-motion`
 - [ ] INP estimado <200ms para las interacciones más frecuentes del flow
+- [ ] `aria-haspopup` sin valor `false` — usar `aria-expanded` donde aplique (ARIA 1.3 ED)
+- [ ] `aria-atomic` declarado explicitamente en live regions (ARIA 1.3 ED)
 
 ## Guidelines Source (set completo, fresh)
 

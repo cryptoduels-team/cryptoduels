@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Senior UI/UX Engineer"
 ---
 
-> Verificado: 2026-05-15. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados.
+> Verificado: 2026-07-16. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern, animateView core, Motion+ Carousel/Ticker, collision detection, Geist Pixel). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados.
 
 # High-Agency Frontend Skill
 
@@ -123,7 +123,10 @@ To actively combat generic AI designs, systematically implement these high-end c
 * **"Liquid Glass" Refraction:** When glassmorphism is needed, go beyond `backdrop-blur`. Add a 1px inner border (`border-white/10`) and a subtle inner shadow (`shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]`) to simulate physical edge refraction.
 * **Magnetic Micro-physics (If MOTION_INTENSITY > 5):** Implement buttons that pull slightly toward the mouse cursor. **CRITICAL:** NEVER use React `useState` for magnetic hover or continuous animations. Use EXCLUSIVELY Framer Motion's `useMotionValue` and `useTransform` outside the React render cycle to prevent performance collapse on mobile.
 * **Perpetual Micro-Interactions:** When `MOTION_INTENSITY > 5`, embed continuous, infinite micro-animations (Pulse, Typewriter, Float, Shimmer, Carousel) in standard components (avatars, status dots, backgrounds). Apply premium Spring Physics (`type: "spring", stiffness: 100, damping: 20`) to all interactive elements—no linear easing.
-* **Layout Transitions:** Always utilize Framer Motion's `layout` and `layoutId` props for smooth re-ordering, resizing, and shared element transitions across state changes.
+ * **Motion+ Carousel (Nov 2025 +6kb):** Infinite loops, smart pagination, `wheelSwipe` gesture for data streams. Use for live leaderboard feeds, ticker price bars, auto-scrolling duel feeds. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel)
+ * **Motion+ Ticker (Jun 2025):** Infinite-scroll ticker with its own engine. Use for USDC/RON price bars, live duel feeds, real-time odds. Prefer over CSS marquee for data-driven horizontal strips. (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
+ * **Collision Detection for Hover [2026]:** Slab method — fixed to fix for tunnelling in hover detection. Use for interactive grids (game selection, tier cards) where hover detection was unreliable with overlapping elements. (fuente: https://motion.dev/magazine/collision-detection-in-hover-detection)
+ * **Layout Transitions:** Always utilize Framer Motion's `layout` and `layoutId` props for smooth re-ordering, resizing, and shared element transitions across state changes.
 * **Staggered Orchestration:** Do not mount lists or grids instantly. Use `staggerChildren` (Framer) or CSS cascade (`animation-delay: calc(var(--index) * 100ms)`) to create sequential waterfall reveals. **CRITICAL:** For `staggerChildren`, the Parent (`variants`) and Children MUST reside in the identical Client Component tree. If data is fetched asynchronously, pass the data as props into a centralized Parent Motion wrapper.
 
 ## 5. PERFORMANCE GUARDRAILS
@@ -145,6 +148,7 @@ To actively combat generic AI designs, systematically implement these high-end c
 * **1-3 (Static):** No automatic animations. CSS `:hover` and `:active` states only.
 * **4-7 (Fluid CSS):** Use `transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1)`. Use `animation-delay` cascades for load-ins. Focus strictly on `transform` and `opacity`. Use `will-change: transform` sparingly.
 * **8-10 (Advanced Choreography):** Complex scroll-triggered reveals or parallax. Use Framer Motion hooks. NEVER use `window.addEventListener('scroll')`.
+ * **animateView() [Level 6+ default]:** For route/page transitions from Motion v12, `animateView()` replaces manual VTA — auto-grouping, stagger, interruption queuing. Import from `"motion"` core (v12.42.2+). Preferred for CryptoDuels duel-card → duel detail morphs. (fuente: https://motion.dev/docs/animate-view)
 
 ### VISUAL_DENSITY (Level 1-10)
 * **1-3 (Art Gallery Mode):** Lots of white space. Huge section gaps. Everything feels very expensive and clean.
@@ -163,7 +167,8 @@ To guarantee a premium, non-generic output, you MUST strictly avoid these common
 * **NO Custom Mouse Cursors:** They are outdated and ruin performance/accessibility.
 
 ### Typography
-* **NO Inter Font:** Banned. Use `Geist`, `Outfit`, `Cabinet Grotesk`, or `Satoshi`.
+* **NO Inter Font:** Banned. Use `Geist`, `Geist Pixel` (bitmap-inspired, Vercel Feb 2026), `Outfit`, `Cabinet Grotesk`, or `Satoshi`. |
+* **Geist Pixel [2026]:** Vercel's bitmap-inspired typeface launched Feb 2026. Use for display/hero text when a retro-digital or pixel-perfect aesthetic is desired (e.g., gaming platforms, Web3 dashboards). Not a replacement for Geist in body text — use for headlines only. (fuente: https://vercel.com/blog/introducing-geist-pixel) |
 * **NO Oversized H1s:** The first heading should not scream. Control hierarchy with weight and color, not just massive scale.
 * **Serif Constraints:** Use Serif fonts ONLY for creative/editorial designs. **NEVER** use Serif on clean Dashboards.
 
@@ -225,7 +230,8 @@ Do not default to generic UI. Pull from this library of advanced concepts to ens
 * **Mega Menu Reveal:** Full-screen dropdowns that stagger-fade complex content.
 
 ### Layout & Grids
-* **Bento Grid:** Asymmetric, tile-based grouping (e.g., Apple Control Center).
+ * **Collision Detection Hover [2026]:** Slab-method hover detection for interactive grids — fixes tunnelling on overlapping/adjacent elements. Prefer over CSS `:hover` for game selection grids and tier cards where hover reliability is critical. (fuente: https://motion.dev/magazine/collision-detection-in-hover-detection)
+ * **Bento Grid:** Asymmetric, tile-based grouping (e.g., Apple Control Center).
 * **Masonry Layout:** Staggered grid without fixed row heights (e.g., Pinterest).
 * **Chroma Grid:** Grid borders or tiles showing subtle, continuously animating color gradients.
 * **Split Screen Scroll:** Two screen halves sliding in opposite directions on scroll.
@@ -246,6 +252,7 @@ Do not default to generic UI. Pull from this library of advanced concepts to ens
 * **Zoom Parallax:** A central background image zooming in/out seamlessly as you scroll.
 * **Scroll Progress Path:** SVG vector lines or routes that draw themselves as the user scrolls.
 * **View Transitions API (2026 default):** For route changes and DOM-state swaps, prefer the native **View Transitions API** over hand-rolled FLIP libraries. SPA: wrap navigation in `document.startViewTransition(() => updateDOM())`. MPA (cross-document, same-origin): opt in via `@view-transition { navigation: auto }` in CSS — zero JS. Use `view-transition-name: <id>` on shared elements (e.g. duel card → duel detail hero) for morphed shared-element transitions. Keep total duration **200–400ms**, name fewer than ~20 elements (each pair = 2 GPU snapshots in memory). Pair with **Speculation Rules** (`<script type="speculationrules">`) to prerender likely next routes so the transition starts on already-painted content.
+ * **animateView() (Motion v12 core, Jun 2026):** `import { animateView } from "motion"` moved to core. Supercharged wrapper over VTA — auto-grouping, auto-cropping, layer naming, stagger, and interruption queuing. Use `animateView().add(".duel-card")` to batch-page transitions. Use `.enter()` / `.exit()` with keyframes for elements that appear/disappear without CSS pseudo-elements. Preferred over manual VTA for CryptoDuels duel-card → duel-detail transitions. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us) |
 
 ### Galleries & Media
 * **Dome Gallery:** A 3D gallery feeling like a panoramic dome.
@@ -294,9 +301,9 @@ All cards must contain **"Perpetual Micro-Interactions."** Use the following Fra
 ### C. The 5-Card Archetypes (Micro-Animation Specs)
 Implement these specific micro-animations when constructing Bento grids (e.g., Row 1: 3 cols | Row 2: 2 cols split 70/30):
 1. **The Intelligent List:** A vertical stack of items with an infinite auto-sorting loop. Items swap positions using `layoutId`, simulating an AI prioritizing tasks in real-time.
-2. **The Command Input:** A search/AI bar with a multi-step Typewriter Effect. It cycles through complex prompts, including a blinking cursor and a "processing" state with a shimmering loading gradient. **Motion+ shortcut:** If `motion-plus` is installed (v2.11.1+), use the built-in `<Typewriter>` or `<ScrambleText>` primitives instead of hand-rolling character animation logic.
+2. **The Command Input:** A search/AI bar with a multi-step Typewriter Effect. It cycles through complex prompts, including a blinking cursor and a "processing" state with a shimmering loading gradient. **Motion+ shortcut:** If `motion-plus` is installed (v2.11.1+), use the built-in `<Typewriter>` or `<ScrambleText>` primitives instead of hand-rolling character animation logic. **Ticker shortcut:** For live data streams, prefer `<Ticker>` over hand-rolled infinite scroll loops (Motion+ Ticker, Jun 2025). (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
 3. **The Live Status:** A scheduling interface with "breathing" status indicators. Include a pop-up notification badge that emerges with an "Overshoot" spring effect, stays for 3 seconds, and vanishes.
-4. **The Wide Data Stream:** A horizontal "Infinite Carousel" of data cards or metrics. Ensure the loop is seamless (using `x: ["0%", "-100%"]`) with a speed that feels effortless.
+4. **The Wide Data Stream:** A horizontal "Infinite Carousel" of data cards or metrics. **Motion+ shortcut:** Prefer built-in `<Carousel>` with `wheelSwipe` gesture over hand-rolled `x: ["0%", "-100%"]` loops — auto-tiling, smart pagination, seamless infinite. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel) For ticker-style data (prices, odds), use `<Ticker>` instead. (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
 5. **The Contextual UI (Focus Mode):** A document view that animates a staggered highlight of a text block, followed by a "Float-in" of a floating action toolbar with micro-icons.
 
 ## 10. FINAL PRE-FLIGHT CHECK
