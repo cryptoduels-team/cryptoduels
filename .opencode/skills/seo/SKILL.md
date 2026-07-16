@@ -1,12 +1,12 @@
 ---
 name: seo
-description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability"
+description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, ARIA 1.3 impact on Core Vitals, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability"
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.2"
-  updated: "2026-07-11"
-  stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14"
+  version: "2.3"
+  updated: "2026-07-16"
+  stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14, ARIA 1.3"
 scope: frontend
 auto_invoke:
   - "improve SEO"
@@ -99,7 +99,7 @@ export default function robots(): MetadataRoute.Robots {
 
 **Key**: Block all app screens (wallet-gated). Allow landing + public info pages.
 
-> **AI crawler control (2026)**: To opt-in/out of AI training crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended), add specific user-agent rules. Detail in [references/ai-search-2026.md](references/ai-search-2026.md).
+> **AI crawler control (2026)**: To opt-in/out of AI training crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended), add specific user-agent rules. **Best Practice**: Use `htmlLimitedBots` in `next.config.js` for granular control — configure `GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended` via `htmlLimitedBots` config to prevent these crawlers from rendering/processing your HTML. See [Next.js htmlLimitedBots docs](https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots). Detail in [references/ai-search-2026.md](references/ai-search-2026.md).
 
 ---
 
@@ -145,7 +145,15 @@ El schema sigue siendo útil exclusivamente como señal de citación para AI Ove
 - [Schema.org Validator](https://validator.schema.org/) — syntax check (more permissive)
 - Search Console URL Inspection — verify what Google parsed in production
 
+**ARIA 1.3 note (Jul 2026)**: `aria-details` is a new attribute that accepts multiple IDREFs — use when connecting content to supplementary information without hiding it from screen readers. Does not replace HTML attributes (`aria-describedby` for single reference). `aria-atomic` no longer defaults to `false` — must be declared explicitly. See [ARIA 1.3 Editor's Draft](https://w3c.github.io/aria/).
+
+**ARIA 1.3 breaking**: `aria-errormessage` now accepts IDREF list (multiple references). `aria-level` restricted to values 1-6 only.
+
 **Security**: `JSON.stringify` is safe when we control the data. If user-generated content ever enters JSON-LD, sanitize `<` as `<` to prevent XSS.
+
+### WCAG 3.0 status (2026)
+
+WCAG 3.0 is currently a **Working Draft** (Mar 2026) with a Bronze/Silver/Gold conformance model. Target release: ~2028-2030. **Not adoptable yet.** Continue targeting WCAG 2.2 AA as the compliance baseline. Monitor [W3C WCAG page](https://www.w3.org/WAI/standards-guidelines/wcag/) for updates.
 
 ---
 
@@ -335,10 +343,13 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 - [Next.js Metadata API](https://nextjs.org/docs/app/api-reference/functions/generate-metadata)
 - [Next.js Metadata & OG Images Guide](https://nextjs.org/docs/app/getting-started/metadata-and-og-images)
 - [Next.js JSON-LD Guide](https://nextjs.org/docs/app/guides/json-ld)
+- [Next.js htmlLimitedBots config](https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots)
 - [Google Search Central — Updates](https://developers.google.com/search/updates)
 - [Google Search Central — Core Updates](https://developers.google.com/search/docs/appearance/core-updates)
 - [Google Structured Data Intro](https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data)
 - [Schema.org](https://schema.org/)
+- [ARIA 1.3 Editor's Draft](https://w3c.github.io/aria/)
+- [W3C WCAG](https://www.w3.org/WAI/standards-guidelines/wcag/) — current specs + WCAG 3.0 status
 - [web.dev Core Web Vitals](https://web.dev/articles/vitals)
 
 ### Internal references (deep-dive)

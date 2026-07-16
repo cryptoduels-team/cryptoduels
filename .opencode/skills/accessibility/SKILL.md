@@ -9,7 +9,7 @@ metadata:
   updated: "2026-05-15"
   wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025)"
   wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
-  aria_watch: "WAI-ARIA 1.3 First Public Working Draft (2024-01, evolving)"
+  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Jul 2026 — progressing to Rec committment)"
 scope: frontend
 auto_invoke:
   - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
@@ -54,6 +54,11 @@ incluso si la app técnicamente es accesible.
 El Working Draft de marzo 2026 renombró "outcomes" → "requirements" (174 ítems). El modelo
 de conformidad cambia a Bronze/Silver/Gold (Bronze ≈ WCAG 2.2 AA). **No adoptable aún** —
 ningún regulador lo exige. Todo lo que se haga en WCAG 2.2 AA rollforward automáticamente a Bronze.
+
+### WCAG 2.3 — Working Draft 2026 (monitor only)
+
+WCAG 2.3 Working Draft publicado 2026 — cambios incrementales, NO migrar. Monitorear pero
+priorizar WCAG 2.2 AA (estable + ISO). Source: https://www.w3.org/WAI/standards-guidelines/wcag/
 
 ---
 
@@ -150,15 +155,35 @@ Regla rápida:
 
 Default: ARIA 1.2 en todo código de producción. Adoptar 1.3 solo cuando AT support verificado.
 
+Breaking changes (ARIA 1.3 Editor's Draft, Jul 2026):
+- **`aria-haspopup=false`** → user agents DEBEN ignorarlo (antes: exponía popup status a AT).
+  Source: https://w3c.github.io/aria/#2030
+- **`aria-atomic`** → ya NO tiene default. Debe declararse explícitamente.
+  Source: https://w3c.github.io/aria/#1894
+  **CryptoDuels gotcha**: el ejemplo de live regions linea 269 ya usa `aria-atomic="true"` — asegurarse que TODOS los live regions declaren `aria-atomic` explicito, no dar por hecho el default.
+- **`aria-errormessage`** → pasa a IDREF list (multi-valued, antes single IDREF).
+  Source: https://w3c.github.io/aria/#1802
+- **`role=presentation` `vs role="generic"`** → diferenciacion de AT exposure:
+  `presentation` = no expuesto a AT, `generic` = expuesto con semantica genérica.
+  Source: https://w3c.github.io/aria/#1959
+
+Adopción activa:
+
 | ARIA 1.3 | Adoptar ahora? | Caso CryptoDuels |
 |----------|----------------|-----------------|
 | `aria-description` | Sí — fallback graceful | Contexto en botones deposit/withdraw |
-| `aria-braillelabel` | Sí — solo valor añadido | "+5 USDC" compacto en braille |
-| `aria-details` (múltiples IDREFs) | Sí — amplio soporte | Enlazar reglas + historial a resultado |
+| `aria-braillelabel` | Sí — solo braille reader | "+5 USDC" compacto en braille |
+| `aria-brailleDescription` | Sí — solo braille reader | Descripcion extendida en flujos deposit/withdraw |
+| `aria-details` (multiple IDREFs) | Sí — amplio soporte | Enlazar reglas + historial a resultado |
+| `aria-level` (1-6, restringido) | Opcional | Niveles de nested game instructions |
 | `role="mark"` | Opcional | Highlight movimiento ganador |
 | `aria-actions` | No | Solo Safari TP bajo flag |
 
-Regla: nunca reemplazar `aria-describedby` con `aria-description` — usar ambos (aditivo).
+Reglas:
+- Nunca reemplazar `aria-describedby` con `aria-description` — usar ambos (aditivo).
+- `role="presentation"` ≠ `role="generic"` — `presentation` no expone a AT, `generic` si expone semantica genérica.
+- `aria-errormessage` puede listar multiples IDs separados por espacio (IDREF list).
+- `aria-haspopup=false` es signal NO-op — no confiar en el atributo para "desactivar popup".
 
 ---
 
@@ -264,6 +289,15 @@ páginas, debe aparecer en la misma posición relativa en todas ellas.
 | Estado transacción (depositando) | `polite` | Proceso background |
 | Error "Fondos insuficientes" | `assertive` | Atención inmediata |
 | VRF "Duelo en proceso..." | `polite` | Estado transitorio |
+
+**Gotcha `aria-atomic`** (ARIA 1.3): ya no tiene default — TODOS los live regions DEBEN declararlo
+explicito. `aria-atomic="true"` = leer whole content al cambiar, `false` = solo texto nuevo.
+
+**Gotcha live region timing** (ARIA 1.3 Editor's Draft): user agents pueden ignorar cambios en live
+regions trigger por usuario (ej: cambio de estado tras interaccion con el elemento mismo).
+Si el status cambia como resultado de un click/drag del jugador, puede que no se anuncie.
+Solution: en live region result-trigger-interaccion, anadir delay minimo (~50ms) o usar `role="alert"`
+en lugar de `role="status"` para forzar announcement. Source: https://w3c.github.io/aria/#1939
 
 ```tsx
 <div role="status" aria-live="polite" aria-atomic="true">
