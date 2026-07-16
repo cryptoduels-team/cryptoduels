@@ -1,8 +1,8 @@
 # Patrones de composicion React
 
-**Version 2.2.0**
+**Version 2.3.0**
 Vercel Engineering (adaptado para CryptoDuels)
-Verificado: 2026-07-11
+Verificado: 2026-07-16
 
 > **Nota:**
 > Este documento es principalmente para agentes y LLMs al mantener,
@@ -38,6 +38,9 @@ Verificado: 2026-07-11
 4. [APIs de React 19](#4-apis-de-react-19) -- **ALTO**
    - 4.1 Cambios de API en React 19
    - 4.2 Composicion con Actions, useActionState y useOptimistic
+   - 4.3 Activity stable
+   - 4.4 useEffectEvent
+   - 4.5 cacheSignal
 5. [React Compiler](#5-react-compiler) -- **ALTO**
    - 5.1 No memoizacion manual
 6. [Composicion Server/Client](#6-composicion-serverclient) -- **ALTO**
@@ -118,6 +121,22 @@ Las Actions son la primitiva de composicion para mutaciones:
 - Encajan con compound components — el provider expone la action, los subcomponentes la consumen via context
 - **CryptoDuels**: DepositForm/WithdrawForm en `wallet/`, JoinDuel optimistic en `lobby/`, SIWE en `auth/`
 - **Gotcha**: mutaciones on-chain NO caben en Server Action — la Action orquesta la llamada al worker
+
+**4.3 Activity stable** -- ALTO
+- `<Activity mode="visible|hidden">` estable para Suspense prioritization de sibling branches
+- `<ViewTransition>` para animaciones de navegacion nativas
+- Seguro para produccion en React 19.2+
+
+**4.4 useEffectEvent** -- ALTO *(React 19.2.10+)*
+- `useEffectEvent` separa handlers de UI del scope closure de `useEffect`
+- Usar para callbacks pasados a efectos: WS `onmessage`, event listeners, timeouts
+- Evita re-creacion del efecto en cada render al cambiar las refs del handler
+- **CryptoDuels**: `useWebSocket` envuelve `onMessage` con `useEffectEvent` para acceder a props sin invalidar deps del `useEffect`
+
+**4.5 cacheSignal** -- ALTO
+- `cacheSignal()` devuelve `AbortSignal` que se aborta al desmontar el RSC
+- Usar con `cache()` para fetch cancellation en Server Components
+- **CryptoDuels**: `createCancellableCache()` envuelve `cache()` + `cacheSignal()` para cancelacion automatica de fetches on-chain al navegar fuera del component
 
 ### 5. React Compiler (ALTO)
 

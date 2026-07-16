@@ -270,4 +270,32 @@ gsap.to(".result-card", {
 - ❌ Assume **mapRange** / **normalize** handle units — they work on numbers only
 - ❌ Override or rely on undocumented behavior
 
-Learn more: https://gsap.com/docs/v3/HelperFunctions
+## Nuevas Helpers en v3.15 (separadas de gsap.utils)
+
+GSAP 3.15 añadió ~30 helper functions *standalone* (no en `gsap.utils`). Las relevantes para CryptoDuels:
+
+- **pluckRandomFrom(array)** — pluck valores aleatorios sin repetición hasta agotar el array. Útil para seleccionar oponentes únicos por ronda.
+```javascript
+// helper standalone (no gsap.utils)
+function pluckRandomFrom(arr) {
+  return (arr.eligible && arr.eligible.length
+    ? arr.eligible
+    : (arr.eligible = gsap.utils.shuffle(arr.slice(0)))
+  ).pop();
+}
+const opponents = ["alice.ron", "bob.ron", "charlie.ron"];
+const pluck = pluckRandomFrom(opponents);
+pluck(); // "bob.ron", luego "alice.ron"... hasta agotar y reiniciar
+```
+- **weightedRandom(values, ease)** — pluck aleatorio con curva de ponderación via ease.
+- **getDirectionalSnapFunc(from, to, snap)** — snap a un valor en dirección específica (útil para animaciones con eje definido).
+- **trackDirection(animation)** — rastrea dirección del playhead (forwards/reverse) sin onReverse().
+
+Referencia completa de helpers: https://gsap.com/docs/v3/HelperFunctions/
+
+## See Also
+
+- Utility Methods (gsap.utils): https://gsap.com/docs/v3/GSAP/UtilityMethods/
+- GSAP & React: https://gsap.com/resources/React
+- Cheatsheet: https://gsap.com/cheatsheet
+- AI Skills: https://github.com/greensock/gsap-skills

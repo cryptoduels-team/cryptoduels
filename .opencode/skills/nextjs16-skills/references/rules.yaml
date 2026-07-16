@@ -1,4 +1,4 @@
-# Reglas verificables — Skill: nextjs16-skills
+# Reglas verificables — Skill: nextjs16-skills (verificado 2026-07-16)
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 
@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "next@^16.2"
-    description: "CryptoDuels usa Next.js 16.2.x (mínimo 16.2.6 por 12 CVEs)"
+    description: "CryptoDuels usa Next.js 16.2.x (mínimo 16.2.6 por 12 CVEs). 16.2.10 es el último stable."
     severity: error
 
   - id: nextjs16-skills/version-node
@@ -79,3 +79,10 @@ rules:
     expect: "16.2.6"
     description: "Versión mínima: 16.2.6 (12 CVEs parcheados). NO usar versiones anteriores de 16.x"
     severity: error
+
+  - id: nextjs16-skills/anti-pattern/formevent-deprecated
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "SubmitEvent"
+    description: "FormEvent deprecated en React 19.2.10+. Usar SubmitEvent para form handlers."
+    severity: warn
