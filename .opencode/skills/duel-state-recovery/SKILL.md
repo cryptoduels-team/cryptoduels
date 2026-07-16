@@ -42,7 +42,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-07-11. viem 2.55.0 — `strict: true` en getLogs previene data corruption silenciosa (logs non-conforming con `args` undefined). `blockHash` param para reorg detection. ioredis v5.11.1 — `enableAutoPipelining: true`, `blockingTimeout: 30000` para XAUTOCLAIM. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Refresh jul 2026: §2 reorg verification step, §3 AOF persistence, §4 strict mode, §10 retry with backoff, §12 new pitfalls.
+> Verificado: 2026-07-16. viem 2.55.2. viem 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898 (relevante en recovery: verificar signaturas de SIWE session al block de recovery). `requireCanonical` garantiza verificacion contra canonical chain. viem 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.0 — `depositNonce`/`depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). ioredis v5.11.1 — `enableAutoPipelining: true`, `blockingTimeout: 30000` para XAUTOCLAIM. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Refresh jul 2026: §2 reorg verification step, §3 AOF persistence, §4 strict mode, §6b requireCanonical for SIWE, §10 retry with backoff, §12 new pitfalls.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -248,6 +248,29 @@ async function recoverVrfState(
 ```
 
 **Late VRF**: duel ACTIVE with `vrfRequestId` set → VRF callback still incoming. Subscribe to `DuelResolved` (via `on-chain-event-listener` skill) to catch it on arrival.
+
+### §6b. requireCanonical — VRF at Canonical Block (viem 2.55.1+)
+
+Cuando el worker necesita verificar la identidad de un signer (SIWE nonce validation, signature replay check) durante recovery, usar `requireCanonical: true` para garantizar que la verificacion se hace contra la canonical chain y no un reorg orphan:
+
+```typescript
+import { verifySiweMessage } from 'viem';
+
+const verification = await verifySiweMessage({
+  message: siweMessage,
+  signature: signature,
+  domain: process.env.WEBSITE_URL || '',
+  clientId: playerId,
+  requireCanonical: true,    // viem 2.55.1+ — no verifica contra reorg
+  blockNumber: safeBlock.number, // opcional: pin a block fijo via EIP-1898
+});
+```
+
+**Relevante en recovery**: si un SIWE session no expiró en Redis (TTL activo) tras crash, el worker debe re-validar signature contra canonical chain antes de reconstituir la connection. Sin `requireCanonical`, se podría aceptar un signature que fue valida en un bloque que luego fue orfanado por reorg. Sin efecto en VRF readContract (solo en funciones de verification de firma).
+
+**Fuente**: added `blockHash` and `requireCanonical` params to `verifyHash`, `verifyMessage`, `verifyTypedData`, and `verifySiweMessage` — viem 2.55.1: https://github.com/wevm/viem/pull/4823
+
+---
 
 **ioredis auto-pipelining**: habilitar en la instancia Redis del worker reduce round-trips TCP durante el replay (múltiples `saveCheckpoint` en el mismo event loop tick):
 
@@ -475,6 +498,7 @@ try {
 | Stream consumer crash sin XAUTOCLAIM | Mensajes en PEL nunca se reclaiman | Otro worker corre `XAUTOCLAIM stream group consumer min-idle-time 0` |
 | ioredis en maintenance mode | README dice "maintenance on best-effort basis"; recomienda node-redis para proyectos nuevos | Riesgo a largo plazo: sin nuevas features, posibles bugs sin patch | Trackear ioredis GitHub issues por signal de deprecación |
 | XAUTOCLAIM BLOCK sin `blockingTimeout` | Conexión zombie TCP cuelga `XAUTOCLAIM BLOCK` indefinidamente | Configurar `blockingTimeout: 30000` en el cliente ioredis |
+| SIWE verification sin `requireCanonical` post-reorg | Signature aceptada en bloque orfanado → session invalida | viem 2.55.1+ — usar `requireCanonical: true` en `verifySiweMessage` (§6b) |
 
 ---
 

@@ -107,3 +107,10 @@ rules:
     expect: "blockingTimeout"
     description: Redis client MUST have blockingTimeout set to prevent zombie XREAD/XAUTOCLAIM calls
     severity: warn
+
+  - id: duel_state_recovery/siwe-require-canonical
+    type: pattern
+    target: "apps/worker/src/recovery/**/*.ts"
+    expect: "requireCanonical"
+    description: "SIWE message verification during recovery MUST use requireCanonical: true (viem 2.55.1+) to reject signatures from orphaned blocks"
+    severity: error

@@ -1,4 +1,4 @@
----
+﻿---
 name: on-chain-event-listener
 description: >-
   On-chain event subscription for CryptoDuels backend worker on Ronin.
@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. viem 2.55.0: `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opciones nativas (forzar polling sobre WS si el RPC tiene `eth_newFilter` flaky). `onError` callback sigue siendo el único hook de reconnect — no hay auto-reconnect productivo. Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts L2. `getRawTransaction` action (2.54.4) para recuperar tx serializada. `filterChains` utility (2.55) para filtrar chain definitions por criterios estructurados. **Ronin OP Stack L2 hardfork: Saigon ya migró 2026-02-05 (chain ID 2021→202601), mainnet 2026-05-12 (chain ID 2020 sin cambio, bloque boundary 55.577.490). Block times 3s → ~250ms (12× más rápido). `eth_getLogs` NO cruza boundary L1↔L2 — split obligatorio.** Skynet sunset confirmado en anuncio Ronin Homecoming — migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC con soporte L2 day-1.
+> Verificado: 2026-07-16. viem 2.55.2 (ultima estable). 2.55.2 (2026-07-14): Tempo Zone helpers para encrypt deposit recipients y withdrawal requests -- no aplica a event listener. 2.55.1 (2026-07-12): `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` agregaron `blockHash` + `requireCanonical` -- signature pinning onchain via EIP-1898, relevante para auth WS firmadas. `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opções nativas. `onError` callback sigue siendo unico hook de reconnect -- sin auto-reconnect productivo. 2.55: OP Stack receipts incluyen `depositNonce`/`depositReceiptVersion`. 2.54.4: `getRawTransaction`. 2.54.3: TIP-1061 multisig gas estimation. 2.54.0 breaking: tempo tokens return Amount objects (no bigint), ERC-20 resolve from `Client.tokens[]`, `.call` take client before action args. **Ronin OP Stack L2 hardfork: Saigon 2026-02-05 (2021 to 202601), mainnet 2026-05-12 (boundary 55.577.490). Block times 3s to ~250ms (12x mas rapido). `eth_getLogs` NO cruza L1<>L2 -- split obligatorio.** Skynet sunset -- migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC L2 day-1.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
