@@ -16,17 +16,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # shadcn/ui Component Integration
 
-Beautifully designed, accessible, and customizable components built with Radix UI or Base UI and Tailwind CSS. Compatible with React 19 y Tailwind CSS v4. CLI v4.11.0 (Jun 2026): GitHub registries, `shadcn eject`, Rhea style, preset commands, registry include/validate, expanded registry types.
+shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-06-17 (ventana 2026-06-01 → 2026-06-17).
-
-## Core Principles
-
-shadcn/ui is **not a component library**—it's a collection of reusable components that you copy into your project. This gives you:
-- **Full ownership**: Components live in your codebase, not node_modules
-- **Complete customization**: Modify styling, behavior, and structure freely, including choosing between Radix UI or Base UI primitives
-- **No version lock-in**: Update components selectively at your own pace
-- **Zero runtime overhead**: No library bundle, just the code you need
+> Verificado: 2026-07-16 (ventana 2026-07-01 → 2026-07-16).
+> CLI: **shadcn@4.13.0** — **BREAKING: base-ui ahora default** (antes Radix UI).
+> React: **@shadcn/react@0.2.1** (MessageScroller fixes).
 
 ## Component Installation
 
@@ -46,185 +40,78 @@ npx shadcn@latest add button --diff      # show diffs vs local
 npx shadcn@latest add button --view      # inspect full payload
 
 # Check for component updates
-npx shadcn diff
+npx shadcn@latest diff
 
-# Aplicar preset a proyecto existente (Apr 2026)
-npx shadcn@latest apply --preset <preset-string>
-npx shadcn@latest apply --preset <preset-string> --only theme       # solo theme
-npx shadcn@latest apply --preset <preset-string> --only font        # solo fonts
-npx shadcn@latest apply --preset <preset-string> --only theme,font  # combinado
+# Aplicar preset a proyecto existente
+npx shadcn@latest apply --preset <preset-string> [--only theme|font|theme,font]
 ```
 
-The CLI:
-- Downloads component source code (adapts to your config: Radix vs Base UI)
-- Installs required dependencies
-- Places files in `components/ui/`
-- Updates `components.json` config
+**CLI v4 commands:**
+- `npx shadcn info` — framework, version, CSS vars, installed components
+- `npx shadcn docs <component>` — docs, code, examples from CLI
+- `npx shadcn add --dry-run|--diff <component>` — preview before writing
+- `npx shadcn eject` — inline `shadcn/tailwind.css` into global CSS (irreversible)
+- `npx shadcn search <registries...> [query]` — fuzzy search across registries
+- `npx shadcn list @namespace` — list items in a namespace
+- `npx shadcn view <component>` — inspect component metadata as JSON
 
-**CLI v4 new commands** (March 2026):
-- `npx shadcn info` — shows framework, version, CSS vars, installed components, docs links. Useful for AI agent context.
-- `npx shadcn docs <component>` — get docs, code, and examples for any component from CLI.
-- `npx shadcn add --dry-run <component>` — preview what will be added without writing files.
-- `npx shadcn add --diff <component>` — review payload diff before applying.
-
-**Preset commands** (Apr 2026):
-- `npx shadcn preset decode <code>` — decode a preset code to see all design parameters.
-- `npx shadcn preset resolve` — resolve the preset matching your current project config.
-- `npx shadcn preset url <code>` — print the shareable create URL.
-- `npx shadcn preset open <code>` — open the preset on shadcn/create in browser.
-
-**shadcn eject** (May 2026):
-- `npx shadcn eject` — inline `shadcn/tailwind.css` into global CSS and remove the `shadcn` package dependency. Irreversible. Useful when you want zero runtime CSS dependency.
-- `npx shadcn eject -c <dir>` — monorepo: run from specific workspace directory.
-
-**shadcn search** — fuzzy search across configured registries:
-- `npx shadcn search <registries...> [query]` — search with optional namespace filter.
-- `npx shadcn list @namespace` — list all items in a namespace.
-- `npx shadcn view <component>` — inspect component metadata as JSON.
-
-### Package Imports & Target Aliases (`shadcn@4.7.0`, May 2026)
-
-El CLI ahora soporta `package.json#imports` como alternativa a `tsconfig.json` `compilerOptions.paths`. Útil en monorepos donde los archivos de la app usan package imports y los componentes compartidos vienen de workspace packages.
-
-**`package.json`:**
-```json
-{
-  "imports": {
-    "#components/*": "./src/components/*.tsx",
-    "#lib/*":        "./src/lib/*.ts",
-    "#hooks/*":      "./src/hooks/*.ts"
-  }
-}
-```
-
-**`components.json` con alias `#`:**
-```json
-{
-  "aliases": {
-    "components": "#components",
-    "ui":         "#components/ui",
-    "lib":        "#lib",
-    "hooks":      "#hooks",
-    "utils":      "#lib/utils"
-  }
-}
-```
-
-**Target aliases en registry items** — instalar en subdirectorio configurado (`ui/ai/`):
-```json
-{
-  "files": [
-    {
-      "path":   "registry/default/ai/prompt-input.tsx",
-      "type":   "registry:ui",
-      "target": "@ui/ai/prompt-input.tsx"
-    }
-  ]
-}
-```
+**Preset commands:**
+- `npx shadcn preset decode <code>` — decode preset parameters
+- `npx shadcn preset resolve` — resolve preset matching current config
+- `npx shadcn preset url <code>` — shareable create URL
+- `npx shadcn preset open <code>` — open preset on shadcn/create
 
 ## Project Setup
 
-### Initial Configuration
-
-For **new projects**, use `init` to scaffold a full project (style, fonts, component library):
-
 ```bash
 npx shadcn@latest init
-# Frameworks soportados: Next.js, Vite, Laravel, React Router, Astro, TanStack Start
-```
-
-Para **aplicar un preset** (colores, fuentes, radio, icon library en un solo string):
-
-```bash
 npx shadcn@latest init --preset <preset-string>
+# create deprecated in CLI v4 — use init
 ```
 
-> **Nota:** `create` esta deprecado en CLI v4 y es alias de `init`.
-
-This creates `components.json` with your configuration:
-- **style**: default, new-york (classic) OR visual styles: Vega, Nova, Maia, Lyra, Mira, **Rhea** (May 2026, compact Luma — tighter spacing, denser surfaces para interfaces de producto), **Luma** (Mar 2026, macOS Tahoe-inspired), **Sera** (Apr 2026, typography-first con uppercase headings y underline controls)
+This creates `components.json`:
+- **style**: `new-york` (default), **Rhea** (compact, denser), **Luma** (macOS), **Sera** (typography-first)
+- **base**: `radix` or `base-ui` — **BREAKING 4.13.0: base-ui is now default**
 - **baseColor**: slate, gray, zinc, neutral, stone, mauve, olive, mist, taupe
-- **cssVariables**: true/false for CSS variable usage
-- **tailwind config**: paths to Tailwind files (v3) or CSS file (v4)
+- **cssVariables**: true/false
 - **aliases**: import path shortcuts
-- **rsc**: Use React Server Components (yes/no)
-- **rtl**: Enable RTL support (optional)
+- **rsc**: yes/no
 
-> **Tailwind v4 config:** When using Tailwind CSS v4, `components.json` omits the `tailwind.config` path since configuration is CSS-first. The CLI auto-detects your Tailwind version and adjusts the generated component code accordingly (e.g., using `oklch` colors and `@theme inline` instead of `tailwind.config.ts` theme extensions).
+> **Tailwind v4 config:** `components.json` omits `tailwind.config` path. CLI auto-detects Tailwind version and generates components with `@theme inline` + `oklch` colors.
 
 ### Required Dependencies
 
-shadcn/ui components require:
-- **React** (18+ / 19)
-- **Tailwind CSS** (3.x or 4.x — v4 uses CSS-first configuration)
-- **Primitives**: Radix UI OR Base UI (depending on your choice during init)
-- **class-variance-authority** (for variant styling)
-- **clsx** and **tailwind-merge** (for class composition)
-- **`tw-animate-css`** (sustituye al deprecado `tailwindcss-animate`; instalado por defecto en proyectos nuevos Tailwind v4)
-
-> **Tailwind v4 note:** With Tailwind CSS v4, there is no `tailwind.config.ts` file. Configuration is done via CSS using `@theme` inline in your stylesheet. The CLI detects your Tailwind version automatically and generates components accordingly.
+- **React** (19+)
+- **Tailwind CSS** (4.x — CSS-first via `@theme inline`)
+- **Primitives**: Radix UI or Base UI (chosen during `init`)
+- **class-variance-authority** (cva)
+- **clsx** + **tailwind-merge**
+- **`tw-animate-css`** (replaces deprecated `tailwindcss-animate`)
 
 ## Component Architecture
 
-### File Structure
 ```
 src/
 ├── components/
 │   ├── ui/              # shadcn components
-│   │   ├── button.tsx
-│   │   ├── card.tsx
-│   │   └── dialog.tsx
-│   └── [custom]/        # your composed components
-│       └── user-card.tsx
+│   └── [custom]/        # composed components
 ├── lib/
 │   └── utils.ts         # cn() utility
-└── app/
-    └── page.tsx
 ```
 
 ### The `cn()` Utility
 
-All shadcn components use the `cn()` helper for class merging:
-
 ```typescript
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 ```
 
-This allows you to:
-- Override default styles without conflicts
-- Conditionally apply classes
-- Merge Tailwind classes intelligently
+## Customization
 
-## Customization Best Practices
-
-### 1. Theme Customization
-
-**Tailwind CSS v3** — Edit your `tailwind.config.ts` and CSS variables in `app/globals.css`:
-
-```css
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    /* ... more variables */
-  }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    /* ... dark mode overrides */
-  }
-}
-```
-
-**Tailwind CSS v4** — Use `@theme` inline in your CSS file (no `tailwind.config.ts` needed):
+### Theme — Tailwind v4 `@theme inline`
 
 ```css
 @import "tailwindcss";
@@ -234,7 +121,6 @@ This allows you to:
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  /* ... map CSS variables to Tailwind tokens */
 }
 
 @layer base {
@@ -242,21 +128,15 @@ This allows you to:
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --primary: oklch(0.205 0.064 270.94);
-    /* ... */
   }
   .dark {
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
-    /* ... */
   }
 }
 ```
 
-> In Tailwind v4, `@theme inline` replaces the `extend.colors` block from `tailwind.config.ts`. CSS variables can use `oklch` color format for wider gamut support.
-
-### 2. Component Variants
-
-Use `class-variance-authority` (cva) for variant logic:
+### Component Variants (CVA)
 
 ```typescript
 import { cva } from "class-variance-authority"
@@ -265,166 +145,76 @@ const buttonVariants = cva(
   "inline-flex items-center justify-center rounded-md",
   {
     variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground",
-        outline: "border border-input",
-      },
-      size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-      },
+      variant: { default: "bg-primary text-primary-foreground", outline: "border border-input" },
+      size: { default: "h-10 px-4 py-2", sm: "h-9 rounded-md px-3" },
     },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
+    defaultVariants: { variant: "default", size: "default" },
   }
 )
 ```
 
-### 3. Extending Components
+## base-ui vs Radix UI (BREAKING 4.13.0)
 
-Create wrapper components in `components/` (not `components/ui/`):
-
-```typescript
-// components/custom-button.tsx
-import { Button } from "@/components/ui/button"
-import { Loader2 } from "lucide-react"
-
-export function LoadingButton({ 
-  loading, 
-  children, 
-  ...props 
-}: ButtonProps & { loading?: boolean }) {
-  return (
-    <Button disabled={loading} {...props}>
-      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-      {children}
-    </Button>
-  )
-}
-```
-
-## Blocks and Complex Components
-
-shadcn/ui provides complete UI blocks (authentication forms, dashboards, etc.):
-
-1. **List available blocks**: Use `list_blocks` with optional category filter
-2. **Get block source**: Use `get_block` with the block name
-3. **Install blocks**: Many blocks include multiple component files
-
-Blocks are organized by category:
-- **calendar**: Calendar interfaces
-- **dashboard**: Dashboard layouts
-- **login**: Authentication flows
-- **sidebar**: Navigation sidebars
-- **products**: E-commerce components
-
-## Radix UI vs Base UI (2026)
-
-shadcn/ui soporta ambas primitivas desde enero 2026. Elegir durante `init --base radix|base-ui`.
+**shadcn@4.13.0 (Jul 3 2026): base-ui is now the default primitive.** Previously Radix UI was default.
 
 | Criterio | Radix UI | Base UI |
 |---|---|---|
-| Madurez | Battle-tested, 130M+ descargas/mes | v1.0 stable (Dic 2025) |
-| Mantenimiento | Más lento post-adquisición WorkOS | Activo — MUI-backed, full-time |
-| Cobertura | ~28 componentes | Más amplia (multi-select, combobox, autocomplete) |
-| API de composición | `asChild` | Render prop `render={...}` |
-| Bundle | Por paquete `@radix-ui/react-*` o unificado `radix-ui` | Un solo paquete `@base-ui-components/react`, tree-shakable |
-| Mejor para | Proyectos existentes, Tailwind stacks | Proyectos nuevos, sistemas de diseño complejos |
+| Madurez | 130M+ desc/mes, battle-tested | v1.0 stable (Dic 2025), MUI-backed |
+| Mantenimiento | WorkOS, más lento | Activo, full-time |
+| API | `asChild` | `render={...}` (más explícito) |
+| Bundle | `@radix-ui/react-*` / `radix-ui` | `@base-ui-components/react` (unificado) |
+| Extra | — | multi-select, Combobox, Autocomplete |
 
-**Diferencias clave Radix → Base UI:**
-- `asChild` → `render` prop: más explícito, evita bugs de Slot
-- Base UI usa `@floating-ui/react` para popovers (en vez del sistema interno de Radix)
-- `checked` estricto en checkbox: requiere boolean; nuevo param `indeterminate`
-- `Select.Content` + `Select.Viewport` → `Select.Content` + `Select.Popup` (no mapean 1:1)
-- Bonus Base UI: `<Select multiple>`, Combobox no-dialog, Autocomplete
+**Migración Radix → Base UI:**
+- `asChild` → `render` prop
+- `Select.Content` + `Select.Viewport` → `Select.Content` + `Select.Popup`
+- `checked` estricto + nuevo `indeterminate` param
+- Base UI usa `@floating-ui/react` para popovers
 
-**Veredicto para CryptoDuels**: seguir con Radix UI (ya integrado). Base UI solo si se necesita multi-select o autocomplete que Radix no ofrece.
+**Veredicto CryptoDuels:** seguir con Radix UI (`--base radix` en `init` o `components.json`). Ya integrado. Base UI solo si se necesita multi-select/autocomplete que Radix no ofrece.
+
+> **Nota breaking:** Si se crea un proyecto nuevo con `npx shadcn@latest init` sin `--base radix`, se generará con base-ui. Siempre especificar `--base radix` explícitamente.
 
 ## Accessibility
 
-All shadcn/ui components are built on accessible primitives (Radix UI or Base UI, depending on your project configuration), ensuring:
-- **Keyboard navigation**: Full keyboard support out of the box
-- **Screen reader support**: Proper ARIA attributes
-- **Focus management**: Logical focus flow
-- **Disabled states**: Proper disabled and aria-disabled handling
+Todos los componentes shadcn/ui usan primitivas accesibles (Radix UI o Base UI):
+- Navegación por teclado completa
+- ARIA attributes
+- Focus management
+- Estados disabled/aria-disabled
 
-When customizing, maintain accessibility:
-- Keep ARIA attributes
-- Preserve keyboard handlers
-- Test with screen readers
-- Maintain focus indicators
+## data-slot Overrides (patrón BEM)
 
-## Troubleshooting
-
-### Import Errors
-- Check `components.json` for correct alias configuration
-- Verify `tsconfig.json` includes the `@` path alias
-
-### Style Conflicts
-- Ensure Tailwind CSS is properly configured
-- Check that `globals.css` is imported in your root layout
-- Verify CSS variable names match between components and theme
-
-### Missing Dependencies
-- Run component installation via CLI to auto-install deps
-- Manually check `package.json` for required Radix UI packages
-
-### Version Compatibility
-- CLI v4.0+ supports React 18/19, Tailwind CSS v3/v4, Next.js 13+ (App Router recommended)
-- Frameworks: Next.js, Vite, Laravel, React Router, Astro, TanStack Start
-- Primitives: Radix UI or Base UI (choose during `init`)
-- `new-york` style uses unified `radix-ui` package (Feb 2026)
-
-### Deprecaciones (Tailwind v4 / CLI v4)
-- **`toast` component → `sonner`**: `npx shadcn@latest add toast` imprime advertencia. **CryptoDuels usa Sileo** — NO instalar `sonner`.
-- **`default` style deprecado**: nuevos proyectos usan `new-york` por defecto.
-- **`forwardRef` removidos**: en componentes Tailwind v4.
-- **`data-slot` attribute**: todos los primitivos tienen `data-slot` para targeting CSS selectivo.
-
-## Anti-patron: Radix Accordion hydration mismatch (React 19)
-
-Radix Accordion → Collapsible usa `useLayoutEffect` para medir `getBoundingClientRect()` y setear `--radix-collapsible-content-height/width` via `style`. En SSR `useLayoutEffect` es no-op → server emite style minificado (`prop:value`), browser normaliza con espacios (`prop: value`) → React 19 detecta attribute mismatch.
-
-**`suppressHydrationWarning` NO ayuda**: en React 19 solo suprime diffs de **texto**, no de atributos (`style`, `className`).
-
-**Fix enterprise**: renderizar el Accordion client-only via `next/dynamic({ ssr: false })` en un wrapper `'use client'`. FAQ/accordions son below-the-fold → zero impacto SEO. Patron usado por Vercel, Linear, Stripe.
-
-**Alternativa CSS-only**: mover animaciones y estados visuales a selectores CSS `[data-slot][data-state]` en `globals.css` en vez de clases Tailwind dinamicas — reduce superficie de diffs de className.
-
-> **Nota:** Todos los primitivos shadcn/ui (CLI v4+) emiten `data-slot="<nombre>"` (ej: `data-slot="dialog-content"`). Usarlo en CSS global es el patron recomendado para overrides de estilo sin tocar el componente.
-
-### Global component overrides via data-slot (patrón BEM adoptado de HeroUI)
-
-Para overrides globales de componentes shadcn sin necesidad de `className` prop threading por cada uso:
+Todos los primitivos shadcn/ui (CLI v4+) emiten `data-slot="<nombre>"`:
 
 ```css
-/* En globals.css — override global de todos los Button primary */
 @layer components {
   [data-slot="button"][data-variant="primary"] {
     @apply bg-accent hover:bg-accent-hover active:scale-[0.97];
   }
-  /* Dialog sin fondo blur por defecto */
   [data-slot="dialog-overlay"] {
     @apply backdrop-blur-sm;
   }
 }
 ```
 
-Ventaja: targeting CSS preciso sin acoplamiento a clases Tailwind internas del componente. Si shadcn actualiza sus clases internas, el override sobrevive. Combinable con ARIA: `[data-slot="button"][aria-disabled="true"]`.
+## Deprecaciones
 
-## Validation and Quality
+- **`toast` → `sonner`**: `npx shadcn add toast` imprime advertencia. **CryptoDuels usa Sileo** — NO instalar `sonner`.
+- **`default` style deprecado**: nuevos proyectos usan `new-york`.
+- **`forwardRef` removidos** en componentes Tailwind v4.
+- **`node-fetch` reemplazado** por `fetch` nativo (CLI 4.11.1).
 
-Before committing components:
-1. **Type check**: Run `tsc --noEmit` to verify TypeScript
-2. **Lint**: Run your linter to catch style issues
-3. **Test accessibility**: Use tools like axe DevTools
-4. **Visual QA**: Test in light and dark modes
-5. **Responsive check**: Verify behavior at different breakpoints
+## Anti-patrones CryptoDuels
+
+### Radix Accordion hydration mismatch (React 19)
+
+`suppressHydrationWarning` NO funciona para diffs de atributos en React 19. Fix: `next/dynamic({ ssr: false })` en wrapper `'use client'`. FAQ/accordions son below-the-fold → zero SEO impact.
+
+### `@theme inline` no `@theme`
+
+CryptoDuels usa Tailwind v4 con `@theme inline` (no `@theme`), que expone variables CSS directamente en el CSS bundle sin necesidad de `extend` en config.
 
 ## Novedades 2026
 
-Ver detalles completos en [`references/novedades-2026.md`](references/novedades-2026.md).
-
-Resumen: GitHub Registries (4.10.0), `shadcn eject`, Rhea/Luma/Sera styles, CLI v4, Base UI support, `tw-animate-css`, `data-slot` attributes, `shadcn apply`, package imports aliases, registry include/validate.
+Ver [`references/novedades-2026.md`](references/novedades-2026.md) para detalles completos.

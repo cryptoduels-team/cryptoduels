@@ -23,7 +23,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | **INP** | Responsividad | ≤ 200ms | 200–500ms | > 500ms |
 | **CLS** | Estabilidad visual | ≤ 0.1 | 0.1–0.25 | > 0.25 |
 
-> **Verificado 2026-07**: Google thresholds NO han cambiado. `web-vitals` exporta `LCPThresholds = [2500, 4000]`, `INPThresholds = [200, 500]`, `CLSThresholds = [0.1, 0.25]`. Core updates diciembre 2025 / marzo 2026 fueron de calidad, NO page experience. **web-vitals v5.3.0** latest (latest stable).
+> **Verificado 2026-07-16**: Google thresholds NO han cambiado. `web-vitals` exporta `LCPThresholds = [2500, 4000]`, `INPThresholds = [200, 500]`, `CLSThresholds = [0.1, 0.25]`. Core updates diciembre 2025 / marzo 2026 fueron de calidad, NO page experience. **web-vitals v5.3.0** latest stable.
 
 ### CrUX 2026 (referencia)
 - 56.5% origenes pasan 3 CWV (56.4% marzo)
@@ -187,9 +187,47 @@ onCLS(m => console.log(m.value, m.entries))
 
 ## Next.js 16 — Cambios Relevantes
 
-**Cache Components** (`cacheComponents: true`): static shell + cacheado (`'use cache'`) + dinamico (`Suspense`). Cuidado `Uncached data was accessed outside of ` error.
+### 16.2 Estable (marzo 2026) — CWV
+- **~50% faster rendering** en server — mejora TTFB y LCP directo
+- **~400% faster `next dev` startup** — DX, no prod
+- **Turbopack Server Fast Refresh** — no afecta prod
+- **200+ bug fixes** Turbopack — estabilidad
+- **Subresource Integrity** para JS — seguridad, no CWV
 
-**Turbopack default**: 2-5x builds faster. Sin config extra.
+### 16.3 Preview (junio 2026) — INSTANT NAVIGATIONS (CRITICO CWV)
+
+Partial Prefetching: prefetches un shell reusable por ruta en vez de por enlace. Navegaciones se sienten como SPA sin perder beneficios server-driven.
+
+```ts
+// next.config.ts — requiere Cache Components primero
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,  // ← nueva
+}
+export default nextConfig
+```
+
+**Estrategias de navegacion instantanea:**
+- **Stream** con `<Suspense>` — loading state instantaneo, contenido stream
+- **Cache** con `'use cache'` — contenido cacheado reusable entre requests
+- **Block** con `export const instant = false` — opt-out de navegación instantanea
+
+**Deep prefetch por enlace:**
+```tsx
+<Link prefetch={true} href="/duel/123">  // deep prefetch (no solo shell)
+// + 'use cache' en data fetch = contenido pre-rendered
+```
+
+**Testing:** `instant()` helper de Playwright (`@next/playwright`)
+**Debug:** Navigation Inspector en Next.js DevTools
+
+**Nota**: 16.3 Preview no es estable. Se activa con `npm install next@preview`.
+
+### Cache Components (default futuro)
+`cacheComponents: true` → static shell + cacheado (`'use cache'`) + dinamico (`Suspense`). Cuidado `Uncached data was accessed outside of ` error. `partialPrefetching` y `cacheComponents` se volveran default en proximo major.
+
+### Turbopack default
+2-5x builds faster. **16.3 improvements**: Memory Eviction (dev), Persistent Cache for Builds, Rust React Compiler, `import.meta.glob`.
 
 ## Falsos rumores SEO
 - LCP 2.0s → NO (docs muestran 2.5s)
@@ -197,4 +235,4 @@ onCLS(m => console.log(m.value, m.entries))
 - INP señal primaria → ya lo era desde marzo 2024
 - CWV tightening a 0.05 para CLS → mencionado pero sin timeline
 
-> Verificado: 2026-07-11 — web-vitals v5.3.0, Google thresholds estables desde 2024, CrUX 18.2M origenes, Next.js 16 cacheComponents+Turbopack, React 19.2 Activity+Performance Tracks, scheduler.yield() Chrome 129+.
+> Verificado: 2026-07-16 — web-vitals v5.3.0, Google thresholds estables desde 2024, CrUX 18.2M origenes, Next.js 16.2 estable (rendering +50%, Turbopack Server Fast Refresh), Next.js 16.3 Preview (Partial Prefetching, Instant Navigations, Memory Eviction), React 19.2.7 Activity+Performance Tracks, scheduler.yield() Chrome 129+.

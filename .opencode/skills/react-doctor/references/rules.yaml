@@ -7,7 +7,7 @@ rules:
     type: version
     target: ".opencode/skills/react-doctor/SKILL.md"
     expect: "upstream:"
-    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.1.2) y version local (-cryptoduels.5)"
+    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.7.9) y version local (-cryptoduels.7)"
     severity: info
 
   - id: react-doctor/config-file
@@ -98,12 +98,40 @@ rules:
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "suppressHydrationWarning"
-    description: "Usar suppressHydrationWarning solo para mismatches esperados (dates, random IDs)"
+    description: "Usar suppressHydrationWarning solo para mismatchs esperados (dates, random IDs)"
     severity: warn
 
   - id: react-doctor/anti-pattern-three-period-ellipsis
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "..."
-    description: "No usar三个 punto en JSX — usar react-doctor-disable-next-line si es FP de Playwright"
+    description: "No usar tres puntos en JSX — usar react-doctor-disable-next-line si es FP de Playwright"
     severity: warn
+
+  - id: react-doctor/delta-co-diagnosis
+    type: discovery
+    target: ".opencode/skills/react-doctor/SKILL.md"
+    expect: "co-diagnosis"
+    description: "react-doctor ≥ 0.7.7: co-diagnosis con React Compiler — findings duplicados se colapsan en uno"
+    severity: info
+
+  - id: react-doctor/delta-no-cascading-set-state
+    type: discovery
+    target: ".opencode/skills/react-doctor/SKILL.md"
+    expect: "retires no-cascading-set-state"
+    description: "0.7.7: regla no-cascading-set-state retirada (React batchea setState sincronicos de un efecto)"
+    severity: info
+
+  - id: react-doctor/delta-motion-a11y
+    type: discovery
+    target: ".opencode/skills/react-doctor/SKILL.md"
+    expect: "motion-library"
+    description: "0.7.8: project-accessibility-motion exige motion executable y reduced-motion semantico"
+    severity: info
+
+  - id: react-doctor/delta-include-untracked
+    type: discovery
+    target: ".opencode/skills/react-doctor/SKILL.md"
+    expect: "--include-untracked"
+    description: "0.7.7: nuevo flag CLI para incluir archivos no trackeados (requiere --staged o --diff)"
+    severity: info

@@ -4,13 +4,13 @@ description: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.3.0"
-  updated: "2026-07-11"
+  version: "2.4.0"
+  updated: "2026-07-16"
   stack:
-    react: "19.2.x"
+    react: "19.2.7"
     nextjs: "16.2.6"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
-    tailwind: "4.3.2"
+    tailwind: "4.2.4"
     ui: "shadcn/ui"
     animations: "Framer Motion 12 (game UI) + GSAP 3.15 (landing/scroll)"
 scope: frontend
@@ -21,8 +21,6 @@ auto_invoke:
 # Vercel React Best Practices (CryptoDuels)
 
 Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por Vercel y adaptada al stack de CryptoDuels. Contiene 69 reglas en 8 categorias, priorizadas por impacto para guiar refactoring automatizado y generacion de codigo.
-
-> **Refresh 2026-06-17**: React bumped to 19.2.7 (19.2.6 fix: missing FormData entries in Server Actions). Añadida `cacheSignal` API (detecta cuando lifetime de `cache()` expira). Actualizada seccion de React Compiler: cuando manual memoization SI es necesaria (effect deps, third-party hooks, bottlenecks medidos). Añadidas APIs estables `useOptimistic` + `useFormStatus`. Añadidas APIs PPR `prerender`/`resume` para Partial Pre-rendering. `eslint-plugin-react-hooks@6` con preset `recommended-latest` (incluye reglas del compiler). `useId` prefix cambiado de `:r:` a `_r_`. Batched Suspense boundaries para SSR. ViewTransition API movida a Canary (19.3).
 
 ## Stack de CryptoDuels
 
@@ -168,57 +166,21 @@ El React Compiler (`babel-plugin-react-compiler` 1.0) esta activo en CryptoDuels
 - **Escape hatch**: usar la directiva `"use no memo"` al inicio de un componente para excluirlo del compiler temporalmente (fix el problema subyacente y elimina la directiva despues)
 - **Pinear version exacta en CI**: `--save-exact babel-plugin-react-compiler@1.0.0` si la cobertura de tests es baja
 
-### Cuando manual memoization SI es necesaria (2026)
+### Cuando manual memoization SI es necesaria
 
 React Compiler maneja ~80% de casos automaticamente. Manual memoization sigue siendo necesaria para:
 
 1. **Effect dependencies** — cuando un valor memoizado se usa especificamente para evitar que `useEffect` se re-ejecute repetidamente. El compiler no puede garantizar que su memoizacion sea estable entre versiones.
 
-```tsx
-// El useMemo es necesario: el effect necesita que deps cambie SOLO cuando data.significant cambie
-const stableDeps = useMemo(() => ({
-  id: data.id,
-  significant: data.significant
-}), [data])
-
-useEffect(() => {
-  subscribe(stableDeps.id, handler)
-}, [stableDeps])
-```
-
 2. **Third-party hooks/libraries** — D3, AG Grid, TanStack Table comparan props por referencia, no por valor. El compiler es opaco para ti aqui.
 
-```tsx
-// TanStack Table necesita referencia estable de columns
-const columns = useMemo(() => createColumns(), [])
-<DataTable columns={columns} data={items} />
-```
-
 3. **Profiled bottlenecks** — si has medido un cuello de botella especifico, `useMemo` da control preciso que las heuristicas del compiler no pueden igualar.
-
-```tsx
-// Solo despues de medir: 50ms+ de calculo sincronico
-const heavyResult = useMemo(() => computeHeavy(items), [items])
-```
 
 **Regla general**: para nuevo codigo, NO agregar memoizacion manual. Dejar que el compiler haga su trabajo. Para codigo existente, NO remover memoizacion sin testear primero.
 
 ### cacheSignal (React 19.2)
 
 Detecta cuando el lifetime de un `cache()` ha expirado. Util en CryptoDuels para invalidar cache de datos on-chain cuando un duelo termina o un jugador cambia de tier.
-
-```tsx
-import { cache, cacheSignal } from 'react'
-
-const getCachedDuel = cache(async (duelId: string) => {
-  const signal = cacheSignal()
-  const duel = await fetchDuel(duelId, { signal })
-  return duel
-})
-
-// Cuando el render tree se desmonta, signal.abort() se llama automaticamente
-// Puedes usar el signal para cancelar fetches pendientes
-```
 
 **Reglas**:
 - Solo usar en Server Components
@@ -227,50 +189,16 @@ const getCachedDuel = cache(async (duelId: string) => {
 
 ### useEffectEvent (React 19.2)
 
-Disponible desde React 19.2 (octubre 2025). Reemplaza el patron `useLatest` manual:
-
-```tsx
-import { useEffectEvent } from 'react'
-
-// Callback estable que siempre ve los ultimos valores
-const onTick = useEffectEvent((count: number) => {
-  console.log(`Tick ${count} at ${theme}`) // theme siempre actualizado
-})
-
-useEffect(() => {
-  const id = setInterval(() => onTick(count), 1000)
-  return () => clearInterval(id)
-}, [count]) // theme NO necesita estar en deps
-```
+Reemplaza el patron `useLatest` manual.
 
 **Reglas**:
 - Solo usar para logica "tipo evento" dentro de effects
 - NO pasar useEffectEvent como props — rompe garantias
-- NO usarlo para evitar dependencias que SI deberian re-ejecutar el effect
 - El React Compiler excluye automaticamente funciones `useEffectEvent` de los dependency arrays
 
 ### use() API (React 19)
 
-`use()` es una API (no un hook) que permite leer Promises y Context condicionalmente. A diferencia de todos los hooks, **puede llamarse dentro de condicionales y loops**.
-
-```tsx
-import { use } from 'react'
-
-// Leer context condicionalmente
-function ThemeButton({ showLabel }: { showLabel: boolean }) {
-  if (showLabel) {
-    const theme = use(ThemeContext) // permitido en condicional
-    return <button className={theme.buttonClass}>Accion</button>
-  }
-  return <button>X</button>
-}
-
-// Leer Promise — suspende hasta que resuelve
-function DuelResult({ resultPromise }: { resultPromise: Promise<Result> }) {
-  const result = use(resultPromise) // suspende — Suspense muestra fallback
-  return <ResultCard result={result} />
-}
-```
+`use()` es una API (no un hook) que permite leer Promises y Context condicionalmente. Puede llamarse dentro de condicionales y loops.
 
 **Reglas criticas**:
 - **Preferir `use(Context)` sobre `useContext`** — misma funcionalidad, mas flexible
@@ -278,152 +206,72 @@ function DuelResult({ resultPromise }: { resultPromise: Promise<Result> }) {
 - **Siempre envolver con `<Suspense>` + ErrorBoundary** (ErrorBoundary envuelve Suspense)
 - **NO llamar dentro de `try/catch`** — usar ErrorBoundary para errores de Promise
 - **En Server Components**, preferir `async/await` sobre `use()` — `use()` es para Client Components con Promises del servidor
-- **En CryptoDuels**: para datos de duelo, usar TanStack Query v5 (gestiona cache). `use()` es util para datos one-shot pasados de Server → Client Components
-
-```tsx
-// Server Component pasa Promise al Client — patron correcto
-// server.tsx
-export default function DuelPage({ params }) {
-  const resultPromise = fetchDuelResult(params.id) // no await
-  return (
-    <ErrorBoundary fallback={<DuelError />}>
-      <Suspense fallback={<ResultSkeleton />}>
-        <DuelResult resultPromise={resultPromise} />
-      </Suspense>
-    </ErrorBoundary>
-  )
-}
-```
 
 ### Activity (React 19.2)
 
-Componente para preservar estado/DOM de UI oculta. Util en CryptoDuels para:
+Componente para preservar estado/DOM de UI oculta.
+
+Aplicaciones en CryptoDuels:
 - Tabs de juego (preservar estado del tablero al cambiar de tab)
 - Modales de deposito/retiro (preservar formulario al cerrar/abrir)
 - Sidebar del lobby (preservar scroll position)
 
-```tsx
-import { Activity } from 'react'
-
-<Activity mode={isGameVisible ? 'visible' : 'hidden'}>
-  <GameBoard /> {/* Estado preservado cuando oculto */}
-</Activity>
-```
-
-**Nuevas APIs en 19.2**:
-- `Activity.pre()` — pre-renderiza contenido oculto para navegacion rapida (precursor de `<Activity>`)
-- `startTransition` obligatorio para que `<ViewTransition>` capture cambios de visibilidad correctamente
+Nuevas APIs en 19.2:
+- `Activity.pre()` — pre-renderiza contenido oculto para navegacion rapida
+- `startTransition` obligatorio para que `<ViewTransition>` capture cambios de visibilidad
 
 ### View Transitions API (React 19.2 → 19.3 Canary)
 
-**Nota**: `unstable_ViewTransition` estaba en React 19.2 pero se movio a **Canary en 19.3**. No usar en produccion estable de CryptoDuels hasta que sea estable. Para transiciones de ruta/layout, usar CSS `view-transition-name` directamente o Framer Motion.
-
-### Mejoras de rendimiento React 19.2 (no son reglas, son contexto)
-
-- **3.5x speedup en deserializacion de RSC payload** — flushes de Suspense mas rapidos
-- **Batched Suspense boundaries for SSR** — React agrupa reveals de Suspense boundaries en server para revelar mas contenido junto (alineado con client-side behavior). Mejora animaciones de reveal
-- Performance tracking integrado en Chrome DevTools (panel "React") — usar antes de optimizar manualmente
-  - **Performance Tracks** (19.2): tracks custom en Chrome DevTools timeline para scheduler, components, y render phases
-- Fast Refresh server components en Turbopack (16.2)
-- **`useId` prefix actualizado**: de `:r:` (19.0) / `«r»` (19.1) a `_r_` (19.2+) — breaking change si tienes tests que dependen del prefix
-- **Web Streams SSR para Node.js**: `renderToReadableStream` y `prerender` disponibles para Node (no solo browser)
-- **Bug fix critico 19.2.7**: missing `FormData` entries en Server Actions (regresion en 19.2.6)
-
-### Next.js 16.2: Cache Components y PPR
-
-CryptoDuels usa `cacheComponents: true` en next.config.ts:
-
-- `'use cache'` + `cacheLife('hours')` para datos estaticos (game configs, tiers)
-- `'use cache: remote'` + `cacheTag` para datos compartidos (leaderboard)
-- `'use cache: private'` + `cacheLife({ expire: 60 })` para datos por usuario (balance)
-- `<Suspense>` obligatorio alrededor de contenido dinamico con PPR activo
-- `revalidateTag(tag, profile)` requiere perfil de cacheLife como 2do argumento en Next.js 16
-- `updateTag(tag)` en Server Actions para read-your-writes (depositos, retiros)
-- Turbopack es bundler por defecto — `next dev` ~400% mas rapido vs 16.1, ~50% mejor renderizado
-- **Cached Navigations** (16.2): cachea estatico+dinamico por separado en navegaciones — repeat visits instantaneas (requiere `cacheComponents`)
-- **`experimental.prefetchInlining`** (16.2): bundlea segment data en una sola response (menos requests, costa duplicar layouts compartidos — evaluar trade-off)
-
-### Partial Pre-rendering (PPR) APIs (React 19.2)
-
-Para pre-render parcial con Web Streams:
-
-- `prerender()` — pre-renderiza parte de la app y devuelve un objeto con estado `postponed`
-- `resume(postponed)` — reanuda un prerender a un stream
-- `resumeAndPrerender(postponed)` — reanuda un prerender a HTML
-- `resumeToPipeableStream(postponed)` — Node.js resume a pipeable stream
-- `resumeAndPrerenderToNodeStream(postponed)` — Node.js resume a HTML
-
-Uso en CryptoDuels: servir shell estatico desde CDN (nav, sidebar, estructura) mientras contenido dinamico (duelos activos, balance) se resume despues.
+**Nota**: `unstable_ViewTransition` se movio a **Canary en 19.3**. No usar en produccion estable de CryptoDuels hasta que sea estable. Para transiciones de ruta/layout, usar CSS `view-transition-name` directamente o Framer Motion.
 
 ### useOptimistic + useFormStatus (React 19.2 estables)
 
 Para optimistic UI en Server Actions sin `useEffect` hacks:
 
-```tsx
-'use client'
-import { useOptimistic, useFormStatus } from 'react'
-
-function DuelForm() {
-  const [optimisticDuel, setOptimisticDuel] = useOptimistic(
-    currentDuel,
-    (_state, newDuel) => newDuel
-  )
-  const { pending } = useFormStatus()
-
-  return (
-    <form action={createDuel}>
-      <button disabled={pending}>Crear Duelo{pending ? '...' : ''}</button>
-      <DuelCard duel={optimisticDuel} />
-    </form>
-  )
-}
-```
-
 - `useOptimistic` — muestra estado optimista mientras Server Action procesa
 - `useFormStatus` — estado `pending` del ultimo submit del formulario padre
 - Ambos estables en React 19.2+
 
-### Next.js 16.2: Error boundaries granulares (`unstable_catchError`)
+### Next.js 16.2: Error boundaries granulares
 
-Alternativa a `error.js` con control component-level. **CryptoDuels lo usa en**: panel de duelo activo (no tirar la pagina si falla un widget), formularios de deposito/retiro, leaderboard.
+`unstable_catchError` alternativas a `error.js` con control component-level. CryptoDuels lo usa en: panel de duelo activo, formularios de deposito/retiro, leaderboard.
 
-```tsx
-'use client'
-import { unstable_catchError, unstable_retry } from 'next/error'
+---
 
-export function DuelPanel({ duelId }: { duelId: string }) {
-  const error = unstable_catchError()
-  if (error) {
-    return (
-      <ErrorState
-        message="No se pudo cargar el duelo"
-        onRetry={() => unstable_retry()}
-      />
-    )
-  }
-  return <DuelContent duelId={duelId} />
-}
-```
+## Notas de version
 
-Ventajas vs `<ErrorBoundary>` clasico:
-- `unstable_retry()` re-renderiza desde el server en transition (no full reload)
-- NO captura `redirect()` ni `notFound()` — framework-aware
-- Auto-clear en navegacion client-side
-- Server Actions (16.2): errores no manejados surfacean al boundary mas cercano o `useActionState` (no crashean la pagina)
+### React 19.2.x (actual a 19.2.7)
 
-### Animaciones en CryptoDuels
+- **3.5x speedup en deserializacion de RSC payload** — flushes de Suspense mas rapidos
+- **Batched Suspense boundaries for SSR** — React agrupa reveals de Suspense boundaries en server para revelar mas contenido junto. Mejora animaciones de reveal
+- **Performance tracking integrado** en Chrome DevTools (panel "React")
+  - **Performance Tracks** (19.2): tracks custom en Chrome DevTools timeline para scheduler, components, y render phases
+- `useId` prefix cambiado de `:r:` → `_r_` (19.2+) — breaking si tienes tests que dependen del prefix
+- **Web Streams SSR para Node.js**: `renderToReadableStream` y `prerender` disponibles para Node (no solo browser)
+- **Bug fix critico 19.2.7**: missing `FormData` entries en Server Actions (regresion en 19.2.6, CVE-2025-55182 fix)
+- **FormEvent → SubmitEvent deprecation** (19.2.10+): FormEvent heredaba de Event, no de SubmitEvent. Actualizar handlers de formulario para usar SubmitEvent cuando se necesite
 
-**Framer Motion 12** (game UI — client components):
-- Usar `next/dynamic` con `ssr: false` para componentes pesados de animacion
-- `AnimatePresence` para transiciones enter/exit de resultados de duelo
-- `useAnimate` para secuencias orquestadas (coin flip, dice roll)
-- Spring physics para sensacion tactil (stiffness: 300, damping: 20)
+### React Compiler 1.0 (estable)
 
-**GSAP 3.14** (landing page — `useGSAP` hook):
-- `useGSAP()` para cleanup automatico en React
-- `gsap.context()` para scoping de animaciones
-- ScrollTrigger para secciones de la landing
-- Cargar GSAP via `next/dynamic` — NO incluir en bundle de juegos
+- Purity, refs, set-state-in-effect, preserve-manual-memoization rules en `eslint-plugin-react-hooks@6`
+- "use no memo" como escape hatch para excluir un componente del compiler temporalmente
+
+### Next.js 16.2
+
+- **Cached Navigations** (16.2): cachea estatico+dinamico por separado en navegaciones — require `cacheComponents`
+- **`experimental.prefetchInlining`** (16.2): bundlea segment data en una sola response (menos requests, costa duplicar layouts compartidos — evaluar trade-off)
+- Turbopack es bundler por defecto — `next dev` ~400% mas rapido vs 16.1, ~50% mejor renderizado
+- PPR con `use cache`, `cacheLife`, `cacheTag` — Suspense obligatorio alrededor de contenido dinamico
+
+### Partial Pre-rendering (PPR) APIs (React 19.2)
+
+Usar para servir shell estatico desde CDN mientras contenido dinamico se resume despues:
+
+- `prerender()` — pre-renderiza parte de la app
+- `resume(postponed)` — reanuda un prerender a un stream
+- `resumeAndPrerender(postponed)` — reanuda un prerender a HTML
+- `resumeToPipeableStream(postponed)` — Node.js resume a pipeable stream
+- `resumeAndPrerenderToNodeStream(postponed)` — Node.js resume a HTML
 
 ### Reglas de bundle especificas CryptoDuels
 
@@ -437,7 +285,7 @@ Ventajas vs `<ErrorBoundary>` clasico:
 | Wallet (Tanto Widget + Wagmi) | `next/dynamic` con SSR off |
 | Chart/leaderboard components | `next/dynamic` con loading skeleton |
 
-### Seguridad: CVEs activos en React / Next.js
+## Seguridad: CVEs activos
 
 **CVE-2025-55182 "React2Shell" — RCE critico (CVSS 10.0)**
 - Deserealizacion insegura en el protocolo Flight de React Server Components
@@ -452,19 +300,6 @@ Ventajas vs `<ErrorBoundary>` clasico:
 
 ## Como usar
 
-Leer archivos de reglas individuales para explicaciones detalladas y ejemplos:
+Para la guia completa con todas las reglas expandidas y ejemplos detallados: `AGENTS.md` (documento compilado).
 
-```
-rules/async-parallel.md
-rules/bundle-barrel-imports.md
-```
-
-Cada archivo de regla contiene:
-- Explicacion breve de por que importa
-- Ejemplo de codigo incorrecto con explicacion
-- Ejemplo de codigo correcto con explicacion
-- Contexto adicional y referencias
-
-## Documento compilado completo
-
-Para la guia completa con todas las reglas expandidas: `AGENTS.md`
+Para reglas individuales con ejemplos correctos/incorrectos: archivos en `rules/` + `references/rules.yaml` (reglas verificables por verify-skills).

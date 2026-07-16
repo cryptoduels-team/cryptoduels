@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-11. Proyecto CryptoDuels usa `next@16.2.9` → actualizar a `16.2.10` (Jul 2026, sin breaking changes respecto a 16.2.9). `react@^19.2.6`. Canary: 16.3.0-canary.53. Turbopack default en dev+build.
+> Verificado: 2026-07-16. Proyecto CryptoDuels usa `next@^16.2.9` → stable **16.2.10**. Canary: **16.3.0-canary.87** (preview.6, Jul 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack performance. Ver `nextjs16-skills` §Version History para detalle completo. Turbopack default en dev+build.
 
 ## Context Economy
 
@@ -65,6 +65,7 @@ Type helpers: `npx next typegen` genera `PageProps`, `LayoutProps`, `RouteContex
 - `cacheTag('tag')` + `updateTag('tag')` (Server Actions, read-your-writes)
 - `revalidateTag('tag')` para SWR (background revalidation)
 - NO usar `cookies()`/`headers()` dentro de `use cache` — pasar como argumentos
+- **Partial Prefetching (16.3+):** `partialPrefetching: true` — prefetch shell per route en vez de per link. Mejor UX, menos requests. Ver `nextjs16-skills` §v16.3.
 - Detalle completo: skill `next-cache-components`
 
 ## Error Handling
@@ -74,6 +75,10 @@ Type helpers: `npx next typegen` genera `PageProps`, `LayoutProps`, `RouteContex
 - `not-found.tsx`: puede ser Server Component
 - `redirect(url)`, `permanentRedirect(url)`, `forbidden()`, `unauthorized()` (v15+)
 - `unstable_rethrow(error)` en catch blocks para no capturar errores de navegacion
+
+### Request Insights (16.3+)
+
+Con `cacheComponents: true`, cada `await` en el servidor es una decision. El **Instant Insights** panel surfacea navigaciones lentas en dev y ofrece tres fixes: **Stream** (Suspense), **Cache** (use cache), o **Block** (`instant = false`). Ver docs completas en `nextjs16-skills` §v16.3 Instant Navigation.
 
 ### `unstable_catchError` (Next.js 16.2+)
 
@@ -282,6 +287,51 @@ const nextConfig: NextConfig = {
 }
 ```
 
+## v16.3 Instant Navigation + Partial Prefetch
+
+Requiere `cacheComponents: true`. Conviene `await` en server components: cada async es una decision (Stream / Cache / Block).
+
+### `export const unstable_instant` (16.3+)
+
+Valida que la ruta produce un **static shell** instantaneo. En dev y build, surfacea errores si hay `await` sin `Suspense` o `use cache` en el path de la entrada.
+
+```tsx filename="app/store/[slug]/page.tsx"
+export const unstable_instant = { prefetch: 'static' }
+
+import { Suspense } from 'react'
+
+export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+  return (
+    <>
+      <Suspense fallback={<p>Cargando...</p>}>
+        {params.then(({ slug }) => <ProductInfo slug={slug} />)}
+      </Suspense>
+      <Suspense fallback={<p>Verificando stock...</p>}>
+        <Inventory params={params} />
+      </Suspense>
+    </>
+  )
+}
+```
+
+- `{ prefetch: 'static' }` — valida solo contenido build-time
+- `{ prefetch: 'allow-runtime' }` — permite content con cache-runtime en prefetch
+- `export const unstable_instant = false` — desactiva validacion para la ruta (layouts muy dinamicos)
+
+### Instant = false (layouts)
+
+Para layouts que leen cookies o datos de usuario: `export const unstable_instant = false`.
+
+### Page loads vs Client navigations
+
+- **Page load:** render from root → todo Suspense aplica
+- **Client nav:** re-render solo desde layout compartido → Suspense en root puede ser invisible
+- `useSearchParams()` suspend en page load, resuelve sync en client nav
+
+### `Instant Insights` (dev panel)
+
+Surfacea navigaciones lentas como errores con Fixes listos. Ver `nextjs16-skills` §v16.3.
+
 ## Suspense Boundaries
 
 - `useSearchParams()` requiere `<Suspense>` boundary — causa CSR bailout sin el
@@ -292,6 +342,6 @@ const nextConfig: NextConfig = {
 - **NO duplicar JSON-LD nonce pattern** — extraer a `<JsonLd data={obj} module="name" />` compartido al 4to uso.
 - **NO usar Suspense sin error boundary** — SIEMPRE envolver con `catchError` boundary.
 - **NO hardcodear sufijo en title metadata** — usar `template: '%s — CryptoDuels'` del root layout.
-- **NO usar `prefers-reduced-motion` para saltar animaciones de juego** — Windows usuarios con animaciones desactivadas ven el juego roto. Fix: `data-game-animation` attribute. Ver `framer-motion-game-animations` skill §9.
+- **NO usar `prefers-reduced-motion` para saltar animaciones de juego** — Windows usuarios sin animaciones ven el juego roto. Fix: `data-game-animation`. Ver `framer-motion-game-animations` skill §9.
 - **`forwardRef` obsolete en React 19** — pasar `ref` como prop directamente.
-- **NO usar `useEffect` directamente** — fuente #1 de race conditions. Usar estado derivado, event handlers, Server Components, o TanStack Query. Escape hatch: `useMountEffect`.
+- **NO usar `useEffect` directamente** — fuente #1 de race conditions. Usar estado derivado, event handlers, Server Components, TanStack Query. Escape hatch: `useMountEffect`.

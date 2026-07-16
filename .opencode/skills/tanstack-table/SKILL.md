@@ -17,7 +17,18 @@ npx shadcn@latest add table  # HTML shell only — no logic
 
 Use **v8 stable API**. Do NOT use v9/alpha API (`useTable`, `tableFeatures`, `createCoreRowModel`).
 
-> **Estado de v9 (verificado 2026-07):** v9 en **beta** (`9.0.0-beta.12`). Cambios: `features` público, `useReactTable` → `useTable`, row models dentro de `tableFeatures()`. Proyecto se queda en v8 (`@tanstack/react-table@^8.21.3`).
+> **Estado de v9 (verificado 2026-07-16):** v9 en **beta** (`9.0.0-beta.52`). Proyecto se queda en v8 (`@tanstack/react-table@^8.21.3`).
+>
+> **Deltas v9 desde beta.12** (sin impacto en v8 crypto, referencia futura):
+> - **Beta.48**: Aggregation overhaul como feature standalone (`rowAggregationFeature`)
+> - **Beta.47**: Nuevas filter/sort/aggregation FNs, improved import patterns
+> - **Beta.44**: Batch row selection
+> - **Beta.43**: `table.getRowDisplayIndex()` (índice visible, no raw)
+> - **Beta.45**: Paginación resets auto a primera página
+> - **Beta.50**: Fix sub-rows en aggregate context
+> - **Beta.52**: Fix performance en aggregation
+> - `columnGroups` renombrado a `headerGroups` en ejemplos
+> - `features` público, `useReactTable` → `useTable`, row models dentro de `tableFeatures()`
 
 ## Column Definitions
 
@@ -118,7 +129,7 @@ const sortParam = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` :
 
 ## Virtualization (> 500 filas)
 
-TanStack Table NO includes virtualization. Use `@tanstack/react-virtual` (installed: `^3.13.24`).
+TanStack Table NO includes virtualization. Use `@tanstack/react-virtual` (installed: `^3.14.6`, virtual-core `3.17.4`).
 
 | Tabla | Virtualizar |
 |------|---|
@@ -160,8 +171,8 @@ return (
 
 **Rules**: `<div>` with flex (not `<table>` — `position: absolute` breaks native `<tr>/<td>` layout). Virtualize over TanStack's already-sorted/filtered `rows`. **DO NOT mix virtualization + pagination**.
 
-> **v3.13.13 fix**: `getTotalSize()` auto-updates when `count` changes — critical for filter resets.
-> **v3.13.8 regression**: `scrollToIndex` with dynamic height can fail. Use v3.13.13+.
+> **v3.13.13+ (ahora `3.14.6` / core `3.17.4`):** `getTotalSize()` auto-updates cuando `count` cambia — crítico para reseteos de filtro.
+> - **v3.14.x** (v-core `3.17.x`): Multi-lane virtualization performance (agO(lanes) shortest-lane lookup), gap option changes invalidan measurements, iOS gesture state reset en `cleanup()`. `scrollToIndex` con dynamic height fixed (v3.13.13+).
 
 ## Advanced Features (v8.14+)
 
@@ -243,4 +254,4 @@ Compose: page component owns all state, resets `pageIndex: 0` on sort/filter cha
 | `ref` callback sin `data-index` | Siempre `data-index={vRow.index}` |
 | useReactTable sin `use no memo` | PRIMERA instruccion dentro del componente |
 
-> Verificado: 2026-07-11 — @tanstack/react-table v8.21.3 (latest stable v8), v9 en beta 9.0.0-beta.12, @tanstack/react-virtual ^3.13.24, React Compiler incompatibility confirmed (PR #31820), v3.13.13 fix for getTotalSize().
+> Verificado: 2026-07-16 — @tanstack/react-table v8.21.3 (latest stable v8), v9 beta.52 (aggregation overhaul, batch selection, display index), @tanstack/react-virtual ^3.14.6 (virtual-core 3.17.4: multi-lane perf, iOS gesture fix), React Compiler incompatibility confirmed (PR #31820).

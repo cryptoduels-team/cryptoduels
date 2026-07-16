@@ -1,6 +1,6 @@
 ---
 name: react-component-testing
-description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, Framer Motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats.
+description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats.
 scope: frontend
 auto_invoke:
   - "Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router"
@@ -8,32 +8,42 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-07-11
+> Verificado: 2026-07-16
 
 ## Stack
-- Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14**, `@testing-library/jest-dom` **v6.9+**
-- Environment: `jsdom` **29**, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
-- React 19.2 + **React Compiler 1.0 stable (Oct 2025)** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
-- 70+ components across: `landing/`, `lobby/`, `matchmaking/`, `duels/`, `wallet/`, `history/`, `shared/`
 
-> **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically. If you need to opt out of compiler optimization for a test helper, use `"use no memo"` directive (or `'use memo'` to force-opt-in for a specific component).
->
-> **Debugging perf in tests**: With Compiler 1.0, you cannot audit memoization by reading code (no manual `useMemo` calls). Use React DevTools Profiler in dev to validate render behavior — tests should assert *behavior*, never re-render counts.
+- Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v6.9.1**
+- Environment: `jsdom` **29.1.1**, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
+- React 19.2.7 (Jun 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 
-> **`act` in React 19**: Import from `@testing-library/react` (re-exported) or directly from `react` — NOT from `react-dom/test-utils` (deprecated). React 19 downgrades unwrapped-update warnings from `console.error` → `console.warn`. `render`, `renderHook`, and `fireEvent` are already wrapped in `act` by RTL — you only need explicit `act()` for imperative state updates inside `renderHook`. Always `await act(async () => {...})` for async work. Do NOT use `react-test-renderer` — deprecated.
+> **React 19.2.7 form deprecation**: `FormEvent` is deprecated in favor of `SubmitEvent` for form handler types. When typing form onSubmit callbacks:
+> ```tsx
+> // ❌ Deprecated in 19.2.7
+> function MyForm({ onSubmit }: { onSubmit: (e: React.FormEvent) => void }) {}
+> // ✅ Use SubmitEvent
+> function MyForm({ onSubmit }: { onSubmit: (e: React.SubmitEvent) => void }) {}
+> ```
+> Note: this is a type deprecation only — it doesn't affect runtime behavior in tests.
+
+> **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically.
+
+> **`act` in React 19**: Import from `@testing-library/react` or `react` — NOT from `react-dom/test-utils` (deprecated). React 19 downgrades unwrapped-update warnings from `console.error` → `console.warn`. `render`, `renderHook`, and `fireEvent` are already wrapped in `act` by RTL — only use explicit `act()` for imperative state updates inside `renderHook`.
 
 ## 1. Setup
 
 ### Install
+
 ```bash
 pnpm add -D vitest @testing-library/react @testing-library/user-event @testing-library/jest-dom jsdom @vitejs/plugin-react
 ```
 
 ### `apps/web/vitest.config.ts`
+
 ```ts
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tsconfigPaths from 'vite-tsconfig-paths';
+import path from 'path';
 
 export default defineConfig({
   plugins: [react(), tsconfigPaths()],
@@ -45,40 +55,39 @@ export default defineConfig({
     clearMocks: true,
     restoreMocks: true,
     include: ['src/**/*.test.{ts,tsx}'],
-    // Enable in CI to catch leaked timers/handles (adds overhead — debug-only)
-    // detectAsyncLeaks: true,
+    alias: {
+      'motion/react': path.resolve(__dirname, 'src/test/__mocks__/motion.tsx'),
+      'motion': path.resolve(__dirname, 'src/test/__mocks__/motion.tsx'),
+    },
   },
 });
 ```
 
+> **Motion mock**: The file at `src/test/__mocks__/motion.tsx` replaces the entire `motion/react` and `motion` packages in tests. It strips motion-only props (`animate`, `initial`, `variants`, etc.), renders plain DOM elements, exposes `LazyMotion`/`MotionConfig` as data-attributes, and provides hooks like `useMotionValue`/`useTransform`/`useSpring`. No separate Framer Motion mock boilerplate needed.
+
 ### `src/test/setup.ts`
+
 ```ts
 import '@testing-library/jest-dom';
 ```
 
 ## 2. File Conventions
+
 - Unit: `src/lobby/ui/GameCard.test.tsx` (next to component)
 - Integration: `src/wallet/__tests__/deposit-flow.test.tsx` (multi-component)
 - Shared test utils: `src/test/render-utils.tsx`
+- Mocks: `src/test/__mocks__/motion.tsx` (global motion package replacement)
 
 ## 3. Basic Patterns
 
 ### render + screen
+
 ```tsx
 import { render, screen } from '@testing-library/react';
 import { GameCard } from '@/lobby/ui/GameCard';
-import type { MockGame } from '@/lobby/data/mock-lobby';
-
-const game: MockGame = {
-  id: 'coin-flip',
-  name: 'Cara o Cruz',
-  description: 'Duelo instantáneo 50/50',
-  iconName: 'CoinVertical',
-  duration: '~5s',
-};
 
 it('renders game name and marks active state', () => {
-  render(<GameCard game={game} isActive={true} onClick={vi.fn()} />);
+  render(<GameCard game={mockGame} isActive={true} onClick={vi.fn()} />);
 
   expect(screen.getByRole('button', { name: /cara o cruz/i })).toBeInTheDocument();
   expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
@@ -86,13 +95,14 @@ it('renders game name and marks active state', () => {
 ```
 
 ### userEvent (prefer over fireEvent)
+
 ```tsx
 import userEvent from '@testing-library/user-event';
 
 it('calls onClick when clicked', async () => {
   const onClick = vi.fn();
   const user = userEvent.setup();
-  render(<GameCard game={game} isActive={false} onClick={onClick} />);
+  render(<GameCard game={mockGame} onClick={onClick} />);
 
   await user.click(screen.getByRole('button'));
   expect(onClick).toHaveBeenCalledOnce();
@@ -100,6 +110,7 @@ it('calls onClick when clicked', async () => {
 ```
 
 ### Async: findBy / waitFor
+
 ```tsx
 // findBy = getBy + waitFor — use for elements that appear after async ops
 const heading = await screen.findByRole('heading', { name: /saldo/i });
@@ -113,32 +124,23 @@ await waitFor(() => {
 ## 4. CryptoDuels Component Examples
 
 ### TierCard — selection state
+
 ```tsx
-import { TierCard } from '@/lobby/tier-select/TierCard';
-import type { MockTier } from '@/lobby/data/mock-lobby';
-
-const tier: MockTier = { id: '1', amount: '1', prizePool: '1.94', feeLabel: 'Fee: 0.06 USDC' };
-
 it('shows prize pool and fee', () => {
   render(<TierCard tier={tier} isSelected={false} onClick={vi.fn()} />);
   expect(screen.getByText(/ganar 1\.94/i)).toBeInTheDocument();
-  expect(screen.getByText(/fee: 0\.06/i)).toBeInTheDocument();
 });
 
 it('aria-pressed reflects selection', () => {
   const { rerender } = render(<TierCard tier={tier} isSelected={false} onClick={vi.fn()} />);
-  expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
-
   rerender(<TierCard tier={tier} isSelected={true} onClick={vi.fn()} />);
   expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
 });
 ```
 
 ### BalanceCard — Link rendering
-```tsx
-import { BalanceCard } from '@/wallet/balance/BalanceCard';
 
-// Mock next/link — required in jsdom
+```tsx
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: React.ComponentProps<'a'> & { href: string }) => (
     <a href={href} {...props}>{children}</a>
@@ -149,18 +151,16 @@ it('renders balance and action links', () => {
   render(<BalanceCard balance="50.00" />);
   expect(screen.getByText('50.00')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /depositar/i })).toHaveAttribute('href', '/wallet/deposit');
-  expect(screen.getByRole('link', { name: /retirar/i })).toHaveAttribute('href', '/wallet/withdraw');
 });
 ```
 
-## 5. Hook Testing with renderHook
+## 5. Hook Testing
+
 ```tsx
 import { renderHook, act } from '@testing-library/react';
 
-// Custom hook example: useGameSelection
 it('tracks selected game', () => {
   const { result } = renderHook(() => useGameSelection('coin-flip'));
-
   expect(result.current.selectedId).toBe('coin-flip');
 
   act(() => {
@@ -170,35 +170,29 @@ it('tracks selected game', () => {
   expect(result.current.selectedId).toBe('dice');
 });
 
-// Async hook: wait for state
+// Async hook
 it('loads data asynchronously', async () => {
   const { result } = renderHook(() => useMyAsyncHook(), { wrapper: TestProviders });
-
   await waitFor(() => expect(result.current.isLoaded).toBe(true));
-  expect(result.current.data).toBeDefined();
 });
 ```
 
-## 6. TanStack Query — QueryClientProvider wrapper
+## 6. TanStack Query
 
 ### Reusable test wrapper (`src/test/render-utils.tsx`)
-```tsx
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, type RenderOptions } from '@testing-library/react';
 
+```tsx
 function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
-      queries: { retry: false, gcTime: 0 },    // no retries in tests
+      queries: { retry: false, gcTime: 0 },
       mutations: { retry: false },
     },
   });
 }
 
 function TestProviders({ children }: { children: React.ReactNode }) {
-  // New client per render — full isolation
-  const client = makeQueryClient();
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return <QueryClientProvider client={makeQueryClient()}>{children}</QueryClientProvider>;
 }
 
 export function renderWithQuery(ui: React.ReactElement, options?: RenderOptions) {
@@ -207,75 +201,47 @@ export function renderWithQuery(ui: React.ReactElement, options?: RenderOptions)
 ```
 
 ### Usage
+
 ```tsx
-import { renderWithQuery } from '@/test/render-utils';
-
 it('displays balance from query', async () => {
-  // Mock the fetch layer (MSW or vi.mock the service)
-  vi.mock('@/wallet/balance/useBalance', () => ({
-    useBalance: () => ({ data: '42.00', isLoading: false }),
-  }));
-
   renderWithQuery(<BalanceCard balance="42.00" />);
   expect(screen.getByText('42.00')).toBeInTheDocument();
 });
-```
 
-### Hook + TanStack Query
-```tsx
-const { result } = renderHook(() => useDuelHistory(), { wrapper: TestProviders });
-await waitFor(() => expect(result.current.isSuccess).toBe(true));
-expect(result.current.data).toHaveLength(3);
-```
-
-## 7. TanStack Table — DataTable
-
-For full DataTable testing patterns (column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration) → `references/tanstack-table-testing.md`.
-
-Basic pattern:
-```tsx
-it('renders table rows', () => {
-  render(<DataTable columns={columns} data={data} />);
-  expect(screen.getByRole('table')).toBeInTheDocument();
-  expect(screen.getByText('Victoria')).toBeInTheDocument();
+// Hook + Query
+it('fetches duel history', async () => {
+  const { result } = renderHook(() => useDuelHistory(), { wrapper: TestProviders });
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data).toHaveLength(3);
 });
 ```
 
-## 8. Framer Motion — Mock
+## 7. Accessibility
 
-Full mock implementation → `references/framer-motion-mock.md`. Configure alias in `vitest.config.ts`:
-
-```ts
-alias: { 'framer-motion': path.resolve(__dirname, 'src/test/__mocks__/framer-motion.tsx') }
-```
-
-### Testing animated components
 ```tsx
-// With mock active: AnimatePresence renders children immediately, no exit delays
-it('shows FoundState when match is found', async () => {
-  const user = userEvent.setup();
-  render(<MatchmakingContent />);
+screen.getByRole('button', { name: /conectar wallet/i });
+screen.getByRole('dialog', { name: /depositar usdc/i });
+screen.getByRole('status');
 
-  await user.click(screen.getByRole('button', { name: /buscar duelo/i }));
+expect(element).toBeVisible();
+expect(element).toHaveAccessibleName('Depositar');
+expect(element).toHaveFocus();
+expect(element).toBeDisabled();
 
-  // No need to wait for exit animation — mock renders immediately
-  await screen.findByText(/oponente encontrado/i);
-});
+// Keyboard navigation
+await user.keyboard('{Tab}');
+expect(screen.getByRole('button', { name: /depositar/i })).toHaveFocus();
 ```
 
-## 9. Server Components & Server Actions
-
-Full patterns → `references/server-components-testing.md`.
-
-Async Server Components cannot be rendered in Vitest/jsdom (tracked in [vitest#8526](https://github.com/vitest-dev/vitest/issues/8526)). Test strategy:
+## 8. Server Components & Server Actions
 
 | Layer | How to test |
 |-------|-------------|
 | Async Server Component | Skip — use Playwright E2E |
-| Sync Server Component | Render directly with RTL (works fine) |
+| Sync Server Component | Render directly with RTL |
 | Client children | Extract and test with RTL |
-| Data-fetching logic | Test the `async function` directly (no render) |
-| `'use server'` action | Test as plain async function with mocked deps; mock with `vi.mock` from client tests |
+| Data-fetching logic | Test the `async function` directly |
+| `'use server'` action | Test as plain async function; mock from client tests |
 
 ```tsx
 // DON'T: render(<Page />) where Page is async
@@ -283,37 +249,16 @@ Async Server Components cannot be rendered in Vitest/jsdom (tracked in [vitest#8
 render(<LobbyContent games={mockGames} onSelect={vi.fn()} />);
 ```
 
-## 10. Accessibility Assertions
-```tsx
-// Role-based queries catch a11y regressions for free
-screen.getByRole('button', { name: /conectar wallet/i });    // aria-label or visible text
-screen.getByRole('dialog', { name: /depositar usdc/i });     // aria-labelledby
-screen.getByRole('status');                                   // loading indicators
-
-// jest-dom matchers
-expect(element).toBeVisible();
-expect(element).toHaveAccessibleName('Depositar');
-expect(element).toHaveFocus();
-expect(element).toBeDisabled();
-expect(element).toHaveRole('button');           // v6.6+ — explicit or implicit ARIA role
-
-// Keyboard navigation
-const user = userEvent.setup();
-await user.keyboard('{Tab}');
-expect(screen.getByRole('button', { name: /depositar/i })).toHaveFocus();
-```
-
-## 11. Vitest 4 — Mock changes and new features
-
-Vitest 4.0 (Oct 2025) through 4.1.10 (Jul 2026) — current installed: **4.1.10**.
+## 9. Vitest 4 — Features
 
 ### Constructor mocks must be `function`/`class`
+
 ```ts
-// ❌ FAILS in Vitest 4 — arrow function used as constructor
+// ❌ FAILS in Vitest 4
 const MockClient = vi.fn(() => ({ connect: vi.fn() }));
 new MockClient(); // throws: "is not a constructor"
 
-// ✅ Use class or function declaration
+// ✅
 const MockClient = vi.fn(class {
   connect = vi.fn();
 });
@@ -321,67 +266,44 @@ new MockClient(); // works, instanceof checks pass
 ```
 
 ### `vi.restoreAllMocks` no longer affects automocks
-Only restores spies created with `vi.spyOn`. If you `vi.mock('module')`, you must reset state explicitly via `vi.mocked(...).mockReset()` or `clearMocks: true` in config (we already enable this).
+
+Only restores spies from `vi.spyOn`. For `vi.mock('module')`, reset explicitly via `vi.mocked(...).mockReset()` or `clearMocks: true` (already in config).
 
 ### `mockThrow` / `mockThrowOnce` (Vitest 4.1)
-Concise way to make a mock throw — useful for testing error paths in CryptoDuels (e.g. wallet rejection, RPC failure):
+
 ```ts
 const sendTx = vi.fn();
 sendTx.mockThrowOnce(new Error('User rejected'));
-// Next call throws once, then resumes default behavior
 ```
 
-### Test tags (Vitest 4.1) — run subsets of tests
-Tag tests and suites, then run only matching subsets. Perfect for splitting fast UI tests from slow integration tests in CI:
+### Test tags (Vitest 4.1)
 
 ```ts
 describe('lobby', { tags: ['frontend', 'ui'] }, () => {
-  test('renders game card', { tags: ['quick'] }, () => {
-    // ...
-  });
-
-  test('filters by tier', { tags: ['ui', 'interaction'] }, () => {
-    // ...
-  });
+  test('renders game card', { tags: ['quick'] }, () => {});
+  test('filters by tier', { tags: ['ui'] }, () => {});
 });
 
-describe('matchmaking', { tags: ['backend', 'db'] }, () => {
-  test('pairs players', () => {
-    // Inherits 'backend' and 'db' from parent
-  });
-});
+// Run subsets
+// vitest run --tags frontend,ui
+// vitest run --tags quick
+// vitest run --exclude-tags db
 ```
 
-Run tagged subsets:
-```bash
-# Only frontend+ui tests
-vitest run --tags frontend,ui
-
-# Only quick tests (fast feedback loop)
-vitest run --tags quick
-
-# Exclude db tests (they're slow in CI)
-vitest run --exclude-tags db
-```
-
-Configure tag-level options in `vitest.config.ts`:
-```ts
-export default defineConfig({
-  test: {
-    tags: [
-      { name: 'db', timeout: 60_000 },       // slow DB tests get more time
-      { name: 'flaky', retry: process.env.CI ? 3 : 0 }, // retry flaky in CI
-    ],
-  },
-});
-```
-
-### `aroundEach` / `aroundAll` with `test.extend` builder (Vitest 4.1)
-Type-safe fixture context wrapping each test or suite. Prefer `test.extend` over bare `aroundEach` for typed fixtures:
+Configure in `vitest.config.ts`:
 
 ```ts
-import { test as baseTest } from 'vitest';
+test: {
+  tags: [
+    { name: 'db', timeout: 60_000 },
+    { name: 'flaky', retry: process.env.CI ? 3 : 0 },
+  ],
+}
+```
 
+### `aroundEach` / `aroundAll` with `test.extend` (Vitest 4.1)
+
+```ts
 const test = baseTest.extend({
   db: async ({}, { onCleanup }) => {
     const db = await createTestDatabase();
@@ -393,104 +315,70 @@ const test = baseTest.extend({
 test.aroundEach(async (runTest, { db }) => {
   await db.transaction(runTest);
 });
-
-test('inserts player', async ({ db }) => {
-  await db.insert({ name: 'Alice' });
-  expect(await db.count()).toBe(1);
-});
 ```
 
 ### `--detect-async-leaks` (Vitest 4.1)
-Run with `vitest --detect-async-leaks` in CI or enable `detectAsyncLeaks: true` in `vitest.config.ts` to catch promises/timers that resolve after the test ends — common with WS/timer code in matchmaking and duel flows.
+
+Run with `vitest --detect-async-leaks` or enable `detectAsyncLeaks: true` in config to catch promises/timers that resolve after test ends — common with WS/timer code.
 
 ### `--repeats` CLI (Vitest 4.1)
-Run a test multiple times to catch flakiness:
+
 ```bash
 vitest run --repeats 5
 ```
 
-### `onCaughtError` — suppress React 19 error boundary warnings (RTL v16.2+)
-React 19 downgrades boundary-caught errors from `console.error` → `console.warn`. Suppress in tests that intentionally throw:
+### `onCaughtError` — suppress React 19 error boundary warnings
+
 ```ts
 render(<BoundaryWrapper />, { onCaughtError: () => {} });
 ```
-> Full `act` behavior table → `references/react-19-patterns.md`
 
 ### Vitest 4.1.9 hotfixes (Jun 2026)
-- `importOriginal` with optimizer — fixed import resolution with pre-bundled deps
-- Pool crash prevention — test runs no longer hang when a worker process crashes
-- `vi.mock` hoisting for vite-plus/test imports — improved mock hoisting in complex module graphs
+
+- `importOriginal` with optimizer — fixed import resolution
+- Pool crash prevention — test runs no longer hang on worker crash
+- `vi.mock` hoisting for vite-plus/import — improved mock hoisting
 
 ### Forward-looking: Vitest 5 beta (breaking changes to watch)
-Vitest 5 beta ships with notable breaking changes. Do NOT upgrade until validated:
+
 - `toHaveTextContent` is now **strict** (exact match) — use `toMatchTextContent` for substring
-- `vi.mock` hoistable methods must be at top level (throws error otherwise)
+- `vi.mock` hoistable methods must be at top level
 - Benchmark public API rewritten
 - Requires Node.js 22 and Vite 6.4+
 
-## 12. CryptoDuels — Domain testing notes
-
-Common UI flows to test in this project, with the right pattern:
+## 10. CryptoDuels — Domain testing notes
 
 | Flow | Pattern |
 |---|---|
 | Lobby `GameCard` / `TierCard` selection | `userEvent.click` + `aria-pressed` assertion |
-| Wallet connect button (Tanto Widget) | Mock `useWallet`/`useAccount` from Wagmi v2 — test the disconnected/connecting/connected branches |
-| USDC deposit form (exact approval) | Mock `useSimulateContract` and `useWriteContract`; assert exact-amount call args, never max-uint |
-| SIWE auth UI | Mock the SIWE Server Action (or fetch) returning a nonce; assert wallet sign-prompt + verify-call sequence |
-| Duel game UI (CoinFlip / Dice) | Framer Motion mock from §8; assert phase transitions via visible text/role, not animation timing |
-| Duel result reveal (`DuelResolved` event) | Mock `useWatchContractEvent`; `act()` push the event; assert winner UI |
-| Matchmaking polling (WS) | Mock the `useWebSocket` hook with a fake send/recv interface — do NOT spin up a real WS server in unit tests |
+| Wallet connect (Tanto Widget) | Mock `useWallet`/`useAccount` from Wagmi v2 |
+| USDC deposit (exact approval) | Mock `useSimulateContract` + `useWriteContract`; assert exact-amount args |
+| SIWE auth UI | Mock SIWE Server Action / fetch returning a nonce |
+| Duel game UI (CoinFlip / Dice) | motion mock active — assert phase transitions via text/role |
+| Duel result (`DuelResolved` event) | Mock `useWatchContractEvent`; push event via `act()` |
+| Matchmaking polling (WS) | Mock `useWebSocket` hook with fake send/recv |
 
-> NEVER assert raw USDC strings ("1000000") in component tests — components display formatted values. Test display via `formatUnits`-driven labels (e.g. "1.94 USDC"). See `money-decimal-handling` skill.
+> NEVER assert raw USDC strings ("1000000") — components display formatted values (e.g. "1.94 USDC").
 
-## 13. Anti-Patterns
+## 11. Anti-Patterns
 
-| Anti-pattern | Problem | Fix |
-|---|---|---|
-| `render(<Page />)` for async Server Component | jsdom can't handle async RSC | Test client children separately |
-| `fireEvent.change(input, { target: { value: 'x' } })` | Skips real browser event chain | `await user.type(input, 'x')` |
-| Missing `await` on `userEvent` calls | Interactions silently don't fire | Always `await user.click(...)` |
-| Single `QueryClient` across tests | State leaks between tests | New `QueryClient` per test |
-| Not disabling retries | Tests timeout on error paths | `retry: false` in test `QueryClient` |
-| Testing Tailwind classes | Couples tests to styling | Test behavior via roles/text |
-| Asserting `container.innerHTML` | Snapshot of implementation | Assert via `screen` queries |
-| Forgetting to mock `next/link`, `next/navigation` | `useRouter` throws in jsdom | `vi.mock('next/navigation', ...)` |
+| Anti-pattern | Fix |
+|---|---|
+| `render(<Page />)` for async Server Component | Test client children separately |
+| `fireEvent.change(input, { target: { value: 'x' } })` | `await user.type(input, 'x')` |
+| Missing `await` on `userEvent` calls | Always `await user.click(...)` |
+| Single `QueryClient` across tests | New `QueryClient` per test |
+| Not disabling retries | `retry: false` in test `QueryClient` |
+| Testing Tailwind classes | Test behavior via roles/text |
+| Asserting `container.innerHTML` | Assert via `screen` queries |
+| Forgetting to mock `next/link`, `next/navigation` | `vi.mock('next/navigation', ...)` |
 
-### Mock next/navigation (common need)
+### Mock next/navigation
+
 ```tsx
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/lobby',
   useSearchParams: () => new URLSearchParams(),
 }));
-```
-
-## 14. Testing the React 19 `use()` Hook
-
-React 19's `use(promise)` suspends a component until the promise resolves. Always wrap in `<Suspense>` and use `findBy*` / `waitFor` — RTL must settle the suspension inside `act`.
-
-```tsx
-it('renders resolved value from use()', async () => {
-  render(
-    <Suspense fallback={<span>Loading…</span>}>
-      <UserName userPromise={Promise.resolve({ name: 'Alice' })} />
-    </Suspense>
-  );
-  expect(await screen.findByText('Alice')).toBeInTheDocument();
-});
-```
-
-> Full patterns + `onCaughtError` + `act` behavior table → `references/react-19-patterns.md`
-
-## 15. Decision Tree
-
-```
-Component?
-├── Async Server Component → Playwright E2E
-├── React 19 use(promise) → <Suspense> + findByText/waitFor
-├── TanStack Query → renderWithQuery()
-├── Framer Motion → framer-motion alias mock
-├── next/link or next/navigation → vi.mock
-└── Plain client → render() directly
 ```

@@ -1,6 +1,7 @@
 # Reglas verificables — Skill: next-upgrade
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Actualizado: 2026-07-16
 
 rules:
   - id: next-upgrade/version-minimum
@@ -9,6 +10,13 @@ rules:
     expect: "next@^16.2.6"
     description: "Versión mínima de seguridad: 16.2.6 (12 CVEs). NO usar versiones anteriores"
     severity: error
+
+  - id: next-upgrade/version-latest
+    type: version
+    target: "apps/web/package.json"
+    expect: "next@^16.2.10"
+    description: "Última versión estable: 16.2.10 (julio 2026)"
+    severity: warn
 
   - id: next-upgrade/config/proxy-exists
     type: config
@@ -21,7 +29,7 @@ rules:
     type: anti-pattern
     target: "apps/web/middleware.ts"
     expect: "middleware"
-    description: "No debe existir middleware.ts — CryptoDuels migado a proxy.ts"
+    description: "No debe existir middleware.ts — CryptoDuels migrado a proxy.ts"
     severity: error
 
   - id: next-upgrade/anti-pattern/biome-eslint-codemod
@@ -29,6 +37,20 @@ rules:
     target: "apps/web/eslint.config.mjs"
     expect: "eslint"
     description: "NO ejecutar codemod next-lint-to-eslint-cli — CryptoDuels usa Biome 2.4"
+    severity: error
+
+  - id: next-upgrade/config/turbopack-dev-flag
+    type: anti-pattern
+    target: "apps/web/package.json"
+    expect: "--turbopack"
+    description: "Scripts 'dev' con --turbopack deprecated en v16 (Turbopack por defecto). Usar 'next dev' sin flags"
+    severity: warn
+
+  - id: next-upgrade/anti-pattern/next-lint
+    type: anti-pattern
+    target: "apps/web/package.json"
+    expect: '"lint": "next lint"'
+    description: "'next lint' eliminado en v16. Usar Biome CLI directo"
     severity: error
 
   - id: next-upgrade/config/turbopack-level
@@ -42,14 +64,14 @@ rules:
     type: config
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "revalidateTag"
-    description: "Buscar todos los usos de revalidateTag con un solo argumento (deprecado en v16)"
+    description: "Buscar todos los usos de revalidateTag con un solo argumento (deprecated en v16)"
     severity: error
 
   - id: next-upgrade/config/image-domains
     type: config
     target: "apps/web/next.config.ts"
-    expect: "images.domains"
-    description: "images.domains deprecado — migrar a images.remotePatterns"
+    expect: "domains"
+    description: "images.domains deprecated — migrar a images.remotePatterns"
     severity: warn
 
   - id: next-upgrade/config/react-compiler

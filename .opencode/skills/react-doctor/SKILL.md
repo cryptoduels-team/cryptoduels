@@ -1,8 +1,8 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.6"
-upstream: millionco/react-doctor@0.7.4
+version: "1.0.0-cryptoduels.7"
+upstream: millionco/react-doctor@0.7.9
 scope: frontend
 auto_invoke:
   - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
@@ -12,21 +12,35 @@ auto_invoke:
 
 Diagnoses React codebases for security, performance, correctness, accessibility, bundle size, and architecture issues. Returns a 0–100 health score plus per-rule findings. Active rule count: ~152+ (Next.js + React 19.2 + TanStack Query + React Compiler + supply-chain + framework gating).
 
+> Note: 52 rules retired in 0.7.x (co-diagnosis with React Compiler). React-Compiler-only rules were deduplicated, keeping the more specific diagnostic. Total rule count is lower in newer versions, but the detection coverage is preserved through the co-diagnosis merge.
+
 ### 0.7.x changelog — breaking deltas from 0.1.x
+
+**v0.7.9 (Jul 15 2026)** — dependency patch (oxlint-plugin-react-doctor@0.7.9, deslop-js@0.7.9). No user-facing changes for react-doctor CLI.
+
+**v0.7.8 (Jul 14 2026)** — accessibility improvement and deterministic IDs:
+- `project-accessibility-motion`: now requires executable motion-library usage and semantic reduced-motion handling before reporting, reducing false positive rate on projects where motion is imported but suppressed.
+- Same-site diagnostics now have distinct deterministic occurrence IDs in JSON reports, enabling editor actions per-occurrence.
+
+**v0.7.7 (Jul 13 2026)** — CLI flags, co-diagnosis, and rule retirement:
+- **New CLI flag**: `--include-untracked` folds untracked files into `files`/`changed`/`lines` scopes (requires `--staged` or `--diff`).
+- **Co-diagnosis with React Compiler**: when both react-doctor and React Compiler flag the same source location, the most specific diagnostic survives, carrying the highest severity. Previously both were emitted independently.
+- **Rule retirement**: `no-cascading-set-state` removed (React batches synchronous setState from one effect into a single commit).
+- **Lint pass hard-fail**: exits nonzero when lint configuration fails, instead of silently reporting a clean scan.
+- **Non-JSX support**: scans JS/TS modules (not just JSX) in partial and explicit-path scans.
+- **Other**: BOM package manifest support, cache metadata replay prevention, staged config mismatch rejection, multiline diagnostics in line-scoped scans.
+
+**v0.7.6 (Jul 11 2026)** — performance optimization: ~30% cold-scan CPU reduction across co-diagnosis, cache, and analysis paths. Diagnostics byte-identical. Deterministic rule ownership for derived-state effect writes (single stable rule instead of overlapping siblings).
+
+**v0.7.5 (Jul 9 2026)** — project discovery CJS fix + JSON schema v3: fixed "No React project found" when TypeScript loads as CJS under pnpm's isolated layout, new JSON report schema v3 with deterministic diagnostic identities.
 
 **v0.7.4 (Jul 10 2026)** — new rules: `no-match-media-in-state-initializer`, `effect-listener-cleanup-mismatch`, `no-indeterminate-attribute`.
 
-**v0.7.3 (Jul 9 2026)** — major release with 15+ new rules and severity shifts:
-- **New rules**: `no-locale-format-in-render` (warn, SSR locale mismatches), `prefer-use-sync-external-store` (module-scope stores), `rerender-lazy-ref-init` (exempts trivial constructors), `no-jsx-element-type` (demoted error→warn), `no-nested-component-definition` (demoted error→warn, unified with `no-unstable-nested-components`), `no-adjust-state-on-prop-change` (demoted error→warn), `no-prevent-default` (Next.js static export support)
-- **Severity changes**: `no-jsx-element-type` error→warn, `no-nested-component-definition` error→warn, `no-adjust-state-on-prop-change` error→warn
-- **Framework gating**: Next.js rules now wrapped with `isNextFileActive` — no longer fire on Vite playgrounds in monorepos. `output: "export"` projects skip server-only fix recommendations
-- **Detection robustness**: rules match through TS cast wrappers, skip no-op statements in effect bodies
-- **FP fixes**: `no-react19-deprecated-apis` no longer flags `useContext` (additive, not deprecated); `exhaustive-deps` skips non-React `useEffectEvent` polyfills; `only-export-components` exempts unknown factory functions
-- **Supply-chain scan**: new `--supply-chain` / `--no-supply-chain` CLI flags
+**v0.7.3 (Jul 9 2026)** — major release with 15+ new rules and severity shifts (see original changelog, preserved from previous update).
 
-**v0.7.2 (Jul 8 2026)** — FP sweep aligning 30+ rules with documented behavior: `jsx-key` now flags key-after-spread, `no-did-update-set-state` honors prop-comparison guard, `query-mutation-missing-invalidation` exempts read-only mutations, `insecure-crypto-risk` requires crypto context, `no-flush-sync` implements DOM-measurement carve-out. Fix whole-repo cache cross-project replay.
+**v0.7.2 (Jul 8 2026)** — FP sweep (see original changelog).
 
-**Migration note**: v0.7.x adds many new rules and reclassifies severities. Run `pnpm dlx react-doctor@latest apps/web --verbose` to audit new findings before adopting. The score floor may need adjustment after migration.
+**Migration note**: v0.7.x adds new rules, retires `no-cascading-set-state`, and co-diagnoses with React Compiler. Run `pnpm dlx react-doctor@latest apps/web --verbose` after updating to audit findings. After the co-diagnosis merge, some dual reports may collapse into single findings — this reduces noise, raises score. The score floor may need adjustment after migration.
 
 ## Source
 
@@ -38,8 +52,8 @@ Upstream tracks two independent versions:
 
 | Field | Current | What it tracks |
 |-------|---------|----------------|
-| `upstream: millionco/react-doctor@0.7.4` | **0.7.4** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Major jump from 0.1.x → 0.7.x with 30+ new rules, severity reclassifications, framework gating, supply-chain scan, and FP fixes. See changelog below. |
-| `version: "1.0.0-cryptoduels.5"` | **1.0.0-cryptoduels.5** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
+| `upstream: millionco/react-doctor@0.7.9` | **0.7.9** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Major jump from 0.1.x → 0.7.x with 30+ new rules, severity reclassifications, framework gating, supply-chain scan, FP fixes, co-diagnosis with React Compiler, and cache improvements. |
+| `version: "1.0.0-cryptoduels.7"` | **1.0.0-cryptoduels.7** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
 
 The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract (32 lines, 4 fields) hasn't changed. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
 
@@ -51,10 +65,11 @@ The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the 
 - False-positive suppressions documented (Playwright `use` callback)
 - Cross-ref to `vercel-react-best-practices` skill for detailed rule explanations
 - React Compiler 1.0 stable (shipped Oct 2025) — rules about manual memoization differ from pre-Compiler codebases
+- Co-diagnosis with React Compiler (since 0.7.7): overlapping findings collapse to the most specific diagnostic per rule. This generally raises scores vs. pre-0.7.7 runs where both were reported independently.
 
 If upstream releases v0.8.x or v1.x of the **CLI binary**, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes — that's how we catch SKILL.md format changes (which would also bump the upstream `version:` field beyond `1.0.0`).
 
-**Post-0.1.x migration**: v0.7.x adds ~15 new rules and reclassifies severities. After updating the upstream version, run a full audit (`pnpm dlx react-doctor@latest apps/web --verbose`) to identify new findings, then adjust the score floor and tier triage if needed.
+**Post-0.1.x migration**: v0.7.x adds ~15 new rules and reclassifies severities, retires `no-cascading-set-state`, and introduces co-diagnosis with React Compiler. After updating the upstream version, run a full audit (`pnpm dlx react-doctor@latest apps/web --verbose`) to identify new findings, then adjust the score floor and tier triage if needed.
 
 ## When to run
 
@@ -64,6 +79,7 @@ If upstream releases v0.8.x or v1.x of the **CLI binary**, run `pnpm dlx react-d
 | **Full audit** (cleanup pass, baseline reset) | `pnpm dlx react-doctor@latest apps/web --verbose` |
 | **Pre-commit hook / CI gate** (changed files only) | `pnpm dlx react-doctor@latest apps/web --staged --fail-on error --offline` |
 | **Score-only check** (cheap signal) | `pnpm dlx react-doctor@latest apps/web --score` |
+| **Score with untracked files** (draft PRs, WIP branches) | `pnpm dlx react-doctor@latest apps/web --staged --include-untracked --score` |
 | **Diagnose specific finding** | `pnpm dlx react-doctor@latest apps/web --explain <file:line>` |
 
 Do NOT run on `apps/worker` (Node.js, no React) nor `contracts/` (Solidity).
@@ -122,6 +138,8 @@ Use sparingly: when wrapping mutable third-party libs, or when compiled output i
 4. If bug disappears → compiler issue (report upstream with minimal repro)
 
 Check compliance with `eslint-plugin-react-compiler` in development.
+
+**Co-diagnosis note (react-doctor ≥ 0.7.7)**: When both react-doctor and React Compiler flag the same source location, only the most specific diagnostic survives, carrying the highest severity. This prevents double-reporting on the same line and means scores may look slightly higher than pre-0.7.7 scans.
 
 ## React 19 hooks — CryptoDuels patterns
 
@@ -186,6 +204,11 @@ react-doctor checks ~21 design rules + Next.js rules that impact accessibility. 
 - Manual keyboard + screen reader testing catches 60–70% more
 - Test `aria-*` bindings in component tests as "a11y snapshots"
 
+### Motion and reduced motion (react-doctor ≥ 0.7.8)
+- `project-accessibility-motion` checks for executable motion library usage and semantic `prefers-reduced-motion` handling
+- Motion libraries must check `matchMedia('(prefers-reduced-motion: reduce)')` and respect user preferences
+- CryptoDuels gaming: Framer Motion is our motion library, and game animations should still respect reduced motion for non-essential visual effects
+
 ## False positives & inline suppression
 
 CryptoDuels has known FPs suppressed in `apps/web/react-doctor.config.json`:
@@ -223,6 +246,8 @@ Full diagnostics dumped to a temp dir on every run (`react-doctor-<uuid>/`):
 
 When reporting findings to the director, lead with: total issues, score delta vs baseline, Tier 1 errors (file:line + verdict per item), and a one-line summary per Tier 2 cluster. Do NOT dump the full diagnostic — read the rule files only when fixing.
 
+Since v0.7.7, co-diagnosis with React Compiler means overlapping findings at the same file:line are merged into a single diagnostic. The surviving rule is the most specific. Previously (pre-0.7.7), both were emitted independently.
+
 ## ESLint plugin alternative (v0.1.0+)
 
 Since v0.1.0, react-doctor exposes its rules as a native ESLint plugin (`react-doctor/eslint-plugin`). For inline IDE feedback (red squiggles in VS Code/Cursor) without `dlx` overhead per run.
@@ -239,6 +264,7 @@ Full table including `--full`, `--why`, `--no-lint`, `--respect-inline-disables`
 | `--verbose` | Show affected files and line numbers per rule |
 | `--diff [base]` | Only scan files changed vs base branch (default: `main`) |
 | `--staged` | Only scan staged files (pre-commit hooks) |
+| `--include-untracked` | Also scan untracked files (since v0.7.7, requires `--staged` or `--diff`) |
 | `--score` | Output only the numeric score |
 | `--fail-on <level>` | Exit non-zero on `error` / `warning` / `none` |
 | `--explain <file:line>` | Diagnose why a specific rule fired |
@@ -253,5 +279,6 @@ Full upstream docs: https://github.com/millionco/react-doctor
 | [`references/rule-mapping.md`](references/rule-mapping.md) | Mapping a finding to `vercel-react-best-practices` rule for detailed fix |
 | [`references/config-schema.md`](references/config-schema.md) | Writing/updating `react-doctor.config.json`, env vars, CLI flags |
 | [`references/known-issues.md`](references/known-issues.md) | Hitting a gotcha (monorepo, Windows paths, telemetry, ESLint plugin migration) |
+| `references/rules.yaml` | Verifiable rules consumed by `verify-skills` |
 
-(End of file - total 174 lines)
+(End of file - total 257 lines)

@@ -9,13 +9,13 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
-> Verificado: 2026-07-11 — Next.js 16.2.9 (proyecto), 16.2.10 estable (sin breaking changes), 16.3.0-canary.53 activo
+> Verificado: 2026-07-16 — Next.js 16.2.10 estable (proyecto), 16.3.0-canary.87 activo
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.2.9 (App Router) — **version minima obligatoria**: 16.2.6 parchea 12 CVEs (mayo 2026). 16.2.10 stable sin breaking changes.
+- **Next.js actual**: 16.2.10 (App Router) — version stable mas reciente
 - **React**: 19.2 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
 - **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
 - **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
@@ -31,7 +31,7 @@ Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias o
 
 | Componente | Version actual | Ultima estable | Canary |
 |---|---|---|---|
-| Next.js | 16.2.9 | 16.2.10 | 16.3.0-canary.53 |
+| Next.js | 16.2.10 | 16.2.10 | 16.3.0-canary.87 |
 | React | 19.2.7 | 19.2.7 | — |
 | @sentry/nextjs | ^10.57.0 | ^10.57.0 | — |
 | serwist | ^9.5.11 | ^9.5.11 | — |
@@ -135,11 +135,14 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - Verificar que `skipProxyUrlNormalize` (antes `skipMiddlewareUrlNormalize`) este correcto en `next.config.ts`
 
 #### Turbopack
-- Desde v16, Turbopack es el bundler por defecto
+- Desde v16, Turbopack es el bundler por defecto. **`--turbopack` flag deprecated** en scripts package.json
+- Scripts package.json deben ser `next dev` / `next build` sin flags `--turbopack`/`--turbo`
 - Config DEBE estar en `turbopack` top-level. **`experimental.turbopack` no tiene efecto desde v16.2**
 - **16.2**: Server Fast Refresh por defecto (67-100% mas rapido). 400% mas rapido dev startup
+  .next/dev para dev output, .next/build para build output (separados, concurrentes)
 - **16.3 canary**: experimental React compiler support in Turbopack
-- Si necesitas seguir con Webpack: `next dev --webpack` y `next build --webpack` (opt-out)
+- Si necesitas seguir con Webpack: `next build --webpack` (opt-out)
+- `next dev` ya no carga `next.config.ts` dos veces (antes lo hacia dev command + server)
 
 #### React Compiler (estable en v16)
 - React Compiler **1.0 estable** — `reactCompiler: true` es top-level en `next.config.ts`
@@ -169,6 +172,11 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - Ahora: `revalidateTag('user-123', 'default')` — segundo arg es perfil de `cacheLife`
 - Buscar TODOS los usos de `revalidateTag` y agregar el perfil
 
+#### `revalidateTag`, `updateTag`, `refresh` (v16 APIs establecidas)
+- `updateTag()` — nuevo API solo Server Actions para read-your-writes (expira + refresca en el mismo request)
+- `refresh()` — nuevo API para refresh del router client desde Server Action
+- `revalidateTag()` sin segundo arg → TypeScript error (deprecated)
+
 #### Image config — cambios en v16
 - `images.domains` **DEPRECADO** -> usar `images.remotePatterns`
 - `images.minimumCacheTTL`: 60s -> **14400s (4h)**
@@ -178,14 +186,17 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - `images.maximumRedirects`: maximo 3 redirects (antes ilimitado)
 
 #### Removed en v16
-- `next lint` (interno) — usar Biome CLI directo. **CryptoDuels usa Biome, NO aplica**
+- `next lint` (interno) — usar Biome/ESLint CLI directamente. Build ya NO ejecuta lint. **CryptoDuels usa Biome, verificar package.json**
 - AMP completo
 - Legacy runtime configs (`serverRuntimeConfig`, `publicRuntimeConfig`)
 - `experimental.ppr` flag
 - `experimental.dynamicIO` / `experimental.useCache`
 - `unstable_rootParams()`
-- `next/legacy/image` component (deprecated)
+- `next/legacy/image` component (deprecated, usar `next/image`)
 - Node.js < 20.9
+- `experimental.adapterPath` → `adapterPath` (stable en 16.2)
+- `devIndicators.appIsrStatus`, `devIndicators.buildActivity`, `devIndicators.buildActivityPosition`
+- `size` y `First Load JS` metrics de `next build` output
 
 ### 7. Verificar configuracion next.config.ts
 
@@ -251,14 +262,19 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **Tailwind v4.2.4 pinned** — no actualizar Tailwind sin validar tokens custom y `@theme` inline
 - **React Compiler activo (1.0 estable)** — no agregar `useMemo`/`useCallback` manuales post-upgrade
 - **Monorepo** — cambios en `packages/shared/` pueden afectar `apps/worker/` tambien
-- **Biome 2.4** — CryptoDuels usa Biome, NO ESLint. **NO ejecutar codemod `next-lint-to-eslint-cli`**. Si el codemod intenta crear `eslint.config.mjs` o agregar `"lint": "eslint ."`, revertir
+- **Biome 2.4** — CryptoDuels usa Biome, NO ESLint. **NO ejecutar codemod `next-lint-to-eslint-cli`**. Verificar package.json: `"lint": "next lint"` → cambiar a Biome CLI directo (`next lint` removed en v16)
+- **Script dev: quitar `--turbopack`** — `next dev --turbopack` deprecated, usar `next dev` (Turbopack por defecto desde v16). Mismo para `next build`.
+- **Build outputs separados**: `.next/dev` (dev) y `.next/build` (build) concurrentes desde v16
 - **`revalidateTag` segundo arg** — buscar TODOS los usos en `apps/web/` y `packages/shared/`
 - **Image config** — verificar `next.config.ts` tras upgrade: defaults nuevos (`minimumCacheTTL` 4h, `qualities: [75]`)
 - **Async params/searchParams** — todas las `page.tsx` y `route.ts` con dynamic segments deben usar `await params`. Generar tipos con `pnpm exec next typegen`
 - **`experimental.turbopack` no tiene efecto en 16.2** — si existe en `next.config.ts`, moverlo a top-level `turbopack`
 - **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero
 - **Version minima de seguridad: 16.2.6** — 12 CVEs parcheados (mayo 2026), incluyendo SSRF critico (CVE-2026-44578) y middleware bypass. NO usar versiones anteriores de 16.x
-- **webpack key en next.config.ts** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next dev --webpack` pero la migracion larga plazo es eliminarlo
+- **webpack key en next.config.ts** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next build --webpack` pero la migracion larga plazo es eliminarlo
+- **Scroll behavior** — Next.js 16 ya no override scroll-behavior. Si necesitas scroll instant en navigation, agregar `data-scroll-behavior="smooth"` a `<html>`
+- **Parallel routes** — todos los slots requieren `default.js`. Builds fallan si no existe
+- **Image `imageSizes: [16]` removed** — si se necesitan, agregar `[50, 75, 100]` en config
 
 ## Seguridad — patch obligatorio 16.2.6
 
@@ -275,7 +291,7 @@ Mayo 2026: 12 vulnerabilidades parcheadas. Versiones anteriores de 16.x NO recib
 
 **Accion**: `pnpm --filter web add next@16.2.6` y verificar que `react-server-dom-*` sea 19.2.6.
 
-## Novedades 16.3 canary (junio 2026)
+## Novedades 16.3 canary (julio 2026)
 
 16.3 canary introduce mejoras significativas (pre-stable, NO usar en produccion):
 
@@ -287,6 +303,16 @@ Mayo 2026: 12 vulnerabilidades parcheadas. Versiones anteriores de 16.x NO recib
 - **Turbopack arena allocation** — JSValues en arena, RawVc a 8 bytes, CellId a 4 bytes (menos memory)
 - **Subresource Integrity** — SRI para archivos JS
 - **`prefetchInlining` config** — control granular del prefetch
+- **TypeScript 7 experimental** — CLI backend soporta TS 7 (preparar migration si se usa)
+- **Service Workers for Pages Router** (#94923) — SWs en Pages Router via Turbopack
+- **Immutable static assets** (#95348) — nuevos assets en deploy son inmutables
+- **Request Insights API** (#93978) — debugging de requests en dev
+- **`import with {type: 'text'}`** enabled por defecto en Turbopack (#95606)
+- **Experimental `chunkingHeuristics`** config (#95019)
+- **SWC v72 + Rust React compiler** (#95536) — compiler mas rapido
+- **Cache handler type validation** (#95428) — no necesita runtime asserts
+- **`FormEvent` → `SubmitEvent` deprecation** (React 19.2.10+)
+- **Build Adapters stable** — `adapterPath` stable desde 16.2 (alpha en 16.3 canary)
 
 ## Comando de upgrade rapido (CryptoDuels)
 
