@@ -1,4 +1,4 @@
-# Automation: update-skills --deep --group frontend
+﻿# Automation: update-skills --deep --group frontend
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group frontend y entregar un PR con los cambios.
@@ -21,17 +21,15 @@ CryptoDuels es una plataforma P2P de juegos blockchain sobre Ronin (L2 Ethereum)
 El monorepo tiene 4 workspaces: contracts (Solidity), apps/web (Next.js 16),
 apps/worker (Node.js WebSocket), packages/shared (tipos).
 
-Antes de empezar, lee estos archivos del repositorio para comprender el stack
-exacto, las convenciones, y las reglas de calidad del proyecto:
+Estos archivos son la fuente de verdad del proyecto. El orquestador NO los
+lee directamente — un sub-agente "Context Reader" los lee en Fase 0 y
+devuelve un resumen estructurado que se pasa a los demas sub-agentes:
 
 - package.json (raiz y por workspace) — dependencias y versiones pinned
 - AGENTS.md — convenciones, zonas, y tabla de skills
 - GGA-rules.md — reglas de calidad obligatorias (REJECT/REQUIRE)
 - apps/web/AGENTS.md, apps/worker/AGENTS.md, contracts/AGENTS.md,
   packages/shared/AGENTS.md — convenciones por zona
-
-Estos archivos son la fuente de verdad del proyecto. No asumas el stack ni
-las convenciones — leelos para conocer el estado actual.
 
 ## Naturaleza de esta actualizacion
 
@@ -54,21 +52,53 @@ Nunca dejes documentacion generica sin contextualizar.
 
 ## Orquestacion
 
-ERES UN ORQUESTADOR, NO UN EJECUTOR. Tu trabajo es coordinar, no hacer
-el trabajo tu mismo ni delegar todo a un unico sub-agente.
+### PRESUPUESTO DE CONTEXTO (OBLIGATORIO — INFRINGIR ESTO = FALLO)
+
+Tu contexto NO debe superar 30k tokens. Si lo superas, se dispara
+auto-compaction que PIERDE todo el trabajo y detiene la automatizacion.
+
+REGLA ABSOLUTA: Si en algun momento te encuentras haciendo cualquiera de
+esto, ESTAS ROTO — detente y delega a un sub-agente:
+
+- Leyendo contenido de skills (SKILL.md, references/)
+- Llamando context7_resolve-library-id o context7_query-docs
+- Haciendo WebSearch o WebFetch
+- Leyendo package.json, AGENTS.md, o GGA-rules.md directamente
+- Escribiendo contenido en skills directamente
+
+El orquestador SOLO hace:
+1. Leer groups.yaml (1 archivo pequeno, ~1k tokens)
+2. Despachar sub-agentes via task tool
+3. Recolectar resultados en tabla consolidada
+4. Ejecutar skill-sync (bash mecanico de 1 comando)
+5. Commit + push + crear PR (bash mecanico)
+
+### Arquitectura de delegacion (3 capas)
+
+Capa 1 — Context Reader (1 sub-agente, al inicio):
+  Lee package.json, AGENTS.md, GGA-rules.md, zone AGENTS.md.
+  Devuelve resumen estructurado de 500 palabras: stack, versiones,
+  convenciones clave, reglas GGA relevantes.
+
+Capa 2 — Family Researchers (1 por familia, max 4 concurrentes):
+  Hace Context7 + WebSearch para una familia de skills.
+  Lee las skills de su familia para determinar version actual.
+  Devuelve delta estructurado con claims [verified] y URLs.
+  Cada delta ~500-1k tokens.
+
+Capa 3 — Skill Updaters (1 por skill, lotes de 4 concurrentes):
+  Lee skill, recibe delta de familia + resumen de contexto.
+  Calcula score con rubrica, actualiza si hace falta.
+  Devuelve score + highlights (5 lineas maximo).
+
+Flujo: Capa 1 → Capa 2 → Capa 3 → Fase 5 (git workflow).
+El orquestador encadena las capas pero NUNCA hace el trabajo de una capa.
 
 ### Regla critica: NUNCA delegues todas las skills a un solo sub-agente
 
-Esto es un anti-patron absoluto. Un sub-agente general procesando 22 skills
-de golpe satura el contexto, pierde calidad, y no puede aplicar research
-compartida correctamente. Si haces esto, la automatizacion falla.
-
-### Patron correcto: sub-agentes granulares por skill
-
-Lanza un sub-agente POR SKILL. Cada sub-agente recibe una tarea enfocada:
-actualizar una skill concreta con el research ya hecho. Maximo 4 sub-agentes
-concurrentes a la vez (limite de concurrencia de la suscripción: 5 total =
-orquestador + 4 sub-agentes).
+Esto es un anti-patron absoluto. Un sub-agente general procesando todas las
+skills de golpe satura el contexto, pierde calidad, y no puede aplicar
+research compartida correctamente. Si haces esto, la automatizacion falla.
 
 ### Fase 0: Setup y validacion
 
@@ -78,9 +108,24 @@ orquestador + 4 sub-agentes).
    "frontend" ausente, lista vacia): aborta inmediatamente. Reporta
    "ERROR FATAL: groups.yaml invalido o ausente" y termina. NO continue
    con Fase 1.
-3. Lee el contexto del proyecto (package.json, AGENTS.md, GGA-rules.md,
-   AGENTS.md por zona) para conocer el stack y convenciones actuales.
-4. NO crees rama — Orca ya te pone en un worktree con su propia rama.
+3. Despacha 1 sub-agente "Context Reader" con este prompt:
+
+   "Lee estos archivos del repo CryptoDuels y devuelve SOLO un resumen
+   estructurado de maximo 500 palabras:
+   - package.json (raiz y por workspace)
+   - AGENTS.md, GGA-rules.md
+   - apps/web/AGENTS.md, apps/worker/AGENTS.md, contracts/AGENTS.md,
+     packages/shared/AGENTS.md
+   Formato del resumen:
+   - Stack: <tecnologias con versiones pinned>
+   - Convenciones: <3-5 convenciones clave>
+   - Reglas GGA: <reglas relevantes para skills de este grupo>
+   - Restricciones por zona: <1-2 por zona>
+   NO incluyas texto completo de los archivos. SOLO el resumen."
+
+4. Guarda el resumen del Context Reader — lo pasaras a los Skill Updaters
+   en Fase 3. NO lo vuelvas a leer ni expandir.
+5. NO crees rama — Orca ya te pone en un worktree con su propia rama.
    Trabaja directamente en la rama del worktree.
 
 ### Fase 1: Identificar familias
@@ -91,25 +136,31 @@ que son las mismas de siempre. Ejemplos de agrupacion: skills que cubren
 la misma libreria (ej: multiples skills de la misma tecnologia), skills
 que cubren el mismo framework en distintos aspectos.
 
-### Fase 2: Research compartida por familia (la haces TU, el orquestador)
+### Fase 2: Research delegada por familia (sub-agentes Family Researcher)
 
-Antes de dispatchar sub-agentes, haz la investigacion compartida TU MISMO
-por cada familia. Para cada familia:
+Despacha 1 sub-agente "Family Researcher" por familia. Maximo 4 concurrentes
+(limite de suscripcion: 5 total = orquestador + 4 sub-agentes).
 
-1. context7_resolve-library-id para la libreria de la familia
-2. context7_query-docs: "What's new in <libreria> since <version-en-skill>"
-3. context7_query-docs: "Breaking changes <libreria> <version-actual>"
-4. context7_query-docs: "Migration guide <libreria> <version>" (solo --deep)
-5. WebSearch: "site:github.com <org>/<repo> releases <año>"
-6. WebSearch: "<libreria> CHANGELOG.md <version-actual>"
-7. WebSearch: "<libreria> deprecations <version-actual>" (solo --deep)
-8. WebSearch: "<libreria> breaking changes migration guide" (solo --deep)
+Cada Family Researcher recibe:
+- Nombre de la familia y librerias subyacentes
+- Lista de skills en esa familia (nombres, no contenido)
+- El resumen del Context Reader (para contexto del proyecto)
 
-NOTA: Context7 tiene un limite de 3 calls por pregunta. Si llegas al limite,
-espera al siguiente turno para continuar. NO inventes informacion para
-llenar huecos — si Context7 no responde, usa solo WebSearch para esa familia.
+Cada Family Researcher hace (en su propio contexto, no en el del orquestador):
+1. Lee las skills de su familia para determinar la version actual referenciada
+2. context7_resolve-library-id para la libreria de la familia
+3. context7_query-docs: "What's new in <libreria> since <version-en-skill>"
+4. context7_query-docs: "Breaking changes <libreria> <version-actual>"
+5. context7_query-docs: "Migration guide <libreria> <version>" (solo --deep)
+6. WebSearch: "site:github.com <org>/<repo> releases"
+7. WebSearch: "<libreria> CHANGELOG.md"
+8. WebSearch: "<libreria> deprecations" (solo --deep)
+9. WebSearch: "<libreria> breaking changes migration guide" (solo --deep)
 
-### Regla anti-hallucination (OBLIGATORIA)
+NOTA: Context7 tiene un limite de 3 calls por pregunta. Si llega al limite,
+usa solo WebSearch para esa familia. NO inventes informacion.
+
+### Regla anti-hallucination (OBLIGATORIA — pasar a cada Family Researcher)
 
 Cada claim del delta DEBE incluir una URL de fuente primaria. Fuente primaria
 = GitHub release page, CHANGELOG.md, docs oficial, o blog post oficial del
@@ -127,15 +178,17 @@ Si no puedes encontrar fuente primaria para un claim, NO lo incluyas en el
 delta. Es mejor un delta pequeño con claims verificados que un delta grande
 con claims inventados.
 
-Compila el resultado en un "delta de familia" — un resumen estructurado de:
+Cada Family Researcher devuelve SOLO el delta estructurado (no docs completas):
+
 - Versiones nuevas detectadas (con URL de GitHub release o CHANGELOG)
 - Breaking changes (con URL de migration guide o release notes)
 - Nuevas features relevantes (con URL de docs o blog oficial)
 - Deprecations (con URL de deprecation notice)
 - Nuevas best practices (con URL de docs o guide oficial)
 
-Este delta se pasara a cada sub-agente de esa familia. Esto evita que 6
-sub-agentes hagan los mismos queries Context7 para la misma libreria.
+Cada delta ~500-1k tokens. El orquestador los recolecta para pasar a Capa 3.
+Esto evita que N sub-agentes hagan los mismos queries Context7 para la misma
+libreria, y mantiene el contexto del orquestador bajo.
 
 ### Fase 3: Dispatch de sub-agentes por skill
 
@@ -201,14 +254,17 @@ entre <corchetes>:
 
 Actualiza la skill "<nombre-skill>" en .opencode/skills/<nombre-skill>/.
 
-## Contexto del proyecto
-CryptoDuels es una plataforma P2P de juegos blockchain sobre Ronin (L2 Ethereum).
-Stack: <resumen breve del stack relevante para esta skill, extraido de package.json>.
-Convenciones clave: <2-3 convenciones relevantes de AGENTS.md y GGA-rules.md>.
-Idioma: UI en español de España, codigo en ingles.
+## Contexto del proyecto (resumen del Context Reader)
+<pegar aqui el resumen del Context Reader — maximo 500 palabras>
 
 ## Research ya hecha (delta de familia — solo claims verificados)
-<pegar aqui el delta de familia compilado en Fase 2, SOLO claims [verified]>
+<pegar aqui el delta de familia compilado por el Family Researcher, SOLO claims [verified]>
+
+## Si el delta es insuficiente
+Puedes hacer TU PROPIO research adicional (Context7, WebSearch) para llenar
+huecos. El orquestador NO puede hacer esto por ti — tu eres el sub-agente
+con contexto fresco. Aplica la misma regla anti-hallucination: todo claim
+debe tener URL de fuente primaria.
 
 ## Tu tarea
 1. Lee .opencode/skills/<nombre-skill>/SKILL.md y sus references/ si existen
