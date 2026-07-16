@@ -1,0 +1,17 @@
+---
+goal: "Updated ws-protocol skill from ws 8.21.0 to 8.21.1 (latest, released 2026-07-14)"
+instructions: "Freshness score was 63/100 — version outdated, 8.21.1 bugfixes not documented. Incremental merge: updated version refs, added 8.21.1 notes about empty fragment counting and reduced defaults."
+discoveries:
+  - "ws 8.21.1 bugfix: empty fragments now counted toward limit, maxBufferedChunks/maxFragments defaults reduced"
+  - "ws 8.21.0 introduced DoS protection via maxBufferedChunks + maxFragments, remote memory exhaustion fix"
+  - "ws 8.20.1 security: uninitialized memory disclosure in close() with TypedArray"
+accomplished:
+  - "Updated SKILL.md header from 8.21.0 → 8.21.1 with full changelog notes"
+  - "Updated Server Setup code comment from ws 8.21.0 → ws 8.21.x"
+  - "Updated Required deps from ws@^8.21.0 → ws@^8.21.1"
+  - "Updated rules.yaml ws-dep-version from ^8.20.1 → ^8.21.1 with enhanced description"
+  - "File stays within 800-line limit: 488 lines"
+next: "None — skill is current. Next freshness audit recommended in 2026-08-13."
+relevant_files:
+  - ".opencode/skills/ws-protocol/SKILL.md"
+  - ".opencode/skills/ws-protocol/references/rules.yaml"

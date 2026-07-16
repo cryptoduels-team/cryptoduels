@@ -21,7 +21,7 @@ metadata:
   priority: 80
 ---
 
-> Verificado: 2026-07-11. `ws` latest: **8.21.0** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). Nuevo en 8.21: `maxBufferedChunks` (default 5) y `maxFragments` (default 4) — limitan fragmentos acumulados antes de ensamblar, previenen DoS por memory exhaustion. Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fixes**: (1) `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`; (2) crash del server vía requests con headers > `server.maxHeadersCount` — aplica validación en upgrade handler. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio. Refresh jul 2026: §Rate Limiting multi-instance Redis, §Graceful Shutdown Railway drainingSeconds, §Upgrade Handler x-forwarded-for.
+> Verificado: 2026-07-16. `ws` latest: **8.21.1** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). **8.21.1 bugfix**: empty fragments now counted toward limit (evita DoS por frames vacíos); default values de `maxBufferedChunks` y `maxFragments` reduced (mas restrictivo por defecto). **8.21.0**: `maxBufferedChunks` (default reducido) y `maxFragments` (default reducido) — limitan fragmentos acumulados antes de ensamblar, previenen DoS por memory exhaustion (CVE-related). Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fix**: `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`. **8.20.0**: exporta `PerMessageDeflate` class y utilidades headers. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio. Refresh jul 2026: §Rate Limiting multi-instance Redis, §Graceful Shutdown Railway drainingSeconds, §Upgrade Handler x-forwarded-for.
 >
 > **Hallazgos 2026-05 sin cambios en API:**
 > - **CSWSH activo en 2026** — CVE-2026-34403 (nginx-ui critical) y CVE-2026-22689 (Mailpit) confirman que `CheckOrigin` faltante o que retorna `true` sigue siendo vector #1. El upgrade handler de CryptoDuels ya valida origin contra allow-list — ver § Upgrade Handler.
@@ -92,11 +92,11 @@ const wss = new WebSocketServer({
 - `perMessageDeflate: false` — CRIME attack prevention + compression overhead exceeds savings for ~200 byte messages
 - `maxPayload: 4096` — DoS protection; game messages are ~200 bytes
 
-**ws 8.21.0**: `maxBufferedChunks` (default 5) + `maxFragments` (default 4) — proteccion DoS contra memory exhaustion por fragmentos acumulados. `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + utilidades headers (8.20). Node.js 24 LTS tiene `WebSocket` + `WebSocketStream` nativos pero **solo cliente** — `ws` sigue siendo necesario para servidor.
+**ws 8.21.x**: `maxBufferedChunks` (default reducido en 8.21.1) + `maxFragments` (default reducido en 8.21.1) — proteccion DoS contra memory exhaustion por fragmentos acumulados. **8.21.1**: empty fragments now counted toward limit (evita frames vacíos acumulandose). `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + utilidades headers (8.20). Node.js 24 LTS tiene `WebSocket` + `WebSocketStream` nativos pero **solo cliente** — `ws` sigue siendo necesario para servidor.
 
 **Node.js 24 LTS relevante para WS workers**: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing mas eficiente), `URLPattern` global (util para origin matching en upgrade handler). **Node.js 20 llegó a EOL el 30-abr-2026** — si el worker corre en 20, el upgrade a 22 LTS o 24 LTS no es opcional.
 
-**Required deps**: `ws@^8.21.0`, `viem@^2.55.0`, `zod@^4.4`
+**Required deps**: `ws@^8.21.1`, `viem@^2.55.0`, `zod@^4.4`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---

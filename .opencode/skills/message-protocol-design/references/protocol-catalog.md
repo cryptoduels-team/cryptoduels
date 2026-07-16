@@ -223,7 +223,7 @@ import { z } from 'zod';
 const EnvelopeBase = z.object({
   v:   z.literal(1),
   ts:  z.number().int().positive(),
-  cid: z.string().uuid().optional(),
+  cid: z.uuid().optional(),
 });
 
 // ─── Inbound schemas ──────────────────────────────────────────────────────────

@@ -63,7 +63,11 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. viem 2.55.0 `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. `getRawTransaction` action (desde 2.54.4) para recuperar tx serializada via `eth_getRawTransactionByHash`. `filterChains` utility (2.55) para filtrar chain definitions. ioredis v5.11.1 ESM named import.
+> Verificado: 2026-07-16. viem 2.55.2 `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. `getRawTransaction` action (desde 2.54.4) para recuperar tx serializada via `eth_getRawTransactionByHash`. `filterChains` utility (2.55) para filtrar chain definitions. ioredis v5.11.1 ESM named import.
+>
+> **Nuevas en 2.55.1** (2026-07-12): `blockHash` + `requireCanonical` params en `verifySiweMessage`, `verifyMessage`, `verifyHash`, `verifyTypedData` — permiten pinning de verificacion de firma on-chain a un bloque especifico via EIP-1898 (§ 3.1). Tempo zone encryption-key actions y deposit-status waiting actions (#4828).
+>
+> **Nuevas en 2.55.2** (2026-07-14): Tempo Zone helpers para preparar recipientes deposit encriptados con detalles normalizados, fees maximos, y gas limits distintos para callback y Zone (#4813). No afecta operator-coinflip/dice directamente — solo si CryptoDuels usa Tempo encrypted deposits para pagos.
 >
 > **Ronin L2 hardfork completado — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack confirmado: bloques 100-200ms (vs 3s pre-L2), inflación RON <1% anual, base fee treasury-bound (NO burn). `pollingInterval` reducido a 250ms. `maxPriorityFeePerGas` floor 20 gwei se **mantiene** post-L2. Skynet RPC **sunset** — usar Alchemy/Chainstack/Dwellir/QuickNode. Ver Sección 17.
 
