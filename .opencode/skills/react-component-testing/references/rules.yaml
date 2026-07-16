@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "vitest@^4.1.8"
-    description: "CryptoDuels usa Vitest 4.1.8 con pool: forks"
+    description: "CryptoDuels usa Vitest 4.1.10 con pool: forks"
     severity: error
 
   - id: react-component-testing/version-testing-library
@@ -17,11 +17,18 @@ rules:
     description: "React Testing Library v16.3.2 para component tests"
     severity: error
 
+  - id: react-component-testing/version-user-event
+    type: version
+    target: "apps/web/package.json"
+    expect: "@testing-library/user-event@^14.6"
+    description: "user-event v14.6.1 para interacciones realistas"
+    severity: warn
+
   - id: react-component-testing/version-jsdom
     type: version
     target: "apps/web/package.json"
     expect: "jsdom@^29"
-    description: "jsdom 29 como environment de tests"
+    description: "jsdom 29.1.1 como environment de tests"
     severity: warn
 
   - id: react-component-testing/config-pool-forks
@@ -43,6 +50,13 @@ rules:
     target: "apps/web/vitest.config.ts"
     expect: "setupFiles"
     description: "vitest.config.ts debe tener setupFiles apuntando a src/test/setup.ts"
+    severity: warn
+
+  - id: react-component-testing/config-motion-alias
+    type: config
+    target: "apps/web/vitest.config.ts"
+    expect: "motion"
+    description: "vitest.config.ts debe tener alias para motion/react → src/test/__mocks__/motion.tsx"
     severity: warn
 
   - id: react-component-testing/anti-pattern-fire-event
@@ -87,11 +101,11 @@ rules:
     description: "Usar queries por role (getByRole) en vez de getText para accesibilidad"
     severity: warn
 
-  - id: react-component-testing/pattern-framer-motion-mock
+  - id: react-component-testing/pattern-motion-mock
     type: pattern
-    target: "apps/web/src/test/__mocks__/framer-motion.tsx"
-    expect: "framer-motion"
-    description: "Mock de framer-motion en src/test/__mocks__/ para tests de componentes animados"
+    target: "apps/web/src/test/__mocks__/motion.tsx"
+    expect: "motion"
+    description: "Mock global de motion/react en src/test/__mocks__/motion.tsx"
     severity: warn
 
   - id: react-component-testing/pattern-next-mocks

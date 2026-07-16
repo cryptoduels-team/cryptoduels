@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-11. Proyecto CryptoDuels usa `next@^16.2.9`. Actual: **16.3.x** (preview, no stable aún). Ver `references/next-16-3.md` para detalles de 16.3. 16.2.10 es el último stable confirmado.
+> Verificado: 2026-07-16. Proyecto CryptoDuels usa `next@^16.2.10`. Canary: **16.3.0-canary.87** (preview.6, Jul 13 2026). 16.2.10 es el último stable confirmado.
 
 ## Context Economy
 
@@ -26,7 +26,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.2.10** (CryptoDuels: `next@^16.2.9`, bump 2026-07 dist-tag fix — same content as 16.2.9)
+- Current stable: **v16.2.10** (CryptoDuels: `next@^16.2.10` — dist-tag fix confirmed)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -46,7 +46,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 npx @next/codemod@canary upgrade latest
 
 # Manual upgrade (CryptoDuels usa pnpm)
-pnpm add next@16.2.10 react@latest react-dom@latest react-server-dom-turbopack@19.2.7
+pnpm add next@^16.2.10 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
 
 # New project
 npx create-next-app@latest
@@ -57,54 +57,6 @@ Codemod covers (high-level): moves Turbopack config, migrates `next lint` → ES
 TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 
 ## Version History (16.2.x)
-
-### 16.2.0 (2026-03-18 — release minor)
-
-- React upgrade de `f93b9fd4-20251217` a `65eec428-20251218`.
-- ~87% faster `next dev` startup (vs 16.1) — Turbopack defers compilation.
-- ~25–60% faster RSC → HTML render (payload deserialization 350% más rápida).
-- Server Fast Refresh — server-side hot reloading fine-grained.
-- `transitionTypes` en `<Link>` — View Transition animaciones por contexto.
-- Build Adapters estables (`adapterPath` top-level, ya no experimental).
-- `browserToTerminal` logging configurable.
-- `AGENTS.md` en `create-next-app` — instruye agentes IA a leer docs bundleados.
-- `@vercel/next-browser` experimental — CLI para agentes IA.
-- SRI (Subresource Integrity) para JS files vía Turbopack.
-- Separate `.next/dev` output directory — concurrent dev + build.
-- `next start --inspect` — debugger Node.js en producción.
-- `images.qualities` default: `[75]` (antes todos).
-- `ImageResponse`: 2x–20x más rápido.
-- Redesigned error page + hydration diff indicator + error cause chains.
-- Server Function Logging en terminal dev.
-- Windows: Turbopack usa junction points en lugar de symlinks (#87606).
-- `experimental.strictRouteTypes` config.
-- `experimental.prefetchInlining` config.
-- `experimental.cachedNavigations` config.
-- `experimental.appNewScrollHandler` config.
-
-### 16.2.1 → 16.2.4 (Marzo–Abril 2026)
-
-#### 16.2.1 (2026-03-20)
-- Backport bug fixes y docs.
-
-#### 16.2.2 (2026-04-01)
-- CSS HMR fix en Safari (#92174).
-- Server HMR para app route handlers en Turbopack (#91466).
-- `serverFastRefresh` en next.config.js (#91968).
-- TypeScript v6 deprecations para baseUrl y moduleResolution (#92130).
-- `create-next-app` CLI flags no interactivos (#91840).
-
-#### 16.2.3 (2026-04-08)
-- **CVE-2026-23869** backport.
-- **Fix HMR roto por `manifest.ts`** (#91981 → #92273).
-- **Fix race condition en `styled-jsx`**: estilos perdidos por concurrent rendering (#92459).
-- **Fix ISR revalidation**: errores reportados vía `onRequestError` (#92282).
-- Asset deduplication on emit (#92292).
-- `turbo-tasks-backend` estabilidad (#92254).
-
-#### 16.2.4 (2026-04-15)
-- Backport seguridad y bug fixes.
-- Security backport: `http-proxy` patch (CVE-2026-29057) + `maxPostponedStateSize` (CVE-2026-27979).
 
 ### 16.2.5 → 16.2.6 (Mayo 2026 — coordinated security release)
 
@@ -132,55 +84,17 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 
 ### 16.2.7 (2026-06-01 — bug fix backport)
 
-- **Fix dev mode hydration failure** cuando página sirve desde HTTP cache (#93492).
-- **Fix catch-all `router.query` corruption** con `basePath` + `rewrites` (#93917).
-- **Encode non-ASCII characters in cache tags** at construction (#93918).
-- **Fix server action forwarding loop** con middleware rewrites (#93919).
-- **Turbopack**: switch de base40 a base38 hash encoding (#93932).
-- **FormData entries no se droppean** (#94240).
-- **Turbopack**: `LocalPathOrProjectPath` PostCSS config resolution (#94284).
-- **Fix "type: module"** en project dir con standalone/adapters (#94050).
-- **Propagate adapter preferred regions** (#94200).
-- Patch `playwright-core` para `_finishedPromise` en `requestFailed` (#93920).
-- Backport docs fixes for v16.2 (#93804).
+Backports de bugs: hydration (#93492), cache tags (#93918), server action loop (#93919), Turbopack hash encoding (#93932). Sin nuevos CVEs.
 
-### 16.2.8 → 16.2.9 → 16.2.10 (2026-06-10 → 2026-07 — dist-tag fixes)
+### 16.2.8 → 16.2.10 (Julio 2026 — dist-tag fixes)
 
-**16.2.8**: Release sin cambios — intento de fix para `next@latest` apuntando a prerelease.
-**16.2.9**: Release sin cambios — fix efectivo de `next@latest` dist-tag.
-**16.2.10**: Release sin cambios — segundo intento de fix de dist-tag. Mismo contenido que 16.2.9.
+Releases sin cambios de código — fix de `next@latest` dist-tag (mismo contenido). 16.2.9 resolvió el problema.
 
-> Next.js solo permite publicar con Trusted Publishing. Para ajustar dist-tags se necesita crear una nueva versión. 16.2.9 resolvió el problema.
+### 16.3 Preview
+
+> **CryptoDuels**: NO upgradear a 16.3 preview/canary. Esperar stable. Ver `references/next-16-3.md` para detalle.
 
 ## Config Reference (16.2+)
-
-### browserToTerminal (16.2)
-
-```typescript
-const nextConfig = {
-  logging: {
-    browserToTerminal: true,   // true = todos, 'warn', 'error' (default)
-  },
-}
-```
-
-### transitionTypes en Link (16.2)
-
-```tsx
-import Link from 'next/link'
-
-<Link href="/lobby" transitionTypes={['slide-in']}>
-  Ir al Lobby
-</Link>
-```
-
-### Build Adapters (16.2, stable)
-
-```typescript
-const nextConfig = {
-  adapterPath: './my-adapter/dist/index.js',
-}
-```
 
 ### Cache Components (16, stable)
 
@@ -233,6 +147,46 @@ const nextConfig = {
 }
 ```
 
+### 16.3 Preview — Turbopack (opt-in)
+
+```typescript
+const nextConfig = {
+  experimental: {
+    // Dev mode memory eviction (default: 'full' en 16.3 preview)
+    // Hasta 90% menos memory en dev sessions largas
+    // turbopackMemoryEviction: false,  // desactivar (default 'full')
+
+    // Persistent file cache for `next build` (16.3 preview)
+    // 2.3x más rápido en cold builds
+    turbopackFileSystemCacheForBuild: true,
+
+    // Rust React Compiler (experimental, 16.3 preview)
+    // 20-50% builds más rápido que Babel compiler
+    turbopackRustReactCompiler: true,
+
+    // Local PostCSS config por paquete (16.3 preview)
+    turbopackLocalPostcssConfig: true,
+  },
+}
+```
+
+### 16.3 Preview — Instant Navigations (opt-in)
+
+```typescript
+const nextConfig = {
+  cacheComponents: true,     // establece defaults para future mayor
+  partialPrefetching: true,  // prefetch shell por ruta (no por link)
+  // Agent rules (16.3, auto-por-next dev)
+  // agentRules: false,       // opt-out bundled docs in AGENTS.md
+}
+```
+
+> **CryptoDuels**: Serwist ya gestiona Service Workers (`src/sw.ts`, `ServiceWorkerProvider`). Las SWs de 16.3 para Pages Router son compatible. No afectar a App Router (CryptoDuels no usa Pages Router).
+
+### 16.3 Preview — Request Insights
+
+> Nueva API (`experimental.requestInsights`) que expone datos de rendimiento de requests a MCP server y dev tools. Útil para debuggear render performance sin extensions de browser. No aplica a CryptoDuels aún (Vercel).
+
 ## Caching APIs (key signatures)
 
 - `cacheLife` y `cacheTag` son estables (sin `unstable_`). Import desde `next/cache`.
@@ -275,7 +229,7 @@ async function getPostContent(slug: string) {
 ## Requirements (v16)
 
 - Node.js: 20.9+ (Node 18 no soportado)
-- TypeScript: 5.1+ (v16.2.2+ deprecaciones TS6)
+- TypeScript: 5.1+ (v16.2.2+ deprecaciones TS6, **TS7 experimental en 16.3**)
 - Browsers: Chrome/Edge/Firefox 111+, Safari 16.4+
 
 ## Performance / DX
@@ -288,11 +242,13 @@ async function getPostContent(slug: string) {
   - Browser bundles no pueden importar Node built-ins (`fs`). Usar `turbopack.resolveAlias` como workaround.
 - Turbopack File System Caching (stable 16.1): persiste cache a disk.
 - Dev output dir: `.next/dev` (no `.next`), concurrent dev+build.
-- React Compiler: stable opt-in via `reactCompiler: true`.
+- React Compiler: stable opt-in via `reactCompiler: true`. 16.3 preview: Rust port (20-50% más rápido).
 - Bundle Analyzer (16.1+, experimental): `next experimental-analyze`.
 - Debugging (16.1+): `next dev --inspect`; (16.2+): `next start --inspect`.
 - Routing/prefetching rewrite: layout dedup + incremental prefetch. Cancela prefetch cuando link sale de viewport.
 - `npx next typegen` genera helpers (`PageProps`, `LayoutProps`, `RouteContext`) para migrar `params/searchParams` types.
+- 16.3 Preview: `import.meta.glob` (Vite-compatible) — Turbopack only.
+- 16.3 Preview: `import with {type: 'text'}` enabled by default en Turbopack (texto raw).
 
 ## Breaking / Behavior Changes (high-impact)
 
@@ -303,11 +259,14 @@ async function getPostContent(slug: string) {
 - **`next/image`**: defaults cambiados (cache TTL, sizes/qualities); local `src` con query strings requiere `images.localPatterns`.
 - **Scroll behavior**: Next.js ya no override `scroll-behavior: smooth`. Añadir `data-scroll-behavior="smooth"` en `<html>` para restore.
 - **ESLint**: `@next/eslint-plugin-next` usa Flat Config por defecto.
+- 16.3 Preview: `FormEvent` → `SubmitEvent` deprecation (React 19.2.10+). `handleSubmit(e: FormEvent)` → `handleSubmit(e: SubmitEvent)`.
+- 16.3 Preview: `use cache` function code hash por Turbopack (cambios en function body invalida hash).
 
 ## Removed / Deprecated
 
 - **Removed**: AMP; `next lint`; `eslint` en `next.config.*`; `serverRuntimeConfig/publicRuntimeConfig`; `experimental.ppr` + `experimental_ppr`; `unstable_rootParams`.
-- **Deprecated**: `middleware.ts` (prefer `proxy.ts`); `next/legacy/image`; `images.domains`; `revalidateTag(tag)` single-arg.
+- **Deprecated**: `middleware.ts` (prefer `proxy.ts`); `next/legacy/image`; `images.domains`; `revalidateTag(tag)` single-arg; `FormEvent` en handlers React (→ `SubmitEvent` 19.2.10+).
+- 16.3 Preview: `knowledge Skills` de skills.sh retirados (docs bundled en AGENTS.md).
 - **proxy.ts note**: `proxy` runs on `nodejs` only. Edge runtime no soportado.
 - **Config rename**: `skipMiddlewareUrlNormalize` → `skipProxyUrlNormalize`.
 
@@ -347,39 +306,17 @@ Key constraints:
 2. Passed via `x-nonce` header → Server Components leen con `(await headers()).get('x-nonce')`
 3. Attach al `<Script nonce={nonce}>`
 
-### SRI + Nonce
+### CryptoDuels CSP (resumen)
 
-- **Nonce** = "¿autorizado?" (injection prevention)
-- **SRI** = "¿intacto?" (integrity verification)
-- Browser checks **ambos**: nonce válido + integrity hash matching
-- `'strict-dynamic'` permite nonce-authorized scripts cargar children con SRI
-
-### `unsafe-eval` con Wallet SDKs
-
-Web3 SDKs (viem, Wagmi v2, ethers.js) usan `eval()` / `new Function()` para ABI encoding/decoding, BigInt polyfills, WASM.
-
-**Hierarchy (más seguro primero):**
-
-1. **`'wasm-unsafe-eval'`** — Solo WASM. Tightest option si SDK solo necesita WASM.
-2. **`'unsafe-eval'` en dev only** — Next.js mismo lo necesita en dev. Pattern:
-   ```typescript
-   const isDev = process.env.NODE_ENV === 'development'
-   `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`
-   ```
-3. **`'unsafe-eval'` en production** — Last resort. Siempre con nonce + `'strict-dynamic'`.
-
-**CryptoDuels**: Empezar sin `unsafe-eval` en prod. Si viem/Wagmi falla, añadir con scoping. Trackear removal.
-
-### Anti-Patterns CSP
-
-| Anti-Pattern | Por qué peligroso | Fix |
-|-------------|------------------|-----|
-| Nonce estático (hardcoded/env) | Mismo nonce = attacker inyecta forever | `crypto.randomUUID()` por request |
-| `'unsafe-inline'` en prod | Nullifica CSP | nonce-based policy |
-| CSP en `next.config.ts` headers() + proxy.ts | Browser intersection = más estricto = app rota | CSP SOLO en proxy.ts |
-| `'unsafe-eval'` sin nonce | `eval()` libre | Siempre con nonce + `'strict-dynamic'` |
-
-> Para implementación completa de CSP headers, ver skill `security-hardening-app`.
+- **SRI** = integridad del asset, **Nonce** = autorizacion de injection. Browser checks ambos.
+- `'strict-dynamic'` + nonce permite scripts children con SRI.
+- **`unsafe-eval`**: dev solo (viem/Wagmi need eval para ABI encoding/WASM). Pattern:
+  ```typescript
+  const isDev = process.env.NODE_ENV === 'development'
+  `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`
+  ```
+- **`wasm-unsafe-eval`** es tightest si SDK solo precisa WASM.
+- Anti-patrones: ver skill `blockchain-game-security` para detalle completo (CSP por-header, frame-ancestors, Permissions-Policy, etc.).
 
 ## Anti-patrones
 
@@ -399,4 +336,7 @@ Web3 SDKs (viem, Wagmi v2, ethers.js) usan `eval()` / `new Function()` para ABI 
 
 **16.2.7** (Junio 2026): Bug fixes, sin nuevos CVEs.
 
-> **CryptoDuels**: Upgrade a **16.2.10** mínimo. También actualizar `react-server-dom-*` a `19.2.7`.
+**16.2.8–16.2.10** (Julio 2026): Dist-tag fixes (misma release que 16.2.9).
+
+> **CryptoDuels**: Upgrade a **16.2.10** mínimo. También actualizar `react-server-dom-*` a `19.2.x`.
+> 16.2.x cubre todos los CVEs conocidos (22 total: 13 en 16.2.6 + CVEs de 16.1.7 y patchlines).

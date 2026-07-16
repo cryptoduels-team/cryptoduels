@@ -2,6 +2,7 @@
 
 > **Estado**: Preview (junio 2026). NO usar en producción.
 > **CryptoDuels**: NO upgradear a 16.3 canary/preview. Esperar stable.
+> **Última verificación**: 2026-07-16. Última release canary: **v16.3.0-canary.87** (2026-07-15).
 
 ## Instant Navigations (blog: next-16-3-instant-navigations)
 
@@ -121,13 +122,33 @@ Skills para multi-step workflows:
 
 ### MCP Server
 
-- Nuevos tools: `get_compilation_issues`, `compile_route`
-- Knowledge base tools retirados (docs bundled ahora)
+- Nuevos tools: `get_compilation_issues`, `compile_route`.
+- Knowledge base tools retirados (docs bundled ahora).
+- Client: `next-devtools-mcp` en `.mcp.json` (auto-descubre running `next dev`).
 
 ### Docs as Markdown
 
-- Append `.md` a cualquier URL de docs → markdown plano
-- `/docs/llms.txt` y `/docs/llms-full.txt` para agents
+- Append `.md` a cualquier URL de docs → markdown plano.
+- Client con `Accept: text/markdown` → markdown automatic.
+- Full index: `/docs/llms.txt` + `/docs/llms-full.txt` (llms.txt convention).
+
+### CryptoDuels-specific impacts
+
+| Feature | Impacto |
+|---------|---------|
+| TypeScript 7 (experimental) | `compilerOptions.ts` ya no valido en TS7. CryptoDuels usa TS 6.0.3 — verificar compatibilidad antes de adoptarlo. |
+| SWC v72 + Rust React Compiler | CryptoDuels ya tiene `babel-plugin-react-compiler` activo para React 19.2.7. El Rust port es +20-50% mas rapido. Config: `turbopackRustReactCompiler: true`. |
+| Service Workers for Pages Router | CryptoDuels usa App Router, no Pages Router → sin impacto directo. Serwist (`@serwist/next` v9.5.11) ya gestiona SWs en `src/sw.ts`. |
+| Immutable static assets | docs #95348 + tests #95550 — static assets son immutable post-build. afecta builds CI. |
+| Request Insights API | complete feature #93978 — expone perf data a dev tools/MCP. util para debug render performance. |
+| Partial Prefetching improvements | shell validation #95151 + URL data #95365 — mejor precision en shell prefetched. |
+| FormEvent → SubmitEvent | React 19.2.10+ deprecates `FormEvent` en handlers. Actualizar `e: FormEvent` → `e: SubmitEvent`. |
+| Cache handler types | static type validation drops runtime asserts #95428 — mas fast validation en prod. |
+| `import with {type: 'text'}` | enabled by default en Turbopack #95606 — import raw text de archivos. |
+| `chunkingHeuristics` | experimental config #95019+#95026 — custom split strategies para Turbopack. |
+| `use cache` code hash | function code hash per Turbopack #94234 — cambios body invalida hash. |
+| Known Issues (actualizado) | blocking routes no reportadas con Partial Prefetching activo; Safari Instant Insights issues. |
+| Next Beats demo | music player build en 16.3 preview — referencia de UI/UX con instant navigations. |
 
 ## Known Issues (Preview)
 

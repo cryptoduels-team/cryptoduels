@@ -270,4 +270,6 @@ self.addEventListener("notificationclick", (event) => {
 | SW in development | Disable in dev |
 | Trusting SW cache as game state | Always re-validate against chain/worker |
 
-> Verificado: 2026-07-11 — Serwist 9.5.11 (latest stable), Configurator Mode preferred, svh/dvh Baseline 95%, iOS 26 default web app mode, Ronin Waypoint RN SDK v0.2.x.
+> **Serwist 9.5.11** (2026-05-03): added `"use client"` to `index.react.tsx` (RSC imports safe), added `BackgroundSyncQueue` from `serwist` for offline request queuing. No 10.x stable yet.
+>
+> Verificado: 2026-07-16 — Serwist 9.5.11 (latest stable, no 10.x stable), Configurator Mode preferred, svh/dvh Baseline 95%, iOS 26 default web app mode, Ronin Waypoint RN SDK v0.2.x.
