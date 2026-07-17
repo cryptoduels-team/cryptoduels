@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Teaches the AI to design like a high-end agency"
 ---
 
-> Verificado: 2026-07-09. Refresh deep: +MX/Machine Experience design layer, +new anti-slop patterns (mesh gradients, neon glow), +neobrutalism tactile maximalism archetypes, +motion/react import shift, +Tailwind v4.2 color palettes, +performance-as-design-constraint, +shadcn theme presets.
+> Verificado: 2026-07-16. Refresh deep: +animateView moved to core (breaking change), +Motion+ Carousel & Ticker, +collision detection hover, +AI slop rate 40%+ stat, +Apple HIG 2026 reintroduced, +Geist Pixel, +View Transitions API default for route changes, +animateView keyframes for duel card morph.
 
 # Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 
@@ -125,6 +125,26 @@ High-end UIs in 2026 treat typography as motion. Applicable patterns:
 - **Spring physics with `useSpring`:** Attach motion values via `useSpring(motionValue)` for elastic follow effects. Use `type: "spring", bounce: 0.2` for subtle bounce. Override defaults — never use the out-of-the-box `stiffness: 100, damping: 10`.
 - **`layout` prop for reordering:** When items reorder (e.g., tabs, filtered lists), use `layout` on `motion.div` with Radix components via `asChild` to animate layout changes smoothly.
 
+### E.1. View Transitions API — `animateView` (Core, Jun 30 2026)
+**Breaking change:** `animateView` moved from Motion+ early access to the core `motion/react` library. No subscription required. Import: `import { animateView } from "motion/react"`. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us)
+
+- **Default for route changes:** Prefer View Transitions API over hand-rolled FLIP libraries for page transitions. Duration 200–400ms, name fewer than 20 elements. (fuente: https://motion.dev/docs/animate-view)
+- **`animateView().add(".selector")`:** Group elements by CSS class for coordinated transitions. For CryptoDuels duel card → duel detail morph, use `animateView().add(".duel-card")` instead of manual FLIP. (fuente: https://motion.dev/docs/animate-view)
+- **`animateView().enter()` / `.exit()`:** Animate elements that appear/disappear with keyframes and options — no CSS pseudo-elements needed. Useful for duel result overlays, toast entrances, modal reveals. (fuente: https://motion.dev/docs/animate-view)
+- **Auto-grouping, cropping, layer naming:** Resolves 6 VTA pain points: names, pseudo-elements, interruption queuing, aspect ratio, grouping, stagger. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us)
+- **CSS `@property` support:** Custom properties registered via `CSS.registerProperty` can be animated inside `animateView`. (fuente: https://motion.dev/docs/animate-view)
+- **Interruption queuing:** If a transition is interrupted mid-way, the new transition is queued and plays sequentially — no jarring jumps.
+
+### E.2. Collision Detection for Hover (2026)
+Motion+ now uses a slab-method collision detection for hover, fixing tunnelling on fast pointer movements. Elements are no longer skipped on rapid mouse movements. (fuente: https://motion.dev/magazine/collision-detection-in-hover-detection)
+
+- **Relevance for CryptoDuels:** Critical for game selection grids, tier cards, and any interactive grid where fast mouse movements could skip hover states. Use `whileHover` on grid items — motion/react now handles edge cases that previously required manual `onPointerMove` tracking.
+
+### E.3. Motion+ Carousel & Ticker (2026)
+- **Motion+ Carousel** (Nov 25, 2025): Premium React carousel with infinite loops, smart pagination, page redistribution, and `wheelSwipe` gesture. +6kb bundle. Use for infinite data streams, leaderboard carousels, or game history scrolls. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel)
+- **Motion+ Ticker** (Jun 5, 2025): Infinite scroll component with its own ticker engine — no item cloning. Use for live price feeds, duel feed, or real-time scoreboards. (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
+- **`wheelSwipe` gesture:** The 2026 pattern for carousel data streams. Combines scroll-wheel input with swipe-like inertia. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel)
+
 ## 5.5. MX ARCHITECTURE (MACHINE EXPERIENCE — 2026)
 High-end UIs in 2026 serve a dual audience: humans AND AI agents. Interfaces must be structured for LLM interpretation without compromising the human experience.
 
@@ -211,6 +231,9 @@ Evaluate your code against this matrix before delivering. This is the last filte
 - [ ] `backdrop-blur` is only applied to fixed/sticky elements, never to scrolling content
 - [ ] Semantic HTML is correct: heading hierarchy, ARIA labels, logical sectioning (MX Architecture, Section 5.5)
 - [ ] Motion imports from `motion/react`, not `framer-motion` (Section 5E)
+- [ ] For route/page transitions, prefer `animateView` over hand-rolled FLIP (Section E.1) — `animateView` is now core, not Motion+
+- [ ] Grid hover interactions use motion/react collision detection (slab method) — no manual `onPointerMove` tracking needed (Section E.2)
+- [ ] For infinite data streams/carousels, use Motion+ Carousel with `wheelSwipe` or Ticker instead of custom scroll logic (Section E.3)
 - [ ] No hardcoded radius values — use shadcn radius tokens (Section 7A)
 - [ ] No hardcoded color values — use OKLCH tokens (Section 7A)
 - [ ] CryptoDuels rules honored: `min-h-[100dvh]`, no hex literals, Phosphor Light icons, WCAG 2.2, domain vocab (Section 7)
