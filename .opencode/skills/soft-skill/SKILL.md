@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Teaches the AI to design like a high-end agency"
 ---
 
-> Verificado: 2026-07-16. Refresh deep: +animateView moved to core (breaking change), +Motion+ Carousel & Ticker, +collision detection hover, +AI slop rate 40%+ stat, +Apple HIG 2026 reintroduced, +Geist Pixel, +View Transitions API default for route changes, +animateView keyframes for duel card morph.
+> Verificado: 2026-07-16. Refresh deep: +animateView moved to core (breaking change), +Motion+ Carousel & Ticker, +collision detection hover, +AI slop rate 40%+ stat, +Apple HIG 2026 reintroduced, +Geist Pixel, +View Transitions API default for route changes, +animateView keyframes for duel card morph. Q3 Tailwind: +v4.3.x features (@container-size, scroll-*, zoom-*, tab-*, @variant compound), +start-/end- deprecation, +canonicalization notes, +logical properties migration guide, +font-features-* expanded usage.
 
 # Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 
@@ -24,6 +24,7 @@ If your generated code includes ANY of the following, the design instantly fails
 - **Banned Borders & Shadows:** Generic 1px solid gray borders (`border border-neutral-200`, `border-border`). Harsh, dark drop shadows (`shadow-md`, `rgba(0,0,0,0.3)`).
 - **Banned Inline Hex Colors:** `bg-[#hex]`, `text-[#hex]`, `border-[#hex]` in Tailwind className. All colors must reference CSS variable tokens. Hardcoded values break theme switching.
   - **Color space preference (2026):** When defining tokens in `globals.css` or `@theme inline`, prefer `oklch()` over `hex`/`hsl()` for new palettes. OKLCH is perceptually uniform — equal numerical L changes produce equal perceived lightness changes across hues, eliminating the "yellow looks brighter than blue at the same `--lightness`" problem of HSL. It also unlocks P3 wide-gamut on modern displays. Tailwind v4 ships its default palette in OKLCH for this reason. Provide a hex/rgb fallback line above the `oklch` declaration only if you must support browsers older than Chrome 111 / Safari 15.4 / Firefox 113 (sub-7% of global users in 2026).
+  - **Deprecated `start-*`/`end-*` utilities (v4.2.0):** Tailwind v4.2.0 deprecated `start-*` and `end-*` in favor of logical property utilities `inset-s-*` and `inset-e-*`. When writing new code, use the `inset-s-*`/`inset-e-*` variants. Old `start-*`/`end-*` still work via auto-migration but will be removed in a future major version. Source: [PR #19613](https://github.com/tailwindlabs/tailwindcss/pull/19613).
 - **Banned Layouts:** Edge-to-edge sticky navbars glued to the top. Symmetrical, boring 3-column Bootstrap-style grids without massive whitespace gaps.
 - **Banned Motion:** Standard `linear` or `ease-in-out` transitions. Instant state changes without interpolation.
 - **Banned AI Slop Visuals (2026):** Purple-to-blue gradient backgrounds, mesh gradients as default backgrounds, 3D floating blobs/shapes, "dark retro with neon glow" aesthetics, cyan accent text on black backgrounds. These are the new generic defaults — the AI slop of 2026. Every AI-generated UI in March 2026 had this exact combination.
@@ -166,10 +167,17 @@ This section is project-specific. Rules here override the generic patterns above
 ### 7A. Token Convention (globals.css)
 All color values live in `globals.css` under `@theme inline`. Zero hex literals in component code.
 
-- **Tailwind v4.2+ built-in neutral palettes:** When brand tokens aren't appropriate, Tailwind ships `mauve`, `olive`, `mist`, and `taupe` palettes (v4.2) as premium neutral alternatives to `gray`, `zinc`, `neutral`, `stone`, and `slate`. These are OKLCH-based and perceptually uniform. Use them for system UI elements, borders, and subtle backgrounds where brand colors would be too loud.
+- **Tailwind v4.2+ built-in neutral palettes:** When brand tokens aren't appropriate, Tailwind ships `mauve`, `olive`, `mist`, and `taupe` palettes (v4.2) as premium neutral alternatives to `gray`, `zinc`, `neutral`, `stone`, and `slate`. These are OKLCH-based and perceptually uniform. Use them for system UI elements, borders, and subtle backgrounds where brand colors would be too loud. Source: [PR #19627](https://github.com/tailwindlabs/tailwindcss/pull/19627).
 - **shadcn radius tokens:** Use `radius-sm` (`calc(var(--radius) * 0.6)`), `radius-md` (`calc(var(--radius) * 0.8)`), `radius-lg` (`var(--radius)`), `radius-xl` (`calc(var(--radius) * 1.4)`), `radius-2xl` (`calc(var(--radius) * 1.8)`), `radius-3xl` (`calc(var(--radius) * 2.2)`), `radius-4xl` (`calc(var(--radius) * 2.6)`) for consistent spacing. Never hardcode radius values.
-- **Tailwind v4.3 logical properties:** Use `pbs-*`, `pbe-*`, `mbs-*`, `mbe-*`, `inline-*`, `block-*` utilities for logical padding/margin that respects RTL/LTR.
-- **OpenType features:** Use `font-features-*` utilities for advanced typography (ligatures, swashes, stylistic sets) without custom CSS.
+- **Tailwind v4.2+ logical property utilities:** Use `pbs-*`, `pbe-*`, `mbs-*`, `mbe-*`, `inline-*`, `block-*`, `inset-s-*`, `inset-e-*`, `inset-bs-*`, `inset-be-*` for padding/margin/inset that respects RTL/LTR direction. These replaced the deprecated `start-*`/`end-*` utilities. Source: [PRs #19601, #19612, #19613](https://github.com/tailwindlabs/tailwindcss/pull/19601).
+- **OpenType features:** Use `font-features-*` utilities (v4.2.0+) for advanced typography (ligatures, swashes, stylistic sets) without custom CSS. Source: [PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623).
+- **Tailwind v4.3.x new utilities (2026):**
+  - `@container-size` (v4.3.0): Utility to set `@container` on any element without custom CSS. Source: [PR #18901](https://github.com/tailwindlabs/tailwindcss/pull/18901).
+  - `scroll-*` utilities (v4.3.0): `scrollbar-width`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*`. Source: [PRs #19981, #20019, #20018](https://github.com/tailwindlabs/tailwindcss/pull/20018).
+  - `zoom-*` utilities (v4.3.0): Control `zoom` property via utility classes. Source: [PR #20020](https://github.com/tailwindlabs/tailwindcss/pull/20020).
+  - `tab-*` utilities (v4.3.0): Control `tab-size` via utility classes. Source: [PR #20022](https://github.com/tailwindlabs/tailwindcss/pull/20022).
+  - `@variant` compound stacking (v4.3.0): `@variant` now supports stacked/compound variants (e.g., `@variant dark:group-hover:`). Source: [PR #19996](https://github.com/tailwindlabs/tailwindcss/pull/19996).
+  - **Canonicalization (v4.2.3+, v4.3.0+):** Many utilities auto-collapse or migrate (e.g., `bg-gradient-to-r` → `from-* to-*`). Source: [PRs #19842, #19849](https://github.com/tailwindlabs/tailwindcss/pull/19842).
 
 ```css
 /* Example: CryptoDuels brand tokens */
