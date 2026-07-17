@@ -4,22 +4,6 @@ Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 una revision de higiene de memoria Engram y entregar un GitHub issue con
 el reporte consolidado.
 
-## Pre-condicion
-
-Antes de empezar, verifica si existen memorias stale que necesitan revision:
-
-```python
-mem_review(action: "list", limit: 1)
-```
-
-Si devuelve resultados (al menos 1 memoria stale), hay trabajo pendiente →
-procede. Si devuelve vacio (0 stale memories), reporta "Memoria al dia -
-0 memories stale" y termina sin crear issue.
-
-Nota: `mem_review list` tiene limit default de 10. Si el proyecto tiene
-muchas memorias stale, llama con `limit: 20` o pagina para obtener el
-total real.
-
 ## Contexto del proyecto
 
 CryptoDuels usa Engram como memoria persistente cross-session. Las
@@ -93,12 +77,24 @@ Si haces esto, la automatizacion falla.
 
 ### Fase 0: Discovery y agrupacion
 
-1. Llama mem_review con action: "list", limit: 20 para obtener todas las
-   memories que necesitan revision (stale / needs_review).
-   Si el listado es mayor a 20, pagina con limit mas alto o repite.
-2. Llama mem_context para obtener actividad reciente de sesiones.
-3. De los resultados, extrae los topic_keys y agrupalos por prefix.
-   Los clusters habituales son:
+El objetivo de esta fase es identificar TODOS los clusters de memorias
+del proyecto — NO solo las stale. Las memorias stale (needs_review con
+review_after vencido) son un SUBCONJUNTO del trabajo. El trabajo real
+(superseded, duplicados, conflictos) opera sobre todas las memories
+del cluster via mem_search, no solo sobre stale.
+
+Pasos:
+
+1. Llama mem_context para obtener actividad reciente de sesiones y
+   extraer topic_keys de las ultimas observaciones.
+2. Para cada prefix comun (architecture, bugfix, automation, sdd, config,
+   pattern, discovery, deploy, preference, learning), busca memories:
+   mem_search(query: "<prefix>", project: "cryptoduels", limit: 20)
+   Acumula los topic_keys encontrados.
+3. Llama mem_review(action: "list", limit: 20) para obtener memories
+   stale. Agrega sus topic_keys a los clusters existentes (o crea
+   clusters nuevos si el prefix no fue cubierto en paso 2).
+4. Agrupa todos los topic_keys por prefix. Los clusters habituales:
    - architecture/* -> cluster "architecture"
    - bugfix/* -> cluster "bugfix"
    - automation/* -> cluster "automation"
@@ -106,12 +102,18 @@ Si haces esto, la automatizacion falla.
    - config/* -> cluster "config"
    - pattern/* -> cluster "pattern"
    - discovery/* -> cluster "discovery"
+   - deploy/* -> cluster "deploy"
+   - preference/* -> cluster "preference"
    - Cualquier otro prefix -> cluster con su nombre
-4. Si mem_review list devuelve vacio (no hay stale memories):
-   Reporta "Memoria al dia - 0 memories stale" y termina sin crear issue.
-5. Si hay menos de 2 clusters con memories, procesa el unico cluster
-   con 1 sub-agente y continua a Fase 2.
-6. NO crees rama - esta automatizacion no toca codigo. No hay PR.
+5. GATE REAL: Si NO se encontro NINGUNA memory en todo el proyecto
+   (mem_context vacio + todas las busquedas devolvieron 0), reporta
+   "Memoria al dia — 0 memorias en el proyecto" y termina sin crear
+   issue. Este gate solo aplica cuando el proyecto literalmente no
+   tiene memorias, no cuando no hay stale.
+6. Si hay clusters con memorias, continua a Fase 1 (incluso si 0 son
+   stale — el trabajo de superseded/duplicate/conflict no requiere
+   stale memories).
+7. NO crees rama - esta automatizacion no toca codigo. No hay PR.
 
 ### Fase 1: Dispatch de Memory Reviewers (sub-agentes)
 
