@@ -16,7 +16,7 @@ metadata:
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-07-16 — Refresh Q3 2026. ARIA 1.3 Editor's Draft (Jul 2026) — cambios substantivos integrados. Vercel WIG activo desde 2026-01-12; WCAG 3.0 WD (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
+> Verificado: 2026-07-16 — Refresh Q3 2026. ARIA 1.3 Editor's Draft (Jul 2026) — cambios substantivos integrados. Tailwind 4.3.x added utility coverage + deprecated start-/end-* deprecation note. Vercel WIG activo desde 2026-01-12; WCAG 3.0 WD (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
 
 ## Context Economy
 
@@ -42,6 +42,7 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **Vercel WIG** | Living spec, agent skill (Jan 2026) | Activo | Aplicar todas las reglas |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
+| **Tailwind CSS** | 4.2.4→4.3.x (pinned 4.2.4 en proyecto) | 4.3.x añadido 2026-07 | Utilities nuevas relevantes para review: @container-size, scroll-*, zoom-*, tab-*. Deprecated: start-/end-*. Detalle abajo. |
 
 ## 10 Reglas Core (priority checklist)
 
@@ -204,6 +205,41 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | `h-screen` | Layout wrapper con `h-screen` | `min-h-[100dvh]` |
 | Lucide icons | `import { X } from 'lucide-react'` | `import { X } from '@phosphor-icons/react'` |
 | `aria-haspopup="false"` | Atributo con valor `false` — ARIA 1.3 UAs ignoran | Eliminar o reemplazar con `aria-expanded` |
+| `start-*` / `end-*` | `start-0`, `end-4` (deprecated 4.2.0) | `inset-inline-start-0`, `inset-inline-end-4` |
+
+## Tailwind 4.3.x — nuevas utilities (Jul 2026)
+
+Tailwind 4.3.x anadio utilidades relevantes para UI review. Verificar en PRs:
+
+| Utility | Que hace | Cuando verificar | Source |
+|---------|----------|------------------|--------|
+| `@container-size` | `@container-size width` activa container queries inline | Componentes responsive que usen container queries en vez de media queries | [PR #18901](https://github.com/tailwindlabs/tailwindcss/pull/18901) |
+| `scroll-*` | `scroll-m-*`, `scroll-p-*`, `scroll-smooth`, `scroll-px-*` | Scroll containers con padding/margin interno; verificar `scroll-smooth` en animaciones de scroll | [PR #20018](https://github.com/tailwindlabs/tailwindcss/pull/20018) |
+| `zoom-*` | `zoom-50`, `zoom-75`, `zoom-100`, `zoom-125`, `zoom-150`, `zoom-200` | Zoom visual sin afectar layout; verificar que no reemplace `scale()` de forma incorrecta | [PR #20020](https://github.com/tailwindlabs/tailwindcss/pull/20020) |
+| `tab-*` | `tab-*` para tab panel styling (tablist, tab, tabpanel) | Tabs accesibles — verificar que `tab-orientation="horizontal"` se mantenga + keyboard nav | [PR #20022](https://github.com/tailwindlabs/tailwindcss/pull/20022) |
+| `@variant` stacked | `@variant dark:&:hover{}` — stacked/compound variants | Reglas complejas con combinaciones de variantes; verificar que no rompa cascada | [PR #19996](https://github.com/tailwindlabs/tailwindcss/pull/19996) |
+
+### Deprecated: `start-*` / `end-*` (4.2.0)
+
+Las utilities `start-*` y `end-*` (flex/grid positioning) estan **DEPRECATED** en Tailwind 4.2.0. Migrar a propiedades lógicas:
+
+| Deprecated | Reemplazo |
+|------------|-----------|
+| `start-0` | `inset-inline-start-0` |
+| `end-4` | `inset-inline-end-4` |
+| `start-auto` | `inset-inline-auto` |
+| `end-auto` | `inset-inline-auto` |
+
+Cross-ref: `tailwind-v4-shadcn` para setup de Tailwind v4 con `@theme` inline.
+
+### Pre-Commit Checklist — Tailwind 4.3.x
+
+- [ ] No se usan `start-*` / `end-*` — usar `inset-inline-*` (deprecated en 4.2.0)
+- [ ] `@container-size` solo donde se necesiten container queries (no reemplaza media queries para layout general)
+- [ ] `scroll-smooth` no se aplica a scroll containers que usan animaciones GSAP/Framer (conflicto de smooth scroll nativo)
+- [ ] `zoom-*` no se usa para efectos de hover interactivo — preferir `scale()` con Framer Motion o CSS `transform`
+- [ ] `tab-*` utilities no reemplazan la semantica ARIA de tab panels (`role="tablist"`, `role="tab"`, `aria-selected`)
+- [ ] `@variant` stacked no rompe reglas existentes de cascada (auditar si se usa en components complejos)
 
 ## Pre-Commit Review Checklist
 

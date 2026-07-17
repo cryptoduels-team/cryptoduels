@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Senior UI/UX Engineer"
 ---
 
-> Verificado: 2026-07-16. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern, animateView core, Motion+ Carousel/Ticker, collision detection, Geist Pixel). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados.
+> Verificado: 2026-07-16. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern, animateView core, Motion+ Carousel/Ticker, collision detection, Geist Pixel). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados. Q3 Tailwind v4.2-v4.3: logical props (pbs-/mbs-/inset-s-/inset-e-*), @container-size, scroll-/zoom-/tab-*, start-/end- deprecation, mauve/olive/mist/taupe palettes, canonicalization passthrough.
 
 # High-Agency Frontend Skill
 
@@ -28,8 +28,13 @@ Unless the user explicitly specifies a different stack, adhere to these structur
     * **COMPOUND/SLOT PATTERN [2026 STANDARD]:** For multi-part components (Tabs, Accordion, Dialog, Select, Menu), default to **Compound Components + Slot Pattern** sharing implicit state via Context (Radix/shadcn convention). This kills "prop soup" — instead of `<Tabs items={[...]} renderItem={...} renderActive={...} />`, expose `<Tabs><Tabs.List><Tabs.Trigger/></Tabs.List><Tabs.Panel/></Tabs>`. Memoize the context value or split contexts to avoid render storms.
     * **REACT COMPILER NOTE:** If React Compiler is active in the project, do NOT manually wrap components in `React.memo`, `useMemo`, or `useCallback` — the compiler handles memoization. Manual memoization can cause double-work or break Rules of React.
 * **Styling Policy:** Use Tailwind CSS (v3/v4) for 90% of styling.
-    * **TAILWIND VERSION LOCK:** Check `package.json` first. Do not use v4 syntax in v3 projects.
+    * **TAILWIND VERSION LOCK (v4.2 pinned):** Check `package.json`. Tailwind CSS 4.2.4 pinned (NO `^`). Do not use v4 syntax in v3 projects.
     * **T4 CONFIG GUARD:** For v4, do NOT use `tailwindcss` plugin in `postcss.config.js`. Use `@tailwindcss/postcss` or the Vite plugin.
+    * **LOGICAL PROPS (v4.2+):** `start-*` and `end-*` [deprecated](https://github.com/tailwindlabs/tailwindcss/pull/19613) in favor of `inset-s-*` and `inset-e-*`. Use `pbs-*`/`pbe-*`/`mbs-*`/`mbe-*`/`inline-*`/`block-*` for logical padding/margin/block-axis positioning ([#19601](https://github.com/tailwindlabs/tailwindcss/pull/19601)).
+    * **@CONTAINER-SIZE (v4.3+):** New `@container-size` utility enables container query breakpoints ([#18901](https://github.com/tailwindlabs/tailwindcss/pull/18901)).
+    * **SCROLL-/ZOOM-/TAB- (v4.3+):** New utility families: `scrollbar-width`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*` ([#19981](https://github.com/tailwindlabs/tailwindcss/pull/20018)), `zoom-*` ([#20020](https://github.com/tailwindlabs/tailwindcss/pull/20020)), `tab-*` for tab panel styling ([#20022](https://github.com/tailwindlabs/tailwindcss/pull/20022)).
+    * **@VARIANT STACKING (v4.3+):** `@variant` supports stacked/compound variants ([#19996](https://github.com/tailwindlabs/tailwindcss/pull/19996)).
+    * **CANONICALIZATION (v4.3.x):** Auto-migration of deprecated syntax -- verify output after CSS updates ([#19842](https://github.com/tailwindlabs/tailwindcss/pull/19842), [#19849](https://github.com/tailwindlabs/tailwindcss/pull/19849)).
 * **ANTI-EMOJI POLICY [CRITICAL]:** NEVER use emojis in code, markup, text content, or alt text. Replace symbols with high-quality icons (Radix, Phosphor) or clean SVG primitives. Emojis are BANNED.
 * **Responsiveness & Spacing:**
   * Standardize breakpoints (`sm`, `md`, `lg`, `xl`).
@@ -46,7 +51,7 @@ LLMs have statistical biases toward specific UI cliché patterns. Proactively co
 * **Display/Headlines:** Default to `text-4xl md:text-6xl tracking-tighter leading-none`.
     * **ANTI-SLOP:** Discourage `Inter` for "Premium" or "Creative" vibes. Force unique character using `Geist`, `Outfit`, `Cabinet Grotesk`, or `Satoshi`.
     * **TECHNICAL UI RULE:** Serif fonts are strictly BANNED for Dashboard/Software UIs. For these contexts, use exclusively high-end Sans-Serif pairings (`Geist` + `Geist Mono` or `Satoshi` + `JetBrains Mono`).
-    * **OPENTYPE (Tailwind v4.2+):** Use `font-features-*` utilities for fine-grained OpenType control — e.g., `font-features-liga font-features-kern` to enable ligatures and kerning. Supersedes raw `font-feature-settings` CSS.
+    * **OPENTYPE (Tailwind v4.2+):** Use `font-features-*` utilities for fine-grained OpenType control — e.g., `font-features-liga font-features-kern` ([#19623](https://github.com/tailwindlabs/tailwindcss/pull/19623)). Supersedes raw `font-feature-settings` CSS. Also `font-variation-settings-*` for variable font axes.
     * **TYPE SCALE RHYTHM:** line-height values MUST be divisible by 4 (e.g., 20px, 24px, 28px, 32px). A 4pt baseline grid for typography ensures consistent vertical rhythm. Avoid fractional `leading-[1.37]` — snap to tokens.
 * **Body/Paragraphs:** Default to `text-base leading-relaxed max-w-[65ch]`. Use `text-[var(--color-muted-foreground)]` — never `text-gray-600` directly.
 
@@ -61,6 +66,7 @@ LLMs have statistical biases toward specific UI cliché patterns. Proactively co
   3. `--popover` or `--card-muted` — secondary elevation (nested cards, hover state)
   4. `--overlay` — modals, tooltips, dropdowns (lightest)
   Each level must be visually distinct — avoid two identical hex values. CryptoDuels is dark-first; light mode is secondary.
+  * **NEW OKLCH PALETTES (v4.2+):** `mauve`, `olive`, `mist`, `taupe` color palettes -- designed for tinted neutral systems, OKLCH-based ([#19627](https://github.com/tailwindlabs/tailwindcss/pull/19627)).
 
 **Rule 3: Layout Diversification**
 * **ANTI-CENTER BIAS:** Centered Hero/H1 sections are strictly BANNED when `LAYOUT_VARIANCE > 4`. Force "Split Screen" (50/50), "Left Aligned content/Right Aligned asset", or "Asymmetric White-space" structures.
