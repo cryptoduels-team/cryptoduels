@@ -23,7 +23,7 @@
     "lint": "echo 'no linter configured yet'"
   },
   "dependencies": {
-    "nanoid": "^5.1.16",
+    "nanoid": "^6.0.0",
     "ulidx": "^2.4.1",
     "xstate": "^5.32.4",
     "zod": "^4.4"
