@@ -377,11 +377,11 @@ CryptoDuels es **gaming + entertainment** — apuntar al benchmark de 12.3% medi
 
 ## Stack pinning
 
-- Next.js **16.2.6** App Router (Server Components default, `'use client'` solo cuando necesario)
+- Next.js **16.2.10** App Router (Server Components default, `'use client'` solo cuando necesario)
 - React 19 (React Compiler activo — NO useMemo/useCallback manuales)
-- Tailwind v4.2.4 con `@theme inline` (cero hex literals)
+- Tailwind v4.2.4 con `@theme inline` (cero hex literals). **Notas de version**: v4.2.0 introduce `font-features-*` (typographic features), `@container` (container queries), `start-*`/`end-*` DEPRECATED (usar `inline-start`/`inline-end`), paletas mauve/olive/mist/taupe. v4.3.0 añade `scroll-*` utilities, `zoom-*`, `tab-*`, `@variant` stacked/compound — no breaking, upgrade transparente.
 - GSAP **3.15.0** + `@gsap/react` 2.1.2 para landing scrolltelling. Fix 3.15: ScrollTrigger snap callbacks dentro de `useGSAP()` ya se limpian correctamente. Nueva prop: `easeReverse` (reemplaza `yoyoEase`, deprecado).
 - **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Solo se usa in-app, NUNCA en landing. No hay breaking changes en el API React.
 - shadcn/ui customizado con Radix primitives
 
-> Verificado: 2026-05-15 — Fuentes: digitalapplied (2,000 paginas testeadas Q4 2025-Q1 2026), DappRadar Q1 2026 (account abstraction +28% MAU), OpenAI Sora shutdown 2026-04-26, Veo 3.1 release, Unbounce Conversion Benchmark 2026 (events & entertainment 12.3%), ChainVibe (wallet connect = weak primary CTA), Google Search Central (FAQPage deprecation 2026-05-07), GSAP changelog 3.15.0, Motion changelog v12 (framer-motion rebrand), Superfiles/SaaSFrame (bento grid 2026), WCAG Patterns / TestParty (SC 2.4.11).
+> Verificado: 2026-07-11 — Fuentes: digitalapplied (2,000 paginas testeadas Q4 2025-Q1 2026), DappRadar Q1 2026 (account abstraction +28% MAU), OpenAI Sora shutdown 2026-04-26, Veo 3.1 release, Unbounce Conversion Benchmark 2026 (events & entertainment 12.3%), ChainVibe (wallet connect = weak primary CTA), Google Search Central (FAQPage deprecation 2026-05-07), GSAP changelog 3.15.0, Motion changelog v12 (framer-motion rebrand), Superfiles/SaaSFrame (bento grid 2026), WCAG Patterns / TestParty (SC 2.4.11), Tailwind 4.2.0 changelog (font-features, @container, start/end deprecation), Tailwind 4.3.0 changelog (scroll-*, zoom-*, tab-*, @variant stacked).

@@ -5,7 +5,7 @@ license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
   version: "2.2"
-  stack: Next.js 16.2, React 19, Tailwind v4, shadcn/ui, Framer Motion 12
+  stack: Next.js 16.2, React 19, Tailwind v4, shadcn/ui, motion 12
   updated: "2026-05-15"
   wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025)"
   wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
@@ -19,7 +19,7 @@ auto_invoke:
 
 Comprehensive accessibility guidelines based on WCAG 2.2, adapted for CryptoDuels: a real-time P2P
 gaming platform built with Next.js 16.2, React 19, Tailwind CSS v4, shadcn/ui (Radix primitives),
-and Framer Motion 12. Target: WCAG 2.2 AA compliance.
+and motion 12 (formerly Framer Motion). Target: WCAG 2.2 AA compliance.
 
 **Standards baseline (2026)**:
 - WCAG 2.2 (Dec 2024 errata applied) — formally **ISO/IEC 40500:2025** (October 2025)

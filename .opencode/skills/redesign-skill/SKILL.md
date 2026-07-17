@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-05-15. Q2 2026 refresh: Redesign Methodology añadida, CryptoDuels audit checklist, cross-refs siblings Q2.
+> Verificado: 2026-07-16. Tailwind 4.3.x refresh: start-/end- deprecation, new utilities (scroll-*, zoom-*, tab-*, @container-size, @variant stacked), version pin update 4.2.4→4.3.x.
 
 # Redesign Skill
 
@@ -98,6 +98,17 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 - [ ] `framer-motion` import — should be `motion/react` (rebranded, see `apple-experience` Q2)
 
 **Fix**: migrate to semantic motion tokens. Cross-ref `taste-skill` Q2 for the motion token system.
+
+### Tailwind 4.3.x Debt
+
+- [ ] `start-*` / `end-*` utilities used without `inset-inline-*` equivalent — deprecated since Tailwind v4.2.0 (PR [#19613](https://github.com/tailwindlabs/tailwindcss/pull/19613)). Use `start-inline-*` / `end-inline-*` or `inset-inline-start` / `inset-inline-end` instead.
+- [ ] Tailwind pinned at `4.2.4` while `@tailwindcss/postcss` at `^4.3.2` — version mismatch. Update to `4.3.x` for parity.
+- [ ] Missing `scroll-*`, `zoom-*`, `tab-*` utilities (added v4.3.0) — new layout/scroll utilities ([scroll-* PRs](https://github.com/tailwindlabs/tailwindcss/pulls/19981), [zoom-* PR](https://github.com/tailwindlabs/tailwindcss/pull/20018), [tab-* PRs](https://github.com/tailwindlabs/tailwindcss/pull/20020)).
+- [ ] Missing `@container-size` / `@variant` stacked utilities (added v4.3.0) — responsive redesign patterns benefit from `@container` ([PR #18901](https://github.com/tailwindlabs/tailwindcss/pull/18901), [@variant stacked PR #19996](https://github.com/tailwindlabs/tailwindcss/pull/19996)).
+- [ ] Using `mauve`, `olive`, `mist`, `taupe` palettes without checking if they better match the brand — added v4.2.0 ([PR #19627](https://github.com/tailwindlabs/tailwindcss/pull/19627)).
+- [ ] Missing `font-features-*` utilities (added v4.2.0) — typographic refinements ([PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623)).
+
+**Fix**: update Tailwind pin to `4.3.x`, audit for deprecated `start-*`/`end-*`, evaluate new utilities for redesign surfaces.
 
 ### Layout / Viewport Debt
 
@@ -340,6 +351,6 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 - Work with the existing tech stack. Do not migrate frameworks or styling libraries.
 - Do not break existing functionality. Test after every change.
 - Before importing any new library, check the project's dependency file first.
-- If the project uses Tailwind, check the version (v3 vs v4) before modifying config.
+- If the project uses Tailwind, check the version (v4.3.x preferred over v4.2.4, v3 is EOL). If the project has `tailwindcss: "4.2.4"` pinned, recommend updating to `4.3.x` for parity with `@tailwindcss/postcss` and access to new utilities (scroll-*, zoom-*, tab-*, @container-size, @variant stacked).
 - If the project has no framework, use vanilla CSS.
 - Keep changes reviewable and focused. Small, targeted improvements over big rewrites.
