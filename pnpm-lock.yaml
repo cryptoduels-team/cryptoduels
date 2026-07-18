@@ -328,6 +328,9 @@ importers:
       ulidx:
         specifier: ^2.4.1
         version: 2.4.1
+      viem:
+        specifier: ^2.55.0
+        version: 2.55.0(bufferutil@4.1.0)(typescript@6.0.3)(utf-8-validate@5.0.10)(zod@4.4.3)
       xstate:
         specifier: ^5.32.4
         version: 5.32.4
