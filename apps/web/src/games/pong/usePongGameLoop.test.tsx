@@ -37,7 +37,7 @@ vi.mock('@/shared/lib/random', () => ({
   cryptoRandomFloat: cryptoFloatSpy,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
 
 interface HostHandles {

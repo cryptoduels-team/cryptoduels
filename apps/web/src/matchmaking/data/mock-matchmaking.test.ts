@@ -11,7 +11,7 @@ vi.mock('@/shared/lib/env', () => ({
   IS_MOCK_MODE: true,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { MOCK_QUEUE_COUNT } from '@/matchmaking/data/mock-matchmaking';
 
 describe('mock-matchmaking — production-leak guard regression', () => {

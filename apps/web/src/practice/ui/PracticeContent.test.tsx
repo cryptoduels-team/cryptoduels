@@ -112,7 +112,7 @@ vi.mock('@/practice/ui/PracticePongGame', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { PracticeContent } from '@/practice/ui/PracticeContent';
 
 beforeEach(() => {

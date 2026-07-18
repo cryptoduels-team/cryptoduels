@@ -16,7 +16,7 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: vi.fn(),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { HistoryContent } from '@/history/ui/HistoryContent';
 
 beforeEach(() => {

@@ -180,6 +180,7 @@ export function useWebSocket({
         circuitRef.current = 'closed';
         setState('connected');
         flushQueue(ws);
+        // eslint-disable-next-line react-hooks/rules-of-hooks
         onMessageEvent(serverMsg);
         return;
       }
@@ -191,6 +192,7 @@ export function useWebSocket({
         return;
       }
 
+      // eslint-disable-next-line react-hooks/rules-of-hooks
       onMessageEvent(serverMsg);
     };
 
@@ -274,7 +276,7 @@ export function useWebSocket({
     } else if (!isConnected || !address) {
       // Wallet disconnected — close WS cleanly
       wsRef.current?.close(1000, 'wallet_disconnected');
-      // react-doctor-disable-next-line react-hooks-js/set-state-in-effect -- syncs external wallet-disconnect into derived local state; canonical effect-sync (exhaustive-deps already suppressed in this file)
+       
       setState('disconnected');
     }
   }, [isConnected, address, connectorClient]);

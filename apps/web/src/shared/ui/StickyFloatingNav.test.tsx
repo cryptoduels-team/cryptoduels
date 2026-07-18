@@ -30,7 +30,7 @@ vi.mock('@/shared/ui/FloatingNav', () => ({
   },
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { StickyFloatingNav } from '@/shared/ui/StickyFloatingNav';
 
 beforeEach(() => {

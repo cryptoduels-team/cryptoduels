@@ -11,7 +11,7 @@ vi.mock('next/headers', () => ({
   cookies: vi.fn().mockResolvedValue({ get: vi.fn().mockReturnValue(null) }),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { CookieConsent } from '@/shared/ui/CookieConsent';
 
 describe('CookieConsent — banner rendering', () => {

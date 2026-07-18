@@ -108,7 +108,7 @@ vi.mock('@/games/chess/ClockRow', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { ChessGame } from '@/games/chess/ChessGame';
 
 const baseProps = {

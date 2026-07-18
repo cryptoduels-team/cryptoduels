@@ -60,7 +60,7 @@ vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: () => mockWs,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
 
 function queueJoinCalls() {

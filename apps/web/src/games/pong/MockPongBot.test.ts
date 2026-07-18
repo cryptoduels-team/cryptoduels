@@ -16,7 +16,7 @@ vi.mock('@/shared/lib/random', () => ({
   cryptoRandomSignedFloat: signedFloatSpy,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { getBotTargetY } from '@/games/pong/MockPongBot';
 
 afterEach(() => {

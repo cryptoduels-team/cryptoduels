@@ -49,7 +49,7 @@ vi.mock('@/duels/ui/DuelPlayerCard', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { ResultState } from '@/duels/ui/ResultState';
 
 const baseResult = {

@@ -49,12 +49,15 @@ function readPk(envVar: string, label: SaigonPlayer['label']): SaigonPlayer {
 
 export const saigonTest = base.extend<SaigonFixtures>({
   operator: async ({}, use) => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     await use(readPk('PRIVATE_KEY_OPERATOR', 'operator'));
   },
   playerA: async ({}, use) => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     await use(readPk('PRIVATE_KEY_PLAYER_A', 'A'));
   },
   playerB: async ({}, use) => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     await use(readPk('PRIVATE_KEY_PLAYER_B', 'B'));
   },
 });

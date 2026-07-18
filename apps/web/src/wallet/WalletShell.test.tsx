@@ -78,7 +78,7 @@ vi.mock('@/wallet/providers/Web3Provider', () => ({
 }));
 
 // === SUT (imported AFTER mocks) ===
-// eslint-disable-next-line import/order
+ 
 import { WalletShell } from '@/wallet/WalletShell';
 
 beforeEach(() => {

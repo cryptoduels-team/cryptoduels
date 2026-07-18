@@ -44,7 +44,6 @@ vi.mock('@/wallet/connect/ConnectWalletModal', () => ({
   },
 }));
 
-// eslint-disable-next-line import/order — SUT after mocks.
 import { MockWalletShellInner } from '@/wallet/context/MockWalletShellInner';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 

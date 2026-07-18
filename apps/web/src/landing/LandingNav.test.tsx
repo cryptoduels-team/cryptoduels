@@ -11,7 +11,7 @@ vi.mock('@/shared/ui/StickyFloatingNav', () => ({
   StickyFloatingNav: () => <div data-testid="sticky-floating-nav-stub" />,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { LandingNav } from '@/landing/LandingNav';
 
 describe('LandingNav', () => {

@@ -74,7 +74,7 @@ vi.mock('@/matchmaking/lib/build-duel-url', () => ({
   generateRandomKeyHex: vi.fn(() => 'abcd1234'),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { MatchmakingContent } from '@/matchmaking/ui/MatchmakingContent';
 
 beforeEach(() => {

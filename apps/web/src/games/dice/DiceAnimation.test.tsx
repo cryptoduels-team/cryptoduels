@@ -67,7 +67,7 @@ vi.mock('@/games/dice/DiceStatusText', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { DiceAnimation } from '@/games/dice/DiceAnimation';
 
 const result = (overrides: Partial<{

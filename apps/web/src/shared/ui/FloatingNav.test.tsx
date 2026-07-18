@@ -27,7 +27,7 @@ vi.mock('@/shared/lib/smooth-scroll', () => ({
   smoothScrollToTop: mockSmoothScrollToTop,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { FloatingNav } from '@/shared/ui/FloatingNav';
 
 beforeEach(() => {

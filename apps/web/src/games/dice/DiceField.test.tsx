@@ -32,7 +32,7 @@ vi.mock('@/games/dice/DiceVisual', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { DiceField } from '@/games/dice/DiceField';
 
 describe('DiceField — suspense phase', () => {

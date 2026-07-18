@@ -57,14 +57,14 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: () => {},
 }));
 
-// eslint-disable-next-line import/order
+ 
 import {
   type ChessGameAction,
   type ChessGameState,
   chessGameReducer,
   initialChessGameState,
 } from '@/games/chess/chess-game-reducer';
-// eslint-disable-next-line import/order
+ 
 import { useChessActions } from '@/games/chess/useChessActions';
 
 interface HookSetup {

@@ -48,7 +48,7 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
-// eslint-disable-next-line import/order
+ 
 import { HeroReveal } from '@/landing/HeroReveal';
 
 describe('HeroReveal', () => {

@@ -22,7 +22,7 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: mockAssertMockMode,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { StatsBar } from '@/lobby/ui/StatsBar';
 
 beforeEach(() => {

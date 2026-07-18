@@ -56,7 +56,7 @@ function matchFound(
 }
 
 function errorMsg(code: string): ServerMessage {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   return { type: 'error', payload: { code } } as any as ServerMessage;
 }
 

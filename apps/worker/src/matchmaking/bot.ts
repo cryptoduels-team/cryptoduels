@@ -28,6 +28,7 @@ import {
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
 import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
+import { handleBotAlreadyInQueue, handleBotInDuelRetry } from './bot-queue-handler.js';
 import { cancelQueueTimeout } from './queue-timeout.js';
 
 /** Delay before retrying bot matchmaking after a successful recovery (ms) */
@@ -242,68 +243,21 @@ export async function executeBotMatch(
       await deps.matchmaking.removePlayer(botAddress);
       // Fall through to the "bot not in queue" path so the bot is added fresh.
     } else {
-      const key = queueKey(tierId, gameType);
-      const currentRetries = retryCounters.get(key) ?? 0;
-      if (currentRetries === 0) {
-        logger.info('bot:already_in_queue_trying_match', { tierId, gameType });
-        const match = await deps.matchmaking.tryMatch(tierId, gameType);
-        if (match) {
-          desyncRecoveryCounters.delete(key);
-          cancelQueueTimeout(match.player1);
-          cancelQueueTimeout(match.player2);
-          logger.info('bot:match_found', {
-            action: 'bot_match',
-            player1: match.player1,
-            player2: match.player2,
-            tierId,
-            gameType,
-          });
-          const sagaDeps: SagaDeps = {
-            duelCreator: deps.duelCreator,
-            matchmaking: deps.matchmaking,
-            sessions: deps.sessions,
-            bus: deps.bus,
-            config: deps.config,
-            onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
-              const rk = queueKey(tid, gt);
-              retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
-              scheduleBotMatch(tid, gt, deps);
-            },
-          };
-          const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
-          await createDuelSaga(match, match.gameType, tierId, sagaDeps, { eventKey });
-        } else {
-          // `isInQueue` and `getPlayerQueueInfo` agreed the bot was here, but
-          // `tryMatch` (ZPOPMIN x2) returned null — sorted-set desync. Clean
-          // up the stale PLAYER_KEY and reschedule so the next attempt goes
-          // through the add-to-queue path. Bounded by MAX_DESYNC_RECOVERIES to
-          // avoid an infinite loop when removePlayer also fails persistently.
-          const attempt = (desyncRecoveryCounters.get(key) ?? 0) + 1;
-          desyncRecoveryCounters.set(key, attempt);
-          logger.warn('bot:queue_state_desync', {
-            tierId,
-            gameType,
-            botAddress,
-            attempt,
-            maxAttempts: MAX_DESYNC_RECOVERIES,
-            queueDepth: depth,
-          });
-          if (attempt >= MAX_DESYNC_RECOVERIES) {
-            logger.error('bot:queue_state_desync_exhausted', {
-              tierId,
-              gameType,
-              botAddress,
-              attempts: attempt,
-            });
-            desyncRecoveryCounters.delete(key);
-            return;
-          }
-          await deps.matchmaking.removePlayer(botAddress);
-          scheduleBotMatch(tierId, gameType, deps);
-        }
-      } else {
-        logger.debug('bot:skip_busy', { tierId, gameType });
+      const result = await handleBotAlreadyInQueue(
+        botAddress,
+        tierId,
+        gameType,
+        deps.matchmaking,
+        cancelQueueTimeout,
+        retryCounters,
+        desyncRecoveryCounters,
+        deps,
+        scheduleBotMatch,
+      );
+      if (result.action === 'retry_exhausted') {
+        return;
       }
+      // 'matched' and 'desync_cleaned' paths: nothing more to do, return.
       return;
     }
   }
@@ -312,21 +266,7 @@ export async function executeBotMatch(
   if (await deps.matchmaking.isInDuel(botAddress)) {
     // In-memory inDuel may be stale (DuelResolved event not yet processed).
     // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
-    const retryKey = queueKey(tierId, gameType);
-    if (
-      isRetryExhausted(retryKey, tierId, gameType, 'bot:stale_induel_retries_exhausted', deps.bus)
-    )
-      return;
-    retryCounters.set(retryKey, (retryCounters.get(retryKey) ?? 0) + 1);
-    if (!pendingTimers.has(retryKey)) {
-      logger.debug('bot:retry_stale_induel', { tierId, gameType, retryMs: BOT_RETRY_DELAY_MS });
-      const retryTimer = setTimeout(() => {
-        pendingTimers.delete(retryKey);
-        void executeBotMatch(tierId, gameType, deps);
-      }, BOT_RETRY_DELAY_MS);
-      retryTimer.unref();
-      pendingTimers.set(retryKey, retryTimer);
-    }
+    if (handleBotInDuelRetry(tierId, gameType, botAddress, deps.matchmaking, retryCounters, pendingTimers, executeBotMatch, deps, BOT_RETRY_DELAY_MS, queueKey, isRetryExhausted)) return;
     return;
   }
 

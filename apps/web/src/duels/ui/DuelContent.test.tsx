@@ -175,7 +175,7 @@ vi.mock('@/shared/ui/ErrorBoundary', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { DuelContent } from '@/duels/ui/DuelContent';
 
 function buildVrfPlugin() {

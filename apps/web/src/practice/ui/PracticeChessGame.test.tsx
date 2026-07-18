@@ -53,7 +53,7 @@ vi.mock('@/games/chess/useChessTimer', () => ({
   useChessTimer: () => ({ whiteTimeMs: 60_000, blackTimeMs: 60_000, syncTime: vi.fn() }),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { PracticeChessGame } from '@/practice/ui/PracticeChessGame';
 
 // ── Tests ──────────────────────────────────────────────────────────────────────

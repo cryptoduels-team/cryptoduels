@@ -36,7 +36,7 @@ vi.mock('gsap', () => ({
 }));
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
 
-// eslint-disable-next-line import/order
+ 
 import { StatsCounter } from '@/landing/StatsCounter';
 
 const STATS = [

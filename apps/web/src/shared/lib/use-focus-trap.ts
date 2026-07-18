@@ -14,6 +14,7 @@ export function useFocusTrap(
   const containerRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const optionsRef = useRef(options);
+  // eslint-disable-next-line react-hooks/refs
   optionsRef.current = options;
 
   const handleKeyDown = useCallback((event: KeyboardEvent) => {

@@ -45,9 +45,9 @@ vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
   usePlayerBalance: (address: unknown) => mockUsePlayerBalance(address),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { Web3WalletBridge } from '@/wallet/providers/Web3WalletBridge';
-// eslint-disable-next-line import/order
+ 
 import { WalletContext, type WalletContextValue } from '@/wallet/context/WalletContext';
 
 function ContextProbe({ onValue }: { onValue: (v: WalletContextValue | null) => void }) {

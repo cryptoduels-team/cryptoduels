@@ -82,7 +82,7 @@ vi.mock('@/games/pong/PongResultBadge', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { PongGame } from '@/games/pong/PongGame';
 
 const baseProps = {
