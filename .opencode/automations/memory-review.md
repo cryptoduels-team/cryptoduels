@@ -110,16 +110,10 @@ El title es una pista, no evidencia. El contenido completo es evidencia.
 ### Regla de idempotencia al despachar (antes de dispatchar cada cluster)
 
 Antes de lanzar sub-agentes, verifica si ya se ejecuto un review esta semana:
-
-```bash
-# Buscar memory guardada esta semana con topic_key automation/memory-review/YYYY-Www
-mem_search(query: "memory review", project: "cryptoduels", limit: 5)
-```
-
+`mem_search(query: "memory review", project: "cryptoduels", limit: 5)`.
 Si existe una memory con topic_key `automation/memory-review/` + semana ISO
 actual (YYYY-Www) y tiene menos de 7 dias: SKIP. Reporta
-"Review ya ejecutada esta semana — <fecha de la ejecucion anterior>" y termina.
-Esto evita ejecuciones duplicadas en la misma semana.
+"Review ya ejecutada esta semana" y termina.
 
 ### Fase 0: Setup y Context Reader
 
@@ -396,7 +390,7 @@ Estado terminal en abort:
    - Titulo: "memory-review: batch failure (<fecha>)"
    - Body: lista de clusters fallidos con motivo
 
-#### Mecanismo de reintento por fallo de red
+#### Manejo de errores de sub-agentes
 
 Si un sub-agente falla por timeout o error de red:
 1. Reintenta UNA VEZ con el mismo prompt
@@ -443,7 +437,7 @@ week para preservar historial (nunca sobreescribas la entrada anterior):
 ```python
 mem_save(
   title: "Weekly memory review <YYYY-MM-DD>",
-  type: "config",
+  type: "pattern",
   topic_key: "automation/memory-review/YYYY-Www",
   content: "**What**: Weekly memory hygiene review executed\n**Why**: Prevent stale/superseded memories from polluting search results\n**Where**: Engram persistent memory\n**Learned**: <hallazgos clave del review - cuantos stale, cuantos superseded, conflictos detectados>"
 )
@@ -455,6 +449,8 @@ Esto preserva el historial de cada ejecucion sin sobreescribir.
 ### Ejecucion automatizada - sin entrevista interactiva
 
 Pre-responde: higiene semanal de memoria, todos los clusters stale.
+Si la pre-condition aborta (sin actividad reciente), reportar "revision
+saltada" y terminar.
 
 ## Reporte final
 
