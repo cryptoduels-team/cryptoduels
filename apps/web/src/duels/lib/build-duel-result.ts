@@ -7,6 +7,7 @@
  */
 
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
 import { formatUnits } from 'viem';
 import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
 import type { DuelResult } from '@/duels/types';
@@ -19,7 +20,7 @@ interface BuildDuelResultInput {
   opponentAddr: `0x${string}`;
   choice: CoinSide | null;
   plugin: GamePlugin | undefined;
-  tierCfg: import('@cryptoduels/shared/src/constants/tiers').TierConfig | undefined;
+  tierCfg: TierConfig | undefined;
   tierAmount: string;
   txHash: string;
 }
