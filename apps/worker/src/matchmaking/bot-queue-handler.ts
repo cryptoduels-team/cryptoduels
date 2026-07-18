@@ -42,6 +42,7 @@ export async function handleBotAlreadyInQueue(
   botAddress: `0x${string}`,
   tierId: number,
   gameType: GameType | undefined,
+  depth: number,
   matchmaking: IMatchmakingQueue,
   cancelQueueTimeout: (playerAddress: `0x${string}`) => void,
   retryCounters: Map<string, number>,
@@ -114,7 +115,7 @@ export async function handleBotAlreadyInQueue(
         botAddress,
         attempt,
         maxAttempts: MAX_DESYNC_RECOVERIES,
-        queueDepth: 0,
+        queueDepth: depth,
       });
       if (attempt >= MAX_DESYNC_RECOVERIES) {
         logger.error('bot:queue_state_desync_exhausted', {

@@ -1,4 +1,4 @@
-﻿# Automation: update-skills --deep --group devops
+﻿# [A] Skills — devops
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group devops y entregar un PR con los cambios.

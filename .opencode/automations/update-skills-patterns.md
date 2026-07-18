@@ -1,4 +1,4 @@
-﻿# Automation: update-skills --deep --group patterns
+﻿# [A] Skills — patterns
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group patterns y entregar un PR con los cambios.

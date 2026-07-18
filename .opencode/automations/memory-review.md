@@ -1,8 +1,22 @@
-﻿# Automation: memory-review
+﻿# [M] Memory — weekly review
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 una revision de higiene de memoria Engram y entregar un GitHub issue con
 el reporte consolidado.
+
+## Pre-condicion
+
+Antes de empezar, verifica si hubo actividad reciente en Engram:
+
+1. Llama `mem_context(project: "cryptoduels")` — si el contexto esta vacio
+   (0 sesiones, 0 observaciones), reporta "Sin actividad — revision saltada"
+   y termina sin crear issue.
+2. Busca memories recientes: `mem_search(query: "config", project: "cryptoduels", limit: 5)`.
+   Si no hay resultados, la memoria esta inactiva — termina.
+3. Si hay actividad (contexto no vacio o busquedas devuelven resultados),
+   continua con Fase 0.
+
+Esto evita ejecuciones innecesarias cuando nadie ha tocado memorias.
 
 ## Contexto del proyecto
 
@@ -49,73 +63,109 @@ esto, ESTAS ROTO - detente y delega a un sub-agente:
 - Haciendo mas de 3 busquedas mem_search
 
 El orquestador SOLO hace:
-1. Llamar mem_review con action: "list", limit: 20 (stale memories)
-2. Llamar mem_context (actividad reciente de sesiones)
+1. Llamar mem_context (actividad reciente de sesiones)
+2. Llamar mem_review con action: "list", limit: 20 (stale memories)
 3. Agrupar memories stale por topic_key prefix en clusters
-4. Despachar sub-agentes via task tool (1 por cluster, max 4 concurrentes)
+4. Despachar sub-agentes via task tool (3 capas, ver abajo)
 5. Recolectar resultados en tabla consolidada
 6. Crear GitHub issue con el reporte (bash mecanico)
+7. Guardar resumen en engram con topic_key ISO week
 
-### Arquitectura de delegacion (1 capa de sub-agentes)
+### Arquitectura de delegacion (3 capas)
 
-Memory Reviewer (1 por cluster de topico, max 4 concurrentes):
-  1. mem_search para encontrar todas las memories de su cluster
-  2. mem_get_observation para cada memory (contenido completo)
-  3. Analiza: duplicados, superseded, conflicts, stale
-  4. Ejecuta acciones: mem_compare para relaciones, mem_review mark_reviewed
-  5. Devuelve reporte estructurado (~500 tokens)
+NUNCA delegues todos los clusters a un solo sub-agente. Esto es un
+anti-patron absoluto. Un sub-agente general procesando todas las memorias
+de golpe satura el contexto con contenido de observaciones, pierde calidad
+de analisis, y no puede establecer relaciones correctamente. Si haces esto,
+la automatizacion falla.
 
-Flujo: Discovery (orquestador) -> Memory Reviewers (sub-agentes) -> Reporte (orquestador)
-El orquestador encadena las fases pero NUNCA hace el trabajo de un sub-agente.
+Capa 1 — Context Reader (1 sub-agente, al inicio):
+  Lee mem_context y mem_review list. Devuelve resumen estructurado de
+  500 palabras: clusters identificados, memorias stale, actividad reciente.
 
-### Regla critica: NUNCA proceses todos los clusters tu solo
+Capa 2 — Memory Reviewers (1 por cluster, max 4 concurrentes):
+  Recibe: nombre del cluster, topic_keys, IDs de memorias stale.
+  Hace: mem_search, mem_get_observation, analisis, mem_compare.
+  Devuelve: reporte estructurado por cluster (~500 tokens).
 
-Esto es un anti-patron absoluto. El orquestador procesando memories de
-golpe satura el contexto con contenido de observaciones, pierde calidad
-de analisis, y no puede establecer relaciones correctamente.
-Si haces esto, la automatizacion falla.
+Capa 3 — Consolidador (integrado en el orquestador):
+  Recibe: todos los reportes de clusters.
+  Hace: consolidar en tabla, crear GitHub issue, guardar en engram.
 
-### Fase 0: Discovery y agrupacion
+Flujo: Capa 1 → Capa 2 → Capa 3.
+El orquestador encadena las capas pero NUNCA hace el trabajo de una capa.
 
-El objetivo de esta fase es identificar TODOS los clusters de memorias
-del proyecto — NO solo las stale. Las memorias stale (needs_review con
-review_after vencido) son un SUBCONJUNTO del trabajo. El trabajo real
-(superseded, duplicados, conflictos) opera sobre todas las memories
-del cluster via mem_search, no solo sobre stale.
+### Regla anti-hallucination (OBLIGATORIA — pasar a cada Memory Reviewer)
 
-Pasos:
+Toda relacion establecida via mem_compare DEBE tener evidencia:
+- mem_get_observation fue llamado para AMBAS memorias antes de comparar
+- El campo reasoning en mem_compare cita contenido especifico de ambas
+  memorias (no solo los titles)
+- Si la evidencia es insuficiente, marca como "needs human review" en
+  vez de auto-relacionar
 
-1. Llama mem_context para obtener actividad reciente de sesiones y
-   extraer topic_keys de las ultimas observaciones.
-2. Para cada prefix comun (architecture, bugfix, automation, sdd, config,
-   pattern, discovery, deploy, preference, learning), busca memories:
-   mem_search(query: "<prefix>", project: "cryptoduels", limit: 20)
-   Acumula los topic_keys encontrados.
-3. Llama mem_review(action: "list", limit: 20) para obtener memories
-   stale. Agrega sus topic_keys a los clusters existentes (o crea
-   clusters nuevos si el prefix no fue cubierto en paso 2).
-4. Agrupa todos los topic_keys por prefix. Los clusters habituales:
-   - architecture/* -> cluster "architecture"
-   - bugfix/* -> cluster "bugfix"
-   - automation/* -> cluster "automation"
-   - sdd/* -> cluster "sdd"
-   - config/* -> cluster "config"
-   - pattern/* -> cluster "pattern"
-   - discovery/* -> cluster "discovery"
-   - deploy/* -> cluster "deploy"
-   - preference/* -> cluster "preference"
-   - Cualquier otro prefix -> cluster con su nombre
-5. GATE REAL: Si NO se encontro NINGUNA memory en todo el proyecto
-   (mem_context vacio + todas las busquedas devolvieron 0), reporta
-   "Memoria al dia — 0 memorias en el proyecto" y termina sin crear
-   issue. Este gate solo aplica cuando el proyecto literalmente no
-   tiene memorias, no cuando no hay stale.
-6. Si hay clusters con memorias, continua a Fase 1 (incluso si 0 son
-   stale — el trabajo de superseded/duplicate/conflict no requiere
-   stale memories).
-7. NO crees rama - esta automatizacion no toca codigo. No hay PR.
+NUNCA establezcas una relacion basandote solo en el title de la memoria.
+El title es una pista, no evidencia. El contenido completo es evidencia.
 
-### Fase 1: Dispatch de Memory Reviewers (sub-agentes)
+### Regla de idempotencia al despachar (antes de dispatchar cada cluster)
+
+Antes de lanzar sub-agentes, verifica si ya se ejecuto un review esta semana:
+`mem_search(query: "memory review", project: "cryptoduels", limit: 5)`.
+Si existe una memory con topic_key `automation/memory-review/` + semana ISO
+actual (YYYY-Www) y tiene menos de 7 dias: SKIP. Reporta
+"Review ya ejecutada esta semana" y termina.
+
+### Fase 0: Setup y Context Reader
+
+1. Ejecuta mem_context para obtener actividad reciente de sesiones.
+2. Ejecuta mem_review(action: "list", limit: 20) para memorias stale.
+   (Nota: mem_review requiere action y limit. observation_id es opcional
+   solo para action: "mark_reviewed".)
+3. Despacha 1 sub-agente "Context Reader" con este prompt:
+
+   "Lee el contexto de Engram del proyecto CryptoDuels y devuelve SOLO un
+   resumen estructurado de maximo 500 palabras:
+   - Memorias stale: lista de IDs, titles, topic_keys con review_after
+     vencido
+   - Clusters activos: topic_keys agrupados por prefix (architecture/*,
+     bugfix/*, etc.)
+   - Actividad reciente: ultimas sesiones y topics tocados
+   - Total estimado de memorias por cluster
+   Formato del resumen:
+   - Stale memories: <lista>
+   - Active clusters: <lista con conteos>
+   - Recent activity: <resumen de ultimos 7 dias>
+   NO incluyas contenido completo de las memorias. SOLO el resumen."
+
+4. Guarda el resumen del Context Reader — lo pasaras a los Memory
+   Reviewers en Fase 2. NO lo vuelvas a leer ni expandir.
+5. NO crees rama — Orca ya te pone en un worktree con su propia rama.
+   Trabaja directamente en la rama del worktree.
+
+### Fase 1: Identificar clusters
+
+Agrupa las memorias por topic_key prefix. Los clusters habituales:
+- architecture/* → cluster "architecture"
+- bugfix/* → cluster "bugfix"
+- automation/* → cluster "automation"
+- sdd/* → cluster "sdd"
+- config/* → cluster "config"
+- pattern/* → cluster "pattern"
+- discovery/* → cluster "discovery"
+- deploy/* → cluster "deploy"
+- preference/* → cluster "preference"
+- Cualquier otro prefix → cluster con su nombre
+
+GATE REAL: Si NO se encontro NINGUNA memory en todo el proyecto
+(mem_context vacio + todas las busquedas devolvieron 0), reporta
+"Memoria al dia — 0 memorias en el proyecto" y termina sin crear issue.
+Este gate solo aplica cuando el proyecto literalmente no tiene memorias,
+no cuando no hay stale.
+
+Si hay clusters con memorias, continua a Fase 2 (incluso si 0 son stale —
+el trabajo de superseded/duplicate/conflict no requiere stale memories).
+
+### Fase 2: Dispatch de Memory Reviewers (sub-agentes)
 
 Por cada cluster identificado, lanza un sub-agente "Memory Reviewer".
 Maximo 4 concurrentes (limite de suscripcion: 5 total = orquestador + 4).
@@ -125,12 +175,32 @@ Maximo 4 concurrentes (limite de suscripcion: 5 total = orquestador + 4).
 Lanza los sub-agentes en LOTES de 4. El patron es:
 
 1. Lanza 4 sub-agentes (clusters 1-4)
-2. ESPERA a que los 4 terminen - no lances mas hasta que todos terminen
+2. ESPERA a que los 4 terminen — no lances mas hasta que todos terminen
 3. Recoge los 4 resultados y registralos en la tabla consolidada
 4. Lanza los siguientes 4 (clusters 5-8)
 5. Repite hasta completar todos los clusters
 
 Si hay menos de 4 clusters, lanza todos de una vez.
+
+#### Rubrica determinista para comparacion de memorias (reemplaza analisis subjetivo)
+
+Cada comparacion de par de memorias DEBE usar esta rubrica OBJETIVA.
+Cada criterio vale 25 puntos. El score es la suma. No hay interpretacion:
+
+| Criterio | Puntos | Como verificar |
+|----------|--------|----------------|
+| Mismo topic_key exacto | 25 | topic_key_a == topic_key_b |
+| Title indica reemplazo ("Switched from X to Y") | 25 | Title contiene lenguaje de reemplazo (whitelist: "switched from", "replaced", "migrated to", "updated to", "now using", "cambiamos de", "reemplazamos", "actualizamos a") |
+| Contenido >80% similar (deteccion de duplicados) | 25 | Comparar strings de contenido |
+| Orden temporal claro (nuevo supersede viejo) | 25 | created_at_a < created_at_b |
+
+Score 100 → definitivamente superseded (auto-relacionar, confidence 0.95)
+Score 75 → probablemente superseded (relacionar, confidence 0.8)
+Score 50 → posible relacion (flag para revision humana)
+Score <50 → sin relacion (skip)
+
+El sub-agente DEBE reportar el score calculado y los puntos de cada
+criterio para cada par comparado. Esto hace el analisis reproducible.
 
 #### Plantilla de prompt para cada sub-agente
 
@@ -141,10 +211,14 @@ entre <corchetes>:
 
 Eres un Memory Reviewer para el proyecto CryptoDuels en Engram.
 
+## Contexto del proyecto (resumen del Context Reader)
+<pegar aqui el resumen del Context Reader — maximo 500 palabras>
+
 ## Tu cluster
 Topico prefix: <prefix> (ej: "architecture", "bugfix", "sdd")
 Memories stale conocidas en este cluster: <lista de IDs y titles de
 mem_review list que coinciden con este prefix>
+Total estimado de memorias en este cluster: <N>
 
 ## Tu tarea
 
@@ -155,15 +229,16 @@ mem_review list que coinciden con este prefix>
    busca tambien por el cambio especifico para encontrar todas las
    memories relacionadas del mismo cambio SDD.
 
-2. Para cada memory encontrada, obten el contenido completo:
+2. Para cada memory encontrada, OBTEN EL CONTENIDO COMPLETO:
    mem_get_observation(id: <id>)
 
-   Esto es OBLIGATORIO - no puedes analizar una memory solo por su title.
+   Esto es OBLIGATORIO — no puedes analizar una memory solo por su title.
    Necesitas el contenido completo para determinar si esta superseded,
-   duplicada, o en conflicto.
+   duplicada, o en conflicto. Si NO llamas mem_get_observation, no puedes
+   establecer ninguna relacion.
 
 3. ANTES de comparar un par, verifica si ya existe una relacion en los
-   resultados de mem_search. Busca anotaciones como "supersedes:", 
+   resultados de mem_search. Busca anotaciones como "supersedes:",
    "superseded_by:", o "conflicts:" en las lineas de resultado.
    Si una relacion ya existe para ese par, SKIP — no vuelvas a comparar.
 
@@ -180,32 +255,32 @@ mem_review list que coinciden con este prefix>
    b) Pares con overlap de palabras en el title (prioridad media)
    c) Pares con similitud de contenido (prioridad baja)
 
-   Para cada par priorizado, evalua:
+   Para cada par priorizado, aplica la rubrica determinista:
+   - Mismo topic_key exacto? (+25)
+   - Title indica reemplazo? (+25)
+   - Contenido >80% similar? (+25)
+   - Orden temporal claro? (+25)
+   Score = suma. Reporta cada criterio.
 
-   a) SUPERSEDED: Hay una memory mas reciente que reemplaza una antigua
-      sobre el mismo topico? (ej: "Chose Zustand" superseded by
-      "Switched to Jotai"). Senales de supersede:
-      - Misma topic_key (upsert) con contenido actualizado
-      - Title indica reemplazo ("Switched from X to Y")
-      - La memory antigua describe un estado que ya no existe
+   Segun el score:
 
-      Si estableces la relacion:
+   a) SUPERSEDED (score >= 75): Hay una memory mas reciente que
+      reemplaza una antigua sobre el mismo topico?
       mem_compare(
         memory_id_a: <old_id>,
         memory_id_b: <new_id>,
         relation: "supersedes",
-        confidence: 0.9,
-        reasoning: "<por que la nueva supersede a la antigua>"
+        confidence: <segun score: 0.95 si 100, 0.8 si 75>,
+        reasoning: "<cita contenido especifico de AMBAS memorias>"
       )
 
-   b) DUPLICATES: Hay dos memories con el mismo contenido pero distinto
-      topic_key? Marca la relacion:
+   b) DUPLICATES (score >= 50 en contenido, mismo topic_key distinto):
       mem_compare(
         memory_id_a: <id1>,
         memory_id_b: <id2>,
         relation: "related",
         confidence: 0.95,
-        reasoning: "duplicate content, different topic_key"
+        reasoning: "<cita contenido duplicado de ambas>"
       )
 
    c) CONFLICTS: Hay memories con contenido contradictorio que no son
@@ -216,7 +291,7 @@ mem_review list que coinciden con este prefix>
         memory_id_b: <id2>,
         relation: "conflicts_with",
         confidence: 0.8,
-        reasoning: "<que conflita>"
+        reasoning: "<cita contenido contradictorio de ambas>"
       )
 
    d) STALE: Hay memories en estado needs_review que siguen siendo
@@ -240,51 +315,73 @@ mem_review list que coinciden con este prefix>
         reasoning: "<como se complementan de forma concreta>"
       )
 
-5. REGLA CRITICA - SOLO marca supersedes si la memory nueva es
+5. REGLA CRITICA — SOLO marca supersedes si la memory nueva es
    CLARAMENTE un reemplazo de la antigua.
    Si NO estas seguro (confidence < 0.7), NO establezcas la relacion.
    Reportala como "needs human review" con los IDs y el motivo.
 
-6. REGLA CRITICA - SOLO marca conflicts_with si el contenido es
+6. REGLA CRITICA — SOLO marca conflicts_with si el contenido es
    genuinamente contradictorio. Dos memories sobre el mismo topico pero
-   desde angulos distintos no son conflicto - son "related".
+   desde angulos distintos no son conflicto — son "related".
 
-7. REGLA CRITICA - NO marques mem_review mark_reviewed para memories
+7. REGLA CRITICA — NO marques mem_review mark_reviewed para memories
    cuyo contenido ya no refleja la realidad del codigo. Si una memory
    dice "Usamos libreria X" pero el codigo ahora usa libreria Y, NO la
-   marques como reviewed - reportala como "superseded candidate".
+   marques como reviewed — reportala como "superseded candidate".
 
-   8. MANEJO DE ERRORES: Si mem_compare devuelve error (observation not
-      found, cross-project), logea y continua. NO abortes el cluster por
-      un error individual.
+8. REGLA CRITICA — NUNCA establezcas una relacion basandote solo en el
+   title. El title es una pista, no evidencia. Siempre compara el
+   contenido completo de AMBAS memorias via mem_get_observation.
 
-9. Devuelve un reporte en este formato:
+9. MANEJO DE ERRORES: Si mem_compare devuelve error (observation not
+   found, cross-project), logea y continua. NO abortes el cluster por
+   un error individual.
 
-   | Memory ID | Title | Topic Key | Estado | Accion tomada |
-   |-----------|-------|-----------|--------|---------------|
-   | ... | ... | ... | reviewed/superseded/conflict/none | ... |
+10. Devuelve un reporte en este formato:
 
-   Resumen: N reviewed, N superseded, N conflicts, N duplicates, N skipped
-   Comparaciones ejecutadas: N de M posibles
-   Flagged for human: N (con IDs y motivo)
+    | Memory ID | Title | Topic Key | Estado | Score | Accion tomada |
+    |-----------|-------|-----------|--------|-------|---------------|
+    | ... | ... | ... | reviewed/superseded/conflict/none | XX/100 | ... |
+
+    Resumen: N reviewed, N superseded, N conflicts, N duplicates, N skipped
+    Comparaciones ejecutadas: N de M posibles
+    Flagged for human: N (con IDs y motivo)
+    Scores: <lista de pares comparados con desglose de criterios>
 
 ---
 
-### Fase 2: Recoleccion y consolidacion
+### Fase 3: Recoleccion, consolidacion y calidad
 
 Conforme cada sub-agente termina, registra sus resultados en una tabla
 consolidada:
 
+#### Quality gates (obligatorios)
+
+1. Cada cluster DEBE devolver un reporte estructurado con el formato
+   indicado. Si un sub-agente no devuelve reporte estructurado: REINTENTA
+   una vez con el mismo prompt.
+
+2. Si mas del 50% de los clusters fallan despues del reintento: ABORTA.
+   No continues con la consolidacion — los datos son poco confiables.
+   Ver "Umbral de abort" mas abajo para estado terminal.
+
+3. El reporte consolidado DEBE incluir: Memory ID, Title, Topic Key,
+   Estado, Score, Accion tomada. Si falta alguna columna, ABORTA.
+
+4. El issue final DEBE incluir: tabla consolidada, relaciones
+   superseded establecidas, conflictos flagged, recomendaciones.
+
+#### Tabla consolidada
+
 | Cluster | Total memories | Reviewed | Superseded | Conflicts | Duplicates | Human review |
 |---------|---------------|----------|------------|-----------|------------|--------------|
-| ... | ... | ... | ... | ... | ... | ... |
 
 Totales: N reviewed, N superseded, N conflicts, N duplicates
 
 #### Umbral de abort
 
-Si mas del 50% de los clusters fallan (sub-agente reporta error o no
-devuelve reporte estructurado): ABORTA.
+Si mas del 50% de los clusters fallan (sub-agente reporta error, no
+devuelve reporte estructurado, o reintento falla): ABORTA.
 
 Estado terminal en abort:
 1. NO crees issue. NO ejecutes mas mem_compare ni mem_review.
@@ -293,7 +390,17 @@ Estado terminal en abort:
    - Titulo: "memory-review: batch failure (<fecha>)"
    - Body: lista de clusters fallidos con motivo
 
-### Fase 3: GitHub issue
+#### Manejo de errores de sub-agentes
+
+Si un sub-agente falla por timeout o error de red:
+1. Reintenta UNA VEZ con el mismo prompt
+2. Si falla de nuevo, marca el cluster como "error" en la tabla
+3. Si >50% de los clusters estan en estado error → ABORTA
+
+**Timeout**: si un sub-agente no resuelve en 5 minutos, marca como timeout
+y aplica la logica de reintento. No esperes indefinidamente.
+
+### Fase 4: GitHub issue
 
 Crea un GitHub issue con el reporte consolidado. Primero escribe el body
 a un archivo temporal, luego crea el issue:
@@ -305,9 +412,10 @@ gh issue create --title "memory-review: weekly hygiene report (<fecha>)" --body-
 
 El body del issue debe contener:
 
-1. Tabla consolidada por cluster (de Fase 2)
+1. Tabla consolidada por cluster (de Fase 3)
 2. Seccion "Superseded relationships established":
-   - Lista de pares (old_id -> new_id) con topic_key y razon
+   - Lista de pares (old_id -> new_id) con topic_key, score, y razon
+   - Cada razon DEBE citar contenido de ambas memorias (evidencia)
 3. Seccion "Conflicts flagged for human review":
    - Lista de conflictos con IDs, titles, y motivo del conflicto
    - Estos requieren decision humana sobre cual memoria es correcta
@@ -321,15 +429,15 @@ El body del issue debe contener:
 
 NO crees PR. NO toques codigo. Solo crea el issue.
 
-### Fase 4: Guarda en engram
+### Fase 5: Guarda en engram
 
-Guarda un resumen de la revision en engram. Usa topic_key con fecha
-para preservar historial (nunca sobreescribas la entrada anterior):
+Guarda un resumen de la revision en engram. Usa topic_key con fecha ISO
+week para preservar historial (nunca sobreescribas la entrada anterior):
 
 ```python
 mem_save(
   title: "Weekly memory review <YYYY-MM-DD>",
-  type: "config",
+  type: "pattern",
   topic_key: "automation/memory-review/YYYY-Www",
   content: "**What**: Weekly memory hygiene review executed\n**Why**: Prevent stale/superseded memories from polluting search results\n**Where**: Engram persistent memory\n**Learned**: <hallazgos clave del review - cuantos stale, cuantos superseded, conflictos detectados>"
 )
@@ -341,13 +449,15 @@ Esto preserva el historial de cada ejecucion sin sobreescribir.
 ### Ejecucion automatizada - sin entrevista interactiva
 
 Pre-responde: higiene semanal de memoria, todos los clusters stale.
+Si la pre-condition aborta (sin actividad reciente), reportar "revision
+saltada" y terminar.
 
 ## Reporte final
 
-| Cluster | Memories | Reviewed | Superseded | Conflicts | Duplicates |
-|---------|----------|----------|------------|-----------|------------|
-| ... | ... | ... | ... | ... | ... |
+| Cluster | Memories | Reviewed | Superseded | Conflicts | Duplicates | Human review |
+|---------|----------|----------|------------|-----------|------------|--------------|
+| ... | ... | ... | ... | ... | ... | ... |
 
 Totales: N clusters, N memories, N reviewed, N superseded, N conflicts,
-N duplicates
+N duplicates, N human review
 Estado terminal: Issue #N creado | Sin cambios (memoria al dia) | ABORTED.

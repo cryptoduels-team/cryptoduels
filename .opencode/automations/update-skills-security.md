@@ -1,4 +1,4 @@
-﻿# Automation: update-skills --deep --group security
+﻿# [A] Skills — security
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group security y entregar un PR con los cambios.
