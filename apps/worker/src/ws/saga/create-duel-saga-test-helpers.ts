@@ -24,11 +24,42 @@ export function makeMatch(
   return { player1: p1, player2: p2, tierId, gameType };
 }
 
+/**
+ * Create a mock Redis that tracks Sets in-memory.
+ * Required because saga idempotency uses SISMEMBER/SADD/SREM/pipeline.
+ */
+function createMockRedis() {
+  const sets = new Map<string, Set<string>>();
+  const getSet = (key: string) => {
+    if (!sets.has(key)) sets.set(key, new Set());
+    return sets.get(key)!;
+  };
+
+  return {
+    sismember: vi.fn().mockImplementation(async (key: string, member: string) =>
+      getSet(key).has(member) ? 1 : 0,
+    ),
+    pipeline: vi.fn().mockReturnValue({
+      sadd: vi.fn().mockImplementation((key: string, member: string) => {
+        getSet(key).add(member);
+        return { expire: vi.fn().mockReturnThis(), exec: vi.fn().mockResolvedValue([]) };
+      }),
+      expire: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue([]),
+    }),
+    srem: vi.fn().mockImplementation(async (key: string, member: string) => {
+      const s = getSet(key);
+      const had = s.delete(member);
+      return had ? 1 : 0;
+    }),
+  };
+}
+
 /** Saga tests use a simpler deps with empty config/publicClient/duelState. */
 export function makeDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
   const queue = new MatchmakingQueue();
   return {
-    redis: {} as unknown as Redis,
+    redis: createMockRedis() as unknown as Redis,
     matchmaking: overrides?.matchmaking ?? queue,
     duelCreator: {
       createDuel: vi.fn().mockResolvedValue(undefined),
