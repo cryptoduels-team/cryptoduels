@@ -64,13 +64,12 @@ export function endGame(
   onGameEnd: (result: ChessGameResult) => Promise<void>,
   removeGame: (duelId: bigint) => void,
 ): void {
-  if (!state) return; // Already ended (guard against double-fire)
   if (state.status === 'resolving' || state.status === 'resolved') return; // Already resolving
 
-  const result: ChessGameResult = {
+  const result = {
     ...partialResult,
     replayLog: [...state.replayLog],
-  } as ChessGameResult;
+  } satisfies ChessGameResult;
 
   logger.info('chess:game_ended', {
     action: 'chess_game_ended',
