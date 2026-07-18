@@ -247,6 +247,7 @@ export async function executeBotMatch(
         botAddress,
         tierId,
         gameType,
+        depth,
         deps.matchmaking,
         cancelQueueTimeout,
         retryCounters,

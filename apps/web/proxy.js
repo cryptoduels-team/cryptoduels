@@ -63,7 +63,6 @@ export default function proxy(request) {
     requestHeaders.set('Content-Security-Policy', cspHeader);
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     // HDR-1: Enforce CSP on the response (browser only reads response headers).
-    response.headers.set('Content-Security-Policy', cspHeader);
     // HDR-1a: Trusted Types — enforce mode (was report-only, switched after clean rollout).
     // Blocks DOM-API-driven XSS (innerHTML, script.src, etc.) that bypasses nonce CSP.
     response.headers.set('Content-Security-Policy', cspHeader + '; ' + trustedTypesReportOnly);
