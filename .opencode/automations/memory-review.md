@@ -1,4 +1,4 @@
-﻿# Automation: memory-review
+﻿# [M] Memory — weekly review
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 una revision de higiene de memoria Engram y entregar un GitHub issue con

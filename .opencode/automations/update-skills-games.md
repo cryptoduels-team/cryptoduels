@@ -1,4 +1,4 @@
-﻿# Automation: update-skills --deep --group games
+﻿# [A] Skills — games
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group games y entregar un PR con los cambios.
