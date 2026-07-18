@@ -145,8 +145,6 @@ export async function handleBotAlreadyInQueue(
 export function handleBotInDuelRetry(
   tierId: number,
   gameType: GameType | undefined,
-  botAddress: `0x${string}`,
-  matchmaking: IMatchmakingQueue,
   retryCounters: Map<string, number>,
   pendingTimers: Map<string, ReturnType<typeof setTimeout>>,
   executeBotMatch: (tierId: number, gameType: GameType | undefined, deps: Readonly<{

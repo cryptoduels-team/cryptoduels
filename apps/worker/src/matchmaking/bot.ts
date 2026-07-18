@@ -267,7 +267,7 @@ export async function executeBotMatch(
   if (await deps.matchmaking.isInDuel(botAddress)) {
     // In-memory inDuel may be stale (DuelResolved event not yet processed).
     // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
-    if (handleBotInDuelRetry(tierId, gameType, botAddress, deps.matchmaking, retryCounters, pendingTimers, executeBotMatch, deps, BOT_RETRY_DELAY_MS, queueKey, isRetryExhausted)) return;
+    if (handleBotInDuelRetry(tierId, gameType, retryCounters, pendingTimers, executeBotMatch, deps, BOT_RETRY_DELAY_MS, queueKey, isRetryExhausted)) return;
     return;
   }
 

@@ -189,7 +189,7 @@ export class ChessGameManager {
 
     // If the OTHER player already offered → auto-accept
     if (state.drawOfferedBy && state.drawOfferedBy !== playerAddress) {
-endGameDraw(duelId, 'draw_agreement', state, this.onGameEnd, this.removeGame.bind(this));
+      endGameDraw(duelId, 'draw_agreement', state, this.onGameEnd, this.removeGame.bind(this));
       return;
     }
 

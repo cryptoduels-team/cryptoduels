@@ -180,7 +180,7 @@ export function useWebSocket({
         circuitRef.current = 'closed';
         setState('connected');
         flushQueue(ws);
-        // eslint-disable-next-line react-hooks/rules-of-hooks
+        // useEffectEvent — stable across renders, not a hook
         onMessageEvent(serverMsg);
         return;
       }
@@ -192,7 +192,7 @@ export function useWebSocket({
         return;
       }
 
-      // eslint-disable-next-line react-hooks/rules-of-hooks
+      // useEffectEvent — stable across renders, not a hook
       onMessageEvent(serverMsg);
     };
 
