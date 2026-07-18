@@ -7,9 +7,11 @@ export function CookieConsent() {
 
   useEffect(() => {
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setShow(localStorage.getItem('cookie-consent') !== 'accepted');
     } catch (error) {
       console.error(JSON.stringify({ event: 'cookie-consent-read-error', error: String(error) }));
+       
       setShow(true);
     }
   }, []);

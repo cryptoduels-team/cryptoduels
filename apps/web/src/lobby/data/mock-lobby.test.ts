@@ -13,7 +13,7 @@ vi.mock('@/shared/lib/env', () => ({
   IS_MOCK_MODE: true,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { MOCK_STATS } from '@/lobby/data/mock-lobby';
 
 describe('mock-lobby — production-leak guard regression', () => {

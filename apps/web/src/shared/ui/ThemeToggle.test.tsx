@@ -45,7 +45,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// eslint-disable-next-line import/order
+ 
 import { ThemeToggle } from '@/shared/ui/ThemeToggle';
 
 describe('ThemeToggle — initial theme from localStorage', () => {

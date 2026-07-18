@@ -54,7 +54,7 @@ vi.mock('@/ws/WebSocketProvider', () => ({
 }));
 
 // === SUT (imported AFTER mocks) ===
-// eslint-disable-next-line import/order
+ 
 import { WsShell } from '@/ws/WsShell';
 
 const ORIGINAL_WS_URL = process.env.NEXT_PUBLIC_WS_URL;

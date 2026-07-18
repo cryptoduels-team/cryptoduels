@@ -87,6 +87,6 @@ export function usePracticeMachine(): PracticeMachine {
     };
   }
 
-  // react-doctor-disable-next-line react-hooks-js/refs -- lazy-init return: actionsRef null-guarded and initialized once above; returns the now-stable value
+  // eslint-disable-next-line react-hooks/refs -- lazy-init return: actionsRef null-guarded and initialized once above; returns the now-stable value
   return { state, actions: actionsRef.current };
 }

@@ -56,7 +56,7 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
-// eslint-disable-next-line import/order
+ 
 import { ScrollReveal } from '@/landing/ScrollReveal';
 
 describe('ScrollReveal — render contract', () => {

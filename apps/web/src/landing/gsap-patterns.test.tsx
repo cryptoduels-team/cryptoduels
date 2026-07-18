@@ -24,7 +24,7 @@ const { fromToInner, timelineSpy, toArraySpy } = vi.hoisted(() => {
 
 vi.mock('@gsap/react', () => ({
   useGSAP: (fn: () => void) => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     const React = require('react');
     React.useEffect(() => {
       fn();
@@ -58,9 +58,9 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
-// eslint-disable-next-line import/order
+ 
 import { HeroReveal } from '@/landing/HeroReveal';
-// eslint-disable-next-line import/order
+ 
 import { ScrollReveal } from '@/landing/ScrollReveal';
 
 // ─── Test 1: autoAlpha in HeroReveal ──────────────────────────

@@ -44,7 +44,7 @@ vi.mock('@/games/pong/usePongInput', () => ({
   usePongInput: vi.fn(),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { PracticePongGame } from '@/practice/ui/PracticePongGame';
 
 // ── Tests ──────────────────────────────────────────────────────────────────────

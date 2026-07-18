@@ -64,7 +64,7 @@ export function useDicePhaseSequence({
   // callback reference (the host’s `handleAnimationComplete` recreated each
   // render under React Compiler) doesn't fire a stale closure.
   const onCompleteRef = useRef(onComplete);
-  // react-doctor-disable-next-line react-hooks-js/refs -- latest-prop ref mirror; read only in the post-commit completion closure, not render
+  // eslint-disable-next-line react-hooks/refs -- latest-prop ref mirror; read only in the post-commit completion closure, not render
   onCompleteRef.current = onComplete;
 
   useMountEffect(() => {

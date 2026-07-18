@@ -37,7 +37,7 @@ vi.mock('@/duels/ui/DuelPlayerCard', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 
 describe('ResolvingState', () => {

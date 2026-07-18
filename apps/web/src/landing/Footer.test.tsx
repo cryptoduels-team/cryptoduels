@@ -16,7 +16,7 @@ vi.mock('@/shared/ui/LanguageSwitcher', () => ({
   LanguageSwitcher: () => <div role="radiogroup" data-testid="language-switcher-stub" />,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { Footer } from '@/landing/Footer';
 
 describe('Footer — brand block', () => {

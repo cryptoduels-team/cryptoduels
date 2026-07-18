@@ -18,7 +18,7 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: mockAssertMockMode,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 
 beforeEach(() => {

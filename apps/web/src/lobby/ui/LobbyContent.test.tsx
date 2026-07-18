@@ -59,7 +59,7 @@ vi.mock('@/lobby/hooks/useActiveTiers', () => ({
   useActiveTiers: (...args: unknown[]) => mockUseActiveTiers(...args),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { LobbyContent } from '@/lobby/ui/LobbyContent';
 
 beforeEach(() => {

@@ -85,11 +85,11 @@ class MockWebSocket {
   }
 }
 
-// eslint-disable-next-line import/order
+ 
 import { useAccount, useConnectorClient } from 'wagmi';
-// eslint-disable-next-line import/order
+ 
 import { useWebSocket } from './useWebSocket';
-// eslint-disable-next-line import/order
+ 
 import { wsLog } from '@/ws/lib/ws-log';
 
 const WS_URL = 'wss://test.cryptoduels.com/ws';

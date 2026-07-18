@@ -47,7 +47,7 @@ export function useChessWebSocket({
   // Call hooks unconditionally at the top level (Rules of React)
   const { send, subscribe, state } = useWsContext();
   const gameOverRef = useRef(gameOver);
-  // react-doctor-disable-next-line react-hooks-js/refs -- latest-prop ref mirror; read only in the post-commit WS subscribe callback, not render
+  // eslint-disable-next-line react-hooks/refs -- latest-prop ref mirror; read only in the post-commit WS subscribe callback, not render
   gameOverRef.current = gameOver;
 
   // Subscribe to incoming chess messages (no-op in mock mode)

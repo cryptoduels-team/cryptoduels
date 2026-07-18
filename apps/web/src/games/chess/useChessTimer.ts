@@ -25,7 +25,7 @@ export function useChessTimer({
   onTimeout,
 }: UseChessTimerOptions): UseChessTimerResult {
   const [state, dispatch] = useReducer(timerReducer, INITIAL_TIMER_STATE);
-  // react-doctor-disable-next-line react-hooks-js/purity -- Date.now() initialises a useRef tick-anchor once on mount (no re-render); consumed in the interval effect
+  // eslint-disable-next-line react-hooks/purity -- Date.now() initialises a useRef tick-anchor once on mount (no re-render); consumed in the interval effect
   const lastTickRef = useRef<number>(Date.now());
   const onTimeoutRef = useRef(onTimeout);
 

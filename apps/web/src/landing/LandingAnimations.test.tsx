@@ -18,13 +18,13 @@ vi.mock('gsap', () => ({
 }));
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
 
-// eslint-disable-next-line import/order
+ 
 import * as Animations from '@/landing/LandingAnimations';
-// eslint-disable-next-line import/order
+ 
 import { HeroReveal } from '@/landing/HeroReveal';
-// eslint-disable-next-line import/order
+ 
 import { ScrollReveal } from '@/landing/ScrollReveal';
-// eslint-disable-next-line import/order
+ 
 import { StatsCounter } from '@/landing/StatsCounter';
 
 describe('LandingAnimations — re-exports', () => {

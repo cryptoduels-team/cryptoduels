@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { CommandPalette } from '@/shared/ui/CommandPalette';
 
 beforeEach(() => {

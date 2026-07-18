@@ -101,7 +101,7 @@ function LiveMatchmakingInner() {
   // react-doctor-disable-next-line react-doctor/no-cascading-set-state -- single boolean state (pendingTimedOut); the setter runs in mutually-exclusive branches (reset on phase change vs. one-shot timeout), never a cascade. useReducer for one boolean would be over-engineering.
   useEffect(() => {
     if (ws.matchPhase !== 'pending') {
-      // react-doctor-disable-next-line react-hooks-js/set-state-in-effect -- single boolean reset on phase exit; mutually-exclusive branches, non-looping; canonical effect-sync pattern
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- single boolean reset on phase exit; mutually-exclusive branches, non-looping; canonical effect-sync pattern
       setPendingTimedOut(false);
       return;
     }

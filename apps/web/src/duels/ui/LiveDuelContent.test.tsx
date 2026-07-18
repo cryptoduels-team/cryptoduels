@@ -180,7 +180,7 @@ vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: () => wsContextRef.current,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { LiveDuelContent } from '@/duels/ui/LiveDuelContent';
 
 function buildVrfPlugin() {

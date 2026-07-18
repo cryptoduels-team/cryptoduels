@@ -187,7 +187,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
         gameIdInPlaying === 'dice' ||
         gameIdInPlaying === 'higher-lower')
     ) {
-      // react-doctor-disable-next-line react-hooks-js/set-state-in-effect -- phase-transition reset (animationDone); side-effect that cannot run at render time; non-looping
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- phase-transition reset (animationDone); side-effect that cannot run at render time; non-looping
       setAnimationDone(false);
       actions.resolveInstantGame();
     }
@@ -199,7 +199,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   // playing, so phase change is sufficient.)
   useEffect(() => {
     if (state.phase === 'playing') {
-      // react-doctor-disable-next-line react-hooks-js/set-state-in-effect -- phase-transition reset on phase==='playing'; intentional, non-looping
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- phase-transition reset on phase==='playing'; intentional, non-looping
       setAnimationDone(false);
     }
   }, [state.phase]);

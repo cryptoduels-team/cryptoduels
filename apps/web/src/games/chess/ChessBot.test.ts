@@ -18,7 +18,7 @@ vi.mock('@/shared/lib/random', () => ({
   cryptoRandomByte: cryptoRandomByteSpy,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { getBotDelay, getRandomMove } from '@/games/chess/ChessBot';
 
 afterEach(() => {

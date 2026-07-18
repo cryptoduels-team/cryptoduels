@@ -31,7 +31,7 @@ vi.mock('@/games/coin-flip/CoinVisual', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
 
 const result = (winnerDisplay: 'CARA' | 'CRUZ') => ({

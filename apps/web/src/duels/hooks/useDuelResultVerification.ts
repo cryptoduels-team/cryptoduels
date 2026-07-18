@@ -71,7 +71,7 @@ export function useDuelResultVerification(
   // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
   useEffect(() => {
     terminalRef.current = false;
-    // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change, react-hooks-js/set-state-in-effect -- this effect also resets an imperative ref (terminalRef), which cannot run during render (Rules of React); not convertible to render-time state adjustment. Critical R3-01 reset.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(PENDING);
   }, [duelId]);
 
@@ -121,6 +121,7 @@ export function useDuelResultVerification(
   useEffect(() => {
     if (state.kind !== 'verified' || !safeBlock) return;
     if (state.blockNumber > 0n && state.blockNumber <= safeBlock) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setState({ kind: 'finalized', verifiedResult: state.verifiedResult });
       // Cleanup sessionStorage on finalized
       if (duelId) sessionStorage.removeItem(storageKey(duelId));
@@ -166,6 +167,7 @@ export function useDuelResultVerification(
       }
       // If saved state was optimistic, mark it — the hook will re-verify from chain
       if (parsed.state === 'optimistic') {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setState(OPTIMISTIC);
       }
     } catch {

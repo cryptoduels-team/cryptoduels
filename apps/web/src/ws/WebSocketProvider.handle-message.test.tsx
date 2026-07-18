@@ -51,13 +51,13 @@ vi.mock('@/ws/lib/ws-log', () => {
   return { wsLog: callable };
 });
 
-// eslint-disable-next-line import/order
+ 
 import { WebSocketProvider, useWsContext } from './WebSocketProvider';
-// eslint-disable-next-line import/order
+ 
 import { ERROR_DESCRIPTIONS } from './state/game-state';
-// eslint-disable-next-line import/order
+ 
 import { toast } from '@/shared/lib/toast';
-// eslint-disable-next-line import/order
+ 
 import { wsLog } from '@/ws/lib/ws-log';
 
 // ── Helpers ─────────────────────────────────────────────────────────────
@@ -150,7 +150,7 @@ describe('WebSocketProvider — handleMessage flow', () => {
   it('WP.9b — subscriber throws non-Error (string) → log uses String(err) fallback', () => {
     const { result } = renderHook(() => useWsContext(), { wrapper: makeWrapper() });
     const badListener = vi.fn(() => {
-      // eslint-disable-next-line @typescript-eslint/no-throw-literal
+       
       throw 'plain-string-error';
     });
     act(() => result.current.subscribe(badListener));

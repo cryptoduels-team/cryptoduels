@@ -31,7 +31,7 @@ vi.mock('react-chessboard', () => ({
   },
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { ChessBoard } from '@/games/chess/ChessBoard';
 
 const baseProps = {

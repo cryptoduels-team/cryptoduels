@@ -119,7 +119,7 @@ vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: () => wsContextRef.current,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
 
 const ChessGameStub = ({
@@ -139,7 +139,7 @@ const ChessGameStub = ({
     isTie: boolean;
   }) => void;
 }) => {
-  // react-doctor-disable-next-line react-hooks-js/immutability -- test stub ref assignment; not production
+  // eslint-disable-next-line react-hooks/immutability -- test stub ref assignment; not production
   gameOverHandlerRef.current = onGameOver;
   return (
     <div

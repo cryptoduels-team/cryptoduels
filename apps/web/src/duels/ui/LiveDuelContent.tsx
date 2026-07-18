@@ -174,7 +174,7 @@ function LiveDuelContentInner() {
         payload: {
           duelId,
           choice,
-          // react-doctor-disable-next-line react-hooks-js/purity -- Date.now() read inside the event handler at dispatch time, not render output; idempotent per call
+          // eslint-disable-next-line react-hooks/purity -- Date.now() read inside the event handler at dispatch time, not render output; idempotent per call
           timestamp: Date.now(),
         },
       });

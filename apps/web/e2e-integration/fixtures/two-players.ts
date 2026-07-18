@@ -39,6 +39,7 @@ const BRIDGE_PORT_B = 8902;
 
 export const test = base.extend<Fixtures>({
   playerA: async ({ browser }, use) => {
+     
     const context = await browser.newContext();
     // Reset bridge approval BEFORE any page navigation. The wallet-bridge
     // sidecar runs once per session, so its `hasUserApproved` state persists
@@ -49,15 +50,18 @@ export const test = base.extend<Fixtures>({
     await interceptWebSocket(context);
     await injectWallet(context, PLAYER_A, BRIDGE_PORT_A);
     const page = await context.newPage();
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     await use({ context, page, player: PLAYER_A });
     await context.close();
   },
   playerB: async ({ browser }, use) => {
+     
     const context = await browser.newContext();
     await resetBridgeApproval(BRIDGE_PORT_B);
     await interceptWebSocket(context);
     await injectWallet(context, PLAYER_B, BRIDGE_PORT_B);
     const page = await context.newPage();
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     await use({ context, page, player: PLAYER_B });
     await context.close();
   },

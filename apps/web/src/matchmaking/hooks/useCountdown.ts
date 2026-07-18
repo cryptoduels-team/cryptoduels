@@ -32,7 +32,7 @@ export function useCountdown(shouldStart: boolean, from: number, onComplete: () 
   const [prevFrom, setPrevFrom] = useState(from);
   const [prevShouldStart, setPrevShouldStart] = useState(shouldStart);
   const onCompleteRef = useRef(onComplete);
-  // react-doctor-disable-next-line react-hooks-js/refs -- latest-prop ref mirror; value read only in the post-commit interval callback, not render
+  // eslint-disable-next-line react-hooks/refs -- latest-prop ref mirror; value read only in the post-commit interval callback, not render
   onCompleteRef.current = onComplete;
 
   // Reset during render — no cascading setState in effect.

@@ -22,10 +22,10 @@ vi.mock('@/ws/lib/ws-log', () => {
   return { wsLog: callable };
 });
 
-// eslint-disable-next-line import/order
+ 
 import { INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-state';
 import { gameReducer } from '@/ws/state/game-reducer';
-// eslint-disable-next-line import/order
+ 
 import { wsLog } from '@/ws/lib/ws-log';
 
 const STATE_WITH_DUEL: GameState = {

@@ -25,7 +25,6 @@ vi.mock('@/shared/lib/env', () => ({
 }));
 
 import { useWallet } from '@/wallet/context/WalletContext';
-// eslint-disable-next-line import/order — SUT must be imported AFTER the vi.mock.
 import { MockWalletProvider, useWallet as useWalletReexport } from '@/wallet/context/MockWalletProvider';
 import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
 

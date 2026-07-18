@@ -145,16 +145,19 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
     await interceptWebSocket(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_A);
     const page = await context.newPage();
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     await use({ context, page, player });
     await context.close();
   },
   playerB: async ({ browser }, use) => {
     const player = readPk('PRIVATE_KEY_PLAYER_B', 'B');
+     
     const context = await browser.newContext();
     await resetBridgeApproval(BRIDGE_PORT_B);
     await interceptWebSocket(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_B);
     const page = await context.newPage();
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     await use({ context, page, player });
     await context.close();
   },

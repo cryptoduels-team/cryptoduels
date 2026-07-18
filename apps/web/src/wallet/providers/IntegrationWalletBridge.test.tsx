@@ -35,9 +35,9 @@ vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
   usePlayerBalance: (address: unknown) => mockUsePlayerBalance(address),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { IntegrationWalletBridge } from '@/wallet/providers/IntegrationWalletBridge';
-// eslint-disable-next-line import/order
+ 
 import { WalletContext, type WalletContextValue } from '@/wallet/context/WalletContext';
 
 /**

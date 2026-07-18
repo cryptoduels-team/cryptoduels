@@ -32,6 +32,7 @@ export function useOnActivation(callback: () => undefined | (() => void)) {
   const savedCallback = useRef(callback);
 
   // Keep the ref current without re-registering the effect
+  // eslint-disable-next-line react-hooks/refs
   savedCallback.current = callback;
 
   useEffect(() => {

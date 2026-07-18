@@ -40,7 +40,7 @@ vi.mock('@/games/higher-lower/HigherLowerAnimation', () => ({
   HigherLowerAnimation: () => <div data-testid="hl-anim-stub" />,
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { PracticeContent } from '@/practice/ui/PracticeContent';
 
 describe('PracticePage smoke tests', () => {

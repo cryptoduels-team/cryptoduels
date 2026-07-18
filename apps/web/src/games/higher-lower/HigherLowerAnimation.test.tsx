@@ -35,7 +35,7 @@ vi.mock('@/games/higher-lower/NumberVisual', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/order
+ 
 import { HigherLowerAnimation } from '@/games/higher-lower/HigherLowerAnimation';
 
 const result = (overrides: {
