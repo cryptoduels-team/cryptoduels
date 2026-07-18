@@ -1,4 +1,4 @@
-﻿# Automation: update-skills --deep --group web3
+﻿# [A] Skills — web3
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group web3 y entregar un PR con los cambios.

@@ -1,4 +1,4 @@
-﻿# Automation: update-skills --deep --group design
+﻿# [A] Skills — design
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group design y entregar un PR con los cambios.

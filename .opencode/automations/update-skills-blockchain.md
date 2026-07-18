@@ -1,4 +1,4 @@
-﻿# Automation: update-skills --deep --group blockchain
+﻿# [A] Skills — blockchain
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group blockchain y entregar un PR con los cambios.

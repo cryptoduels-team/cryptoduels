@@ -1,4 +1,4 @@
-﻿# Automation: update-skills --deep --group testing
+﻿# [A] Skills — testing
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group testing y entregar un PR con los cambios.

@@ -1,4 +1,4 @@
-﻿# Automation: update-skills --deep --group backend
+﻿# [A] Skills — backend
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group backend y entregar un PR con los cambios.
