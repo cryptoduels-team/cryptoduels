@@ -586,14 +586,25 @@ Tras recibir el resultado:
 [WEB] Buscando: site:github.com <libreria-upstream> "<error exacto>"
 ```
 
-3. **grep.app (patrones de uso reales en GitHub) si el test toca una API de libreria que no dominas**. Buscar cómo otros proyectos usan la API en produccion via `WebFetch` a `https://grep.app/search/<query>`:
+3. **Graph query (code-review-graph) — tests existentes y dependencias del modulo**. El grafo estructural del codebase puede encontrar tests relacionados y mapear dependencias ANTES de escribir los tests nuevos, usando las MCP tools del grafo local:
+```
+[GRAPH] query_graph(tests_for, target=ModuleName)
+[GRAPH] → Encuentra tests existentes para el módulo bajo prueba
+[GRAPH] query_graph(callers_of, target=function_name)
+[GRAPH] → Entiende quién usa esta función (scoping de tests)
+[GRAPH] query_graph(importers_of, target=module_path)
+[GRAPH] → Quiénes importan este módulo (blast radius)
+```
+Si hay tests existentes, leerlos para cubrir escenarios de regresión. Si el blast radius es mayor de lo esperado, ajustar el scope de los tests nuevos.
+
+4. **grep.app (patrones de uso reales en GitHub) si el test toca una API de libreria que no dominas**. Buscar cómo otros proyectos usan la API en produccion via `WebFetch` a `https://grep.app/search/<query>`:
 ```
 [WEB] grep.app: useSimulateContract( en repos TypeScript
 [WEB] Hallazgo: 12 repos usan el patrón { args, value } — confirma firma Wagmi v2
 ```
 Complementa Context7 (doc oficial) con codigo real (edge cases que la doc no cubre). Prioridad: Context7 PRIMERO, grep.app SEGUNDO para validar patron, web TERCERO para issues concretos.
 
-Si hay matches, leer con `mem_get_observation(id)` o el issue/PR correspondiente y anadir los escenarios de regresion / casos cubiertos por upstream.
+Si hay matches, leer con `mem_get_observation(id)` o el issue/PR correspondiente o el resultado del graph query y anadir los escenarios de regresion / casos cubiertos por upstream.
 
 A partir de la descripcion de la tarea, el Brief, y los hallazgos Engram, listar los escenarios que el codigo debe cubrir. Incluir:
 
@@ -898,6 +909,25 @@ Si hay matches, leer con `mem_get_observation(id)` y aplicar lo aprendido (gotch
 
 Este paso captura conocimiento que el Paso 4 no encontro porque no sabias aun que ibas a tocar este modulo concreto.
 
+### Graph pre-edit check (Fase 2.7 — archivos del diff)
+
+Antes de la primera edición de cada archivo, usar el grafo estructural para entender el blast radius y las dependencias. Esto es complementario al LSP y Engram — no los reemplaza:
+
+```
+[GRAPH] get_impact_radius(target_file, max_depth=1)
+[GRAPH] → Muestra qué archivos dependen del que voy a tocar
+[GRAPH] → Si >5 dependencias, marcar precaución
+[GRAPH] query_graph(importers_of, target=module_name)
+[GRAPH] → Quiénes importan este módulo (blast radius exacto)
+[GRAPH] query_graph(callees_of, target=function_name)
+[GRAPH] → Qué llama esta función (confirmar scope del cambio)
+[GRAPH] get_affected_flows()
+[GRAPH] → Flujos de ejecución que toca este cambio
+[GRAPH] → Si toca un flow crítico (depósito, duelo, retiro), marcar precaución
+```
+
+Si el blast radius revela más dependencias de las esperadas (ej: 15+ importers), el cambio debe ser más conservador. Si toca un flow crítico, añadir notas de precaución en el prompt del sub-agente.
+
 ### Recall (Fase 3)
 Si aparece un patron no cubierto por skills cargadas:
 ```
@@ -954,12 +984,20 @@ Skills relevantes:
 
 Instrucciones:
 1. Lee clean-code y ponytail ANTES de refactorizar
-2. Eliminar duplicación
-3. Extraer funciones/módulos si hay lógica repetida
-4. Renombrar variables para claridad
-5. Simplificar condicionales
-6. Ejecutar tests DESPUÉS de cada cambio — si un test falla, revertir ese cambio
-7. Aplicar filtro senior (9 preguntas) antes de reportar done
+2. Ejecuta graph refactor pass usando las MCP tools del code-review-graph:
+   - refactor_tool(mode=dead_code, kind=Function, file_pattern="ruta/")
+     → Encuentra funciones/clases sin referencias en los módulos tocados
+   - refactor_tool(mode=suggest)
+     → Sugerencias de refactor basadas en comunidades (funciones mal ubicadas)
+   - find_large_functions(path=ruta/, min_lines=50)
+     → Funciones que exceden 50 líneas en los archivos tocados (GGA: 400 líneas máx)
+   Solo en los módulos modificados, no en todo el repo. Incorpora los hallazgos en el refactor.
+3. Eliminar duplicación
+4. Extraer funciones/módulos si hay lógica repetida
+5. Renombrar variables para claridad
+6. Simplificar condicionales
+7. Ejecutar tests DESPUÉS de cada cambio — si un test falla, revertir ese cambio
+8. Aplicar filtro senior (9 preguntas) antes de reportar done
 
 Devuelve:
 - Cambios realizados (diff resumido)
@@ -1066,6 +1104,18 @@ Devuelve:
 - Tests: X/Y pasando
 - Issues: (lista si hay)
 ```
+
+### Graph verify check
+
+Ejecutar `detect_changes --brief` como validación adicional post-implementación, usando las MCP tools del grafo:
+
+```
+[GRAPH] detect-changes (vía MCP: detect_changes)
+[GRAPH] → Risk score + prioridad de revisión del cambio completo
+[GRAPH] → Cross-reference findings contra implementación
+```
+
+Si CRG reporta high risk, el cambio necesita revisión adicional antes de cerrar.
 
 ### Respuesta del orquestador
 

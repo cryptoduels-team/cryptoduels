@@ -110,3 +110,5 @@ pendiente-*.md
 
 # Local AI runtime state
 .atl/
+# Added by code-review-graph
+.code-review-graph/
