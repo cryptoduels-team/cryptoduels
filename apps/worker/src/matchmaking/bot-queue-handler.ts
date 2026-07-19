@@ -13,16 +13,25 @@
 import { queueGameSuffix } from './instant-game-picker.js';
 import { logger } from '../logger.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import type { PublicClient } from 'viem';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
-import type { ISessionManager } from '../infra/interfaces.js';
 
 /** Maximum desync recovery attempts before giving up */
 const MAX_DESYNC_RECOVERIES = 3;
+
+/** Shared dependency type for bot matchmaking operations. */
+export type BotMatchDeps = Readonly<{
+  matchmaking: IMatchmakingQueue;
+  duelCreator: DuelCreator;
+  sessions: ISessionManager;
+  publicClient: PublicClient;
+  config: Config;
+  bus?: { emit(event: string, payload: Record<string, unknown>): void };
+}>;
 
 /**
  * Outcome of handleBotAlreadyInQueue — a discriminated union indicating
@@ -31,6 +40,7 @@ const MAX_DESYNC_RECOVERIES = 3;
 export type BotQueueOutcome =
   | { action: 'matched' }
   | { action: 'desync_cleaned' }
+  | { action: 'busy' }
   | { action: 'retry_exhausted' };
 
 /**
@@ -43,32 +53,18 @@ export async function handleBotAlreadyInQueue(
   tierId: number,
   gameType: GameType | undefined,
   depth: number,
-  matchmaking: IMatchmakingQueue,
   cancelQueueTimeout: (playerAddress: `0x${string}`) => void,
   retryCounters: Map<string, number>,
   desyncRecoveryCounters: Map<string, number>,
-  botDeps: Readonly<{
-    matchmaking: IMatchmakingQueue;
-    duelCreator: DuelCreator;
-    sessions: ISessionManager;
-    publicClient: PublicClient;
-    config: Config;
-    bus?: { emit(event: string, payload: Record<string, unknown>): void };
-  }>,
+  botDeps: BotMatchDeps,
   scheduleBotMatch: (
     tierId: number,
     gameType: GameType | undefined,
-    deps: Readonly<{
-      matchmaking: IMatchmakingQueue;
-      duelCreator: DuelCreator;
-      sessions: ISessionManager;
-      publicClient: PublicClient;
-      config: Config;
-      bus?: { emit(event: string, payload: Record<string, unknown>): void };
-    }>,
+    deps: BotMatchDeps,
     humanAddress?: `0x${string}`,
   ) => void,
 ): Promise<BotQueueOutcome> {
+  const { matchmaking } = botDeps;
   const key = `${tierId}:${queueGameSuffix(gameType)}`;
   const currentRetries = retryCounters.get(key) ?? 0;
 
@@ -133,7 +129,7 @@ export async function handleBotAlreadyInQueue(
     }
   } else {
     logger.debug('bot:skip_busy', { tierId, gameType });
-    return { action: 'retry_exhausted' };
+    return { action: 'busy' };
   }
 }
 
@@ -147,22 +143,8 @@ export function handleBotInDuelRetry(
   gameType: GameType | undefined,
   retryCounters: Map<string, number>,
   pendingTimers: Map<string, ReturnType<typeof setTimeout>>,
-  executeBotMatch: (tierId: number, gameType: GameType | undefined, deps: Readonly<{
-    matchmaking: IMatchmakingQueue;
-    duelCreator: DuelCreator;
-    sessions: ISessionManager;
-    publicClient: PublicClient;
-    config: Config;
-    bus?: { emit(event: string, payload: Record<string, unknown>): void };
-  }>) => Promise<void>,
-  deps: Readonly<{
-    matchmaking: IMatchmakingQueue;
-    duelCreator: DuelCreator;
-    sessions: ISessionManager;
-    publicClient: PublicClient;
-    config: Config;
-    bus?: { emit(event: string, payload: Record<string, unknown>): void };
-  }>,
+  executeBotMatch: (tierId: number, gameType: GameType | undefined, deps: BotMatchDeps) => Promise<void>,
+  deps: BotMatchDeps,
   retryDelayMs: number,
   queueKey: (tierId: number, gameType: GameType | undefined) => string,
   isRetryExhausted: (key: string, tierId: number, gameType: GameType | undefined, logMsg: string, bus?: { emit(event: string, payload: Record<string, unknown>): void }) => boolean,
