@@ -41,6 +41,68 @@
       }
     }
   },
+  "agent": {
+    "general": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "explore": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-apply": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-archive": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-design": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-explore": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-init": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-onboard": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-propose": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-spec": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-tasks": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "sdd-verify": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "review-risk": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "review-readability": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "review-reliability": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "review-resilience": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "review-refuter": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "jd-judge-a": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "jd-judge-b": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    },
+    "jd-fix-agent": {
+      "model": "tokenrouter/z-ai/glm-5.2-free"
+    }
+  },
   "plugin": [
     "./.opencode/plugins/ponytail.mjs",
     "./.opencode/plugins/hooks-bridge/index.ts"
