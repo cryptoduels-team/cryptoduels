@@ -28,7 +28,7 @@ import {
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
 import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
-import { handleBotAlreadyInQueue, handleBotInDuelRetry } from './bot-queue-handler.js';
+import { handleBotAlreadyInQueue, handleBotInDuelRetry, type BotMatchDeps } from './bot-queue-handler.js';
 import { cancelQueueTimeout } from './queue-timeout.js';
 
 /** Delay before retrying bot matchmaking after a successful recovery (ms) */
@@ -89,14 +89,7 @@ function isRetryExhausted(
   return false;
 }
 
-export interface BotDeps {
-  readonly matchmaking: IMatchmakingQueue;
-  readonly duelCreator: DuelCreator;
-  readonly sessions: ISessionManager;
-  readonly publicClient: PublicClient;
-  readonly config: Config;
-  readonly bus?: { emit(event: string, payload: Record<string, unknown>): void };
-}
+export type BotDeps = BotMatchDeps;
 
 /**
  * Schedule a bot join for a queue. Idempotent per queue key.
