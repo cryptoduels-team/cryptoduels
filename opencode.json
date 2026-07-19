@@ -43,64 +43,64 @@
   },
   "agent": {
     "general": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "explore": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-apply": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-archive": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-design": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-explore": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-init": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-onboard": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-propose": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-spec": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-tasks": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "sdd-verify": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "review-risk": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "review-readability": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "review-reliability": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "review-resilience": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "review-refuter": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "jd-judge-a": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "jd-judge-b": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     },
     "jd-fix-agent": {
-      "model": "tokenrouter/z-ai/glm-5.2-free"
+      "model": "nan/qwen3.6"
     }
   },
   "plugin": [
