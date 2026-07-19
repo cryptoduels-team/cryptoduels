@@ -1,10 +1,11 @@
 ---
 name: enforce-skills
-version: "1.1.0"
-verified: 2026-07-11
+version: "2.0.0"
+verified: 2026-07-18
 description: >-
   Pipeline unificado: carga skills (4 fases) + grill gate (alineacion + domain
-  model) + TDD (tests primero) + SDD (Spec-Driven Development). Grill alinea QUE
+  model) + TDD (tests primero) + SDD (Spec-Driven Development). Orchestrator
+  delega todo trabajo pesado a sub-agentes via task(). Grill alinea QUE
   construir. TDD define el comportamiento deseado en tests ANTES de implementar.
   SDD planifica COMO resolver lo que TDD valida. Verboso por defecto. Usar como
   /enforce-skills <descripcion de tarea>.
@@ -17,7 +18,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, Task
 ---
 
-# Enforce Skills — Pipeline agnóstico (host-independiente)
+# Enforce Skills — Pipeline agnóstico (host-independiente, orchestrator delega)
 
 ## Problema
 
@@ -25,27 +26,99 @@ Sin carga explicita, las skills se ignoran y se implementa desde pre-training.
 Sin TDD, se implementa a ciegas y los bugs se descubren en produccion.
 Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline unico y reporta cada paso al usuario.
 
+## Principio de diseño: Orchestrator delega, sub-agentes ejecutan
+
+> **Regla fundamental**: el orquestador es un COORDINADOR, no un ejecutor. Mantiene un hilo de conversación delgado y delega TODO el trabajo pesado a sub-agentes via `task()`. El orquestador NUNCA lee archivos de skill completos, NUNCA escribe código de producción, NUNCA ejecuta tests directamente. Solo coordina, presenta resultados y toma decisiones de routing.
+
+### Qué delega el orquestador vs qué hace inline
+
+| Acción | Inline (orquestador) | Delegate (sub-agente via `task()`) |
+|--------|---------------------|-----------------------------------|
+| Verificar rama git (Paso 0) | ✅ Bash `git rev-parse` | — |
+| Parsear tarea (Paso 1) | ✅ Extraer del contexto | — |
+| Inventario de skills (Paso 2) | ✅ Leer AGENTS.md, match triggers | — |
+| Clasificar y leer Core (Paso 3) | ✅ Clasificar tiers | — |
+| Buscar contexto Engram (Paso 4) | ✅ mem_search + mem_get | — |
+| Compilar Brief (Paso 5) | — | ✅ `sdd-explore` o task genérico |
+| Confirmar con usuario (Paso 6) | ✅ `question` tool | — |
+| Grill gate (Paso 6.5) | — | ✅ `sdd-explore` o task genérico |
+| TDD RED (Paso 7) | — | ✅ `sdd-apply` o `general` |
+| SDD Pipeline (Paso 8) | — | ✅ `sdd-explore/propose/spec/design/tasks` |
+| Aplicar GREEN (Paso 9) | — | ✅ `sdd-apply` |
+| REFACTOR (Paso 10) | — | ✅ `sdd-apply` |
+| Verificar (Paso 11) | — | ✅ `sdd-verify` |
+| Narrativa final (Paso 12) | ✅ Generar desde resultados | — |
+| Guardar Engram (Paso 13) | ✅ mem_save | — |
+
+### Sub-agentes disponibles
+
+| Sub-agente | Tipo | Uso en enforce-skills |
+|------------|------|----------------------|
+| `general` | General-purpose | Brief (Paso 5), Grill gate (Paso 6.5), TDD RED (Paso 7) |
+| `sdd-explore` | SDD exploration | SDD fase explore/propose |
+| `sdd-spec` | SDD specs | SDD fase spec |
+| `sdd-design` | SDD design | SDD fase design |
+| `sdd-tasks` | SDD tasks | SDD fase tasks |
+| `sdd-apply` | SDD implementation | Aplicar GREEN (Paso 9), REFACTOR (Paso 10) |
+| `sdd-verify` | SDD verification | Verificar (Paso 11) |
+| `review-readability` | R2 Readability | Filtro senior alternativo |
+| `review-reliability` | R3 Reliability | Filtro senior alternativo |
+
+### Protocolo de delegación
+
+Para CADA paso delegado:
+
+1. **Preparar prompt**: compilar contexto mínimo necesario (brief, escenarios de test, artifacts SDD previos). NO pasar el contenido completo de skills — solo las reglas relevantes.
+2. **Lanzar via `task()`**: `task(description: "Paso N: nombre", subagent_type: "tipo", prompt: "instrucciones concretas")`
+3. **Recoger resultado**: el sub-agente devuelve status + output. El orquestador verifica que el output contiene lo esperado (asset existence check).
+4. **Reportar**: imprimir `[STEP] Nombre → completado (N archivos, M tests, etc.)`
+5. **Gatekeeper**: si el sub-agente falla o devuelve output incompleto → reintentar UNA vez con contexto corregido. Si falla de nuevo → BLOQUEO + escalar al director.
+
+### State tracking
+
+El orquestador mantiene un estado en memoria (no en disco) durante la ejecución:
+
+```typescript
+{
+  changeName: string,
+  complexity: 'TRIVIAL' | 'MODERADO' | 'SUSTANCIAL',
+  branch: string,
+  steps: {
+    0: { status: 'done', branch: 'feature/xyz' },
+    1: { status: 'done', description: '...', files: [...] },
+    2: { status: 'done', skillsCore: [...], skillsSoporte: [...] },
+    // ...
+  },
+  artifacts: {
+    brief: { exists: true, topicKey: '...' },
+    sddExplore: { exists: false },
+    sddSpec: { exists: false },
+    // ...
+  }
+}
+```
+
 ## Pipeline completo (15 pasos, indices 0-13 con 6.5)
 
 ```
-[0]    Verificar rama git (AGENTS.md prohíbe trabajar en main)
-[1]    Parsear tarea
-[2]    Inventario de skills            ← Fase 1
-[3]    Clasificar y leer Core          ← Fase 1
-[4]    Buscar contexto Engram
-[5]    Compilar y presentar Brief (incluye filtro senior)
-[6]    Confirmar con usuario
-[6.5]  Grill gate: interrogatorio + domain model       ← SUSTANCIAL siempre, MODERADO condicional
-[7]    TDD RED: escribir tests que describen el comportamiento deseado
-[8]    SDD: explorar + proponer + spec + design + tasks   ← MODERADO+
-[9]    Aplicar (GREEN para MODERADO+, fix directo para TRIVIAL)   ← Fases 2, 3, 4
-[10]   REFACTOR: simplificar manteniendo tests verdes (incluye filtro senior)
-[11]   SDD: verificar                                     ← MODERADO+
-[12]   Narrativa final en lenguaje simple                  ← MODERADO+, opcional TRIVIAL
-[13]   Guardar aprendizajes en Engram (mem_save) + reportar próximos pasos
+[0]    Verificar rama git                          ← INLINE (orquestador)
+[1]    Parsear tarea                               ← INLINE (orquestador)
+[2]    Inventario de skills                        ← INLINE (orquestador)
+[3]    Clasificar y leer Core                      ← INLINE (orquestador)
+[4]    Buscar contexto Engram                      ← INLINE (orquestador)
+[5]    Compilar y presentar Brief                  ← DELEGAR a general/sdd-explore
+[6]    Confirmar con usuario                       ← INLINE (question tool)
+[6.5]  Grill gate: interrogatorio + domain model   ← DELEGAR a general
+[7]    TDD RED: escribir tests                     ← DELEGAR a general/sdd-apply
+[8]    SDD: explorar + proponer + spec + design    ← DELEGAR a sdd-* agents
+[9]    Aplicar GREEN                               ← DELEGAR a sdd-apply
+[10]   REFACTOR                                    ← DELEGAR a sdd-apply
+[11]   SDD: verificar                              ← DELEGAR a sdd-verify
+[12]   Narrativa final en lenguaje simple           ← INLINE (orquestador)
+[13]   Guardar aprendizajes en Engram              ← INLINE (mem_save)
 ```
 
-**El pipeline termina en el Paso 13.** No ejecuta enterprise-review ni ship automáticamente. Tras `mem_save`, el agente **reporta al director** que `enterprise-review` y `ship` están disponibles como comandos separados para ejecutar sobre el commit resultante (ver "Cierre del pipeline" al final de este documento). El director decide si los invoca.
+**El pipeline termina en el Paso 13.** No ejecuta enterprise-review ni ship automáticamente. Tras `mem_save`, el orquestador **usa `question` tool** para preguntar al director qué hacer después (ver "Cierre del pipeline" al final de este documento).
 
 ## Filosofia TDD-first
 
@@ -274,7 +347,46 @@ Imprimir cada operacion y resultado (encontrado/no encontrado).
 
 ## Paso 5: Compilar y presentar el Brief
 
-Formato exacto y filtro senior gate documentados en `references/brief-format.md`. Resumen: tablas Core/Soporte + Reglas obligatorias + Anti-patrones + Contexto Engram + SDD Status. Antes de presentar al director, aplicar `[SENIOR]` gate. Si no pasa el filtro, replantear primero.
+**DELEGAR** a sub-agente `general` o `sdd-explore`. El orquestador prepara el prompt y lanza el sub-agente.
+
+### Prompt para el sub-agente
+
+```
+Compilar el Brief de implementación para la tarea descrita a continuación.
+
+Tarea: {descripción del Paso 1}
+Archivos afectados: {lista del Paso 1}
+Skills Core detectadas: {lista del Paso 3 — paths de SKILL.md}
+Skills Soporte detectadas: {lista del Paso 3 — reglas clave}
+Contexto Engram: {resultados del Paso 4}
+Clasificación: {TRIVIAL|MODERADO|SUSTANCIAL}
+
+Lee las skills Core desde sus paths y compila el Brief siguiendo el formato en:
+references/brief-format.md
+
+El Brief debe incluir:
+1. Tabla Core/Soporte con reglas obligatorias por skill
+2. Anti-patrones relevantes (clean-code, ponytail)
+3. Contexto Engram (decisiones previas, bugs conocidos)
+4. SDD Status (si existen artifacts previos)
+5. Filtro senior gate (9 preguntas — ¿un ingeniero de Apple/MS/Google validaría esto?)
+
+Si el Brief detecta que falta info clave (edge cases, ambigüedad en scope),
+marca `grill: needed` para el Paso 6.5.
+
+Devuelve el Brief completo como output de texto.
+```
+
+### Formato del Brief
+
+Documentado en `references/brief-format.md`. Resumen: tablas Core/Soporte + Reglas obligatorias + Anti-patrones + Contexto Engram + SDD Status. Antes de presentar al director, aplicar `[SENIOR]` gate. Si no pasa el filtro, replantear primero.
+
+### Respuesta del orquestador
+
+Tras recibir el Brief del sub-agente:
+1. Verificar que contiene las secciones esperadas (Core/Soporte, Reglas, Engram)
+2. Imprimir `[STEP] Brief compilado — N skills, grill: needed/not-needed`
+3. Presentar al director para confirmación (Paso 6)
 
 ## Paso 6: Confirmar
 
@@ -290,8 +402,50 @@ Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 
 **Saltar para TRIVIAL. Ejecutar para SUSTANCIAL siempre. Ejecutar para MODERADO si el Brief marca `grill: needed`.**
 
+**DELEGAR** a sub-agente `general`. El orquestador lanza el sub-agente con el Brief y los outputs del grill.
+
 > **Source**: Matt Pocock's `grill-with-docs` skill (mattpocock/skills, 165k stars).
 > Referencia completa: `.opencode/skills/grill-with-docs/SKILL.md`.
+
+### Prompt para el sub-agente
+
+```
+Ejecutar el Grill Gate de alineación para la tarea descrita.
+
+Tarea: {descripción}
+Brief: {resultado del Paso 5}
+CONTEXT.md: {path si existe, o "no existe"}
+
+Lee .opencode/skills/grill-with-docs/SKILL.md para el protocolo completo.
+
+El grill debe:
+1. Hacer preguntas de alineación (una a la vez)
+2. Validar terminología contra CONTEXT.md
+3. Discutir edge cases concretos
+4. Actualizar CONTEXT.md inline con términos resueltos
+5. Crear ADRs solo si se cumplen los 3 criterios (hard-to-reverse + surprising + real trade-off)
+
+Devuelve:
+- Decisiones resueltas (lista)
+- CONTEXT.md actualizado (path + cambios)
+- ADRs creados (si aplica)
+- Edge cases identificados
+- Outputs listos para SDD (Paso 8)
+```
+
+### Respuesta del orquestador
+
+Tras recibir el resultado del sub-agente:
+1. Imprimir resumen del grill:
+```
+[GRILL] Shared understanding alcanzado:
+  - Decisiones resueltas: N
+  - CONTEXT.md: M terminos actualizados/creados
+  - ADRs: K creados (o "0 — ninguno cumplio los 3 criterios")
+  - Edge cases identificados: J
+[GRILL] Outputs listos para SDD (Paso 8)
+```
+2. Guardar outputs en memoria para pasarlos al Paso 8
 
 ### Cuando se activa
 
@@ -370,6 +524,52 @@ Imprimir resumen del grill antes de continuar:
 
 > **Principio**: Si no puedes expresar el comportamiento deseado en un test,
 > no estas listo para implementar. Los tests son la especificacion ejecutable.
+
+**DELEGAR** a sub-agente `general` o `sdd-apply`. El orquestador prepara los escenarios y lanza el sub-agente.
+
+### Prompt para el sub-agente
+
+```
+Escribir tests TDD RED para la tarea descrita. Estos tests deben FALLAR
+con el código actual (la fase GREEN vendrá después).
+
+Tarea: {descripción del Paso 1}
+Brief: {resultado del Paso 5}
+Escenarios de test: {lista del Paso 7.1 — el orquestador los generó}
+
+Skills relevantes para testing:
+- .opencode/skills/test-driven-development/SKILL.md
+- .opencode/skills/vitest-worker-testing/SKILL.md (si worker)
+- .opencode/skills/react-component-testing/SKILL.md (si frontend)
+- .opencode/skills/solidity-testing/SKILL.md (si contracts)
+
+Instrucciones:
+1. Lee las skills de testing relevantes ANTES de escribir tests
+2. Escribe tests usando el framework del proyecto (Vitest para worker, Vitest+RTL para frontend)
+3. Tests deben usar implementación REAL de dependencias internas, mock solo I/O externo
+4. Incluir al menos 1 test que FALLA con el código actual
+5. Ejecutar los tests y reportar resultados (RED: X pasan, Y fallan)
+
+Devuelve:
+- Path del archivo de tests creado
+- Número de tests escritos
+- Resultado de ejecución (cuáles pasan, cuáles fallan — los que fallan son los bugs)
+- Cualquier problema encontrado (API incorrecta, etc.)
+```
+
+### Respuesta del orquestador
+
+Tras recibir el resultado:
+1. Verificar que hay al menos 1 test que falla (RED gate)
+2. Imprimir:
+```
+[TDD] Resultados RED: X pasan, Y FALLAN
+[TDD] Tests que fallan (esperado — son los bugs):
+  - test 2.2: "bot retries on stale inDuel" → bot:skip_busy, no retry
+  - ...
+[TDD] Fase RED completada — Y tests definen el comportamiento deseado
+```
+3. Si TODOS los tests pasan → algo está mal, revisar escenarios antes de continuar
 
 ### Paso 7.1: Identificar escenarios de test
 
@@ -476,7 +676,81 @@ los tests (no el codigo de produccion) antes de continuar.
 
 **Saltar este paso si la complejidad es TRIVIAL.**
 
-Ejecutar SDD en orden, **delegando cada fase a un sub-agente** via `task()`. El diseño SDD de gentle-ai (https://github.com/Gentleman-Programming/gentle-ai) dicta: el ORCHESTRATOR delega, el EXECUTOR ejecuta. Respeta el ORCHESTRATOR GATE de los skills SDD — no lo overridees.
+**DELEGAR** cada fase a un sub-agente SDD via `task()`. El orquestador es un coordinador puro — lanza sub-agentes, recoge resultados, reporta progreso.
+
+> **Input del grill gate (Paso 6.5)**: Si el grill se ejecuto, sus outputs alimentan las fases SDD:
+> - Decisiones resueltas → `sdd-explore` y `sdd-propose` (el "que" y "por que" ya alineados)
+> - CONTEXT.md actualizado → spec (lenguaje de dominio sharpened)
+> - ADRs creados → `sdd-design` (decisiones arquitecturales ya documentadas)
+> - Edge cases identificados → `sdd-tasks` (cobertura de escenarios)
+>
+> Pasar al sub-agente: referencias a los artifacts del grill (topic keys de ADRs, path de CONTEXT.md), NO el contenido inline. El sub-agente los lee directamente.
+
+### Secuencia de delegación
+
+Para CADA fase en orden (explore → propose → spec → design → tasks):
+
+1. **Verificar existencia**: ¿El artifact ya existe en Engram (el Paso 4 lo encontró)?
+   - Si existe → imprimir `[SDD] sdd/{change-name}/{fase} → encontrado, saltando`
+   - Si no existe → continuar al paso 2
+
+2. **Lanzar sub-agente** via `task()`:
+```
+task(
+  description: "SDD {fase} for {change-name}",
+  subagent_type: "sdd-{fase}",
+  prompt: """
+  {instrucciones específicas para esta fase}
+
+  Tarea: {descripción}
+  Change name: {change-name}
+  Artifact store: {openspec|engram|both}
+  Topic key: sdd/{change-name}/{fase}
+
+  Si hay outputs del grill gate:
+  - Decisiones resueltas: {topic_keys}
+  - CONTEXT.md: {path}
+  - ADRs: {topic_keys}
+  - Edge cases: {lista}
+
+  Si hay artifacts SDD previos, leerlos de Engram directamente.
+
+  If you make important discoveries, save them to engram via mem_save
+  with project: 'cryptoduels'.
+  """
+)
+```
+
+3. **Recoger resultado**: el sub-agente devuelve status + output
+4. **Verificar**: que el artifact fue guardado en Engram (el orquestador puede verificar con `mem_search`)
+5. **Imprimir**: `[SDD] sdd/{change-name}/{fase} → completado`
+
+### Logica de salto
+
+Si un artifact SDD ya existe (encontrado en Engram en Paso 4):
+- Imprimir `[SDD] sdd/{change-name}/spec → encontrado (id: X), saltando`
+- Usar el artifact existente, no regenerar
+- Si el artifact esta desactualizado vs el codebase actual, avisar al usuario
+
+### Topic keys SDD
+
+| Artifact | Topic Key |
+|----------|-----------|
+| Exploration | `sdd/{change-name}/explore` |
+| Proposal | `sdd/{change-name}/proposal` |
+| Spec | `sdd/{change-name}/spec` |
+| Design | `sdd/{change-name}/design` |
+| Tasks | `sdd/{change-name}/tasks` |
+| Apply progress | `sdd/{change-name}/apply-progress` |
+
+### Gatekeeper del orquestador
+
+Tras cada fase SDD, el orquestador verifica:
+1. El sub-agente devolvió `status: success`
+2. El artifact fue guardado en Engram (verify con `mem_search`)
+3. El `next_recommended` sigue el dependency graph (explore → propose → spec → design → tasks)
+
+Si algún gate falla → reintentar UNA vez. Si falla de nuevo → BLOQUEO + escalar al director.
 
 > **Input del grill gate (Paso 6.5)**: Si el grill se ejecuto, sus outputs alimentan las fases SDD:
 > - Decisiones resueltas → `sdd-explore` y `sdd-propose` (el "que" y "por que" ya alineados)
@@ -537,7 +811,50 @@ Cada artifact generado se guarda en Engram con `mem_save`.
 
 ## Paso 9: Aplicar
 
-Modos segun complejidad:
+**DELEGAR** a sub-agente `sdd-apply` o `general`. El orquestador lanza con el contexto mínimo necesario.
+
+### Modos segun complejidad
+
+| Nivel | Modo | Delegación |
+|-------|------|-----------|
+| **TRIVIAL** | Fix directo | INLINE (orquestador) — fix puntual, NO hay tests previos |
+| **MODERADO / SUSTANCIAL** | GREEN (TDD) | DELEGAR a `sdd-apply` — el MINIMO codigo para que los tests pasen |
+
+### Prompt para sub-agente (MODERADO/SUSTANCIAL)
+
+```
+Aplicar la implementación GREEN (TDD) para la tarea descrita.
+
+Tarea: {descripción}
+Tests escritos (Paso 7): {path del archivo de tests}
+Resultado RED: {tests que fallan — son los bugs a resolver}
+Brief: {resultado del Paso 5}
+Skills Core: {paths de skills relevantes para la implementación}
+
+Instrucciones:
+1. Lee las skills Core ANTES de implementar
+2. Implementa el MÍNIMO código necesario para que los tests pasen
+3. NO refactorices (eso es Paso 10)
+4. NO sobre-diseñes
+5. Ejecuta los tests después de implementar y reporta resultados
+
+Devuelve:
+- Archivos modificados/creados (paths)
+- Tests que ahora pasan (GREEN)
+- Tests que siguen fallando (si hay — blocker)
+- Cualquier decisión de implementación tomada
+```
+
+### Respuesta del orquestador
+
+1. Verificar que los tests ahora pasan (GREEN gate)
+2. Imprimir:
+```
+[TDD] GREEN: X/Y tests pasan
+[TDD] Archivos modificados: N
+[TDD] Pendientes: (listar si hay tests que siguen fallando)
+```
+3. Si hay tests que siguen fallando → BLOQUEO, revisar con el director
 
 | Nivel | Modo | Objetivo |
 |-------|------|----------|
@@ -619,7 +936,50 @@ Guardar progreso en Engram: `sdd/{change-name}/apply-progress`
 
 **Ejecutar para MODERADO y SUSTANCIAL. Saltar para TRIVIAL.**
 
-Despues de GREEN, revisar el codigo implementado:
+**DELEGAR** a sub-agente `sdd-apply` o `general`.
+
+### Prompt para sub-agente
+
+```
+Refactorizar el código implementado en el Paso 9, simplificando sin romper tests.
+
+Tarea: {descripción}
+Archivos modificados en GREEN: {lista del Paso 9}
+Tests: {path} — deben seguir pasando DESPUÉS de cada cambio
+
+Skills relevantes:
+- .opencode/skills/clean-code/SKILL.md
+- .opencode/skills/ponytail/SKILL.md
+- .opencode/skills/clean-architecture/SKILL.md
+
+Instrucciones:
+1. Lee clean-code y ponytail ANTES de refactorizar
+2. Eliminar duplicación
+3. Extraer funciones/módulos si hay lógica repetida
+4. Renombrar variables para claridad
+5. Simplificar condicionales
+6. Ejecutar tests DESPUÉS de cada cambio — si un test falla, revertir ese cambio
+7. Aplicar filtro senior (9 preguntas) antes de reportar done
+
+Devuelve:
+- Cambios realizados (diff resumido)
+- Tests ejecutados post-refactor (X/Y pasan)
+- Filtro senior resultado (9/9 o issues encontrados)
+```
+
+### Filtro senior (gate obligatorio antes de cerrar el refactor)
+
+El sub-agente aplica el filtro. El orquestador verifica el resultado:
+
+```
+[SENIOR] Filtro de CODIGO — subconjunto CÓDIGO de la lista canonica del filtro senior (preguntas 1-7 + 9; fuente unica en enterprise-review/SKILL.md Paso 3.3). ¿Un ingeniero de Apple/Microsoft/Google validaria este resultado HOY (estandar 2026)?
+  - Cumple convenciones de AGENTS.md (tamaño archivo, naming, screaming arch): ✓
+  - Sin atajos que silencian errores (`as any`, `@ts-ignore`, etc.): ✓
+  - Manejo explicito de edge cases: ✓
+  - Patrones segun ultimas mejores practicas (P9 — verificadas via Context7 si aplica): ✓
+  - Issues pre-existentes detectados durante el trabajo → ¿resueltos en este pase, no diferidos? (P8, ver Regla anti-aplazamiento abajo): ✓
+  - Si algun punto falla → corregir ANTES de avanzar al siguiente paso
+```
 
 1. Eliminar duplicacion
 2. Extraer funciones/modulos si hay logica repetida
@@ -679,6 +1039,44 @@ Si el problema esta en el camino de tu trabajo, **resuelvelo en este pase**. El 
 ## Paso 11: Verificar (MODERADO+)
 
 **Saltar este paso si la complejidad es TRIVIAL.**
+
+**DELEGAR** a sub-agente `sdd-verify`.
+
+### Prompt para sub-agente
+
+```
+Verificar la implementación contra los specs y diseño SDD.
+
+Tarea: {descripción}
+Spec: sdd/{change-name}/spec (topic key en Engram)
+Design: sdd/{change-name}/design (topic key en Engram)
+Tasks: sdd/{change-name}/tasks (topic key en Engram)
+Apply progress: sdd/{change-name}/apply-progress (topic key en Engram)
+
+Instrucciones:
+1. Lee los artifacts SDD de Engram
+2. Verifica que la implementación cumple cada requisito del spec
+3. Verifica que el diseño se siguió correctamente
+4. Ejecuta los tests del proyecto
+5. Reporta: requisitos cumplidos / total, tests pasando, issues encontrados
+
+Devuelve:
+- Verdict: PASS / FAIL
+- Requisitos: X/Y cumplidos
+- Tests: X/Y pasando
+- Issues: (lista si hay)
+```
+
+### Respuesta del orquestador
+
+```
+[SDD] Ejecutando sdd-verify contra spec...
+[SDD] Verificacion: X/Y requisitos cumplidos
+[TDD] Tests finales: X/Y pasan
+[SDD] Pendientes: (listar si hay)
+```
+
+Guardar resultado en Engram: `sdd/{change-name}/verify-report`
 
 ```
 ━━━ Paso 11/14: Verificar ━━━
@@ -748,25 +1146,40 @@ Si la siguiente invocacion del pipeline toca ESE topico, el Paso 4 (busqueda Eng
 - Cosas obvias del codebase (las recuperas leyendo).
 - Detalles efimeros de la tarea (estado en progreso, contexto temporal).
 
-## Cierre del pipeline: Próximos pasos sugeridos
+## Cierre del pipeline: Decisión interactiva post-pipeline
 
-**El pipeline de `enforce-skills` termina en el Paso 13.** No ejecuta enterprise-review ni ship automáticamente. Tras guardar aprendizajes en Engram y presentar el desglose al director, el agente **reporta** los próximos pasos disponibles:
+**El pipeline de `enforce-skills` termina en el Paso 13.** No ejecuta enterprise-review ni ship automáticamente. Tras guardar aprendizajes en Engram y presentar la narrativa al director, el orquestador **usa `question` tool** para preguntar qué hacer después.
+
+### Narrativa + pregunta interactiva
 
 ```
 ━━━ Cierre del pipeline (15/15 pasos completados) ━━━
 
-[OUTPUT] Pipeline enforce-skills completado.
+[OUTPUT] Narrativa final del pipeline:
+{Paso 12 — narrativa completa en lenguaje simple}
 
-Próximos pasos sugeridos (comandos separados, el director decide):
-  - enterprise-review  → revisar el diff bajo filtro senior (R0+R1+R3, R2 si MEDIUM)
-  - ship               → push + PR + post-merge verification (V1-V5)
-
-Para tareas MODERADO y SUSTANCIAL se recomienda ejecutar enterprise-review
-sobre el commit resultante antes de hacer ship. Para TRIVIAL, normalmente
-no es necesario.
+[ENGRAM] Aprendizajes guardados: N memorias
 ```
 
-El agente NO ejecuta estos comandos por sí mismo. Solo los reporta. El director los invoca cuando lo considere oportuno.
+Usar `question` tool con estas opciones:
+
+| Opción | Acción |
+|--------|--------|
+| **Enterprise review** | Ejecutar `/enterprise-review` sobre el commit resultante |
+| **Ship (crear PR)** | Ejecutar `/ship` — push + PR + post-merge verification |
+| **Ship (dry-run)** | Ejecutar `/ship --dry-run` — simular sin hacer push |
+| **Detener** | Cerrar el pipeline. El director puede reanudar después |
+
+**Flujo**:
+
+1. Para **SUSTANCIAL**: recomendado `Enterprise review` primero, luego `Ship`
+2. Para **MODERADO**: `Ship` directo normalmente es suficiente
+3. Para **TRIVIAL**: `Ship` directo, review no necesario
+4. Si el director elige **Enterprise review**: ejecutar `/enterprise-review` (que a su vez preguntará al final si quiere hacer ship)
+5. Si el director elige **Ship**: ejecutar `/ship`
+6. Si el director elige **Detener**: guardar estado en Engram y cerrar
+
+El orquestador NO ejecuta estos comandos automáticamente — solo los ejecuta si el director los selecciona en la pregunta.
 
 ---
 
@@ -808,9 +1221,10 @@ Principio: **fail-forward cuando sea seguro** (Engram, LSP, sub-agente SDD), **f
 15. **NO diferir pre-existing** — si durante Deep-read (Paso 9) o REFACTOR (Paso 10) detectas un bug, anti-patron o code smell en un archivo que estas tocando, RESUELVELO en este pase. Prohibido etiquetar "pre-existente", "fuera del scope" o "no lo introduje yo" para esquivar. El filtro senior aplica unconditional sobre todo el codebase tocado. Excepcion solo via ASK explicito al director + registro en Engram (`tech-debt/{modulo}/{slug}`).
 16. **Narrativa final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija de 5 secciones: Contexto / Como se abordo / Que soluciona / Como se verifico / Fuentes consultadas. La narrativa cuenta la historia completa con ejemplos concretos aplicados a CryptoDuels (antes vs. ahora). Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
 17. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
-18. **El pipeline termina en el Paso 13** — `enforce-skills` no ejecuta enterprise-review ni ship automáticamente. Tras `mem_save` (Paso 13), el agente reporta al director que `enterprise-review` y `ship` están disponibles como comandos separados. El director decide si los invoca. Para omitir `mem_save` y quedarse solo con el desglose, interrumpir manualmente tras el Paso 12.
+18. **El pipeline termina en el Paso 13** — `enforce-skills` no ejecuta enterprise-review ni ship automáticamente. Tras `mem_save` (Paso 13), el orquestador usa `question` tool para preguntar al director qué hacer (enterprise-review, ship, o detener). El director decide. Para omitir `mem_save` y quedarse solo con la narrativa, interrumpir manualmente tras el Paso 12.
 19. **Grill gate antes de TDD** — SUSTANCIAL siempre, MODERADO si Brief marca `grill: needed`, TRIVIAL nunca. Una pregunta a la vez, recommended answer por pregunta, facts del codebase / decisiones del usuario. No implementar hasta shared understanding. Output alimenta Paso 8 (SDD). La capa transversal de domain-modeling sigue activa.
 20. **Domain-modeling transversal** — cargar `grill-with-docs` en Paso 2C como transversal. Si existe CONTEXT.md, consultarlo para vocabulario. Al resolver un termino de dominio durante la implementacion, actualizarlo inline (no batchear). ADRs solo cuando hard-to-reverse + surprising + real trade-off (los 3). Aplica en TODO nivel, incluso TRIVIAL si tocas terminos de dominio.
+21. **Orchestrator delega** — el orquestador es un COORDINATOR, no un executor. Para Pasos 5, 6.5, 7, 8, 9, 10, 11: DELEGAR a sub-agentes via `task()`. El orquestador prepara el prompt, lanza el sub-agente, recoge el resultado, verifica el gatekeeper, y reporta. Nunca lea archivos de skill completos inline — pase los paths al sub-agente para que los lea con contexto fresco.
 
 ---
 
