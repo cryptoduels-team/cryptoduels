@@ -91,9 +91,22 @@ export function endGame(
     .catch((err) => {
       logger.error('chess:on_game_end_error', {
         duelId: duelId.toString(),
+        attempt: 1,
         error: err instanceof Error ? err.message : String(err),
       });
-      // Game state preserved for manual recovery / retry
+      // Retry once before giving up — transient errors (timeout, network) often resolve on retry
+      onGameEnd(result)
+        .then(() => {
+          state.status = 'resolved';
+          removeGame(duelId);
+        })
+        .catch((retryErr) => {
+          logger.error('chess:on_game_end_retry_failed', {
+            duelId: duelId.toString(),
+            error: retryErr instanceof Error ? retryErr.message : String(retryErr),
+          });
+          // State preserved as 'resolving' for manual recovery
+        });
     });
 }
 

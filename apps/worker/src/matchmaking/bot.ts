@@ -248,14 +248,13 @@ export async function executeBotMatch(
         tierId,
         gameType,
         depth,
-        deps.matchmaking,
         cancelQueueTimeout,
         retryCounters,
         desyncRecoveryCounters,
         deps,
         scheduleBotMatch,
       );
-      if (result.action === 'retry_exhausted') {
+      if (result.action === 'retry_exhausted' || result.action === 'busy') {
         return;
       }
       // 'matched' and 'desync_cleaned' paths: nothing more to do, return.
