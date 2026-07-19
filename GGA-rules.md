@@ -6,8 +6,8 @@ REJECT if:
 - Code or identifiers not in English
 - UI text not in Spanish (español de España, norma RAE)
 - Spanish capitalization uses title case — only first word capitalized ("Cara o cruz", not "Cara o Cruz")
-- File exceeds 400 lines
-- Folders use technical layer names (`components/`, `services/`, `utils/`, `helpers/`, `hooks/`, `lib/`) at workspace root — use business domain (`duels/`, `games/`, `wallet/`, `lobby/`, `matchmaking/`, `history/`, `auth/`)
+- File exceeds 400 lines for source files (`.ts`/`.tsx`/`.sol`). Auto-generated files (`.d.ts`, generated types) and test files (`.test.ts`, `.spec.ts`, `.test.tsx`, `.spec.tsx`) capped at 800 lines.
+- Technical layer folders (`components/`, `services/`, `utils/`, `helpers/`, `hooks/`, `lib/`) exist directly under `apps/web/src/` or `apps/worker/src/` — must be grouped by business domain (e.g., `apps/web/src/wallet/components/`, `apps/worker/src/matchmaking/services/`)
 - Over-engineering: adding what's not directly requested
 - Unnecessary comments, docstrings, or type annotations on unchanged code
 - TODOs, FIXMEs, or placeholder comments in committed code
@@ -75,6 +75,8 @@ REQUIRE:
 - Re-verify balances atomically in `createDuel()` (race condition with `withdraw()`)
 - Verify `duel.status == ACTIVE` in VRF callback (late callbacks)
 - Emit events for EVERY operation that moves funds or changes state
+- VRF-dependent state changes must implement timeout/cancellation — if VRF callback never arrives, users must be able to refund/cancel after N blocks (prevents fund lockup)
+- UUPS upgrade implementation must preserve storage layout gaps (`__gap`) — storage collision on upgrade is a BLOCKER
 
 ---
 
@@ -119,11 +121,13 @@ REJECT if:
 - >20 concurrent connections per IP without block or CAPTCHA — first line against connection-exhaustion DoS
 - SIWE nonce not marked invalid on logout／disconnect
 - Connection closed with code 1000 on rate-limit violation — use 1008 (policy violation)
+- WS server without heartbeat/ping-pong with 30s timeout — stale connections must be dropped (BLOCKER)
 
 REQUIRE:
 - SIWE message nonce stored server-side in session state before signing
 - ``sessionId`` → ``Set<WebSocket>`` mapping maintained so logout/disconnect closes all connections
 - Reverse proxy ``Origin`` check as defense-in-depth layer (Nginx/Cloudflare/Railway)
+- SIWE session tokens rotated upon critical state transitions (e.g., entering a duel) — prevents session hijacking mid-game
 
 ### Smart Contract / On-Chain Security
 
@@ -136,7 +140,7 @@ REJECT if:
 - Commit-reveal: missing ``revealed`` flag — enables replay attack (BLOCKER)
 - ``approve()`` to change existing non-zero allowance — must approve(0) then approve(new) (BLOCKER)
 - UUPS upgrade without ``_authorizeUpgrade`` checking ``onlyOwner`` (BLOCKER)
-- UUPS upgrade without ``Ownable2Step`` — single-step ownership transfer is irreversible on mistake (BLOCKER)
+- UUPS upgrade path lacks 2-step ownership transfer — if using `Ownable`, must use `Ownable2Step`; if using `AccessControl`, `DEFAULT_ADMIN_ROLE` must be managed by a multisig or custom 2-step role transfer contract (BLOCKER)
 - Business logic invariants (balance sum, inDuel consistency, fee exactness) without fuzz/property-based tests (BLOCKER — $486M Klever incident)
 - Front-runnable window between state transition and fund resolution
 - ``initialize()`` callable after deployment — missing ``_disableInitializers()`` in constructor (BLOCKER)
@@ -210,9 +214,9 @@ REJECT if:
 - ``crypto.randomUUID()`` for CSP nonces — 122 bits, OWASP minimum is 128; use ``crypto.randomBytes(16)``
 
 REQUIRE:
-- Env vars validated at startup via Zod schema + ``process.exit(1)`` on failure — never log values
+- Env vars validated at startup via Zod schema OR strict custom validator that calls `process.exit(1)` on failure — never log values
 - API keys, RPC URLs with keys from env vars, never from source
-- Code touching funds must include ``// @security`` comment explaining the flow
+- Fund-moving functions must include a JSDoc `@security` tag explaining the trust boundary and re-entrancy guarantees
 
 ### Security Logging & Audit (NEW)
 
@@ -302,16 +306,18 @@ REJECT if:
 - Unconditional `it.skip` / `describe.skip` / `test.skip` without allowed form (BLOCKER)
 - `describe.skip` blocks used as documentation containers (BLOCKER)
 - `it.todo()` without preceding `// TODO-SPEC:` comment (BLOCKER)
-- `test.skip(true, ...)` without preceding `// BLOCKED-BY:` comment (BLOCKER)
+- `test.skip(true, ...)` without preceding `// BLOCKED-BY:` comment (BLOCKER — must match exact format: `// BLOCKED-BY: <issue-url> — alt coverage: <path>`)
 
 REQUIRE:
 - `loadFixture` for Hardhat test setup
+- Mutation testing (Stryker) passing at ≥75% on critical financial logic (Vault, GameResolver) — tests must catch logic mutations, not just line coverage
+- Smart contract tests must include boundary value analysis for fee distribution (e.g., 0 USDC, 1 wei, max uint256)
 
 Allowed skip/todo forms:
 - `test.skip(condition, "reason")` — Playwright runtime conditional
 - `const describeIfX = X_AVAILABLE ? describe : describe.skip` — boolean gate
 - `it.todo("<spec name>")` with `// TODO-SPEC:` marker
-- `test.skip(true, "BLOCKED-BY: <issue> — alt coverage: <path>")` with `// BLOCKED-BY:` marker
+- `test.skip(true, "BLOCKED-BY: <issue-url> — alt coverage: <path>")` with `// BLOCKED-BY:` comment as exact preceding marker
 
 ---
 

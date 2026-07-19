@@ -41,6 +41,68 @@
       }
     }
   },
+  "agent": {
+    "general": {
+      "model": "nan/qwen3.6"
+    },
+    "explore": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-apply": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-archive": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-design": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-explore": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-init": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-onboard": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-propose": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-spec": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-tasks": {
+      "model": "nan/qwen3.6"
+    },
+    "sdd-verify": {
+      "model": "nan/qwen3.6"
+    },
+    "review-risk": {
+      "model": "nan/qwen3.6"
+    },
+    "review-readability": {
+      "model": "nan/qwen3.6"
+    },
+    "review-reliability": {
+      "model": "nan/qwen3.6"
+    },
+    "review-resilience": {
+      "model": "nan/qwen3.6"
+    },
+    "review-refuter": {
+      "model": "nan/qwen3.6"
+    },
+    "jd-judge-a": {
+      "model": "nan/qwen3.6"
+    },
+    "jd-judge-b": {
+      "model": "nan/qwen3.6"
+    },
+    "jd-fix-agent": {
+      "model": "nan/qwen3.6"
+    }
+  },
   "plugin": [
     "./.opencode/plugins/ponytail.mjs",
     "./.opencode/plugins/hooks-bridge/index.ts"

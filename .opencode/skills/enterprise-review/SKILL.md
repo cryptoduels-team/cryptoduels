@@ -607,24 +607,52 @@ La narrativa NO es un listado de bullets ni un resumen técnico denso. Es un rel
 | Contenido | estado y métricas | historia con ejemplos CryptoDuels |
 | Cuando | durante el review (cada ronda) | al final, antes de ship |
 
-## Fase Final: Ship (opcional)
+## Fase Final: Sprint Journal + Interactive Decision
 
 ### F.0: Sprint Journal
 
 Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope drift, security grade, métricas. Guardar en `sprint/{branch}/{HEAD-SHA-7}`.
 
-### F.1-F.4: Decisión de ship con Soft Gate
+### F.1: Decisión interactiva post-review
 
-| Situación | Acción |
-|---|---|
-| 0 CRITICAL + 0 HIGH sin resolver | Mostrar dashboard final + `git diff --stat` → **Soft Gate**: `Automated review CLEARED. ¿Proceder con Ship? (y/n)` |
-| 1+ CRITICAL/HIGH sin resolver | BLOQUEO — listar issues pendientes |
+**OBLIGATORIO** — usar `question` tool para preguntar al director qué hacer después del review. El review termina con una decisión humana, no con un "done" silencioso.
+
+**Pre-condición**: mostrar el dashboard final + `git diff --stat` + narrativa ANTES de la pregunta. El director necesita ver el resultado completo antes de decidir.
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  REVIEW COMPLETADO                                      │
+│                                                         │
+│  Veredicto: CLEARED / ESCALATED                        │
+│  Rondas ejecutadas: R0 + R1 + R2 + R3                  │
+│  Findings resueltos: N BLOCKER, N CRITICAL, N WARNING  │
+│  Judgment-day: N/A | APPROVED | ESCALATED               │
+│                                                         │
+│  [mostrar dashboard + diff stat + narrativa aquí]       │
+└─────────────────────────────────────────────────────────┘
+```
+
+Usar `question` tool con estas opciones:
+
+| Opción | Acción |
+|--------|--------|
+| **Ship (crear PR)** | Ejecutar `/ship` — push + PR + post-merge verification |
+| **Ship (dry-run)** | Ejecutar `/ship --dry-run` — simular sin hacer push |
+| **Re-review** | Volver a R1 con diff incremental (nuevo ciclo) |
+| **Aplicar fixes pendientes** | Si quedaron items ASK/WARNING, resolverlos ahora |
+| **Detener** |Cerrar el review sin hacer ship. El director puede reanudar después con `/enterprise-review` |
+
+**Flujo**:
+
+1. Si veredicto = **CLEARED** (0 CRITICAL + 0 HIGH): opciones = Ship, Ship (dry-run), Re-review, Detener
+2. Si veredicto = **ESCALATED** (1+ CRITICAL/HIGH): opciones = Aplicar fixes pendientes, Re-review, Detener. **NO ofrecer Ship** — no está listo.
+3. Si el director elige **Ship**: invalidar cache de review si pasaron > 30 min desde el último gate, luego ejecutar `/ship`
+4. Si el director elige **Re-review**: volver a R1 con `BASELINE_SHA` actualizado
+5. Si el director elige **Detener**: guardar estado en Engram `review/{branch}/{sha7}/state` con `status: paused` para poder reanudar
 
 **Soft Gate**: por defecto, el humano debe confirmar antes del ship. Ningún agente hace merge automático a main/producción sin validación humana final — un LLM puede haber alucinado un test que pasa pero valida un comportamiento incorrecto.
 
 Flag `--auto-ship`: omite el gate para CI/CD desatendido. Requiere registrar en Engram `review/{branch}/{sha7}/auto-ship` con justificación del contexto automatizado.
-
-Si el usuario acepta `/ship`, **invalidar la cache de review** si pasaron > 30 min desde el último gate (HEAD puede haber cambiado fuera del control del review).
 
 ## Reglas duras
 
