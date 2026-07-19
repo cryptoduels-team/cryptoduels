@@ -6,7 +6,8 @@
  * checkGameEnd, endGame, endGameWin, endGameDraw.
  *
  * @security All game-ending paths are server-authoritative — the client
- * NEVER decides the outcome. The `onGameEnd` callback fires exactly once.
+ * NEVER decides the outcome. The `onGameEnd` callback fires once, with
+ * an automatic single retry on transient failure before manual recovery.
  */
 
 import { logger } from '../logger.js';
@@ -101,8 +102,10 @@ export function endGame(
           removeGame(duelId);
         })
         .catch((retryErr) => {
+          // @security ESCALATION: both attempts failed — duel stuck in 'resolving'
           logger.error('chess:on_game_end_retry_failed', {
             duelId: duelId.toString(),
+            attempt: 2,
             error: retryErr instanceof Error ? retryErr.message : String(retryErr),
           });
           // State preserved as 'resolving' for manual recovery

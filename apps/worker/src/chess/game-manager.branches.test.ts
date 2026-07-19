@@ -262,7 +262,7 @@ describe('ChessGameManager — branch coverage', () => {
       );
       expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
         'chess:on_game_end_retry_failed',
-        expect.objectContaining({ duelId: '1', error: 'persistence_failed' }),
+        expect.objectContaining({ duelId: '1', attempt: 2, error: 'persistence_failed' }),
       );
       // State preserved for manual recovery — stuck in 'resolving', game still in map
       expect(m.getGame(1n)).toBeDefined();
