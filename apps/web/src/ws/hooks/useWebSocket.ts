@@ -61,7 +61,7 @@ export function useWebSocket({
         return;
       }
       ws.send(JSON.stringify(msg));
-      const corrId = (msg as Record<string, unknown>).correlationId as string | undefined;
+      const corrId = 'correlationId' in msg ? String((msg as { correlationId: unknown }).correlationId) : undefined;
       if (corrId) {
         pendingRequestsRef.current.set(corrId, { ts: Date.now(), resolved: false });
         const cleanup = () => {
@@ -276,7 +276,6 @@ export function useWebSocket({
     } else if (!isConnected || !address) {
       // Wallet disconnected — close WS cleanly
       wsRef.current?.close(1000, 'wallet_disconnected');
-       
       setState('disconnected');
     }
   }, [isConnected, address, connectorClient]);

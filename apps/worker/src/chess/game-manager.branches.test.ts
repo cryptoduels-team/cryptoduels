@@ -250,14 +250,19 @@ describe('ChessGameManager — branch coverage', () => {
       m.createGame(1n, PLAYER_A, PLAYER_B, false);
       m.handleResign(1n, PLAYER_A);
 
-      // Flush microtasks for the rejected promise
+      // Flush microtasks for the rejected promise (attempt 1 + retry)
       await vi.advanceTimersByTimeAsync(0);
       await vi.advanceTimersByTimeAsync(0);
 
-      expect(failing).toHaveBeenCalledTimes(1);
+      // Retry once before giving up — 2 calls total
+      expect(failing).toHaveBeenCalledTimes(2);
       expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
         'chess:on_game_end_error',
         expect.objectContaining({ duelId: '1', error: 'persistence_failed' }),
+      );
+      expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
+        'chess:on_game_end_retry_failed',
+        expect.objectContaining({ duelId: '1', attempt: 2, error: 'persistence_failed' }),
       );
       // State preserved for manual recovery — stuck in 'resolving', game still in map
       expect(m.getGame(1n)).toBeDefined();
