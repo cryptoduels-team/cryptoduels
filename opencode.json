@@ -1,6 +1,11 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": ["GGA-rules.md", "contracts/AGENTS.md", "apps/*/AGENTS.md", "packages/*/AGENTS.md"],
+  "instructions": [
+    "GGA-rules.md",
+    "contracts/AGENTS.md",
+    "apps/*/AGENTS.md",
+    "packages/*/AGENTS.md"
+  ],
   "permission": {
     "bash": {
       "*": "allow",
@@ -13,15 +18,29 @@
       "chmod 777": "ask",
       "sudo *": "ask"
     },
-    "read": { "*": "allow" },
-    "edit": { "*": "allow" },
-    "glob": { "*": "allow" },
-    "grep": { "*": "allow" },
-    "list": { "*": "allow" },
-    "task": { "*": "allow" },
+    "read": {
+      "*": "allow"
+    },
+    "edit": {
+      "*": "allow"
+    },
+    "glob": {
+      "*": "allow"
+    },
+    "grep": {
+      "*": "allow"
+    },
+    "list": {
+      "*": "allow"
+    },
+    "task": {
+      "*": "allow"
+    },
     "webfetch": "allow",
     "websearch": "allow",
-    "external_directory": { "*": "allow" }
+    "external_directory": {
+      "*": "allow"
+    }
   },
   "provider": {
     "tokenrouter": {
@@ -105,6 +124,19 @@
   },
   "plugin": [
     "./.opencode/plugins/ponytail.mjs",
-    "./.opencode/plugins/hooks-bridge/index.ts"
-  ]
+    "./.opencode/plugins/hooks-bridge/index.ts",
+    "~/.config/opencode/plugins/crg-plugin.ts"
+  ],
+  "mcp": {
+    "code-review-graph": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "code-review-graph",
+        "serve",
+        "--repo",
+        "Z:\\DEV\\cryptoduels"
+      ]
+    }
+  }
 }

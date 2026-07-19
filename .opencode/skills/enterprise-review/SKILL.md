@@ -244,6 +244,29 @@ Capturar `git rev-parse HEAD` como `BASELINE_SHA`. Cada ronda posterior corre el
 
 Si diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/**` o `**/operator**` → cargar skill `self-security-audit` para integrar en R2.
 
+### Paso 0.6: Graph risk preview (code-review-graph)
+
+Usar las MCP tools del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura:
+
+```
+[GRAPH] detect_changes (vía MCP: detect_changes)
+[GRAPH] → Risk scores (0-10) por archivo del diff
+[GRAPH] → Impacto priorizado (bridge nodes tocados, hubs)
+[GRAPH] get_affected_flows (vía MCP: get_affected_flows)
+[GRAPH] → Flujos de ejecución críticos que toca el diff
+[GRAPH] → Si toca "duelo resolution flow" o "deposit flow"
+[GRAPH]   → RECLASIFICAR a SUBSTANTIAL (aunque sea ≤3 archivos)
+[GRAPH] get_impact_radius(max_depth=1)
+[GRAPH] → Blast radius cuantificado
+[GRAPH] → Si >10 archivos impactados → RECLASIFICAR a SUBSTANTIAL
+
+[GRAPH] get_hub_nodes(top_n=5)
+[GRAPH] → Hubs en el camino del cambio
+[GRAPH] → Si GameResolver o Vault aparecen → precaución (blast radius grande)
+```
+
+**Reclasificación por grafo**: si el risk score del grafo indica alta criticidad, o si los flujos/flujos críticos afectados son >3, reclasificar SUBSTANTIAL aunque el conteo de archivos diga MODERATE. Registrar en `review/{branch}/{sha7}/R0/graph-risk`.
+
 ### Gate R0
 
 Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar al usuario.
@@ -253,6 +276,25 @@ Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar
 ## R1 — Discovery
 
 **Objetivo**: identificar todos los hallazgos en el diff. Cast wide net.
+
+### Paso 1.0: Graph context enrichment (pre-motor)
+
+Antes de lanzar el motor de review, enriquecer el contexto con el grafo estructural. El resultado alimenta a los 4R agents (SUBSTANTIAL) o al code-review inline (MODERATE) como input adicional:
+
+```
+[GRAPH] get_review_context (vía MCP: get_review_context)
+[GRAPH] → Contexto enfocado: impacto + flows afectados + risk
+[GRAPH] → Pasar este contexto a los agents como input adicional
+[GRAPH]   (no reemplaza el diff, lo complementa)
+[GRAPH] get_impact_radius(max_depth=2)
+[GRAPH] → Blast radius detallado para los archivos del diff
+[GRAPH] → Si el radio es mayor que el estimado en R0, ajustar expectativas
+[GRAPH] query_graph(tests_for, target=module_name)
+[GRAPH] → Tests existentes para los módulos tocados
+[GRAPH] → Pasar a los agents para que verifiquen cobertura de regresión
+```
+
+Para SUBSTANTIAL, pasar el contexto del grafo a los 4R agents como `graph_context` adicional en el prompt de cada agente, antes del diff. Para MODERATE, inyectar los hallazgos más relevantes en el prompt de `code-review`.
 
 ### Paso 1.1: Análisis con motor seleccionado (con assertion de completion)
 
@@ -373,6 +415,23 @@ Guardar en Engram con `topic_key: review/{branch}/{HEAD-SHA-7}/R1`.
 
 Motor seleccionado (ver "Review Motor Selection") con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero. Para SUBSTANTIAL, re-delegar a 4R agents con el diff incremental actualizado.
 
+### Paso 2.1b: Graph coupling check
+
+Usar el grafo estructural para detectar acoplamientos inesperados y hubs en el código tocado. Esto revela deuda arquitectural que un reviewer textual pasaría por alto:
+
+```
+[GRAPH] get_surprising_connections (vía MCP: get_surprising_connections)
+[GRAPH] → Acoplamientos inesperados en el código tocado
+[GRAPH] → Ej: "El contrato Vault importa de un módulo de UI"
+[GRAPH]   → finding MEDIUM (dependency inversion violada)
+[GRAPH] get_hub_nodes(top_n=5)
+[GRAPH] → Hubs en el camino del cambio
+[GRAPH] → Si GameResolver o Vault son hubs con 30+ edges
+[GRAPH]   → precaución: cambios aquí tienen blast radius grande
+```
+
+Los hallazgos se clasifican como MEDIUM (dependencia inversion violada) o WARNING (hub precaución) y entran en la resolución de R2 (Paso 2.3).
+
 ### Paso 2.2: Verificar root-cause de fixes R1
 
 Para cada fix de R1:
@@ -412,6 +471,24 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R2`.
 ### Paso 3.1: Review focalizado + simplificación
 
 Motor seleccionado con foco en D2 (simplificación) + D4 (diseño de tipos) para detectar DRY, complejidad, abstracciones innecesarias. Para SUBSTANTIAL con 4R agents, focalizar en `review-readability` (D2) + `review-reliability` (D4); los otros dos lentes no aportan en Polish.
+
+### Paso 3.1a: Graph quality check (Polish)
+
+Usar las MCP tools del grafo para métricas objetivas de calidad en los archivos tocados. Los hallazgos se clasifican como LOW (simplificar) o SUGGESTION (tech-debt):
+
+```
+[GRAPH] find_large_functions (vía MCP: find_large_functions)
+[GRAPH] → Funciones que exceden 50 líneas en archivos tocados
+[GRAPH] → finding LOW (simplificar en polish)
+[GRAPH] refactor_tool(mode=dead_code, kind=Function)
+[GRAPH] → Funciones sin referencias en los módulos tocados
+[GRAPH] → finding SUGGESTION (eliminar si no se usan)
+[GRAPH] get_knowledge_gaps()
+[GRAPH] → Debilidades estructurales en las áreas tocadas
+[GRAPH] → finding SUGGESTION (tech-debt para futuro)
+```
+
+Los findings LOW se resuelven en el Paso 3.2 (fixes LOW). Los SUGGESTION se registran en el dashboard como tech-debt.
 
 ### Paso 3.1b: LSP find_references (validación de renombrados y cambios de API)
 
