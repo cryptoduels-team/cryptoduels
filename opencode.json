@@ -125,13 +125,14 @@
   "plugin": [
     "./.opencode/plugins/ponytail.mjs",
     "./.opencode/plugins/hooks-bridge/index.ts",
-    "~/.config/opencode/plugins/crg-plugin.ts"
+    "./.opencode/plugins/crg-plugin.ts"
   ],
   "mcp": {
     "code-review-graph": {
       "type": "local",
       "command": [
-        "uvx",
+        "npx",
+        "-y",
         "code-review-graph",
         "serve",
         "--repo",

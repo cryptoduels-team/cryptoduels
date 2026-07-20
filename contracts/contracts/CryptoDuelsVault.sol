@@ -370,6 +370,7 @@ contract CryptoDuelsVault is
     /// @notice Update GameResolver. Only call when no ACTIVE duels exist.
     function setGameResolver(address _resolver) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (_resolver == address(0)) revert ZeroAddress();
+        if (activeDuelCount > 0) revert ActiveDuelsExist();
         address old = gameResolver;
         gameResolver = _resolver;
         emit GameResolverUpdated(old, _resolver);
@@ -443,6 +444,7 @@ contract CryptoDuelsVault is
         if (nextScheduledUpgrade == 0 || block.timestamp < nextScheduledUpgrade) revert UpgradeDelayNotMet(block.timestamp, nextScheduledUpgrade == 0 ? 0 : nextScheduledUpgrade);
         if (pendingUpgradeImpl == address(0)) revert UpgradeNotScheduled();
         if (newImpl != pendingUpgradeImpl) revert UpgradeNotScheduled();
+        if (activeDuelCount > 0) revert ActiveDuelsExist();
         address impl = pendingUpgradeImpl;
         nextScheduledUpgrade = 0;
         pendingUpgradeImpl = address(0);
@@ -457,6 +459,7 @@ contract CryptoDuelsVault is
 
     /// @notice Cancel a scheduled upgrade. Only DEFAULT_ADMIN_ROLE.
     function cancelScheduledUpgrade() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (activeDuelCount > 0) revert ActiveDuelsExist();
         address prevImpl = pendingUpgradeImpl;
         pendingUpgradeImpl = address(0);
         nextScheduledUpgrade = 0;
