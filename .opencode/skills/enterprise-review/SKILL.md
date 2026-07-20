@@ -246,6 +246,8 @@ Si diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/
 
 ### Paso 0.6: Graph risk preview (code-review-graph)
 
+**Salteo seguro**: Si las MCP tools del server `code-review-graph` no están disponibles, saltar toda la sección del grafo. Continuar al Paso 0.7 sin impacto en la clasificación.
+
 Usar las MCP tools del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura:
 
 ```

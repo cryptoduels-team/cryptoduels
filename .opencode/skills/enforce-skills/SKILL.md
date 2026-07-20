@@ -587,6 +587,8 @@ Tras recibir el resultado:
 ```
 
 3. **Graph query (code-review-graph) — tests existentes y dependencias del modulo**. El grafo estructural del codebase puede encontrar tests relacionados y mapear dependencias ANTES de escribir los tests nuevos, usando las MCP tools del grafo local:
+
+**Salteo seguro**: Si no se puede llamar a las MCP tools del server `code-review-graph`, continuar sin el grafo. No bloquear el pipeline.
 ```
 [GRAPH] query_graph(tests_for, target=ModuleName)
 [GRAPH] → Encuentra tests existentes para el módulo bajo prueba
@@ -911,6 +913,8 @@ Este paso captura conocimiento que el Paso 4 no encontro porque no sabias aun qu
 
 ### Graph pre-edit check (Fase 2.7 — archivos del diff)
 
+**Salteo seguro**: Si las MCP tools del server `code-review-graph` no están disponibles, saltar esta verificación y continuar con LSP/Engram como fallback.
+
 Antes de la primera edición de cada archivo, usar el grafo estructural para entender el blast radius y las dependencias. Esto es complementario al LSP y Engram — no los reemplaza:
 
 ```
@@ -969,6 +973,8 @@ Guardar progreso en Engram: `sdd/{change-name}/apply-progress`
 **DELEGAR** a sub-agente `sdd-apply` o `general`.
 
 ### Prompt para sub-agente
+
+**Salteo seguro**: Si el server `code-review-graph` no responde, saltar el refactor pass y continuar con revisión manual.
 
 ```
 Refactorizar el código implementado en el Paso 9, simplificando sin romper tests.
@@ -1106,6 +1112,8 @@ Devuelve:
 ```
 
 ### Graph verify check
+
+**Salteo seguro**: Si `detect_changes` falla, continuar con verificación manual. No bloquear el pipeline.
 
 Ejecutar `detect_changes --brief` como validación adicional post-implementación, usando las MCP tools del grafo:
 
