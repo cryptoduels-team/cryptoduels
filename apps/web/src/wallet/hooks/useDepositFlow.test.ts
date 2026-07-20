@@ -44,9 +44,14 @@ vi.mock('@/wallet/lib/parse-errors', () => ({
   }),
 }));
 
+vi.mock('@/wallet/lib/error-logger', () => ({
+  useErrorLogger: vi.fn(),
+}));
+
 import { useQueryClient } from '@tanstack/react-query';
 // Import mocked modules to configure per-test
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
+import { USDC_ADDRESS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useDepositFlow } from '@/wallet/hooks/useDepositFlow';
 import {
   ADDRESS,
@@ -190,11 +195,13 @@ describe('useDepositFlow', () => {
     // refetchAllowance returns sufficient allowance
     mockRefetchAllowance.mockResolvedValue({ data: 10_000_000n });
 
+    mockWriteApprove.mockResolvedValue(APPROVE_TX);
     mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
-    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
-    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      receipt,
-    );
+    // 2 receipts: deposit → approve(0) revoke
+    // biome-ignore lint/style/noNonNullAssertion: test assertion
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(receipt)                               // deposit
+      .mockResolvedValueOnce({ status: 'success', logs: [] });      // approve(0) revoke
 
     const { result } = renderHook(() => useDepositFlow());
 
@@ -203,9 +210,10 @@ describe('useDepositFlow', () => {
     });
 
     expect(result.current.step).toBe('done');
-    expect(mockWriteApprove).not.toHaveBeenCalled();
     expect(mockWriteDeposit).toHaveBeenCalledOnce();
     expect(result.current.approveTxHash).toBeUndefined();
+    // approve(0) revocation is called after deposit success
+    expect(mockWriteApprove).toHaveBeenCalledOnce();
     expect(result.current.depositTxHash).toBe(DEPOSIT_TX);
   });
 
@@ -256,7 +264,7 @@ describe('useDepositFlow', () => {
       });
 
       expect(result.current.step).toBe('error');
-      expect(result.current.error).toBe('Configuración incompleta: dirección USDC no configurada');
+      expect(result.current.error).toBe('Configuración incompleta: dirección de contrato no configurada');
     } finally {
       Object.defineProperty(addressesMock, 'USDC_ADDRESS', {
         value: origUsdc,
@@ -286,7 +294,7 @@ describe('useDepositFlow', () => {
       });
 
       expect(result.current.step).toBe('error');
-      expect(result.current.error).toBe('Configuración incompleta: dirección Vault no configurada');
+      expect(result.current.error).toBe('Configuración incompleta: dirección de contrato no configurada');
     } finally {
       Object.defineProperty(addressesMock, 'VAULT_ADDRESS', {
         value: origVault,
@@ -368,5 +376,91 @@ describe('useDepositFlow', () => {
 
     expect(result.current.step).toBe('error');
     expect(result.current.error).toBe('Transacción revertida');
+  });
+
+  describe('post-deposit approval revocation', () => {
+    it('LLAMA approve(0) al completar el deposit', async () => {
+      const { publicClient } = setupDefaultMocks();
+      const amount = parseUnits('5', 6);
+      const receipt = createDepositReceipt(ADDRESS, amount);
+
+      mockWriteApprove.mockResolvedValue(APPROVE_TX);
+      mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+
+      // 3 receipts: approve → deposit → approve(0)
+      // biome-ignore lint/style/noNonNullAssertion: test assertion
+      (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce({ status: 'success', logs: [] })  // approve
+        .mockResolvedValueOnce(receipt)                              // deposit
+        .mockResolvedValueOnce({ status: 'success', logs: [] });    // approve(0)
+
+      const { result } = renderHook(() => useDepositFlow());
+
+      await act(async () => {
+        await result.current.deposit('5');
+      });
+
+      expect(result.current.step).toBe('done');
+      expect(mockWriteApprove).toHaveBeenCalledTimes(2);
+      // Second call: approve(0)
+      expect(mockWriteApprove.mock.calls[1][0]).toMatchObject({
+        address: USDC_ADDRESS,
+        functionName: 'approve',
+        args: [VAULT_ADDRESS, 0n],
+      });
+    });
+
+    it('si approve(0) falla, el flujo continúa a done', async () => {
+      const { publicClient } = setupDefaultMocks();
+      const amount = parseUnits('5', 6);
+      const receipt = createDepositReceipt(ADDRESS, amount);
+
+      mockWriteApprove.mockResolvedValueOnce(APPROVE_TX);
+      // Second call (approve(0)) rejects
+      mockWriteApprove.mockRejectedValueOnce(new Error('reverted'));
+      mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+
+      // Only 2 receipts: approve → deposit (approve(0) never gets a receipt)
+      // biome-ignore lint/style/noNonNullAssertion: test assertion
+      (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce({ status: 'success', logs: [] })  // approve
+        .mockResolvedValueOnce(receipt);                          // deposit
+
+      const { result } = renderHook(() => useDepositFlow());
+
+      await act(async () => {
+        await result.current.deposit('5');
+      });
+
+      // approve(0) error is swallowed — flow completes
+      expect(result.current.step).toBe('done');
+      expect(result.current.error).toBeNull();
+    });
+
+    it('approve(0) exitoso → no interrumpe el flujo', async () => {
+      const { publicClient } = setupDefaultMocks();
+      const amount = parseUnits('5', 6);
+      const receipt = createDepositReceipt(ADDRESS, amount);
+
+      mockWriteApprove.mockResolvedValue(APPROVE_TX);
+      mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+
+      // 3 receipts: approve → deposit → approve(0)
+      // biome-ignore lint/style/noNonNullAssertion: test assertion
+      (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce({ status: 'success', logs: [] })  // approve
+        .mockResolvedValueOnce(receipt)                            // deposit
+        .mockResolvedValueOnce({ status: 'success', logs: [] });   // approve(0)
+
+      const { result } = renderHook(() => useDepositFlow());
+
+      await act(async () => {
+        await result.current.deposit('5');
+      });
+
+      expect(result.current.step).toBe('done');
+      expect(result.current.confirmedAmount).toBe(amount);
+      expect(mockWriteApprove).toHaveBeenCalledTimes(2);
+    });
   });
 });

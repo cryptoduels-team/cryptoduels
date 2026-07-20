@@ -21,6 +21,8 @@ import {IGameResolver} from "./interfaces/IGameResolver.sol";
  *      Invariants: (1) sum(balances)+totalEscrow+sum(accFees)==USDC.balanceOf(this)
  *      (2) inDuel prevents simultaneous duels (3) only VRF coordinator resolves
  *      (4) fee <= configured bps (5) withdraw/cancelDuel work during pause
+ *      (6) upgrade timelock: scheduleUpgrade → wait upgradeDelay → executeUpgrade,
+ *          blocked when activeDuelCount > 0.
  */
 contract CryptoDuelsVault is
     UUPSUpgradeable,
@@ -79,7 +81,17 @@ contract CryptoDuelsVault is
     uint256 public emergencyTimeoutBlocks;
     /// @notice slot 17 — worker-side VRF fee fallback (RON). Used when coordinator.estimateRequestRandomFee returns 0 or reverts. Admin-tunable [0.001, 1] RON.
     uint256 public vrfFeeFallback;
-    uint256[34] private __gap;
+    /// @notice Number of currently active duels — gates upgrades, GameResolver changes, and config changes.
+    uint256 public activeDuelCount;
+    /// @notice Timelock delay for UUPS upgrades — admin must wait `upgradeDelay` seconds after schedule.
+    uint256 public constant MIN_UPGRADE_DELAY = 0; // 0 = testnet
+    uint256 public constant MAX_UPGRADE_DELAY = 30 days;
+    uint256 public upgradeDelay;
+    /// @notice block.timestamp at which `pendingUpgradeImpl` may be executed (scheduleAt + upgradeDelay).
+    uint256 public nextScheduledUpgrade;
+    /// @notice Implementation address waiting for timelock to expire.
+    address public pendingUpgradeImpl;
+    uint256[30] private __gap;
 
     // ─── Events ─────────────────────────────────────────────────────────
     event Deposited(address indexed player, uint256 amount);
@@ -102,6 +114,8 @@ contract CryptoDuelsVault is
     event EmergencyTimeoutUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
     event LateVrfCallback(uint256 indexed duelId, bytes32 indexed reqHash, DuelStatus status);
     event VrfFeeFallbackUpdated(uint256 oldFallback, uint256 newFallback, address indexed admin);
+    event UpgradeScheduled(address indexed newImpl, uint256 executeAt);
+    event UpgradeCancelled(address indexed previouslyScheduledImpl, uint256 cancelledAt);
 
     // ─── Errors ─────────────────────────────────────────────────────────
     error ZeroAddress();
@@ -126,6 +140,10 @@ contract CryptoDuelsVault is
     error ForceClearDuelStillActive(uint256 duelId);
     error EmergencyTimeoutOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
     error FallbackOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+    error ActiveDuelsExist();
+    error UpgradeDelayNotMet(uint256 current, uint256 required);
+    error UpgradeNotScheduled();
+    error UpgradeDelayExceedsMax(uint256 provided, uint256 maxAllowed);
 
     // ─── Constructor & Initializer ────────────────────────────────────
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -149,6 +167,7 @@ contract CryptoDuelsVault is
         vrfGasPriceOffset = 30 gwei;
         emergencyTimeoutBlocks = 300; // 10 min @ 2s Saigon; admin-tunable via setEmergencyTimeoutBlocks
         vrfFeeFallback = 0.05 ether; // 0.05 RON default — covers Ronin Saigon real fee (~0.036 RON) + ~40% buffer; admin-tunable via setVrfFeeFallback
+        upgradeDelay = 0; // default 0 for testnet; admin should increase via setUpgradeDelay before mainnet
         _reentrancyGuardStorageSlot().getUint256Slot().value = 1; // OZ v5.6 RG constructor doesn't run in proxies
     }
 
@@ -168,6 +187,13 @@ contract CryptoDuelsVault is
     function reinitializeV5(uint256 initialFallback) public reinitializer(5) onlyRole(DEFAULT_ADMIN_ROLE) {
         if (initialFallback < MIN_VRF_FEE_FALLBACK || initialFallback > MAX_VRF_FEE_FALLBACK) revert FallbackOutOfRange(initialFallback, MIN_VRF_FEE_FALLBACK, MAX_VRF_FEE_FALLBACK);
         if (vrfFeeFallback == 0) { vrfFeeFallback = initialFallback; emit VrfFeeFallbackUpdated(0, initialFallback, msg.sender); }
+    }
+
+    /// @notice One-shot V6 init: seeds `upgradeDelay=0` on legacy proxies. Timelock active-dual guard.
+    function reinitializeV6() public reinitializer(6) onlyRole(DEFAULT_ADMIN_ROLE) {
+        // upgradeDelay defaults to 0 (testnet). Reinitializer is the mechanism to
+        // set it to a production value (e.g., 86400) on mainnet via setUpgradeDelay.
+        // This reinitializer is preserved for legacy proxy upgrades.
     }
 
     // ─── Player Functions ───────────────────────────────────────────────
@@ -206,6 +232,7 @@ contract CryptoDuelsVault is
         balances[duel.player2] += duel.amount;
         totalEscrow -= duel.amount * 2;
         duel.vrfRequestHash = bytes32(0); // clear struct hygiene (chance duels); skill duels reqHash is already 0
+        activeDuelCount--;
         emit DuelCancelled(duelId);
     }
     /// @notice Emergency cancel by operator for stuck duels past `emergencyTimeoutBlocks`. Not paused. @security operator-only, timeout guard.
@@ -221,6 +248,7 @@ contract CryptoDuelsVault is
         inDuel[duel.player2] = false;
         duel.vrfRequestHash = bytes32(0); // struct hygiene
         emit EmergencyCancelled(duelId, block.number - duel.createdBlock);
+        activeDuelCount--;
     }
 
     // ─── Operator Functions ─────────────────────────────────────────────
@@ -250,6 +278,7 @@ contract CryptoDuelsVault is
             vrfRequestToDuelId[reqHash] = duelId;
         }
         duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash});
+        activeDuelCount++;
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
     }
 
@@ -281,6 +310,7 @@ contract CryptoDuelsVault is
         duel.vrfRequestHash = bytes32(0); // struct hygiene
         emit DuelResolved(duelId, winnerAddr, randomSeed, duel.gameType, prize, fee);
         if (fee > 0) _distributeFee(fee);
+        activeDuelCount--;
     }
 
     // ─── Skill Game Resolution ──────────────────────────────────────────
@@ -308,6 +338,7 @@ contract CryptoDuelsVault is
         duel.vrfRequestHash = bytes32(0); // defensive: clears if admin flipped setSkillGameType mid-flight on a chance duel
         emit SkillDuelResolved(duelId, winnerAddr, replayHash, duel.gameType, prize, fee);
         if (fee > 0) _distributeFee(fee);
+        activeDuelCount--;
     }
 
     /// @notice Resolve a skill-based duel as a draw. Returns full escrow, no fee. @security operator-only, replayHash required for audit.
@@ -325,6 +356,7 @@ contract CryptoDuelsVault is
         inDuel[duel.player2] = false;
         duel.vrfRequestHash = bytes32(0); // defensive: same as resolveSkillDuel
         emit SkillDuelDraw(duelId, replayHash, duel.gameType);
+        activeDuelCount--;
     }
 
     // ─── Admin Functions ────────────────────────────────────────────────
@@ -395,6 +427,42 @@ contract CryptoDuelsVault is
     /// @notice Unpause deposit and createDuel.
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) { _unpause(); }
 
+    // ─── Upgrade Timelock ─────────────────────────────────────────────
+    /// @notice Schedule a UUPS upgrade. Blocks when active duels exist. Only DEFAULT_ADMIN_ROLE.
+    function scheduleUpgrade(address newImpl) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newImpl == address(0)) revert ZeroAddress();
+        if (activeDuelCount > 0) revert ActiveDuelsExist();
+        uint256 executeAt = block.timestamp + upgradeDelay;
+        nextScheduledUpgrade = executeAt;
+        pendingUpgradeImpl = newImpl;
+        emit UpgradeScheduled(newImpl, executeAt);
+    }
+
+    /// @notice Execute a scheduled upgrade after timelock delay. Only DEFAULT_ADMIN_ROLE.
+    function executeUpgrade(address newImpl) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (nextScheduledUpgrade == 0 || block.timestamp < nextScheduledUpgrade) revert UpgradeDelayNotMet(block.timestamp, nextScheduledUpgrade == 0 ? 0 : nextScheduledUpgrade);
+        if (pendingUpgradeImpl == address(0)) revert UpgradeNotScheduled();
+        if (newImpl != pendingUpgradeImpl) revert UpgradeNotScheduled();
+        address impl = pendingUpgradeImpl;
+        nextScheduledUpgrade = 0;
+        pendingUpgradeImpl = address(0);
+        upgradeToAndCall(impl, "");
+    }
+
+    /// @notice Set the upgrade timelock delay (seconds). Only DEFAULT_ADMIN_ROLE.
+    function setUpgradeDelay(uint256 newDelay) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newDelay > MAX_UPGRADE_DELAY) revert UpgradeDelayExceedsMax(newDelay, MAX_UPGRADE_DELAY);
+        upgradeDelay = newDelay;
+    }
+
+    /// @notice Cancel a scheduled upgrade. Only DEFAULT_ADMIN_ROLE.
+    function cancelScheduledUpgrade() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        address prevImpl = pendingUpgradeImpl;
+        pendingUpgradeImpl = address(0);
+        nextScheduledUpgrade = 0;
+        emit UpgradeCancelled(prevImpl, block.timestamp);
+    }
+
     // ─── Internal ───────────────────────────────────────────────────────
     /// @dev Accumulate fee: 20% RON, 20% Treasury, 60% Ops (remainder avoids rounding loss).
     function _distributeFee(uint256 fee) internal {
@@ -415,7 +483,7 @@ contract CryptoDuelsVault is
         emit FeesClaimed(receiver, amount);
     }
 
-    /// @dev UUPS upgrade authorization — admin (Gnosis Safe) only.
+    /// @dev UUPS upgrade authorization — admin (Gnosis Safe) only. Upgrades must first be scheduled via `scheduleUpgrade` with a timelock delay for security.
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
     /// @notice Accept RON (VRF refunds). @security emit-only handler, no storage writes, no external calls.

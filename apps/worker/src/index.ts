@@ -200,6 +200,39 @@ async function main(): Promise<void> {
 
   const deliveryManager = new DeliveryManager(sessions);
 
+  // WS-11: Periodic SIWE re-validation every 30 min from connection time.
+  // On timeout, the session lookup either succeeds (revalidate) or fails (close the socket).
+  const reauthIntervalMs = 30 * 60 * 1000;
+  const onAuthenticated: NonNullable<import('./ws/server.js').WsServerDeps['onAuthenticated']> = (ws) => {
+    const reauthTimer = setInterval(async () => {
+      if (!ws.authenticated) return;
+      try {
+        const session = sessions.get(ws.address!);
+        if (!session) {
+          ws.close(4001, 'Session expired');
+          return;
+        }
+        // Defense-in-depth: reject sessions whose last auth validation is stale
+        // (≥2× the reauth interval). Catches revocations that failed to propagate.
+        const maxAge = reauthIntervalMs * 2;
+        const now = Date.now();
+        if (ws.lastAuthValidation > 0 && (now - ws.lastAuthValidation) > maxAge) {
+          ws.close(4001, 'Session expired');
+          return;
+        }
+      } catch (err) {
+        // R1 Fix 2: Log and skip — don't mass-disconnect on Redis error
+        console.error(JSON.stringify({
+          event: 'ws:reauth_error',
+          playerId: ws.address,
+          error: String(err),
+          timestamp: new Date().toISOString(),
+        }));
+      }
+    }, reauthIntervalMs);
+    ws.reauthTimer = reauthTimer;
+  };
+
   const wsServer = new WsServer(healthServer.httpServer, {
     config,
     sessions,
@@ -217,6 +250,7 @@ async function main(): Promise<void> {
     pongManager: pong.manager,
     pauseController,
     fencingToken,
+    onAuthenticated,
   });
 
   pong.loop.start();
