@@ -220,11 +220,11 @@ export async function sendCreateDuel(params: CreateDuelParams): Promise<SendResu
     throw err;
   }
 
-  // 4. Poll for receipt (Ronin ~3s blocks)
+  // 4. Poll for receipt (post-L2: blocks 100-200ms)
   const receipt = await publicClient.waitForTransactionReceipt({
     hash,
     timeout: 60_000,
-    pollingInterval: 3_000,
+    pollingInterval: 250,
     onReplaced: (replacement) => {
       // Update in-flight tx tracker — do not throw
       console.warn({ original: hash, replacement: replacement.transaction.hash }, 'tx replaced');
@@ -254,8 +254,8 @@ export async function getGasParams() {
 
   const baseFee = block.baseFeePerGas ?? parseGwei('1');
   const FLOOR = parseGwei('20');
-  const suggested = suggestion?.standard?.maxPriorityFeePerGas
-    ? BigInt(suggestion.standard.maxPriorityFeePerGas)
+  const suggested = suggestion?.medium?.maxPriorityFeePerGas
+    ? BigInt(suggestion.medium.maxPriorityFeePerGas)
     : FLOOR;
 
   const maxPriorityFeePerGas = suggested > FLOOR ? suggested : FLOOR;
