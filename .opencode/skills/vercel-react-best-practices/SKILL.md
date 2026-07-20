@@ -4,8 +4,8 @@ description: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.4.0"
-  updated: "2026-07-16"
+  version: "2.5.0"
+  updated: "2026-07-20"
   stack:
     react: "19.2.7"
     nextjs: "16.2.6"
@@ -162,7 +162,7 @@ El React Compiler (`babel-plugin-react-compiler` 1.0) esta activo en CryptoDuels
 - El compiler estabiliza referencias de objetos automaticamente
 - Seguir las Rules of React estrictamente: no mutacion de estado, no efectos en render
 - El compiler genera memoizacion granular (por expresion, no por componente)
-- **ESLint**: `eslint-plugin-react-hooks@6` incluye las reglas del compiler en el preset `recommended-latest`. Reglas clave: `purity` (flags impure code in render), `refs` (flags reading/writing refs during render), `set-state-in-effect` (flags setState inside effect), `preserve-manual-memoization` (avisa cuando remover manual memoization cambiaria behavior)
+- **ESLint**: `eslint-plugin-react-hooks@7.1.1` incluye las reglas del compiler en el preset `recommended-latest`. Reglas clave: `purity` (flags impure code in render), `refs` (flags reading/writing refs during render, con validacion mejorada en 7.1.x), `set-state-in-effect` (flags setState inside effect, con deteccion mejorada en 7.1.x), `preserve-manual-memoization` (avisa cuando remover manual memoization cambiaria behavior), `component-hook-factories` (flags hooks que crean factories/closures de forma condicional — re-agregada en 7.1.1 tras ser removida accidentalmente en 7.1.0)
 - **Escape hatch**: usar la directiva `"use no memo"` al inicio de un componente para excluirlo del compiler temporalmente (fix el problema subyacente y elimina la directiva despues)
 - **Pinear version exacta en CI**: `--save-exact babel-plugin-react-compiler@1.0.0` si la cobertura de tests es baja
 
@@ -253,8 +253,9 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 
 ### React Compiler 1.0 (estable)
 
-- Purity, refs, set-state-in-effect, preserve-manual-memoization rules en `eslint-plugin-react-hooks@6`
+- Purity, refs, set-state-in-effect, preserve-manual-memoization, component-hook-factories rules en `eslint-plugin-react-hooks@7.1.1`
 - "use no memo" como escape hatch para excluir un componente del compiler temporalmente
+- 7.1.x: validacion mejorada en `refs` y `set-state-in-effect` (detecta mas patrones problematicos), `component-hook-factories` re-agregada tras remocion accidental en 7.1.0
 
 ### Next.js 16.2
 

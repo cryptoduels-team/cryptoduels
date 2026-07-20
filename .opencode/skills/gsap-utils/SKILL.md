@@ -270,26 +270,50 @@ gsap.to(".result-card", {
 - ❌ Assume **mapRange** / **normalize** handle units — they work on numbers only
 - ❌ Override or rely on undocumented behavior
 
-## Nuevas Helpers en v3.15 (separadas de gsap.utils)
+## Helper Functions Standalone (v3.15+)
 
-GSAP 3.15 añadió ~30 helper functions *standalone* (no en `gsap.utils`). Las relevantes para CryptoDuels:
+GSAP 3.15 añadió ~30 helper functions *standalone* (no en `gsap.utils`). Se importan con `import { name } from "gsap/helpers"` o desde CDN.
 
-- **pluckRandomFrom(array)** — pluck valores aleatorios sin repetición hasta agotar el array. Útil para seleccionar oponentes únicos por ronda.
+| Helper | Docs | Uso en CryptoDuels |
+|--------|------|-------------------|
+| `seamlessLoop` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/seamlessLoop) | Infinite scrolling banners, horizontal slider de logos sin costura (landing page) |
+| `stopOverscroll` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/stopOverscroll) | Previene bounce de scroll en iOS Safari en landing mobile |
+| `LottieScrollTrigger` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/LottieScrollTrigger) | Anima archivos Lottie atados a scroll-progress en landing page |
+| `trackDirection` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/trackDirection) | Detecta dirección del playhead sin `onReverse` — útil para replay de animaciones |
+| `getScrollLookup` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getScrollLookup) | Mapea elementos → posición de scroll (ScrollTrigger-aware) — dashboards animados |
+| `callAfterResize` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/callAfterResize) | Handler de resize debounce — calcular layout responsivo de animaciones al redimensionar |
+| `progressiveBuild` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/progressiveBuild) | Timeline builder paso a paso — revelar secciones de landing progresivamente |
+| `imageSequenceScrub` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/imageSequenceScrub) | Canvas image sequence scrub al scroll — frame-by-frame animation en landing |
+| `formatNumber` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/formatNumber) | Números con comas/decimales — counters de stats (total duels, prize pool) |
+| `killChildTweensOf` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/killChildTweensOf) | Mata tweens de descendientes — cleanup de componentes React al desmontar |
+| `pluckRandomFrom` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/pluckRandomFrom) | Pluck aleatorios sin repetición — secuenciar elementos únicos |
+| `weightedRandom` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/weightedRandom) | Select con pesaje via ease curve |
+| `getDirectionalSnapFunc` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getDirectionalSnapFunc) | Snap con eje definido — animaciones con sentido |
+
 ```javascript
-// helper standalone (no gsap.utils)
-function pluckRandomFrom(arr) {
-  return (arr.eligible && arr.eligible.length
-    ? arr.eligible
-    : (arr.eligible = gsap.utils.shuffle(arr.slice(0)))
-  ).pop();
-}
-const opponents = ["alice.ron", "bob.ron", "charlie.ron"];
-const pluck = pluckRandomFrom(opponents);
-pluck(); // "bob.ron", luego "alice.ron"... hasta agotar y reiniciar
+// Import desde gsap/helpers (3.15+)
+import { seamlessLoop, stopOverscroll, trackDirection, formatNumber } from "gsap/helpers";
+
+// infinite scroll banner (landing page)
+seamlessLoop(".banner-item", { amount: "auto", x: "100%" }, (items) => {
+  gsap.to(items, { x: "-50%", duration: 10, ease: "none", repeat: -1 });
+});
+
+// iOS scroll bounce (landing mobile)
+stopOverscroll();
+
+// stat counter con formato (1,000 vs 1000)
+gsap.to({ val: 0 }, {
+  val: 15240,
+  duration: 2,
+  onUpdate: function() {
+    this.targets()[0].textContent = formatNumber(Math.round(this.targets()[0].val).toString());
+  }
+});
+
+// cleanup al desmontar componente React (React 19)
+return () => { killChildTweensOf(containerRef.current); };
 ```
-- **weightedRandom(values, ease)** — pluck aleatorio con curva de ponderación via ease.
-- **getDirectionalSnapFunc(from, to, snap)** — snap a un valor en dirección específica (útil para animaciones con eje definido).
-- **trackDirection(animation)** — rastrea dirección del playhead (forwards/reverse) sin onReverse().
 
 Referencia completa de helpers: https://gsap.com/docs/v3/HelperFunctions/
 

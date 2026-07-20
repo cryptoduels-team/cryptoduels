@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-07-11 — Motion 12.42.2, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-07-20 — Motion 12.42.2, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -63,6 +63,8 @@ metadata:
 | `LazyMotion` | Code-split features (~5kb vs ~25kb) |
 | `MotionConfig` | Global defaults (`reducedMotion`, `skipAnimations`) |
 | `usePresence` | Custom exit sequencing |
+| `onUpdate` | Callback fired every animation frame during transition |
+| `propagate` | Control gesture propagation on nested motion elements |
 
 **Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^12.42.2`.
 
@@ -70,11 +72,83 @@ metadata:
 import { motion, AnimatePresence, useAnimate } from 'motion/react';
 import { LazyMotion, domAnimation } from 'motion/react';
 import * as m from 'motion/react-m';  // separate sub-path → smallest tree-shake
+import * as motionClient from 'motion/react-client'; // RSC entrypoint for Server Components
 ```
 
 > `motion/react-m` is the official preferred way to import lightweight `m` since Motion 12. Context sharing between `/m` and main entry points works since 12.39.0+.
+>
+> **RSC pattern**: `motion/react-client` is the React Server Components entrypoint. Import it in Server Components to avoid client-side bundle leak. `* as m` works inside RSC boundaries since Motion 12 — client-only code is tree-shaken automatically.
 
-## 3. 3D Transforms — Coin Flip
+## 3.3 RSC Pattern — Server Components
+
+```tsx
+// Server Component — no hydration needed
+import * as motion from 'motion/react-client';
+
+export default async function Page() {
+  return <motion.div className="hero" initial={{ opacity: 0 }} animate={{ opacity: 1 }} />;
+}
+```
+
+> `motion/react-client` uses `useEffect` internally in the client bundle but marks exports as RSC-compatible so the Server Component tree doesn't bloat. Use for every component that is purely server-rendered and needs only initial/exit animations (no imperative control).
+
+## 3.4 Layout Position — Aspect Ratio Changes
+
+Use `layout="position"` for elements that change size during animation but don't need visual repositioning. Prevents child distortion:
+
+```tsx
+<motion.div
+  layout="position"
+  animate={{ width: targetWidth, height: targetHeight }}
+  transition={{ type: 'spring', stiffness: 200, damping: 24 }}
+>
+  {/* Children maintain their position inside the resize */}
+  <div className="content">Content stays centered</div>
+</motion.div>
+```
+
+> Use `layout="position"` instead of full `layout` when you only need the container to resize without triggering child re-layout animations. Saves composite passes (source: Motion 12.42 layout patterns).
+
+## 3.5 Propagate Gestures — tap prevention on children
+
+Use `propagate` to prevent gesture inheritance on motion children:
+
+```tsx
+<motion.div
+  whileTap={{ scale: 0.95 }}
+  propagate={{ tap: false }}
+>
+  <motion.button whileTap={{ scale: 0.95 }}>Tap here</motion.button>
+  {/* Button tap does NOT bubble to parent — each handles independently */}
+</motion.div>
+```
+
+> `propagate={{ tap: false }}` stops child motion elements from inheriting parent gesture states. Essential for nested interactive game UI where buttons should respond independently of container interactions (source: motion GitHub changelog).
+
+## 3.6 onUpdate Callback — per-frame execution
+
+`onUpdate` fires on every animation frame while a transition is active:
+
+```tsx
+<motion.div
+  animate={{ x: 200 }}
+  transition={{ duration: 1 }}
+  onUpdate={(snapshot) => {
+    // snapshot holds current value after frame update
+    console.log('current x:', snapshot[0]);
+  }}
+/>
+
+// With useAnimate imperative:
+await animate(scope.current, { rotateY: 360 }, { duration: 1, onUpdate: (snap) => {
+  // snap is a number 0..1 representing progress
+  updateProgress(snap * 100);
+}});
+```
+
+> Use `onUpdate` for real-time progress tracking (e.g., progress bars synced to animation, debug overlays, VRF suspense progress). Not needed for simple fire-and-forget animations.
+
+## 4. 3D Transforms — Coin Flip
 
 ```tsx
 <div style={{ perspective: 800 }}>
@@ -184,7 +258,26 @@ const handleResult = useCallback(async (result: DuelResult) => {
 | `"sync"` | Enter/exit simultaneously | Parallel overlapping reveals |
 | `"popLayout"` | Exiting popped from flow | Toasts — NOT game phases (breaks 3D) |
 
-**Key features**: `usePresence` for custom exits, `useIsPresent` to lock interactions during exit, `propagate` on nested AnimatePresence for child exits.
+**Key features**: `usePresence` for custom exits, `useIsPresent` to lock interactions during exit, `propagate` on nested motion elements (12.42.0+) for gesture isolation between game UI layers.
+
+### propagate on nested motion elements
+
+Control gesture propagation between parent/child motion elements in game UI:
+
+```tsx
+<motion.div
+  whileTap={{ scale: 0.95 }}
+  propagate={{ tap: false }}
+  data-game-container="bet-panel"
+>
+  <motion.button whileTap={{ scale: 0.9 }} data-game-action="place-bet">
+    Place Bet
+  </motion.button>
+  {/* Button tap does NOT bubble to parent — each handles independently */}
+</motion.div>
+```
+
+> `propagate={{ tap: false }}` stops child motion elements from inheriting parent gesture state `whileTap` transforms. Essential for nested interactive game screens (source: https://motion.dev/docs/react-motion-component#propagate — Motion 12.42.0+).
 
 ## 9. Performance
 
@@ -250,6 +343,15 @@ const loserVariants = { idle: { x: 0 }, shake: { x: [0,-8,8,-6,6,-4,4,0], backgr
 ## 12. Version Notes
 
 **Latest**: **v12.42.2** (Jul 2026). CryptoDuels: `motion@^12.42.2`.
+**No breaking changes in 12.x** — all features additive. Safe upgrade from 12.0 → 12.42.2.
+Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
+
+### Motion 12.42 — RSC, Layout, Gestures (NEW)
+- **`motion/react-client`** (12.42.0+) — RSC entrypoint: `import * as motion from 'motion/react-client'` for Server Components. Tree-shakes client-only code. Source: [motion/react-client docs](https://motion.dev/docs/react-motion-component#server-side-rendering)
+- **`layout="position"`** — Resize elements without triggering child re-layout animations. Prevents distortion during aspect-ratio changes. Source: [layout="position" docs](https://motion.dev/docs/react-layout-animations#fixing-child-distortion-during-layout-animations)
+- **`propagate={{ tap: false }}`** — Prevent gesture inheritance on child motion elements. Source: [propagate docs](https://motion.dev/docs/react-motion-component#propagate)
+- **`onUpdate` callback** — Fired every animation frame during transition. Use for progress bars, debug overlays, VRF suspense sync. Source: [onUpdate docs](https://motion.dev/docs/react-motion-component#onupdate)
+- **`animateView()` layer grouping** (12.42.0) — Layers auto-group by DOM hierarchy. `.group(false)` opt-out. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12420)
 
 ### Motion 12.41–12.42 (NEW)
 - **`animateView()` in core** (Jul 2026) — View Transition API wrapper now free in core, not Motion+ only. Fixes rough edges of native View Transition API. Useful for page transitions in lobby.

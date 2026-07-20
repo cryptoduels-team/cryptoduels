@@ -2,7 +2,7 @@
 
 > **Estado**: Preview (junio 2026). NO usar en producción.
 > **CryptoDuels**: NO upgradear a 16.3 canary/preview. Esperar stable.
-> **Última verificación**: 2026-07-16. Última release canary: **v16.3.0-canary.87** (2026-07-15).
+> **Última verificación**: 2026-07-20. Última release canary: **v16.3.0-canary.90** (2026-07-20).
 
 ## Instant Navigations (blog: next-16-3-instant-navigations)
 
@@ -31,6 +31,9 @@ const nextConfig = {
   partialPrefetching: true,
 }
 ```
+
+- 16.3 canary.88+: unifica flags con `appShells` (#95415).
+- 16.3 canary.88+: shell validation mejorado (#95151), URL data handling (#95365).
 
 ### Testing
 
@@ -89,6 +92,16 @@ const posts = import.meta.glob('./posts/*.mdx')
 
 - Config más cercana a cada archivo CSS
 - Config: `experimental.turbopackLocalPostcssConfig: true`
+
+### Arena Allocation (16.3 canary.88+)
+
+- JSValues en arena memory, RawVc reducido a 8 bytes (#95614).
+- Optimiza memoria y velocidad de compilación en Turbopack.
+
+### TypeScript 7 Experimental CLI (16.3 canary.89+)
+
+- TypeScript 7 experimental backend CLI (#95639).
+- CryptoDuels usa TS 6.0.3 — verificar compatibilidad antes de adoptar.
 
 ## AI Improvements (blog: next-16-3-ai-improvements)
 
@@ -149,6 +162,11 @@ Skills para multi-step workflows:
 | `use cache` code hash | function code hash per Turbopack #94234 — cambios body invalida hash. |
 | Known Issues (actualizado) | blocking routes no reportadas con Partial Prefetching activo; Safari Instant Insights issues. |
 | Next Beats demo | music player build en 16.3 preview — referencia de UI/UX con instant navigations. |
+| serverComponentsHmrCancellation | nueva flag experimental para HMR cancellation en server components (#95462). |
+| transitionTypes prop | prop `transitionTypes` en `<Link>` para tipos de View Transitions por navegación (#95365). |
+| immutable static assets | assets nuevos en deploy son inmutables post-build (#95348). |
+| Build Adapters stable | adapterPath estable desde 16.2 (#95352). |
+| cache handler type validation | type validation stable, drops runtime asserts (#95428). |
 
 ## Known Issues (Preview)
 
