@@ -212,6 +212,9 @@ async function main(): Promise<void> {
           ws.close(4001, 'Session expired');
           return;
         }
+        // Refresh the auth validation timestamp on every successful check so the
+        // 2× maxAge boundary only fires when the client truly hasn't re-auth'd.
+        ws.lastAuthValidation = Date.now();
         // Defense-in-depth: reject sessions whose last auth validation is stale
         // (≥2× the reauth interval). Catches revocations that failed to propagate.
         const maxAge = reauthIntervalMs * 2;
@@ -221,13 +224,10 @@ async function main(): Promise<void> {
           return;
         }
       } catch (err) {
-        // R1 Fix 2: Log and skip — don't mass-disconnect on Redis error
-        console.error(JSON.stringify({
-          event: 'ws:reauth_error',
+        logger.error('ws:reauth_error', {
           playerId: ws.address,
-          error: String(err),
-          timestamp: new Date().toISOString(),
-        }));
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }, reauthIntervalMs);
     ws.reauthTimer = reauthTimer;
