@@ -18,7 +18,7 @@ auto_invoke:
   - "review PR enterprise"
   - "validar production-ready"
   - "auditar calidad de codigo"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch, Task
 cross-references:
   - skills/qa-visual
   - skills/ship
@@ -249,14 +249,14 @@ Si diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/
 Usar las MCP tools del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura:
 
 ```
-[GRAPH] detect_changes (vía MCP: detect_changes)
+[GRAPH] detect_changes() (vía MCP: detect_changes)
 [GRAPH] → Risk scores (0-10) por archivo del diff
 [GRAPH] → Impacto priorizado (bridge nodes tocados, hubs)
-[GRAPH] get_affected_flows (vía MCP: get_affected_flows)
+[GRAPH] get_affected_flows() (vía MCP: get_affected_flows)
 [GRAPH] → Flujos de ejecución críticos que toca el diff
 [GRAPH] → Si toca "duelo resolution flow" o "deposit flow"
 [GRAPH]   → RECLASIFICAR a SUBSTANTIAL (aunque sea ≤3 archivos)
-[GRAPH] get_impact_radius(max_depth=1)
+[GRAPH] get_impact_radius(max_depth=1, target_file="")
 [GRAPH] → Blast radius cuantificado
 [GRAPH] → Si >10 archivos impactados → RECLASIFICAR a SUBSTANTIAL
 
@@ -264,6 +264,8 @@ Usar las MCP tools del grafo estructural para enriquecer la clasificación y el 
 [GRAPH] → Hubs en el camino del cambio
 [GRAPH] → Si GameResolver o Vault aparecen → precaución (blast radius grande)
 ```
+
+**Nota**: Los nombres de MCP tools (detect_changes, get_affected_flows, get_impact_radius, get_hub_nodes) son aproximaciones basadas en patrones comunes de MCP. Verificar las llamadas reales contra el MCP server `code-review-graph` en runtime listando los resources del server.
 
 **Reclasificación por grafo**: si el risk score del grafo indica alta criticidad, o si los flujos/flujos críticos afectados son >3, reclasificar SUBSTANTIAL aunque el conteo de archivos diga MODERATE. Registrar en `review/{branch}/{sha7}/R0/graph-risk`.
 
@@ -282,11 +284,11 @@ Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar
 Antes de lanzar el motor de review, enriquecer el contexto con el grafo estructural. El resultado alimenta a los 4R agents (SUBSTANTIAL) o al code-review inline (MODERATE) como input adicional:
 
 ```
-[GRAPH] get_review_context (vía MCP: get_review_context)
+[GRAPH] get_review_context() (vía MCP: get_review_context)
 [GRAPH] → Contexto enfocado: impacto + flows afectados + risk
 [GRAPH] → Pasar este contexto a los agents como input adicional
 [GRAPH]   (no reemplaza el diff, lo complementa)
-[GRAPH] get_impact_radius(max_depth=2)
+[GRAPH] get_impact_radius(max_depth=2, target_file="")
 [GRAPH] → Blast radius detallado para los archivos del diff
 [GRAPH] → Si el radio es mayor que el estimado en R0, ajustar expectativas
 [GRAPH] query_graph(tests_for, target=module_name)
@@ -420,7 +422,7 @@ Motor seleccionado (ver "Review Motor Selection") con scope = `git diff {BASELIN
 Usar el grafo estructural para detectar acoplamientos inesperados y hubs en el código tocado. Esto revela deuda arquitectural que un reviewer textual pasaría por alto:
 
 ```
-[GRAPH] get_surprising_connections (vía MCP: get_surprising_connections)
+[GRAPH] get_surprising_connections() (vía MCP: get_surprising_connections)
 [GRAPH] → Acoplamientos inesperados en el código tocado
 [GRAPH] → Ej: "El contrato Vault importa de un módulo de UI"
 [GRAPH]   → finding MEDIUM (dependency inversion violada)
@@ -477,7 +479,7 @@ Motor seleccionado con foco en D2 (simplificación) + D4 (diseño de tipos) para
 Usar las MCP tools del grafo para métricas objetivas de calidad en los archivos tocados. Los hallazgos se clasifican como LOW (simplificar) o SUGGESTION (tech-debt):
 
 ```
-[GRAPH] find_large_functions (vía MCP: find_large_functions)
+[GRAPH] find_large_functions(file_path_pattern="", min_lines=50) (vía MCP: find_large_functions)
 [GRAPH] → Funciones que exceden 50 líneas en archivos tocados
 [GRAPH] → finding LOW (simplificar en polish)
 [GRAPH] refactor_tool(mode=dead_code, kind=Function)
@@ -487,6 +489,8 @@ Usar las MCP tools del grafo para métricas objetivas de calidad en los archivos
 [GRAPH] → Debilidades estructurales en las áreas tocadas
 [GRAPH] → finding SUGGESTION (tech-debt para futuro)
 ```
+
+**Nota**: Los nombres de MCP tools (query_graph, detect_changes, get_impact_radius, get_hub_nodes, get_affected_flows, get_review_context, get_surprising_connections, find_large_functions, refactor_tool, get_knowledge_gaps) son aproximaciones basadas en patrones comunes de MCP. Verificar las llamadas reales contra el MCP server `code-review-graph` en runtime listando los resources del server.
 
 Los findings LOW se resuelven en el Paso 3.2 (fixes LOW). Los SUGGESTION se registran en el dashboard como tech-debt.
 

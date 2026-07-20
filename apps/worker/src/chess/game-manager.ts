@@ -267,7 +267,7 @@ export class ChessGameManager {
   tickClocks(): void {
     const now = Date.now();
 
-    for (const [duelId, state] of this.games) {
+    for (const [duelId, state] of [...this.games.entries()]) {
       try {
         // Skip games that are already resolving/resolved
         if (state.status !== 'active') continue;
