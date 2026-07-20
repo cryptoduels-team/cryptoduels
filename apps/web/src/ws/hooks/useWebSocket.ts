@@ -57,7 +57,7 @@ export function useWebSocket({
 
   const send = (msg: ClientMessage) => {
     const ws = wsRef.current;
-      if (ws?.readyState === WebSocket.OPEN) {
+    if (ws?.readyState === WebSocket.OPEN) {
       if (ws.bufferedAmount > 64 * 1024 && msg.type !== 'ack') {
         wsLog('ws:backpressure_drop', { msgType: msg.type, buffered: ws.bufferedAmount });
         return;
