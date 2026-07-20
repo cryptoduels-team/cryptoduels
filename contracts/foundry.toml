@@ -4,7 +4,7 @@ test     = "test"
 out      = "out-foundry"
 libs     = ["node_modules", "lib"]
 remappings = [
-    "@openzeppelin/contracts/=node_modules/@openzeppelin/",
+    "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
     "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
 ]
 evm_version = "cancun"

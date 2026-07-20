@@ -29,4 +29,6 @@ export interface AuthenticatedWebSocket extends WebSocket {
   releaseIpCapSlot?: () => void;
   /** Timestamp of last SIWE re-validation — 0 = not yet validated (forces re-auth on first critical action) */
   lastAuthValidation: number;
+  /** Timer that periodically re-validates the SIWE session every 30 min. Cleared on close. */
+  reauthTimer?: ReturnType<typeof setInterval>;
 }
