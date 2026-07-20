@@ -99,6 +99,9 @@ export function useWebSocket({
     queueRef.current = result.queue;
   };
 
+  // Stabilize ref: sendRef must be assigned after send is defined (circular in type)
+  sendRef.current = send;
+
   const flushQueue = (ws: WebSocket) => {
     const { fresh, expired } = prepareFlush(queueRef.current, Date.now());
     if (expired.length > 0) {
