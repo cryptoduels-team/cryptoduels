@@ -27,9 +27,11 @@ import type {
 import { checkGameEnd, endGameWin, endGameDraw } from './game-resolution.js';
 
 export class ChessGameManager {
-  private games = new Map<bigint, ChessGameState>();
-  /** Reverse lookup: player address → duelId for active game check. */
+private games = new Map<bigint, ChessGameState>();
+  /** Reverse lookup: player address → duelId for active games check. */
   private playerToGame = new Map<`0x${string}`, bigint>();
+  /** Consecutive tick failure counter per game. */
+  private failureCounts = new Map<bigint, number>();
 
   constructor(
     private readonly cfg: {
@@ -124,6 +126,7 @@ export class ChessGameManager {
       if (state.whiteTimeMs <= 0) {
         state.whiteTimeMs = 0;
         endGameWin(duelId, state.blackAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
+        this.failureCounts.delete(duelId);
         return state;
       }
     } else {
@@ -131,6 +134,7 @@ export class ChessGameManager {
       if (state.blackTimeMs <= 0) {
         state.blackTimeMs = 0;
         endGameWin(duelId, state.whiteAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
+        this.failureCounts.delete(duelId);
         return state;
       }
     }
@@ -155,6 +159,7 @@ export class ChessGameManager {
 
     // Check for game-ending conditions
     checkGameEnd(duelId, state, this.onGameEnd, this.removeGame.bind(this));
+    this.failureCounts.delete(duelId);
 
     return state;
   }
@@ -177,6 +182,7 @@ export class ChessGameManager {
     });
 
     endGameWin(duelId, winner, 'resign', state, this.onGameEnd, this.removeGame.bind(this));
+    this.failureCounts.delete(duelId);
   }
 
   /** Offer a draw. If opponent already offered, this accepts it. */
@@ -190,6 +196,7 @@ export class ChessGameManager {
     // If the OTHER player already offered → auto-accept
     if (state.drawOfferedBy && state.drawOfferedBy !== playerAddress) {
       endGameDraw(duelId, 'draw_agreement', state, this.onGameEnd, this.removeGame.bind(this));
+      this.failureCounts.delete(duelId);
       return;
     }
 
@@ -213,6 +220,7 @@ export class ChessGameManager {
     }
 
     endGameDraw(duelId, 'draw_agreement', state, this.onGameEnd, this.removeGame.bind(this));
+    this.failureCounts.delete(duelId);
   }
 
   /** Get game state (mutable — internal use or when mutation is needed). */
@@ -267,7 +275,10 @@ export class ChessGameManager {
   tickClocks(): void {
     const now = Date.now();
 
-    for (const [duelId, state] of [...this.games.entries()]) {
+    for (const duelId of [...this.games.keys()]) {
+      const state = this.games.get(duelId);
+      if (!state) continue;
+
       try {
         // Skip games that are already resolving/resolved
         if (state.status !== 'active') continue;
@@ -280,19 +291,38 @@ export class ChessGameManager {
           if (remaining <= 0) {
             state.whiteTimeMs = 0;
             endGameWin(duelId, state.blackAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
+            this.failureCounts.delete(duelId);
           }
         } else {
           const remaining = state.blackTimeMs - elapsed;
           if (remaining <= 0) {
             state.blackTimeMs = 0;
             endGameWin(duelId, state.whiteAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
+            this.failureCounts.delete(duelId);
           }
         }
       } catch (err) {
-        logger.error('chess:tick_game_error', {
-          duelId: duelId.toString(),
-          error: err instanceof Error ? err.message : String(err),
-        });
+        const consecutive = (this.failureCounts.get(duelId) ?? 0) + 1;
+        this.failureCounts.set(duelId, consecutive);
+        const MAX_FAILURES = 5;
+
+        if (consecutive >= MAX_FAILURES) {
+          logger.error('chess:tick_max_failures', {
+            duelId: duelId.toString(),
+            consecutiveFailures: consecutive,
+          });
+          if (state) {
+            state.status = 'resolved';
+            this.removeGame(duelId);
+          }
+          this.failureCounts.delete(duelId);
+        } else {
+          logger.error('chess:tick_game_error', {
+            duelId: duelId.toString(),
+            error: err instanceof Error ? err.message : String(err),
+            consecutiveFailures: consecutive,
+          });
+        }
       }
     }
   }

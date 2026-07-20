@@ -17,15 +17,15 @@ import type { ChessGameState, ChessGameResult, DrawReason, WinReason } from './t
  * End a game with a winner and fire the resolution callback.
  * Exact replacement for `ChessGameManager.endGameWin`.
  */
-export function endGameWin(
+export async function endGameWin(
   duelId: bigint,
   winner: `0x${string}`,
   reason: WinReason,
   state: ChessGameState,
   onGameEnd: (result: ChessGameResult) => Promise<void>,
   removeGame: (duelId: bigint) => void,
-): void {
-  endGame(
+): Promise<boolean> {
+  return await endGame(
     duelId,
     state,
     { duelId, winner, reason, replayLog: [] },
@@ -38,14 +38,14 @@ export function endGameWin(
  * End a game as a draw and fire the resolution callback.
  * Exact replacement for `ChessGameManager.endGameDraw`.
  */
-export function endGameDraw(
+export async function endGameDraw(
   duelId: bigint,
   reason: DrawReason,
   state: ChessGameState,
   onGameEnd: (result: ChessGameResult) => Promise<void>,
   removeGame: (duelId: bigint) => void,
-): void {
-  endGame(
+): Promise<boolean> {
+  return await endGame(
     duelId,
     state,
     { duelId, winner: null, reason, replayLog: [] },
@@ -58,14 +58,14 @@ export function endGameDraw(
  * End a game and fire the resolution callback.
  * Exact replacement for `ChessGameManager.endGame`.
  */
-export function endGame(
+export async function endGame(
   duelId: bigint,
   state: ChessGameState,
   partialResult: ChessGameResult,
   onGameEnd: (result: ChessGameResult) => Promise<void>,
   removeGame: (duelId: bigint) => void,
-): void {
-  if (state.status === 'resolving' || state.status === 'resolved') return; // Already resolving
+): Promise<boolean> {
+  if (state.status === 'resolving' || state.status === 'resolved') return true; // Already resolving
 
   const result = {
     ...partialResult,
@@ -84,59 +84,71 @@ export function endGame(
   // Mark as resolving to prevent re-entry, but keep state for retry on failure
   state.status = 'resolving';
 
-  onGameEnd(result)
-    .then(() => {
+  let succeeded = false;
+
+  try {
+    await onGameEnd(result);
+    state.status = 'resolved';
+    removeGame(duelId);
+    succeeded = true;
+  } catch (err) {
+    logger.error('chess:on_game_end_error', {
+      duelId: duelId.toString(),
+      attempt: 1,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    // Retry once before giving up — transient errors (timeout, network) often resolve on retry
+    try {
+      await onGameEnd(result);
       state.status = 'resolved';
       removeGame(duelId);
-    })
-    .catch((err) => {
-      logger.error('chess:on_game_end_error', {
+      succeeded = true;
+    } catch (retryErr) {
+      // @security ESCALATION: both attempts failed — duel stuck in 'resolving'
+      logger.error('chess:on_game_end_retry_failed', {
         duelId: duelId.toString(),
-        attempt: 1,
-        error: err instanceof Error ? err.message : String(err),
+        attempt: 2,
+        error: retryErr instanceof Error ? retryErr.message : String(retryErr),
       });
-      // Retry once before giving up — transient errors (timeout, network) often resolve on retry
-      onGameEnd(result)
-        .then(() => {
-          state.status = 'resolved';
-          removeGame(duelId);
-        })
-        .catch((retryErr) => {
-          // @security ESCALATION: both attempts failed — duel stuck in 'resolving'
-          logger.error('chess:on_game_end_retry_failed', {
-            duelId: duelId.toString(),
-            attempt: 2,
-            error: retryErr instanceof Error ? retryErr.message : String(retryErr),
-          });
-          // State preserved as 'resolving' for manual recovery
-        });
-    });
+      // State preserved as 'resolving' for manual recovery
+    }
+  }
+
+  return succeeded;
 }
 
 /**
  * Check all game-ending conditions and dispatch if any are met.
  * Exact replacement for `ChessGameManager.checkGameEnd`.
  */
-export function checkGameEnd(
+export async function checkGameEnd(
   duelId: bigint,
   state: ChessGameState,
   onGameEnd: (result: ChessGameResult) => Promise<void>,
   removeGame: (duelId: bigint) => void,
-): void {
+): Promise<void> {
   const chess = state.chess;
 
-  if (chess.isCheckmate()) {
-    // The player who just moved wins (opponent is checkmated)
-    const winner = chess.turn() === 'w' ? state.blackAddress : state.whiteAddress;
-    endGameWin(duelId, winner, 'checkmate', state, onGameEnd, removeGame);
-  } else if (chess.isStalemate()) {
-    endGameDraw(duelId, 'stalemate', state, onGameEnd, removeGame);
-  } else if (chess.isInsufficientMaterial()) {
-    endGameDraw(duelId, 'insufficient_material', state, onGameEnd, removeGame);
-  } else if (chess.isThreefoldRepetition()) {
-    endGameDraw(duelId, 'threefold_repetition', state, onGameEnd, removeGame);
-  } else if (chess.isDraw()) {
-    // isDraw() catches 50-move rule and other auto-draw conditions
-    endGameDraw(duelId, 'fifty_moves', state, onGameEnd, removeGame);
+  try {
+    if (chess.isCheckmate()) {
+      // The player who just moved wins (opponent is checkmated)
+      const winner = chess.turn() === 'w' ? state.blackAddress : state.whiteAddress;
+      await endGameWin(duelId, winner, 'checkmate', state, onGameEnd, removeGame);
+    } else if (chess.isStalemate()) {
+      await endGameDraw(duelId, 'stalemate', state, onGameEnd, removeGame);
+    } else if (chess.isInsufficientMaterial()) {
+      await endGameDraw(duelId, 'insufficient_material', state, onGameEnd, removeGame);
+    } else if (chess.isThreefoldRepetition()) {
+      await endGameDraw(duelId, 'threefold_repetition', state, onGameEnd, removeGame);
+    } else if (chess.isDraw()) {
+      // isDraw() catches 50-move rule and other auto-draw conditions
+      await endGameDraw(duelId, 'fifty_moves', state, onGameEnd, removeGame);
+    }
+  } catch (err) {
+    logger.error('chess:check_game_end_error', {
+      action: 'chess_check_game_end_error',
+      duelId: duelId.toString(),
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
 }

@@ -184,15 +184,12 @@ export function useDepositFlow() {
 
   async function deposit(amountStr: string) {
       if (!address) {
-        console.error('[useDepositFlow] No wallet address — is the wallet connected?');
+        console.error(JSON.stringify({ event: 'ui:deposit_no_wallet' }));
         setState((s) => ({ ...s, step: 'error', error: 'Wallet no conectada' }));
         return;
       }
       if (!publicClient) {
-        console.error(
-          '[useDepositFlow] publicClient is undefined — Wagmi provider may not be ready. ' +
-            'This often happens when Tanto Widget getProvider fails.',
-        );
+        console.error(JSON.stringify({ event: 'ui:deposit_no_public_client' }));
         setState((s) => ({
           ...s,
           step: 'error',
@@ -200,25 +197,14 @@ export function useDepositFlow() {
         }));
         return;
       }
-      if (!USDC_ADDRESS) {
+      if (!USDC_ADDRESS || !VAULT_ADDRESS) {
         console.error(
-          '[useDepositFlow] USDC_ADDRESS is empty — env var NEXT_PUBLIC_USDC_ADDRESS not set',
+          JSON.stringify({ event: 'ui:deposit_missing_config', usdc: !!USDC_ADDRESS, vault: !!VAULT_ADDRESS }),
         );
         setState((s) => ({
           ...s,
           step: 'error',
-          error: 'Configuración incompleta: dirección USDC no configurada',
-        }));
-        return;
-      }
-      if (!VAULT_ADDRESS) {
-        console.error(
-          '[useDepositFlow] VAULT_ADDRESS is empty — env var NEXT_PUBLIC_VAULT_ADDRESS not set',
-        );
-        setState((s) => ({
-          ...s,
-          step: 'error',
-          error: 'Configuración incompleta: dirección Vault no configurada',
+          error: 'Configuración incompleta: dirección de contrato no configurada',
         }));
         return;
       }
@@ -285,7 +271,7 @@ export function useDepositFlow() {
           depositReceipt = await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
         } catch (depositErr) {
           // Log full error for debugging — parseWriteError strips detail
-          console.error('[useDepositFlow] deposit step failed:', depositErr);
+          console.error(JSON.stringify({ event: 'ui:deposit_step_failed', error: String(depositErr) }));
           throw depositErr;
         }
         const receipt = depositReceipt;
@@ -315,10 +301,28 @@ export function useDepositFlow() {
         // Apply optimistic cache updates from event data
         applyOptimisticUpdate(address, confirmedAmount);
 
+        // Revoke residual approval — silent, never blocks the flow
+        try {
+          await writeApprove({
+            address: USDC_ADDRESS,
+            abi: erc20Abi,
+            functionName: 'approve',
+            args: [VAULT_ADDRESS, 0n],
+            chainId: CHAIN_ID,
+          });
+        } catch (err) {
+          console.error(JSON.stringify({
+            event: 'deposit:approve_revoke_failed',
+            playerId: address,
+            error: String(err),
+            timestamp: new Date().toISOString(),
+          }));
+        }
+
         // Schedule delayed invalidation to reconcile with fresh RPC data
         scheduleDelayedInvalidation(address);
       } catch (err: unknown) {
-        console.error('[useDepositFlow] flow error:', err);
+        console.error(JSON.stringify({ event: 'ui:deposit_flow_error', error: String(err) }));
         const msg = parseWriteError(err);
         setState((s) => ({ ...s, step: 'error', error: msg }));
       }
