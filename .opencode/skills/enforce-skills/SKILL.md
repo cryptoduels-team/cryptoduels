@@ -591,11 +591,11 @@ Tras recibir el resultado:
 **Salteo seguro**: Si no se puede llamar a las MCP tools del server `code-review-graph`, continuar sin el grafo. No bloquear el pipeline.
 ```
 <!-- shared-graph-instructions: enterprise-review (Paso 0.6, 1.0, 2.1b, 3.1a) — misma bloque duplicado consciente, ver enterprise-review SKILL.md -->
-[GRAPH] query_graph(top_pattern, pattern="tests_for")
+[GRAPH] query_graph_tool(pattern="tests_for", target=module_name)
 [GRAPH] → Encuentra tests existentes para el módulo bajo prueba
-[GRAPH] query_graph(top_callees, target=function_name)
+[GRAPH] query_graph_tool(pattern="callees_of", target=function_name)
 [GRAPH] → Entiende quién llama a esta función (scoping de tests)
-[GRAPH] query_graph(top_importers, target=module_path)
+[GRAPH] query_graph_tool(pattern="importers_of", target=module_path)
 [GRAPH] → Quiénes importan este módulo (blast radius)
 ```
 Si hay tests existentes, leerlos para cubrir escenarios de regresión. Si el blast radius es mayor de lo esperado, ajustar el scope de los tests nuevos.
@@ -920,19 +920,19 @@ Antes de la primera edición de cada archivo, usar el grafo estructural para ent
 
 ```
 <!-- shared-graph-instructions: enterprise-review (Paso 0.6, 1.0, 2.1b, 3.1a) -- same blocks duplicated, self-conscious duplication for skill self-contained -->
-[GRAPH] get_impact_radius(target_file=module_path, max_depth=1)
+[GRAPH] get_impact_radius_tool(changed_files=[module_path], max_depth=1)
 [GRAPH] → Muestra qué archivos dependen del que voy a tocar
 [GRAPH] → Si >5 dependencias, marcar precaución
-[GRAPH] query_graph(top_importers, target=module_name)
+[GRAPH] query_graph_tool(pattern="importers_of", target=module_name)
 [GRAPH] → Quiénes importan este módulo (blast radius exacto)
-[GRAPH] query_graph(top_callees, target=function_name)
+[GRAPH] query_graph_tool(pattern="callees_of", target=function_name)
 [GRAPH] → Qué llama esta función (confirmar scope del cambio)
-[GRAPH] get_affected_flows()
+[GRAPH] get_affected_flows_tool(changed_files=[module_path])
 [GRAPH] → Flujos de ejecución que toca este cambio
 [GRAPH] → Si toca un flow crítico (depósito, duelo, retiro), marcar precaución
 ```
 
-**Nota**: Los nombres de MCP tools (query_graph, detect_changes, get_impact_radius, etc.) son aproximaciones basadas en patrones comunes. Verificar las llamadas reales contra el MCP server `code-review-graph` en runtime. El schema exacto de cada tool se obtiene listando los resources del MCP server.
+**Nota**: Los MCP tools de `code-review-graph` son: `query_graph_tool`, `get_impact_radius_tool`, `get_affected_flows_tool`, `detect_changes_tool`, `find_large_functions_tool`, `refactor_tool`, `get_review_context_tool`, `semantic_search_nodes_tool`, `traverse_graph_tool`, entre otros. Schema completo: `code-review-graph serve --help` o listar resources del server MCP.
 
 Si el blast radius revela más dependencias de las esperadas (ej: 15+ importers), el cambio debe ser más conservador. Si toca un flow crítico, añadir notas de precaución en el prompt del sub-agente.
 
@@ -999,7 +999,7 @@ Instrucciones:
       → Encuentra funciones/clases sin referencias en los módulos tocados
     - refactor_tool(mode=suggest)
       → Sugerencias de refactor basadas en comunidades (funciones mal ubicadas)
-    - find_large_functions(file_path_pattern="ruta/", min_lines=50)
+    - find_large_functions_tool(min_lines=50, path="ruta/")
       → Funciones que exceden 50 líneas en los archivos tocados (GGA: 400 líneas máx)
     Solo en los módulos modificados, no en todo el repo. Incorpora los hallazgos en el refactor.
 3. Eliminar duplicación
@@ -1117,12 +1117,12 @@ Devuelve:
 
 ### Graph verify check
 
-**Salteo seguro**: Si `detect_changes` falla, continuar con verificación manual. No bloquear el pipeline.
+**Salteo seguro**: Si `detect_changes_tool` falla, continuar con verificación manual. No bloquear el pipeline.
 
-Ejecutar `detect_changes --brief` como validación adicional post-implementación, usando las MCP tools del grafo:
+Ejecutar `detect_changes_tool(brief=True)` como validación adicional post-implementación, usando las MCP tools del grafo:
 
 ```
-[GRAPH] detect-changes (vía MCP: detect_changes)
+[GRAPH] detect_changes_tool(brief=True)
 [GRAPH] → Risk score + prioridad de revisión del cambio completo
 [GRAPH] → Cross-reference findings contra implementación
 ```
