@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. ioredis v5.4.x estable (Railway usa Redis 7.x — CSC disponible desde 6+). viem 2.49.0. TanStack Query v5.100.10. Singleflight pattern confirmado vigente. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026.
+> Verificado: 2026-07-21. ioredis v5.11.1 estable (latest, Redis 7.x compatible — CSC disponible desde 6+, ioredis 5.10+ Cluster topology mejorado). viem 2.55.4. TanStack Query v5.101.3 + inmunización (data protection from mutations). Singleflight pattern confirmado vigente. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026.
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -59,7 +59,7 @@ On-chain events invalidan ambas capas: `viem watchContractEvent` en el worker bo
 
 > Redis es también el store de mutex/locks (`concurrency-patterns`) y nonces SIWE (`siwe-authentication`). Esta skill cubre solo la **capa de cache** sobre la misma conexión ioredis.
 
-> **ioredis vs node-redis (2026)**: ioredis 5.x es estable en Railway. node-redis es el cliente recomendado para proyectos nuevos (RESP3, CSC nativa, Redis 8+). Migración fuera de scope — usar ioredis as-is.
+> **ioredis vs node-redis (2026)**: ioredis v5.11.1 es estable en Railway (mejor Cluster topology desde v5.10+, memoria optimizada en v5.11.x). node-redis es el cliente recomendado para proyectos nuevos (RESP3, CSC nativa, Redis 8+). Migración fuera de scope — usar ioredis as-is.
 
 > Ronin stack rule: invalidación on-chain usa **viem `watchContractEvent`** (NO `contract.on(...)` de ethers.js). Ver skill `on-chain-event-listener`.
 
@@ -73,7 +73,7 @@ Lee esto antes de tocar cualquier código de cache.
 |---|---|---|---|---|
 | Player balance (USDC in vault) | YES | Redis + TQ | 10s / 5s | `Deposited`, `Withdrawn`, `DuelResolved` events |
 | inDuel status | YES | TQ only | 5s | `DuelStarted`, `DuelResolved` events |
-| Game config (tiers, fee bps) | YES | Redis | 5 min | `TierSet`, `FeeBpsSet` events |
+| Game config (tiers, fee bps) | YES | Redis | 5 min | `TierSet`, `FeeBpsSet` events (viem 2.55+ event decoding mejorado para OP Stack events) |
 | RNS resolution (`0x → .ron`) | YES | TQ only | 24h | Manual (changes rarely) |
 | VRF fee estimate | YES | Redis | 60s | None — short TTL is enough |
 | Contract addresses | YES | Redis | Infinite | Manual restart only |
@@ -137,6 +137,8 @@ export function usePlayerBalance(address: `0x${string}`) {
   });
 }
 ```
+
+> TanStack Query v5.101.3: **inmunización** — query data protection from mutations (data can be marked read-only, so mutations don't invalidate). Mejores paginaciones automáticas. CryptoDuels usa TQ para on-chain reads donde las mutations on-chain (Deposited/Withdrawn/DuelResolved) ya disparan invalidación explícita via `useWatchContractEvent` — la inmunización es defense-in-depth adicional.
 
 Cross-ref: `frontend-web3` §5 para balance fetching pattern. `rns-integration` para resolución RNS.
 
@@ -345,6 +347,8 @@ redisSub.on("message", (_channel, key) => {
 ### Redis CSC (`CLIENT TRACKING`) — Nota avanzada
 
 Redis 7+ (y 6.x+) soporta client-side caching con `CLIENT TRACKING ON`. ioredis no tiene soporte nativo (a diferencia de node-redis con RESP3). Se puede implementar manualmente con dos conexiones + `__redis__:invalidate` Pub/Sub, pero añade complejidad. **No recomendado para CryptoDuels en la fase actual** — TTL + Pub/Sub broadcast es suficiente para el caso de uso.
+
+> **ioredis Cluster (v5.10+)**: Topología de Cluster mejorada con auto-refresh de slots, mejor manejo de `MOVED`/`ASK` redirects. Útil si CryptoDuels escala a Redis Cluster multi-nodo en Railway.
 
 ---
 

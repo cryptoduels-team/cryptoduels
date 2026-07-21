@@ -22,7 +22,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. TypeScript 6, Node.js 22+, Next.js 16. Añadido: no-barrel-imports (justificación técnica), domain events tácticos, TypeScript Project References para enforcement de fronteras, ESLint boundaries.
+> Verificado: 2026-07-21. TypeScript 6, Node.js 22+, Next.js 16. Patterns evergreen — SOLID, Screaming Architecture, hexagonal ports, DDD tactical, no-barrel-imports, domain events, TypeScript Project References, ESLint boundaries. Verificado contra codebase: `packages/shared/` types only (no runtime), domain folders `matchmaking/`, `duels/`, `operator/`, `events/`, `auth/`, `ws/` en worker.
 
 # Clean Architecture Patterns
 

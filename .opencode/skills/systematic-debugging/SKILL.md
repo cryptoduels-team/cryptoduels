@@ -304,6 +304,29 @@ Then open `chrome://inspect` in Chrome (auto-discovers port 9229) or attach VSCo
 
 **Turborepo monorepo gotcha:** if you run `turbo run test` the debugger flag is swallowed by Turbo's wrapper. Run Vitest directly inside the workspace: `cd apps/worker && pnpm vitest --inspect-brk ...`.
 
+## Tooling: Pino Structured Logs (v10)
+
+Pino v10 GA (Node 22+ native TS, dropped Node 18). Child loggers use proxy pattern with `AsyncLocalStorage` — no más `child()` call overhead.
+
+```bash
+# Debug Pino log parsing (production logs son JSON)
+pnpm logs | jq '.msg'  # extraer solo mensajes
+pnpm logs | jq 'select(.level == 50)'  # solo errores
+```
+
+**Gotcha Pino v10**: `child()` con `AsyncLocalStorage` significa que los child loggers heredan contexto de forma asíncrona. Si debuggeas un bug de correlación entre WS messages, verificar que `correlationId` se propaga correctamente via `AsyncLocalStorage` — no via closure variable.
+
+## Tooling: Biome v2.5.4
+
+Biome v2.5.4: `recommended` linter preset DEPRECATED → usar `preset` option. 73 reglas nursery promoted (noFloatingClasses→noUnusedInstantiation, useFind→useArrayFind, etc.). `concise` reporter, `--watch` mode.
+
+```bash
+# Debug: verificar que biome no oculta errores de lint
+pnpm biome check --verbose src/  # verbose revela reglas nursery activas
+```
+
+**Gotcha Biome v2.5**: `noUndeclaredClasses`/`noUnusedClasses` son nuevas reglas cross-language (CSS/JSX). Si debuggeas un error de build que no aparece en CI pero sí local, verificar que la versión de Biome es la misma (CI usa `biome.json` pinning).
+
 ## AI-Assisted Debugging (2026)
 
 This codebase is vibe-coded. AI proposes most fixes. Debugging research from 2026 (ICST 2026, Scientific Reports 2025) reveals failure modes you MUST guard against:

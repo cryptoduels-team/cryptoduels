@@ -7,7 +7,7 @@ rules:
     type: pattern
     target: "packages/shared/**/*.ts"
     expect: "DUEL_TRANSITIONS"
-    description: "State transitions must use a Record<State, State[]> transition map, not if/else chains"
+    description: "State transitions must use a Record<State, State[]> transition map, not if/else chains. Real impl: packages/shared/src/types/duel-state-machine.ts"
     severity: warn
 
   - id: state-machine-patterns/invalid-transition-error

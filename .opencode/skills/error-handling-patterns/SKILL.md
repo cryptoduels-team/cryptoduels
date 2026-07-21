@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15
+> Verificado: 2026-07-21 — Delta: viem 2.55.x compatible (verificado contra `node_modules/viem` v2.55.2). `packages/shared/src/types/result.ts` Result type propia (ok/err/status) implementado. Base previa: viem 2.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 20/22/24), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, TC39 Stage 1.
 
 # Error Handling Patterns
 
@@ -440,11 +440,11 @@ Dos mecanismos para captura/reporte transversal de errores en CryptoDuels:
 
 > Ver setup, helpers y ejemplos completos (incluyendo `error.tsx` con fallback de Sentry) en `references/async-context-and-react19.md`.
 
-## Result types — neverthrow + horizonte TC39
+## Result types — proyecto propio + neverthrow + horizonte TC39
 
-Alternativa al try/catch encadenado para pipelines largos. **No mezclar paradigmas en la misma capa**. El proyecto actualmente usa try/catch + custom errors; migrar a Result solo si la deuda de try/catch encadenado lo justifica.
+El proyecto tiene su propio Result type en `packages/shared/src/types/result.ts` con ok/err/status, type guards isOk/isErr, y unwrap. Interface `Success<T>`/`Failure<E>` con campo `code?: string`. Este es el Result default del proyecto — usar preferentemente sobre neverthrow/unsafeTry.
 
-**Decision rapida — cuando usar `neverthrow` vs try/catch nativo**:
+**Decision rapida — cuando usar Result propio vs try/catch nativo**:
 
 | Caso | Usar |
 |------|------|
@@ -485,7 +485,7 @@ Alternativa al try/catch encadenado para pipelines largos. **No mezclar paradigm
 - **NO filtrar bearer credentials completos a Sentry** — `sessionToken`, `refreshToken`, API keys NUNCA van enteros en `metadata`. Usar prefix de 8 chars para correlacion: `sessionTokenPrefix: token.slice(0, 8)`. Un Sentry comprometido expone credenciales activas. (Detectado: enterprise-review Mar 2026, auth.ts 3 ubicaciones)
 - **NO `return null` en catch generico de SIWE verify** — Si la verificacion SIWE retorna `null` ante errores de infra (RPC caido, nonce mismatch), el usuario ve "firma invalida" cuando el problema es la infra. SIEMPRE distinguir errores de auth de errores de infraestructura.
 
-> Verificado: 2026-05-15 — Delta trimestral: NEVER-PAUSE invariant cross-ref (withdraw/cancelDuel), logs JSON estructurados para fondos (`{ action, playerId, amount, txHash, timestamp, error }`), on-chain event verification con `parseEventLogs` (receipt OK ≠ event correcto), WalletState discriminated union, Next.js 16.2 `unstable_retry()` en error.tsx, Result type en WS handlers. Base previa: viem 2.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 20/22/24), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, TC39 Stage 1.
+> Verificado: 2026-07-21 — Delta: `packages/shared/src/types/result.ts` Result type propio ok/err/status implementado. Base previa: viem 2.55.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 20/22/24), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, TC39 Stage 1.
 
 ## CryptoDuels Cross-References
 

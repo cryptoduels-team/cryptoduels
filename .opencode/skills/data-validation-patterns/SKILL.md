@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. **Q2 DEEP refresh.** Zod 4.4.1 stable (canary 4.5.0). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1 ya aplicados**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2 nuevos**: `z.overwrite()` para transforms tipo-preservantes, metadata/registries (`z.globalRegistry`, `.meta()`), boundary env vars (`packages/shared/env.ts`), `TxHashSchema` brand, cross-ref `message-protocol-design §3 Q2`.
+> Verificado: 2026-07-21. **Q2 DEEP refresh.** Zod 4.4.3 stable (fuente: https://zod.dev/v4/changelog). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1 ya aplicados**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2 nuevos**: `z.overwrite()` para transforms tipo-preservantes, metadata/registries (`z.globalRegistry`, `.meta()`), boundary env vars (`packages/shared/env.ts`), `TxHashSchema` brand, cross-ref `message-protocol-design §3 Q2`.
 
 # Data Validation Patterns — CryptoDuels
 
