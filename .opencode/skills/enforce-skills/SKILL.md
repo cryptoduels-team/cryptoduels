@@ -587,12 +587,14 @@ Tras recibir el resultado:
 ```
 
 3. **Graph query (code-review-graph) — tests existentes y dependencias del modulo**. El grafo estructural del codebase puede encontrar tests relacionados y mapear dependencias ANTES de escribir los tests nuevos, usando las MCP tools del grafo local:
+
+**Salteo seguro**: Si no se puede llamar a las MCP tools del server `code-review-graph`, continuar sin el grafo. No bloquear el pipeline.
 ```
-[GRAPH] query_graph(tests_for, target=ModuleName)
+[GRAPH] query_graph(top_pattern, pattern="tests_for")
 [GRAPH] → Encuentra tests existentes para el módulo bajo prueba
-[GRAPH] query_graph(callers_of, target=function_name)
-[GRAPH] → Entiende quién usa esta función (scoping de tests)
-[GRAPH] query_graph(importers_of, target=module_path)
+[GRAPH] query_graph(top_callees, target=function_name)
+[GRAPH] → Entiende quién llama a esta función (scoping de tests)
+[GRAPH] query_graph(top_importers, target=module_path)
 [GRAPH] → Quiénes importan este módulo (blast radius)
 ```
 Si hay tests existentes, leerlos para cubrir escenarios de regresión. Si el blast radius es mayor de lo esperado, ajustar el scope de los tests nuevos.
@@ -911,20 +913,24 @@ Este paso captura conocimiento que el Paso 4 no encontro porque no sabias aun qu
 
 ### Graph pre-edit check (Fase 2.7 — archivos del diff)
 
+**Salteo seguro**: Si las MCP tools del server `code-review-graph` no están disponibles, saltar esta verificación y continuar con LSP/Engram como fallback.
+
 Antes de la primera edición de cada archivo, usar el grafo estructural para entender el blast radius y las dependencias. Esto es complementario al LSP y Engram — no los reemplaza:
 
 ```
-[GRAPH] get_impact_radius(target_file, max_depth=1)
+[GRAPH] get_impact_radius(target_file=module_path, max_depth=1)
 [GRAPH] → Muestra qué archivos dependen del que voy a tocar
 [GRAPH] → Si >5 dependencias, marcar precaución
-[GRAPH] query_graph(importers_of, target=module_name)
+[GRAPH] query_graph(top_importers, target=module_name)
 [GRAPH] → Quiénes importan este módulo (blast radius exacto)
-[GRAPH] query_graph(callees_of, target=function_name)
+[GRAPH] query_graph(top_callees, target=function_name)
 [GRAPH] → Qué llama esta función (confirmar scope del cambio)
 [GRAPH] get_affected_flows()
 [GRAPH] → Flujos de ejecución que toca este cambio
 [GRAPH] → Si toca un flow crítico (depósito, duelo, retiro), marcar precaución
 ```
+
+**Nota**: Los nombres de MCP tools (query_graph, detect_changes, get_impact_radius, etc.) son aproximaciones basadas en patrones comunes. Verificar las llamadas reales contra el MCP server `code-review-graph` en runtime. El schema exacto de cada tool se obtiene listando los resources del MCP server.
 
 Si el blast radius revela más dependencias de las esperadas (ej: 15+ importers), el cambio debe ser más conservador. Si toca un flow crítico, añadir notas de precaución en el prompt del sub-agente.
 
@@ -970,6 +976,8 @@ Guardar progreso en Engram: `sdd/{change-name}/apply-progress`
 
 ### Prompt para sub-agente
 
+**Salteo seguro**: Si el server `code-review-graph` no responde, saltar el refactor pass y continuar con revisión manual.
+
 ```
 Refactorizar el código implementado en el Paso 9, simplificando sin romper tests.
 
@@ -985,13 +993,13 @@ Skills relevantes:
 Instrucciones:
 1. Lee clean-code y ponytail ANTES de refactorizar
 2. Ejecuta graph refactor pass usando las MCP tools del code-review-graph:
-   - refactor_tool(mode=dead_code, kind=Function, file_pattern="ruta/")
-     → Encuentra funciones/clases sin referencias en los módulos tocados
-   - refactor_tool(mode=suggest)
-     → Sugerencias de refactor basadas en comunidades (funciones mal ubicadas)
-   - find_large_functions(path=ruta/, min_lines=50)
-     → Funciones que exceden 50 líneas en los archivos tocados (GGA: 400 líneas máx)
-   Solo en los módulos modificados, no en todo el repo. Incorpora los hallazgos en el refactor.
+    - refactor_tool(mode=dead_code, kind=Function, file_pattern="ruta/")
+      → Encuentra funciones/clases sin referencias en los módulos tocados
+    - refactor_tool(mode=suggest)
+      → Sugerencias de refactor basadas en comunidades (funciones mal ubicadas)
+    - find_large_functions(file_path_pattern="ruta/", min_lines=50)
+      → Funciones que exceden 50 líneas en los archivos tocados (GGA: 400 líneas máx)
+    Solo en los módulos modificados, no en todo el repo. Incorpora los hallazgos en el refactor.
 3. Eliminar duplicación
 4. Extraer funciones/módulos si hay lógica repetida
 5. Renombrar variables para claridad
@@ -1106,6 +1114,8 @@ Devuelve:
 ```
 
 ### Graph verify check
+
+**Salteo seguro**: Si `detect_changes` falla, continuar con verificación manual. No bloquear el pipeline.
 
 Ejecutar `detect_changes --brief` como validación adicional post-implementación, usando las MCP tools del grafo:
 

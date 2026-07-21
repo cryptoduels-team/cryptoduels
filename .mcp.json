@@ -12,6 +12,16 @@
         "http://localhost:4747"
       ]
     },
+    "code-review-graph": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "code-review-graph",
+        "serve",
+        "--repo",
+        "Z:\\DEV\\cryptoduels"
+      ]
+    },
     "railway": {
       "command": "cmd",
       "args": [
@@ -23,6 +33,15 @@
       "env": {
         "RAILWAY_API_TOKEN": "${RAILWAY_API_TOKEN}"
       }
+    },
+    "code-review-graph": {
+      "command": "uvx",
+      "args": [
+        "code-review-graph",
+        "serve",
+        "--repo",
+        "Z:\\DEV\\cryptoduels"
+      ]
     }
   }
 }

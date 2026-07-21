@@ -22,6 +22,7 @@ const AUTH_TIMEOUT_MS = 10_000; // 10 seconds — wallet signing should be fast
 
 export interface WsServerDeps extends HandlerDeps {
   readonly nonceManager: NonceManager;
+  onAuthenticated?: (ws: AuthenticatedWebSocket) => void;
 }
 
 export class WsServer {
@@ -203,6 +204,11 @@ export class WsServer {
 
       // Cleanup on close
       ws.on('close', () => {
+        // Clear reauth timer before any other cleanup (R1 Fix 2: WS-11)
+        if (ws.reauthTimer) {
+          clearInterval(ws.reauthTimer);
+          ws.reauthTimer = undefined;
+        }
         if (ws.authTimeout) {
           clearTimeout(ws.authTimeout);
           ws.authTimeout = undefined;

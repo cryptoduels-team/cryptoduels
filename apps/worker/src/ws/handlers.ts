@@ -86,6 +86,8 @@ export interface HandlerDeps {
   readonly pauseController?: import('../matchmaking/pause-controller.js').MatchmakingPauseController;
   /** Fencing token for SIWE re-validation deduplication. */
   readonly fencingToken?: FencingToken;
+  /** Called after SIWE auth succeeds (e.g. to arm a revalidation timer). */
+  readonly onAuthenticated?: (ws: AuthenticatedWebSocket) => void;
 }
 
 /**
@@ -141,6 +143,9 @@ export async function handleAuthMessage(
   // flooding by anonymous peers — a verified wallet has already paid that
   // entry cost, so it doesn't need to hold the slot for the rest of its session.
   ws.releaseIpCapSlot?.();
+
+  // Notify server that auth succeeded (e.g. to arm reauth timer)
+  deps.onAuthenticated?.(ws);
 
   deps.sessions.register(ws.address, ws);
   // @security Funds path: cancel any pending Pong forfeit timer armed by the
