@@ -53,9 +53,11 @@ export function useWebSocket({
   const MAX_AUTH_FAILURES = 3;
   const CIRCUIT_OPEN_MS = 30_000;
 
+  const sendRef: { current: typeof send } = { current: () => {} };
+
   const send = (msg: ClientMessage) => {
     const ws = wsRef.current;
-      if (ws?.readyState === WebSocket.OPEN) {
+    if (ws?.readyState === WebSocket.OPEN) {
       if (ws.bufferedAmount > 64 * 1024 && msg.type !== 'ack') {
         wsLog('ws:backpressure_drop', { msgType: msg.type, buffered: ws.bufferedAmount });
         return;
@@ -71,7 +73,16 @@ export function useWebSocket({
             pendingRequestsRef.current.delete(corrId);
           }
         };
-        setTimeout(cleanup, CLIENT_REQUEST_TIMEOUT_MS);
+        setTimeout(() => {
+          const entry = pendingRequestsRef.current.get(corrId);
+          if (entry && !entry.resolved) {
+            wsLog('ws:request_timeout', {
+              correlationId: corrId,
+              age: Date.now() - entry.ts,
+            });
+            pendingRequestsRef.current.delete(corrId);
+          }
+        }, CLIENT_REQUEST_TIMEOUT_MS);
       }
       return;
     }
@@ -87,6 +98,9 @@ export function useWebSocket({
     }
     queueRef.current = result.queue;
   };
+
+  // Stabilize ref: sendRef must be assigned after send is defined (circular in type)
+  sendRef.current = send;
 
   const flushQueue = (ws: WebSocket) => {
     const { fresh, expired } = prepareFlush(queueRef.current, Date.now());
@@ -104,7 +118,13 @@ export function useWebSocket({
   };
 
   const onMessageEvent = useEffectEvent((msg: ServerMessage) => {
-    onMessage?.(msg);
+    try {
+      onMessage?.(msg);
+    } catch (err) {
+      wsLog('ws:on_message_error', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   });
 
   const connectRef = useRef<() => void>(() => {});
@@ -294,10 +314,11 @@ export function useWebSocket({
   useEffect(() => {
     if (state !== 'connected') return;
     const interval = setInterval(() => {
-      send({ type: 'ping' });
+      sendRef.current({ type: 'ping' });
     }, WS_KEEPALIVE_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [state, send]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps — sendRef intentionally stable
+  }, [state]);
 
   useEffect(() => {
     if (!isBrowser) return;
