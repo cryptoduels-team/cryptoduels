@@ -8,7 +8,8 @@ auto_invoke:
 
 # Cache Components (Next.js 16.2+)
 
-> Verificado: 2026-07-11 contra Next.js 16.2.10 (stable). 16.3 en preview — Instant Navigations, Partial Prefetching, Actionable Errors. No cambia constraint CSP-7.
+> Verificado: 2026-07-20 contra Next.js 16.2.10 (stable). 16.3 en preview — Instant Navigations, Partial Prefetching, Actionable Errors. No cambia constraint CSP-7.
+> Actualizaciones recientes: `revalidateTag` `{ expire: 0 }` (Jul 14), `refresh()` API (Jul 14), `connection()` runtime env (Jul 14), explicit `cacheLife` recommendation (Jul 1), incremental adoption path (Jul 10).
 
 Cache Components enable Partial Prerendering (PPR) — mix static, cached, and dynamic content. Stable in Next.js 16: `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` no longer `unstable_`. `cacheComponents` replaces `experimental.ppr` + `experimental.dynamicIO`.
 
@@ -51,6 +52,34 @@ Allows `headers()`/`cookies()` inside cached scope, stored browser-only. Does NO
 ```ts
 const nextConfig: NextConfig = { cacheComponents: true } // replaces experimental.ppr
 ```
+
+Sincronizar con skill `nextjs16-skills`, skill `security-hardening-app` (CSP-7 re-check post-enable), y skill `next-upgrade` (codemod `migrate-to-cache-components`).
+
+---
+
+### Incremental Adoptation Path (Next.js 16.2+)
+
+Staged migration workflow para adopción de cacheComponents con verificación automatica. **Nunca convertir todo de golpe.**
+
+#### Fases
+
+| # | Fase | Validación | Acción |
+|---|---|-----------|--------|
+| 0 | **Enable flag** | `cacheComponents: true` sin errores de build | `next build` limpio |
+| 1 | **Validate** | Verificar cada route que NO tenga sync IO | `next build` — si falla → **stop** |
+| 2 | **Opt out** | Routes problemáticas → `export const instant = false` (o codemod `cache-components-instant-false`) | `next build` limpio |
+| 3 | **Fix sync IO** | Mover `cookies()`/`headers()` a `<Suspense>` + `connection()` o Client Component | `next build` limpio |
+| 4 | **Convert route-by-route** | Cada route convertida individualmente | Cada route bajo `.next/dev` |
+
+> **Critical**: Synchronous IO prerender errors (ej. `cookies()` en layout) NO se pueden defer con `instant = false`. `throwIfSyncIOUsed` corre antes del gate `allowEmptyStaticShell`. Fix obligatorio: `await connection()` + `<Suspense>` wrapping, O mover a Client Component.
+
+#### Codemod de salto: `cache-components-instant-false`
+
+```bash package="pnpm"
+pnpm dlx @next/codemod@canary cache-components-instant-false .
+```
+
+Agrega automáticamente `export const instant = false` a TODAS las routes. Útil para fase 0-1 — despues se opt-out manual por ruta.
 
 ---
 
@@ -102,6 +131,13 @@ Custom handlers: `references/cache-handlers.md`.
 ### Built-in Profiles
 
 ```tsx
+// RECOMMENDED: cacheLife ES EXPLICITO en cada use cache scope.
+// Dejar sin profile = "default" = implicit y mas dificil de auditar.
+use cache
+cacheLife('days')  // siempre explicit
+```
+
+```tsx
 cacheLife('seconds')  // ⚠️ Short-lived — becomes a DYNAMIC HOLE (auto-excluded from prerender)
 cacheLife('minutes')  // stale: 1m, revalidate: 1m, expire: 5m
 cacheLife('hours')    // stale: 1h, revalidate: 1h, expire: 1d
@@ -111,6 +147,8 @@ cacheLife('max')      // effectively permanent until next deploy
 ```
 
 > **Critical**: `'seconds'`, `revalidate: 0`, or `expire < 5 minutes` → **dynamic hole**. Use `'minutes'`+ for PPR.
+>
+> **Best practice (Jul 2026):** Siempre usar `cacheLife()` explicito. La version 16.2+ recomienda explicitar profile en cada `use cache` scope. Perfil por defecto ("default") produce warnings en `next build` si no se especifica.
 
 ### Inline Configuration
 
@@ -158,9 +196,41 @@ cacheTag('game-meta', `game-${gameType}`)
 |---|---|---|
 | **Where** | Server Actions ONLY | Server Actions + Route Handlers |
 | **Semantics** | Immediate expire | Stale-while-revalidate |
-| **Use case** | User mutations | Webhooks, CMS pushes |
+| **Use case** | User mutations | Webhooks, CMS pushes, delayed updates |
 
 **Client cache side effect**: calling `updateTag`/`revalidateTag`/`router.refresh()` from a Server Action **clears the entire client-side router cache** — not just tagged entries.
+
+### `revalidateTag(tag, { expire: 0 })` — Immediate expiracion en Route Handlers
+
+`updateTag` es Server Actions-only. Para Route Handlers, usar `revalidateTag` con `expire: 0` para expiracion inmediata (SEMANTICA DISTINTA a stale-while-revalidate):
+
+```ts filename="app/api/webhooks/stripe/route.ts"
+import { revalidateTag } from 'next/cache'
+
+export async function POST(req: Request) {
+  // procesar webhook...
+  revalidateTag('duel-prices', { expire: 0 })  // expira ya — cliente ve dato nuevo SIN stale
+}
+```
+
+{ expire: 0 } es SEMANTICAMENTE diferente a `updateTag` — no genera revalidacion automatica, solo invalida entrada. Cliente hace refetch en proxima interaccion.
+
+### `refresh()` — Refrescar router del cliente
+
+Nuevo en 16.2. Solo Server Actions. Limpia router cache del cliente sin requerir tags:
+
+```ts filename="app/actions.ts"
+'use server'
+
+import { refresh } from 'next/cache'
+
+export async function markDuelRead(id: string) {
+  await db.duels.markRead(id)
+  refresh()  // actualiza conteos/notificaciones en header
+}
+```
+
+No acepta args — refresca el router entero. Para actualizaciones mas granulares, usar `updateTag` con tags especificos.
 
 > **Deprecation**: `revalidateTag('tag')` single-arg form deprecated. Always pass profile or `{ expire }`.
 
@@ -202,6 +272,23 @@ async function getCachedTiers() {
 ## `connection()` — Deferring to Request Time
 
 Use `await connection()` for non-deterministic ops. **Often an anti-pattern** — opts entire route into dynamic rendering. Prefer `<Suspense>` + `"use cache"`.
+
+### Runtime `process.env` con `connection()`
+
+Para evitar inlining de build-time (Docker multi-env): `await connection()` antes de leer env vars en `use cache`:
+
+```tsx
+import { connection } from 'next/server'
+
+async function MyRoute() {
+  'use cache'
+  await connection()  // opta a render dinámico — env evaluado en runtime
+  const config = process.env.RUNTIME_CONFIG
+  return <div>{config}</div>
+}
+```
+
+Nota: `serverRuntimeConfig`/`publicRuntimeConfig` eliminados en v16. Usar `process.env` directo (server) o `NEXT_PUBLIC_` prefix (client) + `connection()` para runtime.
 
 ---
 
@@ -291,3 +378,9 @@ El `export const instant = false` no ayuda porque el problema es el shell preren
 - [Next.js 16.3 AI Improvements](https://nextjs.org/blog/next-16-3-ai-improvements)
 - [GH Issue #89754: Nonce-based CSP incompatibility](https://github.com/vercel/next.js/issues/89754)
 - [GH Discussion #94550: Navigation stalls](https://github.com/vercel/next.js/discussions/94550)
+- [refresh() — Server Action router refresh](https://nextjs.org/docs/app/api-reference/functions/refresh)
+- [Environment Variables — runtime with connection()](https://nextjs.org/docs/app/guides/environment-variables)
+- [Migrating to Cache Components — incremental adoption](https://nextjs.org/docs/app/guides/migrating-to-cache-components)
+- [PR #95325 — Incremental adoption path](https://github.com/vercel/next.js/pull/95325)
+- [PR #95311 — Explicit cacheLife recommendation](https://github.com/vercel/next.js/pull/95311)
+- [PR #95760 — revalidateTag { expire: 0 } for route handlers](https://github.com/vercel/next.js/pull/95760)

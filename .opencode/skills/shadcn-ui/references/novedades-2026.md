@@ -1,5 +1,11 @@
 # shadcn/ui Novedades 2026
 
+## shadcn@4.13.1 — Jul 17 2026 (patch)
+- **Security: Drop custom registry headers on cross-origin redirects** (#11196) — previene fuga de credenciales en redirects.
+- **Security: Validate file paths for registry items** (#11191) — previene path traversal en items sin target explicito.
+- **Security: Prevent flag injection from registry-supplied dependency strings** (#11195) — previene inyeccion de flags npm/yarn.
+- **React Aria support added** (#11208) — tercera opcion de primitivas (Radix, Base UI, React Aria). 111 commits.
+
 ## shadcn@4.13.0 — Jul 3 2026 (BREAKING)
 **`base-ui is now default`** — previously Radix UI was the default primitive. All new `npx shadcn init` projects without `--base` flag now get base-ui.
 

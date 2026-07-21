@@ -1,8 +1,8 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.7"
-upstream: millionco/react-doctor@0.7.9
+version: "1.0.0-cryptoduels.8"
+upstream: millionco/react-doctor@0.8.1
 scope: frontend
 auto_invoke:
   - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
@@ -15,6 +15,14 @@ Diagnoses React codebases for security, performance, correctness, accessibility,
 > Note: 52 rules retired in 0.7.x (co-diagnosis with React Compiler). React-Compiler-only rules were deduplicated, keeping the more specific diagnostic. Total rule count is lower in newer versions, but the detection coverage is preserved through the co-diagnosis merge.
 
 ### 0.7.x changelog — breaking deltas from 0.1.x
+
+**v0.8.1 (Jul 20 2026)** — test/story route preservation: routes named "test" or "tests" are now preserved in production path detection instead of being excluded. Bug fix in 0.8.0 where they were incorrectly filtered.
+
+**v0.8.0 (Jul 18 2026)** — test/story file separation, transform evidence, untracked TS emit exclusion:
+- **Test/story file exclusion from production-health**: diagnostics on test files (`*.test.*`, `*.spec.*`) and story files (`*.stories.*`) are now excluded from the production-health score by default. These files previously contributed false positives to the overall score. To include them, pass `--include-test-stories`.
+- **Transform evidence requirement**: react-doctor now requires evidence of React Compiler transformation before enabling compiler-only diagnostics. This prevents spurious reports on codebases where the compiler is configured but not actually transforming files.
+- **Untracked TS emit exclusion**: `.js`, `.js.map`, `.d.ts`, `.d.ts.map` files that are exact duplicates of TypeScript sources are now ignored in untracked scans, reducing noise in TS projects.
+- **Score floor note**: if your project has many test/story files, the production-health score may increase after upgrading to 0.8.x since those files no longer drag down the score. Adjust the floor accordingly if the score jumps.
 
 **v0.7.9 (Jul 15 2026)** — dependency patch (oxlint-plugin-react-doctor@0.7.9, deslop-js@0.7.9). No user-facing changes for react-doctor CLI.
 
@@ -42,6 +50,8 @@ Diagnoses React codebases for security, performance, correctness, accessibility,
 
 **Migration note**: v0.7.x adds new rules, retires `no-cascading-set-state`, and co-diagnoses with React Compiler. Run `pnpm dlx react-doctor@latest apps/web --verbose` after updating to audit findings. After the co-diagnosis merge, some dual reports may collapse into single findings — this reduces noise, raises score. The score floor may need adjustment after migration.
 
+v0.8.x may change the production-health score significantly: test/story files are excluded by default, so if your project has many such files, the score likely increases. Run `pnpm dlx react-doctor@latest apps/web --verbose --score` after upgrading to verify the new score baseline before adjusting the floor.
+
 ## Source
 
 Base: [millionco/react-doctor](https://github.com/millionco/react-doctor) (MIT, by Aiden Bai).
@@ -52,8 +62,8 @@ Upstream tracks two independent versions:
 
 | Field | Current | What it tracks |
 |-------|---------|----------------|
-| `upstream: millionco/react-doctor@0.7.9` | **0.7.9** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Major jump from 0.1.x → 0.7.x with 30+ new rules, severity reclassifications, framework gating, supply-chain scan, FP fixes, co-diagnosis with React Compiler, and cache improvements. |
-| `version: "1.0.0-cryptoduels.7"` | **1.0.0-cryptoduels.7** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
+| `upstream: millionco/react-doctor@0.8.1` | **0.8.1** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Major jump from 0.1.x → 0.7.x with 30+ new rules, severity reclassifications, framework gating, supply-chain scan, FP fixes, co-diagnosis with React Compiler, and cache improvements. 0.8.x adds test/story file separation from production-health score, transform evidence for compiler-only diagnostics, and untracked TS emit exclusion. |
+| `version: "1.0.0-cryptoduels.8"` | **1.0.0-cryptoduels.8** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
 
 The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract (32 lines, 4 fields) hasn't changed. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
 
@@ -67,9 +77,9 @@ The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the 
 - React Compiler 1.0 stable (shipped Oct 2025) — rules about manual memoization differ from pre-Compiler codebases
 - Co-diagnosis with React Compiler (since 0.7.7): overlapping findings collapse to the most specific diagnostic per rule. This generally raises scores vs. pre-0.7.7 runs where both were reported independently.
 
-If upstream releases v0.8.x or v1.x of the **CLI binary**, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes — that's how we catch SKILL.md format changes (which would also bump the upstream `version:` field beyond `1.0.0`).
+If upstream releases v0.9.x or v1.x of the **CLI binary**, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes — that's how we catch SKILL.md format changes (which would also bump the upstream `version:` field beyond `1.0.0`).
 
-**Post-0.1.x migration**: v0.7.x adds ~15 new rules and reclassifies severities, retires `no-cascading-set-state`, and introduces co-diagnosis with React Compiler. After updating the upstream version, run a full audit (`pnpm dlx react-doctor@latest apps/web --verbose`) to identify new findings, then adjust the score floor and tier triage if needed.
+**Post-0.1.x migration**: v0.7.x adds ~15 new rules and reclassifies severities, retires `no-cascading-set-state`, and introduces co-diagnosis with React Compiler. After updating the upstream version, run a full audit (`pnpm dlx react-doctor@latest apps/web --verbose`) to identify new findings, then adjust the score floor and tier triage if needed. **Post-0.8.x migration**: test/story file exclusion may raise the score — verify with `--score` before adjusting the floor.
 
 ## When to run
 
@@ -254,6 +264,17 @@ Since v0.1.0, react-doctor exposes its rules as a native ESLint plugin (`react-d
 
 **Tradeoff vs CLI**: gains DX, loses scoring + dead-code (knip). CryptoDuels currently has no ESLint config — adoption is a separate architectural decision. Detail: [`references/known-issues.md`](references/known-issues.md).
 
+### eslint-plugin-react-hooks 7.x
+
+Upstream `eslint-plugin-react-hooks` upgraded from 6.x → 7.1.1:
+
+| Version | Key changes |
+|---------|-------------|
+| **7.1.0** | ESLint v10 support, `Skip compilation for non-React files` (performance), improved `set-state-in-effect` detection, improved ref validation, compiler reports all errors (not just first). |
+| **7.1.1** | Backwards compatibility fix: re-added `component-hook-factories` rule accidentally removed in 7.1.0. |
+
+CryptoDuels currently has no ESLint config, so this upgrade is tracked for awareness but has no operational impact until ESLint adoption.
+
 ## Flag reference (essentials)
 
 Full table including `--full`, `--why`, `--no-lint`, `--respect-inline-disables`, etc.: [`references/config-schema.md`](references/config-schema.md). Quick subset:
@@ -265,6 +286,7 @@ Full table including `--full`, `--why`, `--no-lint`, `--respect-inline-disables`
 | `--diff [base]` | Only scan files changed vs base branch (default: `main`) |
 | `--staged` | Only scan staged files (pre-commit hooks) |
 | `--include-untracked` | Also scan untracked files (since v0.7.7, requires `--staged` or `--diff`) |
+| `--include-test-stories` | Include test/story files in production-health score (since v0.8.0, default: exclude) |
 | `--score` | Output only the numeric score |
 | `--fail-on <level>` | Exit non-zero on `error` / `warning` / `none` |
 | `--explain <file:line>` | Diagnose why a specific rule fired |

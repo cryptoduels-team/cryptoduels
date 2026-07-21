@@ -9,7 +9,7 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
-> Verificado: 2026-07-16 — Next.js 16.2.10 estable (proyecto), 16.3.0-canary.87 activo
+> Verificado: 2026-07-20 — Next.js 16.2.10 estable (proyecto), 16.3.0-canary.87 activo
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
@@ -149,6 +149,24 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - **16.3 canary**: `experimental.useExperimentalReact` para optar al canal experimental de React
 - El compiler reemplaza `useMemo`/`useCallback` — NO agregar manualmente
 
+#### FormEvent → SubmitEvent (React 19.2.10+)
+- `FormEvent` y `FormEventHandler` **deprecated** desde React 19.2.10+
+- Reemplazar `React.FormEvent<HTMLInputElement>` por `React.FormEvent<HTMLFormElement>` o `React.SubmitEvent` en handlers `onSubmit`
+- Buscar TODOS los usos de `FormEvent` en `apps/web/src/` y migrar:
+
+```tsx
+// Before (deprecated)
+const handleSubmit = (e: React.FormEvent<HTMLInputElement>) => { ... }
+
+// After
+const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => { ... }
+// O directamente:
+const handleSubmit = (e: React.SyntheticEvent) => { ... }
+```
+
+- Codemod: NO hay codemod automatico — migracion manual por archivo
+- Referencia: PR vercel/next.js#95453 (eps1lon approved, merged to canary 2026-07-03)
+
 #### Async Request APIs (v16 — sync FULL REMOVED)
 - `cookies()`, `headers()`, `draftMode()` de `next/headers` SOLO async
 - `params` y `searchParams` son `Promise<...>` en page, layout, route, default, opengraph, twitter-image, icon, apple-icon
@@ -167,6 +185,16 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - Migra `export const revalidate = 60` a `"use cache"` + `cacheLife()`
 - Sin `cacheComponents`, `revalidate` sigue funcionando
 
+**Adopcion incremental** (guia oficial migracion a Cache Components):
+1. **Habilitar flag**: `cacheComponents: true` en `next.config.ts`
+2. **Opt-out por ruta**: `instant = false` en `use cache` para rutas que no estan listas, O usar codemod `cache-components-instant-false` para opt-out automatico
+3. **Corregir sync IO**: `throwIfSyncIOUsed` corre antes de `instant = false` — el sync IO es un ERROR de build unconditional (NO puede ser deferred). Fijar: mover la llamada a request time via `<Suspense>` + `connection()` o Client Component
+4. **Convertir ruta por ruta**: dejar que los errores de desarrollo guien que cambiar — uncached data → `use cache` con `cacheLife`, runtime data → `<Suspense>`
+- `generateStaticParams` debe retornar al menos un param (empty array → error de build)
+- `unstable_noStore`/`noStore()` — no necesario, nada se cachea sin `use cache`, remover llamadas
+- `runtime = 'edge'` — no soportado con Cache Components (requiere Node.js)
+- Referencia: PR vercel/next.js#95325 (aurorascharff → icyJoseph, merged to canary 2026-07-10)
+
 #### `revalidateTag` requiere segundo argumento (BREAKING en v16)
 - Antes: `revalidateTag('user-123')`
 - Ahora: `revalidateTag('user-123', 'default')` — segundo arg es perfil de `cacheLife`
@@ -184,6 +212,14 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - `images.localPatterns.search`: nueva config v16 — requerida si usas imagenes locales con query strings
 - `images.dangerouslyAllowLocalIP`: nueva flag — local IPs bloqueadas por seguridad
 - `images.maximumRedirects`: maximo 3 redirects (antes ilimitado)
+
+#### Immutable static assets (config: `supportsImmutableAssets`)
+- **Nuevos assets en deploy** (next build, generados) son inmutables por defecto — nunca expiran con cache-Control, se sirven con fingerprinting via hash de contenido
+- **Ejecutable**: activar `supportsImmutableAssets: true` en `next.config.ts` si el platform/adapter lo soporta (Vercel por defecto lo tiene)
+- **Impacto**: los assets generados por build (`_next/static/...`) se pueden servir con `Cache-Control: public, max-age=31536000, immutable` sin riesgo de stale content
+- **Adaptadores**: verificar si el adapter/platform de hosting soporta el header `immutable`. Vercel = automatic. Hosting propio = configurar headers en CDN/proxy
+- **Assets de desarrollador**: NO afectados — dev sigue con invalidacion inmediata
+- **Referencia**: PR vercel/next.js#95348 (mischnic → icyJoseph/lukesandberg/sokra, merged to canary 2026-07-10)
 
 #### Removed en v16
 - `next lint` (interno) — usar Biome/ESLint CLI directamente. Build ya NO ejecuta lint. **CryptoDuels usa Biome, verificar package.json**
@@ -275,6 +311,8 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **Scroll behavior** — Next.js 16 ya no override scroll-behavior. Si necesitas scroll instant en navigation, agregar `data-scroll-behavior="smooth"` a `<html>`
 - **Parallel routes** — todos los slots requieren `default.js`. Builds fallan si no existe
 - **Image `imageSizes: [16]` removed** — si se necesitan, agregar `[50, 75, 100]` en config
+- **FormEvent → SubmitEvent** — buscar TODOS los `FormEvent` en `apps/web/src/` y migrar a `FormEvent<HTMLFormElement>` o `SubmitEvent`. No hay codemod automatico. React 19.2.10+ marca como deprecated.
+- **Immutable static assets** — verificar si el hosting soporta `supportsImmutableAssets`. Vercel = automatic. Hosting propio = configurar headers CDN.
 
 ## Seguridad — patch obligatorio 16.2.6
 
@@ -295,6 +333,8 @@ Mayo 2026: 12 vulnerabilidades parcheadas. Versiones anteriores de 16.x NO recib
 
 16.3 canary introduce mejoras significativas (pre-stable, NO usar en produccion):
 
+- **Cache Components incremental** — path oficial para migrar de forma gradual (enable → opt-out → sync IO fix → route-by-route), merged a 16 stable via PR#95325
+- **Immutable static assets** — assets generados en deploy son inmutables, merged a 16 stable via PR#95348
 - **Experimental React compiler en Turbopack** — el compiler corre dentro de Turbopack (antes solo con SWC/Babel)
 - **Partial Prefetching** — `prefetch="allow-runtime"` reemplaza `prefetch="force-runtime"` (renamed)
 - **`useExperimentalReact`** — flag para optar al canal experimental de React
@@ -305,13 +345,11 @@ Mayo 2026: 12 vulnerabilidades parcheadas. Versiones anteriores de 16.x NO recib
 - **`prefetchInlining` config** — control granular del prefetch
 - **TypeScript 7 experimental** — CLI backend soporta TS 7 (preparar migration si se usa)
 - **Service Workers for Pages Router** (#94923) — SWs en Pages Router via Turbopack
-- **Immutable static assets** (#95348) — nuevos assets en deploy son inmutables
 - **Request Insights API** (#93978) — debugging de requests en dev
 - **`import with {type: 'text'}`** enabled por defecto en Turbopack (#95606)
 - **Experimental `chunkingHeuristics`** config (#95019)
 - **SWC v72 + Rust React compiler** (#95536) — compiler mas rapido
 - **Cache handler type validation** (#95428) — no necesita runtime asserts
-- **`FormEvent` → `SubmitEvent` deprecation** (React 19.2.10+)
 - **Build Adapters stable** — `adapterPath` stable desde 16.2 (alpha en 16.3 canary)
 
 ## Comando de upgrade rapido (CryptoDuels)
