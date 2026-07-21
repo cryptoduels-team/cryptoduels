@@ -12,10 +12,10 @@ triggers:
   - foundry test
   - property testing
   - fuzzing solidity
-verified: 2026-05-15
+verified: 2026-07-21
 foundry_version: "1.7.0"
-forge_std_version: "1.10.0"
-hardhat_version: "3.x"
+forge_std_version: "1.12.0"
+hardhat_version: "3.11"
 scope: contracts
 auto_invoke:
   - "Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge"
@@ -23,7 +23,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-07-13** — Foundry v1.7.0 stable (sin nuevo stable), nightlies activos julio 2026. forge-std v1.10.0, Hardhat 3 GA.
+> **Verificado: 2026-07-21** — Foundry v1.7.0 stable (sin nuevo stable), nightlies julio 2026: `vm.getSelectors`, JSON array length, script nonce override, `cast mktx` signatures, debugger, `eth_callBundle`, workers auto=auto. forge-std v1.12.0, Hardhat 3.11 Amsterdam.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa, Echidna, formal property catalog, `afterInvariant()` hook). Esta skill se enfoca en **fuzz patterns + cheatcodes
 > + foundry tooling**. `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
@@ -40,6 +40,21 @@ auto_invoke:
 | Hardhat 3 GA | Tests Solidity nativos compatibles con forge-std + `--coverage` built-in + `--chain-type` | Permite mismo `.t.sol` en HH y Foundry sin plugin |
 | `[invariant]` | `show_metrics = true` — observabilidad por selector | Detectas qué handler funcs cubren mejor |
 | `[invariant]` nightly | **`assert_all = true`** por defecto (PR #12587, nightly 2026-05-12) — evalúa TODAS las funciones `invariant_*` por run, no solo una aleatoria | Sin acción: será el comportamiento stable en próximo release. Ya disponible en nightly. |
+| `[invariant]` nightly | **`workers = auto`** (PR #15726, nightly 2026-07-17) — workers auto-detectados segun CPU count. Reemplaza fixed workers=por "auto" para mejor par | El comportamiento nuevo es `auto`, no `workers = 0`. Ajusta foundry.toml si tenias valores hardcodeados |
+| cheatcode nightly | **`vm.getSelectors(address)`** (PR #15767, nightly 2026-07-17) — retorna todos selectors de contrato | Útil para debug de handlers y coverage verification |
+| cheatcode nightly | **`JSON` array length cheatcode** (PR #15793, nightly 2026-07-17) — `.length` en arrays JSON | Parsing de JSON responses más conveniente |
+| cheatcode nightly | **Script sender nonce override** (PR #15783, nightly 2026-07-17) — sobrescribir nonce en scripts de deploy | Test de nonce gaps y transaction order dependency |
+| cheatcode nightly | **`cast mktx` acepta signa-tures** (PR #15782, nightly 2026-07-18) — firmar txs desde CLI | Testing de txs firmadas sin necesidad de node |
+| cheatcode nightly | **Debugger storage explorer** (PR #15753, nightly 2026-07-16) — inspeccion storage en debugger state | Debugging de test failures complejos |
+| cheatcode nightly | **Debugger inspect transient storage** (PR #15708, nightly 2026-07-14) — EIP-1153 transient vars | Debug de transient storage en tests EIP-7702 |
+| cheatcode nightly | **`vm.skip(bool,string)`** (PR #15795, nightly 2026-07-17) — tests post `beforeTestSetup` con profiles | Skip de tests con razon en logs |
+| anvil nightly | **`eth_callBundle` endpoint** (PR #15691, nightly 2026-07-12) — simula bundles de txs | Testing de frontrunning / MEV scenarios |
+| anvil nightly | **`eth_simulateV1` validation honored** (PR #15792, nightly 2026-07-17) — contract creation without `to` | Simulación de deploy desde anvil |
+| Hardhat 3.10+ | **`memoryLimit`** config + **`fuzz.timeout`** / **`invariant.timeout`** (PR #8411) | Limites de memoria y timeout para fuzz/invariant — crucial para CI con recursos acotados |
+| Hardhat 3.9.1 | **`hardhat test solidity --snapshot-check` READ-ONLY** (PR #8391) — cambia snapshot sin bandera = error | El snapshot-check es de solo lectura; para actualizarlo: `--snapshot-check=force` explícito |
+| Hardhat 3.10+ | **EIP-712 name resolution stricter** (PR #8417) | EIP-712 names deben resolver exactamente; breaks con alias |
+| Hardhat 3.11+ | **Amsterdam (EIP-7778, EIP-7928) EXPERIMENTAL** (PR #8447, 2026-07-21) | Usa `hardfork: "amsterdam"` en config para usarlos — experimental, no default |
+| Hardhat 3.9.1 | **`hardhat node` CLI options fix**: `--chain-id`, `--fork`, `--fork-block-number` broken → fixed (PR #8438) | Funcionales tras v3.9.1/v3.10.0; migra desde versiones con bugs |
 
 ## When to Run
 
@@ -55,7 +70,7 @@ Configure in `foundry.toml` (Foundry v1.7.0 — todos los params relevantes):
 ```toml
 [profile.default]
 solc_version = "0.8.28"          # CryptoDuels pinned solc
-evm_version = "prague"           # Necesario si usas EIP-7702 cheatcodes
+evm_version = "prague"           # Necesario si usas EIP-7702 cheatcodes. Para Amsterdam (experimental): `solidity.settings.evmVersion = "amsterdam"` en HH3.11+
 dynamic_test_linking = true      # Foundry v1.7+ — recompila menos en cada test
 
 [fuzz]
@@ -71,11 +86,14 @@ fail_on_revert = false           # true catches unexpected reverts
 shrink_run_limit = 5000          # Intentos para shrinkear secuencia que falla
 show_metrics = true              # Coverage por handler/selector — debug gold
 corpus_dir = "test/corpus"       # Persiste secuencias interesantes (Foundry v1.3+)
+workers = "auto"                 # Default desde nightly 2026-07-17 (PR #15726) — usa CPU cores
 ```
 
 > **Por qué `evm_version = "prague"`**: Ronin todavía corre Shanghai/Cancun, pero
 > los cheatcodes `vm.signDelegation` requieren Prague. Si no usas EIP-7702 en tests,
 > deja `cancun` para coincidir con Ronin mainnet.
+> Amsterdam (experimental, HH3.11+/Foundry nightly) soporta EIP-7778 y EIP-7928 —
+> usa `evm_version = "amsterdam"` solo si necesitas testar esos EIPs.
 
 ## Fuzz Testing Basics
 
@@ -269,10 +287,15 @@ The fuzzer stores interesting call sequences and mutates them to find new covera
 | `vm.attachDelegation(signed)` (EIP-7702) | Designa next call como tx EIP-7702 | Combina con signDelegation |
 | `vm.signAndAttachDelegation(addr, pk)` (EIP-7702) | Firma + attach en un solo paso | Atajo común |
 | `vm.signP256(pk, digest)` (forge-std v1.10+) | Firma secp256r1 (passkeys/WebAuthn) | Útil si CryptoDuels integra WebAuthn / social recovery |
+| `vm.getSelectors(addr)` (nightly 2026-07-17) | Retorna bytes4[] con todos selectors de un contrato | Debug de handlers y coverage verification |
 
 > **EIP-7702 + Ronin**: Ronin mainnet **NO soporta Prague** todavía (mayo 2026).
 > Estos cheatcodes son útiles solo si CryptoDuels migra a una L2 con EIP-7702 o
 > simulas escenarios futuros. Para tests actuales mantén `evm_version = "cancun"`.
+>
+> **Amsterdam (2026-07-21)**: Hardhat 3.11+ soporta experimentalmente Amsterdam (EIP-7778, EIP-7928).
+> Foundry nightly también soporta Amsterdam (PR #15682). Si necesitas testar EIP-7702 en un entorno
+> compatible, usa `evm_version = "amsterdam"` en foundry.toml o `hardfork: "amsterdam"` en HH3.11+.
 
 ### Custom Error Assertions
 
@@ -382,6 +405,9 @@ npx hardhat test --chain-type optimism   # built-in: l1, optimism
 
 ### Configuración HH3 declarativa
 
+> **Hardhat 3.10+**: `memoryLimit` (max MB) y `timeout` (ms por call) disponibles en `test.solidity`.
+> Previenen OOM kills y hangs en CI con fuzz/invariant tests pesados.
+
 ```ts
 // hardhat.config.ts (HH3 — declarativo, sin side-effects)
 import type { HardhatUserConfig } from "hardhat/config";
@@ -390,7 +416,8 @@ const config: HardhatUserConfig = {
   solidity: { version: "0.8.28", settings: { evmVersion: "cancun" } },
   test: {
     solidity: {
-      timeout: 60_000,
+      timeout: 60_000,       // ms max por call (fuzz/invariant)
+      memoryLimit: 4096,     // MB — previene OOM en invariant tests pesados
       // Hardhat 3 lee mismos params que foundry.toml [fuzz]/[invariant]
     },
   },
@@ -422,6 +449,17 @@ contract MyTest is Test {
 | Deploy scripts | Solidity scripts | `hardhat-deploy` (JS/TS) |
 | Cheatcode import | `forge-std/Test.sol` | Same — uses `forge-std` |
 | Invariant testing | Full support | Supported (same `.t.sol` format) |
+| Snapshot check | N/A | **READ-ONLY by default** (v3.9.1+) — `--snapshot-check=force` para actualizar |
+| Memory/timeout | `[fuzz] timeout` | `memoryLimit` + `fuzz.timeout` / `invariant.timeout` (v3.10+) |
+
+### Hardhat 3 Breaking Changes (2026)
+
+| Breaking | Version | Impact |
+|----------|---------|--------|
+| `--snapshot-check` READ-ONLY | v3.9.1 (PR #8391) | Cambiar snapshot sin bandera = error. Usa `--snapshot-check=force` explícito |
+| EIP-712 name resolution stricter | v3.10 (PR #8417) | Names deben resolver exactamente; breaks con aliases |
+| `hardhat node` CLI options broken | v3.9.1 → fixed v3.10 | `--chain-id`, `--fork`, `--fork-block-number` ahora funcionan correctamente (PR #8438) |
+| Amsterdam hardfork experimental | v3.11 (PR #8447) | EIP-7778, EIP-7928 disponibles con `hardfork: "amsterdam"` — NO default |
 
 ### Recommended Workflow for CryptoDuels
 

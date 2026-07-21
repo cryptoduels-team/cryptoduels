@@ -1,10 +1,10 @@
 ---
 name: playwright-best-practices
-description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright (director prefiere agent-browser para QA visual), POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59+ (Screencast API, browser.bind, CLI debugger, async disposables)."
+description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright (director prefiere agent-browser para QA visual), POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59–v1.61 (Screencast API, browser.bind, CLI debugger, WebAuthn passkeys, WebStorage API, video modes, HAR+trace WS)."
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
-  version: "2.2"
+  version: "2.3"
   stack: "Next.js 16.2, React 19, pnpm, Vitest (unit), Playwright (E2E)"
   related_skills:
     - e2e-testing-patterns
@@ -12,12 +12,13 @@ metadata:
     - agent-browser
     - frontend-web3
     - siwe-authentication
+  last_verified: "2026-07-21"
 scope: frontend
 auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-05-15. Playwright **1.59.1+** (estable — pinear, NO usar 1.59.0 por regression en Windows). 1.59 (Apr 1, 2026): Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas Playwright-CLI/MCP, CLI debugger (`--debug=cli`), CLI trace analysis (`npx playwright trace`), async disposables (`await using`), `browserContext.setStorageState()`, AI-optimized accessibility snapshots. 1.58: Timeline/Speedboard en HTML report, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing, removed `_react`/`_vue`/`:light` selectors. 1.56: Test Agents (planner/generator/healer). **v1.50–1.52 (feb–abr 2025)**: `toContainClass`, `testProject.workers`, `failOnFlakyTests` config, `testResult.annotations` por retry, `maxRedirects` en API requests, aria snapshot `/children`+`/url`. **Deprecados**: `page.type()`, `locator.type()` → usar `locator.fill()`. **Breaking 1.59**: dropped macOS 14 WebKit, removed `@playwright/experimental-ct-svelte`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-07-21. Playwright **1.61.1** (ultima estable, 2026-06-23). 1.61 (Jun 2026): WebAuthn passkeys API (`browserContext.credentials`), WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`), `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `-G` shorthand, HAR+trace incluyen WebSocket requests. 1.60 (May 2026): **Breaking** — removed `Locator.ariaRef()`, `handle` option en `exposeBinding`, `logger` option en `connect`/`connectOverCDP`, `videosPath`/`videoSize` context options. 1.59 (Apr 1, 2026): Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas Playwright-CLI/MCP, CLI debugger (`--debug=cli`), CLI trace analysis (`npx playwright trace`), async disposables (`await using`), `browserContext.setStorageState()`, AI-optimized accessibility snapshots. 1.58: Timeline/Speedboard en HTML report, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing, removed `_react`/`_vue`/`:light` selectors. 1.56: Test Agents (planner/generator/healer). **v1.50–1.52 (feb–abr 2025)**: `toContainClass`, `testProject.workers`, `failOnFlakyTests` config, `testResult.annotations` por retry, `maxRedirects` en API requests, aria snapshot `/children`+`/url`. **Deprecados**: `page.type()`, `locator.type()` → usar `locator.fill()`. **Breaking 1.60**: dropped `ariaRef()`, `handle` option, `logger` option, `videosPath`/`videoSize`. **Breaking 1.59**: dropped macOS 14 WebKit, removed `@playwright/experimental-ct-svelte`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -303,14 +304,49 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
 
 ---
 
-## Playwright 1.59+ / Synpress / Auth / a11y — ver referencia
+## Playwright 1.60–1.61 — Novedades y breaking changes
 
-Para evitar inflar este SKILL.md, las novedades v1.59 (Apr 2026), Synpress, best practices de `storageState` (incluyendo `indexedDB: true` para SIWE), y patrones de accesibilidad axe-core viven en:
+### v1.61 (Jun 2026) — Features nuevas
+
+| Feature | Uso en CryptoDuels |
+|---------|-------------------|
+| WebAuthn passkeys (`browserContext.credentials`) | Testing de login con biométrico / passwordless (futuro Ronin Waypoint) |
+| WebStorage API (`page.localStorage`/`page.sessionStorage`) | Inspeccionar/inyectar datos de auth session en page, sin `addInitScript` |
+| `apiResponse.securityDetails()` / `serverAddr()` | Verificar headers de seguridad (CSP, HSTS) en respuestas HTTP mockeadas |
+| Video modes `on-all-retries`, `retain-on-first-failure` | Captura de video solo cuando importa — sin ruido en tests que pasan |
+| `fullConfig.argv` / `fullConfig.failOnFlakyTests` | Acceder a flags CLI y config fraky desde `fullConfig` dentro de specs |
+| `-G` shorthand | Abre Playwright Codegen con `-G` (mas rapido para QA ad-hoc) |
+| HAR+trace incluyen WebSocket requests | Debug de matchmaking/WS ahora tiene coverage full en traces |
+
+### v1.60 (May 2026) — Breaking changes
+
+**Opciones removidas (deja de funcionar):**
+
+| Removido | Reemplazo |
+|----------|-----------|
+| `Locator.ariaRef()` | Usar `getByRole()` directamente |
+| `handle` option en `exposeBinding()` | Pasar datos via `page.evaluate()` |
+| `logger` option en `connect()`/`connectOverCDP()` | Configurar logging a nivel de `playwright.config.ts` |
+| `videosPath` / `videoSize` context options | Usar `video` en `use` de `playwright.config.ts` |
+
+> **Impacto en CryptoDuels**: si el test suite tiene llamadas a `ariaRef()`, `exposeBinding({ handle })`, o `newContext({ videosPath })`, fallara al actualizar a 1.60+.
+
+### v1.59 (Apr 2026) — Recall
+
+Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas Playwright-CLI/MCP, CLI debugger (`--debug=cli`), CLI trace analysis (`npx playwright trace`), async disposables (`await using`), `browserContext.setStorageState()`, AI-optimized accessibility snapshots.
+
+---
+
+> [!IMPORTANT]
+> **Windows**: pinear **1.61.1+** (NO usar versiones con regression reportadas).
+> **Verificar version**: `pnpm exec playwright --version` debe coincidir con `@playwright/test` version en `package.json`.
+
+### Synpress / Auth / a11y — ver referencia
+
+Para evitar inflar este SKILL.md, best practices de `storageState` (incluyendo `indexedDB: true` para SIWE), integracion Synpress para MetaMask real, y patrones de accesibilidad axe-core viven en:
 
 **[advanced/playwright-1-59-features.md](advanced/playwright-1-59-features.md)** — Lectura obligatoria si vas a:
 
-- Pinear version (1.59.1+ obligatorio en Windows; 1.59.0 tiene regression)
-- Usar Screencast API, `browser.bind()`, `--debug=cli`, `await using` (v1.59)
 - Setup `storageState` para SIWE con tanto-widget (atencion: `indexedDB: true`)
 - Integrar Synpress para tests con MetaMask real (suite de release)
 - Activar `@axe-core/playwright` en CI para WCAG 2.2 AA
@@ -452,6 +488,15 @@ Que necesitas hacer?
 |
 +-- Verificar clases CSS?
 |   --> toContainClass (v1.58+), NO regex en className
+|
++-- Inspeccionar localStorage/sessionStorage?
+|   --> page.localStorage() / page.sessionStorage() (v1.61+)
+|
++-- Capturar video en reintentos?
+|   --> video: 'on-all-retries' (v1.61+)
+|
++-- Verificar headers de seguridad en respuestas?
+|   --> apiResponse.securityDetails() (v1.61+)
 |
 +-- Generar tests con AI?
     --> npx playwright init-agents --loop=claude

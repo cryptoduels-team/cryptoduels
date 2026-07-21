@@ -36,7 +36,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. Node.js 22+: `events.on()` retorna `AsyncIterator` con `highWaterMark`/`lowWaterMark` — patrón pull añadido en `references/eda-evolution.md` §16. `eventemitter3` sigue como mejor opción para single-instance worker (sin v5/v6 release en 2026). Resto de patrones EDA vigentes.
+> Verificado: 2026-07-21. El TypedEventBus en `apps/worker/src/infra/event-bus.ts` usa `node:events` EventEmitter (built-in) con `DomainEvents` type map y error handling integrado (sync catch + async .catch()). Event names PascalCase (DuelCreated, DuelResolved, etc.), no namespaced. XState 6 alpha no aplica a EDA del worker. Vitest 4.1.10 stable — sin cambios. tsup 8.5.1 — sin cambios. Zod 4.4 breaks (.merge(), z.undefined()) no afectan este skill directamente.
 
 # Event-Driven Architecture — CryptoDuels Worker
 
@@ -86,46 +86,78 @@ Key benefits for this architecture:
 
 ## 3. Domain Events
 
-All events are past-tense verbs. Payloads are typed interfaces defined in `domain-events.ts`.
+All events are PascalCase identifiers defined in `DomainEvents` interface. Payloads are typed interfaces defined in `apps/worker/src/infra/event-bus.ts`.
 
-| Event name          | Trigger                                  | Handlers (side effects)                          |
-|---------------------|------------------------------------------|--------------------------------------------------|
-| `player:deposited`  | Vault `Deposited` log                    | Update cached balance, notify player via WS      |
-| `player:withdrawn`  | Vault `Withdrawn` log                    | Update cached balance, notify player via WS      |
-| `matchmaking:paired`| Two players matched in queue             | Build `createDuel` tx, send via operator wallet  |
-| `duel:created`      | Vault `DuelCreated` log                  | Notify both players, mark duel PENDING           |
-| `duel:vrf_requested`| Vault `VRFRequested` log                 | Notify players "waiting for result"              |
-| `duel:resolved`     | Vault `DuelResolved` log                 | Notify winner/loser, update balance cache, stats |
-| `duel:cancelled`    | Vault `DuelCancelled` log or timeout     | Notify player, remove from activeDuels           |
-| `player:connected`  | WS client auth success                   | Send current balance, active duel state          |
-| `player:disconnected`| WS client close                         | Cleanup presence, no state mutation              |
+| Event name              | Trigger                                  | Handlers (side effects)                          |
+|-------------------------|------------------------------------------|--------------------------------------------------|
+| `DuelCreated`           | Vault `DuelCreated` log                  | Notify both players, mark duel PENDING           |
+| `DuelResolved`          | Vault `DuelResolved` log                 | Notify winner/loser, update balance cache, stats |
+| `DuelCancelled`         | Vault `DuelCancelled` log or timeout     | Notify player, remove from activeDuels           |
+| `PlayerMatched`         | Two players matched in queue             | Build `createDuel` tx, send via operator wallet  |
+| `MatchmakingUpdated`    | Matchmaking queue state changed          | State sync for lobby UI                           |
+| `BalanceChanged`        | Vault `Deposited` / `Withdrawn` log      | Update cached balance, notify player via WS      |
+| `PlayerConnectionChanged` | WS client connect / disconnect         | Presence tracking, cleanup                        |
+| `ChessGameEnded`        | Chess engine finishes game               | Trigger on-chain resolution saga                 |
+| `PongGameEnded`         | Pong game finishes                       | Trigger on-chain resolution saga                 |
+| `CompensationEscalation`| Compensation retry exhausted             | Alert operator for manual intervention           |
+| `VrfTimeout`            | VRF callback timed out (VrfTimeoutMonitor) | Alert operator, prepare refund                 |
 
 ## 4. Typed Event Bus
 
-Node.js `EventEmitter` accepts `string` event names and `any[]` args — no compile-time safety. Three good options:
+Node.js `EventEmitter` accepts `string` event names and `any[]` args — no compile-time safety. The chosen pattern in CryptoDuels is a thin typed wrapper around the built-in `node:events` EventEmitter, keeping zero dependencies while enforcing payload types and handling subscriber errors gracefully.
 
 | Library          | Size    | TypeScript         | API surface       | Recommendation              |
 |------------------|---------|--------------------|-------------------|-----------------------------|
-| `eventemitter3`  | ~1 KB   | Generics included  | Full Node.js API  | **Best for this project**   |
+| Node `events` (built-in) | 0 bytes | Type parameters (≥v20)| Full Node.js API  | **Production choice** — wraps in `TypedEventBus` |
+| `eventemitter3`  | ~1 KB   | Generics included  | Full Node.js API  | Alternative for high-throughput (faster `emit` loop) |
 | `mitt`           | ~200 B  | First-class generics | `on/off/emit` only | Good for pure frontend      |
-| `typed-emitter`  | 0 bytes | Type cast wrapper  | Wraps native EE   | OK if already using `events`|
-| `@types/node` EE | built-in| Generics (≥Jul 2024)| Full Node.js API  | Fine without extra deps     |
 | `events.on()` (built-in) | 0 bytes | AsyncIterator pull | `for await...of` | Tests / monitors (ver §16 en `eda-evolution.md`) |
 
-**Chosen approach**: `eventemitter3` with a typed `EventMap`. It is API-compatible with Node's EventEmitter, ships its own types, performs well under high-throughput (relevant for duel resolution bursts), and has no sub-dependencies.
+**Chosen approach**: Built-in `node:events` wrapped in a `TypedEventBus` class (see `apps/worker/src/infra/event-bus.ts`). The wrapper provides: compile-time event name & payload safety, auto-catch of synchronous subscriber errors, `.catch()` on async subscribers to prevent unhandled rejections, auto-unsubscribe via `on()` returning a cleanup function, `setMaxListeners(50)` for multiple subscribers per event, and a `removeAllListeners()` hook for shutdown.
 
 ```typescript
-// Pattern — full implementation in references/eda-examples.md
-import EventEmitter from 'eventemitter3';
-import type { EventMap } from './domain-events';
+// Pattern — full implementation in apps/worker/src/infra/event-bus.ts
+import { EventEmitter } from 'node:events';
 
-export const bus = new EventEmitter<EventMap>();
+export interface DomainEvents {
+  DuelCreated: { duelId: string; player1: Address; ... };
+  DuelResolved:  { duelId: string; winner: Address; ... };
+}
+
+export type DomainEventName = keyof DomainEvents;
+
+export class TypedEventBus {
+  private readonly emitter = new EventEmitter();
+
+  constructor() {
+    this.emitter.setMaxListeners(50);
+  }
+
+  on<E extends DomainEventName>(event: E, handler: (payload: DomainEvents[E]) => void | Promise<void>): () => void {
+    this.emitter.on(event, handler as (...args: unknown[]) => void);
+    return () => this.emitter.off(event, handler as (...args: unknown[]) => void);
+  }
+
+  emit<E extends DomainEventName>(event: E, payload: DomainEvents[E]): void {
+    // Error-handling loop: sync catch + async .catch() per subscriber
+    for (const listener of this.emitter.rawListeners(event)) {
+      try {
+        const result = (listener as (p: DomainEvents[E]) => unknown)(payload);
+        if (result != null && typeof (result as Promise<unknown>).catch === 'function') {
+          (result as Promise<unknown>).catch((err) => { /* log error */ });
+        }
+      } catch (err) {
+        // Log sync error — never crash the emitter
+      }
+    }
+  }
+}
 ```
 
-The `EventMap` type constrains both the event name and its payload at call sites:
+The `DomainEvents` interface constrains both the event name and its payload at call sites:
 ```typescript
-bus.emit('duel:resolved', payload);   // payload must match DuelResolvedEvent
-bus.on('duel:resolved', (e) => { });  // e is inferred as DuelResolvedEvent
+bus.emit('DuelResolved', payload);    // payload must match DomainEvents['DuelResolved']
+bus.on('DuelResolved', (e) => { });   // e is inferred as DomainEvents['DuelResolved']
 ```
 
 ## 5. Event Handler Pattern
@@ -134,15 +166,13 @@ Each handler is a **named function** registered once at worker startup. One func
 
 ```typescript
 // startup.ts
-import { bus } from './event-bus';
-import { onDuelResolved }   from './handlers/duel-resolved';
-import { onDuelCreated }    from './handlers/duel-created';
-import { onPlayerDeposited } from './handlers/player-deposited';
+import { TypedEventBus } from '../infra/event-bus';
+import type { DomainEvents } from '../infra/event-bus';
 
-export function registerHandlers(): void {
-  bus.on('duel:resolved',   onDuelResolved);
-  bus.on('duel:created',    onDuelCreated);
-  bus.on('player:deposited', onPlayerDeposited);
+export function registerHandlers(bus: TypedEventBus): void {
+  bus.on('DuelResolved', onDuelResolved);
+  bus.on('DuelCreated', onDuelCreated);
+  bus.on('BalanceChanged', onBalanceChanged);
   // ...
 }
 ```
@@ -150,32 +180,31 @@ export function registerHandlers(): void {
 Do NOT write one giant handler that calls WS, updates cache, and logs all at once. Split by side effect:
 
 ```
-duel:resolved
+DuelResolved
   ├── onDuelResolved_notifyPlayers   → ws.send(winner), ws.send(loser)
   ├── onDuelResolved_updateBalances  → balanceCache.set(winner), balanceCache.set(loser)
   └── onDuelResolved_updateStats     → stats.increment(winner)
 ```
 
-Each handler receives only the event payload. If it needs external dependencies (WS server, cache), inject them via closure at registration time.
+Each handler receives only the event payload. If it needs external dependencies (WS server, cache), inject them via closure at registration time. The `TypedEventBus.on()` method returns an unsubscribe function — use it for cleanup on shutdown or when a handler should be deregistered dynamically.
 
 ## 6. Bridging Blockchain → Domain Events
 
 The on-chain listener emits raw `ethers.Log` objects. A bridge layer converts these to typed domain events before they touch the bus. This isolates all ABI / decoding knowledge in one place.
 
 ```typescript
-// event-bridge.ts
-vaultContract.on('DuelResolved', (duelId, winner, loser, prizeAmount, fee, event) => {
-  const domainEvent: DuelResolvedEvent = {
+// event-bridge.ts — example pattern
+vaultContract.on('DuelResolved', (duelId, winner, loser, prizeAmount, seed, gameType, event) => {
+  const domainEvent: DomainEvents['DuelResolved'] = {
     duelId: duelId.toString(),
-    winner: winner.toLowerCase(),
-    loser:  loser.toLowerCase(),
-    prizeAmount: prizeAmount.toString(), // BigInt → string
-    fee: fee.toString(),
-    blockNumber: event.blockNumber,
+    winner: winner.toLowerCase() as `0x${string}`,
+    loser:  loser.toLowerCase() as `0x${string}`,
+    prize: prizeAmount.toString(), // BigInt → string
+    seed: seed,
+    gameType,
     txHash: event.transactionHash,
-    resolvedAt: Date.now(),
   };
-  bus.emit('duel:resolved', domainEvent);
+  bus.emit('DuelResolved', domainEvent);
 });
 ```
 
@@ -243,17 +272,18 @@ See full implementation in `references/eda-examples.md` → `startup-replay.ts`.
 
 | Event                | Handler                        | Side Effect                                |
 |----------------------|--------------------------------|--------------------------------------------|
-| `duel:resolved`      | `notifyPlayers`                | WS send to winner and loser                |
-| `duel:resolved`      | `updateBalanceCache`           | Increment winner cache, decrement loser    |
-| `duel:resolved`      | `updateStats`                  | Win/loss counts per player                 |
-| `duel:created`       | `notifyBothPlayers`            | WS send duel details to both players       |
-| `duel:created`       | `setDuelActive`                | Insert into `activeDuels` Map              |
-| `duel:vrf_requested` | `notifyWaiting`                | WS send "VRF pending" to both players      |
-| `duel:cancelled`     | `notifyPlayer`                 | WS send cancellation reason                |
-| `duel:cancelled`     | `removeDuel`                   | Delete from `activeDuels` Map              |
-| `player:deposited`   | `updateBalanceCache`           | Set new balance in cache                   |
-| `player:deposited`   | `notifyPlayer`                 | WS send new balance to player              |
-| `matchmaking:paired` | `submitCreateDuelTx`           | Enqueue operator tx via nonce queue        |
+| `DuelResolved`       | `notifyPlayers`                | WS send to winner and loser                |
+| `DuelResolved`       | `updateBalanceCache`           | Increment winner cache, decrement loser    |
+| `DuelResolved`       | `updateStats`                  | Win/loss counts per player                 |
+| `DuelCreated`        | `notifyBothPlayers`            | WS send duel details to both players       |
+| `DuelCreated`        | `setDuelActive`                | Insert into `activeDuels` Map              |
+| `DuelCancelled`      | `notifyPlayer`                 | WS send cancellation reason                |
+| `DuelCancelled`      | `removeDuel`                   | Delete from `activeDuels` Map              |
+| `BalanceChanged`     | `updateBalanceCache`           | Set new balance in cache                   |
+| `BalanceChanged`     | `notifyPlayer`                 | WS send new balance to player              |
+| `PlayerMatched`      | `submitCreateDuelTx`           | Enqueue operator tx via nonce queue        |
+| `VrfTimeout`         | `alertOperator`                | Sentry/log alert for stuck duel            |
+| `CompensationEscalation` | `escalateToManual`         | Alert operator for manual intervention     |
 
 Keep handlers pure-ish: receive typed event, perform one side effect, no reading from other handlers' state.
 
@@ -267,24 +297,32 @@ it('notifyPlayers sends WS message to winner', () => {
   handler(mockDuelResolvedEvent);
   expect(mockWs.sendToPlayer).toHaveBeenCalledWith(
     mockDuelResolvedEvent.winner,
-    expect.objectContaining({ type: 'duel:resolved' })
+    expect.objectContaining({ type: 'DuelResolved' })
   );
 });
 ```
 
 **Integration tests** — emit on real bus, assert side effects:
 ```typescript
-it('duel:resolved chain updates cache and notifies', async () => {
+it('DuelResolved updates cache and notifies', async () => {
   const cache = new BalanceCache();
   const ws    = new MockWsServer();
+  const bus = new TypedEventBus();
   registerHandlers(bus, { cache, ws });
-  bus.emit('duel:resolved', mockDuelResolvedEvent);
+  bus.emit('DuelResolved', mockDuelResolvedEvent);
   expect(cache.get(mockDuelResolvedEvent.winner)).toBe(expectedBalance);
   expect(ws.messages).toHaveLength(2); // winner + loser
 });
 ```
 
-**Async handlers** — wrap in `Promise.all` and `await` in tests. Unhandled promise rejections in handlers must be caught and logged — never silently swallowed.
+**Async handlers** — the `TypedEventBus` auto-wraps async handlers in `.catch()`, so unhandled rejections log a structured error instead of crashing. In tests, use `vi.useFakeTimers()` to flush async promises before assertions.
+
+**Listener cleanup** — `bus.on()` returns an unsubscribe function. Use it to avoid duplicate listeners in tests:
+```typescript
+let unsubscribe: () => void;
+beforeEach(() => { unsubscribe = bus.on('DuelResolved', handler); });
+afterEach(() => { unsubscribe(); });
+```
 
 ## 11. Delivery Semantics Per Layer
 
@@ -323,9 +361,9 @@ Mitigation:
 
 Native WS is fire-and-forget. If the client is disconnected at the moment the server sends, the message is lost. For critical messages, the `correlationId + ACK` mechanism (see `ws-protocol` skill, Delivery Semantics section) upgrades this to at-least-once, and client-side deduplication makes it effectively exactly-once.
 
-**Internal event bus (`EventEmitter`)** — **At-most-once**
+**Internal event bus (`TypedEventBus`)** — **At-most-once**
 
-In-memory `eventemitter3` has no persistence. If a handler throws synchronously, the error propagates and may prevent subsequent handlers from running. If a handler throws asynchronously (unhandled rejection), the event is "delivered" but the side effect is lost. There is no retry, no dead-letter queue.
+In-memory Node.js `EventEmitter` has no persistence. The `TypedEventBus` wrapper auto-catches synchronous subscriber errors and attaches `.catch()` to async handlers, so one handler's failure does not crash the emitter. There is no retry, no dead-letter queue.
 
 Mitigation:
 - Wrap every handler in try/catch with structured logging
@@ -364,14 +402,14 @@ The following topics live in `references/eda-evolution.md` to keep this file und
 | 12 | AsyncLocalStorage correlation context (Node 24) | Implementing handler logging/tracing o conectar `correlationId` por cadenas async |
 | 13 | Domain event versioning (V1 → V2 strategy)      | About to change a payload shape on the bus |
 | 14 | CQRS Lite vs Full CQRS — when to graduate       | Team debates "should we adopt full CQRS?" |
-| 15 | Internal bus vs Redis Streams vs Kafka          | Team debates moving off `eventemitter3` |
+| 15 | Internal bus vs Redis Streams vs Kafka          | Team debates moving off TypedEventBus |
 | 16 | AsyncIterator pull pattern (`events.on()`)      | Writing test helpers, VRF timeout monitors, or "await next event for this duelId" |
 
 Quick rules without loading the file:
 - **Correlation**: use `AsyncLocalStorage` (Node 24 `AsyncContextFrame`) wrapping `bus.emit`. Never a global var.
 - **Versioning**: bump version on any breaking shape change; upcast at the bridge, not in handlers.
 - **CQRS**: stay lite (single worker, blockchain IS the log). Revisit on multi-instance or > 100/s duels.
-- **Broker**: stay on `eventemitter3` for in-process. Outbox to Redis Streams ONLY for events that must survive a crash.
+- **Broker**: stay on `node:events` + TypedEventBus for in-process. Outbox to Redis Streams ONLY for events that must survive a crash.
 
 ## 16. Anti-Patterns
 
@@ -464,11 +502,12 @@ The blockchain gives us immutability, ordering, and durability for free. Don't r
 
 | Related skill / file                  | Relationship                                                    |
 |---------------------------------------|-----------------------------------------------------------------|
-| `evm-event-listener`                  | Produces raw blockchain events that the bridge consumes         |
-| `state-machine-patterns`              | Duel state machine sits inside the `duel:*` event handlers      |
+| `on-chain-event-listener`            | Captures raw blockchain events that the bridge consumes         |
+| `state-machine-patterns`              | Duel state machine sits inside the `Duel*` event handlers       |
 | `ws-protocol`                         | WS notifications are the primary side effect of domain events   |
 | `concurrency-patterns`                | Mutex per player protects commands from concurrent emissions    |
-| `operator-wallet-management`          | `matchmaking:paired` handler uses the operator nonce queue      |
-| `apps/worker/src/events/`             | Implementation home for bus, bridge, handlers                   |
+| `operator-wallet-management`          | `PlayerMatched` handler uses the operator nonce queue           |
+| `apps/worker/src/infra/event-bus.ts`  | TypedEventBus implementation — DomainEvents, bus, error handling|
+| `apps/worker/src/events/`             | Bridge, handlers, and VrfTimeoutMonitor implementation          |
 | `apps/worker/src/commands/`           | CQRS command handlers                                           |
 | `apps/worker/src/queries/`            | CQRS query handlers                                             |

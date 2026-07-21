@@ -1,4 +1,4 @@
----
+﻿---
 name: testing-patterns
 description: Testing patterns and principles. Unit, integration, mocking strategies.
 trigger: "cuando escribas tests unitarios, de integracion, o estrategias de mocking"
@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15 (refresh trimestral Q2 — AAA explícito, factories CryptoDuels, Vitest test.extend, fake timers, cross-refs Q2)
+> Verificado: 2026-07-21 (refresh Q3 — mutation testing Stryker, PBT fast-check, cross-refs actualizados)
 
 # Testing Patterns
 
@@ -446,13 +446,162 @@ it('client handler accepts every shape allowed by the contract', () => {
 
 > **Cross-references:** `data-validation-patterns` (Zod schemas), `message-protocol-design` (envelope WS), `ws-protocol` (worker), `websocket-client-react` (frontend).
 
-## 12. AI-assisted test generation (con caveats)
+## 12. Mutation Testing & Property-Based Testing
+
+### Mutation Testing (Stryker)
+
+Mide la calidad de tests midiendo si detectan mutaciones del codigo introducidas artificialmente. A diferencia de code coverage (que mide lineas ejecutadas), mutation testing mide si los tests detectan cambios logicos reales.
+
+**Por que importa**: High coverage sin mutation testing genera false confidence. Un test con `expect(value).toBe(42)` no distingue entre `value === 42` y `value >= 42 && value <= 42` — ambos cubren la misma linea pero detectan mutaciones distintas.
+
+**Cuantos test necesitas**: ≥75% mutation score en logica financiera (Vault, GameResolver). ≥60% en logica de worker (matchmaking, saga). Resto del codebase ≥50% es aceptable.
+
+```bash
+# Worker — mutation testing sobre logica critica
+cd apps/worker
+npx stryker run
+
+# Shared — mutation testing sobre validacion de datos
+cd packages/shared
+npx stryker run
+```
+
+**Configuracion tipica** (`stryker.config.ts`):
+
+```jsonc
+{
+  "mutator": {
+    "plugins": ["@stryker-mutator/vitest-runner"],
+    "excludedMutations": ["string", "blockExternalCalls"] // ruido bajo
+  },
+  "testRunner": {
+    "name": "vitest-runner",
+    "discoverFiles": false,       // no descubrir tests automaticamente (conflicto con vitest projects)
+    "configure": {
+      "sequenceconcurrent": true, // runner de tests puede correr en paralelo
+      "testIgnorePatterns": ["**/*.e2e.test.ts"] // saltar E2E (lentos, flaky)
+    }
+  },
+  "coverageAnalysis": "perTest",  // medir cobertura por test, no global
+  "reporters": ["progress", "clear-text"]
+}
+```
+
+**ReglasCryptoDuels**:
+- Bug fix sin failing test primero → REJECT (regla GGA)
+- Mutation score < 75% en Vault/GameResolver → bloquea merge (regla GGA)
+- `it.only` / `test.only` en commits → BLOCKER (regla GGA)
+- `test.skip` / `describe.skip` → BLOCKER salvo formato permitido (regla GGA)
+- Archivo de test ≤ 800 lineas (regla GGA)
+
+> **Caveat**: mutation testing es costoso (3-10x slowdown). Ejecutar en CI solo en paths criticos, no full-repo cada PR. Full mutation analysis cada 2-4 sprintes como gate de calidad.
+
+### Property-Based Testing (fast-check)
+
+Genera automaticamente miles de inputs aleatorios para verificar propiedades invariantes. Revela ~35% mas defects conductuales que code coverage solo (fuente: gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/).
+
+**Cuando usar PBT**:
+
+| Contexto | Propiedad a verificar | Tool |
+|----------|----------------------|------|
+| Formatters / transformers | `f(g(x)) === x` (idempotencia) | `fc.property(fc.integer(), fc.property(...))` |
+| Bus logic / validation | `isValid(input) → !hasErrors(input)` | `fc.assert(fc.property(...))` |
+| USDC / precision math | `parseUnits(formatUnits(x)) === x` (6 decimals) | `fc.bigInt(0n, MAX_UINT256)` |
+| Matchmaking / state | `transition(s, event) → invariant holds` | `fc.property(fc.stateful(...))` |
+| Fee distribution | `sum(fees) === total - prize` | Generar amounts y verificar exactitud |
+
+**Ejemplo: invariant de precision USDC**:
+
+```typescript
+import fc from 'fast-check'
+import { parseUnits, formatUnits } from 'viem'
+
+describe('USDC precision roundtrip', () => {
+  it('parseUnits(formatUnits(x)) === x for 6 decimals', () => {
+    fc.assert(
+      fc.property(fc.bigInt(0n, 100_000_000_000_000n), (raw) => {
+        const formatted = formatUnits(raw, 6)
+        const reparsed = parseUnits(formatted, 6)
+        expect(reparsed).toBe(raw)
+      })
+    )
+  })
+})
+```
+
+**Ejemplo: invariant de fee distribution** (simplificado):
+
+```typescript
+import fc from 'fast-check'
+
+describe('fee split invariant', () => {
+  it('fees + prize === amountIn (dentro de epsilon de precision)', () => {
+    fc.assert(
+      fc.property(
+        fc.bigInt(1n, 10_000_000n),  // amountIn minimo 1 wei, max 10 USDC
+        fc.integer(100, 1000),        // feeBps (1-10% rango razonable)
+      ),
+      (amountIn, feeBps) => {
+        const fee = (amountIn * BigInt(feeBps)) / 10000n
+        const prize = amountIn - fee
+        expect(fee + prize).toBe(amountIn) // exactamente, sin epsilon
+      }
+    )
+  })
+})
+```
+
+**Ejemplo: state machine properties** (para duel lifecycle):
+
+```typescript
+import fc from 'fast-check'
+import { stateMachine, transitions } from '@/game/state-machine'
+
+describe('duel state machine', () => {
+  it('ninguna secuencia valida de eventos lleva a estado invalido', () => {
+    const duelMachine = stateMachine.createDuelStateMachine()
+    
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.oneof(
+            fc.constant('create'),
+            fc.constant('join'),
+            fc.constant('start'),
+            fc.constant('resolve'),
+          )
+        ),
+        (events) => {
+          for (const event of events) {
+            expect(() => {
+              duelMachine.handle({ type: event })
+            }).not.toThrow()
+          }
+          // Verificar que el estado final es valido (no crash)
+          const finalState = duelMachine.getState()
+          expect(validStates).toContain(finalState)
+        }
+      )
+    )
+  })
+})
+```
+
+**Reglas CryptoDuels**:
+- PBT recomendado en: formatters, validators, transformers de dominio, logica de fees, USDC math
+- PBT _obligatorio_ para: invariantes on-chain (accounting, fee distribution, VRF)
+- fast-check ^4.9.0 en workspace root (shared dependency)
+- Combinar PBT + mutation testing para coverage maximal en logica financiera
+
+> **Cross-references:** `contract-invariant-testing` (invariant testing on-chain), `solidity-testing` (property-based en contracts), `test-driven-development` (TDD + PBT workflow), `money-decimal-handling` (precision USDC).
+
+## 13. AI-assisted test generation (con caveats)
 
 LLM como **acelerador del primer draft**, NUNCA como autor final. Sirve para boilerplate de factories, enumerar edge cases en pure functions, y convertir tests entre frameworks. NO confiar para: mocks de módulos completos (`vi.mock` inventa shapes), lógica de negocio compleja (invariantes de USDC/VRF/mutex), tests de seguridad, o snapshots auto-generados (captura el bug, no el comportamiento).
 
 > **2026:** estudios reportan 70-95% de fracaso al escalar AI-testing a producción por flakiness y false positives. Trata cada test generado como código de un junior — necesita review.
 
-## 13. Vitest V4 Config (pin: `vitest@^4.1.0`)
+## 14. Vitest V4 Config (pin: `vitest@^4.1.0`)
 
 Vitest v4 introduce cambios disruptivos: multi-project architecture (`projects[]` reemplaza `defineWorkspace`), `maxWorkers` unificado, mock behavior changes en `vi.restoreAllMocks()`, Browser Mode estable y `expect.schemaMatching` para matching con Zod.
 
@@ -462,10 +611,12 @@ Vitest v4 introduce cambios disruptivos: multi-project architecture (`projects[]
 
 → Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), ver skill `vitest-worker-testing`. Para tests React, skill `react-component-testing`.
 
-## 14. Resources
+## 15. Resources
 
 - [Vitest Docs](https://vitest.dev) + [`references/vitest-v4-config.md`](references/vitest-v4-config.md) para breaking changes V4/V4.1
 - [Vitest Test Context / `test.extend`](https://vitest.dev/guide/test-context)
+- [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds
+- [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators (v4.9.0)
 - [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices`
 
 ## Cross-References por capa
@@ -478,7 +629,7 @@ Vitest v4 introduce cambios disruptivos: multi-project architecture (`projects[]
 | `react-component-testing` | Frontend | RTL React 19, userEvent, render Server Components | Tests de componentes (Q2) |
 | `e2e-testing-patterns` | E2E | Flujos completos connect→deposit→duel→withdraw en Saigon | Tests E2E (Q2) |
 | `playwright-best-practices` | E2E | Config, fixtures Playwright, parallelism, traces | Setup E2E (Q2) |
-| `test-driven-development` | Proceso | Ciclo red-green-refactor, Iron Law, property-based fast-check 4.7.0, mutation testing | TDD y propiedades (Q2) |
+| `test-driven-development` | Proceso | Ciclo red-green-refactor, Iron Law, property-based fast-check 4.9.0, mutation testing Stryker | TDD y propiedades (Q3) |
 | `verification-before-completion` | Proceso | Tests != runtime. Checklist pre-merge con Saigon | Antes de mergear cualquier cambio |
 | `data-validation-patterns` | Shared | Validacion de inputs USDC, BigInt, direcciones Ronin | Tests de validacion de datos |
 | `concurrency-patterns` | Worker | Tests de race conditions, mutex, nonce queue | Tests del worker concurrente |

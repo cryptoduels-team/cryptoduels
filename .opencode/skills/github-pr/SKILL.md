@@ -5,9 +5,9 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.2"
-  verified: 2026-05-15
-  gh_cli: ">=2.89.0"
+  version: "1.3"
+  verified: 2026-07-21
+  gh_cli: ">=2.95.0"
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
@@ -251,6 +251,62 @@ gh pr edit <num> --add-reviewer @copilot
 
 Copilot is available as a reviewer option on all plans that include Copilot code review.
 
+### Read repo files without cloning (gh CLI ≥ 2.95.0)
+
+New preview commands let agents inspect repository content without a full checkout:
+
+```bash
+# Read a single file to stdout
+gh repo read-file README.md --repo crypto-duels/cryptoduels
+
+# Read from a specific branch, tag, or commit
+gh repo read-file contracts/Vault.sol --ref feat/vault-upgrade --repo crypto-duels/cryptoduels
+
+# Write to disk (use --clobber to overwrite)
+gh repo read-file packages/shared/types.ts --output ./types.ts --repo crypto-duels/cryptoduels
+
+# List directory entries
+gh repo read-dir apps/web/src/wallet --repo crypto-duels/cryptoduels
+
+# Scriptable output
+gh repo read-file contracts/Vault.sol --json path,object,oid --repo crypto-duels/cryptoduels
+```
+
+Both commands default to the repository's default branch, accept `--ref` to target any branch/tag/commit, and support `--json`, `--jq`, and `--template` for scripting. Useful for pre-flight checks before creating a PR (e.g., reading CODEOWNERS, existing types, or config).
+
+### Issue 2.0 — types, sub-issues, relationships (gh CLI ≥ 2.94.0)
+
+GitHub's advanced issue features are now available in `gh issue`:
+
+```bash
+# Set issue type when creating
+gh issue create --title "..." --type Bug
+
+# Link sub-issues
+gh issue edit 100 --add-sub-issue 123
+gh issue create --parent 100
+
+# Track blocking relationships
+gh issue edit 123 --add-blocking 300
+gh issue create --blocked-by 200
+```
+
+Issue types and sub-issues require GitHub.com or GHES 3.17+. Relationships require GHES 3.19+.
+
+### GitHub Discussions (gh CLI ≥ 2.94.0, preview)
+
+New `gh discussion` command set for working with GitHub Discussions:
+
+```bash
+gh discussion list            # list all discussions
+gh discussion view 123 --comments   # view with comments
+gh discussion create            # create a new discussion
+gh discussion edit 123          # edit a discussion
+gh discussion comment 123       # comment on a discussion
+```
+
+Preview — subject to change without notice.
+
 ---
 
 ## Auto-merge in 2026 (BREAKING CHANGE)
@@ -297,6 +353,8 @@ gh pr status                          # PRs assigned to / opened by you
 gh pr view <num>                      # details
 gh pr diff <num>                      # full diff
 gh pr checks <num> --watch            # block until CI finishes
+gh repo read-file <path> --repo <org/repo>  # read file without cloning (≥2.95.0)
+gh repo read-dir <path> --repo <org/repo>   # list dir without cloning (≥2.95.0)
 
 # Edit
 gh pr edit <num> --add-reviewer user1,user2
@@ -382,6 +440,10 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 | Auto-merge (2026) | `gh pr merge --auto --squash` (only AFTER reqs met) |
 | Mark ready | `gh pr ready <num>` |
 | Split large PR | `/chained-pr` skill |
+| Read file (no clone) | `gh repo read-file <path> --repo <org/repo>` (≥2.95.0) |
+| Issue sub-issue | `gh issue edit <n> --add-sub-issue <m>` (≥2.94.0) |
+| Issue blocked-by | `gh issue create --blocked-by <n>` (≥2.94.0) |
+| Discussion list | `gh discussion list` (≥2.94.0, preview) |
 
 ---
 
@@ -392,3 +454,5 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 - [GitHub Docs — Best practices for pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/getting-started/best-practices-for-pull-requests)
 - [GitHub Docs — Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)
 - [Auto-merge behavior change 2026-03-25](https://github.com/orgs/community/discussions/190610)
+- [gh CLI v2.95.0 — repo read-file / read-dir](https://github.com/cli/cli/releases/tag/v2.95.0)
+- [gh CLI v2.94.0 — Issue 2.0 & gh discussion](https://github.com/cli/cli/releases/tag/v2.94.0)

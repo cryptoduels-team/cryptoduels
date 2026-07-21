@@ -20,25 +20,33 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. `@sentry/nextjs` v**10.53.1** (última release: 2026-05-12). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`). Nuevo: `tunnelRoute: "/monitoring"` para bypass ad-blockers, Turbopack support para `thirdPartyErrorFilterIntegration` y component name annotation (`data-sentry-component`). Migracion v9→v10: 8 breaking changes menores. Si `sendDefaultPii` no esta seteado, Sentry NO recolecta IP — comportamiento nuevo desde v10.4.
+> Verificado: 2026-07-21. `@sentry/nextjs` v**10.67.x** (última release: 2026-07-21). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`→`dataCollection`). Migracion v9→v10: 8 breaking changes menores. Si `dataCollection.userInfo` no esta explícitamente true, Sentry NO recolecta IP — comportamiento desde v10.57.
 >
-> **Deltas v10.50 → v10.53.1** (refresh 2026-05-15):
-> - 10.51: Turbopack `thirdPartyErrorFilterIntegration` GA, App Router trailing slash bugfix, `skipOpenTelemetrySetup` ya no setea `sentry.drop_transaction`
-> - 10.52: **`sendDefaultPii` ahora gatekeepa PII inference en logs** (IP, browser, OS) — antes se infería siempre. Sin `sendDefaultPii: true` los logs NO incluyen estos datos. Ioredis/redis instrumentation vendorizada en `@sentry/node` (sin config extra)
-> - 10.53: top-level `applicationKey` en `withSentryConfig`, `streamGenAiSpans` para gen_ai spans, `OTEL_SERVICE_NAME` y `OTEL_RESOURCE_ATTRIBUTES` respetados
-> - CVEs: `fast-xml-parser` 4.5.4 (CVE-2026-25896), rollup deps parchados (CVE-2026-27606)
+> **Deltas v10.53.1 → v10.67.x** (refresh 2026-07-21):
+> - 10.54: **`dataCollection` client option introduced** (reemplaza `sendDefaultPii`); array attributes en spans/logs/metrics; `fetchStreamPerformanceIntegration` GA reemplaza `trackFetchStreamPerformance` ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0))
+> - 10.55: `@sentry/hono` stable; `@sentry/tanstackstart-react` beta; TanStack Start distributed tracing ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.55.0))
+> - 10.56: Deno Redis integration (redis + ioredis); ioredis tracing channels; `WeakRef` Span-Scope circular refs ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.56.0))
+> - 10.57: **`sendDefaultPii` deprecated** (removed in v11), replaced by `dataCollection`; `dataCollection.userInfo` defaults to `true` when `dataCollection` provided; Angular 22; PostgresJs duplicate span fix; Turbopack `__SENTRY_SERVER_MODULES__` lazy read fix ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.57.0))
+> - 10.58–10.67: **Orchestrion-based native tracing** para Express, AWS SDK, Redis, Kafka, MySQL, Postgres, Prisma, LangChain, OpenAI, Anthropic, Google GenAI, Vercel AI; SvelteKit 3 support; deferred segment-span capture; `dataCollection.databaseQueryData` para Supabase filters; `dataCollection.graphQL` ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.58.0, 10.60.0, 10.64.0, 10.66.0, 10.67.0))
+>
+> **CRITICAL — Breaking en v11 (preparar migration):**
+> - `sendDefaultPii` → `dataCollection` (v10.57, eliminado en v11). `dataCollection: {}` tiene defaults MAS permisivos que `sendDefaultPii: false` — debes opt-out explícitamente para mantener misma privacidad ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.57.0))
+> - `trackFetchStreamPerformance` option removed → `fetchStreamPerformanceIntegration()` ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0))
+> - `@sentry/tanstackstart` → `@sentry/tanstackstart-react` ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.66))
+> - `@sentry/node-core` package deprecated ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.66))
+> - Node SDK usa `SentryTracerProvider` por defecto (no OTel completo) — opt out con `openTelemetryBasicTracerProvider: true` ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.64))
 
 # Sentry — Next.js 16
 
 ## Contexto CryptoDuels
 
 ```
-SDK: @sentry/nextjs ^10.53.1 / @sentry/node ^10.53.1 (v10 usa OpenTelemetry v2 internamente)
-Verificado: 2026-05-15 (actualizado: 10.50→10.53.1)
+SDK: @sentry/nextjs ^10.67.x / @sentry/node ^10.67.x (v10 usa OpenTelemetry v2 internamente; usa SentryTracerProvider por defecto)
+Verificado: 2026-07-21 (actualizado: 10.50→10.67.x)
 Stack: Next.js 16.2.6 App Router (frontend), Node.js 20+ worker (backend), Solidity 0.8.28 contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)
-Privacy: maskAllText + maskAllInputs + blockAllMedia (wallet addresses = PII)
+Privacy: maskAllText + maskAllInputs + blockAllMedia (wallet addresses = PII); dataCollection granular ( userInfo, httpBodies, httpHeaders, cookies, queryParams)
 Budget: Free tier (5K errors/mes, 50 replays) | Team $26/mes (50K errors, 5M spans, 50 replays) | Business $80/mes
 ```
 
@@ -117,6 +125,130 @@ Sentry.init({
   },
 })
 ```
+
+## CRITICAL: `sendDefaultPii` → `dataCollection` Migration (BREAKING en v11)
+
+> **v10.57**: `sendDefaultPii` deprecated, reemplazado por `dataCollection` (eliminado en v11).
+> **v10.54**: `dataCollection` introduced como reemplazo granular de `sendDefaultPii`.
+>
+> **⚠️ Trampa de defaults**: `dataCollection: {}` tiene defaults MAS permisivos que `sendDefaultPii: false`.
+> Si no especificas explícitamente qué recolectar, Sentry recolectará IP, headers, cookies, query params, etc.
+> `dataCollection.userInfo` default a `true` cuando `dataCollection` se proporciona (v10.57).
+>
+> [source v10.54](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0) ·
+> [source v10.57](https://github.com/getsentry/sentry-javascript/releases/tag/10.57.0)
+
+**Configuración actual (pre-v11):**
+
+```typescript
+// Opción A: sendDefaultPii:false (deprecated, funciona pero genera warning)
+Sentry.init({ sendDefaultPii: false })
+
+// Opción B (RECOMENDADA): dataCollection granular — opt-out explícito
+Sentry.init({
+  dataCollection: {
+    userInfo: false,           // NO recolectar IP, browser, OS
+    httpBodies: false,         // NO body de requests
+    httpHeaders: false,        // NO headers (incluye cookies, auth)
+    cookies: false,            // NO cookies
+    queryParams: false,        // NO query params
+  },
+})
+```
+
+**Campos de `dataCollection` disponibles:**
+
+| Campo | Default con `dataCollection` | CryptoDuels | Descripcion |
+|-------|-----------------------------|-------------|-------------|
+| `userInfo` | `true` | `false` | IP, browser, OS, locale |
+| `httpBodies` | `true` | `false` | Request/response body |
+| `httpHeaders` | `true` | `false` | Headers (cookies, auth tokens) |
+| `cookies` | `true` | `false` | Cookies del request |
+| `queryParams` | `true` | `false` | Query string parameters |
+
+**Otras opciones de `dataCollection` (v10.66+):**
+
+| Campo | Descripcion | CryptoDuels |
+|-------|-------------|-------------|
+| `databaseQueryData` | Query data de DB (Supabase filters, Prisma query) | `false` — no necesita PII de queries |
+| `graphQL` | GraphQL query + variables | `false` — los datos de duelos no van a Sentry |
+
+**Migracion paso a paso:**
+
+1. Reemplazar `sendDefaultPii: false` → `dataCollection: { userInfo: false, httpBodies: false, httpHeaders: false, cookies: false, queryParams: false }`
+2. Verificar que los warnings de deprecated no aparecen en dev
+3. Planificar migracion completa antes de actualizar a Sentry v11
+
+## Orchestrion-Based Native Tracing (v10.58+)
+
+> Integracion automatica de tracing para frameworks y librerias via [Orchestrion](https://github.com/getsentry/sentry-javascript/tree/main/packages/orchestrion).
+> No requiere config manual — detecta los paquetes instalados y aplica instrumentation automatica.
+>
+> [source v10.58](https://github.com/getsentry/sentry-javascript/releases/tag/10.58.0) ·
+> [source v10.60](https://github.com/getsentry/sentry-javascript/releases/tag/10.60.0) ·
+> [source v10.64](https://github.com/getsentry/sentry-javascript/releases/tag/10.64.0) ·
+> [source v10.67](https://github.com/getsentry/sentry-javascript/releases/tag/10.67.0)
+
+**Integraciones disponibles:**
+
+| Paquete | Integracion | Descripcion |
+|---------|-------------|-------------|
+| `express` | Express tracing | Routes, middleware, error handling |
+| `@prisma/client` | Prisma tracing | SQL queries, query duration |
+| `ioredis` / `redis` | Redis tracing | Commands, latency |
+| `@aws-sdk/*` | AWS SDK tracing | S3, DynamoDB, SQS, etc. |
+| `kafkajs` | Kafka tracing | Producers, consumers |
+| `mysql2` / `pg` | MySQL / Postgres tracing | Query instrumentation |
+| `langchain` / `langgraph` | LangChain tracing | Agent steps, tool calls |
+| `@anthropic-ai/sdk` | Anthropic tracing | Messages, tokens, latency |
+| `openai` | OpenAI tracing | Completions, embeddings |
+| `@google/generative-ai` | Google GenAI tracing | Model calls, tokens |
+| `@verel/sdk` | Vercel AI tracing | AI SDK integrations |
+
+**Para CryptoDuels:** si se instalan paquetes como Prisma, ioredis, o SDKs de AI, la instrumentation se aplica automaticamente sin config extra.
+
+**Node SDK — cambio de tracer (v10.64):**
+
+El Node SDK ahora usa `SentryTracerProvider` por defecto (minimal) en lugar del OTel completo. Para volver al comportamiento anterior:
+
+```typescript
+Sentry.init({
+  openTelemetryBasicTracerProvider: true, // OTel completo (no recomendado)
+})
+```
+
+## `fetchStreamPerformanceIntegration` (v10.54+)
+
+> Reemplaza la deprecated `trackFetchStreamPerformance` option. Permite tracking de performance de streamed responses (SSE, streaming API, etc.).
+>
+> [source v10.54](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0)
+
+```typescript
+import { fetchStreamPerformanceIntegration } from '@sentry/nextjs'
+
+Sentry.init({
+  integrations: [
+    fetchStreamPerformanceIntegration(),
+  ],
+})
+```
+
+## AI Agent Monitoring — GA (v10.54+)
+
+> Sentry AI Agent Monitoring trackea pipelines AI: token usage, latency, tool calls, errors, agent-to-agent handoffs, **MCP server tracking GA**.
+> Soporta OpenAI, Vercel AI SDK v6, Anthropic, Google GenAI, LangChain, LangGraph, Pydantic AI, OpenAI Agents SDK — auto-detecta el SDK instalado.
+>
+> [source v10.54](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0)
+
+```typescript
+// Auto-instrumentacion: agregar openAIIntegration() a integrations[]
+import { openAIIntegration } from '@sentry/nextjs'
+Sentry.init({ integrations: [openAIIntegration()] }) // requiere tracesSampleRate > 0
+```
+
+Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, tool calls, errors).
+
+Detalles completos en [`references/ai-agent-monitoring.md`](references/ai-agent-monitoring.md).
 
 ## Releases — Vercel + Railway
 
@@ -439,6 +571,7 @@ Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, too
 - [ ] DSN configurado en Vercel env vars
 - [ ] `tunnelRoute: '/monitoring'` (evita ad-blockers)
 - [ ] `ignoreErrors` con patrones ruidosos
+- [ ] `dataCollection: { userInfo: false, httpBodies: false, httpHeaders: false, cookies: false, queryParams: false }` (privacidad, v10.57+)
 - [ ] Session Replay con `maskAllText` + `maskAllInputs` + `blockAllMedia` (GDPR)
 - [ ] `tracesSampleRate: 0.1` en produccion
 - [ ] `enableLogs: true` en client + server configs
@@ -465,10 +598,10 @@ Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, too
 | DSN en `.env` commiteado | Solo en `.env.local` y Vercel env vars |
 | `ignoreErrors: []` vacío | Filtrar ResizeObserver, AbortError, ChunkLoadError |
 | `replaysSessionSampleRate: 0.1` | `0` normal, `1.0` solo en error |
-| `sendDefaultPii: true` en client | Omitir — v10+ no incluye IP por defecto (privacidad) |
+| `sendDefaultPii: true` en client | `dataCollection: { userInfo: false }` (privacidad, v10.57+) |
+| `dataCollection: {}` sin configurar campos | Especificar cada campo explicitamente — defaults son permisivos |
 | `console.error` en código GDPR-crítico | `reportClientError/reportClientWarning` con domain+action tags — descubierto enterprise-review 2026-02-27 |
 | `connection()` / auth DENTRO de `withMonitor` callback | `await connection()` + auth ANTES de `withMonitor()` — Sentry marca check-in `in_progress` antes de ejecutar el callback, causando falsos positivos — descubierto enterprise-review 2026-03-01 |
-| `sendDefaultPii: true` en logs (v10.52+) | Omitir o mantener `false` — desde 10.52, `sendDefaultPii` gatekeepa IP/browser/OS inference en eventos de log. Activar con cuidado: incluye fingerprint de usuario en cada log line |
 | `SENTRY_RELEASE` con SemVer puro en Vercel | Usar SHA (`VERCEL_GIT_COMMIT_SHA`) o `app@semver+sha7` — SemVer puro rompe commit association (Issue #65412) |
 | Full wallet address en tags/extra (`0xAbCdEf…`) | Truncar: `${addr.slice(0,6)}…${addr.slice(-4)}` — suficiente para correlacionar, no expone PII |
 

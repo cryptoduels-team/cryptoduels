@@ -16,9 +16,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # GitHub Actions Templates
 
-Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15 + Turborepo + Vitest 4.1 + Hardhat 3 + Vercel + Railway).
+Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15/+ / 11.5.0+ + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-05-15. Latest: checkout@v6, setup-node@v6, upload-artifact@v7, cache@v5. Runner: ubuntu-latest = Ubuntu 24.04 (v2.332.0). Node 20 EOL abril 2026; runners default Node 24 desde 2026-06-02. **May 2026**: Mini Shai-Hulud Wave 4 (TeamPCP, CVE-2026-45321, CVSS 9.6) — primer worm que produce SLSA Build Level 3 válido vía secuestro de pipeline. `npm audit signatures` ya NO garantiza seguridad. **Apr 2026**: OIDC custom properties GA, custom runner images GA, service container override, 50 reruns/workflow. **Q1 2026**: `ubuntu-slim` GA, runner pricing -39%. **Roadmap H2 2026**: workflow lockfile (deps section), native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream (S3/Azure).
+> Verificado: 2026-07-21. Latest: checkout@v6.1.0, setup-node@v7, upload-artifact@v7, cache@v6, pnpm/action-setup@v6. Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Critical 2026-07-20**: `actions/checkout@v6.1.0` blocks `pull_request_target` from forks by default — see CRITICAL section below. **2026-07-15**: Dependabot default package cooldown (Jul 14). **Jul 2026**: pnpm 11.7.0 via action-setup@v6, setup-node@v7 ESM migration, cache@v6 read-only for untrusted triggers. **Roadmap H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
 ## Estado actual del proyecto: CI DESACTIVADO
 
@@ -79,15 +79,15 @@ jobs:
     steps:
       # SHA pinning + comment de versión humana (OpenSSF Scorecard)
       - name: Checkout
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@v6.1.0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+        uses: pnpm/action-setup@v6.0.9
         with:
-          version: 9.15.0   # Match `packageManager` en root package.json
+          version: 11.5.0   # Match `packageManager` en root package.json
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@v7.0.0
         with:
           node-version: '22'   # LTS, alineado con dev local
           cache: 'pnpm'
@@ -112,10 +112,11 @@ jobs:
 2. `concurrency` + `cancel-in-progress` (ahorra minutes en pushes seguidos)
 3. `permissions: contents: read` explícito (least privilege)
 4. `timeout-minutes` por job (nunca jobs infinitos)
-5. pnpm 9.15.0 con cache nativo de `actions/setup-node@v4+`
-6. Node 22 LTS (no 20 EOL, no 24 todavía hasta cuajar)
+5. pnpm 9.15.0-11.5.0+ con cache nativo de `actions/setup-node@v7+`
+6. Node 22 LTS (o 24 tras cuajar post-cuaternario)
 7. `--frozen-lockfile` explícito (default en CI pero claridad ante todo)
 8. `working-directory` por job en lugar de prefix `cd ...` en `run`
+9. `cache-primary-key` / `cache-matched-key` outputs (setup-node@v7, preferido sobre cache-key legacy)
 
 ## Mini Shai-Hulud Wave 4 — Lección mayo 2026
 
@@ -138,6 +139,62 @@ jobs:
 - Añadir `pinact --min-age 14` al checklist pre-reactivación (subir de 7 a 14 días post-Wave 4)
 - NO usar `pull_request_target` — reforzado (antes era "no necesario", ahora es "vector crítico conocido")
 - Revisar que Dependabot bump de actions/pnpm pase cooldown antes de merge
+
+## CRITICAL: Checkout v6.1.0 — pull_request_target bloqueado
+
+**Fecha de enforcement**: 20 de julio de 2026 (backport a v6, v5, v4, v3, v2). [fuente: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/]
+
+`actions/checkout@v6.1.0` cambia el comportamiento de `pull_request_target`: ahora **BLOCKED BY DEFAULT** cuando el PR viene de un fork. No se hace checkout del código del PR — el runner no ejecuta código no confiable con accesos a secrets.
+
+### Comportamiento nuevo
+
+```yaml
+# ANTES (v6.0.x y anteriores) — el PR head se chequeaba por defecto:
+- uses: actions/checkout@v6   # fork + secrets = vector de ataque abierto
+
+# AHORA (v6.1.0+) — fork PR se bloquea automáticamente:
+- uses: actions/checkout@v6.1.0   # fork PR → error, sin checkout
+```
+
+### Workarounds habilitados
+
+1. **`allow-unsafe-pr-checkout: true`** — opt-in explícito (RECOMENDADO NO USAR):
+   ```yaml
+   - uses: actions/checkout@v6.1.0
+     with:
+       allow-unsafe-pr-checkout: true
+   ```
+   Requiere `pull_request_target` + `contents: read` extra. **NO recomendado** — cada vez que uses esto, estás reabriendo el vector de ataque Wave 4.
+
+2. **`pull_request` en vez de `pull_request_target`** — la alternativa segura:
+   ```yaml
+   on:
+     pull_request:   # NO pull_request_target
+       branches: [main]
+   ```
+   No tiene acceso a secrets de repo, pero para jobs de lint/typecheck/test no es necesario.
+
+3. **`pull_request_target` + `if: github.event.pull_request.head.repo.full_name == github.repository`** — seguro condicional:
+   ```yaml
+   steps:
+     - if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+       uses: actions/checkout@v6.1.0
+     - if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+       run: echo "Skipping fork PR checkout for security"
+   ```
+
+### Impacto en CryptoDuels
+
+- El workflow de CI planificado ya usa `pull_request: branches: [main]`, **no usa `pull_request_target`** — zero impacto.
+- Dependabot crea PRs desde forks para `github-actions` ecosystem — los checks de tipo/lint/test seguirán funcionando (`pull_request` funciona, solo `secrets` no accesibles).
+- Si se añade un workflow con `pull_request_target` (ej. para approval bots, assign labels, webhooks externos), debe actualizar pins a `@v6.1.0+` y evaluar si se necesita `allow-unsafe-pr-checkout`.
+
+### Dependabot cooldown (2026-07-15)
+
+Dependabot introduce default package cooldown: las actualizaciones de dependencias se ralentizan automáticamente (días de espera obligatorios antes de auto-merge). Esto protege contra supply-chain attacks — un atacante con acceso a un paquete comprometido tiene ~24h window, no instantáneo. [fuente: https://github.blog/changelog/2026-07-15/dependabot-package-cooldown/]
+
+- Alineado con cooldown de 14 días post-Mini Shai-Hulud Wave 4 — Dependabot ahora fuerza el cooldown nativamente.
+- Si se usa `release-please-action`, verificar compatibilidad con cooldown (release-please mantiene sus propios timelines semver).
 
 ## Templates por tipo de workflow
 
@@ -170,10 +227,10 @@ jobs:
     runs-on: ubuntu-slim   # 1 vCPU container — barato para tareas ligeras (Q1 2026)
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@<SHA> # v6
-      - uses: pnpm/action-setup@<SHA> # v4
-        with: { version: 9.15.0 }
-      - uses: actions/setup-node@<SHA> # v6
+      - uses: actions/checkout@v6.1.0
+      - uses: pnpm/action-setup@v6.0.9
+        with: { version: 11.5.0 }
+      - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run type-check --filter=...[origin/main]   # Solo afectados
@@ -182,26 +239,26 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@<SHA> # v6
+      - uses: actions/checkout@v6.1.0
       # ... setup pnpm + node ...
-      - run: pnpm exec biome ci .   # Biome 2.4 — más rápido que ESLint+Prettier
+      - run: pnpm exec biome ci .   # Biome 2.4+ — más rápido que ESLint+Prettier
 
   test-worker:
     runs-on: ubuntu-latest
     needs: [type-check, lint]
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@<SHA> # v6
+      - uses: actions/checkout@v6.1.0
       # ... setup ...
       - run: pnpm --filter @cryptoduels/worker test -- --run
-        # Vitest 4.1 con pool:forks (configurado en vitest.config.ts)
+        # Vitest 4.1+ con pool:forks (configurado en vitest.config.ts)
 
   test-web:
     runs-on: ubuntu-latest
     needs: [type-check, lint]
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@<SHA> # v6
+      - uses: actions/checkout@v6.1.0
       # ... setup ...
       - run: pnpm --filter @cryptoduels/web test -- --run
 
@@ -213,7 +270,7 @@ jobs:
       contains(github.event.pull_request.changed_files, 'contracts/') ||
       github.event_name == 'workflow_dispatch'
     steps:
-      - uses: actions/checkout@<SHA> # v6
+      - uses: actions/checkout@v6.1.0
       # ... setup ...
       - run: cd contracts && pnpm exec hardhat compile
       - run: cd contracts && pnpm exec hardhat test   # Hardhat 3 + node:test
@@ -288,10 +345,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@<SHA> # v6
-      - uses: pnpm/action-setup@<SHA> # v4
-        with: { version: 9.15.0 }
-      - uses: actions/setup-node@<SHA> # v6
+      - uses: actions/checkout@v6.1.0
+      - uses: pnpm/action-setup@v6.0.9
+        with: { version: 11.5.0 }
+      - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec hardhat compile
@@ -327,11 +384,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@<SHA> # v6
+      - uses: actions/checkout@v6.1.0
         with:
           fetch-depth: 0   # Historial completo para conventional commits
       - name: Create release
-        uses: googleapis/release-please-action@<SHA>
+        uses: googleapis/release-please-action@v3
         with:
           release-type: node
           package-name: cryptoduels
@@ -361,6 +418,8 @@ El `.github/dependabot.yml` actual cubre `npm` (pnpm workspaces). Falta el bloqu
 
 **Importante**: el dependabot.yml actual usa `package-ecosystem: "npm"` con schedule `daily` para pnpm deps. El bloque `github-actions` debe ser `weekly` — las actions no requieren daily bumps y reducen ruido de PRs.
 
+**Cooldown (Jul 2026)**: Dependabot introduce package cooldown por defecto — los bumps de dependencias pasan un periodo de espera automático antes de auto-merge. Alineado con cooldown de 14 días post-Mini Shai-Hulud Wave 4.
+
 ### Railway deploy
 
 Railway no soporta OIDC nativo todavía (May 2026). Para deploy desde CI:
@@ -376,24 +435,27 @@ Railway no soporta OIDC nativo todavía (May 2026). Para deploy desde CI:
 
 **Recomendado**: usar deploy automático de Railway via branch tracking (push a `main` → auto deploy del worker). Cero tokens en GH Actions.
 
-## Action versions reference (May 2026)
+## Action versions reference (Jul 2026)
 
 | Action | Latest | Runtime | Notas |
 |--------|--------|---------|-------|
-| `actions/checkout` | **@v6** | Node 24 | v5 fue Node 24 inicial; v6 estable |
-| `actions/setup-node` | **@v6** | Node 24 | Auto-cache npm/yarn/pnpm si `packageManager` en package.json. `always-auth` eliminado. **Importante**: pnpm 6.10+ soportado |
-| `pnpm/action-setup` | **@v4** | — | Requerido aparte de setup-node@v6 (setup-node detecta pnpm pero no lo instala) |
-| `actions/upload-artifact` | **@v7** | Node 24 | `archive: false` para upload sin zip (necesita download-artifact@v8) |
-| `actions/download-artifact` | **@v8** | Node 24 | Requerido si upload-artifact@v7 con `archive: false` |
-| `actions/cache` | **@v5** | Node 24 | Backend cache v2. Limite 10GB/repo |
+| `actions/checkout` | **@v6.1.0** | Node 24 | **BREAKING**: `pull_request_target` from forks BLOCKED BY DEFAULT. Requires `allow-unsafe-pr-checkout: true` opt-in. [v6.1.0](https://github.com/actions/checkout/releases/tag/v6.1.0) |
+| `actions/setup-node` | **@v7.0.0** | Node 24 (ESM) | ESM migration, `cache-primary-key`/`cache-matched-key` outputs, `NODE_AUTH_TOKEN` dummy removed. [v7.0.0](https://github.com/actions/setup-node/releases/tag/v7.0.0) |
+| `pnpm/action-setup` | **@v6.0.9** | — | pnpm bumped to v11.7.0. Native pnpm 11 support. [v6.0.9](https://github.com/pnpm/action-setup/releases/tag/v6.0.9) |
+| `actions/upload-artifact` | **@v7.0.1** | Node 24 | Documentation updates (archive format consistency). [v7.0.1](https://github.com/actions/upload-artifact/releases/tag/v7.0.1) |
+| `actions/download-artifact` | **@v8** | Node 24 | Companion de upload-artifact@v7, soporta `archive: false` |
+| `actions/cache` | **@v6.1.0** | Node 24 (ESM) | **NEW**: Read-only cache for untrusted triggers (`cache-private: true`). ESM migration en v6.0.0. [v6.1.0](https://github.com/actions/cache/releases/tag/v6.1.0) |
+| `github/codeql-action` | **@v4** | Node 24 | CodeQL v2 upgraded to CodeQl 2.x, requiere `actions/checkout@v4+` |
 
-v5+ requiere Actions Runner 2.327.1+. GitHub-hosted runners ya lo tienen (v2.332.0). Self-hosted requiere v2.329.0+ desde 2026-03-16.
+v6+ requiere Actions Runner 2.327.1+. GitHub-hosted runners ya lo tienen. Self-hosted requiere v2.329.0+ desde 2026-03-16.
 
-### Runner images (May 2026)
+**ESM migration**: setup-node@v7 y cache@v6 migran a ES modules internos — breaking para composite actions con `node` inline. Ver migration guides en cada release.
+
+### Runner images (Jul 2026)
 
 | Label | OS | Cuándo usar |
 |-------|-----|------|
-| `ubuntu-latest` | Ubuntu 24.04 | Default — tests, builds, compile |
+| `ubuntu-latest` | Ubuntu 24.04 (runner >v2.335.0) | Default — tests, builds, compile |
 | `ubuntu-22.04` | Ubuntu 22.04 | Solo si necesitas reproducir bug viejo |
 | `ubuntu-slim` | Container 1 vCPU, 15min max | **Lint, typecheck, validación YAML** (Q1 2026 GA) |
 | `macos-26` | Apple Silicon arm64 | NO usar (10x precio Linux) |
@@ -402,26 +464,26 @@ v5+ requiere Actions Runner 2.327.1+. GitHub-hosted runners ya lo tienen (v2.332
 
 | Fecha | Evento |
 |-------|--------|
-| Ahora | Runner soporta Node 20 y 24, default = Node 20 |
 | **2026-06-02** | Runners default a **Node 24**. Opt-out: `ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true` |
+| Ahora | Runner soporta Node 20 (legacy), 22 (LTS), 24 (default). CryptoDuels usa 22 LTS. |
 | Otoño 2026 | Node 20 eliminado completamente |
 
-Para CryptoDuels: usar Node 22 LTS hasta que Node 24 madure en producción local. Las actions v4 internamente usan Node 20; v5+/v6+ usan Node 24 nativo.
+Para CryptoDuels: usar Node 22 LTS hasta que Node 24 madure en producción local. Las actions v6+ usan Node 24 nativo (ESM).
 
 > Nota: Node 24 no soporta macOS 13.4- ni ARM32 self-hosted runners.
 
-## Apr 2026 changelog highlights
+## Jul 2026 changelog highlights
 
 Cambios recientes relevantes:
 
 | Cambio | Fecha | Impacto CryptoDuels |
 |---|---|---|
-| **OIDC custom properties GA** | Apr 2026 | Trust policies más granulares para Vercel/Railway/AWS |
-| **Service container entrypoint/command override** | Apr 2026 | Útil si añadimos Postgres/Redis como service container en CI |
-| **50 reruns/workflow límite** | Apr 2026 | Refactoriza flaky tests antes de retry-loop |
-| **GitHub App tokens nuevo formato** | Apr 27 — mid-May 2026 | Backward compatible — sin acción requerida |
-| **Copilot Code Review consume minutes** | Jun 1 2026 | Si usamos Copilot Code Review, contar minutes en plan |
-| **Reduced runner pricing** | Jan 2026 | Hasta -39% en algunos runners |
+| **checkout@v6.1.0: fork PR blocking** | 2026-07-20 | `pull_request_target` desde forks BLOCKED BY DEFAULT. workflow de CI actual usa `pull_request`, no impacta. Ver sección CRITICAL arriba |
+| **setup-node@v7 ESM migration** | 2026-07 | `cache-primary-key`/`cache-matched-key` outputs. `NODE_AUTH_TOKEN` dummy removed. OES migration, breaking para composite actions con `node` inline |
+| **pnpm/action-setup@v6 — pnpm 11.7.0** | 2026-07 | pnpm v11 native. Update required: `version: 11.5.0` match `packageManager` |
+| **actions/cache@v6 read-only** | 2026-07 | `cache-private: true` para triggers no confiables (untrusted forks). ESM migration |
+| **Dependabot package cooldown** | 2026-07-14 | Cooldown default — bump deps pasan cooldown automático. Alineado con post-Wave 4 |
+| **Copilot CLI no necesita PAT en Actions** | 2026-07-02 | Si usamos Copilot CLI en workflows, simplifica config |
 
 ## Best practices (resumen)
 
@@ -433,27 +495,29 @@ Cambios recientes relevantes:
 | `timeout-minutes` en cada job | Evita jobs zombies que consumen minutes |
 | `paths:` filter en triggers | Cambios en docs no consumen minutes |
 | `pnpm install --frozen-lockfile` | Determinismo (default en CI pero explícito) |
-| `cache: 'pnpm'` en setup-node | Cache automático de `~/.pnpm-store` |
+| `cache: 'pnpm'` en setup-node v7+ | Cache automático de `~/.pnpm-store`. `cache-primary-key`/`cache-matched-key` outputs (preferido sobre `cache-key` legacy, v7+) |
 | `turbo run --filter=...[origin/main]` | Solo paquetes afectados — builds incrementales |
+| `turbo.json` pipeline con `dependencies` (v2.10+) | Turborepo detecta y corre solo jobs con deps afectadas |
 | `if: ${{ !cancelled() }}` para upload artifacts | Sube reportes incluso si tests fallan |
 | Solo `chromium` en Playwright CI | Ahorra ~3min vs todos los browsers |
-| Dependabot para `github-actions` ecosystem | Bumps automáticos de SHAs |
+| Dependabot para `github-actions` ecosystem | Bumps automáticos de SHAs. Cooldown 7-14 días post-Wave 4 |
 
 ## Anti-patterns
 
 | DON'T | DO |
 |-------|-----|
-| `@latest` o `@master` en actions | SHA pin con comentario `# v6` |
-| `npm ci` o `npm install` en CI | `pnpm install --frozen-lockfile` (CryptoDuels usa pnpm 9.15) |
+| `@latest` o `@master` en actions | SHA pin con comentario `# v6.1.0` |
+| `npm ci` o `npm install` en CI | `pnpm install --frozen-lockfile` (CryptoDuels usa pnpm 9.15+/11.5.0+) |
 | Tests sin local chain | Hardhat in-memory network (no fork mainnet en CI por costo RPC) |
 | Workflow monolítico | Jobs separados con `needs:` para paralelización |
 | Secrets hardcodeados | `${{ secrets.NAME }}` con least privilege |
 | Sin `permissions:` declarado | Siempre declarar `permissions:` (default `contents: read`) |
 | Sin `concurrency:` en PR workflows | Siempre `cancel-in-progress: true` para PRs |
-| `pull_request_target` con checkout PR head | NUNCA — ejecuta código de fork con secrets (vuln crítica) |
+| `pull_request_target` con checkout PR head | NUNCA — ejecuta código de fork con secrets (vuln crítica). v6.1.0+ bloquea por defecto |
 | Matrix Node `[20, 22, 24]` cuando solo soportas 22 | Matrix de 1 = sin matrix |
 | `runs-on: macos-*` para tasks que corren en Linux | macOS = 10x precio Linux |
 | Duplicar lint/typecheck que Vercel ya hace | Solo cubrir el gap (worker + contracts) |
+| `NODE_AUTH_TOKEN` dummy en setup-node v7 | Eliminado en v7 — usar OIDC o `~/.npmrc` directo |
 
 ## References
 
@@ -462,6 +526,7 @@ Cambios recientes relevantes:
 | `references/security-hardening.md` | Antes de reactivar CI o tocar workflow seguridad — SHA pinning, OIDC, Vercel/Railway federation, zizmor, 2026 roadmap, checklist pre-reactivación |
 | `references/free-tier-optimization.md` | Cuando planifiques reactivación — pricing, ubuntu-slim, paths-ignore, concurrency, Turborepo --filter, estimaciones de minutes, Vercel native checks |
 | `references/supply-chain-2026.md` | Mini Shai-Hulud Wave 4 (CVE-2026-45321) — cadena de ataque completa, por qué `npm audit signatures` es insuficiente, defensas por capa, roadmap H2 2026 |
+| `references/critical-fork-pr-checkout.md` | checkout@v6.1.0 breaking: pull_request_target fork blocking, allow-unsafe-pr-checkout, workarounds seguros |
 
 ## Related skills
 

@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15 (pino v10 GA — drop Node 18; worker custom logger 4 niveles; AsyncLocalStorage overhead <2% en Node.js 22+)
+> Verificado: 2026-07-21 (pino v10.3.1 GA — drop Node 18 confirmado; Node 22+ native TS; AsyncLocalStorage overhead <2% en Node.js 22+; worker custom logger 4 niveles; OTel semconv ATTR_* estable)
 
 # Logging Best Practices
 

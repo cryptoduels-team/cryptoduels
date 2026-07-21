@@ -6,13 +6,14 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-07-11. Sources: OWASP Top 10 2025, OWASP SC Top 10 2026, Helmet.js docs,
-  Next.js 16 official docs (Context7), OWASP WebSocket Cheat Sheet, 2026 incident reports
-  (Klever $486M, Flooring Protocol, Gala Games $216M, Drift $285M, Kelp $292M),
+  Last updated: 2026-07-21. Sources: OWASP Top 10 2025, OWASP SC Top 10 2026, Helmet.js docs,
+  Next.js 16 official docs (Context7), Next.js Security Release Program (nextjs.org/blog),
+  OWASP WebSocket Cheat Sheet, 2026 incident reports
+  (Klever $486M, Flooring Protocol, Gala Games $216M, Drift $285M, Kelp $292M, SocketDotTech $3.3M, ConcentricFi $1.72M),
   CVE-2026-45109 (Turbopack middleware bypass), CVE-2026-44581 (CSP nonce XSS),
   CVE-2026-44580 (beforeInteractive XSS), CVE-2026-44579 (Cache Components DoS),
   CVE-2026-44578 (WS-upgrade SSRF), CVE-2026-32302 (CSWSH proxy bypass),
-  CVE-2026-1526/1528/22036 (undici WS DoS). Full CVE catalog: references/cves-2026.md.
+  CVE-2026-1526/1528/22036 (undici WS DoS), Zod 4.4.3 release notes. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -29,8 +30,9 @@ auto_invoke:
 
 **RULE CSP-1 — Nonce per-request, never static** (BLOCKER)
 | CWE-693 | OWASP A02:2025 |
-CSP nonces MUST be generated in `app/proxy.ts` using `crypto.randomUUID()` on every request.
-Static nonce = meaningless control. `randomUUID()` gives 122 bits — acceptable per OWASP.
+CSP nonces MUST be generated in `app/proxy.ts` using `crypto.randomBytes(16)` on every request.
+Static nonce = meaningless control. `randomUUID()` gives 122 bits — OWASP minimum is 128-bit (BLOCKER per AGENTS.md).
+CryptoDuels `proxy.ts` already uses `crypto.randomBytes(16)` ✅.
 
 **RULE CSP-2 — No `unsafe-eval` in production** (BLOCKER)
 | CWE-79 |
@@ -53,7 +55,7 @@ Prevents clickjacking and plugin injection.
 Forces HTTP resources to HTTPS.
 
 **RULE CSP-7 — PPR incompatible with nonce-based CSP** (WARNING)
-Pages using nonces MUST be dynamically rendered. Static pages use `sha256` script hashes.
+Partial Prefetching (Next.js 16.3+) uses `cacheComponents` which statically renders pages — nonces are per-request and cannot be baked into static HTML. Pages using nonces MUST be dynamically rendered (bypass PPR). Static pages use `sha256` script hashes instead.
 
 **RULE CSP-8 — Block `next-resume` header on untrusted sources** (BLOCKER)
 | CVE-2026-27979 | Next.js 16.0.1–16.1.6 |
@@ -229,6 +231,20 @@ Verify lockfile after dependency audit.
 **RULE RUN-4 — FormData entry handling (v16.2.7)** (WARNING)
 Critical bug: FormData entries dropped during server action processing. Fix: Next.js >= **16.2.9**.
 
+**RULE RUN-5 — Next.js Security Release Program (July 2026+)** (BLOCKER)
+| nextjs.org/blog | Next.js announced formal monthly security releases (first: July 21, 2026).
+Covers: next-resume DoS, RSC Flight RCE, WS-upgrade SSRF, FormData drops, Server Actions forwarding loops.
+CryptoDuels: already on 16.2.10 (patches all July 2026 advisories). Lockfile must stay current on each monthly release cycle.
+Source: https://nextjs.org/blog/next-security-release-program
+
+**RULE RUN-6 — Zod `.merge()` breaking change (v4.4.0)** (WARNING)
+Zod 4.4.0: `.merge()` throws when receiver schema has refinements. Prefer `.extend()` for schema composition.
+CWE-754 (improper handling of undefined/nullable). Source: https://github.com/colinhacks/zod/pull/5856
+
+**RULE RUN-7 — Zod CUID v2 deprecation** (WARNING)
+Zod 4.4.x: `z.cuid()` generates CUID v1 which is deprecated (collision risk). Use `z.cuid2()` for CUID v2.
+Source: https://github.com/colinhacks/zod/pull/5880
+
 ---
 
 ## 6. Hybrid Resolution Model
@@ -321,7 +337,7 @@ WS handlers: try/catch, structured error. Never expose stack traces.
 WS message handler          → WS-1..4, WS-7..12
 SIWE auth                   → WS-5, WS-6, WS-11, FE-3, FE-4
 CSP / security headers      → CSP-1..13, HDR-1..6
-Next.js / React upgrade     → CSP-8..13, FE-7
+Next.js / React upgrade     → CSP-8..13, FE-7, RUN-5
 USDC approve / allowance    → ERC-1..4, SC-5
 On-chain game resolution    → SC-1..4, SC-6, SC-9, §6
 UUPS proxy / contract admin → SC-6..9
@@ -330,6 +346,8 @@ New npm dep (game/fund)     → GAME-6
 Frontend wallet / funds     → FE-1..4
 Error handling boundaries   → FE-6
 proxy.ts (Next.js)          → CSP-1, CSP-7..13, FE-7
+Zod schema composition      → RUN-6, RUN-7
+Next.js security release    → RUN-5
 ```
 
 ---
