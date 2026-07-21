@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15 (TDD principles evergreen — fast-check 4.7.0 latest, Stryker 9.6.1 latest, hallazgos AI-TDD 2026 Q2)
+> Verificado: 2026-07-21 (TDD principles evergreen — fast-check 4.9.0 latest, Stryker 9.6.1 latest, hallazgos AI-TDD 2026 Q2-Q3)
 
 # Test-Driven Development (TDD)
 
@@ -33,6 +33,23 @@ Write the test first. Watch it fail. Write minimal code to pass.
 - Sin spec medible, cada iteración del LLM "interpreta" distinto el requisito
 
 **Tests son la única especificación que el LLM no puede negociar.**
+
+### TDD en 2026 — Defensa contra código AI-generated
+
+- **TDD como barrera anti-hallucination**: cuando AI genera 30-40% del codebase, escribir tests ANTES de código es lo que define "correcto". Los tests post-código solo validan lo que el code hace (bugs incluidos), no lo que debería. — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development)
+- **Property-based testing revela 35% más defects conductuales** que code coverage solo. Tests example-based no detectan bugs en edge cases que PBT genera automáticamente. — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
+- **Mutation testing post-coverage**: high code coverage sin mutation testing genera false confidence. Stryker detecta logic branches no testeadas — boosting fault detection 50%. — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
+- **Dip de productividad real**: equipos que adoptan TDD ven un dip de 2-4 semanas; los que lo anticipan tienen tasa de retención 3x mayor. — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development)
+- **Human-in-the-loop obligatorio**: 76% de enterprises implementaron review humano explícito para AI outputs. Tests + revisión = doble filtro. — [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
+
+### Anti-patrons documentados 2026
+
+| Anti-pattern | Impacto |
+|---|---|
+| Escribir tests DESPUÉS de código | Valida bugs existentes, no especificaciones | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
+| Coverage KPI tracking | Incentiva tests triviales, no meaningful tests | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
+| Over-mocking dependencias propias | Tests pasan con código roto (mocks muy permissivos) | — [monday.com, what-is-tdd](https://monday.com/blog/rnd/what-is-tdd/) |
+| Coverage 100% sin mutation | False confidence — tests "pasan" con mutantes vivos | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
 
 Detalle completo en `references/ai-assisted-tdd.md` — leer ANTES de delegar feature a sub-agente o iterar con el LLM.
 
@@ -300,7 +317,17 @@ GREEN+: Property test — confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-**Stack actual**: `fast-check` **4.7.0** (2026-04-18, latest) + `@fast-check/vitest`. Note: v4 cambió defaults — dates incluyen invalid, objects pueden no tener prototype. `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)`.
+**Stack actual**: `fast-check` **4.9.0** (2026-07-08, latest) + `@fast-check/vitest`. 
+
+**Cambios relevantes 4.7→4.9**:
+- **v4.9.0** (2026-07-08): `entityGraph` ahora shrinkable (PR#7008), bug fixing: latent state-sharing en entityGraph (PR#7010), equiprobable alternatives en `stringMatching` (PR#7063), performance improvements en `fc.integer`, `fc.record`, `fc.dictionary`, `fc.webPath`, `fc.webUrl`, `fc.stringMatching` (PRs#7035-#7049).
+- **v4.8.0** (2026-05-11): nuevo arbitrary `chainUntil` para chaining iterativo en loops (PR#6678).
+- **v4.7.0** (2026-04-18): Unicode property escapes en `stringMatching` (`.p{}`/`.p{}`), `fc.json()` reversible.
+- **v4.0.0** (2025-03): Major — dates incluyen invalid, objects pueden no tener prototype, smarter defaults.
+- `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)`.
+- **v4.6.0** (2026-03): `stringMatching` ahora soporta `maxLength`. `Random::next(n)` y `Random::nextInt()` deprecated.
+
+Migration path 3.x → 4.x: actualizar a último 3.x → resolver deprecations → saltar a 4.x.
 
 **Arbitraries CryptoDuels más usados**:
 ```typescript
@@ -312,6 +339,23 @@ fc.hexaString({ minLength: 40, maxLength: 40 }).map(s => `0x${s}`)
 
 // VRF seed (256-bit unsigned)
 fc.bigUintN(256)
+
+// Game state graph — player actions → state transitions (shrinkable, v4.9.0)
+// Útil para model-based testing de duel lifecycle
+fc.entityGraph({
+  nodes: [
+    fc.constant('playerA'),
+    fc.constant('playerB'),
+  ],
+  edges: fc.array(fc.tuple(fc.string(), fc.string())),
+})
+
+// Iterative chaining — simula secuencias de acciones en loop
+// Ej: simular N turnos de un juego donde cada turno depende del anterior
+fc.chainUntil(
+  (state) => fc.record({ action: fc.oneof(fc.constant('higher'), fc.constant('lower')), state }),
+  (seq) => seq.length >= 10,
+)
 ```
 
 **Targets de alto valor**: game resolvers (winner ∈ players), fee math (≤ pot), MatchmakingQueue (no self-match), VRF determinismo, parseUnits/formatUnits roundtrip.
@@ -322,7 +366,9 @@ Setup, ejemplos, breaking changes 3.x→4.x, race condition detection, model-bas
 
 Mide **calidad de tests**, no de código. Stryker introduce mutantes (`>` → `>=`) y verifica si tests los detectan. Mutante survived = blind spot. Target: 80%+ critical paths, 70%+ overall.
 
-**Stack actual**: `@stryker-mutator/core` **9.6.1** (2026-04-10). Node 20+. Mutation switching mejora 20-70% performance.
+> **2026 trend**: organizations moving beyond coverage metrics toward mutation testing. Coverage 100% sin mutation = false confidence (tests pueden pasar con mutantes vivos boosting fault detection 50%). — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
+
+**Stack actual**: `@stryker-mutator/core` **9.6.1** (2026-04-10). Node 20+. Mutation switching mejora 20-70% performance. `vitest-runner` fix para Vitest 4.1 (`9.6.1`): mutant hitcount y coverage accuracy — critical para CryptoDuels worker con Vitest 4.1.10.
 
 **Critical targets en CryptoDuels**:
 | File | Por qué |
@@ -331,6 +377,7 @@ Mide **calidad de tests**, no de código. Stryker introduce mutantes (`>` → `>
 | `operator/nonce-queue.ts` | Off-by-one = transacciones stuck |
 | `games/*/resolver.ts` | Flip winner/loser = fondos a address equivocada |
 | `matchmaking/queue.ts` | Boundary mutants = self-match o duplicados |
+| `packages/shared/money.ts` | Off-by-one en decimals = pérdida de precisión USDC |
 | `CryptoDuelsVault.sol` | Fee arithmetic, `inDuel` guards (Gambit, no Stryker) |
 
 Setup, config, CI nightly pattern, Gambit para Solidity: ver `references/mutation-testing.md`.
@@ -373,6 +420,7 @@ When adding mocks or test utilities, read `testing-anti-patterns.md` to avoid:
 - Testing mock behavior instead of real behavior
 - Adding test-only methods to production classes
 - Mocking without understanding dependencies
+- Over-mocking own code dependencies (use real impl)
 - Incomplete mocks
 - Integration tests as afterthought
 
@@ -409,5 +457,5 @@ No exceptions without your human partner's permission.
 | `testing-anti-patterns.md` | Mock pitfalls, test-only methods, incomplete mocks | Writing/reviewing mocks, especialmente código generado por LLM |
 | `references/ai-assisted-tdd.md` | TDD como guardrail vs LLM hallucinations, hard reset pattern, TDD prompting paradox | **CRÍTICO**: antes de iterar con LLM o delegar a sub-agente |
 | `references/tdd-per-layer.md` | Per-layer test config, mocks, fixtures, gaps actuales | Setting up tests en worker/contracts/frontend |
-| `references/property-based-testing.md` | fast-check 4.7+ setup, breaking changes v4, CryptoDuels invariants | Adding property tests a pure functions |
+| `references/property-based-testing.md` | fast-check 4.9+ setup, breaking changes v4, CryptoDuels invariants, `chainUntil`, `entityGraph` | Adding property tests a pure functions |
 | `references/mutation-testing.md` | Stryker 9.6+ + Gambit config, CI nightly, targets críticos | Measuring/improving test quality |

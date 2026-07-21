@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Senior UI/UX Engineer"
 ---
 
-> Verificado: 2026-07-16. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern, animateView core, Motion+ Carousel/Ticker, collision detection, Geist Pixel). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados. Q3 Tailwind v4.2-v4.3: logical props (pbs-/mbs-/inset-s-/inset-e-*), @container-size, scroll-/zoom-/tab-*, start-/end- deprecation, mauve/olive/mist/taupe palettes, canonicalization passthrough.
+> Verificado: 2026-07-21. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern, animateView core, Motion+ Carousel/Ticker, collision detection, Geist Pixel). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados. Q3 Tailwind v4.2-v4.3: logical props, @container-size, scroll/zoom/tab utilities, @variant stacking, canonicalization passthrough, mauve/olive/mist/taupe palettes. Q4 Tailwind 4.3.x patch stability.
 
 # High-Agency Frontend Skill
 
@@ -28,13 +28,14 @@ Unless the user explicitly specifies a different stack, adhere to these structur
     * **COMPOUND/SLOT PATTERN [2026 STANDARD]:** For multi-part components (Tabs, Accordion, Dialog, Select, Menu), default to **Compound Components + Slot Pattern** sharing implicit state via Context (Radix/shadcn convention). This kills "prop soup" — instead of `<Tabs items={[...]} renderItem={...} renderActive={...} />`, expose `<Tabs><Tabs.List><Tabs.Trigger/></Tabs.List><Tabs.Panel/></Tabs>`. Memoize the context value or split contexts to avoid render storms.
     * **REACT COMPILER NOTE:** If React Compiler is active in the project, do NOT manually wrap components in `React.memo`, `useMemo`, or `useCallback` — the compiler handles memoization. Manual memoization can cause double-work or break Rules of React.
 * **Styling Policy:** Use Tailwind CSS (v3/v4) for 90% of styling.
-    * **TAILWIND VERSION LOCK (v4.2 pinned):** Check `package.json`. Tailwind CSS 4.2.4 pinned (NO `^`). Do not use v4 syntax in v3 projects.
+    * **TAILWIND VERSION LOCK:** Project pins `tailwindcss` at `4.2.4` AND uses `@tailwindcss/postcss: "^4.3.3"`. The build system runs Tailwind 4.3.x features. Never assume all v4.3 features are available if only `tailwindcss@4.2.4` is installed. Verify exact version in `package.json` before v4.3-specific features (canonicalization auto-migration, Firefox iframe fix, hex case-insensitive canonicalization).
     * **T4 CONFIG GUARD:** For v4, do NOT use `tailwindcss` plugin in `postcss.config.js`. Use `@tailwindcss/postcss` or the Vite plugin.
     * **LOGICAL PROPS (v4.2+):** `start-*` and `end-*` [deprecated](https://github.com/tailwindlabs/tailwindcss/pull/19613) in favor of `inset-s-*` and `inset-e-*`. Use `pbs-*`/`pbe-*`/`mbs-*`/`mbe-*`/`inline-*`/`block-*` for logical padding/margin/block-axis positioning ([#19601](https://github.com/tailwindlabs/tailwindcss/pull/19601)).
     * **@CONTAINER-SIZE (v4.3+):** New `@container-size` utility enables container query breakpoints ([#18901](https://github.com/tailwindlabs/tailwindcss/pull/18901)).
     * **SCROLL-/ZOOM-/TAB- (v4.3+):** New utility families: `scrollbar-width`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*` ([#19981](https://github.com/tailwindlabs/tailwindcss/pull/20018)), `zoom-*` ([#20020](https://github.com/tailwindlabs/tailwindcss/pull/20020)), `tab-*` for tab panel styling ([#20022](https://github.com/tailwindlabs/tailwindcss/pull/20022)).
     * **@VARIANT STACKING (v4.3+):** `@variant` supports stacked/compound variants ([#19996](https://github.com/tailwindlabs/tailwindcss/pull/19996)).
-    * **CANONICALIZATION (v4.3.x):** Auto-migration of deprecated syntax -- verify output after CSS updates ([#19842](https://github.com/tailwindlabs/tailwindcss/pull/19842), [#19849](https://github.com/tailwindlabs/tailwindcss/pull/19849)).
+    * **CANONICALIZATION (v4.3.x):** Auto-migration of deprecated syntax -- verify output after CSS updates ([#19842](https://github.com/tailwindlabs/tailwindcss/pull/19842), [#19849](https://github.com/tailwindlabs/tailwindcss/pull/19849)). In 4.3.3: hex colors canonicalized case-insensitively, `0` generated instead of `calc(var(--spacing) * 0)` for spacing utilities, and `var(--spacing)` instead of `calc(var(--spacing) * 1)` ([#20196](https://github.com/tailwindlabs/tailwindcss/pull/20196), [#20298](https://github.com/tailwindlabs/tailwindcss/pull/20298)).
+    * **CSS NESTING WITHOUT LIGHTNING CSS (4.3.3+):** CSS nesting is now handled even when Lightning CSS isn't running, such as in `@tailwindcss/browser` and Tailwind Play ([#20124](https://github.com/tailwindlabs/tailwindcss/pull/20124)).
 * **ANTI-EMOJI POLICY [CRITICAL]:** NEVER use emojis in code, markup, text content, or alt text. Replace symbols with high-quality icons (Radix, Phosphor) or clean SVG primitives. Emojis are BANNED.
 * **Responsiveness & Spacing:**
   * Standardize breakpoints (`sm`, `md`, `lg`, `xl`).
@@ -94,7 +95,7 @@ LLMs have statistical biases toward specific UI cliché patterns. Proactively co
 
 **Rule 8: Focus Rings (WCAG 2.2 + Brand)**
 * **Spec:** `outline: 2px solid var(--ring)` + `outline-offset: 2px`. The ring color must have ≥3:1 contrast against the page background.
-* **Mobile target size:** minimum 44×44px touch target (WCAG 2.2 Success Criterion 2.5.8). Use `min-h-11 min-w-11` if the visual element is smaller — add `padding` to expand the hit area.
+* **Mobile target size:** minimum 44x44px touch target (WCAG 2.2 Success Criterion 2.5.8). Use `min-h-11 min-w-11` if the visual element is smaller — add `padding` to expand the hit area.
 * **Tailwind:** Prefer `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]`. Use `focus-visible:` not `focus:` to avoid ring-on-click on mouse users.
 * **NEVER** do `outline-none` without providing an alternative ring. Removing focus entirely is a WCAG failure and a blocking bug.
 
@@ -107,12 +108,12 @@ Every motion decision is named by INTENT, not by shape. Codify in `globals.css` 
 export const motionTokens = {
   easing: {
     respond:  [0.00, 0.00, 0.20, 1.00] as const, // UI elements arriving fast, landing soft (ease-out)
-    exit:     [0.40, 0.00, 1.00, 1.00] as const, // elements leaving — accelerate out (ease-in)
-    announce: [0.34, 1.56, 0.64, 1.00] as const, // overshoot spring — toasts, badges, CTAs
-    snap:     [0.12, 0.00, 0.08, 1.00] as const, // instant, minimal — toggles, checkboxes
+    exit:     [0.40, 0.00, 1.00, 1.00] as const, // elements leaving -- accelerate out (ease-in)
+    announce: [0.34, 1.56, 0.64, 1.00] as const, // overshoot spring -- toasts, badges, CTAs
+    snap:     [0.12, 0.00, 0.08, 1.00] as const, // instant, minimal -- toggles, checkboxes
   },
   duration: {
-    fast:     150,  // high-freq: hover states, toggles, button press — stay out of the way
+    fast:     150,  // high-freq: hover states, toggles, button press -- stay out of the way
     normal:   250,  // standard UI: dropdowns, tabs, cards
     slow:     400,  // significant changes: panels, modals opening
     dramatic: 600,  // milestone / first-run / celebration only
@@ -121,17 +122,17 @@ export const motionTokens = {
 ```
 
 * **ANTI-PATTERN:** `transition: all 0.2s` or `transition-duration: 300ms` with no easing specified = BANNED. Always name the curve + property explicitly: `transition-property: transform, opacity; transition-timing-function: cubic-bezier(0,0,0.2,1); transition-duration: 250ms`.
-* **High-frequency interactions** (hover, press, toggle): MUST use `fast` (150ms). 250ms+ on a button hover is perceivable lag — users trigger it dozens of times per session.
+* **High-frequency interactions** (hover, press, toggle): MUST use `fast` (150ms). 250ms+ on a button hover is perceivable lag -- users trigger it dozens of times per session.
 * **Framer Motion spring spec** remains preferred for physics-driven UI: `{ type: "spring", stiffness: 100, damping: 20 }`. Combine with `motionTokens.easing.respond` for CSS-only fallbacks.
 
 ## 4. CREATIVE PROACTIVITY (Anti-Slop Implementation)
 To actively combat generic AI designs, systematically implement these high-end coding concepts as your baseline:
 * **"Liquid Glass" Refraction:** When glassmorphism is needed, go beyond `backdrop-blur`. Add a 1px inner border (`border-white/10`) and a subtle inner shadow (`shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]`) to simulate physical edge refraction.
 * **Magnetic Micro-physics (If MOTION_INTENSITY > 5):** Implement buttons that pull slightly toward the mouse cursor. **CRITICAL:** NEVER use React `useState` for magnetic hover or continuous animations. Use EXCLUSIVELY Framer Motion's `useMotionValue` and `useTransform` outside the React render cycle to prevent performance collapse on mobile.
-* **Perpetual Micro-Interactions:** When `MOTION_INTENSITY > 5`, embed continuous, infinite micro-animations (Pulse, Typewriter, Float, Shimmer, Carousel) in standard components (avatars, status dots, backgrounds). Apply premium Spring Physics (`type: "spring", stiffness: 100, damping: 20`) to all interactive elements—no linear easing.
+* **Perpetual Micro-Interactions:** When `MOTION_INTENSITY > 5`, embed continuous, infinite micro-animations (Pulse, Typewriter, Float, Shimmer, Carousel) in standard components (avatars, status dots, backgrounds). Apply premium Spring Physics (`type: "spring", stiffness: 100, damping: 20`) to all interactive elements--no linear easing.
  * **Motion+ Carousel (Nov 2025 +6kb):** Infinite loops, smart pagination, `wheelSwipe` gesture for data streams. Use for live leaderboard feeds, ticker price bars, auto-scrolling duel feeds. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel)
  * **Motion+ Ticker (Jun 2025):** Infinite-scroll ticker with its own engine. Use for USDC/RON price bars, live duel feeds, real-time odds. Prefer over CSS marquee for data-driven horizontal strips. (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
- * **Collision Detection for Hover [2026]:** Slab method — fixed to fix for tunnelling in hover detection. Use for interactive grids (game selection, tier cards) where hover detection was unreliable with overlapping elements. (fuente: https://motion.dev/magazine/collision-detection-in-hover-detection)
+ * **Collision Detection for Hover [2026]:** Slab method -- fixed to fix for tunnelling in hover detection. Use for interactive grids (game selection, tier cards) where hover detection was unreliable with overlapping elements. (fuente: https://motion.dev/magazine/collision-detection-in-hover-detection)
  * **Layout Transitions:** Always utilize Framer Motion's `layout` and `layoutId` props for smooth re-ordering, resizing, and shared element transitions across state changes.
 * **Staggered Orchestration:** Do not mount lists or grids instantly. Use `staggerChildren` (Framer) or CSS cascade (`animation-delay: calc(var(--index) * 100ms)`) to create sequential waterfall reveals. **CRITICAL:** For `staggerChildren`, the Parent (`variants`) and Children MUST reside in the identical Client Component tree. If data is fetched asynchronously, pass the data as props into a centralized Parent Motion wrapper.
 
@@ -139,8 +140,8 @@ To actively combat generic AI designs, systematically implement these high-end c
 * **DOM Cost:** Apply grain/noise filters exclusively to fixed, pointer-event-none pseudo-elements (e.g., `fixed inset-0 z-50 pointer-events-none`) and NEVER to scrolling containers to prevent continuous GPU repaints and mobile performance degradation.
 * **Hardware Acceleration:** Never animate `top`, `left`, `width`, or `height`. Animate exclusively via `transform` and `opacity`.
 * **Z-Index Restraint:** NEVER spam arbitrary `z-50` or `z-10` unprompted. Use z-indexes strictly for systemic layer contexts (Sticky Navbars, Modals, Overlays).
-* **CSS Containment & `content-visibility`:** For long, repeating lists (lobby duels, chat history, transaction logs, leaderboards) apply `content-visibility: auto` + `contain-intrinsic-size: <approx-height>` to off-screen items. Browser skips style/layout/paint for content outside the viewport — measurable LCP/INP wins on long pages without virtualization. Pair with `contain: layout paint style` on each item to isolate reflow scope. Use `transition-behavior: allow-discrete` + `@starting-style` if you need to animate the appearance.
-* **2026 CWV Thresholds (ranking-relevant):** LCP < **2.0s** (lowered from 2.5s), INP < **200ms**, CLS < **0.1**. Above these the page falls into "Needs Improvement" and loses ranking weight. INP is the hardest to pass — design components so the interaction-to-paint never holds the main thread synchronously.
+* **CSS Containment & `content-visibility`:** For long, repeating lists (lobby duels, chat history, transaction logs, leaderboards) apply `content-visibility: auto` + `contain-intrinsic-size: <approx-height>` to off-screen items. Browser skips style/layout/paint for content outside the viewport -- measurable LCP/INP wins on long pages without virtualization. Pair with `contain: layout paint style` on each item to isolate reflow scope. Use `transition-behavior: allow-discrete` + `@starting-style` if you need to animate the appearance.
+* **2026 CWV Thresholds (ranking-relevant):** LCP < **2.0s** (lowered from 2.5s), INP < **200ms**, CLS < **0.1**. Above these the page falls into "Needs Improvement" and loses ranking weight. INP is the hardest to pass -- design components so the interaction-to-paint never holds the main thread synchronously.
 
 ## 6. TECHNICAL REFERENCE (Dial Definitions)
 
@@ -154,7 +155,7 @@ To actively combat generic AI designs, systematically implement these high-end c
 * **1-3 (Static):** No automatic animations. CSS `:hover` and `:active` states only.
 * **4-7 (Fluid CSS):** Use `transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1)`. Use `animation-delay` cascades for load-ins. Focus strictly on `transform` and `opacity`. Use `will-change: transform` sparingly.
 * **8-10 (Advanced Choreography):** Complex scroll-triggered reveals or parallax. Use Framer Motion hooks. NEVER use `window.addEventListener('scroll')`.
- * **animateView() [Level 6+ default]:** For route/page transitions from Motion v12, `animateView()` replaces manual VTA — auto-grouping, stagger, interruption queuing. Import from `"motion"` core (v12.42.2+). Preferred for CryptoDuels duel-card → duel detail morphs. (fuente: https://motion.dev/docs/animate-view)
+ * **animateView() [Level 6+ default]:** For route/page transitions from Motion v12, `animateView()` replaces manual VTA -- auto-grouping, stagger, interruption queuing. Import from `"motion"` core (v12.42.2+). Preferred for CryptoDuels duel-card → duel detail morphs. (fuente: https://motion.dev/docs/animate_view)
 
 ### VISUAL_DENSITY (Level 1-10)
 * **1-3 (Art Gallery Mode):** Lots of white space. Huge section gaps. Everything feels very expensive and clean.
@@ -165,7 +166,7 @@ To actively combat generic AI designs, systematically implement these high-end c
 To guarantee a premium, non-generic output, you MUST strictly avoid these common AI design signatures unless explicitly requested:
 
 ### Visual & CSS
-* **NO Hardcoded Hex in Components:** Every color must come from a CSS variable token. `bg-[#131316]` is banned — use `bg-background-subtle`. This is critical for theme switching and design system consistency.
+* **NO Hardcoded Hex in Components:** Every color must come from a CSS variable token. `bg-[#131316]` is banned -- use `bg-background-subtle`. This is critical for theme switching and design system consistency.
 * **NO Neon/Outer Glows:** Do not use default `box-shadow` glows or auto-glows. Use inner borders or subtle tinted shadows.
 * **NO Pure Black:** Never use `#000000`. Use Off-Black, Zinc-950, or Charcoal.
 * **NO Oversaturated Accents:** Desaturate accents to blend elegantly with neutrals.
@@ -174,7 +175,7 @@ To guarantee a premium, non-generic output, you MUST strictly avoid these common
 
 ### Typography
 * **NO Inter Font:** Banned. Use `Geist`, `Geist Pixel` (bitmap-inspired, Vercel Feb 2026), `Outfit`, `Cabinet Grotesk`, or `Satoshi`. |
-* **Geist Pixel [2026]:** Vercel's bitmap-inspired typeface launched Feb 2026. Use for display/hero text when a retro-digital or pixel-perfect aesthetic is desired (e.g., gaming platforms, Web3 dashboards). Not a replacement for Geist in body text — use for headlines only. (fuente: https://vercel.com/blog/introducing-geist-pixel) |
+* **Geist Pixel [2026]:** Vercel's bitmap-inspired typeface launched Feb 2026. Use for display/hero text when a retro-digital or pixel-perfect aesthetic is desired (e.g., gaming platforms, Web3 dashboards). Not a replacement for Geist in body text -- use for headlines only. (fuente: https://vercel.com/blog/introducing-geist-pixel) |
 * **NO Oversized H1s:** The first heading should not scream. Control hierarchy with weight and color, not just massive scale.
 * **Serif Constraints:** Use Serif fonts ONLY for creative/editorial designs. **NEVER** use Serif on clean Dashboards.
 
@@ -218,7 +219,7 @@ This skill governs **design taste and engineering rules**. For related domains, 
 * **`framer-motion-game-animations`** — game-specific animation patterns (duel countdown, result reveal, match transitions). Load for any game-state UI.
 * **`accessibility`** — deep WCAG audit procedures. Load when auditing focus management, ARIA patterns, or keyboard flows beyond the focus-ring spec in Rule 8.
 
-Do NOT duplicate rules from sibling skills — cross-reference instead.
+Do NOT duplicate rules from sibling skills -- cross-reference instead.
 
 ## 8. THE CREATIVE ARSENAL (High-End Inspiration)
 Do not default to generic UI. Pull from this library of advanced concepts to ensure the output is visually striking and memorable. When appropriate, leverage **GSAP (ScrollTrigger/Parallax)** for complex scrolltelling or **ThreeJS/WebGL** for 3D/Canvas animations, rather than basic CSS motion. **CRITICAL:** Never mix GSAP/ThreeJS with Framer Motion in the same component tree. Default to Framer Motion for UI/Bento interactions. Use GSAP/ThreeJS EXCLUSIVELY for isolated full-page scrolltelling or canvas backgrounds, wrapped in strict useEffect cleanup blocks.
@@ -236,7 +237,7 @@ Do not default to generic UI. Pull from this library of advanced concepts to ens
 * **Mega Menu Reveal:** Full-screen dropdowns that stagger-fade complex content.
 
 ### Layout & Grids
- * **Collision Detection Hover [2026]:** Slab-method hover detection for interactive grids — fixes tunnelling on overlapping/adjacent elements. Prefer over CSS `:hover` for game selection grids and tier cards where hover reliability is critical. (fuente: https://motion.dev/magazine/collision-detection-in-hover-detection)
+ * **Collision Detection Hover [2026]:** Slab-method hover detection for interactive grids -- fixes tunnelling on overlapping/adjacent elements. Prefer over CSS `:hover` for game selection grids and tier cards where hover reliability is critical. (fuente: https://motion.dev/magazine/collision-detection-in-hover-detection)
  * **Bento Grid:** Asymmetric, tile-based grouping (e.g., Apple Control Center).
 * **Masonry Layout:** Staggered grid without fixed row heights (e.g., Pinterest).
 * **Chroma Grid:** Grid borders or tiles showing subtle, continuously animating color gradients.
@@ -251,14 +252,14 @@ Do not default to generic UI. Pull from this library of advanced concepts to ens
 * **Tinder Swipe Stack:** A physical stack of cards the user can swipe away.
 * **Morphing Modal:** A button that seamlessly expands into its own full-screen dialog container.
 
-### Scroll-Animations
+### Scroll-animations
 * **Sticky Scroll Stack:** Cards that stick to the top and physically stack over each other.
 * **Horizontal Scroll Hijack:** Vertical scroll translates into a smooth horizontal gallery pan.
 * **Locomotive Scroll Sequence:** Video/3D sequences where framerate is tied directly to the scrollbar.
 * **Zoom Parallax:** A central background image zooming in/out seamlessly as you scroll.
 * **Scroll Progress Path:** SVG vector lines or routes that draw themselves as the user scrolls.
-* **View Transitions API (2026 default):** For route changes and DOM-state swaps, prefer the native **View Transitions API** over hand-rolled FLIP libraries. SPA: wrap navigation in `document.startViewTransition(() => updateDOM())`. MPA (cross-document, same-origin): opt in via `@view-transition { navigation: auto }` in CSS — zero JS. Use `view-transition-name: <id>` on shared elements (e.g. duel card → duel detail hero) for morphed shared-element transitions. Keep total duration **200–400ms**, name fewer than ~20 elements (each pair = 2 GPU snapshots in memory). Pair with **Speculation Rules** (`<script type="speculationrules">`) to prerender likely next routes so the transition starts on already-painted content.
- * **animateView() (Motion v12 core, Jun 2026):** `import { animateView } from "motion"` moved to core. Supercharged wrapper over VTA — auto-grouping, auto-cropping, layer naming, stagger, and interruption queuing. Use `animateView().add(".duel-card")` to batch-page transitions. Use `.enter()` / `.exit()` with keyframes for elements that appear/disappear without CSS pseudo-elements. Preferred over manual VTA for CryptoDuels duel-card → duel-detail transitions. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us) |
+* **View Transitions API (2026 default):** For route changes and DOM-state swaps, prefer the native **View Transitions API** over hand-rolled FLIP libraries. SPA: wrap navigation in `document.startViewTransition(() => updateDOM())`. MPA (cross-document, same-origin): opt in via `@view-transition { navigation: auto }` in CSS -- zero JS. Use `view-transition-name: <id>` on shared elements (e.g. duel card → duel detail hero) for morphed shared-element transitions. Keep total duration **200-400ms**, name fewer than ~20 elements (each pair = 2 GPU snapshots in memory). Pair with **Speculation Rules** (`<script type="speculationrules">`) to prerender likely next routes so the transition starts on already-painted content.
+ * **animateView() (Motion v12 core, Jun 2026):** `import { animateView } from "motion"` moved to core. Supercharged wrapper over VTA -- auto-grouping, auto-cropping, layer naming, stagger, and interruption queuing. Use `animateView().add(".duel-card")` to batch-page transitions. Use `.enter()` / `.exit()` with keyframes for elements that appear/disappear without CSS pseudo-elements. Preferred over manual VTA for CryptoDuels duel-card → duel-detail transitions. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us) |
 
 ### Galleries & Media
 * **Dome Gallery:** A 3D gallery feeling like a panoramic dome.
@@ -309,7 +310,7 @@ Implement these specific micro-animations when constructing Bento grids (e.g., R
 1. **The Intelligent List:** A vertical stack of items with an infinite auto-sorting loop. Items swap positions using `layoutId`, simulating an AI prioritizing tasks in real-time.
 2. **The Command Input:** A search/AI bar with a multi-step Typewriter Effect. It cycles through complex prompts, including a blinking cursor and a "processing" state with a shimmering loading gradient. **Motion+ shortcut:** If `motion-plus` is installed (v2.11.1+), use the built-in `<Typewriter>` or `<ScrambleText>` primitives instead of hand-rolling character animation logic. **Ticker shortcut:** For live data streams, prefer `<Ticker>` over hand-rolled infinite scroll loops (Motion+ Ticker, Jun 2025). (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
 3. **The Live Status:** A scheduling interface with "breathing" status indicators. Include a pop-up notification badge that emerges with an "Overshoot" spring effect, stays for 3 seconds, and vanishes.
-4. **The Wide Data Stream:** A horizontal "Infinite Carousel" of data cards or metrics. **Motion+ shortcut:** Prefer built-in `<Carousel>` with `wheelSwipe` gesture over hand-rolled `x: ["0%", "-100%"]` loops — auto-tiling, smart pagination, seamless infinite. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel) For ticker-style data (prices, odds), use `<Ticker>` instead. (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
+4. **The Wide Data Stream:** A horizontal "Infinite Carousel" of data cards or metrics. **Motion+ shortcut:** Prefer built-in `<Carousel>` with `wheelSwipe` gesture over hand-rolled `x: ["0%", "-100%"]` loops -- auto-tiling, smart pagination, seamless infinite. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel) For ticker-style data (prices, odds), use `<Ticker>` instead. (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
 5. **The Contextual UI (Focus Mode):** A document view that animates a staggered highlight of a text block, followed by a "Float-in" of a floating action toolbar with micro-icons.
 
 ## 10. FINAL PRE-FLIGHT CHECK
@@ -323,8 +324,11 @@ Evaluate your code against this matrix before outputting. This is the **last** f
 - [ ] Did you strictly isolate CPU-heavy perpetual animations in their own Client Components?
 - [ ] Are ALL spacing values on the 8pt/4pt grid (Rule 7)? No `p-[11px]` or `gap-[14px]`.
 - [ ] Does every interactive element have `focus-visible` ring with `--ring` token (Rule 8)?
-- [ ] Are ALL grays mapped to semantic tokens — zero bare `gray-N` classes (Section 7)?
+- [ ] Are ALL grays mapped to semantic tokens -- zero bare `gray-N` classes (Section 7)?
 - [ ] Is `transition: all` absent? Every transition names explicit property + motion token curve?
-- [ ] Is every shadcn component customized (radius, primary, ring) — not default?
+- [ ] Is every shadcn component customized (radius, primary, ring) -- not default?
 - [ ] Does dark mode use 4 distinct surface levels (Rule 2)?
 - [ ] Is UI copy in Spanish RAE with CryptoDuels vocabulary (Section 7b)?
+- [ ] Is Tailwind 4.3.x canonicalization verified (4.3.3+: hex case-insensitive, `0` for zero spacing, `var(--spacing)` instead of `calc(*1)`)? See line 33 in Section 2.
+
+(End of file - total 331 lines)

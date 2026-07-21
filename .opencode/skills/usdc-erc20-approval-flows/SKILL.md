@@ -1,6 +1,6 @@
 ---
 name: usdc-erc20-approval-flows
-description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs on-chain event verification (Approval+Deposited), useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem 2.49.0. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit/Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
+description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs on-chain event verification (Approval+Deposited), useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem 2.55.x. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit/Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
 trigger: "cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend"
 scope: frontend
 auto_invoke:
@@ -41,7 +41,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-15 (Wagmi v2.x, viem 2.49.0 — `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009)
+> Verificado: 2026-07-21 (Wagmi v2.x, viem 2.55.x — `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009)
 
 # USDC ERC-20 Approval Flows — CryptoDuels
 

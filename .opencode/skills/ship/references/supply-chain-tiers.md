@@ -70,6 +70,19 @@ DevDependencies que NO afectan runtime ni build artifacts.
 
 Paquetes locales del workspace, paquetes pinned a SHA exacto, paquetes oficiales `@cryptoduels/*`.
 
+## Dependabot default cooldown alignment (2026-07-14)
+
+GitHub introduced a **default 3-day (72h) package cooldown** for Dependabot version updates. This means Dependabot no abrirá PRs de versión hasta que el paquete lleve al menos 3 días en el registro ([source](https://github.blog/changelog/2026-07-14-dependabot-version-updates-introduce-default-package-cooldown)).
+
+Implicaciones para el ship:
+
+- **Dependabot version updates**: ya tienen 72h de protección automática — el cooldown del ship sigue aplica como capa adicional, pero el window de riesgo se reduce significativamente.
+- **Dependabot security updates**: NO se ven afectadas por este cooldown — siguen abriendo inmediatamente. El ship no aplica cooldown a security updates (R3 solo para version bumps).
+- **Bumps propios (no Dependabot)**: el cooldown del ship aplica siempre — el ship crea PRs directos, no hay cooldown automático.
+- **`.github/dependabot.yml`**: se puede configurar cooldown con la opción `cooldown` para ajustar el window ([docs](https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown)). Para CryptoDuels, el default de 72h es compatible con nuestros Tier 1/2 cooldowns.
+
+Nota: este cooldown es **inicial** y puede ser extendido por el equipo. No lo asumas como permanente — monitorizar changelogs de GitHub.
+
 ## Cómo verificar
 
 ```bash

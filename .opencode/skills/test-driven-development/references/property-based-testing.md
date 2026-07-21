@@ -1,7 +1,7 @@
 # Property-Based Testing con fast-check
 
-> Verificado: 2026-05-15 (fast-check 4.7.0 — 2026-04-18, latest)
-> Stack CryptoDuels: Vitest 4.1.5 + `@fast-check/vitest`
+> Verificado: 2026-07-21 (fast-check 4.9.0 — 2026-07-08, latest)
+> Stack CryptoDuels: Vitest 4.1.10 + `@fast-check/vitest`
 
 ## Overview
 
@@ -15,13 +15,16 @@ GREEN+: Property test — confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si los invariantes se mantienen
 ```
 
-## Versiones (2026-05)
+## Versiones (2026-07)
 
 | Pkg | Versión actual | Cambios relevantes |
 |---|---|---|
+| `fast-check` | **4.9.0** (2026-07-08) | `entityGraph` shrinkable, `chainUntil` arbitrary, `stringMatching` equiprobable fix, performance en `fc.integer`/`record`/`dictionary`/`webPath`/`webUrl`/`stringMatching` |
+| `fast-check` | **4.8.0** (2026-05-11) | `chainUntil` — arbitrary para chaining iterativo en loops |
 | `fast-check` | **4.7.0** (2026-04-18) | Unicode property escapes en `stringMatching`, `fc.json()` reversible |
+| `fast-check` | **4.6.0** (2026-03-08) | `stringMatching` `maxLength` support, `Random::next(n)` deprecated |
 | `fast-check` | **4.0.0** (2025-03) | Major: dates incluyen invalid por defecto; objects pueden no tener prototype; smarter defaults |
-| `@fast-check/vitest` | **0.1.6+** | Compat con fast-check 4.x |
+| `@fast-check/vitest` | **0.4.1+** | Compat con fast-check 4.x, `test.each` support |
 | Node mínimo | **14.x** | (recomendado 20+ por Vitest 4) |
 
 ### Breaking changes 3.x → 4.x relevantes
@@ -29,6 +32,7 @@ REFACTOR: Property tests sobreviven al refactor si los invariantes se mantienen
 - `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)` standalone
 - Default behavior de `fc.date()` ahora incluye invalid dates → si no las quieres, configurar explícito
 - Default behavior de `fc.object()` puede generar objetos sin prototype → ajustar si tu código asume prototype chain
+- `Random::next(n)` y `Random::nextInt()` deprecated (v4.6.0)
 
 Migration path: actualizar a último 3.x → resolver deprecations → saltar a 4.x.
 
@@ -65,6 +69,23 @@ const vrfSeed = fc.bigUintN(256);
 
 // Entry fee dentro de los tiers (1-100 USDC)
 const entryFee = fc.bigInt({ min: 1_000_000n, max: 100_000_000n });
+
+// Game state graph — player actions → state transitions (shrinkable, v4.9.0)
+// Útil para model-based testing de duel lifecycle
+const stateGraph = fc.entityGraph({
+  nodes: [
+    fc.constant('playerA'),
+    fc.constant('playerB'),
+  ],
+  edges: fc.array(fc.tuple(fc.string(), fc.string())),
+});
+
+// Iterative chaining — simula secuencias de acciones en loop
+// Ej: simular N turnos de un juego donde cada turno depende del anterior
+const gameTurns = fc.chainUntil(
+  (state) => fc.record({ action: fc.oneof(fc.constant('higher'), fc.constant('lower')), state }),
+  (seq) => seq.length >= 10,
+);
 ```
 
 **Por qué estas y no otras:**
@@ -75,6 +96,8 @@ const entryFee = fc.bigInt({ min: 1_000_000n, max: 100_000_000n });
 **No usar `fc.nat()` para amounts USDC**: `fc.nat()` es JS `number` (max 2^31), no BigInt — las cantidades USDC con 6 decimals pueden superar Number.MAX_SAFE_INTEGER para valores de alta precisión.
 
 ## When Property > Example
+
+> Property-Based Testing revela **35% más defects conductuales** que code coverage solo — los tests example-based no detectan edge cases que PBT genera automáticamente. — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
 
 | Property tests | Example tests |
 |---|---|
@@ -144,6 +167,8 @@ Cuando un property test falla, fast-check **shrinks** el input al ejemplo mínim
 
 ## Fuentes
 
+- [fast-check 4.9.0 release notes (GitHub)](https://github.com/dubzzz/fast-check/releases/tag/v4.9.0)
+- [fast-check 4.8.0 release notes (GitHub)](https://github.com/dubzzz/fast-check/releases/tag/v4.8.0)
 - [fast-check 4.7.0 release notes](https://fast-check.dev/blog/2026/04/18/whats-new-in-fast-check-4-7-0)
 - [fast-check 4.0.0 release](https://fast-check.dev/blog/2025/03/10/whats-new-in-fast-check-4-0-0/)
 - [Migration 3.x → 4.x](https://github.com/dubzzz/fast-check/blob/main/website/docs/migration/from-3.x-to-4.x.md)

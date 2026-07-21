@@ -1,5 +1,7 @@
 # Hardhat 3: Solidity Tests & Fuzz Nativo
 
+> Verificado: 2026-07-21 — HH 3.11.0 (gas cap, Amsterdam, memoryLimit, timeout)
+
 Hardhat 3 soporta tests escritos directamente en Solidity, compatibles con Foundry.
 
 ## Solidity Test Structure
@@ -69,12 +71,25 @@ contract GameResolverFuzzTest is Test {
 **Config fuzzer** en `hardhat.config.ts`:
 ```typescript
 const config: HardhatUserConfig = {
-  fuzz: {
-    runs: 256,           // iteraciones por test (default)
-    seed: "0xdeadbeef",  // reproducibilidad
-    dictionaryWeight: 40, // bias hacia valores interesantes
+  test: {
+    solidity: {
+      fuzz: {
+        runs: 256,           // iteraciones por test (default)
+        seed: "0xdeadbeef",  // reproducibilidad
+        dictionaryWeight: 40, // bias hacia valores interesantes
+      },
+      // Gas cap por transacción en Solidity tests (HH 3.9.1+)
+      // Deshabilitado por defecto — setea un límite para evitar OOM
+      transactionGasCap: 9_223_372_036_854_775_807n, // i64::MAX (default)
+      // HH 3.10.0+: memoryLimit y timeout para fuzz/invariant
+      // invariant: { timeout: 300000 }, // 5 min max por invariant run
+      // memoryLimit: 256,            // MB, default 134217728
+    },
   },
 };
 ```
+
+> **Gas cap (HH 3.9.1+)**: `transactionGasCap` controla el gas máximo por transacción en Solidity tests. [PR #8400](https://github.com/NomicFoundation/hardhat/pull/8400). Útil para evitar OOM en tests intensivos.
+> **Timeout (HH 3.10.0+)**: `invariant.timeout` en ms para limitar duración de invariant tests. [PR #8411](https://github.com/NomicFoundation/hardhat/pull/8411).
 
 > **Property-based testing avanzado** (Echidna invariants, Foundry `vm.assume`/`bound`): ver `defi-security/SKILL.md`.

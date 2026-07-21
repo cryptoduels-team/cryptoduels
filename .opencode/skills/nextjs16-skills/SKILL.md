@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-16. Proyecto CryptoDuels usa `next@^16.2.10`. Canary: **16.3.0-canary.87** (preview.6, Jul 13 2026). 16.2.10 es el último stable confirmado.
+> Verificado: 2026-07-20. Proyecto CryptoDuels usa `next@^16.2.10`. Canary: **16.3.0-canary.90** (Jul 20 2026). 16.2.10 es el último stable confirmado.
 
 ## Context Economy
 
@@ -90,6 +90,18 @@ Backports de bugs: hydration (#93492), cache tags (#93918), server action loop (
 
 Releases sin cambios de código — fix de `next@latest` dist-tag (mismo contenido). 16.2.9 resolvió el problema.
 
+### 16.3.0-canary.87–90 (Julio 2026 — preview)
+
+#### 16.3.0-canary.87 (Jul 13 2026 — preview.6)
+- Release de preview.6 con Instant Navigations. Ver `references/next-16-3.md` para detalle.
+
+#### 16.3.0-canary.88–89–90 (Jul 2026)
+- Fixes de Instant Navigation: Partial Prefetching shell validation (#95151), URL data handling (#95365), unifica flags con `appShells` (#95415).
+- Turbopack arena allocation: JSValues en arena, RawVc a 8 bytes (#95614).
+- Rust React Compiler en Turbopack: SWC v72 + Rust React compiler, 20-50% builds más rápidos (#95536).
+- `serverComponentsHmrCancellation` — nueva flag experimental para controlar HMR cancellation en server components (#95462).
+- `revalidateTag` con `{ expire: 0 }` para route handlers — invalidación inmediata (#95760).
+
 ### 16.3 Preview
 
 > **CryptoDuels**: NO upgradear a 16.3 preview/canary. Esperar stable. Ver `references/next-16-3.md` para detalle.
@@ -166,9 +178,17 @@ const nextConfig = {
 
     // Local PostCSS config por paquete (16.3 preview)
     turbopackLocalPostcssConfig: true,
+
+    // Server Components HMR cancellation (16.3 canary.88+)
+    // Controla si HMR cancela renderings de server components en dev
+    // serverComponentsHmrCancellation: true,  // ver: #95462
   },
 }
 ```
+
+### Immutable Static Assets (16.3 canary.89+)
+
+Assets estáticos nuevos en deploy son inmutables — no se modifican post-build (#95348).
 
 ### 16.3 Preview — Instant Navigations (opt-in)
 
@@ -191,6 +211,7 @@ const nextConfig = {
 
 - `cacheLife` y `cacheTag` son estables (sin `unstable_`). Import desde `next/cache`.
 - `revalidateTag(tag, profile)` requiere un cacheLife profile (o `{ expire }`) para SWR.
+- `revalidateTag(tag, { expire: 0 })` — invalidación inmediata en route handlers (16.3 canary.86+) (#95760).
 - `updateTag(tag)` (Server Actions only): read-your-writes.
 - `refresh()` (Server Actions only): refresh uncached data.
 
@@ -249,6 +270,13 @@ async function getPostContent(slug: string) {
 - `npx next typegen` genera helpers (`PageProps`, `LayoutProps`, `RouteContext`) para migrar `params/searchParams` types.
 - 16.3 Preview: `import.meta.glob` (Vite-compatible) — Turbopack only.
 - 16.3 Preview: `import with {type: 'text'}` enabled by default en Turbopack (texto raw).
+- 16.3 Preview: Immutable static assets — nuevos assets en deploy son inmutables post-build (#95348).
+- 16.3 Preview: Request Insights API — debugging de render performance via DevTools + MCP (#93978).
+- 16.3 Preview: Turbopack arena allocation — JSValues en arena, RawVc a 8 bytes (#95614).
+- 16.3 Preview: TypeScript 7 experimental CLI backend (#95639).
+- 16.3 Preview: `transitionTypes` prop en `<Link>` — tipos de View Transitions por navegación (#95365).
+- 16.3 Preview: Build Adapters stable — `adapterPath` stable desde 16.2 (#95352).
+- 16.3 Preview: Cache handler type validation stable — drops runtime asserts (#95428).
 
 ## Breaking / Behavior Changes (high-impact)
 
@@ -261,6 +289,7 @@ async function getPostContent(slug: string) {
 - **ESLint**: `@next/eslint-plugin-next` usa Flat Config por defecto.
 - 16.3 Preview: `FormEvent` → `SubmitEvent` deprecation (React 19.2.10+). `handleSubmit(e: FormEvent)` → `handleSubmit(e: SubmitEvent)`.
 - 16.3 Preview: `use cache` function code hash por Turbopack (cambios en function body invalida hash).
+- 16.3 Preview: `serverComponentsHmrCancellation` — nueva flag experimental (#95462).
 
 ## Removed / Deprecated
 

@@ -41,27 +41,35 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-05-15 — Hardhat 3.4.5 stable, `hardhat-node-test-runner` ^3.0.15, rocketh ^0.19.7, fast-check ^4.8.0 (4.7 documentado). Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
+> Verificado: 2026-07-21 — Hardhat **3.11.0** (latest), `hardhat-node-test-runner` **3.0.17**, rocketh **0.19.8**, fast-check **4.9.0** (latest, latest blog 4.7 still valid). OZ Hardhat Upgrades **4.0.2**. Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
+>> **HH 3.9.1 Breaking** (`--snapshot-check` → READ-ONLY): `hardhat test --snapshot-check` ya NO actualiza snapshots; falla al detectar drift. CI debe usar `--snapshot --write` primero, luego `--snapshot-check`. [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
+>> **HH 3.10.0 Breaking** EIP-712 stricter name resolution: collectors now enforce stricter domain name resolution. [Source](https://github.com/NomicFoundation/hardhat/pull/8417)
+>> **HH 3.10.0 New**: `memoryLimit` config para Solidity test compilation (gas limit per file); `fuzz.timeout` for fuzz/invariant tests. [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
+>> **HH 3.11.0 New**: Extended Amsterdam hardfork support (EIP-7778, EIP-7928). [Source](https://github.com/NomicFoundation/hardhat/pull/8447)
 
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.4.5** (stable; bootstrap optimizado en 3.4.5) |
+| Framework | Hardhat | **3.11.0** (latest; bootstrap optimizado, Amsterdam hardfork support) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
-| Test runner | `@nomicfoundation/hardhat-node-test-runner` **^3.0.15** | node:test recomendado (nativo Node, sin deps externas) |
-| Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` ^0.19.7 | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
+| Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.0.17** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0 |
+| Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` **0.19.8** | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
 | Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` | Incluye `anyValue` predicate |
 | Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
-| Upgrade Testing | `@openzeppelin/hardhat-upgrades` | Solo tests locales — NO usar para deploy en Ronin |
+| Upgrade Testing | `@openzeppelin/hardhat-upgrades` **4.0.2** | Solo tests locales — NO usar para deploy en Ronin; peer dep HH ≥3.6.0 |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
 | Gas Reporter | Built-in (HH3 `--gas-stats`) o `hardhat-gas-reporter` v2.3+ (HH2) | — |
-| Property testing | `fast-check` **^4.8.0** | 4.7: `stringMatching` Unicode, `fc.json()` reversible/shrinkable |
-| Language | TypeScript (strict) | 5.x (5.7.3+ si usando Wagmi v3) |
+| Property testing | `fast-check` **4.9.0** | latest; 4.7 features still valid (see below) |
+| Mutation testing | `@stryker-mutator/core` **9.6.1** | ≥75% en Vault/GameResolver (GGA rules) |
+| Language | TypeScript (strict) | 6.0.x (6.0.3 en proyecto) |
 
-> **HH 3.4.5 (May 2026)**: bootstrap optimizado (coverage/gas managers lazy-loaded, Ignition diferido). Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` ^3.0.15 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`. Beta restante: Ledger plugin, gas-stats en TS tests (funciona en Solidity tests).
-> **hardhat-deploy v2 + rocketh ^0.19.7**: ESM nativo, `rocketh/config.ts` (named accounts), `deployViaProxy` declarativo, HCR para dev loop. Fixtures de test: `loadAndExecuteDeploymentsFromFiles()` + `networkHelpers.loadFixture()`. CryptoDuels aún usa fixtures manuales — migración opcional cuando se normalice rocketh.
+> **HH 3.11.0 (Jul 2026)**: Extended Amsterdam hardfork (EIP-7778, EIP-7928). Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.0.17 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
+>> **HH 3.9.1 Breaking**: `--snapshot-check` ahora READ-ONLY — no actualiza snapshots, solo detecta drift. CI pipeline: primero `--snapshot --write`, luego `--snapshot-check`. [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
+>> **HH 3.10.0 New**: `memoryLimit` (gas limit per file compilation), `fuzz.timeout` (fuzz/invariant test timeout). [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
+>> **HH 3.10.0 Breaking**: EIP-712 collector stricter name resolution. [Source](https://github.com/NomicFoundation/hardhat/pull/8417)
+> **hardhat-deploy v2 + rocketh 0.19.8**: ESM nativo, `rocketh/config.ts` (named accounts), `deployViaProxy` declarativo, HCR para dev loop. Fixtures de test: `loadAndExecuteDeploymentsFromFiles()` + `networkHelpers.loadFixture()`. CryptoDuels aún usa fixtures manuales — migración opcional cuando se normalice rocketh.
 
 ## Test Runner: node:test vs Mocha (HH3)
 
@@ -384,9 +392,10 @@ npx hardhat coverage                  # HH2 plugin solidity-coverage (DEPRECATED
 npx hardhat test --gas-stats                    # tabla min/avg/median/max por función
 npx hardhat test --gas-stats-json gas.json      # JSON para CI budgets
 npx hardhat test --snapshot                     # escribe snapshots por función
-npx hardhat test --snapshot-check               # falla CI si gas aumenta
+npx hardhat test --snapshot-check               # ⚠️ READ-ONLY en HH ≥3.9.1 — no actualiza snapshots
 ```
 
+> **HH 3.9.1 Breaking** (`--snapshot-check` → READ-ONLY): `--snapshot-check` ahora NUNCA actualiza snapshots; solo detecta drift. CI debe correr `--snapshot --write` en push a main, y `--snapshot-check --write` NO existe. Para CI blocking: `--snapshot-check` solo (read-only → falla en drift). [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
 > **HH2 legacy** (`hardhat-gas-reporter` v2.3+): usa `etherscan` key (reemplaza `L1Etherscan`/`L2Etherscan` deprecated). **NO instalar en proyectos HH3** — usar built-in.
 
 ### Gas Budgets
@@ -407,20 +416,46 @@ GitHub Actions: compile → test → coverage → gas report. Workflow: [referen
 
 ## Hardhat 3: Solidity Tests & Fuzz Nativo
 
-HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` prefix. Ejecución: `npx hardhat test solidity`. Config: `fuzz.runs`, `fuzz.seed`, `fuzz.dictionaryWeight` en `hardhat.config.ts`.
+HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` prefix. Ejecución: `npx hardhat test solidity`. Config: `fuzz.runs`, `fuzz.seed`, `fuzz.dictionaryWeight` en `hardhat.config.ts` bajo `test.solidity`.
+
+### HH 3.10.0+: New Fuzz/Test Config
+
+- **`memoryLimit`**: gas limit per Solidity file during compilation. Útil cuando compilaciones de contrato(s) gigante sobrepasan el default — previene OOM. Se configura por compiler instance en `hardhat.config.ts`. Solo relevante cuando se compilan muchos contratos simultáneos (ej. `mocks/`, `interfaces/` extensas).
+
+- **`fuzz.timeout`**: timeout para fuzz/invariant tests en milisegundos. Por defecto se ajusta automáticamente, pero para invariant tests críticos en CI, overrider para evitar timeouts aleatorios.
+
+  ```ts
+  // hardhat.config.ts — HH3.10.0+
+  solidity: {
+    compilers: [{ version: '0.8.28', settings: {} }],
+    // HH3.10.0+: timeout explicito para fuzz/invariant tests (ms)
+    fuzz: { defaultRunSettings: { timeout: 3_600_000 } } // 1h para invariant tests críticos
+  }
+  ```
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
 
 > Deep dive: [references/solidity-fuzz-testing.md](references/solidity-fuzz-testing.md) — Solidity test structure, fuzz test examples (CoinFlip, Dice, HigherLower), fuzzer config.
 > **Property-based testing avanzado** (Echidna invariants, Foundry `vm.assume`/`bound`): ver `defi-security/SKILL.md`.
 
+## Amsterdam Experimental (HH 3.10+ — Ronin no aplica aún)
+
+HH 3.10+ incluye soporte experimental para el hardfork Amsterdam de Ethereum L1. **No relevante para Ronin** (que usa OP Stack con fork `isthmus`), pero útil si se testean contratos Cross-L1.
+
+- HH 3.10: EIP-7708 (ETH transfers emit log) — [PR #8431](https://github.com/NomicFoundation/hardhat/pull/8431)
+- HH 3.11: EIP-7778 (gas accounting sin refunds) + EIP-7928 (block-level access lists) — [PR #8447](https://github.com/NomicFoundation/hardhat/pull/8447)
+
+Config: `networks.hardhatAmsterdam: { type: "edr-simulated", chainType: "l1", hardfork: "amsterdam" }`
+
 ## fast-check 4.x: Highlights para CryptoDuels
 
-Proyecto usa `^4.8.0`. Novedades clave (changelog oficial más reciente: [4.7.0, abr 2026](https://fast-check.dev/blog/2026/04/18/whats-new-in-fast-check-4-7-0)):
+Proyecto usa **4.9.0** (latest). Novedades clave (changelog oficial más reciente: [4.7.0, abr 2026](https://fast-check.dev/blog/2026/04/18/whats-new-in-fast-check-4-7-0)):
 
 | Versión | Feature | Relevancia |
 |---------|---------|------------|
+| 4.9 (ene 2026) | `integers()`, `oneof` con probabilidades ponderadas, `array` con `maxLength`/`uniqueValues` | Fuzzing de ranges y combos de inputs para boundary value analysis |
 | 4.7 (abril 2026) | `stringMatching` con Unicode property escapes (`\p{Emoji}`, `\p{ASCII}`) | Tests de input validation en GameResolver |
 | 4.7 | `fc.json()` reversible/shrinkable — acepta JSON externo y lo shrinkea | Replay de payloads de producción en tests |
-| 4.0 (mar 2025) | Breaking: APIs streamlinadas, polyfills eliminados, mejor TypeScript | [Guía migración 3.x→4.x](https://fast-check.dev/docs/migration-guide/from-3.x-to-4.x/) |
+| 4.0 (mar 2025) | Breaking: APIs streamlinizadas, polyfills eliminados, mejor TypeScript | [Guía migración 3.x→4.x](https://fast-check.dev/docs/migration-guide/from-3.x-to-4.x/) |
 
 **Patrón node:test + fast-check usado en el proyecto:**
 
@@ -497,3 +532,7 @@ describe('GameResolver properties', () => {
 | 3 | Testear solo happy path de VRF callback | Late callback o doble callback no cubiertos | Test: callback con duel ya cancelado/resuelto |
 | 4 | Hardcodear gas prices en assertions | Ronin EIP-1559 cambia basefee | Assertions sobre lógica, no sobre gas exacto |
 | 5 | No testear overflow en fee calculation con tiers altos | `feeBps × amount` puede exceder safe math | Fuzz con tier amounts cercanos a `uint256` max |
+| 6 | `hardhat test --snapshot-check` en HH ≥3.9.1 | **READ-ONLY**: no actualiza snapshots, solo detecta drift → CI siempre pasa si no se actualizan | Pipeline CI: `--snapshot --write` en push main + `--snapshot-check --write` en PR |
+| 7 | `@openzeppelin/hardhat-upgrades` 4.0.x con HH3 + viem | Major v4: peer deps HH ≥3.6.0, ethers 6.14+; `ethers` plugin aún requerido para upgrade tests (mezcla de ethers+viem) | Mantener `ethers` solo para OZ upgrades; viem para todo lo demás |
+| 8 | `--snapshot-check` como única línea de CI | Sin baseline previa (`--snapshot --write`), no hay qué verificar → CI false-positive | Siempre ejecutar snapshot write primero (main/pipeline base), luego snapshot-check |
+| 9 | HH 3.10.0+ EIP-712 stricter name resolution | Collectors con nombres de dominio ambiguos fallan — `TypedDataEncoder` throws | Verificar que `EIP712Domain` name match exacto entre contrato y test |

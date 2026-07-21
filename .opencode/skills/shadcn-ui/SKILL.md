@@ -1,16 +1,16 @@
 ---
 name: shadcn-ui
 description: >-
-  shadcn/ui component catalog, installation, customization, theming, and Radix/Base UI integration.
+  shadcn/ui component catalog, installation, customization, theming, and Radix/Base UI/React Aria integration.
   Use when installing components, customizing themes, building with shadcn blocks, or choosing
-  between Radix UI and Base UI primitives.
-trigger: "cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI"
+  between Radix UI, Base UI, or React Aria primitives.
+trigger: "cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI/Aria"
 scope: frontend
 auto_invoke:
   - "instalar componentes shadcn/ui"
   - "personalizar tema/colores"
   - "construir con shadcn blocks"
-  - "elegir primitivos Radix vs Base UI"
+  - "elegir primitivos Radix/Base UI/Aria"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
@@ -18,8 +18,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-07-16 (ventana 2026-07-01 → 2026-07-16).
-> CLI: **shadcn@4.13.0** — **BREAKING: base-ui ahora default** (antes Radix UI).
+> Verificado: 2026-07-20 (ventana 2026-07-01 → 2026-07-20).
+> CLI: **shadcn@4.13.1** (patch de seguridad + React Aria).
 > React: **@shadcn/react@0.2.1** (MessageScroller fixes).
 
 ## Component Installation
@@ -71,7 +71,7 @@ npx shadcn@latest init --preset <preset-string>
 
 This creates `components.json`:
 - **style**: `new-york` (default), **Rhea** (compact, denser), **Luma** (macOS), **Sera** (typography-first)
-- **base**: `radix` or `base-ui` — **BREAKING 4.13.0: base-ui is now default**
+- **base**: `radix`, `base-ui`, or `aria` — **4.13.0 BREAKING: base-ui was default**; **4.13.1: React Aria as third primitive**
 - **baseColor**: slate, gray, zinc, neutral, stone, mauve, olive, mist, taupe
 - **cssVariables**: true/false
 - **aliases**: import path shortcuts
@@ -83,10 +83,11 @@ This creates `components.json`:
 
 - **React** (19+)
 - **Tailwind CSS** (4.x — CSS-first via `@theme inline`)
-- **Primitives**: Radix UI or Base UI (chosen during `init`)
+- **Primitives**: Radix UI, Base UI, or React Aria (three options since 4.13.1, chosen during `init`)
 - **class-variance-authority** (cva)
 - **clsx** + **tailwind-merge**
 - **`tw-animate-css`** (replaces deprecated `tailwindcss-animate`)
+- **`react-aria-components`** — necesario solo si se elige `--base aria`
 
 ## Component Architecture
 
@@ -175,6 +176,30 @@ const buttonVariants = cva(
 
 > **Nota breaking:** Si se crea un proyecto nuevo con `npx shadcn@latest init` sin `--base radix`, se generará con base-ui. Siempre especificar `--base radix` explícitamente.
 
+## React Aria (third primitive, 4.13.1)
+
+shadcn@4.13.1 añadía **React Aria** como tercera opcion de primitivas, además de Radix UI y Base UI. PR #11208 (111 commits, merge 2026-07-17).
+
+| Criterio | Radix UI | Base UI | React Aria |
+|---|---|---|---|
+| Origen | WorkOS (React) | MUI (React) | Adobe (React/Vue/Svelte) |
+| Bundle | `@radix-ui/react-*` | `@base-ui-components/react` | `react-aria-components` |
+| Estilos | JS-driven | JS-driven | CSS-first + generated |
+| API | `asChild` / props | `render={...}` / props | Componentes React directos |
+| Multi-idioma | Sí (dirección) | Sí | Sí (i18n nativo) |
+| Formulas | No | No | Sí (NumberField, ComboBox...) |
+| CryptoDuels uso | Default — ya integrado | Segunda opcion | Tercera opcion — util para formularios complejos con validacion i18n |
+
+**Migración React → Aria:**
+- `import { Button } from "@/components/ui/button"` → `import { Button } from 'react-aria-components'`
+- Estilos Tailwind via `react-aria-components` CSS (no CSS generated por JS)
+- `cn()` no necesario en componentes Aria — usa `className` nativo
+- `react-aria-components` exporta componentes listos para usar con styling por defecto
+
+**Uso en CryptoDuels:** Radix UI como default (`--base radix`). React Aria util para formularios complejos con validacion i18n (NumberField, ComboBox, Date Picker). No reemplaza Radix en componentes que ya existen.
+
+> **Nota:** Init con Aria: `npx shadcn@latest init --base aria`.
+
 ## Accessibility
 
 Todos los componentes shadcn/ui usan primitivas accesibles (Radix UI o Base UI):
@@ -204,6 +229,16 @@ Todos los primitivos shadcn/ui (CLI v4+) emiten `data-slot="<nombre>"`:
 - **`default` style deprecado**: nuevos proyectos usan `new-york`.
 - **`forwardRef` removidos** en componentes Tailwind v4.
 - **`node-fetch` reemplazado** por `fetch` nativo (CLI 4.11.1).
+
+## Seguridad (4.13.1 patch)
+
+shadcn@4.13.1 (2026-07-17) incluye tres patches de seguridad en el CLI registry:
+
+- **#11196**: Drop custom registry headers on cross-origin redirects — previene fuga de credenciales cuando el registry hace redirect a un dominio distinto. Impacto: si un registry compromised redirige, las headers de auth (cookies, bearer tokens) NO se envian al destino redirect.
+- **#11191**: Validate file paths for registry items without explicit target — previene path traversal (CVE-style). Impacto: registry malicioso que devuelve `../../../etc/passwd` como ruta de archivo NO puede escribir fuera del directorio del project.
+- **#11195**: Prevent flag injection from registry-supplied dependency strings — previene inyeccion de flags npm/yarn al instalar dependencias. Impacto: registry malicioso que devuelve `"--follow-link"` o `"--install-strategy=shallow"` como dependency version NO se ejecutara como flag del package manager.
+
+**Recomendacion CryptoDuels:** mantener CLI actualizado a 4.13.1+. Verificar `npx shadcn info` antes de instalar cualquier componente de registries personalizados.
 
 ## Anti-patrones CryptoDuels
 

@@ -36,7 +36,24 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-05-15 — React 19.2 (useEffectEvent estable), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, Ronin block time 3s sin cambio. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-07-21 — React 19.2 (useEffectEvent estable), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, Ronin block time 3s sin cambio. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+
+## 0. Versions & Last Update
+
+| Library | Current | Latest | Changed |
+|---------|---------|--------|---------|
+| ws | 8.21.1 ✓ | 8.21.1 | `maxBufferedChunks`/`maxFragments` reduction + DoS fix (#1965) |
+| viem | 2.55.2 ✓ | 2.55.4 | Patches menores (sin impacto cliente WS) |
+| TanStack Query | 5.101.2 ✓ | 5.101.3 | `partialMatchKey` array perf fix (#11084) |
+
+### breaks ws 8.21.1
+
+- `maxBufferedChunks` y `maxFragments` default values reducidos. Fragmentos vacios ahora cuentan hacia el limite — si el worker envia ws.messages fragmentadas (partidas por el protocolo), el nuevo limite podria rechazar fragmentos vacios (según [a2f4e7c046c](https://github.com/websockets/ws/commit/a2f4e7c046c2112bbce6fef39a083dac77d6f0d2)). Si se produce un problema: asegurar que `perMessageDeflate: false` en client-side (por defecto en ws.js) y revisar que los mensajes no se fragmenten. No afecta al hook cliente en React porque WebSockets nativos del browser no exponen el limite de fragmentos.
+- ws 8.21.0: vulnerability de memory exhaustion DoS fija por Nadav Magier [2b2abd458a1b6](https://github.com/websockets/ws/commit/2b2abd458a1b647d0b6033bd62a619c36189839a). Aplicable a infraestructura del worker (servidor ws), no al hook cliente de React.
+
+### TanStack Query perf fix
+
+- #11084: optimizacion de `partialMatchKey` para arrays — performance improvement en queries con keys array. Impacta directamente a las invalidaciones de este hook cuando se usan arrays como queryKey (p.ej. `['balance', address]`). Para inflexiones post-upgrade: verificar que las invalidaciones en §15 usen `queryKey` exacto (no prefix match innecesario) cuando la performance sea critica.
 
 ## Context Economy
 
@@ -327,7 +344,7 @@ The hook tracks `lastSeqRef` and sends it inside the `auth` message. The server 
 | Server envía `ping`; cliente no responde `pong` | El handler `onmessage` debe responder: `if (msg.type === "ping") send({ type: "pong" })`. Sin esto el server detecta la conexión como muerta (heartbeat 30s) y cierra. |
 | Usar `react-use-websocket` en producción | Biblioteca útil para prototipos, no para CryptoDuels: no soporta re-auth (4001), message versioning, ni heartbeat custom. Implementación custom requerida. |
 | Token 4001 tratado como 4002 | 4001 (auth expiró mid-sesión) → re-firmar SIWE + reconectar. 4002 (token inválido) → `setState("disconnected")`, no reconectar. Son flujos distintos. |
-| TanStack Query invalidation en cada mensaje | Sólo invalidar en mensajes que cambian estado server-side (p.ej. `balance.update`). Estado efímero de UI (`queuePosition`) → `useReducer`. Ver §15. |
+| TanStack Query invalidation en cada mensaje | Sólo invalidar en mensajes que cambian estado server-side (p.ej. `balance.update`). Estado efímero de UI (`queuePosition`) → `useReducer`. TanStack Query 5.101.3+ optimiza `partialMatchKey` para arrays (#11084) — priorizar queryKey exacto con prefix match cuando la performance sea critica. Ver §15. |
 
 ---
 
@@ -418,7 +435,7 @@ const handleMessage = useCallback((msg: ServerMessage) => {
 }, [queryClient, address]);
 ```
 
-**Backpressure:** Si el server envía múltiples `balance.update` en ráfaga (ej: resolución de varios duelos), no llamar `invalidateQueries` N veces. TanStack Query deduplicará refetches activos — `cancelRefetch: true` (por defecto) garantiza que la última invalidación gana. Para ráfagas >10/s, throttlear en userland con un ref de debounce.
+**Backpressure:** Si el server envía múltiples `balance.update` en ráfaga (ej: resolución de varios duelos), no llamar `invalidateQueries` N veces. TanStack Query deduplicará refetches activos — `cancelRefetch: true` (por defecto) garantiza que la última invalidación gana. Para ráfagas >10/s, throttlear en userland con un ref de debounce. TanStack Query 5.101.3+ optimiza `partialMatchKey` para arrays (#11084) — las invalidaciones con queryKey array (p.ej. `['balance', address]`) son más eficientes. Mantener queryKey exacto (no prefix match innecesario) para minimizar comparaciones de key.
 
 **Sister skills (load when topic-active):** `ws-protocol` (server side, sub-protocol versioning), `frontend-web3` (Wagmi/Tanto), `siwe-authentication` (nonce lifecycle), `data-validation-patterns` (Zod 4 inbound), `message-protocol-design` (envelope, `tc` trace field), `idempotency-patterns` (correlationId scope), `resilience-patterns` (jitter formula, circuit math, AbortController patterns), `money-decimal-handling` (BigInt JSON serialization), `tanstack-query` (cache strategies, optimistic updates detalle).
 

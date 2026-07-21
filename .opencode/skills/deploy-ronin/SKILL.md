@@ -39,10 +39,10 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-05-15** (refresh trimestral `blockchain`).
+> **Verificado: 2026-07-21** (refresh trimestral `blockchain`).
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
-> **hardhat-deploy v2 / rocketh**: si el proyecto migra a v2, la verificación cambia de `npx hardhat sourcify` a `pnpm rocketh-verify`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.9 + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
@@ -116,6 +116,7 @@ Run through this checklist before every deploy. Skip nothing.
 | 1 | Tests pass 100% | `cd contracts && npx hardhat test` |
 | 2 | Coverage > 95% (Vault) | `npx hardhat coverage` |
 | 3 | Gas within budget | `REPORT_GAS=true npx hardhat test` |
+| 3a | Snapshot check (CI gate) | `npx hardhat test --snapshot-check` — read-only, falla si gas aumenta vs baseline ([Hardhat 3.9.1+](https://github.com/NomicFoundation/hardhat/pull/8391)) |
 | 4 | Slither no high/medium | `slither .` (see `defi-security` skill) |
 | 5 | `.env` complete | All vars present, no placeholders |
 | 6 | Deployer has RON | Check balance on explorer |
@@ -142,20 +143,23 @@ npx hardhat deploy --network saigon --gasprice 20000000000
 
 ### Step 3: Verify on Sourcify
 
-**hardhat-deploy v1 (current):**
-```bash
-npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
-```
-
-**Trailing slash is MANDATORY** — without `/` it returns 404.
-
-#### Sourcify con hardhat-deploy v2
-
-Si el proyecto migra a hardhat-deploy v2 + rocketh, el comando cambia:
+**hardhat-deploy v2 / rocketh (current):**
 ```bash
 pnpm rocketh-verify -e saigon sourcify --endpoint https://sourcify.roninchain.com/server
 ```
-No requiere API key. `@rocketh/verifier` usa los metadatos completos guardados en cada deploy — puede re-verificar sin re-deployar. Deploy scripts en v2 usan `deployScript()` + `artifacts` importados de `../rocketh/deploy.js`; los named accounts se mueven de `hardhat.config.ts` a `rocketh/config.ts`. Ver `solidity-ronin/references/uups-hardhat-deploy.md` para el patrón v2 completo.
+
+**Trailing slash v1 (hardhat-deploy v1 legacy):** `https://sourcify.roninchain.com/server/` — con `/` al final (404 sin él).
+**Trailing slash v2 (rocketh-verify):** `https://sourcify.roninchain.com/server` — sin `/` al final.
+
+> **Nota**: `@rocketh/verifier` usa metadatos completos de cada deploy — puede re-verificar sin re-deployar.
+
+**Legacy hardhat-deploy v1** (solo si aún usas la v1 en otro proyecto o rama):
+```bash
+npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
+```
+Trailing slash `v1`: `...server/` (con `/`). Sin él → 404.
+
+**V2 features:** No requiere API key. `@rocketh/verifier` usa los metadatos completos guardados en cada deploy — puede re-verificar sin re-deployar. Deploy scripts en v2 usan `deployScript()` + `artifacts` importados de `../rocketh/deploy.js`; los named accounts se mueven de `hardhat.config.ts` a `rocketh/config.ts`. Ver `solidity-ronin/references/uups-hardhat-deploy.md` para el patrón v2 completo.
 
 ### Step 4: Commit artifacts
 
@@ -289,10 +293,10 @@ cd contracts
 # 1. Deploy — post-L2: priority_fee 20 gwei + base_fee dinámico; usar getFeeData() en producción
 npx hardhat deploy --network ronin --gasprice 20000000000
 
-# 2. Verify (hardhat-deploy v1)
-npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network ronin
-# ó, si usas hardhat-deploy v2 + rocketh:
-# pnpm rocketh-verify -e ronin sourcify --endpoint https://sourcify.roninchain.com/server
+# 2. Verify (hardhat-deploy v2 / rocketh — current)
+pnpm rocketh-verify -e ronin sourcify --endpoint https://sourcify.roninchain.com/server
+# ó, si usas hardhat-deploy v1 legacy:
+# npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network ronin
 
 # 3. Post-deploy init (same scripts, different network)
 npx hardhat run scripts/post-deploy/001_set_tiers.ts --network ronin
@@ -334,8 +338,8 @@ Process for deploying CryptoDuelsVaultV2 (or any upgrade):
 # 1. Deploy V2 implementation (hardhat-deploy detects existing proxy)
 npx hardhat deploy --network saigon --tags CryptoDuelsVaultV2
 
-# 2. Verify new implementation
-npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
+# 2. Verify new implementation (rocketh v2)
+pnpm rocketh-verify -e saigon sourcify --endpoint https://sourcify.roninchain.com/server
 
 # 3. Verify storage preserved
 npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
@@ -352,8 +356,8 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | Gotcha | Solution |
 |--------|----------|
 | `--gasprice 20000000000` mandatory | priority_fee mínimo 20 gwei. Post-L2 hay también base_fee dinámico. CLI flag lo fuerza |
-| Sourcify trailing slash (v1) | `https://sourcify.roninchain.com/server/` — without `/` → 404 |
-| Sourcify v2 (rocketh-verify) | Sin trailing slash: `--endpoint https://sourcify.roninchain.com/server` |
+| Sourcify trailing slash (v1 legacy) | `https://sourcify.roninchain.com/server/` — without `/` → 404 |
+| Sourcify v2 (rocketh-verify, current) | Sin trailing slash: `--endpoint https://sourcify.roninchain.com/server` |
 | `TransparentProxy` + OZ v5 broken | ProxyAdmin not whitelisted. Use UUPS only via `hardhat-deploy` |
 | `@openzeppelin/hardhat-upgrades` breaks | Uses ProxyAdmin internally. Use `hardhat-deploy` para todos los deploys |
 | CREATE2 `0x4e59b...` blacklisted | Restricción estaba en fase permisionada pre-L2; verificar post-hardfork si fue levantada |
@@ -368,7 +372,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
 | VRF address post-L2 hardfork | Verificar en docs.roninchain.com/developers/tools/vrf — confirmar addresses post-hardfork |
-| hardhat-deploy v2 deploy scripts | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules |
+| hardhat-deploy v2 / rocketh (current) | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts` |
 | Block time post-L2 | **100-200ms** (15× más rápido). Re-medir polling intervals en worker/frontend |
 
 ## L2 Migration — Estado Post-Hardfork
@@ -401,7 +405,38 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 4. Frontend: `query.refetchInterval >= 2000ms` para no saturar el RPC
 5. Re-test flujo completo en Saigon (testbed legítimo post-L2) antes de mainnet
 
-> **Hardhat 3.3.0** (April 2026): `--gas-stats` y `--snapshot` para deploy cost tracking post-L2.
+> **Hardhat 3.11.0** (Jul 2026): `--gas-stats` y `--snapshot` para deploy cost tracking post-L2. `--snapshot-check` ahora **read-only** (compara gas budgets sin reescribir `.gas-snapshot`), ideal como CI gate — [PR #8391](https://github.com/NomicFoundation/hardhat/pull/8391). Gas cap configurable para tests intensivos (evita OOM) — [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234). Lazy load dependencies → bootstrap más rápido — [PR #8367](https://github.com/NomicFoundation/hardhat/pull/8367).
+
+### Gas budget snapshot (Hardhat 3.9.1+)
+
+`--snapshot-check` es ahora **read-only**: no reescribe `.gas-snapshot`, solo compara contra el baseline y falla si alguna gas cost aumentó. Esto lo convierte en el CI gate ideal — nunca más se pierde el baseline por un deploy accidental.
+
+```bash
+# CI: falla si gas aumenta vs baseline
+npx hardhat test --snapshot-check
+
+# Local: generar baseline inicial (solo primera vez)
+npx hardhat test --snapshot
+```
+
+### Gas cap configuration (Hardhat 3.11.0+)
+
+Para tests de gas intensivos que causan OOM, configurar gas cap:
+
+```json
+// hardhat.config.ts
+export default defineConfig({
+  solidity: {
+    version: "0.8.28",
+    settings: {
+      // Gas cap para evitar OOM en tests intensivos
+      gas: 50000000,
+    },
+  },
+});
+```
+
+Ver [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234).
 
 ## Soft Launch Strategy & TDS
 
@@ -436,7 +471,7 @@ npx hardhat deploy --network ronin --tags CryptoDuelsVaultV2 --gasprice 21000000
 # 3. Verificar: vault.implementation() === newImpl
 
 # 4. Re-verify Sourcify (proxy address sin cambios, implementación nueva)
-npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network ronin
+pnpm rocketh-verify -e ronin sourcify --endpoint https://sourcify.roninchain.com/server
 ```
 
 ### Nivel 3 — Migración fondos (último recurso)

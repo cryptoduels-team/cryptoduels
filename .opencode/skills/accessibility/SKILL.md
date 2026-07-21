@@ -6,10 +6,10 @@ metadata:
   author: web-quality-skills (adapted for CryptoDuels)
   version: "2.2"
   stack: Next.js 16.2, React 19, Tailwind v4, shadcn/ui, motion 12
-  updated: "2026-05-15"
-  wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025)"
+  updated: "2026-07-21"
+  wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025); ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
-  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Jul 2026 — progressing to Rec committment)"
+  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Jul 2026 — progressing to Rec commitment)"
 scope: frontend
 auto_invoke:
   - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
@@ -59,6 +59,15 @@ ningún regulador lo exige. Todo lo que se haga en WCAG 2.2 AA rollforward autom
 
 WCAG 2.3 Working Draft publicado 2026 — cambios incrementales, NO migrar. Monitorear pero
 priorizar WCAG 2.2 AA (estable + ISO). Source: https://www.w3.org/WAI/standards-guidelines/wcag/
+
+**Nuevas en WCAG 2.2 (9 criterios, ya cubiertos por POUR de esta skill)**:
+- 2.4.11 Focus Not Obscured (AA), 2.4.12 Focus Location (AAA), 2.4.13 Focus Appearance (AAA)
+- 2.5.7 Dragging (AA), 2.5.8 Target Size (AA)
+- 3.2.6 Consistent Help (A), 3.3.7 Redundant Entry (A), 3.3.8 Accessibility of Content (AA)
+- 3.3.9 Error Recovery (AAA)
+Source: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/
+
+**ISO/IEC 40500:2026** — próxima revision de la norma ISO que iguala WCAG 2.2, esperada ~late 2026 (actualmente ISO/IEC 40500:2025 = WCAG 2.2 Oct 2023, fuente: https://www.iso.org/standard/91029.html)
 
 ---
 

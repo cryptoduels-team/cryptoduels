@@ -1,9 +1,9 @@
 ---
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
-version: "2.2"
-verificado: 2026-05-15
-next_version: "16.2.6"
+version: "2.3"
+verificado: 2026-07-20
+next_version: "16.2.x"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -12,6 +12,7 @@ auto_invoke:
   - "configurar throttling por usuario/IP"
   - "integrar proxy.ts con rate limiting"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+refs_version_history: true
 ---
 
 # Next.js Rate Limiting & API Protection
@@ -177,6 +178,46 @@ export async function POST(request: Request) {
 
 > Para una implementacion in-memory educativa (no apta para produccion distribuida), ver el repo `upstash/ratelimit-js`. CryptoDuels en Vercel usa siempre Upstash + Redis — NO escribir limiters in-memory propios.
 
+## Upstash Ratelimit Version History
+
+Cada version de `@upstash/ratelimit` tiene cambios que impactan la configuracion en CryptoDuels.
+
+| Version | Fecha | Cambios | Impacto en CryptoDuels |
+|---------|-------|---------|----------------------|
+| **v2.0.8** | enero 2026 | **Dynamic Rate Limits**, fix CVE vulnerabilities, analytics stable | ✅ Implementado — `dynamicLimits: true` + `analytics: true` |
+| **v2.0.7** | 2025-12 | Negative rate values permitidos (útil para test) | ⚠️ No usar en produccion; solo en tests |
+| **v2.0.3** | 2025-10 | Hardcode script hash, `cacheScripts` deprecated | ✅ Migrar: si existia `cacheScripts: []`, remover y confiar en los hash hardcodeados |
+| **v2.0.2** | 2025-09 | Exponer `duration` en resultado de `limit()`, analytics preview | ✅ Usar `result.duration` cuando necesites window duration en logs/metrics |
+| **v2.0.0** | 2025-06 | Breaking: API de construeccion, `Ratelimit` class nueva | ✅ Migrar de `new RateLimit(...)` → `new Ratelimit({...})` (ya hecho en v2.2) |
+
+### Breaking Changes Criticos
+
+**v2.0.3 — `cacheScripts` deprecated**: La opcion de config `cacheScripts` fue eliminada. Los script hash de Redis se hardcodean internamente. Si tu codigo usa `cacheScripts`, remove:
+
+```diff
+- const ratelimit = new Ratelimit({
+-   redis: Redis.fromEnv(),
+-   limiter: Ratelimit.slidingWindow(100, '60 s'),
+-   cacheScripts: [/* custom scripts */],
+- })
++ const ratelimit = new Ratelimit({
++   redis: Redis.fromEnv(),
++   limiter: Ratelimit.slidingWindow(100, '60 s'),
++ })
+```
+
+**v2.0.0 — Constructor cambio**: `RateLimit` constructor cambió a `Ratelimit`. Los limites usaban `limit: N, duration: T` — ahora usan `slidingWindow(N, T)`. Ver migracion en [Upstash Blog](https://upstash.com/docs/ratelimit/sdks/nextjs)。
+
+### Breaking Change: `limit()` retorno agrega `duration`
+
+Desde v2.0.2, el resultado de `.limit()` incluye `duration: number` — los mili segundos restantes en la ventana de rate limiting:
+
+```typescript
+const { success, limit, remaining, reset, duration } = await ratelimit.limit(key)
+// duration: ms restantes en la ventana (solo v2.0.2+)
+// Útil para: logging, dashboards, analytics
+```
+
 ## Key Patterns
 
 ### Producción: Upstash Ratelimit (@upstash/ratelimit v2.0.8)
@@ -192,7 +233,7 @@ import { Redis } from '@upstash/redis'
 const ratelimit = new Ratelimit({
   redis: Redis.fromEnv(),
   limiter: Ratelimit.slidingWindow(100, '60 s'),
-  analytics: true,  // habilitar dashboard de analytics
+  analytics: true,  // habilitar dashboard de analytics (v2.0.2+)
   prefix: 'cryptoduels',
 })
 
@@ -328,7 +369,7 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 - **Rate limiting exclusivo en `proxy.ts`**: desde CVE-2025-29927 y el May 2026 security release (12 CVEs), `proxy.ts` NO es una frontera de seguridad. Rate limiting DEBE vivir en Route Handler / Server Action / DAL — con o sin capa adicional en proxy.ts.
 - **`rateLimitExceeded` en `@vercel/firewall`**: el campo correcto es `rateLimited` (no `rateLimitExceeded`). El SDK retorna `{ rateLimited: boolean }` — usar el nombre incorrecto da siempre `undefined` (falsy) y bypasea el rate limit silenciosamente.
-- **Memory leaks in serverless**: Clean up expired rate limit data to prevent memory bloat. En Next.js 16+ (Node.js runtime) esto es menos problemático pero sigue aplicando
+- **Missing `result.duration` en logs**: Desde v2.0.2, `duration` (ms restantes en ventana) esta disponible en el retorno de `limit()`. Usarlo para observabilidad y alertas tempranas de rate limit. Clean up expired rate limit data to prevent memory bloat. En Next.js 16+ (Node.js runtime) esto es menos problemático pero sigue aplicando
 - **Missing IP forwarding**: Always check `x-forwarded-for` header for real client IP behind proxies. Preferir `ipAddress()` de `@vercel/functions` en Vercel
 - **Inconsistent user identification**: Use stable user IDs from JWT tokens, not session cookies. En CryptoDuels: usar la `address` del SIWE session, NUNCA cookie raw
 - **No proteger Server Actions**: Son endpoints HTTP publicos, necesitan rate limiting igual que API routes (ver patron `rateLimitAction`)

@@ -1,6 +1,6 @@
 # Liquid Glass — Apple's 2025-2026 Design Material
 
-> Verificado: 2026-07-09 (delta v1.3.0: WWDC26 refinements — transparency slider, macOS 27 "Golden Gate" rename, sidebar refraction beneath, color icons returned, contrast boost via diffusion, blur 24px→28px on image-heavy backdrops)
+> Verificado: 2026-07-21 (delta v1.3.0 → v1.4.0: WWDC26 refinements — transparency slider, macOS 27 "Golden Gate" rename, sidebar refraction beneath, color icons returned, contrast boost via diffusion, blur 24px→28px on image-heavy backdrops)
 
 The most significant Apple design overhaul since iOS 7. Announced at WWDC 2025 (June 9, 2025), live in production across iOS 26, iPadOS 26, macOS Tahoe 26, watchOS 26, tvOS 26 throughout 2026. **Refined at WWDC 2026 (June 8, 2026)** for iOS 27, iPadOS 27, and macOS 27 "Golden Gate" (note: macOS 26 was "Tahoe" — renamed to "Golden Gate" at WWDC 2026).
 

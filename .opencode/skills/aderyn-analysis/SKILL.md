@@ -10,7 +10,7 @@ triggers:
   - second opinion security
   - centralization risk
   - aderyn mcp
-verified: 2026-07-11
+verified: 2026-07-21
 version_tracked: "0.6.8"
 scope: contracts
 auto_invoke:
@@ -25,7 +25,7 @@ catches more bugs than either alone.
 
 **Current version:** v0.6.8 (January 22, 2026 — still latest).
 npm package: @cyfrin/aderyn v0.6.8 (~2.5K weekly downloads).
-Stars: ~783 (Jun 2026).
+Stars: ~786 (Jul 2026).
 
 > **Release cadence:** Cyfrin commits to new detectors monthly. Re-verify this
 > skill monthly. Releases are lockstep — all crates bump to the same version.

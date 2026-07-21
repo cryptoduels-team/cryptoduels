@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-05-15** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente) — para campañas largas donde el shrinking importa, combinar Medusa + Echidna en paralelo (no reemplazar). Foundry `forge invariant` sin breaking changes — nuevo `afterInvariant()` hook disponible (ver §11).
+> **Verificado: 2026-07-21** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente) — para campañas largas donde el shrinking importa, combinar Medusa + Echidna en paralelo (no reemplazar). Foundry nightly 2026-07-19: invariant workers ahora `auto` por defecto (#15726), `vm.getSelectors` cheatcode (#15767), JSON array length (#15793), symbolic estado completo (`symbolic explore stateful-invariant-paths`, #15591). Hardhat 3.10.0: `memoryLimit` y fuzz/invariant `timeout` config (#8411); Hardhat 3.9.1: `--snapshot-check` READ-ONLY (#8391).
 
 ## Context Economy
 
@@ -99,9 +99,12 @@ fail_on_revert  = true   # require handler functions to not revert
 show_metrics    = true   # print selector call counts (debug aid)
 shrink_run_limit = 5000  # attempts to minimize failing sequence
 corpus_dir      = "cache/invariant-corpus"  # coverage-guided replay
+workers         = auto   # default since nightly 2026-07-15 (#15726); set explicit core count for determinism
 ```
 
 Set `fail_on_revert = true` once your handler properly bounds all inputs — this forces every call to succeed and gives you confidence the fuzzer is reaching meaningful state.
+
+> **Nota: workers `auto` por defecto** — Foundry nightly desde 2026-07-15 cambia el default de invariant workers a `auto` (#15726), que usa todos los cores disponibles. Para CI determinista, fija un valor explícito (ej. `workers = 2`) o usa `auto` con `RUST_LOG` para ver el paralelismo. El fast-path handler success gate (#15265) ya está en nightly, mejorando rendimiento ~2x en campañas largas.
 
 ### `targetContract` and `targetSelector`
 
@@ -303,12 +306,12 @@ Full `medusa.json` config, Echidna→Medusa mapping table, optimization-test pat
 
 **Coverage of the 4 CryptoDuels invariants:**
 
-| Invariant | Fuzzer (Foundry/Medusa) | Halmos | Verdict |
-|-----------|-------------------------|--------|---------|
-| 1 — Accounting balance | Strong | Stronger (proves no counterexample) | Halmos as audit gate |
-| 2 — inDuel consistency | Adequate | Cheap to add | Both |
-| 3 — Fee exactness (precision loss) | Often misses | Catches | **Halmos critical here** |
-| 4 — VRF idempotency | Adequate | Hard (stateful) | Fuzzer only |
+| Invariant | Fuzzer (Foundry/Medusa) | Halmos | Foundry Symbolic | Verdict |
+|-----------|-------------------------|--------|------------------|---------|
+| 1 — Accounting balance | Strong | Stronger (proves no counterexample) | Stateful paths (experimental) | Halmos + symbolic as audit gate |
+| 2 — inDuel consistency | Adequate | Cheap to add | Stateful paths (experimental) | Both |
+| 3 — Fee exactness (precision loss) | Often misses | Catches | Stateful paths (experimental) | **Halmos + symbolic critical** |
+| 4 — VRF idempotency | Adequate | Hard (stateful) | Stateful paths (experimental) | Fuzzer primary, symbolic complement |
 
 **Run:** `halmos --contract VaultHalmosTest`
 
@@ -321,13 +324,14 @@ Full `check_*` examples (stateless + bounded-stateful workaround) and pre-deploy
 | Tool | Strength | CryptoDuels Role |
 |------|----------|------------------|
 | **Foundry `forge invariant`** | Native handler/ghost ergonomics, fast iteration | **Primary** — all 4 invariants, dev loop |
+| **Foundry `forge symbolic`** | Symbolic stateful invariant paths (experimental) | **Complement** — precision-loss in invariants 1+3 |
 | **Medusa** | Parallel coverage-guided fuzzing, deeper campaigns | **Audit gate** — overnight/CI campaigns, replaces Echidna |
 | **Halmos** | Symbolic execution, proves bug absence | **Pre-audit gate** — invariant 3 (fee math precision), stateless properties |
 | Echidna | Mature Haskell engine, `dappfoundry` mode | Optional — only if pipeline already integrated |
 | Certora | Industrial formal verification | Out of scope for solo MVP (commercial license, hours of setup per spec) |
 | **Recon / create-chimera-app** | Unified scaffold + VS Code extension running Foundry+Echidna+Medusa+Halmos in parallel | **Recommended starter** for new invariant repos — zero config wiring |
 
-**CryptoDuels strategy:** Foundry primary in dev. Medusa nightly in CI on `main`. Halmos as pre-deploy gate for fee/accounting math. Skip Echidna unless we hit a Medusa regression.
+**CryptoDuels strategy:** Foundry `forge invariant` primary in dev. Foundry `forge symbolic` complement for precision-loss. Medusa nightly in CI on `main`. Halmos as pre-deploy gate for fee/accounting math. Skip Echidna unless we hit a Medusa regression.
 
 ---
 
@@ -409,6 +413,56 @@ Ghost variables live in the handler, not in the contract under test. They track 
 
 ## 11. Guided Fuzzing
 
+### New cheatcodes (Foundry nightly ≥2026-07-17)
+
+| Cheatcode | Use in invariant tests |
+|-----------|----------------------|
+| `vm.getSelectors(address)` | Get all selectors of a contract — useful for dynamic `targetSelector` setup without hardcoding |
+| JSON array length (`vm.parseJson` + array `.length`) | Read dynamic array lengths from JSON — useful for reading test fixtures with variable-size player lists |
+
+Example — dynamic selector targeting:
+
+```solidity
+function setUp() public {
+    address[] memory selectors = new address[](1);
+    selectors[0] = address(handler);
+    for (uint i = 0; i < selectors.length; i++) {
+        bytes4[] memory sels = vm.getSelectors(selectors[i]);
+        targetSelector(FuzzSelector({ addr: selectors[i], selectors: sels }));
+    }
+}
+```
+
+### Symbolic stateful invariant paths (Foundry nightly)
+
+Foundry now includes experimental symbolic execution support for stateful invariant paths (#15591). This bridges the gap between fuzzing (randomized) and symbolic (bounded exhaustive) testing within the Foundry toolchain. Use `forge symbolic` to run symbolic exploration alongside invariant fuzzing — useful for catching precision-loss bugs that random fuzzing might miss in the fee exactness invariant.
+
+---
+
+## 11b. Hardhat 3.x Invariant Config
+
+Hardhat 3.10.0 introduces new config options for Solidity tests that affect invariant/fuzz campaigns:
+
+| Option | Purpose | Example |
+|--------|---------|---------|
+| `memoryLimit` | Cap memory usage per test (prevents OOM on long campaigns) | `memoryLimit = 104857600` (100MB) |
+| `fuzz.timeout` | Max ms per fuzz run before aborting | `timeout = 30000` (30s) |
+| `invariant.timeout` | Max ms per invariant campaign | `timeout = 300000` (5min) |
+
+Example `hardhat.config.ts`:
+
+```ts
+solidity: {
+  tests: {
+    memoryLimit: 104857600,
+    fuzz: { timeout: 30000 },
+    invariant: { timeout: 300000 },
+  },
+},
+```
+
+> **Hardhat 3.9.1 note:** `--snapshot-check` is now READ-ONLY — it reports differences without rewriting `.gas-snapshot` (#8391). Use `--snapshot` explicitly to update baselines. This prevents accidental snapshot corruption in CI pipelines.
+
 Unguided fuzzing (no handler) wastes most runs on reverts. Guided fuzzing techniques:
 
 | Technique | Implementation |
@@ -454,6 +508,12 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 | Low `depth` (default 15) | Doesn't reach complex multi-step states | Set `depth = 100` for accounting invariants |
 | No `corpus_dir` in CI | Coverage gains not replayed across runs | Configure `corpus_dir` in `foundry.toml` |
 | Invariant function that reads only one player | Misses balance-shift between players | Iterate all actors in every accounting invariant |
+
+---
+
+### OpenZeppelin v5.6.x — `tryGetDecimals()` (Jul 2026)
+
+OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro para obtener decimals de tokens no verificados ([PR #6482](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). Para invariant tests con USDC verificado en Ronin no aplica (USDC decimals = 6 conocido), pero si los tests se reutilizan con tokens cross-chain o no verificados, preferir `tryGetDecimals()` sobre `IERC20Metadata(address(token)).decimals()` para evitar revert en tokens sin decimals.
 
 ---
 

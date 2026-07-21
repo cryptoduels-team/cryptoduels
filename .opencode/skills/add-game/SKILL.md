@@ -42,8 +42,8 @@ metadata:
 >
 > Cross-ref `commit-reveal-games` skill ONLY when player CHOICE must stay hidden until both reveal (post-MVP). For VRF-instant + pre-game choice (CoinFlip CARA/CRUZ) use the `choices` parameter in `interpretResult` — NOT commit-reveal.
 
-> Verificado: 2026-05-15 (Q2 refresh — deep). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
-> **Q2 2026 stack**: Next.js 16.2.6 + React 19.2.6 + Wagmi v2 + viem 2.49.0 + Tailwind v4.2.4 + `motion/react` (Framer Motion rebrand) + ws 8.20.1 + Zod 4 + Solidity 0.8.31 + Hardhat 3. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q2: `state-machine-patterns`, `apple-experience`, `accessibility`.
+> Verificado: 2026-07-21 (Q3 refresh). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> **Q3 2026 stack**: Next.js 16.2.10 + React 19.2.7 + Wagmi v2 + viem 2.55.2 + Tailwind 4.2.2 (pinned) + `motion/react` (Framer Motion rebrand) + ws 8.20.1 + Zod 4 + Solidity 0.8.28 (Ronin L2 post-hardfork) + Hardhat 3.10.0 + OpenZeppelin v5.6.1/upgradeable v5.1.0 + rocketh 0.19.x. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
 
 # Add Game — End-to-End Guide
 
@@ -158,6 +158,7 @@ Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tien
 - [ ] `choices` param: lanza si mapping incompleto/inválido (worker corrupto defense)
 - [ ] VRF callback: verificar `duel.status == ACTIVE` (late callbacks pueden llegar tras cancel)
 - [ ] Escuchar evento `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — **NO** `RandomSeedFulfilled` (nombre antiguo incorrecto, fix PR #401). El worker y el frontend listener DEBEN usar el nombre correcto o el callback nunca dispara.
+- [ ] **Ronin VRF gas**: `gasPriceToFulfill = block.basefee + vrfGasPriceOffset`. Floor `maxPriorityFeePerGas` = 20 gwei (EIP-1559 post-L2). Callback gas limit recomendado = 500,000 gas (fuente: [Ronin VRF docs](https://docs.roninchain.com/developers/tools/vrf)). Fee = `service_charge` (0.01 USD en RON) + `fulfillment_gas_fee`. VRF sin subscription → `msg.value` directo. Base contract: `VRFConsumerBase` con `rawFulfillRandomSeed` + `_fulfillRandomSeed` hook. Ver [solidity-ronin](references/layer-implementation.md) para patrón de deploy.
 
 ### Skill games
 
@@ -233,6 +234,21 @@ Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tien
 | `zod-4` | `treeifyError`/`flattenError` | WS validation errors |
 | `defi-security` §Threat Model | VRF security, admin safety | Security review |
 | `docs/GAMES.md` | Specs, future games | Reference |
+
+---
+
+## 9B. OpenZeppelin v5.7-rc.0 — Incoming Changes (pre-release, no action yet)
+
+Source: [OZ PR #6402](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6402), [OZ PR #6490](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6490), [OZ PR #5941](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5941).
+
+| Cambio | Relevancia CryptoDuels | Acción |
+|--------|----------------------|--------|
+| `RateLimiter` library nueva | Media — podria reemplazar rate limiting custom en Vault/Resolver (quota por jugador, cooldowns VRF) | Monitoring; migrar cuando v5.7 stable |
+| `Initializable`/`UUPSUpgradeable` ya NO transpiled, alias `contracts-upgradeable` removido en OZ v6 | **Media-Alta** — CryptoDuels importa desde `contracts-upgradeable`. En OZ v6, import directo desde `contracts/` | Marcar para migración OZ v6; crear TODO planificado |
+| `Create3` library nueva | Baja — CryptoDuels no usa Create3 | Sin acción |
+| Minimum pragma 0.8.24 en múltiples contracts | CryptoDuels ya en 0.8.28 ✅ | Sin acción |
+
+**OZ v5.6.x (stable):** No breaking changes para UUPS — `ERC1967Proxy` mandate initialization en construcción NO aplica. CryptoDuels puede usar v5.6.1 sin problemas.
 
 ---
 

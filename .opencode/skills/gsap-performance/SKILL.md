@@ -2,10 +2,10 @@
 name: gsap-performance
 description: >-
   GSAP animation performance optimization — transforms over layout, will-change, quickTo,
-  batching, ticker, gsap.config(force3D, autoSleep, units), lagSmoothing, mobile perf,
-  React 19 Compiler interaction, prefers-reduced-motion.
+  batching, ticker, callAfterResize, gsap.config(force3D, autoSleep, units), lagSmoothing,
+  mobile perf, React 19 Compiler interaction, prefers-reduced-motion.
   CryptoDuels: mobile gaming performance critical, stray tween prevention, RAF ticker.
-  Triggers: gsap performance, jank, FPS, 60fps, will-change, quickTo, animation optimization.
+  Triggers: gsap performance, jank, FPS, 60fps, will-change, quickTo, animation optimization, callAfterResize, resize debounce.
 trigger: "cuando optimices rendimiento de animaciones GSAP o investigues jank/fps"
 scope: frontend
 auto_invoke:
@@ -181,6 +181,22 @@ document.querySelector("#container").addEventListener("mousemove", (e) => {
 });
 ```
 
+## `callAfterResize()` — Resize Debounce
+
+GSAP ships a built-in debounced resize handler for expensive post-resize calculations (e.g. reflowing ScrollTrigger instances, measuring layout):
+
+```javascript
+// Returns a function, callable at most once per resize event
+const handler = gsap.callAfterResize(() => {
+  // expensive reflow — debounced, runs once after user stops resizing
+  gsap.context(() => { gsap.config({ force3D: "auto" }).refresh(); });
+});
+
+window.addEventListener("resize", handler);
+```
+
+**Key trait:** handler can be removed without extra teardown — it's just a regular listener.
+
 ## Mobile Performance
 
 CryptoDuels targets mobile Ronin Wallet users — performance is critical:
@@ -223,6 +239,7 @@ mm.add("(prefers-reduced-motion: reduce)", () => {
 - ✅ Always use `useGSAP({ scope: ref })` in React — even with React 19 Compiler active
 - ✅ Clean up ticker listeners with `gsap.ticker.remove(fn)`
 - ✅ Support `prefers-reduced-motion` via `gsap.matchMedia()`
+- ✅ Use `gsap.callAfterResize()` for expensive post-resize work
 
 ## Do Not
 

@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-16. Proyecto CryptoDuels usa `next@^16.2.9` → stable **16.2.10**. Canary: **16.3.0-canary.87** (preview.6, Jul 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack performance. Ver `nextjs16-skills` §Version History para detalle completo. Turbopack default en dev+build.
+> Verificado: 2026-07-20. Proyecto CryptoDuels usa `next@^16.2.9` → stable **16.2.10**. Canary: **16.3.0-canary.87** (preview.6, Jul 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack performance. Ver `nextjs16-skills` §Version History para detalle completo. Turbopack default en dev+build.
 
 ## Context Economy
 
@@ -238,8 +238,8 @@ Causas comunes:
 - **Turbopack File System Caching** stable
 - **Server Function Logging** — logs en terminal dev (activo por defecto)
 - **Hydration Diff Indicator** — `+ Client / - Server` overlay
-- **Focus management rework** — ya no enfoca primer descendiente, blurea activo
-- **Scroll behavior override removed** — Next.js ya no sobrescribe `scroll-behavior` CSS
+- **Focus management rework** — default a `fragment-scroll` (antes `focus-down`). Mejora focus management al navegar — blurea elemento activo en vez de primer descendiente, mantiene scroll position contextual. Ver PR: #95378
+- **Scroll behavior override removed** — Next.js ya no sobrescribe `scroll-behavior` CSS. `<html data-scroll-behavior="smooth">` se mantiene intacto
 
 ## v16.2 Bug Fixes (16.2.7)
 
@@ -265,6 +265,14 @@ const nextConfig: NextConfig = {
 
 `next start --inspect` — debugger Node.js en produccion. Util para profiling en staging, NO en produccion publica.
 
+### ESLint Flat Config default (16.2)
+
+`@next/eslint-plugin-next` usa ESLint Flat Config por defecto. `eslint.config.js` / `eslint.config.mjs` reemplazan `.eslintrc.*`.
+
+### Build Adapters stable (16.2)
+
+`adapterPath` es stable desde 16.2. Build adapters permiten integracion con frameworks staticos (Astro, Nuxt, Remix) via `next build --experimental-adapter-path`. Ver PR: #95352
+
 ### Experimental: prefetchInlining (16.2)
 
 Agrupa segmentos de ruta en una sola respuesta de prefetch. Tradeoff: menos requests vs mayor payload.
@@ -273,9 +281,29 @@ Agrupa segmentos de ruta en una sola respuesta de prefetch. Tradeoff: menos requ
 const nextConfig = { experimental: { prefetchInlining: true } }
 ```
 
-### transitionTypes en Link (16.2)
+### `transitionTypes` en `<Link>` (16.2)
 
-Trigger animaciones View Transition por tipo de navegacion. Solo App Router.
+Especifica tipos de View Transition por navegacion. Solo App Router. Array de string: `['fade']`, `['same-Origin']`, `['cross-Origin']`, `['none']`.
+
+```tsx
+import Link from 'next/link';
+
+// Fade solo para navegacions cross-origin
+<Link href="/external" transitionTypes={['fade', 'cross-Origin']}>
+  Enlace externo
+</Link>
+
+// Navegacion sin transicion
+<Link href="/lobby" transitionTypes={['none']}>Ir al lobby</Link>
+
+// Fade en rutas misma origin
+<Link href="/duels" transitionTypes={['fade', 'same-Origin']}></Link>
+```
+
+- `['fade']` — transicion suave entre paginas
+- `['same-Origin']` / `['cross-Origin']` — solo aplica al tipo especifico
+- `['none']` — desactiva View Transition para esa navegacion
+- Ver docs: https://nextjs.org/blog/next-16-2#transitiontypes-prop-for-nextlink
 
 ## v16 Config Reference
 

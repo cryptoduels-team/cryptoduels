@@ -14,8 +14,8 @@ rules:
   - id: usdc-erc20-approval-flows/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.49.0"
-    description: "viem debe ser ^2.49.0 — parseEventLogs requiere v2"
+    expect: "viem@^2.55.0"
+    description: "viem debe ser ^2.55.0 — parseEventLogs requiere v2"
     severity: error
 
   # --- Anti-patterns ---
