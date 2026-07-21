@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-07-13. Ultima estable: **v1.61.1** (2026-06-23). **v1.61.1**: Bug fixes — `Expect.Extend` matcher override, trace viewer WS timescale, sync loader Node 22.15+ compatibility, pnpm workspace ESM resolution. **v1.61.0**: WebAuthn passkeys API (`browserContext.credentials`), WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, `testOptions.video` modes (`on-all-retries`, `retain-on-first-failure`, `retain-on-failure-and-retries`), `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `testInfo.errors` AggregateError sub-entries, `-G` shorthand for `--grep-invert`, HAR+trace now include WebSocket requests. v1.60: `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes`, `--test-list`/`--test-list-invert`. v1.59: `page.screencast`, `browser.bind()`, `--debug=cli`, `init-agents`. v1.58: Timeline/Speedboard. v1.57: Chrome for Testing. v1.56: Test Agents (planner/generator/healer). Direccion 2026: agentic workflows + AI-powered failure classification.
+> Proyecto usa `@playwright/test ^1.61.1`. Verificado: 2026-07-13. Ultima estable: **v1.61.1** (2026-06-23). **v1.61.0**: WebAuthn passkeys (`browserContext.credentials`), WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`, `retain-on-failure-and-retries`), `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `testInfo.errors` AggregateError, `-G` shorthand, HAR+trace WS requests. **BREAKING v1.60**: `Locator.ariaRef()` removed, `handle` option removed from `exposeBinding()`, `logger` option removed from `connect()/connectOverCDP()`, `videosPath`/`videoSize` context options removed. v1.60: `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes`, `--test-list`/`--test-list-invert`. Direccion 2026: agentic workflows + AI-powered failure classification.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 
@@ -286,7 +286,8 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 | v1.57 | Dic 2025 | Chrome for Testing, `webServer.wait` regex. **`page.accessibility` ELIMINADO** — usar axe |
 | v1.58 | Ene 2026 | `playwright-cli` mode (token-efficient), Playwright Agents (planner/generator/healer) |
 | v1.59 | Abr 2026 | `page.screencast` (overlays + streaming), `browser.bind()`, `--debug=cli`, `init-agents`, html `mergeFiles`. v1.59.1 fixea regresion Windows (codegen/--ui/show) |
-| v1.60 | May 2026 | `tracing.startHar()`/`stopHar()` (HAR como tracing API + `await using`), `locator.drop()`, `test.abort()`, ARIA `boxes` para AI, `--test-list`/`--test-list-invert` |
+| v1.60 | May 2026 | `tracing.startHar()`/`stopHar()` (HAR como tracing API + `await using`), `locator.drop()`, `test.abort()`, ARIA `boxes` para AI, `--test-list`/`--test-list-invert`. **BREAKING**: `Locator.ariaRef()`, `handle` en `exposeBinding()`, `logger` en `connect()`, `videosPath`/`videoSize` removed |
+| v1.61 | Jun 2026 | WebAuthn passkeys (`browserContext.credentials`), WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`), `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `testInfo.errors`, `-G` shorthand, HAR+trace WS requests. v1.61.1: Bug fixes (Expect.Extend, trace WS, Node 22.15+, pnpm ESM) |
 
 ```typescript
 // v1.54+ — page.route() glob breaking change

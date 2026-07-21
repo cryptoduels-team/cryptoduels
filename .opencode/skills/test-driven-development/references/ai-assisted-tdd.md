@@ -1,6 +1,6 @@
 # AI-Assisted TDD (Vibe Coding Guardrails)
 
-> Verificado: 2026-05-15
+> Verificado: 2026-07-21
 > Crítico para CryptoDuels: 100% del código es AI-driven (vibe coding). TDD es el guardrail principal contra hallucinations.
 
 ## Por qué importa en CryptoDuels
@@ -23,6 +23,12 @@ Experimentos sobre MBPP, HumanEval, CodeChef muestran que **incluir tests en el 
 - Lógica de validación con edge cases
 
 > Fuente: arxiv 2402.13521 — "Test-Driven Development for Code Generation"
+
+### Testing AI-generated code — specialty 2026
+
+- **70% de developers** reportan reescribir/refactor output de AI. Los tests TDD previos reducen la reescritura al detectar errores temprano. — [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
+- **Autonomous AI testing agents** diseñan, ejecutan y mantienen tests con reinforcement learning — reducen effort manual 40-45%. Pero requieren human-in-the-loop. — [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
+- **76% de enterprises** implementaron review humano explícito para AI outputs. Tests TDD + revisión humana = doble filtro contra hallucinations. — [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
 
 ### TDD Prompting Paradox (TDAD, 2026)
 

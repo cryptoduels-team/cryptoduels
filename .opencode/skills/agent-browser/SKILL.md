@@ -12,18 +12,23 @@ auto_invoke:
 
 # agent-browser
 
-CLI by Vercel Labs for AI-driven browser control. Rust daemon + direct CDP —
-no Node.js, no Playwright overhead. ~93% less context than Playwright MCP.
+CLI by Vercel Labs for AI-driven browser control. 100% native Rust daemon + direct CDP —
+no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwright).
+~93% less context than Playwright MCP.
+
+`npm view agent-browser version` → latest is `0.32.3` (2026-07-19).
+Changelog: https://github.com/vercel-labs/agent-browser/releases (or npm view agent-browser versions).
 
 ## Instalación (Windows 11 + pnpm)
 
 **OBLIGATORIO: instalación global** — `npx agent-browser` lee `.npmrc` del proyecto
-y lanza 5 warnings por cada invocación (pnpm keys que npm no entiende). Además,
-npx tarda 3-5s por comando vs 0.3s con el binario global.
+y lanza warnings por cada invocación (pnpm keys que npm no entiende). Además,
+npx tarda ~150ms por comando vs ~1ms con el binario global (0.27.2+).
 
 ```powershell
 # Instalar desde PowerShell (el hook del proyecto bloquea npm install -g en Git Bash)
 npm install -g agent-browser
+agent-browser install  # Descargar Chrome (primera vez)
 ```
 
 ```bash
@@ -32,14 +37,20 @@ export PATH="$PATH:/c/Users/chris/AppData/Roaming/npm"
 
 # Verificar (debe responder en <0.5s sin warnings)
 agent-browser --version
+agent-browser doctor  # Diagnóstico del entorno (0.26.0+)
 ```
 
 **NUNCA usar `npx agent-browser`** — siempre `agent-browser` directo.
 
 **Gotcha Windows**: El binario nativo (`agent-browser-win32-x64.exe`) existe
-en `%APPDATA%\npm\node_modules\agent-browser\bin\` pero Git Bash puede no
-resolverlo. Si falla, usar CMD/PowerShell para el primer `agent-browser install`,
-luego funciona desde Git Bash.
+en `%APPDATA%\npm\` pero Git Bash puede no resolverlo. Si falla, usar
+CMD/PowerShell para el primer `agent-browser install`, luego funciona desde
+Git Bash.
+
+**Windows ARM64**: 0.27.3+ hace fallback al binario x64 automáticamente (no hay
+artifact ARM64 publicado).
+
+**Upgrade**: `agent-browser upgrade` detecta el método de instalación y actualiza.
 
 Integración Claude Code (añadir a `.opencode/skills/`):
 ```bash
@@ -69,16 +80,21 @@ agent-browser snapshot -i              # re-snapshot post-navegación
 ```bash
 # Navegación
 agent-browser open <url>               # aliases: goto, navigate
+agent-browser open                     # Solo lanza browser (sin navegación)
 agent-browser back / forward / reload
-agent-browser close                    # cierra daemon
+agent-browser pushstate <url>          # SPA client-side nav, sin page load
+agent-browser close                    # cierra browser (aliases: quit, exit)
+agent-browser close --all              # cierra TODAS las sesiones
 
 # Snapshot (accesibility tree + refs)
-agent-browser snapshot -i              # interactivos solamente
+agent-browser snapshot -i              # interactivos solamente (>0.22.0)
 agent-browser snapshot -s "#selector"  # scope a selector CSS
+agent-browser snapshot -i -u           # incluye href de links
 agent-browser snapshot -i -c -d 3     # compact, profundidad 3
 
 # Interacción
 agent-browser click @e1
+agent-browser dblclick @e1             # doble click (0.25.0+)
 agent-browser fill @e2 "texto"         # clear + type
 agent-browser type @e2 "texto"         # type sin clear
 agent-browser press Enter
@@ -86,6 +102,8 @@ agent-browser press Control+a
 agent-browser scroll down 500
 agent-browser hover @e3
 agent-browser select @e4 "option"
+agent-browser keyboard type "texto"    # type sin selector, keystrokes reales (0.29.0+)
+agent-browser keyboard inserttext "texto"  # insert sin eventos key (0.29.0+)
 
 # Captura
 agent-browser screenshot page.png
@@ -106,12 +124,26 @@ agent-browser get text @e1
 agent-browser get url
 agent-browser get title
 agent-browser get cdp-url              # URL WebSocket del CDP activo
+agent-browser get attr @e1 href
+agent-browser get box @e1
+agent-browser get styles @e1
 
 # JavaScript
 agent-browser eval 'document.title'
 agent-browser eval --stdin <<'EOF'
   JSON.stringify([...document.querySelectorAll('a')].map(a => a.href))
 EOF
+
+# Read (nuevo 0.30.0) — lectura de texto agent-amigable
+agent-browser read                     # lee DOM de pestaña activa
+agent-browser read https://example.com # fetch URL (sin Chrome)
+agent-browser read https://example.com --filter auth
+agent-browser read https://example.com --outline
+
+# Dialogs
+agent-browser dialog status            # verificar si hay dialog abierto
+# alert() y beforeunload se aceptan AUTOMATICAMENTE por defecto (0.23.1+)
+# Desactivar: --no-auto-dialog o AGENT_BROWSER_NO_AUTO_DIALOG=1
 ```
 
 ## --annotate: Screenshot con Refs Visuales
@@ -134,9 +166,112 @@ existen en posición correcta, comparar antes/después de un cambio de UI.
 
 **Solo funciona con Chrome/Chromium CDP. No funciona con Safari/WebDriver.**
 
+## React Introspection (0.27.0+)
+
+Primera clase con React DevTools. Requiere `--enable react-devtools` al lanzar.
+
+```bash
+# Lanzar con React DevTools hook instalado
+agent-browser open --enable react-devtools https://cryptoduels.gg
+
+# Explorar árbol de componentes
+agent-browser react tree
+
+# Inspeccionar fiber individual (props, hooks, state, source)
+agent-browser react inspect <fiberId>
+
+# Perfilado de renders (mount/re-render counts, change details)
+agent-browser react renders start
+agent-browser react renders stop --json
+
+# Clasificación de Suspense boundaries
+agent-browser react suspense [--only-dynamic] [--json]
+```
+
+Funciona con cualquier app React: Next.js, Remix, Vite+React, CRA, TanStack Start,
+React Native Web, etc.
+
+## Web Vitals (0.27.0+)
+
+```bash
+agent-browser vitals https://cryptoduels.gg [--json]
+# LCP, CLS, TTFB, FCP, INP + resumen de hydration React
+```
+
+## SPA Navigation (0.27.0+)
+
+```bash
+agent-browser pushstate /duel/123
+# Navegación client-side sin full page load. Detecta window.next.router.push
+# en Next.js, fallback a history.pushState + popstate.
+```
+
+## Network Inspection (0.22.0+)
+
+```bash
+# Ver requests trackeados
+agent-browser network requests
+agent-browser network requests --type xhr,fetch
+agent-browser network requests --method POST
+agent-browser network requests --status 2xx
+
+# Detalle de una request individual
+agent-browser network request <requestId>
+
+# Interceptar / mock requests
+agent-browser network route "**/api/duels" --abort
+agent-browser network route "**/api/auth" --body '{"user":{"id":1}}'
+
+# HAR capture
+agent-browser network har start
+agent-browser network har start --content text  # embed text response bodies
+agent-browser network har stop output.har
+```
+
+## Clipboard (0.19.0+)
+
+```bash
+agent-browser clipboard read
+agent-browser clipboard write "Hello, World!"
+agent-browser clipboard copy      # Ctrl+C
+agent-browser clipboard paste     # Ctrl+V
+```
+
+## Tabs (0.26.0+ — IDs estables)
+
+Tabs tienen IDs estables tipo `t1`, `t2`, `t3` que no cambian. También se pueden
+asignar labels memorables.
+
+```bash
+agent-browser tab                          # listar tabs
+agent-browser tab new [url]                # nueva pestaña
+agent-browser tab new --label docs [url]   # con label memorable
+agent-browser tab t1                       # cambiar a tab por id
+agent-browser tab docs                     # cambiar por label
+agent-browser tab close t1                 # cerrar tab
+agent-browser tab close docs               # cerrar por label
+```
+
+> **IMPORTANTE**: IDs son strings con prefijo `t`. No se aceptan enteros puros
+> (`tab 2` da error). Labels nunca se auto-generan ni se reescriben.
+
+## Doctor (0.26.0+)
+
+```bash
+agent-browser doctor                   # diagnóstico del entorno
+agent-browser doctor --fix             # reparaciones opt-in (reinstalar Chrome, limpiar estado)
+agent-browser doctor --offline --quick # sin probes de red, sin test de lanzamiento
+agent-browser doctor --json            # salida estructurada
+```
+
+Verifica: ambiente, Chrome, estado del daemon, archivos de config, providers,
+red, y lanza un test headless. Limpia archivos stale de daemon automáticamente.
+
 ## Conectar al navegador real del usuario (MÉTODO VERIFICADO)
 
-Método probado y funcional en Windows 11 (2026-03-28, agent-browser v0.22.3).
+Método probado y funcional. **Nota**: 0.25.5 cambió auto-connect para preferir
+DevToolsActivePort websocket path sobre HTTP discovery (más fiable en Windows).
+0.23.1 añadió auto-dismissal de `alert()` y `beforeunload` (ya no bloquean el agent).
 
 ### Paso 1 — Lanzar Chrome con CDP habilitado
 
@@ -169,6 +304,10 @@ agent-browser --cdp 9222 screenshot page.png         # captura
 Todos los comandos requieren `--cdp 9222`. El usuario ve cada acción en tiempo real
 en su Chrome.
 
+> **0.23.1+**: Pestañas externas (abiertas por otro CDP client) aparecen en `tab list`.
+> **0.22.1+**: Query params en `--cdp` URLs se preservan (antes se perdían).
+> **0.26.0+**: Stale daemon tras upgrade se detecta y auto-reinicia (.version sidecar).
+
 ### Troubleshooting
 
 | Problema | Causa | Solución |
@@ -196,6 +335,10 @@ normalmente (doble click), auto-connect no encontrará CDP y fallará.
 agent-browser se conecta a **UNA sola pestaña**. Cuando usas `open`, navega esa
 pestaña — NO abre pestañas nuevas. Si el usuario tiene varias pestañas, agent-browser
 toma una (la primera en la lista CDP).
+
+> **0.26.0+**: Tabs tienen IDs estables (`t1`, `t2`, `t3`) y labels memorables.
+> El CDP `/json/list` puede mostrar pestañas externas (abiertas por el usuario)
+> cuando se usa `--cdp` (0.23.1).
 
 ### Listar todas las pestañas
 
@@ -302,13 +445,44 @@ agent-browser set media light
 agent-browser --session agent1 open <url>
 agent-browser session list
 
-# Sesión persistente (guarda cookies + localStorage)
+# Sesión persistente (guarda cookies + localStorage) — con --restore
+agent-browser --session myapp --restore open <url>
+# --restore auto-save/restore estado de sesión (0.31.0+ improved lifecycle)
+
+# Sesión con persistencia legacy (nombrada)
 agent-browser --session-name qa-session open <url>
 # Se restaura automáticamente en próximas ejecuciones
+
+# Autosave periódico mientras el browser está abierto (0.31.2+)
+# AGENT_BROWSER_AUTOSAVE_INTERVAL_MS=30000 (default 30s, 0 = solo al close)
 
 # Estado manual
 agent-browser state save ./auth.json
 agent-browser state load ./auth.json
+agent-browser state list              # listar archivos de estado
+agent-browser state show ./auth.json  # resumen de estado
+agent-browser state clean --older-than 7  # borrar estados antiguos
+```
+
+### Importar auth desde Chrome real (recomendado 0.24.0+)
+
+Usar Chrome profile reuse (`--profile`) para reutilizar login existente:
+
+```bash
+agent-browser --profile Default open https://app.example.com
+# Copia el perfil Chrome a un dir temporal (snapshot, no modifica original)
+
+# O importar auth desde Chrome en ejecución:
+agent-browser --auto-connect state save ./my-auth.json
+agent-browser --state ./my-auth.json open https://app.example.com/dashboard
+```
+
+### Estado encryption (0.31+ )
+
+```bash
+# 64-char hex key AES-256-GCM
+export AGENT_BROWSER_ENCRYPTION_KEY=<64-char-hex-key>
+# Los archivos de estado se encriptan automáticamente al guardar
 ```
 
 ## Diff y Comparación Visual
@@ -321,9 +495,11 @@ agent-browser diff screenshot --baseline before.png -t 0.05
 
 # Comparar dos URLs (producción vs staging)
 agent-browser diff url https://cryptoduels.gg https://staging.cryptoduels.gg --screenshot
+agent-browser diff url https://v1.com https://v2.com --wait-until networkidle --selector "#main"
 
 # Snapshot diff (DOM estructural)
 agent-browser diff snapshot --baseline before.txt --selector "#app"
+agent-browser diff snapshot --selector "#main" --compact
 ```
 
 ## Variables de Entorno Clave
@@ -339,6 +515,30 @@ agent-browser diff snapshot --baseline before.txt --selector "#app"
 | `AGENT_BROWSER_SCREENSHOT_DIR` | `./qa/screenshots` | Directorio screenshots |
 | `AGENT_BROWSER_ALLOWED_DOMAINS` | `cryptoduels.gg,localhost` | Allowlist de dominios |
 | `AGENT_BROWSER_MAX_OUTPUT` | `50000` | Limitar output (previene flood) |
+| `AGENT_BROWSER_NO_AUTO_DIALOG` | `1` | Desactivar auto-dismiss de alert/beforeunload |
+| `AGENT_BROWSER_ENCRYPTION_KEY` | `<hex>` | AES-256-GCM para estado de sesión |
+| `AGENT_BROWSER_AUTOSAVE_INTERVAL_MS` | `30000` | Autosave periódico (0 = solo al close) |
+| `AGENT_BROWSER_WEBGPU` | `1` | Habilitar WebGPU (0.31.2+) |
+| `AGENT_BROWSER_CONTENT_BOUNDARIES` | `1` | Delimitadores de output para LLM |
+| `AGENT_BROWSER_ENABLE` | `react-devtools` | Init scripts integrados (0.27.0+) |
+| `AGENT_BROWSER_STATE_EXPIRE_DAYS` | `30` | Auto-borrar estados antiguos |
+
+## Seguridad (0.24.0+)
+
+agent-browser incluye features de seguridad para despliegues de agentes AI:
+
+| Feature | Flag / Env | Uso |
+|---------|------------|-----|
+| **Domain allowlist** | `--allowed-domains` | Restringir navegación a dominios confiables; bloquea WebRTC, sub-resources, WS |
+| **Content boundaries** | `--content-boundaries` | Envolver output de página en delimitadores para LLM safety |
+| **Output length limits** | `--max-output` | Prevenir context flooding |
+| **Action policy** | `--action-policy <path>` | Gatear acciones destructivas con archivo JSON |
+| **Action confirmation** | `--confirm-actions eval,download` | Requerir aprobación para acciones sensibles |
+| **Auth vault** | `auth save/login` | Almacenar credenciales encriptadas localmente |
+| **Plugin system** | `plugin add/run` | Extender con plugins out-of-process, capability-scoped |
+
+> **WebRTC containment**: Cuando `--allowed-domains` está activo, las conexiones peer
+> WebRTC (STUN, TURN, DNS) se deshabilitan para prevenir bypass de HTTP interception.
 
 ## QA Patterns para CryptoDuels
 
@@ -357,12 +557,15 @@ Ver `references/qa-patterns.md` para workflows completos de:
 | JS complejo inline | Shell quoting rompe el script | `eval --stdin` con heredoc |
 | Ignorar `dialog status` | Dialogs bloquean todos los comandos | Check antes de actuar |
 | No cerrar daemon | Leaked processes, estado sucio | `agent-browser close` al final |
-| `--auto-connect` en Windows <PR#840 | Bug OS error 10061 | Actualizar o usar `--cdp 9222` |
+| `--auto-connect` en Windows <PR#840 | Bug OS error 10061 | Actualizar (0.25.5+ fija CDP discovery) |
 | Usar `npm install -g` en este proyecto | Hook lo bloquea | PowerShell externo o npx |
-| `curl .../json/close/{ID}` en pestaña del usuario | Cierra la pestaña PERMANENTEMENTE | NUNCA cerrar pestañas del usuario — solo `agent-browser close` (desconecta el daemon) |
+| `curl .../json/close/{ID}` en pestaña del usuario | Cierra la pestaña PERMANENTEMENTE | NUNCA cerrar pestañas del usuario — solo `agent-browser close` |
 | `open` en pestaña activa del usuario | Navega y pierde lo que el usuario estaba viendo | Usar `eval` / `snapshot` para leer sin navegar |
 | `eval` con `const`/`let` sin IIFE | "Identifier already declared" en 2do+ eval | Envolver SIEMPRE en `(function(){ ... })()` |
-| `npx agent-browser` | 3-5s overhead + npm warnings por comando | Usar `agent-browser` directo (global) |
+| `npx agent-browser` | Warnings por npm + overhead | Usar `agent-browser` directo (global) |
+| Usar `tab 2` para cambiar de pestaña | 0.26.0+ usa IDs estables `t1`, `t2` (enteros puros rechazados) | `agent-browser tab t2` |
+| Esperar alert() manualmente | 0.23.1+ acepta alert/beforeunload AUTOMATICAMENTE | No es necesario manejarlos |
+| Ignorar `--ignore-https-errors` en dev | TLS errors en self-signed certs (0.24.1+ fija flag) | Usar `--ignore-https-errors` |
 
 ## Árbol de Decisión: ¿Cuándo usar agent-browser vs alternativas?
 
@@ -382,3 +585,30 @@ Ver `references/qa-patterns.md` para workflows completos de:
 |---------|-------------|-------------|
 | `references/commands-reference.md` | Catálogo completo de todos los comandos | Buscar un comando específico |
 | `references/qa-patterns.md` | Workflows QA para CryptoDuels | Antes de ejecutar smoke tests |
+
+## Referencia de Cambios por Versión
+
+| Versión | Cambio clave |
+|---------|-------------|
+| 0.32.0+ | eve extension, domain allowlist hardening (WebRTC bypass) |
+| 0.31.2+ | WebGPU launch preset, autosave periódico |
+| 0.31.0+ | restore workflow, stable session IDs, autosave |
+| 0.32.3 (latest) | HAR response body capture, derive-client skill |
+| 0.30.0+ | URL wait glob patterns (`**/lobby`) |
+| 0.30.0+ | `agent-browser read` command (texto agent-amigable) |
+| 0.29.0+ | `keyboard type`/`inserttext` sin selector, sandbox package |
+| 0.28.0+ | MCP server, plugin system |
+| 0.27.3+ | Windows ARM64 fallback a x64 |
+| 0.27.2+ | Click reliability fix, frame-scoped selectors, warmup 150ms→1ms |
+| 0.27.0+ | React introspection, Web Vitals, SPA pushstate, init scripts |
+| 0.26.0+ | Stable tab IDs (t1/t2), `--state` bug fix, doctor command, session restore |
+| 0.25.5+ | auto-connect CDP websocket path fix |
+| 0.25.0+ | AI chat command, `snapshot --urls`, getByRole rewrite, clipboard |
+| 0.24.1+ | `--ignore-https-errors` fix, Chrome profile reuse |
+| 0.24.0+ | Network route filtering, session cleanup, security features |
+| 0.23.4+ | Daemon hang fix (Linux) |
+| 0.23.1+ | Auto-dismiss alert/beforeunload, external tabs in CDP mode |
+| 0.23.0+ | Observability dashboard, `close --all` |
+| 0.22.3+ | Re-apply download behavior, zombie Chrome detection |
+| 0.22.0+ | Breaking: snapshot `-C` deprecated, interactivos por defecto; network routes, iframes |
+| 0.20.0+ | 100% native Rust (no Node.js), install ~7 MB, warmup ~1 ms |

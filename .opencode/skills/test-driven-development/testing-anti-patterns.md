@@ -174,6 +174,70 @@ BEFORE mocking any method:
     - Mocking without understanding the dependency chain
 ```
 
+## Anti-Pattern 4: Over-Mocking Own Dependencies
+
+**The violation:**
+```typescript
+// ❌ BAD: Mock out every dependency of your own code
+vi.mock('../../services/auth-service', () => ({
+  validateRequest: vi.fn().mockReturnValue(true),
+  checkOrigin: vi.fn().mockReturnValue(true),
+  parseToken: vi.fn().mockReturnValue(null),
+}));
+// Now every test that imports this module gets ALL mocks, even deps not relevant to this test
+```
+
+**Why this is wrong:**
+- Over-mocking to "be safe" breaks real behavior in edge cases (2026 research confirms: over-mocked own dependencies is anti-pattern — tests pass with code that's actually broken). — [monday.com, what-is-tdd](https://monday.com/blog/rnd/what-is-tdd/)
+- Masks integration errors — tests pass with fully mocked deps but fail in production
+- Every test needs the SAME mock setup, creating brittle coupling to implementation details
+- Makes refactoring painful — change a dependency method name? Break all dependent tests
+
+**The fix:**
+```typescript
+// ✅ GOOD: Mock only at the boundary — real deps for your own code
+test('rejects deposits below 1 USDC', () => {
+  // auth-service is our own code — use real implementation
+  // only mock truly external deps (RPC, DB, Redis)
+  const result = validateDeposit(500_000n);
+  expect(result).toEqual({ ok: false, error: 'MIN_AMOUNT' });
+});
+
+// ✅ GOOD: Mock at the external boundary
+test('handles RPC timeout', async () => {
+  vi.mock('viem', () => ({
+    http: vi.fn(() => ({ request: vi.fn().mockRejectedValue(new Error('timeout')) })),
+  }));
+  // Test real code with broken external dependency
+  await expect(deposit(amount)).rejects.toThrow('RPC timeout');
+});
+```
+
+### Gate Function
+
+```
+BEFORE mocking any dependency:
+  STOP - Is this OUR OWN code or an external dependency?
+
+  IF our own code:
+    Use real implementation unless:
+      a) It's genuinely slow (>50ms per call)
+      b) It requires external setup (DB, RPC, file system)
+      c) Creating real deps is impractical for this test
+
+  IF external:
+    Mock at the external boundary (RPC, DB, network)
+    NOT at the intermediate layer the test needs
+
+  Red flag: "I'll mock this to be safe" →
+    If it's our own code, the test needs the real behavior.
+    Mock at a LOWER level (the actual slow/external operation).
+
+  Red flag: Mock setup > test logic by 3x →
+    You're testing too many layers at once.
+    Either use real deps or mock at the right boundary.
+```
+
 ## Anti-Pattern 4: Incomplete Mocks
 
 **The violation:**
@@ -436,17 +500,19 @@ BEFORE writing a saga that orchestrates fund-moving steps:
 | Assert on mock elements | Test real component or unmock it |
 | Test-only methods in production | Move to test utilities |
 | Mock without understanding | Understand dependencies first, mock minimally |
+| Over-mock own dependencies | Use real impl for own code, mock at external boundary |
 | Incomplete mocks | Mirror real API completely |
+| Over-mock own dependencies | Use real impl for own code, mock at external boundary |
 | Tests as afterthought | TDD - tests first |
 | Over-complex mocks | Consider integration tests |
 | Bare catch in fc loops | Classify catch against expected outcome |
 | `toHaveBeenCalled()` on retry paths | Split + assert strict counts |
 | Static mock for stateful chain | Mock evolves with broadcast semantics |
 | Sync notify pre-await without guard | Wrap in try/catch + warning log |
-| Property test no-op coverage (mock invoked never → vacuous pass) | Add sanity assertion BEFORE strict invariant: confirm SUT path exercised |
-| Branch coverage gap in property test (invariant asserted on one path of multi-branch SUT) | Add 2nd it() block per branch; e.g. INV-X with empty + non-empty paths |
-| Arbitrary bootstrap collision (arbitrary boundary collides with SUT bootstrap state, hides early-return) | Set arbitrary `min` to skip sentinel values (e.g. `0n`, `0x000…`) the SUT special-cases |
-| Property test mock leak (module-level spy accumulates calls across numRuns AND shrink iterations) | `(spy as Mock).mockClear()` as FIRST line of property body — `beforeEach` clears only between `it()` blocks, not within a single property's N runs |
+| Property test no-op (mock invoked never → vacuous pass) | Sanity assertion + strict invariant |
+| Branch coverage gap (invariant on one path of multi-branch SUT) | Add 2nd it() block per branch |
+| Arbitrary bootstrap collision | Set arbitrary `min` to skip sentinel values |
+| Property test mock leak (spy accumulates across numRuns + shrink) | `(spy as Mock).mockClear()` as first line of property body |
 
 ## Red Flags
 
