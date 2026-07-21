@@ -116,6 +116,7 @@ Run through this checklist before every deploy. Skip nothing.
 | 1 | Tests pass 100% | `cd contracts && npx hardhat test` |
 | 2 | Coverage > 95% (Vault) | `npx hardhat coverage` |
 | 3 | Gas within budget | `REPORT_GAS=true npx hardhat test` |
+| 3a | Snapshot check (CI gate) | `npx hardhat test --snapshot-check` — read-only, falla si gas aumenta vs baseline ([Hardhat 3.9.1+](https://github.com/NomicFoundation/hardhat/pull/8391)) |
 | 4 | Slither no high/medium | `slither .` (see `defi-security` skill) |
 | 5 | `.env` complete | All vars present, no placeholders |
 | 6 | Deployer has RON | Check balance on explorer |
@@ -404,7 +405,38 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 4. Frontend: `query.refetchInterval >= 2000ms` para no saturar el RPC
 5. Re-test flujo completo en Saigon (testbed legítimo post-L2) antes de mainnet
 
-> **Hardhat 3.10.0** (actual). `--gas-stats` y `--snapshot` para deploy cost tracking post-L2.
+> **Hardhat 3.11.0** (Jul 2026): `--gas-stats` y `--snapshot` para deploy cost tracking post-L2. `--snapshot-check` ahora **read-only** (compara gas budgets sin reescribir `.gas-snapshot`), ideal como CI gate — [PR #8391](https://github.com/NomicFoundation/hardhat/pull/8391). Gas cap configurable para tests intensivos (evita OOM) — [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234). Lazy load dependencies → bootstrap más rápido — [PR #8367](https://github.com/NomicFoundation/hardhat/pull/8367).
+
+### Gas budget snapshot (Hardhat 3.9.1+)
+
+`--snapshot-check` es ahora **read-only**: no reescribe `.gas-snapshot`, solo compara contra el baseline y falla si alguna gas cost aumentó. Esto lo convierte en el CI gate ideal — nunca más se pierde el baseline por un deploy accidental.
+
+```bash
+# CI: falla si gas aumenta vs baseline
+npx hardhat test --snapshot-check
+
+# Local: generar baseline inicial (solo primera vez)
+npx hardhat test --snapshot
+```
+
+### Gas cap configuration (Hardhat 3.11.0+)
+
+Para tests de gas intensivos que causan OOM, configurar gas cap:
+
+```json
+// hardhat.config.ts
+export default defineConfig({
+  solidity: {
+    version: "0.8.28",
+    settings: {
+      // Gas cap para evitar OOM en tests intensivos
+      gas: 50000000,
+    },
+  },
+});
+```
+
+Ver [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234).
 
 ## Soft Launch Strategy & TDS
 

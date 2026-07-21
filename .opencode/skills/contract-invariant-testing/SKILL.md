@@ -511,6 +511,12 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 
 ---
 
+### OpenZeppelin v5.6.x — `tryGetDecimals()` (Jul 2026)
+
+OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro para obtener decimals de tokens no verificados ([PR #6482](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). Para invariant tests con USDC verificado en Ronin no aplica (USDC decimals = 6 conocido), pero si los tests se reutilizan con tokens cross-chain o no verificados, preferir `tryGetDecimals()` sobre `IERC20Metadata(address(token)).decimals()` para evitar revert en tokens sin decimals.
+
+---
+
 ## 13. Reference Map
 
 | Topic | Resource |
