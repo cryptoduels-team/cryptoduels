@@ -17,19 +17,15 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when cloning a new repo, onboarding, or evaluating third-party libraries | `analyze-new-repo` |  |
 | revisar diff multidimension | `code-review` | revisar codigo o PR de forma agnostica al agente |
 | implementar juego con elección del jugador | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para V... |
-| true | `debug-issue` |  |
 | Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\" | `deploy-to-vercel` |  |
 | iniciar tarea compleja | `enforce-skills` | cuando inicies una tarea multi-archivo o necesites cargar skills antes de imp... |
 | review PR enterprise | `enterprise-review` | cuando hagas review de PR enterprise o necesites validacion production-ready |
-| true | `explore-codebase` |  |
 | Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests | `github-pr` |  |
 | specs no claras | `grill-with-docs` | cuando las specs no esten claras, antes de empezar un feature nuevo, o necesi... |
 | investigar tema nuevo | `learn` | cuando investigues un tema nuevo y necesites crear una skill |
 | Use when relevant: Actualizar Next.js siguiendo guias oficiales de migracion y codemods — adaptado al monorepo CryptoDuels | `next-upgrade` |  |
 | Use when relevant: Overrides default LLM truncation behavior | `full-output-enforcement` |  |
 | Deploying apps/worker/ to Railway | `railway-general-knowledge` | cuando se deploya a Railway o se configura el worker backend |
-| true | `refactor-safely` |  |
-| true | `review-changes` |  |
 | Run comprehensive security audit before mainnet deploy or after significant contract changes | `self-security-audit` |  |
 | crear nueva skill | `skill-creator` | crear skill nueva, documentar patron para IA, agregar instrucciones de agente |
 | despues de crear o modificar una skill | `skill-sync` | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills, au... |
@@ -140,7 +136,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | implementar state machine | `state-machine-patterns` | cuando implementes state machines, transitions, guards, lifecycle management ... |
 | debuggear bugs | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de ... |
 | implementar feature nueva | `test-driven-development` | cuando implementes features o bugfixes, ANTES de escribir codigo |
-| escribir tests unitarios/integracion | `testing-patterns` | cuando escribas tests unitarios, de integracion, o estrategias de mocking |
 | crear branded/nominal types | `typescript-advanced-types` | cuando implementes branded types, conditional/mapped types, APIs type-safe, A... |
 | resolver issues complejos de TypeScript | `typescript-expert` | cuando trabajes con TypeScript avanzado, migracion TS, build performance, o t... |
 | verificar antes de commit | `verification-before-completion` | cuando vayas a afirmar que el trabajo esta completo, ANTES de commit o PR |
