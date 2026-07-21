@@ -7,8 +7,8 @@ rules:
   - id: ronin-waypoint-integration/tanto-widget-version
     type: version
     target: "apps/web/package.json"
-    expect: "@sky-mavis/tanto-widget@^0.0.5"
-    description: "tanto-widget ^0.0.5 — keylessWalletConfig integrado"
+    expect: "@sky-mavis/tanto-widget@^0.0.6"
+    description: "tanto-widget ^0.0.6 — chainId Saigon fix + keylessWalletConfig integrado"
     severity: error
 
   - id: ronin-waypoint-integration/viem-version

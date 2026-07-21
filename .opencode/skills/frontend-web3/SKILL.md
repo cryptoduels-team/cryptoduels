@@ -48,9 +48,10 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-07-11** — refresh trimestral deep, grupo `web3`.
-> **Wagmi v3 (latest 3.6.11, May 2026)**: Breaking changes from v2. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. See §14 for migration map.
-> **Viem 2.55.0 (latest, Jul 2026)**: workspace pinned at `^2.55.0`. Patches: nonce-0 fix, creds stripping en URL errors, partial event decoding. See §14.
+> **Verificado: 2026-07-21** — refresh trimestral deep, grupo `web3`.
+> **Wagmi v3 (latest 3.7.3, Jul 2026)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. See §14 and §17 for full migration map.
+> **Viem 2.55.4 (latest, Jul 2026)**: workspace pinned at `^2.55.0`. Updates: default RPC URL, EIP-1898 params, OP Stack deposit receipts, Robinhood/xLayer blockTime. See §14 and §17.
+> **Tempo Amount objects (wagmi core #5188, Jul 2026)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
 > **tanto-widget 0.0.5 (npm verified 2026-05-15)**: latest release. `waypoint` config opcional, Saigon chainId `202601` corregido. Project should track `~0.0.5`.
 > **Ronin L2 completado**: Mainnet hardfork **completado 12-may-2026 (block 55,577,490)**. Skynet RPC **SUNSET** — migrar a Alchemy/Chainstack/dRPC. See §11 gotcha #13, §18.
 > **Smart wallet onboarding (DappRadar Q1 2026)**: smart wallets +28% MAU vs +4% wallets tradicionales. Justifica priorizar Waypoint (keyless) sobre extensiones para nuevos usuarios.
@@ -441,7 +442,7 @@ Dos capas: server-side `4002 ALREADY_CONNECTED` (tiene race condition) + client-
 
 ## 16. Clipboard for Addresses
 
-Toda dirección, duel ID y tx hash DEBE tener botón de copia. Patrón:
+Toda direccion, duel ID y tx hash DEBE tener boton de copia. Patrón:
 
 ```tsx
 async function copyToClipboard(text: string) {
@@ -455,6 +456,37 @@ async function copyToClipboard(text: string) {
 
 - Async, requiere HTTPS + user gesture. Sin fallback necesario (Ronin Wallet WebView lo soporta).
 - Siempre try/catch — permission puede denegarse en contextos embebidos.
+
+---
+
+## 17. Wagmi v3 Migration Notes (DO NOT UPGRADE YET)
+
+> **Wagmi v3.7.3** (latest, Jul 2026) tiene BREAKING CHANGES. tanto-widget sigue en v2 — pin `wagmi: ~2.x`.
+
+### Breaking changes resumidos
+
+1. **Connectors como peer deps** (#4857): cada connector requiere instalar dep externa. MetaMask: `@metamask/sdk` → `@metamask/connect-evm` (#5190).
+2. **Hook renames**: `useAccount` → `useConnection`, `useSwitchAccount` → `useSwitchConnection`, `watchAccount` → `watchConnection`, `switchAccountMutationOptions` → `switchConnectionMutationOptions`.
+3. **Tempo Amount objects** (#5188): balance/allowance reads retornan `Amount { raw, decimals, symbol }`, no bigint.
+4. **TS ≥5.9.3** requerido (antes 5.0.4).
+5. **`waitForTransactionReceipt` reverted fix** (#5190): ahora bounded — no se queda pending para reverted txs con fallback transports.
+6. **`getTransaction` index:0 fix** (#5197): query disabled para index 0 (first tx in block).
+
+### Cuando migrar
+
+- Esperar release de tanto-widget compatible con wagmi v3.
+- Watch: `skymavis/tanto-kit` releases.
+- Planificar en sprint dedicado — no hotfix.
+
+### Full migration guide
+
+- Docs: `https://wagmi.sh/core/guides/migrate-from-v2-to-v3`
+- PR de conectores: `https://github.com/wevm/wagmi/pull/4857`
+- TX reverted fix: `https://github.com/wevm/wagmi/pull/5190`
+- getTransaction index:0 fix: `https://github.com/wevm/wagmi/pull/5197`
+- Tempo Amount: `https://github.com/wevm/wagmi/pull/5188`
+
+**Deep dive (versiones, eth_getLogs split, plan de migracion):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
 
 ---
 
