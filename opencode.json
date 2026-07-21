@@ -131,8 +131,6 @@
     "code-review-graph": {
       "type": "local",
       "command": [
-        "npx",
-        "-y",
         "code-review-graph",
         "serve",
         "--repo",

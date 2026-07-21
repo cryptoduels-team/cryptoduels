@@ -13,9 +13,8 @@
       ]
     },
     "code-review-graph": {
-      "command": "uvx",
+      "command": "code-review-graph",
       "args": [
-        "code-review-graph",
         "serve",
         "--repo",
         "Z:\\DEV\\cryptoduels"
