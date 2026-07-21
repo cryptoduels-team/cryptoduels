@@ -108,4 +108,11 @@ rules:
     description: "Fee BPS must be bounded with a maximum constant (e.g., 1000 = 10%)"
     severity: error
 
+  - id: contract-security/oz-v560-proxy-init
+    type: pattern
+    target: "deploy/**/*.ts"
+    expect: "deployUpgrades|initialize.*deploy"
+    description: "OZ v5.6.0+: ERC1967Proxy/TransparentUpgradeableProxy must be initialized during construction. Deploy scripts must use hardhat-deploy 'deployUpgrades' mode or factory pattern — never separate initialize() tx post-deploy."
+    severity: error
+
 

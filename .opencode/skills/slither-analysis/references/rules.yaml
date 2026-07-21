@@ -93,3 +93,10 @@ rules:
     expect: "_fulfillRandomSeed|VRF.*callback"
     description: "VRF callbacks must follow CEI — update state before external calls"
     severity: error
+
+  - id: slither-analysis/oz-v560-initializer
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "initialize"
+    description: "OZ v5.6.0+: ERC1967Proxy/TransparentUpgradeableProxy require explicit initialize() — deployment reverts otherwise. UUPS contracts must call super.initialize() in parent chain."
+    severity: error
