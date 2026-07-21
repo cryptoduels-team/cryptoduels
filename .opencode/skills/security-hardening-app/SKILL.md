@@ -4,9 +4,10 @@ description: >-
   Application-level security hardening for CryptoDuels. CSP headers
   for Next.js 16 (proxy.ts nonce-based, strict-dynamic), CORS and WebSocket
   origin validation (CSWSH prevention), per-connection token-bucket rate limiting,
-  HTTP security headers, input sanitization with Zod 4 (4.4 prototype pollution
-  + 4.3.6 CUID SQLi fix), env var validation at startup, XSS/CSRF prevention,
-  supply chain defense, OWASP Top 10:2025 alignment, and security checklist.
+  HTTP security headers, input sanitization with Zod 4 (4.4 prototype pollution + 4.3.6 CUID SQLi fix,
+  CUID v2 deprecation, .merge() breaking change, z.preprocess() optionality
+  change), env var validation at startup, XSS/CSRF prevention, supply chain
+  defense, OWASP Top 10:2025 alignment, and security checklist.
   Triggers on CSP, CORS, security headers, rate limit, origin,
   sanitize, XSS, CSRF, Helmet, input validation, env validation.
 trigger: "cuando se endurecen la seguridad de la aplicación web y el worker"
@@ -25,11 +26,11 @@ metadata:
     - "**/*cors*"
     - "**/*rate-limit*"
     - "**/next.config*"
-  priority: 75
-  updated: "2026-07-11"
+priority: 75
+  updated: "2026-07-21"
   versions:
     nextjs: "16.2.10"
-    zod: "4.4"
+    zod: "4.4.3"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
 ---
@@ -92,10 +93,36 @@ framework-generated `<script>` and `<style>` tags during SSR.
 **Security boundary clarification**: `proxy.ts` is the right place for nonce generation and security headers, but it is **not** a security boundary — it runs at the edge before routing, and can be bypassed. Actual auth/authorization checks MUST live in Route Handlers, Server Actions, and your Data Access Layer. See CVE-2025-29927 (middleware bypass) for the canonical failure mode.
 
 **Known caveats (Next.js 16.2):**
-- `cacheComponents` is **incompatible** with nonce-based CSP (inline `<head>` scripts lose nonce)
-- PPR (Partial Prerendering) is incompatible with nonces (static shell has no nonce)
+- `cacheComponents` is **incompatible** with nonce-based CSP
 - SRI is Webpack-only, not supported with Turbopack (default in Next.js 16)
 - All pages using nonces must be dynamically rendered (no ISR/SSG)
+
+**July 2026 Security Release Program** — Next.js announced a formal monthly
+scheduled security release program ([source](https://nextjs.org/blog/next-security-release-program)).
+The first programmatic release was July 21, 2026, covering **4 high + 5 medium
+vulnerabilities**. All Next.js deployments must stay on `16.2.10` (current latest
+with all July security patches applied).
+
+Key findings from the July program:
+- **next-resume header now a security vector** (`CVE-2026-27979`): can be exploited
+  for DoS at the reverse proxy or CDN level. Mitigation: block `next-resume` at
+  edge proxy/WAF if not expected.
+- **WS-upgrade SSRF** (`CVE-2026-44578`): WebSocket upgrade requests to unvalidated
+  internal hosts. The `OriginValidator` class in CryptoDuels already blocks cross-origin
+  upgrades, which mitigates the attack surface.
+- **Server Actions forwarding loop** (`CVE-2026-44579`): crafted requests create infinite
+  loops in Server Action processing. The null-origin bypass fix for
+  `CVE-2026-27978` was also included — fixed in 16.1.7+. CryptoDuels uses SIWE/JWT, not
+  Server Actions for state changes, so this is informational.
+- **DoS via cacheComponents** (`CVE-2026-44575`): malformed `next-resume` triggers
+  cache corruption. Block at reverse proxy (see above).
+- **RSC Flight RCE** (`CVE-2026-44578`): crafted Flight responses can execute code.
+  Mitigated by keeping Next.js on the latest patched version.
+
+PPR (Partial Prerendering, introduced in Next.js 16.3) is **incompatible** with
+nonce-based CSP via `cacheComponents` — the static shell generation does not
+support dynamic nonce injection. CryptoDuels must remain on PPR-disabled mode.
+[source](https://nextjs.org/blog/next-16-3-instant-navigations)
 
 **Nonce entropy (mandatory)**: MDN + OWASP require **minimum 128 bits** of CSPRNG
 output. `crypto.randomBytes(16).toString('base64')` is the canonical pattern.
@@ -242,6 +269,17 @@ Use Zod `.strip()` (default) to drop unknown keys. Never use `.passthrough()` on
 **Zod 4.3.6 CVE-2026-6991 (Moderate)**: CUID data type handler in `regexes.ts`
 vulnerable to SQL injection (CWE-74). Patched in 4.4.0. Ensure `zod@>=4.4.0`.
 
+**Zod 4.4 breaking changes (important):**
+- **CUID v1 deprecated**: `z.cuid()` generates CUID v1 strings. CUID v1 is
+  deprecated (collision-prone). Use `z.cuid2()` for CUID v2 ([source](https://github.com/colinhacks/zod/pull/5880)).
+- **`.merge()` throws when receiver has refinements** (breaking change since 4.4.0).
+  Prefer `.extend()` for schema extension ([source](https://github.com/colinhacks/zod/pull/5856)).
+- **`z.preprocess()` optionality behavior changed**: code relying on `preprocess` to
+  preserve optionality may break. `z.preprocess()` no longer preserves the parent's
+  optionality state ([source](https://github.com/colinhacks/zod/pull/5929)).
+- **Empty unions no longer crash at construction** (previously threw, now returns
+  invalid schema). Behavior change from 4.4.0 ([source](https://github.com/colinhacks/zod/pull/5869)).
+
 ```ts
 // Parse at WS message handler entry point
 const result = messageSchema.safeParse(rawData);
@@ -336,6 +374,7 @@ the first handshake message.
 | 18 | `require-trusted-types-for 'script'` in CSP (start report-only) | Frontend |
 | 19 | NO COEP+COOP isolation on `/chess/*` routes (anti-WASM-thread) | Frontend |
 | 20 | Vercel preview WS allow-list scoped to staging worker only | Worker |
+| 21 | `next-resume` header blocked at reverse proxy/WAF (CVE-2026-27979) | Edge |
 
 ## Anti-Patterns
 
@@ -352,6 +391,7 @@ See `references/security-examples.md` → `anti-patterns.md` for the full table
 - `proxy.ts` as auth boundary — CVE-2025-29927: NOT a security boundary
 - `helmet` in worker — not Express, dead weight
 - `crypto.randomUUID()` for nonces — 122 bits, OWASP minimum 128
+- `next-resume` header at edge — DoS vector (CVE-2026-27979), block at proxy/WAF
 
 ## Operational Defense (split-out)
 
@@ -390,8 +430,10 @@ Full code examples: `references/security-examples.md`
 
 ---
 
-## Verified 2026-07-11
+## Verified 2026-07-21
 
-- **Next.js 16.2.10** (bumped from 16.2.9), **Zod 4.4** (unchanged — covers prototype pollution + CVE-2026-6991 CUID SQLi).
-- **CVE-2026-6991** (Moderate): Zod ≤4.3.6 CUID SQL injection (CWE-74). Patched in 4.4.0. Covered by `zod@>=4.4.0`.
-- **No changes**: OWASP Top 10:2025, Helmet.js (no new releases), Trusted Types (Baseline Feb 2026), SRI on Turbopack (still unsupported), CSP nonce pattern (confirmed via Context7).
+- **Next.js 16.2.10** (unchanged — latest with July 21 security patches). **Zod 4.4.3** (bumped from 4.4 — covers CUID v2 deprecation, `.merge()` breaking change, `z.preprocess()` optionality change, empty unions fix).
+- **Next.js July Security Release Program** (new): formal monthly security release program announced. First release July 21, 2026 covers 4 high + 5 medium vulnerabilities ([source](https://nextjs.org/blog/next-security-release-program)). Key CVEs: `CVE-2026-27979` (next-resume DoS), `CVE-2026-44578` (WS-upgrade SSRF), `CVE-2026-44579` (Server Actions loop), `CVE-2026-44575` (cacheComponents DoS), `CVE-2026-27978` (null-origin bypass).
+- **PPR + nonce CSP incompatibility** confirmed (Next.js 16.3): static shell generation does not support dynamic nonce injection. CryptoDuels must remain PPR-disabled. ([source](https://nextjs.org/blog/next-16-3-instant-navigations))
+- **Zod CUID v2 deprecation** (`z.cuid2()` preferred over `z.cuid()`) ([source](https://github.com/colinhacks/zod/pull/5880)). **Zod `.merge()` breaking change**: throws when receiver has refinements, use `.extend()` instead ([source](https://github.com/colinhacks/zod/pull/5856)).
+- **No changes**: OWASP Top 10:2025, Trusted Types (Baseline Feb 2026), SRI on Turbopack (still unsupported), CSP nonce pattern (confirmed via Context7).

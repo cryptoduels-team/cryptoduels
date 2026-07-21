@@ -154,5 +154,19 @@ rules:
     type: version
     target: package.json
     expect: "next@>=16.2.10"
-    description: "Next.js >= 16.2.10 obligatorio — patchea CVE-2026-44578, -44575, -44579, -45109, -27979."
+    description: "Next.js >= 16.2.10 obligatorio — patchea CVE-2026-44578, -44575, -44579, -45109, -27979, -27978 (July 2026 Security Release Program)."
     severity: error
+
+  - id: security-hardening-app/config/zod-cuid2
+    type: config
+    target: "packages/shared/src/**/*.ts"
+    expect: "z\\.cuid2\\(\\)"
+    description: "Zod CUID v2 obligatorio: z.cuid2() en lugar de z.cuid() (CUID v1 deprecated, collision-prone). Patched en 4.4.0."
+    severity: warn
+
+  - id: security-hardening-app/anti-pattern/zod-merge-with-refinements
+    type: anti-pattern
+    target: "packages/shared/src/**/*.ts"
+    expect: "\\.merge\\("
+    description: "zod .merge() throws when receiver has refinements (4.4.0+). Usar .extend() en su lugar. Patchead en #5856."
+    severity: warn

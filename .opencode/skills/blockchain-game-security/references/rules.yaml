@@ -163,3 +163,24 @@ rules:
     expect: "beforeInteractive.*untrusted|dangerouslySetInnerHTML.*untrusted"
     description: "beforeInteractive scripts must not receive untrusted data; content must be HTML-escaped (CVE-2026-44580)."
     severity: warn
+
+  - id: blockchain-game-security/config/nextjs-security-release-program
+    type: config
+    target: "package.json"
+    expect: "next.*16\\.2\\.(1[0-9]|3[0-9])|next.*>=.*16\\.2\\.9"
+    description: "Next.js MUST track monthly security releases per nextjs.org/blog Security Release Program. Current: 16.2.10+."
+    severity: error
+
+  - id: blockchain-game-security/anti-pattern/zod-merge-refinement
+    type: anti-pattern
+    target: "packages/shared/**/*.ts"
+    expect: "\\.merge\\(\\)"
+    description: "Zod 4.4.0+: .merge() throws when receiver has refinements. Use .extend() instead."
+    severity: warn
+
+  - id: blockchain-game-security/config/zod-cuid2
+    type: config
+    target: "packages/shared/**/*.ts"
+    expect: "z\\.cuid2"
+    description: "Use z.cuid2() for CUID v2. CUID v1 (z.cuid()) deprecated — collision risk."
+    severity: warn
