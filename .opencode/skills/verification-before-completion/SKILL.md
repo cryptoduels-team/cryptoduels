@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Verification Before Completion
 
-> Verificado: 2026-05-15 (Vitest 4.1+ `--reporter=agent`, Biome 2.4, Hardhat 3, viem 2.49.0, TypeScript 6.0 — principios EVERGREEN)
+> Verificado: 2026-07-21 (Vitest 4.1.10 `--reporter=agent`, Biome 2.5.4 `preset`, Hardhat 3.11.0, viem 2.55.x, TypeScript 6.0 — principios EVERGREEN)
 
 ## Overview
 
@@ -122,7 +122,8 @@ Cada capa tiene su propia secuencia obligatoria. Tests pasan ≠ capa verificada
 #### Contracts (`contracts/`)
 
 ```bash
-# 1. Tests automatizados (Hardhat 3)
+# 1. Tests automatizados (Hardhat 3.11.0)
+#    Hardhat 3.9.1+: --snapshot-check es read-only (no hace cambios)
 cd contracts && npx hardhat test           # solidity + nodejs
 cd contracts && npx hardhat test nodejs    # solo TS/node:test
 cd contracts && npx hardhat test solidity  # solo .t.sol
@@ -172,9 +173,22 @@ pnpm dlx react-doctor@latest apps/web --score
 #### Lint y Build (todos los paquetes)
 
 ```bash
-# Lint (Biome 2.4) -- exit code != 0 si hay errores
+# Lint (Biome 2.5.4) -- exit code != 0 si hay errores
+# Nota: 'recommended' deprecado en v2.5 — usar 'preset: "recommended"' en biome.json
+# biomet migrate --write para migrar config
 pnpm exec biome check .
 pnpm exec biome ci .   # CI mode: falla en warnings (más estricto)
+pnpm exec biome check . --reporter=concise  # modo agente: output reducido (ahorra tokens)
+
+# Biome 2.5.4: --watch mode en lint/check/format
+# BIOME_WATCHER_KIND/POLLING para configurar el file watcher
+
+# Reglas promoted desde nursery (v2.5.4) — pueden generar warnings nuevos:
+#   noUndeclaredClasses, noUnusedClasses, no-hex-colors, use-error-cause
+#   noShadow, no-unnecessary-conditions, no-ternary, use-spread-over-apply
+#   no-root-type, use-consistent-enum-value-type, no-hexColors, etc.
+# 73+ reglas promovidas de nursery a stable (correctness, suspicious, style, complexity, performance, security, a11y)
+#   noRestrictedDependencies: detecta deps reemplazables (e18e/replacements.fyi)
 
 # Build
 cd apps/web && pnpm run build
@@ -214,7 +228,7 @@ cd apps/worker && pnpm run build
 ```
 La invariante de contabilidad es la única garantía de solvencia. Los tests unitarios pueden pasar y aun así haber un leak. Si la skill se aplica a `contracts/`, exigir esta invariante **después de cada test que mueva fondos** antes de declarar el trabajo "completo".
 
-**On-chain verification — evento vs receipt (viem 2.49.0):**
+**On-chain verification — evento vs receipt (viem 2.55.x):**
 ```typescript
 // ❌ Confiar solo en receipt.status
 const receipt = await publicClient.waitForTransactionReceipt({ hash })
@@ -277,8 +291,9 @@ This is non-negotiable.
 | `test-driven-development` | Red-green-refactor — la verificacion es el paso final del ciclo | Verificar ciclo TDD completo |
 | `testing-patterns` | Suite completa de tests unitarios/integracion a correr | Verificar cobertura antes de PR |
 | `solidity-testing` | Comandos de verificacion para contratos Hardhat | Pre-deploy verificacion |
-| `e2e-testing-patterns` | Flujos E2E para verificar funcionalidad end-to-end | Antes de release |
+| `e2e-testing-patterns` | Playwright 1.61.x — video modes (`'on-all-retries'`, `'retain-on-first-failure'`), `page.screencast` para "video receipts", `browser.bind()` para testing agentic con MCP | Antes de release |
 | `systematic-debugging` | Si la verificacion falla, volver a investigar root cause | Cuando un test no pasa |
 | `vitest-worker-testing` | Real WS harness Q2 2026 — setup para 2 clientes WS simultáneos | Verificación runtime Worker |
 | `usdc-erc20-approval-flows` | §3.2: `parseEventLogs` para confirmar evento vs expected en transfers USDC | Verificación on-chain post-TX |
+| `playwright-best-practices` | v1.61: WebAuthn passkeys, WebStorage API, `test.abort()`, `locator.drop()`, HAR recording, `ariaSnapshot()` | E2E con auth y storage |
 | `defi-security` | Invariant checks — `sum(balances) + sum(escrows) == USDC.balanceOf` pattern | Después de cualquier test que mueva fondos |

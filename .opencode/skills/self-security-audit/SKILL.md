@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-07-11
+  Verified: 2026-07-21
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -53,7 +53,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | Echidna | **2.3.2** | Marzo 2026 — **Maintenance Mode**, Foundry test support, corpus shrinking |
 | Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes, corpus clean, parallel replay |
 | Certora Prover | **8.13.0** | Mayo 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` |
-| Semgrep | latest | Activo |
+| Semgrep | latest (v1.170.0, jul 2026) | Autofix public beta, Multimodal AI+rule-based detection |
 | OWASP ZAP | 2.17.0 | 2026 |
 | TruffleHog | latest | 800+ detectors, TruffleHog Analyze |
 
@@ -96,6 +96,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 4. Foundry      (horas, stateful invariant) → Sancov edges + inline config
 5. Certora      (horas-dias, formal)        → solo invariantes criticas (las 4 del Vault)
 6. AI review    (asincrono)                 → Claude Opus + Aderyn MCP + OZ Contracts MCP
+7. Semgrep autofix (beta) → aplicar autofix automático en findings LOW/MEDIUM de `p/owasp-top-ten` y `p/security-audit` ([semgrep.dev/blog/2026/semgrep-autofix-public-beta](https://semgrep.dev/blog/2026/semgrep-autofix-public-beta))
 7. Manual       (horas humanas)             → 12 vectores + OWASP SC + business logic
 ```
 
@@ -117,6 +118,8 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, NO se deploya.
 
+- [ ] npm v12+ compatible: verificar que dependencias no ejecuten postinstall malicioso (scripts ON por defecto) — `pnpm pack --json` audit
+- [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026)
 - [ ] Slither + Aderyn: 0 findings HIGH/CRITICAL sin justificación documentada
 - [ ] 4 invariantes formales del Vault: mínimo Foundry + Medusa passing
 - [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes
@@ -347,9 +350,9 @@ Lanzar post-MVP, antes de mainnet idealmente.
 | Área | Herramienta/Práctica | Estado |
 |---|---|---|
 | Static analysis contratos | Slither + Aderyn | Configurado |
-| SAST backend/frontend | Semgrep Pro (OWASP + security-audit) | Configurado |
+| SAST backend/frontend | Semgrep Pro (OWASP + security-audit) | Autofix public beta, Multimodal AI+rule-based detection (jul 2026) |
 | Pre-commit review | GGA hooks (design + convention) | Configurado |
-| Supply chain | Socket.dev | Integrado via GitHub |
+| Supply chain | Socket.dev | Integrado via GitHub — Suno/Shai-Hulud worm (jul 2026), jscrambler compromised (jul 2026), npm v12 install scripts ON |
 | Security docs | docs/SECURITY.md con invariantes y edge cases | Escrito |
 | Guard rules | 47 dangerous command patterns | Configurado |
 | Fuzz testing skill | Foundry fuzz skill documentado | Disponible |
@@ -363,6 +366,8 @@ Datos 2026 (publicados en investigaciones del sector):
 - **70-90% cobertura** alcanzable con toolchain completo (Slither + Aderyn + Medusa + Foundry + Certora + AI review)
 - **10-30% restante** = razonamiento humano experto sobre business logic, novel attack chains, economic exploits
 - **2026 stats**: $3.4B perdidos — Proxy/Upgradeability nueva categoría OWASP SC #10. Business Logic sube a #2. Access Control sigue #1 ($953M)
+- **Supply chain 2026**: Suno breach via Shai-Hulud worm (Jul 16), jscrambler compromised via preinstall hook (Jul 11), Miasma v3 hits 4 AsyncAPI packages (Jul 14) — npm v12 GA hace install scripts ON por defecto, amplificando riesgo ([socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm))
+- **GitHub Actions**: `pull_request_target` con checkout de código PR ahora bloqueado por defecto por GitHub (Jun 2026) — proyectos que aún lo usan deben migrar ([socket.dev/blog/github-actions-checkout-blocks-pull-request-target-checkouts](https://socket.dev/blog/github-actions-checkout-blocks-pull-request-target-checkouts))
 - **Audited apps = 10.8% of exploit losses** — tener audit no garantiza seguridad; exploits atacan business logic
 - **2026 trend**: AI dev tools introducen nuevos vectores — exposición de credentials a 2x rate vs human-only
 - **Zealynx 2026**: 5 touchpoints recomendados (architecture → mid-dev → pre-launch → fix-review → post-deploy). Red team cada 6-12 meses

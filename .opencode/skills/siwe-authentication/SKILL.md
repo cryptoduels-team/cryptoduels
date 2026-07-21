@@ -32,7 +32,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-15 (viem 2.49.0; wagmi v2.x; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-7702 no en Ronin; SIWX propuesto por Reown — no aplica a CryptoDuels)
+> Verificado: 2026-07-21 (viem 2.55.4; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWX propuesto por Reown — no aplica a CryptoDuels)
 
 ## Context Economy
 
@@ -61,7 +61,9 @@ metadata:
 | `siwe` npm | Requires `ethers.js`. Heavier. Uses `SiweMessage` class. |
 | `viem/siwe` | Pure viem. Zero extra dependencies. **Use this.** |
 
-CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.49.0, wagmi v2.x.
+CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.55.4.
+
+> **siwe-parser 3.0.0 (npm):** Lanzada 2026-07 — `validate()` eliminado en favor de `verify()`. CryptoDuels ya usa `viem/siwe`'s `verifySiweMessage()`, no el npm `siwe` package — sin breakage. Reference: <https://github.com/spruceid/siwe/releases/tag/siwe-parser-v3.0.0> — no aplica a CryptoDuels pero util para ecosistema.
 > **SIWX notice (Reown, 2026):** Reown recomienda migrar de SIWE a SIWX (multichain: EVM + Solana + Bitcoin). CryptoDuels es Ronin-only y no usa Reown AppKit — SIWE es correcto aquí. Re-evaluar si adoptamos auth cross-chain.
 
 ```typescript
@@ -86,15 +88,68 @@ import { createPublicClient, http } from "viem";
 
 `validateSiweMessage` valida estructura sin firmar; `verifySiweMessage` verifica la firma criptográfica. SIEMPRE usar el segundo en backend — nunca el primero como única defensa.
 
-### `blockNumber` / `blockTag` (smart wallet edge cases)
+### `blockNumber` / `blockTag` / `blockHash` (EIP-1898 pinning)
 
-`verifySiweMessage` acepta `blockNumber` o `blockTag` opcionales. Solo aplican cuando la firma proviene de un Smart Contract Account (EIP-1271/ERC-6492):
+`verifySiweMessage` acepta `blockNumber`, `blockTag`, `blockHash`, y `requireCanonical` opcionales — introducidos en viem 2.55.1 para EIP-1898 block pinning. Aplican solo cuando la firma proviene de un Smart Contract Account (EIP-1271/ERC-6492):
 
 ```typescript
+// Por block number
+publicClient.verifySiweMessage({ message, signature, blockNumber: 55577490n });
+
+// Por block hash (strongest pinning)
+publicClient.verifySiweMessage({ message, signature, blockHash: "0x..." });
+
+// Con requisito de canonicalidad
+publicClient.verifySiweMessage({ message, signature, blockNumber: 55577490n, requireCanonical: true });
+
+// Por block tag ("safe", "latest", etc.)
 publicClient.verifySiweMessage({ message, signature, blockTag: "safe" });
 ```
 
-Útil si necesitas verificar contra un block específico (e.g., el wallet aún no estaba desplegado en `latest` pero sí en un block más nuevo). Para EOAs el parámetro es ignorado.
+**¿Por qué blockHash pinning? (EIP-1898)**
+
+El `blockHash` es el mecanismo más fuerte de pinning:
+- `blockNumber`: el reorg puede invalidar un block en `< 32 blocks`
+- `blockHash`: referencia un punto exacto en la cadena — un reorg tendría que cambiar el hash de un bloque específico (extremadamente improbable en Ronin/Arbitrum One con 32-block finality, pero posible)
+- `requireCanonical: true`: viem hace `eth_getBlockByHash` y verifica el `number` coincide con el especificado — previene oracle manipulation
+- `blockTag` (`"safe"`, `"latest"`, `"earliest"`): práctica pero menos precisa — `"safe"` espera block seguro por consenso
+
+**EIP-1271 + blockHash pinning para smart contract wallets:**
+
+Cuando verificas una SIWE signature de un EIP-1271 wallet (Safe, Ronin Wallet smart, Waypoint contract), la verificación es una `eth_call` al contract. Si no pinneas el block, un atacante podría:
+
+1. Registrar una wallet inteligente que devuelva `true` para verificar el hash SIWE
+2. Esperar a que la wallet sea destruida/actualizada
+3. Reutilizar la firma vieja cuando ya no es válida
+
+```typescript
+// Verificación segura contra un block específico
+// Ideal para production con EIP-1271 wallets — previene verification
+// de signatures de wallets que ya no existen o cambiaron de owner
+const valid = await verifySiweMessage(publicClient, {
+  message,
+  signature,
+  domain: SIWE_DOMAIN,
+  nonce,
+  blockHash: currentBlockHash, // from viem's getBlock()
+  requireCanonical: true,
+});
+```
+
+**Cuándo usar pinning:**
+
+| Caso | Recomendación |
+|------|---------------|
+| EOA (signing desde wallet extension) | No necesario — `blockHash` ignorado para ECDSA |
+| ERC-1271 (Safe, smart wallet) | `blockHash` + `requireCanonical: true` en production |
+| ERC-6492 (pre-deployment) | `blockTag: "latest"` — el contract aún no está deployed |
+| Testing/development | Sin pinning — más flexible |
+
+> **viem 2.55.4 note:** Expiring nonces ahora default a timestamps random en el pasado para `validAfter` — evita race conditions donde el nonce se consume ANTES de que el client lo envíe. <https://github.com/wevm/viem/pull/4858>
+
+> **viem 2.55.1 note:** EIP-1898 blockHash pinning añadido a `verifySiweMessage`. <https://github.com/wevm/viem/pull/4823>
+
+Para EOAs el parámetro es ignorado.
 
 ### `generateSiweNonce`
 

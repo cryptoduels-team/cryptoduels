@@ -34,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Sentry v10.47 (OTel v2). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook.
+> Verificado: 2026-07-21. Sentry v10.67 (OTel v1.43.0 stable). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing (diagnostics-channel based auto-instrumentation for Node.js, AWS SDK, MongoDB, Redis, OpenAI, LangChain — granular span attributes for SLO computation).
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -217,7 +217,59 @@ Sentry.metrics.gauge('cryptoduels_ws_connections_active', activeCount);
 Sentry.metrics.gauge('cryptoduels_operator_ron_balance', Number(ronWei));
 ```
 
-Requirements: `@sentry/node` v10.25.0+. No extra setup beyond `Sentry.init()`.
+Requirements: `@sentry/node` v10.50.0+. No extra setup beyond `Sentry.init()`.
+
+#### Privacy-compliant SLO metrics with `dataCollection` (Sentry v10.54+)
+
+`sendDefaultPii` is deprecated (removed in v11). Use `dataCollection` to control what auto-collected data Sentry attaches to metrics and traces — critical for SLO monitoring where IP addresses and request bodies are PII:
+
+```ts
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  dataCollection: {
+    userInfo: false,          // Don't auto-capture IP from request headers
+    genAI: { inputs: false, outputs: false },
+    httpBodies: [],           // Never capture request/response bodies in SLO traces
+    httpHeaders: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+    cookies: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+    queryParams: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+  },
+});
+```
+
+- `dataCollection.userInfo` defaults to `true` when `dataCollection` is provided (Sentry v10.57+), so explicitly set `false` for privacy compliance.
+- Explicitly-set user data via `Sentry.setUser()` is always sent regardless of `dataCollection`.
+- Empty `dataCollection: {}` falls back to permissive defaults — always opt out explicitly with `dataCollection: { userInfo: false, ... }` to replicate `sendDefaultPii: false` behavior.
+- Source: [sentry-javascript v10.57.0 — `dataCollection` replaces `sendDefaultPii`](https://github.com/getsentry/sentry-javascript/releases/tag/10.57.0)
+
+#### Orchestrion Tracing (Sentry v10.62+)
+
+Sentry v10.62+ introduces Orchestrion — diagnostics-channel based auto-instrumentation that provides granular span attributes for SLO computation without manual instrumentation:
+
+- **Node.js**: Auto-instruments Express, Koa, Hono, Redis (Redis), MongoDB (Mongoose, mongodb), PostgreSQL (pg, PostgresJs), Redis (ioredis), tedious (SQL Server), OpenAI, LangChain, LangGraph via diagnostics-channel channels.
+- **AWS SDK**: Auto-instruments S3, Kinesis, DynamoDB, SecretsManager, StepFunctions, SQS, SNS, Lambda with trace propagation.
+- **Cloudflare**: Workers AI, D1, rate limiter bindings.
+- **Nuxt**: Experimental `useDiagnosticsChannelInjection` for finer-grained control.
+
+For CryptoDuels SLO monitoring, Orchestrion gives you automatic span attributes like `ATTR_*` (OpenTelemetry semantic conventions v1.43.0 stable) on every RPC call — enabling SLO computation at the span level without manual `Sentry.metrics.*` calls:
+
+```ts
+// No manual instrumentation needed — Sentry captures spans automatically
+// for Ronin RPC calls, Redis operations, and WS message handling
+// via Orchestrion diagnostics-channel injection.
+
+// Explicit trace for critical fund operations (still recommended):
+Sentry.startSpan({ name: 'createDuel', op: 'fund.operation' }, async (span) => {
+  span.setAttribute('playerId', playerId);
+  span.setAttribute('tier', tier);
+  span.setAttribute('game', gameType);
+  // ... duel creation logic
+});
+```
+
+- **Opt-in**: Orchestrion features require explicit opt-in per integration (e.g., `{ experimental_useDiagnosticsChannelInjection: true }` for Nuxt).
+- **Attribute naming**: Uses OpenTelemetry semantic conventions v1.43.0 (`ATTR_*` stable naming).
+- Source: [sentry-javascript v10.67.0 — Orchestrion tracing](https://github.com/getsentry/sentry-javascript/releases/tag/10.67.0)
 
 ### prom-client (if self-hosted Prometheus/Grafana)
 

@@ -33,7 +33,7 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-07-11. Cuatro sagas documentadas. NEVER-PAUSE rule añadida. eventKey idempotency, JSON logs, outbox y DLQ incorporados. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows son forma distinta (sin saga state machine). viem 2.55.0 estable.
+> Verificado: 2026-07-21. Cuatro sagas documentadas. NEVER-PAUSE rule añadida. eventKey idempotency, JSON logs, outbox y DLQ incorporados. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows son forma distinta (sin saga state machine). viem 2.55.0 estable. Zod 4.4 breaking changes: `.merge()` depreca → usar `.extend()`; `z.undefined()` ahora property required (afecta saga state schemas).
 
 # Saga Orchestration — CryptoDuels
 
@@ -399,5 +399,38 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 | `concurrency-patterns` | Player mutex (lockPlayers step) |
 | `resilience-patterns` | Retry con backoff para errores transitorios antes de compensar |
 | `event-driven-architecture` | Typed event bus; observer flows usan este bus |
+| `data-validation-patterns` | Zod schemas para sagas — `.extend()` reemplaza `.merge()`; validar payloads de saga steps y contextos |
 
 Full code examples: `references/saga-examples.md`
+
+---
+
+## 17. Zod 4.4 Breaking Changes (aplica a saga schemas)
+
+> Source: Zod 4.4.0 changelog — [github.com/colinhacks/zod](https://github.com/colinhacks/zod)
+
+Dos breaking changes que afectan schemas en worker saga:
+
+### 17a. `.merge()` deprecado — usar `.extend()`
+
+`.merge()` lanza si el receptor tiene `.refine()`. En saga context schemas (ej. `DuelContext` extendido con VRF data), reemplazar con `.extend()`:
+
+```typescript
+// ANTES (depreca en Zod 4.4+)
+const extendedSchema = baseSchema.merge(refinedSchema);
+
+// DESPUES (Zod 4.4+)
+const extendedSchema = baseSchema.extend(refinedSchema.shape);
+// o con refinement preservada:
+const extendedSchema = baseSchema.safeExtend(refinedSchema.shape);
+```
+
+### 17b. `z.undefined()` hace propiedad OBLIGATORIA
+
+`z.undefined()` ahora marca la propiedad como `required` en el schema. Para campos opcionales de saga state como `error?: string` o `vrfRequestId?: string`, usar `z.string().optional()` en vez de `z.string().or(z.undefined())` o `.merge()` con `z.undefined()`.
+
+### 17c. Fix catch handling (regresion 4.4.3)
+
+Correccion para `catch()` handling de keys ausentes en objetos. Si se usan `.catch()` en schemas de saga step inputs, verificar que valores por defecto no enmascaren errores de validacion reales.
+
+**Action required:** Revisar todos los schemas Zod en `apps/worker/src/saga/` y reemplazar `.merge()` por `.extend()`/`.safeExtend()`. Verificar `z.undefined()` usage en saga state schemas.

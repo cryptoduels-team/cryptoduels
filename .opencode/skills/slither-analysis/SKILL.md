@@ -28,7 +28,8 @@ scope: contracts
 
 > **Status (verified 2026-07-21):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Últimos cambios relevantes: 0.11.4 añadió `unindexed-event-address` y soporte CLZ EVM; 0.11.1 añadió call-stack info para loop detectors; 0.11.0 añadió 7 detectores oracle + `entry-points`/`cheatcode` printers. Python 3.10+ requerido (desde 0.11.5).
 
-> **TODO:** [Check for Slither 0.12 release](https://github.com/crytic/slither/releases) — monitor for breaking changes to crytic-compile/Hardhat 3 compatibility.
+>
+> **OpenZeppelin Contracts v5.6.0 (13 jun 2026):** Breaking change relevante para Slither FP. `ERC1967Proxy` y `TransparentUpgradeableProxy` ahora **OBLIGATORIO** inicializar durante construcción — deployment revierte con `ERC1967ProxyUninitialized` si no hay `initialize()` — [OZ v5.6.0 release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.0). CryptoDuels usa UUPS (no afecta directamente), pero si se importan contratos que usan ERC1967Proxy directamente, Slither detectará `missing-calls` / `missing-init-modifier` como **reales**, no FPs.
 
 > **slither-mcp v2.3.2** (3 feb 2026) — typed Python client con pydantic-ai helpers. Alternativa: [remix-project-org/slither-mcp](https://github.com/remix-project-org/slither-mcp) (TypeScript/Docker).
 
@@ -202,7 +203,9 @@ Full details → `references/false-positives-uups.md`.
 | `controlled-delegatecall` on ERC1967 | Standard UUPS mechanism | `--exclude-dependencies` |
 | `pragma` version warnings | We pin `0.8.28` — Slither sometimes misreads | `--exclude pragma` |
 | `naming-convention` on `__gap` | OZ storage gap convention — intentional | `--exclude naming-convention` |
-| `missing-zero-check` on initializer params | `initialize()` differs from constructors | Evaluate case-by-case |
+| `missing-zero-check` on initializer params | `initialize()` pattern differs from constructors | Evaluate case-by-case |
+
+**OZ v5.6.0 — Ya no es FP:** `ERC1967ProxyUninitialized` revert si `initialize()` no se llama. Slither `missing-calls` / `missing-init-modifier` son **reales** para ERC1967Proxy/TransparentUpgradeableProxy, no FPs. CryptoDuels usa UUPS (no afecta), pero importa para cualquier contrato que use ERC1967Proxy directamente — [OZ v5.6.0 release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.0).
 
 **Real risk (not FP):** UUPS "bricking" — if an upgrade removes `upgradeTo`, proxy becomes permanently immutable. Only `slither-check-upgradeability` + manual review catches this.
 

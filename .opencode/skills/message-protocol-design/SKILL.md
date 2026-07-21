@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-16. Zod 4.4 estable para validacion de mensajes (ver skill `zod-4`). ws 8.21.1 (latest, 2026-07-14) — `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. 8.21.1 bugfix: empty fragments cuentan hacia limite; defaults de `maxBufferedChunks` y `maxFragments` reducidos (fuente: https://github.com/websockets/ws/releases/tag/8.21.1). Protocolo de mensajes vigente. Zod 4: `z.uuid()` reemplaza deprecated `z.string().uuid()` (RFC 9562/4122), `z.strictObject()`/`z.looseObject()` reemplazan `.strict()`/`.passthrough()`, `z.treeifyError()`/`z.flattenError()` reemplazan deprecated `.flatten()`/`.format()`.
+> Verificado: 2026-07-21. Zod 4.4 estable para validacion de mensajes (ver skill `zod-4`). ws 8.21.1 (latest, 2026-07-14) — `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. 8.21.1 bugfix: empty fragments cuentan hacia limite; defaults reducidos (fuente: https://github.com/websockets/ws/releases/tag/8.21.1). Protocolo de mensajes vigente. Zod 4: `z.uuid()` reemplaza deprecated `z.string().uuid()` (RFC 9562/4122), `z.strictObject()`/`z.looseObject()` reemplazan `.strict()`/`.passthrough()`. Zod 4.4.0 BREAKING: `.merge()` DEPRECATED — lanza si receptor tiene `.refine()`, migrar a `.extend()` o `.safeExtend()` (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.undefined()` ahora hace propiedad REQUERIDA (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.httpUrl()` rechaza URLs malformadas; `z.base64()` recharga whitespace; `z.discriminatedUnion` no soporta `.refine()`/`.transform()` en sub-schemas (fuente: https://github.com/colinhacks/zod/issues/3237). Zod 4.4.3: fix regression handling de catch para keys objetuales ausentes (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.3).
 >
 > Refresh 2026-05 (primera iteración): añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many.
 >
@@ -391,6 +391,12 @@ export type InboundMessage = z.infer<typeof InboundMessageSchema>;
 ```
 
 > `z.discriminatedUnion` is O(1) vs O(n) `z.union` — it reads the `type` key first and branches directly. Always prefer it when the discriminator is a literal string.
+>
+> **CRITICAL — Zod 4.4 breaking changes for message schemas:**
+> - `.merge()` is now DEPRECATED and LAUNCHES if the receptor schema has `.refine()` or `.safeRefine()`. **Always use `.extend()`** (which `EnvelopeBase.extend({ type, data })` already does — this catalog uses `.extend()` pattern correctly). If migrating legacy code that uses `.merge()`, replace with `.extend({ … })` (no second arg). Source: https://github.com/colinhacks/zod/releases/tag/v4.4.0.
+> - `z.undefined()` now makes the property **required** (previously was optional). If a schema previously used `z.undefined()` to exclude a field, replace with `z.void()` on `.transform()` or remove the field entirely. Source: https://github.com/colinhacks/zod/releases/tag/v4.4.0.
+> - `z.discriminatedUnion` variants cannot use `.refine()` or `.transform()` — use `.catch()` or pre-process before the union. Source: https://github.com/colinhacks/zod/issues/3237.
+> - Zod 4.4.3 fixed a regression where `catch` on object schemas failed for absent keys — ensure all schemas use `catch(default)` as fallback. Source: https://github.com/colinhacks/zod/releases/tag/v4.4.3.
 
 ### safeParse in the WS handler (worker)
 
@@ -476,6 +482,7 @@ Factory functions that accept `DuelId` will reject a plain `string` at compile t
 | Use `z.string().uuid()` for correlation IDs | Deprecated in Zod 4, permissive validation | Use `z.uuid()` (RFC 9562/4122 compliant) |
 | Omit JSON.stringify replacer for BigInt | HARD CRASH — `TypeError` kills the entire worker process | Always use `(_, v) => typeof v === 'bigint' ? v.toString() : v` |
 | Use `ws.close()` code `1000` on rate-limit | 1000 = "Normal Closure" — misleading | Use `1008` (Policy Violation) per RFC 6455 |
+| Use `z.merge()` for message schemas | Zod 4.4+ deprecated — throws if receptor has `.refine()`, breaking all message schemas | Use `z.object().extend({ … })` pattern (already the pattern here) |
 
 ## Reference Map
 

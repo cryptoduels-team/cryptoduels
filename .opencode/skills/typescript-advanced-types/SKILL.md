@@ -13,8 +13,8 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15. TS 6.0.0 estable (2026-03-17). Bridge release: último JS-based, prepara TS 7.0 Go-native (Q2 2026). No habrá 6.1 — solo patches críticos 6.0.x.
-> Complementa: `typescript-expert` (generics básicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<>), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
+> Verificado: 2026-07-21. TS 6.0.0 estable (2026-03-17). Bridge release: último JS-based, prepara TS 7.0 Go-native (Q2 2026). Last stable JS release. TS 7.0 stable lanzado **08 jul 2026** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). Go-native, ~10x faster, ~3x memory, >95% parity. NO migrar CryptoDuels: @wagmi/cli no soporta, typescript-eslint peer dependency conflict. Evaluar Q4 2026.
+> Complementa: `typescript-expert` (generics basicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<>), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
 
 # TypeScript Advanced Types
 
@@ -439,9 +439,9 @@ test('GameResult discrimina por gameType', () => {
 | Memoria | -25% uso de memoria |
 | Editor operations | -30% latencia (autocomplete, hover, refactor) |
 
-**`--stableTypeOrdering`**: ordenamiento determinista de tipos. Útil para comparar output entre TS 6.0 y 7.0, pero penaliza ~25% de perf — solo para diagnóstico de migración.
+**`--stableTypeOrdering`**: ordenamiento determinista de tipos. En TS 7.0 stable **`stableTypeOrdering: true` es default** (no puede deshabilitarse). Útil para comparar output entre TS 6.0 y 7.0 pero penaliza ~25% de perf — solo para diagnóstico de migración.
 
-**TS 7.0 (Go-native, Q2 2026)**: 10x más rápido. TS 6.0 elimina todo lo deprecated para preparar la migración.
+**TS 7.0 (Go-native, Q2 2026, stable 08 jul 2026)**: 10x más rápido, 3x menos memoria. Parallel type-checking workers con `--checkers` (default 4), parallel project references builders con `--builders`. stable programmatic API en 7.1. NO migrar CryptoDuels hasta Q4 2026 — verificar compatibilidad con @wagmi/cli y typescript-eslint. (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
 
 ---
 

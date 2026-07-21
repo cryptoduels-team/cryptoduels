@@ -29,12 +29,12 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-05-15"
+  updated: "2026-07-21"
 ---
 
 # RNS Integration Skill
 
-> Verified: 2026-05-15 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget v0.0.5, wagmi ^2.14.11, viem 2.x. Added: batch resolution, caching strategy, duel screen pattern, identity anti-pattern.
+> Verified: 2026-07-21 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget v0.0.6 (Saigon chainId fix, PR #72), wagmi ^2.14.11, viem 2.x, TanStack Query 5.101.3+ (partialMatchKey array perf fix, PR #11084). Added: batch resolution, caching strategy, duel screen pattern, identity anti-pattern.
 
 ## 1. What is RNS
 
@@ -55,7 +55,9 @@ Every `.ron` domain owner automatically gets an equivalent `.ron.id` domain comp
 
 ## 2. Hooks from tanto-widget
 
-Both hooks are exported from `@sky-mavis/tanto-widget` v0.0.5. No additional package required. Powered by Wagmi v2 + TanStack Query internally.
+Both hooks are exported from `@sky-mavis/tanto-widget` v0.0.6. No additional package required. Powered by Wagmi v2 + TanStack Query internally.
+
+> tanto-widget 0.0.6 (Feb 6 2026) — fix de Saigon chainId (PR #72, commit `b368781`). If the project uses Saigon testnet, update is required: the incorrect chainId in v0.0.5 can cause signature/validations issues on testnet. Source: https://github.com/skymavis/tanto-kit/pull/72
 
 ```typescript
 import { useRnsName, useRnsAddress } from '@sky-mavis/tanto-widget';
@@ -109,6 +111,8 @@ export const queryClient = new QueryClient({
 **Why 24h and not `Infinity`:** Names can expire (90-day grace) or be transferred. `Infinity` risks showing stale names to users who have sold or let their domain lapse. 24h is a safe balance — fresh enough to catch transfers within a day, stale enough to avoid excessive RPC calls.
 
 **Do not add your own localStorage cache layer** on top. TanStack Query's built-in cache + these TTLs are sufficient. Adding a second cache layer introduces desync bugs.
+
+> TanStack Query 5.101.3 (Jul 20 2026) — `partialMatchKey` array perf fix (PR #11084): array keys are now compared by indexed element iteration instead of recursive arrow function allocation. Impact: batch resolution queries with array-type query keys see reduced computation. Source: https://github.com/TanStack/query/pull/11084
 
 ## 4. Display Pattern — PlayerName Component
 

@@ -12,7 +12,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 1.3.0
+  version: 1.4.0
   sources:
     - Apple Human Interface Guidelines (2025-2027)
     - WWDC23 "Animate with Springs"
@@ -22,13 +22,13 @@ metadata:
     - Apple HIG Design Principles reintroduced (June 8, 2026)
     - Apple Developer — Liquid Glass Technology Overview
     - Apple Music web player Liquid Glass redesign (April 2026)
-    - Motion (ex Framer Motion) v12.42.2 documentation — motion.dev
+    - Motion (ex Framer Motion) v12 documentation — motion.dev (verified 2026-07-21)
     - iOS 27 Motion Design Guide
     - Apple HIG accessibility audit — Infinum & letsdev.de (2026)
     - UX psychology research on dopamine feedback loops
 ---
 
-> Verificado: 2026-07-09 (delta v1.3.0: WWDC26 Liquid Glass refinements — transparency slider, macOS 27 "Golden Gate" rename, sidebar refraction beneath, color icons returned, contrast boost via diffusion; Motion 12.38.0 → 12.42.2; `animateView()` API; hover collision detection; Design Principles reintroduced June 2026)
+> Verificado: 2026-07-21 (delta v1.4.0: MotionConfig `reducedMotion="user"` site-wide pattern; `visualDuration` spring param; `restDelta`/`restSpeed` spring tuning; accessibility guide updated to show `MotionConfig` + `useReducedMotion` dual approach)
 
 ## Context Economy
 
@@ -113,7 +113,37 @@ For web: use `overscroll-behavior: contain` to prevent browser bounce, then impl
 - Content-critical transitions: loading states should appear immediately, not fade in
 - User preference: respect `prefers-reduced-motion` for DECORATIVE animations. **CryptoDuels exception**: navigational scroll ALWAYS animates 600ms easeInOutCubic.
 
-> **Reduced-motion CSS**: see [references/design-tokens.md](references/design-tokens.md)
+> **Full site-wide reduced motion**: see `$MotionConfig$` `reducedMotion="user"` below, and [references/design-tokens.md](references/design-tokens.md) for CSS fallbacks.
+
+### 1.11 Site-Wide Reduced Motion via MotionConfig (Motion v12+)
+
+`useReducedMotion()` is per-component. For a site-wide policy, wrap your app shell with `$MotionConfig$`:
+
+```tsx
+// Import from "motion/react" — NOT "framer-motion"
+import { motion, MotionConfig } from "motion/react";
+
+// In the app root (layout.tsx or provider):
+function AppProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <MotionConfig reducedMotion="user">
+      {/* All child motion components auto-disable transform/layout animations
+          when the user has Reduced Motion enabled on their device.
+          opacity and color transitions still play. */}
+      {children}
+    </MotionConfig>
+  );
+}
+```
+
+Options for `$MotionConfig.reducedMotion$`:
+- `"user"` — respect OS setting (default for most users, recommended)
+- `"always"` — enforce reduced motion (useful for debugging, or accessibility-first apps)
+- `"never"` — ignore reduced motion (default if not set)
+
+When `reducedMotion="user"` is active, all `$motion$` components automatically disable transform and layout animations (scale, translate, rotate, layoutId morphing) while allowing opacity and color transitions to play. This means the interface remains functional — transitions still use fade-in/fade-out instead of slide-in/scale — avoiding the worst case of completely static UI.
+
+**CryptoDuels application**: put `$MotionConfig$` at the app root in `apps/web/src/app/layout.tsx` or in the provider wrapper, so the entire site respects the user's motion preference by default. Keep per-component `$useReducedMotion()$` overrides only where you need bespoke behavior (e.g. the game result animations section in `references/adaptation-cryptoduels.md`).
 
 ### 1.10 WWDC 2026: Liquid Glass Refinements
 
@@ -367,9 +397,9 @@ Ratio: **95% predictable, 5% surprising**. The button always scales on press (pr
 
 ## 8. IMPLEMENTATION CHECKLIST
 
-> **Full checklist** (19 items): see [references/implementation-checklist.md](references/implementation-checklist.md)
+> **Full checklist** (20 items): see [references/implementation-checklist.md](references/implementation-checklist.md)
 
-Key items: spring physics for all motion, `motion/react` imports, `whileTap` press feedback, asymmetric hover timing, weight-based hierarchy, single accent color, `py-16` minimum padding, layered shadows, elevated dark mode surfaces, `prefers-reduced-motion` + `prefers-reduced-transparency` fallbacks.
+Key items: spring physics for all motion, `motion/react` imports, `$MotionConfig$` `reducedMotion="user"` at app root, `whileTap` press feedback, asymmetric hover timing, weight-based hierarchy, single accent color, `py-16` minimum padding, layered shadows, elevated dark mode surfaces, `prefers-reduced-motion` + `prefers-reduced-transparency` fallbacks.
 
 ---
 

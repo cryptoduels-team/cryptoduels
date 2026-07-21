@@ -1,6 +1,6 @@
 ---
 name: react-component-testing
-description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats.
+description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(). Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock.
 scope: frontend
 auto_invoke:
   - "Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router"
@@ -8,7 +8,7 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-07-16
+> Verificado: 2026-07-21
 
 ## Stack
 
@@ -338,6 +338,41 @@ render(<BoundaryWrapper />, { onCaughtError: () => {} });
 - `importOriginal` with optimizer — fixed import resolution
 - Pool crash prevention — test runs no longer hang on worker crash
 - `vi.mock` hoisting for vite-plus/import — improved mock hoisting
+
+### `toMatchScreenshot` (Vitest 4.0)
+
+Visual regression for component screenshots:
+
+```ts
+it('renders GameCard', () => {
+  render(<GameCard game={mockGame} />);
+  expect(screen.getByRole('button')).toMatchScreenshot('game-card-normal');
+});
+```
+
+Requires baseline images in `__screenshots__/`. Compare rendered DOM snapshots to detect visual regressions.
+
+### `expect.assert` for type narrowing (Vitest 4.0)
+
+Narrow assertion arguments to specific types — useful for numeric assertion counts in tests:
+
+```ts
+expect.assert(1); // Narrows: subsequent assertions must pass exactly 1
+expect.hasAssertions(); // At least 1
+```
+
+### `vi.when()` — delayed mock implementations (Vitest 5 beta)
+
+Defer mock resolution until a condition is met — useful for viem/Wagmi mocks that resolve after transaction confirmation:
+
+```ts
+const writeTx = vi.fn();
+vi.when(() => writeTx.mock.calls.length > 0, async () => {
+  return { hash: '0x1234...' };
+});
+```
+
+Forward-looking — not yet stable in Vitest 4.x, but watch for adoption.
 
 ### Forward-looking: Vitest 5 beta (breaking changes to watch)
 

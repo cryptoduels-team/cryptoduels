@@ -298,7 +298,7 @@ function Spinner({ className, ...props }: React.SVGProps<SVGSVGElement>) {
 
 ---
 
-## 7. `useWaitForTransactionReceipt` — Reactive Hook Pattern
+## 6. `useWaitForTransactionReceipt` — Reactive Hook Pattern
 
 For standalone flows where the UI drives tx tracking independently (e.g., a revoke flow, a UI that monitors an externally-initiated tx):
 
@@ -330,7 +330,7 @@ function useTxStatus(hash: Hash | undefined) {
 
 ---
 
-## 6. Roadmap & Re-Evaluation Triggers
+## 7. Roadmap & Re-Evaluation Triggers
 
 Re-open this skill when ANY of the following happens:
 

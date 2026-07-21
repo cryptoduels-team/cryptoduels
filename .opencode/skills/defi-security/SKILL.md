@@ -50,7 +50,7 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-07-11 — Refresh Q3 2026 (OWASP SC Top 10 2026 confirmado; Slither 0.11.5 con 7+ nuevos detectores desde v0.11.0; nuevos incidentes H1 2026: BonkDAO $19.3M, SecondFi $2.4M, Secret Network $4.67M, Aztec $4.5M, Humanity Protocol $36.4M, Gravity Bridge $5.4M; OZ Contracts CLI + Skills + Continuous Security Program).
+> **Verificado**: 2026-07-21 — Refresh Q3 2026.2 (OZ Contracts v5.6.0 breaking: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy, throws `ERC1967ProxyUninitialized` — no optional in constructor, PR #5906; OZ v5.7.0-rc.0: new `ERC1967Clones` library for minimal proxy deploy via CREATE/CREATE2, new `SafeERC20.tryGetDecimals()` helper for safe decimal queries); OWASP SC Top 10 2026 (Slither 0.11.5).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna->Medusa/Halmos toolchain (ver skills hermanas).
 
@@ -123,13 +123,15 @@ CryptoDuelsVault usa UUPS proxy via `hardhat-deploy`. Las 6 vulnerabilidades cri
 
 ## Seguridad ERC-20 / Token
 
-### SafeERC20 Patterns (OZ v5)
+### SafeERC20 Patterns (OZ v5+)
 
 ```solidity
 using SafeERC20 for IERC20;
 usdc.safeTransfer(recipient, amount);
 usdc.safeTransferFrom(sender, address(this), amount);
 usdc.forceApprove(spender, amount);
+// OZ v5.7.0+: tryGetDecimals si el token no reporta decimals
+uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if revert
 ```
 
 ### USDC Blacklist Impact
@@ -157,6 +159,30 @@ usdc.forceApprove(spender, amount);
 3. **Operator acotado**: OPERATOR_ROLE solo puede `createDuel`
 4. **VRF unico**: Solo el coordinator address (immutable) puede triggear `rawFulfillRandomSeed`
 5. **Fee caps**: `feeBps <= MAX_FEE_BPS` — hardcoded upper bound
+
+## OpenZeppelin Breaking Changes — v5.6.0 (CRITICO)
+
+**BREAKING**: ERC1967Proxy y TransparentUpgradeableProxy ahora **obligatoriamente deben inicializarse durante la construcción**. El deploy ahora revierte con error `ERC1967ProxyUninitialized` si no hay `initialize()` durante la creación del proxy. ([PR #5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906))
+
+**CryptoDuels impact**: DIRECTO y BLOCKER.
+
+- **hardhat-deploy**: Al usar `UUPSUpgradeable` con `hardhat-deploy`, el deploy script debe invocar `initialize()` **dentro** del deploy, no como paso separado post-deploy. Si `hardhat-deploy` crea el proxy primero y luego llama `initialize()` en una tx separada, ahora **falla**.
+- **Ronin constraint**: Solo UUPS permitido. ERC1967Proxy con inicialización post-deploy ya no funciona. El constructor de la implementation debe incluir `initialize()` o el deploy debe usar factory pattern donde `initialize()` se llama concurrente con proxy creation.
+- **Verificación**: Si un deploy script de `hardhat-deploy` no inicializa inline, ver que `hardhat-deploy` usa `deployUpgrades` mode que maneja initialization correcta.
+
+```solidity
+// OZ v5.6.0: initialize() debe ocurrir durante proxy creation
+// NO hacer: deploy proxy → luego llamar initialize() desde tx separada
+// HACER: factory pattern con initialize inline
+```
+
+## OpenZeppelin v5.7.0-rc.0 — Nuevas Features Relevantes
+
+**`ERC1967Clones`** — Biblioteca para deploy minimal ERC-1967 proxies via `CREATE`/`CREATE2` ([release notes](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)). Útil para CryptoDuels si se necesita:
+- Deploy de implementation contracts con proxy pattern sin depender de un admin (upgradeability sin owner centralizado)
+- Test de upgrade path en integration tests sin hardhat-deploy
+
+**`SafeERC20.tryGetDecimals()`** — Helper para query decimals sin revertir si el token los omite ([PR](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). Útil cross-chain bridges donde algunos tokens no reportan decimals.
 
 ## Auditoria y Tooling
 
@@ -269,7 +295,7 @@ Circle can pause USDC globally. If paused: **degraded mode** — worker blocks n
 
 **Drift Protocol lesson** (abr 2026, $285M): NO rompio codigo, rompio proceso humano via durable nonces. Safe proposals expiracion <24h, decode calldata offline, two-eyes verbal antes de firmar.
 
-**OpenZeppelin developments 2026**: Contracts CLI (Apr), OpenZeppelin Skills for AI agents (Mar), Continuous Security Program (May), Defender sunset confirmed (Jun 2025). No Critical/High advisories for OZ v5 since GHSA-9rcw-c2f9-2j55 (Jul 2025, Low).
+**OpenZeppelin developments 2026**: Contracts CLI (Apr), OpenZeppelin Skills for AI agents (Mar), Continuous Security Program (May), Defender sunset confirmed (Jun 2025). **v5.6.0 BREAKING**: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy — throws `ERC1967ProxyUninitialized` if not initialized during construction (PR #5906). **v5.7.0-rc.0**: new `ERC1967Clones` library, `SafeERC20.tryGetDecimals()`. No Critical/High advisories for OZ v5 since GHSA-9rcw-c2f9-2j55 (Jul 2025, Low).
 
 ## Gotchas — Errores Comunes
 
@@ -277,12 +303,13 @@ Circle can pause USDC globally. If paused: **degraded mode** — worker blocks n
 |---|--------|-------------|-----|
 | 1 | Revisar solo el contrato sin verificar el deploy script | Initializer no llamado | Siempre revisar `deploy/` junto con `.sol` |
 | 2 | Asumir que `msg.sender` en VRF callback es el jugador | Es el VRF coordinator, no el user | Callback solo debe llamar logica interna |
-| 3 | No verificar que `USDC.approve` usa monto exacto | Approval infinito = riesgo | ALWAYS exact approval, NEVER `type(uint256).max` |
-| 4 | Ignorar re-entrancy en funciones view | Views llamadas en mid-transaction ven estado dirty | No depender de views para decisiones criticas |
-| 5 | No testear `cancelDuel` + `withdraw` durante pausa | Deben funcionar SIEMPRE | Test explícito: pause -> cancel -> withdraw |
-| 6 | Auditar codigo incompleto | Findings se vuelven stale | Esperar 85-90% de completitud |
-| 7 | No code freeze durante auditoria | Cambios invalidan findings | Tag commit hash; no cambios durante audit |
-| 8 | Publicar auditoria parcial | Destruye confianza | Publicar el reporte completo |
+| 3 | Deploy proxy UUPS sin `initialize()` inline (OZ v5.6.0+) | Deploy falla con `ERC1967ProxyUninitialized` | Factory pattern con `initialize()` concurrente con proxy creation |
+| 4 | Asumir que `USDC.approve` usa monto exacto | Approval infinito = riesgo | ALWAYS exact approval, NEVER `type(uint256).max` |
+| 5 | Ignorar re-entrancy en funciones view | Views llamadas en mid-transaction ven estado dirty | No depender de views para decisiones criticas |
+| 6 | No testear `cancelDuel` + `withdraw` durante pausa | Deben funcionar SIEMPRE | Test explícito: pause -> cancel -> withdraw |
+| 7 | Auditar codigo incompleto | Findings se vuelven stale | Esperar 85-90% de completitud |
+| 8 | No code freeze durante auditoria | Cambios invalidan findings | Tag commit hash; no cambios durante audit |
+| 9 | Publicar auditoria parcial | Destruye confianza | Publicar el reporte completo |
 
 ## Reference Map
 
