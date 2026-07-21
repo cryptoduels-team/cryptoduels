@@ -2,10 +2,12 @@
 
 > **Motion v12 (2026)**: `framer-motion` fue renombrado a `motion`. Usar `import { motion, useSpring, useScroll } from "motion/react"` en todos los archivos. El paquete npm es `motion@^12` (12.42.2 a julio 2026). No hay breaking changes de API para React — solo el import path.
 > Fixs relevantes en v12:
-> - `useSpring` ya no varia por framerate (60Hz vs 120Hz) — comportamiento consistente en dispositivos de 90/120Hz
-> - `useSpring` anade `skipInitialAnimation` (v12.36.0) para omitir la animacion inicial al montar
+> - `useSpring` ya no varía por framerate (60Hz vs 120Hz) — comportamiento consistente en dispositivos de 90/120Hz
+> - `useSpring` añade `skipInitialAnimation` (v12.36.0) para omitir la animación inicial al montar
 > - `animateView()` API disponible desde core (julio 2026) — View Transition API sin dolor
 > - Hover collision detection mejorado (junio 2026) — fast pointer movements no pierden elements
+> - `visualDuration` param para spring tuning fácil (reemplaza duration+stiffness combos)
+> - `restDelta`/`restSpeed` para control preciso de cuándo la spring se detiene
 
 Complete mapping of Apple spring parameters to Motion (ex Framer Motion), with specific configs for common UI patterns.
 
@@ -36,6 +38,7 @@ damping (bounce < 0)  = (4 * PI) / (duration * (1 + bounce))
 | `interactive` | 0.15 | 0 | 1755 | 83.8 | 1 | Gesture-driven, ultra-responsive |
 | `heavy` | 0.6 | 0 | 109.7 | 20.9 | 2 | Dragging something weighty |
 | `flattened` | 0.5 | -0.3 | 158 | 35.9 | 1 | Background, non-interactive |
+| `crisp` | 0.3 | 0 | 322 | 35.9 | 0.8 | Sharp, snappy — fast UI (new) |
 
 ### Framer Motion Code
 
@@ -54,6 +57,17 @@ const transition = shouldReduce
 // that should NOT animate on first mount
 const y = useSpring(0, { stiffness: 200, damping: 20, skipInitialAnimation: true });
 
+// visualDuration (Motion v12+) — easier spring tuning
+// The "visual duration" is how long the animation feels — the bulk of the
+// transition completes before this time, the "bouncy tail" happens after.
+// Much easier to reason about than stiffness/damping pairs.
+const x = useSpring(0, { visualDuration: 0.5, bounce: 0.2 });
+
+// restDelta / restSpeed (Motion v12+) — control when the spring stops
+// restSpeed: stop when absolute velocity drops below this (units/sec)
+// restDelta: stop when distance to target drops below this
+const z = useSpring(0, { restSpeed: 0.05, restDelta: 0.005 });
+
 // Presets as Motion transition objects
 export const springPresets = {
   snappy:      { type: "spring", duration: 0.35, bounce: 0.15 },
@@ -64,6 +78,9 @@ export const springPresets = {
   interactive: { type: "spring", duration: 0.15, bounce: 0 },
   heavy:       { type: "spring", stiffness: 120, damping: 20, mass: 2 },
   flattened:   { type: "spring", duration: 0.5,  bounce: -0.3 },
+  crisp:       { type: "spring", stiffness: 500, damping: 40, mass: 0.8 },
+  // visualDuration preset — bulk of animation complete in 0.4s, bouncy tail after
+  crispVD:     { type: "spring", visualDuration: 0.4, bounce: 0.2 },
 } as const;
 
 // Physics-level presets (for useSpring and fine control)
