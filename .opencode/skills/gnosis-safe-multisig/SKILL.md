@@ -35,9 +35,10 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-05-15** — protocol-kit `7.0.0` / api-kit `4.1.0` / types-kit `3.1.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
+> **Verificado: 2026-07-21** — protocol-kit `7.1.0` (r71, Apr 22 2026) / api-kit `4.1.0` / types-kit `3.1.0` / relay-kit `5.0.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
 > **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
 > **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
+> **protocol-kit v7.1.0 (Apr 2026):** new public exports `SAFE_FEATURES` and `hasSafeFeature` — per-version feature gating instead of string-comparison. See [r71 release](https://github.com/safe-global/safe-core-sdk/releases/tag/r71).
 
 # Gnosis Safe Multisig on Ronin
 
@@ -79,12 +80,12 @@ Safe acts as the `owner` of UUPS proxies. All privileged calls
 ## 3. SDK Setup
 
 ```bash
-pnpm add @safe-global/protocol-kit@^7.0.0 \
+pnpm add @safe-global/protocol-kit@^7.1.0 \
          @safe-global/api-kit@^4.1.0 \
          @safe-global/types-kit@^3.1.0
 ```
 
-**Versiones (May 2026):** protocol-kit `7.0.0`, api-kit `4.1.0`, relay-kit `5.0.0`, sdk-starter-kit `4.0.0`, types-kit `3.1.0`, testing-kit `0.3.0`.
+**Versiones (Jul 2026):** protocol-kit `7.1.0` (r71, Apr 2026), api-kit `4.1.0`, relay-kit `5.0.0`, sdk-starter-kit `4.0.0`, types-kit `3.1.0`, testing-kit `0.3.0`.
 
 **Breaking changes v7.0.0 (Ronin-relevantes):**
 
@@ -94,7 +95,12 @@ pnpm add @safe-global/protocol-kit@^7.0.0 \
 | Default verifier eliminado | Si subías de v6.x, auditar flujos de firma customizados antes de migrar |
 | `SafeVersion` type incluye `'1.5.0'` | Actualizar exhaustive type checks si usas `switch` sobre `safeVersion` |
 | `safeWebAuthnSignerFactoryAddress` en `ContractNetworksConfig` | Campo nuevo en el schema. Para Ronin v1.3.0: **omitir o dejar vacío** — WebAuthn requiere v1.4.1+; el SDK no lo usa con v1.3.0 Safes |
-| New exports: `SAFE_FEATURES`, `hasSafeFeature` | Usar para gate de features por version en vez de `if (safeVersion === '1.4.1')` |
+
+**New features v7.1.0 (r71, Apr 2026):**
+
+| Feature | Uso |
+|---|---|
+| `SAFE_FEATURES` y `hasSafeFeature` exportados públicamente | Permite gatear features por version Safe sin `if (safeVersion === '1.4.1')`. Útil post-migracion a v1.4.1/v1.5.0 cuando llegue a Ronin. Ver [PR #1326](https://github.com/safe-global/safe-core-sdk/pull/1326) |
 
 **CRITICAL:** Use `safeVersion: '1.3.0'`. Ronin canonical singletons are v1.3.0; v1.4.1 and v1.5.0 are NOT canonically deployed on Ronin (mainnet 2020 / Saigon 202601) — passing them causes "contract not deployed" errors. Verify status before any migration:
 
@@ -399,6 +405,7 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 **External refs:**
 - Safe SDK docs: https://docs.safe.global/sdk/protocol-kit
 - protocol-kit v7.0.0 release: https://github.com/safe-global/safe-core-sdk/releases
+- protocol-kit r71 (7.1.0): https://github.com/safe-global/safe-core-sdk/releases/tag/r71
 - Ronin multisig UI (Den): https://ronin.safe.onchainden.com (old URL redirects here)
 - protocol-kit v7 migration guide: https://docs.safe.global/sdk/protocol-kit/guides/migrate-to-v7
 - Ronin Transaction Service: https://transaction.multisig.roninchain.com

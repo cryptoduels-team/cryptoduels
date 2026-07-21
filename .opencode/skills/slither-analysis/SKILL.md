@@ -11,7 +11,7 @@ triggers:
   - security scan solidity
   - vulnerability scan contracts
   - slither-mcp
-verified: 2026-07-11
+verified: 2026-07-21
 auto_invoke:
   - "run slither on contracts"
   - "static analysis solidity"
@@ -26,7 +26,9 @@ scope: contracts
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
-> **Status (verified 2026-07-11):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Últimos cambios relevantes: 0.11.4 añadió `unindexed-event-address` y soporte CLZ EVM; 0.11.1 añadió call-stack info para loop detectors; 0.11.0 añadió 7 detectores oracle + `entry-points`/`cheatcode` printers. Python 3.10+ requerido (desde 0.11.5).
+> **Status (verified 2026-07-21):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Últimos cambios relevantes: 0.11.4 añadió `unindexed-event-address` y soporte CLZ EVM; 0.11.1 añadió call-stack info para loop detectors; 0.11.0 añadió 7 detectores oracle + `entry-points`/`cheatcode` printers. Python 3.10+ requerido (desde 0.11.5).
+
+> **TODO:** [Check for Slither 0.12 release](https://github.com/crytic/slither/releases) — monitor for breaking changes to crytic-compile/Hardhat 3 compatibility.
 
 > **slither-mcp v2.3.2** (3 feb 2026) — typed Python client con pydantic-ai helpers. Alternativa: [remix-project-org/slither-mcp](https://github.com/remix-project-org/slither-mcp) (TypeScript/Docker).
 

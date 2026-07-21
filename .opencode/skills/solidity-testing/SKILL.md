@@ -41,26 +41,29 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-05-15 — Hardhat 3.4.5 stable, `hardhat-node-test-runner` ^3.0.15, rocketh ^0.19.7, fast-check ^4.8.0 (4.7 documentado). Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
+> Verificado: 2026-07-21 — Hardhat 3.11.0 stable, `hardhat-node-test-runner` latest, rocketh latest, fast-check latest. Asserts actualizados a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto. Amsterdam experimental + gas cap + lazy-load incluidos.
 
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.4.5** (stable; bootstrap optimizado en 3.4.5) |
+| Framework | Hardhat | **3.11.0** (stable) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
-| Test runner | `@nomicfoundation/hardhat-node-test-runner` **^3.0.15** | node:test recomendado (nativo Node, sin deps externas) |
+| Test runner | `@nomicfoundation/hardhat-node-test-runner` | node:test recomendado (nativo Node, sin deps externas) |
 | Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` ^0.19.7 | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
 | Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` | Incluye `anyValue` predicate |
 | Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
 | Upgrade Testing | `@openzeppelin/hardhat-upgrades` | Solo tests locales — NO usar para deploy en Ronin |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
 | Gas Reporter | Built-in (HH3 `--gas-stats`) o `hardhat-gas-reporter` v2.3+ (HH2) | — |
-| Property testing | `fast-check` **^4.8.0** | 4.7: `stringMatching` Unicode, `fc.json()` reversible/shrinkable |
+| Property testing | `fast-check` | Latest (4.9+) | 4.7+: `stringMatching` Unicode, `fc.json()` reversible/shrinkable |
 | Language | TypeScript (strict) | 5.x (5.7.3+ si usando Wagmi v3) |
 
-> **HH 3.4.5 (May 2026)**: bootstrap optimizado (coverage/gas managers lazy-loaded, Ignition diferido). Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` ^3.0.15 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`. Beta restante: Ledger plugin, gas-stats en TS tests (funciona en Solidity tests).
+> **HH 3.4.5 (May 2026)**: bootstrap optimizado (coverage/gas managers lazy-loaded, Ignition diferido). Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`. Beta restante: Ledger plugin, gas-stats en TS tests (funciona en Solidity tests).
+> **HH 3.9.1**: `--snapshot-check` ahora read-only (no reescribe `.gas-snapshot`) — [PR #8391](https://github.com/NomicFoundation/hardhat/pull/8391). Lazy load dependencies → faster bootstrap — [PR #8367](https://github.com/NomicFoundation/hardhat/pull/8367). Gas cap configurable en Solidity Tests via `test.solidity.transactionGasCap` — [PR #8400](https://github.com/NomicFoundation/hardhat/pull/8400).
+> **HH 3.10.0**: Experimental Amsterdam hardfork (EIP-7708) — [PR #8431](https://github.com/NomicFoundation/hardhat/pull/8431). Soporte `memoryLimit` y `timeout` en fuzz/invariant config — [PR #8411](https://github.com/NomicFoundation/hardhat/pull/8411). Fix Solidity tests con outputs grandes — [PR #8414](https://github.com/NomicFoundation/hardhat/pull/8414).
+> **HH 3.11.0**: Amsterdam experimental: EIP-7778 (block gas accounting sin refunds) + EIP-7928 (block-level access lists) — [PR #8447](https://github.com/NomicFoundation/hardhat/pull/8447). Fix JSON-RPC traces omitiendo event logs — [PR #8447](https://github.com/NomicFoundation/hardhat/pull/8447).
 > **hardhat-deploy v2 + rocketh ^0.19.7**: ESM nativo, `rocketh/config.ts` (named accounts), `deployViaProxy` declarativo, HCR para dev loop. Fixtures de test: `loadAndExecuteDeploymentsFromFiles()` + `networkHelpers.loadFixture()`. CryptoDuels aún usa fixtures manuales — migración opcional cuando se normalice rocketh.
 
 ## Test Runner: node:test vs Mocha (HH3)
@@ -407,14 +410,23 @@ GitHub Actions: compile → test → coverage → gas report. Workflow: [referen
 
 ## Hardhat 3: Solidity Tests & Fuzz Nativo
 
-HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` prefix. Ejecución: `npx hardhat test solidity`. Config: `fuzz.runs`, `fuzz.seed`, `fuzz.dictionaryWeight` en `hardhat.config.ts`.
+HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` prefix. Ejecución: `npx hardhat test solidity`. Config: `fuzz.runs`, `fuzz.seed`, `fuzz.dictionaryWeight` en `hardhat.config.ts` bajo `test.solidity`.
 
-> Deep dive: [references/solidity-fuzz-testing.md](references/solidity-fuzz-testing.md) — Solidity test structure, fuzz test examples (CoinFlip, Dice, HigherLower), fuzzer config.
+> Deep dive: [references/solidity-fuzz-testing.md](references/solidity-fuzz-testing.md) — Solidity test structure, fuzz test examples (CoinFlip, Dice, HigherLower), fuzzer config, gas cap, timeout.
 > **Property-based testing avanzado** (Echidna invariants, Foundry `vm.assume`/`bound`): ver `defi-security/SKILL.md`.
+
+## Amsterdam Experimental (HH 3.10+ — Ronin no aplica aún)
+
+HH 3.10+ incluye soporte experimental para el hardfork Amsterdam de Ethereum L1. **No relevante para Ronin** (que usa OP Stack con fork `isthmus`), pero útil si se testean contratos Cross-L1.
+
+- HH 3.10: EIP-7708 (ETH transfers emit log) — [PR #8431](https://github.com/NomicFoundation/hardhat/pull/8431)
+- HH 3.11: EIP-7778 (gas accounting sin refunds) + EIP-7928 (block-level access lists) — [PR #8447](https://github.com/NomicFoundation/hardhat/pull/8447)
+
+Config: `networks.hardhatAmsterdam: { type: "edr-simulated", chainType: "l1", hardfork: "amsterdam" }`
 
 ## fast-check 4.x: Highlights para CryptoDuels
 
-Proyecto usa `^4.8.0`. Novedades clave (changelog oficial más reciente: [4.7.0, abr 2026](https://fast-check.dev/blog/2026/04/18/whats-new-in-fast-check-4-7-0)):
+Proyecto usa `^4.9.0`. Novedades clave (changelog oficial más reciente: [4.7.0, abr 2026](https://fast-check.dev/blog/2026/04/18/whats-new-in-fast-check-4-7-0)):
 
 | Versión | Feature | Relevancia |
 |---------|---------|------------|

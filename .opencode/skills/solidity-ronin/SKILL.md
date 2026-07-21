@@ -2,8 +2,8 @@
 name: solidity-ronin
 description: >-
   Smart contract development on Ronin blockchain (now Ethereum L2 via OP Stack, migrated 2026-05-12)
-  with Solidity 0.8.28, UUPS proxy via hardhat-deploy, Ronin VRF integration,
-  OpenZeppelin v5 upgradeable, and Sourcify verification.
+  with Solidity 0.8.28 (project pin) / 0.8.35 (latest compiler), UUPS proxy via hardhat-deploy,
+  Ronin VRF integration, OpenZeppelin v5.6.1, and Sourcify verification.
   Use when writing Solidity contracts, deploying to Ronin/Saigon, integrating VRF, or working with
   hardhat-deploy and UUPS proxies. Triggers on .sol files, hardhat.config, deploy/ scripts,
   CryptoDuelsVault, GameResolver, VRF, UUPS, proxy, Ronin, Saigon.
@@ -46,14 +46,14 @@ metadata:
 
 ## Ronin Gotchas (CRITICAL — overrides general knowledge)
 
-> **Verificado: 2026-05-15** (refresh trimestral blockchain). **Hardfork L2 COMPLETADO: 12 mayo 2026** (block 55,577,490). Ronin es ahora Ethereum L2 (OP Stack).
+> **Verificado: 2026-07-21** (refresh trimestral blockchain). **Hardfork L2 COMPLETADO: 12 mayo 2026** (block 55,577,490). Ronin es ahora Ethereum L2 (OP Stack).
 
 These rules override default Solidity/EVM knowledge. Violating any = broken deploy or lost funds.
 
 | # | Rule | Why |
 |---|------|-----|
 | 1 | **UUPS only** — NEVER `TransparentUpgradeableProxy` + OZ v5 | OZ v5 auto-creates ProxyAdmin, which is NOT whitelisted on Ronin. Deploy fails silently. |
-| 2 | **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` | Same ProxyAdmin issue. `hardhat-deploy` (v2 / rocketh, ya portado a Hardhat 3) maneja UUPS correctamente en Ronin. |
+| 2 | **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` | Same ProxyAdmin issue. `hardhat-deploy` (v2 / rocketh, ya portado a Hardhat 3) maneja UUPS correctamente en Ronin. **Hardhat 3.11.0** — latest stable. Features: `[--snapshot-check](https://github.com/NomicFoundation/hardhat/pull/8391)` (read-only baseline), configurable test gas cap ([#8234](https://github.com/NomicFoundation/hardhat/pull/8234)), lazy-loaded dependencies ([#8367](https://github.com/NomicFoundation/hardhat/pull/8367)). Sin breaking changes desde 3.9.x. |
 | 3 | **VRF has NO subscriptions** — pay with `msg.value` directly | Ronin VRF ≠ Chainlink VRF. No `VRFCoordinatorV2`, no subscription IDs, no LINK. |
 | 4 | **VRF callback is `_fulfillRandomSeed(bytes32, uint256)`** (internal) | The coordinator calls `rawFulfillRandomSeed` externally, which routes to this internal override. |
 | 5 | **EIP-1559 active en L2 — floor de 20 gwei ELIMINADO** | NEVER hardcode gas price. Use `provider.getFeeData()`. En la sidechain el floor era 20 gwei. **Post-hardfork L2 OP Stack: basefee cae a micro-gwei**. Para VRF: hacer `gasPriceToFulfill` configurable. No usar literales de gwei hardcodeados. |
@@ -147,11 +147,13 @@ All OZ contracts must be the `-Upgradeable` variant. Import from `@openzeppelin/
 > ```
 > `ReentrancyGuardUpgradeable` (the stateful variant with `__ReentrancyGuard_init`) is still in `contracts-upgradeable` — this only affects the stateless base contracts.
 >
-> **v5.6.1 bugfix** (Feb 27, 2026): InteroperableAddress parsing overflow. Not relevant for CryptoDuels but worth knowing when upgrading OZ.
+> **OZ v5.6.1** (Feb 27, 2026): Last stable release. **SafeERC20.tryGetDecimals()** — attempts `getDecimals()` via `staticcall` and returns `bool` + optional `uint8`, preventing silent truncation on ERC-20s with variable decimals. Not used in CryptoDuels (USDC fixed 6 decimals) but useful if adding tokens with non-standard decimals. **Also in v5.6.1: InteroperableAddress** parsing overflow fix ([PR #6372](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6372)) — irrelevant for CryptoDuels. **No breaking changes** between v5.6.0 → 5.6.1.
+
+> **OZ v5.6.0** (Feb 2026) breaking changes that don't affect CryptoDuels: `Strings.escapeJSON`, ERC1155/ERC1967Proxy init, `Memory.x` changes ([PRs #6344 #6170 #5906 #6348 #6340](https://github.com/OpenZeppelin/openzeppelin-contracts/pulls)). The only migration-impact change is the reorganization of which package certain contracts live in — see import shift below.
 
 ```solidity
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.28;  // Project pin — update to 0.8.35+ with EVM pin check
 
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {PausableUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
@@ -196,6 +198,7 @@ contract CryptoDuelsVault is
 
 **Key points:**
 - `SafeERC20` for all USDC transfers (wraps `transfer`/`transferFrom` with revert checks)
+  - OZ v5.6.x: `tryGetDecimals()` — safe decimals probe for tokens with variable decimals. Returns `(bool success, uint8 decimals)`. Not used in CryptoDuels (USDC fixed 6 decimals) but useful if adding multi-token vault.
 - `AccessControlUpgradeable` over `OwnableUpgradeable` for role-based access (OPERATOR_ROLE, DEFAULT_ADMIN_ROLE)
 - `ReentrancyGuardUpgradeable` on `withdraw()` and VRF callback resolution
 - `PausableUpgradeable` — `whenNotPaused` on `deposit()` and `createDuel()`. NEVER on `withdraw()` or `cancelDuel()`
@@ -266,7 +269,7 @@ The project targets `pragma solidity 0.8.28`. Key awareness for newer versions:
 | **0.8.34** | **Critical IR bugfix**: `delete` on transient + persistent same-type vars in `--via-ir` mixed opcodes | Upgrade si usas `--via-ir` + transient storage deletes |
 | **0.8.35** | `erc7201` builtin (comptime namespace hash), `--experimental` flag lifecycle, SSA CFG code generator (experimental, fix stack-too-deep), 0.9.0 keyword reservations (`at`, `error`, `layout`, `leave`, `super`, `this`, `transient`) | `erc7201` útil si CryptoDuels adopta namespaced storage. Revisar identificadores contra lista de reservados |
 
-**Action**: Pin `solc: "0.8.28"` en hardhat config explícitamente. Al actualizar: siempre verificar EVM version default y lista de deprecaciones 0.9.0. La solc latest estable es `0.8.35` (abril 2026).
+**Action**: Pin `solc: "0.8.28"` en hardhat config explícitamente. Al actualizar: siempre verificar EVM version default y lista de deprecaciones 0.9.0. La solc latest estable es `0.8.35` (julio 2026).
 
 ## Gas Optimization
 

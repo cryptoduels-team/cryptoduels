@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-05-15** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente) — para campañas largas donde el shrinking importa, combinar Medusa + Echidna en paralelo (no reemplazar). Foundry `forge invariant` sin breaking changes — nuevo `afterInvariant()` hook disponible (ver §11).
+> **Verificado: 2026-07-21** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente) — para campañas largas donde el shrinking importa, combinar Medusa + Echidna en paralelo (no reemplazar). Foundry v1.7.0 stable — `afterInvariant()` hook y `assert_all = true` por defecto (PR #12587, 2026-05-12) ya documentados. OZ v5.6.x sin breaking changes para invariant tests; `SafeERC20.tryGetDecimals()` nueva ([PR #6482](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)) — útil si los tests usan tokens no verificados. Hardhat 3.11.0 sin breaking changes relevantes para invariant testing.
 
 ## Context Economy
 
@@ -454,6 +454,12 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 | Low `depth` (default 15) | Doesn't reach complex multi-step states | Set `depth = 100` for accounting invariants |
 | No `corpus_dir` in CI | Coverage gains not replayed across runs | Configure `corpus_dir` in `foundry.toml` |
 | Invariant function that reads only one player | Misses balance-shift between players | Iterate all actors in every accounting invariant |
+
+---
+
+### OpenZeppelin v5.6.x — `tryGetDecimals()` (Jul 2026)
+
+OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro para obtener decimals de tokens no verificados ([PR #6482](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). Para invariant tests con USDC verificado en Ronin no aplica (USDC decimals = 6 conocido), pero si los tests se reutilizan con tokens cross-chain o no verificados, preferir `tryGetDecimals()` sobre `IERC20Metadata(address(token)).decimals()` para evitar revert en tokens sin decimals.
 
 ---
 

@@ -1,6 +1,6 @@
 # Hardhat 3 Runner Stack — node:test vs Mocha
 
-> Verificado: 2026-05-02 — Hardhat 3.4.3, plugins oficiales `@nomicfoundation/hardhat-node-test-runner` y `@nomicfoundation/hardhat-mocha`.
+> Verificado: 2026-07-21 — Hardhat 3.11.0, plugins oficiales `@nomicfoundation/hardhat-node-test-runner` y `@nomicfoundation/hardhat-mocha`.
 
 En HH3 el runner es un plugin más; ya **NO viene Mocha bundled**. Decisión por proyecto.
 
@@ -39,7 +39,9 @@ export default defineConfig({
   },
   networks: {
     saigon: {
+      type: "http",
       chainId: 2021,
+      chainType: "generic",
       url: process.env.SAIGON_RPC_URL!,
       accounts: [process.env.DEPLOYER_PK!],
       // Ronin EIP-1559 — NEVER hardcodear gas
