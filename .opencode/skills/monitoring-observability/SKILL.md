@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/alerting-strategy.md` — alerting thresholds, severity tiers (P0-P3), pagerduty/on-call rules
 > - `references/custom-performance-metrics.md` — frontend custom timings (VRF wait, WS latency, LoAF, sendBeacon)
-> - `references/opentelemetry-nextjs.md` — OTel setup (Next.js instrumentation hook + worker), semconv 1.41 ATTR_* naming, trace-connected logging, Node event-loop metrics
+> - `references/opentelemetry-nextjs.md` — OTel setup (Next.js instrumentation hook + worker), semconv 1.43 ATTR_* naming, trace-connected logging, Node event-loop metrics
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -28,7 +28,7 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 | Capa | Herramienta | Coste |
 |------|-------------|-------|
-| Error tracking | **Sentry** ^10.46+ (free tier: 5K errors/mes) | Gratis → $26/mes |
+| Error tracking | **Sentry** ^10.67+ (free tier: 5K errors/mes) | Gratis → $26/mes |
 | Web Vitals | **Vercel Speed Insights** (incluido en Pro) | Incluido |
 | Analytics | **Vercel Analytics** (incluido en Pro) | Incluido |
 | Logs | **Vercel Logs** + logger estructurado existente | Incluido |
@@ -37,7 +37,7 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubren el 95%.
 
-> **Versiones actuales (2026-05-15):** `@sentry/nextjs` ^10.46, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.41 (naming `ATTR_*`, dos entry points: stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
+> **Versiones actuales (2026-07-21):** `@sentry/nextjs` ^10.67, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
 >
 > **Vercel Agent (Public Beta)**: puede instalar Analytics + Speed Insights automaticamente abriendo un PR. Util para bootstrap inicial — el codigo manual abajo sigue siendo valido.
 
@@ -96,9 +96,9 @@ Anti-patron: logs separados sin correlacion (`logger.info('VRF received')`, lueg
 
 ## Sentry
 
-> **Skill dedicada**: ver skill `sentry` para setup completo, configuracion, error tracking, Sentry.logger, crons, Session Replay GDPR, span metrics, y AI monitoring.
+> **Skill dedicada**: ver skill `sentry` para setup completo, configuracion, error tracking, Sentry.logger, crons, Session Replay GDPR, span metrics, AI agent monitoring, y orchestrion tracing.
 
-Resumen rapido (^10.43.0, OTel v2):
+Resumen rapido (^10.67, OTel v2):
 - `npx @sentry/wizard@latest -i nextjs` — genera 5 archivos (incluye `instrumentation-client.ts`)
 - `tunnelRoute: '/monitoring'` — evita ad-blockers
 - `tracesSampleRate: 0.1` en produccion
@@ -107,6 +107,81 @@ Resumen rapido (^10.43.0, OTel v2):
 - `Sentry.logger.info('msg', { attrs })` para structured logging
 - Turbopack: `thirdPartyErrorFilterIntegration` experimental con Next.js 16+ (`_experimental: { turbopackApplicationKey }`)
 - `sourcemaps.filesToDeleteAfterUpload` ahora top-level option
+
+### dataCollection — PII Filtering (Sentry ^10.54+)
+
+Nuevo client option `dataCollection` que centraliza el control de datos enviados a Sentry, reemplazando el booleano `sendDefaultPii` (deprecated). Permite filtrado granular a nivel SDK — utile para GDPR y compliance de datos sensibles.
+
+```typescript
+// sentry.client.config.ts / sentry.server.config.ts
+import * as Sentry from '@sentry/nextjs'
+
+Sentry.init({
+  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+  tracesSampleRate: 0.1,
+  // Reemplaza sendDefaultPii — control granular por feature
+  dataCollection: {
+    captureExceptions: true,      // default
+    captureLookup: true,          // default
+    captureRejection: true,       // default
+    captureUnhandledRejections: true, // default
+    enableTracing: true,          // default
+    enableMetrics: true,          // default
+    enableLogs: true,             // default
+    enableReplay: true,           // default
+    enableSessionReplay: true,    // default
+    enableFeedback: true,         // default
+    enableHTTPContext: true,      // default — headers, cookies, user-agent
+  },
+})
+```
+
+> **Fuente**: [sentry-javascript 10.54.0 — Add `dataCollection` client option](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0)
+
+### AI Agent Monitoring (GA en Sentry 2026)
+
+Sentry ahora soporta instrumentacion automatica de agentes AI (OpenAI, Anthropic, LangChain, LangGraph) via **Orchestrion** — genera spans `gen_ai.*` con trace de prompts, completions, tool calls, y errores.
+
+```typescript
+// sentry.server.config.ts — se activa automaticamente si detecta frameworks AI
+// No requiere config adicional — instrumentacion via diagnostics-channel
+// Los spans aparecen en Sentry con:
+//   - gen_ai.request.model
+//   - gen_ai.request.max_tokens
+//   - gen_ai.response.id
+//   - gen_ai.usage.input_tokens / output_tokens
+//   - gen_ai.usage.total_tokens
+```
+
+Para CryptoDuels: si usas AI para analitica de juegos, deteccion de sybil, o generacion de contenido, los spans de AI se correlacionan automaticamente con traces de request via `traceparent`.
+
+> **Fuente**: [sentry-javascript 10.67.0 — Orchestrion-based AI instrumentation](https://github.com/getsentry/sentry-javascript/releases/tag/10.67.0)
+
+### Orchestrion Tracing (Sentry ^10.67+)
+
+Sentry 10.67 migro instrumentaciones a **Orchestrion** — un framework de instrumentacion basado en `diagnostics-channel` que proporciona spans mas precisos para DB, frameworks, y servicios cloud. Reemplaza el vendor lock-in de `@opentelemetry/instrumentation-*` packages.
+
+Migraciones en 10.67:
+- **MongoDB** → orchestrion integration (reemplaza `@opentelemetry/instrumentation-mongodb`)
+- **Mongoose** → orchestrion integration
+- **Remix** → orchestrion instrumentation
+- **Tedious** (SQL Server) → orchestrion tracing channels
+- **AWS SDK** → extensions para S3, Kinesis, DynamoDB, SQS, SNS, Lambda, con trace propagation
+- **LangChain / LangGraph** → rewrite a orchestrion
+- **Express / Koa / Fastify** → collapse a un canal orchestrion por framework
+
+Beneficio para CryptoDuels: los spans de base de datos y framework son mas precisos y con menos overhead que la instrumentacion manual via OTel. Tambien se eliminan las dependencias de `@opentelemetry/instrumentation-*` directas.
+
+```typescript
+// No requiere config adicional — Sentry detecta y auto-instrumenta
+// Los spans de DB/framework aparecen automaticamente con:
+//   - db.system (mongodb, postgres, etc.)
+//   - db.operation (find, insert, etc.)
+//   - server.address / server.port
+//   - net.peer.name (para Redis, Ronin RPC)
+```
+
+> **Fuente**: [sentry-javascript 10.67.0 — Orchestrion integrations](https://github.com/getsentry/sentry-javascript/releases/tag/10.67.0)
 
 ## Vercel Speed Insights — Core Web Vitals
 
@@ -425,12 +500,12 @@ Stack: `performance.mark/measure` + `PerformanceObserver({ buffered: true })` �
 
 Para correlacionar el flujo completo `web → worker → Ronin RPC → callback VRF` con un solo `trace_id`, se usa **OpenTelemetry** complementariamente a Sentry. Es el estandar 2026 vendor-neutral.
 
-> **Detalle completo + snippets** (Next.js 16 instrumentation hook, `@vercel/otel`, worker SDK, semconv 1.41 `ATTR_*` naming, trace-connected logs, Node event-loop metrics, sampling strategies, Pino bridge, WS envelope): ver `references/opentelemetry-nextjs.md`.
+> **Detalle completo + snippets** (Next.js 16 instrumentation hook, `@vercel/otel`, worker SDK, semconv 1.43 `ATTR_*` naming, trace-connected logs, Node event-loop metrics, sampling strategies, Pino bridge, WS envelope): ver `references/opentelemetry-nextjs.md`.
 
 Quick facts:
 - Next.js 16 trae **instrumentation hook** built-in (`instrumentation.ts` en root con `register()`)
 - `@vercel/otel` envuelve el setup (Node + Edge auto-detect) — abstrae la verbosidad de OTel raw
-- **`@opentelemetry/semantic-conventions` v1.41** usa naming `ATTR_*` (post-1.26). El antiguo `SEMATTRS_*` esta deprecated. Especificamente: `ATTR_HTTP_URL` → `ATTR_URL_FULL`, `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`
+- **`@opentelemetry/semantic-conventions` v1.43** usa naming `ATTR_*` (post-1.26). El antiguo `SEMATTRS_*` esta deprecated. Especificamente: `ATTR_HTTP_URL` → `ATTR_URL_FULL`, `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`. La version 1.43 mantiene `ATTR_*` estable sin cambios de naming.
 - Importar **solo** desde el entry point estable. `@opentelemetry/semantic-conventions/incubating` puede romper en minor releases
 - Trace-connected logs: inyectar `trace_id` y `span_id` del span activo en cada log line — permite correlacionar logs cross-service
 - Sentry acepta exportar OTLP, asi que OTel + Sentry coexisten sin doble instrumentacion
@@ -474,7 +549,7 @@ Quick facts:
 |---------|-------------|-------------|
 | `references/alerting-strategy.md` | Estrategia de alertas por severidad (P0-P3), canales, anti-fatigue | Configurar alertas en Sentry |
 | `references/custom-performance-metrics.md` | Performance API custom marks/measures, LoAF, sendBeacon, Speed Insights config | Instrumentar timings frontend (VRF wait, WS latency) |
-| `references/opentelemetry-nextjs.md` | OTel setup Next.js 16 + worker, semconv 1.41 ATTR_*, trace-connected logs, Node event-loop metrics, sampling head/tail, Pino bridge, WS envelope traceparent | Configurar tracing cross-service, WS propagation, sampling, o migrar de SEMATTRS_* |
+| `references/opentelemetry-nextjs.md` | OTel setup Next.js 16 + worker, semconv 1.43 ATTR_*, trace-connected logs, Node event-loop metrics, sampling head/tail, Pino bridge, WS envelope traceparent | Configurar tracing cross-service, WS propagation, sampling, o migrar de SEMATTRS_* |
 
 ## Related Skills
 

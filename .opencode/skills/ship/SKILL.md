@@ -9,8 +9,8 @@ description: >-
   hermanos con default policies autonomous (no fricción humana en path feliz).
   Sólo escala al usuario en casos genuinamente ambiguos.
   Usar como /ship [--skip-review] [--draft] [--no-push] [--triage-policy=auto].
-version: 3.1.0
-verified: 2026-05-15
+version: 3.2.0
+verified: 2026-07-21
 trigger: "cuando hagas ship, publiques rama, crees PR, o quieras publicar cambios"
 scope: all
 auto_invoke: false

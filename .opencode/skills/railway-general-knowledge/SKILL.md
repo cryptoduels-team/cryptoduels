@@ -30,7 +30,11 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-15. CLI v4.26.0. **Delta mayo 2026** (refresh trimestral deep):
+> Verificado: 2026-07-21. CLI v4.33.0 (local), latest stable v5.27.1. **Delta julio 2026** (refresh):
+> - **Variables de sistema nuevas** — `RAILWAY_REPLICA_REGION`, `RAILWAY_SNAPSHOT_ID`, `RAILWAY_TCP_APPLICATION_PORT`, `RAILWAY_SHM_SIZE_BYTES`, `RAILWAY_DEPLOYMENT_ID`, `RAILWAY_ENVIRONMENT_ID`, `RAILWAY_SERVICE_ID`, `RAILWAY_PROJECT_ID`, `RAILWAY_GIT_REPO_NAME`, `RAILWAY_GIT_REPO_OWNER`, `RAILWAY_GIT_COMMIT_MESSAGE`, `RAILWAY_DOCKERFILE_PATH`, `RAILWAY_RUN_UID`. Ver sección Railway System Variables. [fuente: https://docs.railway.com/reference/variables]
+> - **CLI v5.x** — latest stable v5.27.1 (2026-07-20). Saltos de version mayor sin breaking changes para uso actual. [fuente: https://github.com/railwayapp/cli/releases]
+>
+> Delta mayo 2026 (refresh trimestral deep):
 > - **ioredis `family: 0` OBLIGATORIO** — sin este flag el worker no conecta a Redis via `redis.railway.internal`. DNS privado tarda ~3s al arrancar: retry/backoff en startup. Ver Gotchas + `references/troubleshooting.md`.
 > - **Redis template oficial desactualizado** — Railway official Redis = v7.x. Para Redis 8 + HGETEX (cross-ref `redis-patterns` Q2): usar community-maintained (8.6.1) o Redis Stack (8.2.1).
 > - **`rootDirectory` rompe pnpm** — Railway cae a npm si rootDirectory apunta a subdirectorio (lock file esta en raiz). NUNCA en shared monorepo.
@@ -242,7 +246,10 @@ ${{shared.VARIABLE_NAME}}         # Reference shared variable set
 
 - Required for raw TCP, custom protocols, non-HTTP WebSocket on a separate port
 - Configure in service Settings → Networking → TCP Proxy
-- Railway assigns a public host + random port; use `RAILWAY_TCP_PROXY_DOMAIN` / `RAILWAY_TCP_PROXY_PORT`
+- Railway generates a public domain + proxy port; use `RAILWAY_TCP_PROXY_DOMAIN` / `RAILWAY_TCP_PROXY_PORT` for the public-facing address
+- `RAILWAY_TCP_APPLICATION_PORT` — puerto interno al que el servicio escucha para el proxy TCP [fuente: https://docs.railway.com/reference/variables]
+- Soporta HTTP y TCP simultaneamente en el mismo servicio
+- Load balancing aleatorio entre replicas en la region mas cercana
 
 ### WebSocket Specifics
 
@@ -257,14 +264,38 @@ ${{shared.VARIABLE_NAME}}         # Reference shared variable set
 | `PORT` | Assigned HTTP port (always use this) |
 | `RAILWAY_PUBLIC_DOMAIN` | `<service>.up.railway.app` |
 | `RAILWAY_PRIVATE_DOMAIN` | `<service>.railway.internal` |
+| `RAILWAY_TCP_PROXY_DOMAIN` | Public TCP proxy domain (if TCP proxy enabled) |
+| `RAILWAY_TCP_PROXY_PORT` | External port for TCP Proxy (if TCP proxy enabled) |
+| `RAILWAY_TCP_APPLICATION_PORT` | Internal port for the TCP Proxy application [fuente: https://docs.railway.com/reference/variables] |
 | `RAILWAY_ENVIRONMENT_NAME` | `production`, `staging`, etc. |
+| `RAILWAY_ENVIRONMENT_ID` | Environment ID |
 | `RAILWAY_SERVICE_NAME` | Service name |
+| `RAILWAY_SERVICE_ID` | Service ID |
 | `RAILWAY_PROJECT_NAME` | Project name |
+| `RAILWAY_PROJECT_ID` | Project ID |
 | `RAILWAY_GIT_COMMIT_SHA` | Current deploy commit hash |
 | `RAILWAY_GIT_BRANCH` | Branch that triggered deploy |
+| `RAILWAY_GIT_AUTHOR` | User of the commit that triggered the deploy |
+| `RAILWAY_GIT_REPO_NAME` | Name of the repository that triggered the deploy |
+| `RAILWAY_GIT_REPO_OWNER` | Name of the repository owner |
+| `RAILWAY_GIT_COMMIT_MESSAGE` | Message of the commit that triggered the deploy |
 | `RAILWAY_REPLICA_ID` | ID of current replica |
+| `RAILWAY_REPLICA_REGION` | Region where replica is deployed (e.g. `us-west2`) |
+| `RAILWAY_DEPLOYMENT_ID` | ID for the deployment |
+| `RAILWAY_SNAPSHOT_ID` | Snapshot ID for the deployment |
 | `RAILWAY_VOLUME_NAME` | Mounted volume name (if any) |
 | `RAILWAY_VOLUME_MOUNT_PATH` | Volume mount path (if any) |
+| `RAILWAY_SHM_SIZE_BYTES` | Shared memory size in bytes (default: 67108864 / 64 MB) |
+
+### User-provided Configuration Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `RAILWAY_DEPLOYMENT_OVERLAP_SECONDS` | `0` | How long the old deploy overlaps with the newest one |
+| `RAILWAY_DOCKERFILE_PATH` | `Dockerfile` | Path to the Dockerfile to be used by the service |
+| `RAILWAY_HEALTHCHECK_TIMEOUT_SEC` | `300` | Timeout length (in seconds) of healthchecks |
+| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `0` | SIGTERM to SIGKILL buffer time (in seconds) |
+| `RAILWAY_RUN_UID` | — | UID of the user to run the main process; set to `0` for root |
 
 ---
 
