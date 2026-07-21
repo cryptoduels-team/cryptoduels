@@ -142,3 +142,26 @@ Esto da audit trail completo sin bloquear. El usuario revisa el dashboard al fin
 | Auto-resolver findings de seguridad porque "el agente recomendó algo" | El blast radius de un fix incorrecto en seguridad es enorme — humano siempre |
 | Saltar el audit trail en Engram por velocidad | Sin trail, las decisiones del review son irreproducibles entre sesiones |
 | `--no-auto-fix` como default permanente | Desactiva el valor del review — el usuario termina ignorando los findings |
+
+## Agentic Autofix (extension GitHub)
+
+GitHub Agentic Autofix (public preview desde 2026-07-10) es un agente que asigna alerts de code scanning a Copilot SWE, explora archivos, propone fix, rerun CodeQL para validar, y abre un draft PR. [fuente: https://github.blog/changelog/2026-07-10-agentic-autofix-for-code-scanning-alerts-in-public-preview/]
+
+**Integracion con AUTO-FIX-REVIEW**: cuando un finding de seguridad (Slither, Semgrep, CodeQL) se clasifica como `ASK-CRITICAL` y el repo tiene GitHub Code Security + Copilot license con cloud agent enabled:
+
+1. En lugar de pausar manualmente, asignar el alert a `copilot-swe-agent[bot]` via REST API:
+   ```bash
+   gh api repos/{owner}/{repo}/code-scanning/alerts/{alert_number} \
+     -X PATCH \
+     -H "Accept: application/vnd.github+json" \
+     -d '{"assignees":["copilot-swe-agent[bot]"]}'
+   ```
+2. El agente genera un draft PR automaticamente (2-4 min).
+3. El review verifica el draft PR con las mismas reglas que AUTO-FIX-REVIEW: sanity check + tests + audit trail.
+4. Si el draft PR pasa la validacion → merge manual con `--auto` flag. Si falla → reclasificar como ASK-HIGH con el diff del draft PR como contexto.
+
+**Limitaciones**:
+- Requiere GitHub Code Security o Advanced Security + Copilot license con cloud agent enabled.
+- Consume AI Credits y GitHub Actions minutes.
+- Solo funciona para alerts generados por CodeQL y herramientas de scanning de terceros.
+- Si no esta disponible, volver al flujo ASK-CRITICAL tradicional (pausar + esperar decision humana).

@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
-> Verificado: 2026-05-15. Añadido: Worker Railway blue-green, UUPS contract upgrade flow, TVL cap soft launch, Rollout Rings (alineado con redesign-skill Q2 2026), NEVER-PAUSE invariant. Frontend (Vercel Rolling Releases + Skew Protection) sin cambios — sigue vigente desde 2026-05-01.
+> Verificado: 2026-07-21. Añadido: Worker Railway blue-green, UUPS contract upgrade flow, TVL cap soft launch, Rollout Rings (alineado con redesign-skill Q2 2026), NEVER-PAUSE invariant. Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback + `__vdpl` cookie + retention↔skew interplay) actualizado 2026-07-21.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
 
@@ -134,6 +134,27 @@ Codifica el `deploymentId` en el HTML. Las llamadas posteriores (Server Actions,
 
 - Pro: 12 horas de proteccion
 - Hard navigation actualiza al deployment mas reciente (limpia clientes stale)
+- **`__vdpl` cookie** — para sesiones de larga duracion (pantalla de juego activa), Vercel establece esta cookie que fija el cliente al deployment actual hasta que se cierra la sesion. Sin esto, un usuario jugando un duelo de 10+ minutos podria ser ruteado a un deployment diferente entre llamadas WS/Server Actions. Comportamiento zero-config en Next.js 14.1.4+ (Pro/Enterprise, max age configurable — default 1 dia, max 60 dias para bots). [fuente: https://vercel.com/docs/rolling-releases/skew-protection]
+
+#### Retention Policy ↔ Skew Protection Interplay
+
+La retention policy de Vercel (numero de deployments retenidos) limita el max age de Skew Protection. Si la retention policy es de 30 dias, Skew Protection no puede retrotraer mas alla de esa ventana — los deployments viejos se purgan y los clientes stale pierden referencia. Configurar ambos de forma coherente: [fuente: https://vercel.com/docs/retention/retention-policy]
+
+---
+
+#### Instant Rollback (Vercel)
+
+Vercel añade Instant Rollback como complemento a `vercel rollback` CLI: desde el dashboard de Deployments o via API, se puede revertir a cualquier deployment previo en segundos, sin necesidad de CLI. Esto es util para hotfixes rapidos donde el equipo no tiene acceso inmediato al CLI. [fuente: https://vercel.com/docs/instant-rollback]
+
+**Ciclo completo de rollback en Vercel:**
+
+| Metodo | Uso |
+|---|---|
+| `vercel rollback` (CLI) | Rollback programatico, scripts CI/CD |
+| Dashboard → Deployments → Promote | Rollback manual rapido (equipo disponible) |
+| API → `POST /v13/projects/:id/rollbacks` | Rollback via infra automation (Terraform, etc.) |
+
+> Cross-ref: checklist pre-deploy incluye "Rollback plan: `vercel rollback` o Deployments → Promote to Production"
 
 ---
 
@@ -283,6 +304,7 @@ const newFeature = flag({
 | Estrategia | Layer | Rollback | Complejidad | NEVER-PAUSE safe |
 |---|---|---|---|---|
 | Rolling Releases (Vercel) | Frontend | `abort` instantaneo | Baja (CLI nativa) | Si — flags no bloquean withdraw |
+| Instant Rollback (Vercel) | Frontend | Dashboard/API → segundos | Nula | Si |
 | Preview Deploy | Frontend | No aplica | Nula | Si |
 | Blue-Green manual | Worker | Flip WORKER_URL | Baja-media | Si — smoke test pre-flip |
 | Feature flag | Frontend/Worker | Desactivar flag | Baja | Si — no bloquear paths criticos |
@@ -296,10 +318,11 @@ const newFeature = flag({
 ### Frontend (Vercel)
 - [ ] Preview deployment verificado manualmente (Ring 0)
 - [ ] Skew Protection activo (Settings → Advanced)
+- [ ] Retention policy coherente con Skew Protection max age (ver Vercel dashboard)
 - [ ] Rolling Releases configurado para cambios de riesgo medio/alto
 - [ ] Feature flags configurados si aplica (path critico: withdraw/cancel NO bloqueados)
 - [ ] Alertas de Sentry activas
-- [ ] Rollback plan: `vercel rollback` o Deployments → Promote to Production
+- [ ] Rollback plan: `vercel rollback`, Dashboard → Promote to Production, o API
 
 ### Worker (Railway)
 - [ ] worker-standby deployado y healthcheck OK (`/health` → HTTP 200)
@@ -352,6 +375,7 @@ Tiempo: ~2 minutos
 | Upgrade UUPS en mainnet sin Saigon first | Ring 0 completo en Saigon → Ring 1 mainnet |
 | Feature flag que bloquea withdraw/cancel | NEVER-PAUSE invariant — esos paths siempre disponibles |
 | Rolling Release sin Skew Protection | Activar Skew Protection siempre — un usuario puede cargar HTML v1 y golpear API v2 |
+| Skew Protection sin considerar retention policy | Retention policy limita max age de skew — configurar ambos coherentes |
 | TVL cap = 0 tras deploy de contrato | Incrementar TVL cap progresivamente; mantenerlo activo durante Ring 1 |
 | Blue-green flip sin smoke test | Verificar healthcheck Y withdraw alcanzable antes de flip |
 | Multi-sig con 1 sola firma en mainnet | Minimo 2/3 firmas para upgrade UUPS |

@@ -213,6 +213,26 @@ semgrep scan --pro --config p/security-audit --config p/owasp-top-ten \
 | WARNING | HIGH | Fix obligatorio antes de R1 |
 | INFO | MEDIUM | Reportar, fix en R2 |
 
+### Paso 0.1b: Pwn request protection (supply-chain)
+
+`actions/checkout` v7+ (backported a todas las versiones soportadas desde 2026-07-16) bloquea por defecto la extracción de código de fork PRs desde `pull_request_target` — el patrón conocido como "pwn request" que ha causado incidentes de supply-chain. [fuente: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/]
+
+**Gate mecánico**: buscar en los workflows del diff (`.github/workflows/*.yml`) cualquier uso de `pull_request_target` o `workflow_run` con `actions/checkout` que referencie `github.event.pull_request.head.sha`, `refs/pull/*/head`, `refs/pull/*/merge`, o `github.event.pull_request.head.repo.full_name`:
+
+```bash
+# Detectar pull_request_target + checkout patterns vulnerables
+grep -rn 'pull_request_target' .github/workflows/ 2>/dev/null | while read -r line; do
+  workflow=$(echo "$line" | cut -d: -f1)
+  # Buscar checkout step dentro del mismo workflow
+  grep -A 10 'pull_request_target' "$workflow" | grep -E 'ref:.*pull|repository:.*head\.repo\.full_name|head\.sha' && \
+    echo "[R0] BLOQUEO: Pwn request pattern en $workflow — requiere fix antes de R1"
+done
+```
+
+**Gate mecánico**: si se detecta cualquier patrón vulnerable → **BLOQUEO**. El fix es reemplazar con `ref: ${{ github.event.pull_request.number }}` + `fetch-depth: 0` si se necesita historial, o usar `actions/checkout@v7` con `allow-unsafe-pr-checkout` explicito SOLO si el workflow necesita checkout de fork con privilegios (ej. coverage reports con registry privado). [fuente: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/]
+
+**Nota**: El flag `allow-unsafe-pr-checkout` es intencionalmente nombrado para ser visible en code review y análisis estático. Si se usa, documentar la razon y requerir ASK-CRITICAL.
+
 ### Paso 0.2: Audit dependencias
 
 ```bash
@@ -234,7 +254,29 @@ La allowlist NO es permanente: cada entrada debe incluir `reviewDate`. Si han pa
 cd contracts && slither . --fail-high   # exit code != 0 si hay >=1 finding de severidad High
 ```
 
-**Gate mecánico**: `--fail-high` hace que Slither salga con código ≠ 0 si hay ≥1 finding HIGH → **BLOQUEO**. MEDIUM ≤ 1 con justificación. (`slither` es un CLI de Python en el PATH — no usar `npx`.)
+**Gate mecánico**: `--fail-high` hace que Slither salga con código ≠ 0 si hay ≥1 finding HIGH → **BLOQUEO**. MEDIUM ≤ 1 con justificacion. (`slither` es un CLI de Python en el PATH — no usar `npx`.)
+
+### Paso 0.3b: GitHub Code Quality (opcional — si disponible)
+
+GitHub Code Quality GA (2026-07-20) combina CodeQL deterministico con deteccion asistida por IA para issues de mantenibilidad y confiabilidad en PRs. [fuente: https://github.blog/changelog/2026-07-20-github-code-quality-is-now-generally-available/]
+
+**Salteo seguro**: Si no se tiene licencia GitHub Code Quality (producto standalone de pago, $10/active committer/mes) o no se puede acceder a la API de GitHub, saltar esta seccion sin impacto.
+
+```bash
+# Verificar si GitHub Code Quality esta habilitado para este repo
+gh api repos/{owner}/{repo}/code-scanning/suites 2>/dev/null | jq '.actions[].name' | grep -q 'code-quality' && \
+  GITHUB_CODE_QUALITY_AVAILABLE=true || GITHUB_CODE_QUALITY_AVAILABLE=false
+
+if [ "$GITHUB_CODE_QUALITY_AVAILABLE" = true ]; then
+  # Ejecutar analisis de calidad de codigo sobre el diff
+  gh api repos/{owner}/{repo}/commits/HEAD/check-runs --jq '.check_runs[] | select(.name | contains("Code Quality")) | .status' 2>/dev/null | grep -q 'completed' && \
+    echo "[R0] GitHub Code Quality: analisis disponible — revisar findings"
+fi
+```
+
+**Gate opcional**: Si Code Quality devuelve findings de severidad `blocker` o `error` → reportar como HIGH. Findings `warning` o `suggestion` → reportar como MEDIUM/LOW. A diferencia de Semgrep (que es local), Code Quality corre en infraestructura de GitHub y puede detectar patrones que el scanner local no captura (ej. mantenibilidad a nivel de organizacion).
+
+**Quality gates de Code Quality**: permite definir thresholds de cobertura via rulesets. Si el repo tiene quality gates configurados, verificar que el diff no los viola. [fuente: https://docs.github.com/code-security/concepts/about-code-quality]
 
 ### Paso 0.4: Diff baseline para rondas incrementales
 

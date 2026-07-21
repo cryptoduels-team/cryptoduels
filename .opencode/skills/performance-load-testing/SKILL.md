@@ -1,8 +1,8 @@
 ---
 name: performance-load-testing
 description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels: WS concurrent, matchmaking queue, message flood, reconnect storm. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load.
-verified: 2026-05-15
-versions: { k6: "2.0.0", "@lhci/cli": "0.15.1", "lighthouse": "12.6.1", "web-vitals": "5.2.0", "k6-operator": "1.0.0" }
+verified: 2026-07-21
+versions: { k6: "2.1.0", "@lhci/cli": "0.15.1", "lighthouse": "12.6.1", "web-vitals": "5.3.0", "k6-operator": "1.0.0" }
 trigger: "cuando hagas load testing, performance budgets, bundle analysis, stress tests, o WS load testing del worker"
 scope: shared
 auto_invoke:
@@ -24,7 +24,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-05-15. **k6 2.0.0 lanzado** (estable): import path cambió a `go.k6.io/k6/v2` (solo afecta a autores de extensiones), HTTP API server ya no arranca por defecto (pasar `--address`), easyjson reemplazado por stdlib `encoding/json`, executor `externally-controlled` eliminado. Scripts de usuario (JS/TS) y thresholds sin cambios. `k6/websockets` sigue siendo el módulo estable. **k6 Operator v1.0 estable** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. k6 Cloud free tier: 500 VUh gratuitos. Lighthouse CI sigue en 0.15.1 (Lighthouse 13 requiere Node 22.19+, no soportado aún). Next.js 16.1+ incluye Turbopack Bundle Analyzer experimental nativo.
+> Verificado: 2026-07-21. **k6 2.1.0 lanzado** (estable, 2026-06-30): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms para trend metrics (mejor precision), `k6 cloud test list` command, browser context proxy option, `k6/html` `single()` helper, OpenTelemetry HTTP Basic Auth exporter, `--vus` como execution shortcut, config file permissions tightened a 0o600. Sin breaking changes respecto a 2.0.0. **k6 2.0.0** (estable): import path cambió a `go.k6.io/k6/v2`, HTTP API server ya no arranca por defecto (pasar `--address`), easyjson reemplazado por stdlib `encoding/json`, executor `externally-controlled` eliminado. Scripts de usuario (JS/TS) y thresholds sin cambios. `k6/websockets` sigue siendo el módulo estable. **k6 Operator v1.0 estable** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. k6 Cloud free tier: 500 VUh gratuitos. Lighthouse CI sigue en 0.15.1 (LHCI v0.15.0: wizard default branch → main, viewer origin configurable desde CLI args). Lighthouse 13 requiere Node 22.19+, no soportado aún. `web-vitals` v5.3.0 latest: improved attribution data. Next.js 16.1+ incluye Turbopack Bundle Analyzer experimental nativo.
 
 ## Contexto CryptoDuels
 
@@ -149,11 +149,11 @@ Cache-Control: public, s-maxage=60, stale-while-revalidate=300
 ### Setup
 
 ```bash
-# Instalar k6 v2.0 (binario Go — no es npm)
+# Instalar k6 v2.1 (binario Go — no es npm)
 # Windows: winget install k6 | choco install k6
 # Mac: brew install k6
 # Linux: sudo apt install k6 (o snap)
-k6 version  # verificar >= 2.0.0
+k6 version  # verificar >= 2.1.0
 ```
 
 **Notas migración k6 v2.0 (scripts de usuario sin cambios, solo afecta extensiones):**
@@ -163,6 +163,44 @@ k6 version  # verificar >= 2.0.0
 - `k6/websockets` sigue siendo el módulo estable (global event loop)
 - Auto-extension-resolution activo desde v1.7 — solo importar y k6 resuelve binarios
 - **k6 Operator v1.0 estable** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. Alternativa a cloud runners para staging Railway
+
+### k6 v2.1.0 — Nuevas features
+
+**Feature-flag system** (`--features`, `K6_FEATURES`): activa experimental features sin afectar runs existentes.
+
+```bash
+# Activar native histograms (experimental) — mejor precision para trend metrics
+k6 run --features native-histograms tests/load/api-average.ts
+
+# Via env var
+K6_FEATURES=native-histograms k6 run tests/load/api-average.ts
+```
+
+**Native histograms** (experimental): reemplazan histogramas binarios fijos por histogramas nativos en Prometheus/trend metrics. Mejor precision de distribucion sin pre-definir buckets.
+
+```bash
+# Thresholds con native histograms — precision de percentiles mas fina
+# https://grafana.com/docs/k6/latest/using-k6/k6-options/reference/#features
+```
+
+**`--vus` como execution shortcut**: establece VUs y duration en un solo flag.
+
+```bash
+# Equivalente a: --vus 50 --duration 2m
+k6 run --vus 50 --duration 2m tests/load/api-average.ts
+```
+
+**`k6 cloud test list`**: listar tests en Grafana Cloud sin abrir UI.
+
+```bash
+k6 cloud test list  # listar tests cloud del account
+```
+
+**Browser context proxy**: configurar proxy a nivel de contexto de navegador para tests de browser.
+
+**Config file permissions**: archivos de config de k6 ahora se crean con permisos 0o600 (solo propietario).
+
+<!-- TODO(k6-native-histograms): verificar si los native histograms son estables en k6 2.1+ o si siguen experimentales. Fuente: https://github.com/grafana/k6/releases/tag/v2.1.0 -->
 
 ### Scripts de Test
 
@@ -235,7 +273,7 @@ Grafana Cloud k6 ofrece 500 Virtual User Hours gratuitos — suficiente para smo
 pnpm add -D -w @lhci/cli@0.15.1
 ```
 
-> Nota: Lighthouse 13 ya existe pero requiere Node 22.19+ y aún no soportado por `@lhci/cli`. Mantener `0.15.1` (con Lighthouse 12.6.1) hasta que LHCI publique la versión compatible. PWA category fue removida en Lighthouse 12 (mayo 2024) — no añadirla a asserts.
+> Nota: Lighthouse 13 ya existe pero requiere Node 22.19+ y aún no soportado por `@lhci/cli`. Mantener `0.15.1` (con Lighthouse 12.6.1) hasta que LHCI publique la versión compatible. PWA category fue removida en Lighthouse 12 (mayo 2024) — no añadirla a asserts. LHCI v0.15.0: wizard default branch cambió a `main`, viewer origin puede configurarse desde CLI args (`--viewerOrigin`).
 
 ### Configuracion
 
@@ -279,6 +317,9 @@ npx lhci collect
 
 # Solo assert (contra resultados previos)
 npx lhci assert
+
+# Viewer origin configurable (v0.15.0+) — LHCI v0.15.0 cambió wizard default branch a main
+npx lhci autorun --config=lighthouserc.cjs --viewerOrigin=https://lighthouse.example.com
 ```
 
 ## Capa 3: Bundle Analysis
@@ -351,7 +392,7 @@ process.exit(violations > 0 ? 1 : 0)
 
 ## Capa 4: Playwright — Web Vitals en E2E
 
-Medir Core Web Vitals durante E2E existentes. `web-vitals` v5 via `addInitScript` (más fiable que `PerformanceObserver` raw para INP).
+Medir Core Web Vitals durante E2E existentes. `web-vitals` v5.3.0 latest (improved attribution data) via `addInitScript` (más fiable que `PerformanceObserver` raw para INP).
 
 ```typescript
 // tests/e2e/helpers/web-vitals.ts
@@ -360,7 +401,7 @@ type WebVitals = { lcp: number|null; cls: number|null; inp: number|null; ttfb: n
 
 export async function attachWebVitals(page: Page) {
   await page.addInitScript(() => { (window as any).__vitals = { lcp:null, cls:null, inp:null, ttfb:null } })
-  await page.addInitScript({ url: 'https://unpkg.com/web-vitals@5/dist/web-vitals.iife.js' })
+  await page.addInitScript({ url: 'https://unpkg.com/web-vitals@5/dist/web-vitals.iife.js' })  // v5.3.0+
   await page.addInitScript(() => {
     const w = (window as any).webVitals
     w.onLCP((m: any) => { (window as any).__vitals.lcp = m.value })
@@ -421,12 +462,13 @@ jobs:
 
   k6-smoke:
     if: github.event_name == 'pull_request'
-    steps:
+steps:
       - uses: actions/checkout@v4
-      - uses: grafana/setup-k6-action@v1   # instala k6 v2.x
+      - uses: grafana/setup-k6-action@v1   # instala k6 v2.1.x
       - run: k6 run tests/load/ws-concurrent.ts
                --env WS_URL=${{ secrets.STAGING_WS_URL }} --env SMOKE=true
                # SMOKE=true activa ramp reducido: 10 VUs × 30s
+               # --vus 10 --duration 30s (k6 2.1+ shortcut)
 
   k6-nightly:
     if: github.event_name == 'schedule'
@@ -496,4 +538,4 @@ pnpm dev // Dev server no representa produccion (no hay minificacion ni optimiza
 | Concurrencia en worker bajo carga (mutex, queue) | `concurrency-patterns` |
 | Core Web Vitals — diagnóstico y optimización profunda | `core-web-vitals` |
 
-Verificado: 2026-05-15
+Verificado: 2026-07-21
