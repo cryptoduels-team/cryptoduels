@@ -1,7 +1,7 @@
 ---
-# Verified: 2026-05-15 — viem 2.49.0 (project pin ^2.49.0, npm latest 2.49.2), wagmi v2.x, React 19.2. Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-07-21 — viem 2.55.4 (project pin ~2.55.x, npm latest 2.55.4), wagmi v3.7.3, React 19.2. Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
-description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
+description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v3 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
 scope: frontend
 auto_invoke:
@@ -51,6 +51,30 @@ Verify duel outcomes on-chain before showing authoritative results. The WS notif
 - `add-game` → game plugin system, `interpretResult` per game
 - `framer-motion-game-animations` → result animations tied to seed
 - `defi-security` → trust model, why verification matters
+
+---
+
+## Wagmi v3 Migration (v2 → v3.7.3)
+
+Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContractEvent` hook used by `useDuelResultVerification` continues to work, but the surrounding ecosystem changed:
+
+| v2 (old) | v3 (current) | Impact on this skill |
+|----------|-------------|---------------------|
+| `getAccount()` | `getConnection()` | Renamed. Import from `@wagmi/core` |
+| `switchAccount()` | `switchConnection()` | Renamed. Import from `@wagmi/core` |
+| `watchAccount()` | `watchConnection()` | Renamed. Import from `@wagmi/core` |
+| `switchAccountMutationOptions` | `switchConnectionMutationOptions` | Renamed. Import from `@wagmi/core/query` |
+| Connector deps embedded in wagmi | Connector deps = **optional peer** | Must install `@metamask/sdk` → v3.7.0+ changed to `@metamask/connect-evm` ([#4857](https://github.com/wevm/wagmi/pull/4857)) |
+| `useWatchContractEvent(...)` | Same API | Imported from `wagmi` — **no rename** ([wagmi v3 docs](https://wagmi.sh/react/api/useWatchContractEvent)) |
+
+**Relevant viem 2.55.x changes for OP Stack (Ronin):**
+
+- **OP Stack receipts** (viem 2.55.0): `blockReceipts` response now includes `depositNonce` + `depositReceiptVersion` on OP Stack chains like Ronin ([#4817](https://github.com/wevm/viem/pull/4817)). When reading transaction receipts for `DuelResolved` verification, the receipt object shape changed.
+- **EIP-1898 blockHash params** (viem 2.55.1): `verifySiweMessage` now handles `blockHash`-based historical verification with `requireCanonical` flag ([#4823](https://github.com/wevm/viem/pull/4823)). Relevant if SIWE verification intersects result workflows.
+- **`waitForTransactionReceipt` fix**: Fixed staying `pending` for reverted transactions — now resolves with correct status ([#5190](https://github.com/wevm/wagmi/pull/5190)). More relevant to tx-watching than event-listening but useful for the polling fallback path.
+- **`getTransaction(index:0)` fix**: Fixed returning wrong tx from batched requests ([#5197](https://github.com/wevm/wagmi/pull/5197)).
+
+Minimum TypeScript bumped to 5.9.3.
 
 ---
 
@@ -195,7 +219,7 @@ export function useDuelResultVerification(
 - `markOptimistic()` exposed for parent to call when WS result arrives
 - `chainId` passed to `useWatchContractEvent` for correct chain targeting
 
-### useWatchContractEvent Options (Wagmi v2)
+### useWatchContractEvent Options (Wagmi v3 — same API as v2)
 
 The hook supports these options — critical for Ronin:
 
@@ -489,7 +513,7 @@ on-chain link, "trust us" with no proof.
 | `docs/SECURITY.md` §Trust Model | Backend trust boundaries |
 | `apps/web/src/duels/hooks/useDuelResultVerification.ts` | Current hook implementation |
 | `apps/web/src/contracts/vault-abi.ts` | Deployed DuelResolved ABI (source of truth) |
-| `frontend-web3` skill §6 | `useWatchContractEvent` setup |
+| `frontend-web3` skill §Wagmi v3 | `useWatchContractEvent` setup (v3 compatible) |
 | `add-game` skill | Full game plugin structure |
 | `framer-motion-game-animations` skill | Animation components tied to seed |
 | `references/hook-implementation.md` | Extended hook pattern: race conditions, polling fallback, finalized state, tab-close recovery |

@@ -1,16 +1,16 @@
 # Wagmi v3 & Viem v2 Updates (2026) — Full Reference
 
-> **Verificado 2026-05-15:** wagmi 3.6.11 (May 15 — no usable, tanto-widget en v2), viem 2.49.2 (npm latest May 15; workspace pinned `^2.49.0`), tanto-widget 0.0.5 (npm verified May 15).
+> **Verificado 2026-07-21:** wagmi 3.7.3 (Jul 17 — no usable, tanto-widget en v2), viem 2.55.4 (npm latest Jul 21; workspace pinned `^2.55.0`), tanto-widget 0.0.5 (npm verified 2026-05-15).
 > **Ronin L2 hardfork completado** 12-may-2026 en block 55,577,490. eth_getLogs no puede cruzar ese bloque en queries históricas.
 
 Load this when planning a dependency bump or evaluating breaking changes for `wagmi`, `@wagmi/core`, `viem`, or `@sky-mavis/tanto-*`.
 
 ## Versiones objetivo del proyecto
 
-| Paquete | Pin actual | Recomendado (refresh mayo 2026) | Notas |
+| Paquete | Pin actual | Recomendado (refresh julio 2026) | Notas |
 |---------|-----------|---------------------------------|-------|
 | `wagmi` | `~2.x` | `~2.x` (NO bumpear a v3) | tanto-widget aun en v2 |
-| `viem` | `^2.49.0` (workspace) | `^2.49.0` (latest npm `2.49.2`) | Workspace ya en 2.49.0. Patches incluidos: `nonce: 0` fix, stripping creds en URLs, partial event decoding. |
+| `viem` | `^2.55.0` (workspace) | `^2.55.0` (latest npm `2.55.4`) | Workspace actualizado. Ver viem updates §. |
 | `@sky-mavis/tanto-widget` | — | `~0.0.5` | npm verified 2026-05-15: 0.0.5. `waypoint` config opcional desde 0.0.5; Saigon chainId fix incluido. |
 | `@sky-mavis/tanto-wagmi` | — | `~0.0.11` | Sin release 2026 |
 
@@ -29,19 +29,38 @@ tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "~2"` i
 | `useSwitchAccount()` | `useSwitchConnection()` | Renamed |
 | `useConnect().connectors` | `useConnectors()` | Separate hook |
 | `useDisconnect().connectors` | `useConnections()` + map `.connector` | Separate hook |
+| `switchAccountMutationOptions` | `switchConnectionMutationOptions` | Query migration options renamed |
 | Custom mutate names (e.g. `sendTransaction`) | `mutate`/`mutateAsync` | TanStack Query alignment |
-| TypeScript 5.0.4 | TypeScript 5.7.3 minimum | |
+| TypeScript 5.0.4 minimum | TypeScript 5.9.3 minimum | v3 bumps TS requirement |
 
 ### New v3 hooks
 
 - `useBlobBaseFee` — L2 blob base fee (relevant post-OP Stack migration)
 - `useWriteContractSync` — synchronous write (returns hash without waiting)
 
+### Connectors como peer dependencies (BREAKING — #4857)
+
+Todos los connectors son ahora **peer dependencies opcionales**. Si usas un connector, debes instalar su dep externa:
+
+| Connector | Package a instalar |
+|-----------|-------------------|
+| MetaMask | `@metamask/connect-evm@^2.1.0` (antes `@metamask/sdk`) |
+| WalletConnect | `@walletconnect/ethereum-provider@^2.21.1` |
+| Coinbase | `@coinbase/wallet-sdk@^4.3.6` |
+| Safe | `@safe-global/safe-apps-provider@~0.18.6` + `@safe-global/safe-apps-sdk@^9.1.0` |
+| Base Account | `@base-org/account@^2.5.1` |
+| Porto | `porto@~0.2.35` |
+
+> **MetaMask connector**: `@metamask/sdk` → `@metamask/connect-evm` en v3.7.0+. Cambiar import y nombre de connector.
+
 ### Bug fixes en v3 (relevantes para CryptoDuels)
 
-`useWatchBlockNumber`, `useWatchBlocks`, `useWatchContractEvent`, `useWatchPendingTransactions` — fixed re-subscribe on every render. Si en v2 ves loops de re-subscripcion, es ese bug — workaround: memoizar callbacks.
+- `useWatchBlockNumber`, `useWatchBlocks`, `useWatchContractEvent`, `useWatchPendingTransactions` — fixed re-subscribe on every render. Si en v2 ves loops de re-subscripcion, es ese bug — workaround: memoizar callbacks.
+- **`waitForTransactionReceipt` reverted fix** (#5190, Jul 2026): fixed staying pending for reverted transactions with fallback transports. Bounded revert-reason lookup prevents hanging on unhealthy secondary RPCs.
+- **`getTransaction` index:0 fix** (#5197, Jul 2026): query was disabled for `index: 0` (first tx in block), treated as falsy. Now correctly enabled.
+- **Tempo Amount objects** (#5188, Jul 2026): token balance/allowance reads return `Amount` objects (with `decimals`, `symbol`, `raw`), not bare bigint. Relevant si se integra Tempo DeFi composability.
 
-## Viem v2 (current: 2.49.2 — May 2026, workspace pinned `^2.49.0`) — Key Updates
+## Viem v2 (current: 2.55.4 — Jul 2026, workspace pinned `^2.55.0`) — Key Updates
 
 - **Multicall batching**: Enable `batch: { multicall: true }` on `createPublicClient` to batch `eth_call` requests — reduces Ronin RPC usage (100 req/s / 140k/day limit). Optional `wait` param to debounce (default 0ms).
 - **`call`/`estimateGas` default to `pending` block**: Fine for CryptoDuels.
@@ -53,7 +72,10 @@ tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "~2"` i
 - **Security fix** (`v2.48.6`, May 2026): `basic-auth` credentials (`user:pass@`) se eliminan de URLs en mensajes de error. Si tu RPC usa basic-auth, las creds ya no leakean en Sentry/logs.
 - **Tempo support**: `viem/tempo` entrypoint (`v2.48.0`). No relevante para Ronin. `withRelay` reemplaza `withFeePayer` (deprecated).
 - **Removed**: `walletActionsErc7715` deprecated export — use `erc7715Actions` instead.
-- **viem 2.49.0** (May 2026): publicada y ya instalada en el workspace (`^2.49.0`). Latest npm es `2.49.2` (patches).
+- **viem 2.49.0** (May 2026): publicada y ya instalada en el workspace (`^2.49.0`). Latest npm `2.49.2` (patches).
+- **viem 2.55.0** (Jul 2026): OP Stack receipts ahora incluyen `depositNonce` y `depositReceiptVersion`. Importante para rastrear transacciones depositadas desde L1 → L2.
+- **viem 2.55.1** (Jul 2026): EIP-1898 — soporta `blockHash` + `requireCanonical` params en `verifySiweMessage`.
+- **viem 2.55.4** (Jul 2026): Ethereum default RPC URL actualizado, Robinhood/xLayer blockTime, Tempo expiring-nonce validAfter defaults.
 
 ```typescript
 const client = createPublicClient({
@@ -119,8 +141,15 @@ Free tiers (2026): Alchemy 300M CU/mes, Chainstack 3M req/mes, dRPC rate-limited
 
 ## Plan de migracion sugerido
 
-1. ~~Bumpear viem~~ **Ya hecho**: workspace en `^2.49.0` (incluye fix `nonce: 0`, stripping creds en errors, partial event decoding). Latest npm `2.49.2`.
+1. ~~Bumpear viem~~ **Ya hecho**: workspace en `^2.55.0` (incluye fixes v2.55.x: EIP-1898, OP Stack receipts, default RPC URL, Tempo validAfter). Latest npm `2.55.4`.
 2. **Inmediato**: verificar `tanto-widget ~0.0.5` (Saigon chainId ya corregido)
-3. **Inmediato**: migrar RPC de Skynet a Alchemy/Chainstack/dRPC (config arriba)
-4. **Diferido**: NO bumpear `wagmi` v2 → v3 hasta que tanto-widget publique compatibilidad
-5. **Watch**: monitorear `skymavis/tanto-kit` releases. Cuando salga tanto-widget compatible con wagmi v3, planificar migracion en sprint dedicado (rename hooks, ajustar mutation calls)
+3. **Inmediato**: verificar `viem ^2.55.0` (actualizado a 2.55.4, workspace pin)
+4. **Inmediato**: verificar RPC de Alchemy/Chainstack/dRPC (Skynet ya migrado)
+5. **Diferido**: NO bumpear `wagmi` v2 → v3 hasta que tanto-widget publique compatibilidad
+6. **Watch**: monitorear `skymavis/tanto-kit` releases. Cuando salga tanto-widget compatible con wagmi v3, planificar migracion en sprint dedicado:
+   - Renombrar hooks (`useAccount` → `useConnection`, etc.)
+   - Instalar connector deps externas (`@metamask/connect-evm`)
+   - Actualizar `switchAccountMutationOptions` → `switchConnectionMutationOptions`
+   - TS ≥5.9.3 requerido
+   - Verificar Tempo Amount objects si se integra DeFi composability
+7. **Tempo Amount** (#5188): si se usa balance/allowance de Tempo, los returns son `Amount` objects, no bigint. Adaptar formatters.
