@@ -31,7 +31,10 @@ metadata:
 > and deploy/swap procedure. Read `add-game/references/rps-example.md` only to contrast the
 > VRF-instant RPS implementation against this commit-reveal version.
 
-> Verificado: 2026-05-15. Patron commit-reveal evergreen (Solidity 0.8.31, OZ v5). Post-MVP feature.
+> Verificado: 2026-07-21. Patron commit-reveal evergreen (Solidity 0.8.28, OZ v5.6.1 stable). Post-MVP feature.
+> **Delta 2026-07 (Q3 refresh)**: corregir claimCommitTimeout (codigo legacy → _phases pattern),
+> COMMIT_DEADLINE_BLOCKS post-L2 recalc, evm-event-listener → on-chain-event-listener,
+> _awardTimeoutWin implementacion, OZ v5.5+ migration note, OZ v5.7 RateLimiter lib ref.
 > **Delta 2026-05 (Q2 refresh)**: incluir `msg.sender` en commitment hash (anti-replay), recalibrar
 > windows a block time post-L2 Ronin (100-200ms, NO 3s), `block.prevrandao` > `blockhash` para
 > tie-break, aviso time separation commit↔reveal, nota ERC-5732 compat futura, ref OWASP SC Top 10.
@@ -225,6 +228,7 @@ event BothCommitted(uint256 indexed duelId, uint256 revealDeadlineBlock);
 event ChoiceRevealed(uint256 indexed duelId, address indexed player);
 event DuelResolved(uint256 indexed duelId, address indexed winner, uint8 c1, uint8 c2);
 event TimeoutClaimed(uint256 indexed duelId, address indexed winner);
+event CommitTimeoutRefunded(uint256 indexed duelId, address indexed player);
 ```
 
 **Integración Vault:** mismo `setGameResolver(address)` que VRF-instant. La diferencia es que el
@@ -287,7 +291,7 @@ type CommitRevealServerMsg =
 El worker escucha `CommitmentSubmitted`, `BothCommitted`, `ChoiceRevealed`, `DuelResolved`.
 Emite `reveal:timeout-warning` cuando `blocksRemaining <= 20` (~60s en Ronin).
 
-> Cross-ref: `ws-protocol` para Zod schema. `evm-event-listener` para subscripción a eventos.
+> Cross-ref: `ws-protocol` para Zod schema. `on-chain-event-listener` para subscripción a eventos.
 
 ---
 
@@ -371,7 +375,42 @@ interface RevealAnimationProps {
 
 ---
 
-## 7. Ejemplo: RPS Commit-Reveal (gameType 4)
+## 7b. OpenZeppelin v5.5+ Migration Notes
+
+> **Importante:** OZ v5.5+ introduce breaking changes que afectan a los contratos upgradeables.
+
+### contracts-upgradeable alias removal (v5.5 → v6)
+
+- `contracts-upgradeable/Initializable.sol` → `contracts/Initializable.sol`
+- `contracts-upgradeable/UUPSUpgradeable.sol` → `contracts/UUPSUpgradeable.sol`
+- **IMPACTO MEDIO para CryptoDuels:** si `CommitRevealResolver` hereda de `UUPSUpgradeable`, los imports deberan migrar de `@openzeppelin/contracts-upgradeable/` a `@openzeppelin/contracts/`
+- **Timeline:** Breaking en OZ v6 (sin fecha fija). Migrar en el proximo upgrade de OZ
+- **Fuente:** [OZ PR #5941](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5941)
+
+### ReentrancyGuard flagged as stateless (v5.5)
+
+- `ReentrancyGuard` y `ReentrancyGuardTransient` marcados como stateless
+- **IMPACTO BAJO para CryptoDuels:** commit-reveal NO necesita ReentrancyGuard (no hay external calls antes de checks-effects)
+- En OZ v6: podrian ser eliminados o marcados como deprecated
+- **Fuente:** [OZ PR #5944](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5944)
+
+### OZ v5.7-rc.0 — RateLimiter library (media relevancia)
+
+- Nueva librería `RateLimiter` en OZ v5.7-rc.0 para rate-limiting on-chain configurable
+- **Aplica a CryptoDuels:** podria usarse para limitar la tasa de duelos por jugador por bloque
+- **Estado:** pre-release (2026-07-15), NO usar en produccion hasta stable
+- **Fuente:** [OZ PR #6490](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6490)
+
+### OZ v5.6.1 — Patch estable (2026-02-27)
+
+- Patch de seguridad: InteroperableAddress overflow fix
+- **IMPACTO BAJO para CryptoDuels:** no afecta a CommitRevealResolver directamente
+- **Recomendacion:** actualizar a v5.6.1 en el proximo upgrade de OZ
+- **Fuente:** [OZ v5.6.1 release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1)
+
+---
+
+## 8. Ejemplo: RPS Commit-Reveal (gameType 4)
 
 > La lógica de victoria `(c2 + 1) % 3 == c1` es idéntica al VRF-instant de
 > `add-game/references/rps-example.md`. La diferencia es el flujo de 2 fases.
@@ -407,7 +446,8 @@ export const rockPaperScissorsCommitReveal: CommitRevealPlugin = {
 - [ ] `MIN_BLOCKS_BETWEEN_COMMIT_AND_REVEAL` >= 5 bloques (anti same-tx commit+reveal)
 - [ ] `REVEAL_DEADLINE_BLOCKS` calculado para block time REAL del entorno (NO copiar 100 de la doc legacy)
 - [ ] `choice > MAX_CHOICE` revierte con `InvalidChoice`
-- [ ] `claimTimeout` (reveal phase) y `claimCommitTimeout` (commit phase) ambos implementados
+- [ ] `claimTimeout` (reveal phase) y `claimCommitTimeout` (commit phase) ambos implementados con _phases pattern
+- [ ] `COMMIT_DEADLINE_BLOCKS` = 2000 (~5 min a 0.15s/bloque post-L2 Ronin), NO 100 legacy
 - [ ] Deadline en bloques, no timestamp (timestamps son manipulables ±15s por proposer)
 - [ ] Tie-break usa `block.prevrandao`, NO `blockhash` (post-L2 blockhash expira en ~38s)
 - [ ] Todos los eventos emitidos (CommitmentSubmitted, ChoiceRevealed, DuelResolved, TimeoutClaimed)
@@ -439,29 +479,100 @@ If Player A commits but Player B never does, Player A is stuck in `waiting-oppon
 
 **Required: Commit-phase timeout**
 
-Add to `CommitRevealResolver.sol`:
+Add to `CommitRevealResolver.sol` (integrating con la estructura `_phases` de la seccion 2):
+
 ```solidity
-uint256 public constant COMMIT_DEADLINE_BLOCKS = 100; // ~5 minutes on Ronin (3s blocks)
+// Ronin post-L2 block time ~0.15s → 5min ≈ 2000 bloques.
+// Identico a REVEAL_DEADLINE_BLOCKS para consistencia temporal.
+uint256 public constant COMMIT_DEADLINE_BLOCKS = 2000;
 
 function claimCommitTimeout(uint256 duelId) external {
-    Duel storage duel = duels[duelId];
-    require(duel.status == DuelStatus.COMMIT_PHASE, "Not in commit phase");
-    require(block.number > duel.createdAtBlock + COMMIT_DEADLINE_BLOCKS, "Deadline not reached");
-    require(duel.commitHash[msg.sender] != bytes32(0), "Caller has not committed");
-    require(duel.commitHash[_opponent(duelId, msg.sender)] == bytes32(0), "Opponent already committed");
+    DuelPhase storage phase = _phases[duelId];
 
-    // Refund both players (neither played)
-    _cancelDuel(duelId);
+    // Fase reveal nunca se activo (ninguno revelo) → solo posible si alguien
+    // committeo y el otro nunca lo hizo, o ambos committearon y el reveal deadline paso.
+    // Si revealDeadlineBlock == 0, nadie revelo en la ventana → verificar si uno
+    // committeo y el otro no.
+    address p1 = _player1(duelId); address p2 = _player2(duelId);
+    bool r1 = _commitments[duelId][p1].revealed;
+    bool r2 = _commitments[duelId][p2].revealed;
+
+    // Bloquear si ambos ya revelaron (ya se resolvio)
+    if (r1 && r2) revert NothingToTimeout();
+
+    // Si revealDeadlineBlock > 0 pero nadie revelo → timeout revela
+    // Si revealDeadlineBlock == 0 pero uno committeo → el otro nunca entro,
+    //   o bien ambos committearon y el timeout claim es post-deadline.
+
+    if (phase.revealDeadlineBlock > 0 && block.number > phase.revealDeadlineBlock
+        && (!r1 || !r2)) {
+        // Un jugador no revelo → el otro gana
+        address winner = r1 ? p1 : p2;
+        _awardTimeoutWin(duelId, winner);
+        emit TimeoutClaimed(duelId, winner);
+        return;
+    }
+
+    // Si revealDeadlineBlock == 0: verificar si un jugador committeo y el otro no.
+    // Esto cubre el caso donde el otro jugador nunca unió el duelo.
+    bool committed1 = _commitments[duelId][p1].hash != bytes32(0);
+    bool committed2 = _commitments[duelId][p2].hash != bytes32(0);
+
+    // Solo un jugador committeo y el deadline de commit paso
+    if (committed1 != committed2
+        && block.number > (_commitments[duelId][committed1 ? p1 : p2].commitBlock
+                           + COMMIT_DEADLINE_BLOCKS)) {
+        // Ninguno jugo → refund a ambos
+        _cancelDuel(duelId);
+        emit CommitTimeoutRefunded(duelId, committed1 ? p1 : p2);
+        return;
+    }
+
+    revert NothingToTimeout();
 }
 ```
 
-**Frontend:** Show countdown "Waiting for opponent to choose... (4:32 remaining)" with a "Cancel and refund" button that becomes active after COMMIT_DEADLINE_BLOCKS.
+- `COMMIT_DEADLINE_BLOCKS = 2000` → ~5 min a 0.15 s/bloque post-L2 Ronin
+- Verifica ambos casos: reveal-phase timeout (uno no revela) y commit-phase timeout (uno nunca committea)
+- `commitBlock` es la clave: se calcula al committear y sirve de referencia para el timeout
+- Si solo uno committeo → refund (nadie jugo). Si ambos committearon pero uno no revelo → el otro gana
 
-**Anti-pattern:** Relying on the backend to detect abandoned commits — the timeout MUST be enforceable on-chain by the player themselves.
+**Frontend:** Mostrar countdown "Esperando al oponente... (4:32 restantes)" con boton "Anular y reembolsar" activo tras COMMIT_DEADLINE_BLOCKS.
+
+**Anti-pattern:** Depender del backend para detectar commits abandonados — el timeout DEBE ser ejecutable on-chain por el jugador.
 
 ---
 
-## 8. Alternativas Modernas (2026) — cuándo NO usar commit-reveal classic
+### `_awardTimeoutWin` y `_cancelDuel` helpers
+
+```solidity
+// Timeout revela: el revealer anterior gana. Usa el Vault para distribuir fondos.
+function _awardTimeoutWin(uint256 duelId, address winner) internal {
+    IVault(vault).resolveDuel(duelId, winner);
+}
+
+// Ambos sin jugar → refund completo. El Vault revierte el entry fee a cada jugador.
+function _cancelDuel(uint256 duelId) internal {
+    IVault(vault).refundDuel(duelId);
+}
+```
+
+> **Nota:** Si el Vault no expone `refundDuel()`, implementar refund on-chain:
+> ```solidity
+> function _refundBoth(uint256 duelId) internal {
+>     address p1 = _player1(duelId); address p2 = _player2(duelId);
+>     uint256 fee = IVault(vault).entryFee();
+>     if (IVault(vault).balance(duelId) >= fee * 2) {
+>         IVault(vault).withdraw(p1, fee);
+>         IVault(vault).withdraw(p2, fee);
+>     }
+> }
+> ```
+> **CEI obligatorio:** consultar balance del Vault ANTES de cada external call.
+
+---
+
+## 9. Alternativas Modernas (2026) — cuándo NO usar commit-reveal classic
 
 Commit-reveal vainilla sigue siendo el estandar para juegos P2P low-stake. Pero el ecosistema 2026
 ofrece variantes y alternativas relevantes:
@@ -488,7 +599,7 @@ con las mitigaciones de este doc es la opcion correcta. Considerar alternativas 
 
 ---
 
-## Referencia Cruzada
+## 10. Referencia Cruzada
 
 | Skill / Doc | Cuándo leer |
 |-------------|-------------|
@@ -496,5 +607,5 @@ con las mitigaciones de este doc es la opcion correcta. Considerar alternativas 
 | `solidity-ronin` | UUPS, custom errors, EIP-1559 en Ronin |
 | `ws-protocol` | Zod schema WS, parsing, autenticación SIWE |
 | `frontend-web3` | Wagmi v2, escritura on-chain, wallet connection |
-| `evm-event-listener` | Subscripción a eventos del resolver en el worker |
+| `on-chain-event-listener` | Subscripción a eventos del resolver en el worker |
 | `docs/GAMES.md` | Game type registry, plugin interface base, future games |
