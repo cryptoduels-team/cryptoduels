@@ -12,14 +12,6 @@
         "http://localhost:4747"
       ]
     },
-    "code-review-graph": {
-      "command": "code-review-graph",
-      "args": [
-        "serve",
-        "--repo",
-        "Z:\\DEV\\cryptoduels"
-      ]
-    },
     "railway": {
       "command": "cmd",
       "args": [
