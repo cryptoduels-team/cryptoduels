@@ -19,6 +19,7 @@ import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
+import { BOT_RETRY_DELAY_MS } from './bot.js';
 
 /** Maximum desync recovery attempts before giving up */
 const MAX_DESYNC_RECOVERIES = 3;
@@ -145,7 +146,6 @@ export function handleBotInDuelRetry(
   pendingTimers: Map<string, ReturnType<typeof setTimeout>>,
   executeBotMatch: (tierId: number, gameType: GameType | undefined, deps: BotMatchDeps) => Promise<void>,
   deps: BotMatchDeps,
-  retryDelayMs: number,
   queueKey: (tierId: number, gameType: GameType | undefined) => string,
   isRetryExhausted: (key: string, tierId: number, gameType: GameType | undefined, logMsg: string, bus?: { emit(event: string, payload: Record<string, unknown>): void }) => boolean,
 ): boolean {
@@ -155,11 +155,11 @@ export function handleBotInDuelRetry(
   }
   retryCounters.set(retryKey, (retryCounters.get(retryKey) ?? 0) + 1);
   if (!pendingTimers.has(retryKey)) {
-    logger.debug('bot:retry_stale_induel', { tierId, gameType, retryMs: retryDelayMs });
+    logger.debug('bot:retry_stale_induel', { tierId, gameType, retryMs: BOT_RETRY_DELAY_MS });
     const retryTimer = setTimeout(() => {
       pendingTimers.delete(retryKey);
       void executeBotMatch(tierId, gameType, deps);
-    }, retryDelayMs);
+    }, BOT_RETRY_DELAY_MS);
     retryTimer.unref();
     pendingTimers.set(retryKey, retryTimer);
   }

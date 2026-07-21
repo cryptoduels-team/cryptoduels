@@ -19,8 +19,6 @@ export { type UseWebSocketOptions, type WsConnectionState, WS_KEEPALIVE_INTERVAL
 
 export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
 
-const isBrowser = typeof window !== 'undefined';
-
 /**
  * WebSocket client with SIWE auth + auto-reconnect.
  * Flow: connect → nonce → SIWE sign → auth:success/error → backoff reconnect.
@@ -55,7 +53,7 @@ export function useWebSocket({
 
   const sendRef: { current: typeof send } = { current: () => {} };
 
-  const send = (msg: ClientMessage) => {
+  const send = (msg: ClientMessage): void => {
     const ws = wsRef.current;
     if (ws?.readyState === WebSocket.OPEN) {
       if (ws.bufferedAmount > 64 * 1024 && msg.type !== 'ack') {
@@ -113,7 +111,11 @@ export function useWebSocket({
     }
     queueRef.current = EMPTY_QUEUE;
     for (const entry of fresh) {
-      ws.send(JSON.stringify(entry.msg));
+      try {
+        ws.send(JSON.stringify(entry.msg));
+      } catch (err) {
+        wsLog('ws:flush_error', { error: err instanceof Error ? err.message : String(err) });
+      }
     }
   };
 
@@ -130,7 +132,7 @@ export function useWebSocket({
   const connectRef = useRef<() => void>(() => {});
 
   const connect = () => {
-    if (!isBrowser || !isConnected || !address || !connectorClient || !mountedRef.current) return;
+    if (!isConnected || !address || !connectorClient || !mountedRef.current) return;
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
     if (circuitRef.current === 'open') {
@@ -216,7 +218,7 @@ export function useWebSocket({
       onMessageEvent(serverMsg);
     };
 
-    ws.onclose = (event: CloseEvent) => {
+    const handleClose = (event: CloseEvent): void => {
       if (controller.signal.aborted || !mountedRef.current) return;
 
       const noRetryCodes = new Set([4002, 4003, 4008]);
@@ -249,6 +251,7 @@ export function useWebSocket({
       }
 
       if (attemptsRef.current >= maxAttempts) {
+        wsLog('ws:max_attempts_reached', { attempts: attemptsRef.current });
         setState('disconnected');
         return;
       }
@@ -265,6 +268,8 @@ export function useWebSocket({
       setState('reconnecting');
       timerRef.current = setTimeout(() => connectRef.current(), delay);
     };
+
+    ws.onclose = handleClose;
 
     ws.onerror = () => {
       wsLog('ws:transport_error', { readyState: ws.readyState, url });
@@ -321,7 +326,6 @@ export function useWebSocket({
   }, [state]);
 
   useEffect(() => {
-    if (!isBrowser) return;
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible' && state === 'reconnecting' && timerRef.current) {
         clearTimeout(timerRef.current);

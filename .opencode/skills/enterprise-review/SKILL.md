@@ -251,6 +251,7 @@ Si diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/
 Usar las MCP tools del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura:
 
 ```
+<!-- shared-graph-instructions: enforce-skills (Paso 7.1, 2.7, 10) — misma bloques duplicados conscientes, ver enforce-skills SKILL.md -->
 [GRAPH] detect_changes() (vía MCP: detect_changes)
 [GRAPH] → Risk scores (0-10) por archivo del diff
 [GRAPH] → Impacto priorizado (bridge nodes tocados, hubs)
