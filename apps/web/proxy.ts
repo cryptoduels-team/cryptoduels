@@ -22,6 +22,12 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { buildCsp } from '@/lib/csp-config';
 import { STATIC_HEADERS } from '@/lib/security-headers';
 
+function applyStaticHeaders(res: Response, headers: Record<string, string>): void {
+  for (const [key, value] of Object.entries(headers)) {
+    res.headers.set(key, value);
+  }
+}
+
 export default function proxy(request: NextRequest) {
   const isProd = process.env.NODE_ENV === 'production';
   // @security Integration tests run a PRODUCTION build (`next start`) to
@@ -81,9 +87,7 @@ export default function proxy(request: NextRequest) {
   response.headers.set('Content-Security-Policy', cspHeader + '; ' + trustedTypesReportOnly);
 
   // HDR-2 to HDR-9: Static security headers from shared config.
-  for (const [key, value] of Object.entries(STATIC_HEADERS)) {
-    response.headers.set(key, value);
-  }
+  applyStaticHeaders(response, STATIC_HEADERS);
 
   return response;
 }

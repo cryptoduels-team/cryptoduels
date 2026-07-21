@@ -32,6 +32,7 @@ describe('ChessGameManager — branch coverage', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(Date.now());
     vi.mocked(logger.error).mockClear();
     const ctx = createManager();
     manager = ctx.manager;

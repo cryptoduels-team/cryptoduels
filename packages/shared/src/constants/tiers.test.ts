@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { TIERS, calculatePrize } from './tiers';
 
 describe('TIERS — registry invariants', () => {
@@ -57,34 +57,19 @@ describe('calculatePrize — example assertions against canonical tiers', () => 
   // (entry amounts or feeBps) will surface here before parity tests run
   // against the deployed Vault.
 
-  it('Nano (1 USDC entry, 5%): prize = 1.9 USDC', () => {
-    const nano = TIERS[0]!;
-    expect(calculatePrize(nano)).toBe(1_900000n);
-  });
+  const canonicalTests = [
+    { name: 'Nano', prize: 1_900000n },
+    { name: 'Micro', prize: 9_600000n },
+    { name: 'Standard', prize: 19_300000n },
+    { name: 'Pro', prize: 48_500000n },
+    { name: 'Elite', prize: 97_500000n },
+    { name: 'Champion', prize: 196_000000n },
+  ] as const;
 
-  it('Micro (5 USDC entry, 4%): prize = 9.6 USDC', () => {
-    const micro = TIERS[1]!;
-    expect(calculatePrize(micro)).toBe(9_600000n);
-  });
-
-  it('Standard (10 USDC entry, 3.5%): prize = 19.3 USDC', () => {
-    const std = TIERS[2]!;
-    expect(calculatePrize(std)).toBe(19_300000n);
-  });
-
-  it('Pro (25 USDC entry, 3%): prize = 48.5 USDC', () => {
-    const pro = TIERS[3]!;
-    expect(calculatePrize(pro)).toBe(48_500000n);
-  });
-
-  it('Elite (50 USDC entry, 2.5%): prize = 97.5 USDC', () => {
-    const elite = TIERS[4]!;
-    expect(calculatePrize(elite)).toBe(97_500000n);
-  });
-
-  it('Champion (100 USDC entry, 2%): prize = 196 USDC', () => {
-    const champ = TIERS[5]!;
-    expect(calculatePrize(champ)).toBe(196_000000n);
+  test.each(canonicalTests)('$name tier: prize locks at expected value', ({ name, prize }) => {
+    const tier = TIERS.find((t) => t.name === name);
+    expect(tier).toBeDefined();
+    expect(calculatePrize(tier!)).toBe(prize);
   });
 });
 

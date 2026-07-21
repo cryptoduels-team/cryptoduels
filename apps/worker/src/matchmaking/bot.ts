@@ -35,7 +35,7 @@ import { cancelQueueTimeout } from './queue-timeout.js';
 const RECOVERY_RETRY_DELAY_MS = 1_500;
 
 /** Delay before retrying bot matchmaking when in-memory inDuel is stale (ms) */
-const BOT_RETRY_DELAY_MS = 3_000;
+export const BOT_RETRY_DELAY_MS = 3_000;
 
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -259,7 +259,7 @@ export async function executeBotMatch(
   if (await deps.matchmaking.isInDuel(botAddress)) {
     // In-memory inDuel may be stale (DuelResolved event not yet processed).
     // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
-    if (handleBotInDuelRetry(tierId, gameType, retryCounters, pendingTimers, executeBotMatch, deps, BOT_RETRY_DELAY_MS, queueKey, isRetryExhausted)) return;
+    if (handleBotInDuelRetry(tierId, gameType, retryCounters, pendingTimers, executeBotMatch, deps, queueKey, isRetryExhausted)) return;
     return;
   }
 

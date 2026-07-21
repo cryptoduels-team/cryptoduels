@@ -49,7 +49,8 @@ export function buildDuelResultFromEvent(
     txHash,
   } = input;
 
-  const isWin = winner.toLowerCase() === playerAddr.toLowerCase();
+  const lowerPlayer = playerAddr.toLowerCase();
+  const isWin = winner.toLowerCase() === lowerPlayer;
 
   // @security Compute game result from verified on-chain seed
   const opposite: CoinSide = choice === 'CARA' ? 'CRUZ' : 'CARA';
@@ -70,7 +71,7 @@ export function buildDuelResultFromEvent(
     : { pot: 0n, fee: 0n, prize: 0n };
 
   const isPlayerWinner = resolved
-    ? resolved.winnerId.toLowerCase() === playerAddr.toLowerCase()
+    ? resolved.winnerId.toLowerCase() === lowerPlayer
     : isWin;
 
   const duelResult: DuelResult = {

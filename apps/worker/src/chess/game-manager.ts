@@ -105,8 +105,10 @@ private games = new Map<bigint, ChessGameState>();
 
     // Step 1: Parse UCI move BEFORE touching the clock (e.g., "e2e4" → { from: "e2", to: "e4" })
     const parsed = this.parseUciMove(moveStr);
+    // ponytail: UCI moves are 4-5 chars; slice prevents log injection from malformed input.
+    // Full moveStr is preserved in ReplayEntry.move (line 133) for debugging.
     if (!parsed) {
-      throw new Error(`chess:invalid_move_format:${moveStr}`);
+      throw new Error(`chess:invalid_move_format:${moveStr.slice(0, 20)}`);
     }
 
     // Step 2: Check legality without mutating board state — find matching lan entry
@@ -114,35 +116,18 @@ private games = new Map<bigint, ChessGameState>();
     const parsedLan = parsed.from + parsed.to + (parsed.promotion ?? '');
     const isLegal = legalMoves.some((m) => m.lan === parsedLan);
     if (!isLegal) {
-      throw new Error(`chess:illegal_move:${moveStr}`);
+      throw new Error(`chess:illegal_move:${moveStr.slice(0, 20)}`);
     }
 
     // Step 3: Deduct elapsed time from the moving player's clock
     const now = Date.now();
     const elapsed = now - state.lastMoveTimestamp;
-
-    if (isWhiteTurn) {
-      state.whiteTimeMs -= elapsed;
-      if (state.whiteTimeMs <= 0) {
-        state.whiteTimeMs = 0;
-        endGameWin(duelId, state.blackAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
-        this.failureCounts.delete(duelId);
-        return state;
-      }
-    } else {
-      state.blackTimeMs -= elapsed;
-      if (state.blackTimeMs <= 0) {
-        state.blackTimeMs = 0;
-        endGameWin(duelId, state.whiteAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
-        this.failureCounts.delete(duelId);
-        return state;
-      }
-    }
+    if (this.deductClock(state, isWhiteTurn, elapsed, duelId)) return state;
 
     // Step 4: Apply via chess.js — move is guaranteed legal at this point
     const result = state.chess.move(parsed);
     if (!result) {
-      throw new Error(`chess:illegal_move:${moveStr}`);
+      throw new Error(`chess:illegal_move:${moveStr.slice(0, 20)}`);
     }
 
     // Record in replay log
@@ -254,11 +239,10 @@ private games = new Map<bigint, ChessGameState>();
   /** Remove game after resolution is fully processed. */
   removeGame(duelId: bigint): void {
     const state = this.games.get(duelId);
-    if (state) {
-      this.playerToGame.delete(state.whiteAddress);
-      this.playerToGame.delete(state.blackAddress);
-      this.games.delete(duelId);
-    }
+    if (!state) return;
+    this.playerToGame.delete(state.whiteAddress);
+    this.playerToGame.delete(state.blackAddress);
+    this.games.delete(duelId);
   }
 
   /** Get keccak256 hash of the replay log for on-chain verification. */
@@ -285,22 +269,7 @@ private games = new Map<bigint, ChessGameState>();
 
         const elapsed = now - state.lastMoveTimestamp;
         const isWhiteTurn = state.chess.turn() === 'w';
-
-        if (isWhiteTurn) {
-          const remaining = state.whiteTimeMs - elapsed;
-          if (remaining <= 0) {
-            state.whiteTimeMs = 0;
-            endGameWin(duelId, state.blackAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
-            this.failureCounts.delete(duelId);
-          }
-        } else {
-          const remaining = state.blackTimeMs - elapsed;
-          if (remaining <= 0) {
-            state.blackTimeMs = 0;
-            endGameWin(duelId, state.whiteAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
-            this.failureCounts.delete(duelId);
-          }
-        }
+        if (this.deductClock(state, isWhiteTurn, elapsed, duelId)) continue;
       } catch (err) {
         const consecutive = (this.failureCounts.get(duelId) ?? 0) + 1;
         this.failureCounts.set(duelId, consecutive);
@@ -340,6 +309,33 @@ private games = new Map<bigint, ChessGameState>();
   }
 
   // ── Private helpers ─────────────────────────────────────────────────
+
+  /** Deduct elapsed from the active player's clock. Returns true if game ended (timeout). */
+  private deductClock(
+    state: ChessGameState,
+    isWhiteTurn: boolean,
+    elapsed: number,
+    duelId: bigint,
+  ): boolean {
+    if (isWhiteTurn) {
+      state.whiteTimeMs -= elapsed;
+      if (state.whiteTimeMs <= 0) {
+        state.whiteTimeMs = 0;
+        endGameWin(duelId, state.blackAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
+        this.failureCounts.delete(duelId);
+        return true;
+      }
+    } else {
+      state.blackTimeMs -= elapsed;
+      if (state.blackTimeMs <= 0) {
+        state.blackTimeMs = 0;
+        endGameWin(duelId, state.whiteAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
+        this.failureCounts.delete(duelId);
+        return true;
+      }
+    }
+    return false;
+  }
 
   private getGameOrThrow(duelId: bigint): ChessGameState {
     const state = this.games.get(duelId);

@@ -9,7 +9,7 @@
  *   - packages/shared/package.json MUST list viem as a dependency
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,35 +20,21 @@ const ROOT = resolve(__dirname, '../../../..');
 describe('build artifacts excluded from git', () => {
   const gitignore = readFileSync(resolve(ROOT, '.gitignore'), 'utf-8');
 
-  it('.gitignore excludes *.js in packages/shared/src/', () => {
-    // Build artifacts (*.js) should not be tracked in packages/shared/src/
-    const hasJsPattern =
-      gitignore.includes('packages/shared/src/**/*.js') ||
-      gitignore.includes('packages/shared/src/**/*');
-    expect(hasJsPattern).toBe(true);
-  });
+  const patterns = [
+    { glob: 'packages/shared/src/**/*.js', desc: '*.js' },
+    { glob: 'packages/shared/src/**/*.d.ts', desc: '*.d.ts' },
+    { glob: 'packages/shared/src/**/*.js.map', desc: '*.js.map' },
+  ] as const;
 
-  it('.gitignore excludes *.d.ts in packages/shared/src/', () => {
-    // Type declaration files (*.d.ts) should not be tracked
-    const hasDtsPattern =
-      gitignore.includes('packages/shared/src/**/*.d.ts') ||
-      gitignore.includes('packages/shared/src/**/*');
-    expect(hasDtsPattern).toBe(true);
-  });
-
-  it('.gitignore excludes *.js.map in packages/shared/src/', () => {
-    // Source maps (*.js.map) should not be tracked
-    const hasMapPattern =
-      gitignore.includes('packages/shared/src/**/*.js.map') ||
-      gitignore.includes('packages/shared/src/**/*');
-    expect(hasMapPattern).toBe(true);
+  test.each(patterns)('gitignore excludes $desc', ({ glob }) => {
+    expect(gitignore.includes(glob)).toBe(true);
   });
 });
 
 describe('viem dependency in shared package', () => {
   const pkg = JSON.parse(
     readFileSync(resolve(ROOT, 'packages/shared/package.json'), 'utf-8'),
-  );
+  ) as { dependencies?: Record<string, string> };
 
   it('viem is listed in dependencies', () => {
     // addresses.ts imports `import type { Address } from 'viem'`

@@ -590,6 +590,7 @@ Tras recibir el resultado:
 
 **Salteo seguro**: Si no se puede llamar a las MCP tools del server `code-review-graph`, continuar sin el grafo. No bloquear el pipeline.
 ```
+<!-- shared-graph-instructions: enterprise-review (Paso 0.6, 1.0, 2.1b, 3.1a) — misma bloque duplicado consciente, ver enterprise-review SKILL.md -->
 [GRAPH] query_graph(top_pattern, pattern="tests_for")
 [GRAPH] → Encuentra tests existentes para el módulo bajo prueba
 [GRAPH] query_graph(top_callees, target=function_name)
@@ -918,6 +919,7 @@ Este paso captura conocimiento que el Paso 4 no encontro porque no sabias aun qu
 Antes de la primera edición de cada archivo, usar el grafo estructural para entender el blast radius y las dependencias. Esto es complementario al LSP y Engram — no los reemplaza:
 
 ```
+<!-- shared-graph-instructions: enterprise-review (Paso 0.6, 1.0, 2.1b, 3.1a) -- same blocks duplicated, self-conscious duplication for skill self-contained -->
 [GRAPH] get_impact_radius(target_file=module_path, max_depth=1)
 [GRAPH] → Muestra qué archivos dependen del que voy a tocar
 [GRAPH] → Si >5 dependencias, marcar precaución
