@@ -47,6 +47,7 @@ export function useWebSocket({
   const circuitRef = useRef<'closed' | 'open' | 'half-open'>('closed');
   const circuitOpenAtRef = useRef(0);
   const pendingRequestsRef = useRef<Map<string, { ts: number; resolved: boolean }>>(new Map());
+  const pendingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const MAX_AUTH_FAILURES = 3;
   const CIRCUIT_OPEN_MS = 30_000;
@@ -64,14 +65,11 @@ export function useWebSocket({
       const corrId = 'correlationId' in msg ? String((msg as { correlationId: unknown }).correlationId) : undefined;
       if (corrId) {
         pendingRequestsRef.current.set(corrId, { ts: Date.now(), resolved: false });
-        const cleanup = () => {
-          const entry = pendingRequestsRef.current.get(corrId);
-          if (entry && !entry.resolved) {
-            wsLog('ws:request_timeout', { correlationId: corrId, age: Date.now() - entry.ts });
-            pendingRequestsRef.current.delete(corrId);
-          }
-        };
-        setTimeout(() => {
+        // Clean up previous timer for same correlationId (client retry)
+        const prevTimer = pendingTimersRef.current.get(corrId);
+        if (prevTimer !== undefined) clearTimeout(prevTimer);
+        const timerId = setTimeout(() => {
+          pendingTimersRef.current.delete(corrId);
           const entry = pendingRequestsRef.current.get(corrId);
           if (entry && !entry.resolved) {
             wsLog('ws:request_timeout', {
@@ -81,6 +79,7 @@ export function useWebSocket({
             pendingRequestsRef.current.delete(corrId);
           }
         }, CLIENT_REQUEST_TIMEOUT_MS);
+        pendingTimersRef.current.set(corrId, timerId);
       }
       return;
     }
@@ -124,8 +123,10 @@ export function useWebSocket({
       onMessage?.(msg);
     } catch (err) {
       wsLog('ws:on_message_error', {
+        msgType: msg.type,
         error: err instanceof Error ? err.message : String(err),
       });
+      throw err;
     }
   });
 
