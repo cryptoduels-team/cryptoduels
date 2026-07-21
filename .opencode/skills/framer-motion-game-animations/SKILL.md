@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-07-11 — Motion 12.42.2, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-07-21 — Motion 12.42.2, React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 

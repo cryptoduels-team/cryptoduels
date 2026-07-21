@@ -7,7 +7,7 @@ auto_invoke:
   - "Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management"
 ---
 
-> Verificado: 2026-05-15. chess.js 1.4.0 vigente (chess.ts abandonado). Stockfish 18 (SFNNv10, +46 Elo vs SF17). Deltas añadidos: CPL thresholds por bracket, client-side limitations, cross-refs defi-security + monitoring-observability, Lichess FP rate 1-2%, NEVER auto-ban reforzado.
+> Verificado: 2026-07-21. chess.js 1.4.0 vigente (chess.ts abandonado). Stockfish 18 (SFNNv10, +46 Elo vs SF17). Deltas: CPL thresholds por bracket, client-side limitations, cross-refs defi-security + monitoring-observability, Lichess FP rate 1-2%, NEVER auto-ban reforzado, Chess.com 2026 stats (autoban selectivo, 164k cierres/mes, proctor, 0.2% appeal rate).
 
 # Chess Anti-Cheat — CryptoDuels
 
@@ -146,6 +146,19 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 4. Solo después de revisión humana → ban confirmado.
 5. Notificación al jugador con replay disponible + instrucciones de appeal.
 
+### Lección de Chess.com 2026 — Estadísticas oficiales actualizadas
+
+> Fuentes verificadas: `https://www.chess.com/blog/FairPlay/fair-play-update-may-2026`, `https://www.chess.com/cheating`
+
+- **~164k cierres mensuales** (May 2026) — escalado masivo (fuente: [Chess.com Fair Play Update May 2026](https://www.chess.com/blog/FairPlay/fair-play-update-may-2026)).
+- **Autoban selectivo (Abr 2026)**: Chess.com identificó cheaters que **modulan su juego** para evitar detección — juegan ~85% de las partidas "bien" y ~15% a nivel engine, alternando para mantener métricas dentro del umbral de detección (fuente: misma). **Implicación para CryptoDuels Phase 3**: el clasificador ML debe detectar patrones de modulación (variabilidad artificial de la varianza de ACPL por periodo), no solo ACPL absoluto.
+- **Appeal grant rate: 0.2%** (JQ1-2025) — 99.8% de los bans se mantienen tras appeals (fuente: verificado en [Chess.com Fair Play](https://www.chess.com/cheating)). Dato útil para calibrar el SLI `appealGrantRate` de CryptoDuels: si <0.2% puede indicar sobre-ajuste del detector.
+- **Proctor obligatorio en prize events** (Sep 2025) — 50% reducción en cierres post-proctor (fuente: [Chess.com Proctor Blog](https://www.chess.com/blog/FairPlay/proctor-eliminates-most-cheating-in-prize-events)). Titled Tuesday: proctor mandatory desde Sep 2025. 6 cuentas cerradas con proctor (impersonation + human assistance).
+- **99.99% certainty bar** — same threshold que el anterior refresh, confirmado vigente.
+- **6 cuentas cerradas con Proctor** — demostró que el proctor reduce drásticamente la trama pero no elimina la impersonation total (fuente: misma).
+
+> **Aplicación a CryptoDuels**: el autoban selectivo de Chess.com (Abr 2026) es la motivación clave para una Phase 3 ML que no solo evalúe ACPL absoluto, sino también la **varianza artificial** — si un jugador muestra ACPL consistente pero no a nivel humano óptimo (siempre en el rango "sospechoso" pero nunca "casi imposible"), podría estar modulando su juego para no levantar alertas. Esto se traduce en: agregar feature de `acplVarianceOverNTurns` al clasificador ML.
+
 ### Lección de Lichess: FP rate real
 - Irwin/Kaladin reportan false positive rate estimado de **1-2%**.
 - Irwin: no tiene desarrollo activo desde ~2019. Funcional pero no evoluciona.
@@ -174,11 +187,13 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 
 ### Phase 3 — Scale (catches ~95%)
 13. Maia-2 como segundo motor: humanness probability por movimiento.
-14. Clasificador ML multi-feature (Stockfish + Maia + Sᵢ + timing).
+14. Clasificador ML multi-feature (Stockfish + Maia + Sᵢ + timing + acplVarianceOverNTurns).
 15. Modelo per-player (Kaladin-like): detecta deviación del baseline histórico propio.
 16. Stylometric analysis: patrones de apertura, gustos tácticos, gestión del tiempo por fase.
+17. **Detección de modulación de juego** (Chess.com autoban selectivo, Abr 2026): detectar cheaters que alternan entre partidas "humanas" (ACPL medio) y partidas de engine (ACPL mínimo) para evitar umbral de detección. Feature: varianza artificial de ACPL sobre window de N-turnos.
+18. Proctor humano opcional en eventos con prize pool alto (inspirado en Chess.com Proctor, Sep 2025) — reduce cierres ~50%.
 
-> Phase 3 requiere histórico ≥30 partidas por jugador. Implementar solo con masa crítica de datos propios.
+> Phase 3 requiere histórico ≥30 partidas por jugador. Implementar solo con masa crítica de datos propios. El feature `acplVarianceOverNTurns` (nuevo paso 14/17) es crítico: si un jugador mantiene ACPL consistente pero nunca al umbral "casi imposible", podría estar modulando su juego para permanecer justo dentro del límite de detección (observado en Chess.com, 2026).
 
 ---
 
@@ -251,20 +266,24 @@ async function analyzeGame(
 ### Hybrid suspicion score (Phase 3)
 ```typescript
 function hybridSuspicionScore(params: {
-  normalizedCPL: number;    // 0 = óptimo, 1 = muy malo
-  maiaProbability: number;  // 0 = imposible para humano, 1 = típico humano
-  timingAnomaly: number;    // 0 = normal, 1 = anómalo
+  normalizedCPL: number;         // 0 = óptimo, 1 = muy malo
+  maiaProbability: number;       // 0 = imposible para humano, 1 = típico humano
+  timingAnomaly: number;         // 0 = normal, 1 = anómalo
+  acplVarianceOverNTurns: number;// 0 = varianza natural (humana), 1 = varianza artificial (modulación)
 }): number {
-  const α = 0.5; // peso engine match
-  const β = 0.3; // peso humanness (Maia)
-  const γ = 0.2; // peso timing
+  const α = 0.4;  // peso engine match
+  const β = 0.25; // peso humanness (Maia)
+  const γ = 0.15; // peso timing
+  const δ = 0.2;  // peso modulación (nuevo, tras Chess.com autoban selectivo Abr 2026)
   return (
     α * (1 - params.normalizedCPL) +
     β * (1 - params.maiaProbability) +
-    γ * params.timingAnomaly
+    γ * params.timingAnomaly +
+    δ * params.acplVarianceOverNTurns
   );
 }
 // Score >0.7 = sospechoso. Score >0.9 = flag para ops.
+// acplVarianceOverNTurns alto = cheater modulando juego para evitar detección.
 ```
 
 ---
@@ -281,6 +300,7 @@ function hybridSuspicionScore(params: {
 - **NEVER usar solo Stockfish** para clasificar en Phase 3 — combinar con Maia (humanness) y Sᵢ (timing-aware).
 - **NEVER usar chess.ts** (`@lubert/chess.ts`) — abandonado hace 5 años. Usar chess.js 1.4.0.
 - **Anti-pattern Lichess**: re-entrenar modelo sobre output del propio modelo → degrada precisión.
+- **NEVER confiar solo en ACPL absoluto sin acplVarianceOverNTurns** — Cheaters que modulan su juego para evitar detección (observado Chess.com Abr 2026) tendrán ACPL consistente en el rango sospechoso pero nunca "casi imposible". Ver step 17 de Phase 3.
 
 ---
 
@@ -294,6 +314,15 @@ function hybridSuspicionScore(params: {
 ---
 
 ## Deltas acumulados (historial de refreshes)
+
+### 2026-07-21 (refresh mensual — datos Chess.com mayo 2026)
+- chess.js 1.4.0 confirmado vigente (sama última). Stockfish 18 confirmado vigente. Sin breaking changes.
+- Añadida sección "Lección de Chess.com 2026" con estadísticas oficiales verificadas: ~164k cierres/mes, autoban selectivo (Abr 2026), proctor obligatorio prize events (50% reducción en cierres), appeal grant rate 0.2%, 6 cuentas cerradas con proctor.
+- Añadido feature `acplVarianceOverNTurns` al clasificador ML Phase 3 — crítico para detectar cheaters que modulan su juego (motivo: autoban selectivo de Chess.com, Abr 2026).
+- Añadido paso 17 (detección de modulación) y 18 (proctor opcional) a Phase 3 — ambos inspirados en estrategias Chess.com vigentes.
+- Nuevos deltas: `defi-security` + `monitoring-observability` (proctor para prize events), `anti-cheat/detection-never-client-only` rules.yaml actualizada.
+- Anti-pattern añadido: NEVER confiar solo en ACPL absoluto sin varianza de modulación.
+- Verificado: chess.js 1.4.0 == última versión (2025-06-14). Stockfish 18 == última release (2026-01-31). NINGUNA version nueva detectada.
 
 ### 2026-05-15 (refresh trimestral Q2 — deep)
 - Confirmado: chess.js 1.4.0 vigente. chess.ts (`@lubert/chess.ts`) ABANDONADO — documentado explícitamente.
