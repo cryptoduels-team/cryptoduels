@@ -37,7 +37,7 @@ For CryptoDuels: **WebSocket is the API**. HTTP surfaces are auxiliary (health c
 3. **Next.js Route Handlers** — read queries for UI: balances, duel history, leaderboards
 4. **Server Actions** — only if forms appear in the UI (mutations triggered by a human from the Next.js UI)
 
-**WebSocket server** (`ws` 8.20.1) on the worker handles **all game actions**: matchmaking, duel state, notifications, and all fund-related operations.
+**WebSocket server** (`ws` 8.21.1) on the worker handles **all game actions**: matchmaking, duel state, notifications, and all fund-related operations.
 
 Auth: **SIWE (Sign-In With Ethereum, EIP-4361)** — wallet signature verification, NOT session-based auth.
 

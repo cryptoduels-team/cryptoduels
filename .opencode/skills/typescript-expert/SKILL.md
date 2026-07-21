@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable released **Mar 23, 2026**. TS 7.0 Beta lanzado **21 abr 2026** — stable esperado **jun/jul 2026**.
+> Verificado: 2026-07-21. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable **Mar 23, 2026**. TS 7.0 stable lanzado **08 jul 2026** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). **NO migrar a TS 7.0 hasta Q4 2026** — `@wagmi/cli` y `typescript-eslint` aún no soportan. Ver abajo migracion checklist.
 
 ## Context Economy
 
@@ -28,17 +28,17 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 | Version | Status | Key Features |
 |---------|--------|-------------|
-| **6.0.3** | **Latest stable (Apr 2026 patch)** | Patch sobre 6.0 GA con bugfixes y ajustes de DOM types Temporal |
-| **6.0** | **GA Mar 23, 2026** | Nuevos defaults (strict, esModuleInterop always on), ES2025 support, `using` keyword, Temporal API types, `--stableTypeOrdering`, Map upsert methods, `--ignoreConfig`, `#/` subpath imports, `--moduleResolution bundler` + `--module commonjs`. Deprecated (NO eliminados): target ES5, moduleResolution `node10`/`classic`/`node`, `outFile`, `module` AMD/UMD/SystemJS — todos siguen funcionando con `"ignoreDeprecations": "6.0"`, removed en 7.0 |
+| **6.0.3** | **Latest 6.x stable (Apr 2026 patch)** | Patch sobre 6.0 GA con bugfixes y ajustes de DOM types Temporal |
+| **6.0** | **GA Mar 23, 2026** | Nuevos defaults (strict, esModuleInterop always on), ES2025 support, `using` keyword, Temporal API types, `--stableTypeOrdering`, Map upsert methods, `--ignoreConfig`, `#/` subpath imports, `--moduleResolution bundler` + `--module commonjs`. Deprecated: target ES5, moduleResolution `node10`/`classic`/`node`, `outFile`, `module` AMD/UMD/SystemJS — removed en 7.0 |
 | **5.9.3** | Previous stable | `import defer` (stage-3), `--module node20`, type instantiation caching |
 | **5.8** | Stable | `--erasableSyntaxOnly`, `require()` of ESM in nodenext, return type narrowing |
-| **7.0** | **Beta (21 abr 2026)** | Native Go compiler, ~10x speedup (VS Code 77.8s→7.5s), ~3x menos memoria, >95% parity. Stable esperado **jun/jul 2026**. `npm i @typescript/native-preview@beta`, CLI: `tsgo`. No habra TS 6.1 |
+| **7.0** | **Stable (08 jul 2026)** | Go-native, ~10x faster, 3x less memory. CLI `tsgo`. Stable programmatic API en 7.1. `--stableTypeOrdering: true` by default. Breaking: deprecaciones de TS 6.0 ahora son **hard errors** (no suprimibles). Adoptado por Bloomberg, Canva, Figma, Google, Vercel, Linear, Notion. `@wagmi/cli` y `typescript-eslint` support en progress: NO migrar hasta Q4 2026. (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) |
 
-**CryptoDuels**: `"typescript": "~6.0.3"` (latest patch). `moduleResolution: "bundler"`, `strict: true`. Next.js 16.2.4 + Turbopack. Monorepo Turborepo + pnpm 9.15.
+**CryptoDuels**: `"typescript": "~6.0.3"` (latest patch). `moduleResolution: "bundler"`, `strict: true`. Next.js 16.2.4 + Turbopack. Monorepo Turborepo + pnpm 11.5.0. **NO migrar a TS 7.0** — `@wagmi/cli` y `typescript-eslint` aun sin soporte estable. Evaluar Q4 2026.
 
 ## TS 6.0: Breaking Changes & New Defaults
 
-TS 6.0 es el ultimo release basado en JS ("Strada"). GA **Mar 23, 2026** (v6.0.0). Patch actual: **6.0.3** (abr 2026). Prepara la transicion a TS 7.0 ("Corsa", Go nativo). No habra TS 6.1 — solo patches de seguridad/regresiones.
+TS 6.0 es el ultimo release basado en JS ("Strada"). GA **Mar 23, 2026** (v6.0.0). Patch actual: **6.0.3** (abr 2026). TS 7.0 stable **08 jul 2026** es el primer release Go-native ("Corsa"). **NO habra TS 6.1** — solo patches de seguridad/regresiones en 6.x.
 
 ### Nuevos Defaults (ya no necesitan configuracion explicita)
 - `strict: true` — siempre activo
@@ -181,7 +181,7 @@ Setup minimo `turbo.json` para typecheck:
 
 > **Gotcha CryptoDuels**: `packages/shared` debe declarar `composite: true`, `declaration: true`, `declarationMap: true` (para "Go to definition" funcione en apps) y `noEmitOnError: true` para que apps/web y apps/worker lo consuman como project reference. Sin esto, cada app re-typechecka shared en cada build. La raiz `tsconfig.json` solo debe listar `references` — sin `compilerOptions` para evitar referencias circulares.
 >
-> **2026 path**: `tsgo -b --noEmit` como type-check gate en CI, `tsc -b` para emit — hasta que `tsgo` alcance emit completo (>es2021 targets) en 7.0 stable. Cross-ref: `clean-architecture` (enforcement de boundaries via project references).
+> **2026 path**: `tsgo -b --noEmit` como type-check gate en CI, `tsc -b` para emit — `tsgo` emit pipeline ahora completo en 7.0 stable pero solo hasta `es2021` target. CryptoDuels usa `target: ES2022`, por lo tanto `tsc` necesario para emit. Cross-ref: `clean-architecture` (enforcement de boundaries via project references).
 
 ## Error Patterns
 
@@ -268,7 +268,7 @@ Lazy module loading via Stage-3 proposal: `import defer * as utils from './heavy
 }
 ```
 
-> **Nota TS 6.0/7.0**: `strict`, `module`, `esModuleInterop` son redundantes con los nuevos defaults pero DEBEN quedarse por el bug de Next.js 16 que reescribe tsconfig. `noUncheckedSideEffectImports: false` desactiva la verificacion de side-effect imports. Cuando TS 7.0 salga stable, `baseUrl` y `node10` moduleResolution seran eliminados — verificar que no los usamos.
+> **Nota TS 6.0/7.0**: `strict`, `module`, `esModuleInterop` son redundantes con los nuevos defaults pero DEBEN quedarse por el bug de Next.js 16 que reescribe tsconfig. TS 7.0 stable **08 jul 2026** — no migrar CryptoDuels hasta Q4 2026 (`@wagmi/cli` + `typescript-eslint` support). `noUncheckedSideEffectImports: false` desactiva la verificacion de side-effect imports.
 
 ### ESM-First
 - `"type": "module"` en package.json
@@ -350,42 +350,55 @@ function log(target: Function, ctx: ClassMethodDecoratorContext) {
 
 ## TS 7.0: Project Corsa (Go nativo)
 
-TS 7.0 Beta lanzado **21 abr 2026**. Stable esperado **jun/jul 2026**. No habra TS 6.1.
+TS 7.0 stable lanzado **08 jul 2026** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
 
 ### Nombres clave
-- **Strada** = compilador JS actual (hasta 6.x)
-- **Corsa** = compilador Go nuevo (7.0+)
-- **tsgo** = CLI que reemplaza `tsc`
+- **Strada** = compilador JS anterior (hasta 6.x) — **ultimo release basado en JS**
+- **Corsa** = compilador Go nuevo (7.0+) — **estable desde jul 2026**
+- **tsgo** = CLI Go-native (reemplaza `tsc` para type-checking)
 
 ### Performance (benchmarks oficiales)
 - ~10x mas rapido en full builds (VS Code: 77.8s → 7.5s; Playwright: 11.1s → 1.1s)
 - ~8x mas rapido en startup del language service
-- **~3x menos memoria** (correccion: el "50%" era estimado inicial; benchmarks recientes muestran 3x reduction)
-- Shared-memory parallelism via goroutines: type checking paralelo cross-package real
+- **~3x menos memoria**
+- Shared-memory parallelism via goroutines: type-checking paralelo cross-package real
 
-### Estado actual (Beta, May 2026)
-- Type-checking **>95% parity** — de ~20.000 test cases, solo 74 fallan vs TS 6.0
-- CLI parity: `--incremental`, project references, `--build` mode todos portados
+### Estado estable (jul 2026)
+- Type-checking **>95% parity** — ~20.000 test cases, solo 74 fallan vs TS 6.0
+- CLI parity completa: `--incremental`, project references, `--build` mode portados
 - **LSP nativo**: adopta Language Server Protocol estandar (reemplaza TSServer custom). Mejor compatibilidad con editores no-VS Code
-- Adopcion: equipos dentro y fuera de Microsoft ya lo usan diariamente sin blockers
-- **Limitaciones**: emit pipeline incompleto (solo hasta `es2021` target), no soporta decorators downlevel. API de Strada NO compatible (linters/formatters deben adaptarse)
-- **Coexistencia**: `@typescript/typescript6` expone `tsc6` para evitar conflictos de nombre. Split setup: `typescript` para API tooling, `@typescript/native-preview@beta` para type-checking
-- Long-term: `tsgo` se renombrara a `tsc` y se mergeara en `typescript`. Repo `typescript-go` cerrara tras merge
+- Adoptado por: Bloomberg, Canva, Figma, Google, Vercel, Linear, Notion, Slack, Vanta, VoidZero
+- **Limitaciones actuales**: emit pipeline incompleto (solo hasta `es2021` target), no soporta decorators downlevel. API programatica estable hasta 7.1
+- **Compatibilidad TS 6/7**: `@typescript/typescript6` expone `tsc6` para coexistencia. npm alias: `typescript: npm:@typescript/typescript6`
+- Long-term: `tsgo` renombrado a `tsc`, mergeado en `typescript`. Repo `typescript-go` cerrado tras merge
+
+### Novedades TS 7.0 RC→Stable (jun→jul 2026)
+- `--watch` re-implementado mas eficiente ([blog post jul 8, 2026](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/))
+- Stable programmatic API aplazada a 7.1 — usar `tsgo` CLI por ahora
+- Editor: completado `auto-imports`, `expandable hovers`, `inlay hints`, `code lenses`, `go-to-source-definition`, `JSX linked editing`
 
 ### Probar ahora
 ```bash
-pnpm add -D @typescript/native-preview@beta  # instala tsgo CLI
+pnpm add -D @typescript/native-preview@beta  # instala tsgo CLI stable
 npx tsgo --noEmit                            # type-check sin emit
 npx tsgo -b --noEmit                         # mode build (project references)
 ```
-Extension VS Code: "TypeScript (Native Preview)". Usar junto a TS 6.0 — Corsa para type-checking, Strada para emit (hasta que `tsgo` soporte es2022+ targets en stable).
+Extension VS Code: "TypeScript (Native Preview)". Usa LSP — funciona en editores no-VS Code (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
+
+### NO migrar a TS 7.0 aun (CryptoDuels)
+- `@wagmi/cli` no soporta TS 7 emit pipeline incompleto (fuente: status en viem/releases)
+- `typescript-eslint` peer dependency conflict con `typescript` package rename
+- CryptoDuels usa `target: ES2022` — `tsgo` solo soporta hasta `es2021` para emit
+- **Plan**: evaluar migracion Q4 2026 cuando `@wagmi/cli` y `typescript-eslint` den soporte estable + stable programmatic API (TS 7.1)
+- **Mientras tanto**: TS 6.0.3 + `ignoreDeprecations: "6.0"` para evitar warnings, preparar migracion
 
 ### Preparacion para migracion 6.0 → 7.0
 1. Eliminar deprecaciones de TS 6.0 (no depender de `"ignoreDeprecations": "6.0"`)
 2. Probar con `--stableTypeOrdering` para detectar diferencias de inferencia
 3. Verificar que `target` >= `"ES2015"` (idealmente `"ES2022"`)
-4. No depender de `baseUrl` (sera eliminado)
+4. No depender de `baseUrl` (eliminado en 7.0)
 5. Usar `moduleResolution: "bundler"` o `"nodenext"` (no `"node10"`)
+6. **NO migrar hasta Q4 2026** — esperar `@wagmi/cli` + `typescript-eslint` soporte estable
 
 ## Resources
 
@@ -394,6 +407,7 @@ Extension VS Code: "TypeScript (Native Preview)". Usar junto a TS 6.0 — Corsa 
 - [Vitest Type Testing](https://vitest.dev/guide/testing-types)
 - [TS 6.0 Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/)
 - [TS 7.0 Beta Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0-beta/)
+- [TS 7.0 Stable (08 jul 2026)](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
 - [TS Native Preview](https://devblogs.microsoft.com/typescript/announcing-typescript-native-previews/)
 - [TS 5.x → 6.0 Migration Guide](https://gist.github.com/privatenumber/3d2e80da28f84ee30b77d53e1693378f)
 - [Biome v2 Biotype](https://biomejs.dev/blog/biome-v2/)

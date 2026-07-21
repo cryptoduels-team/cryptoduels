@@ -12,7 +12,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15. Principios de codigo limpio evergreen. Vigente.
+> Verificado: 2026-07-21. Principios de codigo limpio evergreen. React 19 + Compiler: anti-pattern `useMemo`/`useCallback` manual confirmado. Vigente.
 
 # Clean Code - Pragmatic AI Coding Standards
 

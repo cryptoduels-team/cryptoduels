@@ -7,13 +7,13 @@ license: Apache-2.0
 metadata:
   author: gentleman-programming
   version: "1.2"
-  lastVerified: "2026-05-15"
+  lastVerified: "2026-07-21"
 scope: shared
 auto_invoke:
   - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
-> Verificado: 2026-05-15. **Zod 4.4.3 stable** — sin Zod 5 anunciado. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan.
+> Verificado: 2026-07-21. **Zod 4.4.3 stable** (fuente: https://zod.dev/v4/changelog) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan.
 
 ## Breaking Changes from Zod 3 (resumen)
 
@@ -422,7 +422,7 @@ function Form() {
 }
 ```
 
-> Ecosystem v4-ready (May 2026): tRPC v11+, @tanstack/react-form, Conform, react-hook-form v8 + @hookform/resolvers v4+.
+> Ecosystem v4-ready (Jul 2026): tRPC v11+, @tanstack/react-form, Conform, react-hook-form v8 + @hookform/resolvers v4+.
 
 ## Zod Mini (bundle-size variant)
 
@@ -446,7 +446,7 @@ z.nullable(z.optional(z.string()))
 
 **Gotcha**: `zod/mini` no carga el locale `en` automáticamente — todos los errores muestran "Invalid input" por defecto. Si necesitas mensajes de error legibles, configurar locale explícitamente.
 
-> **CryptoDuels Q3**: evaluar migración del frontend a `zod/mini` para reducir bundle. **No migrar aún** — prioridad actual es cobertura funcional. Decisión en Q3 tras medir bundle real con `bundlephobia` o `next-bundle-analyzer`.
+> **CryptoDuels Q3/Q4 2026**: evaluar migración del frontend a `zod/mini` para reducir bundle. **No migrar aún** — prioridad actual es cobertura funcional. Decisión en Q4 tras medir bundle real con `bundlephobia` o `next-bundle-analyzer`.
 
 ## CryptoDuels — Boundaries y Brand Types
 

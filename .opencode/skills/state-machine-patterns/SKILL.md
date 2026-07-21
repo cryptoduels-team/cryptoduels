@@ -15,7 +15,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15 (XState v5.x activo — sin v6; TypeScript 6.0 compatible. Context7 sin cuota; verificado vía stately.ai docs + GitHub changelog + WebSearch)
+> Verificado: 2026-07-21 (XState v5.32.5 stable — v6.0.0-alpha.16 existe pero NO migrar. TypeScript stable compatible 5.x). State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
 
 # State Machine Patterns
 
@@ -44,36 +44,37 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 El patrón primario del proyecto. Simple, testeable, tipado.
 
 ```typescript
-// packages/shared/src/duel-status.ts
+// packages/shared/src/types/duel-state-machine.ts — implementation real
 export const DUEL_TRANSITIONS: Record<DuelStatus, DuelStatus[]> = {
-  [DuelStatus.IDLE]:           [DuelStatus.MATCHED],
-  [DuelStatus.MATCHED]:        [DuelStatus.DEPOSITED_BOTH, DuelStatus.CANCELLED],
-  [DuelStatus.DEPOSITED_BOTH]: [DuelStatus.ACTIVE, DuelStatus.REFUNDED],
-  [DuelStatus.ACTIVE]:         [DuelStatus.VRF_PENDING, DuelStatus.CANCELLED],
-  [DuelStatus.VRF_PENDING]:    [DuelStatus.RESOLVED],
-  [DuelStatus.RESOLVED]:       [DuelStatus.CLAIMED],
-  [DuelStatus.CLAIMED]:        [],  // terminal
-  [DuelStatus.CANCELLED]:      [],  // terminal
-  [DuelStatus.REFUNDED]:       [],  // terminal
+  0: [1, 3],       // PENDING → ACTIVE, CANCELLED
+  1: [2, 3],       // ACTIVE → RESOLVED, CANCELLED
+  2: [],           // RESOLVED (terminal)
+  3: [],           // CANCELLED (terminal)
 }
 ```
 
 **Helper universal** (misma interfaz para todas las machines):
 
 ```typescript
-export class InvalidTransitionError extends Error {
-  constructor(from: string, to: string) {
+export class InvalidTransitionError<S extends string | number = DuelStatus> extends Error {
+  readonly from: S
+  readonly to: S
+
+  constructor(from: S, to: S) {
     super(`Invalid transition: ${from} → ${to}`)
+    this.name = 'InvalidTransitionError'
+    this.from = from
+    this.to = to
   }
 }
 
-export function makeStateMachine<S extends string>(
-  transitions: Record<S, S[]>
+export function makeStateMachine<S extends string | number>(
+  transitions: Record<S, S[]>,
 ) {
   return {
     validate(current: S, next: S): void {
       if (!transitions[current].includes(next)) {
-        throw new InvalidTransitionError(current, next)
+        throw new InvalidTransitionError<S>(current, next)
       }
     },
     allowed(current: S): S[] {
@@ -84,7 +85,11 @@ export function makeStateMachine<S extends string>(
     },
   }
 }
+
+export const DuelStateMachine = makeStateMachine<DuelStatus>(DUEL_TRANSITIONS)
 ```
+
+> `InvalidTransitionError` en `packages/shared/src/types/duel-state-machine.ts:3`.
 
 ---
 
@@ -92,23 +97,35 @@ export function makeStateMachine<S extends string>(
 
 Detalle TypeScript completo (type defs, guards, side effects, anti-patrones, diagramas Mermaid) en [`references/cryptoduels-machines.md`](references/cryptoduels-machines.md).
 
-### 1. Duel Lifecycle
+### 1. Duel Lifecycle (on-chain — 4 estados)
+
+Enum on-chain en `packages/shared/src/types/duel.ts:1-5`:
+
+```solidity
+// TypeScript mirror (packages/shared/src/types/duel.ts)
+export const DuelStatus = {
+  PENDING: 0,
+  ACTIVE: 1,
+  RESOLVED: 2,
+  CANCELLED: 3,
+} as const;
+```
+
+Transition map on-chain (`packages/shared/src/types/duel-state-machine.ts:15-20`):
 
 ```
-IDLE → MATCHED → DEPOSITED_BOTH → ACTIVE → VRF_PENDING → RESOLVED → CLAIMED
-                              ↘ REFUNDED              ↘ CANCELLED
+PENDING → ACTIVE → RESOLVED
+   ↘ CANCELLED    ↘ CANCELLED
 ```
 
 | Transition | Trigger | Guard on-chain |
 |---|---|---|
-| `IDLE → MATCHED` | Matchmaking pair found | `!inDuel[p1] && !inDuel[p2]`, balance >= tier |
-| `MATCHED → DEPOSITED_BOTH` | Ambos depositan USDC | `escrow[duelId] == tier * 2` |
-| `DEPOSITED_BOTH → ACTIVE` | Operator llama `startDuel` | `duel.status == DEPOSITED_BOTH` |
-| `ACTIVE → VRF_PENDING` | Operator solicita VRF seed | `duel.status == ACTIVE` |
-| `VRF_PENDING → RESOLVED` | `_fulfillRandomSeed` callback | `duel.status == ACTIVE` ← guard clave |
-| `RESOLVED → CLAIMED` | Winner llama `claimPrize` | `duel.winner == msg.sender` |
-| `ACTIVE/DEPOSITED_BOTH → CANCELLED` | Timeout o cancelación | Bloque actual >= `duel.createdBlock + TIMEOUT_BLOCKS` |
-| `MATCHED/DEPOSITED_BOTH → REFUNDED` | Cancelación antes de ACTIVE | Un depósito falta, timeout |
+| `PENDING → ACTIVE` | Operator llama `startDuel` | `duel.status == PENDING`, ambos depositaron |
+| `PENDING → CANCELLED` | Timeout o cancelación | Bloque >= `createdBlock + TIMEOUT_BLOCKS` |
+| `ACTIVE → RESOLVED` | `_fulfillRandomSeed` callback VRF | `duel.status == ACTIVE` ← guard clave |
+| `ACTIVE → CANCELLED` | Timeout o cancelación | Bloque >= `createdBlock + TIMEOUT_BLOCKS` |
+| `RESOLVED` | Terminal | — |
+| `CANCELLED` | Terminal | — |
 
 **VRF late/duplicate callback — silent return, NOT revert:**
 
@@ -116,24 +133,18 @@ IDLE → MATCHED → DEPOSITED_BOTH → ACTIVE → VRF_PENDING → RESOLVED → 
 function _fulfillRandomSeed(bytes32 reqId, uint256 seed) internal override {
     Duel storage duel = duels[vrfRequestToDuel[reqId]];
     if (duel.status != DuelStatus.ACTIVE) return; // idempotente: no revert
-    duel.status = DuelStatus.VRF_PENDING;
+    duel.status = DuelStatus.RESOLVED;
     // ... resolver juego, distribuir premio, emitir DuelResolved
 }
 ```
 
 > Por qué `return` y no `revert`: revert desperdicia gas + genera ruido en monitoring para callbacks duplicados normales. El `if` guard hace el callback idempotente.
 
-**On-chain (subconjunto canónico)** — el enum de Solidity mapea a 4 estados:
-
-```solidity
-enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
-```
-
-Los 9 estados del lifecycle completo son orquestación off-chain. On-chain `ACTIVE` = `DEPOSITED_BOTH + ACTIVE + VRF_PENDING` colapsados. Worker espeja el estado completo.
+**Nota**: El on-chain tiene 4 estados simples. El worker orquesta un subconjunto con guards adicionales. No hay estados IDLE/MATCHED/DEPOSITED_BOTH/VRF_PENDING/CLAIMED/REFUNDED on-chain — son estados de orquestación off-chain.
 
 ---
 
-### 2. Player Session
+### 2. Player Session (off-chain worker)
 
 ```
 ANONYMOUS → AUTHED → IN_QUEUE → IN_DUEL → IDLE
@@ -147,6 +158,9 @@ ANONYMOUS → AUTHED → IN_QUEUE → IN_DUEL → IDLE
 | `IN_QUEUE` | En cola de matchmaking |
 | `IN_DUEL` | Duelo activo en curso |
 | `IDLE` | Autenticado, sin duelo ni cola |
+| `DISCONNECTED` | Desconectado, espera reconexión |
+
+Implementación real: `packages/shared/src/types/player-session-machine.ts`.
 
 **Invariante**: `IN_DUEL` ⇒ `inDuel[player] == true` on-chain. Guard obligatorio en worker antes de permitir transición.
 
@@ -154,7 +168,9 @@ Worker (Node.js) → usar XState. [`references/cryptoduels-machines.md`](referen
 
 ---
 
-### 3. VRF Request
+### 3. VRF Request (off-chain worker)
+
+Implementación real: `packages/shared/src/types/vrf-request-machine.ts`.
 
 ```
 REQUESTED → PENDING_CALLBACK → FULFILLED
@@ -171,7 +187,9 @@ REQUESTED → PENDING_CALLBACK → FULFILLED
 
 ---
 
-### 4. Operator Transaction
+### 4. Operator Transaction (off-chain worker)
+
+Implementación real: `packages/shared/src/types/operator-transaction-machine.ts`.
 
 ```
 PENDING_NONCE → SIGNED → BROADCAST → MINING → CONFIRMED
@@ -194,6 +212,8 @@ Worker (Node.js) → XState. [`references/cryptoduels-machines.md`](references/c
 ---
 
 ### 5. Wallet UI
+
+Implementación no existe aún en `packages/shared/`. Patrones documentados para futuro uso en `apps/web/src/wallet/`.
 
 ```
 DISCONNECTED → CONNECTING → CONNECTED → APPROVING → APPROVE_CONFIRMED
@@ -239,11 +259,13 @@ const WALLET_TRANSITIONS: Record<WalletState, WalletState[]> = {
 }
 ```
 
-> Si el flujo crece (ej. re-approval, multi-tier, cadenas de txs), migrar a XState.
+> Implementación aspiracional en `apps/web/src/wallet/use-wallet-machine.ts` — no existe aún. Usar como referencia cuando se implemente el wallet flow.
 
 ---
 
-## Cross-Machine Invariants
+## Cross-Machine Invariants (implementadas)
+
+Implementación real: `packages/shared/src/types/cross-machine-invariants.ts`.
 
 Las relaciones entre machines son invariantes del dominio. Violarlas = bug crítico.
 
@@ -321,7 +343,7 @@ actor.start()
 | `actor.select(selector)` | `.subscribe()` manual |
 | `setup.extend()` | Re-declarar máquina completa |
 
-**TypeScript 6.0**: compatible. XState v5 requiere TS ≥ 5.0.
+**TypeScript 5.x+**: compatible con XState v5.
 
 ---
 
@@ -401,7 +423,11 @@ duel.isActive = true; duel.isResolved = true  // estado inválido: ambos true
 | `docs/SPEC.md` | Spec completa de duelos y flujos | Implementar flujos de negocio |
 | `docs/GAMES.md` | Lógica de juegos (seed → resultado) | Implementar GameResolver |
 | `contracts/src/CryptoDuelsVault.sol` | Implementación on-chain | Extender contrato |
-| `packages/shared/src/duel-status.ts` | Enum y transition map compartido | Usar en worker/frontend |
+| `packages/shared/src/types/duel-state-machine.ts` | DUEL_TRANSITIONS + makeStateMachine + InvalidTransitionError (4 states) | Usar transiciones off-chain |
+| `packages/shared/src/types/duel.ts` | DuelStatus enum (4 states) + GameType enum | Referencia de estados on-chain |
+| `packages/shared/src/types/vrf-request-machine.ts` | VRF Request machine (4 states) | Worker VRF coordination |
+| `packages/shared/src/types/operator-transaction-machine.ts` | Operator Tx machine (6 states) | Worker nonce queue |
+| `packages/shared/src/types/cross-machine-invariants.ts` | 6 invariantes enforced (Object.freeze) | Validación cross-domain |
 
 ## Cross-References de Skills
 
