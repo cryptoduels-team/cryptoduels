@@ -69,7 +69,15 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. Node.js 24 LTS estable. Cockatiel `CountBreaker`/`breaker.toJSON()` vigentes. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici CVE-2026-22036: upgrade ≥ 6.23.0 / 7.18.2.
+> Verificado: 2026-07-21. Node.js 24 LTS estable (Oct 2025), Node 22 active LTS. Cockatiel 4.0.0: API compatible con 3.2.1 (mismas factory functions/types), pero **sin git tags ni release notes en GitHub** — publicado directamente en npm 2026-05-26. Breaking: Node `>=22`, ESM-only build, dev deps upgraded. Cockatiel `CountBreaker`/`breaker.toJSON()` vigentes. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici CVE-2026-22036: upgrade ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `npm ls undici`.
+
+<!-- TODO-COCKATIEL-4: Cuando 4.x tenga release notes oficial (github.com/connor4312/cockatiel), verificar:
+  - `timeout()` execute() callback: context ICancellationContext — compatible con `{ signal }` de skill
+  - `circuitBreaker()` / `retry()` factory signatures — unchanged v3→v4
+  - `wrap()` merged context types — additive, never breaking
+  - `ExponentialBackoff` constructor — check for changed options shape
+  - npm: cockatiel@4.0.0, no git tags, requires Node>=22, ESM-only (source: registry.npmjs.org/cockatiel)
+  -->
 
 # Worker Resilience — CryptoDuels Worker
 

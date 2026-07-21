@@ -42,7 +42,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-07-16. viem 2.55.2. viem 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898 (relevante en recovery: verificar signaturas de SIWE session al block de recovery). `requireCanonical` garantiza verificacion contra canonical chain. viem 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.0 — `depositNonce`/`depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). ioredis v5.11.1 — `enableAutoPipelining: true`, `blockingTimeout: 30000` para XAUTOCLAIM. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Refresh jul 2026: §2 reorg verification step, §3 AOF persistence, §4 strict mode, §6b requireCanonical for SIWE, §10 retry with backoff, §12 new pitfalls.
+> Verificado: 2026-07-21. viem 2.55.4. viem 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898 (relevante en recovery: verificar signaturas de SIWE session al block de recovery). `requireCanonical` garantiza verificacion contra canonical chain. viem 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). viem 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.0 — `depositNonce`/`depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). ioredis v5.11.1 — `enableAutoPipelining: true`, `blockingTimeout: 30000` para XAUTOCLAIM. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Refresh jul 2026: §2 reorg verification step, §3 AOF persistence, §4 strict mode, §6b requireCanonical for SIWE, §10 retry with backoff, §12 new pitfalls.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -179,6 +179,33 @@ const safeBlock = await client.getBlock({ blockTag: 'safe' });
 
 **Rate limit**: Chainstack/dRPC ~300-500 req/s. 2 `getLogs` × 500-block chunks → 24h downtime post-L2 ≈ 3456 reqs. Trivial. Skynet SUNSET — ver §8b.
 
+### §4c. getRawTransaction — Forensic Verification (viem 2.55.4+)
+
+`getRawTransaction(hash: `0x${string}`): Promise<string>` devuelve el RLP-encoded blob original de la transacción. Relevante en recovery cuando los logs de `getLogs` parecen inconsistentes post-reorg — los事 logs pueden estar orfanados mientras la tx sigue confirmed en another branch.
+
+**Caso de uso**: Si un `DuelCreated` log se procesó pero el duel no existe on-chain, recuperar el raw tx para verificar `from`, `to`, `data` (nonce, calldata parsing) y determinar si el log era legítimo o de un bloque orfanado.
+
+```typescript
+import { type PublicClient } from 'viem';
+
+async function verifyTxIntegrity(
+  client: PublicClient, txHash: `0x${string}`,
+): Promise<{ from: `0x${string}`; to: `0x${string}`; data: `0x${string}` } | null> {
+  try {
+    const raw = await client.getRawTransaction({ hash: txHash });
+    // Parse RLP — viem encode/decode utilities or third-party lib
+    // At minimum: verify 'to' matches VAULT_ADDRESS
+    return null; // Implementar parsing según necesidad forense
+  } catch (err) {
+    // Tx no encontrada — orfanada por reorg, ignorar
+    console.warn({ action: 'tx_not_found_likely_reorg', txHash });
+    return null;
+  }
+}
+```
+
+**Fuente**: Added `getRawTransaction` action — viem 2.55.4: https://github.com/wevm/viem/releases/tag/v2.55.4
+
 ---
 
 ## 5. State Reconstruction
@@ -268,7 +295,7 @@ const verification = await verifySiweMessage({
 
 **Relevante en recovery**: si un SIWE session no expiró en Redis (TTL activo) tras crash, el worker debe re-validar signature contra canonical chain antes de reconstituir la connection. Sin `requireCanonical`, se podría aceptar un signature que fue valida en un bloque que luego fue orfanado por reorg. Sin efecto en VRF readContract (solo en funciones de verification de firma).
 
-**Fuente**: added `blockHash` and `requireCanonical` params to `verifyHash`, `verifyMessage`, `verifyTypedData`, and `verifySiweMessage` — viem 2.55.1: https://github.com/wevm/viem/pull/4823
+**Fuente**: added `blockHash` and `requireCanonical` params to `verifyHash`, `verifyMessage`, `verifyTypedData`, and `verifySiweMessage` — viem 2.55.1: https://github.com/wevm/viem/pull/4823 (still valid in 2.55.4)
 
 ---
 
