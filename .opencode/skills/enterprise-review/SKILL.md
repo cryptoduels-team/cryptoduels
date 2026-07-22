@@ -29,7 +29,9 @@ cross-references:
 
 # Enterprise Review v2 — Rondas Adaptativas (agnóstico, host-independiente)
 
-Variante agnóstica de `enterprise-review`: el motor de review es la skill `code-review` (4 dimensiones inline-first), no plugins.
+Las 4 dimensiones (D1-D4) están definidas en `code-review` — no duplicar aquí.
+
+Variantante agnóstica de `enterprise-review`: el motor de review es la skill `code-review` (4 dimensiones inline-first), no plugins.
 
 ## Mandato Enterprise
 
@@ -102,39 +104,15 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
 **Reclasificación**: si durante R1 se detecta que el scope real es mayor del estimado (más archivos tocados por fixes, dependencias no previstas) → reclasificar a SUBSTANTIAL y ejecutar rondas faltantes (R0 si no se ejecutó, R2, judgment-day si toca paths críticos).
 
-## Review Motor Selection
+## Motor de review
 
-El motor de review se selecciona por complejidad (misma filosofía que enforce-skills: delegar cuando la complejidad lo requiere, no siempre).
+| Complejidad | Motor | Cuándo |
+|---|---|---|
+| **MODERATE** | `code-review` inline (4 dim D1-D4) | ≤3 archivos, sin paths críticos |
+| **SUBSTANTIAL** | 4R agents via `task()` (fresh-context) | 4+ archivos O paths críticos |
+| **Paths críticos** | judgment-day (`jd-judge-a` + `jd-judge-b`) | `contracts/`, `auth/`, `wallet/`, `operator` |
 
-### MODERATE — `code-review` inline
-
-Motor: skill `code-review` (4 dimensiones D1-D4, inline-first). Suficiente para ≤3 archivos sin paths críticos. Rápido, sin overhead de delegación.
-
-### SUBSTANTIAL — 4R agents via `task()`
-
-Motor: 4 review agents especializados en paralelo (fresh-context, read-only). Cubre MÁS dimensiones que `code-review` (security + resilience que D1-D4 no cubren directamente). Cada lente tiene foco específico y contexto independiente — valor = independent judgment, no token saving.
-
-| Agente | Cobertura | Equivalencia code-review |
-|--------|-----------|--------------------------|
-| `review-risk` | Security, privileges, data exposure, dependencies | No cubierto por D1-D4 |
-| `review-readability` | Naming, complexity, intention, maintainability | Similar a D2 (simplificación) |
-| `review-reliability` | Tests, behavior, coverage, edge cases, determinism | Similar a D3 (fallos silenciosos) |
-| `review-resilience` | Fallbacks, retry, graceful degradation, observability, SLO | No cubierto por D1-D4 |
-
-**Delegación**: lanzar los 4 agents en paralelo via `task()`. Pasar a cada uno: diff incremental (`git diff {BASELINE_SHA}...HEAD`), firmas TypeScript de dependencias externas (sin implementación), y skills matching por path. NO pasar findings de rondas previas — fresh context. Cada agent devuelve findings con severity: `BLOCKER | CRITICAL | WARNING | SUGGESTION`. Sintetizar los 4 resultados en un dashboard unificado.
-
-### Paths críticos — judgment-day (dual blind adversarial)
-
-Cuando el diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/**`, o `**/operator**` → judgment-day OBLIGATORIO (no opcional). CryptoDuels mueve USDC real — dual blind es el estándar mínimo.
-
-Motor: `jd-judge-a` + `jd-judge-b` (dos jueces ciegos en paralelo) + `jd-fix-agent` (fix surgical). Ver skill `judgment-day` para el protocolo completo.
-
-**Por qué dual blind y no single-pass**: dos jueces con contexto independiente eliminan el sesgo de anclaje. Si ambos encuentran el mismo CRITICAL → confirmed. Si solo uno → suspect (triage, no auto-fix). Si contradicen → escalación al usuario.
-
-### Cuándo NO delegar
-
-- MODERATE sin paths críticos → `code-review` inline. Delegar 4R agents gasta tokens sin aportar valor.
-- Diffs triviales (typos, docs, configs) → no necesita rondas (ver "Cuándo NO usar este skill").
+Delegar 4R para MODERATE gasta tokens sin aportar valor. No usar `code-review` inline para SUBSTANTIAL con paths críticos.
 
 ## Tablas de soporte (referencias)
 
@@ -326,22 +304,7 @@ Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar
 
 ### Paso 1.0: Graph context enrichment (pre-motor)
 
-Antes de lanzar el motor de review, enriquecer el contexto con el grafo estructural. El resultado alimenta a los 4R agents (SUBSTANTIAL) o al code-review inline (MODERATE) como input adicional:
-
-```
-[GRAPH] get_review_context_tool(changed_files=[...])
-[GRAPH] → Contexto enfocado: impacto + flows afectados + risk
-[GRAPH] → Pasar este contexto a los agents como input adicional
-[GRAPH]   (no reemplaza el diff, lo complementa)
-[GRAPH] get_impact_radius_tool(changed_files=[...], max_depth=2)
-[GRAPH] → Blast radius detallado para los archivos del diff
-[GRAPH] → Si el radio es mayor que el estimado en R0, ajustar expectativas
-[GRAPH] query_graph_tool(pattern="tests_for", target=module_name)
-[GRAPH] → Tests existentes para los módulos tocados
-[GRAPH] → Pasar a los agents para que verifiquen cobertura de regresión
-```
-
-Para SUBSTANTIAL, pasar el contexto del grafo a los 4R agents como `graph_context` adicional en el prompt de cada agente, antes del diff. Para MODERATE, inyectar los hallazgos más relevantes en el prompt de `code-review`.
+Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0 Paso 0.6. Aplicar las mismas tools MCP. Pasar resultado a agents como input adicional.
 
 ### Paso 1.1: Análisis con motor seleccionado (con assertion de completion)
 
@@ -464,20 +427,7 @@ Motor seleccionado (ver "Review Motor Selection") con scope = `git diff {BASELIN
 
 ### Paso 2.1b: Graph coupling check
 
-Usar el grafo estructural para detectar acoplamientos inesperados y hubs en el código tocado. Esto revela deuda arquitectural que un reviewer textual pasaría por alto:
-
-```
-[GRAPH] get_surprising_connections() (vía MCP: get_surprising_connections)
-[GRAPH] → Acoplamientos inesperados en el código tocado
-[GRAPH] → Ej: "El contrato Vault importa de un módulo de UI"
-[GRAPH]   → finding MEDIUM (dependency inversion violada)
-[GRAPH] get_hub_nodes(top_n=5)
-[GRAPH] → Hubs en el camino del cambio
-[GRAPH] → Si GameResolver o Vault son hubs con 30+ edges
-[GRAPH]   → precaución: cambios aquí tienen blast radius grande
-```
-
-Los hallazgos se clasifican como MEDIUM (dependencia inversion violada) o WARNING (hub precaución) y entran en la resolución de R2 (Paso 2.3).
+Detectar acoplamientos inesperados y hubs en código tocado. Graph coupling check: mismo bloque que R0 Paso 0.6, con foco en surprising_connections y hub_nodes.
 
 ### Paso 2.2: Verificar root-cause de fixes R1
 
@@ -521,23 +471,7 @@ Motor seleccionado con foco en D2 (simplificación) + D4 (diseño de tipos) para
 
 ### Paso 3.1a: Graph quality check (Polish)
 
-Usar las MCP tools del grafo para métricas objetivas de calidad en los archivos tocados. Los hallazgos se clasifican como LOW (simplificar) o SUGGESTION (tech-debt):
-
-```
-[GRAPH] find_large_functions_tool(min_lines=50)
-[GRAPH] → Funciones que exceden 50 líneas en archivos tocados
-[GRAPH] → finding LOW (simplificar en polish)
-[GRAPH] refactor_tool(mode="dead_code", kind="Function")
-[GRAPH] → Funciones sin referencias en los módulos tocados
-[GRAPH] → finding SUGGESTION (eliminar si no se usan)
-[GRAPH] get_knowledge_gaps_tool()
-[GRAPH] → Debilidades estructurales en las áreas tocadas
-[GRAPH] → finding SUGGESTION (tech-debt para futuro)
-```
-
-**Nota**: Los MCP tools de `code-review-graph` son: `find_large_functions_tool`, `refactor_tool`, `get_knowledge_gaps_tool`, `detect_changes_tool`, `get_hub_nodes_tool`, `get_surprising_connections_tool`, entre otros. Schema completo: `code-review-graph serve --help` o listar resources del server MCP.
-
-Los findings LOW se resuelven en el Paso 3.2 (fixes LOW). Los SUGGESTION se registran en el dashboard como tech-debt.
+Métricas objetivas de calidad en archivos tocados. Graph quality check: mismo bloque que R0 Paso 0.6, con foco en find_large_functions y dead_code.
 
 ### Paso 3.1b: LSP find_references (validación de renombrados y cambios de API)
 
@@ -600,56 +534,17 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R3`.
 
 ---
 
-## Judgment-Day Adversarial Review (OBLIGATORIO en paths críticos)
+## Judgment-Day (paths críticos)
 
-### Trigger
+**Obligatorio** cuando diff toca `contracts/**`, `**/auth/**`, `**/wallet/**`, `**/operator**`. Flag `--adversarial` para forzar en otros paths.
 
-**Mandatorio** (no opcional) cuando el diff toca:
+Motor: `jd-judge-a` + `jd-judge-b` (dos jueces ciegos, fresh context) + `jd-fix-agent`. Ver skill `judgment-day` para protocolo completo.
 
-- `contracts/**`
-- `apps/worker/src/**/auth/**`, `apps/worker/src/**/session/**`
-- `apps/web/src/wallet/**`
-- `**/operator**`
-- Flag `--adversarial` para forzar en otros paths.
-
-CryptoDuels mueve USDC real. Dual blind adversarial es el estándar mínimo para paths críticos — no un nice-to-have.
-
-### Proceso (via judgment-day skill)
-
-El protocolo completo está en la skill `judgment-day` (`C:\Users\chris\.config\opencode\skills\judgment-day\SKILL.md`). Resumen operativo:
-
-1. **Resolver skills**: leer skill registry, match por path del diff, inyectar `Skills to load before work` en ambos jueces.
-2. **Lanzar dos jueces ciegos en paralelo** via `task()`:
-   - `jd-judge-a` — adversarial reviewer, blind judge A
-   - `jd-judge-b` — adversarial reviewer, blind judge B
-   - Pasar a cada juez: diff en crudo + firmas TypeScript de dependencias externas (sin implementación) + skills matching. **NO pasar findings de R1-R3** — fresh context, romper sesgo de anclaje.
-3. **Sintetizar** findings en 4 buckets: confirmed (ambos), suspect (uno solo), contradiction (discrepan), INFO (theoretical/suggestion).
-4. **Ask antes de fixar** Round 1 confirmed issues.
-5. **Delegar fix** a `jd-fix-agent` (surgical fix agent) para confirmed CRITICAL/WARNING(real) solo.
-6. **Re-judge en paralelo** después de fixes — lanzar ambos jueces otra vez.
-7. **Terminal**: `JUDGMENT: APPROVED` (zero confirmed CRITICALs + zero confirmed real WARNINGs) o `JUDGMENT: ESCALATED` (requiere decisión humana).
-
-### Reglas de evidence tier
-
-Cada finding lleva un tier de evidencia (no un % arbitrario):
-
-- **TIER-A** = evidencia de código directa con línea citada
-- **TIER-B** = patrón reconocido sin PoC
-- **TIER-C** = sospecha sin evidencia
-
-### Reconciliación con findings de R1-R3
-
-| Situación | Etiqueta | Tratamiento |
-|---|---|---|
-| Sólo en judgment-day | `JD FINDING` | Tratar como MEDIUM mínimo, escalar a HIGH si TIER-A |
-| En ambos (R1-R3 + JD) | `CONFIRMED (both)` | Severidad max de los dos |
-| Contradictorios | `CONFLICTING` | Escalación obligatoria al usuario |
-
-Findings de judgment-day siguen Fix-First (`references/auto-fix-policy.md`). Findings de seguridad NUNCA son AUTO-FIX.
-
-### Máximo 2 iteraciones de fix
-
-Tras 2 iteraciones de fix + re-judge con issues restantes → preguntar al usuario si continuar (regla de judgment-day skill).
+**Reglas clave**:
+- Sin findings de R1-R3 → fresh context rompe sesgo de anclaje
+- Evidence tiers: TIER-A (código directo), TIER-B (patrón sin PoC), TIER-C (sospecha)
+- Reconciliación: solo JD → MEDIUM mínimo; ambos → max severidad; contradictorio → escalación
+- Max 2 iteraciones fix + re-judge → preguntar al usuario
 
 ---
 
@@ -659,18 +554,12 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen ejecutivo en esp
 
 ```
 +====================================================================+
-|                    REVIEW READINESS DASHBOARD                       |
-+====================================================================+
-| Round   | Timestamp        | SHA     | Status    | Gates           |
-|---------|------------------|---------|-----------|-----------------|
-| R0      | {ISO}            | {sha7}  | CLEARED   | sec OK          |
-| R1      | {ISO}            | {sha7}  | CLEARED   | tests + cov     |
-| R2      | {ISO}            | {sha7}  | CLEARED   | root-cause OK   |
-| R3      | {ISO}            | {sha7}  | CLEARED   | senior gate OK  |
-+--------------------------------------------------------------------+
-| VERDICT: CLEARED — {summary}                                        |
-| Adversarial: {N/A | CONFIRMED | JD FINDING resolved}               |
-| Motor: {code-review inline | 4R agents | judgment-day}             |
+| REVIEW DASHBOARD — R{N}                                             |
+| Round | Timestamp | SHA | Status | Gates                           |
+| R0    | {ISO}     | {s} | {S}   | sec OK                          |
+| ...                                                                   |
+| VERDICT: {CLEARED|ESCALATED} — {summary}                            |
+| Motor: {code-review|4R|judgment-day}                                |
 +====================================================================+
 ```
 
@@ -799,8 +688,4 @@ Flag `--auto-ship`: omite el gate para CI/CD desatendido. Requiere registrar en 
 - **Max 3 anti-patrones por R3**: prevenir skill bloat.
 - **Español natural** en todo output al usuario.
 
-## Cuándo NO usar este skill
 
-- PR de 1-3 archivos triviales → skill `code-review` directa.
-- Typos, docs, configs → no necesita rondas.
-- Draft PRs o WIP → esperar a estado listo.
