@@ -9,6 +9,7 @@ import { Toaster } from 'sileo';
 import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvider';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
+import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
 import { CookieConsent } from '@/shared/ui/CookieConsent';
 import { rootMetadata } from '@/shared/lib/site-metadata';
@@ -117,6 +118,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             __html: JSON.stringify([organizationSchema(), websiteSchema()]),
           }}
         />
+        <TrustedTypesProvider>
         <MotionFeaturesProvider>
           <QueryProvider>
             <WalletShell>
@@ -125,6 +127,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </QueryProvider>
           <CommandPalette />
         </MotionFeaturesProvider>
+        </TrustedTypesProvider>
         {process.env.NODE_ENV === 'development' && (
           <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
         )}
