@@ -1,4 +1,3 @@
-import type { Artifact } from '@rocketh/core';
 import { getAddress } from 'viem';
 import { artifacts, deployScript } from '../rocketh/deploy.js';
 
@@ -75,12 +74,7 @@ export default deployScript(
       'CryptoDuelsVault',
       {
         account: deployer,
-        // @rocketh/proxy@0.19.14 still rejects the artifact ABI (TS2322).
-        // Root cause: OpenZeppelin emits `@custom:oz-upgrades-unsafe-allow` in
-        // constructor natspec, and @rocketh's `DevMethodDoc` rejects custom keys.
-        // Bumped in PR #620 (2026-06-12), re-tested — upstream not fixed yet.
-        // Tracked in issue #246.
-        artifact: artifacts.CryptoDuelsVault as Artifact<typeof artifacts.CryptoDuelsVault.abi>,
+        artifact: artifacts.CryptoDuelsVault,
         // `getAddress` runs an EIP-55 checksum and returns the branded
         // `0x${string}` literal type viem 2.51 now requires for constructor args.
         // The regex pre-check above still earns its keep — it fails fast on
