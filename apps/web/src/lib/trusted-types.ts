@@ -16,16 +16,22 @@ export function initTrustedTypes(): void {
     return;
   }
 
-  const tt = (window as unknown as Record<string, unknown>).trustedTypes as {
-    createPolicy?: (
-      name: string,
-      rules: { createHTML?: (input: string) => string },
-    ) => void;
-  };
+  const tt = window.trustedTypes;
 
   if (tt?.createPolicy) {
-    tt.createPolicy('default', {
-      createHTML: (input: string) => input,
-    });
+    try {
+      tt.createPolicy('default', {
+        createHTML: (input: string) => input,
+      });
+    } catch (err) {
+      // Policy may already exist (multiple mounts) or be blocked by existing CSP.
+      // Log but do not throw — app must not crash on Trusted Types failure.
+      console.error(
+        JSON.stringify({
+          event: 'trusted_types_policy_failed',
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
   }
 }
