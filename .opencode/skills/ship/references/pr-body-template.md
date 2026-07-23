@@ -1,0 +1,54 @@
+# PR Body Template — Ship
+
+Plantilla enterprise para PRs creados por el ship pipeline.
+
+```markdown
+## Qué problema ataca
+
+{1-2 párrafos en español sobre el problema. Enlazar advisories CVE, issues, o decisiones de arquitectura.}
+
+## Qué solución aplica
+
+{1-2 párrafos describiendo la solución en prosa. Mencionar archivos clave y el razonamiento. Si hay tradeoffs, nombrarlos.}
+
+## Soluciones enterprise-grade aplicadas
+
+- **{Patrón/técnica}** — {por qué se aplicó y qué mitiga}
+- ...
+
+(Ejemplos: Enterprise Review R0..RN, TDD RED→GREEN→REFACTOR, Slither/Aderyn/Semgrep limpio, invariantes formales, checks-effects-interactions, custom errors, idempotencia, property-based tests, circuit breaker, etc.)
+
+## Validación
+
+{Prosa compacta. Tests verdes por paquete + builds + audits + post-merge verification (V1..V5).}
+
+## Plan de rollback
+
+{Obligatorio. Cómo revertir si algo falla post-merge:
+- Comando exacto: `git revert {merge-commit-sha}` o `gh pr revert {N}`
+- Estado a verificar tras revert
+- Riesgos del rollback (e.g., proxy upgrade rollback requiere consideraciones extra)
+- Quién aprueba el rollback}
+
+## Riesgos residuales
+
+{Si hay alguno, describirlo. Si no: "Ninguno identificado."}
+
+## Excepciones documentadas
+
+{Sólo si aplica:
+- Audit moderate sin fix → cuál y por qué
+- Cooldown override → razón
+- Review skip → razón}
+
+---
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+## Reglas del PR body
+
+- Prosa explicando el **por qué** de cada decisión.
+- Tablas sólo si comparan alternativas o muestran diffs de valores.
+- Enlaces a advisories, issues, commits, documentación.
+- Plan de rollback **obligatorio** — sin él el PR queda en draft.
+- Sin emojis en headers (✅/❌ puntuales en prosa si aportan claridad).
