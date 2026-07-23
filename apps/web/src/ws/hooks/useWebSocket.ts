@@ -168,10 +168,10 @@ export function useWebSocket({
         return;
       }
 
-      if (typeof parsed !== 'object' || parsed === null) {
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
         wsLog('ws:invalid_payload_shape', {
           payloadLength: typeof event.data === 'string' ? event.data.length : -1,
-          actualType: typeof parsed,
+          actualType: Array.isArray(parsed) ? 'array' : typeof parsed,
         });
         return;
       }
@@ -196,6 +196,18 @@ export function useWebSocket({
       }
 
       const serverMsg = parsed as ServerMessage;
+
+      // @security Validate ServerMessage shape before dispatching.
+      // Without this, an object missing 'type' (or with non-string 'type')
+      // would silently pass through to onMessageEvent, potentially causing
+      // downstream code to act on undefined fields.
+      if (typeof serverMsg.type !== 'string') {
+        wsLog('ws:invalid_server_message', {
+          hasType: 'type' in parsed,
+          actualType: typeof (parsed as Record<string, unknown>).type,
+        });
+        return;
+      }
 
       if (serverMsg.type === 'auth:success') {
         attemptsRef.current = 0;
