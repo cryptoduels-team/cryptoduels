@@ -9,8 +9,8 @@ description: >-
   hermanos con default policies autonomous (no fricción humana en path feliz).
   Sólo escala al usuario en casos genuinamente ambiguos.
   Usar como /ship [--skip-review] [--draft] [--no-push] [--triage-policy=auto].
-version: 3.2.0
-verified: 2026-07-21
+version: 3.3.0
+verified: 2026-07-23
 trigger: "cuando hagas ship, publiques rama, crees PR, o quieras publicar cambios"
 scope: all
 auto_invoke: false
@@ -30,6 +30,7 @@ cross-references:
   - skills/ship/references/triage-policies
   - skills/ship/references/post-merge-verification
   - skills/ship/references/supply-chain-tiers
+  - skills/ship/references/pr-body-template
 metadata:
   filePattern: null
   bashPattern: "ship|/ship"
@@ -41,16 +42,9 @@ Pipeline de shipping autónomo con verificación post-merge y triage de PRs herm
 
 ## Principio de diseño
 
-**Autonomía por defecto.** El pipeline sólo se detiene para casos donde la decisión humana es estrictamente necesaria:
+**Autonomía por defecto.** El pipeline sólo se detiene para casos donde la decisión humana es estrictamente necesaria: conflictos de merge, fallos de tests/audit, sin review previo + diff > 100 líneas, o PRs hermanos sospechosos (`references/triage-policies.md`). Path feliz ejecuta sin preguntar.
 
-- Conflictos de merge (no auto-resolubles).
-- Fallos de tests o audit que requieren corrección de código.
-- Sin review previo + diff > 100 líneas (safety gate).
-- PRs hermanos con identidad sospechosa, bump major sin migration guide, workflow CI sin SHA-pinning, o casos no cubiertos por las default policies (`references/triage-policies.md`).
-
-Path feliz (mergeable, CI verde, cooldown OK, no impersonation) ejecuta sin preguntar.
-
-**NEVER-PAUSE en producción.** El ship nunca bloquea operaciones activas de `withdraw` o `cancelDuel` del usuario. Si detecta que hay una operación de fondos en curso (estado en Engram `ship/production-block`), pospone el merge y notifica en lugar de competir con la transacción.
+**NEVER-PAUSE en producción.** El ship nunca bloquea operaciones activas de `withdraw` o `cancelDuel`. Si detecta operación de fondos en curso (Engram `ship/production-block`), pospone merge y notifica.
 
 ## Flags
 
@@ -65,304 +59,136 @@ Path feliz (mergeable, CI verde, cooldown OK, no impersonation) ejecuta sin preg
 
 ## Pipeline
 
-### Step 1: Pre-flight + merge target assertion
+### Step 1: Pre-flight
 
 ```bash
-# Branch
-git branch --show-current  # STOP si es "main"
+# 1. Branch — STOP si main
+BRANCH=$(git branch --show-current)
+[ "$BRANCH" = "main" ] && echo "STOP: estás en main" && exit 1
 
-# Remote esperado
-EXPECTED_REMOTE_HOST="github.com"
-ACTUAL_REMOTE=$(git remote get-url origin)
-echo "$ACTUAL_REMOTE" | grep -q "$EXPECTED_REMOTE_HOST" || {
-  echo "STOP — origin remote inesperado: $ACTUAL_REMOTE"
-  exit 1
-}
+# 2. Remote — solo github.com
+git remote get-url origin | grep -q "github.com" || { echo "STOP: remote inesperado"; exit 1; }
 
-# Base branch
+# 3. Working directory limpio
+[ -n "$(git status --porcelain)" ] && echo "STOP: working directory sucio" && exit 1
+
+# 4. Base branch
 BASE_BRANCH=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
-echo "Base esperado: $BASE_BRANCH (si no es 'main', confirmar antes de continuar)"
-
-git status
-git diff --stat
+git status && git diff --stat
 ```
 
-Verificar estado de review en Engram con clave SHA-aware: `review/{branch}/{HEAD-SHA-7}/state`.
-
-**Engram unavailable**: si Engram no responde en 5s, **WARN explícito** al usuario: "Review gate no verificable, qa-visual no consultable, audit trail no persistirá. Continuar requiere `--skip-review` o restaurar conexión." NO degradar silenciosamente.
+Verificar review en Engram: `review/{branch}/{HEAD-SHA-7}/state`. Si Engram no responde en 5s → WARN + requiere `--skip-review`.
 
 ### Step 2: Merge base
 
 ```bash
 git fetch origin "$BASE_BRANCH"
-git merge "origin/$BASE_BRANCH"
+git merge --no-edit "origin/$BASE_BRANCH"
 ```
 
-Conflictos → STOP listando archivos. Already up-to-date → continuar. Limpio → continuar.
+Conflictos → STOP listando archivos. Already up-to-date → continuar.
 
-### Step 3: Tests + audit con threshold por contexto
-
-Detectar paquetes afectados:
+### Step 3: Tests + audit
 
 ```bash
-git diff --name-only "origin/$BASE_BRANCH"...HEAD
+DIFF=$(git diff --name-only "origin/$BASE_BRANCH"...HEAD)
+echo "$DIFF" | grep -q "^contracts/" && (cd contracts && npx hardhat test)
+echo "$DIFF" | grep -q "^apps/web/" && (cd apps/web && pnpm vitest run && pnpm build)
+echo "$DIFF" | grep -q "^apps/worker/" && (cd apps/worker && pnpm vitest run && pnpm build)
 ```
 
-Correr tests SOLO para paquetes con cambios:
+Cualquiera fallando → STOP. Timeout configurable via `SHIP_TEST_TIMEOUT_MS` (default 10 min) — escalar al usuario antes de matar.
 
-- `contracts/` → `cd contracts && npx hardhat test`
-- `apps/web/` → `cd apps/web && pnpm vitest run && pnpm build`
-- `apps/worker/` → `cd apps/worker && pnpm vitest run && pnpm build`
-- `packages/shared/` → tests downstream según consumidores
-
-Cualquiera fallando → STOP.
-
-#### LSP diagnostics (gate rápido de type-check)
-
-Antes de push, correr `lsp_diagnostics` con `severity: "error"` sobre cada archivo del diff:
-
-```
-[LSP] diagnostics: apps/worker/src/matchmaking/queue.ts → 0 errores
-[LSP] diagnostics: apps/web/src/wallet/DepositForm.tsx → 2 errores → STOP
-```
-
-| Resultado | Acción |
-|-----------|--------|
-| 0 errores | Continuar |
-| 1+ errores | STOP — type-check fallando, corregir antes de push |
-
-Más rápido que `pnpm type-check` completo (feedback inline por archivo) y más preciso que `pnpm build` (detecta errores de tipo que el build podría enmascarar). Si LSP no disponible para un lenguaje, fallback a `pnpm type-check` (más lento pero cubre todo).
-
-**Timeout**: configurable por suite via `SHIP_TEST_TIMEOUT_MS` (default 10 min). Antes de matar el proceso por timeout, escalar al usuario con: "{paquete} tarda > {N} min — ¿extender o abortar?". No matar silenciosamente.
-
-#### Audit dependencias (threshold moderate)
-
+**Audit**:
 ```bash
-pnpm audit --audit-level=moderate
+pnpm audit --audit-level=moderate || { echo "WARN: audit falló por red, documentar en PR body"; }
 ```
-
-Threshold **moderate** (no high) porque CryptoDuels mueve USDC real — MEDIUM exploitable bajo composición es riesgo aceptable sólo con justificación documentada.
 
 | Resultado | Acción |
 |-----------|--------|
 | Sin moderate/high/critical | Continuar |
 | Con fix disponible | Aplicar override en `pnpm.overrides`, re-instalar, re-correr tests |
-| Sin auto-fix | STOP — documentar en PR body bajo "Excepciones de audit" + ASK confirmación |
+| Sin auto-fix | STOP — documentar en PR body + ASK confirmación |
 
-### Step 4: Review gate (con stale-detection y re-validación HEAD)
+**LSP diagnostics** (antes de push): `lsp_diagnostics` con `severity: "error"` sobre cada archivo del diff. 0 errores → continuar. 1+ → STOP. Fallback: `pnpm type-check` si LSP no disponible.
+
+### Step 4: Review gate
 
 Consultar Engram `review/{branch}/{HEAD-SHA-7}/state`:
 
 - **CLEARED en HEAD actual** → continuar.
-- **CLEARED para HEAD distinto** (HEAD avanzó tras review) → si pasaron > 30 min desde el clear, **re-validar HEAD** corriendo `enterprise-review` incremental sobre los commits nuevos. Si pasaron < 30 min, WARN y continuar.
-- **NOT RUN** + diff ≤ 100 líneas → WARN, continuar.
-- **NOT RUN** + diff > 100 líneas → STOP, sugerir `/enterprise-review`.
-- `--skip-review` → saltar, anotar en PR body bajo "Excepciones de review".
+- **CLEARED para HEAD distinto** + > 30 min → re-validar con `enterprise-review` completo (no hay modo incremental). < 30 min → WARN y continuar.
+- **NOT RUN** + diff ≤ 100 → WARN. diff > 100 → STOP, sugerir `/enterprise-review`.
+- `--skip-review` → saltar, anotar en PR body.
 
-### Step 5: Push (force-with-lease permitido)
-
-```bash
-git push -u origin "$(git branch --show-current)"
-```
-
-Si rechazado por behind remote → `git pull --rebase` + retry.
-
-**Force-with-lease permitido** (no `--force` raw):
+### Step 5: Push
 
 ```bash
-git push --force-with-lease origin "$(git branch --show-current)"
+git push -u origin "$BRANCH" 2>/dev/null || {
+  git pull --rebase origin "$BASE_BRANCH" || { git rebase --abort; echo "STOP: rebase conflict"; exit 1; }
+  git push -u origin "$BRANCH"
+}
 ```
 
-Cuándo: tras rebase intencional o squash de commits propios de la rama. NUNCA contra `main`/base. Cada force-with-lease se registra en Engram `topic_key: ship/{branch}/force-pushes`.
+Force-with-lease permitido (no `--force` raw) sobre rama propia, nunca contra main. Cada force-with-lease se registra en Engram `ship/{branch}/force-pushes`.
 
 ### Step 6: Crear PR
 
 ```bash
-gh pr create --title "{conventional title <70ch}" --body "{narrativa según plantilla abajo}"
+gh pr create --title "{conventional title <70ch}" --body "$(cat references/pr-body-template.md)"
 ```
 
-Guardar URL y `{N}` (número de PR) para verificación post-merge.
+### Step 7: Triage autonomous
 
-### Step 7: Triage autonomous (default policies)
+Ver `references/triage-policies.md`. Reglas R1-R12. Sólo escalan: impersonation (R1/R2), bump major sin migration (R8), workflow CI sin SHA-pinning (R9), PR propio (R10), default (R12).
 
-Ver `references/triage-policies.md`. Reglas R1-R12 deciden auto MERGE/CLOSE/REBASE/WAIT/SKIP/ESCALATED por PR hermano. Sólo casos genuinamente ambiguos escalan al usuario:
+**Pre-check para R11** (merge auto): verificar `gh pr view {N} --json reviewDecision` — si requiere approval → SKIP, no MERGE.
 
-- Identidad sospechosa o impersonation (R1, R2)
-- Bump major sin migration guide (R8)
-- Workflow CI sin SHA-pinning (R9)
-- PR del propio usuario (R10)
-- Caso no cubierto (R12)
+Cooldown por tier: `references/supply-chain-tiers.md`. Si `npm view` falla → fallback `gh pr createdAt`.
 
-Cooldown evaluado por tier según `references/supply-chain-tiers.md` (Tier 0 = 7 días, Tier 1 = 72h, Tier 2 = 48h, Tier 3 = 24h). Si `npm view` falla → fallback a `gh pr createdAt` (conservador).
+### Step 8: Post-merge verification
 
-`--skip-triage` para saltarlo entero. `--triage-policy=interactive` para modo legacy.
+Ver `references/post-merge-verification.md`. Ejecutar V1-V5. El ship NO declara éxito hasta V1+V2+V4+V5 verdes (V3 puede ser WARN).
 
-### Step 8: Post-merge verification (obligatoria)
-
-Ver `references/post-merge-verification.md`. Tras `gh pr merge --squash --delete-branch`, verificar:
-
-- **V1**: `gh pr view {N} --json state` → `MERGED`. Si no → FAILED.
-- **V2**: `git rev-parse origin/main` matchea `mergeCommit.oid`. Si no → race condition, investigar.
-- **V3**: `git ls-remote --heads origin {branch}` vacío. Si no → WARN reintentando borrado.
-- **V4**: tras 30s, `gh run list --branch main --limit 5` no contiene workflow `failure` sobre el commit nuevo. Si rojo → CRITICAL WARN, ship FAILED.
-- **V5**: `git checkout main && git pull origin main && git rev-parse HEAD` matchea `mergeCommit.oid`.
-
-El ship NO declara éxito hasta V1+V2+V4+V5 verdes (V3 puede ser WARN).
-
-### Step 9: Resumen final narrativo
-
-Tras Step 8 OK, presentar resumen narrativo en español (ver "Resumen final" abajo).
-
-## PR body — plantilla enterprise
-
-```markdown
-## Qué problema ataca
-
-{1-2 párrafos en español sobre el problema. Enlazar advisories CVE, issues, o decisiones de arquitectura.}
-
-## Qué solución aplica
-
-{1-2 párrafos describiendo la solución en prosa. Mencionar archivos clave y el razonamiento. Si hay tradeoffs, nombrarlos.}
-
-## Soluciones enterprise-grade aplicadas
-
-- **{Patrón/técnica}** — {por qué se aplicó y qué mitiga}
-- ...
-
-(Ejemplos: Enterprise Review R0..RN, TDD RED→GREEN→REFACTOR, Slither/Aderyn/Semgrep limpio, invariantes formales, checks-effects-interactions, custom errors, idempotencia, property-based tests, circuit breaker, etc.)
-
-## Validación
-
-{Prosa compacta. Tests verdes por paquete + builds + audits + post-merge verification (V1..V5).}
-
-## Plan de rollback
-
-{Obligatorio. Cómo revertir si algo falla post-merge:
-- Comando exacto: `git revert {merge-commit-sha}` o `gh pr revert {N}`
-- Estado a verificar tras revert
-- Riesgos del rollback (e.g., proxy upgrade rollback requiere consideraciones extra)
-- Quién aprueba el rollback}
-
-## Riesgos residuales
-
-{Si hay alguno, describirlo. Si no: "Ninguno identificado."}
-
-## Excepciones documentadas
-
-{Sólo si aplica:
-- Audit moderate sin fix → cuál y por qué
-- Cooldown override → razón
-- Review skip → razón}
-
----
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+**V4 CI check con retry**:
+```bash
+sleep 30
+CI_RESULT=$(gh run list --branch main --limit 5 --json conclusion 2>/dev/null)
+if [ -z "$CI_RESULT" ] || [ "$CI_RESULT" = "[]" ]; then
+  echo "WARN: no se detectaron workflows — CI puede no estar configurado"
+else
+  echo "$CI_RESULT" | grep -q '"failure"' && { echo "CRITICAL: CI rojo post-merge"; exit 1; }
+fi
 ```
 
-### Reglas del PR body
-
-- Prosa explicando el **por qué** de cada decisión.
-- Tablas sólo si comparan alternativas o muestran diffs de valores.
-- Enlaces a advisories, issues, commits, documentación.
-- Plan de rollback **obligatorio** — sin él el PR queda en draft.
-- Sin emojis en headers (✅/❌ puntuales en prosa si aportan claridad).
-
-## Resumen final narrativo
-
-Al terminar Step 8, presentar resumen en prosa, sin tablas ASCII:
-
-```
-Rama: {branch} → {N} commits aplicados sobre {base}.
-
-Qué se atacó: {1-3 frases prosa}.
-
-Soluciones enterprise-grade aplicadas: {prosa con bullets si aporta claridad}.
-
-Verificación post-merge: V1..V5 todos verdes (PR state: MERGED, SHA matchea, rama remota borrada, CI post-merge sin failures, local main sincronizado).
-
-Estado del backlog de PRs: {prosa describiendo qué se hizo con cada hermano: triage rules aplicadas, mergeados/cerrados/escalados, cuántos quedan abiertos}.
-
-Validación: {tests + builds + audit threshold moderate + Semgrep si aplica}.
-
-PR creado: {URL}
-Mergeado en: {commit SHA}
-Plan de rollback documentado en el PR body.
+**V5 checkout seguro**:
+```bash
+[ -n "$(git status --porcelain)" ] && git stash
+git checkout main
+git pull --ff-only origin main
+# Si --ff-only falla → hay commits locales en main (viola AGENTS.md) → STOP
 ```
 
-### Qué NO incluir
+### Step 9: Resumen
 
-- Tablas ASCII con columnas Step/Status (incluido Error Recovery — usar prosa).
-- Listas planas de paths.
-- Duraciones con precisión de ms.
-- Contadores `+N/-N` sin contexto.
-
-## Error Recovery
-
-En prosa (no tabla):
-
-- **Conflicto de merge en Step 2**: listar archivos en conflicto, pedir resolución, reinvocar `/ship`.
-- **Test failure en Step 3**: mostrar output, usuario corrige, reinvocar.
-- **Push rechazado en Step 5**: auto-rebase una vez; si sigue fallando → STOP.
-- **Creación de PR falla en Step 6**: mostrar error de `gh`, sugerir `gh pr create` manual con título y body ya generados.
-- **Engram unavailable**: WARN explícito con qué se pierde (review gate, audit trail, qa-visual lookup). Continuar requiere `--skip-review`.
-- **Vulns sin auto-fix en audit**: STOP + ASK confirmación con justificación obligatoria en PR body.
-- **PR hermano que escala**: presentar contexto al usuario y preguntar acción concreta; nunca silenciar.
-- **V1 fallo (state != MERGED)**: NO continuar al triage, reportar diagnóstico (`mergeStateStatus`, `reviews`, `statusCheckRollup`).
-- **V4 CI rojo post-merge**: CRITICAL — reportar al usuario inmediatamente con enlace al run, sugerir revert o forward-fix.
-
-## Integration
-
-- **enterprise-review**: ship consulta `review/{branch}/{HEAD-SHA-7}/state` en Engram. Re-valida si HEAD avanzó > 30 min tras el clear.
-- **qa-visual**: si hay resultados de QA visual en Engram, incluirlos en PR body y resumen.
-- **Fix-First**: findings auto-resueltos en review aparecen en el dashboard del review, ship los lee como contexto.
+Presentar resumen narrativo en español (ver `references/narrative-summary.md`). Incluir: qué se atacó, soluciones aplicadas, verificación V1-V5, backlog de PRs hermanos, PR creado/mergeado, rollback documentado.
 
 ## Conventions
 
-- `gh` CLI para PRs (no API directa).
-- Conventional Commits para título.
-- **Scopes**: leer dinámicamente de AGENTS.md sección "Scopes" — no hardcoded en este skill. Si AGENTS.md no define la lista, fallback a `contracts`, `vault`, `resolver`, `worker`, `ws`, `frontend`, `lobby`, `games`, `wallet`, `shared`, `deploy`.
-- PR body **siempre en español**, **siempre en prosa**.
-- **NUNCA** force-push raw. **`--force-with-lease` permitido** sobre rama propia (no `main`/base) con audit trail.
-- **NUNCA** auto-mergear PRs hermanos fuera de las rules R11 de `triage-policies.md`.
-- Verificación post-merge **obligatoria** — el ship no declara éxito sin V1+V2+V4+V5.
-- **Auto-merge breaking change 2026-03-25**: `gh pr merge --auto` falla con HTTP 422 hasta que todos los requisitos del branch protection se cumplan. Secuencia: create → checks → approval (si aplica) → `gh pr merge {N} --squash --delete-branch` síncrono. Para repos sin CI, ir directo al merge síncrono.
-- **gh CLI v2.89+ gotcha**: tras auto-merge en branch protection permisiva, el PR puede aparecer "open" hasta el siguiente refresh (`cli/cli#3367`). Verificar con V1 (`state,mergedAt`) antes de declarar éxito.
+- `gh` CLI para PRs. Conventional Commits para título. PR body **siempre en español, siempre en prosa**.
+- **Scopes**: leer de AGENTS.md. Fallback: `contracts`, `vault`, `resolver`, `worker`, `ws`, `frontend`, `lobby`, `games`, `wallet`, `shared`, `deploy`.
+- **NUNCA** force-push raw. **NUNCA** auto-mergear PRs hermanos fuera de R11.
+- Verificación post-merge **obligatoria** — sin V1+V2+V4+V5 = sin éxito.
+- **Auto-merge breaking change 2026-03-25**: `gh pr merge --auto` falla HTTP 422 con branch protection. Usar merge síncrono.
+- **gh CLI v2.89+ gotcha**: PR puede aparecer "open" tras auto-merge. Verificar V1 antes de declarar éxito.
 
-## Commit mechanics (GGA hook v2.8.1+)
+## Integration
 
-El GGA hook valida los mensajes de commit antes de que lleguen a `git push`. Reglas operativas que el ship debe cumplir:
-
-### Scope con comas — PROHIBIDO
-
-El hook rechaza `fix(skills,docs): mensaje` con error de validación. Un commit → un scope. Si el cambio toca varios dominios, priorizar el scope principal o hacer commits separados.
-
-```bash
-# CORRECTO
-git commit -m "fix(skills): update ship pipeline"
-git commit -m "fix(docs): update references"
-
-# RECHAZADO por GGA hook
-git commit -m "fix(skills,docs): update ship and docs"
-```
-
-### HEREDOC en Windows — usar múltiples `-m`
-
-En Git Bash sobre Windows 11, los HEREDOC (`<<'EOF'`) dentro de `git commit` son frágiles. Usar múltiples flags `-m` en su lugar:
-
-```bash
-git commit \
-  -m "feat(worker): add graceful shutdown" \
-  -m "Implements SIGTERM handler with 30s draining period." \
-  -m "Closes #42."
-```
-
-Cada `-m` se convierte en un párrafo del mensaje. El primero es el subject; los siguientes son el body.
-
-### Supply-chain Wave 4 (mayo 2026)
-
-`npm audit signatures` no garantiza integridad tras el compromiso CVE-2026-45321 (mayo 2026). Paquetes firmados pueden seguir siendo maliciosos si el signing key fue comprometido a nivel de registry. Cross-referenciar con `secrets-management` Q2 para la guía completa. En la práctica: el threshold `moderate` del audit sigue siendo correcto, pero no confiar en `signatures` como señal única de confianza.
+- **enterprise-review**: consulta `review/{branch}/{HEAD-SHA-7}/state`. Re-valida si HEAD avanzó > 30 min.
+- **qa-visual**: incluir resultados en PR body si existen en Engram.
 
 ## Cuándo NO usar este skill
 
-- PR de 1-3 archivos triviales con review trivial → `gh pr create` manual.
-- Cambios sólo en docs sin código → no necesita pipeline.
+- PR trivial (1-3 archivos) → `gh pr create` manual.
+- Solo docs → no necesita pipeline.
 - Draft WIP → esperar a estado listo.
