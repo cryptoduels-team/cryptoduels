@@ -203,8 +203,8 @@ export function useWebSocket({
       // downstream code to act on undefined fields.
       if (typeof serverMsg.type !== 'string') {
         wsLog('ws:invalid_server_message', {
-          hasType: 'type' in parsed,
-          actualType: typeof (parsed as Record<string, unknown>).type,
+          hasType: 'type' in msg,
+          actualType: typeof msg.type,
         });
         return;
       }
