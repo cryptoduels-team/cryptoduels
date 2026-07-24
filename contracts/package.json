@@ -28,7 +28,7 @@
     "dotenv": "^17.4.2",
     "fast-check": "^4.9.0",
     "hardhat": "^3.10.0",
-    "hardhat-deploy": "^2.0.9",
+    "hardhat-deploy": "^2.0.10",
     "rocketh": "^0.19.9",
     "typescript": "~6.0.3",
     "viem": "2.55.2"
