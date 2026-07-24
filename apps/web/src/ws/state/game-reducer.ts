@@ -113,6 +113,16 @@ export function gameReducer(state: GameState, action: Action): GameState {
         pendingGameStart: null,
         botOfferExpiresInMs: null,
       };
+    case 'queue:position_update':
+      // Only meaningful during active queue search — stale position pings
+      // after a match is found or queue:left must NOT overwrite queuePosition.
+      if (state.matchPhase !== 'searching') return state;
+      return { ...state, queuePosition: msg.payload.position };
+    case 'queue:heartbeat':
+      // Defensive no-op: server periodically pings while the player waits in
+      // the queue. No state change needed — just silence unexpected messages.
+      if (state.matchPhase !== 'searching') return state;
+      return state;
     case 'queue:bot_offered':
       // Property #8: only valid from 'searching'. Server only dispatches the
       // offer when the player is queued. Any other phase = stale.
@@ -127,6 +137,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
     case 'match:pending':
       // guard: valid from 'searching' (human match arriving) or 'offered'
       // (bot accept path — server confirms the pairing after queue:bot_accepted).
+      // All phase transitions clear lastError (P4.4: stale errors freeze UI).
       if (state.matchPhase !== 'searching' && state.matchPhase !== 'offered') return state;
       return {
         ...state,
@@ -135,6 +146,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchedTierId: msg.payload.tier,
         queuePosition: null,
         botOfferExpiresInMs: null,
+        lastError: null,
       };
     case 'match:found': {
       // Play-again idle window guard: match:found may arrive in 'idle' if

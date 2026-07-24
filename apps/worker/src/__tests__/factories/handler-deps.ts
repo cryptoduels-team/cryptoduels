@@ -22,6 +22,8 @@ export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
   return {
     redis: {
       set: vi.fn().mockResolvedValue('OK'),
+      zrank: vi.fn().mockResolvedValue(0),
+      zrange: vi.fn().mockResolvedValue([]),
     } as unknown as HandlerDeps['redis'],
     matchmaking: queue,
     duelCreator: {

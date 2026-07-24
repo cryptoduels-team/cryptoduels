@@ -23,6 +23,7 @@ import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
 import { DuelStateManager } from '../../duels/state.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
+import { handleLeaveQueue } from './leave-queue.js';
 import { cancelAllBotTimers, resetBotRecoveryState } from '../../matchmaking/bot.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import type { HandlerDeps } from '../handlers.js';
@@ -141,11 +142,6 @@ describe('handleJoinQueue', () => {
   // ── G4.5b: TWO instant players pair into SAME queue (engram #1681 regression)
 
   it('G4.5b — two instant-mode players (no gameType) pair atomically with a shared resolved gameType', async () => {
-    // Engram #1681: with the buggy `pickRandomInstantGame()` per-player fallback,
-    // probability of two players landing in the same queue was ~1/3 (random
-    // mismatch). This test verifies the design intent (`message.ts:33`:
-    // "gameType omitted = instant games pool — server assigns randomly") is
-    // honored — both players share the bucket and the game is resolved once.
     const queue = new MatchmakingQueue();
     const deps = makeDeps({ matchmaking: queue });
 
@@ -650,6 +646,205 @@ describe('handleJoinQueue', () => {
       // queue:joined sent
       const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
       expect(joined.payload.tier).toBe(TIER_1);
+    });
+  });
+
+  // ── Anti-spam cooldown tests ────────────────────────────────────────
+
+  describe('Anti-spam cooldown', () => {
+    // ── JQ.CD.1: Anti-spam cooldown — second join within 2s → COOLDOWN_ACTIVE ──
+
+    it('JQ.CD.1 — two queue:join within 2s → second gets COOLDOWN_ACTIVE, player NOT in queue', async () => {
+      const queue = new MatchmakingQueue();
+      const redisSetSpy = vi.fn().mockResolvedValueOnce('OK').mockResolvedValueOnce(null); // first OK, second null (NX failed)
+      const deps = makeDeps({
+        redis: {
+          set: redisSetSpy,
+          zrank: vi.fn().mockResolvedValue(0),
+          zrange: vi.fn().mockResolvedValue([]),
+        } as unknown as HandlerDeps['redis'],
+        matchmaking: queue,
+      });
+      const ws = makeWs(PLAYER_A);
+
+      // First join — succeeds (SET NX returns 'OK')
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+
+      // redis.set called with cooldown key, NX, EX, 2
+      expect(redisSetSpy).toHaveBeenCalledWith(
+        `cryptoduels:mm:cooldown:${PLAYER_A}`,
+        '1',
+        'NX',
+        'EX',
+        2,
+      );
+
+      // Player added to queue
+      expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+
+      // Second join — cooldown active (SET NX returns null)
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+
+      // COOLDOWN_ACTIVE error sent
+      const error = findMessageOrFail(sentMessages(ws), 'error');
+      expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
+
+      // Player NOT added again (still only 1 in queue)
+      expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+      expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(1);
+
+      // addPlayer was NOT called (early return on cooldown)
+      expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+    });
+
+    // ── JQ.CD.2: Cooldown expires after TTL → second join succeeds ──────
+
+    it('JQ.CD.2 — after cooldown TTL expires (2.1s via fake timers) → second join succeeds normally', async () => {
+      const queue = new MatchmakingQueue();
+      let setCallCount = 0;
+      const deps = makeDeps({
+        redis: {
+          set: vi.fn().mockImplementation(async (...args: unknown[]) => {
+            setCallCount++;
+            // First call: OK (sets cooldown)
+            if (setCallCount === 1) return 'OK';
+            // After 2s TTL expires, NX will succeed again
+            return 'OK';
+          }),
+          zrank: vi.fn().mockResolvedValue(0),
+          zrange: vi.fn().mockResolvedValue([]),
+        } as unknown as HandlerDeps['redis'],
+        matchmaking: queue,
+      });
+      const ws = makeWs(PLAYER_A);
+
+      // First join — sets cooldown
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+
+      // Advance past the 2s cooldown window
+      await vi.advanceTimersByTimeAsync(2100);
+
+      // Second join — cooldown expired, should succeed
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+
+      // Should have sent queue:joined (not error)
+      const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
+      expect(joined.payload.tier).toBe(TIER_1);
+      expect(joined.payload.gameType).toBe(COIN_FLIP);
+    });
+
+    // ── JQ.CD.3: queue:leave clears cooldown → immediate rejoin succeeds ─
+
+    it('JQ.CD.3 — queue:leave clears cooldown → immediate rejoin succeeds', async () => {
+      const queue = new MatchmakingQueue();
+      let setCallCount = 0;
+      const deps = makeDeps({
+        redis: {
+          set: vi.fn().mockResolvedValueOnce('OK').mockResolvedValue(null), // first OK (cooldown set), second null (NX fails)
+          del: vi.fn().mockResolvedValue(1),
+          zrank: vi.fn().mockResolvedValue(0),
+          zrange: vi.fn().mockResolvedValue([]),
+        } as unknown as HandlerDeps['redis'],
+        matchmaking: queue,
+      });
+      const ws = makeWs(PLAYER_A);
+
+      // First join — sets cooldown
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+
+      // Second join — cooldown active
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      const error = findMessageOrFail(sentMessages(ws), 'error');
+      expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
+
+      // Leave queue — should clear cooldown
+      await handleLeaveQueue(ws, deps);
+
+      // verify del called on cooldown key
+      expect(deps.redis!.del).toHaveBeenCalledWith(
+        `cryptoduels:mm:cooldown:${PLAYER_A}`,
+      );
+
+      // Rejoin — should succeed (cooldown was cleared by leave)
+      // Reset mock to simulate cooldown being cleared
+      vi.mocked(deps.redis!.set).mockResolvedValue('OK');
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+
+      // queue:joined sent (not error)
+      const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
+      expect(joined.payload.tier).toBe(TIER_1);
+    });
+
+    // ── JQ.CD.4: Cooldown is per-player, not per-connection ─────────────
+
+    it('JQ.CD.4 — cooldown is per-player: same address, different WS connection blocked', async () => {
+      const queue = new MatchmakingQueue();
+      let setCallCount = 0;
+      const deps = makeDeps({
+        redis: {
+          set: vi.fn().mockImplementation(async () => {
+            setCallCount++;
+            return setCallCount === 1 ? 'OK' : null; // first OK, second NX fails
+          }),
+          zrank: vi.fn().mockResolvedValue(0),
+          zrange: vi.fn().mockResolvedValue([]),
+        } as unknown as HandlerDeps['redis'],
+        matchmaking: queue,
+      });
+
+      // First WS connection — Player A joins
+      const wsA = makeWs(PLAYER_A);
+      await handleJoinQueue(wsA, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+
+      // Second WS connection — same address, different socket
+      const wsB = makeWs(PLAYER_A);
+
+      // Second join — same address, cooldown active (NX fails)
+      await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+
+      // COOLDOWN_ACTIVE sent to second connection
+      const error = findMessageOrFail(sentMessages(wsB), 'error');
+      expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
+
+      // Player NOT added again
+      expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(1);
+    });
+
+    // ── JQ.CD.5: Cooldown check happens BEFORE addPlayer ───────────────
+
+    it('JQ.CD.5 — cooldown check before addPlayer: COOLDOWN_ACTIVE → player NOT in queue', async () => {
+      const queue = new MatchmakingQueue();
+      let addPlayerCalled = false;
+      const deps = makeDeps({
+        redis: {
+          set: vi.fn().mockResolvedValue(null), // NX fails → cooldown active
+          zrank: vi.fn().mockResolvedValue(0),
+          zrange: vi.fn().mockResolvedValue([]),
+        } as unknown as HandlerDeps['redis'],
+        matchmaking: {
+          ...queue,
+          addPlayer: vi.fn().mockImplementation(async (address: `0x${string}`, tierId: number, gameType?: number) => {
+            addPlayerCalled = true;
+            return queue.addPlayer(address, tierId, gameType as GT | undefined);
+          }),
+        } as unknown as IMatchmakingQueue,
+      });
+      const ws = makeWs(PLAYER_A);
+
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+
+      // addPlayer was NOT called (early return on cooldown)
+      expect(addPlayerCalled).toBe(false);
+
+      // Player NOT in queue
+      expect(await queue.isInQueue(PLAYER_A)).toBe(false);
+
+      // COOLDOWN_ACTIVE error sent
+      const error = findMessageOrFail(sentMessages(ws), 'error');
+      expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
     });
   });
 });

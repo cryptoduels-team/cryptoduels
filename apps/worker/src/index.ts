@@ -43,9 +43,14 @@ import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { clearTxLimit } from './operator/tx-limiter.js';
+import { type GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { FencingToken } from './concurrency/fencing-token.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
+import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
+import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { Heartbeat } from './ws/heartbeat.js';
 import { WsServer } from './ws/server.js';
 import { SessionManager } from './ws/sessions.js';
@@ -101,6 +106,8 @@ async function main(): Promise<void> {
   const matchmaking: IMatchmakingQueue = redis
     ? new RedisMatchmakingQueue(redis)
     : new MatchmakingQueue();
+
+  let matchmakingTick: { start(): void; stop(): void } | null = null;
 
   const playerMutex = redis ? new PlayerMutex(redis) : null;
 
@@ -260,6 +267,22 @@ async function main(): Promise<void> {
   const statsBroadcaster = new StatsBroadcaster(matchmaking, sessions, bus);
   statsBroadcaster.start();
 
+  // Wire the matchmaking tick (heartbeat + position push): only for Redis mode.
+  if (redis) {
+    const allGames: number[] = [...INSTANT_GAME_TYPES, ...SKILL_GAME_TYPES];
+    const tickQueues: TickQueue[] = TIERS.flatMap((tier) =>
+      allGames.map((gameType) => ({
+        gameType,
+        tierUsdc: tier.id,
+        expireStale: () => expireStaleQueueEntries(redis, gameType as GameType, tier.id),
+        tryMatch: () => matchmaking.tryMatch(tier.id, gameType as GameType),
+        updateStats: async () => {},
+      })),
+    );
+    matchmakingTick = createMatchmakingTick({ queues: tickQueues, redis: redis as TickRedis, sessions });
+    matchmakingTick.start();
+  }
+
   const eventProcessor = new EventProcessor(
     duelState,
     sessions,
@@ -358,6 +381,9 @@ async function main(): Promise<void> {
 
     // 2b. Stop Duel Reaper
     duelReaper.stop();
+
+    // 2b'. Stop matchmaking heartbeat/position tick
+    matchmakingTick?.stop();
 
     // 2c. Stop Balance Monitor
     balanceMonitor.stop();

@@ -121,6 +121,7 @@ export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = 
   INVALID_TIER: 'Tier no válido. Vuelve al lobby y selecciona otro.',
   INSUFFICIENT_BALANCE: 'Saldo insuficiente para esta tarifa de entrada.',
   RATE_LIMITED: 'Demasiadas peticiones. Espera un momento.',
+  COOLDOWN_ACTIVE: 'Tienes un enfriamiento activo. Espera un momento antes de volver a unirte.',
   INTERNAL_ERROR: 'Error del servidor. Intenta de nuevo.',
 });
 

@@ -1,4 +1,7 @@
-import { logger } from '../logger.js';
+import type { GameType } from "@cryptoduels/shared/src/types/duel.js";
+import type { ServerMessage } from "@cryptoduels/shared/src/types/message.js";
+import { logger } from "../logger.js";
+import { QUEUE_KEY } from "./redis-queue-keys.js";
 
 export interface TickQueue {
   readonly gameType: number;
@@ -8,13 +11,34 @@ export interface TickQueue {
   updateStats(gameType: number, tierUsdc: number): Promise<void>;
 }
 
+export interface TickRedis {
+  readonly zcard: (key: string) => Promise<number>;
+  readonly zrange: (
+    key: string,
+    start: number,
+    end: number,
+  ) => Promise<string[]>;
+}
+
 export interface MatchmakingTickOptions {
   readonly queues: TickQueue[];
   readonly intervalMs?: number;
+  readonly redis?: TickRedis;
+  readonly sessions?: {
+    notifyPlayer: (address: `0x${string}`, message: ServerMessage) => void;
+  };
 }
 
-export function createMatchmakingTick({ queues, intervalMs = 500 }: MatchmakingTickOptions) {
+const HEARTBEAT_INTERVAL_MS = 5000;
+
+export function createMatchmakingTick({
+  queues,
+  intervalMs = 500,
+  redis,
+  sessions,
+}: MatchmakingTickOptions) {
   let timer: ReturnType<typeof setInterval> | null = null;
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
   const tick = async () => {
     for (const queue of queues) {
@@ -23,9 +47,31 @@ export function createMatchmakingTick({ queues, intervalMs = 500 }: MatchmakingT
         await queue.tryMatch(queue.gameType, queue.tierUsdc);
         await queue.updateStats(queue.gameType, queue.tierUsdc);
       } catch (err) {
-        logger.error('matchmaking:tick_error', {
+        logger.error("matchmaking:tick_error", {
           gameType: queue.gameType,
           tierUsdc: queue.tierUsdc,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+  };
+
+  const heartbeat = async () => {
+    if (!redis || !sessions) return;
+    for (const q of queues) {
+      const key = QUEUE_KEY(q.tierUsdc, q.gameType as GameType | undefined);
+      const depth = await redis.zcard(key);
+      if (depth === 0) continue;
+      const players = await redis.zrange(key, 0, -1);
+      try {
+        for (const addr of players) {
+          sessions.notifyPlayer(addr as `0x${string}`, {
+            type: "queue:heartbeat" as const,
+            payload: { queueDepth: depth },
+          });
+        }
+      } catch (err) {
+        logger.error("matchmaking:heartbeat_error", {
           error: err instanceof Error ? err.message : String(err),
         });
       }
@@ -35,12 +81,21 @@ export function createMatchmakingTick({ queues, intervalMs = 500 }: MatchmakingT
   return {
     start() {
       if (timer) return;
-      timer = setInterval(() => { void tick(); }, intervalMs);
+      timer = setInterval(() => {
+        void tick();
+      }, intervalMs);
+      heartbeatTimer = setInterval(() => {
+        void heartbeat();
+      }, HEARTBEAT_INTERVAL_MS);
     },
     stop() {
       if (timer) {
         clearInterval(timer);
         timer = null;
+      }
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
       }
     },
   };
