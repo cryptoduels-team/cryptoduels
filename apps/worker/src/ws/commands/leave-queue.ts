@@ -47,4 +47,16 @@ export async function handleLeaveQueue(
     type: 'queue:left',
     ...(leftPayload ? { payload: leftPayload } : {}),
   });
+
+  // Clear anti-spam cooldown so the player can rejoin immediately.
+  // DEL on non-existent key is a no-op.
+  if (deps.redis) {
+    try {
+      await (deps.redis as { del: (...args: unknown[]) => unknown }).del(
+        `cryptoduels:mm:cooldown:${ws.address}`,
+      );
+    } catch (err) {
+      logger.warn('cooldown_cleanup_failed', { error: err instanceof Error ? err.message : String(err) });
+    }
+  }
 }
