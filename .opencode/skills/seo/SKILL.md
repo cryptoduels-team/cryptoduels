@@ -7,7 +7,7 @@ metadata:
   version: "2.3"
   updated: "2026-07-16"
   stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14, ARIA 1.3"
-scope: frontend
+scope: design
 auto_invoke:
   - "improve SEO"
   - "optimize for search"
