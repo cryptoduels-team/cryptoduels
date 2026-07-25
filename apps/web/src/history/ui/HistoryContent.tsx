@@ -19,6 +19,7 @@ import { StatsRow } from '@/history/ui/StatsRow';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { DataTable } from '@/shared/ui/DataTable';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
+import type { PaginationState, SortingState, Updater } from '@tanstack/react-table';
 import type { OnChangeFn } from '@tanstack/react-table';
 
 export function HistoryContent() {
@@ -53,19 +54,19 @@ export function HistoryContent() {
     dispatchTable({ type: 'SET_FILTER', filter });
   }
 
-  function handlePageChange(page: number) {
+  function handlePageChange(pageNumber: number) {
     dispatchTable({
       type: 'SET_PAGINATION',
-      updater: (prev: import('@tanstack/react-table').PaginationState) => ({ ...prev, pageIndex: page - 1 }),
+      updater: (prev) => ({ ...prev, pageIndex: pageNumber - 1 }),
     });
   }
 
-  function handleSortingChange(updater: import('@tanstack/react-table').SortingState | ((prev: import('@tanstack/react-table').SortingState) => import('@tanstack/react-table').SortingState)) {
-    dispatchTable({ type: 'SET_SORTING', updater: updater as any });
+  function handleSortingChange(updater: Updater<SortingState>) {
+    dispatchTable({ type: 'SET_SORTING', updater });
   }
 
-  function handlePaginationChange(updater: import('@tanstack/react-table').PaginationState | ((prev: import('@tanstack/react-table').PaginationState) => import('@tanstack/react-table').PaginationState)) {
-    dispatchTable({ type: 'SET_PAGINATION', updater: updater as any });
+  function handlePaginationChange(updater: Updater<PaginationState>) {
+    dispatchTable({ type: 'SET_PAGINATION', updater });
   }
 
   return (
