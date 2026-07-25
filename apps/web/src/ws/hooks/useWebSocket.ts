@@ -105,7 +105,7 @@ export function useWebSocket({
       wsLog('ws:flush_expired_dropped', {
         expiredCount: expired.length,
         freshCount: fresh.length,
-        types: expired.map((e) => e.msg.type),
+        types: expired.map((e: import('@/ws/lib/ws-message-queue').QueuedMessage) => e.msg.type),
       });
     }
     queueRef.current = EMPTY_QUEUE;

@@ -1,4 +1,5 @@
 ---
+
 name: security-hardening-app
 description: >-
   Application-level security hardening for CryptoDuels. CSP headers
@@ -26,13 +27,14 @@ metadata:
     - "**/*cors*"
     - "**/*rate-limit*"
     - "**/next.config*"
-priority: 75
+  priority: 75
   updated: "2026-07-21"
   versions:
     nextjs: "16.2.10"
     zod: "4.4.3"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
+
 ---
 
 ## Context Economy

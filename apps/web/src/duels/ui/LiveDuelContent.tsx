@@ -16,6 +16,7 @@
  *   6. Navigate to lobby or play again
  */
 
+import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
 import { type CoinSide, GameType } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, m } from 'motion/react';
@@ -24,6 +25,7 @@ import { Suspense, useReducer, useState } from 'react';
 import { usePublicClient } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
+import type { OnResolvedPayload } from '@/duels/hooks/useDuelOnChainResolver.types';
 import { phaseVariants } from '@/duels/lib/phase-variants';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
@@ -89,7 +91,7 @@ function LiveDuelContentInner() {
 
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  const tierConfig = tierId !== null ? TIERS.find((t) => t.id === tierId) : undefined;
+  const tierConfig = tierId !== null ? TIERS.find((t: TierConfig) => t.id === tierId) : undefined;
   // In live mode there is NO mock fallback — both wallet addresses must come
   // from authoritative sources (`useAccount()` for player, WS server for
   // opponent). The resolver hook below accepts nullable addresses and gates
@@ -145,11 +147,11 @@ function LiveDuelContentInner() {
     gamePlugin,
     tierConfig,
     tierAmount: tier?.amount ?? '0.00',
-    onResolved: ({ result: duelResult, gameResult: resolved }) => {
-      if (resolved !== null) {
-        dispatch({ type: 'RESOLVED_WITH_ANIMATION', result: duelResult, gameResult: resolved });
+    onResolved: (payload: OnResolvedPayload) => {
+      if (payload.gameResult !== null) {
+        dispatch({ type: 'RESOLVED_WITH_ANIMATION', result: payload.result, gameResult: payload.gameResult });
       } else {
-        dispatch({ type: 'RESOLVED_NO_ANIMATION', result: duelResult });
+        dispatch({ type: 'RESOLVED_NO_ANIMATION', result: payload.result });
       }
     },
     // Duel Reaper force-cancelled the duel (VRF never resolved). Reason comes

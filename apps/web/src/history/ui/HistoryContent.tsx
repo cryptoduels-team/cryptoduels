@@ -19,6 +19,7 @@ import { StatsRow } from '@/history/ui/StatsRow';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { DataTable } from '@/shared/ui/DataTable';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
+import type { OnChangeFn } from '@tanstack/react-table';
 
 export function HistoryContent() {
   const [data, dispatchData] = useReducer(dataReducer, {
@@ -55,8 +56,16 @@ export function HistoryContent() {
   function handlePageChange(page: number) {
     dispatchTable({
       type: 'SET_PAGINATION',
-      updater: (prev) => ({ ...prev, pageIndex: page - 1 }),
+      updater: (prev: import('@tanstack/react-table').PaginationState) => ({ ...prev, pageIndex: page - 1 }),
     });
+  }
+
+  function handleSortingChange(updater: import('@tanstack/react-table').SortingState | ((prev: import('@tanstack/react-table').SortingState) => import('@tanstack/react-table').SortingState)) {
+    dispatchTable({ type: 'SET_SORTING', updater: updater as any });
+  }
+
+  function handlePaginationChange(updater: import('@tanstack/react-table').PaginationState | ((prev: import('@tanstack/react-table').PaginationState) => import('@tanstack/react-table').PaginationState)) {
+    dispatchTable({ type: 'SET_PAGINATION', updater: updater as any });
   }
 
   return (
@@ -83,9 +92,9 @@ export function HistoryContent() {
         data={paginated}
         rowCount={filtered.length}
         sorting={table.sorting}
-        onSortingChange={(updater) => dispatchTable({ type: 'SET_SORTING', updater })}
+        onSortingChange={handleSortingChange}
         pagination={table.pagination}
-        onPaginationChange={(updater) => dispatchTable({ type: 'SET_PAGINATION', updater })}
+        onPaginationChange={handlePaginationChange}
         emptyMessage="Sin resultados para este filtro."
       />
 

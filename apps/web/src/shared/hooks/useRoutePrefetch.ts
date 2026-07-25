@@ -18,7 +18,7 @@ function injectSpecRules(rules: SpecRules): void {
   // Remove stale dynamic rules before adding new ones
   document
     .querySelectorAll<HTMLScriptElement>('script[type="speculationrules"][data-dynamic]')
-    .forEach((el) => el.remove());
+    .forEach((el: HTMLScriptElement) => { el.remove(); });
 
   const script = document.createElement('script');
   script.type = 'speculationrules';

@@ -131,7 +131,7 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
     game,
     activeColor,
     gameOver: state.gameOver,
-    onTimeout: (winner) => endGame(winner),
+    onTimeout: (winner: 'white' | 'black' | null) => endGame(winner),
   });
 
   // Cleanup resign confirmation timeout on unmount
@@ -204,7 +204,7 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
         boardOrientation={playerColor}
         disabled={state.gameOver || !isPlayerTurn}
         lastMove={state.lastMove}
-        getLegalMoves={(square) => {
+        getLegalMoves={(square: string) => {
           const moves = game.moves({ square: square as Square, verbose: true }); // chess.js boundary: getLegalMoves receives string from ChessBoard, Square is a branded string alias — cast is safe
           return moves.map((m) => ({
             to: m.to,

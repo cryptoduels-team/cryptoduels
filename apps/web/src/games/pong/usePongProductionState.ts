@@ -14,6 +14,7 @@ import { usePongRafLoop } from '@/games/pong/usePongRafLoop';
 import type { GameResult } from '@/games/types';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWsContext, type WsMessageListener } from '@/ws/WebSocketProvider';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 
 export interface UsePongProductionStateProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -83,7 +84,7 @@ export function usePongProductionState({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: onGameOver excluded — handled via onGameOverRef (ref-mirror).
   useEffect(() => {
-    const listener: WsMessageListener = (msg) => {
+    const listener: WsMessageListener = (msg: ServerMessage) => {
       if (msg.type === 'pong:game_start') {
         // @security Ignore game_start messages for a different duel — protects
         // the predictor + rAF loop against stale/replayed/spoofed frames that

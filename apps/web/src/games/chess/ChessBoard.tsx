@@ -112,7 +112,7 @@ export function ChessBoard({
     const container = containerRef.current;
     if (!container) return;
 
-    const observer = new ResizeObserver((entries) => {
+    const observer = new ResizeObserver((entries: ResizeObserverEntry[]) => {
       for (const entry of entries) {
         setContainerWidth(Math.min(440, Math.max(280, entry.contentRect.width)));
       }

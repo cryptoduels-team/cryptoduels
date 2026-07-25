@@ -17,7 +17,7 @@ export function ServiceWorkerProvider() {
     if (process.env.NEXT_PUBLIC_VERCEL_ENV) return;
 
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      navigator.serviceWorker.register('/sw.js').catch((err) => {
+      navigator.serviceWorker.register('/sw.js').catch((err: unknown) => {
         console.error(
           JSON.stringify({
             action: 'sw_registration',

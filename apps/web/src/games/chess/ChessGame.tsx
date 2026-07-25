@@ -81,7 +81,7 @@ export function ChessGame({
     playerAddress,
     opponentAddress,
     gameOver: state.gameOver,
-    onMoveMade: (move, serverFen, wTime, bTime) => {
+    onMoveMade: (move: string, serverFen: string, wTime: number, bTime: number) => {
       const from = move.slice(0, 2);
       const to = move.slice(2, 4);
       const promotion = move.length > 4 ? move[4] : undefined;
@@ -111,8 +111,8 @@ export function ChessGame({
       syncTime(wTime, bTime);
       preMoveFenRef.current = null;
     },
-    onGameOver: (result, reason) => actions.endGameFromServer(result, reason),
-    onDrawOffered: (by) => {
+    onGameOver: (result: GameResult, reason: 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate') => actions.endGameFromServer(result, reason),
+    onDrawOffered: (by: `0x${string}`) => {
       // Case-insensitive: `by` arrives lowercased from the worker; playerAddress
       // is EIP-55 checksummed.
       if (by.toLowerCase() !== playerAddress.toLowerCase()) {
@@ -173,8 +173,8 @@ export function ChessGame({
     activeColor,
     gameOver: state.gameOver,
     onTimeout: IS_MOCK_MODE
-      ? (winner) => actions.endGame(winner, winner ? 'timeout' : 'draw')
-      : (winner) => {
+      ? (winner: 'white' | 'black' | null) => actions.endGame(winner, winner ? 'timeout' : 'draw')
+      : (winner: 'white' | 'black' | null) => {
           // Production: server-authoritative — we do NOT end the duel client-side.
           // But log when the local clock hits 0 so we can detect the case where
           // chess:game_over never arrives (worker crash, dropped WS message, etc.).
@@ -198,7 +198,7 @@ export function ChessGame({
     gameOver: state.gameOver,
     isPlayerTurn,
     moveLogRef,
-    onMoveApplied: (from, to) => {
+    onMoveApplied: (from: string, to: string) => {
       dispatch({ type: 'MOVE_APPLIED', fen: game.fen(), lastMove: { from, to } });
     },
     checkGameState: actions.checkGameState,
@@ -234,7 +234,7 @@ export function ChessGame({
         boardOrientation={playerColor}
         disabled={state.gameOver || !isPlayerTurn}
         lastMove={state.lastMove}
-        getLegalMoves={(square) => {
+        getLegalMoves={(square: string) => {
           const moves = game.moves({ square: square as Square, verbose: true });
           return moves.map((m) => ({
             to: m.to,

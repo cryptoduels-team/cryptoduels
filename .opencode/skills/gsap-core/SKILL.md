@@ -23,7 +23,7 @@ metadata:
     - "greensock"
   priority: 65
 references:
-  - "references/rules.yaml"          — reglas verificables para gsap-core
+      - "references/rules.yaml"
 ---
 
 # GSAP Core API Reference

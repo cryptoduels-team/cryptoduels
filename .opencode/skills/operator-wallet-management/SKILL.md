@@ -1,23 +1,12 @@
 ---
+
 name: operator-wallet-management
 description: >-
   Operator hot wallet management for CryptoDuels backend worker on Ronin.
-  Nonce queue with viem nonceManager and Redis INCR, startup sync from chain
-  getTransactionCount('pending'), in-flight tx tracking, EIP-1559 gas
-  estimation (Ronin 20 gwei floor + Gas Suggestion API), Replace-by-Fee
-  speed-up and cancel, stuck transaction detection and gap fill, exponential
-  gas bump with cap, multi-tx batching with rollback, transaction retry with
-  exponential backoff, replacement/speed-up/cancel transactions, balance
-  monitoring (RON gas + VRF reserve, 3-tier threshold alerts, auto-pause
-  matchmaking on emergency), volume caps (Redis counter with TTL,
-  configurable tx/hour limit), stuck transaction recovery, key storage
-  (env var / KMS), key rotation via setOperator(), and viem walletClient
-  patterns.
-  Triggers on operator, nonce, nonceQueue, nonce gap, nonce manager,
-  gas, transaction, sendTransaction, retry, stuck, pending, balance, RON,
-  VRF fee, key rotation, setOperator, walletClient, hot wallet, replacement,
-  speed-up, RBF, createDuel tx, maxFeePerGas, maxPriorityFeePerGas,
-  volume cap, tx rate limit, balance monitoring, threshold, alert.
+  Nonce queue, EIP-1559 gas estimation, Replace-by-Fee, stuck tx recovery,
+  balance monitoring, volume caps, key rotation, and viem walletClient patterns.
+  Triggers on operator, nonce, gas, transaction, sendTransaction, retry, stuck,
+  balance, RON, key rotation, walletClient, hot wallet, RBF, volume cap, alert.
 trigger: "cuando se implementa el operator wallet, se gestionan transacciones del backend, o se recuperan transacciones atascadas"
 scope: backend
 auto_invoke:
@@ -51,6 +40,7 @@ metadata:
     - "speed-up"
     - "cancel tx"
   priority: 85
+
 ---
 
 ## Context Economy

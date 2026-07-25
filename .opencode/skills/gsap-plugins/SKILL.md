@@ -1,4 +1,4 @@
-﻿---
+---
 name: gsap-plugins
 description: >-
   GSAP plugins — SplitText, MorphSVG, DrawSVG, Flip, MotionPath, Draggable, Observer, ScrollSmoother, CustomEase,

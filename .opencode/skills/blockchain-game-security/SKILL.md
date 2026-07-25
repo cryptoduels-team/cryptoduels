@@ -1,4 +1,5 @@
 ---
+
 name: blockchain-game-security
 description: >
   GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity).
@@ -6,17 +7,11 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-07-21. Sources: OWASP Top 10 2025, OWASP SC Top 10 2026, Helmet.js docs,
-  Next.js 16 official docs (Context7), Next.js Security Release Program (nextjs.org/blog),
-  OWASP WebSocket Cheat Sheet, 2026 incident reports
-  (Klever $486M, Flooring Protocol, Gala Games $216M, Drift $285M, Kelp $292M, SocketDotTech $3.3M, ConcentricFi $1.72M),
-  CVE-2026-45109 (Turbopack middleware bypass), CVE-2026-44581 (CSP nonce XSS),
-  CVE-2026-44580 (beforeInteractive XSS), CVE-2026-44579 (Cache Components DoS),
-  CVE-2026-44578 (WS-upgrade SSRF), CVE-2026-32302 (CSWSH proxy bypass),
-  CVE-2026-1526/1528/22036 (undici WS DoS), Zod 4.4.3 release notes. Full CVE catalog: references/cves-2026.md.
+  Last updated: 2026-07-21. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
+
 ---
 
 # Blockchain Game Security — CryptoDuels GGA Rules

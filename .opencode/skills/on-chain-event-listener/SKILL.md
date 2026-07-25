@@ -1,4 +1,4 @@
-﻿---
+---
 name: on-chain-event-listener
 description: >-
   On-chain event subscription for CryptoDuels backend worker on Ronin.

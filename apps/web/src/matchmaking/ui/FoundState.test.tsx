@@ -28,7 +28,7 @@ describe('FoundState — render contract', () => {
     const { container } = render(<FoundState countdown={3} />);
     // No <p> with text other than the VRF row
     const paragraphs = container.querySelectorAll('p');
-    paragraphs.forEach((p) => {
+    paragraphs.forEach((p: HTMLParagraphElement) => {
       expect(p.textContent).not.toMatch(/^Cara o cruz$/);
     });
   });

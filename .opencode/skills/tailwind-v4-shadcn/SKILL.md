@@ -1,4 +1,4 @@
-﻿---
+---
 name: tailwind-v4-shadcn
 description: |
   Set up Tailwind v4 with shadcn/ui using @theme inline pattern and CSS variable architecture. Four-step pattern: CSS variables, Tailwind mapping, base styles, automatic dark mode. Prevents 10 documented errors including Turbopack CSS tree-shaking.

@@ -1,4 +1,4 @@
-﻿---
+---
 name: testing-patterns
 description: Testing patterns and principles. Unit, integration, mocking strategies.
 trigger: "cuando escribas tests unitarios, de integracion, o estrategias de mocking"

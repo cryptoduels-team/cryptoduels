@@ -1,6 +1,7 @@
 'use client';
 
 import { type Dispatch, useEffect, useRef } from 'react';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import type { SkillDuelAction } from '@/duels/ui/skill-duel-reducer';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
@@ -24,7 +25,7 @@ export function ChessGameStartListener({
   const calledRef = useRef(false);
 
   useEffect(() => {
-    const unsubscribe = subscribe((msg) => {
+    const unsubscribe = subscribe((msg: ServerMessage) => {
       if (calledRef.current) return;
       if (msg.type !== 'chess:game_start') return;
       // @security Ignore messages for a different duel — protects against stale
@@ -65,7 +66,7 @@ export function PongGameStartListener({
   const calledRef = useRef(false);
 
   useEffect(() => {
-    const unsubscribe = subscribe((msg) => {
+    const unsubscribe = subscribe((msg: ServerMessage) => {
       if (calledRef.current) return;
       if (msg.type !== 'pong:game_start') return;
       // @security Ignore messages for a different duel — see ChessGameStartListener.
