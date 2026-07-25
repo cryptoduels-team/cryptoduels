@@ -44,11 +44,11 @@ describe('INV-SingleUse — consume(n) succeeds at most once', () => {
           async () => manager.generate(),
         );
 
-        const firstWave = await Promise.all(nonces.map((n) => manager.consume(n)));
-        expect(firstWave.every((r) => r === '1')).toBe(true);
+        const firstWave = await Promise.all(nonces.map((n: string) => manager.consume(n)));
+        expect(firstWave.every((r: string | null) => r === '1')).toBe(true);
 
-        const secondWave = await Promise.all(nonces.map((n) => manager.consume(n)));
-        expect(secondWave.every((r) => r === null)).toBe(true);
+        const secondWave = await Promise.all(nonces.map((n: string) => manager.consume(n)));
+        expect(secondWave.every((r: string | null) => r === null)).toBe(true);
       }),
       { numRuns: 25 },
     );
@@ -61,9 +61,9 @@ describe('INV-SingleUse — consume(n) succeeds at most once', () => {
           { length: count },
           async () => manager.generate(),
         );
-        await Promise.all(nonces.map((n) => manager.consume(n)));
-        const hasResults = await Promise.all(nonces.map((n) => manager.has(n)));
-        expect(hasResults.every((h) => h === false)).toBe(true);
+        await Promise.all(nonces.map((n: string) => manager.consume(n)));
+        const hasResults = await Promise.all(nonces.map((n: string) => manager.has(n)));
+        expect(hasResults.every((h: boolean) => h === false)).toBe(true);
         expect(manager.size).toBe(0);
       }),
       { numRuns: 15 },

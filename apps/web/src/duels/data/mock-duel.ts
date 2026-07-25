@@ -2,7 +2,7 @@ import { GameType } from '@cryptoduels/shared/src/types/duel';
 import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import type { DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
-import { MOCK_TIERS } from '@/lobby/data/lobby-types';
+import { MOCK_TIERS, type MockTier } from '@/lobby/data/lobby-types';
 import { assertMockMode } from '@/shared/lib/env';
 
 // Re-export constants so existing mock-internal consumers still work.
@@ -74,7 +74,7 @@ export function generateMockResultFromSeed(
   tierId: number,
   playerAddress: string = MOCK_PLAYER_ADDRESS,
 ): DuelResult {
-  const tier = MOCK_TIERS.find((t) => t.id === tierId) ?? MOCK_TIERS[0];
+  const tier = MOCK_TIERS.find((t: MockTier) => t.id === tierId) ?? MOCK_TIERS[0];
 
   // When a game plugin resolved the result, use it directly (not the fallback pool).
   // This ensures animation and result screen show the same values.

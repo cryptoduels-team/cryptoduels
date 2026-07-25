@@ -23,7 +23,7 @@ metadata:
     - "scroll"
   priority: 65
 references:
-  - "references/scrolltrigger-patterns.mdx" — horizontal scroll, pinned containers, complex sequences
+      - "references/scrolltrigger-patterns.mdx"
 ---
 
 # GSAP ScrollTrigger

@@ -23,6 +23,7 @@ vi.mock('@/shared/lib/env', () => ({
 }));
 
 import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
+import type { Transaction } from '@/wallet/data/transaction-types';
 
 const VALID_TYPES = new Set(['deposit', 'withdraw', 'win', 'loss']);
 const VALID_STATUSES = new Set(['confirmed', 'pending']);
@@ -47,13 +48,13 @@ describe('MOCK_TRANSACTIONS — fixture shape', () => {
   });
 
   it('MT.3 — all ids are unique (no duplicate tx-N in the fixture)', () => {
-    const ids = MOCK_TRANSACTIONS.map((tx) => tx.id);
+    const ids = MOCK_TRANSACTIONS.map((tx: Transaction) => tx.id);
     const unique = new Set(ids);
     expect(unique.size).toBe(ids.length);
   });
 
   it('MT.4 — all txHashes are unique (no copy-paste duplicate hashes)', () => {
-    const hashes = MOCK_TRANSACTIONS.map((tx) => tx.txHash);
+    const hashes = MOCK_TRANSACTIONS.map((tx: Transaction) => tx.txHash);
     const unique = new Set(hashes);
     expect(unique.size).toBe(hashes.length);
   });

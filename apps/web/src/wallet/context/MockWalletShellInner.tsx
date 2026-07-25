@@ -14,7 +14,7 @@ function WalletModal() {
   return (
     <ConnectWalletModal
       open={isConnectModalOpen}
-      onOpenChange={(open) => {
+      onOpenChange={(open: boolean) => {
         if (!open) closeConnectModal();
       }}
       onConnect={connect}

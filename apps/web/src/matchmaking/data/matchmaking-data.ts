@@ -12,7 +12,7 @@ export const COUNTDOWN_SECONDS = 3;
 // MOCK_QUEUE_COUNT lives in mock-matchmaking.ts (behind assertMockMode guard).
 
 export function getTierById(id: number): MockTier | undefined {
-  return MOCK_TIERS.find((t) => t.id === id);
+  return MOCK_TIERS.find((t: MockTier) => t.id === id);
 }
 
 export function formatElapsedTime(ms: number): string {
