@@ -29,7 +29,7 @@ import {
   stringToHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { type DuelStatus, decideRecoveryAction } from './recover-duel-decision.ts';
+import { type DuelStatus, decideRecoveryAction } from './recover-duel-decision';
 
 const hasRoleAbi = [
   {
