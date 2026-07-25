@@ -66,11 +66,7 @@ export function createPredictor(initialLocalPaddleY: number): PredictorState {
  * Applies the input immediately to `localPaddleY` for same-frame visual
  * feedback (no wait for server echo).
  */
-export function onLocalInput(
-  state: PredictorState,
-  targetY: number,
-  nowMs: number,
-): number {
+export function onLocalInput(state: PredictorState, targetY: number, nowMs: number): number {
   const seq = ++state.nextSeq;
   const clamped = clampPaddleY(targetY);
 
@@ -112,7 +108,7 @@ export function reconcile(
   state.snapshot = snapshot;
 
   // Drop acked entries from the head (buffer is strictly monotonic by seq).
-  while (state.buffer.length > 0 && state.buffer[0]!.seq <= ackSeq) {
+  while (state.buffer.length > 0 && state.buffer[0]?.seq <= ackSeq) {
     state.buffer.shift();
   }
 
@@ -122,7 +118,7 @@ export function reconcile(
     state.localPaddleY = serverY;
   } else {
     // Latest unacked input wins — no time integration needed (target-Y semantics).
-    state.localPaddleY = clampPaddleY(state.buffer[state.buffer.length - 1]!.targetY);
+    state.localPaddleY = clampPaddleY(state.buffer[state.buffer.length - 1]?.targetY);
   }
 
   return state.localPaddleY;
