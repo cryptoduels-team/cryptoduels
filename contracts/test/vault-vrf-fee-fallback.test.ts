@@ -74,15 +74,15 @@ async function deployBaseFixture() {
   const usdc = getContract({
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   const vrfCoordinatorDeployed = await viem.deployContract('MockVRFCoordinator');
   const vrfCoordinator = getContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfCoordinatorDeployed.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   const resolver = await viem.deployContract('GameResolver');
 
@@ -107,14 +107,14 @@ async function deployBaseFixture() {
   const vaultV1 = getContract({
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   const vaultV5 = getContract({
     abi: V5_ABI,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   return {
     vault: vaultV1,

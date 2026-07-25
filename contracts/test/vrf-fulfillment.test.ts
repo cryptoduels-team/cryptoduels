@@ -47,16 +47,16 @@ async function deployWithTestnetVRFFixture() {
   const usdc = getContract({
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   // Deploy TestnetVRFCoordinator (owner = deployer = owner wallet by default)
   const testnetVRFDeployed = await viem.deployContract('TestnetVRFCoordinator');
   const testnetVRF = getContract({
     abi: Artifact_TestnetVRFCoordinator.abi,
     address: testnetVRFDeployed.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   const resolver = await viem.deployContract('GameResolver');
 
@@ -80,8 +80,8 @@ async function deployWithTestnetVRFFixture() {
   const vault = getContract({
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   // Mint & approve
   const MINT_AMOUNT = parseUnits('1000', 6);
