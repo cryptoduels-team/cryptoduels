@@ -20,7 +20,6 @@ import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { DataTable } from '@/shared/ui/DataTable';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import type { PaginationState, SortingState, Updater } from '@tanstack/react-table';
-import type { OnChangeFn } from '@tanstack/react-table';
 
 export function HistoryContent() {
   const [data, dispatchData] = useReducer(dataReducer, {
