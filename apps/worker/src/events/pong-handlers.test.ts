@@ -134,7 +134,10 @@ describe("PH.3 — emitPongResolved with cached reason='time'", () => {
     });
 
     expect(deliveryManager.trackCritical).toHaveBeenCalledTimes(2);
-    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [unknown, { payload: { reason: string; finalReason: string } }];
+    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [
+      unknown,
+      { payload: { reason: string; finalReason: string } },
+    ];
     expect(msg.payload.reason).toBe('time');
     expect(msg.payload.finalReason).toBe('Tiempo agotado');
   });
@@ -155,7 +158,10 @@ describe("PH.4 — emitPongResolved with cached reason='forfeit'", () => {
       endedGames,
     });
 
-    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [unknown, { payload: { reason: string; finalReason: string } }];
+    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [
+      unknown,
+      { payload: { reason: string; finalReason: string } },
+    ];
     expect(msg.payload.reason).toBe('forfeit');
     expect(msg.payload.finalReason).toBe('Oponente abandonó');
   });
@@ -178,7 +184,10 @@ describe('PH.5 — emitPongResolved cache miss', () => {
       });
     }).not.toThrow();
 
-    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [unknown, { payload: { reason: string } }];
+    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [
+      unknown,
+      { payload: { reason: string } },
+    ];
     expect(msg.payload.reason).toBe('points');
   });
 
@@ -194,7 +203,10 @@ describe('PH.5 — emitPongResolved cache miss', () => {
       });
     }).not.toThrow();
 
-    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [unknown, { payload: { reason: string } }];
+    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [
+      unknown,
+      { payload: { reason: string } },
+    ];
     expect(msg.payload.reason).toBe('points');
   });
 });
@@ -215,7 +227,10 @@ describe("PH.7 — emitPongDraw with cached reason='draw'", () => {
     });
 
     expect(deliveryManager.trackCritical).toHaveBeenCalledTimes(2);
-    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [unknown, { payload: { reason: string; finalReason: string } }];
+    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [
+      unknown,
+      { payload: { reason: string; finalReason: string } },
+    ];
     expect(msg.payload.reason).toBe('draw');
     expect(msg.payload.finalReason).toBe('Empate');
   });
@@ -237,7 +252,10 @@ describe('PH.8 — emitPongDraw cache miss', () => {
       });
     }).not.toThrow();
 
-    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [unknown, { payload: { reason: string } }];
+    const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [
+      unknown,
+      { payload: { reason: string } },
+    ];
     expect(msg.payload.reason).toBe('draw');
   });
 });
@@ -326,9 +344,7 @@ describe('PH.10 — emitPongDraw audit log', () => {
       endedGames,
     });
 
-    const entry = vi
-      .mocked(logger.info)
-      .mock.calls.find((c) => c[0] === 'event:pong_draw_emit') as
+    const entry = vi.mocked(logger.info).mock.calls.find((c) => c[0] === 'event:pong_draw_emit') as
       | [string, Record<string, unknown>]
       | undefined;
     expect(entry?.[1]).toMatchObject({

@@ -38,13 +38,6 @@
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MatchmakingQueue } from './queue.js';
-import {
-  arbAddr,
-  arbGameType,
-  arbTierId,
-  arbUniqueAddrs,
-} from './matchmaking-invariants-test-helpers.js';
 import {
   acceptBotMatch,
   cancelAllOffers,
@@ -52,6 +45,13 @@ import {
   hasPendingOffer,
   offerBotMatch,
 } from './bot-consent.js';
+import {
+  arbAddr,
+  arbGameType,
+  arbTierId,
+  arbUniqueAddrs,
+} from './matchmaking-invariants-test-helpers.js';
+import { MatchmakingQueue } from './queue.js';
 
 // ─── INV-BI: Bucket independence (compositionality) ──────────────────
 
@@ -94,9 +94,7 @@ describe('INV-BI — operations on bucketA never affect bucketB observables', ()
           // for every B-address. Cross-contamination would fail here.
           expect(await q.queueDepth(tierB, gameB)).toBe(depthBBefore);
           for (const b of addrsB) {
-            expect(await q.isInQueue(b)).toBe(
-              inQueueBBefore.get(b.toLowerCase()),
-            );
+            expect(await q.isInQueue(b)).toBe(inQueueBBefore.get(b.toLowerCase()));
             // Bucket-B players should NOT have been matched into a duel
             // by a tryMatch on bucket A.
             expect(await q.isInDuel(b)).toBe(false);
@@ -140,28 +138,23 @@ describe('INV-BI — operations on bucketA never affect bucketB observables', ()
 describe('INV-Cancel — joined players can always be cancelled before tryMatch consumes them', () => {
   it('removePlayer succeeds for any player that joined and has not been matched', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        arbAddr,
-        arbGameType,
-        arbTierId,
-        async (addr, gameType, tierId) => {
-          const q = new MatchmakingQueue();
-          const joined = await q.addPlayer(addr, tierId, gameType);
-          expect(joined.success).toBe(true);
+      fc.asyncProperty(arbAddr, arbGameType, arbTierId, async (addr, gameType, tierId) => {
+        const q = new MatchmakingQueue();
+        const joined = await q.addPlayer(addr, tierId, gameType);
+        expect(joined.success).toBe(true);
 
-          // Before any tryMatch on this bucket: cancellation always succeeds.
-          const removed = await q.removePlayer(addr, false);
-          expect(removed).toBe(true);
+        // Before any tryMatch on this bucket: cancellation always succeeds.
+        const removed = await q.removePlayer(addr, false);
+        expect(removed).toBe(true);
 
-          // Idempotent: removing again returns false (already gone).
-          const removedAgain = await q.removePlayer(addr, false);
-          expect(removedAgain).toBe(false);
+        // Idempotent: removing again returns false (already gone).
+        const removedAgain = await q.removePlayer(addr, false);
+        expect(removedAgain).toBe(false);
 
-          // Player is observably out of the queue and not in any duel.
-          expect(await q.isInQueue(addr)).toBe(false);
-          expect(await q.isInDuel(addr)).toBe(false);
-        },
-      ),
+        // Player is observably out of the queue and not in any duel.
+        expect(await q.isInQueue(addr)).toBe(false);
+        expect(await q.isInDuel(addr)).toBe(false);
+      }),
       { numRuns: 100 },
     );
   });

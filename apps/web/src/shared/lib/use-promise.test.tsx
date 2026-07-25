@@ -1,6 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, act } from "@testing-library/react";
-import { Suspense, Component, type ReactNode } from "react";
+import { act, render, screen } from "@testing-library/react";
+import { Component, type ReactNode, Suspense } from "react";
+import { describe, expect, it, } from "vitest";
 
 import { usePromise } from "./use-promise";
 

@@ -22,7 +22,6 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: mockAssertMockMode,
 }));
 
- 
 import { StatsBar } from '@/lobby/ui/StatsBar';
 
 beforeEach(() => {

@@ -58,7 +58,7 @@ export function handleChessMove(
 
   // Get read-only snapshot for broadcasting (no further mutation needed)
   const snapshot = deps.chessManager.getGameSnapshot(duelId);
-  if (!snapshot || snapshot.status !== 'active') return; // Game ended during applyMove (timeout/checkmate) or resolving
+  if (snapshot?.status !== 'active') return; // Game ended during applyMove (timeout/checkmate) or resolving
 
   // Broadcast chess:move_made to both players
   deps.sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {

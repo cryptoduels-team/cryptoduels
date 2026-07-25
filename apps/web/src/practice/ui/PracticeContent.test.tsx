@@ -112,7 +112,6 @@ vi.mock('@/practice/ui/PracticePongGame', () => ({
   ),
 }));
 
- 
 import { PracticeContent } from '@/practice/ui/PracticeContent';
 
 beforeEach(() => {

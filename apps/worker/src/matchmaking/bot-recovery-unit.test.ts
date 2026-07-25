@@ -4,10 +4,10 @@ import { BOT } from '../__tests__/factories/constants.js';
 import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
 import { logger } from '../logger.js';
 import {
-  isBotDisabledByRecovery,
-  resetBotRecoveryState,
   attemptBotRecovery,
+  isBotDisabledByRecovery,
   type RecoveryDeps,
+  resetBotRecoveryState,
 } from './bot-recovery.js';
 
 // --- Mock logger ---
@@ -194,7 +194,9 @@ describe('bot-recovery unit tests', () => {
       const deps: RecoveryDeps = {
         ...baseDeps,
         walletClient: {
-          client: { writeContract } as unknown as NonNullable<RecoveryDeps['walletClient']>['client'],
+          client: { writeContract } as unknown as NonNullable<
+            RecoveryDeps['walletClient']
+          >['client'],
           account: { address: BOT_ADDRESS } as unknown as NonNullable<
             RecoveryDeps['walletClient']
           >['account'],

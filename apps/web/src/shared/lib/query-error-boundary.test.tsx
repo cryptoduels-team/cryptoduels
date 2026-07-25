@@ -1,14 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock("next/error", () => ({
+vi.mock('next/error', () => ({
   unstable_catchError: (Component: React.ComponentType) => Component,
 }));
 
-vi.mock("@tanstack/react-query", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tanstack/react-query")>();
+vi.mock('@tanstack/react-query', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tanstack/react-query')>();
   return {
     ...actual,
     QueryErrorResetBoundary: ({
@@ -19,7 +19,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
-import { QueryBoundary, QueryErrorFallback, createErrorFallback } from "./query-error-boundary";
+import { createErrorFallback, QueryBoundary, QueryErrorFallback } from './query-error-boundary';
 
 function renderFallback(props: { title?: string; retry?: () => void }) {
   const retry = props.retry ?? vi.fn();
@@ -32,59 +32,55 @@ function renderFallback(props: { title?: string; retry?: () => void }) {
   return { retry, ...render(<Wrapper />) };
 }
 
-describe("QueryBoundary", () => {
+describe('QueryBoundary', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("is a React component (function)", () => {
-    expect(typeof QueryBoundary).toBe("function");
+  it('is a React component (function)', () => {
+    expect(typeof QueryBoundary).toBe('function');
   });
 });
 
-describe("QueryErrorFallback", () => {
+describe('QueryErrorFallback', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("renders default title when no title prop", () => {
+  it('renders default title when no title prop', () => {
     renderFallback({ title: undefined });
-    expect(screen.getByText("Error cargando datos")).toBeInTheDocument();
+    expect(screen.getByText('Error cargando datos')).toBeInTheDocument();
   });
 
-  it("renders custom title when provided", () => {
-    renderFallback({ title: "Error al cargar el duelo" });
-    expect(screen.getByText("Error al cargar el duelo")).toBeInTheDocument();
+  it('renders custom title when provided', () => {
+    renderFallback({ title: 'Error al cargar el duelo' });
+    expect(screen.getByText('Error al cargar el duelo')).toBeInTheDocument();
   });
 
-  it("renders retry button with accessible name", () => {
+  it('renders retry button with accessible name', () => {
     renderFallback({ title: undefined });
-    expect(
-      screen.getByRole("button", { name: /reintentar/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reintentar/i })).toBeInTheDocument();
   });
 
-  it("calls retry when button is clicked", async () => {
+  it('calls retry when button is clicked', async () => {
     const retry = vi.fn();
     renderFallback({ title: undefined, retry });
-    await userEvent.click(
-      screen.getByRole("button", { name: /reintentar/i }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /reintentar/i }));
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it("has role=alert for accessibility", () => {
+  it('has role=alert for accessibility', () => {
     renderFallback({ title: undefined });
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 });
 
-describe("createErrorFallback", () => {
+describe('createErrorFallback', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("returns a function (component)", () => {
-    const Fallback = createErrorFallback({ title: "Error personalizado" });
-    expect(typeof Fallback).toBe("function");
+  it('returns a function (component)', () => {
+    const Fallback = createErrorFallback({ title: 'Error personalizado' });
+    expect(typeof Fallback).toBe('function');
   });
 
-  it("renders custom title from factory config", () => {
-    const Fallback = createErrorFallback({ title: "Error al cargar el duelo" });
+  it('renders custom title from factory config', () => {
+    const Fallback = createErrorFallback({ title: 'Error al cargar el duelo' });
     function Wrapper() {
       return Fallback(
         {},
@@ -92,12 +88,12 @@ describe("createErrorFallback", () => {
       ) as ReactNode;
     }
     render(<Wrapper />);
-    expect(screen.getByText("Error al cargar el duelo")).toBeInTheDocument();
+    expect(screen.getByText('Error al cargar el duelo')).toBeInTheDocument();
   });
 
-  it("calls onError callback when provided", () => {
+  it('calls onError callback when provided', () => {
     const onError = vi.fn();
-    const Fallback = createErrorFallback({ title: "Error", onError });
+    const Fallback = createErrorFallback({ title: 'Error', onError });
     function Wrapper() {
       return Fallback(
         {},
@@ -108,10 +104,10 @@ describe("createErrorFallback", () => {
     expect(onError).toHaveBeenCalledOnce();
   });
 
-  it("renders custom retry button label from factory config", () => {
+  it('renders custom retry button label from factory config', () => {
     const Fallback = createErrorFallback({
-      title: "Error",
-      retryLabel: "Intentar de nuevo",
+      title: 'Error',
+      retryLabel: 'Intentar de nuevo',
     });
     function Wrapper() {
       return Fallback(
@@ -120,13 +116,11 @@ describe("createErrorFallback", () => {
       ) as ReactNode;
     }
     render(<Wrapper />);
-    expect(
-      screen.getByRole("button", { name: /intentar de nuevo/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /intentar de nuevo/i })).toBeInTheDocument();
   });
 
   it("uses default retry label 'Reintentar' when not provided", () => {
-    const Fallback = createErrorFallback({ title: "Error" });
+    const Fallback = createErrorFallback({ title: 'Error' });
     function Wrapper() {
       return Fallback(
         {},
@@ -134,8 +128,6 @@ describe("createErrorFallback", () => {
       ) as ReactNode;
     }
     render(<Wrapper />);
-    expect(
-      screen.getByRole("button", { name: /reintentar/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reintentar/i })).toBeInTheDocument();
   });
 });

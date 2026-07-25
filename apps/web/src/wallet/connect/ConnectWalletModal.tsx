@@ -36,7 +36,13 @@ export function ConnectWalletModal({
       await onConnect();
       onOpenChange(false);
     } catch (err) {
-      console.error(JSON.stringify({ action: 'wallet_connect_failed', error: err instanceof Error ? err.message : String(err), timestamp: Date.now() }));
+      console.error(
+        JSON.stringify({
+          action: 'wallet_connect_failed',
+          error: err instanceof Error ? err.message : String(err),
+          timestamp: Date.now(),
+        }),
+      );
       setConnectError('No se pudo conectar la wallet. Por favor intenta de nuevo.');
     }
   }

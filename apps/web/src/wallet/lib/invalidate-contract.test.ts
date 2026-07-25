@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { QueryClient } from '@tanstack/react-query';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('wagmi/query', () => ({
   readContractQueryKey: vi.fn((params: Record<string, unknown>) => [
@@ -33,7 +33,11 @@ describe('invalidateContractRead', () => {
     invalidateContractRead(mockQueryClient, params);
     expect(readContractQueryKey).toHaveBeenCalledWith(params);
     expect(mockInvalidate).toHaveBeenCalledWith({
-      queryKey: expect.arrayContaining(['readContract', '0xVault000000000000000000000000000000000000', 'escrowBalance']),
+      queryKey: expect.arrayContaining([
+        'readContract',
+        '0xVault000000000000000000000000000000000000',
+        'escrowBalance',
+      ]),
     });
   });
 
@@ -67,8 +71,6 @@ describe('invalidateContractRead', () => {
       args: ['0xPlayer0000000000000000000000000000000000000000'] as const,
     };
     invalidateContractRead(mockQueryClient, params, { refetchType: 'active' as const });
-    expect(mockInvalidate).toHaveBeenCalledWith(
-      expect.objectContaining({ refetchType: 'active' }),
-    );
+    expect(mockInvalidate).toHaveBeenCalledWith(expect.objectContaining({ refetchType: 'active' }));
   });
 });

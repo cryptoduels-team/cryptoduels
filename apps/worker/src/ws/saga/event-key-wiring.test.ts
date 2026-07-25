@@ -5,7 +5,7 @@
  * These tests MUST FAIL with the current code (no eventKey passed).
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 
 // ── ek.1 — join-queue passes eventKey to createDuelSaga ────────────────

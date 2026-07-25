@@ -12,8 +12,8 @@
  * to implement debounce without losing the transition edge.
  */
 
-import { parseEther, type PublicClient } from 'viem';
-import type { BalanceTier, BalanceStatus } from '@cryptoduels/shared/src/types/watchdog.js';
+import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/src/types/watchdog.js';
+import { type PublicClient, parseEther } from 'viem';
 import { logger } from '../logger.js';
 
 const HEALTHY_THRESHOLD = parseEther('5');

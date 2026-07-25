@@ -5,8 +5,8 @@
  * Uses navigator.clipboard.writeText() with fallback for insecure contexts.
  */
 
-import { render, screen, fireEvent, act } from '@testing-library/react';
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CopyButton } from '@/shared/ui/CopyButton';
 
 describe('CopyButton — fw3-08 clipboard copy', () => {

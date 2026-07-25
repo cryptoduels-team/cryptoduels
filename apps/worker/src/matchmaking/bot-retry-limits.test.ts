@@ -224,7 +224,7 @@ describe('Bot Matchmaking — retry limits', () => {
       // still has an active timeout from the last saga compensation.
 
       const queue = new MatchmakingQueue();
-      const deps = createMockDeps({ matchmaking: queue });
+      const _deps = createMockDeps({ matchmaking: queue });
 
       // Import queue-timeout to track state
       const { hasPendingTimeout, startQueueTimeout, cancelAllQueueTimeouts } = await import(
@@ -270,7 +270,7 @@ describe('Bot Matchmaking — retry limits', () => {
       // restarted timeout eventually fires and removes the human.
 
       const queue = new MatchmakingQueue();
-      const deps = createMockDeps({ matchmaking: queue });
+      const _deps = createMockDeps({ matchmaking: queue });
 
       const { startQueueTimeout, cancelAllQueueTimeouts, hasPendingTimeout } = await import(
         './queue-timeout.js'

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowCounterClockwise } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, ArrowLeft } from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import type React from 'react';
 import type { PracticeResult } from '@/practice/types';
@@ -40,7 +40,12 @@ const OUTCOME_COLORS: Record<PracticeResult['outcome'], string> = {
  *  - Outcome label maps win→Ganaste, loss→Perdiste, draw→Tablas.
  *  - aria-live="assertive" on the result region for phase-change announcement.
  */
-export function PracticeResultState({ result, onRestart, onExit, headingRef }: PracticeResultStateProps) {
+export function PracticeResultState({
+  result,
+  onRestart,
+  onExit,
+  headingRef,
+}: PracticeResultStateProps) {
   const outcomeLabel = OUTCOME_LABELS[result.outcome];
   const outcomeColor = OUTCOME_COLORS[result.outcome];
 

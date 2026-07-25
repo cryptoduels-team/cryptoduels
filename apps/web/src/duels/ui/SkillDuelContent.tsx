@@ -6,19 +6,19 @@ import { useReducer, useRef } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { phaseVariants } from '@/duels/lib/phase-variants';
 import type { DuelOutcome } from '@/duels/types';
+import { buildSkillDuelResult } from '@/duels/ui/build-skill-duel-result';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResultState } from '@/duels/ui/ResultState';
-import { buildSkillDuelResult } from '@/duels/ui/build-skill-duel-result';
-import {
-  ChessGameStartListener,
-  PongGameStartListener,
-} from '@/duels/ui/skill-game-start-listeners';
 import {
   initialSkillDuelState,
   type SkillPhase,
   skillDuelReducer,
 } from '@/duels/ui/skill-duel-reducer';
+import {
+  ChessGameStartListener,
+  PongGameStartListener,
+} from '@/duels/ui/skill-game-start-listeners';
 import { CHESS_GAME_ID, getGameIcon, PONG_GAME_ID } from '@/games/registry';
 import type { GamePlugin, GameResult } from '@/games/types';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';

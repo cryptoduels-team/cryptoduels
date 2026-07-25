@@ -21,9 +21,7 @@ describe('buildDuelUrl', () => {
       randomKeyHex: 'feedbeefcafe0042',
     });
 
-    expect(url).toBe(
-      '/duel?game=4&tier=2&duelId=duel+id+with+spaces%26extra&k=feedbeefcafe0042',
-    );
+    expect(url).toBe('/duel?game=4&tier=2&duelId=duel+id+with+spaces%26extra&k=feedbeefcafe0042');
   });
 
   it('preserves a tierId of 0 (lobby tier) instead of falling back', () => {

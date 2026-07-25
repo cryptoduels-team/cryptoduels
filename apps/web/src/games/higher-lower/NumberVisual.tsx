@@ -39,11 +39,7 @@ const SCRAMBLE_INTERVAL_MS = 50;
  *
  * Platform tokens only — zero hex literals.
  */
-export function NumberVisual({
-  value,
-  isRevealed,
-  comparison = 'idle',
-}: NumberVisualProps) {
+export function NumberVisual({ value, isRevealed, comparison = 'idle' }: NumberVisualProps) {
   const isWinner = comparison === 'winner';
   const isDimmed = comparison === 'dimmed';
   const [scrambledValue, setScrambledValue] = useState(0);

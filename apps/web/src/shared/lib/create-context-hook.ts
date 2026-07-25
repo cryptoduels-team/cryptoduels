@@ -1,16 +1,13 @@
 /** Factory for typed React context + hook pairs with error boundary. */
 
-import { createContext, useContext } from "react";
+import { createContext, useContext } from 'react';
 
 type ContextHookResult<T> = {
   Provider: React.Provider<T>;
   useContext: () => T;
 };
 
-export function createContextHook<T>(
-  name: string,
-  defaultValue?: T,
-): ContextHookResult<T> {
+export function createContextHook<T>(name: string, defaultValue?: T): ContextHookResult<T> {
   const context = createContext<T | undefined>(defaultValue);
   context.displayName = `${name}.Provider`;
 

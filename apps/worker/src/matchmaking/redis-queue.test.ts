@@ -378,9 +378,7 @@ describe('RedisMatchmakingQueue', () => {
       const redisWithCmd = redis as unknown as {
         atomicAddPlayer: (...args: unknown[]) => Promise<unknown>;
       };
-      vi.spyOn(redisWithCmd, 'atomicAddPlayer').mockRejectedValueOnce(
-        new Error('NOSCRIPT'),
-      );
+      vi.spyOn(redisWithCmd, 'atomicAddPlayer').mockRejectedValueOnce(new Error('NOSCRIPT'));
 
       await expect(queue.addPlayer('0xaaa', 1, 0)).rejects.toThrow('NOSCRIPT');
     });

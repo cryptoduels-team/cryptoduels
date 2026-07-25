@@ -50,10 +50,10 @@ import { useDepositFlow } from '@/wallet/hooks/useDepositFlow';
 import {
   ADDRESS,
   APPROVE_TX,
-  DEPOSIT_TX,
   createDepositReceipt,
   createMockPublicClient,
   createMockQueryClient,
+  DEPOSIT_TX,
 } from './useDepositFlow-test-helpers.js';
 
 const mockedUseAccount = vi.mocked(useAccount);

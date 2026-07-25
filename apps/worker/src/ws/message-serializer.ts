@@ -20,16 +20,18 @@ export class MessageSerializer {
    */
   enqueue(playerId: string, handler: () => Promise<void>): Promise<void> {
     const prev = this.queues.get(playerId) ?? Promise.resolve();
-    const next = prev.then(
-      () => handler(),
-      () => handler(), // If previous failed, still run next
-    ).catch((err) => {
-      logger.error('serializer:handler_error', {
-        playerId,
-        error: err instanceof Error ? err.message : String(err),
+    const next = prev
+      .then(
+        () => handler(),
+        () => handler(), // If previous failed, still run next
+      )
+      .catch((err) => {
+        logger.error('serializer:handler_error', {
+          playerId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
       });
-      throw err;
-    });
     this.queues.set(playerId, next);
     return next;
   }

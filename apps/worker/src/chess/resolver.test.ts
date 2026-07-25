@@ -55,7 +55,10 @@ describe('ChessResolver', () => {
     vi.mocked(logger.error).mockClear();
     creator = mockDuelCreator();
     state = mockDuelState();
-    resolver = new ChessResolver(creator as unknown as import('../duels/creator.js').DuelCreator, state as unknown as import('../duels/state.js').DuelStateManager);
+    resolver = new ChessResolver(
+      creator as unknown as import('../duels/creator.js').DuelCreator,
+      state as unknown as import('../duels/state.js').DuelStateManager,
+    );
   });
 
   it('resolve() with winner calls resolveSkillDuel with winnerIndex 1', async () => {
@@ -105,7 +108,10 @@ describe('ChessResolver', () => {
 
   it('resolve() skips if duel not ACTIVE', async () => {
     state = mockDuelState({ status: 'RESOLVED' });
-    resolver = new ChessResolver(creator as unknown as import('../duels/creator.js').DuelCreator, state as unknown as import('../duels/state.js').DuelStateManager);
+    resolver = new ChessResolver(
+      creator as unknown as import('../duels/creator.js').DuelCreator,
+      state as unknown as import('../duels/state.js').DuelStateManager,
+    );
 
     await resolver.resolve({
       duelId: DUEL_ID,

@@ -33,8 +33,8 @@ import {
   resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
-import { MatchmakingQueue } from './queue.js';
 import { simulateDuelResolution, simulateFullGame } from './bot-test-helpers.js';
+import { MatchmakingQueue } from './queue.js';
 
 // ── Local aliases (preserve call-sites) ──────────────────────────────
 

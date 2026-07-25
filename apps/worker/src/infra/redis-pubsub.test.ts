@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISessionManager } from './interfaces.js';
 import { PubSubCoordinator, type PubSubCoordinatorDeps } from './redis-pubsub.js';
 
@@ -189,10 +189,7 @@ describe('PubSubCoordinator', () => {
 
     await coordinator.broadcast(payload);
 
-    expect(publisher.publish).toHaveBeenCalledWith(
-      'worker:broadcast',
-      JSON.stringify(payload),
-    );
+    expect(publisher.publish).toHaveBeenCalledWith('worker:broadcast', JSON.stringify(payload));
   });
 
   it('stop unsubscribes from all channels and prevents further subscriptions', async () => {

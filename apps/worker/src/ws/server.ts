@@ -42,10 +42,12 @@ export class WsServer {
       maxFragments: 256, // DoS defense: limit fragments per message
     };
     // @types/ws doesn't expose maxBufferedChunks/maxFragments — targeted cast preserves partial checking
-    this.wss = new WebSocketServer(wssOptions as ConstructorParameters<typeof WebSocketServer>[0] & {
-      maxBufferedChunks?: number;
-      maxFragments?: number;
-    });
+    this.wss = new WebSocketServer(
+      wssOptions as ConstructorParameters<typeof WebSocketServer>[0] & {
+        maxBufferedChunks?: number;
+        maxFragments?: number;
+      },
+    );
 
     this.setupUpgradeHandler();
     this.setupConnectionHandler();
@@ -261,9 +263,9 @@ export class WsServer {
                     });
                   });
               })
-                .catch((err) => {
-                  logger.error('ws:close_queue_info_error', { address: addr, error: String(err) });
-                });
+              .catch((err) => {
+                logger.error('ws:close_queue_info_error', { address: addr, error: String(err) });
+              });
             // Clean up the player mutex to prevent stale locks on reconnect.
             void this.deps.playerMutex?.cleanup(addr)?.catch((err: unknown) => {
               logger.error('ws:close_mutex_cleanup_error', { address: addr, error: String(err) });

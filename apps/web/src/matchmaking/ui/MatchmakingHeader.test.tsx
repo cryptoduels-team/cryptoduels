@@ -18,8 +18,9 @@ vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
       isError: false,
     })),
   ),
-  formatRnsDisplay: vi.fn((result: { name: string | null; address: string }) =>
-    result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
+  formatRnsDisplay: vi.fn(
+    (result: { name: string | null; address: string }) =>
+      result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
   ),
 }));
 

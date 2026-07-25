@@ -23,13 +23,13 @@
 
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MatchmakingQueue } from './queue.js';
 import {
   arbAddr,
   arbGameType,
   arbTierId,
   arbUniqueAddrs,
 } from './matchmaking-invariants-test-helpers.js';
+import { MatchmakingQueue } from './queue.js';
 
 // ─── INV-Q10: Determinismo bajo timestamp collision ──────────────────
 
@@ -78,9 +78,7 @@ describe('INV-Q10 — FIFO determinism when Date.now() collides', () => {
         arbGameType,
         arbTierId,
         async (addresses, gameType, tierId) => {
-          const even = addresses.length % 2 === 0
-            ? addresses
-            : addresses.slice(0, -1);
+          const even = addresses.length % 2 === 0 ? addresses : addresses.slice(0, -1);
           if (even.length < 2) return;
 
           const q = new MatchmakingQueue();
@@ -97,12 +95,8 @@ describe('INV-Q10 — FIFO determinism when Date.now() collides', () => {
           }
 
           for (let i = 0; i < matches.length; i++) {
-            expect(matches[i].player1.toLowerCase()).toBe(
-              even[2 * i].toLowerCase(),
-            );
-            expect(matches[i].player2.toLowerCase()).toBe(
-              even[2 * i + 1].toLowerCase(),
-            );
+            expect(matches[i].player1.toLowerCase()).toBe(even[2 * i].toLowerCase());
+            expect(matches[i].player2.toLowerCase()).toBe(even[2 * i + 1].toLowerCase());
           }
         },
       ),
@@ -162,9 +156,7 @@ describe('INV-MP — tryMatch post-conditions are atomic and complete', () => {
           }
 
           const depthBefore = await q.queueDepth(tierId, gameType);
-          const inQueueBefore = singletonOrNothing
-            ? await q.isInQueue(singletonOrNothing)
-            : null;
+          const inQueueBefore = singletonOrNothing ? await q.isInQueue(singletonOrNothing) : null;
 
           const result = await q.tryMatch(tierId, gameType);
 

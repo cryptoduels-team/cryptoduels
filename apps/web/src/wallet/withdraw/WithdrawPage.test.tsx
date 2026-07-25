@@ -77,9 +77,7 @@ afterEach(() => {
 describe('WithdrawPage — render contract', () => {
   it('WP.1 — renders heading "Retirar USDC" + subtitle', () => {
     render(<WithdrawPage />);
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Retirar USDC' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Retirar USDC' })).toBeInTheDocument();
     expect(screen.getByText('Fondos enviados directamente a tu billetera')).toBeInTheDocument();
   });
 

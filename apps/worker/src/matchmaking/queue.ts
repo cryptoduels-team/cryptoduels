@@ -192,10 +192,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * where they can reconnect and restore their original FIFO position.
    * When false (voluntary leave), the player is fully removed immediately.
    */
-  async removePlayer(
-    address: `0x${string}`,
-    disconnect = false,
-  ): Promise<boolean> {
+  async removePlayer(address: `0x${string}`, disconnect = false): Promise<boolean> {
     const addr = normalizeAddress(address);
 
     // Timeout cancellation on disconnect is handled by the WS layer
@@ -254,10 +251,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * Returns null if fewer than 2 players are waiting.
    * FIFO: first two players are matched.
    */
-  async tryMatch(
-    tierId: number,
-    gameType: GameType | undefined,
-  ): Promise<MatchResult | null> {
+  async tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null> {
     const key = queueKey(tierId, gameType);
     const queue = this.queues.get(key);
     if (!queue || queue.length < 2) return null;

@@ -17,7 +17,11 @@ export class InFlightDedupe {
   enqueue(key: string, handler: () => Promise<void>): boolean {
     if (this.keys.has(key)) return false;
     this.keys.add(key);
-    handler().finally(() => { this.keys.delete(key); }).catch(() => {});
+    handler()
+      .finally(() => {
+        this.keys.delete(key);
+      })
+      .catch(() => {});
     return true;
   }
 

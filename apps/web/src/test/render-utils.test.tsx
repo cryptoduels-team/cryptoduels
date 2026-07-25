@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { useQuery } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithQuery, TestProviders } from './render-utils';
 
 function TestComponent({ label = 'test' }: { label?: string }) {

@@ -11,7 +11,7 @@ export function CookieConsent() {
       setShow(localStorage.getItem('cookie-consent') !== 'accepted');
     } catch (error) {
       console.error(JSON.stringify({ event: 'cookie-consent-read-error', error: String(error) }));
-       
+
       setShow(true);
     }
   }, []);
@@ -26,8 +26,8 @@ export function CookieConsent() {
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-4">
         <p className="text-sm text-text-secondary">
-          Usamos cookies para mejorar tu experiencia. Al continuar, aceptas nuestra
-          política de cookies.
+          Usamos cookies para mejorar tu experiencia. Al continuar, aceptas nuestra política de
+          cookies.
         </p>
         <button
           type="button"
@@ -35,7 +35,9 @@ export function CookieConsent() {
             try {
               localStorage.setItem('cookie-consent', 'accepted');
             } catch (error) {
-              console.error(JSON.stringify({ event: 'cookie-consent-write-error', error: String(error) }));
+              console.error(
+                JSON.stringify({ event: 'cookie-consent-write-error', error: String(error) }),
+              );
             }
             setShow(false);
           }}

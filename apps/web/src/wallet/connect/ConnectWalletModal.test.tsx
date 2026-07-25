@@ -57,9 +57,7 @@ describe('ConnectWalletModal — wallet options', () => {
   it('CWM.3 — renders 3 wallet options (Ronin Wallet, Ronin Waypoint, WalletConnect)', () => {
     renderModal();
     expect(screen.getByRole('button', { name: 'Conectar con Ronin Wallet' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Conectar con Ronin Waypoint' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Conectar con Ronin Waypoint' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Conectar con WalletConnect' })).toBeInTheDocument();
   });
 

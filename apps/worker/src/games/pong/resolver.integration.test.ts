@@ -36,8 +36,8 @@ vi.mock('../../logger.js', () => ({
   },
 }));
 
-import { ContractFunctionRevertedError, BaseError } from 'viem';
 import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { BaseError, ContractFunctionRevertedError } from 'viem';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import type { DuelCreator } from '../../duels/creator.js';
 import { DuelStateManager, WorkerDuelStatus } from '../../duels/state.js';
@@ -119,9 +119,8 @@ function makeSkillGameCreator(
         // hex; the resolver extracts via `walk → data.errorName`. We bypass the
         // constructor and set the decoded shape directly so the runtime walk
         // path resolves correctly without TS shape errors.
-        const revertError = new BaseError(
-          'Contract reverted',
-        ) as BaseError & ContractFunctionRevertedError;
+        const revertError = new BaseError('Contract reverted') as BaseError &
+          ContractFunctionRevertedError;
         Object.setPrototypeOf(revertError, ContractFunctionRevertedError.prototype);
         (revertError as unknown as { data: { errorName: string; args: unknown[] } }).data = {
           errorName: 'NotSkillGame',
@@ -297,9 +296,9 @@ describe('T27 — Resolver integration: resolveSkillDuel gameType=4', () => {
     expect(replayHash).toMatch(/^0x[0-9a-f]{64}$/);
 
     // The mock returned a known txHash — logged via pong:resolved_on_chain
-    const resolvedLog = vi.mocked(logger.info).mock.calls.find(
-      (c) => c[0] === 'pong:resolved_on_chain',
-    );
+    const resolvedLog = vi
+      .mocked(logger.info)
+      .mock.calls.find((c) => c[0] === 'pong:resolved_on_chain');
     expect(resolvedLog).toBeDefined();
   });
 
@@ -350,12 +349,12 @@ describe('T27 — Resolver integration: resolveSkillDuel gameType=4', () => {
     expect(h.spyResolve).toHaveBeenCalledTimes(1);
 
     // Resolver logs FATAL with the NotSkillGame reason.
-    const fatalLog = vi.mocked(logger.error).mock.calls.find(
-      (c) => typeof c[0] === 'string' && c[0].includes('not_skill_game'),
-    );
+    const fatalLog = vi
+      .mocked(logger.error)
+      .mock.calls.find((c) => typeof c[0] === 'string' && c[0].includes('not_skill_game'));
     expect(fatalLog).toBeDefined();
 
     const payload = fatalLog?.[1] as Record<string, unknown> | undefined;
-    expect(payload?.['severity']).toBe('FATAL');
+    expect(payload?.severity).toBe('FATAL');
   });
 });

@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { NumberVisual } from '@/games/higher-lower/NumberVisual';
 import type { GameAnimationProps } from '@/games/types';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { StatusText } from './StatusText';
 import type { HLPhase } from './StatusText';
+import { StatusText } from './StatusText';
 
 /**
  * Higher/Lower duel animation — Framer Motion throughout (no CSS 3D needed).
@@ -217,9 +217,7 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
           <NumberVisual
             value={myDisplay}
             isRevealed={isRerollScramble ? false : isMyRevealed}
-            comparison={
-              showComparison ? (isPlayerWinner ? 'winner' : 'dimmed') : 'idle'
-            }
+            comparison={showComparison ? (isPlayerWinner ? 'winner' : 'dimmed') : 'idle'}
           />
           <span
             className="text-sm select-none"
@@ -252,9 +250,7 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
           <NumberVisual
             value={opponentDisplay}
             isRevealed={isRerollScramble ? false : isOpponentRevealed}
-            comparison={
-              showComparison ? (isPlayerWinner ? 'dimmed' : 'winner') : 'idle'
-            }
+            comparison={showComparison ? (isPlayerWinner ? 'dimmed' : 'winner') : 'idle'}
           />
           <span
             className="text-sm select-none"

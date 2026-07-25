@@ -1,5 +1,3 @@
-import { describe, expect, it } from 'vitest';
-
 /**
  * Inbox — deduplica mensajes WebSocket del lado cliente.
  *

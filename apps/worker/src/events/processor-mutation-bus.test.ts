@@ -50,11 +50,7 @@ const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
-function makeLog(
-  eventName: string,
-  args: Record<string, unknown>,
-  overrides?: Partial<Log>,
-): Log {
+function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === eventName,
   ) as AbiEvent | undefined;
@@ -134,16 +130,7 @@ function makePublicClient(
   vrfHash = '0x0000000000000000000000000000000000000000000000000000000000000000',
 ) {
   return {
-    readContract: vi.fn().mockResolvedValue([
-      PLAYER1,
-      PLAYER2,
-      1_000_000n,
-      0,
-      1,
-      1,
-      100n,
-      vrfHash,
-    ]),
+    readContract: vi.fn().mockResolvedValue([PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n, vrfHash]),
   };
 }
 
@@ -368,12 +355,9 @@ describe('EventProcessor mutation coverage — bus mechanics', () => {
       await ctx.processor.processLogs([drawLog]);
 
       const emitMock = vi.mocked(ctx.bus.emit);
-      const cancelledEvent = emitMock.mock.calls.find(
-        (c) => c[0] === 'DuelCancelled',
-      );
+      const cancelledEvent = emitMock.mock.calls.find((c) => c[0] === 'DuelCancelled');
       const payload = cancelledEvent?.[1] as { txHash?: string } | undefined;
       expect(payload?.txHash).toBe(TX);
     });
   });
-
 });

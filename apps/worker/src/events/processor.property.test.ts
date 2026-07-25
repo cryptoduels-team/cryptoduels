@@ -68,9 +68,9 @@ function makeUndecodableLog(txHash: `0x${string}`, logIndex: number): Log {
     blockNumber: 100n,
     data: '0x',
     logIndex,
-    topics: [
-      '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
-    ] as [`0x${string}`],
+    topics: ['0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef'] as [
+      `0x${string}`,
+    ],
     transactionHash: txHash,
     transactionIndex: 0,
     removed: false,
@@ -199,9 +199,7 @@ describe('INV-OrderingPreserved — sequential dispatch in input order', () => {
         }),
         async (txSeeds) => {
           const { processor, bus } = makeProcessor();
-          const logs = txSeeds.map((seed, i) =>
-            makeDepositedLog(txHashFromSeed(seed), i),
-          );
+          const logs = txSeeds.map((seed, i) => makeDepositedLog(txHashFromSeed(seed), i));
           await processor.processLogs(logs);
           const emittedOrder = balanceChangedCalls(bus).map(
             (c) => (c[1] as { txHash: string }).txHash,
@@ -238,14 +236,10 @@ describe('INV-IsolatedFailures — per-log try/catch, peers unaffected', () => {
             if (tx === failingTxHash) throw new Error('handler crash');
           });
           const { processor } = makeProcessor({ bus });
-          const logs = txSeeds.map((seed, i) =>
-            makeDepositedLog(txHashFromSeed(seed), i),
-          );
+          const logs = txSeeds.map((seed, i) => makeDepositedLog(txHashFromSeed(seed), i));
           await processor.processLogs(logs);
           const calls = balanceChangedCalls(bus);
-          const emittedTxHashes = calls.map(
-            (c) => (c[1] as { txHash: string }).txHash,
-          );
+          const emittedTxHashes = calls.map((c) => (c[1] as { txHash: string }).txHash);
           // Sanity: every log's tx in attempted set. A weak `>= 2` global
           // would silently pass a fail-fast regression when failingIdx >= 1.
           for (let i = 0; i < logs.length; i++) {
@@ -310,9 +304,7 @@ describe('INV-DecodeFailureNoRetry — undecodable log warns once, key retained'
             for (let i = 0; i < repetitions; i++) {
               await processor.processLogs([log]);
             }
-            const decodeWarns = warnSpy.mock.calls.filter(
-              (c) => c[0] === 'events:decode_failed',
-            );
+            const decodeWarns = warnSpy.mock.calls.filter((c) => c[0] === 'events:decode_failed');
             // Sanity: decode-failure path exercised.
             expect(decodeWarns.length).toBeGreaterThanOrEqual(1);
             // Invariant: ONE warn after N retries. Key-evicted regression
@@ -356,7 +348,9 @@ describe('INV-CleanupBound — dedup set bounded, oldest evicted on overflow', (
     );
   });
 
-  it('above MAX: cleanup evicts oldest, retains newest — re-process behavior', { timeout: 30_000 }, async () => {
+  it('above MAX: cleanup evicts oldest, retains newest — re-process behavior', {
+    timeout: 30_000,
+  }, async () => {
     // Deterministic (numRuns=1 implicit): 10100-log shape varies cheaply.
     // Timeout bumped from default 5s to 30s because v8 coverage instrumentation
     // adds enough overhead per processed log (10100 total) to occasionally

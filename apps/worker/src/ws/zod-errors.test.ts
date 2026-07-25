@@ -5,8 +5,8 @@
  * to produce structured and human-readable error output.
  */
 
-import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { formatZodErrorPretty, formatZodErrorTree } from './zod-errors.js';
 
 const TestSchema = z.object({

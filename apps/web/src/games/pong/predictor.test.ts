@@ -1,13 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { FIELD_HEIGHT, PADDLE_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics';
+import type { PongStateSnapshot } from '@cryptoduels/shared/src/games/pong/types';
+import { describe, expect, it } from 'vitest';
 import {
   createPredictor,
-  onLocalInput,
-  reconcile,
   getLocalPaddleY,
+  onLocalInput,
   RING_CAPACITY,
+  reconcile,
 } from './predictor';
-import type { PongStateSnapshot } from '@cryptoduels/shared/src/games/pong/types';
-import { FIELD_HEIGHT, PADDLE_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics';
 
 /** Minimal snapshot factory — only fields used by predictor. */
 function makeSnapshot(
@@ -61,7 +61,7 @@ describe('onLocalInput', () => {
     onLocalInput(state, -100, 0);
 
     const minY = PADDLE_HEIGHT / 2;
-    expect(state.buffer[0]!.targetY).toBe(minY);
+    expect(state.buffer[0]?.targetY).toBe(minY);
     expect(state.localPaddleY).toBe(minY);
   });
 
@@ -70,7 +70,7 @@ describe('onLocalInput', () => {
     onLocalInput(state, FIELD_HEIGHT + 200, 0);
 
     const maxY = FIELD_HEIGHT - PADDLE_HEIGHT / 2;
-    expect(state.buffer[0]!.targetY).toBe(maxY);
+    expect(state.buffer[0]?.targetY).toBe(maxY);
     expect(state.localPaddleY).toBe(maxY);
   });
 
@@ -84,7 +84,7 @@ describe('onLocalInput', () => {
     expect(state.buffer).toHaveLength(RING_CAPACITY);
     expect(state.evictionCount).toBe(1);
     // seq 1 was evicted; oldest remaining is seq 2
-    expect(state.buffer[0]!.seq).toBe(2);
+    expect(state.buffer[0]?.seq).toBe(2);
   });
 });
 
@@ -100,8 +100,8 @@ describe('reconcile', () => {
     const newY = reconcile(state, snap, 'left');
 
     expect(state.buffer).toHaveLength(2); // seqs 3 and 4 remain
-    expect(state.buffer[0]!.seq).toBe(3);
-    expect(state.buffer[1]!.seq).toBe(4);
+    expect(state.buffer[0]?.seq).toBe(3);
+    expect(state.buffer[1]?.seq).toBe(4);
     expect(newY).toBe(350); // last unacked targetY clamped
     expect(state.localPaddleY).toBe(350);
     expect(state.lastAckedSeq).toBe(2);

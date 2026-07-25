@@ -14,7 +14,7 @@ import {
   type WalletClient,
   webSocket,
 } from 'viem';
-import { type PrivateKeyAccount, nonceManager, privateKeyToAccount } from 'viem/accounts';
+import { nonceManager, type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
 import { wrapWithResilience } from '../infra/resilient-rpc.js';
 import { logger } from '../logger.js';

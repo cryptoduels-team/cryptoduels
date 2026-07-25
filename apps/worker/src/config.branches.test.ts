@@ -294,7 +294,10 @@ describe('config.ts — env loading and validation', () => {
       const { config } = await import('./config.js');
 
       expect(config.botEnabled).toBe(false);
-      expect(logger.warn).not.toHaveBeenCalledWith('bot:disabled_by_network_gate', expect.anything());
+      expect(logger.warn).not.toHaveBeenCalledWith(
+        'bot:disabled_by_network_gate',
+        expect.anything(),
+      );
     });
   });
 });

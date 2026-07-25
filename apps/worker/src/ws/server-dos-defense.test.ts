@@ -10,8 +10,8 @@
  * and capture the options object passed to the constructor.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServer, type Server as HttpServer } from 'node:http';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* ------------------------------------------------------------------ */
 /* Capture WebSocketServer constructor options via hoisted mock.       */
@@ -28,7 +28,9 @@ const mockModule = vi.hoisted(() => {
     handleUpgrade(): void {}
     on(): void {}
     emit(): void {}
-    close(cb?: () => void): void { cb?.(); }
+    close(cb?: () => void): void {
+      cb?.();
+    }
   }
   class MockWS {
     readyState = 1;
@@ -45,11 +47,11 @@ vi.mock('ws', () => ({
   WebSocket: mockModule.MockWS,
 }));
 
+import { MatchmakingQueue } from '../matchmaking/queue.js';
+import type { WsServerDeps } from './server.js';
 /* Now we can safely import — the mock is in place */
 import { WsServer } from './server.js';
 import { SessionManager } from './sessions.js';
-import { MatchmakingQueue } from '../matchmaking/queue.js';
-import type { WsServerDeps } from './server.js';
 
 interface CapturedOptions {
   noServer?: boolean;

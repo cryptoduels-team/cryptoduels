@@ -10,17 +10,20 @@
  * Run: cd apps/worker && pnpm vitest run src/ws/extract-client-ip.test.ts
  */
 
-import type { IncomingMessage, IncomingHttpHeaders } from 'node:http';
+import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 import type { Socket } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { extractClientIp, type ExtractClientIpConfig } from './extract-client-ip.js';
+import { type ExtractClientIpConfig, extractClientIp } from './extract-client-ip.js';
 
 /**
  * Build a minimal IncomingMessage stub. Only the two fields the helper
  * actually reads are populated — anything else stays undefined so a future
  * refactor that starts reading extra fields lights up the type system.
  */
-function makeRequest(remoteAddress: string | undefined, headers: IncomingHttpHeaders): IncomingMessage {
+function makeRequest(
+  remoteAddress: string | undefined,
+  headers: IncomingHttpHeaders,
+): IncomingMessage {
   const socket = { remoteAddress } as unknown as Socket;
   return { socket, headers } as IncomingMessage;
 }

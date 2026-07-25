@@ -5,12 +5,12 @@
  * These tests MUST FAIL with the current code (FencingToken not wired).
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import { expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
-import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
-import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 import type { FencingToken } from '../../concurrency/fencing-token.js';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import { createDuelSaga } from './create-duel-saga.js';
+import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ── ft.1 — saga acquires fencing token before createDuel ───────────────
 
@@ -41,7 +41,10 @@ it('ft.1 — saga calls fencingToken.next() before createDuel', async () => {
 
 it('ft.2 — saga logs fencing token in saga:duel:tx_submitted entry', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/ws/saga/create-duel-saga.ts', 'utf8');
+  const source = fs.readFileSync(
+    'Z:/DEV/cryptoduels/apps/worker/src/ws/saga/create-duel-saga.ts',
+    'utf8',
+  );
 
   // Post-fix: the tx_submitted log entry should include the fencing token
   expect(source).toContain('fenceToken');
@@ -60,9 +63,7 @@ it('ft.3 — saga without fencingToken in deps proceeds normally', async () => {
 
   const match = makeMatch();
   // No fencingToken in deps — should work exactly as current code
-  await expect(
-    createDuelSaga(match, COIN_FLIP, TIER_1, sagaDeps),
-  ).resolves.toBeUndefined();
+  await expect(createDuelSaga(match, COIN_FLIP, TIER_1, sagaDeps)).resolves.toBeUndefined();
 
   // createDuel should have been called
   expect(sagaDeps.duelCreator.createDuel).toHaveBeenCalled();
@@ -90,10 +91,6 @@ it('ft.4 — fencingToken.next() resource string includes both player addresses'
 
   // Post-fix: fencingToken.next should be called with a resource string
   // that includes both player1 and player2 addresses.
-  expect(fencingToken.next).toHaveBeenCalledWith(
-    expect.stringMatching(PLAYER_1),
-  );
-  expect(fencingToken.next).toHaveBeenCalledWith(
-    expect.stringMatching(PLAYER_2),
-  );
+  expect(fencingToken.next).toHaveBeenCalledWith(expect.stringMatching(PLAYER_1));
+  expect(fencingToken.next).toHaveBeenCalledWith(expect.stringMatching(PLAYER_2));
 });

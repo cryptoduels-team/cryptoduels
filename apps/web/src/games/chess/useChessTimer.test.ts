@@ -23,7 +23,7 @@ function createMockGame() {
     board: vi.fn(() => []),
     moves: vi.fn(() => []),
     move: vi.fn(),
-  // biome-ignore lint/suspicious/noExplicitAny: mock chess.js game instance
+    // biome-ignore lint/suspicious/noExplicitAny: mock chess.js game instance
   } as any;
 }
 

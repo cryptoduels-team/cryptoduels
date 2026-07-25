@@ -11,8 +11,8 @@
 
 import { ArrowLeft, Warning } from '@phosphor-icons/react';
 import Link from 'next/link';
-import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
+import { Component } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 interface Props {

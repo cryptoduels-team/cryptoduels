@@ -3,15 +3,11 @@ import { rootMetadata } from './site-metadata';
 
 describe('rootMetadata', () => {
   it('title uses template object with "%s | CryptoDuels" pattern', () => {
-    expect(rootMetadata.title).toEqual(
-      expect.objectContaining({ template: '%s | CryptoDuels' }),
-    );
+    expect(rootMetadata.title).toEqual(expect.objectContaining({ template: '%s | CryptoDuels' }));
   });
 
   it('title has a default value for pages without explicit title', () => {
-    expect(rootMetadata.title).toEqual(
-      expect.objectContaining({ default: expect.any(String) }),
-    );
+    expect(rootMetadata.title).toEqual(expect.objectContaining({ default: expect.any(String) }));
   });
 
   it('metadataBase is set for absolute URL resolution', () => {
@@ -31,9 +27,7 @@ describe('rootMetadata', () => {
   });
 
   it('twitter card is configured', () => {
-    expect(rootMetadata.twitter).toEqual(
-      expect.objectContaining({ card: 'summary_large_image' }),
-    );
+    expect(rootMetadata.twitter).toEqual(expect.objectContaining({ card: 'summary_large_image' }));
   });
 
   it('twitter card includes images for card preview', () => {

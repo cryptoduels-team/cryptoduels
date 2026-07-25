@@ -50,11 +50,7 @@ const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
-function makeLog(
-  eventName: string,
-  args: Record<string, unknown>,
-  overrides?: Partial<Log>,
-): Log {
+function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === eventName,
   ) as AbiEvent | undefined;
@@ -103,7 +99,9 @@ function makeSessions(): SessionManager {
     register: vi.fn(),
     remove: vi.fn(),
     closeAll: vi.fn(),
-    get onlineCount() { return 0; },
+    get onlineCount() {
+      return 0;
+    },
     values: vi.fn(),
     entries: vi.fn(),
   } as unknown as SessionManager;
@@ -114,7 +112,9 @@ function makeDeliveryManager(): DeliveryManager {
     trackCritical: vi.fn(),
     acknowledge: vi.fn(),
     clear: vi.fn(),
-    get pendingCount() { return 0; },
+    get pendingCount() {
+      return 0;
+    },
   } as unknown as DeliveryManager;
 }
 
@@ -124,10 +124,18 @@ function makeBus(): TypedEventBus {
 
 function makePublicClient() {
   return {
-    readContract: vi.fn().mockResolvedValue([
-      PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n,
-      '0x0000000000000000000000000000000000000000000000000000000000000000',
-    ]),
+    readContract: vi
+      .fn()
+      .mockResolvedValue([
+        PLAYER1,
+        PLAYER2,
+        1_000_000n,
+        0,
+        1,
+        1,
+        100n,
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
+      ]),
   };
 }
 
@@ -147,12 +155,22 @@ describe('EventProcessor mutation coverage — round 5 guards + skill fallbacks'
       const bus = makeBus();
       const dm = makeDeliveryManager();
       const processor = new EventProcessor(
-        duelState, sessions, matchmaking, bus, undefined, VAULT, dm,
+        duelState,
+        sessions,
+        matchmaking,
+        bus,
+        undefined,
+        VAULT,
+        dm,
       );
 
       const log = makeLog('DuelCreated', {
-        duelId: 1n, player1: PLAYER1, player2: PLAYER2,
-        gameType: COIN_FLIP, tierId: 1, entryAmount: 1_000_000n,
+        duelId: 1n,
+        player1: PLAYER1,
+        player2: PLAYER2,
+        gameType: COIN_FLIP,
+        tierId: 1,
+        entryAmount: 1_000_000n,
       });
 
       await expect(processor.processLogs([log])).resolves.toBeUndefined();
@@ -177,15 +195,23 @@ describe('EventProcessor mutation coverage — round 5 guards + skill fallbacks'
       };
 
       const processor = new EventProcessor(
-        duelState, sessions, matchmaking, bus,
+        duelState,
+        sessions,
+        matchmaking,
+        bus,
         publicClient as unknown as import('viem').PublicClient,
-        VAULT, dm,
+        VAULT,
+        dm,
         chessGameManager as unknown as ConstructorParameters<typeof EventProcessor>[7],
       );
 
       const log = makeLog('DuelCreated', {
-        duelId: 1n, player1: PLAYER1, player2: PLAYER2,
-        gameType: CHESS, tierId: 1, entryAmount: 1_000_000n,
+        duelId: 1n,
+        player1: PLAYER1,
+        player2: PLAYER2,
+        gameType: CHESS,
+        tierId: 1,
+        entryAmount: 1_000_000n,
       });
       await processor.processLogs([log]);
 
@@ -207,22 +233,34 @@ describe('EventProcessor mutation coverage — round 5 guards + skill fallbacks'
       const bus = makeBus();
       const publicClient = makePublicClient();
       const processor = new EventProcessor(
-        duelState, sessions, matchmaking, bus,
+        duelState,
+        sessions,
+        matchmaking,
+        bus,
         publicClient as unknown as import('viem').PublicClient,
-        VAULT, undefined,
+        VAULT,
+        undefined,
       );
 
       const createdLog = makeLog('DuelCreated', {
-        duelId: 5n, player1: PLAYER1, player2: PLAYER2,
-        gameType: CHESS, tierId: 1, entryAmount: 1_000_000n,
+        duelId: 5n,
+        player1: PLAYER1,
+        player2: PLAYER2,
+        gameType: CHESS,
+        tierId: 1,
+        entryAmount: 1_000_000n,
       });
       await processor.processLogs([createdLog]);
 
       const resolvedLog = makeLog(
         'SkillDuelResolved',
         {
-          duelId: 5n, winner: PLAYER1.toLowerCase(), replayHash: TX_HASH,
-          gameType: CHESS, prize: 1_900_000n, fee: 100_000n,
+          duelId: 5n,
+          winner: PLAYER1.toLowerCase(),
+          replayHash: TX_HASH,
+          gameType: CHESS,
+          prize: 1_900_000n,
+          fee: 100_000n,
         },
         { logIndex: 1 },
       );
@@ -241,14 +279,22 @@ describe('EventProcessor mutation coverage — round 5 guards + skill fallbacks'
       const bus = makeBus();
       const publicClient = makePublicClient();
       const processor = new EventProcessor(
-        duelState, sessions, matchmaking, bus,
+        duelState,
+        sessions,
+        matchmaking,
+        bus,
         publicClient as unknown as import('viem').PublicClient,
-        VAULT, undefined,
+        VAULT,
+        undefined,
       );
 
       const createdLog = makeLog('DuelCreated', {
-        duelId: 6n, player1: PLAYER1, player2: PLAYER2,
-        gameType: CHESS, tierId: 1, entryAmount: 1_000_000n,
+        duelId: 6n,
+        player1: PLAYER1,
+        player2: PLAYER2,
+        gameType: CHESS,
+        tierId: 1,
+        entryAmount: 1_000_000n,
       });
       await processor.processLogs([createdLog]);
 

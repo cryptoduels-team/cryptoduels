@@ -18,18 +18,26 @@ describe('FilterBar — render contract', () => {
 
   it('FB.2 — renders human-friendly labels (Todos / Victorias / Derrotas / Cara o cruz / Lanza dados / Mayor/menor)', () => {
     render(<FilterBar activeFilter="all" onFilterChange={() => {}} />);
-    ['Todos', 'Victorias', 'Derrotas', 'Cara o cruz', 'Lanza dados', 'Mayor/menor'].forEach((label) => {
-      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
-    });
+    ['Todos', 'Victorias', 'Derrotas', 'Cara o cruz', 'Lanza dados', 'Mayor/menor'].forEach(
+      (label) => {
+        expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+      },
+    );
   });
 });
 
 describe('FilterBar — aria-pressed reflects activeFilter', () => {
   it('FB.3 — activeFilter="wins": only "Victorias" button has aria-pressed=true', () => {
     render(<FilterBar activeFilter="wins" onFilterChange={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Victorias' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Victorias' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(screen.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Derrotas' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Derrotas' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 });
 

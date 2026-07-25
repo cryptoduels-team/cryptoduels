@@ -52,7 +52,9 @@ describe('DiceStatusText — result phases (reveal + feedback)', () => {
   });
 
   it('DST.7 — phase=reroll-reveal also renders score (shares the reveal branch)', () => {
-    render(<DiceStatusText phase="reroll-reveal" displayMy={1} displayOpponent={6} tiedValue={3} />);
+    render(
+      <DiceStatusText phase="reroll-reveal" displayMy={1} displayOpponent={6} tiedValue={3} />,
+    );
     expect(screen.getByText('1 vs 6')).toBeInTheDocument();
   });
 

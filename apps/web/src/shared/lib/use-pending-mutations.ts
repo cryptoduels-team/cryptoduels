@@ -1,4 +1,4 @@
-import { useMutationState, type MutationKey } from "@tanstack/react-query";
+import { type MutationKey, useMutationState } from '@tanstack/react-query';
 
 interface PendingMutationsOptions<TVariables> {
   mutationKey: MutationKey;
@@ -28,13 +28,13 @@ export function createPendingMutationsHook<TVariables>(
 ) {
   return function usePendingMutations(): TVariables[] {
     return useMutationState<TVariables>({
-      filters: { mutationKey: options.mutationKey, status: "pending" },
-      select: options.select ?? (
+      filters: { mutationKey: options.mutationKey, status: 'pending' },
+      select:
+        options.select ??
         // @ts-cast: mutationKey filter ensures only mutations from the
         // corresponding useMutation call are selected, and TVariables is
         // declared by the caller to match the mutation's variables type.
-        (mutation) => mutation.state.variables as TVariables
-      ),
+        ((mutation) => mutation.state.variables as TVariables),
     });
   };
 }

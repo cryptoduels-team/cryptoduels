@@ -25,11 +25,9 @@ export function withAbortTimeout<T>(
   const timer = setTimer(() => controller.abort(reason), ms);
 
   const result = new Promise<T>((resolve, reject) => {
-    controller.signal.addEventListener(
-      'abort',
-      () => reject(controller.signal.reason),
-      { once: true },
-    );
+    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {
+      once: true,
+    });
     operation.then(resolve, reject);
   }).finally(() => clearTimer(timer));
 

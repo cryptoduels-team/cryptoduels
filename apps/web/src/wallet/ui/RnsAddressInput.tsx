@@ -1,7 +1,7 @@
 'use client';
 
-import { useId, useState } from 'react';
 import { useRnsAddress } from '@sky-mavis/tanto-widget';
+import { useId, useState } from 'react';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { cn } from '@/shared/lib/cn';
 

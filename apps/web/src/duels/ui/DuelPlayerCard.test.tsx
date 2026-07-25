@@ -64,9 +64,7 @@ describe('DuelPlayerCard — resultText length styling', () => {
   });
 
   it('DPC.6 — resultText > 3 chars uses font-display smaller class', () => {
-    render(
-      <DuelPlayerCard {...baseProps} variant="winner" resultText="Jaque mate" />,
-    );
+    render(<DuelPlayerCard {...baseProps} variant="winner" resultText="Jaque mate" />);
     const text = screen.getByLabelText('Resultado: Jaque mate');
     expect(text.className).toMatch(/font-display/);
     expect(text.className).toMatch(/text-\[22px\]/);
@@ -86,12 +84,7 @@ describe('DuelPlayerCard — isYou color tokens', () => {
 
   it('DPC.8 — isYou=false paints dot bg-opponent-blue + label text-opponent-blue', () => {
     const { container } = render(
-      <DuelPlayerCard
-        {...baseProps}
-        isYou={false}
-        label="Oponente"
-        variant="resolving"
-      />,
+      <DuelPlayerCard {...baseProps} isYou={false} label="Oponente" variant="resolving" />,
     );
     const dot = container.querySelector('span[aria-hidden="true"].rounded-full');
     expect(dot?.className).toMatch(/bg-opponent-blue/);

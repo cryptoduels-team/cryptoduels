@@ -1,5 +1,4 @@
 import {
-  BaseError,
   ContractFunctionExecutionError,
   InsufficientFundsError,
   UserRejectedRequestError,
@@ -111,7 +110,6 @@ describe('parseWriteError', () => {
     const err = makeBridgeInsufficientFunds();
     expect(parseWriteError(err)).toBe('RON insuficiente para gas');
   });
-
 });
 
 describe('parseWithdrawError', () => {
@@ -158,5 +156,4 @@ describe('parseWithdrawError', () => {
     const err = makeBridgeInsufficientFunds();
     expect(parseWithdrawError(err)).toBe('RON insuficiente para gas');
   });
-
 });

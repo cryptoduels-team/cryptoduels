@@ -73,10 +73,7 @@ describe('S5: Session replacement preserves duel state (real WsServer)', () => {
     await matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
 
     // 2. Auth a second player (PLAYER_B) so tryMatch can pair them
-    const { client: client2, serverSide: serverSide2 } = await connectAndAuth(
-      harness,
-      PLAYER_B,
-    );
+    const { client: client2, serverSide: serverSide2 } = await connectAndAuth(harness, PLAYER_B);
     await matchmaking.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
 
     // 3. Match the two players — both now flagged inDuel

@@ -52,10 +52,9 @@ describe('useElapsedTimer', () => {
   });
 
   it('resets to 0 when active transitions true → false', () => {
-    const { result, rerender } = renderHook(
-      ({ active }) => useElapsedTimer(active),
-      { initialProps: { active: true } },
-    );
+    const { result, rerender } = renderHook(({ active }) => useElapsedTimer(active), {
+      initialProps: { active: true },
+    });
 
     act(() => {
       vi.advanceTimersByTime(TICK_MS * 5);
@@ -67,10 +66,9 @@ describe('useElapsedTimer', () => {
   });
 
   it('stops ticking after active becomes false', () => {
-    const { result, rerender } = renderHook(
-      ({ active }) => useElapsedTimer(active),
-      { initialProps: { active: true } },
-    );
+    const { result, rerender } = renderHook(({ active }) => useElapsedTimer(active), {
+      initialProps: { active: true },
+    });
 
     act(() => {
       vi.advanceTimersByTime(TICK_MS * 2);
@@ -86,10 +84,9 @@ describe('useElapsedTimer', () => {
   });
 
   it('restarts from 0 when active transitions false → true', () => {
-    const { result, rerender } = renderHook(
-      ({ active }) => useElapsedTimer(active),
-      { initialProps: { active: false } },
-    );
+    const { result, rerender } = renderHook(({ active }) => useElapsedTimer(active), {
+      initialProps: { active: false },
+    });
 
     expect(result.current).toBe(0);
 

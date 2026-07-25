@@ -1,7 +1,7 @@
 /** Focus trap hook for keyboard accessibility (WCAG 2.2). */
 
-import { useCallback, useEffect, useRef } from "react";
-import { getFocusableElements } from "@/shared/lib/get-focusable-elements";
+import { useCallback, useEffect, useRef } from 'react';
+import { getFocusableElements } from '@/shared/lib/get-focusable-elements';
 
 interface UseFocusTrapOptions {
   /** CSS selector for the element to focus on mount. Defaults to first focusable. */
@@ -18,7 +18,7 @@ export function useFocusTrap(
   optionsRef.current = options;
 
   const handleKeyDown = useCallback((event: KeyboardEvent) => {
-    if (event.key !== "Tab") return;
+    if (event.key !== 'Tab') return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -49,7 +49,7 @@ export function useFocusTrap(
     (node: HTMLElement | null) => {
       if (node === null) {
         if (containerRef.current) {
-          document.removeEventListener("keydown", handleKeyDown);
+          document.removeEventListener('keydown', handleKeyDown);
           const prev = previousFocusRef.current;
           if (prev && document.contains(prev)) {
             prev.focus();
@@ -75,7 +75,7 @@ export function useFocusTrap(
         focusable[0].focus();
       }
 
-      document.addEventListener("keydown", handleKeyDown);
+      document.addEventListener('keydown', handleKeyDown);
     },
     [handleKeyDown],
   );
@@ -83,7 +83,7 @@ export function useFocusTrap(
   useEffect(() => {
     return () => {
       if (containerRef.current) {
-        document.removeEventListener("keydown", handleKeyDown);
+        document.removeEventListener('keydown', handleKeyDown);
         const prev = previousFocusRef.current;
         if (prev && document.contains(prev)) {
           prev.focus();

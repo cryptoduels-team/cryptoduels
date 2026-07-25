@@ -11,7 +11,6 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { logger } from '../logger.js';
 
 vi.mock('../logger.js', () => ({
   logger: {

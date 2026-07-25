@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMatchmakingTick, type TickQueue } from './tick.js';
 
 function createSpyQueue(gameType: number, tierUsdc: number): TickQueue {
@@ -12,8 +12,12 @@ function createSpyQueue(gameType: number, tierUsdc: number): TickQueue {
 }
 
 describe('createMatchmakingTick', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('calls expireStale, tryMatch, updateStats for each queue', async () => {
     const q = createSpyQueue(0, 1_000_000);
@@ -39,7 +43,8 @@ describe('createMatchmakingTick', () => {
 
   it('catches errors per queue without stopping', async () => {
     const q1: TickQueue = {
-      gameType: 0, tierUsdc: 1_000_000,
+      gameType: 0,
+      tierUsdc: 1_000_000,
       expireStale: vi.fn().mockRejectedValue(new Error('redis down')),
       tryMatch: vi.fn().mockResolvedValue(undefined),
       updateStats: vi.fn().mockResolvedValue(undefined),

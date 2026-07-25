@@ -36,22 +36,18 @@ const { instances, loggerMock } = vi.hoisted(() => {
 vi.mock('ioredis', () => {
   return {
     // biome-ignore lint/suspicious/noExplicitAny: test mock
-    Redis: vi.fn().mockImplementation(function (
-      this: FakeRedis,
-      url: string,
-      options: any,
-    ) {
+    Redis: vi.fn().mockImplementation(function (this: FakeRedis, url: string, options: any) {
       const inst: FakeRedis = Object.create(null) as FakeRedis;
       inst.url = url;
       inst.options = options;
       inst.handlers = {};
       inst.pingResult = 'PONG';
       inst.quit = vi.fn(() => Promise.resolve('OK'));
-      inst.on = function (event: string, handler: (arg?: unknown) => void) {
+      inst.on = (event: string, handler: (arg?: unknown) => void) => {
         inst.handlers[event] = handler;
         return inst;
       };
-      inst.ping = function () {
+      inst.ping = () => {
         if (inst.pingResult === 'throw') {
           return Promise.reject(new Error('redis_down'));
         }
@@ -97,7 +93,7 @@ describe('Redis client — blockingTimeout config', () => {
     // Desired: blockingTimeout prevents XREAD/XAUTOCLAIM from hanging
     // indefinitely when the Redis server becomes unresponsive.
     // Item 9: Redis client config includes blockingTimeout: 30_000.
-    expect(instances[0]!.options.blockingTimeout).toBe(30_000);
+    expect(instances[0]?.options.blockingTimeout).toBe(30_000);
   });
 
   it('BD.2 — getRedisSubscriber also includes blockingTimeout: 30_000', async () => {
@@ -107,7 +103,7 @@ describe('Redis client — blockingTimeout config', () => {
     expect(instances).toHaveLength(1);
     // Subscriber also uses blocking ops (XREAD in subscribe mode),
     // so it also needs blockingTimeout.
-    expect(instances[0]!.options.blockingTimeout).toBe(30_000);
+    expect(instances[0]?.options.blockingTimeout).toBe(30_000);
   });
 
   it('BD.3 — both client and subscriber created, both have blockingTimeout', async () => {

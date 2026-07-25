@@ -225,8 +225,8 @@ describe('Queue equivalence: in-memory vs Redis', () => {
       expect(memMatches.length).toBe(redisMatches.length);
 
       // Verify no player appears in multiple matches (no double-matching)
-      const memPlayers = memMatches.flatMap((m) => [m!.player1, m!.player2]);
-      const redisPlayers = redisMatches.flatMap((m) => [m!.player1, m!.player2]);
+      const memPlayers = memMatches.flatMap((m) => [m?.player1, m?.player2]);
+      const redisPlayers = redisMatches.flatMap((m) => [m?.player1, m?.player2]);
 
       expect(new Set(memPlayers).size).toBe(memPlayers.length);
       expect(new Set(redisPlayers).size).toBe(redisPlayers.length);

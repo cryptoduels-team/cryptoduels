@@ -197,29 +197,27 @@ describe('Gap 3: Bot-recovery guards', () => {
     // Override readContract to return non-bot player for all duels in scan range.
     // vi.mocked() recovers the Mock type from the cast PublicClient interface.
     const originalReadContract = vi.mocked(deps.publicClient.readContract);
-    const stubbed = vi
-      .fn()
-      .mockImplementation((args: { functionName: string }) => {
-        if (args.functionName === 'duelCounter') return Promise.resolve(25n);
-        if (args.functionName === 'duels') {
-          // Return a duel where neither player is the bot
-          return Promise.resolve([
-            `0x${'ff'.repeat(20)}`, // player1 = not bot
-            `0x${'ee'.repeat(20)}`, // player2 = not bot
-            1_000000n,
-            0,
-            1,
-            1,
-            900n,
-            `0x${'00'.repeat(32)}`,
-          ]);
-        }
-        // Delegate to the previous mock impl. Cast: original is the typed
-        // PublicClient.readContract signature; in our mock everything was
-        // accepting `{ functionName }`, so the cast is documented at this
-        // boundary only.
-        return (originalReadContract as unknown as (a: unknown) => Promise<unknown>)(args);
-      });
+    const stubbed = vi.fn().mockImplementation((args: { functionName: string }) => {
+      if (args.functionName === 'duelCounter') return Promise.resolve(25n);
+      if (args.functionName === 'duels') {
+        // Return a duel where neither player is the bot
+        return Promise.resolve([
+          `0x${'ff'.repeat(20)}`, // player1 = not bot
+          `0x${'ee'.repeat(20)}`, // player2 = not bot
+          1_000000n,
+          0,
+          1,
+          1,
+          900n,
+          `0x${'00'.repeat(32)}`,
+        ]);
+      }
+      // Delegate to the previous mock impl. Cast: original is the typed
+      // PublicClient.readContract signature; in our mock everything was
+      // accepting `{ functionName }`, so the cast is documented at this
+      // boundary only.
+      return (originalReadContract as unknown as (a: unknown) => Promise<unknown>)(args);
+    });
     (deps.publicClient as unknown as { readContract: typeof stubbed }).readContract = stubbed;
 
     const result = await attemptBotRecovery(BOT_ADDRESS, deps);

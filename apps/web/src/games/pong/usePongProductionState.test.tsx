@@ -10,7 +10,7 @@
  * - cleanup: cancelAnimationFrame on unmount
  */
 
-import { renderHook, act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WsMessageListener } from '@/ws/WebSocketProvider';
 
@@ -219,7 +219,7 @@ describe('usePongProductionState', () => {
     });
 
     expect(mockCreatePredictor).toHaveBeenCalledTimes(1);
-    const callArg = mockCreatePredictor.mock.calls[0]![0];
+    const callArg = mockCreatePredictor.mock.calls[0]?.[0];
     expect(callArg).toBe(FIELD_HEIGHT_VALUE / 2);
   });
 
@@ -271,9 +271,15 @@ describe('usePongProductionState', () => {
       }),
     );
 
-    act(() => { capturedListener?.(makeGameStartMsg('left')); });
-    act(() => { capturedListener?.({ type: 'pong:state_snapshot', payload: makeSnapshot(10) }); });
-    act(() => { capturedListener?.({ type: 'pong:state_snapshot', payload: makeSnapshot(8) }); });
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+    act(() => {
+      capturedListener?.({ type: 'pong:state_snapshot', payload: makeSnapshot(10) });
+    });
+    act(() => {
+      capturedListener?.({ type: 'pong:state_snapshot', payload: makeSnapshot(8) });
+    });
 
     // Only the tick=10 snapshot should trigger reconcile; tick=8 is stale
     expect(mockReconcile).toHaveBeenCalledTimes(1);
@@ -295,11 +301,15 @@ describe('usePongProductionState', () => {
       }),
     );
 
-    act(() => { capturedListener?.(makeGameStartMsg('left')); });
-    act(() => { capturedListener?.(makeGameOverMsg()); });
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+    act(() => {
+      capturedListener?.(makeGameOverMsg());
+    });
 
     expect(onGameOver).toHaveBeenCalledTimes(1);
-    const result = onGameOver.mock.calls[0]![0];
+    const result = onGameOver.mock.calls[0]?.[0];
     expect(result).toMatchObject({ winnerId: expect.any(String), loserId: expect.any(String) });
   });
 
@@ -319,9 +329,15 @@ describe('usePongProductionState', () => {
       }),
     );
 
-    act(() => { capturedListener?.(makeGameStartMsg('left')); });
-    act(() => { capturedListener?.(makeGameOverMsg()); });
-    act(() => { capturedListener?.(makeGameOverMsg()); });
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+    act(() => {
+      capturedListener?.(makeGameOverMsg());
+    });
+    act(() => {
+      capturedListener?.(makeGameOverMsg());
+    });
 
     expect(onGameOver).toHaveBeenCalledTimes(1);
   });
@@ -343,7 +359,9 @@ describe('usePongProductionState', () => {
     );
 
     // Trigger rAF by simulating game start
-    act(() => { capturedListener?.(makeGameStartMsg('left')); });
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
 
     unmount();
 

@@ -56,7 +56,9 @@ export async function handleLeaveQueue(
         `cryptoduels:mm:cooldown:${ws.address}`,
       );
     } catch (err) {
-      logger.warn('cooldown_cleanup_failed', { error: err instanceof Error ? err.message : String(err) });
+      logger.warn('cooldown_cleanup_failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 }

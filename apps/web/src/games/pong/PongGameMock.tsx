@@ -2,17 +2,17 @@
 
 // @security MOCK ONLY: Bot plays locally. For production duels use PongGameProduction.
 
-import { AnimatePresence } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
-import { PongCanvas } from '@/games/pong/PongCanvas';
-import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
 import {
   createInitialState,
   FIELD_HEIGHT,
   SERVE_PAUSE_MS,
 } from '@cryptoduels/shared/src/games/pong/physics';
-import { PongResultBadge } from '@/games/pong/PongResultBadge';
+import { AnimatePresence } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
 import { drawFrame } from '@/games/pong/drawFrame';
+import { PongCanvas } from '@/games/pong/PongCanvas';
+import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
+import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { mapPongResult } from '@/games/pong/resolver';
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
 import { usePongInput } from '@/games/pong/usePongInput';
@@ -176,7 +176,10 @@ export function PongGameMock({
     if (!confirmForfeit) {
       setConfirmForfeit(true);
       if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
-      forfeitTimeoutRef.current = setTimeout(() => setConfirmForfeit(false), FORFEIT_CONFIRM_TIMEOUT_MS);
+      forfeitTimeoutRef.current = setTimeout(
+        () => setConfirmForfeit(false),
+        FORFEIT_CONFIRM_TIMEOUT_MS,
+      );
       return;
     }
     if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
@@ -190,12 +193,7 @@ export function PongGameMock({
       <PongCanvas canvasRef={canvasRef} />
 
       {/* Visually-hidden live region — mirrors score/timer for screen readers. */}
-      <div
-        className="sr-only"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      >
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {gameOver
           ? null
           : a11ySnapshot.suddenDeath
@@ -205,9 +203,17 @@ export function PongGameMock({
 
       <AnimatePresence mode="wait">
         {gameOver ? (
-          <PongResultBadge key="result" pendingResult={pendingResult} playerAddress={playerAddress} />
+          <PongResultBadge
+            key="result"
+            pendingResult={pendingResult}
+            playerAddress={playerAddress}
+          />
         ) : (
-          <PongForfeitButton key="forfeit" confirmForfeit={confirmForfeit} onForfeit={handleForfeit} />
+          <PongForfeitButton
+            key="forfeit"
+            confirmForfeit={confirmForfeit}
+            onForfeit={handleForfeit}
+          />
         )}
       </AnimatePresence>
     </section>

@@ -9,7 +9,7 @@
  * If unset, Waypoint auth is disabled (WaypointValidator not instantiated).
  */
 
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
+import { createRemoteJWKSet, type JWTPayload, jwtVerify } from 'jose';
 import { logger } from '../logger.js';
 
 const WAYPOINT_JWKS_URI = 'https://waypoint.roninchain.com/.well-known/jwks.json';

@@ -36,12 +36,16 @@
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
-import type { Redis } from 'ioredis';
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
+import type { Redis } from 'ioredis';
 import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import {
+  parseStoredGameType,
+  pickRandomInstantGame,
+  queueGameSuffix,
+} from './instant-game-picker.js';
 import { expireStaleQueueEntries } from './queue-timeout.js';
-import { parseStoredGameType, pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
 import {
   ensureCommandsRegistered,
   type RedisWithMatchmakingCommands,
@@ -204,10 +208,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return true;
   }
 
-  async tryMatch(
-    tierId: number,
-    gameType: GameType | undefined,
-  ): Promise<MatchResult | null> {
+  async tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null> {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
     // Expire stale queue entries before attempting to match — prevents

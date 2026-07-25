@@ -7,8 +7,8 @@
  * and read .number from the returned block.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Log, PublicClient } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: Array<Record<string, unknown>> = [];
 
@@ -57,12 +57,7 @@ describe('Item 11 — Safe block tag in listener (SBT)', () => {
       eventsPollIntervalMs: 999_999,
     };
 
-    const listener = new EventListener(
-      client,
-      null,
-      cfg as never,
-      async () => {},
-    );
+    const listener = new EventListener(client, null, cfg as never, async () => {});
 
     vi.useFakeTimers();
     await listener.start(1n);
@@ -84,12 +79,7 @@ describe('Item 11 — Safe block tag in listener (SBT)', () => {
       eventsPollIntervalMs: 10,
     };
 
-    const listener = new EventListener(
-      client,
-      null,
-      cfg as never,
-      async () => {},
-    );
+    const listener = new EventListener(client, null, cfg as never, async () => {});
 
     vi.useFakeTimers();
     await listener.start(1n);

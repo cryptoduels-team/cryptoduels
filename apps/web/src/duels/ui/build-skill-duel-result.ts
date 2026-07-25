@@ -29,10 +29,8 @@ export function buildSkillDuelResult(
       ? 'win'
       : 'lose';
 
-  const playerDisplay =
-    outcome === 'lose' ? result.loserDisplay : result.winnerDisplay;
-  const opponentDisplay =
-    outcome === 'lose' ? result.winnerDisplay : result.loserDisplay;
+  const playerDisplay = outcome === 'lose' ? result.loserDisplay : result.winnerDisplay;
+  const opponentDisplay = outcome === 'lose' ? result.winnerDisplay : result.loserDisplay;
 
   // @security Display-only mapper: prizeAmount/feeAmount/entryAmount are formatted
   // strings sourced from `tier` for the result UI — this is NOT a canonical funds

@@ -25,9 +25,10 @@ interface Props {
  */
 export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDuel }: Props) {
   const { state, markOptimistic } = useDuelResultVerification(duelId, wsWinner);
-  const isWinner = state.kind === 'verified' || state.kind === 'finalized'
-    ? state.verifiedResult.winner.toLowerCase() === playerAddress.toLowerCase()
-    : false;
+  const isWinner =
+    state.kind === 'verified' || state.kind === 'finalized'
+      ? state.verifiedResult.winner.toLowerCase() === playerAddress.toLowerCase()
+      : false;
 
   // Mark optimistic when component mounts with a wsWinner but state is still pending
   // biome-ignore lint/correctness/useExhaustiveDependencies: markOptimistic is stable
@@ -43,26 +44,21 @@ export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDu
 
       {state.kind === 'optimistic' && (
         <p>
-          Resultado provisional —{' '}
-          <span aria-label="verificando en blockchain">verificando...</span>
+          Resultado provisional — <span aria-label="verificando en blockchain">verificando...</span>
         </p>
       )}
 
       {state.kind === 'verified' && (
         <div>
           <span aria-label="Resultado verificado en blockchain">Verificado on-chain</span>
-          {isWinner && (
-            <PrizeDisplay prize={state.verifiedResult.prize} />
-          )}
+          {isWinner && <PrizeDisplay prize={state.verifiedResult.prize} />}
         </div>
       )}
 
       {state.kind === 'finalized' && (
         <div>
           <span aria-label="Resultado finalizado en blockchain">Finalizado</span>
-          {isWinner && (
-            <PrizeDisplay prize={state.verifiedResult.prize} />
-          )}
+          {isWinner && <PrizeDisplay prize={state.verifiedResult.prize} />}
         </div>
       )}
 
@@ -70,9 +66,7 @@ export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDu
         <div role="alert">
           <strong>Discrepancia detectada</strong>
           <p>El resultado on-chain prevalece. Funds siguen al ganador real.</p>
-          {isWinner && (
-            <PrizeDisplay prize={state.verifiedResult.prize} />
-          )}
+          {isWinner && <PrizeDisplay prize={state.verifiedResult.prize} />}
         </div>
       )}
 

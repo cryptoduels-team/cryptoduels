@@ -17,7 +17,6 @@ vi.mock('gsap', () => ({
 }));
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
 
- 
 import { StatsSection } from '@/landing/StatsSection';
 
 describe('StatsSection', () => {

@@ -82,7 +82,7 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
-      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+      capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
     expect(result.current.state.kind).toBe('verified');
@@ -105,7 +105,7 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
-      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
+      capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
     expect(result.current.state.kind).toBe('mismatch');
@@ -115,7 +115,7 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
-      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
+      capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
     expect(result.current.state.kind).toBe('mismatch');
@@ -128,7 +128,7 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
-      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+      capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
     expect(result.current.state.kind).toBe('verified');
@@ -144,12 +144,12 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
-      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
+      capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
     expect(result.current.state.kind).toBe('mismatch');
 
     act(() => {
-      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+      capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
     expect(result.current.state.kind).toBe('mismatch');
@@ -163,7 +163,7 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
-      capturedOnLogs!([
+      capturedOnLogs?.([
         {} as Record<string, never>,
         { args: { duelId: 99n, winner: PLAYER_B } },
         { args: { duelId: DUEL_ID } },
@@ -189,7 +189,7 @@ describe('useDuelResultVerification', () => {
     );
 
     act(() => {
-      capturedOnLogs!([makeDuelResolvedLog(FIRST_DUEL, PLAYER_A)]);
+      capturedOnLogs?.([makeDuelResolvedLog(FIRST_DUEL, PLAYER_A)]);
     });
     expect(result.current.state.kind).toBe('verified');
 
@@ -197,7 +197,7 @@ describe('useDuelResultVerification', () => {
     expect(result.current.state.kind).toBe('pending');
 
     act(() => {
-      capturedOnLogs!([makeDuelResolvedLog(SECOND_DUEL, PLAYER_B)]);
+      capturedOnLogs?.([makeDuelResolvedLog(SECOND_DUEL, PLAYER_B)]);
     });
     expect(result.current.state.kind).toBe('mismatch');
   });
@@ -211,7 +211,7 @@ describe('useDuelResultVerification', () => {
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
-        capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
       // Hook should transition directly to finalized since safeBlock > event block
@@ -225,7 +225,7 @@ describe('useDuelResultVerification', () => {
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
-        capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
       expect(result.current.state.kind).toBe('verified');
@@ -238,7 +238,7 @@ describe('useDuelResultVerification', () => {
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
-        capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B, 100n)]);
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B, 100n)]);
       });
 
       expect(result.current.state.kind).toBe('mismatch');
@@ -282,7 +282,7 @@ describe('useDuelResultVerification', () => {
 
       // Reach verified
       act(() => {
-        capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
       });
 
       // Should be cleaned up
@@ -291,10 +291,13 @@ describe('useDuelResultVerification', () => {
 
     it('removes stale sessionStorage entries (>60s)', () => {
       const key = `duel:${DUEL_ID}`;
-      sessionStorage.setItem(key, JSON.stringify({
-        state: 'optimistic',
-        timestamp: Date.now() - 120_000, // 2 minutes ago
-      }));
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          state: 'optimistic',
+          timestamp: Date.now() - 120_000, // 2 minutes ago
+        }),
+      );
 
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
       // Should start fresh, not restore stale state

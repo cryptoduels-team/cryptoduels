@@ -44,7 +44,6 @@ vi.mock('@/games/pong/usePongInput', () => ({
   usePongInput: vi.fn(),
 }));
 
- 
 import { PracticePongGame } from '@/practice/ui/PracticePongGame';
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
@@ -72,9 +71,7 @@ describe('PracticePongGame', () => {
     await waitFor(() => {
       expect(onGameOver).toHaveBeenCalledOnce();
     });
-    expect(onGameOver).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: 'loss' }),
-    );
+    expect(onGameOver).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'loss' }));
   });
 
   it('PPG.3 — shows result badge after game over (forfeit path)', async () => {

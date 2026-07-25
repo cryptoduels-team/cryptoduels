@@ -2,9 +2,9 @@ import type { PaginationState, SortingState } from '@tanstack/react-table';
 import { describe, expect, it } from 'vitest';
 import type { DuelRecord, HistoryStats } from '@/history/data/types';
 import {
+  dataReducer,
   EMPTY_DATA_STATE,
   EMPTY_TABLE_STATE,
-  dataReducer,
   tableReducer,
 } from '@/history/lib/history-reducers';
 

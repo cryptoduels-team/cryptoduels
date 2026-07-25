@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { guardAgainstSpread, safeMerge } from './guard-spread.js';
 
 type UserFields = { role: string; name: string; email: string };

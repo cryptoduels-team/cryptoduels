@@ -18,7 +18,6 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: mockAssertMockMode,
 }));
 
- 
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 
 beforeEach(() => {
@@ -50,9 +49,7 @@ describe('SearchingState — render contract', () => {
     // propagate click in nested context. Use fireEvent.click directly.
     const onCancel = vi.fn();
     render(<SearchingState elapsedMs={0} onCancel={onCancel} />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 

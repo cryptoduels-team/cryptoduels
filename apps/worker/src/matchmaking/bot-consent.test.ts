@@ -11,12 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import {
   acceptBotMatch,
+  type ConsentDeps,
   cancelAllOffers,
   declineBotMatch,
   getPendingOffersCount,
   hasPendingOffer,
   offerBotMatch,
-  type ConsentDeps,
 } from './bot-consent.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -48,11 +48,13 @@ type ConsentDepsWithMocks = ConsentDeps & {
   removePlayer: ReturnType<typeof vi.fn>;
 };
 
-function makeDeps(overrides: Partial<{
-  notifyPlayer: ReturnType<typeof vi.fn>;
-  onAccept: ReturnType<typeof vi.fn>;
-  removePlayer: ReturnType<typeof vi.fn>;
-}> = {}): ConsentDepsWithMocks {
+function makeDeps(
+  overrides: Partial<{
+    notifyPlayer: ReturnType<typeof vi.fn>;
+    onAccept: ReturnType<typeof vi.fn>;
+    removePlayer: ReturnType<typeof vi.fn>;
+  }> = {},
+): ConsentDepsWithMocks {
   return {
     notifyPlayer: overrides.notifyPlayer ?? vi.fn().mockReturnValue(true),
     onAccept: overrides.onAccept ?? vi.fn().mockResolvedValue(undefined),

@@ -11,7 +11,9 @@ import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 describe('FoundState — render contract', () => {
   it('FS.1 — isBot=false: renders "¡Oponente encontrado!" heading', () => {
     render(<FoundState countdown={3} />);
-    expect(screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+    ).toBeInTheDocument();
   });
 
   it('FS.2 — isBot=true: renders "¡Bot encontrado!" heading', () => {

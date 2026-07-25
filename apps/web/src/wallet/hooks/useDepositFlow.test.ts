@@ -56,10 +56,10 @@ import { useDepositFlow } from '@/wallet/hooks/useDepositFlow';
 import {
   ADDRESS,
   APPROVE_TX,
-  DEPOSIT_TX,
   createDepositReceipt,
   createMockPublicClient,
   createMockQueryClient,
+  DEPOSIT_TX,
 } from './useDepositFlow-test-helpers.js';
 
 const mockedUseAccount = vi.mocked(useAccount);
@@ -200,8 +200,8 @@ describe('useDepositFlow', () => {
     // 2 receipts: deposit → approve(0) revoke
     // biome-ignore lint/style/noNonNullAssertion: test assertion
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce(receipt)                               // deposit
-      .mockResolvedValueOnce({ status: 'success', logs: [] });      // approve(0) revoke
+      .mockResolvedValueOnce(receipt) // deposit
+      .mockResolvedValueOnce({ status: 'success', logs: [] }); // approve(0) revoke
 
     const { result } = renderHook(() => useDepositFlow());
 
@@ -264,7 +264,9 @@ describe('useDepositFlow', () => {
       });
 
       expect(result.current.step).toBe('error');
-      expect(result.current.error).toBe('Configuración incompleta: dirección de contrato no configurada');
+      expect(result.current.error).toBe(
+        'Configuración incompleta: dirección de contrato no configurada',
+      );
     } finally {
       Object.defineProperty(addressesMock, 'USDC_ADDRESS', {
         value: origUsdc,
@@ -294,7 +296,9 @@ describe('useDepositFlow', () => {
       });
 
       expect(result.current.step).toBe('error');
-      expect(result.current.error).toBe('Configuración incompleta: dirección de contrato no configurada');
+      expect(result.current.error).toBe(
+        'Configuración incompleta: dirección de contrato no configurada',
+      );
     } finally {
       Object.defineProperty(addressesMock, 'VAULT_ADDRESS', {
         value: origVault,
@@ -390,9 +394,9 @@ describe('useDepositFlow', () => {
       // 3 receipts: approve → deposit → approve(0)
       // biome-ignore lint/style/noNonNullAssertion: test assertion
       (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce({ status: 'success', logs: [] })  // approve
-        .mockResolvedValueOnce(receipt)                              // deposit
-        .mockResolvedValueOnce({ status: 'success', logs: [] });    // approve(0)
+        .mockResolvedValueOnce({ status: 'success', logs: [] }) // approve
+        .mockResolvedValueOnce(receipt) // deposit
+        .mockResolvedValueOnce({ status: 'success', logs: [] }); // approve(0)
 
       const { result } = renderHook(() => useDepositFlow());
 
@@ -423,8 +427,8 @@ describe('useDepositFlow', () => {
       // Only 2 receipts: approve → deposit (approve(0) never gets a receipt)
       // biome-ignore lint/style/noNonNullAssertion: test assertion
       (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce({ status: 'success', logs: [] })  // approve
-        .mockResolvedValueOnce(receipt);                          // deposit
+        .mockResolvedValueOnce({ status: 'success', logs: [] }) // approve
+        .mockResolvedValueOnce(receipt); // deposit
 
       const { result } = renderHook(() => useDepositFlow());
 
@@ -448,9 +452,9 @@ describe('useDepositFlow', () => {
       // 3 receipts: approve → deposit → approve(0)
       // biome-ignore lint/style/noNonNullAssertion: test assertion
       (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce({ status: 'success', logs: [] })  // approve
-        .mockResolvedValueOnce(receipt)                            // deposit
-        .mockResolvedValueOnce({ status: 'success', logs: [] });   // approve(0)
+        .mockResolvedValueOnce({ status: 'success', logs: [] }) // approve
+        .mockResolvedValueOnce(receipt) // deposit
+        .mockResolvedValueOnce({ status: 'success', logs: [] }); // approve(0)
 
       const { result } = renderHook(() => useDepositFlow());
 

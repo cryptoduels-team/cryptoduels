@@ -78,9 +78,9 @@ interface CollaboratorOpts {
 }
 
 function buildCollaborators(opts: CollaboratorOpts = {}): MockBundle {
-  const nonceConsume = vi.fn().mockImplementation(async () =>
-    opts.nonceConsumed ?? true ? '1' : null,
-  );
+  const nonceConsume = vi
+    .fn()
+    .mockImplementation(async () => ((opts.nonceConsumed ?? true) ? '1' : null));
   const nonceManager = {
     generate: vi.fn().mockResolvedValue('any'),
     consume: nonceConsume,
@@ -133,9 +133,7 @@ function buildBundle(flags: FlagOpts): MockBundle {
     chainId: flags.chainValid ? CONFIG_CHAIN_ID : CONFIG_CHAIN_ID + 1,
     nonce: flags.nonceMatches ? VALID_NONCE : 'mismatched-nonce',
     issuedAt: new Date(),
-    expirationTime: flags.hasExpiration
-      ? new Date(Date.now() + 10 * 60 * 1000)
-      : undefined,
+    expirationTime: flags.hasExpiration ? new Date(Date.now() + 10 * 60 * 1000) : undefined,
   });
 
   // verifyMessage returns boolean (not { success, data })

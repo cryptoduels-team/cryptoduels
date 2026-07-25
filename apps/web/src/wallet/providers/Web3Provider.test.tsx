@@ -13,22 +13,17 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const {
-  mockIsIntegration,
-  mockGetWagmiConfig,
-  mockDarkTheme,
-  fakeWagmiConfig,
-  fakeTantoTheme,
-} = vi.hoisted(() => ({
-  mockIsIntegration: { value: false },
-  mockGetWagmiConfig: vi.fn(),
-  mockDarkTheme: vi.fn(),
-  fakeWagmiConfig: { __wagmi: 'fake-config' },
-  fakeTantoTheme: { __tanto: 'fake-theme' },
-}));
+const { mockIsIntegration, mockGetWagmiConfig, mockDarkTheme, fakeWagmiConfig, fakeTantoTheme } =
+  vi.hoisted(() => ({
+    mockIsIntegration: { value: false },
+    mockGetWagmiConfig: vi.fn(),
+    mockDarkTheme: vi.fn(),
+    fakeWagmiConfig: { __wagmi: 'fake-config' },
+    fakeTantoTheme: { __tanto: 'fake-theme' },
+  }));
 
 vi.mock('@/lib/wagmi', () => ({
   get IS_INTEGRATION() {

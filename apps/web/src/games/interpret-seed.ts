@@ -1,8 +1,7 @@
-import type { GameResult } from './types';
-
 import { interpretResult as coinFlipResolve } from './coin-flip/resolver';
 import { interpretResult as diceResolve } from './dice/resolver';
 import { interpretResult as higherLowerResolve } from './higher-lower/resolver';
+import type { GameResult } from './types';
 
 const COIN_FLIP = 0;
 const DICE = 1;

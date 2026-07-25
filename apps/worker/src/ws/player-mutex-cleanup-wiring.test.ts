@@ -6,7 +6,7 @@
  * is not called on disconnect).
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 
 // ── pm.1 — disconnect calls playerMutex.cleanup(address) ───────────────
 

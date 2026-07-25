@@ -45,7 +45,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
- 
 import { ThemeToggle } from '@/shared/ui/ThemeToggle';
 
 describe('ThemeToggle — initial theme from localStorage', () => {

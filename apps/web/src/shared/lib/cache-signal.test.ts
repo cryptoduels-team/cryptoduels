@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockCacheSignal = vi.fn(() => new AbortController().signal);
-const mockCache = vi.fn(<T,>(fn: T) => fn) as <T>(fn: T) => T;
+const mockCache = vi.fn(<T>(fn: T) => fn) as <T>(fn: T) => T;
 
 vi.mock('react', () => ({
   cache: mockCache,

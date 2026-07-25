@@ -23,17 +23,17 @@ import { wideLogger } from '../infra/wide-logger.js';
 import { DuelCreator } from './creator.js';
 import {
   COIN_FLIP,
+  type Deps,
   DUEL_ID,
+  makeCfg,
+  makeNonceQueue,
+  makePublicClient,
+  makeWalletClient,
   PLAYER1,
   PLAYER2,
   TESTNET_VRF_ADDRESS,
   TX_HASH,
   VAULT_ADDRESS,
-  type Deps,
-  makeCfg,
-  makeNonceQueue,
-  makePublicClient,
-  makeWalletClient,
 } from './creator-test-helpers.js';
 
 function buildCreator(overrides?: Partial<Deps>) {
@@ -84,7 +84,12 @@ describe('DuelCreator — advanced', () => {
 
       const cfg = makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS });
       const nonceQueue = makeNonceQueue();
-      const creator = new DuelCreator(walletClient, publicClient, nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue, cfg);
+      const creator = new DuelCreator(
+        walletClient,
+        publicClient,
+        nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue,
+        cfg,
+      );
 
       // Launch two duels concurrently — VRF lock should serialize them
       const p1 = creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);

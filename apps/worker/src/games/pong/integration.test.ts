@@ -15,10 +15,7 @@
  * in game-manager.test.ts and physics.property.test.ts.
  */
 
-import {
-  FIXED_DT_NS,
-  GRACE_PERIOD_MS,
-} from '@cryptoduels/shared/src/games/pong/constants.js';
+import { FIXED_DT_NS, GRACE_PERIOD_MS } from '@cryptoduels/shared/src/games/pong/constants.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 
@@ -26,10 +23,10 @@ vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { DuelCreator } from '../../duels/creator.js';
 import { DuelStateManager, WorkerDuelStatus } from '../../duels/state.js';
 import { TypedEventBus } from '../../infra/event-bus.js';
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { PongGameManager } from './game-manager.js';
 import { PongLoop } from './loop.js';
 import { PongResolver } from './resolver.js';

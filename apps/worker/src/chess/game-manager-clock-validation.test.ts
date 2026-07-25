@@ -70,8 +70,8 @@ describe('Chess clock — invalid UCI format does not deduct time', () => {
 
     const state = manager.getGame(1n)!;
     // RED: current code already deducted 5s → whiteTimeMs = 55000
-    expect(state.whiteTimeMs).toBe(TIME_LIMIT);           // must be unchanged
-    expect(state.lastMoveTimestamp).toBe(t0);             // must be unchanged
+    expect(state.whiteTimeMs).toBe(TIME_LIMIT); // must be unchanged
+    expect(state.lastMoveTimestamp).toBe(t0); // must be unchanged
   });
 });
 
@@ -133,12 +133,12 @@ describe('Chess clock — sequence of failed attempts debits only actual elapsed
     // t0+3000: invalid UCI → must not deduct
     vi.setSystemTime(t0 + 3_000);
     expect(() => manager.applyMove(1n, PLAYER_A, 'garbage')).toThrow();
-    expect(manager.getGame(1n)!.whiteTimeMs).toBe(TIME_LIMIT); // RED if 57000
+    expect(manager.getGame(1n)?.whiteTimeMs).toBe(TIME_LIMIT); // RED if 57000
 
     // t0+5000: illegal parseable → must not deduct
     vi.setSystemTime(t0 + 5_000);
     expect(() => manager.applyMove(1n, PLAYER_A, 'a1a8')).toThrow();
-    expect(manager.getGame(1n)!.whiteTimeMs).toBe(TIME_LIMIT); // RED if 55000
+    expect(manager.getGame(1n)?.whiteTimeMs).toBe(TIME_LIMIT); // RED if 55000
 
     // t0+8000: valid move → deducts 8s from t0 (lastMoveTimestamp still = t0)
     vi.setSystemTime(t0 + 8_000);
@@ -155,7 +155,7 @@ describe('Chess clock — sequence of failed attempts debits only actual elapsed
 
 describe('Chess clock — valid move baseline (must stay green)', () => {
   let manager: ChessGameManager;
-  let onGameEnd: ReturnType<typeof vi.fn>;
+  let _onGameEnd: ReturnType<typeof vi.fn>;
   let t0: number;
 
   beforeEach(() => {
@@ -164,7 +164,7 @@ describe('Chess clock — valid move baseline (must stay green)', () => {
     vi.setSystemTime(t0);
     const ctx = createManager();
     manager = ctx.manager;
-    onGameEnd = ctx.onGameEnd;
+    _onGameEnd = ctx.onGameEnd;
     manager.createGame(1n, PLAYER_A, PLAYER_B, false);
   });
 

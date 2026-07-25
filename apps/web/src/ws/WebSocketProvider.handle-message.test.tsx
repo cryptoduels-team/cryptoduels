@@ -10,11 +10,11 @@
  *   - WP.14  chess:game_start ack drain via deps-less useEffect (state-walk required)
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, act } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
 
 // ── Module mocks (hoisted) ──────────────────────────────────────────────
@@ -51,14 +51,13 @@ vi.mock('@/ws/lib/ws-log', () => {
   return { wsLog: callable };
 });
 
- 
-import { WebSocketProvider, useWsContext } from './WebSocketProvider';
- 
-import { ERROR_DESCRIPTIONS } from './state/game-state';
- 
 import { toast } from '@/shared/lib/toast';
- 
+
 import { wsLog } from '@/ws/lib/ws-log';
+
+import { ERROR_DESCRIPTIONS } from './state/game-state';
+
+import { useWsContext, WebSocketProvider } from './WebSocketProvider';
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 
@@ -150,7 +149,6 @@ describe('WebSocketProvider — handleMessage flow', () => {
   it('WP.9b — subscriber throws non-Error (string) → log uses String(err) fallback', () => {
     const { result } = renderHook(() => useWsContext(), { wrapper: makeWrapper() });
     const badListener = vi.fn(() => {
-       
       throw 'plain-string-error';
     });
     act(() => result.current.subscribe(badListener));

@@ -58,14 +58,14 @@ describe('WaypointValidator', () => {
   });
 
   it('rejects JWT with invalid issuer', async () => {
-    const badIssuerPayload = { ...validPayload(), iss: 'https://evil.com' };
+    const _badIssuerPayload = { ...validPayload(), iss: 'https://evil.com' };
     mockJwtVerify.mockRejectedValue(new Error('jwt issuer invalid'));
 
     await expect(validator.verify(VALID_TOKEN)).rejects.toThrow('jwt issuer invalid');
   });
 
   it('rejects JWT with invalid audience', async () => {
-    const badAudPayload = { ...validPayload(), aud: 'wrong-client' };
+    const _badAudPayload = { ...validPayload(), aud: 'wrong-client' };
     mockJwtVerify.mockRejectedValue(new Error('jwt audience invalid'));
 
     await expect(validator.verify(VALID_TOKEN)).rejects.toThrow('jwt audience invalid');

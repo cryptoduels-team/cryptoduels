@@ -30,7 +30,6 @@ vi.mock('react-chessboard', () => ({
   },
 }));
 
- 
 import { ChessBoard } from '@/games/chess/ChessBoard';
 
 const baseProps = {
@@ -54,9 +53,7 @@ afterEach(() => {
 describe('ChessBoard — render contract', () => {
   it('CB.1 — renders role="application" with aria-label "Tablero de ajedrez"', () => {
     render(<ChessBoard {...baseProps} />);
-    expect(
-      screen.getByRole('application', { name: 'Tablero de ajedrez' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('application', { name: 'Tablero de ajedrez' })).toBeInTheDocument();
   });
 
   it('CB.2 — passes position + boardOrientation through to Chessboard options', () => {
@@ -129,9 +126,7 @@ describe('ChessBoard — handlePieceDrop', () => {
 describe('ChessBoard — selection state', () => {
   it('CB.9 — handlePieceClick on own piece sets selectedSquare + populates legal targets', () => {
     const getLegalMoves = vi.fn(() => [{ to: 'e4', isCapture: false }]);
-    const { rerender } = render(
-      <ChessBoard {...baseProps} getLegalMoves={getLegalMoves} />,
-    );
+    const { rerender } = render(<ChessBoard {...baseProps} getLegalMoves={getLegalMoves} />);
     const onPieceClick = capturedOptions.current?.onPieceClick as (a: {
       piece: { pieceType: string };
       square: string;
@@ -149,9 +144,7 @@ describe('ChessBoard — selection state', () => {
 
   it('CB.10 — handlePieceClick on opponent piece clears selection (no getLegalMoves call)', () => {
     const getLegalMoves = vi.fn(() => [{ to: 'd4', isCapture: false }]);
-    render(
-      <ChessBoard {...baseProps} boardOrientation="white" getLegalMoves={getLegalMoves} />,
-    );
+    render(<ChessBoard {...baseProps} boardOrientation="white" getLegalMoves={getLegalMoves} />);
     const onPieceClick = capturedOptions.current?.onPieceClick as (a: {
       piece: { pieceType: string };
       square: string;
@@ -165,13 +158,7 @@ describe('ChessBoard — selection state', () => {
   it('CB.11 — handleSquareClick on a legal target triggers move via outer onPieceDrop', () => {
     const outer = vi.fn(() => true);
     const getLegalMoves = vi.fn(() => [{ to: 'e4', isCapture: false }]);
-    render(
-      <ChessBoard
-        {...baseProps}
-        onPieceDrop={outer}
-        getLegalMoves={getLegalMoves}
-      />,
-    );
+    render(<ChessBoard {...baseProps} onPieceDrop={outer} getLegalMoves={getLegalMoves} />);
     // Step 1: click piece to select.
     const onPieceClick = capturedOptions.current?.onPieceClick as (a: {
       piece: { pieceType: string };
@@ -194,9 +181,7 @@ describe('ChessBoard — selection state', () => {
 
 describe('ChessBoard — last move highlight', () => {
   it('CB.12 — lastMove paints both from + to squares in squareStyles', () => {
-    render(
-      <ChessBoard {...baseProps} lastMove={{ from: 'e2', to: 'e4' }} />,
-    );
+    render(<ChessBoard {...baseProps} lastMove={{ from: 'e2', to: 'e4' }} />);
     const styles = capturedOptions.current?.squareStyles as Record<string, unknown>;
     expect(styles.e2).toBeTruthy();
     expect(styles.e4).toBeTruthy();

@@ -7,6 +7,12 @@
  */
 
 import 'dotenv/config';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import {
+  type GameType,
+  INSTANT_GAME_TYPES,
+  SKILL_GAME_TYPES,
+} from '@cryptoduels/shared/src/types/duel.js';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
 import { ChessBot } from './chess/bot.js';
@@ -14,6 +20,7 @@ import { ClockTicker } from './chess/clock-ticker.js';
 import { ChessGameManager } from './chess/game-manager.js';
 import { OrphanHandler } from './chess/orphan-handler.js';
 import { ChessResolver } from './chess/resolver.js';
+import { FencingToken } from './concurrency/fencing-token.js';
 import { config } from './config.js';
 import { DuelCreator } from './duels/creator.js';
 import { DuelReaper } from './duels/duel-reaper.js';
@@ -35,22 +42,18 @@ import { disconnectRedis, getRedisClient, redisHealthCheck } from './infra/redis
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { cancelAllOffers } from './matchmaking/bot-consent.js';
-import { MatchmakingQueue } from './matchmaking/queue.js';
 import { MatchmakingPauseController } from './matchmaking/pause-controller.js';
+import { MatchmakingQueue } from './matchmaking/queue.js';
+import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
+import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
 import { CompensationMonitor } from './monitoring/compensation-monitor.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { clearTxLimit } from './operator/tx-limiter.js';
-import { type GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import { FencingToken } from './concurrency/fencing-token.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
-import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
-import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { Heartbeat } from './ws/heartbeat.js';
 import { WsServer } from './ws/server.js';
 import { SessionManager } from './ws/sessions.js';
@@ -169,7 +172,7 @@ async function main(): Promise<void> {
       // state without applying the move — broadcasting would send a never-
       // applied move to the players (closes deepsec adversarial finding).
       const snapshot = chessManager.getGameSnapshot(duelId);
-      if (!snapshot || snapshot.status !== 'active') return;
+      if (snapshot?.status !== 'active') return;
       sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {
         type: 'chess:move_made',
         payload: {
@@ -210,7 +213,9 @@ async function main(): Promise<void> {
   // WS-11: Periodic SIWE re-validation every 30 min from connection time.
   // On timeout, the session lookup either succeeds (revalidate) or fails (close the socket).
   const reauthIntervalMs = 30 * 60 * 1000;
-  const onAuthenticated: NonNullable<import('./ws/server.js').WsServerDeps['onAuthenticated']> = (ws) => {
+  const onAuthenticated: NonNullable<import('./ws/server.js').WsServerDeps['onAuthenticated']> = (
+    ws,
+  ) => {
     const reauthTimer = setInterval(async () => {
       if (!ws.authenticated) return;
       try {
@@ -226,7 +231,7 @@ async function main(): Promise<void> {
         // (≥2× the reauth interval). Catches revocations that failed to propagate.
         const maxAge = reauthIntervalMs * 2;
         const now = Date.now();
-        if (ws.lastAuthValidation > 0 && (now - ws.lastAuthValidation) > maxAge) {
+        if (ws.lastAuthValidation > 0 && now - ws.lastAuthValidation > maxAge) {
           ws.close(4001, 'Session expired');
           return;
         }
@@ -279,7 +284,11 @@ async function main(): Promise<void> {
         updateStats: async () => {},
       })),
     );
-    matchmakingTick = createMatchmakingTick({ queues: tickQueues, redis: redis as TickRedis, sessions });
+    matchmakingTick = createMatchmakingTick({
+      queues: tickQueues,
+      redis: redis as TickRedis,
+      sessions,
+    });
     matchmakingTick.start();
   }
 
@@ -318,7 +327,14 @@ async function main(): Promise<void> {
 
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
-  const duelReaper = new DuelReaper(duelState, duelCreator, matchmaking, sessions, clients.publicClient, config);
+  const duelReaper = new DuelReaper(
+    duelState,
+    duelCreator,
+    matchmaking,
+    sessions,
+    clients.publicClient,
+    config,
+  );
   duelReaper.start();
 
   const balanceMonitor = new OperatorBalanceMonitor(

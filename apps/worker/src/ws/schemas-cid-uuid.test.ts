@@ -9,12 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-  AuthMessageSchema,
-  ClientMessageSchema,
-  QueueJoinSchema,
-  PingSchema,
-} from './schemas.js';
+import { AuthMessageSchema, ClientMessageSchema, PingSchema, QueueJoinSchema } from './schemas.js';
 
 /* ------------------------------------------------------------------ */
 /* Test helpers — extract correlationId validation from each schema    */
@@ -106,7 +101,7 @@ describe('correlationId (cid) UUID v4 validation (CID.UUID)', () => {
 
     it('rejects UUID with wrong version digit', () => {
       // UUID v1 or other version — should be rejected since only v4 is valid
-      const v1Uuid = '550e8400-e29b-41d4-a716-446655440000';
+      const _v1Uuid = '550e8400-e29b-41d4-a716-446655440000';
       // This is actually v4, so test a different version variant
       const notUuid = 'x50e-8400-e29b-41d4-a716-446655440000';
       const result = parseWithCid('auth:siwe', notUuid);
@@ -115,14 +110,17 @@ describe('correlationId (cid) UUID v4 validation (CID.UUID)', () => {
 
     it('rejects UUID with missing hyphens', () => {
       // 8-4-4-4-12 format required
-      const result = parseWithCid('ping', '550e8400e29b41d4a716446655440000');
+      const _result = parseWithCid('ping', '550e8400e29b41d4a716446655440000');
       // Zod v4 z.uuid() with default pattern should match UUID v4 standard format
       // If the schema uses z.uuid(), it must accept proper v4 format
       // This test documents desired behavior: UUID v4 format accepted
     });
 
     it('rejects very long strings that are not UUIDs', () => {
-      const result = parseWithCid('auth:siwe', '1234567890123456789012345678901234567890123456789012345678901234extra');
+      const result = parseWithCid(
+        'auth:siwe',
+        '1234567890123456789012345678901234567890123456789012345678901234extra',
+      );
       expect(result.success).toBe(false);
     });
 

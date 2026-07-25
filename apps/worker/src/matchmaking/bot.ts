@@ -14,21 +14,21 @@
 
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { PublicClient } from 'viem';
-import type { Config } from '../config.js';
-import type { DuelCreator } from '../duels/creator.js';
-import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
+import {
+  type BotMatchDeps,
+  handleBotAlreadyInQueue,
+  handleBotInDuelRetry,
+} from './bot-queue-handler.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
 import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
-import { handleBotAlreadyInQueue, handleBotInDuelRetry, type BotMatchDeps } from './bot-queue-handler.js';
 import { cancelQueueTimeout } from './queue-timeout.js';
 
 /** Delay before retrying bot matchmaking after a successful recovery (ms) */
@@ -149,7 +149,6 @@ export function scheduleBotMatch(
   });
 }
 
-
 /** Cancel a pending bot join for a queue (real match found or player left). */
 export function cancelBotMatch(tierId: number, gameType: GameType | undefined): void {
   const key = queueKey(tierId, gameType);
@@ -222,9 +221,7 @@ export async function executeBotMatch(
     // silently (no log, no pair, no recovery) and the player times out at 60s.
     const botQueueInfo = await deps.matchmaking.getPlayerQueueInfo(botAddress);
     const botInThisQueue =
-      botQueueInfo !== null &&
-      botQueueInfo.tierId === tierId &&
-      botQueueInfo.gameType === gameType;
+      botQueueInfo !== null && botQueueInfo.tierId === tierId && botQueueInfo.gameType === gameType;
 
     if (!botInThisQueue) {
       logger.warn('bot:stale_player_key_different_queue', {
@@ -259,7 +256,19 @@ export async function executeBotMatch(
   if (await deps.matchmaking.isInDuel(botAddress)) {
     // In-memory inDuel may be stale (DuelResolved event not yet processed).
     // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
-    if (handleBotInDuelRetry(tierId, gameType, retryCounters, pendingTimers, executeBotMatch, deps, queueKey, isRetryExhausted)) return;
+    if (
+      handleBotInDuelRetry(
+        tierId,
+        gameType,
+        retryCounters,
+        pendingTimers,
+        executeBotMatch,
+        deps,
+        queueKey,
+        isRetryExhausted,
+      )
+    )
+      return;
     return;
   }
 

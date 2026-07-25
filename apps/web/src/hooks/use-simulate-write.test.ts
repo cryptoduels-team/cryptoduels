@@ -32,12 +32,14 @@ import { useSimulateWrite } from './use-simulate-write';
 const PLAYER = '0xplayer000000000000000000000000000000000000' as const;
 const AMOUNT = 1_000_000n;
 
-function mockSimulateReturn(overrides: Partial<{
-  data: unknown;
-  error: unknown;
-  isLoading: boolean;
-  isError: boolean;
-}> = {}) {
+function mockSimulateReturn(
+  overrides: Partial<{
+    data: unknown;
+    error: unknown;
+    isLoading: boolean;
+    isError: boolean;
+  }> = {},
+) {
   return {
     data: { request: { address: '0xusdc', abi: [], functionName: 'approve', args: [] } },
     error: null,
@@ -47,11 +49,13 @@ function mockSimulateReturn(overrides: Partial<{
   };
 }
 
-function mockWriteReturn(overrides: Partial<{
-  writeContract: ReturnType<typeof vi.fn>;
-  isPending: boolean;
-  error: unknown;
-}> = {}) {
+function mockWriteReturn(
+  overrides: Partial<{
+    writeContract: ReturnType<typeof vi.fn>;
+    isPending: boolean;
+    error: unknown;
+  }> = {},
+) {
   return {
     writeContract: vi.fn(),
     isPending: false,
@@ -108,9 +112,7 @@ describe('useSimulateWrite', () => {
   });
 
   it('SW.3: disabled (no request) when account is undefined', () => {
-    mockUseSimulateContract.mockReturnValue(
-      mockSimulateReturn({ data: undefined }),
-    );
+    mockUseSimulateContract.mockReturnValue(mockSimulateReturn({ data: undefined }));
 
     const { result } = renderHook(() =>
       useSimulateWrite({
@@ -127,9 +129,7 @@ describe('useSimulateWrite', () => {
 
   it('SW.4: passes through writeContract and isPending from useWriteContract', () => {
     const writeContract = vi.fn();
-    mockUseWriteContract.mockReturnValue(
-      mockWriteReturn({ writeContract, isPending: true }),
-    );
+    mockUseWriteContract.mockReturnValue(mockWriteReturn({ writeContract, isPending: true }));
 
     const { result } = renderHook(() =>
       useSimulateWrite({

@@ -11,8 +11,8 @@
  * The drift budget is REQ-P1 (cumulative drift ≤ 100 ms over 60 s).
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXED_DT_NS } from '@cryptoduels/shared/src/games/pong/constants.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },

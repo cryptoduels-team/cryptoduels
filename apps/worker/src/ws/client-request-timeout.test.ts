@@ -70,7 +70,9 @@ describe('Client request timeout (REQ.TIMEOUT)', () => {
     const deps = createMockDeps();
 
     // Send a message with correlationId — should trigger timeout tracking
-    const msg = Buffer.from(JSON.stringify({ type: 'ping', correlationId: '550e8400-e29b-41d4-a716-446655440000' }));
+    const msg = Buffer.from(
+      JSON.stringify({ type: 'ping', correlationId: '550e8400-e29b-41d4-a716-446655440000' }),
+    );
     await handleMessage(ws, msg, deps);
 
     // If timeout was implemented, handleMessage would track the request
@@ -96,8 +98,16 @@ describe('Client request timeout (REQ.TIMEOUT)', () => {
     const cid1 = '550e8400-e29b-41d4-a716-446655440001';
     const cid2 = '550e8400-e29b-41d4-a716-446655440002';
 
-    await handleMessage(ws, Buffer.from(JSON.stringify({ type: 'ping', correlationId: cid1 })), deps);
-    await handleMessage(ws, Buffer.from(JSON.stringify({ type: 'ping', correlationId: cid2 })), deps);
+    await handleMessage(
+      ws,
+      Buffer.from(JSON.stringify({ type: 'ping', correlationId: cid1 })),
+      deps,
+    );
+    await handleMessage(
+      ws,
+      Buffer.from(JSON.stringify({ type: 'ping', correlationId: cid2 })),
+      deps,
+    );
 
     expect(ws.messagesSent.length).toBeGreaterThanOrEqual(2);
   });
@@ -113,7 +123,11 @@ async function handleMessage(
   deps: import('./handlers.js').HandlerDeps,
 ): Promise<void> {
   const { handleMessage: original } = await import('./handlers.js');
-  return original(ws as AuthenticatedWebSocket, data, deps as unknown as import('./handlers.js').HandlerDeps);
+  return original(
+    ws as AuthenticatedWebSocket,
+    data,
+    deps as unknown as import('./handlers.js').HandlerDeps,
+  );
 }
 
 function createMockWs() {

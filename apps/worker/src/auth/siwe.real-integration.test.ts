@@ -25,15 +25,15 @@
  *      hasExpiration) is identified deterministically via verbose log payload.
  */
 
+import Redis from 'ioredis-mock';
 import { type Hex, stringToHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { createSiweMessage } from 'viem/siwe';
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import { NonceManager } from './nonce.js';
 import { OriginValidator } from './origin-validator.js';
 import { SiweVerifier } from './siwe.js';
-import Redis from 'ioredis-mock';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -46,11 +46,10 @@ vi.mock('../logger.js', () => ({
 }));
 
 // Hardhat default account #0 — well-known dev key, NOT a real secret.
-const HARDHAT_KEY_0 =
-  '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' as const;
+const HARDHAT_KEY_0 = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' as const;
 const HARDHAT_ADDR_0 = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' as const;
 // Hardhat account #1 — used to reproduce the address-mismatch scenario.
-const HARDHAT_KEY_1 =
+const _HARDHAT_KEY_1 =
   '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d' as const;
 const HARDHAT_ADDR_1 = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8' as const;
 

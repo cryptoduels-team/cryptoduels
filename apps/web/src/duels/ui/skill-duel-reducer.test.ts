@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { DuelResult } from '@/duels/types';
 import {
-  type SkillDuelState,
   initialSkillDuelState,
+  type SkillDuelState,
   skillDuelReducer,
 } from '@/duels/ui/skill-duel-reducer';
-import type { DuelResult } from '@/duels/types';
 
 const PROD_SENTINEL = '0x0000000000000000000000000000000000000000' as const;
 const MOCK_OPPONENT = '0x1111111111111111111111111111111111111111' as const;

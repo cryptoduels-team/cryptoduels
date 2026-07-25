@@ -162,7 +162,7 @@ describe('GAP-8: scanForStuckDuel has no timeout per RPC call', () => {
     // Advance enough time for per-call timeouts + remaining fast calls
     await vi.advanceTimersByTimeAsync(35_000);
 
-    const result = await recoveryPromise;
+    const _result = await recoveryPromise;
 
     // Contract: each readContract is wrapped in a per-call timeout
     // (RPC_CALL_TIMEOUT_MS = 5s). A slow duel read is skipped and the

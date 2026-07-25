@@ -35,16 +35,17 @@ vi.mock('@/games/higher-lower/NumberVisual', () => ({
   ),
 }));
 
- 
 import { HigherLowerAnimation } from '@/games/higher-lower/HigherLowerAnimation';
 
-const result = (overrides: {
-  winnerId?: string;
-  loserId?: string;
-  winnerDisplay?: string;
-  loserDisplay?: string;
-  isTie?: boolean;
-} = {}) => ({
+const result = (
+  overrides: {
+    winnerId?: string;
+    loserId?: string;
+    winnerDisplay?: string;
+    loserDisplay?: string;
+    isTie?: boolean;
+  } = {},
+) => ({
   winnerId: '0xwinner',
   loserId: '0xloser',
   winnerDisplay: '78',
@@ -71,20 +72,17 @@ function bothVisuals() {
 describe('HigherLowerAnimation — initial suspense phase', () => {
   it('HLA.1 — renders suspense text, neither number revealed, resolving aria-label', () => {
     render(
-      <HigherLowerAnimation
-        result={result()}
-        playerAddress="0xwinner"
-        onComplete={vi.fn()}
-      />,
+      <HigherLowerAnimation result={result()} playerAddress="0xwinner" onComplete={vi.fn()} />,
     );
     expect(screen.getByText('Resolviendo en cadena…')).toBeInTheDocument();
     const [self, opponent] = bothVisuals();
     expect(self).toHaveAttribute('data-revealed', 'false');
     expect(opponent).toHaveAttribute('data-revealed', 'false');
     // Root section carries aria-live="assertive" + Resolviendo… aria-label
-    expect(
-      document.querySelector('section[data-game-animation]'),
-    ).toHaveAttribute('aria-label', 'Resolviendo duelo...');
+    expect(document.querySelector('section[data-game-animation]')).toHaveAttribute(
+      'aria-label',
+      'Resolviendo duelo...',
+    );
   });
 });
 
@@ -136,9 +134,10 @@ describe('HigherLowerAnimation — normal flow (no tie)', () => {
     act(() => {
       vi.advanceTimersByTime(5000);
     });
-    expect(
-      document.querySelector('section[data-game-animation]'),
-    ).toHaveAttribute('aria-label', 'Resultado: Tú 78 — Oponente 42');
+    expect(document.querySelector('section[data-game-animation]')).toHaveAttribute(
+      'aria-label',
+      'Resultado: Tú 78 — Oponente 42',
+    );
     const [self, opponent] = bothVisuals();
     expect(self).toHaveAttribute('data-comparison', 'winner');
     expect(opponent).toHaveAttribute('data-comparison', 'dimmed');
@@ -146,11 +145,7 @@ describe('HigherLowerAnimation — normal flow (no tie)', () => {
 
   it('HLA.5 — 5500ms → feedback: player wins message + glow text', () => {
     render(
-      <HigherLowerAnimation
-        result={result()}
-        playerAddress="0xwinner"
-        onComplete={vi.fn()}
-      />,
+      <HigherLowerAnimation result={result()} playerAddress="0xwinner" onComplete={vi.fn()} />,
     );
     act(() => {
       vi.advanceTimersByTime(5500);
@@ -170,9 +165,10 @@ describe('HigherLowerAnimation — normal flow (no tie)', () => {
       vi.advanceTimersByTime(5000);
     });
     // Player is the loser → my value 12, opponent 90.
-    expect(
-      document.querySelector('section[data-game-animation]'),
-    ).toHaveAttribute('aria-label', 'Resultado: Tú 12 — Oponente 90');
+    expect(document.querySelector('section[data-game-animation]')).toHaveAttribute(
+      'aria-label',
+      'Resultado: Tú 12 — Oponente 90',
+    );
     const [self, opponent] = bothVisuals();
     expect(self).toHaveAttribute('data-comparison', 'dimmed');
     expect(opponent).toHaveAttribute('data-comparison', 'winner');
@@ -362,11 +358,7 @@ describe('HigherLowerAnimation — forceSkip path', () => {
     document.documentElement.dataset.reduceMotion = 'true';
     const onComplete = vi.fn();
     render(
-      <HigherLowerAnimation
-        result={result()}
-        playerAddress="0xwinner"
-        onComplete={onComplete}
-      />,
+      <HigherLowerAnimation result={result()} playerAddress="0xwinner" onComplete={onComplete} />,
     );
     // Initial render is already at feedback phase — winner message present.
     expect(screen.getByText('¡Has ganado el duelo!')).toBeInTheDocument();
@@ -381,11 +373,7 @@ describe('HigherLowerAnimation — cleanup', () => {
   it('HLA.18 — unmount before completion clears all pending timers (no onComplete leak)', () => {
     const onComplete = vi.fn();
     const { unmount } = render(
-      <HigherLowerAnimation
-        result={result()}
-        playerAddress="0xwinner"
-        onComplete={onComplete}
-      />,
+      <HigherLowerAnimation result={result()} playerAddress="0xwinner" onComplete={onComplete} />,
     );
     act(() => {
       vi.advanceTimersByTime(3000);

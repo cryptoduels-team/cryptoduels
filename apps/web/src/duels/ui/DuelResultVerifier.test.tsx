@@ -1,9 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { DuelResultVerifier } from './DuelResultVerifier';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
-const mockState = vi.fn<() => { kind: string; verifiedResult?: { winner: string; prize: bigint; seed: bigint; gameType: number } }>();
+const mockState =
+  vi.fn<
+    () => {
+      kind: string;
+      verifiedResult?: { winner: string; prize: bigint; seed: bigint; gameType: number };
+    }
+  >();
 const mockMarkOptimistic = vi.fn();
 
 vi.mock('@/duels/hooks/useDuelResultVerification', () => ({

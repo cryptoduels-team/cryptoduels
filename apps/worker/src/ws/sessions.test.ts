@@ -5,9 +5,9 @@
  * SS.8: Heartbeat tick (terminate dead, ping alive)
  */
 
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 
 vi.mock('../logger.js', () => ({
@@ -70,7 +70,10 @@ describe('SessionManager', () => {
     sm.register(PLAYER_A, ws);
 
     const payload = { type: 'queue:joined' as const, data: { position: 1 } };
-    const result = sm.notifyPlayer(PLAYER_A, payload as unknown as import('@cryptoduels/shared/src/types/message.js').ServerMessage);
+    const result = sm.notifyPlayer(
+      PLAYER_A,
+      payload as unknown as import('@cryptoduels/shared/src/types/message.js').ServerMessage,
+    );
 
     expect(result).toBe(true);
     expect(ws.send).toHaveBeenCalledWith(JSON.stringify(payload));
@@ -193,7 +196,9 @@ describe('SessionManager', () => {
     sm.register(PLAYER_A, ws);
     sm.markGameType(PLAYER_A, 'pong');
     // Tight threshold blocks the send.
-    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(false);
+    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(
+      false,
+    );
 
     sm.clearGameType(PLAYER_A);
     // After clear, default 64KB threshold allows the send.
@@ -211,20 +216,26 @@ describe('SessionManager', () => {
     sm.register(PLAYER_A, newWs);
 
     // Default 64KB threshold applies again — 10KB passes.
-    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(true);
+    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(
+      true,
+    );
   });
 
   it('SS.15: remove clears the gameType marker (defense in depth)', () => {
     const wsA = createMockSocket({ bufferedAmount: 10 * 1024 });
     sm.register(PLAYER_A, wsA);
     sm.markGameType(PLAYER_A, 'pong');
-    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(false);
+    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(
+      false,
+    );
 
     sm.remove(PLAYER_A);
     // Re-register same address — marker must NOT leak from the removed session.
     const wsA2 = createMockSocket({ bufferedAmount: 10 * 1024 });
     sm.register(PLAYER_A, wsA2);
-    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(true);
+    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(
+      true,
+    );
   });
 });
 

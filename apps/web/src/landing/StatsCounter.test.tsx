@@ -36,7 +36,6 @@ vi.mock('gsap', () => ({
 }));
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
 
- 
 import { StatsCounter } from '@/landing/StatsCounter';
 
 const STATS = [

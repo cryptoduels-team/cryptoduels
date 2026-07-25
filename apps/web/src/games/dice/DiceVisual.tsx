@@ -166,11 +166,7 @@ export function DiceVisual({
   return (
     <div
       aria-hidden="true"
-      className={[
-        CUBE_BODY_CLASS,
-        isRolling ? 'animate-dice-tumble' : '',
-        className,
-      ]
+      className={[CUBE_BODY_CLASS, isRolling ? 'animate-dice-tumble' : '', className]
         .filter(Boolean)
         .join(' ')}
       style={{

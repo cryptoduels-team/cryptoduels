@@ -23,12 +23,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { MatchResult } from '../infra/interfaces.js';
+import { arbGameType, arbTierId, arbUniqueAddrs } from './matchmaking-invariants-test-helpers.js';
 import { MatchmakingQueue } from './queue.js';
-import {
-  arbGameType,
-  arbTierId,
-  arbUniqueAddrs,
-} from './matchmaking-invariants-test-helpers.js';
 
 // ─── INV-1: Justicia FIFO ─────────────────────────────────────────────
 
@@ -63,9 +59,7 @@ describe('INV-1 — Justicia FIFO (insertion order is match order)', () => {
         arbGameType,
         arbTierId,
         async (addresses, gameType, tierId) => {
-          const even = addresses.length % 2 === 0
-            ? addresses
-            : addresses.slice(0, -1);
+          const even = addresses.length % 2 === 0 ? addresses : addresses.slice(0, -1);
           if (even.length < 2) return;
 
           const q = new MatchmakingQueue();
@@ -81,12 +75,8 @@ describe('INV-1 — Justicia FIFO (insertion order is match order)', () => {
           }
 
           for (let i = 0; i < matches.length; i++) {
-            expect(matches[i].player1.toLowerCase()).toBe(
-              even[2 * i].toLowerCase(),
-            );
-            expect(matches[i].player2.toLowerCase()).toBe(
-              even[2 * i + 1].toLowerCase(),
-            );
+            expect(matches[i].player1.toLowerCase()).toBe(even[2 * i].toLowerCase());
+            expect(matches[i].player2.toLowerCase()).toBe(even[2 * i + 1].toLowerCase());
           }
         },
       ),
@@ -146,9 +136,7 @@ describe('INV-2 — Atomicidad (conservation + non-overlapping concurrent matche
           // Fire concurrent tryMatch calls — atomic dequeue means each
           // player can appear in at most one resulting match.
           const results = await Promise.all(
-            Array.from({ length: addresses.length }, () =>
-              q.tryMatch(tierId, gameType),
-            ),
+            Array.from({ length: addresses.length }, () => q.tryMatch(tierId, gameType)),
           );
 
           const seen = new Set<string>();

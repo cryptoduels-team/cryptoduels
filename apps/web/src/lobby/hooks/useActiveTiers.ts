@@ -1,11 +1,11 @@
 'use client';
 
+import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
 import { useReadContracts } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { useErrorLogger } from '@/wallet/lib/error-logger';
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
-import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
 
 /**
  * Reads the `active` flag for each duel tier from the CryptoDuelsVault contract

@@ -59,12 +59,16 @@ export function Web3WalletBridge({ children }: { children: ReactNode }) {
   // `show`/`hide` if the TantoProvider hasn't initialized yet. The
   // WalletContextValue contract declares both as non-nullable callables, so
   // we wrap with no-ops + a diagnostic to avoid TypeError at call sites.
-  const openConnectModal = show ?? (() => {
-    console.error('[Web3WalletBridge] openConnectModal called before TantoProvider ready');
-  });
-  const closeConnectModal = hide ?? (() => {
-    console.error('[Web3WalletBridge] closeConnectModal called before TantoProvider ready');
-  });
+  const openConnectModal =
+    show ??
+    (() => {
+      console.error('[Web3WalletBridge] openConnectModal called before TantoProvider ready');
+    });
+  const closeConnectModal =
+    hide ??
+    (() => {
+      console.error('[Web3WalletBridge] closeConnectModal called before TantoProvider ready');
+    });
 
   return (
     <WalletContext.Provider

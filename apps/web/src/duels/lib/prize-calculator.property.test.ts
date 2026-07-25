@@ -95,13 +95,9 @@ describe('DuelPrizeCalculator · property-based invariants', () => {
           // Branch 1: negative entry
           fc.bigInt({ min: -10_000_000n, max: -1n }).map((entry) => ({ entry, bps: 100n })),
           // Branch 2: bps above MAX_FEE_BPS (1_000) — diverges from contract
-          fc
-            .bigInt({ min: 1_001n, max: 1_000_000n })
-            .map((bps) => ({ entry: 1_000_000n, bps })),
+          fc.bigInt({ min: 1_001n, max: 1_000_000n }).map((bps) => ({ entry: 1_000_000n, bps })),
           // Branch 3: negative bps
-          fc
-            .bigInt({ min: -1_000_000n, max: -1n })
-            .map((bps) => ({ entry: 1_000_000n, bps })),
+          fc.bigInt({ min: -1_000_000n, max: -1n }).map((bps) => ({ entry: 1_000_000n, bps })),
         ),
         ({ entry, bps }) => {
           expect(() => calculateDuelPrize(entry, bps)).toThrow(RangeError);

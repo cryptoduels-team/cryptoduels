@@ -35,18 +35,13 @@ export class TimeoutError extends Error {
  */
 export async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(
-    () => controller.abort(new TimeoutError(label, ms)),
-    ms,
-  );
+  const timer = setTimeout(() => controller.abort(new TimeoutError(label, ms)), ms);
   timer.unref();
 
   return new Promise<T>((resolve, reject) => {
-    controller.signal.addEventListener(
-      'abort',
-      () => reject(controller.signal.reason),
-      { once: true },
-    );
+    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {
+      once: true,
+    });
     promise.then(resolve, reject);
   }).finally(() => clearTimeout(timer));
 }

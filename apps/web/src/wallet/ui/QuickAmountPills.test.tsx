@@ -24,7 +24,9 @@ describe('QuickAmountPills', () => {
     render(<QuickAmountPills amounts={AMOUNTS} selected="" onSelect={() => {}} />);
 
     for (const amount of AMOUNTS) {
-      expect(screen.getByRole('button', { name: `Seleccionar ${amount} USDC` })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: `Seleccionar ${amount} USDC` }),
+      ).toBeInTheDocument();
     }
   });
 

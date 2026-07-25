@@ -77,7 +77,7 @@ describe('WsServer — trustProxy proxy-detection warning (Finding #1)', () => {
     const depsWithTrustProxy = {
       ...deps,
       config: {
-        ...((deps.config as unknown as Record<string, unknown>)),
+        ...(deps.config as unknown as Record<string, unknown>),
         trustProxy,
       },
     };

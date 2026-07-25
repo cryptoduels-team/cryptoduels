@@ -26,11 +26,7 @@ const PLAYER_ID = 'tú';
 const MACHINE_ID = 'máquina';
 
 /** Instant games resolve locally; interactive games wait for gameOver(). */
-const INSTANT_GAMES: ReadonlySet<PracticeGameId> = new Set([
-  'coin-flip',
-  'dice',
-  'higher-lower',
-]);
+const INSTANT_GAMES: ReadonlySet<PracticeGameId> = new Set(['coin-flip', 'dice', 'higher-lower']);
 
 // ── Actions ────────────────────────────────────────────────────────────────
 

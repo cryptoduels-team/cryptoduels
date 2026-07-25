@@ -10,8 +10,8 @@
 import { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { describe, expect, it } from 'vitest';
-import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 import { gameReducer } from '@/ws/state/game-reducer';
+import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 
 // ---------------------------------------------------------------------------
 // Helpers — build typed ServerMessage objects without boilerplate
@@ -406,7 +406,10 @@ describe('WS Game Reducer — play-again + reconnect', () => {
       };
 
       // queue:joined arrives late — must be ignored (not searching/idle/resolved)
-      const afterJoin = gameReducer(afterMatchFound, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1 })));
+      const afterJoin = gameReducer(
+        afterMatchFound,
+        wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1 })),
+      );
       // queue:joined guard: matchPhase !== idle/searching/resolved → absorbed
       expect(afterJoin).toBe(afterMatchFound);
       expect(afterJoin.matchPhase).toBe('matched');

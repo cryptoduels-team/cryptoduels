@@ -160,8 +160,9 @@ describe('useWebSocket', () => {
 
     // Queue a message while authenticating
     act(() => {
-      result.current.send({ type: 'ping' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
-} as any);
+      result.current.send({
+        type: 'ping', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+      } as any);
     });
 
     // Complete auth
@@ -306,8 +307,9 @@ describe('useWebSocket', () => {
     const { result } = renderWsHook();
 
     act(() => {
-      result.current.send({ type: 'ping' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
-} as any);
+      result.current.send({
+        type: 'ping', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+      } as any);
     });
 
     // No WS created — message is queued internally
@@ -328,12 +330,15 @@ describe('useWebSocket', () => {
 
     // Queue 3 messages — third should be dropped (maxQueueSize=2)
     act(() => {
-      result.current.send({ type: 'msg1' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
-} as any);
-      result.current.send({ type: 'msg2' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
-} as any);
-      result.current.send({ type: 'msg3' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
-} as any);
+      result.current.send({
+        type: 'msg1', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+      } as any);
+      result.current.send({
+        type: 'msg2', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+      } as any);
+      result.current.send({
+        type: 'msg3', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+      } as any);
     });
 
     // WebSocket.send should NOT have been called (readyState !== OPEN)
@@ -614,7 +619,7 @@ describe('useWebSocket', () => {
       const countAfterFirstReconnect = MockWebSocket.instances.length;
       expect(countAfterFirstReconnect).toBeGreaterThan(1);
 
-      const ws2 = MockWebSocket.lastInstance();
+      const _ws2 = MockWebSocket.lastInstance();
 
       // Now if ws1's onclose fires again (late network event),
       // the abort guard should prevent it from triggering another reconnect
@@ -656,7 +661,10 @@ describe('useWebSocket', () => {
 
       // Simulate tab becoming visible
       await act(async () => {
-        Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+        Object.defineProperty(document, 'visibilityState', {
+          value: 'visible',
+          configurable: true,
+        });
         document.dispatchEvent(new Event('visibilitychange'));
       });
 

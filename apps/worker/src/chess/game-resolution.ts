@@ -11,7 +11,7 @@
  */
 
 import { logger } from '../logger.js';
-import type { ChessGameState, ChessGameResult, DrawReason, WinReason } from './types.js';
+import type { ChessGameResult, ChessGameState, DrawReason, WinReason } from './types.js';
 
 /**
  * End a game with a winner and fire the resolution callback.

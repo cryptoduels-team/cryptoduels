@@ -5,8 +5,7 @@ export function truncateAddress(
   frontLength: number = 6,
   backLength: number = 4,
 ): string {
-  if (!address || address.length < frontLength + backLength + 3)
-    return address ?? '';
+  if (!address || address.length < frontLength + backLength + 3) return address ?? '';
   return `${address.slice(0, frontLength)}...${address.slice(-backLength)}`;
 }
 
@@ -29,8 +28,7 @@ export interface FormatPlayerNameOptions {
   checksum?: boolean;
 }
 
-const VALID_RNS_RE =
-  /^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])?\.(ron|ron\.id)$/;
+const VALID_RNS_RE = /^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])?\.(ron|ron\.id)$/;
 
 /** Standalone RNS name validator. */
 export function isValidRnsName(name: string): boolean {

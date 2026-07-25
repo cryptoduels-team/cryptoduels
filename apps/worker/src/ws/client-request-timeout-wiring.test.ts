@@ -5,7 +5,7 @@
  * These tests MUST FAIL with the current code (constant exported but not used).
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { CLIENT_REQUEST_TIMEOUT_MS } from './handlers.js';
 
 // ── to.1 — request with correlationId times out after CLIENT_REQUEST_TIMEOUT_MS ─

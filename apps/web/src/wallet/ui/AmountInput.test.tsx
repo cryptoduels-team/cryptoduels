@@ -14,12 +14,7 @@ import { AmountInput } from '@/wallet/ui/AmountInput';
 describe('AmountInput', () => {
   it('AI.1 — renders label and sublabel when provided', () => {
     render(
-      <AmountInput
-        value=""
-        onChange={() => {}}
-        label="Cantidad"
-        sublabel="Balance: 100 USDC"
-      />,
+      <AmountInput value="" onChange={() => {}} label="Cantidad" sublabel="Balance: 100 USDC" />,
     );
 
     expect(screen.getByText('Cantidad')).toBeInTheDocument();
@@ -118,9 +113,7 @@ describe('AmountInput', () => {
   });
 
   it('AI.11 — uses custom id when provided, default "amount-input" otherwise', () => {
-    const { rerender } = render(
-      <AmountInput value="" onChange={() => {}} id="deposit-amount" />,
-    );
+    const { rerender } = render(<AmountInput value="" onChange={() => {}} id="deposit-amount" />);
     expect(document.getElementById('deposit-amount')).not.toBeNull();
 
     rerender(<AmountInput value="" onChange={() => {}} />);
@@ -196,13 +189,7 @@ describe('AmountInput', () => {
   });
 
   it('AI.17 — aria-describedby links input to error message when errorId provided', () => {
-    render(
-      <AmountInput
-        value="50.00"
-        onChange={() => {}}
-        errorId="amount-error"
-      />,
-    );
+    render(<AmountInput value="50.00" onChange={() => {}} errorId="amount-error" />);
     const input = screen.getByLabelText('Monto en USDC');
     expect(input).toHaveAttribute('aria-describedby', 'amount-error');
   });
@@ -214,13 +201,7 @@ describe('AmountInput', () => {
   });
 
   it('AI.19 — aria-invalid=true when invalid prop is true', () => {
-    render(
-      <AmountInput
-        value="50.00"
-        onChange={() => {}}
-        invalid
-      />,
-    );
+    render(<AmountInput value="50.00" onChange={() => {}} invalid />);
     const input = screen.getByLabelText('Monto en USDC');
     expect(input).toHaveAttribute('aria-invalid', 'true');
   });

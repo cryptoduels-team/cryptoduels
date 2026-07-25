@@ -1,4 +1,4 @@
-import { isAddressEqual, parseEventLogs, erc20Abi, type Hash, type PublicClient } from 'viem';
+import { erc20Abi, type Hash, isAddressEqual, type PublicClient, parseEventLogs } from 'viem';
 import { USDC_ADDRESS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 
@@ -89,7 +89,9 @@ export async function verifyDepositEvent(
     args: { player: playerAddress },
   });
   if (logs.length === 0) {
-    throw new Error('Deposited event not found in Vault contract logs — deposit may not have been recorded');
+    throw new Error(
+      'Deposited event not found in Vault contract logs — deposit may not have been recorded',
+    );
   }
   const depositedAmount = logs[0].args.amount;
   if (depositedAmount !== expectedAmount) {

@@ -49,18 +49,14 @@ describe('NumberVisual', () => {
   });
 
   it('renders padded initial 0 before any scramble tick when not revealed', () => {
-    const { container } = render(
-      <NumberVisual value={42} isRevealed={false} />,
-    );
+    const { container } = render(<NumberVisual value={42} isRevealed={false} />);
 
     const expected = String(0).padStart(2, FIGURE_SPACE);
     expect(getDisplayedNumber(container)).toBe(expected);
   });
 
   it('changes display value every SCRAMBLE_MS while not revealed', () => {
-    const { container } = render(
-      <NumberVisual value={42} isRevealed={false} />,
-    );
+    const { container } = render(<NumberVisual value={42} isRevealed={false} />);
 
     act(() => {
       vi.advanceTimersByTime(SCRAMBLE_MS);
@@ -76,17 +72,13 @@ describe('NumberVisual', () => {
   });
 
   it('shows `value` immediately when isRevealed=true from initial mount', () => {
-    const { container } = render(
-      <NumberVisual value={42} isRevealed={true} />,
-    );
+    const { container } = render(<NumberVisual value={42} isRevealed={true} />);
 
     expect(getDisplayedNumber(container)).toBe(String(42).padStart(2, FIGURE_SPACE));
   });
 
   it('switches to `value` on reveal transition (false → true)', () => {
-    const { container, rerender } = render(
-      <NumberVisual value={73} isRevealed={false} />,
-    );
+    const { container, rerender } = render(<NumberVisual value={73} isRevealed={false} />);
 
     act(() => {
       vi.advanceTimersByTime(SCRAMBLE_MS * 3);
@@ -98,9 +90,7 @@ describe('NumberVisual', () => {
   });
 
   it('stops scrambling after reveal (no further ticks consumed)', () => {
-    const { container, rerender } = render(
-      <NumberVisual value={42} isRevealed={false} />,
-    );
+    const { container, rerender } = render(<NumberVisual value={42} isRevealed={false} />);
 
     act(() => {
       vi.advanceTimersByTime(SCRAMBLE_MS);
@@ -118,9 +108,7 @@ describe('NumberVisual', () => {
   });
 
   it('clears scramble interval on unmount (no leak)', () => {
-    const { unmount } = render(
-      <NumberVisual value={42} isRevealed={false} />,
-    );
+    const { unmount } = render(<NumberVisual value={42} isRevealed={false} />);
 
     act(() => {
       vi.advanceTimersByTime(SCRAMBLE_MS);
@@ -132,9 +120,7 @@ describe('NumberVisual', () => {
   });
 
   it('updates `value` while revealed without restarting the scramble', () => {
-    const { container, rerender } = render(
-      <NumberVisual value={10} isRevealed={true} />,
-    );
+    const { container, rerender } = render(<NumberVisual value={10} isRevealed={true} />);
 
     expect(getDisplayedNumber(container)).toBe(String(10).padStart(2, FIGURE_SPACE));
 
@@ -145,23 +131,17 @@ describe('NumberVisual', () => {
   });
 
   it('accepts comparison="winner" without throwing (R2 T1)', () => {
-    const { container } = render(
-      <NumberVisual value={42} isRevealed={true} comparison="winner" />,
-    );
+    const { container } = render(<NumberVisual value={42} isRevealed={true} comparison="winner" />);
     expect(getDisplayedNumber(container)).toBe(String(42).padStart(2, FIGURE_SPACE));
   });
 
   it('accepts comparison="dimmed" without throwing (R2 T1)', () => {
-    const { container } = render(
-      <NumberVisual value={42} isRevealed={true} comparison="dimmed" />,
-    );
+    const { container } = render(<NumberVisual value={42} isRevealed={true} comparison="dimmed" />);
     expect(getDisplayedNumber(container)).toBe(String(42).padStart(2, FIGURE_SPACE));
   });
 
   it('comparison defaults to "idle" when omitted (R2 T1)', () => {
-    const { container } = render(
-      <NumberVisual value={42} isRevealed={true} />,
-    );
+    const { container } = render(<NumberVisual value={42} isRevealed={true} />);
     expect(getDisplayedNumber(container)).toBe(String(42).padStart(2, FIGURE_SPACE));
   });
 

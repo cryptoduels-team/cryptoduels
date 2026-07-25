@@ -8,11 +8,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { WorkerDuelStatus } from '../duels/state.js';
 import {
   CHESS,
-  COIN_FLIP,
-  PLAYER1,
-  PLAYER2,
   createTestContext,
   makeLog,
+  PLAYER1,
+  PLAYER2,
   type TestContext,
 } from './processor-test-helpers.js';
 

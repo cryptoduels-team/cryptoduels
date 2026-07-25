@@ -16,11 +16,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import {
-  type Mocks,
-  TX_HASH,
   createReaper,
+  type Mocks,
   makeDuel,
   makeMocks,
+  TX_HASH,
 } from './duel-reaper-test-helpers.js';
 
 vi.mock('../logger.js', () => ({
@@ -67,9 +67,7 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
 
     createReaper(mocks, { reaperIntervalMs: 30_000, reaperInstantTimeoutMs: 30_000 });
 
-    const warns = warnMock.mock.calls.filter(
-      (c) => c[0] === 'reaper:config_warn',
-    );
+    const warns = warnMock.mock.calls.filter((c) => c[0] === 'reaper:config_warn');
     expect(warns.length).toBe(1);
   });
 
@@ -84,9 +82,7 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
     const now = Date.now();
     const exactBoundary = makeDuel({ createdAt: now - 30_000 });
     mocks.duelState.getActiveDuels.mockReturnValue([exactBoundary]);
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.ACTIVE, 999n),
-    );
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 999n));
     mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
 
     vi.setSystemTime(now);
@@ -107,9 +103,7 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
     });
     const duel = makeDuel({ createdAt: Date.now() - 60_000 });
     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
-    );
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 1000n));
     // currentBlock - createdBlock = 100 (exactly the threshold)
     mocks.publicClient.getBlockNumber.mockResolvedValue(1100n);
     mocks.creator.emergencyCancel.mockResolvedValue({
@@ -136,19 +130,13 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
     const reaper = createReaper(mocks);
     const now = Date.now();
     // duel created 60s ago — ageMs MUST be ~60000, not ~2*now
-    mocks.duelState.getActiveDuels.mockReturnValue([
-      makeDuel({ createdAt: now - 60_000 }),
-    ]);
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.RESOLVED),
-    );
+    mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ createdAt: now - 60_000 })]);
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
     vi.setSystemTime(now);
 
     await reaper.tick();
 
-    const selfHealLog = warnMock.mock.calls.find(
-      (c) => c[0] === 'reaper:self_heal_resolved',
-    );
+    const selfHealLog = warnMock.mock.calls.find((c) => c[0] === 'reaper:self_heal_resolved');
     expect(selfHealLog).toBeDefined();
     const payload = selfHealLog?.[1] as { ageMs?: number } | undefined;
     // ageMs ~ 60000 means subtraction. Mutation (+) would produce ~2*now.
@@ -173,9 +161,7 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
     // Tick handles error per-duel; we verify the error log was emitted
     await reaper.tick();
 
-    const tupleErrors = errorMock.mock.calls.filter(
-      (c) => c[0] === 'reaper:duel_error',
-    );
+    const tupleErrors = errorMock.mock.calls.filter((c) => c[0] === 'reaper:duel_error');
     expect(tupleErrors.length).toBe(1);
     const payload = tupleErrors[0][1] as { error?: string } | undefined;
     expect(payload?.error).toMatch(/Unexpected duel tuple shape/);
@@ -193,9 +179,7 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
       return Promise.resolve();
     });
     mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.RESOLVED),
-    );
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
 
     const loggerMod = await import('../logger.js');
     const errorMock = vi.mocked(loggerMod.logger.error);

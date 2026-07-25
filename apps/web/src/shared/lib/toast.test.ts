@@ -54,7 +54,10 @@ describe('toast — variant helpers proxy sileo', () => {
   it('TST.1 — success() invokes sileo.success with title+description, returns ID', async () => {
     const toast = await importFreshToast();
     const id = toast.success('Victoria', 'Has ganado');
-    expect(sileoMock.success).toHaveBeenCalledWith({ title: 'Victoria', description: 'Has ganado' });
+    expect(sileoMock.success).toHaveBeenCalledWith({
+      title: 'Victoria',
+      description: 'Has ganado',
+    });
     expect(id).toBe('id-success-Victoria');
   });
 

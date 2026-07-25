@@ -13,9 +13,9 @@
  */
 
 import { act, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { use } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockUseAccount,
@@ -45,10 +45,9 @@ vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
   usePlayerBalance: (address: unknown) => mockUsePlayerBalance(address),
 }));
 
- 
-import { Web3WalletBridge } from '@/wallet/providers/Web3WalletBridge';
- 
 import { WalletContext, type WalletContextValue } from '@/wallet/context/WalletContext';
+
+import { Web3WalletBridge } from '@/wallet/providers/Web3WalletBridge';
 
 function ContextProbe({ onValue }: { onValue: (v: WalletContextValue | null) => void }) {
   const ctx = use(WalletContext);
@@ -56,10 +55,7 @@ function ContextProbe({ onValue }: { onValue: (v: WalletContextValue | null) => 
   return <div data-testid="probe" />;
 }
 
-function renderBridge(
-  children?: ReactNode,
-  onValue?: (v: WalletContextValue | null) => void,
-) {
+function renderBridge(children?: ReactNode, onValue?: (v: WalletContextValue | null) => void) {
   const probe = onValue ?? (() => {});
   return render(
     <Web3WalletBridge>
@@ -104,11 +100,11 @@ describe('Web3WalletBridge — context value', () => {
       captured = v;
     });
     expect(captured).not.toBeNull();
-    expect(captured!.address).toBe('0xabc1234567890abcdef1234567890abcdef12345');
-    expect(captured!.isConnected).toBe(true);
-    expect(captured!.balance).toBe('100.00');
-    expect(captured!.escrowBalance).toBe('0.00');
-    expect(captured!.transactions).toEqual([]);
+    expect(captured?.address).toBe('0xabc1234567890abcdef1234567890abcdef12345');
+    expect(captured?.isConnected).toBe(true);
+    expect(captured?.balance).toBe('100.00');
+    expect(captured?.escrowBalance).toBe('0.00');
+    expect(captured?.transactions).toEqual([]);
   });
 
   it('W3B.2 — address undefined: context.address coerces to null', () => {
@@ -116,7 +112,7 @@ describe('Web3WalletBridge — context value', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured!.address).toBeNull();
+    expect(captured?.address).toBeNull();
   });
 
   it('W3B.3 — balance formatted null: falls back to "0"', () => {
@@ -125,7 +121,7 @@ describe('Web3WalletBridge — context value', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured!.balance).toBe('0');
+    expect(captured?.balance).toBe('0');
   });
 });
 
@@ -142,7 +138,7 @@ describe('Web3WalletBridge — connect() branches', () => {
     });
 
     await act(async () => {
-      await captured!.connect();
+      await captured?.connect();
     });
 
     expect(show).toHaveBeenCalledTimes(1);
@@ -163,7 +159,7 @@ describe('Web3WalletBridge — connect() branches', () => {
     });
 
     await act(async () => {
-      await captured!.connect();
+      await captured?.connect();
     });
 
     expect(connectAsync).toHaveBeenCalledWith({ connector: { id: 'injected' } });
@@ -181,7 +177,7 @@ describe('Web3WalletBridge — connect() branches', () => {
 
     await expect(
       act(async () => {
-        await captured!.connect();
+        await captured?.connect();
       }),
     ).rejects.toThrow('No wallet connector available');
     expect(connectAsync).not.toHaveBeenCalled();
@@ -279,9 +275,9 @@ describe('Web3WalletBridge — modal API wiring', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured!.openConnectModal).toBe(show);
-    expect(captured!.closeConnectModal).toBe(hide);
-    expect(captured!.isConnectModalOpen).toBe(true);
+    expect(captured?.openConnectModal).toBe(show);
+    expect(captured?.closeConnectModal).toBe(hide);
+    expect(captured?.isConnectModalOpen).toBe(true);
   });
 
   it('W3B.11 — show undefined: openConnectModal is a safe no-op that logs a diagnostic', () => {
@@ -294,7 +290,7 @@ describe('Web3WalletBridge — modal API wiring', () => {
     });
 
     // Must not throw TypeError — it's a wrapped no-op.
-    expect(() => captured!.openConnectModal()).not.toThrow();
+    expect(() => captured?.openConnectModal()).not.toThrow();
     expect(consoleError).toHaveBeenCalledWith(
       '[Web3WalletBridge] openConnectModal called before TantoProvider ready',
     );
@@ -310,7 +306,7 @@ describe('Web3WalletBridge — modal API wiring', () => {
       captured = v;
     });
 
-    expect(() => captured!.closeConnectModal()).not.toThrow();
+    expect(() => captured?.closeConnectModal()).not.toThrow();
     expect(consoleError).toHaveBeenCalledWith(
       '[Web3WalletBridge] closeConnectModal called before TantoProvider ready',
     );
@@ -326,7 +322,7 @@ describe('Web3WalletBridge — disconnect wiring', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured!.disconnect).toBe(disconnect);
+    expect(captured?.disconnect).toBe(disconnect);
   });
 });
 

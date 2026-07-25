@@ -50,11 +50,7 @@ const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
-function makeLog(
-  eventName: string,
-  args: Record<string, unknown>,
-  overrides?: Partial<Log>,
-): Log {
+function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === eventName,
   ) as AbiEvent | undefined;
@@ -134,16 +130,7 @@ function makePublicClient(
   vrfHash = '0x0000000000000000000000000000000000000000000000000000000000000000',
 ) {
   return {
-    readContract: vi.fn().mockResolvedValue([
-      PLAYER1,
-      PLAYER2,
-      1_000_000n,
-      0,
-      1,
-      1,
-      100n,
-      vrfHash,
-    ]),
+    readContract: vi.fn().mockResolvedValue([PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n, vrfHash]),
   };
 }
 
@@ -201,8 +188,7 @@ describe('EventProcessor mutation coverage — skill init', () => {
       // Both players received chess:game_start via deliveryManager
       const trackCalls = vi.mocked(dm.trackCritical).mock.calls;
       const startMessages = trackCalls.filter(
-        (c) =>
-          (c[1] as { type?: string })?.type === 'chess:game_start',
+        (c) => (c[1] as { type?: string })?.type === 'chess:game_start',
       );
       expect(startMessages.length).toBe(2); // one per player
     });
@@ -358,5 +344,4 @@ describe('EventProcessor mutation coverage — skill init', () => {
       );
     });
   });
-
 });

@@ -78,7 +78,9 @@ export function MatchmakingHeader({
       {/* WS connection status */}
       {!isWsReady && (
         <div className="relative z-10 mt-4">
-          <span role="status" aria-live="polite" className="font-body text-[13px] text-warning">Conectando al servidor…</span>
+          <span role="status" aria-live="polite" className="font-body text-[13px] text-warning">
+            Conectando al servidor…
+          </span>
         </div>
       )}
 

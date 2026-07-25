@@ -11,11 +11,7 @@
 import type { PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventListener } from './listener.js';
-import {
-  makeConfig,
-  makeHttpClient,
-  makeLog,
-} from './listener-mutation-coverage-test-helpers.js';
+import { makeConfig, makeHttpClient, makeLog } from './listener-mutation-coverage-test-helpers.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -280,10 +276,12 @@ describe('EventListener mutation coverage', () => {
       const unwatchFn = vi.fn();
       let onErrorCb: ((err: Error) => void) | undefined;
       const wsClient = {
-        watchContractEvent: vi.fn().mockImplementation((opts: { onError: (err: Error) => void }) => {
-          onErrorCb = opts.onError;
-          return unwatchFn;
-        }),
+        watchContractEvent: vi
+          .fn()
+          .mockImplementation((opts: { onError: (err: Error) => void }) => {
+            onErrorCb = opts.onError;
+            return unwatchFn;
+          }),
       } as unknown as PublicClient;
 
       const httpClient = makeHttpClient({ blockNumber: 100n });

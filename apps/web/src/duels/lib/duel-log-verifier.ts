@@ -114,7 +114,13 @@ export function extractAndVerifyDuelLog(
       onSkip?.({ reason: 'partial-decode', duelId, missing });
       continue;
     }
-    const verifiedResult: VerifiedResult = { winner, prize, seed, gameType, blockNumber: log.blockNumber ?? 0n };
+    const verifiedResult: VerifiedResult = {
+      winner,
+      prize,
+      seed,
+      gameType,
+      blockNumber: log.blockNumber ?? 0n,
+    };
     if (wsWinner && winner.toLowerCase() !== wsWinner.toLowerCase()) {
       return { state: 'mismatch', verifiedResult };
     }

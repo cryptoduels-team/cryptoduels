@@ -1,5 +1,5 @@
-import { queryOptions, type QueryFunctionContext } from '@tanstack/react-query';
-import { staleTimes, type StaleDomain } from './query-options.js';
+import { type QueryFunctionContext, queryOptions } from '@tanstack/react-query';
+import { type StaleDomain, staleTimes } from './query-options.js';
 
 /**
  * Creates query options compatible with both `useQuery` and `useSuspenseQuery`.
@@ -23,10 +23,7 @@ import { staleTimes, type StaleDomain } from './query-options.js';
  * // In Server Component (prefetch):
  * void queryClient.prefetchQuery(duelOptions);
  */
-export function createSuspenseQueryOptions<
-  TQueryFnData,
-  TData = TQueryFnData,
->(params: {
+export function createSuspenseQueryOptions<TQueryFnData, TData = TQueryFnData>(params: {
   queryKey: readonly unknown[];
   queryFn: (context: QueryFunctionContext) => Promise<TQueryFnData>;
   domain: StaleDomain;

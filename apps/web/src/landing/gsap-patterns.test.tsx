@@ -8,7 +8,7 @@
  */
 
 import { render } from '@testing-library/react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Shared GSAP mock infrastructure ───────────────────────────
 const { fromToInner, timelineSpy, toArraySpy } = vi.hoisted(() => {
@@ -24,7 +24,6 @@ const { fromToInner, timelineSpy, toArraySpy } = vi.hoisted(() => {
 
 vi.mock('@gsap/react', () => ({
   useGSAP: (fn: () => void) => {
-     
     const React = require('react');
     React.useEffect(() => {
       fn();
@@ -58,9 +57,8 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
- 
 import { HeroReveal } from '@/landing/HeroReveal';
- 
+
 import { ScrollReveal } from '@/landing/ScrollReveal';
 
 // ─── Test 1: autoAlpha in HeroReveal ──────────────────────────

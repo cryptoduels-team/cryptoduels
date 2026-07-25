@@ -39,9 +39,7 @@ describe('BotOfferState — render contract', () => {
     // RAE: "Hemos buscado durante 0:05. ¿Quieres aceptar un duelo contra un oponente bot?"
     // Match the full body sentence to avoid colliding with the Aceptar button's
     // aria-label which also contains "oponente bot".
-    expect(
-      screen.getByText(/Hemos buscado durante.*oponente bot/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Hemos buscado durante.*oponente bot/i)).toBeInTheDocument();
   });
 
   it('BO.3 — countdown reflects expiresInMs in whole seconds and updates on prop change', () => {
@@ -102,12 +100,7 @@ describe('BotOfferState — render contract', () => {
 
   it('BO.6 — handles zero expiresInMs without crashing', () => {
     render(
-      <BotOfferState
-        expiresInMs={0}
-        onAccept={() => {}}
-        onDecline={() => {}}
-        elapsedSeconds={5}
-      />,
+      <BotOfferState expiresInMs={0} onAccept={() => {}} onDecline={() => {}} elapsedSeconds={5} />,
     );
 
     expect(screen.getByRole('timer')).toHaveTextContent('0');

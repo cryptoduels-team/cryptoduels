@@ -3,8 +3,8 @@
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  */
 
-import type { Redis } from 'ioredis';
 import fc from 'fast-check';
+import type { Redis } from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayerMutex } from './player-mutex.js';
 
@@ -149,43 +149,44 @@ describe('PlayerMutex · property-based invariants', () => {
 
   it('INV-MutexTokenIsolation — release usa MISMO token que acquire generó', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 0, max: 100 }),
-        async (addrSeed) => {
-          const redis = makeMockRedis();
-          const mutex = new PlayerMutex(asRedis(redis));
-          const addr = addressFromSeed(addrSeed);
+      fc.asyncProperty(fc.integer({ min: 0, max: 100 }), async (addrSeed) => {
+        const redis = makeMockRedis();
+        const mutex = new PlayerMutex(asRedis(redis));
+        const addr = addressFromSeed(addrSeed);
 
-          const release = await mutex.acquire(addr);
-          // Sanity: release returned non-null (set returned 'OK').
-          expect(release).not.toBeNull();
+        const release = await mutex.acquire(addr);
+        // Sanity: release returned non-null (set returned 'OK').
+        expect(release).not.toBeNull();
 
-          // Capture token from acquire's set call BEFORE invoking release.
-          const setArgs = redis.set.mock.calls[0] as unknown as readonly [string, string, ...unknown[]];
-          const acquireToken = setArgs[1];
+        // Capture token from acquire's set call BEFORE invoking release.
+        const setArgs = redis.set.mock.calls[0] as unknown as readonly [
+          string,
+          string,
+          ...unknown[],
+        ];
+        const acquireToken = setArgs[1];
 
-          // biome-ignore lint/style/noNonNullAssertion: verified non-null by prior expect
-          await release!();
+        // biome-ignore lint/style/noNonNullAssertion: verified non-null by prior expect
+        await release!();
 
-          // Invariant 1: eval invoked exactly once.
-          expect(redis.eval).toHaveBeenCalledOnce();
+        // Invariant 1: eval invoked exactly once.
+        expect(redis.eval).toHaveBeenCalledOnce();
 
-          // Invariant 2: eval received the SAME token + key passed to acquire.
-          const evalArgs = redis.eval.mock.calls[0] as unknown as readonly [
-            string,
-            number,
-            string,
-            string,
-          ];
-          const [script, _keyCount, evalKey, evalToken] = evalArgs;
-          // Stricter than `toContain('redis.call')`: detect refactors that swap
-          // GET↔DEL or replace one of the two operations with something else.
-          expect(script).toContain('GET');
-          expect(script).toContain('DEL');
-          expect(evalKey).toBe(`lock:player:${addr}`);
-          expect(evalToken).toBe(acquireToken);
-        },
-      ),
+        // Invariant 2: eval received the SAME token + key passed to acquire.
+        const evalArgs = redis.eval.mock.calls[0] as unknown as readonly [
+          string,
+          number,
+          string,
+          string,
+        ];
+        const [script, _keyCount, evalKey, evalToken] = evalArgs;
+        // Stricter than `toContain('redis.call')`: detect refactors that swap
+        // GET↔DEL or replace one of the two operations with something else.
+        expect(script).toContain('GET');
+        expect(script).toContain('DEL');
+        expect(evalKey).toBe(`lock:player:${addr}`);
+        expect(evalToken).toBe(acquireToken);
+      }),
       { numRuns: 25 },
     );
   });

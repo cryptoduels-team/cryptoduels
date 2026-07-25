@@ -8,9 +8,7 @@ interface PerformSiweAuthParams {
   ws: WebSocket;
 }
 
-type PerformSiweAuthResult =
-  | { ok: true }
-  | { ok: false; error: string; isUserRejected: boolean };
+type PerformSiweAuthResult = { ok: true } | { ok: false; error: string; isUserRejected: boolean };
 
 /**
  * Build SIWE message, sign with wallet, and send auth:siwe to server.

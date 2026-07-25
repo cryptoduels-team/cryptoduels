@@ -180,7 +180,6 @@ vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: () => wsContextRef.current,
 }));
 
- 
 import { LiveDuelContent } from '@/duels/ui/LiveDuelContent';
 
 function buildVrfPlugin() {
@@ -304,10 +303,7 @@ describe('LiveDuelContent — VRF phase rendering', () => {
       });
     });
     expect(screen.getByTestId('error-boundary-stub')).toBeInTheDocument();
-    expect(screen.getByTestId('game-animation-stub')).toHaveAttribute(
-      'data-winner',
-      winner,
-    );
+    expect(screen.getByTestId('game-animation-stub')).toHaveAttribute('data-winner', winner);
   });
 
   it('LDC.8 — phase=result after RESOLVED_NO_ANIMATION → ResultState stub', () => {
@@ -326,10 +322,7 @@ describe('LiveDuelContent — VRF phase rendering', () => {
         gameResult: null,
       });
     });
-    expect(screen.getByTestId('result-state-stub')).toHaveAttribute(
-      'data-outcome',
-      'lose',
-    );
+    expect(screen.getByTestId('result-state-stub')).toHaveAttribute('data-outcome', 'lose');
   });
 });
 
@@ -345,9 +338,7 @@ describe('LiveDuelContent — handlers wiring', () => {
     expect(screen.getByTestId('resolving-state-stub')).toBeInTheDocument();
     // ws.send invoked with duel:choose
     const sendCalls = sendSpy.mock.calls.map((c) => c[0]);
-    const choose = sendCalls.find(
-      (m: { type: string }) => m?.type === 'duel:choose',
-    );
+    const choose = sendCalls.find((m: { type: string }) => m?.type === 'duel:choose');
     expect(choose).toMatchObject({
       type: 'duel:choose',
       payload: expect.objectContaining({ duelId: 'duel-42', choice: 'CARA' }),
@@ -391,9 +382,6 @@ describe('LiveDuelContent — Bot indicator + DuelNav wiring', () => {
 
   it('LDC.12 — phase !== "result" sets DuelNav hideBalance=true', () => {
     render(<LiveDuelContent />);
-    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute(
-      'data-hide-balance',
-      'true',
-    );
+    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });
 });

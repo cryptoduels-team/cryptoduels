@@ -1,7 +1,7 @@
 'use client';
 
-import { m } from 'motion/react';
 import { useRnsName } from '@sky-mavis/tanto-widget';
+import { m } from 'motion/react';
 import { truncateAddress } from '@/shared/lib/format';
 
 interface PlayerNameProps {

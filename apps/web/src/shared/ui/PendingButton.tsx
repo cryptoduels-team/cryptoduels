@@ -18,11 +18,7 @@ export function PendingButton({ children, disabled, ...props }: PendingButtonPro
   const { pending } = useFormStatus();
 
   return (
-    <button
-      disabled={disabled || pending}
-      aria-busy={pending || undefined}
-      {...props}
-    >
+    <button disabled={disabled || pending} aria-busy={pending || undefined} {...props}>
       {pending ? (
         <span className="inline-flex items-center gap-2">
           <SpinnerGap className="h-4 w-4 animate-spin" aria-hidden="true" />

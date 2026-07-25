@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { useWsContext } from '@/ws/WebSocketProvider';
+import { useEffect, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
+import { useWsContext } from '@/ws/WebSocketProvider';
 
 const TICK_INTERVAL_MS = 250;
 const DEFAULT_SECONDS_LEFT = 5;
@@ -35,8 +35,8 @@ export function PongDisconnectBanner() {
 
   const secondsLeft =
     startedAtMs !== null && graceMs !== null
-      // eslint-disable-next-line react-hooks/purity -- tick-driven countdown display; component re-renders every 250ms to show live wall-clock (canonical tick-display pattern)
-      ? Math.max(0, Math.ceil((graceMs - (Date.now() - startedAtMs)) / 1000))
+      ? // eslint-disable-next-line react-hooks/purity -- tick-driven countdown display; component re-renders every 250ms to show live wall-clock (canonical tick-display pattern)
+        Math.max(0, Math.ceil((graceMs - (Date.now() - startedAtMs)) / 1000))
       : DEFAULT_SECONDS_LEFT;
 
   return (

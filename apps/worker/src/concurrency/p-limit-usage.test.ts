@@ -9,7 +9,7 @@
  * import time (RED phase) until p-limit is added to package.json.
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 describe('p-limit — bounded parallelism', () => {
   describe('p-limit usage', () => {
@@ -24,7 +24,11 @@ describe('p-limit — bounded parallelism', () => {
       // Since p-limit is not installed, this will FAIL at import time (RED).
       const pLimitModule = await import('p-limit');
       // p-limit v4 exports a default function.
-      const pLimit = (pLimitModule as unknown as { default: (n: number) => (fn: () => Promise<void>) => Promise<void> }).default;
+      const pLimit = (
+        pLimitModule as unknown as {
+          default: (n: number) => (fn: () => Promise<void>) => Promise<void>;
+        }
+      ).default;
 
       const limit = pLimit(8);
       let running = 0;
@@ -56,7 +60,11 @@ describe('p-limit — bounded parallelism', () => {
     // bounded parallelism; the AbortError rejection is a separate concern.
     it.skip('PL.2 — clearQueue on shutdown rejects pending tasks with AbortError', async () => {
       const pLimitModule = await import('p-limit');
-      const pLimit = (pLimitModule as unknown as { default: (n: number) => (fn: () => Promise<void>) => Promise<void> }).default;
+      const pLimit = (
+        pLimitModule as unknown as {
+          default: (n: number) => (fn: () => Promise<void>) => Promise<void>;
+        }
+      ).default;
 
       const limit = pLimit(2);
 

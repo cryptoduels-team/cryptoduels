@@ -113,7 +113,7 @@ export function useMockDuelMachine({
       return;
     }
 
-    if (!gamePlugin || gamePlugin.resolutionMode !== 'vrf') {
+    if (gamePlugin?.resolutionMode !== 'vrf') {
       // Reaching here means the registry advertised a gameId we cannot resolve
       // (validateGameId + getGame upstream should have prevented it). Treat as
       // a programmer-visible error, not a fabricated outcome.

@@ -6,17 +6,16 @@
  * deliveryManager, publicClient, and bus.
  */
 
-import type { PublicClient } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkerDuelStatus } from '../duels/state.js';
 import {
   COIN_FLIP,
-  PLAYER1,
-  PLAYER2,
-  TX_HASH,
   createTestContext,
   makeLog,
+  PLAYER1,
+  PLAYER2,
   type TestContext,
+  TX_HASH,
 } from './processor-test-helpers.js';
 
 // ── Tests ─────────────────────────────────────────────────────────────
@@ -430,8 +429,10 @@ describe('EventProcessor', () => {
 
     it('P.17 — mixed batch (1 success + 1 revert) → only success event processed', async () => {
       const ctx = createTestContext();
-      const TX_SUCCESS = '0x1111111111111111111111111111111111111111111111111111111111111111' as `0x${string}`;
-      const TX_REVERT = '0x2222222222222222222222222222222222222222222222222222222222222222' as `0x${string}`;
+      const TX_SUCCESS =
+        '0x1111111111111111111111111111111111111111111111111111111111111111' as `0x${string}`;
+      const TX_REVERT =
+        '0x2222222222222222222222222222222222222222222222222222222222222222' as `0x${string}`;
 
       const mockGetReceipt = vi.fn().mockImplementation(({ hash }: { hash: string }) => {
         if (hash === TX_SUCCESS) return Promise.resolve({ status: 'success' });
@@ -442,23 +443,31 @@ describe('EventProcessor', () => {
         configurable: true,
       });
 
-      const successLog = makeLog('DuelCreated', {
-        duelId: 1n,
-        player1: PLAYER1,
-        player2: PLAYER2,
-        gameType: COIN_FLIP,
-        tierId: 1,
-        entryAmount: 1_000000n,
-      }, { transactionHash: TX_SUCCESS });
+      const successLog = makeLog(
+        'DuelCreated',
+        {
+          duelId: 1n,
+          player1: PLAYER1,
+          player2: PLAYER2,
+          gameType: COIN_FLIP,
+          tierId: 1,
+          entryAmount: 1_000000n,
+        },
+        { transactionHash: TX_SUCCESS },
+      );
 
-      const revertLog = makeLog('DuelCreated', {
-        duelId: 2n,
-        player1: PLAYER1,
-        player2: PLAYER2,
-        gameType: COIN_FLIP,
-        tierId: 1,
-        entryAmount: 1_000000n,
-      }, { transactionHash: TX_REVERT });
+      const revertLog = makeLog(
+        'DuelCreated',
+        {
+          duelId: 2n,
+          player1: PLAYER1,
+          player2: PLAYER2,
+          gameType: COIN_FLIP,
+          tierId: 1,
+          entryAmount: 1_000000n,
+        },
+        { transactionHash: TX_REVERT },
+      );
 
       await ctx.processor.processLogs([successLog, revertLog]);
 
@@ -528,19 +537,27 @@ describe('EventProcessor', () => {
       });
 
       // Two events from the same transaction
-      const log1 = makeLog('Deposited', {
-        player: PLAYER1,
-        amount: 1_000000n,
-      }, { transactionHash: TX_HASH, logIndex: 0 });
+      const log1 = makeLog(
+        'Deposited',
+        {
+          player: PLAYER1,
+          amount: 1_000000n,
+        },
+        { transactionHash: TX_HASH, logIndex: 0 },
+      );
 
-      const log2 = makeLog('DuelCreated', {
-        duelId: 1n,
-        player1: PLAYER1,
-        player2: PLAYER2,
-        gameType: COIN_FLIP,
-        tierId: 1,
-        entryAmount: 1_000000n,
-      }, { transactionHash: TX_HASH, logIndex: 1 });
+      const log2 = makeLog(
+        'DuelCreated',
+        {
+          duelId: 1n,
+          player1: PLAYER1,
+          player2: PLAYER2,
+          gameType: COIN_FLIP,
+          tierId: 1,
+          entryAmount: 1_000000n,
+        },
+        { transactionHash: TX_HASH, logIndex: 1 },
+      );
 
       await ctx.processor.processLogs([log1, log2]);
 

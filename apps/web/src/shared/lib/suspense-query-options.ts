@@ -1,8 +1,4 @@
-import {
-  queryOptions,
-  type QueryFunction,
-  type QueryKey,
-} from "@tanstack/react-query";
+import { type QueryFunction, type QueryKey, queryOptions } from '@tanstack/react-query';
 
 interface SuspenseQueryOptions {
   staleTime?: number;

@@ -5,9 +5,9 @@
  * No lifecycle methods — Redis manages memory via TTL.
  */
 
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { NonceManager } from './nonce.js';
 import Redis from 'ioredis-mock';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NonceManager } from './nonce.js';
 
 vi.mock('../logger.js', () => ({
   logger: {

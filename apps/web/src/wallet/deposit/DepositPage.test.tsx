@@ -18,8 +18,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DepositPage } from '@/wallet/deposit/DepositPage';
 import { makeFlow } from '@/wallet/deposit/__fixtures__/depositFlow';
+import { DepositPage } from '@/wallet/deposit/DepositPage';
 
 // === Mocks ===
 
@@ -332,17 +332,20 @@ describe('DepositPage — wallet-disconnect guard', () => {
   it.each([
     ['done' as const, 'Depositado', null],
     ['error' as const, 'Reintentar', 'rpc failed'],
-  ])('DP.28 — step=%s + address=undefined: CTA enabled, click invokes reset()', async (step, label, error) => {
-    const user = userEvent.setup();
-    const flow = makeFlow({ step, error, address: undefined });
-    mockUseDepositFlow.mockReturnValue(flow);
-    render(<DepositPage />);
-    const cta = screen.getByRole('button', { name: label });
-    expect(cta).not.toBeDisabled();
-    await user.click(cta);
-    expect(flow.reset).toHaveBeenCalledTimes(1);
-    expect(flow.deposit).not.toHaveBeenCalled();
-  });
+  ])(
+    'DP.28 — step=%s + address=undefined: CTA enabled, click invokes reset()',
+    async (step, label, error) => {
+      const user = userEvent.setup();
+      const flow = makeFlow({ step, error, address: undefined });
+      mockUseDepositFlow.mockReturnValue(flow);
+      render(<DepositPage />);
+      const cta = screen.getByRole('button', { name: label });
+      expect(cta).not.toBeDisabled();
+      await user.click(cta);
+      expect(flow.reset).toHaveBeenCalledTimes(1);
+      expect(flow.deposit).not.toHaveBeenCalled();
+    },
+  );
 });
 
 // === IS_MOCK_MODE production-leak guard ===

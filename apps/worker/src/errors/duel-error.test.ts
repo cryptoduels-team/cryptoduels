@@ -1,12 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  DuelError,
-  PlayerNotFoundError,
-  InsufficientBalanceError,
   AlreadyInDuelError,
-  InvalidTierError,
+  DuelError,
   DuelNotActiveError,
-  type DuelErrorCode,
+  InsufficientBalanceError,
+  InvalidTierError,
+  PlayerNotFoundError,
 } from './duel-error.js';
 
 describe('DuelError', () => {

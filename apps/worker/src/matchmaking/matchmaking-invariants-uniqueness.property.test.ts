@@ -22,13 +22,13 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { MatchResult } from '../infra/interfaces.js';
-import { MatchmakingQueue } from './queue.js';
 import {
   arbAddr,
   arbGameType,
   arbTierId,
   arbUniqueAddrs,
 } from './matchmaking-invariants-test-helpers.js';
+import { MatchmakingQueue } from './queue.js';
 
 // ─── INV-3: Unicidad por jugador ──────────────────────────────────────
 
@@ -63,40 +63,37 @@ describe('INV-3 — Unicidad (every player in ≤1 queue AND ≤1 duel)', () => 
 
   it('after any random sequence of ops, no player is in queue AND duel simultaneously', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.array(arbOp, { minLength: 1, maxLength: 30 }),
-        async (ops) => {
-          const q = new MatchmakingQueue();
-          const known = new Set<string>();
+      fc.asyncProperty(fc.array(arbOp, { minLength: 1, maxLength: 30 }), async (ops) => {
+        const q = new MatchmakingQueue();
+        const known = new Set<string>();
 
-          for (const op of ops) {
-            if ('addr' in op) known.add(op.addr.toLowerCase());
+        for (const op of ops) {
+          if ('addr' in op) known.add(op.addr.toLowerCase());
 
-            switch (op.type) {
-              case 'join':
-                await q.addPlayer(op.addr, op.tierId, op.gameType);
-                break;
-              case 'remove':
-                await q.removePlayer(op.addr, false);
-                break;
-              case 'match':
-                await q.tryMatch(op.tierId, op.gameType);
-                break;
-              case 'clear':
-                await q.clearDuel(op.addr);
-                break;
-            }
-
-            // Invariant after EACH op: no player in both states.
-            for (const lower of known) {
-              const a = lower as `0x${string}`;
-              const inQueue = await q.isInQueue(a);
-              const inDuel = await q.isInDuel(a);
-              expect(inQueue && inDuel).toBe(false);
-            }
+          switch (op.type) {
+            case 'join':
+              await q.addPlayer(op.addr, op.tierId, op.gameType);
+              break;
+            case 'remove':
+              await q.removePlayer(op.addr, false);
+              break;
+            case 'match':
+              await q.tryMatch(op.tierId, op.gameType);
+              break;
+            case 'clear':
+              await q.clearDuel(op.addr);
+              break;
           }
-        },
-      ),
+
+          // Invariant after EACH op: no player in both states.
+          for (const lower of known) {
+            const a = lower as `0x${string}`;
+            const inQueue = await q.isInQueue(a);
+            const inDuel = await q.isInDuel(a);
+            expect(inQueue && inDuel).toBe(false);
+          }
+        }
+      }),
       { numRuns: 50 },
     );
   });
@@ -196,9 +193,7 @@ describe('INV-5 — Honestidad observable (counters reflect reality, no inflatio
           while ((await q.tryMatch(tierId, gameType)) !== null) {
             matchesDone++;
             // After each match: depth decreases by exactly 2
-            expect(await q.queueDepth(tierId, gameType)).toBe(
-              successfulJoins - 2 * matchesDone,
-            );
+            expect(await q.queueDepth(tierId, gameType)).toBe(successfulJoins - 2 * matchesDone);
           }
         },
       ),
@@ -245,9 +240,7 @@ describe('INV-5 — Honestidad observable (counters reflect reality, no inflatio
         arbGameType,
         arbTierId,
         async (addresses, gameType, tierId) => {
-          const even = addresses.length % 2 === 0
-            ? addresses
-            : addresses.slice(0, -1);
+          const even = addresses.length % 2 === 0 ? addresses : addresses.slice(0, -1);
           if (even.length < 2) return;
 
           const q = new MatchmakingQueue();
@@ -270,9 +263,7 @@ describe('INV-5 — Honestidad observable (counters reflect reality, no inflatio
             await q.clearDuel(even[2 * i]);
             // clearDuel of one player also clears its partner (pair invariant)
           }
-          expect(await q.getTotalInDuel()).toBe(
-            2 * (matches - Math.floor(matches / 2)),
-          );
+          expect(await q.getTotalInDuel()).toBe(2 * (matches - Math.floor(matches / 2)));
         },
       ),
       { numRuns: 50 },

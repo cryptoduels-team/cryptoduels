@@ -10,7 +10,11 @@ import type { GameId } from '@/history/data/types';
  *
  * Pattern mirrors `RegistryIconCoverage` from the P4.3 grade-up.
  */
-export const GAME_ID_LIST = ['coin-flip', 'dice-roll', 'higher-lower'] as const satisfies readonly GameId[];
+export const GAME_ID_LIST = [
+  'coin-flip',
+  'dice-roll',
+  'higher-lower',
+] as const satisfies readonly GameId[];
 
 export const GAME_ICON_COVERAGE: Record<GameId, boolean> = {
   'coin-flip': true,

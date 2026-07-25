@@ -29,9 +29,9 @@ describe('derivePhase — phase derivation', () => {
   });
 
   it('DP.3 — activeDuelId + matchPhase="matched": returns "found"', () => {
-    expect(
-      derivePhase({ lastError: null, activeDuelId: 'duel-123', matchPhase: 'matched' }),
-    ).toBe('found');
+    expect(derivePhase({ lastError: null, activeDuelId: 'duel-123', matchPhase: 'matched' })).toBe(
+      'found',
+    );
   });
 
   it('DP.4 — activeDuelId + matchPhase="resolving": returns "found"', () => {
@@ -41,33 +41,33 @@ describe('derivePhase — phase derivation', () => {
   });
 
   it('DP.5 — activeDuelId + matchPhase="resolved": returns "found"', () => {
-    expect(
-      derivePhase({ lastError: null, activeDuelId: 'duel-abc', matchPhase: 'resolved' }),
-    ).toBe('found');
+    expect(derivePhase({ lastError: null, activeDuelId: 'duel-abc', matchPhase: 'resolved' })).toBe(
+      'found',
+    );
   });
 
   it('DP.6 — matchPhase="offered": returns "offered"', () => {
-    expect(
-      derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'offered' }),
-    ).toBe('offered');
+    expect(derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'offered' })).toBe(
+      'offered',
+    );
   });
 
   it('DP.7 — matchPhase="pending": returns "matching" (NEW — was falling through to "searching")', () => {
-    expect(
-      derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'pending' }),
-    ).toBe('matching');
+    expect(derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'pending' })).toBe(
+      'matching',
+    );
   });
 
   it('DP.8 — matchPhase="searching": returns "searching" (default)', () => {
-    expect(
-      derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'searching' }),
-    ).toBe('searching');
+    expect(derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'searching' })).toBe(
+      'searching',
+    );
   });
 
   it('DP.9 — matchPhase="idle" (no-op state): returns "searching" (default fallthrough)', () => {
-    expect(
-      derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'idle' }),
-    ).toBe('searching');
+    expect(derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'idle' })).toBe(
+      'searching',
+    );
   });
 
   it('DP.10 — activeDuelId present but matchPhase="searching": returns "searching" (not found)', () => {

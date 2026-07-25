@@ -1,9 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
+  type ConnectionState,
   createConnectionStatusConfig,
   formatReconnectLabel,
-  type ConnectionState,
-  type ConnectionStatusVariant,
 } from './connection-status-config';
 
 describe('createConnectionStatusConfig', () => {
@@ -104,8 +103,6 @@ describe('formatReconnectLabel', () => {
   });
 
   it('uses custom base label', () => {
-    expect(formatReconnectLabel(1, 'Volviendo...')).toBe(
-      'Volviendo... (intento 1)',
-    );
+    expect(formatReconnectLabel(1, 'Volviendo...')).toBe('Volviendo... (intento 1)');
   });
 });

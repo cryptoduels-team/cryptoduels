@@ -25,16 +25,16 @@ import { logger } from '../logger.js';
 import { DuelCreator } from './creator.js';
 import {
   COIN_FLIP,
-  PLAYER1,
-  PLAYER2,
-  VAULT_ADDRESS,
-  VRF_ADDRESS,
-  VRF_CALLBACK_GAS_LIMIT,
   type Deps,
   makeCfg,
   makeNonceQueue,
   makePublicClient,
   makeWalletClient,
+  PLAYER1,
+  PLAYER2,
+  VAULT_ADDRESS,
+  VRF_ADDRESS,
+  VRF_CALLBACK_GAS_LIMIT,
 } from './creator-test-helpers.js';
 
 function buildCreator(overrides?: Partial<Deps>) {

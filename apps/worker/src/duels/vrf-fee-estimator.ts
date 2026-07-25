@@ -28,12 +28,8 @@ const L2_BASE_FEE_FALLBACK = 1_000_000_000n; // 1 gwei — Ronin L2 post-OP-Stac
 export const vrfCoordinatorAbi = parseAbi([
   'function estimateRequestRandomFee(uint256 callbackGasLimit, uint256 gasPrice) view returns (uint256)',
 ]);
-const vaultVrfOffsetAbi = parseAbi([
-  'function vrfGasPriceOffset() view returns (uint256)',
-]);
-const vaultVrfFeeFallbackAbi = parseAbi([
-  'function vrfFeeFallback() view returns (uint256)',
-]);
+const vaultVrfOffsetAbi = parseAbi(['function vrfGasPriceOffset() view returns (uint256)']);
+const vaultVrfFeeFallbackAbi = parseAbi(['function vrfFeeFallback() view returns (uint256)']);
 
 /**
  * Cascade step 2: read vault.vrfFeeFallback.

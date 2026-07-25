@@ -10,16 +10,16 @@
  * No behavior changes — pure extraction from executeBotMatch.
  */
 
-import { queueGameSuffix } from './instant-game-picker.js';
-import { logger } from '../logger.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import type { PublicClient } from 'viem';
-import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
-import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
+import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
+import { logger } from '../logger.js';
+import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
+import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
 import { BOT_RETRY_DELAY_MS } from './bot.js';
+import { queueGameSuffix } from './instant-game-picker.js';
 
 /** Maximum desync recovery attempts before giving up */
 const MAX_DESYNC_RECOVERIES = 3;
@@ -144,13 +144,25 @@ export function handleBotInDuelRetry(
   gameType: GameType | undefined,
   retryCounters: Map<string, number>,
   pendingTimers: Map<string, ReturnType<typeof setTimeout>>,
-  executeBotMatch: (tierId: number, gameType: GameType | undefined, deps: BotMatchDeps) => Promise<void>,
+  executeBotMatch: (
+    tierId: number,
+    gameType: GameType | undefined,
+    deps: BotMatchDeps,
+  ) => Promise<void>,
   deps: BotMatchDeps,
   queueKey: (tierId: number, gameType: GameType | undefined) => string,
-  isRetryExhausted: (key: string, tierId: number, gameType: GameType | undefined, logMsg: string, bus?: { emit(event: string, payload: Record<string, unknown>): void }) => boolean,
+  isRetryExhausted: (
+    key: string,
+    tierId: number,
+    gameType: GameType | undefined,
+    logMsg: string,
+    bus?: { emit(event: string, payload: Record<string, unknown>): void },
+  ) => boolean,
 ): boolean {
   const retryKey = queueKey(tierId, gameType);
-  if (isRetryExhausted(retryKey, tierId, gameType, 'bot:stale_induel_retries_exhausted', deps.bus)) {
+  if (
+    isRetryExhausted(retryKey, tierId, gameType, 'bot:stale_induel_retries_exhausted', deps.bus)
+  ) {
     return true; // exhausted
   }
   retryCounters.set(retryKey, (retryCounters.get(retryKey) ?? 0) + 1);

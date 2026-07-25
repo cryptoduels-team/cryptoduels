@@ -13,11 +13,7 @@
 export type PracticePhase = 'choosing' | 'playing' | 'result';
 
 /** Ordered tuple of all valid phases — useful for runtime checks and tests. */
-export const PRACTICE_PHASES: readonly PracticePhase[] = [
-  'choosing',
-  'playing',
-  'result',
-] as const;
+export const PRACTICE_PHASES: readonly PracticePhase[] = ['choosing', 'playing', 'result'] as const;
 
 /** Outcome of one completed practice game from the player's perspective. */
 export type PracticeOutcome = 'win' | 'loss' | 'draw';
@@ -41,12 +37,7 @@ export interface PracticeResult {
  * Mirrors GAME_META ids from @cryptoduels/shared — string literals for
  * decoupled import (avoids pulling in shared package at this layer).
  */
-export type PracticeGameId =
-  | 'coin-flip'
-  | 'dice'
-  | 'higher-lower'
-  | 'chess'
-  | 'pong';
+export type PracticeGameId = 'coin-flip' | 'dice' | 'higher-lower' | 'chess' | 'pong';
 
 /** Identifies which resolution strategy the game uses. */
 export type GameResolutionMode = 'instant' | 'interactive';

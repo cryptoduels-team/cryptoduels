@@ -38,9 +38,7 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
 
       if (next <= 0) {
         const opposingHasMaterial =
-          action.active === 'white'
-            ? action.blackHasMatingMaterial
-            : action.whiteHasMatingMaterial;
+          action.active === 'white' ? action.blackHasMatingMaterial : action.whiteHasMatingMaterial;
         const winnerColor = action.active === 'white' ? 'black' : 'white';
         const winner = opposingHasMaterial ? winnerColor : null;
         return action.active === 'white'
@@ -48,9 +46,7 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
           : { whiteMs: state.whiteMs, blackMs: 0, timedOut: true, winner };
       }
 
-      return action.active === 'white'
-        ? { ...state, whiteMs: next }
-        : { ...state, blackMs: next };
+      return action.active === 'white' ? { ...state, whiteMs: next } : { ...state, blackMs: next };
     }
     case 'SYNC': {
       // Server is the single source of truth. If it sends times > 0 while we
@@ -58,8 +54,7 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
       // contradicting our local timeout — clear it so the interval restarts.
       // If the server confirms the timeout, it sends chess:game_over (which
       // sets gameOver=true upstream); that path runs through the component.
-      const serverContradictsTimeout =
-        state.timedOut && action.whiteMs > 0 && action.blackMs > 0;
+      const serverContradictsTimeout = state.timedOut && action.whiteMs > 0 && action.blackMs > 0;
       return serverContradictsTimeout
         ? { whiteMs: action.whiteMs, blackMs: action.blackMs, timedOut: false, winner: null }
         : { ...state, whiteMs: action.whiteMs, blackMs: action.blackMs };

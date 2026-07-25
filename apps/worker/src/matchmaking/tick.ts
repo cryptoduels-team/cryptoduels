@@ -1,7 +1,7 @@
-import type { GameType } from "@cryptoduels/shared/src/types/duel.js";
-import type { ServerMessage } from "@cryptoduels/shared/src/types/message.js";
-import { logger } from "../logger.js";
-import { QUEUE_KEY } from "./redis-queue-keys.js";
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { logger } from '../logger.js';
+import { QUEUE_KEY } from './redis-queue-keys.js';
 
 export interface TickQueue {
   readonly gameType: number;
@@ -13,11 +13,7 @@ export interface TickQueue {
 
 export interface TickRedis {
   readonly zcard: (key: string) => Promise<number>;
-  readonly zrange: (
-    key: string,
-    start: number,
-    end: number,
-  ) => Promise<string[]>;
+  readonly zrange: (key: string, start: number, end: number) => Promise<string[]>;
 }
 
 export interface MatchmakingTickOptions {
@@ -47,7 +43,7 @@ export function createMatchmakingTick({
         await queue.tryMatch(queue.gameType, queue.tierUsdc);
         await queue.updateStats(queue.gameType, queue.tierUsdc);
       } catch (err) {
-        logger.error("matchmaking:tick_error", {
+        logger.error('matchmaking:tick_error', {
           gameType: queue.gameType,
           tierUsdc: queue.tierUsdc,
           error: err instanceof Error ? err.message : String(err),
@@ -66,12 +62,12 @@ export function createMatchmakingTick({
       try {
         for (const addr of players) {
           sessions.notifyPlayer(addr as `0x${string}`, {
-            type: "queue:heartbeat" as const,
+            type: 'queue:heartbeat' as const,
             payload: { queueDepth: depth },
           });
         }
       } catch (err) {
-        logger.error("matchmaking:heartbeat_error", {
+        logger.error('matchmaking:heartbeat_error', {
           error: err instanceof Error ? err.message : String(err),
         });
       }

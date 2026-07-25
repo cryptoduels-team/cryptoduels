@@ -37,12 +37,8 @@ function resolveHardforkBlock(): bigint {
 }
 
 /** Chunk sizes for eth_getLogs — configurable via env, Ronin-specific limits. */
-const CHUNK_PRE_L2 = Number(
-  process.env.RONIN_MAX_BLOCK_RANGE_PRE_L2 ?? '200',
-);
-const CHUNK_POST_L2 = Number(
-  process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? '500',
-);
+const CHUNK_PRE_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_PRE_L2 ?? '200');
+const CHUNK_POST_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? '500');
 
 /** Wall-clock gap threshold: < 1800s → incremental, >= 1800s → full replay. */
 export const INCREMENTAL_THRESHOLD_SECONDS = 1800;
@@ -266,7 +262,7 @@ export class EventListener {
           startBlock: deployBlock.toString(),
         });
       } else {
-        this.lastProcessedBlock = (await getBlockNumberSafe(this.httpClient));
+        this.lastProcessedBlock = await getBlockNumberSafe(this.httpClient);
         logger.info('events:first_run', { startBlock: this.lastProcessedBlock.toString() });
         return;
       }
@@ -288,9 +284,7 @@ export class EventListener {
     while (from <= latestBlock) {
       const chunkSize = getChunkSize(from);
       let to =
-        from + BigInt(chunkSize) - 1n > latestBlock
-          ? latestBlock
-          : from + BigInt(chunkSize) - 1n;
+        from + BigInt(chunkSize) - 1n > latestBlock ? latestBlock : from + BigInt(chunkSize) - 1n;
       const hf = resolveHardforkBlock();
       if (from < hf && to >= hf) to = hf - 1n;
 
@@ -331,8 +325,8 @@ export class EventListener {
     if (logs.length > 0) {
       // Deduplicate events — WS and HTTP overlap or replay can deliver the
       // same txHash:logIndex pair twice. Only new events reach onLogs.
-      const unique = logs.filter(
-        (log) => this.dedup.check(`${log.transactionHash}:${log.logIndex}`),
+      const unique = logs.filter((log) =>
+        this.dedup.check(`${log.transactionHash}:${log.logIndex}`),
       );
 
       if (unique.length > 0) {

@@ -7,20 +7,19 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { DuelStateManager, WorkerDuelStatus } from '../../duels/state.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import {
   COIN_FLIP,
-  PLAYER1,
-  PLAYER2,
   makeBus,
   makeDeliveryManager,
   makeSessions,
+  PLAYER1,
+  PLAYER2,
 } from '../processor-test-helpers.js';
+import { handleDuelCancelled } from './cancelled.js';
 import { handleDuelCreated } from './created.js';
 import { handleDuelResolved } from './resolved.js';
-import { handleDuelCancelled } from './cancelled.js';
 
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 
@@ -30,7 +29,7 @@ describe('Command: handleDuelCreated', () => {
   it('C.1 — registers duel in duelState with ACTIVE status', async () => {
     const duelState = new DuelStateManager();
     const sessions = makeSessions();
-    const matchmaking = new MatchmakingQueue();
+    const _matchmaking = new MatchmakingQueue();
     const bus = makeBus();
     const deliveryManager = makeDeliveryManager();
 
@@ -49,15 +48,15 @@ describe('Command: handleDuelCreated', () => {
 
     const duel = duelState.getDuel('1');
     expect(duel).toBeDefined();
-    expect(duel!.status).toBe(WorkerDuelStatus.ACTIVE);
-    expect(duel!.player1).toBe(PLAYER1.toLowerCase());
-    expect(duel!.player2).toBe(PLAYER2.toLowerCase());
+    expect(duel?.status).toBe(WorkerDuelStatus.ACTIVE);
+    expect(duel?.player1).toBe(PLAYER1.toLowerCase());
+    expect(duel?.player2).toBe(PLAYER2.toLowerCase());
   });
 
   it('C.2 — bus emits DuelCreated event', async () => {
     const duelState = new DuelStateManager();
     const sessions = makeSessions();
-    const matchmaking = new MatchmakingQueue();
+    const _matchmaking = new MatchmakingQueue();
     const bus = makeBus();
     const deliveryManager = makeDeliveryManager();
 
@@ -89,7 +88,7 @@ describe('Command: handleDuelCreated', () => {
   it('C.3 — sends match:found to both players via deliveryManager', async () => {
     const duelState = new DuelStateManager();
     const sessions = makeSessions();
-    const matchmaking = new MatchmakingQueue();
+    const _matchmaking = new MatchmakingQueue();
     const bus = makeBus();
     const deliveryManager = makeDeliveryManager();
 
@@ -113,9 +112,7 @@ describe('Command: handleDuelCreated', () => {
     expect(matchFoundCalls).toHaveLength(2);
 
     // Player1 sees player2 as opponent
-    const p1Call = matchFoundCalls.find(
-      (c: unknown[]) => c[0] === PLAYER1.toLowerCase(),
-    );
+    const p1Call = matchFoundCalls.find((c: unknown[]) => c[0] === PLAYER1.toLowerCase());
     expect((p1Call?.[1] as { payload: Record<string, unknown> }).payload).toEqual(
       expect.objectContaining({
         duelId: '42',
@@ -128,7 +125,7 @@ describe('Command: handleDuelCreated', () => {
   it('C.4 — deliveryManager not provided → falls back to sessions.notifyPlayer', async () => {
     const duelState = new DuelStateManager();
     const sessions = makeSessions();
-    const matchmaking = new MatchmakingQueue();
+    const _matchmaking = new MatchmakingQueue();
     const bus = makeBus();
 
     await handleDuelCreated(
@@ -200,8 +197,8 @@ describe('Command: handleDuelResolved', () => {
 
     // Duel resolved
     const duel = duelState.getDuel('1');
-    expect(duel!.status).toBe(WorkerDuelStatus.RESOLVED);
-    expect(duel!.winner).toBe(PLAYER1.toLowerCase());
+    expect(duel?.status).toBe(WorkerDuelStatus.RESOLVED);
+    expect(duel?.winner).toBe(PLAYER1.toLowerCase());
 
     // Both players cleared from matchmaking
     expect(await matchmaking.isInDuel(PLAYER1.toLowerCase() as `0x${string}`)).toBe(false);
@@ -283,7 +280,7 @@ describe('Command: handleDuelCancelled', () => {
 
     // Duel cancelled
     const duel = duelState.getDuel('1');
-    expect(duel!.status).toBe(WorkerDuelStatus.CANCELLED);
+    expect(duel?.status).toBe(WorkerDuelStatus.CANCELLED);
 
     // Bus event
     expect(bus.emit).toHaveBeenCalledWith(

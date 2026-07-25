@@ -1,23 +1,23 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { Redis } from 'ioredis'
-import { enqueueNotification, type ChainEvent } from './outbox.js'
+import type { Redis } from 'ioredis';
+import { describe, expect, it, vi } from 'vitest';
+import { type ChainEvent, enqueueNotification } from './outbox.js';
 
 function createMockRedis(): Redis {
-  const set = vi.fn().mockResolvedValue('OK')
-  const xadd = vi.fn().mockResolvedValue('0')
+  const set = vi.fn().mockResolvedValue('OK');
+  const xadd = vi.fn().mockResolvedValue('0');
 
   return {
     set,
     xadd,
-  } as unknown as Redis
+  } as unknown as Redis;
 }
 
 describe('enqueueNotification', () => {
   describe('happy path — DuelResolved', () => {
     it('enqueue a DuelResolved → SET succeeds → xadd called with correct fields', async () => {
-      const redis = createMockRedis()
-      const txHash = '0x' + 'a'.repeat(64)
-      const dedupKey = `${txHash}:0`
+      const redis = createMockRedis();
+      const txHash = `0x${'a'.repeat(64)}`;
+      const dedupKey = `${txHash}:0`;
 
       const event = {
         eventType: 'DuelResolved',
@@ -31,20 +31,14 @@ describe('enqueueNotification', () => {
         logIndex: 0,
         timestamp: Date.now(),
         aggregateId: '42',
-      } as ChainEvent
+      } as ChainEvent;
 
-      const result = await enqueueNotification(redis, event)
+      const result = await enqueueNotification(redis, event);
 
-      expect(result.enqueued).toBe(true)
-      expect(result.dedupKey).toBe(dedupKey)
+      expect(result.enqueued).toBe(true);
+      expect(result.dedupKey).toBe(dedupKey);
 
-      expect(redis.set).toHaveBeenCalledWith(
-        `ws:processed:${dedupKey}`,
-        '1',
-        'EX',
-        86_400,
-        'NX',
-      )
+      expect(redis.set).toHaveBeenCalledWith(`ws:processed:${dedupKey}`, '1', 'EX', 86_400, 'NX');
 
       expect(redis.xadd).toHaveBeenCalledWith(
         'ws:outbox',
@@ -58,16 +52,16 @@ describe('enqueueNotification', () => {
           loser: event.loser,
           seed: event.seed,
         }),
-      )
-    })
-  })
+      );
+    });
+  });
 
   describe('duplicate detection', () => {
     it('same txHash:logIndex → SET fails → xadd NOT called → returns enqueued: false', async () => {
-      const redis = createMockRedis()
-      ;(redis.set as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null)
+      const redis = createMockRedis();
+      (redis.set as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
 
-      const txHash = '0x' + 'b'.repeat(64)
+      const txHash = `0x${'b'.repeat(64)}`;
       const event = {
         eventType: 'DuelResolved',
         duelId: '42',
@@ -80,20 +74,20 @@ describe('enqueueNotification', () => {
         logIndex: 1,
         timestamp: Date.now(),
         aggregateId: '42',
-      } as ChainEvent
+      } as ChainEvent;
 
-      const result = await enqueueNotification(redis, event)
+      const result = await enqueueNotification(redis, event);
 
-      expect(result.enqueued).toBe(false)
-      expect(result.dedupKey).toBe(`${txHash}:1`)
-      expect(redis.xadd).not.toHaveBeenCalled()
-    })
-  })
+      expect(result.enqueued).toBe(false);
+      expect(result.dedupKey).toBe(`${txHash}:1`);
+      expect(redis.xadd).not.toHaveBeenCalled();
+    });
+  });
 
   describe('DuelCreated', () => {
     it('enqueue with correct fields', async () => {
-      const redis = createMockRedis()
-      const txHash = '0x' + 'c'.repeat(64)
+      const redis = createMockRedis();
+      const txHash = `0x${'c'.repeat(64)}`;
 
       const event = {
         eventType: 'DuelCreated',
@@ -107,11 +101,11 @@ describe('enqueueNotification', () => {
         logIndex: 3,
         timestamp: Date.now(),
         aggregateId: '7',
-      } as ChainEvent
+      } as ChainEvent;
 
-      const result = await enqueueNotification(redis, event)
+      const result = await enqueueNotification(redis, event);
 
-      expect(result.enqueued).toBe(true)
+      expect(result.enqueued).toBe(true);
       expect(redis.xadd).toHaveBeenCalledWith(
         'ws:outbox',
         '*',
@@ -125,14 +119,14 @@ describe('enqueueNotification', () => {
           tierId: '2',
           entryAmount: '2000000',
         }),
-      )
-    })
-  })
+      );
+    });
+  });
 
   describe('DuelCancelled', () => {
     it('enqueue with correct fields', async () => {
-      const redis = createMockRedis()
-      const txHash = '0x' + 'd'.repeat(64)
+      const redis = createMockRedis();
+      const txHash = `0x${'d'.repeat(64)}`;
 
       const event = {
         eventType: 'DuelCancelled',
@@ -142,11 +136,11 @@ describe('enqueueNotification', () => {
         logIndex: 2,
         timestamp: Date.now(),
         aggregateId: '15',
-      } as ChainEvent
+      } as ChainEvent;
 
-      const result = await enqueueNotification(redis, event)
+      const result = await enqueueNotification(redis, event);
 
-      expect(result.enqueued).toBe(true)
+      expect(result.enqueued).toBe(true);
       expect(redis.xadd).toHaveBeenCalledWith(
         'ws:outbox',
         '*',
@@ -156,7 +150,7 @@ describe('enqueueNotification', () => {
           duelId: '15',
           player: event.player,
         }),
-      )
-    })
-  })
-})
+      );
+    });
+  });
+});

@@ -1,8 +1,8 @@
 /** Factory for Next.js 16 generateMetadata with Open Graph and Twitter cards. */
 
-import type { Metadata } from "next";
+import type { Metadata } from 'next';
 
-const SITE_NAME = "CryptoDuels";
+const SITE_NAME = 'CryptoDuels';
 
 interface PageMetadataConfig {
   title: string;
@@ -11,7 +11,7 @@ interface PageMetadataConfig {
   overrides?: Partial<Metadata>;
 }
 
-const DEFAULT_OG_IMAGE = { url: "/og-default.jpg" };
+const DEFAULT_OG_IMAGE = { url: '/og-default.jpg' };
 
 export function createPageMetadata({
   title,
@@ -19,8 +19,7 @@ export function createPageMetadata({
   path,
   overrides,
 }: PageMetadataConfig): Metadata {
-  const baseUrlStr =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://cryptoduels.app";
+  const baseUrlStr = process.env.NEXT_PUBLIC_SITE_URL || 'https://cryptoduels.app';
   const metadataBase = new URL(baseUrlStr);
   const fullTitle = `${title} | ${SITE_NAME}`;
   const url = `${baseUrlStr}${path}`;
@@ -35,12 +34,12 @@ export function createPageMetadata({
       description,
       url,
       siteName: SITE_NAME,
-      type: "website",
-      locale: "es_ES",
+      type: 'website',
+      locale: 'es_ES',
       images: [DEFAULT_OG_IMAGE],
     },
     twitter: {
-      card: "summary_large_image",
+      card: 'summary_large_image',
       title: fullTitle,
       description,
     },

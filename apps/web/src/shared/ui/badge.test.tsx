@@ -19,16 +19,13 @@ describe('Badge — render contract', () => {
     expect(el).toHaveAttribute('data-variant', 'default');
   });
 
-  it.each([
-    ['secondary'],
-    ['destructive'],
-    ['outline'],
-    ['ghost'],
-    ['link'],
-  ])('B.2 — variant=%s sets data-variant', (variant) => {
-    render(<Badge variant={variant as 'secondary'}>x</Badge>);
-    expect(screen.getByText('x')).toHaveAttribute('data-variant', variant);
-  });
+  it.each([['secondary'], ['destructive'], ['outline'], ['ghost'], ['link']])(
+    'B.2 — variant=%s sets data-variant',
+    (variant) => {
+      render(<Badge variant={variant as 'secondary'}>x</Badge>);
+      expect(screen.getByText('x')).toHaveAttribute('data-variant', variant);
+    },
+  );
 
   it('B.3 — className prop is merged onto the rendered element', () => {
     render(<Badge className="my-custom-class">x</Badge>);

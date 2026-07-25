@@ -24,8 +24,7 @@ export interface SecurityHeaders {
 /** HSTS — 2 years, includeSubDomains + preload */
 const HSTS = 'max-age=63072000; includeSubDomains; preload';
 
-const ALLOWED_PERMISSIONS =
-  'camera=(), microphone=(), payment=(), geolocation=(), usb=()';
+const ALLOWED_PERMISSIONS = 'camera=(), microphone=(), payment=(), geolocation=(), usb=()';
 
 /**
  * COEP credentialless: blocks cross-origin resources that don't grant permission

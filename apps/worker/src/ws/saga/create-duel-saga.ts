@@ -20,13 +20,13 @@
 import crypto from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { Redis } from 'ioredis';
+import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { FencingToken } from '../../concurrency/fencing-token.js';
 import { CircuitBreaker } from '../../infra/circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { wideLogger } from '../../infra/wide-logger.js';
 import { logger } from '../../logger.js';
-import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import {
   errorMsg,
   isAlreadyProcessed,
@@ -82,7 +82,7 @@ export interface SagaOptions {
   readonly eventKey?: string;
 }
 
-export { resetProcessedEventKeys, generateMatchEventKey } from './create-duel-saga-idempotency.js';
+export { generateMatchEventKey, resetProcessedEventKeys } from './create-duel-saga-idempotency.js';
 
 /**
  * Clear a player's inDuel flag with retry and linear backoff.

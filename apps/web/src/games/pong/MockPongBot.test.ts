@@ -16,7 +16,6 @@ vi.mock('@/shared/lib/random', () => ({
   cryptoRandomSignedFloat: signedFloatSpy,
 }));
 
- 
 import { getBotTargetY } from '@/games/pong/MockPongBot';
 
 afterEach(() => {

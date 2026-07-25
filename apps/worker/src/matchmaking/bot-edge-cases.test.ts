@@ -142,7 +142,7 @@ describe('Bot Matchmaking — edge cases', () => {
       // does NOT replicate this behavior.
 
       const { cancelQueueTimeout: realCancelQueueTimeout } = await import('./queue-timeout.js');
-      const cancelSpy = vi.fn();
+      const _cancelSpy = vi.fn();
 
       // We need to verify that after bot matches, cancelQueueTimeout is called
       // for the human player. Since bot.ts doesn't import cancelQueueTimeout,

@@ -10,13 +10,17 @@
  */
 
 import fc from 'fast-check';
+import Redis from 'ioredis-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NonceManager } from './nonce.js';
-import Redis from 'ioredis-mock';
 
 vi.mock('../logger.js', () => ({
   logger: {
-    info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    fatal: vi.fn(),
   },
 }));
 
@@ -39,10 +43,7 @@ describe('INV-SingleUse — consume(n) succeeds at most once', () => {
   it('arbitrary N (1..50): generate N, consume all → all truthy; consume again → all null', async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 50 }), async (count) => {
-        const nonces = await Array.fromAsync(
-          { length: count },
-          async () => manager.generate(),
-        );
+        const nonces = await Array.fromAsync({ length: count }, async () => manager.generate());
 
         const firstWave = await Promise.all(nonces.map((n: string) => manager.consume(n)));
         expect(firstWave.every((r: string | null) => r === '1')).toBe(true);
@@ -57,10 +58,7 @@ describe('INV-SingleUse — consume(n) succeeds at most once', () => {
   it('after consume(n), has(n) is false (storage is cleared)', async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 20 }), async (count) => {
-        const nonces = await Array.fromAsync(
-          { length: count },
-          async () => manager.generate(),
-        );
+        const nonces = await Array.fromAsync({ length: count }, async () => manager.generate());
         await Promise.all(nonces.map((n: string) => manager.consume(n)));
         const hasResults = await Promise.all(nonces.map((n: string) => manager.has(n)));
         expect(hasResults.every((h: boolean) => h === false)).toBe(true);
@@ -78,7 +76,7 @@ describe('INV-TTL — consume(n) returns null past 5-minute window', () => {
     const ageBeyondTtlArb = fc.integer({ min: 1, max: 60 * 60 * 1000 });
 
     await fc.assert(
-      fc.asyncProperty(ageBeyondTtlArb, async (extraAge) => {
+      fc.asyncProperty(ageBeyondTtlArb, async (_extraAge) => {
         const nonce = await manager.generate();
         // Use Redis expire to simulate time passing
         const key = `siwe:nonce:${nonce}`;
@@ -109,10 +107,7 @@ describe('INV-UniqueGeneration — generate() never returns a duplicate', () => 
   it('N generations (up to 1000) → Set size equals N', async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 1000 }), async (count) => {
-        const nonces = await Array.fromAsync(
-          { length: count },
-          async () => manager.generate(),
-        );
+        const nonces = await Array.fromAsync({ length: count }, async () => manager.generate());
         const unique = new Set(nonces);
         expect(unique.size).toBe(count);
       }),
@@ -123,10 +118,7 @@ describe('INV-UniqueGeneration — generate() never returns a duplicate', () => 
   it('every nonce matches /^[0-9a-f]{32}$/', async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 100 }), async (count) => {
-        const nonces = await Array.fromAsync(
-          { length: count },
-          async () => manager.generate(),
-        );
+        const nonces = await Array.fromAsync({ length: count }, async () => manager.generate());
         for (const n of nonces) {
           expect(n).toMatch(/^[0-9a-f]{32}$/);
         }

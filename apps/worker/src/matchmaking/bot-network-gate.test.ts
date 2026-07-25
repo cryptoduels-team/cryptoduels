@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { MAINNET_CHAIN_ID, SAIGON_CHAIN_ID, resolveBotEnabled } from './bot-network-gate.js';
+import { MAINNET_CHAIN_ID, resolveBotEnabled, SAIGON_CHAIN_ID } from './bot-network-gate.js';
 
 describe('resolveBotEnabled — pure function', () => {
   describe('testnet (Saigon 202601)', () => {

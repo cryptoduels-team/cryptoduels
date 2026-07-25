@@ -1,4 +1,4 @@
-import { useInfiniteQuery, type UseInfiniteQueryResult } from '@tanstack/react-query';
+import { type UseInfiniteQueryResult, useInfiniteQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 
 const PAGE_SIZE = 20;
@@ -37,15 +37,12 @@ export function createDuelHistoryConfig(address: string) {
     queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
       fetchDuelHistoryPage(address, { cursor: pageParam, limit: PAGE_SIZE }),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage: DuelHistoryPage) =>
-      lastPage.nextCursor ?? undefined,
+    getNextPageParam: (lastPage: DuelHistoryPage) => lastPage.nextCursor ?? undefined,
     staleTime: 60_000,
     enabled: !!address,
   };
 }
 
-export function useDuelHistory(
-  address: string,
-): UseInfiniteQueryResult<DuelHistoryPage, Error> {
+export function useDuelHistory(address: string): UseInfiniteQueryResult<DuelHistoryPage, Error> {
   return useInfiniteQuery(createDuelHistoryConfig(address));
 }

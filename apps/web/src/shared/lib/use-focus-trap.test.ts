@@ -2,12 +2,12 @@
  *  Verifies Tab cycling, Shift+Tab wrap, focus restore on unmount, and
  *  graceful handling of containers with no focusable elements. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
-import { useFocusTrap } from "@/shared/lib/use-focus-trap";
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useFocusTrap } from '@/shared/lib/use-focus-trap';
 
 function createContainerWithFocusables(): HTMLElement {
-  const container = document.createElement("div");
+  const container = document.createElement('div');
   container.innerHTML = `
     <button id="first">First</button>
     <a href="#" id="middle">Middle</a>
@@ -18,8 +18,8 @@ function createContainerWithFocusables(): HTMLElement {
 }
 
 function dispatchTab(shiftKey = false): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", {
-    key: "Tab",
+  const event = new KeyboardEvent('keydown', {
+    key: 'Tab',
     shiftKey,
     bubbles: true,
     cancelable: true,
@@ -28,7 +28,7 @@ function dispatchTab(shiftKey = false): KeyboardEvent {
   return event;
 }
 
-describe("useFocusTrap", () => {
+describe('useFocusTrap', () => {
   let container: HTMLElement;
 
   beforeEach(() => {
@@ -40,51 +40,51 @@ describe("useFocusTrap", () => {
     vi.restoreAllMocks();
   });
 
-  it("returns a ref callback to attach to the container", () => {
+  it('returns a ref callback to attach to the container', () => {
     const { result } = renderHook(() => useFocusTrap());
-    expect(typeof result.current).toBe("function");
+    expect(typeof result.current).toBe('function');
   });
 
-  it("focuses the first focusable element on mount by default", () => {
+  it('focuses the first focusable element on mount by default', () => {
     const { result } = renderHook(() => useFocusTrap());
     act(() => {
       result.current(container);
     });
-    const first = container.querySelector("#first") as HTMLElement;
+    const first = container.querySelector('#first') as HTMLElement;
     expect(document.activeElement).toBe(first);
   });
 
-  it("cycles Tab from last element back to first", () => {
+  it('cycles Tab from last element back to first', () => {
     const { result } = renderHook(() => useFocusTrap());
     act(() => {
       result.current(container);
     });
-    const last = container.querySelector("#last") as HTMLElement;
+    const last = container.querySelector('#last') as HTMLElement;
     last.focus();
     expect(document.activeElement).toBe(last);
 
     dispatchTab(false);
-    const first = container.querySelector("#first") as HTMLElement;
+    const first = container.querySelector('#first') as HTMLElement;
     expect(document.activeElement).toBe(first);
   });
 
-  it("wraps Shift+Tab from first element back to last", () => {
+  it('wraps Shift+Tab from first element back to last', () => {
     const { result } = renderHook(() => useFocusTrap());
     act(() => {
       result.current(container);
     });
-    const first = container.querySelector("#first") as HTMLElement;
+    const first = container.querySelector('#first') as HTMLElement;
     first.focus();
     expect(document.activeElement).toBe(first);
 
     dispatchTab(true);
-    const last = container.querySelector("#last") as HTMLElement;
+    const last = container.querySelector('#last') as HTMLElement;
     expect(document.activeElement).toBe(last);
   });
 
-  it("restores focus to previously focused element on unmount", () => {
-    const trigger = document.createElement("button");
-    trigger.id = "trigger";
+  it('restores focus to previously focused element on unmount', () => {
+    const trigger = document.createElement('button');
+    trigger.id = 'trigger';
     document.body.appendChild(trigger);
     trigger.focus();
     expect(document.activeElement).toBe(trigger);
@@ -100,9 +100,9 @@ describe("useFocusTrap", () => {
     trigger.remove();
   });
 
-  it("handles containers with no focusable elements gracefully", () => {
-    const emptyContainer = document.createElement("div");
-    emptyContainer.innerHTML = "<p>No focusable elements here</p>";
+  it('handles containers with no focusable elements gracefully', () => {
+    const emptyContainer = document.createElement('div');
+    emptyContainer.innerHTML = '<p>No focusable elements here</p>';
     document.body.appendChild(emptyContainer);
 
     const { result } = renderHook(() => useFocusTrap());
@@ -115,29 +115,25 @@ describe("useFocusTrap", () => {
     emptyContainer.remove();
   });
 
-  it("focuses initialFocus element when specified", () => {
-    const { result } = renderHook(() =>
-      useFocusTrap({ initialFocus: "#last" }),
-    );
+  it('focuses initialFocus element when specified', () => {
+    const { result } = renderHook(() => useFocusTrap({ initialFocus: '#last' }));
     act(() => {
       result.current(container);
     });
-    const last = container.querySelector("#last") as HTMLElement;
+    const last = container.querySelector('#last') as HTMLElement;
     expect(document.activeElement).toBe(last);
   });
 
-  it("falls back to first focusable when initialFocus selector matches nothing", () => {
-    const { result } = renderHook(() =>
-      useFocusTrap({ initialFocus: "#nonexistent" }),
-    );
+  it('falls back to first focusable when initialFocus selector matches nothing', () => {
+    const { result } = renderHook(() => useFocusTrap({ initialFocus: '#nonexistent' }));
     act(() => {
       result.current(container);
     });
-    const first = container.querySelector("#first") as HTMLElement;
+    const first = container.querySelector('#first') as HTMLElement;
     expect(document.activeElement).toBe(first);
   });
 
-  it("excludes inert and aria-disabled elements from focus trap", () => {
+  it('excludes inert and aria-disabled elements from focus trap', () => {
     container.innerHTML = `
       <button id="enabled">Enabled</button>
       <button id="disabled" disabled>Disabled</button>
@@ -148,7 +144,7 @@ describe("useFocusTrap", () => {
     act(() => {
       result.current(container);
     });
-    const enabled = container.querySelector("#enabled") as HTMLElement;
+    const enabled = container.querySelector('#enabled') as HTMLElement;
     expect(document.activeElement).toBe(enabled);
   });
 });

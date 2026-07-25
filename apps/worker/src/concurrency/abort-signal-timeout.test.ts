@@ -29,8 +29,12 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     });
 
     const promise = withAbortTimeout(operation, 100, {
-      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
-      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+      setTimeout: vi
+        .fn()
+        .mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi
+        .fn()
+        .mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
     });
     await vi.advanceTimersByTimeAsync(100);
     await expect(promise).rejects.toThrow(/timeout/i);
@@ -42,8 +46,12 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     });
 
     const promise = withAbortTimeout(operation, 500, {
-      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
-      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+      setTimeout: vi
+        .fn()
+        .mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi
+        .fn()
+        .mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
     });
     await vi.advanceTimersByTimeAsync(50);
     const result = await promise;
@@ -83,8 +91,12 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     });
 
     const promise = withAbortTimeout(operation, 100, {
-      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
-      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+      setTimeout: vi
+        .fn()
+        .mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi
+        .fn()
+        .mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
     });
     await vi.advanceTimersByTimeAsync(100);
     await promise.catch(() => {});
@@ -110,13 +122,21 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     });
 
     const p1 = withAbortTimeout(op1, 50, {
-      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
-      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+      setTimeout: vi
+        .fn()
+        .mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi
+        .fn()
+        .mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
     }).catch(() => {});
 
     const p2 = withAbortTimeout(op2, 50, {
-      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
-      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+      setTimeout: vi
+        .fn()
+        .mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi
+        .fn()
+        .mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
     }).catch(() => {});
 
     await vi.advanceTimersByTimeAsync(50);
@@ -130,8 +150,12 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     });
 
     const promise = withAbortTimeout(operation, 100, {
-      setTimeout: vi.fn().mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
-      clearTimeout: vi.fn().mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
+      setTimeout: vi
+        .fn()
+        .mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
+      clearTimeout: vi
+        .fn()
+        .mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
     });
     await vi.advanceTimersByTimeAsync(100);
     await expect(promise).rejects.toThrow();

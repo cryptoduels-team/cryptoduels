@@ -26,8 +26,8 @@
  */
 
 import { wsLog } from '@/ws/lib/ws-log';
-import { type Action, type GameState } from '@/ws/state/game-state';
 import { gameReducer } from '@/ws/state/game-reducer';
+import type { Action, GameState } from '@/ws/state/game-state';
 
 /** WS message types whose reducer transitions are traced for diagnostics. */
 const TRACED_MESSAGE_TYPES: ReadonlySet<string> = new Set([

@@ -200,7 +200,7 @@ describe('Saga circuit breaker integration', () => {
       expect(timestamps.length).toBe(3);
       const gap1 = timestamps[1] - timestamps[0];
       const gap2 = timestamps[2] - timestamps[1];
-      expect(gap1).toBeGreaterThanOrEqual(50);  // min jitter for attempt 1 (100 * 1 * 0.5)
+      expect(gap1).toBeGreaterThanOrEqual(50); // min jitter for attempt 1 (100 * 1 * 0.5)
       expect(gap2).toBeGreaterThanOrEqual(100); // min jitter for attempt 2 (100 * 2 * 0.5)
     });
   });

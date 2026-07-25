@@ -183,150 +183,158 @@ export function useDepositFlow() {
   }
 
   async function deposit(amountStr: string) {
-      if (!address) {
-        console.error(JSON.stringify({ event: 'ui:deposit_no_wallet' }));
-        setState((s) => ({ ...s, step: 'error', error: 'Wallet no conectada' }));
-        return;
-      }
-      if (!publicClient) {
-        console.error(JSON.stringify({ event: 'ui:deposit_no_public_client' }));
-        setState((s) => ({
-          ...s,
-          step: 'error',
-          error: 'Error de conexión con la red. Recarga la página e intenta de nuevo.',
-        }));
-        return;
-      }
-      if (!USDC_ADDRESS || !VAULT_ADDRESS) {
-        console.error(
-          JSON.stringify({ event: 'ui:deposit_missing_config', usdc: !!USDC_ADDRESS, vault: !!VAULT_ADDRESS }),
+    if (!address) {
+      console.error(JSON.stringify({ event: 'ui:deposit_no_wallet' }));
+      setState((s) => ({ ...s, step: 'error', error: 'Wallet no conectada' }));
+      return;
+    }
+    if (!publicClient) {
+      console.error(JSON.stringify({ event: 'ui:deposit_no_public_client' }));
+      setState((s) => ({
+        ...s,
+        step: 'error',
+        error: 'Error de conexión con la red. Recarga la página e intenta de nuevo.',
+      }));
+      return;
+    }
+    if (!USDC_ADDRESS || !VAULT_ADDRESS) {
+      console.error(
+        JSON.stringify({
+          event: 'ui:deposit_missing_config',
+          usdc: !!USDC_ADDRESS,
+          vault: !!VAULT_ADDRESS,
+        }),
+      );
+      setState((s) => ({
+        ...s,
+        step: 'error',
+        error: 'Configuración incompleta: dirección de contrato no configurada',
+      }));
+      return;
+    }
+
+    const amount = parseUnits(amountStr, USDC_DECIMALS);
+
+    // Pre-flight: balance check
+    // wagmi v2 useReadContract returns unknown; balanceOf always yields bigint
+    if (usdcBalance !== undefined && amount > (usdcBalance as bigint)) {
+      setState((s) => ({ ...s, step: 'error', error: 'Saldo USDC insuficiente' }));
+      return;
+    }
+
+    setState({
+      step: 'checking',
+      error: null,
+      approveTxHash: undefined,
+      depositTxHash: undefined,
+      confirmedAmount: undefined,
+    });
+
+    try {
+      // Re-fetch allowance right before acting (avoid stale cache)
+      const { data: freshAllowance } = await refetchAllowance();
+      const needsApprove =
+        // wagmi v2 refetch returns unknown; allowance always yields bigint
+        freshAllowance === undefined || (freshAllowance as bigint) < amount;
+
+      if (needsApprove) {
+        // Step 1: Approve exact amount — NEVER MaxUint256
+        setState((s) => ({ ...s, step: 'approving' }));
+        const approveTxHash = await writeApprove({
+          address: USDC_ADDRESS,
+          abi: erc20Abi,
+          functionName: 'approve',
+          args: [VAULT_ADDRESS, amount],
+          chainId: CHAIN_ID,
+        });
+        setState((s) => ({ ...s, step: 'approve-confirming', approveTxHash }));
+        await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
+
+        // After approve confirms, optimistically update allowance so deposit step
+        // doesn't re-read a stale zero from RPC
+        queryClient.setQueriesData<bigint>(
+          {
+            predicate: (query) => isAllowanceQuery(query.queryKey, address),
+          },
+          () => amount,
         );
-        setState((s) => ({
-          ...s,
-          step: 'error',
-          error: 'Configuración incompleta: dirección de contrato no configurada',
-        }));
-        return;
       }
 
-      const amount = parseUnits(amountStr, USDC_DECIMALS);
-
-      // Pre-flight: balance check
-      // wagmi v2 useReadContract returns unknown; balanceOf always yields bigint
-      if (usdcBalance !== undefined && amount > (usdcBalance as bigint)) {
-        setState((s) => ({ ...s, step: 'error', error: 'Saldo USDC insuficiente' }));
-        return;
-      }
-
-      setState({
-        step: 'checking',
-        error: null,
-        approveTxHash: undefined,
-        depositTxHash: undefined,
-        confirmedAmount: undefined,
-      });
-
+      // Step 2: Simulate deposit before sending (catches revert before wallet prompt)
+      setState((s) => ({ ...s, step: 'depositing' }));
+      let depositReceipt: TransactionReceipt;
       try {
-        // Re-fetch allowance right before acting (avoid stale cache)
-        const { data: freshAllowance } = await refetchAllowance();
-        const needsApprove =
-          // wagmi v2 refetch returns unknown; allowance always yields bigint
-          freshAllowance === undefined || (freshAllowance as bigint) < amount;
+        const depositTxHash = await writeDeposit({
+          address: VAULT_ADDRESS,
+          abi: vaultAbi,
+          functionName: 'deposit',
+          args: [amount],
+          chainId: CHAIN_ID,
+        });
+        setState((s) => ({ ...s, step: 'deposit-confirming', depositTxHash }));
+        depositReceipt = await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
+      } catch (depositErr) {
+        // Log full error for debugging — parseWriteError strips detail
+        console.error(
+          JSON.stringify({ event: 'ui:deposit_step_failed', error: String(depositErr) }),
+        );
+        throw depositErr;
+      }
+      const receipt = depositReceipt;
 
-        if (needsApprove) {
-          // Step 1: Approve exact amount — NEVER MaxUint256
-          setState((s) => ({ ...s, step: 'approving' }));
-          const approveTxHash = await writeApprove({
-            address: USDC_ADDRESS,
-            abi: erc20Abi,
-            functionName: 'approve',
-            args: [VAULT_ADDRESS, amount],
-            chainId: CHAIN_ID,
-          });
-          setState((s) => ({ ...s, step: 'approve-confirming', approveTxHash }));
-          await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
-
-          // After approve confirms, optimistically update allowance so deposit step
-          // doesn't re-read a stale zero from RPC
-          queryClient.setQueriesData<bigint>(
-            {
-              predicate: (query) => isAllowanceQuery(query.queryKey, address),
-            },
-            () => amount,
-          );
-        }
-
-        // Step 2: Simulate deposit before sending (catches revert before wallet prompt)
-        setState((s) => ({ ...s, step: 'depositing' }));
-        let depositReceipt: TransactionReceipt;
+      // Parse Deposited event from receipt logs — source of truth
+      let confirmedAmount = amount; // fallback to requested amount
+      for (const log of receipt.logs) {
         try {
-          const depositTxHash = await writeDeposit({
-            address: VAULT_ADDRESS,
+          const event = decodeEventLog({
             abi: vaultAbi,
-            functionName: 'deposit',
-            args: [amount],
-            chainId: CHAIN_ID,
+            data: log.data,
+            topics: log.topics,
           });
-          setState((s) => ({ ...s, step: 'deposit-confirming', depositTxHash }));
-          depositReceipt = await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
-        } catch (depositErr) {
-          // Log full error for debugging — parseWriteError strips detail
-          console.error(JSON.stringify({ event: 'ui:deposit_step_failed', error: String(depositErr) }));
-          throw depositErr;
-        }
-        const receipt = depositReceipt;
-
-        // Parse Deposited event from receipt logs — source of truth
-        let confirmedAmount = amount; // fallback to requested amount
-        for (const log of receipt.logs) {
-          try {
-            const event = decodeEventLog({
-              abi: vaultAbi,
-              data: log.data,
-              topics: log.topics,
-            });
-            // decodeEventLog with vaultAbi returns a union; narrow via eventName
-            if (event.eventName === 'Deposited' && 'amount' in event.args) {
-              confirmedAmount = event.args.amount as bigint;
-              break;
-            }
-          } catch {
-            // Not a vault event — skip
+          // decodeEventLog with vaultAbi returns a union; narrow via eventName
+          if (event.eventName === 'Deposited' && 'amount' in event.args) {
+            confirmedAmount = event.args.amount as bigint;
+            break;
           }
+        } catch {
+          // Not a vault event — skip
         }
+      }
 
-        // Show success IMMEDIATELY — don't block on RPC read
-        setState((s) => ({ ...s, step: 'done', confirmedAmount }));
+      // Show success IMMEDIATELY — don't block on RPC read
+      setState((s) => ({ ...s, step: 'done', confirmedAmount }));
 
-        // Apply optimistic cache updates from event data
-        applyOptimisticUpdate(address, confirmedAmount);
+      // Apply optimistic cache updates from event data
+      applyOptimisticUpdate(address, confirmedAmount);
 
-        // Revoke residual approval — silent, never blocks the flow
-        try {
-          await writeApprove({
-            address: USDC_ADDRESS,
-            abi: erc20Abi,
-            functionName: 'approve',
-            args: [VAULT_ADDRESS, 0n],
-            chainId: CHAIN_ID,
-          });
-        } catch (err) {
-          console.error(JSON.stringify({
+      // Revoke residual approval — silent, never blocks the flow
+      try {
+        await writeApprove({
+          address: USDC_ADDRESS,
+          abi: erc20Abi,
+          functionName: 'approve',
+          args: [VAULT_ADDRESS, 0n],
+          chainId: CHAIN_ID,
+        });
+      } catch (err) {
+        console.error(
+          JSON.stringify({
             event: 'deposit:approve_revoke_failed',
             playerId: address,
             error: String(err),
             timestamp: new Date().toISOString(),
-          }));
-        }
-
-        // Schedule delayed invalidation to reconcile with fresh RPC data
-        scheduleDelayedInvalidation(address);
-      } catch (err: unknown) {
-        console.error(JSON.stringify({ event: 'ui:deposit_flow_error', error: String(err) }));
-        const msg = parseWriteError(err);
-        setState((s) => ({ ...s, step: 'error', error: msg }));
+          }),
+        );
       }
+
+      // Schedule delayed invalidation to reconcile with fresh RPC data
+      scheduleDelayedInvalidation(address);
+    } catch (err: unknown) {
+      console.error(JSON.stringify({ event: 'ui:deposit_flow_error', error: String(err) }));
+      const msg = parseWriteError(err);
+      setState((s) => ({ ...s, step: 'error', error: msg }));
     }
+  }
 
   function reset() {
     for (const timer of pendingTimers.current) {

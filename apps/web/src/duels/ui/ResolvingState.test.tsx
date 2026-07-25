@@ -7,8 +7,8 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 // Stub DuelPlayerCard — observe what it receives, but don't render its internals
 // (covered separately in DuelPlayerCard tests when those exist).
@@ -37,15 +37,12 @@ vi.mock('@/duels/ui/DuelPlayerCard', () => ({
   ),
 }));
 
- 
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 
 describe('ResolvingState', () => {
   it('RS.1 — renders heading "Resolviendo…"', () => {
     render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Resolviendo…' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Resolviendo…' })).toBeInTheDocument();
   });
 
   it('RS.2 — renders both player cards with resolving variant', () => {
@@ -61,9 +58,7 @@ describe('ResolvingState', () => {
   });
 
   it('RS.3 — renders VRF on-chain status with aria-live="polite"', () => {
-    const { container } = render(
-      <ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />,
-    );
+    const { container } = render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
     expect(screen.getByText('Resolviendo on-chain…')).toBeInTheDocument();
     expect(screen.getByText('VRF callback pendiente')).toBeInTheDocument();
     // aria-live="polite" lives on the wrapper div.
@@ -73,15 +68,11 @@ describe('ResolvingState', () => {
 
   it('RS.4 — renders verification badge with shield + Ronin text', () => {
     render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
-    expect(
-      screen.getByText('Resultado verificado en Ronin blockchain'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Resultado verificado en Ronin blockchain')).toBeInTheDocument();
   });
 
   it('RS.5 — renders group region "Jugadores enfrentados"', () => {
     render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
-    expect(
-      screen.getByRole('group', { name: 'Jugadores enfrentados' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
   });
 });

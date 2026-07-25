@@ -1,4 +1,4 @@
-import { use } from "react";
+import { use } from 'react';
 
 export interface ResolvablePromise<T> {
   promise: Promise<T>;
@@ -22,9 +22,7 @@ export function createResolvablePromise<T>(): ResolvablePromise<T> {
   return { promise, resolve, reject };
 }
 
-export async function usePromiseOrThrow<T>(
-  promise: Promise<T>,
-): Promise<T | null> {
+export async function usePromiseOrThrow<T>(promise: Promise<T>): Promise<T | null> {
   try {
     return await promise;
   } catch {

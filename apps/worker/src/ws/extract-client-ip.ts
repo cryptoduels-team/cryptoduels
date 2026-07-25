@@ -128,10 +128,7 @@ function parseXffHeader(headerValue: string | string[] | undefined): string[] {
  * Returns `'unknown'` only when `socket.remoteAddress` itself is undefined —
  * the helper never fails open by inventing an address.
  */
-export function extractClientIp(
-  request: IncomingMessage,
-  config: ExtractClientIpConfig,
-): string {
+export function extractClientIp(request: IncomingMessage, config: ExtractClientIpConfig): string {
   const remoteAddress = request.socket.remoteAddress;
   const peerIp = remoteAddress === undefined ? undefined : normalizeIp(remoteAddress);
 

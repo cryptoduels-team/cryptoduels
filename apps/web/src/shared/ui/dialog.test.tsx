@@ -62,10 +62,7 @@ describe('Dialog — open state (controlled)', () => {
       </Dialog>,
     );
     expect(screen.getByText('The title')).toHaveAttribute('data-slot', 'dialog-title');
-    expect(screen.getByText('The description')).toHaveAttribute(
-      'data-slot',
-      'dialog-description',
-    );
+    expect(screen.getByText('The description')).toHaveAttribute('data-slot', 'dialog-description');
   });
 });
 

@@ -19,9 +19,7 @@ export function guardAgainstSpread<T extends Record<string, unknown>>(
   userInput: T,
   systemFields: Partial<T>,
 ): T {
-  const overrideKeys = Object.keys(systemFields).filter(
-    (key) => key in userInput,
-  );
+  const overrideKeys = Object.keys(systemFields).filter((key) => key in userInput);
 
   if (overrideKeys.length > 0) {
     console.error({

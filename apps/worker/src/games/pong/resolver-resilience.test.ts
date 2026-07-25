@@ -6,8 +6,8 @@
  * Crash-recovery and timing tests live in resolver-recovery.test.ts.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
@@ -220,7 +220,7 @@ describe('PongResolver — sudden death', () => {
     expect(creator.resolveSkillDuel).toHaveBeenCalledTimes(1);
     expect(creator.resolveSkillDuelDraw).not.toHaveBeenCalled();
     const callArgs = creator.resolveSkillDuel.mock.calls[0];
-    expect([1, 2]).toContain(callArgs![1]);
+    expect([1, 2]).toContain(callArgs?.[1]);
   });
 
   it('T17-15: sudden_death non-deterministic — same seed does NOT guarantee same winner (crypto.getRandomValues drives the pick)', async () => {
@@ -252,7 +252,7 @@ describe('PongResolver — sudden death', () => {
 
       spy.mockRestore();
       const callArgs = creator.resolveSkillDuel.mock.calls[0];
-      winnerIndices.push(callArgs![1] as 1 | 2);
+      winnerIndices.push(callArgs?.[1] as 1 | 2);
     }
 
     expect(winnerIndices).toEqual(expectedIndices);

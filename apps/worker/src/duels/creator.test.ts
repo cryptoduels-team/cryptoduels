@@ -31,7 +31,12 @@ import { DuelCreator } from './creator.js';
 import {
   CHESS,
   COIN_FLIP,
+  type Deps,
   DUEL_ID,
+  makeCfg,
+  makeNonceQueue,
+  makePublicClient,
+  makeWalletClient,
   PLAYER1,
   PLAYER2,
   REPLAY_HASH,
@@ -39,11 +44,6 @@ import {
   TX_HASH,
   VAULT_ADDRESS,
   VRF_ADDRESS,
-  type Deps,
-  makeCfg,
-  makeNonceQueue,
-  makePublicClient,
-  makeWalletClient,
 } from './creator-test-helpers.js';
 
 function buildCreator(overrides?: Partial<Deps>) {
@@ -128,7 +128,12 @@ describe('DuelCreator', () => {
       const cfg = makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS });
       const nonceQueue = makeNonceQueue();
 
-      const creator = new DuelCreator(walletClient, publicClient, nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue, cfg);
+      const creator = new DuelCreator(
+        walletClient,
+        publicClient,
+        nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue,
+        cfg,
+      );
 
       const promise = creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
       // Advance past the 3s delay inside createDuelInternal

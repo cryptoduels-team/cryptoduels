@@ -59,11 +59,7 @@ describe('Pong command handlers', () => {
       const ws = makeWs(PLAYER_A);
       pong.pongManager.getGameByPlayer.mockReturnValue(makeGameState());
 
-      await handlePongPaddleInput(
-        ws,
-        { duelId: DUEL_ID, sequenceNumber: 7, paddleY: 250 },
-        deps,
-      );
+      await handlePongPaddleInput(ws, { duelId: DUEL_ID, sequenceNumber: 7, paddleY: 250 }, deps);
 
       expect(pong.pongManager.handleInput).toHaveBeenCalledTimes(1);
       const call = pong.pongManager.handleInput.mock.calls[0];
@@ -78,11 +74,7 @@ describe('Pong command handlers', () => {
       const ws = makeWs(PLAYER_B);
       pong.pongManager.getGameByPlayer.mockReturnValue(makeGameState());
 
-      await handlePongPaddleInput(
-        ws,
-        { duelId: DUEL_ID, sequenceNumber: 1, paddleY: 100 },
-        deps,
-      );
+      await handlePongPaddleInput(ws, { duelId: DUEL_ID, sequenceNumber: 1, paddleY: 100 }, deps);
 
       const input = pong.pongManager.handleInput.mock.calls[0]?.[1] as { playerSlot: 1 | 2 };
       expect(input.playerSlot).toBe(2);
@@ -106,11 +98,7 @@ describe('Pong command handlers', () => {
       const ws = makeWs(PLAYER_A);
       pong.pongManager.getGameByPlayer.mockReturnValue(undefined);
 
-      await handlePongPaddleInput(
-        ws,
-        { duelId: DUEL_ID, sequenceNumber: 1, paddleY: 100 },
-        deps,
-      );
+      await handlePongPaddleInput(ws, { duelId: DUEL_ID, sequenceNumber: 1, paddleY: 100 }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
       expect(err.payload.code).toBe('PONG_GAME_NOT_FOUND');
@@ -122,11 +110,7 @@ describe('Pong command handlers', () => {
       // biome-ignore lint/suspicious/noExplicitAny: test override for unauthenticated path
       (ws as any).address = undefined;
 
-      await handlePongPaddleInput(
-        ws,
-        { duelId: DUEL_ID, sequenceNumber: 1, paddleY: 100 },
-        deps,
-      );
+      await handlePongPaddleInput(ws, { duelId: DUEL_ID, sequenceNumber: 1, paddleY: 100 }, deps);
 
       expect(pong.pongManager.handleInput).not.toHaveBeenCalled();
       expect(findSent(ws, 'error')).toBeUndefined();

@@ -19,8 +19,8 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
 /** First-paint fallback square colors (dark theme) used before getCanvasTokens()
  *  resolves the CSS custom properties post-mount. react-chessboard needs literal
  *  inline values and cannot read CSS vars. rgb() form per the file's color convention. */
-const FALLBACK_LIGHT_SQUARE = 'rgb(39, 39, 42)';   // = --background-elevated dark default
-const FALLBACK_DARK_SQUARE = 'rgb(24, 24, 27)';    // = --background-surface dark default
+const FALLBACK_LIGHT_SQUARE = 'rgb(39, 39, 42)'; // = --background-elevated dark default
+const FALLBACK_DARK_SQUARE = 'rgb(24, 24, 27)'; // = --background-surface dark default
 
 /** Selected/move-from square highlight — maps to var(--accent) at 25% opacity */
 const SELECTED_SQUARE_STYLE = { backgroundColor: 'rgba(167, 139, 250, 0.25)' };
@@ -257,7 +257,9 @@ export function ChessBoard({
           onPieceDrag: handlePieceDrag,
           onSquareClick: handleSquareClick,
           onPieceDrop: handlePieceDrop,
-          lightSquareStyle: { backgroundColor: tokens?.backgroundElevated ?? FALLBACK_LIGHT_SQUARE },
+          lightSquareStyle: {
+            backgroundColor: tokens?.backgroundElevated ?? FALLBACK_LIGHT_SQUARE,
+          },
           darkSquareStyle: { backgroundColor: tokens?.backgroundSurface ?? FALLBACK_DARK_SQUARE },
           squareStyles: getSquareStyles(),
           boardStyle: {

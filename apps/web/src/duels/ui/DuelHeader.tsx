@@ -1,7 +1,7 @@
 'use client';
 
-import { useRnsNameForAddress } from '@/wallet/hooks/useRnsNameForAddress';
 import { cn } from '@/shared/lib/cn';
+import { useRnsNameForAddress } from '@/wallet/hooks/useRnsNameForAddress';
 
 interface DuelHeaderProps {
   player1Address: `0x${string}`;

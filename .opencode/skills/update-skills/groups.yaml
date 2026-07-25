@@ -91,7 +91,7 @@ groups:
       - testing-patterns
 
   security:
-    description: "Seguridad full-stack: contratos, app, audit"
+    description: "Seguridad full-stack: contratos, app, audit, AI/agent security"
     skills:
       - defi-security
       - blockchain-game-security
@@ -100,6 +100,9 @@ groups:
       - self-security-audit
       - slither-analysis
       - aderyn-analysis
+      - mcp-security
+      - rag-security
+      - ws-security-testing
 
   devops:
     description: "CI/CD, deploy, monitoring, observabilidad"

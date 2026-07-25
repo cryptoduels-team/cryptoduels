@@ -24,12 +24,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
       // preventing invisible elements from blocking pointer interactions.
       tl.fromTo('.hero-eyebrow', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 })
         .fromTo('.hero-headline', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.5')
-        .fromTo(
-          '.hero-subheadline',
-          { y: 24, autoAlpha: 0 },
-          { y: 0, autoAlpha: 1 },
-          '-=0.4',
-        )
+        .fromTo('.hero-subheadline', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.4')
         .fromTo('.hero-ctas', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.3')
         .fromTo('.hero-trust', { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.2')
         .fromTo(

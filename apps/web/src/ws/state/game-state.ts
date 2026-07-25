@@ -21,7 +21,10 @@ export type PendingPongGameStart = Extract<ServerMessage, { type: 'pong:game_sta
 /** Pong opponent disconnect grace window — derived from the wire payload. The
  * countdown start instant is captured client-side in the view
  * (PongDisconnectBanner), so this reducer state carries no clock read (ADR-3). */
-export type PongOpponentDisconnect = Extract<ServerMessage, { type: 'pong:opponent_disconnected' }>['payload'];
+export type PongOpponentDisconnect = Extract<
+  ServerMessage,
+  { type: 'pong:opponent_disconnected' }
+>['payload'];
 
 /**
  * Match phase state machine. The `'offered'` phase lives between `'searching'`

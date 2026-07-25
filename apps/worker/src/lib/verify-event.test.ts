@@ -1,15 +1,13 @@
-import { describe, it, expect } from 'vitest';
-import { encodeEventTopics, encodeAbiParameters, parseAbi, getAddress, type Hex } from 'viem';
+import { encodeAbiParameters, encodeEventTopics, getAddress, type Hex, parseAbi } from 'viem';
+import { describe, expect, it } from 'vitest';
 import { verifyEvent } from './verify-event.js';
 
 describe('verifyEvent', () => {
-  const abi = parseAbi([
-    'event Deposited(address indexed player, uint256 amount)',
-  ]);
+  const abi = parseAbi(['event Deposited(address indexed player, uint256 amount)']);
 
   // Use checksummed addresses
-  const PLAYER = getAddress('0x' + 'aa'.repeat(20));
-  const OTHER = getAddress('0x' + 'bb'.repeat(20));
+  const PLAYER = getAddress(`0x${'aa'.repeat(20)}`);
+  const OTHER = getAddress(`0x${'bb'.repeat(20)}`);
 
   function makeReceipt(player: Hex, amount: bigint) {
     const topics = encodeEventTopics({
@@ -17,10 +15,7 @@ describe('verifyEvent', () => {
       eventName: 'Deposited',
       args: { player },
     });
-    const data = encodeAbiParameters(
-      [{ name: 'amount', type: 'uint256' }],
-      [amount],
-    );
+    const data = encodeAbiParameters([{ name: 'amount', type: 'uint256' }], [amount]);
     return {
       logs: [
         {

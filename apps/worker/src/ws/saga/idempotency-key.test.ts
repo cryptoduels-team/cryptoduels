@@ -12,10 +12,13 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IMatchmakingQueue } from '../../infra/interfaces.js';
-import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
-import { createDuelSaga, resetDuelCircuitBreaker, resetProcessedEventKeys } from './create-duel-saga.js';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import {
+  createDuelSaga,
+  resetDuelCircuitBreaker,
+  resetProcessedEventKeys,
+} from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ── Tests ──────────────────────────────────────────────────────────────
@@ -36,9 +39,7 @@ describe('IdempotencyKey in createDuelSaga', () => {
 
     // createDuel called only once — second call was deduped
     expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
-      PLAYER_1, PLAYER_2, COIN_FLIP, TIER_1,
-    );
+    expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER_1, PLAYER_2, COIN_FLIP, TIER_1);
   });
 
   it('IK.2 — different eventKeys → saga processes both', async () => {

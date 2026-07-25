@@ -17,13 +17,12 @@ import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
-import { logger } from '../logger.js';
 import {
-  type Mocks,
-  TX_HASH,
   createReaper,
+  type Mocks,
   makeDuel,
   makeMocks,
+  TX_HASH,
 } from './duel-reaper-test-helpers.js';
 
 vi.mock('../logger.js', () => ({
@@ -117,7 +116,7 @@ describe('DuelReaper — reverted emergencyCancel tx does NOT trigger reapDuel',
     expect(revertLog).toBeDefined();
 
     // Log payload must include duelId and txHash for operator observability
-    const payload = revertLog![1] as Record<string, unknown>;
+    const payload = revertLog?.[1] as Record<string, unknown>;
     expect(payload).toMatchObject({
       duelId: '1',
       txHash: TX_HASH,

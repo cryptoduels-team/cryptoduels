@@ -23,8 +23,9 @@ vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
       isError: false,
     })),
   ),
-  formatRnsDisplay: vi.fn((result: { name: string | null; address: string }) =>
-    result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
+  formatRnsDisplay: vi.fn(
+    (result: { name: string | null; address: string }) =>
+      result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
   ),
 }));
 
@@ -59,9 +60,10 @@ vi.mock('@/wallet/context/WalletContext', async (orig) => {
 // observable text so we can assert the live-mode branch without pulling
 // LiveMatchmaking's WebSocket code.
 vi.mock('next/dynamic', () => ({
-  default: () => function LiveStub() {
-    return <div data-testid="live-mm-stub">Live mode</div>;
-  },
+  default: () =>
+    function LiveStub() {
+      return <div data-testid="live-mm-stub">Live mode</div>;
+    },
 }));
 
 // Mock cryptoRandomInt to make the random instant-game pick deterministic.
@@ -74,7 +76,6 @@ vi.mock('@/matchmaking/lib/build-duel-url', () => ({
   generateRandomKeyHex: vi.fn(() => 'abcd1234'),
 }));
 
- 
 import { MatchmakingContent } from '@/matchmaking/ui/MatchmakingContent';
 
 beforeEach(() => {
@@ -117,7 +118,9 @@ describe('MatchmakingContent — IS_MOCK_MODE=true searching phase', () => {
     expect(screen.getByRole('navigation', { name: 'Navegación matchmaking' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
     expect(screen.getByText('Buscando…')).toBeInTheDocument(); // opponent placeholder
-    expect(screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
+    ).toBeInTheDocument();
   });
 
   it('MMC.3 — searching phase: hideBalance=true (MatchmakingNav shows "En juego…")', () => {
@@ -241,9 +244,7 @@ describe('MatchmakingContent — fallback paths', () => {
     render(<MatchmakingContent />);
     // SearchingState renders a cancel button (m.button + framer-motion). Use
     // fireEvent.click per engram #1290 — userEvent fails with framer-motion mock.
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
   });
 

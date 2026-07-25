@@ -15,10 +15,10 @@ import { vaultAbi } from '../operator/abi.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
 import {
   cancelDuel,
+  type EmergencyCancelResult,
   emergencyCancel,
   resolveSkillDuel,
   resolveSkillDuelDraw,
-  type EmergencyCancelResult,
 } from './duel-operator.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
 
@@ -114,9 +114,7 @@ export class DuelCreator {
     const startTime = Date.now();
 
     // Skill games skip VRF — no fee needed (contract skips VRF request)
-    const vrfFee = isSkillGame(gameType)
-      ? 0n
-      : await estimateVrfFee(this.publicClient, this.cfg);
+    const vrfFee = isSkillGame(gameType) ? 0n : await estimateVrfFee(this.publicClient, this.cfg);
 
     logger.info('duel:creating', {
       action: 'duel_creation',

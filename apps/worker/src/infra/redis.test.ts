@@ -44,10 +44,7 @@ vi.mock('ioredis', () => {
       // biome-ignore lint/suspicious/noExplicitAny: options shape
       options: any,
     ) {
-      const FakeRedisCtor = instances.constructor as new (
-        u: string,
-        o: unknown,
-      ) => FakeRedis;
+      const _FakeRedisCtor = instances.constructor as new (u: string, o: unknown) => FakeRedis;
       // Use the FakeRedis class via the shared hoisted instances array
       const inst = Object.create(null) as FakeRedis;
       inst.url = url;
@@ -55,11 +52,11 @@ vi.mock('ioredis', () => {
       inst.handlers = {};
       inst.pingResult = 'PONG';
       inst.quit = vi.fn(() => Promise.resolve('OK'));
-      inst.on = function (event: string, handler: (arg?: unknown) => void) {
+      inst.on = (event: string, handler: (arg?: unknown) => void) => {
         inst.handlers[event] = handler;
         return inst;
       };
-      inst.ping = function () {
+      inst.ping = () => {
         if (inst.pingResult === 'throw') {
           return Promise.reject(new Error('redis_down'));
         }

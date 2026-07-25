@@ -20,19 +20,25 @@ export class BalanceDebouncer {
   schedule(address: string): void {
     const existing = this.timers.get(address);
     if (existing) clearTimeout(existing);
-    this.timers.set(address, setTimeout(async () => {
-      this.timers.delete(address);
-      try {
-        await this.refresh(address);
-      } catch {
-        // Refresh failure is non-fatal — next schedule() will retry
-      }
-    }, this.delayMs));
+    this.timers.set(
+      address,
+      setTimeout(async () => {
+        this.timers.delete(address);
+        try {
+          await this.refresh(address);
+        } catch {
+          // Refresh failure is non-fatal — next schedule() will retry
+        }
+      }, this.delayMs),
+    );
   }
 
   cancel(address: string): void {
     const timer = this.timers.get(address);
-    if (timer) { clearTimeout(timer); this.timers.delete(address); }
+    if (timer) {
+      clearTimeout(timer);
+      this.timers.delete(address);
+    }
   }
 
   cancelAll(): void {

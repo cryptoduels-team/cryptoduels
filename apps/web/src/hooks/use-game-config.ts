@@ -11,23 +11,23 @@
  * externally via queryClient.invalidateQueries({ queryKey: queryKeys.config.all }).
  */
 
-import { useQuery } from '@tanstack/react-query'
-import { queryKeys } from '../lib/query-keys.js'
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../lib/query-keys.js';
 
 export interface TierConfig {
-  tierId: number
-  amount: bigint
-  feeBps: number
-  active: boolean
+  tierId: number;
+  amount: bigint;
+  feeBps: number;
+  active: boolean;
 }
 
 export interface GameConfig {
-  tiers: TierConfig[]
-  supportedGames: number[]
+  tiers: TierConfig[];
+  supportedGames: number[];
 }
 
-const STALE_TIME = 30_000 // 30s — soft TTL (SWR)
-const GC_TIME = 5 * 60_000 // 5 min — hard TTL
+const STALE_TIME = 30_000; // 30s — soft TTL (SWR)
+const GC_TIME = 5 * 60_000; // 5 min — hard TTL
 
 async function fetchGameConfig(): Promise<GameConfig> {
   // Placeholder — in production this fetches from on-chain reads
@@ -35,7 +35,7 @@ async function fetchGameConfig(): Promise<GameConfig> {
   return {
     tiers: [],
     supportedGames: [0, 1, 2],
-  }
+  };
 }
 
 /**
@@ -49,5 +49,5 @@ export function useGameConfig() {
     queryFn: fetchGameConfig,
     staleTime: STALE_TIME,
     gcTime: GC_TIME,
-  })
+  });
 }

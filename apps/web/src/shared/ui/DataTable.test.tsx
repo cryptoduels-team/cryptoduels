@@ -11,9 +11,9 @@
  *   - pagination state prop → spread into table state
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
 import type { ColumnDef, PaginationState, SortingState } from '@tanstack/react-table';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { DataTable } from '@/shared/ui/DataTable';
 
 interface Row {
@@ -125,9 +125,7 @@ describe('DataTable — header isPlaceholder branch', () => {
         ],
       },
     ];
-    render(
-      <DataTable<Row> columns={groupedColumns} data={[{ id: 1, label: 'x' }]} />,
-    );
+    render(<DataTable<Row> columns={groupedColumns} data={[{ id: 1, label: 'x' }]} />);
     // Parent group header rendered once.
     const grupoHeaders = screen.getAllByText('Grupo');
     expect(grupoHeaders).toHaveLength(1);

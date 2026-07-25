@@ -39,7 +39,9 @@ interface MockSessionWs {
   rateLimitViolations: number;
 }
 
-function createMockSessionWs(opts: { readyState?: number; bufferedAmount?: number } = {}): MockSessionWs {
+function createMockSessionWs(
+  opts: { readyState?: number; bufferedAmount?: number } = {},
+): MockSessionWs {
   return {
     readyState: opts.readyState ?? WebSocket.OPEN,
     bufferedAmount: opts.bufferedAmount ?? 0,

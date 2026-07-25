@@ -17,10 +17,14 @@
 
 import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
-import { createDuelSaga, resetDuelCircuitBreaker, resetProcessedEventKeys } from './create-duel-saga.js';
+import {
+  createDuelSaga,
+  resetDuelCircuitBreaker,
+  resetProcessedEventKeys,
+} from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ── Tests ─────────────────────────────────────────────────────────────
@@ -49,7 +53,12 @@ describe('createDuelSaga', () => {
       );
 
       // createDuel called with correct args
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER_1, PLAYER_2, COIN_FLIP, TIER_1);
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
+        PLAYER_1,
+        PLAYER_2,
+        COIN_FLIP,
+        TIER_1,
+      );
 
       // match:pending was sent BEFORE createDuel
       const notifyOrder = (deps.sessions.notifyPlayers as unknown as Mock).mock
@@ -103,16 +112,16 @@ describe('createDuelSaga', () => {
 
     it('S.5 — createDuel throws → compensation sends duel:cancelled to both players', async () => {
       const deps = makeDeps();
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(
-        new Error('gas estimation failed'),
-      );
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('gas estimation failed'));
 
       const match = makeMatch();
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       // Find the duel:cancelled call (second notifyPlayers call after match:pending)
       const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
-      const cancelledCall = calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
+      const cancelledCall = calls.find(
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
+      );
       expect(cancelledCall).toBeDefined();
       // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
       expect(cancelledCall![0]).toEqual([PLAYER_1, PLAYER_2]);
@@ -260,7 +269,9 @@ describe('createDuelSaga', () => {
 
       // The duel:cancelled notification should contain the error context
       const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
-      const cancelledCall = calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
+      const cancelledCall = calls.find(
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
+      );
       expect(cancelledCall).toBeDefined();
     });
 

@@ -48,10 +48,13 @@ describe('DeliveryManager', () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     sessions = createMockSessions();
-    dm = new DeliveryManager(sessions as unknown as import('../infra/interfaces.js').ISessionManager, {
-      ackTimeoutMs: ACK_TIMEOUT_MS,
-      maxRetries: MAX_RETRIES,
-    });
+    dm = new DeliveryManager(
+      sessions as unknown as import('../infra/interfaces.js').ISessionManager,
+      {
+        ackTimeoutMs: ACK_TIMEOUT_MS,
+        maxRetries: MAX_RETRIES,
+      },
+    );
   });
 
   afterEach(() => {
@@ -174,7 +177,9 @@ describe('DeliveryManager', () => {
 
     // On retry: notifyPlayer returns false but session exists (backpressure)
     sessions.notifyPlayer.mockReturnValue(false);
-    (sessions as unknown as { get: ReturnType<typeof vi.fn> }).get = vi.fn().mockReturnValue({ readyState: 1 }); // session exists
+    (sessions as unknown as { get: ReturnType<typeof vi.fn> }).get = vi
+      .fn()
+      .mockReturnValue({ readyState: 1 }); // session exists
 
     vi.advanceTimersByTime(ACK_TIMEOUT_MS);
 
@@ -196,7 +201,9 @@ describe('DeliveryManager', () => {
 
     // On retry: notifyPlayer returns false and session doesn't exist
     sessions.notifyPlayer.mockReturnValue(false);
-    (sessions as unknown as { get: ReturnType<typeof vi.fn> }).get = vi.fn().mockReturnValue(undefined);
+    (sessions as unknown as { get: ReturnType<typeof vi.fn> }).get = vi
+      .fn()
+      .mockReturnValue(undefined);
 
     vi.advanceTimersByTime(ACK_TIMEOUT_MS);
 

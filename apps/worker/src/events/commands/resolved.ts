@@ -11,8 +11,8 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { notifyDuelResolved } from '../notify-helpers.js';
 import { logger } from '../../logger.js';
+import { notifyDuelResolved } from '../notify-helpers.js';
 import type { DuelResolvedArgs } from '../types.js';
 import type { DuelResolvedCtx, DuelResolvedDeps } from './resolved-types.js';
 

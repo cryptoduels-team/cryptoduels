@@ -4,16 +4,27 @@
  * cs-12: The hook must watch for Deposited/Withdrawn events and
  * invalidate the balance cache so the UI reflects on-chain state.
  */
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock the vault ABI
 vi.mock('@/contracts/vault-abi', () => ({
   vaultAbi: [
-    { name: 'Deposited', type: 'event', anonymous: false, inputs: [{ indexed: true, internalType: 'address', name: 'player', type: 'address' }] },
-    { name: 'Withdrawn', type: 'event', anonymous: false, inputs: [{ indexed: true, internalType: 'address', name: 'player', type: 'address' }] },
+    {
+      name: 'Deposited',
+      type: 'event',
+      anonymous: false,
+      inputs: [{ indexed: true, internalType: 'address', name: 'player', type: 'address' }],
+    },
+    {
+      name: 'Withdrawn',
+      type: 'event',
+      anonymous: false,
+      inputs: [{ indexed: true, internalType: 'address', name: 'player', type: 'address' }],
+    },
     { name: 'balances', type: 'function', stateMutability: 'view', inputs: [], outputs: [] },
   ] as const,
 }));
@@ -49,11 +60,7 @@ function createWrapper() {
     defaultOptions: { queries: { retry: false } },
   });
   return function Wrapper({ children }: { children: ReactNode }) {
-    return (
-      <QueryClientProvider client={queryClient}>
-        {children}
-      </QueryClientProvider>
-    );
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   };
 }
 
@@ -75,9 +82,7 @@ describe('useBalanceInvalidation (cs-12)', () => {
     renderHook(() => useBalanceInvalidation(), { wrapper: createWrapper() });
 
     expect(watchEventCalls.length).toBeGreaterThanOrEqual(1);
-    const depositedCalls = watchEventCalls.filter(
-      (c) => c.eventName === 'Deposited',
-    );
+    const depositedCalls = watchEventCalls.filter((c) => c.eventName === 'Deposited');
     expect(depositedCalls.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -86,9 +91,7 @@ describe('useBalanceInvalidation (cs-12)', () => {
 
     renderHook(() => useBalanceInvalidation(), { wrapper: createWrapper() });
 
-    const withdrawnCalls = watchEventCalls.filter(
-      (c) => c.eventName === 'Withdrawn',
-    );
+    const withdrawnCalls = watchEventCalls.filter((c) => c.eventName === 'Withdrawn');
     expect(withdrawnCalls.length).toBeGreaterThanOrEqual(1);
   });
 });

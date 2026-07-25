@@ -115,7 +115,7 @@ describe('Pong tiebreak — winner determined by crypto.getRandomValues, NOT see
     await resolverA.resolve(makeResult({ seed: SEED }));
     spyA.mockRestore();
 
-    const winnerIndexA = creatorA.resolveSkillDuel.mock.calls[0]![1] as 1 | 2;
+    const winnerIndexA = creatorA.resolveSkillDuel.mock.calls[0]?.[1] as 1 | 2;
 
     // Run B: inject low byte → should produce p1 winner
     const creatorB = mockDuelCreator();
@@ -129,7 +129,7 @@ describe('Pong tiebreak — winner determined by crypto.getRandomValues, NOT see
     await resolverB.resolve(makeResult({ seed: SEED }));
     spyB.mockRestore();
 
-    const winnerIndexB = creatorB.resolveSkillDuel.mock.calls[0]![1] as 1 | 2;
+    const winnerIndexB = creatorB.resolveSkillDuel.mock.calls[0]?.[1] as 1 | 2;
 
     // SAME seed but different injected bytes → winners MUST differ.
     // On current (buggy) code, mulberry32(SEED) always produces the same
@@ -238,7 +238,7 @@ describe('Pong tiebreak — audit log does not expose seed as randomness source'
 
     expect(sdLog).toBeDefined();
 
-    const payload = sdLog![1] as Record<string, unknown>;
+    const payload = sdLog?.[1] as Record<string, unknown>;
 
     // RED: current code sets `roll` derived from mulberry32(seed), which is
     // pre-computable. After the fix, either `seed` disappears from the

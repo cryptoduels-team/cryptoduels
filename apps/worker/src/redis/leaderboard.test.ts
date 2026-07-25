@@ -103,10 +103,10 @@ describe('Leaderboard', () => {
 
       const top = await lb.getTopPlayers('wins', 2);
       expect(top).toHaveLength(2);
-      expect(top[0]!.address).toBe('0xCarol');
-      expect(top[0]!.score).toBe(3);
-      expect(top[1]!.address).toBe('0xAlice');
-      expect(top[1]!.score).toBe(2);
+      expect(top[0]?.address).toBe('0xCarol');
+      expect(top[0]?.score).toBe(3);
+      expect(top[1]?.address).toBe('0xAlice');
+      expect(top[1]?.score).toBe(2);
     });
 
     it('returns top players by earnings in descending order', async () => {
@@ -116,12 +116,12 @@ describe('Leaderboard', () => {
 
       const top = await lb.getTopPlayers('earned', 3);
       expect(top).toHaveLength(3);
-      expect(top[0]!.address).toBe('0xBob');
-      expect(top[0]!.score).toBe(50_000_000);
-      expect(top[1]!.address).toBe('0xCarol');
-      expect(top[1]!.score).toBe(30_000_000);
-      expect(top[2]!.address).toBe('0xAlice');
-      expect(top[2]!.score).toBe(20_000_000);
+      expect(top[0]?.address).toBe('0xBob');
+      expect(top[0]?.score).toBe(50_000_000);
+      expect(top[1]?.address).toBe('0xCarol');
+      expect(top[1]?.score).toBe(30_000_000);
+      expect(top[2]?.address).toBe('0xAlice');
+      expect(top[2]?.score).toBe(20_000_000);
     });
 
     it('returns empty array when no players', async () => {

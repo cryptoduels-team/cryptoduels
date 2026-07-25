@@ -30,7 +30,6 @@ vi.mock('@/shared/ui/FloatingNav', () => ({
   },
 }));
 
- 
 import { StickyFloatingNav } from '@/shared/ui/StickyFloatingNav';
 
 beforeEach(() => {

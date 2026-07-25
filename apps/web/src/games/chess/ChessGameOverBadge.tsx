@@ -1,8 +1,8 @@
 'use client';
 
 import { m } from 'motion/react';
-import { spring } from '@/shared/lib/motion';
 import type { ChessGameOverReason } from '@/games/chess/chess-game-reducer';
+import { spring } from '@/shared/lib/motion';
 
 /** Game-over reason → user-facing label (Spanish RAE). */
 const REASON_LABEL: Record<ChessGameOverReason, string> = {

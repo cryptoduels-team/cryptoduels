@@ -1,12 +1,12 @@
-'use client'
+'use client';
 
-import type { ReactNode } from 'react'
-import { QueryErrorResetBoundary } from '@tanstack/react-query'
+import { QueryErrorResetBoundary } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 
 interface QueryBoundaryProps {
-  children: ReactNode
-  fallback?: ReactNode
-  title?: string
+  children: ReactNode;
+  fallback?: ReactNode;
+  title?: string;
 }
 
 /**
@@ -40,9 +40,13 @@ export function QueryBoundary({ children, fallback, title }: QueryBoundaryProps)
           {fallback ?? null}
           {children}
           {/* Expose reset for error boundary integration */}
-          <span hidden data-reset-available={typeof reset === 'function'} data-title={title ?? 'Error cargando datos'} />
+          <span
+            hidden
+            data-reset-available={typeof reset === 'function'}
+            data-title={title ?? 'Error cargando datos'}
+          />
         </>
       )}
     </QueryErrorResetBoundary>
-  )
+  );
 }

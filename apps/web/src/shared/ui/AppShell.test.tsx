@@ -12,7 +12,6 @@ vi.mock('@/shared/ui/StickyFloatingNav', () => ({
   StickyFloatingNav: () => <div data-testid="sticky-floating-nav-stub" />,
 }));
 
- 
 import { AppShell } from '@/shared/ui/AppShell';
 
 describe('AppShell', () => {

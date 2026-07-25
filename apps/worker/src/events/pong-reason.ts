@@ -47,11 +47,16 @@ export interface ResolvedReason {
  */
 export function humanReason(reason: GameOverReason): string {
   switch (reason) {
-    case 'points':       return 'Duelo resuelto en cadena';
-    case 'time':         return 'Tiempo agotado';
-    case 'forfeit':      return 'Oponente abandonó';
-    case 'sudden_death': return 'Muerte súbita';
-    case 'draw':         return 'Empate';
+    case 'points':
+      return 'Duelo resuelto en cadena';
+    case 'time':
+      return 'Tiempo agotado';
+    case 'forfeit':
+      return 'Oponente abandonó';
+    case 'sudden_death':
+      return 'Muerte súbita';
+    case 'draw':
+      return 'Empate';
     default: {
       const _exhaustive: never = reason;
       return _exhaustive;

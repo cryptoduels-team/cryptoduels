@@ -99,7 +99,9 @@ function makeMockClient(options?: {
     }
     return options?.duelTuple ?? makeDuelTuple();
   });
-  client.getContractEvents.mockImplementation(async () => options?.events ?? [makeDuelResolvedLog()]);
+  client.getContractEvents.mockImplementation(
+    async () => options?.events ?? [makeDuelResolvedLog()],
+  );
 
   return client;
 }
@@ -109,7 +111,10 @@ function makeWsDuelResult(duelId: string = DUEL_ID): DuelResolvedPayload {
 }
 
 /** OnResolved callback type — matches the hook's prop signature. */
-type OnResolvedFn = (payload: { result: import('@/duels/types').DuelResult; gameResult: GameResult | null }) => void;
+type OnResolvedFn = (payload: {
+  result: import('@/duels/types').DuelResult;
+  gameResult: GameResult | null;
+}) => void;
 
 interface DefaultParamsOverrides {
   duelId?: string | null;

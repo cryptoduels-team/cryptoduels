@@ -203,9 +203,7 @@ describe('WithdrawPage — error-throw contract', () => {
     render(<WithdrawPage />);
     await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
     // Page still rendered, no React crash boundary triggered.
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Retirar USDC' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Retirar USDC' })).toBeInTheDocument();
     // Defense-in-depth catch emitted a structured log line (engram pattern).
     const logged = errorSpy.mock.calls[0]?.[0] as string;
     expect(logged).toContain('"action":"withdraw_page_handler_caught"');

@@ -15,7 +15,7 @@ import { FIXED_DT_NS } from '@cryptoduels/shared/src/games/pong/constants.js';
 import { vi } from 'vitest';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import type { PongGameManager } from './game-manager.js';
-import { PongLoop } from './loop.js';
+import type { PongLoop } from './loop.js';
 
 // ---------------------------------------------------------------------------
 // Fake monotonic clock — same pattern as integration.test.ts

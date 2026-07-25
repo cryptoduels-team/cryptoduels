@@ -35,9 +35,9 @@ describe('Draining shutdown — synchronous closeAll', () => {
     const originalEnv = { ...process.env };
     process.env.RONIN_RPC_URL = 'http://localhost:8545';
     process.env.OPERATOR_PRIVATE_KEY = '0x'.padEnd(66, 'a');
-    process.env.VAULT_ADDRESS = '0x' + 'b'.repeat(40);
-    process.env.USDC_ADDRESS = '0x' + 'c'.repeat(40);
-    process.env.VRF_ADDRESS = '0x' + 'd'.repeat(40);
+    process.env.VAULT_ADDRESS = `0x${'b'.repeat(40)}`;
+    process.env.USDC_ADDRESS = `0x${'c'.repeat(40)}`;
+    process.env.VRF_ADDRESS = `0x${'d'.repeat(40)}`;
 
     try {
       const { config } = await import('../config.js');

@@ -25,7 +25,7 @@
  * match) — that is the anti-replay contract.
  */
 
-import { createPublicClient, http, type Chain, type PublicClient } from 'viem';
+import { type Chain, createPublicClient, http, type PublicClient } from 'viem';
 import { parseSiweMessage, verifySiweMessage } from 'viem/siwe';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';

@@ -73,18 +73,20 @@ const FAST_OPTIONS = {
  */
 async function tripCircuit(wrapped: PublicClient, failures = 5): Promise<void> {
   for (let i = 0; i < failures; i++) {
-    const promise = wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest).catch((err: unknown) => {
-      // Only swallow expected transient errors — re-throw unexpected ones
-      if (err instanceof Error && /timeout|gateway/i.test(err.message)) return;
-      if (
-        err &&
-        typeof err === 'object' &&
-        'name' in err &&
-        (err as Error).name === 'CircuitOpenError'
-      )
-        return;
-      throw err;
-    });
+    const promise = wrapped
+      .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
+      .catch((err: unknown) => {
+        // Only swallow expected transient errors — re-throw unexpected ones
+        if (err instanceof Error && /timeout|gateway/i.test(err.message)) return;
+        if (
+          err &&
+          typeof err === 'object' &&
+          'name' in err &&
+          (err as Error).name === 'CircuitOpenError'
+        )
+          return;
+        throw err;
+      });
     // Flush all retry sleep timers for this attempt
     await vi.runAllTimersAsync();
     await promise;
@@ -160,9 +162,9 @@ describe('wrapWithResilience', () => {
     await tripCircuit(wrapped, 5);
 
     // 6th call should fail-fast with CircuitOpenError
-    await expect(wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest)).rejects.toThrow(
-      CircuitOpenError,
-    );
+    await expect(
+      wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest),
+    ).rejects.toThrow(CircuitOpenError);
 
     expect(getCircuitState(client)).toBe('OPEN');
   });
@@ -180,9 +182,9 @@ describe('wrapWithResilience', () => {
     const callsAfterTripping = originalRequest.mock.calls.length;
 
     // Now the circuit is OPEN — request should NOT be called
-    await expect(wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest)).rejects.toThrow(
-      CircuitOpenError,
-    );
+    await expect(
+      wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest),
+    ).rejects.toThrow(CircuitOpenError);
 
     // No additional calls to the underlying request
     expect(originalRequest).toHaveBeenCalledTimes(callsAfterTripping);

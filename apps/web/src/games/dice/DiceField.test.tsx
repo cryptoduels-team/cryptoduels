@@ -32,7 +32,6 @@ vi.mock('@/games/dice/DiceVisual', () => ({
   ),
 }));
 
- 
 import { DiceField } from '@/games/dice/DiceField';
 
 describe('DiceField — suspense phase', () => {

@@ -1,11 +1,6 @@
 /** Sileo toast promise config factory for common CryptoDuels operations. */
 
-export type ToastOperation =
-  | 'deposit'
-  | 'withdraw'
-  | 'approve'
-  | 'duel-entry'
-  | 'matchmaking';
+export type ToastOperation = 'deposit' | 'withdraw' | 'approve' | 'duel-entry' | 'matchmaking';
 
 export interface ToastAction {
   label: string;
@@ -26,10 +21,7 @@ export type ToastConfigOverrides = {
   action?: ToastAction;
 };
 
-const OPERATION_LABELS: Record<
-  ToastOperation,
-  { noun: string; action: string }
-> = Object.freeze({
+const OPERATION_LABELS: Record<ToastOperation, { noun: string; action: string }> = Object.freeze({
   deposit: { noun: 'Depósito', action: 'depositando' },
   withdraw: { noun: 'Retiro', action: 'retirando' },
   approve: { noun: 'Aprobación', action: 'aprobando' },
@@ -43,25 +35,19 @@ const GENERIC_CONFIG: ToastConfig = Object.freeze({
   error: { title: 'Error' },
 });
 
-function mergeConfig(
-  base: ToastConfig,
-  overrides: ToastConfigOverrides,
-): ToastConfig {
+function mergeConfig(base: ToastConfig, overrides: ToastConfigOverrides): ToastConfig {
   return {
     loading: {
       title: overrides.loading?.title ?? base.loading.title,
-      description:
-        overrides.loading?.description ?? base.loading.description,
+      description: overrides.loading?.description ?? base.loading.description,
     },
     success: {
       title: overrides.success?.title ?? base.success.title,
-      description:
-        overrides.success?.description ?? base.success.description,
+      description: overrides.success?.description ?? base.success.description,
     },
     error: {
       title: overrides.error?.title ?? base.error.title,
-      description:
-        overrides.error?.description ?? base.error.description,
+      description: overrides.error?.description ?? base.error.description,
     },
     action: overrides.action ?? base.action,
   };

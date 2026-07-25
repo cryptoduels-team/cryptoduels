@@ -53,7 +53,6 @@ vi.mock('@/games/chess/useChessTimer', () => ({
   useChessTimer: () => ({ whiteTimeMs: 60_000, blackTimeMs: 60_000, syncTime: vi.fn() }),
 }));
 
- 
 import { PracticeChessGame } from '@/practice/ui/PracticeChessGame';
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
@@ -83,9 +82,7 @@ describe('PracticeChessGame', () => {
     await waitFor(() => {
       expect(onGameOver).toHaveBeenCalledOnce();
     });
-    expect(onGameOver).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: 'loss' }),
-    );
+    expect(onGameOver).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'loss' }));
   });
 
   it('PCG.3 — rival label is "Máquina", not "Oponente"', () => {

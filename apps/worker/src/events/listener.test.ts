@@ -36,7 +36,9 @@ function makeMockLog(blockNumber: bigint, logIndex = 0): Log {
     blockNumber,
     data: '0x',
     logIndex,
-    topics: ['0x0000000000000000000000000000000000000000000000000000000000000001'] as [`0x${string}`],
+    topics: ['0x0000000000000000000000000000000000000000000000000000000000000001'] as [
+      `0x${string}`,
+    ],
     transactionHash: TX_HASH,
     transactionIndex: 0,
     removed: false,

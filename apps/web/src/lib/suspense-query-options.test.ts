@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
 import { queryOptions } from '@tanstack/react-query';
-import { createSuspenseQueryOptions } from './suspense-query-options.js';
+import { describe, expect, it, vi } from 'vitest';
 import { staleTimes } from './query-options.js';
+import { createSuspenseQueryOptions } from './suspense-query-options.js';
 
 describe('createSuspenseQueryOptions', () => {
   const mockQueryFn = vi.fn().mockResolvedValue({ id: 'duel-1', status: 'active' });

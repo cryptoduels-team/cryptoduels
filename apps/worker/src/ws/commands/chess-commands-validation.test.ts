@@ -13,11 +13,11 @@
  *   #10 — handleChessMove: chess:move_made broadcast when clock-timeout fired (resolving status)
  */
 
+import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
-import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
 import type { HandlerDeps } from '../handlers.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './chess-draw.js';
 import { handleChessMove } from './chess-move.js';
@@ -118,9 +118,7 @@ describe('deepsec UX — BigInt non-numeric duelId (findings #7 #9 #11)', () => 
   it('BIG.2 — handleChessDrawOffer: non-numeric duelId sends CHESS_GAME_NOT_FOUND, does NOT throw (finding #7)', () => {
     const ws = makeWs(PLAYER_A);
 
-    expect(() =>
-      handleChessDrawOffer(ws, { duelId: NON_NUMERIC_DUEL_ID }, deps),
-    ).not.toThrow();
+    expect(() => handleChessDrawOffer(ws, { duelId: NON_NUMERIC_DUEL_ID }, deps)).not.toThrow();
 
     const err = findMessageOrFail(sentMessages(ws), 'error');
     expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
@@ -132,9 +130,7 @@ describe('deepsec UX — BigInt non-numeric duelId (findings #7 #9 #11)', () => 
   it('BIG.3 — handleChessDrawAccept: non-numeric duelId sends CHESS_GAME_NOT_FOUND, does NOT throw (finding #9)', () => {
     const ws = makeWs(PLAYER_A);
 
-    expect(() =>
-      handleChessDrawAccept(ws, { duelId: NON_NUMERIC_DUEL_ID }, deps),
-    ).not.toThrow();
+    expect(() => handleChessDrawAccept(ws, { duelId: NON_NUMERIC_DUEL_ID }, deps)).not.toThrow();
 
     const err = findMessageOrFail(sentMessages(ws), 'error');
     expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
@@ -146,9 +142,7 @@ describe('deepsec UX — BigInt non-numeric duelId (findings #7 #9 #11)', () => 
   it('BIG.4 — handleChessResign: non-numeric duelId sends CHESS_GAME_NOT_FOUND, does NOT throw', () => {
     const ws = makeWs(PLAYER_A);
 
-    expect(() =>
-      handleChessResign(ws, { duelId: NON_NUMERIC_DUEL_ID }, deps),
-    ).not.toThrow();
+    expect(() => handleChessResign(ws, { duelId: NON_NUMERIC_DUEL_ID }, deps)).not.toThrow();
 
     const err = findMessageOrFail(sentMessages(ws), 'error');
     expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');

@@ -14,10 +14,10 @@
  * before invalidating, preventing cross-player cache poisoning.
  */
 
-import { useAccount, useWatchContractEvent } from 'wagmi';
 import { useQueryClient } from '@tanstack/react-query';
-import { vaultAbi } from '@/contracts/vault-abi';
+import { useAccount, useWatchContractEvent } from 'wagmi';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
+import { vaultAbi } from '@/contracts/vault-abi';
 import { invalidateContractRead } from '@/wallet/lib/invalidate-contract';
 
 const VAULT = VAULT_ADDRESS as `0x${string}`;

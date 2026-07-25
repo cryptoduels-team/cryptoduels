@@ -8,12 +8,7 @@ interface TierGridProps {
   disabledTierIds?: ReadonlySet<number>;
 }
 
-export function TierGrid({
-  tiers,
-  selectedTierId,
-  onSelectTier,
-  disabledTierIds,
-}: TierGridProps) {
+export function TierGrid({ tiers, selectedTierId, onSelectTier, disabledTierIds }: TierGridProps) {
   return (
     <div
       className="grid grid-cols-2 gap-2.5"

@@ -18,7 +18,6 @@ vi.mock('@/shared/lib/random', () => ({
   cryptoRandomByte: cryptoRandomByteSpy,
 }));
 
- 
 import { getBotDelay, getRandomMove } from '@/games/chess/ChessBot';
 
 afterEach(() => {
@@ -41,7 +40,7 @@ describe('getRandomMove', () => {
     cryptoRandomIntSpy.mockReturnValue(0);
     const result = getRandomMove(game);
     expect(cryptoRandomIntSpy).toHaveBeenCalledWith(legal.length);
-    expect(result).toBe(legal[0]!.lan);
+    expect(result).toBe(legal[0]?.lan);
   });
 
   it('CB.3 — passes moves.length to cryptoRandomInt for unbiased sampling', () => {

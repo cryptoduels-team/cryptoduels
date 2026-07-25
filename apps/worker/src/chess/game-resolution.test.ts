@@ -5,10 +5,10 @@
  * retry behavior on onGameEnd failure, and state transitions.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { endGame, endGameWin, endGameDraw, checkGameEnd } from './game-resolution.js';
-import type { ChessGameState, ChessGameResult } from './types.js';
 import { Chess } from 'chess.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { checkGameEnd, endGame, endGameDraw, endGameWin } from './game-resolution.js';
+import type { ChessGameResult, ChessGameState } from './types.js';
 
 vi.mock('../logger.js', () => ({
   logger: {

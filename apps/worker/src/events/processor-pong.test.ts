@@ -10,8 +10,20 @@
  * pins the routing split forever.
  */
 
-import { encodeAbiParameters, encodeEventTopics, type AbiEvent, type AbiParameter, type Log } from 'viem';
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import {
+  type AbiEvent,
+  type AbiParameter,
+  encodeAbiParameters,
+  encodeEventTopics,
+  type Log,
+} from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  CHESS,
+  PLAYER_1 as PLAYER1,
+  PLAYER_2 as PLAYER2,
+} from '../__tests__/factories/constants.js';
 import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import { MatchmakingQueue } from '../matchmaking/queue.js';
@@ -19,13 +31,6 @@ import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { EventProcessor } from './processor.js';
-
-import {
-  CHESS,
-  PLAYER_1 as PLAYER1,
-  PLAYER_2 as PLAYER2,
-} from '../__tests__/factories/constants.js';
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 
 const PONG = GameType.PONG;
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
@@ -110,16 +115,18 @@ function makeBus(): TypedEventBus {
 
 function makePublicClient() {
   return {
-    readContract: vi.fn().mockResolvedValue([
-      PLAYER1,
-      PLAYER2,
-      1_000_000n,
-      0,
-      1,
-      1,
-      100n,
-      '0x0000000000000000000000000000000000000000000000000000000000000000',
-    ]),
+    readContract: vi
+      .fn()
+      .mockResolvedValue([
+        PLAYER1,
+        PLAYER2,
+        1_000_000n,
+        0,
+        1,
+        1,
+        100n,
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
+      ]),
   };
 }
 
@@ -254,7 +261,9 @@ describe('EventProcessor — Pong routing split', () => {
 
       await processor.processLogs([log]);
 
-      const markFn = vi.mocked(sessions.markGameType as unknown as (a: `0x${string}`, t: 'pong' | 'chess') => void);
+      const markFn = vi.mocked(
+        sessions.markGameType as unknown as (a: `0x${string}`, t: 'pong' | 'chess') => void,
+      );
       expect(markFn).toHaveBeenCalledWith(PLAYER1.toLowerCase(), 'pong');
       expect(markFn).toHaveBeenCalledWith(PLAYER2.toLowerCase(), 'pong');
     });
@@ -273,8 +282,12 @@ describe('EventProcessor — Pong routing split', () => {
       await processor.processLogs([log]);
 
       const calls = vi.mocked(dm.trackCritical).mock.calls;
-      const pongStarts = calls.filter((c) => (c[1] as { type?: string })?.type === 'pong:game_start');
-      const chessStarts = calls.filter((c) => (c[1] as { type?: string })?.type === 'chess:game_start');
+      const pongStarts = calls.filter(
+        (c) => (c[1] as { type?: string })?.type === 'pong:game_start',
+      );
+      const chessStarts = calls.filter(
+        (c) => (c[1] as { type?: string })?.type === 'chess:game_start',
+      );
       expect(pongStarts.length).toBe(2);
       expect(chessStarts.length).toBe(0);
 
@@ -317,12 +330,18 @@ describe('EventProcessor — Pong routing split', () => {
       await processor.processLogs([log]);
 
       const calls = vi.mocked(dm.trackCritical).mock.calls;
-      const pongGameOver = calls.filter((c) => (c[1] as { type?: string })?.type === 'pong:game_over');
-      const chessGameOver = calls.filter((c) => (c[1] as { type?: string })?.type === 'chess:game_over');
+      const pongGameOver = calls.filter(
+        (c) => (c[1] as { type?: string })?.type === 'pong:game_over',
+      );
+      const chessGameOver = calls.filter(
+        (c) => (c[1] as { type?: string })?.type === 'chess:game_over',
+      );
       expect(pongGameOver.length).toBe(2);
       expect(chessGameOver.length).toBe(0);
 
-      const msg = pongGameOver[0]?.[1] as { payload: { winner: string; finalReason: string; finalScore: unknown } };
+      const msg = pongGameOver[0]?.[1] as {
+        payload: { winner: string; finalReason: string; finalScore: unknown };
+      };
       expect(msg.payload.winner).toBe('p1');
       expect(msg.payload.finalReason).toBe('Duelo resuelto en cadena');
       expect(msg.payload.finalScore).toEqual({ p1: 0, p2: 0 });
@@ -391,8 +410,12 @@ describe('EventProcessor — Pong routing split', () => {
       await processor.processLogs([log]);
 
       const calls = vi.mocked(dm.trackCritical).mock.calls;
-      const pongGameOver = calls.filter((c) => (c[1] as { type?: string })?.type === 'pong:game_over');
-      const chessGameOver = calls.filter((c) => (c[1] as { type?: string })?.type === 'chess:game_over');
+      const pongGameOver = calls.filter(
+        (c) => (c[1] as { type?: string })?.type === 'pong:game_over',
+      );
+      const chessGameOver = calls.filter(
+        (c) => (c[1] as { type?: string })?.type === 'chess:game_over',
+      );
       expect(pongGameOver.length).toBe(2);
       expect(chessGameOver.length).toBe(0);
 
@@ -448,8 +471,12 @@ describe('EventProcessor — Pong routing split', () => {
       await processor.processLogs([log]);
 
       const calls = vi.mocked(dm.trackCritical).mock.calls;
-      const chessGameOver = calls.filter((c) => (c[1] as { type?: string })?.type === 'chess:game_over');
-      const pongGameOver = calls.filter((c) => (c[1] as { type?: string })?.type === 'pong:game_over');
+      const chessGameOver = calls.filter(
+        (c) => (c[1] as { type?: string })?.type === 'chess:game_over',
+      );
+      const pongGameOver = calls.filter(
+        (c) => (c[1] as { type?: string })?.type === 'pong:game_over',
+      );
       expect(chessGameOver.length).toBe(2);
       expect(pongGameOver.length).toBe(0);
     });

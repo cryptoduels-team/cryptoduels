@@ -43,7 +43,8 @@ describe('WsServer mutation coverage', () => {
      * Mutation `/` would yield maxPayload = 4/1024 ≈ 0.004 (effectively 0).
      */
     it('maxPayload set to 4096 (4 KB)', () => {
-      const opts = (harness.wsServer.wss as unknown as { options: { maxPayload?: number } }).options;
+      const opts = (harness.wsServer.wss as unknown as { options: { maxPayload?: number } })
+        .options;
       expect(opts.maxPayload).toBe(4 * 1024);
       expect(opts.maxPayload).toBeGreaterThan(0);
     });
@@ -54,7 +55,8 @@ describe('WsServer mutation coverage', () => {
      * accumulate clients in wss.clients (memory leak in long-running server).
      */
     it('clientTracking is false (we manage sessions ourselves)', () => {
-      const opts = (harness.wsServer.wss as unknown as { options: { clientTracking?: boolean } }).options;
+      const opts = (harness.wsServer.wss as unknown as { options: { clientTracking?: boolean } })
+        .options;
       expect(opts.clientTracking).toBe(false);
     });
 
@@ -64,7 +66,9 @@ describe('WsServer mutation coverage', () => {
      * would expose to compression-based side channel attacks.
      */
     it('perMessageDeflate is false (CRIME attack prevention)', () => {
-      const opts = (harness.wsServer.wss as unknown as { options: { perMessageDeflate?: boolean | object } }).options;
+      const opts = (
+        harness.wsServer.wss as unknown as { options: { perMessageDeflate?: boolean | object } }
+      ).options;
       expect(opts.perMessageDeflate).toBe(false);
     });
   });

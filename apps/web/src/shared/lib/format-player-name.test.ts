@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   formatPlayerName,
   formatPlayerNameList,
@@ -8,15 +8,11 @@ import {
 
 describe('truncateAddress', () => {
   it('truncates a standard Ethereum address with default length', () => {
-    expect(truncateAddress('0xbd4b5c2e8a1f3b4d5e6f7a8b9c0d1e2f3a4b5c0d')).toBe(
-      '0xbd4b...5c0d',
-    );
+    expect(truncateAddress('0xbd4b5c2e8a1f3b4d5e6f7a8b9c0d1e2f3a4b5c0d')).toBe('0xbd4b...5c0d');
   });
 
   it('truncates with custom front/back length', () => {
-    expect(
-      truncateAddress('0xbd4b5c2e8a1f3b4d5e6f7a8b9c0d1e2f3a4b5c0d', 4, 2),
-    ).toBe('0xbd...0d');
+    expect(truncateAddress('0xbd4b5c2e8a1f3b4d5e6f7a8b9c0d1e2f3a4b5c0d', 4, 2)).toBe('0xbd...0d');
   });
 
   it('returns short addresses as-is', () => {
@@ -76,9 +72,7 @@ describe('formatPlayerName', () => {
   });
 
   it('returns empty string for null address even with RNS name', () => {
-    expect(
-      formatPlayerName({ rnsName: 'alice.ron', address: '' }),
-    ).toBe('');
+    expect(formatPlayerName({ rnsName: 'alice.ron', address: '' })).toBe('');
   });
 
   it('returns short address as-is when no RNS name', () => {

@@ -9,11 +9,7 @@ import { CHAIN_ID } from '@/contracts/addresses';
  *
  * @security RNS names are display-only — never trust them for auth or funds.
  */
-export function useRnsNameForAddress({
-  address,
-}: {
-  address?: `0x${string}`;
-}) {
+export function useRnsNameForAddress({ address }: { address?: `0x${string}` }) {
   return useTantoRnsName({
     address,
     chainId: CHAIN_ID,

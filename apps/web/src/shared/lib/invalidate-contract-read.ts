@@ -1,7 +1,7 @@
-import type { QueryClient } from '@tanstack/react-query'
-import { readContractQueryKey } from 'wagmi/query'
+import type { QueryClient } from '@tanstack/react-query';
+import { readContractQueryKey } from 'wagmi/query';
 
-type ReadContractParams = Parameters<typeof readContractQueryKey>[0]
+type ReadContractParams = Parameters<typeof readContractQueryKey>[0];
 
 /**
  * Invalidates a Wagmi `useReadContract` query by its exact query key.
@@ -22,11 +22,8 @@ type ReadContractParams = Parameters<typeof readContractQueryKey>[0]
  * @param queryClient - The TanStack Query client (from `useQueryClient()`)
  * @param params - Same shape as `useReadContract({ address, abi, functionName, args })`
  */
-export function invalidateContractRead(
-  queryClient: QueryClient,
-  params: ReadContractParams,
-): void {
+export function invalidateContractRead(queryClient: QueryClient, params: ReadContractParams): void {
   queryClient.invalidateQueries({
     queryKey: readContractQueryKey(params),
-  })
+  });
 }
