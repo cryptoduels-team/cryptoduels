@@ -72,10 +72,11 @@ function loadArtifact(folder: string, name: string): Artifact {
   return { abi, bytecode };
 }
 
-/** Narrow viem's `contractAddress: Address | null` — null means the deploy tx
- *  mined without creating a contract (revert/invalid). Fail loud instead of
- *  casting null to Address and pointing later calls at a non-existent address. */
-function requireAddress(addr: Address | null, label: string): Address {
+/** Narrow viem's `contractAddress: Address | null | undefined` — null/undefined
+ *  means the deploy tx mined without creating a contract (revert/invalid).
+ *  Fail loud instead of casting to Address and pointing later calls at a
+ *  non-existent address. */
+function requireAddress(addr: Address | null | undefined, label: string): Address {
   if (!addr) {
     throw new Error(`${label} deploy failed: receipt has no contractAddress`);
   }

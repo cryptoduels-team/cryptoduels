@@ -25,7 +25,7 @@ import {
   http,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { DUEL_STATUS_LABEL, type DuelStatus, decideRecoveryAction } from './lib/recover-duel-decision.ts';
+import { DUEL_STATUS_LABEL, type DuelStatus, decideRecoveryAction } from './lib/recover-duel-decision';
 
 const SAIGON_RPC_URL =
   process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';

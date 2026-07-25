@@ -13,7 +13,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DuelStatus, decideRecoveryAction } from './recover-duel-decision.ts';
+import { DuelStatus, decideRecoveryAction } from './recover-duel-decision';
 
 const base = {
   playerInDuel: true,
