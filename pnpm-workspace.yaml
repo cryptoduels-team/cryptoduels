@@ -20,9 +20,9 @@ publicHoistPattern:
 # (undici, elliptic, axios, ws). Acceptance gate: `pnpm why <pkg>` must resolve
 # to these targets after install.
 overrides:
-  "brace-expansion": "^5.0.6"
-  "minimatch>brace-expansion": "^1.1.7"
+  "minimatch>brace-expansion": "^1.1.16"
   "adm-zip": ">=0.6.0"
+  "sharp": "0.35.3"
   "elliptic": ">=6.6.1"
   "undici": "^7.28.0"
   "@nomicfoundation/hardhat-utils>undici": ">=6.27.0"
@@ -37,7 +37,7 @@ overrides:
   "postcss": "^8.5.13"
   "qs": "^6.15.2"
   "uuid": "^14.0.0"
-  "fast-uri": ">=3.1.1"
+  "fast-uri": ">=4.1.1"
   "ws": "^8.21.0"
   "tmp": ">=0.2.7"
   "form-data": ">=4.0.6"
