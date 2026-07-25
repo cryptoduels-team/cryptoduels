@@ -49,11 +49,7 @@ const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
-function makeLog(
-  eventName: string,
-  args: Record<string, unknown>,
-  overrides?: Partial<Log>,
-): Log {
+function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === eventName,
   ) as AbiEvent | undefined;
@@ -133,16 +129,7 @@ function makePublicClient(
   vrfHash = '0x0000000000000000000000000000000000000000000000000000000000000000',
 ) {
   return {
-    readContract: vi.fn().mockResolvedValue([
-      PLAYER1,
-      PLAYER2,
-      1_000_000n,
-      0,
-      1,
-      1,
-      100n,
-      vrfHash,
-    ]),
+    readContract: vi.fn().mockResolvedValue([PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n, vrfHash]),
   };
 }
 
@@ -208,9 +195,7 @@ describe('EventProcessor mutation coverage — handlers', () => {
       await ctx.processor.processLogs([log]);
 
       const emitMock = vi.mocked(ctx.bus.emit);
-      const balanceEvent = emitMock.mock.calls.find(
-        (c) => c[0] === 'BalanceChanged',
-      );
+      const balanceEvent = emitMock.mock.calls.find((c) => c[0] === 'BalanceChanged');
       expect(balanceEvent).toBeDefined();
       const payload = balanceEvent?.[1] as
         | { type?: string; address?: string; amount?: string }
@@ -233,9 +218,7 @@ describe('EventProcessor mutation coverage — handlers', () => {
       await ctx.processor.processLogs([log]);
 
       const emitMock = vi.mocked(ctx.bus.emit);
-      const balanceEvent = emitMock.mock.calls.find(
-        (c) => c[0] === 'BalanceChanged',
-      );
+      const balanceEvent = emitMock.mock.calls.find((c) => c[0] === 'BalanceChanged');
       const payload = balanceEvent?.[1] as { type?: string } | undefined;
       expect(payload?.type).toBe('withdrawal');
       // Critical distinction from Deposited (kills mutation that maps both to same string)
@@ -320,14 +303,10 @@ describe('EventProcessor mutation coverage — handlers', () => {
         fee: 100_000n,
       });
 
-      await expect(
-        ctx.processor.processLogs([resolvedLog]),
-      ).resolves.toBeUndefined();
+      await expect(ctx.processor.processLogs([resolvedLog])).resolves.toBeUndefined();
 
       const emitMock = vi.mocked(ctx.bus.emit);
-      const resolvedEvents = emitMock.mock.calls.filter(
-        (c) => c[0] === 'DuelResolved',
-      );
+      const resolvedEvents = emitMock.mock.calls.filter((c) => c[0] === 'DuelResolved');
       expect(resolvedEvents.length).toBe(0);
     });
   });
@@ -340,14 +319,10 @@ describe('EventProcessor mutation coverage — handlers', () => {
       const ctx = createTestContext();
       const cancelledLog = makeLog('DuelCancelled', { duelId: 998n });
 
-      await expect(
-        ctx.processor.processLogs([cancelledLog]),
-      ).resolves.toBeUndefined();
+      await expect(ctx.processor.processLogs([cancelledLog])).resolves.toBeUndefined();
 
       const emitMock = vi.mocked(ctx.bus.emit);
-      const cancelledEvents = emitMock.mock.calls.filter(
-        (c) => c[0] === 'DuelCancelled',
-      );
+      const cancelledEvents = emitMock.mock.calls.filter((c) => c[0] === 'DuelCancelled');
       expect(cancelledEvents.length).toBe(0);
     });
   });
@@ -368,9 +343,7 @@ describe('EventProcessor mutation coverage — handlers', () => {
         fee: 100_000n,
       });
 
-      await expect(
-        ctx.processor.processLogs([resolvedLog]),
-      ).resolves.toBeUndefined();
+      await expect(ctx.processor.processLogs([resolvedLog])).resolves.toBeUndefined();
     });
   });
 
@@ -387,10 +360,7 @@ describe('EventProcessor mutation coverage — handlers', () => {
         gameType: CHESS,
       });
 
-      await expect(
-        ctx.processor.processLogs([drawLog]),
-      ).resolves.toBeUndefined();
+      await expect(ctx.processor.processLogs([drawLog])).resolves.toBeUndefined();
     });
   });
-
 });

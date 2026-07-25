@@ -8,11 +8,7 @@
  * @see error-handling-patterns SKILL.md §Contract Interactions
  */
 
-import {
-  BaseError,
-  ContractFunctionRevertedError,
-  ContractFunctionExecutionError,
-} from 'viem';
+import { BaseError, ContractFunctionExecutionError, ContractFunctionRevertedError } from 'viem';
 
 export interface ContractRevertInfo {
   /** Revert name from the custom error (e.g. 'InsufficientBalance') */
@@ -34,9 +30,7 @@ export function extractContractRevert(error: unknown): ContractRevertInfo | null
   if (!(error instanceof BaseError)) return null;
 
   // Walk the cause chain looking for ContractFunctionRevertedError
-  const base = error.walk(
-    (e): e is BaseError => e instanceof BaseError,
-  );
+  const base = error.walk((e): e is BaseError => e instanceof BaseError);
   if (!base) return null;
 
   if (base instanceof ContractFunctionRevertedError) {

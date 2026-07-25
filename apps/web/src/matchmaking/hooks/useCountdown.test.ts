@@ -62,10 +62,9 @@ describe('useCountdown', () => {
 
   it('resets count when `from` changes while running', () => {
     const onComplete = vi.fn();
-    const { result, rerender } = renderHook(
-      ({ from }) => useCountdown(true, from, onComplete),
-      { initialProps: { from: 10 } },
-    );
+    const { result, rerender } = renderHook(({ from }) => useCountdown(true, from, onComplete), {
+      initialProps: { from: 10 },
+    });
 
     act(() => {
       vi.advanceTimersByTime(SEC * 3);
@@ -86,10 +85,9 @@ describe('useCountdown', () => {
     const firstCallback = vi.fn();
     const secondCallback = vi.fn();
 
-    const { rerender } = renderHook(
-      ({ cb }) => useCountdown(true, 3, cb),
-      { initialProps: { cb: firstCallback } },
-    );
+    const { rerender } = renderHook(({ cb }) => useCountdown(true, 3, cb), {
+      initialProps: { cb: firstCallback },
+    });
 
     act(() => {
       vi.advanceTimersByTime(SEC);
@@ -119,10 +117,9 @@ describe('useCountdown', () => {
 
   it('resets to `from` on shouldStart rising edge without `from` change (R2 H2)', () => {
     const onComplete = vi.fn();
-    const { result, rerender } = renderHook(
-      ({ start }) => useCountdown(start, 10, onComplete),
-      { initialProps: { start: true } },
-    );
+    const { result, rerender } = renderHook(({ start }) => useCountdown(start, 10, onComplete), {
+      initialProps: { start: true },
+    });
 
     act(() => {
       vi.advanceTimersByTime(SEC * 3);

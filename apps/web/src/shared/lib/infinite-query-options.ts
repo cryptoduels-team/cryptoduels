@@ -1,4 +1,4 @@
-import { type QueryKey } from "@tanstack/react-query";
+import type { QueryKey } from '@tanstack/react-query';
 
 export interface CursorPage<T> {
   data: T[];
@@ -17,12 +17,7 @@ export function createInfiniteQueryOptions<T>(
   queryFn: (opts: { pageParam: string | undefined }) => Promise<CursorPage<T>>,
   options?: InfiniteQueryOptions<T>,
 ) {
-  const {
-    staleTime,
-    initialPageParam = undefined,
-    maxPages,
-    getPreviousPageParam,
-  } = options ?? {};
+  const { staleTime, initialPageParam = undefined, maxPages, getPreviousPageParam } = options ?? {};
 
   return {
     queryKey,

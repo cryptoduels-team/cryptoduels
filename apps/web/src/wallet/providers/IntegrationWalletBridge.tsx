@@ -53,9 +53,7 @@ export function IntegrationWalletBridge({ children }: { children: ReactNode }) {
     if (isConnecting || isConnected) return;
     void connect().catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);
-      console.error(
-        `[IntegrationWalletBridge] connect failed via openConnectModal: ${message}`,
-      );
+      console.error(`[IntegrationWalletBridge] connect failed via openConnectModal: ${message}`);
     });
   }
 

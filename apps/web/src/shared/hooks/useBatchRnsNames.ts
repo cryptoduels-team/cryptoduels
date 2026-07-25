@@ -1,6 +1,6 @@
 'use client';
 
-import { namehash, type Address } from 'viem';
+import { type Address, namehash } from 'viem';
 import { useReadContracts } from 'wagmi';
 import { truncateAddress } from '@/shared/lib/format';
 

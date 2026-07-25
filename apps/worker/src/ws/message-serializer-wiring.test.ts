@@ -6,9 +6,8 @@
  * is not wired into the WS message handling path).
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { MessageSerializer } from './message-serializer.js';
-import type { AuthenticatedWebSocket } from './types.js';
 
 // ── ms.1 — handler uses MessageSerializer for message processing ───────
 

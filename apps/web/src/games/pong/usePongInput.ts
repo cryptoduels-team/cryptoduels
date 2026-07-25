@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef } from 'react';
-import type { MutableRefObject, RefObject } from 'react';
 import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics';
+import type { MutableRefObject, RefObject } from 'react';
+import { useRef } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 export interface UsePongInputProps {
@@ -32,7 +32,12 @@ const GAME_KEYS = ['arrowup', 'arrowdown', 'w', 's'];
  * Extracted from PongGame to reduce host component size and to make input
  * wiring testable in isolation.
  */
-export function usePongInput({ canvasRef, mouseYRef, keysDownRef, onPaddleTarget }: UsePongInputProps) {
+export function usePongInput({
+  canvasRef,
+  mouseYRef,
+  keysDownRef,
+  onPaddleTarget,
+}: UsePongInputProps) {
   // Ref-mirror keeps onPaddleTarget stable under re-renders without
   // re-subscribing the mount-only effect. Mirrors the pattern used in
   // usePongProductionState for onGameOver.

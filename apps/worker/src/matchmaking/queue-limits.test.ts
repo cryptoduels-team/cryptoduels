@@ -6,9 +6,9 @@
  * because the production code does not yet implement these features.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import RedisMock from 'ioredis-mock';
 import type { Redis } from 'ioredis';
+import RedisMock from 'ioredis-mock';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -21,7 +21,7 @@ vi.mock('../logger.js', () => ({
   },
 }));
 
-let _MAX_QUEUE_SIZE = 100;
+const _MAX_QUEUE_SIZE = 100;
 
 // ── Helpers ────────────────────────────────────────────────────────────
 

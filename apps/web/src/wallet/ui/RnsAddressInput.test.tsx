@@ -1,12 +1,12 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sky-mavis/tanto-widget', () => ({
   useRnsAddress: vi.fn(() => ({ data: undefined, isLoading: false })),
 }));
 
-import { RnsAddressInput } from './RnsAddressInput';
 import { useRnsAddress } from '@sky-mavis/tanto-widget';
+import { RnsAddressInput } from './RnsAddressInput';
 
 describe('RnsAddressInput', () => {
   it('renders input with placeholder', () => {

@@ -1,28 +1,28 @@
 'use client';
 
-import { AnimatePresence } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
-import { getBotTargetY } from '@/games/pong/PongBot';
-import { PongCanvas } from '@/games/pong/PongCanvas';
-import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
+import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
 import {
+  BALL_SIZE,
   createInitialState,
   FIELD_HEIGHT,
   FIELD_WIDTH,
-  BALL_SIZE,
   PADDLE_HEIGHT,
   PADDLE_MARGIN,
   PADDLE_WIDTH,
   SERVE_PAUSE_MS,
 } from '@cryptoduels/shared/src/games/pong/physics';
-import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
+import { AnimatePresence } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { getBotTargetY } from '@/games/pong/PongBot';
+import { PongCanvas } from '@/games/pong/PongCanvas';
+import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
 import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { mapPongResult } from '@/games/pong/resolver';
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
 import { usePongInput } from '@/games/pong/usePongInput';
 import type { CanvasTokens } from '@/games/shared/canvas-tokens';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import type { PracticeResult } from '@/practice/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 /** 1 Hz throttle for screen-reader updates. */
 const A11Y_POLL_INTERVAL_MS = 1000;
@@ -204,12 +204,7 @@ export function PracticePongGame({ onGameOver }: PracticePongGameProps) {
     <section className="flex flex-col items-center gap-4" aria-label="Juego de Pong">
       <PongCanvas canvasRef={canvasRef} />
 
-      <div
-        className="sr-only"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      >
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {gameOver
           ? null
           : a11ySnapshot.suddenDeath

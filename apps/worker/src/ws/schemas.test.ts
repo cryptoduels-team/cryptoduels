@@ -330,7 +330,11 @@ describe('ClientMessageSchema', () => {
     it('accepts valid decimal duelId in chess:move', () => {
       const msg = {
         type: 'chess:move',
-        payload: { duelId: '999', move: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR' },
+        payload: {
+          duelId: '999',
+          move: 'e2e4',
+          fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR',
+        },
       };
       expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
     });
@@ -338,7 +342,11 @@ describe('ClientMessageSchema', () => {
     it('rejects non-numeric duelId in chess:move', () => {
       const msg = {
         type: 'chess:move',
-        payload: { duelId: 'not-a-number', move: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR' },
+        payload: {
+          duelId: 'not-a-number',
+          move: 'e2e4',
+          fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR',
+        },
       };
       expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
     });

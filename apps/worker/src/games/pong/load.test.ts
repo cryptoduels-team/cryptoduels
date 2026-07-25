@@ -37,7 +37,6 @@ vi.mock('../../logger.js', () => ({
 
 import { PONG_MAX_CONCURRENT_GAMES } from '@cryptoduels/shared/src/games/pong/constants.js';
 import { PongGameManager, QueueFullError } from './game-manager.js';
-import { PongLoop } from './loop.js';
 import {
   captureHeap,
   computeDriftMs,
@@ -48,6 +47,7 @@ import {
   measureSerializationMedianAndP99,
   runSimulation,
 } from './load.harness.js';
+import { PongLoop } from './loop.js';
 
 const GAME_COUNT = 20;
 const DURATION_MS = 60_000;

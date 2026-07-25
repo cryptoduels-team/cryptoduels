@@ -7,10 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('useWebSocket structure (GGA compliance)', () => {
   it('useWebSocket.ts does not exceed 400 lines (GGA limit)', () => {
-    const content = readFileSync(
-      resolve(__dirname, 'useWebSocket.ts'),
-      'utf-8',
-    );
+    const content = readFileSync(resolve(__dirname, 'useWebSocket.ts'), 'utf-8');
     const lines = content.split('\n');
     const lineCount = lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
     expect(lineCount).toBeLessThanOrEqual(400);

@@ -104,7 +104,11 @@ export function useDuelResultVerification(
       if (outcome.state === 'mismatch') {
         setState({ kind: 'mismatch', verifiedResult: outcome.verifiedResult });
       } else {
-        setState({ kind: 'verified', verifiedResult: outcome.verifiedResult, blockNumber: outcome.verifiedResult.blockNumber });
+        setState({
+          kind: 'verified',
+          verifiedResult: outcome.verifiedResult,
+          blockNumber: outcome.verifiedResult.blockNumber,
+        });
       }
     },
   });
@@ -182,7 +186,6 @@ export function useDuelResultVerification(
      * Monotonic: only effective from `pending` — terminal states are absorbing.
      * Functional update is safe here because there are NO side effects inside.
      */
-    markOptimistic: () =>
-      setState((prev) => (prev.kind === 'pending' ? OPTIMISTIC : prev)),
+    markOptimistic: () => setState((prev) => (prev.kind === 'pending' ? OPTIMISTIC : prev)),
   };
 }

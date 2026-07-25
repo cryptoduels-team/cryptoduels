@@ -24,12 +24,12 @@ vi.mock('../../logger.js', () => ({
 
 // ── Import the class to test (may not exist yet — that's the RED phase) ──
 
-import { FencingToken } from './fencing-token.js';
 import type { Redis } from 'ioredis';
+import { FencingToken } from './fencing-token.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-function makeMockRedis(increments: number[] = []): ReturnType<typeof vi.mocked> & Redis {
+function _makeMockRedis(increments: number[] = []): ReturnType<typeof vi.mocked> & Redis {
   const mock = vi.fn().mockResolvedValue(0);
   let idx = 0;
   const baseMock = vi.fn().mockImplementation(async (...args: unknown[]) => {
@@ -45,7 +45,7 @@ function makeMockRedis(increments: number[] = []): ReturnType<typeof vi.mocked> 
 // ── Tests ──────────────────────────────────────────────────────────────
 
 describe('FencingToken', () => {
-  let redis: Redis;
+  let _redis: Redis;
 
   beforeEach(() => {
     vi.clearAllMocks();

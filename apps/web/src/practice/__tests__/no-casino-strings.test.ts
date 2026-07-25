@@ -10,8 +10,8 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { globSync } from 'glob';
 import { resolve } from 'node:path';
+import { globSync } from 'glob';
 import { describe, expect, it } from 'vitest';
 
 const PRACTICE_SRC_ROOT = resolve(__dirname, '..');
@@ -20,11 +20,7 @@ function getPracticeProductionFiles(): string[] {
   return globSync('**/*.{ts,tsx}', {
     cwd: PRACTICE_SRC_ROOT,
     absolute: true,
-    ignore: [
-      '**/*.test.ts',
-      '**/*.test.tsx',
-      '**/__tests__/**',
-    ],
+    ignore: ['**/*.test.ts', '**/*.test.tsx', '**/__tests__/**'],
   });
 }
 

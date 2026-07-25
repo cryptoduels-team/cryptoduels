@@ -71,9 +71,7 @@ describe('useDisabledQueryWarning', () => {
   });
 
   it('warns once with prefix + message when condition is true', () => {
-    renderHook(() =>
-      useDisabledQueryWarning(true, '[useUsdcBalance]', 'USDC_ADDRESS is empty'),
-    );
+    renderHook(() => useDisabledQueryWarning(true, '[useUsdcBalance]', 'USDC_ADDRESS is empty'));
     expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
     expect(consoleWarnSpy).toHaveBeenCalledWith(
       '[useUsdcBalance] Query DISABLED:',

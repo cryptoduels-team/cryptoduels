@@ -6,8 +6,8 @@
  * verifying getContractEvents call arguments via mock client.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Log, PublicClient } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ── Mock state ───────────────────────────────────────────────────────
 
@@ -69,12 +69,7 @@ async function triggerReplay(
     eventsPollIntervalMs: 999_999, // long interval — won't fire during test
   };
 
-  const listener = new EventListener(
-    client,
-    null,
-    cfg as never,
-    async () => {},
-  );
+  const listener = new EventListener(client, null, cfg as never, async () => {});
 
   // start() calls replayMissedEvents() then starts polling
   // We use fake timers to prevent the polling timer from firing
@@ -117,12 +112,16 @@ describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
     const { EventListener } = await import('../events/listener.js');
     // Client whose getBlockNumber resolves after 130s (fake time) — 120s timeout fires first
     const slowClient = {
-      getBlockNumber: vi.fn().mockImplementation(() =>
-        new Promise((resolve) => setTimeout(() => resolve(BigInt(100)), 130_000)),
-      ),
-      getBlock: vi.fn().mockImplementation(() =>
-        new Promise((resolve) => setTimeout(() => resolve({ number: 100n }), 130_000)),
-      ),
+      getBlockNumber: vi
+        .fn()
+        .mockImplementation(
+          () => new Promise((resolve) => setTimeout(() => resolve(BigInt(100)), 130_000)),
+        ),
+      getBlock: vi
+        .fn()
+        .mockImplementation(
+          () => new Promise((resolve) => setTimeout(() => resolve({ number: 100n }), 130_000)),
+        ),
       getContractEvents: vi.fn().mockResolvedValue([]),
       watchContractEvent: vi.fn(),
     } as unknown as PublicClient;

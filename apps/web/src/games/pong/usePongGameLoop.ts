@@ -1,18 +1,18 @@
 'use client';
 
-import { useEffect, type MutableRefObject, type RefObject } from 'react';
 import {
   checkPaddleCollision,
   checkScore,
   clampPaddleY,
   FIELD_HEIGHT,
   POINTS_TO_WIN,
+  type PongState,
   resetBall,
   SERVE_PAUSE_MS,
   SUDDEN_DEATH_MAX_MS,
   updateBall,
-  type PongState,
 } from '@cryptoduels/shared/src/games/pong/physics';
+import { type MutableRefObject, type RefObject, useEffect } from 'react';
 import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
 import { cryptoRandomByte, cryptoRandomFloat } from '@/shared/lib/random';
 

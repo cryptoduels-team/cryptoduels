@@ -119,11 +119,8 @@ describe('ChessBot · property-based invariants', () => {
           expect(manager.applyMove).toHaveBeenCalledTimes(1);
 
           // Capturar el UCI que el bot decidió.
-          const [callDuelId, callAddress, uci] = manager.applyMove.mock.calls[0] as unknown as readonly [
-            bigint,
-            `0x${string}`,
-            string,
-          ];
+          const [callDuelId, callAddress, uci] = manager.applyMove.mock
+            .calls[0] as unknown as readonly [bigint, `0x${string}`, string];
 
           // Sanity: argumentos básicos correctos.
           expect(callDuelId).toBe(DUEL_ID);

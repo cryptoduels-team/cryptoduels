@@ -13,8 +13,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { GameResult } from '@/games/types';
 import { buildSkillDuelResult } from '@/duels/ui/build-skill-duel-result';
+import type { GameResult } from '@/games/types';
 
 const PLAYER = '0xplayer000000000000000000000000000000000a' as const;
 const OPPONENT = '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
@@ -46,7 +46,11 @@ describe('buildSkillDuelResult — outcome mapping', () => {
   });
 
   it('BSR.2 — lose: winnerId !== playerAddress, not tie → outcome=lose', () => {
-    const result = buildSkillDuelResult(makeResult({ winnerId: OPPONENT, loserId: PLAYER }), PLAYER, mockTier);
+    const result = buildSkillDuelResult(
+      makeResult({ winnerId: OPPONENT, loserId: PLAYER }),
+      PLAYER,
+      mockTier,
+    );
     expect(result.outcome).toBe('lose');
   });
 
@@ -65,7 +69,11 @@ describe('buildSkillDuelResult — outcome mapping', () => {
     // made the on-chain WINNER render "Perdiste". Address comparison MUST be case-insensitive.
     const checksummed = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8' as const;
     const lowercased = '0x70997970c51812dc3a010c7d01b50e0d17dc79c8' as const;
-    const result = buildSkillDuelResult(makeResult({ winnerId: lowercased }), checksummed, mockTier);
+    const result = buildSkillDuelResult(
+      makeResult({ winnerId: lowercased }),
+      checksummed,
+      mockTier,
+    );
     expect(result.outcome).toBe('win');
   });
 });
@@ -83,7 +91,12 @@ describe('buildSkillDuelResult — display mapping (playerResult/opponentResult)
 
   it('BSR.5 — lose: playerResult=loserDisplay, opponentResult=winnerDisplay', () => {
     const result = buildSkillDuelResult(
-      makeResult({ winnerId: OPPONENT, loserId: PLAYER, winnerDisplay: 'Jaque mate', loserDisplay: 'Derrota' }),
+      makeResult({
+        winnerId: OPPONENT,
+        loserId: PLAYER,
+        winnerDisplay: 'Jaque mate',
+        loserDisplay: 'Derrota',
+      }),
       PLAYER,
       mockTier,
     );
@@ -96,7 +109,11 @@ describe('buildSkillDuelResult — display mapping (playerResult/opponentResult)
     // tiebreaker, so winnerDisplay/loserDisplay differ. Identical strings would
     // make this test tautological and miss a swapped-branch regression.
     const result = buildSkillDuelResult(
-      makeResult({ isTie: true, winnerDisplay: 'Gana en desempate', loserDisplay: 'Pierde en desempate' }),
+      makeResult({
+        isTie: true,
+        winnerDisplay: 'Gana en desempate',
+        loserDisplay: 'Pierde en desempate',
+      }),
       PLAYER,
       mockTier,
     );

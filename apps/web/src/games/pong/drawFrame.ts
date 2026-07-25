@@ -1,4 +1,6 @@
 // Pure Pong canvas draw — shared by PongGameMock and PongGameProduction.
+
+import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
 import {
   BALL_SIZE,
   FIELD_HEIGHT,
@@ -7,7 +9,6 @@ import {
   PADDLE_MARGIN,
   PADDLE_WIDTH,
 } from '@cryptoduels/shared/src/games/pong/physics';
-import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
 import type { CanvasTokens } from '@/games/shared/canvas-tokens';
 
 export function drawFrame(

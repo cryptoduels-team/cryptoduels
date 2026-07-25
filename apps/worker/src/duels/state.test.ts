@@ -199,7 +199,7 @@ describe('DuelStateManager', () => {
       expect(manager.trackedCount).toBe(0);
     });
 
-    it('S.6 — does NOT remove duels that don\'t involve the player', () => {
+    it("S.6 — does NOT remove duels that don't involve the player", () => {
       manager.addDuel(
         makeDuel({
           duelId: 3n,

@@ -263,10 +263,7 @@ export async function emergencyCancel(
   throw new Error('emergencyCancel: unreachable — retry loop exited without return or throw');
 }
 
-export async function cancelDuel(
-  deps: OperatorDeps,
-  duelId: bigint,
-): Promise<`0x${string}`> {
+export async function cancelDuel(deps: OperatorDeps, duelId: bigint): Promise<`0x${string}`> {
   const { publicClient, walletClient, nonceQueue, cfg, account } = deps;
   const cancelKey = `cancelDuel:${duelId.toString()}`;
 

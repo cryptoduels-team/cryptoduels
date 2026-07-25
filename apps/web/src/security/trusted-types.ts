@@ -29,7 +29,7 @@ export function createDompurifyPolicy(): Pick<TrustedTypePolicy, 'name' | 'creat
   return window.trustedTypes.createPolicy('dompurify', {
     createHTML: (input: string) => {
       // Lazy-load DOMPurify only on first invocation (code-split).
-       
+
       const { default: purify } = require('dompurify') as typeof import('dompurify');
       return purify.sanitize(input);
     },

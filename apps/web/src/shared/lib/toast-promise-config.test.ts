@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   createToastPromiseConfig,
-  type ToastOperation,
   type ToastAction,
+  type ToastOperation,
 } from './toast-promise-config';
 
 describe('createToastPromiseConfig', () => {

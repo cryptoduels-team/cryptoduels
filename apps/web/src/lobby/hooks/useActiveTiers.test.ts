@@ -87,12 +87,12 @@ describe('useActiveTiers — resolved data', () => {
     // tiers getter outputs [amount: bigint, feeBps: number, active: boolean]
     // Tiers in order: id 1,2,3 active=true; id 4,5,6 active=false
     const resolvedData: readonly [bigint, number, boolean][] = [
-      [1_000000n, 500, true],   // tier id 1
-      [5_000000n, 400, true],   // tier id 2
-      [10_000000n, 350, true],  // tier id 3
+      [1_000000n, 500, true], // tier id 1
+      [5_000000n, 400, true], // tier id 2
+      [10_000000n, 350, true], // tier id 3
       [25_000000n, 300, false], // tier id 4
       [50_000000n, 250, false], // tier id 5
-      [100_000000n, 200, false],// tier id 6
+      [100_000000n, 200, false], // tier id 6
     ];
 
     mockUseReadContracts.mockReturnValue({

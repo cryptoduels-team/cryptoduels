@@ -232,7 +232,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
     //
     // Desired post-fix behavior: PLAYER_A matches first (original FIFO preserved).
     // Current buggy behavior: PLAYER_B matches first (PLAYER_A lost their position).
-    expect(match!.player1).toBe(PLAYER_A);
+    expect(match?.player1).toBe(PLAYER_A);
   });
 
   it('C2.5: addPlayer with DIFFERENT tier/gameType during grace ignores grace', async () => {

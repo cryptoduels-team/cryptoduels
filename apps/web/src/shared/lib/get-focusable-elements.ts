@@ -34,17 +34,13 @@ export function isFocusable(element: Element): boolean {
 function queryWithShadowRoots(container: HTMLElement): HTMLElement[] {
   const results: HTMLElement[] = [];
   const query = (node: Element) => {
-    results.push(
-      ...Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)),
-    );
+    results.push(...Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)));
     // Query open shadow roots
     const allElements = node.querySelectorAll('*');
     for (const el of allElements) {
       const sr = el.shadowRoot;
       if (sr) {
-        results.push(
-          ...Array.from(sr.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)),
-        );
+        results.push(...Array.from(sr.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)));
       }
     }
   };
@@ -58,9 +54,7 @@ export function getFocusableElements(
 ): HTMLElement[] {
   const { visibleOnly = true, sortByTabindex = false } = options ?? {};
   const raw = queryWithShadowRoots(container);
-  const filtered = visibleOnly
-    ? raw.filter((el) => isFocusable(el))
-    : raw;
+  const filtered = visibleOnly ? raw.filter((el) => isFocusable(el)) : raw;
 
   if (sortByTabindex) {
     return filtered.sort((a, b) => {

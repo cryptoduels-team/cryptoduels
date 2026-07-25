@@ -29,11 +29,7 @@ export interface FeeBreakdown {
  * @param feeBps - Fee in basis points (e.g. 500 = 5%)
  * @param ronBps - RON portion of fee in bps (e.g. 250 = 2.5%)
  */
-export function calculateFees(
-  entryAmount: bigint,
-  feeBps: number,
-  ronBps: number,
-): FeeBreakdown {
+export function calculateFees(entryAmount: bigint, feeBps: number, ronBps: number): FeeBreakdown {
   const totalPool = entryAmount * 2n;
 
   // CORRECT: multiply first, then divide
@@ -50,5 +46,3 @@ export function calculateFees(
     prizePool: totalPool - totalFee,
   };
 }
-
-

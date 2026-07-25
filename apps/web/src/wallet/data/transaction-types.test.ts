@@ -7,10 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-  DEPOSIT_QUICK_AMOUNTS,
-  WITHDRAW_QUICK_AMOUNTS,
-} from '@/wallet/data/transaction-types';
+import { DEPOSIT_QUICK_AMOUNTS, WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 
 describe('DEPOSIT_QUICK_AMOUNTS', () => {
   it('TT.1 — is a non-empty array', () => {

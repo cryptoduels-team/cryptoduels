@@ -108,9 +108,7 @@ describe('INV-Sequential — Nonces are strictly monotonic and gap-free', () => 
           return txHashOf(nonce);
         });
 
-        await Promise.all(
-          Array.from({ length: n }, (_, i) => queue.enqueue(`p${i}`, execute)),
-        );
+        await Promise.all(Array.from({ length: n }, (_, i) => queue.enqueue(`p${i}`, execute)));
 
         const expected = Array.from({ length: n }, (_, i) => INITIAL_NONCE + i);
         expect(observed).toEqual(expected);
@@ -140,42 +138,39 @@ describe('INV-Conservation — currentNonce advances exactly by #successes', () 
     const outcome = fc.constantFrom('success', 'genericFail', 'nonceErrorThenOk');
 
     await fc.assert(
-      fc.asyncProperty(
-        fc.array(outcome, { minLength: 1, maxLength: 15 }),
-        async (outcomes) => {
-          const { queue, client } = await freshQueue();
-          // Track the chain-side nonce so sync() during retries returns the
-          // realistic value (chain advances by 1 per confirmed broadcast).
-          let chainNonce = INITIAL_NONCE;
-          let expectedAdvances = 0;
+      fc.asyncProperty(fc.array(outcome, { minLength: 1, maxLength: 15 }), async (outcomes) => {
+        const { queue, client } = await freshQueue();
+        // Track the chain-side nonce so sync() during retries returns the
+        // realistic value (chain advances by 1 per confirmed broadcast).
+        let chainNonce = INITIAL_NONCE;
+        let expectedAdvances = 0;
 
-          for (const kind of outcomes) {
-            let attempt = 0;
-            const execute = vi.fn().mockImplementation(async (nonce: number) => {
-              attempt++;
-              if (kind === 'genericFail') throw new Error('Insufficient funds');
-              if (kind === 'nonceErrorThenOk' && attempt === 1) {
-                throw new Error('nonce too low');
-              }
-              // Successful broadcast — chain counts the tx
-              chainNonce++;
-              client._setNonce(chainNonce);
-              return txHashOf(nonce);
-            });
-
-            try {
-              await queue.enqueue(kind, execute);
-              expect(kind === 'success' || kind === 'nonceErrorThenOk').toBe(true);
-              expectedAdvances++;
-            } catch (err) {
-              expect(kind).toBe('genericFail');
-              expect((err as Error).message).toBe('Insufficient funds');
+        for (const kind of outcomes) {
+          let attempt = 0;
+          const execute = vi.fn().mockImplementation(async (nonce: number) => {
+            attempt++;
+            if (kind === 'genericFail') throw new Error('Insufficient funds');
+            if (kind === 'nonceErrorThenOk' && attempt === 1) {
+              throw new Error('nonce too low');
             }
-          }
+            // Successful broadcast — chain counts the tx
+            chainNonce++;
+            client._setNonce(chainNonce);
+            return txHashOf(nonce);
+          });
 
-          expect(getCurrentNonce(queue)).toBe(INITIAL_NONCE + expectedAdvances);
-        },
-      ),
+          try {
+            await queue.enqueue(kind, execute);
+            expect(kind === 'success' || kind === 'nonceErrorThenOk').toBe(true);
+            expectedAdvances++;
+          } catch (err) {
+            expect(kind).toBe('genericFail');
+            expect((err as Error).message).toBe('Insufficient funds');
+          }
+        }
+
+        expect(getCurrentNonce(queue)).toBe(INITIAL_NONCE + expectedAdvances);
+      }),
       { numRuns: 50 },
     );
   });
@@ -204,9 +199,7 @@ describe('INV-Mutex — At most one execute() runs concurrently', () => {
           return txHashOf(nonce);
         });
 
-        await Promise.all(
-          Array.from({ length: n }, (_, i) => queue.enqueue(`p${i}`, execute)),
-        );
+        await Promise.all(Array.from({ length: n }, (_, i) => queue.enqueue(`p${i}`, execute)));
 
         // Strict equality: catches BOTH mutex-broken (peak > 1) AND
         // dispatch-broken (peak === 0, execute never called).

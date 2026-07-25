@@ -44,9 +44,7 @@ vi.mock('../logger.js', () => ({
   },
 }));
 
-const arbAddr = fc
-  .stringMatching(/^[0-9a-f]{40}$/)
-  .map((hex) => `0x${hex}` as `0x${string}`);
+const arbAddr = fc.stringMatching(/^[0-9a-f]{40}$/).map((hex) => `0x${hex}` as `0x${string}`);
 
 const arbGameType = fc.constantFrom(0, 1, 2) as fc.Arbitrary<GameType>;
 const arbTierId = fc.constantFrom(1, 2, 3);
@@ -187,28 +185,12 @@ describe('INV-Q7 — Multi-worker atomic pair (Redis-backed)', () => {
     await workerB.clearDuel('0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
 
     // Worker A observes both released
-    expect(
-      await workerA.isInDuel(
-        '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      ),
-    ).toBe(false);
-    expect(
-      await workerA.isInDuel(
-        '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-      ),
-    ).toBe(false);
+    expect(await workerA.isInDuel('0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).toBe(false);
+    expect(await workerA.isInDuel('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')).toBe(false);
 
     // Both can rejoin the queue from worker A
-    const r1 = await workerA.addPlayer(
-      '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      1,
-      0,
-    );
-    const r2 = await workerA.addPlayer(
-      '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-      1,
-      0,
-    );
+    const r1 = await workerA.addPlayer('0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1, 0);
+    const r2 = await workerA.addPlayer('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 1, 0);
     expect(r1.success).toBe(true);
     expect(r2.success).toBe(true);
   });

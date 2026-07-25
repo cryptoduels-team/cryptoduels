@@ -17,9 +17,9 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TypedEventBus } from '../../infra/event-bus.js';
-import { DuelStateManager } from '../../duels/state.js';
 import type { DuelCreator } from '../../duels/creator.js';
+import { DuelStateManager } from '../../duels/state.js';
+import { TypedEventBus } from '../../infra/event-bus.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './bootstrap.js';
 
 vi.mock('../../logger.js', () => ({
@@ -57,11 +57,9 @@ describe('Pong bootstrap — graceful shutdown ordering', () => {
     const resolverStopSpy = vi.spyOn(pong.resolver, 'stop').mockImplementation(() => {
       order.push('resolver.stop');
     });
-    const resolverDrainSpy = vi
-      .spyOn(pong.resolver, 'drain')
-      .mockImplementation(async () => {
-        order.push('resolver.drain');
-      });
+    const resolverDrainSpy = vi.spyOn(pong.resolver, 'drain').mockImplementation(async () => {
+      order.push('resolver.drain');
+    });
     const managerShutdownSpy = vi.spyOn(pong.manager, 'shutdown').mockImplementation(() => {
       order.push('manager.shutdown');
     });
@@ -71,12 +69,7 @@ describe('Pong bootstrap — graceful shutdown ordering', () => {
     // @security The order is the contract: stop producer, drain consumer,
     // unsubscribe consumer, clear state. Anything else risks silent loss of
     // resolveSkillDuel on score-driven endGame during shutdown.
-    expect(order).toEqual([
-      'loop.stop',
-      'resolver.drain',
-      'resolver.stop',
-      'manager.shutdown',
-    ]);
+    expect(order).toEqual(['loop.stop', 'resolver.drain', 'resolver.stop', 'manager.shutdown']);
 
     loopStopSpy.mockRestore();
     resolverStopSpy.mockRestore();
@@ -117,7 +110,11 @@ describe('PH.2 — setGameEndHandler callback populates endedGames cache', () =>
   });
 
   it('calling endGame fires the handler and stores { reason } in endedGames', () => {
-    const pong = createPongBootstrap({ bus: localBus, duelCreator: localDuelCreator, duelState: localDuelState });
+    const pong = createPongBootstrap({
+      bus: localBus,
+      duelCreator: localDuelCreator,
+      duelState: localDuelState,
+    });
 
     // Create a game so endGame has a valid target.
     const game = pong.manager.createGame({
@@ -157,7 +154,11 @@ describe('PH.6 — endedGames TTL cleanup after 60s', () => {
   });
 
   it('cache entry is removed after 60 000 ms', () => {
-    const pong = createPongBootstrap({ bus: localBus, duelCreator: localDuelCreator, duelState: localDuelState });
+    const pong = createPongBootstrap({
+      bus: localBus,
+      duelCreator: localDuelCreator,
+      duelState: localDuelState,
+    });
 
     const game = pong.manager.createGame({
       duelId: 77n,

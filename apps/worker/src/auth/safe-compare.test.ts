@@ -19,8 +19,8 @@
  * uphold; if the contract holds, the timing oracle is closed.
  */
 
-import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
 import { safeCompare } from './safe-compare.js';
 
 describe('safeCompare', () => {

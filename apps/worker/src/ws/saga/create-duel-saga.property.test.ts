@@ -29,11 +29,7 @@ import {
 } from '../../__tests__/factories/constants.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import {
-  createDuelSaga,
-  resetDuelCircuitBreaker,
-  type SagaDeps,
-} from './create-duel-saga.js';
+import { createDuelSaga, resetDuelCircuitBreaker, type SagaDeps } from './create-duel-saga.js';
 
 // Logger spy is the module-level mock; tests import { logger } below.
 vi.mock('../../logger.js', () => ({
@@ -193,9 +189,7 @@ describe('INV-Compensation — every failure executes the full compensation pipe
 
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
-        const types = notifyPlayers.mock.calls.map(
-          (c) => (c[1] as { type: string }).type,
-        );
+        const types = notifyPlayers.mock.calls.map((c) => (c[1] as { type: string }).type);
         expect(types.filter((t) => t === 'match:pending')).toHaveLength(1);
         expect(types.filter((t) => t === 'duel:cancelled')).toHaveLength(1);
       }),
@@ -241,61 +235,57 @@ describe('INV-NoCrash — saga always resolves, never rejects', () => {
   // numRuns deliberately low: each run triggers real linear backoff
   // (100ms + 200ms) inside clearDuelWithRetry × 2 players. The genericErrorArb
   // sample space is small, so 5 runs covers all branches.
-  it(
-    'createDuel + every compensation step throws → saga still resolves',
-    { timeout: 30_000 },
-    async () => {
-      await fc.assert(
-        fc.asyncProperty(genericErrorArb, async (errorMsg) => {
-          // Reset call history per iteration so each generated errorMsg
-          // independently witnesses the warn log assertion below. Without
-          // this, iteration 1 populates the call history and iterations 2-N
-          // pass for free even if the saga regressed for those errors.
-          mockedLogger.warn.mockClear();
+  it('createDuel + every compensation step throws → saga still resolves', {
+    timeout: 30_000,
+  }, async () => {
+    await fc.assert(
+      fc.asyncProperty(genericErrorArb, async (errorMsg) => {
+        // Reset call history per iteration so each generated errorMsg
+        // independently witnesses the warn log assertion below. Without
+        // this, iteration 1 populates the call history and iterations 2-N
+        // pass for free even if the saga regressed for those errors.
+        mockedLogger.warn.mockClear();
 
-          const brokenQueue = {
-            clearDuel: vi.fn().mockRejectedValue(new Error('Redis down')),
-            addPlayer: vi.fn().mockRejectedValue(new Error('Redis down')),
-            isInDuel: vi.fn().mockResolvedValue(false),
-            isInQueue: vi.fn().mockResolvedValue(false),
-          } as unknown as IMatchmakingQueue;
+        const brokenQueue = {
+          clearDuel: vi.fn().mockRejectedValue(new Error('Redis down')),
+          addPlayer: vi.fn().mockRejectedValue(new Error('Redis down')),
+          isInDuel: vi.fn().mockResolvedValue(false),
+          isInQueue: vi.fn().mockResolvedValue(false),
+        } as unknown as IMatchmakingQueue;
 
-          const brokenNotify = vi.fn().mockImplementation(() => {
-            throw new Error('sessions broken');
-          });
-          const brokenBus = {
-            emit: vi.fn().mockImplementation(() => {
-              throw new Error('bus broken');
-            }),
-          };
+        const brokenNotify = vi.fn().mockImplementation(() => {
+          throw new Error('sessions broken');
+        });
+        const brokenBus = {
+          emit: vi.fn().mockImplementation(() => {
+            throw new Error('bus broken');
+          }),
+        };
 
-          const deps = makeDeps({
-            matchmaking: brokenQueue,
-            createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
-            notifyPlayers: mockFn<NotifyPlayersFn>(brokenNotify),
-            bus: brokenBus,
-          });
+        const deps = makeDeps({
+          matchmaking: brokenQueue,
+          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
+          notifyPlayers: mockFn<NotifyPlayersFn>(brokenNotify),
+          bus: brokenBus,
+        });
 
-          await expect(
-            createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps),
-          ).resolves.toBeUndefined();
+        await expect(createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
 
-          // Pin the regression: a future `catch {}` that drops the warn log
-          // must fail this assertion. Without it, the property "always
-          // resolves" can be satisfied by silent swallow.
-          expect(mockedLogger.warn).toHaveBeenCalledWith(
-            'saga:notify:pending_failed',
-            expect.objectContaining({
-              player1: PLAYER1,
-              player2: PLAYER2,
-              error: expect.any(String),
-            }),
-          );
-        }),
-        { numRuns: 5 },
-      );
-    },
-  );
+        // Pin the regression: a future `catch {}` that drops the warn log
+        // must fail this assertion. Without it, the property "always
+        // resolves" can be satisfied by silent swallow.
+        expect(mockedLogger.warn).toHaveBeenCalledWith(
+          'saga:notify:pending_failed',
+          expect.objectContaining({
+            player1: PLAYER1,
+            player2: PLAYER2,
+            error: expect.any(String),
+          }),
+        );
+      }),
+      { numRuns: 5 },
+    );
+  });
 });
 
 // ─── INV-NotifyOrdering ────────────────────────────────────────────────

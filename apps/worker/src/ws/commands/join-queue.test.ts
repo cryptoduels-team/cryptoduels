@@ -23,11 +23,11 @@ import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
 import { DuelStateManager } from '../../duels/state.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
-import { handleLeaveQueue } from './leave-queue.js';
 import { cancelAllBotTimers, resetBotRecoveryState } from '../../matchmaking/bot.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import type { HandlerDeps } from '../handlers.js';
 import { handleJoinQueue } from './join-queue.js';
+import { handleLeaveQueue } from './leave-queue.js';
 
 // ── Local alias for makeDeps (preserves call-sites) ──────────────────
 
@@ -704,7 +704,7 @@ describe('handleJoinQueue', () => {
       let setCallCount = 0;
       const deps = makeDeps({
         redis: {
-          set: vi.fn().mockImplementation(async (...args: unknown[]) => {
+          set: vi.fn().mockImplementation(async (..._args: unknown[]) => {
             setCallCount++;
             // First call: OK (sets cooldown)
             if (setCallCount === 1) return 'OK';
@@ -738,7 +738,7 @@ describe('handleJoinQueue', () => {
 
     it('JQ.CD.3 — queue:leave clears cooldown → immediate rejoin succeeds', async () => {
       const queue = new MatchmakingQueue();
-      let setCallCount = 0;
+      const _setCallCount = 0;
       const deps = makeDeps({
         redis: {
           set: vi.fn().mockResolvedValueOnce('OK').mockResolvedValue(null), // first OK (cooldown set), second null (NX fails)
@@ -763,13 +763,11 @@ describe('handleJoinQueue', () => {
       await handleLeaveQueue(ws, deps);
 
       // verify del called on cooldown key
-      expect(deps.redis!.del).toHaveBeenCalledWith(
-        `cryptoduels:mm:cooldown:${PLAYER_A}`,
-      );
+      expect(deps.redis?.del).toHaveBeenCalledWith(`cryptoduels:mm:cooldown:${PLAYER_A}`);
 
       // Rejoin — should succeed (cooldown was cleared by leave)
       // Reset mock to simulate cooldown being cleared
-      vi.mocked(deps.redis!.set).mockResolvedValue('OK');
+      vi.mocked(deps.redis?.set).mockResolvedValue('OK');
       await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
       // queue:joined sent (not error)
@@ -826,10 +824,14 @@ describe('handleJoinQueue', () => {
         } as unknown as HandlerDeps['redis'],
         matchmaking: {
           ...queue,
-          addPlayer: vi.fn().mockImplementation(async (address: `0x${string}`, tierId: number, gameType?: number) => {
-            addPlayerCalled = true;
-            return queue.addPlayer(address, tierId, gameType as GT | undefined);
-          }),
+          addPlayer: vi
+            .fn()
+            .mockImplementation(
+              async (address: `0x${string}`, tierId: number, gameType?: number) => {
+                addPlayerCalled = true;
+                return queue.addPlayer(address, tierId, gameType as GT | undefined);
+              },
+            ),
         } as unknown as IMatchmakingQueue,
       });
       const ws = makeWs(PLAYER_A);

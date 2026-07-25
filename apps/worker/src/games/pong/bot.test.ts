@@ -9,23 +9,23 @@
  * separate from the physics PRNG that PongGameManager owns in `rngByDuel`.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
 import {
   FIELD_HEIGHT,
+  FIELD_WIDTH,
   PADDLE_HEIGHT,
   PADDLE_MARGIN,
-  FIELD_WIDTH,
 } from '@cryptoduels/shared/src/games/pong/physics.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
 import type { PongGameState } from './types.js';
 
 vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
-import { logger } from '../../logger.js';
 import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
-import { PongBot, gaussianNoise } from './bot.js';
+import { logger } from '../../logger.js';
+import { gaussianNoise, PongBot } from './bot.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -298,23 +298,23 @@ describe('PongBot.fromEnv', () => {
 
   it('missing PONG_BOT_DIFFICULTY → defaults to normal, no warn', () => {
     const bot = PongBot.fromEnv({});
-    expect(bot['config'].difficulty).toBe('normal');
+    expect(bot.config.difficulty).toBe('normal');
     expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
   });
 
   it('valid PONG_BOT_DIFFICULTY=easy → returns easy bot', () => {
     const bot = PongBot.fromEnv({ PONG_BOT_DIFFICULTY: 'easy' });
-    expect(bot['config'].difficulty).toBe('easy');
+    expect(bot.config.difficulty).toBe('easy');
   });
 
   it('valid PONG_BOT_DIFFICULTY=hard → returns hard bot', () => {
     const bot = PongBot.fromEnv({ PONG_BOT_DIFFICULTY: 'hard' });
-    expect(bot['config'].difficulty).toBe('hard');
+    expect(bot.config.difficulty).toBe('hard');
   });
 
   it('invalid PONG_BOT_DIFFICULTY → defaults to normal + logger.warn once', () => {
     const bot = PongBot.fromEnv({ PONG_BOT_DIFFICULTY: 'ultra' });
-    expect(bot['config'].difficulty).toBe('normal');
+    expect(bot.config.difficulty).toBe('normal');
     expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
       expect.stringContaining('pong:bot'),

@@ -236,9 +236,7 @@ describe('SiweVerifier', () => {
   it('fails and does NOT consume nonce when message is malformed (missing issuedAt)', async () => {
     // parseSiweMessage returns a partial object: issuedAt is missing
     // → wellFormed = false → the entire inner block is skipped
-    mockParseSiweMessage.mockReturnValueOnce(
-      wellFormedFields({ issuedAt: undefined }),
-    );
+    mockParseSiweMessage.mockReturnValueOnce(wellFormedFields({ issuedAt: undefined }));
 
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);

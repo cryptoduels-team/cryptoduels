@@ -8,7 +8,6 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { WalletErrorBoundary } from './error';
 
@@ -56,7 +55,10 @@ describe('WalletErrorBoundary', () => {
       </WalletErrorBoundary>,
     );
 
-    expect(screen.getByRole('link', { name: /Volver a billetera/ })).toHaveAttribute('href', '/wallet');
+    expect(screen.getByRole('link', { name: /Volver a billetera/ })).toHaveAttribute(
+      'href',
+      '/wallet',
+    );
   });
 
   it('WEB.4 — error message is accessible to screen readers', () => {

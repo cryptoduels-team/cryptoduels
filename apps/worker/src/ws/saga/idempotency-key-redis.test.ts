@@ -7,11 +7,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
-import {
-  createDuelSaga,
-  resetProcessedEventKeys,
-} from './create-duel-saga.js';
+import { COIN_FLIP, TIER_1 } from '../../__tests__/factories/constants.js';
+import { createDuelSaga, resetProcessedEventKeys } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ── Mock Redis helper ──────────────────────────────────────────────────
@@ -128,10 +125,7 @@ describe('Idempotency Key Saga — Redis path (IKS.REDIS)', () => {
 
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-    expect(mockRedis.sismember).toHaveBeenCalledWith(
-      'saga:processed-events',
-      eventKey,
-    );
+    expect(mockRedis.sismember).toHaveBeenCalledWith('saga:processed-events', eventKey);
   });
 
   it('IKS.REDIS.2 — SADD called via pipeline to mark eventKey as processed', async () => {
@@ -156,19 +150,14 @@ describe('Idempotency Key Saga — Redis path (IKS.REDIS)', () => {
       redis: mockRedis as never,
       matchmaking: queue as never,
     });
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValueOnce(
-      new Error('tx reverted'),
-    );
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValueOnce(new Error('tx reverted'));
 
     const match = makeMatch();
     const eventKey = '0xfail:0';
 
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-    expect(mockRedis.srem).toHaveBeenCalledWith(
-      'saga:processed-events',
-      eventKey,
-    );
+    expect(mockRedis.srem).toHaveBeenCalledWith('saga:processed-events', eventKey);
   });
 
   it('IKS.REDIS.4 — EXPIRE called via pipeline with correct TTL after SADD', async () => {
@@ -258,9 +247,7 @@ describe('Idempotency Key Saga — Redis path (IKS.REDIS)', () => {
       redis: mockRedis as never,
       matchmaking: queue as never,
     });
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValueOnce(
-      new Error('tx reverted'),
-    );
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValueOnce(new Error('tx reverted'));
 
     const match = makeMatch();
     const eventKey = '0xfail-srem:0';

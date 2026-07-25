@@ -6,10 +6,18 @@ beforeEach(() => {
   store.clear();
   vi.stubGlobal('sessionStorage', {
     getItem: vi.fn((key: string) => store.get(key) ?? null),
-    setItem: vi.fn((key: string, value: string) => { store.set(key, value); }),
-    removeItem: vi.fn((key: string) => { store.delete(key); }),
-    get length() { return store.size; },
-    clear: vi.fn(() => { store.clear(); }),
+    setItem: vi.fn((key: string, value: string) => {
+      store.set(key, value);
+    }),
+    removeItem: vi.fn((key: string) => {
+      store.delete(key);
+    }),
+    get length() {
+      return store.size;
+    },
+    clear: vi.fn(() => {
+      store.clear();
+    }),
     key: vi.fn((_i: number) => null),
   });
 });

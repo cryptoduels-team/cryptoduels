@@ -16,7 +16,6 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: vi.fn(),
 }));
 
- 
 import { HistoryContent } from '@/history/ui/HistoryContent';
 
 beforeEach(() => {
@@ -33,7 +32,9 @@ describe('HistoryContent — IS_MOCK_MODE branch', () => {
     mockEnv.IS_MOCK_MODE = false;
     render(<HistoryContent />);
     // Empty state renders heading "Historial de duelos".
-    expect(screen.getByRole('heading', { level: 1, name: 'Historial de duelos' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Historial de duelos' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Sin duelos todavía' })).toBeInTheDocument();
   });
 
@@ -124,7 +125,9 @@ describe('HistoryContent — heading + stats', () => {
       },
       { timeout: 5000 },
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Historial de duelos' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Historial de duelos' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Estadísticas de duelos' })).toBeInTheDocument();
   });
 });
@@ -146,7 +149,9 @@ describe('HistoryContent — aria-busy on loading', () => {
     render(<HistoryContent />);
     await waitFor(
       () => {
-        expect(screen.getByRole('heading', { level: 1, name: 'Historial de duelos' })).toBeInTheDocument();
+        expect(
+          screen.getByRole('heading', { level: 1, name: 'Historial de duelos' }),
+        ).toBeInTheDocument();
       },
       { timeout: 5000 },
     );

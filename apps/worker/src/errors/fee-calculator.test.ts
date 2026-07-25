@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { calculateFees } from './fee-calculator.js';
 
 describe('calculateFees (multiply-before-divide)', () => {
@@ -7,10 +7,10 @@ describe('calculateFees (multiply-before-divide)', () => {
     const result = calculateFees(entry, 500, 250); // 5% total, 2.5% RON
 
     expect(result.totalPool).toBe(10_000_000n); // 10 USDC
-    expect(result.totalFee).toBe(500_000n);     // 0.5 USDC
-    expect(result.operatorFee).toBe(250_000n);  // 0.25 USDC
-    expect(result.treasuryFee).toBe(250_000n);  // 0.25 USDC
-    expect(result.prizePool).toBe(9_500_000n);  // 9.5 USDC
+    expect(result.totalFee).toBe(500_000n); // 0.5 USDC
+    expect(result.operatorFee).toBe(250_000n); // 0.25 USDC
+    expect(result.treasuryFee).toBe(250_000n); // 0.25 USDC
+    expect(result.prizePool).toBe(9_500_000n); // 9.5 USDC
   });
 
   it('handles odd amounts without precision loss', () => {

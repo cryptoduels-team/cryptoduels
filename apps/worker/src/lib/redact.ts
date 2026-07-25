@@ -14,7 +14,7 @@
  *   // → { signature: '[REDACTED]', balance: '100' }
  */
 
-const SENSITIVE_PATTERNS = [
+const _SENSITIVE_PATTERNS = [
   'signature',
   'privatekey',
   'private_key',
@@ -25,23 +25,28 @@ const SENSITIVE_PATTERNS = [
   'token',
   'authorization',
   'cookie',
-  'nonce',   // SIWE nonces: consumed once, no need to log
-] as const
+  'nonce', // SIWE nonces: consumed once, no need to log
+] as const;
 
-export function redactSensitiveFields(
-  details: Record<string, unknown>,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
+export function redactSensitiveFields(details: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(details)) {
-    const lower = key.toLowerCase()
-    if (lower === 'password' || lower === 'secret' || lower === 'token' ||
-        lower === 'authorization' || lower === 'cookie' || lower === 'nonce' ||
-        lower.startsWith('private') || lower === 'signature' ||
-        lower.startsWith('raw')) {
-      out[key] = '[REDACTED]'
+    const lower = key.toLowerCase();
+    if (
+      lower === 'password' ||
+      lower === 'secret' ||
+      lower === 'token' ||
+      lower === 'authorization' ||
+      lower === 'cookie' ||
+      lower === 'nonce' ||
+      lower.startsWith('private') ||
+      lower === 'signature' ||
+      lower.startsWith('raw')
+    ) {
+      out[key] = '[REDACTED]';
     } else {
-      out[key] = value
+      out[key] = value;
     }
   }
-  return out
+  return out;
 }

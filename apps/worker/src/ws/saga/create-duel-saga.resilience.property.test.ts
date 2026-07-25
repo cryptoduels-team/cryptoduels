@@ -25,11 +25,7 @@ import {
 } from '../../__tests__/factories/constants.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import {
-  createDuelSaga,
-  resetDuelCircuitBreaker,
-  type SagaDeps,
-} from './create-duel-saga.js';
+import { createDuelSaga, resetDuelCircuitBreaker, type SagaDeps } from './create-duel-saga.js';
 
 vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -246,9 +242,7 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
 
     // Strict count: one escalation per player. toHaveBeenCalled() would let
     // mutations that skip one branch pass.
-    const escalations = busEmit.mock.calls.filter(
-      (c) => c[0] === 'CompensationEscalation',
-    );
+    const escalations = busEmit.mock.calls.filter((c) => c[0] === 'CompensationEscalation');
     expect(escalations).toHaveLength(2);
 
     const players = escalations.map((c) => (c[1] as { player: string }).player);
@@ -263,20 +257,15 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
       (c) => c[0] === 'saga:clearDuel:exhausted',
     );
     expect(exhaustedCalls).toHaveLength(2);
-    const exhaustedAddresses = exhaustedCalls.map(
-      (c) => (c[1] as { address: string }).address,
-    );
+    const exhaustedAddresses = exhaustedCalls.map((c) => (c[1] as { address: string }).address);
     expect(exhaustedAddresses).toContain(PLAYER1);
     expect(exhaustedAddresses).toContain(PLAYER2);
   });
 
-  it(
-    'clearDuel succeeds on attempt N≤3 → NO escalation emitted',
-    // Worst case (succeedAtAttempt=3) incurs 100ms+200ms backoff per player
-    // × 2 players × 10 runs ≈ 6s. Default vitest testTimeout is 5s; bump
-    // explicitly to avoid CI flake on slow runners.
-    { timeout: 15_000 },
-    async () => {
+  it('clearDuel succeeds on attempt N≤3 → NO escalation emitted', // Worst case (succeedAtAttempt=3) incurs 100ms+200ms backoff per player
+  // × 2 players × 10 runs ≈ 6s. Default vitest testTimeout is 5s; bump
+  // explicitly to avoid CI flake on slow runners.
+  { timeout: 15_000 }, async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 3 }), async (succeedAtAttempt) => {
         const queue = new MatchmakingQueue();
@@ -300,13 +289,10 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
 
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
-        const escalations = busEmit.mock.calls.filter(
-          (c) => c[0] === 'CompensationEscalation',
-        );
+        const escalations = busEmit.mock.calls.filter((c) => c[0] === 'CompensationEscalation');
         expect(escalations).toHaveLength(0);
       }),
       { numRuns: 10 },
     );
-  },
-  );
+  });
 });

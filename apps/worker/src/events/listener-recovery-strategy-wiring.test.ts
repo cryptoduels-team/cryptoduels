@@ -1,18 +1,5 @@
-/**
- * Event listener — recovery strategy wiring (RED tests).
- *
- * Verifies that the event listener's backfill/recovery code calls
- * chooseRecoveryStrategy(checkpointBlock, currentBlock) to decide
- * whether to do incremental or full recovery.
- *
- * These tests MUST FAIL with the current code (function exists but is
- * not called from the production replay path).
- */
-
-import { describe, expect, it, vi } from 'vitest';
-import { chooseRecoveryStrategy, INCREMENTAL_THRESHOLD_SECONDS } from './listener.js';
-import { EventListener } from './listener.js';
-import type { PublicClient } from 'viem';
+import { expect, it } from 'vitest';
+import { chooseRecoveryStrategy } from './listener.js';
 
 // ── rs.1 — backfill calls chooseRecoveryStrategy ───────────────────────
 

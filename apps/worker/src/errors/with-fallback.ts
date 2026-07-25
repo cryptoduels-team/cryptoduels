@@ -22,9 +22,7 @@ export async function withFallback<T>(
  * Try functions in order; return the first successful result.
  * Returns null if all fail (or empty array).
  */
-export async function tryFirst<T>(
-  ...fns: (() => Promise<T>)[]
-): Promise<T | null> {
+export async function tryFirst<T>(...fns: (() => Promise<T>)[]): Promise<T | null> {
   for (let i = 0; i < fns.length; i++) {
     try {
       return await fns[i]();

@@ -1,21 +1,18 @@
 'use client';
 
+import type { Square } from 'chess.js';
 import { Chess } from 'chess.js';
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useReducer, useRef } from 'react';
-import { getRandomMove, getBotDelay } from '@/games/chess/ChessBot';
 import { ChessBoard } from '@/games/chess/ChessBoard';
+import { getBotDelay, getRandomMove } from '@/games/chess/ChessBot';
 import { ChessControls } from '@/games/chess/ChessControls';
-import {
-  chessGameReducer,
-  initialChessGameState,
-} from '@/games/chess/chess-game-reducer';
 import { ChessGameOverBadge } from '@/games/chess/ChessGameOverBadge';
 import { ClockRow } from '@/games/chess/ClockRow';
+import { chessGameReducer, initialChessGameState } from '@/games/chess/chess-game-reducer';
 import { mapChessResult } from '@/games/chess/resolver';
 import { useChessTimer } from '@/games/chess/useChessTimer';
 import type { GameResult } from '@/games/types';
-import type { Square } from 'chess.js';
 import type { PracticeResult } from '@/practice/types';
 
 /** Synthetic address for the bot in practice mode. */
@@ -48,7 +45,6 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
   const playerColor = 'white' as const;
   const opponentColor = 'black' as const;
 
-   
   const game = gameRef.current;
   // eslint-disable-next-line react-hooks/refs -- accepted deviation: stable Chess instance identity (see ChessGame); render-time deref equals passing the ref
   const activeColor = state.gameOver ? null : game.turn() === 'w' ? 'white' : 'black';
@@ -74,8 +70,7 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
     if (!resultSentRef.current) {
       resultSentRef.current = true;
       const practiceResult: PracticeResult = {
-        outcome:
-          winner === null ? 'draw' : winner === playerColor ? 'win' : 'loss',
+        outcome: winner === null ? 'draw' : winner === playerColor ? 'win' : 'loss',
         playerResult:
           winner === playerColor ? 'Jaque mate' : winner === null ? 'Tablas' : 'Rendido',
         opponentResult:
@@ -93,7 +88,12 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
       endGame(currentTurn === 'w' ? 'black' : 'white');
       return true;
     }
-    if (game.isDraw() || game.isStalemate() || game.isInsufficientMaterial() || game.isThreefoldRepetition()) {
+    if (
+      game.isDraw() ||
+      game.isStalemate() ||
+      game.isInsufficientMaterial() ||
+      game.isThreefoldRepetition()
+    ) {
       endGame(null);
       return true;
     }
@@ -116,13 +116,17 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
 
       const move = game.move({ from, to, promotion });
       if (move) {
-        dispatch({ type: 'MOVE_APPLIED', fen: game.fen(), lastMove: { from: move.from, to: move.to } });
+        dispatch({
+          type: 'MOVE_APPLIED',
+          fen: game.fen(),
+          lastMove: { from: move.from, to: move.to },
+        });
         checkGameState();
       }
     }, delay);
 
     return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/refs, react-hooks/exhaustive-deps -- accepted deviation: stable Chess instance identity (see ChessGame); render-time deref equals passing the ref
+    // eslint-disable-next-line react-hooks/refs, react-hooks/exhaustive-deps -- accepted deviation: stable Chess instance identity (see ChessGame); render-time deref equals passing the ref
   }, [game.fen(), state.gameOver, isPlayerTurn]);
 
   // eslint-disable-next-line react-hooks/refs -- read inside the useEffect callback/dep snapshot, not render output — rule mis-attributes the line

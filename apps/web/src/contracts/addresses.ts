@@ -43,9 +43,7 @@ export interface AddressConfig {
   vault: `0x${string}` | '';
 }
 
-export type ValidationResult =
-  | { ok: true }
-  | { ok: false; errors: readonly string[] };
+export type ValidationResult = { ok: true } | { ok: false; errors: readonly string[] };
 
 /**
  * Pure function. Validates that `chainId` is a known Ronin chain and that the
@@ -90,10 +88,12 @@ export function validateAddressConfig(config: AddressConfig): ValidationResult {
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }
 
-function chainIdToCanonical(chainId: number): {
-  usdc: `0x${string}`;
-  vault: `0x${string}` | undefined;
-} | undefined {
+function chainIdToCanonical(chainId: number):
+  | {
+      usdc: `0x${string}`;
+      vault: `0x${string}` | undefined;
+    }
+  | undefined {
   if (chainId === ADDRESSES.mainnet.chainId) {
     return { usdc: ADDRESSES.mainnet.usdc, vault: ADDRESSES.mainnet.vault };
   }

@@ -8,9 +8,9 @@
  * violation escalation thresholds are deterministic.
  */
 
+import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 import type { PongGameState } from './types.js';
 
 vi.mock('../../logger.js', () => ({
@@ -87,10 +87,7 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
       makeMockSocket(),
     );
     expect(result.kind).toBe('accept');
-    expect(logger.warn).not.toHaveBeenCalledWith(
-      'pong:anticheat:large_gap',
-      expect.anything(),
-    );
+    expect(logger.warn).not.toHaveBeenCalledWith('pong:anticheat:large_gap', expect.anything());
   });
 
   it('AC.S3 — accepts forward gap > 5 but logs `large_gap`', () => {
@@ -147,7 +144,7 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
     expect(ws.close).toHaveBeenCalledWith(4004, expect.stringContaining('anticheat'));
   });
 
-  it('AC.S7 — duplicate counter is per-player (one player\'s duplicates do not close the other)', () => {
+  it("AC.S7 — duplicate counter is per-player (one player's duplicates do not close the other)", () => {
     const ac = createAntiCheat();
     const game = makeGame({ lastProcessedSeq: { p1: 10, p2: 5 } });
     const ws = makeMockSocket();
@@ -195,10 +192,7 @@ describe('AntiCheat — speed clamp (REQ-AC1)', () => {
       makeMockSocket(),
     );
     expect(result.kind).toBe('accept');
-    expect(logger.warn).not.toHaveBeenCalledWith(
-      'pong:anticheat:speed_clamp',
-      expect.anything(),
-    );
+    expect(logger.warn).not.toHaveBeenCalledWith('pong:anticheat:speed_clamp', expect.anything());
   });
 
   it('AC.P2 — full-field teleport claim is clamped + logged (still accepts the clamped value)', () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockPrefetchQuery = vi.fn().mockReturnValue(new Promise(() => {}));
 const mockDehydrate = vi.fn().mockReturnValue({
@@ -25,7 +25,10 @@ describe('createHydrationState', () => {
   it('calls prefetchQuery for each options entry', () => {
     const queryClient = createMockQueryClient();
     const options1 = { queryKey: ['duels', 'history', '0x1'], queryFn: () => Promise.resolve([]) };
-    const options2 = { queryKey: ['wallet', 'balance', '0x1'], queryFn: () => Promise.resolve('0') };
+    const options2 = {
+      queryKey: ['wallet', 'balance', '0x1'],
+      queryFn: () => Promise.resolve('0'),
+    };
 
     createHydrationState(queryClient, [options1, options2]);
 

@@ -12,13 +12,14 @@ import type { Config } from '../config.js';
 
 export const PLAYER1 = '0x1111111111111111111111111111111111111111' as const;
 export const PLAYER2 = '0x2222222222222222222222222222222222222222' as const;
-export const TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as const;
+export const TX_HASH =
+  '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as const;
 export const VAULT_ADDRESS = '0x3333333333333333333333333333333333333333' as const;
 export const VRF_ADDRESS = '0x4444444444444444444444444444444444444444' as const;
 export const TESTNET_VRF_ADDRESS = '0x5555555555555555555555555555555555555555' as const;
 
 export const COIN_FLIP = 0 as const; // VRF game
-export const CHESS = 3 as const;     // Skill game
+export const CHESS = 3 as const; // Skill game
 export const VRF_CALLBACK_GAS_LIMIT = 500_000n; // mirrors creator.ts; used in V4 formula assertions
 
 export const DUEL_ID = 42n;

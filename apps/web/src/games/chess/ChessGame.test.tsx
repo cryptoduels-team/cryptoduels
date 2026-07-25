@@ -13,29 +13,27 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { wsHandlersRef, actionsSpy, isMockModeRef, capturedActions } = vi.hoisted(
-  () => ({
-    wsHandlersRef: {
-      current: null as null | {
-        onMoveMade: (move: string, fen: string, w: number, b: number) => void;
-        onGameOver: (result: unknown, reason: string) => void;
-        onDrawOffered: (by: string) => void;
-        onIllegalMoveRejected: () => void;
-      },
+const { wsHandlersRef, actionsSpy, isMockModeRef, capturedActions } = vi.hoisted(() => ({
+  wsHandlersRef: {
+    current: null as null | {
+      onMoveMade: (move: string, fen: string, w: number, b: number) => void;
+      onGameOver: (result: unknown, reason: string) => void;
+      onDrawOffered: (by: string) => void;
+      onIllegalMoveRejected: () => void;
     },
-    actionsSpy: vi.fn(),
-    isMockModeRef: { value: true },
-    capturedActions: {
-      handlePieceDrop: vi.fn(),
-      handleResign: vi.fn(),
-      handleDrawOffer: vi.fn(),
-      handleDrawAccept: vi.fn(),
-      endGame: vi.fn(),
-      endGameFromServer: vi.fn(),
-      checkGameState: vi.fn(),
-    },
-  }),
-);
+  },
+  actionsSpy: vi.fn(),
+  isMockModeRef: { value: true },
+  capturedActions: {
+    handlePieceDrop: vi.fn(),
+    handleResign: vi.fn(),
+    handleDrawOffer: vi.fn(),
+    handleDrawAccept: vi.fn(),
+    endGame: vi.fn(),
+    endGameFromServer: vi.fn(),
+    checkGameState: vi.fn(),
+  },
+}));
 
 vi.mock('@/shared/lib/env', () => ({
   get IS_MOCK_MODE() {
@@ -101,15 +99,7 @@ vi.mock('@/games/chess/ChessGameOverBadge', () => ({
 }));
 
 vi.mock('@/games/chess/ClockRow', () => ({
-  ClockRow: ({
-    label,
-    timeMs,
-    isActive,
-  }: {
-    label: string;
-    timeMs: number;
-    isActive: boolean;
-  }) => (
+  ClockRow: ({ label, timeMs, isActive }: { label: string; timeMs: number; isActive: boolean }) => (
     <div
       data-testid={`clock-row-${label}`}
       data-time={timeMs}
@@ -118,7 +108,6 @@ vi.mock('@/games/chess/ClockRow', () => ({
   ),
 }));
 
- 
 import { ChessGame } from '@/games/chess/ChessGame';
 
 beforeEach(() => {
@@ -148,18 +137,12 @@ describe('ChessGame — composition contract', () => {
 
   it('CG.2 — playerSide=first → ChessBoard orientation="white"', () => {
     render(<ChessGame {...baseProps} playerSide="first" />);
-    expect(screen.getByTestId('chess-board-stub')).toHaveAttribute(
-      'data-orientation',
-      'white',
-    );
+    expect(screen.getByTestId('chess-board-stub')).toHaveAttribute('data-orientation', 'white');
   });
 
   it('CG.3 — playerSide=second → ChessBoard orientation="black"', () => {
     render(<ChessGame {...baseProps} playerSide="second" />);
-    expect(screen.getByTestId('chess-board-stub')).toHaveAttribute(
-      'data-orientation',
-      'black',
-    );
+    expect(screen.getByTestId('chess-board-stub')).toHaveAttribute('data-orientation', 'black');
   });
 
   it('CG.4 — opponent clock shows blackTimeMs when player=white, self shows whiteTimeMs', () => {
@@ -179,7 +162,7 @@ describe('ChessGame — composition contract', () => {
 describe('ChessGame — useChessActions wiring', () => {
   it('CG.6 — playerSide=first wires playerColor=white + opponentColor=black to useChessActions', () => {
     render(<ChessGame {...baseProps} playerSide="first" />);
-    const config = actionsSpy.mock.calls.at(-1)![0] as {
+    const config = actionsSpy.mock.calls.at(-1)?.[0] as {
       opponentColor: string;
       playerAddress: string;
     };
@@ -189,7 +172,7 @@ describe('ChessGame — useChessActions wiring', () => {
 
   it('CG.7 — addressForColor maps own color to playerAddress, other to opponentAddress', () => {
     render(<ChessGame {...baseProps} playerSide="first" />);
-    const config = actionsSpy.mock.calls.at(-1)![0] as {
+    const config = actionsSpy.mock.calls.at(-1)?.[0] as {
       addressForColor: (c: 'white' | 'black') => string;
     };
     expect(config.addressForColor('white')).toBe(baseProps.playerAddress);

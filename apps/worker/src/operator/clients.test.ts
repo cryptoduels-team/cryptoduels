@@ -13,16 +13,15 @@
  * privateKeyToAccount so viem handles nonce sequencing automatically.
  */
 
+import { nonceManager } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
 import { createClients } from './clients.js';
-import { nonceManager } from 'viem/accounts';
 
 function buildConfig(chainId: number): Config {
   return {
     chainId,
-    operatorPrivateKey:
-      '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
+    operatorPrivateKey: '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
     roninRpcUrl: 'http://localhost:8545',
     roninWsUrl: '',
   } as unknown as Config;

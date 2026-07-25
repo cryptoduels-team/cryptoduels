@@ -1,5 +1,5 @@
+import { err, ok, type Result } from '@cryptoduels/shared/src/types/result.js';
 import { type Abi, type Hex, parseEventLogs as viemParseEventLogs } from 'viem';
-import { type Result, ok, err } from '@cryptoduels/shared/src/types/result.js';
 
 /**
  * Verify that a transaction receipt contains the expected event with correct args.
@@ -18,7 +18,14 @@ export interface VerifiedEvent {
 }
 
 export interface VerifyEventParams {
-  readonly receipt: { readonly logs: readonly { readonly topics?: readonly Hex[]; readonly data?: Hex; readonly address: string }[]; readonly transactionHash?: Hex };
+  readonly receipt: {
+    readonly logs: readonly {
+      readonly topics?: readonly Hex[];
+      readonly data?: Hex;
+      readonly address: string;
+    }[];
+    readonly transactionHash?: Hex;
+  };
   readonly abi: Abi;
   readonly eventName: string;
   readonly expectedPlayer?: Hex;
@@ -43,7 +50,9 @@ export function verifyEvent(params: VerifyEventParams): Result<VerifiedEvent> {
   });
 
   if (logs.length === 0) {
-    return err(`${txRef}: receipt OK but ${eventName} event missing (logs checked: ${receipt.logs.length})`);
+    return err(
+      `${txRef}: receipt OK but ${eventName} event missing (logs checked: ${receipt.logs.length})`,
+    );
   }
 
   const ev = logs[0];
@@ -51,12 +60,16 @@ export function verifyEvent(params: VerifyEventParams): Result<VerifiedEvent> {
 
   // Verify player if expected
   if (expectedPlayer && args.player !== expectedPlayer) {
-    return err(`${txRef}: ${eventName} player mismatch — expected ${expectedPlayer}, got ${args.player}`);
+    return err(
+      `${txRef}: ${eventName} player mismatch — expected ${expectedPlayer}, got ${args.player}`,
+    );
   }
 
   // Verify amount if expected
   if (expectedAmount !== undefined && args.amount !== expectedAmount) {
-    return err(`${txRef}: ${eventName} amount mismatch — expected ${expectedAmount}, got ${args.amount}`);
+    return err(
+      `${txRef}: ${eventName} amount mismatch — expected ${expectedAmount}, got ${args.amount}`,
+    );
   }
 
   return ok({

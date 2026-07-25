@@ -1,4 +1,4 @@
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow } from 'next/navigation';
 
 /**
  * Wraps an async function to safely catch errors in Server Components.

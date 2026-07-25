@@ -2,8 +2,8 @@
 
 import { ArrowCircleLeft } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
-import { spring } from '@/shared/lib/motion';
 import { cn } from '@/shared/lib/cn';
+import { spring } from '@/shared/lib/motion';
 
 interface MatchingStateProps {
   onCancel: () => void;

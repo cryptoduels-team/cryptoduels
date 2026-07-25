@@ -6,4 +6,4 @@
  *
  * Consumers: logger, WS message outbox, HTTP responses.
  */
-export { bigIntReplacer, bigIntReviver } from '@cryptoduels/shared/src/lib/bigint-json.js'
+export { bigIntReplacer, bigIntReviver } from '@cryptoduels/shared/src/lib/bigint-json.js';

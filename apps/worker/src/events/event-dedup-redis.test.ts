@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { RedisEventDedup } from './event-dedup-redis.js';
 import type { Redis } from 'ioredis';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RedisEventDedup } from './event-dedup-redis.js';
 
 function createMockRedis(): Redis {
   const store = new Map<string, string>();
@@ -15,7 +15,10 @@ function createMockRedis(): Redis {
       const s = sets.get(key)!;
       let added = 0;
       for (const m of members) {
-        if (!s.has(m)) { s.add(m); added++; }
+        if (!s.has(m)) {
+          s.add(m);
+          added++;
+        }
       }
       return added;
     }),

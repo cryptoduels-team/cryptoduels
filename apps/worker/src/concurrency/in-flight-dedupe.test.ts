@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { InFlightDedupe } from './in-flight-dedupe.js';
 
 describe('InFlightDedupe', () => {
@@ -19,7 +19,9 @@ describe('InFlightDedupe', () => {
     const dedupe = new InFlightDedupe();
 
     let resolve: () => void;
-    const blocker = new Promise<void>((r) => { resolve = r; });
+    const blocker = new Promise<void>((r) => {
+      resolve = r;
+    });
 
     const handler1 = vi.fn().mockImplementation(() => blocker);
     const handler2 = vi.fn().mockResolvedValue(undefined);
@@ -27,7 +29,7 @@ describe('InFlightDedupe', () => {
     dedupe.enqueue('resolve:duel1', handler1);
     expect(dedupe.size).toBe(1);
 
-    resolve!();
+    resolve?.();
     await blocker;
 
     const r2 = dedupe.enqueue('resolve:duel1', handler2);

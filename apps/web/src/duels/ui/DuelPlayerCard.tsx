@@ -2,8 +2,8 @@
 
 import { AnimatePresence, m } from 'motion/react';
 import { cn } from '@/shared/lib/cn';
-import { PlayerName } from '@/shared/ui/PlayerName';
 import { spring } from '@/shared/lib/motion';
+import { PlayerName } from '@/shared/ui/PlayerName';
 
 type CardVariant = 'resolving' | 'winner' | 'loser' | 'draw';
 
@@ -205,9 +205,7 @@ export function DuelPlayerCard({
 
         {/* Resolving status line */}
         {isResolving && (
-          <span className="font-body text-[12px] text-text-dimmed text-center">
-            Esperando VRF…
-          </span>
+          <span className="font-body text-[12px] text-text-dimmed text-center">Esperando VRF…</span>
         )}
       </div>
     </article>

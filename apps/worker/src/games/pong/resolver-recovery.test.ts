@@ -175,9 +175,7 @@ describe('PongResolver — drain()', () => {
     vi.useRealTimers();
     const creator = mockDuelCreator();
     // Simulate a slow resolveSkillDuel that takes 50ms
-    creator.resolveSkillDuel.mockImplementation(
-      () => new Promise((r) => setTimeout(r, 50)),
-    );
+    creator.resolveSkillDuel.mockImplementation(() => new Promise((r) => setTimeout(r, 50)));
     const state = mockDuelState();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
@@ -200,9 +198,7 @@ describe('PongResolver — drain()', () => {
     vi.clearAllMocks();
     const creator = mockDuelCreator();
     // Simulate an extremely slow operation that exceeds drain timeout
-    creator.resolveSkillDuel.mockImplementation(
-      () => new Promise((r) => setTimeout(r, 500)),
-    );
+    creator.resolveSkillDuel.mockImplementation(() => new Promise((r) => setTimeout(r, 500)));
     const state = mockDuelState();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,

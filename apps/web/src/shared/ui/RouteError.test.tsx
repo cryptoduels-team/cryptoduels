@@ -13,9 +13,7 @@ describe('RouteError', () => {
     const error = new Error('boom');
     render(<RouteError error={error} reset={reset} />);
     expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'assertive');
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Algo salió mal' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Algo salió mal' })).toBeInTheDocument();
   });
 
   it('RE.2 — error WITHOUT digest: renders generic message (no ref)', () => {
@@ -32,9 +30,7 @@ describe('RouteError', () => {
       digest: 'abc-123',
     });
     render(<RouteError error={error} reset={reset} />);
-    expect(
-      screen.getByText('Se produjo un error inesperado (ref: abc-123)'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Se produjo un error inesperado (ref: abc-123)')).toBeInTheDocument();
   });
 
   it('RE.4 — reset button click invokes reset callback', () => {

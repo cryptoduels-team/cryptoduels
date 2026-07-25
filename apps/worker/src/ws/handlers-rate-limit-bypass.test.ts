@@ -19,7 +19,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
-import { findSent, makeWs, sentMessages } from '../__tests__/factories/mock-ws.js';
+import { findSent, makeWs } from '../__tests__/factories/mock-ws.js';
 import { CLOSE_CODES } from './close-codes.js';
 import type { HandlerDeps } from './handlers.js';
 import { handleMessage } from './handlers.js';

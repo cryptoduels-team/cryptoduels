@@ -40,7 +40,6 @@ vi.mock('@/games/higher-lower/HigherLowerAnimation', () => ({
   HigherLowerAnimation: () => <div data-testid="hl-anim-stub" />,
 }));
 
- 
 import { PracticeContent } from '@/practice/ui/PracticeContent';
 
 describe('PracticePage smoke tests', () => {
@@ -51,9 +50,7 @@ describe('PracticePage smoke tests', () => {
 
   it('PP.2 — heading contains "Modo práctica"', () => {
     render(<PracticeContent />);
-    expect(
-      screen.getByRole('heading', { level: 1, name: /Modo práctica/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Modo práctica/i })).toBeInTheDocument();
   });
 
   it('PP.3 — badge "Modo práctica · Sin dinero real" present', () => {

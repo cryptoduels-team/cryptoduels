@@ -12,8 +12,6 @@
  * - history: 60s — default, append-only
  */
 
-import { queryKeys } from './query-keys.js'
-
 /** Domain keys for staleTime lookup. */
 export type StaleDomain = keyof typeof staleTimes;
 
@@ -31,4 +29,4 @@ export const staleTimes = {
   history: 60_000,
   /** Transaction list — append-only, 60s default. */
   transactions: 60_000,
-} as const
+} as const;

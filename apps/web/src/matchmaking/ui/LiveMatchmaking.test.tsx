@@ -27,8 +27,9 @@ vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
       isError: false,
     })),
   ),
-  formatRnsDisplay: vi.fn((result: { name: string | null; address: string }) =>
-    result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
+  formatRnsDisplay: vi.fn(
+    (result: { name: string | null; address: string }) =>
+      result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
   ),
 }));
 
@@ -69,7 +70,6 @@ vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
   return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234') };
 });
 
- 
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
 
 beforeEach(() => {
@@ -219,9 +219,7 @@ describe('LiveMatchmaking — handleCancel during searching', () => {
   it('LM.12 — cancel button: dispatch RESET_MATCH + send queue:leave + push("/lobby")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<LiveMatchmaking />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
     expect(mockWs.dispatch).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
     expect(mockWs.send).toHaveBeenCalledWith({ type: 'queue:leave' });
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
@@ -234,9 +232,7 @@ describe('LiveMatchmaking — unmount cleanup', () => {
     mockWs.state = 'connected';
     const { unmount } = render(<LiveMatchmaking />);
     // queue:join was sent on mount (joinedRef=true)
-    expect(mockWs.send).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'queue:join' }),
-    );
+    expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
     mockWs.send.mockReset();
     mockWs.dispatch.mockReset();
 

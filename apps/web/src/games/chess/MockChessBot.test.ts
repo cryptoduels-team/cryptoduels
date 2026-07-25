@@ -19,7 +19,6 @@ vi.mock('@/shared/lib/random', () => ({
   cryptoRandomByte: cryptoRandomByteSpy,
 }));
 
- 
 import { getBotDelay, getRandomMove } from '@/games/chess/MockChessBot';
 
 afterEach(() => {

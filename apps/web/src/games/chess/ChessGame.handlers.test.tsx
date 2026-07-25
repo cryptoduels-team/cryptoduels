@@ -103,12 +103,9 @@ vi.mock('@/games/chess/ChessGameOverBadge', () => ({
 }));
 
 vi.mock('@/games/chess/ClockRow', () => ({
-  ClockRow: ({ label }: { label: string }) => (
-    <div data-testid={`clock-row-${label}`} />
-  ),
+  ClockRow: ({ label }: { label: string }) => <div data-testid={`clock-row-${label}`} />,
 }));
 
- 
 import { ChessGame } from '@/games/chess/ChessGame';
 
 const baseProps = {
@@ -149,8 +146,7 @@ describe('ChessGame — WS onMoveMade handler', () => {
   // playerSide=second → player=black, opponent=white. Chess.js starts in startpos
   // (white to move) — the opponent's first legal move arrives via onMoveMade.
   // chess.js v1 emits "-" not "e3" in the en-passant field even after e2e4.
-  const fenAfterE4 =
-    'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  const fenAfterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
   it('CG.10 — legal opponent move updates ChessBoard position via reducer', () => {
     const { rerender } = render(<ChessGame {...baseProps} playerSide="second" />);
@@ -158,10 +154,7 @@ describe('ChessGame — WS onMoveMade handler', () => {
       wsHandlersRef.current?.onMoveMade('e2e4', fenAfterE4, 59_000, 60_000);
     });
     rerender(<ChessGame {...baseProps} playerSide="second" />);
-    expect(screen.getByTestId('chess-board-stub')).toHaveAttribute(
-      'data-position',
-      fenAfterE4,
-    );
+    expect(screen.getByTestId('chess-board-stub')).toHaveAttribute('data-position', fenAfterE4);
   });
 
   it('CG.11 — chess.js rejection logs chess:fen_drift + force-loads serverFen', () => {
@@ -207,10 +200,7 @@ describe('ChessGame — WS onGameOver routing', () => {
     act(() => {
       wsHandlersRef.current?.onGameOver(fakeResult, 'checkmate');
     });
-    expect(capturedActions.endGameFromServer).toHaveBeenCalledWith(
-      fakeResult,
-      'checkmate',
-    );
+    expect(capturedActions.endGameFromServer).toHaveBeenCalledWith(fakeResult, 'checkmate');
   });
 });
 
@@ -293,8 +283,6 @@ describe('ChessGame — useChessBot onMoveApplied', () => {
       botCfg.onMoveApplied('e2', 'e4');
     });
     rerender(<ChessGame {...baseProps} playerSide="first" />);
-    expect(
-      screen.getByTestId('chess-board-stub').getAttribute('data-position'),
-    ).toMatch(/4P3/);
+    expect(screen.getByTestId('chess-board-stub').getAttribute('data-position')).toMatch(/4P3/);
   });
 });

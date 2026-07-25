@@ -36,7 +36,7 @@ import type { PongGameManager } from '../games/pong/game-manager.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
-import { humanReason, resolveReason, type GameOverReason } from './pong-reason.js';
+import { type GameOverReason, humanReason, resolveReason } from './pong-reason.js';
 import type { DuelCreatedArgs, SkillDuelDrawArgs, SkillDuelResolvedArgs } from './types.js';
 
 /** Snapshot rate broadcast to clients (Hz). Mirrors PongLoop snapshot cadence. */
@@ -330,7 +330,11 @@ export function emitPongDraw(
   const duelIdStr = args.duelId.toString();
   const finalScore = readFinalScore(deps.pongManager, player1);
 
-  const { reason: drawReason, source: reasonSource } = resolveReason(args.duelId, 'draw', deps.endedGames);
+  const { reason: drawReason, source: reasonSource } = resolveReason(
+    args.duelId,
+    'draw',
+    deps.endedGames,
+  );
   deps.endedGames?.delete(args.duelId);
 
   const drawPayload = {

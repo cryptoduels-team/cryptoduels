@@ -30,7 +30,7 @@ export interface DuelCreatedDeps {
   readonly vaultAddress?: `0x${string}`;
 }
 
-const EMPTY_BYTES32 = '0x' + '0'.repeat(64);
+const EMPTY_BYTES32 = `0x${'0'.repeat(64)}`;
 
 export async function handleDuelCreated(
   args: DuelCreatedArgs,

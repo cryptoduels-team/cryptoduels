@@ -336,9 +336,7 @@ if (config.trustProxy && config.trustedProxyCidrs.length === 0) {
  * production the operator needs to know.
  */
 {
-  const zeroCidrs = config.trustedProxyCidrs.filter(
-    (c) => c === '0.0.0.0/0' || c === '::/0',
-  );
+  const zeroCidrs = config.trustedProxyCidrs.filter((c) => c === '0.0.0.0/0' || c === '::/0');
   if (zeroCidrs.length > 0) {
     logger.warn('ws:trust_proxy_zero_cidr', {
       cidrs: zeroCidrs,

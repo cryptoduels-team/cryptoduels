@@ -24,11 +24,7 @@ const {
 } = vi.hoisted(() => ({
   machineRef: {
     current: {
-      phase: 'choosing' as
-        | 'choosing'
-        | 'resolving'
-        | 'animating'
-        | 'result',
+      phase: 'choosing' as 'choosing' | 'resolving' | 'animating' | 'result',
       result: null as null | {
         outcome: 'win' | 'draw' | 'lose';
         prizeAmount: string;
@@ -149,11 +145,7 @@ vi.mock('@/duels/ui/ResolvingState', () => ({
 
 vi.mock('@/duels/ui/ResultState', () => ({
   ResultState: ({ onPlayAgain }: { onPlayAgain: () => void }) => (
-    <button
-      type="button"
-      data-testid="result-state-stub"
-      onClick={onPlayAgain}
-    >
+    <button type="button" data-testid="result-state-stub" onClick={onPlayAgain}>
       result
     </button>
   ),
@@ -175,7 +167,6 @@ vi.mock('@/shared/ui/ErrorBoundary', () => ({
   ),
 }));
 
- 
 import { DuelContent } from '@/duels/ui/DuelContent';
 
 function buildVrfPlugin() {
@@ -294,10 +285,7 @@ describe('DuelContent — phase rendering branches', () => {
     };
     render(<DuelContent />);
     expect(screen.getByTestId('error-boundary-stub')).toBeInTheDocument();
-    expect(screen.getByTestId('game-animation-stub')).toHaveAttribute(
-      'data-winner',
-      '0xwinner',
-    );
+    expect(screen.getByTestId('game-animation-stub')).toHaveAttribute('data-winner', '0xwinner');
   });
 });
 
@@ -305,10 +293,7 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
   it('DUC.8 — phase !== "result" sets DuelNav hideBalance=true', () => {
     machineRef.current.phase = 'choosing';
     render(<DuelContent />);
-    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute(
-      'data-hide-balance',
-      'true',
-    );
+    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });
 
   it('DUC.9 — phase === "result" sets DuelNav hideBalance=false', () => {
@@ -323,10 +308,7 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
       txHash: null,
     };
     render(<DuelContent />);
-    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute(
-      'data-hide-balance',
-      'false',
-    );
+    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'false');
   });
 
   it('DUC.10 — DuelContextPill receives outcome + prizeAmount when result is win', () => {
@@ -350,9 +332,6 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
   it('DUC.11 — gamePlugin falsy → DuelContextPill receives default name "Coin Flip"', () => {
     gamePluginRef.current = undefined;
     render(<DuelContent />);
-    expect(screen.getByTestId('context-pill-stub')).toHaveAttribute(
-      'data-game-name',
-      'Coin Flip',
-    );
+    expect(screen.getByTestId('context-pill-stub')).toHaveAttribute('data-game-name', 'Coin Flip');
   });
 });

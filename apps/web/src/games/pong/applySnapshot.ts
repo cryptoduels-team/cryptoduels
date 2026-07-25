@@ -11,7 +11,7 @@
 
 import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
 import type { PongStateSnapshot } from '@cryptoduels/shared/src/games/pong/types';
-import { reconcile, type PredictorState } from './predictor';
+import { type PredictorState, reconcile } from './predictor';
 
 export interface ApplySnapshotResult {
   /** Fresh PongState ready to write into the render stateRef. */

@@ -11,31 +11,31 @@ const baseInput = {
 };
 
 describe('resolveDiceFaces', () => {
-  it.each<DicePhase>([
-    'suspense',
-    'rolling',
-  ])('shows raw rolls before any reveal (phase=%s)', (phase) => {
-    const out = resolveDiceFaces({ ...baseInput, phase });
-    expect(out).toEqual({
-      myFace: 5,
-      opponentFace: 3,
-      displayMy: 5,
-      displayOpponent: 3,
-    });
-  });
+  it.each<DicePhase>(['suspense', 'rolling'])(
+    'shows raw rolls before any reveal (phase=%s)',
+    (phase) => {
+      const out = resolveDiceFaces({ ...baseInput, phase });
+      expect(out).toEqual({
+        myFace: 5,
+        opponentFace: 3,
+        displayMy: 5,
+        displayOpponent: 3,
+      });
+    },
+  );
 
-  it.each<DicePhase>([
-    'tied-reveal',
-    'tie-text',
-  ])('collapses both dice to the tied value (phase=%s)', (phase) => {
-    const out = resolveDiceFaces({ ...baseInput, isTie: true, phase });
-    expect(out).toEqual({
-      myFace: 4,
-      opponentFace: 4,
-      displayMy: 4,
-      displayOpponent: 4,
-    });
-  });
+  it.each<DicePhase>(['tied-reveal', 'tie-text'])(
+    'collapses both dice to the tied value (phase=%s)',
+    (phase) => {
+      const out = resolveDiceFaces({ ...baseInput, isTie: true, phase });
+      expect(out).toEqual({
+        myFace: 4,
+        opponentFace: 4,
+        displayMy: 4,
+        displayOpponent: 4,
+      });
+    },
+  );
 
   it('non-tie reveal shows the actual rolls', () => {
     const out = resolveDiceFaces({ ...baseInput, phase: 'reveal' });

@@ -16,8 +16,9 @@ vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
       isError: false,
     })),
   ),
-  formatRnsDisplay: vi.fn((result: { name: string | null; address: string }) =>
-    result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
+  formatRnsDisplay: vi.fn(
+    (result: { name: string | null; address: string }) =>
+      result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
   ),
 }));
 
@@ -48,9 +49,7 @@ describe('PlayerVsPlayer — opponent phase fork', () => {
   });
 
   it('PVP.4 — phase="found" + opponentAddress provided + isBot=false: shows opponent truncated address', () => {
-    render(
-      <PlayerVsPlayer playerAddress={PLAYER} opponentAddress={OPPONENT} phase="found" />,
-    );
+    render(<PlayerVsPlayer playerAddress={PLAYER} opponentAddress={OPPONENT} phase="found" />);
     expect(screen.getByRole('img', { name: `Oponente: ${OPPONENT}` })).toBeInTheDocument();
     expect(screen.getByText('0xdef0')).toBeInTheDocument();
     expect(screen.getByText('...9876')).toBeInTheDocument();

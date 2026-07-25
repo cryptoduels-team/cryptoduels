@@ -48,11 +48,7 @@ const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
-function makeLog(
-  eventName: string,
-  args: Record<string, unknown>,
-  overrides?: Partial<Log>,
-): Log {
+function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === eventName,
   ) as AbiEvent | undefined;
@@ -130,16 +126,18 @@ function makeBus(): TypedEventBus {
 
 function makePublicClient() {
   return {
-    readContract: vi.fn().mockResolvedValue([
-      PLAYER1,
-      PLAYER2,
-      1_000_000n,
-      0,
-      1,
-      1,
-      100n,
-      '0x0000000000000000000000000000000000000000000000000000000000000000',
-    ]),
+    readContract: vi
+      .fn()
+      .mockResolvedValue([
+        PLAYER1,
+        PLAYER2,
+        1_000_000n,
+        0,
+        1,
+        1,
+        100n,
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
+      ]),
   };
 }
 
@@ -211,9 +209,7 @@ describe('EventProcessor mutation coverage — winner identification', () => {
       const emitMock = vi.mocked(ctx.bus.emit);
       const resolvedEvent = emitMock.mock.calls.find((c) => c[0] === 'DuelResolved');
       expect(resolvedEvent).toBeDefined();
-      const payload = resolvedEvent?.[1] as
-        | { winner?: string; loser?: string }
-        | undefined;
+      const payload = resolvedEvent?.[1] as { winner?: string; loser?: string } | undefined;
       expect(payload?.winner).toBe(PLAYER1.toLowerCase());
       expect(payload?.loser).toBe(PLAYER2.toLowerCase());
     });
@@ -249,9 +245,7 @@ describe('EventProcessor mutation coverage — winner identification', () => {
 
       const emitMock = vi.mocked(ctx.bus.emit);
       const resolvedEvent = emitMock.mock.calls.find((c) => c[0] === 'DuelResolved');
-      const payload = resolvedEvent?.[1] as
-        | { winner?: string; loser?: string }
-        | undefined;
+      const payload = resolvedEvent?.[1] as { winner?: string; loser?: string } | undefined;
       expect(payload?.winner).toBe(PLAYER2.toLowerCase());
       expect(payload?.loser).toBe(PLAYER1.toLowerCase());
     });
@@ -300,11 +294,7 @@ describe('EventProcessor mutation coverage — winner identification', () => {
         },
         { logIndex: 1 },
       );
-      const cancelledLog = makeLog(
-        'DuelCancelled',
-        { duelId: 1n },
-        { logIndex: 2 },
-      );
+      const cancelledLog = makeLog('DuelCancelled', { duelId: 1n }, { logIndex: 2 });
       const depositedLog = makeLog(
         'Deposited',
         { player: PLAYER1, amount: 5_000_000n },
@@ -317,13 +307,7 @@ describe('EventProcessor mutation coverage — winner identification', () => {
       );
 
       await expect(
-        processor.processLogs([
-          createdLog,
-          resolvedLog,
-          cancelledLog,
-          depositedLog,
-          withdrawnLog,
-        ]),
+        processor.processLogs([createdLog, resolvedLog, cancelledLog, depositedLog, withdrawnLog]),
       ).resolves.toBeUndefined();
     });
   });

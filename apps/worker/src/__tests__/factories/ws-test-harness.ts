@@ -112,9 +112,7 @@ async function listenRandomPort(server: HttpServer): Promise<number> {
  * the port. Vitest's `pool: 'forks'` isolates per-file but cleanup inside a
  * file still matters.
  */
-export async function bootWsHarness(
-  overrides: WsHarnessDepsOverrides = {},
-): Promise<WsHarness> {
+export async function bootWsHarness(overrides: WsHarnessDepsOverrides = {}): Promise<WsHarness> {
   const httpServer = createServer();
   const deps = buildHarnessDeps(overrides);
   const wsServer = new WsServer(httpServer, deps);

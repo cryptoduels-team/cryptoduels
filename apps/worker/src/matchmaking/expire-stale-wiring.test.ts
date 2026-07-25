@@ -6,18 +6,24 @@
  * called from queue maintenance).
  */
 
-import { describe, expect, it, vi } from 'vitest';
-import { expireStaleQueueEntries, QUEUE_TIMEOUT_S, getQueueTimeout } from './queue-timeout.js';
 import type { Redis } from 'ioredis';
+import { expect, it, vi } from 'vitest';
+import { expireStaleQueueEntries } from './queue-timeout.js';
 
 // ── exp.1 — queue maintenance calls expireStaleQueueEntries ────────────
 
 it('exp.1 — queue maintenance invokes expireStaleQueueEntries', async () => {
   const fs = await import('node:fs');
-  const redisQueueSource = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/matchmaking/redis-queue.ts', 'utf8');
+  const redisQueueSource = fs.readFileSync(
+    'Z:/DEV/cryptoduels/apps/worker/src/matchmaking/redis-queue.ts',
+    'utf8',
+  );
 
   // The function itself exists — verify it's exported from queue-timeout
-  const queueTimeoutSource = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/matchmaking/queue-timeout.ts', 'utf8');
+  const queueTimeoutSource = fs.readFileSync(
+    'Z:/DEV/cryptoduels/apps/worker/src/matchmaking/queue-timeout.ts',
+    'utf8',
+  );
   expect(queueTimeoutSource.includes('export async function expireStaleQueueEntries')).toBe(true);
 
   // Post-fix: redis-queue.ts should import and call expireStaleQueueEntries
@@ -28,10 +34,12 @@ it('exp.1 — queue maintenance invokes expireStaleQueueEntries', async () => {
 
 it('exp.2 — entries older than tier timeout are removed from sorted set', async () => {
   const redis = {
-    zrangebyscore: vi.fn().mockResolvedValue([
-      '0xstale1111111111111111111111111111111111111',
-      '0xstale2222222222222222222222222222222222222',
-    ]),
+    zrangebyscore: vi
+      .fn()
+      .mockResolvedValue([
+        '0xstale1111111111111111111111111111111111111',
+        '0xstale2222222222222222222222222222222222222',
+      ]),
     pipeline: vi.fn().mockReturnValue({
       zrem: vi.fn().mockReturnThis(),
       del: vi.fn().mockReturnThis(),

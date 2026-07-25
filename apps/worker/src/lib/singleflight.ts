@@ -8,12 +8,12 @@
  */
 
 type PendingEntry<T> = {
-  promise: Promise<T>
-  refCount: number
-}
+  promise: Promise<T>;
+  refCount: number;
+};
 
 export class Singleflight {
-  private readonly pending = new Map<string, PendingEntry<unknown>>()
+  private readonly pending = new Map<string, PendingEntry<unknown>>();
 
   /**
    * Execute a function, deduplicating concurrent calls with the same key.
@@ -21,35 +21,34 @@ export class Singleflight {
    * the existing call instead of executing fn again.
    */
   exec<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const existing = this.pending.get(key)
+    const existing = this.pending.get(key);
 
     if (existing) {
-      existing.refCount++
-      return existing.promise as Promise<T>
+      existing.refCount++;
+      return existing.promise as Promise<T>;
     }
 
     // Store promise synchronously BEFORE awaiting — critical for dedup
     const entry: PendingEntry<T> = {
       promise: undefined as unknown as Promise<T>,
       refCount: 1,
-    }
+    };
 
-    const promise = fn()
-      .finally(() => {
-        entry.refCount--
-        if (entry.refCount <= 0) {
-          this.pending.delete(key)
-        }
-      })
+    const promise = fn().finally(() => {
+      entry.refCount--;
+      if (entry.refCount <= 0) {
+        this.pending.delete(key);
+      }
+    });
 
-    entry.promise = promise
-    this.pending.set(key, entry)
+    entry.promise = promise;
+    this.pending.set(key, entry);
 
-    return promise
+    return promise;
   }
 
   /** Number of in-flight deduplicated calls */
   get pendingCount(): number {
-    return this.pending.size
+    return this.pending.size;
   }
 }

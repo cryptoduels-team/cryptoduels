@@ -13,8 +13,8 @@
  * They FAIL (RED) because the current code uses toLowerCase().
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAddress } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleAuthMessage } from './handlers.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
@@ -50,11 +50,11 @@ const ETH_FUND_CHECKSUMMED = '0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe';
 
 describe('Address checksum normalization (ADDR.CS)', () => {
   let ws: AuthenticatedWebSocket & { address?: `0x${string}`; messagesSent: string[] };
-  let sessions: { registered: Map<string, unknown>; get: (addr: string) => unknown };
+  let _sessions: { registered: Map<string, unknown>; get: (addr: string) => unknown };
 
   beforeEach(() => {
     const messagesSent: string[] = [];
-    sessions = { registered: new Map(), get: vi.fn() };
+    _sessions = { registered: new Map(), get: vi.fn() };
 
     ws = {
       authenticated: false,
@@ -123,10 +123,12 @@ describe('Address checksum normalization (ADDR.CS)', () => {
       publicClient: {},
     } as unknown as import('./handlers.js').HandlerDeps;
 
-    const msg = Buffer.from(JSON.stringify({
-      type: 'auth:siwe',
-      payload: { message: 'test', signature: '0xabc' },
-    }));
+    const msg = Buffer.from(
+      JSON.stringify({
+        type: 'auth:siwe',
+        payload: { message: 'test', signature: '0xabc' },
+      }),
+    );
 
     await handleAuthMessage(ws, msg, deps);
 
@@ -162,10 +164,12 @@ describe('Address checksum normalization (ADDR.CS)', () => {
       publicClient: {},
     } as unknown as import('./handlers.js').HandlerDeps;
 
-    const msg = Buffer.from(JSON.stringify({
-      type: 'auth:siwe',
-      payload: { message: 'test', signature: '0xabc' },
-    }));
+    const msg = Buffer.from(
+      JSON.stringify({
+        type: 'auth:siwe',
+        payload: { message: 'test', signature: '0xabc' },
+      }),
+    );
 
     await handleAuthMessage(ws, msg, deps);
 

@@ -22,8 +22,13 @@ import { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type Action, type GameState, INITIAL_GAME_STATE, type MatchPhase } from '@/ws/state/game-state';
 import { gameReducer } from '@/ws/state/game-reducer';
+import {
+  type Action,
+  type GameState,
+  INITIAL_GAME_STATE,
+  type MatchPhase,
+} from '@/ws/state/game-state';
 
 // ─── Arbitrary builders ──────────────────────────────────────────────────
 
@@ -31,13 +36,11 @@ import { gameReducer } from '@/ws/state/game-reducer';
 // Using fc.uint8Array keeps the arbitrary inside the supported API surface
 // of fast-check 4.7 (`hexaString` was removed); the per-byte pad-to-2
 // guarantees exactly 40 hex chars after the `0x` prefix.
-const arbAddress = fc
-  .uint8Array({ minLength: 20, maxLength: 20 })
-  .map((bytes) => {
-    let hex = '';
-    for (const b of bytes) hex += b.toString(16).padStart(2, '0');
-    return `0x${hex}` as `0x${string}`;
-  });
+const arbAddress = fc.uint8Array({ minLength: 20, maxLength: 20 }).map((bytes) => {
+  let hex = '';
+  for (const b of bytes) hex += b.toString(16).padStart(2, '0');
+  return `0x${hex}` as `0x${string}`;
+});
 
 const arbGameType = fc.constantFrom<GameType>(
   GameType.COIN_FLIP,
@@ -67,25 +70,21 @@ const arbErrorCode = fc.constantFrom(
 const arbForceCancelReason = fc.constantFrom('timeout' as const, 'emergency' as const);
 
 const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
-  fc
-    .tuple(arbGameType, arbTier, arbPosition)
-    .map<ServerMessage>(([gt, tier, position]) => ({
-      type: 'queue:joined',
-      correlationId: 'cid',
-      payload: { gameType: gt, tier, position },
-    })),
+  fc.tuple(arbGameType, arbTier, arbPosition).map<ServerMessage>(([gt, tier, position]) => ({
+    type: 'queue:joined',
+    correlationId: 'cid',
+    payload: { gameType: gt, tier, position },
+  })),
   fc.constantFrom<ServerMessage>({ type: 'queue:left' }),
   fc.tuple(arbGameType, arbTier).map<ServerMessage>(([gt, tier]) => ({
     type: 'match:pending',
     payload: { gameType: gt, tier },
   })),
-  fc
-    .tuple(arbDuelId, arbAddress, arbGameType)
-    .map<ServerMessage>(([duelId, opponent, gt]) => ({
-      type: 'match:found',
-      correlationId: 'cid',
-      payload: { duelId, opponent, gameType: gt, entryAmount: '5000000' },
-    })),
+  fc.tuple(arbDuelId, arbAddress, arbGameType).map<ServerMessage>(([duelId, opponent, gt]) => ({
+    type: 'match:found',
+    correlationId: 'cid',
+    payload: { duelId, opponent, gameType: gt, entryAmount: '5000000' },
+  })),
   arbDuelId.map<ServerMessage>((duelId) => ({
     type: 'duel:resolving',
     payload: { duelId },
@@ -111,13 +110,11 @@ const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
     type: 'duel:force_cancelled',
     payload: { duelId, reason },
   })),
-  fc
-    .tuple(arbDuelId, arbAddress)
-    .map<ServerMessage>(([duelId, opponentAddress]) => ({
-      type: 'chess:game_start',
-      correlationId: 'cid',
-      payload: { duelId, color: 'white', opponentAddress, timeMs: 600000 },
-    })),
+  fc.tuple(arbDuelId, arbAddress).map<ServerMessage>(([duelId, opponentAddress]) => ({
+    type: 'chess:game_start',
+    correlationId: 'cid',
+    payload: { duelId, color: 'white', opponentAddress, timeMs: 600000 },
+  })),
   fc
     .tuple(arbGameType, arbTier, fc.integer({ min: 1_000, max: 60_000 }))
     .map<ServerMessage>(([gt, tier, timeoutMs]) => ({
@@ -201,15 +198,9 @@ describe('gameReducer · property-based invariants', () => {
               // resolved duel. When lastDuelId is set and duelId is fresh,
               // the reducer accepts it (play-again instant re-match window).
               if (state.matchPhase === 'idle') {
-                return (
-                  state.lastDuelId === null ||
-                  msg.payload.duelId === state.lastDuelId
-                );
+                return state.lastDuelId === null || msg.payload.duelId === state.lastDuelId;
               }
-              return (
-                state.matchPhase === 'resolving' ||
-                state.matchPhase === 'resolved'
-              );
+              return state.matchPhase === 'resolving' || state.matchPhase === 'resolved';
             case 'duel:resolving':
               return state.matchPhase !== 'matched';
             case 'duel:resolved':
@@ -295,9 +286,7 @@ describe('gameReducer · property-based invariants', () => {
           })),
         (phase, activeDuelId, msg) => {
           // Force a different duelId so the R2-1 guard fires.
-          fc.pre(
-            msg.type === 'duel:resolved' && activeDuelId !== msg.payload.duelId,
-          );
+          fc.pre(msg.type === 'duel:resolved' && activeDuelId !== msg.payload.duelId);
           const state = buildResolvedSourceState(phase, activeDuelId);
           // Different duelId during matched/resolving: the reducer MUST absorb
           // the message to prevent fund-display divergence (stale `winner`

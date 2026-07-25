@@ -194,9 +194,7 @@ describe('INV-NoCheckpointAdvanceOnError — error freezes checkpoint', () => {
 
           vi.mocked(httpClient.getBlockNumber).mockResolvedValue(errorBlock);
           vi.mocked(httpClient.getBlock).mockResolvedValue({ number: errorBlock } as any);
-          vi.mocked(httpClient.getContractEvents).mockResolvedValue([
-            makeMockLog(errorBlock),
-          ]);
+          vi.mocked(httpClient.getContractEvents).mockResolvedValue([makeMockLog(errorBlock)]);
           await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS + 100);
 
           // Rejection swallowed by tick try/catch; checkpoint MUST be unchanged.
@@ -220,12 +218,8 @@ describe('INV-NoCheckpointAdvanceOnError — error freezes checkpoint', () => {
         await listener.start();
         const before = listener.checkpoint;
 
-        vi.mocked(httpClient.getBlockNumber).mockRejectedValueOnce(
-          new Error('RPC timeout'),
-        );
-        vi.mocked(httpClient.getBlock).mockRejectedValueOnce(
-          new Error('RPC timeout'),
-        );
+        vi.mocked(httpClient.getBlockNumber).mockRejectedValueOnce(new Error('RPC timeout'));
+        vi.mocked(httpClient.getBlock).mockRejectedValueOnce(new Error('RPC timeout'));
         await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS + 100);
 
         expect(listener.checkpoint).toBe(before);
@@ -368,11 +362,9 @@ describe('INV-ReconnectSafety — polling continues iff WS reconnect failed', ()
         // First WS subscribe FAILS → driver lands in polling mode. Then on
         // tryReconnectWs the second call succeeds-or-fails per arbitrary.
         const wsUnwatch = vi.fn();
-        const watchSpy = vi
-          .fn()
-          .mockImplementationOnce(() => {
-            throw new Error('initial WS subscribe failed');
-          });
+        const watchSpy = vi.fn().mockImplementationOnce(() => {
+          throw new Error('initial WS subscribe failed');
+        });
         if (retrySucceeds) {
           watchSpy.mockImplementationOnce(() => wsUnwatch);
         } else {

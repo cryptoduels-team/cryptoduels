@@ -13,14 +13,9 @@
 
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHESS, COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { CHESS, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
-import {
-  type Mocks,
-  createReaper,
-  makeDuel,
-  makeMocks,
-} from './duel-reaper-test-helpers.js';
+import { createReaper, type Mocks, makeDuel, makeMocks } from './duel-reaper-test-helpers.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -169,7 +164,10 @@ describe('DuelReaper', () => {
 
     it('R.7 — emergencyCancel sent triggers reap with receipt wait', async () => {
       const reaper = createReaper(mocks, { reaperEmergencyTimeoutBlocks: 100 });
-      mocks.creator.emergencyCancel.mockResolvedValue({ status: 'sent', txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' });
+      mocks.creator.emergencyCancel.mockResolvedValue({
+        status: 'sent',
+        txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+      });
 
       await reaper.tick();
 

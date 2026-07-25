@@ -7,12 +7,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  PREFIX,
-  QUEUE_KEY,
-  PLAYER_KEY,
   DUEL_KEY,
   GRACE_KEY,
   INDUEL_KEY,
+  PLAYER_KEY,
+  PREFIX,
+  QUEUE_KEY,
 } from './redis-queue-keys.js';
 
 const ADDR = '0xabc123def456';

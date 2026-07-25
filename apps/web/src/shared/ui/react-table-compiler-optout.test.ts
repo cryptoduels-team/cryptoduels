@@ -49,9 +49,7 @@ describe('React Compiler opt-out for TanStack Table (PR #31820)', () => {
   it('every production component using useReactTable declares "use no memo"', () => {
     const offenders = productionTsxFiles().flatMap((file) => {
       const src = readFileSync(file, 'utf8');
-      return usesReactTable(src) && !hasNoMemoDirective(src)
-        ? [path.relative(SRC_DIR, file)]
-        : [];
+      return usesReactTable(src) && !hasNoMemoDirective(src) ? [path.relative(SRC_DIR, file)] : [];
     });
 
     expect(offenders).toEqual([]);

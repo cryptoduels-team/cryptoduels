@@ -74,21 +74,27 @@ describe('wideLogger — operatorTx (level depends on success)', () => {
 
   it('WL.3a — success=true → logger.info', () => {
     wideLogger.operatorTx({ ...baseEvent, success: true, hash: '0xtx' });
-    expect(loggerMock.info).toHaveBeenCalledWith('wide:operator:tx', expect.objectContaining({
-      txId: 'tx-1',
-      success: true,
-      hash: '0xtx',
-    }));
+    expect(loggerMock.info).toHaveBeenCalledWith(
+      'wide:operator:tx',
+      expect.objectContaining({
+        txId: 'tx-1',
+        success: true,
+        hash: '0xtx',
+      }),
+    );
     expect(loggerMock.error).not.toHaveBeenCalled();
   });
 
   it('WL.3b — success=false → logger.error', () => {
     wideLogger.operatorTx({ ...baseEvent, success: false, error: 'gas estimation failed' });
-    expect(loggerMock.error).toHaveBeenCalledWith('wide:operator:tx', expect.objectContaining({
-      txId: 'tx-1',
-      success: false,
-      error: 'gas estimation failed',
-    }));
+    expect(loggerMock.error).toHaveBeenCalledWith(
+      'wide:operator:tx',
+      expect.objectContaining({
+        txId: 'tx-1',
+        success: false,
+        error: 'gas estimation failed',
+      }),
+    );
     expect(loggerMock.info).not.toHaveBeenCalled();
   });
 });
@@ -104,21 +110,27 @@ describe('wideLogger — rpcCall (level depends on success)', () => {
 
   it('WL.4a — success=true → logger.debug', () => {
     wideLogger.rpcCall({ ...baseEvent, success: true });
-    expect(loggerMock.debug).toHaveBeenCalledWith('wide:rpc:call', expect.objectContaining({
-      method: 'eth_call',
-      success: true,
-    }));
+    expect(loggerMock.debug).toHaveBeenCalledWith(
+      'wide:rpc:call',
+      expect.objectContaining({
+        method: 'eth_call',
+        success: true,
+      }),
+    );
     expect(loggerMock.warn).not.toHaveBeenCalled();
   });
 
   it('WL.4b — success=false → logger.warn', () => {
     wideLogger.rpcCall({ ...baseEvent, success: false, retries: 3, error: 'rate-limited' });
-    expect(loggerMock.warn).toHaveBeenCalledWith('wide:rpc:call', expect.objectContaining({
-      method: 'eth_call',
-      success: false,
-      retries: 3,
-      error: 'rate-limited',
-    }));
+    expect(loggerMock.warn).toHaveBeenCalledWith(
+      'wide:rpc:call',
+      expect.objectContaining({
+        method: 'eth_call',
+        success: false,
+        retries: 3,
+        error: 'rate-limited',
+      }),
+    );
     expect(loggerMock.debug).not.toHaveBeenCalled();
   });
 });

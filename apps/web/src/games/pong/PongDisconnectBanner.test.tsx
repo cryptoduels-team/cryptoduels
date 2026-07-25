@@ -16,8 +16,8 @@ vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: vi.fn(),
 }));
 
-import { useWsContext } from '@/ws/WebSocketProvider';
 import { PongDisconnectBanner } from '@/games/pong/PongDisconnectBanner';
+import { useWsContext } from '@/ws/WebSocketProvider';
 
 const mockUseWsContext = vi.mocked(useWsContext);
 

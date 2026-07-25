@@ -15,9 +15,7 @@
  * (wiring, props, ARIA boundaries) is exercised end-to-end.
  */
 
-import { Suspense } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks ===
@@ -59,7 +57,6 @@ vi.mock('@/lobby/hooks/useActiveTiers', () => ({
   useActiveTiers: (...args: unknown[]) => mockUseActiveTiers(...args),
 }));
 
- 
 import { LobbyContent } from '@/lobby/ui/LobbyContent';
 
 beforeEach(() => {
@@ -287,10 +284,9 @@ describe('LobbyContent — IS_MOCK_MODE gate (mockStats lazy load)', () => {
     // default 1000ms waitFor budget is insufficient under fork-pool contention
     // for JIT transform + dynamic import resolution + render + effects. See
     // engram tech-debt/flaky-dynamic-import-waitfor for the diagnostic trail.
-    const status = await waitFor(
-      () => screen.getByRole('status', { name: 'Estado del lobby' }),
-      { timeout: 5000 },
-    );
+    const status = await waitFor(() => screen.getByRole('status', { name: 'Estado del lobby' }), {
+      timeout: 5000,
+    });
     expect(status).toBeInTheDocument();
     // playersOnline and avgWaitTime from MOCK_STATS are rendered.
     expect(status).toHaveTextContent(/jugadores online/);

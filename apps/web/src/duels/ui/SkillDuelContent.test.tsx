@@ -119,7 +119,6 @@ vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: () => wsContextRef.current,
 }));
 
- 
 import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
 
 const ChessGameStub = ({
@@ -141,13 +140,7 @@ const ChessGameStub = ({
 }) => {
   // eslint-disable-next-line react-hooks/immutability -- test stub ref assignment; not production
   gameOverHandlerRef.current = onGameOver;
-  return (
-    <div
-      data-testid="chess-game-stub"
-      data-side={playerSide}
-      data-duel-id={duelId}
-    />
-  );
+  return <div data-testid="chess-game-stub" data-side={playerSide} data-duel-id={duelId} />;
 };
 
 const gamePlugin = {
@@ -309,10 +302,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
     };
     render(<SkillDuelContent {...baseProps} gameId={3} />);
     expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-side', 'second');
-    expect(screen.getByTestId('chess-game-stub')).toHaveAttribute(
-      'data-duel-id',
-      'duel-buffered',
-    );
+    expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-duel-id', 'duel-buffered');
     expect(dispatchSpy).toHaveBeenCalledWith({ type: 'CLEAR_PENDING_GAME_START' });
   });
 
@@ -348,7 +338,10 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
     };
     render(<SkillDuelContent {...baseProps} gameId={4} />);
     // Component should transition to playing — chess-game-stub is our GameComponent stub
-    expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-duel-id', 'duel-pong-buffered');
+    expect(screen.getByTestId('chess-game-stub')).toHaveAttribute(
+      'data-duel-id',
+      'duel-pong-buffered',
+    );
     // playerSide: side=left → 'first'
     expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-side', 'first');
     // SkillDuelContent must NOT clear pendingPongGameStart (usePongProductionState reads it on mount)
@@ -515,10 +508,7 @@ describe('SkillDuelContent — handlePlayAgain wiring', () => {
 describe('SkillDuelContent — DuelNav + DuelContextPill wiring', () => {
   it('SDC.10 — phase=playing sets DuelNav hideBalance=true', () => {
     render(<SkillDuelContent {...baseProps} />);
-    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute(
-      'data-hide-balance',
-      'true',
-    );
+    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });
 
   it('SDC.11 — DuelContextPill receives phase=result + outcome when result is ready', () => {

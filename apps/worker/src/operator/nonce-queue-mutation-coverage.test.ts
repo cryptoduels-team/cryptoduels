@@ -130,7 +130,7 @@ describe('NonceQueue mutation coverage', () => {
      */
     it('nonce error followed by success → resolves with the success txHash', async () => {
       let attempts = 0;
-      const execute = vi.fn().mockImplementation(async (nonce: number) => {
+      const execute = vi.fn().mockImplementation(async (_nonce: number) => {
         attempts++;
         if (attempts === 1) throw new Error('nonce too low');
         return '0xrecovered' as `0x${string}`;
@@ -340,9 +340,7 @@ describe('NonceQueue mutation coverage', () => {
       // Execute that never resolves — we deliberately pile items up to
       // observe pendingCount math, then leak the test (orphaned promises
       // are intentional; vitest pool: 'forks' isolates them per test file).
-      const execute = vi.fn().mockImplementation(
-        () => new Promise<`0x${string}`>(() => {}),
-      );
+      const execute = vi.fn().mockImplementation(() => new Promise<`0x${string}`>(() => {}));
 
       // Fire 4 enqueues (1 inflight + 3 queued)
       void queue.enqueue('p1', execute).catch(() => {});

@@ -25,12 +25,7 @@ describe('DuelContextPill — non-result phases', () => {
   it.each([['choosing'], ['resolving'], ['animating']] as const)(
     'DCP.1 — phase=%s: shows entry amount + aria-label with "entrada"',
     (phase) => {
-      render(
-        <DuelContextPill
-          {...baseProps}
-          phase={phase}
-        />,
-      );
+      render(<DuelContextPill {...baseProps} phase={phase} />);
       expect(screen.getByText('5.00')).toBeInTheDocument();
       expect(screen.getByText('entrada')).toBeInTheDocument();
       expect(
@@ -44,14 +39,7 @@ describe('DuelContextPill — non-result phases', () => {
 
 describe('DuelContextPill — result phase × outcome', () => {
   it('DCP.2 — phase=result + outcome=win: shows "Ganaste" + prizeAmount + aria-label', () => {
-    render(
-      <DuelContextPill
-        {...baseProps}
-        phase="result"
-        outcome="win"
-        prizeAmount="9.50"
-      />,
-    );
+    render(<DuelContextPill {...baseProps} phase="result" outcome="win" prizeAmount="9.50" />);
     expect(screen.getByText('Ganaste')).toBeInTheDocument();
     expect(screen.getByText('+9.50')).toBeInTheDocument();
     expect(
@@ -62,13 +50,7 @@ describe('DuelContextPill — result phase × outcome', () => {
   });
 
   it('DCP.3 — phase=result + outcome=draw: shows "Tablas" + +0.00 + aria-label', () => {
-    render(
-      <DuelContextPill
-        {...baseProps}
-        phase="result"
-        outcome="draw"
-      />,
-    );
+    render(<DuelContextPill {...baseProps} phase="result" outcome="draw" />);
     expect(screen.getByText('Tablas')).toBeInTheDocument();
     expect(screen.getByText('+0.00')).toBeInTheDocument();
     expect(
@@ -79,13 +61,7 @@ describe('DuelContextPill — result phase × outcome', () => {
   });
 
   it('DCP.4 — phase=result + outcome=lose: shows "Perdiste" + -entryAmount + aria-label', () => {
-    render(
-      <DuelContextPill
-        {...baseProps}
-        phase="result"
-        outcome="lose"
-      />,
-    );
+    render(<DuelContextPill {...baseProps} phase="result" outcome="lose" />);
     expect(screen.getByText('Perdiste')).toBeInTheDocument();
     expect(screen.getByText('-5.00')).toBeInTheDocument();
     expect(

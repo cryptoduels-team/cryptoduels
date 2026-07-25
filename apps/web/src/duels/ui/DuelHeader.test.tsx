@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mockUseRnsNameForAddress = vi.hoisted(() =>
-  vi.fn<({ address }: { address?: `0x${string}` }) => { data: string | undefined }>()
+  vi
+    .fn<({ address }: { address?: `0x${string}` }) => { data: string | undefined }>()
     .mockReturnValue({ data: undefined }),
 );
 

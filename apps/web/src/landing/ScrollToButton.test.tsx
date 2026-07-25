@@ -61,7 +61,17 @@ describe('ScrollToButton — happy path with rAF stub', () => {
     target.id = 'target-section';
     document.body.appendChild(target);
     target.getBoundingClientRect = () =>
-      ({ top: 500, left: 0, right: 0, bottom: 0, height: 0, width: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+      ({
+        top: 500,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 0,
+        width: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
 
     // Drive rAF by hand. The component computes elapsed via timestamp − startTime,
     // and progress = min(elapsed / 600, 1). So feeding timestamps 0 then 600
@@ -71,10 +81,12 @@ describe('ScrollToButton — happy path with rAF stub', () => {
     // to TS through property access (a `let x: T | null = null` would narrow to
     // `null` and `x?.()` would resolve to `never` despite the explicit union).
     const rafRef: { current: ((ts: number) => void) | null } = { current: null };
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: (timestamp: number) => void) => {
-      rafRef.current = cb as (ts: number) => void;
-      return 1 as unknown as number;
-    });
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+      (cb: (timestamp: number) => void) => {
+        rafRef.current = cb as (ts: number) => void;
+        return 1 as unknown as number;
+      },
+    );
 
     render(<ScrollToButton targetId="target-section">go</ScrollToButton>);
     fireEvent.click(screen.getByRole('button', { name: 'go' }));
@@ -92,13 +104,25 @@ describe('ScrollToButton — happy path with rAF stub', () => {
     target.id = 'mid-section';
     document.body.appendChild(target);
     target.getBoundingClientRect = () =>
-      ({ top: 1000, left: 0, right: 0, bottom: 0, height: 0, width: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+      ({
+        top: 1000,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 0,
+        width: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
 
     const rafRef: { current: ((ts: number) => void) | null } = { current: null };
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: (timestamp: number) => void) => {
-      rafRef.current = cb as (ts: number) => void;
-      return 1 as unknown as number;
-    });
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+      (cb: (timestamp: number) => void) => {
+        rafRef.current = cb as (ts: number) => void;
+        return 1 as unknown as number;
+      },
+    );
 
     render(<ScrollToButton targetId="mid-section">go</ScrollToButton>);
     fireEvent.click(screen.getByRole('button', { name: 'go' }));

@@ -6,8 +6,8 @@
  * to separate the pure computation from React hooks.
  */
 
-import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
+import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import { formatUnits } from 'viem';
 import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
 import type { DuelResult } from '@/duels/types';
@@ -34,20 +34,9 @@ export interface BuildDuelResultOutput {
  * Build a DuelResult from verified on-chain event data.
  * Pure function — no refs, no React, no side effects.
  */
-export function buildDuelResultFromEvent(
-  input: BuildDuelResultInput,
-): BuildDuelResultOutput {
-  const {
-    winner,
-    seed,
-    playerAddr,
-    opponentAddr,
-    choice,
-    plugin,
-    tierCfg,
-    tierAmount,
-    txHash,
-  } = input;
+export function buildDuelResultFromEvent(input: BuildDuelResultInput): BuildDuelResultOutput {
+  const { winner, seed, playerAddr, opponentAddr, choice, plugin, tierCfg, tierAmount, txHash } =
+    input;
 
   const lowerPlayer = playerAddr.toLowerCase();
   const isWin = winner.toLowerCase() === lowerPlayer;
@@ -70,9 +59,7 @@ export function buildDuelResultFromEvent(
     ? calculateDuelPrize(tierCfg.entryAmount, BigInt(tierCfg.feeBps))
     : { pot: 0n, fee: 0n, prize: 0n };
 
-  const isPlayerWinner = resolved
-    ? resolved.winnerId.toLowerCase() === lowerPlayer
-    : isWin;
+  const isPlayerWinner = resolved ? resolved.winnerId.toLowerCase() === lowerPlayer : isWin;
 
   const duelResult: DuelResult = {
     outcome: isWin ? 'win' : 'lose',

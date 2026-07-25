@@ -9,25 +9,19 @@
  *   5. If no match: schedule bot opponent
  */
 
-import crypto from "node:crypto";
-import { TIERS } from "@cryptoduels/shared/src/constants/tiers.js";
-import { GameType } from "@cryptoduels/shared/src/types/duel.js";
-import type { ServerMessage } from "@cryptoduels/shared/src/types/message.js";
-import { logger } from "../../logger.js";
-import { cancelBotMatch, scheduleBotMatch } from "../../matchmaking/bot.js";
-import {
-  cancelQueueTimeout,
-  startQueueTimeout,
-} from "../../matchmaking/queue-timeout.js";
-import { QUEUE_KEY } from "../../matchmaking/redis-queue-keys.js";
-import { vaultAbi } from "../../operator/abi.js";
-import type { HandlerDeps } from "../handlers.js";
-import { sendError, sendMessage } from "../handlers.js";
-import {
-  createDuelSaga,
-  generateMatchEventKey,
-} from "../saga/create-duel-saga.js";
-import type { AuthenticatedWebSocket } from "../types.js";
+import crypto from 'node:crypto';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { logger } from '../../logger.js';
+import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
+import { cancelQueueTimeout, startQueueTimeout } from '../../matchmaking/queue-timeout.js';
+import { QUEUE_KEY } from '../../matchmaking/redis-queue-keys.js';
+import { vaultAbi } from '../../operator/abi.js';
+import type { HandlerDeps } from '../handlers.js';
+import { sendError, sendMessage } from '../handlers.js';
+import { createDuelSaga, generateMatchEventKey } from '../saga/create-duel-saga.js';
+import type { AuthenticatedWebSocket } from '../types.js';
 
 /** Valid GameType numeric values, derived from the shared enum. */
 const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
@@ -42,18 +36,22 @@ export async function handleJoinQueue(
   // Anti-spam: prevent rapid queue Joins. SET NX with 2s TTL is idempotent —
   // second call within window returns null, rejecting the duplicate.
   if (deps.redis) {
-    const ok = await (
-      deps.redis as { set: (...args: unknown[]) => unknown }
-    ).set(`cryptoduels:mm:cooldown:${ws.address}`, "1", "NX", "EX", 2);
-    if (ok !== "OK") {
-      sendError(ws, "COOLDOWN_ACTIVE");
+    const ok = await (deps.redis as { set: (...args: unknown[]) => unknown }).set(
+      `cryptoduels:mm:cooldown:${ws.address}`,
+      '1',
+      'NX',
+      'EX',
+      2,
+    );
+    if (ok !== 'OK') {
+      sendError(ws, 'COOLDOWN_ACTIVE');
       return;
     }
   }
 
   const tier = TIERS.find((t) => t.id === payload.tier);
   if (!tier) {
-    sendError(ws, "INVALID_TIER");
+    sendError(ws, 'INVALID_TIER');
     return;
   }
 
@@ -65,7 +63,7 @@ export async function handleJoinQueue(
     gameType = undefined;
   } else {
     if (!VALID_GAME_TYPES.has(payload.gameType)) {
-      sendError(ws, "CHOICE_INVALID");
+      sendError(ws, 'CHOICE_INVALID');
       return;
     }
     gameType = payload.gameType as GameType;
@@ -76,7 +74,7 @@ export async function handleJoinQueue(
   if (mutex) {
     const release = await mutex.acquire(ws.address);
     if (!release) {
-      sendError(ws, "RATE_LIMITED");
+      sendError(ws, 'RATE_LIMITED');
       return;
     }
     try {
@@ -101,8 +99,8 @@ async function doJoinQueue(
   // (below 0.1 RON), reject new queue joins. Players already in queue are not
   // affected. LEAVE_QUEUE is always allowed regardless of pause state.
   if (deps.pauseController?.isPaused()) {
-    sendError(ws, "INTERNAL_ERROR");
-    logger.warn("queue:join_rejected_paused", {
+    sendError(ws, 'INTERNAL_ERROR');
+    logger.warn('queue:join_rejected_paused', {
       address: ws.address,
       reason: deps.pauseController.getReason(),
     });
@@ -121,15 +119,15 @@ async function doJoinQueue(
       const balance = await deps.publicClient.readContract({
         address: deps.config.vaultAddress as `0x${string}`,
         abi: vaultAbi,
-        functionName: "balances",
+        functionName: 'balances',
         args: [ws.address as `0x${string}`],
       });
       if ((balance as bigint) < tier.entryAmount) {
-        sendError(ws, "INSUFFICIENT_BALANCE");
+        sendError(ws, 'INSUFFICIENT_BALANCE');
         return;
       }
     } catch (err) {
-      logger.warn("balance_check_failed", {
+      logger.warn('balance_check_failed', {
         address: ws.address,
         error: err instanceof Error ? err.message : String(err),
       });
@@ -139,25 +137,25 @@ async function doJoinQueue(
   let result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
 
   // Stale-state recovery: if rejected with ALREADY_IN_DUEL, verify on-chain
-  if (!result.success && result.errorCode === "ALREADY_IN_DUEL") {
+  if (!result.success && result.errorCode === 'ALREADY_IN_DUEL') {
     try {
       const onChainInDuel = await deps.publicClient.readContract({
         address: deps.config.vaultAddress as `0x${string}`,
         abi: vaultAbi,
-        functionName: "inDuel",
+        functionName: 'inDuel',
         args: [ws.address as `0x${string}`],
       });
       if (!onChainInDuel) {
-        logger.info("duel:stale_state_detected", {
+        logger.info('duel:stale_state_detected', {
           address: ws.address,
-          action: "clearing_stale_duel",
+          action: 'clearing_stale_duel',
         });
         deps.duelState.clearPlayerDuels(ws.address);
         await deps.matchmaking.clearDuel(ws.address);
         result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
       }
     } catch (err) {
-      logger.error("duel:on_chain_check_failed", {
+      logger.error('duel:on_chain_check_failed', {
         address: ws.address,
         error: err instanceof Error ? err.message : String(err),
       });
@@ -166,7 +164,7 @@ async function doJoinQueue(
 
   // Auto-leave old queue and retry: handles cancel race, unmount without
   // queue:leave, WS reconnect losing the leave message, rapid navigation.
-  if (!result.success && result.errorCode === "ALREADY_IN_QUEUE") {
+  if (!result.success && result.errorCode === 'ALREADY_IN_QUEUE') {
     const queueInfo = await deps.matchmaking.getPlayerQueueInfo(ws.address);
     if (queueInfo) {
       cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
@@ -175,33 +173,28 @@ async function doJoinQueue(
 
     // Emit MatchmakingUpdated for the OLD queue so lobby clients update depth
     if (queueInfo) {
-      deps.bus?.emit("MatchmakingUpdated", {
+      deps.bus?.emit('MatchmakingUpdated', {
         tierId: queueInfo.tierId,
         gameType: queueInfo.gameType,
-        queueDepth: await deps.matchmaking.queueDepth(
-          queueInfo.tierId,
-          queueInfo.gameType,
-        ),
+        queueDepth: await deps.matchmaking.queueDepth(queueInfo.tierId, queueInfo.gameType),
       });
 
       // Notify client they left the old queue before joining the new one
       sendMessage(ws, {
-        type: "queue:left",
+        type: 'queue:left',
         payload: { tier: queueInfo.tierId, gameType: queueInfo.gameType },
       });
     }
 
-    logger.info("queue:auto_leave_and_retry", {
+    logger.info('queue:auto_leave_and_retry', {
       address: ws.address,
-      oldQueue: queueInfo
-        ? `tier${queueInfo.tierId}_game${queueInfo.gameType}`
-        : "unknown",
+      oldQueue: queueInfo ? `tier${queueInfo.tierId}_game${queueInfo.gameType}` : 'unknown',
       newQueue: `tier${tierId}_game${gameType}`,
     });
 
     result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
     if (!result.success) {
-      sendError(ws, result.errorCode ?? "MATCHMAKING_ERROR");
+      sendError(ws, result.errorCode ?? 'MATCHMAKING_ERROR');
       return;
     }
   }
@@ -212,7 +205,7 @@ async function doJoinQueue(
   }
 
   sendMessage(ws, {
-    type: "queue:joined",
+    type: 'queue:joined',
     correlationId: crypto.randomUUID(),
     payload: { gameType, tier: tierId, position: result.position },
   });
@@ -221,13 +214,13 @@ async function doJoinQueue(
   try {
     await pushPositionToPlayer(ws.address, tierId, gameType, deps);
   } catch (err) {
-    logger.error("matchmaking:position_push_error", {
+    logger.error('matchmaking:position_push_error', {
       error: err instanceof Error ? err.message : String(err),
     });
   }
 
   // Emit MatchmakingUpdated for stats broadcaster
-  deps.bus?.emit("MatchmakingUpdated", {
+  deps.bus?.emit('MatchmakingUpdated', {
     tierId,
     gameType,
     queueDepth: await deps.matchmaking.queueDepth(tierId, gameType),
@@ -280,7 +273,7 @@ async function doJoinQueue(
         await deps.matchmaking.removePlayer(address);
         cancelBotMatch(info.tierId, info.gameType);
         sendMessage(ws, {
-          type: "queue:timeout",
+          type: 'queue:timeout',
           payload: { tier: info.tierId, gameType: info.gameType },
         });
       },
@@ -304,12 +297,12 @@ async function pushPositionToPlayer(
     ).zrank(QUEUE_KEY(tierId, gameType), address);
     if (rank === null) return;
     const message: ServerMessage = {
-      type: "queue:position_update",
+      type: 'queue:position_update',
       payload: { position: rank + 1 },
     };
     deps.sessions.notifyPlayer(address as `0x${string}`, message);
   } catch (err) {
-    logger.error("matchmaking:position_push_error", {
+    logger.error('matchmaking:position_push_error', {
       error: err instanceof Error ? err.message : String(err),
     });
   }
@@ -337,13 +330,13 @@ async function pushPositionUpdatesToQueue(
         ).zrank(QUEUE_KEY(tierId, gameType), addr);
         if (rank !== null) {
           deps.sessions.notifyPlayer(addr as `0x${string}`, {
-            type: "queue:position_update" as const,
+            type: 'queue:position_update' as const,
             payload: { position: rank + 1 },
           });
         }
       } catch (err) {
         // Individual position push failure — continue with remaining players.
-        logger.error("matchmaking:position_push_error", {
+        logger.error('matchmaking:position_push_error', {
           error: err instanceof Error ? err.message : String(err),
           addr,
         });
@@ -351,7 +344,7 @@ async function pushPositionUpdatesToQueue(
     }
   } catch (err) {
     // ZRANGE failed — no position push, continue without blocking match flow.
-    logger.error("matchmaking:position_push_queue_error", {
+    logger.error('matchmaking:position_push_queue_error', {
       error: err instanceof Error ? err.message : String(err),
     });
   }

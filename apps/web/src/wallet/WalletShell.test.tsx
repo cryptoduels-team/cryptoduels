@@ -78,7 +78,7 @@ vi.mock('@/wallet/providers/Web3Provider', () => ({
 }));
 
 // === SUT (imported AFTER mocks) ===
- 
+
 import { WalletShell } from '@/wallet/WalletShell';
 
 beforeEach(() => {
@@ -102,7 +102,7 @@ describe('WalletShell — IS_MOCK_MODE branch', () => {
     // retries up to 4500ms. The previous manual `await Promise.resolve()`
     // ceremony was cargo-cult; the find* retry loop drains the microtask
     // queue naturally.
-const mockBranch = await screen.findByTestId('mock-branch');
+    const mockBranch = await screen.findByTestId('mock-branch');
     expect(mockBranch).toBeInTheDocument();
     expect(screen.getByTestId('child')).toHaveTextContent('app');
     // Web3 branch must NOT render in mock mode.
@@ -120,7 +120,7 @@ const mockBranch = await screen.findByTestId('mock-branch');
     // retries up to 4500ms. The previous manual `await Promise.resolve()`
     // ceremony was cargo-cult; the find* retry loop drains the microtask
     // queue naturally.
-const web3Branch = await screen.findByTestId('web3-branch');
+    const web3Branch = await screen.findByTestId('web3-branch');
     expect(web3Branch).toBeInTheDocument();
     expect(screen.getByTestId('child')).toHaveTextContent('app');
     // Mock branch must NOT render in real mode.
@@ -143,7 +143,7 @@ describe('WalletShell — children pass-through identity', () => {
     // retries up to 4500ms. The previous manual `await Promise.resolve()`
     // ceremony was cargo-cult; the find* retry loop drains the microtask
     // queue naturally.
-expect(await screen.findByTestId('mock-branch')).toBeInTheDocument();
+    expect(await screen.findByTestId('mock-branch')).toBeInTheDocument();
     expect(screen.getByTestId('one')).toHaveTextContent('1');
     expect(screen.getByTestId('two')).toHaveTextContent('2');
   });
@@ -160,7 +160,7 @@ expect(await screen.findByTestId('mock-branch')).toBeInTheDocument();
     // retries up to 4500ms. The previous manual `await Promise.resolve()`
     // ceremony was cargo-cult; the find* retry loop drains the microtask
     // queue naturally.
-expect(await screen.findByTestId('web3-branch')).toBeInTheDocument();
+    expect(await screen.findByTestId('web3-branch')).toBeInTheDocument();
     expect(screen.getByTestId('one')).toHaveTextContent('1');
     expect(screen.getByTestId('two')).toHaveTextContent('2');
   });

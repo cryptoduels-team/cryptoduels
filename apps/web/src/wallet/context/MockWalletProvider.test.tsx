@@ -24,8 +24,11 @@ vi.mock('@/shared/lib/env', () => ({
   IS_MOCK_MODE: true,
 }));
 
+import {
+  MockWalletProvider,
+  useWallet as useWalletReexport,
+} from '@/wallet/context/MockWalletProvider';
 import { useWallet } from '@/wallet/context/WalletContext';
-import { MockWalletProvider, useWallet as useWalletReexport } from '@/wallet/context/MockWalletProvider';
 import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
 
 beforeEach(() => {

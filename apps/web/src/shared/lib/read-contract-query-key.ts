@@ -1,6 +1,6 @@
-import { type QueryClient } from "@tanstack/react-query";
-import { readContractQueryKey } from "wagmi/query";
-import { type Abi, type Address } from "viem";
+import type { QueryClient } from '@tanstack/react-query';
+import type { Abi, Address } from 'viem';
+import { readContractQueryKey } from 'wagmi/query';
 
 export interface ContractReadConfig {
   address: Address;
@@ -9,15 +9,13 @@ export interface ContractReadConfig {
   args?: readonly unknown[];
 }
 
-export type RefetchType = "active" | "inactive" | "all" | "none";
+export type RefetchType = 'active' | 'inactive' | 'all' | 'none';
 
 export interface RefetchOptions {
   refetchType?: RefetchType;
 }
 
-export function getContractQueryKey(
-  config: ContractReadConfig,
-): readonly unknown[] {
+export function getContractQueryKey(config: ContractReadConfig): readonly unknown[] {
   return readContractQueryKey(config);
 }
 

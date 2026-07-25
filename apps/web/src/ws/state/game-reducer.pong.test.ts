@@ -11,8 +11,8 @@
 
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-state';
 import { gameReducer } from '@/ws/state/game-reducer';
+import { type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 
 function wsMsg(payload: ServerMessage) {
   return { type: 'WS_MESSAGE', payload } as const;
@@ -63,7 +63,12 @@ describe('gameReducer — pong:game_start', () => {
     expect(p?.seed).toBe(42);
     expect(p?.fieldDimensions).toEqual({ width: 800, height: 500 });
     expect(p?.paddleConfig).toEqual({ width: 10, height: 60, margin: 12, maxSpeed: 400 });
-    expect(p?.ballConfig).toEqual({ size: 8, initialSpeed: 200, maxSpeed: 600, speedIncrement: 20 });
+    expect(p?.ballConfig).toEqual({
+      size: 8,
+      initialSpeed: 200,
+      maxSpeed: 600,
+      speedIncrement: 20,
+    });
     expect(p?.pointsToWin).toBe(5);
     expect(p?.gameDurationMs).toBe(60_000);
     expect(p?.snapshotRateHz).toBe(30);
@@ -109,7 +114,11 @@ describe('gameReducer — pong:opponent_disconnected', () => {
     const state = matchedState(DUEL_ID);
     const next = gameReducer(
       state,
-      wsMsg({ type: 'pong:opponent_disconnected', correlationId: 'c2', payload: { duelId: DUEL_ID, graceMs: 5000 } }),
+      wsMsg({
+        type: 'pong:opponent_disconnected',
+        correlationId: 'c2',
+        payload: { duelId: DUEL_ID, graceMs: 5000 },
+      }),
     );
     expect(next.pongOpponentDisconnect).toEqual({ duelId: DUEL_ID, graceMs: 5000 });
   });
@@ -118,11 +127,19 @@ describe('gameReducer — pong:opponent_disconnected', () => {
     const state = matchedState(DUEL_ID);
     const first = gameReducer(
       state,
-      wsMsg({ type: 'pong:opponent_disconnected', correlationId: 'c2', payload: { duelId: DUEL_ID, graceMs: 5000 } }),
+      wsMsg({
+        type: 'pong:opponent_disconnected',
+        correlationId: 'c2',
+        payload: { duelId: DUEL_ID, graceMs: 5000 },
+      }),
     );
     const second = gameReducer(
       first,
-      wsMsg({ type: 'pong:opponent_disconnected', correlationId: 'c3', payload: { duelId: DUEL_ID, graceMs: 5000 } }),
+      wsMsg({
+        type: 'pong:opponent_disconnected',
+        correlationId: 'c3',
+        payload: { duelId: DUEL_ID, graceMs: 5000 },
+      }),
     );
     expect(second.pongOpponentDisconnect).toEqual({ duelId: DUEL_ID, graceMs: 5000 });
   });
@@ -131,7 +148,11 @@ describe('gameReducer — pong:opponent_disconnected', () => {
     const state = matchedState('other-duel');
     const next = gameReducer(
       state,
-      wsMsg({ type: 'pong:opponent_disconnected', correlationId: 'c2', payload: { duelId: DUEL_ID, graceMs: 5000 } }),
+      wsMsg({
+        type: 'pong:opponent_disconnected',
+        correlationId: 'c2',
+        payload: { duelId: DUEL_ID, graceMs: 5000 },
+      }),
     );
     expect(next.pongOpponentDisconnect).toBeNull();
   });
@@ -164,7 +185,11 @@ describe('gameReducer — pong:opponent_reconnected', () => {
     };
     const next = gameReducer(
       state,
-      wsMsg({ type: 'pong:opponent_reconnected', correlationId: 'c4', payload: { duelId: DUEL_ID } }),
+      wsMsg({
+        type: 'pong:opponent_reconnected',
+        correlationId: 'c4',
+        payload: { duelId: DUEL_ID },
+      }),
     );
     expect(next.pongOpponentDisconnect).toBeNull();
   });
@@ -177,7 +202,11 @@ describe('gameReducer — pong:opponent_reconnected', () => {
     };
     const next = gameReducer(
       state,
-      wsMsg({ type: 'pong:opponent_reconnected', correlationId: 'c4', payload: { duelId: DUEL_ID } }),
+      wsMsg({
+        type: 'pong:opponent_reconnected',
+        correlationId: 'c4',
+        payload: { duelId: DUEL_ID },
+      }),
     );
     expect(next.pongOpponentDisconnect).toEqual(DISCONNECT);
   });

@@ -14,10 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryCheckpointStore } from '../infra/interfaces.js';
 import { EventListener } from './listener.js';
 import {
-  VAULT,
   makeConfig,
   makeHttpClient,
   makeLog,
+  VAULT,
 } from './listener-mutation-coverage-test-helpers.js';
 
 vi.mock('../logger.js', () => ({
@@ -290,10 +290,12 @@ describe('EventListener mutation coverage', () => {
       const httpClient = makeHttpClient({ blockNumber: 100n });
       let onErrorCb: ((err: Error) => void) | undefined;
       const wsClient = {
-        watchContractEvent: vi.fn().mockImplementation((opts: { onError: (err: Error) => void }) => {
-          onErrorCb = opts.onError;
-          return vi.fn();
-        }),
+        watchContractEvent: vi
+          .fn()
+          .mockImplementation((opts: { onError: (err: Error) => void }) => {
+            onErrorCb = opts.onError;
+            return vi.fn();
+          }),
       } as unknown as PublicClient;
 
       const onLogs = vi.fn();

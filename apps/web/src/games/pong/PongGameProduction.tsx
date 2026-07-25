@@ -1,9 +1,9 @@
 'use client';
 
+import { AnimatePresence, m } from 'motion/react';
 // ADR-2: leaf for production mode — always a full component tree, never a conditional hook.
 // @security onGameOver result is informational; authoritative settlement is on-chain.
 import { useRef, useState } from 'react';
-import { AnimatePresence, m } from 'motion/react';
 import { PongCanvas } from '@/games/pong/PongCanvas';
 import { PongDisconnectBanner } from '@/games/pong/PongDisconnectBanner';
 import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
@@ -64,7 +64,10 @@ export function PongGameProduction({
     if (!confirmForfeit) {
       setConfirmForfeit(true);
       if (forfeitTimerRef.current) clearTimeout(forfeitTimerRef.current);
-      forfeitTimerRef.current = setTimeout(() => setConfirmForfeit(false), FORFEIT_CONFIRM_TIMEOUT_MS);
+      forfeitTimerRef.current = setTimeout(
+        () => setConfirmForfeit(false),
+        FORFEIT_CONFIRM_TIMEOUT_MS,
+      );
       return;
     }
     if (forfeitTimerRef.current) clearTimeout(forfeitTimerRef.current);
@@ -85,10 +88,19 @@ export function PongGameProduction({
       <PongDisconnectBanner />
 
       <AnimatePresence mode="wait">
-        {gameOver
-          ? <PongResultBadge key="result" pendingResult={pendingResult} playerAddress={playerAddress} />
-          : <PongForfeitButton key="forfeit" confirmForfeit={confirmForfeit} onForfeit={handleForfeit} />
-        }
+        {gameOver ? (
+          <PongResultBadge
+            key="result"
+            pendingResult={pendingResult}
+            playerAddress={playerAddress}
+          />
+        ) : (
+          <PongForfeitButton
+            key="forfeit"
+            confirmForfeit={confirmForfeit}
+            onForfeit={handleForfeit}
+          />
+        )}
       </AnimatePresence>
     </m.section>
   );

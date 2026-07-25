@@ -68,10 +68,7 @@ export function createVerificationReducer(
     const newState = next ?? current;
 
     // Auto-finalize when reaching the threshold
-    const finalState =
-      newState === 'verified' && finalizeThreshold <= 0
-        ? 'finalized'
-        : newState;
+    const finalState = newState === 'verified' && finalizeThreshold <= 0 ? 'finalized' : newState;
 
     return {
       state: finalState,

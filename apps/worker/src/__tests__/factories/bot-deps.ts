@@ -19,7 +19,9 @@ export function makeBotDeps(overrides?: Partial<BotDeps>): BotDeps {
   const queue = overrides?.matchmaking ?? new MatchmakingQueue();
   return {
     matchmaking: queue,
-    duelCreator: { createDuel: vi.fn().mockResolvedValue(undefined) } as unknown as BotDeps['duelCreator'],
+    duelCreator: {
+      createDuel: vi.fn().mockResolvedValue(undefined),
+    } as unknown as BotDeps['duelCreator'],
     sessions: {
       notifyPlayers: vi.fn(),
       notifyPlayer: vi.fn().mockReturnValue(true),

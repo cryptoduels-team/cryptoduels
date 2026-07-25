@@ -92,7 +92,10 @@ describe('PlayerMutex', () => {
   describe('M6: Mutex custom TTL', () => {
     it('M6.1 — constructor with custom TTL passes correct PX value to Redis SET', async () => {
       const customRedis = makeMockRedis();
-      const customMutex = new PlayerMutex(customRedis as unknown as import('ioredis').default, 5_000);
+      const customMutex = new PlayerMutex(
+        customRedis as unknown as import('ioredis').default,
+        5_000,
+      );
 
       await customMutex.acquire(PLAYER_A);
 

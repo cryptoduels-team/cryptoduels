@@ -12,9 +12,5 @@ interface PrizeDisplayProps {
  * The parent component is responsible for gating display on verification state.
  */
 export function PrizeDisplay({ prize }: PrizeDisplayProps) {
-  return (
-    <p className="tabular-nums">
-      Ganaste {formatUnits(prize, 6)} USDC
-    </p>
-  );
+  return <p className="tabular-nums">Ganaste {formatUnits(prize, 6)} USDC</p>;
 }

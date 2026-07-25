@@ -27,7 +27,6 @@ vi.mock('@/shared/lib/smooth-scroll', () => ({
   smoothScrollToTop: mockSmoothScrollToTop,
 }));
 
- 
 import { FloatingNav } from '@/shared/ui/FloatingNav';
 
 beforeEach(() => {
@@ -69,10 +68,7 @@ describe('FloatingNav — active link aria-current per pathname', () => {
   it('FN.5 — pathname="/wallet/deposit": Billetera nested-path matches', () => {
     mockPathname.value = '/wallet/deposit';
     render(<FloatingNav />);
-    expect(screen.getByRole('link', { name: 'Billetera' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(screen.getByRole('link', { name: 'Billetera' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('FN.6 — pathname="/": no nav link is active', () => {
@@ -134,10 +130,7 @@ describe('FloatingNav — authenticated variant', () => {
     expect(screen.getByText('USDC')).toBeInTheDocument();
     // Truncated address visible inside the status pill.
     const status = screen.getByRole('status');
-    expect(status).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('Billetera conectada'),
-    );
+    expect(status).toHaveAttribute('aria-label', expect.stringContaining('Billetera conectada'));
     fireEvent.click(screen.getByRole('button', { name: 'Desconectar billetera' }));
     expect(onDisconnect).toHaveBeenCalledTimes(1);
   });
@@ -150,9 +143,7 @@ describe('FloatingNav — authenticated variant', () => {
         address="0xabc1234567890abcdef1234567890abcdef12345"
       />,
     );
-    expect(
-      screen.queryByRole('button', { name: 'Desconectar billetera' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Desconectar billetera' })).not.toBeInTheDocument();
   });
 
   it('FN.13 — authenticated MISSING balance: falls through to public branch (Conectar)', () => {

@@ -48,7 +48,6 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
- 
 import { HeroReveal } from '@/landing/HeroReveal';
 
 describe('HeroReveal', () => {

@@ -3,8 +3,8 @@
  * `docs/SCHEMAS-CONSTITUTION.md` §1.1-1.5). Remaining 2 in normalize-address.
  */
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { ClientMessageSchema } from './schemas.js';
@@ -201,10 +201,29 @@ describe('INV-StripsExtraKeys — extra keys are stripped from result.data (top 
   // pin z.object strip across shapes (Zod strip is uniform; sampling broadens).
   type HostBuild = (k: string, v: unknown) => Record<string, unknown>;
   const PAYLOAD_HOSTS: ReadonlyArray<{ build: HostBuild; reserved: readonly string[] }> = [
-    { build: (k, v) => ({ type: 'queue:join', payload: { tier: 1, [k]: v } }), reserved: ['tier', 'gameType'] },
-    { build: (k, v) => ({ type: 'auth:siwe', payload: { message: 'm', signature: 's', [k]: v } }), reserved: ['message', 'signature'] },
-    { build: (k, v) => ({ type: 'chess:move', payload: { duelId: '1', move: 'e2e4', fen: 'rnbqkbnr/pppppppp', [k]: v } }), reserved: ['duelId', 'move', 'fen'] },
-    { build: (k, v) => ({ type: 'duel:choose', requestId: 'r', payload: { duelId: '1', choice: 'CARA', timestamp: 1, [k]: v } }), reserved: ['duelId', 'choice', 'timestamp'] },
+    {
+      build: (k, v) => ({ type: 'queue:join', payload: { tier: 1, [k]: v } }),
+      reserved: ['tier', 'gameType'],
+    },
+    {
+      build: (k, v) => ({ type: 'auth:siwe', payload: { message: 'm', signature: 's', [k]: v } }),
+      reserved: ['message', 'signature'],
+    },
+    {
+      build: (k, v) => ({
+        type: 'chess:move',
+        payload: { duelId: '1', move: 'e2e4', fen: 'rnbqkbnr/pppppppp', [k]: v },
+      }),
+      reserved: ['duelId', 'move', 'fen'],
+    },
+    {
+      build: (k, v) => ({
+        type: 'duel:choose',
+        requestId: 'r',
+        payload: { duelId: '1', choice: 'CARA', timestamp: 1, [k]: v },
+      }),
+      reserved: ['duelId', 'choice', 'timestamp'],
+    },
   ];
 
   it('payload-level extras are stripped across 4 host shapes (queue/auth/chess/duel)', () => {
@@ -249,10 +268,10 @@ describe('INV-RejectUnknownType — unknown type strings always fail', () => {
     fc.assert(
       fc.property(
         fc.oneof(
-          fc.constantFrom(...KNOWN_TYPES).map((s) => s + ' '),
-          fc.constantFrom(...KNOWN_TYPES).map((s) => ' ' + s),
+          fc.constantFrom(...KNOWN_TYPES).map((s) => `${s} `),
+          fc.constantFrom(...KNOWN_TYPES).map((s) => ` ${s}`),
           fc.constantFrom(...KNOWN_TYPES).map((s) => s.toUpperCase()),
-          fc.constantFrom(...KNOWN_TYPES).map((s) => s + ':admin'),
+          fc.constantFrom(...KNOWN_TYPES).map((s) => `${s}:admin`),
         ),
         (variant) => {
           const result = ClientMessageSchema.safeParse({ type: variant });
@@ -266,7 +285,13 @@ describe('INV-RejectUnknownType — unknown type strings always fail', () => {
   it('non-object inputs (string, number, null, array, boolean) → success:false', () => {
     fc.assert(
       fc.property(
-        fc.oneof(fc.string(), fc.integer(), fc.constant(null), fc.array(fc.anything()), fc.boolean()),
+        fc.oneof(
+          fc.string(),
+          fc.integer(),
+          fc.constant(null),
+          fc.array(fc.anything()),
+          fc.boolean(),
+        ),
         (input) => {
           expect(ClientMessageSchema.safeParse(input).success).toBe(false);
         },

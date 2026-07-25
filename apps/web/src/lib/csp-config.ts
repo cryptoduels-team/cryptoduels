@@ -20,11 +20,7 @@ export interface CspConfig {
  * Build Content-Security-Policy header with per-request nonce.
  * 16 bytes = 128 bits CSPRNG (OWASP minimum).
  */
-export function buildCsp(
-  isProd: boolean,
-  isIntegration: boolean,
-  wsUrl: string,
-): CspConfig {
+export function buildCsp(isProd: boolean, isIntegration: boolean, wsUrl: string): CspConfig {
   const nonce = crypto.randomBytes(16).toString('base64');
 
   const connectSrcExtra = buildConnectSrcExtra(isProd, isIntegration, wsUrl);
@@ -43,10 +39,11 @@ export function buildCsp(
     `form-action 'self'`,
     isProd ? `upgrade-insecure-requests` : '',
     isProd ? `report-uri /monitoring` : '',
-  ].filter(Boolean).join('; ');
+  ]
+    .filter(Boolean)
+    .join('; ');
 
-  const trustedTypesReportOnly =
-    `trusted-types default react react-dom dompurify; require-trusted-types-for 'script'`;
+  const trustedTypesReportOnly = `trusted-types default react react-dom dompurify; require-trusted-types-for 'script'`;
 
   return { nonce, cspHeader: cspDirectives, trustedTypesReportOnly };
 }

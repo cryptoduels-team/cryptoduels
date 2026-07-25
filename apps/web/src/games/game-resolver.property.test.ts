@@ -46,7 +46,13 @@ type VrfResolver = (
   seed: bigint,
   players: [string, string],
   choices?: Readonly<Record<`0x${string}`, string>>,
-) => { winnerId: string; loserId: string; winnerDisplay: string; loserDisplay: string; isTie: boolean };
+) => {
+  winnerId: string;
+  loserId: string;
+  winnerDisplay: string;
+  loserDisplay: string;
+  isTie: boolean;
+};
 
 interface VrfResolverEntry {
   name: string;
@@ -199,9 +205,8 @@ describe('GameResolverDeterminism · property-based invariants', () => {
         // CARA = even (seed%2==0), CRUZ = odd. Compute expected winner.
         const isHeads = seed % 2n === 0n;
         const winningSide = isHeads ? 'CARA' : 'CRUZ';
-        const expectedWinner = choices[players[0] as `0x${string}`] === winningSide
-          ? players[0]
-          : players[1];
+        const expectedWinner =
+          choices[players[0] as `0x${string}`] === winningSide ? players[0] : players[1];
 
         expect(result.winnerId).toBe(expectedWinner);
       }),
@@ -261,23 +266,15 @@ describe('GameResolverDeterminism · property-based invariants', () => {
 
   it('INV-ChessDrawShape — draw / stalemate emit isTie:true with empty winner/loser ids', () => {
     fc.assert(
-      fc.property(
-        arbAddressPair,
-        fc.constantFrom('draw', 'stalemate'),
-        (players, drawReason) => {
-          const chess = mapChessResult(
-            null,
-            players[1],
-            drawReason as 'draw' | 'stalemate',
-          );
-          expect(chess.winnerId).toBe('');
-          expect(chess.loserId).toBe('');
-          expect(chess.isTie).toBe(true);
-          // Display strings still non-empty — draws have a localized label.
-          expect(chess.winnerDisplay.length).toBeGreaterThan(0);
-          expect(chess.loserDisplay.length).toBeGreaterThan(0);
-        },
-      ),
+      fc.property(arbAddressPair, fc.constantFrom('draw', 'stalemate'), (players, drawReason) => {
+        const chess = mapChessResult(null, players[1], drawReason as 'draw' | 'stalemate');
+        expect(chess.winnerId).toBe('');
+        expect(chess.loserId).toBe('');
+        expect(chess.isTie).toBe(true);
+        // Display strings still non-empty — draws have a localized label.
+        expect(chess.winnerDisplay.length).toBeGreaterThan(0);
+        expect(chess.loserDisplay.length).toBeGreaterThan(0);
+      }),
       { numRuns: 10 },
     );
   });

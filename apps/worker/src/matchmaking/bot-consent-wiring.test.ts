@@ -16,15 +16,10 @@ import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
 import type { ISessionManager } from '../infra/interfaces.js';
-import {
-  acceptBotMatch,
-  cancelAllOffers,
-  hasPendingOffer,
-  offerBotMatch,
-} from './bot-consent.js';
+import type { BotDeps } from './bot.js';
+import { acceptBotMatch, cancelAllOffers, hasPendingOffer, offerBotMatch } from './bot-consent.js';
 import { buildConsentDeps } from './bot-consent-wiring.js';
 import { MatchmakingQueue } from './queue.js';
-import type { BotDeps } from './bot.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -37,7 +32,7 @@ vi.mock('../logger.js', () => ({
 
 const GAME: GameType = 0;
 const TIER = 1;
-const TIER_AMOUNT = TIERS.find((t) => t.id === TIER)!.entryAmount;
+const TIER_AMOUNT = TIERS.find((t) => t.id === TIER)?.entryAmount;
 
 function makeBotDeps(
   overrides: Partial<{
@@ -64,9 +59,11 @@ function makeBotDeps(
 
   return {
     matchmaking,
-    duelCreator: overrides.duelCreator ?? ({
-      createDuel: vi.fn().mockResolvedValue('0xtxhash'),
-    } as unknown as DuelCreator),
+    duelCreator:
+      overrides.duelCreator ??
+      ({
+        createDuel: vi.fn().mockResolvedValue('0xtxhash'),
+      } as unknown as DuelCreator),
     sessions,
     publicClient: {
       readContract: overrides.readContract ?? vi.fn().mockResolvedValue(TIER_AMOUNT * 10n),
@@ -141,7 +138,7 @@ describe('bot-consent-wiring · buildConsentDeps', () => {
       ([, msg]) => (msg as ServerMessage).type === 'error',
     );
     expect(errorCalls).toHaveLength(1);
-    const errorPayload = (errorCalls[0]![1] as ServerMessage & { type: 'error' }).payload;
+    const errorPayload = (errorCalls[0]?.[1] as ServerMessage & { type: 'error' }).payload;
     expect(errorPayload.code).toBe('INSUFFICIENT_BALANCE');
   });
 

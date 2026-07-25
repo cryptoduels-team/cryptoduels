@@ -23,7 +23,7 @@ vi.mock('../logger.js', () => ({
 
 // ─── Constants ─────────────────────────────────────────────────────────
 
-const TX_HASH = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+const _TX_HASH = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
 const INSTANT_TIMEOUT_MS = 30_000;
 const SKILL_TIMEOUT_MS = 120_000;
 const BLOCK_THRESHOLD = 100;
@@ -241,8 +241,7 @@ describe('INV-OnChainAuthority — read precedes mutate; failed read → no muta
       fc.asyncProperty(statusArb, async (status) => {
         const { reaper, mocks } = buildReaper();
         mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
-        const onChainStatus =
-          status === 'resolved' ? DuelStatus.RESOLVED : DuelStatus.CANCELLED;
+        const onChainStatus = status === 'resolved' ? DuelStatus.RESOLVED : DuelStatus.CANCELLED;
         mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(onChainStatus));
 
         await reaper.tick();
@@ -275,9 +274,7 @@ describe('INV-StaleAndBlockBoundary — `>=` boundaries are inclusive', () => {
     const now = Date.now();
     const duel = makeDuel({ createdAt: now - INSTANT_TIMEOUT_MS }); // age == timeout exactly
     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
-    );
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 1000n));
     mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
     vi.setSystemTime(now);
 
@@ -293,7 +290,9 @@ describe('INV-StaleAndBlockBoundary — `>=` boundaries are inclusive', () => {
     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
     const createdBlock = 1000n;
     // blocksElapsed == BLOCK_THRESHOLD exactly (delta=0n)
-    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, createdBlock));
+    mocks.publicClient.readContract.mockResolvedValue(
+      makeOnChainTuple(DuelStatus.ACTIVE, createdBlock),
+    );
     mocks.publicClient.getBlockNumber.mockResolvedValue(createdBlock + BigInt(BLOCK_THRESHOLD));
     mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
 
@@ -317,9 +316,7 @@ describe('INV-StaleAndBlockBoundary — `>=` boundaries are inclusive', () => {
       createdAt: now - SKILL_TIMEOUT_MS,
     });
     mocks.duelState.getActiveDuels.mockReturnValue([skillDuel]);
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
-    );
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 1000n));
     mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
     vi.setSystemTime(now);
 

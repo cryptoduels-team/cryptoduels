@@ -5,7 +5,6 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 import { backoffDelay } from '@/ws/lib/ws-backoff';
 import { wsLog } from '@/ws/lib/ws-log';
-import { performSiweAuth } from '@/ws/lib/ws-siwe-auth';
 import {
   EMPTY_QUEUE,
   enqueue,
@@ -13,9 +12,15 @@ import {
   prepareFlush,
   type WsMessageQueue,
 } from '@/ws/lib/ws-message-queue';
-import { type UseWebSocketOptions, type WsConnectionState, WS_KEEPALIVE_INTERVAL_MS } from './useWebSocket.types';
+import { performSiweAuth } from '@/ws/lib/ws-siwe-auth';
+import {
+  type UseWebSocketOptions,
+  WS_KEEPALIVE_INTERVAL_MS,
+  type WsConnectionState,
+} from './useWebSocket.types';
+
 // Re-export for backward compatibility — other modules import these from useWebSocket
-export { type UseWebSocketOptions, type WsConnectionState, WS_KEEPALIVE_INTERVAL_MS };
+export { type UseWebSocketOptions, WS_KEEPALIVE_INTERVAL_MS, type WsConnectionState };
 
 export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -62,7 +67,10 @@ export function useWebSocket({
         return;
       }
       ws.send(JSON.stringify(msg));
-      const corrId = 'correlationId' in msg ? String((msg as { correlationId: unknown }).correlationId) : undefined;
+      const corrId =
+        'correlationId' in msg
+          ? String((msg as { correlationId: unknown }).correlationId)
+          : undefined;
       if (corrId) {
         pendingRequestsRef.current.set(corrId, { ts: Date.now(), resolved: false });
         // Clean up previous timer for same correlationId (client retry)
@@ -247,7 +255,10 @@ export function useWebSocket({
             circuitRef.current = 'half-open';
             wsLog('ws:circuit_half_open', { elapsed });
           } else {
-            wsLog('ws:circuit_open', { failures: authFailuresRef.current, remainingMs: CIRCUIT_OPEN_MS - elapsed });
+            wsLog('ws:circuit_open', {
+              failures: authFailuresRef.current,
+              remainingMs: CIRCUIT_OPEN_MS - elapsed,
+            });
             setState('disconnected');
             return;
           }
@@ -257,7 +268,10 @@ export function useWebSocket({
         if (authFailuresRef.current >= MAX_AUTH_FAILURES) {
           circuitRef.current = 'open';
           circuitOpenAtRef.current = Date.now();
-          wsLog('ws:circuit_opened', { failures: authFailuresRef.current, openMs: CIRCUIT_OPEN_MS });
+          wsLog('ws:circuit_opened', {
+            failures: authFailuresRef.current,
+            openMs: CIRCUIT_OPEN_MS,
+          });
           setState('disconnected');
           return;
         }
@@ -336,7 +350,7 @@ export function useWebSocket({
     }, WS_KEEPALIVE_INTERVAL_MS);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps — sendRef intentionally stable
-  }, [state]);
+  }, [state, sendRef.current]);
 
   useEffect(() => {
     const onVisibilityChange = () => {

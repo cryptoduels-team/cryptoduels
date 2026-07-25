@@ -7,9 +7,9 @@ import { AnimatePresence } from 'motion/react';
 import { useReducer, useRef } from 'react';
 import { ChessBoard } from '@/games/chess/ChessBoard';
 import { ChessControls } from '@/games/chess/ChessControls';
-import { chessGameReducer, initialChessGameState } from '@/games/chess/chess-game-reducer';
 import { ChessGameOverBadge } from '@/games/chess/ChessGameOverBadge';
 import { ClockRow } from '@/games/chess/ClockRow';
+import { chessGameReducer, initialChessGameState } from '@/games/chess/chess-game-reducer';
 import { useChessActions } from '@/games/chess/useChessActions';
 import { useChessBot } from '@/games/chess/useChessBot';
 import { useChessTimer } from '@/games/chess/useChessTimer';
@@ -63,7 +63,7 @@ export function ChessGame({
   const moveLogRef = useRef<MoveLogEntry[]>([]);
 
   // Derived state
-   
+
   const game = gameRef.current;
   // eslint-disable-next-line react-hooks/refs -- accepted deviation: Chess instance identity is invariant (ref exists so in-place .move() does not trigger renders); render-time deref equals passing the ref — no stale-value risk
   const activeColor = state.gameOver ? null : game.turn() === 'w' ? 'white' : 'black';
@@ -111,7 +111,10 @@ export function ChessGame({
       syncTime(wTime, bTime);
       preMoveFenRef.current = null;
     },
-    onGameOver: (result: GameResult, reason: 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate') => actions.endGameFromServer(result, reason),
+    onGameOver: (
+      result: GameResult,
+      reason: 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate',
+    ) => actions.endGameFromServer(result, reason),
     onDrawOffered: (by: `0x${string}`) => {
       // Case-insensitive: `by` arrives lowercased from the worker; playerAddress
       // is EIP-55 checksummed.

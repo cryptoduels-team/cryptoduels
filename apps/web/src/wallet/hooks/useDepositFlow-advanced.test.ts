@@ -56,10 +56,10 @@ import {
 import {
   ADDRESS,
   APPROVE_TX,
-  DEPOSIT_TX,
   createDepositReceipt,
   createMockPublicClient,
   createMockQueryClient,
+  DEPOSIT_TX,
 } from './useDepositFlow-test-helpers.js';
 
 const mockedUseAccount = vi.mocked(useAccount);
@@ -327,10 +327,7 @@ describe('useDepositFlow — advanced', () => {
     // - isPlayerBalanceQuery: vault balance optimistic +amount + delayed invalidation
     // - isUsdcBalanceQuery:   USDC wallet balance optimistic -amount + delayed invalidation
     // - isAllowanceQuery:     post-approve (allowance = amount), post-deposit (allowance = 0n) + delayed invalidation
-    expect(vi.mocked(isPlayerBalanceQuery)).toHaveBeenCalledWith(
-      expect.any(Array),
-      ADDRESS,
-    );
+    expect(vi.mocked(isPlayerBalanceQuery)).toHaveBeenCalledWith(expect.any(Array), ADDRESS);
     expect(vi.mocked(isUsdcBalanceQuery)).toHaveBeenCalledWith(expect.any(Array), ADDRESS);
     expect(vi.mocked(isAllowanceQuery)).toHaveBeenCalledWith(expect.any(Array), ADDRESS);
 

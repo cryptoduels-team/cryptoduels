@@ -27,9 +27,9 @@ import { CHAIN_ID } from '@/contracts/addresses';
 import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
 import type { OnResolvedPayload } from '@/duels/hooks/useDuelOnChainResolver.types';
 import { phaseVariants } from '@/duels/lib/phase-variants';
+import { CancelledState } from '@/duels/ui/CancelledState';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
-import { CancelledState } from '@/duels/ui/CancelledState';
 import {
   DuelConnectWalletGate,
   getGlowColor,
@@ -149,7 +149,11 @@ function LiveDuelContentInner() {
     tierAmount: tier?.amount ?? '0.00',
     onResolved: (payload: OnResolvedPayload) => {
       if (payload.gameResult !== null) {
-        dispatch({ type: 'RESOLVED_WITH_ANIMATION', result: payload.result, gameResult: payload.gameResult });
+        dispatch({
+          type: 'RESOLVED_WITH_ANIMATION',
+          result: payload.result,
+          gameResult: payload.gameResult,
+        });
       } else {
         dispatch({ type: 'RESOLVED_NO_ANIMATION', result: payload.result });
       }

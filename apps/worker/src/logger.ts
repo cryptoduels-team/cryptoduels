@@ -20,10 +20,10 @@
  *   - Default OFF in production. The env is set only by `.env.integration`.
  */
 
-import { bigIntReplacer } from './lib/json.js';
 import { appendFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { bigIntReplacer } from './lib/json.js';
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 

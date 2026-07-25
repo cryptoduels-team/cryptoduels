@@ -16,18 +16,11 @@
 import { Chess } from 'chess.js';
 import { keccak256, toBytes } from 'viem';
 import { logger } from '../logger.js';
-import type {
-  ChessGameResult,
-  ChessGameSnapshot,
-  ChessGameState,
-  DrawReason,
-  ReplayEntry,
-  WinReason,
-} from './types.js';
-import { checkGameEnd, endGameWin, endGameDraw } from './game-resolution.js';
+import { checkGameEnd, endGameDraw, endGameWin } from './game-resolution.js';
+import type { ChessGameResult, ChessGameSnapshot, ChessGameState, ReplayEntry } from './types.js';
 
 export class ChessGameManager {
-private games = new Map<bigint, ChessGameState>();
+  private games = new Map<bigint, ChessGameState>();
   /** Reverse lookup: player address → duelId for active games check. */
   private playerToGame = new Map<`0x${string}`, bigint>();
   /** Consecutive tick failure counter per game. */
@@ -321,7 +314,14 @@ private games = new Map<bigint, ChessGameState>();
       state.whiteTimeMs -= elapsed;
       if (state.whiteTimeMs <= 0) {
         state.whiteTimeMs = 0;
-        endGameWin(duelId, state.blackAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
+        endGameWin(
+          duelId,
+          state.blackAddress,
+          'timeout',
+          state,
+          this.onGameEnd,
+          this.removeGame.bind(this),
+        );
         this.failureCounts.delete(duelId);
         return true;
       }
@@ -329,7 +329,14 @@ private games = new Map<bigint, ChessGameState>();
       state.blackTimeMs -= elapsed;
       if (state.blackTimeMs <= 0) {
         state.blackTimeMs = 0;
-        endGameWin(duelId, state.whiteAddress, 'timeout', state, this.onGameEnd, this.removeGame.bind(this));
+        endGameWin(
+          duelId,
+          state.whiteAddress,
+          'timeout',
+          state,
+          this.onGameEnd,
+          this.removeGame.bind(this),
+        );
         this.failureCounts.delete(duelId);
         return true;
       }

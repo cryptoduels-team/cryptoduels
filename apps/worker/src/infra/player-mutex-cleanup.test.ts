@@ -81,7 +81,6 @@ describe('PlayerMutex cleanup on disconnect', () => {
     const release1 = await mutex.acquire(PLAYER_A);
     expect(release1).not.toBeNull();
 
-
     await mutex.cleanup(PLAYER_A);
 
     // Reconnect: acquire again — should succeed with a fresh lock

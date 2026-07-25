@@ -11,17 +11,17 @@
  *   - Use a real PongState (not mocked) so physics interactions are realistic.
  */
 
-import { render } from '@testing-library/react';
-import { useRef } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createInitialState,
   FIELD_HEIGHT,
-  type PongState,
   POINTS_TO_WIN,
+  type PongState,
   SERVE_PAUSE_MS,
   SUDDEN_DEATH_MAX_MS,
 } from '@cryptoduels/shared/src/games/pong/physics';
+import { render } from '@testing-library/react';
+import { useRef } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { tokensSpy, cryptoByteSpy, cryptoFloatSpy } = vi.hoisted(() => ({
   tokensSpy: vi.fn(),
@@ -37,7 +37,6 @@ vi.mock('@/shared/lib/random', () => ({
   cryptoRandomFloat: cryptoFloatSpy,
 }));
 
- 
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
 
 interface HostHandles {
@@ -223,7 +222,11 @@ describe('usePongGameLoop — init', () => {
     expect(rafCallbacks).toHaveLength(0);
     const log = errSpy.mock.calls
       .map((c) => {
-        try { return JSON.parse(c[0] as string); } catch { return null; }
+        try {
+          return JSON.parse(c[0] as string);
+        } catch {
+          return null;
+        }
       })
       .find((p) => p?.action === 'pong:init');
     expect(log).toMatchObject({ action: 'pong:init', error: 'no_2d_context' });
@@ -333,7 +336,11 @@ describe('usePongGameLoop — crash recovery', () => {
     step(16);
     const log = errSpy.mock.calls
       .map((c) => {
-        try { return JSON.parse(c[0] as string); } catch { return null; }
+        try {
+          return JSON.parse(c[0] as string);
+        } catch {
+          return null;
+        }
       })
       .find((p) => p?.action === 'pong:loop_crash');
     expect(log).toMatchObject({ action: 'pong:loop_crash' });

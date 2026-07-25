@@ -10,9 +10,9 @@
  *
  * @see .opencode/skills/caching-strategies/SKILL.md §4 — TTL Strategy
  */
-import { randomInt } from 'node:crypto'
+import { randomInt } from 'node:crypto';
 
-const DEFAULT_MAX_JITTER_SECONDS = 3
+const DEFAULT_MAX_JITTER_SECONDS = 3;
 
 /**
  * Add random jitter to a TTL value.
@@ -28,5 +28,5 @@ const DEFAULT_MAX_JITTER_SECONDS = 3
  * ```
  */
 export function withJitter(ttlSeconds: number, maxJitter = DEFAULT_MAX_JITTER_SECONDS): number {
-  return ttlSeconds + randomInt(0, maxJitter + 1)
+  return ttlSeconds + randomInt(0, maxJitter + 1);
 }

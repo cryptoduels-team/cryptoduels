@@ -7,6 +7,12 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { AbiEvent, AbiParameter, Log } from 'viem';
 import { encodeAbiParameters, encodeEventTopics } from 'viem';
 import { vi } from 'vitest';
+import {
+  CHESS,
+  COIN_FLIP,
+  PLAYER_1 as PLAYER1,
+  PLAYER_2 as PLAYER2,
+} from '../__tests__/factories/constants.js';
 import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import { MatchmakingQueue } from '../matchmaking/queue.js';
@@ -14,13 +20,6 @@ import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { EventProcessor } from './processor.js';
-
-import {
-  CHESS,
-  COIN_FLIP,
-  PLAYER_1 as PLAYER1,
-  PLAYER_2 as PLAYER2,
-} from '../__tests__/factories/constants.js';
 
 export { CHESS, COIN_FLIP, PLAYER1, PLAYER2 };
 

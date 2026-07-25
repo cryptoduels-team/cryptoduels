@@ -17,12 +17,9 @@ export interface ConnectionStatusConfig {
   variant: ConnectionStatusVariant;
 }
 
-export type ConnectionStatusRecord = Record<
-  ConnectionState,
-  ConnectionStatusConfig
->;
+export type ConnectionStatusRecord = Record<ConnectionState, ConnectionStatusConfig>;
 
-const VARIANT_MAP: Record<ConnectionState, ConnectionStatusVariant> = {
+const _VARIANT_MAP: Record<ConnectionState, ConnectionStatusVariant> = {
   connecting: 'neutral',
   authenticating: 'neutral',
   connected: 'success',
@@ -69,9 +66,7 @@ const DEFAULT_CONFIG: ConnectionStatusRecord = Object.freeze({
 });
 
 export function createConnectionStatusConfig(
-  overrides?: Partial<
-    Record<ConnectionState, Partial<ConnectionStatusConfig>>
-  >,
+  overrides?: Partial<Record<ConnectionState, Partial<ConnectionStatusConfig>>>,
 ): ConnectionStatusRecord {
   if (!overrides) return { ...DEFAULT_CONFIG };
   const result = { ...DEFAULT_CONFIG };
@@ -86,7 +81,5 @@ export function formatReconnectLabel(
   attempt: number,
   baseLabel: string = 'Reconectando...',
 ): string {
-  return attempt > 0
-    ? `${baseLabel} (intento ${attempt})`
-    : baseLabel;
+  return attempt > 0 ? `${baseLabel} (intento ${attempt})` : baseLabel;
 }

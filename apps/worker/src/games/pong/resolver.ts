@@ -1,13 +1,13 @@
 /** PongResolver — bridges PongGameEnded events to on-chain settlement (T17 / @security funds path). */
 
 import { setTimeout as sleep } from 'node:timers/promises';
-import { getAddress, keccak256, toBytes, BaseError, ContractFunctionRevertedError } from 'viem';
 import type { PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
+import { BaseError, ContractFunctionRevertedError, getAddress, keccak256, toBytes } from 'viem';
+import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
 import type { DomainEvents, TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
-import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 
 // PongGameResult is the canonical type for the bus payload — same shape, no cast needed.
 export type PongGameResult = DomainEvents['PongGameEnded'];
@@ -236,7 +236,9 @@ export class PongResolver {
 
     if (p1Checksum === winnerChecksum) return 1;
     if (p2Checksum === winnerChecksum) return 2;
-    throw new Error(`pong:resolver:winner_not_in_duel:${winner} not in [${duel.player1}, ${duel.player2}]`);
+    throw new Error(
+      `pong:resolver:winner_not_in_duel:${winner} not in [${duel.player1}, ${duel.player2}]`,
+    );
   }
 
   /** M3: extract revert error name from viem's structured error hierarchy. */

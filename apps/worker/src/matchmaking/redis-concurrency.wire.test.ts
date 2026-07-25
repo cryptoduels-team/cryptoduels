@@ -59,9 +59,7 @@ if (!REDIS_AVAILABLE) {
   );
 }
 
-const arbAddr = fc
-  .stringMatching(/^[0-9a-f]{40}$/)
-  .map((hex) => `0x${hex}` as `0x${string}`);
+const arbAddr = fc.stringMatching(/^[0-9a-f]{40}$/).map((hex) => `0x${hex}` as `0x${string}`);
 
 const arbGameType = fc.constantFrom(0, 1, 2) as fc.Arbitrary<GameType>;
 const arbTierId = fc.constantFrom(1, 2, 3);
@@ -122,9 +120,7 @@ describeIfRedis(
             }
 
             const results = await Promise.all(
-              Array.from({ length: addresses.length }, () =>
-                queue.tryMatch(tierId, gameType),
-              ),
+              Array.from({ length: addresses.length }, () => queue.tryMatch(tierId, gameType)),
             );
 
             const seen = new Set<string>();
@@ -167,9 +163,7 @@ describeIfRedis(
 
             const calls: Promise<MatchResult | null>[] = [];
             for (let i = 0; i < addresses.length; i++) {
-              calls.push(
-                (i % 2 === 0 ? wA : wB).tryMatch(tierId, gameType),
-              );
+              calls.push((i % 2 === 0 ? wA : wB).tryMatch(tierId, gameType));
             }
             const results = await Promise.all(calls);
 
@@ -203,16 +197,12 @@ describeIfRedis(
             const queue = new RedisMatchmakingQueue(redis);
 
             const addResults = await Promise.all(
-              addresses.map((addr) =>
-                queue.addPlayer(addr, tierId, gameType),
-              ),
+              addresses.map((addr) => queue.addPlayer(addr, tierId, gameType)),
             );
             const joined = addResults.filter((r) => r.success).length;
 
             await Promise.all(
-              Array.from({ length: addresses.length }, () =>
-                queue.tryMatch(tierId, gameType),
-              ),
+              Array.from({ length: addresses.length }, () => queue.tryMatch(tierId, gameType)),
             );
 
             const queueDepth = await queue.queueDepth(tierId, gameType);

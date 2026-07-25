@@ -31,7 +31,6 @@ vi.mock('@/games/coin-flip/CoinVisual', () => ({
   ),
 }));
 
- 
 import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
 
 const result = (winnerDisplay: 'CARA' | 'CRUZ') => ({
@@ -75,7 +74,10 @@ describe('CoinFlipAnimation — full happy path (CARA winner)', () => {
     expect(screen.getByText('Lanzando la moneda…')).toBeInTheDocument();
     const coin = screen.getByTestId('coin-visual-stub');
     expect(coin).toHaveAttribute('data-rotate-y', '1800');
-    expect(coin).toHaveAttribute('data-transition', 'transform 1.5s cubic-bezier(0.22, 1, 0.36, 1)');
+    expect(coin).toHaveAttribute(
+      'data-transition',
+      'transform 1.5s cubic-bezier(0.22, 1, 0.36, 1)',
+    );
   });
 
   it('CFA.3 — after 3.5s, reveal phase shows winnerDisplay text', () => {
@@ -96,7 +98,9 @@ describe('CoinFlipAnimation — full happy path (CARA winner)', () => {
 
   it('CFA.5 — onComplete fires after the full ~4.8s sequence', () => {
     const onComplete = vi.fn();
-    render(<CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />);
+    render(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
     expect(onComplete).not.toHaveBeenCalled();
     act(() => {
       vi.advanceTimersByTime(4800);
@@ -121,11 +125,7 @@ describe('CoinFlipAnimation — forceSkip via data-reduce-motion', () => {
     document.documentElement.dataset.reduceMotion = 'true';
     const onComplete = vi.fn();
     render(
-      <CoinFlipAnimation
-        result={result('CRUZ')}
-        playerAddress="0x0"
-        onComplete={onComplete}
-      />,
+      <CoinFlipAnimation result={result('CRUZ')} playerAddress="0x0" onComplete={onComplete} />,
     );
     // Initial render: rotateY snapped to faceAngle (180 for CRUZ) — bypasses the
     // suspense spin entirely (no 1800 offset, no flipping transition).

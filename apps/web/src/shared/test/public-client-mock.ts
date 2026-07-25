@@ -1,6 +1,6 @@
+import type { PublicClient } from 'viem';
 import type { Mock } from 'vitest';
 import { vi } from 'vitest';
-import type { PublicClient } from 'viem';
 
 export interface MockPublicClient {
   readContract: Mock;

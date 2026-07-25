@@ -6,10 +6,7 @@ export function organizationSchema() {
     '@type': 'Organization' as const,
     name: 'CryptoDuels',
     url: SITE_URL,
-    sameAs: [
-      'https://github.com/cryptoduels',
-      'https://x.com/cryptoduels',
-    ],
+    sameAs: ['https://github.com/cryptoduels', 'https://x.com/cryptoduels'],
   };
 }
 

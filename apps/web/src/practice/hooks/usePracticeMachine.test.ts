@@ -53,7 +53,11 @@ describe('usePracticeMachine', () => {
       result.current.actions.selectGame('higher-lower');
     });
     act(() => {
-      result.current.actions.gameOver({ outcome: 'draw', playerResult: '50', opponentResult: '50' });
+      result.current.actions.gameOver({
+        outcome: 'draw',
+        playerResult: '50',
+        opponentResult: '50',
+      });
     });
     expect(result.current.state.phase).toBe('result');
   });
@@ -62,7 +66,11 @@ describe('usePracticeMachine', () => {
     const { result } = renderHook(() => usePracticeMachine());
     act(() => result.current.actions.selectGame('coin-flip'));
     act(() =>
-      result.current.actions.gameOver({ outcome: 'win', playerResult: 'CARA', opponentResult: 'CRUZ' }),
+      result.current.actions.gameOver({
+        outcome: 'win',
+        playerResult: 'CARA',
+        opponentResult: 'CRUZ',
+      }),
     );
     expect(result.current.state.phase).toBe('result');
     act(() => result.current.actions.restart());

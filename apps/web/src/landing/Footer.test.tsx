@@ -16,7 +16,6 @@ vi.mock('@/shared/ui/LanguageSwitcher', () => ({
   LanguageSwitcher: () => <div role="radiogroup" data-testid="language-switcher-stub" />,
 }));
 
- 
 import { Footer } from '@/landing/Footer';
 
 describe('Footer — brand block', () => {

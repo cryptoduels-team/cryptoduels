@@ -19,13 +19,7 @@
 
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  COIN_FLIP,
-  PLAYER_A,
-  PLAYER_B,
-  TIER_1,
-  VAULT,
-} from '../__tests__/factories/constants.js';
+import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1, VAULT } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';

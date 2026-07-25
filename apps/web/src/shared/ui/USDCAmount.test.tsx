@@ -70,9 +70,7 @@ describe('USDCAmount — sign prefix logic', () => {
 
 describe('USDCAmount — className passthrough', () => {
   it('UA.8 — className prop is merged onto the outer wrapper span', () => {
-    const { container } = render(
-      <USDCAmount amount="100.00" className="extra-x" />,
-    );
+    const { container } = render(<USDCAmount amount="100.00" className="extra-x" />);
     // Outer wrapper is the first child of the render container.
     const wrapper = container.firstChild as HTMLElement;
     expect(wrapper).toHaveClass('extra-x');

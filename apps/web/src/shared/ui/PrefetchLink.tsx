@@ -11,7 +11,13 @@ type PrefetchLinkProps = React.ComponentProps<typeof Link>;
  *
  * @see vercel-react-best-practices §6.10 — React DOM Resource Hints
  */
-export function PrefetchLink({ href, onMouseEnter, onFocus, children, ...props }: PrefetchLinkProps) {
+export function PrefetchLink({
+  href,
+  onMouseEnter,
+  onFocus,
+  children,
+  ...props
+}: PrefetchLinkProps) {
   function handleMouseEnter(e: React.MouseEvent<HTMLAnchorElement>) {
     if (typeof window !== 'undefined' && typeof href === 'string') {
       preloadModule(href, { as: 'script' });

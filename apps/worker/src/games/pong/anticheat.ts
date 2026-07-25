@@ -24,8 +24,8 @@
  * in `resolver.ts` exercises the same code path.
  */
 
-import { MAX_PADDLE_SPEED } from '@cryptoduels/shared/src/games/pong/physics.js';
 import { SEQUENCE_GAP_TOLERANCE } from '@cryptoduels/shared/src/games/pong/constants.js';
+import { MAX_PADDLE_SPEED } from '@cryptoduels/shared/src/games/pong/physics.js';
 import type { PongInput } from '@cryptoduels/shared/src/games/pong/types.js';
 import { logger } from '../../logger.js';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
@@ -64,11 +64,7 @@ export interface AntiCheat {
    * does NOT mutate `game` — it only reads `lastProcessedSeq` and the
    * current paddle Y. The caller (manager) applies side effects.
    */
-  validateInput(
-    game: PongGameState,
-    input: PongInput,
-    ws: AuthenticatedWebSocket,
-  ): ValidatorResult;
+  validateInput(game: PongGameState, input: PongInput, ws: AuthenticatedWebSocket): ValidatorResult;
 
   /** Drop the per-game state when a game ends — prevents Map growth over time. */
   forgetGame(duelId: bigint): void;

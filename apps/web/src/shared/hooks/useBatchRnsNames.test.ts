@@ -5,7 +5,6 @@
  * happy path (all resolve), partial failure, RPC error, and empty input.
  */
 import { renderHook, waitFor } from '@testing-library/react';
-import type { Mock } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
@@ -71,9 +70,7 @@ describe('useBatchRnsNames', () => {
       buildSuccessResult([ADDR_A, ADDR_B], ['alice.ron', 'bob.ron']),
     );
 
-    const { result } = renderHook(() =>
-      useBatchRnsNames({ addresses: [ADDR_A, ADDR_B] }),
-    );
+    const { result } = renderHook(() => useBatchRnsNames({ addresses: [ADDR_A, ADDR_B] }));
 
     await waitFor(() => {
       expect(result.current).toHaveLength(2);
@@ -94,13 +91,9 @@ describe('useBatchRnsNames', () => {
   });
 
   it('BRN-3 — falls back to null for failed resolution', async () => {
-    mockUseReadContracts.mockReturnValue(
-      buildSuccessResult([ADDR_A], [null]),
-    );
+    mockUseReadContracts.mockReturnValue(buildSuccessResult([ADDR_A], [null]));
 
-    const { result } = renderHook(() =>
-      useBatchRnsNames({ addresses: [ADDR_A] }),
-    );
+    const { result } = renderHook(() => useBatchRnsNames({ addresses: [ADDR_A] }));
 
     await waitFor(() => {
       expect(result.current[0].name).toBeNull();
@@ -110,9 +103,7 @@ describe('useBatchRnsNames', () => {
   it('BRN-4 — sets isError when contract read fails', async () => {
     mockUseReadContracts.mockReturnValue(buildErrorResult());
 
-    const { result } = renderHook(() =>
-      useBatchRnsNames({ addresses: [ADDR_A] }),
-    );
+    const { result } = renderHook(() => useBatchRnsNames({ addresses: [ADDR_A] }));
 
     await waitFor(() => {
       expect(result.current[0].isError).toBe(true);
@@ -123,9 +114,7 @@ describe('useBatchRnsNames', () => {
   it('BRN-5 — sets isLoading during initial read', () => {
     mockUseReadContracts.mockReturnValue(buildLoadingResult());
 
-    const { result } = renderHook(() =>
-      useBatchRnsNames({ addresses: [ADDR_A] }),
-    );
+    const { result } = renderHook(() => useBatchRnsNames({ addresses: [ADDR_A] }));
 
     expect(result.current[0].isLoading).toBe(true);
   });
@@ -141,7 +130,9 @@ describe('useBatchRnsNames', () => {
     });
 
     const { result } = renderHook(() =>
-      useBatchRnsNames({ addresses: [ADDR_A, ADDR_B, '0x3333333333333333333333333333333333333333'] }),
+      useBatchRnsNames({
+        addresses: [ADDR_A, ADDR_B, '0x3333333333333333333333333333333333333333'],
+      }),
     );
 
     await waitFor(() => {

@@ -4,8 +4,8 @@ vi.mock('@sky-mavis/tanto-widget', () => ({
   useRnsName: vi.fn(() => ({ data: undefined, isLoading: true })),
 }));
 
-import { useRnsNameForAddress } from './useRnsNameForAddress';
 import { useRnsName } from '@sky-mavis/tanto-widget';
+import { useRnsNameForAddress } from './useRnsNameForAddress';
 
 describe('useRnsNameForAddress', () => {
   it('exports a function', () => {

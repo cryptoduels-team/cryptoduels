@@ -8,7 +8,7 @@ import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
-import { type DuelStateManager } from '../duels/state.js';
+import type { DuelStateManager } from '../duels/state.js';
 import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
@@ -16,16 +16,13 @@ import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
-import { handleDuelCreated } from './commands/created.js';
-import { handleDuelCancelled } from './commands/cancelled.js';
-import { handleDuelResolved } from './commands/resolved.js';
 import { handleDepositedEvent, handleWithdrawnEvent } from './balance-handlers.js';
 import { startChessDuel } from './chess-handlers.js';
+import { handleDuelCancelled } from './commands/cancelled.js';
+import { handleDuelCreated } from './commands/created.js';
+import { handleDuelResolved } from './commands/resolved.js';
 import { startPongDuel } from './pong-handlers.js';
-import {
-  handleSkillDuelDrawEvent,
-  handleSkillDuelResolvedEvent,
-} from './skill-handlers.js';
+import { handleSkillDuelDrawEvent, handleSkillDuelResolvedEvent } from './skill-handlers.js';
 import type {
   DepositedArgs,
   DuelCancelledArgs,
@@ -75,9 +72,7 @@ export class EventProcessor {
    * Batches receipt checks per txHash to avoid redundant RPC calls when
    * multiple events come from the same transaction.
    */
-  private async verifyReceiptBatch(
-    logs: Log[],
-  ): Promise<Map<string, boolean>> {
+  private async verifyReceiptBatch(logs: Log[]): Promise<Map<string, boolean>> {
     const receiptStatus = new Map<string, boolean>();
     if (!this.publicClient) return receiptStatus;
 
@@ -89,7 +84,7 @@ export class EventProcessor {
     await Promise.allSettled(
       uniqueTxHashes.map(async (txHash) => {
         try {
-          const receipt = await this.publicClient!.getTransactionReceipt({ hash: txHash });
+          const receipt = await this.publicClient?.getTransactionReceipt({ hash: txHash });
           receiptStatus.set(txHash, receipt?.status === 'success');
         } catch {
           // @security Receipt check failure is non-fatal — process the event
@@ -153,9 +148,9 @@ export class EventProcessor {
     // Cleanup dedup set if too large
     if (this.processedEvents.size > MAX_PROCESSED_EVENTS) {
       const entries = Array.from(this.processedEvents);
-      entries.slice(0, entries.length - MAX_PROCESSED_EVENTS / 2).forEach((k) =>
-        this.processedEvents.delete(k),
-      );
+      entries
+        .slice(0, entries.length - MAX_PROCESSED_EVENTS / 2)
+        .forEach((k) => this.processedEvents.delete(k));
     }
 
     let decoded: { eventName: string; args: unknown };

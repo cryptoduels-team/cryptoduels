@@ -13,12 +13,12 @@ import { describe, expect, it } from 'vitest';
 
 // Import AFTER no mock registration needed — reducer is now fully pure
 import {
-  practiceReducer,
-  selectGame,
-  resolveInstantGame,
   gameOver,
-  restart,
   type PracticeAction,
+  practiceReducer,
+  resolveInstantGame,
+  restart,
+  selectGame,
 } from './practiceReducer';
 import type { PracticeState } from './types';
 
@@ -131,10 +131,7 @@ describe('practiceReducer — resolveInstantGame', () => {
 
   it('PR.10 — dice: seed 5n → p1Roll=6 p2Roll=1 → player wins', () => {
     // dice: p1Roll = (seed % 6n) + 1n = 5n%6n+1n = 6; p2Roll = ((seed>>8n)%6n)+1n = 0+1 = 1
-    const state = practiceReducer(
-      { phase: 'playing', gameId: 'dice' },
-      resolveInstantGame(5n),
-    );
+    const state = practiceReducer({ phase: 'playing', gameId: 'dice' }, resolveInstantGame(5n));
     expect(state.phase).toBe('result');
     if (state.phase === 'result') {
       expect(state.result.outcome).toBe('win');
@@ -160,10 +157,7 @@ describe('practiceReducer — resolveInstantGame', () => {
 
   it('PR.13 — resolveInstantGame for chess/pong is a no-op (interactive games)', () => {
     // Interactive games resolve via gameOver() dispatched by the UI component.
-    const state = practiceReducer(
-      { phase: 'playing', gameId: 'chess' },
-      resolveInstantGame(0n),
-    );
+    const state = practiceReducer({ phase: 'playing', gameId: 'chess' }, resolveInstantGame(0n));
     // Should stay in playing — chess is not instant
     expect(state.phase).toBe('playing');
     if (state.phase === 'playing') {

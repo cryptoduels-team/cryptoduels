@@ -1,14 +1,15 @@
 'use client';
 
 import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import type { PaginationState, SortingState, Updater } from '@tanstack/react-table';
 import { useEffect, useReducer } from 'react';
 import type { FilterId } from '@/history/data/types';
 import { applyFilter } from '@/history/lib/filters';
 import {
+  dataReducer,
   EMPTY_DATA_STATE,
   EMPTY_TABLE_STATE,
   PAGE_SIZE,
-  dataReducer,
   tableReducer,
 } from '@/history/lib/history-reducers';
 import { duelColumns } from '@/history/ui/duel-columns';
@@ -19,7 +20,6 @@ import { StatsRow } from '@/history/ui/StatsRow';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { DataTable } from '@/shared/ui/DataTable';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
-import type { PaginationState, SortingState, Updater } from '@tanstack/react-table';
 
 export function HistoryContent() {
   const [data, dispatchData] = useReducer(dataReducer, {

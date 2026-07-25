@@ -10,8 +10,8 @@
 import { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { describe, expect, it } from 'vitest';
-import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 import { gameReducer } from '@/ws/state/game-reducer';
+import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -80,7 +80,12 @@ function duelResolved(
 }
 
 function chessGameStart(
-  opts: { duelId?: string; color?: 'white' | 'black'; opponentAddress?: `0x${string}`; timeMs?: number } = {},
+  opts: {
+    duelId?: string;
+    color?: 'white' | 'black';
+    opponentAddress?: `0x${string}`;
+    timeMs?: number;
+  } = {},
 ): ServerMessage {
   return {
     type: 'chess:game_start',
@@ -310,7 +315,10 @@ describe('WS Game Reducer — event streaming', () => {
         matchedTierId: 1,
       };
 
-      const next = gameReducer(prev, wsMsg(matchPending({ tier: 1, gameType: GameType.COIN_FLIP })));
+      const next = gameReducer(
+        prev,
+        wsMsg(matchPending({ tier: 1, gameType: GameType.COIN_FLIP })),
+      );
 
       expect(next.matchPhase).toBe('pending');
       expect(next.botOfferExpiresInMs).toBeNull();

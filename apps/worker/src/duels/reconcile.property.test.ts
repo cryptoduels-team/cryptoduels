@@ -12,13 +12,7 @@ import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
 import { zeroAddress } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  COIN_FLIP,
-  PLAYER_A,
-  PLAYER_B,
-  TIER_1,
-  VAULT,
-} from '../__tests__/factories/constants.js';
+import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1, VAULT } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
@@ -229,11 +223,7 @@ describe('INV-StartupReconciliation — deterministic action per status, RPC err
         // some duels unprocessed and break this count.
         for (let i = 0; i < N; i++) {
           if (i === errorPos) continue;
-          expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith(
-            String(i + 1),
-            zeroAddress,
-            0n,
-          );
+          expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith(String(i + 1), zeroAddress, 0n);
         }
       }),
       { numRuns: 15 },

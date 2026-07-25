@@ -18,17 +18,13 @@ const FeedbackSchema = z.object({
   rating: z.number().int().min(1).max(5).optional(),
 });
 
-export type FeedbackResult =
-  | { success: true; id: string }
-  | { success: false; error: string };
+export type FeedbackResult = { success: true; id: string } | { success: false; error: string };
 
 /**
  * Submit a game feedback message.
  * Returns success with a confirmation id, or an error message.
  */
-export async function submitGameFeedback(
-  formData: FormData,
-): Promise<FeedbackResult> {
+export async function submitGameFeedback(formData: FormData): Promise<FeedbackResult> {
   try {
     const rawMessage = formData.get('message');
     const rawGameType = formData.get('gameType');

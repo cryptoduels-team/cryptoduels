@@ -25,7 +25,12 @@ describe('ContextPill', () => {
 
   it('CP.3 — renders entry amount + tier label verbatim', () => {
     render(
-      <ContextPill gameName="Lanza dados" entryAmount="25" tierLabel="Tarifa Premium" GameIcon={Coin} />,
+      <ContextPill
+        gameName="Lanza dados"
+        entryAmount="25"
+        tierLabel="Tarifa Premium"
+        GameIcon={Coin}
+      />,
     );
     expect(screen.getByText('25')).toBeInTheDocument();
     expect(screen.getByText('USDC')).toBeInTheDocument();

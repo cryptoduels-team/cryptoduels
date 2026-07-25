@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { encodeCursor, decodeCursor, paginate, type PageResult } from './cursor-pagination.js';
+import { describe, expect, it } from 'vitest';
+import { decodeCursor, encodeCursor, paginate } from './cursor-pagination.js';
 
 describe('encodeCursor / decodeCursor', () => {
   it('round-trips a cursor with offset and extra data', () => {

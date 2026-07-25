@@ -14,11 +14,7 @@
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  type DuelResolvedLog,
-  extractAndVerifyDuelLog,
-  type SkipEvent,
-} from './duel-log-verifier';
+import { type DuelResolvedLog, extractAndVerifyDuelLog, type SkipEvent } from './duel-log-verifier';
 
 // ─── Arbitrary helpers ─────────────────────────────────────────────────
 
@@ -34,10 +30,7 @@ const arbSeed = fc.bigInt({ min: 0n, max: 2n ** 64n - 1n });
 const arbGameType = fc.integer({ min: 0, max: 4 });
 
 /** Well-formed log for a given duelId + winner. Other fields are arbitrary. */
-function arbWellFormedLog(
-  duelId: bigint,
-  winner: `0x${string}`,
-): fc.Arbitrary<DuelResolvedLog> {
+function _arbWellFormedLog(duelId: bigint, winner: `0x${string}`): fc.Arbitrary<DuelResolvedLog> {
   return fc.tuple(arbPrize, arbSeed, arbGameType).map(([prize, seed, gameType]) => ({
     args: { duelId, winner, prize, seed, gameType },
   }));
@@ -61,10 +54,7 @@ const arbIncompleteLog: fc.Arbitrary<DuelResolvedLog> = fc
   )
   .filter(
     ([, winner, prize, seed, gameType]) =>
-      winner === undefined ||
-      prize === undefined ||
-      seed === undefined ||
-      gameType === undefined,
+      winner === undefined || prize === undefined || seed === undefined || gameType === undefined,
   )
   .map(
     ([duelId, winner, prize, seed, gameType]): DuelResolvedLog => ({
@@ -183,7 +173,7 @@ describe('DuelLogVerifier · property-based invariants', () => {
     // Branch 1: partial-decode — some args fields missing
     fc.assert(
       fc.property(arbIncompleteLog, arbAddress, (log, wsWinner) => {
-        const outcome = extractAndVerifyDuelLog([log], log.args!.duelId!, wsWinner);
+        const outcome = extractAndVerifyDuelLog([log], log.args?.duelId!, wsWinner);
         expect(outcome).toBeNull();
       }),
       { numRuns: 25 },

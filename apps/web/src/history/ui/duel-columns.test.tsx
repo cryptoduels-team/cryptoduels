@@ -18,7 +18,7 @@ function makeRow(overrides: Partial<DuelRecord>): DuelRecord {
     id: 'duel-default',
     gameId: 'coin-flip',
     gameName: 'Cara o cruz',
-    opponent: '0x' + '0'.repeat(40),
+    opponent: `0x${'0'.repeat(40)}`,
     opponentShort: '0xB2e1...4c7D',
     result: 'won',
     amount: '9.60',
@@ -68,7 +68,9 @@ describe('duel-columns — game cell (known gameId)', () => {
   });
 
   it('DC.3 — gameId="higher-lower": renders gameName "Mayor o menor"', () => {
-    render(<TableHarness data={[makeRow({ gameId: 'higher-lower', gameName: 'Mayor o menor' })]} />);
+    render(
+      <TableHarness data={[makeRow({ gameId: 'higher-lower', gameName: 'Mayor o menor' })]} />,
+    );
     expect(screen.getByText('Mayor o menor')).toBeInTheDocument();
   });
 
@@ -76,7 +78,9 @@ describe('duel-columns — game cell (known gameId)', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
       <TableHarness
-        data={[makeRow({ gameId: 'unknown-game' as unknown as DuelRecord['gameId'], gameName: '???' })]}
+        data={[
+          makeRow({ gameId: 'unknown-game' as unknown as DuelRecord['gameId'], gameName: '???' }),
+        ]}
       />,
     );
     expect(screen.getByText('???')).toBeInTheDocument();

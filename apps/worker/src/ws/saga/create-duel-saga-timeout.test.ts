@@ -7,9 +7,9 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 import type { HandlerDeps } from '../handlers.js';
 import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
@@ -55,7 +55,9 @@ describe('createDuelSaga — timeout', () => {
 
       // duel:cancelled notification sent
       const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
-      const cancelledCall = calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
+      const cancelledCall = calls.find(
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
+      );
       expect(cancelledCall).toBeDefined();
     });
 
@@ -172,7 +174,9 @@ describe('createDuelSaga — timeout', () => {
 
       // duel:cancelled sent
       const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
-      const cancelledCall = calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
+      const cancelledCall = calls.find(
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
+      );
       expect(cancelledCall).toBeDefined();
     });
 

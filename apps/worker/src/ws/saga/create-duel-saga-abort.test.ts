@@ -9,10 +9,10 @@
  * After wiring withAbortTimeout, these MUST PASS.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { COIN_FLIP, TIER_1 } from '../../__tests__/factories/constants.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
-import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
+import { createDuelSaga } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 // Sentinel tx hash built to avoid hex literal in source
@@ -22,7 +22,10 @@ const SENTINEL_TX_HASH = `0x${'0'.repeat(64)}` as `0x${string}`;
 
 it('abort.1 — saga calls withAbortTimeout instead of Promise.race', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/ws/saga/create-duel-saga.ts', 'utf8');
+  const source = fs.readFileSync(
+    'Z:/DEV/cryptoduels/apps/worker/src/ws/saga/create-duel-saga.ts',
+    'utf8',
+  );
 
   // Post-fix: saga should import and use withAbortTimeout, not Promise.race
   expect(source).toContain('withAbortTimeout');
@@ -33,8 +36,14 @@ it('abort.1 — saga calls withAbortTimeout instead of Promise.race', async () =
 
 it('abort.2 — on timeout, createDuel receives aborted signal', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/ws/saga/create-duel-saga.ts', 'utf8');
-  const abortSource = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/concurrency/abort-signal-timeout.ts', 'utf8');
+  const source = fs.readFileSync(
+    'Z:/DEV/cryptoduels/apps/worker/src/ws/saga/create-duel-saga.ts',
+    'utf8',
+  );
+  const abortSource = fs.readFileSync(
+    'Z:/DEV/cryptoduels/apps/worker/src/concurrency/abort-signal-timeout.ts',
+    'utf8',
+  );
 
   // Post-fix: saga should use withAbortTimeout which creates an AbortController
   expect(source).toContain('withAbortTimeout');
@@ -52,16 +61,17 @@ it('abort.3 — successful createDuel resolves without error', async () => {
   vi.mocked(sagaDeps.duelCreator.createDuel).mockResolvedValue(SENTINEL_TX_HASH);
 
   const match = makeMatch();
-  await expect(
-    createDuelSaga(match, COIN_FLIP, TIER_1, sagaDeps),
-  ).resolves.toBeUndefined();
+  await expect(createDuelSaga(match, COIN_FLIP, TIER_1, sagaDeps)).resolves.toBeUndefined();
 });
 
 // ── abort.4 — no orphaned timeout promise after success ────────────────
 
 it('abort.4 — no dangling timer/promise after successful createDuel', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/ws/saga/create-duel-saga.ts', 'utf8');
+  const source = fs.readFileSync(
+    'Z:/DEV/cryptoduels/apps/worker/src/ws/saga/create-duel-saga.ts',
+    'utf8',
+  );
 
   // Post-fix: saga should use withAbortTimeout which handles cleanup internally
   // Verify no manual setTimeout/clearTimeout for the timeout pattern

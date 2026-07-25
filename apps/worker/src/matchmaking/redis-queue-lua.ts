@@ -35,10 +35,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * with operational tooling that wants to inspect the exact bytes ioredis
  * registers via SCRIPT LOAD.
  */
-export const ATOMIC_PAIR_LUA = readFileSync(
-  join(__dirname, 'lua', 'atomic-pair.lua'),
-  'utf-8',
-);
+export const ATOMIC_PAIR_LUA = readFileSync(join(__dirname, 'lua', 'atomic-pair.lua'), 'utf-8');
 
 /**
  * Atomic addPlayer — prevents the TOCTOU race between EXISTS/SISMEMBER and

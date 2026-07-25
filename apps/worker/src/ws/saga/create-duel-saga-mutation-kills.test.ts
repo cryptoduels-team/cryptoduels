@@ -6,8 +6,8 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { COIN_FLIP, TIER_1 } from '../../__tests__/factories/constants.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 import type { HandlerDeps } from '../handlers.js';
 import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
@@ -35,7 +35,11 @@ describe('createDuelSaga — Mutation kills', () => {
     queue.addPlayer = vi.fn(async (addr, tier, game) => {
       calls++;
       if (calls === 1) return realAddPlayer(addr, tier, game); // p1 success
-      return { success: false as const, errorCode: 'ALREADY_IN_QUEUE' as const, errorMessage: 'fake fail' };
+      return {
+        success: false as const,
+        errorCode: 'ALREADY_IN_QUEUE' as const,
+        errorMessage: 'fake fail',
+      };
     });
 
     vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
@@ -57,9 +61,7 @@ describe('createDuelSaga — Mutation kills', () => {
     vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
 
     // Must NOT throw — the optional chaining guard must hold.
-    await expect(
-      createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps),
-    ).resolves.toBeUndefined();
+    await expect(createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
   });
 
   /**
@@ -78,8 +80,8 @@ describe('createDuelSaga — Mutation kills', () => {
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
     // The compensate path emits a wideLog entry with the sentinel.
-    const compensateCalls = operatorTxSpy.mock.calls.filter(
-      (c) => (c[0] as { txId?: string }).txId?.startsWith('saga:compensate'),
+    const compensateCalls = operatorTxSpy.mock.calls.filter((c) =>
+      (c[0] as { txId?: string }).txId?.startsWith('saga:compensate'),
     );
     expect(compensateCalls.length).toBeGreaterThan(0);
     expect(compensateCalls[0][0]).toMatchObject({ nonce: -1, success: false });
@@ -121,9 +123,7 @@ describe('createDuelSaga — Mutation kills', () => {
     // Default duelCreator.createDuel resolves immediately with undefined
     // (see makeDeps). Saga reaches the success branch and calls
     // resolveTimeout?.(). Without throw, the test passes.
-    await expect(
-      createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps),
-    ).resolves.toBeUndefined();
+    await expect(createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
 
     // Critical observable: createDuel was actually invoked (not short-circuited)
     expect(deps.duelCreator.createDuel).toHaveBeenCalled();
@@ -189,9 +189,7 @@ describe('createDuelSaga — Mutation kills', () => {
       (c) => c[0] === 'saga:compensate:partial_failure',
     );
     expect(partialFailureCalls.length).toBe(1);
-    const payload = partialFailureCalls[0][1] as
-      | { errors?: Array<{ step: string }> }
-      | undefined;
+    const payload = partialFailureCalls[0][1] as { errors?: Array<{ step: string }> } | undefined;
     // Both clearDuel:p1 and clearDuel:p2 must be in errors[]
     const steps = payload?.errors?.map((e) => e.step) ?? [];
     expect(steps).toContain('clearDuel:p1');
@@ -207,9 +205,7 @@ describe('createDuelSaga — Mutation kills', () => {
     resetDuelCircuitBreaker();
     // Path A: throw a real Error — message field used
     const depsA = makeDeps();
-    vi.mocked(depsA.duelCreator.createDuel).mockRejectedValue(
-      new Error('CONCRETE_MESSAGE'),
-    );
+    vi.mocked(depsA.duelCreator.createDuel).mockRejectedValue(new Error('CONCRETE_MESSAGE'));
 
     const loggerMod = await import('../../logger.js');
     const errorSpy = vi.spyOn(loggerMod.logger, 'error');

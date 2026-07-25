@@ -1,12 +1,12 @@
 /** PongBot — server-side AI opponent for Pong duels (T16 / REQ-W8, REQ-T5). */
 
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
   PADDLE_HEIGHT,
   PADDLE_MARGIN,
 } from '@cryptoduels/shared/src/games/pong/physics.js';
+import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 import type { PongInput } from '@cryptoduels/shared/src/games/pong/types.js';
 import { logger } from '../../logger.js';
 import type { PongGameState } from './types.js';
@@ -66,7 +66,6 @@ export function gaussianNoise(prng: () => number, sigma: number): number {
 }
 
 export class PongBot {
-  private readonly config: PongBotConfig;
   private readonly params: DifficultyParams;
   private readonly perGame = new Map<bigint, BotGameState>();
 
@@ -115,7 +114,7 @@ export class PongBot {
   }
 
   static fromEnv(env: NodeJS.ProcessEnv): PongBot {
-    const raw = env['PONG_BOT_DIFFICULTY'];
+    const raw = env.PONG_BOT_DIFFICULTY;
     if (!raw) return new PongBot({ difficulty: 'normal' });
     if (!VALID_DIFFICULTIES.includes(raw as BotDifficulty)) {
       logger.warn('pong:bot:invalid_difficulty', { value: raw, fallback: 'normal' });

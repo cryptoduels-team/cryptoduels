@@ -44,8 +44,8 @@ vi.mock('@/wallet/connect/ConnectWalletModal', () => ({
   },
 }));
 
-import { MockWalletShellInner } from '@/wallet/context/MockWalletShellInner';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
+import { MockWalletShellInner } from '@/wallet/context/MockWalletShellInner';
 
 describe('MockWalletShellInner — production-leak guard regression', () => {
   it('MWSI.1 — assertMockMode("MockWalletShellInner") is invoked at module load', () => {

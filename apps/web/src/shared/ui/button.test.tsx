@@ -20,29 +20,21 @@ describe('Button — render contract', () => {
     expect(el).toHaveAttribute('data-size', 'default');
   });
 
-  it.each([
-    ['destructive'],
-    ['outline'],
-    ['secondary'],
-    ['ghost'],
-    ['link'],
-  ])('BT.2 — variant=%s sets data-variant', (variant) => {
-    render(<Button variant={variant as 'destructive'}>x</Button>);
-    expect(screen.getByRole('button', { name: 'x' })).toHaveAttribute('data-variant', variant);
-  });
+  it.each([['destructive'], ['outline'], ['secondary'], ['ghost'], ['link']])(
+    'BT.2 — variant=%s sets data-variant',
+    (variant) => {
+      render(<Button variant={variant as 'destructive'}>x</Button>);
+      expect(screen.getByRole('button', { name: 'x' })).toHaveAttribute('data-variant', variant);
+    },
+  );
 
-  it.each([
-    ['xs'],
-    ['sm'],
-    ['lg'],
-    ['icon'],
-    ['icon-xs'],
-    ['icon-sm'],
-    ['icon-lg'],
-  ])('BT.3 — size=%s sets data-size', (size) => {
-    render(<Button size={size as 'sm'}>x</Button>);
-    expect(screen.getByRole('button', { name: 'x' })).toHaveAttribute('data-size', size);
-  });
+  it.each([['xs'], ['sm'], ['lg'], ['icon'], ['icon-xs'], ['icon-sm'], ['icon-lg']])(
+    'BT.3 — size=%s sets data-size',
+    (size) => {
+      render(<Button size={size as 'sm'}>x</Button>);
+      expect(screen.getByRole('button', { name: 'x' })).toHaveAttribute('data-size', size);
+    },
+  );
 
   it('BT.4 — className prop is merged', () => {
     render(<Button className="extra-x">x</Button>);

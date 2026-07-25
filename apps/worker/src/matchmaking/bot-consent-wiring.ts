@@ -12,8 +12,8 @@ import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
-import { offerBotMatch, type ConsentDeps } from './bot-consent.js';
-import { executeBotMatch, type BotDeps } from './bot.js';
+import { type BotDeps, executeBotMatch } from './bot.js';
+import { type ConsentDeps, offerBotMatch } from './bot-consent.js';
 
 /**
  * Re-check the player's vault balance at accept time. The offer window is

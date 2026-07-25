@@ -10,9 +10,9 @@
 // advanced past "Aprobar 10.00 USDC". PongGameProduction stays statically
 // imported because it is production-safe.
 import { lazy, Suspense } from 'react';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { PongGameProduction } from '@/games/pong/PongGameProduction';
 import type { GameResult } from '@/games/types';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 
 const PongGameMock = lazy(() =>
   import('@/games/pong/PongGameMock').then((m) => ({ default: m.PongGameMock })),

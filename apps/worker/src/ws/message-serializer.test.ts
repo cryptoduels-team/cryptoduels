@@ -26,23 +26,17 @@ describe('MessageSerializer', () => {
     const order: string[] = [];
 
     // First message takes 50ms "work"
-    const msg1Promise = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        order.push('msg1-start');
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        order.push('msg1-end');
-      },
-    );
+    const msg1Promise = serializer.enqueue('0xaaa', async () => {
+      order.push('msg1-start');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      order.push('msg1-end');
+    });
 
     // Second message queued immediately — should wait for first
-    const msg2Promise = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        order.push('msg2-start');
-        order.push('msg2-end');
-      },
-    );
+    const msg2Promise = serializer.enqueue('0xaaa', async () => {
+      order.push('msg2-start');
+      order.push('msg2-end');
+    });
 
     await Promise.all([msg1Promise, msg2Promise]);
 
@@ -53,23 +47,17 @@ describe('MessageSerializer', () => {
   it('MS.2 — two messages from different players execute concurrently', async () => {
     const order: string[] = [];
 
-    const p1Promise = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        order.push('p1-start');
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        order.push('p1-end');
-      },
-    );
+    const p1Promise = serializer.enqueue('0xaaa', async () => {
+      order.push('p1-start');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      order.push('p1-end');
+    });
 
-    const p2Promise = serializer.enqueue(
-      '0xbbb',
-      async () => {
-        order.push('p2-start');
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        order.push('p2-end');
-      },
-    );
+    const p2Promise = serializer.enqueue('0xbbb', async () => {
+      order.push('p2-start');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      order.push('p2-end');
+    });
 
     await Promise.all([p1Promise, p2Promise]);
 
@@ -88,12 +76,9 @@ describe('MessageSerializer', () => {
 
   it('MS.3 — player disconnect removes entry from internal Map', async () => {
     // Queue a message that holds the lock
-    const p1Promise = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      },
-    );
+    const _p1Promise = serializer.enqueue('0xaaa', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
 
     // Simulate disconnect while message is processing
     serializer.disconnect('0xaaa');
@@ -102,12 +87,9 @@ describe('MessageSerializer', () => {
     // We verify by queuing a new message from the same player
     // It should NOT be blocked by the previous (now-disconnected) message
     let executed = false;
-    const p1AgainPromise = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        executed = true;
-      },
-    );
+    const p1AgainPromise = serializer.enqueue('0xaaa', async () => {
+      executed = true;
+    });
 
     await p1AgainPromise;
     expect(executed).toBe(true);
@@ -117,21 +99,15 @@ describe('MessageSerializer', () => {
     const order: string[] = [];
 
     // First message throws
-    const p1Promise1 = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        order.push('msg1');
-        throw new Error('handler boom');
-      },
-    );
+    const p1Promise1 = serializer.enqueue('0xaaa', async () => {
+      order.push('msg1');
+      throw new Error('handler boom');
+    });
 
     // Second message should still execute
-    const p1Promise2 = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        order.push('msg2');
-      },
-    );
+    const p1Promise2 = serializer.enqueue('0xaaa', async () => {
+      order.push('msg2');
+    });
 
     // First promise rejects, second resolves
     await expect(p1Promise1).rejects.toThrow('handler boom');
@@ -144,28 +120,19 @@ describe('MessageSerializer', () => {
   it('MS.5 — multiple messages from same player are all serialized', async () => {
     const order: string[] = [];
 
-    const p1 = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        order.push('1');
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        order.push('1-done');
-      },
-    );
-    const p2 = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        order.push('2');
-        order.push('2-done');
-      },
-    );
-    const p3 = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        order.push('3');
-        order.push('3-done');
-      },
-    );
+    const p1 = serializer.enqueue('0xaaa', async () => {
+      order.push('1');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      order.push('1-done');
+    });
+    const p2 = serializer.enqueue('0xaaa', async () => {
+      order.push('2');
+      order.push('2-done');
+    });
+    const p3 = serializer.enqueue('0xaaa', async () => {
+      order.push('3');
+      order.push('3-done');
+    });
 
     await Promise.all([p1, p2, p3]);
 
@@ -178,38 +145,26 @@ describe('MessageSerializer', () => {
     const p2Order: string[] = [];
 
     // Player 1 queues 2 messages
-    const p1a = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        p1Order.push('a1');
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        p1Order.push('a1-done');
-      },
-    );
-    const p1b = serializer.enqueue(
-      '0xaaa',
-      async () => {
-        p1Order.push('a2');
-        p1Order.push('a2-done');
-      },
-    );
+    const p1a = serializer.enqueue('0xaaa', async () => {
+      p1Order.push('a1');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      p1Order.push('a1-done');
+    });
+    const p1b = serializer.enqueue('0xaaa', async () => {
+      p1Order.push('a2');
+      p1Order.push('a2-done');
+    });
 
     // Player 2 queues 2 messages
-    const p2a = serializer.enqueue(
-      '0xbbb',
-      async () => {
-        p2Order.push('b1');
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        p2Order.push('b1-done');
-      },
-    );
-    const p2b = serializer.enqueue(
-      '0xbbb',
-      async () => {
-        p2Order.push('b2');
-        p2Order.push('b2-done');
-      },
-    );
+    const p2a = serializer.enqueue('0xbbb', async () => {
+      p2Order.push('b1');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      p2Order.push('b1-done');
+    });
+    const p2b = serializer.enqueue('0xbbb', async () => {
+      p2Order.push('b2');
+      p2Order.push('b2-done');
+    });
 
     await Promise.all([p1a, p1b, p2a, p2b]);
 

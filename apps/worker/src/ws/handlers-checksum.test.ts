@@ -9,14 +9,13 @@
  * These tests describe the desired getAddress behavior.
  */
 
-import { describe, expect, it, vi } from 'vitest';
 import { getAddress } from 'viem';
-import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
-import { handleAuthMessage } from './handlers.js';
-import { handleDuelResolved } from '../events/commands/resolved.js';
-import type { SessionManager } from './sessions.js';
-import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import { describe, expect, it, vi } from 'vitest';
+import { PLAYER_A } from '../__tests__/factories/constants.js';
 import type { DuelStateManager } from '../duels/state.js';
+import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import { handleAuthMessage } from './handlers.js';
+import type { SessionManager } from './sessions.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -45,7 +44,7 @@ function makeSessionManager() {
   } as unknown as SessionManager;
 }
 
-function makeWsMock(address: `0x${string}`) {
+function makeWsMock(_address: `0x${string}`) {
   return {
     authenticated: false,
     address: null as `0x${string}` | null,
@@ -135,10 +134,7 @@ describe('getAddress for checksum addresses', () => {
 
     await handleAuthMessage(ws, Buffer.from(authMessage), deps);
 
-    expect(sessions.register).toHaveBeenCalledWith(
-      lowercaseAddress,
-      ws,
-    );
+    expect(sessions.register).toHaveBeenCalledWith(lowercaseAddress, ws);
   });
 
   it('HC.4 — address used as Redis key should be checksummed', () => {
@@ -192,7 +188,10 @@ describe('getAddress for checksum addresses', () => {
     // Already checksummed
     expect(() => getAddress(getAddress(PLAYER_A))).not.toThrow();
     // Mixed case
-    const mixed = '0x' + PLAYER_A.slice(2).split('').map((c, i) => i % 2 ? c.toUpperCase() : c).join('');
+    const mixed = `0x${PLAYER_A.slice(2)
+      .split('')
+      .map((c, i) => (i % 2 ? c.toUpperCase() : c))
+      .join('')}`;
     expect(() => getAddress(mixed as `0x${string}`)).not.toThrow();
   });
 });

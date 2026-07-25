@@ -1,7 +1,7 @@
 'use client';
 
+import { Check, Clipboard } from '@phosphor-icons/react/dist/ssr';
 import { useState } from 'react';
-import { Clipboard, Check } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 
 interface CopyButtonProps {

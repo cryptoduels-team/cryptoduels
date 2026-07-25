@@ -48,7 +48,7 @@ export class RedisPubSub {
       // First handler for this channel — subscribe at Redis level
       this.subClient.subscribe(channel);
     }
-    this.handlers.get(channel)!.add(handler);
+    this.handlers.get(channel)?.add(handler);
 
     // Attach the message listener once (idempotent)
     if (!this.boundHandler) {
@@ -103,9 +103,6 @@ export class RedisPubSub {
       this.boundHandler = null;
     }
     this.handlers.clear();
-    await Promise.allSettled([
-      this.subClient.quit(),
-      this.pubClient.quit(),
-    ]);
+    await Promise.allSettled([this.subClient.quit(), this.pubClient.quit()]);
   }
 }

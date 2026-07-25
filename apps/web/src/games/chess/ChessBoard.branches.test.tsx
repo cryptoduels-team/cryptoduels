@@ -31,7 +31,6 @@ vi.mock('react-chessboard', () => ({
   },
 }));
 
- 
 import { ChessBoard } from '@/games/chess/ChessBoard';
 
 const baseProps = {
@@ -145,9 +144,7 @@ describe('ChessBoard — handlePieceDrag branches', () => {
 
   it('CB.17 — handlePieceDrag on opponent piece is a no-op (no getLegalMoves call)', () => {
     const getLegalMoves = vi.fn(() => [{ to: 'd4', isCapture: false }]);
-    render(
-      <ChessBoard {...baseProps} boardOrientation="white" getLegalMoves={getLegalMoves} />,
-    );
+    render(<ChessBoard {...baseProps} boardOrientation="white" getLegalMoves={getLegalMoves} />);
     const onPieceDrag = capturedOptions.current?.onPieceDrag as (a: {
       piece: { pieceType: string };
       square: string;
@@ -233,9 +230,7 @@ describe('ChessBoard — prevPosition diff', () => {
       onPieceClick({ piece: { pieceType: 'wP' }, square: 'e2' });
     });
     rerender(<ChessBoard {...baseProps} position={fenA} getLegalMoves={getLegalMoves} />);
-    expect(
-      (capturedOptions.current?.squareStyles as Record<string, unknown>).e2,
-    ).toBeTruthy();
+    expect((capturedOptions.current?.squareStyles as Record<string, unknown>).e2).toBeTruthy();
     rerender(<ChessBoard {...baseProps} position={fenB} getLegalMoves={getLegalMoves} />);
     const styles = capturedOptions.current?.squareStyles as Record<string, unknown>;
     expect(styles.e2).toBeUndefined();

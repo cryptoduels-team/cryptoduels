@@ -82,7 +82,6 @@ vi.mock('@/games/pong/PongResultBadge', () => ({
   ),
 }));
 
- 
 import { PongGame } from '@/games/pong/PongGame';
 
 const baseProps = {
@@ -296,9 +295,7 @@ describe('PongGame — drawFrame (canvas branches)', () => {
     // Background fillRect (full canvas) + 2 paddles (3 fillRect total)
     expect(ctx.fillRect).toHaveBeenCalledTimes(3);
     // Two score numbers + one timer text
-    const allTextCalls = (ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.map(
-      (c) => c[0],
-    );
+    const allTextCalls = (ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
     expect(allTextCalls).toContain('0'); // both score sides
     expect(allTextCalls.some((t) => /^\d+s$/.test(String(t)))).toBe(true);
   });
@@ -365,7 +362,9 @@ describe('PongGame — T22b selector tests', () => {
     vi.doMock('@/games/pong/usePongGameLoop', () => ({ usePongGameLoop: vi.fn() }));
     vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
     vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
-    vi.doMock('@/games/pong/PongForfeitButton', () => ({ PongForfeitButton: () => <button type="button" /> }));
+    vi.doMock('@/games/pong/PongForfeitButton', () => ({
+      PongForfeitButton: () => <button type="button" />,
+    }));
     vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
     const { PongGame: PongGameSelector } = await import('./PongGame');
     const { unmount } = render(<PongGameSelector {...baseProps} playerSide="first" />);
@@ -418,7 +417,9 @@ describe('PongGameMock — mock bot dynamic import failure', () => {
     vi.doMock('@/games/pong/usePongGameLoop', () => ({ usePongGameLoop: vi.fn() }));
     vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
     vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
-    vi.doMock('@/games/pong/PongForfeitButton', () => ({ PongForfeitButton: () => <button type="button" /> }));
+    vi.doMock('@/games/pong/PongForfeitButton', () => ({
+      PongForfeitButton: () => <button type="button" />,
+    }));
     vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
     // Re-import PongGameMock with the failing bot module. Real timers — we need
     // the microtask queue for the dynamic import's catch to run.

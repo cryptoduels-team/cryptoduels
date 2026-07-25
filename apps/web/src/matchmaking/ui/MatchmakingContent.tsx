@@ -1,11 +1,7 @@
 'use client';
 
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
-import {
-  GameType,
-  INSTANT_GAME_TYPES,
-  SKILL_GAME_TYPES,
-} from '@cryptoduels/shared/src/types/duel';
+import { GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -106,8 +102,7 @@ function MockMatchmakingContent() {
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const assignedGameName =
-    assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
+  const assignedGameName = assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   useMountEffect(() => {

@@ -4,14 +4,13 @@
  * does not render when consent already stored in localStorage.
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/headers', () => ({
   cookies: vi.fn().mockResolvedValue({ get: vi.fn().mockReturnValue(null) }),
 }));
 
- 
 import { CookieConsent } from '@/shared/ui/CookieConsent';
 
 describe('CookieConsent — banner rendering', () => {

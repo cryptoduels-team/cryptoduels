@@ -61,9 +61,7 @@ export function paginate<T>(params: {
   const data = items.slice(start, end);
 
   const hasMore = end < items.length;
-  const nextCursor = hasMore
-    ? encodeCursor({ offset: end, extra })
-    : null;
+  const nextCursor = hasMore ? encodeCursor({ offset: end, extra }) : null;
 
   return { data, nextCursor };
 }

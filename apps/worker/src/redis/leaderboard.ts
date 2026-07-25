@@ -52,18 +52,12 @@ export class Leaderboard {
   }
 
   /** Player's rank (0 = first place). Returns null if player not in set. */
-  async getPlayerRank(
-    address: string,
-    category: 'wins' | 'earned',
-  ): Promise<number | null> {
+  async getPlayerRank(address: string, category: 'wins' | 'earned'): Promise<number | null> {
     return this.redis.zrevrank(this.keyFor(category), address);
   }
 
   /** Player's score. Returns null if player not in set. */
-  async getPlayerScore(
-    address: string,
-    category: 'wins' | 'earned',
-  ): Promise<number | null> {
+  async getPlayerScore(address: string, category: 'wins' | 'earned'): Promise<number | null> {
     const score = await this.redis.zscore(this.keyFor(category), address);
     return score === null ? null : Number(score);
   }

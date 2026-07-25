@@ -22,11 +22,7 @@ export function useErrorLogger(error: Error | null | undefined, prefix: string):
  * missing config value. Used by wallet hooks to diagnose "0 USDC" or empty
  * states traced to env-var omissions.
  */
-export function useDisabledQueryWarning(
-  condition: boolean,
-  prefix: string,
-  reason: string,
-): void {
+export function useDisabledQueryWarning(condition: boolean, prefix: string, reason: string): void {
   useEffect(() => {
     if (condition) {
       console.warn(`${prefix} Query DISABLED:`, reason);

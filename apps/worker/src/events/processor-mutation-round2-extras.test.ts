@@ -34,7 +34,6 @@ vi.mock('../infra/wide-logger.js', () => ({
 
 import {
   CHESS,
-  COIN_FLIP,
   PLAYER_1 as PLAYER1,
   PLAYER_2 as PLAYER2,
 } from '../__tests__/factories/constants.js';
@@ -50,11 +49,7 @@ const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
-function makeLog(
-  eventName: string,
-  args: Record<string, unknown>,
-  overrides?: Partial<Log>,
-): Log {
+function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === eventName,
   ) as AbiEvent | undefined;
@@ -103,7 +98,9 @@ function makeSessions(): SessionManager {
     register: vi.fn(),
     remove: vi.fn(),
     closeAll: vi.fn(),
-    get onlineCount() { return 0; },
+    get onlineCount() {
+      return 0;
+    },
     values: vi.fn(),
     entries: vi.fn(),
   } as unknown as SessionManager;
@@ -114,7 +111,9 @@ function makeDeliveryManager(): DeliveryManager {
     trackCritical: vi.fn(),
     acknowledge: vi.fn(),
     clear: vi.fn(),
-    get pendingCount() { return 0; },
+    get pendingCount() {
+      return 0;
+    },
   } as unknown as DeliveryManager;
 }
 
@@ -124,10 +123,18 @@ function makeBus(): TypedEventBus {
 
 function makePublicClient() {
   return {
-    readContract: vi.fn().mockResolvedValue([
-      PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n,
-      '0x0000000000000000000000000000000000000000000000000000000000000000',
-    ]),
+    readContract: vi
+      .fn()
+      .mockResolvedValue([
+        PLAYER1,
+        PLAYER2,
+        1_000_000n,
+        0,
+        1,
+        1,
+        100n,
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
+      ]),
   };
 }
 
@@ -149,9 +156,13 @@ function createTestContext(): TestContext {
   const publicClient = makePublicClient();
 
   const processor = new EventProcessor(
-    duelState, sessions, matchmaking, bus,
+    duelState,
+    sessions,
+    matchmaking,
+    bus,
     publicClient as unknown as import('viem').PublicClient,
-    VAULT, deliveryManager as unknown as DeliveryManager,
+    VAULT,
+    deliveryManager as unknown as DeliveryManager,
   );
 
   return { duelState, sessions, matchmaking, bus, deliveryManager, processor };
@@ -168,8 +179,12 @@ describe('EventProcessor mutation coverage — round 2 extras', () => {
     it('SkillDuelResolved player1 wins → loser=player2 (kills L510)', async () => {
       const ctx = createTestContext();
       const createdLog = makeLog('DuelCreated', {
-        duelId: 10n, player1: PLAYER1, player2: PLAYER2,
-        gameType: CHESS, tierId: 1, entryAmount: 1_000_000n,
+        duelId: 10n,
+        player1: PLAYER1,
+        player2: PLAYER2,
+        gameType: CHESS,
+        tierId: 1,
+        entryAmount: 1_000_000n,
       });
       await ctx.processor.processLogs([createdLog]);
 
@@ -180,7 +195,9 @@ describe('EventProcessor mutation coverage — round 2 extras', () => {
           winner: PLAYER1.toLowerCase(),
           replayHash:
             '0xabcd000000000000000000000000000000000000000000000000000000000001' as `0x${string}`,
-          gameType: CHESS, prize: 1_900_000n, fee: 100_000n,
+          gameType: CHESS,
+          prize: 1_900_000n,
+          fee: 100_000n,
         },
         { logIndex: 1 },
       );
@@ -196,8 +213,12 @@ describe('EventProcessor mutation coverage — round 2 extras', () => {
     it('SkillDuelResolved player2 wins → loser=player1 (kills L510 inverse)', async () => {
       const ctx = createTestContext();
       const createdLog = makeLog('DuelCreated', {
-        duelId: 11n, player1: PLAYER1, player2: PLAYER2,
-        gameType: CHESS, tierId: 1, entryAmount: 1_000_000n,
+        duelId: 11n,
+        player1: PLAYER1,
+        player2: PLAYER2,
+        gameType: CHESS,
+        tierId: 1,
+        entryAmount: 1_000_000n,
       });
       await ctx.processor.processLogs([createdLog]);
 
@@ -208,7 +229,9 @@ describe('EventProcessor mutation coverage — round 2 extras', () => {
           winner: PLAYER2.toLowerCase(),
           replayHash:
             '0xabcd000000000000000000000000000000000000000000000000000000000002' as `0x${string}`,
-          gameType: CHESS, prize: 1_900_000n, fee: 100_000n,
+          gameType: CHESS,
+          prize: 1_900_000n,
+          fee: 100_000n,
         },
         { logIndex: 1 },
       );
@@ -237,7 +260,10 @@ describe('EventProcessor mutation coverage — round 2 extras', () => {
         const log = makeLog(
           'Deposited',
           { player: PLAYER1, amount: BigInt(i + 1) },
-          { logIndex: i, transactionHash: ('0x' + i.toString(16).padStart(64, '0')) as `0x${string}` },
+          {
+            logIndex: i,
+            transactionHash: `0x${i.toString(16).padStart(64, '0')}` as `0x${string}`,
+          },
         );
         await ctx.processor.processLogs([log]);
       }

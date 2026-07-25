@@ -8,14 +8,17 @@
  * These tests MUST FAIL with the current code (uses Promise.race).
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { TimeoutError, withTimeout } from './bot-recovery-timeout.js';
 
 // ── abort.1 — withTimeout uses AbortSignal internally (no Promise.race) ─
 
 it('abort.1 — withTimeout uses AbortSignal internally, not Promise.race', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/matchmaking/bot-recovery-timeout.ts', 'utf8');
+  const source = fs.readFileSync(
+    'Z:/DEV/cryptoduels/apps/worker/src/matchmaking/bot-recovery-timeout.ts',
+    'utf8',
+  );
 
   // Post-fix: the function should use AbortController internally instead of Promise.race
   expect(source).toContain('AbortController');

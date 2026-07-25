@@ -4,12 +4,11 @@
  */
 
 import { vi } from 'vitest';
-import { CHESS, COIN_FLIP, PLAYER_A, PLAYER_B, VAULT } from '../__tests__/factories/constants.js';
+import { COIN_FLIP, PLAYER_A, PLAYER_B, VAULT } from '../__tests__/factories/constants.js';
 import { DuelReaper } from './duel-reaper.js';
 import type { WorkerDuel } from './state.js';
 
-export const TX_HASH =
-  '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+export const TX_HASH = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
 
 export function defaultConfig() {
   return {

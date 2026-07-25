@@ -16,11 +16,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import {
-  type Mocks,
-  TX_HASH,
   createReaper,
+  type Mocks,
   makeDuel,
   makeMocks,
+  TX_HASH,
 } from './duel-reaper-test-helpers.js';
 
 vi.mock('../logger.js', () => ({
@@ -70,15 +70,11 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
     await reaper.tick();
 
     // reaper:scan_complete is logger.debug (not info) — confirmed in source.
-    const scanComplete = debugMock.mock.calls.find(
-      (c) => c[0] === 'reaper:scan_complete',
-    );
+    const scanComplete = debugMock.mock.calls.find((c) => c[0] === 'reaper:scan_complete');
     // If reaped++/errors++ were mutated to --, the counts would be negative
     // (-1/-1) or stuck at zero. Genuine increments produce 1/1.
     expect(scanComplete).toBeDefined();
-    const payload = scanComplete?.[1] as
-      | { reaped?: number; errors?: number }
-      | undefined;
+    const payload = scanComplete?.[1] as { reaped?: number; errors?: number } | undefined;
     expect(payload?.reaped).toBe(1);
     expect(payload?.errors).toBe(1);
   });
@@ -93,9 +89,7 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
     mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
     // makeOnChainTuple already returns a tuple of length CREATED_BLOCK + 1
     // (the exact minimum). Mutation `<` -> `<=` would reject this valid tuple.
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.RESOLVED),
-    );
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
 
     const loggerMod = await import('../logger.js');
     const errorMock = vi.mocked(loggerMod.logger.error);
@@ -104,9 +98,7 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
     await reaper.tick();
 
     // Exact-length tuple must be accepted: NO duel_error log.
-    const tupleErrors = errorMock.mock.calls.filter(
-      (c) => c[0] === 'reaper:duel_error',
-    );
+    const tupleErrors = errorMock.mock.calls.filter((c) => c[0] === 'reaper:duel_error');
     expect(tupleErrors.length).toBe(0);
     // And the duel must self-heal as RESOLVED (proves the path completed)
     expect(mocks.duelState.resolveDuel).toHaveBeenCalled();
@@ -119,21 +111,15 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
    */
   it('MK-R-10 — notification undelivered logs warn when only ONE player fails', async () => {
     const reaper = createReaper(mocks);
-    mocks.duelState.getActiveDuels.mockReturnValue([
-      makeDuel({ createdAt: Date.now() - 60_000 }),
-    ]);
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
-    );
+    mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ createdAt: Date.now() - 60_000 })]);
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 1000n));
     mocks.publicClient.getBlockNumber.mockResolvedValue(1100n);
     mocks.creator.emergencyCancel.mockResolvedValue({
       status: 'sent',
       txHash: TX_HASH,
     });
     // p1 succeeds (notifyPlayer returns true), p2 fails (returns false)
-    mocks.sessions.notifyPlayer.mockImplementation((addr: string) =>
-      addr === PLAYER_A,
-    );
+    mocks.sessions.notifyPlayer.mockImplementation((addr: string) => addr === PLAYER_A);
 
     const loggerMod = await import('../logger.js');
     const warnMock = vi.mocked(loggerMod.logger.warn);
@@ -205,9 +191,7 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
     });
     const duel = makeDuel({ createdAt: Date.now() - 60_000 });
     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
-    );
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 1000n));
     // blocksElapsed = 50, threshold = 100 → soft timeout (no emergencyCancel)
     mocks.publicClient.getBlockNumber.mockResolvedValue(1050n);
 
@@ -234,9 +218,7 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
     const duel = makeDuel({ createdAt: Date.now() - 60_000 });
     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
     // Send PENDING (status=0) — neither RESOLVED, CANCELLED, nor ACTIVE
-    mocks.publicClient.readContract.mockResolvedValue(
-      makeOnChainTuple(DuelStatus.PENDING),
-    );
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.PENDING));
 
     const errorMock = vi.mocked((await import('../logger.js')).logger.error);
     errorMock.mockClear();
@@ -245,9 +227,7 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
 
     // Must log unexpected_status, NOT call emergencyCancel
     expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
-    const unexpected = errorMock.mock.calls.find(
-      (c) => c[0] === 'reaper:unexpected_status',
-    );
+    const unexpected = errorMock.mock.calls.find((c) => c[0] === 'reaper:unexpected_status');
     expect(unexpected).toBeDefined();
   });
 
@@ -282,5 +262,4 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
     expect(mocks.duelState.getActiveDuels).toHaveBeenCalled();
     reaper.stop();
   });
-
 });

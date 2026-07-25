@@ -1,8 +1,8 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useReadContract } from 'wagmi';
 import { formatUnits } from 'viem';
+import { useReadContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 
@@ -21,9 +21,7 @@ export function VerifyPage() {
   if (!duelIdParam) {
     return (
       <main className="px-8 pt-8">
-        <h1 className="font-display text-4xl font-semibold tracking-tighter">
-          Verificar duelo
-        </h1>
+        <h1 className="font-display text-4xl font-semibold tracking-tighter">Verificar duelo</h1>
         <p className="mt-4 text-text-secondary">
           Proporciona un identifier de duelo para verificar el resultado on-chain.
         </p>
@@ -69,13 +67,11 @@ function VerifyDuel({ duelId }: { duelId: bigint }) {
     );
   }
 
-  const [player1, player2, amount, gameType, tier, status] = data;
+  const [player1, player2, amount, gameType, _tier, status] = data;
 
   return (
     <main className="px-8 pt-8">
-      <h1 className="font-display text-4xl font-semibold tracking-tighter">
-        Verificar duelo
-      </h1>
+      <h1 className="font-display text-4xl font-semibold tracking-tighter">Verificar duelo</h1>
       <div className="mt-6 space-y-4">
         <div>
           <span className="text-text-secondary">Duelo:</span>{' '}

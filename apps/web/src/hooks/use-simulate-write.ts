@@ -1,7 +1,7 @@
 'use client';
 
-import { useSimulateContract, useWriteContract } from 'wagmi';
 import type { Abi, Address } from 'viem';
+import { useSimulateContract, useWriteContract } from 'wagmi';
 
 /**
  * Combined simulate + write hook for ERC-20 contract interactions.
@@ -52,11 +52,7 @@ export function useSimulateWrite({
     query: { enabled: enabled && !!account },
   });
 
-  const {
-    writeContract,
-    isPending,
-    error: writeError,
-  } = useWriteContract();
+  const { writeContract, isPending, error: writeError } = useWriteContract();
 
   return {
     simulateRequest: simulateData?.request,

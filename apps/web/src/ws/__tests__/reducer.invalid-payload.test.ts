@@ -14,7 +14,7 @@
  * silently wipe the active duel state.
  */
 
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/ws/lib/ws-log', () => {
   const callable = vi.fn();
@@ -22,11 +22,10 @@ vi.mock('@/ws/lib/ws-log', () => {
   return { wsLog: callable };
 });
 
- 
-import { INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-state';
-import { gameReducer } from '@/ws/state/game-reducer';
- 
 import { wsLog } from '@/ws/lib/ws-log';
+import { gameReducer } from '@/ws/state/game-reducer';
+
+import { type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 
 const STATE_WITH_DUEL: GameState = {
   ...INITIAL_GAME_STATE,
@@ -98,9 +97,6 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
     });
 
     expect(next).toBe(STATE_WITH_DUEL);
-    expect(wsLog).toHaveBeenCalledWith(
-      'ws:invalid_force_cancelled_payload',
-      expect.anything(),
-    );
+    expect(wsLog).toHaveBeenCalledWith('ws:invalid_force_cancelled_payload', expect.anything());
   });
 });

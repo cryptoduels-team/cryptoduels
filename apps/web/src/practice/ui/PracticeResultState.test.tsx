@@ -31,23 +31,17 @@ const DRAW_RESULT: PracticeResult = {
 
 describe('PracticeResultState — win/loss/draw outcomes', () => {
   it('PRS.1 — win outcome renders "Ganaste"', () => {
-    render(
-      <PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />,
-    );
+    render(<PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />);
     expect(screen.getByText(/Ganaste/i)).toBeInTheDocument();
   });
 
   it('PRS.2 — loss outcome renders "Perdiste"', () => {
-    render(
-      <PracticeResultState result={LOSS_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />,
-    );
+    render(<PracticeResultState result={LOSS_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />);
     expect(screen.getByText(/Perdiste/i)).toBeInTheDocument();
   });
 
   it('PRS.3 — draw outcome renders "Tablas"', () => {
-    render(
-      <PracticeResultState result={DRAW_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />,
-    );
+    render(<PracticeResultState result={DRAW_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />);
     expect(screen.getByText(/Tablas/i)).toBeInTheDocument();
   });
 });
@@ -65,18 +59,14 @@ describe('PracticeResultState — rival label', () => {
 describe('PracticeResultState — CTAs', () => {
   it('PRS.5 — "Jugar otra vez" button calls onRestart', () => {
     const onRestart = vi.fn();
-    render(
-      <PracticeResultState result={WIN_RESULT} onRestart={onRestart} onExit={vi.fn()} />,
-    );
+    render(<PracticeResultState result={WIN_RESULT} onRestart={onRestart} onExit={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /Jugar otra vez/i }));
     expect(onRestart).toHaveBeenCalledTimes(1);
   });
 
   it('PRS.6 — "Salir" button calls onExit', () => {
     const onExit = vi.fn();
-    render(
-      <PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={onExit} />,
-    );
+    render(<PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={onExit} />);
     fireEvent.click(screen.getByRole('button', { name: /Salir/i }));
     expect(onExit).toHaveBeenCalledTimes(1);
   });
@@ -84,9 +74,7 @@ describe('PracticeResultState — CTAs', () => {
 
 describe('PracticeResultState — no monetary content', () => {
   it('PRS.7 — no prize/fee/txHash/USDC text rendered', () => {
-    render(
-      <PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />,
-    );
+    render(<PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />);
     const text = document.body.textContent ?? '';
     expect(text).not.toMatch(/usdc/i);
     expect(text).not.toMatch(/txHash/i);
@@ -98,9 +86,7 @@ describe('PracticeResultState — no monetary content', () => {
 
 describe('PracticeResultState — accessibility', () => {
   it('PRS.8 — result heading has aria-live="assertive" or is in assertive region', () => {
-    render(
-      <PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />,
-    );
+    render(<PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />);
     // The result heading region should announce the outcome assertively
     const region = document.querySelector('[aria-live="assertive"]');
     expect(region).not.toBeNull();

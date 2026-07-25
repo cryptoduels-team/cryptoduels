@@ -10,7 +10,9 @@ import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
 describe('HistoryEmptyState', () => {
   it('HES.1 — renders the page-level h1 "Historial de duelos" + eyebrow', () => {
     render(<HistoryEmptyState />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Historial de duelos' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Historial de duelos' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Tu historial')).toBeInTheDocument();
   });
 

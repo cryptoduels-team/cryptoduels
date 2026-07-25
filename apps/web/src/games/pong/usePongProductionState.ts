@@ -6,15 +6,19 @@
  * authoritative — local physics never decides funds.
  */
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import { FIELD_HEIGHT, FIELD_WIDTH, type PongState } from '@cryptoduels/shared/src/games/pong/physics';
+import {
+  FIELD_HEIGHT,
+  FIELD_WIDTH,
+  type PongState,
+} from '@cryptoduels/shared/src/games/pong/physics';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { applySnapshot } from '@/games/pong/applySnapshot';
 import { createPredictor, onLocalInput, type PredictorState } from '@/games/pong/predictor';
 import { usePongRafLoop } from '@/games/pong/usePongRafLoop';
 import type { GameResult } from '@/games/types';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWsContext, type WsMessageListener } from '@/ws/WebSocketProvider';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 
 export interface UsePongProductionStateProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;

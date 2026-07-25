@@ -46,20 +46,15 @@ export function BotOfferState({
       role="status"
       aria-live="polite"
     >
-      <Robot
-        size={36}
-        weight="light"
-        aria-hidden="true"
-        className="text-text-secondary"
-      />
+      <Robot size={36} weight="light" aria-hidden="true" className="text-text-secondary" />
 
       <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-foreground text-center">
         Sin oponente humano disponible
       </h2>
 
       <p className="font-body text-[15px] font-normal text-text-secondary text-center">
-        Hemos buscado durante {formatElapsedTime(elapsedSeconds * 1000)}. ¿Quieres aceptar un
-        duelo contra un oponente bot?
+        Hemos buscado durante {formatElapsedTime(elapsedSeconds * 1000)}. ¿Quieres aceptar un duelo
+        contra un oponente bot?
       </p>
 
       <div className="flex flex-col items-center gap-1">
@@ -70,9 +65,7 @@ export function BotOfferState({
         >
           {secondsRemaining}
         </span>
-        <span className="font-body text-[12px] text-text-muted">
-          Decisión automática
-        </span>
+        <span className="font-body text-[12px] text-text-muted">Decisión automática</span>
       </div>
 
       <div className="mt-2 flex flex-row items-center gap-3">

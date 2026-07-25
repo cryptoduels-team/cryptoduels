@@ -56,7 +56,6 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
- 
 import { ScrollReveal } from '@/landing/ScrollReveal';
 
 describe('ScrollReveal — render contract', () => {

@@ -39,12 +39,28 @@ function Host({ onMount }: { onMount: (c: Captured) => void }) {
 
 function renderHost() {
   let captured: Captured | null = null;
-  const { unmount } = render(<Host onMount={(c) => { captured = c; }} />);
+  const { unmount } = render(
+    <Host
+      onMount={(c) => {
+        captured = c;
+      }}
+    />,
+  );
   if (!captured) throw new Error('Host did not mount');
   // Stub the bounding rect so the mouse formula is deterministic.
   const cap = captured as Captured;
   (cap.canvas as HTMLCanvasElement).getBoundingClientRect = () =>
-    ({ top: 0, left: 0, height: 500, width: 800, right: 800, bottom: 500, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    ({
+      top: 0,
+      left: 0,
+      height: 500,
+      width: 800,
+      right: 800,
+      bottom: 500,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }) as DOMRect;
   return { ...cap, unmount };
 }
 
@@ -182,18 +198,37 @@ function renderThrottleHost(spy: ReturnType<typeof vi.fn>) {
   };
   let captured: CapturedThrottle | null = null;
   const { unmount } = render(
-    <ThrottleHost onMount={(c) => { captured = c; }} paddleTargetRef={paddleTargetRef} />,
+    <ThrottleHost
+      onMount={(c) => {
+        captured = c;
+      }}
+      paddleTargetRef={paddleTargetRef}
+    />,
   );
   if (!captured) throw new Error('ThrottleHost did not mount');
   const cap = captured as CapturedThrottle;
   (cap.canvas as HTMLCanvasElement).getBoundingClientRect = () =>
-    ({ top: 0, left: 0, height: 500, width: 800, right: 800, bottom: 500, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    ({
+      top: 0,
+      left: 0,
+      height: 500,
+      width: 800,
+      right: 800,
+      bottom: 500,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }) as DOMRect;
   return { ...cap, unmount };
 }
 
 describe('usePongInput — throttle (production mode)', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('UPI.9 — 10 rapid mousemoves in 50ms → onPaddleTarget called ≤ 2 times', () => {
     const spy = vi.fn();
@@ -230,15 +265,15 @@ describe('usePongInput — throttle (production mode)', () => {
 
   it('UPI.11 — without onPaddleTarget (mock mode) → no dispatch, no crash', () => {
     const canvasRef = { current: null as HTMLCanvasElement | null };
-    const mouseYRef = { current: 0 };
-    const keysDownRef = { current: new Set<string>() };
+    const _mouseYRef = { current: 0 };
+    const _keysDownRef = { current: new Set<string>() };
 
-    let capturedCanvas: HTMLCanvasElement | null = null;
+    let _capturedCanvas: HTMLCanvasElement | null = null;
     const { unmount } = render(
       <canvas
         ref={(el) => {
           canvasRef.current = el;
-          capturedCanvas = el;
+          _capturedCanvas = el;
         }}
       />,
     );
@@ -307,4 +342,3 @@ describe('usePongInput — throttle (production mode)', () => {
     h.unmount();
   });
 });
-

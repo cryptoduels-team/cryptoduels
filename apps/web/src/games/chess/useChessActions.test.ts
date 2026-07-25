@@ -57,14 +57,13 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: () => {},
 }));
 
- 
 import {
   type ChessGameAction,
   type ChessGameState,
   chessGameReducer,
   initialChessGameState,
 } from '@/games/chess/chess-game-reducer';
- 
+
 import { useChessActions } from '@/games/chess/useChessActions';
 
 interface HookSetup {

@@ -8,7 +8,7 @@
  */
 
 import type { Redis } from 'ioredis';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isDuplicateWsMessage } from './dedup.js';
 
 function createMockRedis(): Redis {
@@ -61,12 +61,6 @@ describe('isDuplicateWsMessage', () => {
 
   it('uses SET NX EX (atomic claim) with correct TTL', async () => {
     await isDuplicateWsMessage(redis, 'player-1', 'corr-abc');
-    expect(redis.set).toHaveBeenCalledWith(
-      'ws:dedup:player-1:corr-abc',
-      '1',
-      'EX',
-      300,
-      'NX',
-    );
+    expect(redis.set).toHaveBeenCalledWith('ws:dedup:player-1:corr-abc', '1', 'EX', 300, 'NX');
   });
 });

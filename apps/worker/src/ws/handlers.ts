@@ -9,39 +9,39 @@ import crypto from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
+import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { WebSocket } from 'ws';
-import type { FencingToken } from '../concurrency/fencing-token.js';
-import type { Redis } from 'ioredis';
 import type { SiweVerifier } from '../auth/siwe.js';
 import type { ChessBot } from '../chess/bot.js';
 import type { ChessGameManager } from '../chess/game-manager.js';
+import type { FencingToken } from '../concurrency/fencing-token.js';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
 import type { DuelStateManager } from '../duels/state.js';
 import type { PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
-import type { MessageSerializer } from './message-serializer.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
-import { isDuplicateWsMessage } from './dedup.js';
-import { formatZodErrorTree } from './zod-errors.js';
+import { handleAcceptBot } from './commands/accept-bot.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
-import { handleAcceptBot } from './commands/accept-bot.js';
 import { handleChessResign } from './commands/chess-resign.js';
 import { handleChoose } from './commands/choose.js';
 import { handleJoinQueue } from './commands/join-queue.js';
 import { handleLeaveQueue } from './commands/leave-queue.js';
 import { handlePongPaddleInput } from './commands/pong-input.js';
 import { handlePongResign } from './commands/pong-resign.js';
+import { isDuplicateWsMessage } from './dedup.js';
 import type { DeliveryManager } from './delivery-manager.js';
+import type { MessageSerializer } from './message-serializer.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
 import { AuthMessageSchema, ClientMessageSchema } from './schemas.js';
 import type { SessionManager } from './sessions.js';
 import type { AuthenticatedWebSocket } from './types.js';
+import { formatZodErrorTree } from './zod-errors.js';
 
 /** Timeout in milliseconds for client requests with a correlationId. */
 export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
@@ -230,7 +230,7 @@ async function _handleMessageBody(
   // Dedup by correlationId — skip duplicate messages from same player.
   // correlationId is optional; clients that include it get idempotent processing.
   if ('correlationId' in msg && msg.correlationId && ws.address) {
-    if (deps.redis && await isDuplicateWsMessage(deps.redis, ws.address, msg.correlationId)) {
+    if (deps.redis && (await isDuplicateWsMessage(deps.redis, ws.address, msg.correlationId))) {
       logger.info('ws:duplicate_message', {
         address: ws.address,
         correlationId: msg.correlationId,
@@ -244,10 +244,7 @@ async function _handleMessageBody(
   // If the session is older than AUTH_SESSION_LIFETIME_MS, close with 4010.
   if (FUND_CRITICAL_TYPES.has(msg.type)) {
     const now = Date.now();
-    if (
-      ws.lastAuthValidation === 0 ||
-      now - ws.lastAuthValidation > AUTH_SESSION_LIFETIME_MS
-    ) {
+    if (ws.lastAuthValidation === 0 || now - ws.lastAuthValidation > AUTH_SESSION_LIFETIME_MS) {
       logger.warn('ws:revalidation_required', {
         address: ws.address,
         connectedAt: ws.connectedAt,
@@ -286,11 +283,7 @@ async function _handleMessageBody(
   switch (msg.type) {
     // --- Commands (mutate state) ---
     case 'queue:join':
-      await handleJoinQueue(
-        ws,
-        msg.payload as { tier: number; gameType?: GameType },
-        deps,
-      );
+      await handleJoinQueue(ws, msg.payload as { tier: number; gameType?: GameType }, deps);
       break;
     case 'queue:leave':
       await handleLeaveQueue(ws, deps);
@@ -304,11 +297,7 @@ async function _handleMessageBody(
 
     // --- Chess commands ---
     case 'chess:move':
-      await handleChessMove(
-        ws,
-        msg.payload as { duelId: string; move: string; fen: string },
-        deps,
-      );
+      await handleChessMove(ws, msg.payload as { duelId: string; move: string; fen: string }, deps);
       break;
     case 'chess:resign':
       await handleChessResign(ws, msg.payload as { duelId: string }, deps);

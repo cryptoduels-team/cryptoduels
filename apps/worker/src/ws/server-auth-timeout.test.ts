@@ -4,9 +4,9 @@
  * Verify that AUTH_TIMEOUT_MS is 10_000 (10s), not 45_000 (45s).
  */
 
-import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
 
 describe('Item 27 — Auth timeout 10s (AT)', () => {
   it('AT.1 — AUTH_TIMEOUT_MS is 10_000, not 45_000', () => {

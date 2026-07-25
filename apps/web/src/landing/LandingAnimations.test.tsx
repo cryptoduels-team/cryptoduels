@@ -18,13 +18,12 @@ vi.mock('gsap', () => ({
 }));
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
 
- 
-import * as Animations from '@/landing/LandingAnimations';
- 
 import { HeroReveal } from '@/landing/HeroReveal';
- 
+
+import * as Animations from '@/landing/LandingAnimations';
+
 import { ScrollReveal } from '@/landing/ScrollReveal';
- 
+
 import { StatsCounter } from '@/landing/StatsCounter';
 
 describe('LandingAnimations — re-exports', () => {

@@ -25,11 +25,7 @@
  */
 
 import { wsLog } from '@/ws/lib/ws-log';
-import {
-  type Action,
-  type GameState,
-  INITIAL_GAME_STATE,
-} from '@/ws/state/game-state';
+import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 
 /** Bot address from env — used to detect bot opponents on the client side */
 const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
@@ -61,7 +57,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
   }
   if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
   if (action.type === 'CLEAR_FORCE_CANCELLED') return { ...state, forceCancelledDuel: null };
-  if (action.type === 'CLEAR_PENDING_PONG_GAME_START') return { ...state, pendingPongGameStart: null };
+  if (action.type === 'CLEAR_PENDING_PONG_GAME_START')
+    return { ...state, pendingPongGameStart: null };
   if (action.type !== 'WS_MESSAGE') return state;
 
   const msg = action.payload;
@@ -290,8 +287,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // board for the wrong duel during play-again or reconnect-replay.
       // Accept ONLY when the client is in `matched` for the same duelId
       // (the server only emits chess:game_start after match:found).
-      if (state.matchPhase !== 'matched' || state.activeDuelId !== msg.payload.duelId)
-        return state;
+      if (state.matchPhase !== 'matched' || state.activeDuelId !== msg.payload.duelId) return state;
       return {
         ...state,
         pendingGameStart: {

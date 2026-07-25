@@ -1,4 +1,4 @@
-import { after } from "next/server";
+import { after } from 'next/server';
 
 /**
  * Schedules a function to run after the response is sent to the client.
@@ -18,18 +18,15 @@ import { after } from "next/server";
  * @param callback - Function to execute after response (sync or async)
  * @param label - Optional label for structured error logging context
  */
-export function scheduleAfterResponse(
-  callback: () => void | Promise<void>,
-  label?: string,
-): void {
+export function scheduleAfterResponse(callback: () => void | Promise<void>, label?: string): void {
   after(async () => {
     try {
       await callback();
     } catch (error) {
       console.error(
         JSON.stringify({
-          event: "scheduleAfterResponse",
-          action: label ?? "unknown",
+          event: 'scheduleAfterResponse',
+          action: label ?? 'unknown',
           error: error instanceof Error ? error.message : String(error),
         }),
       );

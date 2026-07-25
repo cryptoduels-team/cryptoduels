@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
 import { GameType } from '@cryptoduels/shared/src/types/duel';
+import { describe, expect, it } from 'vitest';
+import type { DuelResult } from '@/duels/types';
 import {
-  type LiveDuelState,
   initialLiveDuelState,
+  type LiveDuelState,
   liveDuelReducer,
 } from '@/duels/ui/live-duel-reducer';
-import type { DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
 
 const SAMPLE_DUEL_RESULT: DuelResult = {
@@ -63,10 +63,10 @@ describe('liveDuelReducer', () => {
   });
 
   it('CHOICE_MADE works for CRUZ as well', () => {
-    const after = liveDuelReducer(
-      initialLiveDuelState({ gameId: GameType.COIN_FLIP }),
-      { type: 'CHOICE_MADE', choice: 'CRUZ' },
-    );
+    const after = liveDuelReducer(initialLiveDuelState({ gameId: GameType.COIN_FLIP }), {
+      type: 'CHOICE_MADE',
+      choice: 'CRUZ',
+    });
     expect(after.playerChoice).toBe('CRUZ');
   });
 

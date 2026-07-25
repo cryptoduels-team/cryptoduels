@@ -9,7 +9,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <>
       <SkipLink />
       <StickyFloatingNav />
-      <main id="main-content" data-slot="main">{children}</main>
+      <main id="main-content" data-slot="main">
+        {children}
+      </main>
     </>
   );
 }

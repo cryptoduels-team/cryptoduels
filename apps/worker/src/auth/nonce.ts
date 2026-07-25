@@ -11,7 +11,6 @@
 
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
-import { logger } from '../logger.js';
 
 const NONCE_TTL_SECONDS = 300; // 5 minutes
 const NONCE_KEY_PREFIX = 'siwe:nonce:';
@@ -41,5 +40,7 @@ export class NonceManager {
     return val === 1;
   }
 
-  get size(): number { return 0; } // Redis manages memory
+  get size(): number {
+    return 0;
+  } // Redis manages memory
 }

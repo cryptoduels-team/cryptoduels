@@ -67,16 +67,17 @@ vi.mock('@/games/dice/DiceStatusText', () => ({
   ),
 }));
 
- 
 import { DiceAnimation } from '@/games/dice/DiceAnimation';
 
-const result = (overrides: Partial<{
-  winnerId: string;
-  loserId: string;
-  winnerDisplay: string;
-  loserDisplay: string;
-  isTie: boolean;
-}> = {}) => ({
+const result = (
+  overrides: Partial<{
+    winnerId: string;
+    loserId: string;
+    winnerDisplay: string;
+    loserDisplay: string;
+    isTie: boolean;
+  }> = {},
+) => ({
   winnerId: '0xwinner',
   loserId: '0xloser',
   winnerDisplay: '6',
@@ -88,9 +89,7 @@ const result = (overrides: Partial<{
 describe('DiceAnimation — render contract', () => {
   it('DA.1 — renders role="img" with aria-live="assertive" and resolving aria-label', () => {
     phaseRef.value = 'suspense';
-    render(
-      <DiceAnimation result={result()} playerAddress="0xwinner" onComplete={vi.fn()} />,
-    );
+    render(<DiceAnimation result={result()} playerAddress="0xwinner" onComplete={vi.fn()} />);
     const root = screen.getByRole('img');
     expect(root).toHaveAttribute('aria-live', 'assertive');
     expect(root).toHaveAttribute('aria-label', 'Resolviendo duelo...');
@@ -105,10 +104,7 @@ describe('DiceAnimation — render contract', () => {
         onComplete={vi.fn()}
       />,
     );
-    expect(screen.getByRole('img')).toHaveAttribute(
-      'aria-label',
-      'Resultado: Tú 5 — Oponente 2',
-    );
+    expect(screen.getByRole('img')).toHaveAttribute('aria-label', 'Resultado: Tú 5 — Oponente 2');
   });
 });
 

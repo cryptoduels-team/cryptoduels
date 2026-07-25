@@ -1,9 +1,9 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { formatRnsDisplay, useBatchRnsNames } from '@/shared/hooks/useBatchRnsNames';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
-import { useBatchRnsNames, formatRnsDisplay } from '@/shared/hooks/useBatchRnsNames';
 
 interface PlayerVsPlayerProps {
   playerAddress: string;
@@ -13,9 +13,20 @@ interface PlayerVsPlayerProps {
   isBot?: boolean;
 }
 
-function CircleLabel({ children, className, title }: { children: ReactNode; className?: string; title?: string }) {
+function CircleLabel({
+  children,
+  className,
+  title,
+}: {
+  children: ReactNode;
+  className?: string;
+  title?: string;
+}) {
   return (
-    <span className={cn('font-mono text-[12px] font-normal text-text-dimmed', className)} title={title}>
+    <span
+      className={cn('font-mono text-[12px] font-normal text-text-dimmed', className)}
+      title={title}
+    >
       {children}
     </span>
   );
@@ -76,7 +87,15 @@ function OpponentCircleSearching() {
   );
 }
 
-function OpponentCircleFound({ address, displayName, isBot }: { address: string; displayName?: string; isBot?: boolean }) {
+function OpponentCircleFound({
+  address,
+  displayName,
+  isBot,
+}: {
+  address: string;
+  displayName?: string;
+  isBot?: boolean;
+}) {
   const label = isBot ? 'Bot' : 'Oponente';
   return (
     <div className="flex flex-col items-center gap-3">
@@ -113,7 +132,9 @@ function OpponentCircleFound({ address, displayName, isBot }: { address: string;
           </div>
         </div>
       </div>
-      <CircleLabel title={address}>{isBot ? 'Bot transparente' : (displayName || truncateAddress(address))}</CircleLabel>
+      <CircleLabel title={address}>
+        {isBot ? 'Bot transparente' : displayName || truncateAddress(address)}
+      </CircleLabel>
     </div>
   );
 }
@@ -128,7 +149,8 @@ export function PlayerVsPlayer({
   const addresses = [playerAddress, ...(opponentAddress ? [opponentAddress] : [])];
   const rnsResults = useBatchRnsNames({ addresses });
   const playerName = formatRnsDisplay(rnsResults[0]);
-  const opponentName = opponentAddress && rnsResults[1] ? formatRnsDisplay(rnsResults[1]) : undefined;
+  const opponentName =
+    opponentAddress && rnsResults[1] ? formatRnsDisplay(rnsResults[1]) : undefined;
 
   return (
     <section className="flex items-center justify-center gap-16" aria-label="Jugadores enfrentados">

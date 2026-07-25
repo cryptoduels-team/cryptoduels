@@ -33,6 +33,7 @@ vi.mock('../infra/wide-logger.js', () => ({
     balanceChanged: vi.fn(),
   },
 }));
+
 import {
   COIN_FLIP,
   PLAYER_1 as PLAYER1,
@@ -50,11 +51,7 @@ const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
-function makeLog(
-  eventName: string,
-  args: Record<string, unknown>,
-  overrides?: Partial<Log>,
-): Log {
+function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === eventName,
   ) as AbiEvent | undefined;
@@ -134,16 +131,7 @@ function makePublicClient(
   vrfHash = '0x0000000000000000000000000000000000000000000000000000000000000000',
 ) {
   return {
-    readContract: vi.fn().mockResolvedValue([
-      PLAYER1,
-      PLAYER2,
-      1_000_000n,
-      0,
-      1,
-      1,
-      100n,
-      vrfHash,
-    ]),
+    readContract: vi.fn().mockResolvedValue([PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n, vrfHash]),
   };
 }
 
@@ -233,12 +221,10 @@ describe('EventProcessor mutation coverage', () => {
       });
 
       await ctx.processor.processLogs([log]);
-      const trackCallsAfterFirst = vi.mocked(ctx.deliveryManager.trackCritical).mock
-        .calls.length;
+      const trackCallsAfterFirst = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls.length;
 
       await ctx.processor.processLogs([log]);
-      const trackCallsAfterSecond = vi.mocked(ctx.deliveryManager.trackCritical).mock
-        .calls.length;
+      const trackCallsAfterSecond = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls.length;
 
       // Second processing must not duplicate the trackCritical calls
       expect(trackCallsAfterSecond).toBe(trackCallsAfterFirst);
@@ -313,8 +299,7 @@ describe('EventProcessor mutation coverage', () => {
      * MK-P-6 — L187 inverse: non-zero VRF hash → trackVrfRequest called.
      */
     it('non-zero VRF hash → trackVrfRequest IS called with hash + duelId', async () => {
-      const VRF_HASH =
-        '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+      const VRF_HASH = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
       const duelState = new DuelStateManager();
       const trackVrfSpy = vi.spyOn(duelState, 'trackVrfRequest');
       const sessions = makeSessions();
@@ -364,10 +349,7 @@ interface TestContext {
   processor: EventProcessor;
 }
 
-function createTestContext(opts?: {
-  noDeliveryManager?: boolean;
-  vrfHash?: string;
-}): TestContext {
+function createTestContext(opts?: { noDeliveryManager?: boolean; vrfHash?: string }): TestContext {
   const duelState = new DuelStateManager();
   const sessions = makeSessions();
   const matchmaking = new MatchmakingQueue();

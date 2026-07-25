@@ -115,8 +115,7 @@ function LiveMatchmakingInner() {
 
   // Game type is assigned by server for instant games, or pre-selected for skill
   const assignedGameId = ws.matchedGameType ?? preselectedGameId;
-  const assignedGameName =
-    assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
+  const assignedGameName = assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   const joinedRef = useRef(false);
@@ -206,9 +205,7 @@ function LiveMatchmakingInner() {
       type: 'queue:join',
       payload: {
         tier: tierId,
-        ...(isSkillGame && preselectedGameId !== null
-          ? { gameType: preselectedGameId }
-          : {}),
+        ...(isSkillGame && preselectedGameId !== null ? { gameType: preselectedGameId } : {}),
       },
     });
   }, [ws.state, ws.matchPhase, tierId, isSkillGame, preselectedGameId, ws.send]);
@@ -286,11 +283,7 @@ function LiveMatchmakingInner() {
       <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
         <AnimatePresence mode="wait">
           {isError ? (
-            <m.div
-              key="error"
-              {...FADE_PROPS}
-              className="flex flex-col items-center gap-4"
-            >
+            <m.div key="error" {...FADE_PROPS} className="flex flex-col items-center gap-4">
               <p className="font-body text-[15px] text-text-secondary text-center max-w-[320px]">
                 {(ws.lastError && ERROR_DESCRIPTIONS[ws.lastError]) ??
                   'No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'}
@@ -306,10 +299,7 @@ function LiveMatchmakingInner() {
               </m.button>
             </m.div>
           ) : isFound ? (
-            <m.div
-              key="found"
-              {...FADE_PROPS}
-            >
+            <m.div key="found" {...FADE_PROPS}>
               <FoundState
                 countdown={countdown}
                 gameName={assignedGameName}
@@ -317,17 +307,11 @@ function LiveMatchmakingInner() {
               />
             </m.div>
           ) : isMatching ? (
-            <m.div
-              key="matching"
-              {...FADE_PROPS}
-            >
+            <m.div key="matching" {...FADE_PROPS}>
               <MatchingState onCancel={handleCancel} />
             </m.div>
           ) : isOffered ? (
-            <m.div
-              key="offered"
-              {...FADE_PROPS}
-            >
+            <m.div key="offered" {...FADE_PROPS}>
               <BotOfferState
                 expiresInMs={ws.botOfferExpiresInMs ?? 0}
                 elapsedSeconds={Math.floor(elapsedMs / 1000)}
@@ -336,10 +320,7 @@ function LiveMatchmakingInner() {
               />
             </m.div>
           ) : (
-            <m.div
-              key="searching"
-              {...FADE_PROPS}
-            >
+            <m.div key="searching" {...FADE_PROPS}>
               <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
             </m.div>
           )}

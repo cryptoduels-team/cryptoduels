@@ -60,7 +60,9 @@ export function AmountInput({
               {label}
             </label>
           )}
-          {sublabel && <span className="font-body text-[12px] text-text-dimmed tabular-nums">{sublabel}</span>}
+          {sublabel && (
+            <span className="font-body text-[12px] text-text-dimmed tabular-nums">{sublabel}</span>
+          )}
         </div>
       )}
 

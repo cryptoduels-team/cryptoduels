@@ -8,13 +8,12 @@
  * the cell renderers are not exported standalone.
  */
 
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TransactionList } from '@/wallet/balance/TransactionList';
 import type { Transaction } from '@/wallet/data/transaction-types';
 
-const VALID_TX_HASH =
-  '0xabc123def456abc123def456abc123def456abc123def456abc123def456abc1' as const;
+const VALID_TX_HASH = '0xabc123def456abc123def456abc123def456abc123def456abc123def456abc1' as const;
 const VALID_TX_HASH_2 =
   '0xbcd234ef5678bcd234ef5678bcd234ef5678bcd234ef5678bcd234ef5678bcd2' as const;
 const INVALID_TX_HASH = '0xnot-a-real-hash' as const;
@@ -135,7 +134,9 @@ describe('transaction-columns — cell renderers (tested via real TransactionLis
   it('TC.7 — description and relativeTime are both rendered in the row', () => {
     render(
       <TransactionList
-        transactions={[makeTx({ description: 'Victoria: Cara o cruz', relativeTime: 'Hace 3 horas' })]}
+        transactions={[
+          makeTx({ description: 'Victoria: Cara o cruz', relativeTime: 'Hace 3 horas' }),
+        ]}
       />,
     );
     expect(screen.getByText('Victoria: Cara o cruz')).toBeInTheDocument();

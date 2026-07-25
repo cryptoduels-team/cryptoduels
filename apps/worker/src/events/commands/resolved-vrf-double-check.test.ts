@@ -11,10 +11,10 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { DuelStateManager } from '../../duels/state.js';
-import { handleDuelResolved } from './resolved.js';
-import type { DuelResolvedArgs } from '../types.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
 import type { SessionManager } from '../../ws/sessions.js';
+import type { DuelResolvedArgs } from '../types.js';
+import { handleDuelResolved } from './resolved.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -116,8 +116,8 @@ describe('VRF double-check in handleDuelResolved', () => {
     // The duel should now be resolved
     const resolved = duelState.getDuel(duelId);
     expect(resolved).toBeDefined();
-    expect(resolved!.status).toBe('RESOLVED');
-    expect(resolved!.winner).toBe(PLAYER_A);
+    expect(resolved?.status).toBe('RESOLVED');
+    expect(resolved?.winner).toBe(PLAYER_A);
   });
 
   it('T.2 — RESOLVED duel → skip resolution, log vrf_duplicate_ignored', async () => {
@@ -130,7 +130,7 @@ describe('VRF double-check in handleDuelResolved', () => {
 
     // The duel should NOT be re-resolved (idempotent)
     const resolved = duelState.getDuel(duelId);
-    expect(resolved!.status).toBe('RESOLVED');
+    expect(resolved?.status).toBe('RESOLVED');
     // Should have logged vrf_duplicate_ignored
     const { logger } = await import('../../logger.js');
     expect(logger.info).toHaveBeenCalledWith(
@@ -149,8 +149,8 @@ describe('VRF double-check in handleDuelResolved', () => {
 
     // CANCELLED should be overridden to RESOLVED — on-chain VRF is authoritative
     const final = duelState.getDuel(duelId);
-    expect(final!.status).toBe('RESOLVED');
-    expect(final!.winner).toBe(PLAYER_A);
+    expect(final?.status).toBe('RESOLVED');
+    expect(final?.winner).toBe(PLAYER_A);
   });
 
   it('T.4 — non-ACTIVE duel (any status) → skip and log vrf_duplicate_ignored', async () => {
@@ -165,7 +165,7 @@ describe('VRF double-check in handleDuelResolved', () => {
 
     // Winner should NOT have changed — resolution was skipped
     const final = duelState.getDuel(duelId);
-    expect(final!.status).toBe('RESOLVED');
+    expect(final?.status).toBe('RESOLVED');
     // The original winner should be preserved (not overwritten by this duplicate)
     const { logger } = await import('../../logger.js');
     expect(logger.info).toHaveBeenCalledWith(

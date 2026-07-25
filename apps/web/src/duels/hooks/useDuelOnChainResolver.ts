@@ -15,11 +15,12 @@ import { useEffect, useRef } from 'react';
 import type { PublicClient } from 'viem';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
-import { classifyDuelStatus } from '@/duels/lib/duel-status';
-import type { DuelPhase } from '@/duels/types';
-import type { DuelResolvedPayload, MatchPhase } from '@/ws/WebSocketProvider';
-import type { UseDuelOnChainResolverParams, ResolveCallbackData } from './useDuelOnChainResolver.types';
 import { buildDuelResultFromEvent } from '@/duels/lib/build-duel-result';
+import { classifyDuelStatus } from '@/duels/lib/duel-status';
+import type {
+  ResolveCallbackData,
+  UseDuelOnChainResolverParams,
+} from './useDuelOnChainResolver.types';
 
 /**
  * Handles on-chain duel resolution via two paths:

@@ -50,9 +50,7 @@ describe('generateMatchEventKey', () => {
   });
 
   test('each call produces a unique key (monotonic counter)', () => {
-    const keys = Array.from({ length: 10 }, () =>
-      generateMatchEventKey(alice, bob, 0, 1),
-    );
+    const keys = Array.from({ length: 10 }, () => generateMatchEventKey(alice, bob, 0, 1));
     const unique = new Set(keys);
     expect(unique.size).toBe(10);
   });

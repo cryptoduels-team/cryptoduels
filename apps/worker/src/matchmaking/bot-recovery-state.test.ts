@@ -28,11 +28,7 @@ vi.mock('../logger.js', () => ({
 
 import { BOT } from '../__tests__/factories/constants.js';
 import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
-import {
-  attemptBotRecovery,
-  type RecoveryDeps,
-  resetBotRecoveryState,
-} from './bot-recovery.js';
+import { attemptBotRecovery, type RecoveryDeps, resetBotRecoveryState } from './bot-recovery.js';
 import type { MatchmakingQueue } from './queue.js';
 
 // ── Local aliases ────────────────────────────────────────────────────
@@ -89,7 +85,7 @@ describe("GAP-16: clearBotLocalState doesn't remove bot from sorted set", () => 
     expect(await queue.isInDuel(BOT_ADDRESS)).toBe(true);
 
     // Run recovery — should clear local state
-    const recovered = await attemptBotRecovery(BOT_ADDRESS, deps);
+    const _recovered = await attemptBotRecovery(BOT_ADDRESS, deps);
 
     // Contract: clearBotLocalState wipes BOTH the in-duel flag and the
     // queue sorted-set entry. A half-cleanup would let scheduleBotMatch
@@ -131,7 +127,7 @@ describe("GAP-16: clearBotLocalState doesn't remove bot from sorted set", () => 
     }
 
     // Verify clearDuel was called (spy on the method)
-    const clearSpy = vi.spyOn(queue, 'clearDuel');
+    const _clearSpy = vi.spyOn(queue, 'clearDuel');
     // The clearDuel was already called during recovery.
     // We just verify the function didn't throw.
     // If we reach this point, the test passed — no error from clearBotLocalState.

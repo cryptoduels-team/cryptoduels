@@ -19,7 +19,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
- 
 import { CommandPalette } from '@/shared/ui/CommandPalette';
 
 beforeEach(() => {

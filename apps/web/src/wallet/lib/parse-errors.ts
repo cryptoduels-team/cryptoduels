@@ -19,10 +19,7 @@ import { BaseError, InsufficientFundsError, UserRejectedRequestError } from 'vie
  * verbose message does not contain the expected substring (e.g.
  * InsufficientFundsError says "The total cost..." not "insufficient funds").
  */
-function walkViem<T extends BaseError>(
-  err: unknown,
-  predicate: (e: unknown) => e is T,
-): T | null {
+function walkViem<T extends BaseError>(err: unknown, predicate: (e: unknown) => e is T): T | null {
   if (!(err instanceof BaseError)) return null;
   return (err.walk(predicate) as T | undefined) ?? null;
 }

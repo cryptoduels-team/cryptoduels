@@ -38,11 +38,7 @@ class ModelQueue {
   // address -> partner address (only while matched, before clearDuel)
   readonly partners = new Map<string, string>();
 
-  addPlayer(
-    addr: string,
-    tier: number,
-    game: number,
-  ): { success: boolean; errorCode?: string } {
+  addPlayer(addr: string, tier: number, game: number): { success: boolean; errorCode?: string } {
     if (this.playerQueues.has(addr)) {
       return { success: false, errorCode: 'ALREADY_IN_QUEUE' };
     }
@@ -134,9 +130,7 @@ class AddPlayerCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue> 
   toString = () => `addPlayer(${this.addr.slice(0, 6)}, ${this.tier}, ${this.game})`;
 }
 
-class RemovePlayerCommand
-  implements fc.AsyncCommand<ModelQueue, MatchmakingQueue>
-{
+class RemovePlayerCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue> {
   constructor(readonly addr: `0x${string}`) {}
 
   check = (_m: ModelQueue) => true;
@@ -151,7 +145,10 @@ class RemovePlayerCommand
 }
 
 class TryMatchCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue> {
-  constructor(readonly tier: number, readonly game: GameType) {}
+  constructor(
+    readonly tier: number,
+    readonly game: GameType,
+  ) {}
 
   check = (_m: ModelQueue) => true;
 
@@ -188,9 +185,7 @@ class ClearDuelCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue> 
   toString = () => `clearDuel(${this.addr.slice(0, 6)})`;
 }
 
-class CheckObservablesCommand
-  implements fc.AsyncCommand<ModelQueue, MatchmakingQueue>
-{
+class CheckObservablesCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue> {
   constructor(readonly addr: `0x${string}`) {}
 
   check = (_m: ModelQueue) => true;
@@ -221,9 +216,7 @@ const arbTier = fc.constantFrom(1, 2, 3);
 const arbGame = fc.constantFrom(0, 1, 2) as fc.Arbitrary<GameType>;
 
 const arbCommands: fc.Arbitrary<fc.AsyncCommand<ModelQueue, MatchmakingQueue>>[] = [
-  fc
-    .tuple(arbAddr, arbTier, arbGame)
-    .map(([a, t, g]) => new AddPlayerCommand(a, t, g)),
+  fc.tuple(arbAddr, arbTier, arbGame).map(([a, t, g]) => new AddPlayerCommand(a, t, g)),
   arbAddr.map((a) => new RemovePlayerCommand(a)),
   fc.tuple(arbTier, arbGame).map(([t, g]) => new TryMatchCommand(t, g)),
   arbAddr.map((a) => new ClearDuelCommand(a)),
@@ -235,16 +228,13 @@ const arbCommands: fc.Arbitrary<fc.AsyncCommand<ModelQueue, MatchmakingQueue>>[]
 describe('Model-based: MatchmakingQueue equivalent to abstract model after every command', () => {
   it('any random sequence of ops keeps real and model in lockstep', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.commands(arbCommands, { maxCommands: 50 }),
-        async (cmds) => {
-          const setup: () => SystemPair = () => ({
-            model: new ModelQueue(),
-            real: new MatchmakingQueue(),
-          });
-          await fc.asyncModelRun(setup, cmds);
-        },
-      ),
+      fc.asyncProperty(fc.commands(arbCommands, { maxCommands: 50 }), async (cmds) => {
+        const setup: () => SystemPair = () => ({
+          model: new ModelQueue(),
+          real: new MatchmakingQueue(),
+        });
+        await fc.asyncModelRun(setup, cmds);
+      }),
       { numRuns: 50 },
     );
   });

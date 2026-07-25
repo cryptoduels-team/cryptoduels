@@ -76,8 +76,7 @@ function buildBundle(opts: BuildOpts = {}): Bundle {
   const enqueue = vi.fn(async (_key: string, fn: (nonce: number) => Promise<unknown>) => fn(42));
   const writeContract = vi.fn().mockResolvedValue(TX_HASH);
   const simulateContract =
-    opts.simulateImpl ??
-    vi.fn().mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } });
+    opts.simulateImpl ?? vi.fn().mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } });
   const readContract = opts.readContractImpl ?? vi.fn().mockResolvedValue(100_000_000_000_000n);
 
   const publicClient = {

@@ -25,8 +25,9 @@ vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
       isError: false,
     })),
   ),
-  formatRnsDisplay: vi.fn((result: { name: string | null; address: string }) =>
-    result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
+  formatRnsDisplay: vi.fn(
+    (result: { name: string | null; address: string }) =>
+      result.name || `${result.address.slice(0, 6)}...${result.address.slice(-4)}`,
   ),
 }));
 
@@ -68,7 +69,6 @@ vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
   return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234abcd1234') };
 });
 
- 
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
 
 beforeEach(() => {
@@ -102,9 +102,7 @@ describe('LiveMatchmaking — pending phase (matchPhase="pending")', () => {
   it('LM.P1 — ws.matchPhase="pending": shows "Emparejando…" heading', () => {
     mockWs.matchPhase = 'pending';
     render(<LiveMatchmaking />);
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Emparejando…' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Emparejando…' })).toBeInTheDocument();
   });
 
   it('LM.P2 — ws.matchPhase="pending": does NOT show frozen "Buscando oponente…" heading', () => {
@@ -118,9 +116,7 @@ describe('LiveMatchmaking — pending phase (matchPhase="pending")', () => {
   it('LM.P3 — ws.matchPhase="pending": shows subtitle text about preparing duel', () => {
     mockWs.matchPhase = 'pending';
     render(<LiveMatchmaking />);
-    expect(
-      screen.getByText('Oponente encontrado, preparando duelo…'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Oponente encontrado, preparando duelo…')).toBeInTheDocument();
   });
 
   it('LM.P4 — ws.matchPhase="pending": cancel button navigates to /lobby', () => {
@@ -139,9 +135,7 @@ describe('LiveMatchmaking — pending timeout', () => {
     render(<LiveMatchmaking />);
 
     // Initially in matching state
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Emparejando…' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Emparejando…' })).toBeInTheDocument();
 
     // Advance past the pending timeout (15 seconds)
     act(() => {

@@ -146,9 +146,9 @@ export function getQueueTimeout(tierUsdc: number): number {
 
 // ── Stale Entry Expiry ─────────────────────────────────────────────────
 
-import type { Redis } from 'ioredis';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { Redis } from 'ioredis';
 import { PLAYER_KEY, QUEUE_KEY } from './redis-queue-keys.js';
 
 /**

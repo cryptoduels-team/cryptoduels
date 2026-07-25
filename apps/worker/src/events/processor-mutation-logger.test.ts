@@ -48,11 +48,7 @@ const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
-function makeLog(
-  eventName: string,
-  args: Record<string, unknown>,
-  overrides?: Partial<Log>,
-): Log {
+function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === eventName,
   ) as AbiEvent | undefined;
@@ -132,16 +128,7 @@ function makePublicClient(
   vrfHash = '0x0000000000000000000000000000000000000000000000000000000000000000',
 ) {
   return {
-    readContract: vi.fn().mockResolvedValue([
-      PLAYER1,
-      PLAYER2,
-      1_000_000n,
-      0,
-      1,
-      1,
-      100n,
-      vrfHash,
-    ]),
+    readContract: vi.fn().mockResolvedValue([PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n, vrfHash]),
   };
 }
 
@@ -212,9 +199,7 @@ describe('EventProcessor mutation coverage — logger', () => {
       const { wideLogger } = await import('../infra/wide-logger.js');
       const balanceMock = vi.mocked(wideLogger.balanceChanged);
       expect(balanceMock).toHaveBeenCalled();
-      const arg = balanceMock.mock.calls[0]?.[0] as
-        | { txHash?: string; type?: string }
-        | undefined;
+      const arg = balanceMock.mock.calls[0]?.[0] as { txHash?: string; type?: string } | undefined;
       expect(arg?.type).toBe('deposit');
       expect(arg?.txHash).toBe(TX);
     });
@@ -236,9 +221,7 @@ describe('EventProcessor mutation coverage — logger', () => {
       const { wideLogger } = await import('../infra/wide-logger.js');
       const balanceMock = vi.mocked(wideLogger.balanceChanged);
       expect(balanceMock).toHaveBeenCalled();
-      const arg = balanceMock.mock.calls[0]?.[0] as
-        | { txHash?: string; type?: string }
-        | undefined;
+      const arg = balanceMock.mock.calls[0]?.[0] as { txHash?: string; type?: string } | undefined;
       expect(arg?.type).toBe('withdrawal');
       expect(arg?.txHash).toBe(TX);
     });
@@ -286,7 +269,7 @@ describe('EventProcessor mutation coverage — logger', () => {
           tierId: 1,
           entryAmount: 1_000_000n,
         },
-        { transactionHash: (TX_BASE + '01') as `0x${string}` },
+        { transactionHash: `${TX_BASE}01` as `0x${string}` },
       );
       const resolvedLog = makeLog(
         'DuelResolved',
@@ -298,22 +281,22 @@ describe('EventProcessor mutation coverage — logger', () => {
           prize: 1_900_000n,
           fee: 100_000n,
         },
-        { logIndex: 1, transactionHash: (TX_BASE + '02') as `0x${string}` },
+        { logIndex: 1, transactionHash: `${TX_BASE}02` as `0x${string}` },
       );
       const cancelledLog = makeLog(
         'DuelCancelled',
         { duelId: 99n },
-        { logIndex: 2, transactionHash: (TX_BASE + '03') as `0x${string}` },
+        { logIndex: 2, transactionHash: `${TX_BASE}03` as `0x${string}` },
       );
       const depositedLog = makeLog(
         'Deposited',
         { player: PLAYER1, amount: 5_000_000n },
-        { logIndex: 3, transactionHash: (TX_BASE + '04') as `0x${string}` },
+        { logIndex: 3, transactionHash: `${TX_BASE}04` as `0x${string}` },
       );
       const withdrawnLog = makeLog(
         'Withdrawn',
         { player: PLAYER1, amount: 1_000_000n },
-        { logIndex: 4, transactionHash: (TX_BASE + '05') as `0x${string}` },
+        { logIndex: 4, transactionHash: `${TX_BASE}05` as `0x${string}` },
       );
 
       await processor.processLogs([
@@ -326,9 +309,7 @@ describe('EventProcessor mutation coverage — logger', () => {
 
       // CRITICAL: with bus undefined and the `?.` chain intact, NO log
       // should fire as 'events:process_log_failed'.
-      const failedLogs = errorMock.mock.calls.filter(
-        (c) => c[0] === 'events:process_log_failed',
-      );
+      const failedLogs = errorMock.mock.calls.filter((c) => c[0] === 'events:process_log_failed');
       expect(failedLogs.length).toBe(0);
     });
   });

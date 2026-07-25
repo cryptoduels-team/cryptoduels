@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
 import Redis from 'ioredis-mock';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { FencingToken } from './fencing-token.js';
 
 describe('FencingToken', () => {

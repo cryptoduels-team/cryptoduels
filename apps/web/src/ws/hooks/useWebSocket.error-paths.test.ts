@@ -90,12 +90,11 @@ class MockWebSocket {
   }
 }
 
- 
 import { useAccount, useConnectorClient } from 'wagmi';
- 
-import { useWebSocket } from './useWebSocket';
- 
+
 import { wsLog } from '@/ws/lib/ws-log';
+
+import { useWebSocket } from './useWebSocket';
 
 const WS_URL = 'wss://test.cryptoduels.com/ws';
 const PLAYER_ADDRESS = '0xAbCdEf0123456789AbCdEf0123456789AbCdEf01';
@@ -310,7 +309,7 @@ describe('useWebSocket — error/edge paths', () => {
       const ws = MockWebSocket.lastInstance();
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await act(async () => {
-        ws.simulateMessage({ type: 'nonce', nonce: 'n' + i });
+        ws.simulateMessage({ type: 'nonce', nonce: `n${i}` });
       });
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await act(async () => {
@@ -375,7 +374,12 @@ describe('useWebSocket — error/edge paths', () => {
 
       // Send a message that triggers onMessage — consumer error should propagate
       await act(async () => {
-        ws.simulateMessage({ type: 'duel_resolved', duelId: '0xabc', winner: '0x123', seed: '0xdef' });
+        ws.simulateMessage({
+          type: 'duel_resolved',
+          duelId: '0xabc',
+          winner: '0x123',
+          seed: '0xdef',
+        });
       });
 
       // Error should be logged with message type for debugging
@@ -411,13 +415,23 @@ describe('useWebSocket — error/edge paths', () => {
     // Send first message with correlationId 'dup-test'
     act(() => {
       // biome-ignore lint/suspicious/noExplicitAny: test — partial ClientMessage
-      result.current.send({ type: 'join_queue', gameType: 'coin_flip', tier: 'standard', correlationId: 'dup-test' } as any);
+      result.current.send({
+        type: 'join_queue',
+        gameType: 'coin_flip',
+        tier: 'standard',
+        correlationId: 'dup-test',
+      } as any);
     });
 
     // Send second message with SAME correlationId (client retry)
     act(() => {
       // biome-ignore lint/suspicious/noExplicitAny: test — partial ClientMessage
-      result.current.send({ type: 'join_queue', gameType: 'coin_flip', tier: 'standard', correlationId: 'dup-test' } as any);
+      result.current.send({
+        type: 'join_queue',
+        gameType: 'coin_flip',
+        tier: 'standard',
+        correlationId: 'dup-test',
+      } as any);
     });
 
     // Advance past timeout — only ONE timeout should fire (the second one)
@@ -428,17 +442,16 @@ describe('useWebSocket — error/edge paths', () => {
     // Should only log one timeout, not two
     const wsLogMock = wsLog as unknown as ReturnType<typeof vi.fn>;
     const timeoutLogs = wsLogMock.mock.calls.filter(
-      (call: unknown[]) => call[0] === 'ws:request_timeout' && (call[1] as Record<string, unknown>)?.correlationId === 'dup-test',
+      (call: unknown[]) =>
+        call[0] === 'ws:request_timeout' &&
+        (call[1] as Record<string, unknown>)?.correlationId === 'dup-test',
     );
     expect(timeoutLogs).toHaveLength(1);
   });
 
   it('UW.E12 — no dead cleanup function exists in send() (MEDIUM #7)', () => {
     // Verify that the unused cleanup closure was removed
-    const src = readFileSync(
-      resolve(import.meta.dirname, 'useWebSocket.ts'),
-      'utf8',
-    );
+    const src = readFileSync(resolve(import.meta.dirname, 'useWebSocket.ts'), 'utf8');
     // The old dead code had: const cleanup = () => { ... } inside send()
     // After fix, this pattern should not exist
     const sendBlock = src.slice(src.indexOf('const send = (msg'));

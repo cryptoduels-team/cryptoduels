@@ -7,9 +7,9 @@
  * against concurrent matchmaking actions for the same address.
  */
 
+import type { BotDeps } from '../../matchmaking/bot.js';
 import { acceptBotMatch } from '../../matchmaking/bot-consent.js';
 import { buildConsentDeps } from '../../matchmaking/bot-consent-wiring.js';
-import type { BotDeps } from '../../matchmaking/bot.js';
 import type { HandlerDeps } from '../handlers.js';
 import type { AuthenticatedWebSocket } from '../types.js';
 

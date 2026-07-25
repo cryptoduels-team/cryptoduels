@@ -63,9 +63,7 @@ describe('DoubleBezelCard — variant branches', () => {
 
 describe('DoubleBezelCard — className passthrough', () => {
   it('DBC.7 — className prop is applied to the inner card', () => {
-    const { container } = render(
-      <DoubleBezelCard className="my-inner-extra">x</DoubleBezelCard>,
-    );
+    const { container } = render(<DoubleBezelCard className="my-inner-extra">x</DoubleBezelCard>);
     expect(container.querySelector('[data-slot="card-inner"]')).toHaveClass('my-inner-extra');
   });
 

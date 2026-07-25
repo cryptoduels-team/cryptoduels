@@ -48,7 +48,7 @@ export function handleChessDrawOffer(
 
   // Game may have ended if opponent already offered (auto-accept by manager)
   const snapshot = deps.chessManager.getGameSnapshot(duelId);
-  if (!snapshot || snapshot.status !== 'active') return; // Game ended or resolving (draw accepted via double-offer)
+  if (snapshot?.status !== 'active') return; // Game ended or resolving (draw accepted via double-offer)
 
   // Notify opponent about the draw offer
   const opponent =

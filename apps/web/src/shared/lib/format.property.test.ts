@@ -23,14 +23,12 @@ const arbSignedMicroUsdc = fc.bigInt({ min: -1_000_000_000_000n, max: 1_000_000_
 
 // 40-hex-char address arbitrary (same pattern as reducer.property.test.ts —
 // fast-check 4.7 removed `hexaString`, so we build from bytes).
-const arbAddress = fc
-  .uint8Array({ minLength: 20, maxLength: 20 })
-  .map(
-    (bytes) =>
-      `0x${Array.from(bytes)
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('')}`,
-  );
+const arbAddress = fc.uint8Array({ minLength: 20, maxLength: 20 }).map(
+  (bytes) =>
+    `0x${Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')}`,
+);
 
 describe('USDCFormatters · property-based invariants', () => {
   // ─── INV-FormatUsdcNeverRoundsUp ───────────────────────────────────────
