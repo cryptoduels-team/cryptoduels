@@ -72,15 +72,15 @@ async function deployV2Fixture() {
   const usdc = getContract({
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   const vrfCoordinatorDeployed = await viem.deployContract('MockVRFCoordinator');
   const vrfCoordinator = getContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfCoordinatorDeployed.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   const resolver = await viem.deployContract('GameResolver');
 
@@ -106,15 +106,15 @@ async function deployV2Fixture() {
   const vaultV1 = getContract({
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   // V2 ABI subset handle (new functions only) — same address, different typed view.
   const vaultV2 = getContract({
     abi: V2_ABI,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner },
-  });
+    client: { public: publicClient, wallet: owner } as any,
+  }) as any;
 
   // Mint + approve + tier setup (mirror deployFixture)
   const MINT = parseUnits('1000', 6);
