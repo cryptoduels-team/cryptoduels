@@ -50,56 +50,54 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Pre-populate Hardhat 3 compiler cache
+      - name: Start local Solc mirror proxy
         run: |
-          CACHE_DIR="$HOME/.cache/hardhat-nodejs/compilers-v3"
-          mkdir -p "$CACHE_DIR/linux/amd64"
+          # Write proxy script to file to avoid YAML issues with inline code
+          cat > /tmp/solc-proxy.js << 'PROXYEOF'
+          const http = require('http')
+          const https = require('https')
 
-          # Download the solc binary
-          curl -fsSL -o "$CACHE_DIR/linux/amd64/solc-v0.8.28" \
-            "https://ghproxy.com/https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/bin/linux-amd64/solc-v0.8.28"
-          chmod +x "$CACHE_DIR/linux/amd64/solc-v0.8.28"
+          const server = http.createServer((req, res) => {
+            // binaries.soliditylinux.org/linux/amd64/ -> gh-pages/linux-amd64/
+            // Path mapping: /linux/amd64 -> /linux-amd64 (hyphen instead of slash)
+            const target = req.url.replace('/linux/amd64', '/linux-amd64')
+            const fullUrl = 'https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages' + target
+            console.log('Proxying:', req.url, '->', fullUrl)
 
-          # Create minimal list.json that passes Hardhat 3 validation
-          # IMPORTANT: no leading whitespace (use | instead of <<)
-          printf '%s\n' '{' \
-            '  "builds": [' \
-            '    {"path":"solc-v0.8.28","version":"0.8.28","longVersion":"0.8.28","url":"http://dummy","platforms":["linux-amd64"]}' \
-            '  ],' \
-            '  "releases":{"0.8.28":"solc-v0.8.28"}' \
-            '}' > "$CACHE_DIR/linux/amd64/list.json"
+            https.get(fullUrl, (proxyRes) => {
+              if (proxyRes.statusCode >= 400) {
+                res.writeHead(proxyRes.statusCode)
+                res.end()
+                return
+              }
+              proxyRes.pipe(res)
+            }).on('error', (err) => {
+              console.error('Proxy error:', err.message, req.url)
+              res.writeHead(502)
+              res.end('Proxy error: ' + err.message)
+            })
+          })
 
-          echo "list.json content:"
-          cat "$CACHE_DIR/linux/amd64/list.json"
+          server.listen(8089, '127.0.0.1', () => {
+            console.log('Solc mirror proxy running on port 8089')
+          })
+          PROXYEOF
+
+          node /tmp/solc-proxy.js &
+          sleep 2
+
+          echo "Test proxy:"
+          curl -s "http://127.0.0.1:8089/linux-amd64/list.json" | head -c 200
           echo ""
-          echo "Verify list.json parses:"
-          node -e "console.log(JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')))" < "$CACHE_DIR/linux/amd64/list.json"
-          echo "Files:"
-          ls -la "$CACHE_DIR/linux/amd64/"
 
-      - name: Verify Hardhat 3 cache read
+      - name: Patch Hardhat 3 compiler URL to use local mirror
+        working-directory: contracts
         run: |
-          node -e "
-            const fs = require('fs')
-            const listPath = process.env.HOME + '/.cache/hardhat-nodejs/compilers-v3/linux/amd64/list.json'
-            console.log('Reading list.json from:', listPath)
-            const content = fs.readFileSync(listPath, 'utf8')
-            console.log('Content:', content.substring(0, 200))
-            try {
-              const list = JSON.parse(content)
-              console.log('Parsed OK')
-              console.log('Builds:', JSON.stringify(list.builds))
-              const versions = new Set(list.builds.map(b => b.version))
-              console.log('Versions:', [...versions])
-              console.log('Has 0.8.28:', versions.has('0.8.28'))
-              console.log('Build path starts solc-v:', list.builds[0].path.startsWith('solc-v'))
-              console.log('URL undefined check:', list.builds[0].url === undefined)
-              const shouldDownload = list.builds.some(b => b.path.startsWith('solc-v') && b.url === undefined)
-              console.log('shouldDownload (old cache check):', shouldDownload)
-            } catch (e) {
-              console.error('Parse error:', e.message)
-            }
-          "
+          sed -i 's|https://binaries\.soliditylinux\.org|http://127.0.0.1:8089|g' \
+            node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
+
+          echo "Patched URL:"
+          grep "COMPILER_REPOSITORY_URL" node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
 
       - name: Compile contracts
         working-directory: contracts
