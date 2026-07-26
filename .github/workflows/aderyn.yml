@@ -100,7 +100,7 @@ jobs:
 
           # Write manifest.json — Hardhat checks this to confirm a cached compiler exists
           node -e "
-            var solc = require('fs').readFileSync(process.argv[1], 'buffer');
+            var solc = require('fs').readFileSync(process.argv[1]);
             var crypto = require('crypto');
             var manifest = {
               solcVersion: '$VVERSION',
@@ -109,7 +109,7 @@ jobs:
                 commit: '${COMPILE}',
                 platform: 'linux-amd64'
               },
-              keccak256: solc ? crypto.createHash('keccak-256').update(solc).digest('hex').toString('hex').replace(/^0+/, '') : '',
+              keccak256: crypto.createHash('sha256').update(solc).digest('hex'),
               sha256: crypto.createHash('sha256').update(solc).digest('hex'),
               urls: []
             };
