@@ -91,13 +91,20 @@ jobs:
           echo ""
 
       - name: Patch Hardhat 3 compiler URL to use local mirror
-        working-directory: contracts
         run: |
-          sed -i 's|https://binaries\.soliditylinux\.org|http://127.0.0.1:8089|g' \
+          # pnpm workspace hoisted: hardhat lives at repo root node_modules/
+          # (nodeLinker: hoisted + shamefullyHoist: true)
+          DH="$(pnpm --dir contracts why -j raw hardhat 2>/dev/null \
+                | grep '^hardhat ' | head -1)" || DH=""
+
+          echo "hardhat resolve: '${DH:-none found}'"
+
+          sed -i 's|https://binaries\.soliditylang\.org|http://127.0.0.1:8089|g' \
             node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
 
           echo "Patched URL:"
-          grep "COMPILER_REPOSITORY_URL" node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
+          grep "COMPILER_REPOSITORY_URL" \
+            node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
 
       - name: Compile contracts
         working-directory: contracts
