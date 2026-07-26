@@ -280,11 +280,10 @@ export function useDepositFlow() {
         );
         throw depositErr;
       }
-      const receipt = depositReceipt;
 
       // Parse Deposited event from receipt logs — source of truth
       let confirmedAmount = amount; // fallback to requested amount
-      for (const log of receipt.logs) {
+      for (const log of depositReceipt.logs) {
         try {
           const event = decodeEventLog({
             abi: vaultAbi,
@@ -296,8 +295,13 @@ export function useDepositFlow() {
             confirmedAmount = event.args.amount as bigint;
             break;
           }
-        } catch {
-          // Not a vault event — skip
+        } catch (parseErr) {
+          // Not a vault event — skip. In dev: log to catch ABI mismatches early.
+          if (process.env.NODE_ENV === 'development') {
+            console.error(
+              JSON.stringify({ event: 'vault_log_parse_error', error: String(parseErr) }),
+            );
+          }
         }
       }
 
