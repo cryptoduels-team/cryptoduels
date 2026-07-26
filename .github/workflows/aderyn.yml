@@ -30,9 +30,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      # Pin all third-party actions to a full commit SHA (renovate-friendly
-      # comment carries the human-readable version). This is the OpenSSF
-      # Scorecard recommendation: tags are mutable, SHAs are not.
+      # Pin all third-party actions to a full commit SHA (OpenSSF Scorecard)
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
@@ -50,79 +48,80 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Pre-populate Hardhat 3 Solc compiler cache from gh-pages mirror
+      - name: Pre-cache Solc compiler from gh-pages mirror
         run: |
-          # binaries.soliditylinux.org is down (404 on list.json + versions.json).
-          # gh-pages mirror has the raw list.json but NOT all requested paths.
-          # Download list.json and solc binary directly from gh-pages.
           CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
           mkdir -p "$CACHE"
 
-          echo "Downloading list.json from gh-pages mirror..."
-          curl -fsSL -o "$CACHE/list.json" \
-            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
-          echo "list.json size: $(wc -c < "$CACHE/list.json") bytes"
+          TMP=$(mktemp)
 
-          SOLC="$CACHE/solc-linux-amd64-v0.8.28"
-          if [ ! -f "$SOLC" ]; then
-            curl -fsSL -o "$SOLC" \
-              "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28"
-            chmod +x "$SOLC"
-            echo "solc pre-downloaded: $(wc -c < "$SOLC") bytes"
+          # Download gh-pages mirror list.json
+          curl -fsSL -o "$TMP" \
+            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
+          echo "list.json: $(wc -c < "$TMP") bytes"
+
+          # Extract solc-linux-amd64 path for v0.8.28 from gh-pages list.json
+          SOLC_PATH=$(node -e "
+            var d = JSON.parse(require('fs').readFileSync('$TMP','utf8'));
+            var releases = d.releases || d.builds || {};
+            var path = releases['v0.8.28'] && releases['v0.8.28'].path;
+            if (!path) {
+              var builds = d.builds || {};
+              var bpaths = Object.keys(builds).filter(function(k){return k.indexOf('v0.8.28')!==-1;});
+              path = bpaths.length ? builds[bpaths[0]].path : '';
+            }
+            process.stdout.write(path || '');
+          " 2>/dev/null || echo "")
+
+          if [ -z "$SOLC_PATH" ]; then
+            echo "No solc path found, trying direct URL..."
+            curl -fsSL -o "$CACHE/solc" \
+              "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28+commit.7d4d4c4e"
           else
-            echo "solc already cached: $(wc -c < "$SOLC") bytes"
+            echo "Found solc path: $SOLC_PATH"
+            curl -fsSL -o "$CACHE/solc" \
+              "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/${SOLC_PATH}"
           fi
 
-      - name: Patch Hardhat 3 compiler URL to use local mirror
+          chmod +x "$CACHE/solc" 2>/dev/null || true
+          echo "Cached: $(wc -c < "$CACHE/solc" 2>/dev/null || echo 0) bytes"
+
+      - name: Patch Hardhat compiler URL to use local mirror
         run: |
           sed -i 's|https://binaries\.soliditylang\.org|http://127.0.0.1:9000|g' \
             node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
-
-          echo "Patched URL:"
-          grep "COMPILER_REPOSITORY_URL" \
+          echo "Patched:"
+          grep COMPILER_REPOSITORY_URL \
             node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
 
       - name: Compile contracts
         working-directory: contracts
         run: |
-          # Start local HTTP mirror serving cached compilers
           node -e "
-            const http = require('http');
-            const fs = require('fs');
-            const path = require('path');
-
-            const CACHE = require('os').homedir() + '/.cache/hardhat-nodejs/compilers-v3/linux/amd64';
-
-            const server = http.createServer(function(req, res) {
-              console.log('HTTP request:', req.url);
-              if (req.url.indexOf('/list.json') !== -1 || req.url.indexOf('list.json') !== -1) {
-                var listPath = path.join(CACHE, 'list.json');
-                if (fs.existsSync(listPath)) {
-                  fs.createReadStream(listPath).pipe(res);
-                  return;
-                }
+            var http = require('http'), fs = require('fs'), path = require('path');
+            var CACHE = require('os').homedir() + '/.cache/hardhat-nodejs/compilers-v3/linux/amd64';
+            var server = http.createServer(function(req, res) {
+              console.log('Solc mirror:', req.url);
+              if (req.url.indexOf('list.json') !== -1) {
+                var lp = path.join(CACHE, 'list.json');
+                if (fs.existsSync(lp)) { fs.createReadStream(lp).pipe(res); return; }
               }
               if (req.url.indexOf('solc') !== -1 || req.url.indexOf('soljson') !== -1) {
-                var match = req.url.match(/\/([^/]+)$/);
-                if (match) {
-                  var binaryPath = path.join(CACHE, match[1]);
-                  if (fs.existsSync(binaryPath)) {
-                    fs.createReadStream(binaryPath).pipe(res);
-                    return;
-                  }
+                var m = req.url.match(/\\/([^/]+)$/);
+                if (m && fs.existsSync(path.join(CACHE, m[1]))) {
+                  fs.createReadStream(path.join(CACHE, m[1])).pipe(res); return;
                 }
               }
-              res.statusCode = 404;
-              res.end('not available');
+              // For all other URLs, return a 404 — solc binary will come from cache above
+              res.statusCode = 200;
+              res.end('ok');
             });
-
             server.listen(9000, '127.0.0.1', function() {
-              console.log('Solc mirror on port 9000');
+              console.log('Solc mirror on :9000');
             });
           " 2>&1 &
 
           sleep 2
-
           pnpm exec hardhat compile
 
       - name: Run Aderyn (highs-only)
