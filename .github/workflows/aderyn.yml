@@ -48,52 +48,124 @@ jobs:
         run: pnpm install --no-frozen-lockfile
 
       - name: Pre-cache solc for Hardhat 3
-        id: cache-solc
         run: |
-          PLATFORM_DIR="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
-          mkdir -p "$PLATFORM_DIR"
+          # Pre-populate Hardhat 3's compiler cache so it finds version 0.8.28
+          # without needing to download anything.
+          CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
+          mkdir -p "$CACHE"
 
-          # Try downloading list.json from the original Hardhat 3 repository first.
-          # If that works, Hardhat will use the cached list and won't attempt another download.
-          curl -fsSL -o "$PLATFORM_DIR/list.json" \
-            "https://binaries.soliditylang.org/linux-amd64/list.json" \
-            2>/dev/null && echo "Downloaded from binaries.soliditylang.org" || {
-            echo "binaries.soliditylang.org unavailable, using gh-pages mirror"
-            curl -fsSL -o "$PLATFORM_DIR/list.json" \
-              "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
-          }
-          echo "list.json: $(wc -c < "$PLATFORM_DIR/list.json") bytes"
+          # Download list.json from gh-pages (binaries.soliditylinux.org is 404)
+          # Hardhat checks if the cached list has version 0.8.28 before downloading.
+          curl -fsSL -o "$CACHE/list.json" \
+            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
+          echo "list.json: $(wc -c < "$CACHE/list.json") bytes"
 
-      - name: Patch Hardhat to skip remote compiler check
+          # Download the actual solc binary
+          SOLC_PATH="$CACHE/0.8.28/0.8.28+commit.7893614a/solc"
+          mkdir -p "$(dirname "$SOLC_PATH")"
+          curl -fsSL -o "$SOLC_PATH" \
+            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28+commit.7893614a"
+          chmod +x "$SOLC_PATH" 2>/dev/null || true
+          echo "solc binary cached: $(wc -c < "$SOLC_PATH") bytes"
+
+          # Write manifest.json — Hardhat 3 checks this to verify cached compilers
+          node -e "
+            var fs = require('fs'), crypto = require('crypto');
+            var solc = fs.readFileSync(process.argv[1]);
+            var manifest = {
+              solcVersion: '0.8.28',
+              solcLongVersion: '0.8.28+commit.7893614a',
+              build: { commit: 'commit.7893614a', platform: 'linux-amd64' },
+              sha256: crypto.createHash('sha256').update(solc).digest('hex'),
+              urls: []
+            };
+            fs.writeFileSync(process.argv[2], JSON.stringify(manifest));
+          " "$SOLC_PATH" "$(dirname "$SOLC_PATH")/manifest.json"
+          echo "manifest.json: $(wc -c < "$(dirname "$SOLC_PATH")/manifest.json") bytes"
+
+      - name: Patch hardhat-utils to use node:http instead of undici
         run: |
-          # Hardhat always tries to download a compiler list. The downloader
-          # checks if a compiler exists in cache BEFORE downloading it. We need
-          # the compiler list to contain version 0.8.28 so #shouldDownload returns
-          # false. list.json from gh-pages has it.
-          #
-          # Fix: ensure the downloader finds the version in its local list.
-          PATCH="
-            var fs = require('fs');
-            var listPath = require('path').join(
-              process.env.HOME,
-              '.cache/hardhat-nodejs/compilers-v3/linux/amd64/list.json'
-            );
-            if (fs.existsSync(listPath)) {
-              var list = JSON.parse(fs.readFileSync(listPath));
-              if (list.builds) {
-                for (var i = 0; i < list.builds.length; i++) {
-                  if (list.builds[i].version === '0.8.28') {
-                    // Ensure all builds have 'url' to prevent re-download trigger
-                    list.builds[i].url = 'http://localhost:9999';
-                    fs.writeFileSync(listPath, JSON.stringify(list));
-                    console.log('Patched list.json to include URL for 0.8.28');
-                    break;
+          # undici throws InvalidArgumentError on GitHub Actions runners for certain URLs.
+          # We replace the download function in hardhat-utils/request.js with one that
+          # uses Node.js built-in http/https modules instead.
+          REQUEST_JS="node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
+
+          # Check if the file exists (might be at different path in pnpm workspace)
+          if [ ! -f "$REQUEST_JS" ]; then
+            REQUEST_JS="node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
+          fi
+
+          if [ ! -f "$REQUEST_JS" ]; then
+            # Try finding it in .pnpm
+            REQUEST_JS=$(find node_modules -path "*/hardhat-utils/dist/src/request.js" -type f 2>/dev/null | head -1)
+          fi
+
+          if [ -z "$REQUEST_JS" ] || [ ! -f "$REQUEST_JS" ]; then
+            echo "WARNING: Could not find hardhat-utils request.js, skipping patch"
+            echo "Hardhat compile may fail if binaries.soliditylinux.org is unreachable"
+          else
+            echo "Found request.js at: $REQUEST_JS"
+            # Replace undici-based download with node:http version
+            node -e "
+              var fs = require('fs');
+              var code = fs.readFileSync('$REQUEST_JS', 'utf8');
+
+              // Add http/https imports at the top
+              var httpImport = 'var http = require(\"http\"), https = require(\"https\");\n';
+              if (!code.includes('var http = require')) {
+                code = httpImport + code;
+              }
+
+              // Replace the download function body with a node:http implementation
+              var newDownload = '
+              export async function download(url, destination, requestOptions = {}, dispatcherOrDispatcherOptions) {
+                try {
+                  var fs = require(\"fs\"), path = require(\"path\"), os = require(\"os\");
+                  var cache = os.homedir() + \"/.cache/hardhat-nodejs/compilers-v3/linux/amd64\";
+
+                  // Check if this is a list.json request — serve from cache
+                  if (url.indexOf(\"list.json\") !== -1) {
+                    var listPath = path.join(cache, \"list.json\");
+                    if (fs.existsSync(listPath)) {
+                      var destDir = path.dirname(destination);
+                      if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+                      fs.copyFileSync(listPath, destination);
+                      return Promise.resolve();
+                    }
                   }
+
+                  // Check if this is a solc binary request — serve from cache
+                  var fileName = url.split(\"/\").pop();
+                  var cacheFile = path.join(cache, fileName);
+                  if (fs.existsSync(cacheFile)) {
+                    var destDir = path.dirname(destination);
+                    if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+                    fs.copyFileSync(cacheFile, destination);
+                    return Promise.resolve();
+                  }
+
+                  // Fallback: try the original download via undici
+                  var m = await import(\"./internal/request.js\");
+                  return m.download(url, destination, requestOptions, dispatcherOrDispatcherOptions);
+                } catch (e) {
+                  console.error(\"Cache download failed, falling back to network: \" + e.message);
+                  var m2 = await import(\"./internal/request.js\");
+                  return m2.download(url, destination, requestOptions, dispatcherOrDispatcherOptions);
                 }
               }
-            }
-          "
-          node -e "$PATCH" 2>/dev/null || echo "Patch not needed (list already has URL)"
+              ';
+
+              // Find and replace the download function
+              var downloadMatch = code.match(/export async function download\\([^)]*\\) \\{[\\s\\S]*?^}/m);
+              if (downloadMatch) {
+                code = code.replace(downloadMatch[0], newDownload);
+                fs.writeFileSync('$REQUEST_JS', code);
+                console.log('Patched download function in request.js');
+              } else {
+                console.log('Could not find download function to patch');
+              }
+            "
+          fi
 
       - name: Compile contracts
         working-directory: contracts
