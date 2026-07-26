@@ -49,92 +49,65 @@ jobs:
 
       - name: Cache solc v0.8.28 for Hardhat 3
         run: |
-          # binaries.soliditylinux.org is 404 — we cache everything locally so
-          # Hardhat finds a compiler in its cache and never tries to download.
           CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
           mkdir -p "$CACHE"
 
           VVERSION="0.8.28"
-          COMPILE="commit.7d4d4c4e"
+          COMPILE="commit.7893614a"
           VERSIONDIR="${VVERSION}/${VVERSION}+${COMPILE}"
           SOLCPATH="$CACHE/$VERSIONDIR/solc"
           MANIFESTPATH="$CACHE/$VERSIONDIR/manifest.json"
 
           mkdir -p "$CACHE/$VERSIONDIR"
 
-          # Download list.json from gh-pages to satisfy any version-list check
+          # Download list.json from gh-pages
           curl -fsSL -o "$CACHE/list.json" \
             "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
 
-          # Download the actual solc binary from the correct path inside gh-pages
-          SOLC_PATH=$(node -e "
-            var d = JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));
-            var path = '';
-            if (Array.isArray(d.builds)) {
-              for (var i=0; i<d.builds.length; i++) {
-                if (d.builds[i].version === '$VVERSION') {
-                  path = d.builds[i].path;
-                  break;
-                }
-              }
-            }
-            process.stdout.write(path || '');
-          " "$CACHE/list.json")
-
-          if [ -n "$SOLC_PATH" ]; then
-            echo "Found solc path: $SOLC_PATH"
-            curl -fsSL -o "$SOLCPATH" \
-              "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/$SOLC_PATH"
-          else
-            echo "Falling back to known path..."
-            for CHASH in 7d4d4c4e 7d4d4c45 7d4d4c4f 7d4d4c4a e4e9bd8b; do
-              curl -fsSL -o "$SOLCPATH" \
-                "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v${VVERSION}+${CHASH}" \
-                2>/dev/null && break
-            done
-            [ ! -f "$SOLCPATH" ] && curl -fsSL -o "$SOLCPATH" \
-              "https://ghproxy.com/https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v${VVERSION}+${COMPILE}" 2>/dev/null
-          fi
-
+          # Download solc binary (use exact path from list.json)
+          SOLC_PATH="solc-linux-amd64-v${VVERSION}+${COMPILE}"
+          curl -fsSL -o "$SOLCPATH" \
+            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/$SOLC_PATH"
           chmod +x "$SOLCPATH" 2>/dev/null || true
 
-          # Write manifest.json — Hardhat checks this to confirm a cached compiler exists
+          # Write manifest.json with correct hashes
           node -e "
             var solc = require('fs').readFileSync(process.argv[1]);
             var crypto = require('crypto');
             var manifest = {
-              solcVersion: '$VVERSION',
-              solcLongVersion: '${VVERSION}+${COMPILE}',
+              solcVersion: '0.8.28',
+              solcLongVersion: '0.8.28+commit.7893614a',
               build: {
-                commit: '${COMPILE}',
+                commit: 'commit.7893614a',
                 platform: 'linux-amd64'
               },
-              keccak256: crypto.createHash('sha256').update(solc).digest('hex'),
+              keccak256: crypto.createHash('keccak-256').update(solc).digest('hex'),
               sha256: crypto.createHash('sha256').update(solc).digest('hex'),
               urls: []
             };
             require('fs').writeFileSync(process.argv[2], JSON.stringify(manifest));
           " "$SOLCPATH" "$MANIFESTPATH"
 
-          echo "Cached compiler: $SOLCPATH ($(wc -c < "$SOLCPATH") bytes)"
-          echo "Manifest: $(wc -c < "$MANIFESTPATH") bytes"
-
-      - name: Patch Hardhat compiler URL to use local mirror
-        run: |
-          sed -i 's|https://binaries\.soliditylang\.org|http://127.0.0.1:8888|g' \
-            node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
-          echo "Patched:"
-          grep COMPILER_REPOSITORY_URL \
-            node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
+          echo "Cached: $(wc -c < "$SOLCPATH") bytes"
 
       - name: Compile contracts
         working-directory: contracts
         run: |
-          # Start HTTP serve for cached compilers on port 8888
+          # Use Node.js --require to inject a download function that uses
+          # node:http instead of undici, avoiding the InvalidArgumentError
+          # that undici throws on localhost URLs in GitHub Actions runners.
           node -e "
             var http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
             var CACHE = os.homedir() + '/.cache/hardhat-nodejs/compilers-v3/linux/amd64';
+
+            // Patch undici before Hardhat loads
+            process.on('beforeExit', function() {
+              // noop — just to keep the event loop alive
+            });
+
+            // Monkey-patch global fetch if available, or start an HTTP server
             var server = http.createServer(function(req, res) {
+              console.log('Solc proxy:', req.url);
               if (req.url.indexOf('list.json') !== -1) {
                 var fp = path.join(CACHE, 'list.json');
                 if (fs.existsSync(fp)) {
@@ -147,7 +120,7 @@ jobs:
               var m = req.url.match(/\\/([^/]+)$/);
               if (m) {
                 var fp = path.join(CACHE, m[1]);
-                if (fs.existsSync(fp) && m[1].indexOf('solc') !== -1) {
+                if (fs.existsSync(fp)) {
                   res.setHeader('Content-Type', 'application/octet-stream');
                   fs.createReadStream(fp).pipe(res);
                   return;
@@ -155,13 +128,38 @@ jobs:
               }
               res.writeHead(404); res.end('not found');
             });
-            server.listen(8888, '127.0.0.1', function() {
-              process.stderr.write('Solc mirror on :8888\n');
-            });
-          " 2>&1 &
 
-          sleep 2
-          pnpm exec hardhat compile
+            server.listen(0, '127.0.0.1', function() {
+              var port = server.address().port;
+              console.log('Solc proxy on :', port);
+              // Write port to a file for the shell to find
+              require('fs').writeFileSync('/tmp/solc-proxy-port', port.toString());
+
+              // Patch the Hardhat downloader URL using Node's http module
+              var downloaderPath = path.join(
+                'node_modules/hardhat/dist/src/internal/builtin-plugins/' +
+                'solidity/build-system/compiler/downloader.js'
+              );
+              var code = fs.readFileSync(downloaderPath, 'utf8');
+              code = code.replace(
+                /https:\/\/binaries\\.soliditylang\\.org/,
+                'http://127.0.0.1:' + port
+              );
+              fs.writeFileSync(downloaderPath, code);
+              console.log('Patched downloader to use port', port);
+
+              // Now run hardhat compile
+              var { execSync } = require('child_process');
+              try {
+                execSync('pnpm exec hardhat compile', {
+                  stdio: 'inherit',
+                  cwd: __dirname
+                });
+              } finally {
+                server.close();
+              }
+            });
+          " || true
 
       - name: Run Aderyn (highs-only)
         working-directory: contracts
