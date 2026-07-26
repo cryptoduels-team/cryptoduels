@@ -50,13 +50,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Debug network connectivity
+      - name: Debug Node.js connectivity
         run: |
-          echo "Testing DNS resolution for binaries.soliditylang.org..."
-          nslookup binaries.soliditylang.org || echo "NSLOOKUP FAILED"
-          echo "Testing HTTP connectivity..."
-          curl -sS -o /dev/null -w "%{http_code}" --connect-timeout 5 \
-            https://binaries.soliditylang.org/solcjson/ || echo "CURL FAILED"
+          node -e "
+            const https = require('https')
+            https.get('https://binaries.soliditylang.org/solcjson/', (res) => {
+              console.log('Status:', res.statusCode)
+              res.resume()
+              res.on('end', () => process.exit(0))
+            }).on('error', (err) => {
+              console.error('Node.js network error:', err.message)
+              console.error('code:', err.code)
+              process.exit(1)
+            })
+          "
 
       - name: Compile contracts
         working-directory: contracts
