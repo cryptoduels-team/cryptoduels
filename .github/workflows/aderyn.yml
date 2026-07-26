@@ -121,7 +121,7 @@ jobs:
 
       - name: Patch Hardhat compiler URL to use local mirror
         run: |
-          sed -i 's|https://binaries\.soliditylang\.org|http://127.0.0.1:9000|g' \
+          sed -i 's|https://binaries\.soliditylang\.org|http://127.0.0.1:8888|g' \
             node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
           echo "Patched:"
           grep COMPILER_REPOSITORY_URL \
@@ -130,7 +130,7 @@ jobs:
       - name: Compile contracts
         working-directory: contracts
         run: |
-          # Start HTTP serve for cached compilers on port 9000
+          # Start HTTP serve for cached compilers on port 8888
           node -e "
             var http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
             var CACHE = os.homedir() + '/.cache/hardhat-nodejs/compilers-v3/linux/amd64';
@@ -148,16 +148,15 @@ jobs:
               if (m) {
                 var fp = path.join(CACHE, m[1]);
                 if (fs.existsSync(fp) && m[1].indexOf('solc') !== -1) {
-                  var ct = /soljson/.test(m[1]) ? 'application/octet-stream' : 'application/x-executable';
-                  res.setHeader('Content-Type', ct);
+                  res.setHeader('Content-Type', 'application/octet-stream');
                   fs.createReadStream(fp).pipe(res);
                   return;
                 }
               }
               res.writeHead(404); res.end('not found');
             });
-            server.listen(9000, '127.0.0.1', function() {
-              process.stderr.write('Solc mirror on :9000\n');
+            server.listen(8888, '127.0.0.1', function() {
+              process.stderr.write('Solc mirror on :8888\n');
             });
           " 2>&1 &
 
