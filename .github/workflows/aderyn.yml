@@ -50,13 +50,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Install Solc 0.8.28 (bypass Hardhat CI network issue)
+      - name: Debug network connectivity
         run: |
-          cd /tmp
-          wget -q https://github.com/ethereum/solc/releases/download/v0.8.28/solc-static-linux || \
-            curl -fsSL -o solc-static-linux https://github.com/ethereum/solc/releases/download/v0.8.28/solc-static-linux
-          chmod +x solc-static-linux
-          solc-static-linux --version 2>/dev/null || true
+          echo "Testing DNS resolution for binaries.soliditylang.org..."
+          nslookup binaries.soliditylang.org || echo "NSLOOKUP FAILED"
+          echo "Testing HTTP connectivity..."
+          curl -sS -o /dev/null -w "%{http_code}" --connect-timeout 5 \
+            https://binaries.soliditylang.org/solcjson/ || echo "CURL FAILED"
 
       - name: Compile contracts
         working-directory: contracts
