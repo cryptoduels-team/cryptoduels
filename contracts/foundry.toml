@@ -3,6 +3,7 @@ src      = "contracts"
 test     = "foundry"
 out      = "out-foundry"
 libs     = ["node_modules", "lib"]
+allow_internal_expect_revert = true
 remappings = [
     "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
     "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
