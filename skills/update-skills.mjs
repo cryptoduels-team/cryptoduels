@@ -517,6 +517,27 @@ function showList() {
   console.log('\n  Total: ' + total + ' entries\n  Unique skills: ' + unique + '\n\n');
 }
 
+function showListGroup(groupName) {
+  const groups = parseGroupsYaml();
+  const skills = groups[groupName];
+
+  if (!skills || skills.length === 0) {
+    console.error('ERROR: Group "' + groupName + '" not found in groups.yaml.');
+    console.error('Available groups: ' + Object.keys(groups).join(', '));
+    process.exit(1);
+  }
+
+  console.log('\n=== Grupos de Skills: ' + groupName + ' ===\n');
+  console.log('| Skill' + ' '.repeat(40) + '| Count | Description');
+  console.log('|' + '='.repeat(47) + '|-------|-------------|');
+
+  for (const name of skills.sort()) {
+    console.log('| ' + name + '.'.repeat(44 - name.length) + '|  1  |');
+  }
+
+  console.log('\n  Total: ' + skills.length + ' entries\n\n');
+}
+
 // ============================================================================
 // ============================================================================
 
@@ -670,8 +691,9 @@ async function main() {
       console.log('  node update-skills.mjs --check-only [skill]    scan all or one skill');
       console.log('  node update-skills.mjs --check-only --deep     force deep investigation');
       console.log('  node update-skills.mjs --list                  show groups table');
+      console.log('  node update-skills.mjs --list --group <name>   show group skills only');
       console.log('  node update-skills.mjs --group <name>          scan a group');
-      console.log('  node update-skills.mjs --auto <skill>          auto-update plan');
+      console.log('  node update-skills.mjs --auto <skill>          auto-update plan (requires skill name)');
       console.log('  node update-skills.mjs --help                  this help');
       process.exit(0);
     }
@@ -684,6 +706,10 @@ async function main() {
 
   // dispatch
   if (list) {
+    if (groupTarget) {
+      showListGroup(groupTarget);
+      return;
+    }
     showList();
     return;
   }
@@ -692,6 +718,12 @@ async function main() {
     syncAgentsMd();
     runAuto(autoTarget, deep);
     return;
+  }
+
+  if (autoTarget === null && args.includes('--auto')) {
+    console.error('ERROR: --auto requires a skill name.');
+    console.error('Usage: node update-skills.mjs --auto <skill-name>');
+    process.exit(1);
   }
 
   if (groupTarget) {

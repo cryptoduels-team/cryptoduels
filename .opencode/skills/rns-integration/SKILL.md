@@ -12,7 +12,7 @@ description: >-
   display name, address display, Ronin Name Service, batch resolution,
   PlayerName, player address.
 trigger: "cuando se muestra un address de jugador en la UI"
-scope: frontend
+scope: web3
 auto_invoke:
   - "Displaying player addresses in lobby or duel screens"
   - "Resolving .ron names from addresses"
