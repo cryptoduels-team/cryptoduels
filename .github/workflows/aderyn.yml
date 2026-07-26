@@ -54,37 +54,52 @@ jobs:
         run: |
           CACHE_DIR="$HOME/.cache/hardhat-nodejs/compilers-v3"
           mkdir -p "$CACHE_DIR/linux/amd64"
-          mkdir -p "$CACHE_DIR/0.8.28"
 
-          # Hardhat 3 Linux binary path: {cacheDir}/linux/amd64/{build.path}
-          # We use "solc-v0.8.28" as the path (matching original binaries.soliditylang.org structure)
-          BINARY_NAME="solc-v0.8.28"
-          curl -fsSL -o "$CACHE_DIR/linux/amd64/${BINARY_NAME}" \
-            "https://ghproxy.com/https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/bin/linux-amd64/${BINARY_NAME}"
-          chmod +x "$CACHE_DIR/linux/amd64/${BINARY_NAME}"
+          # Download the solc binary
+          curl -fsSL -o "$CACHE_DIR/linux/amd64/solc-v0.8.28" \
+            "https://ghproxy.com/https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/bin/linux-amd64/solc-v0.8.28"
+          chmod +x "$CACHE_DIR/linux/amd64/solc-v0.8.28"
 
-          # Minimal list.json that passes Hardhat 3 validation
-          cat > "$CACHE_DIR/linux/amd64/list.json" << 'HEREDOC'
-          {
-            "builds": [
-              {
-                "path": "solc-v0.8.28",
-                "version": "0.8.28",
-                "longVersion": "0.8.28+commit.5c3d7fea",
-                "url": "https://ghproxy.com/https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/bin/linux-amd64/",
-                "platforms": ["linux-amd64"]
-              }
-            ],
-            "releases": {
-              "0.8.28": "solc-v0.8.28"
-            }
-          }
-          HEREDOC
+          # Create minimal list.json that passes Hardhat 3 validation
+          # IMPORTANT: no leading whitespace (use | instead of <<)
+          printf '%s\n' '{' \
+            '  "builds": [' \
+            '    {"path":"solc-v0.8.28","version":"0.8.28","longVersion":"0.8.28","url":"http://dummy","platforms":["linux-amd64"]}' \
+            '  ],' \
+            '  "releases":{"0.8.28":"solc-v0.8.28"}' \
+            '}' > "$CACHE_DIR/linux/amd64/list.json"
 
-          echo "Cache structure:"
-          ls -laR "$CACHE_DIR/linux/amd64/"
-          echo "---"
+          echo "list.json content:"
           cat "$CACHE_DIR/linux/amd64/list.json"
+          echo ""
+          echo "Verify list.json parses:"
+          node -e "console.log(JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')))" < "$CACHE_DIR/linux/amd64/list.json"
+          echo "Files:"
+          ls -la "$CACHE_DIR/linux/amd64/"
+
+      - name: Verify Hardhat 3 cache read
+        run: |
+          node -e "
+            const fs = require('fs')
+            const listPath = process.env.HOME + '/.cache/hardhat-nodejs/compilers-v3/linux/amd64/list.json'
+            console.log('Reading list.json from:', listPath)
+            const content = fs.readFileSync(listPath, 'utf8')
+            console.log('Content:', content.substring(0, 200))
+            try {
+              const list = JSON.parse(content)
+              console.log('Parsed OK')
+              console.log('Builds:', JSON.stringify(list.builds))
+              const versions = new Set(list.builds.map(b => b.version))
+              console.log('Versions:', [...versions])
+              console.log('Has 0.8.28:', versions.has('0.8.28'))
+              console.log('Build path starts solc-v:', list.builds[0].path.startsWith('solc-v'))
+              console.log('URL undefined check:', list.builds[0].url === undefined)
+              const shouldDownload = list.builds.some(b => b.path.startsWith('solc-v') && b.url === undefined)
+              console.log('shouldDownload (old cache check):', shouldDownload)
+            } catch (e) {
+              console.error('Parse error:', e.message)
+            }
+          "
 
       - name: Compile contracts
         working-directory: contracts
