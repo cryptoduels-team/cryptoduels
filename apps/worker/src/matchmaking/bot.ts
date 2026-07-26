@@ -220,10 +220,10 @@ export async function executeBotMatch(
     // is no longer in. Without the check below, `tryMatch` would return null
     // silently (no log, no pair, no recovery) and the player times out at 60s.
     const botQueueInfo = await deps.matchmaking.getPlayerQueueInfo(botAddress);
-    const botInThisQueue =
+    const botMatchesQueue =
       botQueueInfo !== null && botQueueInfo.tierId === tierId && botQueueInfo.gameType === gameType;
 
-    if (!botInThisQueue) {
+    if (!botMatchesQueue) {
       logger.warn('bot:stale_player_key_different_queue', {
         tierId,
         gameType,
@@ -298,6 +298,7 @@ export async function executeBotMatch(
   } catch (err) {
     logger.error('bot:balance_check_failed', {
       error: err instanceof Error ? err.message : String(err),
+      cause: err instanceof Error && err.cause ? String(err.cause) : undefined,
     });
     return;
   }
@@ -335,6 +336,7 @@ export async function executeBotMatch(
   } catch (err) {
     logger.error('bot:induel_check_failed', {
       error: err instanceof Error ? err.message : String(err),
+      cause: err instanceof Error && err.cause ? String(err.cause) : undefined,
     });
     return;
   }

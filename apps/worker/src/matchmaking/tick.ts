@@ -47,6 +47,7 @@ export function createMatchmakingTick({
           gameType: queue.gameType,
           tierUsdc: queue.tierUsdc,
           error: err instanceof Error ? err.message : String(err),
+          cause: err instanceof Error && err.cause ? String(err.cause) : undefined,
         });
       }
     }
