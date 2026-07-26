@@ -50,6 +50,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
+      - name: Pre-download Solidity compilers
+        working-directory: contracts
+        run: |
+          for attempt in 1 2 3; do
+            if pnpm exec hardhat compile --no-coverage 2>/dev/null; then
+              break
+            fi
+            echo "Retry $attempt..."
+            sleep 10
+          done
+
       - name: Compile contracts
         working-directory: contracts
         run: pnpm exec hardhat compile
