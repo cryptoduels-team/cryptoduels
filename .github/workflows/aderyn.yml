@@ -50,20 +50,41 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Debug Node.js connectivity
+      - name: Pre-populate Hardhat 3 compiler cache
         run: |
-          node -e "
-            const https = require('https')
-            https.get('https://binaries.soliditylang.org/solcjson/', (res) => {
-              console.log('Status:', res.statusCode)
-              res.resume()
-              res.on('end', () => process.exit(0))
-            }).on('error', (err) => {
-              console.error('Node.js network error:', err.message)
-              console.error('code:', err.code)
-              process.exit(1)
-            })
-          "
+          CACHE_DIR="$HOME/.cache/hardhat-nodejs/compilers-v3"
+          mkdir -p "$CACHE_DIR/linux/amd64"
+          mkdir -p "$CACHE_DIR/0.8.28"
+
+          # Hardhat 3 Linux binary path: {cacheDir}/linux/amd64/{build.path}
+          # We use "solc-v0.8.28" as the path (matching original binaries.soliditylang.org structure)
+          BINARY_NAME="solc-v0.8.28"
+          curl -fsSL -o "$CACHE_DIR/linux/amd64/${BINARY_NAME}" \
+            "https://ghproxy.com/https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/bin/linux-amd64/${BINARY_NAME}"
+          chmod +x "$CACHE_DIR/linux/amd64/${BINARY_NAME}"
+
+          # Minimal list.json that passes Hardhat 3 validation
+          cat > "$CACHE_DIR/linux/amd64/list.json" << 'HEREDOC'
+          {
+            "builds": [
+              {
+                "path": "solc-v0.8.28",
+                "version": "0.8.28",
+                "longVersion": "0.8.28+commit.5c3d7fea",
+                "url": "https://ghproxy.com/https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/bin/linux-amd64/",
+                "platforms": ["linux-amd64"]
+              }
+            ],
+            "releases": {
+              "0.8.28": "solc-v0.8.28"
+            }
+          }
+          HEREDOC
+
+          echo "Cache structure:"
+          ls -laR "$CACHE_DIR/linux/amd64/"
+          echo "---"
+          cat "$CACHE_DIR/linux/amd64/list.json"
 
       - name: Compile contracts
         working-directory: contracts
