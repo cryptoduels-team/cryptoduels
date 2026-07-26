@@ -50,16 +50,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Pre-download Solidity compilers
-        working-directory: contracts
+      - name: Install Solc 0.8.28 (bypass Hardhat CI network issue)
         run: |
-          for attempt in 1 2 3; do
-            if pnpm exec hardhat compile --no-coverage 2>/dev/null; then
-              break
-            fi
-            echo "Retry $attempt..."
-            sleep 10
-          done
+          cd /tmp
+          wget -q https://github.com/ethereum/solc/releases/download/v0.8.28/solc-static-linux || \
+            curl -fsSL -o solc-static-linux https://github.com/ethereum/solc/releases/download/v0.8.28/solc-static-linux
+          chmod +x solc-static-linux
+          solc-static-linux --version 2>/dev/null || true
 
       - name: Compile contracts
         working-directory: contracts
