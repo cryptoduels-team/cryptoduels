@@ -63,14 +63,17 @@ jobs:
           # Extract solc-linux-amd64 path for v0.8.28 from gh-pages list.json
           SOLC_PATH=$(node -e "
             var d = JSON.parse(require('fs').readFileSync('$TMP','utf8'));
-            var releases = d.releases || d.builds || {};
-            var path = releases['v0.8.28'] && releases['v0.8.28'].path;
-            if (!path) {
-              var builds = d.builds || {};
-              var bpaths = Object.keys(builds).filter(function(k){return k.indexOf('v0.8.28')!==-1;});
-              path = bpaths.length ? builds[bpaths[0]].path : '';
+            if (Array.isArray(d.builds)) {
+              for (var i=0; i<d.builds.length; i++) {
+                if (d.builds[i].version === '0.8.28') {
+                  process.stdout.write(d.builds[i].path || '');
+                  process.exit(0);
+                }
+              }
             }
-            process.stdout.write(path || '');
+            if (d.releases && d.releases['v0.8.28']) {
+              process.stdout.write(d.releases['v0.8.28'].path || '');
+            }
           " 2>/dev/null || echo "")
 
           if [ -z "$SOLC_PATH" ]; then
