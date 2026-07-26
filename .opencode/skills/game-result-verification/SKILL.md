@@ -3,7 +3,7 @@
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v3 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
-scope: frontend
+scope: web3
 auto_invoke:
   - "verificar resultado de duelo contra blockchain"
   - "implementar useDuelResultVerification"

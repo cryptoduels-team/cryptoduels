@@ -22,7 +22,6 @@ groups:
       - vercel-composition-patterns
       - react-component-testing
       - react-doctor
-      - next-upgrade
       - sileo-toast-notifications
       - gsap-core
       - gsap-react
@@ -30,6 +29,16 @@ groups:
       - gsap-plugins
       - gsap-performance
       - gsap-utils
+      - accessibility
+      - apple-experience-design
+      - high-end-visual-design
+      - industrial-brutalist-ui
+      - landing-page-patterns
+      - playwright-best-practices
+      - qa-visual
+      - redesign-existing-projects
+      - web-design-guidelines
+      - design-taste-frontend
 
   web3:
     description: "Wallet, on-chain frontend, USDC flows"

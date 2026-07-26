@@ -9,7 +9,7 @@ description: >-
   Triggers: Waypoint, keyless, social login, Gas Sponsoring, fiat on-ramp,
   trial mode, Developer Console, JWKS, keylessWalletConfig, HeadlessClient.
 trigger: "cuando se integra Ronin Waypoint o se configura Gas Sponsoring"
-scope: frontend
+scope: web3
 auto_invoke:
   - "Integrating Ronin Waypoint keyless wallet"
   - "Configuring Gas Sponsoring for Waypoint users"
