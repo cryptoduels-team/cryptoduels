@@ -271,9 +271,6 @@ importers:
 
   contracts:
     devDependencies:
-      '@nomicfoundation/hardhat-foundry':
-        specifier: ^3.0.4
-        version: 3.0.4(hardhat@3.11.1(bufferutil@4.1.0)(utf-8-validate@5.0.10))
       '@nomicfoundation/hardhat-node-test-runner':
         specifier: ^3.0.17
         version: 3.0.17(hardhat@3.11.1(bufferutil@4.1.0)(utf-8-validate@5.0.10))
@@ -1659,11 +1656,6 @@ packages:
 
   '@nomicfoundation/hardhat-errors@3.0.17':
     resolution: {integrity: sha512-x8/Bv7Mn0a90ZRX4ZfWuq8uGuqF10LzLMXD1LD0kEIRBwSvr71fcxYyONcuf+MzznbrJ+WBTNz3ov9Rd++8DfQ==}
-
-  '@nomicfoundation/hardhat-foundry@3.0.4':
-    resolution: {integrity: sha512-+8jZUIgQ+frC8XFCafERiqRj5Za0SoIv/jSHKUYTs0SMnpNhx0Mit0n49L6Y+OUiX4349ZsmI1vj89Nk/jsVRg==}
-    peerDependencies:
-      hardhat: ^3.8.0
 
   '@nomicfoundation/hardhat-node-test-reporter@3.1.0':
     resolution: {integrity: sha512-mcVaJyqQnryVOv/fWmo0IofVfRYvcoLyzR+D2LiLLtxvmmMTYLYW5ktPk0XHuJ+UBK735aZTrMTDUR3S/x9Edw==}
@@ -9042,12 +9034,6 @@ snapshots:
   '@nomicfoundation/hardhat-errors@3.0.17':
     dependencies:
       '@nomicfoundation/hardhat-utils': 4.1.6
-
-  '@nomicfoundation/hardhat-foundry@3.0.4(hardhat@3.11.1(bufferutil@4.1.0)(utf-8-validate@5.0.10))':
-    dependencies:
-      '@nomicfoundation/hardhat-errors': 3.0.17
-      '@nomicfoundation/hardhat-utils': 4.1.6
-      hardhat: 3.11.1(bufferutil@4.1.0)(utf-8-validate@5.0.10)
 
   '@nomicfoundation/hardhat-node-test-reporter@3.1.0':
     dependencies:
