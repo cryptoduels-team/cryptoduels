@@ -91,8 +91,10 @@ jobs:
           
           # Patch hardat-utils undici maxRedirections bug
           echo "=== Patching ==="
-          rg -l 'maxRedirections' node_modules/ --type ts --type js 2>/dev/null | \
-            rg 'hardat' 2>/dev/null | while IFS= read -r f; do
+          # grep ALL node_modules for maxRedirections, keep only .ts and .js
+          grep -rla 'maxRedirections' node_modules 2>/dev/null | \
+            grep -E '\.(ts|js)$' | \
+            grep 'hardat' | while IFS= read -r f; do
             sed -i '/maxRedirections/d' "$f"
             sed -i '/DEFAULT_MAX_REDIRECTS/d' "$f"
             echo "patched: $f"
