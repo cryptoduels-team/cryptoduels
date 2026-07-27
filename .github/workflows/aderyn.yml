@@ -87,21 +87,17 @@ jobs:
         run: |
           # undici throws InvalidArgumentError on GitHub Actions runners.
           # Inject a cache-first check using a repo-local script.
-          REQUEST_JS="node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
+          REQUEST_TS="node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/src/internal/request.ts"
 
-          if [ ! -f "$REQUEST_JS" ]; then
-            REQUEST_JS="node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
+          if [ ! -f "$REQUEST_TS" ]; then
+            REQUEST_TS=$(find node_modules -path "*/hardhat-utils/src/internal/request.ts" -type f 2>/dev/null | head -1)
           fi
 
-          if [ ! -f "$REQUEST_JS" ]; then
-            REQUEST_JS=$(find node_modules -path "*/hardhat-utils/dist/src/request.js" -type f 2>/dev/null | head -1)
-          fi
-
-          if [ -z "$REQUEST_JS" ] || [ ! -f "$REQUEST_JS" ]; then
-            echo "WARNING: Could not find hardhat-utils request.js, skipping patch"
+          if [ -z "$REQUEST_TS" ] || [ ! -f "$REQUEST_TS" ]; then
+            echo "WARNING: Could not find hardhat-utils request.ts, skipping patch"
           else
-            echo "Found request.js at: $REQUEST_JS"
-            node .github/scripts/patch-request.js "$REQUEST_JS"
+            echo "Found request.ts at: $REQUEST_TS"
+            node .github/scripts/patch-request.js "$REQUEST_TS"
           fi
 
       - name: Compile contracts

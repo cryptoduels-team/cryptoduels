@@ -11,7 +11,7 @@ const path = require("path");
 const os = require("os");
 
 if (process.argv.length < 3) {
-  console.error("Usage: node patch-request.js <request.js path>");
+  console.error("Usage: node patch-request.js <request.ts path>");
   process.exit(1);
 }
 
@@ -59,7 +59,7 @@ for (let i = 0; i < lines.length; i++) {
 
 if (injected) {
   fs.writeFileSync(targetFile, patchedLines.join("\n"));
-  console.log("Injected cache-first check into request.js");
+  console.log("Injected cache-first check into request.ts");
 } else {
   console.log("Could not find download function to inject into");
   process.exit(1);
