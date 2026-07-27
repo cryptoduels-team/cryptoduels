@@ -86,24 +86,21 @@ jobs:
       - name: Patch hardhat-utils download for CI compatibility
         run: |
           # undici throws InvalidArgumentError on GitHub Actions runners.
-          # Inject a cache-first check using a repo-local script.
-          echo "=== DEBUG: Listing hardhat-utils ==="
-          find node_modules -path "*hardhat-utils*" -name "request.ts" -type f 2>/dev/null | sort
-          echo "=== END DEBUG ==="
-          REQUEST_TS=$(find node_modules -name "request.ts" -path "*/hardhat-utils/src/request.ts" -not -path "*/internal/*" -type f 2>/dev/null | head -1)
-
-          if [ -z "$REQUEST_TS" ]; then
-            echo "WARNING: Could not find request.ts with download function. Requesting verbose find:"
-            find node_modules -name "request.ts" -type f 2>/dev/null | sort | tee /tmp/request-locations.txt
-          else
-            echo "Found request.ts at: $REQUEST_TS"
-            node .github/scripts/patch-request.js "$REQUEST_TS"
-            echo "Patch applied successfully"
+          # Instead of patching node_modules, pre-populate compiler caches
+          # and hardhat will find them automatically.
+          CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
+          mkdir -p "$CACHE/0.8.28/0.8.28+commit.7893614a"
+          
+          # Copy the pre-downloaded solc binary hardhat expects
+          SOLC_CACHE="$CACHE/0.8.28/0.8.28+commit.7893614a/solc"
+          if [ -f "$CACHE/solc" ]; then
+            mv "$CACHE/solc" "$SOLC_CACHE"
+            chmod +x "$SOLC_CACHE" 2>/dev/null || true
           fi
-
+  
       - name: Compile contracts
         working-directory: contracts
-        run: pnpm exec hardhat compile
+        run: pnpm exec hardhat compile --compiler-cache-dir "$HOME/.cache/hardhat-nodejs/compilers-v3"
 
       - name: Run Aderyn (highs-only)
         working-directory: contracts
