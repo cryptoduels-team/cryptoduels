@@ -49,18 +49,25 @@ jobs:
 
       - name: Work around Hardhat 3 undici maxRedirections bug
         run: |
-          # Root cause: @nomicfoundation/hardhat-utils@4.1.5 passes
+          # Root cause: @nomicfoundation/hardhat-utils (used by Hardhat 3.x) passes
           # maxRedirections: 10 to undici.Agent() which Node.js 22+ rejects:
           #   InvalidArgumentError: maxRedirections is not supported, use the redirect interceptor
-          # Fix: remove maxRedirections from getBaseDispatcherOptions() compile output.
+          # Fix: remove maxRedirections from compiled JS output of hardhat-utils.
           # This is the same issue as NomicFoundation/hardhat#7118 (fixed in v2.x by PR #7121,
           # but the same bug persists in hardhat-utils 4.x used by Hardhat 3.x).
-          REQUEST_JS="contracts/node_modules/@nomicfoundation/hardhat-utils/dist/src/internal/request.js"
-          if grep -q 'maxRedirections' "$REQUEST_JS"; then
-            sed -i '/maxRedirections: .*/d' "$REQUEST_JS"
-            echo "✓ Removed maxRedirections from hardhat-utils (undici Node.js 22 compat)"
+          # NOTE: With pnpm workspace, hardhat-utils is hoisted to root node_modules/,
+          # NOT under contracts/node_modules/. Find it dynamically.
+          REQUEST_JS=$(find node_modules/@nomicfoundation/hardhat-utils -name "request.js" \
+                         -path "*/internal/request.js" 2>/dev/null | head -n1)
+          if [ -n "$REQUEST_JS" ]; then
+            if grep -q 'maxRedirections' "$REQUEST_JS"; then
+              sed -i '/maxRedirections: .*/d' "$REQUEST_JS"
+              echo "✓ Removed maxRedirections from hardhat-utils (undici Node.js 22 compat)"
+            else
+              echo "ℹ maxRedirections already absent — hardhat-utils may be patched upstream"
+            fi
           else
-            echo "ℹ maxRedirections already absent — hardhat-utils may be patched upstream"
+            echo "ℹ No internal request.js found — hardhat-utils may use different structure"
           fi
 
       - name: Pre-cache solc for Hardhat 3
