@@ -83,7 +83,7 @@ jobs:
           " "$SOLC_PATH" "$(dirname "$SOLC_PATH")/manifest.json"
           echo "manifest.json: $(wc -c < "$(dirname "$SOLC_PATH")/manifest.json") bytes"
 
-- name: Patch hardhat-utils download for CI compatibility
+      - name: Patch hardhat-utils download for CI compatibility
         run: |
           # undici throws InvalidArgumentError on GitHub Actions runners.
           # Inject a cache-first check using a repo-local script.
@@ -96,7 +96,6 @@ jobs:
             echo "Found request.ts at: $REQUEST_TS"
             node .github/scripts/patch-request.js "$REQUEST_TS"
             echo "Patch applied successfully"
-          fi
           fi
 
       - name: Compile contracts
