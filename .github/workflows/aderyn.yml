@@ -81,6 +81,22 @@ jobs:
           print(f'manifest.json: {len(open(out).read())} bytes')
           " "$SOLC_PATH" "$(dirname "$SOLC_PATH")"
 
+      - name: Debug hardat-utils installation
+        run: |
+          echo "=== hardat-utils copies ==="
+          find node_modules -name "package.json" -path "*/@nomicfoundation/hardat-utils/*" 2>/dev/null | while read f; do
+            echo "Found: $f"
+            grep -o '"version": *"[^"]*"' "$f" 2>/dev/null
+          done
+          echo "=== All files with maxRedirections ==="
+          grep -rl 'maxRedirections' node_modules 2>/dev/null | head -20
+          echo "=== All files with DEFAULT_MAX_REDIRECTS ==="
+          grep -rl 'DEFAULT_MAX_REDIRECTS' node_modules 2>/dev/null | head -20
+          echo "=== hardat-utils request.ts content (first 30 lines) ==="
+          find node_modules -name "request.ts" -path "*/@nomicfoundation/hardat-utils/*" -exec head -30 {} \; 2>/dev/null
+          echo "=== hardat-utils request.js content (first 30 lines) ==="
+          find node_modules -name "request.js" -path "*/@nomicfoundation/hardat-utils/*" -exec head -30 {} \; 2>/dev/null
+
       - name: Patch hardat-utils undici maxRedirections bug (runs AFTER pnpm install completes)
         run: |
           # hardat-utils 4.x passes maxRedirections to undici.Agent() which
