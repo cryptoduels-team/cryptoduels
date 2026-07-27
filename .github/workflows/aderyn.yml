@@ -86,11 +86,9 @@ jobs:
       - name: Patch hardhat-utils download for CI compatibility
         run: |
           # undici throws InvalidArgumentError on GitHub Actions runners.
-          # Inject a cache-first check at the top of the download function
-          # so compiler downloads never hit binaries.soliditylinux.org.
+          # Inject a cache-first check using a repo-local script.
           REQUEST_JS="node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
 
-          # Locate the right request.js (pnpm hoists or links)
           if [ ! -f "$REQUEST_JS" ]; then
             REQUEST_JS="node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
           fi
@@ -103,26 +101,7 @@ jobs:
             echo "WARNING: Could not find hardhat-utils request.js, skipping patch"
           else
             echo "Found request.js at: $REQUEST_JS"
-
-            CACHE_DIR="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
-
-            cat >> "$REQUEST_JS.patched" << ENDOFPATCH
-            // HARDHAT_CACHE_OVERRIDE: serve compilers from local cache
-            if (url.includes("list.json") || url.includes("solc-")) {
-              const filename = url.split("/").pop();
-              const cached = path.join('${CACHE_DIR}', filename);
-              if (fs.existsSync(cached)) {
-                const destDir = path.dirname(destination);
-                fs.mkdirSync(destDir, { recursive: true });
-                fs.copyFileSync(cached, destination);
-                return Promise.resolve();
-              }
-            }
-            ENDOFPATCH
-
-            sed "/^export async function download/i\$(cat \"$REQUEST_JS.patched\")" "$REQUEST_JS" > "$REQUEST_JS.tmp" && mv "$REQUEST_JS.tmp" "$REQUEST_JS"
-            rm -f "$REQUEST_JS.patched"
-            echo "Injected cache-first check into request.js"
+            node .github/scripts/patch-request.js "$REQUEST_JS"
           fi
 
       - name: Compile contracts
