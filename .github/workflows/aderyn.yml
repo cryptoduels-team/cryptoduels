@@ -86,15 +86,15 @@ jobs:
       - name: Patch hardhat-utils download for CI compatibility
         run: |
           # undici throws InvalidArgumentError on GitHub Actions runners.
-          # We install a local-cache-first layer in hardhat-utils/request.js
+          # Inject a cache-first check at the top of the download function
           # so compiler downloads never hit binaries.soliditylinux.org.
           REQUEST_JS="node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
-          PATCH_JS="$(mktemp)/patch-request.js"
 
           # Locate the right request.js (pnpm hoists or links)
           if [ ! -f "$REQUEST_JS" ]; then
             REQUEST_JS="node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
           fi
+
           if [ ! -f "$REQUEST_JS" ]; then
             REQUEST_JS=$(find node_modules -path "*/hardhat-utils/dist/src/request.js" -type f 2>/dev/null | head -1)
           fi
@@ -104,56 +104,25 @@ jobs:
           else
             echo "Found request.js at: $REQUEST_JS"
 
-            cat > "$PATCH_JS" << 'PATCH_EOF'
-            const fs = require('fs');
-            const path = require('path');
-            const os = require('os');
+            CACHE_DIR="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
 
-            const targetFile = process.argv[1];
-            const code = fs.readFileSync(targetFile, 'utf8');
-
-            // Skip if already patched
-            if (code.includes('HARDHAT_CACHE_OVERRIDE')) {
-              console.log('Already patched, skipping');
-              process.exit(0);
-            }
-
-            // Inject cache-first check at top of download function
-            const lines = code.split('\n');
-            const patchedLines = [];
-            let injected = false;
-
-            for (let i = 0; i < lines.length; i++) {
-              const line = lines[i];
-
-              if (line.includes('export async function download') && !injected) {
-                const cd = os.homedir() + '/.cache/hardhat-nodejs/compilers-v3/linux/amd64';
-                patchedLines.push(`// HARDHAT_CACHE_OVERRIDE: serve compilers from local cache`);
-                patchedLines.push(`if (url.includes("list.json") || url.includes("solc-")) {`);
-                patchedLines.push(`  const filename = url.split("/").pop();`);
-                patchedLines.push(`  const cached = path.join('${cd}', filename);`);
-                patchedLines.push(`  if (fs.existsSync(cached)) {`);
-                patchedLines.push(`    const destDir = path.dirname(destination);`);
-                patchedLines.push(`    fs.mkdirSync(destDir, { recursive: true });`);
-                patchedLines.push(`    fs.copyFileSync(cached, destination);`);
-                patchedLines.push(`    return Promise.resolve();`);
-                patchedLines.push(`  }`);
-                patchedLines.push(`}`);
-                injected = true;
+            cat >> "$REQUEST_JS.patched" << ENDOFPATCH
+            // HARDHAT_CACHE_OVERRIDE: serve compilers from local cache
+            if (url.includes("list.json") || url.includes("solc-")) {
+              const filename = url.split("/").pop();
+              const cached = path.join('${CACHE_DIR}', filename);
+              if (fs.existsSync(cached)) {
+                const destDir = path.dirname(destination);
+                fs.mkdirSync(destDir, { recursive: true });
+                fs.copyFileSync(cached, destination);
+                return Promise.resolve();
               }
-
-              patchedLines.push(line);
             }
+            ENDOFPATCH
 
-            if (injected) {
-              fs.writeFileSync(targetFile, patchedLines.join('\n'));
-              console.log('Injected cache-first check into request.js');
-            } else {
-              console.log('Could not find download function to inject into');
-            }
-            PATCH_EOF
-
-            node "$PATCH_JS" "$REQUEST_JS"
+            sed "/^export async function download/i\$(cat \"$REQUEST_JS.patched\")" "$REQUEST_JS" > "$REQUEST_JS.tmp" && mv "$REQUEST_JS.tmp" "$REQUEST_JS"
+            rm -f "$REQUEST_JS.patched"
+            echo "Injected cache-first check into request.js"
           fi
 
       - name: Compile contracts
