@@ -32,12 +32,16 @@ let injected = false;
 for (let i = 0; i < lines.length; i++) {
   const line = lines[i];
 
+  // Inject cache-first check right after the function signature line
   if (line.includes("export async function download") && !injected) {
-    // Inject cache-first check before the function body
+    // First push the function declaration line itself
+    patchedLines.push(line);
+
+    // Then inject the cache-check block inside the function body
     patchedLines.push(`// HARDHAT_CACHE_OVERRIDE: serve compilers from local cache`);
     patchedLines.push(`if (url.includes("list.json") || url.includes("solc-")) {`);
     patchedLines.push(`  const fileName = url.split("/").pop();`);
-    patchedLines.push(`  const cache = path.join("${cd}", fileName);`);
+    patchedLines.push(`  const cache = path.join('${cd}', fileName);`);
     patchedLines.push(`  if (fs.existsSync(cache)) {`);
     patchedLines.push(`    const destDir = path.dirname(destination);`);
     patchedLines.push(`    fs.mkdirSync(destDir, { recursive: true });`);
@@ -47,6 +51,7 @@ for (let i = 0; i < lines.length; i++) {
     patchedLines.push(`}`);
 
     injected = true;
+    continue;
   }
 
   patchedLines.push(line);
