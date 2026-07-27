@@ -97,19 +97,16 @@ jobs:
           echo "=== hardat-utils request.js content (first 30 lines) ==="
           find node_modules -name "request.js" -path "*/@nomicfoundation/hardat-utils/*" -exec head -30 {} \; 2>/dev/null
 
-      - name: Patch hardat-utils undici maxRedirections bug (runs AFTER pnpm install completes)
+      - name: Patch hardat-utils undici maxRedirections bug
         run: |
           # hardat-utils 4.x passes maxRedirections to undici.Agent() which
           # Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
-          # Find all hardat-utils copies (top-level + nested) and patch them.
-          find node_modules -type d -name "@nomicfoundation" 2>/dev/null | while read dir; do
-            for f in "$dir/hardat-utils/src/internal/request.ts" "$dir/hardat-utils/dist/src/internal/request.js"; do
-              if [ -f "$f" ] && grep -q "maxRedirections" "$f" 2>/dev/null; then
-                sed -i '/maxRedirections/d' "$f"
-                sed -i '/DEFAULT_MAX_REDIRECTS/d' "$f"
-                echo "  patched: $f"
-              fi
-            done
+          # Patch ALL copies using grep to find them (pnpm nested + hoisted).
+          grep -rl 'maxRedirections' node_modules 2>/dev/null | \
+            grep 'hardat-utils.*request\.' | while read f; do
+            sed -i '/maxRedirections/d' "$f"
+            sed -i '/DEFAULT_MAX_REDIRECTS/d' "$f"
+            echo "  patched: $f"
           done
 
       - name: Compile contracts
