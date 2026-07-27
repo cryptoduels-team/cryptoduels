@@ -45,7 +45,7 @@ function patchFile(filePath) {
   return false;
 }
 
-const nodeModules = path.join(__dirname, 'node_modules');
+const nodeModules = path.resolve(__dirname, '..', 'node_modules');
 if (!fs.existsSync(nodeModules)) {
   process.stderr.write('node_modules not found\n');
   process.exit(1);
