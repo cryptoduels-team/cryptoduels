@@ -87,10 +87,10 @@ jobs:
         run: |
           # undici throws InvalidArgumentError on GitHub Actions runners.
           # Inject a cache-first check using a repo-local script.
-          REQUEST_TS="node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/src/internal/request.ts"
+          REQUEST_TS="node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/src/request.ts"
 
           if [ ! -f "$REQUEST_TS" ]; then
-            REQUEST_TS=$(find node_modules -path "*/hardhat-utils/src/internal/request.ts" -type f 2>/dev/null | head -1)
+            REQUEST_TS=$(find node_modules -path "*/hardhat-utils/src/request.ts" -type f 2>/dev/null | head -1)
           fi
 
           if [ -z "$REQUEST_TS" ] || [ ! -f "$REQUEST_TS" ]; then
