@@ -103,21 +103,23 @@ jobs:
           # Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
           # Patch ALL copies using grep to find them (pnpm nested + hoisted).
           
-          # Step 1: find all files with maxRedirections in node_modules
-          echo "=== Step 1: files with maxRedirections ==="
-          grep -rl 'maxRedirections' node_modules 2>/dev/null | tee /tmp/mr_files.txt | wc -l
+          # Show raw grep output to debug filtering
+          grep -rl 'maxRedirections' node_modules 2>/dev/null > /tmp/mr_files_raw.txt
+          echo "=== Raw grep results (${#$(< /tmp/mr_files_raw.txt)} lines) ==="
+          # Show just hardat-utils related lines
+          grep 'hardat-utils' /tmp/mr_files_raw.txt 2>/dev/null || echo "(none found)"
           
-          # Step 2: filter to hardat-utils request files  
-          echo "=== Step 2: hardat-utils request files ==="
-          grep 'hardat-utils.*request' /tmp/mr_files.txt 2>/dev/null | tee /tmp/hu_files.txt | wc -l
-          grep 'hardat-utils.*request' /tmp/mr_files.txt 2>/dev/null
+          # Show exact file content that needs patching
+          for f in $(grep 'hardat-utils.*request' /tmp/mr_files_raw.txt 2>/dev/null); do
+            echo "--- $f ---"
+            grep -n 'maxRedirections\|DEFAULT_MAX_REDIRECTS' "$f" 2>/dev/null
+          done
           
-          # Step 3: patch each file
-          echo "=== Step 3: patching ==="
-          grep 'hardat-utils.*request' /tmp/mr_files.txt 2>/dev/null | while read f; do
+          # Patch ALL hardat-utils files found
+          grep 'hardat-utils.*request' /tmp/mr_files_raw.txt 2>/dev/null | while read f; do
             sed -i '/maxRedirections/d' "$f"
             sed -i '/DEFAULT_MAX_REDIRECTS/d' "$f"
-            echo "  patched: $f"
+            echo "patched: $f"
           done
 
       - name: Compile contracts
