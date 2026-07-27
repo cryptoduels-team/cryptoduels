@@ -44,35 +44,20 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
 
-      - name: Install dependencies (patches hardat-utils undici fix via postinstall)
+      - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
-
-      - name: Verify hardat-utils patch applied
-        run: |
-          echo "=== hardat-utils copies found ==="
-          find node_modules -path '*/hardat-utils/package.json' -exec dirname {} \; 2>/dev/null
-          echo "=== Checking for maxRedirections in patched files ==="
-          find node_modules -name "request.ts" -path "*/hardat-utils/*" -exec grep -l "maxRedirections" {} \; 2>/dev/null || echo "No files with maxRedirections found (good)"
-          echo "=== Postinstall output ==="
-          node scripts/apply-hardhat-utils-patch.mjs
 
       - name: Pre-cache solc for Hardhat 3
         env:
-          # Disable retries — the pre-cached path must succeed or fail fast
           SCHEDULING_PRIORITY: high
         run: |
-          # Pre-populate Hardhat 3's compiler cache so it compiles without
-          # making any HTTP requests. This avoids both the binaries.soliditylinux.org
-          # 404 issue and the undici maxRedirections bug below.
           CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
           mkdir -p "$CACHE"
 
-          # Download list.json from gh-pages (binaries.soliditylinux.org is dead)
           curl -fsSL -o "$CACHE/list.json" \
             "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
           echo "list.json: $(wc -c < "$CACHE/list.json") bytes"
 
-          # Download the actual solc binary (commit 7893614a for v0.8.28)
           SOLC_PATH="$CACHE/0.8.28/0.8.28+commit.7893614a/solc"
           mkdir -p "$(dirname "$SOLC_PATH")"
           curl -fsSL -o "$SOLC_PATH" \
@@ -80,20 +65,39 @@ jobs:
           chmod +x "$SOLC_PATH"
           echo "solc binary: $(wc -c < "$SOLC_PATH") bytes"
 
-          # Write manifest.json for Hardhat 3 compiler verification
-          node -e "
-            var fs = require('fs'), crypto = require('crypto');
-            var solc = fs.readFileSync(process.argv[1]);
-            var manifest = {
-              solcVersion: '0.8.28',
-              solcLongVersion: '0.8.28+commit.7893614a',
-              build: { commit: 'commit.7893614a', platform: 'linux-amd64' },
-              sha256: crypto.createHash('sha256').update(solc).digest('hex'),
-              urls: []
-            };
-            fs.writeFileSync(process.argv[2], JSON.stringify(manifest));
-          " "$SOLC_PATH" "$(dirname "$SOLC_PATH")/manifest.json"
-          echo "manifest.json: $(wc -c < "$(dirname "$SOLC_PATH")/manifest.json") bytes"
+          # Write manifest.json with SHA256 (not SHA256 via hardat/crypto which fails in CI)
+          python3 -c "
+          import hashlib, json, sys
+          solc = open(sys.argv[1], 'rb').read()
+          manifest = {
+              'solcVersion': '0.8.28',
+              'solcLongVersion': '0.8.28+commit.7893614a',
+              'build': {'commit': 'commit.7893614a', 'platform': 'linux-amd64'},
+              'sha256': hashlib.sha256(solc).hexdigest(),
+              'urls': []
+          }
+          out = sys.argv[2] + '/manifest.json'
+          with open(out, 'w') as f: json.dump(manifest, f)
+          print(f'manifest.json: {len(open(out).read())} bytes')
+          " "$SOLC_PATH" "$(dirname "$SOLC_PATH")"
+
+      - name: Patch hardat-utils undici maxRedirections bug
+        run: |
+          # Root cause: @nomicfoundation/hardat-utils 4.x passes maxRedirections
+          # to undici which Node.js 22+ rejects as InvalidArgumentError.
+          # Find ALL copies (hoisted + nested) and patch them.
+          echo "=== Finding all hardat-utils copies ==="
+          find node_modules -name "request.ts" -path "*/@nomicfoundation/hardat-utils/src/internal/request.ts" 2>/dev/null | while read f; do
+            echo "Checking $f"
+            sed -i '/maxRedirections:.*DEFAULT_MAX_REDIRECTS/d' "$f"
+            sed -i '/DEFAULT_MAX_REDIRECTS,/d' "$f"
+            echo "  ✓ Pasted $f"
+          done
+          find node_modules -name "request.js" -path "*/@nomicfoundation/hardat-utils/dist/src/internal/request.js" 2>/dev/null | while read f; do
+            echo "Checking $f"
+            sed -i '/maxRedirections:.*DEFAULT_MAX_REDIRECTS/d' "$f"
+          done
+          echo "=== Done patching ==="
 
       - name: Compile contracts
         working-directory: contracts
