@@ -83,26 +83,28 @@ jobs:
 
       - name: Debug and patch hardat-utils
         run: |
-          echo "=== Direct find of hardat-utils files ==="
-          find node_modules -name "request.ts" -path "*hardat-utils*" 2>/dev/null | head -20
-          find node_modules -name "request.js" -path "*hardat-utils*" 2>/dev/null | head -20
+          # hardat-utils 4.x passes maxRedirections to undici.Agent() which
+          # Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
           
-          # Use find + xargs + grep to locate hardat-utils files containing maxRedirections
-          echo "=== Finding files to patch ==="
-          find node_modules -path "*hardat-utils*" -type f \( -name "*.ts" -o -name "*.js" \) 2>/dev/null | \
-            xargs grep -l 'maxRedirections' 2>/dev/null | tee /tmp/patch_files.txt
+          echo "=== Finding files ==="
+          grep -rl 'maxRedirections' node_modules/ 2>/dev/null > /tmp/all_mredir.txt
+          echo "Total files with maxRedirections: $(wc -l < /tmp/all_mredir.txt)"
           
-          echo "=== Files found: $(wc -l < /tmp/patch_files.txt) ==="
+          # Filter for hardat-utils .ts and .js files
+          grep 'hardat-utils' /tmp/all_mredir.txt 2>/dev/null | grep -E '\.(ts|js)$' > /tmp/hardat_mredir.txt
+          echo "hardat-utils files to patch: $(wc -l < /tmp/hardat_mredir.txt)"
+          cat /tmp/hardat_mredir.txt 2>/dev/null || true
           
           # Patch each file
+          echo "=== Patching ==="
           while IFS= read -r f; do
             if [ -f "$f" ]; then
-              sed -i '/maxRedirections/d' "$f"
-              sed -i '/DEFAULT_MAX_REDIRECTS/d' "$f"
+              sed -i '/maxRedirections/d' "$f" 2>/dev/null && sed -i '/DEFAULT_MAX_REDIRECTS/d' "$f" 2>/dev/null
               echo "patched: $f"
+            else
+              echo "NOT A FILE (skipped): $f"
             fi
-          done < /tmp/patch_files.txt || true
-          
+          done < /tmp/hardat_mredir.txt
           echo "=== DONE ==="
 
       - name: Compile contracts
