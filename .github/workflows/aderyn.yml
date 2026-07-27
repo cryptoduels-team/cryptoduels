@@ -87,25 +87,16 @@ jobs:
           # Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
           
           echo "=== Finding files ==="
-          grep -rl 'maxRedirections' node_modules/ 2>/dev/null > /tmp/all_mredir.txt
-          echo "Total files with maxRedirections: $(wc -l < /tmp/all_mredir.txt)"
+          grep -rl 'maxRedirections' node_modules/ 2>/dev/null > /tmp/all_mredir.txt || true
+          echo "Total files: $(wc -l < /tmp/all_mredir.txt)"
+          echo "=== CONTENTS of /tmp/all_mredir.txt ==="
+          cat /tmp/all_mredir.txt
+          echo "=== END CONTENTS ==="
           
-          # Filter for hardat-utils .ts and .js files
-          grep 'hardat-utils' /tmp/all_mredir.txt 2>/dev/null | grep -E '\.(ts|js)$' > /tmp/hardat_mredir.txt
-          echo "hardat-utils files to patch: $(wc -l < /tmp/hardat_mredir.txt)"
+          echo "=== Grep filter: hardat-utils ==="
+          grep 'hardat-utils' /tmp/all_mredir.txt 2>/dev/null | grep -E '\.(ts|js)$' > /tmp/hardat_mredir.txt || true
+          echo "Filtered to $(wc -l < /tmp/hardat_mredir.txt) hardat-utils files"
           cat /tmp/hardat_mredir.txt 2>/dev/null || true
-          
-          # Patch each file
-          echo "=== Patching ==="
-          while IFS= read -r f; do
-            if [ -f "$f" ]; then
-              sed -i '/maxRedirections/d' "$f" 2>/dev/null && sed -i '/DEFAULT_MAX_REDIRECTS/d' "$f" 2>/dev/null
-              echo "patched: $f"
-            else
-              echo "NOT A FILE (skipped): $f"
-            fi
-          done < /tmp/hardat_mredir.txt
-          echo "=== DONE ==="
 
       - name: Compile contracts
         working-directory: contracts
