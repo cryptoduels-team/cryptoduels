@@ -81,21 +81,21 @@ jobs:
           print(f'manifest.json: {len(open(out).read())} bytes')
           " "$SOLC_PATH" "$(dirname "$SOLC_PATH")"
 
-      - name: Patch hardat-utils undici maxRedirections bug
+      - name: Patch hardat-utils undici maxRedirections bug (runs AFTER pnpm install completes)
         run: |
           # hardat-utils 4.x passes maxRedirections to undici.Agent() which
           # Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
-          # Find ALL copies via grep (handles pnpm hoisted + nested node_modules).
-          grep -rl 'maxRedirections:.*DEFAULT_MAX_REDIRECTS' \
+          # grep ALL copies under node_modules (handles pnpm hoisted + nested).
+          grep -rl 'maxRedirections.*DEFAULT_MAX_REDIRECTS' \
             node_modules 2>/dev/null | while read f; do
             case "$f" in
               */@nomicfoundation/hardat-utils/src/internal/request.ts)
-                sed -i '/maxRedirections:.*DEFAULT_MAX_REDIRECTS/d' "$f"
-                sed -i '/^  DEFAULT_MAX_REDIRECTS,$/d' "$f"
+                sed -i '/maxRedirections.*DEFAULT_MAX_REDIRECTS/d' "$f"
+                sed -i '/DEFAULT_MAX_REDIRECTS,/d' "$f"
                 echo "  patched TS: $f"
                 ;;
               */@nomicfoundation/hardat-utils/dist/src/internal/request.js)
-                sed -i '/maxRedirections:.*DEFAULT_MAX_REDIRECTS/d' "$f"
+                sed -i '/maxRedirections.*DEFAULT_MAX_REDIRECTS/d' "$f"
                 echo "  patched JS: $f"
                 ;;
             esac
