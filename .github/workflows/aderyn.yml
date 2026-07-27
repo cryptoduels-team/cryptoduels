@@ -47,28 +47,47 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Pre-cache solc for Hardhat 3
+      - name: Work around Hardhat 3 undici maxRedirections bug
         run: |
-          # Pre-populate Hardhat 3's compiler cache so it finds version 0.8.28
-          # without needing to download anything.
+          # Root cause: @nomicfoundation/hardhat-utils@4.1.5 passes
+          # maxRedirections: 10 to undici.Agent() which Node.js 22+ rejects:
+          #   InvalidArgumentError: maxRedirections is not supported, use the redirect interceptor
+          # Fix: remove maxRedirections from getBaseDispatcherOptions() compile output.
+          # This is the same issue as NomicFoundation/hardhat#7118 (fixed in v2.x by PR #7121,
+          # but the same bug persists in hardhat-utils 4.x used by Hardhat 3.x).
+          REQUEST_JS="contracts/node_modules/@nomicfoundation/hardhat-utils/dist/src/internal/request.js"
+          if grep -q 'maxRedirections' "$REQUEST_JS"; then
+            sed -i '/maxRedirections: .*/d' "$REQUEST_JS"
+            echo "✓ Removed maxRedirections from hardhat-utils (undici Node.js 22 compat)"
+          else
+            echo "ℹ maxRedirections already absent — hardhat-utils may be patched upstream"
+          fi
+
+      - name: Pre-cache solc for Hardhat 3
+        env:
+          # Disable retries — the pre-cached path must succeed or fail fast
+          SCHEDULING_PRIORITY: high
+        run: |
+          # Pre-populate Hardhat 3's compiler cache so it compiles without
+          # making any HTTP requests. This avoids both the binaries.soliditylinux.org
+          # 404 issue and the undici maxRedirections bug below.
           CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
           mkdir -p "$CACHE"
 
-          # Download list.json from gh-pages (binaries.soliditylinux.org is 404)
-          # Hardhat checks if the cached list has version 0.8.28 before downloading.
+          # Download list.json from gh-pages (binaries.soliditylinux.org is dead)
           curl -fsSL -o "$CACHE/list.json" \
             "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
           echo "list.json: $(wc -c < "$CACHE/list.json") bytes"
 
-          # Download the actual solc binary
+          # Download the actual solc binary (commit 7893614a for v0.8.28)
           SOLC_PATH="$CACHE/0.8.28/0.8.28+commit.7893614a/solc"
           mkdir -p "$(dirname "$SOLC_PATH")"
           curl -fsSL -o "$SOLC_PATH" \
             "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28+commit.7893614a"
-          chmod +x "$SOLC_PATH" 2>/dev/null || true
-          echo "solc binary cached: $(wc -c < "$SOLC_PATH") bytes"
+          chmod +x "$SOLC_PATH"
+          echo "solc binary: $(wc -c < "$SOLC_PATH") bytes"
 
-          # Write manifest.json — Hardhat 3 checks this to verify cached compilers
+          # Write manifest.json for Hardhat 3 compiler verification
           node -e "
             var fs = require('fs'), crypto = require('crypto');
             var solc = fs.readFileSync(process.argv[1]);
@@ -83,24 +102,9 @@ jobs:
           " "$SOLC_PATH" "$(dirname "$SOLC_PATH")/manifest.json"
           echo "manifest.json: $(wc -c < "$(dirname "$SOLC_PATH")/manifest.json") bytes"
 
-      - name: Patch hardhat-utils download for CI compatibility
-        run: |
-          # undici throws InvalidArgumentError on GitHub Actions runners.
-          # Instead of patching node_modules, pre-populate compiler caches
-          # and hardhat will find them automatically.
-          CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
-          mkdir -p "$CACHE/0.8.28/0.8.28+commit.7893614a"
-          
-          # Copy the pre-downloaded solc binary hardhat expects
-          SOLC_CACHE="$CACHE/0.8.28/0.8.28+commit.7893614a/solc"
-          if [ -f "$CACHE/solc" ]; then
-            mv "$CACHE/solc" "$SOLC_CACHE"
-            chmod +x "$SOLC_CACHE" 2>/dev/null || true
-          fi
-  
       - name: Compile contracts
         working-directory: contracts
-        run: pnpm exec hardhat compile --compiler-cache-dir "$HOME/.cache/hardhat-nodejs/compilers-v3"
+        run: pnpm exec hardhat compile
 
       - name: Run Aderyn (highs-only)
         working-directory: contracts
