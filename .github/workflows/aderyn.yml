@@ -81,22 +81,8 @@ jobs:
           print(f'manifest.json: {len(open(out).read())} bytes')
           " "$SOLC_PATH" "$(dirname "$SOLC_PATH")"
 
-      - name: Debug and patch hardat-utils
-        run: |
-          # hardat-utils 4.x passes maxRedirections to undici.Agent() which
-          # Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
-          
-          echo "=== Finding files ==="
-          grep -rl 'maxRedirections' node_modules/ 2>/dev/null > /tmp/all_mredir.txt || true
-          echo "Total files: $(wc -l < /tmp/all_mredir.txt)"
-          echo "=== CONTENTS of /tmp/all_mredir.txt ==="
-          cat /tmp/all_mredir.txt
-          echo "=== END CONTENTS ==="
-          
-          echo "=== Grep filter: hardat-utils ==="
-          grep 'hardat-utils' /tmp/all_mredir.txt 2>/dev/null | grep -E '\.(ts|js)$' > /tmp/hardat_mredir.txt || true
-          echo "Filtered to $(wc -l < /tmp/hardat_mredir.txt) hardat-utils files"
-          cat /tmp/hardat_mredir.txt 2>/dev/null || true
+      - name: Patch hardat-utils undici maxRedirections bug
+        run: node scripts/patch-hardat-utils.js
 
       - name: Compile contracts
         working-directory: contracts
