@@ -81,19 +81,16 @@ jobs:
           print(f'manifest.json: {len(open(out).read())} bytes')
           " "$SOLC_PATH" "$(dirname "$SOLC_PATH")"
 
-      - name: Debug node_modules hardat-utils
+      - name: Debug and patch hardat-utils
         run: |
           echo "=== Direct find of hardat-utils files ==="
           find node_modules -name "request.ts" -path "*hardat-utils*" 2>/dev/null | head -20
           find node_modules -name "request.js" -path "*hardat-utils*" 2>/dev/null | head -20
           echo "=== grep -l maxRedirections with -a flag ==="
           grep -rla 'maxRedirections' node_modules 2>/dev/null | head -20
-
-      - name: Patch hardat-utils undici maxRedirections bug
-        run: |
-          # hardat-utils 4.x passes maxRedirections to undici.Agent() which
-          # Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
-          # Use ripgrep (rg) which is pre-installed on GitHub Actions runners.
+          
+          # Patch hardat-utils undici maxRedirections bug
+          echo "=== Patching ==="
           rg -l 'maxRedirections' node_modules/ --type ts --type js 2>/dev/null | \
             rg 'hardat' 2>/dev/null | while IFS= read -r f; do
             sed -i '/maxRedirections/d' "$f"
