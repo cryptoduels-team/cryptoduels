@@ -37,9 +37,9 @@ for (let i = 0; i < lines.length; i++) {
     patchedLines.push(line);
 
     // Then inject the cache-check block inside the function body
-    // Use require("path") inline since 'path' may not be imported in this file
+    // Intercept ALL requests to binaries.soliditylang.org — serve from cache
     patchedLines.push(`// HARDHAT_CACHE_OVERRIDE: serve compilers from local cache`);
-    patchedLines.push(`if (url.includes("list.json") || url.includes("solc-")) {`);
+    patchedLines.push(`if (url.includes("binaries.soliditylang.org")) {`);
     patchedLines.push(`  var p = require("path");`);
     patchedLines.push(`  var fileName = url.split("/").pop();`);
     patchedLines.push(`  var cache = p.join('${cd}', fileName);`);
