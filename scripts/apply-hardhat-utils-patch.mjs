@@ -2,71 +2,80 @@ import fs from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Fix dirname for ESM on Windows (import.meta.url is file://...)
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
- * Apply hardhat-utils undici maxRedirections patch to all installed copies.
+ * Postinstall: patch ALL @nomicfoundation/hardat-utils copies to remove
+ * maxRedirections from undici.Agent options.
  *
- * hardhat-utils 4.x injects `maxRedirections` into the undici Agent options.
- * undici 7.x (bundled with Node.js 22+) dropped support for that option →
- * InvalidArgumentError. This patch removes it from both the TS source and the
- * compiled JS output so the code works with undici 6.x and 7.x.
+ * hardat-utils 4.x passes maxRedirections to undici.Agent() which
+ * Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
  */
 
 const ROOT = resolve(__dirname, '..');
 let patched = 0;
 
-// Find ALL hardhat-utils copies (pnpm hoisted + nested + workspace-level)
-function findHardhatUtils(rootDir, visited = new Set()) {
+/**
+ * Find all @nomicfoundation/hardat-utils package directories by scanning
+ * node_modules recursively.
+ */
+function findAllHardatUtils(baseDir, visited = new Set()) {
   const results = [];
-  const searchDirs = [
-    join(rootDir, 'node_modules', '@nomicfoundation'),
-    join(rootDir, 'contracts', 'node_modules', '@nomicfoundation'),
-  ];
 
-  for (const dir of searchDirs) {
-    if (visited.has(dir)) continue;
+  function scan(dir) {
+    if (visited.has(dir)) return;
     visited.add(dir);
 
-    if (!fs.existsSync(dir)) continue;
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch { return; }
 
-    const candidates = fs.readdirSync(dir).filter(f => f.startsWith('hardhat-utils'));
-    for (const name of candidates) {
-      const pkgPath = join(dir, name, 'package.json');
-      if (fs.existsSync(pkgPath)) {
-        try {
-          const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-          if (pkg.name === '@nomicfoundation/hardhat-utils') {
-            results.push(join(dir, name));
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+
+      if (entry.isDirectory()) {
+        // Check for @nomicfoundation/hardat-utils
+        if (entry.name.startsWith('@')) {
+          const scopedNM = join(full, '@nomicfoundation', 'hardat-utils');
+          if (fs.existsSync(join(scopedNM, 'package.json'))) {
+            results.push(scopedNM);
           }
-        } catch { /* skip */ }
-      }
-    }
-  }
+        } else if (entry.name === 'hardat-utils') {
+          if (fs.existsSync(join(full, 'package.json'))) {
+            results.push(full);
+          }
+        }
 
-  // Also search deeply nested node_modules (e.g. hardhat/node_modules/@nomic...)
-  for (const baseNM of [
-    join(rootDir, 'node_modules'),
-    join(rootDir, 'contracts', 'node_modules'),
-  ]) {
-    if (!fs.existsSync(baseNM)) continue;
-    const subDirs = fs.readdirSync(baseNM);
-    for (const sub of subDirs) {
-      if (sub.startsWith('hardhat')) {
-        const nestedNM = join(baseNM, sub, 'node_modules', '@nomicfoundation', 'hardhat-utils');
-        if (fs.existsSync(join(nestedNM, 'package.json'))) {
-          results.push(nestedNM);
+        // Recurse into subdirectories (but not node_modules — we scan those separately)
+        if (entry.name !== 'node_modules' && entry.name !== '.bin' && entry.name !== '.pnpm') {
+          scan(full);
         }
       }
     }
   }
 
-  // Deduplicate
-  return [...new Set(results)];
+  scan(baseDir);
+  return results;
 }
 
-for (const pkgDir of findHardhatUtils(ROOT)) {
+// Scan all node_modules trees
+const nmRoots = [
+  join(ROOT, 'node_modules'),
+  join(ROOT, 'contracts', 'node_modules'),
+  join(ROOT, 'apps', 'web', 'node_modules'),
+  join(ROOT, 'apps', 'worker', 'node_modules'),
+];
+
+const allCopies = new Set();
+for (const nmRoot of nmRoots) {
+  if (!fs.existsSync(nmRoot)) continue;
+  for (const copy of findAllHardatUtils(nmRoot)) {
+    allCopies.add(copy);
+  }
+}
+
+for (const pkgDir of allCopies) {
   for (const filePath of [
     join(pkgDir, 'src', 'internal', 'request.ts'),
     join(pkgDir, 'dist', 'src', 'internal', 'request.js'),
@@ -93,6 +102,6 @@ for (const pkgDir of findHardhatUtils(ROOT)) {
 
 console.log(
   patched > 0
-    ? `[hardhat-utils] patched ${patched} file(s).`
-    : '[hardhat-utils] no changes needed.',
+    ? `[hardat-utils] patched ${patched} file(s).`
+    : '[hardat-utils] no changes needed.',
 );
