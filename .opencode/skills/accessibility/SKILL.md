@@ -4,9 +4,9 @@ description: Audit and improve web accessibility following WCAG 2.2 guidelines f
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.2"
-  stack: Next.js 16.2, React 19, Tailwind v4, shadcn/ui, motion 12
-  updated: "2026-07-21"
+  version: "2.3"
+  stack: Next.js 16.2.12, React 19.2, Tailwind v4, shadcn/ui, motion 12
+  updated: "2026-07-28"
   wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025); ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
   aria_watch: "WAI-ARIA 1.3 Editor's Draft (Jul 2026 — progressing to Rec commitment)"
@@ -73,9 +73,28 @@ Source: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/
 
 ## Stack-specific foundations
 
-### React 19: useId para ARIA linking
+### React 19/19.2: useId, Activity y useEffectEvent para a11y
 
-Siempre usar `useId` para conectar atributos ARIA. Nunca hardcodear IDs. Ver [A11Y-PATTERNS.md#form-labels](references/A11Y-PATTERNS.md#form-labels) para ejemplo completo con Label + Input + error handling.
+**useId**: Siempre usar para conectar atributos ARIA. Nunca hardcodear IDs. Ver [A11Y-PATTERNS.md#form-labels](references/A11Y-PATTERNS.md#form-labels) para ejemplo completo con Label + Input + error handling.
+
+**Activity (React 19.2)**: Renderiza "background activity" con `display: none` manteniendo estado y limpiando Effects. Para a11y: `display: none` ESPOSE elementos al accessibility tree de forma diferente a `aria-hidden="true"` — los elementos ocultos con Activity SÍ permanecen en el DOM (y por tanto en el accessibility tree) pero NO son percebibles visualmente. Esto es adecuado para:
+- Juegos que guardan estado de turno mientras el jugador navega a otra página
+- Live regions en background que NO deben anunciar hasta que vuelvan a foreground
+
+NO usar Activity para:
+- Elementos que deberían estar completamente del DOM (ej: modales cerrados completamente)
+- Contenido que AT needs para anunciar (usar `aria-hidden="true"` + remover del DOM en su lugar)
+
+Source: https://react.dev/reference/react/Activity
+
+**useEffectEvent (React 19.2)**: Extrae lógica no-reactive de Effects en funciones reutilizables. Para a11y: útil cuando se necesita ejecutar limpieza de foco a11y (`focus()` en elementos, eliminar `aria-live` temporales) como reacción a eventos de UI sin recrear effects. Ver [React useEffectEvent docs](https://react.dev/reference/react/useEffectEvent).
+
+**View Transition (React 19.2)**: Anima elementos actualizados dentro de un Transition. Para a11y: **respetar `prefers-reduced-motion`** — las view transitions pueden causar motion sickness. Envolver en:
+```tsx
+if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+// aplicar view transition
+```
+Source: https://react.dev/reference/react/ViewTransition
 
 ### Next.js 16: metadata, lang, viewport
 
@@ -97,6 +116,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 incluye la barra de navegación del browser → el contenido queda cortado y las zonas de tap/focus
 quedan inaccesibles bajo la barra. Esto viola WCAG 2.1.1 (Keyboard) y 2.5.8 (Target Size) en móvil.
 Usar siempre `min-h-[100dvh]` para layouts full-height.
+
+### Next.js 16 — cambios relevantes para a11y
+
+**`cacheComponents` (PPR)**: Al habilitar PPR con `cacheComponents: true`, los componentes cacheados se reutilizan entre navegación. **Gotcha a11y**: si un componente tiene `aria-live` dinámico, las transiciones entre páginas deben preservar el anuncio de estado. Los `role="status"` en componentes cacheados deben tener `aria-live` definido en el layout, no en el componente cacheado, para que los voice readers no pierdan anuncios durante Navegación SPA.
+
+**`proxy.ts` reemplaza `middleware.ts`**: La migración de `middleware.ts` a `proxy.ts` no cambia a11y, pero CSP nonce debe generarse por-request en `proxy.ts` tal como estaba documentado. Source: [Next.js 16 upgrade guide](https://nextjs.org/docs/app/building-your-application/upgrading/version-16).
+
+**`next lint` eliminado**: Next.js 16 ya no incluye `next lint` — usar Biome (`biome check --only=a11y`) u ESLint flat config directamente como primary lint tool para reglas a11y. Source: [Next.js 16 removals](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#next-lint-command).
+
+**`scrollBehavior` override removed**: Next.js 16 ya no overridea `scroll-behavior` durante SPA navigation — si se tiene `scroll-behavior: smooth` global, la navegación entre páginas usa smooth scroll por defecto. Para usuarios de screen reader que navegan con atajos de teclado, esto puede causar scroll lento entre páginas. Si se prioriza teclado/sr, usar `<html data-scroll-behavior="smooth">` para re-instaurar el comportamiento previo (auto scroll instantáneo en navigation). Source: [Next.js 16 scroll behavior](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#scroll-behavior-override).
 
 ### Tailwind v4 accessibility utilities
 
@@ -434,6 +463,9 @@ Para Playwright integration ver `playwright-best-practices` skill.
 - [shadcn/ui a11y audit 2026](https://thefrontkit.com/blogs/shadcn-ui-accessibility-audit-2026)
 - [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/)
 - [Framer Motion Accessibility](https://motion.dev/docs/react-accessibility)
+- [React 19.2 Activity](https://react.dev/reference/react/Activity)
+- [React useEffectEvent](https://react.dev/reference/react/useEffectEvent)
+- [React ViewTransition](https://react.dev/reference/react/ViewTransition)
 - [vitest-axe](https://github.com/chaance/vitest-axe)
 - [Apple iOS 26 / macOS Tahoe Accessibility](https://www.apple.com/macos/feature-availability/)
 - [WCAG criteria reference](references/WCAG.md)

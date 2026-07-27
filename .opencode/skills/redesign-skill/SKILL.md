@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-07-16. Tailwind 4.3.x refresh: start-/end- deprecation, new utilities (scroll-*, zoom-*, tab-*, @container-size, @variant stacked), version pin update 4.2.4→4.3.x.
+> Verificado: 2026-07-28. Tailwind 4.3.x current (4.3.8): verified `start-*`/`end-*` NOT deprecated (correct v4.3 logical utilities), new Motion UI (MotionScore, shadcn tokens), awwwards Jury 2026 benchmarks.
 
 # Redesign Skill
 
@@ -96,19 +96,21 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 - [ ] CSS `@keyframes` defined inline in component instead of in `globals.css` motion tokens
 - [ ] Animation using `top`, `left`, `width`, `height` instead of `transform`/`opacity`
 - [ ] `framer-motion` import — should be `motion/react` (rebranded, see `apple-experience` Q2)
+- [ ] Animations not graded by MotionScore — Motion UI (2026-07-23) introduces MotionScore for performance-graded animations ([motion.dev/magazine/introducing-motion-ui](https://motion.dev/magazine/introducing-motion-ui)). Use as a quality gate.
 
 **Fix**: migrate to semantic motion tokens. Cross-ref `taste-skill` Q2 for the motion token system.
 
 ### Tailwind 4.3.x Debt
 
-- [ ] `start-*` / `end-*` utilities used without `inset-inline-*` equivalent — deprecated since Tailwind v4.2.0 (PR [#19613](https://github.com/tailwindlabs/tailwindcss/pull/19613)). Use `start-inline-*` / `end-inline-*` or `inset-inline-start` / `inset-inline-end` instead.
-- [ ] Tailwind pinned at `4.2.4` while `@tailwindcss/postcss` at `^4.3.2` — version mismatch. Update to `4.3.x` for parity.
+- [ ] Tailwind pinned at `4.2.4` or below — current is `4.3.x` (4.3.8, released 2026-05-08). Update to `4.3.x` for parity with `@tailwindcss/postcss` and access to new utilities. ([Tailwind CSS v4.3 blog](https://tailwindcss.com/blog/tailwindcss-v4-3))
 - [ ] Missing `scroll-*`, `zoom-*`, `tab-*` utilities (added v4.3.0) — new layout/scroll utilities ([scroll-* PRs](https://github.com/tailwindlabs/tailwindcss/pulls/19981), [zoom-* PR](https://github.com/tailwindlabs/tailwindcss/pull/20018), [tab-* PRs](https://github.com/tailwindlabs/tailwindcss/pull/20020)).
 - [ ] Missing `@container-size` / `@variant` stacked utilities (added v4.3.0) — responsive redesign patterns benefit from `@container` ([PR #18901](https://github.com/tailwindlabs/tailwindcss/pull/18901), [@variant stacked PR #19996](https://github.com/tailwindlabs/tailwindcss/pull/19996)).
 - [ ] Using `mauve`, `olive`, `mist`, `taupe` palettes without checking if they better match the brand — added v4.2.0 ([PR #19627](https://github.com/tailwindlabs/tailwindcss/pull/19627)).
 - [ ] Missing `font-features-*` utilities (added v4.2.0) — typographic refinements ([PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623)).
 
-**Fix**: update Tailwind pin to `4.3.x`, audit for deprecated `start-*`/`end-*`, evaluate new utilities for redesign surfaces.
+**Note**: `start-*` / `end-*` utilities are NOT deprecated in Tailwind v4.3. They are the correct logical property equivalents for `left-*`/`right-*` positioning. Use them with confidence.
+
+**Fix**: update Tailwind pin to `4.3.x`, evaluate new utilities for redesign surfaces.
 
 ### Layout / Viewport Debt
 
@@ -330,10 +332,12 @@ Use these as benchmarks when calibrating "what does premium actually look like i
 - **Arc / The Browser Company** (`arc.net`) — opinionated typography pairing, oversized display type with tight tracking, reveal-on-scroll without abuse.
 - **Rauno** (`rauno.me`) — masterclass on micro-interactions, transitions, and physical feel of UI on a personal site.
 - **Apple iOS 26 Liquid Glass** — multilayer specular refraction, dynamic surface tinting. Study the marketing pages. Cross-ref `soft-skill` Q2 for implementation patterns. Do not copy the aesthetic blindly — apply the principle (depth via material, not flat shadow).
+- **awwwards Jury 2026** (`awwwards.com/jury/2026/`) — current year's design jury. The standard for 2026 premium design. Use to benchmark: "would this fit alongside Jury 2026 winners?"
+- **Motion UI** (`motion.dev/magazine/introducing-motion-ui`, 2026-07-23) — MotionScore for animation performance grading. Premium isn't just visual — it's performant. Use as a quality gate for all animations.
 
-When auditing, ask: *would this fit alongside Linear/Vercel, or does it fit alongside the average ChatGPT-generated landing?* If the answer is the second one, the audit checklist above tells you what to fix.
+When auditing, ask: *would this fit alongside awwwards Jury 2026 winners AND pass a MotionScore check*, or does it fit alongside the average ChatGPT-generated landing? If the answer is the second one, the audit checklist above tells you what to fix.
 
-## Cross-References (Q2 2026 Sibling Skills)
+## Cross-References (Q3 2026 Sibling Skills)
 
 These skills are authoritative on their domains. When this skill says "cross-ref X", go there:
 
@@ -345,6 +349,13 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 | `accessibility` Q2 | shadcn focus ring `ring-1` → `ring-2`, WCAG 2.2 AA full audit |
 | `web-design-guidelines` | Layout grid, spacing scale, responsive breakpoints |
 | `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
+
+### New (July 2026)
+
+| Benchmark | Authority |
+|-----------|-----------|
+| **Motion UI** (`motion.dev/magazine/introducing-motion-ui`) | MotionScore for animation performance grading, shadcn token integration, production-ready React components. Use to audit animation quality beyond "framer-motion vs css". |
+| **awwwards Jury 2026** (`awwwards.com/jury/2026/`) | Current year's design jury. Benchmark of 2026 premium design winners. Replace "would this fit alongside Vercel" with "would this fit alongside awwwards Jury 2026 winners". |
 
 ## Rules
 

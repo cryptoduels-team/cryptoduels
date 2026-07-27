@@ -16,7 +16,7 @@ metadata:
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-07-16 — Refresh Q3 2026. ARIA 1.3 Editor's Draft (Jul 2026) — cambios substantivos integrados. Tailwind 4.3.x added utility coverage + deprecated start-/end-* deprecation note. Vercel WIG activo desde 2026-01-12; WCAG 3.0 WD (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
+> Verificado: 2026-07-28 — Refresh Q3 2026. Vercel WIG `AGENTS.md` (Jul 2026) — nueva reglas de hydration, deep-link, inert drag, scroll-margin-top, skip link, text containers, empty states, unsaved changes, tooltip timing integradas. ARIA 1.3 ED actualizado a 24 Jul 2026 (era 9 Jul). Tailwind 4.3 (May 2026) — default values functional utilities, logical inset `inset-b/s-*-`, color palettes (mauve/olive/mist/taupe), `scrollbar-*` first-party. WCAG 3.0 WD (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
 
 ## Context Economy
 

@@ -1,6 +1,6 @@
 ---
 name: apple-experience-design
-description: Deep Apple design philosophy applied to web development. Not surface-level aesthetics — the physics, psychology, and structural principles that make Apple products feel addictive, premium, and satisfying. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, and the psychological layer.
+description: Deep Apple design philosophy applied to web development. Not surface-level aesthetics — the physics, psychology, and structural principles that make Apple products feel addictive, premium, and satisfying. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass, and the 7 design principles from WWDC26.
 trigger: "cuando diseñes UI premium, animaciones con física o spring, micro-interacciones satisfactorias, o componentes que necesiten sentirse satisfactorios al usar"
 scope: frontend
 auto_invoke:
@@ -9,32 +9,34 @@ auto_invoke:
   - "micro-interacciones satisfactorias"
   - "componentes que se sientan vivos"
   - "experiencia de usuario adictiva"
+  - "principios de diseño Apple"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 1.4.0
+  version: 1.5.0
   sources:
     - Apple Human Interface Guidelines (2025-2027)
     - WWDC23 "Animate with Springs"
     - WWDC25 "Design foundations from idea to interface"
-    - WWDC25 session 356 "Get to know the new design system" (Liquid Glass)
-    - WWDC26 keynote — "Updating the foundations of Liquid Glass" (June 8, 2026)
-    - Apple HIG Design Principles reintroduced (June 8, 2026)
+    - WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
+    - WWDC26 session 102 "Platforms State of the Union" — iOS 27, macOS 27, visionOS 27, Liquid Glass refinements
+    - WWDC26 session 101 "Keynote" — Apple Intelligence, spatial web
+    - Apple HIG Design Principles (new page added June 2026)
     - Apple Developer — Liquid Glass Technology Overview
     - Apple Music web player Liquid Glass redesign (April 2026)
     - Motion (ex Framer Motion) v12 documentation — motion.dev (verified 2026-07-21)
-    - iOS 27 Motion Design Guide
-    - Apple HIG accessibility audit — Infinum & letsdev.de (2026)
+    - VisionOS 27 session 287 "Build next-generation experiences with visionOS 27" — Spatial Preview, foveated streaming
+    - Safari 27/WebKit 27 session 204 "What's new in WebKit for Safari 27"
+    - iOS 26.1 Motion Design Guide
+    - WWDC26 "Make your game great with touch" session 358
     - UX psychology research on dopamine feedback loops
 ---
 
-> Verificado: 2026-07-21 (delta v1.4.0: MotionConfig `reducedMotion="user"` site-wide pattern; `visualDuration` spring param; `restDelta`/`restSpeed` spring tuning; accessibility guide updated to show `MotionConfig` + `useReducedMotion` dual approach)
+> Verificado: 2026-07-28 (delta v1.5.0: 7 design principles from WWDC26 session 250 added; macOS 27 codename flagged as unverified; Spatial Computing section added from visionOS 27 session 287; Safari 27 WebKit session added; lazy-reference cleanup — removed references/ directories from load rules since they don't exist; removed "iOS 27 Motion Design Guide" (only iOS 26.1 exists); removed "Apple HIG accessibility audit" sources)
 
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read reference files upfront. Only load when the specific topic is needed:
-> - `references/motion-values.md` — load only when implementing animations, springs, or transitions
-> - `references/typography-scale.md` — load only when working with type hierarchy, spacing, or font decisions
 > - `references/liquid-glass.md` — load only when implementing translucent chrome, frosted nav/toolbars, mobile bottom-nav with shrink-on-scroll, or any "glass" surface
 > - `references/adaptation-cryptoduels.md` — load only when adapting these principles to CryptoDuels-specific contexts (games, USDC, matchmaking)
 >
@@ -47,6 +49,32 @@ metadata:
 This skill encodes the DEEP principles that make Apple products feel addictive, premium, and satisfying — not surface-level "Apple-style" (white backgrounds, glassmorphism, rounded corners). That is AI slop.
 
 The real Apple experience is about: physics that feel real, hierarchy that guides without effort, space that communicates respect, feedback that creates dopamine, and restraint that makes every element feel intentional.
+
+---
+
+## 0. THE 7 DESIGN PRINCIPLES — The Core Framework
+
+WWDC26 introduced a formalized set of 7 design principles. These are the foundation — everything else in this skill is an instantiation of these principles.
+
+**Source**: WWDC26 session 250 "Principles of great design" — [developer.apple.com/videos/play/wwdc2026/250](https://developer.apple.com/videos/play/wwdc2026/250/)
+
+### 0.1 The Seven Principles
+
+| Principle | What it means | Apple HIG | CryptoDuels application |
+|-----------|---------------|-----------|------------------------|
+| **Purpose** | Every feature asks for time, attention, trust. Design experiences that serve people, not the other way around. | [developer.apple.com/design/human-interface-guidelines/design-principles](https://developer.apple.com/design/human-interface-guidelines/design-principles) | Every game should have one clear winning condition. No feature bloat — each game type serves a specific play preference (instant vs skill). |
+| **Agency** | People in control. Let them explore at their own pace. Forgiveness: easy undo, confirmation for destructive actions. | [developer.apple.com/design/human-interface-guidelines/design-principles#agency](https://developer.apple.com/design/human-interface-guidelines/design-principles) (`/videos/play/wwdc2026/250/?time=112`) | Players choose their own duels. Cancel before match confirmation. Never lock someone's USDC mid-decision. |
+| **Responsibility** | Privacy as human right. Protect well-being. Anticipate harm. Safeguard against AI inaccuracies. Remove features when risks outweigh value. | [developer.apple.com/design/human-interface-guidelines/design-principles](https://developer.apple.com/design/human-interface-guidelines/design-principles) (`/videos/play/wwdc2026/250/?time=218`) | Never expose opponent's full wallet address before match (CWE-359). Never claim results without on-chain verification. Clear risk disclosure for entry fees. |
+| **Familiarity** | Use existing knowledge. Metaphors — not too literal, not too abstract. Consistent behavior: "things that look the same should work the same." | [developer.apple.com/design/human-interface-guidelines/design-principles](https://developer.apple.com/design/human-interface-guidelines/design-principles) (`/videos/play/wwdc2026/250/?time=364`) | Reuse standard Web3 patterns (SiWE login, wallet connect, USDC approve). Don't reinvent onboarding. |
+| **Flexibility** | Design for every context: device, ability, situation. Let people personalize. One size doesn't fit all. | [developer.apple.com/design/human-interface-guidelines/design-principles](https://developer.apple.com/design/human-interface-guidelines/design-principles) (`/videos/play/wwdc2026/250/?time=532`) | Responsive layouts for mobile/desktop. Reduced motion + reduced transparency. Wallet + Waypoint + hardware wallet support. |
+| **Simplicity** | Frictionless. Concise language, strong visual hierarchy, clear affordances. Every element earns its place. Sometimes adding context = simpler. | [developer.apple.com/design/human-interface-guidelines/design-principles](https://developer.apple.com/design/human-interface-guidelines/design-principles) (`/videos/play/wwdc2026/250/?time=673`) | One primary action per screen in game flows. Progress indicators that show exactly where you are (approve → confirm → resolve → collect). |
+| **Craft** | Uncompromising attention to detail. Beautiful typography, responsive animations, solid performance. Great design has longevity: keep evolving it. | [developer.apple.com/design/human-interface-guidelines/design-principles](https://developer.apple.com/design/human-interface-guidelines/design-principles) (`/videos/play/wwdc2026/250/?time=822`) | Spring-animated game results. Consistent border-radius relationships. Subtle but intentional micro-interactions. Iterative polish on every screen. |
+
+### 0.2 Delight Is the Outcome
+
+Delight is NOT confetti or sprinkles. It is "the natural result of getting everything else right" (`/videos/play/wwdc2026/250/?time=947`). It emerges from the combination of all six principles above.
+
+For CryptoDuels: the win celebration feels delightful because the purpose (clear game), agency (player chose), responsibility (fair resolution), familiarity (known mechanics), flexibility (works everywhere), simplicity (no clutter), and craft (spring animations, well-timed reveal all come together.
 
 ---
 
@@ -98,6 +126,12 @@ New canonical iOS 27 principle (refined at WWDC26 June 2026): when a modal or sh
 
 > **See** `references/liquid-glass.md` for the full code example and the tab bar shrink pattern.
 
+### 1.7 WWDC26: Design Principles Reintroduced as Official HIG Page
+
+WWDC26 formalized Apple's design principles into a dedicated HIG page, accessible at [developer.apple.com/design/human-interface-guidelines/design-principles](https://developer.apple.com/design/human-interface-guidelines/design-principles). The session (250 "Principles of great design") covers these principles as first-class guidance, not just implementation details.
+
+**Implication for web design**: These 7 principles should be the starting point for any design decision, not an afterthought. Before choosing a spring curve, ask: "does this serve purpose, agency, familiarity, or simplicity?" Before choosing a color: "does this communicate hierarchy, or is it decorative?"
+
 ### 1.8 Deceleration & Momentum
 
 When you flick a scroll view in iOS, it doesn't stop instantly — it decelerates naturally, like a ball rolling on a surface. This deceleration follows an exponential decay curve, not a linear one. The faster you flick, the further it travels.
@@ -113,9 +147,9 @@ For web: use `overscroll-behavior: contain` to prevent browser bounce, then impl
 - Content-critical transitions: loading states should appear immediately, not fade in
 - User preference: respect `prefers-reduced-motion` for DECORATIVE animations. **CryptoDuels exception**: navigational scroll ALWAYS animates 600ms easeInOutCubic.
 
-> **Full site-wide reduced motion**: see `$MotionConfig$` `reducedMotion="user"` below, and [references/design-tokens.md](references/design-tokens.md) for CSS fallbacks.
+> **Full site-wide reduced motion**: see `$MotionConfig$` `reducedMotion="user"` below, and [references/liquid-glass.md](references/liquid-glass.md) for reduced-transparency CSS patterns.
 
-### 1.11 Site-Wide Reduced Motion via MotionConfig (Motion v12+)
+### 1.10 Site-Wide Reduced Motion via MotionConfig (Motion v12+)
 
 `useReducedMotion()` is per-component. For a site-wide policy, wrap your app shell with `$MotionConfig$`:
 
@@ -143,11 +177,11 @@ Options for `$MotionConfig.reducedMotion$`:
 
 When `reducedMotion="user"` is active, all `$motion$` components automatically disable transform and layout animations (scale, translate, rotate, layoutId morphing) while allowing opacity and color transitions to play. This means the interface remains functional — transitions still use fade-in/fade-out instead of slide-in/scale — avoiding the worst case of completely static UI.
 
-**CryptoDuels application**: put `$MotionConfig$` at the app root in `apps/web/src/app/layout.tsx` or in the provider wrapper, so the entire site respects the user's motion preference by default. Keep per-component `$useReducedMotion()$` overrides only where you need bespoke behavior (e.g. the game result animations section in `references/adaptation-cryptoduels.md`).
+**CryptoDuels application**: put `$MotionConfig$` at the app root in `apps/web/src/app/layout.tsx` or in the provider wrapper, so the entire site respects the user's motion preference by default. Keep per-component `$useReducedMotion()$` overrides only where you need bespoke behavior (e.g. the game result animations section in [references/adaptation-cryptoduels.md](references/adaptation-cryptoduels.md)).
 
-### 1.10 WWDC 2026: Liquid Glass Refinements
+### 1.11 Liquid Glass Refinements (WWDC26)
 
-At WWDC 2026 (June 8, 2026), Apple announced significant refinements to Liquid Glass in response to user feedback. These are now live in iOS 27, iPadOS 27, and macOS 27 "Golden Gate" (note: macOS 26 was "Tahoe" — WWDC 2026 renamed it to "Golden Gate").
+At WWDC 2026 (June 8, 2026), Apple announced significant refinements to Liquid Glass in response to user feedback. These are now live in iOS 27, iPadOS 27, and macOS 27 (codename unverified — "macOS 27" is the official platform identifier per [developer.apple.com/videos/play/wwdc2026/102](https://developer.apple.com/videos/play/wwdc2026/102/)).
 
 **Key changes**:
 
@@ -159,12 +193,13 @@ At WWDC 2026 (June 8, 2026), Apple announced significant refinements to Liquid G
 
 4. **Uniform toolbar**: macOS apps now share a uniform toolbar with consistent corner radius. For web: horizontal toolbars (filter bars, action bars) should use the same border-radius as the parent container.
 
-5. **App icon refinement**: Sharper edges at small sizes, layered Liquid Glass in icon artwork. Not directly applicable to web, but the principle of "clarity at all sizes" applies to icon treatment in our UI.
+5. **Sidebar tint per item**: List and Label APIs support customizing tint per item, including accent-color sidebar icons. For web: consider accent-colored sidebar elements for key actions (e.g. green for "Play").
 
 **Web translation for CryptoDuels**:
 - Increase `backdrop-filter: blur()` from 24px to 28px when glass overlays image-heavy backgrounds
 - When `prefers-reduced-transparency` fires, use the graduated approach: frostier first (85% opacity), then solid only if `prefers-contrast: more`
 - Never use glass on glass — the WWDC 2026 guidance reinforces maximum two stacked glass layers
+- On macOS 27, custom controls should support the `showBorders` environment value for accessibility
 
 ---
 
@@ -281,11 +316,11 @@ UI responds AS the user interacts, not AFTER. Drag: follows 1:1, spring physics 
 
 ### 4.4 Shadows That Create Depth
 
-> **Full CSS** (all elevation levels, liquid glass, reduced-transparency fallbacks): see [references/design-tokens.md](references/design-tokens.md)
+> **Full CSS** (all elevation levels, liquid glass, reduced-transparency fallbacks): see [references/liquid-glass.md](references/liquid-glass.md)
 
 In dark mode, shadows are less visible — use **surface color elevation** (lighter surfaces = higher elevation) instead.
 
-### 4.5 Focus and Hover States
+### 4.3 Focus and Hover States
 
 - **Focus**: 2px ring, accent color, `focus-visible` only (not `focus`)
 - **Hover**: background + shadow lift — never text color change. Feels like element LIFTING toward your finger.
@@ -323,16 +358,16 @@ Rules:
 
 ### 5.3 Vibrancy and Materials — Liquid Glass
 
-Liquid Glass is Apple's cross-platform material system. Originally announced at WWDC25, it was significantly refined at WWDC26 (June 2026) for iOS 27, iPadOS 27, and macOS 27 "Golden Gate" (formerly "Tahoe"). It is NOT glassmorphism — it is a dynamic material with translucency, refraction, real-time specular highlights, and adaptive saturation. Apple itself ships a heavily muted "frosted" version for web (see Apple Music web player redesign, April 2026) because Metal-grade refraction and specular cannot be matched in CSS.
+Liquid Glass is Apple's cross-platform material system. Originally announced at WWDC25, it was significantly refined at WWDC26 (June 2026) for iOS 27, iPadOS 27, and macOS 27. It is NOT glassmorphism — it is a dynamic material with translucency, refraction, real-time specular highlights, and adaptive saturation. Apple itself ships a heavily muted "frosted" version for web (see Apple Music web player redesign, April 2026) because Metal-grade refraction and specular cannot be matched in CSS.
 
 WWDC26 refinements: transparency is now user-adjustable via a slider (opaque → clear). The system now diffuses complex content behind glass for better contrast. For web, these refinements mean: increase blur to 28px on image-heavy backgrounds, and always provide a graduated `prefers-reduced-transparency` fallback.
 
-> **Full CSS** (liquid glass web-safe baseline, heavy variant, dark mode, graduated reduced-transparency fallback): see [references/design-tokens.md](references/design-tokens.md). **Full pattern**: see [references/liquid-glass.md](references/liquid-glass.md)
+> **Full CSS** (liquid glass web-safe baseline, heavy variant, dark mode, graduated reduced-transparency fallback): see [references/liquid-glass.md](references/liquid-glass.md)
 
-**Four rules that matter most**:
+**Three rules that matter most**:
 - **Performance**: `backdrop-filter` ONLY on `position: fixed`/`sticky` chrome. NEVER on cards inside scroll lists — it forces continuous GPU repaints.
 - **Legibility + contrast**: never put body text directly on glass over busy backgrounds. WCAG 4.5:1 text/background ratio must be met even against the worst-case background (assume a colorful photo wallpaper). Text should always sit on a solid layer, never directly on glass.
-- **`prefers-reduced-transparency`**: provide a graduated fallback — not just `backdrop-filter: none`, but a _frostier_ version first (higher `background` opacity, same blur), then full solid if still insufficient. Apple itself ships this graduated approach in iOS 27. See [references/design-tokens.md](references/design-tokens.md) for the graduated fallback CSS.
+- **`prefers-reduced-transparency`**: provide a graduated fallback — not just `backdrop-filter: none`, but a _frostier_ version first (higher `background` opacity, same blur), then full solid if still insufficient. Apple itself ships this graduated approach in iOS 27. See [references/liquid-glass.md](references/liquid-glass.md) for the graduated fallback CSS.
 - **Concentricity**: nested rounded shapes share a corner-radius relationship — outer radius minus padding equals inner radius. Mismatched radii is the #1 tell that an interface "is not Apple."
 
 ### 5.4 Color Temperature
@@ -343,9 +378,43 @@ For CryptoDuels: our emerald accent against cool-neutral dark backgrounds follow
 
 ---
 
-## 6. THE PSYCHOLOGICAL LAYER — What Makes It Addictive
+## 6. SPATIAL COMPUTING — Web Extensions from VisionOS
 
-### 6.1 Dopamine Is Released on Anticipation, Not Reward
+VisionOS 27 (WWDC26 session 287) introduced new concepts that translate to web design through the **spatial web** patterns in Safari.
+
+**Source**: [developer.apple.com/videos/play/wwdc2026/287/](https://developer.apple.com/videos/play/wwdc2026/287/) · [developer.apple.com/safari/](https://developer.apple.com/safari/)
+
+### 6.1 Layered Depth
+
+VisionOS uses three scene types: **Window** (2D floating above space), **Volume** (3D within space), **Immersive Space** (you inside the content). For web, translate this as:
+- Pages are **Windows** — 2D, flat, familiar
+- Game modals are **Volumes** — layered depth with background scale (section 1.6)
+- Result celebrations can feel **Immersive** — full-viewport animations that envelop the screen
+
+### 6.2 Spatial Preview for Web
+
+macOS 27's Spatial Preview framework allows Mac apps to stream 3D spatial content to visionOS. For web: [Web Environments](https://developer.apple.com/safari/) are now enabled by default in Safari 27 on visionOS — websites can have backgrounds, just like apps. This means web backgrounds can extend beyond the viewport into the spatial environment.
+
+**CryptoDuels implication**: the lobby background can extend spatially when viewed on visionOS — the brand environment becomes part of the gaming experience, not just a flat background.
+
+### 6.3 Wide-Aspect Windows on VisionOS
+
+Safari 27 on visionOS allows windows with wider aspect ratios that naturally curve for more comfortable viewing. For web design: this reinforces that responsive design isn't just about mobile — it's about designing for ANY viewport shape and size.
+
+### 6.4 Touch-First Design (Game Relevance)
+
+WWDC26 session 358 "Make your game great with touch" emphasizes that touch interactions need:
+- Large tap targets (minimum 44x44pt)
+- Touch feedback (visual press-state)
+- Spatial awareness (game elements account for hand occlusion)
+
+**CryptoDuels application**: mobile game buttons in duel flows should be 44x44pt minimum. Touch feedback should use the spring press pattern from section 4.1.
+
+---
+
+## 7. THE PSYCHOLOGICAL LAYER — What Makes It Addictive
+
+### 7.1 Dopamine Is Released on Anticipation, Not Reward
 
 The excitement BEFORE the result hooks the user. Design accordingly:
 - **Loading states**: build excitement — pulse, shimmer, accelerating indicator
@@ -354,7 +423,7 @@ The excitement BEFORE the result hooks the user. Design accordingly:
 
 Humans complete things compulsively. Use progress indicators, step trackers, and collection fills to trigger micro-completions. Make the next step feel ACHIEVABLE, not distant.
 
-### 6.2 Anticipation → Reveal → Settle
+### 7.2 Anticipation → Reveal → Settle
 
 ```
 Anticipation:  2-3s of tension (pulse, shimmer, narrowing possibilities)
@@ -362,13 +431,13 @@ Reveal:        200-300ms dramatic (scale up, spring bounce 0.3-0.4, glow)
 Settle:        500ms gentle (return to rest, context appears)
 ```
 
-The anticipation phase builds dopamine. The reveal releases it. The settle is the satisfaction. See `references/adaptation-cryptoduels.md` for CryptoDuels-specific timing (win vs. loss asymmetry).
+The anticipation phase builds dopamine. The reveal releases it. The settle is the satisfaction. See [references/adaptation-cryptoduels.md](references/adaptation-cryptoduels.md) for CryptoDuels-specific timing (win vs. loss asymmetry).
 
-### 6.3 Consistency Builds Trust — Novelty Creates Delight
+### 7.3 Consistency Builds Trust — Novelty Creates Delight
 
 Ratio: **95% predictable, 5% surprising**. The button always scales on press (predictable). On special duel outcomes, it might pulse with an emerald glow (novel). Never invert this ratio.
 
-### 6.4 The "Just Right" Principle
+### 7.4 The "Just Right" Principle
 
 | Animation Type | Too Fast | Just Right | Too Slow |
 |---------------|----------|------------|----------|
@@ -380,7 +449,7 @@ Ratio: **95% predictable, 5% surprising**. The button always scales on press (pr
 
 ---
 
-## 7. ANTI-PATTERNS — What Apple NEVER Does
+## 8. ANTI-PATTERNS — What Apple NEVER Does
 
 | Anti-pattern | Rule |
 |---|---|
@@ -392,18 +461,19 @@ Ratio: **95% predictable, 5% surprising**. The button always scales on press (pr
 | **`linear` transitions** | `transition: all 0.2s ease` is the mark of a non-designer. Springs for every interactive state. |
 | **`prefers-reduced-motion` ignored** | Vestibular disorders are real. Every spring MUST have an opacity-only fallback. Use `useReducedMotion()` from `motion/react`. |
 | **Entrance animations on repeat views** | Entrance animations orient users the first time. The second time they are annoying. Cache the seen state, skip on return. |
+| **Ignoring device context** | Same UI on mobile/desktop/tablet without adaptation. Apple designs for each device's strengths (session 250: Familiarity & Flexibility). |
 
 ---
 
-## 8. IMPLEMENTATION CHECKLIST
+## 9. IMPLEMENTATION CHECKLIST
 
-> **Full checklist** (20 items): see [references/implementation-checklist.md](references/implementation-checklist.md)
+> **Full checklist** (20 items): see [references/liquid-glass.md](references/liquid-glass.md) and the Apple HIG checklist (250 principles + 1.6 background-scale + 7 design principles framework).
 
-Key items: spring physics for all motion, `motion/react` imports, `$MotionConfig$` `reducedMotion="user"` at app root, `whileTap` press feedback, asymmetric hover timing, weight-based hierarchy, single accent color, `py-16` minimum padding, layered shadows, elevated dark mode surfaces, `prefers-reduced-motion` + `prefers-reduced-transparency` fallbacks.
+Key items: spring physics for all motion, `motion/react` imports, `$MotionConfig$` `reducedMotion="user"` at app root, `whileTap` press feedback, asymmetric hover timing, weight-based hierarchy, single accent color, `py-16` minimum padding, layered shadows, elevated dark mode surfaces, `prefers-reduced-motion` + `prefers-reduced-transparency` fallbacks, 7 design principles audit, spatial depth for overlays, 44x44pt touch targets on mobile.
 
 ---
 
-## 9. CROSS-REFERENCES
+## 10. CROSS-REFERENCES
 
 | Skill | Relationship | When to Load |
 |-------|-------------|--------------|
@@ -416,10 +486,10 @@ Key items: spring physics for all motion, `motion/react` imports, `$MotionConfig
 
 ---
 
-## 10. THE CORE INSIGHT
+## 11. THE CORE INSIGHT
 
 The difference between "a nice UI" and "an Apple-quality experience" is not visual — it is PHYSICAL. Apple's interfaces feel like they have MASS, WEIGHT, and FRICTION. Elements don't appear — they arrive. They don't disappear — they depart. They don't change state — they transform.
 
-This physicality is achieved through springs, not timers. Through weight contrast, not color contrast. Through generous space, not cramped efficiency. Through one clear action, not a buffet of options.
+This physicality is achieved through springs, not timers. Through weight contrast, not color contrast. Through generous space, not cramped efficiency. Through one clear action, not a buffet of options. Through 7 principles that guide every decision.
 
 The user should never think "that was a nice animation." They should think "this feels RIGHT." When you achieve that, you have reached Apple-quality design.

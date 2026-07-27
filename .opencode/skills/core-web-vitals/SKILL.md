@@ -1,8 +1,9 @@
 ---
 name: core-web-vitals
 description: >-
-  Core Web Vitals (LCP, INP, CLS) diagnostico y optimizacion para Next.js 16.
-  Thresholds de Google, causas comunes, fixes especificos para React 19 + Vercel + PPR.
+  Core Web Vitals (LCP, INP, CLS) diagnostico y optimizacion para Next.js 16 + PPR.
+  web-vitals v6 Soft Nav support, thresholdes Google, web.dev latest, fixes React 19 + PPR + PWA.
+  CrUX 2026, INP bfcache, scheduler.yield(), Soft Navigation, RequestIdleCallback cap.
 trigger: "cuando diagnostiques LCP, INP, CLS, o optimices Core Web Vitals"
 scope: frontend
 auto_invoke:
@@ -10,12 +11,21 @@ auto_invoke:
   - "optimizar LCP/INP/CLS"
   - "mejorar ranking Google"
   - "analizar metricas de rendimiento"
+  - "medir web vitals"
+  - "soft navigation CWV"
+  - "INP bfcache"
+  - "fetchpriority LCP"
+  - "INP attribution"
+  - "LCP subparts"
+  - "scheduler yield"
+  - "Long Animation Frame"
+  - "cacheComponents CWV"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
 # Core Web Vitals — Diagnostico y Optimizacion
 
-## Metricas y Thresholds (junio 2026 — SIN cambios)
+## Metricas y Thresholds (julio 2026 — SIN cambios)
 
 | Metrica | Que mide | Bueno | Necesita | Malo |
 |---------|----------|-------|---------|------|
@@ -23,13 +33,16 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | **INP** | Responsividad | ≤ 200ms | 200–500ms | > 500ms |
 | **CLS** | Estabilidad visual | ≤ 0.1 | 0.1–0.25 | > 0.25 |
 
-> **Verificado 2026-07-16**: Google thresholds NO han cambiado. `web-vitals` exporta `LCPThresholds = [2500, 4000]`, `INPThresholds = [200, 500]`, `CLSThresholds = [0.1, 0.25]`. Core updates diciembre 2025 / marzo 2026 fueron de calidad, NO page experience. **web-vitals v5.3.0** latest stable.
+> **Verificado 2026-07-27**: Google thresholds NO han cambiado. `web-vitals` v6.0.1 exporta `LCPThresholds = [2500, 4000]`, `INPThresholds = [200, 500]`, `CLSThresholds = [0.1, 0.25]` — mismos valores que v5. [web.dev/vitals](https://web.dev/articles/vitals#core_web_vitals) confirmed. Core Web Vitals lifecycle: LCP=Stable, INP=Stable, CLS=Stable ([web.dev/vitals#lifecycle](https://web.dev/articles/vitals#lifecycle)).
+>
+> **web-vitals v6.0.1** (2026-07-27) latest stable — BREAKING: [Soft Navigation support](https://github.com/GoogleChrome/web-vitals/pull/308), [bfcache support for INP](https://github.com/GoogleChrome/web-vitals/pull/308), [RequestIdleCallback cap 1s](https://github.com/GoogleChrome/web-vitals/pull/755), default `includeProcessedEventEntries=false` ([upgrading-to-v6](https://github.com/GoogleChrome/web-vitals/blob/main/docs/upgrading-to-v6.md)).
 
 ### CrUX 2026 (referencia)
-- 56.5% origenes pasan 3 CWV (56.4% marzo)
+- 56.5% origenes pasan 3 CWV (56.4% marzo). [web.dev/vitals](https://web.dev/articles/vitals)
 - LCP: 69% good, INP: 87.2% good, CLS: 81.2% good
 - Mobile: ~48% pasan CWV. Desktop: ~63%. Gap ~15pp. **CryptoDuels mobile-first**.
 - LCP e INP: **Baseline Newly available** (Safari 26.2, diciembre 2025). CLS aun no.
+- **web-vitals v6 Soft Nav**: CrUX ahora soporta Soft Navigation metrics cuando browser lo soporta. [web.dev/articles/vitals](https://web.dev/articles/vitals)
 
 ## LCP — Largest Contentful Paint
 
@@ -49,6 +62,11 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' })
 
 // 4. Cache Components (Next.js 16) — static shell mejora TTFB/LCP
 // Habilitar: cacheComponents: true en next.config.ts
+
+// 5. fetchpriority="high" en LCP image (Chrome 102+, Edge 102+, Firefox 132+, Safari 17.2+)
+// Reduce resource load delay — 35% de LCP images no son discoverables en HTML
+// web.dev/optimize-lcp#1_eliminate_resource_load_delay
+<Image src="/hero.webp" fetchpriority="high" sizes="..." quality={85} />
 ```
 
 **Regla**: LCP element en HTML inicial del server, fuera de `<Suspense>`.
@@ -68,17 +86,19 @@ Reemplazo a FID (marzo 2024). CryptoDuels necesita INP < 200ms en duel.
 ### Fixes Next.js 16 + React 19
 ```tsx
 // 1. React Compiler 1.0 STABLE — memoizacion automatica
+
 // 2. useTransition para updates no urgentes
 const [isPending, startTransition] = useTransition()
 startTransition(() => setFilter(value))  // No bloquea input
 
 // 3. Yield to main thread — reduce INP p75 60-65%
+// scheduler.yield() stable Chrome 129+ (Chrome, Edge, Firefox 142+)
+// web.dev/optimize-long-tasks#scheduler_yield
 async function processLargeList<T>(items: T[], handler: (item: T) => void) {
   for (let i = 0; i < items.length; i++) {
     handler(items[i])
     if (i % 50 === 0 && i > 0) {
-      if ('scheduler' in window) await (window as any).scheduler.yield()
-      else await new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = r; ch.port1.postMessage(null); })
+      await scheduler.yield({ priority: 'user-visible' })
     }
   }
 }
@@ -87,6 +107,11 @@ async function processLargeList<T>(items: T[], handler: (item: T) => void) {
 <Activity mode={activeTab === 'history' ? 'visible' : 'hidden'}>
   <HistoryTab />
 </Activity>
+
+// 5. BFCache INP fix (web-vitals v6)
+// INP se resetea a 0 cuando page se restaura de bfcache
+// user-agent reset: page becomes hidden, INP measured from scratch
+// web.dev/articles/inp#whats_in_an_interaction — bfcache section
 ```
 
 **Regla**: feedback visual en < 200ms. Si el procesamiento tarda mas, usar `useTransition`/yield.
@@ -94,10 +119,12 @@ async function processLargeList<T>(items: T[], handler: (item: T) => void) {
 ### Checklist INP
 - [ ] React Compiler habilitado
 - [ ] `useTransition` para filtros y busquedas
-- [ ] Yield to main thread en loops largos
+- [ ] `scheduler.yield({ priority: 'user-visible' })` en loops largos (Chrome 129+)
 - [ ] Above-fold en Server Components
 - [ ] Tags terceros: `<Script strategy="lazyOnload">`
 - [ ] `<Activity mode="hidden">` para paneles ocultos
+- [ ] Soft Navigation INP — web-vitals v6 soporta Soft Navigation metrics
+  (navegaciones SPA sin reload) — [web.dev/explore/how-to-optimize-inp](https://web.dev/explore/how-to-optimize-inp)
 
 ## CLS — Cumulative Layout Shift
 
@@ -130,6 +157,38 @@ Suspense fallbacks deben ser **dimensionalmente identicos** al contenido real. S
 - [ ] `min-height` en wrappers de altura variable
 - [ ] `loading.tsx` solo para route transitions
 
+## Soft Navigation CWV (web-vitals v6 — CRITICO)
+
+web-vitals v6 soporta metricas CWV para navegaciones soft (SPA). Antes de v5, solo hard navigation (full page load).
+
+### Por que importa para CryptoDuels
+CryptoDuels usa PWA + Serwist + TanStack Query → las interacciones SPA son predominantes.
+INP de navegaciones soft no era medido correctamente en v5/v4.
+
+### Activacion automatica (bfcache + Hard Nav)
+```tsx
+'use client'
+import { useReportWebVitals } from 'next/web-vitals'
+export function WebVitals() {
+  useReportWebVitals((metric) => {
+    console.log(metric.name, metric.value, metric.rating, metric.navigationType)
+    // metric.navigationType: 'navigate' | 'reload' | 'back_forward' | 'replace' | 'soft_navigation'
+  })
+  return null
+}
+```
+
+> **web.dev/vitals** ([web.dev/articles/vitals](https://web.dev/articles/vitals)):
+> `soft_navigation` aparece como `navigationType` cuando el browser soporta Soft Navigation Lifecycle.
+
+### Long Animation Frame LoAF API
+INP attribution usa Long Animation Frame entries para debug.
+[web.dev/top-cwv](https://web.dev/articles/top-cwv) — LoAF show longest script and buckets.
+
+### bfcache INP reset (2025)
+Cuando una pagina se restaura de bfcache, INP se resetea a 0.
+El usuario LO VE como una visita nueva. [web.dev/articles/inp#whats_in_an_interaction](https://web.dev/articles/inp#whats_in_an_interaction)
+
 ## Medicion
 
 ### Web Vitals en app
@@ -143,13 +202,16 @@ export function WebVitals() {
 }
 ```
 
-### web-vitals library v5 (analytics custom)
+### web-vitals library v6 (analytics custom)
 ```typescript
 import { onLCP, onINP, onCLS } from 'web-vitals'
 import { onINP as onINPAttrib } from 'web-vitals/attribution'  // debug
 
-// web-vitals v5: LCPAttribution.element → LCPAttribution.target
-onLCP(m => console.log(m.name, m.value, m.rating))
+// v6: Soft Navigation support — navigationType incluido en metric
+// v6: bfcache INP reset automatico
+// v6: RequestIdleCallback cap 1s — metrics reportan incluso cuando busy
+// v6: includeProcessedEventEntries default false
+onLCP(m => console.log(m.name, m.value, m.rating, m.navigationType))
 onINP(m => console.log(m.attribution.inputDelay, m.attribution.processingDuration, m.attribution.presentationDelay))
 onCLS(m => console.log(m.value, m.entries))
 ```
@@ -193,6 +255,7 @@ onCLS(m => console.log(m.value, m.entries))
 - **Turbopack Server Fast Refresh** — no afecta prod
 - **200+ bug fixes** Turbopack — estabilidad
 - **Subresource Integrity** para JS — seguridad, no CWV
+- **16.2.12** latest stable (npm dist-tags `latest`)
 
 ### 16.3 Preview (junio 2026) — INSTANT NAVIGATIONS (CRITICO CWV)
 
@@ -235,4 +298,4 @@ export default nextConfig
 - INP señal primaria → ya lo era desde marzo 2024
 - CWV tightening a 0.05 para CLS → mencionado pero sin timeline
 
-> Verificado: 2026-07-16 — web-vitals v5.3.0, Google thresholds estables desde 2024, CrUX 18.2M origenes, Next.js 16.2 estable (rendering +50%, Turbopack Server Fast Refresh), Next.js 16.3 Preview (Partial Prefetching, Instant Navigations, Memory Eviction), React 19.2.7 Activity+Performance Tracks, scheduler.yield() Chrome 129+.
+> Verificado: 2026-07-27 — web-vitals v6.0.1 (Soft Nav support, bfcache INP, RequestIdleCallback cap), Google thresholds estables (LCP≤2.5s, INP≤200ms, CLS≤0.1), CrUX 18.2M+ origenes, Next.js 16.2.12 estable (rendering +50%, Turbopack Server Fast Refresh, SRI), Next.js 16.3 Preview (Partial Prefetching, Instant Navigations, Memory Eviction), React 19.2+ Activity+Performance Tracks, scheduler.yield() Chrome 129+ (Chrome/Edge/FF), web.dev/top-cwv actualizado, fetchpriority high (LCP 35% discoverable), LoAF/INP attribution. web.dev/vitals last update 2024-10-31 (stable metrics), web.dev/inp last update 2025-09-02, web.dev/defining-thresholds last update 2025-05-07, web.dev/optimize-lcp last update 2025-03-31.

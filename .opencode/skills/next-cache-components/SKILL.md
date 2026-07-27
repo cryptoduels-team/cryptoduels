@@ -8,12 +8,35 @@ auto_invoke:
 
 # Cache Components (Next.js 16.2+)
 
-> Verificado: 2026-07-20 contra Next.js 16.2.10 (stable). 16.3 en preview — Instant Navigations, Partial Prefetching, Actionable Errors. No cambia constraint CSP-7.
-> Actualizaciones recientes: `revalidateTag` `{ expire: 0 }` (Jul 14), `refresh()` API (Jul 14), `connection()` runtime env (Jul 14), explicit `cacheLife` recommendation (Jul 1), incremental adoption path (Jul 10).
+> Verificado: 2026-07-27 contra Next.js 16.2.11 (stable). 16.3 en preview — Instant Navigations, Partial Prefetching, Actionable Errors. No cambia constraint CSP-7.
+> Actualizaciones recientes: CVEs de seguridad 16.2.11 (Jul 27), `revalidateTag` con perfil cacheLife semantics (Jul 14+), `updateTag` read-your-own-writes best practice (Jul 14), `revalidateTag` `{ expire: 0 }` (Jul 14), `refresh()` API (Jul 14), `connection()` runtime env (Jul 14), explicit `cacheLife` recommendation (Jul 1), incremental adoption path (Jul 10).
 
 Cache Components enable Partial Prerendering (PPR) — mix static, cached, and dynamic content. Stable in Next.js 16: `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` no longer `unstable_`. `cacheComponents` replaces `experimental.ppr` + `experimental.dynamicIO`.
 
 **Three directives stable**: `use cache` (in-memory LRU), `use cache: private` (browser-only, runtime APIs OK), `use cache: remote` (durable shared cache).
+
+---
+
+## Security Advisories — Next.js 16.2.11 (Critical)
+
+> **Fecha verificación**: 2026-07-27. Todos verificados contra advisories oficiales.
+
+### GHSA-68g3-v927-f742 — Cache Confusion of Response Bodies (Moderate)
+Response bodies pueden ser malinterpretados entre cache y no-cache en ciertas combinaciones de directivas. **Impacto**: posible servir contenido out-of-sync.
+**Mitigación**: asegurar que tags y cacheLife profiles están explícitos, no usar `revalidateTag` solo — combinar con `updateTag` para mutations.
+[Fuente](https://github.com/vercel/next.js/security/advisories)
+
+### GHSA-4633-3j49-mh5q — Cache Confusion (Moderate)
+Otra variante de cache confusion en response bodies. Se aplica al mismo patr root pero con diferentes combinaciones de `use cache` directives.
+**Mitigación**: misma que GHSA-68g3 — explicitar siempre tags y profiles.
+[Fuente](https://github.com/vercel/next.js/security/advisories)
+
+### GHSA-4c39-4ccg-62r3 — Unbounded Server Action Payload in Edge (Moderate)
+Server Actions ejecutadas en Edge runtime sin límites de payload pueden causar DoS por consumo de memoria.
+**Impacto**: CryptoDuels — si proxy.ts delega algún Server Action a Edge runtime (no es el caso actual, TODO verificar cuando se muevan Server Actions a Edge), este es un riesgo.
+**Mitigación**: usar Node.js runtime para Server Actions (default). NO configurar `runtime: 'edge'` en Server Action route handlers.
+**CryptoDuels rule**: Server Actions en `app/actions/` o `app/api/` deben usar `export const runtime = 'nodejs'` explícitamente si se mueven a edge en el futuro.
+[Fuente](https://github.com/vercel/next.js/security/advisories)
 
 ---
 
@@ -40,6 +63,16 @@ Cache Components enable Partial Prerendering (PPR) — mix static, cached, and d
 | Legal/FAQ pages | Yes — `cacheLife('weeks')` | Rarely updated |
 | Wallet balance | No | Real-time, on-chain |
 | Duel state | No | WebSocket-driven |
+| Duel prices / entry fees | No | Real-time on-chain, vulnerable to GHSA-68g3/GHSA-4633 cache confusion |
+
+### Cache invalidation best practices in CryptoDuels
+
+Cuando se hace mutation (crear duelo, depositar USDC, retirar) y se invalida cache, usar el patrón correcto:
+
+- **Server Action mutations** (crear duelo, depositar): usar `updateTag('duel-prices')` para invalidacion inmediata (read-your-own-writes). El cliente ve el resultado al instante tras la mutation.
+- **Route Handlers externos** (webhooks, CMS): usar `revalidateTag('duel-prices', { expire: 0 })` para expiracion inmediata sin revalidacion automatica, o `revalidateTag('duel-prices', 'hours')` para stale-while-revalidate.
+- **Refresh router del cliente**: `refresh()` tras mutation para actualizar contadores en header sin tags.
+- **Evitar**: `revalidateTag('tag')` sin segundo argumento — deprecado en 16.2.11 y contribuye a cache confusion (GHSA-68g3).
 
 ### Workaround: `use cache: private`
 
@@ -232,7 +265,7 @@ export async function markDuelRead(id: string) {
 
 No acepta args — refresca el router entero. Para actualizaciones mas granulares, usar `updateTag` con tags especificos.
 
-> **Deprecation**: `revalidateTag('tag')` single-arg form deprecated. Always pass profile or `{ expire }`.
+> **Deprecation**: `revalidateTag('tag')` single-arg form deprecated en 16.2.11+. Always pass profile (`revalidateTag('tag', 'hours')`) or `{ expire }`. Single-arg usage puede contribuir a cache confusion (GHSA-68g3, GHSA-4633).
 
 ---
 
@@ -384,3 +417,6 @@ El `export const instant = false` no ayuda porque el problema es el shell preren
 - [PR #95325 — Incremental adoption path](https://github.com/vercel/next.js/pull/95325)
 - [PR #95311 — Explicit cacheLife recommendation](https://github.com/vercel/next.js/pull/95311)
 - [PR #95760 — revalidateTag { expire: 0 } for route handlers](https://github.com/vercel/next.js/pull/95760)
+- [CVE GHSA-68g3-v927-f742 — Cache Confusion of Response Bodies](https://github.com/vercel/next.js/security/advisories)
+- [CVE GHSA-4633-3j49-mh5q — Cache Confusion](https://github.com/vercel/next.js/security/advisories)
+- [CVE GHSA-4c39-4ccg-62r3 — Unbounded Server Action Payload in Edge](https://github.com/vercel/next.js/security/advisories)

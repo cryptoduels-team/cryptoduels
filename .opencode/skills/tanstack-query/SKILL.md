@@ -6,13 +6,14 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
-> Verificado: 2026-07-11. Proyecto usa `@tanstack/react-query@^5.100.10` (latest: **v5.101.2**, release ~2026-06). Peer deps: `react ^18 || ^19`.
+> Verificado: 2026-07-27. Proyecto usa `@tanstack/react-query@^5.101.4` (latest: **v5.101.4**). Peer deps: `react ^18 || ^19`.
 >
-> **No hay v6 para React**. `@tanstack/svelte-query` v6 existe (Svelte 5 adapter) pero corre sobre core v5. Línea v5 estable.
+> **No hay v6 para React**. `@tanstack/solid-query` v6.0.0-beta.6 existe (Solid) pero corre sobre core v5. Línea v5 estable.
 >
 > **v5.100**: `retryOnMount` acepta callback `(query) => boolean`. Mutation callbacks firma cambiada: `onMutate` recibe `(variables, context)`, `onError`/`onSuccess`/`onSettled` reciben `(data/error, variables, onMutateResult, context)` — 4 args.
 > **v5.100.14**: Fix `do not go into optimistic fetching state when not subscribed` (#10759).
 > **v5.101**: `environmentManager` como API pública — reemplaza deprecated `isServer` export.
+> **v5.101.3**: Performance special case for arrays in `partialMatchKey` (release 2026-07-20).
 
 ## Context Economy
 
@@ -33,7 +34,7 @@ function makeQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: 60 * 1000,
-        gcTime: 5 * 60 * 1000,
+        cacheTime: 5 * 60 * 1000,
         retry: 2,
         refetchOnWindowFocus: false,
       },
@@ -128,7 +129,19 @@ export function useDuelStatus(duelId: string | null) {
     },
   });
 }
-```
+
+### retryOnMount — re-fetch por condición (v5.100+)
+
+```ts
+export function useDuelDetail(duelId: string) {
+  return useQuery({
+    queryKey: queryKeys.duels.detail(duelId),
+    queryFn: () => fetchDuelDetail(duelId),
+    retryOnMount: (query) => query.state.dataStatus === "invalidated",
+  });
+}
+
+> `retryOnMount: true` re-fetch siempre al mount. `retryOnMount: false` nunca. `retryOnMount: (query) => boolean` condicional — útil cuando dato puede estar stale pero no invalidado (ej: tab switch).
 
 ## Mutations
 
@@ -181,6 +194,29 @@ export function useDuelSuspense(duelId: string) {
 - NO acepta `enabled: false` — usar `useQuery` cuando dato puede no estar disponible
 - Pareja: `useSuspenseInfiniteQuery` y `useSuspenseQueries`
 
+## useQueries — combine (v5.100+)
+
+`useQueries` con `combine` para derivar valores compuestos sin render extra:
+
+```ts
+export function useDuelDashboard(playerAddress: string, opponentAddress: string) {
+  const queries = useQueries({
+    queries: [
+      { queryKey: queryKeys.duels.active(playerAddress), queryFn: () => fetchDuelActive(playerAddress) },
+      { queryKey: queryKeys.duels.active(opponentAddress), queryFn: () => fetchDuelActive(opponentAddress) },
+    ],
+    combine: (results) => ({
+      playerData: results[0],
+      opponentData: results[1],
+      matched: results.some((r) => r.data !== undefined),
+      loading: results.some((r) => r.isLoading),
+    }),
+  });
+  return queries;
+}
+
+> `combine` recibe array de `UseQueryResult[]` y devuelve valor derivado. Útil para dashboard queries que agrupan datos de múltiples players.
+
 ## useMutationState
 
 ```ts
@@ -212,7 +248,38 @@ Pass `onMessage` callback to WS hook — NEVER `useEffect` + `lastMessage`. On `
 
 ## Pagination
 
-Cursor-based: `initialPageParam: undefined`, `getNextPageParam: (page) => page.nextCursor ?? undefined`. Flatten: `data.pages.flatMap(p => p.items)`.
+### Infinite query — maxPages (v5.101+)
+
+Límite de páginas para evitar infinite scroll infinito.
+
+```ts
+export function useDuelHistory(address: string) {
+  return useInfiniteQuery({
+    queryKey: ["duels", "history", address] as const,
+    queryFn: ({ pageParam }) => fetchDuelHistory({ address, cursor: pageParam }),
+    initialPageParam: undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    maxPages: 3, // <-- mantiene en cache solo las últimas N páginas
+  });
+}
+```
+
+Flatten: `data.pages.flatMap(p => p.items)`. `maxPages` descarta páginas antiguas de cache automáticamente.
+
+### Infinite query — useSuspenseInfiniteQuery
+
+```ts
+export function useDuelHistorySuspense(address: string) {
+  const { data } = useSuspenseInfiniteQuery({
+    queryKey: ["duels", "history", address] as const,
+    queryFn: ({ pageParam }) => fetchDuelHistory({ address, cursor: pageParam }),
+    initialPageParam: undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    maxPages: 3,
+  });
+  return data; // siempre definido
+}
+```
 
 ## Error Handling
 
@@ -243,6 +310,7 @@ Retry config: `retry: (failureCount, error) => error.status < 500 ? false : fail
 | `setQueryData` sin `cancelQueries` | Cancelar antes de update optimista |
 | Wagmi + TanStack para mismo on-chain | Usar Wagmi; TanStack para off-chain |
 | `BigInt` raw en `queryFn` con Wagmi | Retornar `string` siempre |
+| `gcTime` en QueryClient config | `cacheTime` (v5 rename) |
 
 ## Decision Tree
 
@@ -255,4 +323,4 @@ Retry config: `retry: (failureCount, error) => error.status < 500 ? false : fail
 ¿Wagmi hook ya existe? → Usarlo. No reimplementar.
 ```
 
-> Verificado: 2026-07-11 — @tanstack/react-query v5.101.2, v5.101 environmentManager public API, v5.100 mutation callback signature change, no v6 for React, BigInt structuralSharing workaround confirmed.
+> Verificado: 2026-07-27 — @tanstack/react-query v5.101.4 latest, v5.101.3 performance (partialMatchKey arrays), v5.101 environmentManager public API, maxPages for infinite queries, combine for useQueries, gcTime→cacheTime v5 rename, retryOnMount callback pattern, no v6 for React, BigInt structuralSharing workaround confirmed.

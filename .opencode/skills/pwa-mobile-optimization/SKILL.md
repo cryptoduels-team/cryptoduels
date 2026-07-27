@@ -1,25 +1,30 @@
 ---
 name: pwa-mobile-optimization
 description: >-
-  PWA setup for CryptoDuels on Next.js 16.2 App Router. Web app manifest,
-  service worker (Serwist), installability criteria, viewport and touch
+  PWA setup for CryptoDuels on Next.js 16.2 App Router with Serwist 9.5+ (Configurator Mode). Web app manifest,
+  service worker, installability criteria, viewport and touch
   optimization for mobile gaming, offline fallback page, and roadmap
   toward React Native + Ronin Wallet mobile.
   Triggers on PWA, manifest, service worker, mobile, installable,
-  offline, viewport, touch, Serwist, next-pwa, React Native.
+  offline, viewport, touch, Serwist, SerwistProvider, @serwist/next/react.
 trigger: "cuando se optimiza para mobile o se configura PWA"
 scope: frontend
 auto_invoke:
   - "Setting up PWA for mobile users"
   - "Configuring web app manifest"
   - "Optimizing touch interactions for mobile gaming"
+  - "Adding PWA metadata to Next.js"
+  - "Configuring Serwist service worker"
+  - "Setting up SerwistConfigurator with Next.js"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
     - "**/manifest*"
-    - "**/sw.*"
-    - "**/service-worker*"
+    - "**/sw.ts"
+    - "**/sw.js"
+    - "**/next.config*"
     - "**/app/layout*"
+    - "**/serwist.config*"
   priority: 50
 ---
 
@@ -41,7 +46,7 @@ PWA first: "Add to Home Screen" — no app store. RN only when push (pre-iOS 16.
 | HTTPS | Mandatory (Vercel handles) |
 | Manifest | `app/manifest.ts` via Next.js built-in |
 | Icons | 192×192 + 512×512 PNG, maskable recommended |
-| SW | Registered and active (Serwist) |
+| SW | Registered and active (Serwist via `SerwistProvider`) |
 | `display` | `standalone`, `fullscreen`, or `minimal-ui` |
 
 Chrome fires `beforeinstallprompt` when ALL criteria pass. **Chromium-only** (Chrome, Edge, Opera, Brave). Firefox: no auto-prompt. iOS: manual Share → Add to Home.
@@ -57,6 +62,24 @@ screenshots: [
   { src: '/screenshots/lobby.png', sizes: '1080x1920', type: 'image/png', form_factor: 'narrow' },
   { src: '/screenshots/duel.png', sizes: '1080x1920', type: 'image/png', form_factor: 'narrow' },
 ],
+```
+
+### PWA metadata (layout.tsx)
+Add `applicationName`, `appleWebApp`, `openGraph`, `twitter` metadata for full PWA polish. Next.js automatically injects appropriate meta tags:
+
+```ts
+// app/layout.tsx (imports)
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  applicationName: 'CryptoDuels',
+  title: { default: 'CryptoDuels', template: '%s - CryptoDuels' },
+  description: '1v1 on-chain duels on Ronin.',
+  appleWebApp: { capable: true, statusBarStyle: 'default', title: 'CryptoDuels' },
+  formatDetection: { telephone: false },
+  openGraph: { type: 'website', siteName: 'CryptoDuels', title: { default: 'CryptoDuels', template: '%s - CryptoDuels' }, description: '1v1 on-chain duels on Ronin.' },
+  twitter: { card: 'summary', title: { default: 'CryptoDuels', template: '%s - CryptoDuels' }, description: '1v1 on-chain duels on Ronin.' },
+}
 ```
 
 ## 3. Manifest Setup
@@ -86,33 +109,37 @@ export default function manifest(): MetadataRoute.Manifest {
 
 No `<link rel="manifest">` needed — Next.js injects it.
 
-## 4. Service Worker — Serwist
+## 4. Service Worker — Serwist 9.5+
 
 `next-pwa` is unmaintained. **Serwist** is the maintained successor (Workbox 7+).
 
-> **Turbopack**: Serwist 9.x compatible — no `--webpack` flag needed. Dev mode auto-disables SW.
-> **Serwist 10**: Preview releases exist (10.0.0-preview.14) but no stable release as of Jul 2026. Will require `SerwistProvider` wrapper. Monitor for stable.
+> **Serwist 9.5.12** (2026-07-22): bumped TypeScript to 7.0 (Go compiler). Monthly maintenance patch — no API changes. Source: [serwist/serwist#361](https://github.com/serwist/serwist/pull/361)
+>
+> **Serwist 10**: Preview releases exist (10.0.0-preview.x) but no stable release as of Jul 2026. Will require `SerwistProvider` wrapper (already current practice). Monitor for stable.
 
 ```bash
 pnpm add @serwist/next serwist
 ```
 
-### Configurator Mode (preferred)
+### Configurator Mode (recommended)
+
+Configurator mode is now the **preferred** setup for Serwist with Next.js — it unbundles from webpack/Turbopack internals, runs an external build step after prerendering (accurate SSG precaching), and works with both bundlers. Source: [Serwist docs — Configurator mode](https://serwist.pages.dev/docs/next/config)
 
 `serwist.config.js` — runs AFTER prerendering (accurate SSG precaching), bundler-agnostic.
 
 ```js
 // serwist.config.js
-import { spawnSync } from 'node:child_process'
-import { serwist } from '@serwist/next/config'
+import { spawnSync } from "node:child_process";
+import { serwist } from "@serwist/next/config";
 
-const revision = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf-8' }).stdout?.trim() ?? crypto.randomUUID()
+// Optional revision helps version cached pages.
+const revision = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf-8" }).stdout ?? crypto.randomUUID();
 
-export default await serwist({
-  swSrc: 'app/sw.ts',
-  swDest: 'public/sw.js',
-  additionalPrecacheEntries: [{ url: '/offline', revision }],
-})
+export default serwist({
+  swSrc: "app/sw.ts",
+  swDest: "public/sw.js",
+  additionalPrecacheEntries: [{ url: "/offline", revision }],
+});
 ```
 
 ```ts
@@ -126,12 +153,28 @@ export default nextConfig
 
 **Prereqs**: `concurrently`, `esbuild`, `@serwist/cli`.
 
-### SW registration
+**Gitignore**: add `public/sw*` (generated service worker files).
+
+### SW template (with type declarations)
+
+The service worker must include lib references and the global type declaration for `__SW_MANIFEST` to work correctly with TypeScript:
 
 ```ts
 // app/sw.ts
-import { defaultCache } from '@serwist/next/worker'
-import { Serwist } from 'serwist'
+/// <reference lib="esnext" />
+/// <reference lib="webworker" />
+import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
+import { defaultCache } from "@serwist/next/worker";
+import { Serwist } from "serwist";
+
+// REQUIRED: declare the injectionPoint for TypeScript type safety.
+declare global {
+  interface WorkerGlobalScope extends SerwistGlobalConfig {
+    __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
+  }
+}
+
+declare const self: ServiceWorkerGlobalScope;
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
@@ -140,26 +183,93 @@ const serwist = new Serwist({
   navigationPreload: true,
   runtimeCaching: defaultCache,
   fallbacks: {
-    entries: [{ url: '/offline', matcher: ({ request }) => request.destination === 'document' }],
+    entries: [
+      { url: "/offline", matcher: ({ request }) => request.destination === "document" },
+    ],
   },
-})
-serwist.addEventListeners()
+});
+serwist.addEventListeners();
 ```
 
-Create `app/offline/page.tsx` — **CryptoDuels-specific**: "Conexión perdida — tu duelo activo está protegido on-chain". Never imply funds at risk.
+### SerwistProvider (official registration)
 
-### Optional: version update UX
+Wrap your layout to register the SW and handle updates. This is the **official** Serwist Next.js approach per the docs:
 
 ```ts
-// app/_components/sw-register.tsx — 'use client'
-import { Serwist } from '@serwist/window'
-const sw = new Serwist('/sw.js', { scope: '/' })
-sw.addEventListener('waiting', () => {
-  // Toast: "Nueva versión disponible. Recargar?"
-  sw.messageSkipWaiting()
-  location.reload()
-})
-sw.register({ immediate: false })
+// app/layout.tsx
+import { SerwistProvider } from '@serwist/next/react'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="es">
+      <head />
+      <body>
+        <SerwistProvider swUrl="/sw.js" disable={process.env.NODE_ENV === "development"}>
+          {children}
+        </SerwistProvider>
+      </body>
+    </html>
+  )
+}
+```
+
+`SerwistProvider` auto-handles:
+- SW registration with `updateViaCache: "none"` (recommended)
+- `waiting` event → skip-waiting message
+- Dev mode disable flag
+- Unregister on unmount (SSR safety)
+
+Source: [Serwist docs — Next.js getting started](https://serwist.pages.dev/docs/next/getting-started)
+
+### Optional: custom update UX
+
+If you want a custom toast instead of auto-reload, use Serwist's `SerwistProvider` with manual handling:
+
+```tsx
+// app/_components/sw-update-cta.tsx — 'use client'
+import { useEffect, useState } from 'react'
+
+let deferredPrompt: BeforeInstallPromptEvent | null = null
+
+export function SWUpdateCTA() {
+  const [updateAvailable, setUpdateAvailable] = useState(false)
+
+  useEffect(() => {
+    // Listen for controller change (new SW activated)
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      setUpdateAvailable(true)
+    })
+
+    // Capture beforeinstallprompt for custom install button
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault()
+      deferredPrompt = e as unknown as BeforeInstallPromptEvent
+    })
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', () => {})
+    }
+  }, [])
+
+  if (!updateAvailable) return null
+
+  return (
+    <button onClick={() => {
+      // Toast: "Nueva versión disponible. Recargando..."
+      window.location.reload()
+    }}>
+      Nueva versión disponible
+    </button>
+  )
+}
+```
+
+Install prompt button (Android):
+
+```tsx
+<button onClick={() => deferredPrompt?.prompt()}>
+  Instalar app
+</button>
 ```
 
 ## 5. Viewport & Touch
@@ -172,6 +282,7 @@ export const viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
+  themeColor: '#6d28d9',
 }
 ```
 
@@ -204,13 +315,15 @@ Move to RN when: push notifications (iOS < 16.4), native Ronin Wallet deep links
 | Gotcha | Detail |
 |--------|--------|
 | iOS push | Only for home screen installs on iOS 16.4+ |
-| SW scope | `sw.js` at root to control all routes |
+| SW path | `public/sw.js` (Serwist-generated) controls all routes under its scope |
 | Manifest caching | Browsers cache aggressively — test in incognito |
 | `standalone` | Hides URL bar — implement in-app navigation |
 | iOS LRU eviction | Safari evicts storage under pressure. Never trust SW cache as game state source. |
 | `Cache-Control: no-store` | Blocks SW caching — audit when offline breaks |
-| `updateViaCache: "none"` | Recommended on registration |
+| `updateViaCache: "none"` | Default on SerwistProvider registration (correct) |
 | Lighthouse PWA audit | Deprecated — use DevTools Application → Installability tab |
+| Dev mode SW | Use `SerwistProvider` `disable` prop — never install SW manually in dev |
+| Turbopack precaching | Configurator mode precaches prerendered routes automatically — no extra config needed |
 
 ## 9. Push Notifications
 
@@ -269,7 +382,8 @@ self.addEventListener("notificationclick", (event) => {
 | No offline fallback | Always define `/offline` route |
 | SW in development | Disable in dev |
 | Trusting SW cache as game state | Always re-validate against chain/worker |
+| Manual SW registration | Use `SerwistProvider` from `@serwist/next/react` |
 
-> **Serwist 9.5.11** (2026-05-03): added `"use client"` to `index.react.tsx` (RSC imports safe), added `BackgroundSyncQueue` from `serwist` for offline request queuing. No 10.x stable yet.
+> **Serwist 9.5.12** (2026-07-22): bumped TypeScript to 7.0 (Go compiler). Monthly maintenance patch — no API changes. Source: [serwist/serwist#361](https://github.com/serwist/serwist/pull/361)
 >
-> Verificado: 2026-07-16 — Serwist 9.5.11 (latest stable, no 10.x stable), Configurator Mode preferred, svh/dvh Baseline 95%, iOS 26 default web app mode, Ronin Waypoint RN SDK v0.2.x.
+> Verificado: 2026-07-28 — Serwist 9.5.12 (latest stable), Serwist 10 preview releases exist (10.0.0-preview.x), Configurator Mode preferred, SerwistProvider from @serwist/next/react, `/// <reference lib="webworker">` required in sw.ts, PWA metadata recommended in layout.tsx, Svsh/dvh Baseline 95%, iOS 26 default web app mode, Ronin Waypoint RN SDK v0.2.x.

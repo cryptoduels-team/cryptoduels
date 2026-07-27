@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "next@^16.2"
-    description: "CryptoDuels usa Next.js 16.2.x (mínimo 16.2.6 por 12 CVEs). 16.2.10 es el último stable."
+    description: "CryptoDuels usa Next.js 16.2.x (mínimo 16.2.6 por 12 CVEs). 16.2.12 es el último stable."
     severity: error
 
   - id: nextjs16-skills/version-node

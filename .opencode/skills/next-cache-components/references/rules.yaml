@@ -65,3 +65,24 @@ rules:
     expect: "revalidateTag"
     description: "Buscar usos de revalidateTag con un solo argumento (deprecado en v16)"
     severity: error
+
+  - id: next-cache-components/security/sa-edge-unbounded-payload
+    type: config
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "ServerAction"
+    description: "Server Actions en Edge runtime sin limit de payload — DoS risk (GHSA-4c39). Server Actions en app/actions/ deben usar runtime nodejs."
+    severity: warn
+
+  - id: next-cache-components/security/ghsa-cache-confusion-pattern
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "revalidateTag|updateTag"
+    description: "revalidateTag sin segundo argumento contribuye a cache confusion (GHSA-68g3, GHSA-4633). Siempre pasar perfil o {expire}."
+    severity: error
+
+  - id: next-cache-components/pattern/duel-prices-cache-no-cache
+    type: config
+    target: "app/duels/**/*.{tsx,ts}"
+    expect: "no cache"
+    description: "Duel prices/entry fees NO deben usar 'use cache' — vulnerable a cache confusion CVEs, datos on-chain en tiempo real"
+    severity: error

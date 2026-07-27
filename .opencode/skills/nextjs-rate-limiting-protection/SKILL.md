@@ -1,8 +1,8 @@
 ---
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
-version: "2.3"
-verificado: 2026-07-20
+version: "2.4"
+verificado: 2026-07-27
 next_version: "16.2.x"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
@@ -190,6 +190,20 @@ Cada version de `@upstash/ratelimit` tiene cambios que impactan la configuracion
 | **v2.0.2** | 2025-09 | Exponer `duration` en resultado de `limit()`, analytics preview | ✅ Usar `result.duration` cuando necesites window duration en logs/metrics |
 | **v2.0.0** | 2025-06 | Breaking: API de construeccion, `Ratelimit` class nueva | ✅ Migrar de `new RateLimit(...)` → `new Ratelimit({...})` (ya hecho en v2.2) |
 
+### Breaking Changes: Next.js v16.2.11 Security Fixes (2026-07-24)
+
+Tres CVEs nuevos en v16.2.11 son directamente relevantes para rate limiting y `proxy.ts`:
+
+| CVE | ID | Severidad | Impacto |
+|-----|----|-----------|---------|
+| [Middleware/Proxy bypass en Turbopack con locale único](https://github.com/vercel/next.js/security/advisories/GHSA-6gpp-xcg3-4w24) | GHSA-6gpp-xcg3-4w24 | **High** | Si se configura un unico locale, el proxy/middleware puede ser bypaseado en Turbopack. Mitigacion: asegurar que el matcher en `proxy.ts` no dependa de I18n solo. |
+| [Middleware/Proxy bypass via segment-prefetch](https://github.com/vercel/next.js/security/advisories/GHSA-26hh-7cqf-hhc6) | GHSA-26hh-7cqf-hhc6 | **High** | Headers de segment-prefetch pueden evadir la ejecucion del proxy. Confirma: el rate limiter TAMBIEN debe vivir en el Route Handler / DAL. |
+| [Unauthenticated disclosure of internal Server Function endpoints](https://github.com/vercel/next.js/security/advisories/GHSA-955p-x3mx-jcvp) | GHSA-955p-x3mx-jcvp | **Moderate** | Server Functions internas pueden exponerse sin auth. Mitigacion: usar `serverActions.allowedOrigins` (ver patron Server Actions abajo). |
+
+> **Conclusion practica**: Los tres CVEs refuerzan el mismo patrón — `proxy.ts` NO es suficiente por si solo. El rate limiting DEBE estar en Route Handler, Server Action, o DAL.
+
+---
+
 ### Breaking Changes Criticos
 
 **v2.0.3 — `cacheScripts` deprecated**: La opcion de config `cacheScripts` fue eliminada. Los script hash de Redis se hardcodean internamente. Si tu codigo usa `cacheScripts`, remove:
@@ -312,15 +326,18 @@ export const fundsLimiter = new Ratelimit({
 
 > **Nomenclatura CryptoDuels**: en mensajes de error usar SIEMPRE "duelo/desafio/peticion", NUNCA "bet/wager/gamble". Esto incluye los textos del 429 que ve el usuario en lobby. El ejemplo de Route Handler en "Critical Rules" muestra el patrón completo para SIWE challenge.
 
-### DDoS Protection with IP Filtering
+### WebSocket Rate Limiting
 
-> Para patrones de IP filtering y geo-blocking en `proxy.ts` (filtros adicionales), ver `references/ddos-ip-filtering.md`.
->
-> Para patrón DAL, defense-in-depth Vercel, y body-size limit, ver `references/ddos-advanced.md`.
+> El WS rate limiting NO se maneja con `@upstash/ratelimit`. Se gestiona en el worker (backend) con el patron de token-bucket por `(playerId, messageType)`. Ver skill `ws-protocol` para detalles de implementacion.
+
+- **Baseline**: 100 msg/min por `playerId` (global)
+- **Matchmaking**: 5 msg/min por `playerId` (join/leave queue) — `matchmaking-engine`
+- **Código de cierre**: 1008 (policy violation), NUNCA 1000
+- **Causa**: GGA rules — sin rate-limit por `(playerId, messageType)` = memory exhaustion + spam
 
 ### Proteger Server Actions
 
-Server Actions son endpoints HTTP publicos. Protegerlos con rate limiting:
+Server Actions son endpoints HTTP publicos. Protegerlos con rate limiting + CSRF guard:
 
 ```typescript
 // lib/rate-limit-action.ts
@@ -340,7 +357,7 @@ export async function rateLimitAction(actionName: string) {
   const { success } = await actionLimiter.limit(`${actionName}:${ip}`)
 
   if (!success) {
-    throw new Error('Too many requests. Please try again later.')
+    throw new Error('Demasiadas peticiones. Espera unos segundos.')
   }
 }
 
@@ -351,6 +368,19 @@ export async function submitForm(data: FormData) {
   // ... lógica del action
 }
 ```
+
+> **CSRF guard — `serverActions.allowedOrigins` (Next.js 16.2.11)**: Cuando se despliega detras de proxy/CDN multi-capas (Vercel → Cloudflare), usar `serverActions.allowedOrigins` en `next.config.ts` para validar el `Origin`/`Referer` antes de que el Server Action se ejecute. Esto cierra el vector de GHSA-955p-x3mx-jcvp (unauthenticated disclosure of internal Server Function endpoints).
+
+```typescript
+// apps/web/next.config.ts
+export default {
+  serverActions: {
+    allowedOrigins: ['cryptoduels.com', 'www.cryptoduels.com'],
+  },
+}
+```
+
+> **Fuente**: [Next.js Server Actions docs](https://nextjs.org/docs/app/guides/server-actions).
 
 ## Response Headers (Best Practice)
 
@@ -367,7 +397,7 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 ## Common Mistakes
 
-- **Rate limiting exclusivo en `proxy.ts`**: desde CVE-2025-29927 y el May 2026 security release (12 CVEs), `proxy.ts` NO es una frontera de seguridad. Rate limiting DEBE vivir en Route Handler / Server Action / DAL — con o sin capa adicional en proxy.ts.
+- **Rate limiting exclusivo en `proxy.ts`**: desde CVE-2025-29927, GHSA-6gpp-xcg3-4w24 (locale bypass), GHSA-26hh-7cqf-hhc6 (segment-prefetch bypass), y May 2026 security release (12 CVEs), `proxy.ts` NO es una frontera de seguridad. Rate limiting DEBE vivir en Route Handler / Server Action / DAL — con o sin capa adicional en proxy.ts.
 - **`rateLimitExceeded` en `@vercel/firewall`**: el campo correcto es `rateLimited` (no `rateLimitExceeded`). El SDK retorna `{ rateLimited: boolean }` — usar el nombre incorrecto da siempre `undefined` (falsy) y bypasea el rate limit silenciosamente.
 - **Missing `result.duration` en logs**: Desde v2.0.2, `duration` (ms restantes en ventana) esta disponible en el retorno de `limit()`. Usarlo para observabilidad y alertas tempranas de rate limit. Clean up expired rate limit data to prevent memory bloat. En Next.js 16+ (Node.js runtime) esto es menos problemático pero sigue aplicando
 - **Missing IP forwarding**: Always check `x-forwarded-for` header for real client IP behind proxies. Preferir `ipAddress()` de `@vercel/functions` en Vercel
@@ -379,3 +409,5 @@ Siempre incluir headers informativos en respuestas rate-limited:
 - **Missing burst protection**: Sliding windows alone allow sudden spikes — combine with token buckets
 - **In-memory en produccion distribuida**: Usar Redis/Upstash cuando hay multiples instancias. In-memory solo para desarrollo o single-instance
 - **Lenguaje casino en errores 429**: usar "duelo/peticion", NUNCA "bet/wager/gamble" en mensajes visibles al usuario
+- **WS rate limiting sin`(playerId, messageType)`**: El backend WS debe tener token-bucket por conexion + accion (matchmaking ≤5/min, global ≤100/min). Ver skill `ws-protocol` + GGA rules. Codigo de cierre: 1008 (policy violation), no 1000.
+- **Sin `serverActions.allowedOrigins` detras de CDN multi-capas**: Vercel → Cloudflare bypasea la validacion de Origin por defecto. Configurar `allowedOrigins` en `next.config.ts` para cerrar el vector GHSA-955p-x3mx-jcvp.

@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-20. Proyecto CryptoDuels usa `next@^16.2.10`. Canary: **16.3.0-canary.90** (Jul 20 2026). 16.2.10 es el último stable confirmado.
+> Verificado: 2026-07-27. Proyecto CryptoDuels usa `next@^16.2.10`. Canary: **16.3.0-canary.90** (Jul 20 2026). 16.2.12 es el último stable confirmado.
 
 ## Context Economy
 
@@ -26,7 +26,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.2.10** (CryptoDuels: `next@^16.2.10` — dist-tag fix confirmed)
+- Current stable: **v16.2.12** (CryptoDuels: `next@^16.2.10` — dist-tag fix confirmed, CVE-2026-64645+)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -46,7 +46,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 npx @next/codemod@canary upgrade latest
 
 # Manual upgrade (CryptoDuels usa pnpm)
-pnpm add next@^16.2.10 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
+pnpm add next@^16.2.12 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
 
 # New project
 npx create-next-app@latest
@@ -90,17 +90,38 @@ Backports de bugs: hydration (#93492), cache tags (#93918), server action loop (
 
 Releases sin cambios de código — fix de `next@latest` dist-tag (mismo contenido). 16.2.9 resolvió el problema.
 
+### 16.2.12 (Julio 2026 — coordinated security release, CRITICO)
+
+Security patch covering 9+ CVEs (CVSS 4.4–8.3). **BLOCKER upgrade para CryptoDuels.**
+
+- **CVE-2026-64645** (CVSS 8.3, High): SSRF en rewrites/redirects via attacker-controlled destination hostname — afecta si usas hostnames dinámicas en rewrites. Ver GHSA-p9j2-gv94-2wf4.
+- **GHSA-m99w-x7hq-7vfj** (High): DoS en App Router via Server Actions (unbounded payload). Ver GHSA-m99w-x7hq-7vfj.
+- **GHSA-6gpp-xcg3-4w24** (High): Middleware/proxy bypass en Turbopack con locale único — afecta a `proxy.ts`. Ver GHSA-6gpp-xcg3-4w24.
+- **GHSA-89xv-2m56-2m9x** (High): SSRF en Server Actions en custom servers. Ver GHSA-89xv-2m56-2m9x.
+- **GHSA-4c39-4ccg-62r3** (Moderate): Unbounded Server Action payload en Edge runtime. Ver GHSA-4c39-4ccg-62r3.
+- **GHSA-955p-x3mx-jcvp** (Moderate): Unauthenticated disclosure of internal Server Function endpoints. Ver GHSA-955p-x3mx-jcvp.
+- **GHSA-68g3-v927-f742** (Moderate): Cache confusion de response bodies (follow-up: GHSA-4633-3j49-mh5q). Ver GHSA-68g3-v927-f742.
+- **GHSA-26hh-7cqf-hhc6** (High): Middleware/proxy bypass via segment-prefetch. Ver GHSA-26hh-7cqf-hhc6.
+- **GHSA-q8wf-6r8g-63ch** (Moderate): DoS en Image Optimization API via SVGs (ya parcheado en 16.2.6).
+- **TypeScript 7 SIGSEGV fix** (backport, #95831): `next build` crash con SIGSEGV/SIGABRT cuando `typescript@7` — opt-in experimental `experimental.useTypeScriptCli`.
+
+> **CryptoDuels**: Upgrade a **16.2.12** como prioridad máxima. `proxy.ts` afectado por bypass (GHSA-6gpp-xcg3-4w24, GHSA-26hh-7cqf-hhc6). Server Actions expuestos a DoS (GHSA-m99w-x7hq-7vfj, GHSA-4c39-4ccg-62r3). SSRF en rewrites (CVE-2026-64645) — CryptoDuels no usa rewrites con hostnames dinámicas, pero verificar.
+
 ### 16.3.0-canary.87–90 (Julio 2026 — preview)
 
 #### 16.3.0-canary.87 (Jul 13 2026 — preview.6)
 - Release de preview.6 con Instant Navigations. Ver `references/next-16-3.md` para detalle.
 
-#### 16.3.0-canary.88–89–90 (Jul 2026)
+#### 16.3.0-canary.88–89–90 (Julio 2026)
 - Fixes de Instant Navigation: Partial Prefetching shell validation (#95151), URL data handling (#95365), unifica flags con `appShells` (#95415).
 - Turbopack arena allocation: JSValues en arena, RawVc a 8 bytes (#95614).
 - Rust React Compiler en Turbopack: SWC v72 + Rust React compiler, 20-50% builds más rápidos (#95536).
 - `serverComponentsHmrCancellation` — nueva flag experimental para controlar HMR cancellation en server components (#95462).
 - `revalidateTag` con `{ expire: 0 }` para route handlers — invalidación inmediata (#95760).
+
+### TypeScript 7 Support (16.2.12 backport)
+
+`next build` crash con SIGSEGV/SIGABRT cuando `typescript@7`. Fix backported a 16.2.12 con opt-in experimental `experimental.useTypeScriptCli` (#95831).
 
 ### 16.3 Preview
 
@@ -290,6 +311,7 @@ async function getPostContent(slug: string) {
 - 16.3 Preview: `FormEvent` → `SubmitEvent` deprecation (React 19.2.10+). `handleSubmit(e: FormEvent)` → `handleSubmit(e: SubmitEvent)`.
 - 16.3 Preview: `use cache` function code hash por Turbopack (cambios en function body invalida hash).
 - 16.3 Preview: `serverComponentsHmrCancellation` — nueva flag experimental (#95462).
+- TypeScript 7 (16.2.12+): SIGSEGV fix con opt-in `experimental.useTypeScriptCli` (#95831). CryptoDuels usa TS ~6.0.3 → sin impacto.
 
 ## Removed / Deprecated
 
@@ -355,7 +377,7 @@ Key constraints:
 
 ## Security Fixes Summary
 
-### CVEs Parcheados (16.1.7 → 16.2.10)
+### CVEs Parcheados (16.1.7 → 16.2.12)
 
 **16.1.7** (2026-03-16): CVE-2026-29057, CVE-2026-27979, CVE-2026-27980, CVE-2026-27977, CVE-2026-27978.
 
@@ -367,5 +389,7 @@ Key constraints:
 
 **16.2.8–16.2.10** (Julio 2026): Dist-tag fixes (misma release que 16.2.9).
 
-> **CryptoDuels**: Upgrade a **16.2.10** mínimo. También actualizar `react-server-dom-*` a `19.2.x`.
-> 16.2.x cubre todos los CVEs conocidos (22 total: 13 en 16.2.6 + CVEs de 16.1.7 y patchlines).
+**16.2.12** (Julio 2026 — CRITICO): CVE-2026-64645 (SSRF), GHSA-m99w-x7hq-7vfj, GHSA-6gpp-xcg3-4w24, GHSA-89xv-2m56-2m9x, GHSA-4c39-4ccg-62r3, GHSA-955p-x3mx-jcvp, GHSA-68g3-v927-f742, GHSA-26hh-7cqf-hhc6, TS7 SIGSEGV (#95831).
+
+> **CryptoDuels**: Upgrade a **16.2.12** como prioridad máxima. Bloqueante por CVEs en proxy.ts, Server Actions, y rewrites. También actualizar `react-server-dom-*` a `19.2.x`.
+> 16.2.x cubre todos los CVEs conocidos (22+ total: 13 en 16.2.6 + CVEs de 16.1.7 + patchlines + 9+ en 16.2.12).

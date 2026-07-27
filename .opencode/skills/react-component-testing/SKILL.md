@@ -8,13 +8,13 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-07-21
+> Verificado: 2026-07-27
 
 ## Stack
 
-- Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v6.9.1**
+- Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.x**
 - Environment: `jsdom` **29.1.1**, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
-- React 19.2.7 (Jun 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+- React 19.2.8 (Jun 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 
 > **React 19.2.7 form deprecation**: `FormEvent` is deprecated in favor of `SubmitEvent` for form handler types. When typing form onSubmit callbacks:
 > ```tsx
@@ -79,6 +79,24 @@ import '@testing-library/jest-dom';
 - Mocks: `src/test/__mocks__/motion.tsx` (global motion package replacement)
 
 ## 3. Basic Patterns
+
+### RTL v16 + jest-dom v7 setup
+
+RTL v16 moved `@testing-library/dom` and `@types/react-dom` to peer dependencies.
+jest-dom 7.0.0+ is the compatible version (project: `^7.0.0`). Install explicitly:
+
+```bash
+pnpm add -D vitest @testing-library/react @testing-library/user-event @testing-library/jest-dom jsdom @vitejs/plugin-react
+```
+
+> **jest-dom v7 new matchers** (source: [testing-library/jest-dom v7 migration guide](https://github.com/testing-library/jest-dom?tab=readme-ov-file#jest-dom-v7-migration-guide)):
+> - `toHaveDescendant` — check if element has a descendant matching a selector/query
+> - `toHaveAccessibleErrorMessage` — accessibility assertions per WAI-ARIA 1.3
+> - `toHaveAccessibleDescription` — prefer over `toHaveAttribute('aria-describedby', ...)`
+> - `toHaveFormFields` — check form fields by labels (names as array)
+> - `toBeInTheDocument` — alias for `toBeInTheDocument()` (deprecates old name)
+
+> **RTL v16 breaking** ([#1305](https://github.com/testing-library/react-testing-library/issues/1305)): `@testing-library/dom` moved to peer dep. Must be installed explicitly alongside RTL v16. `@types/react-dom` also peer dep — required for typechecking RTL imports.
 
 ### render + screen
 
@@ -233,6 +251,12 @@ await user.keyboard('{Tab}');
 expect(screen.getByRole('button', { name: /depositar/i })).toHaveFocus();
 ```
 
+> **jest-dom v7 new a11y matchers** (source: [jest-dom v7 release](https://github.com/testing-library/jest-dom/releases)):
+> - `toHaveAccessibleErrorMessage` — WAI-ARIA 1.3 error message assertions
+> - `toHaveAccessibleDescription` — check aria-describedby resolution (not raw attribute)
+> - `toHaveDescendant` — `expect(container).toHaveDescendant('.some-class')`
+> - `toHaveFormfields` — `expect(form).toHaveFormFields(['name', 'email'])`
+
 ## 8. Server Components & Server Actions
 
 | Layer | How to test |
@@ -374,12 +398,21 @@ vi.when(() => writeTx.mock.calls.length > 0, async () => {
 
 Forward-looking — not yet stable in Vitest 4.x, but watch for adoption.
 
-### Forward-looking: Vitest 5 beta (breaking changes to watch)
+### Vitest 5 beta — breaking changes to plan for (beta.5/beta.6, Jul 2026)
 
-- `toHaveTextContent` is now **strict** (exact match) — use `toMatchTextContent` for substring
-- `vi.mock` hoistable methods must be at top level
-- Benchmark public API rewritten
-- Requires Node.js 22 and Vite 6.4+
+Source: [v5.0.0-beta.5 breaking changes](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5), [v5.0.0-beta.6 breaking changes](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)
+
+- **Clear mocks by default** before each test (via `clearMocks`) — `vi.mock()` may auto-clear between tests
+- **`toHaveTextContent` strict** (exact match) — use `toMatchTextContent` for substring matching
+- **`vi.mock` hoistable methods must be top-level** — non-top-level `vi.mock` calls throw
+- **Remove `@vitest/runner` package** — inlined into vitest, don't import directly
+- **Don't lookup config from ancestor directories** — `vitest.config.ts` must be in workspace root
+- **`@sinonjs/fake-timers` updated** — new `Temporal` API mocking support
+- **`--repeats` CLI now native** — promoted to stable (was 4.1 feature)
+- **Coverage: `thresholds.perFile` accepts object** — more granular per-file thresholds
+- **No `webdriverio` package** — removed, use `playwright` or `puppeteer` browser mode instead
+
+Source: [Vitest changelog](https://github.com/vitest-dev/vitest/releases)
 
 ## 10. CryptoDuels — Domain testing notes
 

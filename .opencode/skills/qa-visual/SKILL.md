@@ -28,7 +28,7 @@ cross-references:
   - playwright-best-practices
 ---
 
-> Verificado: 2026-07-13. agent-browser 0.26.0 (npm). Playwright 1.61.1 (latest stable). `toHaveScreenshot` built-in desde v1.27. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). Docker baselines: `mcr.microsoft.com/playwright:v1.61.1-jammy`.
+> Verificado: 2026-07-28. agent-browser 0.33.0 (npm). Playwright 1.62.0 (latest stable). `toHaveScreenshot` built-in desde v1.27. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: WebP screenshots (`.webp` name → lossless; `quality` param → lossy), AbortSignal cancel en operaciones y assertions, `retryStrategy: 'isolated'`, `reporter.preprocess()`, `scroll` option (`"auto"`/`"none"`), MCP bundled (`npx playwright mcp`), Docker `noble` (Ubuntu 24.04) reemplaza `jammy`, Debian 11 removido. Docker baselines: `mcr.microsoft.com/playwright:v1.62.0-noble`.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
 > WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automaticamente, 0 falsos positivos.
@@ -146,6 +146,8 @@ For each discovered page:
 ### Phase 4: Web3 Checks (CryptoDuels-specific)
 
 Visual-only — cannot interact with real wallet extensions (MetaMask, Ronin Wallet). For Tanto Widget/Waypoint use mock/demo mode.
+
+**WebAuthn/passkeys (Playwright 1.62.0+)**: `browserContext.storageState` with `credentials` option now includes virtual WebAuthn credentials, so passkeys can be persisted and re-seeded into later contexts. Useful if CryptoDuels adds WebAuthn-based auth in the future.
 
 **Key screens to verify**
 
@@ -306,11 +308,11 @@ Font rendering is OS-level, not specced — the same font renders differently on
 
 **Solution hierarchy (best to acceptable):**
 
-1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift.
-   ```bash
-   docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.52.0-jammy \
-     npx playwright test --update-snapshots
-   ```
+1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift. Use `noble` (Ubuntu 24.04) — `jammy` deprecated in v1.62.0, Debian 11 fully removed.
+    ```bash
+    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.62.0-noble \
+      npx playwright test --update-snapshots
+    ```
 
 2. **`playwright install --with-deps`** — installs system fonts on CI. Reduces drift but does not eliminate it (OS still differs).
    ```yaml
@@ -321,6 +323,45 @@ Font rendering is OS-level, not specced — the same font renders differently on
 3. **`maxDiffPixelRatio: 0.01`** — last resort. Allows 1% pixel difference to absorb font anti-aliasing noise. Masks real regressions if too high.
 
 **Rule**: generate baselines IN CI (or Docker), not locally. Never commit locally-generated baselines to the repo.
+
+### WebP screenshots (Playwright 1.62.0+)
+
+Baselines can use WebP format for smaller git storage — lossless by default at quality 100.
+
+```ts
+// Visual regression — lossless WebP (default quality 100)
+await expect(page.locator('#hero')).toHaveScreenshot('hero.webp');
+
+// Standalone screenshot — trade quality for size
+await page.screenshot({ path: 'hero.webp', type: 'webp', quality: 70 });
+```
+
+WebP baselines are ~30-60% smaller than PNG on complex UIs. Use `.webp` extension for the snapshot name — Playwright auto-detects and stores in WebP.
+
+### AbortSignal cancellation (Playwright 1.62.0+)
+
+Cancel long-running actions, navigations, waits, and assertions with `AbortSignal`:
+
+```ts
+const controller = new AbortController();
+setTimeout(() => controller.abort(), 2000);
+
+await expect(page.locator('#loading')).toBeHidden({ signal: controller.signal });
+```
+
+Useful in CI where flaky tests need programmatic timeout enforcement beyond Playwright's default.
+
+### Isolated retries (Playwright 1.62.0+)
+
+Run retries at the end of the suite in a single worker to minimize interference:
+
+```ts
+// playwright.config.ts
+export default defineConfig({
+  retries: 2,
+  retryStrategy: 'isolated', // default: 'immediate'
+});
+```
 
 ### Baseline management
 
@@ -450,6 +491,8 @@ Issues: {count} ({count} auto-fixed)
 - **Playwright baselines are platform-specific**: a baseline generated on Windows will not match a Linux CI run. Never commit Windows-generated baselines.
 - **Local file access**: for validating local PDFs/HTML (e.g. offline previews), use `--allow-file-access` (not applicable to MVP, useful for future PWA).
 - **Domain allowlist is bare-domain inclusive**: `*.cryptoduels.team` also matches `cryptoduels.team` without subdomain (no need for both rules).
+- **Docker noble (v1.62.0+)**: `jammy` deprecated, `noble` (Ubuntu 24.04) is the new default. Debian 11 fully removed. Use `mcr.microsoft.com/playwright:v1.62.0-noble`.
+- **WebP baselines (v1.62.0+)**: Use `.webp` extension for snapshots — lossless by default (~30-60% smaller than PNG). Use `quality: 70` for lossy standalone screenshots.
 
 ---
 
