@@ -87,17 +87,8 @@ jobs:
         run: |
           # undici throws InvalidArgumentError on GitHub Actions runners.
           # Inject a cache-first check using a repo-local script.
-          # Hardhat 3 may have @nomicfoundation/hardhat-utils hoisted or nested.
-          declare -a CANDIDATES
-          CANDIDATES+=($(find node_modules -name "request.ts" -path "*hardhat-utils/src/request.ts" -not -path "*/internal/*" -type f 2>/dev/null))
-
-          REQUEST_TS=""
-          for f in "${CANDIDATES[@]}"; do
-            if grep -q "export async function download" "$f" 2>/dev/null; then
-              REQUEST_TS="$f"
-              break
-            fi
-          done
+          # Hardhat 3 may have @nomicfoundation/hardhat-utils nested inside itself.
+          REQUEST_TS=$(find node_modules -name "request.ts" -path "*/hardhat-utils/src/request.ts" -not -path "*/internal/*" -type f 2>/dev/null | head -1)
 
           if [ -z "$REQUEST_TS" ]; then
             echo "WARNING: Could not find request.ts with download function, skipping patch"
