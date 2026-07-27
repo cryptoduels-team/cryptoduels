@@ -83,24 +83,29 @@ jobs:
           " "$SOLC_PATH" "$(dirname "$SOLC_PATH")/manifest.json"
           echo "manifest.json: $(wc -c < "$(dirname "$SOLC_PATH")/manifest.json") bytes"
 
-      - name: Patch hardhat-utils download for CI compatibility
+- name: Patch hardhat-utils download for CI compatibility
         run: |
           # undici throws InvalidArgumentError on GitHub Actions runners.
           # Inject a cache-first check using a repo-local script.
-          # Use find to locate the right request.ts regardless of pnpm layout.
-          REQUEST_TS=$(find node_modules -name "request.ts" -path "*/hardhat-utils/*" -not -path "*/internal/*" -type f 2>/dev/null | head -1)
+          # Hardhat 3 may have @nomicfoundation/hardhat-utils hoisted or nested.
+          declare -a CANDIDATES
+          CANDIDATES+=($(find node_modules -name "request.ts" -path "*hardhat-utils/src/request.ts" -not -path "*/internal/*" -type f 2>/dev/null))
 
-          if [ -z "$REQUEST_TS" ] || [ ! -f "$REQUEST_TS" ]; then
-            echo "WARNING: Could not find hardhat-utils request.ts with download function, skipping patch"
+          REQUEST_TS=""
+          for f in "${CANDIDATES[@]}"; do
+            if grep -q "export async function download" "$f" 2>/dev/null; then
+              REQUEST_TS="$f"
+              break
+            fi
+          done
+
+          if [ -z "$REQUEST_TS" ]; then
+            echo "WARNING: Could not find request.ts with download function, skipping patch"
           else
             echo "Found request.ts at: $REQUEST_TS"
-            echo "Checking for download function..."
-            if grep -q "export async function download" "$REQUEST_TS"; then
-              node .github/scripts/patch-request.js "$REQUEST_TS"
-              echo "Patch applied successfully"
-            else
-              echo "WARNING: No download function found in $REQUEST_TS, skipping patch"
-            fi
+            node .github/scripts/patch-request.js "$REQUEST_TS"
+            echo "Patch applied successfully"
+          fi
           fi
 
       - name: Compile contracts
