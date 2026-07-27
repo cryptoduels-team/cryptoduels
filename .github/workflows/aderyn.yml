@@ -101,22 +101,9 @@ jobs:
         run: |
           # hardat-utils 4.x passes maxRedirections to undici.Agent() which
           # Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
-          # Patch ALL copies using grep to find them (pnpm nested + hoisted).
-          
-          # Show raw grep output to debug filtering
+          # Find and patch ALL copies (pnpm nested + hoisted).
           grep -rl 'maxRedirections' node_modules 2>/dev/null > /tmp/mr_files_raw.txt
-          echo "=== Raw grep results (${#$(< /tmp/mr_files_raw.txt)} lines) ==="
-          # Show just hardat-utils related lines
-          grep 'hardat-utils' /tmp/mr_files_raw.txt 2>/dev/null || echo "(none found)"
-          
-          # Show exact file content that needs patching
-          for f in $(grep 'hardat-utils.*request' /tmp/mr_files_raw.txt 2>/dev/null); do
-            echo "--- $f ---"
-            grep -n 'maxRedirections\|DEFAULT_MAX_REDIRECTS' "$f" 2>/dev/null
-          done
-          
-          # Patch ALL hardat-utils files found
-          grep 'hardat-utils.*request' /tmp/mr_files_raw.txt 2>/dev/null | while read f; do
+          grep 'hardat-utils' /tmp/mr_files_raw.txt 2>/dev/null | while read f; do
             sed -i '/maxRedirections/d' "$f"
             sed -i '/DEFAULT_MAX_REDIRECTS/d' "$f"
             echo "patched: $f"
