@@ -83,21 +83,23 @@ jobs:
 
       - name: Patch hardat-utils undici maxRedirections bug
         run: |
-          # Root cause: @nomicfoundation/hardat-utils 4.x passes maxRedirections
-          # to undici which Node.js 22+ rejects as InvalidArgumentError.
-          # Find ALL copies (hoisted + nested) and patch them.
-          echo "=== Finding all hardat-utils copies ==="
-          find node_modules -name "request.ts" -path "*/@nomicfoundation/hardat-utils/src/internal/request.ts" 2>/dev/null | while read f; do
-            echo "Checking $f"
-            sed -i '/maxRedirections:.*DEFAULT_MAX_REDIRECTS/d' "$f"
-            sed -i '/DEFAULT_MAX_REDIRECTS,/d' "$f"
-            echo "  ✓ Pasted $f"
+          # hardat-utils 4.x passes maxRedirections to undici.Agent() which
+          # Node.js 22+ (undici 7.x) rejects → InvalidArgumentError.
+          # Find ALL copies via grep (handles pnpm hoisted + nested node_modules).
+          grep -rl 'maxRedirections:.*DEFAULT_MAX_REDIRECTS' \
+            node_modules 2>/dev/null | while read f; do
+            case "$f" in
+              */@nomicfoundation/hardat-utils/src/internal/request.ts)
+                sed -i '/maxRedirections:.*DEFAULT_MAX_REDIRECTS/d' "$f"
+                sed -i '/^  DEFAULT_MAX_REDIRECTS,$/d' "$f"
+                echo "  patched TS: $f"
+                ;;
+              */@nomicfoundation/hardat-utils/dist/src/internal/request.js)
+                sed -i '/maxRedirections:.*DEFAULT_MAX_REDIRECTS/d' "$f"
+                echo "  patched JS: $f"
+                ;;
+            esac
           done
-          find node_modules -name "request.js" -path "*/@nomicfoundation/hardat-utils/dist/src/internal/request.js" 2>/dev/null | while read f; do
-            echo "Checking $f"
-            sed -i '/maxRedirections:.*DEFAULT_MAX_REDIRECTS/d' "$f"
-          done
-          echo "=== Done patching ==="
 
       - name: Compile contracts
         working-directory: contracts
