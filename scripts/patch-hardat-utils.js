@@ -22,7 +22,11 @@ function* findHardatCopyDirs(baseDir, depth = 0) {
     if (fs.existsSync(pkgPath)) {
       try {
         const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+        if (pkg.name && depth < 3) {
+          process.stderr.write(`[depth=${depth}] pkg ${pkg.name} at ${fullPath}\n`);
+        }
         if (pkg.name === '@nomicfoundation/hardat-utils' || pkg.name === 'hardat') {
+          process.stderr.write(`[depth=${depth}] -> MATCH: ${pkg.name}\n`);
           yield fullPath;
         }
       } catch { /* skip */ }
@@ -52,16 +56,26 @@ if (!fs.existsSync(nodeModules)) {
 }
 
 let patchedCount = 0;
+let foundDirs = 0;
 // Directories that contain hardat-utils or hardat package
 for (const dir of findHardatCopyDirs(nodeModules)) {
+  foundDirs++;
+  process.stderr.write(`Found hardat dir: ${dir}\n`);
   // Look for request.ts and request.js inside
   for (const name of ['src', 'dist/src']) {
     const tsPath = path.join(dir, name, 'internal', 'request.ts');
     const jsPath = path.join(dir, name, 'internal', 'request.js');
-    if (fs.existsSync(tsPath) && patchFile(tsPath)) patchedCount++;
-    if (fs.existsSync(jsPath) && patchFile(jsPath)) patchedCount++;
+    if (fs.existsSync(tsPath) && patchFile(tsPath)) {
+      patchedCount++;
+      process.stderr.write(`  patched TS: ${tsPath}\n`);
+    }
+    if (fs.existsSync(jsPath) && patchFile(jsPath)) {
+      patchedCount++;
+      process.stderr.write(`  patched JS: ${jsPath}\n`);
+    }
   }
 }
+process.stderr.write(`Found ${foundDirs} hardat dirs, patched ${patchedCount} files\n`);
 
 if (patchedCount === 0) {
   process.stderr.write('No hardat-utils files patched (may already be patched)\n');
