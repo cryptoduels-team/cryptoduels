@@ -83,88 +83,77 @@ jobs:
           " "$SOLC_PATH" "$(dirname "$SOLC_PATH")/manifest.json"
           echo "manifest.json: $(wc -c < "$(dirname "$SOLC_PATH")/manifest.json") bytes"
 
-      - name: Patch hardhat-utils to use node:http instead of undici
+      - name: Patch hardhat-utils download for CI compatibility
         run: |
-          # undici throws InvalidArgumentError on GitHub Actions runners for certain URLs.
-          # We replace the download function in hardhat-utils/request.js with one that
-          # uses Node.js built-in http/https modules instead.
-          REQUEST_JS="node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
+          # undici throws InvalidArgumentError on GitHub Actions runners.
+          # We install a local-cache-first layer in hardhat-utils/request.js
+          # so compiler downloads never hit binaries.soliditylinux.org.
+          REQUEST_JS="node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
+          PATCH_JS="$(mktemp)/patch-request.js"
 
-          # Check if the file exists (might be at different path in pnpm workspace)
+          # Locate the right request.js (pnpm hoists or links)
           if [ ! -f "$REQUEST_JS" ]; then
-            REQUEST_JS="node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
+            REQUEST_JS="node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/dist/src/request.js"
           fi
-
           if [ ! -f "$REQUEST_JS" ]; then
-            # Try finding it in .pnpm
             REQUEST_JS=$(find node_modules -path "*/hardhat-utils/dist/src/request.js" -type f 2>/dev/null | head -1)
           fi
 
           if [ -z "$REQUEST_JS" ] || [ ! -f "$REQUEST_JS" ]; then
             echo "WARNING: Could not find hardhat-utils request.js, skipping patch"
-            echo "Hardhat compile may fail if binaries.soliditylinux.org is unreachable"
           else
             echo "Found request.js at: $REQUEST_JS"
-            # Replace undici-based download with node:http version
-            node -e "
-              var fs = require('fs');
-              var code = fs.readFileSync('$REQUEST_JS', 'utf8');
 
-              // Add http/https imports at the top
-              var httpImport = 'var http = require(\"http\"), https = require(\"https\");\n';
-              if (!code.includes('var http = require')) {
-                code = httpImport + code;
+            cat > "$PATCH_JS" << 'PATCH_EOF'
+            const fs = require('fs');
+            const path = require('path');
+            const os = require('os');
+
+            const targetFile = process.argv[1];
+            const code = fs.readFileSync(targetFile, 'utf8');
+
+            // Skip if already patched
+            if (code.includes('HARDHAT_CACHE_OVERRIDE')) {
+              console.log('Already patched, skipping');
+              process.exit(0);
+            }
+
+            // Inject cache-first check at top of download function
+            const lines = code.split('\n');
+            const patchedLines = [];
+            let injected = false;
+
+            for (let i = 0; i < lines.length; i++) {
+              const line = lines[i];
+
+              if (line.includes('export async function download') && !injected) {
+                const cd = os.homedir() + '/.cache/hardhat-nodejs/compilers-v3/linux/amd64';
+                patchedLines.push(`// HARDHAT_CACHE_OVERRIDE: serve compilers from local cache`);
+                patchedLines.push(`if (url.includes("list.json") || url.includes("solc-")) {`);
+                patchedLines.push(`  const filename = url.split("/").pop();`);
+                patchedLines.push(`  const cached = path.join('${cd}', filename);`);
+                patchedLines.push(`  if (fs.existsSync(cached)) {`);
+                patchedLines.push(`    const destDir = path.dirname(destination);`);
+                patchedLines.push(`    fs.mkdirSync(destDir, { recursive: true });`);
+                patchedLines.push(`    fs.copyFileSync(cached, destination);`);
+                patchedLines.push(`    return Promise.resolve();`);
+                patchedLines.push(`  }`);
+                patchedLines.push(`}`);
+                injected = true;
               }
 
-              // Replace the download function body with a node:http implementation
-              var newDownload = '
-              export async function download(url, destination, requestOptions = {}, dispatcherOrDispatcherOptions) {
-                try {
-                  var fs = require(\"fs\"), path = require(\"path\"), os = require(\"os\");
-                  var cache = os.homedir() + \"/.cache/hardhat-nodejs/compilers-v3/linux/amd64\";
+              patchedLines.push(line);
+            }
 
-                  // Check if this is a list.json request — serve from cache
-                  if (url.indexOf(\"list.json\") !== -1) {
-                    var listPath = path.join(cache, \"list.json\");
-                    if (fs.existsSync(listPath)) {
-                      var destDir = path.dirname(destination);
-                      if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
-                      fs.copyFileSync(listPath, destination);
-                      return Promise.resolve();
-                    }
-                  }
+            if (injected) {
+              fs.writeFileSync(targetFile, patchedLines.join('\n'));
+              console.log('Injected cache-first check into request.js');
+            } else {
+              console.log('Could not find download function to inject into');
+            }
+            PATCH_EOF
 
-                  // Check if this is a solc binary request — serve from cache
-                  var fileName = url.split(\"/\").pop();
-                  var cacheFile = path.join(cache, fileName);
-                  if (fs.existsSync(cacheFile)) {
-                    var destDir = path.dirname(destination);
-                    if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
-                    fs.copyFileSync(cacheFile, destination);
-                    return Promise.resolve();
-                  }
-
-                  // Fallback: try the original download via undici
-                  var m = await import(\"./internal/request.js\");
-                  return m.download(url, destination, requestOptions, dispatcherOrDispatcherOptions);
-                } catch (e) {
-                  console.error(\"Cache download failed, falling back to network: \" + e.message);
-                  var m2 = await import(\"./internal/request.js\");
-                  return m2.download(url, destination, requestOptions, dispatcherOrDispatcherOptions);
-                }
-              }
-              ';
-
-              // Find and replace the download function
-              var downloadMatch = code.match(/export async function download\\([^)]*\\) \\{[\\s\\S]*?^}/m);
-              if (downloadMatch) {
-                code = code.replace(downloadMatch[0], newDownload);
-                fs.writeFileSync('$REQUEST_JS', code);
-                console.log('Patched download function in request.js');
-              } else {
-                console.log('Could not find download function to patch');
-              }
-            "
+            node "$PATCH_JS" "$REQUEST_JS"
           fi
 
       - name: Compile contracts
