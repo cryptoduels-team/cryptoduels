@@ -16,47 +16,34 @@ const ROOT = resolve(__dirname, '..');
 let patched = 0;
 
 /**
- * Find all @nomicfoundation/hardat-utils package directories by scanning
- * node_modules recursively.
+ * Recursively find @nomicfoundation/hardat-utils under a node_modules tree.
  */
-function findAllHardatUtils(baseDir, visited = new Set()) {
-  const results = [];
+function findInDir(dir, callback) {
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
 
-  function scan(dir) {
-    if (visited.has(dir)) return;
-    visited.add(dir);
+  for (const e of entries) {
+    const full = join(dir, e.name);
 
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch { return; }
-
-    for (const entry of entries) {
-      const full = join(dir, entry.name);
-
-      if (entry.isDirectory()) {
-        // Check for @nomicfoundation/hardat-utils
-        if (entry.name.startsWith('@')) {
-          const scopedNM = join(full, '@nomicfoundation', 'hardat-utils');
-          if (fs.existsSync(join(scopedNM, 'package.json'))) {
-            results.push(scopedNM);
-          }
-        } else if (entry.name === 'hardat-utils') {
-          if (fs.existsSync(join(full, 'package.json'))) {
-            results.push(full);
-          }
-        }
-
-        // Recurse into subdirectories (but not node_modules — we scan those separately)
-        if (entry.name !== 'node_modules' && entry.name !== '.bin' && entry.name !== '.pnpm') {
-          scan(full);
-        }
+    // Check if this is @nomicfoundation/hardat-utils
+    if (e.name.startsWith('@')) {
+      const pkgPath = join(full, '@nomicfoundation', 'hardat-utils', 'package.json');
+      if (fs.existsSync(pkgPath)) {
+        callback(join(full, '@nomicfoundation', 'hardat-utils'));
+      }
+    } else if (e.name === 'hardat-utils') {
+      const pkgPath = join(full, 'package.json');
+      if (fs.existsSync(pkgPath)) {
+        callback(full);
       }
     }
-  }
 
-  scan(baseDir);
-  return results;
+    // Recurse: go into ALL directories, including unscoped packages
+    // (we don't recurse into node_modules here to avoid double-scanning)
+    if (e.isDirectory() && e.name !== 'node_modules' && e.name !== '.pnpm') {
+      findInDir(full, callback);
+    }
+  }
 }
 
 // Scan all node_modules trees
@@ -67,15 +54,13 @@ const nmRoots = [
   join(ROOT, 'apps', 'worker', 'node_modules'),
 ];
 
-const allCopies = new Set();
+const found = new Set();
 for (const nmRoot of nmRoots) {
   if (!fs.existsSync(nmRoot)) continue;
-  for (const copy of findAllHardatUtils(nmRoot)) {
-    allCopies.add(copy);
-  }
+  findInDir(nmRoot, (pkgDir) => found.add(pkgDir));
 }
 
-for (const pkgDir of allCopies) {
+for (const pkgDir of found) {
   for (const filePath of [
     join(pkgDir, 'src', 'internal', 'request.ts'),
     join(pkgDir, 'dist', 'src', 'internal', 'request.js'),

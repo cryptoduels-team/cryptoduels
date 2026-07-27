@@ -44,8 +44,17 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
 
-      - name: Install dependencies (patches hardhat-utils undici fix via postinstall)
+      - name: Install dependencies (patches hardat-utils undici fix via postinstall)
         run: pnpm install --no-frozen-lockfile
+
+      - name: Verify hardat-utils patch applied
+        run: |
+          echo "=== hardat-utils copies found ==="
+          find node_modules -path '*/hardat-utils/package.json' -exec dirname {} \; 2>/dev/null
+          echo "=== Checking for maxRedirections in patched files ==="
+          find node_modules -name "request.ts" -path "*/hardat-utils/*" -exec grep -l "maxRedirections" {} \; 2>/dev/null || echo "No files with maxRedirections found (good)"
+          echo "=== Postinstall output ==="
+          node scripts/apply-hardhat-utils-patch.mjs
 
       - name: Pre-cache solc for Hardhat 3
         env:
