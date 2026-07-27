@@ -44,37 +44,8 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
 
-      - name: Install dependencies
+      - name: Install dependencies (patches hardhat-utils undici fix via postinstall)
         run: pnpm install --no-frozen-lockfile
-
-      - name: Work around Hardhat 3 undici maxRedirections bug
-        run: |
-          # Root cause: @nomicfoundation/hardhat-utils (used by Hardhat 3.x) passes
-          # maxRedirections: 10 to undici.Agent() which Node.js 22+ rejects:
-          #   InvalidArgumentError: maxRedirections is not supported, use the redirect interceptor
-          # Fix: remove maxRedirections from hardhat-utils. Hardhat 3 loads the TypeScript sources
-          # (src/*.ts) at runtime, NOT the compiled dist/*.js files, so we patch src/ too.
-          # With pnpm, hardhat-utils may appear in multiple locations:
-          #   - node_modules/@nomicfoundation/hardhat-utils (hoisted)
-          #   - node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils (nested)
-          #   - contracts/node_modules/@nomicfoundation/hardhat-utils (nested)
-          # Fix all of them (both .ts and .js files) to ensure whichever one Hardhat resolves is patched.
-          for JS_PATH in \
-            "node_modules/@nomicfoundation/hardhat-utils/dist/src/internal/request.js" \
-            "node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/dist/src/internal/request.js" \
-            "contracts/node_modules/@nomicfoundation/hardhat-utils/dist/src/internal/request.js" \
-            "node_modules/@nomicfoundation/hardhat-utils/src/internal/request.ts" \
-            "node_modules/hardhat/node_modules/@nomicfoundation/hardhat-utils/src/internal/request.ts" \
-            "contracts/node_modules/@nomicfoundation/hardhat-utils/src/internal/request.ts"; do
-            if [ -f "$JS_PATH" ]; then
-              if grep -q "maxRedirections" "$JS_PATH" 2>/dev/null; then
-                sed -i "/maxRedirections: .*/d" "$JS_PATH"
-                echo "✓ Removed maxRedirections from $JS_PATH"
-              else
-                echo "ℹ maxRedirections absent in $JS_PATH"
-              fi
-            fi
-          done
 
       - name: Pre-cache solc for Hardhat 3
         env:
