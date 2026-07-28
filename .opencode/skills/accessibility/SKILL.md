@@ -64,7 +64,7 @@ priorizar WCAG 2.2 AA (estable + ISO). Source: https://www.w3.org/WAI/standards-
 - 2.4.11 Focus Not Obscured (AA), 2.4.12 Focus Location (AAA), 2.4.13 Focus Appearance (AAA)
 - 2.5.7 Dragging (AA), 2.5.8 Target Size (AA)
 - 3.2.6 Consistent Help (A), 3.3.7 Redundant Entry (A), 3.3.8 Accessibility of Content (AA)
-- 3.3.9 Error Recovery (AAA)
+- 3.3.9 Accessible Authentication (Enhanced) (AAA)
 Source: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/
 
 **ISO/IEC 40500:2026** — próxima revision de la norma ISO que iguala WCAG 2.2, esperada ~late 2026 (actualmente ISO/IEC 40500:2025 = WCAG 2.2 Oct 2023, fuente: https://www.iso.org/standard/91029.html)
@@ -252,8 +252,8 @@ Ver [A11Y-PATTERNS.md#phosphor-icons](references/A11Y-PATTERNS.md#phosphor-icons
 
 | Texto | AA mínimo | AAA |
 |-------|-----------|-----|
-| Normal (< 18px / < 14px bold) | 4.5:1 | 7:1 |
-| Grande (≥ 18px / ≥ 14px bold) | 3:1 | 4.5:1 |
+| Normal (< 1.5em / < 18.66px / < 14pt bold) | 4.5:1 | 7:1 |
+| Grande (≥ 1.5em / ≥ 24px / ≥ 18pt bold) | 3:1 | 4.5:1 |
 | UI components y gráficos | 3:1 | 3:1 |
 
 Cero hex literals en componentes. Colores vía tokens (`bg-background-subtle`, `text-foreground`).
