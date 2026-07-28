@@ -50,20 +50,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # binaries.soliditylang.org is unreachable from GitHub Actions runners.
-      # Hardhat 3.x ships TypeScript sources and uses an ESM loader that executes
-      # them directly. Patch both the TS source and compiled JS.
-      - name: Patch hardhat compiler download URL (TS + JS)
+# binaries.soliditylang.org is unreachable from GitHub Actions runners.
+      # Hardhat 3.x ships TypeScript sources and a Node.js loader may resolve
+      # them directly. Patch ALL occurrences.
+      - name: Patch hardat compiler download URL
         run: |
-          MIRROR="https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages"
-          echo "Patching .ts files..."
-          find node_modules -name 'downloader.ts' -path '*hardhat*' -print0 2>/dev/null | \
-            xargs -0 -I{} sh -c 'grep -q "binaries.soliditylang.org" "$1" && echo "  Patching: $1" && sed -i "s|https://binaries\.soliditylang\.org|$MIRROR|g" "$1"' _ {}
-          echo "Patching .js files..."
-          find node_modules -name 'downloader.js' -path '*hardhat*' -print0 2>/dev/null | \
-            xargs -0 -I{} sh -c 'grep -q "binaries.soliditylang.org" "$1" && echo "  Patching: $1" && sed -i "s|https://binaries\.soliditylang\.org|$MIRROR|g" "$1"' _ {}
-          echo "---"
-          grep -r "binaries.soliditylang.org" node_modules/hardhat/dist/ node_modules/hardhat/src/ 2>/dev/null | head -3 || echo "No more binaries.soliditylang.org references found"
+          grep -rl "binaries.soliditylang.org" node_modules/hardat/node_modules/ node_modules/hardat-utils/ node_modules/hardhat/ 2>/dev/null | while read f; do
+            echo "Patching: $f"
+            perl -pi -e 's|https://binaries\.soliditylang\.org|https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages|g' "$f"
+          done
+
+      - name: Verify patch before compile
+        run: |
+          grep -r "binaries.soliditylang.org" node_modules/hardhat/ 2>/dev/null | head -3 || echo "OK: no binaries.soliditylang.org references remain"
 
       - name: Compile contracts
         run: pnpm --filter contracts exec hardhat compile
