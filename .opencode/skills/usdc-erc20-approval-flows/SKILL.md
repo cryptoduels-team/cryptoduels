@@ -41,7 +41,9 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-07-21 (Wagmi v2.x, viem 2.55.x — `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009)
+> Verificado: 2026-07-28 (Wagmi v2.x, viem 2.55.10 — `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009)
+
+> **Breaking: wagmi 3.7.4 removió `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.55.8 removió `portalAddresses` de viem/tempo (fuente: https://github.com/wevm/viem/releases/tag/viem%402.55.8). El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
 
 # USDC ERC-20 Approval Flows — CryptoDuels
 
@@ -61,7 +63,31 @@ Exact approval, 2-step deposit UX, allowance management, error handling. Wagmi v
 
 ---
 
-## 1. USDC Constants (Ronin)
+## 1.1. Wagmi 3.x Breaking Changes (DO NOT UPGRADE YET)
+
+Wagmi 3.7.4 dropped `Hooks.zone.useDepositStatus` — replaces with `useWaitForTransactionReceipt` for Tempo zone deposit tracking ([source: wagmi@3.7.4](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4)). Since CryptoDuels uses `useDepositFlow` with imperative `publicClient.waitForTransactionReceipt` (not `useWaitForTransactionReceipt`), wagmi 3 migration path is: review all reactive `useWaitForTransactionReceipt` usages → ensure no use of `Hooks.zone.*` hooks remain.
+
+Wagmi 3 also changes `useReadContract` return shape (consolidates `data`/`isLoading`). The `useDepositFlow` pattern of `data: currentAllowance` still works — Wagmi 3 maintains compat.
+
+**Veredicto para CryptoDuels:** Project has `"wagmi": "^2"`. Tanto Widget 0.0.5 still targets Wagmi v2. Do NOT migrate to wagmi 3 until tanto-widget releases a v3-compatible version. This blocking condition tracks via `rules.yaml` version gate.
+
+---
+
+## 1.2. viem 2.55.x — Nuevas Features Relevantes
+
+| viem ≥ | Feature | CryptoDuels relevance |
+|--------|---------|----------------------|
+| 2.55.0 | `depositNonce` + `depositReceiptVersion` en OP Stack transaction receipts ([PR #4817](https://github.com/wevm/viem/pull/4817)) | Útil para cross-chain deposits via Ronin — verificar el nonce del depósito en receipt para deduplicación |
+| 2.55.1 | `blockHash` + `requireCanonical` en `verifySiweMessage` ([PR #4823](https://github.com/wevm/viem/pull/4823)) | Mejora SIWE verification security — no afecta approval flow directamente |
+| 2.55.5 | Batched concurrent multicall en aggregate call ([PR #4865](https://github.com/wevm/viem/pull/4865)) | Podría acelerar queries múltiples de balance en el futuro — no aplica a approve/deposit flow actual |
+
+viem 2.55.8 removió `portalAddresses` de `viem/tempo` y añadió Zone E metadata ([source: viem@2.55.8](https://github.com/wevm/viem/releases/tag/viem%402.55.8)). Si se usa wagmi tempo experimental en el futuro, verificar compatibilidad con viem ≥2.55.8.
+
+**viem 2.55.10 es la última version estable** (proyecto tiene `"viem": "^2.55.8"` — 2 patches nuevos disponibles). Actualizar en el próximo sprint de deps.
+
+---
+
+## 1.3. USDC Constants (Ronin)
 
 ```typescript
 // packages/shared/src/constants.ts
@@ -78,7 +104,7 @@ export const VAULT_ADDRESS = process.env.NEXT_PUBLIC_VAULT_ADDRESS as `0x${strin
 
 ---
 
-## 2. Exact Approval Rule
+## 2.1. Exact Approval Rule
 
 **ALWAYS exact amount. NEVER `MaxUint256`.**
 
@@ -97,7 +123,7 @@ approve(VAULT_ADDRESS, MaxUint256);    // entire wallet drained if vault is comp
 
 ---
 
-## 3. Core Hook: `useDepositFlow`
+## 2.2. Core Hook: `useDepositFlow`
 
 Complete hook combining allowance check → approve (if needed) → deposit.
 
@@ -229,7 +255,7 @@ export function useDepositFlow() {
 
 ---
 
-## 3.1. Pre-Validation with `useSimulateContract` (Wagmi v2 canon)
+## 2.3. Pre-Validation with `useSimulateContract` (Wagmi v2 canon)
 
 **Simulate before writing** — catches reverts before the wallet popup, prevents wasted gas. Wagmi v2 replaced `usePrepareContractWrite` with `useSimulateContract`.
 
@@ -246,11 +272,11 @@ const { writeContract, isPending } = useWriteContract();
 
 **Simulate vs direct `writeContractAsync`:**
 - `useSimulateContract` + `useWriteContract`: standalone approve buttons — disable until valid.
-- `writeContractAsync` (direct in §3): multi-step flows — `freshAllowance` + balance pre-flight already validate; simulate overhead unnecessary.
+- `writeContractAsync` (direct in §2.2): multi-step flows — `freshAllowance` + balance pre-flight already validate; simulate overhead unnecessary.
 
 ---
 
-## 3.2. On-Chain Event Verification (viem `parseEventLogs`)
+## 2.4. On-Chain Event Verification (viem `parseEventLogs`)
 
 After each tx mines, **verify the outcome against events** — not just a successful receipt. `status: 'success'` only means the tx didn't revert; it doesn't confirm the contract recorded the right value. AGENTS.md explicitly requires: *"Verificar resultado de la tx vs evento on-chain"*.
 
@@ -263,7 +289,7 @@ After each tx mines, **verify the outcome against events** — not just a succes
 
 Both use `parseEventLogs({ abi, eventName, logs, args: { ... } })` — type-safe, no manual topic decoding.
 
-**Integration in `useDepositFlow` (§3):** after `waitForTransactionReceipt` resolves for each step, call the corresponding verify helper. If it throws, surface a specific error (`"La aprobación no coincide con el monto solicitado"`) rather than marking the step as done.
+**Integration in `useDepositFlow` (§2.2):** after `waitForTransactionReceipt` resolves for each step, call the corresponding verify helper. If it throws, surface a specific error (`"La aprobación no coincide con el monto solicitado"`) rather than marking the step as done.
 
 Why verify events vs the receipt: a buggy contract could write the wrong amount without reverting. The event `value`/`amount` field is the **source of truth** of what the contract actually recorded — for a financial app, that's the only acceptable confirmation.
 
@@ -273,7 +299,7 @@ Full code of both helpers (paste-ready): [`references/approval-alternatives.md`]
 
 ---
 
-## 3.3. Wagmi `useWaitForTransactionReceipt` — TanStack Query States
+## 2.5. Wagmi `useWaitForTransactionReceipt` — TanStack Query States
 
 > Full hook pattern + state-to-UX mapping: `references/approval-alternatives.md` §7.
 
@@ -287,7 +313,26 @@ Full code of both helpers (paste-ready): [`references/approval-alternatives.md`]
 
 ---
 
-## 4. Error Parser (viem typed errors)
+## 2.6. Cross-Section Quick Reference
+
+| Section | What |
+|---------|------|
+| §2.1 | Exact approval rule |
+| §2.2 | Core `useDepositFlow` hook |
+| §2.3 | `useSimulateContract` pre-validation |
+| §2.4 | `parseEventLogs` on-chain verification |
+| §2.5 | `useWaitForTransactionReceipt` reactive pattern |
+| §3 | Error parser — `BaseError.walk()` |
+| §4 | `DepositButton` UI |
+| §5 | Allowance management & revocation |
+| §6 | BigInt display & validation |
+| §7 | Partial completion recovery |
+| §8 | Security checklist |
+| §9 | Common pitfalls |
+
+---
+
+## 3. Error Parser (viem typed errors)
 
 ```typescript
 // apps/web/src/wallet/parseWriteError.ts
@@ -331,7 +376,7 @@ export function parseWriteError(err: unknown): string {
 
 ---
 
-## 5. DepositButton — UI integration
+## 4. DepositButton — UI integration
 
 The hook is the API; the button is the UI. Pattern: render `STEP_LABELS[step]`, disable on `BUSY_STEPS`, show `error` in `role="alert"`, reset on `done` or `error` click.
 
@@ -339,7 +384,7 @@ The hook is the API; the button is the UI. Pattern: render `STEP_LABELS[step]`, 
 
 ---
 
-## 6. Allowance Management & Revocation
+## 5. Allowance Management & Revocation
 
 ```typescript
 // Skip approve if allowance already covers the amount
@@ -359,7 +404,7 @@ await writeContractAsync({ address: USDC_ADDRESS, abi: erc20Abi,
 
 ---
 
-## 7. BigInt Display & Validation
+## 6. BigInt Display & Validation
 
 ```typescript
 // Input → BigInt (always from raw string — NEVER from float intermediary)
@@ -374,13 +419,13 @@ const ok = /^\d+(\.\d{0,6})?$/.test(value) && parseFloat(value) > 0;
 
 ---
 
-## 8. Partial Completion Recovery
+## 7. Partial Completion Recovery
 
 If the user closes the tab after approve but before deposit: on mount, `useDepositFlow`'s `freshAllowance >= amount` check detects the existing allowance and skips the approve step — the session resumes at step 2 with zero extra gas. No additional code needed beyond `useReadContract({ functionName: "allowance" })` at mount + the existing guard in `useDepositFlow`.
 
 ---
 
-## 9. Security Checklist
+## 8. Security Checklist
 
 - [ ] Approval amount is ALWAYS `parseUnits(userAmount, 6)` — never `MaxUint256`
 - [ ] Balance checked BEFORE calling `approve` — avoid wasted gas on doomed tx
@@ -392,12 +437,12 @@ If the user closes the tab after approve but before deposit: on mount, `useDepos
 - [ ] Input validated for max 6 decimal places before `parseUnits`
 - [ ] NEVER `JSON.stringify(bigint)` — convert to string first: `balance.toString()`
 - [ ] viem `BaseError.walk()` used for typed contract revert errors (NOT string matching)
-- [ ] **On-chain event verified**: `Approval(owner, spender, value)` parsed and `value` checked against requested amount (§3.2)
+- [ ] **On-chain event verified**: `Approval(owner, spender, value)` parsed and `value` checked against requested amount (§2.4)
 - [ ] **Deposit event verified**: `Deposited(player, amount)` parsed and `amount` checked — not just receipt status
 
 ---
 
-## 10. Common Pitfalls
+## 9. Common Pitfalls
 
 | Pitfall | Correct Pattern |
 |---------|-----------------|
@@ -413,13 +458,13 @@ If the user closes the tab after approve but before deposit: on mount, `useDepos
 | Calling `permit()` / Permit2 / EIP-3009 on Ronin USDC | CCIP Bridged supports none — classic `approve` only |
 | Assuming EIP-5792 batch works | Tanto Widget / Ronin Wallet do not support batch — fall back to 2-step |
 | Using `safeApprove` on new contracts | OZ v5 deprecated `safeApprove` — use `safeIncreaseAllowance`/`safeDecreaseAllowance` |
-| Trusting `receipt.status === 'success'` as final proof | Parse `Approval` / `Deposited` events with `parseEventLogs` — verify emitted values (§3.2) |
+| Trusting `receipt.status === 'success'` as final proof | Parse `Approval` / `Deposited` events with `parseEventLogs` — verify emitted values (§2.4) |
 | Manual topic decoding for events | Use `parseEventLogs({ abi, eventName, logs })` — type-safe, ABI-driven |
 | Using `increaseAllowance` on Ronin USDC | CCIP Bridged USDC has no `increaseAllowance` — use plain `approve(spender, amount)` |
 
 ---
 
-## 11. Related Patterns
+## 10. Related Patterns
 
 | Topic | Where |
 |-------|-------|

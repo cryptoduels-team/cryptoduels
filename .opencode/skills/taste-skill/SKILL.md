@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Senior UI/UX Engineer"
 ---
 
-> Verificado: 2026-07-21. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern, animateView core, Motion+ Carousel/Ticker, collision detection, Geist Pixel). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados. Q3 Tailwind v4.2-v4.3: logical props, @container-size, scroll/zoom/tab utilities, @variant stacking, canonicalization passthrough, mauve/olive/mist/taupe palettes. Q4 Tailwind 4.3.x patch stability.
+> Verificado: 2026-07-28. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern, animateView core, Motion+ Carousel/Ticker, collision detection, Geist Pixel, Motion UI + MotionScore). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados. Q3 Tailwind v4.2-v4.3: logical props, @container-size, scroll/zoom/tab utilities, @variant stacking, canonicalization passthrough, mauve/olive/mist/taupe palettes. Q4 Tailwind 4.3.x patch stability. Jul 2026: +forced-color-adjust (Windows High Contrast), +Motion UI (Jul 23) + MotionScore performance grading, +CSS nesting without Lightning CSS (v4.3.3), +achromatic OKLCH fix (v4.3.3), +CJK platform fonts (v4.3.3).
 
 # High-Agency Frontend Skill
 
@@ -133,6 +133,7 @@ To actively combat generic AI designs, systematically implement these high-end c
  * **Motion+ Carousel (Nov 2025 +6kb):** Infinite loops, smart pagination, `wheelSwipe` gesture for data streams. Use for live leaderboard feeds, ticker price bars, auto-scrolling duel feeds. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel)
  * **Motion+ Ticker (Jun 2025):** Infinite-scroll ticker with its own engine. Use for USDC/RON price bars, live duel feeds, real-time odds. Prefer over CSS marquee for data-driven horizontal strips. (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
  * **Collision Detection for Hover [2026]:** Slab method -- fixed to fix for tunnelling in hover detection. Use for interactive grids (game selection, tier cards) where hover detection was unreliable with overlapping elements. (fuente: https://motion.dev/magazine/collision-detection-in-hover-detection)
+ * **Motion UI [Jul 23 2026]:** Production-ready animated sections for React, performance-graded with MotionScore. All sections authored against shadcn semantic tokens (`bg-background`, `--primary`). Install via `npx shadcn@latest add @motion/hero-parallax-layers`. Includes `motion.theme.ts` with five named transitions (`snap`, `ui`, `gentle`, `lively`, `ambient`) -- edit one file, every section retunes. Set `reducedMotion: "calm"` for accessible fallback. AI Kit / MCP integration for agent-sourced code. (fuente: https://motion.dev/magazine/introducing-motion-ui) |
  * **Layout Transitions:** Always utilize Framer Motion's `layout` and `layoutId` props for smooth re-ordering, resizing, and shared element transitions across state changes.
 * **Staggered Orchestration:** Do not mount lists or grids instantly. Use `staggerChildren` (Framer) or CSS cascade (`animation-delay: calc(var(--index) * 100ms)`) to create sequential waterfall reveals. **CRITICAL:** For `staggerChildren`, the Parent (`variants`) and Children MUST reside in the identical Client Component tree. If data is fetched asynchronously, pass the data as props into a centralized Parent Motion wrapper.
 
@@ -141,6 +142,8 @@ To actively combat generic AI designs, systematically implement these high-end c
 * **Hardware Acceleration:** Never animate `top`, `left`, `width`, or `height`. Animate exclusively via `transform` and `opacity`.
 * **Z-Index Restraint:** NEVER spam arbitrary `z-50` or `z-10` unprompted. Use z-indexes strictly for systemic layer contexts (Sticky Navbars, Modals, Overlays).
 * **CSS Containment & `content-visibility`:** For long, repeating lists (lobby duels, chat history, transaction logs, leaderboards) apply `content-visibility: auto` + `contain-intrinsic-size: <approx-height>` to off-screen items. Browser skips style/layout/paint for content outside the viewport -- measurable LCP/INP wins on long pages without virtualization. Pair with `contain: layout paint style` on each item to isolate reflow scope. Use `transition-behavior: allow-discrete` + `@starting-style` if you need to animate the appearance.
+* **forced-color-adjust (Windows High Contrast, v4.3):** Respect Windows High Contrast Mode with `forced-color-adjust: none` on components that should preserve custom colors. Use Tailwind's `forced-color-adjust` utility. Source: [tailwindcss.com/docs/forced-color-adjust](https://tailwindcss.com/docs/forced-color-adjust).
+* **MotionScore performance grading (Motion UI, Jul 23 2026):** When using Motion UI or custom animations, check the MotionScore grade -- nothing ships at D or F. Prefer compositor-only (S-grade) animations for touch-critical game UI. Source: [score.motion.dev](https://score.motion.dev/methodology).
 * **2026 CWV Thresholds (ranking-relevant):** LCP < **2.0s** (lowered from 2.5s), INP < **200ms**, CLS < **0.1**. Above these the page falls into "Needs Improvement" and loses ranking weight. INP is the hardest to pass -- design components so the interaction-to-paint never holds the main thread synchronously.
 
 ## 6. TECHNICAL REFERENCE (Dial Definitions)
@@ -330,5 +333,6 @@ Evaluate your code against this matrix before outputting. This is the **last** f
 - [ ] Does dark mode use 4 distinct surface levels (Rule 2)?
 - [ ] Is UI copy in Spanish RAE with CryptoDuels vocabulary (Section 7b)?
 - [ ] Is Tailwind 4.3.x canonicalization verified (4.3.3+: hex case-insensitive, `0` for zero spacing, `var(--spacing)` instead of `calc(*1)`)? See line 33 in Section 2.
+- [ ] Does interactive UI respect Windows High Contrast Mode via `forced-color-adjust: none` where appropriate (v4.3, Section 5)?
 
 (End of file - total 331 lines)

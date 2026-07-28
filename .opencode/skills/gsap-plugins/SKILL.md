@@ -21,6 +21,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.0"
+  last_verified: "2026-07-27"
   filePattern:
     - "**/gsap*"
     - "**/*plugin*"
@@ -64,6 +65,8 @@ gsap.registerPlugin(ScrollTrigger, Draggable, MotionPathPlugin, Flip);
 
 Defines a different ease for when the playhead moves backwards. Replaces `yoyoEase` (deprecated in 3.15).
 
+**Verified:** Available in GSAP 3.15+ — check `package.json` before using.
+
 ```javascript
 // Same ease adapted for reverse
 gsap.to(".box", { x: 300, ease: "expo.out", easeReverse: true });
@@ -83,6 +86,8 @@ Use for toggleable UI (modals, menus, drawers), interruptible animations, or any
 ---
 
 ## ScrollTrigger (3.12+ enhancements)
+
+**Verified:** `clamp()`, `preventOverlaps`, `snap` object syntax, `getVelocity()` all present in GSAP 3.15+.
 
 ### `clamp()` for start/end values
 
@@ -162,6 +167,7 @@ const split = SplitText.create(".hero-title", {
   type: "words, chars",
   autoSplit: true,        // auto-resplit on font load / resize (3.13+)
   mask: "lines",          // add clipping wrapper for reveal effects (3.13+)
+  deepSlice: true,        // nested elements spanning multiple lines (3.13+)
   onSplit: (self) => {
     gsap.from(self.chars, { y: 100, autoAlpha: 0, stagger: 0.05 });
   },
@@ -170,17 +176,27 @@ const split = SplitText.create(".hero-title", {
   ignore: "sup",          // skip certain nested elements (3.13+)
 });
 split.revert();
+
+// 3.14+ — kill autoSplit behavior:
+split.kill();
 ```
 
-**3.13 breaking changes:** `position: "absolute"` removed, `lineThreshold` removed, function-based `specialChars` removed.
+**3.13 breaking changes (verified):**
 
-**Key options:** `type: "chars,words,lines"`, `charsClass/wordsClass/linesClass` (use `++` for auto-increment), `tag: "span"`, `reduceWhiteSpace` (honors `<br>` since 3.13), `prepareText()` for custom text transform (3.13+), `propIndex: true` adds `--word: N` CSS variable (3.13+).
+- `position: "absolute"` removed — code that relied on absolute positioning for layout will break [[gsap.com/blog/3-13](https://gsap.com/blog/3-13)]
+- `lineThreshold` option removed — new algorithm based on vertical position [[gsap.com/blog/3-13](https://gsap.com/blog/3-13)]
+- Function-based `specialChars` removed — still accepts `Array` [[gsap.com/blog/3-13](https://gsap.com/blog/3-13)]
+- Class name incrementing now resets per element (was global) [[gsap.com/blog/3-13](https://gsap.com/blog/3-13)]
+
+**Key options:** `type: "chars,words,lines"`, `charsClass/wordsClass/linesClass` (use `++` for auto-increment), `tag: "span"`, `reduceWhiteSpace` (honors `<br>` since 3.13), `prepareText()` for custom text transform (3.13+), `propIndex: true` adds `--word: N` CSS variable (3.13+), `deepSlice` for nested elements spanning multiple lines (3.13+), `kill()` to stop autoSplit (3.14+).
 
 **Gotchas:** Set `font-kerning: none` to avoid character shift. Wait for web fonts (`document.fonts.ready`) or use `autoSplit: true`. SplitText can work standalone without GSAP core. Not designed for SVG `<text>` nodes.
 
 ---
 
 ## Flip
+
+**Verified:** Available in GSAP 3.15+. `Flip.batch()` for multiple simultaneous FLIP animations confirmed.
 
 FLIP: First, Last, Invert, Play. Animate elements between two states.
 
@@ -198,6 +214,8 @@ Flip.from(state, { duration: 0.4, ease: "power2.inOut", absolute: true });
 
 ## Draggable
 
+**Verified:** Available in GSAP 3.15+. `inertia: true`, `lockAxis: true` (3.11+) confirmed.
+
 Make elements draggable. Supports `inertia: true`, `lockAxis: true` (3.11+).
 
 ```tsx
@@ -211,6 +229,8 @@ Config: `type: "x,y,top,left"`, `bounds`, `inertia`, `edgeResistance`, `trigger`
 ---
 
 ## MotionPathPlugin
+
+**Verified:** Available in GSAP 3.15+ via `gsap/MotionPathPlugin`.
 
 Animate elements along SVG paths or motion paths.
 
@@ -233,6 +253,8 @@ gsap.to(".ball", {
 ---
 
 ## ScrollSmoother
+
+**Verified:** Available in GSAP 3.15+. `clamp()` support for 3.12+.
 
 Smooth scrolling leveraging native scroll. Landing page only — never inside the app.
 
@@ -295,6 +317,8 @@ Animate text content character by character: `gsap.to(".el", { text: "New!", dur
 
 ## ScrambleTextPlugin (3.13+)
 
+**Verified:** Available in GSAP 3.15+.
+
 ```tsx
 import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 gsap.registerPlugin(ScrambleTextPlugin);
@@ -304,6 +328,8 @@ gsap.to(".el", { scrambleText: "NEW TEXT", duration: 2, delay: 0.5, ease: "power
 ---
 
 ## PixiPlugin (v3.12+)
+
+**Verified:** Available in GSAP 3.15+.
 
 ```tsx
 import { PixiPlugin } from "gsap/PixiPlugin";
@@ -345,9 +371,25 @@ Interactive timeline scrubber and keyframe visualization.
 
 ---
 
-## MotionPathHelper, Physics2D, PhysicsProps, CSSRule, Easel, MorphSVG 3.14
+## MorphSVG 3.14
 
-See `references/extra-plugins.md` for: MotionPathHelper, Physics2DPlugin, PhysicsPropsPlugin, CSSRulePlugin, EaselPlugin, MorphSVG 3.14 `smooth`/`curveMode`, GSAP Demo Hub, GSAP AI Skills.
+**Verified:** 3.14+ `smooth` and `curveMode` options confirmed.
+
+See `references/extra-plugins.md` for: MorphSVG 3.14 `smooth`/`curveMode` details, MotionPathHelper, Physics2DPlugin, PhysicsPropsPlugin, CSSRulePlugin, EaselPlugin, GSAP Demo Hub, GSAP AI Skills.
+
+---
+
+## MotionPathHelper, Physics2D, PhysicsProps, CSSRule, Easel
+
+See `references/extra-plugins.md` for full details.
+
+---
+
+## Deprecations & Sunset
+
+**Club GSAP / paid plugins sunset (3.13):** All plugins now free via npm, no private repo needed. The private npm registry was retired on **2025-06-01** [[gsap.com/blog/3-13](https://gsap.com/blog/3-13), [webflow.com/blog/gsap-becomes-free](https://webflow.com/blog/gsap-becomes-free)].
+
+**`yoyoEase` deprecated (3.15):** Use `easeReverse` instead.
 
 ---
 
@@ -369,8 +411,9 @@ See `references/extra-plugins.md` for: MotionPathHelper, Physics2DPlugin, Physic
 ✅ Free — public npm, no tokens. Import subpath: `import { Flip } from "gsap/Flip"`
 ✅ Register at module scope (`"use client"`), not inside hooks
 ✅ Use `gsap.context()` or `useGSAP` for cleanup
-✅ SplitText `autoSplit: true` (3.13+); `clamp()` for ScrollTrigger start/end (3.12+)
+✅ SplitText `autoSplit: true` (3.13+); `kill()` (3.14+); `clamp()` for ScrollTrigger start/end (3.12+)
 ✅ `easeReverse` replaces deprecated `yoyoEase` (3.15+); MorphSVG `smooth`/`curveMode` (3.14+)
+✅ All plugins free — no Club membership, no private npm registry (sunset 2025-06-01)
 
 ❌ Never use GSAP plugins for in-game animations — use Framer Motion
 ❌ ScrollSmoother landing page only — degrades UX in game/lobby views

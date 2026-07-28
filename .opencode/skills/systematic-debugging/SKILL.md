@@ -316,9 +316,9 @@ pnpm logs | jq 'select(.level == 50)'  # solo errores
 
 **Gotcha Pino v10**: `child()` con `AsyncLocalStorage` significa que los child loggers heredan contexto de forma asíncrona. Si debuggeas un bug de correlación entre WS messages, verificar que `correlationId` se propaga correctamente via `AsyncLocalStorage` — no via closure variable.
 
-## Tooling: Biome v2.5.4
+## Tooling: Biome v2.5.5
 
-Biome v2.5.4: `recommended` linter preset DEPRECATED → usar `preset` option. 73 reglas nursery promoted (noFloatingClasses→noUnusedInstantiation, useFind→useArrayFind, etc.). `concise` reporter, `--watch` mode.
+Biome v2.5.5: `recommended` linter preset DEPRECATED → usar `preset` option. 73 reglas nursery promoted (noFloatingClasses→noUnusedInstantiation, useFind→useArrayFind, etc.). `concise` reporter, `--watch` mode. latest patch over 2.5.4.
 
 ```bash
 # Debug: verificar que biome no oculta errores de lint

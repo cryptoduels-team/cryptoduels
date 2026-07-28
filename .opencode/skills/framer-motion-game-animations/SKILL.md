@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-07-20 — Motion 12.42.2, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-07-27 — Motion 12.42.2, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -64,12 +64,17 @@ metadata:
 | `MotionConfig` | Global defaults (`reducedMotion`, `skipAnimations`) |
 | `usePresence` | Custom exit sequencing |
 | `onUpdate` | Callback fired every animation frame during transition |
+| `onAnimationStart` | Callback when animation starts (target or variant name) |
+| `onLayoutAnimationStart` | Callback when layout animation starts (separate from onUpdate) |
+| `onLayoutAnimationComplete` | Callback when layout animation completes |
+| `motion.create()` | Wrap custom React component + motion props (React 19 `ref` as prop) |
+| `usePresenceData` | Get custom data passed through `AnimatePresence` to children |
 | `propagate` | Control gesture propagation on nested motion elements |
 
 **Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^12.42.2`.
 
 ```ts
-import { motion, AnimatePresence, useAnimate } from 'motion/react';
+import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';
 import { LazyMotion, domAnimation } from 'motion/react';
 import * as m from 'motion/react-m';  // separate sub-path → smallest tree-shake
 import * as motionClient from 'motion/react-client'; // RSC entrypoint for Server Components
@@ -78,6 +83,27 @@ import * as motionClient from 'motion/react-client'; // RSC entrypoint for Serve
 > `motion/react-m` is the official preferred way to import lightweight `m` since Motion 12. Context sharing between `/m` and main entry points works since 12.39.0+.
 >
 > **RSC pattern**: `motion/react-client` is the React Server Components entrypoint. Import it in Server Components to avoid client-side bundle leak. `* as m` works inside RSC boundaries since Motion 12 — client-only code is tree-shaken automatically.
+
+## 3.2 motion.create() — Custom Component Wrappers
+
+Wrap any React component with motion capabilities. React 19 passes `ref` as a prop (no `forwardRef`):
+
+```tsx
+import { motion } from 'motion/react';
+
+// React 19 — ref passed as prop directly
+const MotionButton = motion.create((props) => {
+  return <button ref={props.ref} className="game-btn">{props.children}</button>;
+});
+
+// Use { type: 'svg' } for SVG custom elements
+const MotionCircle = motion.create('circle', { type: 'svg' });
+
+// Forward motion props to child component
+const MotionCard = motion.create(CardComponent, { forwardMotionProps: true });
+```
+
+> `motion.create()` returns a component accepting all standard motion props (`animate`, `whileHover`, `drag`, `layout` etc.). **CRITICAL**: Never call `motion.create()` inside a render function — creates new component every render, breaking animations. Must be at module scope. React 19 passes `ref` via props (no `forwardRef` needed). Source: [motion.create docs](https://motion.dev/docs/react-motion-component#custom-components)
 
 ## 3.3 RSC Pattern — Server Components
 
@@ -148,6 +174,48 @@ await animate(scope.current, { rotateY: 360 }, { duration: 1, onUpdate: (snap) =
 
 > Use `onUpdate` for real-time progress tracking (e.g., progress bars synced to animation, debug overlays, VRF suspense progress). Not needed for simple fire-and-forget animations.
 
+### MotionConfig advanced helpers — transformPagePoint
+
+MotionConfig supports `transformPagePoint` via built-in helpers for drag gesture coordinate correction:
+
+```tsx
+import { motion, MotionConfig, correctParentTransform, transformViewBoxPoint } from 'motion/react';
+import { useRef } from 'react';
+
+// When parent has CSS transform (scale, rotate, skew):
+const parentRef = useRef<HTMLDivElement>(null);
+<MotionConfig transformPagePoint={correctParentTransform(parentRef)}>
+  <motion.div drag />
+</MotionConfig>
+
+// When SVG has viewBox mismatch vs rendered size:
+const svgRef = useRef<SVGSVGElement>(null);
+<MotionConfig transformPagePoint={transformViewBoxPoint(svgRef)}>
+  <motion.path drag />
+</MotionConfig>
+```
+
+> `correctParentTransform` reads the computed parent transform on each pointer event — works with static and animating transforms alike. Source: [MotionConfig docs — transformPagePoint](https://motion.dev/docs/react-motion-config#transformpagepoint) (12.29.0+)
+
+### Animation lifecycle callbacks
+
+| Callback | Fires when | Game use |
+|----------|-----------|----------|
+| `onAnimationStart` | Any animation starts (except layout) | Track suspense→result transition |
+| `onAnimationComplete` | Any animation completes (except layout) | Play sound, trigger next phase |
+| `onLayoutAnimationStart` | Layout animation starts | Coordinate layout reflow |
+| `onLayoutAnimationComplete` | Layout animation completes | Safe to interact after layout settles |
+
+```tsx
+<motion.div
+  animate={{ scale: 1, opacity: 1 }}
+  onAnimationStart={() => console.log('anim started')}
+  onAnimationComplete={(name) => console.log(`${name} complete`)}
+/>
+```
+
+> `onAnimationStart` and `onAnimationComplete` receive the target or variant name as argument. Layout callbacks are separate via `onLayoutAnimationStart` / `onLayoutAnimationComplete`. Source: [motion component docs — callbacks](https://motion.dev/docs/react-motion-component)
+
 ## 4. 3D Transforms — Coin Flip
 
 ```tsx
@@ -179,6 +247,33 @@ await animate(scope.current, { rotateY: 360 }, { duration: 1, onUpdate: (snap) =
   transition={{ type: 'spring', stiffness: 80, damping: 12, mass: 1.2 }}
 />
 ```
+
+### Spring shorthand — `spring(visualDuration, bounce)` (11.12.0+)
+
+Easier spring config without memorizing stiffness/damping/mass:
+
+```tsx
+// visualDuration=0.5s, bounce=0.25
+transition={{ type: 'spring', visualDuration: 0.5, bounce: 0.25 }}
+// Shorthand: spring(visualDuration, bounce)
+transition={{ type: 'spring' as const }} // visualDuration defaults to 0.6, bounce to 0.25
+```
+
+> `visualDuration` is the time in seconds the animation takes to visually reach its target. The "bouncy bit" happens after. Easier to coordinate with other time-based animations than stiffness/damping/mass. Overrides duration if set. Source: [transition docs — spring](https://motion.dev/docs/react-transitions#spring)
+
+### Stagger with `stagger()` function (12.22.0+)
+
+`staggerChildren` / `staggerDirection` are **deprecated**. Use `delayChildren: stagger()` with `from` and `ease` options:
+
+```tsx
+const listVariants = {
+  visible: {
+    transition: { delayChildren: stagger(0.1, { from: 'last' }) }
+  }
+};
+```
+
+> `stagger()` accepts `{ from: 'first' | 'last' | 'center' | number }` and `{ ease: ... }`. Controls direction and easing of stagger delays across children. Source: [transition docs — orchestration](https://motion.dev/docs/react-transitions#orchestration)
 
 > Full component with pip stagger: `references/game-sequences.md` § DiceRollAnimation.
 
@@ -258,7 +353,7 @@ const handleResult = useCallback(async (result: DuelResult) => {
 | `"sync"` | Enter/exit simultaneously | Parallel overlapping reveals |
 | `"popLayout"` | Exiting popped from flow | Toasts — NOT game phases (breaks 3D) |
 
-**Key features**: `usePresence` for custom exits, `useIsPresent` to lock interactions during exit, `propagate` on nested motion elements (12.42.0+) for gesture isolation between game UI layers.
+**Key features**: `usePresence` for custom exits, `useIsPresent` to lock interactions during exit, `usePresenceData` to receive `custom` prop data in children, `propagate` on nested motion elements (12.42.0+) for gesture isolation between game UI layers, `propagate` on AnimatePresence to forward exit animations to nested children.
 
 ### propagate on nested motion elements
 
@@ -278,6 +373,38 @@ Control gesture propagation between parent/child motion elements in game UI:
 ```
 
 > `propagate={{ tap: false }}` stops child motion elements from inheriting parent gesture state `whileTap` transforms. Essential for nested interactive game screens (source: https://motion.dev/docs/react-motion-component#propagate — Motion 12.42.0+).
+
+### usePresenceData — access AnimatePresence custom prop
+
+Pass data through `AnimatePresence`'s `custom` prop to children even after they're removed from the React tree:
+
+```tsx
+<AnimatePresence custom={direction}>
+  <motion.div key={slideId} exit={{ opacity: 0 }}>
+    {usePresenceData()} // receives direction value
+  </motion.div>
+</AnimatePresence>
+```
+
+> Use `usePresenceData()` in children of `AnimatePresence` to access the `custom` prop value. Essential for game phase transitions where direction or result needs to be available during exit animations. Source: [AnimatePresence docs — access presence data](https://motion.dev/docs/react-animate-presence#access-presence-data)
+
+### AnimatePresence propagate — nested exit animations
+
+When a nested `AnimatePresence` is removed from a parent `AnimatePresence`, set `propagate` to fire children's exit animations:
+
+```tsx
+<AnimatePresence>
+  {show ? (
+    <motion.section exit={{ opacity: 0 }}>
+      <AnimatePresence propagate>
+        {children}
+      </AnimatePresence>
+    </motion.section>
+  ) : null}
+</AnimatePresence>
+```
+
+> Source: [AnimatePresence docs — propagate exit animations](https://motion.dev/docs/react-animate-presence#propagate-exit-animations)
 
 ## 9. Performance
 
@@ -322,7 +449,9 @@ Game animations are **gameplay-essential**. Check `data-reduce-motion="true"` fo
 ## 10. Winner/Loser Feedback
 
 ```tsx
-const winnerVariants = { hidden: { scale: 0.9, opacity: 0 }, show: { scale: 1, opacity: 1, boxShadow: '0 0 32px rgba(34,197,94,0.6)', transition: { staggerChildren: 0.06 } } };
+import { stagger } from 'motion/react';
+
+const winnerVariants = { hidden: { scale: 0.9, opacity: 0 }, show: { scale: 1, opacity: 1, boxShadow: '0 0 32px rgba(34,197,94,0.6)', transition: { delayChildren: stagger(0.06) } } };
 const loserVariants = { idle: { x: 0 }, shake: { x: [0,-8,8,-6,6,-4,4,0], backgroundColor: ['#1a1a2e','#450a0a','#1a1a2e'], transition: { duration: 0.5 } } };
 <motion.div variants={phase === 'win' ? winnerVariants : loserVariants} initial="hidden" animate={phase === 'win' ? 'show' : 'shake'} />
 ```
@@ -352,25 +481,50 @@ Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [Changelog](htt
 - **`propagate={{ tap: false }}`** — Prevent gesture inheritance on child motion elements. Source: [propagate docs](https://motion.dev/docs/react-motion-component#propagate)
 - **`onUpdate` callback** — Fired every animation frame during transition. Use for progress bars, debug overlays, VRF suspense sync. Source: [onUpdate docs](https://motion.dev/docs/react-motion-component#onupdate)
 - **`animateView()` layer grouping** (12.42.0) — Layers auto-group by DOM hierarchy. `.group(false)` opt-out. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12420)
+- **`animateView()` `.group(false)`** (12.42.0) — Opt-out of DOM-hierarchy auto-grouping when manual layer control needed.
 
-### Motion 12.41–12.42 (NEW)
-- **`animateView()` in core** (Jul 2026) — View Transition API wrapper now free in core, not Motion+ only. Fixes rough edges of native View Transition API. Useful for page transitions in lobby.
+### Motion 12.41 — animateView Main Library
+- **`animateView()` core** (12.41.0) — Moved from Motion+ alpha to main library. Full View Transition API wrapper. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12410)
+- **`animateView` APIs** `.add()` / `.new()` / `.old()` / `.layout()` / `.class()` / `.group(false)` / `.crop(false)` / `.enter()` / `.exit()` — granular control over new/old layer animations, group cropping, border-radius animation, CSS class hooks. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12410)
+- **Next.js Windows OOM fix** (12.41.0) — Fix Windows Out-Of-Memory when importing via `motion` package.
 
 ### Motion 12.39–12.40
 - **`repeatType` / `repeatDelay`** in sequences (12.39.0) — `"loop"`, `"mirror"`, `"reverse"`
 - **`skipAnimations`** on `MotionConfig` (12.30.0) — globally disable animations
 - **`LazyMotion` context sharing** (12.39.0) — `<m.div>` picks up features from main entry
 - **`path` / `arc()`** in transition (12.40.0) — custom arc motion
-- **`AnimatePresence` fixes** (12.39.0) — object-form `initial`, `mode="wait"` stuck fix, `mode` changeable at runtime
+- **`AnimatePresence` fixes** (12.39.0) — object-form `initial`, `mode="wait"` stuck fix, `mode` changeable at runtime, prevent stuck exit animations when children interrupt (12.41.0)
 - **`dragSnapToOrigin` React 19 fix** (12.39.0)
+- **`useAnimate` respects `skipAnimations`** (12.39.0)
 
 ### Motion 12.36–12.38
 - **Modern color animations**: `oklch`, `oklab`, `lch` animate directly
-- **`skipInitialAnimation`** on `useSpring` — prevents spring firing on mount
-- **`layout="x"` / `layout="y"`** — single-axis transitions
-- **`ViewTimeline` support** in `scroll` / `useScroll`
+- **`skipInitialAnimation`** on `useSpring` — prevents spring firing on mount (12.36.0)
+- **`layout="x"` / `layout="y"`** — single-axis transitions (12.36.0)
+- **`ViewTimeline` support** in `scroll` / `useScroll` (12.35.0)
 - **`layoutAnchor`** prop (12.38.0) — custom anchor on relative projection boxes
 - **React 19 strict mode**: `AnimatePresence` double-mount fixed
+
+### Motion 12.32–12.35 (NEW)
+- **`transition.inherit`** (12.32.0) — When `true`, inherit transition values from less-specific transitions. Useful for layering MotionConfig defaults with specific overrides. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12320)
+- **`bi-directional callbacks`** in animation sequences (12.31.0) — `animate()` sequences can call back in both directions.
+
+### Motion 12.29–12.31 (NEW)
+- **`motion.create()`** types fix (12.29.0) — Proper TypeScript types for custom component wrapping. React 19 `ref` as prop pattern. Source: [motion.create docs](https://motion.dev/docs/react-motion-component#custom-components)
+- **`correctParentTransform`** / **`transformViewBoxPoint`** (12.29.0) — MotionConfig helpers for `transformPagePoint`: correct CSS parent `transform` scale/rotate/skew, and SVG `viewBox` mismatch. Source: [MotionConfig docs — transformPagePoint](https://motion.dev/docs/react-motion-config#transformpagepoint)
+- **`useDragControls`** `.stop()` / `.cancel()` (12.23.0) — Programmatic drag control lifecycle. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12230)
+
+### Motion 12.3–12.2 (NEW)
+- **`usePresenceData`** (12.3.0) — Access `AnimatePresence` `custom` prop in children. Essential for passing game result direction to exit animations. Source: [AnimatePresence docs — access presence data](https://motion.dev/docs/react-animate-presence#access-presence-data)
+
+### Motion 12.22 — Stagger API Change
+- **`stagger()` with `from` / `ease` options** replaces deprecated `staggerChildren` and `staggerDirection` (12.22.0). Usage: `delayChildren: stagger(0.1, { from: 'last' })`. Source: [transition docs — delayChildren](https://motion.dev/docs/react-transitions#delaychildren)
+
+### Motion < 12.3 (NEW)
+- **`spring(visualDuration, bounce)`** shorthand syntax (11.12.0) — Easier spring config without memorizing stiffness/damping/mass. Source: [transition docs — visualDuration](https://motion.dev/docs/react-transitions#visualduration)
+- **`MotionConfig.nonce`** — CSP nonce support for style blocks generated by Motion. Source: [MotionConfig docs — nonce](https://motion.dev/docs/react-motion-config#nonce)
+- **AnimatePresence `anchorY`** (12.27.4) — Vertically position popped children in `popLayout` mode.
+- **AnimatePresence `propagate`** (11.17.0) — Parent exit animations propagate to nested children.
 
 ## 13. GSAP Boundary Rules
 

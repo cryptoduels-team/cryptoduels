@@ -15,7 +15,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-21 (XState v5.32.5 stable — v6.0.0-alpha.16 existe pero NO migrar. TypeScript stable compatible 5.x). State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
+> Verificado: 2026-07-28 (XState v5.32.6 stable — v6.0.0-alpha.16 existe pero NO migrar. TypeScript stable compatible 5.x). Patch 5.32.6: fix unserializable data in stopped actors. State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
 
 # State Machine Patterns
 

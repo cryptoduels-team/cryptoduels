@@ -9,14 +9,14 @@ description:
 license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
-  version: '2.3.0'
+  version: '2.4.0'
   react: '19.2'
-  react-19-2-10: 'useEffectEvent'
   nextjs: '16.2'
   react-compiler: 'babel-plugin-react-compiler 1.0'
-  tailwind: '4.3.2'
+  eslint-plugin-react-hooks: '7.1.1'
+  tailwind: '4.2.2'
   ui: 'shadcn/ui'
-  last-verified: '2026-07-16'
+  last-verified: '2026-07-27'
 scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
@@ -36,9 +36,9 @@ de su dominio de negocio (`duels/`, `games/`, `wallet/`, `lobby/`, `auth/`),
 NO en carpetas genericas `components/`. Cada dominio es autocontenido.
 
 **Stack relevante:**
-- React 19 + React Compiler activo (`babel-plugin-react-compiler`)
-- Next.js 16.2 (App Router, Server Components por defecto)
-- Tailwind CSS v4.3.2 + shadcn/ui customizado
+- React 19.2.8 + React Compiler activo (`babel-plugin-react-compiler`)
+- Next.js 16.2.11 (App Router, Server Components por defecto)
+- Tailwind CSS v4.2.2 + shadcn/ui customizado
 - NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza
 - `use()` en vez de `useContext()`, ref como prop regular (sin `forwardRef`)
 - Server Components por defecto, `'use client'` solo cuando necesario
@@ -72,8 +72,9 @@ Referir estas guias cuando:
 - `architecture-avoid-boolean-props` — No agregar boolean props para personalizar
   comportamiento; usar composicion
 - `architecture-compound-components` — Estructurar componentes complejos con
-  contexto compartido. **Gotcha Next.js 16**: namespace exports (`export const
-  Dialog = { Root, Trigger }`) rompen SSR — usar named exports siempre.
+  contexto compartido. **Gotcha Next.js 16**: exports como namespace
+  (`export const Dialog = { Root, Trigger }`) rompen SSR — usar named exports
+  siempre.
 - `architecture-generic-compound` — Para compound components con valores tipados,
   usar generics: `Select<string>` o `Select<"heads" | "tails">`. El provider
   infiere el tipo; los subcomponentes heredan las restricciones. **CryptoDuels**:
@@ -107,27 +108,40 @@ Referir estas guias cuando:
   (`<form action>`, `useActionState`, `useOptimistic`). Server Functions
   como props, sin endpoints manuales. **CryptoDuels**: DepositForm/WithdrawForm
   en `wallet/`, SIWE en `auth/`.
-- `react19-activity-viewtransition` — `<Activity
-  mode="visible|hidden">` estable para rendering priorizado de sibling branches
-  con Suspense; `<ViewTransition>` para animaciones de navegacion nativas.
-  Seguro para produccion.
+- `react19-activity` — `<Activity mode="visible|hidden">` estable para rendering
+  priorizado de sibling branches con Suspense; usa `display: "none"` para
+  ocultar, destruye Effects, preserva estado interno y DOM. Ideal para
+  tabs/drawers que el usuario alterna rapidamente. **CryptoDuels**: Sidebar
+  en lobby con estado preservado entre toggles.
+  source: https://react.dev/reference/react/Activity
+- `react19-viewtransition` — **⚠️ Solo disponible en Canary**. `<ViewTransition>`
+  para animaciones de navegacion nativas via Web Animations API. React coordina
+  enter/exit/update/share automaticamente — no usar `startViewTransition`
+  manualmente. Props: `enter`, `exit`, `update`, `share`, `default` (auto/none/className),
+  eventos `onEnter`/`onExit`/`onUpdate`/`onShare` con Web Animations API.
+  Combinar con `<Activity>` para preservar estado durante animaciones.
+  source: https://react.dev/reference/react/ViewTransition
 - `react19-useeffectevent` — `useEffectEvent` separa handlers de UI del scope
   closure de `useEffect`. Envolver callbacks pasados a efectos (WS `onmessage`,
   event listeners, timeouts) para evitar re-creacion del efecto en cada render.
   **CryptoDuels**: `useWebSocket` usa `useEffectEvent` para el callback `onMessage`,
   permitiendo que el handler acceda a props del componente sin invalidar deps del
   `useEffect`.
-- `react19-cache-signal` — `cacheSignal()` devuelve un `AbortSignal` que se aborta
+  Caveats: solo se llama desdentro de `useEffect` u otros Effect Events.
+  Identity no estable (intencional) — incluir en deps del efecto causa re-run
+  infinito. source: https://react.dev/reference/react/useEffectEvent
+- `react19-cachesignal` — `cacheSignal()` devuelve un `AbortSignal` que se aborta
   automaticamente cuando un Server Component se desmonta o el request lifecycle
   expira. Usar con `cache()` para fetch cancellation en Server Components.
   **CryptoDuels**: `createCancellableCache()` envuelve `cache()` + `cacheSignal()`
   para cancelacion automatica de fetches on-chain al navegar fuera del component.
+  source: https://react.dev/reference/react/cacheSignal
 
 ### 5. React Compiler (ALTO)
 
 - `compiler-no-manual-memoization` — NO usar `useMemo`/`useCallback`/`React.memo`
   manualmente. El React Compiler (babel-plugin-react-compiler) memoriza
-  automaticamente. Usar `"use no memo"` como escape hatch temporal.
+  automaticamente. Escapa hatch: `"use no memo"` (temporal).
 - `compiler-conditional-memoization` — El Compiler memoriza incluso tras
   `return` conditionales. No hay que evitar early returns:
 
@@ -142,8 +156,9 @@ Referir estas guias cuando:
 
 - `compiler-rules-of-react` — Seguir Rules of React: no mutar estado en render,
   no efectos secundarios en render. El compiler aplica lint rules via
-  `eslint-plugin-react-hooks` recommended preset (catch render loops, expensive
-  effects, unsafe refs).
+  `eslint-plugin-react-hooks@latest` `recommended` preset (catch render loops,
+  expensive effects, unsafe refs). Reemplazo de deprecated
+  `eslint-plugin-react-compiler`. source: https://react.dev/blog/2025/10/07/react-compiler-1
 
 ### 6. Server/Client composition (ALTO)
 
@@ -184,5 +199,3 @@ Cada archivo de regla contiene:
 ## Documento compilado completo
 
 Para la guia completa con todas las reglas expandidas: `AGENTS.md`
-
-

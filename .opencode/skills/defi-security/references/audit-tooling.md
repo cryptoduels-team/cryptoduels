@@ -9,7 +9,7 @@ Reference for `defi-security` skill. Tool setup, commands, and pre-audit packagi
 | **Slither 0.11.5** | Static analysis | Segundos | Amplia, superficial | CI pipeline, primer filtro |
 | **Mythril** | Symbolic execution | Minutos-horas | Profunda, path-sensitive | Bugs logicos complejos |
 | **Medusa** | Parallel fuzzing | Muy rapido | Invariantes + coverage-guided | Campañas nightly profundas; supera Echidna en escala |
-| **Echidna** | Property fuzzing | Minutos-horas | Invariantes custom | Invariantes targeted con alta customizacion |
+| **Echidna 2.3.3** | Property fuzzing | Minutos-horas | Invariantes custom | Invariantes targeted con alta customizacion; Foundry reproducers auto; excludeViewPure; dynamic args symbolic |
 | **Foundry (forge test --fuzz)** | Fuzz testing | Rapido | Assertions custom | CI smoke test, testing integrado con desarrollo |
 
 **Recomendacion CryptoDuels 2026**: Slither (CI cada commit) + Medusa (fuzzing nightly paralelo) + Echidna (invariantes targeted pre-audit) + Foundry fuzz (unit tests). Pipeline en 3 etapas:
@@ -231,6 +231,65 @@ echidna test/invariants/CryptoDuelsInvariants.sol \
   --config echidna.yaml \
   --solc-args "--optimize --optimize-runs 200"
 ```
+
+## Echidna 2.3.3 — Nuevas Features (Jul 2026)
+
+### `excludeViewPure` — Skip view/pure Functions
+
+No gastar fuzz iterations en funciones que no modifican estado:
+
+```yaml
+# echidna.yaml
+testMode: assertion
+testLimit: 100000
+excludeViewPure: true  # Echidna 2.3.3+
+```
+
+Las funciones `view` y `pure` se excluyen automaticamente del fuzzer, reduciendo wasted iterations en contracts con muchas read-only functions.
+
+### `vm.expectRevert()` Family — Assertion Cheatcodes
+
+Echidna 2.3.3 soporta `vm.expectPartialRevert(bytes4, address)` via hevm 0.58.0 update:
+
+```solidity
+// Echidna 2.3.3+ — assert revert con custom error selector
+function echidna_withdraw_requires_balance() public returns (bool) {
+    // Echidna intenta withdraw con balance 0
+    // vm.expectPartialRevert(InsufficientBalance.selector)
+    // si revert con ese selector → test pasa
+    return true;
+}
+```
+
+### Foundry Auto-Reproducers for Assertion Failures
+
+Echidna 2.3.3 genera automaticamente Foundry test reproducers para assertion failures:
+
+```bash
+# Echidna detecta invariant failure → genera:
+# test/repros/Echidna_CryptoDuelsInvariants_echidna_solvency_0.json
+# que se convierte en un test Foundry reproductible con `vm.load` + replay
+```
+
+**CryptoDuels impact**: Los reproducers se integran en CI como tests deterministas — si un invariant falla en pre-audit, el reproducer se convierte en un `forge test` que garantiza que no se reintroduce.
+
+### `console.log` en Traces
+
+Echidna 2.3.3 soporta `console.log` en traces de invariant failures — facilita debugging sin modificar los invariant tests:
+
+```solidity
+function echidna_solvency() public view returns (bool) {
+    console.log("vault balance:", usdc.balanceOf(address(vault)));
+    console.log("tracked:", totalTrackedBalance);
+    return usdc.balanceOf(address(vault)) >= totalTrackedBalance;
+}
+```
+
+### Dynamic Args en Symbolic Mode
+
+Echidna 2.3.3 concretiza dynamic args (`bytes`, `string`, dynamic arrays) hasta 128 elementos en symbolic mode — expande coverage en funciones que aceptan arrays calldata.
+
+> **Sources**: [Echidna v2.3.3 release](https://github.com/crytic/echidna/releases/tag/v2.3.3) · [hevm 0.58.0](https://github.com/argotorg/hevm/) · [Echidna PR #1550](https://github.com/crytic/echidna/pull/1550) · [Echidna PR #1552](https://github.com/crytic/echidna/pull/1552)
 
 ## Foundry Fuzz Testing (Alternativa)
 

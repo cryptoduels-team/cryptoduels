@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-21 (pino v10.3.1 GA — drop Node 18 confirmado; Node 22+ native TS; AsyncLocalStorage overhead <2% en Node.js 22+; worker custom logger 4 niveles; OTel semconv ATTR_* estable)
+> Verificado: 2026-07-28 (pino v10.3.1 GA; Node 22+ native TS; AsyncLocalStorage overhead <2%; worker thread auto-detection via `process.threadName` — mejora observabilidad Railway cuando multiplos transports comparten worker; worker custom logger 4 niveles; OTel semconv ATTR_* estable)
 
 # Logging Best Practices
 
@@ -287,6 +287,10 @@ const baseLogger = pino({
     version: process.env.GIT_SHA,
     region: process.env.RAILWAY_REGION,
     environment: process.env.NODE_ENV,
+    // Pino 10.x auto-detecta `process.threadName` — util cuando multiplos transports
+    // (WS, HTTP, background jobs) comparten el mismo worker. Cada thread tiene un
+    // nombre unico que se inyecta automaticamente en el log base.
+    // Ver: https://getpino.io/#/docs/api?id=threadname
   },
   redact: {
     paths: ['*.privateKey', '*.signature', '*.password', '*.rawMessage'],
@@ -310,6 +314,19 @@ export const logger = new Proxy(baseLogger, {
 - Cero threading de `connectionId`/`playerId` por la cadena async
 - Sobrevive `await`, callbacks, background jobs
 - Error handlers reciben contexto sin parámetros extra
+
+### Worker thread names (Pino 10.x auto-detection)
+
+Pino 10.x auto-detecta `process.threadName` y lo inyecta en el `base` de cada log. Cuando el worker tiene multiplos transports (WS handler, HTTP API, background reconciliation), cada thread tiene un nombre unico que aparece en Railway logs — permite filtrar por `@thread_name:ws-handler` o `@thread_name:http-api`.
+
+```typescript
+// En Railway, filtrar logs por transport:
+// @thread_name:ws-handler   → solo mensajes WS
+// @thread_name:bg-reconcile → solo jobs de fondo
+// @thread_name:http-api     → solo requests HTTP
+```
+
+**Uso**: definir `process.threadName = 'ws-handler'` al inicio de cada transport. Pino lo inyecta automaticamente en el `base` del logger — no hace falta incluirlo manualmente en cada log.
 
 ### Railway log drains
 

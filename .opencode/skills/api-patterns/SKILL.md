@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # API Patterns
 
-> API design principles and decision-making. Verificado: 2026-05-15.
+> API design principles and decision-making. Verificado: 2026-07-28.
 > **Learn to THINK, not copy fixed patterns.**
 
 ## 2026 Landscape (Refresh)

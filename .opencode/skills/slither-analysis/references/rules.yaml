@@ -100,3 +100,24 @@ rules:
     expect: "initialize"
     description: "OZ v5.6.0+: ERC1967Proxy/TransparentUpgradeableProxy require explicit initialize() — deployment reverts otherwise. UUPS contracts must call super.initialize() in parent chain."
     severity: error
+
+  - id: slither-analysis/hatchling-build
+    type: config
+    target: "requirements.txt,pyproject.toml,setup.py"
+    expect: "slither-analyzer"
+    description: "Slither 0.11.5+ uses hatchling+uv build system. pip install -e . (dev mode) is broken in the slither repo itself. Use pip install slither-analyzer or uv tool install slither-analyzer."
+    severity: info
+
+  - id: slither-analysis/custom-storage-layout
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "__gap"
+    description: "UUPS upgrade storage layout must be preserved — custom-storage-layout detector (added 0.11.5) catches slot collisions between upgrade versions. Storage collision is a BLOCKER."
+    severity: error
+
+  - id: slither-analysis/codex-detector-removed
+    type: config
+    target: ".github/workflows/*.yml,.slither-hint"
+    expect: "codex"
+    description: "Slither 0.11.5 REMOVED the codex detector (PR #2853). Do not reference it in configs or CI steps."
+    severity: warn

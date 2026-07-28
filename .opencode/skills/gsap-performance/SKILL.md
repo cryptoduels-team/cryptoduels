@@ -2,10 +2,11 @@
 name: gsap-performance
 description: >-
   GSAP animation performance optimization — transforms over layout, will-change, quickTo,
-  batching, ticker, callAfterResize, gsap.config(force3D, autoSleep, units), lagSmoothing,
-  mobile perf, React 19 Compiler interaction, prefers-reduced-motion.
+  batching, ticker, gsap.config(force3D, autoSleep, units), lagSmoothing,
+  mobile perf, React 19 Compiler interaction, prefers-reduced-motion,
+  easeReverse (3.15+), clamp() for ScrollTrigger start values.
   CryptoDuels: mobile gaming performance critical, stray tween prevention, RAF ticker.
-  Triggers: gsap performance, jank, FPS, 60fps, will-change, quickTo, animation optimization, callAfterResize, resize debounce.
+  Triggers: gsap performance, jank, FPS, 60fps, will-change, quickTo, animation optimization, callAfterResize, resize debounce, easeReverse.
 trigger: "cuando optimices rendimiento de animaciones GSAP o investigues jank/fps"
 scope: frontend
 auto_invoke:
@@ -229,6 +230,61 @@ mm.add("(prefers-reduced-motion: reduce)", () => {
 });
 ```
 
+## `easeReverse` — Yoyo Performance (GSAP 3.15+)
+
+`easeReverse` defines a different ease for the reverse direction, replacing the deprecated `yoyoEase` property.
+
+**Performance benefit:** Eliminates the need for separate yoyo tweens — one tween handles both directions with optimized interpolation, reducing RAF overhead on mobile.
+
+```typescript
+// GSAP 3.15+ — single tween, two easings
+gsap.to(".coin", {
+  rotation: 360,
+  duration: 0.6,
+  yoyo: true,
+  ease: "power1.in",        // forward: slow start
+  easeReverse: "power1.out", // reverse: fast start (coin flip feels natural)
+});
+
+// Before 3.15 — yoyoEase (deprecated)
+gsap.to(".coin", {
+  rotation: 360,
+  duration: 0.6,
+  yoyo: true,
+  yoyoEase: "power1.out",   // deprecated in 3.15
+});
+```
+
+**CryptoDuels use case:** Coin flip, dice roll, and higher/lower reveal animations benefit from direction-specific easing without the overhead of managing two separate tweens.
+
+## clamp() for ScrollTrigger Start Values
+
+When using viewport-dependent values in ScrollTrigger `start`, wrap them in `clamp()` to prevent layout thrashing on resize:
+
+```typescript
+// BAD — recalculates on every scroll event
+start: () => `top+=${window.innerHeight * 0.2}`,
+
+// GOOD — clamp prevents extreme values on resize
+start: () => `top+=${clamp(window.innerHeight * 0.2, 50, 800)}`,
+```
+
+Source: [GSAP 3.15 — Common Mistakes Guide](https://gsap.com/resources/st-mistakes)
+
+## Function-based start/end for Viewport-Dependent Values
+
+When `start` or `end` depend on dynamic viewport measurements (scroll height, element size), use function-based values instead of cached strings:
+
+```typescript
+// BAD — cached at creation time, stale after resize
+start: "top 80%",
+
+// GOOD — re-evaluated on each scroll tick
+start: () => `top ${window.innerHeight * 0.8}px`,
+```
+
+Source: [GSAP 3.15 — Common Mistakes Guide](https://gsap.com/resources/st-mistakes)
+
 ## Best Practices
 
 - ✅ Animate **transform** and **opacity**; use **will-change** only on actively animating elements
@@ -240,6 +296,12 @@ mm.add("(prefers-reduced-motion: reduce)", () => {
 - ✅ Clean up ticker listeners with `gsap.ticker.remove(fn)`
 - ✅ Support `prefers-reduced-motion` via `gsap.matchMedia()`
 - ✅ Use `gsap.callAfterResize()` for expensive post-resize work
+- ✅ Use `easeReverse` (3.15+) instead of `yoyoEase` for direction-specific easing — single tween, less RAF overhead
+- ✅ Use `clamp()` for ScrollTrigger start values to prevent extreme reflow on resize
+
+## Extra
+
+- GSAP 3.13+ is **100% free** — no Club GSAP, all plugins on npm free ([GSAP Blog 3.13](https://gsap.com/blog/3-13), [Webflow Blog](https://webflow.com/blog/gsap-becomes-free))
 
 ## Do Not
 
@@ -249,3 +311,5 @@ mm.add("(prefers-reduced-motion: reduce)", () => {
 - ❌ Ignore cleanup; stray tweens and ticker listeners keep running
 - ❌ Assume the React Compiler handles GSAP cleanup — it doesn't
 - ❌ Use `gsap.ticker.lagSmoothing()` while using scroll-synced libraries without first calling `lagSmoothing(0)`
+- ❌ Use deprecated `yoyoEase` — use `easeReverse` (3.15+) instead
+- ❌ Use cached viewport values in ScrollTrigger `start` — use `clamp()` or function-based values
