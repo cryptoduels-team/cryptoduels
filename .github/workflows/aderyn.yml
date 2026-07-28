@@ -50,16 +50,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # binaries.soliditylinux.org is unreachable from CI runners — patch to use
-      # the public gh-pages mirror at raw.githubusercontent.com
-      - name: Patch hardet compiler URL to use gh-pages mirror
-        run: |
-          find . -name "downloader.js" -path "*hardat*" -exec grep -l "binaries.soliditylinux.org" {} \; 2>/dev/null | while read f; do
-            sed -i 's|https://binaries\.soliditylinux\.org|https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages|g' "$f"
-          done
-
       - name: Compile contracts
-        run: pnpm --filter contracts exec hardat compile
+        run: pnpm --filter contracts exec hardhat compile
 
       - name: Run Aderyn (highs-only)
-        run: pnpm --filter contracts exec aderyn --highs-only -x test,mocks,node_modules
+        run: npx aderyn --highs-only -x test,mocks,node_modules
