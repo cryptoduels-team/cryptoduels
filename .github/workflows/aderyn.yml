@@ -27,7 +27,7 @@ jobs:
   aderyn:
     name: Aderyn (highs-only)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       # Pin all third-party actions to a full commit SHA (renovate-friendly
@@ -51,13 +51,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # binaries.soliditylang.org is unreachable from GitHub Actions runners.
-      # Patch the compiled JS to use the Ethereum solc-bin gh-pages mirror.
-      # The mirror lives at gh-pages/linux-amd64/, not gh-pages/linux/amd64/.
+      # Patch the compiled JS to use the public Ethereum solc-bin gh-pages mirror.
       - name: Patch hardhat compiler download URL
         run: |
-          sed -i 's|https://binaries\.soliditylang\.org|https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages|g' \
-            node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
-          grep 'raw.githubusercontent' node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js | head -1
+          find node_modules -name 'downloader.js' -path '*hardhat*' -exec grep -l 'binaries.soliditylang.org' {} \; 2>/dev/null | while read f; do
+            echo "Patching: $f"
+            sed -i 's|https://binaries\.soliditylang\.org|https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages|g' "$f"
+            grep 'raw.githubusercontent' "$f" | head -1 | xargs echo "  -> patched to: "
+          done
 
       - name: Compile contracts
         run: pnpm --filter contracts exec hardhat compile
