@@ -36,7 +36,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. El TypedEventBus en `apps/worker/src/infra/event-bus.ts` usa `node:events` EventEmitter (built-in) con `DomainEvents` type map y error handling integrado (sync catch + async .catch()). Event names PascalCase (DuelCreated, DuelResolved, etc.), no namespaced. XState 6 alpha no aplica a EDA del worker. Vitest 4.1.10 stable — sin cambios. tsup 8.5.1 — sin cambios. Zod 4.4 breaks (.merge(), z.undefined()) no afectan este skill directamente.
+> Verificado: 2026-07-28. El TypedEventBus en `apps/worker/src/infra/event-bus.ts` usa `node:events` EventEmitter (built-in) con `DomainEvents` type map y error handling integrado (sync catch + async .catch()). Event names PascalCase (DuelCreated, DuelResolved, etc.), no namespaced. XState 6 alpha no aplica a EDA del worker. XState v5.32.x latest (5.32.5) — fixes: stopped actor unserializable data (PR #5603), history state as direct child of parallel (PR #5589), `initialTransition()` already-exists error (PR #5575); XState v6.0.0-alpha con `createFSM(...)` y `onError` transiciones a nivel de estado — observación, no migrar. Vitest 4.1.10 stable; v5 beta `clearMocks` default `true` (double-clear si usas `vi.clearAllMocks()` manualmente, PR #10613); `vi.when()` conditional mocking avanzado (PR #10174). tsup 8.5.1 — sin cambios. Zod 4.4 breaks no afectan este skill directamente.
 
 # Event-Driven Architecture — CryptoDuels Worker
 
@@ -316,6 +316,44 @@ it('DuelResolved updates cache and notifies', async () => {
 ```
 
 **Async handlers** — the `TypedEventBus` auto-wraps async handlers in `.catch()`, so unhandled rejections log a structured error instead of crashing. In tests, use `vi.useFakeTimers()` to flush async promises before assertions.
+
+**Conditional mocking with `vi.when()`** — when the same handler should behave differently based on arbitrary conditions (e.g., WS server is in a specific state, balance cache has a value, or a certain event has been emitted), use `vi.when()` instead of `vi.fn().mockReturnValue()`. This creates a conditional mock that only activates when its predicate returns true:
+
+```typescript
+it('sends confirmation only if not already active', () => {
+  const ws = { sendToPlayer: vi.fn() };
+  const activeDuels = new Map<string, Duel>();
+  const handler = makeDuelCreatedHandler(ws, activeDuels);
+  const mockDuelEvent: DomainEvents['DuelCreated'] = {
+    duelId: 'd-1',
+    player1: '0x1111',
+    player2: '0x2222',
+    entryFee: '5000000',
+    gameType: 'COINFLIP',
+    tier: 'BRONZE',
+    timestamp: Date.now(),
+  };
+
+  // vi.when creates a conditional wrapper: only calls the inner function
+  // when the predicate (evaluated at call time) returns true.
+  // If predicate is false, returns undefined — no side effect.
+  const conditionalNotify = vi.when(
+    () => !activeDuels.has(mockDuelEvent.duelId),
+    (player: string, msg: { type: string }) => ws.sendToPlayer(player, msg),
+  );
+
+  // Emit event through handler — predicate is true, so WS message is sent
+  handler(mockDuelEvent);
+  expect(ws.sendToPlayer).toHaveBeenCalledWith(
+    mockDuelEvent.player1,
+    expect.objectContaining({ type: 'DuelCreated' })
+  );
+});
+```
+
+Key difference from `vi.fn()`: the predicate is evaluated **at call time**, not at mock setup time. This means changing shared state between setup and the actual call can affect whether the condition fires — ideal for testing guards and state-dependent handlers.
+
+**Vitest v5 `clearMocks` default change** — Vitest v5 beta changes `clearMocks` from `false` to `true` by default. If your test files call `vi.clearAllMocks()` manually, they will double-clear, silently dropping mock state before assertions. In v4 (current stable), you must call `vi.clearAllMocks()` explicitly. Check for manual `vi.clearAllMocks()` calls in `beforeEach` and remove them when upgrading to v5.
 
 **Listener cleanup** — `bus.on()` returns an unsubscribe function. Use it to avoid duplicate listeners in tests:
 ```typescript

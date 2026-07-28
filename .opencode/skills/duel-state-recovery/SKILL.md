@@ -28,6 +28,7 @@ metadata:
     - "**/*checkpoint*"
     - "**/*bootstrap*"
     - "**/*startup*"
+    - "**/*dedupe*"
   bashPattern:
     - "recovery"
     - "restart"
@@ -35,6 +36,7 @@ metadata:
     - "bootstrap"
     - "replay"
     - "reconcile"
+    - "dedupe"
   priority: 88
 ---
 
@@ -42,7 +44,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-07-21. viem 2.55.4. viem 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898 (relevante en recovery: verificar signaturas de SIWE session al block de recovery). `requireCanonical` garantiza verificacion contra canonical chain. viem 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). viem 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.0 — `depositNonce`/`depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). ioredis v5.11.1 — `enableAutoPipelining: true`, `blockingTimeout: 30000` para XAUTOCLAIM. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Refresh jul 2026: §2 reorg verification step, §3 AOF persistence, §4 strict mode, §6b requireCanonical for SIWE, §10 retry with backoff, §12 new pitfalls.
+> Verificado: 2026-07-27. viem 2.55.10. 2.55.0 — `depositNonce` / `depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898. 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.7 — hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.8→2.55.10 — no breaking changes. ioredis v5.11.1 — `enableAutoPipelining: true`, `blockingTimeout: 30000` para XAUTOCLAIM. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Refresh jul 2026: depositNonce dedupe para replay-eventos, fromBlobs/bytesToBigInt hard fixes, §4c getRawTransaction forense, §6b requireCanonical for SIWE, §10 retry with backoff, §12 new pitfalls.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -170,6 +172,62 @@ async function replayEvents(
 }
 ```
 
+### §4b. depositNonce — Dedupe de OP Stack Deposits (viem 2.55.0+)
+
+`getTransactionReceipt` en OP Stack (Ronin L2) ahora retorna `depositNonce` y `depositReceiptVersion` en los receipts. Relevante en recovery: cuando se replayan eventos de depositos (Deposited), `depositNonce` proporciona un identificador unico por-layer-1 para dedupe y replay deterministico post-restart.
+
+```typescript
+import { type GetTransactionReceiptReturnType } from 'viem';
+
+interface DepositReceiptInfo {
+  depositNonce: bigint | null;
+  depositReceiptVersion: bigint | null;
+  txHash: `0x${string}`;
+  blockNumber: bigint;
+  logIndex: number;
+}
+
+function extractDepositDedupe(receipt: GetTransactionReceiptReturnType): DepositReceiptInfo[] {
+  const events = receipt.logs.flatMap((log, idx) => {
+    if (log.topics?.[0] === '0x...DepositedEventHash') {
+      return {
+        depositNonce: receipt.depositNonce ?? null,
+        depositReceiptVersion: receipt.depositReceiptVersion ?? null,
+        txHash: receipt.transactionHash,
+        blockNumber: receipt.blockNumber,
+        logIndex: idx,
+      };
+    }
+    return [];
+  });
+  return events;
+}
+
+// Dedupe key: depositNonce (when present) or txHash:logIndex
+function dedupeKey(info: DepositReceiptInfo): string {
+  if (info.depositNonce !== null && info.depositNonce > 0n) {
+    return `deposit:${info.depositNonce.toString()}`;
+  }
+  return `${info.txHash}:${info.logIndex}`;
+}
+```
+
+**Uso en replay**: antes de procesar un evento `Deposited` o `Withdrawn`, verificar si el dedupe key ya fue procesado (persistido en Redis como `dedupe:{key}` con TTL 24h). Si existe, skip — evento ya procesado en un replay previo.
+
+```typescript
+async function isAlreadyProcessed(redis: Redis, dedupeKey: string): Promise<boolean> {
+  return await redis.exists(`dedupe:${dedupeKey}`) === 1;
+}
+
+async function markProcessed(redis: Redis, dedupeKey: string): Promise<void> {
+  await redis.setex(`dedupe:${dedupeKey}`, 86400, '1'); // 24h TTL
+}
+```
+
+**Nota**: `depositNonce` es `null` para transacciones regulares (no deposit L1→L2). En ese caso, fallback a `txHash:logIndex` — el mismo mecanismo de dedupe que ya se usa en `on-chain-event-listener`.
+
+---
+
 **Reorg handling (post-L2)**: NO uses `CONFIRMATION_DEPTH` numérico (depth=5 @ 200ms/block = 1s — insuficiente). Usa `blockTag: 'safe'` (~10-30 min) como `toBlock` en replay; `'finalized'` solo para reconciliación contable.
 
 ```typescript
@@ -205,6 +263,17 @@ async function verifyTxIntegrity(
 ```
 
 **Fuente**: Added `getRawTransaction` action — viem 2.55.4: https://github.com/wevm/viem/releases/tag/v2.55.4
+
+### §4d. fromBlobs / bytesToBigInt — Hard Fixes (viem 2.55.7+)
+
+viem 2.55.7 incluyo hard fixes criticos que previenen decode corruption durante event log parsing en replay:
+
+- **`fromBlobs`**: corregido boundary `0x80` — blobs con byte `0x80` o mayor ahora se codifican correctamente. En recovery: si un log de evento contiene datos blob con valores >= 0x80, versiones anteriores de viem los decodificaban mal, generando args de evento corruptos.
+- **`bytesToBigInt` / `bytesToNumber`**: corregido size scaling — bytes arrays de longitud variable ahora se escalan correctamente a BigInt/Number. En recovery: previene que `entryAmount`, `prizePool`, o otros campos numericos de eventos se interpreten erroneamente post-replay.
+
+**Impacto en CryptoDuels**: estos fixes son transparentes (no requieren cambios de codigo) — solo asegurar que se use viem >= 2.55.7 en el worker. Si se esta en 2.55.4 o anterior, los campos numericos de eventos podrian tener valores incorrectos tras el replay de logs.
+
+**Fuente**: viem 2.55.7 release: https://github.com/wevm/viem/releases/tag/viem%402.55.7
 
 ---
 
@@ -253,6 +322,7 @@ VRF callbacks are handled on-chain by the Vault contract. The worker only needs 
 
 ```typescript
 // VAULT_ABI must include getDuel(bytes32): { status: uint8, winner: address, vrfRequestId: bytes32 }
+// viem ≥ 2.55.7 — fromBlobs / bytesToBigInt hard fixes previenen decode corruption de args
 enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
 
 async function recoverVrfState(
@@ -295,7 +365,7 @@ const verification = await verifySiweMessage({
 
 **Relevante en recovery**: si un SIWE session no expiró en Redis (TTL activo) tras crash, el worker debe re-validar signature contra canonical chain antes de reconstituir la connection. Sin `requireCanonical`, se podría aceptar un signature que fue valida en un bloque que luego fue orfanado por reorg. Sin efecto en VRF readContract (solo en funciones de verification de firma).
 
-**Fuente**: added `blockHash` and `requireCanonical` params to `verifyHash`, `verifyMessage`, `verifyTypedData`, and `verifySiweMessage` — viem 2.55.1: https://github.com/wevm/viem/pull/4823 (still valid in 2.55.4)
+**Fuente**: added `blockHash` and `requireCanonical` params to `verifyHash`, `verifyMessage`, `verifyTypedData`, and `verifySiweMessage` — viem 2.55.1: https://github.com/wevm/viem/pull/4823 (still valid in 2.55.10)
 
 ---
 
@@ -526,6 +596,8 @@ try {
 | ioredis en maintenance mode | README dice "maintenance on best-effort basis"; recomienda node-redis para proyectos nuevos | Riesgo a largo plazo: sin nuevas features, posibles bugs sin patch | Trackear ioredis GitHub issues por signal de deprecación |
 | XAUTOCLAIM BLOCK sin `blockingTimeout` | Conexión zombie TCP cuelga `XAUTOCLAIM BLOCK` indefinidamente | Configurar `blockingTimeout: 30000` en el cliente ioredis |
 | SIWE verification sin `requireCanonical` post-reorg | Signature aceptada en bloque orfanado → session invalida | viem 2.55.1+ — usar `requireCanonical: true` en `verifySiweMessage` (§6b) |
+| viem < 2.55.7: `fromBlobs` / `bytesToBigInt` corruptos | Blobs con byte >= 0x80 o bytes de longitud variable se decodifican mal → args de evento con valores incorrectos tras replay | Actualizar a viem ≥ 2.55.7 (§4d) |
+| depositNonce post-L2 no usado para dedupe | Mismo deposito replayado N veces (L1→L2) tras crash mid-chunk | viem 2.55.0+ — usar `depositNonce` como dedupe key cuando presente, fallback a `txHash:logIndex` (§4b) |
 
 ---
 

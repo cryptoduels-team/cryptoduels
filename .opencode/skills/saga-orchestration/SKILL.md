@@ -7,6 +7,7 @@ description: >-
   on-chain flows, event-driven observer flows, idempotency by eventKey (txHash:logIndex),
   JSON structured logs for fund-moving steps, outbox pattern for Redis+WS delivery,
   DLQ/stuck-saga handling, saga state persistence in Redis, and durable execution decision.
+  viem 2.55.10 gas estimation Math.round fix. Zod 4.4.3 catch handling.
   Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
   transaction, duel flow, timeout, recovery, step, deposit, withdraw.
 trigger: "cuando se implementan flujos multi-paso con compensación"
@@ -33,7 +34,7 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-07-21. Cuatro sagas documentadas. NEVER-PAUSE rule añadida. eventKey idempotency, JSON logs, outbox y DLQ incorporados. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows son forma distinta (sin saga state machine). viem 2.55.0 estable. Zod 4.4 breaking changes: `.merge()` depreca → usar `.extend()`; `z.undefined()` ahora property required (afecta saga state schemas).
+> Verificado: 2026-07-28. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.55.10 estable (gas estimation `Math.round` fix). Zod 4.4.3 estable (catch handling fix, `.merge()` → `.extend()`, `z.undefined()` required).
 
 # Saga Orchestration — CryptoDuels
 
@@ -395,7 +396,7 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 |----------------|------------------|
 | `state-machine-patterns` | Duel status transitions mapean a saga steps |
 | `idempotency-patterns` | Cada step debe ser idempotente; eventKey protocol |
-| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline |
+| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.55.10) para precision en fee calculation |
 | `concurrency-patterns` | Player mutex (lockPlayers step) |
 | `resilience-patterns` | Retry con backoff para errores transitorios antes de compensar |
 | `event-driven-architecture` | Typed event bus; observer flows usan este bus |

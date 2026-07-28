@@ -40,7 +40,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. ioredis v5.11.1 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). Nuevo en 5.11: `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK` commands, `ZInter`/`ZUnion` COUNT option. Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
+> Verificado: 2026-07-28. ioredis v5.11.1 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). Nuevo en 5.11: `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK` commands, `ZInter`/`ZUnion` COUNT option, `VECTOR SETS` (VADD/VRANGE/VSCORE, https://github.com/redis/ioredis/pull/2116). Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
 
 # Redis Patterns — CryptoDuels Worker
 
@@ -69,9 +69,10 @@ Redis (via ioredis) is the **sole** persistent store for the worker process. The
 
 | Use case | Redis type | Command set |
 |----------|------------|-------------|
-| Single scalar (nonce, block number, flag) | String | GET / SET EX / INCR |
-| Object with named fields (session, saga state) | Hash | HGET / HSET / HMSET / HGETALL |
+| Single scalar (nonce, block number, flag) | String | GET / SET EX / INCR / INCRX (Redis 8.0+) |
+| Object with named fields (session, saga state) | Hash | HGET / HSET / HMSET / HGETALL / HEXPIRE (8.0+) |
 | Unique unordered collection (matchmaking tier) | Set | SADD / SREM / SMEMBERS / SRANDMEMBER |
+| Vector membership (new: Redis 8.3+, ioredis 5.11.0+) | Vector | VADD / VRANGE / VSCORE — no disponible en Railway 7.x por ahora |
 | Ranked collection (leaderboard) | Sorted Set | ZADD / ZINCRBY / ZREVRANGE / ZREVRANK |
 | Append-only durable queue | Stream | XADD / XREADGROUP / XACK |
 | Cross-process broadcast | Pub/Sub | PUBLISH / SUBSCRIBE |
@@ -276,17 +277,20 @@ const result = await watchedRedis.multi().hset(...).exec()
 
 Use MULTI/EXEC when: updating two related keys that must stay consistent. For single-key atomicity (lock acquisition), `SET NX EX` is sufficient — see `concurrency-patterns`.
 
-### Hash Field-Level TTL (Redis 8.0+, Railway es 7.x) — `HGETEX` / `HSETEX` / `HGETDEL`
+### Hash Field-Level TTL (Redis 8.0+, Railway es 7.x) — `HGETEX` / `HSETEX` / `HGETDEL` / `HEXPIRE` / `HEXPIREAT` / `HEXPIRETIME`
 
-Antes de Redis 8, TTL aplicaba a toda la key. Ahora cada campo puede tener TTL independiente:
+Antes de Redis 8, TTL aplicaba a toda la key. Ahora cada campo puede tener TTL independiente (`HEXPIRE` en ioredis 5.10.0+). Ideal para matchmaking queues con expiracion por jugador y sesiones con campos de vida util variable:
 
 | Comando | Operacion | Caso de uso en CryptoDuels |
 |---------|-----------|---------------------------|
 | `HSETEX key EX s FIELDS n f v` | SET campo + TTL atomico | OTP, temp_token expirable |
 | `HGETEX key EX s FIELDS n f` | GET + refresh TTL atomico | Sliding session (address, role) |
 | `HGETDEL key FIELDS n f` | GET + DELETE atomico | Consume-once (nonce SIWE, OTP) |
+| `HEXPIRE key EX s FIELDS n f` | TTL atomico a campos existentes | Matchmaking queue per-player |
+| `HEXPIREAT key UNIX_TIMESTAMP FIELDS n f` | TTL desde timestamp absoluto | Scheduled cleanup (reconstruccion al restart) |
+| `HEXPIRETIME key FIELDS n f` | Leer TTL restante de campos | Debug/observacion (SLO match wait) |
 
-**Patron**: `address`, `role` sin TTL + `otp`, `temp_token` con TTL corto en el mismo hash — elimina Lua script de atomicidad. ioredis v5.4.0 via `.call()`. Ejemplo: `references/redis-examples.md` → `session-fieldttl.ts`
+**Patron**: `address`, `role` sin TTL + `otp`, `temp_token` con TTL corto en el mismo hash — elimina Lua script de atomicidad. Matchmaking: `HEXPIRE cryptoduels:queue:tier:1 300 FIELDS 1 playerAddress` para timeout 5 min por jugador. ioredis v5.4.0+ via `.call()` / `HEXPIRE`/`HEXPIREAT`/`HEXPIRETIME`. Ejemplo: `references/redis-examples.md` → `session-fieldttl.ts`
 
 ---
 
@@ -318,6 +322,9 @@ const baseConfig = {
   enableReadyCheck: true,
   maxRetriesPerRequest: 3,
   enableAutoPipelining: true,
+  // ioredis 5.9.1+: commandTimeout es opt-in por defecto.
+  // Si necesitas timeout en comandos individuales (ej. slow SCAN), configuralo explicito:
+  // commandTimeout: 5000,
   retryStrategy(times: number) {
     if (times > 10) return null        // stop retrying after 10 attempts
     return Math.min(times * 100, 2000) // exponential backoff, cap at 2s
@@ -383,6 +390,7 @@ Rate limiting in CryptoDuels uses two Redis algorithms, applied per authenticate
 |-----------|-----|-----|
 | Sliding window log (sorted set + Lua) | Per-message-type limits (`auth`, `join_queue`, etc.) | Exact counting, low volume, must be accurate |
 | Token bucket (hash + Lua) | Global per-player limit (30/min, burst 10) | Controlled burst, memory-efficient |
+| GCRA (Leaky Bucket, Redis 8+ / ioredis 5.11.0+) | Server-side rate limiting on Redis | Native implementation, no Lua scripts. Better accuracy for burst control. ioredis 5.11.0 añade typed GCRA support via https://github.com/redis/ioredis/pull/2094. Post-MVP: migrar de Lua token-bucket a GCRA nativo si Railway actualiza a Redis 8+ |
 
 ### CryptoDuels Limits
 
@@ -476,6 +484,7 @@ Reglas no negociables si pasamos a cluster:
 | Cluster sin hash tags entre keys del mismo player | MULTI/script Lua falla con CROSSSLOT | Hash tag `{playerAddress}` en keys relacionadas — §13 |
 | `slotsRefreshInterval: 0` en ioredis 5 cluster | Cluster topology cambia y cliente queda desactualizado | Habilitar explicitamente (`5000`ms tipico) — §13 |
 | Asumir Redis 7 features en Railway | Railway puede provisionar 6.x o 7.x — features 8.x faltan | Validar con `INFO server` al startup, fallback paths |
+| `commandTimeout` default en ioredis 5.9.0 | Antes de 5.9.1, comandos sin respuesta se hanguean hasta cierre de conn. 5.9.1 lo cambio a opt-in. Si tu config no especifica `commandTimeout`, el default deshabilitado es seguro, pero explicitar evita confusiones al migrar | Ver §9 — comentar `commandTimeout` explicito si se necesita |
 
 ---
 

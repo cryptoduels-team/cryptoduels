@@ -31,8 +31,8 @@ Railway provides automatic restarts on crash (`restartPolicyType = "on_failure"`
 | Mechanism | What it does |
 |---|---|
 | Railway auto-restart | Process crashes → new instance in ~5s |
-| Checkpoint recovery | On startup, replay events from last saved block (step 5 in section 9) |
-| Nonce resync | On startup, query `getTransactionCount(operator, 'pending')` to realign (step 4 in section 9) |
+| Checkpoint recovery | On startup, replay events from last saved block (step 5 in section 11) |
+| Nonce resync | On startup, query `getTransactionCount(operator, 'pending')` to realign (step 4 in section 11) |
 | Duel state rebuild | Scan on-chain `DuelCreated` / `DuelResolved` events to reconstruct in-flight duels |
 
 Duel state recovery detail: `.opencode/skills/on-chain-event-listener` (event replay) and `references/lifecycle-management.md` (startup sequence).
@@ -51,7 +51,7 @@ Three distinct health signals, each answering a different question:
 
 The deep health endpoint is NOT used for orchestration decisions — only for monitoring. It returns a JSON object with per-dependency status, last-seen block number, pending nonce queue size, and operator wallet RON balance (for gas).
 
-See section 10 of the main skill for liveness vs readiness implementation. The deep health check extends readiness with additional operator-specific checks.
+See section 12 of the main skill for liveness vs readiness implementation. The deep health check extends readiness with additional operator-specific checks.
 
 ## Degraded Mode Hierarchy
 
@@ -114,6 +114,6 @@ The most dangerous availability mistake is treating the system as either "fully 
 | Duel state recovery on restart | `.opencode/skills/resilience-patterns/references/lifecycle-management.md` |
 | Full duel state recovery skill | `.opencode/skills/duel-state-recovery` |
 | Circuit breaker driving mode transitions | Main skill section 3 |
-| Health check implementation | Main skill section 10 |
-| Graceful shutdown sequence | Main skill section 8 |
+| Health check implementation | Main skill section 12 |
+| Graceful shutdown sequence | Main skill section 10 |
 | Railway deploy config | `.opencode/skills/railway-general-knowledge` |

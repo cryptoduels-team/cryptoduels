@@ -46,7 +46,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.11.1 (`blockingTimeout` opt-in desde v5.9.0 para BLPOP/XREAD BLOCK), Redis 8 GA. **p-limit v7.3.0**: breaking change (Node.js 20+, `activeCount` timing changed), new APIs `rejectOnClear`, `limitFunction`, `.map()`, `limit.concurrency` (§7). Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **ES2022 (TC39 Stage 4, finalized)**: `using` / `await using` + `Symbol.asyncDispose` / `Symbol.dispose` finalizados — permite release de mutex determinista sin `try/finally` manual. `async-mutex` 0.5.0 (frozen 2+ years, no native `Symbol.asyncDispose`) → wrapper permanente (§16). Nuevos patrones §17: nonce queue serializada, in-flight dedupe WS, debounce balance refresh, VRF callback status double-check. Refresh jul 2026: §7 p-limit v7.3.0 APIs.
+> Verificado: 2026-07-27. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.11.1 (`blockingTimeout` opt-in desde v5.9.0 para BLPOP/XREAD BLOCK), Redis 8 GA. **p-limit v7.3.1**: `.map()` detached call fix (v7.3.1), v7.2.0 `concurrency` opt per-batch + iterables, v7.1.0 `.map()` index param. **ioredis v5.11.0**: GCRA native rate limiting (§8). Refresh jul 2026: §7 p-limit v7.3.1 fixes + GCRA ref.
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -206,9 +206,32 @@ const results = await Promise.all(
 | API | Version | CryptoDuels use case |
 |---|---|---|
 | `rejectOnClear: true` | v7.3.0 | Graceful shutdown — pending operator tx submissions abort with `AbortError` instead of hanging |
+| `pLimit({ concurrency })` options object | v7.3.0 | Construct limiter with options — `pLimit({ concurrency: 8 })` instead of `pLimit(8)` |
 | `limitFunction(fn, { concurrency })` | v6.2.0 | Per-function concurrency control — operator tx submission from any handler |
-| `.map(iterable, mapperFn)` | v7.1.0 | Batch processing — cleaner than `Promise.all` + `txLimit` wrapper |
+| `.map(iterable, mapperFn, { concurrency })` | v7.2.0 | Batch processing — accepts any iterable, not just arrays; concurrent option overrides global limit for this batch |
+| `.map(iterable, mapperFn)` | v7.1.0 | Index parameter added to mapper: `(item, index) => ...` for batch position tracking |
 | `limit.concurrency` getter/setter | v6.1.0 | Dynamic adjustment under load |
+
+**.map() iterable + index example**:
+```typescript
+import pLimit from 'p-limit';
+
+const txLimit = pLimit(10);
+
+// .map() accepts any iterable (Generator, Set, Iterator) — not only arrays
+function* duelIdsGenerator(): Generator<string> {
+  for (const id of await getPendingDuelIds()) { yield id; }
+}
+
+// Index parameter available in mapper — useful for logging progress
+const results = await txLimit.map(duelIdsGenerator(), async (id, index) => {
+  logger.info({ batchIndex: index, total: 42, action: 'submit_duel' }, 'Submitting');
+  return submitCreateDuel(id);
+});
+
+// Concurrent override per-batch — this batch limited to 5, not global 10
+const readResults = await readLimit.map(items, fetchBalance, { concurrency: 5 });
+```
 
 **Graceful shutdown pattern**:
 ```typescript
@@ -216,6 +239,8 @@ const txLimit = pLimit({ concurrency: 8, rejectOnClear: true });
 // On SIGTERM:
 txLimit.clearQueue(); // pending tasks reject with AbortError → fast shutdown
 ```
+
+**p-limit v7.3.1 (2026-07-20)**: fix for detached `limit.map` calls — previously `limit.map()` called outside a `Promise.all()` context could lose concurrency bounds. Ensure `.map()` is awaited directly or chained on the limit instance (never stored in a variable and called later).
 
 ## 8. Atomic Redis Operations (Lua Scripts)
 
@@ -235,6 +260,8 @@ redis.defineCommand('releaseLock', {
 | Pop matched pair from queue | No — SPOP×2 must be Lua |
 
 All reusable scripts → `references/concurrency-examples.md` → `lua-scripts.ts`.
+
+> **ioredis v5.11.0+ (2026)**: Native GCRA (Leaky Bucket) rate limiting — alternative to Lua scripts. See `.opencode/skills/redis-patterns` for detailed GCRA examples.
 
 ## 9. WebSocket Message Ordering
 

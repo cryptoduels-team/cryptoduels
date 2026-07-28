@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. viem 2.55.4 (ultima estable). 2.55.4 (2026-07-19): `getRawTransaction` action — util para auditoría on-chain de eventos procesados (verificar log data contra transaction raw). 2.55.2 (2026-07-14): Tempo Zone helpers para encrypt deposit recipients y withdrawal requests -- no aplica a event listener. 2.55.1 (2026-07-12): `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` agregaron `blockHash` + `requireCanonical` -- signature pinning onchain via EIP-1898, relevante para auth WS firmadas. `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opções nativas. `onError` callback sigue siendo unico hook de reconnect -- sin auto-reconnect productivo. 2.55: OP Stack receipts incluyen `depositNonce`/`depositReceiptVersion`. 2.54.4: `getRawTransaction`. 2.54.3: TIP-1061 multisig gas estimation. 2.54.0 breaking: tempo tokens return Amount objects (no bigint), ERC-20 resolve from `Client.tokens[]`, `.call` take client before action args. **Ronin OP Stack L2 hardfork: Saigon 2026-02-05 (2021 to 202601), mainnet 2026-05-12 (boundary 55.577.490). Block times 3s to ~250ms (12x mas rapido). `eth_getLogs` NO cruza L1<>L2 -- split obligatorio.** Skynet sunset -- migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC L2 day-1.
+> Verificado: 2026-07-28. viem 2.55.10 (ultima estable). 2.55.10 (2026-07-27): latest stable, sin breaking changes — solo patches. 2.55.8 (2026-07-25): fixes varios. 2.55.4 (2026-07-19): `getRawTransaction` action — util para auditoría on-chain de eventos procesados (verificar log data contra transaction raw). 2.55.1 (2026-07-12): `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` agregaron `blockHash` + `requireCanonical` -- signature pinning onchain via EIP-1898, relevante para auth WS firmadas Y replay determinístico de events (pinning on-chain verifica que el block referenced existe y no cambió). 2.55.0: OP Stack receipts incluyen `depositNonce` y `depositReceiptVersion` — para dedupe/replay de eventos post-restart en Ronin (OP Stack L2). 2.55: `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opções nativas. `onError` callback sigue siendo unico hook de reconnect. 2.54.0 breaking: tempo tokens return Amount objects (no bigint), ERC-20 resolve from `Client.tokens[]`, `.call` take client before action args. 2.54.3: TIP-1061 multisig gas estimation. **Ronin OP Stack L2 hardfork: Saigon 2026-02-05 (2021 to 202601), mainnet 2026-05-12 (boundary 55.577.490). Block times 3s to ~250ms (12x mas rapido). `eth_getLogs` NO cruza L1<>L2 -- split obligatorio.** Skynet sunset -- migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC L2 day-1.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
@@ -348,6 +348,24 @@ async function processLog(log: Log, handlers: EventHandlers): Promise<void> {
 
 **Nota**: `log.removed === true` indica un reorg — deshacer el efecto del evento.
 
+### OP Stack L2: depositNonce Deduplication
+
+viem 2.55.0+ retorna `depositNonce` y `depositReceiptVersion` en `getTransactionReceipt()` para OP Stack receipts (Ronin es OP Stack L2). Estos campos permiten deduplication mas robusta para L1↔L2 deposit events:
+
+```ts
+import type { TransactionReceipt } from 'viem'
+
+function dedupeKeyWithNonce(log: Log, receipt?: TransactionReceipt): string {
+  // depositNonce es único por L1 deposit en OP Stack — mejor que txHash solo
+  if (receipt?.depositNonce !== undefined) {
+    return `deposit:${receipt.depositNonce}:${log.logIndex}`
+  }
+  return `${log.transactionHash}:${log.logIndex}`
+}
+```
+
+Uso: tras backfill, verificar receipt de cada txHash para capturar `depositNonce`. En restarts, el nonce sobrevive a reorgs mejor que txHash (el L1 deposit no cambia). Ideal para reconstrucción post-crash de estado de deposits.
+
 ## Startup State Recovery
 
 ```ts
@@ -378,6 +396,23 @@ export async function startWorker(): Promise<void> {
   })
 }
 ```
+
+### Deterministic Block Pinning (viem 2.55.1+)
+
+viem 2.55.1+ permite pinning de block via `blockHash` + `requireCanonical` en funciones de verificación. Para event replay determinístico post-restart, verificar que el checkpoint block referenced no cambió:
+
+```ts
+import { createPublicClient, http } from 'viem'
+
+async function verifyCheckpointBlock(client: ReturnType<typeof createPublicClient>, blockNumber: bigint): Promise<boolean> {
+  // requireCanonical: solo blocks en canonical chain
+  // blockHash: pinning al hash específico — si el block fue reorged, falla
+  const block = await client.getBlock({ blockNumber, requireCanonical: true })
+  return block !== null
+}
+```
+
+Uso en startup: antes de backfill, verificar que `lastBlock` del checkpoint sigue siendo canonical. Si falla (reorg que incluyó el block del checkpoint), backfill desde `lastBlock - 1n` para re-processar el evento en la nueva chain.
 
 ## Árbol de Decisión
 

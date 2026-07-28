@@ -1,5 +1,5 @@
 ---
-name: worker-resilience
+name: resilience-patterns
 description: >-
   Resilience and lifecycle patterns for CryptoDuels Node.js backend worker.
   Circuit breaker for Ronin RPC (cockatiel or manual), bulkhead isolation,
@@ -69,14 +69,12 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. Node.js 24 LTS estable (Oct 2025), Node 22 active LTS. Cockatiel 4.0.0: API compatible con 3.2.1 (mismas factory functions/types), pero **sin git tags ni release notes en GitHub** — publicado directamente en npm 2026-05-26. Breaking: Node `>=22`, ESM-only build, dev deps upgraded. Cockatiel `CountBreaker`/`breaker.toJSON()` vigentes. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici CVE-2026-22036: upgrade ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `npm ls undici`.
+> Verificado: 2026-07-28. Node.js 22 active LTS. Cockatiel: **solo v2.0.0 en GitHub** (Sep 2025) — no existe v4.0.0 en repo (404), solo npm. Breaking v2: Node `>=22`, ESM-only. Cockatiel `CountBreaker`/`breaker.toJSON()` vigentes. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici CVE-2026-22036: upgrade ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `npm ls undici`.
 
-<!-- TODO-COCKATIEL-4: Cuando 4.x tenga release notes oficial (github.com/connor4312/cockatiel), verificar:
-  - `timeout()` execute() callback: context ICancellationContext — compatible con `{ signal }` de skill
-  - `circuitBreaker()` / `retry()` factory signatures — unchanged v3→v4
-  - `wrap()` merged context types — additive, never breaking
-  - `ExponentialBackoff` constructor — check for changed options shape
-  - npm: cockatiel@4.0.0, no git tags, requires Node>=22, ESM-only (source: registry.npmjs.org/cockatiel)
+<!-- TODO-COCKATIEL: Cockatiel v2.0.0 (Sep 2025) — GitHub source only (no v3/v4).
+  Verificar compatibilidad de APIs: circuitBreaker, retry, wrap, ExponentialBackoff,
+  CountBreaker, SamplingBreaker, timeout(), handleAll.
+  Source: github.com/connor4312/cockatiel/releases/tag/v2.0.0
   -->
 
 # Worker Resilience — CryptoDuels Worker
@@ -309,9 +307,36 @@ export const wsBroadcastBulkhead = bulkhead(50, 200);
 | Redis | 30 | Low-latency ops, generous limit |
 | WS broadcasts | 50 | Per-message, fast operations |
 
+> **ioredis v5.9.1**: `commandTimeout` ahora opt-in (antes default en v5.9.0, causaba timeouts inesperados). Confirmar que no se setee `commandTimeout` en RedisOptions a menos que sea expl\u00edcito. Source: redis/ioredis#2058 → v5.9.1.
+>
+> **ioredis v5.11.0**: `GCRA` command support nativo. \u00datil para rate limiting granular de WS messages / matchmaking ops. Tambi\u00e9n: array commands, MSETEX, vector sets, TracingChannel. Source: redis/ioredis#2094 → v5.11.0.
+
 ---
 
-## 8. Graceful Shutdown
+## 9. p-Limit Concurrency (Scheduling)
+
+Diferente de cockatiel `bulkhead()` — `p-limit` controla task scheduling, no RPC concurrency. \u00datil para: VRF callback processing queue, batch player notifications, WS message fan-out.
+
+```typescript
+import pLimit from 'p-limit';
+
+// Max 5 concurrent VRF result processors
+const vrfLimit = pLimit(5);
+
+async function processVrfCallback(callback: VrfCallback) {
+  return vrfLimit(() => resolveDuel(callback));
+}
+```
+
+| Feature | p-limit v7.2 → v7.3 | Impacto CryptoDuels |
+|---|---|---|
+| `rejectOnClear` | Pending promises rechazan con AbortError al `clearQueue()` | \u00datil para drain shutdown: cancelar jobs pendientes en vez de hang |
+| `pLimit({ concurrency })` | Object config en vez de posicional | M\u00e1s claro, future-proof para m\u00e1s options |
+| `limit.map` detach fix (v7.3.1) | `limit.map` works outside p-limit closure | Correo para batch processing que no use closure pattern |
+
+---
+
+## 10. Graceful Shutdown
 
 Railway sends `SIGTERM` on redeploy. The worker has `drainingSeconds` to finish.
 
@@ -345,7 +370,7 @@ Full `GracefulShutdown` class (WS drain, nonce flush, event cleanup) + `railway.
 
 ---
 
-## 9. Worker Lifecycle Management
+## 11. Worker Lifecycle Management
 
 Init order: **1)** load+validate config (fatal), **2)** connect Redis (3× retry), **3)** verify Ronin RPC (`getBlockNumber()`), **4)** sync operator nonce, **5)** replay missed events from checkpoint (warn, continue), **6)** start WS server, **7)** set state → `ready`. Never accept WS antes de paso 7. Never skip paso 4 (nonce stale → todas las operator tx fallan).
 
@@ -355,7 +380,7 @@ Tablas completas, código de startup secuencial, y `HealthState` enum: `referenc
 
 ---
 
-## 10. Health Checks (Liveness vs Readiness)
+## 12. Health Checks (Liveness vs Readiness)
 
 Two distinct endpoints. Never conflate them.
 
@@ -387,7 +412,7 @@ Railway only supports `healthcheckPath` (liveness). Use `/healthz` there. Use `/
 
 ---
 
-## 11. Graceful Degradation
+## 13. Graceful Degradation
 
 What to do when each dependency is unavailable — keep serving what you can.
 
@@ -396,14 +421,14 @@ What to do when each dependency is unavailable — keep serving what you can.
 | Ronin RPC | Pause matchmaking; keep existing WS open; broadcast "network issue" | No new duels; existing duels wait | Don't disconnect all players |
 | Redis | Fall back to in-memory Map (single-instance only); alert ops | Multi-instance state lost | Don't crash; don't silently drop state |
 | VRF delayed >60s | Extend timeout; send WS event `duel:waiting_result`; retry VRF request | Players see "waiting" state | Don't resolve with default or cancel silently |
-| Railway restart | Drain sequence (section 8) | Brief reconnect for players | Don't drop mid-duel; don't kill instantly |
+| Railway restart | Drain sequence (section 10) | Brief reconnect for players | Don't drop mid-duel; don't kill instantly |
 | Operator wallet empty | Alert immediately; pause new duels; serve existing | No new entries | Don't silently fail txs |
 
 > **NEVER-PAUSE invariant**: Circuit breaker abierto, modo degradado, y mantenimiento NUNCA bloquean `withdraw()` ni `cancelDuel()`. El jugador los llama on-chain directamente. Ver: `references/high-availability.md` → Degraded Mode Hierarchy.
 
 ---
 
-## 12. Composing Policies (cockatiel)
+## 14. Composing Policies (cockatiel)
 
 `wrap()` applies policies outermost-first. Order matters.
 
@@ -425,7 +450,7 @@ const block = await rpcPolicy.execute(signal => publicClient.getBlockNumber());
 
 ---
 
-## 13. High Availability Design
+## 15. High Availability Design
 
 Full detail: `references/high-availability.md`
 
@@ -458,7 +483,7 @@ CryptoDuels handles **real money** — downtime means stuck duels and locked fun
 
 ---
 
-## 14. Anti-Patterns
+## 16. Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
 |---|---|---|
@@ -479,13 +504,16 @@ CryptoDuels handles **real money** — downtime means stuck duels and locked fun
 | No hard watchdog | Process hangs if a step deadlocks | Always set `setTimeout(process.exit(1), ...)` |
 | `redis.disconnect()` on shutdown | Buffered writes lost | Always `redis.quit()` |
 | Submitting new txs during drain | Nonce gaps, partial state | Check `!accepting` guard in NonceQueue |
-| No `closeIdleConnections()` after `httpServer.close()` | Keep-alive idle sockets bloquean shutdown forever | Llamar `closeIdleConnections()` justo después de `close()` |
-| Circuit breaker sin `minimumRps` en SamplingBreaker | Trips falsos en bajo tráfico (1 fallo = 100%) | Set `minimumRps: 2-5` en producción de bajo volumen |
+| No `closeIdleConnections()` after `httpServer.close()` | Keep-alive idle sockets bloquean shutdown forever | Llamar `closeIdleConnections()` justo despu\u00e9s de `close()` |
+| WS sin `maxFragments`/`maxBufferedChunks` (ws < 8.21.1) | Tiny-fragment DoS OOM (CVE: remote memory exhaustion) | ws \u2265 8.21.1 reduce defaults y cuenta empty fragments |
+| Circuit breaker sin `minimumRps` en SamplingBreaker | Trips falsos en bajo tr\u00e1fico (1 fallo = 100%) | Set `minimumRps: 2-5` en producci\u00f3n de bajo volumen |
 | Breaker resetea a CLOSED en cada restart | Thundering herd contra backend roto al boot | Persistir estado con `toJSON()` + restaurar con `initialState` |
+| Redis `commandTimeout` default (ioredis < 5.9.1) | Comandos lentos fallan sin aviso | ioredis ≥ 5.9.1: opt-in, confirmar no se setee |
+| WS server sin `maxFragments`/`maxBufferedChunks` explicitos (ws 8.21.0) | Tiny-fragment DoS OOM exploitable remotamente | ws ≥ 8.21.1: defaults reducidos, empty fragments cuentan |
 
 ---
 
-## 15. Library Choice — cockatiel vs opossum
+## 17. Library Choice — cockatiel vs opossum
 
 Default CryptoDuels: **cockatiel** (composición `wrap()`, AbortSignal nativo, TS-first). Opossum (9.0 jun 2025) es alternativa válida si ya usás Prometheus (`opossum-prometheus` plug-and-play). Para composición de policies sobre RPC + Redis + WS, cockatiel sigue ganando.
 
@@ -493,7 +521,7 @@ Comparativa completa, snippets opossum equivalentes y guía de migración: `refe
 
 ---
 
-## 16. Reference Map
+## 18. Reference Map
 
 | Topic | Location |
 |---|---|
@@ -505,4 +533,4 @@ Comparativa completa, snippets opossum equivalentes y guía de migración: `refe
 | CountBreaker, breaker state persistence, jitter formulas extendidas | `references/breaker-and-backoff-detail.md` |
 | Hedged requests, retry budget, DLQ para WS, VRF callback retry detallado | `references/advanced-patterns.md` |
 | Sibling skills | `operator-wallet-management`, `on-chain-event-listener`, `railway-general-knowledge`, `ws-protocol` |
-| External docs | cockatiel/opossum/viem fallback (github), undici CVE-2026-22036 (github.com/nodejs/undici), AWS backoff+jitter, Node `closeIdleConnections`, Ronin RPC providers (docs.roninchain.com) |
+| External docs | cockatiel (github.com/connor4312/cockatiel), opossum (github), undici CVE-2026-22036, AWS backoff+jitter, Node `closeIdleConnections`, Ronin RPC providers, ws DoS fix (websockets/ws 8.21.0-8.21.1), p-limit v7.3.0-7.3.1, ioredis GCRA/iTimeout (redis/ioredis 5.9.1/5.11.0) |
