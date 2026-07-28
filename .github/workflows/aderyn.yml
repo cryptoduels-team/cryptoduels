@@ -50,6 +50,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # binaries.soliditylang.org is unreachable from GitHub Actions runners.
+      # Patch the compiled JS to use the Ethereum solc-bin gh-pages mirror.
+      - name: Patch hardhat compiler download URL
+        run: |
+          sed -i 's|https://binaries\.soliditylang\.org|https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages|g' \
+            node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
+
       - name: Compile contracts
         run: pnpm --filter contracts exec hardhat compile
 
