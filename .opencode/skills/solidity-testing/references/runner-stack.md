@@ -1,6 +1,6 @@
 # Hardhat 3 Runner Stack — node:test vs Mocha
 
-> Verificado: 2026-07-21 — Hardhat 3.11.0, plugins oficiales `@nomicfoundation/hardhat-node-test-runner` y `@nomicfoundation/hardhat-mocha`.
+> Verificado: 2026-07-28 — Hardhat 3.11.1, plugins oficiales `@nomicfoundation/hardhat-node-test-runner` y `@nomicfoundation/hardhat-mocha`.
 
 En HH3 el runner es un plugin más; ya **NO viene Mocha bundled**. Decisión por proyecto.
 

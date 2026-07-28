@@ -41,17 +41,18 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-07-21 — Hardhat **3.11.0** (latest), `hardhat-node-test-runner` **3.0.17**, rocketh **0.19.8**, fast-check **4.9.0** (latest, latest blog 4.7 still valid). OZ Hardhat Upgrades **4.0.2**. Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
->> **HH 3.9.1 Breaking** (`--snapshot-check` → READ-ONLY): `hardhat test --snapshot-check` ya NO actualiza snapshots; falla al detectar drift. CI debe usar `--snapshot --write` primero, luego `--snapshot-check`. [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
->> **HH 3.10.0 Breaking** EIP-712 stricter name resolution: collectors now enforce stricter domain name resolution. [Source](https://github.com/NomicFoundation/hardhat/pull/8417)
->> **HH 3.10.0 New**: `memoryLimit` config para Solidity test compilation (gas limit per file); `fuzz.timeout` for fuzz/invariant tests. [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
->> **HH 3.11.0 New**: Extended Amsterdam hardfork support (EIP-7778, EIP-7928). [Source](https://github.com/NomicFoundation/hardhat/pull/8447)
+> Verificado: 2026-07-28 — Hardhat **3.11.1** (latest), `hardhat-node-test-runner` **3.0.17**, rocketh **0.19.8**, fast-check **4.9.0**, OZ Hardhat Upgrades **4.0.2**, Foundry **1.0.0** (latest). OZ latest stable v5.6.1, RC v5.7.0-rc.0. Assertions: node:assert + viem. Fixtures patrón HH3.
+>> **HH 3.9.1 Breaking** (`--snapshot-check` → READ-ONLY): ya NO actualiza snapshots; solo detecta drift. CI: primero `--snapshot --write`, luego `--snapshot-check`. [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
+>> **HH 3.10.0 New**: `memoryLimit` (gas limit compilation); `fuzz.timeout` (máximo para fuzz/invariant tests). [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
+>> **HH 3.10.0 Breaking**: EIP-712 stricter name resolution. [Source](https://github.com/NomicFoundation/hardhat/pull/8417)
+>> **HH 3.11.0 New**: Extended Amsterdam hardfork (EIP-7778 gas accounting sin refunds; EIP-7928 block-level access lists). [Source](https://github.com/NomicFoundation/hardhat/pull/8447)
+>> **HH 3.11.1** (Jul 2026): Bug fixes + `--init` now HH3-only (HH2 option removed). [Source](https://github.com/NomicFoundation/hardhat/pull/8451)
 
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.11.0** (latest; bootstrap optimizado, Amsterdam hardfork support) |
+| Framework | Hardhat | **3.11.1** (latest; Amsterdam hardfork support, HH3 init enforced) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
 | Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.0.17** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0 |
@@ -64,12 +65,16 @@ metadata:
 | Property testing | `fast-check` **4.9.0** | latest; 4.7 features still valid (see below) |
 | Mutation testing | `@stryker-mutator/core` **9.6.1** | ≥75% en Vault/GameResolver (GGA rules) |
 | Language | TypeScript (strict) | 6.0.x (6.0.3 en proyecto) |
+| Foundry | `foundry` **1.0.0** | latest stable (2026-02-10); nightly diario. Breaking: solc optimizer disabled by default, testFail* pattern removed, expectRevert disabled for internal calls by default, legacy console.sol signatures removed. [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0) |
 
-> **HH 3.11.0 (Jul 2026)**: Extended Amsterdam hardfork (EIP-7778, EIP-7928). Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.0.17 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
+> **HH 3.11.1 (Jul 2026)**: Extended Amsterdam hardfork (EIP-7778, EIP-7928). Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.0.17 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`. `--init` now HH3-only (HH2 option removed).
 >> **HH 3.9.1 Breaking**: `--snapshot-check` ahora READ-ONLY — no actualiza snapshots, solo detecta drift. CI pipeline: primero `--snapshot --write`, luego `--snapshot-check`. [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
 >> **HH 3.10.0 New**: `memoryLimit` (gas limit per file compilation), `fuzz.timeout` (fuzz/invariant test timeout). [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
 >> **HH 3.10.0 Breaking**: EIP-712 collector stricter name resolution. [Source](https://github.com/NomicFoundation/hardhat/pull/8417)
 > **hardhat-deploy v2 + rocketh 0.19.8**: ESM nativo, `rocketh/config.ts` (named accounts), `deployViaProxy` declarativo, HCR para dev loop. Fixtures de test: `loadAndExecuteDeploymentsFromFiles()` + `networkHelpers.loadFixture()`. CryptoDuels aún usa fixtures manuales — migración opcional cuando se normalice rocketh.
+> **Foundry v1.0 (Feb 2026)**: solc optimizer disabled by default (afecta gas reports de tests); `testFail*` pattern removed (usar `assert` + revert); `expectRevert` cheatcode disabled for internal calls by default; legacy `console.sol` signatures removed. [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0)
+> **OZ 5.6 (Feb 2026)**: ERC1967Proxy y TransparentUpgradeableProxy ahora mandan `initialize()` durante construcción — revert con `ERC1967ProxyUninitialized` si no se llama. [Source](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.0)
+> **OZ 5.5 (2026)**: `Initializable` y `UUPSUpgradeable` ya no transpilados (alias en `contracts-upgradeable` redirige a `contracts`, se removerá en next major). `ERC721Holder`, `ERC1155Holder`, `ReentrancyGuard`, `ReentrancyGuardTransient` flagged como stateless. [Source](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.5.0)
 
 ## Test Runner: node:test vs Mocha (HH3)
 
@@ -522,6 +527,58 @@ describe('GameResolver properties', () => {
 | `solidity-ronin/references/testing-patterns.md` | Fixture completo, MockVRF, tests VRF/fees/games | Setup inicial de tests |
 | `defi-security/SKILL.md` | Echidna config, Foundry fuzz, CI seguridad | Property-based testing, auditoría |
 | `docs/SECURITY.md` | 17-item audit checklist | Mapear items a test cases |
+| OZ 5.6+ Breaking | ERC1967Proxy init, Create3, ERC1967Clones, SimulateCall | Tests de upgrade OZ 5.6+, deploy determinista |
+
+## OZ 5.6+ Breaking Changes para Testing
+
+### ERC1967Proxy debe llamar initialize() (BLOCKER testing)
+
+OZ v5.6: `ERC1967Proxy` y `TransparentUpgradeableProxy` ahora requieren `initialize()` durante construcción. Si no se llama, revert con `ERC1967ProxyUninitialized`.
+
+**Impacto en tests**: Cualquier test que despliegue un proxy OZ 5.6+ sin llamar `initialize()` fallará.
+
+```typescript
+// ANTES (OZ <5.6): ok
+const proxy = await upgrades.deployProxy(V1, args, { kind: 'uups' });
+// deployProxy llamaba initialize() internamente ✓
+
+// OZ 5.6+: si no args de initializer, puede que necesite initialize() explicito
+// Verificar en upgrade tests que deployProxy + initializer están alineados
+```
+
+### ERC721/ERC1155: no permitir setApprovalForAll(address(0), true)
+
+OZ v5.6: previene setear operator para `address(0)`. Si CryptoDuels tiene code que hace `setApprovalForAll(address(0), true)` en tests, fallará.
+
+```typescript
+// OZ 5.6+ este revert con AccessControlForbiddenAccount
+await nft.setApprovalForAll(address(0), true); // ❌ revert
+```
+
+### OZ 5.6: New — Create3 y ERC1967Clones (RC)
+
+OZ v5.7-rc introduce `Create3` (deploy determinista de proxies via CREATE2) y `ERC1967Clones` (minimal proxy deployment via CREATE/CREATE2). Útiles para tests donde se necesita deploy determinista senza ProxyAdmin.
+
+```solidity
+// OZ 5.7-rc: deploy determinista sin ProxyAdmin
+import { Create3 } from "@openzeppelin/contracts/utils/Create3.sol";
+import { ERC1967Clones } from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Clones.sol";
+
+// En tests: deploy implementation determinista
+address implementation = Create3.deploy(salt, type(Vault).creationCode,);
+// Deploy proxy via ERC1967Clones
+address proxy = ERC1967Clones.clone(implementation, data);
+```
+
+### OZ 5.7-rc: SimulateCall
+
+`SimulateCall` permite simular calls sin mutating state — ideal para tests que verifican revert conditions o return values sin afectar estado.
+
+### OZ 5.7-rc: Arrays reduce recursion
+
+`Arrays.reduce()` reemplaza recursión stack overflow para arrays grandes. Útil si los tests iteran sobre arrays extensos (ej. verificar hundreds de jugadores).
+
+> **Source**: [OZ 5.7-rc.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0) — [Create3 PR #6402](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6402), [ERC1967Clones PR #6405](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6405), [SimulateCall PR #6290](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6290), [Arrays reduce PR #6324](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6324)
 
 ## Gotchas — Errores Comunes en Testing
 
@@ -536,3 +593,31 @@ describe('GameResolver properties', () => {
 | 7 | `@openzeppelin/hardhat-upgrades` 4.0.x con HH3 + viem | Major v4: peer deps HH ≥3.6.0, ethers 6.14+; `ethers` plugin aún requerido para upgrade tests (mezcla de ethers+viem) | Mantener `ethers` solo para OZ upgrades; viem para todo lo demás |
 | 8 | `--snapshot-check` como única línea de CI | Sin baseline previa (`--snapshot --write`), no hay qué verificar → CI false-positive | Siempre ejecutar snapshot write primero (main/pipeline base), luego snapshot-check |
 | 9 | HH 3.10.0+ EIP-712 stricter name resolution | Collectors con nombres de dominio ambiguos fallan — `TypedDataEncoder` throws | Verificar que `EIP712Domain` name match exacto entre contrato y test |
+| 10 | Foundry v1.0: solc optimizer disabled by default | Gas reports de `.t.sol` tests son más altos que antes (antes enabled) | Configurar `optimizer.runs` explicito en `foundry.toml` para reproducibilidad |
+| 11 | Foundry v1.0: `testFail*` pattern removed | Tests que usan `function testFail_...()` no compilan — pattern eliminado | Reemplazar con `assert(revert)` o `vm.expectRevert()` + `function test_...()` |
+| 12 | Foundry v1.0: `expectRevert` disabled for internal calls | `vm.expectRevert(...)` no funciona para calls internas por default | Usar `vm.expectRevert(...).from(msg.sender)` o habilitar explícitamente |
+| 13 | Foundry v1.0: legacy console.sol removed | `import "console.sol"` con old signatures falla compilation | Usar `import { log, console } from "forge-std/console.sol"` o `console2.sol` |
+| 14 | OZ 5.6: ERC1967Proxy mandan initialize() | Proxy sin `initialize()` → `ERC1967ProxyUninitialized` revert | Verificar que `upgrades.deployProxy()` llama `initialize()` en tests OZ 5.6+ |
+
+## Foundry v1.0+ Lints para Testing
+
+Foundry nightly (Jul 2026) añadió nuevos lints que afectan tests:
+
+| Lint | Qué detecta | Impacto en tests |
+|------|-------------|-----------------|
+| `protected-vars` | Variables que deberían ser `private`/`internal` | Warn en tests que acceden a vars que deberían ser encapsuladas |
+| `unsafe ecrecover` | Uso directo de `ecrecover` sin validación | Error en tests que verifican signatures con ecrecover raw |
+| `unsafe ERC721 mint` | Mint de NFT sin verificar recipient | Warning en tests de minting |
+| `selector collisions` | Funciones con mismo 4-byte selector | Error si tests dependen de selectors específicos |
+| `enumerable loop removal` | Remover elementos de EnumerableSet/Map sin cuidado | Warning en tests que manipulan sets/maps |
+| `balance reentrancy` | Chequear balance antes de external call | Warning en tests de reentrancy que dependen de balance pre/post |
+
+> **Source**: [Foundry nightly 5aff6cd](https://github.com/foundry-rs/foundry/releases/tag/nightly-5aff6cd84d44310087aacca088500cc147f5a0bf)
+
+## Solidity 0.8.36: SSA CFG stack-to-memory spilling
+
+Solidity 0.8.36 introduce SSA CFG experimental con stack-to-memory spilling que soluciona `stack-too-deep` sin necesidad de reorganizar variables.
+
+**Impacto en tests**: Si se actualiza a 0.8.36, tests que antes fallaban por stack overflow pueden compilar sin cambios. Verificar que gas reports no cambien significativamente.
+
+> **Source**: [Solidity 0.8.36 blog](https://soliditylang.org/blog/2026/07/09/solidity-0.8.36-release-announcement)

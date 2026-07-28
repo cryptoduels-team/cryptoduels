@@ -26,7 +26,7 @@ scope: contracts
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
-> **Status (verified 2026-07-21):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Últimos cambios relevantes: 0.11.4 añadió `unindexed-event-address` y soporte CLZ EVM; 0.11.1 añadió call-stack info para loop detectors; 0.11.0 añadió 7 detectores oracle + `entry-points`/`cheatcode` printers. Python 3.10+ requerido (desde 0.11.5).
+> **Status (verified 2026-07-28):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Últimos cambios relevantes: 0.11.4 añadió `unindexed-event-address` y soporte CLZ EVM; 0.11.5 añadió `reentrancy-balance` detector, migró build de setuptools→hatchling+uv (rompe `pip install -e .` en dev mode), removió `codex` detector; 0.11.1 añadió call-stack info para loop detectors; 0.11.0 añadió 7 detectores oracle + `entry-points`/`cheatcode` printers. Python 3.10+ requerido (desde 0.11.5). Soporte custom storage layout (PR #2863) útil para UUPS upgrade layout checks.
 
 >
 > **OpenZeppelin Contracts v5.6.0 (13 jun 2026):** Breaking change relevante para Slither FP. `ERC1967Proxy` y `TransparentUpgradeableProxy` ahora **OBLIGATORIO** inicializar durante construcción — deployment revierte con `ERC1967ProxyUninitialized` si no hay `initialize()` — [OZ v5.6.0 release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.0). CryptoDuels usa UUPS (no afecta directamente), pero si se importan contratos que usan ERC1967Proxy directamente, Slither detectará `missing-calls` / `missing-init-modifier` como **reales**, no FPs.
@@ -151,9 +151,11 @@ Create `contracts/slither.config.json`:
 }
 ```
 
-> **Advanced config (0.11.x):** `triage_database`, `generate_patches`, `codex` flags, `fail_on`, `show_ignored_findings`.
+> **Advanced config (0.11.x):** `triage_database`, `generate_patches`, `fail_on`, `show_ignored_findings`.
+> **Note (0.11.5):** `codex` detector REMOVED (PR #2853) — ya no aparece en `--list-detectors`. No lo busques.
 > **SARIF:** `slither . --sarif results.sarif` para GitHub Code Scanning.
 > **Hardhat 3 gotcha:** crytic-compile aún no soporta oficialmente Hardhat 3. Fuerza con `crytic-compile . --compile-force-framework hardhat`.
+> **Build migration (0.11.5):** Slither migró de setuptools→hatchling+uv (PR #2849). `pip install -e .` en dev mode rota. Usa `pip install slither-analyzer` o `uv tool install slither-analyzer` para producción.
 
 ---
 
@@ -170,6 +172,7 @@ Create `contracts/slither.config.json`:
 | `arbitrary-send-erc20` | Unauthorized `transferFrom` calls | USDC handling — `msg.sender` must be validated as `from` |
 | `unchecked-transfer` | Transfer return value not checked | Verify all USDC calls use SafeERC20 |
 | `controlled-delegatecall` | User-controlled `delegatecall` | UUPS proxy — custom code is not safe |
+| `custom-storage-layout` | Storage slot collisions on UUPS upgrade (0.11.5) | Compare layouts between upgrade versions — storage collision is BLOCKER |
 | `arbitrary-send-eth` | Unprotected ETH sends | VRF fee refunds, operator withdrawals |
 
 ### Medium Severity — Evaluate Before Merge
@@ -285,6 +288,7 @@ function withdraw(uint256 amount) external nonReentrant {
 | Bulk `// slither-disable` without justification | Creates audit debt | Every suppression needs written reason |
 | Running on dirty compilation cache | Phantom findings | `npx hardhat clean && compile` first |
 | Trusting Slither alone for UUPS | Misses storage collision | Complement with `slither-check-upgradeability` |
+| Using `pip install -e .` for Slither 0.11.5+ | Build migrated to hatchling+uv (PR #2849) | Use `pip install slither-analyzer` or `uv tool install` |
 
 ---
 
@@ -327,7 +331,7 @@ SC10 = Proxy & Upgradeability (new in 2026). CryptoDuels uses UUPS.
 | Attack Vector | Slither Coverage | Manual Check |
 |--------------|-----------------|--------------|
 | Unprotected `initialize()` | `unprotected-upgrade` | Verify `initializer` modifier present |
-| Storage slot collisions | `slither-check-upgradeability` | Compare layouts between versions |
+| Storage slot collisions | `custom-storage-layout` + `slither-check-upgradeability` | Compare layouts between versions |
 | Weak upgrade access control | `unprotected-upgrade` | Verify `_authorizeUpgrade` has `onlyOwner` |
 | Reinitializable state | Partial | Verify `_disableInitializers()` in constructor |
 
@@ -363,7 +367,7 @@ cd contracts && slither-check-upgradeability . CryptoDuelsVault
 # SARIF export for CI
 cd contracts && slither . --sarif slither.sarif
 
-# List all detectors (90+ as of 0.11.5)
+# List all detectors (90+ as of 0.11.5; codex removed in 0.11.5)
 slither --list-detectors
 
 # Install/update
@@ -374,10 +378,17 @@ uv pip install --upgrade slither-analyzer
 
 ## References
 
-- `references/false-positives-uups.md` — Detailed false positive patterns + upgradeability check matrix (17 checks)
+- `references/false-positives-uups.md` — Detailed false positive patterns + upgradeability check matrix (17 checks + custom storage layout note)
 - `references/custom-detectors.md` — Custom detector skeleton (MissingInDuelCheck) + registration
 - `references/rules.yaml` — Verifiable rules consumed by verify-skills
 - [Slither releases](https://github.com/crytic/slither/releases) — Version history
 - [Slither detector docs](https://github.com/crytic/slither/wiki/Detector-Documentation) — Full detector catalog
 - [slither-mcp](https://github.com/trailofbits/slither-mcp) — MCP server for LLM integration
 - [OZ slither.config.json](https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/slither.config.json) — Reference config
+- [Slither 0.11.5 release](https://github.com/crytic/slither/releases/tag/0.11.5) — Python 3.10+, hatchling build, codex removal, reentrancy-balance, custom storage layout
+- [Slither PR #2849](https://github.com/crytic/slither/pull/2849) — Build migration setuptools→hatchling+uv (breaks pip install -e .)
+- [Slither PR #2853](https://github.com/crytic/slither/pull/2853) — Codex detector removed
+- [Slither PR #2863](https://github.com/crytic/slither/pull/2863) — Custom storage layout support (custom-storage-layout detector)
+- [Slither PR #2919](https://github.com/crytic/slither/pull/2919) — Reentrancy-balance detector
+- [Slither PR #2866](https://github.com/crytic/slither/pull/2866) — Unindexed-event-address detector
+- [OZ v5.6.0 release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.0) — ERC1967Proxy require initialize() (no longer a FP for Slither)

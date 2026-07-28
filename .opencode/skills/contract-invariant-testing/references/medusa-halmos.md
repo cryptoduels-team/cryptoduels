@@ -2,7 +2,7 @@
 
 > Companion reference for `contract-invariant-testing` SKILL.md.
 > Load when configuring Medusa (parallel coverage-guided fuzzer) or Halmos (symbolic execution).
-> See SKILL.md §7d for the tool decision matrix.
+> See SKILL.md §8d for the tool decision matrix.
 
 ---
 
@@ -144,7 +144,7 @@ For CryptoDuels: PR CI runs `forge test --match-path "test/invariant/**"` (fast)
 - Stateful invariants require workaround patterns (see §2.5)
 - Symbolic execution slow vs. fuzzing — practical bound is ~5–10 transactions deep
 - `bytes`/dynamic arrays harder to symbolically reason about — not a CryptoDuels concern (USDC amounts are `uint256`)
-- Loops with symbolic bounds explode — keep handler loops bounded (we already do, see SKILL.md §5)
+- Loops with symbolic bounds explode — keep handler loops bounded (we already do, see SKILL.md §6)
 
 ### 2.3 When Halmos Pays Off for CryptoDuels
 
@@ -312,7 +312,7 @@ forge test        # unit + invariant
 
 **Why consider it:** zero-config wiring of all four tools. The Recon VS Code extension also lets you convert Halmos/Medusa counterexamples into Foundry reproducers automatically.
 
-**Why we don't use it for CryptoDuels MVP:** we already have Hardhat + `hardhat-deploy` set up for Saigon deployment, and the chimera scaffold opinionates the layout. We integrate Foundry/Medusa/Halmos manually under `contracts/test/invariant/` while keeping Hardhat as the deploy toolchain (see SKILL.md §8).
+**Why we don't use it for CryptoDuels MVP:** we already have Hardhat + `hardhat-deploy` set up for Saigon deployment, and the chimera scaffold opinionates the layout. We integrate Foundry/Medusa/Halmos manually under `contracts/test/invariant/` while keeping Hardhat as the deploy toolchain (see SKILL.md §9).
 
 Reference: <https://github.com/Recon-Fuzz/create-chimera-app>
 

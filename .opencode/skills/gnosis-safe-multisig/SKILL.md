@@ -35,7 +35,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-07-21** — protocol-kit `7.1.0` (r71, Apr 22 2026) / api-kit `4.1.0` / types-kit `3.1.0` / relay-kit `5.0.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
+> **Verificado: 2026-07-28** — protocol-kit `7.1.0` (r71, Apr 22 2026) / api-kit `4.1.0` / types-kit `3.1.0` / relay-kit `5.0.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
+> **Ronin Guardian role migration (Jun 2026):** Guardian role moved from Conduit Multisig 1 to RoninConduitOwner eth:0xE9Ad97… (5-of-6 joint Ronin/Conduit Safe: 4 Ronin + 2 Conduit signers). ProxyAdminOwner rotated 2026-05-21. Full L2BEAT Stage 0 audit trail: https://disco.l2beat.com/ui/p/roninnetwork. |
 > **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
 > **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
 > **protocol-kit v7.1.0 (Apr 2026):** new public exports `SAFE_FEATURES` and `hasSafeFeature` — per-version feature gating instead of string-comparison. See [r71 release](https://github.com/safe-global/safe-core-sdk/releases/tag/r71).
@@ -269,7 +270,7 @@ Full upgrade script: [`references/sdk-examples.md#uups-upgrade`](references/sdk-
 | Network | Ronin mainnet (2020) | Saigon (202601) requires manual `contractNetworks` |
 | Hardware wallet | Ledger / Trezor mandatory para todos los owners | Software wallets vulnerables a malware (Bybit, Drift) |
 | UI | https://ronin.safe.onchainden.com | Den-operated Safe v1.3.0. La URL vieja `multisig.roninchain.com` redirige aquí (301) |
-| Timelock guard | TimelockController como Safe Guard (post-MVP) | 24-48h delay para `_authorizeUpgrade` |
+| Timelock guard | TimelockController como Safe Guard (post-MVP) | 24-48h delay para `_authorizeUpgrade`; Ronin L2BEAT Stage 0 sin timelock propio — CryptoDuels debe implementar su propio timelock con Safe como TimelockProposer |
 
 ### Signer rotation procedure
 
@@ -362,6 +363,7 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 | Safe Tx Service license (FSL 1.1) | Desde 17-feb-2026 el código del Transaction Service es Functional Source License (MIT Future). Para CryptoDuels: solo afecta self-hosting; usando endpoint Den no impacta |
 | UI domain cambió (May 2026) | `multisig.roninchain.com` → 301 a `ronin.safe.onchainden.com`. Actualizar bookmarks y scripts que hardcodeen la URL vieja |
 | protocol-kit v7 default version | `DEFAULT_SAFE_VERSION` es ahora `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el deploy predice dirección incorrecta y falla en Ronin |
+| Ronin L2BEAT Stage 0 — sin timelock nativo | Ronin contracts are instantly upgradable (no timelock on contract upgrades). **CryptoDuels DEBE implementar su propio TimelockController con Safe como TimelockProposer** antes de mainnet. Ver sección 8 (Drift). |
 
 ---
 

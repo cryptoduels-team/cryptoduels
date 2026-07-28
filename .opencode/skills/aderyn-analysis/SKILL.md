@@ -3,14 +3,17 @@ name: aderyn-analysis
 description: >-
   Run Cyfrin Aderyn static analysis as a second opinion to Slither.
   Covers: detectors, comparison with Slither, centralization risks,
-  Ronin-specific false positives, report interpretation, MCP server.
+  Ronin-specific false positives, report interpretation, MCP server,
+  CI Assistant GitHub Action, auditor-mode, custom detectors.
 triggers:
   - aderyn
   - cyfrin
   - second opinion security
   - centralization risk
   - aderyn mcp
-verified: 2026-07-21
+  - aderyn ci
+  - auditor mode
+verified: 2026-07-28
 version_tracked: "0.6.8"
 scope: contracts
 auto_invoke:
@@ -24,8 +27,9 @@ Slither by using a different AST engine and detector philosophy — running both
 catches more bugs than either alone.
 
 **Current version:** v0.6.8 (January 22, 2026 — still latest).
-npm package: @cyfrin/aderyn v0.6.8 (~2.5K weekly downloads).
+npm package: @cyfrin/aderyn v0.6.8 (~4.2K weekly downloads, 45K+ total).
 Stars: ~786 (Jul 2026).
+License: MIT (npm) / GPL-3.0 (source code).
 
 > **Release cadence:** Cyfrin commits to new detectors monthly. Re-verify this
 > skill monthly. Releases are lockstep — all crates bump to the same version.
@@ -37,28 +41,35 @@ Stars: ~786 (Jul 2026).
    functions. Essential for operator/owner separation in CryptoDuels.
 3. **Before audit preparation** — auditors expect both tools were run.
 4. **Quick pre-commit check** — `--highs-only` is sub-second.
-5. **AI-assisted triage** — via MCP server, LLM agents triage findings
+5. **CI pipeline** — via [Aderyn CI Assistant](https://github.com/marketplace/actions/aderyn-ci-assistant)
+   GitHub Action (`Cyfrin/aderyn-ci@v0`).
+6. **Auditor mode** — `--auditor-mode` outputs only manual audit helpers
+   (no auto-detected findings), useful for structured audit checklists.
+7. **AI-assisted triage** — via MCP server, LLM agents triage findings
    intelligently instead of manually reading long reports.
 
 ## Installation
 
+> **Windows:** npm package (`@cyfrin/aderyn`) works natively without WSL.
+> Cyfrinup install script and VS Code extension require WSL.
+
 ```bash
-# npm (works on Windows without WSL) — RECOMMENDED
+# npm — RECOMMENDED for Windows (works without WSL)
 npm install -g @cyfrin/aderyn
 
-# Alternative — cyfrinup (Linux/macOS/WSL)
-curl -L https://raw.githubusercontent.com/Cyfrin/aderyn/dev/cyfrinup/install | bash
-cyfrinup
+# Cyfrinup — cross-platform installer (requires WSL on Windows)
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/cyfrin/aderyn/releases/latest/download/aderyn-installer.sh | bash
 
-# Alternative — Homebrew
+# Homebrew (macOS/Linux)
 brew install cyfrin/tap/aderyn
 
 # Verify
 aderyn --version   # expect 0.6.x
 ```
 
-> **Windows note:** native binary requires WSL. The npm package wraps the
-> binary and works on Windows directly — prefer `npm install -g @cyfrin/aderyn`.
+> **Old install migration:** If an older version exists at `~/.cyfrin/bin/aderyn`,
+> remove it: `rm -f ~/.cyfrin/bin/aderyn`. Cyfrinup/npm/Homebrew no longer use
+> this path by default (PR #1052 removed cyfrinup directory from aderyn repo).
 
 ## Running Aderyn
 
@@ -76,7 +87,7 @@ cd contracts && npx hardhat compile && aderyn .
 ### Options
 
 ```bash
-# Custom output (.md, .json, .sarif)
+# Custom output (.md, .json)
 aderyn . --output security/aderyn-report.md
 
 # Exclude test/mock files
@@ -88,27 +99,39 @@ aderyn . -i src/Vault.sol,src/GameResolver.sol
 # High severity only (quick check)
 aderyn --highs-only -x test,mocks,node_modules
 
-# Omit code snippets
+# Omit code snippets (reduces report size)
 aderyn . -n
 
 # Output to stdout
-aderyn . --output -
-```
+aderyn . --stdout
 
-> **New CLI flags (requested, not yet released):** `--fail-low`, `--fail-high`
-> (issue #1076) — exit non-zero on severity thresholds. `--stdout` (issue #1077)
-> — output to stdout without file flag. Follow these for future adoption.
+# Auditor mode — only manual audit helpers, no auto-detected findings
+aderyn . --auditor-mode
+
+# Skip cloc line-count analysis
+aderyn . --skip-cloc
+
+# Skip version check
+aderyn . --skip-update-check
+```
 
 ### CLI Flags
 
 | Flag | Short | Description |
 |------|-------|-------------|
+| `[ROOT]` | | Project root (default: `.`). Auto-detects Hardhat/Foundry |
 | `--src <path>` | `-s` | Source directory (auto-detect for Hardhat/Foundry) |
 | `--path-excludes <paths>` | `-x` | Comma-separated path segments to exclude |
 | `--path-includes <paths>` | `-i` | Comma-separated path segments to include |
-| `--output <file>` | `-o` | Output path (`.md`, `.json`, `.sarif`); `-` for stdout |
+| `--output <file>` | `-o` | Output path (`.md`, `.json`); default `report.md` |
 | `--no-snippets` | `-n` | Omit code snippets |
 | `--highs-only` | | Run only high severity detectors |
+| `--stdout` | | Print output to stdout instead of file |
+| `--auditor-mode` | | Run in Auditor mode (manual audit helpers only) |
+| `--skip-cloc` | | Skip cloc analysis (line numbers, etc.) |
+| `--skip-update-check` | | Skip checking for new versions |
+| `registry` | | List all available detector names |
+| `init` | | Initialize `aderyn.toml` in current/sub directory |
 
 ### Configuration (`aderyn.toml`)
 
@@ -125,7 +148,8 @@ exclude = [
 ]
 ```
 
-Full detector details and false positive catalog are in `references/`.
+> **VS Code Extension:** CLI flags don't carry over. Use `aderyn.toml` for
+> shared settings. Bootstrap: search "Aderyn: initialize config file" in palette.
 
 ```bash
 # List all available detector names
@@ -134,36 +158,33 @@ aderyn registry
 
 ## Detectors
 
-Aderyn ships 100+ detectors organized by severity.
+Aderyn ships 100+ detectors organized by severity. Full list:
+https://cyfrin.gitbook.io/cyfrin-docs/project-configuration/list-of-supported-detectors.md
 
 ### High (Funds at Risk)
 
-Full list with CryptoDuels relevance: `references/detector-list.md`
-
-Key: `reentrancy-state-change`, `arbitrary-transfer-from`,
-`unprotected-initializer`, `unchecked-low-level-call`, `selfdestruct`,
-`contract-locks-ether`, `function-selector-collision`,
-`incorrect-erc20-interface`.
+Key detectors relevant to CryptoDuels:
+`arbitrary-transfer-from`, `unprotected-initializer`, `unchecked-low-level-call`,
+`selfdestruct-identifier`, `contract-locks-ether`, `function-selector-collision`,
+`incorrect-erc20-interface`, `weak-randomness`, `reentrancy-state-change`.
 
 ### Low (Trust / Business Logic)
 
-Key: `centralization-risk` (essential for CryptoDuels),
-`state-change-without-event`, `require-with-string` (BLOCKER — custom errors).
+Key detectors relevant to CryptoDuels:
+`centralization-risk` (essential), `state-change-without-event`,
+`require-without-string` (BLOCKER — custom errors), `deprecated-oz-functions`,
+`unsafe-erc20-functions`, `unspecific-solidity-pragma`, `push-zero-opcode`.
 
 ### Suppressed by Default
 
 In `aderyn.toml`: `push-zero-opcode` (0.8.28 uses PUSH0),
 `unspecific-solidity-pragma` (project pins 0.8.28).
 
-### v0.6.7 Addition
+### v0.6.8 Changes
 
-New detector: **state variable initialization ordering with `via_ir`** — flags
-semantic ordering differences when `via_ir` is enabled in `foundry.toml`.
-
-### v0.6.8 Internal Change
-
-Project migrated from `Makefile` to `justfile` (PR #1055). Detector registration
-cleaned up (PR #1057, removed `issue_detector!` macro). No behavioral changes.
+Internal refactoring only: migrated from `Makefile` to `justfile` (PR #1055),
+removed `issue_detector!` macro (PR #1057), reorganized detector registration
+(PR #1032). No behavioral changes. cyfrinup directory removed from repo (PR #1052).
 
 ## What Aderyn Finds That Slither Misses
 
@@ -212,6 +233,20 @@ positives, cross-reference with Slither, prioritize by CryptoDuels context
 
 **MCP grep API (v0.6.5+):** search contracts by pattern for AI-assisted review.
 
+## CI Assistant (GitHub Action)
+
+Official GitHub Action for CI pipelines:
+
+```yaml
+- name: Aderyn Check
+  uses: Cyfrin/aderyn-ci@v0
+  with:
+    fail-on: high
+```
+
+Use in GitHub Actions to catch vulnerabilities before merging. Available for free
+on [GitHub Marketplace](https://github.com/marketplace/actions/aderyn-ci-assistant).
+
 ## CryptoDuels-Specific Usage
 
 ### Key Commands
@@ -225,6 +260,9 @@ aderyn . -x test,mocks,node_modules --output security/aderyn-full.md
 
 # Pre-commit quick check
 aderyn --highs-only -x test,mocks,node_modules
+
+# Auditor mode — manual audit helpers only
+aderyn . --auditor-mode
 ```
 
 ### Recommended `aderyn.toml`
@@ -258,9 +296,7 @@ Aderyn's `centralization-risk` flags owner/operator patterns. Verify:
 |---------|-----|--------|
 | `weak-randomness` (`block.timestamp`) | CryptoDuels uses Ronin VRF | Ignore |
 | `centralization-risk` on `operator` | By design — operator IS backend | Document rationale |
-| `selfdestruct` | Ronin doesn't support it | Suppress |
-
-Full FP catalog: `references/false-positives.md`.
+| `selfdestruct-identifier` | Ronin doesn't support selfdestruct | Suppress in `aderyn.toml` |
 
 ### Custom Detectors (Nyth Framework)
 
@@ -271,7 +307,7 @@ Write custom Rust detectors against the Solidity AST. Potential CryptoDuels-spec
 - **Fee invariant:** verify `fee = (2 * entryAmount * feeBps) / 10000`
 - **Pausable exemption:** verify `withdraw()` and `cancelDuel()` are NOT behind `whenNotPaused`
 
-Guide: https://aderyn.cyfrin.io/internals/custom-detectors-guide
+Guide: https://cyfrin.gitbook.io/cyfrin-docs/internals/detectors-quickstart.md
 
 ## Interpreting the Report
 
@@ -322,20 +358,13 @@ value. Some professional audits run 5 (Slither + Mythril + Semgrep + Aderyn + AI
 
 ## Resources
 
-- GitHub: https://github.com/Cyfrin/aderyn (~783 stars)
-- Cyfrin Docs: https://docs.cyfrin.io
-- CLI Options: https://cyfrin.gitbook.io/cyfrin-docs/aderyn/cli-options
-- Custom Detectors: https://aderyn.cyfrin.io/internals/custom-detectors-guide
-- VS Code Extension: https://github.com/Cyfrin/vscode-aderyn
+- GitHub: https://github.com/Cyfrin/aderyn (~786 stars)
+- Cyfrin Docs: https://cyfrin.gitbook.io/cyfrin-docs/aderyn/
+- CLI Options: https://cyfrin.gitbook.io/cyfrin-docs/aderyn/cli-options.md
+- Detector List: https://cyfrin.gitbook.io/cyfrin-docs/project-configuration/list-of-supported-detectors.md
+- Custom Detectors: https://cyfrin.gitbook.io/cyfrin-docs/internals/detectors-quickstart.md
+- VS Code Extension: https://github.com/Cyfrin/vscode-aderyn/
+- Aderyn CI Assistant: https://github.com/marketplace/actions/aderyn-ci-assistant
 - Solodit: https://solodit.xyz (20,000+ vulnerability findings)
 - npm: https://www.npmjs.com/package/@cyfrin/aderyn
 - Foundry Book: https://getfoundry.sh/config/static-analyzers
-
-## References
-
-| File | Content |
-|------|---------|
-| `references/detector-list.md` | Full detector catalog with CryptoDuels relevance |
-| `references/false-positives.md` | False positives + known Aderyn issues (May 2026) |
-| `references/comparison-slither.md` | Aderyn vs Slither comparison and when to use each |
-| `references/rules.yaml` | Verifiable rules consumed by verify-skills |

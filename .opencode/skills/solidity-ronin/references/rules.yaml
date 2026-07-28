@@ -83,8 +83,8 @@ rules:
   - id: solidity-ronin/evm-version-pinned
     type: config
     target: "contracts/**/hardhat.config.*"
-    expect: "cancun"
-    description: "EVM version must be explicitly pinned to cancun (Ronin L2 default)"
+    expect: "amsterdam"
+    description: "EVM version must be explicitly pinned to amsterdam (Ronin L2 default since 0.8.36)"
     severity: error
 
   - id: solidity-ronin/pragma-pinned
