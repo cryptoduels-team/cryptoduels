@@ -58,6 +58,7 @@ jobs:
           # Pre-cache compilers from gh-pages mirror (binaries.soliditylinux.org is down from CI runners)
           curl -fsSL -o "$CACHE/list.json" \
             "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
+          mkdir -p "$CACHE/0.8.28"
           curl -fsSL -o "$CACHE/0.8.28/solc-linux-amd64-v0.8.28+commit.7893614a" \
             "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28+commit.7893614a"
           chmod +x "$CACHE/0.8.28/solc-linux-amd64-v0.8.28+commit.7893614a"
