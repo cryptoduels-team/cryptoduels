@@ -52,6 +52,8 @@ const SCOPE_ORDER = [
   { scope: 'backend', title: 'Backend (scope: worker, ws)' },
   { scope: 'frontend', title: 'Frontend (scope: frontend, lobby, games, wallet)' },
   { scope: 'shared', title: 'Shared (scope: shared)' },
+  { scope: 'web3', title: 'Other (web3)' },
+  { scope: 'design', title: 'Other (design)' },
   { scope: 'fullstack', title: 'Other (fullstack)' },
   { scope: 'all', title: 'Other (all)' },
   { scope: 'project', title: 'Other (project)' },
