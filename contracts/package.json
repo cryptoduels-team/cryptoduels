@@ -9,7 +9,7 @@
     "type-check": "tsc --noEmit",
     "storage:check": "node --import tsx scripts/storage-layout/cli.ts --check",
     "storage:update": "node --import tsx scripts/storage-layout/cli.ts --update",
-    "security:aderyn": "npx hardhat compile && aderyn --highs-only -x test,mocks,node_modules",
+    "security:aderyn": "aderyn --highs-only -x test,mocks,node_modules",
     "mutation:fixture": "node --import tsx scripts/mutation/cli.ts --config gambit-config-fixture.json --target test/Calculator.sol --output mutation-report-fixture.md --test-command pnpm --test-command hardhat --test-command test --test-command test/Calculator.test.ts",
     "mutation:vault": "node --import tsx scripts/mutation/cli.ts --config gambit-config-vault.json --target contracts/CryptoDuelsVault.sol --output mutation-report-vault.md --timeout-ms 180000",
     "mutation:resolver": "node --import tsx scripts/mutation/cli.ts --config gambit-config-resolver.json --target contracts/GameResolver.sol --output mutation-report-resolver.md --timeout-ms 180000",
