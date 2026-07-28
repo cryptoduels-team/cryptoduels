@@ -4,7 +4,7 @@ pragma solidity 0.8.28;
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
 import {MockUSDC} from "../../test/mocks/MockUSDC.sol";
-import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
+import {MockVRFCoordinator} from "../../test/mocks/MockVRFCoordinator.sol";
 import {VaultHandler} from "./Handler.t.sol";
 
 /**
