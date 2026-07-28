@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15/+ / 11.5.0+ + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-07-21. Latest: checkout@v6.1.0, setup-node@v7, upload-artifact@v7, cache@v6, pnpm/action-setup@v6. Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Critical 2026-07-20**: `actions/checkout@v6.1.0` blocks `pull_request_target` from forks by default — see CRITICAL section below. **2026-07-15**: Dependabot default package cooldown (Jul 14). **Jul 2026**: pnpm 11.7.0 via action-setup@v6, setup-node@v7 ESM migration, cache@v6 read-only for untrusted triggers. **Roadmap H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
+> Verificado: 2026-07-28. Latest: checkout@v6, setup-node@v7, upload-artifact@v7, cache@v6, pnpm/action-setup@v6. Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Critical 2026-07-20**: `actions/checkout@v6.1.0` blocks `pull_request_target` from forks by default — see CRITICAL section below. **Jul 2026**: Dependabot cooldown (14-2026-07-15), Agentic autofix (GA preview Jul 10), Code scanning AI security detections (Jul 14), GitHub Code Quality GA (Jul 20), npm install-time security deprecation (Jul 8), CodeQL 2.26.0 AI prompt injection (Jul 10), GitHub MCP Server next spec (Jul 23). **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
 ## Estado actual del proyecto: CI DESACTIVADO
 
@@ -195,6 +195,53 @@ Dependabot introduce default package cooldown: las actualizaciones de dependenci
 
 - Alineado con cooldown de 14 días post-Mini Shai-Hulud Wave 4 — Dependabot ahora fuerza el cooldown nativamente.
 - Si se usa `release-please-action`, verificar compatibilidad con cooldown (release-please mantiene sus propios timelines semver).
+
+### npm v12 — Security model (Jul 2026)
+
+npm v12 introduce cambios de seguridad que afectan CI workflows que usen npm (aunque CryptoDuels usa pnpm, pasos npm globales existen):
+
+- `allowScripts` defaults to `off` — npm install NO ejecuta postinstall scripts por defecto
+- `--allow-git` defaults to `none` — git dependencies bloqueadas
+- `--allow-remote` defaults to `none` — remote installs bloqueadas
+- `npm approve-scripts --allow-scripts-pending` — workflow para revisar y aprobar scripts pendientes
+- Allowlist de postinstall scripts en `package.json` (`scripts` field con validacion automatica) — lista blanca de scripts permitidos
+
+**Impacto en CryptoDuels**:
+- `npm install -g @railway/cli` en Railway deploy step — verificar que no dependa de postinstall scripts
+- Si se usa npm en algún step, añadir `--ignore-scripts` explícito o verificar con `npm ls --json`
+- npm v12 deprecates install-time security features (Jul 8 changelog) — migrar a pnpm audit para detección de vulnerabilidades
+
+### GitHub Code Quality GA (Jul 2026)
+
+GitHub Code Quality is now generally available (Jul 20, 2026). Permite definir quality gates via rulesets — el merge se bloquea si no pasa el quality gate. [fuente: https://github.blog/changelog/2026-07-20-github-code-quality-is-now-generally-available/]
+
+- **Configuración**: Settings → Branches → Branch protection rules → Add required status checks → GitHub Code Quality
+- **Organization-level targeting** (Jul 9): se puede aplicar a nivel de organization, no solo repo
+- **License estimate** (Jul 13): public preview — estima el coste de licencias GitHub Enterprise basado en usage
+- **Relevante para CryptoDuels**: cuando se reactive CI, se puede usar como gate adicional sobre type-check/lint/tests
+
+### GitHub MCP Server (Jul 2026)
+
+GitHub introduce agentic autofix para code scanning alerts (public preview, Jul 10). Copilot agent analiza el alert, genera el fix, y abre un PR automáticamente. [fuente: https://github.blog/changelog/2026-07-10/agentic-autofix-for-code-scanning-alerts-in-public-preview/]
+
+- **Relevante para CryptoDuels**: si se activa `slither.yml` workflow, los alerts de Slither pueden ser autofixed por Copilot agent — reduce tiempo de fix de security findings de horas a minutos
+- **Configuración**: desde el Security tab → Code scanning alerts → "Apply fix" → Copilot agent genera PR
+- **Workflow recomendado**: Code scanning runs → alerts generados → revisar autofix PR → merge si el fix es correcto
+- **Limitación**: preview — verificar quality del fix antes de merge. No todos los alerts son autofixables (los complejos requieren revisión manual)
+
+**Code scanning AI security detections** (Jul 14): Code scanning ahora muestra detecciones de seguridad AI en PRs — detecta prompt injection, insecure AI calls, y otros vectores de seguridad específicos de AI. [fuente: https://github.blog/changelog/2026-07-14/code-scanning-shows-ai-security-detections-on-pull-requests/]
+
+- **Relevante para CryptoDuels**: si se usan AI SDKs (OpenAI, Anthropic, Vercel AI) en el codebase, estos detectors pueden flaggear insecure patterns
+- CodeQL 2.26.0 añade AI prompt injection detection (Jul 10) — relevante para cualquier endpoint que reciba user input → LLM
+
+### GitHub Code Quality GA (Jul 2026)
+
+### GitHub MCP Server (Jul 2026)
+
+GitHub MCP Server soporta el próximo spec de MCP (Jul 23, 2026). [fuente: https://github.blog/changelog/2026-07-23-github-mcp-server-supports-the-next-mcp-specification/]
+
+- **Relevante**: permite a agents/agentic tools (Copilot agents, Seer) interactuar con la repo via MCP protocol — queries de code, PRs, issues programáticos
+- El MCP Server de GitHub es relevante para workflows agentic — se puede usar en pre-commit hooks para code review automatizado
 
 ## Templates por tipo de workflow
 
@@ -483,7 +530,11 @@ Cambios recientes relevantes:
 | **pnpm/action-setup@v6 — pnpm 11.7.0** | 2026-07 | pnpm v11 native. Update required: `version: 11.5.0` match `packageManager` |
 | **actions/cache@v6 read-only** | 2026-07 | `cache-private: true` para triggers no confiables (untrusted forks). ESM migration |
 | **Dependabot package cooldown** | 2026-07-14 | Cooldown default — bump deps pasan cooldown automático. Alineado con post-Wave 4 |
-| **Copilot CLI no necesita PAT en Actions** | 2026-07-02 | Si usamos Copilot CLI en workflows, simplifica config |
+| **Agentic autofix for code scanning** | 2026-07-10 | Preview — GitHub Copilot agent auto-fixes code scanning alerts; create PR with fix. Alineado con SaaS AI era |
+| **Code scanning: AI security detections en PRs** | 2026-07-14 | Code scanning muestra detecciones de seguridad AI (prompt injection, insecure AI calls) en PRs — nuevo panel Security tab |
+| **GitHub Code Quality GA** | 2026-07-20 | Quality gates via rulesets — se puede bloquear merge si fails quality gate. organization-level targeting. License estimate public preview |
+| **CodeQL 2.26.0: AI prompt injection** | 2026-07-10 | Nuevo detector de AI prompt injection attacks — relevante si el codebase usa LLMs/AI SDKs |
+| **GitHub MCP Server: next spec** | 2026-07-23 | Soporte nuevo spec de MCP — relevante para agentic workflows |
 
 ## Best practices (resumen)
 
@@ -508,6 +559,7 @@ Cambios recientes relevantes:
 |-------|-----|
 | `@latest` o `@master` en actions | SHA pin con comentario `# v6.1.0` |
 | `npm ci` o `npm install` en CI | `pnpm install --frozen-lockfile` (CryptoDuels usa pnpm 9.15+/11.5.0+) |
+| npm global install (ej: Railway CLI) | `npm i -g @railway/cli` con `NODE_OPTIONS='--no-warnings'`; npm v12 `allowScripts` off by default — global installs pueden fallar postinstall, verificar flags |
 | Tests sin local chain | Hardhat in-memory network (no fork mainnet en CI por costo RPC) |
 | Workflow monolítico | Jobs separados con `needs:` para paralelización |
 | Secrets hardcodeados | `${{ secrets.NAME }}` con least privilege |

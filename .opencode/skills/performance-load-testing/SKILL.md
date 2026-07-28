@@ -2,7 +2,7 @@
 
 name: performance-load-testing
 description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels: WS concurrent, matchmaking queue, message flood, reconnect storm. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load.
-verified: 2026-07-21
+verified: 2026-07-28
 versions:
   k6: "2.1.0"
   lhci-cli: "0.15.1"
@@ -31,7 +31,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-07-21. **k6 2.1.0 lanzado** (estable, 2026-06-30): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms para trend metrics (mejor precision), `k6 cloud test list` command, browser context proxy option, `k6/html` `single()` helper, OpenTelemetry HTTP Basic Auth exporter, `--vus` como execution shortcut, config file permissions tightened a 0o600. Sin breaking changes respecto a 2.0.0. **k6 2.0.0** (estable): import path cambió a `go.k6.io/k6/v2`, HTTP API server ya no arranca por defecto (pasar `--address`), easyjson reemplazado por stdlib `encoding/json`, executor `externally-controlled` eliminado. Scripts de usuario (JS/TS) y thresholds sin cambios. `k6/websockets` sigue siendo el módulo estable. **k6 Operator v1.0 estable** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. k6 Cloud free tier: 500 VUh gratuitos. Lighthouse CI sigue en 0.15.1 (LHCI v0.15.0: wizard default branch → main, viewer origin configurable desde CLI args). Lighthouse 13 requiere Node 22.19+, no soportado aún. `web-vitals` v5.3.0 latest: improved attribution data. Next.js 16.1+ incluye Turbopack Bundle Analyzer experimental nativo.
+> Verificado: 2026-07-28. **k6 2.1.0** (estable, 2026-06): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 2.0.0 breaking**: planned changes tracked at github.com/grafana/k6/issues/5062 — wait before migrating. **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
 
 ## Contexto CryptoDuels
 
@@ -170,6 +170,8 @@ k6 version  # verificar >= 2.1.0
 - `k6/websockets` sigue siendo el módulo estable (global event loop)
 - Auto-extension-resolution activo desde v1.7 — solo importar y k6 resuelve binarios
 - **k6 Operator v1.0 estable** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. Alternativa a cloud runners para staging Railway
+- **k6 v1.7.0**: automatic subcommand resolution (no xk6), `K6_SECRET_SOURCE`
+- **k6 v1.7.1**: security fix CVE-2026-33186 (grpc)
 
 ### k6 v2.1.0 — Nuevas features
 
@@ -207,7 +209,27 @@ k6 cloud test list  # listar tests cloud del account
 
 **Config file permissions**: archivos de config de k6 ahora se crean con permisos 0o600 (solo propietario).
 
-<!-- TODO(k6-native-histograms): verificar si los native histograms son estables en k6 2.1+ o si siguen experimentales. Fuente: https://github.com/grafana/k6/releases/tag/v2.1.0 -->
+**`k6 x` subcommand discovery**: `k6 x` lista los subcommands disponibles — auto-describing binary. Útil para AI agents driving k6.
+
+```bash
+k6 x  # lista agent, docs, explore, mcp, etc.
+```
+
+### k6 v2.0.0 — Breaking Changes Planeadas (watch)
+
+k6 v2.0.0 es la siguiente release planificada. Breaking changes en github.com/grafana/k6/issues/5062. **No migrar aún** — monitorear.
+
+> CryptoDuels: usar k6 2.1.0 (actual) que NO tiene breaking changes respecto a 2.0.0.
+
+### k6 v1.7.0 — Automatic Subcommand Resolution + K6_SECRET_SOURCE
+
+**Automatic subcommand resolution**: no más `xk6` builds manuales. Si un subcommand extension no está en el binary, k6 lo provisiona on-demand.
+
+```bash
+k6 x httpbin  # si no está en binary → k6 lo provisiona automáticamente
+```
+
+**`K6_SECRET_SOURCE`**: alternativa a `--secret-source` via env var, acepta la misma sintaxis.
 
 ### Scripts de Test
 

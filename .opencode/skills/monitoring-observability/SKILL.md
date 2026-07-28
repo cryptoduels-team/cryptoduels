@@ -37,7 +37,17 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubren el 95%.
 
-> **Versiones actuales (2026-07-21):** `@sentry/nextjs` ^10.67, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
+> **Versiones actuales (2026-07-28):** `@sentry/nextjs` ^10.67, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
+>
+> **Jul 2026 updates**:
+> - **Log structure best practices** (Jul 21 blog): stable event names, scalar attrs, dot-notation scoped keys, primitive values. Ver skill `sentry` para ejemplos
+> - **MongoDB query tracing con OTLP** (Jul 20 blog): Sentry + OTLP para trace queries DB con correlation a errors y replays
+> - **Next.js OTel export** (Jun 29 blog): `@vercel/otel` + env vars para exportar traces de Next.js a cualquier backend OTLP
+> - **Issue grouping mejorado** (Jun 12): 20% menos duplicados, nuevo modelo de grouping — impacta la calidad del debug workflow
+> - **Agent Tracing** (GA): product page en sentry.io — tracing para AI agents
+> - **Snapshots beta** (Jun 11): diff screenshots por commit — puede bloquear PR con cambios visuales
+> - **Log Pinning** (Jul 21): pin log lines para debug rapido
+> - **Sentry MCP Server** (mcp.sentry.dev): acceso programático a Sentry via MCP
 >
 > **Vercel Agent (Public Beta)**: puede instalar Analytics + Speed Insights automaticamente abriendo un PR. Util para bootstrap inicial — el codigo manual abajo sigue siendo valido.
 
@@ -48,6 +58,20 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubre
 Patron originado en Stripe/Honeycomb: al terminar cada request o accion significativa, emitir **un solo evento** con business context + execution context + correlation IDs. Ejemplo para `duel.resolved`: `{ action, trace_id, requestId, duelId, gameType, tierId, winner, prizeAmount, resolutionMs, vrfRequestId, operatorNonce, retries }` — todo en una fila, sin logs separados.
 
 Anti-patron: logs separados sin correlacion (`logger.info('VRF received')`, luego `logger.info('winner set')` — sin trace_id ni duelId comun). Ver `logging-best-practices` para formato y convenciones completas.
+
+## Log Structure Best Practices (Jul 2026)
+
+Sentry publica guia oficial sobre estructura de logs estructurados. [fuente: https://blog.sentry.io/structure-a-log/]
+
+Patrones que aplican a CryptoDuels (complementan el patron wide events):
+
+- **Event names**: `domain.action` en snake_case — ej. `duel.resolved`, `auth.login`, `deposit.completed`
+- **Attribute keys**: dot-notation scoped — ej. `duel.result`, `duel.winner_address`, `player.tier`
+- **Primitivos solo**: strings, numbers, booleans, arrays de primitivos. NUNCA objetos anidados
+- **Inline attributes**: no spreads ni helper-returned attributes — cada log self-contained
+- **Low-cardinality result**: `succeeded`, `failed`, `retried`, `canceled` para aggregation/alerting
+- **Units en numericos**: `entry_cents`, `prize_cents`, `latency_ms` (nunca sin unidad)
+- **No timing en logs**: timing va en spans (tracing), no en logs. Logs son trace-connected con spans
 
 ## Los 3 Pilares de Observabilidad
 
@@ -297,6 +321,23 @@ export async function GET() {
 > Ver `references/alerting-strategy.md` para la estrategia completa (P0-P3, canales, anti-fatigue).
 > Ver skill `sentry` para anti-patrones y checklist de produccion.
 
+## Issue Grouping Mejorada (Jun 2026)
+
+Sentry desplego nuevo modelo de issue grouping: 20% menos duplicados, halves incorrect merges. [fuente: https://sentry.io/changelog/enhancing-issue-grouping/]
+
+- Impacto en CryptoDuels: los errores de contratos (reverts similares) se agruparan mejor, menos ruido en el issue stream
+- Los errores de VRF callbacks (late, callback_late, resolved) se agrupan correctamente, no se duplican
+- El nuevo modelo usa ML para mejor clasificacion — ver https://blog.sentry.io/enhancing-issue-grouping/
+
+## Snapshots para Visual Regression (beta, Jun 2026)
+
+Diff screenshots por commit, puede bloquear PR con cambios visuales no intencionales. [fuente: https://sentry.io/changelog/snapshots-available-beta/]
+
+- Se integra con GitHub — los diffs aparecen como comentarios de PR
+- Puede configurar branch protection para bloquear PRs con cambios visuales
+- Los snapshots tambien se usan como contexto para Seer/Copilot agents
+- **Relevante**: detectar regresiones visuales en game UI, lobby, wallet flows antes de merge a main
+
 ## Accounting Invariant Monitoring
 
 The critical fund-safety invariant for CryptoDuels Vault:
@@ -511,6 +552,28 @@ Quick facts:
 - Sentry acepta exportar OTLP, asi que OTel + Sentry coexisten sin doble instrumentacion
 - **Sampling CryptoDuels**: prod `tracesSampleRate: 0.1` (10%), dev `1.0` (100%), errors siempre 100% — head-based es suficiente para MVP (ver referencia para tail-based cuando el volumen crezca)
 - **WS trace propagation**: embed `traceparent` como campo en el envelope de cada mensaje WS (WebSocket no tiene headers por mensaje). Cross-ref `message-protocol-design` para schema del envelope.
+
+### Next.js OTel export via `@vercel/otel` (Jun 2026 blog)
+
+Next.js 16 ya crea traces para tus requests. Con `@vercel/otel` + variables de entorno, se exportan a cualquier backend OTLP compatible. [fuente: https://blog.sentry.io/nextjs-export-traces-opentelemetry/]
+
+- Setup: `npm install @vercel/otel`, luego configurar `otel_exporter_otlp_endpoint` + `otel_service_name`
+- No requiere configuracion compleja — 2 env vars + package install
+- Exporta tanto HTTP traces como DB queries si estan instrumentados
+- **Relevante para CryptoDuels**: complementar `@sentry/nextjs` con `@vercel/otel` para exportar traces a Sentry OTLP endpoint, o a otro backend (Jaeger, Honeycomb, etc.)
+
+### MongoDB Query Tracing con Sentry OTLP (Jul 2026 blog)
+
+MongoDB query tracing con Sentry + OTLP. [fuente: https://blog.sentry.io/mongodb-query-tracing-dotnet-sentry/]
+
+- Patrón: instrumentar DB queries via OTel instrumentation, correlacionar con errors y replays en Sentry
+- Full correlation: cada query traceable desde el error hasta el replay de la sesion del usuario
+- **Relevante para CryptoDuels**: si se usa MongoDB (o cualquier DB) en el worker o infra, este pattern aplica
+- Los traces de DB aparecen automaticamente en el trace view de Sentry, correlacionados con errors
+
+### MongoDB query tracing pattern (generico)
+
+Para cualquier DB en el worker (ioredis, PostgreSQL, etc.), el pattern es:
 
 ### Metricas criticas CryptoDuels
 

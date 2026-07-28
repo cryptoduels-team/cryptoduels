@@ -6,7 +6,7 @@ description: >
 metadata:
   author: gentleman-programming
   version: "1.3"
-  verified: 2026-07-21
+  verified: 2026-07-24
   gh_cli: ">=2.95.0"
 scope: root
 auto_invoke:
@@ -251,6 +251,10 @@ gh pr edit <num> --add-reviewer @copilot
 
 Copilot is available as a reviewer option on all plans that include Copilot code review.
 
+### Copilot code review — customization & config (Jul 17, 2026)
+
+Copilot code review now supports **customization and configurability** improvements. Reviewers can configure review parameters via `--context`, `--ruleset`, and custom review prompts through the PR review template. Useful for CryptoDuels: create a review rule set that enforces GGA rules (security headers, CSP, WS validation) as part of every PR review.
+
 ### Read repo files without cloning (gh CLI ≥ 2.95.0)
 
 New preview commands let agents inspect repository content without a full checkout:
@@ -306,6 +310,41 @@ gh discussion comment 123       # comment on a discussion
 ```
 
 Preview — subject to change without notice.
+
+### Copilot CLI in Actions — no PAT needed (Jul 2, 2026)
+
+Copilot CLI can now run in GitHub Actions using the built-in `GITHUB_TOKEN` instead of a personal access token:
+
+```yaml
+jobs:
+  copilot-review:
+    permissions:
+      contents: read
+      copilot-requests: write  # required for Copilot CLI
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Copilot CLI review
+        run: copilot review --prompt "Check CSP headers"
+```
+
+**Impact**: no more PAT stored as `secrets.COPILOT_TOKEN`. The `GITHUB_TOKEN` is scoped to the repository, auto-rotated per-job, and auditable. Requires org-level policy "Allow use of Copilot CLI billed to the organization" enabled (default if existing "Copilot CLI" policy is enabled).
+
+### Dependabot default package cooldown (Jul 14, 2026)
+
+Dependabot now waits **3 days** after a new release before opening a version update PR. This default cooldown prevents merging compromised or broken releases the moment they ship. **Security updates still open immediately** — only version updates are delayed.
+
+**CryptoDuels impact**: version bump PRs (e.g., `pnpm upgrade` for React, Next.js) will now take 3+ days to surface. If you need immediate updates, override with `cooldown` option in `.github/dependabot.yml`:
+
+```yaml
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # cooldown: 0  # opt out (not recommended for production)
+    # cooldown: 7  # custom 7-day window
+```
 
 ---
 
@@ -456,3 +495,6 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 - [Auto-merge behavior change 2026-03-25](https://github.com/orgs/community/discussions/190610)
 - [gh CLI v2.95.0 — repo read-file / read-dir](https://github.com/cli/cli/releases/tag/v2.95.0)
 - [gh CLI v2.94.0 — Issue 2.0 & gh discussion](https://github.com/cli/cli/releases/tag/v2.94.0)
+- [Copilot CLI in Actions (no PAT) — Jul 2](https://github.blog/changelog/2026-07-02-copilot-cli-no-longer-needs-a-personal-access-token-in-github-actions/)
+- [Copilot code review customization — Jul 17](https://github.blog/changelog/2026-07-17-copilot-code-review-customization-and-configurability-improvements/)
+- [Dependabot default package cooldown — Jul 14](https://github.blog/changelog/2026-07-14-dependabot-version-updates-introduce-default-package-cooldown/)

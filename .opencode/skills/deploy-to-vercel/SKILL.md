@@ -19,6 +19,7 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 > Verificado: 2026-05-15. Deltas May 2026: (a) Next.js security release 13 advisories — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
 > Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo pagás CPU activa, no I/O idle.
+> Jul 2026 (v58.0.0, 2026-07-27): `vercel.toml` siempre habilitado (flag `VERCEL_TOML_CONFIG_ENABLED` removido). Support for Node.js Routing Middleware entrypoints through `proxy.entrypoint` with `proxy.matcher` path matching. Connect connectors via custom environment slug/ID.
 > Q1 2026 (vigente): Retención smart para previews con PR abierto; Native Deployment Checks; AI agent CLI (`discover`/`guide`); OAuth 2.0 Device Flow (legacy `--github`/`--gitlab`/`--bitbucket` removidos 26-Feb-2026).
 
 ```

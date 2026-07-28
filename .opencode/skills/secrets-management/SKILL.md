@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
-> Verificado: 2026-05-15. Refresh devops trimestral Q2. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown activo: 14 dias sin reintroducir Actions deshabilitadas** (cross-ref `github-actions-templates`). Verificacion previa 2026-05-02: Vercel Sensitive policy + incidente Apr 2026, Railway sealed workaround, OIDC immutable claims (Apr 23), Betterleaks emergente.
+> Verificado: 2026-07-21. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-07-24: secret scanning REST API + agentic autofix + npm v12 `allowScripts:off` + Copilot CLI GITHUB_TOKEN + Dependabot cooldown default. Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -265,11 +265,13 @@ GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados po
 3. **Rotate secrets regularly**
 4. **Implement least-privilege access**
 5. **Enable audit logging**
-6. **Use secret scanning** (TruffleHog, GitGuardian)
+6. **Use secret scanning** (Gitleaks + TruffleHog dual-strategy)
 7. **Mask secrets in logs**
 8. **Encrypt secrets at rest**
-9. **Use short-lived tokens** when possible
+9. **Use short-lived tokens** when possible (OIDC)
 10. **Document secret requirements** in `.env.example`
+11. **Add custom secret scanning patterns** for service-specific formats (REST API GA Jul 2026)
+12. **Run with npm v12 `allowScripts:off`** or pnpm equivalent — lifecycle scripts are a supply chain attack vector
 
 > **Windows:** Los hooks de git (pre-commit, commit-msg) deben usar `.mjs` (Node.js) para compatibilidad cross-platform. Ejemplo: `node .husky/pre-commit.mjs` en vez de shell scripts.
 
@@ -390,6 +392,93 @@ jobs:
 
 > `--only-verified` evita ruido — solo reporta secrets que el verifier confirmo activos contra el provider.
 
+### Secret scanning extended metadata + multipart validation (Jul 7, 2026)
+
+GitHub now surfaces enriched metadata for supported secret types: owner, creation/expiry dates, project context — surfacing across alert list filters, webhooks, and REST API. Some secret types now use **multipart validators** that combine key credentials with supplementary metadata (e.g., Alibaba Cloud key + host pair, Databricks token + workspace URL, Azure key + endpoint). Use `--extended-metadata` with TruffleHog for deeper validation against supported providers.
+
+### Secret scanning custom patterns via REST API (Jul 13, 2026, GA)
+
+GitHub now exposes full CRUD for secret scanning custom patterns via REST API at repo, org, and enterprise levels:
+
+```bash
+# List custom patterns
+curl -L -H "Authorization: Bearer $GITHUB_TOKEN" \
+  "https://api.github.com/repos/{owner}/{repo}/secret-scanning/custom-patterns"
+
+# Create a pattern
+curl -L -X POST -H "Authorization: Bearer $GITHUB_TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/{owner}/{repo}/secret-scanning/custom-patterns" \
+  -d '{
+    "pattern": "cryptoduels-api-[a-zA-Z0-9]{32}",
+    "name": "CryptoDuels API key",
+    "secret-type": "cryptoduels-api-key",
+    "url": "https://docs.cryptoduels.gg/api-keys",
+    "scope": "repository"
+  }'
+
+# Update a pattern
+curl -L -X PATCH -H "Authorization: Bearer $GITHUB_TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/{owner}/{repo}/secret-scanning/custom-patterns/{pattern_id}" \
+  -d '{"pattern": "...", "name": "Updated name"}'
+
+# Delete a pattern
+curl -L -X DELETE -H "Authorization: Bearer $GITHUB_TOKEN" \
+  "https://api.github.com/repos/{owner}/{repo}/secret-scanning/custom-patterns/{pattern_id}"
+```
+
+Dry runs and publish steps remain UI-only. Useful for CryptoDuels: add custom patterns for `OPERATOR_PRIVATE_KEY`, Railway sealed variable names, and any service-specific API key format that Gitleaks/TruffleHog default rules miss.
+
+### Agentic autofix for code scanning alerts (Jul 10, 2026 — public preview)
+
+GitHub Copilot can now assign code scanning alerts and autonomously generate, validate, and submit a fix via PR:
+
+1. Assign alert → `copilot-swe-agent[bot]` explores affected files
+2. Generates proposed fix
+3. Re-runs CodeQL to validate fix closes alert
+4. Opens draft PR with fix summary + validation steps
+
+**Requirements**: GitHub Code Security/Advanced Security + Copilot license with cloud agent enabled. Consumes **AI Credits** + GitHub Actions minutes. Replace free "Generate Fix" button with "Assign to Copilot" for any code scanning alert.
+
+For CryptoDuels: can be used on CI-integrated code scanning alerts (e.g., Secretlint misconfig, CSP misconfiguration alerts). Cost-controlled per-alert — not bulk-triggered.
+
+### Code scanning AI security detections on PRs (Jul 14, 2026 — public preview)
+
+Code scanning now surfaces AI-powered security detections on pull requests for languages/frameworks beyond CodeQL's built-in support. Detections are labeled with `AI` in PR checks. Informational only — do not block merges. Requires Enterprise policy approval + CodeQL default analysis enabled.
+
+**For CryptoDuels**: enable on `apps/web/` (TSX/Tailwind CSP patterns) and `apps/worker/` (Node.js security patterns) as a supplementary scanning layer alongside Gitleaks/TruffleHog.
+
+## npm v12 — install-time security defaults (Jul 8, 2026, GA)
+
+npm v12 GA turns on strict install-time security defaults — critical for CI pipelines where dependency scripts run automatically:
+
+| Default | Old behavior | New behavior |
+|---------|-------------|-------------|
+| `allowScripts` | runs on install | **off** — lifecycle scripts (`preinstall`, `install`, `postinstall`) and implicit `node-gyp` blocked |
+| `--allow-git` | resolves git deps | **`none`** — git dependencies must be explicitly allowed |
+| `--allow-remote` | resolves remote URLs | **`none`** — remote URL dependencies blocked |
+
+**Migration for CryptoDuels (pnpm workspace)**:
+
+pnpm is our package manager — it has its own `ignore-scripts` configuration, which provides comparable protection by default. However, if the monorepo ever migrates or if anyone uses npm within workspaces:
+
+```bash
+# Check which packages have lifecycle scripts
+npm ls --all 2>/dev/null | grep -i "postinstall\|install\|preinstall"
+
+# Approve specific scripts explicitly
+npm approve-scripts --allow-scripts-pending
+
+# The resulting allowlist goes in package.json
+```
+
+**2FA-bypass GAT deprecation** (Jul 8, 2026 — rollout Aug 2026 for account changes; Jan 2027 for publishing):
+
+npm granular access tokens with 2FA-bypass **will stop skipping 2FA** for account/organization/package management, and **will lose direct publishing** — publishing surface reduced to read + staged publish requiring human 2FA approval.
+
+**CryptoDuels impact**: if using 2FA-bypass tokens for CI publishing (e.g., npm publish via CI), migrate to **trusted publishing (OIDC)** or **staged publishing** with human approval.
+
 ## Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)
 
 ### Cadena de ataque (nuevo vector — OIDC extraction)
@@ -465,6 +554,8 @@ jobs:
 | Confiar en SLSA provenance post-Wave 4 | Malware con provenance válida | SLSA + hash pin + audit manual |
 | `pull_request_target` + `id-token: write` + checkout fork | OIDC token extraction desde memoria | Separar trust boundary — ver hardening arriba |
 | Unlimited approval sin multi-sig backup | Pérdida irreversible si se rota sin backup | Multi-sig Gnosis Safe como fallback (`gnosis-safe-multisig`) |
+| npm v12 `allowScripts` default on + postinstall hook | Dependency supply chain compromise en CI | `--allow-scripts=package:cmd` + `npm approve-scripts` review |
+| 2FA-bypass GAT para CI publishing | Sep 2026: pierde capacidad de account mgmt; Jan 2027: pierde publish directo | Trusted publishing OIDC o staged publishing |
 
 ## Related Skills
 
@@ -477,4 +568,4 @@ jobs:
 | Variables de entorno en monorepo Turborepo | `turborepo-monorepo` |
 | Deployment en Railway (OPERATOR_PRIVATE_KEY) | `railway-general-knowledge` |
 
-> Verificado: 2026-05-15 — Fuentes: thehackernews.com/2026/05/mini-shai-hulud-worm-compromises.html, advisories.gitlab.com/npm/@tanstack/history/CVE-2026-45321, stepsecurity.io/blog/mini-shai-hulud-is-back, wiz.io/blog/mini-shai-hulud-strikes-again (Wave 4 — OIDC extraction, cache poisoning), appsecsanta.com/sast-tools/gitleaks-vs-trufflehog (Gitleaks vs TruffleHog 2026 benchmarks), infisical.com/blog/best-secret-management-tools (Infisical vs Doppler 2026), pkgpulse.com/blog/infisical-vs-doppler-vs-hashicorp-vault-secrets-management-2026. Verificacion previa 2026-05-02 (Vercel Sensitive policy Feb 27, Railway sealed workaround, OIDC immutable claims Apr 23, Betterleaks emergente).
+> Verificado: 2026-05-15 — Fuentes: thehackernews.com/2026/05/mini-shai-hulud-worm-compromises.html, advisories.gitlab.com/npm/@tanstack/history/CVE-2026-45321, stepsecurity.io/blog/mini-shai-hulud-is-back, wiz.io/blog/mini-shai-hulud-strikes-again (Wave 4 — OIDC extraction, cache poisoning), github.blog/changelog/2026/07/07/secret-scanning-extended-metadata (Jul 7), github.blog/changelog/2026/07/07/secret-scanning-multipart-validation (Jul 7), github.blog/changelog/2026/07/01/secret-scanning-public-monitoring (Jul 1), github.blog/changelog/2026/07/01/secret-scanning-asana-ibm-messagebird-validators (Jul 1), github.blog/changelog/2026/07/10/agentic-autofix-code-scanning (Jul 10), npmjs.com/blog/npm-v12 (Jul 8), github.blog/changelog/2026/07/08/npm-install-security-gat-bypass2fa (Jul 8). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
