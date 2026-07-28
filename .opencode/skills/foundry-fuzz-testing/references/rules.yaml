@@ -101,23 +101,23 @@ rules:
     description: "Modern fuzz tests should use vm.assumeNoRevert() for pre-condition filtering (forge-std v1.10+)"
     severity: warn
 
-  - id: foundry-fuzz-testing/optimizer-enabled
-    type: config
-    target: "contracts/foundry.toml"
-    expect: "optimizer\\s*=\\s*true"
-    description: "Foundry v1.0.0+ disables optimizer by default — must be explicit for parity with Hardhat 3"
-    severity: error
-
-  - id: foundry-fuzz-testing/no-testfail-pattern
+  - id: foundry-fuzz-testing/err-keyword
     type: pattern
     target: "contracts/test/**/*.sol"
-    expect: "testFail_"
-    description: "Foundry v1.0.0 removed testFail* pattern — must use vm.expectRevert() instead"
-    severity: error
-
-  - id: foundry-fuzz-testing/test-revert-pattern
-    type: pattern
-    target: "contracts/test/**/*.sol"
-    expect: "test_revert_|expectRevert"
-    description: "Tests asserting reverts should use test_revert_ prefix + vm.expectRevert() (Foundry v1.0.0+)"
+    expect: "err\\("
+    description: "forge-std v1.16.1+ renamed error() to err(). Use err() for Solidity 0.8.35+ compatibility"
     severity: warn
+
+  - id: foundry-fuzz-testing/invariant-assert-macros
+    type: pattern
+    target: "contracts/test/invariants/**/*.sol"
+    expect: "assert(Gt|Eq|Lt|Ge|Le|Eq|NotEq|NotEq|ApproxEq|ApproxEq|NaN|NotNaN|ZeroAddress|NotZeroAddress|NotEq|NotEq)"
+    description: "Invariant functions should use assert* macros, not return bool (forge-std v1.16.1+ warns on bool returns)"
+    severity: warn
+
+  - id: foundry-fuzz-testing/expect-and-mock-call
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "expectAndMockCall"
+    description: "forge-std v1.16.0+ prefer expectAndMockCall over separate expectCall + mockCall for cleaner VRF mocks"
+    severity: suggest

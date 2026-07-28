@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-21 (TDD principles evergreen — fast-check 4.9.0 latest, Stryker 9.6.1 latest, hallazgos AI-TDD 2026 Q2-Q3)
+> Verificado: 2026-07-28 (refresh — Stryker 9.6.6 latest, fast-check 4.9.0 latest, AI-assisted TDD 6-steps, mutation >80% gate, Pyramid 2026 con contract+mutation layers)
 
 # Test-Driven Development (TDD)
 
@@ -273,6 +273,52 @@ CryptoDuels application:
 
 Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strategies, Walking Skeleton: ver `references/tdd-per-layer.md`.
 
+## Testing Pyramid 2026 + AI-Assisted TDD
+
+### Pyramid 2026 — 6 capas (actualización 2026)
+
+```
+         /\            E2E (Few)        Contract + Mutation (Nightly)
+        /  \                        Layer 6 (verificación de calidad)
+       /----\
+      /      \     Integration (Some)  Layer 5 (contratos entre servicio
+     /--------\      API, DB, WS, chain  y contratos on-chain)
+    /          \
+   /------------\   Unit (Many)          Layer 4 (unit tests)
+                    /---------------\   Layer 3 (PBT — propiedades)
+   /---------------\  \           /  /   Layer 2 (mutation score gateway)
+  / Static \   \    /   \       /  /    Layer 1 (linter + tipos TS)
+ /  (Lint  \   \/  /     \     /  /
+ / Types)  \   \  /       \   /  /
+/-----------\___\/___________\_/__/
+```
+
+| Layer | Cuándo | Herramienta |
+|-------|--------|-------------|
+| **1 — Static** | Commit | Biome (lint), TypeScript (type-check) |
+| **2 — Mutation** | Nightly CI | Stryker 9.6+ → gate **>80%** en código financiero |
+| **3 — PBT** | Nightly CI | fast-check 4.9+ → invariantes financieros |
+| **4 — Unit+Integration** | PR CI | Vitest 4.1+ → comportamiento unitario |
+| **5 — Contract** | Pre-deploy | Zod schema tests → fronteras consumer/provider |
+| **6 — E2E** | Post-merge / release | Playwright → flujos críticos reales |
+
+Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
+
+### AI-Assisted TDD — Workflow formalizado de 6 pasos (2026)
+
+El LLM puede acelerar TDD, pero NO puede saltarse el flujo. **6 pasos formales:**
+
+1. **Prompt de especificación**: El usuario describe comportamiento Deseado. LLM genera test FAILING.
+2. **Verify RED**: Se confirma que el test falla **por la razón correcta** (feature missing, no typo).
+3. **Green mínimo**: LLM escribe la implementación más simple posible.
+4. **Verify GREEN**: Tests pasan + otros tests no se rompieron.
+5. **Refactor**: Mejorar código sin cambiar comportamiento.
+6. **AI gate**: Si mutation score < **80%** en código financiero → marca como "review-required".
+
+> **No al "vibe coding" sin TDD**: LLM puede generar tests más rápido, pero siempre tests primero.
+
+Fonte: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
+
 ## TDD by Stack Layer
 
 | Layer | Runner | Mocks | Pattern |
@@ -364,13 +410,26 @@ Setup, ejemplos, breaking changes 3.x→4.x, race condition detection, model-bas
 
 ## Mutation Testing (resumen)
 
-Mide **calidad de tests**, no de código. Stryker introduce mutantes (`>` → `>=`) y verifica si tests los detectan. Mutante survived = blind spot. Target: 80%+ critical paths, 70%+ overall.
+Mide **calidad de tests**, no de código. Stryker introduce mutantes (`>` → `>=`) y verifica si tests los detectan. Mutante survived = blind spot.
 
 > **2026 trend**: organizations moving beyond coverage metrics toward mutation testing. Coverage 100% sin mutation = false confidence (tests pueden pasar con mutantes vivos boosting fault detection 50%). — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
 
 **Stack actual**: `@stryker-mutator/core` **9.6.1** (2026-04-10). Node 20+. Mutation switching mejora 20-70% performance. `vitest-runner` fix para Vitest 4.1 (`9.6.1`): mutant hitcount y coverage accuracy — critical para CryptoDuels worker con Vitest 4.1.10.
 
-**Critical targets en CryptoDuels**:
+### Nuevas capacidades Stryker 9.6.x (2026)
+
+- **`--testFiles` flag** (v9.5.1): mutation testing diff-scoped — solo mutar tests que tocan archivos cambiados, reduce runtime CI en 70%+. PR [stryker-js/#5713](https://github.com/stryker-mutator/stryker-js/pull/5713).
+- **Vitest fixtures** (`test.extend`) soporte nativo (PR [stryker-js/#5721](https://github.com/stryker-mutator/stryker-js/pull/5721)).
+- **`vitest related`** (v9.1.0): solo mutar tests relacionados con archivos cambiados — ideal para PR gates. PR [stryker-js/#5466](https://github.com/stryker-mutator/stryker-js/pull/5466).
+- **MSP — Mutation Server Protocol** (v9.1.0): arquitectura servidor para instrumentación eficiente. PR [stryker-js/#5086](https://github.com/stryker-mutator/stryker-js/pull/5086).
+- **Concurrency percentage-based** (v9.6.0): workers como % de CPU, no count fijo. PR [stryker-js/#5818](https://github.com/stryker-mutator/stryker-js/pull/5818).
+- **Stryker VS Code Plugin** (2025-11): mutation testing desde editor. [stryker-mutator.io/blog/vscode-plugin/](https://stryker-mutator.io/blog/vscode-plugin/).
+
+### AI-generated code gate
+
+> **2026 rule**: mutation testing threshold para AI-generated code: **>80%** mutation score obligatorio. AI produces code that passes tests but lacks intent alignment — mutation breaks that alignment by changing logic while tests still pass. Source: [imperialis.tech/](https://imperialis.tech/)
+
+### Critical targets en CryptoDuels
 | File | Por qué |
 |---|---|
 | `auth/origin-validator.ts` | Surviving `.endsWith()` mutant = CSWSH bypass |

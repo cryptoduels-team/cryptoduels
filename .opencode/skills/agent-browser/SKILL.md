@@ -16,7 +16,7 @@ CLI by Vercel Labs for AI-driven browser control. 100% native Rust daemon + dire
 no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwright).
 ~93% less context than Playwright MCP.
 
-`npm view agent-browser version` → latest is `0.32.3` (2026-07-19).
+`npm view agent-browser version` → latest is `0.33.0` (2026-07-23).
 Changelog: https://github.com/vercel-labs/agent-browser/releases (or npm view agent-browser versions).
 
 ## Instalación (Windows 11 + pnpm)
@@ -86,6 +86,13 @@ agent-browser pushstate <url>          # SPA client-side nav, sin page load
 agent-browser close                    # cierra browser (aliases: quit, exit)
 agent-browser close --all              # cierra TODAS las sesiones
 
+# Accessibility (0.33.0+) — axe-core WCAG audits nativos
+agent-browser a11y https://cryptoduels.gg
+agent-browser a11y https://cryptoduels.gg --tags wcag-aa,wcag-aaa
+agent-browser a11y https://cryptoduels.gg --selector "#main"
+agent-browser a11y https://cryptoduels.gg --iframes
+agent-browser a11y https://cryptoduels.gg --json
+
 # Snapshot (accesibility tree + refs)
 agent-browser snapshot -i              # interactivos solamente (>0.22.0)
 agent-browser snapshot -s "#selector"  # scope a selector CSS
@@ -104,6 +111,12 @@ agent-browser hover @e3
 agent-browser select @e4 "option"
 agent-browser keyboard type "texto"    # type sin selector, keystrokes reales (0.29.0+)
 agent-browser keyboard inserttext "texto"  # insert sin eventos key (0.29.0+)
+
+# getByRole mejorado (0.32.4+) — matches implicit ARIA roles + browser-computed
+# accessible names, case-insensitive substring matching
+agent-browser find role button "Conectar"
+agent-browser find role link "Cómo funciona"
+# Element-not-found errors ahora preservan locator detail (0.32.4+)
 
 # Captura
 agent-browser screenshot page.png
@@ -222,10 +235,13 @@ agent-browser network request <requestId>
 agent-browser network route "**/api/duels" --abort
 agent-browser network route "**/api/auth" --body '{"user":{"id":1}}'
 
-# HAR capture
+# HAR capture (0.32.3+)
 agent-browser network har start
 agent-browser network har start --content text  # embed text response bodies
+agent-browser network har start --content mode  # configurable modes
 agent-browser network har stop output.har
+# derive-client: genera API clients desde HAR (0.32.3+)
+# agent-browser derive-client output.har
 ```
 
 ## Clipboard (0.19.0+)
@@ -539,14 +555,37 @@ agent-browser incluye features de seguridad para despliegues de agentes AI:
 
 > **WebRTC containment**: Cuando `--allowed-domains` está activo, las conexiones peer
 > WebRTC (STUN, TURN, DNS) se deshabilitan para prevenir bypass de HTTP interception.
+> **0.32.0+**: Security hardening — domain allowlists bloquean WebRTC bypasses.
+> **0.32.2+**: Eve extension actualizada a 0.25.1 (mejor interception coverage).
 
 ## QA Patterns para CryptoDuels
 
 Ver `references/qa-patterns.md` para workflows completos de:
 - Smoke test landing → lobby → matchmaking → duelo
 - Responsive testing (mobile/tablet/desktop)
-- Verificación de accesibilidad
+- Verificación de accesibilidad — `agent-browser a11y` (0.33.0+, axe-core WCAG)
 - Comparación visual producción vs staging
+
+### WCAG Accessibility Audit (0.33.0+)
+
+Nuevo comando nativo con axe-core — reemplaza auditorías manuales:
+
+```bash
+# Audit completo WCAG AA
+agent-browser a11y https://cryptoduels.gg
+
+# WCAG AAA + tags específicos
+agent-browser a11y https://cryptoduels.gg --tags wcag-aa,wcag-aaa
+
+# Scope a sección específica
+agent-browser a11y https://cryptoduels.gg/duel/123 --selector "#duel-content"
+
+# Incluir iframes (widgets, embeds)
+agent-browser a11y https://cryptoduels.gg --iframes
+
+# JSON para parsing programático (CI/CD)
+agent-browser a11y https://cryptoduels.gg --json > a11y-report.json
+```
 
 ## Anti-Patrones
 
@@ -590,10 +629,14 @@ Ver `references/qa-patterns.md` para workflows completos de:
 
 | Versión | Cambio clave |
 |---------|-------------|
-| 0.32.0+ | eve extension, domain allowlist hardening (WebRTC bypass) |
+| 0.33.0+ | `agent-browser a11y` — axe-core WCAG audits, tag filtering, selector scoping, iframe-aware, MCP tool |
+| 0.32.4+ | `find role` improved (implicit ARIA roles, case-insensitive substring), element-not-found preserves locator detail |
+| 0.32.3+ | HAR response body capture configurable, derive-client skill (API client gen from HAR) |
+| 0.32.2+ | Eve extension 0.25.1 |
+| 0.32.0+ | Security hardening — domain allowlist WebRTC bypass blocking, eve extension |
 | 0.31.2+ | WebGPU launch preset, autosave periódico |
 | 0.31.0+ | restore workflow, stable session IDs, autosave |
-| 0.32.3 (latest) | HAR response body capture, derive-client skill |
+| 0.32.3 (latest anterior) | HAR response body capture, derive-client skill |
 | 0.30.0+ | URL wait glob patterns (`**/lobby`) |
 | 0.30.0+ | `agent-browser read` command (texto agent-amigable) |
 | 0.29.0+ | `keyboard type`/`inserttext` sin selector, sandbox package |

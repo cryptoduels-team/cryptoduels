@@ -1,6 +1,6 @@
 ---
 name: react-component-testing
-description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(). Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock.
+description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(), jest-dom 7.0 toContainAnyBy/toContainOne, jsdom 30 CSS changes, Vitest 5 migration. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock, toContainAnyBy, toContainOneBy, jsdom 30, Vitest 5 migration.
 scope: frontend
 auto_invoke:
   - "Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router"
@@ -8,13 +8,13 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-07-27
+> Verificado: 2026-07-28
 
 ## Stack
 
-- Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.x**
-- Environment: `jsdom` **29.1.1**, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
-- React 19.2.8 (Jun 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+- Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.0.0**
+- Environment: `jsdom` **30.0.0**, globals enabled. Requires Vite >= 6.0 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
+- React 19.2.7 (Jun 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 
 > **React 19.2.7 form deprecation**: `FormEvent` is deprecated in favor of `SubmitEvent` for form handler types. When typing form onSubmit callbacks:
 > ```tsx
@@ -28,6 +28,10 @@ auto_invoke:
 > **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically.
 
 > **`act` in React 19**: Import from `@testing-library/react` or `react` — NOT from `react-dom/test-utils` (deprecated). React 19 downgrades unwrapped-update warnings from `console.error` → `console.warn`. `render`, `renderHook`, and `fireEvent` are already wrapped in `act` by RTL — only use explicit `act()` for imperative state updates inside `renderHook`.
+
+> **Node.js 22 required**: jsdom 30 and @testing-library/jest-dom 7.0 require Node.js >= 22.22.2. Vitest 4.x supports Node 20+, but the jsdom environment pulls in the 22 requirement. Vitest 5.0 beta also mandates Node 22. Upgrade the dev environment when ready.
+
+> **jsdom 30 changes**: `CSS.escape()` and `CSS.supports()` now available. `getComputedStyle()` converts length values to pixels (previously kept CSS units). No breaking changes for RTL tests but note for pixel-based assertions.
 
 ## 1. Setup
 
@@ -79,24 +83,6 @@ import '@testing-library/jest-dom';
 - Mocks: `src/test/__mocks__/motion.tsx` (global motion package replacement)
 
 ## 3. Basic Patterns
-
-### RTL v16 + jest-dom v7 setup
-
-RTL v16 moved `@testing-library/dom` and `@types/react-dom` to peer dependencies.
-jest-dom 7.0.0+ is the compatible version (project: `^7.0.0`). Install explicitly:
-
-```bash
-pnpm add -D vitest @testing-library/react @testing-library/user-event @testing-library/jest-dom jsdom @vitejs/plugin-react
-```
-
-> **jest-dom v7 new matchers** (source: [testing-library/jest-dom v7 migration guide](https://github.com/testing-library/jest-dom?tab=readme-ov-file#jest-dom-v7-migration-guide)):
-> - `toHaveDescendant` — check if element has a descendant matching a selector/query
-> - `toHaveAccessibleErrorMessage` — accessibility assertions per WAI-ARIA 1.3
-> - `toHaveAccessibleDescription` — prefer over `toHaveAttribute('aria-describedby', ...)`
-> - `toHaveFormFields` — check form fields by labels (names as array)
-> - `toBeInTheDocument` — alias for `toBeInTheDocument()` (deprecates old name)
-
-> **RTL v16 breaking** ([#1305](https://github.com/testing-library/react-testing-library/issues/1305)): `@testing-library/dom` moved to peer dep. Must be installed explicitly alongside RTL v16. `@types/react-dom` also peer dep — required for typechecking RTL imports.
 
 ### render + screen
 
@@ -251,12 +237,6 @@ await user.keyboard('{Tab}');
 expect(screen.getByRole('button', { name: /depositar/i })).toHaveFocus();
 ```
 
-> **jest-dom v7 new a11y matchers** (source: [jest-dom v7 release](https://github.com/testing-library/jest-dom/releases)):
-> - `toHaveAccessibleErrorMessage` — WAI-ARIA 1.3 error message assertions
-> - `toHaveAccessibleDescription` — check aria-describedby resolution (not raw attribute)
-> - `toHaveDescendant` — `expect(container).toHaveDescendant('.some-class')`
-> - `toHaveFormfields` — `expect(form).toHaveFormFields(['name', 'email'])`
-
 ## 8. Server Components & Server Actions
 
 | Layer | How to test |
@@ -376,6 +356,23 @@ it('renders GameCard', () => {
 
 Requires baseline images in `__screenshots__/`. Compare rendered DOM snapshots to detect visual regressions.
 
+### jest-dom 7.0 — New matchers
+
+Multiple element query matchers for accessibility testing:
+
+```ts
+// Match any of multiple elements (e.g., all game type icons)
+expect(screen.container).toContainAnyByRole(['img', 'button']);
+
+// Match exactly one element matching criteria
+expect(screen.getByRole('status')).toContainOneByRole('alert');
+```
+
+Legacy matchers still available from jest-dom 6.x:
+- `toBePartiallyPressed` — semantic button pressed state (v6.8)
+- `toAppearBefore` / `toAppearAfter` — DOM order assertions (v6.9)
+- `toHaveTextContent` — substring match (non-strict in 6.x, strict exact-match in Vitest 5 beta)
+
 ### `expect.assert` for type narrowing (Vitest 4.0)
 
 Narrow assertion arguments to specific types — useful for numeric assertion counts in tests:
@@ -398,21 +395,27 @@ vi.when(() => writeTx.mock.calls.length > 0, async () => {
 
 Forward-looking — not yet stable in Vitest 4.x, but watch for adoption.
 
-### Vitest 5 beta — breaking changes to plan for (beta.5/beta.6, Jul 2026)
+### Forward-looking: Vitest 5 beta (breaking changes to watch)
 
-Source: [v5.0.0-beta.5 breaking changes](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5), [v5.0.0-beta.6 breaking changes](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)
+- `toHaveTextContent` is now **strict** (exact match) — use `toMatchTextContent` for substring
+- `vi.mock` hoistable methods must be at top level
+- Benchmark public API rewritten
+- Requires Node.js 22 and Vite 6.4+
+- `clearMocks: true` is now default behavior (matches current config)
+- `@vitest/runner` moved inline (no separate package)
+- Reporters output moved to `.vitest` directory
+- `webdriverio` package removed
+- New `vi.when()` API for delayed mock implementations — now stable in Vitest 5
 
-- **Clear mocks by default** before each test (via `clearMocks`) — `vi.mock()` may auto-clear between tests
-- **`toHaveTextContent` strict** (exact match) — use `toMatchTextContent` for substring matching
-- **`vi.mock` hoistable methods must be top-level** — non-top-level `vi.mock` calls throw
-- **Remove `@vitest/runner` package** — inlined into vitest, don't import directly
-- **Don't lookup config from ancestor directories** — `vitest.config.ts` must be in workspace root
-- **`@sinonjs/fake-timers` updated** — new `Temporal` API mocking support
-- **`--repeats` CLI now native** — promoted to stable (was 4.1 feature)
-- **Coverage: `thresholds.perFile` accepts object** — more granular per-file thresholds
-- **No `webdriverio` package** — removed, use `playwright` or `puppeteer` browser mode instead
+### Migration path: Vitest 4 → 5
 
-Source: [Vitest changelog](https://github.com/vitest-dev/vitest/releases)
+| Change | Action |
+|--------|--------|
+| `toHaveTextContent` strict | Replace with `toMatchTextContent` where substring matching needed |
+| `vi.mock` hoisting | Move `vi.mock()` calls to top level of test files |
+| `clearMocks` default | Already in config — no action needed |
+| Reporters → `.vitest` | Update any reporter output file paths |
+| Node 20 → 22 | Upgrade dev environment |
 
 ## 10. CryptoDuels — Domain testing notes
 

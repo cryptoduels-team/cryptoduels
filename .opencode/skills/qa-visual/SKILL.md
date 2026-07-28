@@ -28,7 +28,7 @@ cross-references:
   - playwright-best-practices
 ---
 
-> Verificado: 2026-07-28. agent-browser 0.33.0 (npm). Playwright 1.62.0 (latest stable). `toHaveScreenshot` built-in desde v1.27. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: WebP screenshots (`.webp` name → lossless; `quality` param → lossy), AbortSignal cancel en operaciones y assertions, `retryStrategy: 'isolated'`, `reporter.preprocess()`, `scroll` option (`"auto"`/`"none"`), MCP bundled (`npx playwright mcp`), Docker `noble` (Ubuntu 24.04) reemplaza `jammy`, Debian 11 removido. Docker baselines: `mcr.microsoft.com/playwright:v1.62.0-noble`.
+> Verificado: 2026-07-28. agent-browser 0.33.0 (npm). Playwright 1.62.0 (latest stable, released 2026-07-24). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP bundleado (`npx playwright mcp`). Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
 > WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automaticamente, 0 falsos positivos.
@@ -65,7 +65,7 @@ Two-track visual QA system for CryptoDuels:
 ### Prerequisites
 
 - Dev server running (do NOT auto-start — verify with user)
-- `agent-browser` CLI available (>= 0.26.0; `pnpm add -g agent-browser`, NEVER `npm i -g`)
+- `agent-browser` CLI available (>= 0.33.0; `pnpm add -g agent-browser`, NEVER `npm i -g`)
 - Chrome running on CDP 9222 (user preference, see `feedback_use_agent_browser`)
 - For Web3 checks: app must have mock/demo mode (wallet extensions cannot be automated)
 - Optional: `agent-browser doctor` for one-shot env diagnostic
@@ -87,7 +87,7 @@ Two-track visual QA system for CryptoDuels:
 6. Detect framework (Next.js 16.2, React 19)
 7. Note: record baseline state for comparison
 
-### Key commands (agent-browser >= 0.26.0)
+### Key commands (agent-browser >= 0.33.0)
 
 | Command | Use |
 |---------|-----|
@@ -99,6 +99,7 @@ Two-track visual QA system for CryptoDuels:
 | `agent-browser tab new --label lobby` | Tab with memorable label (interchangeable with `t1`, `t2`) |
 | `agent-browser --content-boundaries` | Output delimiters (prompt injection defense) |
 | `agent-browser --allowed-domains *.cryptoduels.team` | Domain allowlist (CryptoDuels mainnet/testnet) |
+| `agent-browser a11y [url]` | Native WCAG 2.2 accessibility audit with axe-core (since 0.33.0) |
 
 ### Phase 3: Explore (per page)
 
@@ -139,15 +140,15 @@ For each discovered page:
   - **2.5.7 Dragging Movements**: all drag actions must have single-pointer alternative — relevant for tier sliders or reorder
   - **2.5.8 Target Size (Min)**: 24x24 CSS px minimum — verify game buttons on mobile (375px)
 - Inject axe-core via agent-browser:
-  - `agent-browser exec "axe.run().then(r => r.violations)"` (requires axe-core in window or inject via `--script`)
-  - axe detects ~57% of WCAG issues automatically, 0 false positives
+  - Prefer: `agent-browser a11y [url]` (native axe-core audits since 0.33.0 — WCAG tag filtering, selector scoping, iframe-aware)
+  - Fallback (inline): `agent-browser exec "axe.run().then(r => r.violations)"` (requires axe-core in window or inject via `--script`)
+  - Native `a11y` detects ~57% of WCAG issues automatically, 0 false positives, no inline script needed
+- `agent-browser find` now matches implicit ARIA roles (`<h2>` → heading, `<ul>` → list) — mirrors Playwright's `getByRole` (>= 0.32.4)
 - Normative references: WCAG 2.0/2.1/2.2 A/AA/AAA, Section 508, EN 301 549, RGAA, ADA
 
 ### Phase 4: Web3 Checks (CryptoDuels-specific)
 
 Visual-only — cannot interact with real wallet extensions (MetaMask, Ronin Wallet). For Tanto Widget/Waypoint use mock/demo mode.
-
-**WebAuthn/passkeys (Playwright 1.62.0+)**: `browserContext.storageState` with `credentials` option now includes virtual WebAuthn credentials, so passkeys can be persisted and re-seeded into later contexts. Useful if CryptoDuels adds WebAuthn-based auth in the future.
 
 **Key screens to verify**
 
@@ -201,6 +202,9 @@ export default defineConfig({
       animations: 'disabled',   // Disable CSS animations for stable capture
     },
   },
+  // Isolated retries: run all retries at end, one by one, minimize interference (v1.62+)
+  // retries: 2,
+  // retryStrategy: 'isolated',
 });
 ```
 
@@ -209,14 +213,14 @@ export default defineConfig({
 Always disable animations before capturing. Two complementary approaches:
 
 ```ts
-// Option A: Playwright built-in (preferred)
-await expect(page.locator('#hero')).toHaveScreenshot('hero.png', {
+// Option A: Playwright built-in (preferred) — WebP snapshots (lossless by default)
+await expect(page.locator('#hero')).toHaveScreenshot('hero.webp', {
   animations: 'disabled',
 });
 
 // Option B: emulateMedia for prefers-reduced-motion (also disables GSAP/Framer)
 await page.emulateMedia({ reducedMotion: 'reduce' });
-await expect(page.locator('#duel-screen')).toHaveScreenshot('duel-idle.png');
+await expect(page.locator('#duel-screen')).toHaveScreenshot('duel-idle.webp');
 ```
 
 `animations: 'disabled'` handles CSS transitions. `reducedMotion: 'reduce'` also signals JS animation libraries (Framer Motion, GSAP) to skip animations — use both for maximum stability.
@@ -227,15 +231,15 @@ These are the screens that MUST have visual regression coverage:
 
 | Test | Component | Viewports |
 |------|-----------|-----------|
-| `hero-landing` | Landing hero section | mobile, tablet, desktop |
-| `wallet-connect-modal` | Tanto Widget connect modal | mobile, desktop |
-| `deposit-modal` | USDC deposit form | mobile, desktop |
-| `duel-idle` | Duel screen before start | mobile, desktop |
-| `duel-active` | Duel animation mid-run | desktop (reduced motion) |
-| `duel-result-win` | Win result state | mobile, desktop |
-| `duel-result-loss` | Loss result state | mobile, desktop |
-| `withdraw-modal` | USDC withdraw form | mobile, desktop |
-| `lobby-list` | Duel list with tiers | mobile, desktop |
+| `hero-landing` | Landing hero section | mobile, tablet, desktop | `.webp` (lossless) |
+| `wallet-connect-modal` | Tanto Widget connect modal | mobile, desktop | `.webp` (lossless) |
+| `deposit-modal` | USDC deposit form | mobile, desktop | `.webp` (lossless) |
+| `duel-idle` | Duel screen before start | mobile, desktop | `.webp` (lossless) |
+| `duel-active` | Duel animation mid-run | desktop (reduced motion) | `.webp` (lossless) |
+| `duel-result-win` | Win result state | mobile, desktop | `.webp` (lossless) |
+| `duel-result-loss` | Loss result state | mobile, desktop | `.webp` (lossless) |
+| `withdraw-modal` | USDC withdraw form | mobile, desktop | `.webp` (lossless) |
+| `lobby-list` | Duel list with tiers | mobile, desktop | `.webp` (lossless) |
 
 ### Mobile viewports
 
@@ -255,11 +259,11 @@ CryptoDuels uses dark mode by default. If light mode is ever added, capture both
 ```ts
 // Dark (default)
 await page.emulateMedia({ colorScheme: 'dark' });
-await expect(page.locator('#hero')).toHaveScreenshot('hero-dark.png');
+await expect(page.locator('#hero')).toHaveScreenshot('hero-dark.webp');
 
 // Light (if implemented)
 await page.emulateMedia({ colorScheme: 'light' });
-await expect(page.locator('#hero')).toHaveScreenshot('hero-light.png');
+await expect(page.locator('#hero')).toHaveScreenshot('hero-light.webp');
 ```
 
 Dark mode visual regression is critical for token drift: a `bg-background-subtle` that accidentally resolves to `#131316` still passes — only visual regression catches the drift if the token value changes.
@@ -269,14 +273,14 @@ Dark mode visual regression is critical for token drift: a `bg-background-subtle
 **Anti-pattern: full-page screenshots**
 ```ts
 // WRONG — slow, noisy, hard to triage failures
-await expect(page).toHaveScreenshot('full-page.png');
+await expect(page).toHaveScreenshot('full-page.webp');
 ```
 
 **Correct: scope to the critical component**
 ```ts
 // CORRECT — fast, targeted, precise failure messages
-await expect(page.locator('[data-testid="duel-card"]')).toHaveScreenshot('duel-card.png');
-await expect(page.locator('[data-testid="wallet-modal"]')).toHaveScreenshot('wallet-modal.png');
+await expect(page.locator('[data-testid="duel-card"]')).toHaveScreenshot('duel-card.webp');
+await expect(page.locator('[data-testid="wallet-modal"]')).toHaveScreenshot('wallet-modal.webp');
 ```
 
 Full-page screenshots are slow (full render time), generate large diffs, and make failures hard to triage. Always scope to the smallest meaningful component.
@@ -284,7 +288,7 @@ Full-page screenshots are slow (full render time), generate large diffs, and mak
 ### Masking dynamic content
 
 ```ts
-await expect(page.locator('#lobby')).toHaveScreenshot('lobby.png', {
+await expect(page.locator('#lobby')).toHaveScreenshot('lobby.webp', {
   mask: [
     page.locator('[data-testid="active-duel-count"]'), // changes in real-time
     page.locator('[data-testid="timestamp"]'),          // always different
@@ -302,15 +306,43 @@ await expect(page.locator('#lobby')).toHaveScreenshot('lobby.png', {
 | Component with gradients | `maxDiffPixelRatio: 0.02` | GPU rendering can vary slightly |
 | Exact token check | `maxDiffPixelRatio: 0` | Zero tolerance — catch any color drift |
 
+### AbortSignal cancellation (v1.62+)
+
+All operations and web-first assertions accept `signal` for cancellation — useful for timeout guards:
+
+```ts
+const controller = new AbortController();
+const timeout = setTimeout(() => controller.abort(), 10_000);
+
+await expect(page.getByText('Duel Resolved')).toBeVisible({ signal: controller.signal });
+
+clearTimeout(timeout);
+```
+
+### locator.waitForFunction() (v1.62+)
+
+Wait until an element function returns truthy — ideal for waiting on client-side state before screenshot:
+
+```ts
+// Wait for game animation container to have loaded its frames
+await expect(page.locator('#game-visual')).waitForFunction(
+  el => el.children.length > 0,
+  { timeout: 5000 },
+);
+await expect(page.locator('#game-visual')).toHaveScreenshot('game-visual.webp', {
+  animations: 'disabled',
+});
+```
+
 ### Font rendering consistency (CI)
 
 Font rendering is OS-level, not specced — the same font renders differently on Linux CI vs Windows/macOS locally. This is the #1 source of false positives in visual regression.
 
 **Solution hierarchy (best to acceptable):**
 
-1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift. Use `noble` (Ubuntu 24.04) — `jammy` deprecated in v1.62.0, Debian 11 fully removed.
+1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift.
     ```bash
-    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.62.0-noble \
+    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.62.1-jammy \
       npx playwright test --update-snapshots
     ```
 
@@ -323,45 +355,6 @@ Font rendering is OS-level, not specced — the same font renders differently on
 3. **`maxDiffPixelRatio: 0.01`** — last resort. Allows 1% pixel difference to absorb font anti-aliasing noise. Masks real regressions if too high.
 
 **Rule**: generate baselines IN CI (or Docker), not locally. Never commit locally-generated baselines to the repo.
-
-### WebP screenshots (Playwright 1.62.0+)
-
-Baselines can use WebP format for smaller git storage — lossless by default at quality 100.
-
-```ts
-// Visual regression — lossless WebP (default quality 100)
-await expect(page.locator('#hero')).toHaveScreenshot('hero.webp');
-
-// Standalone screenshot — trade quality for size
-await page.screenshot({ path: 'hero.webp', type: 'webp', quality: 70 });
-```
-
-WebP baselines are ~30-60% smaller than PNG on complex UIs. Use `.webp` extension for the snapshot name — Playwright auto-detects and stores in WebP.
-
-### AbortSignal cancellation (Playwright 1.62.0+)
-
-Cancel long-running actions, navigations, waits, and assertions with `AbortSignal`:
-
-```ts
-const controller = new AbortController();
-setTimeout(() => controller.abort(), 2000);
-
-await expect(page.locator('#loading')).toBeHidden({ signal: controller.signal });
-```
-
-Useful in CI where flaky tests need programmatic timeout enforcement beyond Playwright's default.
-
-### Isolated retries (Playwright 1.62.0+)
-
-Run retries at the end of the suite in a single worker to minimize interference:
-
-```ts
-// playwright.config.ts
-export default defineConfig({
-  retries: 2,
-  retryStrategy: 'isolated', // default: 'immediate'
-});
-```
 
 ### Baseline management
 
@@ -491,8 +484,9 @@ Issues: {count} ({count} auto-fixed)
 - **Playwright baselines are platform-specific**: a baseline generated on Windows will not match a Linux CI run. Never commit Windows-generated baselines.
 - **Local file access**: for validating local PDFs/HTML (e.g. offline previews), use `--allow-file-access` (not applicable to MVP, useful for future PWA).
 - **Domain allowlist is bare-domain inclusive**: `*.cryptoduels.team` also matches `cryptoduels.team` without subdomain (no need for both rules).
-- **Docker noble (v1.62.0+)**: `jammy` deprecated, `noble` (Ubuntu 24.04) is the new default. Debian 11 fully removed. Use `mcr.microsoft.com/playwright:v1.62.0-noble`.
-- **WebP baselines (v1.62.0+)**: Use `.webp` extension for snapshots — lossless by default (~30-60% smaller than PNG). Use `quality: 70` for lossy standalone screenshots.
+- **WebP snapshots use `.webp` extension**: `.png` extension still produces PNG output. Playwright auto-detects format by extension — name your snapshot file with `.webp` for lossless compression (quality 100 default) or lossy with `page.screenshot({ quality: 50 })`. WebP reduces file size ~60-80% vs PNG with no quality loss at quality 100.
+- **Isolated retries** (`retryStrategy: 'isolated'`): default `'immediate'` retries as soon as a worker is free; `'isolated'` runs ALL retries at the end, one by one in a single worker, to minimize interference with rest of suite — useful for flaky visual tests.
+- **AbortSignal on assertions**: `toHaveScreenshot({ signal })` or `toBeVisible({ signal })` for timeout guards — does NOT disable the default timeout; pass `timeout: 0` to disable it.
 
 ---
 
