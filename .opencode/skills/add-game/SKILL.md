@@ -42,8 +42,8 @@ metadata:
 >
 > Cross-ref `commit-reveal-games` skill ONLY when player CHOICE must stay hidden until both reveal (post-MVP). For VRF-instant + pre-game choice (CoinFlip CARA/CRUZ) use the `choices` parameter in `interpretResult` — NOT commit-reveal.
 
-> Verificado: 2026-07-21 (Q3 refresh). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
-> **Q3 2026 stack**: Next.js 16.2.10 + React 19.2.7 + Wagmi v2 + viem 2.55.2 + Tailwind 4.2.2 (pinned) + `motion/react` (Framer Motion rebrand) + ws 8.20.1 + Zod 4 + Solidity 0.8.28 (Ronin L2 post-hardfork) + Hardhat 3.10.0 + OpenZeppelin v5.6.1/upgradeable v5.1.0 + rocketh 0.19.x. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
+> Verificado: 2026-07-28 (Q3 refresh). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> **Q3 2026 stack**: Next.js 16.2.11 + React 19.2.8 + Wagmi v2 + viem 2.55.8 + Tailwind 4.2.2 (pinned) + `motion/react` (Framer Motion rebrand) + ws 8.20.1 + Zod 4 + Solidity 0.8.36 (Ronin L2 post-hardfork) + Hardhat 3.11.x + OpenZeppelin v5.6.1/upgradeable v5.1.0 + rocketh 0.19.x. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
 
 # Add Game — End-to-End Guide
 
@@ -192,6 +192,7 @@ Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tien
 | 13 | **Animations sin `prefers-reduced-motion` respect** | Accesibilidad WCAG 2.2 rota, posibles síntomas físicos en usuarios | Nunca saltarse §11 checklist. Usar `document.documentElement.dataset.reduceMotion` (NO media query directa). Cross-ref `accessibility` skill |
 | 14 | **`import { motion } from 'framer-motion'`** post-Q2 | Bundler warning / eventual break | Usar `import { motion, AnimatePresence } from 'motion/react'` — rebrand definitivo Q2 2026 (cross-ref `apple-experience`) |
 | 15 | **`RandomSeedFulfilled`** en listener VRF | Event nunca dispara — duelo se queda bloqueado | Usar `RandomnessFulfilled` (PR #401). Verificar en ABI de VRF contract en Saigon antes de deploy |
+| 16 | **Solidity 0.8.36+ default EVM** — `osaka` (2026-04) por defecto, `amsterdam` experimental | `evmVersion` implicito puede no coincidir con Ronin | Explicitar `evmVersion` en `hardhat.config.ts`. Ronin usa EVM compatible con post-L2 hardfork 2026-05-12. Ver [Solidity 0.8.36 release](https://github.com/argotorg/solidity/releases/tag/v0.8.36). Hardhat 3.11.x soporta Amsterdam experimental. |
 
 ---
 
@@ -243,10 +244,20 @@ Source: [OZ PR #6402](https://github.com/OpenZeppelin/openzeppelin-contracts/pul
 
 | Cambio | Relevancia CryptoDuels | Acción |
 |--------|----------------------|--------|
-| `RateLimiter` library nueva | Media — podria reemplazar rate limiting custom en Vault/Resolver (quota por jugador, cooldowns VRF) | Monitoring; migrar cuando v5.7 stable |
+| `RateLimiter` library nueva | Media — podria reemplazar rate limiting custom en Vault/Resolver (quota por jugador, cooldowns VRF, duel ratelimiting) | Monitoring; migrar cuando v5.7 stable |
 | `Initializable`/`UUPSUpgradeable` ya NO transpiled, alias `contracts-upgradeable` removido en OZ v6 | **Media-Alta** — CryptoDuels importa desde `contracts-upgradeable`. En OZ v6, import directo desde `contracts/` | Marcar para migración OZ v6; crear TODO planificado |
 | `Create3` library nueva | Baja — CryptoDuels no usa Create3 | Sin acción |
-| Minimum pragma 0.8.24 en múltiples contracts | CryptoDuels ya en 0.8.28 ✅ | Sin acción |
+| Minimum pragma 0.8.24 en múltiples contracts | CryptoDuels ya en 0.8.36 ✅ | Sin acción |
+
+## 9C. Solidity 0.8.35/0.8.36 — EVM Changes (MUST)
+
+Source: [Solidity 0.8.35](https://github.com/argotorg/solidity/releases/tag/v0.8.35), [Solidity 0.8.36](https://github.com/argotorg/solidity/releases/tag/v0.8.36).
+
+| Cambio | Impacto CryptoDuels | Accion |
+|--------|-------------------|--------|
+| 0.8.31+ default EVM = `osaka` | Si hardhat.config NO explicita `evmVersion`, se compila con EVM por defecto | **OBLIGATORIO**: explicitar `evmVersion` en `hardhat.config.ts` para Ronin L2 post-hardfork (2026-05-12) |
+| 0.8.36: experimental `amsterdam` EVM | Soporte Experimental — hardhat 3.11.x lo soporta via `network.hardfork` | Sin accion; monitorear stable |
+| 0.8.35: `erc7201` builtin namespace hash | Namespaced storage — util para resolvers multi-juego evitar colisiones storage | Oportunista — usar si se refactoriza GameResolver storage layout |
 
 **OZ v5.6.x (stable):** No breaking changes para UUPS — `ERC1967Proxy` mandate initialization en construcción NO aplica. CryptoDuels puede usar v5.6.1 sin problemas.
 
