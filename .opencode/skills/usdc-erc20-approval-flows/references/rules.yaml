@@ -14,8 +14,8 @@ rules:
   - id: usdc-erc20-approval-flows/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.55.0"
-    description: "viem debe ser ^2.55.0 — parseEventLogs requiere v2"
+    expect: "viem@^2.55.8"
+    description: "viem debe ser ^2.55.8+ — parseEventLogs requiere v2.55+. Latest: 2.55.10"
     severity: error
 
   # --- Anti-patterns ---
@@ -53,6 +53,20 @@ rules:
     expect: "usePrepareContractWrite"
     description: "usePrepareContractWrite deprecated en Wagmi v2 — usar useSimulateContract"
     severity: warn
+
+  - id: usdc-erc20-approval-flows/no-hooks-zone
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "Hooks\\.zone\\."
+    description: "Hooks.zone.* removed en Wagmi 3.7.4 — migrar a useWaitForTransactionReceipt"
+    severity: error
+
+  - id: usdc-erc20-approval-flows/wagmi3-portal-addresses
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "portalAddresses"
+    description: "portalAddresses removido de viem/tempo en viem 2.55.8"
+    severity: error
 
   - id: usdc-erc20-approval-flows/no-receipt-only-verify
     type: anti-pattern
