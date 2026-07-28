@@ -10,7 +10,7 @@ description: >-
   Sólo escala al usuario en casos genuinamente ambiguos.
   Usar como /ship [--skip-review] [--draft] [--no-push] [--triage-policy=auto].
 version: 3.3.0
-verified: 2026-07-23
+verified: 2026-07-24
 trigger: "cuando hagas ship, publiques rama, crees PR, o quieras publicar cambios"
 scope: all
 auto_invoke: false
@@ -104,6 +104,8 @@ Cualquiera fallando → STOP. Timeout configurable via `SHIP_TEST_TIMEOUT_MS` (d
 pnpm audit --audit-level=moderate || { echo "WARN: audit falló por red, documentar en PR body"; }
 ```
 
+> **npm v12 note** (Jul 8): if the workspace uses npm directly (not pnpm), verify `allowScripts` is explicitly configured — npm v12 defaults to `off`. For CI deploys: `npm install --ignore-scripts` for build step, `npm approve-scripts` selectively.
+
 | Resultado | Acción |
 |-----------|--------|
 | Sin moderate/high/critical | Continuar |
@@ -181,6 +183,8 @@ Presentar resumen narrativo en español (ver `references/narrative-summary.md`).
 - Verificación post-merge **obligatoria** — sin V1+V2+V4+V5 = sin éxito.
 - **Auto-merge breaking change 2026-03-25**: `gh pr merge --auto` falla HTTP 422 con branch protection. Usar merge síncrono.
 - **gh CLI v2.89+ gotcha**: PR puede aparecer "open" tras auto-merge. Verificar V1 antes de declarar éxito.
+- **Copilot CLI no PAT** (Jul 2, 2026): Copilot CLI en Actions usa `GITHUB_TOKEN` con `copilot-requests: write` permission. **Necesita policy habilitada a nivel org**: "Allow use of Copilot CLI billed to the organization".
+- **Dependabot cooldown default** (Jul 14, 2026): 3-días antes de abrir PRs actualizacion de versiones de paquetes. Security updates siguen inmediatos.
 
 ## Integration
 

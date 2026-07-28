@@ -20,7 +20,23 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. `@sentry/nextjs` v**10.67.x** (última release: 2026-07-21). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`→`dataCollection`). Migracion v9→v10: 8 breaking changes menores. Si `dataCollection.userInfo` no esta explícitamente true, Sentry NO recolecta IP — comportamiento desde v10.57.
+> Verificado: 2026-07-28. `@sentry/nextjs` v**10.67.x** (última release: 2026-07-21). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`→`dataCollection`). Migracion v9→v10: 8 breaking changes menores. Si `dataCollection.userInfo` no esta explícitamente true, Sentry NO recolecta IP — comportamiento desde v10.57.
+>
+> **Deltas Jul 2026 (refresh 2026-07-28)**:
+> - **Log Pinning** (Jul 21): pin log lines while debugging — marca logs importantes para acceso rapido desde el debugger
+> - **Redesigned Conversations view** (Jul 21): redesigned Conversations detail page under Explore > Conversations — follow every message, tool call, model response
+> - **Issue stream sorting "Recommended"** (Jul 21): default sort surfaces issues that need attention, personalized
+> - **Seer supports GitLab** (Jul 21): root cause analysis and MRs with proposed fix — GA
+> - **Seer → Copilot handoff** (Jun 30): Seer analiza la issue, pasa findings a Copilot agent que escribe y abre el fix PR — GA para todos los planes de Copilot
+> - **Snapshots (beta)** (Jun 11): diff screenshots por commit, bloquear PR si hay cambios visuales, usar snapshots como contexto para AI agents
+> - **Issue grouping mejorado** (Jun 12): 20% menos duplicados, halves incorrect merges — nuevo modelo de grouping
+> - **AI Code Review** (producto nuevo): Seer producto para revision de codigo con AI
+> - **Agent Tracing** (GA): product page en sentry.io — tracing para AI agents
+> - **Heatmaps for Application Metrics** (Jul 16): visualizaciones de heatmap para metrics de aplicacion
+> - **Dashboards with equations** (Jul 7): Custom Dashboards soportan ecuaciones para Application Metrics
+> - **Low-Value Spans (beta)** (Jul 8): detecta high-volume, low-signal spans para reducir ruido y coste
+> - **Sentry MCP Server** (mcp.sentry.dev): acceso programático a Sentry via MCP protocol
+> - **Log structure best practices** (Jul 21 blog): stable names, scalar attrs, dot-notation scoped keys, primitive values
 >
 > **Deltas v10.53.1 → v10.67.x** (refresh 2026-07-21):
 > - 10.54: **`dataCollection` client option introduced** (reemplaza `sendDefaultPii`); array attributes en spans/logs/metrics; `fetchStreamPerformanceIntegration` GA reemplaza `trackFetchStreamPerformance` ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0))
@@ -422,6 +438,39 @@ if (error) {
 }
 ```
 
+## Log Structure Best Practices (Jul 2026 blog)
+
+Sentry publica guia oficial sobre como estructurar logs para maximo valor en debugging y query. [fuente: https://blog.sentry.io/structure-a-log/]
+
+Patrones clave:
+- **Event names**: `domain.action` en snake_case (ej. `duel.created`, `auth.login`, `payment.capture`)
+- **Attribute keys**: dot-notation scoped (`payment.result`, `payment.amount_cents`, `user.id`) — cada key es una pregunta queryable
+- **Primitivos solo**: strings, numbers, booleans, arrays de primitivos. NUNCA objetos anidados en attributes
+- **Inline attributes**: no spreads ni helpers — cada log debe ser self-contained
+- **Result field**: low-cardinality values (`succeeded`, `failed`, `retried`, `canceled`, `completed`) para visualizacion y grouping
+- **Units en numericos**: `amount_cents` (no `amount`), `size_bytes` (no `size`)
+- **No timing en logs**: timing va en spans, no en logs — logs son trace-connected con spans
+
+Ejemplo de log bien estructurado (Sentry best practice):
+
+```typescript
+Sentry.logger.info('duel.created', {
+  'duel.id': duelId,
+  'duel.game_type': gameType,
+  'duel.tier_id': tierId,
+  'duel.entry_cents': entryAmount,
+  'duel.result': 'pending',
+  'player.address': `${playerAddress.slice(0, 6)}…${playerAddress.slice(-4)}`,
+})
+```
+
+Anti-patron (log mal estructurado):
+
+```typescript
+// MAL: nombre dinamico, objeto anidado, sin result field
+Sentry.logger.info(`${player.name} created a ${gameName} duel`, { player: playerData, game: gameData })
+```
+
 ### Console → Sentry (opcional)
 
 ```typescript
@@ -439,6 +488,31 @@ span?.setAttributes({
   'matchmaking.queue_size': queueSize,
 })
 ```
+
+### Low-Value Spans (beta, Jul 2026)
+
+Sentry detecta automaticamente high-volume, low-signal spans para reducir ruido y coste. [fuente: https://sentry.io/changelog/new-issue-type-low-value-spans-beta/]
+
+- Span con muchos resultados pero poco valor de debug (ej. `db.query` en loops grandes)
+- Se marcan como `LOW_VALUE_SPAN` — no generan issues automaticamente
+- **Relevante para CryptoDuels**: queries de `vault.balances()` en loops pueden generar low-value spans — Sentry los filtra automaticamente, ahorrando span bill
+
+### Heatmaps for Application Metrics (Jul 2026)
+
+Heatmap visualizaciones para Application Metrics. [fuente: https://sentry.io/changelog/heatmaps-for-application-metrics/]
+
+- Nueva visualization para metrics de aplicacion — ver distribucion de valores en el tiempo
+- **Relevante para CryptoDuels**: heatmaps de `duel.resolution_ms` para ver patrones de latencia
+
+## Métricas críticas de CryptoDuels
+
+### Low-Value Spans (beta, Jul 2026)
+
+Sentry detecta automaticamente high-volume, low-signal spans para reducir ruido y coste. [fuente: https://sentry.io/changelog/new-issue-type-low-value-spans-beta/]
+
+- Span con muchos resultados pero poco valor de debug (ej. `db.query` en loops grandes)
+- Se marcan como `LOW_VALUE_SPAN` — no generan issues automaticamente
+- **Relevante para CryptoDuels**: queries de `vault.balances()` en loops pueden generar low-value spans — Sentry los filtra automaticamente, ahorrando span bill
 
 ### Métricas críticas de CryptoDuels
 
@@ -535,6 +609,42 @@ Sentry.replayIntegration({
 
 Importante: **`maskAllInputs: true` es OBLIGATORIO**. La connection-flow del SIWE usa inputs ocultos para el nonce y mensaje firmado — sin masking, esos valores quedan grabados en el replay.
 
+## Log Pinning (Jul 2026)
+
+Poder pin log lines while debugging. [fuente: https://sentry.io/changelog/log-pinning/]
+
+- Desde el log line en el issue stream → click "Pin" → el log queda marcado para acceso rapido
+- Los logs pinneados aparecen en un panel separado dentro del issue
+- Util para debug sessions largas donde se necesita referencia rapida a logs clave
+- No afecta al storage ni al billing — solo marca logs para acceso dentro de la sesion de debug
+
+## Snapshots — Visual Regression Beta (Jun 2026)
+
+Diff screenshots por commit, bloquear PR si hay cambios visuales, usar como contexto para AI agents. [fuente: https://sentry.io/changelog/snapshots-available-beta/]
+
+- **Setup**: desde el proyecto Sentry → Settings → Snapshots → activar beta
+- **Funcionamiento**: cada commit genera un screenshot; el diff se muestra en el PR de GitHub
+- **PR blocking**: se puede configurar que el PR no se pueda merge si hay cambios visuales no intencionales
+- **AI context**: los snapshots se pasan a Seer/Copilot como contexto visual para root cause analysis
+- **Relevante para CryptoDuels**: detectar regressiones visuales en game UI, lobby, wallet flows antes de merge
+
+## AI Code Review (producto nuevo 2026)
+
+Producto nuevo de Sentry para revision de codigo con AI. [fuente: https://sentry.io/product/seer/ai-code-review/]
+
+- Seer analiza PRs y genera feedback basado en el codebase contexto
+- Integracion con GitHub — se puede ver el feedback en el PR
+- Complementa (no reemplaza) la revision humana
+- **Relevante para CryptoDuels**: puede detectar patrones inseguros, vulnerabilidades, y anti-patterns en los PRs de contracts y backend
+
+## Sentry MCP Server
+
+Acceso programático a Sentry via MCP protocol. [fuente: https://mcp.sentry.dev/]
+
+- El MCP Server de Sentry expone herramientas para query errors, issues, traces, logs programáticamente
+- Se puede integrar con agentic workflows — Copilot agents, custom automation
+- **Relevante**: permitir a agents consultar el estado de errores de produccion, investigar issues, y generar reports automaticos
+
 ## Server Actions & Route Handlers
 
 Ver ejemplos completos en [`references/config-files.md`](references/config-files.md).
@@ -542,29 +652,6 @@ Ver ejemplos completos en [`references/config-files.md`](references/config-files
 - **`withServerActionInstrumentation`**: conecta traces client→server, adjunta formData. Necesario para Webpack; Turbopack auto-instrumenta en la mayoría de casos.
 - **`wrapApiHandlerWithSentry`**: para Route Handlers que Sentry no captura automáticamente.
 - **User Feedback Widget**: `Sentry.feedbackIntegration({ colorScheme: 'dark', triggerLabel: 'Reportar problema' })` en `instrumentation-client.ts`.
-
-## AI Agent Monitoring
-
-> Detalle completo en `references/ai-agent-monitoring.md`. Leer al implementar.
-
-Sentry AI Agent Monitoring trackea pipelines AI: token usage, latency, tool calls, errors, agent-to-agent handoffs, **MCP server tracking GA en 2026**. Soporta OpenAI, Vercel AI SDK v6, Anthropic, Google GenAI, LangChain, LangGraph, Pydantic AI, OpenAI Agents SDK — auto-detecta el SDK instalado.
-
-```typescript
-// Auto-instrumentacion: agregar openAIIntegration() a integrations[]
-import { openAIIntegration } from '@sentry/nextjs'
-Sentry.init({ integrations: [openAIIntegration()] }) // requiere tracesSampleRate > 0
-
-// Manual: usar gen_ai.* semantic conventions
-Sentry.startSpan({ op: 'gen_ai.invoke_agent', name: 'invoke_agent MyAgent',
-  attributes: { 'gen_ai.request.model': 'gpt-4o', 'gen_ai.agent.name': 'MyAgent' },
-}, async (span) => {
-  const result = await myAgent.run()
-  span.setAttribute('gen_ai.usage.input_tokens', result.usage.inputTokens)
-  span.setAttribute('gen_ai.usage.output_tokens', result.usage.outputTokens)
-})
-```
-
-Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, tool calls, errors).
 
 ## Produccion Checklist
 

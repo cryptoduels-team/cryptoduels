@@ -34,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. Sentry v10.67 (OTel v1.43.0 stable). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing (diagnostics-channel based auto-instrumentation for Node.js, AWS SDK, MongoDB, Redis, OpenAI, LangChain — granular span attributes for SLO computation).
+> Verificado: 2026-07-28. Sentry v10.67+ (OTel v1.44+). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing + MongoDB/Redis auto-instrumentation, Seer Copilot handoff GA (Jun 30), Seer GitLab support GA (Jul 21), Log Pinning (Jul 21), Issue grouping mejorada (-20% duplicados), Low-Value Spans beta (Jul 8), Heatmaps Application Metrics (Jul 16), Dashboards equations (Jul 7), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults.
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -417,3 +417,58 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 | Full metrics code examples | `references/sli-slo-examples.md` |
 | SLO targets defined as code | `references/sli-slo-examples.md` → `slo-config.ts` |
 | Worker instrumentation points | `references/sli-slo-examples.md` → `instrumentation-points.ts` |
+
+## 16. Sentry AI & Modern Features (Jul 2026)
+
+### Seer Copilot Handoff (GA — Jun 30, 2026)
+
+Seer puede analizar la root cause y pasarlo a GitHub Copilot para generar el fix PR automáticamente. Para CryptoDuels: error de fund operation → Seer analiza → Copilot genera PR → PR linked en Sentry.
+
+### Seer GitLab Support (GA — Jul 21, 2026)
+
+Seer ahora soporta GitLab: code files de GitLab en RCA + apertura de Merge Requests. CryptoDuels usa GitHub.
+
+### Log Pinning (Jul 21, 2026)
+
+Pinar log lines importantes mientras se debuguea. Los logs pinneados persisten en la URL — compartir findings con equipo.
+
+### Low-Value Spans (Beta — Jul 8, 2026)
+
+Sentry detecta spans high-volume low-signal automáticamente como `issue.category:configuration`. Muestra projected span volume, estimated cost, average duration. Seer aplica el fix directamente.
+
+**CryptoDuels**: healthcheck, heartbeat ping/pong inflan span bill sin valor para SLO. Filtrar y remover.
+
+### Heatmaps for Application Metrics (Jul 16, 2026)
+
+Visualizaciones heatmap para Application Metrics — distribución de latencias en un vistazo.
+
+### Dashboards Equations (Jul 7, 2026)
+
+Custom Dashboards soportan equations para Application Metrics. Ecuaciones como `error_rate / (1 - SLO)` directamente en dashboards.
+
+### Issue Grouping — Recommended Sorting (Jul 2026)
+
+Default sorting "Recommended" reduce ~20% issues duplicados. On-call enfoca en lo real.
+
+### Sentry MCP Server
+
+MCP en `https://mcp.sentry.dev/mcp` — query errores, issues y logs desde MCP clients.
+
+## 17. OTel Export
+
+### @vercel/otel (Next.js — 2 env vars)
+
+```bash
+VERCEL_OTEL_EXPORTER_OTLP_ENDPOINT=https://otel-collector.example.com/v1/traces
+VERCEL_OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer <token>"
+```
+
+Cualquier OTLP backend — Sentry, Datadog, Jaeger. Sin código adicional.
+
+### MongoDB Query Tracing
+
+Sentry OTLP correlation full: `Request → MongoDB → Sentry trace`. Debuggear latencia en queries que afectan duel resolution SLI.
+
+## 18. npm v12 Security Defaults
+
+`allowScripts` = `false` por defecto. Scripts post-install (node-gyp, native addons) NO se ejecutan automáticamente. Verificar dependencias de CryptoDuels — si alguna requiere post-install, justificar y documentar.

@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
-> Verificado: 2026-07-21. Añadido: Worker Railway blue-green, UUPS contract upgrade flow, TVL cap soft launch, Rollout Rings (alineado con redesign-skill Q2 2026), NEVER-PAUSE invariant. Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback + `__vdpl` cookie + retention↔skew interplay) actualizado 2026-07-21.
+> Verificado: 2026-07-28. Añadido: GitHub Code Quality GA (quality gates via rulesets, 2026-07-20), Agentic autofix for code scanning alerts (preview, 2026-07-10). Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback + `__vdpl` cookie + retention↔skew interplay) actualizado 2026-07-21.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
 
@@ -384,6 +384,22 @@ Tiempo: ~2 minutos
 | Rollback manual (revert codigo + redeploy) | Usar rollback de plataforma — instantaneo, inmutable |
 
 ---
+
+## GitHub Code Quality (Jul 2026, GA)
+
+GitHub Code Quality is now generally available as of 2026-07-20. It enforces quality gates via repository rulesets, blocking merges/deploys that don't meet defined thresholds. Applicable to CryptoDuels deployment gate in CI/CD.
+
+**Key features aplicables al deploy flow:**
+- Quality gates via rulesets — bloquea merge/deploy si no pasa los thresholds definidos
+- Organization-level targeting — aplicar reglas a repositorios especificos
+- License estimate in public preview — estimar costos de licencias necesarias
+
+**Integrar con deploy strategy:**
+- Configurar ruleset que requiera Code Quality check passing — esto se convierte en el gate de Ring 2 antes de producción
+- Combinar con Native Deployment Checks de Vercel para duplificar validacion lint+typecheck a dos niveles (GitHub + Vercel)
+- Agentic autofix (preview Jul 10) — GitHub puede auto-arreglar code scanning alerts, reduciendo la friccion de fixes post-review
+
+> Cross-ref: `github-actions-templates` para configurar los workflows, `deploy-to-vercel` para Native Deployment Checks
 
 ## Related Skills
 

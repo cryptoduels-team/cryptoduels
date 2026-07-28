@@ -30,9 +30,13 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-07-21. CLI v4.33.0 (local), latest stable v5.27.1. **Delta julio 2026** (refresh):
-> - **Variables de sistema nuevas** — `RAILWAY_REPLICA_REGION`, `RAILWAY_SNAPSHOT_ID`, `RAILWAY_TCP_APPLICATION_PORT`, `RAILWAY_SHM_SIZE_BYTES`, `RAILWAY_DEPLOYMENT_ID`, `RAILWAY_ENVIRONMENT_ID`, `RAILWAY_SERVICE_ID`, `RAILWAY_PROJECT_ID`, `RAILWAY_GIT_REPO_NAME`, `RAILWAY_GIT_REPO_OWNER`, `RAILWAY_GIT_COMMIT_MESSAGE`, `RAILWAY_DOCKERFILE_PATH`, `RAILWAY_RUN_UID`. Ver sección Railway System Variables. [fuente: https://docs.railway.com/reference/variables]
-> - **CLI v5.x** — latest stable v5.27.1 (2026-07-20). Saltos de version mayor sin breaking changes para uso actual. [fuente: https://github.com/railwayapp/cli/releases]
+> Verificado: 2026-07-28. CLI v4.33.0 (local), latest stable v5.27.1.
+>
+> **Railpack 0.34.0** (latest, 2026-07-27) — ver sección Railpack below.
+> **Vercel v58.0.0** (latest, 2026-07-27) — breaking: `VERCEL_TOML_CONFIG_ENABLED` feature flag removido, `vercel.toml` siempre habilitado. Ver sección Vercel Delta.
+>
+> **Delta julho 2026 (Railpack 0.34.0)** — see Railpack section below.
+> **Delta julho 2026 (Vercel v58.0.0)** — see Vercel section below.
 >
 > Delta mayo 2026 (refresh trimestral deep):
 > - **ioredis `family: 0` OBLIGATORIO** — sin este flag el worker no conecta a Redis via `redis.railway.internal`. DNS privado tarda ~3s al arrancar: retry/backoff en startup. Ver Gotchas + `references/troubleshooting.md`.
@@ -132,6 +136,8 @@ Railpack replaced Nixpacks as Railway's default builder. Go-based, uses BuildKit
 | Config file | `railpack.json` | `nixpacks.toml` |
 | Node default | v22 | Varies |
 
+**Latest: Railpack 0.34.0** (2026-07-27). Full changelog: https://github.com/railwayapp/railpack/releases
+
 ### Migrate existing service to Railpack
 
 ```json
@@ -160,6 +166,43 @@ Or create `.nvmrc`:
 ```
 22
 ```
+
+### Railpack Changelog (v0.28.0 → v0.34.0)
+
+**v0.34.0 (2026-07-27)** — Breaking change for npm users:
+- **Node.js: npm projects now use `npm install` by default** — prevents builds from failing when `package-lock.json` is missing or out of sync. Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` to opt into deterministic installs.
+- **Railpack recommends committing lockfiles** — npm and pnpm lockfiles should be committed to repo (see [dependency recommendations](https://railpack.com/architecture/recommendations)).
+- mise updated to v2026.7.14.
+
+**v0.33.0 (2026-07-23)**:
+- **SvelteKit: `@sveltejs/adapter-auto` auto-detected** — produces and runs Node server without manual adapter config.
+- **Apt Packages: spread operator (`...`)** — custom apt package lists can retain generated packages via `"buildAptPackages": ["...", "build-essential"]`. Omit `...` to replace entirely.
+- React Router SPA with `ssr: false` now correctly detected.
+- mise updated to v2026.7.11. musl-compatible binaries for Alpine.
+
+**v0.32.0 (2026-07-22)**:
+- **Next.js in Nx workspaces** — auto-detected. For multi-app: `RAILPACK_NX_APP=web railpack build .`.
+- **`--no-cache` CLI flag** — rebuild without cached layers while preserving package-manager cache mounts.
+- **`RAILPACK_VERSION` env var exposed** — runtime images expose the Railpack version that produced the image.
+- Warning when no package manager detected and npm selected by default.
+
+**v0.31.0 (2026-07-13)**:
+- **BuildKit cache import/export** — `--cache-from` and `--cache-to` via `railpack build`.
+- Docker CLI config credentials (`$DOCKER_CONFIG`) used for BuildKit private registry auth.
+- mise updated to v2026.7.5.
+
+**v0.30.0 (2026-06-22)**:
+- **Deno: `.deno-version` files** — version pinning via mise idiomatic files.
+- `RAILPACK_NODE_VERSION` precedence over `engines.node` fixed.
+
+**v0.29.0 (2026-06-18)**:
+- **Next.js static export auto-detected as SPA** — served via Caddy. Set `output: 'export'` in `next.config.ts`.
+- **Staticfile `index_fallback`** — SPA routing control.
+- Bun-only apps without deps no longer install Node.js.
+
+**v0.28.0 (2026-06-17)**:
+- **Expo Web SPA detection** — static export as SPA.
+- npm fetch retry count increased to 5 (`NPM_CONFIG_FETCH_RETRIES=5`) for transient network error resilience.
 
 ## 5. Monorepo Config (CryptoDuels-specific)
 
@@ -210,6 +253,7 @@ Or as `railway.json`:
 | `pnpm` not found / cae a npm | NO setear `rootDirectory` en monorepo compartido — Railway busca lock file en raiz; si rootDirectory apunta a subdirectorio, no encuentra pnpm-lock y cae a npm |
 | Turbo cache stale | Set `TURBO_REMOTE_ONLY=1` or disable cache on Railway |
 | Railpack Node version | Defaults to Node 22. Pin via `engines.node` in `package.json` or `.nvmrc` |
+| Railpack npm default (v0.34.0) | npm projects now use `npm install` by default. Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` for deterministic builds. Commit lockfiles. |
 
 ### Skip Rebuilds + Focused PR Environments (abr 2026)
 
@@ -526,3 +570,32 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 | Railway dashboard → Networking | TCP proxy config, custom domains, private networking |
 | Railway dashboard → Deployments | Rollback, build logs, deployment history |
 | `references/troubleshooting.md` | Tabla situacional de problemas + tabla de anti-patrones |
+
+## 18. Vercel Delta (Split Deploy — Web)
+
+CryptoDuels usa deploy split: Vercel para `apps/web`, Railway para `apps/worker`.
+
+### Vercel v58.0.0 (2026-07-27) — Breaking Changes
+
+- **`VERCEL_TOML_CONFIG_ENABLED` feature flag REMOVED** — `vercel.toml` support is now always enabled. No feature flag needed.
+- **`proxy.entrypoint` + `proxy.matcher`** — Node.js Routing Middleware entrypoints via `proxy.entrypoint`, with optional path matching via `proxy.matcher`. The matcher may be configured in the entrypoint source or `vercel.json`, but not both.
+- **Connect connectors targetable by slug/stable ID** — attaching Connect connectors to project custom environments.
+- **Custom-environment targeting for Connex trigger destinations**.
+
+### Vercel CLI — CryptoDuels Usage
+
+```bash
+# Deploy web app (root directory: apps/web)
+cd apps/web && npx vercel --prod
+
+# Deploy with vercel.toml (always enabled since v58)
+# vercel.toml structure:
+# [build]
+# command = "pnpm turbo build --filter=web"
+# [outputDirectory]
+# path = ".next"
+# [framework]
+# name = "nextjs"
+```
+
+**Reference**: https://github.com/vercel/vercel/releases (v58.0.0 = latest, 2026-07-27)
