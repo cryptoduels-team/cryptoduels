@@ -10,7 +10,7 @@ overrides:
   sharp: 0.35.3
   elliptic: '>=6.6.1'
   undici: ^7.28.0
-  '@nomicfoundation/hardhat-utils>undici': '>=6.27.0'
+  '@nomicfoundation/hardhat-utils>undici': ^7.28.0
   lodash: '>=4.18.0'
   defu: '>=6.1.5'
   '@walletconnect/ethereum-provider': '>=2.23.9'
@@ -7204,10 +7204,6 @@ packages:
     resolution: {integrity: sha512-cRZYrTDwWznlnRiPjggAGxZXanty6M8RV1ff8Wm4LWXBp7/IG8v5DnOm74DtUBp9OONpK75YlPnIjQqX0dBDtA==}
     engines: {node: '>=20.18.1'}
 
-  undici@8.7.0:
-    resolution: {integrity: sha512-N7iQtfyLhIMOFgQubvmLV26svHpO0bqKnAiWotTQCVKCmWrcGbBotPuW1x+xwYZ2VHdSTVUfPQQnlEt1/LouTQ==}
-    engines: {node: '>=22.19.0'}
-
   unicorn-magic@0.3.0:
     resolution: {integrity: sha512-+QBBXBCvifc56fsbuxZQ6Sic3wqqc3WWaqxs58gvJrcOuN83HGTCwz3oS5phzU9LthRNE9VrJCFCLUgHeeFnfA==}
     engines: {node: '>=18'}
@@ -9058,7 +9054,7 @@ snapshots:
       fast-equals: 5.4.0
       json-stream-stringify: 3.1.7
       rfdc: 1.4.1
-      undici: 8.7.0
+      undici: 7.28.0
 
   '@nomicfoundation/hardhat-utils@4.1.6':
     dependencies:
@@ -15778,8 +15774,6 @@ snapshots:
   undici-types@7.28.0: {}
 
   undici@7.28.0: {}
-
-  undici@8.7.0: {}
 
   unicorn-magic@0.3.0: {}
 
