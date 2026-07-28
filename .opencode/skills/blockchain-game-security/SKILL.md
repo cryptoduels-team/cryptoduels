@@ -7,7 +7,7 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-07-21. Full CVE catalog: references/cves-2026.md.
+  Last updated: 2026-07-28. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -82,6 +82,36 @@ Fix: Next.js >= **16.2.5**. Mitigation: strip inbound `Content-Security-Policy` 
 Serialized `beforeInteractive` script content not HTML-escaped, allowing XSS.
 Fix: Next.js >= **16.2.5**. Never pass untrusted data into beforeInteractive scripts.
 
+**RULE CSP-14 — Server Actions DoS via crafted requests (CVE-2026-64641)** (BLOCKER)
+| CVE-2026-64641 (HIGH) | Next.js 16.2.0–16.2.10 |
+Crafted Server Action requests cause CPU exhaustion (DoS).
+Fix: Next.js >= **16.2.11**. CryptoDuels: already on 16.2.11 ✅.
+
+**RULE CSP-15 — Middleware/Proxy bypass via i18n locale (CVE-2026-64642)** (BLOCKER)
+| CVE-2026-64642 (HIGH) | Next.js 16.2.0–16.2.10 + Turbopack + single locale i18n |
+When `i18n.locales` has a single locale value, middleware/proxy auth checks can be bypassed.
+Fix: Next.js >= **16.2.11**. CryptoDuels: uses `proxy.ts` — verify no single-locale i18n config that could bypass auth. Source: https://github.com/vercel/next.js/security/advisories/GHSA-6gpp-xcg3-4w24
+
+**RULE CSP-16 — SSRF via rewrites()/redirects() (CVE-2026-64645)** (BLOCKER)
+| CVE-2026-64645 (HIGH) | Next.js 16.2.0–16.2.10 |
+Attacker-controlled destination hostname in `rewrites()`/`redirects()` config enables SSRF.
+Fix: Next.js >= **16.2.11**. Mitigation: validate all rewrite/redirect destinations against allow-list. Source: https://github.com/vercel/next.js/security/advisories/GHSA-p9j2-gv94-2wf4
+
+**RULE CSP-17 — SSRF in Server Actions on custom servers (CVE-2026-64649)** (BLOCKER)
+| CVE-2026-64649 (HIGH) | Next.js 16.2.0–16.2.10 (custom server) |
+Server Actions on custom Next.js servers vulnerable to SSRF via crafted requests.
+Fix: Next.js >= **16.2.11**. CryptoDuels: Vercel-hosted (not custom server) = NOT affected. Source: https://github.com/vercel/next.js/security/advisories/GHSA-89xv-2m56-2m9x
+
+**RULE CSP-18 — Cache confusion: response body + body requests (CVE-2026-64648)** (MEDIUM)
+| CVE-2026-64648 (MEDIUM) | Next.js 16.2.0–16.2.10 |
+Cache confusion of response bodies for requests with body — response from one request served for another.
+Fix: Next.js >= **16.2.11**. Source: https://github.com/vercel/next.js/security/advisories/GHSA-68g3-v927-f742
+
+**RULE CSP-19 — Cache confusion: invalid UTF-8 in body (CVE-2026-64647)** (MEDIUM)
+| CVE-2026-64647 (MEDIUM) | Next.js 16.2.0–16.2.10 |
+Cache confusion triggered by invalid UTF-8 byte sequences in request body.
+Fix: Next.js >= **16.2.11**. Source: https://github.com/vercel/next.js/security/advisories/GHSA-4633-3j49-mh5q
+
 > Full proxy.ts implementation: [references/csp-implementation.md](references/csp-implementation.md)
 
 ---
@@ -146,6 +176,12 @@ Re-validate SIWE every 30 min. Close expired/revoked connections.
 
 **RULE WS-12 — Reverse proxy Origin check** (WARNING)
 | CVE-2026-32302 | Belt-and-suspenders: proxy rejects non-whitelisted origins before reaching worker.
+
+**RULE WS-13 — ws maxBufferedChunks + maxFragments (CVE-2026-memory-exhaustion)** (BLOCKER)
+| ws 8.21.0 | Remote memory exhaustion DoS by high volume of tiny fragments/data chunks.
+New options: `maxBufferedChunks`, `maxFragments` introduced. Default values reduced in 8.21.1.
+CryptoDuels: already sets `maxPayload: 4*1024`. If not setting `maxBufferedChunks`/`maxFragments` explicitly,
+ensure they are set to prevent fragment-flood DoS. Source: https://github.com/websockets/ws/commit/2b2abd458a1b647d0b6033bd62a619c36189839a
 
 > Full checklist: [references/ws-security-checklist.md](references/ws-security-checklist.md)
 
@@ -228,8 +264,11 @@ Critical bug: FormData entries dropped during server action processing. Fix: Nex
 
 **RULE RUN-5 — Next.js Security Release Program (July 2026+)** (BLOCKER)
 | nextjs.org/blog | Next.js announced formal monthly security releases (first: July 21, 2026).
-Covers: next-resume DoS, RSC Flight RCE, WS-upgrade SSRF, FormData drops, Server Actions forwarding loops.
-CryptoDuels: already on 16.2.10 (patches all July 2026 advisories). Lockfile must stay current on each monthly release cycle.
+Covers: next-resume DoS, RSC Flight RCE, WS-upgrade SSRF, FormData drops, Server Actions forwarding loops,
+July batch: Server Actions DoS (CVE-2026-64641), middleware/i18n bypass (CVE-2026-64642),
+SSRF rewrites/redirects (CVE-2026-64645), SSRF custom server (CVE-2026-64649),
+cache confusion (CVE-2026-64647/64648).
+CryptoDuels: already on 16.2.11 (patches all July 2026 advisories ✅). Lockfile must stay current on each monthly release cycle.
 Source: https://nextjs.org/blog/next-security-release-program
 
 **RULE RUN-6 — Zod `.merge()` breaking change (v4.4.0)** (WARNING)
@@ -329,10 +368,10 @@ WS handlers: try/catch, structured error. Never expose stack traces.
 ## Decision Tree
 
 ```
-WS message handler          → WS-1..4, WS-7..12
+WS message handler          → WS-1..4, WS-7..13
 SIWE auth                   → WS-5, WS-6, WS-11, FE-3, FE-4
-CSP / security headers      → CSP-1..13, HDR-1..6
-Next.js / React upgrade     → CSP-8..13, FE-7, RUN-5
+CSP / security headers      → CSP-1..19, HDR-1..6
+Next.js / React upgrade     → CSP-8..19, FE-7, RUN-5
 USDC approve / allowance    → ERC-1..4, SC-5
 On-chain game resolution    → SC-1..4, SC-6, SC-9, §6
 UUPS proxy / contract admin → SC-6..9
@@ -340,9 +379,10 @@ Worker game state           → GAME-1..4, §6a
 New npm dep (game/fund)     → GAME-6
 Frontend wallet / funds     → FE-1..4
 Error handling boundaries   → FE-6
-proxy.ts (Next.js)          → CSP-1, CSP-7..13, FE-7
+proxy.ts (Next.js)          → CSP-1, CSP-7..19, FE-7
 Zod schema composition      → RUN-6, RUN-7
 Next.js security release    → RUN-5
+ws security update          → WS-13
 ```
 
 ---
