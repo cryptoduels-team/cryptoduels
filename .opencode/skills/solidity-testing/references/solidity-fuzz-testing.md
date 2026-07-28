@@ -1,6 +1,6 @@
 # Hardhat 3: Solidity Tests & Fuzz Nativo
 
-> Verificado: 2026-07-21 — HH 3.11.0 (gas cap, Amsterdam, memoryLimit, timeout)
+> Verificado: 2026-07-28 — HH 3.11.1 (gas cap, Amsterdam, memoryLimit, timeout)
 
 Hardhat 3 soporta tests escritos directamente en Solidity, compatibles con Foundry.
 

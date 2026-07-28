@@ -90,6 +90,18 @@ Full matrix: [slither wiki](https://github.com/crytic/slither/blob/master/docs/s
 
 ---
 
+## 8. `custom-storage-layout` — Not a FP, a real check (0.11.5+)
+
+**What Slither says:** Storage slot collisions between implementation versions.
+
+**Why it matters:** 0.11.5 added `custom-storage-layout` detector (PR #2863). This is NOT a false positive — it's a real finding that must be investigated. Each UUPS upgrade must preserve the storage layout: no changing slot positions, no adding non-gap variables before `__gap`, and `__gap` size must be adjusted if new state vars are added.
+
+CryptoDuels: If `CryptoDuelsVault` or `GameResolver` add new state variables, the next `slither-check-upgradeability` run must include `custom-storage-layout` output.
+
+**Fix:** Compare storage layouts between versions. Use OZ `__gap[N]` convention to reserve slots.
+
+---
+
 ## Inline Suppression Pattern
 
 ```solidity

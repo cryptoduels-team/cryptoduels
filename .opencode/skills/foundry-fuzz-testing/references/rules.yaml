@@ -100,3 +100,24 @@ rules:
     expect: "assumeNoRevert"
     description: "Modern fuzz tests should use vm.assumeNoRevert() for pre-condition filtering (forge-std v1.10+)"
     severity: warn
+
+  - id: foundry-fuzz-testing/optimizer-enabled
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "optimizer\\s*=\\s*true"
+    description: "Foundry v1.0.0+ disables optimizer by default — must be explicit for parity with Hardhat 3"
+    severity: error
+
+  - id: foundry-fuzz-testing/no-testfail-pattern
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "testFail_"
+    description: "Foundry v1.0.0 removed testFail* pattern — must use vm.expectRevert() instead"
+    severity: error
+
+  - id: foundry-fuzz-testing/test-revert-pattern
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "test_revert_|expectRevert"
+    description: "Tests asserting reverts should use test_revert_ prefix + vm.expectRevert() (Foundry v1.0.0+)"
+    severity: warn

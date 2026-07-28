@@ -4,7 +4,8 @@ description: >-
   Fuzz and invariant testing for CryptoDuels contracts using Foundry forge.
   Covers: fuzz test patterns, invariant definitions, cheatcodes (vm.prank,
   vm.deal, vm.expectRevert, vm.assumeNoRevert, EIP-7702 sign/attachDelegation),
-  Hardhat 3 native Solidity tests interop, VRF mock for testing.
+  Hardhat 3 native Solidity tests interop, VRF mock for testing, Foundry v1.0.0
+  breaking changes, optimizer parity, new lints, Solidity 0.8.36 SSA.
 triggers:
   - fuzz
   - invariant test
@@ -12,10 +13,13 @@ triggers:
   - foundry test
   - property testing
   - fuzzing solidity
-verified: 2026-07-21
-foundry_version: "1.7.0"
+  - forge debug
+  - foundry upgrade
+verified: 2026-07-28
+foundry_version: "1.0.0"
 forge_std_version: "1.12.0"
 hardhat_version: "3.11"
+solidity_version: "0.8.36"
 scope: contracts
 auto_invoke:
   - "Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge"
@@ -23,38 +27,84 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-07-21** — Foundry v1.7.0 stable (sin nuevo stable), nightlies julio 2026: `vm.getSelectors`, JSON array length, script nonce override, `cast mktx` signatures, debugger, `eth_callBundle`, workers auto=auto. forge-std v1.12.0, Hardhat 3.11 Amsterdam.
+> **Verificado: 2026-07-28** — Foundry v1.0.0 stable (2026-02-10), nightly activo diario (Jul 2026). Breaking changes críticos: optimizer disabled by default, `testFail*` removed, `expectRevert` disabled for internal calls, `forge debug` subcommand removed. Solidity 0.8.36 SSA experimental gains. forge-std v1.12.0, Hardhat 3.11 Amsterdam (experimental).
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa, Echidna, formal property catalog, `afterInvariant()` hook). Esta skill se enfoca en **fuzz patterns + cheatcodes
 > + foundry tooling**. `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
 
-## Foundry v1.7.0 — Qué cambió en 2026 (delta)
+## Foundry v1.0.0 — Breaking Changes CRÍTICOS (2026-02-10)
 
-| Área | Novedad | Impacto en CryptoDuels |
-|------|---------|------------------------|
-| Versioning | Releases ahora **inmutables** (no se sobreescriben) | Pin `foundryup --version 1.7.0` reproducible en CI |
-| RPC | **MPP** (Machine Payments Protocol) — paga HTTP 402 challenges con la wallet configurada | Ronin RPC sigue free-tier; útil si migras a provider de pago |
-| Tempo | Upstreamed desde fork → ahora en `forge`/`cast`/`anvil`/`chisel` | Time travel determinista mejorado en tests |
-| forge-std v1.10 | `setSeed`, `random{Bool,Bytes,Int}`, `expectPartialRevert(..., address)`, `skip(bool,string)`, `parseTomlType`, `getArtifactPathByCode` | Mejor control de fuzz determinismo |
-| EIP-7702 | `vm.signDelegation` / `vm.attachDelegation` / `vm.signAndAttachDelegation` | Útil si CryptoDuels añade smart account delegations |
-| Hardhat 3 GA | Tests Solidity nativos compatibles con forge-std + `--coverage` built-in + `--chain-type` | Permite mismo `.t.sol` en HH y Foundry sin plugin |
-| `[invariant]` | `show_metrics = true` — observabilidad por selector | Detectas qué handler funcs cubren mejor |
-| `[invariant]` nightly | **`assert_all = true`** por defecto (PR #12587, nightly 2026-05-12) — evalúa TODAS las funciones `invariant_*` por run, no solo una aleatoria | Sin acción: será el comportamiento stable en próximo release. Ya disponible en nightly. |
-| `[invariant]` nightly | **`workers = auto`** (PR #15726, nightly 2026-07-17) — workers auto-detectados segun CPU count. Reemplaza fixed workers=por "auto" para mejor par | El comportamiento nuevo es `auto`, no `workers = 0`. Ajusta foundry.toml si tenias valores hardcodeados |
-| cheatcode nightly | **`vm.getSelectors(address)`** (PR #15767, nightly 2026-07-17) — retorna todos selectors de contrato | Útil para debug de handlers y coverage verification |
-| cheatcode nightly | **`JSON` array length cheatcode** (PR #15793, nightly 2026-07-17) — `.length` en arrays JSON | Parsing de JSON responses más conveniente |
-| cheatcode nightly | **Script sender nonce override** (PR #15783, nightly 2026-07-17) — sobrescribir nonce en scripts de deploy | Test de nonce gaps y transaction order dependency |
-| cheatcode nightly | **`cast mktx` acepta signa-tures** (PR #15782, nightly 2026-07-18) — firmar txs desde CLI | Testing de txs firmadas sin necesidad de node |
-| cheatcode nightly | **Debugger storage explorer** (PR #15753, nightly 2026-07-16) — inspeccion storage en debugger state | Debugging de test failures complejos |
-| cheatcode nightly | **Debugger inspect transient storage** (PR #15708, nightly 2026-07-14) — EIP-1153 transient vars | Debug de transient storage en tests EIP-7702 |
-| cheatcode nightly | **`vm.skip(bool,string)`** (PR #15795, nightly 2026-07-17) — tests post `beforeTestSetup` con profiles | Skip de tests con razon en logs |
-| anvil nightly | **`eth_callBundle` endpoint** (PR #15691, nightly 2026-07-12) — simula bundles de txs | Testing de frontrunning / MEV scenarios |
-| anvil nightly | **`eth_simulateV1` validation honored** (PR #15792, nightly 2026-07-17) — contract creation without `to` | Simulación de deploy desde anvil |
-| Hardhat 3.10+ | **`memoryLimit`** config + **`fuzz.timeout`** / **`invariant.timeout`** (PR #8411) | Limites de memoria y timeout para fuzz/invariant — crucial para CI con recursos acotados |
-| Hardhat 3.9.1 | **`hardhat test solidity --snapshot-check` READ-ONLY** (PR #8391) — cambia snapshot sin bandera = error | El snapshot-check es de solo lectura; para actualizarlo: `--snapshot-check=force` explícito |
-| Hardhat 3.10+ | **EIP-712 name resolution stricter** (PR #8417) | EIP-712 names deben resolver exactamente; breaks con alias |
-| Hardhat 3.11+ | **Amsterdam (EIP-7778, EIP-7928) EXPERIMENTAL** (PR #8447, 2026-07-21) | Usa `hardfork: "amsterdam"` en config para usarlos — experimental, no default |
-| Hardhat 3.9.1 | **`hardhat node` CLI options fix**: `--chain-id`, `--fork`, `--fork-block-number` broken → fixed (PR #8438) | Funcionales tras v3.9.1/v3.10.0; migra desde versiones con bugs |
+> **Estable: v1.0.0** (2026-02-10). Releases ahora **inmutables** (no se sobreescriben).
+> Pin `foundryup --version 1.0.0` reproducible en CI.
+
+| Breaking | Impacto en CryptoDuels | Acción |
+|----------|------------------------|--------|
+| **Optimizer disabled by default** | Gas reports de tests NO reflejan producción. Parity perdida con Hardhat 3. | Agregar `optimizer = true` + `optimizer_runs` en `foundry.toml` — BLOCKER si no se hace. |
+| **`testFail*` pattern removed** | Tests con prefix `testFail_` fallan con error de compilación. | Renombrar a `test_revert*` o usar `vm.expectRevert()` con assert. |
+| **`expectRevert` disabled for internal calls** | `vm.expectRevert` no funciona para llamadas internas (internal functions). | Usar `vm.expectRevert` solo para calls externas; para internal, usar try/catch o reestructurar. |
+| **`forge debug` subcommand removed** | `forge debug <tx>` ya no existe. | Usar `forge test --debug` o `forge script --debug` en su lugar. |
+| **`forge bind --ethers` removed** | Solo `--alloy` bindings disponibles. | Si usabas `--ethers`, migrar a `--alloy`. |
+| **Legacy console.sol signatures removed** | `console.log` old signatures (e.g. `log_string`) removed. | Usar nuevas signatures (e.g. `log(string)`). |
+
+### Optimizer Parity (CRITICO)
+
+```toml
+[profile.default]
+solc_version = "0.8.28"          # CryptoDuels pinned (ver Solidity 0.8.36 abajo)
+optimizer = true                 # REQUIRED: v1.0.0 lo deshabilita por defecto
+optimizer_runs = 200             # Parity con Hardhat 3 default
+evm_version = "cancun"           # Ronin actual — ver EVM versioning abajo
+```
+
+Sin `optimizer = true`, los gas reports de Foundry tests NO coinciden con producción.
+Esto afecta: estimación de gas para operator tx, validación de fee calculations,
+y cualquier test que asuma gas budgets fijos.
+
+## Solidity 0.8.36 — SSA Gains (Jul 2026)
+
+| Cambio | Impacto |
+|--------|---------|
+| **SSA CFG experimental** — stack-to-memory spilling | Soluciona `stack-too-deep` en SSA backend. Affects complex fuzz tests con muchas variables. |
+| `solc_version = "0.8.36"` en foundry.toml | Opcional — si quieres SSA gains. CryptoDuels pin 0.8.28 por compatibilidad con OZ v5.6.1. |
+
+> **Nota**: OZ v5.6.1 tested con 0.8.28. Upgrade a 0.8.36 requiere verificar
+> compatibilidad con OZ upgradeable contracts antes de cambiar.
+
+## EVM Versioning (Ronin vs Foundry)
+
+| EVM | Soporte | Uso en CryptoDuels |
+|-----|---------|-------------------|
+| `cancun` | Ronin mainnet, stable | Default — coincide con Ronin actual |
+| `prague` | Foundry stable | Necesario si usas EIP-7702 cheatcodes (`vm.signDelegation`) |
+| `amsterdam` | HH 3.11+ experimental, Foundry nightly | EIP-7778, EIP-7928 — experimental, no default |
+
+```toml
+# Opción A: Coincidir con Ronin (recomendado)
+evm_version = "cancun"
+
+# Opción B: Si necesitas EIP-7702 cheatcodes en tests
+evm_version = "prague"
+
+# Opción C: Experimental — Amsterdam (HH 3.11+, Foundry nightly)
+# foundry.toml: evm_version = "amsterdam"
+# hardhat.config.ts: hardfork: "amsterdam"
+```
+
+## Nightly 2026 — Features Relevantes
+
+| Área | Novedad | Fuente | Impacto |
+|------|---------|--------|---------|
+| `[invariant]` | **`workers = "auto"`** (PR #15726, 2026-07-17) | [foundry#15726](https://github.com/foundry-rs/foundry/releases/tag/nightly-12ababa03706a95a37945ca60df162fc18074308) | Reemplaza fixed `workers=N` por `"auto"` en foundry.toml |
+| `[invariant]` | **`assert_all = true`** por defecto (PR #12587) | [foundry#12587](https://github.com/foundry-rs/foundry/releases/tag/nightly-12ababa03706a95a37945ca60df162fc18074308) | Evalúa TODAS las `invariant_*` por run. Comportamiento stable futuro. |
+| cheatcode | **`vm.getSelectors(address)`** (PR #15767) | [foundry#15767](https://github.com/foundry-rs/foundry/releases/tag/nightly-12ababa03706a95a37945ca60df162fc18074308) | Debug de handlers y coverage verification |
+| cheatcode | **Script sender nonce override** (PR #15783) | [foundry#15783](https://github.com/foundry-rs/foundry/releases/tag/nightly-12ababa03706a95a37945ca60df162fc18074308) | Test de nonce gaps y transaction order dependency |
+| cheatcode | **`cast mktx` con signatures** (PR #15782) | [foundry#15782](https://github.com/foundry-rs/foundry/releases/tag/nightly-12ababa03706a95a37945ca60df162fc18074308) | Testing de txs firmadas sin node |
+| cheatcode | **`vm.skip(bool, string)`** (PR #15795) | [foundry#15795](https://github.com/foundry-rs/foundry/releases/tag/nightly-12ababa03706a95a37945ca60df162fc18074308) | Skip tests con razón en logs |
+| cheatcode | **Debugger storage + transient** (PR #15753, #15708) | [foundry#15753](https://github.com/foundry-rs/foundry/releases/tag/nightly-12ababa03706a95a37945ca60df162fc18074308) | Debug de test failures complejos |
+| anvil | **`eth_callBundle`** (PR #15691) | [foundry#15691](https://github.com/foundry-rs/foundry/releases/tag/nightly-d81f81fc38e30830f2c7ebf57e84f7b5d3d4d6a1) | Testing de frontrunning / MEV scenarios |
+| anvil | **`eth_simulateV1` support** (PR #15869) | [foundry#15869](https://github.com/foundry-rs/foundry/releases/tag/nightly-d81f81fc38e30830f2c7ebf57e84f7b5d3d4d6a1) | Simulación de deploy desde anvil |
+| anvil | **External factory deployment verification** (PR #15863) | [foundry#15863](https://github.com/foundry-rs/foundry/releases/tag/nightly-12ababa03706a95a37945ca60df162fc18074308) | `forge verify` para factories externas |
+| new lints | **protected-vars, unsafe ecrecover, unsafe ERC721 mint, selector collisions, enumerable loop removal, boundary tautology, balance reentrancy** | [nightly-5aff6cd](https://github.com/foundry-rs/foundry/releases/tag/nightly-5aff6cd84d44310087aacca088500cc147f5a0bf) | Nuevos lints en `forge build --diagnostic` — revisar antes de deploy |
 
 ## When to Run
 
@@ -65,13 +115,15 @@ auto_invoke:
 | Before deploy | `forge test --fuzz-runs 100000` | 100,000 | Exhaustive pre-production sweep |
 | CI daily | `forge test --fuzz-seed $DAILY_SEED --fuzz-runs 50000` | 50,000 | Reproducible daily regression |
 
-Configure in `foundry.toml` (Foundry v1.7.0 — todos los params relevantes):
+Configure in `foundry.toml` (Foundry v1.0.0+ — todos los params relevantes):
 
 ```toml
 [profile.default]
-solc_version = "0.8.28"          # CryptoDuels pinned solc
-evm_version = "prague"           # Necesario si usas EIP-7702 cheatcodes. Para Amsterdam (experimental): `solidity.settings.evmVersion = "amsterdam"` en HH3.11+
-dynamic_test_linking = true      # Foundry v1.7+ — recompila menos en cada test
+solc_version = "0.8.28"          # CryptoDuels pinned solc (OZ v5.6.1 compatible)
+evm_version = "cancun"           # Ronin actual — ver EVM versioning arriba
+optimizer = true                 # v1.0.0 lo deshabilita por defecto — REQUIRED
+optimizer_runs = 200             # Parity con Hardhat 3 default
+dynamic_test_linking = true      # Foundry v1.0+ — recompila menos en cada test
 
 [fuzz]
 runs = 10000
@@ -80,20 +132,14 @@ max_test_rejects = 65536         # Cuántos vm.assume reject antes de abortar te
 show_metrics = true              # Print coverage metrics por fuzz run
 
 [invariant]
-runs = 256                       # Number of call sequences
-depth = 50                       # Calls per sequence (default 15 is too shallow)
-fail_on_revert = false           # true catches unexpected reverts
+runs = 500                       # Number of call sequences
+depth = 100                      # Calls per sequence (CryptoDuels: 50+ recommended)
+fail_on_revert = false           # true catches unexpected reverts — false mientras handler es WIP
 shrink_run_limit = 5000          # Intentos para shrinkear secuencia que falla
 show_metrics = true              # Coverage por handler/selector — debug gold
 corpus_dir = "test/corpus"       # Persiste secuencias interesantes (Foundry v1.3+)
 workers = "auto"                 # Default desde nightly 2026-07-17 (PR #15726) — usa CPU cores
 ```
-
-> **Por qué `evm_version = "prague"`**: Ronin todavía corre Shanghai/Cancun, pero
-> los cheatcodes `vm.signDelegation` requieren Prague. Si no usas EIP-7702 en tests,
-> deja `cancun` para coincidir con Ronin mainnet.
-> Amsterdam (experimental, HH3.11+/Foundry nightly) soporta EIP-7778 y EIP-7928 —
-> usa `evm_version = "amsterdam"` solo si necesitas testar esos EIPs.
 
 ## Fuzz Testing Basics
 
@@ -514,3 +560,7 @@ contracts/test/
 | Not testing operator permissions | Operator key compromise is a critical risk | Fuzz unauthorized callers on `onlyOperator` functions |
 | Invariant depth = 15 (default) | Too shallow for complex state transitions | Set depth to 50+ in `foundry.toml` |
 | Conditional logic in invariants | Creates false positives — invariants should be unconditional | Split into separate invariant functions per condition |
+| `optimizer = false` en foundry.toml | Gas reports NO reflejan producción (Foundry v1.0.0) | Agregar `optimizer = true` + `optimizer_runs = 200` |
+| `testFail_` prefix en tests | Foundry v1.0.0 eliminó el pattern — compilation error | Renombrar a `test_revert*` + usar `vm.expectRevert()` |
+| `expectRevert` en calls internas | Foundry v1.0.0 deshabilita internal calls por defecto | Usar try/catch o reestructurar para calls externas |
+| `forge debug` subcommand | Foundry v1.0.0 eliminó `forge debug` — reemplazado por `--debug` flag | Usar `forge test --debug` o `forge script --debug` |

@@ -50,7 +50,7 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-07-21 — Refresh Q3 2026.2 (OZ Contracts v5.6.0 breaking: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy, throws `ERC1967ProxyUninitialized` — no optional in constructor, PR #5906; OZ v5.7.0-rc.0: new `ERC1967Clones` library for minimal proxy deploy via CREATE/CREATE2, new `SafeERC20.tryGetDecimals()` helper for safe decimal queries); OWASP SC Top 10 2026 (Slither 0.11.5).
+> **Verificado**: 2026-07-28 — Refresh Q3 2026.3 (Slither 0.11.5: new `reentrancy-balance`, `unindexed-event-address`, custom storage layout support + codex detector REMOVED; Echidna 2.3.3: `vm.expectRevert()` family, Foundry reproducers for assertion failures, `excludeViewPure`, `console.log` traces, dynamic args symbolic up to 128; OZ Contracts v5.6.0 breaking: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy, throws `ERC1967ProxyUninitialized` — no optional in constructor, PR #5906; OZ v5.7.0-rc.0: new `ERC1967Clones` library, `SafeERC20.tryGetDecimals()`).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna->Medusa/Halmos toolchain (ver skills hermanas).
 
@@ -199,7 +199,7 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 8. Pre-audit Pkg   → Documentacion para auditores externos
 ```
 
-**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.5** (Jan 2026): new `reentrancy-balance` detector, `unindexed-event-address` (0.11.4), custom storage layout support, CLZ opcode support. **Medusa** supera a Echidna en campaigns paralelas.
+**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.5** (Jan 2026): new `reentrancy-balance` detector (detecta reentrancy por balance outdated — directamente aplicable a Vault/withdraw), `unindexed-event-address` (0.11.4 — verificar indexed en parámetros de address de los 92 events), custom storage layout support (UUPS upgrade layout checks), CLZ opcode support, codex detector REMOVED (0.11.5). **Medusa** supera a Echidna en campaigns paralelas. **Echidna 2.3.3** (Jul 2026): `excludeViewPure` option (no gastar fuzz iterations en view/pure functions), Foundry auto-reproducers for assertion failures, `console.log` traces in failures, dynamic args symbolic concretized up to 128.
 
 > **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md) — setup commands, CI integration, Foundry handler pattern
 

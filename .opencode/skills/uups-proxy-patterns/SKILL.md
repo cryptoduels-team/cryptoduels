@@ -5,10 +5,12 @@ description: >-
   OpenZeppelin v5 UUPSUpgradeable with hardhat-deploy, initialize() pattern,
   storage gaps and layout compatibility, _authorizeUpgrade with onlyOwner,
   ERC1967 storage slots, upgrade execution flow, storage-safe migrations,
+  OZ v5.6 initialize() mandate, OZ v5.7-rc Create3/ERC1967Clones/SimulateCall,
   and Ronin-specific constraint (TransparentProxy + OZ v5 BROKEN).
   Triggers on UUPS, proxy, upgrade, initialize, _authorizeUpgrade,
   UUPSUpgradeable, storage gap, ERC1967, hardhat-deploy proxy,
-  upgradeToAndCall, implementation, initializer.
+  upgradeToAndCall, implementation, initializer, Create3, SimulateCall,
+  ERC1967Clones, deterministic deploy.
 trigger: "cuando se implementan contratos upgradeables o se ejecutan upgrades"
 scope: contracts
 auto_invoke:
@@ -35,7 +37,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-05-15 (OZ v5.6.x — no UUPS breaking changes in v5.6.0; v5.5 import migration still mandatory; hardhat-deploy v2 / rocketh on HH3, ERC-7201 namespaced storage canonical)
+> Verified: 2026-07-28 (OZ v5.6.1 stable / v5.7.0-rc.0 pre-release; v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; v5.7 new libraries: Create3, ERC1967Clones, SimulateCall; at() deprecation across Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -81,6 +83,14 @@ UUPS uses ERC-1967 standard slots — pseudo-random positions that prevent colli
 | Beacon | `eip1967.proxy.beacon` | `0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50` | Beacon address (unused in UUPS) |
 
 **Formula**: `bytes32(uint256(keccak256('<key>')) - 1)` — subtracting 1 ensures no known hash preimage can collide with contract storage slot 0..N. The proxy `delegatecall`s to the impl stored at the impl slot; proxy slots 0..N belong to implementation state, not proxy metadata.
+
+### 3.1. OZ v5.6 Breaking Change — initialize() Mandate (CRITICAL)
+
+`ERC1967Proxy` and `TransparentUpgradeableProxy` now **mandate `initialize()` during construction**. Deployment reverts with `ERC1967ProxyUninitialized` if an initialize call is not provided ([#5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906)).
+
+**CryptoDuels impact**: `hardhat-deploy` with `proxy: true` already calls `initialize()` during deploy — **safe for initial deployment**. However, if there are any manual upgrade paths that create proxies programmatically, they MUST include `execute.init` or the deployment will revert.
+
+**Workaround** (if needed): override the internal `_unsafeAllowUninitialized` function to return `true` — but this should NEVER be done for fund-adjacent contracts.
 
 ---
 
@@ -355,6 +365,24 @@ export default func;
 
 ---
 
+## 7.5. OZ v5.7-rc New Libraries (Jul 2026 — pre-release, not yet stable)
+
+v5.7.0-rc.0 introduces three libraries relevant to CryptoDuels upgrade workflows. **NOT yet stable** — wait for v5.7.0 final before production adoption.
+
+### Create3 — Deterministic Proxy Deployment
+
+Deploy with a salt — address is deterministic: `address(keccak256(abi.encode(creator, salt)))`. Useful if CryptoDuels ever needs per-tier vaults deployed deterministically. Not currently needed — single Vault singleton.
+
+### ERC1967Clones — Minimal ERC-1967 Proxy Deployment
+
+Gas-efficient clone deployment via `CREATE` (singleton) or `CREATE2` (deterministic, deployable by anyone). CHEAPER than full ERC1967Proxy — no ProxyAdmin. **NOT for Vault** — Vault is a singleton, not a clone pattern. Future use case: per-game UUPS proxies.
+
+### SimulateCall — Safe Upgrade Testing
+
+Simulate upgrade calldata against a deployed proxy on Saigon fork WITHOUT executing. Run in CI pre-deploy to validate that V2 calldata will succeed before touching mainnet. Complements (does not replace) `hardhat-storage-layout-changes --check`.
+
+---
+
 ## 7.1. Storage Layout Validation Tooling
 
 `hardhat-deploy` does NOT validate storage layout compatibility before upgrading — it deploys the new impl and writes the upgrade tx blindly. CryptoDuels MUST gate every Saigon/mainnet upgrade behind one of these tools, run pre-deploy in CI:
@@ -367,6 +395,18 @@ export default func;
 | **OZ Upgrades plugin `validateUpgrade`** | Full upgrade simulation, detects ERC-7201 namespace breaks. | NOT usable on Ronin (uses TransparentProxy under the hood for setup). Acceptable as a CI-only check on a forked Hardhat network — DO NOT call deploy paths. |
 
 **CryptoDuels rule**: add `hardhat-storage-layout-changes --check` as a CI step. Fail on any storage diff. Re-run manually against the production proxy address pre-mainnet. Common error: `New storage layout is incompatible: New variables should be placed after all existing inherited variables.` — caused by inserting before `__gap`.
+
+---
+
+## 7.2. OZ v5.7-rc Deprecations and Security Notes
+
+### at() deprecation (Checkpoints, DoubleEndedQueue, EnumerableMap, EnumerableSet)
+
+`at(index)` → `pos(index)` replacement ([#6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494)). If CryptoDuels uses any of these structures, replace before upgrading to v5.7.0 final. Does NOT affect UUPS proxy patterns directly.
+
+### AccessManager.canCall security fix
+
+`canCall` now treats `setAuthority` differently to prevent bypassing `updateAuthority` security via `execute` ([#6388](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6388)). If CryptoDuels uses `AccessManager` for admin functions, audit any `execute` calls that could bypass authority updates.
 
 ---
 
@@ -472,6 +512,7 @@ it("preserves state after upgrade", async () => {
 | Dropping `_authorizeUpgrade` / `proxiableUUID()` in new impl | OZ ERC-1822 compliance check blocks upgrade, OR proxy is permanently bricked if check bypassed | CI must diff UUPS hooks across versions; `proxiableUUID()` MUST return `keccak256("eip1967.proxy.implementation")` |
 | Calling `initialize()` a second time in V2 | `initializer` modifier reverts | Use `reinitializer(2)` for V2 migration state; increment version each upgrade |
 | OZ v4 → v5 storage migration deadlock | ERC-7201 namespaced slots (v5) are incompatible with sequential slots (v4). Upgrading from OZ v4 to v5 base contracts on live proxy = unrecoverable state | NEVER upgrade OZ major version on a deployed proxy without a full storage migration plan and Saigon validation |
+| OZ v5.6+ ERC1967Proxy without initialize() | `ERC1967ProxyUninitialized` revert — proxy never deployed | Always include `execute.init` in hardhat-deploy proxy config (Section 6); never create proxies programmatically without init |
 
 > **OWASP SC Top 10:2026 — SC10 Proxy & Upgradeability** ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/)). New category in 2026 triggered by the 2025 uninitialized proxy attack campaign ($10M+ across protocols). Sub-vector coverage for CryptoDuels:
 >
@@ -482,6 +523,7 @@ it("preserves state after upgrade", async () => {
 > | Unauthorized upgrade (`_authorizeUpgrade`) | §4, §11 | `onlyRole(DEFAULT_ADMIN_ROLE)` + Gnosis Safe multisig ownership |
 > | Upgrade bricking (missing UUPS hooks) | §8 #9, §11 | `proxiableUUID()` retention check; CI UUPS hook diff; Saigon validation |
 > | Re-initialization / state reset | §4, §11 | `reinitializer(N)` pattern; `initializer` modifier blocks double-init |
+> | Unsafe upgrade execution | §7.5 | `SimulateCall` pre-deploy validation; Saigon fork test before mainnet |
 >
 > Run `slither-check-upgradeability` before every upgrade.
 
