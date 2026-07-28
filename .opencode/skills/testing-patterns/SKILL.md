@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-21 (refresh Q3 — mutation testing Stryker, PBT fast-check, cross-refs actualizados)
+> Verificado: 2026-07-28 (refresh — Stryker 9.6+ latest, PBT fast-check 4.9+ latest, AI code mutation gate >80%, pyramid 2026, contract testing schema-first Zod, cross-refs actualizados)
 
 # Testing Patterns
 
@@ -600,6 +600,31 @@ describe('duel state machine', () => {
 LLM como **acelerador del primer draft**, NUNCA como autor final. Sirve para boilerplate de factories, enumerar edge cases en pure functions, y convertir tests entre frameworks. NO confiar para: mocks de módulos completos (`vi.mock` inventa shapes), lógica de negocio compleja (invariantes de USDC/VRF/mutex), tests de seguridad, o snapshots auto-generados (captura el bug, no el comportamiento).
 
 > **2026:** estudios reportan 70-95% de fracaso al escalar AI-testing a producción por flakiness y false positives. Trata cada test generado como código de un junior — necesita review.
+
+### AI code mutation gate (obligatorio 2026)
+
+> **2026 rule**: mutation testing threshold para AI-generated code: **>80%** mutation score obligatorio. AI genera código que pasa tests pero carece de alineación con la intención — mutation testing rompe esa ilusión cambiando lógica mientras tests siguen pasando, exponiendo hallucinations que coverage solo no detecta. Fuente: [imperialis.tech/](https://imperialis.tech/)
+
+**Procedimiento cuando AI escribe una feature:**
+1. AI escribe implementación + tests (draft)
+2. Humano ejecuta mutation testing: `npx stryker run`
+3. **SI mutation score < 80% → REJECT**, AI code rewrite obligatorio
+4. **SI mutation score ≥ 80% → aceptado** (con review humano)
+
+### PBT como verificación de código AI
+
+Si un test example-based no revela bugs en código AI, pero una propiedad lo hace → el AI no entendió el requisito real. La propiedad ES la especificación. Fuente: [youngju.dev/blog/property-based-testing-practical](https://youngju.dev/blog/property-based-testing-practical)
+
+### Test pyramid 2026 — 2 capas nuevas
+
+La pirámide clásica ahora tiene 2 capas adicionales (2026):
+
+| Capa | Qué | Cuándo | Herramienta |
+|------|-----|--------|-------------|
+| **Contract testing** | Fronteras entre servicios | Pre-deploy | Zod schemas compartidos |
+| **Mutation testing** | Calidad de tests | Nightly CI | Stryker 9.6+ |
+
+Esto eleva la pirámide de 3 a 5 capas. Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
 ## 14. Vitest V4 Config (pin: `vitest@^4.1.0`)
 

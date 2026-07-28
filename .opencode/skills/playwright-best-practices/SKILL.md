@@ -1,6 +1,6 @@
 ---
 name: playwright-best-practices
-description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright (director prefiere agent-browser para QA visual), POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, features v1.59–v1.61 (Screencast API, browser.bind, CLI debugger, WebAuthn passkeys, WebStorage API, video modes, HAR+trace WS), y v1.62 (AbortSignal cancellation, WebP screenshots, fixtures.mount, isolated retries, playwright-cli, reporter.preprocess, mergeFiles)."
+description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright (director prefiere agent-browser para QA visual), POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59–v1.62 (AbortSignal, WebP screenshots, isolated retries, waitForFunction, agent-browser a11y, Playwright MCP)."
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
@@ -13,12 +13,12 @@ metadata:
     - frontend-web3
     - siwe-authentication
   last_verified: "2026-07-28"
-  scope: frontend
+scope: frontend
 auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-07-28. Playwright **1.62.0** (ultima estable, 2026-07-24). 1.62 (Jul 2026): **AbortSignal cancellation** (`click({ signal })`, `toBeVisible({ signal })`, etc. — `AbortController` para cancelar operaciones largas), **WebP screenshots** (`.webp` snapshots lossless/lossy via quality, `page.screenshot({ type: 'webp', quality: 50 })`), **`fixtures.mount()`** (component testing stories-and-galleries model), **`testConfig.retryStrategy: 'isolated'`** (retries ejecutados al final en un worker para minimizar interference), **`Reporter.preprocess()`** (custom filtering — skip/exclude/fixed/failing tests en reporter), **`apiResponse.timing()`** (resource timing), **`scroll` option** en acciones (`auto`|`none`), **`locator.waitForFunction()`** (wait hasta que function retorne truthy), **`page.evaluate()`** / `page.addInitScript()` now accept functions, **Playwright MCP** bundle (`npx playwright mcp`), **`playwright-cli`** bundle (`npx playwright cli`), **HTML `mergeFiles: true`** config option. Chrome 151, Firefox 153, WebKit 26.5. 1.61 (Jun 2026): WebAuthn passkeys API (`browserContext.credentials`), WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`), `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `-G` shorthand, HAR+trace incluyen WebSocket requests. 1.60 (May 2026): **Breaking** — removed `Locator.ariaRef()`, `handle` option en `exposeBinding`, `logger` option en `connect`/`connectOverCDP`, `videosPath`/`videoSize` context options. 1.59 (Apr 1, 2026): Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas Playwright-CLI/MCP, CLI debugger (`--debug=cli`), CLI trace analysis (`npx playwright trace`), async disposables (`await using`), `browserContext.setStorageState()`, AI-optimized accessibility snapshots. 1.58: Timeline/Speedboard en HTML report, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing, removed `_react`/`_vue`/`:light` selectors. 1.56: Test Agents (planner/generator/healer). **v1.50–1.52 (feb–abr 2025)**: `toContainClass`, `testProject.workers`, `failOnFlakyTests` config, `testResult.annotations` por retry, `maxRedirects` en API requests, aria snapshot `/children`+`/url`. **Deprecados**: `page.type()`, `locator.type()` → usar `locator.fill()`. **Breaking 1.60**: dropped `ariaRef()`, `handle` option, `logger` option, `videosPath`/`videoSize`. **Breaking 1.59**: dropped macOS 14 WebKit, removed `@playwright/experimental-ct-svelte`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-07-28. Playwright **1.62.0** (ultima estable, 2026-07-24). 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions (timeout custom en tests wallet), **WebP screenshots** (reducir tamaño de snapshots visuales), `Reporter.preprocess()` (marcar tests como skipped desde reporter), `testConfig.retryStrategy: 'isolated'` (retries al final en un worker para flaky VRF/duel), `locator.waitForFunction()` (esperar until element function returns truthy — ideal para Framer Motion animations), `apiResponse.timing()` (timing info en responses), Playwright MCP bundleado (`npx playwright mcp`), component testing con stories (`mount()`). Breaking: Debian 11 no soportado. agent-browser **0.33.0** (2026-07-23): `agent-browser a11y [url]` — axe-core WCAG audits nativos. 0.32.0: domain allowlists bloquean WebRTC bypasses. 0.32.4: `find role` mejora — implicit ARIA roles. 1.61 (Jun 2026): WebAuthn passkeys, WebStorage API, `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `-G` shorthand, HAR+trace WS. 1.60 (May 2026): **Breaking** — removed `Locator.ariaRef()`, `handle` option en `exposeBinding`, `logger` option en `connect`/`connectOverCDP`, `videosPath`/`videoSize` context options. 1.59 (Apr 2026): Screencast API, `browser.bind()`, CLI debugger, async disposables, AI-a11y snapshots. 1.58: Timeline/Speedboard, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing. **Deprecados**: `page.type()` → `locator.fill()`. **Breaking 1.60**: dropped `ariaRef()`, `handle`, `logger`, `videosPath`/`videoSize`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -50,7 +50,7 @@ CryptoDuels es una plataforma de duelos P2P en Ronin. El frontend es Next.js 16.
 | Regression test permanente | Playwright | Se commitea, corre en cada PR |
 | Test multi-usuario (2 jugadores en duelo) | Playwright | Multiples browser contexts controlados |
 | Flujo completo connect -> deposit -> duel -> withdraw | Playwright | Assertions tipadas, retry automatico |
-| Accesibilidad automatizada (axe-core) | Playwright | Integracion @axe-core/playwright |
+| Accesibilidad automatizada (axe-core) | Playwright — O bien `agent-browser a11y [url]` (v0.33+ — mas rapido para auditorias ad-hoc) |
 | Visual regression con snapshots | Playwright | toHaveScreenshot() con threshold |
 | Performance budgets / Web Vitals | Playwright | Lighthouse integration en CI |
 | Tests con MetaMask real (no mock) | Playwright + Synpress | Caching de wallet, popups reales |
@@ -112,6 +112,78 @@ export default defineConfig({
 ```
 
 `on-first-retry`: los tests que pasan no generan artefactos (barato). Los que fallan y reintentan capturan trace completo (útil). Sin retries habilitados, usar `retain-on-failure` en su lugar.
+
+### AbortSignal — timeout custom (v1.62+)
+
+```typescript
+// Timeout custom para RPC calls largos — evita espera infinita en tests wallet
+test('deposito USDC con timeout', async ({ page }) => {
+  // Web-first assertion con timeout custom
+  await expect(
+    page.getByText(/deposito confirmado/i),
+    { signal: AbortSignal.timeout(15_000) }
+  ).toBeVisible();
+});
+```
+
+`AbortSignal.timeout(ms)` se puede pasar a cualquier operation (`page.goto`, `locator.click`, `expect`) y a web-first assertions. Ideal para RPC calls o operaciones blockchain que pueden tardar mas de lo esperado.
+
+### locator.waitForFunction — esperar animaciones (v1.62+)
+
+```typescript
+// Esperar hasta que un elemento con Framer Motion tenga transform aplicado
+await locator.waitForFunction((el) => {
+  const transform = el.getAttribute('style')?.includes('transform');
+  return transform || el.classList.contains('animate-show');
+});
+
+// También util para esperar que un loading spinner desaparezca
+await page.waitForFunction(() => {
+  const spinner = document.querySelector('[data-testid="loading"]');
+  return !spinner || spinner.getAttribute('aria-busy') === 'false';
+});
+```
+
+`waitForFunction()` es la alternativa a `waitForTimeout()` para esperar resultados de funciones JS (útil cuando las animaciones CSS/Framer Motion no son observables via locator).
+
+### retryStrategy: 'isolated' — flaky tests en CI (v1.62+)
+
+```typescript
+// playwright.config.ts — retries solo al final, en un worker
+export default defineConfig({
+  testConfig: {
+    retryStrategy: 'isolated', // reintentos en lote al final, sin parallelismo
+  },
+  // ...
+});
+```
+
+`retryStrategy: 'isolated'` es ideal para tests de VRF/duel lifecycle que son flaky por timing de blockchain — los retries corren secuencialmente, sin competir por parallelismo con otros tests.
+
+### WebP screenshots — mas espacio en CI (v1.62+)
+
+```typescript
+// playwright.config.ts
+export default defineConfig({
+  use: {
+    screenshot: {
+      mode: 'only-on-failure',
+      format: 'webp', // mas pequeno que PNG, misma calidad visual
+    },
+  },
+});
+```
+
+Reduce el tamaño de snapshots visuales ~60% comparado con PNG. Compatible con visual regression tools.
+
+### Playwright MCP — control desde CLI (v1.62+)
+
+```bash
+# Controlar test suite desde MCP/CLI
+npx playwright mcp
+```
+
+Permite controlar Playwright tests via MCP protocol — utilidad ad-hoc para QA interactivo y automatizacion de test runs.
 
 ### page.route vs MSW — cuándo usar cada uno
 
@@ -331,32 +403,29 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
 
 > **Impacto en CryptoDuels**: si el test suite tiene llamadas a `ariaRef()`, `exposeBinding({ handle })`, o `newContext({ videosPath })`, fallara al actualizar a 1.60+.
 
-### v1.62 (Jul 2026) — Novedades
-
-**Features principales:**
-
-| Feature | Uso en CryptoDuels |
-|---------|-------------------|
-| **AbortSignal cancellation** — `click({ signal })`, `toBeVisible({ signal })`, `navigate({ signal })`, etc. | Cancelar operaciones largas (RPC calls lentas, WS reconnects) sin esperar timeout completo. `const ctrl = new AbortController(); setTimeout(() => ctrl.abort(), 5000); await page.getByRole('button').click({ signal: ctrl.signal });` — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **WebP screenshots** — `toHaveScreenshot('name.webp')` lossless, `screenshot({ type: 'webp', quality: 50 })` lossy | Visual regression tests con snapshots WebP — hasta 3x mas compacto que PNG sin perder calidad. Ideal para CI storage. — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **`fixtures.mount()`** — component testing stories-and-galleries model | Montar componentes React con props/mock providers desde E2E. `const comp = await mount('Vault/Balance');` — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **`testConfig.retryStrategy: 'isolated'`** — retries al final en un worker | Minimizar interference entre retries fraky en CI. `retries: 2, retryStrategy: 'isolated'` — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **`Reporter.preprocess()`** — custom filtering de tests | Marcar tests como skip/excluded/fixed/failing desde reporter, antes de ejecutar. — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **`apiResponse.timing()`** — resource timing info | Medir latencia real de respuestas API mockeadas o reales — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **`scroll: 'auto' | 'none'`** en acciones | Opt-out de scroll-into-view automatico — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **`locator.waitForFunction()`** — wait hasta function truthy | Esperar a que un predicate en el DOM retorne truthy — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **`page.evaluate()` / `addInitScript()` accept functions** | Pasars functions en vez de strings — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **Playwright MCP + playwright-cli bundled** | `npx playwright mcp` / `npx playwright cli` — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-| **HTML `mergeFiles: true`** config | Merge files grouping en HTML report via config — fuente: [Playwright 1.62 release](https://github.com/microsoft/playwright/releases/tag/v1.62.0) |
-
 ### v1.59 (Apr 2026) — Recall
 
 Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas Playwright-CLI/MCP, CLI debugger (`--debug=cli`), CLI trace analysis (`npx playwright trace`), async disposables (`await using`), `browserContext.setStorageState()`, AI-optimized accessibility snapshots.
 
+### v1.62 (Jul 2026) — Features nuevas
+
+| Feature | Uso en CryptoDuels |
+|---------|-------------------|
+| **AbortSignal en operaciones y assertions** | Timeout custom en tests de wallet / RPC calls largos: `page.goto(url, { signal: AbortSignal.timeout(30_000) })`, `expect(locator).toBeVisible({ signal: AbortSignal.timeout(10_000) })` |
+| **WebP screenshots** | Cambiar snapshots visuales de `.png` a `.WebP` para reducir espacio en CI: `screenshot: { format: 'webp' }` |
+| `testConfig.retryStrategy: 'isolated'` | Reintento de tests flaky al final en un solo worker — ideal para flaky tests de VRF/duel lifecycle que no compiten en parallelismo |
+| `locator.waitForFunction()` | Esperar until element function returns truthy — util para Framer Motion animations antes de hacer assertions |
+| `Reporter.preprocess()` | Marcar tests como skipped desde reporter, util para skip condicional basado en entorno (ej. skip accessibility si no se puede cargar axe) |
+| `apiResponse.timing()` | Timing info for API responses — mide latencia real de RPC/mocks, util para debug de perf en tests USDC |
+| Playwright MCP bundleado (`npx playwright mcp`) | Controlar test suite desde CLI/MCP — uso ad-hoc para QA rapida |
+| Component testing con stories (`mount()` fixture) | Mount React components con stories para testing de componentes individuales fuera de Vitest |
+
+**Breaking 1.62**: Debian 11 no soportado mas. Actualizar imagen de CI si usa Debian 11.
+
 ---
 
 > [!IMPORTANT]
-> **Windows**: pinear **1.62.0+** (NO usar versiones con regression reportadas).
+> **Windows**: pin a **1.62.0+** (verificar compatibilidad con version de Node).
 > **Verificar version**: `pnpm exec playwright --version` debe coincidir con `@playwright/test` version en `package.json`.
 
 ### Synpress / Auth / a11y — ver referencia
@@ -368,6 +437,10 @@ Para evitar inflar este SKILL.md, best practices de `storageState` (incluyendo `
 - Setup `storageState` para SIWE con tanto-widget (atencion: `indexedDB: true`)
 - Integrar Synpress para tests con MetaMask real (suite de release)
 - Activar `@axe-core/playwright` en CI para WCAG 2.2 AA
+
+> **agent-browser a11y (v0.33+)**: para auditorias de accesibilidad ad-hoc, usar `agent-browser a11y [url]` en lugar de `agent-browser exec "axe.run()..."`. Soporta WCAG tag filtering (`--wcag aa`). `find role` (v0.32.4) ahora coincide con implicit ARIA roles y browser-computed accessible names.
+
+> **agent-browser WebRTC (v0.32+)**: security hardening — domain allowlists bloquean WebRTC bypasses. Verificar que las URLs de test esten en la allowlist.
 
 Recordatorio de defaults para CryptoDuels:
 
@@ -516,14 +589,23 @@ Que necesitas hacer?
 +-- Verificar headers de seguridad en respuestas?
 |   --> apiResponse.securityDetails() (v1.61+)
 |
-+-- Cancelar operacion larga (RPC lenta, WS hang)?
-|   --> AbortController + { signal } en click/toBeVisible/navigate (v1.62+)
++-- Medir timing de API responses?
+|   --> apiResponse.timing() (v1.62+)
 |
-+-- Screenshot visual regression mas compacto?
-|   --> toHaveScreenshot('name.webp') lossless o quality: 50 lossy (v1.62+)
++-- Esperar animaciones Framer Motion antes de assert?
+|   --> locator.waitForFunction() (v1.62+)
 |
-+-- Retry fraky interfere con otros tests?
-|   --> retryStrategy: 'isolated' (v1.62+)
++-- Test flaky en CI (VRF/duel lifecycle)?
+|   --> testConfig.retryStrategy: 'isolated' (v1.62+)
+|
++-- Screenshot visual mas pequeno?
+|   --> WebP format: screenshot: { format: 'webp' } (v1.62+)
+|
++-- Auditoria a11y ad-hoc?
+|   --> agent-browser a11y [url] (v0.33+) — axe-core nativo
+|
++-- Timeout custom en operaciones?
+|   --> AbortSignal.timeout(ms) (v1.62+)
 |
 +-- Generar tests con AI?
     --> npx playwright init-agents --loop=claude

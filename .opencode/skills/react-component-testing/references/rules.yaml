@@ -24,11 +24,18 @@ rules:
     description: "user-event v14.6.1 para interacciones realistas"
     severity: warn
 
+  - id: react-component-testing/version-jest-dom
+    type: version
+    target: "apps/web/package.json"
+    expect: "@testing-library/jest-dom@^7.0.0"
+    description: "jest-dom v7.0.0 — new toContainAnyBy*/toContainOneBy* matchers, requires Node.js 22"
+    severity: error
+
   - id: react-component-testing/version-jsdom
     type: version
     target: "apps/web/package.json"
-    expect: "jsdom@^29"
-    description: "jsdom 29.1.1 como environment de tests"
+    expect: "jsdom@^30"
+    description: "jsdom 30.0.0 — CSS.escape, CSS.supports, pixel getComputedStyle, requires Node.js 22"
     severity: warn
 
   - id: react-component-testing/config-pool-forks
