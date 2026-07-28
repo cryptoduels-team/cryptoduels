@@ -31,7 +31,10 @@ metadata:
 > and deploy/swap procedure. Read `add-game/references/rps-example.md` only to contrast the
 > VRF-instant RPS implementation against this commit-reveal version.
 
-> Verificado: 2026-07-21. Patron commit-reveal evergreen (Solidity 0.8.28, OZ v5.6.1 stable). Post-MVP feature.
+> Verificado: 2026-07-28. Patron commit-reveal evergreen (Solidity 0.8.28 pin, OZ v5.6.1 stable). Post-MVP feature.
+> **Delta 2026-07-28 (Q3 refresh)**: Solidity 0.8.34/0.8.35/0.8.36 release notes, EVM version pinning
+> requirement (0.8.31+ default `osaka`, 0.8.36 adds `amsterdam` experimental), OZ v5.7 Create3 y
+> ERC1967Clones libs, erc7201 builtin (0.8.35), hardhat 3.11.x Amsterdam support.
 > **Delta 2026-07 (Q3 refresh)**: corregir claimCommitTimeout (codigo legacy → _phases pattern),
 > COMMIT_DEADLINE_BLOCKS post-L2 recalc, evm-event-listener → on-chain-event-listener,
 > _awardTimeoutWin implementacion, OZ v5.5+ migration note, OZ v5.7 RateLimiter lib ref.
@@ -85,7 +88,28 @@ Fase 2 — Reveal (solo cuando ambos han committeado):
 
 ```solidity
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.28; // PIN: 0.8.28 (proyecto). 0.8.35+ introduces erc7201, 0.8.36 default EVM changed.
+
+// Hardhat config (hardhat.config.ts):
+//   solidity: {
+//     version: "0.8.28",
+//     settings: {
+//       evmVersion: "osaka", // 0.8.31+ default. Ronin L2 (OP Stack) — pin explicito.
+//       // 0.8.36 adds experimental "amsterdam" — NO usar en produccion.
+//     }
+//   }
+//
+// Por que pin EVM version:
+// - Solidity 0.8.31+ cambio default de EVM a "osaka" (post-Cancun features).
+// - Solidity 0.8.36 agrega "amsterdam" experimental (post-Bonded).
+// - Ronin L2 hardfork status puede no coincidir con Solidity defaults.
+// - Hardhat 3.11.0+ agrega soporte experimental para hardfork Amsterdam.
+// - Pin explicito evita cambios no anticipados en codegen/opcode generation.
+// - Fuentes:
+//   - Solidity 0.8.36: https://github.com/argotorg/solidity/releases/tag/v0.8.36
+//   - Solidity 0.8.35: https://github.com/argotorg/solidity/releases/tag/v0.8.35
+//   - Solidity 0.8.34: https://github.com/argotorg/solidity/releases/tag/v0.8.34
+//   - Hardhat 3.11.x: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.11.1
 
 contract CommitRevealResolver {
     // Custom errors — no require strings
@@ -375,6 +399,25 @@ interface RevealAnimationProps {
 
 ---
 
+## 7a. Solidity 0.8.x — Version Compatibility Chain
+
+> **Estado:** Proyecto pin en 0.8.28 (pragmática conservative). Las siguientes versiones son relevantes.
+
+| Versión | Release | Relevancia CryptoDuels |
+|---------|---------|------------------------|
+| **0.8.28** | 2024-04 | **PROYECTO PIN** — versión objetivo |
+| **0.8.34** | 2026-02-18 | Bugfix critical Yul IR: transient+persistent storage variable clearing. Si alguna vez subimos, CRITICO. [Fuente](https://github.com/argotorg/solidity/releases/tag/v0.8.34) |
+| **0.8.35** | 2026-04-29 | `erc7201` builtin (namespace-safe storage hash, alternativo a `bytes32(uint256(keccak192(...)))`). 0.9.0 keyword reservations (`at`, `error`, `layout`, `leave`, `super`, `this`, `transient`). No afecta nuestro código actual. [Fuente](https://github.com/argotorg/solidity/releases/tag/v0.8.35) |
+| **0.8.36** | 2026-07-09 | Default EVM changed: 0.8.31+ = `osaka`. 0.8.36 agrega experimental `amsterdam`. **OBLIGATORIO pin EVM version en hardhat.config.** [Fuente](https://github.com/argotorg/solidity/releases/tag/v0.8.36) |
+
+**Regla de upgrade:**
+1. `pragmatic: "=0.8.28"` → cambiar a `">=0.8.28, <0.9.0"` si se desea flexibility
+2. O pin hard: mantener `0.8.28` y auditar cada upgrade de compiler en CI
+3. Si se migra a 0.8.34+: verificar Yul IR de storage writes (critical fix)
+4. Si se migra a 0.8.35+: evaluar si `erc7201` beneficios para namespaced storage en CommitRevealResolver
+
+---
+
 ## 7b. OpenZeppelin v5.5+ Migration Notes
 
 > **Importante:** OZ v5.5+ introduce breaking changes que afectan a los contratos upgradeables.
@@ -399,7 +442,14 @@ interface RevealAnimationProps {
 - Nueva librería `RateLimiter` en OZ v5.7-rc.0 para rate-limiting on-chain configurable
 - **Aplica a CryptoDuels:** podria usarse para limitar la tasa de duelos por jugador por bloque
 - **Estado:** pre-release (2026-07-15), NO usar en produccion hasta stable
-- **Fuente:** [OZ PR #6490](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6490)
+- **Fuente:** [OZ 5.7-rc.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0), [PR #6490](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6490)
+
+### OZ v5.7-rc.0 — Create3 y ERC1967Clones libs (media relevancia)
+
+- Nuevas librerías: `Create3` (deploy con address determinista via salt, sin CREATE2 nonce friction) y `ERC1967Clones` (proxy clonación masiva para gas efficient deploy)
+- **Aplica a CryptoDuels:** `Create3` podria usarse para deploy determinista de GameResolver instances (un resolver por gameType); `ERC1967Clones` para deploy economico de proxys de game resolvers
+- **Estado:** pre-release (2026-07-15), NO usar en produccion hasta stable
+- **Fuente:** [OZ 5.7-rc.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)
 
 ### OZ v5.6.1 — Patch estable (2026-02-27)
 

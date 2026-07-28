@@ -7,8 +7,8 @@ rules:
   - id: add-game/solidity-version
     type: version
     target: "contracts/contracts/*.sol"
-    expect: "0.8.28"
-    description: Solidity 0.8.28+ required for GameResolver and all contracts
+    expect: "0.8.36"
+    description: Solidity 0.8.36+ required for GameResolver and all contracts (default EVM = osaka, explicit pin recommended)
     severity: error
 
   - id: add-game/hardhat-version
@@ -16,6 +16,13 @@ rules:
     target: "package.json"
     expect: "hardhat@^3"
     description: Hardhat 3 required for deploy/swap procedures
+    severity: error
+
+  - id: add-game/evm-version-explicit
+    type: config
+    target: "hardhat.config.ts"
+    expect: "evmVersion"
+    description: Solidity 0.8.31+ default EVM changed — must explicitly pin evmVersion for Ronin L2 compatibility
     severity: error
 
   - id: add-game/motion-version
