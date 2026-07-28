@@ -2,7 +2,7 @@
 
 > Lazy-load: only read this when evaluating alternatives to classic `approve`, designing batch flows, or assessing front-running risks beyond the CryptoDuels base flow.
 
-> Verified: 2026-05-01 (CCIP Bridged USDC on Ronin still has no `permit()`, no EIP-3009, no Permit2 deployment)
+> Verified: 2026-07-28 (CCIP Bridged USDC on Ronin still has no `permit()`, no EIP-3009, no Permit2 deployment. wagmi 3.x broke `Hooks.zone.useDepositStatus` and viem 2.55.8 removed `portalAddresses`)
 
 ---
 
@@ -182,15 +182,17 @@ const supportsBatch = capabilities?.[chainId]?.atomicBatch?.supported ?? false;
 // In component: render either useBatchDeposit() or useDepositFlow() based on flag
 ```
 
-Always fall back to the 2-step flow (`useDepositFlow` in SKILL.md §3) when batch is unavailable.
+Always fall back to the 2-step flow (`useDepositFlow` in SKILL.md §2.2) when batch is unavailable.
 
 ---
 
-## 4. Wagmi `tempo` namespace (experimental)
+## 4. Wagmi `tempo` namespace (deprecated / experimental)
 
-Wagmi recently introduced `wagmi/tempo` with token-specific helpers like `Hooks.token.useApprove` and `Hooks.token.useApproveSync` (sync waits for receipt; async returns hash immediately).
+Wagmi recently introduced `wagmi/tempo` with token-specific helpers like `Hooks.token.useApprove` and `Hooks.zone.useDepositStatus` (sync waits for receipt; async returns hash immediately).
 
-**Status (May 2026):** Experimental. API surface unstable. Do NOT adopt for CryptoDuels production code yet — the existing `useDepositFlow` (SKILL.md §3) gives finer control over the multi-step state machine.
+> **Breaking (2026-07):** wagmi 3.7.4 removed `Hooks.zone.useDepositStatus` ([source](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4)). viem 2.55.8 removed `portalAddresses` from `viem/tempo` ([source](https://github.com/wevm/viem/releases/tag/viem%402.55.8)).
+
+**Status (July 2026):** Experimental, now partially broken in wagmi 3.x. API surface unstable. Do NOT adopt for CryptoDuels production code yet — the existing `useDepositFlow` (SKILL.md §2.2) gives finer control over the multi-step state machine.
 
 Monitor `wagmi/tempo` for stable release — when it reaches GA, evaluate replacing the manual approve+wait+deposit choreography in `useDepositFlow`.
 
@@ -198,7 +200,7 @@ Monitor `wagmi/tempo` for stable release — when it reaches GA, evaluate replac
 
 ## 5. Full DepositButton component (production-grade UI)
 
-The minimal binding in SKILL.md §5 is enough for tests; production UI needs the 2-step badge, balance hint, accessible spinner, and success callback.
+The minimal binding in SKILL.md §4 is enough for tests; production UI needs the 2-step badge, balance hint, accessible spinner, and success callback.
 
 ```tsx
 // apps/web/src/wallet/DepositButton.tsx
@@ -346,7 +348,7 @@ Re-open this skill when ANY of the following happens:
 
 ## 8. On-Chain Event Verification — Full Helpers
 
-Companion to SKILL.md §3.2. After each tx mines, parse the receipt and confirm the contract emitted the exact value requested. Both helpers throw on event-missing or value-mismatch — caller surfaces a UX error per case.
+Companion to SKILL.md §2.4. After each tx mines, parse the receipt and confirm the contract emitted the exact value requested. Both helpers throw on event-missing or value-mismatch — caller surfaces a UX error per case.
 
 ### Verify the `Approval` event after approve
 

@@ -48,9 +48,9 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-07-21** — refresh trimestral deep, grupo `web3`.
-> **Wagmi v3 (latest 3.7.3, Jul 2026)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. See §14 and §17 for full migration map.
-> **Viem 2.55.4 (latest, Jul 2026)**: workspace pinned at `^2.55.0`. Updates: default RPC URL, EIP-1898 params, OP Stack deposit receipts, Robinhood/xLayer blockTime. See §14 and §17.
+> **Verificado: 2026-07-28** — refresh mensual, grupo `web3`.
+> **Wagmi v3 (latest 3.7.4, Jul 2026)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. See §14 and §17 for full migration map.
+> **Viem 2.55.10 (latest, Jul 2026)**: workspace pinned at `^2.55.0`. Updates: default RPC URL, EIP-1898 params, OP Stack deposit receipts, Robinhood/xLayer blockTime, batched concurrent multicall, `blockHash` siwe verification. See §14 and §17.
 > **Tempo Amount objects (wagmi core #5188, Jul 2026)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
 > **tanto-widget 0.0.5 (npm verified 2026-05-15)**: latest release. `waypoint` config opcional, Saigon chainId `202601` corregido. Project should track `~0.0.5`.
 > **Ronin L2 completado**: Mainnet hardfork **completado 12-may-2026 (block 55,577,490)**. Skynet RPC **SUNSET** — migrar a Alchemy/Chainstack/dRPC. See §11 gotcha #13, §18.
@@ -421,12 +421,22 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem v2 Updates (2026)
 
-> **Verificado 2026-07-11:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace), `tanto-widget ~0.0.5`.
+> **Verificado 2026-07-28:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace, latest 2.55.10), `tanto-widget ~0.0.5`.
 
 Habilitar multicall en `createPublicClient` para reducir RPC calls (límite Ronin 100 req/s):
 ```typescript
 const client = createPublicClient({ chain: ronin, transport: http(), batch: { multicall: { wait: 16 } } });
 ```
+
+### Viem 2.55.x — Features nuevas para CryptoDuels
+
+- **Batched concurrent multicall** (viem 2.55.5): `multicall` actions se ejecutan concurrentemente en un solo aggregate call — mejor performance para queries de balances múltiples. Se activa automáticamente cuando se usa `batch.multicall` en `createPublicClient`. Sin cambios de código requeridos, pero las lecturas de balances múltiples (ej. `useReadContracts` con 5+ contratos) son más rapidas. [fuente: viem PR #4865](https://github.com/wevm/viem/pull/4865)
+- **EIP-1898 `blockHash` + `requireCanonical`** (viem 2.55.1): `verifySiweMessage` ahora acepta `blockHash` (block hash para pinning) y `requireCanonical` (solo blocks canonicos). Para CryptoDuels: no es aplicable en el flujo actual de SIWE server-side (el nonce se genera y verifica en el worker), pero relevante si se agrega on-chain signature verification en el futuro. [fuente: viem PR #4823](https://github.com/wevm/viem/pull/4823)
+- **OP Stack deposit receipts** (viem 2.55.0): `depositNonce` y `depositReceiptVersion` en transaction receipts. Para CryptoDuels: util si se implementa cross-chain deposits via Ronin bridge en el futuro. [fuente: viem PR #4817](https://github.com/wevm/viem/pull/4817)
+
+### Viem 2.55.8 — Breaking: removed `portalAddresses`
+
+- `portalAddresses` removido de `viem/tempo`. Si se usaba para Tempo DeFi composability, migrar a `withRelay` (reemplazo de `withFeePayer`, deprecated). No relevante para CryptoDuels (no se usa Tempo). [fuente: viem release notes](https://github.com/wevm/viem/releases/tag/viem%402.55.8)
 
 **Deep dive (changelog, eth_getLogs split point, Skynet config, plan de migración):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
 
@@ -461,7 +471,7 @@ async function copyToClipboard(text: string) {
 
 ## 17. Wagmi v3 Migration Notes (DO NOT UPGRADE YET)
 
-> **Wagmi v3.7.3** (latest, Jul 2026) tiene BREAKING CHANGES. tanto-widget sigue en v2 — pin `wagmi: ~2.x`.
+> **Wagmi v3.7.4** (latest, Jul 2026) tiene BREAKING CHANGES. tanto-widget sigue en v2 — pin `wagmi: ~2.x`.
 
 ### Breaking changes resumidos
 

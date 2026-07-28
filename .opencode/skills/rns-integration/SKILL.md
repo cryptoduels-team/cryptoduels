@@ -29,12 +29,12 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-07-21"
+  updated: "2026-07-28"
 ---
 
 # RNS Integration Skill
 
-> Verified: 2026-07-21 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget v0.0.6 (Saigon chainId fix, PR #72), wagmi ^2.14.11, viem 2.x, TanStack Query 5.101.3+ (partialMatchKey array perf fix, PR #11084). Added: batch resolution, caching strategy, duel screen pattern, identity anti-pattern.
+> Verified: 2026-07-28 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget latest NPM: 0.0.5 (GitHub tag 0.0.6 existe pero no publicado a NPM), wagmi 2.x (latest v2: 2.19.5), viem 2.55.x (latest: 2.55.10), TanStack Query 5.101.4+ (partialMatchKey array perf fix, PR #11084). Added: batch resolution, caching strategy, duel screen pattern, identity anti-pattern.
 
 ## 1. What is RNS
 
@@ -55,9 +55,9 @@ Every `.ron` domain owner automatically gets an equivalent `.ron.id` domain comp
 
 ## 2. Hooks from tanto-widget
 
-Both hooks are exported from `@sky-mavis/tanto-widget` v0.0.6. No additional package required. Powered by Wagmi v2 + TanStack Query internally.
+Both hooks are exported from `@sky-mavis/tanto-widget` v0.0.5 (latest on NPM). No additional package required. Powered by Wagmi v2 + TanStack Query internally.
 
-> tanto-widget 0.0.6 (Feb 6 2026) — fix de Saigon chainId (PR #72, commit `b368781`). If the project uses Saigon testnet, update is required: the incorrect chainId in v0.0.5 can cause signature/validations issues on testnet. Source: https://github.com/skymavis/tanto-kit/pull/72
+> tanto-widget 0.0.5 (Dec 2 2025) — typo fix for `getDefaultConfig` and Waypoint config no longer required init. NPM latest: 0.0.5. GitHub monorepo also has a `tanto-widget/0.0.6` tag (Feb 6 2026, Saigon chainId fix PR #72) but this version has NOT been published to NPM yet. Source: https://github.com/skymavis/tanto-kit/releases
 
 ```typescript
 import { useRnsName, useRnsAddress } from '@sky-mavis/tanto-widget';
@@ -112,7 +112,7 @@ export const queryClient = new QueryClient({
 
 **Do not add your own localStorage cache layer** on top. TanStack Query's built-in cache + these TTLs are sufficient. Adding a second cache layer introduces desync bugs.
 
-> TanStack Query 5.101.3 (Jul 20 2026) — `partialMatchKey` array perf fix (PR #11084): array keys are now compared by indexed element iteration instead of recursive arrow function allocation. Impact: batch resolution queries with array-type query keys see reduced computation. Source: https://github.com/TanStack/query/pull/11084
+> TanStack Query 5.101.4 (Jul 2026) — `partialMatchKey` array perf fix (PR #11084): array keys are now compared by indexed element iteration instead of recursive arrow function allocation. Impact: batch resolution queries with array-type query keys see reduced computation. Source: https://github.com/TanStack/query/pull/11084
 
 ## 4. Display Pattern — PlayerName Component
 
@@ -278,7 +278,7 @@ export function PlayerList({ players }: PlayerListProps) {
 }
 ```
 
-> **Wagmi multicall gotcha (Nov 2025, issue #4856):** There is a known bug where `useReadContracts` may only include one call in the multicall aggregate even when batching is enabled. If you observe N individual RPC calls instead of one multicall, pin wagmi to a version that has the fix, or verify by checking network requests in DevTools. The `tanto-widget` peer dep currently requires `^2.14.11` — verify the specific patch has the fix before relying on batch efficiency.
+> **Wagmi multicall gotcha (Nov 2025, issue #4856):** There is a known bug where `useReadContracts` may only include one call in the multicall aggregate even when batching is enabled. If you observe N individual RPC calls instead of one multicall, pin wagmi to a version that has the fix, or verify by checking network requests in DevTools. The `tanto-widget` peer dep requires `wagmi: 2.x` — latest v2 is 2.19.5.
 
 ## 7. Input Resolution Pattern — RnsAddressInput
 
@@ -455,7 +455,7 @@ Implications for CryptoDuels:
 | rnsjs is stale (v0.2.3, 2024) | Ethers-based, no updates in 2 years. In React, always use tanto-widget hooks. |
 | Provider setup required | Hooks need `WagmiProvider` + `QueryClientProvider` + `TantoProvider`. |
 | Wagmi multicall bug (#4856, Nov 2025) | `useReadContracts` may serialize calls instead of batching. Check DevTools network tab if RPC load seems high. |
-| tanto-widget v0.0.5 pre-1.0 | Minor bumps can be breaking. Lock to exact version, review changelog on update. |
+| tanto-widget v0.0.5 pre-1.0 | Major bumps can be breaking. Lock to exact version in package.json, review changelog on update. Note: GitHub tag 0.0.6 exists but NPM package is 0.0.5 — verify before updating. |
 | Reverse node casing is exact | Batch hook: `namehash("{address_no_0x_lowercase}.addr.reverse")` — uppercase causes silent null. |
 | Blocking render on RNS | UX freezes. Show address first, swap to name when ready. |
 | Un-checksummed addresses | May fail silently. Use `getAddress()` from viem to normalize before passing to hooks. |

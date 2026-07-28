@@ -36,15 +36,15 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-07-21 — React 19.2 (useEffectEvent estable), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, Ronin block time 3s sin cambio. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-07-28 — React 19.2 (useEffectEvent estable), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, Ronin block time 3s sin cambio. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## 0. Versions & Last Update
 
 | Library | Current | Latest | Changed |
 |---------|---------|--------|---------|
 | ws | 8.21.1 ✓ | 8.21.1 | `maxBufferedChunks`/`maxFragments` reduction + DoS fix (#1965) |
-| viem | 2.55.2 ✓ | 2.55.4 | Patches menores (sin impacto cliente WS) |
-| TanStack Query | 5.101.2 ✓ | 5.101.3 | `partialMatchKey` array perf fix (#11084) |
+| viem | 2.55.10 ✓ | 2.55.10 | Patches menores (sin impacto cliente WS) — see [2.55.5](https://github.com/wevm/viem/releases/tag/viem%402.55.5) multicall batching, [2.55.7](https://github.com/wevm/viem/releases/tag/viem%402.55.7) `fromBlobs` fix, [2.55.10](https://github.com/wevm/viem/releases/tag/viem%402.55.10) EIP-7702 `yParity` fix |
+| TanStack Query | 5.101.4 ✓ | 5.101.4 | `partialMatchKey` array perf fix (#11084) |
 
 ### breaks ws 8.21.1
 
@@ -344,7 +344,7 @@ The hook tracks `lastSeqRef` and sends it inside the `auth` message. The server 
 | Server envía `ping`; cliente no responde `pong` | El handler `onmessage` debe responder: `if (msg.type === "ping") send({ type: "pong" })`. Sin esto el server detecta la conexión como muerta (heartbeat 30s) y cierra. |
 | Usar `react-use-websocket` en producción | Biblioteca útil para prototipos, no para CryptoDuels: no soporta re-auth (4001), message versioning, ni heartbeat custom. Implementación custom requerida. |
 | Token 4001 tratado como 4002 | 4001 (auth expiró mid-sesión) → re-firmar SIWE + reconectar. 4002 (token inválido) → `setState("disconnected")`, no reconectar. Son flujos distintos. |
-| TanStack Query invalidation en cada mensaje | Sólo invalidar en mensajes que cambian estado server-side (p.ej. `balance.update`). Estado efímero de UI (`queuePosition`) → `useReducer`. TanStack Query 5.101.3+ optimiza `partialMatchKey` para arrays (#11084) — priorizar queryKey exacto con prefix match cuando la performance sea critica. Ver §15. |
+| TanStack Query invalidation en cada mensaje | Sólo invalidar en mensajes que cambian estado server-side (p.ej. `balance.update`). Estado efímero de UI (`queuePosition`) → `useReducer`. TanStack Query 5.101.4+ optimiza `partialMatchKey` para arrays (#11084) — priorizar queryKey exacto con prefix match cuando la performance sea critica. Ver §15. |
 
 ---
 
@@ -435,7 +435,7 @@ const handleMessage = useCallback((msg: ServerMessage) => {
 }, [queryClient, address]);
 ```
 
-**Backpressure:** Si el server envía múltiples `balance.update` en ráfaga (ej: resolución de varios duelos), no llamar `invalidateQueries` N veces. TanStack Query deduplicará refetches activos — `cancelRefetch: true` (por defecto) garantiza que la última invalidación gana. Para ráfagas >10/s, throttlear en userland con un ref de debounce. TanStack Query 5.101.3+ optimiza `partialMatchKey` para arrays (#11084) — las invalidaciones con queryKey array (p.ej. `['balance', address]`) son más eficientes. Mantener queryKey exacto (no prefix match innecesario) para minimizar comparaciones de key.
+**Backpressure:** Si el server envía múltiples `balance.update` en ráfaga (ej: resolución de varios duelos), no llamar `invalidateQueries` N veces. TanStack Query deduplicará refetches activos — `cancelRefetch: true` (por defecto) garantiza que la última invalidación gana. Para ráfagas >10/s, throttlear en userland con un ref de debounce. TanStack Query 5.101.4+ optimiza `partialMatchKey` para arrays (#11084) — las invalidaciones con queryKey array (p.ej. `['balance', address]`) son más eficientes. Mantener queryKey exacto (no prefix match innecesario) para minimizar comparaciones de key.
 
 **Sister skills (load when topic-active):** `ws-protocol` (server side, sub-protocol versioning), `frontend-web3` (Wagmi/Tanto), `siwe-authentication` (nonce lifecycle), `data-validation-patterns` (Zod 4 inbound), `message-protocol-design` (envelope, `tc` trace field), `idempotency-patterns` (correlationId scope), `resilience-patterns` (jitter formula, circuit math, AbortController patterns), `money-decimal-handling` (BigInt JSON serialization), `tanstack-query` (cache strategies, optimistic updates detalle).
 

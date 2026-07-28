@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-07-21 — viem 2.55.4 (project pin ~2.55.x, npm latest 2.55.4), wagmi v3.7.3, React 19.2. Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-07-28 — viem 2.55.10 (latest), wagmi ^2 (project, 3.7.4 latest), tanto-widget 0.0.5 (project matches latest). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v3 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -54,7 +54,7 @@ Verify duel outcomes on-chain before showing authoritative results. The WS notif
 
 ---
 
-## Wagmi v3 Migration (v2 → v3.7.3)
+## Wagmi v3 Migration (v2 → v3.7.4)
 
 Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContractEvent` hook used by `useDuelResultVerification` continues to work, but the surrounding ecosystem changed:
 
@@ -64,8 +64,10 @@ Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContr
 | `switchAccount()` | `switchConnection()` | Renamed. Import from `@wagmi/core` |
 | `watchAccount()` | `watchConnection()` | Renamed. Import from `@wagmi/core` |
 | `switchAccountMutationOptions` | `switchConnectionMutationOptions` | Renamed. Import from `@wagmi/core/query` |
-| Connector deps embedded in wagmi | Connector deps = **optional peer** | Must install `@metamask/sdk` → v3.7.0+ changed to `@metamask/connect-evm` ([#4857](https://github.com/wevm/wagmi/pull/4857)) |
+| Connector deps embedded in wagmi | Connector deps = **optional peer** | Must install `@metamask/connect-evm` → v3.7.0+ changed to `@metamask/connect-evm` ([#4857](https://github.com/wevm/wagmi/pull/4857)) |
 | `useWatchContractEvent(...)` | Same API | Imported from `wagmi` — **no rename** ([wagmi v3 docs](https://wagmi.sh/react/api/useWatchContractEvent)) |
+
+**Breaking change in wagmi 3.7.4:** `Hooks.zone.useDepositStatus` has been removed entirely ([wagmi 3.7.4 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4)). Migrate to `useWaitForTempoBlock` if cross-chain deposit status monitoring was used. This does NOT affect `useDuelResultVerification` directly, but review any cross-chain deposit flow code.
 
 **Relevant viem 2.55.x changes for OP Stack (Ronin):**
 
@@ -73,8 +75,12 @@ Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContr
 - **EIP-1898 blockHash params** (viem 2.55.1): `verifySiweMessage` now handles `blockHash`-based historical verification with `requireCanonical` flag ([#4823](https://github.com/wevm/viem/pull/4823)). Relevant if SIWE verification intersects result workflows.
 - **`waitForTransactionReceipt` fix**: Fixed staying `pending` for reverted transactions — now resolves with correct status ([#5190](https://github.com/wevm/wagmi/pull/5190)). More relevant to tx-watching than event-listening but useful for the polling fallback path.
 - **`getTransaction(index:0)` fix**: Fixed returning wrong tx from batched requests ([#5197](https://github.com/wevm/wagmi/pull/5197)).
+- **`portalAddresses` removed** (viem 2.55.8): Removed `portalAddresses` from `viem/tempo` — replaced by Zone E metadata ([viem 2.55.8 release](https://github.com/wevm/viem/releases/tag/viem%402.55.8)). If any code references `portalAddresses`, migrate to the new Zone E metadata API.
+- **Batched multicall** (viem 2.55.5): Added batched concurrent `multicall` actions within a single aggregate call for improved performance on multi-balance queries ([#4865](https://github.com/wevm/viem/pull/4865)). Useful for batch-fetching player balances in the `/verify` page or duel history screens.
 
 Minimum TypeScript bumped to 5.9.3.
+
+**Project pin:** `viem: ^2.55.8` (apps/web, apps/worker), `wagmi: ^2` (apps/web). Latest stable: viem 2.55.10, wagmi 3.7.4.
 
 ---
 

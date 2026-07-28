@@ -32,7 +32,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-07-21 (viem 2.55.4; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWX propuesto por Reown — no aplica a CryptoDuels)
+> Verificado: 2026-07-28 (viem 2.55.10; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWX propuesto por Reown — no aplica a CryptoDuels)
 
 ## Context Economy
 
@@ -61,7 +61,7 @@ metadata:
 | `siwe` npm | Requires `ethers.js`. Heavier. Uses `SiweMessage` class. |
 | `viem/siwe` | Pure viem. Zero extra dependencies. **Use this.** |
 
-CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.55.4.
+CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.55.10.
 
 > **siwe-parser 3.0.0 (npm):** Lanzada 2026-07 — `validate()` eliminado en favor de `verify()`. CryptoDuels ya usa `viem/siwe`'s `verifySiweMessage()`, no el npm `siwe` package — sin breakage. Reference: <https://github.com/spruceid/siwe/releases/tag/siwe-parser-v3.0.0> — no aplica a CryptoDuels pero util para ecosistema.
 > **SIWX notice (Reown, 2026):** Reown recomienda migrar de SIWE a SIWX (multichain: EVM + Solana + Bitcoin). CryptoDuels es Ronin-only y no usa Reown AppKit — SIWE es correcto aquí. Re-evaluar si adoptamos auth cross-chain.
@@ -145,7 +145,7 @@ const valid = await verifySiweMessage(publicClient, {
 | ERC-6492 (pre-deployment) | `blockTag: "latest"` — el contract aún no está deployed |
 | Testing/development | Sin pinning — más flexible |
 
-> **viem 2.55.4 note:** Expiring nonces ahora default a timestamps random en el pasado para `validAfter` — evita race conditions donde el nonce se consume ANTES de que el client lo envíe. <https://github.com/wevm/viem/pull/4858>
+> **viem 2.55.10 note:** (also backported from 2.55.4 via <https://github.com/wevm/viem/pull/4858>) Expiring nonces ahora default a timestamps random en el pasado para `validAfter` — evita race conditions donde el nonce se consume ANTES de que el client lo envíe.
 
 > **viem 2.55.1 note:** EIP-1898 blockHash pinning añadido a `verifySiweMessage`. <https://github.com/wevm/viem/pull/4823>
 
