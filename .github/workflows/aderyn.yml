@@ -91,9 +91,7 @@ jobs:
           done
 
       - name: Compile contracts
-        working-directory: contracts
-        run: pnpm exec hardat compile
+        run: pnpm --filter contracts exec hardat compile
 
       - name: Run Aderyn (highs-only)
-        working-directory: contracts
-        run: pnpm exec aderyn --highs-only -x test,mocks,node_modules
+        run: pnpm --filter contracts exec aderyn --highs-only -x test,mocks,node_modules
