@@ -50,28 +50,5 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Pre-cache the solc compiler binary and compiler list to avoid
-      # downloading from binaries.soliditylang.org (unreachable from
-      # GitHub Actions runners).
-      # hardhat 3.x expects:
-      #   ~/.cache/hardhat-nodejs/compilers-v0.8/linux-amd64/list.json
-      #   ~/.cache/hardhat-nodejs/compilers-v0.8/linux-amd64/solc-... binary
-      - name: Pre-cache solc compiler
-        run: |
-          CACHE_DIR=~/.cache/hardhat-nodejs/compilers-v0.8/linux-amd64
-          mkdir -p "$CACHE_DIR"
-          echo "Downloading compiler list..."
-          curl -sSL "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json" \
-            -o "$CACHE_DIR/list.json"
-          echo "Downloading solc 0.8.28 binary..."
-          curl -sSL "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28+commit.7893614a" \
-            -o "$CACHE_DIR/solc-linux-amd64-v0.8.28+commit.7893614a"
-          chmod +x "$CACHE_DIR/solc-linux-amd64-v0.8.28+commit.7893614a"
-          ls -lh "$CACHE_DIR/"
-
-      # Compile with --force to use the cached compiler
-      - name: Compile contracts
-        run: pnpm --filter contracts exec hardhat compile --force
-
       - name: Run Aderyn (highs-only)
         run: npx aderyn --highs-only -x test,mocks,node_modules
