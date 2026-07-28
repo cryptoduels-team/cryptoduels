@@ -52,10 +52,12 @@ jobs:
 
       # binaries.soliditylang.org is unreachable from GitHub Actions runners.
       # Patch the compiled JS to use the Ethereum solc-bin gh-pages mirror.
+      # The mirror lives at gh-pages/linux-amd64/, not gh-pages/linux/amd64/.
       - name: Patch hardhat compiler download URL
         run: |
           sed -i 's|https://binaries\.soliditylang\.org|https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages|g' \
             node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js
+          grep 'raw.githubusercontent' node_modules/hardhat/dist/src/internal/builtin-plugins/solidity/build-system/compiler/downloader.js | head -1
 
       - name: Compile contracts
         run: pnpm --filter contracts exec hardhat compile
