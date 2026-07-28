@@ -4,7 +4,7 @@
 
 rules:
   # --- CONFIG rules ---
-  - id: industrial-brustalist-ui/no-border-radius
+  - id: industrial-brutalist-ui/no-border-radius
     type: config
     target: "apps/web/src/**/*.{tsx,ts,css}"
     expect: "--radius.*0"
@@ -47,7 +47,7 @@ rules:
     description: Soft drop shadows prohibited — use solid borders for compartmentalization
     severity: error
 
-  - id: industrial-brutalist-ui-no-translucency
+  - id: industrial-brutalist-ui/no-translucency
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts,css}"
     expect: "backdrop-filter"
@@ -84,7 +84,7 @@ rules:
     description: React 19.2+ required (Compiler confirms compatibility)
     severity: error
 
-  - id: industrial-brutist-ui/tailwind-v4-theme
+  - id: industrial-brutalist-ui/tailwind-v4-theme
     type: version
     target: "package.json"
     expect: "tailwindcss@^4"

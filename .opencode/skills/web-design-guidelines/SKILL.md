@@ -12,11 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-  last_refresh: 2026-05-15
+  last_refresh: 2026-07-28
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-07-28 — Refresh Q3 2026. Vercel WIG `AGENTS.md` (Jul 2026) — nueva reglas de hydration, deep-link, inert drag, scroll-margin-top, skip link, text containers, empty states, unsaved changes, tooltip timing integradas. ARIA 1.3 ED actualizado a 24 Jul 2026 (era 9 Jul). Tailwind 4.3 (May 2026) — default values functional utilities, logical inset `inset-b/s-*-`, color palettes (mauve/olive/mist/taupe), `scrollbar-*` first-party. WCAG 3.0 WD (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
+> Verificado: 2026-07-28 — WCAG 2.2 actualizado a W3C Recommendation 12 December 2024 (errata), 8 criterios nuevos listados, Tailwind 4.2.4 verificado en package.json. ARIA 1.3 Editor's Draft — cambios substantivos integrados. Tailwind 4.3.x added utility coverage + deprecated start-/end-* deprecation note. Vercel WIG activo desde 2026-01-12; WCAG 3.0 WD (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
 
 ## Context Economy
 
@@ -31,11 +31,11 @@ metadata:
 
 Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 AA + WIG 2026 deltas). Las reglas core estan inlineadas abajo; para el set completo, hacer WebFetch del source URL.
 
-## Estado de los estandares (2026-05)
+## Estado de los estandares (2026-07)
 
 | Estandar | Version vigente | Status | Que aplicar |
 |----------|----------------|--------|-------------|
-| **WCAG 2.2** | Recommendation (Oct 2023) | Legal AA en EU/USA | OBLIGATORIO — usar como baseline |
+| **WCAG 2.2** | W3C Recommendation 12 December 2024 (errata applied) | Legal AA en EU/USA | OBLIGATORIO — usar como baseline |
 | **WCAG 3.0** | Working Draft (Mar 2026, 174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **WCAG 2.3** | Working Draft (2026) | Borrador temprano | Monitorear, no migrar |
 | **ARIA 1.3** | Editor's Draft (Jul 9, 2026) | ED — no Recommendation | Watch-breaking + new features (ver sección ARIA 1.3 Delta) |
@@ -97,13 +97,26 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 
 ## WCAG 2.2 nuevos criterios (verificar siempre)
 
-WCAG 2.2 (Recommendation Oct 2023) anadio 9 criterios sobre 2.1. Los 3 mas relevantes para review:
+WCAG 2.2 (W3C Recommendation 12 December 2024) anadio 8 criterios sobre 2.1. Uno eliminado: 4.1.1 Parsing. Los 3 mas relevantes para review de CryptoDuels estan listados primero, seguidos del set completo:
+
+### Criterios AA (prioridad review CryptoDuels)
 
 | Criterio | Nivel | Que verificar |
 |----------|-------|---------------|
 | **2.4.11 Focus Not Obscured** | AA | Sticky headers/modals/banners no tapan el elemento focuseado |
 | **2.5.7 Dragging Movements** | AA | Toda accion con drag tiene alternativa single-pointer (click, tap). Aplica a sliders, drag-to-reorder, swipe gestures |
 | **2.5.8 Target Size (Minimum)** | AA | Targets >= 24x24 CSS px (excepciones: inline en texto, default UA, esencial) |
+| **3.2.6 Consistent Help** | A | Ayuda consistente en pagina — si hay un widget de ayuda, no moverlo entre paginas |
+| **3.3.7 Remembering Action** | AA | Si un formulario corrige errores automaticamente, no re-llenar al navegar atraz |
+| **3.3.8 Accessible Editing (2.2 only)** | AA | Formularios de edicion: auto-suggest no reemplaza input, errores no solo color |
+| **3.3.9 Accessible Editing (2.2 only)** | AA | Formularios de edicion: input que corrige errores automaticamente debe ser reversible |
+
+### Criterios AAA (observacion, no obligatorio AA)
+
+| Criterio | Nivel | Que verificar |
+|----------|-------|---------------|
+| **2.4.12 Focus Appearance (AAA)** | AAA | El indicador de focus no oculta contenido ni se superpone a texto |
+| **2.4.13 Focus Appearance (AAA)** | AAA | El foco visible tiene al menos 2px de padding alrededor (no touching edges) |
 
 ## ARIA 1.3 Delta (Editor's Draft — Jul 9, 2026)
 
