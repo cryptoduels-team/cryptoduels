@@ -1,6 +1,6 @@
 # Lifecycle Management — CryptoDuels Worker
 
-Full reference implementations for worker startup, health state machine, and lifecycle patterns described in `SKILL.md` section 9.
+Full reference implementations for worker startup, health state machine, and lifecycle patterns described in `SKILL.md` section 11.
 
 ---
 

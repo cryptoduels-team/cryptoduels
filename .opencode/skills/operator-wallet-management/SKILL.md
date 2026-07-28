@@ -53,13 +53,22 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. viem 2.55.4 `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
+> Verificado: 2026-07-28. viem 2.55.10 (latest). `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
 >
 > **Nuevas en 2.55.1** (2026-07-12): `blockHash` + `requireCanonical` params en `verifySiweMessage`, `verifyMessage`, `verifyHash`, `verifyTypedData` — permiten pinning de verificacion de firma on-chain a un bloque especifico via EIP-1898 (§ 3.1). Tempo zone encryption-key actions y deposit-status waiting actions (#4828).
 >
 > **Nuevas en 2.55.2** (2026-07-14): Tempo Zone helpers para preparar recipientes deposit encriptados con detalles normalizados, fees maximos, y gas limits distintos para callback y Zone (#4813). No afecta operator-coinflip/dice directamente — solo si CryptoDuels usa Tempo encrypted deposits para pagos.
 >
-> **Nuevas en 2.55.4** (2026-07-19): `getRawTransaction` action — recupera tx serializada via `eth_getRawTransactionByHash` — relevante para operator wallet si se necesita recuperar tx del mempool para RBF/cancel. Defaulted omitted `validAfter` values to random past timestamps for Tempo expiring-nonce transactions — previene nonce hash collisions (relevante si se usan Tempo expiring-nonces). https://github.com/wagmi-dev/viem/releases
+> **Nuevas en 2.55.4** (2026-07-19): `getRawTransaction` action — recupera tx serializada via `eth_getRawTransactionByHash` — relevante para operator wallet si se necesita recuperar tx del mempool para RBF/cancel. Defaulted omitted `validAfter` values to random past timestamps for Tempo expiring-nonce transactions — previene nonce hash collisions (#4858, no afecta a CryptoDuels que no usa Tempo expiring-nonces). https://github.com/wevm/viem/releases
+>
+> **Nuevas en 2.55.5** (2026-07-21): `prepareTransactionRequest` ahora fetches Tempo fee payer signatures cuando caller omite `fees`/`gas` (#4868, #4866) — relevante si se usan Tempo transactions; garantiza que las signatures de fee payer se resuelven automaticamente. Tambien: batched concurrent `multicall` actions (#4865), updated multisig impl (#4863).
+>
+> **Nuevas en 2.55.10** (2026-07-27, latest):
+> - **CRITICO** `estimateFeesPerGas` y `fillTransaction` corrigen rounding: usaban `Math.ceil` (sobrepasaba el factor — `1.09` → `1.10`) y ahora usan `Math.round` (#4862). **IMPACTO DIRECTO: operator wallet overpagaba gas marginalmente.** Ver § 4.
+> - Added `Addresses.validatorV2` for Tempo Validator Config V2 precompile (#4873) — no aplica a CryptoDuels.
+> - Fixed `formatUserOperationRequest` EIP-7702 `yParity` encoding (#4900) — no aplica (UserOperations).
+> - Fixed `{"type":"module"}` marker in `_types/` for TypeScript `nodenext` (#4903) — build artifact fix.
+>
 > **Ronin L2 hardfork completado — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack confirmado: bloques 100-200ms (vs 3s pre-L2), inflación RON <1% anual, base fee treasury-bound (NO burn). `pollingInterval` reducido a 250ms. `maxPriorityFeePerGas` floor 20 gwei se **mantiene** post-L2. Skynet RPC **sunset** — usar Alchemy/Chainstack/Dwellir/QuickNode. Ver Sección 17.
 
 # Operator Wallet Management
@@ -90,6 +99,8 @@ const account = privateKeyToAccount(`0x${process.env.OPERATOR_PRIVATE_KEY!}`, { 
 export const walletClient = createWalletClient({ account, chain: ronin, transport: http() });
 export const publicClient = createPublicClient({ chain: ronin, transport: http() });
 ```
+
+**Nota viem ≥ 2.55.5:** `prepareTransactionRequest` ahora fetches automáticamente las firmas de fee payer de Tempo cuando el caller omite `fees`/`gas` (#4868, #4866). Si CryptoDuels pasa a usar Tempo transactions con fee payers, este fix asegura que las signatures se resuelven sin requerirlas manualmente. También: `estimateFeesPerGas` usa `Math.round` para base fee multiplier desde 2.55.10 (#4862) — mayor precision en gas estimation.
 
 **RPC Providers (post-Skynet sunset):** Skynet RPC fue discontinuado con el hardfork L2. Usar: Alchemy, Chainstack, Dwellir, o QuickNode. Evitar el RPC público de Ronin para producción (rate-limited). Configurar `RONIN_RPC_URL` con proveedor third-party.
 
@@ -162,7 +173,7 @@ async function getGasParams() {
 // fees.maxFeePerGas y fees.maxPriorityFeePerGas ya aplicados con chain.fees
 ```
 
-**NEVER** hardcode `gasPrice` o `gasLimit`. Usar `estimateGas()` + clamp, o `provider.getFeeData()` / `estimateFeesPerGas()`.
+**Gas precision note (viem ≥ 2.55.10):** `estimateFeesPerGas` antes usaba `Math.ceil` para el base fee multiplier, provocando overestimation (ej: `1.09` → `1.10`). Desde 2.55.10, `Math.round` recupera el valor exacto — reduce gas marginalmente en ~1-2% por tx. Si se usa `baseFeeMultiplier` custom, la precision es ahora correcta. **NEVER** hardcode `gasPrice` o `gasLimit`. Usar `estimateGas()` + clamp, o `provider.getFeeData()` / `estimateFeesPerGas()`.
 
 ---
 

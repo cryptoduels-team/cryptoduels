@@ -63,7 +63,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Subscribing to contract events on Ronin | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
 | Implementing operator transaction sending | `operator-wallet-management` | cuando se implementa el operator wallet, se gestionan transacciones del backe... |
 | Working with Redis data structures | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
-| Implementing circuit breaker for RPC calls | `worker-resilience` | cuando se implementa tolerancia a fallos, graceful shutdown, inicialización d... |
+| Implementing circuit breaker for RPC calls | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, inicialización d... |
 | Implementing multi-step duel creation flow | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
 | Implementing SIWE authentication flow | `siwe-authentication` | cuando se implementa autenticación SIWE o sesiones de usuario |
 | Writing or debugging worker tests with Vitest | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |

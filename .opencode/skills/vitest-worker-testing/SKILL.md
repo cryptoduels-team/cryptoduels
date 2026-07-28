@@ -11,7 +11,8 @@ description: >-
   matchmaking queue pairing, nonce management, rate limiting).
   Triggers on vitest, test.ts, spec.ts, viem mock, ws mock, fake timers,
   pool:forks, BigInt assertions, duel fixture, heartbeat test, redis test,
-  ioredis-mock, testcontainers, matchmaking test, nonce test, rate limit test.
+  ioredis-mock, testcontainers, matchmaking test, nonce test, rate limit test,
+  fast-check, property-based testing, vi.when, clearMocks.
 trigger: "cuando se escriben o depuran tests del worker Node.js con Vitest"
 scope: backend
 auto_invoke:
@@ -22,6 +23,8 @@ auto_invoke:
   - "Writing duel lifecycle or matchmaking tests"
   - "Detecting async leaks or unclosed handles in tests"
   - "Testing Redis-backed matchmaking, nonce management, or rate limiting"
+  - "Writing property-based tests with fast-check for worker invariants"
+  - "Using vi.when() for conditional mocking in Vitest 5 beta"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
@@ -43,7 +46,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-11. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.10 (pinned, latest stable). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0.0-beta.6 (upcoming)**: `vi.when()` mock API, `--repeats` CLI option, clear mocks by default before each test, `toHaveTextContent` strict + `toMatchTextContent` alternative, `expect.poll` fails on timeout, requires Node.js 22 + Vite 6.4, benchmark API rewrite, `locators.exact` by default, reporters write to `.vitest` by default. No migrar hasta que v5.0.0 sea stable. **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` introducido como patrón canónico — ver §4.
+> Verificado: 2026-07-28. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.10 (pinned, latest stable). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0.0-beta.6 (upcoming)**: `vi.when()` mock API, `--repeats` CLI option, `clearMocks` por defecto `true` (mocks se limpian antes de cada test — si llamas `vi.clearAllMocks()` manualmente ahora es doble-clear, safe pero redundante), `toHaveTextContent` strict + `toMatchTextContent` alternative, `expect.poll` fails on timeout, `injectCjsGlobals` toggable, `fsModuleCache` top-level config, VM pools respetan cgroupsv2 memory limits, performance: reuse compiled code across vm pool contexts, benchmark API supports pluggable providers, requires Node.js 22 + Vite 6.4, `locators.exact` by default, reporters write to `.vitest` by default. No migrar hasta que v5.0.0 sea stable. **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests). **fast-check v4.9.0** (08 Jul 2026): `entityGraph` now shrinkable via `chainUntil` arbitrary, performance improvements in integer/record/dictionary/webUrl generators, `@fast-check/vitest` moved to modern APIs (vitest 4.1 compatible). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` introducido como patrón canónico — ver §4.
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -130,6 +133,30 @@ Mismo patrón aplica a `vi.mock('ioredis', async (importOriginal) => ({ ...await
 Para el worker (matchmaking, on-chain listener, operator wallet), mockear los **clientes** vía factory es la pauta. NO mockees `viem` como módulo — pasa los clientes mockeados por DI (ya documentado en `dependency-injection-node`). El operator wallet (`writeContract` para `createDuel`/`resolveDuel`) y el listener (`watchContractEvent` para `Deposited`/`DuelResolved`) son los dos puntos críticos a cubrir.
 
 **See `references/vitest-examples.md` for full factory implementations.**
+
+### Vitest 5 beta — `vi.when()` conditional mocking
+
+`vi.when(predicate, mock)` permite mockear condicionalmente basado en los argumentos de entrada — útil para tests del worker donde el comportamiento cambia según el estado (e.g., `watchContractEvent` debe retornar callbacks distintos según si el evento es `Deposited` o `DuelResolved`).
+
+```typescript
+import { vi } from 'vitest';
+
+const publicClient = createMockPublicClient({
+  watchContractEvent: vi.fn().mockImplementation(({ onLogs }) => {
+    vi.when(
+      () => true, // always match — but behavior depends on captured state
+      () => {
+        // Simula un evento Deposited
+        onLogs([{ args: { player: '0xPlayer', amount: 50_000_000n } }]);
+        return () => {};
+      }
+    );
+    return () => {}; // unwatch
+  }),
+});
+```
+
+`vi.when()` es condicional y composable — puedes encadenar múltiples `vi.when()` con diferentes predicates para simular flujos multi-paso (e.g., primer call → Deposited, segundo call → DuelResolved).
 
 ## 4. WebSocket (ws) Testing — Shared Harness Pattern
 
@@ -358,6 +385,23 @@ it('logs incluyen correlationId', async () => {
 
 `test.extend('db', { scope: 'file' }, () => createDatabase())` crea la fixture una vez por archivo. Reemplaza patrones `beforeAll/afterAll` con cleanup ordenado vía `onCleanup`. Ideal para `keyPrefix` Redis isolated por file (ver §12) o un único `wss` por file que se reutiliza entre `it`. Scope `'worker'` (compartido entre archivos del mismo worker pool) NO aplica a CryptoDuels porque `pool: 'forks'` aísla cada file en su propio proceso.
 
+### Vitest 5 beta — `clearMocks` por defecto `true`
+
+Vitest 5 beta cambia `clearMocks` de `false` a `true` por defecto — los mocks se limpian automáticamente antes de cada test (`it`). Si tu `beforeEach` o `setupFiles` llaman `vi.clearAllMocks()` manualmente, ahora el double-clear es seguro pero redundante.
+
+```typescript
+// setup.ts — Vitest 4 (actual)
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();    // necesario en v4 → redundante en v5 beta
+  vi.clearAllTimers();
+});
+```
+
+Cuando migres a v5 stable, `vi.clearAllMocks()` puede eliminarse de `setupFiles`. Los mocks en el worker (viem clients, ws sockets) se limpian sin impacto funcional — `vi.fn().mockClear()` es O(1). **No es breaking** — es safe.
+
+---
+
 ## 9. Test Tags and Filtering
 
 ```typescript
@@ -402,8 +446,9 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `vi.fn()` para `sessions` en tests de close handler | Identity check `sessions.get(addr) === ws` siempre falla con stub | Pasar `SessionManager` real a `buildHarnessDeps` |
 | `await closeClient(client)` antes de assert cleanup | Cliente cerrado ≠ servidor terminó su chain `.then(.then)` | Usar `closeAndAwaitServerSide(client, serverSide)` |
 | Listener `message` registrado después de `await openClient` | Nonce frame llega antes del listener — timeout flaky | Registrar listener ANTES de open (usar `readFirstMessage` en paralelo) |
+| `vi.clearAllMocks()` en setup.ts | Doble-clear en Vitest 5 beta (`clearMocks: true` by default) | Safe pero redundante — retirar al migrar a v5 stable |
 
-## 12. Redis Integration Testing — Resumen
+## 12. fast-check — Property-based Testing para Worker
 
 El worker usa Redis para matchmaking queues, nonce management, rate limiting y player state. Dos estrategias por tier de test:
 
@@ -422,7 +467,26 @@ El worker usa Redis para matchmaking queues, nonce management, rate limiting y p
 
 **Implementaciones completas, patrones para `MatchmakingQueue`, `NonceManager`, `RateLimiter`, `vi.hoisted` para `ioredis.Cluster`, `globalSetup` para testcontainers compartidos**: ver `references/redis-testing.md`.
 
-## 13. Reference Map
+## 13. Redis Integration Testing — Resumen
+
+El worker usa Redis para matchmaking queues, nonce management, rate limiting y player state. Dos estrategias por tier de test:
+
+| Contexto | Estrategia | Por qué |
+|---|---|---|
+| CI (GitHub Actions free tier) | `ioredis-mock` | Sin Docker, fast, in-process |
+| Tests locales de integración | Real Redis via `testcontainers` | Captura race conditions y atomicidad Lua |
+
+**Patrón crítico**: cada test obtiene un `keyPrefix` único (`randomUUID().slice(0,8)`) para prevenir cross-test contamination — funciona tanto en `ioredis-mock` como en real Redis. Con `pool: 'forks'`, además, cada test file está en su proceso, evitando colisión cross-file.
+
+**Vitest 4.1+ pattern**: usar `test.extend('redis', { scope: 'file' }, ...)` con `onCleanup` para reemplazar `beforeEach`/`afterEach` boilerplate.
+
+**Vitest + parallelism gotcha**: con `globalSetup` arrancando un container compartido, usar `provide('redisUrl', ...)` + `inject('redisUrl')` para cruzar el boundary — solo serializable data (URL string), NO instancias. Un `beforeAll` que dropea/flushea afecta otros suites todavía corriendo en paralelo.
+
+**`ioredis-mock` no emite `ready`** — workaround si tu código espera ese evento: mock `on` con `vi.fn().mockImplementation((event, cb) => { if (event === 'ready') cb(); })`.
+
+**Implementaciones completas, patrones para `MatchmakingQueue`, `NonceManager`, `RateLimiter`, `vi.hoisted` para `ioredis.Cluster`, `globalSetup` para testcontainers compartidos**: ver `references/redis-testing.md`.
+
+## 14. Reference Map
 
 | Topic | Reference |
 |---|---|
@@ -440,3 +504,5 @@ El worker usa Redis para matchmaking queues, nonce management, rate limiting y p
 | ws library API | https://github.com/websockets/ws |
 | ioredis-mock | https://github.com/stipsan/ioredis-mock |
 | testcontainers | https://node.testcontainers.org/ |
+| fast-check | https://fast-check.dev/ |
+| @fast-check/vitest | https://github.com/dubzzz/fast-check/tree/main/packages/vitest-fast-check |
