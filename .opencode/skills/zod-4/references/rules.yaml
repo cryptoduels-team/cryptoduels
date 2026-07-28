@@ -72,3 +72,17 @@ rules:
     expect: "safeParse"
     description: "All inbound WS/HTTP data must use safeParse, never parse"
     severity: error
+
+  - id: zod-4/no-merge-zod-object
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "\\.merge\\("
+    description: "Zod v4 deprecated .merge() — use .extend() or destructuring: z.object({ ...BaseSchema.shape, ...Add.shape })"
+    severity: warn
+
+  - id: zod-4/zod-version-minimum
+    type: config
+    target: "**/package.json"
+    expect: "zod.*\\^4\\.(3\\.(6|7|8|9)|4\\.[1-9])"
+    description: "Zod >=4.3.6 required — prototype pollution fix (CWE-1321). Never use 4.3.0-4.3.5"
+    severity: error

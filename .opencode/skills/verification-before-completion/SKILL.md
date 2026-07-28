@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Verification Before Completion
 
-> Verificado: 2026-07-21 (Vitest 4.1.10 `--reporter=agent`, Biome 2.5.4 `preset`, Hardhat 3.11.0, viem 2.55.x, TypeScript 6.0 — principios EVERGREEN)
+> Verificado: 2026-07-28 (Vitest 4.1.10 `--reporter=agent`, Biome 2.5.5 `preset`, Hardhat 3.11.1, viem 2.55.x, TypeScript 6.0 — principios EVERGREEN)
 
 ## Overview
 
@@ -122,7 +122,7 @@ Cada capa tiene su propia secuencia obligatoria. Tests pasan ≠ capa verificada
 #### Contracts (`contracts/`)
 
 ```bash
-# 1. Tests automatizados (Hardhat 3.11.0)
+# 1. Tests automatizados (Hardhat 3.11.1)
 #    Hardhat 3.9.1+: --snapshot-check es read-only (no hace cambios)
 cd contracts && npx hardhat test           # solidity + nodejs
 cd contracts && npx hardhat test nodejs    # solo TS/node:test
@@ -168,22 +168,21 @@ pnpm dlx react-doctor@latest apps/web --score
 #    Cada paso: verificar evento on-chain + balance UI coincide con contrato
 ```
 
-**Anti-pattern**: `react-doctor` con score 85 "es suficiente" — el floor es 100, sin excepciones.
+**Anti-pattern**: `react-doctor` con score 85 "es suficiente" — el floor es 100, sin excepciones. Ver Vitest 4.1.10 con `--reporter=agent` para output agente optimizado.
 
 #### Lint y Build (todos los paquetes)
 
 ```bash
-# Lint (Biome 2.5.4) -- exit code != 0 si hay errores
+# Lint (Biome 2.5.5) -- exit code != 0 si hay errores
 # Nota: 'recommended' deprecado en v2.5 — usar 'preset: "recommended"' en biome.json
 # biomet migrate --write para migrar config
 pnpm exec biome check .
 pnpm exec biome ci .   # CI mode: falla en warnings (más estricto)
 pnpm exec biome check . --reporter=concise  # modo agente: output reducido (ahorra tokens)
 
-# Biome 2.5.4: --watch mode en lint/check/format
-# BIOME_WATCHER_KIND/POLLING para configurar el file watcher
+# Biome 2.5.5: latest patch over 2.5.4 (noUndeclaredClasses/noUnusedClasses promoted from nursery)
 
-# Reglas promoted desde nursery (v2.5.4) — pueden generar warnings nuevos:
+# Reglas promoted desde nursery (v2.5.4/v2.5.5) — pueden generar warnings nuevos:
 #   noUndeclaredClasses, noUnusedClasses, no-hex-colors, use-error-cause
 #   noShadow, no-unnecessary-conditions, no-ternary, use-spread-over-apply
 #   no-root-type, use-consistent-enum-value-type, no-hexColors, etc.

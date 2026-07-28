@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. ioredis v5.11.1 estable (latest, Redis 7.x compatible — CSC disponible desde 6+, ioredis 5.10+ Cluster topology mejorado). viem 2.55.4. TanStack Query v5.101.3 + inmunización (data protection from mutations). Singleflight pattern confirmado vigente. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026.
+> Verificado: 2026-07-28. ioredis v5.11.1 estable (latest, Redis 7.x compatible — CSC disponible desde 6+, ioredis 5.10+ Cluster topology mejorado). viem 2.55.4. TanStack Query v5.101.4 (immutable release 5.101.3→5.101.4 — eslint-plugin-query fix only, zero breaking changes). Singleflight pattern confirmado vigente. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026.
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -138,7 +138,7 @@ export function usePlayerBalance(address: `0x${string}`) {
 }
 ```
 
-> TanStack Query v5.101.3: **inmunización** — query data protection from mutations (data can be marked read-only, so mutations don't invalidate). Mejores paginaciones automáticas. CryptoDuels usa TQ para on-chain reads donde las mutations on-chain (Deposited/Withdrawn/DuelResolved) ya disparan invalidación explícita via `useWatchContractEvent` — la inmunización es defense-in-depth adicional.
+> TanStack Query v5.101.4 (immutable release — eslint-plugin-query fix, zero breaking changes). Inmunización — query data protection from mutations (data can be marked read-only, so mutations don't invalidate). Mejores paginaciones automáticas. CryptoDuels usa TQ para on-chain reads donde las mutations on-chain (Deposited/Withdrawn/DuelResolved) ya disparan invalidación explícita via `useWatchContractEvent` — la inmunización es defense-in-depth adicional.
 
 Cross-ref: `frontend-web3` §5 para balance fetching pattern. `rns-integration` para resolución RNS.
 

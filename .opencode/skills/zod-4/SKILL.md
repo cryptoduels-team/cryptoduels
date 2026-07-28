@@ -13,7 +13,7 @@ auto_invoke:
   - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
-> Verificado: 2026-07-21. **Zod 4.4.3 stable** (fuente: https://zod.dev/v4/changelog) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan.
+> Verificado: 2026-07-28. **Zod 4.4.3 stable** (fuente: https://zod.dev/v4/changelog) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **Novedad Q3 2026**: `catch()` handling para keys ausentes en objetos (fix 4.4.x), `.merge()` deprecated.
 
 ## Breaking Changes from Zod 3 (resumen)
 
@@ -47,6 +47,7 @@ Otros breaks de alto impacto:
 - `.catch()` / `.default()` dentro de campos opcionales ahora **siempre** retornan el valor caught/default, incluso si la prop no estaba en el input.
 - `z.nativeEnum()`, `z.promise()`, `z.ostring()`/familia, `z.literal(symbol)` y `.create()` factories estáticas: **deprecadas o eliminadas**.
 - `ZodBranded` class **eliminada** — el branding se aplica directamente al tipo inferido (API `.brand<"T">()` user-facing **sin cambios**).
+- `.merge()` en ZodObject **deprecated** en v4 — usar `.extend()` o destructuring: `z.object({ ...BaseSchema.shape, ...Add.shape })`. El destructuring tiene mejor performance en tsc. Ver https://zod.dev/v4/changelog?id=deprecates-merge
 
 Codemod oficial: `npx @zod/codemod --transform v3-to-v4 --dry-run ./src` (también `zod-v3-to-v4` community).
 
@@ -281,7 +282,7 @@ z.string().default("unknown");
 z.number().default(() => Math.random());
 ```
 
-> v4 gotcha: si una prop tiene `.default()` o `.catch()` y es `.optional()`, ahora **siempre** retorna el caught/default — incluso si la key no estaba presente en el input. En v3 se ignoraba.
+> v4 gotcha: si una prop tiene `.default()` o `.catch()` y es `.optional()`, ahora **siempre** retorna el caught/default — incluso si la key no estaba presente en el input. En v3 se ignoraba. Nota: esto se aplica a `.default()` y `.catch()` por igual — en v4 ambos short-circuitan si el input es `undefined`. Fix en 4.4.x para casos edge de `catch()` con keys realmente ausentes en objetos.
 
 ## Error Handling — top-level helpers
 

@@ -33,9 +33,21 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. **Q2 DEEP refresh.** Zod 4.4.3 stable (fuente: https://zod.dev/v4/changelog). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1 ya aplicados**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2 nuevos**: `z.overwrite()` para transforms tipo-preservantes, metadata/registries (`z.globalRegistry`, `.meta()`), boundary env vars (`packages/shared/env.ts`), `TxHashSchema` brand, cross-ref `message-protocol-design §3 Q2`.
+> Verificado: 2026-07-28. **Zod 4.4.3 stable** (fuente: https://zod.dev/v4/changelog). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1 ya aplicados**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2**: `z.overwrite()` para transforms tipo-preservantes, metadata/registries (`z.globalRegistry`, `.meta()`), boundary env vars (`packages/shared/env.ts`), `TxHashSchema` brand, cross-ref `message-protocol-design §3 Q2`. **Deltas Q3 (2026-07)**: `z.merge()` **deprecated** → usar `.extend()` o destructuring (https://zod.dev/v4/changelog?id=deprecates-merge). Seguridad criticas: `z.object({}).default()` dentro de optional fields **cambia behavior** (default se aplica incluso si key no presente), `z.stringbool()` es la solucion para env booleans (`z.coerce.boolean("false") === true` — footgun). Zod 4.3.6: prototype pollution fix (CWE-1321). 4.3.8: CUID v2 deprecado — migration guide en docs.
 
 # Data Validation Patterns — CryptoDuels
+
+## 0. Security Alerts (Zod 4 — OWASP SC Top 10:2026)
+
+| CVE / Issue | Fix | Impact |
+|-------------|-----|--------|
+| **Zod 4.3.6 — prototype pollution** (CWE-1321) | Actualizar a `zod@^4.3.6` — vulnerable los 4.3.x-4.3.5 | Propiedades de `Object.prototype` podian pasar validacion de objetos Zod |
+| **Zod 4.3.8 — CUID v2 deprecado** | Usar `z.cuid2()` (top-level, v4) — no `z.string().cuid2()` | CUID v2 tiene colisiones bajo condiciones特定的 — ver https://zod.dev/v4/changelog |
+| **Zod 4.4.x — `catch()` dentro de optional fields** | comportamiento nuevo: `catch` se aplica incluso si key no presente en input | No security, pero causa bugs silenciosos — ver https://zod.dev/v4/changelog?id=defaults-applied-within-optional-fields |
+
+**Credenciales no se loguean**: Nunca incluir `signature`, `message`, o `nonce` de SIWE en logs de errores Zod. Las `issues` de Zod NO incluyen valores de campo — solo paths y mensajes. Pero si usas `errorMap` custom, asegurate de no incluir valores sensibles.
+
+---
 
 ## 1. Validation Boundaries
 
@@ -91,6 +103,7 @@ Validate at EVERY boundary where data crosses trust zones — data flowing INTO 
 | `z.templateLiteral([...])` | TS template literal types (e.g. `0x...`, `${number}px`) with concatenated regex (v4 new) |
 | `.overwrite(fn)` | Type-preserving transform — normalization only (`.trim()`, `.toLowerCase()`). Unlike `.transform()`, doesn't change the inferred type. Tree-shakable in `zod/v4-mini`. |
 | `.meta({ id, title, description })` | Attaches JSON Schema metadata (no effect on validation). Registered in `z.globalRegistry`; included in `z.toJSONSchema()` output. |
+| `.extend(shape)` | Merge schema with additional fields — **replaces deprecated `.merge()`** (v4). Prefer destructuring for best tsc perf: `z.object({ ...BaseSchema.shape, ...AdditionalSchema.shape })` — ver https://zod.dev/v4/changelog?id=deprecates-merge |
 
 ### Top-level string formats (v4 — `z.string().email()` etc deprecated)
 
@@ -439,6 +452,8 @@ Compose: import primitives from `blockchain.ts`, build domain schemas in their o
 | Using `error.flatten()` / `error.format()` | Deprecated in v4.x; removed next major | Use `z.treeifyError(error)` or `z.flattenError(error)` |
 | Using `z.string().email()`, `.uuid()`, `.url()` | Method-form deprecated in v4 (worse tree-shaking) | Use top-level `z.email()`, `z.uuid()`, `z.url()` |
 | Reusing `Address` for both player and operator | Brand-less `string` lets you swap them by mistake | `.brand<"PlayerAddress">()` and `.brand<"OperatorAddress">()` |
+| Using `.merge()` on ZodObject | Deprecated in v4 — breaks strictness inheritance, worse tsc perf | `.extend()` or destructuring: `z.object({ ...BaseSchema.shape, ...Add.shape })` |
+| Assuming `.default()` inside optional fields skips missing keys | v4: default IS applied even if key absent in input (`{}` → `{ a: "default" }`), v3: skipped | No code fix — just understand the behavioral shift (https://zod.dev/v4/changelog?id=defaults-applied-within-optional-fields) |
 | `z.coerce.boolean()` on env vars | Returns `true` for `"false"`, `"0"`, `"no"` | Use `z.stringbool()` for env-style coercion |
 | Using `.pick()` / `.omit()` on schema with refinements | Throws in v4 (silently dropped in v3) | Restructure: refine the picked subset, or use `.partial()` + manual refine |
 | Validating outbound messages in tests only | Ships malformed messages to real clients | Always `.parse()` before `ws.send()` |

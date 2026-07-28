@@ -12,7 +12,7 @@ triggers:
   - what does this repo do
   - architecture analysis
   - evaluate library
-verified: 2026-03-26
+verified: 2026-07-28
 scope: root
 auto_invoke:
   - "Use when cloning a new repo, onboarding, or evaluating third-party libraries"
