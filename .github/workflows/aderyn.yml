@@ -63,7 +63,7 @@ jobs:
 
       # Compile with --force to use the cached compiler
       - name: Compile contracts
-        run: pnpm --filter contracts exec hardat compile --force
+        run: pnpm --filter contracts exec hardhat compile --force
 
       - name: Run Aderyn (highs-only)
         run: npx aderyn --highs-only -x test,mocks,node_modules
