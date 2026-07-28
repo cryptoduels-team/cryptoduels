@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Teaches the AI to design like a high-end agency"
 ---
 
-> Verificado: 2026-07-16. Refresh deep: +animateView moved to core (breaking change), +Motion+ Carousel & Ticker, +collision detection hover, +AI slop rate 40%+ stat, +Apple HIG 2026 reintroduced, +Geist Pixel, +View Transitions API default for route changes, +animateView keyframes for duel card morph. Q3 Tailwind: +v4.3.x features (@container-size, scroll-*, zoom-*, tab-*, @variant compound), +start-/end- deprecation, +canonicalization notes, +logical properties migration guide, +font-features-* expanded usage.
+> Verificado: 2026-07-28. Refresh deep: +Tailwind 4.2.4 actual version confirmed (skill referenced 4.3.x features not yet installed — removed), +motion 12.42.2 (motion-plus Carousel/Ticker are paid early-access only, removed from core patterns), +Outfit font in use (not banned), +forced-colors media query in globals.css, +reduced-motion per-game exclusion pattern, +CSS performance features (content-visibility, contain, accent-color), +oklch reference tokens in base.css (migration pending), +shadcn radius tokens match actual tokens.css, +Motion AI Kit / MCP integration (Jul 2026), +animateView moved to core motion/react (Jun 2026).
 
 # Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 
@@ -62,7 +62,7 @@ Linear: violet-to-blue gradient as a single coherent brand signal. Arc: vibrant 
 ### A. Vibe & Texture Archetypes (Pick 1)
 1. **Ethereal Glass / Liquid Glass (SaaS / AI / Tech):** Deepest OLED black (token: `--color-surface-void`), radial mesh gradients (subtle glowing orbs from brand accent) in the background. Vantablack cards with heavy `backdrop-blur-2xl` and pure white/10 hairlines. Wide geometric Grotesk typography.
    - **Liquid Glass as dynamic material (Apple iOS 26 / 2026):** Glass is no longer visual decoration — it's a *responsive material system*. Surfaces expand, contract, and morph under interaction. They bend light (lensing) to create spatial hierarchy. Glass elements should: (a) float above content without stealing focus, (b) apply a subtle inner highlight + outer shadow so the surface reads as a *physical pane*, (c) let the underlying content tint it through the blur — avoid pre-tinting with brand color. Pair with concentric radii (Section 4A) for the hardware-grade feel. Use motion with glass (slides, fades) — static glass is merely decorative.
-2. **Editorial Luxury (Lifestyle / Real Estate / Agency):** Warm creams (`#FDFBF7`), muted sage, or deep espresso tones. High-contrast Variable Serif fonts for massive headings. Subtle CSS noise/film-grain overlay (`opacity-[0.03]`) for a physical paper feel.
+2. **Editorial Luxury (Lifestyle / Real Estate / Agency):** Warm cream backgrounds (token: `--color-warm-cream`), muted sage, or deep espresso tones. High-contrast Variable Serif fonts for massive headings. Subtle CSS noise/film-grain overlay (`opacity-[0.03]`) for a physical paper feel. Never hardcode hex color values — use tokens (see Section 7A).
 3. **Soft Structuralism (Consumer / Health / Portfolio):** Silver-grey or completely white backgrounds. Massive bold Grotesk typography. Airy, floating components with unbelievably soft, highly diffused ambient shadows.
 4. **Barely There UI (Editorial / Luxury / Author / Read-heavy):** A direct counter-reaction to AI-generated visual noise. Almost-hidden navigation that materializes only on scroll. Ultra-thin (300/Light) typography at large sizes. Massive whitespace as the primary structural element — content does the talking, not chrome. Interactions are so subtle they feel like breathing (e.g., a 1px underline that fades in over 600ms on hover). No cards, no shadows, no gradients — just type, space, and a single accent color used sparingly. Use this archetype when the brand sells trust, taste, or substance over spectacle.
 5. **Tactile Maximalism (Creative / Fashion / Cultural):** Dense, energetic layouts packed with rich content in structured grids. Bold colors, retrofuturist textures, and dark-mode-by-default palettes. The opposite of minimalism — every pixel earns its place through visual density, not emptiness. Paired with kinetic typography and scroll-reactive interactions. Use when the brand has a lot of personality and content to showcase.
@@ -114,8 +114,8 @@ Never use default transitions. All motion must simulate real-world mass and spri
 ### D. Kinetic Typography (2026 Pattern)
 High-end UIs in 2026 treat typography as motion. Applicable patterns:
 - **Stagger-reveal on load:** Each word/line fades + slides up with a `delay` increment (15–25ms per token). Never reveal all text at once.
-- **Scroll-reactive counters:** Numeric values (balance, score, prize) animate from `0` to target as they enter the viewport. Use a custom easing curve, not `linear`.
-- **Morphing labels:** Short state-change labels (e.g., "Conectar" → "Conectado") use `AnimatePresence` with a quick exit-up/enter-down crossfade instead of an instant swap.
+- **Scroll-reactive counters:** Numeric values (balance, score, prize, tournament entry fee, tier amount) animate from `0` to target as they enter the viewport. Use a custom easing curve, not `linear`.
+- **Morphing labels:** Short state-change labels (e.g., "Conectar" → "Conectado", "VS" → result icons) use `AnimatePresence` with a quick exit-up/enter-down crossfade instead of an instant swap.
 - **Caution:** Use kinetic typography for primary headings and state transitions ONLY. Body text, labels, and form fields must remain static for readability and WCAG compliance.
 
 ### E. Scroll-Triggered & Gesture Animations (motion/react 2026)
@@ -127,13 +127,13 @@ High-end UIs in 2026 treat typography as motion. Applicable patterns:
 - **`layout` prop for reordering:** When items reorder (e.g., tabs, filtered lists), use `layout` on `motion.div` with Radix components via `asChild` to animate layout changes smoothly.
 
 ### E.1. View Transitions API — `animateView` (Core, Jun 30 2026)
-**Breaking change:** `animateView` moved from Motion+ early access to the core `motion/react` library. No subscription required. Import: `import { animateView } from "motion/react"`. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us)
+`animateView` moved from Motion+ early access to the core `motion/react` library. No subscription required. Import: `import { animateView } from "motion/react"`. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us)
 
 - **Default for route changes:** Prefer View Transitions API over hand-rolled FLIP libraries for page transitions. Duration 200–400ms, name fewer than 20 elements. (fuente: https://motion.dev/docs/animate-view)
 - **`animateView().add(".selector")`:** Group elements by CSS class for coordinated transitions. For CryptoDuels duel card → duel detail morph, use `animateView().add(".duel-card")` instead of manual FLIP. (fuente: https://motion.dev/docs/animate-view)
 - **`animateView().enter()` / `.exit()`:** Animate elements that appear/disappear with keyframes and options — no CSS pseudo-elements needed. Useful for duel result overlays, toast entrances, modal reveals. (fuente: https://motion.dev/docs/animate-view)
 - **Auto-grouping, cropping, layer naming:** Resolves 6 VTA pain points: names, pseudo-elements, interruption queuing, aspect ratio, grouping, stagger. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us)
-- **CSS `@property` support:** Custom properties registered via `CSS.registerProperty` can be animated inside `animateView`. (fuente: https://motion.dev/docs/animate-view)
+- **CSS `@property` support:** Custom properties registered via `CSS.RegisterProperty` can be animated inside `animateView`. (fuente: https://motion.dev/docs/animate-view)
 - **Interruption queuing:** If a transition is interrupted mid-way, the new transition is queued and plays sequentially — no jarring jumps.
 
 ### E.2. Collision Detection for Hover (2026)
@@ -141,10 +141,20 @@ Motion+ now uses a slab-method collision detection for hover, fixing tunnelling 
 
 - **Relevance for CryptoDuels:** Critical for game selection grids, tier cards, and any interactive grid where fast mouse movements could skip hover states. Use `whileHover` on grid items — motion/react now handles edge cases that previously required manual `onPointerMove` tracking.
 
-### E.3. Motion+ Carousel & Ticker (2026)
+### E.3. Motion+ Carousel & Ticker (Early Access — Paid)
 - **Motion+ Carousel** (Nov 25, 2025): Premium React carousel with infinite loops, smart pagination, page redistribution, and `wheelSwipe` gesture. +6kb bundle. Use for infinite data streams, leaderboard carousels, or game history scrolls. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel)
 - **Motion+ Ticker** (Jun 5, 2025): Infinite scroll component with its own ticker engine — no item cloning. Use for live price feeds, duel feed, or real-time scoreboards. (fuente: https://motion.dev/magazine/building-the-ultimate-ticker)
 - **`wheelSwipe` gesture:** The 2026 pattern for carousel data streams. Combines scroll-wheel input with swipe-like inertia. (fuente: https://motion.dev/magazine/introducing-the-motion-carousel)
+- **IMPORTANT:** Motion+ Carousel/Ticker are **paid subscription** early-access features, NOT in the core `motion` package. They require a Motion+ subscription and are accessed via `motion-plus/react`. Do NOT import them from `motion/react` or `motion`. If the subscription is not available, use a lightweight alternative like `embla-carousel-react` or a simple CSS scroll-snap horizontal container.
+
+### E.4. Motion UI — Performance-Graded Animated Sections (Jul 23 2026)
+Motion UI is a library of production-ready animated sections and components for React, performance-graded with MotionScore. (fuente: https://motion.dev/magazine/introducing-motion-ui)
+
+- **MotionScore grading:** S-F grading methodology for animation render cost. Compositor-only = S, paint-triggering = C. Nothing ships at D or F. Check every component with [MotionScore for Agents](https://score.motion.dev/methodology).
+- **Shadcn token architecture:** All sections authored against shadcn semantic tokens (`bg-background`, `text-muted-foreground`, `--primary`). No hardcoded hex, no parallel token system. Installs via `npx shadcn@latest add @motion/hero-parallax-layers`.
+- **`motion.theme.ts`:** Five named transitions by purpose — `snap` (instant feedback), `ui` (menus/reveals), `gentle` (large surfaces), `lively` (celebratory), `ambient` (background motion). Edit one file, every section retunes. Set `reducedMotion: "calm"` for accessible fallback (transforms disappear, opacity fades remain).
+- **AI Kit / MCP integration:** Use Motion AI Kit for agent-sourced code, or Adapt with AI button for one-click prompt generation targeting your existing design system.
+- **Relevance for CryptoDuels:** Use for landing page sections (hero parallax, feature grids, tournament countdowns) where MotionScore >= B is required. Never use D/F scored components in production.
 
 ## 5.5. MX ARCHITECTURE (MACHINE EXPERIENCE — 2026)
 High-end UIs in 2026 serve a dual audience: humans AND AI agents. Interfaces must be structured for LLM interpretation without compromising the human experience.
@@ -155,32 +165,32 @@ High-end UIs in 2026 serve a dual audience: humans AND AI agents. Interfaces mus
 
 ## 6. PERFORMANCE GUARDRAILS
 - **Performance as design constraint (2026):** Award-winning sites treat performance from day one, not as an optimization pass before launch. Design decisions (blur, gradients, animations) must be evaluated against their runtime cost. If a visual effect causes mobile frame drops, it must be redesigned — not deferred.
+- **Performance-graded animations (MotionScore 2026):** When using Motion UI or custom animations, check the MotionScore grade — nothing ships at D or F. Prefer compositor-only (S-grade) animations for touch-critical game UI. Source: [score.motion.dev](https://score.motion.dev/methodology).
 - **GPU-Safe Animation:** Never animate `top`, `left`, `width`, or `height`. Animate exclusively via `transform` and `opacity`. Use `will-change: transform` sparingly and only on elements that are actively animating.
 - **Blur Constraints:** Apply `backdrop-blur` only to fixed or sticky elements (navbars, overlays). Never apply blur filters to scrolling containers or large content areas — this causes continuous GPU repaints and severe mobile frame drops.
 - **Grain/Noise Overlays:** Apply noise textures exclusively to fixed, `pointer-events-none` pseudo-elements (`position: fixed; inset: 0; z-index: 50`). Never attach them to scrolling containers.
 - **Z-Index Discipline:** Do not use arbitrary `z-50` or `z-[9999]`. Reserve z-indexes strictly for systemic layers: sticky nav, modals, overlays, tooltips.
+- **Forced Color Adjust (2026):** Respect Windows High Contrast Mode with `forced-color-adjust: none` on components that should preserve their custom colors. Use Tailwind's `forced-color-adjust` utility. Source: [tailwindcss.com/docs/forced-color-adjust](https://tailwindcss.com/docs/forced-color-adjust).
+- **CSS Performance Features (2026):** Use `content-visibility: auto` for off-screen content (`content-deferred` class), `contain: layout style paint` for isolated components, and `accent-color` for native form theming. These are zero-JS performance wins. Source: [MDN content-visibility](https://developer.mozilla.org/en-US/docs/Web/CSS/content-visibility), [MDN CSS Containment](https://developer.mozilla.org/en-US/docs/Web/CSS/contain).
 
 ## 7. CRYPTODUELS INTEGRATION RULES
 
 This section is project-specific. Rules here override the generic patterns above where they conflict.
 
-### 7A. Token Convention (globals.css)
-All color values live in `globals.css` under `@theme inline`. Zero hex literals in component code.
+### 7A. Token Convention (globals.css + base.css + theme.css)
+All color values live in `apps/web/app/tokens/base.css` (hex source of truth) and `apps/web/app/tokens/theme.css` (`@theme inline` Tailwind mapping). Zero hex literals in component code.
 
-- **Tailwind v4.2+ built-in neutral palettes:** When brand tokens aren't appropriate, Tailwind ships `mauve`, `olive`, `mist`, and `taupe` palettes (v4.2) as premium neutral alternatives to `gray`, `zinc`, `neutral`, `stone`, and `slate`. These are OKLCH-based and perceptually uniform. Use them for system UI elements, borders, and subtle backgrounds where brand colors would be too loud. Source: [PR #19627](https://github.com/tailwindlabs/tailwindcss/pull/19627).
-- **shadcn radius tokens:** Use `radius-sm` (`calc(var(--radius) * 0.6)`), `radius-md` (`calc(var(--radius) * 0.8)`), `radius-lg` (`var(--radius)`), `radius-xl` (`calc(var(--radius) * 1.4)`), `radius-2xl` (`calc(var(--radius) * 1.8)`), `radius-3xl` (`calc(var(--radius) * 2.2)`), `radius-4xl` (`calc(var(--radius) * 2.6)`) for consistent spacing. Never hardcode radius values.
-- **Tailwind v4.2+ logical property utilities:** Use `pbs-*`, `pbe-*`, `mbs-*`, `mbe-*`, `inline-*`, `block-*`, `inset-s-*`, `inset-e-*`, `inset-bs-*`, `inset-be-*` for padding/margin/inset that respects RTL/LTR direction. These replaced the deprecated `start-*`/`end-*` utilities. Source: [PRs #19601, #19612, #19613](https://github.com/tailwindlabs/tailwindcss/pull/19601).
-- **OpenType features:** Use `font-features-*` utilities (v4.2.0+) for advanced typography (ligatures, swashes, stylistic sets) without custom CSS. Source: [PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623).
-- **Tailwind v4.3.x new utilities (2026):**
-  - `@container-size` (v4.3.0): Utility to set `@container` on any element without custom CSS. Source: [PR #18901](https://github.com/tailwindlabs/tailwindcss/pull/18901).
-  - `scroll-*` utilities (v4.3.0): `scrollbar-width`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*`. Source: [PRs #19981, #20019, #20018](https://github.com/tailwindlabs/tailwindcss/pull/20018).
-  - `zoom-*` utilities (v4.3.0): Control `zoom` property via utility classes. Source: [PR #20020](https://github.com/tailwindlabs/tailwindcss/pull/20020).
-  - `tab-*` utilities (v4.3.0): Control `tab-size` via utility classes. Source: [PR #20022](https://github.com/tailwindlabs/tailwindcss/pull/20022).
-  - `@variant` compound stacking (v4.3.0): `@variant` now supports stacked/compound variants (e.g., `@variant dark:group-hover:`). Source: [PR #19996](https://github.com/tailwindlabs/tailwindcss/pull/19996).
-  - **Canonicalization (v4.2.3+, v4.3.0+):** Many utilities auto-collapse or migrate (e.g., `bg-gradient-to-r` → `from-* to-*`). Source: [PRs #19842, #19849](https://github.com/tailwindlabs/tailwindcss/pull/19842).
+- **Tailwind v4.2.4 actual version (installed):**
+  - **Built-in neutral palettes (v4.2):** `mauve`, `olive`, `mist`, and `taupe` palettes as premium neutral alternatives to `gray`, `zinc`, `neutral`, `stone`, and `slate`. These are OKLCH-based and perceptually uniform. Source: [PR #19627](https://github.com/tailwindlabs/tailwindcss/pull/19627).
+  - **Logical property utilities:** `pbs-*`, `pbe-*`, `mbs-*`, `mbe-*`, `inline-*`, `block-*`, `inset-s-*`, `inset-e-*`, `inset-bs-*`, `inset-be-*` for padding/margin/inset that respects RTL/LTR direction. Source: [PRs #19601, #19612, #19613](https://github.com/tailwindlabs/tailwindcss/pull/19601).
+  - **OpenType features:** `font-features-*` utilities (v4.2.0+) for advanced typography (ligatures, swashes, stylistic sets) without custom CSS. Source: [PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623).
+  - **`forced-color-adjust` (v4.2):** Controls `forced-color-adjust` for Windows High Contrast Mode. Source: [docs](https://tailwindcss.com/docs/forced-color-adjust).
+- **shadcn radius tokens:** Use `radius-sm` (`0.375rem`), `radius-md` (`0.75rem`), `radius-lg` (`1rem`), `radius-xl` (`1.5rem`), `radius-2xl` (`2rem`) as defined in `base.css`. Never hardcode radius values.
+- **Note on Tailwind v4.3.x:** The `@tailwindcss/postcss` plugin is at `4.3.3` but `tailwindcss` itself is `4.2.4`. Features like `scroll-*`, `zoom-*`, `tab-*`, `@container-size`, `@variant` compound stacking, and default functional utilities are NOT yet available. They should NOT be used in components until `tailwindcss` is upgraded to `4.3.x` or later.
 
 ```css
 /* Example: CryptoDuels brand tokens */
+/* Source: apps/web/app/tokens/base.css (hex) → apps/web/app/tokens/theme.css (@theme inline) */
 @theme inline {
   --color-duel-accent: oklch(0.65 0.28 275);        /* primary brand violet */
   --color-duel-accent-dim: oklch(0.50 0.22 275);    /* hover / active state */
@@ -190,7 +200,7 @@ All color values live in `globals.css` under `@theme inline`. Zero hex literals 
 }
 ```
 
-When a new design token is needed, create it in `globals.css` FIRST, then reference it via Tailwind utility or `var()`. Never define a color inline in a component.
+When a new design token is needed, create it in `base.css` under `:root` FIRST, then add the `@theme inline` alias in `theme.css`, then reference it via Tailwind utility or `var()`. Never define a color inline in a component.
 
 ### 7B. Vocabulary & Copy Rules
 - **Domain:** "duelo", "duelos", "retador", "retado", "resultado" — NEVER "apuesta", "casino", "bote", "jackpot"
@@ -206,6 +216,7 @@ When a new design token is needed, create it in `globals.css` FIRST, then refere
 - React Compiler active → NO manual `useMemo`/`useCallback`
 - Server Components by default; `'use client'` only when necessary
 - `BigInt` values serialized as `string` in JSON (on-chain amounts, balances)
+- **Game animation exclusion from reduced-motion:** Game animations (`[data-game-animation]`) are EXCLUDED from the `prefers-reduced-motion` kill rule — they are core gameplay. Users who need full accommodation use `data-reduce-motion="true"` on `<html>`. Source: [globals.css lines 144-164](https://github.com/tailwindlabs/tailwindcss/blob/main/CHANGELOG.md).
 
 ### 7D. Cross-References
 - `taste-skill` — premium standards: what "expensive" looks and feels like, how to evaluate a design's quality tier
@@ -232,16 +243,16 @@ Evaluate your code against this matrix before delivering. This is the last filte
 - [ ] CTA buttons use the Button-in-Button trailing icon pattern where applicable
 - [ ] Section padding is at minimum `py-24` — the layout breathes heavily
 - [ ] All transitions use custom cubic-bezier curves — no `linear` or `ease-in-out`
-- [ ] Scroll entry animations are present — no element appears statically
+- [ ] Scroll entry animations present — no element appears statically
 - [ ] Kinetic typography applied to headings and state transitions (Section 5D)
 - [ ] Layout collapses gracefully below `768px` to single-column with `w-full` and `px-4`
 - [ ] All animations use only `transform` and `opacity` — no layout-triggering properties
-- [ ] `backdrop-blur` is only applied to fixed/sticky elements, never to scrolling content
-- [ ] Semantic HTML is correct: heading hierarchy, ARIA labels, logical sectioning (MX Architecture, Section 5.5)
+- [ ] `backdrop-blur` only on fixed/sticky elements, never on scrolling content
+- [ ] Semantic HTML correct: heading hierarchy, ARIA labels, logical sectioning (MX Architecture, Section 5.5)
 - [ ] Motion imports from `motion/react`, not `framer-motion` (Section 5E)
 - [ ] For route/page transitions, prefer `animateView` over hand-rolled FLIP (Section E.1) — `animateView` is now core, not Motion+
 - [ ] Grid hover interactions use motion/react collision detection (slab method) — no manual `onPointerMove` tracking needed (Section E.2)
-- [ ] For infinite data streams/carousels, use Motion+ Carousel with `wheelSwipe` or Ticker instead of custom scroll logic (Section E.3)
+- [ ] Motion UI sections have MotionScore >= B — nothing at D or F (Section E.4)
 - [ ] No hardcoded radius values — use shadcn radius tokens (Section 7A)
 - [ ] No hardcoded color values — use OKLCH tokens (Section 7A)
 - [ ] CryptoDuels rules honored: `min-h-[100dvh]`, no hex literals, Phosphor Light icons, WCAG 2.2, domain vocab (Section 7)

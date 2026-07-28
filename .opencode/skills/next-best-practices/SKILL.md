@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-20. Proyecto CryptoDuels usa `next@^16.2.9` → stable **16.2.10**. Canary: **16.3.0-canary.87** (preview.6, Jul 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack performance. Ver `nextjs16-skills` §Version History para detalle completo. Turbopack default en dev+build.
+> Verificado: 2026-07-27. Proyecto CryptoDuels usa `next@^16.2.9` → stable **16.2.11** (2026-07-21, 8 advisories de seguridad). Canary: **16.3.0-canary.87** (preview.6, Jul 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack performance. Ver `nextjs16-skills` §Version History para detalle completo. Turbopack default en dev+build.
 
 ## Context Economy
 
@@ -28,6 +28,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Parallel routes: `@slot` — require explicit `default.tsx` (v16 breaking)
 - Intercepting routes: `(.)`, `(..)`, `(...)` for modals
 - `proxy.ts` reemplaza `middleware.ts` (v16). Edge runtime NO soportado en proxy
+- **Cobertura proxy**: cambiar el `matcher` o mover un Server Function a otra ruta puede eliminar cobertura del proxy. Verificar auth/autorizacion DENTRO de cada Server Function, NO depender solo del proxy. Ver §Data Security abajo.
 
 ## RSC Boundaries
 
@@ -57,6 +58,165 @@ Type helpers: `npx next typegen` genera `PageProps`, `LayoutProps`, `RouteContex
 - **Route Handlers**: solo APIs publicas, webhooks, integraciones externas
 - **Evitar waterfalls**: `Promise.all()` + `<Suspense>` para streaming
 - **Client data**: TanStack Query v5. No `useEffect` + `fetch`
+
+## Data Security (v16 — GGA CRITICO)
+
+> Fuente: https://nextjs.org/docs/app/guides/data-security
+
+### Re-autenticar en cada Server Action
+
+La verificacion de auth a nivel de PAGINA NO se extiende a los Server Actions definidos dentro de ella. Cada Server Action es un endpoint independiente y debe verificar el caller por su cuenta:
+
+```tsx
+// app/admin/page.tsx
+export default async function AdminPage() {
+  const session = await auth()
+  if (!session?.user?.isAdmin) redirect('/login')
+
+  return (
+    <form
+      action={async () => {
+        'use server'
+        const session = await auth() // ← CRITICO: re-check dentro del action
+        if (!session?.user?.isAdmin) throw new Error('Unauthorized')
+        await db.record.deleteMany()
+      }}
+    >
+      <button>Delete Records</button>
+    </form>
+  )
+}
+```
+
+### Data Access Layer (DAL) con `server-only`
+
+Para proyectos nuevos, crear una DAL dedicada que:
+- Solo corre en server
+- Realiza verificaciones de autorizacion
+- Retorna DTOs seguros (campos minimos)
+
+```ts filename="data/auth.ts"
+import { cache } from 'react'
+import { cookies } from 'next/headers'
+
+export const getCurrentUser = cache(async () => {
+  const cookieStore = await cookies()
+  const token = cookieStore.get('AUTH_TOKEN')
+  const decodedToken = await decryptAndValidate(token)
+  return new User(decodedToken.id) // No exponer tokens secretos
+})
+```
+
+```ts filename="data/duel.ts"
+import 'server-only' // ← Previene importacion desde client bundle
+import { getCurrentUser } from './auth'
+
+export async function getDuelDTO(id: string) {
+  const currentUser = await getCurrentUser()
+  const duel = await db.duel.findUnique({ where: { id } })
+  // Solo campos publicos — NO pasar registro DB crudo
+  return { id: duel.id, status: duel.status, tier: duel.tier }
+}
+```
+
+### Validacion de input del cliente
+
+NUNCA confiar en `searchParams` directamente para logica de seguridad:
+
+```tsx
+// BAD: Confia en searchParams del cliente
+export default async function Page({ searchParams }) {
+  const isAdmin = (await searchParams).isAdmin
+  if (isAdmin === 'true') return <AdminPanel />
+}
+
+// GOOD: Re-verificar siempre
+export default async function Page() {
+  const cookieStore = await cookies()
+  const token = cookieStore.get('AUTH_TOKEN')
+  const isAdmin = await verifyAdmin(token)
+  if (isAdmin) return <AdminPanel />
+}
+```
+
+### Controlling return values
+
+Los return values de Server Actions se serializan y envian al cliente. Solo devolver lo que la UI necesita:
+
+```tsx
+// BAD: Retorna registro DB completo (puede incluir campos internos)
+export async function updatePlayer(data: FormData) {
+  return db.player.update({ where: { id }, data })
+}
+
+// GOOD: Solo lo que la UI necesita
+export async function updatePlayerSafe(data: FormData) {
+  await db.player.update({ where: { id }, data })
+  return { success: true }
+}
+```
+
+### Server Actions como endpoints publicos
+
+Por defecto, un Server Action es alcanzable via POST directo, NO solo desde la UI. Next.js:
+- Crea IDs encriptados y no deterministicos (regenerados entre builds)
+- Hace dead code elimination (acciones no usadas se eliminan del bundle)
+- Usa `POST` para prevenir CSRF (SameSite cookies default)
+- Compara `Origin` vs `Host` header (aborta si no coinciden)
+
+Para deploy con reverse proxy multi-capa, usar `serverActions.allowedOrigins`:
+
+```ts filename="next.config.ts"
+export default {
+  experimental: {
+    serverActions: {
+      allowedOrigins: ['app.cryptoduels.com', '*.cryptoduels.com'],
+    },
+  },
+}
+```
+
+### Closures en Server Actions
+
+Definir un Server Action dentro de un componente crea un closure donde la action accede al scope de la funcion outer. Las variables capturadas se envian al cliente y se encriptan automaticamente.
+
+**NO depender de la encriptacion sola** para prevenir exposicion de valores sensibles.
+
+### Anti-patron: Mutaciones en render
+
+NUNCA hacer mutaciones (logout, actualizar DB, invalidar caches) como side-effect durante render:
+
+```tsx
+// BAD: Mutation durante rendering
+export default async function Page({ searchParams }) {
+  if ((await searchParams).logout) {
+    const cookieStore = await cookies()
+    cookieStore.delete('AUTH_TOKEN')
+  }
+  return <UserProfile />
+}
+
+// GOOD: Server Action para mutations
+export default function Page() {
+  return (
+    <>
+      <UserProfile />
+      <form action={logout}>
+        <button type="submit">Logout</button>
+      </form>
+    </>
+  )
+}
+```
+
+### Auditing checklist (GGA)
+
+- [ ] **DAL**: Hay capa aislada? DB packages y env vars NO se importan fuera de DAL?
+- [ ] **"use client"**: Props esperan datos privados? Type signatures overly broad?
+- [ ] **"use server"**: Arguments validados? Re-authorizacion? Chequeo de ownership (IDOR)? Return values filtrados? DB access via `server-only` DAL?
+- [ ] **`/[\[param\]]/.`**: Params validados?
+- [ ] **`proxy.ts` y `route.ts`**: Auditados con penetration testing?
+- [ ] **Cada Server Action**: Re-verifica auth propia, NO solo page-level?
 
 ## Caching (v16)
 
@@ -190,6 +350,23 @@ async headers() {
 **Input safety**: preferir `element.textContent` sobre `innerHTML`. NUNCA `dangerouslySetInnerHTML` con datos de usuario.
 
 ### Security Fixes
+
+**v16.2.11** (2026-07-21, 8 advisories — UPGRADE OBLIGATORIO):
+
+| CVE | Advisory | Severity | Impact |
+|-----|----------|----------|--------|
+| CVE-2026-64645 | GHSA-p9j2-gv94-2wf4 — SSRF en rewrites via hostname dinámico | High (8.3) | Afecta si usas `rewrites()`/`redirects()` con hostnames dinámicas controlados por usuario |
+| CVE-2026-64641 | GHSA-m99w-x7hq-7vfj — DoS en App Router via Server Actions | High (8.2) | Requests crafted bloquean CPU, no hay workaround — upgrade obligatorio |
+| CVE-2026-64642 | GHSA-6gpp-xcg3-4w24 — Proxy bypass en Turbopack + locale único | High (8.3) | Auth bypass si usas App Router + Turbopack + 1 locale en `config.i18n.locales` |
+| CVE-2026-64649 | GHSA-89xv-2m56-2m9x — SSRF en Server Actions en custom servers | High (8.3) | Afecta custom servers sin `__NEXT_PRIVATE_ORIGIN` pinning de Host |
+| CVE-2026-64643 | GHSA-4c39-4ccg-62r3 — Unbounded payload en Edge runtime | Moderate | Server Action payload ilimitado en Edge |
+| CVE-2026-64644 | GHSA-955p-x3mx-jcvp — Disclosure de Server Function endpoints | Moderate | Endpoints internos expuestos sin auth |
+| CVE-2026-64646 | GHSA-q8wf-6r8g-63ch — DoS en Image Optimization via SVGs | Moderate | SVGs maliciosos agotan CPU |
+| CVE-2026-64647 | GHSA-68g3-v927-f742 — Cache confusion (response bodies) | Moderate | Confusion de response bodies con request bodies |
+
+> **CriptoDuels**: Deployed a Railway con Railway pinning upstream → no afectado por SSRF custom server (GHSA-89xv). Pero SÍ afectado por DoS Server Actions (GHSA-m99w), SSRF rewrites (GHSA-p9j2), y Proxy bypass Turbopack (GHSA-6gpp). **Upgrade a 16.2.11 obligatorio.**
+
+**v16.2.6**: GHSA-26hh-7cqf-hhc6 — Proxy bypass via segment-prefetch (follow-up incomplete fix, CVE-2026-45109, High 7.5).
 
 **v16.1.7**: CVE-2026-27978 (Server Actions privacy), CVE-2026-27977 (WS cross-site), CVE-2026-29057 (request smuggling), CVE-2026-27979 (cache components).
 

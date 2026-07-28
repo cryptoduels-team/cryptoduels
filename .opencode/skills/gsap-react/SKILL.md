@@ -106,7 +106,7 @@ useGSAP(() => {
 |--------|---------|-------------|
 | `scope` | component root | Limits selector text to descendants of this ref/element/string |
 | `dependencies` | `[]` | Re-run when values change. `null` forces re-run every render (avoid) |
-| `revertOnUpdate` | `false` | Revert + re-run on every dep change, not just unmount |
+| `revertOnUpdate` | `false` | Revert + re-run on every dep change, not just unmount — use when you want animations to revert on dependency changes, not just on unmount (fuente: https://gsap.com/resources/React) |
 
 ### Cleanup function return
 
@@ -278,7 +278,37 @@ Prefer `useGSAP` — it handles StrictMode, deps, and revertOnUpdate manually.
 | Missing `'use client'` on GSAP component | SSR crash | Add directive |
 | **opacity on ancestor of 3D GSAP element** | Kills `preserve-3d` — flattens 3D CSS | Keep 3D containers outside opacity-transitioning parents. Cross-ref: `framer-motion-game-animations` skill §11 |
 
-## 10. Cross-References
+## 10. SplitText Migration (v3.13+) — CRITICAL
+
+SplitText v3.13 removed two breaking options. If splitting text on the landing page (e.g., hero reveal):
+
+- **`position: "absolute"` removed** — SplitText no longer wraps characters with absolute positioning. Elements now flow naturally in document layout. If you relied on the old behavior, wrap the container in a positioned parent.
+- **`lineThreshold` removed** — line-breaking behavior changed; SplitText auto-splits by whitespace and flow by default.
+- **`reorder: false` default** — characters no longer reorder to match document flow visually.
+- **Auto-split responsive (3.13+)** — SplitText supports `autoSplit: true` for re-splitting on resize. To stop, call `splitText.kill()` (added in v3.14.0) (fuente: https://github.com/greensock/GSAP/releases/tag/3.14.0).
+
+Migration example:
+
+```tsx
+// ✅ v3.13+ — no position: "absolute", no lineThreshold
+const splitRef = useRef<SplitText | null>(null);
+
+useGSAP(() => {
+  splitRef.current = new SplitText('.hero-title', { type: 'chars, words' });
+  gsap.from(splitRef.current.chars, {
+    y: 80,
+    autoAlpha: 0,
+    duration: 0.8,
+    stagger: 0.02,
+    ease: 'power3.out',
+  });
+}, { scope: containerRef });
+
+// Cleanup
+return () => { splitRef.current?.revert(); };
+```
+
+## 11. Cross-References
 
 - `gsap-core` — tweens, timelines, easing, CSS custom properties, animation boundary
 - `gsap-scrolltrigger` — scroll animations, pin, scrub, batch for landing page

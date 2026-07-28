@@ -5,10 +5,10 @@ license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
   version: "2.5.0"
-  updated: "2026-07-20"
+  updated: "2026-07-27"
   stack:
-    react: "19.2.7"
-    nextjs: "16.2.6"
+    react: "19.2.8"
+    nextjs: "16.2.11"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
     tailwind: "4.2.4"
     ui: "shadcn/ui"
@@ -240,7 +240,7 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 
 ## Notas de version
 
-### React 19.2.x (actual a 19.2.7)
+### React 19.2.x (actual a 19.2.8)
 
 - **3.5x speedup en deserializacion de RSC payload** — flushes de Suspense mas rapidos
 - **Batched Suspense boundaries for SSR** — React agrupa reveals de Suspense boundaries en server para revelar mas contenido junto. Mejora animaciones de reveal
@@ -248,7 +248,15 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
   - **Performance Tracks** (19.2): tracks custom en Chrome DevTools timeline para scheduler, components, y render phases
 - `useId` prefix cambiado de `:r:` → `_r_` (19.2+) — breaking si tienes tests que dependen del prefix
 - **Web Streams SSR para Node.js**: `renderToReadableStream` y `prerender` disponibles para Node (no solo browser)
-- **Bug fix critico 19.2.7**: missing `FormData` entries en Server Actions (regresion en 19.2.6, CVE-2025-55182 fix)
+- **Bug fix 19.2.8** (Jul 21): RSC decoding performance improvements — [PR #37087](https://github.com/facebook/react/pull/37087)
+- **Bug fix 19.2.7** (Jun 1): missing `FormData` entries en Server Actions (regresion en 19.2.6) — [PR #36566](https://github.com/facebook/react/pull/36566)
+- **Bug fix 19.2.6** (May 6): type hardening y performance improvements en RSC — [PR #36425](https://github.com/facebook/react/pull/36425)
+- **Bug fix 19.2.5** (Mar 18): cycle protections adicionales en RSC — [PR #36236](https://github.com/facebook/react/pull/36236)
+- **Bug fix 19.2.4** (Jan 26): DoS mitigations en Server Actions y hardening de RSC — [PR #35632](https://github.com/facebook/react/pull/35632) | CVE-2026-23864
+- **Bug fix 19.2.2** (Dec 11): patch a Promise cycles y toString en Server Functions — [PR #35289](https://github.com/facebook/react/pull/35289)
+- **Bug fix 19.2.1** (Dec 3): RSC fixes a Server Actions (CVE-2025-55182) — [PR #35277](https://github.com/facebook/react/pull/35277)
+- **Bug fix 19.2.0**: `useDeferredValue` initial value bug fix — [PR #34376](https://github.com/facebook/react/pull/34376)
+- **Bug fix 19.2.0**: crash fix al submit forms con Client Actions — [PR #33055](https://github.com/facebook/react/pull/33055)
 - **FormEvent → SubmitEvent deprecation** (19.2.10+): FormEvent heredaba de Event, no de SubmitEvent. Actualizar handlers de formulario para usar SubmitEvent cuando se necesite
 
 ### React Compiler 1.0 (estable)
@@ -291,8 +299,20 @@ Usar para servir shell estatico desde CDN mientras contenido dinamico se resume 
 **CVE-2025-55182 "React2Shell" — RCE critico (CVSS 10.0)**
 - Deserealizacion insegura en el protocolo Flight de React Server Components
 - Afecta React 19.0.0–19.2.0. Fix en **19.0.1 / 19.1.2 / 19.2.1**
-- CryptoDuels usa **React 19.2.7** — protegido
+- CryptoDuels usa **React 19.2.8** — protegido
 - Explotacion activa documentada (diciembre 2025): tunnelers, backdoors, crypto miners
+
+**CVE-2025-55184 / CVE-2025-67779 — DoS Server Functions (CVSS 7.5)**
+- HTTP requests crafteados a Server Functions causan infinite loop → CPU exhaustion
+- Fix en **19.2.4+** (cryptoDuels protegido con 19.2.8)
+
+**CVE-2025-55183 — Source Code Exposure (CVSS 5.3)**
+- Server Functions con stringified arguments exponen codigo fuente
+- Fix en **19.2.4+** (cryptoDuels protegido con 19.2.8)
+
+**CVE-2026-23864 — DoS Server Functions (CVSS 7.5, Jan 2026)**
+- DoS adicional en Server Functions, mitigado en **19.2.4+**
+- Fix en [PR #35632](https://github.com/facebook/react/pull/35632)
 
 **CVE-2026-23870 — RSC DoS (mayo 2026)**
 - Atacantes no autenticados envian requests HTTP especialmente crafteados que causan CPU exhaustion durante deserializacion de Server Functions

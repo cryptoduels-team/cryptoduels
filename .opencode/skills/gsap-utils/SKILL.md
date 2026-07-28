@@ -50,6 +50,8 @@ gsap.utils.clamp(0, 100, 150); // 100
 gsap.utils.clamp(0, 100, -10); // 0
 ```
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/clamp()
+
 ### mapRange(inMin, inMax, outMin, outMax, value?)
 
 Maps a value from one range to another. Essential for converting scroll progress or VRF seed to animation values.
@@ -58,6 +60,8 @@ Maps a value from one range to another. Essential for converting scroll progress
 gsap.utils.mapRange(0, 100, 0, 500, 50);  // 250
 gsap.utils.mapRange(0, 1, 0, 360, 0.5);   // 180 (progress → degrees)
 ```
+
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/mapRange()
 
 ### normalize(min, max, value?)
 
@@ -68,6 +72,8 @@ gsap.utils.normalize(0, 100, 50);   // 0.5
 gsap.utils.normalize(100, 300, 200); // 0.5
 ```
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/normalize()
+
 ### interpolate(start, end, progress?)
 
 Interpolates between two values. Handles numbers, colors, and objects with matching keys.
@@ -77,6 +83,8 @@ gsap.utils.interpolate(0, 100, 0.5);       // 50
 gsap.utils.interpolate("#ff0000", "#0000ff", 0.5); // mid color
 gsap.utils.interpolate({ x: 0, y: 0 }, { x: 100, y: 50 }, 0.5); // { x: 50, y: 25 }
 ```
+
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/interpolate()
 
 ## Random and Snap
 
@@ -96,6 +104,8 @@ r();  // random value snapped to 10
 
 **String form in tween vars:** `"random(-100, 100)"`, `"random([red, blue, green])"`.
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/random()
+
 ### snap(snapTo, value?)
 
 Snaps to nearest multiple or array element.
@@ -108,11 +118,15 @@ gsap.utils.snap([0, 100, 200], 150); // 100 or 200 (nearest)
 
 In tweens: `gsap.to(".x", { x: 200, snap: { x: 20 } })`.
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/snap()
+
 ### shuffle(array)
 
 ```javascript
 gsap.utils.shuffle([1, 2, 3, 4]); // e.g. [3, 1, 4, 2]
 ```
+
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/shuffle()
 
 ### distribute(config)
 
@@ -134,6 +148,8 @@ gsap.to(".class", {
 });
 ```
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/distribute()
+
 ## Units and Parsing
 
 ### getUnit(value)
@@ -145,6 +161,8 @@ gsap.utils.getUnit("100px");   // "px"
 gsap.utils.getUnit(42);        // ""
 ```
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/getUnit()
+
 ### unitize(wrappedFn, unit?)
 
 Wraps a utility to accept values with units, strips/re-adds the unit.
@@ -155,6 +173,8 @@ const unitWrapped = gsap.utils.unitize(wrap);
 unitWrapped("150px"); // "50px"
 ```
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/unitize()
+
 ### checkPrefix(property)
 
 Returns vendor-prefixed CSS property if needed, or `null`.
@@ -163,6 +183,8 @@ Returns vendor-prefixed CSS property if needed, or `null`.
 gsap.utils.checkPrefix("transform");   // "transform"
 gsap.utils.checkPrefix("unsupported"); // null
 ```
+
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/checkPrefix()
 
 ### splitColor(color, returnHSL?)
 
@@ -175,17 +197,34 @@ gsap.utils.splitColor("rgba(204, 153, 51, 0.5)"); // [204, 153, 51, 0.5]
 gsap.utils.splitColor("#6fb936", true);          // [94, 55, 47] (HSL)
 ```
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/splitColor()
+
 ## Arrays and Collections
 
 ### selector(scope)
 
-Returns a scoped selector function:
+Returns a scoped selector function that only finds **descendants** of the given element. Accepts Element, selector string, React ref, Angular ElementRef, or Vue `$el`.
 
 ```javascript
-const q = gsap.utils.selector(containerRef);
-q(".box");        // array of .box inside container
+// Vanilla — pass element directly
+const q = gsap.utils.selector(myElement);
+q(".box");        // array of .box inside myElement
 gsap.to(q(".circle"), { x: 100 });
+
+// React — accepts ref directly; auto-checks .current when re-rendered
+const q = gsap.utils.selector(containerRef);
+useGSAP(() => {
+  gsap.to(q(".card"), { opacity: 1, stagger: 0.05 });
+}, { scope: containerRef });
+
+// Returns Array (not NodeList) — access .filter(), .map(), .forEach()
+const items = q(".item");
+items.forEach(el => gsap.from(el, { y: 20 }));
 ```
+
+> **Why not `document.querySelectorAll(".class")`?** — Scoping prevents animating all elements with the same class across multiple instance renders.
+
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/selector()
 
 ### toArray(value, scope?)
 
@@ -196,18 +235,23 @@ gsap.utils.toArray(".item");           // array
 gsap.utils.toArray(".item", container); // scoped
 ```
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/toArray()
+
 ### pipe(...functions)
 
-Composes functions: `pipe(f1, f2, f3)(value)` returns f3(f2(f1(value))).
+Composes functions: `pipe(f1, f2, f3)(value)` returns f3(f2(f1(value))). Chains reusable utility functions into a single transform pipeline.
 
 ```javascript
-const fn = gsap.utils.pipe(
+// Basic pipeline: clamp → map → snap
+const transformer = gsap.utils.pipe(
   gsap.utils.clamp(0, 100),
   gsap.utils.mapRange(0, 100, 0, window.innerWidth),
   gsap.utils.snap(20)
 );
-fn(25.874); // clamped, mapped, snapped in one call
+transformer(25.874); // clamped, mapped, snapped in one call
 ```
+
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/pipe()
 
 ### wrap(min, max, value?) / wrap(array, index?)
 
@@ -221,6 +265,8 @@ const colors = ["red", "green", "blue"];
 gsap.utils.wrap(colors, 5); // "blue" (index 5 → index 2)
 ```
 
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/wrap()
+
 ### wrapYoyo(min, max, value?) / wrapYoyo(array, index?)
 
 Wraps with yoyo (bounces at ends).
@@ -229,6 +275,8 @@ Wraps with yoyo (bounces at ends).
 gsap.utils.wrapYoyo(0, 100, 150); // 50 (bounces back)
 gsap.utils.wrapYoyo(states, 4); // array cycling with yoyo direction
 ```
+
+**Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/wrapYoyo()
 
 ## CryptoDuels Patterns
 
@@ -262,8 +310,18 @@ gsap.to(".result-card", {
 
 - ✅ Omit the value argument to get a reusable function when reusing the same config
 - ✅ Use **snap** for grid-aligned or step-based values
-- ✅ Use **gsap.utils.selector(scope)** in components so selectors are scoped
-- ✅ Use **pipe** to chain transforms: `clamp → mapRange → snap`
+- ✅ Use **gsap.utils.selector(scope)** in components so selectors are scoped (accepts React refs directly, checks `.current` on re-render)
+- ✅ Use **pipe** to chain transforms: `clamp → mapRange → snap` (powerful data transformation pipeline)
+
+## SplitText Compatibility Note
+
+SplitText v3.13 breaking changes (affects if using gsap.utils with SplitText elements):
+
+- **`position: 'absolute'` removed** — SplitText no longer wraps children in absolutely positioned elements. Use transforms (gsap.utils provides `wrap`, `snap` for positioning) rather than top/left.
+- **`lineThreshold` removed** — line detection is now algorithmic, not threshold-based.
+- **Class name incrementing is per-element** — auto-incremented classes like `wordsClass: 'word++'` restart per target element (not cumulative across all targets).
+
+> **Refs:** https://gsap.com/blog/3-13#splittext-rewrite
 
 ## Do Not
 

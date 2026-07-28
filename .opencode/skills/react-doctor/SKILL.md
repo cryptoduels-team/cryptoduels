@@ -1,8 +1,8 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.8"
-upstream: millionco/react-doctor@0.8.1
+version: "1.0.0-cryptoduels.9"
+upstream: millionco/react-doctor@0.9.2
 scope: frontend
 auto_invoke:
   - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
@@ -14,7 +14,40 @@ Diagnoses React codebases for security, performance, correctness, accessibility,
 
 > Note: 52 rules retired in 0.7.x (co-diagnosis with React Compiler). React-Compiler-only rules were deduplicated, keeping the more specific diagnostic. Total rule count is lower in newer versions, but the detection coverage is preserved through the co-diagnosis merge.
 
-### 0.7.x changelog — breaking deltas from 0.1.x
+### 0.9.x changelog — new ecosystems, design audit command, opt-in design rules
+
+**v0.9.2 (Jul 27 2026)** — GLSL/Three.js shaders, TanStack Start, HTML script blocks, React Compiler require.resolve:
+- **GLSL diagnostics** (oxlint): parsed GLSL diagnostics for Three.js shader correctness, stage/uniform contracts, undefined constant ops, GPU performance pitfalls, per-frame material recompilation detection. ([#1455](https://github.com/millionco/react-doctor/pull/1455))
+- **TanStack Start detection** (#1451): detects root documents that omit client scripts and unsafe filesystem containment checks. ([#1451](https://github.com/millionco/react-doctor/pull/1451))
+- **HTML script block scanning** (#1443): scans JavaScript in standard inline HTML script blocks, including Three.js code, preserving HTML file paths. ([#1443](https://github.com/millionco/react-doctor/pull/1443))
+- **React Compiler require.resolve** (#1450, #1458): detects active React Compiler transforms via Node `require.resolve` and recursive imports from dependencies. ([#1450](https://github.com/millionco/react-doctor/pull/1450), [#1458](https://github.com/millionco/react-doctor/pull/1458))
+- **Stack overflow fix** (#1461): fixes crash in React Compiler project discovery when nested config helpers resolve cyclically. ([#1461](https://github.com/millionco/react-doctor/pull/1461))
+- **unplugin-auto-import FP fix** (#1445): avoids `jsx-no-undef` false positives when `unplugin-auto-import` is active. ([#1445](https://github.com/millionco/react-doctor/pull/1445))
+- **Auto-scroll/radial/pulsing diagnostics** (#1454): opt-in diagnostics for auto-scrolling content, decorative radial effects, pulsing status dots, repeated container copy, shape-assembled illustrations. Improved existing design/copy diagnostics with stricter visibility, cascade, motion, contrast, structural analysis. ([#1454](https://github.com/millionco/react-doctor/pull/1454))
+- **React Native diagnostics** (#1427): Reanimated 4, Gorhom Bottom Sheet, Expo tree shaking, Babel plugin order, Android release shrinking, FlashList recycler support. Not applicable to CryptoDuels but adds noise if not understood. ([#1427](https://github.com/millionco/react-doctor/pull/1427))
+- **Effect cleanup precision** (#1452): improved diagnostic precision for effect cleanup, derived state, parent callbacks, deferred state transitions, KaTeX HTML rendering. ([#1452](https://github.com/millionco/react-doctor/pull/1452))
+
+**v0.9.1 (Jul 23 2026)** — accessibility diagnostics, design rules opt-in, React Compiler runtime detection:
+- **7 new accessibility diagnostics** (#1428): responsive accessible names, reduced-motion content, animation ownership and focus timing, loading-control identity, request error states, composite-widget feedback. Kept project-wide reduced-motion policy on existing `require-reduced-motion` diagnostic. ([#1428](https://github.com/millionco/react-doctor/pull/1428))
+- **Design rules made opt-in in general scans** (#1434): every design-tagged rule is now opt-in during general scans. The focused `design` command and explicit per-rule config can still enable them. This is a behavioral change vs 0.8.x where design rules were included in general scans. ([#1434](https://github.com/millionco/react-doctor/pull/1434))
+- **React Compiler compatibility runtime** (#1437): detects React Compiler from its compatibility runtime so compiler-gated diagnostics stay disabled when configuration lives outside the scanned package. ([#1437](https://github.com/millionco/react-doctor/pull/1437))
+- **AST stack overflow fix** (#1439): prevents AST traversal from overflowing JavaScript call stack on deeply nested code. ([#1439](https://github.com/millionco/react-doctor/pull/1439))
+- **CJK caseless skip** (#1431): skips caseless scripts in `no-all-caps-body-text` so CJK body copy is not mistaken for uppercase. ([#1431](https://github.com/millionco/react-doctor/pull/1431))
+
+**v0.9.0 (Jul 2026)** — React Native, Three.js/WebGL, Ink TUI, 38 React Router diagnostics, 100+ design rules:
+- **Ink TUI** (#979): experimental terminal TUI at `react-doctor experimental-tui` with streaming diagnostics, score-sorted report, keyboard navigation, inline code frames, agent handoff. React Native diagnostics for Reanimated 4, Gorhom Bottom Sheet, Expo, Babel. ([#979](https://github.com/millionco/react-doctor/pull/979), [#1427](https://github.com/millionco/react-doctor/pull/1427))
+- **Three.js/WebGL diagnostics** (#1424): direct Three.js and WebGL diagnostics from React Three Fiber suite — hot animation/pointer paths, render-time construction, resource cleanup, device pixel ratio, shadowed point lights, frame delta, instance-buffer/projection updates, WebGPU legacy APIs, TSL uniform branches, synchronous GPU readbacks. ([#1424](https://github.com/millionco/react-doctor/pull/1424))
+- **38 React Router diagnostics** (#1411): installed-version, Framework/Data mode, and package-boundary gating. Not applicable to CryptoDuels (uses next/navigation). ([#1411](https://github.com/millionco/react-doctor/pull/1411))
+- **100+ design rules** (#1337): comprehensive design-quality lint rules spanning motion performance, accessibility, and Tailwind/JSX hygiene. Includes `motion-*` rules, 60+ accessibility rules, 50+ design/Tailwind hygiene rules. **All design-tagged rules are opt-in in general scans starting from v0.9.1** (#1434). ([#1337](https://github.com/millionco/react-doctor/pull/1337))
+- **`react-doctor design` command** (#1337): focused UI audit command that runs the complete design-rule bucket plus explicitly design-tagged rules. Activates focused opt-in diagnostics, respects explicit per-rule disablements, and skips unrelated analyzers, external lint config, custom plugins, and health scoring. ([#1337](https://github.com/millionco/react-doctor/pull/1337))
+- **Tailwind v4 capability gating** (#1337): new `tailwind:4` project capability for version-gated Tailwind rules (deprecated class detection, arbitrary px font size, prefer-dvh-over-vh). CryptoDuels uses Tailwind 4.2.4 so these rules are active. ([#1337](https://github.com/millionco/react-doctor/pull/1337))
+- **2,000-project parity audit** (#1419): corrected FPs and FNs across all rules. Tightened project capability detection, browser-target compatibility, React Compiler reachability, Tailwind conflict handling, JSX attribute ordering, accessible-name evidence, server-action provenance, state/effect execution, image/motion evidence, framework export handling. ([#1419](https://github.com/millionco/react-doctor/pull/1419))
+- **set-state-in-effect advisory** (#1381): treated as advisory render guidance instead of compiler bailout. ([#1381](https://github.com/millionco/react-doctor/pull/1381))
+- **Baseline matching** (#1376): side-aware Git snapshots and parser-proven handler forwarding for unchanged findings. ([#1376](https://github.com/millionco/react-doctor/pull/1376))
+- **Library-version capabilities** (#1402): cross-file resolution, cache fingerprinting, shared rule-analysis utilities, mock-fixture filename recognition. ([#1402](https://github.com/millionco/react-doctor/pull/1402))
+- **Performance** (#1423): speed up custom Hook and wildcard re-export analysis, upgrade Oxc toolchain. ([#1423](https://github.com/millionco/react-doctor/pull/1423))
+
+### 0.8.x changelog — test/story separation, transform evidence, untracked TS emit
 
 **v0.8.1 (Jul 20 2026)** — test/story route preservation: routes named "test" or "tests" are now preserved in production path detection instead of being excluded. Bug fix in 0.8.0 where they were incorrectly filtered.
 
@@ -62,8 +95,8 @@ Upstream tracks two independent versions:
 
 | Field | Current | What it tracks |
 |-------|---------|----------------|
-| `upstream: millionco/react-doctor@0.8.1` | **0.8.1** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Major jump from 0.1.x → 0.7.x with 30+ new rules, severity reclassifications, framework gating, supply-chain scan, FP fixes, co-diagnosis with React Compiler, and cache improvements. 0.8.x adds test/story file separation from production-health score, transform evidence for compiler-only diagnostics, and untracked TS emit exclusion. |
-| `version: "1.0.0-cryptoduels.8"` | **1.0.0-cryptoduels.8** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
+| `upstream: millionco/react-doctor@0.9.2` | **0.9.2** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). 0.9.x adds: Ink TUI (`react-doctor experimental-tui`), React Native diagnostics (not applicable to CryptoDuels), Three.js/WebGL diagnostics via R3F (not applicable), 38 React Router diagnostics (not applicable), 100+ design-quality lint rules all made opt-in in general scans (v0.9.1), `react-doctor design` focused UI audit command, Tailwind v4 capability gating (CryptoDuels uses Tailwind 4.2.4 — these rules are active), TanStack Start detection, GLSL shader diagnostics, HTML script block scanning, and `require.resolve` React Compiler detection. Critical behavioral change: design rules moved from general to opt-in (v0.9.1) — this may increase production-health score if previous scan included design rules. |
+| `version: "1.0.0-cryptoduels.9"` | **1.0.0-cryptoduels.9** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
 
 The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract (32 lines, 4 fields) hasn't changed. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
 
@@ -79,7 +112,7 @@ The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the 
 
 If upstream releases v0.9.x or v1.x of the **CLI binary**, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes — that's how we catch SKILL.md format changes (which would also bump the upstream `version:` field beyond `1.0.0`).
 
-**Post-0.1.x migration**: v0.7.x adds ~15 new rules and reclassifies severities, retires `no-cascading-set-state`, and introduces co-diagnosis with React Compiler. After updating the upstream version, run a full audit (`pnpm dlx react-doctor@latest apps/web --verbose`) to identify new findings, then adjust the score floor and tier triage if needed. **Post-0.8.x migration**: test/story file exclusion may raise the score — verify with `--score` before adjusting the floor.
+**Post-0.1.x migration**: v0.7.x adds ~15 new rules and reclassifies severities, retires `no-cascading-set-state`, and introduces co-diagnosis with React Compiler. After updating the upstream version, run a full audit (`pnpm dlx react-doctor@latest apps/web --verbose`) to identify new findings, then adjust the score floor and tier triage if needed. **Post-0.8.x migration**: test/story file exclusion may raise the score — verify with `--score` before adjusting the floor. **Post-0.9.x migration**: design rules moved from general to opt-in (v0.9.1), so the production-health score will likely increase — run `pnpm dlx react-doctor@latest apps/web --verbose --score` to verify the new baseline. The `react-doctor design [directory]` command can still run a focused design audit when desired.
 
 ## When to run
 
@@ -303,4 +336,4 @@ Full upstream docs: https://github.com/millionco/react-doctor
 | [`references/known-issues.md`](references/known-issues.md) | Hitting a gotcha (monorepo, Windows paths, telemetry, ESLint plugin migration) |
 | `references/rules.yaml` | Verifiable rules consumed by `verify-skills` |
 
-(End of file - total 257 lines)
+(End of file - total 339 lines)

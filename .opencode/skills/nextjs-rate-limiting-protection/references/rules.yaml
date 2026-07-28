@@ -52,6 +52,13 @@ rules:
     description: "Matchmaking usa token bucket para tolerar spikes (reconnects)"
     severity: info
 
+  - id: nextjs-rate-limiting-protection/config/server-actions-origins
+    type: config
+    target: "apps/web/next.config.ts"
+    expect: "allowedOrigins"
+    description: "serverActions.allowedOrigins para CSRF guard detras de CDN multi-capas (GHSA-955p-x3mx-jcvp)"
+    severity: warn
+
   - id: nextjs-rate-limiting-protection/config/body-size-limit
     type: config
     target: "apps/web/next.config.ts"

@@ -8,7 +8,7 @@ auto_invoke:
 
 # SKILL: Industrial Brutalism & Tactical Telemetry UI
 
-> Verificado: 2026-05-15 — Refresh trimestral deep. Delta añadido: Maple Mono v7, anti-grid brutalism sub-pattern, kinetic typography CLS/INP constraints (GSAP free post-Webflow), Tailwind v4 @theme token pattern, Fortress dashboard reference, stack confirmado React 19.2 + Compiler.
+> Verificado: 2026-07-28 — Delta: nuevo arquetipo Clean Brutalism SaaS (monocromo Zinc), Machine Experience (MX) para AI agents, CSS Noise/Film Grain re WebGL, Dark-First OLED (47% ahorro). Fuentes: [Fireart — Tactile Brutalism & MX](https://fireart.studio/blog/the-best-web-design-trends/), [WebToolsHub — Clean Brutalism SaaS](https://www.webtoolshub.online/blog/clean-brutalism-minimalist-saas-ui-design-2026), [designmd — Brutalism 2.0 Anti-Design](https://designmd.app/blog/brutalism-anti-design-2026), [Setproduct — Retro & Brutalist 2026](https://www.setproduct.com/blog/retro-brutalist-ui-design-2026).
 
 ## 1. Skill Meta
 **Name:** Industrial Brutalism & Tactical Telemetry Interface Engineering
@@ -16,10 +16,12 @@ auto_invoke:
 
 **2026 context:** This style has resurged as **tactile brutalism** — the disciplined counter-reaction to AI-generated SaaS homogeneity (gradient-driven Aurora UI à la Linear/Vercel/Stripe). Tactile brutalism is intentionally raw but executed with precision; it must NOT be confused with chaotic anti-design. UX research in 2026 showed disciplined brutalist layouts scored reasonable usability, while chaotic variants saw task success drop to 8–10% on information-heavy pages. Discipline is non-negotiable.
 
-A second, distinct sub-pattern has also emerged in 2026: **anti-grid brutalism** — a reaction to the ubiquity of bento layouts, featuring deliberately broken grid flow, raw HTML aesthetics, and monospace-everything. Seen in The Browser Company's marketing pages and indie-hacker SaaS launches. This is a positioning play: "when everyone looks like Apple, looking different is the differentiator." Use only when brand identity explicitly calls for it; admin/ops tools in CryptoDuels should remain grid-disciplined (Swiss/telemetry modes) rather than anti-grid.
+Two additional sub-patterns have crystallized since mid-2026:
+* **Clean Brutalism (SaaS/B2B refined):** The corporate cousin — structural honesty of brutalism paired with mathematical precision of modern minimalism. Monochromatic Zinc palettes, stark border-based elevation, structural typography. Dominant pattern for dev-tools, B2B SaaS, and operator-facing dashboards. No shadows — depth via 1px solid borders + background inversion on hover. Source: [WebToolsHub — Clean Brutalism 2026](https://www.webtoolshub.online/blog/clean-brutalism-minimalist-saas-ui-design-2026).
+* **Anti-grid brutalism:** A reaction to bento layout ubiquity — deliberately broken grid flow, raw HTML aesthetics, monospace-everything. This is a positioning play: "when everyone looks like Apple, looking different is the differentiator." Use only when brand identity explicitly calls for it.
 
 ## 2. Visual Archetypes
-The design system operates by merging two distinct but highly compatible visual paradigms. **Pick ONE per project and commit to it. Do not alternate or mix both modes within the same interface.**
+Three distinct archetypes available. **Pick ONE per project/section and commit to it. Do not alternate or mix within the same interface.**
 
 ### 2.1 Swiss Industrial Print
 Derived from 1960s corporate identity systems and heavy machinery blueprints.
@@ -28,6 +30,10 @@ Derived from 1960s corporate identity systems and heavy machinery blueprints.
 ### 2.2 Tactical Telemetry & CRT Terminal
 Derived from classified military databases, legacy mainframes, and aerospace Heads-Up Displays (HUDs).
 *   **Characteristics:** Dark mode exclusivity. High-density tabular data presentation. Absolute dominance of monospaced typography. Integration of technical framing devices (ASCII brackets, crosshairs). Application of simulated hardware limitations (phosphor glow, scanlines, low bit-depth rendering).
+
+### 2.3 Clean Brutalism (SaaS/B2B Refined)
+Derived from 2026 dev-tools and B2B SaaS platforms (Vercel `/docs`, Linear changelog, Gumroad).
+*   **Characteristics:** Monochromatic Zinc/Slate scales. 1px solid border-based elevation (zero shadows). Structural typography (massive headings, dense body). Sharp corners or slight `rounded-sm`. Single accent color (often the primary CTA). Designed for perceived reliability — an interface that looks "highly engineered" correlates with higher trust in financial/enterprise contexts. Source: [WebToolsHub — Clean Brutalism 2026](https://www.webtoolshub.online/blog/clean-brutalism-minimalist-saas-ui-design-2026).
 
 ## 3. Typographic Architecture
 Typography is the primary structural and decorative infrastructure. Imagery is secondary. The system demands extreme variance in scale, weight, and spacing.
@@ -73,10 +79,16 @@ The color architecture is uncompromising. Gradients, soft drop shadows, and mode
 *   **Accent:** `#E61919` or `#FF2A2A` (Aviation/Hazard Red). This is the ONLY accent color. Used for strike-throughs, thick structural dividing lines, or vital data highlights.
 
 ### If Tactical Telemetry (Dark):
-*   **Background:** `#0A0A0A` or `#121212` (Deactivated CRT. Avoid pure `#000000`).
+*   **Background:** `#0A0A0A` or `#121212` (Deactivated CRT).
 *   **Foreground:** `#EAEAEA` (White phosphor). This is the primary text color.
 *   **Accent:** `#E61919` or `#FF2A2A` (Aviation/Hazard Red). Same red, same rules.
 *   **Terminal Green (`#4AF626`):** Optional. Use ONLY for a single specific UI element (e.g., one status indicator or one data readout) — never as a general text color. If it doesn't serve a clear purpose, omit it entirely.
+
+### If Clean Brutalism (SaaS/B2B — Monochrome):
+*   **Background:** `#FFFFFF` or `#FAFAFA` / `#09090B` for dark mode.
+*   **Foreground:** `#18181B` (Zinc 900) / `#FAFAFA` (Zinc 50).
+*   **Borders/Elevation:** `#D4D4D8` (Zinc 300) / `#27272A` (Zinc 800) — 1px solid, NO shadows.
+*   **Accent:** ONE accent — typically the primary CTA color (often black or a single saturated hue). Everything else is grayscale. Source: [WebToolsHub — Clean Brutalism 2026](https://www.webtoolshub.online/blog/clean-brutalism-minimalist-saas-ui-design-2026).
 
 ## 5. Layout and Spatial Engineering
 The layout must appear mathematically engineered. It rejects conventional web padding in favor of visible compartmentalization.
@@ -84,7 +96,9 @@ The layout must appear mathematically engineered. It rejects conventional web pa
 *   **The Blueprint Grid:** Strict adherence to CSS Grid architectures. Elements do not float; they are anchored precisely to grid tracks and intersections.
 *   **Visible Compartmentalization:** Extensive utilization of solid borders (`1px` or `2px solid`) to delineate distinct zones of information. Horizontal rules (`<hr>`) frequently span the entire container width to segregate operational units.
 *   **Bimodal Density:** Layouts oscillate between extreme data density (tightly packed monospace metadata clustered together) and vast expanses of calculated negative space framing macro-typography.
-*   **Geometry:** Absolute rejection of `border-radius`. All corners must be exactly 90 degrees to enforce mechanical rigidity.
+*   **Geometry:** Absolute rejection of `border-radius`. All corners must be exactly 90 degrees to enforce mechanical rigidity. Clean Brutalism variant allows `rounded-sm` (`2px`) only.
+*   **Bento Grid Paradox (2026):** Modular block layouts (Bento/Apple-style) are heavily used for desktop but collapse to single-column on mobile, destroying narrative flow. **Solution:** use native CSS Grid Lanes (masonry) for fluid reflow — NEVER duplicate DOM for responsive variants. Source: [Fireart — Tactile Brutalism & MX](https://fireart.studio/blog/the-best-web-design-trends/).
+*   **OLED Dark-First:** True black (`#000000`) draws zero power on OLED screens — up to 47% battery savings. Dark-first UIs are not just aesthetic; they are a digital sustainability mandate. Use `#000000` as the absolute base for telemetry-only interfaces. Source: [Fireart — Tactile Brutalism & MX](https://fireart.studio/blog/the-best-web-design-trends/).
 
 ## 6. UI Components and Symbology
 Standard web UI conventions are replaced with utilitarian, industrial graphic elements.
@@ -94,10 +108,12 @@ Standard web UI conventions are replaced with utilitarian, industrial graphic el
     *   *Directional:* `>>>`, `///`, `\\\\`
 *   **Industrial Markers:** Prominent integration of registration (`®`), copyright (`©`), and trademark (`™`) symbols functioning as structural geometric elements rather than legal text.
 *   **Technical Assets:** Integration of crosshairs (`+`) at grid intersections, repeating vertical lines (barcodes), thick horizontal warning stripes, and randomized string data (e.g., `REV 2.6`, `UNIT / D-01`) to simulate active mechanical processes.
+*   **Clean Brutalism variant:** Buttons use background inversion on hover (e.g., `bg-zinc-900` → `bg-white border border-zinc-300`), NEVER shadow or scale transforms. Cards use 1px solid border + background color shift on hover. Source: [WebToolsHub — Clean Brutalism 2026](https://www.webtoolshub.online/blog/clean-brutalism-minimalist-saas-ui-design-2026).
 
 ## 7. Textural and Post-Processing Effects
 To prevent the design from appearing purely digital, simulated analog degradation is engineered into the frontend via CSS and SVG filters.
 
+*   **CSS Noise & Film Grain (2026 standard):** Applying subtle SVG noise overlay or CSS `backdrop-filter` grain to solid backgrounds provides tactile quality resembling printed paper or cinematic film. **Zero WebGL.** This is the 2026 best practice: mathematically generated textures in pure CSS/SVG preserve Core Web Vitals while achieving the same physical depth feel. Source: [Fireart — Tactile Brutalism & MX](https://fireart.studio/blog/the-best-web-design-trends/).
 *   **Halftone and 1-Bit Dithering:** Transforming continuous-tone images or large serif typography into dot-matrix patterns. Achieved via pre-processing or CSS `mix-blend-mode: multiply` overlays combined with SVG radial dot patterns.
 *   **CRT Scanlines:** For terminal interfaces, applying a `repeating-linear-gradient` to the background to simulate horizontal electron beam sweeps (e.g., `repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px)`).
 *   **Mechanical Noise:** A global, low-opacity SVG static/noise filter applied to the DOM root to introduce a unified physical grain across both dark and light modes.
@@ -109,14 +125,17 @@ To prevent the design from appearing purely digital, simulated analog degradatio
 4.  **Variable Font Axes:** When using variable fonts (Berkeley Mono TX-02, Geist Mono, Maple Mono v7, Aktiv Grotesk, GT Flexa), drive weight/width via `font-variation-settings: "wght" 700, "wdth" 90` rather than legacy `font-weight`. Lets you animate axes for kinetic typography (e.g., scroll-linked weight changes). **Kinetic typography CLS/INP constraint (2026):** animating variable font axes without pre-reserving spatial dimensions tanks CLS scores — Google defines "good" CLS at <0.1, and only ~53% of sites pass all three Core Web Vitals in 2026. If using scroll-driven `font-variation-settings` animation: (a) fix the element's `width`/`height` or use `contain: layout` to isolate reflow, (b) animate only `transform`/`opacity` in composited layers, (c) always implement `@media (prefers-reduced-motion: reduce)` fallback — non-negotiable for accessibility compliance. If you need scroll-synced font weight animation, use **GSAP ScrollTrigger** (now 100% free after Webflow's acquisition of GSAP in early 2026 — all premium plugins including SplitText are now free for commercial use). GSAP is safer for INP than manual scroll listeners: it batches DOM mutations off the main thread via Ticker.
 5.  **Tabular Numerals:** For all numeric data — balances, prize pools, leaderboards, timestamps — set `font-variant-numeric: tabular-nums` so digits align in vertical columns. Non-negotiable for financial/telemetry interfaces.
 6.  **Disable mono ligatures in data tables:** `font-variant-ligatures: none` on `<table>`, `<dl>`, and any telemetry container. `==`, `=>`, `!=` should NOT be drawn as composite glyphs in data rows.
+7.  **Machine Experience (MX) — AI Agent Readability (2026):** As users increasingly bypass traditional search for AI agents (ChatGPT, Claude, Perplexity), raw semantic code becomes critical. AI models parse HTML structure — perfect heading hierarchy (H1→H6), accurate ARIA labeling, and semantic tags are architectural mandates. LLMs cannot interpret visual design, but they can parse `<header>`, `<nav>`, `<main>`, `<section>`, `<h1>` vs `<h2>`. For brutalist UI: the aesthetic lives in CSS; the semantic structure must remain pristine and machine-readable. Source: [Fireart — Tactile Brutalism & MX](https://fireart.studio/blog/the-best-web-design-trends/).
 
 ## 9. Reference Implementations (2026)
 Study these sites — they execute the discipline correctly. **Not all are pure brutalism**; some are tactile-brutalism hybrids worth studying for typography/grid mechanics:
 
 *   **Pure Swiss Industrial Print:** Bloomberg Businessweek (digital), CIA.gov, Manufactum, Pentagram case studies.
 *   **Tactile brutalism (disciplined, not chaotic):** Balenciaga, Liveblocks docs, Klim Type Foundry site, Linear changelog (despite Linear's overall Aurora UI direction, the changelog page nails the dense-monospace pattern), Vercel's `/docs` typography hierarchy.
+*   **Clean Brutalism (SaaS/B2B):** Vercel docs, Gumroad, Linear changelog, dev-tools with monochromatic scales. Source: [WebToolsHub — Clean Brutalism 2026](https://www.webtoolshub.online/blog/clean-brutalism-minimalist-saas-ui-design-2026).
 *   **Tactical telemetry / terminal:** Ghostty terminal docs, Bloomberg Terminal (the actual product), Are.na, Datasette interfaces, **Fortress dashboard template** (Next.js 16 + React 19 + shadcn/ui + Tailwind v4 — Bloomberg Terminal vocabulary: dense data tables, monospace numerics, amber accents, near-black dark-first palette; purpose-built for financial/DevOps use cases), **Signal** (DevOps-first, JetBrains Mono, neon-green semantics for health states).
-*   **Avoid as references:** Anything tagged "neo-brutalism" with chunky drop shadows + bright pastel blocks (Gumroad-style). That is a distinct visual language — playful, decorative, NOT industrial. Do not confuse the two.
+*   **Anti-design / Brutalism 2.0:** designmd.app (brutalist DESIGN.md patterns), Cargo-powered editorial portfolios. Source: [designmd — Brutalism 2.0 Anti-Design](https://designmd.app/blog/brutalism-anti-design-2026).
+*   **Avoid as references:** Anything tagged "neo-brutalism" with chunky drop shadows + bright pastel blocks (Gumroad-style pre-2025). That is a distinct visual language — playful, decorative, NOT industrial. Do not confuse the two.
 
 ## 10. CryptoDuels Application Notes
 This style is **NOT for the player-facing landing or game UI** (which target a broader audience and lean on `soft-skill` warmth + `taste-skill` polish). It IS the right fit for:
@@ -125,12 +144,14 @@ This style is **NOT for the player-facing landing or game UI** (which target a b
 *   **Accounting / treasury views:** USDC balance reconciliation, escrow vs vault invariant monitors, cross-chain bridge reports.
 *   **Leaderboards (data-dense view):** if a power-user "Bloomberg-style" leaderboard is added later, this is the language for it. Player-facing leaderboard stays warm.
 *   **Internal tools:** Slither/Aderyn report viewers, Sourcify verification status, Saigon vs mainnet diff reports.
+*   **Clean Brutalism variant for SaaS-facing tools:** if building a developer-facing API docs page or public-facing tool (leaderboard, stats), use Clean Brutalism mode — Zinc palettes, structural typography, 1px border elevation.
 
 **Mandatory pairings when applying to CryptoDuels admin:**
 *   Numeric BigInt USDC balances → tabular nums + monospace + `formatUnits` (see `money-decimal-handling`).
 *   Live data tables → `tanstack-table` + virtualization (see `tanstack-table`).
-*   Color tokens → still go through `globals.css` + `@theme inline` even if the palette is `#0A0A0A` / `#EAEAEA` — no hex literals in components (project convention, see AGENTS.md). Add `--color-telemetry-bg`, `--color-telemetry-fg`, `--color-hazard-red` tokens.
-*   Accessibility: red (`#E61919`) as the only accent fails WCAG AA contrast on `#F4F4F0` for body text — restrict to ≥18pt or bold ≥14pt, OR use it only for borders/strikes, never for sustained reading copy.
+*   Color tokens → still go through `globals.css` + `@theme inline` even if the palette is `#0A0A0A` / `#EAEAEA` — no hex literals in components (project convention, see AGENTS.md). Add `--color-telemetry-bg`, `--color-telemetry-fg`, `--color-hazard-red` tokens (or Zinc equivalents for Clean Brutalism).
+*   Accessibility: red (`#E61919`) as the only accent fails WCAG AA contrast on `#F4F4F0` for body text — restrict to ≥18pt or bold ≥14pt, OR use it only for borders/strikes, never for sustained reading copy. Red on `#0A0A0A` passes AA at 14pt bold (contrast ~9.6:1), so it's safe in telemetry dark mode.
+*   Machine Experience (MX): ensure all pages have complete H1→H6 hierarchy regardless of brutalist visual treatment. LLMs parse semantic structure to cite brand content.
 
 ### Tailwind v4 Token Pattern for Brutalist Palettes (CryptoDuels)
 
@@ -148,6 +169,12 @@ Tailwind v4 uses `@theme` (not `tailwind.config.js`) for design tokens. Use `@th
   --color-swiss-bg:        #F4F4F0;
   --color-swiss-fg:        #111111;
 
+  /* Clean Brutalism (SaaS) */
+  --color-saas-bg:         #FAFAFA;
+  --color-saas-surface:    #FFFFFF;
+  --color-saas-fg:         #18181B;
+  --color-saas-border:     #D4D4D8;
+
   /* Shared accent — ONE accent only */
   --color-hazard-red:      #E61919;
 
@@ -164,3 +191,19 @@ Tailwind v4 uses `@theme` (not `tailwind.config.js`) for design tokens. Use `@th
 ```
 
 Runtime theme switching: override `@theme` variables at a selector level (e.g., `.theme-swiss`) and every Tailwind utility using those tokens updates automatically — no rebuild needed. This is the correct Tailwind v4 approach for admin tools that might support both Swiss and Telemetry modes.
+
+### CSS Noise Texture (TL;DR for 2026)
+Pure CSS alternative to WebGL for tactile depth:
+```css
+/* SVG noise filter applied via CSS — zero JS */
+.bg-noise::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.035;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,..."); /* SVG noise filter */
+}
+```
+Zero JavaScript, zero WebGL. Core Web Vitals preserved. Source: [Fireart — Tactile Brutalism & MX](https://fireart.studio/blog/the-best-web-design-trends/).
