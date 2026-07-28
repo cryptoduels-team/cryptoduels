@@ -50,6 +50,22 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Pre-cache Solidity compiler for hardhat
+        run: |
+          # binaries.soliditylang.org may be unreachable from CI runners.
+          # Pre-cache the compiler from the gh-pages mirror to avoid network calls.
+          CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
+          mkdir -p "$CACHE"
+
+          curl -fsSL -o "$CACHE/list.json" \
+            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
+
+          SOLC="$CACHE/0.8.28/0.8.28+commit.7893614a/solc"
+          mkdir -p "$(dirname "$SOLC")"
+          curl -fsSL -o "$SOLC" \
+            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28+commit.7893614a"
+          chmod +x "$SOLC"
+
       - name: Compile contracts
         working-directory: contracts
         run: pnpm exec hardhat compile
