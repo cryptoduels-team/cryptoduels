@@ -30,13 +30,16 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      # Pin all third-party actions to a full commit SHA (renovate-friendly
+      # comment carries the human-readable version). This is the OpenSSF
+      # Scorecard recommendation: tags are mutable, SHAs are not.
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@b307475762933b98ed359c036b0e51f26b63b74b # v5.0.0
+        uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
         with:
-          version: 11.17.0
+          version: 9.15.0
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -45,44 +48,7 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
-
-      - name: Pre-cache solc for Hardhat 3
-        env:
-          SCHEDULING_PRIORITY: high
-        run: |
-          CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
-          mkdir -p "$CACHE"
-
-          curl -fsSL -o "$CACHE/list.json" \
-            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
-          echo "list.json: $(wc -c < "$CACHE/list.json") bytes"
-
-          SOLC_PATH="$CACHE/0.8.28/0.8.28+commit.7893614a/solc"
-          mkdir -p "$(dirname "$SOLC_PATH")"
-          curl -fsSL -o "$SOLC_PATH" \
-            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28+commit.7893614a"
-          chmod +x "$SOLC_PATH"
-          echo "solc binary: $(wc -c < "$SOLC_PATH") bytes"
-
-          # Write manifest.json with SHA256 (not SHA256 via hardat/crypto which fails in CI)
-          python3 -c "
-          import hashlib, json, sys
-          solc = open(sys.argv[1], 'rb').read()
-          manifest = {
-              'solcVersion': '0.8.28',
-              'solcLongVersion': '0.8.28+commit.7893614a',
-              'build': {'commit': 'commit.7893614a', 'platform': 'linux-amd64'},
-              'sha256': hashlib.sha256(solc).hexdigest(),
-              'urls': []
-          }
-          out = sys.argv[2] + '/manifest.json'
-          with open(out, 'w') as f: json.dump(manifest, f)
-          print(f'manifest.json: {len(open(out).read())} bytes')
-          " "$SOLC_PATH" "$(dirname "$SOLC_PATH")"
-
-      - name: Patch hardat-utils undici maxRedirections bug
-        run: node scripts/patch-hardat-utils.js
+        run: pnpm install --frozen-lockfile
 
       - name: Compile contracts
         working-directory: contracts
