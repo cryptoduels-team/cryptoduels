@@ -50,7 +50,7 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-07-28 — Refresh Q3 2026.3 (Slither 0.11.5: new `reentrancy-balance`, `unindexed-event-address`, custom storage layout support + codex detector REMOVED; Echidna 2.3.3: `vm.expectRevert()` family, Foundry reproducers for assertion failures, `excludeViewPure`, `console.log` traces, dynamic args symbolic up to 128; OZ Contracts v5.6.0 breaking: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy, throws `ERC1967ProxyUninitialized` — no optional in constructor, PR #5906; OZ v5.7.0-rc.0: new `ERC1967Clones` library, `SafeERC20.tryGetDecimals()`).
+> **Verificado**: 2026-07-28 — Refresh Q3 2026.3 (OZ Contracts v5.6.1 patch: InteroperableAddress overflow bug fix, no impact directo CryptoDuels; OZ v5.6.0 breaking: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy, throws `ERC1967ProxyUninitialized` — no optional in constructor, PR #5906; OZ v5.7.0-rc.0: new `ERC1967Clones` library for minimal proxy deploy via CREATE/CREATE2, new `SafeERC20.tryGetDecimals()` helper for safe decimal queries); OWASP SC Top 10 2026 (Slither 0.11.5).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna->Medusa/Halmos toolchain (ver skills hermanas).
 
@@ -160,6 +160,12 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 4. **VRF unico**: Solo el coordinator address (immutable) puede triggear `rawFulfillRandomSeed`
 5. **Fee caps**: `feeBps <= MAX_FEE_BPS` — hardcoded upper bound
 
+## OpenZeppelin v5.6.1 — Patch Release (Jul 21, 2026)
+
+**Bug Fix**: `InteroperableAddress` overflow en funciones de parsing — misparse silencioso de direcciones interoperables grandes. ([release notes](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1))
+
+**CryptoDuels impact**: LOW — no usa `InteroperableAddress`. Fix recomendado para compatibilidad futura.
+
 ## OpenZeppelin Breaking Changes — v5.6.0 (CRITICO)
 
 **BREAKING**: ERC1967Proxy y TransparentUpgradeableProxy ahora **obligatoriamente deben inicializarse durante la construcción**. El deploy ahora revierte con error `ERC1967ProxyUninitialized` si no hay `initialize()` durante la creación del proxy. ([PR #5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906))
@@ -199,7 +205,7 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 8. Pre-audit Pkg   → Documentacion para auditores externos
 ```
 
-**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.5** (Jan 2026): new `reentrancy-balance` detector (detecta reentrancy por balance outdated — directamente aplicable a Vault/withdraw), `unindexed-event-address` (0.11.4 — verificar indexed en parámetros de address de los 92 events), custom storage layout support (UUPS upgrade layout checks), CLZ opcode support, codex detector REMOVED (0.11.5). **Medusa** supera a Echidna en campaigns paralelas. **Echidna 2.3.3** (Jul 2026): `excludeViewPure` option (no gastar fuzz iterations en view/pure functions), Foundry auto-reproducers for assertion failures, `console.log` traces in failures, dynamic args symbolic concretized up to 128.
+**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.5** (Jan 2026): new `reentrancy-balance` detector, `unindexed-event-address` (0.11.4), custom storage layout support, CLZ opcode support. **Medusa** supera a Echidna en campaigns paralelas.
 
 > **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md) — setup commands, CI integration, Foundry handler pattern
 
@@ -295,7 +301,7 @@ Circle can pause USDC globally. If paused: **degraded mode** — worker blocks n
 
 **Drift Protocol lesson** (abr 2026, $285M): NO rompio codigo, rompio proceso humano via durable nonces. Safe proposals expiracion <24h, decode calldata offline, two-eyes verbal antes de firmar.
 
-**OpenZeppelin developments 2026**: Contracts CLI (Apr), OpenZeppelin Skills for AI agents (Mar), Continuous Security Program (May), Defender sunset confirmed (Jun 2025). **v5.6.0 BREAKING**: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy — throws `ERC1967ProxyUninitialized` if not initialized during construction (PR #5906). **v5.7.0-rc.0**: new `ERC1967Clones` library, `SafeERC20.tryGetDecimals()`. No Critical/High advisories for OZ v5 since GHSA-9rcw-c2f9-2j55 (Jul 2025, Low).
+**OpenZeppelin developments 2026**: Contracts CLI (Apr), OpenZeppelin Skills for AI agents (Mar), Continuous Security Program (May), Defender sunset confirmed (Jun 2025). **v5.6.1** (Jul 2026): InteroperableAddress overflow bug fix (LOW impact, no usa CryptoDuels). **v5.6.0 BREAKING**: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy — throws `ERC1967ProxyUninitialized` if not initialized during construction (PR #5906). **v5.7.0-rc.0**: new `ERC1967Clones` library, `SafeERC20.tryGetDecimals()`. No Critical/High advisories for OZ v5 since GHSA-9rcw-c2f9-2j55 (Jul 2025, Low).
 
 ## Gotchas — Errores Comunes
 

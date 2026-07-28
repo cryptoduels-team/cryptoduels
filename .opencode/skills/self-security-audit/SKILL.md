@@ -53,7 +53,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | Echidna | **2.3.2** | Marzo 2026 — **Maintenance Mode**, Foundry test support, corpus shrinking |
 | Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes, corpus clean, parallel replay |
 | Certora Prover | **8.13.0** | Mayo 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` |
-| Semgrep | latest (v1.170.0, jul 2026) | Autofix public beta, Multimodal AI+rule-based detection |
+| Semgrep | latest (v1.171.0, jul 2026) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation` replaces deprecated `--x-no-python-schema-validation` (v1.165.0) |
 | OWASP ZAP | 2.17.0 | 2026 |
 | TruffleHog | latest | 800+ detectors, TruffleHog Analyze |
 
@@ -72,7 +72,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 | Herramienta | Tipo | Comando |
 |---|---|---|
-| **Semgrep Pro** | SAST | `semgrep scan --config=p/owasp-top-ten --config=p/security-audit` |
+| **Semgrep Pro** | SAST | `semgrep scan --config=p/owasp-top-ten --config=p/security-audit --config=p/ai-security` (Guardian rules v1.171+) |
 | **pnpm audit** | Deps | `pnpm audit --audit-level=moderate` |
 | **OWASP ZAP** v2.17.0 | DAST | `docker run -t zaproxy/zap-stable zap-baseline.py -t https://target` |
 | **TruffleHog** | Secret scanning | `trufflehog git file://. --only-verified` |
@@ -86,18 +86,20 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **P1** | Medusa v1.5.1 | NO TENEMOS | `assert*` cheatcodes, corpus clean, parallel replay |
 | **P1** | OWASP ZAP v2.17.0 | NO TENEMOS | PTK add-on, bare Docker para CI |
 | **P1** | Semgrep + Decurity rules | Parcial | Agregar `p/smart-contracts` para Solidity |
+| **P1** | Semgrep Guardian | NO TENEMOS | 27 AI Security rules + 122 Pro rules, real-time security for AI-written code ([semgrep.dev/blog/2026/introducing-semgrep-guardian](https://semgrep.dev/blog/2026/introducing-semgrep-guardian-real-time-security-for-ai-written-code)) |
 
 ## Workflow integrado del toolchain (orden canonico)
 
 ```
 1. Slither      (segundos, AST)             → first-pass cheap, marca todo lo obvio
 2. Aderyn       (segundos, AST)             → segunda opinion, distinta filosofia detector
-3. Medusa       (horas, parallel fuzz)      → coverage-guided invariantes
-4. Foundry      (horas, stateful invariant) → Sancov edges + inline config
-5. Certora      (horas-dias, formal)        → solo invariantes criticas (las 4 del Vault)
-6. AI review    (asincrono)                 → Claude Opus + Aderyn MCP + OZ Contracts MCP
-7. Semgrep autofix (beta) → aplicar autofix automático en findings LOW/MEDIUM de `p/owasp-top-ten` y `p/security-audit` ([semgrep.dev/blog/2026/semgrep-autofix-public-beta](https://semgrep.dev/blog/2026/semgrep-autofix-public-beta))
-7. Manual       (horas humanas)             → 12 vectores + OWASP SC + business logic
+3. Semgrep      (minutos, AST)              → SAST backend/frontend, Guardian AI Security rules (27 + 122 Pro)
+4. Semgrep autofix (beta) → aplicar autofix automático en findings LOW/MEDIUM de `p/owasp-top-ten`, `p/security-audit`, `p/ai-security` ([semgrep.dev/blog/2026/semgrep-autofix-public-beta](https://semgrep.dev/blog/2026/semgrep-autofix-public-beta)); usar `--x-rule-validation=core-only` (v1.165.0+, reemplaza deprecated `--x-no-python-schema-validation`)
+5. Medusa       (horas, parallel fuzz)      → coverage-guided invariantes
+6. Foundry      (horas, stateful invariant) → Sancov edges + inline config
+7. Certora      (horas-dias, formal)        → solo invariantes criticas (las 4 del Vault)
+8. AI review    (asincrono)                 → Claude Opus + Aderyn MCP + OZ Contracts MCP
+9. Manual       (horas humanas)             → 12 vectores + OWASP SC + business logic
 ```
 
 **Regla META**: NO saltar pasos. Si Slither encuentra issues, fixear ANTES de correr Medusa.
@@ -118,8 +120,10 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, NO se deploya.
 
-- [ ] npm v12+ compatible: verificar que dependencias no ejecuten postinstall malicioso (scripts ON por defecto) — `pnpm pack --json` audit
-- [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026)
+- [ ] npm v12+ compatible: verificar que dependencias no ejecuten postinstall malicioso (scripts OFF by default en npm v12+, verificar pnpm config) — `pnpm pack --json` audit
+- [ ] pnpm 11.10+ _auth hardening: tokens atados a registry URL, no reutilizar tokens entre registries
+- [ ] Socket Certified Patches: verificar que dependencias críticas tengan patches certificados (Jul 27+, Socket.dev)
+- [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026; Large-Scale GA Abuse → cPanel Jul 22)
 - [ ] Slither + Aderyn: 0 findings HIGH/CRITICAL sin justificación documentada
 - [ ] 4 invariantes formales del Vault: mínimo Foundry + Medusa passing
 - [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes
@@ -350,9 +354,10 @@ Lanzar post-MVP, antes de mainnet idealmente.
 | Área | Herramienta/Práctica | Estado |
 |---|---|---|
 | Static analysis contratos | Slither + Aderyn | Configurado |
-| SAST backend/frontend | Semgrep Pro (OWASP + security-audit) | Autofix public beta, Multimodal AI+rule-based detection (jul 2026) |
+| SAST backend/frontend | Semgrep Pro (OWASP + security-audit + Guardian) | Autofix public beta, Multimodal AI+rule-based detection, Guardian (27 AI Security + 122 Pro rules real-time) |
 | Pre-commit review | GGA hooks (design + convention) | Configurado |
-| Supply chain | Socket.dev | Integrado via GitHub — Suno/Shai-Hulud worm (jul 2026), jscrambler compromised (jul 2026), npm v12 install scripts ON |
+| Supply chain | Socket.dev | Integrado via GitHub — Suno/Shai-Hulud worm (jul 2026), jscrambler compromised (jul 2026), Fake Corepack infostealer (Jul 24), GitHub Actions → cPanel abuse (Jul 22), npm v12 install scripts OFF by default, pnpm 11.10 _auth registry-scoped tokens, Socket MCP (7 tools), Socket Certified Patches (Jul 27) |
+| Security IaC | Semgrep .tofu | v1.171.0 — soporte OpenTofu para infraestructura como código |
 | Security docs | docs/SECURITY.md con invariantes y edge cases | Escrito |
 | Guard rules | 47 dangerous command patterns | Configurado |
 | Fuzz testing skill | Foundry fuzz skill documentado | Disponible |
@@ -366,7 +371,7 @@ Datos 2026 (publicados en investigaciones del sector):
 - **70-90% cobertura** alcanzable con toolchain completo (Slither + Aderyn + Medusa + Foundry + Certora + AI review)
 - **10-30% restante** = razonamiento humano experto sobre business logic, novel attack chains, economic exploits
 - **2026 stats**: $3.4B perdidos — Proxy/Upgradeability nueva categoría OWASP SC #10. Business Logic sube a #2. Access Control sigue #1 ($953M)
-- **Supply chain 2026**: Suno breach via Shai-Hulud worm (Jul 16), jscrambler compromised via preinstall hook (Jul 11), Miasma v3 hits 4 AsyncAPI packages (Jul 14) — npm v12 GA hace install scripts ON por defecto, amplificando riesgo ([socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm))
+- **Supply chain 2026**: Suno breach via Shai-Hulud worm (Jul 16), jscrambler compromised via preinstall hook (Jul 11), Miasma v3 hits 4 AsyncAPI packages (Jul 14), Fake Corepack Site infostealer+proxyware (Jul 24), Large-Scale GitHub Actions Abuse → cPanel exploitation (Jul 22), npm v12 GA cambia install scripts a OFF by default (reduce riesgo pero pnpm 11.10 hardenes _auth — tokens atados a registry URL) — Socket MCP (7 tools), Socket Certified Patches (Jul 27) ([socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm), [socket.dev/blog/fake-corepack-site-distributes-infostealer-and-proxyware](https://socket.dev/blog/fake-corepack-site-distributes-infostealer-and-proxyware), [socket.dev/blog/github-actions-abuse-powers-cpanel-and-whm-exploitation](https://socket.dev/blog/github-actions-abuse-powers-cpanel-and-whm-exploitation), [socket.dev/blog/pnpm-11-1-hardens-registry-authentication](https://socket.dev/blog/pnpm-11-1-hardens-registry-authentication), [socket.dev/blog/socket-mcp-supply-chain-investigation](https://socket.dev/blog/socket-mcp-supply-chain-investigation), [socket.dev/blog/patches-for-nuxt-security-vulnerabilities](https://socket.dev/blog/patches-for-nuxt-security-vulnerabilities))
 - **GitHub Actions**: `pull_request_target` con checkout de código PR ahora bloqueado por defecto por GitHub (Jun 2026) — proyectos que aún lo usan deben migrar ([socket.dev/blog/github-actions-checkout-blocks-pull-request-target-checkouts](https://socket.dev/blog/github-actions-checkout-blocks-pull-request-target-checkouts))
 - **Audited apps = 10.8% of exploit losses** — tener audit no garantiza seguridad; exploits atacan business logic
 - **2026 trend**: AI dev tools introducen nuevos vectores — exposición de credentials a 2x rate vs human-only

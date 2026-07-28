@@ -28,9 +28,10 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-07-21"
+  updated: "2026-07-28"
   versions:
-    nextjs: "16.2.10"
+    nextjs: "16.2.12"
+    ws: "8.21.1"
     zod: "4.4.3"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
@@ -101,25 +102,40 @@ framework-generated `<script>` and `<style>` tags during SSR.
 
 **July 2026 Security Release Program** — Next.js announced a formal monthly
 scheduled security release program ([source](https://nextjs.org/blog/next-security-release-program)).
-The first programmatic release was July 21, 2026, covering **4 high + 5 medium
-vulnerabilities**. All Next.js deployments must stay on `16.2.10` (current latest
-with all July security patches applied).
+The first programmatic release was July 21, 2026 as **v16.2.11**, covering
+**4 high + 5 medium vulnerabilities**. A follow-up patch was released July 25,
+2026 as **v16.2.12** (TypeScript 7 support + doc fixes, no security changes).
+All Next.js deployments must stay on `16.2.12` (current latest with all patches applied).
 
-Key findings from the July program:
-- **next-resume header now a security vector** (`CVE-2026-27979`): can be exploited
-  for DoS at the reverse proxy or CDN level. Mitigation: block `next-resume` at
-  edge proxy/WAF if not expected.
-- **WS-upgrade SSRF** (`CVE-2026-44578`): WebSocket upgrade requests to unvalidated
-  internal hosts. The `OriginValidator` class in CryptoDuels already blocks cross-origin
-  upgrades, which mitigates the attack surface.
-- **Server Actions forwarding loop** (`CVE-2026-44579`): crafted requests create infinite
-  loops in Server Action processing. The null-origin bypass fix for
-  `CVE-2026-27978` was also included — fixed in 16.1.7+. CryptoDuels uses SIWE/JWT, not
-  Server Actions for state changes, so this is informational.
-- **DoS via cacheComponents** (`CVE-2026-44575`): malformed `next-resume` triggers
-  cache corruption. Block at reverse proxy (see above).
-- **RSC Flight RCE** (`CVE-2026-44578`): crafted Flight responses can execute code.
-  Mitigated by keeping Next.js on the latest patched version.
+v16.2.11 — 4 HIGH + 5 MEDIUM CVEs ([source](https://github.com/vercel/next.js/releases/tag/v16.2.11)):
+
+**HIGH:**
+
+- **CVE-2026-64641** — DoS in App Router via Server Actions crafted requests (CPU exhaustion).
+  [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-m99w-x7hf-7vfj)
+  CryptoDuels impact: uses SIWE/JWT, not Server Actions for state changes. Informational but keep patched.
+- **CVE-2026-64642** — Middleware/Proxy bypass in App Router apps using Turbopack + single locale `i18n.locales`.
+  [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-6gpp-xcg3-4w24)
+  CryptoDuels impact: uses `proxy.ts` as middleware. If `i18n.locales` has single locale → auth check can be bypassed. **REVIEW REQUIRED.**
+- **CVE-2026-64645** — SSRF in `rewrites()`/`redirects()` via attacker-controlled destination hostname.
+  [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-p9j2-gv94-2wf4)
+  CryptoDuels impact: review `next.config.ts` for any dynamic rewrites/redirects.
+- **CVE-2026-64649** — SSRF in Server Actions on custom servers.
+  [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-89xv-2m56-2m9x)
+  CryptoDuels impact: uses standard Next.js server, not custom. Informational.
+
+**MEDIUM:**
+
+- **CVE-2026-64644** — DoS in Image Optimization API via SVGs.
+  [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-q8wf-6r8g-63ch)
+- **CVE-2026-64646** — Unbounded Server Action payload in Edge runtime.
+  [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-4c39-4ccg-62r3)
+- **CVE-2026-64643** — Unauthenticated disclosure of internal Server Function endpoints.
+  [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-955p-x3mx-jcvp)
+- **CVE-2026-64648** — Cache confusion of response bodies for requests with body.
+  [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-68g3-v927-f742)
+- **CVE-2026-64647** — Cache confusion with invalid UTF-8 byte sequences in body.
+  [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-4633-3j49-mh5q)
 
 PPR (Partial Prerendering, introduced in Next.js 16.3) is **incompatible** with
 nonce-based CSP via `cacheComponents` — the static shell generation does not
@@ -137,6 +153,25 @@ across requests (OWASP WSTG explicitly tests for this).
 Key pattern — generate nonce in `proxy.ts` via `crypto.randomBytes(16).toString('base64')` (128-bit OWASP minimum), pass via `x-nonce` request header so Server Components can read it via `(await headers()).get('x-nonce')`. Deploy `Content-Security-Policy-Report-Only` first, then switch to enforcing.
 
 See `references/security-examples.md` → `csp-config.ts` for the full `buildCsp()` + `proxy.ts` implementation.
+
+## WebSocket Library Security (ws 8.x)
+
+CryptoDuels uses `ws 8.x` for WebSocket server/client. Security updates are critical.
+
+**ws 8.21.0 (May 22, 2026)** — SECURITY FIX ([source](https://github.com/websockets/ws/releases/tag/8.21.0)):
+- Introduced `maxBufferedChunks` and `maxFragments` options
+- Fixed a **remote memory exhaustion DoS** vulnerability: a high volume of tiny fragments and data chunks could be sent by a peer, using modest network traffic, to crash a `ws` server or client due to OOM.
+- Vulnerability responsibly disclosed by Nadav Magier.
+- In vulnerable versions, the issue can be mitigated by lowering the value of the `maxPayload` option if possible.
+
+**ws 8.21.1 (Jul 14, 2026)** — BUG FIXES ([source](https://github.com/websockets/ws/releases/tag/8.21.1)):
+- **Empty fragments now counted toward the limit** — prevents bypass via empty fragment frames.
+- **Default values of `maxBufferedChunks` and `maxFragments` reduced** — tighter defaults reduce blast radius of fragment-based attacks.
+
+**CryptoDuels action items:**
+- Ensure `ws` dependency pinned to `>=8.21.0` (ideally `>=8.21.1`)
+- The `OriginValidator` class + `maxPayload: 4 * 1024` already provides defense-in-depth, but the `maxBufferedChunks`/`maxFragments` defaults are now tighter — verify no regression in legitimate high-chunk messages
+- If upgrading from pre-8.21.0, the new options are not configurable — they use reduced defaults automatically
 
 ## HTTP Security Headers
 
@@ -377,6 +412,9 @@ the first handshake message.
 | 19 | NO COEP+COOP isolation on `/chess/*` routes (anti-WASM-thread) | Frontend |
 | 20 | Vercel preview WS allow-list scoped to staging worker only | Worker |
 | 21 | `next-resume` header blocked at reverse proxy/WAF (CVE-2026-27979) | Edge |
+| 22 | `ws` dependency pinned to `>=8.21.1` (memory exhaustion DoS fix) | Worker |
+| 23 | Next.js pinned to `>=16.2.12` (4 HIGH + 5 MEDIUM CVEs patched) | Frontend |
+| 24 | `i18n.locales` multi-value if single locale → proxy bypass risk (CVE-2026-64642) | Frontend |
 
 ## Anti-Patterns
 
@@ -384,6 +422,8 @@ See `references/security-examples.md` → `anti-patterns.md` for the full table
 (27 entries). Key ones:
 
 - `origin: '*'` — allows any domain; WS hijacking
+- **Using ws < 8.21.0** — memory exhaustion DoS via tiny fragments (CVE-like)
+- **Using next.js < 16.2.11** — missing 4 HIGH CVEs (Server Actions DoS, proxy bypass, SSRF, SSRF on custom servers)
 - `unsafe-inline` in CSP `script-src` — nullifies XSS protection
 - `middleware.ts` in Next.js 16 — deprecated, use `proxy.ts`
 - `perMessageDeflate: true` on WS — CRIME attack (CVE-2026-1526/1528)
@@ -432,10 +472,15 @@ Full code examples: `references/security-examples.md`
 
 ---
 
-## Verified 2026-07-21
+## Verified 2026-07-28
 
-- **Next.js 16.2.10** (unchanged — latest with July 21 security patches). **Zod 4.4.3** (bumped from 4.4 — covers CUID v2 deprecation, `.merge()` breaking change, `z.preprocess()` optionality change, empty unions fix).
-- **Next.js July Security Release Program** (new): formal monthly security release program announced. First release July 21, 2026 covers 4 high + 5 medium vulnerabilities ([source](https://nextjs.org/blog/next-security-release-program)). Key CVEs: `CVE-2026-27979` (next-resume DoS), `CVE-2026-44578` (WS-upgrade SSRF), `CVE-2026-44579` (Server Actions loop), `CVE-2026-44575` (cacheComponents DoS), `CVE-2026-27978` (null-origin bypass).
+- **Next.js 16.2.12** (updated from 16.2.10). Covers v16.2.11 (Jul 21: 4 HIGH + 5 MEDIUM CVEs) and v16.2.12 (Jul 25: TypeScript 7 support, no security changes). Full CVE catalog with CryptoDuels impact assessment below. [source](https://github.com/vercel/next.js/releases/tag/v16.2.11), [source](https://github.com/vercel/next.js/releases/tag/v16.2.12)
+- **ws 8.21.1** (updated: newly added). **8.21.0** fixed remote memory exhaustion DoS via tiny fragment flood (fixed by Nadav Magier); introduced `maxBufferedChunks` + `maxFragments` options. **8.21.1** backported the fragment fix, reduced default values, and fixed empty fragments counting toward limit. [source](https://github.com/websockets/ws/releases/tag/8.21.0), [source](https://github.com/websockets/ws/releases/tag/8.21.1)
+- **CVE-2026-64641** (DoS Server Actions) — INFO: CryptoDuels uses SIWE/JWT, not Server Actions for state changes. Keep patched.
+- **CVE-2026-64642** (proxy bypass + Turbopack + single locale i18n) — ACTION: review `i18n.locales` config. If single locale → auth check can be bypassed through proxy.ts.
+- **CVE-2026-64645** (SSRF in rewrites/redirects) — ACTION: review `next.config.ts` for dynamic rewrites/redirects.
+- **CVE-2026-64649** (SSRF in Server Actions on custom servers) — INFO: standard Next.js server only.
+- **CVE-2026-64644/64646/64643/64648/64647** (SVG DoS, unbounded payload, unauthenticated Disclosure, cache confusion) — keep patched, low direct CryptoDuels impact.
 - **PPR + nonce CSP incompatibility** confirmed (Next.js 16.3): static shell generation does not support dynamic nonce injection. CryptoDuels must remain PPR-disabled. ([source](https://nextjs.org/blog/next-16-3-instant-navigations))
 - **Zod CUID v2 deprecation** (`z.cuid2()` preferred over `z.cuid()`) ([source](https://github.com/colinhacks/zod/pull/5880)). **Zod `.merge()` breaking change**: throws when receiver has refinements, use `.extend()` instead ([source](https://github.com/colinhacks/zod/pull/5856)).
 - **No changes**: OWASP Top 10:2025, Trusted Types (Baseline Feb 2026), SRI on Turbopack (still unsupported), CSP nonce pattern (confirmed via Context7).
