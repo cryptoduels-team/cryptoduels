@@ -50,22 +50,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-# binaries.soliditylang.org is unreachable from GitHub Actions runners.
-      # Hardhat 3.x ships TypeScript sources and a Node.js loader may resolve
-      # them directly. Patch ALL occurrences.
-      - name: Patch hardat compiler download URL
+      # Pre-cache the solc compiler binary to avoid downloading from
+      # binaries.soliditylang.org (unreachable from GitHub Actions runners).
+      # hardat stores compilers in ~/.cache/hardhat-nodejs/compiler-*
+      - name: Pre-cache solc compiler
         run: |
-          grep -rl "binaries.soliditylang.org" node_modules/hardat/node_modules/ node_modules/hardat-utils/ node_modules/hardhat/ 2>/dev/null | while read f; do
-            echo "Patching: $f"
-            perl -pi -e 's|https://binaries\.soliditylang\.org|https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages|g' "$f"
-          done
+          mkdir -p ~/.cache/hardhat-nodejs/compilers-v0.8
+          curl -sSL "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28+commit.7ce36990" \
+            -o ~/.cache/hardhat-nodejs/compilers-v0.8/solc-linux-amd64-v0.8.28+commit.7ce36990
+          chmod +x ~/.cache/hardhat-nodejs/compilers-v0.8/solc-linux-amd64-v0.8.28+commit.7ce36990
 
-      - name: Verify patch before compile
-        run: |
-          grep -r "binaries.soliditylang.org" node_modules/hardhat/ 2>/dev/null | head -3 || echo "OK: no binaries.soliditylang.org references remain"
+      - name: Verify compiler cache
+        run: ls -la ~/.cache/hardhat-nodejs/compilers-v0.8/
 
       - name: Compile contracts
-        run: pnpm --filter contracts exec hardhat compile
+        run: pnpm --filter contracts exec hardat compile --force
 
       - name: Run Aderyn (highs-only)
         run: npx aderyn --highs-only -x test,mocks,node_modules
