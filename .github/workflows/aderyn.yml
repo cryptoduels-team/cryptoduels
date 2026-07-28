@@ -50,44 +50,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Start local solc mirror and patch hardat
+      # binaries.soliditylinux.org is unreachable from CI runners — patch to use
+      # the public gh-pages mirror at raw.githubusercontent.com
+      - name: Patch hardet compiler URL to use gh-pages mirror
         run: |
-          CACHE="$HOME/.cache/hardhat-nodejs/compilers-v3/linux/amd64"
-          mkdir -p "$CACHE"
-
-          # Pre-cache compilers from gh-pages mirror (binaries.soliditylinux.org is down from CI runners)
-          curl -fsSL -o "$CACHE/list.json" \
-            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/list.json"
-          mkdir -p "$CACHE/0.8.28"
-          curl -fsSL -o "$CACHE/0.8.28/solc-linux-amd64-v0.8.28+commit.7893614a" \
-            "https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.28+commit.7893614a"
-          chmod +x "$CACHE/0.8.28/solc-linux-amd64-v0.8.28+commit.7893614a"
-
-          # Start HTTP mirror
-          node -e "
-            const http = require('http'), fs = require('fs');
-            const server = http.createServer(async (req, res) => {
-              const url = req.url;
-              if (url === '/list.json' || url.endsWith('/list.json')) {
-                res.writeHead(200, {'Content-Type': 'application/json'});
-                res.end(fs.readFileSync('$CACHE/list.json'));
-              } else if (url.includes('solc-linux-amd64-v0')) {
-                res.writeHead(200);
-                fs.createReadStream('$CACHE/0.8.28/solc-linux-amd64-v0.8.28+commit.7893614a').pipe(res);
-              } else if (url.includes('soljson-v') || url.includes('soljson')) {
-                res.writeHead(404); res.end('no soljson');
-              } else {
-                res.writeHead(404); res.end('not found: ' + url);
-              }
-            });
-            server.listen(9000, '127.0.0.1', () => console.log('Solc mirror on :9000'));
-          " &
-          sleep 1
-
-          # Patch hardat downloader to use local mirror instead of binaries.soliditylinux.org
           find . -name "downloader.js" -path "*hardat*" -exec grep -l "binaries.soliditylinux.org" {} \; 2>/dev/null | while read f; do
-            echo "Patching $f"
-            sed -i 's|https://binaries\.soliditylinux\.org|http://localhost:9000|g' "$f"
+            sed -i 's|https://binaries\.soliditylinux\.org|https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages|g' "$f"
           done
 
       - name: Compile contracts
