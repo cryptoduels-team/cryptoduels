@@ -58,14 +58,10 @@ contract MockVRFCoordinator {
 
     /**
      * @notice Fulfill twice — tests idempotency.
-     * @dev First call succeeds, second call returns early via guard.
+     * @dev Both calls execute; the consumer's own idempotency logic handles duplicates.
      */
     function fulfillTwice(bytes32 reqHash, uint256 seed) external {
         _fulfill(reqHash, seed);
-        // Second call — guard prevents double-fulfill
-        if (alreadyFulfilled[reqHash]) {
-            return;
-        }
         _fulfill(reqHash, seed);
     }
 
