@@ -90,14 +90,15 @@ contract VaultHandler is Test {
             p2 = actors[bound(p2Seed, 0, actors.length - 1)];
         }
 
-        uint256 amount = _tierAmount(tierId);
+        uint8 boundedTier = uint8(bound(uint256(tierId), 0, 9));
+        uint256 amount = _tierAmount(boundedTier);
         uint256 bal1 = vault.balances(p1);
         uint256 bal2 = vault.balances(p2);
         if (bal1 < amount || bal2 < amount) return;
 
         address operator = address(this);
         vm.startPrank(operator);
-        vault.createDuel{value: VRF_FEE}(p1, p2, gameType, tierId);
+        vault.createDuel{value: VRF_FEE}(p1, p2, gameType, boundedTier);
         vm.stopPrank();
 
         activeDuelCount++;

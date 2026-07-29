@@ -8,7 +8,7 @@ rules:
     type: version
     target: "contracts/contracts/*.sol"
     expect: "0.8.36"
-    description: Solidity 0.8.28 required for GameResolver and all contracts (see references/evm-version-pinning.md for EVM version pinning)
+    description: "New games from now on use 0.8.36+ (pin to latest solid compiler). Existing contracts keep 0.8.28."
     severity: error
 
   - id: add-game/hardhat-version
@@ -22,7 +22,7 @@ rules:
     type: config
     target: "hardhat.config.ts"
     expect: "evmVersion"
-    description: Ronin L2 defaults to Amsterdam EVM version after 0.8.28 — pin evmVersion explicitly; see references/evm-version-pinning.md
+    description: Ronin L2 uses OP Stack fork — solc compiler default is sufficient; no explicit evmVersion needed (amsterdam preset not supported by solc bundled in Hardhat 3.x)
     severity: error
 
   - id: add-game/motion-version
