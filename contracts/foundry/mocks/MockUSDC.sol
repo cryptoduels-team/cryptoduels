@@ -14,7 +14,6 @@ contract MockUSDC is ERC20 {
         return _DECIMALS;
     }
 
-    /// @notice Mint tokens — exposed so test drivers can call mint without internal _mint access.
     function mint(address to, uint256 amount) external {
         _mint(to, amount);
     }

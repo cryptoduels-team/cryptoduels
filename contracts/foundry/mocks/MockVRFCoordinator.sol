@@ -16,7 +16,7 @@ contract MockVRFCoordinator {
     mapping(bytes32 => bool) public alreadyFulfilled;
 
     /// @notice Emitted when a random seed request is recorded.
-    event RandomSeedRequested(bytes32 indexed reqHash, address indexed consumer, uint256 duelId);
+    event RandomSeedRequested(bytes32 indexed reqHash, address indexed consumer);
 
     /// @notice Emitted when a seed is fulfilled for a request.
     event RandomSeedFulfilled(bytes32 indexed reqHash, uint256 seed);
@@ -34,31 +34,12 @@ contract MockVRFCoordinator {
         uint256 id = ++nextRequestId;
         reqHash = bytes32(id);
         requestConsumers[reqHash] = msg.sender;
-        emit RandomSeedRequested(reqHash, msg.sender, 0);
-    }
-
-    /**
-     * @notice Fulfill with a deterministic seed derived from the duelId.
-     * @param reqHash The request hash to fulfill.
-     * @param duelId Used to derive a deterministic seed via keccak256.
-     */
-    function fulfillDeterministic(bytes32 reqHash, uint256 duelId) external {
-        uint256 seed = uint256(keccak256(abi.encodePacked(reqHash, duelId)));
-        _fulfill(reqHash, seed);
-    }
-
-    /**
-     * @notice Fulfill with a specific seed value.
-     * @param reqHash The request hash to fulfill.
-     * @param seed The exact random seed to deliver.
-     */
-    function fulfillWithSeed(bytes32 reqHash, uint256 seed) external {
-        _fulfill(reqHash, seed);
+        emit RandomSeedRequested(reqHash, msg.sender);
     }
 
     /**
      * @notice Fulfill twice — tests idempotency.
-     * @dev Both calls execute; the consumer's own idempotency logic handles duplicates.
+     * @dev Only the first call executes; the second is a no-op.
      */
     function fulfillTwice(bytes32 reqHash, uint256 seed) external {
         _fulfill(reqHash, seed);
@@ -69,9 +50,12 @@ contract MockVRFCoordinator {
      * @notice Internal fulfillment — routes to the consumer's rawFulfillRandomSeed.
      */
     function _fulfill(bytes32 reqHash, uint256 seed) internal {
-        emit RandomSeedFulfilled(reqHash, seed);
+        if (alreadyFulfilled[reqHash]) return;
+        alreadyFulfilled[reqHash] = true;
+
         address consumer = requestConsumers[reqHash];
-        if (consumer == address(0)) return;
+        if (consumer == address(0)) revert MockVRFulfillFailed();
+
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = consumer.call(abi.encodeWithSelector(
             bytes4(keccak256("rawFulfillRandomSeed(bytes32,uint256)")),
@@ -79,6 +63,6 @@ contract MockVRFCoordinator {
             seed
         ));
         require(success, MockVRFulfillFailed());
-        alreadyFulfilled[reqHash] = true;
+        emit RandomSeedFulfilled(reqHash, seed);
     }
 }
