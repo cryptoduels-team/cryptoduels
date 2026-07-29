@@ -64,17 +64,16 @@ contract FeeExactnessTest is Test {
      */
     function invariant_feeNoOverflow() public view {
         uint256 totalDuels = vault.duelCounter();
-        for (uint256 d = 1; d <= totalDuels; d++) {
-            CryptoDuelsVault.Duel memory duel = vault.duels(d);
+        for (uint256 duelId = 1; duelId <= totalDuels; duelId++) {
+            CryptoDuelsVault.Duel memory duel = vault.duels(duelId);
             if (duel.status == CryptoDuelsVault.DuelStatus.RESOLVED) {
                 (, uint16 feeBps, ) = vault.tiers(duel.tier);
                 uint256 pot = duel.amount * 2;
                 uint256 expectedFee = (pot * feeBps) / 10_000;
-                // The fee was distributed to three receivers — their accumulated fees
-                // sum to the original fee. This is verified by the accounting invariant.
-                // Here we just check the formula doesn't overflow.
-                assertEq(expectedFee, (pot * feeBps) / 10_000,
-                    "INV3b: fee formula overflow check");
+                assertGt(expectedFee, 0,
+                    "INV3b: fee should be positive when feeBps > 0");
+                assertLt(expectedFee, pot,
+                    "INV3b: fee cannot exceed pot");
             }
         }
     }

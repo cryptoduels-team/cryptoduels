@@ -82,11 +82,12 @@ contract VaultHandler is Test {
     }
 
     /// @notice Create a duel between two random actors via operator.
-    function createDuel(uint256 p1Seed, uint256 p2Seed, uint16 tierId, uint8 gameType) external {
+    function createDuel(uint256 p1Seed, uint256 p2Seed, uint8 tierId, uint8 gameType) external {
         address p1 = actors[bound(p1Seed, 0, actors.length - 1)];
-        address p2 = actors[bound(p2Seed, 1, actors.length - 1)];
-        if (p1 == p2) {
-            p2 = actors[bound(p2Seed + 1, 0, actors.length - 1)];
+        address p2 = actors[bound(p2Seed, 0, actors.length - 1)];
+        while (p1 == p2 && actors.length > 1) {
+            p2Seed++;
+            p2 = actors[bound(p2Seed, 0, actors.length - 1)];
         }
 
         uint256 amount = _tierAmount(tierId);
@@ -149,7 +150,7 @@ contract VaultHandler is Test {
 
     // ============ Internal helpers ============
 
-    function _tierAmount(uint16 tierId) internal view returns (uint256) {
+    function _tierAmount(uint8 tierId) internal view returns (uint256) {
         (uint256 amount, , ) = vault.tiers(tierId);
         return amount;
     }
