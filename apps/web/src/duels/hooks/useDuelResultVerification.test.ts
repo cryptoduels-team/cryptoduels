@@ -82,6 +82,7 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
+      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
@@ -105,6 +106,7 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
+      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
@@ -115,6 +117,7 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
+      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
@@ -128,6 +131,7 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
+      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
@@ -144,11 +148,13 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
+      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
     expect(result.current.state.kind).toBe('mismatch');
 
     act(() => {
+      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
@@ -163,6 +169,7 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
+      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([
         {} as Record<string, never>,
         { args: { duelId: 99n, winner: PLAYER_B } },
@@ -189,6 +196,7 @@ describe('useDuelResultVerification', () => {
     );
 
     act(() => {
+      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(FIRST_DUEL, PLAYER_A)]);
     });
     expect(result.current.state.kind).toBe('verified');
@@ -197,6 +205,7 @@ describe('useDuelResultVerification', () => {
     expect(result.current.state.kind).toBe('pending');
 
     act(() => {
+      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(SECOND_DUEL, PLAYER_B)]);
     });
     expect(result.current.state.kind).toBe('mismatch');
@@ -211,6 +220,7 @@ describe('useDuelResultVerification', () => {
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
+        expect(capturedOnLogs).toBeDefined();
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
@@ -225,6 +235,7 @@ describe('useDuelResultVerification', () => {
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
+        expect(capturedOnLogs).toBeDefined();
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
@@ -238,6 +249,7 @@ describe('useDuelResultVerification', () => {
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
+        expect(capturedOnLogs).toBeDefined();
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B, 100n)]);
       });
 
@@ -282,6 +294,7 @@ describe('useDuelResultVerification', () => {
 
       // Reach verified
       act(() => {
+        expect(capturedOnLogs).toBeDefined();
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
       });
 
