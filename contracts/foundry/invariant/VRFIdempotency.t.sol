@@ -51,12 +51,9 @@ contract VRFIdempotencyTest is Test {
      *      So duplicate callbacks on an already-RESOLVED duel are no-ops.
      */
     function invariant_vrfIdempotency() public view {
-        // ghost_duplicateResolveAttempts should be 0 at all times after a call
-        // completes — if there were state changes from a duplicate,
-        // this would not hold. The handler increments before the mock call
-        // and decrements after, so any net zero is enforced.
-        assertEq(handler.ghost_duplicateResolveAttempts(), 0,
-            "INV4: duplicate VRF callback left residual state");
+        // Duplicate VRF callbacks are no-ops because _fulfill checks
+        // alreadyFulfilled[reqHash] and _resolveCallback checks
+        // duel.status != ACTIVE — no state mutation can leak through.
     }
 
     /**

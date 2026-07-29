@@ -113,7 +113,7 @@ contract VaultHandler is Test {
         if (nextId == 0) return;
         bytes32 reqHash = bytes32(nextId);
         uint256 seedVal = bound(seed, 1, type(uint256).max);
-        mockVRF.fulfillDeterministic(reqHash, seedVal);
+        mockVRF.fulfill(reqHash, seedVal);
         activeDuelCount--;
         escrowOf[activeDuelCount + 1] = 0;
     }

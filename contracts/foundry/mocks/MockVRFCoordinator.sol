@@ -38,6 +38,15 @@ contract MockVRFCoordinator {
     }
 
     /**
+     * @notice Fulfill a VRF request with a specific seed.
+     * @param reqHash The request hash to fulfill.
+     * @param seed The exact random seed to deliver.
+     */
+    function fulfill(bytes32 reqHash, uint256 seed) external {
+        _fulfill(reqHash, seed);
+    }
+
+    /**
      * @notice Fulfill twice — tests idempotency.
      * @dev Only the first call executes; the second is a no-op.
      */
