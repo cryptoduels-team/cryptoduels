@@ -22,7 +22,7 @@ rules:
     type: config
     target: "hardhat.config.ts"
     expect: "evmVersion"
-    description: "Pin evmVersion to amsterdam for Solidity 0.8.28 (Ronin L2 supports Amsterdam); see references/evm-version-pinning.md"
+    description: Ronin L2 uses OP Stack fork — solc compiler default is sufficient; no explicit evmVersion needed (amsterdam preset not supported by solc bundled in Hardhat 3.x)
     severity: error
 
   - id: add-game/motion-version
