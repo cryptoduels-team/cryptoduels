@@ -9,6 +9,7 @@ pragma solidity 0.8.28;
  */
 contract MockVRFCoordinator {
     uint256 private _nonce;
+    uint256 public nextRequestId;
 
     /// @notice Last request's params recorded for assertion in tests.
     /// @dev Real coordinator does not expose these; mock-only state to enable
@@ -52,6 +53,38 @@ contract MockVRFCoordinator {
         bytes32 reqHash,
         uint256 randomSeed
     ) external {
+        _fulfill(consumer, reqHash, randomSeed);
+    }
+
+    /**
+     * @notice Simulate oracle callback with a deterministic seed.
+     * @param reqHash The request hash to fulfill.
+     * @param randomSeed The seed to deliver.
+     */
+    function fulfillDeterministic(bytes32 reqHash, uint256 randomSeed) external {
+        address consumer = address(uint160(uint256(keccak256(abi.encodePacked(reqHash, "consumer")))));
+        _fulfill(consumer, reqHash, randomSeed);
+    }
+
+    /**
+     * @notice Fulfill twice — tests idempotency of the consumer.
+     * @param reqHash The request hash to fulfill.
+     * @param randomSeed The seed to deliver.
+     */
+    function fulfillTwice(bytes32 reqHash, uint256 randomSeed) external {
+        address consumer = address(uint160(uint256(keccak256(abi.encodePacked(reqHash, "consumer")))));
+        _fulfill(consumer, reqHash, randomSeed);
+        _fulfill(consumer, reqHash, randomSeed);
+    }
+
+    /**
+     * @notice Internal fulfill helper.
+     */
+    function _fulfill(
+        address consumer,
+        bytes32 reqHash,
+        uint256 randomSeed
+    ) internal {
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, bytes memory reason) = consumer.call(
             abi.encodeWithSignature(
@@ -61,7 +94,6 @@ contract MockVRFCoordinator {
             )
         );
         if (!success) {
-            // Bubble up the revert reason
             assembly {
                 revert(add(reason, 32), mload(reason))
             }
