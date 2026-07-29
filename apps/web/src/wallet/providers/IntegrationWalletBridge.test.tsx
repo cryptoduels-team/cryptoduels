@@ -1,4 +1,4 @@
-﻿/**
+/**
  * IntegrationWalletBridge tests — wagmi-only bridge used in integration mode
  * (chain 31337) where window.ethereum is injected by Playwright. Covers:
  *   - Populates WalletContext: address, isConnected, balance fallback
