@@ -1,4 +1,4 @@
-# Dependencies
+﻿# Dependencies
 node_modules/
 
 # Environment / Secrets
@@ -79,10 +79,8 @@ lerna-debug.log*
 
 # Claude Code / AI Tooling
 .claude/settings.local.json
-.claude/evidence.json
 .claude/*.local.md
 .claude/hooks/hook-errors.log
-.claude/scheduled_tasks.lock
 **/.claude/evidence.json
 **/.claude/scheduled_tasks.lock
 CLAUDE.local.md
@@ -93,17 +91,17 @@ CLAUDE.local.md
 # Misc
 .vercel/
 .railway/
-*.tsbuildinfo
+**/*.tsbuildinfo
 .eslintcache
 .cache/
 .obsidian/
 
 # Vitest coverage (F3-G1 GATE-B observatorio)
-**/coverage/
-
 
 # GGA cache
 .gga
+
+temp-ponytail-clone/
 
 # Local tracking documents (not for version control)
 pendiente-*.md
