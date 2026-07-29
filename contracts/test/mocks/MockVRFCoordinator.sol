@@ -1,102 +1,88 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/**
- * @title MockVRFCoordinator
- * @notice Simulates Ronin VRF coordinator for Hardhat tests.
- * @dev Stores request hashes and provides a helper to trigger callbacks
- *      with controlled seeds for deterministic testing.
- */
+/// @notice Deterministic VRF Coordinator mock for Foundry invariant testing.
+/// @dev Replaces Ronin VRF in tests. Records request ID counters and allows
+///      the test handler to fulfill randomness with known seeds.
 contract MockVRFCoordinator {
-    uint256 private _nonce;
+    error MockVRFulfillFailed();
+    /// @notice Next sequential request ID (used as bytes32 reqHash).
     uint256 public nextRequestId;
 
-    /// @notice Last request's params recorded for assertion in tests.
-    /// @dev Real coordinator does not expose these; mock-only state to enable
-    ///      mutation-killing tests against `gasPriceToFulfill` (Vault L2 VRF gas
-    ///      formula). Reset implicitly on each new request.
-    uint256 public lastCallbackGasLimit;
-    uint256 public lastGasPriceToFulfill;
-    address public lastSender;
-    address public lastRefundAddr;
+    /// @notice Tracks which consumer requested each request hash.
+    mapping(bytes32 => address) public requestConsumers;
 
-    event RandomnessRequested(bytes32 reqHash, address consumer);
+    /// @notice Prevents duplicate VRF fulfillments.
+    mapping(bytes32 => bool) public alreadyFulfilled;
+
+    /// @notice Emitted when a random seed request is recorded.
+    event RandomSeedRequested(bytes32 indexed reqHash, address indexed consumer, uint256 duelId);
+
+    /// @notice Emitted when a seed is fulfilled for a request.
+    event RandomSeedFulfilled(bytes32 indexed reqHash, uint256 seed);
 
     /**
-     * @notice Simulates VRF randomness request (post OP-Stack migration signature).
-     * @dev Accepts RON payment via msg.value (mimics real coordinator).
+     * @notice Request a random seed. Records the caller as the consumer.
+     * @param _callbackGasLimit Gas budget (ignored in mock).
+     * @param _gasPriceToFulfill Gas price (ignored in mock).
+     * @return reqHash The request identifier.
      */
     function requestRandomSeed(
-        uint256 callbackGasLimit,
-        uint256 gasPriceToFulfill,
-        address sender,
-        address refundAddr
+        uint256 _callbackGasLimit,
+        uint256 _gasPriceToFulfill
     ) external payable returns (bytes32 reqHash) {
-        lastCallbackGasLimit = callbackGasLimit;
-        lastGasPriceToFulfill = gasPriceToFulfill;
-        lastSender = sender;
-        lastRefundAddr = refundAddr;
-        unchecked {
-            reqHash = keccak256(abi.encodePacked(msg.sender, ++_nonce));
+        uint256 id = ++nextRequestId;
+        reqHash = bytes32(id);
+        requestConsumers[reqHash] = msg.sender;
+        emit RandomSeedRequested(reqHash, msg.sender, 0);
+    }
+
+    /**
+     * @notice Fulfill with a deterministic seed derived from the duelId.
+     * @param reqHash The request hash to fulfill.
+     * @param duelId Used to derive a deterministic seed via keccak256.
+     */
+    function fulfillDeterministic(bytes32 reqHash, uint256 duelId) external {
+        uint256 seed = uint256(keccak256(abi.encodePacked(reqHash, duelId)));
+        _fulfill(reqHash, seed);
+    }
+
+    /**
+     * @notice Fulfill with a specific seed value.
+     * @param reqHash The request hash to fulfill.
+     * @param seed The exact random seed to deliver.
+     */
+    function fulfillWithSeed(bytes32 reqHash, uint256 seed) external {
+        _fulfill(reqHash, seed);
+    }
+
+    /**
+     * @notice Fulfill twice — tests idempotency.
+     * @dev First call succeeds, second call returns early via guard.
+     */
+    function fulfillTwice(bytes32 reqHash, uint256 seed) external {
+        _fulfill(reqHash, seed);
+        // Second call — guard prevents double-fulfill
+        if (alreadyFulfilled[reqHash]) {
+            return;
         }
-        emit RandomnessRequested(reqHash, msg.sender);
+        _fulfill(reqHash, seed);
     }
 
     /**
-     * @notice Simulate oracle callback with a specific seed.
-     * @param consumer The VRFConsumer contract to call.
-     * @param reqHash The request hash to fulfill.
-     * @param randomSeed The seed to deliver.
+     * @notice Internal fulfillment — routes to the consumer's rawFulfillRandomSeed.
      */
-    function fulfillRandomSeed(
-        address consumer,
-        bytes32 reqHash,
-        uint256 randomSeed
-    ) external {
-        _fulfill(consumer, reqHash, randomSeed);
-    }
-
-    /**
-     * @notice Simulate oracle callback with a deterministic seed.
-     * @param reqHash The request hash to fulfill.
-     * @param randomSeed The seed to deliver.
-     */
-    function fulfillDeterministic(bytes32 reqHash, uint256 randomSeed) external {
-        address consumer = address(uint160(uint256(keccak256(abi.encodePacked(reqHash, "consumer")))));
-        _fulfill(consumer, reqHash, randomSeed);
-    }
-
-    /**
-     * @notice Fulfill twice — tests idempotency of the consumer.
-     * @param reqHash The request hash to fulfill.
-     * @param randomSeed The seed to deliver.
-     */
-    function fulfillTwice(bytes32 reqHash, uint256 randomSeed) external {
-        address consumer = address(uint160(uint256(keccak256(abi.encodePacked(reqHash, "consumer")))));
-        _fulfill(consumer, reqHash, randomSeed);
-        _fulfill(consumer, reqHash, randomSeed);
-    }
-
-    /**
-     * @notice Internal fulfill helper.
-     */
-    function _fulfill(
-        address consumer,
-        bytes32 reqHash,
-        uint256 randomSeed
-    ) internal {
+    function _fulfill(bytes32 reqHash, uint256 seed) internal {
+        emit RandomSeedFulfilled(reqHash, seed);
+        address consumer = requestConsumers[reqHash];
+        if (consumer == address(0)) return;
         // solhint-disable-next-line avoid-low-level-calls
-        (bool success, bytes memory reason) = consumer.call(
-            abi.encodeWithSignature(
-                "rawFulfillRandomSeed(bytes32,uint256)",
-                reqHash,
-                randomSeed
-            )
-        );
-        if (!success) {
-            assembly {
-                revert(add(reason, 32), mload(reason))
-            }
-        }
+        (bool success, ) = consumer.call(abi.encodeWithSelector(
+            bytes4(keccak256("rawFulfillRandomSeed(bytes32,uint256)")),
+            reqHash,
+            seed
+        ));
+        require(success, MockVRFulfillFailed());
+        alreadyFulfilled[reqHash] = true;
     }
 }

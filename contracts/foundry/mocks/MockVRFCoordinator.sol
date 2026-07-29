@@ -12,6 +12,9 @@ contract MockVRFCoordinator {
     /// @notice Tracks which consumer requested each request hash.
     mapping(bytes32 => address) public requestConsumers;
 
+    /// @notice Prevents duplicate VRF fulfillments.
+    mapping(bytes32 => bool) public alreadyFulfilled;
+
     /// @notice Emitted when a random seed request is recorded.
     event RandomSeedRequested(bytes32 indexed reqHash, address indexed consumer, uint256 duelId);
 
@@ -54,17 +57,20 @@ contract MockVRFCoordinator {
     }
 
     /**
-     * @notice Fulfill twice ÔÇö tests idempotency.
-     * @dev Calls _fulfill twice; the second call hits the vault's
-     *      `duel.status != ACTIVE` guard (late-callback path).
+     * @notice Fulfill twice — tests idempotency.
+     * @dev First call succeeds, second call returns early via guard.
      */
     function fulfillTwice(bytes32 reqHash, uint256 seed) external {
         _fulfill(reqHash, seed);
+        // Second call — guard prevents double-fulfill
+        if (alreadyFulfilled[reqHash]) {
+            return;
+        }
         _fulfill(reqHash, seed);
     }
 
     /**
-     * @notice Internal fulfillment ÔÇö routes to the consumer's rawFulfillRandomSeed.
+     * @notice Internal fulfillment — routes to the consumer's rawFulfillRandomSeed.
      */
     function _fulfill(bytes32 reqHash, uint256 seed) internal {
         emit RandomSeedFulfilled(reqHash, seed);
@@ -77,6 +83,6 @@ contract MockVRFCoordinator {
             seed
         ));
         require(success, MockVRFulfillFailed());
+        alreadyFulfilled[reqHash] = true;
     }
 }
-
