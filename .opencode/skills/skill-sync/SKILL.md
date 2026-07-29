@@ -39,6 +39,8 @@ Keeps AGENTS.md auto-invoke sections synchronized with skill metadata.
 | `frontend` | `apps/web/AGENTS.md` |
 | `backend` | `apps/worker/AGENTS.md` |
 | `shared` | `AGENTS.md` (root, shared section) |
+| `web3` | `AGENTS.md` (root, other/web3 section) |
+| `design` | `AGENTS.md` (root, other/design section) |
 
 **Note:** The sync script currently only updates the ROOT `AGENTS.md`. The nested AGENTS.md files (`contracts/AGENTS.md`, `apps/web/AGENTS.md`, `apps/worker/AGENTS.md`, `packages/shared/AGENTS.md`) are managed manually.
 
