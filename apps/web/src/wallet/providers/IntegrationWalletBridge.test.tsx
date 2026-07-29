@@ -90,11 +90,11 @@ describe('IntegrationWalletBridge — context value', () => {
       captured = v;
     });
     expect(captured).not.toBeNull();
-    expect(captured?.address).toBe('0xabc1234567890abcdef1234567890abcdef12345');
-    expect(captured?.isConnected).toBe(true);
-    expect(captured?.balance).toBe('100.00');
-    expect(captured?.escrowBalance).toBe('0.00');
-    expect(captured?.transactions).toEqual([]);
+    expect((captured as unknown as WalletContextValue).address).toBe('0xabc1234567890abcdef1234567890abcdef12345');
+    expect((captured as unknown as WalletContextValue).isConnected).toBe(true);
+    expect((captured as unknown as WalletContextValue).balance).toBe('100.00');
+    expect((captured as unknown as WalletContextValue).escrowBalance).toBe('0.00');
+    expect((captured as unknown as WalletContextValue).transactions).toEqual([]);
   });
 
   it('IWB.2 — address undefined: context.address coerces to null', () => {
@@ -102,7 +102,7 @@ describe('IntegrationWalletBridge — context value', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured?.address).toBeNull();
+    expect((captured as unknown as WalletContextValue).address).toBeNull();
   });
 
   it('IWB.3 — balance hook returns null formatted: falls back to "0"', () => {
@@ -111,7 +111,7 @@ describe('IntegrationWalletBridge — context value', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured?.balance).toBe('0');
+    expect((captured as unknown as WalletContextValue).balance).toBe('0');
   });
 });
 
@@ -129,7 +129,7 @@ describe('IntegrationWalletBridge — connect()', () => {
     });
 
     await act(async () => {
-      await captured?.connect();
+      await (captured as unknown as WalletContextValue).connect();
     });
 
     expect(connectAsync).toHaveBeenCalledWith({
@@ -150,7 +150,7 @@ describe('IntegrationWalletBridge — connect()', () => {
 
     await expect(
       act(async () => {
-        await captured?.connect();
+        await (captured as unknown as WalletContextValue).connect();
       }),
     ).rejects.toThrow('No injected connector available');
   });
@@ -169,7 +169,7 @@ describe('IntegrationWalletBridge — connect()', () => {
 
     await expect(
       act(async () => {
-        await captured?.connect();
+        await (captured as unknown as WalletContextValue).connect();
       }),
     ).rejects.toThrow('user-rejected');
 
@@ -183,7 +183,7 @@ describe('IntegrationWalletBridge — connect()', () => {
         />
       </IntegrationWalletBridge>,
     );
-    expect(captured?.isConnectModalOpen).toBe(false);
+    expect((captured as unknown as WalletContextValue).isConnectModalOpen).toBe(false);
   });
 });
 
@@ -204,10 +204,10 @@ describe('IntegrationWalletBridge — modal state', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured?.isConnectModalOpen).toBe(false);
+    expect((captured as unknown as WalletContextValue).isConnectModalOpen).toBe(false);
 
     await act(async () => {
-      captured?.openConnectModal();
+      (captured as unknown as WalletContextValue).openConnectModal();
       // Allow the fire-and-forget connect promise + finally block to settle.
       await Promise.resolve();
       await Promise.resolve();
@@ -227,10 +227,10 @@ describe('IntegrationWalletBridge — modal state', () => {
     // openConnectModal still flips the flag to true (kept for the connect()
     // path symmetry — connect() itself opens then closes the flag).
     act(() => {
-      captured?.openConnectModal();
+      (captured as unknown as WalletContextValue).openConnectModal();
     });
     act(() => {
-      captured?.closeConnectModal();
+      (captured as unknown as WalletContextValue).closeConnectModal();
     });
     rerender(
       <IntegrationWalletBridge>
@@ -241,7 +241,7 @@ describe('IntegrationWalletBridge — modal state', () => {
         />
       </IntegrationWalletBridge>,
     );
-    expect(captured?.isConnectModalOpen).toBe(false);
+    expect((captured as unknown as WalletContextValue).isConnectModalOpen).toBe(false);
   });
 
   it('IWB.12 — openConnectModal is idempotent while connecting (no concurrent connects)', async () => {
@@ -262,9 +262,9 @@ describe('IntegrationWalletBridge — modal state', () => {
     });
 
     await act(async () => {
-      captured?.openConnectModal();
-      captured?.openConnectModal();
-      captured?.openConnectModal();
+      (captured as unknown as WalletContextValue).openConnectModal();
+      (captured as unknown as WalletContextValue).openConnectModal();
+      (captured as unknown as WalletContextValue).openConnectModal();
       await Promise.resolve();
     });
 
@@ -289,7 +289,7 @@ describe('IntegrationWalletBridge — modal state', () => {
     });
 
     await act(async () => {
-      captured?.openConnectModal();
+      (captured as unknown as WalletContextValue).openConnectModal();
       await Promise.resolve();
     });
 
@@ -309,7 +309,7 @@ describe('IntegrationWalletBridge — modal state', () => {
     });
 
     await act(async () => {
-      captured?.openConnectModal();
+      (captured as unknown as WalletContextValue).openConnectModal();
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -333,7 +333,7 @@ describe('IntegrationWalletBridge — disconnect wiring', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured?.disconnect).toBe(disconnect);
+    expect((captured as unknown as WalletContextValue).disconnect).toBe(disconnect);
   });
 });
 

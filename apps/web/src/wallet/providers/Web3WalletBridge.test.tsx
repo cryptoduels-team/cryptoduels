@@ -100,11 +100,11 @@ describe('Web3WalletBridge — context value', () => {
       captured = v;
     });
     expect(captured).not.toBeNull();
-    expect(captured?.address).toBe('0xabc1234567890abcdef1234567890abcdef12345');
-    expect(captured?.isConnected).toBe(true);
-    expect(captured?.balance).toBe('100.00');
-    expect(captured?.escrowBalance).toBe('0.00');
-    expect(captured?.transactions).toEqual([]);
+    expect((captured as unknown as WalletContextValue).address).toBe('0xabc1234567890abcdef1234567890abcdef12345');
+    expect((captured as unknown as WalletContextValue).isConnected).toBe(true);
+    expect((captured as unknown as WalletContextValue).balance).toBe('100.00');
+    expect((captured as unknown as WalletContextValue).escrowBalance).toBe('0.00');
+    expect((captured as unknown as WalletContextValue).transactions).toEqual([]);
   });
 
   it('W3B.2 — address undefined: context.address coerces to null', () => {
@@ -112,7 +112,7 @@ describe('Web3WalletBridge — context value', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured?.address).toBeNull();
+    expect((captured as unknown as WalletContextValue).address).toBeNull();
   });
 
   it('W3B.3 — balance formatted null: falls back to "0"', () => {
@@ -121,7 +121,7 @@ describe('Web3WalletBridge — context value', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured?.balance).toBe('0');
+    expect((captured as unknown as WalletContextValue).balance).toBe('0');
   });
 });
 
@@ -138,7 +138,7 @@ describe('Web3WalletBridge — connect() branches', () => {
     });
 
     await act(async () => {
-      await captured?.connect();
+      await (captured as unknown as WalletContextValue).connect();
     });
 
     expect(show).toHaveBeenCalledTimes(1);
@@ -159,7 +159,7 @@ describe('Web3WalletBridge — connect() branches', () => {
     });
 
     await act(async () => {
-      await captured?.connect();
+      await (captured as unknown as WalletContextValue).connect();
     });
 
     expect(connectAsync).toHaveBeenCalledWith({ connector: { id: 'injected' } });
@@ -177,7 +177,7 @@ describe('Web3WalletBridge — connect() branches', () => {
 
     await expect(
       act(async () => {
-        await captured?.connect();
+        await (captured as unknown as WalletContextValue).connect();
       }),
     ).rejects.toThrow('No wallet connector available');
     expect(connectAsync).not.toHaveBeenCalled();
@@ -275,9 +275,9 @@ describe('Web3WalletBridge — modal API wiring', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured?.openConnectModal).toBe(show);
-    expect(captured?.closeConnectModal).toBe(hide);
-    expect(captured?.isConnectModalOpen).toBe(true);
+    expect((captured as unknown as WalletContextValue).openConnectModal).toBe(show);
+    expect((captured as unknown as WalletContextValue).closeConnectModal).toBe(hide);
+    expect((captured as unknown as WalletContextValue).isConnectModalOpen).toBe(true);
   });
 
   it('W3B.11 — show undefined: openConnectModal is a safe no-op that logs a diagnostic', () => {
@@ -290,7 +290,7 @@ describe('Web3WalletBridge — modal API wiring', () => {
     });
 
     // Must not throw TypeError — it's a wrapped no-op.
-    expect(() => captured?.openConnectModal()).not.toThrow();
+    expect(() => (captured as unknown as WalletContextValue).openConnectModal()).not.toThrow();
     expect(consoleError).toHaveBeenCalledWith(
       '[Web3WalletBridge] openConnectModal called before TantoProvider ready',
     );
@@ -306,7 +306,7 @@ describe('Web3WalletBridge — modal API wiring', () => {
       captured = v;
     });
 
-    expect(() => captured?.closeConnectModal()).not.toThrow();
+    expect(() => (captured as unknown as WalletContextValue).closeConnectModal()).not.toThrow();
     expect(consoleError).toHaveBeenCalledWith(
       '[Web3WalletBridge] closeConnectModal called before TantoProvider ready',
     );
@@ -322,7 +322,7 @@ describe('Web3WalletBridge — disconnect wiring', () => {
     renderBridge(undefined, (v) => {
       captured = v;
     });
-    expect(captured?.disconnect).toBe(disconnect);
+    expect((captured as unknown as WalletContextValue).disconnect).toBe(disconnect);
   });
 });
 
