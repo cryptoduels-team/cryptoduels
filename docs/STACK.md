@@ -159,7 +159,6 @@ cryptoduels/
 | `@testing-library/user-event` | ^14.6.1 | Simulacion de interacciones |
 | `jsdom` | ^29.1.1 | DOM virtual para tests |
 | `@vitejs/plugin-react` | ^6.0.3 | Plugin Vite para React |
-| `vite-tsconfig-paths` | ^6.1.1 | Resolucion de paths en tests |
 
 ### Backend Worker (`apps/worker/`)
 
