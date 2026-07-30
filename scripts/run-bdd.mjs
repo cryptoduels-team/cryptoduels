@@ -58,7 +58,7 @@ function filterByModule(files, name) {
   if (!targets) return []
   return files.filter((f) =>
     targets.some((t) =>
-      f.replace(specsDir, '').replace(/^[\\/]/, '').startsWith(t),
+      f.toLowerCase().replace(specsDir.toLowerCase(), '').replace(/^[\\/]/, '').startsWith(t.toLowerCase()),
     ),
   )
 }
@@ -142,22 +142,28 @@ async function main() {
   const allFeatures = await listFeatureFiles(specsDir)
 
   // 2. Apply filters
-  let filtered = filterByModule(allFeatures, flags.module ?? '')
-  if (flags.module && filtered.length === 0) {
-    console.error(
-      `Error: no features found for module "${flags.module}". Known: ${Object.keys(MODULE_PATHS).join(', ')}`,
-    )
+  let filtered = flags.module
+    ? filterByModule(allFeatures, flags.module)
+    : allFeatures
+  if (filtered.length === 0) {
+    if (flags.module) {
+      console.error(
+        `Error: no features found for module "${flags.module}". Known: ${Object.keys(MODULE_PATHS).join(', ')}`,
+      )
+    } else if (flags.shard) {
+      // Empty shard: no-op, not an error (allows parallel CI shards where
+      // some workers get no files due to modular distribution).
+      console.log('No feature files matched shard; skipping.')
+      process.exit(0)
+    }
+    console.error('Error: no feature files to run')
     process.exit(1)
   }
-  if (!flags.module) filtered = allFeatures
   if (flags.shard) {
     const [idxStr, totalStr] = flags.shard.split('/')
     filtered = shard(filtered, parseInt(idxStr, 10), parseInt(totalStr, 10))
   }
-
   if (filtered.length === 0) {
-    // Empty shard: no-op, not an error (allows parallel CI shards where
-    // some workers get no files due to modular distribution).
     if (flags.shard) {
       console.log('No feature files matched shard; skipping.')
       process.exit(0)
@@ -169,12 +175,11 @@ async function main() {
   // 3. Relative paths for cucumber
   const featurePaths = filtered.map((f) => f.replace(root + sep, ''))
 
-  // 4. Build cucumber args
+// 4. Build cucumber args
   const cucumberArgs = [
-    // TS support
-    '--import', 'tsx',
+    // TypeScript loader (Cucumber 13+)
     '--require-module', 'tsx',
-    // Step defs (extend as new modules add step defs)
+    // Step defs
     '--require', 'specs/support/bdd-setup.ts',
     '--require', 'specs/step-definitions/duel-matching.steps.ts',
     '--require', 'apps/worker/tests/bdd-helpers.ts',
@@ -208,7 +213,9 @@ async function main() {
       const lcov = await generateLcov(reportPath)
       await writeFile(join(covDir, 'coverage.lcov'), lcov)
       console.log(`LCOV report written to ${join(covDir, 'coverage.lcov')}`)
-    } catch { /* best-effort */ }
+    } catch (err) {
+      console.error('LCOV generation failed:', err.message)
+    }
   }
 
   // 6. Post-run: parallel pass-rate check
@@ -224,8 +231,8 @@ async function main() {
         )
         process.exit(1)
       }
-    } catch {
-      // Missing report — best-effort only
+    } catch (err) {
+      console.error('Pass-rate check failed (missing report?):', err.message)
     }
   }
 

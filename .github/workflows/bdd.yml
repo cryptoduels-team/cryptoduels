@@ -83,7 +83,7 @@ jobs:
           path: reports/cucumber-results.xml
 
       - name: Verify reports exist
-        if: success()
+        if: always()
         run: |
           for f in reports/cucumber-report.html reports/cucumber-report.json reports/cucumber-results.xml; do
             test -f "$f" || { echo "::error::Missing: $f"; exit 1; }
