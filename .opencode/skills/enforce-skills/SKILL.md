@@ -268,16 +268,37 @@ mem_save: title="Verbo + que" | type=* | scope=project | topic_key="cat/slug"
 content: Qué / Por qué / Dónde / Aprendido
 ```
 
+## Paso 13.5: Abrir Pull Request
+
+**MODERADO obligatoriamente. SUSTANCIAL obligatoriamente. TRIVIAL opcional.**
+
+Tras P13, crear PR desde la rama actual hacia `main`. El PR se abre con la narrativa del P12 como body:
+
+```bash
+gh pr create --base main --head $BRANCH \
+  --title "$(conventional commit title)" \
+  --body-file <desglose P12>
+```
+
+**Obligaciones P13.5**:
+- Commit work-unit previo a `gh pr create` (NO staged-only)
+- Título conventional 70ch, scope de AGENTS.md
+- Body incluye: qué se hizo, cómo se abordó, cómo se verificó (P12)
+- Reportar PR `#N` al final del output de enforce-skills
+- Si no hay `gh` disponible o falla: WARN + continuar sin PR
+
+**Excepción**: si la rama ya tiene un PR abierto para `main`, NO crear duplicado. Anotarlo y continuar.
+
 ## Cierre del pipeline
 
-Tras P13 → `question` tool:
+Tras P13 → `question` tool (el PR ya está abierto):
 
 | Opción | Acción |
 |--------|--------|
-| Enterprise review | `/enterprise-review` |
+| Enterprise review | `/enterprise-review` → detecta PR abierto (o `#N`) |
 | Ship | `/ship` |
 | Ship (dry-run) | `/ship --dry-run` |
-| Detener | Cerrar pipeline |
+| Detener | Cerrar pipeline, PR queda abierto |
 
 SUSTANCIAL → Enterprise review primero. MODERADO/TRIVIAL → Ship directo.
 
@@ -319,6 +340,7 @@ Fail-forward (Engram, LSP, SDD), fail-stop (tests, rama git).
 18. Grill antes de TDD — SUSTANCIAL siempre, MODERADO si `grill: needed`
 19. Domain-modeling transversal — grill-with-docs en P2C
 20. Orchestrator delega P5/P6.5/P7/P8/P9/P10/P11
+21. MODERADO/SUSTANCIAL siempre abre PR (P13.5), nunca mergea directo
 
 ---
 

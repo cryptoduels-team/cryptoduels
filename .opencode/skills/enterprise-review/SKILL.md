@@ -12,6 +12,8 @@ description: >-
   complexity, mutation, bundle), senior gate final.
   Mandato enterprise: Google/Microsoft/Apple — sin parches, production-ready.
   Usar como /enterprise-review [PR-number o branch].
+
+  **Auto-discovery**: al invocarse sin args, busca PRs abiertos en la rama actual creados por enforce-skills (mismo branch, título conventional). Usa el primero encontrado. Si no encuentra → ASK al usuario.
 trigger: "cuando hagas review de PR enterprise o necesites validacion production-ready"
 scope: root
 auto_invoke:
@@ -74,16 +76,24 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 ## Pre-requisitos
 
 1. **Branch**: `feature/`, `fix/`, `refactor/` o `chore/`. NUNCA `main`.
-2. **Diff base**: `git diff main...HEAD --stat`. Sin diff → PARAR.
-3. **Engram context**:
-   - `mem_context(project: "cryptoduels")` — sesiones recientes.
-   - `mem_search("review/{branch}/{HEAD-SHA-7}/state")` — review previo de **este HEAD exacto**.
-   - `mem_search("sdd/{change-name}")` — artifacts SDD para cross-ref.
-   - **Stale check**: tras recuperar memorias, verificar que las rutas de archivo referenciadas existen en el codebase (`Test-Path` o `git ls-files`). Si una memoria referencia archivos que ya no existen → descartarla e imprimir `[ENGRAM] Stale memory discarded: {topic_key}`. Las memorias vectoriales pueden devolver contexto obsoleto; no actuar sobre él.
-4. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
-5. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
-6. **SDD cross-ref**: si existen specs/design/tasks en Engram, comparar contra implementación. Discrepancias → MEDIUM o HIGH según severidad.
-7. **Gentle-AI review mode check**: ejecutar `gentle-ai review mode status --cwd .` antes de empezar. Si `disabled/unmanaged` → continuar (review sigue siendo válido), pero marcar `delivery: disabled/unmanaged` en el dashboard final. Si `enabled` → normal. Si `gentle-ai` no está disponible → saltar.
+2. **PR/Target detection**:
+   - Sin args → auto-discover PRs abiertos en la rama actual creados por enforce-skills:
+     ```bash
+     gh pr list --head $BRANCH --base main --state open --json number,title --jq '.[0].number'
+     ```
+     Si encuentra PR → usar ese como target. Si no → ASK al usuario.
+   - `#N` → usar PR específico.
+   - `branch` → usar diff de esa branch vs main.
+3. **Diff base**: `git diff main...HEAD --stat`. Sin diff → PARAR.
+4. **Engram context**:
+    - `mem_context(project: "cryptoduels")` — sesiones recientes.
+    - `mem_search("review/{branch}/{HEAD-SHA-7}/state")` — review previo de **este HEAD exacto**.
+    - `mem_search("sdd/{change-name}")` — artifacts SDD para cross-ref.
+    - **Stale check**: tras recuperar memorias, verificar que las rutas de archivo referenciadas existen en el codebase (`Test-Path` o `git ls-files`). Si una memoria referencia archivos que ya no existen → descartarla e imprimir `[ENGRAM] Stale memory discarded: {topic_key}`. Las memorias vectoriales pueden devolver contexto obsoleto; no actuar sobre él.
+5. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
+6. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
+7. **SDD cross-ref**: si existen specs/design/tasks en Engram, comparar contra implementación. Discrepancias → MEDIUM o HIGH según severidad.
+8. **Gentle-AI review mode check**: ejecutar `gentle-ai review mode status --cwd .` antes de empezar. Si `disabled/unmanaged` → continuar (review sigue siendo válido), pero marcar `delivery: disabled/unmanaged` en el dashboard final. Si `enabled` → normal. Si `gentle-ai` no está disponible → saltar.
 
 ## Gentle-AI Native Integration
 
