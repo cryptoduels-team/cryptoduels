@@ -175,7 +175,7 @@ async function main() {
   // 3. Relative paths for cucumber
   const featurePaths = filtered.map((f) => f.replace(root + sep, ''))
 
-// 4. Build cucumber args
+  // 4. Build cucumber args
   const cucumberArgs = [
     // TypeScript loader (Cucumber 13+)
     '--require-module', 'tsx',
