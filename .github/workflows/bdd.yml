@@ -49,7 +49,7 @@ jobs:
         run: pnpm build
 
       - name: Core BDD
-        run: node scripts/run-bdd.mjs --quiet
+        run: node scripts/run-bdd.mjs
 
       - name: Shard tests (4 workers)
         run: |
