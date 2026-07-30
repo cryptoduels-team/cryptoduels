@@ -1,0 +1,104 @@
+name: BDD Tests
+run-name: BDD - ${{ github.event.pull_request.title || github.ref_name }}
+
+on:
+  push:
+    branches: [main, cryptoduels-team/**]
+    paths:
+      - 'specs/**'
+      - 'scripts/run-bdd.mjs'
+      - 'apps/worker/tests/bdd-helpers.ts'
+      - 'apps/worker/src/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'specs/**'
+      - 'scripts/run-bdd.mjs'
+      - 'apps/worker/tests/bdd-helpers.ts'
+      - 'apps/worker/src/**'
+
+concurrency:
+  group: bdd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bdd-tests:
+    name: BDD (parallel + shard)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'pnpm'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Core BDD (parallel 2x)
+        run: node scripts/run-bdd.mjs --quiet --parallel 2
+
+      - name: Shard tests (4 workers)
+        run: |
+          for i in 1 2 3 4; do
+            echo "Shard $i/4"
+            node scripts/run-bdd.mjs --quiet --shard $i/4 || exit 1
+          done
+
+      - name: LCOV coverage
+        run: node scripts/run-bdd.mjs --lcov || true
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-node${{ matrix.node-version }}
+          path: reports/cucumber-report.html
+
+      - name: Upload JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: json-node${{ matrix.node-version }}
+          path: reports/cucumber-report.json
+
+      - name: Upload JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-node${{ matrix.node-version }}
+          path: reports/cucumber-results.xml
+
+      - name: Verify reports exist
+        if: always()
+        run: |
+          for f in reports/cucumber-report.html reports/cucumber-report.json reports/cucumber-results.xml; do
+            test -f "$f" || { echo "::error::Missing: $f"; exit 1; }
+          done
+
+  bdd-gate:
+    name: PR Gate
+    runs-on: ubuntu-latest
+    needs: [bdd-tests]
+    if: always()
+
+    steps:
+      - name: Check BDD result
+        if: needs.bdd-tests.result != 'skipped'
+        run: test "${{ needs.bdd-tests.result }}" = "success"

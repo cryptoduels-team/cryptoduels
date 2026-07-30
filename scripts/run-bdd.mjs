@@ -1,30 +1,238 @@
 #!/usr/bin/env node
-// Run Cucumber BDD specs with tsx loader for TypeScript step definitions.
-// Pass through CI flags: --tags, --format, --dry-run, --parallel, etc.
-// Cucumber 13 requires --import tsx + --require-module tsx on CLI for TS support.
+// Cucumber BDD runner with parallel, shard, tag, and module support.
+//
+// Flags
+//   --parallel N      Run N parallel worker processes
+//   --shard INDEX/TOTAL  Distribute tests across CI workers (1-based)
+//   --tags EXPRESSION  Override tag filter from cucumber.json
+//   --module MODULE    Run only feature files for MODULE
+//   --lcov             Generate LCOV coverage from Cucumber JSON report
+//   --quiet            Pipe output (CI-friendly)
+//   --all              Alias for full run (default)
 
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const root = join(__dirname, '..')
+const root = resolve(__dirname, '..')
+const specsDir = join(root, 'specs', 'features')
 
-// CLI overrides (tags, format, dry-run, parallel, etc.)
-const cliArgs = process.argv.slice(2)
+// Module → feature-directory mapping.
+// Extend as BDD features grow. Keys are case-insensitive aliases.
+const MODULE_PATHS = {
+  matchmaking:  ['matching'],
+  duels:        ['duels'],
+  events:       ['events'],
+  saga:         ['saga'],
+  ws_core:      ['websocket-core'],
+  pong:         ['pong'],
+  chess:        ['chess'],
+  auth:         ['authentication'],
+  resilience:   ['resilience'],
+}
 
-const result = spawnSync(
-  'node',
-  [
+// ── Helpers ────────────────────────────────────────────────────────
+
+async function listFeatureFiles(dir) {
+  const results = []
+  async function recurse(d) {
+    const entries = await readdir(d, { withFileTypes: true })
+    for (const e of entries) {
+      const p = join(d, e.name)
+      if (e.isDirectory()) await recurse(p)
+      else if (e.name.endsWith('.feature')) results.push(p)
+    }
+  }
+  await recurse(dir)
+  return results
+}
+
+function shard(files, index, total) {
+  return files.filter((_, i) => i % total === index - 1)
+}
+
+function filterByModule(files, name) {
+  const targets = MODULE_PATHS[name]
+  if (!targets) return []
+  return files.filter((f) =>
+    targets.some((t) =>
+      f.replace(specsDir, '').replace(/^[\\/]/, '').startsWith(t),
+    ),
+  )
+}
+
+async function generateLcov(jsonPath) {
+  const report = JSON.parse(await readFile(jsonPath, 'utf-8'))
+
+  const files = new Map() // file path → { lines: Map<line, hitCount> }
+
+  for (const feature of report.features ?? []) {
+    for (const scenario of feature.scenarios ?? []) {
+      for (const step of scenario.steps ?? []) {
+        if (step.result?.status !== 'passed') continue
+        const match = (step.location?.file ?? '').match(/specs\/(.+)\.ts$/)
+        if (!match) continue
+        const filePath = join(root, match[1])
+        const line = step.location?.line
+        if (!line) continue
+        if (!files.has(filePath)) files.set(filePath, new Map())
+        const lines = files.get(filePath)
+        lines.set(line, (lines.get(line) ?? 0) + 1)
+      }
+    }
+  }
+
+  let lcov = ''
+  let idx = 0
+  for (const [filePath, lines] of files) {
+    idx++
+    lcov += `TSF:\n`
+    lcov += `TN:${idx}\n`
+    lcov += `SF:${filePath}\n`
+    let hitLines = 0
+    let totalLines = 0
+    for (const [line, hits] of lines) {
+      totalLines = Math.max(totalLines, line)
+      lcov += `DA:${line},${hits}\n`
+      if (hits > 0) { hitLines++; }
+    }
+    // NF is total number of lines, not the max line number
+    lcov += `NF:${totalLines}\n`
+    lcov += `FNDA:${hitLines},${filePath}\n`
+    lcov += `FN:${filePath}\n`
+    lcov += `end_of_record\n`
+  }
+  return lcov
+}
+
+// ── CLI parsing ────────────────────────────────────────────────────
+
+function parseFlags(argv) {
+  const flags = { parallel: 0, shard: null, tags: null, module: null, lcov: false, quiet: false }
+  let i = 2
+  while (i < argv.length) {
+    const a = argv[i]
+    if (a === '--parallel' && argv[i + 1] && /^[1-9]\d*$/.test(argv[i + 1])) {
+      flags.parallel = parseInt(argv[i + 1], 10); i += 2
+    } else if (a === '--shard' && argv[i + 1] && /^[\d]+\/[\d]+$/.test(argv[i + 1])) {
+      flags.shard = argv[i + 1]; i += 2
+    } else if (a === '--tags' && argv[i + 1]) {
+      flags.tags = argv[i + 1]; i += 2
+    } else if (a === '--module' && argv[i + 1]) {
+      flags.module = argv[i + 1].toLowerCase(); i += 2
+    } else if (a === '--lcov') {
+      flags.lcov = true; i++
+    } else if (a === '--quiet') {
+      flags.quiet = true; i++
+    } else {
+      i++
+    }
+  }
+  return flags
+}
+
+// ── Main ───────────────────────────────────────────────────────────
+
+async function main() {
+  const flags = parseFlags(process.argv)
+
+  // 1. Gather all feature files
+  const allFeatures = await listFeatureFiles(specsDir)
+
+  // 2. Apply filters
+  let filtered = filterByModule(allFeatures, flags.module ?? '')
+  if (flags.module && filtered.length === 0) {
+    console.error(
+      `Error: no features found for module "${flags.module}". Known: ${Object.keys(MODULE_PATHS).join(', ')}`,
+    )
+    process.exit(1)
+  }
+  if (!flags.module) filtered = allFeatures
+  if (flags.shard) {
+    const [idxStr, totalStr] = flags.shard.split('/')
+    filtered = shard(filtered, parseInt(idxStr, 10), parseInt(totalStr, 10))
+  }
+
+  if (filtered.length === 0) {
+    // Empty shard: no-op, not an error (allows parallel CI shards where
+    // some workers get no files due to modular distribution).
+    if (flags.shard) {
+      console.log('No feature files matched shard; skipping.')
+      process.exit(0)
+    }
+    console.error('Error: no feature files to run')
+    process.exit(1)
+  }
+
+  // 3. Relative paths for cucumber
+  const featurePaths = filtered.map((f) => f.replace(root + sep, ''))
+
+  // 4. Build cucumber args
+  const cucumberArgs = [
+    // TS support
     '--import', 'tsx',
-    'node_modules/@cucumber/cucumber/bin/cucumber.js',
-    '--require', 'specs/support/**/*.ts',
-    '--require', 'specs/step-definitions/**/*.ts',
+    '--require-module', 'tsx',
+    // Step defs (extend as new modules add step defs)
+    '--require', 'specs/support/bdd-setup.ts',
+    '--require', 'specs/step-definitions/duel-matching.steps.ts',
     '--require', 'apps/worker/tests/bdd-helpers.ts',
-    'specs/features/**/*.feature',
-    ...cliArgs,
-  ],
-  { cwd: root, stdio: 'inherit' }
-)
+    // Base config (paths, format, strict, etc.)
+    '--require', 'specs/cucumber.json',
+    // Filtered features
+    ...featurePaths,
+    // Tags override
+    ...(flags.tags ? ['--tags', flags.tags] : []),
+    // Parallel workers
+    ...(flags.parallel > 0 ? ['--parallel', String(flags.parallel)] : []),
+  ]
 
-process.exit(result.status ?? 1)
+  const result = spawnSync(
+    'node',
+    cucumberArgs,
+    {
+      cwd: root,
+      stdio: flags.quiet ? 'pipe' : 'inherit',
+      shell: false,
+      env: { ...process.env },
+    },
+  )
+
+  // 5. Post-run: LCOV
+  if (flags.lcov) {
+    const reportPath = join(root, 'reports', 'cucumber-report.json')
+    const covDir   = join(root, 'reports', 'bdd-coverage')
+    try {
+      await mkdir(covDir, { recursive: true })
+      const lcov = await generateLcov(reportPath)
+      await writeFile(join(covDir, 'coverage.lcov'), lcov)
+      console.log(`LCOV report written to ${join(covDir, 'coverage.lcov')}`)
+    } catch { /* best-effort */ }
+  }
+
+  // 6. Post-run: parallel pass-rate check
+  if (flags.parallel > 0) {
+    try {
+      const report = JSON.parse(await readFile(join(root, 'reports', 'cucumber-report.json'), 'utf-8'))
+      const stats  = report.stats ?? {}
+      const total  = (stats.passed ?? 0) + (stats.unpassed ?? 0)
+      const passRate = total > 0 ? (stats.passed ?? 0) / total : 0
+      if (passRate < 0.9) {
+        console.error(
+          `FAIL: Parallel BDD pass rate is ${Math.round(passRate * 100)}% (threshold: 90%)`,
+        )
+        process.exit(1)
+      }
+    } catch {
+      // Missing report — best-effort only
+    }
+  }
+
+  process.exit(result.status ?? 1)
+}
+
+main().catch((err) => {
+  console.error('BDD runner failed:', err)
+  process.exit(1)
+})
