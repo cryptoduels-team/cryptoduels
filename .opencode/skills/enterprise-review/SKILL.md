@@ -83,6 +83,23 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 4. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
 5. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
 6. **SDD cross-ref**: si existen specs/design/tasks en Engram, comparar contra implementación. Discrepancias → MEDIUM o HIGH según severidad.
+7. **Gentle-AI review mode check**: ejecutar `gentle-ai review mode status --cwd .` antes de empezar. Si `disabled/unmanaged` → continuar (review sigue siendo válido), pero marcar `delivery: disabled/unmanaged` en el dashboard final. Si `enabled` → normal. Si `gentle-ai` no está disponible → saltar.
+
+## Gentle-AI Native Integration
+
+El pipeline de enterprise-review es el workflow de review. gentle-ai v2.2.x **valida que se cumplió**, no goberna el flujo.
+
+```bash
+# Pre-flight (se ejecuta en pre-requisito P7 arriba):
+gentle-ai review mode status --cwd .
+
+# Post-review → pre-commit / pre-push / pre-pr (Fase Final, ver P.3):
+gentle-ai review validate --gate pre-commit  --cwd .
+gentle-ai review validate --gate pre-push    --cwd .
+gentle-ai review validate --gate pre-pr      --cwd .
+```
+
+Salidas: `exit 0` = receipt OK → continuar. `exit != 0` = receipt missing/invalid → NO continuar por ese gate. `disabled/unmanaged` = review se ejecutó pero no hay autorización receipt → registro como `delivery: disabled/unmanaged` según política v2.2.
 
 ## Clasificación de Complejidad
 
@@ -670,6 +687,19 @@ La narrativa NO es un listado de bullets ni un resumen técnico denso. Es un rel
 
 Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope drift, security grade, métricas. Guardar en `sprint/{branch}/{HEAD-SHA-7}`.
 
+### P.1: Receipt validation (gentle-ai native)
+
+**Antes de cualquier ship**: verificar receipt.
+
+```bash
+gentle-ai review validate --gate pre-commit --cwd Z:\DEV\cryptoduels
+# exit 0 → receipt OK (CLEARED)
+# exit != 0 → receipt missing/invalid/invalidated → NO SHIP
+# disabled/unmanaged → delivery: disabled/unmanaged (ver F.1 flujo paso 3)
+```
+
+Si `gentle-ai` no está disponible: el review sigue siendo válido, se marca `delivery: manual` en el dashboard y se continúa sin validación automática.
+
 ### F.1: Decisión interactiva post-review
 
 **OBLIGATORIO** — usar `question` tool para preguntar al director qué hacer después del review. El review termina con una decisión humana, no con un "done" silencioso.
@@ -703,7 +733,11 @@ Usar `question` tool con estas opciones:
 
 1. Si veredicto = **CLEARED** (0 CRITICAL + 0 HIGH): opciones = Ship, Ship (dry-run), Re-review, Detener
 2. Si veredicto = **ESCALATED** (1+ CRITICAL/HIGH): opciones = Aplicar fixes pendientes, Re-review, Detener. **NO ofrecer Ship** — no está listo.
-3. Si el director elige **Ship**: invalidar cache de review si pasaron > 30 min desde el último gate, luego ejecutar `/ship`
+3. Si el director elige **Ship**:
+   a. Si receipt no se validó aún → ejecutar `gentle-ai review validate --gate pre-commit --cwd .` (P.1).
+   b. Si receipt OK → ejecutar `/ship` (push + PR + post-merge verification).
+   c. Si receipt missing/invalid → NO ship. Opciones: Re-review o Detener.
+   d. Si disabled/unmanaged → delivery: disabled/unmanaged, continuar con política de repo ordinaria.
 4. Si el director elige **Re-review**: volver a R1 con `BASELINE_SHA` actualizado
 5. Si el director elige **Detener**: guardar estado en Engram `review/{branch}/{sha7}/state` con `status: paused` para poder reanudar
 
@@ -729,5 +763,6 @@ Flag `--auto-ship`: omite el gate para CI/CD desatendido. Requiere registrar en 
 - **Conventional Commits estricto**: `fix(review): R{N} {phase} — {prosa}`. Sin enums entre paréntesis.
 - **Max 3 anti-patrones por R3**: prevenir skill bloat.
 - **Español natural** en todo output al usuario.
+- **gentle-ai receipt validation**: antes de ship, ejecutar `gentle-ai review validate --gate pre-commit --cwd .`. receipt missing/invalid → NO ship. disabled/unmanaged → delivery: disabled/unmanaged.
 
 
