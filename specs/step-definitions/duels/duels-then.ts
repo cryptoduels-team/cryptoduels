@@ -87,9 +87,7 @@ Then(
   /se deberia solicitar VRF$/,
   function (this: BDDWorld) {
     const events = this.state.onChainEvents;
-    const vrfEvent = events.find(
-      (e) => e.type.includes('VRF') || e.type.includes('vrf') || e.type === 'RandomnessRequested',
-    );
+    const vrfEvent = events.find((e) => e.type.toLowerCase().includes('vrf'));
     if (!vrfEvent) {
       const available = events.map((e) => e.type).join(', ') || '(none)';
       throw new Error(
