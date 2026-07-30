@@ -1,11 +1,10 @@
 /**
  * Duels When steps — duel operations.
  *
- * Covers: creation, cancellation, resolution, and saga
- * reserve/release phases.
+ * Covers: cancellation, resolution, and saga reserve/release phases.
+ * Duel creation is handled by shared/when-the-saga-creates-a-duel.ts.
  *
  * Steps:
- *   When /se crea el duelo$/
  *   When /se cancela el duelo$/
  *   When /se resuelve el duelo$/
  *   When /se reservan fondos$/

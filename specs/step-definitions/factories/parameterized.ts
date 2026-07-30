@@ -17,23 +17,36 @@ interface StepBinding {
 
 /**
  * Create a step definition with a dynamic regex pattern.
+ *
+ * Registers exactly ONE step per call. Use only one of the
+ * define* methods per regex to avoid duplicate registration.
  */
 export function createParamStep(
   regex: RegExp,
   handler: (...args: string[]) => void,
+  category: 'Given' | 'When' | 'Then' | 'And',
 ): StepBinding {
+  let registered = false;
+
+  function onlyOnce() {
+    if (registered) {
+      throw new Error(`createParamStep for "${regex}" already registered — define only one category per regex`);
+    }
+    registered = true;
+  }
+
   return {
     defineGiven() {
-      Given(regex, handler);
+      onlyOnce(); Given(regex, handler);
     },
     defineWhen() {
-      When(regex, handler);
+      onlyOnce(); When(regex, handler);
     },
     defineThen() {
-      Then(regex, handler);
+      onlyOnce(); Then(regex, handler);
     },
     defineAnd() {
-      Then(regex, handler);
+      onlyOnce(); Then(regex, handler);
     },
   };
 }

@@ -2,10 +2,11 @@
  * Events When steps — on-chain event processing.
  *
  * Covers: processing events like DuelCreated, DuelResolved,
- * and verifying deduplication and checkpoint advancement.
+ * deduplication, and checkpoint advancement.
  *
  * Steps:
  *   When /se procesa evento DuelCreated$/
+ *   When /el checkpoint avanza a bloque ([0-9]+)$/
  */
 
 import { When } from '@cucumber/cucumber';
@@ -30,5 +31,18 @@ When(
       type: 'event:DuelCreated',
       payload: { handlerCalled: log.handlerCalled },
     });
+  },
+);
+
+/**
+ * Manually advance the checkpoint to a block number.
+ *
+ * This step mimics what the on-chain event listener does after
+ * processing events up to a given block.
+ */
+When(
+  /el checkpoint avanza a bloque ([0-9]+)$/,
+  function (this: BDDWorld, blockStr: string) {
+    this.state.eventLog.checkpoint = BigInt(blockStr);
   },
 );
