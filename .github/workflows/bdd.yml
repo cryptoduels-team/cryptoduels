@@ -41,7 +41,9 @@ jobs:
           cache: 'pnpm'
 
       - name: Setup pnpm
-        run: corepack enable pnpm && corepack prepare pnpm@11 --activate
+        run: |
+          corepack enable pnpm
+          pnpm --version
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
