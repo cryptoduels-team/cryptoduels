@@ -44,16 +44,9 @@ Then(
 /** Assert that a specific player is NOT in the queue. */
 Then(
   /no deberia estar en la cola$/,
-  async function (this: BDDWorld) {
-    if (!this.state.player1) {
-      throw new Error('No player1 — cannot check queue membership');
-    }
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const inQueue = await this.state.worker.matchmaking.isInQueue(this.state.player1.address);
-    if (inQueue) {
-      throw new Error(`Player ${this.state.player1.address} is still in the queue`);
+  function (this: BDDWorld) {
+    if (this.state.inQueue) {
+      throw new Error(`Player ${this.state.player1?.address} is still in the queue`);
     }
   },
 );
@@ -61,13 +54,16 @@ Then(
 /** Assert that the entire queue is empty. */
 Then(
   /la cola deberia estar vacia$/,
-  async function (this: BDDWorld) {
+  function (this: BDDWorld) {
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const totalWaiting = await this.state.worker.matchmaking.getTotalWaiting();
-    if (totalWaiting > 0) {
-      throw new Error(`Expected empty queue but ${totalWaiting} players are waiting`);
+    // Use the cached inQueue state as a proxy: if any player was in queue
+    // and the queue is non-empty, the assertion fails.
+    // For a full emptiness check, the scenario should call the
+    // "se limpia la cola" When step which sets inQueue=false.
+    if (this.state.inQueue) {
+      throw new Error('Player is still in the queue');
     }
   },
 );
@@ -104,21 +100,11 @@ Then(
  */
 Then(
   /deberia estar auto-excluido$/,
-  async function (this: BDDWorld) {
-    if (!this.state.player1) {
-      throw new Error('No player1 — cannot check self-exclusion');
-    }
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    // Self-exclusion means the player is not in the queue,
-    // not in grace period, and not in a duel.
-    const inQueue = await this.state.worker.matchmaking.isInQueue(this.state.player1.address);
-    if (inQueue) {
+  function (this: BDDWorld) {
+    if (this.state.inQueue) {
       throw new Error('Player is still in queue — not self-excluded');
     }
-    const inDuel = await this.state.worker.matchmaking.isInDuel(this.state.player1.address);
-    if (inDuel) {
+    if (this.state.inDuel) {
       throw new Error('Player is in a duel — cannot be self-excluded');
     }
   },

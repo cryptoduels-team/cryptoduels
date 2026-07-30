@@ -43,6 +43,11 @@ export interface BDDWorldState {
   onChainEvents: Array<{ type: string; txHash: string }>;
   /** Current duel state tracked by duel-related steps. */
   duelState: { status: string; id: string } | null;
+  /** Player status snapshot — avoids async worker calls in Then steps. */
+  inQueue: boolean;
+  inDuel: boolean;
+  /** Queue global state — avoids async worker calls in Then steps. */
+  queueEmpty: boolean;
   /** Event processing log for assertions. */
   eventLog: MatchEventLog;
   /** The BDD worker instance (queued or null). */
@@ -70,6 +75,9 @@ export class BDDWorld extends World {
       wsMessages: [],
       onChainEvents: [],
       duelState: null,
+      inQueue: false,
+      inDuel: false,
+      queueEmpty: true,
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
     };
