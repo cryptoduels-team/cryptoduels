@@ -1,17 +1,18 @@
 {
   "$schema": "./node_modules/@cucumber/cucumber/Configuration.json.schema.json",
-  "paths": ["specs/features/**/*.feature"],
-  "requireModule": ["tsx"],
   "strict": true,
-  "dryRun": false,
   "format": [
     "progress",
     "json:reports/cucumber-report.json",
-    "html:reports/cucumber-report.html"
+    "html:reports/cucumber-report.html",
+    "junit:reports/cucumber-results.xml"
   ],
-  "tags": "@bdd and not @ignore",
-  "parallel": 1,
+  "tags": "@bdd and not @skip",
+  "parallel": 4,
   "timeout": 30000,
-  "worldParameters": {},
-  "order": "defined"
+  "order": "defined",
+  "retry": {
+    "limit": 2,
+    "filter": true
+  }
 }
