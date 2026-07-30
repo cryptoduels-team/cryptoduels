@@ -3,7 +3,8 @@ Feature: Duelo matching
   Quiero ser emparejado con otro jugador de mi tier
   Para poder iniciar un duelo
 
-  Scenario Outline: Player se empareja con otro del mismo tier
+  @bdd
+  Scenario Outline: Duelo matching por tier
     Given un jugador conectado con wallet "<wallet>"
     When el jugador busca un duelo en tier "<tier>"
     Then debería recibir un emparejamiento válido

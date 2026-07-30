@@ -13,6 +13,7 @@
 
 import { After, Before, Given, setWorldConstructor, Then, When } from '@cucumber/cucumber';
 import { BDDWorld } from '../support/bdd-setup.js';
+import { createBDDPlayer, makePlayerFactory, resolveTierId } from '../../apps/worker/tests/bdd-helpers.js';
 
 setWorldConstructor(BDDWorld);
 
@@ -26,13 +27,15 @@ Before(
       const { bootBDDWorker } = await import('../../apps/worker/tests/bdd-helpers.js');
       this.state.worker = bootBDDWorker();
     } catch (error) {
-      throw new Error(`Failed to boot BDD worker: ${error instanceof Error ? error.message : error}`);
+      throw new Error(
+        `Failed to boot BDD worker: ${error instanceof Error ? error.message : error}`,
+      );
     }
   },
 );
 
 After(
-  { tags: '@bdd' },
+  { tags: '@bdd', timeout: 30_000 },
   async function (this: BDDWorld) {
     try {
       if (this.state.worker) {
@@ -41,8 +44,11 @@ After(
     } catch (error) {
       // Best-effort cleanup — don't mask a test failure with a cleanup error.
       console.error(
-        '[BDD] Cleanup failed:',
-        error instanceof Error ? error.message : error,
+        JSON.stringify({
+          event: 'bdd-cleanup-failure',
+          message: error instanceof Error ? error.message : String(error),
+          timestamp: new Date().toISOString(),
+        }),
       );
     }
   },
@@ -51,16 +57,19 @@ After(
 // ── Steps ────────────────────────────────────────────────────────────
 
 /**
- * Given: existe el jugador conectado (worker booteado por Before hook).
+ * Given: el jugador tiene wallet conectada (worker booteado por Before hook).
  */
-Given(/^un jugador conectado$/, function (this: BDDWorld) {
-  // Worker booteado por Before hook (tagged @bdd).
-  if (!this.state.worker) {
-    throw new Error(
-      'BDD worker not booted — did the Before hook run? Check tag @bdd on the scenario.',
-    );
-  }
-});
+Given(
+  /^un jugador conectado con wallet "([^"]*)"$/,
+  function (this: BDDWorld, _wallet: string) {
+    // Worker booteado por Before hook (tagged @bdd).
+    if (!this.state.worker) {
+      throw new Error(
+        'BDD worker not booted — did the Before hook run? Check tag @bdd on the scenario.',
+      );
+    }
+  },
+);
 
 /**
  * When: añade ambos jugadores a la cola y llama tryMatch().
@@ -68,17 +77,12 @@ Given(/^un jugador conectado$/, function (this: BDDWorld) {
 When(
   /^el jugador busca un duelo en tier "([^"]*)"$/,
   async function (this: BDDWorld, tierLabel: string) {
-    const { createBDDPlayer, makePlayerFactory } = await import(
-      '../../apps/worker/tests/bdd-helpers.js'
-    );
-
     if (!this.state.worker) {
-      // Fallback: Before hook should have booted the worker.
       const { bootBDDWorker } = await import('../../apps/worker/tests/bdd-helpers.js');
       this.state.worker = bootBDDWorker();
     }
 
-    const tier = Number(tierLabel.replace('TIER_', '')) ?? 1;
+    const tier = resolveTierId(tierLabel);
     this.state.tier = tier;
 
     const { matchmaking } = this.state.worker;
@@ -136,7 +140,7 @@ Then(/^debería recibir un emparejamiento válido$/, function (this: BDDWorld) {
 Then(
   /^el emparejamiento debe ser del mismo tier "([^"]*)"$/,
   function (this: BDDWorld, tierLabel: string) {
-    const expectedTier = Number(tierLabel.replace('TIER_', '')) ?? 1;
+    const expectedTier = resolveTierId(tierLabel);
     const match = this.state.match;
 
     if (match == null) {

@@ -1,6 +1,17 @@
 {
   "$schema": "./node_modules/@cucumber/cucumber/Configuration.json.schema.json",
-  "require": ["specs/step-definitions/**/*.ts"],
   "paths": ["specs/features/**/*.feature"],
-  "dryRun": false
+  "requireModule": ["tsx"],
+  "strict": true,
+  "dryRun": false,
+  "format": [
+    "progress",
+    "json:reports/cucumber-report.json",
+    "html:reports/cucumber-report.html"
+  ],
+  "tags": "@bdd and not @ignore",
+  "parallel": 1,
+  "timeout": 30000,
+  "worldParameters": {},
+  "order": "defined"
 }

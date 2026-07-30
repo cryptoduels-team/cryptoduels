@@ -9,9 +9,9 @@
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { MatchResult } from '../src/infra/interfaces.js';
-import type { PublicClient } from 'viem';
+import type { PublicClient, WalletClient } from 'viem';
+import type { Config } from '../src/config.js';
 import { DuelCreator } from '../src/duels/creator.js';
-import { makeCfg, makeWalletClient } from '../src/duels/creator-test-helpers.js';
 import { MatchmakingQueue } from '../src/matchmaking/queue.js';
 import { NonceQueue } from '../src/operator/nonce-queue.js';
 
@@ -22,13 +22,7 @@ function _notImplemented(name: string): never {
   throw new Error(`NotImplemented: ${name}() is not mocked in BDD helpers`);
 }
 
-/**
- * Minimal mock for PublicClient used by DuelCreator in BDD tests.
- *
- * Returns the exact viem PublicClient shape via `as unknown as` because
- * viem's type is generated and extremely wide — the mock intentionally
- * omits unused properties. The cast is confined to this boundary.
- */
+/** Minimal BDD-compatible PublicClient mock — no vitest dependency. */
 function mockPublicClient(): PublicClient {
   return {
     getTransactionCount: async () => 0,
@@ -39,6 +33,14 @@ function mockPublicClient(): PublicClient {
     }),
     waitForTransactionReceipt: async () => ({ status: 'success' as const, blockNumber: 100n }),
   } as unknown as PublicClient;
+}
+
+/** Minimal BDD-compatible WalletClient mock — no vitest dependency. */
+function mockWalletClient(): WalletClient {
+  return {
+    account: { address: '0x' + 'aa'.repeat(20) } as WalletClient['account'],
+    writeContract: async () => '0x' + 'ff'.repeat(32) as `0x${string}`,
+  } as unknown as WalletClient;
 }
 
 // ── Tier name mapping ────────────────────────────────────────────────
@@ -54,7 +56,11 @@ const TIER_NAMES = {
 
 export function resolveTierId(tierName: string): number {
   const key = tierName.trim() as keyof typeof TIER_NAMES;
-  return TIER_NAMES[key] ?? 1;
+  const id = TIER_NAMES[key];
+  if (id === undefined) {
+    throw new Error(`Unknown tier: "${tierName}" — must be one of ${Object.keys(TIER_NAMES).join(', ')}`);
+  }
+  return id;
 }
 
 // ── BDD Player ───────────────────────────────────────────────────────
@@ -87,10 +93,7 @@ export function createBDDPlayer(
 
 /**
  * Boot a BDD-ready worker with in-memory matchmaking and mocked RPC.
- * Returns the matchmaking queue, duel creator, and a cleanup function.
- *
- * Note: DuelCreator is fully mocked for BDD — it never hits the chain.
- * The BDD spec only exercises matchmaking, so we keep it lightweight.
+ * Returns { matchmaking, duelCreator, cleanup } — no chain I/O.
  */
 export function bootBDDWorker(): {
   matchmaking: MatchmakingQueue;
@@ -100,13 +103,19 @@ export function bootBDDWorker(): {
   const matchmaking = new MatchmakingQueue();
 
   const duelCreator = new DuelCreator(
-    makeWalletClient(),
+    mockWalletClient(),
     mockPublicClient(),
     new NonceQueue(
       mockPublicClient(),
       '0x0000000000000000000000000000000000000000' as `0x${string}`,
     ),
-    makeCfg(),
+    {
+      vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+      vrfAddress: '0x4444444444444444444444444444444444444444' as `0x${string}`,
+      testnetVrfAddress: '',
+      chainId: 2020,
+      roninRpcUrl: 'https://rpc.example.com',
+    } as Config,
   );
 
   return { matchmaking, duelCreator, cleanup: () => matchmaking.clear() };
