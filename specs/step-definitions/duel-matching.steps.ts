@@ -5,56 +5,18 @@
  * Scenario Outline provides 3 independent scenarios (one per tier).
  *
  * Each scenario:
- *  1. Boots the BDD worker (idempotent via Before hook)
+ *  1. Boots the BDD worker (idempotent via Before hook in hooks.ts)
  *  2. Adds two players to the same tier queue
  *  3. Calls tryMatch() and verifies the result
  *  4. Asserts the match tier matches the scenario tier
+ *
+ * Hooks (Before/After, setWorldConstructor) are centralized in
+ * specs/support/hooks.ts — this file is step definitions only.
  */
 
-import { After, Before, Given, setWorldConstructor, Then, When } from '@cucumber/cucumber';
-import { BDDWorld } from '../support/bdd-setup.js';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { createBDDPlayer, makePlayerFactory, resolveTierId } from '../../apps/worker/tests/bdd-helpers.js';
-
-setWorldConstructor(BDDWorld);
-
-// ── Scenario lifecycle ───────────────────────────────────────────────
-
-Before(
-  { tags: '@bdd' },
-  async function (this: BDDWorld) {
-    try {
-      this.state = { player: null, match: null, worker: null, tier: 1 };
-      const { bootBDDWorker } = await import('../../apps/worker/tests/bdd-helpers.js');
-      this.state.worker = bootBDDWorker();
-    } catch (error) {
-      throw new Error(
-        `Failed to boot BDD worker: ${error instanceof Error ? error.message : error}`,
-      );
-    }
-  },
-);
-
-After(
-  { tags: '@bdd', timeout: 30_000 },
-  async function (this: BDDWorld) {
-    try {
-      if (this.state.worker) {
-        await this.state.worker.cleanup();
-      }
-    } catch (error) {
-      // Best-effort cleanup — don't mask a test failure with a cleanup error.
-      console.error(
-        JSON.stringify({
-          event: 'bdd-cleanup-failure',
-          message: error instanceof Error ? error.message : String(error),
-          timestamp: new Date().toISOString(),
-        }),
-      );
-    }
-  },
-);
-
-// ── Steps ────────────────────────────────────────────────────────────
+import type { BDDWorld } from '../support/bdd-world-model.js';
 
 /**
  * Given: el jugador tiene wallet conectada (worker booteado por Before hook).
@@ -94,7 +56,7 @@ When(
     await matchmaking.addPlayer(p1.address, tier, 0);
     await matchmaking.addPlayer(p2.address, tier, 0);
 
-    this.state.player = p1;
+    this.state.player1 = p1;
 
     // Call tryMatch — should find the two players
     const match = await matchmaking.tryMatch(tier, 0);
