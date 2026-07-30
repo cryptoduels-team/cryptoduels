@@ -176,15 +176,20 @@ async function main() {
   const featurePaths = filtered.map((f) => f.replace(root + sep, ''))
 
   // 4. Build cucumber args
-  const cucumberArgs = [
-    // TypeScript loader (Cucumber 13+)
+  // Note: --require-module tsx enables TS support. Cucumber's --require-module
+  // requires tsx to be installed as a dependency (which it is).
+  const cucumberCli = [
+    // TypeScript loader
     '--require-module', 'tsx',
     // Step defs
     '--require', 'specs/support/bdd-setup.ts',
     '--require', 'specs/step-definitions/duel-matching.steps.ts',
     '--require', 'apps/worker/tests/bdd-helpers.ts',
-    // Base config
-    '--require', 'specs/cucumber.json',
+    // Format config
+    '--format', 'progress',
+    '--format', 'json:reports/cucumber-report.json',
+    '--format', 'html:reports/cucumber-report.html',
+    '--format', 'junit:reports/cucumber-results.xml',
     // Filtered features
     ...featurePaths,
     // Tags override
@@ -193,12 +198,16 @@ async function main() {
     ...(flags.parallel > 0 ? ['--parallel', String(flags.parallel)] : []),
   ]
 
+  const cucumberBin = join(root, 'node_modules', '@cucumber', 'cucumber', 'bin', 'cucumber.js')
+
+  // Ensure reports directory exists (Cucumber writes to it but won't create it)
+  await mkdir(join(root, 'reports'), { recursive: true })
+
   // Invoke cucumber CLI binary (not node directly — node doesn't understand
-  // cucumber's --require-module, --require, etc. flags). We spawnSync the
-  // cucumber.js bin so all CLI flags are handled by cucumber itself.
+  // cucumber's --require-module, --require, etc. flags).
   const result = spawnSync(
     'node',
-    [join(root, 'node_modules', '@cucumber', 'cucumber', 'bin', 'cucumber.js'), ...cucumberArgs],
+    [cucumberBin, ...cucumberCli],
     {
       cwd: root,
       stdio: flags.quiet ? 'pipe' : 'inherit',
