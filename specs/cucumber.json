@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/@cucumber/cucumber/Configuration.json.schema.json",
+  "require": ["specs/step-definitions/**/*.ts"],
+  "paths": ["specs/features/**/*.feature"],
+  "dryRun": false
+}
