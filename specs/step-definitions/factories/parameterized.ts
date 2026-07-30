@@ -60,17 +60,14 @@ export function createParamStep(
  */
 export function createTypedStep(
   regex: RegExp,
-  handler: (value: string | number) => void,
-  type: 'string' | 'number' | 'text',
+  handler: (value: string | bigint) => void,
+  type: 'string' | 'bigint' | 'text',
 ): StepBinding {
   const wrappedHandler = (...args: string[]) => {
     const raw = args[0] ?? '';
     switch (type) {
-      case 'number': {
-        const parsed = parseInt(raw, 10);
-        if (Number.isNaN(parsed)) {
-          throw new Error(`Expected a number but got "${raw}"`);
-        }
+      case 'bigint': {
+        const parsed = BigInt(raw);
         handler(parsed);
         break;
       }
