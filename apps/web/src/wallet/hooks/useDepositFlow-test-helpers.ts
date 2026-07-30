@@ -10,13 +10,12 @@
  * mockRefetchAllowance) that are declared at the top of each test file.
  */
 
+// eslint-disable-next-line unused-imports/no-unused-vars
 import { encodeAbiParameters, encodeEventTopics } from 'viem';
 import { vi } from 'vitest';
 
-// Note: `parseUnits` (from viem) and `vaultAbi` (from @/contracts/vault-abi)
+// Note: parseUnits (from viem) and vaultAbi (from @/contracts/vault-abi)
 // are imported directly by each test file — not re-exported here.
-// `encodeAbiParameters` / `encodeEventTopics` are used internally below
-// by `createDepositReceipt`; they are NOT re-exported either.
 
 export const ADDRESS = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as `0x${string}`;
 export const APPROVE_TX =
