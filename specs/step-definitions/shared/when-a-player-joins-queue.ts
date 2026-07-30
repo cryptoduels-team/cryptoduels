@@ -1,12 +1,11 @@
 /**
- * Shared When steps — player queue entry and matching.
+ * Shared When steps — player queue entry.
  *
- * Covers: joining the queue, aliasing for existing steps,
- * and triggering the matchmaking solver.
+ * Covers: joining the queue, and triggering the matchmaking solver
+ * via a single macro step.
  *
  * Steps:
  *   When /el jugador entra en la cola$/
- *   When /se intenta emparejar$/
  *   Given /el jugador busca un duelo en tier "([^"]*)"$/  (alias)
  */
 

@@ -66,7 +66,7 @@ export function createWorkerBridge(
     defThen(_regex: RegExp, fn: (this: unknown) => Promise<void>) {
       // Then steps are assertions — do NOT swallow errors.
       // Use defWhen/defGiven for error-absorbing action steps.
-      When(_regex, fn);
+      Then(_regex, fn);
     },
     defAnd(_regex: RegExp, fn: (this: unknown) => Promise<void>) {
       Then(_regex, fn);

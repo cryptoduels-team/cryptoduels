@@ -12,7 +12,7 @@
  *   Then /el checkpoint deberia avanzar$/
  */
 
-import { Then, When } from '@cucumber/cucumber';
+import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import type { MatchEventLog } from '../shared/types.js';
 
@@ -84,18 +84,5 @@ Then(
         'Expected checkpoint to advance but it is still 0 — run a checkpoint step first',
       );
     }
-  },
-);
-
-/**
- * Manually advance the checkpoint to a block number.
- *
- * This step mimics what the on-chain event listener does after
- * processing events up to a given block.
- */
-When(
-  /el checkpoint avanza a bloque ([0-9]+)$/,
-  function (this: BDDWorld, blockStr: string) {
-    this.state.eventLog.checkpoint = BigInt(blockStr);
   },
 );
