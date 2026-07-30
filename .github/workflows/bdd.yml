@@ -41,9 +41,7 @@ jobs:
           cache: 'pnpm'
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11
+        run: corepack enable pnpm && corepack prepare pnpm@11 --activate
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -86,7 +84,7 @@ jobs:
           path: reports/cucumber-results.xml
 
       - name: Verify reports exist
-        if: always()
+        if: success()
         run: |
           for f in reports/cucumber-report.html reports/cucumber-report.json reports/cucumber-results.xml; do
             test -f "$f" || { echo "::error::Missing: $f"; exit 1; }
