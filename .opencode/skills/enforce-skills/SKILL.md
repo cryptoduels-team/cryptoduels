@@ -112,6 +112,12 @@ Devuelve: decisiones, CONTEXT.md, ADRs, edge cases.
 
 **Output → P8**: decisiones → sdd-explore/propose; CONTEXT.md → spec; ADRs → sdd-design; edge cases → sdd-tasks. Pasar referencias (topic keys, path), NO contenido inline.
 
+**Test Plan (pactar seams antes de tests)**: El grill debe devolver una sección "Test Plan" al spec (P8) con:
+- Lista explícita de **seams** (interfaces públicas) que se van a probar
+- Justificación breve de cada seam (por qué se prueba ahí)
+- Los seams son el **contrato** del P7.2: el sub-agente de tests solo escribe tests en esos seams, NO inventa nuevos.
+- Anti-patterns de tests (implementation-coupled, tautological, horizontal slicing) → ver P7.2.
+
 ## Paso 7: TDD RED
 
 **MODERADO+ solamente.**
@@ -136,11 +142,17 @@ DELEGAR a `general` o `sdd-apply`.
 
 ```
 Tests TDD RED que DEBEN FALLAR con código actual.
-Tarea: {desc} | Brief: {P5} | Escenarios: {7.1}
+Tarea: {desc} | Brief: {P5} | Escenarios: {7.1} | Seams: {Test Plan P8}
 Skills: test-driven-development/SKILL.md (+ vitest/react/solidity testing según capa)
 Tests: implementación REAL deps internas, mock solo I/O, vi.useFakeTimers(),
 describir comportamiento DESEADO, al menos 1 test que FALLA.
 ```
+
+**Anti-patterns de tests (Matt Pocock — bloquear automáticamente):**
+
+1. **Code-coupled** — mocks internals, prueba private methods, o verifica por canal lateral (consultar DB en vez de usar el interface). Signo: el test falla con refactor sin cambio de comportamiento.
+2. **Tautológico** — el expected value se recalcule igual que el código lo hace (pasa por construcción). Expected values DEBEN venir de independiente: literal conocido, ejemplo del spec.
+3. **Horizontal slicing** — escribir todos los tests primero y luego toda la implementación. Tests bulk verifican comportamiento _imaginado_: pruebas la _forma_ de cosas en vez de comportamiento real. Trabajar en **vertical slices** — un test → una impl → repeat, cada test es una bala trazadora.
 
 **Por capa**: Worker → vi.fn() + real deps + mock I/O. Contracts → Hardhat + loadFixture. Frontend → pure functions.
 
@@ -231,6 +243,16 @@ Solo módulos modificados. Tests después de CADA cambio — si falla, revertir.
 
 Si algún punto falla → corregir ANTES de avanzar.
 
+### "The interface is the test surface"
+
+Si quieres testear más allá de un module's interface (por debajo de la seam), el module probablemente tiene la forma incorrecta. Propón deepening: reducir el interface y empujar complejidad a la implementation. Esta es la regla de [codebase-design](https://github.com/mattpocock/skills/tree/main/skills/engineering/codebase-design) de Matt Pocock.
+
+Criterios:
+- **Shallow module** (interface casi tan complejo como la implementation) → propuesta de refactor hacia deepening
+- **Test past the interface** → el module está mal formado para testing
+- **One adapter only** → si solo hay un adapter, la seam es hipotética, no introducirla hasta que haya un segundo adapter real
+- Si un module es shallow pero no deepening viable → reportar como mejora post-merge (no bloquea GREEN)
+
 ### Regla anti-aplazamiento
 
 Bug/anti-patron/code smell en archivo que estás tocando → **RESUÉLVLO**. No etiquetar "pre-existente"/"fuera del scope". Excepción: problema demasiado grande → ASK al director + Engram `tech-debt/{modulo}/{slug}`.
@@ -268,16 +290,37 @@ mem_save: title="Verbo + que" | type=* | scope=project | topic_key="cat/slug"
 content: Qué / Por qué / Dónde / Aprendido
 ```
 
+## Paso 13.5: Abrir Pull Request
+
+**MODERADO obligatoriamente. SUSTANCIAL obligatoriamente. TRIVIAL opcional.**
+
+Tras P13, crear PR desde la rama actual hacia `main`. El PR se abre con la narrativa del P12 como body:
+
+```bash
+gh pr create --base main --head $BRANCH \
+  --title "$(conventional commit title)" \
+  --body-file <desglose P12>
+```
+
+**Obligaciones P13.5**:
+- Commit work-unit previo a `gh pr create` (NO staged-only)
+- Título conventional 70ch, scope de AGENTS.md
+- Body incluye: qué se hizo, cómo se abordó, cómo se verificó (P12)
+- Reportar PR `#N` al final del output de enforce-skills
+- Si no hay `gh` disponible o falla: WARN + continuar sin PR
+
+**Excepción**: si la rama ya tiene un PR abierto para `main`, NO crear duplicado. Anotarlo y continuar.
+
 ## Cierre del pipeline
 
-Tras P13 → `question` tool:
+Tras P13 → `question` tool (el PR ya está abierto):
 
 | Opción | Acción |
 |--------|--------|
-| Enterprise review | `/enterprise-review` |
+| Enterprise review | `/enterprise-review` → detecta PR abierto (o `#N`) |
 | Ship | `/ship` |
 | Ship (dry-run) | `/ship --dry-run` |
-| Detener | Cerrar pipeline |
+| Detener | Cerrar pipeline, PR queda abierto |
 
 SUSTANCIAL → Enterprise review primero. MODERADO/TRIVIAL → Ship directo.
 
@@ -319,6 +362,7 @@ Fail-forward (Engram, LSP, SDD), fail-stop (tests, rama git).
 18. Grill antes de TDD — SUSTANCIAL siempre, MODERADO si `grill: needed`
 19. Domain-modeling transversal — grill-with-docs en P2C
 20. Orchestrator delega P5/P6.5/P7/P8/P9/P10/P11
+21. MODERADO/SUSTANCIAL siempre abre PR (P13.5), nunca mergea directo
 
 ---
 

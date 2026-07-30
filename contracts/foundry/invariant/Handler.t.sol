@@ -34,8 +34,9 @@ contract VaultHandler is Test {
     // VRF tracking
     mapping(uint256 => bytes32) public duelToReqHash;
 
-    // For VRF idempotency — tracks if a duplicate callback was attempted
-    uint256 public ghost_duplicateResolveAttempts;
+    // No ghost tracking needed above — actor count verified at createDuel entry
+
+    error NeedTwoActors();
 
     // Constants
     uint256 private constant MIN_DEPOSIT = 1e6;
@@ -83,21 +84,23 @@ contract VaultHandler is Test {
 
     /// @notice Create a duel between two random actors via operator.
     function createDuel(uint256 p1Seed, uint256 p2Seed, uint8 tierId, uint8 gameType) external {
+        if (actors.length <= 1) revert NeedTwoActors();
         address p1 = actors[bound(p1Seed, 0, actors.length - 1)];
         address p2 = actors[bound(p2Seed, 0, actors.length - 1)];
-        while (p1 == p2 && actors.length > 1) {
+        while (p1 == p2) {
             p2Seed++;
             p2 = actors[bound(p2Seed, 0, actors.length - 1)];
         }
 
-        uint256 amount = _tierAmount(tierId);
+        uint8 boundedTier = uint8(bound(uint256(tierId), 0, 9));
+        uint256 amount = _tierAmount(boundedTier);
         uint256 bal1 = vault.balances(p1);
         uint256 bal2 = vault.balances(p2);
         if (bal1 < amount || bal2 < amount) return;
 
         address operator = address(this);
         vm.startPrank(operator);
-        vault.createDuel{value: VRF_FEE}(p1, p2, gameType, tierId);
+        vault.createDuel{value: VRF_FEE}(p1, p2, gameType, boundedTier);
         vm.stopPrank();
 
         activeDuelCount++;
@@ -110,7 +113,7 @@ contract VaultHandler is Test {
         if (nextId == 0) return;
         bytes32 reqHash = bytes32(nextId);
         uint256 seedVal = bound(seed, 1, type(uint256).max);
-        mockVRF.fulfillDeterministic(reqHash, seedVal);
+        mockVRF.fulfill(reqHash, seedVal);
         activeDuelCount--;
         escrowOf[activeDuelCount + 1] = 0;
     }
@@ -121,9 +124,7 @@ contract VaultHandler is Test {
         if (nextId == 0) return;
         bytes32 reqHash = bytes32(nextId);
         uint256 seedVal = bound(seed, 1, type(uint256).max);
-        ghost_duplicateResolveAttempts++;
         mockVRF.fulfillTwice(reqHash, seedVal);
-        ghost_duplicateResolveAttempts--;
     }
 
     // ============ Ghost state readers ============

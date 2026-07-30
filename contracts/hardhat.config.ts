@@ -21,10 +21,8 @@ export default defineConfig({
     version: '0.8.28',
     settings: {
       optimizer: { enabled: true, runs: 200 },
-      evmVersion: 'cancun',
-      // Habilita storageLayout en build-info para el gate de
-      // `scripts/storage-layout/cli.ts` (P1.1.c). Sin esto, solc omite
-      // el bloque y el gate falla con error claro.
+      // Ronin L2 runtime uses OP Stack fork — solc compiler default is sufficient.
+      // No explicit evmVersion needed; bytecode is forward-compatible.
       outputSelection: {
         '*': {
           '*': ['storageLayout', 'abi', 'evm.bytecode', 'evm.deployedBytecode', 'metadata'],

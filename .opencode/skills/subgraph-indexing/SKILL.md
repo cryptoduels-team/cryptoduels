@@ -329,7 +329,6 @@ Pagination: use `first` + `skip` or cursor-based (`where: { id_gt: $lastId }`). 
 | Goldsky Turbo | Streaming pipelines sub-segundo | **Sí** — mainnet confirmado | No | Pipelines de alta performance, no Edge RPC |
 | SubQuery | Hosted + SQD Network (gratis) | **Sí** — mainnet + testnet confirmado | No | Open-source; SDK indexador; usado en proyectos Ronin existentes; 3.9x más rápido que The Graph |
 | Envio HyperIndex | Hosted managed | **Sí** — via RPC (no HyperSync) | No | HyperSync pendiente para Ronin; TypeScript handlers; HyperSync requiere API token; usar drpc.org para production RPC |
-| Ormi (0xGraph) | Hosted managed | ? (site no disponible 2026-07-28) | No | Sub-30ms latency; compatible con spec subgraph existente; verificar disponibilidad antes de usar |
 | Alchemy Subgraphs (ex-Satsuma) | Hosted (centralizado) | ? (verificar dashboard) | No | Absorbido por Alchemy 2024; mismo formato subgraph |
 | Subsquid (SQD) | Decentralized datalake | **Sí** — 200+ EVM vía RPC; Ronin L2 (OP Stack) apto | No | TypeScript handlers; hasta 150k bloques/s históricos; ideal para analytics masivos |
 | Self-hosted Graph Node | Docker, infraestructura propia | Cualquier EVM | No | Control total; overhead ops; puede aceptar `ronin` aunque no esté en supported networks |
@@ -394,7 +393,6 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Goldsky CLI Windows | En Windows: `npm install -g @goldskycom/cli` (no `curl | sh`). |
 | Envio HyperIndex RPC para Ronin | Ronin via RPC (no HyperSync). Configurar `rpc: https://ronin.drpc.org` (no usar chainlist.org endpoints en production). HyperSync pendiente. |
 | Envio HyperSync requiere API token | HyperSync requiere token de `https://envio.dev/app/api-tokens`. Envio Cloud no requiere token personalizado. |
-| Ormi no disponible (2026-07-28) | `ormi.network` devuelve 502 — verificar disponibilidad antes de depender de este servicio. |
 
 ## 12. Anti-Patterns
 
