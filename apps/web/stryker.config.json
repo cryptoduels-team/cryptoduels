@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "packageManager": "pnpm",
+  "testRunner": "vitest",
+  "reporters": ["progress", "clear-text", "html"],
+  "coverageAnalysis": "perTest",
+  "mutate": [
+    "src/**/*.ts",
+    "!src/**/*.test.ts",
+    "!src/**/*.spec.ts",
+    "!src/pages/**",
+    "!src/entry/**",
+    "!src/components/**/*.tsx"
+  ],
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/.next/**",
+    "**/*.config.ts",
+    "**/e2e/**",
+    "**/test/**"
+  ],
+  "thresholds": {
+    "high": 80,
+    "low": 65,
+    "break": 75
+  }
+}

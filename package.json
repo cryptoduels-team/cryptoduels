@@ -32,12 +32,21 @@
     "test:storage-drift": "node --test scripts/check-storage-on-dep-bump.test.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
     "test:file-size": "node --test scripts/check-file-size.test.mjs",
-    "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts"
+    "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
+    "test:bdd": "node scripts/run-bdd.mjs",
+    "mutation:web": "pnpm --filter web run test:mutation"
   },
   "devDependencies": {
+    "@cucumber/cucumber": "^13.2.0",
     "@biomejs/biome": "^2.5.5",
     "turbo": "^2.10.7",
     "typescript": "~6.0.3",
-    "vite": "^8.1.5"
+    "vite": "^8.1.5",
+    "tsx": "^4.23.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "@babel/core": "~7.29.0"
+    }
   }
 }

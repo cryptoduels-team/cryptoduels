@@ -12,6 +12,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:mutation": "node node_modules/@stryker-mutator/core/bin/stryker.js run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
@@ -72,6 +73,8 @@
     "tailwindcss": "4.2.4",
     "typescript": "~6.0.3",
     "undici": "^7.29.0",
-    "vitest": "4.1.10"
+    "vitest": "4.1.10",
+    "@stryker-mutator/core": "^9.2.0",
+    "@stryker-mutator/vitest-runner": "^9.2.0"
   }
 }

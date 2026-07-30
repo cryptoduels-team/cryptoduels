@@ -98,6 +98,10 @@ CLAUDE.local.md
 
 # Vitest coverage (F3-G1 GATE-B observatorio)
 
+# Stryker mutation reports (F3-G1)
+stryker-report/
+# Cucumber BDD reports (generated, not versioned)
+specs/reports/
 # GGA cache
 .gga
 
