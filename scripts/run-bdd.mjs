@@ -181,9 +181,13 @@ async function main() {
   const cucumberCli = [
     // TypeScript loader
     '--require-module', 'tsx',
-    // Step defs
+    // World + hooks + support
     '--require', 'specs/support/bdd-setup.ts',
-    '--require', 'specs/step-definitions/duel-matching.steps.ts',
+    '--require', 'specs/support/hooks.ts',
+    '--require', 'specs/support/bdd-fixture-helpers.ts',
+    // Domain step definitions (auto-glob)
+    '--require', 'specs/step-definitions/**/*.ts',
+    // BDD bridge helpers
     '--require', 'apps/worker/tests/bdd-helpers.ts',
     // Format config
     '--format', 'progress',

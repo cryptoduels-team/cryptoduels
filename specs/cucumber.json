@@ -14,5 +14,13 @@
   "retry": {
     "limit": 2,
     "filter": true
-  }
+  },
+  "requireModule": ["tsx"],
+  "require": [
+    "specs/support/bdd-setup.ts",
+    "specs/support/hooks.ts",
+    "specs/support/bdd-fixture-helpers.ts",
+    "specs/step-definitions/**/*.ts",
+    "apps/worker/tests/bdd-helpers.ts"
+  ]
 }
