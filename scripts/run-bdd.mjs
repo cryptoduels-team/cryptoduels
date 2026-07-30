@@ -183,7 +183,7 @@ async function main() {
     '--require', 'specs/support/bdd-setup.ts',
     '--require', 'specs/step-definitions/duel-matching.steps.ts',
     '--require', 'apps/worker/tests/bdd-helpers.ts',
-    // Base config (paths, format, strict, etc.)
+    // Base config
     '--require', 'specs/cucumber.json',
     // Filtered features
     ...featurePaths,
@@ -193,9 +193,12 @@ async function main() {
     ...(flags.parallel > 0 ? ['--parallel', String(flags.parallel)] : []),
   ]
 
+  // Invoke cucumber CLI binary (not node directly — node doesn't understand
+  // cucumber's --require-module, --require, etc. flags). We spawnSync the
+  // cucumber.js bin so all CLI flags are handled by cucumber itself.
   const result = spawnSync(
     'node',
-    cucumberArgs,
+    [join(root, 'node_modules', '@cucumber', 'cucumber', 'bin', 'cucumber.js'), ...cucumberArgs],
     {
       cwd: root,
       stdio: flags.quiet ? 'pipe' : 'inherit',
