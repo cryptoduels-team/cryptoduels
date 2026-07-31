@@ -6,7 +6,11 @@
     "esModuleInterop": true,
     "strict": true,
     "skipLibCheck": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "ignoreDeprecations": "6.0",
+    "paths": {
+      "@cryptoduels/shared/*": ["../packages/shared/*"]
+    }
   },
   "include": ["step-definitions/**/*.ts", "features/**/*.feature"]
 }

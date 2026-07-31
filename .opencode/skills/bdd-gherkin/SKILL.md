@@ -1,0 +1,161 @@
+---
+name: bdd-gherkin
+description: "Escribir features Gherkin y step definitions Cucumber en CryptoDuels — estructura specs/, BDDWorld, runner, CI, convenciones español RAE. Trigger: crear/modificar features .feature, step definitions, escenarios BDD, Cucumber Expressions, tags, @bdd, run-bdd, test:bdd."
+trigger: "cuando escribas features Gherkin, step definitions Cucumber, o escenarios BDD en specs/"
+scope: shared
+auto_invoke:
+  - "escribir feature Gherkin"
+  - "crear step definitions"
+  - "añadir escenarios BDD"
+  - "corregir tests BDD"
+  - "run-bdd"
+---
+
+# BDD/Gherkin — CryptoDuels
+
+## Contexto del Proyecto (CryptoDuels)
+
+Sistema BDD con Cucumber 13.2 + `tsx` loader + TypeScript ~6.0, runnable con `pnpm test:bdd`. Roadmap en `docs/bdd-roadmap/` (00-07, ~630 escenarios planeados); infraestructura (fase 00) completada, escenarios por dominio en progreso.
+
+```
+specs/
+├── cucumber.json                  # Config Cucumber (strict, parallel 4, tags, retry)
+├── tsconfig.json                  # TS para step definitions (CommonJS, strict)
+├── features/<dominio>/            # Gherkin .feature (inglés keywords, español RAE)
+└── support/
+    ├── bdd-world-model.ts         # BDDWorld: estado tipado por escenario (USAR ESTE)
+    ├── bdd-setup.ts               # Re-export legacy (DEPRECATED)
+    ├── hooks.ts                   # Before @bdd: reset + boot worker; After: cleanup
+    └── bdd-fixture-helpers.ts     # Factories de datos
+scripts/run-bdd.mjs                # Runner (parallel, shard, tags, module, lcov)
+.github/workflows/bdd.yml          # CI: core + shards 4 + LCOV + artifacts
+apps/worker/tests/bdd-helpers.ts   # Bridge worker ↔ BDD (mocks, boot, players)
+```
+
+Los step definitions viven en `specs/step-definitions/<dominio>/` (shared, matchmaking, duels, events, ws, auth). Los `Then` de verificación usan estado del `BDDWorld`, NO IO async del worker (ver Anti-Patrones).
+
+## Conceptos Clave
+
+- **Gherkin keywords en inglés**: `Feature`, `Scenario`/`Example`, `Given`, `When`, `Then`, `And`/`But`, `Background`, `Scenario Outline`, `Examples`. Los **keywords son fijos** (no localizados); el **texto de dominio en español** (norma RAE, sin title case: "Cara o cruz", no "Cara o Cruz").
+- **Keywords sin significado de emparejamiento**: Cucumber ignora `Given/When/Then/And` al buscar el step definition — solo importa el texto restante. No puedes registrar dos steps con el mismo texto aunque uno sea Given y otro Then (ambigüedad).
+- **Cucumber Expressions vs Regex**: Cucumber soporta ambos pero NO se mezclan en el mismo expression. El proyecto usa mayormente **regex literal** (`/texto...$/`) con captura `"([^"]*)"`. Expressions: `{int}`, `{float}`, `{word}`, `{string}`, `{}` (anónimo), `{bigdecimal}`, `{biginteger}`; paréntesis = texto opcional/alternativa (`cucumber(s)`, `belly/stomach`); escapar `\(` y `\{`.
+- **World model**: Cucumber crea un `World` nuevo por escenario (aislamiento). CryptoDuels usa `BDDWorld` (extiende `World` de `@cucumber/cucumber`) con `state: BDDWorldState` tipado. **Nunca uses arrow functions** en hooks/steps: pierden el `this` del World.
+- **Step results**: `passed`, `undefined` (sin step definition), `pending` (`return 'pending'`), `failed` (throw/Error), `skipped`, `ambiguous` (2+ step definitions matchean). Con `strict: true`, undefined/pending/ambiguous hacen fallar el run.
+- **Tags**: `@tag` sobre Feature/Rule/Scenario/Outline/Examples; **herencia** de Feature → escenarios. Filtro base del proyecto: `@bdd and not @skip`.
+
+## Patrones y Best Practices
+
+### Escribir un feature (.feature)
+
+1. **Un solo `Feature:` por archivo**, con descripción libre (rol/quiero/para) en español.
+2. **Título de Feature y Scenario en español**; tags obligatorias: `@bdd` (hook de arranque) + `@critical`/`@important` según roadmap.
+3. **3-5 steps por escenario**; `Given` = contexto, `When` = acción/evento, `Then` = outcome observable.
+4. Para variantes de datos usa `Scenario Outline` + `Examples` con `<param>` (el proyecto ya lo hace con `"<wallet>"`, `"<tier>"`).
+
+```gherkin
+@bdd
+Feature: Duelo matching
+
+  Como jugador
+  Quiero ser emparejado con otro jugador de mi tier
+  Para poder iniciar un duelo
+
+  @bdd
+  Scenario Outline: Duelo matching por tier
+    Given un jugador conectado con wallet "<wallet>"
+    When el jugador busca un duelo en tier "<tier>"
+    Then debería recibir un emparejamiento válido
+    And el emparejamiento debe ser del mismo tier "<tier>"
+
+    Examples:
+      | wallet | tier   |
+      | 0xABC  | TIER_1 |
+```
+
+### Escribir step definitions (.ts)
+
+1. **Ubicación por dominio**: `specs/step-definitions/<dominio>/` (shared para pasos reutilizables entre dominios; matchmaking, duels, events, ws, auth para los específicos).
+2. **Fichero por categoría**: `<verbo>-<tema>.ts` (`given-a-player-logged-in.ts`, `when-a-player-joins-queue.ts`, `then-the-player-is-matched.ts`, `duels-when.ts`, `auth-then.ts`).
+3. **Regex literal**, texto exacto del feature (acentos y "del mismo" incluidos — ver Anti-Patrones). Captura con `"([^"]*)"` y tipa el parámetro como `string`.
+4. **Función declarada** (no arrow) con `this: BDDWorld`; lee/escribe `this.state`; usa helpers tipados del World (`this.queue`, `this.getActiveWorker()`) para evitar casts.
+5. **Imports relativos** desde `specs/step-definitions/<dominio>/`: soporte `../../support/bdd-world-model.js` y bridge `../../../apps/worker/tests/bdd-helpers.js` (**3 niveles** — ver Anti-Patrones). En TS con tsx usa siempre extensión `.js` en imports locales.
+6. **Then síncronos**: las aserciones leen `this.state.*` (snapshots que el When ya dejó); no hagas llamadas async al worker en Then (regresión R2 del proyecto — ver Anti-Patrones).
+7. Antes de cada escenario, `hooks.ts` (tag `@bdd`) resetea `Object.assign(this.state, {...})` y arranca `bootBDDWorker()`; el `After` hace cleanup con timeout 30s. No dupliques ese reset.
+
+```ts
+// specs/step-definitions/duels/duels-when.ts
+import { When } from '@cucumber/cucumber';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+
+When(/se cancela el duelo$/, async function (this: BDDWorld) {
+  const saga = this.state.saga;
+  if (!saga?.started) throw new Error('No active duel — create first with "se crea el duelo"');
+  saga.compensated = false;
+  this.state.duelState = { status: 'CANCELLED', id: 'cancelled' };
+  this.state.wsMessages.push({ type: 'duel:cancelled', payload: { duelId: 'cancelled' } });
+});
+```
+
+### Bridge con el worker (`apps/worker/tests/bdd-helpers.ts`)
+
+- `bootBDDWorker()` → `{ matchmaking, duelCreator, cleanup }` con RPC mockeado (sin IO real).
+- `createBDDPlayer(wallet, tierName?, gameType?)` → `BDDPlayer` normalizando el address a 42 chars.
+- `makePlayerFactory()` → emite addresses secuenciales; `seededMatch(queue, tierId, gameType)` añade 2 jugadores y devuelve ambos.
+- `resolveTierId('TIER_1'|...)` → número; valida contra `TIER_NAMES` y lanza error descriptivo.
+- Los mocks son **minimales** (PublicClient/WalletClient sin vitest) — si un método no está mockeado lanza `NotImplemented`. Extiende el mock antes de asumir que un flujo funciona.
+
+### Ejecutar
+
+```bash
+pnpm test:bdd                      # run completo (config cucumber.json)
+node scripts/run-bdd.mjs --module matchmaking   # solo un módulo
+node scripts/run-bdd.mjs --tags "@critical"     # override tags
+node scripts/run-bdd.mjs --shard 1/4            # shard (CI)
+node scripts/run-bdd.mjs --lcov                 # LCOV en reports/bdd-coverage/
+node scripts/run-bdd.mjs --quiet                # CI-friendly
+```
+
+- Exit code ≠ 0 si falla cualquier escenario (strict) o si en parallel el pass-rate < 90%.
+- Reportes en `reports/cucumber-report.{json,html}` y `reports/cucumber-results.xml` (JUnit).
+- CI (`bdd.yml`) corre en push a `main`/PRs que toquen `specs/**`, `run-bdd.mjs`, `bdd-helpers.ts`, `apps/worker/src/**`.
+
+### Verificación previa al commit
+
+- Corre local `pnpm test:bdd` (o `node scripts/run-bdd.mjs --module <tu-dominio>`) y confirma exit 0.
+- `node scripts/run-bdd.mjs --dry-run` no está soportado en este runner; para detectar steps undefined sin ejecutar usa `--tags "@bdd"` y revisa la salida (undefined = amarillo en progress).
+- `reports/` no está en `.gitignore`: no lo commitees (añade a .gitignore si se te olvida).
+- Recuerda que el hook GGA pre-commit revisa el archivo completo: no toques líneas ajenas o el commit puede quedar bloqueado con findings pre-existentes.
+
+## Anti-Patrones
+
+| Anti-patrón | Por qué | Correcto |
+|---|---|---|
+| Import bridge con `../../` | Desde `specs/step-definitions/shared/` resuelve a `specs/apps/...` inexistente; el runner tsx aborta en el primer archivo del glob (bug real CI #891) | `../../../apps/worker/tests/bdd-helpers.js` |
+| Drift de frase entre feature y step | Feature dice "el emparejamiento debe ser del mismo tier" y step registra "de tier" → escenario undefined (bug real #891) | Texto idéntico, con acentos y "del mismo" |
+| `{int}`/`{string}` dentro de `(...)` opcional | Cucumber 13.x lanza `CucumberExpressionError` (descubierto en auth-wallet) | Regex separado o un solo patrón con captura |
+| Regex ambiguo `===?` junto a `==` | Cucumber reporta duplicate patterns / match ambiguo (descubierto en duel-lifecycle) | Anclar `$` y capturar variantes explícitas |
+| `enum` en specs/ | Node 22 strip-only rechaza TS enum | `as const` + union type |
+| `return 'pending'` | Cucumber lo auto-genera; con `strict: true` rompe el run | Implementar el step o eliminar |
+| Arrow functions en hooks/steps | Pierden `this` del World → Cannot read state | `function (this: BDDWorld) {}` |
+| IO async en Then | Steps Then deben verificar estado observable; IO async los hace flaky y mezcla responsabilidades (corregido en R2 review) | El When ejecuta la acción y guarda snapshot; el Then asevera `this.state` |
+| Estado global/static compartido | Fuga entre escenarios → brittle y no aislados | Todo en `this.state` reseteado por el Before hook |
+| Paso con texto duplicado | Ambigüedad aunque sea Given vs Then (keywords ignoradas en match) | Frases distintas y no ambiguas |
+| `--binary`/`--format` raros o `path` absoluto en cucumber.json | El runner usa paths relativos a la raíz; paths absolutos rompen shards | Mantén cucumber.json como está; usa flags del runner |
+
+## Árbol de Decisión
+
+- ¿Nuevo escenario de un dominio ya cubierto? → Añadir al `.feature` existente del dominio (usar `Scenario Outline` si cambia datos) → verificar que el step ya exista en `step-definitions/<dominio>/`; si no, crearlo.
+- ¿Nuevo dominio/feature? → Crear `specs/features/<dominio>/<tema>.feature` + steps en `specs/step-definitions/<dominio>/`; añadir alias en `MODULE_PATHS` de `scripts/run-bdd.mjs` solo si quieres filtrado `--module`.
+- ¿Paso reutilizable entre dominios (login, balance, cola, duelo, WS, eventos)? → `specs/step-definitions/shared/`.
+- ¿Necesitas estado compartido entre Given/When/Then? → Añadir campo tipado a `BDDWorldState` en `bdd-world-model.ts` y reset en `hooks.ts`.
+- ¿Nuevo mock del worker? → Extender `apps/worker/tests/bdd-helpers.ts` (mockPublicClient/mockWalletClient/bootBDDWorker).
+- ¿Feature file nuevo y CI no lo detecta? → Verificar que toque `specs/**` (paths del workflow ya lo cubren) y que la tag `@bdd` esté en Feature o Scenario.
+- ¿Dudas de sintaxis Gherkin/Expressions? → Ver `references/gherkin-reference.md`.
+
+## Mapa de Contenido
+
+| Archivo | Descripción | Cuando leer |
+|---|---|---|
+| `references/gherkin-reference.md` | Referencia Gherkin + Cucumber (keywords, step arguments, tags, hooks, Expressions, parallel) | Antes de escribir features/step definitions complejos |
+| `references/rules.yaml` | Contrato verificable para `verify-skills` | Ejecutar `verify-skills` |
+| `docs/bdd-roadmap/*.md` | Checklist de escenarios por dominio (00-07) | Al planear qué escenario implementar |

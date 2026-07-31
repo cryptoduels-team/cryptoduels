@@ -5,7 +5,7 @@
  *
  * Steps:
  *   Then /deberia recibir un emparejamiento$/
- *   Then /el emparejamiento debe ser de tier "([^"]*)"$/
+ *   Then /el emparejamiento debe ser del mismo tier "([^"]*)"$/
  *   Then /los jugadores deben ser diferentes$/
  */
 
@@ -46,7 +46,7 @@ Then(
  * Resolves the tier label string to a numeric ID and compares.
  */
 Then(
-  /el emparejamiento debe ser de tier "([^"]*)"$/,
+  /el emparejamiento debe ser del mismo tier "([^"]*)"$/,
   function (this: BDDWorld, tierLabel: string) {
     const expectedTier = resolveTierId(tierLabel);
     const match = this.state.match;
