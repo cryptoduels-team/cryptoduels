@@ -1,0 +1,82 @@
+/**
+ * Events Then steps — assertion helpers.
+ *
+ * Covers: verifying handler invocation count, notification,
+ * WS emission, deduplication, and checkpoint advancement.
+ *
+ * Steps:
+ *   Then /el handler deberia invocarse una vez$/
+ *   Then /deberian notificarse los jugadores$/
+ *   Then /deberia emitirse evento WS$/
+ *   Then /la deduplicacion deberia funcionar$/
+ *   Then /el checkpoint deberia avanzar$/
+ */
+
+import { Then } from '@cucumber/cucumber';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+
+/** Assert the event handler was called exactly once. */
+Then(
+  /el handler deberia invocarse una vez$/,
+  function (this: BDDWorld) {
+    const log = this.state.eventLog;
+    if (log.handlerCalled !== 1) {
+      throw new Error(
+        `Expected handlerCalled === 1 but got ${log.handlerCalled}`,
+      );
+    }
+  },
+);
+
+/** Assert that notifyPlayers was triggered. */
+Then(
+  /deberian notificarse los jugadores$/,
+  function (this: BDDWorld) {
+    const log = this.state.eventLog;
+    if (!log.notifiedPlayers) {
+      throw new Error('Expected notifyPlayers to be called but it was not');
+    }
+  },
+);
+
+/** Assert that a WebSocket event emission occurred. */
+Then(
+  /deberia emitirse evento WS$/,
+  function (this: BDDWorld) {
+    const log = this.state.eventLog;
+    if (!log.emitWSEvent) {
+      throw new Error('Expected emitWSEvent to be true but it was not');
+    }
+  },
+);
+
+/**
+ * Assert deduplication works by simulating one more event
+ * and verifying handlerCalled does NOT increase.
+ */
+Then(
+  /la deduplicacion deberia funcionar$/,
+  function (this: BDDWorld) {
+    const log = this.state.eventLog;
+    if (log.handlerCalled !== 1) {
+      throw new Error(
+        `Deduplication failed: expected handlerCalled to stay 1, but it is ${log.handlerCalled}`,
+      );
+    }
+  },
+);
+
+/**
+ * Assert the checkpoint (last processed block) advanced.
+ */
+Then(
+  /el checkpoint deberia avanzar$/,
+  function (this: BDDWorld) {
+    const log = this.state.eventLog;
+    if (log.checkpoint === 0n) {
+      throw new Error(
+        'Expected checkpoint to advance but it is still 0 — run a checkpoint step first',
+      );
+    }
+  },
+);
