@@ -7,4 +7,4 @@
  * @deprecated Use bdd-world-model.ts for the extended world model.
  */
 
-export { BDDWorld, BDDWorldState } from './bdd-world-model.js';
+export { BDDWorld, BDDWorldState, DuelLifecycleStatus } from './bdd-world-model.js';
