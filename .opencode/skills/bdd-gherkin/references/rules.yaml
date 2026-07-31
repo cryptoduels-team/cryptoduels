@@ -1,0 +1,88 @@
+# Reglas verificables — Skill: bdd-gherkin
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: bdd-gherkin/version/cucumber
+    type: version
+    target: package.json
+    expect: "@cucumber/cucumber@^13.2.0"
+    description: "CryptoDuels usa @cucumber/cucumber ^13.2.0 (verificado 2026-07-31)."
+    severity: error
+
+  - id: bdd-gherkin/version/tsx
+    type: version
+    target: package.json
+    expect: "tsx@^4.23.1"
+    description: "tsx loader ^4.23.1 requerido por requireModule del runner."
+    severity: error
+
+  - id: bdd-gherkin/config/strict
+    type: config
+    target: "specs/cucumber.json"
+    expect: "strict: true"
+    description: "strict: true — undefined/pending/ambiguous steps deben fallar el run."
+    severity: error
+
+  - id: bdd-gherkin/config/tags
+    type: config
+    target: "specs/cucumber.json"
+    expect: "tags: \"@bdd and not @skip\""
+    description: "Filtro de tags base: @bdd y nunca @skip."
+    severity: error
+
+  - id: bdd-gherkin/config/require-module
+    type: config
+    target: "specs/cucumber.json"
+    expect: "requireModule: [\"tsx\"]"
+    description: "TypeScript se carga vía tsx, no compilado."
+    severity: error
+
+  - id: bdd-gherkin/config/parallel
+    type: config
+    target: "specs/cucumber.json"
+    expect: "parallel: 4"
+    description: "Ejecución paralela 4 workers; pas-rate check 90% en runner."
+    severity: warn
+
+  - id: bdd-gherkin/anti-pattern/import-bridge-two-levels
+    type: anti-pattern
+    target: "specs/step-definitions/**/*.ts"
+    expect: "from '\\.\\./\\.\\./apps/worker/tests/bdd-helpers\\.js'"
+    description: "Import del bridge debe usar 3 niveles (../../../) desde specs/step-definitions — con ../../ (2 niveles) resuelve a specs/apps/... y rompe el runner (bug real #891). Regex anclado a los 2 niveles exactos para no matchear el import correcto."
+    severity: error
+
+  - id: bdd-gherkin/anti-pattern/pending
+    type: anti-pattern
+    target: "specs/step-definitions/**/*.ts"
+    expect: "return 'pending'"
+    description: "NUNCA dejar steps pendientes auto-generados — con strict: true rompen el run."
+    severity: error
+
+  - id: bdd-gherkin/anti-pattern/arrow-steps
+    type: anti-pattern
+    target: "specs/step-definitions/**/*.ts"
+    expect: "Given((.*)=>"
+    description: "Los steps deben usar function (this: BDDWorld) — las arrow functions pierden el this del World."
+    severity: error
+
+  - id: bdd-gherkin/anti-pattern/enum
+    type: anti-pattern
+    target: "specs/**/*.ts"
+    expect: "enum "
+    description: "Node 22 strip-only rechaza TS enum — usar as const + union type."
+    severity: error
+
+  - id: bdd-gherkin/pattern/world-type
+    type: pattern
+    target: "specs/step-definitions/**/*.ts"
+    expect: "BDDWorld"
+    description: "Los step definitions deben tipar this: BDDWorld y usar this.state."
+    severity: warn
+
+  - id: bdd-gherkin/config/world-constructor
+    type: config
+    target: "specs/support/hooks.ts"
+    expect: "setWorldConstructor(BDDWorld)"
+    description: "El World debe registrarse con setWorldConstructor para que this.state funcione."
+    severity: error

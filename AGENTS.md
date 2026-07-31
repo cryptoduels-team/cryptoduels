@@ -42,7 +42,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity) | `blockchain-game-security` |  |
 | Writing invariant or property-based tests | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
 | revisar seguridad de contratos | `contract-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, end... |
-| deploy en Saigon/mainnet | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, hagas post... |
+| deploy en Saigon/mainnet | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o hagas po... |
 | Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge | `foundry-fuzz-testing` |  |
 | Deploying or configuring Gnosis Safe on Ronin | `gnosis-safe-multisig` | cuando se configura ownership multisig o se ejecutan upgrades via Safe |
 | run slither on contracts | `slither-analysis` |  |
@@ -89,6 +89,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when relevant: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag | `next-cache-components` |  |
 | implementar rate limiting API | `nextjs-rate-limiting-protection` | cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js |
 | migrar a Next.js 16 | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
+| Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI | `playwright-best-practices` |  |
 | Setting up PWA for mobile users | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
 | verificar UI antes de ship | `qa-visual` | cuando hagas QA visual, smoke testing, visual regression, o verificacion de U... |
 | Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router | `react-component-testing` |  |
@@ -110,6 +111,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Accion | Skill | Trigger |
 |--------|-------|---------|
 | disenar API REST/GraphQL/tRPC | `api-patterns` | cuando disenes APIs, elijas entre REST/GraphQL/tRPC, o configures versionado/... |
+| escribir feature Gherkin | `bdd-gherkin` | cuando escribas features Gherkin, step definitions Cucumber, o escenarios BDD... |
 | implementar clean architecture | `clean-architecture` | cuando implementes SOLID, arquitectura hexagonal, ports/adapters, o DDD |
 | escribir codigo limpio | `clean-code` | cuando escribas codigo nuevo, revises calidad, o refactorices para claridad |
 | Defining WebSocket message schemas | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
@@ -138,18 +140,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | analizar vulnerabilidades OWASP | `vulnerability-scanner` | cuando analices vulnerabilidades, OWASP, supply chain security, SBOM, SLSA, S... |
 | Trigger: When using Zod for validation - breaking changes from v3 | `zod-4` |  |
 
-### Other (fullstack)
-
-| Accion | Skill | Trigger |
-|--------|-------|---------|
-| Implementing Redis caching for the worker | `caching-strategies` | cuando se implementa caching o se optimizan queries repetitivas |
-
-### Other (all)
-
-| Accion | Skill | Trigger |
-|--------|-------|---------|
-| Verifying skill compliance against codebase | `verify-skills` | cuando se quiere verificar que el proyecto cumple lo documentado en las skills |
-
 ### Other (web3)
 
 | Accion | Skill | Trigger |
@@ -166,6 +156,18 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Accion | Skill | Trigger |
 |--------|-------|---------|
 | improve SEO | `seo` |  |
+
+### Other (fullstack)
+
+| Accion | Skill | Trigger |
+|--------|-------|---------|
+| Implementing Redis caching for the worker | `caching-strategies` | cuando se implementa caching o se optimizan queries repetitivas |
+
+### Other (all)
+
+| Accion | Skill | Trigger |
+|--------|-------|---------|
+| Verifying skill compliance against codebase | `verify-skills` | cuando se quiere verificar que el proyecto cumple lo documentado en las skills |
 
 <!-- skill-sync:end -->
 

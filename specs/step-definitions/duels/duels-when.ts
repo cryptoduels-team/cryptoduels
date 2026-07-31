@@ -13,8 +13,6 @@
 
 import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { resolveTierId } from '../../../apps/worker/tests/bdd-helpers.js';
 
 /** Cancel a duel. */
 When(
