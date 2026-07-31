@@ -5,13 +5,13 @@
  *
  * Steps:
  *   Then /deberia recibir un emparejamiento$/
- *   Then /el emparejamiento debe ser de tier "([^"]*)"$/
+ *   Then /el emparejamiento debe ser del mismo tier "([^"]*)"$/
  *   Then /los jugadores deben ser diferentes$/
  */
 
 import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { resolveTierId } from '../../apps/worker/tests/bdd-helpers.js';
+import { resolveTierId } from '../../../apps/worker/tests/bdd-helpers.js';
 
 /**
  * Then the player should receive a match.
@@ -46,7 +46,7 @@ Then(
  * Resolves the tier label string to a numeric ID and compares.
  */
 Then(
-  /el emparejamiento debe ser de tier "([^"]*)"$/,
+  /el emparejamiento debe ser del mismo tier "([^"]*)"$/,
   function (this: BDDWorld, tierLabel: string) {
     const expectedTier = resolveTierId(tierLabel);
     const match = this.state.match;
