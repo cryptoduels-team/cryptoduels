@@ -293,10 +293,10 @@ When(/^el jugador intenta depositar en Vault Ronin USDC del Mainnet$/, function 
 
 When(/^el jugador deposita (\d+) USDC del CCIP-USDC contract al vault$/, function (amount: string) {
   const s = auth();
-  s.depositAmount = parseInt(amount, 10);
+  s.depositAmount = Number(amount);
   s.depositSatoshis = usdcToSatoshis(amount);
   s.txConfirmed = true;
-  s.redisBalance = (s.redisBalance ?? 0) + parseInt(amount, 10);
+  s.redisBalance = (s.redisBalance ?? 0) + Number(amount);
   s.redisBalanceUpdated = true;
 });
 
