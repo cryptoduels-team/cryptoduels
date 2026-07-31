@@ -15,7 +15,6 @@
 
 import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import type { MatchResult } from '../../apps/worker/tests/bdd-helpers.js';
 
 /** Assert that a match result is present. */
 Then(

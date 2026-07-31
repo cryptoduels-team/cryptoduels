@@ -66,9 +66,11 @@ export function makePlayerFixture(): {
   return {
     build(label, tierName = 'TIER_1', balance = 100n) {
       const tierId = resolveTierId(tierName);
-      const padded = label.padEnd(38, 'a').slice(0, 40);
+      const padded = label.padEnd(40, 'a').slice(0, 40);
 
-      const address: `0x${string}` = `0x${padded}` as `0x${string}`;
+      // TEST FIXTURE: label-based address for BDD scenarios.
+      // Deterministic address from padded label — not a real wallet.
+      const address = `0x${padded}` satisfies `0x${string}`;
 
       const player: BDDPlayer = { address, tierId, gameType: 0 as GameType };
 

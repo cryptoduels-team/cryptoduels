@@ -14,7 +14,6 @@
 
 import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import type { MatchEventLog } from '../shared/types.js';
 
 /** Assert the event handler was called exactly once. */
 Then(
@@ -59,14 +58,9 @@ Then(
   /la deduplicacion deberia funcionar$/,
   function (this: BDDWorld) {
     const log = this.state.eventLog;
-    // Count what handlerCalled WOULD be without dedup:
-    const simulatedWithoutDedup = log.handlerCalled + 1;
-
-    // Simulate re-processing the same event (no dedup would give +1):
-    // but proper dedup keeps it at 1.
     if (log.handlerCalled !== 1) {
       throw new Error(
-        `Deduplication failed: expected handlerCalled to stay 1, but it is ${log.handlerCalled} (simulated without-dedup: ${simulatedWithoutDedup})`,
+        `Deduplication failed: expected handlerCalled to stay 1, but it is ${log.handlerCalled}`,
       );
     }
   },

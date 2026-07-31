@@ -45,7 +45,7 @@ When(
       throw new Error('No active duel — create first with "se crea el duelo"');
     }
 
-    saga.compensated = null;
+    saga.compensated = false;
     this.state.duelState = { status: 'RESOLVED', id: 'resolved' };
 
     this.state.wsMessages.push({

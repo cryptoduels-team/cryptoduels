@@ -23,7 +23,7 @@ Then(
     const messages = this.state.wsMessages;
 
     const found = messages.find(
-      (msg) => msg.type === expectedType || msg.type.startsWith(expectedType),
+      (msg) => msg.type === expectedType,
     );
 
     if (!found) {

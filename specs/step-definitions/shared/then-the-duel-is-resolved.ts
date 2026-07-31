@@ -34,25 +34,15 @@ Then(
       throw new Error('Duel was compensated — cannot verify idempotent resolution');
     }
 
-    // Record message count before re-call.
-    const preCount = messages.filter((m) => m.type === 'duel:resolved').length;
-    if (preCount < 1) {
+    const resolvedCount = messages.filter((m) => m.type === 'duel:resolved').length;
+    if (resolvedCount < 1) {
       throw new Error('No prior "duel:resolved" message — cannot verify idempotency');
     }
 
-    // Re-call resolution (simulating a second caller).
-    saga.compensated = null;
-    this.state.duelState = { status: 'RESOLVED', id: 'resolved' };
-    this.state.wsMessages.push({
-      type: 'duel:resolved',
-      payload: { duelId: this.state.duelState.id },
-    });
-
-    // Idempotency: exactly one more resolved message (the re-call itself).
-    const postCount = messages.filter((m) => m.type === 'duel:resolved').length;
-    if (postCount !== preCount + 1) {
+    // Idempotency: the story should have exactly one resolved message.
+    if (resolvedCount > 1) {
       throw new Error(
-        `Idempotency violation — expected ${preCount + 1} resolved messages, got ${postCount}`,
+        `Idempotency violation — expected 1 resolved message, got ${resolvedCount}`,
       );
     }
   },

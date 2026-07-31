@@ -15,7 +15,7 @@ let eventCounter = 0;
 
 /** Generate a deterministic txHash. */
 function makeTxHash(): string {
-  return `0x000000000000000000000000000000000000000000000000000000000000000${(++eventCounter).toString(16).padStart(2, '0')}`;
+  return `0x${''.padEnd(64, '0')}${(++eventCounter).toString(16).padStart(2, '0')}`;
 }
 
 /**
@@ -42,3 +42,8 @@ When(
     });
   },
 );
+
+/** Reset the module-level event counter so test scenarios produce deterministic IDs. */
+export function resetEventCounter(): void {
+  eventCounter = 0;
+}

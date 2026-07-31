@@ -67,6 +67,9 @@ export function createTypedStep(
     const raw = args[0] ?? '';
     switch (type) {
       case 'bigint': {
+        if (!raw) {
+          throw new Error(`createTypedStep: expected bigint value, got "${raw}"`);
+        }
         const parsed = BigInt(raw);
         handler(parsed);
         break;

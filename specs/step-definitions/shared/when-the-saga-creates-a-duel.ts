@@ -56,11 +56,9 @@ When(
 
       this.state.onChainEvents.push({
         type: 'DuelCreated',
-        txHash: txHash as string,
+        txHash,
       });
     } catch (error) {
-      // On BDD mock, createDuel may still make viem calls.
-      // Log the structured error for debugging but don't fail the scenario.
       this.state.wsMessages.push({
         type: 'saga:duel_failed',
         payload: {
@@ -68,8 +66,8 @@ When(
           tier,
         },
       });
-
       this.state.duelState = { status: 'FAILED', id: 'mock-failure' };
+      throw error; // Re-throw so Cucumber fails the step (not silently swallowed)
     }
   },
 );

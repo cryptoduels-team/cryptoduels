@@ -7,14 +7,13 @@
 
 import { After, Before, setWorldConstructor } from '@cucumber/cucumber';
 import { BDDWorld } from './bdd-world-model.js';
+import { resetEventCounter } from '../step-definitions/shared/when-event-arrives-from-chain.js';
 
 setWorldConstructor(BDDWorld);
 
 Before(
   { tags: '@bdd' },
   async function (this: BDDWorld) {
-    // Use Object.assign to mutate in place — prevents race conditions on retry
-    // since async steps may still hold a reference to the old state object.
     Object.assign(this.state, {
       player1: null,
       player2: null,
@@ -28,6 +27,7 @@ Before(
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
     });
+    resetEventCounter();
 
     try {
       const { bootBDDWorker } = await import('../../apps/worker/tests/bdd-helpers.js');

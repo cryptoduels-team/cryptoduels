@@ -14,7 +14,6 @@
 
 import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import type { MatchEventLog } from '../shared/types.js';
 
 /** Assert the duel is in ACTIVE state. */
 Then(

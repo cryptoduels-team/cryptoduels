@@ -12,7 +12,7 @@
 
 import { Given } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { createBDDPlayer, makePlayerFactory, resolveTierId } from '../../apps/worker/tests/bdd-helpers.js';
+import { createBDDPlayer, resolveTierId, ETH_ADDRESS_LENGTH } from '../../apps/worker/tests/bdd-helpers.js';
 
 /**
  * Given a connected player with a wallet label.
@@ -38,18 +38,25 @@ Given(
 Given(
   /un jugador con balance "([^"]*)" USDC$/,
   function (this: BDDWorld, amountStr: string) {
-    const amount = parseInt(amountStr, 10);
-    if (Number.isNaN(amount) || amount < 0) {
+    // BigInt arithmetic for USDC precision — never use Number.parseInt/parseFloat
+    // on amounts that map to currency values.
+    if (!/^\d+$/.test(amountStr)) {
       throw new Error(`Invalid balance amount: "${amountStr}" — must be a non-negative integer`);
     }
-    this.state.playerBalance = BigInt(amount) * 1_000_000n;
+    if (amountStr.length > 18) {
+      throw new Error(`Balance amount too large: "${amountStr}" — max 78 undecillion USDC`);
+    }
+    this.state.playerBalance = BigInt(amountStr) * 1_000_000n;
 
     if (!this.state.worker) {
       throw new Error('BDD worker not booted — check @bdd Before hook ran');
     }
 
-    if (!this.state.player1) {
-      const fallback: `0x${string}` = '0xFallbackAddress00000000000000000000000000000000';
+if (!this.state.player1) {
+      // TEST FIXTURE: deterministic fallback address for BDD scenarios.
+      // Hex-safe pattern padded to 42 characters (EIP-55 test address).
+      const seed = 'DeAdBeEf00000000000000000000000000000000';
+      const fallback = '0x' + seed.padEnd(40, 'a') as `0x${string}`;
       this.state.player1 = createBDDPlayer(fallback);
     }
   },

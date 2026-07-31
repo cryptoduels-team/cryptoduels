@@ -46,7 +46,7 @@ When(
 When(
   /la saga tiene exito$/,
   function (this: BDDWorld) {
-    this.state.saga.compensated = false;
+    this.state.saga.compensated = null;
     this.state.wsMessages.push({ type: 'saga:success', payload: {} });
   },
 );

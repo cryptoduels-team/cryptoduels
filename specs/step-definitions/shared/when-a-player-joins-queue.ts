@@ -17,6 +17,9 @@ import {
   resolveTierId,
 } from '../../apps/worker/tests/bdd-helpers.js';
 
+/** Instant game type (uint8). */
+const GAME_TYPE_INSTANT = 0;
+
 /**
  * When the player joins the matchmaking queue.
  *
@@ -37,7 +40,7 @@ When(
 
     const { matchmaking } = this.state.worker;
     const tierId = this.state.tier;
-    const gameType = 0; // instant mode by default
+    const gameType = GAME_TYPE_INSTANT;
 
     // Add player1 if not already in queue
     const inQueue1 = await matchmaking.isInQueue(this.state.player1.address);
@@ -73,7 +76,7 @@ Given(
     }
 
     const { matchmaking } = this.state.worker;
-    const gameType = 0; // instant mode
+    const gameType = GAME_TYPE_INSTANT;
 
     // Boot players if not already set
     if (!this.state.player1) {
