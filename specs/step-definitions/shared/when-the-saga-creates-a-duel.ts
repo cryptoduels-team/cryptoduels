@@ -10,7 +10,7 @@
 
 import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { resolveTierId } from '../../apps/worker/tests/bdd-helpers.js';
+import { resolveTierId } from '../../../apps/worker/tests/bdd-helpers.js';
 
 /**
  * When the saga creates a duel end-to-end.

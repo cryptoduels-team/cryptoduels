@@ -15,7 +15,7 @@ import {
   createBDDPlayer,
   makePlayerFactory,
   resolveTierId,
-} from '../../apps/worker/tests/bdd-helpers.js';
+} from '../../../apps/worker/tests/bdd-helpers.js';
 
 /** Instant game type (uint8). */
 const GAME_TYPE_INSTANT = 0;

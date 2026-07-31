@@ -12,7 +12,7 @@
 
 import { Given } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { createBDDPlayer, resolveTierId, ETH_ADDRESS_LENGTH } from '../../apps/worker/tests/bdd-helpers.js';
+import { createBDDPlayer, resolveTierId, ETH_ADDRESS_LENGTH } from '../../../apps/worker/tests/bdd-helpers.js';
 
 /**
  * Given a connected player with a wallet label.
