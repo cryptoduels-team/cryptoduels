@@ -54,7 +54,8 @@ export interface AuthState {
   vaultAllowance: number | undefined;
   vaultAllowancePostDeposit: number | undefined;
   vaultAddress: string | undefined;
-  vaultPaused: boolean;
+  vaultMinWithdraw: number | undefined;
+  cacheStale: boolean;
   availableBalance: number | undefined;
   pendingBalance: number | undefined;
   projectedBalance: number | undefined;
@@ -138,7 +139,8 @@ export function createAuthState(): AuthState {
     vaultAllowance: undefined,
     vaultAllowancePostDeposit: undefined,
     vaultAddress: undefined,
-    vaultPaused: false,
+    vaultMinWithdraw: undefined,
+    cacheStale: false,
     availableBalance: undefined,
     pendingBalance: undefined,
     projectedBalance: undefined,

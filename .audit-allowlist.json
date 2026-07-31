@@ -6,5 +6,10 @@
       "reviewDate": "2026-06-25"
     }
   },
-  "entries": {}
+  "entries": {
+    "GHSA-mh99-v99m-4gvg": {
+      "reason": "transitive via @serwist/next>glob>minimatch>brace-expansion, pre-existing in apps/web, not touched by PR #892 (enterprise-review R0 gate)",
+      "reviewDate": "2026-07-31"
+    }
+  }
 }

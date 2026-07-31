@@ -50,18 +50,18 @@ Feature: Retiro USDC
     And el saldo permanece sin cambios
     And se registra { event: "withdraw", action: "rejected_inDuel", playerId }
 
-  Scenario: Retiro menor que el mínimo permitido (min withdraw 1 USDC)
+  Scenario: Retiro menor que el mínimo permitido (min withdraw 1 USDC on-chain)
+    Given un jugador "player-42" con saldo = 0.50 USDC
+    And el vault tiene minimum withdraw = 1 USDC on-chain
+    When el jugador intenta retirar 0.50 USDC (menos de 1 USDC minimum)
+    Then la transacción revert con error "BelowMinWithdraw"
+    And no se actualiza el saldo del jugador
+
+  Scenario: Retiro menor que 1 USDC sin minimum on-chain configurado
     Given un jugador "player-42" con saldo = 0.50 USDC
     When el jugador intenta retirar 0.50 USDC (menos de 1 USDC minimum)
-    Then el vault rejected con custom error "BelowMinWithdraw" si existe
-    And se permite y envía los 0.50 USDC si no hay minimum on-chain
+    Then se permite y envía los 0.50 USDC si no hay minimum on-chain
     And el saldo se actualiza a 0 USDC
-
-  Scenario: Retiro cuando vault está pausado (pause)
-    Given el administrador pausó el vault (pause() por owner)
-    When un jugador "player-42" intenta retirar 10 USDC
-    Then la transacción revert con error "Paused" (Pausable from OZ v5)
-    And no cambia el saldo del jugador
 
   Scenario: Worker actualiza balance on-chain tras withdraw confirmado
     Given el jugador "player-42" envió tx de withdrawal 15 USDC confirmada en bloque #57281

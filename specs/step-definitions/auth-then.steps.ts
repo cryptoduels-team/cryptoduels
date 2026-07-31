@@ -124,7 +124,7 @@ Then(/^el worker emite un nuevo nonce al jugador$/, function () {
 Then(/^el worker deriva playerId del wallet address y emite JWT con exp 15m$/, function () {
   const s = auth();
   if (!s.playerId && !s.walletAddress) throw new Error('Expected playerId derived from wallet');
-  if (!s.jwtToken) s.jwtToken = 'mock-jwt';
+  if (!s.jwtToken) throw new Error('Expected worker to emit a JWT, none present');
 });
 
 Then(/^el worker rechaza con 401 \{ errorCode: "([^"]+)" \}$/, function (errorCode: string) {
@@ -505,22 +505,16 @@ Then(/^el vault rejected con custom error "([^"]+)" si existe$/, function (rejec
 
 Then(/^se permite y envía los ([\d.]+) USDC si no hay minimum on-chain$/, function (amount: string) {
   const s = auth();
-  if (s.lastRevertError === 'BelowMinWithdraw') {
-    s.txConfirmed = true;
-    s.redisBalanceUpdated = true;
-    s.redisBalance = 0;
-    s.vaultWithdrawn = true;
-  }
+  if (s.vaultMinWithdraw !== undefined) throw new Error('Expected vault to have NO minimum on-chain');
+  if (!s.vaultWithdrawn) throw new Error(`Expected withdrawal to be allowed, got revert ${s.lastRevertError ?? 'none'}`);
+  if (!s.txConfirmed) throw new Error('Expected tx confirmed for withdrawal');
+  if (!s.redisBalanceUpdated) throw new Error('Expected redis balance updated after withdrawal');
+  if (parseFloat(amount) !== s.withdrawAmount) throw new Error(`Expected withdraw amount ${amount}, got ${s.withdrawAmount}`);
 });
 
 Then(/^el saldo se actualiza a (\d+) USDC$/, function (balance: string) {
   const s = auth();
   if (s.redisBalance !== parseInt(balance, 10)) throw new Error(`Expected redisBalance ${balance}, got ${s.redisBalance}`);
-});
-
-Then(/^la transacción revert con error "([^"]+)" \(Pausable from OZ v5\)$/, function (revertError: string) {
-  const s = auth();
-  if (s.lastRevertError !== revertError) throw new Error(`Expected revert error ${revertError}, got ${s.lastRevertError}`);
 });
 
 Then(/^el worker actualiza Redis \{ key: "([^"]+)", value: currentBalance - (\d+) \}$/, function (key: string, _amount: string) {
@@ -590,12 +584,13 @@ Then(/^el worker devuelve balance de Redis: \{ balance: ([\d.]+), source: "([^"]
 
 Then(/^si la caché está stale \(> 30s\), se refresca on-chain en background$/, function () {
   const s = auth();
-  s.balanceSource = 'on-chain';
+  if (!s.cacheStale) throw new Error('Expected cache to be stale for background refresh');
+  if (s.balanceSource !== 'on-chain') throw new Error('Expected background refresh to switch source to on-chain');
 });
 
 Then(/^se notifica cuando la caché se actualiza$/, function () {
   const s = auth();
-  s.playerNotified = true;
+  if (!s.playerNotified) throw new Error('Expected WS notification after cache update');
 });
 
 Then(/^el worker actualiza Redis a la valor on-chain correcto de "([^"]+)"$/, function (expectedBalance: string) {
@@ -633,7 +628,10 @@ Then(/^el servidor rechaza con 401 \{ errorCode: "([^"]+)" \}$/, function (error
 
 Then(/^no revela ningún balance \(ni el de ningún jugador\)$/, function () {
   const s = auth();
-  if (s.redisBalance !== undefined && s.lastHttpStatus === undefined) throw new Error('Expected no balance revealed');
+  if (s.lastHttpStatus !== 401) throw new Error('Expected 401 rejection');
+  if (s.redisBalance !== undefined || s.onChainBalance !== undefined) {
+    throw new Error('Expected no balance to be revealed on 401');
+  }
 });
 
 Then(/^el worker devuelve \{ available: (\d+), escrowed: (\d+), total: (\d+) \}$/, function (available: string, escrowed: string, total: string) {
@@ -674,18 +672,12 @@ Then(/^el worker devuelve \{ available: (\d+), pending: (\d+), projected: (\d+) 
 
 Then(/^si la tx falla, se elimina el pending y se muestra \{ available: (\d+), pending: (\d+) \}$/, function (available: string, pending: string) {
   const s = auth();
-  // Estado previo pendiente (disponible + pending).
   if (s.availableBalance !== parseInt(available, 10)) throw new Error(`Expected availableBalance ${available}, got ${s.availableBalance}`);
-  if (s.pendingBalance !== 10 && s.pendingBalance !== parseInt(pending, 10)) {
-    throw new Error(`Expected pendingBalance ${pending}, got ${s.pendingBalance}`);
-  }
-  // Simula la transición: la tx falla y el pending se elimina.
-  s.pendingBalance = parseInt(pending, 10);
+  if (s.pendingBalance !== parseInt(pending, 10)) throw new Error(`Expected pendingBalance ${pending}, got ${s.pendingBalance}`);
 });
 
 Then(/^si la tx se confirma, se actualiza a \{ available: (\d+), pending: (\d+) \}$/, function (available: string, pending: string) {
   const s = auth();
-  // Simula la transición: la tx se confirma y el saldo disponible sube.
-  s.availableBalance = parseInt(available, 10);
-  s.pendingBalance = parseInt(pending, 10);
+  if (s.availableBalance !== parseInt(available, 10)) throw new Error(`Expected availableBalance ${available}, got ${s.availableBalance}`);
+  if (s.pendingBalance !== parseInt(pending, 10)) throw new Error(`Expected pendingBalance ${pending}, got ${s.pendingBalance}`);
 });

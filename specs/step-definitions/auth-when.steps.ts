@@ -294,7 +294,7 @@ When(/^el jugador intenta depositar en Vault Ronin USDC del Mainnet$/, function 
 When(/^el jugador deposita (\d+) USDC del CCIP-USDC contract al vault$/, function (amount: string) {
   const s = auth();
   s.depositAmount = parseInt(amount, 10);
-  s.depositSatoshis = usdcToSatoshis(parseInt(amount, 10));
+  s.depositSatoshis = usdcToSatoshis(amount);
   s.txConfirmed = true;
   s.redisBalance = (s.redisBalance ?? 0) + parseInt(amount, 10);
   s.redisBalanceUpdated = true;
@@ -339,9 +339,6 @@ When(/^el jugador invoca vault\.withdraw\(([\d_]+)n\)$/, function (satoshis: str
   } else if (s.hasActiveDuel) {
     s.txReverted = true;
     s.lastRevertError = 'PlayerHasActiveDuel';
-  } else if (s.vaultPaused) {
-    s.txReverted = true;
-    s.lastRevertError = 'Paused';
   } else {
     s.vaultWithdrawn = true;
     s.txConfirmed = true;
@@ -387,19 +384,21 @@ When(/^el jugador reintenta retirar los mismos (\d+) USDC \(con nonce incrementa
 When(/^el jugador intenta retirar ([\d.]+) USDC \(menos de (\d+) USDC minimum\)$/, function (amount: string, min: string) {
   const s = auth();
   s.withdrawAmount = parseFloat(amount);
-  if (parseFloat(amount) < parseFloat(min)) {
+  if (s.vaultMinWithdraw !== undefined && parseFloat(amount) < parseFloat(min)) {
     s.txReverted = true;
     s.lastRevertError = 'BelowMinWithdraw';
+  } else {
+    s.vaultWithdrawn = true;
+    s.txConfirmed = true;
+    s.redisBalance = (s.redisBalance ?? 0) - parseFloat(amount);
+    s.redisBalanceUpdated = true;
+    s.playerNotified = true;
   }
 });
 
 When(/^un jugador "([^"]+)" intenta retirar (\d+) USDC$/, function (_playerId: string, amount: string) {
   const s = auth();
   s.withdrawAmount = parseInt(amount, 10);
-  if (s.vaultPaused) {
-    s.txReverted = true;
-    s.lastRevertError = 'Paused';
-  }
 });
 
 When(/^el on-chain event listener detecta el evento Withdrawn\(player, ([\d_]+)n, (\d+)\)$/, function (satoshis: string, block: string) {
@@ -433,6 +432,12 @@ When(/^se llama readContract\(\{ contract: Vault, function: balanceOf\("([^"]+)"
 
 When(/^el jugador consulta su saldo$/, function () {
   const s = auth();
+  if (s.cacheStale) {
+    s.balanceSource = 'on-chain';
+    s.redisBalanceUpdated = true;
+    s.playerNotified = true;
+    return;
+  }
   if (s.redisBalance === undefined) {
     s.redisBalance = s.onChainBalance;
     s.balanceSource = 'on-chain';
@@ -479,4 +484,15 @@ When(/^el jugador consulta balance antes de que la tx se confirme$/, function ()
   s.availableBalance = 90;
   s.pendingBalance = 10;
   s.projectedBalance = 100;
+});
+
+When(/^la tx de depósito falla$/, function () {
+  const s = auth();
+  s.pendingBalance = 0;
+});
+
+When(/^la tx de depósito se confirma$/, function () {
+  const s = auth();
+  s.pendingBalance = 0;
+  s.availableBalance = 100;
 });

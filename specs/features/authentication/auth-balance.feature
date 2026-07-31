@@ -14,7 +14,12 @@ Feature: Consulta de saldo
     Given la caché Redis almacena { key: "balance:player-42", value: 42_500_000n }
     When el jugador consulta su saldo
     Then el worker devuelve balance de Redis: { balance: 42.50, source: "cache" }
-    And si la caché está stale (> 30s), se refresca on-chain en background
+
+  Scenario: Caché stale (> 30s) — refresco on-chain en background
+    Given la caché Redis almacena { key: "balance:player-42", value: 42_500_000n }
+    And la caché está stale (> 30s)
+    When el jugador consulta su saldo
+    Then si la caché está stale (> 30s), se refresca on-chain en background
     And se notifica cuando la caché se actualiza
 
   Scenario: Sincronización automática on-chain con Redis
@@ -57,5 +62,15 @@ Feature: Consulta de saldo
     Given un jugador "player-42" envía deposit 10 USDC con status "pending"
     When el jugador consulta balance antes de que la tx se confirme
     Then el worker devuelve { available: 90, pending: 10, projected: 100 }
-    And si la tx falla, se elimina el pending y se muestra { available: 90, pending: 0 }
-    And si la tx se confirma, se actualiza a { available: 100, pending: 0 }
+
+  Scenario: La tx de depósito falla — se elimina el pending
+    Given un jugador "player-42" envía deposit 10 USDC con status "pending"
+    When el jugador consulta balance antes de que la tx se confirme
+    And la tx de depósito falla
+    Then si la tx falla, se elimina el pending y se muestra { available: 90, pending: 0 }
+
+  Scenario: La tx de depósito se confirma — se actualiza el saldo disponible
+    Given un jugador "player-42" envía deposit 10 USDC con status "pending"
+    When el jugador consulta balance antes de que la tx se confirme
+    And la tx de depósito se confirma
+    Then si la tx se confirma, se actualiza a { available: 100, pending: 0 }

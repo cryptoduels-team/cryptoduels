@@ -298,8 +298,8 @@ Given(/^un jugador "([^"]+)" sin approval previa a vault$/, function (playerId: 
 
 Given(/^el jugador quiere depositar exactamente ([\d.]+) USDC$/, function (amount: string) {
   const s = auth();
-  s.depositAmount = parseFloat(amount);
-  s.depositSatoshis = usdcToSatoshis(parseFloat(amount));
+  s.depositAmount = Number(amount);
+  s.depositSatoshis = usdcToSatoshis(amount);
 });
 
 Given(/^un jugador con approval previa = (\d+) USDC del vault$/, function (amount: string) {
@@ -310,7 +310,7 @@ Given(/^un jugador con approval previa = (\d+) USDC del vault$/, function (amoun
 Given(/^depositó (\d+) USDC correctamente$/, function (amount: string) {
   const s = auth();
   s.depositAmount = parseInt(amount, 10);
-  s.depositSatoshis = usdcToSatoshis(parseInt(amount, 10));
+  s.depositSatoshis = usdcToSatoshis(amount);
   s.txConfirmed = true;
 });
 
@@ -384,9 +384,9 @@ Given(/^el jugador "([^"]+)" envió tx withdraw (\d+) USDC que resultó en rever
   s.lastRevertError = 'tx-reverted';
 });
 
-Given(/^el administrador pausó el vault \(pause\(\) por owner\)$/, function () {
+Given(/^el vault tiene minimum withdraw = (\d+) USDC on-chain$/, function (min: string) {
   const s = auth();
-  s.vaultPaused = true;
+  s.vaultMinWithdraw = parseInt(min, 10);
 });
 
 // ── Given: Balance ──────────────────────────────────────────────────
@@ -396,6 +396,11 @@ Given(/^la caché Redis almacena \{ key: "([^"]+)", value: ([\d_]+)n \}$/, funct
   s.redisBalanceKey = key;
   s.redisBalance = parseInt(value.replace(/_/g, ''), 10) / 1_000_000;
   s.balanceSource = 'cache';
+});
+
+Given(/^la caché está stale \(> 30s\)$/, function () {
+  const s = auth();
+  s.cacheStale = true;
 });
 
 Given(/^Redis tiene balance player-42 = "([\d ]+)"$/, function (value: string) {
