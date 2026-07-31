@@ -40,15 +40,17 @@ Feature: Sesiones y tokens JWT
     And las otras conexiones permanecen abiertas para recibir notificaciones
     And se registra { event: "session", action: "multi_connection_detected", playerId, connections: 3 }
 
-  Scenario: Redis caído durante autenticación
+  Scenario: Redis caído durante autenticación — fail-closed
     Given el motor de Redis está inaccesible
     When el jugador envía mensaje SIWE firmado
     Then el worker rechaza con error { errorCode: "AUTH_SERVICE_UNAVAILABLE", httpStatus: 503 }
-    And el worker no almacena el nonce (replay vulnerable)
+    And el worker no procesa la autenticación (fail-closed: sin nonce en Redis no hay verificación)
     And se emite alerta a monitoring { alert: "redis_auth_down", severity: "critical" }
 
-  Scenario: Token JWT reutilizado en diferentes conexiones WS
+  Scenario: Token JWT reutilizado en diferentes conexiones WS — fail-closed
     Given un JWT válido emitido "session:player-42" con jti "jwt-42-abc"
     And el mismo JWT se usa en 2 conexiones WS diferentes simultáneamente
-    Then el worker permite las 2 conexiones (stateless JWT validation)
-    But ambas comparten la misma sesión y estado de jugador
+    When la segunda conexión intenta enviar "join-queue" con el mismo JWT
+    Then el worker rechaza con error { errorCode: "SESSION_REUSE_DETECTED" }
+    And se registra { event: "security", action: "jwt_reuse_detected", playerId, jti }
+    And la sesión original "session:player-42" permanece activa en la primera conexión

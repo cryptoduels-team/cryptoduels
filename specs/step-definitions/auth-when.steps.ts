@@ -220,6 +220,14 @@ When(/^el jugador envía mensaje SIWE firmado$/, function () {
   }
 });
 
+When(/^la segunda conexión intenta enviar "([^"]+)" con el mismo JWT$/, function (_messageType: string) {
+  const s = auth();
+  if (s.multiConnectionCount >= 2 && s.sessionJti) {
+    s.lastErrorCode = 'SESSION_REUSE_DETECTED';
+    s.eventsFired.push({ event: 'security', action: 'jwt_reuse_detected' });
+  }
+});
+
 // ── When: Deposit ───────────────────────────────────────────────────
 
 When(/^el jugador deposita (\d+) USDC via vault\.deposit\(([\d_]+)n\)$/, function (amount: string, satoshis: string) {

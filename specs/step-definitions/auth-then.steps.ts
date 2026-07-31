@@ -244,9 +244,11 @@ Then(/^el worker rechaza con error \{ errorCode: "([^"]+)", httpStatus: (\d+) \}
   if (s.lastHttpStatus !== parseInt(httpStatus, 10)) throw new Error(`Expected httpStatus ${httpStatus}, got ${s.lastHttpStatus}`);
 });
 
-Then(/^el worker no almacena el nonce \(replay vulnerable\)$/, function () {
+Then(/^el worker no procesa la autenticación \(fail-closed: sin nonce en Redis no hay verificación\)$/, function () {
   const s = auth();
-  if (s.redisAvailable) throw new Error('Expected nonce not stored when Redis down');
+  if (s.sessionActive) throw new Error('Expected session to remain inactive when Redis is down');
+  if (s.jwtToken) throw new Error('Expected no JWT issued when Redis is down');
+  if (s.nonceConsumed) throw new Error('Expected nonce NOT consumed when Redis is down (fail-closed)');
 });
 
 Then(/^se emite alerta a monitoring \{ alert: "([^"]+)", severity: "([^"]+)" \}$/, function (alertName: string, severity: string) {
@@ -255,14 +257,17 @@ Then(/^se emite alerta a monitoring \{ alert: "([^"]+)", severity: "([^"]+)" \}$
   if (!found) throw new Error(`Expected monitoring alert ${alertName}:${severity} to be recorded`);
 });
 
-Then(/^el worker permite las 2 conexiones \(stateless JWT validation\)$/, function () {
+Then(/^se registra \{ event: "([^"]+)", action: "([^"]+)", playerId, jti \}$/, function (event: string, action: string) {
   const s = auth();
-  if (s.multiConnectionCount < 2) throw new Error('Expected both connections allowed');
+  const found = s.eventsFired.some((e) => e.event === event && e.action === action);
+  if (!found) throw new Error(`Expected event ${event}:${action} to be recorded`);
+  if (!s.sessionJti) throw new Error('Expected sessionJti to be present');
 });
 
-Then(/^ambas comparten la misma sesión y estado de jugador$/, function () {
+Then(/^la sesión original "([^"]+)" permanece activa en la primera conexión$/, function (sessionKey: string) {
   const s = auth();
-  if (!s.sessionActive) throw new Error('Expected shared session');
+  if (s.sessionKey !== sessionKey) throw new Error(`Expected sessionKey ${sessionKey}, got ${s.sessionKey}`);
+  if (!s.sessionActive) throw new Error('Expected original session to remain active');
 });
 
 // ── Then: Deposit ───────────────────────────────────────────────────
@@ -564,14 +569,18 @@ Then(/^la lectura on-chain devuelve el saldo exacto del jugador \(como BigInt \/
   if (s.onChainBalance === undefined) throw new Error('Expected on-chain balance read');
 });
 
-Then(/^el worker lo convierte a formato humano: formatUnits\(balance, 6\) = "([^"]+)"$/, function (_formatHint: string) {
+Then(/^el worker lo convierte a formato humano: formatUnits\(balance, 6\) = "([^"]+)"$/, function (formatHint: string) {
   const s = auth();
   if (s.onChainBalance === undefined) throw new Error('Expected balance to format');
+  const formatted = (s.onChainBalance / 1_000_000).toFixed(6);
+  if (formatted !== formatHint) throw new Error(`Expected formatUnits output ${formatHint}, got ${formatted}`);
 });
 
-Then(/^se muestra en la UI "([^"]+)"$/, function (_expectedDisplay: string) {
+Then(/^se muestra en la UI "([^"]+)"$/, function (expectedDisplay: string) {
   const s = auth();
   if (s.onChainBalance === undefined) throw new Error('Expected balance to display');
+  const display = `Saldo: ${(s.onChainBalance / 1_000_000).toFixed(2)} USDC`;
+  if (display !== expectedDisplay) throw new Error(`Expected UI display ${expectedDisplay}, got ${display}`);
 });
 
 Then(/^el worker devuelve balance de Redis: \{ balance: ([\d.]+), source: "([^"]+)" \}$/, function (balance: string, source: string) {
