@@ -10,7 +10,7 @@
 
 import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { resolveTierId } from '../../../apps/worker/tests/bdd-helpers.js';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 
 /**
  * When the saga creates a duel end-to-end.
@@ -39,7 +39,9 @@ When(
 
     const { duelCreator } = this.state.worker;
     const tier = this.state.tier;
-    const gameType = 0n; // instant game type (uint8) as bigint for on-chain
+    // Instant game type as the numeric enum value expected by the ABI (uint8),
+    // not a bigint — viem encodes uint8 game types as number.
+    const gameType = 0 as GameType;
 
     try {
       const txHash = await duelCreator.createDuel(
