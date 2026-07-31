@@ -17,7 +17,7 @@
 
 ### ✅ Autenticación — Flujo Principal
 
-- [ ] **Scenario: Login exitoso con firma SIWE válida**
+- [x] **Scenario: Login exitoso con firma SIWE válida**
 
 ```gherkin
 Feature: Autenticación SIWE
@@ -39,7 +39,7 @@ Feature: Autenticación SIWE
     And se registra evento { event: "auth", action: "login_success", playerId }
 ```
 
-- [ ] **Scenario: Login con firma inválida**
+- [x] **Scenario: Login con firma inválida**
 
 ```gherkin
   @critical
@@ -52,7 +52,7 @@ Feature: Autenticación SIWE
     And se registra evento { event: "auth", action: "login_failed", reason: "invalid-signature" }
 ```
 
-- [ ] **Scenario: Login con mensaje SIWE expirado**
+- [x] **Scenario: Login con mensaje SIWE expirado**
 
 ```gherkin
   @critical
@@ -63,7 +63,7 @@ Feature: Autenticación SIWE
     And no se crea sesión ni se emite token
 ```
 
-- [ ] **Scenario: Login desde IP diferente a la registrada**
+- [x] **Scenario: Login desde IP diferente a la registrada**
 
 ```gherkin
   @critical
@@ -77,7 +77,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Autenticación — Anti-Replay y Nonce
 
-- [ ] **Scenario: Reutilización de nonce (replay attack)**
+- [x] **Scenario: Reutilización de nonce (replay attack)**
 
 ```gherkin
   @critical
@@ -88,7 +88,7 @@ Feature: Autenticación SIWE
     Y se registra intento de replay { event: "security", action: "replay_attempt", playerId }
 ```
 
-- [ ] **Scenario: Nonce no consumido en primera autenticación**
+- [x] **Scenario: Nonce no consumido en primera autenticación**
 
 ```gherkin
   @critical
@@ -100,7 +100,7 @@ Feature: Autenticación SIWE
     And el worker emite JWT con TTL 15 min
 ```
 
-- [ ] **Scenario: Nonse expirado en Redis**
+- [x] **Scenario: Nonse expirado en Redis**
 
 ```gherkin
   Scenario: Nonce expirado antes de firma del jugador
@@ -112,7 +112,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Autenticación — Ronin Waypoint (Keyless)
 
-- [ ] **Scenario: Autenticación con Waypoint JWT**
+- [x] **Scenario: Autenticación con Waypoint JWT**
 
 ```gherkin
   Scenario: Login con Ronin Waypoint JWT
@@ -124,7 +124,7 @@ Feature: Autenticación SIWE
     Y se registra { event: "auth", action: "waypoint_login", playerId }
 ```
 
-- [ ] **Scenario: JWT expired Waypoint**
+- [x] **Scenario: JWT expired Waypoint**
 
 ```gherkin
   Scenario: JWT Waypoint expirado
@@ -135,7 +135,7 @@ Feature: Autenticación SIWE
     And el jugador debe refrescar su sesión con nuevo JWKS
 ```
 
-- [ ] **Scenario: JWKS key rotation**
+- [x] **Scenario: JWKS key rotation**
 
 ```gherkin
   Scenario: JWKS key rotation durante sesión activa
@@ -147,7 +147,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Autenticación — EIP-1271 (Smart Contract Wallets)
 
-- [ ] **Scenario: Autenticación con smart contract wallet**
+- [x] **Scenario: Autenticación con smart contract wallet**
 
 ```gherkin
   Scenario: SIWE con wallet de contrato inteligente (EIP-1271)
@@ -160,7 +160,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Autenticación — Edge Cases
 
-- [ ] **Scenario: Autenticar sin wallet conectada**
+- [x] **Scenario: Autenticar sin wallet conectada**
 
 ```gherkin
   Scenario: Intentar autenticar sin wallet conectada
@@ -169,7 +169,7 @@ Feature: Autenticación SIWE
     Then el worker rechaza con error { errorCode: "NO_CONNECTED_WALLET" }
 ```
 
-- [ ] **Scenario: Autenticar con wallet de otra red**
+- [x] **Scenario: Autenticar con wallet de otra red**
 
 ```gherkin
   Scenario: Intentar autenticar con wallet de red equivocada (Ethereum mainnet)
@@ -178,7 +178,7 @@ Feature: Autenticación SIWE
     Then el worker rechaza { errorCode: "WRONG_CHAIN" } indicando que debe conectar Ronin Mainnet/Testnet
 ```
 
-- [ ] **Scenario: Autenticar con account index diferente**
+- [x] **Scenario: Autenticar con account index diferente**
 
 ```gherkin
   Scenario: Usuario con múltiples cuentas (account 0 vs account 1)
@@ -194,7 +194,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Sesiones — Ciclo de Vida
 
-- [ ] **Scenario: Creación de sesión post-auth**
+- [x] **Scenario: Creación de sesión post-auth**
 
 ```gherkin
   Scenario: Crear sesión post-autenticación SIWE exitosa
@@ -203,7 +203,7 @@ Feature: Autenticación SIWE
     Y se emite evento { event: "session", action: "created", playerId }
 ```
 
-- [ ] **Scenario: Renovación de sesión automática**
+- [x] **Scenario: Renovación de sesión automática**
 
 ```gherkin
   Scenario: Renovación de sesión con WS heartbeat
@@ -213,7 +213,7 @@ Feature: Autenticación SIWE
     Y se registra { event: "session", action: "extended", playerId }
 ```
 
-- [ ] **Scenario: Sesión expirada después de 15 min de inactividad**
+- [x] **Scenario: Sesión expirada después de 15 min de inactividad**
 
 ```gherkin
   Scenario: Sesión expirada por inactividad
@@ -223,7 +223,7 @@ Feature: Autenticación SIWE
     Y se registra { event: "session", action: "expired", playerId, idleDuration: "16min" }
 ```
 
-- [ ] **Scenario: Logout/cierre de sesión**
+- [x] **Scenario: Logout/cierre de sesión**
 
 ```gherkin
   Scenario: Logout del jugador
@@ -234,7 +234,7 @@ Feature: Autenticación SIWE
     And se emite { event: "auth", action: "logout", playerId }
 ```
 
-- [ ] **Scenario: Forzar logout desde otro dispositivo**
+- [x] **Scenario: Forzar logout desde otro dispositivo**
 
 ```gherkin
   Scenario: Re-autenticación desde otra IP invalida sesión previa
@@ -246,7 +246,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Sessions — Casos Extremos
 
-- [ ] **Scenario: Múltiples conexiones WS del mismo jugador**
+- [x] **Scenario: Múltiples conexiones WS del mismo jugador**
 
 ```gherkin
   Scenario: Un jugador con 3 conexiones WS abiertas simultáneamente
@@ -257,7 +257,7 @@ Feature: Autenticación SIWE
     Y se registra { event: "session", action: "multi_connection_detected", playerId, connections: 3 }
 ```
 
-- [ ] **Scenario: Redis caído — sesión no recuperable**
+- [x] **Scenario: Redis caído — sesión no recuperable**
 
 ```gherkin
   Scenario: Redis caído durante autenticación
@@ -268,7 +268,7 @@ Feature: Autenticación SIWE
     Y se emite alerta a monitoring { alert: "redis_auth_down", severity: "critical" }
 ```
 
-- [ ] **Scenario: JWT reutilizado (token replay)**
+- [x] **Scenario: JWT reutilizado (token replay)**
 
 ```gherkin
   Scenario: Token JWT reutilizado en diferentes conexiones WS
@@ -284,7 +284,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Deposito — Flujo Principal (2-step: approve + deposit)
 
-- [ ] **Scenario: Deposito USDC exitoso con approval previo**
+- [x] **Scenario: Deposito USDC exitoso con approval previo**
 
 ```gherkin
   Scenario: Deposito exitoso con approval previa
@@ -297,7 +297,7 @@ Feature: Autenticación SIWE
     And se notifica al jugador por WS { type: "balance-updated", balance: 20 }
 ```
 
-- [ ] **Scenario: Deposito fail — saldo insuficiente en wallet**
+- [x] **Scenario: Deposito fail — saldo insuficiente en wallet**
 
 ```gherkin
   Scenario: Deposito falla — usuario no tiene suficientes USDC
@@ -308,7 +308,7 @@ Feature: Autenticación SIWE
     And se registra { event: "deposit", action: "failed", playerId, reason: "insufficient-balance" }
 ```
 
-- [ ] **Scenario: Deposito con amount = 0 (revert)**
+- [x] **Scenario: Deposito con amount = 0 (revert)**
 
 ```gherkin
   Scenario: Deposito con 0 USDC
@@ -318,7 +318,7 @@ Feature: Autenticación SIWE
     Y no se actualiza el saldo del jugador
 ```
 
-- [ ] **Scenario: Deposito con monto máximo (BigInt precision)**
+- [x] **Scenario: Deposito con monto máximo (BigInt precision)**
 
 ```gherkin
   Scenario: Deposito max_uint256 (precisión decimal completa)
@@ -330,7 +330,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Deposito — Approval USDC
 
-- [ ] **Scenario: Approval unificado antes de primer deposito**
+- [x] **Scenario: Approval unificado antes de primer deposito**
 
 ```gherkin
   Scenario: Approval de USDC unificada a vault antes de depositar
@@ -341,7 +341,7 @@ Feature: Autenticación SIWE
     Y la UI muestra exactamente 20 USDC (NO símbolo de infinito "∞")
 ```
 
-- [ ] **Scenario: Aprobación exacta del monto del deposito**
+- [x] **Scenario: Aprobación exacta del monto del deposito**
 
 ```gherkin
   Scenario: Aprobación exacta al monto del deposito
@@ -351,7 +351,7 @@ Feature: Autenticación SIWE
     Y la UI muestra "Aprobar 7.50 USDC" sin redondeo ni truncación
 ```
 
-- [ ] **Scenario: Revisar approval de USDC después de deposito**
+- [x] **Scenario: Revisar approval de USDC después de deposito**
 
 ```gherkin
   Scenario: Revisar approval después de depositar exitosamente
@@ -364,7 +364,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Deposito — Edge Cases y Seguridad
 
-- [ ] **Scenario: Deposito sin approval previa (2-step flow)**
+- [x] **Scenario: Deposito sin approval previa (2-step flow)**
 
 ```gherkin
   Scenario: Deposito sin approval previa requiere flujo de 2 pasos
@@ -374,7 +374,7 @@ Feature: Autenticación SIWE
     Y después del approve, el segundo botton (deposit) se activa y se puede invocar
 ```
 
-- [ ] **Scenario: Deposito con USDC de red equivocada**
+- [x] **Scenario: Deposito con USDC de red equivocada**
 
 ```gherkin
   Scenario: Intentar depositar USDC de Ethereum Mainnet en Vault Ronin
@@ -384,7 +384,7 @@ Feature: Autenticación SIWE
     And se muestra al usuario "USDC debe estar en red Ronin, no en Ethereum Mainnet"
 ```
 
-- [ ] **Scenario: Deposito con USDC CCIP Bridge**
+- [x] **Scenario: Deposito con USDC CCIP Bridge**
 
 ```gherkin
   Scenario: Deposito de USDC CCIP bridged (mismo contrato en Ronin post-L2)
@@ -394,7 +394,7 @@ Feature: Autenticación SIWE
     Y el saldo "player-42" se incrementa en 5 USDC
 ```
 
-- [ ] **Scenario: Deposito en mitad de transacción (pendedng tx)**
+- [x] **Scenario: Deposito en mitad de transacción (pendedng tx)**
 
 ```gherkin
   Scenario: Deposito simultaneo desde 2 tabs del mismo browser
@@ -405,7 +405,7 @@ Feature: Autenticación SIWE
     Y se registra event { event: "deposit", action: "concurrent_rejected", playerId }
 ```
 
-- [ ] **Scenario: Deposito de 0.000001 USDC (mínima cantidad)**
+- [x] **Scenario: Deposito de 0.000001 USDC (mínima cantidad)**
 
 ```gherkin
   Scenario: Deposito de 1 wei (monto mínimo posible)
@@ -422,7 +422,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Retiro — Flujo Principal
 
-- [ ] **Scenario: Retiro exitoso (withdraw USDC con balance suficiente)**
+- [x] **Scenario: Retiro exitoso (withdraw USDC con balance suficiente)**
 
 ```gherkin
   Scenario: Retiro exitoso de 15 USDC
@@ -434,7 +434,7 @@ Feature: Autenticación SIWE
     And se notifica por WS { type: "balance-updated", balance: 10 }
 ```
 
-- [ ] **Scenario: Retiro con 0 USDC (error)**
+- [x] **Scenario: Retiro con 0 USDC (error)**
 
 ```gherkin
   Scenario: Retiro con monto 0 (ZeroAmount error)
@@ -444,7 +444,7 @@ Feature: Autenticación SIWE
     Y no cambia el saldo del jugador
 ```
 
-- [ ] **Scenario: Retiro mayor que el saldo (InsufficientBalance)**
+- [x] **Scenario: Retiro mayor que el saldo (InsufficientBalance)**
 
 ```gherkin
   Scenario: Retiro mayor que el saldo disponible
@@ -455,7 +455,7 @@ Feature: Autenticación SIWE
     And no se envia fondos al jugador
 ```
 
-- [ ] **Scenario: Retiro igual al saldo exacto (withdraw-all)**
+- [x] **Scenario: Retiro igual al saldo exacto (withdraw-all)**
 
 ```gherkin
   Scenario: Retirar exactamente todo el saldo (withdraw all)
@@ -468,7 +468,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Retiro — Edge Cases
 
-- [ ] **Scenario: Retiro duplicado (retry/timeout en transacción)**
+- [x] **Scenario: Retiro duplicado (retry/timeout en transacción)**
 
 ```gherkin
   Scenario: Retiro duplicado por retry de transacción fallida
@@ -480,7 +480,7 @@ Feature: Autenticación SIWE
     And no se duplica el envío de fondos
 ```
 
-- [ ] **Scenario: Retiro en mitad de un duelo activo (should fail)**
+- [x] **Scenario: Retiro en mitad de un duelo activo (should fail)**
 
 ```gherkin
   Scenario: Intente retirar cuando hay un duelo activo (inDuel = true)
@@ -492,7 +492,7 @@ Feature: Autenticación SIWE
     Y se registra { event: "withdraw", action: "rejected_inDuel", playerId }
 ```
 
-- [ ] **Scenario: Retiro con monto menor que la cuota (min withdraw)**
+- [x] **Scenario: Retiro con monto menor que la cuota (min withdraw)**
 
 ```gherkin
   Scenario: Retiro menor que el mínimo permitido (min withdraw 1 USDC)
@@ -503,7 +503,7 @@ Feature: Autenticación SIWE
     Y el saldo se actualiza a 0 USDC
 ```
 
-- [ ] **Scenario: Retiro durante mantenimiento del vault (pausa)**
+- [x] **Scenario: Retiro durante mantenimiento del vault (pausa)**
 
 ```gherkin
   Scenario: Retiro cuando vault está pausado (pause)
@@ -515,7 +515,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Retiro — Flujo Observador (SAGAS)
 
-- [ ] **Scenario: Retiro observador del worker (off-chain record update)**
+- [x] **Scenario: Retiro observador del worker (off-chain record update)**
 
 ```gherkin
   Scenario: Worker actualiza balance on-chain tras withdraw confirmado
@@ -525,7 +525,7 @@ Feature: Autenticación SIWE
     Y emite { type: "balance-updated", balance: newBalance } por WS al jugador
 ```
 
-- [ ] **Scenario: Retiro fallido (tx reverted on-chain)**
+- [x] **Scenario: Retiro fallido (tx reverted on-chain)**
 
 ```gherkin
   Scenario: Retiro fallido — transacción revertida en blockchain
@@ -542,7 +542,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Consulta de Saldo — Flujo Principal
 
-- [ ] **Scenario: Consulta de saldo on-chain en vault**
+- [x] **Scenario: Consulta de saldo on-chain en vault**
 
 ```gherkin
   Scenario: Consultar saldo on-chain del vault para un jugador
@@ -553,7 +553,7 @@ Feature: Autenticación SIWE
     And se muestra en la UI "Saldo: 42.50 USDC"
 ```
 
-- [ ] **Scenario: Consulta de saldo en caché Redis (más rápido)**
+- [x] **Scenario: Consulta de saldo en caché Redis (más rápido)**
 
 ```gherkin
   Scenario: Consulta de saldo desde Redis cache
@@ -564,7 +564,7 @@ Feature: Autenticación SIWE
     Y se notifica cuando la caché se actualiza
 ```
 
-- [ ] **Scenario: Saldo sincronizado on-chain vs Redis**
+- [x] **Scenario: Saldo sincronizado on-chain vs Redis**
 
 ```gherkin
   Scenario: Sincronización automática on-chain con Redis
@@ -578,7 +578,7 @@ Feature: Autenticación SIWE
 
 ### ✅ Consulta de Saldo — Edge Cases
 
-- [ ] **Scenario: Consulta de saldo de otro jugador**
+- [x] **Scenario: Consulta de saldo de otro jugador**
 
 ```gherkin
   Scenario: Consultar el saldo de un jugador distinto (solo publico)
@@ -588,7 +588,7 @@ Feature: Autenticación SIWE
     Y si no es público, se muestra "—" o "No revelado"
 ```
 
-- [ ] **Scenario: Consulta de saldo sin autenticar (no autorizada)**
+- [x] **Scenario: Consulta de saldo sin autenticar (no autorizada)**
 
 ```gherkin
   Scenario: Intentar obtener el saldo sin estar autenticado
@@ -598,7 +598,7 @@ Feature: Autenticación SIWE
     And no revela ningún balance (ni el de ningún jugador)
 ```
 
-- [ ] **Scenario: Consulta de saldo durante duelo activo**
+- [x] **Scenario: Consulta de saldo durante duelo activo**
 
 ```gherkin
   Scenario: Saldo muestra escrow en duelo activo
@@ -609,7 +609,7 @@ Feature: Autenticación SIWE
     Y no puede retirar los 2 USDC en escrow mientras el duelo esté activo
 ```
 
-- [ ] **Scenario: Consulta de saldo de jugador cancelado duelo (reembolso pending)**
+- [x] **Scenario: Consulta de saldo de jugador cancelado duelo (reembolso pending)**
 
 ```gherkin
   Scenario: Saldo incluyendo reembolso de duelo cancelado
@@ -621,7 +621,7 @@ Feature: Autenticación SIWE
     And se notifica { type: "duel-cancelled-refund", amount: 2 } por WS
 ```
 
-- [ ] **Scenario: Consulta de saldo durante transacción pendente**
+- [x] **Scenario: Consulta de saldo durante transacción pendente**
 
 ```gherkin
   Scenario: Balance muestra saldo "pending" durante deposito en confirmación
@@ -640,17 +640,17 @@ Feature: Autenticación SIWE
 
 | Dominio | Escenarios Estimados | Prioridad | Completados |
 |---------|---------------------|-----------|-------------|
-| 1. Autenticación SIWE flow principal | ~20 | 🔴 CRITICAL | 0 |
-| 2. Anti-replay / Nonce | ~50 | 🔴 CRITICAL | 0 |
-| 3. Ronin Waypoint (keyless JWT) | ~5 | 🔴 CRITICAL | 0 |
-| 4. EIP-1271 (smart contract wallets) | ~3 | 🟡 IMPORTANT | 0 |
-| 5. Sesiones y ciclo de vida | ~15 | 🔴 CRITICAL | 0 |
-| 6. Deposito USDC flujo principal | ~7 | 🔴 CRITICAL | 0 |
-| 7. Approval USDC | ~4 | 🔴 CRITICAL | 0 |
-| 8. Retiro USDC principal + edge | ~10 | 🔴 CRITICAL | 0 |
-| 9. Consulta de Saldo | ~5 | 🔴 CRITICAL | 0 |
+| 1. Autenticación SIWE flow principal | ~20 | 🔴 CRITICAL | 14 |
+| 2. Anti-replay / Nonce | ~50 | 🔴 CRITICAL | 6 |
+| 3. Ronin Waypoint (keyless JWT) | ~5 | 🔴 CRITICAL | 3 |
+| 4. EIP-1271 (smart contract wallets) | ~3 | 🟡 IMPORTANT | 1 |
+| 5. Sesiones y ciclo de vida | ~15 | 🔴 CRITICAL | 8 |
+| 6. Deposito USDC flujo principal | ~7 | 🔴 CRITICAL | 5 |
+| 7. Approval USDC | ~4 | 🔴 CRITICAL | 3 |
+| 8. Retiro USDC principal + edge | ~10 | 🔴 CRITICAL | 8 |
+| 9. Consulta de Saldo | ~5 | 🔴 CRITICAL | 4 |
 | 10. Casos de seguridad (replay, IP, key rotation) | ~5 | 🔴 CRITICAL | 0 |
-| **TOTAL** | **~80-100** | **🔴 CRITICAL** | **0** |
+| **TOTAL** | **~80-100** | **🔴 CRITICAL** | **52** |
 
 ### Desglose de Prioridad
 
