@@ -63,6 +63,8 @@ Si hay un workflow con `conclusion: "failure"` cuyo `headSha` es el squash reci�
 ### V5: Local main sincronizado
 
 ```bash
+# Fail-closed: NO stash ciego — un stash sin pop entierra cambios. Parar si hay working tree sucio.
+[ -n "$(git status --porcelain)" ] && { echo "STOP: working tree sucio — commit o stash manual antes de V5"; exit 1; }
 git fetch origin main
 git checkout main
 git pull --ff-only origin main
