@@ -103,6 +103,40 @@ describe('git-conventions-guard', () => {
     expect(result?.action).toBe('deny');
   });
 
+  // ── Regression (review/hooks-enterprise-2026-08-01 R1): ───
+  // The old pattern /git\s+push.*(main|master)/ crossed command
+  // separators (; && |) and blocked chained commands that merely
+  // referenced main later (e.g. `gh pr create --base main`).
+  // The pattern is now anchored to the start and bounded.
+
+  it('allows git push to feature branch followed by chained main reference', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command:
+        'git push -u origin fix/hooks-enterprise-fixes 2>&1; if ($?) { gh pr create --base main }',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows git push with && chained command referencing main later', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push -u origin feat/x && git branch -r --list origin/main',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('denies git push to main even with a redirect before the branch', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push -u origin main 2>&1 | Select-Object -Last 3',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
   // ── Deny: npm/yarn instead of pnpm ─────────────────────
 
   it('denies npm command', async () => {

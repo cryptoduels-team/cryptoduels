@@ -87,7 +87,9 @@ export const commitQualityHook: HookConfig = {
   name: 'commit-quality',
   events: ['pre-commit'],
   hook: check,
-  timeout: 5000,
+  // pnpm audit + biome lint in a monorepo can exceed 5s; 15s gives the
+  // gates real time to finish instead of resolving allow by timeout.
+  timeout: 15000,
 };
 
 registerHook(commitQualityHook);

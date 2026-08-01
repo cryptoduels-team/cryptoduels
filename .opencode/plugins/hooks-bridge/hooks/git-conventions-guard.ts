@@ -8,9 +8,12 @@ const CONVENTIONAL_TYPES =
 
 // Rules that always deny on match (no special override needed)
 const GIT_DENY_RULES: Rule[] = [
-  // Push to main/master
+  // Push to main/master.
+  // Anchored to the start and bounded by command separators so chained
+  // commands like `git push ...; gh pr create --base main` are NOT blocked
+  // (the old `.*` pattern crossed `;`/`&&`/`|` and matched the later command).
   {
-    pattern: /\bgit\s+push\b.*\b(origin\s+)?(main|master)\b/,
+    pattern: /^git\s+push\b[^;&|]*\b(?:origin\s+)?(?:main|master)\b/,
     action: 'deny',
     message:
       'Push to protected branch (main/master) detected. Use a feature branch and PR instead.',
