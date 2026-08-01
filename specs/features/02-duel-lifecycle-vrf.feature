@@ -43,7 +43,7 @@ Feature: Resolución de duelos con VRF
     When el worker procesa el DuelResolved evento on-chain
     Then el worker verifica: duel.status == CANCELLED (no ACTIVE)
     And el worker permite la transición CANCELLED → RESOLVED (on-chain es autoritativo)
-    And se registra { event: "vrf", action: "late-callback-overrides-cancel" }
+    And se registra el evento { event: "vrf", action: "late-callback-overrides-cancel" }
 
   @bdd
   Scenario: Callback VRF duplicado por retry de RPC
@@ -60,19 +60,19 @@ Feature: Resolución de duelos con VRF
     When el VRF devuelve seed = 0 (mínimo posible)
     Then el worker interpreta el seed según gameType rules (ej: Pong → player1_wins si seed < 0.5)
     And no crash (handle edge case gracefully)
-    And se registra { event: "vrf", action: "edge-seed", seed: 0, duelId: "DUEL-XYZ" }
+    And se registra el evento { event: "vrf", action: "edge-seed", seed: 0, duelId: "DUEL-XYZ" }
 
   @bdd
   Scenario: VRF devuelve seed máximo (uint256 max)
     Given un duelo ACTIVE DUEL-XYZ
     When el VRF devuelve seed = 115792089237316195423570985008687907853269984665640564039457584007913129639935 (max uint256 max)
     Then el worker interpreta el seed como valor extremo (≥ 0.5 → player2 wins en Pong)
-    And se registra { event: "vrf", action: "max-seed", seed: "max_uint256", duelId: "DUEL-XYZ" }
+    And se registra el evento { event: "vrf", action: "max-seed", seed: "max_uint256", duelId: "DUEL-XYZ" }
 
   @bdd
   Scenario: VRF callback no se encuentra on-chain (RPC error)
     Given el worker intenta leer evento DuelResolved on-chain
     When la RPC de Ronin falla y no devuelve el evento
     Then el worker retry con backoff exponencial (3 intentos)
-    And si falla los 3, se registra { event: "vrf", action: "rpc-failed", retries: 3 }
+    And si falla los 3, se registra el evento { event: "vrf", action: "rpc-failed", retries: 3 }
     And el worker no resuelve el duelo (espera siguiente poll)

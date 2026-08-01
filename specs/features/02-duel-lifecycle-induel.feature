@@ -11,7 +11,7 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
     When el jugador intenta createDuel() una segunda vez
     Then el vault revert con "PlayerAlreadyInDuel"
     And no se crea el segundo duelo
-    And se registra { event: "duel", action: "concurrent-duel-attempt-blocked" }
+    And se registra el evento { event: "duel", action: "concurrent-duel-attempt-blocked" }
 
   @critical
   @bdd
@@ -48,16 +48,16 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
     When el jugador "player-42" intenta createDuel()
     Then el vault on-chain bloquea con "PlayerAlreadyInDuel"
     And el worker detecta la discrepancia y corrige Redis: inDuel = true
-    And se registra { event: "inDuel", action: "synced", source: "on-chain" }
+    And se registra el evento { event: "inDuel", action: "synced", source: "on-chain" }
 
   @bdd
   Scenario: Duel resuelto on-chain pero VRF callback no procesado
     Given un jugador "player-42" con inDuel = true
     And el duelo fue resuelto on-chain pero el worker no procesó el callback (RPC error)
     When el worker retry la lectura on-chain (poll cada 5s)
-    Then eventualmete detecta DuelResolved on-chain
+    Then eventualmente detecta DuelResolved on-chain
     And libera inDuel = false en Redis
-    And se registra { event: "inDuel", action: "delayed-release" }
+    And se registra el evento { event: "inDuel", action: "delayed-release" }
 
   @bdd
   Scenario: inDuel stuck — timeout de emergencia después de 24h
@@ -66,5 +66,5 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
     When el sistema detecta stuck duel (24h > max-duel-duration)
     Then el sistema fuerza liberación de inDuel = false
     And escrow se libera al jugador (refund completo)
-    And se registra { event: "inDuel", action: "emergency-release", reason: "stuck-duel-24h" }
+    And se registra el evento { event: "inDuel", action: "emergency-release", reason: "stuck-duel-24h" }
     And se alerta al equipo { alert: "stuck-duel", severity: "critical" }

@@ -10,9 +10,9 @@ Feature: Cancelación de duelos
     Given un jugador "player-42" creó duelo WAITING hace 30s
     When el timeout de matchmaking expira (30s sin opponent)
     Then el duelo transiciona a CANCELLED
-    And el escrow de 2000000 USDC se libera de vuelta al balance "player-42"
+    And se libera el escrow de 2000000 USDC al balance "player-42"
     And se notifica { type: "duel:cancel", reason: "matchmaking-timeout", refund: 2000000 }
-    And se registra { event: "duel", action: "timeout-cancelled", playerId: "player-42", refund: 2000000 }
+    And se registra el evento { event: "duel", action: "timeout-cancelled", playerId: "player-42", refund: 2000000 }
 
   @critical
   @bdd
@@ -29,7 +29,7 @@ Feature: Cancelación de duelos
     When "player-42" envía "cancel-duel" por WS
     Then el duelo transiciona a CANCELLED
     And el escrow completo (2000000 USDC) se libera al creador "player-42"
-    And se registra { event: "duel", action: "creator-cancel" }
+    And se registra el evento { event: "duel", action: "creator-cancel" }
 
   @bdd
   Scenario: Intentar cancelar un duelo ya resuelto (RESOLVED)
@@ -43,7 +43,7 @@ Feature: Cancelación de duelos
     Given un duelo en estado ACTIVE (juego en progreso)
     When "player-42" intenta cancelar el duelo
     Then la cancelación se rechaza con error "DUEL_IN_PROGRESS"
-    And se registra { event: "duel", action: "cancel-during-game" }
+    And se registra el evento { event: "duel", action: "cancel-during-game" }
 
   @bdd
   Scenario: Cancelación porque el opponent se desconectó
@@ -52,11 +52,11 @@ Feature: Cancelación de duelos
     When el timeout de disconnect expira (30s)
     Then el duelo transiciona a CANCELLED
     And el escrow se libera al jugador "player-42" (no conectado)
-    And se registra { event: "duel", action: "opponent-disconnect-cancel" }
+    And se registra el evento { event: "duel", action: "opponent-disconnect-cancel" }
 
   @bdd
   Scenario: Reembolso completo tras timeout sin penalización
     Given un duelo WAITING creado por "player-42" hace 30s (timeout expirado)
     When el duelo se cancela por timeout
     Then el escrow se libera al jugador (2000000 USDC completos)
-    And se registra { event: "duel", action: "timeout-cancel", refund: 2000000, playerId: "player-42" }
+    And se registra el evento { event: "duel", action: "timeout-cancel", refund: 2000000, playerId: "player-42" }

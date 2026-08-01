@@ -46,7 +46,7 @@ Feature: Saga de creación de duelos
     When la saga intenta registrar el duelo on-chain
     Then la saga aborta con error "VAULT_INSUFFICIENT_LIQUIDITY"
     And el escrow se libera al jugador "player-42"
-    And se registra { event: "saga", action: "failed", reason: "vault-liquidity" }
+    And se registra el evento { event: "saga", action: "failed", reason: "vault-liquidity" }
 
   @bdd
   Scenario: Saga cancelada porque tx createDuel revertió on-chain
@@ -63,7 +63,7 @@ Feature: Saga de creación de duelos
     When el jugador intenta crear un segundo duelo
     Then el vault revert con "PlayerAlreadyInDuel"
     And no se crea el segundo duelo
-    And se registra { event: "duel", action: "concurrent_creation_attempted" }
+    And se registra el evento { event: "duel", action: "concurrent_creation_attempted" }
 
   @bdd
   Scenario: Saga compensa correctamente en step 3 de 4
@@ -79,7 +79,7 @@ Feature: Saga de creación de duelos
     When la saga retry con backoff exponencial (1s, 2s, 4s)
     Then al 3er intento la notificación se envía correctamente
     And la saga continúa con step siguiente "start-duel"
-    And se registra { event: "saga", action: "retry-success", retries: 3 }
+    And se registra el evento { event: "saga", action: "retry-success", retries: 3 }
 
   @bdd
   Scenario: Saga fallida después de 3 retries agotados
