@@ -776,6 +776,8 @@ gentle-ai review validate --gate pre-commit --cwd Z:\DEV\cryptoduels
 
 Si `gentle-ai` no está disponible: el review sigue siendo válido, se marca `delivery: manual` en el dashboard y se continúa sin validación automática.
 
+**MODERATE (motor `code-review` inline)**: el receipt nativo devuelve `invalidated`/`receipt_missing` POR DISEÑO — el pipeline nativo (que genera receipt) solo se ejecuta para SUBSTANTIAL. Un resultado `invalidated` en MODERATE **no bloquea el ship**: el review enterprise (rondas R1+R3 + senior gate) es la evidencia; registrar `delivery: inline` en el dashboard y continuar con política ordinaria. La regla "NO SHIP si receipt missing" aplica SOLO a SUBSTANTIAL con ruta nativa activa.
+
 ### F.1: Decisión interactiva post-review
 
 **OBLIGATORIO** — usar `question` tool para preguntar al director qué hacer después del review. El review termina con una decisión humana, no con un "done" silencioso.
