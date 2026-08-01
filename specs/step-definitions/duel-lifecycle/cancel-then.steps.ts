@@ -79,14 +79,6 @@ Then(
 );
 
 Then(
-  /^Y se distribuye: (\d+)% a P1, (\d+)% a P2\s*$/,
-  function (this: BDDWorld, _p1: number, _p2: number) {
-    this.recordChainEvent('DuelResolved', { winner: 'DRAW' });
-    this.recordWSNotification('duel:resolved', { result: 'draw', share: '50%' });
-  },
-);
-
-Then(
   /^la cancelación se rechaza con error "([^"]*)"\s*$/,
   function (this: BDDWorld, error: string) {
     this.state.saga.errors.push(error);
