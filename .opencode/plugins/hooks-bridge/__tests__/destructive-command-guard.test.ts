@@ -107,6 +107,49 @@ describe('destructive-command-guard', () => {
     expect(result?.action).toBe('deny');
   });
 
+  // ── Regression (review/hooks-enterprise-2026-08-01 R1): ──
+  // The old patterns /git\s+push\s+.*--force.*\b(main|master)\b/ and
+  // /git\s+reset\s+--hard.*\b(main|master)\b/ used .* which crosses
+  // command separators (; && |) and matches branch segments like
+  // feature/main or main-branch. Anchored + ref-segment fixes below.
+
+  it('allows force push to feature branch then chained command referencing main', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command:
+        'git push --force -u origin fix/hooks-guard 2>&1; gh pr create --base main',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows force push to feature/main (not protected main)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push --force origin feature/main',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows reset --hard on feature/main (not protected main)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git reset --hard origin/feature/main',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('denies force push to main even with a redirect', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push --force origin main 2>&1 | Select-Object -Last 3',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
   // ── Fork bombs ───────────────────────────────────────────
 
   it('denies fork bomb :(){ :|:& };:', async () => {
