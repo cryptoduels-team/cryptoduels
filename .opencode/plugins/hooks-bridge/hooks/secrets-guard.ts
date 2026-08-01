@@ -3,9 +3,13 @@ import { matchString, type Rule } from '../lib/patterns';
 import type { HookConfig, HookInput, HookResult } from '../types';
 
 const SECRETS_RULES: Rule[] = [
-  // 1. Private key: 64 hex chars with 0x prefix
+  // 1. Private key: 64 hex chars with 0x prefix, assigned to a key-like
+  //    identifier (privateKey, PRIVATE_KEY, secretKey, key, mnemonic, pk).
+  //    Context-sensitive so legitimate 32-byte hashes (bytes32 literals,
+  //    keccak digests, CREATE3 salts, merkle roots) are not blocked.
   {
-    pattern: /0x[0-9a-fA-F]{64}/,
+    pattern:
+      /\b(?:(?:private|secret|signer|operator|wallet|deployer)_?key|key|mnemonic|pk)\b\s*[:=]\s*["']0x[0-9a-fA-F]{64}["']/i,
     action: 'deny',
     message: 'Private key detected in source code. Move to environment variables or secrets manager.',
     fileFilter: (p) => !p.endsWith('.md'),

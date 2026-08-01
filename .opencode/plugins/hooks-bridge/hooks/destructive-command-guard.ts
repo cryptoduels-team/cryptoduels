@@ -10,16 +10,18 @@ const DESTRUCTIVE_RULES: Rule[] = [
     message: 'Root filesystem deletion detected. This command is destructive and unrecoverable.',
   },
 
-  // 2. Force push to main/master
+  // 2. Force push to main/master.
+  // Anchored + bounded by separators + main/master as complete ref segment,
+  // so chained commands and feature/main are not blocked.
   {
-    pattern: /git\s+push\s+.*--force.*\b(main|master)\b/,
+    pattern: /^(?=[^;&|]*--force)git\s+push\b[^;&|]*(?:(?<=origin\/)|(?<![\w/]))(?:main|master)(?![\w-])/,
     action: 'deny',
     message: 'Force push to protected branch (main/master) detected. Use a feature branch and PR instead.',
   },
 
-  // 3. Hard reset on main/master
+  // 3. Hard reset on main/master (same anchoring/ref-segment rules)
   {
-    pattern: /git\s+reset\s+--hard.*\b(origin\/main|origin\/master|main|master)\b/,
+    pattern: /^git\s+reset\s+--hard\b[^;&|]*(?:(?<=origin\/)|(?<![\w/]))(?:main|master)(?![\w-])/,
     action: 'deny',
     message: 'Destructive git reset on protected branch detected. Use revert instead.',
   },

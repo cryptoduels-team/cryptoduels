@@ -14,6 +14,46 @@ describe('secrets-guard', () => {
     expect(result?.message).toMatch(/private|secret/i);
   });
 
+  // ── Regression (review/hooks-enterprise-2026-08-01 R1): ──
+  // A bare /0x[0-9a-fA-F]{64}/ deny pattern matches legitimate 32-byte
+  // hashes (keccak256 digests, bytes32 literals, CREATE3 salts, merkle
+  // roots) that are common in Solidity contracts and deploy scripts.
+  // Distinguish a private key by context: an assignment/argument to a
+  // key-like identifier, not any 64-hex literal.
+
+  it('allows a keccak256 bytes32 literal in Solidity', async () => {
+    const input: HookInput = {
+      tool: 'edit',
+      content:
+        'bytes32 constant DOMAIN_SEPARATOR = 0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef;',
+      filePath: 'contracts/src/CryptoDuelsVault.sol',
+    };
+    const result = await secretsGuardHook.hook(input);
+    expect(result?.action).not.toBe('deny');
+  });
+
+  it('allows a CREATE3 salt constant in deploy script', async () => {
+    const input: HookInput = {
+      tool: 'edit',
+      content:
+        'const SALT = "0x0000000000000000000000000000000000000000000000000000000000000001";',
+      filePath: 'contracts/deploy/00_deploy.ts',
+    };
+    const result = await secretsGuardHook.hook(input);
+    expect(result?.action).not.toBe('deny');
+  });
+
+  it('denies private key assigned to a key-like identifier', async () => {
+    const input: HookInput = {
+      tool: 'edit',
+      content:
+        'const privateKey = "0x4c0883a694029b7bb5ea4c0883a694029b7bb5ea4c0883a694029b7bb5ea4c08";',
+      filePath: 'src/config.ts',
+    };
+    const result = await secretsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
   it('denies AWS API key (AKIA...)', async () => {
     const input: HookInput = {
       tool: 'edit',
