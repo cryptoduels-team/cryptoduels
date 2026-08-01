@@ -79,6 +79,15 @@ git status && git diff --stat
 
 Verificar review en Engram: `review/{branch}/{HEAD-SHA-7}/state`. Si Engram no responde en 5s → WARN + requiere `--skip-review`.
 
+**Autoridad nativa (preferida)**: si `gentle-ai` está disponible, el estado de review lo gobierna el facade nativo, NO solo Engram:
+```bash
+gentle-ai review status --cwd "$(pwd)" --contract gentle-ai.review-integration/v2 --next-transition
+```
+- `stop` con `reason_code` → el PR no tiene receipt aprobado → STOP, no ship.
+- `execute`/`collect` pendientes → review incompleto → STOP, sugerir `/enterprise-review`.
+- Engram `state` + facade nativo `review.validate` (o `disabled/unmanaged`) alineados → continuar.
+- Si Engram dice CLEARED pero el facade nativo no emite allow → divergencia: STOP, reportar y no asumir la autoridad más antigua.
+
 ### Step 2: Merge base
 
 ```bash
@@ -94,14 +103,29 @@ Conflictos → STOP listando archivos. Already up-to-date → continuar.
 DIFF=$(git diff --name-only "origin/$BASE_BRANCH"...HEAD)
 echo "$DIFF" | grep -q "^contracts/" && (cd contracts && npx hardhat test)
 echo "$DIFF" | grep -q "^apps/web/" && (cd apps/web && pnpm vitest run && pnpm build)
-echo "$DIFF" | grep -q "^apps/worker/" && (cd apps/worker && pnpm vitest run && pnpm build)
+echo "$DIFF" | grep -q "^apps/worker/" && (cd apps/worker && pnpm vitest run --pool=forks && pnpm build)
 ```
 
 Cualquiera fallando → STOP. Timeout configurable via `SHIP_TEST_TIMEOUT_MS` (default 10 min) — escalar al usuario antes de matar.
 
 **Audit**:
 ```bash
-pnpm audit --audit-level=moderate || { echo "WARN: audit falló por red, documentar en PR body"; }
+AUDIT_OUTPUT=$(pnpm audit --audit-level=moderate 2>&1)
+AUDIT_EXIT=$?
+# Distinguir causa: red/registry caído vs vulnerabilidades reales vs error de config.
+# Casos excluyentes: if/elif/else — el WARN de red NO debe caer al STOP desconocido.
+if [ $AUDIT_EXIT -ne 0 ]; then
+  if echo "$AUDIT_OUTPUT" | grep -qiE "ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|registry"; then
+    echo "WARN: audit falló por red, documentar en PR body"
+  elif echo "$AUDIT_OUTPUT" | grep -qE "severity|vulnerabilit|high|critical"; then
+    echo "STOP: audit encontró vulnerabilidades — aplicar política de abajo"
+    exit 1
+  else
+    echo "STOP: audit falló por causa desconocida (ver output) — no asumir red"
+    echo "$AUDIT_OUTPUT" | tail -5
+    exit 1
+  fi
+fi
 ```
 
 > **npm v12 note** (Jul 8): if the workspace uses npm directly (not pnpm), verify `allowScripts` is explicitly configured — npm v12 defaults to `off`. For CI deploys: `npm install --ignore-scripts` for build step, `npm approve-scripts` selectively.
@@ -111,25 +135,47 @@ pnpm audit --audit-level=moderate || { echo "WARN: audit falló por red, documen
 | Sin moderate/high/critical | Continuar |
 | Con fix disponible | Aplicar override en `pnpm.overrides`, re-instalar, re-correr tests |
 | Sin auto-fix | STOP — documentar en PR body + ASK confirmación |
+| Red/registry caído (confirmado por output) | WARN — documentar en PR body, continuar con verificación manual de `pnpm audit` en CI |
+| Causa desconocida | STOP — no asumir red cuando el output no lo confirma |
 
 **LSP diagnostics** (antes de push): `lsp_diagnostics` con `severity: "error"` sobre cada archivo del diff. 0 errores → continuar. 1+ → STOP. Fallback: `pnpm type-check` si LSP no disponible.
 
 ### Step 4: Review gate
 
-Consultar Engram `review/{branch}/{HEAD-SHA-7}/state`:
+Consultar Engram `review/{branch}/{HEAD-SHA-7}/state` Y la autoridad nativa cuando esté disponible:
 
-- **CLEARED en HEAD actual** → continuar.
+```bash
+# 1. Autoridad nativa (preferida) — facade gentle-ai
+gentle-ai review status --cwd "$(pwd)" --contract gentle-ai.review-integration/v2 --next-transition
+#    stop con reason_code != disabled/unmanaged → NO hay receipt → STOP.
+#    disabled/unmanaged (kill switch apagado o sin RDD) → depende de Engram como fallback.
+
+# 2. Fallback Engram (solo si facade nativo no disponible o disabled/unmanaged)
+#    review/{branch}/{HEAD-SHA-7}/state
+```
+
+- **CLEARED en HEAD actual** (Engram) Y facade nativo sin bloqueos → continuar.
 - **CLEARED para HEAD distinto** + > 30 min → re-validar con `enterprise-review` completo (no hay modo incremental). < 30 min → WARN y continuar.
 - **NOT RUN** + diff ≤ 100 → WARN. diff > 100 → STOP, sugerir `/enterprise-review`.
+- **Divergencia** entre Engram CLEARED y facade nativo bloqueado → STOP: la autoridad nativa manda (receipt oficial), reportar a la fase de review.
 - `--skip-review` → saltar, anotar en PR body.
 
 ### Step 5: Push
 
 ```bash
-git push -u origin "$BRANCH" 2>/dev/null || {
-  git pull --rebase origin "$BASE_BRANCH" || { git rebase --abort; echo "STOP: rebase conflict"; exit 1; }
-  git push -u origin "$BRANCH"
-}
+PUSH_OUTPUT=$(git push -u origin "$BRANCH" 2>&1)
+PUSH_EXIT=$?
+if [ $PUSH_EXIT -ne 0 ]; then
+  # Distinguir non-fast-forward (rebase legítimo) de otros fallos (auth/red/permisos)
+  echo "$PUSH_OUTPUT" | grep -qiE "reject|non-fast-forward|fetch first|updates were rejected" && {
+    git pull --rebase origin "$BASE_BRANCH" || { git rebase --abort; echo "STOP: rebase conflict"; exit 1; }
+    git push -u origin "$BRANCH"
+  } || {
+    echo "STOP: push falló por causa no-rebase (ver output) — no hacer rebase ciego"
+    echo "$PUSH_OUTPUT" | tail -5
+    exit 1
+  }
+fi
 ```
 
 Force-with-lease permitido (no `--force` raw) sobre rama propia, nunca contra main. Cada force-with-lease se registra en Engram `ship/{branch}/force-pushes`.
@@ -152,20 +198,27 @@ Cooldown por tier: `references/supply-chain-tiers.md`. Si `npm view` falla → f
 
 Ver `references/post-merge-verification.md`. Ejecutar V1-V5. El ship NO declara éxito hasta V1+V2+V4+V5 verdes (V3 puede ser WARN).
 
-**V4 CI check con retry**:
+**V4 CI check con retry** (detalle y filtro por commit en `references/post-merge-verification.md`):
 ```bash
 sleep 30
-CI_RESULT=$(gh run list --branch main --limit 5 --json conclusion 2>/dev/null)
+PR_SHA=$(gh pr view {N} --json mergeCommit --jq .mergeCommit.oid)
+CI_RESULT=$(gh run list --branch main --limit 20 --json headSha,conclusion 2>&1)
 if [ -z "$CI_RESULT" ] || [ "$CI_RESULT" = "[]" ]; then
-  echo "WARN: no se detectaron workflows — CI puede no estar configurado"
+  echo "WARN: no se detectaron workflows — verificar CI manualmente antes de declarar éxito"
+elif echo "$CI_RESULT" | grep -qiE "error|failed to|not authenticated"; then
+  echo "STOP: gh run list falló (auth/API) — no confundir con 'sin workflows', verificar manualmente"
+  echo "$CI_RESULT" | tail -5
+  exit 1
 else
-  echo "$CI_RESULT" | grep -q '"failure"' && { echo "CRITICAL: CI rojo post-merge"; exit 1; }
+  echo "$CI_RESULT" | grep "$PR_SHA" | grep -q '"failure"' && { echo "CRITICAL: CI rojo post-merge (commit $PR_SHA)"; exit 1; }
 fi
 ```
 
 **V5 checkout seguro**:
 ```bash
-[ -n "$(git status --porcelain)" ] && git stash
+# Fail-closed: Step 1 ya exigió árbol limpio; si hay cambios aquí, NO stash ciego
+# (un stash sin pop entierra cambios). Parar y resolver manualmente.
+[ -n "$(git status --porcelain)" ] && { echo "STOP: working tree sucio — commit o stash manual antes de V5"; exit 1; }
 git checkout main
 git pull --ff-only origin main
 # Si --ff-only falla → hay commits locales en main (viola AGENTS.md) → STOP

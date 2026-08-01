@@ -1,6 +1,6 @@
 # Post-Merge Verification
 
-Tras `gh pr merge --squash --delete-branch`, el ship NO termina hasta verificar que el merge realmente sucedió y main sigue sano. Sin esto, un fallo silencioso deja main roto sin que el usuario lo sepa.
+Tras `gh pr merge` (squash O merge commit — la modalidad la determina la convención del repo/PR; la verificación es agnóstica y usa `mergeCommit.oid`), el ship NO termina hasta verificar que el merge realmente sucedió y main sigue sano. Sin esto, un fallo silencioso deja main roto sin que el usuario lo sepa.
 
 ## Checks obligatorios post-merge
 
@@ -47,16 +47,24 @@ git push origin --delete {branch-name}
 
 ```bash
 sleep 30  # dar tiempo a que CI arranque sobre el commit nuevo
-gh run list --branch main --limit 5 --json status,conclusion,databaseId,workflowName
+# Filtrar por commit del PR (mergeCommit.oid) — NO evaluar failures de otros merges
+PR_SHA=$(gh pr view {N} --json mergeCommit --jq .mergeCommit.oid)
+gh run list --branch main --limit 20 --json databaseId,headSha,conclusion,workflowName \
+  | jq -c --arg PR_SHA "$PR_SHA" '.[] | select(.headSha == $PR_SHA)' || \
+  gh run list --branch main --limit 20 --json databaseId,headSha,conclusion,workflowName
 ```
 
-Si hay un workflow con `conclusion: "failure"` cuyo commit es el squash recién mergeado → **CRITICAL WARN**: main está rojo por culpa de este merge. Reportar al usuario inmediatamente con enlace al run que falló. NO declarar ship "completado".
+Si hay un workflow con `conclusion: "failure"` cuyo `headSha` es el squash recién mergeado → **CRITICAL WARN**: main está rojo por culpa de este merge. Reportar al usuario inmediatamente con enlace al run que falló. NO declarar ship "completado".
 
-(Nota CryptoDuels: el repo no tiene CI activo actualmente. Este check se omite si `gh run list --branch main --limit 1` devuelve vacío. Cuando se active CI, este check empieza a aplicar automáticamente.)
+> **Nota sobre `--limit 20`**: evaluar solo runs cuyo `headSha` matchee el commit del PR. Si `gh run list` no expone `headSha` en la instalación, fallback conservador: reportar TODOS los failures visibles y verificar manualmente cuál corresponde a este merge antes de declarar éxito.
+
+(Nota CryptoDuels: CI activo hoy = `Aderyn` + `BDD Tests` (`.github/workflows/aderyn.yml`, `bdd.yml`; `type-check.yml` está `.disabled`). Este check aplica SIEMPRE que `gh run list --branch main --limit 1` devuelva runs — si devuelve vacío, omitir y anotar WARN en el resumen, nunca asumir éxito sin verificar.)
 
 ### V5: Local main sincronizado
 
 ```bash
+# Fail-closed: NO stash ciego — un stash sin pop entierra cambios. Parar si hay working tree sucio.
+[ -n "$(git status --porcelain)" ] && { echo "STOP: working tree sucio — commit o stash manual antes de V5"; exit 1; }
 git fetch origin main
 git checkout main
 git pull --ff-only origin main
