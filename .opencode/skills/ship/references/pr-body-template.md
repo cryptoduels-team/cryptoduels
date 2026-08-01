@@ -42,7 +42,6 @@ Plantilla enterprise para PRs creados por el ship pipeline.
 - Review skip → razón}
 
 ---
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
 
 ## Reglas del PR body
@@ -52,3 +51,4 @@ Plantilla enterprise para PRs creados por el ship pipeline.
 - Enlaces a advisories, issues, commits, documentación.
 - Plan de rollback **obligatorio** — sin él el PR queda en draft.
 - Sin emojis en headers (✅/❌ puntuales en prosa si aportan claridad).
+- Sin firma AI ni atribución de herramienta — el PR body es del autor, no del generador.
