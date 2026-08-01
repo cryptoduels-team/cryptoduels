@@ -39,13 +39,21 @@ export interface MatchResult {
 export interface DuelEntry {
   readonly tierId: number;
   readonly gameType: GameType;
-  readonly partner: string;
+  readonly partner: `0x${string}`;
 }
 
 export type AddResult =
   | { readonly success: true; readonly position: number }
   | { readonly success: false; readonly errorCode: ErrorCode; readonly errorMessage: string };
 
+/**
+ * Immutable queue interface for matchmaking.
+ *
+ * `gameType: GameType | undefined` on `PlayerEntry`, `DuelEntry`, and `MatchResult`
+ * fields signifies instant-mode: the player's game is not known until pair time,
+ * when `tryMatch` / `tryMatchTiered` assigns a random concrete game type.
+ * After matching, `MatchResult.gameType` is always concrete (never `undefined`).
+ */
 export interface IMatchmakingQueue {
   /**
    * Adds a player to the matchmaking queue.

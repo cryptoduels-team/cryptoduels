@@ -12,6 +12,7 @@
 
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { getQueueTimeout } from './queue-timeout.js';
+import { logger } from '../logger.js';
 
 /** Maximum integer for safe waiting time (prevents overflow in display). */
 const MAX_WAIT_MS = 86_400_000; // 24 hours
@@ -35,7 +36,11 @@ function tierIdToTierUsdc(tierId: number): number {
   const tier = TIERS.find((t) => t.id === tierId);
   // Fail closed: unknown tier maps to T1 (shortest timeout) rather than
   // silently extending wait times.
-  return tier ? Number(tier.entryAmount / 1_000000n) : 1;
+  if (!tier) {
+    logger.warn('waiting-time-unknown-tier', { tierId });
+    return 1;
+  }
+  return Number(tier.entryAmount / 1_000000n);
 }
 
 /**
