@@ -112,15 +112,19 @@ Cualquiera fallando → STOP. Timeout configurable via `SHIP_TEST_TIMEOUT_MS` (d
 ```bash
 AUDIT_OUTPUT=$(pnpm audit --audit-level=moderate 2>&1)
 AUDIT_EXIT=$?
-# Distinguir causa: red/registry caído vs vulnerabilidades reales vs error de config
+# Distinguir causa: red/registry caído vs vulnerabilidades reales vs error de config.
+# Casos excluyentes: if/elif/else — el WARN de red NO debe caer al STOP desconocido.
 if [ $AUDIT_EXIT -ne 0 ]; then
-  echo "$AUDIT_OUTPUT" | grep -qiE "ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|registry" \
-    && { echo "WARN: audit falló por red, documentar en PR body"; }
-  echo "$AUDIT_OUTPUT" | grep -qE "severity|vulnerabilit|high|critical" \
-    && { echo "STOP: audit encontró vulnerabilidades — aplicar política de abajo"; exit 1; }
-  echo "STOP: audit falló por causa desconocida (ver output) — no asumir red";
-  echo "$AUDIT_OUTPUT" | tail -5
-  exit 1
+  if echo "$AUDIT_OUTPUT" | grep -qiE "ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|registry"; then
+    echo "WARN: audit falló por red, documentar en PR body"
+  elif echo "$AUDIT_OUTPUT" | grep -qE "severity|vulnerabilit|high|critical"; then
+    echo "STOP: audit encontró vulnerabilidades — aplicar política de abajo"
+    exit 1
+  else
+    echo "STOP: audit falló por causa desconocida (ver output) — no asumir red"
+    echo "$AUDIT_OUTPUT" | tail -5
+    exit 1
+  fi
 fi
 ```
 
@@ -198,9 +202,13 @@ Ver `references/post-merge-verification.md`. Ejecutar V1-V5. El ship NO declara 
 ```bash
 sleep 30
 PR_SHA=$(gh pr view {N} --json mergeCommit --jq .mergeCommit.oid)
-CI_RESULT=$(gh run list --branch main --limit 20 --json headSha,conclusion 2>/dev/null)
+CI_RESULT=$(gh run list --branch main --limit 20 --json headSha,conclusion 2>&1)
 if [ -z "$CI_RESULT" ] || [ "$CI_RESULT" = "[]" ]; then
   echo "WARN: no se detectaron workflows — verificar CI manualmente antes de declarar éxito"
+elif echo "$CI_RESULT" | grep -qiE "error|failed to|not authenticated"; then
+  echo "STOP: gh run list falló (auth/API) — no confundir con 'sin workflows', verificar manualmente"
+  echo "$CI_RESULT" | tail -5
+  exit 1
 else
   echo "$CI_RESULT" | grep "$PR_SHA" | grep -q '"failure"' && { echo "CRITICAL: CI rojo post-merge (commit $PR_SHA)"; exit 1; }
 fi
