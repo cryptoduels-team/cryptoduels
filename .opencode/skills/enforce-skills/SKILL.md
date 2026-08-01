@@ -176,6 +176,18 @@ Para cada fase (explore → propose → spec → design → tasks):
 
 **Gatekeeper**: status success + artifact en Engram + next_recommended correcto. 1 retry → BLOQUEO.
 
+### Autoridad nativa gentle-ai (apply/verify)
+
+Cuando `gentle-ai` esté disponible, el presupuesto de intentos/correcciones lo gobierna el CLI, NO contadores locales en prompts/artifacts:
+
+```
+gentle-ai sdd-attempt acquire --cwd <repo> --change <name> --request-id <id> --work-unit <label> --evidence-goal <goal> --max-attempts <n> --max-changed-lines <n>
+# lanzar SOLO si acquire → state: proceed; conservar el token opaco
+gentle-ai sdd-attempt settle --cwd <repo> --change <name> --token <token> --request-id <settle-id> --outcome <outcome> ...
+```
+
+Rutear solo desde `proceed|blocked|complete` de settle. En P11, verificar contra el facade nativo (`review status --next-transition`) cuando exista candidate congelado; sin receipt → reportar `disabled/unmanaged`, nunca inventar PASS.
+
 ## Paso 9: Aplicar GREEN / Fix directo
 
 | Nivel | Modo |

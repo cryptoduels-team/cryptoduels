@@ -183,3 +183,7 @@ Cada zona tiene su propio AGENTS.md con reglas + tabla de skills específica:
 | Shared | `packages/shared/AGENTS.md` | Types, constants, validation |
 
 Cargados automaticamente via `opencode.json` instructions glob patterns.
+
+## Gentle-AI (integrado)
+
+CLI global `gentle-ai` (v2.2.x) gobierna el lifecycle de review y el presupuesto de intentos SDD. Mantener al día con `gentle-ai upgrade && gentle-ai sync`. El flujo de review nativo (`review status → start → capture-result → finalize → validate`) lo ejecuta `enterprise-review`; el presupuesto de apply/verify lo ejecuta `enforce-skills` vía `sdd-attempt acquire/settle`. Kill switch del usuario: `gentle-ai review mode enable|disable|status`.
