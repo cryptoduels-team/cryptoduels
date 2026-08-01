@@ -8,8 +8,8 @@ REJECT if:
 - Spanish capitalization uses title case — only first word capitalized ("Cara o cruz", not "Cara o Cruz")
 - File exceeds 400 lines for source files (`.ts`/`.tsx`/`.sol`). Auto-generated files (`.d.ts`, generated types) and test files (`.test.ts`, `.spec.ts`, `.test.tsx`, `.spec.tsx`) capped at 800 lines.
 - Technical layer folders (`components/`, `services/`, `utils/`, `helpers/`, `hooks/`, `lib/`) exist directly under `apps/web/src/` or `apps/worker/src/` — must be grouped by business domain (e.g., `apps/web/src/wallet/components/`, `apps/worker/src/matchmaking/services/`)
-- Over-engineering: adding what's not directly requested
-- Unnecessary comments, docstrings, or type annotations on unchanged code
+- Speculative abstractions, layers, or files with a single use (YAGNI)
+- Comments that restate the code, or docstrings added to unchanged code
 - TODOs, FIXMEs, or placeholder comments in committed code
 - `console.log` residual — use structured logging (`console.error` with JSON) or remove
 
@@ -82,7 +82,7 @@ REQUIRE:
 
 ## Security
 
-> *Cada regla es un BLOCKER (rechaza el commit) salvo que se indique lo contrario. Basado en OWASP Top 10:2025, OWASP SC Top 10:2026, CWE, y 2026 incidentes reales (Klever $486M, Flooring Protocol, Gala Games $216M, Kelp $292M).*
+> *Cada regla es un BLOCKER (rechaza el commit) salvo que se indique lo contrario. Basado en OWASP Top 10:2025, OWASP SC Top 10:2026 y CWE.*
 
 ### CSP & Security Headers
 
@@ -95,7 +95,7 @@ REJECT if:
 - ``object-src`` missing or not ``'none'`` — prevents plugin injection
 - ``upgrade-insecure-requests`` missing in production CSP
 - ``X-XSS-Protection: 1`` — deprecated, set to ``0`` (enables new attack vectors)
-- ``Permissions-Policy`` missing camera／microphone／payment／geolocation／usb restrictions
+- ``Permissions-Policy`` missing camera/microphone/payment/geolocation/usb restrictions
 - ``Cross-Origin-Opener-Policy`` missing or ``unsafe-none`` — must be ``same-origin``
 - ``Cross-Origin-Resource-Policy`` missing or ``cross-origin`` — must be ``same-origin``
 - Missing ``X-Frame-Options: DENY`` alongside CSP ``frame-ancestors`` (belt-and-suspenders)
@@ -131,14 +131,11 @@ REQUIRE:
 
 ### Smart Contract / On-Chain Security
 
+> Reglas Solidity compartidas (custom errors, initialize()/UUPS, TransparentProxy, block.timestamp como randomness, approve allowance, checks-effects-interactions, re-verify balances, ACTIVE en VRF callback, emit events) viven en la sección [Solidity (Ronin)](#solidity-ronin) — aquí solo las específicas de Security.
+
 REJECT if:
-- ``block.timestamp`` or ``block.number`` used as randomness source (BLOCKER — miner-influenceable)
-- ``require`` with strings — use custom errors only
-- Constructor used instead of ``initialize()`` (UUPS proxy)
-- TransparentProxy used — only UUPS proxy (TransparentProxy broken on Ronin)
 - Commit-reveal: VRF requested before choice committed (BLOCKER — player can choose after seeing seed)
 - Commit-reveal: missing ``revealed`` flag — enables replay attack (BLOCKER)
-- ``approve()`` to change existing non-zero allowance — must approve(0) then approve(new) (BLOCKER)
 - UUPS upgrade without ``_authorizeUpgrade`` checking ``onlyOwner`` (BLOCKER)
 - UUPS upgrade path lacks 2-step ownership transfer — if using `Ownable`, must use `Ownable2Step`; if using `AccessControl`, `DEFAULT_ADMIN_ROLE` must be managed by a multisig or custom 2-step role transfer contract (BLOCKER)
 - Business logic invariants (balance sum, inDuel consistency, fee exactness) without fuzz/property-based tests (BLOCKER — $486M Klever incident)
@@ -148,10 +145,6 @@ REJECT if:
 - Unbounded loops in state-mutating functions — gas griefing / DoS
 
 REQUIRE:
-- Checks-effects-interactions pattern always
-- Re-verify balances atomically in ``createDuel()`` (race condition with ``withdraw()``)
-- Verify ``duel.status == ACTIVE`` in VRF callback (late callbacks)
-- Emit events for EVERY operation that moves funds or changes state
 - Gas stipend for external calls: use ``.call{value:...}``, never ``.transfer()``／``.send()`` (2300 gas too low)
 - Timelock on UUPS upgrades for mainnet (minimum 24h — allows reaction to compromised key)
 - Every admin function must have explicit ``onlyOwner`` or ``AccessControl`` role check
@@ -183,12 +176,9 @@ REJECT if:
 - Full opponent wallet address exposed before match confirmation (CWE-359)
 - ``target="_blank"`` without ``rel="noopener noreferrer"``
 - Redirect to unvalidated external URLs (BLOCKER)
-- ``Math.random()``, ``Date.now()``, or ``BigInt(Date.now())`` for seed/randomness (BLOCKER — biased)
-- Missing error boundary on routes handling funds (wallet, duel, deposit, withdraw)
 
 REQUIRE:
 - ``X-Content-Type-Options: nosniff``, ``Referrer-Policy: strict-origin-when-cross-origin``
-- Error boundary on every route handling funds
 
 ### Game Integrity
 
@@ -197,9 +187,7 @@ REJECT if:
 - Out-of-sequence game messages accepted by worker — must enforce ``WAITING → MATCHED → ACTIVE → RESOLVED`` (BLOCKER)
 - State-mutating WS messages without ``requestId`` (UUID) — enables double-match from client retry
 - Privileged WS actions (join, cancel, choose) without ``timestamp`` in payload — replay protection, reject >30s old
-- Full opponent wallet address exposed before match confirmation (CWE-359)
 - WebSocket data trusted alone for fund-related results — must verify against on-chain event (BLOCKER)
-- ``perMessageDeflate: true`` on WS in production (CRIME attack)
 - Logging WS payloads or auth tokens
 
 ### Cryptography & Key Management (NEW)
@@ -211,7 +199,6 @@ REJECT if:
 - Weak key derivation: PBKDF2 < 600k iterations, bcrypt < 10 rounds, scrypt < N=2^16
 - ``NEXT_PUBLIC_`` prefix on secrets — exposes to entire client bundle
 - ``Math.random()`` used for anything security-sensitive — must use ``crypto.randomBytes()`` or ``crypto.randomUUID()`` (BLOCKER)
-- ``crypto.randomUUID()`` for CSP nonces — 122 bits, OWASP minimum is 128; use ``crypto.randomBytes(16)``
 
 REQUIRE:
 - Env vars validated at startup via Zod schema OR strict custom validator that calls `process.exit(1)` on failure — never log values
@@ -225,7 +212,6 @@ REJECT if:
 - Error responses exposing stack traces, system paths, file paths, or internal state (BLOCKER)
 - Security events (auth, fund ops, access control) logged without ``{ event, action, playerId, ip, timestamp }`` structure
 - Correlation IDs missing from logs for fund-related operations — prevents incident reconstruction
-- ``console.log`` residual — use ``console.error`` with JSON for structured logging or remove
 - Logging SIWE nonces, session tokens, or auth tokens
 
 REQUIRE:
@@ -258,18 +244,19 @@ REJECT if:
 - Security-relevant configuration that defaults to insecure settings
 - Unused endpoints, routes, WS message types not removed or disabled — increases attack surface
 - Operator wallet without volume cap per period (BLOCKER) or key rotation plan
-- Next.js version not checked against security advisories before production deploy (BLOCKER — CVE-2026-45109, -44578, -27979, -23864)
 - Missing input validation at system boundaries (user input, external APIs) (BLOCKER)
 
 REQUIRE:
 - Static configuration registries use ``Object.freeze()`` — tier config, fee tables, contract addresses
 - Auth boundary explicitly documented: where is auth enforced, not just proxy.ts
-- Threat model documented for each fund-adjacent feature
-- Smart contract invariants documented and fuzz-tested before mainnet deploy
 - Operator wallet: volume cap per period + key rotation plan
 - Mock files must include ``assertMockMode()`` at module scope (BLOCKER — mock data in production)
 - URL params affecting game logic/funds must be validated with type guards (BLOCKER — NaN propagation)
-- ``target="_blank"`` must include ``rel="noopener noreferrer"``
+
+Pre-mainnet checklist (human review, not pre-commit hooks):
+- Next.js version checked against security advisories before production deploy — CVE catalog is a CI/deploy gate, not a commit gate
+- Threat model documented for each fund-adjacent feature
+- Smart contract invariants fuzz-tested before mainnet deploy — fuzz gate runs in CI, not pre-commit
 
 ---
 
@@ -310,7 +297,7 @@ REJECT if:
 
 REQUIRE:
 - `loadFixture` for Hardhat test setup
-- Mutation testing (Stryker) passing at ≥75% on critical financial logic (Vault, GameResolver) — tests must catch logic mutations, not just line coverage
+- Mutation testing (Stryker) at ≥75% on critical financial logic (Vault, GameResolver) — CI gate, not pre-commit; tests must catch logic mutations, not just line coverage
 - Smart contract tests must include boundary value analysis for fee distribution (e.g., 0 USDC, 1 wei, max uint256)
 
 Allowed skip/todo forms:
