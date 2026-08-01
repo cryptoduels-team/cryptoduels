@@ -122,7 +122,7 @@ node scripts/run-bdd.mjs --quiet                # CI-friendly
 ### Verificación previa al commit
 
 - Corre local `pnpm test:bdd` (o `node scripts/run-bdd.mjs --module <tu-dominio>`) y confirma exit 0.
-- `--dry-run` no existe en este runner; para detectar steps undefined sin ejecutar, usa `--quiet` y revisa la salida (undefined = amarillo en progress).
+- `--dry-run` no existe en este runner; para detectar steps undefined, ejecuta normalmente y revisa `reports/cucumber-report.json` — los steps undefined aparecen como `undefined` en el resultado de cada step.
 - `reports/` no está en `.gitignore`: no lo commitees (añade a .gitignore si se te olvida).
 - Recuerda que el hook GGA pre-commit revisa el archivo completo: no toques líneas ajenas o el commit puede quedar bloqueado con findings pre-existentes.
 
