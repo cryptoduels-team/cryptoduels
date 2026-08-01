@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Matchmaking C1 — Validation and restriction step definitions.
  *
  * Covers: duplicate join rejection, inDuel gate, queue info queries,
