@@ -200,7 +200,7 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
    **PROHIBIDO usar `subagent_type` genérico o `subagent_type: "general"` para review de 4R.** Usar `general` despliega un agente genérico adaptado y pierdes la especialización de cada lente (bug conocido #3577). Cada review agent debe ser invocado con su `subagent_type` específico de OpenCode (`review-risk`, `review-readability`, `review-reliability`, `review-resilience`).
 
-3. **Fallback detection**: si `gentle-ai review capabilities` falla o devuelve `mode: disabled`/`unavailable` → automáticamente usa ruta agnóstica (fallback).
+3. **Fallback detection**: si `gentle-ai review mode status --cwd .` devuelve `disabled`/`unmanaged` o el comando falla (CLI no instalado), o `gentle-ai review capabilities` falla → automáticamente usa ruta agnóstica (fallback).
 
 Delegar 4R para MODERATE gasta tokens sin aportar valor. No usar `code-review` inline para SUBSTANTIAL con paths críticos.
 
