@@ -60,7 +60,7 @@ function check(input: HookInput): HookResult {
 
 export const gitConventionsGuardHook: HookConfig = {
   name: 'git-conventions-guard',
-  events: ['pre-bash'],
+  events: ['pre-bash', 'pre-commit', 'pre-npm'],
   hook: check,
 };
 

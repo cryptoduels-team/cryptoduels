@@ -85,7 +85,7 @@ async function check(input: HookInput): Promise<HookResult> {
 
 export const commitQualityHook: HookConfig = {
   name: 'commit-quality',
-  events: ['pre-bash'],
+  events: ['pre-commit'],
   hook: check,
   timeout: 5000,
 };

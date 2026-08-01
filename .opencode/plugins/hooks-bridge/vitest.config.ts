@@ -7,7 +7,7 @@ export default defineConfig({
     environment: 'node',
     include: ['__tests__/**/*.test.ts'],
     coverage: {
-      include: ['lib/**', 'types.ts'],
+      include: ['lib/**', 'hooks/**', 'types.ts'],
       reporter: ['text', 'json-summary'],
     },
   },

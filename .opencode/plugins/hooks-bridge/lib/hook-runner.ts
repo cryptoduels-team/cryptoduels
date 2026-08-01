@@ -15,7 +15,9 @@ function logExecution(name: string, result: HookResult, duration: number): void 
     duration,
   };
   if (result.message) entry.message = result.message;
-  if (duration < 10 && result.action === 'allow') return; // fast allow → skip log
+  // Fast allow without a message → skip log (noise reduction).
+  // Allows with a message always log — otherwise the message is silently lost.
+  if (duration < 10 && result.action === 'allow' && !result.message) return;
   console.error(JSON.stringify(entry));
 }
 

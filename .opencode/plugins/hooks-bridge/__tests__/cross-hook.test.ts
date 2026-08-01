@@ -47,7 +47,6 @@ describe('hook registration (cross-hook)', () => {
     const names = preBashHooks.map((h) => h.name);
     expect(names).toContain('destructive-command-guard');
     expect(names).toContain('git-conventions-guard');
-    expect(names).toContain('commit-quality');
   });
 
   it('registers all expected post-bash hooks', () => {
@@ -56,13 +55,15 @@ describe('hook registration (cross-hook)', () => {
     expect(names).toContain('evidence-guard');
   });
 
-  it('registers pre-commit hooks (code-hygiene)', () => {
+  it('registers pre-commit hooks (git conventions + commit quality)', () => {
     const names = preGitCommitHooks.map((h) => h.name);
-    expect(names).toContain('code-hygiene');
+    expect(names).toContain('git-conventions-guard');
+    expect(names).toContain('commit-quality');
   });
 
-  it('pre-npm hooks are empty (no npm hooks yet)', () => {
-    expect(preNpmHooks).toHaveLength(0);
+  it('registers pre-npm hook (git-conventions-guard npm/yarn rule)', () => {
+    const names = preNpmHooks.map((h) => h.name);
+    expect(names).toContain('git-conventions-guard');
   });
 
   it('registers exactly 15 hooks total', () => {

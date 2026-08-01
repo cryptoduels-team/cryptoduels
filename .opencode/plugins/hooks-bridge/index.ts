@@ -33,6 +33,13 @@ import './hooks/shared-types-change';
 // Re-export registerHook for Phase 2+ hook modules
 export { registerHook } from './lib/registry';
 
+// Exported for routing tests
+export function _detectBashCategory(
+  command: string,
+): 'pre-bash' | 'pre-commit' | 'pre-npm' {
+  return detectBashCategory(command);
+}
+
 function buildInput(
   tool: ToolType,
   args: Record<string, unknown>,

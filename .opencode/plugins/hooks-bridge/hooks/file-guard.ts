@@ -19,8 +19,8 @@ const DENY_PATTERNS: RegExp[] = [
   /private-key/i,
   /\/keystore\//,
 
-  // 4. Claude local settings
-  /\.claude\/settings\.local\.json$/,
+  // 4. Claude/OpenCode local settings
+  /\.(?:claude|opencode)\/settings\.local\.json$/,
 
   // 5. Build artifacts / generated dirs
   /^node_modules\//,
