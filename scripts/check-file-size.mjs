@@ -203,7 +203,7 @@ function filesInRef(sha) {
   return out.split('\n').map((s) => s.trim()).filter(Boolean);
 }
 
-function formatWarn(results) {
+function formatBlock(results) {
   const crossed = results.filter((r) => r.status === 'crossed-threshold');
   if (crossed.length === 0) return null;
   const lines = [
@@ -322,10 +322,10 @@ async function main() {
       results = evaluateFallback();
     }
   }
-  const warn = formatWarn(results);
-  if (warn !== null) {
+  const block = formatBlock(results);
+  if (block !== null) {
     // Use stderr so the hook output stays distinct from git's own stdout.
-    process.stderr.write(warn);
+    process.stderr.write(block);
     process.exit(1);
   }
   process.exit(0);
