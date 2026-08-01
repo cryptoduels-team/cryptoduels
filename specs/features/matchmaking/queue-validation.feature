@@ -129,13 +129,10 @@ Feature: Validaciones y restricciones de cola
     Then el jugador no se anade a ninguna cola
 
   # ── SKIP: QUEUE_FULL (Redis only — covered by C4 unit tests) ──────
-
-  @c1
-  @skip
+  #
   # TODO-SPEC: QUEUE_FULL requiere RedisMatchmakingQueue con ioredis-mock.
   # Cubierto por unit test en C4. BDD no puede bootear RedisMatchmakingQueue
   # facilmente sin apparatus. El engine seam in-memory no tiene limite de 100.
-  Scenario: Cola llena (QUEUE_FULL) — skip hasta C4
-    Given 100 jugadores ya en cola "TIER_1" instant: P1..P100
-    When un jugador "0xccc" se une a la cola "TIER_1" instant
-    Then el resultado tiene errorCode="QUEUE_FULL"
+  # No se declara como Scenario @skip porque el runner BDD no aplica el tag
+  # filter de cucumber.json al invocar con paths posicionales; se documenta
+  # aqui hasta que C4 lo cubra como escenario real.

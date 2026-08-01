@@ -29,11 +29,13 @@ Feature: Operaciones de cola
     When P4 se une a la cola "TIER_1" instant
     Then P4 obtiene position=4
 
+  @c1
   Scenario: Unirse a cola TIER_3 especificando gameType (Dice)
     Given el motor de matchmaking esta vacio
     When un jugador se une a "TIER_3" con gameType Dice
     Then el resultado es success=true con position=1
 
+  @c1
   Scenario: Unirse a cola TIER_6 (Champion, 100 USDC)
     Given el motor de matchmaking esta vacio
     When un jugador se une a "TIER_6" instant
@@ -53,18 +55,21 @@ Feature: Operaciones de cola
       | TIER_5   |
       | TIER_6   |
 
+  @c1
   Scenario: Unirse a mismo tier despues de clear (cola vacia reinicia)
     Given "0xaaa" se unio a "TIER_1" instant
     And se elimina la cola
     When se une "0xaaa" a "TIER_1" instant
     Then el jugador tiene position=1
 
+  @c1
   Scenario: Unirse a cola despues de clear (nueva cola)
     Given se elimina la cola
     And se verifica que la cola esta vacia
     When un jugador se une a "TIER_1" instant
     Then el resultado es success=true con position=1
 
+  @c1
   Scenario: Unirse a cola vacia con diferentes gameTypes
     Given el motor de matchmaking esta vacio
     When un jugador se une a "TIER_1" instant
