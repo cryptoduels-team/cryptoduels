@@ -4,7 +4,13 @@
 
 HOOKS_DIR="$(git rev-parse --git-dir)/hooks"
 
-# Pre-commit chain: skip/todo policy → storage drift gate → Solhint → GGA
+# Pre-commit chain: skip/todo policy → storage drift gate → Solhint + Aderyn → GGA
+# Third-party sections (code-review-graph, engram-graph) are preserved below.
+THIRD_PARTY_SECTIONS=""
+if [ -f "$HOOKS_DIR/pre-commit" ]; then
+  THIRD_PARTY_SECTIONS=$(awk '/^# Installed by/{p=1} p' "$HOOKS_DIR/pre-commit")
+fi
+
 cat > "$HOOKS_DIR/pre-commit" << 'HOOK'
 #!/usr/bin/env bash
 
@@ -43,6 +49,43 @@ if [ -n "$SOL_FILES" ]; then
     exit 1
   fi
   echo "Solhint passed."
+
+  # === Aderyn custom detectors: check staged .sol files ===
+  ADERYN_BIN="Z:/DEV/aderyn/target/release/aderyn.exe"
+  if [ -f "$ADERYN_BIN" ]; then
+    echo "Aderyn custom: checking staged .sol files..."
+    # Only run if any staged file is a production contract (not test/mock/vendor)
+    PROD_FILES=$(echo "$SOL_FILES" | grep -E '^contracts/contracts/[^/]+\.sol$' || true)
+    if [ -n "$PROD_FILES" ]; then
+      # Run patched Aderyn with custom detectors only
+      cd contracts
+      TOML_BAK=0
+      if [ -f "aderyn.toml" ]; then
+        mv aderyn.toml aderyn.toml.bak
+        TOML_BAK=1
+      fi
+      ADERYN_OUTPUT=$("$ADERYN_BIN" . --src contracts -o /dev/stdout 2>&1)
+      ADERYN_EXIT=$?
+      if [ "$TOML_BAK" = "1" ]; then
+        mv aderyn.toml.bak aderyn.toml
+      fi
+      cd ..
+      if [ $ADERYN_EXIT -ne 0 ]; then
+        echo "Aderyn crashed. Fix or run: cd contracts && pnpm security:aderyn:custom"
+        exit 1
+      fi
+      # Check for our custom HIGH findings in production contracts
+      CUSTOM_HIGH=$(echo "$ADERYN_OUTPUT" | grep -E "cryptoduels-player-single-duel|cryptoduels-vrf-callback-safety" || true)
+      if [ -n "$CUSTOM_HIGH" ]; then
+        echo "Aderyn custom HIGH findings detected. Fix before committing."
+        echo "$CUSTOM_HIGH"
+        exit 1
+      fi
+      echo "Aderyn custom passed."
+    fi
+  else
+    echo "Aderyn binary not found at $ADERYN_BIN — skipping custom check."
+  fi
 fi
 
 # ======== GGA START ========
@@ -50,6 +93,13 @@ fi
 gga run || exit 1
 # ======== GGA END ========
 HOOK
+
+# Re-append third-party sections (code-review-graph, engram-graph) preserved
+# from the previous hook — they are appended by their own tools and must
+# survive re-runs of this script.
+if [ -n "$THIRD_PARTY_SECTIONS" ]; then
+  printf '\n%s\n' "$THIRD_PARTY_SECTIONS" >> "$HOOKS_DIR/pre-commit"
+fi
 
 # Pre-push chain: F3-G7 file-size gate (WARN) + Semgrep security scan
 cat > "$HOOKS_DIR/pre-push" << 'HOOK'
@@ -97,4 +147,8 @@ echo "Semgrep: no security issues found."
 HOOK
 
 chmod +x "$HOOKS_DIR/pre-commit" "$HOOKS_DIR/pre-push"
-echo "Git hooks installed: pre-commit (skip-policy + storage-drift + Solhint + GGA) + pre-push (file-size + Semgrep)"
+if [ -n "$THIRD_PARTY_SECTIONS" ]; then
+  echo "Git hooks installed: pre-commit (skip-policy + storage-drift + Solhint + Aderyn + GGA, third-party sections preserved) + pre-push (file-size + Semgrep)"
+else
+  echo "Git hooks installed: pre-commit (skip-policy + storage-drift + Solhint + Aderyn + GGA) + pre-push (file-size + Semgrep)"
+fi
