@@ -31,7 +31,7 @@ async function auditCheck(): Promise<CheckerResult> {
         message: `Vulnerabilities found. Run 'pnpm audit' for details.\n${detail.slice(0, 200)}`,
       };
     }
-    // Tool not installed (ENOENT) or timeout → allow
+    // Tool not installed (ENOENT) or timeout â†’ allow
     return { action: 'allow' };
   }
 }
@@ -57,7 +57,7 @@ async function lintCheck(): Promise<CheckerResult> {
 _checkers.audit = auditCheck;
 _checkers.lint = lintCheck;
 
-// File type → checker mapping (extensible for future checks)
+// File type â†’ checker mapping (extensible for future checks)
 const _FILE_CHECKERS: Record<string, string> = {
   'package.json': 'audit',
   '.ts': 'lint',
