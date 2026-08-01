@@ -56,6 +56,7 @@ describe('HookRunner', () => {
         name: 'throws',
         events: ['pre-edit'],
         hook: () => { throw new TypeError('unexpected'); },
+        isSecurityGuard: false,
       },
     ];
 
@@ -143,5 +144,41 @@ describe('HookRunner', () => {
     await runHooks(hooks, { tool: 'edit' });
     // fast allow (<10ms) should not log
     expect(consoleSpy).not.toHaveBeenCalled();
+  });
+
+  // ── #908: security guard exceptions → deny (fail-closed) ──────────
+
+  it('returns deny when a security guard throws an exception', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const hooks: HookConfig[] = [
+      {
+        name: 'security-guard-x',
+        events: ['pre-edit'],
+        hook: () => { throw new Error('guard busted'); },
+        isSecurityGuard: true,
+      },
+    ];
+
+    const result = await runHooks(hooks, { tool: 'edit' });
+    // security guard exceptions must be fail-closed: deny, not allow
+    expect(result).toEqual({ action: 'deny' as const });
+  });
+
+  it('does NOT deny when a non-security guard throws (still fail-safe allow)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const hooks: HookConfig[] = [
+      {
+        name: 'non-security-hook',
+        events: ['pre-edit'],
+        hook: () => { throw new Error('oops'); },
+        isSecurityGuard: false,
+      },
+    ];
+
+    const result = await runHooks(hooks, { tool: 'edit' });
+    // non-security hooks remain fail-safe (allow)
+    expect(result).toBeUndefined();
   });
 });

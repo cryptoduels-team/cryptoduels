@@ -35,9 +35,9 @@ const DESTRUCTIVE_RULES: Rule[] = [
 
   // 5. npm publish without --dry-run
   {
-    pattern: /^npm\s+publish(?:\s+--(?!dry-run)\w+)*\s*$/,
-    action: 'warn',
-    message: 'npm publish without --dry-run. Use --dry-run first to preview what would be published.',
+    pattern: /^npm\s+publish\b(?!.*--dry-run\b)/,
+    action: 'deny',
+    message: 'npm publish detected. Use --dry-run first to preview what would be published.',
   },
 
   // 6. node -e with destructive modules
@@ -144,9 +144,8 @@ export const destructiveCommandGuardHook: HookConfig = {
   name: 'destructive-command-guard',
   events: ['pre-bash'],
   hook: check,
+  isSecurityGuard: true,
 };
 
 registerHook(destructiveCommandGuardHook);
 
-// Export rules for testing
-export const _rules = DESTRUCTIVE_RULES;
