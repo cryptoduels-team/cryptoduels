@@ -170,10 +170,14 @@ describe('check-file-size — parsePrePushStdin', () => {
 
 describe('check-file-size — integration (pre-push hook plumbing)', () => {
   // Live-spawn integration: invoke the script as a child process with a
-  // simulated pre-push stdin and assert on the rendered warning. Covers the
+  // simulated pre-push stdin and assert on the rendered failure. Covers the
   // gap the advisor flagged — pure-function tests pass but the git-plumbing
   // path could still be silently broken (wrong stdin handling, fallback
   // triggered when it shouldn't be).
+  //
+  // The gate is now fail-hard: crossed-threshold files produce exit 1
+  // and BLOCKED output. The differential mode prevents pre-existing
+  // over-threshold files from blocking pushes that don't change them.
 
   function runWithStdin(stdin, extraArgs = []) {
     const result = spawnSync('node', ['scripts/check-file-size.mjs', ...extraArgs], {
@@ -190,24 +194,26 @@ describe('check-file-size — integration (pre-push hook plumbing)', () => {
     assert.equal(stderr, '');
   });
 
-  it('INT.2 — new-branch protocol (remote-sha = 40 zeros) enumerates tracked files', () => {
+  it('INT.2 — new-branch protocol uses remote head as baseline, stays silent on pre-existing violators (differential)', () => {
+    // Simulate a new-branch push: localSha is a real commit, remoteSha is
+    // 40 zeros (branch does not exist remotely yet). The differential
+    // baseline fix means pre-existing files in origin/main (message.ts,
+    // CryptoDuelsVault.sol) are over-but-not-crossed, not crossed-threshold,
+    // so a new branch does not get blocked by inherited violations.
     const localSha = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
     const line = `refs/heads/test ${localSha} refs/heads/test ${'0'.repeat(40)}\n`;
     const { stderr, status } = runWithStdin(line);
     assert.equal(status, 0);
-    // We don't pin the exact violator list (it shifts as the codebase
-    // evolves) — we only require the gate output to fire on a new-branch
-    // push that introduces the repo's existing prod violators.
-    assert.match(stderr, /F3-G7 file-size gate/);
-    assert.match(stderr, /apps\/worker\/src\/matchmaking\/bot\.ts/);
+    assert.equal(stderr, '');
   });
 
-  it('INT.3 — manual mode with paths emits warning for over-threshold prod file', () => {
+  it('INT.3 — manual mode with over-threshold prod file BLOCKS (fail-hard)', () => {
     const { stderr, status } = runWithStdin('', [
-      'apps/worker/src/matchmaking/bot.ts',
+      'packages/shared/src/types/message.ts',
     ]);
-    assert.equal(status, 0);
-    assert.match(stderr, /bot\.ts: 454 LoC/);
+    assert.equal(status, 1);
+    assert.match(stderr, /F3-G7 file-size gate/);
+    assert.match(stderr, /message\.ts: \d+ LoC/);
   });
 
   it('INT.4 — manual mode with under-threshold file emits nothing', () => {
