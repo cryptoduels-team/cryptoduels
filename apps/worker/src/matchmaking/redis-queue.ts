@@ -327,6 +327,20 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return this.redis.scard(INDUEL_KEY);
   }
 
+  /**
+   * Attempt to match two players in the same tier queue.
+   *
+   * Redis implementation delegates to same-tier matching: adjacent-tier
+   * pairing is coordinated at the engine seam (`tryMatchTiered` on
+   * `MatchmakingQueue`) and not duplicated per adapter.
+   */
+  async tryMatchTiered(
+    tierId: number,
+    gameType: GameType | undefined,
+  ): Promise<MatchResult | null> {
+    return this.tryMatch(tierId, gameType);
+  }
+
   async clear(): Promise<void> {
     // Delete all matchmaking keys (including grace keys)
     let cursor = '0';

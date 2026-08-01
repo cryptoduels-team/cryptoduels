@@ -1,8 +1,8 @@
 /**
  * Cucumber hooks — set world constructor, scenario lifecycle.
  *
- * Before (tag @bdd): resets state and boots the BDD worker.
- * After  (tag @bdd): best-effort cleanup with 30s timeout.
+ * Before (tags @bdd, @c1..@c6): resets state and boots the BDD worker.
+ * After  (same tags): best-effort cleanup with 30s timeout.
  */
 
 import { After, Before, setWorldConstructor } from '@cucumber/cucumber';
@@ -12,7 +12,10 @@ import { resetEventCounter } from '../step-definitions/shared/when-event-arrives
 setWorldConstructor(BDDWorld);
 
 Before(
-  { tags: '@bdd' },
+  {
+    tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt',
+    timeout: 30_000,
+  },
   async function (this: BDDWorld) {
     Object.assign(this.state, {
       player1: null,
@@ -27,6 +30,8 @@ Before(
       inQueue: false,
       inDuel: false,
       queueEmpty: true,
+      lastErrorCode: null,
+      removeResult: null,
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
       duel: null,
@@ -41,8 +46,7 @@ Before(
     resetEventCounter();
 
     try {
-      const { bootBDDWorker } = await import('../../apps/worker/tests/bdd-helpers.js');
-      this.state.worker = bootBDDWorker();
+      this.state.worker = (await import('../../apps/worker/tests/bdd-helpers.js')).bootBDDWorker();
     } catch (error) {
       throw new Error(
         `Failed to boot BDD worker: ${error instanceof Error ? error.message : error}`,
@@ -52,7 +56,7 @@ Before(
 );
 
 After(
-  { tags: '@bdd', timeout: 30_000 },
+  { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt', timeout: 30_000 },
   async function (this: BDDWorld) {
     try {
       if (this.state.worker) {

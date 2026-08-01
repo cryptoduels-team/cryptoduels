@@ -138,6 +138,10 @@ export interface BDDWorldState {
   inDuel: boolean;
   /** Queue global state — avoids async worker calls in Then steps. */
   queueEmpty: boolean;
+  /** Last addPlayer result error code (for duplicate-join / inDuel gate tests). */
+  lastErrorCode: string | null;
+  /** Whether removePlayer returned true. */
+  removeResult: boolean | null;
   /** Event processing log for assertions. */
   eventLog: MatchEventLog;
   /** The BDD worker instance (queued or null). */
@@ -192,6 +196,8 @@ export class BDDWorld extends World {
       inQueue: false,
       inDuel: false,
       queueEmpty: true,
+      lastErrorCode: null,
+      removeResult: null,
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
       duel: null,

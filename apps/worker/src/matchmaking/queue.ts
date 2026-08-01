@@ -11,12 +11,14 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 import type {
   AddResult,
+  DuelEntry,
   IMatchmakingQueue,
   MatchResult,
   PlayerEntry,
 } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
+import { tryMatchTiered, type CrossTierMatchContext } from './cross-tier-match.js';
 
 /** How long a disconnected player holds their queue position (ms) */
 const GRACE_PERIOD_MS = 15_000;
@@ -29,15 +31,8 @@ interface GracePeriodEntry {
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
-/** Duel metadata stored in inDuel map — tracks partner for pair invariant */
-interface DuelEntry {
-  readonly tierId: number;
-  readonly gameType: GameType;
-  readonly partner: string;
-}
-
 // Re-export types for backward compatibility with existing imports
-export type { AddResult, MatchResult, PlayerEntry };
+export type { AddResult, DuelEntry, MatchResult, PlayerEntry };
 
 /**
  * Queue key combining tier and game type. `undefined` gameType maps to the
@@ -350,6 +345,28 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   /** Total number of players in active duels */
   async getTotalInDuel(): Promise<number> {
     return this.inDuel.size;
+  }
+
+  /**
+   * Tries to match two players, falling back to adjacent tiers when no
+   * same-tier pair exists. Delegates to the shared tiered seam.
+   */
+  async tryMatchTiered(
+    tierId: number,
+    gameType: GameType | undefined,
+  ): Promise<MatchResult | null> {
+    const ctx: CrossTierMatchContext = {
+      queues: this.queues,
+      playerQueues: this.playerQueues,
+      matchedPlayers: this.matchedPlayers,
+      inDuel: this.inDuel,
+    };
+    return tryMatchTiered(ctx, tierId, gameType, {
+      sameTierMatch: (t, g) => this.tryMatch(t, g),
+      queueKey,
+      pickGame: pickRandomInstantGame,
+      log: (event, data) => logger.info(event, data),
+    });
   }
 
   /** Clear all queues (used during shutdown). */

@@ -31,6 +31,15 @@ export interface MatchResult {
   readonly tierId: number;
   /** Always concrete — instant-mode pairs receive a random game resolved by `tryMatch`. */
   readonly gameType: GameType;
+  /** True when players came from different tiers (cross-tier matching). */
+  readonly crossTier?: boolean;
+}
+
+/** Duel metadata stored in the inDuel map — tracks partner for the pair invariant. */
+export interface DuelEntry {
+  readonly tierId: number;
+  readonly gameType: GameType;
+  readonly partner: string;
 }
 
 export type AddResult =
@@ -61,6 +70,12 @@ export interface IMatchmakingQueue {
    *   is a randomly resolved concrete `GameType`.
    */
   tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null>;
+  /**
+   * Tries to match two players in the (tierId, gameType) bucket, falling back
+   * to tier+1 and tier-1 when no same-tier pair exists (cross-tier matching).
+   * Returns { crossTier: true } when players come from different tiers.
+   */
+  tryMatchTiered(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null>;
   clearDuel(address: `0x${string}`): Promise<void>;
   isInQueue(address: `0x${string}`): Promise<boolean>;
   isInGracePeriod(address: `0x${string}`): Promise<boolean>;
