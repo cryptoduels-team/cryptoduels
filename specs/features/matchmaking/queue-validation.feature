@@ -8,19 +8,19 @@ Feature: Validaciones y restricciones de cola
   @c1
   Scenario: Doble join — mismo tier (engine seam)
     Given un jugador "0xaaa" se unio a "TIER_1" instant
-    When duplo join con "0xaaa" en "TIER_1" instant
+    When doble join con "0xaaa" en "TIER_1" instant
     Then el resultado tiene errorCode="ALREADY_IN_QUEUE"
 
   @c1
   Scenario: Doble join — diferente tier cuando ya en cola (engine seam)
     Given un jugador "0xaaa" se unio a "TIER_1" instant
-    When duplo join con "0xaaa" en "TIER_2" instant
+    When doble join con "0xaaa" en "TIER_2" instant
     Then el resultado tiene errorCode="ALREADY_IN_QUEUE"
 
   @c1
   Scenario: Doble join — mismo tier diferente gameType (engine seam)
     Given un jugador "0xaaa" se unio a "TIER_1" instant
-    When duplo join con "0xaaa" en "TIER_1" instant
+    When doble join con "0xaaa" en "TIER_1" instant
     Then el resultado tiene errorCode="ALREADY_IN_QUEUE"
 
   # ── C1-C: inDuel Gate ─────────────────────────────────────────────

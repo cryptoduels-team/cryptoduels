@@ -30,6 +30,14 @@ export type PickGameFn = () => GameType;
 export type LogFn = (event: string, data: Record<string, unknown>) => void;
 export type QueueKeyFn = (tierId: number, gameType: GameType | undefined) => string;
 
+/** Dependencies for the tiered matching seam. */
+export interface TryMatchTieredDeps {
+  readonly sameTierMatch: (tierId: number, gameType: GameType | undefined) => Promise<MatchResult | null>;
+  readonly queueKey: QueueKeyFn;
+  readonly pickGame: PickGameFn;
+  readonly log: LogFn;
+}
+
 /**
  * Attempt a cross-tier match between two tiers.
  *
@@ -94,4 +102,51 @@ export function crossTierMatch(
     gameType: resolvedGameType,
     crossTier: true,
   };
+}
+
+/**
+ * Tiered matching algorithm: same-tier fast path, then tier+1, then tier-1.
+ *
+ * Steps:
+ *   1. Try same-tier first (fast path — no cross-tier needed)
+ *   2. If no pair, try tier+1 cross-tier
+ *   3. If no pair, try tier-1 cross-tier
+ *   4. Returns null when no match found
+ *
+ * Returns a match with `{ crossTier: true }` on cross-tier matches, or
+ * `{ crossTier: false }` on same-tier matches.
+ */
+export async function tryMatchTiered(
+  ctx: CrossTierMatchContext,
+  tierId: number,
+  gameType: GameType | undefined,
+  deps: TryMatchTieredDeps,
+): Promise<MatchResult | null> {
+  // 1. Try same-tier first (fast path — no cross-tier needed)
+  const sameTier = await deps.sameTierMatch(tierId, gameType);
+  if (sameTier) {
+    return { ...sameTier, crossTier: false };
+  }
+
+  // 2. Try tier+1 cross-tier
+  if (tierId < 6) {
+    const cross = crossTierMatch(ctx, tierId, tierId + 1, gameType, {
+      queueKey: deps.queueKey,
+      pickGame: deps.pickGame,
+      log: deps.log,
+    });
+    if (cross) return cross;
+  }
+
+  // 3. Try tier-1 cross-tier
+  if (tierId > 1) {
+    const cross = crossTierMatch(ctx, tierId, tierId - 1, gameType, {
+      queueKey: deps.queueKey,
+      pickGame: deps.pickGame,
+      log: deps.log,
+    });
+    if (cross) return cross;
+  }
+
+  return null;
 }

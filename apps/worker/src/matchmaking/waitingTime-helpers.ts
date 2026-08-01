@@ -10,6 +10,7 @@
  * Position 4: 2 pairs ahead → 2 × tierTimeoutMs
  */
 
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { getQueueTimeout } from './queue-timeout.js';
 
 /** Maximum integer for safe waiting time (prevents overflow in display). */
@@ -29,18 +30,12 @@ export function calculateWaitingTimeMs(pos: number, tierId: number): number {
   return Math.min(pairsAhead * timeoutMs, MAX_WAIT_MS);
 }
 
-/** Map tierId (1-6) to tierUsdc for timeout lookup. */
+/** Map tierId (1-6) to tierUsdc for timeout lookup, derived from shared TIERS. */
 function tierIdToTierUsdc(tierId: number): number {
-  // Real mapping per packages/shared/src/constants/tiers.ts
-  const mapping: Readonly<Record<number, number>> = Object.freeze({
-    1: 1,
-    2: 5,
-    3: 10,
-    4: 25,
-    5: 50,
-    6: 100,
-  });
-  return mapping[tierId] ?? 100; // default to 100 (T6) if unknown
+  const tier = TIERS.find((t) => t.id === tierId);
+  // Fail closed: unknown tier maps to T1 (shortest timeout) rather than
+  // silently extending wait times.
+  return tier ? Number(tier.entryAmount / 1_000000n) : 1;
 }
 
 /**

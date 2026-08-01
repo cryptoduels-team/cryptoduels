@@ -10,9 +10,9 @@
 
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { MatchmakingQueue } from './../../../apps/worker/src/matchmaking/queue.js';
+import { resolveGameType } from './matchmaking-shared.js';
 
 // ── BDD-only helper: put a player in inDuel state for tests ─────
 
@@ -64,7 +64,7 @@ function putInDuelForBDD(
 
 /** Duplicate join — same or different tier (engine seam). */
 When(
-  /duplo join .* "([^"]+)" en "([^"]+)" instant$/,
+  /doble join .* "([^"]+)" en "([^"]+)" instant$/,
   async function (this: BDDWorld, addr: string, tierName: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const padded = addr.padEnd(42, '0');
@@ -92,17 +92,10 @@ When(
 
 /** Duplicate join — with gameType (engine seam). */
 When(
-  /duplo join .* "([^"]+)" en "([^"]+)" (Pong|Dice|Chess|CoinFlip|HigherLower)$/,
+  /doble join .* "([^"]+)" en "([^"]+)" (Pong|Dice|Chess|CoinFlip|HigherLower)$/,
   async function (this: BDDWorld, addr: string, tierName: string, gameTypeStr: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const gameTypeMap: Record<string, number> = {
-      Pong: 4,
-      Dice: 1,
-      Chess: 3,
-      CoinFlip: 0,
-      HigherLower: 2,
-    };
-    const gameType = (gameTypeMap[gameTypeStr] ?? 0);
+    const gameType = resolveGameType(gameTypeStr) ?? 0;
     const padded = addr.padEnd(42, '0');
     const address = padded.toLowerCase() as `0x${string}`;
     if (!this.state.worker) {
@@ -111,7 +104,7 @@ When(
     const result = await this.state.worker.matchmaking.addPlayer(
       address,
       tierId,
-      gameType as GameType,
+      gameType,
     );
     if (result.success) {
       this.state.inQueue = true;
