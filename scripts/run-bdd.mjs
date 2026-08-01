@@ -19,11 +19,12 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const root = resolve(__dirname, '..')
 const specsDir = join(root, 'specs', 'features')
 
-// Module → feature-directory mapping.
+// Module -> feature-directory mapping.
 // Extend as BDD features grow. Keys are case-insensitive aliases.
 const MODULE_PATHS = {
   matchmaking:  ['matching'],
   duels:        ['duels'],
+  lifecycle:    ['02-duel-lifecycle'],
   events:       ['events'],
   saga:         ['saga'],
   ws_core:      ['websocket-core'],
@@ -66,7 +67,7 @@ function filterByModule(files, name) {
 async function generateLcov(jsonPath) {
   const report = JSON.parse(await readFile(jsonPath, 'utf-8'))
 
-  const files = new Map() // file path → { lines: Map<line, hitCount> }
+  const files = new Map() // file path -> { lines: Map<line, hitCount> }
 
   for (const feature of report.features ?? []) {
     for (const scenario of feature.scenarios ?? []) {

@@ -101,6 +101,7 @@ CLAUDE.local.md
 # Stryker mutation reports (F3-G1)
 stryker-report/
 # Cucumber BDD reports (generated, not versioned)
+reports/
 specs/reports/
 # GGA cache
 .gga

@@ -2,7 +2,14 @@
  * Typed BDD World with extended state model.
  *
  * Extends the original BDDWorld with all fields required by the
- * reusable step definitions across every domain.
+ * reusable step definitions across every domain, including the
+ * duel lifecycle model (saga extended, state machine, VRF, cancellation,
+ * inDuel, notifications, events, redisKeys, replayCount).
+ *
+ * The existing shared fields (player1, player2, playerBalance, match,
+ * saga.started/compensated, wsMessages, onChainEvents, duelState,
+ * inQueue, inDuel, queueEmpty, eventLog, worker) remain fully
+ * compatible with existing step defs and auth-wallet fixtures.
  */
 
 import { World } from '@cucumber/cucumber';
@@ -13,18 +20,100 @@ import type { MatchmakingQueue } from '../../apps/worker/src/matchmaking/queue.j
 import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
 import type { MatchEventLog } from '../step-definitions/shared/types.js';
 
-/** Mutable saga state tracked across steps in a scenario. */
+// ── Duel lifecycle status ──────────────────────────────────────────
+//
+// Extends the on-chain states (ACTIVE, RESOLVED, CANCELLED) with
+// pre-chain states (WAITING, MATCHED) used by the saga workflow.
+
+export const DuelLifecycleStatus = {
+  WAITING: 'WAITING',
+  MATCHED: 'MATCHED',
+  ACTIVE: 'ACTIVE',
+  RESOLVED: 'RESOLVED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export type DuelLifecycleStatus = (typeof DuelLifecycleStatus)[keyof typeof DuelLifecycleStatus];
+
+// ── Extended saga state ───────────────────────────────────────────
+//
+// The existing BDDSagaState {started, compensated} is preserved for
+// compatibility with auth-wallet and duel-matching step defs.
+// Extended fields go alongside them so they share one saga object.
+
 export interface BDDSagaState {
   started: boolean;
   compensated: boolean | null;
+  // Extended lifecycle fields (used by 02-duel-lifecycle steps)
+  completed: boolean;
+  failed: boolean;
+  compensation: string[];
+  errors: string[];
+  retries: number;
+  maxRetries: number;
 }
 
-/**
- * Full per-scenario state model for BDD scenarios.
- *
- * Every step definition that shares state reads/writes through these fields.
- */
+// ── Detailed duel state (lifecycle) ───────────────────────────────
+//
+// Separate from the existing duelState {status, id} which is used by
+// duel-matching and saga step defs. The lifecycle model needs
+// player, gameType, tier, entryAmount, and previousStatus tracking.
+// Both coexist: duelState for simple shared steps, duel for lifecycle.
+// This avoids breaking the shared/when-the-saga-creates-a-duel.ts
+// which sets this.state.duelState = { status, id }.
+
+export interface BDDDetailedDuelState {
+  duelId: string;
+  player1: string;
+  player2: string;
+  gameType: number;
+  tierId: number;
+  entryAmount: bigint;
+  status: DuelLifecycleStatus;
+  previousStatus: DuelLifecycleStatus | null;
+}
+
+// ── VRF state ──────────────────────────────────────────────────────
+
+export interface BDDVRFState {
+  seed: bigint | null;
+  requestId: string | null;
+  processed: boolean;
+  isDuplicate: boolean;
+  lateCallback: boolean;
+  rpcFailureCount: number;
+}
+
+// ── Cancellation state ─────────────────────────────────────────────
+
+export interface BDDCancellationState {
+  reason: string | null;
+  refundAmount: bigint | null;
+  mutual: boolean;
+  unilateral: boolean;
+  maxRetriesExhausted: boolean;
+}
+
+// ── inDuel extended state ──────────────────────────────────────────
+//
+// Replaces the boolean inDuel shared field with a structured
+// representation. The existing inQueue/inDuel/queueEmpty booleans
+// remain for compatibility with auth-wallet steps that read them.
+
+export interface BDDInDuelState {
+  locked: boolean;
+  source: 'on-chain' | 'redis' | 'recovery' | null;
+  releaseReason: string | null;
+  emergencyRelease: boolean;
+  syncDiscrepancy: boolean;
+}
+
+// ── Combined world state ───────────────────────────────────────────
+//
+// All existing shared fields are preserved + lifecycle additions.
+
 export interface BDDWorldState {
+  // ── Shared fields (auth-wallet, duel-matching, saga) ──────────
   /** Primary test player (the "actor"). */
   player1: BDDPlayer | null;
   /** Secondary player for two-player scenarios. */
@@ -45,6 +134,7 @@ export interface BDDWorldState {
   duelState: { status: string; id: string } | null;
   /** Player status snapshot — avoids async worker calls in Then steps. */
   inQueue: boolean;
+  /** Whether the player is currently in a duel. */
   inDuel: boolean;
   /** Queue global state — avoids async worker calls in Then steps. */
   queueEmpty: boolean;
@@ -52,7 +142,31 @@ export interface BDDWorldState {
   eventLog: MatchEventLog;
   /** The BDD worker instance (queued or null). */
   worker: { readonly matchmaking: MatchmakingQueue; readonly duelCreator: DuelCreator; readonly cleanup: () => Promise<void> } | null;
+
+  // ── Lifecycle fields (02-duel-lifecycle) ───────────────────────
+  /** Detailed duel state for lifecycle scenarios. */
+  duel: BDDDetailedDuelState | null;
+  /** VRF seed and callback tracking. */
+  vrf: BDDVRFState;
+  /** Cancellation state for manual cancels. */
+  cancellation: BDDCancellationState;
+  /** Structured inDuel state (replaces boolean for lifecycle). */
+  inDuelState: BDDInDuelState;
+  /** WS notifications for lifecycle assertions. */
+  notifications: Array<{ type: string; payload: Record<string, unknown> }>;
+  /** On-chain event log for lifecycle assertions. */
+  chainEvents: Array<{ name: string; data: Record<string, unknown> }>;
+  /** Redis key store for lifecycle scenarios. */
+  redisKeys: Map<string, string>;
+  /** Worker replay count after restart/recovery. */
+  replayCount: number;
 }
+
+// ── Helpers (lifecycle) ────────────────────────────────────────────
+
+let duelIdCounter = 0;
+
+/** Lifecycle state initialized inline in the BDDWorld constructor. */
 
 /**
  * Typed Cucumber World with strong shape guarantees.
@@ -65,13 +179,13 @@ export class BDDWorld extends World {
 
   constructor(options: IWorldOptions) {
     super(options);
-    this._state = {
+    const initial = {
       player1: null,
       player2: null,
       playerBalance: 0n,
       match: null,
       tier: 1,
-      saga: { started: false, compensated: null },
+      saga: { started: false, compensated: null, completed: false, failed: false, compensation: [], errors: [], retries: 0, maxRetries: 3 },
       wsMessages: [],
       onChainEvents: [],
       duelState: null,
@@ -80,7 +194,16 @@ export class BDDWorld extends World {
       queueEmpty: true,
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
+      duel: null,
+      vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0 },
+      cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },
+      inDuelState: { locked: false, source: null, releaseReason: null, emergencyRelease: false, syncDiscrepancy: false },
+      notifications: [],
+      chainEvents: [],
+      redisKeys: new Map(),
+      replayCount: 0,
     };
+    this._state = initial as BDDWorldState;
   }
 
   get state(): BDDWorldState {
@@ -121,5 +244,115 @@ export class BDDWorld extends World {
       throw new Error('BDD worker not booted — run Before hook first');
     }
     return w.duelCreator;
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // Lifecycle helpers (used by 02-duel-lifecycle step defs)
+  // ══════════════════════════════════════════════════════════════════
+
+  /** Create a mock duel in lifecycle state. */
+  createDuel(player1: string, player2: string, gameType: number, tierId: number, entryAmount: bigint, status?: DuelLifecycleStatus) {
+    if (this._state.duel) {
+      // Update existing duel instead of creating new
+      this._state.duel.player1 = player1;
+      this._state.duel.player2 = player2;
+      this._state.duel.gameType = gameType;
+      this._state.duel.tierId = tierId;
+      this._state.duel.entryAmount = entryAmount;
+    } else {
+      this._state.duel = {
+        duelId: `DUEL-${String(duelIdCounter += 1).padStart(6, '0')}`,
+        player1, player2, gameType, tierId, entryAmount,
+        status: status ?? DuelLifecycleStatus.WAITING,
+        previousStatus: null,
+      };
+    }
+  }
+
+  /** Transitions the duel through an allowed lifecycle transition. */
+  transitionDuel(from: DuelLifecycleStatus, to: DuelLifecycleStatus): DuelLifecycleStatus {
+    // Validate transition — allowed transitions per the saga workflow:
+    //   WAITING → MATCHED | CANCELLED
+    //   MATCHED → ACTIVE  | CANCELLED
+    //   ACTIVE  → RESOLVED
+    //   CANCELLED → RESOLVED  (late VRF callback can override)
+    //   RESOLVED  → [] (terminal)
+    const allowed: Record<DuelLifecycleStatus, DuelLifecycleStatus[]> = {
+      [DuelLifecycleStatus.WAITING]: [DuelLifecycleStatus.MATCHED, DuelLifecycleStatus.CANCELLED],
+      [DuelLifecycleStatus.MATCHED]: [DuelLifecycleStatus.ACTIVE, DuelLifecycleStatus.CANCELLED],
+      [DuelLifecycleStatus.ACTIVE]:  [DuelLifecycleStatus.RESOLVED],
+      [DuelLifecycleStatus.CANCELLED]: [DuelLifecycleStatus.RESOLVED],
+      [DuelLifecycleStatus.RESOLVED]: [],
+    };
+    const valid = allowed[from]?.includes(to);
+    if (!valid) {
+      throw new Error(`InvalidTransitionError: ${from} -> ${to} is not allowed`);
+    }
+    if (this._state.duel) {
+      this._state.duel.previousStatus = this._state.duel.status;
+      this._state.duel.status = to;
+    }
+    return to;
+  }
+
+  /** Record an error in the saga tracking state. */
+  recordSagaError(error: string) {
+    this._state.saga.errors.push(error);
+  }
+
+  /** Record a compensation step that the saga performed. */
+  recordCompensation(step: string) {
+    this._state.saga.compensation.push(step);
+  }
+
+  /** Record a VRF seed and request ID. */
+  recordVRFSeed(seed: bigint, requestId: string) {
+    this._state.vrf.seed = seed;
+    this._state.vrf.requestId = requestId;
+  }
+
+  /** Mark the VRF callback as processed. */
+  markVRFProcessed() {
+    this._state.vrf.processed = true;
+  }
+
+  /** Push a WS notification into the lifecycle notifications array. */
+  recordWSNotification(type: string, payload: Record<string, unknown>) {
+    this._state.notifications.push({ type, payload });
+  }
+
+  /** Check if a notification of a given type has been recorded. */
+  hasWSNotification(type: string): boolean {
+    return this._state.notifications.some((n) => n.type === type);
+  }
+
+  /** Get the payload of a notification by type (most recent). */
+  getWSNotification(type: string): Record<string, unknown> | undefined {
+    return this._state.notifications.find((n) => n.type === type)?.payload;
+  }
+
+  /** Record an on-chain event into the lifecycle event log. */
+  recordChainEvent(name: string, data: Record<string, unknown>) {
+    this._state.chainEvents.push({ name, data });
+  }
+
+  /** Check if an event with a given name has been recorded. */
+  hasChainEvent(name: string): boolean {
+    return this._state.chainEvents.some((e) => e.name === name);
+  }
+
+  /** Update inDuel state with locked + source. */
+  setInDuel(locked: boolean, source: 'on-chain' | 'redis' | 'recovery' | null) {
+    this._state.inDuelState = { ...this._state.inDuelState, locked, source };
+  }
+
+  /** Store a Redis key for lifecycle assertions. */
+  setRedisKey(key: string, value: string) {
+    this._state.redisKeys.set(key, value);
+  }
+
+  /** Get a stored Redis key value. */
+  getRedisKey(key: string): string | undefined {
+    return this._state.redisKeys.get(key);
   }
 }
