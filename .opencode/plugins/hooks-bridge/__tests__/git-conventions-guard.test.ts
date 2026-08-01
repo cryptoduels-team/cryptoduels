@@ -137,6 +137,33 @@ describe('git-conventions-guard', () => {
     expect(result?.action).toBe('deny');
   });
 
+  it('allows git push to a branch that contains main as substring', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin feature/main',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('allows git push to main-branch (not the protected main)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin main-branch',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  it('denies git push with explicit main ref destination', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin fix/x main',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
   // ── Deny: npm/yarn instead of pnpm ─────────────────────
 
   it('denies npm command', async () => {
