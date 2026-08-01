@@ -63,26 +63,8 @@ Then(
 );
 
 Then(
-  /^Y el estado del duelo permanece como (\w+)\s*$/,
-  function (this: BDDWorld, status: string) {
-    if (this.state.duel) {
-      if (this.state.duel.status !== status) {
-        throw new Error(`Expected duel status to remain "${status}" but got "${this.state.duel.status}"`);
-      }
-    }
-  },
-);
-
-Then(
   /^el procesador usa deduplication key \{ txHash, logIndex \}\s*$/,
   function (this: BDDWorld) {
     this.state.vrf.isDuplicate = true;
-  },
-);
-
-Then(
-  /^Y eventualmente detecta DuelResolved on-chain\s*$/,
-  function (this: BDDWorld) {
-    this.state.vrf.processed = true;
   },
 );

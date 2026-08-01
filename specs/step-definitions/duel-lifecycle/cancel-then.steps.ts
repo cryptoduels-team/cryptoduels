@@ -52,33 +52,6 @@ Then(
 );
 
 Then(
-  /^Y el escrow se libera a ambos jugadores \(1:1 split\)\s*$/,
-  function (this: BDDWorld) {
-    this.state.saga.compensation.push('escrow-split');
-  },
-);
-
-Then(
-  /^Y el escrow completo \((\d+) USDC\) se libera al jugador "([^"]*)"\s*$/,
-  function (this: BDDWorld, _amount: number, _pid: string) {
-    this.state.saga.compensation.push('escrow-release');
-  },
-);
-
-Then(
-  /^Y no cambia el estado del duelo\s*$/,
-  function (this: BDDWorld) {
-  },
-);
-
-Then(
-  /^Y se distribuyen (\d+)% al perdedor \(refund\)\s*$/,
-  function (this: BDDWorld, _pct: number) {
-    this.recordChainEvent('DuelResolved', { distribution: '97-3' });
-  },
-);
-
-Then(
   /^la cancelación se rechaza con error "([^"]*)"\s*$/,
   function (this: BDDWorld, error: string) {
     this.state.saga.errors.push(error);

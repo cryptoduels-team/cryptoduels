@@ -164,13 +164,6 @@ Then(
 );
 
 Then(
-  /^se notifica a "([^"]*)" con \{ type: {string}, reason: {string} \}\s*$/,
-  function (this: BDDWorld, _pid: string, _type: string, _reason: string) {
-
-  },
-);
-
-Then(
   /^ambos reciben WS \{ type: "([^"]*)", result: "([^"]*)", share: "([^"]*)" \}\s*$/,
   function (this: BDDWorld, type: string, result: string, share: string) {
     this.recordWSNotification(type, { result, share });

@@ -88,24 +88,3 @@ Then(
   function (this: BDDWorld) {
   },
 );
-
-//
-
-Given(
-  /^Y no se escrow ningún fondo\s*$/,
-  function (this: BDDWorld) {},
-);
-
-Given(
-  /^Y el vault revert con "([^"]*)"\s*$/,
-  function (this: BDDWorld, error: string) {
-    this.state.saga.errors.push(error);
-  },
-);
-
-Given(
-  /^Y se alerta al equipo \{[^}]*"([^"]*)"[^}]*"([^"]*)"[^}]*\}\s*$/,
-  function (this: BDDWorld, _alert: string, _severity: string) {
-    this.recordChainEvent('alert', { alert: _alert, severity: _severity });
-  },
-);

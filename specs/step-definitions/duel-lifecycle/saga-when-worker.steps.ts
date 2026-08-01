@@ -12,14 +12,16 @@ When(
     // Save previous status so Then can verify what it was BEFORE transition
     if (this.state.duel) {
       this.state.duel.previousStatus = this.state.duel.status;
-      if (this.state.duel.status === DuelLifecycleStatus.CANCELLED) {
+      const from = this.state.duel.status;
+      if (from === DuelLifecycleStatus.CANCELLED) {
         this.transitionDuel(DuelLifecycleStatus.CANCELLED, DuelLifecycleStatus.RESOLVED);
+        this.recordChainEvent('vrf', { action: 'late-callback-overrides-cancel' });
       } else {
-        this.transitionDuel(this.state.duel.status, DuelLifecycleStatus.RESOLVED);
+        this.transitionDuel(from, DuelLifecycleStatus.RESOLVED);
+        this.recordChainEvent('vrf', { action: 'resolved' });
       }
     }
     this.state.vrf.processed = true;
-    this.recordChainEvent('vrf', { action: 'late-callback-overrides-cancel' });
   },
 );
 
