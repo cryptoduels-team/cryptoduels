@@ -35,6 +35,13 @@ export interface MatchResult {
   readonly crossTier?: boolean;
 }
 
+/** Duel metadata stored in the inDuel map — tracks partner for the pair invariant. */
+export interface DuelEntry {
+  readonly tierId: number;
+  readonly gameType: GameType;
+  readonly partner: string;
+}
+
 export type AddResult =
   | { readonly success: true; readonly position: number }
   | { readonly success: false; readonly errorCode: ErrorCode; readonly errorMessage: string };

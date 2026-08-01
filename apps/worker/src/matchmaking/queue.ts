@@ -11,6 +11,7 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 import type {
   AddResult,
+  DuelEntry,
   IMatchmakingQueue,
   MatchResult,
   PlayerEntry,
@@ -30,15 +31,8 @@ interface GracePeriodEntry {
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
-/** Duel metadata stored in inDuel map — tracks partner for pair invariant */
-interface DuelEntry {
-  readonly tierId: number;
-  readonly gameType: GameType;
-  readonly partner: string;
-}
-
 // Re-export types for backward compatibility with existing imports
-export type { AddResult, MatchResult, PlayerEntry };
+export type { AddResult, DuelEntry, MatchResult, PlayerEntry };
 
 /**
  * Queue key combining tier and game type. `undefined` gameType maps to the

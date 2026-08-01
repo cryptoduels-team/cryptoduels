@@ -8,15 +8,8 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { MatchResult, PlayerEntry } from '../infra/interfaces.js';
+import type { DuelEntry, MatchResult, PlayerEntry } from '../infra/interfaces.js';
 import { pickRandomInstantGame } from './instant-game-picker.js';
-
-/** Internal metadata stored in the inDuel map for a paired player. */
-interface DuelEntry {
-  readonly tierId: number;
-  readonly gameType: GameType;
-  readonly partner: string;
-}
 
 /** Mutable context required by cross-tier matching. */
 export interface CrossTierMatchContext {
