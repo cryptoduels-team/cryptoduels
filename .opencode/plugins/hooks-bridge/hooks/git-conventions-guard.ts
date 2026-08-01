@@ -8,9 +8,13 @@ const CONVENTIONAL_TYPES =
 
 // Rules that always deny on match (no special override needed)
 const GIT_DENY_RULES: Rule[] = [
-  // Push to main/master
+  // Push to main/master.
+  // Anchored to the start and bounded by command separators so chained
+  // commands like `git push ...; gh pr create --base main` are NOT blocked.
+  // Lookbehind/lookahead make main/master a complete ref segment, so
+  // feature/main, main-branch, main2, dev/main are all allowed.
   {
-    pattern: /\bgit\s+push\b.*\b(origin\s+)?(main|master)\b/,
+    pattern: /^git\s+push\b[^;&|]*(?<![\w/])(?:main|master)(?![\w-])/,
     action: 'deny',
     message:
       'Push to protected branch (main/master) detected. Use a feature branch and PR instead.',
@@ -60,7 +64,7 @@ function check(input: HookInput): HookResult {
 
 export const gitConventionsGuardHook: HookConfig = {
   name: 'git-conventions-guard',
-  events: ['pre-bash'],
+  events: ['pre-bash', 'pre-commit', 'pre-npm'],
   hook: check,
 };
 

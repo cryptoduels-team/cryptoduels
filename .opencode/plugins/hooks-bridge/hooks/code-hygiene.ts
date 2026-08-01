@@ -78,7 +78,9 @@ function check(input: HookInput): HookResult {
 
 export const codeHygieneHook: HookConfig = {
   name: 'code-hygiene',
-  events: ['post-edit', 'pre-commit'],
+  // post-edit only: pre-commit receives bash input without file content,
+  // so the deny checks (file size, console.log) cannot run there.
+  events: ['post-edit'],
   hook: check,
 };
 

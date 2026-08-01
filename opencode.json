@@ -124,8 +124,7 @@
   },
   "plugin": [
     "./.opencode/plugins/ponytail.mjs",
-    "./.opencode/plugins/hooks-bridge/index.ts",
-    "./.opencode/plugins/crg-plugin.ts"
+    "./.opencode/plugins/hooks-bridge/index.ts"
   ],
   "mcp": {
     "code-review-graph": {
