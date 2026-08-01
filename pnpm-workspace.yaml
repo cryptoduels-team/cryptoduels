@@ -20,7 +20,7 @@ publicHoistPattern:
 # (undici, elliptic, axios, ws). Acceptance gate: `pnpm why <pkg>` must resolve
 # to these targets after install.
 overrides:
-  "minimatch>brace-expansion": "^1.1.16"
+  "minimatch>brace-expansion": "^1.1.17"
   "adm-zip": ">=0.6.0"
   "sharp": "0.35.3"
   "elliptic": ">=6.6.1"
