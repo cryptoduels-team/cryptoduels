@@ -155,6 +155,7 @@ REQUIRE:
 REJECT if:
 - Unlimited approval prompt in UI ("Aprobar ∞" or "cantidad ilimitada") — must show exact USDC amount (BLOCKER)
 - Approval not revoked after successful deposit — ``approve(vault, 0)`` recommended
+- Approval to change existing non-zero allowance without ``approve(0)`` first (BLOCKER — token-specific revert)
 - Spender address not validated against verified ``VAULT_ADDRESS`` constant before ``approve()`` (BLOCKER)
 - Permit/EIP-2612 signature requests without clear UI showing spender, amount, deadline
 - Permit2 (Uniswap universal approval) used without explicit user warning — single approval grants spending authority for all ERC-20 tokens
@@ -198,7 +199,7 @@ REJECT if:
 - Static IV/nonce in encryption — must be random per operation
 - Weak key derivation: PBKDF2 < 600k iterations, bcrypt < 10 rounds, scrypt < N=2^16
 - ``NEXT_PUBLIC_`` prefix on secrets — exposes to entire client bundle
-- ``Math.random()`` used for anything security-sensitive — must use ``crypto.randomBytes()`` or ``crypto.randomUUID()`` (BLOCKER)
+- ``Math.random()``, ``Date.now()``, or ``BigInt(Date.now())`` used for seed/randomness or anything security-sensitive — must use ``crypto.randomBytes()`` or ``crypto.randomUUID()`` (BLOCKER)
 
 REQUIRE:
 - Env vars validated at startup via Zod schema OR strict custom validator that calls `process.exit(1)` on failure — never log values
