@@ -2,19 +2,29 @@ import type { HookConfig, HookInput, HookResult } from '../types';
 
 const DEFAULT_TIMEOUT = 2000;
 
-function timeout(ms: number): Promise<HookResult> {
+function timeout(ms: number, security: boolean): Promise<HookResult> {
   return new Promise((resolve) =>
-    setTimeout(() => resolve({ action: 'allow' as const }), ms),
+    setTimeout(
+      () =>
+        resolve(
+          security
+            ? { action: 'deny' as const, message: `hook timed out after ${ms}ms (fail-closed)` }
+            : { action: 'allow' as const },
+        ),
+      ms,
+    ),
   );
 }
 
-/** Write structured JSON log. Filter callback receives the entry before serialisation;
- *  return false to skip logging (noise reduction for fast allows with no message). */
-function logJson(
-  entry: Record<string, unknown>,
-  filter?: (entry: Record<string, unknown>) => boolean,
-): void {
-  if (filter && !filter(entry)) return;
+/** Whether a hook execution entry is worth logging. Skips fast allows with no message (noise reduction). */
+function shouldLog(entry: Record<string, unknown>): boolean {
+  const duration = typeof entry.duration === 'number' ? entry.duration : Infinity;
+  return !(duration < 10 && entry.action === 'allow' && !entry.message);
+}
+
+/** Write a structured JSON log line. */
+function logJson(entry: Record<string, unknown>): void {
+  if (!shouldLog(entry)) return;
   console.error(JSON.stringify(entry));
 }
 
@@ -35,18 +45,15 @@ export async function runHooks(
     try {
       const result = await Promise.race([
         Promise.resolve(config.hook(input)),
-        timeout(config.timeout ?? DEFAULT_TIMEOUT),
+        timeout(config.timeout ?? DEFAULT_TIMEOUT, Boolean(config.isSecurityGuard)),
       ]);
       const duration = Date.now() - start;
-      logJson(
-        { hook: config.name, action: result.action, duration, ...(result.message && { message: result.message }) },
-        (e) => {
-          // Filter is internal; duration is always a number (assigned above).
-          // Fallback to false (log anyway) if somehow not set.
-          const d = typeof e.duration === 'number' ? e.duration : Infinity;
-          return !(d < 10 && e.action === 'allow' && !e.message);
-        },
-      );
+      logJson({
+        hook: config.name,
+        action: result.action,
+        duration,
+        ...(result.message && { message: result.message }),
+      });
       if (result.action === 'deny') return result;
     } catch (err) {
       if (config.isSecurityGuard) {

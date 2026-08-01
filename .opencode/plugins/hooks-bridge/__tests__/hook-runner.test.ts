@@ -181,4 +181,22 @@ describe('HookRunner', () => {
     // non-security hooks remain fail-safe (allow)
     expect(result).toBeUndefined();
   });
+
+  it('returns deny when a security guard times out (fail-closed)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const hooks: HookConfig[] = [
+      {
+        name: 'security-guard-slow',
+        events: ['pre-edit'],
+        hook: () => new Promise<HookResult>((resolve) => setTimeout(() => resolve({ action: 'allow' as const }), 5000)),
+        timeout: 50,
+        isSecurityGuard: true,
+      },
+    ];
+
+    const result = await runHooks(hooks, { tool: 'edit' });
+    // security guard timeouts must be fail-closed: deny, not allow
+    expect(result?.action).toBe('deny');
+  });
 });

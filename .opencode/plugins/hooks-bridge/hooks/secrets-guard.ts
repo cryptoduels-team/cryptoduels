@@ -49,7 +49,7 @@ const SECRETS_RULES: Rule[] = [
 
   // 6. innerHTML with non-static content (variable, function call, or concatenation)
   {
-    pattern: /innerHTML\s*(?:=\s*(?:[a-zA-Z_$][\w$]*(?:\s*\([^)]*\))?|\+=\s*\S)|\+=\s*\S)/,
+    pattern: /innerHTML\s*(?:=\s*[a-zA-Z_$][\w$]*(?:\s*\([^)]*\))?|\+=\s*\S)/,
     action: 'deny',
     message: 'innerHTML with dynamic content detected. Use textContent or createElement for XSS prevention.',
     fileFilter: (p) => !p.endsWith('.md'),
