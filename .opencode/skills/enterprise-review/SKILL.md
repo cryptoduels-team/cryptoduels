@@ -129,6 +129,30 @@ Los lens agents son los agent types de OpenCode mapeados a los 4R de gentle-ai:
 
 Reviewer input transport es provider-owned: binding literal `GENTLE_AI_REVIEW_BINDING ` + JSON de `artifact_subject`, `base_tree`, `candidate_tree`, y manifiesto ordenado. Los lens agents operan sobre árboles Git inmutables (solo lectura). OpenCode preflight inyecta el binding y descarta el task body.
 
+### Procedimiento exacto de capture-result desde OpenCode (protocolo verificado 2026-08-01)
+
+El plugin `review-result-artifacts.ts` de OpenCode (auto-cargado desde `~/.config/opencode/plugins/` global) intercepta cada `task()` cuyo `subagent_type` sea uno de los 4R y **posee** el preflight y la captura. El orquestador NO construye el binding manualmente con contexto extra — solo provee el prompt mínimo:
+
+1. `review status --next-transition` devuelve `kind: collect` con inputs de `review.capture-result` (uno por lens, `order` 0..3).
+2. Para cada input, lanzar `task(subagent_type="review-<lens>", prompt="GENTLE_AI_REVIEW_BINDING <one-line JSON>")` **en foreground**. El JSON one-line se ensambla SOLO de ese input: `lineage`, `target`, `lens`, `order` (**numérico, nunca string**), `revision` (de `expected-revision`), `repository_context`, `subject_hash` (de `artifact_subject.subject_hash`); omitir campos que el input omita. Es el **primer byte** del prompt. NUNCA añadir `candidate_diff` ni bytes del candidato.
+3. El plugin hace `capture-result --preflight`, valida el binding contra el lens y el manifest, inyecta `GENTLE_AI_REVIEW_CONTEXT` y **descarta el resto del task body**. Caller prose is not context — añadir prosa manual que interfiera con el preflight causa rechazos.
+4. El agente reviewer devuelve **un único objeto JSON puro** (sin prosa alrededor) con: `subject_hash` (copia exacta del binding), `inspection{status:"completed", paths:[TODOS los paths del manifest en orden exacto]}`, `findings[]`, `evidence[]`. Sentinels inválidos en evidence: `n/a`, `none`, `todo`, `tbd`, `pass`, `passed`, `success`, `placeholder`.
+5. El plugin captura automáticamente en `tool.execute.after` (`review capture-result --input -`). Si la admisión rechaza, **preserva** el resultado crudo (`preserve-result` → referencia `rinc1_*`), el slot NO se consume y `review status` **reofrece el mismo slot** (mismo lineage/target/lens/order) → relanzar el mismo lens con prompt mínimo; nunca reintentar capture con los mismos bytes.
+6. Cuando los 4 están capturados, `finalize --lineage <id> --captured-results=true` (los manifests ya están en authority); luego `capture-evidence` → `finalize --captured-evidence=true` → `approved` → receipt.
+
+**Tabla de errores de admisión (diagnóstico rápido):**
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `review task binding does not match the selected lens` | Binding mal formado (order string, campos faltantes/extra, subject_hash erróneo) | Corregir el JSON one-line (order numérico) y relanzar |
+| `incomplete` | El agente no devolvió JSON puro al schema reviewer (prosa alrededor, paths incompletos, sentinels) | Relanzar el lens con prompt mínimo + instrucción explícita "devuelve SOLO JSON con todos los paths del manifest" |
+| `out_of_scope` | Preflight/reviewer no pudo ejecutar (shell denegado, manifest no coincide) | Refresh `review status` y relanzar el mismo slot |
+| `binding_mismatch` / subject_hash distinto | El agente copió mal `subject_hash` | Relanzar el lens (nunca recapturar bytes idénticos) |
+| `workspace vacío` (paths []) | `review status` sin `--base-ref` ni lineage en rama con commits | Re-consultar con `--base-ref origin/main --workspace-overlay=true --lineage <id>` |
+| Resultado preservado `rinc1_*` | Rechazo de admisión con preservación durable | Relanzar el mismo lens con prompt mínimo; el slot se reofrece |
+
+**Nota OPENCODE_EXPERIMENTAL**: el workaround del upstream (issue #25873 — `OPENCODE_EXPERIMENTAL=true` congela task args antes del hook) aplica SOLO si esa variable está seteada. En CryptoDuels NO está seteada; si un día aparece, reiniciar con `OPENCODE_EXPERIMENTAL=false`. No usar `OPENCODE_PURE=1` (deshabilita el plugin).
+
 **P4 — `finalize`**:
 ```bash
 gentle-ai review finalize
@@ -157,7 +181,8 @@ Si `gentle-ai` no está disponible (CI limpio, host sin CLI, `mode status` error
 
 - **NUNCA inventes comandos o flags no listados arriba**. Solo los 6 comandos documentados.
 - El CLI determina automáticamente tier/lenses/budget — nunca overridees.
-- El binding provider-owned (`GENTLE_AI_REVIEW_BINDING`) es inmutable — no intentas editarlo.
+- El binding provider-owned (`GENTLE_AI_REVIEW_BINDING`) es inmutable en su contenido inyectado — el orquestador construye el prompt mínimo (JSON one-line con `order` numérico y campos del input) y el plugin OpenCode valida/inyecta el contexto. **No añadir contexto manual ni prosa al task body** (ver "Procedimiento exacto de capture-result desde OpenCode").
+- Si la admisión rechaza un resultado, el slot NO se consume y `review status` reofrece el mismo slot — relanzar el lens con prompt mínimo; nunca recapturar los mismos bytes.
 - `gentle-ai review validate` en pre-commit/pre-push/pre-pr es **paso final obligatorio** para receipt cuando native está disponible.
 
 ## Clasificación de Complejidad
