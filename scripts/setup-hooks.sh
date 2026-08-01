@@ -51,7 +51,7 @@ gga run || exit 1
 # ======== GGA END ========
 HOOK
 
-# Pre-push chain: F3-G7 file-size gate (WARN) + Semgrep security scan
+# Pre-push chain: F3-G7 file-size gate (FAIL-HARD) + Semgrep security scan
 cat > "$HOOKS_DIR/pre-push" << 'HOOK'
 #!/usr/bin/env bash
 
@@ -60,12 +60,15 @@ cat > "$HOOKS_DIR/pre-push" << 'HOOK'
 # hook would otherwise eat.
 STDIN_BUF=$(cat)
 
-# === F3-G7 file-size gate (WARN-only today) ===
+# === F3-G7 file-size gate (fail-hard) ===
 # Convention: AGENTS.md "Maximo 400 lineas por archivo".
-# Differential mode — warns only when this push moves a file across the
-# 400 LoC threshold; pre-existing violators stay silent. See AGENTS.md
-# "Pre-push gates" section. Exit code is always 0 — does NOT block the push.
-printf '%s' "$STDIN_BUF" | node scripts/check-file-size.mjs
+# Differential mode — blocks only when this push moves a file across the
+# 400 LoC threshold; pre-existing violators (e.g. message.ts, CryptoDuelsVault.sol)
+# stay silent because baseline is compared against the remote default head.
+printf '%s' "$STDIN_BUF" | node scripts/check-file-size.mjs || {
+  echo "F3-G7 file-size gate blocked the push. Split files above 400 LoC."
+  exit 1
+}
 
 # === Semgrep security scan ===
 echo "Running Semgrep security scan..."

@@ -3,21 +3,21 @@
  * F3-G7 — File size gate (CLAUDE.md "Maximo 400 lineas por archivo").
  *
  * Runs as a pre-push hook AND as a manual / CI command. Differential mode:
- * a warning is emitted only when the current push moves a file ACROSS the
+ * BLOCKS the push only when the current push moves a file ACROSS the
  * 400 LoC threshold (≤ 400 → > 400) — files already over the limit in the
- * remote ref stay silent. The result is a sustainable warn channel that
- * surfaces NEW violations without re-warning every PR that touches the two
- * pre-existing files over the limit (tracked as tech-debt at the moment of
- * the F3-G7 introduction: `apps/worker/src/matchmaking/bot.ts` 454 LoC and
- * `apps/web/src/games/higher-lower/HigherLowerAnimation.tsx` 439 LoC).
+ * remote ref stay silent. This avoids re-blocking every PR that touches
+ * pre-existing violators.
  *
  * Exemptions (director-confirmed 2026-05-28, AGENTS.md F3-G7):
  *   - test files (`.test.*`, `.spec.*`) — fixtures + variation budget
  *   - `contracts/scripts/` — E2E engineering scripts
  *   - ephemeral / generated paths (`.stryker-tmp/`, `generated/`, etc.)
  *
- * The gate is WARN-ONLY today. The switch to fail-hard lands after the two
- * pre-existing violators are split (post-mainnet-postpone refactor backlog).
+ * The two original violators (`bot.ts` 454→359 LoC,
+ * `HigherLowerAnimation.tsx` 439→277 LoC) are already split.
+ * Pre-existing files over 400 LoC (e.g. `message.ts` 421, `CryptoDuelsVault.sol`
+ * 494) remain silent by design — differential mode compares against the remote
+ * default head so they land as `over-but-not-crossed`.
  *
  * Modes (selected at runtime, in order of precedence):
  *
@@ -31,7 +31,7 @@
  *   3. stdin empty       → fallback: diff vs `origin/<default-branch>` and
  *                          evaluate the working-tree LoC for each changed file.
  *
- * Exit code: always 0 (warn-only). Reserved for future fail-hard switch.
+ * Exit code: 0 when no file crosses the threshold; 1 when one or more do.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -208,10 +208,9 @@ function formatWarn(results) {
   if (crossed.length === 0) return null;
   const lines = [
     '',
-    `WARN: F3-G7 file-size gate — ${crossed.length} file(s) cross the ${MAX_LOC} LoC convention`,
+    `BLOCKED: F3-G7 file-size gate — ${crossed.length} file(s) cross the ${MAX_LOC} LoC convention`,
     '       Convention: CLAUDE.md "Maximo 400 lineas por archivo".',
-    '       Mode: WARN-only today; this is NOT blocking the push.',
-    '       Split or refactor before the gate flips to fail-hard.',
+    '       Mode: fail-hard — this push is BLOCKED. Split or refactor the file(s) above.',
     '',
   ];
   for (const r of crossed) {
@@ -255,7 +254,9 @@ function evaluatePrePush(stdin) {
     for (const path of changed) {
       const currentLoc = locAtSha(ref.localSha, path);
       if (currentLoc === null) continue; // path doesn't exist at localSha
-      const baselineLoc = ref.isNewBranch ? null : locAtSha(ref.remoteSha, path);
+      const baselineLoc = ref.isNewBranch
+        ? locAtSha(defaultRemoteHead(), path)
+        : locAtSha(ref.remoteSha, path);
       results.push(evaluateFile({ filePath: path, currentLoc, baselineLoc }));
     }
   }
@@ -325,8 +326,8 @@ async function main() {
   if (warn !== null) {
     // Use stderr so the hook output stays distinct from git's own stdout.
     process.stderr.write(warn);
+    process.exit(1);
   }
-  // Warn-only today. Reserved exit codes: 1 = fail-hard (future).
   process.exit(0);
 }
 
