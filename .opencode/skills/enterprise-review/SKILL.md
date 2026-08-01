@@ -204,6 +204,10 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
 Delegar 4R para MODERATE gasta tokens sin aportar valor. No usar `code-review` inline para SUBSTANTIAL con paths críticos.
 
+### Seam-scoped review (PR que solo consume una API/contrato)
+
+Cuando el diff **solo consume** una API, contrato o seam existente sin modificarlo (integración con otro equipo/módulo), restringir el scope del review a **ese contrato**: verificar uso correcto de la interfaz (firmas, invariantes, edge cases de entrada/salida), no re-revisar la implementación completa del proveedor. El reviewer no necesita el contexto completo del PR — solo validar el uso correcto del seam (principio cross-team de stacked diffs). Registrar en el dashboard `scope: seam` y listar el contrato revisado. Si el diff además modifica el proveedor → scope completo, no seam.
+
 ## Tablas de soporte (referencias)
 
 - **Fix-First Classification + dry-run + ASK checkpoint**: ver `references/auto-fix-policy.md`.

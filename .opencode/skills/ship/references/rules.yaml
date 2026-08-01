@@ -1,60 +1,61 @@
 # Reglas verificables — Skill: ship
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Targets reales: hooks viven en .git/hooks/ (NO .husky); CI activo = aderyn.yml + bdd.yml.
 
 rules:
   - id: ship/convention-post-merge-verification
     type: convention
-    target: ".github/workflows/*.yml"
-    expect: "merge"
-    description: "Post-merge verification must validate PR state (MERGED), SHA match, CI green"
+    target: ".opencode/skills/ship/references/post-merge-verification.md"
+    expect: "V1"
+    description: "Post-merge verification must validate PR state (MERGED), SHA match, CI green (V1-V5)"
     severity: warn
 
   - id: ship/anti-direct-main
     type: anti-pattern
-    target: ".husky/.git-commit-msg"
-    expect: "git commit"
-    description: "NEVER commit directly to main — always branch and PR"
+    target: ".opencode/skills/ship/SKILL.md"
+    expect: "STOP: estás en main"
+    description: "NEVER commit directly to main — ship pre-flight must STOP on main branch"
     severity: error
 
   - id: ship/conventional-commit
     type: pattern
-    target: "**/AGENTS.md"
-    expect: "Conventional Commits"
+    target: ".opencode/skills/ship/SKILL.md"
+    expect: "conventional title"
     description: "Ship pipeline must enforce Conventional Commits for PR titles"
     severity: warn
 
   - id: ship/anti-force-raw
     type: anti-pattern
-    target: ".husky/.git-commit-msg"
-    expect: "--force"
+    target: ".opencode/skills/ship/SKILL.md"
+    expect: "--force-with-lease"
     description: "NEVER use raw --force; use --force-with-lease on own branches only"
     severity: error
 
-  - id: ship/convention-auto-merge-post-reqs
+  - id: ship/convention-review-gate-native
     type: pattern
-    target: ".github/workflows/*.yml"
-    expect: "auto-merge"
-    description: "Auto-merge must only be enabled AFTER all CI checks pass and reviews approve"
+    target: ".opencode/skills/ship/SKILL.md"
+    expect: "gentle-ai review status"
+    description: "Ship pipeline must verify review gate against the native gentle-ai facade (authority nativa) before proceeding"
     severity: warn
+
+  - id: ship/convention-review-gate-engram
+    type: pattern
+    target: ".opencode/skills/ship/SKILL.md"
+    expect: "review/{branch}/{HEAD-SHA-7}/state"
+    description: "Ship pipeline must verify review gate state in Engram as fallback when native facade unavailable/disabled"
+    severity: warn
+
+  - id: ship/convention-post-merge-crash-detection
+    type: pattern
+    target: ".opencode/skills/ship/SKILL.md"
+    expect: "mergeCommit.oid"
+    description: "Post-merge verification must not assume success on gh pr merge exit 0 — verify mergeCommit.oid"
+    severity: error
 
   - id: ship/anti-skip-review-large-diff
     type: anti-pattern
-    target: "**/*.md"
-    expect: "skip-review"
+    target: ".opencode/skills/ship/SKILL.md"
+    expect: "diff > 100"
     description: "PRs with > 100 line diffs must not skip review"
     severity: error
-
-  - id: ship/convention-review-gate
-    type: pattern
-    target: ".husky/.git-commit-msg"
-    expect: "enterprise-review"
-    description: "Ship pipeline must verify review gate state in Engram before proceeding"
-    severity: warn
-
-  - id: ship/convention-dry-run-auto-fix
-    type: pattern
-    target: "AGENTS.md"
-    expect: "dry-run"
-    description: "Auto-fixes in ship pipeline must run in dry-run mode before applying"
-    severity: info
