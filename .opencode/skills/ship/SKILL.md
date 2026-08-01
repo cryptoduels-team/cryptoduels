@@ -103,7 +103,7 @@ Conflictos → STOP listando archivos. Already up-to-date → continuar.
 DIFF=$(git diff --name-only "origin/$BASE_BRANCH"...HEAD)
 echo "$DIFF" | grep -q "^contracts/" && (cd contracts && npx hardhat test)
 echo "$DIFF" | grep -q "^apps/web/" && (cd apps/web && pnpm vitest run && pnpm build)
-echo "$DIFF" | grep -q "^apps/worker/" && (cd apps/worker && pnpm vitest run && pnpm build)
+echo "$DIFF" | grep -q "^apps/worker/" && (cd apps/worker && pnpm vitest run --pool=forks && pnpm build)
 ```
 
 Cualquiera fallando → STOP. Timeout configurable via `SHIP_TEST_TIMEOUT_MS` (default 10 min) — escalar al usuario antes de matar.
@@ -216,7 +216,9 @@ fi
 
 **V5 checkout seguro**:
 ```bash
-[ -n "$(git status --porcelain)" ] && git stash
+# Fail-closed: Step 1 ya exigió árbol limpio; si hay cambios aquí, NO stash ciego
+# (un stash sin pop entierra cambios). Parar y resolver manualmente.
+[ -n "$(git status --porcelain)" ] && { echo "STOP: working tree sucio — commit o stash manual antes de V5"; exit 1; }
 git checkout main
 git pull --ff-only origin main
 # Si --ff-only falla → hay commits locales en main (viola AGENTS.md) → STOP
