@@ -31,7 +31,7 @@ async function auditCheck(): Promise<CheckerResult> {
         message: `Vulnerabilities found. Run 'pnpm audit' for details.\n${detail.slice(0, 200)}`,
       };
     }
-    // Tool not installed (ENOENT) or timeout → allow
+    // Tool not installed (ENOENT) or timeout â†’ allow
     return { action: 'allow' };
   }
 }
@@ -57,7 +57,7 @@ async function lintCheck(): Promise<CheckerResult> {
 _checkers.audit = auditCheck;
 _checkers.lint = lintCheck;
 
-// File type → checker mapping (extensible for future checks)
+// File type â†’ checker mapping (extensible for future checks)
 const _FILE_CHECKERS: Record<string, string> = {
   'package.json': 'audit',
   '.ts': 'lint',
@@ -85,9 +85,11 @@ async function check(input: HookInput): Promise<HookResult> {
 
 export const commitQualityHook: HookConfig = {
   name: 'commit-quality',
-  events: ['pre-bash'],
+  events: ['pre-commit'],
   hook: check,
-  timeout: 5000,
+  // pnpm audit + biome lint in a monorepo can exceed 5s; 15s gives the
+  // gates real time to finish instead of resolving allow by timeout.
+  timeout: 15000,
 };
 
 registerHook(commitQualityHook);

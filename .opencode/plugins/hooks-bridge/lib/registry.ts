@@ -1,4 +1,4 @@
-import type { HookConfig } from './types';
+import type { HookConfig } from '../types';
 
 /** Registry of all registered hooks, separated by event type. */
 export const preEditHooks: HookConfig[] = [];
