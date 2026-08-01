@@ -33,7 +33,7 @@ function logJson(entry: Record<string, unknown>): void {
  * Returns the first `deny` result (short-circuits), or `undefined` if all pass.
  * - Security guard exception → deny (fail-closed, short-circuits remaining hooks)
  * - Non-security guard exception → allow (fail-safe, continues to next hook)
- * - Timeout → allow (default 2000ms, configurable per hook)
+ * - Timeout → deny for security guards (fail-closed); allow otherwise (default 2000ms, configurable per hook)
  * - Warn → continues to next hook
  */
 export async function runHooks(
