@@ -22,7 +22,7 @@ const specsDir = join(root, 'specs', 'features')
 // Module -> feature-directory mapping.
 // Extend as BDD features grow. Keys are case-insensitive aliases.
 const MODULE_PATHS = {
-  matchmaking:  ['matching'],
+  matchmaking:  ['matching', 'matchmaking'],
   duels:        ['duels'],
   lifecycle:    ['02-duel-lifecycle'],
   events:       ['events'],

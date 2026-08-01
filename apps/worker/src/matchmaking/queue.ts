@@ -17,6 +17,11 @@ import type {
 } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
+import {
+  crossTierMatch,
+  type CrossTierMatchContext,
+  type LogFn,
+} from './cross-tier-match.js';
 
 /** How long a disconnected player holds their queue position (ms) */
 const GRACE_PERIOD_MS = 15_000;
@@ -350,6 +355,62 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   /** Total number of players in active duels */
   async getTotalInDuel(): Promise<number> {
     return this.inDuel.size;
+  }
+
+  /**
+   * Tries to match two players, falling back to adjacent tiers when no
+   * same-tier pair exists (cross-tier matching).
+   *
+   * Algorithm:
+   *   1. Try same-tier pair (calls internal tryMatch)
+   *   2. If no pair, try tier+1 cross-tier
+   *   3. If no pair, try tier-1 cross-tier
+   *   4. Returns null when no match found
+   *
+   * When the match is cross-tier, the result flags { crossTier: true }.
+   * Same-tier matches explicitly set { crossTier: false }.
+   */
+  async tryMatchTiered(
+    tierId: number,
+    gameType: GameType | undefined,
+  ): Promise<MatchResult | null> {
+    // 1. Try same-tier first (fast path — no cross-tier needed)
+    const sameTier = await this.tryMatch(tierId, gameType);
+    if (sameTier) {
+      return { ...sameTier, crossTier: false };
+    }
+
+    // Build the cross-tier match context from private maps
+    const ctx: CrossTierMatchContext = {
+      queues: this.queues,
+      playerQueues: this.playerQueues,
+      matchedPlayers: this.matchedPlayers,
+      inDuel: this.inDuel,
+    };
+
+    const log: LogFn = (event, data) => logger.info(event, data);
+
+    // 2. Try tier+1 cross-tier
+    if (tierId < 6) {
+      const cross = crossTierMatch(ctx, tierId, tierId + 1, gameType, {
+        queueKey,
+        pickGame: pickRandomInstantGame,
+        log,
+      });
+      if (cross) return cross;
+    }
+
+    // 3. Try tier-1 cross-tier
+    if (tierId > 1) {
+      const cross = crossTierMatch(ctx, tierId, tierId - 1, gameType, {
+        queueKey,
+        pickGame: pickRandomInstantGame,
+        log,
+      });
+      if (cross) return cross;
+    }
+
+    return null;
   }
 
   /** Clear all queues (used during shutdown). */
