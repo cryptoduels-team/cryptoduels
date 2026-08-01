@@ -27,8 +27,8 @@ rules:
   - id: bdd-gherkin/config/tags
     type: config
     target: "specs/cucumber.json"
-    expect: "tags: \"@bdd and not @skip\""
-    description: "Filtro de tags base: @bdd y nunca @skip."
+    expect: "tags: \"(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt) and not @skip\""
+    description: "Filtro de tags: @bdd o prioridades c1-c6 o @wt, y nunca @skip."
     severity: error
 
   - id: bdd-gherkin/config/require-module
