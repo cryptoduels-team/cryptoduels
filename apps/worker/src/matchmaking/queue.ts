@@ -332,6 +332,13 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     return this.inDuel.has(normalizeAddress(address));
   }
 
+  /** Get the partner address for a player in an active duel, or null if not in a duel. */
+  async getDuelPartner(address: `0x${string}`): Promise<`0x${string}` | null> {
+    const addr = normalizeAddress(address);
+    const entry = this.inDuel.get(addr);
+    return entry?.partner ?? null;
+  }
+
   /** Get queue depth for a specific tier+gameType (undefined = instant bucket) */
   async queueDepth(tierId: number, gameType: GameType | undefined): Promise<number> {
     return this.queues.get(queueKey(tierId, gameType))?.length ?? 0;
