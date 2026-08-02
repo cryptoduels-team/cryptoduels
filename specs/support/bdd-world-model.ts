@@ -166,6 +166,15 @@ export interface BDDWorldState {
   redisKeys: Map<string, string>;
   /** Worker replay count after restart/recovery. */
   replayCount: number;
+  // ── C4 / C5 matchmaking extensions ─────────────────────────
+  /** Which backend is active: in-memory (default) or Redis. */
+  redisBackend: 'in-memory' | 'redis';
+  /** Timeout state for C5 scenarios (single active timer). */
+  timeoutState: { address: string; active: boolean; timeoutMs: number } | null;
+  /** Players removed by expireStaleQueueEntries (C5). */
+  stalePlayers: string[];
+  /** Count of pending timeouts (C5 inspection). */
+  pendingTimeoutCount: number;
   // ── Matchmaking BDD fields (bdd-connect-matchmaking) ─────────────
   /** History of matches produced by tryMatch / tryMatchTiered. */
   matchHistory: Array<{ player1: string; player2: string; tierId: number; gameType: number; crossTier: boolean }>;
@@ -236,6 +245,11 @@ export class BDDWorld extends World {
       chainEvents: [],
       redisKeys: new Map(),
       replayCount: 0,
+      // ── C4 / C5 matchmaking extensions ─────────────────────────
+      redisBackend: 'in-memory',
+      timeoutState: null,
+      stalePlayers: [],
+      pendingTimeoutCount: 0,
       // ── Matchmaking BDD fields ──────────────────────────────────
       matchHistory: [],
       graceState: { address: null, disconnected: false, expired: false },
