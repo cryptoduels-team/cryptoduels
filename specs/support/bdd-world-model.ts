@@ -182,6 +182,8 @@ export interface BDDWorldState {
   graceState: { address: string | null; disconnected: boolean; expired: boolean };
   /** Fake timers installed (vi.useFakeTimers). */
   fakeTimersInstalled: boolean;
+  /** WS reconnect backoff state for decorrelated jitter scenarios. */
+  wsBackoff: { attempt: number; baseDelayMs: number; maxDelayMs: number; lastDelayMs: number | null } | null;
   /** Redis-backed worker (for @redis tag scenarios). */
   redisWorker: { readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue; readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator; readonly cleanup: () => Promise<void> } | null;
   // ── Auth SIWE fields (bdd-connect-auth-siwe) ─────────────────────
@@ -254,6 +256,7 @@ export class BDDWorld extends World {
       matchHistory: [],
       graceState: { address: null, disconnected: false, expired: false },
       fakeTimersInstalled: false,
+      wsBackoff: null,
       redisWorker: null,
       // ── Auth SIWE fields ──────────────────────────────────────
       authResult: undefined,

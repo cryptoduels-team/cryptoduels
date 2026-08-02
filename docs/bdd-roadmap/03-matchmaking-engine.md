@@ -257,7 +257,7 @@ Feature: Reconexión después de desconexión
     Y el jugador puede continuar recibiendo mensajes del duelo
 ```
 
-- [ ] **Scenario: Reconexión con matchmaking en progreso**
+- [x] **Scenario: Reconexión con matchmaking en progreso**
 
 ```gherkin
   Scenario: Reconexión — emparejamiento ya ocurrido durante desconexión
@@ -281,7 +281,7 @@ Feature: Reconexión después de desconexión
     Y no restaura la sesión (necesita re-auth SIWE)
 ```
 
-- [ ] **Scenario: Reconexión automática con decorrelated jitter (backoff)**
+- [x] **Scenario: Reconexión automática con decorrelated jitter (backoff)**
 
 ```gherkin
   Scenario: Cliente reconecta automáticamente con decorrelated jitter
@@ -436,10 +436,10 @@ Feature: Timeouts y expiración
 |---------|---------------------|-----------|-------------|
 | 1. Operaciones de cola (join, leave, position) | ~20 | 🔴 CRITICAL | 25 |
 | 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 5 |
-| 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 4 (1 @skip) |
+| 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 6 (1 @skip) |
 | 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 10 (5 @skip) |
 | 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 14 (5 @skip) |
-| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **58** |
+| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **60** |
 
 ### Desglose de Prioridad
 
@@ -449,4 +449,4 @@ Feature: Timeouts y expiración
 | 🟡 IMPORTANT | ~20 | Cross-tier matching, congestion alerts, tier config |
 | 🟢 NICE-TO-HAVE | ~0 | Tier sin timeout, waiting time estimation |
 
-> 25 escenarios cubiertos en §1, 5 en §2, 4 en §3 (1 @skip), 10 en §4 (5 @skip), 14 en §5 (5 @skip) — 58 total en la BDD suite completa. Todos los escenarios activos pasan (56/56).
+> 25 escenarios cubiertos en §1, 5 en §2, 6 en §3 (1 @skip), 10 en §4 (5 @skip), 14 en §5 (5 @skip) — 60 total en la BDD suite completa. Todos los escenarios activos pasan (58/58).

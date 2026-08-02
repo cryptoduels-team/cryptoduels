@@ -88,6 +88,8 @@ export interface IMatchmakingQueue {
   isInQueue(address: `0x${string}`): Promise<boolean>;
   isInGracePeriod(address: `0x${string}`): Promise<boolean>;
   isInDuel(address: `0x${string}`): Promise<boolean>;
+  /** Get the partner address for a player in an active duel, or null. */
+  getDuelPartner(address: `0x${string}`): Promise<`0x${string}` | null>;
   queueDepth(tierId: number, gameType: GameType | undefined): Promise<number>;
   getTotalWaiting(): Promise<number>;
   getTotalInDuel(): Promise<number>;

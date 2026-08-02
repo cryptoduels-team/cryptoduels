@@ -52,6 +52,7 @@ import {
 } from './redis-queue-commands.js';
 import { type GraceData, parseGraceData } from './redis-queue-grace.js';
 import {
+  DUEL_KEY,
   DUEL_KEY_PREFIX,
   GRACE_KEY,
   GRACE_PERIOD_SECONDS,
@@ -290,6 +291,13 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
 
   async isInDuel(address: `0x${string}`): Promise<boolean> {
     return (await this.redis.sismember(INDUEL_KEY, normalizeAddress(address))) === 1;
+  }
+
+  async getDuelPartner(address: `0x${string}`): Promise<`0x${string}` | null> {
+    const addr = normalizeAddress(address);
+    const partnerAddr = await this.redis.hget(DUEL_KEY(addr), 'partner');
+    if (!partnerAddr) return null;
+    return partnerAddr as `0x${string}`;
   }
 
   async queueDepth(tierId: number, gameType: GameType | undefined): Promise<number> {
