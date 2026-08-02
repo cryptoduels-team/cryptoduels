@@ -84,8 +84,13 @@ export class TestableVault {
     for (const listener of this.depositListeners) {
       try {
         listener(player, amount);
-      } catch {
-        // Listener errors must not break the deposit flow
+      } catch (e) {
+        console.error(JSON.stringify({
+          event: 'deposit-listener-error',
+          player,
+          amount: amount.toString(),
+          error: e instanceof Error ? e.message : String(e),
+        }));
       }
     }
 
@@ -112,8 +117,13 @@ export class TestableVault {
     for (const listener of this.withdrawListeners) {
       try {
         listener(player, amount);
-      } catch {
-        // Listener errors must not break the withdrawal flow
+      } catch (e) {
+        console.error(JSON.stringify({
+          event: 'withdraw-listener-error',
+          player,
+          amount: amount.toString(),
+          error: e instanceof Error ? e.message : String(e),
+        }));
       }
     }
 

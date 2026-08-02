@@ -11,7 +11,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
-import type { MatchmakingQueue } from './../../../apps/worker/src/matchmaking/queue.js';
+import type { IMatchmakingQueue } from './../../../apps/worker/src/infra/interfaces.js';
 import { resolveGameType } from './matchmaking-shared.js';
 
 // ── BDD-only helper: put a player in inDuel state for tests ─────
@@ -32,7 +32,7 @@ interface MatchmakingQueueTestAccess {
  * from the inDuel map. We need p1 to be inDuel but NOT in queue.
  */
 function putInDuelForBDD(
-  queue: MatchmakingQueue,
+  queue: IMatchmakingQueue,
   address: `0x${string}`,
   tierId: number,
   partner: `0x${string}`,

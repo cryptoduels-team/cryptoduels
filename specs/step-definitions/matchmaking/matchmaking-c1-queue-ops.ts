@@ -378,3 +378,37 @@ Then(
     }
   },
 );
+
+// ── Shared steps (used by C2-C5 scenarios) ─────────────────────────
+
+/** Then a named address is not in the queue. */
+Then(
+  /^"([^"]+)" no esta en la cola$/,
+  async function (this: BDDWorld, addr: string) {
+    const padded = addr.padEnd(42, '0');
+    const address = padded.toLowerCase() as `0x${string}`;
+    if (!this.state.worker) {
+      throw new Error('BDD worker not booted');
+    }
+    const inQueue = await this.state.worker.matchmaking.isInQueue(address);
+    if (inQueue) {
+      throw new Error(`Expected ${address} NOT in queue but isInQueue returned true`);
+    }
+  },
+);
+
+/** Then a named address is still in the queue. */
+Then(
+  /^"([^"]+)" sigue en la cola$/,
+  async function (this: BDDWorld, addr: string) {
+    const padded = addr.padEnd(42, '0');
+    const address = padded.toLowerCase() as `0x${string}`;
+    if (!this.state.worker) {
+      throw new Error('BDD worker not booted');
+    }
+    const inQueue = await this.state.worker.matchmaking.isInQueue(address);
+    if (!inQueue) {
+      throw new Error(`Expected ${address} in queue but isInQueue returned false`);
+    }
+  },
+);

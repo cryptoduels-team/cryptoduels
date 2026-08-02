@@ -16,7 +16,7 @@ import { World } from '@cucumber/cucumber';
 import type { IWorldOptions } from '@cucumber/cucumber';
 import { bootBDDWorker } from '../../apps/worker/tests/bdd-helpers.js';
 import type { BDDPlayer, MatchResult } from '../../apps/worker/tests/bdd-helpers.js';
-import type { MatchmakingQueue } from '../../apps/worker/src/matchmaking/queue.js';
+import type { IMatchmakingQueue } from '../../apps/worker/src/infra/interfaces.js';
 import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
 import type { MatchEventLog } from '../step-definitions/shared/types.js';
 
@@ -147,7 +147,7 @@ export interface BDDWorldState {
   /** Event processing log for assertions. */
   eventLog: MatchEventLog;
   /** The BDD worker instance (queued or null). */
-  worker: { readonly matchmaking: MatchmakingQueue; readonly duelCreator: DuelCreator; readonly cleanup: () => Promise<void> } | null;
+  worker: { readonly matchmaking: IMatchmakingQueue; readonly duelCreator: DuelCreator; readonly cleanup: () => Promise<void> } | null;
 
   // ── Lifecycle fields (02-duel-lifecycle) ───────────────────────
   /** Detailed duel state for lifecycle scenarios. */
@@ -166,6 +166,15 @@ export interface BDDWorldState {
   redisKeys: Map<string, string>;
   /** Worker replay count after restart/recovery. */
   replayCount: number;
+  // ── Matchmaking BDD fields (bdd-connect-matchmaking) ─────────────
+  /** History of matches produced by tryMatch / tryMatchTiered. */
+  matchHistory: Array<{ player1: string; player2: string; tierId: number; gameType: number; crossTier: boolean }>;
+  /** Grace period state for reconnect scenarios. */
+  graceState: { address: string | null; disconnected: boolean; expired: boolean };
+  /** Fake timers installed (vi.useFakeTimers). */
+  fakeTimersInstalled: boolean;
+  /** Redis-backed worker (for @redis tag scenarios). */
+  redisWorker: { readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue; readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator; readonly cleanup: () => Promise<void> } | null;
   // ── Auth SIWE fields (bdd-connect-auth-siwe) ─────────────────────
   authResult: { success: boolean; address?: `0x${string}` } | undefined;
   verifierMessage: string | undefined;
@@ -227,6 +236,11 @@ export class BDDWorld extends World {
       chainEvents: [],
       redisKeys: new Map(),
       replayCount: 0,
+      // ── Matchmaking BDD fields ──────────────────────────────────
+      matchHistory: [],
+      graceState: { address: null, disconnected: false, expired: false },
+      fakeTimersInstalled: false,
+      redisWorker: null,
       // ── Auth SIWE fields ──────────────────────────────────────
       authResult: undefined,
       verifierMessage: undefined,
@@ -249,7 +263,7 @@ export class BDDWorld extends World {
   }
 
   /** Get the active worker or throw if not booted. */
-  getActiveWorker(): { readonly matchmaking: MatchmakingQueue; readonly duelCreator: DuelCreator } {
+  getActiveWorker(): { readonly matchmaking: IMatchmakingQueue; readonly duelCreator: DuelCreator } {
     if (!this.state.worker) {
       throw new Error('BDD worker not booted — run Before hook first');
     }
@@ -260,7 +274,7 @@ export class BDDWorld extends World {
    * Shorthand for the matchmaking queue.
    * Throws if worker is still null.
    */
-  get queue(): MatchmakingQueue {
+  get queue(): IMatchmakingQueue {
     const w = this.state.worker;
     if (!w) {
       throw new Error('BDD worker not booted — run Before hook first');
@@ -295,7 +309,7 @@ export class BDDWorld extends World {
       this._state.duel.entryAmount = entryAmount;
     } else {
       this._state.duel = {
-        duelId: `DUEL-${String(duelIdCounter += 1).padStart(6, '0')}`,
+        duelId: `DUEL-${String(++duelIdCounter).padStart(6, '0')}`,
         player1, player2, gameType, tierId, entryAmount,
         status: status ?? DuelLifecycleStatus.WAITING,
         previousStatus: null,
