@@ -26,9 +26,9 @@
 
 | Métrica | Valor |
 |---------|-------|
-| Feature files | 1 (duel-matching.feature) |
-| Escenarios en feature files | 3 |
-| Step definitions | 1 (duel-matching.steps.ts) |
+| Feature files | 8 (auth: 5, matchmaking: 2, duel-matching: 1) |
+| Escenarios en feature files | 130 (todos passing) |
+| Step definitions | 20+ archivos en `specs/step-definitions/` |
 | Infrastructure tasks | 3/13 (00-infrastructure.md) |
 | Unit test files | 1192 |
 | CI workflow | ✅ bdd.yml passing |
@@ -118,11 +118,11 @@ Cada archivo de roadmap sigue esta estructura:
 
 | Fase | Escenarios | Completados | % |
 |------|-----------|-------------|---|
-| 01-auth-wallet | ~80-100 | 0 | 0% |
-| 02-duel-lifecycle | ~120-150 | 0 | 0% |
-| 03-matchmaking | ~100-120 | 0 | 0% |
+| 01-auth-wallet | ~80-100 | 52 | ~55% |
+| 02-duel-lifecycle | ~120-150 | 38 | ~28% |
+| 03-matchmaking | ~100-120 | 25 | ~22% |
 | 04-game-resolution | ~80-100 | 0 | 0% |
 | 05-ws-protocol | ~60-80 | 0 | 0% |
 | 06-blockchain-events | ~40-50 | 0 | 0% |
 | 07-monitoring | ~30-40 | 0 | 0% |
-| **Total** | **~510-630** | **0** | **0%** |
+| **Total** | **~510-630** | **115** | **~20%** |
