@@ -1,12 +1,14 @@
 /**
- * Cucumber hooks — set world constructor, scenario lifecycle.
- *
- * Before (tags @bdd, @c1..@c6): resets state and boots the BDD worker.
- * After  (same tags): best-effort cleanup with 30s timeout.
- */
+  * Cucumber hooks — set world constructor, scenario lifecycle.
+  *
+  * Before (tags @bdd, @c1..@c6): resets state, boots the BDD worker, and
+  *   boots auth-siwe helper when @auth-siwe tag is present.
+  * After  (same tags): best-effort cleanup with 30s timeout.
+  */
 
 import { After, Before, setWorldConstructor } from '@cucumber/cucumber';
 import { BDDWorld } from './bdd-world-model.js';
+import { resetAuthState, getAuthState } from './bdd-auth-state.js';
 import { resetEventCounter } from '../step-definitions/shared/when-event-arrives-from-chain.js';
 
 setWorldConstructor(BDDWorld);
@@ -17,6 +19,12 @@ Before(
     timeout: 30_000,
   },
   async function (this: BDDWorld) {
+    const { bootBDDAuthHelper }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
+      await import('../../apps/worker/tests/bdd-helpers.js');
+
+    // Detect @auth-siwe tag from the pickle
+    const hasAuthTag = (this as unknown as { pickle?: { tags?: Array<{ name: string }> } }).pickle?.tags?.some((t: { name: string }) => t.name === '@auth-siwe');
+
     Object.assign(this.state, {
       player1: null,
       player2: null,
@@ -42,7 +50,27 @@ Before(
       chainEvents: [],
       redisKeys: new Map(),
       replayCount: 0,
+      // ── Auth SIWE fields ──────────────────────────────────────
+      authResult: undefined,
+      verifierMessage: undefined,
+      verifierSignature: undefined,
+      verifierNonce: undefined,
+      verifierChainId: undefined,
+      nonceGenerated: undefined,
+      nonceConsumedValue: null,
+      bddAuthHelper: undefined,
     });
+
+    // Bootstrap auth-siwe helper for tagged scenarios
+    if (hasAuthTag) {
+      resetAuthState();
+      const helper = bootBDDAuthHelper();
+      const authState = getAuthState();
+      authState.bddAuthHelper = helper;
+      authState.nonceGenerated = await helper.nonceManager.generate();
+      authState.verifierNonce = authState.nonceGenerated;
+    }
+
     resetEventCounter();
 
     try {

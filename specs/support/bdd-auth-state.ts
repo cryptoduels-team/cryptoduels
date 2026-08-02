@@ -1,7 +1,24 @@
 /**
- * Estado simple de autenticación para BDD specs de auth-wallet.
- * Singleton compartido entre Given/When/Then; se resetea en cada escenario.
- */
+  * Estado simple de autenticación para BDD specs de auth-wallet.
+  * Singleton compartido entre Given/When/Then; se resetea en cada escenario.
+  */
+
+/** AuthResult shape from SiweVerifier — inline to avoid cross-module imports. */
+export interface AuthResult {
+  success: boolean;
+  address?: `0x${string}`;
+}
+
+/** BDDAuthHelper returned by bootBDDAuthHelper() in bdd-helpers.ts. */
+export interface BDDAuthHelper {
+  nonceManager: { generate(): Promise<string>; consume(nonce: string): Promise<string | null> };
+  verifier: {
+    verify(message: string, signature: string, nonce: string): Promise<AuthResult>;
+    setMocks(opts: { parseFn?: (message: string) => Record<string, unknown>; verifyFn?: (args: { message: string; signature: string }) => Promise<boolean> }): void;
+    clearMocks(): void;
+  };
+  redis: { flushall(): Promise<string>; disconnect(): void; [key: string]: unknown };
+}
 
 export interface AuthState {
   walletConnected: boolean;
@@ -85,6 +102,20 @@ export interface AuthState {
   playerNotified: boolean;
   balanceSource: 'cache' | 'on-chain' | undefined;
   balanceDiscrepancy: string | undefined;
+
+  // ── Real verifier output (NEW — bdd-connect-auth-siwe) ─────────────
+  authResult: AuthResult | undefined;
+  verifierMessage: string | undefined;
+  verifierSignature: string | undefined;
+  verifierNonce: string | undefined;
+  verifierChainId: number | undefined;
+
+  // ── Nonce manager state (NEW — bdd-connect-auth-siwe) ─────────────
+  nonceGenerated: string | undefined;
+  nonceConsumedValue: string | null;
+
+  // ── BDD helper reference (NEW — bdd-connect-auth-siwe) ────────────
+  bddAuthHelper: BDDAuthHelper | undefined;
 }
 
 export function createAuthState(): AuthState {
@@ -170,6 +201,15 @@ export function createAuthState(): AuthState {
     playerNotified: false,
     balanceSource: undefined,
     balanceDiscrepancy: undefined,
+    // ── NEW fields bdd-connect-auth-siwe ────────────────────────────
+    authResult: undefined,
+    verifierMessage: undefined,
+    verifierSignature: undefined,
+    verifierNonce: undefined,
+    verifierChainId: undefined,
+    nonceGenerated: undefined,
+    nonceConsumedValue: null,
+    bddAuthHelper: undefined,
   };
 }
 

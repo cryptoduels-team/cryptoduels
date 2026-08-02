@@ -3,7 +3,7 @@ Feature: Autenticación SIWE
   Quiero autenticarme con mi wallet Ronin
   Para poder acceder a la plataforma
 
-  @critical
+  @critical @auth-siwe
   Scenario: Login exitoso con firma SIWE válida
     Given un jugador que no está autenticado
     And el jugador conecta su wallet Ronin con tanto-widget
@@ -15,7 +15,7 @@ Feature: Autenticación SIWE
     And el nonce se marca como consumido en Redis
     And se registra evento { event: "auth", action: "login_success", playerId }
 
-  @critical
+  @critical @auth-siwe
   Scenario: Login con firma inválida
     Given un jugador que no está autenticado
     And el worker envía un mensaje SIWE con nonce UUID-9a3f
@@ -24,7 +24,7 @@ Feature: Autenticación SIWE
     And no se crea sesión en Redis
     And se registra evento { event: "auth", action: "login_failed", reason: "invalid-signature" }
 
-  @critical
+  @critical @auth-siwe
   Scenario: Login con mensaje SIWE expirado
     Given un jugador autenticado y el worker envía mensaje SIWE con deadline hace 2 horas
     When el jugador firma el mensaje SIWE expirado
@@ -39,14 +39,14 @@ Feature: Autenticación SIWE
     And el worker invalida la sesión anterior
     And se registra evento { event: "auth", action: "ip_changed", playerId, oldIp, newIp }
 
-  @critical
+  @critical @auth-siwe
   Scenario: Ataque de replay con nonce ya consumido
     Given un jugador autenticado con nonce "nonce-7f3b" consumido hace 10 minutos
     When el jugador envía la misma firma SIWE con nonce "nonce-7f3b"
     Then el worker rechaza con error { errorCode: "NONCE_CONSUMED" }
     And se registra intento de replay { event: "security", action: "replay_attempt", playerId }
 
-  @critical
+  @critical @auth-siwe
   Scenario: Nonce válido no consumido (primera vez)
     Given un jugador sin sesión activa
     And el worker generó nonce "nonce-abc123" en Redis con TTL 300s
@@ -81,6 +81,7 @@ Feature: Autenticación SIWE
     Then el worker rechaza con { errorCode: "KEY_REVOKED" }
     And se registra { event: "security", action: "key_rotation_warning" }
 
+  @auth-siwe
   Scenario: SIWE con wallet de contrato inteligente (EIP-1271)
     Given un jugador cuya wallet es un contrato (ProxyERC20 con EIP-1271)
     And el jugador firma el mensaje SIWE con su clave privada del contrato
@@ -93,6 +94,7 @@ Feature: Autenticación SIWE
     When el jugador intenta autenticar vía WS "authenticate" message
     Then el worker rechaza con error { errorCode: "NO_CONNECTED_WALLET" }
 
+  @auth-siwe
   Scenario: Intentar autenticar con wallet de red equivocada (Ethereum mainnet)
     Given un jugador conecta su wallet en red Ethereum Mainnet
     When el mensaje SIWE tiene chainId 2026 (Ronin) pero wallet envía firma desde Mainnet

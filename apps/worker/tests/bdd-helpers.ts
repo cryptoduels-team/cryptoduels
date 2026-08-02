@@ -14,6 +14,9 @@ import type { Config } from '../src/config.js';
 import { DuelCreator } from '../src/duels/creator.js';
 import { MatchmakingQueue } from '../src/matchmaking/queue.js';
 import { NonceQueue } from '../src/operator/nonce-queue.js';
+import Redis from 'ioredis-mock';
+import { NonceManager } from '../src/auth/nonce.js';
+import { createMockConfig, TestableSiweVerifier } from '../../../specs/support/bdd-auth-fixtures.js';
 
 export type { MatchResult };
 
@@ -119,6 +122,22 @@ export function bootBDDWorker(): {
   );
 
   return { matchmaking, duelCreator, cleanup: () => matchmaking.clear() };
+}
+
+// ── BDD Auth SIWE helper ─────────────────────────────────────────────
+
+import type { AuthResult, BDDAuthHelper } from '../../../specs/support/bdd-auth-state.js';
+
+/**
+  * Crea un BDDAuthHelper fresco con Redis mock, NonceManager y SiweVerifier.
+  * Cada llamada resetea mocks internos — intended for per-scenario use.
+  */
+export function bootBDDAuthHelper(): BDDAuthHelper {
+  const redis = new Redis();
+  const nonceManager = new NonceManager(redis);
+  const config = createMockConfig();
+  const verifier = new TestableSiweVerifier(nonceManager, config);
+  return { nonceManager, verifier, redis: redis as unknown as BDDAuthHelper['redis'] };
 }
 
 // ── Predefined players ───────────────────────────────────────────────

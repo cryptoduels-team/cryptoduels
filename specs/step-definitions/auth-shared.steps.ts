@@ -171,7 +171,14 @@ Given(/^el mismo JWT se usa en (\d+) conexiones WS diferentes simultáneamente$/
 
 Given(/^el worker envía un mensaje SIWE con nonce UUID-([a-f0-9]+)$/, function (nonceId: string) {
   const s = auth();
-  s.nonce = `UUID-${nonceId}`;
+  const helper = s.bddAuthHelper;
+  if (helper) {
+    // Auth-siwe: use the pre-generated nonce (Before hook already bootstrapped helper)
+    s.nonce = s.nonceGenerated ?? `UUID-${nonceId}`;
+  } else {
+    // Fallback for non-auth-siwe scenarios
+    s.nonce = `UUID-${nonceId}`;
+  }
   s.redisAvailable = true;
 });
 
@@ -185,9 +192,18 @@ Given(/^un jugador autenticado y el worker envía mensaje SIWE con deadline hace
   s.nonce = 'nonce-expired-2h';
 });
 
-Given(/^el worker generó nonce "([^"]+)" en Redis con TTL 300s$/, function (nonce: string) {
+Given(/^el worker generó nonce "([^"]+)" en Redis con TTL 300s$/, async function (nonce: string) {
   const s = auth();
-  s.nonce = nonce;
+  const helper = s.bddAuthHelper;
+  if (helper) {
+    // Use the pre-generated nonce from the Before hook (auth-siwe scenarios)
+    const realNonce = s.nonceGenerated ?? nonce;
+    s.verifierNonce = realNonce;
+    s.nonceGenerated = realNonce;
+  } else {
+    // Fallback for non-auth-siwe scenarios
+    s.nonce = nonce;
+  }
   s.nonceConsumed = false;
   s.nonceExpired = false;
   s.redisAvailable = true;

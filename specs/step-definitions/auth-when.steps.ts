@@ -1,39 +1,113 @@
 /**
- * When steps — acciones para BDD de auth-wallet.
- *
- * Cubre: auth-siwe, auth-sessions, auth-deposit, auth-withdraw, auth-balance.
- * Setean AuthState para que los Then puedan verificar.
- */
+  * When steps — acciones para BDD de auth-wallet.
+  *
+  * Cubre: auth-siwe, auth-sessions, auth-deposit, auth-withdraw, auth-balance.
+  * Setean AuthState para que los Then puedan verificar.
+  */
 
 import { When } from '@cucumber/cucumber';
 import { getAuthState } from '../support/bdd-auth-state.js';
 import type { AuthState } from '../support/bdd-auth-state.js';
-import { createMockJWT, usdcToSatoshis } from '../support/bdd-auth-fixtures.js';
+import { createMockJWT, usdcToSatoshis, buildDefaultSiweMessage } from '../support/bdd-auth-fixtures.js';
 
 function auth(): AuthState {
   return getAuthState();
 }
 
+/**
+  * Inject mock functions into the auth helper's verifier for BDD scenarios.
+  * Since Cucumber's loader doesn't support vi.mock(), we inject per-scenario.
+  */
+function injectMocks(
+  s: AuthState,
+  opts: { address?: string; chainId?: number; nonce?: string; expired?: boolean; verifyResult?: boolean },
+): void {
+  const helper = s.bddAuthHelper;
+  if (!helper) return;
+
+  const nonce = opts.nonce ?? s.nonceGenerated ?? 'mock-nonce';
+  const parsedFields = {
+    address: opts.address ?? '0x1234567890abcdef1234567890abcdef12345678',
+    domain: 'cryptoduels.gg',
+    uri: 'https://cryptoduels.gg',
+    version: '1',
+    chainId: opts.chainId ?? 2020,
+    nonce: nonce,
+    issuedAt: opts.expired ? new Date(Date.now() - 600_000) : new Date(),
+    expirationTime: opts.expired ? new Date(Date.now() - 60_000) : new Date(Date.now() + 300_000),
+  };
+
+  helper.verifier.setMocks({
+    parseFn: () => parsedFields,
+    verifyFn: async () => opts.verifyResult ?? true,
+  });
+}
+
+// ── When: SIWE ──────────────────────────────────────────────────────
+
 // ── When: SIWE ──────────────────────────────────────────────────────
 
 When(/^el worker envía un mensaje SIWE al jugador con nonce único$/, function () {
+  // Nonce already generated in the Before hook (@auth-siwe tag)
   const s = auth();
-  s.nonce = 'nonce-unique-1';
-  s.redisAvailable = true;
+  const helper = s.bddAuthHelper;
+  if (!helper) {
+    s.nonce = 'nonce-unique-1';
+    s.redisAvailable = true;
+    return;
+  }
+  // Configure the verifier's parse override with the real nonce from Redis
+  const nonce = s.nonceGenerated ?? 'nonce-unique-1';
+  helper.verifier.setMocks({
+    parseFn: () => ({
+      address: '0x1234567890abcdef1234567890abcdef12345678',
+      domain: 'cryptoduels.gg',
+      uri: 'https://cryptoduels.gg',
+      version: '1',
+      chainId: 2020,
+      nonce: nonce,
+      issuedAt: new Date(),
+      expirationTime: new Date(Date.now() + 300_000),
+    }),
+    verifyFn: async () => true,
+  });
 });
 
 When(/^el jugador firma el mensaje SIWE con su wallet$/, function () {
   const s = auth();
   s.siweSigned = true;
-  s.siweSignature = '0xsig-valid';
-  s.signatureValid = true;
+  s.siweSignature = '0x' + 'ab'.repeat(65) as `0x${string}`;
+  // NOTE: signatureValid is NOT set here — it comes from the verifier result
 });
 
-When(/^el worker verifica la firma contra la blockchain en red Ronin$/, function () {
+When(/^(?:el worker verifica la firma contra la blockchain en red Ronin|el worker verifica la firma contra wallet address vía isValidSignature\(\))$/, async function () {
   const s = auth();
+  const helper = s.bddAuthHelper;
+
+  // Real verifier path (auth-siwe scenarios)
+  if (helper) {
+    const message = s.verifierMessage ?? buildDefaultSiweMessage(s.verifierNonce ?? s.nonceGenerated ?? 'nonce');
+    const signature = s.siweSignature ?? '0x' + 'ab'.repeat(65);
+    const nonce = s.verifierNonce ?? s.nonceGenerated ?? 'nonce';
+
+    const result = await helper.verifier.verify(message, signature, nonce);
+    s.authResult = result;
+    s.signatureValid = result.success;
+    s.walletAddress = result.address ? String(result.address) : undefined;
+    s.chainMismatch = false;
+
+    // Consume nonce for Then assertions
+    if (s.nonceGenerated) {
+      s.nonceConsumedValue = await helper.nonceManager.consume(s.nonceGenerated);
+    }
+    // EIP-1271: JWT/session are Phase 2 — keep out of scope
+    s.eventsFired.push({ event: 'auth', action: result.success ? 'login_success' : 'login_failed' });
+    return;
+  }
+
+  // Fallback mock path (non-auth-siwe scenarios)
   s.signatureValid = true;
   s.chainMismatch = false;
-  // Completa el flujo feliz: emite JWT, activa sesión, consume nonce.
   s.jwtToken = createMockJWT();
   s.jwtPayload = { playerId: s.playerId ?? 'player-42', walletAddress: s.walletAddress };
   s.sessionActive = true;
@@ -43,47 +117,160 @@ When(/^el worker verifica la firma contra la blockchain en red Ronin$/, function
   s.eventsFired.push({ event: 'auth', action: 'login_success' });
 });
 
-When(/^el jugador firma un mensaje SIWE con signature incorrecta "([^"]+)"$/, function (signature: string) {
+When(/^el jugador firma un mensaje SIWE con signature incorrecta "([^"]+)"$/, async function (signature: string) {
   const s = auth();
   s.siweSigned = true;
   s.siweSignature = signature;
+
+  const helper = s.bddAuthHelper;
+  if (helper) {
+    // Inject mocks: valid parse, invalid verify
+    injectMocks(s, {
+      verifyResult: false, // verifySiweMessage returns false
+    });
+
+    const message = s.verifierMessage ?? buildDefaultSiweMessage(s.verifierNonce ?? s.nonceGenerated ?? 'nonce');
+    const nonce = s.verifierNonce ?? s.nonceGenerated ?? 'nonce';
+
+    const result = await helper.verifier.verify(message, signature, nonce);
+    s.authResult = result;
+    s.signatureValid = result.success; // false
+    s.lastErrorCode = undefined;
+    s.lastHttpStatus = 401;
+    s.eventsFired.push({ event: 'auth', action: 'login_failed' });
+    return;
+  }
+
+  // Fallback mock path
   s.signatureValid = false;
   s.lastErrorCode = 'INVALID_SIGNATURE';
   s.lastHttpStatus = 401;
   s.eventsFired.push({ event: 'auth', action: 'login_failed' });
 });
 
-When(/^el jugador firma el mensaje SIWE expirado$/, function () {
+When(/^el jugador firma el mensaje SIWE expirado$/, async function () {
   const s = auth();
   s.siweSigned = true;
+
+  const helper = s.bddAuthHelper;
+  if (helper) {
+    // Inject mocks: valid parse with expired time, valid verify (time check fails)
+    injectMocks(s, { expired: true, verifyResult: true });
+
+    const message = buildDefaultSiweMessage(s.verifierNonce ?? s.nonceGenerated ?? 'expired-nonce');
+    const signature = s.siweSignature ?? '0x' + 'ab'.repeat(65);
+    const nonce = s.verifierNonce ?? s.nonceGenerated ?? 'expired-nonce';
+
+    const result = await helper.verifier.verify(message, signature, nonce);
+    s.authResult = result;
+    s.siweExpired = true;
+    s.signatureValid = result.success;
+    s.lastErrorCode = undefined;
+    s.lastHttpStatus = 401;
+    s.eventsFired.push({ event: 'auth', action: 'login_failed' });
+    return;
+  }
+
+  // Fallback mock path
   s.siweExpired = true;
   s.lastErrorCode = 'MESSAGE_EXPIRED';
 });
 
-When(/^el jugador intenta autenticar desde IP "([^"]+)"$/, function (ip: string) {
+When(/^el mensaje SIWE tiene chainId (\d+) \(Ronin\) pero wallet envía firma desde Mainnet$/, async function (chainId: string) {
   const s = auth();
-  s.newIp = ip;
-  if (s.ip && s.ip !== ip) {
-    s.sessionTimedOut = true;
-    s.oldIp = s.ip;
-    s.sessionActive = false;
-    s.sessionKey = undefined;
-    s.eventsFired.push({ event: 'auth', action: 'ip_changed' });
+  const messageChainId = parseInt(chainId, 10);
+
+  const helper = s.bddAuthHelper;
+  if (helper) {
+    // Configure mock: parsed message has WRONG chainId
+    const nonce = s.verifierNonce ?? s.nonceGenerated ?? 'chain-mismatch-nonce';
+    injectMocks(s, {
+      chainId: messageChainId,
+      verifyResult: true, // Sig is valid but chain fails
+    });
+
+    const message = buildDefaultSiweMessage(nonce);
+    const signature = s.siweSignature ?? '0x' + 'ab'.repeat(65);
+
+    const result = await helper.verifier.verify(message, signature, nonce);
+    s.authResult = result;
+    s.chainMismatch = true;
+    s.verifierChainId = messageChainId;
+    s.signatureValid = result.success;
+    s.lastErrorCode = undefined;
+    s.lastHttpStatus = 401;
+    s.walletChain = 'Ethereum Mainnet';
+    return;
   }
+
+  // Fallback mock path
+  s.chainMismatch = true;
+  s.lastErrorCode = 'WRONG_CHAIN';
+  s.walletChain = 'Ethereum Mainnet';
 });
 
-When(/^el jugador envía la misma firma SIWE con nonce "([^"]+)"$/, function (nonce: string) {
+When(/^el jugador envía la misma firma SIWE con nonce "([^"]+)"$/, async function (nonce: string) {
   const s = auth();
+  const helper = s.bddAuthHelper;
+
+  if (helper) {
+    // Pre-condition: nonce was already consumed during step 3 (verify call)
+    // Simulate a replay: call verify again with the same nonce
+    injectMocks(s, {
+      nonce: nonce,
+      verifyResult: true,
+    });
+
+    const result = await helper.verifier.verify(
+      buildDefaultSiweMessage(nonce),
+      s.siweSignature ?? '0x' + 'ab'.repeat(65),
+      nonce,
+    );
+
+    s.authResult = result;
+    s.nonceConsumedValue = await helper.nonceManager.consume(nonce);
+    s.lastErrorCode = undefined;
+    s.lastHttpStatus = 401;
+    s.eventsFired.push({ event: 'security', action: 'replay_attempt' });
+    return;
+  }
+
+  // Fallback mock path
   if (s.nonce === nonce && s.nonceConsumed) {
     s.lastErrorCode = 'NONCE_CONSUMED';
     s.eventsFired.push({ event: 'security', action: 'replay_attempt' });
   }
 });
 
-When(/^el jugador firma el mensaje con nonce "([^"]+)"$/, function (nonce: string) {
+When(/^el jugador firma el mensaje con nonce "([^"]+)"$/, async function (nonce: string) {
   const s = auth();
   s.nonce = nonce;
   s.siweSigned = true;
+
+  const helper = s.bddAuthHelper;
+  if (helper && !s.nonceExpired) {
+    injectMocks(s, {
+      nonce: nonce,
+      verifyResult: true,
+    });
+
+    const result = await helper.verifier.verify(
+      buildDefaultSiweMessage(nonce),
+      s.siweSignature ?? '0x' + 'ab'.repeat(65),
+      nonce,
+    );
+
+    s.authResult = result;
+    s.signatureValid = result.success;
+    s.nonceConsumed = true;
+    s.jwtToken = createMockJWT();
+    s.sessionActive = true;
+    s.sessionKey = `session:${s.playerId ?? 'player-42'}`;
+    s.sessionTtl = 15;
+    return;
+  }
+
+  // Fallback mock path
   s.signatureValid = true;
   if (!s.nonceExpired) {
     s.nonceConsumed = true;
@@ -140,11 +327,6 @@ When(/^un jugador nuevo intenta autenticar con Waypoint firmada por key antigua 
   s.eventsFired.push({ event: 'security', action: 'key_rotation_warning' });
 });
 
-When(/^el worker verifica la firma contra wallet address vía isValidSignature\(\)$/, function () {
-  const s = auth();
-  s.signatureValid = true;
-});
-
 When(/^el jugador intenta autenticar vía WS "([^"]+)" message$/, function (messageType: string) {
   const s = auth();
   if (!s.walletConnected || s.noConnectedWallet) {
@@ -152,11 +334,16 @@ When(/^el jugador intenta autenticar vía WS "([^"]+)" message$/, function (mess
   }
 });
 
-When(/^el mensaje SIWE tiene chainId (\d+) \(Ronin\) pero wallet envía firma desde Mainnet$/, function (chainId: string) {
+When(/^el jugador intenta autenticar desde IP "([^"]+)"$/, function (ip: string) {
   const s = auth();
-  s.chainMismatch = true;
-  s.lastErrorCode = 'WRONG_CHAIN';
-  s.walletChain = 'Ethereum Mainnet';
+  s.newIp = ip;
+  if (s.ip && s.ip !== ip) {
+    s.sessionTimedOut = true;
+    s.oldIp = s.ip;
+    s.sessionActive = false;
+    s.sessionKey = undefined;
+    s.eventsFired.push({ event: 'auth', action: 'ip_changed' });
+  }
 });
 
 When(/^account (\d+) se autentica con address "([^"]+)"$/, function (account: string, address: string) {
