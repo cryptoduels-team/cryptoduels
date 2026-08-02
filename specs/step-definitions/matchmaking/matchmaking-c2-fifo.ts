@@ -13,6 +13,7 @@
  */
 
 import { Then, When } from '@cucumber/cucumber';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── When steps ─────────────────────────────────────────────────────
@@ -29,7 +30,7 @@ When(
       throw new Error('BDD worker not booted');
     }
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const match = await this.state.worker.matchmaking.tryMatchTiered(tierId, 0);
+    const match = await this.state.worker.matchmaking.tryMatchTiered(tierId, this.state.gameType as GameType | undefined);
     this.state.match = match;
   },
 );
