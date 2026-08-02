@@ -1,8 +1,8 @@
 /**
   * Cucumber hooks — set world constructor, scenario lifecycle.
   *
-  * Before (tags @bdd, @c1..@c6): resets state, boots the BDD worker, and
-  *   boots auth-siwe helper when @auth-siwe tag is present.
+  * Before (tags @bdd, @c1..@c6): resets state, boots the BDD worker.
+  * Before (tags @auth-siwe): boots the auth SIWE helper with real NonceManager.
   * After  (same tags): best-effort cleanup with 30s timeout.
   */
 
@@ -19,12 +19,6 @@ Before(
     timeout: 30_000,
   },
   async function (this: BDDWorld) {
-    const { bootBDDAuthHelper }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
-      await import('../../apps/worker/tests/bdd-helpers.js');
-
-    // Detect @auth-siwe tag from the pickle
-    const hasAuthTag = (this as unknown as { pickle?: { tags?: Array<{ name: string }> } }).pickle?.tags?.some((t: { name: string }) => t.name === '@auth-siwe');
-
     Object.assign(this.state, {
       player1: null,
       player2: null,
@@ -61,25 +55,35 @@ Before(
       bddAuthHelper: undefined,
     });
 
-    // Bootstrap auth-siwe helper for tagged scenarios
-    if (hasAuthTag) {
-      resetAuthState();
-      const helper = bootBDDAuthHelper();
-      const authState = getAuthState();
-      authState.bddAuthHelper = helper;
-      authState.nonceGenerated = await helper.nonceManager.generate();
-      authState.verifierNonce = authState.nonceGenerated;
-    }
-
     resetEventCounter();
 
     try {
       this.state.worker = (await import('../../apps/worker/tests/bdd-helpers.js')).bootBDDWorker();
     } catch (error) {
       throw new Error(
-        `Failed to boot BDD worker: ${error instanceof Error ? error.message : error}`,
+        `Failed to boot BDD worker: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  },
+);
+
+/**
+ * Auth SIWE hook — boots real NonceManager + TestableSiweVerifier for @auth-siwe scenarios.
+ * Runs AFTER the main @bdd hook (which resets state and boots the worker).
+ * Cucumber executes hooks in declaration order for the same lifecycle event.
+ */
+Before(
+  { tags: '@auth-siwe', timeout: 30_000 },
+  async function () {
+    const { bootBDDAuthHelper }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
+      await import('../../apps/worker/tests/bdd-helpers.js');
+
+    resetAuthState();
+    const helper = bootBDDAuthHelper();
+    const authState = getAuthState();
+    authState.bddAuthHelper = helper;
+    authState.nonceGenerated = await helper.nonceManager.generate();
+    authState.verifierNonce = authState.nonceGenerated;
   },
 );
 

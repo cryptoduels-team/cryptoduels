@@ -115,11 +115,6 @@ export class TestableSiweVerifier {
     signature: string,
     expectedNonce: string,
   ): Promise<{ success: boolean; address?: string }> {
-    // Delegate to the real SiweVerifier logic via a thin shim
-    // that replaces parseSiweMessage and verifySiweMessage with mocks.
-    const { SiweVerifier } = await import('../../apps/worker/src/auth/siwe.js');
-    const realVerifier = new SiweVerifier(this.nonceManager as never, this.cfg as never);
-
     // We can't mock internal imports, so we replicate the verify flow
     // with mockable entry points. This is the BDD test surface.
     const safeCompare = (a: string, b: string): boolean => {
@@ -154,7 +149,14 @@ export class TestableSiweVerifier {
         const nonceConsumed = await this.nonceManager.consume(expectedNonce);
         nonceValid = nonceMatches && nonceConsumed !== null;
 
-        const chainValid = (fields.chainId as number) === (this.cfg as { chainId: number }).chainId;
+        const cfg = this.cfg as {
+          chainId: number;
+          siweDomains: { isAllowedDomain: (d: string) => boolean };
+          allowedOrigins: { isAllowedOrigin: (o: string) => boolean };
+        };
+        const chainValid = (fields.chainId as number) === cfg.chainId;
+        const domainValid = cfg.siweDomains.isAllowedDomain(fields.domain as string);
+        const uriValid = cfg.allowedOrigins.isAllowedOrigin(fields.uri as string);
 
         const now = Date.now();
         const hasExpiration = !!fields.expirationTime;
@@ -176,7 +178,19 @@ export class TestableSiweVerifier {
           address = fields.address as string;
         }
 
-        if (nonceValid && sigValid && chainValid && hasExpiration && timeValid && address) {
+        // All gates must pass (matching production siwe.ts:166-179)
+        const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+        if (
+          nonceValid &&
+          sigValid &&
+          domainValid &&
+          chainValid &&
+          uriValid &&
+          hasExpiration &&
+          timeValid &&
+          address &&
+          address.toLowerCase() !== ZERO_ADDRESS
+        ) {
           return { success: true, address };
         }
       }
