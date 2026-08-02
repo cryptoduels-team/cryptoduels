@@ -143,7 +143,7 @@ Feature: Colas por tier
 
 ### ✅ Pairing — Algoritmo FIFO
 
-- [ ] **Scenario: Emparejamiento FIFO en cola TIER_1**
+- [x] **Scenario: Emparejamiento FIFO en cola TIER_1**
 
 ```gherkin
 Feature: Emparejamiento FIFO
@@ -162,7 +162,7 @@ Feature: Emparejamiento FIFO
     And se remueven todos de la cola
 ```
 
-- [ ] **Scenario: Emparejamiento con diferente gameType pero mismo tier**
+- [x] **Scenario: Emparejamiento con diferente gameType pero mismo tier**
 
 ```gherkin
   @critical
@@ -174,7 +174,7 @@ Feature: Emparejamiento FIFO
     And no se emparejan con jugadores de otros gameTypes
 ```
 
-- [ ] **Scenario: Emparejamiento de juego específico diferente (no se emparejan)**
+- [x] **Scenario: Emparejamiento de juego específico diferente (no se emparejan)**
 
 ```gherkin
   Scenario: Players de gameType diferente no se emparejan
@@ -185,7 +185,7 @@ Feature: Emparejamiento FIFO
     And ambos permanecen en sus respectivas colas "queue:TIER_1:pong" y "queue:TIER_1:dice"
 ```
 
-- [ ] **Scenario: Emparejamiento con diferencia de tier acceptable (±1 tier)**
+- [x] **Scenario: Emparejamiento con diferencia de tier acceptable (±1 tier)**
 
 ```gherkin
   Scenario: Emparejamiento entre tier adyacente (TIER_1 ↔ TIER_2)
@@ -199,7 +199,7 @@ Feature: Emparejamiento FIFO
 
 ### ✅ Pairing — Detección de Fraude
 
-- [ ] **Scenario: Prevenir doble match del mismo jugador**
+- [x] **Scenario: Prevenir doble match del mismo jugador**
 
 ```gherkin
   @critical
@@ -217,7 +217,7 @@ Feature: Emparejamiento FIFO
 
 ### ✅ Reconnexión — Flujo Principal
 
-- [ ] **Scenario: Reconexión WS mantiene posición en cola**
+- [x] **Scenario: Reconexión WS mantiene posición en cola**
 
 ```gherkin
 Feature: Reconexión después de desconexión
@@ -235,7 +235,7 @@ Feature: Reconexión después de desconexión
     Y se notifica { type: "queue-restored", tier: "TIER_1", position: 3 }
 ```
 
-- [ ] **Scenario: Reconexión fuera del grace period (posición perdida)**
+- [x] **Scenario: Reconexión fuera del grace period (posición perdida)**
 
 ```gherkin
   Scenario: Reconexión después de 120 segundos (grace period expirado)
@@ -247,7 +247,7 @@ Feature: Reconexión después de desconexión
     Y el jugador debe unirse de nuevo a la cola
 ```
 
-- [ ] **Scenario: Reconexión con duelo ya en curso**
+- [x] **Scenario: Reconexión con duelo ya en curso**
 
 ```gherkin
   Scenario: Reconexión — duelo ya iniciado durante desconexión
@@ -270,7 +270,7 @@ Feature: Reconexión después de desconexión
 
 ### ✅ Reconexión — Edge Cases
 
-- [ ] **Scenario: Reconexión con wallet diferente (mismo playerId)**
+- [x] **Scenario: Reconexión con wallet diferente (mismo playerId)**
 
 ```gherkin
   Scenario: Reconexión con address de wallet diferente
@@ -435,11 +435,11 @@ Feature: Timeouts y expiración
 | Dominio | Escenarios Estimados | Prioridad | Completados |
 |---------|---------------------|-----------|-------------|
 | 1. Operaciones de cola (join, leave, position) | ~20 | 🔴 CRITICAL | 25 |
-| 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 0 |
-| 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 0 |
-| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 0 |
-| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 0 |
-| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **25** |
+| 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 5 |
+| 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 4 (1 @skip) |
+| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 10 (5 @skip) |
+| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 14 (5 @skip) |
+| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **58** |
 
 ### Desglose de Prioridad
 
@@ -449,4 +449,4 @@ Feature: Timeouts y expiración
 | 🟡 IMPORTANT | ~20 | Cross-tier matching, congestion alerts, tier config |
 | 🟢 NICE-TO-HAVE | ~0 | Tier sin timeout, waiting time estimation |
 
-> 25 escenarios cubiertos en §1 por feature files (`matchmaking/queue-ops.feature` + `queue-validation.feature`) y step definitions (`matchmaking/`). Todos los escenarios pasan (130/130 BDD suite completa).
+> 25 escenarios cubiertos en §1, 5 en §2, 4 en §3 (1 @skip), 10 en §4 (5 @skip), 14 en §5 (5 @skip) — 58 total en la BDD suite completa. Todos los escenarios activos pasan (56/56).

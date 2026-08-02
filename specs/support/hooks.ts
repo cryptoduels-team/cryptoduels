@@ -45,6 +45,11 @@ Before(
       chainEvents: [],
       redisKeys: new Map(),
       replayCount: 0,
+      // ── C4 / C5 matchmaking extensions ─────────────────────────
+      redisBackend: 'in-memory',
+      timeoutState: null,
+      stalePlayers: [],
+      pendingTimeoutCount: 0,
       // ── Auth SIWE fields ──────────────────────────────────────
       authResult: undefined,
       verifierMessage: undefined,

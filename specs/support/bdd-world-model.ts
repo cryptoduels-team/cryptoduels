@@ -166,6 +166,15 @@ export interface BDDWorldState {
   redisKeys: Map<string, string>;
   /** Worker replay count after restart/recovery. */
   replayCount: number;
+  // ── C4 / C5 matchmaking extensions ─────────────────────────
+  /** Which backend is active: in-memory (default) or Redis. */
+  redisBackend: 'in-memory' | 'redis';
+  /** Timeout state for C5 scenarios (single active timer). */
+  timeoutState: { address: string; active: boolean; timeoutMs: number } | null;
+  /** Players removed by expireStaleQueueEntries (C5). */
+  stalePlayers: string[];
+  /** Count of pending timeouts (C5 inspection). */
+  pendingTimeoutCount: number;
   // ── Auth SIWE fields (bdd-connect-auth-siwe) ─────────────────────
   authResult: { success: boolean; address?: `0x${string}` } | undefined;
   verifierMessage: string | undefined;
@@ -227,6 +236,11 @@ export class BDDWorld extends World {
       chainEvents: [],
       redisKeys: new Map(),
       replayCount: 0,
+      // ── C4 / C5 matchmaking extensions ─────────────────────────
+      redisBackend: 'in-memory',
+      timeoutState: null,
+      stalePlayers: [],
+      pendingTimeoutCount: 0,
       // ── Auth SIWE fields ──────────────────────────────────────
       authResult: undefined,
       verifierMessage: undefined,
