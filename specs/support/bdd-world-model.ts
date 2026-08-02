@@ -124,6 +124,8 @@ export interface BDDWorldState {
   match: MatchResult | null;
   /** Current tier for queue operations. */
   tier: number;
+  /** Current gameType for queue operations (undefined = instant bucket). */
+  gameType: number | undefined;
   /** In-memory saga tracking across steps. */
   saga: BDDSagaState;
   /** WebSocket messages emitted during the scenario. */
@@ -205,6 +207,7 @@ export class BDDWorld extends World {
       playerBalance: 0n,
       match: null,
       tier: 1,
+      gameType: undefined,
       saga: { started: false, compensated: null, completed: false, failed: false, compensation: [], errors: [], retries: 0, maxRetries: 3 },
       wsMessages: [],
       onChainEvents: [],

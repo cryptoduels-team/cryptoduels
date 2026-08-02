@@ -13,6 +13,7 @@
  */
 
 import { When } from '@cucumber/cucumber';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /** When the player is added to the queue (explicit). */
@@ -55,7 +56,7 @@ When(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const match = await this.state.worker.matchmaking.tryMatch(this.state.tier, 0);
+    const match = await this.state.worker.matchmaking.tryMatch(this.state.tier, this.state.gameType as GameType | undefined);
     this.state.match = match;
     this.state.inQueue = false;
   },
