@@ -103,8 +103,19 @@ Then(
     if (!match) {
       throw new Error('No match — cannot verify FIFO order');
     }
-    // FIFO is guaranteed by tryMatch shifting from the front of the queue.
-    // The only violation is same player appearing twice.
+    // FIFO guarantee: the first enqueued player must appear as player1.
+    // We verify this by checking that player1's address matches the first
+    // queue:joined message's address (the first player to join).
+    const firstJoin = this.state.wsMessages.find((m) => m.type === 'queue:joined');
+    if (firstJoin) {
+      const firstAddress = (firstJoin.payload as { address: string }).address;
+      if (match.player1 !== firstAddress) {
+        throw new Error(
+          `FIFO violation: first enqueued (${firstAddress}) != match player1 (${match.player1})`,
+        );
+      }
+    }
+    // Also verify distinct players (degenerate case)
     if (match.player1 === match.player2) {
       throw new Error('FIFO violation: same player matched twice');
     }
