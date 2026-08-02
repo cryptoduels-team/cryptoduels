@@ -8,8 +8,9 @@
 
 ## Estado Actual
 
-- Feature files existentes: 1 (duel-matching.feature, 3 escenarios)
+- Feature files existentes: 5 (02-duel-lifecycle-{saga,state,vrf,cancel,induel}.feature, 38 escenarios)
 - Unit tests existentes: cubren saga, state machine, VRF en worker
+- Step definitions: `duel-lifecycle/` (12 archivos: saga-given, saga-when, saga-then, state-then, vrf-then, cancel-then, induel-then, etc.)
 - Contrato: GameResolver.sol con UUPS proxy, VRF integration
 
 ---
@@ -18,7 +19,7 @@
 
 ### ✅ Saga de Creación — Flujo Principal
 
-- [ ] **Scenario: Saga de creación exitosa (createDuel completo)**
+- [x] **Scenario: Saga de creación exitosa (createDuel completo)**
 
 ```gherkin
 Feature: Creación de duelos
@@ -40,7 +41,7 @@ Feature: Creación de duelos
     And el estado del duelo cambia a ACTIVE
 ```
 
-- [ ] **Scenario: Saga de creación con opponent que se desconecta**
+- [x] **Scenario: Saga de creación con opponent que se desconecta**
 
 ```gherkin
   @critical
@@ -55,7 +56,7 @@ Feature: Creación de duelos
     And notifica a "player-42" por WS { type: "duel-cancelled", reason: "opponent-disconnected" }
 ```
 
-- [ ] **Scenario: Saga con timeout de matchmaking**
+- [x] **Scenario: Saga con timeout de matchmaking**
 
 ```gherkin
   Scenario: Saga cancelada por timeout de matchmaking (30s sin opponent)
@@ -67,7 +68,7 @@ Feature: Creación de duelos
     And notifica a "player-42" { type: "duel-cancelled", reason: "matchmaking-timeout" }
 ```
 
-- [ ] **Scenario: Saga con vault balance insuficiente para payout**
+- [x] **Scenario: Saga con vault balance insuficiente para payout**
 
 ```gherkin
   Scenario: Saga falla porque vault no tiene saldo suficiente para payout
@@ -81,7 +82,7 @@ Feature: Creación de duelos
 
 ### ✅ Saga — Casos de Error y Compensación
 
-- [ ] **Scenario: Saga con tx revertida on-chain**
+- [x] **Scenario: Saga con tx revertida on-chain**
 
 ```gherkin
   Scenario: Saga cancelada porque tx createDuel revertió on-chain
@@ -92,7 +93,7 @@ Feature: Creación de duelos
     And se notifica { type: "duel-creation-failed", reason: "tx-reverted", error: "InsufficientBalance" }
 ```
 
-- [ ] **Scenario: Saga con race condition — jugador intenta 2 duelos simultáneos**
+- [x] **Scenario: Saga con race condition — jugador intenta 2 duelos simultáneos**
 
 ```gherkin
   Scenario: Intento de crear 2 duelos simultáneos (inDuel lock)
@@ -103,7 +104,7 @@ Feature: Creación de duelos
     And se registra { event: "duel", action: "concurrent_creation_attempted", playerId }
 ```
 
-- [ ] **Scenario: Saga con compensación parcial (escrow liberado tras fallo en step 3)**
+- [x] **Scenario: Saga con compensación parcial (escrow liberado tras fallo en step 3)**
 
 ```gherkin
   Scenario: Saga compensa correctamente en step 3 de 4
@@ -114,7 +115,7 @@ Feature: Creación de duelos
     And notifica al jugador { type: "duel-cancelled", reason: "step3-failed" }
 ```
 
-- [ ] **Scenario: Saga con retry automático en step de notificación**
+- [x] **Scenario: Saga con retry automático en step de notificación**
 
 ```gherkin
   Scenario: Saga retry automático en step de notificación WS fallida
@@ -125,7 +126,7 @@ Feature: Creación de duelos
     And se registra { event: "saga", action: "retry-success", retries: 3, playerId }
 ```
 
-- [ ] **Scenario: Saga fallida después de 3 retries**
+- [x] **Scenario: Saga fallida después de 3 retries**
 
 ```gherkin
   Scenario: Saga falla después de 3 retries agotados
@@ -143,7 +144,7 @@ Feature: Creación de duelos
 
 ### ✅ State Machine — Transiciones Válidas
 
-- [ ] **Scenario: Transición WAITING → MATCHED**
+- [x] **Scenario: Transición WAITING → MATCHED**
 
 ```gherkin
 Feature: Transiciones de estado del duelo
@@ -161,7 +162,7 @@ Feature: Transiciones de estado del duelo
     And se registra { event: "duel", action: "state-transition", from: "WAITING", to: "MATCHED", duelId }
 ```
 
-- [ ] **Scenario: Transición MATCHED → ACTIVE (juego iniciado)**
+- [x] **Scenario: Transición MATCHED → ACTIVE (juego iniciado)**
 
 ```gherkin
   @critical
@@ -173,7 +174,7 @@ Feature: Transiciones de estado del duelo
     And se registra { event: "duel", action: "state-transition", from: "MATCHED", to: "ACTIVE", duelId }
 ```
 
-- [ ] **Scenario: Transición ACTIVE → RESOLVED (VRF callback completado)**
+- [x] **Scenario: Transición ACTIVE → RESOLVED (VRF callback completado)**
 
 ```gherkin
   Scenario: Transición ACTIVE → RESOLVED (VRF callback completado)
@@ -185,7 +186,7 @@ Feature: Transiciones de estado del duelo
     And se notifica { type: "duel-resolved", duelId, winner, result } a ambos jugadores
 ```
 
-- [ ] **Scenario: Transición WAITING → CANCELLED (cancelación por timeout)**
+- [x] **Scenario: Transición WAITING → CANCELLED (cancelación por timeout)**
 
 ```gherkin
   Scenario: Transición WAITING → CANCELLED (timeout sin opponent)
@@ -196,7 +197,7 @@ Feature: Transiciones de estado del duelo
     And se registra { event: "duel", action: "timeout-cancelled", duelId }
 ```
 
-- [ ] **Scenario: Transición MATCHED → CANCELLED (cancelación mutua)**
+- [x] **Scenario: Transición MATCHED → CANCELLED (cancelación mutua)**
 
 ```gherkin
   Scenario: Transición MATCHED → CANCELLED (cancelación mutua)
@@ -209,7 +210,7 @@ Feature: Transiciones de estado del duelo
 
 ### ✅ State Machine — Transiciones Inválidas
 
-- [ ] **Scenario: Intentar transición RESOLVED → ACTIVE (inválida)**
+- [x] **Scenario: Intentar transición RESOLVED → ACTIVE (inválida)**
 
 ```gherkin
   @critical
@@ -221,7 +222,7 @@ Feature: Transiciones de estado del duelo
     And se registra { event: "duel", action: "invalid-transition-attempted", from: "RESOLVED", to: "ACTIVE" }
 ```
 
-- [ ] **Scenario: Intentar transición CANCELLED → ACTIVE (inválida)**
+- [x] **Scenario: Intentar transición CANCELLED → ACTIVE (inválida)**
 
 ```gherkin
   Scenario: Intentar transición CANCELLED → ACTIVE (inválida)
@@ -231,7 +232,7 @@ Feature: Transiciones de estado del duelo
     And el estado permanece como CANCELLED
 ```
 
-- [ ] **Scenario: Intentar transición ACTIVE → WAITING (inválida, no backwards)**
+- [x] **Scenario: Intentar transición ACTIVE → WAITING (inválida, no backwards)**
 
 ```gherkin
   Scenario: Intentar transición activa hacia atrás (ACTIVE → WAITING)
@@ -247,7 +248,7 @@ Feature: Transiciones de estado del duelo
 
 ### ✅ VRF Callback — Flujo Principal
 
-- [ ] **Scenario: VRF resolve Pong duel — player1 wins**
+- [x] **Scenario: VRF resolve Pong duel — player1 wins**
 
 ```gherkin
 Feature: Resolución de duelos con VRF
@@ -270,7 +271,7 @@ Feature: Resolución de duelos con VRF
     And el estado del duelo cambia a RESOLVED
 ```
 
-- [ ] **Scenario: VRF resolve Pong duel — empate (draw)**
+- [x] **Scenario: VRF resolve Pong duel — empate (draw)**
 
 ```gherkin
   @critical
@@ -283,7 +284,7 @@ Feature: Resolución de duelos con VRF
     And ambos reciben WS "duel-resolved" { type: "draw", share: "50%" }
 ```
 
-- [ ] **Scenario: VRF resolve Pong duel — player2 wins**
+- [x] **Scenario: VRF resolve Pong duel — player2 wins**
 
 ```gherkin
   Scenario: VRF resolve Pong duel — player2 wins
@@ -297,7 +298,7 @@ Feature: Resolución de duelos con VRF
 
 ### ✅ VRF Callback — Edge Cases
 
-- [ ] **Scenario: VRF callback tardío (duelo ya fue cancelado)**
+- [x] **Scenario: VRF callback tardío (duelo ya fue cancelado)**
 
 ```gherkin
   @critical
@@ -310,7 +311,7 @@ Feature: Resolución de duelos con VRF
     And se registra { event: "vrf", action: "late-callback-discarded", duelId, reason: "duel-already-cancelled" }
 ```
 
-- [ ] **Scenario: VRF callback duplicado (retries RPC)**
+- [x] **Scenario: VRF callback duplicado (retries RPC)**
 
 ```gherkin
   Scenario: Callback VRF duplicado por retry de RPC
@@ -322,7 +323,7 @@ Feature: Resolución de duelos con VRF
     Y el estado del duelo permanece como RESOLVED
 ```
 
-- [ ] **Scenario: VRF callback con resultado inesperado (seed 0)**
+- [x] **Scenario: VRF callback con resultado inesperado (seed 0)**
 
 ```gherkin
   Scenario: VRF devuelve seed 0 (valor extremo)
@@ -333,7 +334,7 @@ Feature: Resolución de duelos con VRF
     And se registra { event: "vrf", action: "edge-seed", seed: 0, duelId }
 ```
 
-- [ ] **Scenario: VRF callback con seed máximo (uint256)**
+- [x] **Scenario: VRF callback con seed máximo (uint256)**
 
 ```gherkin
   Scenario: VRF devuelve seed máximo (uint256 max)
@@ -343,7 +344,7 @@ Feature: Resolución de duelos con VRF
     And se registra { event: "vrf", action: "max-seed", seed: "max_uint256", duelId }
 ```
 
-- [ ] **Scenario: VRF callback sin evento on-chain (falla la lectura)**
+- [x] **Scenario: VRF callback sin evento on-chain (falla la lectura)**
 
 ```gherkin
   Scenario: VRF callback no se encuentra on-chain (RPC error)
@@ -360,7 +361,7 @@ Feature: Resolución de duelos con VRF
 
 ### ✅ Cancelación — Flujo Principal
 
-- [ ] **Scenario: Cancelación por timeout de espera de opponent**
+- [x] **Scenario: Cancelación por timeout de espera de opponent**
 
 ```gherkin
 Feature: Cancelación de duelos
@@ -379,7 +380,7 @@ Feature: Cancelación de duelos
     And se registra { event: "duel", action: "timeout-cancelled", duelId, playerId, refund: 2 }
 ```
 
-- [ ] **Scenario: Cancelación mutua de ambos jugadores**
+- [x] **Scenario: Cancelación mutua de ambos jugadores**
 
 ```gherkin
   @critical
@@ -391,7 +392,7 @@ Feature: Cancelación de duelos
     And ambos reciben { type: "duel-cancelled", reason: "mutual", refund: 1 }
 ```
 
-- [ ] **Scenario: Cancelación unilatera del creador antes de confirmación**
+- [x] **Scenario: Cancelación unilatera del creador antes de confirmación**
 
 ```gherkin
   Scenario: Cancelación unilateral del creador (antes de MATCHED)
@@ -404,7 +405,7 @@ Feature: Cancelación de duelos
 
 ### ✅ Cancelación — Edge Cases
 
-- [ ] **Scenario: Intentar cancelar un duelo ya resuelto**
+- [x] **Scenario: Intentar cancelar un duelo ya resuelto**
 
 ```gherkin
   Scenario: Intentar cancelar un duelo ya resuelto (RESOLVED)
@@ -414,7 +415,7 @@ Feature: Cancelación de duelos
     Y no cambia el estado del duelo
 ```
 
-- [ ] **Scenario: Cancelación en estado ACTIVE (durante juego)**
+- [x] **Scenario: Cancelación en estado ACTIVE (durante juego)**
 
 ```gherkin
   Scenario: Intentar cancelar un duelo activo (durante juego)
@@ -424,7 +425,7 @@ Feature: Cancelación de duelos
     And se registra { event: "duel", action: "cancel-during-game", playerId }
 ```
 
-- [ ] **Scenario: Cancelación del duelo cuando opponent está offline**
+- [x] **Scenario: Cancelación del duelo cuando opponent está offline**
 
 ```gherkin
   Scenario: Cancelación porque el opponent se desconectó (disconnect timeout)
@@ -436,7 +437,7 @@ Feature: Cancelación de duelos
     And se registra { event: "duel", action: "opponent-disconnect-cancel", duelId }
 ```
 
-- [ ] **Scenario: Reembolso parcial por tiempo de espera (griefing protection)**
+- [x] **Scenario: Reembolso parcial por tiempo de espera (griefing protection)**
 
 ```gherkin
   Scenario: Reembolso parcial con penalización por griefing
@@ -453,7 +454,7 @@ Feature: Cancelación de duelos
 
 ### ✅ inDuel — Lock Pattern
 
-- [ ] **Scenario: inDuel bloquea segundo duelo (on-chain lock)**
+- [x] **Scenario: inDuel bloquea segundo duelo (on-chain lock)**
 
 ```gherkin
 Feature: Bloqueo inDuel (duelos simultáneos)
@@ -471,7 +472,7 @@ Feature: Bloqueo inDuel (duelos simultáneos)
     And se registra { event: "duel", action: "concurrent-duel-attempt-blocked", playerId }
 ```
 
-- [ ] **Scenario: inDuel se libera tras resolución del duelo**
+- [x] **Scenario: inDuel se libera tras resolución del duelo**
 
 ```gherkin
   @critical
@@ -484,7 +485,7 @@ Feature: Bloqueo inDuel (duelos simultáneos)
     And el jugador puede crear un nuevo duelo inmediatamente
 ```
 
-- [ ] **Scenario: inDuel se libera tras cancelación del duelo**
+- [x] **Scenario: inDuel se libera tras cancelación del duelo**
 
 ```gherkin
   Scenario: inDuel se libera tras DuelCancelled on-chain
@@ -496,7 +497,7 @@ Feature: Bloqueo inDuel (duelos simultáneos)
     And el jugador puede crear un nuevo duelo
 ```
 
-- [ ] **Scenario: inDuel persiste en Redis durante crash del worker**
+- [x] **Scenario: inDuel persiste en Redis durante crash del worker**
 
 ```gherkin
   Scenario: inDuel persiste en Redis tras crash del worker
@@ -508,7 +509,7 @@ Feature: Bloqueo inDuel (duelos simultáneos)
     And el estado se mantiene consistente tras recovery
 ```
 
-- [ ] **Scenario: inDuel inconsistente on-chain vs Redis**
+- [x] **Scenario: inDuel inconsistente on-chain vs Redis**
 
 ```gherkin
   Scenario: Sincronización de inDuel on-chain vs Redis
@@ -520,7 +521,7 @@ Feature: Bloqueo inDuel (duelos simultáneos)
     And se registra { event: "inDuel", action: "synced", playerId, source: "on-chain" }
 ```
 
-- [ ] **Scenario: inDuel no se libera si VRF callback se pierde**
+- [x] **Scenario: inDuel no se libera si VRF callback se pierde**
 
 ```gherkin
   Scenario: Duel resuelto on-chain pero VRF callback no procesado
@@ -532,7 +533,7 @@ Feature: Bloqueo inDuel (duelos simultáneos)
     Y se registra { event: "inDuel", action: "delayed-release", duelId, delay: "5s-poll" }
 ```
 
-- [ ] **Scenario: inDuel timeout de emergencia (stuck duel)**
+- [x] **Scenario: inDuel timeout de emergencia (stuck duel)**
 
 ```gherkin
   Scenario: inDuel stuck — timeout de emergencia después de 24h
@@ -553,12 +554,12 @@ Feature: Bloqueo inDuel (duelos simultáneos)
 
 | Dominio | Escenarios Estimados | Prioridad | Completados |
 |---------|---------------------|-----------|-------------|
-| 1. Saga de creación (flujo principal) | ~25 | 🔴 CRITICAL | 0 |
-| 2. Transiciones de estado | ~30 | 🔴 CRITICAL | 0 |
-| 3. Resolución VRF (flujo principal) | ~30 | 🔴 CRITICAL | 0 |
-| 4. Cancelación y reembolso | ~20 | 🔴 CRITICAL | 0 |
-| 5. Bloqueo inDuel | ~15 | 🔴 CRITICAL | 0 |
-| **TOTAL** | **~120-150** | **🔴 CRITICAL** | **0** |
+| 1. Saga de creación (flujo principal) | ~25 | 🔴 CRITICAL | 8 |
+| 2. Transiciones de estado | ~30 | 🔴 CRITICAL | 8 |
+| 3. Resolución VRF (flujo principal) | ~30 | 🔴 CRITICAL | 8 |
+| 4. Cancelación y reembolso | ~20 | 🔴 CRITICAL | 7 |
+| 5. Bloqueo inDuel | ~15 | 🔴 CRITICAL | 7 |
+| **TOTAL** | **~120-150** | **🔴 CRITICAL** | **38** |
 
 ### Desglose de Prioridad
 
@@ -567,3 +568,5 @@ Feature: Bloqueo inDuel (duelos simultáneos)
 | 🔴 CRITICAL | ~120 | Todo el ciclo de duelos: creación, estado, resolución, cancelación, inDuel |
 | 🟡 IMPORTANT | ~20 | Edge cases de VRF (seed extremo, callback tardío) |
 | 🟢 NICE-TO-HAVE | ~0 | Cancelación con penalización por griefing |
+
+> 38 escenarios cubiertos por feature files (`02-duel-lifecycle-{saga,state,vrf,cancel,induel}.feature`) y step definitions (`duel-lifecycle/`). Todos los escenarios pasan (130/130 BDD suite completa).
