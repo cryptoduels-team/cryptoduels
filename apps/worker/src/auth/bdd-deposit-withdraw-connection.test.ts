@@ -156,8 +156,9 @@ describe('TestableVault — withdraw', () => {
 
   // ── Test 4: withdraw happy path ───────────────────────────────────
 
-  it('withdraw(15_000_000n) with 25_000_000n vault balance → balance decreases, Withdrawn event emitted', async () => {
+  it('withdraw(15_000_000n) with 25_000_000n vault balance → balance decreases, USDC restored, Withdrawn event emitted', async () => {
     vault.seedVaultBalance(PLAYER, 25_000_000n);
+    vault.seedUsdcBalance(PLAYER, 0n);
 
     const onWithdrawn = vi.fn();
     vault.onWithdraw((player: `0x${string}`, amount: bigint) => {
@@ -167,6 +168,8 @@ describe('TestableVault — withdraw', () => {
     const { events } = await vault.withdraw(15_000_000n, PLAYER);
 
     expect(vault.getBalance(PLAYER)).toBe(10_000_000n);
+    // Mirror CryptoDuelsVault.sol: withdraw transfers USDC back to user
+    expect(vault.getUsdcBalance(PLAYER)).toBe(15_000_000n);
     expect(onWithdrawn).toHaveBeenCalledWith(PLAYER, 15_000_000n);
     expect(events).toHaveLength(1);
     expect(events[0]!.type).toBe('Withdrawn');
@@ -176,6 +179,7 @@ describe('TestableVault — withdraw', () => {
 
   it('withdraw(0n) → throws ZeroAmount', async () => {
     vault.seedVaultBalance(PLAYER, 25_000_000n);
+    vault.seedUsdcBalance(PLAYER, 0n);
 
     await expect(vault.withdraw(0n, PLAYER)).rejects.toThrow('ZeroAmount');
   });
@@ -184,6 +188,7 @@ describe('TestableVault — withdraw', () => {
 
   it('withdraw(50_000_000n) with 10_000_000n balance → throws InsufficientBalance', async () => {
     vault.seedVaultBalance(PLAYER, 10_000_000n);
+    vault.seedUsdcBalance(PLAYER, 0n);
 
     await expect(vault.withdraw(50_000_000n, PLAYER)).rejects.toThrow('InsufficientBalance');
   });
@@ -192,6 +197,7 @@ describe('TestableVault — withdraw', () => {
 
   it('after withdraw, formatUnits(balance, 6) returns correct decimal string', async () => {
     vault.seedVaultBalance(PLAYER, 25_000_000n);
+    vault.seedUsdcBalance(PLAYER, 0n);
 
     await vault.withdraw(15_000_000n, PLAYER);
 
@@ -202,12 +208,14 @@ describe('TestableVault — withdraw', () => {
 
   // ── Test 9: withdraw full balance ─────────────────────────────────
 
-  it('withdraw(full balance) → balance becomes 0n', async () => {
+  it('withdraw(full balance) → balance becomes 0n, USDC fully restored', async () => {
     vault.seedVaultBalance(PLAYER, 25_000_000n);
+    vault.seedUsdcBalance(PLAYER, 0n);
 
     await vault.withdraw(25_000_000n, PLAYER);
 
     expect(vault.getBalance(PLAYER)).toBe(0n);
+    expect(vault.getUsdcBalance(PLAYER)).toBe(25_000_000n);
   });
 
   // ── Test 10: withdraw leaves other player untouched ───────────────
@@ -217,11 +225,15 @@ describe('TestableVault — withdraw', () => {
 
     vault.seedVaultBalance(PLAYER, 25_000_000n);
     vault.seedVaultBalance(CAROL, 30_000_000n);
+    vault.seedUsdcBalance(PLAYER, 0n);
+    vault.seedUsdcBalance(CAROL, 0n);
 
     await vault.withdraw(10_000_000n, PLAYER);
 
     expect(vault.getBalance(PLAYER)).toBe(15_000_000n);
     expect(vault.getBalance(CAROL)).toBe(30_000_000n);
+    expect(vault.getUsdcBalance(PLAYER)).toBe(10_000_000n);
+    expect(vault.getUsdcBalance(CAROL)).toBe(0n);
   });
 });
 
@@ -238,14 +250,16 @@ describe('TestableVault — deposit + withdraw integration', () => {
 
   // ── Test 11: deposit then withdraw same amount ───────────────────
 
-  it('deposit → withdraw full → balance ends at 0n', async () => {
+  it('deposit → withdraw full → balance ends at 0n, USDC fully restored', async () => {
     vault.seedUsdcBalance(PLAYER, 100_000_000n);
 
     await vault.deposit(50_000_000n, PLAYER);
     expect(vault.getBalance(PLAYER)).toBe(50_000_000n);
+    expect(vault.getUsdcBalance(PLAYER)).toBe(50_000_000n);
 
     await vault.withdraw(50_000_000n, PLAYER);
     expect(vault.getBalance(PLAYER)).toBe(0n);
+    expect(vault.getUsdcBalance(PLAYER)).toBe(100_000_000n);
   });
 
   // ── Test 12: deposit → withdraw more than deposited → InsufficientBalance ──
@@ -273,5 +287,8 @@ describe('TestableVault — deposit + withdraw integration', () => {
 
     expect(vault.getBalance(PLAYER)).toBe(20_000_000n);
     expect(vault.getBalance(BOB)).toBe(70_000_000n);
+    // USDC restored to PLAYER after withdraw
+    expect(vault.getUsdcBalance(PLAYER)).toBe(180_000_000n);
+    expect(vault.getUsdcBalance(BOB)).toBe(130_000_000n);
   });
 });

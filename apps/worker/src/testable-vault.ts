@@ -53,6 +53,10 @@ export class TestableVault {
     return this.vaultBalances.get(player) ?? 0n;
   }
 
+  getUsdcBalance(player: `0x${string}`): bigint {
+    return this.usdcBalances.get(player) ?? 0n;
+  }
+
   onDeposit(listener: (player: `0x${string}`, amount: bigint) => void): void {
     this.depositListeners.push(listener);
   }
@@ -78,7 +82,11 @@ export class TestableVault {
     const event: VaultEvent = { type: 'Deposited', player, amount };
 
     for (const listener of this.depositListeners) {
-      listener(player, amount);
+      try {
+        listener(player, amount);
+      } catch {
+        // Listener errors must not break the deposit flow
+      }
     }
 
     return { events: [event] };
@@ -94,12 +102,19 @@ export class TestableVault {
       throw new InsufficientBalanceError(player, amount, vaultBal);
     }
 
+    // Mirror CryptoDuelsVault.sol: deduct vault balance + transfer USDC back
     this.vaultBalances.set(player, vaultBal - amount);
+    const currentUsdc = this.usdcBalances.get(player) ?? 0n;
+    this.usdcBalances.set(player, currentUsdc + amount);
 
     const event: VaultEvent = { type: 'Withdrawn', player, amount };
 
     for (const listener of this.withdrawListeners) {
-      listener(player, amount);
+      try {
+        listener(player, amount);
+      } catch {
+        // Listener errors must not break the withdrawal flow
+      }
     }
 
     return { events: [event] };

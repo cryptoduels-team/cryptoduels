@@ -129,9 +129,9 @@ export function bootBDDWorker(): {
 import type { AuthResult, BDDAuthHelper } from '../../../specs/support/bdd-auth-state.js';
 
 /**
-  * Creates a fresh BDDAuthHelper with Redis mock, NonceManager, and SiweVerifier.
-  * Each call resets internal mocks — intended for per-scenario use.
-  */
+ * Creates a fresh BDDAuthHelper with Redis mock, NonceManager, and SiweVerifier.
+ * Each call resets internal mocks — intended for per-scenario use.
+ */
 export function bootBDDAuthHelper(): BDDAuthHelper {
   const redis = new Redis();
   const nonceManager = new NonceManager(redis);
