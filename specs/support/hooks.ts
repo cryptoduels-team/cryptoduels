@@ -3,6 +3,8 @@
   *
   * Before (tags @bdd, @c1..@c6): resets state, boots the BDD worker.
   * Before (tags @auth-siwe): boots the auth SIWE helper with real NonceManager.
+  * Before (tags @redis): boots RedisMatchmakingQueue with ioredis-mock.
+  * Before (tags @fake-timers): installs vi.useFakeTimers() for timeout scenarios.
   * After  (same tags): best-effort cleanup with 30s timeout.
   */
 
@@ -15,7 +17,7 @@ setWorldConstructor(BDDWorld);
 
 Before(
   {
-    tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt',
+    tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers',
     timeout: 30_000,
   },
   async function (this: BDDWorld) {
@@ -50,6 +52,11 @@ Before(
       timeoutState: null,
       stalePlayers: [],
       pendingTimeoutCount: 0,
+      // ── Matchmaking BDD fields ──────────────────────────────────
+      matchHistory: [],
+      graceState: { address: null, disconnected: false, expired: false },
+      fakeTimersInstalled: false,
+      redisWorker: null,
       // ── Auth SIWE fields ──────────────────────────────────────
       authResult: undefined,
       verifierMessage: undefined,
@@ -74,6 +81,39 @@ Before(
 );
 
 /**
+ * Redis matchmaking hook — boots RedisMatchmakingQueue with ioredis-mock for @redis scenarios.
+ * Runs AFTER the main @bdd hook (which boots the in-memory worker).
+ * Replaces worker.matchmaking with the Redis-backed implementation.
+ */
+Before(
+  { tags: '@redis', timeout: 30_000 },
+  async function (this: BDDWorld) {
+    const { bootBDDRedisWorker }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
+      await import('../../apps/worker/tests/bdd-helpers.js');
+    this.state.redisWorker = bootBDDRedisWorker();
+    if (this.state.worker) {
+      this.state.worker = {
+        ...this.state.worker,
+        matchmaking: this.state.redisWorker.matchmaking,
+      };
+    }
+  },
+);
+
+/**
+ * Fake timers hook — installs vi.useFakeTimers() for @fake-timers scenarios.
+ * Used by timeout and grace period scenarios that need deterministic time control.
+ */
+Before(
+  { tags: '@fake-timers', timeout: 30_000 },
+  async function (this: BDDWorld) {
+    const { vi } = await import('vitest');
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    this.state.fakeTimersInstalled = true;
+  },
+);
+
+/**
  * Auth SIWE hook — boots real NonceManager + TestableSiweVerifier for @auth-siwe scenarios.
  * Runs AFTER the main @bdd hook (which resets state and boots the worker).
  * Cucumber executes hooks in declaration order for the same lifecycle event.
@@ -94,11 +134,26 @@ Before(
 );
 
 After(
-  { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt', timeout: 30_000 },
+  { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers', timeout: 30_000 },
   async function (this: BDDWorld) {
     try {
+      // Restore real timers if fake timers were installed
+      if (this.state.fakeTimersInstalled) {
+        const { vi } = await import('vitest');
+        vi.useRealTimers();
+        this.state.fakeTimersInstalled = false;
+      }
+      // Cancel all pending queue timeouts
+      const { cancelAllQueueTimeouts } = await import('../../apps/worker/src/matchmaking/queue-timeout.js');
+      cancelAllQueueTimeouts();
+      // Cleanup worker (in-memory or Redis-backed)
       if (this.state.worker) {
         await this.state.worker.cleanup();
+      }
+      // Cleanup Redis mock if @redis scenario
+      if (this.state.redisWorker) {
+        await this.state.redisWorker.cleanup();
+        this.state.redisWorker = null;
       }
     } catch (error) {
       console.error(

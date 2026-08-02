@@ -8,11 +8,12 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { MatchResult } from '../src/infra/interfaces.js';
+import type { IMatchmakingQueue, MatchResult } from '../src/infra/interfaces.js';
 import type { PublicClient, WalletClient } from 'viem';
 import type { Config } from '../src/config.js';
 import { DuelCreator } from '../src/duels/creator.js';
 import { MatchmakingQueue } from '../src/matchmaking/queue.js';
+import { RedisMatchmakingQueue } from '../src/matchmaking/redis-queue.js';
 import { NonceQueue } from '../src/operator/nonce-queue.js';
 import Redis from 'ioredis-mock';
 import { NonceManager } from '../src/auth/nonce.js';
