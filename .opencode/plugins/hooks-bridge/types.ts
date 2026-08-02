@@ -30,6 +30,9 @@ export interface HookConfig {
   hook: Hook;
   /** Custom timeout in ms (default: 2000) */
   timeout?: number;
+  /** When true, the hook is a security guard — exceptions produce deny (fail-closed).
+   * Non-security hooks remain fail-safe (allow on exception). */
+  isSecurityGuard?: boolean;
 }
 
 // Type guards

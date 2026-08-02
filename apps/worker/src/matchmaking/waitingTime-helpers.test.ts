@@ -9,8 +9,18 @@
  * @module waitingTime-helpers.test
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { calculateWaitingTimeMs, formatWaitingTime } from './waitingTime-helpers.js';
+
+// Mock logger so we can assert on logger.warn for unknown tiers.
+vi.mock('../logger.js', () => ({
+  logger: {
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  },
+}));
 
 describe('calculateWaitingTimeMs', () => {
   it('calculates waiting time for position 1 (solo, only 0 pairs ahead)', () => {
@@ -62,7 +72,7 @@ describe('calculateWaitingTimeMs', () => {
   });
 });
 
-describe('formatWaitingTime', () => {
+describe('calculateWaitingTimeMs', () => {
   it('formats 0 ms as "0s"', () => {
     expect(formatWaitingTime(0)).toBe('0s');
   });
@@ -85,5 +95,66 @@ describe('formatWaitingTime', () => {
 
   it('truncates fractional minutes (does not round up)', () => {
     expect(formatWaitingTime(75_000)).toBe('1min');
+  });
+
+  // ── #908: unknown tier → logger.warn + fallback ───────────────────────
+
+  it('warns and uses fallback 1 for unknown tier 99', async () => {
+    const { logger } = await import('../logger.js');
+    const warnMock = logger.warn as ReturnType<typeof vi.fn>;
+    warnMock.mockClear();
+
+    const result = calculateWaitingTimeMs(1, 99);
+
+    // Unknown tier should fall back to 1 USDC (shortest timeout)
+    expect(result).toBe(0);
+    // And emit a warning log
+    expect(logger.warn).toHaveBeenCalledWith(
+      'waiting-time-unknown-tier',
+      { tierId: 99 },
+    );
+  });
+
+  it('warns for tier 0 (below valid range)', async () => {
+    const { logger } = await import('../logger.js');
+    const warnMock = logger.warn as ReturnType<typeof vi.fn>;
+    warnMock.mockClear();
+
+    const result = calculateWaitingTimeMs(2, 0);
+
+    // floor(2/2) * 30_000 = 1 * 30_000 = 30_000 (fallback 1)
+    expect(result).toBe(30_000);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'waiting-time-unknown-tier',
+      { tierId: 0 },
+    );
+  });
+
+  it('warns for negative tier -1', async () => {
+    const { logger } = await import('../logger.js');
+    const warnMock = logger.warn as ReturnType<typeof vi.fn>;
+    warnMock.mockClear();
+
+    const result = calculateWaitingTimeMs(1, -1);
+
+    expect(result).toBe(0);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'waiting-time-unknown-tier',
+      { tierId: -1 },
+    );
+  });
+
+  it('valid tiers do NOT produce a warning', async () => {
+    const { logger } = await import('../logger.js');
+    const warnMock = logger.warn as ReturnType<typeof vi.fn>;
+    warnMock.mockClear();
+
+    calculateWaitingTimeMs(1, 1);
+    calculateWaitingTimeMs(5, 5);
+
+    expect(logger.warn).not.toHaveBeenCalledWith(
+      'waiting-time-unknown-tier',
+      expect.anything(),
+    );
   });
 });

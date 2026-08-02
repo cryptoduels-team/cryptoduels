@@ -164,13 +164,13 @@ describe('destructive-command-guard', () => {
 
   // ── npm publish without dry-run ──────────────────────────
 
-  it('warns on npm publish without --dry-run', async () => {
+  it('denies npm publish without --dry-run', async () => {
     const input: HookInput = {
       tool: 'bash',
       command: 'npm publish',
     };
     const result = await destructiveCommandGuardHook.hook(input);
-    expect(result?.action).toBe('warn');
+    expect(result?.action).toBe('deny');
     expect(result?.message).toMatch(/dry.run/i);
   });
 
@@ -448,6 +448,47 @@ describe('destructive-command-guard', () => {
     const input: HookInput = {
       tool: 'bash',
       command: "node -e \"console.log('hello')\"",
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
+
+  // ── #908: npm publish with additional patterns (deny) ─────────────────
+
+  it('denies npm publish with --tag', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'npm publish --tag beta',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/dry.run/i);
+  });
+
+  it('denies npm publish with tagged version and extra flags', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'npm publish --tag latest --access public',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/dry.run/i);
+  });
+
+  it('denies npm publish scoped package', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'npm publish @scope/pkg',
+    };
+    const result = await destructiveCommandGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/dry.run/i);
+  });
+
+  it('npm publish scoped package with --dry-run does not match deny rule', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'npm publish @scope/pkg --dry-run',
     };
     const result = await destructiveCommandGuardHook.hook(input);
     expect(result?.action).toBe('allow');

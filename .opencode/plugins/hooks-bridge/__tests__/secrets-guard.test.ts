@@ -144,4 +144,50 @@ describe('secrets-guard', () => {
     const result = await secretsGuardHook.hook(input);
     expect(result?.action).toBe('allow');
   });
+
+  // ── #908: innerHTML without terminator or with member access (deny) ──
+
+  it('denies innerHTML = with variable but no terminator (no semicolon)', async () => {
+    const input: HookInput = {
+      tool: 'edit',
+      content: 'element.innerHTML = dynamicContent',
+      filePath: 'src/components/Box.tsx',
+    };
+    const result = await secretsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/innerHTML|xss/i);
+  });
+
+  it('denies innerHTML = obj.prop', async () => {
+    const input: HookInput = {
+      tool: 'edit',
+      content: 'element.innerHTML = obj.prop',
+      filePath: 'src/components/Box.tsx',
+    };
+    const result = await secretsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/innerHTML|xss/i);
+  });
+
+  it('denies innerHTML = arr[0]', async () => {
+    const input: HookInput = {
+      tool: 'edit',
+      content: 'element.innerHTML = arr[0]',
+      filePath: 'src/components/Box.tsx',
+    };
+    const result = await secretsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/innerHTML|xss/i);
+  });
+
+  it('denies innerHTML = fn()', async () => {
+    const input: HookInput = {
+      tool: 'edit',
+      content: 'element.innerHTML = fn()',
+      filePath: 'src/components/Box.tsx',
+    };
+    const result = await secretsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/innerHTML|xss/i);
+  });
 });

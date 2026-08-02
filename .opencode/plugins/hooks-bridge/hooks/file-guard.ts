@@ -50,6 +50,7 @@ export const fileGuardHook: HookConfig = {
   name: 'file-guard',
   events: ['pre-edit'],
   hook: check,
+  isSecurityGuard: true,
 };
 
 registerHook(fileGuardHook);

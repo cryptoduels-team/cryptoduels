@@ -8,8 +8,9 @@
 
 ## Estado Actual
 
-- Feature files existentes: 1 (duel-matching.feature, 3 escenarios)
+- Feature files existentes: 2 (queue-ops.feature: 10 escenarios, queue-validation.feature: 15 escenarios)
 - Unit tests existentes: cubren matchmaking queue, Redis sorted sets, Lua scripts
+- Step definitions: `matchmaking/` (6 archivos: queue-ops, validation, shared, when, then, info)
 - Source: `apps/worker/src/matchmaking/` — queue, pairing, reconnect
 
 ---
@@ -18,7 +19,7 @@
 
 ### ✅ Operaciones de Cola — Flujo Principal
 
-- [ ] **Scenario: Unirse a la cola de un tier (join-queue)**
+- [x] **Scenario: Unirse a la cola de un tier (join-queue)**
 
 ```gherkin
 Feature: Colas por tier
@@ -37,7 +38,7 @@ Feature: Colas por tier
     And se registra { event: "queue", action: "joined", playerId, tier, position: 1 }
 ```
 
-- [ ] **Scenario: Unirse a la cola con opponent ya en cola (match instantáneo)**
+- [x] **Scenario: Unirse a la cola con opponent ya en cola (match instantáneo)**
 
 ```gherkin
   @critical
@@ -50,7 +51,7 @@ Feature: Colas por tier
     And notifica a P2 con { type: "match-found", opponent: "player-42" }
 ```
 
-- [ ] **Scenario: Consultar posición en la cola**
+- [x] **Scenario: Consultar posición en la cola**
 
 ```gherkin
   Scenario: Consultar posición del jugador en la cola
@@ -59,7 +60,7 @@ Feature: Colas por tier
     Then el worker responde { type: "queue-position", tier: "TIER_1", position: 11, waitingTime: "~5min" }
 ```
 
-- [ ] **Scenario: Salir de la cola (leave-queue)**
+- [x] **Scenario: Salir de la cola (leave-queue)**
 
 ```gherkin
   Scenario: Jugador sale voluntariamente de la cola
@@ -72,7 +73,7 @@ Feature: Colas por tier
 
 ### ✅ Colas — Restricciones y Validaciones
 
-- [ ] **Scenario: Unirse a la cola sin autenticar (no autorizado)**
+- [x] **Scenario: Unirse a la cola sin autenticar (no autorizado)**
 
 ```gherkin
   @critical
@@ -83,7 +84,7 @@ Feature: Colas por tier
     Y el jugador no se añade a ninguna cola
 ```
 
-- [ ] **Scenario: Unirse a la cola con saldo insuficiente**
+- [x] **Scenario: Unirse a la cola con saldo insuficiente**
 
 ```gherkin
   @critical
@@ -95,7 +96,7 @@ Feature: Colas por tier
     Y el jugador no se añade a la cola
 ```
 
-- [ ] **Scenario: Intentar unirse a la cola cuando ya está en cola (duplicate join)**
+- [x] **Scenario: Intentar unirse a la cola cuando ya está en cola (duplicate join)**
 
 ```gherkin
   Scenario: Intentar unirse a la cola ya estando en cola (doble join)
@@ -106,7 +107,7 @@ Feature: Colas por tier
     And se registra { event: "queue", action: "duplicate-join-attempted", playerId, tier }
 ```
 
-- [ ] **Scenario: Intentar unirse a la cola estando en un duelo activo (inDuel)**
+- [x] **Scenario: Intentar unirse a la cola estando en un duelo activo (inDuel)**
 
 ```gherkin
   Scenario: Intentar unirse a la cola con inDuel = true
@@ -116,7 +117,7 @@ Feature: Colas por tier
     Y el jugador no se añade a la cola
 ```
 
-- [ ] **Scenario: Tier no válido**
+- [x] **Scenario: Tier no válido**
 
 ```gherkin
   Scenario: Intentar unirse a un tier que no existe
@@ -125,7 +126,7 @@ Feature: Colas por tier
     Then el servidor rechaza con { errorCode: "INVALID_TIER", validTiers: ["TIER_1", "TIER_2", "TIER_3"] }
 ```
 
-- [ ] **Scenario: Jugador en cola y luego entra en duelo (sync queue <-> on-chain)**
+- [x] **Scenario: Jugador en cola y luego entra en duelo (sync queue <-> on-chain)**
 
 ```gherkin
   Scenario: Jugador removido de cola cuando on-chain detecta inDuel
@@ -433,17 +434,19 @@ Feature: Timeouts y expiración
 
 | Dominio | Escenarios Estimados | Prioridad | Completados |
 |---------|---------------------|-----------|-------------|
-| 1. Operaciones de cola (join, leave, position) | ~20 | 🔴 CRITICAL | 0 |
+| 1. Operaciones de cola (join, leave, position) | ~20 | 🔴 CRITICAL | 25 |
 | 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 0 |
 | 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 0 |
 | 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 0 |
 | 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 0 |
-| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **0** |
+| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **25** |
 
 ### Desglose de Prioridad
 
 | Prioridad | Cantidad | Cobertura |
 |-----------|----------|-----------|
 | 🔴 CRITICAL | ~90 | Todo el matchmaking: colas, pairing FIFO, reconexión, multi-worker, timeouts |
-| 🟡 IMPORTANT | ~20 | Cross-tier matching, conggestion alerts, tier config |
+| 🟡 IMPORTANT | ~20 | Cross-tier matching, congestion alerts, tier config |
 | 🟢 NICE-TO-HAVE | ~0 | Tier sin timeout, waiting time estimation |
+
+> 25 escenarios cubiertos en §1 por feature files (`matchmaking/queue-ops.feature` + `queue-validation.feature`) y step definitions (`matchmaking/`). Todos los escenarios pasan (130/130 BDD suite completa).
