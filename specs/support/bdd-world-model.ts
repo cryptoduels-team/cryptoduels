@@ -164,6 +164,22 @@ export interface BDDWorldState {
   redisKeys: Map<string, string>;
   /** Worker replay count after restart/recovery. */
   replayCount: number;
+  // ── Auth SIWE fields (bdd-connect-auth-siwe) ─────────────────────
+  authResult: { success: boolean; address?: `0x${string}` } | undefined;
+  verifierMessage: string | undefined;
+  verifierSignature: string | undefined;
+  verifierNonce: string | undefined;
+  verifierChainId: number | undefined;
+  nonceGenerated: string | undefined;
+  nonceConsumedValue: string | null;
+  bddAuthHelper: {
+    nonceManager: { generate(): Promise<string>; consume(nonce: string): Promise<string | null> };
+    verifier: {
+      verify(msg: string, sig: string, nonce: string): Promise<{ success: boolean; address?: `0x${string}` }>;
+      __injectMocks(overrides: { parseFn?: (...args: unknown[]) => unknown; verifyFn?: (...args: unknown[]) => Promise<boolean> }): void;
+    };
+    redis: { [k: string]: unknown };
+  } | undefined;
 }
 
 // ── Helpers (lifecycle) ────────────────────────────────────────────
@@ -208,6 +224,15 @@ export class BDDWorld extends World {
       chainEvents: [],
       redisKeys: new Map(),
       replayCount: 0,
+      // ── Auth SIWE fields ──────────────────────────────────────
+      authResult: undefined,
+      verifierMessage: undefined,
+      verifierSignature: undefined,
+      verifierNonce: undefined,
+      verifierChainId: undefined,
+      nonceGenerated: undefined,
+      nonceConsumedValue: null,
+      bddAuthHelper: undefined,
     };
     this._state = initial as BDDWorldState;
   }

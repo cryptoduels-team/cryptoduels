@@ -1,12 +1,14 @@
 /**
- * Cucumber hooks — set world constructor, scenario lifecycle.
- *
- * Before (tags @bdd, @c1..@c6): resets state and boots the BDD worker.
- * After  (same tags): best-effort cleanup with 30s timeout.
- */
+  * Cucumber hooks — set world constructor, scenario lifecycle.
+  *
+  * Before (tags @bdd, @c1..@c6): resets state, boots the BDD worker.
+  * Before (tags @auth-siwe): boots the auth SIWE helper with real NonceManager.
+  * After  (same tags): best-effort cleanup with 30s timeout.
+  */
 
 import { After, Before, setWorldConstructor } from '@cucumber/cucumber';
 import { BDDWorld } from './bdd-world-model.js';
+import { resetAuthState, getAuthState } from './bdd-auth-state.js';
 import { resetEventCounter } from '../step-definitions/shared/when-event-arrives-from-chain.js';
 
 setWorldConstructor(BDDWorld);
@@ -42,16 +44,46 @@ Before(
       chainEvents: [],
       redisKeys: new Map(),
       replayCount: 0,
+      // ── Auth SIWE fields ──────────────────────────────────────
+      authResult: undefined,
+      verifierMessage: undefined,
+      verifierSignature: undefined,
+      verifierNonce: undefined,
+      verifierChainId: undefined,
+      nonceGenerated: undefined,
+      nonceConsumedValue: null,
+      bddAuthHelper: undefined,
     });
+
     resetEventCounter();
 
     try {
       this.state.worker = (await import('../../apps/worker/tests/bdd-helpers.js')).bootBDDWorker();
     } catch (error) {
       throw new Error(
-        `Failed to boot BDD worker: ${error instanceof Error ? error.message : error}`,
+        `Failed to boot BDD worker: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  },
+);
+
+/**
+ * Auth SIWE hook — boots real NonceManager + TestableSiweVerifier for @auth-siwe scenarios.
+ * Runs AFTER the main @bdd hook (which resets state and boots the worker).
+ * Cucumber executes hooks in declaration order for the same lifecycle event.
+ */
+Before(
+  { tags: '@auth-siwe', timeout: 30_000 },
+  async function () {
+    const { bootBDDAuthHelper }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
+      await import('../../apps/worker/tests/bdd-helpers.js');
+
+    resetAuthState();
+    const helper = bootBDDAuthHelper();
+    const authState = getAuthState();
+    authState.bddAuthHelper = helper;
+    authState.nonceGenerated = await helper.nonceManager.generate();
+    authState.verifierNonce = authState.nonceGenerated;
   },
 );
 
