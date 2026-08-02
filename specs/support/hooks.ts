@@ -90,7 +90,7 @@ Before(
   async function (this: BDDWorld) {
     const { bootBDDRedisWorker }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
       await import('../../apps/worker/tests/bdd-helpers.js');
-    this.state.redisWorker = bootBDDRedisWorker();
+    this.state.redisWorker = await bootBDDRedisWorker();
     if (this.state.worker) {
       this.state.worker = {
         ...this.state.worker,
