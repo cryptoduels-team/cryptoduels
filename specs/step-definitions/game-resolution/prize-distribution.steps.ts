@@ -12,6 +12,25 @@ import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
+/** Calcular fee, pot y premio para el duel actual (DRY para todos los pasos). */
+function calculatePrizeForDuel(
+  world: BDDWorld,
+  overrideFeeBps?: number,
+  includeDouble = true,
+): { pot: bigint; fee: bigint; prize: bigint } {
+  const entryAmount = getEntryAmount(world);
+  const feeBps = overrideFeeBps ?? (() => {
+    const duel = world.state.duel;
+    if (!duel) return 500;
+    const tier = TIERS.find((t) => t.id === duel.tierId);
+    return tier?.feeBps ?? 500;
+  })();
+  const pot = includeDouble ? entryAmount * 2n : entryAmount;
+  const fee = (pot * BigInt(feeBps)) / 10000n;
+  const prize = pot - fee;
+  return { pot, fee, prize };
+}
+
 /** Normalizar label a address determinístico. */
 function labelToAddr(_world: BDDWorld, label: string): string {
   if (label.startsWith('0x')) return label;
@@ -146,8 +165,7 @@ Given(
         1_500000n,
       );
     }
-    // Store override in a custom field on the duel state
-    (this.state.duel as unknown as Record<string, unknown> & { entryAmount: bigint; _feeBpsOverride?: number })._feeBpsOverride = feeBps;
+    this.state._feeBpsOverride = feeBps;
   },
 );
 
@@ -217,11 +235,7 @@ When(
     if (!this.state.duel) {
       throw new Error('No hay duelo configurado. Usa Given "el duelo usa tier..."');
     }
-    const entryAmount = getEntryAmount(this);
-    const pot = entryAmount * 2n;
-    const feeBps = getFeeBps(this);
-    const fee = (pot * BigInt(feeBps)) / 10000n;
-    const prize = pot - fee;
+    const { pot, fee, prize } = calculatePrizeForDuel(this);
     this.state.prizeCalc = { pot, fee, prize };
   },
 );
@@ -235,69 +249,50 @@ When(/^se procesa el empate como draw on-chain$/, function (this: BDDWorld) {
   this.state.drawRefund = { p1Refund: entryAmount, p2Refund: entryAmount, fee: 0n };
 });
 
-When(/^se distribuye la fee entre wallets on-chain$/, function (this: BDDWorld) {
-  const feeObj = this.state.feeSplit;
-  if (!feeObj) {
-    throw new Error('No hay fee configurada. Usa Given "un fee total de..."');
-  }
-  const fee = feeObj.fee;
-  const feeRON = (fee * 2000n) / 10000n;
-  const feeTreasury = feeRON;
-  const feeOps = fee - feeRON - feeTreasury;
-  this.state.feeSplit = { ron: feeRON, treasury: feeTreasury, ops: feeOps, fee };
-});
-
-When(/^se distribuye la fee con split 20\/20\/60$/, function (this: BDDWorld) {
-  const feeObj = this.state.feeSplit;
-  if (!feeObj) {
-    throw new Error('No hay fee configurada');
-  }
-  const fee = feeObj.fee;
-  const feeRON = (fee * 2000n) / 10000n;
-  const feeTreasury = feeRON;
-  const feeOps = fee - feeRON - feeTreasury;
-  this.state.feeSplit = { ron: feeRON, treasury: feeTreasury, ops: feeOps, fee };
-});
+When(
+  /^se distribuye la fee (entre wallets on-chain|con split 20\/20\/60)$/,
+  function (this: BDDWorld) {
+    const feeObj = this.state.feeSplit;
+    if (!feeObj) {
+      throw new Error('No hay fee configurada. Usa Given "un fee total de..."');
+    }
+    const fee = feeObj.fee;
+    const feeRON = (fee * 2000n) / 10000n;
+    const feeTreasury = feeRON;
+    const feeOps = fee - feeRON - feeTreasury;
+    this.state.feeSplit = { ron: feeRON, treasury: feeTreasury, ops: feeOps, fee };
+  },
+);
 
 When(/^se calcula fee y premio sobre pool impar$/, function (this: BDDWorld) {
   if (!this.state.duel) {
     throw new Error('Pool impar requiere duelo configurado');
   }
-  const duelExtra = this.state.duel as unknown as Record<string, unknown>;
-  const overrideBps = duelExtra._feeBpsOverride as number | undefined;
+  const overrideBps = this.state._feeBpsOverride;
   if (overrideBps === undefined) {
     throw new Error('feeBpsOverride no configurado para pool impar');
   }
-  const pool = this.state.duel.entryAmount;
-  const fee = (pool * BigInt(overrideBps)) / 10000n;
-  const prize = pool - fee;
-  this.state.prizeCalc = { pot: pool, fee, prize };
+  const { pot, fee, prize } = calculatePrizeForDuel(this, overrideBps, false);
+  this.state.prizeCalc = { pot, fee, prize };
 });
 
 When(/^se calcula fee y premio sobre pool grande$/, function (this: BDDWorld) {
   if (!this.state.duel) {
     throw new Error('Pool grande requiere duelo configurado');
   }
-  const duelExtra = this.state.duel as unknown as Record<string, unknown>;
-  const overrideBps = duelExtra._feeBpsOverride as number | undefined;
+  const overrideBps = this.state._feeBpsOverride;
   if (overrideBps === undefined) {
     throw new Error('feeBpsOverride no configurado para pool grande');
   }
-  const pool = this.state.duel.entryAmount;
-  const fee = (pool * BigInt(overrideBps)) / 10000n;
-  const prize = pool - fee;
-  this.state.prizeCalc = { pot: pool, fee, prize };
+  const { pot, fee, prize } = calculatePrizeForDuel(this, overrideBps, false);
+  this.state.prizeCalc = { pot, fee, prize };
 });
 
 When(/se calcula fee mínima$/, function (this: BDDWorld) {
   if (!this.state.duel) {
     throw new Error('No hay duelo configurado');
   }
-  const entryAmount = getEntryAmount(this);
-  const pot = entryAmount * 2n;
-  const feeBps = getFeeBps(this);
-  const fee = (pot * BigInt(feeBps)) / 10000n;
-  const prize = pot - fee;
+  const { pot, fee, prize } = calculatePrizeForDuel(this);
   this.state.prizeCalc = { pot, fee, prize };
 });
 
@@ -589,10 +584,9 @@ Then(
 Given(
   /^feeReceiver(RON|Treasury|Ops) = "([^"]*)"(?:.*)?$/,
   function (this: BDDWorld, wallet: string, _addr: string) {
-    this.state.feeSplit = this.state.feeSplit || { ron: 0n, treasury: 0n, ops: 0n, fee: 0n };
-    this.state.feeSplit[`feeReceiver${wallet}` as keyof typeof this.state.feeSplit] = BigInt(
-      _addr.replace(/_/g, ''),
-    ) as never;
+    this.state.feeSplit ??= { ron: 0n, treasury: 0n, ops: 0n, fee: 0n };
+    const key = `feeReceiver${wallet}` as keyof typeof this.state.feeSplit;
+    this.state.feeSplit[key] = BigInt(_addr.replace(/_/g, ''));
   },
 );
 
@@ -655,12 +649,9 @@ When(
     if (!this.state.duel) {
       throw new Error('No hay duelo configurado');
     }
-    const entryAmount = this.state.duel.entryAmount;
-    const pot = entryAmount * 2n;
     const feeBpsStr = this.state.redisKeys.get(`tier_${this.state.duel.tierId}_feeBps`);
-    const feeBps = feeBpsStr ? Number(feeBpsStr) : 500;
-    const fee = (pot * BigInt(feeBps)) / 10000n;
-    const prize = pot - fee;
+    const overrideBps = feeBpsStr ? Number(feeBpsStr) : undefined;
+    const { pot, fee, prize } = calculatePrizeForDuel(this, overrideBps);
     this.state.prizeCalc = { pot, fee, prize };
   },
 );
@@ -691,4 +682,4 @@ Then(
       throw new Error(`Prize mismatch: esperado ${expected}, obtenido ${calc.prize}`);
     }
   },
-);n
+);

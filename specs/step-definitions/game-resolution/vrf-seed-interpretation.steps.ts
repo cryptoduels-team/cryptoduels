@@ -19,12 +19,21 @@ import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── GameResolver.sol mirrors (pure functions, TypeScript) ──────────
 
-/** Resolve COIN_FLIP: seed % 2 → 0 = P1, 1 = P2. Zero modulo bias. */
+/**
+ * Mirror of GameResolver.sol::resolveCoinFlip() (lines 28-35).
+ * Bit allocation: P1 = seed % 2, tiebreaker not possible for binary.
+ * Source: contracts/contracts/GameResolver.sol
+ * @see https://github.com/cryptoduels-team/cryptoduels/blob/main/contracts/contracts/GameResolver.sol
+ */
 export function resolveCoinFlip(seed: bigint): 1 | 2 {
   return Number(seed % 2n === 0n) ? 1 : 2;
 }
 
-/** Resolve DICE: (seed%6)+1 vs ((seed>>8)%6)+1, tie by (seed>>16)%2. */
+/**
+ * Mirror of GameResolver.sol::resolveDice() (lines 37-50).
+ * Bit allocation: P1 = (seed % 6) + 1, P2 = ((seed >> 8) % 6) + 1, tiebreaker = (seed >> 16) % 2.
+ * Source: contracts/contracts/GameResolver.sol
+ */
 export function resolveDice(seed: bigint): 1 | 2 {
   const p1 = Number(seed % 6n) + 1;
   const p2 = Number((seed >> 8n) % 6n) + 1;
@@ -33,7 +42,11 @@ export function resolveDice(seed: bigint): 1 | 2 {
   return Number((seed >> 16n) % 2n === 0n) ? 1 : 2;
 }
 
-/** Resolve HIGHER_LOWER: (seed%100)+1 vs ((seed>>8)%100)+1, tie by (seed>>16)%2. */
+/**
+ * Mirror of GameResolver.sol::resolveHigherLower() (lines 52-65).
+ * Bit allocation: P1 = (seed % 100) + 1, P2 = ((seed >> 8) % 100) + 1, tiebreaker = (seed >> 16) % 2.
+ * Source: contracts/contracts/GameResolver.sol
+ */
 export function resolveHigherLower(seed: bigint): 1 | 2 {
   const p1 = Number(seed % 100n) + 1;
   const p2 = Number((seed >> 8n) % 100n) + 1;

@@ -180,13 +180,14 @@ After(
         this.state.chessManager = null;
       }
     } catch (error) {
-      console.error(
-        JSON.stringify({
-          event: 'bdd-cleanup-failure',
-          message: error instanceof Error ? error.message : String(error),
-          timestamp: new Date().toISOString(),
-        }),
-      );
+      const errorInfo = {
+        event: 'bdd-cleanup-failure',
+        message: error instanceof Error ? error.message : String(error),
+        timestamp: new Date().toISOString(),
+      };
+      console.error(JSON.stringify(errorInfo));
+      // Re-throw to surface cleanup failures in Cucumber output
+      throw error;
     }
   },
 );

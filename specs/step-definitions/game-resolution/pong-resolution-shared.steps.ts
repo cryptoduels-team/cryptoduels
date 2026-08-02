@@ -23,6 +23,10 @@ import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
 import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 import type { PongEndReason, PongGameState } from '../../../apps/worker/src/games/pong/types.js';
 
+// ── Deterministic duelId counter ────────────────────────────────────
+
+let _pongDuelIdCounter = 0n;
+
 // ── Deterministic addresses ─────────────────────────────────────────
 
 export const ADDRESS_P1 = '0x414c494345000000000000000000000000000000' as `0x${string}`;
@@ -100,7 +104,7 @@ Before(
       mockWs1: makeMockSocket(),
       mockWs2: makeMockSocket(),
       endHandlerCalls: [],
-      duelId: BigInt(Math.floor(Math.random() * 1_000_000)) + 1n,
+      duelId: ++_pongDuelIdCounter,
       _replayLog: null,
       _replayHash: null,
       _rejectReason: null,

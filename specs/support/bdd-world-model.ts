@@ -204,8 +204,10 @@ export interface BDDWorldState {
   prizeCalc: { pot: bigint; fee: bigint; prize: bigint } | null;
   /** Draw refund state (skill game draw: both players refunded, 0 fee). */
   drawRefund: { p1Refund: bigint; p2Refund: bigint; fee: bigint } | null;
-  /** Fee distribution split: RON / Treasury / Ops + remainder handling. */
-  feeSplit: { ron: bigint; treasury: bigint; ops: bigint; fee: bigint } | null;
+  /** Fee distribution split: RON / Treasury / Ops + remainder handling + receiver addresses. */
+  feeSplit: { ron: bigint; treasury: bigint; ops: bigint; fee: bigint; feeReceiverRON?: bigint; feeReceiverTreasury?: bigint; feeReceiverOps?: bigint } | null;
+  /** Override feeBps for pool-impar / pool-grande scenarios. */
+  _feeBpsOverride?: number;
   /** Invariant check results: one entry per tier with pass/fail. */
   invariantResults: Array<{ name: string; pot: bigint; fee: bigint; prize: bigint; passes: boolean }> | null;
 
