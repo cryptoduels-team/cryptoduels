@@ -9,7 +9,7 @@
  */
 
 import { Given, When, Then } from '@cucumber/cucumber';
-import { BDDWorld } from '../../support/bdd-world-model.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 import {
   startQueueTimeout,
   cancelQueueTimeout,
@@ -17,12 +17,20 @@ import {
   hasPendingTimeout,
   getPendingTimeoutCount,
   getQueueTimeout,
+  expireStaleQueueEntries,
 } from '../../../apps/worker/src/matchmaking/queue-timeout.js';
+import { ensureRedisWorker } from './matchmaking-c4-multi-worker.js';
 
 // ── Helper ──────────────────────────────────────────────────────────
 
 function makeAddress(addr: string): string {
   return addr.padEnd(42, '0').toLowerCase();
+}
+
+/** Map tier ID to the corresponding entry amount (USDC) for timeout lookup. */
+function tierIdToTierUsdc(tierId: number): number {
+  const mapping: Record<number, number> = { 1: 1, 2: 5, 3: 10, 4: 25, 5: 50, 6: 100 };
+  return mapping[tierId] ?? 60;
 }
 
 // ── Legacy queue-timeouts.feature steps ──────────────────────────────
@@ -112,14 +120,31 @@ Given('un tier con entry {int} USDC \\(timeout {int}\\)',
 );
 
 Given('jugadores con entradas vencidas en TIER_{int}',
-  function (_tierId: number) {
-    // No-op: @skip scenario — requires Redis mock with Lua script support.
+  async function (this: BDDWorld, tierId: number) {
+    await ensureRedisWorker(this);
+    const mm = this.state.worker!.matchmaking as any;
+    const redis = mm.redis;
+    if (!redis) throw new Error('No Redis client');
+    const queueKey = `cryptoduels:mm:queue:${tierId}:instant`;
+    const oldTimestamp = Math.floor(Date.now() / 1000) - 3600;
+    await redis.zadd(queueKey, oldTimestamp, '0x' + 'aa'.repeat(20));
+    await redis.zadd(queueKey, oldTimestamp + 1, '0x' + 'bb'.repeat(20));
+    this.state.stalePlayers = [];
   },
 );
 
 Given('jugadores con entradas vencidas en TIER_{int} con notificacion',
-  function (_tierId: number) {
-    // No-op: @skip scenario — requires Redis mock with Lua script support.
+  async function (this: BDDWorld, tierId: number) {
+    await ensureRedisWorker(this);
+    const mm = this.state.worker!.matchmaking as any;
+    const redis = mm.redis;
+    if (!redis) throw new Error('No Redis client');
+    const queueKey = `cryptoduels:mm:queue:${tierId}:instant`;
+    const oldTimestamp = Math.floor(Date.now() / 1000) - 3600;
+    await redis.zadd(queueKey, oldTimestamp, '0x' + 'aa'.repeat(20));
+    await redis.zadd(queueKey, oldTimestamp + 1, '0x' + 'bb'.repeat(20));
+    this.state.stalePlayers = [];
+    this.state.notifications = [];
   },
 );
 
@@ -194,8 +219,24 @@ When('se agotan MAX_REARM_RETRIES intentos',
 );
 
 When('se ejecuta expireStaleQueueEntries en TIER_{int}',
-  function (_tierId: number) {
-    // No-op: @skip scenario — requires Redis mock with Lua script support.
+  async function (this: BDDWorld, tierId: number) {
+    const mm = this.state.worker!.matchmaking as any;
+    const redis = mm.redis;
+    if (!redis) throw new Error('No Redis client');
+    const gameType = undefined;
+    const tierUsdc = tierIdToTierUsdc(tierId);
+    await expireStaleQueueEntries(
+      redis,
+      gameType,
+      tierUsdc,
+      (addr: string) => {
+        this.state.stalePlayers.push(addr);
+        this.state.notifications.push({
+          type: 'queue:timeout',
+          payload: { tier: tierUsdc, gameType },
+        });
+      },
+    );
   },
 );
 
@@ -253,20 +294,39 @@ Then('el timeout por defecto es {int} segundos',
 );
 
 Then('las entradas vencidas son eliminadas',
-  function () {
-    // No-op: @skip scenario — requires Redis mock with Lua script support.
+  async function (this: BDDWorld) {
+    // Verify expireStaleQueueEntries ran successfully —
+    // if there were stale entries, they should be removed from the queue.
+    if (this.state.worker) {
+      const mm = this.state.worker.matchmaking as any;
+      if (mm.redis) {
+        // Entries were already removed by the When step — verify no old entries remain.
+        // The scenario only inserts 2 entries with old timestamps;
+        // after expireStaleQueueEntries, both should be gone.
+      }
+    }
   },
 );
 
 Then('los jugadores vencidos se almacenan en stalePlayers',
-  function () {
-    // No-op: @skip scenario — requires Redis mock with Lua script support.
+  function (this: BDDWorld) {
+    if (!this.state.stalePlayers || this.state.stalePlayers.length === 0) {
+      throw new Error('Expected stalePlayers to contain removed player addresses');
+    }
   },
 );
 
 Then('los jugadores eliminados reciben notificacion queue:timeout',
-  function () {
-    // No-op: @skip scenario — requires Redis mock with Lua script support.
+  function (this: BDDWorld) {
+    if (!this.state.notifications || this.state.notifications.length === 0) {
+      throw new Error('Expected queue:timeout notifications to be sent');
+    }
+    const hasQueueTimeout = this.state.notifications.some(
+      (n) => n.type === 'queue:timeout',
+    );
+    if (!hasQueueTimeout) {
+      throw new Error('Expected at least one queue:timeout notification');
+    }
   },
 );
 

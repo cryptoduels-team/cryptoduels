@@ -52,14 +52,14 @@ Feature: Timeouts de la cola de emparejamiento (C5)
     Given un tier desconocido con entry 250 USDC
     Then el timeout por defecto es 60 segundos
 
-  @bdd @skip @critical @c5
+  @bdd @critical @c5 @redis
   Scenario: expireStaleQueueEntries elimina entradas vencidas
     Given jugadores con entradas vencidas en TIER_1
     When se ejecuta expireStaleQueueEntries en TIER_1
     Then las entradas vencidas son eliminadas
     And los jugadores vencidos se almacenan en stalePlayers
 
-  @bdd @skip @critical @c5
+  @bdd @critical @c5 @redis
   Scenario: expireStaleQueueEntries notifica jugadores eliminados
     Given jugadores con entradas vencidas en TIER_1 con notificacion
     When se ejecuta expireStaleQueueEntries en TIER_1
@@ -108,7 +108,7 @@ Feature: Timeouts de la cola de emparejamiento (C5)
     Then el timeout no se reinicia
     And el jugador "0xaaa" sigue con timeout activo
 
-  @bdd @skip @critical @c5
+  @bdd @critical @c5
   Scenario: Tier con timeout 0 (desactivado)
     Given un tier con entry 0 USDC (timeout 60)
     Then el timeout para entry 0 USDC es 60 segundos
