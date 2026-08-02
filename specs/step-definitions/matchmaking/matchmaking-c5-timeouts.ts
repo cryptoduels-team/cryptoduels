@@ -25,6 +25,37 @@ function makeAddress(addr: string): string {
   return addr.padEnd(42, '0').toLowerCase();
 }
 
+// ── Legacy queue-timeouts.feature steps ──────────────────────────────
+// These steps serve the original queue-timeouts.feature scenarios.
+
+/** Query the queue timeout for a specific tier. */
+When(
+  'se consulta timeout de {string}',
+  function (this: BDDWorld, tierName: string) {
+    const tierId = parseInt(tierName.replace('TIER_', ''), 10);
+    const timeout = getQueueTimeout(tierId);
+    this.state.wsMessages.push({
+      type: 'queue:timeout_query',
+      payload: { tier: tierId, timeout: timeout },
+    });
+  },
+);
+
+Then('el timeout es {int} segundos',
+  function (this: BDDWorld, expected: number) {
+    const lastMsg = this.state.wsMessages[this.state.wsMessages.length - 1];
+    if (!lastMsg || lastMsg.type !== 'queue:timeout_query') {
+      throw new Error('No timeout query message found');
+    }
+    const actual = (lastMsg.payload as { timeout: number }).timeout;
+    if (actual !== expected) {
+      throw new Error(`Expected timeout ${expected}s but got ${actual}s`);
+    }
+  },
+);
+
+// ── C5 timeout steps ────────────────────────────────────────────────
+
 function startTimeoutForPlayer(world: BDDWorld, address: string, tierUsdc: number): void {
   const timeoutMs = getQueueTimeout(tierUsdc) * 1000;
   const addrStr = makeAddress(address);
