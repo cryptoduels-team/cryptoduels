@@ -202,4 +202,44 @@ describe('git-conventions-guard', () => {
     const result = await gitConventionsGuardHook.hook(input);
     expect(result?.action).toBe('allow');
   });
+
+  // ── #908: push to origin/main (with slash notation) ──────────────────
+
+  it('denies git push origin/main (slash notation)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin/main',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/main|master|protected/i);
+  });
+
+  it('denies git push -u origin/main', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push -u origin/main',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+    expect(result?.message).toMatch(/main|master|protected/i);
+  });
+
+  it('denies git push origin master (space notation)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin master',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('deny');
+  });
+
+  it('allows git push origin feature/main (not protected main)', async () => {
+    const input: HookInput = {
+      tool: 'bash',
+      command: 'git push origin feature/main',
+    };
+    const result = await gitConventionsGuardHook.hook(input);
+    expect(result?.action).toBe('allow');
+  });
 });

@@ -4,6 +4,7 @@
 
 import type { Arbitrary } from 'fast-check';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { MatchmakingQueue } from './queue.js';
 
 describe('MatchmakingQueue', () => {
@@ -248,6 +249,65 @@ describe('MatchmakingQueue', () => {
         ),
         { numRuns: 50 },
       );
+    });
+  });
+
+  // ── #908: partner type is 0x${string} (compile-time contract) ─────────
+
+  describe('#908: DuelEntry.partner typed contract', () => {
+    it('stores valid Ethereum addresses as partners (behavioral contract)', async () => {
+      const addrA = '0xabcdef0123456789abcdef0123456789abcdef01' as `0x${string}`;
+      const addrB = '0x1234567890abcdef1234567890abcdef12345678' as `0x${string}`;
+
+      await queue.addPlayer(addrA, 1, 0);
+      await queue.addPlayer(addrB, 1, 0);
+      await queue.tryMatch(1, 0);
+
+      // Access the internal inDuel map to verify partner format:
+      // biome-ignore lint/suspicious/noExplicitAny: test accessing private member
+      const inDuel: Map<string, any> = (queue as any).inDuel;
+      const entry = inDuel.get(addrA);
+
+      // Partner is stored as a valid Ethereum address
+      // After fix: the TypeScript type enforces this via `0x${string}` contract
+      expect(entry).toBeDefined();
+      // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
+      expect(entry!.partner.startsWith('0x')).toBe(true);
+      // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
+      expect(entry!.partner.length).toBe(42);
+      // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
+      expect(entry!.partner).toBe(addrB);
+    });
+
+    it('addPlayer accepts undefined gameType', async () => {
+      const result = await queue.addPlayer('0xaaa', 1, undefined as GameType | undefined);
+      expect(result.success).toBe(true);
+    });
+
+    it('tryMatch with undefined gameType resolves a concrete game', async () => {
+      await queue.addPlayer('0xaaa', 1, undefined);
+      await queue.addPlayer('0xbbb', 1, undefined);
+
+      const match = await queue.tryMatch(1, undefined);
+
+      expect(match).not.toBeNull();
+      // biome-ignore lint/style/noNonNullAssertion: test — verify non-null above
+      expect(match!.gameType).toBeTypeOf('number');
+      // Must be a valid instant game type (0, 1, or 2)
+      expect([0, 1, 2]).toContain(match!.gameType);
+    });
+
+    it('tryMatch with undefined groups both players in the instant bucket', async () => {
+      await queue.addPlayer('0xaaa', 1, undefined);
+      await queue.addPlayer('0xbbb', 1, undefined);
+
+      // Queue depth should be 2 (both in same "instant" bucket)
+      expect(await queue.queueDepth(1, undefined)).toBe(2);
+
+      // Matching them returns a concrete gameType
+      const match = await queue.tryMatch(1, undefined);
+      expect(match).not.toBeNull();
+      expect(match!.gameType).toBeTypeOf('number');
     });
   });
 });

@@ -18,6 +18,14 @@ _Avoid_: Level, stake, bet amount
 The process of pairing two players from the same game type and tier into a duel via FIFO queue.
 _Avoid_: Pairing, matching, queue processing
 
+**Instant Queue**:
+When neither player specifies a `gameType`, both land in a shared "instant" bucket (`'instant'` sentinel). A concrete game is resolved ONCE per pair at `tryMatch` time via `pickRandomInstantGame()`. Per-player picking was the root cause of ~67% non-matches (engram #1681).
+_Avoid_: Per-player random game pick
+
+**Grace Period**:
+After disconnect, a player's queue position is preserved for 15s (in-memory) or configurable TTL (Redis). On reconnect with identical `tierId`+`gameType`, the player restores their original FIFO position. Grace data is persisted only on disconnect; mismatched rejoin (different tier/game) preserves the key for correct rejoin.
+_Avoid_: Grace data on voluntary leave
+
 ### Infrastructure
 
 **Operator**:
@@ -47,3 +55,16 @@ _Avoid_: Spec, contract, invariant doc
 **Saga**:
 An orchestration pattern for multi-step on-chain flows with compensation (rollback) on failure.
 _Avoid_: Workflow, pipeline, flow
+
+### Tooling — Hooks Bridge
+
+**Hooks Bridge**:
+OpenCode plugin system that gates editor commands via TypeScript-based guards. Hook action semantics: `allow` = proceed, `deny` = block (short-circuits), `warn` = continue with note. Runner is intentionally fail-safe — exceptions/timeouts never block the editor.
+
+### Matchmaking — Domain Invariants
+
+**Pair Invariant**:
+A matched player pair must both be released from `inDuel` when either disconnects. Partner reference in the duel map enables atomic pair release. Never leave an orphaned half-pair.
+
+**Cross-Tier Matching**:
+When no same-tier pair exists, matching falls back to tier+1 and tier-1. Returns `{ crossTier: true }` when adjacent-tier players are paired.

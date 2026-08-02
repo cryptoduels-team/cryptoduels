@@ -14,7 +14,7 @@ const GIT_DENY_RULES: Rule[] = [
   // Lookbehind/lookahead make main/master a complete ref segment, so
   // feature/main, main-branch, main2, dev/main are all allowed.
   {
-    pattern: /^git\s+push\b[^;&|]*(?<![\w/])(?:main|master)(?![\w-])/,
+    pattern: /^git\s+push\b[^;&|]*(?:(?<=origin\/)|(?<![\w/]))(?:main|master)(?![\w-])/,
     action: 'deny',
     message:
       'Push to protected branch (main/master) detected. Use a feature branch and PR instead.',
@@ -66,11 +66,7 @@ export const gitConventionsGuardHook: HookConfig = {
   name: 'git-conventions-guard',
   events: ['pre-bash', 'pre-commit', 'pre-npm'],
   hook: check,
+  isSecurityGuard: true,
 };
 
 registerHook(gitConventionsGuardHook);
-
-// Export internals for testing
-export const _denyRules = GIT_DENY_RULES;
-export const _extractCommitMsg = extractCommitMsg;
-export const _COMMIT_MSG_RE = COMMIT_MSG_RE;

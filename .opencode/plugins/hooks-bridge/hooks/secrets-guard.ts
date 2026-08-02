@@ -47,9 +47,9 @@ const SECRETS_RULES: Rule[] = [
     fileFilter: (p) => !p.endsWith('.md'),
   },
 
-  // 6. innerHTML with non-static content (variable or concatenation)
+  // 6. innerHTML with non-static content (variable, function call, or concatenation)
   {
-    pattern: /innerHTML\s*(?:=\s*[a-zA-Z_$][\w$]*\s*[;)]|\+=\s*\S)/,
+    pattern: /innerHTML\s*(?:=\s*[a-zA-Z_$][\w$]*(?:\s*\([^)]*\))?|\+=\s*\S)/,
     action: 'deny',
     message: 'innerHTML with dynamic content detected. Use textContent or createElement for XSS prevention.',
     fileFilter: (p) => !p.endsWith('.md'),
@@ -68,9 +68,8 @@ export const secretsGuardHook: HookConfig = {
   name: 'secrets-guard',
   events: ['pre-edit'],
   hook: check,
+  isSecurityGuard: true,
 };
 
 registerHook(secretsGuardHook);
 
-// Export rules for testing
-export const _rules = SECRETS_RULES;
