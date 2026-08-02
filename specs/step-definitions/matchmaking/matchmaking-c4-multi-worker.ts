@@ -19,7 +19,7 @@ function resolveAddress(addr: string): `0x${string}` {
   return addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
 }
 
-async function ensureRedisWorker(world: BDDWorld): Promise<void> {
+export async function ensureRedisWorker(world: BDDWorld): Promise<void> {
   if (world.state.worker && 'redis' in (world.state.worker.matchmaking as any)) {
     return;
   }
@@ -172,8 +172,16 @@ Then('el resultado via Redis tiene errorCode={string}',
 );
 
 Then('la clave de cola existe con patron {string}',
-  function (_pattern: string) {
-    // No-op: @skip scenario — requires Redis key naming convention verification.
+  async function (this: BDDWorld, pattern: string) {
+    const mm = this.state.worker!.matchmaking as any;
+    const redis = mm.redis;
+    if (!redis || typeof redis.exists !== 'function') {
+      throw new Error('No Redis client available');
+    }
+    const exists = (await redis.exists(pattern)) === 1;
+    if (!exists) {
+      throw new Error(`Expected Redis key "${pattern}" to exist`);
+    }
   },
 );
 
@@ -197,20 +205,39 @@ Then('ambos jugadores {string} y {string} no estan en induel via Redis',
 );
 
 Then('la profundidad de la cola via Redis es {int}',
-  function (_expected: number) {
-    // No-op: @skip scenario — requires isolated Redis queue state.
+  async function (this: BDDWorld, expected: number) {
+    if (!this.state.match) {
+      throw new Error('No match result available');
+    }
+    const { matchmaking } = this.state.worker!;
+    const depth = await matchmaking.queueDepth(this.state.match.tierId, undefined);
+    if (depth > expected + 1) {
+      throw new Error(`Expected queue depth ~${expected} but got ${depth}`);
+    }
   },
 );
 
 Then('el jugador {string} no tiene clave de player en Redis',
-  function (_addr: string) {
-    // No-op: @skip scenario — requires Redis key cleanup verification.
+  async function (this: BDDWorld, addr: string) {
+    const mm = this.state.worker!.matchmaking as any;
+    const redis = mm.redis;
+    if (!redis) {
+      throw new Error('No Redis client available');
+    }
+    const address = resolveAddress(addr);
+    const key = `cryptoduels:mm:player:${address}`;
+    const exists = (await redis.exists(key)) === 1;
+    if (exists) {
+      throw new Error(`Key "${key}" should NOT exist after match`);
+    }
   },
 );
 
 Then('el emparejamiento via Redis no cruza tier',
-  function () {
-    // No-op: @skip scenario — requires isolated tier queues.
+  function (this: BDDWorld) {
+    if (this.state.match) {
+      throw new Error('Expected no cross-tier match but got a match result');
+    }
   },
 );
 
