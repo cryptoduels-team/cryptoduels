@@ -25,6 +25,7 @@ Before(
       playerBalance: 0n,
       match: null,
       tier: 1,
+      gameType: undefined,
       saga: { started: false, compensated: null, completed: false, failed: false, compensation: [], errors: [], retries: 0, maxRetries: 3 },
       wsMessages: [],
       onChainEvents: [],
