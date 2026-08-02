@@ -32,6 +32,7 @@ const MODULE_PATHS = {
   chess:        ['chess'],
   auth:         ['authentication'],
   resilience:   ['resilience'],
+  game_resolution: ['game-resolution'],
 }
 
 // ── Helpers ────────────────────────────────────────────────────────

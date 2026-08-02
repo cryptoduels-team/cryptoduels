@@ -19,6 +19,9 @@ import type { BDDPlayer, MatchResult } from '../../apps/worker/tests/bdd-helpers
 import type { IMatchmakingQueue } from '../../apps/worker/src/infra/interfaces.js';
 import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
 import type { MatchEventLog } from '../step-definitions/shared/types.js';
+import type { ChessGameManager } from '../../apps/worker/src/chess/game-manager.js';
+import type { ChessGameResult } from '../../apps/worker/src/chess/types.js';
+import type { TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat.js';
 
 // ── Duel lifecycle status ──────────────────────────────────────────
 //
@@ -191,9 +194,52 @@ export interface BDDWorldState {
     };
     redis: { [k: string]: unknown };
   } | undefined;
-}
 
-// ── Helpers (lifecycle) ────────────────────────────────────────────
+  // ── Prize distribution fields (game-resolution) ───────────────────
+  /** Calculated prize split for a single resolution. */
+  prizeCalc: { pot: bigint; fee: bigint; prize: bigint } | null;
+  /** Draw refund state (skill game draw: both players refunded, 0 fee). */
+  drawRefund: { p1Refund: bigint; p2Refund: bigint; fee: bigint } | null;
+  /** Fee distribution split: RON / Treasury / Ops + remainder handling. */
+  feeSplit: { ron: bigint; treasury: bigint; ops: bigint; fee: bigint } | null;
+  /** Invariant check results: one entry per tier with pass/fail. */
+  invariantResults: Array<{ name: string; pot: bigint; fee: bigint; prize: bigint; passes: boolean }> | null;
+
+  // ── Chess game resolution fields ──────────────────────────────────
+  /** Server-authoritative chess game manager (per-scenario). */
+  chessManager: ChessGameManager | null;
+  /** Active game state for the current chess scenario. */
+  chessGameState: {
+    duelId: bigint | null;
+    whiteAddress: `0x${string}` | null;
+    blackAddress: `0x${string}` | null;
+    status: string | null;
+    whiteTimeMs: number;
+    blackTimeMs: number;
+    moveCount: number;
+  };
+  /** Result of the last checkGameEnd call or null. */
+  chessGameResult: ChessGameResult | null;
+  /** Outcome of applying a single move (success | error). */
+  chessMoveResult: { success: boolean; error?: string; fen?: string; turn?: 'w' | 'b' } | null;
+  /** Anti-cheat timing analysis for the current game. */
+  timingAnalysis: TimingAnalysis | null;
+
+  // ── Pong game resolution fields ──────────────────────────────────
+  pong: {
+    manager: unknown | null;
+    state: unknown | null;
+    mockWs1: unknown;
+    mockWs2: unknown;
+    endHandlerCalls: unknown[];
+    duelId: bigint;
+    _replayLog: unknown;
+    _replayHash: string | null;
+  } | null;
+
+  /** Step-internal data — BDD step definitions attach state for inter-step sharing. */
+  [key: string]: unknown;
+}
 
 let duelIdCounter = 0;
 
@@ -250,6 +296,19 @@ export class BDDWorld extends World {
       nonceGenerated: undefined,
       nonceConsumedValue: null,
       bddAuthHelper: undefined,
+      // ── Prize distribution (game-resolution) ────────────────────
+      prizeCalc: null,
+      drawRefund: null,
+      feeSplit: null,
+      invariantResults: null,
+      // ── Chess game resolution ─────────────────────────────────
+      chessManager: null,
+      chessGameState: { duelId: null, whiteAddress: null, blackAddress: null, status: null, whiteTimeMs: 0, blackTimeMs: 0, moveCount: 0 },
+      chessGameResult: null,
+      chessMoveResult: null,
+      timingAnalysis: null,
+      // ── Pong game resolution ────────────────────────────────────
+      pong: null,
     };
     this._state = initial as BDDWorldState;
   }
@@ -402,5 +461,22 @@ export class BDDWorld extends World {
   /** Get a stored Redis key value. */
   getRedisKey(key: string): string | undefined {
     return this._state.redisKeys.get(key);
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // Chess resolution helpers (used by game-resolution step defs)
+  // ══════════════════════════════════════════════════════════════════
+
+  /** Get the active chess game manager or throw if not initialized. */
+  getChessManager(): ChessGameManager {
+    if (!this.state.chessManager) {
+      throw new Error('Chess game manager not initialized — run a chess Before hook');
+    }
+    return this.state.chessManager;
+  }
+
+  /** Record a chess game result from the game end callback. */
+  recordChessGameResult(result: ChessGameResult) {
+    this._state.chessGameResult = result;
   }
 }

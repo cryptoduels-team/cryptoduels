@@ -17,7 +17,7 @@ setWorldConstructor(BDDWorld);
 
 Before(
   {
-    tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers',
+    tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @game-resolution',
     timeout: 30_000,
   },
   async function (this: BDDWorld) {
@@ -61,6 +61,12 @@ Before(
       nonceGenerated: undefined,
       nonceConsumedValue: null,
       bddAuthHelper: undefined,
+      // ── Chess game resolution ───────────────────────────────
+      chessManager: null,
+      chessGameState: { duelId: null, whiteAddress: null, blackAddress: null, status: null, whiteTimeMs: 0, blackTimeMs: 0, moveCount: 0 },
+      chessGameResult: null,
+      chessMoveResult: null,
+      timingAnalysis: null,
     });
 
     resetEventCounter();
@@ -72,6 +78,24 @@ Before(
         `Failed to boot BDD worker: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  },
+);
+
+/**
+ * Chess game manager setup — initializes ChessGameManager for scenarios with @chess tag.
+ * Runs AFTER the main @bdd hook which boots the worker.
+ */
+Before(
+  { tags: '@chess', timeout: 30_000 },
+  async function (this: BDDWorld) {
+    const { ChessGameManager } = await import('../../apps/worker/src/chess/game-manager.js');
+    const onGameEnd = async (result: import('../../apps/worker/src/chess/types.js').ChessGameResult) => {
+      this.state.chessGameResult = result;
+    };
+    this.state.chessManager = new ChessGameManager(
+      { chessTimeLimitMs: 60_000, chessMaxConcurrentGames: 1 },
+      onGameEnd,
+    );
   },
 );
 
@@ -129,7 +153,7 @@ Before(
 );
 
 After(
-  { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers', timeout: 30_000 },
+  { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @chess or @game-resolution', timeout: 30_000 },
   async function (this: BDDWorld) {
     try {
       // Restore real timers if fake timers were installed
@@ -149,6 +173,11 @@ After(
       if (this.state.redisWorker) {
         await this.state.redisWorker.cleanup();
         this.state.redisWorker = null;
+      }
+      // Cleanup chess game manager if @chess scenario
+      if (this.state.chessManager) {
+        this.state.chessManager.shutdown();
+        this.state.chessManager = null;
       }
     } catch (error) {
       console.error(
