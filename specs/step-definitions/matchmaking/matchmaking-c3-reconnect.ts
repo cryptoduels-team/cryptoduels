@@ -38,8 +38,7 @@ When(
       throw new Error('BDD worker not booted');
     }
     const address = normalizeAddr(addr);
-    const removed = await this.state.worker.matchmaking.removePlayer(address, true);
-    this.state.removeResult = removed;
+    await this.state.worker.matchmaking.removePlayer(address, true);
     // Player is out of the queue map but in grace period.
     // isInQueue() returns true (includes grace), but we track the
     // disconnect separately for state assertions.
