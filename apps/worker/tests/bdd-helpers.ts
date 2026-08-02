@@ -8,11 +8,12 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { MatchResult } from '../src/infra/interfaces.js';
+import type { IMatchmakingQueue, MatchResult } from '../src/infra/interfaces.js';
 import type { PublicClient, WalletClient } from 'viem';
 import type { Config } from '../src/config.js';
 import { DuelCreator } from '../src/duels/creator.js';
 import { MatchmakingQueue } from '../src/matchmaking/queue.js';
+import { RedisMatchmakingQueue } from '../src/matchmaking/redis-queue.js';
 import { NonceQueue } from '../src/operator/nonce-queue.js';
 import Redis from 'ioredis-mock';
 import { NonceManager } from '../src/auth/nonce.js';
@@ -129,9 +130,9 @@ export function bootBDDWorker(): {
 import type { AuthResult, BDDAuthHelper } from '../../../specs/support/bdd-auth-state.js';
 
 /**
-  * Crea un BDDAuthHelper fresco con Redis mock, NonceManager y SiweVerifier.
-  * Cada llamada resetea mocks internos — intended for per-scenario use.
-  */
+ * Creates a fresh BDDAuthHelper with Redis mock, NonceManager, and SiweVerifier.
+ * Each call resets internal mocks — intended for per-scenario use.
+ */
 export function bootBDDAuthHelper(): BDDAuthHelper {
   const redis = new Redis();
   const nonceManager = new NonceManager(redis);
@@ -154,10 +155,60 @@ export function makePlayerFactory(): (tierId?: number, gameType?: GameType) => B
   };
 }
 
+// ── BDD Vault helper ──────────────────────────────────────────────────
+
+import { TestableVault } from '../src/testable-vault.js';
+
+interface BDDVaultFactory {
+  create(): TestableVault;
+}
+
+export function bootBDDVaultHelper(): BDDVaultFactory {
+  return {
+    create: () => new TestableVault(),
+  };
+}
+
 /**
- * Add two players to the queue and return both.
- * Useful when a match requires exactly two players in the same bucket.
+ * Boot a BDD-ready worker with Redis-backed matchmaking (ioredis-mock).
+ * Returns { matchmaking, duelCreator, cleanup } — no real Redis/chain I/O.
+ * Used by @redis tag scenarios for multi-worker BDD tests.
  */
+export function bootBDDRedisWorker(): {
+  matchmaking: RedisMatchmakingQueue;
+  duelCreator: DuelCreator;
+  cleanup: () => Promise<void>;
+} {
+  const redis = new Redis();
+  const matchmaking = new RedisMatchmakingQueue(redis as never);
+
+  const duelCreator = new DuelCreator(
+    mockWalletClient(),
+    mockPublicClient(),
+    new NonceQueue(
+      mockPublicClient(),
+      '0x0000000000000000000000000000000000000000' as `0x${string}`,
+    ),
+    {
+      vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+      vrfAddress: '0x4444444444444444444444444444444444444444' as `0x${string}`,
+      testnetVrfAddress: '',
+      chainId: 2020,
+      roninRpcUrl: 'https://rpc.example.com',
+    } as Config,
+  );
+
+  return {
+    matchmaking,
+    duelCreator,
+    cleanup: async () => {
+      await matchmaking.clear();
+      redis.disconnect();
+    },
+  };
+}
+
+// ── Predefined players ───────────────────────────────────────────────
 export async function seededMatch(
   matchmaking: MatchmakingQueue,
   tierId: number,
