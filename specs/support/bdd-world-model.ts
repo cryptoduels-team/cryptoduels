@@ -85,6 +85,10 @@ export interface BDDVRFState {
   isDuplicate: boolean;
   lateCallback: boolean;
   rpcFailureCount: number;
+  pending: boolean;
+  timeoutMs: number;
+  timedOut: boolean;
+  mappingStored: boolean;
 }
 
 // ── Cancellation state ─────────────────────────────────────────────
@@ -275,7 +279,7 @@ export class BDDWorld extends World {
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
       duel: null,
-      vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0 },
+      vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0, pending: false, timeoutMs: 0, timedOut: false, mappingStored: false },
       cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },
       inDuelState: { locked: false, source: null, releaseReason: null, emergencyRelease: false, syncDiscrepancy: false },
       notifications: [],

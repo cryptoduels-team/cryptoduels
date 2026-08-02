@@ -166,3 +166,28 @@ Feature: Resolucion de juegos instantaneos con VRF
 
     When GameResolver.resolve(HIGHER_LOWER, seed=999) se ejecuta
     Then winner = 1 or 2 (valid, no zero)
+
+  @bdd @game-resolution @vrf
+  Scenario: VRF timeout — 60s sin callback, cancela duelo y refund
+    Given un duelo ACTIVE (VRF_PENDING) creado hace 60 segundos
+    When el VRF callback no llega después de 60s (timeout)
+    Then el worker cancela el duelo (status = CANCELLED)
+    And libera el escrow de vuelta a ambos jugadores (2 USDC cada uno)
+    And emite on-chain event: DuelCancelled(player1, reason: "vrf-timeout")
+    And emite on-chain event: DuelCancelled(player2, reason: "vrf-timeout")
+    And notifica { type: "duel-cancelled", reason: "vrf-timeout" } a ambos jugadores
+
+  @bdd @game-resolution @vrf
+  Scenario: VRF request — gas payment on-chain
+    Given un jugador invocó createDuel() on-chain con gameType COIN_FLIP
+    When el Vault registra el duelo y solicita VRF seed
+    Then el worker envía msg.value = VRF.gasPriceToFulfill (30 gwei base fee)
+    And el worker entra en estado VRF_PENDING (esperando callback)
+    And se registra { event: "vrf", action: "request_sent", gasPrice: "30 gwei" }
+
+  @bdd @game-resolution @vrf
+  Scenario: VRF request ID se mapea al duelId
+    Given un duelo ACTIVE con duelId = 42
+    When el Vault solicita VRF seed
+    Then el vrfRequestHash se almacena en vrfRequestToDuelId mapping
+    And el mapping permite resolver el duelId desde el requestHash en el callbackn

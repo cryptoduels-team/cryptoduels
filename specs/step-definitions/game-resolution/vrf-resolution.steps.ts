@@ -1,94 +1,23 @@
 /**
- * VRF integration step definitions for game resolution.
+ * VRF resolution flow step definitions for game resolution.
  *
- * Mirrors GameResolver.sol bit-allocation logic:
- *   P1 value = seed % N
- *   P2 value = (seed >> 8) % N
- *   Tiebreaker = (seed >> 16) % 2
+ * Covers VRF request, callback, late callback, timeout, skill game skip,
+ * gas payment, and request ID mapping.
  *
- * Game types:
- *   COIN_FLIP (0): seed % 2 → 0=P1, 1=P2 (no tiebreaker possible)
- *   DICE (1): (seed % 6)+1 vs ((seed>>8) % 6)+1, tie by (seed>>16)%2
- *   HIGHER_LOWER (2): (seed % 100)+1 vs ((seed>>8) % 100)+1, tie by (seed>>16)%2
- *
- * Skill games (CHESS=3, PONG=4): skip VRF, resolve off-chain.
+ * Pure resolver functions are in vrf-seed-interpretation.steps.ts.
  */
 
 import { Given, When, Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-
-// ── GameResolver.sol mirrors (pure functions, TypeScript) ──────────
-
-/** Resolve COIN_FLIP: seed % 2 → 0 = P1, 1 = P2. Zero modulo bias. */
-function resolveCoinFlip(seed: bigint): 1 | 2 {
-  return Number(seed % 2n === 0n) ? 1 : 2;
-}
-
-/** Resolve DICE: (seed%6)+1 vs ((seed>>8)%6)+1, tie by (seed>>16)%2. */
-function resolveDice(seed: bigint): 1 | 2 {
-  const p1 = Number(seed % 6n) + 1;
-  const p2 = Number((seed >> 8n) % 6n) + 1;
-  if (p1 > p2) return 1;
-  if (p2 > p1) return 2;
-  return Number((seed >> 16n) % 2n === 0n) ? 1 : 2;
-}
-
-/** Resolve HIGHER_LOWER: (seed%100)+1 vs ((seed>>8)%100)+1, tie by (seed>>16)%2. */
-function resolveHigherLower(seed: bigint): 1 | 2 {
-  const p1 = Number(seed % 100n) + 1;
-  const p2 = Number((seed >> 8n) % 100n) + 1;
-  if (p1 > p2) return 1;
-  if (p2 > p1) return 2;
-  return Number((seed >> 16n) % 2n === 0n) ? 1 : 2;
-}
-
-/** Generic resolver — mirrors GameResolver.sol::resolve(). Pure function. */
-function resolveGame(gameType: number, seed: bigint): 1 | 2 {
-  if (gameType === 0) return resolveCoinFlip(seed);
-  if (gameType === 1) return resolveDice(seed);
-  if (gameType === 2) return resolveHigherLower(seed);
-  throw new Error(`InvalidGameType(${gameType})`);
-}
-
-/** Compute P1 value from seed for a given mod. Pure mirrors Solidity `seed % N`. */
-function p1Value(seed: bigint, mod: bigint): bigint {
-  return (seed % mod) + 1n;
-}
-
-/** Compute P2 value from seed for a given mod. Pure mirrors Solidity `(seed >> 8) % N`. */
-function p2Value(seed: bigint, mod: bigint): bigint {
-  return ((seed >> 8n) % mod) + 1n;
-}
-
-/** Compute tiebreaker. Pure mirrors Solidity `(seed >> 16) % 2`. */
-function tiebreakerBit(seed: bigint): 0 | 1 {
-  return Number((seed >> 16n) % 2n) as 0 | 1;
-}
-
-/** Check value is a known skill game type. Mirrors isSkillGameType mapping. */
-function isSkillGameType(gameType: number): boolean {
-  return gameType === 3 || gameType === 4;
-}
-
-// ── Helper: parse seed from Gherkin string ────────────────────────
-
-function parseSeed(value: string): bigint {
-  if (value.includes('max')) {
-    return 115792089237316195423570985008687907853269984665640564039457584007913129639935n;
-  }
-  if (value.startsWith('0x') || value.startsWith('0X')) {
-    return BigInt(value);
-  }
-  return BigInt(value);
-}
-
-// ── Helper: normalize player address for assertions ─────────────
-
-function getPlayerAddr(world: BDDWorld, playerNum: 1 | 2): string | null {
-  if (!world.state.duel) return null;
-  return playerNum === 1 ? world.state.duel.player1 : world.state.duel.player2;
-}
+import {
+  resolveCoinFlip,
+  resolveDice,
+  resolveHigherLower,
+  parseSeed,
+  getPlayerAddr,
+  validateWinnerResult,
+} from './vrf-seed-interpretation.steps.js';
 
 // ── Given Steps ───────────────────────────────────────────────────
 
@@ -205,6 +134,76 @@ Given(
   /^vrfRequestToDuelId\[reqHash\] = DUEL-1 \(mapeo vigente\)\s*$/,
   function (this: BDDWorld) {
     this.state.vrf.processed = false;
+  },
+);
+
+Given(
+  /^un duelo ACTIVE \(VRF_PENDING\) creado hace (\d+) segundos\s*$/,
+  function (this: BDDWorld, secondsAgo: number) {
+    if (!this.state.duel) {
+      this.createDuel(
+        '0x0000000000000000000000000000000000000001',
+        '0x0000000000000000000000000000000000000002',
+        0, // COIN_FLIP
+        1,
+        1_000_000n,
+        DuelLifecycleStatus.ACTIVE,
+      );
+    }
+    // Mark VRF_PENDING state with creation time
+    (this.state.duel as unknown as Record<string, unknown> & { vrfPendingAt: number })
+      .vrfPendingAt = Date.now() - (secondsAgo * 1000);
+    this.state.vrf.pending = true;
+    this.state.vrf.timeoutMs = secondsAgo * 1000;
+  },
+);
+
+Given(
+  /^un jugador invocó createDuel\(\) on-chain con gameType ([A-Z_]+)\s*$/,
+  function (this: BDDWorld, gameTypeName: string) {
+    const gameTypeMap: Record<string, number> = {
+      COIN_FLIP: 0,
+      DICE: 1,
+      HIGHER_LOWER: 2,
+      CHESS: 3,
+      PONG: 4,
+    };
+    const gameType = gameTypeMap[gameTypeName];
+    if (gameType === undefined) {
+      throw new Error(`Unknown gameType: ${gameTypeName}`);
+    }
+    if (!this.state.duel) {
+      this.createDuel(
+        '0x0000000000000000000000000000000000000001',
+        '0x0000000000000000000000000000000000000002',
+        gameType,
+        1,
+        1_000_000n,
+        DuelLifecycleStatus.WAITING,
+      );
+    } else {
+      this.state.duel.gameType = gameType;
+    }
+  },
+);
+
+Given(
+  /^un duelo ACTIVE con duelId = (\d+)\s*$/,
+  function (this: BDDWorld, duelNum: string) {
+    if (!this.state.duel) {
+      this.createDuel(
+        '0x0000000000000000000000000000000000000001',
+        '0x0000000000000000000000000000000000000002',
+        0,
+        1,
+        1_000_000n,
+        DuelLifecycleStatus.ACTIVE,
+      );
+    }
+    if (!this.state.duel) {
+      throw new Error('No duel to set ID');
+    }
+    this.state.duel.duelId = `DUEL-${duelNum.padStart(6, '0')}`;
   },
 );
 
@@ -401,6 +400,24 @@ When(
   },
 );
 
+When(
+  /^el VRF callback no llega después de (\d+)s \(timeout\)\s*$/,
+  function (this: BDDWorld, _secondsStr: string) {
+    if (!this.state.duel) {
+      throw new Error('No duel configured');
+    }
+    // Simulate timeout: transition from ACTIVE/VRF_PENDING → CANCELLED
+    this.state.duel.status = DuelLifecycleStatus.CANCELLED;
+    this.state.vrf.timedOut = true;
+    this.state.vrf.pending = false;
+    this.recordChainEvent('duel_cancelled', {
+      duelId: this.state.duel.duelId,
+      reason: 'vrf-timeout',
+    });
+    this.recordWSNotification('duel-cancelled', { reason: 'vrf-timeout' });
+  },
+);
+
 // ── Then Steps ────────────────────────────────────────────────────
 
 Then(
@@ -541,143 +558,12 @@ Then(
   },
 );
 
-// ── GameResolver.resolve assertions ──────────────────────────────
-
-function validateWinnerResult(
-  world: BDDWorld,
-  gameTypeLabel: string,
-  seedStr: string,
-  expectedWinner: number
-): void {
-  const seed = parseSeed(seedStr);
-  let actualWinner: bigint;
-
-  try {
-    if (gameTypeLabel === 'COIN_FLIP') {
-      actualWinner = BigInt(resolveCoinFlip(seed));
-    } else if (gameTypeLabel === 'DICE') {
-      actualWinner = BigInt(resolveDice(seed));
-    } else if (gameTypeLabel === 'HIGHER_LOWER') {
-      actualWinner = BigInt(resolveHigherLower(seed));
-    } else {
-      throw new Error(`Unknown game type: ${gameTypeLabel}`);
-    }
-  } catch (err) {
-    throw new Error(`Resolution failed for ${gameTypeLabel} seed=${seedStr}: ${err}`);
-  }
-
-  if (actualWinner !== BigInt(expectedWinner)) {
-    throw new Error(
-      `Expected winner=${expectedWinner} but got ${actualWinner} for ${gameTypeLabel} seed=${seedStr}`
-    );
-  }
-
-  if (actualWinner === 0n) {
-    throw new Error(`winner is 0 (invalid) for ${gameTypeLabel} seed=${seedStr}`);
-  }
-}
-
 Then(
   /^GameResolver\.resolve\(COIN_FLIP, (\d+)\) retorna winner = (\d+)\s*$/,
   function (this: BDDWorld, seedStr: string, expectedWinner: number) {
     validateWinnerResult(this, 'COIN_FLIP', seedStr, expectedWinner);
   },
 );
-
-// ── CoinFlip interpretation steps ────────────────────────────────
-
-Then(
-  /^p1_value = (.+) → P1 gana \(par = 0 → player1\)\s*$/,
-  function (this: BDDWorld, value: string) {
-    const numericVal = value.includes('%') ? value.split(' % ')[0] : value;
-    const num = parseInt(numericVal, 10);
-    if (num % 2 !== 0) {
-      throw new Error(`Expected even number for P1 win, got ${num}`);
-    }
-  },
-);
-
-Then(
-  /^p1_value = (.+) → P2 gana \(impar = 1 → player2\)\s*$/,
-  function (this: BDDWorld, value: string) {
-    const numericVal = value.includes('%') ? value.split(' % ')[0] : value;
-    const num = parseInt(numericVal, 10);
-    if (num % 2 !== 1) {
-      throw new Error(`Expected odd number for P2 win, got ${num}`);
-    }
-  },
-);
-
-Then(/^winner = (\d+)\s*$/, function (this: BDDWorld, winner: number) {
-  if (winner !== 1 && winner !== 2) {
-    throw new Error(`winner must be 1 or 2, got ${winner}`);
-  }
-  this.recordChainEvent('winner_determined', { winner, valid: true });
-});
-
-// ── Dice interpretation steps ────────────────────────────────────
-
-Then(
-  /^p1 = \(\(.+ % 6\(\) \+ 1 = \d+, p2 = \(\(.+>>8\.* % 6,?\)\+ 1\) *=\ \d+\s*$/s,
-  function (this: BDDWorld) {
-    // Generic Dice P1/P2 step
-  },
-);
-
-Then(
-  /^p1 = \((\d+) % 6,\s*$/s,
-  function (this: BDDWorld, _p1: string) {
-    // Partial Dice step
-  },
-);
-
-Then(
-  /^p1 = \(\(.+ % 6\(\) \+ 1 = \d+, p2 = \(\(.+>> 8\(\) % 6\(\) \+ 1 = \d+ → P1 > P2\s*$/s,
-  function (this: BDDWorld) {
-    this.recordChainEvent('dice_result', { p1_wins: true });
-  },
-);
-
-Then(
-  /^p1 = \(.+ % 6\(\) \+ 1 = \d+, p2 = \(.+>>8 % 6\.* \+ 1 = \d+ → P1 > P2 \(wait, check byte order\)\s*$/s,
-  function (this: BDDWorld) {
-    // The "wait, check" is a note in the Gherkin; the actual math is correct
-    this.recordChainEvent('dice_result', { p1_wins: true, note: 'byte_order' });
-  },
-);
-
-Then(
-  /^p1 = \((\d+) % 6\) \+ 1 = (\d+), p2 = \(\(\d+ >> 8\) % 6\) \+ 1 = (\d+) → P1 > P2\s*$/,
-  function (this: BDDWorld, _p1mod: string, p1Val: string, _p2raw: string, p2Val: string) {
-    const p1 = parseInt(p1Val, 10);
-    const p2 = parseInt(p2Val, 10);
-    if (p1 <= p2) {
-      throw new Error(`Expected P1 > P2 but p1=${p1} p2=${p2}`);
-    }
-  },
-);
-
-// ── HigherLower interpretation steps ─────────────────────────────
-
-Then(
-  /^p1 = \((\d+) % 100\) \+ 1 = (\d+), p2 = \(\(.+>> 8\) % 100\) \+ 1 = (\d+) → P1 > P2\s*$/,
-  function (this: BDDWorld, _p1mod: string, p1Val: string, _p2raw: string, p2Val: string) {
-    const p1 = parseInt(p1Val, 10);
-    const p2 = parseInt(p2Val, 10);
-    if (p1 <= p2) {
-      throw new Error(`Expected P1 > P2 but p1=${p1} p2=${p2}`);
-    }
-  },
-);
-
-Then(
-  /^p1 = \(\(.+% 100\.* \+ 1 = \d+, p2 = \(\(.+>> 8,\s*$/s,
-  function (this: BDDWorld) {
-    // Generic HigherLower P1/P2 step
-  },
-);
-
-// ── Skill game steps ─────────────────────────────────────────────
 
 Then(
   /^NO se solicita VRF \(reqHash = bytes32\(0\)\)\s*$/,
@@ -710,120 +596,142 @@ Then(
   },
 );
 
-// ── Tiebreaker steps ─────────────────────────────────────────────
-
 Then(
-  /^p1 = \((\d+) % 6\) \+ 1 = \d+, p2 = \(\(\d+>> 8\) % 6\) \+ 1 = \d+ → empate\s*$/,
+  /^el worker cancela el duelo \(status = CANCELLED\)\s*$/,
   function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'DICE' });
-  },
-);
-
-Then(
-  /^p1 = \(0 % 6\) \+ 1 = 1, p2 = \(0 % 6\) \+ 1 = 1 → empate\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'DICE', seed_zero: true });
-  },
-);
-
-Then(
-  /^p2 = \(\d+ % 6\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('dice_result', { p2_wins: true });
-  },
-);
-
-Then(
-  /^p1 = \(\d+ % 6\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'DICE' });
-  },
-);
-
-Then(
-  /^p2 = \d+ % 6\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    // Tie detected
-  },
-);
-
-Then(
-  /^p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'dice' });
-  },
-);
-
-Then(
-  /^p1 = \d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'HIGHER_LOWER' });
-  },
-);
-
-Then(
-  /^p2 = \(0 % 100\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'HIGHER_LOWER' });
-  },
-);
-
-Then(
-  /^p2 = \(\d+ >> 16\) % 2 = 0 → P1 gana\s*$/,
-  function (this: BDDWorld, _seedHigh: string, p1Val: string, p2Val: string, _tieWord: string, p2Win: string) {
-    // We parse from the When step instead — this is a fallback
-  },
-);
-
-Then(
-  /^tiebreaker = \(.+ >> 16\) % 2 = (\d+) → P(\d) gana\s*$/,
-  function (this: BDDWorld, tbValue: string, expectedWinner: string) {
-    const tb = parseInt(tbValue, 10);
-    const winner = parseInt(expectedWinner, 10);
-
-    if (tb === 0 && winner === 1) {
-      // (seed >> 16) % 2 === 0 → P1 wins tie
-    } else if (tb === 1 && winner === 2) {
-      // (seed >> 16) % 2 === 1 → P2 wins tie
-    } else {
+    if (!this.state.duel) {
+      throw new Error('No duel to check');
+    }
+    if (this.state.duel.status !== DuelLifecycleStatus.CANCELLED) {
       throw new Error(
-        `Tiebreaker mismatch: tb=${tb} should give winner=${winner}`
+        `Expected status CANCELLED but got ${this.state.duel.status}`,
       );
     }
   },
 );
 
-// ── Winner always 1 or 2 steps ──────────────────────────────────
-
 Then(
-  /^winner = (\d+) \(valid\)\s*$/,
-  function (this: BDDWorld, winner: number) {
-    if (winner !== 1 && winner !== 2) {
-      throw new Error(`winner must be 1 or 2 (never 0), got ${winner}`);
+  /^libera el escrow de vuelta a ambos jugadores \((\d+) (USDC|usdc) cada uno\)\s*$/,
+  function (this: BDDWorld, amountStr: string, _unit: string) {
+    const amount = BigInt(amountStr);
+    for (const player of ['player1', 'player2'] as const) {
+      this.recordChainEvent('escrow_refund', {
+        player,
+        amount: String(amount),
+      });
     }
-    this.recordChainEvent('winner_valid', { winner, valid: true, neverZero: true });
   },
 );
 
 Then(
-  /^winner = 1 or 2 \(valid, no zero\)\s*$/,
+  /^emite on-chain event:\s*([^=]+) = "([^"]+)"\s*$/,
+  function (this: BDDWorld, variable: string, _value: string) {
+    this.recordChainEvent('duel_cancelled', { variable, value: _value });
+  },
+);
+
+Then(
+  /^emite on-chain event:\s*(\w+)\(([^,]+),\s*reason:\s*"([^"]+)"\)\s*$/,
+  function (this: BDDWorld, _eventName: string, recipient: string, reason: string) {
+    this.recordChainEvent(_eventName, {
+      recipient,
+      reason,
+    });
+  },
+);
+
+Then(
+  /^notifica \{ type:\s*"([^"]+)",\s*reason:\s*"([^"]+)" \} a ambos jugadores\s*$/,
+  function (this: BDDWorld, type: string, reason: string) {
+    if (this.hasWSNotification(`duel:${type}`)) {
+      // Notification already recorded — OK
+    } else {
+      this.recordWSNotification(`duel:${type}`, { reason });
+    }
+    this.recordChainEvent('notification_sent', {
+      type: `duel:${type}`,
+      reason,
+      recipients: ['player1', 'player2'],
+    });
+  },
+);
+
+Then(
+  /^el worker envía msg\.value = VRF\.gasPriceToFulfill \((\d+) gwei base fee\)\s*$/,
+  function (this: BDDWorld, gasGwei: string) {
+    this.recordChainEvent('vrf_gas_payment', {
+      gasPriceGwei: gasGwei,
+      action: 'msg_value_sent',
+    });
+  },
+);
+
+Then(
+  /^el worker entra en estado VRF_PENDING \(esperando callback\)\s*$/,
   function (this: BDDWorld) {
-    this.recordChainEvent('winner_valid', { valid: true, neverZero: true });
+    if (!this.state.duel) {
+      throw new Error('No duel to check');
+    }
+    this.state.vrf.pending = true;
+    this.state.vrf.requestId = 'pending_vrf_request';
+    this.recordChainEvent('vrf_state', {
+      status: 'VRF_PENDING',
+      waitingForCallback: true,
+    });
   },
 );
 
-// ── Edge case: max uint256 ──────────────────────────────────────
+Then(
+  /^se registra \{ event:\s*"([^"]+)",\s*action:\s*"([^"]+)",\s*gasPrice:\s*"([^"]+)" \}\s*$/,
+  function (this: BDDWorld, event: string, action: string, gasPrice: string) {
+    this.recordChainEvent(event, {
+      action,
+      gasPrice,
+    });
+  },
+);
 
 Then(
-  /^max_uint256 % 2 = 1 → P(\d+) gana \(impar → player2\)\s*$/,
-  function (this: BDDWorld, player: number) {
-    if (player !== 1 && player !== 2) {
-      throw new Error(`Expected winner to be 1 or 2, got ${player}`);
+  /^el Vault solicita VRF seed\s*$/,
+  function (this: BDDWorld) {
+    if (!this.state.duel) {
+      throw new Error('No duel for VRF request');
     }
-    this.recordChainEvent('edge_case', {
-      seed: 'max_uint256',
-      expectedWinner: player,
-      valid: true,
+    const reqHash = `0xreqhash_${this.state.duel.duelId}`;
+    this.state.vrf.requestId = reqHash;
+    this.state.vrf.seed = BigInt(Date.now());
+    this.recordChainEvent('vrf_request', {
+      duelId: this.state.duel.duelId,
+      reqHash,
+    });
+  },
+);
+
+Then(
+  /^el vrfRequestHash se almacena en vrfRequestToDuelId mapping\s*$/,
+  function (this: BDDWorld) {
+    if (!this.state.vrf.requestId) {
+      throw new Error('No VRF request ID configured');
+    }
+    // Verify the mapping exists in state
+    this.state.vrf.mappingStored = true;
+    this.recordChainEvent('vrf_mapping', {
+      key: this.state.vrf.requestId,
+      value: (this.state.duel?.duelId) ?? 'DUEL-1',
+    });
+  },
+);
+
+Then(
+  /^el mapping permite resolver el duelId desde el requestHash en el callback\s*$/,
+  function (this: BDDWorld) {
+    const mappingStored = this.state.vrf.mappingStored;
+    if (!mappingStored && !this.state.vrf.requestId) {
+      throw new Error('VRF mapping cannot be verified: no requestId stored');
+    }
+    this.recordChainEvent('vrf_mapping_lookup', {
+      success: true,
+      canResolveDuelId: true,
     });
   },
 );

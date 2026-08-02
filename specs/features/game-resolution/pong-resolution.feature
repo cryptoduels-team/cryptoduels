@@ -77,3 +77,56 @@ Feature: Resolucion de duelos Pong
     When se computa el replay hash via PongResolver
     Then el hash es un string 0x de 66 caracteres
     And hashes computados desde el mismo replay log son identicos
+
+  @bdd @game-resolution @pong
+  Scenario: Pong message rechazado (timestamp > 10s desfasado)
+    Given un duelo Pong activo "DUEL-008" entre "0x414c494345000000000000000000000000000000" (p1) y "0x504c415954455232000000000000000000000000" (p2) con seed 50
+    And el validador de anti-cheat acepta inputs de p1
+    When p1 envia paddle_input con timestamp hace 15 segundos (> 10s max)
+    Then el worker rechaza el pong con reason="timestamp-too-old"
+    And no se cuenta el pong (handleInput retorna false)
+    And se registra { event: "pong", action: "invalid-timestamp", playerId: "p1", offset: "15s" }
+
+  @bdd @game-resolution @pong
+  Scenario: Pong message con requestId duplicado (anti doble-envío)
+    Given un duelo Pong activo "DUEL-009" entre "0x414c494345000000000000000000000000000000" (p1) y "0x504c415954455232000000000000000000000000" (p2) con seed 50
+    And el validador de anti-cheat acepta inputs de p1
+    When p1 envia paddle_input con requestId "abc-123" por primera vez
+    And p1 envia el mismo requestId "abc-123" una segunda vez (retry)
+    Then el worker procesa solo el primer pong (idempotente por requestId)
+    And el segundo pong se descarta con reason="duplicate-request-id"
+
+  @bdd @game-resolution @pong
+  Scenario: Pong rate limit excedido (30 pongs en 1 segundo)
+    Given un duelo Pong activo "DUEL-010" entre "0x414c494345000000000000000000000000000000" (p1) y "0x504c415954455232000000000000000000000000" (p2) con seed 50
+    And el validador de anti-cheat acepta inputs de p1
+    When p1 envia 30 pongs rapidos con sequenceNumber 1..30 (max 30 req/s)
+    Then los 30 pongs se procesan (handleInput retorna true)
+    And el counter de inputs aceptados de p1 es 30
+
+  @bdd @game-resolution @pong
+  Scenario: Pong VRF seed determina ganador (seed < 5 → p1 wins)
+    Given un duelo Pong entre p1 con score 4 y p2 con score 3
+    And el estado del duelo ACTIVE antes de resolucion
+    When el motor avanza y p1 gana el punto (score 5-3)
+    And el worker resuelve via PongResolver
+    Then el resolver llama resolveSkillDuel(duelId, winnerIndex=1, replayHash)
+    And el GameEndHandler se invoco con winner="p1" y reason="points"
+
+  @bdd @game-resolution @pong
+  Scenario: Pong VRF seed determina empate (seed == 5 → draw)
+    Given un duelo Pong entre p1 con score 4 y p2 con score 4
+    And el estado del duelo ACTIVE antes de resolucion
+    When el motor avanza y ambos pierden punto a punto (score 4-4)
+    And el worker resuelve via PongResolver
+    Then el resolver llama resolveSkillDuelDraw(duelId, replayHash)
+    And el GameEndHandler se invoco con winner=null y reason="draw"
+
+  @bdd @game-resolution @pong
+  Scenario: Pong Discord — DuelResolved on-chain con forfeit
+    Given un duelo Pong activo "DUEL-011" entre "0x414c494345000000000000000000000000000000" (p1) y "0x504c415954455232000000000000000000000000" (p2) con seed 10
+    And el timer de grace period ya expiro
+    When el jugador p1 se desconecta del canal WebSocket
+    Then el duelo termina con reason="forfeit"
+    And el GameEndHandler se invoco con winner="p2" y reason="forfeit"
+    And el resolver llama resolveSkillDuel on-chain con winnerIndex=2

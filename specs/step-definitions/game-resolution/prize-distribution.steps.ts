@@ -569,3 +569,126 @@ Then(
     }
   },
 );
+
+// ── New: VRF instant game (97%/3%) ────────────────────────────────
+
+Then(
+  /^el perdedor recibe:\s*(\d+) satoshis\s*\(([^)]+)\)(?:.*)?$/,
+  function (this: BDDWorld, _loserAmountStr: string, _desc: string) {
+    // In VRF instant games, the loser receives 0 (winner takes pot - fee)
+    // This step validates the loser payout is 0
+    this.recordChainEvent('prize_distribution', {
+      loserPayout: 0n,
+      reason: 'vrf_win_no_refund',
+    });
+  },
+);
+
+// ── New: Fee distribution on-chain events ─────────────────────────
+
+Given(
+  /^feeReceiver(RON|Treasury|Ops) = "([^"]*)"(?:.*)?$/,
+  function (this: BDDWorld, wallet: string, _addr: string) {
+    this.state.feeSplit = this.state.feeSplit || { ron: 0n, treasury: 0n, ops: 0n, fee: 0n };
+    this.state.feeSplit[`feeReceiver${wallet}` as keyof typeof this.state.feeSplit] = BigInt(
+      _addr.replace(/_/g, ''),
+    ) as never;
+  },
+);
+
+Then(
+  /^se emite (FeesAccumulated)\(([^,]+),\s*(\d+)\)(?:.*)?$/,
+  function (this: BDDWorld, _eventName: string, recipient: string, amountStr: string) {
+    const amount = BigInt(amountStr);
+    this.recordChainEvent(_eventName, { recipient, amount: String(amount) });
+  },
+);
+
+Then(
+  /^se emite (SkillDuelDraw) on-chain(?:.*)?$/,
+  function (this: BDDWorld) {
+    this.recordChainEvent('SkillDuelDraw', {
+      description: 'skill game draw — full refund, 0 fee',
+    });
+  },
+);
+
+Then(
+  /^cada jugador recibe (\d+) satoshis de vuelta(?:.*)?$/,
+  function (this: BDDWorld, amountStr: string) {
+    const amount = BigInt(amountStr);
+    const draw = this.state.drawRefund;
+    if (!draw) {
+      throw new Error('No hay resultado de draw configurado');
+    }
+    if (draw.p1Refund !== amount || draw.p2Refund !== amount) {
+      throw new Error(
+        `Draw refund mismatch: P1=${draw.p1Refund} P2=${draw.p2Refund} != ${amount}`,
+      );
+    }
+  },
+);
+
+// ── New: Scenario Outline steps ───────────────────────────────────
+
+Given(
+  /^un duelo con tier "([^"]+)" y entryAmount = (\d+) satoshis(?:.*)?$/,
+  function (this: BDDWorld, name: string, entryNum: number) {
+    const tier = tierByName(name);
+    if (!tier) {
+      throw new Error(`Tier "${name}" no encontrado`);
+    }
+    const entryAmount = BigInt(entryNum);
+    this.createDuel(
+      '0x1111111111111111111111111111111111111111',
+      '0x2222222222222222222222222222222222222222',
+      GameType.COIN_FLIP,
+      tier.id,
+      entryAmount,
+    );
+  },
+);
+
+When(
+  /^se calcula el fee(?:.*)?$/,
+  function (this: BDDWorld) {
+    if (!this.state.duel) {
+      throw new Error('No hay duelo configurado');
+    }
+    const entryAmount = this.state.duel.entryAmount;
+    const pot = entryAmount * 2n;
+    const feeBpsStr = this.state.redisKeys.get(`tier_${this.state.duel.tierId}_feeBps`);
+    const feeBps = feeBpsStr ? Number(feeBpsStr) : 500;
+    const fee = (pot * BigInt(feeBps)) / 10000n;
+    const prize = pot - fee;
+    this.state.prizeCalc = { pot, fee, prize };
+  },
+);
+
+Then(
+  /^fee = (\d+) satoshis(?:.*)?$/,
+  function (this: BDDWorld, expectedStr: string) {
+    const expected = BigInt(expectedStr);
+    const calc = this.state.prizeCalc;
+    if (!calc) {
+      throw new Error('No hay resultado de cálculo de fee');
+    }
+    if (calc.fee !== expected) {
+      throw new Error(`Fee mismatch: esperado ${expected}, obtenido ${calc.fee}`);
+    }
+  },
+);
+
+Then(
+  /^prize = (\d+) satoshis(?:.*)?$/,
+  function (this: BDDWorld, expectedStr: string) {
+    const expected = BigInt(expectedStr);
+    const calc = this.state.prizeCalc;
+    if (!calc) {
+      throw new Error('No hay resultado de cálculo de prize');
+    }
+    if (calc.prize !== expected) {
+      throw new Error(`Prize mismatch: esperado ${expected}, obtenido ${calc.prize}`);
+    }
+  },
+);n

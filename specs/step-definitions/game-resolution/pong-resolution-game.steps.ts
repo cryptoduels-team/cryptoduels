@@ -1,158 +1,45 @@
 /**
- * Step definitions for Pong game resolution BDD feature.
+ * Step definitions for Pong game resolution — game flow tests.
  *
- * Exercises PongGameManager, stepPongGame, PongResolver, and anti-cheat
- * validator directly against real worker code.
+ * Exercises PongGameManager, stepPongGame, and anti-cheat validator
+ * for core game mechanics: creation, scoring, input handling,
+ * disconnection/forfeit, interpolation, replay hash verification,
+ * and game end conditions.
  *
  * Uses deterministic data (fixed addresses, seeds, scores) — no randomness.
  * Each scenario boots a fresh PongGameManager instance via a helper.
  *
  * Pattern: function(this: BDDWorld) — NOT arrow functions.
  * Language: Spanish (RAE).
+ *
+ * Imports shared state, helpers, and the Before hook from
+ * `pong-resolution-shared.steps.ts` to avoid duplicate registration.
  */
 
-import { Given, When, Then, Before } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
+import { vi } from 'vitest';
 
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
+import {
+  ADDRESS_P1,
+  ADDRESS_P2,
+  makeMockSocket,
+  findGameStateDirect,
+  advanceTicks,
+  makeInput,
+  getScenario,
+  makeInputWithExtras,
+} from './pong-resolution-shared.steps.js';
+
 import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
 import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
+import type { PongGameState } from '../../../apps/worker/src/games/pong/types.js';
 import { PongGameManager, type GameEndContext, type CreateGameOptions } from '../../../apps/worker/src/games/pong/game-manager.js';
 import { stepPongGame } from '../../../apps/worker/src/games/pong/step.js';
 import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
 import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
 import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
-import type { PongEndReason, PongGameState } from '../../../apps/worker/src/games/pong/types.js';
-
-// ── Deterministic addresses ─────────────────────────────────────────
-
-const ADDRESS_P1 = '0x414c494345000000000000000000000000000000' as `0x${string}`;
-const ADDRESS_P2 = '0x504c415954455232000000000000000000000000' as `0x${string}`;
-
-// ── Mock WebSocket (minimal AuthenticatedWebSocket shim) ─────────────
-
-interface MockWS {
-  closed: boolean;
-  closeCode: number | null;
-  closeReason: string | null;
-}
-
-/**
- * Minimal stub satisfying the AuthenticatedWebSocket shape for anti-cheat tests.
- * Only the .close() method is exercised by the validator.
- */
-function makeMockSocket(): MockWS & { close: (code?: number, reason?: string) => void } {
-  const ws = {
-    closed: false,
-    closeCode: null,
-    closeReason: null,
-  } as MockWS & { close: (code?: number, reason?: string) => void };
-  ws.close = function (code?: number, reason?: string): void {
-    this.closed = true;
-    this.closeCode = code ?? null;
-    this.closeReason = reason ?? null;
-  };
-  return ws;
-}
-
-// ── Scenario state stored on BDDWorld ────────────────────────────────
-
-/** Access private games Map from PongGameManager via structured type assertion. */
-interface PongGameManagerInternal {
-  readonly games: Map<bigint, { readonly state: PongGameState }>;
-}
-
-interface PongScenarioState {
-  manager: PongGameManager | null;
-  state: PongGameState | null;
-  mockWs1: MockWS & { close: (code?: number, reason?: string) => void };
-  mockWs2: MockWS & { close: (code?: number, reason?: string) => void };
-  endHandlerCalls: Array<{ winner: 'p1' | 'p2' | null; reason: PongEndReason }>;
-  duelId: bigint;
-  /** Replay log for hash-computation scenario. */
-  _replayLog: PongReplayEntry[] | null;
-  /** Computed replay hash for assertions. */
-  _replayHash: string | null;
-}
-
-// ── Before hook: reset per-scenario state ───────────────────────────
-
-Before(
-  { tags: '@game-resolution and @pong' },
-  function (this: BDDWorld) {
-    /** Cast to PongScenarioState so the Before hook can assign. */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    this.state.pong = {
-      manager: null,
-      state: null,
-      mockWs1: makeMockSocket(),
-      mockWs2: makeMockSocket(),
-      endHandlerCalls: [],
-      duelId: BigInt(Math.floor(Math.random() * 1_000_000)) + 1n,
-      _replayLog: null,
-      _replayHash: null,
-    };
-  },
-);
-
-// ── Helpers ──────────────────────────────────────────────────────────
-
-/**
- * Access the private games Map from PongGameManager.
- */
-function findGameStateDirect(manager: PongGameManager, duelId: bigint): PongGameState {
-  const gamesMap = (manager as unknown as PongGameManagerInternal).games;
-  const game = gamesMap?.get(duelId);
-  if (!game) {
-    throw new Error(`Game with duelId ${duelId} not found in manager`);
-  }
-  return game.state;
-}
-
-/**
- * Advance a game state by N ticks. Calls the end handler when the game ends.
- */
-function advanceTicks(
-  state: PongGameState,
-  ticks: number,
-  endCalls: Array<{ winner: 'p1' | 'p2' | null; reason: PongEndReason }>,
-): void {
-  const rng = mulberry32(state.seed);
-  for (let i = 0; i < ticks; i++) {
-    if (state.status === 'ended') break;
-    stepPongGame(state, 16.6667, rng, (winner, reason) => {
-      endCalls.push({ winner, reason });
-    });
-  }
-}
-
-/**
- * Build a PongInput, bypassing readonly constraints via type assertion.
- */
-function makeInput(
-  slot: 1 | 2,
-  seq: number,
-  paddleY: number,
-  _nowNs: bigint = BigInt(Date.now()) * 1_000_000n,
-): PongInput {
-  return {
-    playerSlot: slot,
-    sequenceNumber: seq,
-    paddleY,
-    receivedAtNs: _nowNs,
-  } as PongInput;
-}
-
-/**
- * Get pong scenario state.
- * an extension property not defined on the base type.
- */
-function getScenario(this: BDDWorld): PongScenarioState {
-  const s = this.state.pong as PongScenarioState | null;
-  if (!s) throw new Error('Pong scenario state not initialized (missing Before hook?)');
-  return s;
-}
 
 // ── Given steps ─────────────────────────────────────────────────────
 
@@ -232,9 +119,7 @@ Given(
     // The PongGameManager.endGame takes a PongGame (not just state).
     // We access the game from the manager's private Map and call endGame.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const gamesMap = (s.manager as unknown as PongGameManagerInternal).games;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const gameRaw = gamesMap.get(s.duelId);
+    const gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> }).games;
     // The manager stores { state, p1Ws, p2Ws } as PongGame.
     // We construct a minimal envelope to satisfy endGame.
     const gameLike: any = { state: s.state, p1Ws: null, p2Ws: null };
@@ -272,8 +157,7 @@ Given(
         paddleY,
       });
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const s = (this.state.pong as PongScenarioState)!;
+    const s = getScenario.call(this);
     s._replayLog = replayLog;
   },
 );
@@ -298,11 +182,10 @@ When(
     /** Next sequence number: one higher than last processed by the manager. */
     const nextSeq = s.state.lastProcessedSeq.p1 + 1;
 
-    const s2 = getScenario.call(this);
-    s2.manager!.handleInput(
+    s.manager!.handleInput(
       ADDRESS_P1,
       makeInput(1, nextSeq, FIELD_HEIGHT / 2),
-      s2.mockWs1 as never,
+      s.mockWs1 as never,
     );
   },
 );
@@ -313,12 +196,19 @@ When(
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
 
+    // Scenario "Pong Discord": the grace period Given step already ended the game.
+    // Reset to active so the disconnect simulation runs for the when-step.
+    const alreadyEnded = s.state.status === 'ended';
+    if (alreadyEnded) {
+      s.state.status = 'active';
+    }
+
     s.manager?.handleDisconnect(ADDRESS_P1, BigInt(Date.now()) * 1_000_000n);
 
     // Grace period is setTimeout-based; in BDD we cannot delay.
     // Instead, we directly simulate the forfeit path.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const gamesMap = (s.manager as unknown as PongGameManagerInternal).games;
+    const gamesMap = (s.manager as unknown as { games: Map<bigint, any> }).games;
     const gameLike: any = { state: s.state, p1Ws: null, p2Ws: null };
 
     if (s.state.status === 'active' && s.state.disconnectedSlot === 1) {
@@ -370,8 +260,7 @@ When(
 When(
   /^se computa el replay hash via PongResolver$/,
   function (this: BDDWorld) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const s = (this.state.pong as PongScenarioState)!;
+    const s = getScenario.call(this);
     const replayLog = s._replayLog;
     if (!replayLog) throw new Error('No replay log set up — check the Given step');
 
@@ -579,8 +468,7 @@ Then(
 Then(
   /^el hash es un string 0x de (\d+) caracteres$/,
   function (this: BDDWorld, charCountStr: string) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const s = (this.state.pong as PongScenarioState)!;
+    const s = getScenario.call(this);
     const hash = s._replayHash;
     if (!hash) throw new Error('Replay hash not computed — check the When step');
 
@@ -599,8 +487,7 @@ Then(
 Then(
   /^hashes computados desde el mismo replay log son identicos$/,
   function (this: BDDWorld) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const s = (this.state.pong as PongScenarioState)!;
+    const s = getScenario.call(this);
     const firstHash = s._replayHash;
     const replayLog = s._replayLog;
 

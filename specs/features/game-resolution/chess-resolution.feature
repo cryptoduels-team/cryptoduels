@@ -87,3 +87,103 @@ Feature: Resolucion de duelos de ajedrez
     And se aplican las jugadas del mate del escolatico
     Then el hash del replay log es determinista
     And el hash del replay log es no vacio
+
+  // ── NEW: Insufficient material draw ───────────────────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess duel — empate por material insuficiente (rey vs rey)
+    Given un duelo Chess activo entre P1 (blancas) y P2 (negras)
+    And el tablero tiene solo 2 reyes (re1,e8)
+    When el worker verifica las condiciones de fin de juego
+    Then el resultado es "draw" por insufficient_material
+    And ambos reciben refund del prize pool (sin fee)
+
+  // ── NEW: Draw by agreement ───────────────────────────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess duel — empate por mutuo acuerdo
+    Given un duelo Chess activo entre P1 (blancas) y P2 (negras)
+    And P1 envía draw_offer
+    When P2 acepta el draw_offer (draw_accept)
+    Then el resultado es "draw" por draw_agreement
+    And ambos reciben refund del prize pool (sin fee)
+
+  // ── NEW: Engine detection — @critical ─────────────────────────────────
+
+  @bdd @game-resolution @chess @critical
+  Scenario: Chess anti-cheat — deteccion de uso de engine (Stockfish)
+    Given un duelo Chess activo entre P1 y P2
+    And el motor de analisis compara las jugadas de P1 con Stockfish v16
+    And P1 move accuracy = 98%, Stockfish eval consistently > +2.0
+    When el worker detecta la anomalía
+    Then el worker marca P1 como "ENGINE_SUSPECTED"
+    And P1 recibe penalizacion: pérdida automática del duelo (forfeit)
+    And P2 recibe 100% del prize pool
+    And se registra { event: "anti-cheat", action: "engine-detected", playerId: "engine", confidence: 0.98 }
+
+  // ── NEW: Timing detection ────────────────────────────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess anti-cheat — deteccion por timing (< 200ms de forma consistente)
+    Given un duelo Chess activo entre P1 y P2
+    When el worker analiza los timing de las jugadas de P1: 95% de movimientos en < 200ms
+    And P1 no tiene patron de timing natural
+    Then el worker marca P1 como "TIMING_SUSPECTED"
+    And se registra { event: "anti-cheat", action: "timing-anomaly", playerId: "timing", avgMoveTime: "150ms" }
+    And P1 recibe 1 warning (3 warnings → forfeit auto)
+
+  // ── NEW: Multi-game flagging ─────────────────────────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess anti-cheat — multi-game flagging (patron en 5 duelos)
+    Given un jugador P1 que jugo 5 duelos Chess la ultima semana
+    And en 4 de 5 duelos: avgMoveTime < 1s + move accuracy > 95%
+    When el sistema detecta patron consistente en multiples juegos
+    Then el worker marca P1 como "MULTI-GAME_SUSPECTED" (confianza: 0.95)
+    And el 5º duelo se resuelve: P1 forfeits, P2 recibe 100%
+    And se registra { event: "anti-cheat", action: "multi-game-flagging", playerId: "multi", gamesAnalyzed: 5 }
+
+  // ── NEW: Post-game analysis ──────────────────────────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess post-game analysis (engine match check)
+    Given un duelo Chess ya resuelto (P1 ganó por checkmate)
+    When el worker ejecuta post-game review con engine analysis de cada movimiento
+    And detecta que P1 jugo correctamente 70% de los movimientos
+    Then se registra { event: "anti-cheat", action: "post-game-review", playerId: "postgame", engineMatch: "70%" }
+    And si engineMatch > 90% → se marca como "post-game engine suspect" para revision manual
+
+  // ── NEW: resolveSkillDuel on-chain flow ──────────────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess — resolveSkillDuel on-chain tras checkmate
+    Given un duelo Chess resuelto con winner = P1, method = "checkmate"
+    When el worker computa replayHash (keccak256 del replay log)
+    And el worker envía resolveSkillDuel(duelId, winner=1, replayHash)
+    Then se emite SkillDuelResolved on-chain con winner = PLAYER_1
+    And fee se distribuye según tier.feeBps (20% RON, 20% Treasury, 60% Ops)
+    And ambos jugadores reciben WS "duel-resolved" { type: "chess", winner: "P1", method: "checkmate" }
+
+  // ── NEW: resolveSkillDuelDraw on-chain flow ──────────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess — resolveSkillDuelDraw on-chain (refund total, 0 fee)
+    Given un duelo Chess resuelto como DRAW (stalemate)
+    When el worker computa replayHash
+    And el worker envía resolveSkillDuelDraw(duelId, replayHash)
+    Then se emite SkillDuelDraw on-chain
+    And cada jugador recibe entryAmount de vuelta (refund completo)
+    And fee = 0 (no se cobra fee en empate)
+    And ambos jugadores reciben WS "duel-resolved" { type: "chess", result: "draw" }
+
+  // ── NEW: Anti-cheat → forfeiture flow — @critical ────────────────────
+
+  @bdd @game-resolution @chess @critical
+  Scenario: Chess anti-cheat → forfeiture automática
+    Given un duelo Chess activo entre P1 y P2
+    And P1 es marcado como "ENGINE_SUSPECTED" por el anti-cheat
+    When el worker procesa la detección
+    Then P1 forfeits automáticamente
+    And P2 recibe 100% del prize pool via resolveSkillDuel(duelId, P2, replayHash)
+    And se emite SkillDuelResolved on-chain con forfeit = true
+    And P1 account se marca para revision humana
