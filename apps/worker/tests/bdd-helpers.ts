@@ -129,9 +129,9 @@ export function bootBDDWorker(): {
 import type { AuthResult, BDDAuthHelper } from '../../../specs/support/bdd-auth-state.js';
 
 /**
-  * Crea un BDDAuthHelper fresco con Redis mock, NonceManager y SiweVerifier.
-  * Cada llamada resetea mocks internos — intended for per-scenario use.
-  */
+ * Creates a fresh BDDAuthHelper with Redis mock, NonceManager, and SiweVerifier.
+ * Each call resets internal mocks — intended for per-scenario use.
+ */
 export function bootBDDAuthHelper(): BDDAuthHelper {
   const redis = new Redis();
   const nonceManager = new NonceManager(redis);
@@ -154,10 +154,21 @@ export function makePlayerFactory(): (tierId?: number, gameType?: GameType) => B
   };
 }
 
-/**
- * Add two players to the queue and return both.
- * Useful when a match requires exactly two players in the same bucket.
- */
+// ── BDD Vault helper ──────────────────────────────────────────────────
+
+import { TestableVault } from '../src/testable-vault.js';
+
+interface BDDVaultFactory {
+  create(): TestableVault;
+}
+
+export function bootBDDVaultHelper(): BDDVaultFactory {
+  return {
+    create: () => new TestableVault(),
+  };
+}
+
+// ── Predefined players ───────────────────────────────────────────────
 export async function seededMatch(
   matchmaking: MatchmakingQueue,
   tierId: number,
