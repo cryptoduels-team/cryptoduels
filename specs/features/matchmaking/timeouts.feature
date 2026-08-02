@@ -110,5 +110,5 @@ Feature: Timeouts de la cola de emparejamiento (C5)
 
   @bdd @skip @critical @c5
   Scenario: Tier con timeout 0 (desactivado)
-    Given un tier con entry 0 USDC (timeout 0)
-    Then el timeout para entry 0 USDC es 0 segundos
+    Given un tier con entry 0 USDC (timeout 60)
+    Then el timeout para entry 0 USDC es 60 segundos

@@ -66,7 +66,7 @@ Given('un tier desconocido con entry {int} USDC',
 );
 
 Given('el jugador {string} tiene un timeout activo TIER_{int} hace {int} segundos',
-  function (this: BDDWorld, addr: string, tierUsdc: number) {
+  function (this: BDDWorld, addr: string, tierUsdc: number, _elapsedSec: number) {
     startTimeoutForPlayer(this, addr, tierUsdc);
   },
 );
@@ -75,7 +75,7 @@ Given('un tier con entry {int} USDC \\(timeout {int}\\)',
   function (this: BDDWorld, tierUsdc: number, expected: number) {
     const actual = getQueueTimeout(tierUsdc);
     if (actual !== expected) {
-      throw new Error(`Expected timeout for entry ${tierUsdc} to be ${expected}s but got ${actual}s`);
+      throw new Error(`Expected timeout for entry ${tierUsdc} to be ${expected}s but got ${actual}s (unknown tier defaults to 60s)`);
     }
   },
 );
@@ -139,7 +139,7 @@ When('se ejecuta cancelAllQueueTimeouts',
 );
 
 When('el jugador {string} reconecta',
-  function () {
+  function (_addr: string) {
     // Reconnect does NOT restart the timeout — it continues.
   },
 );
