@@ -80,6 +80,18 @@ Given('un tier con entry {int} USDC \\(timeout {int}\\)',
   },
 );
 
+Given('jugadores con entradas vencidas en TIER_{int}',
+  function (_tierId: number) {
+    // No-op: @skip scenario — requires Redis mock with Lua script support.
+  },
+);
+
+Given('jugadores con entradas vencidas en TIER_{int} con notificacion',
+  function (_tierId: number) {
+    // No-op: @skip scenario — requires Redis mock with Lua script support.
+  },
+);
+
 // ── When ────────────────────────────────────────────────────────────
 
 When('el jugador {string} entra en cola TIER_{int}',
@@ -151,8 +163,14 @@ When('se agotan MAX_REARM_RETRIES intentos',
 );
 
 When('se ejecuta expireStaleQueueEntries en TIER_{int}',
-  function () {
+  function (_tierId: number) {
     // No-op: @skip scenario — requires Redis mock with Lua script support.
+  },
+);
+
+When('el timeout falla repetidamente',
+  function () {
+    // No-op: @skip scenario — requires fake timers unavailable in Cucumber runner.
   },
 );
 
