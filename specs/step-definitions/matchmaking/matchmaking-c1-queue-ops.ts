@@ -87,6 +87,8 @@ Given(
       gameType,
     );
     this.state.inQueue = result.success;
+    this.state.tier = tierId;
+    this.state.gameType = gameType;
     this.state.wsMessages.push({
       type: 'queue:joined',
       payload: { address, gameType, tier: tierId, position: result.success ? result.position : 0 },
@@ -128,6 +130,7 @@ When(
     );
     this.state.player1 = player;
     this.state.tier = tierId;
+    this.state.gameType = undefined;
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
       type: 'queue:joined',
@@ -150,6 +153,7 @@ When(
     );
     this.state.player1 = player;
     this.state.tier = tierId;
+    this.state.gameType = gameType;
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
       type: 'queue:joined',
