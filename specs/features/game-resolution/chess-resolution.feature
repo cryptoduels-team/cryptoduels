@@ -88,7 +88,7 @@ Feature: Resolucion de duelos de ajedrez
     Then el hash del replay log es determinista
     And el hash del replay log es no vacio
 
-  // ── NEW: Insufficient material draw ───────────────────────────────────
+  # ── NEW: Insufficient material draw ───────────────────────────────────
 
   @bdd @game-resolution @chess
   Scenario: Chess duel — empate por material insuficiente (rey vs rey)
@@ -98,7 +98,7 @@ Feature: Resolucion de duelos de ajedrez
     Then el resultado es "draw" por insufficient_material
     And ambos reciben refund del prize pool (sin fee)
 
-  // ── NEW: Draw by agreement ───────────────────────────────────────────
+  # ── NEW: Draw by agreement ───────────────────────────────────────────
 
   @bdd @game-resolution @chess
   Scenario: Chess duel — empate por mutuo acuerdo
@@ -108,7 +108,7 @@ Feature: Resolucion de duelos de ajedrez
     Then el resultado es "draw" por draw_agreement
     And ambos reciben refund del prize pool (sin fee)
 
-  // ── NEW: Engine detection — @critical ─────────────────────────────────
+  # ── NEW: Engine detection — @critical ─────────────────────────────────
 
   @bdd @game-resolution @chess @critical
   Scenario: Chess anti-cheat — deteccion de uso de engine (Stockfish)
@@ -121,7 +121,7 @@ Feature: Resolucion de duelos de ajedrez
     And P2 recibe 100% del prize pool
     And se registra { event: "anti-cheat", action: "engine-detected", playerId: "engine", confidence: 0.98 }
 
-  // ── NEW: Timing detection ────────────────────────────────────────────
+  # ── NEW: Timing detection ────────────────────────────────────────────
 
   @bdd @game-resolution @chess
   Scenario: Chess anti-cheat — deteccion por timing (< 200ms de forma consistente)
@@ -132,7 +132,7 @@ Feature: Resolucion de duelos de ajedrez
     And se registra { event: "anti-cheat", action: "timing-anomaly", playerId: "timing", avgMoveTime: "150ms" }
     And P1 recibe 1 warning (3 warnings → forfeit auto)
 
-  // ── NEW: Multi-game flagging ─────────────────────────────────────────
+  # ── NEW: Multi-game flagging ─────────────────────────────────────────
 
   @bdd @game-resolution @chess
   Scenario: Chess anti-cheat — multi-game flagging (patron en 5 duelos)
@@ -143,7 +143,7 @@ Feature: Resolucion de duelos de ajedrez
     And el 5º duelo se resuelve: P1 forfeits, P2 recibe 100%
     And se registra { event: "anti-cheat", action: "multi-game-flagging", playerId: "multi", gamesAnalyzed: 5 }
 
-  // ── NEW: Post-game analysis ──────────────────────────────────────────
+  # ── NEW: Post-game analysis ──────────────────────────────────────────
 
   @bdd @game-resolution @chess
   Scenario: Chess post-game analysis (engine match check)
@@ -153,7 +153,7 @@ Feature: Resolucion de duelos de ajedrez
     Then se registra { event: "anti-cheat", action: "post-game-review", playerId: "postgame", engineMatch: "70%" }
     And si engineMatch > 90% → se marca como "post-game engine suspect" para revision manual
 
-  // ── NEW: resolveSkillDuel on-chain flow ──────────────────────────────
+  # ── NEW: resolveSkillDuel on-chain flow ──────────────────────────────
 
   @bdd @game-resolution @chess
   Scenario: Chess — resolveSkillDuel on-chain tras checkmate
@@ -164,7 +164,7 @@ Feature: Resolucion de duelos de ajedrez
     And fee se distribuye según tier.feeBps (20% RON, 20% Treasury, 60% Ops)
     And ambos jugadores reciben WS "duel-resolved" { type: "chess", winner: "P1", method: "checkmate" }
 
-  // ── NEW: resolveSkillDuelDraw on-chain flow ──────────────────────────
+  # ── NEW: resolveSkillDuelDraw on-chain flow ──────────────────────────
 
   @bdd @game-resolution @chess
   Scenario: Chess — resolveSkillDuelDraw on-chain (refund total, 0 fee)
@@ -176,7 +176,7 @@ Feature: Resolucion de duelos de ajedrez
     And fee = 0 (no se cobra fee en empate)
     And ambos jugadores reciben WS "duel-resolved" { type: "chess", result: "draw" }
 
-  // ── NEW: Anti-cheat → forfeiture flow — @critical ────────────────────
+  # ── NEW: Anti-cheat → forfeiture flow — @critical ────────────────────
 
   @bdd @game-resolution @chess @critical
   Scenario: Chess anti-cheat → forfeiture automática
