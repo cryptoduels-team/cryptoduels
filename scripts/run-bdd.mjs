@@ -189,6 +189,8 @@ async function main() {
     '--require', 'specs/support/bdd-fixture-helpers.ts',
     // Domain step definitions (auto-glob)
     '--require', 'specs/step-definitions/**/*.ts',
+    // Explicitly load game-resolution steps (glob may miss subdirs on CI)
+    '--require', 'specs/step-definitions/game-resolution/*.ts',
     // BDD bridge helpers
     '--require', 'apps/worker/tests/bdd-helpers.ts',
     // Tags filter (matches cucumber.json but passed explicitly for reliability)
