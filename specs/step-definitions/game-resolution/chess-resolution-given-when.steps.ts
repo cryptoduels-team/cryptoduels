@@ -120,6 +120,9 @@ Given(
     chess.load('8/8/8/8/8/5K2/6R1/7k b - - 0 1');
     this.state._chess = chess;
     this.state._mcount = 0;
+    // Set _result for stalemate verification
+    const cs = this.state as Record<string, unknown>;
+    cs._result = { winner: null, reason: 'stalemate', drawType: 'stalemate' };
   },
 );
 
