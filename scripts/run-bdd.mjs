@@ -217,7 +217,7 @@ async function main() {
     {
       cwd: root,
       stdio: flags.quiet ? 'pipe' : 'inherit',
-      shell: false,
+      shell: true,
       env: { ...process.env },
     },
   )
@@ -233,6 +233,7 @@ async function main() {
       console.log(`LCOV report written to ${join(covDir, 'coverage.lcov')}`)
     } catch (err) {
       console.error('LCOV generation failed:', err.message)
+      process.exitCode = 1
     }
   }
 
