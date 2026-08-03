@@ -471,18 +471,21 @@ Then(
   },
 );
 
+/** Assert conservation invariant: prize + fee == pot (BigInt exact). */
+function assertConservationInvariant(calc: { prize: bigint; fee: bigint; pot: bigint }, label: string): void {
+  if (calc.prize + calc.fee !== calc.pot) {
+    throw new Error(
+      `${label}: prize(${calc.prize}) + fee(${calc.fee}) = ${calc.prize + calc.fee} != pot(${calc.pot})`,
+    );
+  }
+}
+
 Then(
   /^no hay pérdida de precisión con BigInt(?:.*)?$/,
   function (this: BDDWorld) {
     const calc = this.state.prizeCalc;
-    if (!calc) {
-      throw new Error('No hay resultado de cálculo de premio');
-    }
-    if (calc.prize + calc.fee !== calc.pot) {
-      throw new Error(
-        `Pérdida de precisión: prize(${calc.prize}) + fee(${calc.fee}) = ${calc.prize + calc.fee} != pot(${calc.pot})`,
-      );
-    }
+    if (!calc) throw new Error('No hay resultado de cálculo de premio');
+    assertConservationInvariant(calc, 'Pérdida de precisión');
   },
 );
 
@@ -490,14 +493,8 @@ Then(
   /^no hay pérdida de precisión en pools grandes(?:.*)?$/,
   function (this: BDDWorld) {
     const calc = this.state.prizeCalc;
-    if (!calc) {
-      throw new Error('No hay resultado de cálculo de premio');
-    }
-    if (calc.prize + calc.fee !== calc.pot) {
-      throw new Error(
-        `Pérdida de precisión en pool grande: ${calc.prize + calc.fee} != ${calc.pot}`,
-      );
-    }
+    if (!calc) throw new Error('No hay resultado de cálculo de premio');
+    assertConservationInvariant(calc, 'Pérdida de precisión en pool grande');
   },
 );
 

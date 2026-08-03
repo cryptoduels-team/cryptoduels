@@ -241,7 +241,7 @@ async function main() {
     try {
       const report = JSON.parse(await readFile(join(root, 'reports', 'cucumber-report.json'), 'utf-8'))
       const stats  = report.stats ?? {}
-      const total  = (stats.passed ?? 0) + (stats.unpassed ?? 0)
+      const total  = (stats.passed ?? 0) + (stats.failed ?? 0)
       const passRate = total > 0 ? (stats.passed ?? 0) / total : 0
       if (passRate < 0.9) {
         console.error(
