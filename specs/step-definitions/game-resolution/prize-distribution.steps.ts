@@ -644,9 +644,9 @@ Then(
 );
 
 Then(
-  /^cada jugador recibe (\d+) satoshis de vuelta(?:.*)?$/,
+  /^cada jugador recibe (\d+(?:_\d+)*) satoshis de vuelta(?:.*)?$/,
   function (this: BDDWorld, amountStr: string) {
-    const amount = BigInt(amountStr);
+    const amount = BigInt(amountStr.replace(/_/g, ''));
     const draw = this.state.drawRefund;
     if (!draw) {
       throw new Error('No hay resultado de draw configurado');

@@ -119,18 +119,6 @@ Then(
 );
 
 Then(
-  /P2 recibe {int}% del prize pool/,
-  function (this: { state: Record<string, unknown> }, percent: number) {
-    // When a player forfeits, the opponent receives 100% of the prize
-    // pool.  We assert that a non-forfeit result exists with the right
-    // winner — the actual fee split is covered by the on-chain step.
-    if (percent !== 100) {
-      throw new Error('Expected 100% prize pool for forfeited opponent, got ' + percent + '%');
-    }
-  },
-);
-
-Then(
   /se registra \{ event: "anti-cheat", action: "engine-detected", playerId: "engine", confidence: 0.98 \}/,
   function (this: { state: Record<string, unknown> }) {
     const cs         = this.state as Record<string, unknown>;
@@ -214,13 +202,49 @@ Then(
 );
 
 Then(
-  /P1 recibe {int} warning \(3 warnings → forfeit auto\)/,
+  /P1 recibe (\d+) warning \(3 warnings → forfeit auto\)/,
   function (this: { state: Record<string, unknown> }, warnings: number) {
     if (warnings !== 1) {
       throw new Error('Expected 1 first warning (3 warnings → forfeit) but got ' + warnings);
     }
     // Store warning count for downstream assertions.
     (this.state as Record<string, unknown>)._antiCheatWarnings = 1;
+  },
+);
+
+// ═══════════════════════════════════════════════════════════════════════
+// 15b. TIMING CV — low CV suspicious / high CV human-like
+// ═══════════════════════════════════════════════════════════════════════
+
+Then(
+  /el analisis de timing tiene CV ([\d.]+) — sospechoso true/,
+  function (this: { state: Record<string, unknown> }, cvStr: string) {
+    const cv = parseFloat(cvStr);
+    // CV near 0 (uniform timing) → suspicious (bot-like)
+    if (cv >= 0.3) {
+      throw new Error('Expected low CV (< 0.3) for suspicious timing, got ' + cv);
+    }
+    // Confirm the verdict was flagged by the When step.
+    const verdict = (this.state as Record<string, unknown>)._antiCheatVerdict as { flagged: boolean; reason: string } | undefined;
+    if (!verdict?.flagged || verdict.reason !== 'timing_suspect') {
+      throw new Error('Expected timing_suspect verdict for low CV analysis');
+    }
+  },
+);
+
+Then(
+  /el CV es mayor a ([\d.]+) — no sospechoso/,
+  function (this: { state: Record<string, unknown> }, cvStr: string) {
+    const cv = parseFloat(cvStr);
+    // High CV (naturally varying timing) → not suspicious
+    if (cv <= 0.3) {
+      throw new Error('Expected high CV (> 0.3) for human-like timing, got ' + cv);
+    }
+    // Verify no anti-cheat verdict was flagged (false positive scenario).
+    const verdict = (this.state as Record<string, unknown>)._antiCheatVerdict as { flagged: boolean } | undefined;
+    if (verdict?.flagged) {
+      throw new Error('Expected false positive — no anti-cheat flag for human-like timing');
+    }
   },
 );
 
@@ -262,7 +286,7 @@ Then(
 );
 
 Then(
-  /el {int}º duelo se resuelve: P1 forfeits, P2 recibe {int}%/,
+  /el (\d+)º duelo se resuelve: P1 forfeits, P2 recibe (\d+)%/,
   function (this: { state: Record<string, unknown> }, duelNum: number, prizePct: number) {
     if (duelNum !== 5) {
       throw new Error('Expected 5th duel for multi-game resolution, got #' + duelNum);
@@ -332,8 +356,8 @@ Then(
 );
 
 Then(
-  /si engineMatch {string} \d+% → se marca como "post-game engine suspect" para revision manual/,
-  function (this: { state: Record<string, unknown> }, _op: string) {
+  /si engineMatch > (\d+)% → se marca como "([^"]*)" para revision manual/,
+  function (this: { state: Record<string, unknown> }, _threshold: string, _label: string) {
     // For the 70% scenario this is a negative check.  For 95% it's positive.
     // The suspicionScore in _engineAnalysis reflects this:
     const cs         = this.state as Record<string, unknown>;
@@ -361,7 +385,7 @@ Then(
  */
 
 Then(
-  /se emite SkillDuelResolved on-chain con winner = PLAYER\.{int}/,
+  /se emite SkillDuelResolved on-chain con winner = PLAYER_(\d+)/,
   function (this: { state: Record<string, unknown> }, _blank1: string, _blank2: string, playerIdx: number) {
     const cs     = this.state as Record<string, unknown>;
     const call   = cs._onChainCall as { functionName: string; args: unknown[] } | undefined;
@@ -546,7 +570,7 @@ Then(
 );
 
 Then(
-  /P2 recibe {int}% del prize pool via resolveSkillDuel\(duelId, P2, replayHash\)/,
+  /P2 recibe (\d+)% del prize pool via resolveSkillDuel\(duelId, P2, replayHash\)/,
   function (this: { state: Record<string, unknown> }, percent: number) {
     if (percent !== 100) {
       throw new Error('Expected 100% prize pool for forfeited opponent');

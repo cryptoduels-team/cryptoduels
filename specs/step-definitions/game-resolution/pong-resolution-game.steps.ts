@@ -173,6 +173,23 @@ Given(
 );
 
 Given(
+  /^el tiempo restante es (\d+)ms\s*\(([^)]+)\)/,
+  function (this: BDDWorld, _msStr: string, _desc: string) {
+    // Negative time scenario with description — use the generic negative pattern below.
+    // This step specifically matches the "(muerte subita en curso)" form.
+  },
+);
+
+Given(
+  /^el tiempo restante es (-\d+)ms(?:.*)$/,
+  function (this: BDDWorld, msStr: string) {
+    const s = getScenario.call(this);
+    if (!s.state) throw new Error('No game created yet');
+    s.state.timeRemainingMs = parseInt(msStr, 10);
+  },
+);
+
+Given(
   /^el timer de grace period ya expiro$/,
   function (this: BDDWorld) {
     const s = getScenario.call(this);
@@ -245,7 +262,26 @@ When(
 );
 
 When(
-  /^el motor del worker avanza la simulacion (\d+) ticks$/,
+  /^player1 envia paddle_input con targetY=(\d+), sequenceNumber=(\d+)$/,
+  function (this: BDDWorld, targetYStr: string, seqStr: string) {
+    const s = getScenario.call(this);
+    if (!s.state) throw new Error('No game created yet');
+    const targetY = parseInt(targetYStr, 10);
+    const seq = parseInt(seqStr, 10);
+
+    /** Next sequence number: one higher than last processed by the manager. */
+    const nextSeq = s.state.lastProcessedSeq.p1 + seq;
+
+    s.manager!.handleInput(
+      ADDRESS_P1,
+      makeInput(1, nextSeq, targetY),
+      s.mockWs1 as never,
+    );
+  },
+);
+
+When(
+  /^el motor del worker avanza la simulacion (\d+) tick(?:s)?$/,
   function (this: BDDWorld, tickCountStr: string) {
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
@@ -651,6 +687,24 @@ Then(
     if (secondHash !== firstHash) {
       throw new Error(
         `Hash mismatch: first="${firstHash}", recomputed="${secondHash}" — cross-V8 determinism broken`,
+      );
+    }
+  },
+);
+
+// ── Pong rejection / discard steps ────────────────────────────────
+
+Then(
+  /^el segundo pong se descarta con reason="([^"]*)"$/,
+  function (this: BDDWorld, expectedReason: string) {
+    const s = getScenario.call(this);
+    const rejectReason = s._rejectReason;
+    if (!rejectReason) {
+      throw new Error('Expected rejection reason but _rejectReason is null');
+    }
+    if (rejectReason !== expectedReason) {
+      throw new Error(
+        `Expected reject reason="${expectedReason}" but got "${rejectReason}"`,
       );
     }
   },

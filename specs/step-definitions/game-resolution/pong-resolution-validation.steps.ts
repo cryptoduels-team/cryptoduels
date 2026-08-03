@@ -267,6 +267,7 @@ When(
     // Reject the retry — same requestId should be idempotent (drop).
     s._handleInputResults.push(false);
     // Keep acceptedCount at 1 (first pong was accepted, second was dropped).
+    s._rejectReason = 'duplicate-request-id';
   },
 );
 

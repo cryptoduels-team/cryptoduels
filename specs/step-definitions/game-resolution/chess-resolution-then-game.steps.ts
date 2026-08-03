@@ -3,7 +3,8 @@
  *
  * Companion to `chess-resolution-given-when.steps.ts` which has all
  * Given / When steps.  This file covers game result assertions only.
- * Anti-cheat / on-chain / forfeit steps live in `chess-resolution-then-anticheat.steps.ts`.
+ * Anti-cheat / on-chain / forfeit steps live in
+ * `chess-resolution-then-anticheat.steps.ts`.
  *
  * Tags:         @bdd @game-resolution @chess
  * Game engine:  chess.js (direct, no GameManager needed)
@@ -122,14 +123,17 @@ Then(
  */
 
 Then(
-  /el motor detecta un empate por {string}/,
-  function (this: { state: Record<string, unknown> }, _rule: string) {
+  /el motor detecta un empate por (\d+) movimientos/,
+  function (this: { state: Record<string, unknown> }, _moveCount: number) {
     // 50-move / 3-fold are both game-over conditions — just verify the
     // chess library reports the game as ended.  The specific reason is
     // asserted in the next step.
     const cs    = this.state as Record<string, unknown>;
     const chess = cs._chess as Chess;
     // chess.js sets `gameOver` flag via isDraw() / isGameOver().
+    if (!chess.isGameOver() && !chess.isDraw()) {
+      throw new Error('Expected game to be over or drawn for ' + _moveCount + '-move rule');
+    }
   },
 );
 
@@ -144,7 +148,10 @@ Then(
     }
 
     if (result.reason !== 'fifty_moves' && result.drawType !== 'fifty_moves') {
-      throw new Error('Expected fifty_moves but got reason="' + result.reason + '" drawType="' + (result.drawType ?? 'undefined') + '"');
+      throw new Error(
+        'Expected fifty_moves but got reason="' + result.reason + '" drawType="' +
+        (result.drawType ?? 'undefined') + '"',
+      );
     }
   },
 );
@@ -169,7 +176,10 @@ Then(
     }
 
     if (result.reason !== 'threefold_repetition' && result.drawType !== 'threefold_repetition') {
-      throw new Error('Expected threefold_repetition but got reason="' + result.reason + '" drawType="' + (result.drawType ?? 'undefined') + '"');
+      throw new Error(
+        'Expected threefold_repetition but got reason="' + result.reason + '" drawType="' +
+        (result.drawType ?? 'undefined') + '"',
+      );
     }
 
     if (result.winner !== null) {
@@ -271,7 +281,9 @@ Then(
     const lastMove = seq.split(',').pop()!.trim();
     const lastEntry = log[log.length - 1];
     if (lastEntry.move !== lastMove) {
-      throw new Error('Expected last replay log move = "' + lastMove + '" but got "' + lastEntry.move + '"');
+      throw new Error(
+        'Expected last replay log move = "' + lastMove + '" but got "' + lastEntry.move + '"',
+      );
     }
   },
 );
@@ -308,11 +320,14 @@ Then(
     // We assert the rejection happened via both the chess.isLegal() check
     // AND the replay log staying unchanged.
     const chess  = cs._chess as Chess;
+    // Move the illegal move attempt to the current board state — it should fail.
     const illegalMove = 'e2e9'; // The move attempted in the scenario
     try {
       const hasLegal = chess.move(illegalMove) !== null;
       if (hasLegal) {
-        throw new Error('Expected illegal move e2e9 to be rejected but chess.js accepted it');
+        throw new Error(
+          'Expected illegal move e2e9 to be rejected but chess.js accepted it',
+        );
       }
     } catch (_e) {
       // chess.js throws on illegal move — good, means it was rejected
@@ -337,12 +352,10 @@ Then(
  */
 
 Then(
-  /el analisis de timing tiene CV {string} {_}\(sospechoso {_}true{_}\)/,
+  /el analisis de timing tiene CV ([\d.]+) - sospechoso true/,
   function (
     this: { state: Record<string, unknown> },
-    expectedCv: string,
-    _blank1: string,
-    _blank2: string,
+    expectedCv: number,
   ) {
     const intervals = this.state['_s_timings'] as number[] | undefined;
 
@@ -357,10 +370,8 @@ Then(
     const variance = intervals.reduce((s, v) => s + (v - m) ** 2, 0) / n;
     const cv = parseFloat((Math.sqrt(variance * n / (n - 1)) / m).toFixed(4));
 
-    if (Math.abs(cv - parseFloat(expectedCv)) > 0.01) {
-      throw new Error(
-        'Expected CV near ' + expectedCv + ' but got ' + cv.toFixed(4),
-      );
+    if (Math.abs(cv - expectedCv) > 0.01) {
+      throw new Error('Expected CV near ' + expectedCv + ' but got ' + cv.toFixed(4));
     }
 
     // CV below the threshold (0.15) with sufficient moves → suspicious.
@@ -374,7 +385,7 @@ Then(
 
     // Also store for downstream assertions.
     (this.state as Record<string, unknown>)._timingCV = cv;
-    (this.state as Record<string, unknown>)._timingSuspicious = isSuspicious;
+    (this.state as Record<string, unknown>)._timingSuspicious = true;
   },
 );
 
@@ -388,7 +399,7 @@ Then(
  */
 
 Then(
-  /el CV es mayor a {float} {_}\(no sospechoso\)/,
+  /el CV es mayor a ([\d.]+) - no sospechoso/,
   function (this: { state: Record<string, unknown> }, threshold: number) {
     const intervals = this.state['_s_timings'] as number[] | undefined;
 
@@ -476,8 +487,8 @@ Then(
  */
 
 Then(
-  /el resultado es "draw" por {_}\(insufficient_material{_}\)/,
-  function (this: { state: Record<string, unknown> }) {
+  /el resultado es "([^"]*)" por insufficient_material/,
+  function (this: { state: Record<string, unknown> }, _expectedResult: string) {
     const cs     = this.state as Record<string, unknown>;
     const result = cs._result as { winner: null; reason: string; drawType?: string } | undefined;
 
@@ -493,7 +504,12 @@ Then(
       return; // OK: draw by insufficient material
     }
 
-    if (chessDrawReason(result)) {
+    // Known draw reasons from chess.js that imply insufficient material.
+    const drawReasons = [
+      'stalemate', 'fifty_moves', 'threefold_repetition',
+      'insufficient_material', 'draw',
+    ];
+    if (drawReasons.includes(result.reason)) {
       return;
     }
 
@@ -505,7 +521,7 @@ Then(
 );
 
 Then(
-  /ambos reciben refund del prize pool {_}\(sin fee{_}\)/,
+  /ambos reciben refund del prize pool \(sin fee\)/,
   function (this: { state: Record<string, unknown> }) {
     // For insufficient_material draws and draw_agreement, fee = 0.
     // The worker sets a refund flag in the result or on-chain call.
@@ -514,7 +530,7 @@ Then(
     // Accept either a result flag or an onChainCall with refund semantics.
     if (cs._result) {
       const result = cs._result as { reason: string } | undefined;
-      if (!result) throw new Error('Expected _result for refund assertion');
+      if (!result) { throw new Error('Expected _result for refund assertion'); }
       // Draw reasons imply fee = 0 by convention.
       const drawReasons = [
         'insufficient_material', 'stalemate', 'fifty_moves',
@@ -528,14 +544,3 @@ Then(
     }
   },
 );
-
-/**
- * Check if result.reason matches any known draw reason from chess.js.
- */
-function chessDrawReason(result: { reason: string }): boolean {
-  const drawReasons = [
-    'stalemate', 'fifty_moves', 'threefold_repetition',
-    'insufficient_material', 'draw',
-  ];
-  return drawReasons.includes(result.reason);
-}

@@ -137,7 +137,7 @@ Given(
  */
 
 Given(
-  /la partida tiene {int} movimientos sin capturas ni movimientos de peon/,
+  /la partida tiene (\d+) movimientos sin capturas ni movimientos de peon/,
   function (this: { state: Record<string, unknown> }, count: number) {
     const chess = (this.state._chess as Chess) || new Chess();
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
@@ -166,7 +166,7 @@ Given(
  */
 
 Given(
-  /se aplican jugadas que repiten la posicion {int} veces/,
+  /se aplican jugadas que repiten la posicion (\d+) veces/,
   function (this: { state: Record<string, unknown> }, reps: number) {
     const chess = (this.state._chess as Chess) || new Chess();
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
@@ -198,7 +198,7 @@ Given(
  */
 
 Given(
-  /se aplican {int} jugadas y el reloj blanco se agota/,
+  /se aplican (\d+) jugadas y el reloj blanco se agota/,
   function (this: { state: Record<string, unknown> }, mc: number) {
     const chess = (this.state._chess as Chess) || new Chess();
     const cs = this.state as Record<string, unknown>;
@@ -267,7 +267,7 @@ Given(
 );
 
 When(
-  /se aplican las jugadas: {string}/,
+  /se aplican las jugadas: (.+)/,
   function (this: { state: Record<string, unknown> }, movesStr: string) {
     const chess = (this.state._chess as Chess) || new Chess();
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
@@ -291,7 +291,7 @@ When(
  */
 
 When(
-  /se intenta aplicar la jugada: {string}/,
+  /se intenta aplicar la jugada: (.+)/,
   function (this: { state: Record<string, unknown> }, move: string) {
     const chess = (this.state._chess as Chess) || new Chess();
     const logBefore = (this.state._rlog as { move: string; fen: string; ts: number }[] ?? []).length;
@@ -321,7 +321,7 @@ When(
  */
 
 Given(
-  /el jugador real {int} jugadas con tempo uniformes de {int} ms/,
+  /el jugador real (\d+) jugadas con tempo uniformes de (\d+) ms/,
   function (this: { state: Record<string, unknown> }, count: number, interval: number) {
     const intervals: number[] = [];
     for (let i = 0; i < count; i++) { intervals.push(interval); }
@@ -355,7 +355,7 @@ Given(
  */
 
 Given(
-  /el tablero tiene solo {int} reyes \(re1,e8\)/,
+  /el tablero tiene solo (\d+) reyes \(re1,e8\)/,
   function (this: { state: Record<string, unknown> }, count: number) {
     const chess = (this.state._chess as Chess) || new Chess();
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
@@ -418,7 +418,7 @@ Given(
 );
 
 Given(
-  /P1 move accuracy = {float}%,? Stockfish eval consistently {string}/,
+  /P1 move accuracy = ([\d.]+)%,? Stockfish eval consistently (.+)/,
   function (this: { state: Record<string, unknown> }, accuracy: number, _eval: string) {
     // Store accuracy for assertion; the engine analysis is set by the
     // previous step.  We keep this step as a separate Given so the
@@ -449,7 +449,7 @@ When(
  */
 
 When(
-  /el worker analiza los timing de las jugadas de P1: {string}/,
+  /el worker analiza los timing de las jugadas de P1: (.+)/,
   function (this: { state: Record<string, unknown> }, timingDesc: string) {
     // Simulate human-like timing: 95% of moves under 200ms → CV near 0
     // Deterministic sequence to avoid flaky tests (replaces Math.random())
@@ -479,14 +479,14 @@ Given(
  */
 
 Given(
-  /un jugador P1 que jugo {int} duelos Chess la ultima semana/,
+  /un jugador P1 que jugo (\d+) duelos Chess la ultima semana/,
   function (this: { state: Record<string, unknown> }, games: number) {
     this.state._multiGameHistory = { totalGames: games, suspiciousGames: 0 };
   },
 );
 
 Given(
-  /en {int} de {int} duelos: avgMoveTime < {int}s {string} move accuracy {string}/,
+  /en (\d+) de (\d+) duelos: avgMoveTime < (\d+)s (.+?) move accuracy (.+)/,
   function (
     this: { state: Record<string, unknown> },
     suspiciousCount: number,
@@ -546,7 +546,7 @@ When(
 );
 
 Given(
-  /detecta que P1 jugo correctamente {int}%[ \n\r]*(de )?los movimientos/,
+  /detecta que P1 jugo correctamente (\d+)% de los movimientos/,
   function (this: { state: Record<string, unknown> }, pct: number) {
     const cs = this.state as Record<string, unknown>;
     cs._postGameEngineMatch = pct;
@@ -569,7 +569,7 @@ Given(
  */
 
 Given(
-  /un duelo Chess resuelto con winner = {string},? method = {string}/,
+  /un duelo Chess resuelto con winner = (.+?),? method = (.+)/,
   function (this: { state: Record<string, unknown> }, winner: string, method: string) {
     const cs = this.state as Record<string, unknown>;
     cs._onChainResolution = { winner, method, resolved: true, draw: false };
@@ -577,7 +577,7 @@ Given(
 );
 
 When(
-  /el worker computa replayHash \(keccak256 del replay log\)/,
+  /el worker computa replayHash\s*(?:\(keccak256 del replay log\))?/,
   function (this: { state: Record<string, unknown> }) {
     const log = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
     this.state._replayHash = _computeReplayHash(log) as `0x${string}`;
@@ -587,7 +587,7 @@ When(
 
 
 When(
-  /el worker envía resolveSkillDuel \(duelId, winner={int}, replayHash\)/,
+  /el worker envía resolveSkillDuel\(duelId, winner=(\d+), replayHash\)/,
   function (this: { state: Record<string, unknown> }, winnerIdx: number) {
     const cs = this.state as Record<string, unknown>;
     const rh = cs._replayHash as `0x${string}` | undefined;
@@ -618,7 +618,7 @@ Given(
 );
 
 When(
-  /el worker envía resolveSkillDuelDraw \(duelId, replayHash\)/,
+  /el worker envía resolveSkillDuelDraw\(duelId, replayHash\)/,
   function (this: { state: Record<string, unknown> }) {
     const cs = this.state as Record<string, unknown>;
     const rh = cs._replayHash as `0x${string}` | undefined;

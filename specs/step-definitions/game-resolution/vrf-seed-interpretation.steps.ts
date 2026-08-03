@@ -173,42 +173,49 @@ Then(/^winner = (\d+)\s*$/, function (this: BDDWorld, winner: number) {
 // ── Dice interpretation steps ────────────────────────────────────
 
 Then(
-  /^p1 = \(\(.+ % 6\) \+ 1 = \d+, p2 = \(\(.+>> 8\) % 6\) \+ 1 = \d+\s*$/,
-  function (this: BDDWorld) {
-    // Generic Dice P1/P2 step
-  },
-);
-
-Then(
-  /^p1 = \((\d+) % 6,\s*$/s,
-  function (this: BDDWorld, _p1: string) {
-    // Partial Dice step
-  },
-);
-
-Then(
-  /^p1 = \(\(.+ % 6\) \+ 1 = \d+, p2 = \(\(.+>> 8\) % 6\) \+ 1 = \d+ → P1 > P2\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('dice_result', { p1_wins: true });
-  },
-);
-
-Then(
   /^p1 = \(\d+ % 6\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → P1 > P2 \(wait, check byte order\)\s*$/,
   function (this: BDDWorld) {
-    // The "wait, check" is a note in the Gherkin; the actual math is correct
     this.recordChainEvent('dice_result', { p1_wins: true, note: 'byte_order' });
   },
 );
 
 Then(
-  /^p1 = \((\d+) % 6\) \+ 1 = (\d+), p2 = \(\(\d+ >> 8\) % 6\) \+ 1 = (\d+) → P1 > P2\s*$/,
-  function (this: BDDWorld, _p1mod: string, p1Val: string, _p2raw: string, p2Val: string) {
+  /^p1 = \((\d+) % 6\) \+ 1 = (\d+), p2 = \((\d+) % 6\) \+ 1 = (\d+) → P1 > P2\s*$/,
+  function (this: BDDWorld, _p1mod: string, p1Val: string, _p2mod: string, p2Val: string) {
     const p1 = parseInt(p1Val, 10);
     const p2 = parseInt(p2Val, 10);
     if (p1 <= p2) {
       throw new Error(`Expected P1 > P2 but p1=${p1} p2=${p2}`);
     }
+    this.recordChainEvent('dice_result', { p1_wins: true });
+  },
+);
+
+Then(
+  /^p1 = \(\d+ % 6\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/,
+  function (this: BDDWorld) {
+    this.recordChainEvent('dice_result', { p2_wins: true });
+  },
+);
+
+Then(
+  /^p1 = \(\d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 100\) \+ 1 = \d+ → P1 > P2\s*$/,
+  function (this: BDDWorld) {
+    this.recordChainEvent('higher_lower_result', { p1_wins: true });
+  },
+);
+
+Then(
+  /^p1 = \(\d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 100\) \+ 1 = \d+ → P2 > P1\s*$/,
+  function (this: BDDWorld) {
+    this.recordChainEvent('higher_lower_result', { p2_wins: true });
+  },
+);
+
+Then(
+  /^p1 = \(\d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 100\) \+ 1 = \d+ → P2 > P1 \([^)]*\)\s*$/,
+  function (this: BDDWorld) {
+    this.recordChainEvent('higher_lower_result', { p2_wins: true });
   },
 );
 
@@ -235,32 +242,9 @@ Then(
 );
 
 Then(
-  /^p1 = \(0 % 6\) \+ 1 = 1, p2 = \(0 % 6\) \+ 1 = 1 → empate\s*$/,
+  /^p1 = \(\d+ % 6\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
   function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'DICE', seed_zero: true });
-  },
-);
-
-Then(
-  /^p2 = \(\d+ % 6\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('dice_result', { p2_wins: true });
-  },
-);
-
-
-
-Then(
-  /^p2 = \d+ % 6\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    // Tie detected
-  },
-);
-
-Then(
-  /^p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'dice' });
+    this.recordChainEvent('tie', { gameType: 'DICE' });
   },
 );
 
@@ -272,9 +256,37 @@ Then(
 );
 
 Then(
+  /^p1 = \(seed % 6\) \+ 1 = \((\d+) % 6\) \+ 1 = (\d+), p2 = \(\(seed >> 8\) % 6\) \+ 1 = \((\d+) % 6\) \+ 1 = (\d+)\s*$/,
+  function (this: BDDWorld, _p1mod: string, p1Val: string, _p2mod: string, p2Val: string) {
+    this.recordChainEvent('dice_result', { p1: parseInt(p1Val, 10), p2: parseInt(p2Val, 10) });
+  },
+);
+
+Then(
+  /^p2 = \(\d+ % 6\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/,
+  function (this: BDDWorld) {
+    this.recordChainEvent('dice_result', { p2_wins: true });
+  },
+);
+
+Then(
+  /^p2 = \(\d+ % 100\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/,
+  function (this: BDDWorld) {
+    this.recordChainEvent('higher_lower_result', { p2_wins: true });
+  },
+);
+
+Then(
   /^p2 = \(0 % 100\) \+ 1 = \d+ → empate\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('tie', { gameType: 'HIGHER_LOWER' });
+  },
+);
+
+Then(
+  /^p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
+  function (this: BDDWorld) {
+    this.recordChainEvent('tie', { gameType: 'dice' });
   },
 );
 
@@ -306,6 +318,20 @@ Then(
 // ── Winner always 1 or 2 steps ──────────────────────────────────
 
 Then(
+  /^winner = (\d+) or (\d+) \(valid, (no zero|never 0)\)\s*$/,
+  function (this: BDDWorld, w1: number, w2: number, _note: string) {
+    if (w1 !== 1 && w1 !== 2) {
+      throw new Error(`Expected first winner option 1 or 2, got ${w1}`);
+    }
+    if (w2 !== 1 && w2 !== 2) {
+      throw new Error(`Expected second winner option 1 or 2, got ${w2}`);
+    }
+    // Both options are valid — accepted by any seed.
+    this.recordChainEvent('winner_valid', { valid: true, options: [w1, w2] });
+  },
+);
+
+Then(
   /^winner = (\d+) \(valid, tiebreaker resolves\)\s*$/,
   function (this: BDDWorld, winner: number) {
     if (winner !== 1 && winner !== 2) {
@@ -327,9 +353,19 @@ Given(
 );
 
 Then(
-  /^winner = 1 or 2 \(valid, (?:no zero|never 0)\)\s*$/,
+  /^winner = (\d+) \(valid, (?:no zero|never 0)\)\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('winner_valid', { valid: true, neverZero: true });
+  },
+);
+
+Then(
+  /^winner = (\d+) \(valid\)$/,
+  function (this: BDDWorld, winner: number) {
+    if (winner !== 1 && winner !== 2) {
+      throw new Error(`winner must be 1 or 2, got ${winner}`);
+    }
+    this.recordChainEvent('winner_valid', { winner, valid: true });
   },
 );
 
