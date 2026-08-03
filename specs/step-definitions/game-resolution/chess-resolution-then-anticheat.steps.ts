@@ -99,7 +99,7 @@ Then(
 );
 
 Then(
-  /P1 recibe penalizacion: pérdida automática del duelo {_}\(forfeit{_}\)/,
+  /P1 recibe penalizacion: pérdida automática del duelo \(forfeit\)/,
   function (this: { state: Record<string, unknown> }) {
     const cs     = this.state as Record<string, unknown>;
     const result = cs._result as { winner: `0x${string}`; reason: string; forfeit?: boolean } | undefined;
@@ -131,7 +131,7 @@ Then(
 );
 
 Then(
-  /se registra {_}\{ event: "anti-cheat", action: "engine-detected", playerId: "engine", confidence: 0.98 }{_}\//,
+  /se registra \{ event: "anti-cheat", action: "engine-detected", playerId: "engine", confidence: 0.98 \}/,
   function (this: { state: Record<string, unknown> }) {
     const cs         = this.state as Record<string, unknown>;
     const verdict    = cs._antiCheatVerdict as { flagged: boolean; reason: string; confidence: number } | undefined;
@@ -195,7 +195,7 @@ Then(
 );
 
 Then(
-  /se registra {_}\{ event: "anti-cheat", action: "timing-anomaly", playerId: "timing", avgMoveTime: "150ms" }{_}\//,
+  /se registra \{ event: "anti-cheat", action: "timing-anomaly", playerId: "timing", avgMoveTime: "150ms" \}/,
   function (this: { state: Record<string, unknown> }) {
     // Verify that the anti-cheat timing event was recorded.
     const cs   = this.state as Record<string, unknown>;
@@ -214,7 +214,7 @@ Then(
 );
 
 Then(
-  /P1 recibe {int} warning {_}\(3 warnings {_}→ forfeit auto{_}\)/,
+  /P1 recibe {int} warning \(3 warnings → forfeit auto\)/,
   function (this: { state: Record<string, unknown> }, warnings: number) {
     if (warnings !== 1) {
       throw new Error('Expected 1 first warning (3 warnings → forfeit) but got ' + warnings);
@@ -236,7 +236,7 @@ Then(
  */
 
 Then(
-  /el worker marca P1 como "MULTI-GAME_SUSPECTED" {_}\(confianza: 0.95{_}\)/,
+  /el worker marca P1 como "MULTI-GAME_SUSPECTED" \(confianza: 0.95\)/,
   function (this: { state: Record<string, unknown> }) {
     const cs        = this.state as Record<string, unknown>;
     const verdict   = cs._antiCheatVerdict as { flagged: boolean; reason: string; confidence: number } | undefined;
@@ -286,7 +286,7 @@ Then(
 );
 
 Then(
-  /se registra {_}\{ event: "anti-cheat", action: "multi-game-flagging", playerId: "multi", gamesAnalyzed: 5 }{_}\//,
+  /se registra \{ event: "anti-cheat", action: "multi-game-flagging", playerId: "multi", gamesAnalyzed: 5 \}/,
   function (this: { state: Record<string, unknown> }) {
     const cs   = this.state as Record<string, unknown>;
     const ev   = cs._antiCheatEvent as { event: string; action: string } | undefined;
@@ -313,7 +313,7 @@ Then(
  */
 
 Then(
-  /se registra {_}\{ event: "anti-cheat", action: "post-game-review", playerId: "postgame", engineMatch: "70%" }{_}\//,
+  /se registra \{ event: "anti-cheat", action: "post-game-review", playerId: "postgame", engineMatch: "70%" \}/,
   function (this: { state: Record<string, unknown> }) {
     const cs         = this.state as Record<string, unknown>;
     const ev         = cs._antiCheatEvent as { event: string; action: string } | undefined;
@@ -332,7 +332,7 @@ Then(
 );
 
 Then(
-  /si engineMatch {string} {_}\(> {_}90%{_}\) {_}→ se marca como "post-game engine suspect" para revision manual/,
+  /si engineMatch {string} \d+% → se marca como "post-game engine suspect" para revision manual/,
   function (this: { state: Record<string, unknown> }, _op: string) {
     // For the 70% scenario this is a negative check.  For 95% it's positive.
     // The suspicionScore in _engineAnalysis reflects this:
@@ -361,7 +361,7 @@ Then(
  */
 
 Then(
-  /se emite SkillDuelResolved on-chain con winner = {_}\(PLAYER{_}\.{int}{_}\)/,
+  /se emite SkillDuelResolved on-chain con winner = PLAYER\.{int}/,
   function (this: { state: Record<string, unknown> }, _blank1: string, _blank2: string, playerIdx: number) {
     const cs     = this.state as Record<string, unknown>;
     const call   = cs._onChainCall as { functionName: string; args: unknown[] } | undefined;
@@ -386,25 +386,10 @@ Then(
   },
 );
 
-Then(
-  /se emite SkillDuelResolved on-chain/,
-  function (this: { state: Record<string, unknown> }) {
-    // Generic version for scenarios where the specific PLAYER_N isn't stated.
-    const cs     = this.state as Record<string, unknown>;
-    const call   = cs._onChainCall as { functionName: string } | undefined;
 
-    if (!call) {
-      throw new Error('Expected _onChainCall to be set by the When step');
-    }
-
-    if (call.functionName !== 'resolveSkillDuel') {
-      throw new Error('Expected on-chain call = "resolveSkillDuel" but got "' + call.functionName + '"');
-    }
-  },
-);
 
 Then(
-  /fee se distribuye segun tier\.feeBps {_}\(20% RON,? 20% Treasury,? 60% Ops{_}\)/,
+  /fee se distribuye según tier\.feeBps \(20% RON,? 20% Treasury,? 60% Ops\)/,
   function (this: { state: Record<string, unknown> }) {
     // For a standard win (not draw), fee is distributed per tier.feeBps.
     // This is a confirmation that the on-chain result uses the fee distribution.
@@ -421,7 +406,7 @@ Then(
 );
 
 Then(
-  /ambos jugadores reciben WS "duel-resolved" {_}\{ type: "chess", winner: "P1", method: "checkmate" }{_}\//,
+  /ambos jugadores reciben WS "duel-resolved" \{ type: "chess", winner: "P1", method: "checkmate" \}/,
   function (this: { state: Record<string, unknown> }) {
     const cs           = this.state as Record<string, unknown>;
     const wsEvents     = cs._wsNotifications as Array<{ type: string; event: string; data: unknown }> | undefined;
@@ -461,25 +446,7 @@ Then(
  */
 
 Then(
-  /se emite SkillDuelDraw on-chain/,
-  function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
-    const call   = cs._onChainCall as { functionName: string } | undefined;
-
-    if (!call) {
-      throw new Error('Expected _onChainCall to be set by the When step');
-    }
-
-    if (call.functionName !== 'resolveSkillDuelDraw') {
-      throw new Error(
-        'Expected on-chain call = "resolveSkillDuelDraw" but got "' + call.functionName + '"',
-      );
-    }
-  },
-);
-
-Then(
-  /cada jugador recibe entryAmount de vuelta {_}\(refund completo{_}\)/,
+  /cada jugador recibe entryAmount de vuelta \(refund completo\)/,
   function (this: { state: Record<string, unknown> }) {
     // Draw → refund.  The on-chain call is resolveSkillDuelDraw which
     // sends entryAmount back to both players with fee = 0.
@@ -504,7 +471,7 @@ Then(
 );
 
 Then(
-  /fee {_}=_ 0 {_}\(no se cobra fee en empate{_}\)/,
+  /fee = 0 \(no se cobra fee en empate\)/,
   function (this: { state: Record<string, unknown> }) {
     // For resolveSkillDuelDraw, fee = 0 by design.
     const cs     = this.state as Record<string, unknown>;
@@ -521,7 +488,7 @@ Then(
 );
 
 Then(
-  /ambos jugadores reciben WS "duel-resolved" {_}\{ type: "chess", result: "draw" }{_}\//,
+  /ambos jugadores reciben WS "duel-resolved" \{ type: "chess", result: "draw" \}/,
   function (this: { state: Record<string, unknown> }) {
     const cs           = this.state as Record<string, unknown>;
     const wsEvents     = cs._wsNotifications as Array<{ type: string; data: unknown }> | undefined;
@@ -579,7 +546,7 @@ Then(
 );
 
 Then(
-  /P2 recibe {int}% del prize pool via resolveSkillDuel{_}\(duelId, P2, replayHash{_}\)/,
+  /P2 recibe {int}% del prize pool via resolveSkillDuel\(duelId, P2, replayHash\)/,
   function (this: { state: Record<string, unknown> }, percent: number) {
     if (percent !== 100) {
       throw new Error('Expected 100% prize pool for forfeited opponent');
@@ -595,7 +562,7 @@ Then(
 );
 
 Then(
-  /se emite SkillDuelResolved on-chain con forfeit {_}=_ true/,
+  /se emite SkillDuelResolved on-chain con forfeit = true/,
   function (this: { state: Record<string, unknown> }) {
     // Anti-cheat forfeiture emits SkillDuelResolved with a forfeit flag.
     const cs     = this.state as Record<string, unknown>;

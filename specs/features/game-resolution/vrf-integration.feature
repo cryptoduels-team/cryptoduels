@@ -190,4 +190,4 @@ Feature: Resolucion de juegos instantaneos con VRF
     Given un duelo ACTIVE con duelId = 42
     When el Vault solicita VRF seed
     Then el vrfRequestHash se almacena en vrfRequestToDuelId mapping
-    And el mapping permite resolver el duelId desde el requestHash en el callbackn
+    And el mapping permite resolver el duelId desde el requestHash en el callback

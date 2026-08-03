@@ -14,7 +14,7 @@
  * Skill games (CHESS=3, PONG=4): skip VRF, resolve off-chain.
  */
 
-import { Then } from '@cucumber/cucumber';
+import { Given, Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── GameResolver.sol mirrors (pure functions, TypeScript) ──────────
@@ -173,7 +173,7 @@ Then(/^winner = (\d+)\s*$/, function (this: BDDWorld, winner: number) {
 // ── Dice interpretation steps ────────────────────────────────────
 
 Then(
-  /^p1 = \(\(.+ % 6\(\) \+ 1 = \d+, p2 = \(\(.+>>8,?\)\+ 1\) *=\ \d+\s*$/s,
+  /^p1 = \(\(.+ % 6\) \+ 1 = \d+, p2 = \(\(.+>> 8\) % 6\) \+ 1 = \d+\s*$/,
   function (this: BDDWorld) {
     // Generic Dice P1/P2 step
   },
@@ -187,14 +187,14 @@ Then(
 );
 
 Then(
-  /^p1 = \(\(.+ % 6\(\) \+ 1 = \d+, p2 = \(\(.+>> 8\(\) % 6\(\) \+ 1 = \d+ → P1 > P2\s*$/s,
+  /^p1 = \(\(.+ % 6\) \+ 1 = \d+, p2 = \(\(.+>> 8\) % 6\) \+ 1 = \d+ → P1 > P2\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('dice_result', { p1_wins: true });
   },
 );
 
 Then(
-  /^p1 = \(.+ % 6\(\) \+ 1 = \d+, p2 = \(.+>>8 % 6\.* \+ 1 = \d+ → P1 > P2 \(wait, check byte order\)\s*$/s,
+  /^p1 = \(\d+ % 6\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → P1 > P2 \(wait, check byte order\)\s*$/,
   function (this: BDDWorld) {
     // The "wait, check" is a note in the Gherkin; the actual math is correct
     this.recordChainEvent('dice_result', { p1_wins: true, note: 'byte_order' });
@@ -225,13 +225,6 @@ Then(
   },
 );
 
-Then(
-  /^p1 = \(\(.+% 100\.* \+ 1 = \d+, p2 = \(\(.+>> 8,\s*$/s,
-  function (this: BDDWorld) {
-    // Generic HigherLower P1/P2 step
-  },
-);
-
 // ── Tiebreaker steps ─────────────────────────────────────────────
 
 Then(
@@ -255,12 +248,7 @@ Then(
   },
 );
 
-Then(
-  /^p1 = \(\d+ % 6\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'DICE' });
-  },
-);
+
 
 Then(
   /^p2 = \d+ % 6\) \+ 1 = \d+ → empate\s*$/,
@@ -277,7 +265,7 @@ Then(
 );
 
 Then(
-  /^p1 = \d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
+  /^p1 = \(\d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 100\) \+ 1 = \d+ → empate\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('tie', { gameType: 'HIGHER_LOWER' });
   },
@@ -318,17 +306,28 @@ Then(
 // ── Winner always 1 or 2 steps ──────────────────────────────────
 
 Then(
-  /^winner = (\d+) \(valid\)\s*$/,
+  /^winner = (\d+) \(valid, tiebreaker resolves\)\s*$/,
   function (this: BDDWorld, winner: number) {
     if (winner !== 1 && winner !== 2) {
-      throw new Error(`winner must be 1 or 2 (never 0), got ${winner}`);
+      throw new Error(`winner must be 1 or 2, got ${winner}`);
     }
-    this.recordChainEvent('winner_valid', { winner, valid: true, neverZero: true });
+    this.recordChainEvent('winner_determined', { winner, valid: true, tiebreaker: true });
+  },
+);
+
+// ── Chess game step ────────────────────────────────────────────────────
+
+Given(
+  /^gameType = CHESS \(3\)\s*$/,
+  function (this: BDDWorld) {
+    if (this.state.duel) {
+      this.state.duel.gameType = 3;
+    }
   },
 );
 
 Then(
-  /^winner = 1 or 2 \(valid, no zero\)\s*$/,
+  /^winner = 1 or 2 \(valid, (?:no zero|never 0)\)\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('winner_valid', { valid: true, neverZero: true });
   },

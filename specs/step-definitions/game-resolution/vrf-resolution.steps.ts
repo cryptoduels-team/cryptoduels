@@ -90,11 +90,13 @@ Given(
   },
 );
 
+
+
 Given(
-  /^entryAmount = (\d+) \((.+)\)\s*$/,
-  function (this: BDDWorld, amountStr: string, _desc: string) {
+  /^duel\.status = ([A-Z_]+)\s*$/,
+  function (this: BDDWorld, status: string) {
     if (this.state.duel) {
-      this.state.duel.entryAmount = BigInt(amountStr);
+      (this.state.duel as unknown as Record<string, unknown>).status = status;
     }
   },
 );
@@ -204,6 +206,27 @@ Given(
       throw new Error('No duel to set ID');
     }
     this.state.duel.duelId = `DUEL-${duelNum.padStart(6, '0')}`;
+  },
+);
+
+// ── Generic Given Steps ───────────────────────────────────────────
+
+// Generic ACTIVE duel — only matches bare "un duelo ACTIVE DUEL-xxx" (no suffix)
+Given(
+  /^un duelo ACTIVE (DUEL-1)$/,
+  function (this: BDDWorld, _duelId: string) {
+    if (!this.state.duel) {
+      this.createDuel(
+        '0x1111111111111111111111111111111111111111',
+        '0x2222222222222222222222222222222222222222',
+        0, // COIN_FLIP
+        1,
+        1_000000n,
+      );
+    }
+    if (this.state.duel) {
+      (this.state.duel as unknown as Record<string, unknown>).status = DuelLifecycleStatus.ACTIVE;
+    }
   },
 );
 
@@ -335,6 +358,26 @@ When(
 );
 
 When(
+  /^GameResolver\.resolve\(COIN_FLIP, seed=\w+\) se ejecuta \(max uint256\)\s*$/,
+  function (this: BDDWorld) {
+    const seed = parseSeed(
+      '115792089237316195423570985008687907853269984665640564039457584007913129639935',
+    );
+
+    const result = resolveCoinFlip(seed);
+
+    this.state.vrf.seed = seed;
+    this.state.vrf.processed = true;
+
+    this.recordChainEvent('GameResolver.resolve', {
+      gameType: 'COIN_FLIP',
+      seed: 'max_uint256',
+      winner: String(result),
+    });
+  },
+);
+
+When(
   /^GameResolver\.resolve\(DICE, seed=(\w+)\) se ejecuta\s*$/,
   function (this: BDDWorld, seedStr: string) {
     const seed = parseSeed(seedStr);
@@ -396,6 +439,50 @@ When(
       vrfRequested: false,
       reqHash: 'bytes32(0)',
       isSkillGame: true,
+    });
+  },
+);
+
+When(
+  /^GameResolver\.resolve\(DICE, seed=\w+\) se ejecuta \(max uint256\)\s*$/,
+  function (this: BDDWorld) {
+    const seed = parseSeed(
+      '115792089237316195423570985008687907853269984665640564039457584007913129639935',
+    );
+
+    const p1 = Number(seed % 6n) + 1;
+    const p2 = Number((seed >> 8n) % 6n) + 1;
+    const winner = resolveDice(seed);
+    const tb = Number((seed >> 16n) % 2n);
+
+    this.state.vrf.seed = seed;
+    this.state.vrf.processed = true;
+
+    this.recordChainEvent('GameResolver.resolve', {
+      gameType: 'DICE',
+      seed: 'max_uint256',
+      p1,
+      p2,
+      tiebreaker: tb,
+      winner,
+    });
+  },
+);
+
+When(
+  /^el Vault registra el duelo y solicita VRF seed\s*$/,
+  function (this: BDDWorld) {
+    if (!this.state.duel) {
+      throw new Error('No duel for VRF request');
+    }
+    const reqHash = `0xreqhash_${this.state.duel.duelId}_vrf`;
+    this.state.vrf.requestId = reqHash;
+    this.state.vrf.seed = BigInt(Date.now());
+    this.state.vrf.pending = true;
+    this.recordChainEvent('vrf_request_onchain', {
+      duelId: this.state.duel.duelId,
+      reqHash,
+      gasPrice: '30 gwei',
     });
   },
 );

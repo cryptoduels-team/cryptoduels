@@ -170,7 +170,7 @@ Given(
 );
 
 Given(
-  /^el tier "([^"]*)" con feeBps = (\d+)/,
+  /^(?:el|un) tier "([^"]*)" con feeBps = (\d+)/,
   function (this: BDDWorld, name: string, _bps: number) {
     const tier = tierByName(name);
     if (!tier) {
@@ -189,7 +189,7 @@ Given(
 );
 
 Given(
-  /^un duelo activo en tier "([^"]*)" \((\d+) bps\) con entryAmount = (\d+(?:\.\d+)?) (USDC|usdc)$/,
+  /^un duelo activo en tier ([^"(]+) \((\d+) bps\) con entryAmount = (\d+(?:\.\d+)?) (USDC|usdc)$/,
   function (this: BDDWorld, name: string, _bps: number, _entryNum: string, _unit: string) {
     const tier = tierByName(name);
     if (!tier) {
@@ -208,7 +208,24 @@ Given(
 );
 
 Given(
-  /para cada tier in \[([^"]+)\]/,
+  /^entryAmount = (\d+(?:_\d+)*) \((\d+) USDC\)$/,
+  function (this: BDDWorld, amountStr: string, _usdcNum: string) {
+    const amount = BigInt(amountStr.replace(/_/g, ''));
+    if (this.state.duel) {
+      (this.state.duel as Record<string, unknown>).entryAmount = amount;
+    }
+  },
+);
+
+Given(
+  /^feeBps = (\d+)$/,
+  function (this: BDDWorld, feeBps: number) {
+    this.state._feeBpsOverride = feeBps;
+  },
+);
+
+Given(
+  /para cada tier en \[([^"]+)\]/,
   function (this: BDDWorld, tiersStr: string) {
     const names: string[] = tiersStr.split(/,\s*/);
     const found = names
@@ -581,6 +598,23 @@ Then(
   },
 );
 
+Then(
+  /^se verifica el invariant: prize \+ fee == pot \* (\d+)(?:.*)?$/,
+  function (this: BDDWorld, multiplier: string) {
+    const calc = this.state.prizeCalc;
+    if (!calc) {
+      throw new Error('No hay resultado de cálculó de premio');
+    }
+    const expected = calc.pot * BigInt(multiplier);
+    const actual = calc.prize + calc.fee;
+    if (actual !== expected) {
+      throw new Error(
+        `Invariant broken: prize(${calc.prize}) + fee(${calc.fee}) = ${actual} != pot * ${multiplier}(${expected})`,
+      );
+    }
+  },
+);
+
 // ── New: Fee distribution on-chain events ─────────────────────────
 
 Given(
@@ -593,9 +627,9 @@ Given(
 );
 
 Then(
-  /^se emite (FeesAccumulated)\(([^,]+),\s*(\d+)\)(?:.*)?$/,
+  /^se emite (FeesAccumulated)\(([^,]+),\s*([\d_]+)\)(?:.*)?$/,
   function (this: BDDWorld, _eventName: string, recipient: string, amountStr: string) {
-    const amount = BigInt(amountStr);
+    const amount = BigInt(amountStr.replace(/_/g, ''));
     this.recordChainEvent(_eventName, { recipient, amount: String(amount) });
   },
 );
@@ -628,13 +662,13 @@ Then(
 // ── New: Scenario Outline steps ───────────────────────────────────
 
 Given(
-  /^un duelo con tier "([^"]+)" y entryAmount = (\d+) satoshis(?:.*)?$/,
-  function (this: BDDWorld, name: string, entryNum: number) {
+  /^un duelo con tier "([^"]+)" y entryAmount = ([\d_]+) satoshis(?:.*)?$/,
+  function (this: BDDWorld, name: string, entryNum: string) {
     const tier = tierByName(name);
     if (!tier) {
       throw new Error(`Tier "${name}" no encontrado`);
     }
-    const entryAmount = BigInt(entryNum);
+    const entryAmount = BigInt(entryNum.replace(/_/g, ''));
     this.createDuel(
       '0x1111111111111111111111111111111111111111',
       '0x2222222222222222222222222222222222222222',
@@ -659,9 +693,9 @@ When(
 );
 
 Then(
-  /^fee = (\d+) satoshis(?:.*)?$/,
+  /^fee = ([\d_]+) satoshis(?:.*)?$/,
   function (this: BDDWorld, expectedStr: string) {
-    const expected = BigInt(expectedStr);
+    const expected = BigInt(expectedStr.replace(/_/g, ''));
     const calc = this.state.prizeCalc;
     if (!calc) {
       throw new Error('No hay resultado de cálculo de fee');
@@ -673,9 +707,9 @@ Then(
 );
 
 Then(
-  /^prize = (\d+) satoshis(?:.*)?$/,
+  /^prize = ([\d_]+) satoshis(?:.*)?$/,
   function (this: BDDWorld, expectedStr: string) {
-    const expected = BigInt(expectedStr);
+    const expected = BigInt(expectedStr.replace(/_/g, ''));
     const calc = this.state.prizeCalc;
     if (!calc) {
       throw new Error('No hay resultado de cálculo de prize');

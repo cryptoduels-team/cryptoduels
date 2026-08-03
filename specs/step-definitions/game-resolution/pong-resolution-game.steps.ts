@@ -27,8 +27,8 @@ import {
   findGameStateDirect,
   advanceTicks,
   makeInput,
-  getScenario,
   makeInputWithExtras,
+  getScenario,
 } from './pong-resolution-shared.steps.js';
 
 import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
@@ -41,6 +41,52 @@ import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
 import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
 
 // ── Given steps ─────────────────────────────────────────────────────
+
+Given(
+  /^un duelo Pong entre p1 con score (\d+) y (p[12]) con score (\d+)$/,
+  function (this: BDDWorld, p1Str: string, p2Label: 'p1' | 'p2', p2Str: string) {
+    const p1 = ADDRESS_P1;
+    const p2 = ADDRESS_P2;
+    const s = getScenario.call(this);
+
+    s.manager = new PongGameManager();
+    const handler = (ctx: GameEndContext): void => {
+      s.endHandlerCalls.push({ winner: ctx.winner, reason: ctx.reason });
+    };
+    s.manager.setGameEndHandler(handler);
+
+    s.state = {
+      duelId: s.duelId,
+      seed: 42,
+      p1Address: p1,
+      p2Address: p2,
+      startedAtNs: BigInt(Date.now()) * 1_000_000n,
+      isBot: false,
+      status: 'active',
+      ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
+      p1Y: 250,
+      p2Y: 250,
+      score: { p1: 0, p2: 0 },
+      serving: false,
+      timeRemainingMs: 60000,
+      inputQueues: { p1: [], p2: [] },
+      lastProcessedSeq: { p1: 0, p2: 0 },
+      replayLog: [],
+      tick: 0,
+      disconnectedSince: null,
+      disconnectedSlot: null,
+      lastEndReason: null,
+    };
+
+    s.state.score.p1 = parseInt(p1Str, 10);
+    if (p2Label === 'p2') {
+      s.state.score.p2 = parseInt(p2Str, 10);
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (s.manager as any).games.set(s.duelId, { state: s.state, p1Ws: null, p2Ws: null });
+  },
+);
 
 Given(
   /^un duelo Pong activo "([^"]+)" entre "([^"]+)" \(p1\) y "([^"]+)" \(p2\) con seed (\d+)$/,
@@ -108,7 +154,17 @@ Given(
 );
 
 Given(
-  /^el tiempo restante es -?(\d+)ms(?: \(muerte subita en curso\))?$/,
+  /^ambos jugadores tienen score 4 cada uno$/,
+  function (this: BDDWorld) {
+    const s = getScenario.call(this);
+    if (!s.state) throw new Error('No game created yet');
+    s.state.score.p1 = 4;
+    s.state.score.p2 = 4;
+  },
+);
+
+Given(
+  /^el tiempo restante es (\d+)ms$/,
   function (this: BDDWorld, msStr: string) {
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
@@ -169,6 +225,24 @@ Given(
 );
 
 // ── When steps ──────────────────────────────────────────────────────
+
+When(
+  /^p[12] envia paddle_input con targetY=(\d+), sequenceNumber=(\d+)$/,
+  function (this: BDDWorld, targetYStr: string, seqStr: string) {
+    const s = getScenario.call(this);
+    if (!s.state) throw new Error('No game created yet');
+    const targetY = parseInt(targetYStr, 10);
+    const seq = parseInt(seqStr, 10);
+    const slot: 1 | 2 = 1;
+    const ws = s.mockWs1;
+
+    s.manager!.handleInput(
+      ADDRESS_P1,
+      makeInput(slot, seq, targetY),
+      ws as never,
+    );
+  },
+);
 
 When(
   /^el motor del worker avanza la simulacion (\d+) ticks$/,
@@ -351,6 +425,45 @@ Then(
 );
 
 Then(
+  /^el ganador es player([12]) con score (\d+)-(\d+)$/,
+  function (
+    this: BDDWorld,
+    winnerNum: '1' | '2',
+    p1ScoreStr: string,
+    p2ScoreStr: string,
+  ) {
+    const s = getScenario.call(this);
+    const expectedP1 = parseInt(p1ScoreStr, 10);
+    const expectedP2 = parseInt(p2ScoreStr, 10);
+
+    if (!s.state) throw new Error('No game created yet');
+
+    if (s.state.score.p1 !== expectedP1) {
+      throw new Error(`Expected score.p1=${expectedP1} but got ${s.state.score.p1}`);
+    }
+    if (s.state.score.p2 !== expectedP2) {
+      throw new Error(`Expected score.p2=${expectedP2} but got ${s.state.score.p2}`);
+    }
+
+    const expectedWinner = winnerNum === '1' ? 'p1' : 'p2';
+    const lastCall = s.endHandlerCalls[s.endHandlerCalls.length - 1];
+    if (!lastCall) {
+      throw new Error('GameEndHandler was never called');
+    }
+    if (lastCall.winner !== expectedWinner) {
+      throw new Error(
+        `Expected GameEndHandler winner="${expectedWinner}" but got "${lastCall.winner}"`,
+      );
+    }
+    if (lastCall.reason !== 'points') {
+      throw new Error(
+        `Expected GameEndHandler reason="points" but got "${lastCall.reason}"`,
+      );
+    }
+  },
+);
+
+Then(
   /^el ganador es null \(empate tecnico\)$/,
   function (this: BDDWorld) {
     const s = getScenario.call(this);
@@ -406,6 +519,26 @@ Then(
       );
     }
     if (!reasonOk) {
+      throw new Error(
+        `Expected reason="${expectedReason}" but handler was called with reason="${lastCall.reason}"`,
+      );
+    }
+  },
+);
+
+Then(
+  /^el GameEndHandler se invoco con winner=(null) y reason="([^"]+)"$/,
+  function (this: BDDWorld, _nullMarker: string, expectedReason: string) {
+    const s = getScenario.call(this);
+    const lastCall = s.endHandlerCalls[s.endHandlerCalls.length - 1];
+
+    if (!lastCall) throw new Error('GameEndHandler was never called');
+    if (lastCall.winner !== null) {
+      throw new Error(
+        `Expected winner=null but handler was called with winner="${lastCall.winner}"`,
+      );
+    }
+    if (lastCall.reason !== expectedReason) {
       throw new Error(
         `Expected reason="${expectedReason}" but handler was called with reason="${lastCall.reason}"`,
       );

@@ -46,7 +46,7 @@ Feature: Distribución de premio y cálculo de tasas
     And el premio más la tasa suma el pot: "200_000_000n"
 
   Scenario: Distribución de empate — skill game
-    Dado un skill game como "Ajedrez" (gameType=3)
+    Given un skill game como "Ajedrez" (gameType=3)
     And un empate en el duelo
     When se procesa el empate como draw on-chain
     Then ambos jugadores obtienen reembolso total: "1_000_000n" cada uno

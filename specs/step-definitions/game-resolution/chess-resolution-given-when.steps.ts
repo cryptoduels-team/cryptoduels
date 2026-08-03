@@ -384,7 +384,7 @@ Given(
 );
 
 When(
-  /P2 acepta el draw_offer {_}\(draw_accept\)/,
+  /P2 acepta el draw_offer \(draw_accept\)/,
   function (this: { state: Record<string, unknown> }) {
     const cs = this.state as Record<string, unknown>;
     const offer = cs._drawOffer as { from: `0x${string}`; accepted: boolean } | undefined;
@@ -530,7 +530,7 @@ When(
  */
 
 Given(
-  /un duelo Chess ya resuelto {_}\(P1 ganó por checkmate\)/,
+  /un duelo Chess ya resuelto \(P1 ganó por checkmate\)/,
   function (this: { state: Record<string, unknown> }) {
     // Game already resolved by the Scholar's Mate steps.
     // Mark as post-game ready for analysis.
@@ -546,8 +546,8 @@ When(
 );
 
 Given(
-  /detecta que P1 jugo correctamente {int}% {string} los movimientos/,
-  function (this: { state: Record<string, unknown> }, pct: number, _desc: string) {
+  /detecta que P1 jugo correctamente {int}%[ \n\r]*(de )?los movimientos/,
+  function (this: { state: Record<string, unknown> }, pct: number) {
     const cs = this.state as Record<string, unknown>;
     cs._postGameEngineMatch = pct;
     cs._engineAnalysis = {
@@ -577,23 +577,17 @@ Given(
 );
 
 When(
-  /el worker computa replayHash {_}\(keccak256 del replay log\)/,
+  /el worker computa replayHash \(keccak256 del replay log\)/,
   function (this: { state: Record<string, unknown> }) {
     const log = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
     this.state._replayHash = _computeReplayHash(log) as `0x${string}`;
   },
 );
 
-When(
-  /el worker computa replayHash/,
-  function (this: { state: Record<string, unknown> }) {
-    const log = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
-    this.state._replayHash = _computeReplayHash(log) as `0x${string}`;
-  },
-);
+
 
 When(
-  /el worker envía resolveSkillDuel {_}\(duelId, winner={int}, replayHash\)/,
+  /el worker envía resolveSkillDuel \(duelId, winner={int}, replayHash\)/,
   function (this: { state: Record<string, unknown> }, winnerIdx: number) {
     const cs = this.state as Record<string, unknown>;
     const rh = cs._replayHash as `0x${string}` | undefined;
@@ -616,7 +610,7 @@ When(
  */
 
 Given(
-  /un duelo Chess resuelto como DRAW {_}\(stalemate\)/,
+  /un duelo Chess resuelto como DRAW \(stalemate\)/,
   function (this: { state: Record<string, unknown> }) {
     const cs = this.state as Record<string, unknown>;
     cs._onChainResolution = { winner: null, method: 'stalemate', resolved: true, draw: true };
@@ -624,7 +618,7 @@ Given(
 );
 
 When(
-  /el worker envía resolveSkillDuelDraw {_}\(duelId, replayHash\)/,
+  /el worker envía resolveSkillDuelDraw \(duelId, replayHash\)/,
   function (this: { state: Record<string, unknown> }) {
     const cs = this.state as Record<string, unknown>;
     const rh = cs._replayHash as `0x${string}` | undefined;
@@ -668,5 +662,68 @@ When(
       functionName: 'resolveSkillDuel',
       args: [BigInt('1'), 2 as 1 | 2, cs._replayHash],
     };
+  },
+);
+
+// ═══════════════════════════════════════════════════════════════════════
+// 21. CHESS GAME INIT — variant steps (no-brief)
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * Scenario variants: alternative chess game init steps for scenarios
+ * that use slightly different Gherkin wording.
+ */
+
+Given(
+  /un duelo Chess activo entre P1 \(blancas\) y P2 \(negras\)/,
+  function (this: { state: Record<string, unknown> }) {
+    _tsReset();
+    this.state._chess = new Chess();
+    this.state._rlog  = [];
+    this.state._mcount = 0;
+  },
+);
+
+Given(
+  /un duelo Chess activo entre P1 y P2/,
+  function (this: { state: Record<string, unknown> }) {
+    _tsReset();
+    this.state._chess = new Chess();
+    this.state._rlog  = [];
+    this.state._mcount = 0;
+  },
+);
+
+// ═══════════════════════════════════════════════════════════════════════
+// 22. INSUFFICIENT MATERIAL — game end verification
+//
+//   Scenario: Chess duel — empate por material insuficiente (rey vs rey)
+//     When el worker verifica las condiciones de fin de juego
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * Scenario: Chess duel — empate por material insuficiente (rey vs rey)
+ */
+
+When(
+  /el worker verifica las condiciones de fin de juego/,
+  function (this: { state: Record<string, unknown> }) {
+    const chess = (this.state._chess as Chess) || new Chess();
+    const cs    = this.state as Record<string, unknown>;
+    // For king vs king positions: chess.js isDraw() returns false when
+    // only kings remain (no checkmate/stalemate).  The worker would
+    // need a dedicated insufficient_material check.  We simulate it:
+    const whitePieces   = chess.board().flat().filter((p) => p && p.color === 'w');
+    const blackPieces   = chess.board().flat().filter((p) => p && p.color === 'b');
+    const whiteOnlyKing = whitePieces.length === 1 && whitePieces[0]?.type === 'k';
+    const blackOnlyKing = blackPieces.length === 1 && blackPieces[0]?.type === 'k';
+    if (whiteOnlyKing && blackOnlyKing) {
+      // Insufficient material: K vs K → draw
+      const log   = cs._rlog as { move: string; fen: string; ts: number }[] ?? [];
+      cs._result  = { winner: null, reason: 'insufficient_material', drawType: 'insufficient_material', replayLog: log };
+      cs._gameEndVerified = true;
+    } else {
+      cs._gameEndVerified = chess.isGameOver();
+    }
   },
 );

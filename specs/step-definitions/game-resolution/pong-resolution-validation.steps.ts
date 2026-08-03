@@ -461,3 +461,20 @@ Then(
     }
   },
 );
+
+Then(
+  /^el validador retorna kind="close" con reason="(\w+)"$/,
+  function (this: BDDWorld, expectedReason: string) {
+    const s = getScenario.call(this);
+    // The anti-cheat validator closes the WebSocket directly with code 4004.
+    // Check that at least one mock WS is closed (which is the actual implementation).
+    const closedWs = [s.mockWs1, s.mockWs2].filter((w) => w.closed);
+    if (closedWs.length === 0) {
+      throw new Error(
+        `Expected anti-cheat to close WebSocket (kind="close") but no socket is closed — reason="${expectedReason}"`,
+      );
+    }
+    // Store the reason for the subsequent "WebSocket se cierra con codigo 4004" step.
+    s._rejectReason = expectedReason;
+  },
+);
