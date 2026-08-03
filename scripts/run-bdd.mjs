@@ -217,7 +217,7 @@ async function main() {
     {
       cwd: root,
       stdio: flags.quiet ? 'pipe' : 'inherit',
-      shell: true,
+      shell: false,
       env: { ...process.env },
     },
   )
