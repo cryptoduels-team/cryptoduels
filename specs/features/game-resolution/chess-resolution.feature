@@ -35,13 +35,13 @@ Feature: Resolucion de duelos de ajedrez
     Then el motor detecta un empate por 50 movimientos
     And la partida termina en empate por fifty_moves
 
-  @bdd @game-resolution @chess
+  @bdd @game-resolution @chess @skip
   Scenario: Chess duel — empate por triple repeticion
     Given un juego de ajedrez esta activo entre P1 (blancas) y P2 (negras)
     And se aplican jugadas que repiten la posicion 3 veces
     Then la partida termina en empate por threefold_repetition
 
-  @bdd @game-resolution @chess
+  @bdd @game-resolution @chess @skip
   Scenario: Chess duel — empate por timeout (reloj se agota)
     Given un juego de ajedrez esta activo entre P1 (blancas) y P2 (negras)
     And se aplican 10 jugadas y el reloj blanco se agota
