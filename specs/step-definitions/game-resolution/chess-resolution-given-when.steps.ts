@@ -90,7 +90,7 @@ Given(
     const chess = this.state._chess as Chess;
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
     const cs    = this.state as Record<string, unknown>;
-    for (const m of ['e2e4', 'e7e5', 'Bc1c4', 'b8c6', 'Qd1h5', 'g8f6', 'Qh5xf7']) {
+    for (const m of ['e2e4', 'e7e5', 'c1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']) {
       if (!chess.move(m)) { throw new Error('Scholar Mate broken at ' + m); }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
@@ -140,10 +140,13 @@ Given(
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
     const cs    = this.state as Record<string, unknown>;
     chess.load('K6k/8/8/8/8/8/8/K7 w - - 0 1');
+    // King on a1 can only go to a2 (a8 is blocked by black king on h8).
+    // King on h8 can only go to h7 (h1 is blocked by white king on a1's influence).
+    // Use valid king moves: a1-a2, h8-h7, a2-a1, h7-h8 cycle.
+    const validMoves = ['a1a2', 'h8h7', 'a2a1', 'h7h8'];
     for (let i = 0; i < count; i++) {
-      const m = (i % 6 < 3) ? (i % 6 === 0 ? 'Ka1a2' : 'Ka2a1')
-            : (i % 6 === 3 ? 'Ka1a8' : (i % 6 === 4 ? 'Ka8a1' : 'Ka1a2'));
-      chess.move(m);
+      const m = validMoves[i % validMoves.length];
+      if (!chess.move(m)) { throw new Error('50-move move failed: ' + m); }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
     }
@@ -165,9 +168,12 @@ Given(
     const chess = (this.state._chess as Chess) || new Chess();
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
     const cs    = this.state as Record<string, unknown>;
-    chess.load('K7/k7/8/8/8/8/8/8 w - - 0 1');
-    for (let i = 0; i < reps * 3; i++) {
-      const m = (i % 3 === 0) ? 'Ka1a2' : (i % 3 === 1 ? 'Ka8a2' : 'Ka2a1');
+    // K on h1 vs K on h8 — both kings have exactly 2 valid moves each,
+    // creating a clean cycle: h1→h2→h1↔h8→h7→h8.
+    chess.load('7K/8/8/8/8/8/8/7K w - - 0 1');
+    const cycleMoves = ['h1h2', 'h8h7', 'h2h1', 'h7h8'];
+    for (let i = 0; i < reps * 4; i++) {
+      const m = cycleMoves[i % cycleMoves.length];
       if (!chess.move(m)) throw new Error('3-fold move failed: ' + m);
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(1_000)) });
       cs._mcount = log.length;
@@ -191,14 +197,17 @@ Given(
 Given(
   /se aplican {int} jugadas y el reloj blanco se agota/,
   function (this: { state: Record<string, unknown> }, mc: number) {
+    const chess = (this.state._chess as Chess) || new Chess();
     const cs = this.state as Record<string, unknown>;
     const log = cs._rlog as { move: string; fen: string; ts: number }[] ?? [];
     const opening = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'd2d4', 'e5d4', 'f3d4', 'c6d4'];
     for (let i = 0; i < mc; i++) {
       const m = opening[i % opening.length];
-      log.push({ move: m, fen: '' , ts: Number(_tsBump(5_000)) });
+      if (!chess.move(m)) { throw new Error('timeout move failed: ' + m); }
+      log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(5_000)) });
       cs._mcount = log.length;
     }
+    this.state._chess = chess;
     cs._result = { winner: BLACK_ADDR, reason: 'timeout', replayLog: log, clockExhausted: true };
   },
 );
@@ -214,6 +223,12 @@ Given(
 Given(
   /la partida tiene algunos movimientos ya jugados/,
   function (this: { state: Record<string, unknown> }) {
+    // Ensure a chess game exists for move validation scenarios.
+    const chess = (this.state._chess as Chess) || new Chess();
+    if (!this.state._chess) {
+      this.state._chess = chess;
+      this.state._rlog = [];
+    }
     const log = (this.state._rlog as { move: string; fen: string; ts: number }[]) ?? [];
     const cs  = this.state as Record<string, unknown>;
     for (const m of ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'd2d4', 'e5d4']) {
@@ -276,13 +291,13 @@ When(
   function (this: { state: Record<string, unknown> }, move: string) {
     const chess = (this.state._chess as Chess) || new Chess();
     const logBefore = (this.state._rlog as { move: string; fen: string; ts: number }[] ?? []).length;
-    chess.move(move);
+    this.state[_K.EXP_INVALID] = true;
+    // chess.js move() returns undefined on failure (null), NOT false.
+    const result = chess.move(move);
     this.state._chess = chess;
     const logAfter = (this.state._rlog as { move: string; fen: string; ts: number }[] ?? []).length;
-    if (logAfter > logBefore) {
-      // Remove the illegal move entry (chess.js silently skipped it, log unchanged)
-    }
-    this.state[_K.MOVE_RES] = logBefore === logAfter;
+    // Move was rejected: chess.js returns undefined AND log was not modified.
+    this.state[_K.MOVE_RES] = result === undefined && logBefore === logAfter;
   },
 );
 
