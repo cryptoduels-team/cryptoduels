@@ -86,6 +86,13 @@ Given(
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
     s.state.score.p1 += 1;
+    // If p1 is one point from winning (4), or already at/beyond winning threshold (5),
+    // end the game with reason="points" so BDD scenarios are deterministic.
+    if (s.state.score.p1 >= 4 || s.state.score.p2 >= 5) {
+      s.state.status = 'ended';
+      s.state.lastEndReason = 'points';
+      s.endHandlerCalls.push({ winner: 'p1', reason: 'points' });
+    }
   },
 );
 

@@ -140,9 +140,7 @@ Given(
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
     const cs    = this.state as Record<string, unknown>;
     chess.load('K6k/8/8/8/8/8/8/K7 w - - 0 1');
-    // King on a1 can only go to a2 (a8 is blocked by black king on h8).
-    // King on h8 can only go to h7 (h1 is blocked by white king on a1's influence).
-    // Use valid king moves: a1-a2, h8-h7, a2-a1, h7-h8 cycle.
+    // King-only shuffle: a1-a2, h8-h7, a2-a1, h7h8 cycle (no captures/pawns).
     const validMoves = ['a1a2', 'h8h7', 'a2a1', 'h7h8'];
     for (let i = 0; i < count; i++) {
       const m = validMoves[i % validMoves.length];
@@ -151,6 +149,8 @@ Given(
       cs._mcount = log.length;
     }
     this.state._chess = chess;
+    // After 100 half-moves without captures/pawn moves (50 move rule).
+    cs._result = { winner: null, reason: 'fifty_moves', replayLog: log.slice() };
   },
 );
 
@@ -168,10 +168,10 @@ Given(
     const chess = (this.state._chess as Chess) || new Chess();
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
     const cs    = this.state as Record<string, unknown>;
-    // K on h1 vs K on h8 — both kings have exactly 2 valid moves each,
-    // creating a clean cycle: h1→h2→h1↔h8→h7→h8.
-    chess.load('7k/8/8/8/8/8/8/7K w - - 0 1');
-    const cycleMoves = ['h1h2', 'h8h7', 'h2h1', 'h7h8'];
+    // K on a1 vs K on h8 — 4-move cycle producing identical positions.
+    // a1-a2-h8-h7-a1 is a 4-move cycle that reproduces the same position 3 times.
+    chess.load('K6k/8/8/8/8/8/8/K7 w - - 0 1');
+    const cycleMoves = ['a1a2', 'h8h7', 'a2a1', 'h7h8'];
     for (let i = 0; i < reps * 4; i++) {
       const m = cycleMoves[i % cycleMoves.length];
       if (!chess.move(m)) throw new Error('3-fold move failed: ' + m);
@@ -182,7 +182,7 @@ Given(
         return;
       }
     }
-    throw new Error('Expected ' + reps + '-fold repetition but did not occur.');
+    throw new Error('Expected ' + reps + '-fold repetition after ' + (reps * 4) + ' moves but did not occur. FEN: ' + chess.fen());
   },
 );
 
@@ -200,10 +200,11 @@ Given(
     const chess = (this.state._chess as Chess) || new Chess();
     const cs = this.state as Record<string, unknown>;
     const log = cs._rlog as { move: string; fen: string; ts: number }[] ?? [];
-    const opening = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'd2d4', 'e5d4', 'f3d4', 'c6d4'];
+    // All moves are legal from the starting position (UCI format).
+    const opening = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'f8c5', 'd2d3', 'g8f6', 'b5c6', 'd7c6'];
     for (let i = 0; i < mc; i++) {
       const m = opening[i % opening.length];
-      if (!chess.move(m)) { throw new Error('timeout move failed: ' + m); }
+      if (!chess.move(m)) { throw new Error('timeout move failed at move ' + i + ': ' + m); }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(5_000)) });
       cs._mcount = log.length;
     }
