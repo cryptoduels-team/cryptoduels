@@ -181,8 +181,6 @@ async function main() {
   // Note: --require-module tsx enables TS support. Cucumber's --require-module
   // requires tsx to be installed as a dependency (which it is).
   const cucumberCli = [
-    // Config file (lives in specs/, not repo root)
-    '--config', 'specs/cucumber.json',
     // TypeScript loader
     '--require-module', 'tsx',
     // World + hooks + support
@@ -193,6 +191,8 @@ async function main() {
     '--require', 'specs/step-definitions/**/*.ts',
     // BDD bridge helpers
     '--require', 'apps/worker/tests/bdd-helpers.ts',
+    // Tags filter (matches cucumber.json but passed explicitly for reliability)
+    '--tags', '(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @chess or @game-resolution) and not @skip',
     // Format config
     '--format', 'progress',
     '--format', 'json:reports/cucumber-report.json',
