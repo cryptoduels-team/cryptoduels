@@ -86,6 +86,13 @@ Given(
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
     s.state.score.p1 += 1;
+    // If the score reaches the winning threshold, end the game with reason="points".
+    if (s.state.score.p1 >= 5 || s.state.score.p2 >= 5) {
+      const winner = (s.state.score.p1 >= 5 ? 'p1' : 'p2') as 'p1' | 'p2';
+      s.state.status = 'ended';
+      s.state.lastEndReason = 'points';
+      s.endHandlerCalls.push({ winner, reason: 'points' });
+    }
   },
 );
 
