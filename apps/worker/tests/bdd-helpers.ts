@@ -141,6 +141,30 @@ export function bootBDDAuthHelper(): BDDAuthHelper {
   return { nonceManager, verifier, redis: redis as unknown as BDDAuthHelper['redis'] };
 }
 
+// ── Redis-backed matchmaking factory ──────────────────────────────────
+
+/**
+ * Boot a RedisMatchmakingQueue backed by ioredis-mock.
+ * Uses dynamic import to avoid import.meta.url issues with CommonJS tsconfig.
+ */
+export async function bootBDDRedisWorker(): Promise<{
+  matchmaking: import('../src/infra/interfaces.js').IMatchmakingQueue;
+  redis: InstanceType<typeof Redis>;
+  cleanup: () => Promise<void>;
+}> {
+  const { RedisMatchmakingQueue } = await import('../src/matchmaking/redis-queue.js');
+  const redis = new Redis();
+  const matchmaking = new RedisMatchmakingQueue(redis as any);
+  return {
+    matchmaking,
+    redis,
+    cleanup: async () => {
+      await matchmaking.clear();
+      redis.disconnect();
+    },
+  };
+}
+
 // ── Predefined players ───────────────────────────────────────────────
 
 /** Build a factory that emits sequential player addresses. */
@@ -169,46 +193,7 @@ export function bootBDDVaultHelper(): BDDVaultFactory {
   };
 }
 
-/**
- * Boot a BDD-ready worker with Redis-backed matchmaking (ioredis-mock).
- * Returns { matchmaking, duelCreator, cleanup } — no real Redis/chain I/O.
- * Used by @redis tag scenarios for multi-worker BDD tests.
- */
-export function bootBDDRedisWorker(): {
-  matchmaking: RedisMatchmakingQueue;
-  duelCreator: DuelCreator;
-  cleanup: () => Promise<void>;
-} {
-  const redis = new Redis();
-  const matchmaking = new RedisMatchmakingQueue(redis as never);
-
-  const duelCreator = new DuelCreator(
-    mockWalletClient(),
-    mockPublicClient(),
-    new NonceQueue(
-      mockPublicClient(),
-      '0x0000000000000000000000000000000000000000' as `0x${string}`,
-    ),
-    {
-      vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
-      vrfAddress: '0x4444444444444444444444444444444444444444' as `0x${string}`,
-      testnetVrfAddress: '',
-      chainId: 2020,
-      roninRpcUrl: 'https://rpc.example.com',
-    } as Config,
-  );
-
-  return {
-    matchmaking,
-    duelCreator,
-    cleanup: async () => {
-      await matchmaking.clear();
-      redis.disconnect();
-    },
-  };
-}
-
-// ── Predefined players ───────────────────────────────────────────────
+// ── Seeded match helper ──────────────────────────────────────────────
 export async function seededMatch(
   matchmaking: MatchmakingQueue,
   tierId: number,

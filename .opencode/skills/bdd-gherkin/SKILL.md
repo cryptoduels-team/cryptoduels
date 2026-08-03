@@ -99,10 +99,12 @@ When(/se cancela el duelo$/, async function (this: BDDWorld) {
 ### Bridge con el worker (`apps/worker/tests/bdd-helpers.ts`)
 
 - `bootBDDWorker()` → `{ matchmaking, duelCreator, cleanup }` con RPC mockeado (sin IO real).
+- `bootBDDRedisWorker()` → `{ matchmaking, redis, cleanup }` con `ioredis-mock` (transport mock, Lua scripts reales).
 - `createBDDPlayer(wallet, tierName?, gameType?)` → `BDDPlayer` normalizando el address a 42 chars.
 - `makePlayerFactory()` → emite addresses secuenciales; `seededMatch(queue, tierId, gameType)` añade 2 jugadores y devuelve ambos.
 - `resolveTierId('TIER_1'|...)` → número; valida contra `TIER_NAMES` y lanza error descriptivo.
 - Los mocks son **minimales** (PublicClient/WalletClient sin vitest) — si un método no está mockeado lanza `NotImplemented`. Extiende el mock antes de asumir que un flujo funciona.
+- **No mockees la lógica**: `MatchmakingQueue` y `RedisMatchmakingQueue` son clases production completas. El mock es solo el transport (Redis, blockchain). Si un step definition no llama a una de estas clases, no está probando nada real.
 
 ### Ejecutar
 
@@ -126,6 +128,23 @@ node scripts/run-bdd.mjs --quiet                # CI-friendly
 - `reports/` no está en `.gitignore`: no lo commitees (añade a .gitignore si se te olvida).
 - Recuerda que el hook GGA pre-commit revisa el archivo completo: no toques líneas ajenas o el commit puede quedar bloqueado con findings pre-existentes.
 
+## Principio de validación
+
+Un escenario BDD que pasa en CI debe significar que **eso se cumple en el proyecto**. Si pass sin validar nada real, es ruido — un falso positivo que da falsa seguridad.
+
+**Regla**: el step definition debe llamar al código production real. El único mock aceptable es el transport (ioredis-mock simula Redis, mockWalletClient simula blockchain), nunca la lógica de negocio.
+
+| Qué se prueba | Qué lo prueba | ¿Aceptable? |
+|---|---|---|
+| `MatchmakingQueue.addPlayer()` | Step definition lo llama directo | ✅ Código real |
+| `RedisMatchmakingQueue.tryMatch()` + Lua scripts | ioredis-mock ejecuta Lua real | ✅ Transport mock, lógica real |
+| `getQueueTimeout(lookup)` | Step definition lo llama directo | ✅ Código real |
+| `expireStaleQueueEntries()` + ZADD directo | Step definition arma Redis state y llama la función | ✅ Código real |
+| `DuelCreator.createDuel()` | mockWalletClient (no envía tx) | ⚠️ Mock de IO, no de lógica — cubierto por unit tests |
+| Step Then no-op (vacío) | Nada | ❌ Falso positivo — eliminar o implementar |
+
+Si un escenario no puede validar código real (requiere fakeTimers, concurrencia real, blockchain), no lo pongas como BDD — usa unit tests Vitest. `@skip` permanente = tech-debt disfrazado.
+
 ## Anti-Patrones
 
 | Anti-patrón | Por qué | Correcto |
@@ -141,6 +160,8 @@ node scripts/run-bdd.mjs --quiet                # CI-friendly
 | Estado global/static compartido | Fuga entre escenarios → brittle y no aislados | Todo en `this.state` reseteado por el Before hook |
 | Paso con texto duplicado | Ambigüedad aunque sea Given vs Then (keywords ignoradas en match) | Frases distintas y no ambiguas |
 | `--binary`/`--format` raros o `path` absoluto en cucumber.json | El runner usa paths relativos a la raíz; paths absolutos rompen shards | Mantén cucumber.json como está; usa flags del runner |
+| Then no-op con `@skip` permanente | Step vacío que no verifica nada — el scenario passa pero no valida código real. Si `@skip` lleva >1 semana sin resolverse, o es imposible resolverlo en BDD (fakeTimers, concurrencia real), eliminar el scenario y cubrir con unit test Vitest | Implementar el Then O eliminar el scenario; never keep como "recordatorio" |
+| Step definition que solo lee `this.state` sin llamar production code | El When setea `this.state.x = valor` y el Then verifica `this.state.x === esperado` — no hay llamada a código real, solo se prueba que el step definition funciona | El When debe llamar al código production (addPlayer, tryMatch, getQueueTimeout, etc.) y el Then verificar el resultado |
 
 ## Árbol de Decisión
 

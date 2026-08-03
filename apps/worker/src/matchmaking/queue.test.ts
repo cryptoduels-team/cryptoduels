@@ -311,3 +311,21 @@ describe('MatchmakingQueue', () => {
     });
   });
 });
+
+describe('MatchmakingQueue.getDuelPartner', () => {
+  it('returns partner address after tryMatch', async () => {
+    const q = new MatchmakingQueue();
+    await q.addPlayer('0xaaa', 1, undefined);
+    await q.addPlayer('0xbbb', 1, undefined);
+    await q.tryMatch(1, undefined);
+
+    const partner = await q.getDuelPartner('0xaaa');
+    expect(partner).toBe('0xbbb');
+  });
+
+  it('returns null when player has no active duel', async () => {
+    const q = new MatchmakingQueue();
+    const partner = await q.getDuelPartner('0xaaa');
+    expect(partner).toBeNull();
+  });
+});

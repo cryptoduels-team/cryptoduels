@@ -173,6 +173,15 @@ export interface BDDWorldState {
   redisKeys: Map<string, string>;
   /** Worker replay count after restart/recovery. */
   replayCount: number;
+  // ── C4 / C5 matchmaking extensions ─────────────────────────
+  /** Which backend is active: in-memory (default) or Redis. */
+  redisBackend: 'in-memory' | 'redis';
+  /** Timeout state for C5 scenarios (single active timer). */
+  timeoutState: { address: string; active: boolean; timeoutMs: number } | null;
+  /** Players removed by expireStaleQueueEntries (C5). */
+  stalePlayers: string[];
+  /** Count of pending timeouts (C5 inspection). */
+  pendingTimeoutCount: number;
   // ── Matchmaking BDD fields (bdd-connect-matchmaking) ─────────────
   /** History of matches produced by tryMatch / tryMatchTiered. */
   matchHistory: Array<{ player1: string; player2: string; tierId: number; gameType: number; crossTier: boolean }>;
@@ -180,6 +189,8 @@ export interface BDDWorldState {
   graceState: { address: string | null; disconnected: boolean; expired: boolean };
   /** Fake timers installed (vi.useFakeTimers). */
   fakeTimersInstalled: boolean;
+  /** WS reconnect backoff state for decorrelated jitter scenarios. */
+  wsBackoff: { attempt: number; baseDelayMs: number; maxDelayMs: number; lastDelayMs: number | null } | null;
   /** Redis-backed worker (for @redis tag scenarios). */
   redisWorker: { readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue; readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator; readonly cleanup: () => Promise<void> } | null;
   // ── Auth SIWE fields (bdd-connect-auth-siwe) ─────────────────────
@@ -288,10 +299,16 @@ export class BDDWorld extends World {
       chainEvents: [],
       redisKeys: new Map(),
       replayCount: 0,
+      // ── C4 / C5 matchmaking extensions ─────────────────────────
+      redisBackend: 'in-memory',
+      timeoutState: null,
+      stalePlayers: [],
+      pendingTimeoutCount: 0,
       // ── Matchmaking BDD fields ──────────────────────────────────
       matchHistory: [],
       graceState: { address: null, disconnected: false, expired: false },
       fakeTimersInstalled: false,
+      wsBackoff: null,
       redisWorker: null,
       // ── Auth SIWE fields ──────────────────────────────────────
       authResult: undefined,

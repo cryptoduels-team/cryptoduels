@@ -6,7 +6,7 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "lib": ["ES2022", "ESNext.Disposable", "ESNext"],
-    "rootDir": "./src",
+    "rootDir": "..",
     "outDir": "./dist",
     "declaration": true,
     "sourceMap": true
@@ -14,6 +14,6 @@
   "references": [
     { "path": "../../packages/shared" }
   ],
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

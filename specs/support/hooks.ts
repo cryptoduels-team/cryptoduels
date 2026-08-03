@@ -47,6 +47,11 @@ Before(
       chainEvents: [],
       redisKeys: new Map(),
       replayCount: 0,
+      // ── C4 / C5 matchmaking extensions ─────────────────────────
+      redisBackend: 'in-memory',
+      timeoutState: null,
+      stalePlayers: [],
+      pendingTimeoutCount: 0,
       // ── Matchmaking BDD fields ──────────────────────────────────
       matchHistory: [],
       graceState: { address: null, disconnected: false, expired: false },
@@ -107,9 +112,15 @@ Before(
 Before(
   { tags: '@redis', timeout: 30_000 },
   async function (this: BDDWorld) {
+    // ioredis-mock is a singleton — flush all keys before each scenario
+    const Redis = (await import('ioredis-mock')).default;
+    const tmp = new Redis();
+    await tmp.flushall();
+    tmp.disconnect();
+
     const { bootBDDRedisWorker }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
       await import('../../apps/worker/tests/bdd-helpers.js');
-    this.state.redisWorker = bootBDDRedisWorker();
+    this.state.redisWorker = await bootBDDRedisWorker();
     if (this.state.worker) {
       this.state.worker = {
         ...this.state.worker,
