@@ -26,10 +26,5 @@
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
     "mutation:web": "pnpm --filter web run test:mutation"
   },
-  "pnpm": {
-    "overrides": {
-      "@babel/core": "~7.29.0"
-    }
-  },
   "packageManager": "pnpm@11.11.0"
 }
