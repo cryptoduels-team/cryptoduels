@@ -315,29 +315,24 @@ Then(
     const expInv = cs[_K.EXP_INVALID] as boolean | undefined;
     const result = cs[_K.MOVE_RES] as boolean | undefined;
 
-    // The When step sets _s_move_result = true when logBefore === logAfter
-    // (i.e. the illegal move did NOT change the replay log).
-    // We assert the rejection happened via both the chess.isLegal() check
-    // AND the replay log staying unchanged.
     const chess  = cs._chess as Chess;
-    // Move the illegal move attempt to the current board state — it should fail.
-    const illegalMove = 'e2e9'; // The move attempted in the scenario
+    const illegalMove = 'e2e9';
+    let hasLegal: boolean;
     try {
-      const hasLegal = chess.move(illegalMove) !== null;
-      if (hasLegal) {
-        throw new Error(
-          'Expected illegal move e2e9 to be rejected but chess.js accepted it',
-        );
-      }
-    } catch (_e) {
-      // chess.js throws on illegal move — good, means it was rejected
+      hasLegal = chess.move(illegalMove) !== null;
+    } catch {
+      hasLegal = false;
+    }
+    if (hasLegal) {
+      throw new Error(
+        'Expected illegal move e2e9 to be rejected but chess.js accepted it',
+      );
     }
 
     if (!result) {
       throw new Error('Expected _s_move_result to be set indicating rejection');
     }
 
-    // Also record that the move was rejected.
     (this.state as Record<string, unknown>)._moveRejectionAccepted = !!expInv;
   },
 );

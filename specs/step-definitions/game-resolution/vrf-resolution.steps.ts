@@ -205,7 +205,7 @@ Given(
     if (!this.state.duel) {
       throw new Error('No duel to set ID');
     }
-    this.state.duel.duelId = `DUEL-${duelNum.padStart(6, '0')}`;
+    this.state.duel.duelId = `DUEL-${String(duelNum).padStart(6, '0')}`;
   },
 );
 

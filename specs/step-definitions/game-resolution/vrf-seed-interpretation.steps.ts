@@ -85,14 +85,15 @@ export function isSkillGameType(gameType: number): boolean {
 
 // ── Helper: parse seed from Gherkin string ────────────────────────
 
-export function parseSeed(value: string): bigint {
-  if (value.includes('max')) {
+export function parseSeed(value: string | number): bigint {
+  const s = String(value);
+  if (s.includes('max')) {
     return 115792089237316195423570985008687907853269984665640564039457584007913129639935n;
   }
-  if (value.startsWith('0x') || value.startsWith('0X')) {
-    return BigInt(value);
+  if (s.startsWith('0x') || s.startsWith('0X')) {
+    return BigInt(s);
   }
-  return BigInt(value);
+  return BigInt(s);
 }
 
 // ── Helper: normalize player address for assertions ─────────────

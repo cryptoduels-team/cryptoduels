@@ -78,8 +78,8 @@ Feature: Distribución de premio y cálculo de tasas
     Given un pool de "3_000_000n" (3 USDC entero, exacto en BigInt)
     And un tier con feeBps = 350 (Standard)
     When se calcula fee y premio sobre pool impar
-    Then la fee es "525_000n" (exacto: 3_000_000 * 350 / 10000)
-    And el premio es "2_475_000n" (exacto: 3_000_000 - 525_000)
+    Then la fee es "105_000n" (exacto: 3_000_000 * 350 / 10000)
+    And el premio es "2_895_000n" (exacto: 3_000_000 - 105_000)
     And la suma prize + fee = pool: "3_000_000n"
     And no hay pérdida de precisión con BigInt
 

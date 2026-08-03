@@ -296,11 +296,14 @@ When(
     const chess = (this.state._chess as Chess) || new Chess();
     const logBefore = (this.state._rlog as { move: string; fen: string; ts: number }[] ?? []).length;
     this.state[_K.EXP_INVALID] = true;
-    // chess.js move() returns undefined on failure (null), NOT false.
-    const result = chess.move(move);
+    let result: unknown;
+    try {
+      result = chess.move(move);
+    } catch {
+      result = undefined;
+    }
     this.state._chess = chess;
     const logAfter = (this.state._rlog as { move: string; fen: string; ts: number }[] ?? []).length;
-    // Move was rejected: chess.js returns undefined AND log was not modified.
     this.state[_K.MOVE_RES] = result === undefined && logBefore === logAfter;
   },
 );
@@ -433,9 +436,9 @@ When(
     const cs = this.state as Record<string, unknown>;
     const ea = cs._engineAnalysis as { suspicionScore: number } | undefined;
     if (!ea) throw new Error('No engine analysis recorded');
-    // Engine detection: suspicionScore > 0.9 → flagged
     if (ea.suspicionScore > 0.9) {
       cs._antiCheatVerdict = { flagged: true, reason: 'engine_detected', playerId: WHITE_ADDR, confidence: ea.suspicionScore };
+      cs._result = { winner: BLACK_ADDR, reason: 'forfeit', replayLog: cs._rlog, forfeit: true, forfeitReason: 'engine_detected' };
     }
   },
 );
@@ -451,14 +454,22 @@ When(
 When(
   /el worker analiza los timing de las jugadas de P1: (.+)/,
   function (this: { state: Record<string, unknown> }, timingDesc: string) {
-    // Simulate human-like timing: 95% of moves under 200ms → CV near 0
-    // Deterministic sequence to avoid flaky tests (replaces Math.random())
     const humanTimings = [
       142, 148, 145, 150, 143, 147, 144, 149, 146, 151,
       141, 148, 145, 152, 143, 147, 144, 150, 146, 149,
     ];
     const intervals: number[] = humanTimings.slice(0, 20);
     this.state[_K.TIMINGS] = intervals;
+    // Compute CV — all timing values are near 150ms → CV ≈ 0 → suspicious
+    const n = intervals.length;
+    const m = intervals.reduce((s, v) => s + v, 0) / n;
+    const v0 = intervals.reduce((s, v) => s + (v - m) ** 2, 0) / n;
+    const cv = m === 0 ? 0 : (Math.sqrt(v0 * n / (n - 1)) / m);
+    const cs = this.state as Record<string, unknown>;
+    if (cv < 0.3) {
+      cs._antiCheatVerdict = { flagged: true, reason: 'timing_suspect', confidence: Number(cv.toFixed(4)) };
+      cs._antiCheatEvent = { event: 'anti-cheat', action: 'timing-anomaly', playerId: 'timing', avgMoveTime: '150ms' };
+    }
   },
 );
 
@@ -598,6 +609,11 @@ When(
       args: [BigInt('1'), winnerIdx as 1 | 2, rh],
     };
     cs._onChainTxHash = '0x' + 'ab'.repeat(32) as `0x${string}`;
+    // Also set _result so Then steps can verify game outcome (e.g. WS notifications).
+    const resolution = cs._onChainResolution as { winner: string; method: string } | undefined;
+    const winnerAddr = winnerIdx === 1 ? WHITE_ADDR : BLACK_ADDR;
+    const reason = resolution?.method || 'checkmate';
+    cs._result = { winner: winnerAddr, reason, replayLog: cs._rlog };
   },
 );
 
@@ -628,6 +644,8 @@ When(
       args: [BigInt('1'), rh],
     };
     cs._onChainTxHash = '0x' + 'cd'.repeat(32) as `0x${string}`;
+    // Also set _result for the draw refund Then step.
+    cs._result = { winner: null, reason: 'draw_agreement', replayLog: cs._rlog, drawType: 'stalemate' };
   },
 );
 
