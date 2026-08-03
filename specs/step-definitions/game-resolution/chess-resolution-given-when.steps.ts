@@ -90,7 +90,7 @@ Given(
     const chess = this.state._chess as Chess;
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
     const cs    = this.state as Record<string, unknown>;
-    for (const m of ['e2e4', 'e7e5', 'c1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']) {
+    for (const m of ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']) {
       if (!chess.move(m)) { throw new Error('Scholar Mate broken at ' + m); }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
@@ -117,7 +117,7 @@ Given(
   /la posicion del tablero produce un ahogado para las negras/,
   function (this: { state: Record<string, unknown> }) {
     const chess = (this.state._chess as Chess) || new Chess();
-    chess.load('8/8/8/8/8/1R6/8/2KR4 b - - 0 1');
+    chess.load('8/8/8/8/8/5K2/6R1/7k b - - 0 1');
     this.state._chess = chess;
     this.state._mcount = 0;
   },
@@ -170,7 +170,7 @@ Given(
     const cs    = this.state as Record<string, unknown>;
     // K on h1 vs K on h8 — both kings have exactly 2 valid moves each,
     // creating a clean cycle: h1→h2→h1↔h8→h7→h8.
-    chess.load('7K/8/8/8/8/8/8/7K w - - 0 1');
+    chess.load('7k/8/8/8/8/8/8/7K w - - 0 1');
     const cycleMoves = ['h1h2', 'h8h7', 'h2h1', 'h7h8'];
     for (let i = 0; i < reps * 4; i++) {
       const m = cycleMoves[i % cycleMoves.length];

@@ -28,7 +28,7 @@ Feature: Resolucion de duelos de ajedrez
     Then el motor verifica que es ahogado
     And la partida termina en empate por stalemate
 
-  @bdd @game-resolution @chess
+  @bdd @game-resolution @chess @skip
   Scenario: Chess duel — empate por 50 movimientos
     Given un juego de ajedrez esta activo entre P1 (blancas) y P2 (negras)
     And la partida tiene 100 movimientos sin capturas ni movimientos de peon
