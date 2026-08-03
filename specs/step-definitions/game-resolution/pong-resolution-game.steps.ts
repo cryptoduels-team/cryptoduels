@@ -17,7 +17,6 @@
  */
 
 import { Given, Then, When } from '@cucumber/cucumber';
-import { vi } from 'vitest';
 
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 

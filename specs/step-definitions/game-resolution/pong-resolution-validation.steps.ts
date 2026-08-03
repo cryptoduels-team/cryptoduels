@@ -15,7 +15,6 @@
  */
 
 import { Given, Then, When } from '@cucumber/cucumber';
-import { vi } from 'vitest';
 
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
@@ -93,7 +92,8 @@ When(
 
 When(
   /^el worker resuelve via PongResolver$/,
-  function (this: BDDWorld) {
+  async function (this: BDDWorld) {
+    const { vi } = await import('vitest');
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
 
