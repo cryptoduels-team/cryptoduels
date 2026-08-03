@@ -28,7 +28,7 @@ cross-references:
   - playwright-best-practices
 ---
 
-> Verificado: 2026-07-28. agent-browser 0.33.0 (npm). Playwright 1.62.0 (latest stable, released 2026-07-24). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP bundleado (`npx playwright mcp`). Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
+> Verificado: 2026-08-03. agent-browser 0.33.0 (npm). Playwright 1.62.1 (latest stable, released 2026-07-24). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP bundleado (`npx playwright mcp`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`. Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
 > WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automaticamente, 0 falsos positivos.
@@ -487,6 +487,8 @@ Issues: {count} ({count} auto-fixed)
 - **WebP snapshots use `.webp` extension**: `.png` extension still produces PNG output. Playwright auto-detects format by extension — name your snapshot file with `.webp` for lossless compression (quality 100 default) or lossy with `page.screenshot({ quality: 50 })`. WebP reduces file size ~60-80% vs PNG with no quality loss at quality 100.
 - **Isolated retries** (`retryStrategy: 'isolated'`): default `'immediate'` retries as soon as a worker is free; `'isolated'` runs ALL retries at the end, one by one in a single worker, to minimize interference with rest of suite — useful for flaky visual tests.
 - **AbortSignal on assertions**: `toHaveScreenshot({ signal })` or `toBeVisible({ signal })` for timeout guards — does NOT disable the default timeout; pass `timeout: 0` to disable it.
+- **Clipboard isolation in headless** (v1.62+): clipboard is isolated from the OS in headless mode — tests using `navigator.clipboard` no longer read/overwrite the host machine's clipboard. No action needed, but be aware if copying clipboard-dependent code.
+- **Component testing model** (v1.62+): Playwright moved component testing to a stories/galleries model with `fixtures.mount()` — not directly relevant to visual QA but worth knowing if CryptoDuels ever adopts Playwright component tests.
 
 ---
 
