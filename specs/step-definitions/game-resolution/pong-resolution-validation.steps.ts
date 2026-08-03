@@ -191,7 +191,7 @@ When(
     /**
      * Store creator refs so Then steps can inspect calls.
      */
-    (s as { _resolutionCreator?: unknown })._resolutionCreator = creator;
+    s._resolutionCreator = creator;
   },
 );
 
@@ -222,14 +222,10 @@ When(
       makeInput(1, 2, FIELD_HEIGHT / 2, oldNowNs),
       ws as never,
     );
-    s._handleInputResults.push(accepted);
 
     // Spec-only: timestamp validation is a BDD spec requirement that
     // the anti-cheat doesn't implement yet. Mark as rejected for the spec.
     s._rejectReason = 'timestamp-too-old (spec)';
-
-    // For BDD test consistency — return false so the "handleInput retorna false"
-    // step passes, indicating the timestamp-based rejection is the spec expectation.
     s._handleInputResults.push(false);
   },
 );

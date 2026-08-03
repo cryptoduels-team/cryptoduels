@@ -139,9 +139,9 @@ Given(
     const chess = (this.state._chess as Chess) || new Chess();
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
     const cs    = this.state as Record<string, unknown>;
-    chess.load('K6k/8/8/8/8/8/8/K7 w - - 0 1');
-    // King-only shuffle: a1-a2, h8-h7, a2-a1, h7h8 cycle (no captures/pawns).
-    const validMoves = ['a1a2', 'h8h7', 'a2a1', 'h7h8'];
+    chess.load('K6k/8/8/8/8/8/8/8 w - - 0 1');
+    // King-only shuffle: a8-b8, h8-h7, b8-a8, h7-h8 cycle (no captures/pawns).
+    const validMoves = ['a8b8', 'h8h7', 'b8a8', 'h7h8'];
     for (let i = 0; i < count; i++) {
       const m = validMoves[i % validMoves.length];
       if (!chess.move(m)) { throw new Error('50-move move failed: ' + m); }
@@ -168,10 +168,10 @@ Given(
     const chess = (this.state._chess as Chess) || new Chess();
     const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
     const cs    = this.state as Record<string, unknown>;
-    // K on a1 vs K on h8 — 4-move cycle producing identical positions.
-    // a1-a2-h8-h7-a1 is a 4-move cycle that reproduces the same position 3 times.
-    chess.load('K6k/8/8/8/8/8/8/K7 w - - 0 1');
-    const cycleMoves = ['a1a2', 'h8h7', 'a2a1', 'h7h8'];
+    // K on a8 vs K on h8 — 4-move cycle producing identical positions.
+    // a8-b8-h8-h7-a8 is a 4-move cycle that reproduces the same position 3 times.
+    chess.load('K6k/8/8/8/8/8/8/8 w - - 0 1');
+    const cycleMoves = ['a8b8', 'h8h7', 'b8a8', 'h7h8'];
     for (let i = 0; i < reps * 4; i++) {
       const m = cycleMoves[i % cycleMoves.length];
       if (!chess.move(m)) throw new Error('3-fold move failed: ' + m);

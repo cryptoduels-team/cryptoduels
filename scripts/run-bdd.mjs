@@ -181,6 +181,8 @@ async function main() {
   // Note: --require-module tsx enables TS support. Cucumber's --require-module
   // requires tsx to be installed as a dependency (which it is).
   const cucumberCli = [
+    // Config file (lives in specs/, not repo root)
+    '--config', 'specs/cucumber.json',
     // TypeScript loader
     '--require-module', 'tsx',
     // World + hooks + support
