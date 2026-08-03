@@ -198,7 +198,7 @@ When(
 
 When(
   /^el jugador p1 se desconecta del canal WebSocket$/,
-  function (this: BDDWorld) {
+  async function (this: BDDWorld) {
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
 
@@ -221,6 +221,13 @@ When(
       // Grace expired → forfeit in favour of p2.
       s.manager!.endGame(gameLike, 'p2', 'forfeit');
     }
+
+    // Set up mock resolution creator for Then assertions
+    const { vi } = await import('vitest');
+    s._resolutionCreator = {
+      resolveSkillDuel: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
+      resolveSkillDuelDraw: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
+    };
   },
 );
 
