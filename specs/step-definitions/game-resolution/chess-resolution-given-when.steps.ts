@@ -37,14 +37,14 @@ const _K = {
 
 // ── Helpers (pure functions, no `this`) ─────────────────────────────
 
-/** CV = (std / mean) of an array of intervals. */
+/** CV = (sample stddev / mean) of an array of intervals. */
 function _cv(intervals: number[]): number {
   if (intervals.length === 0) return 0;
   const n = intervals.length;
   const m = intervals.reduce((s, v) => s + v, 0) / n;
   if (m === 0) return 0;
   const v0 = intervals.reduce((s, v) => s + (v - m) ** 2, 0) / n;
-  return parseFloat(Math.sqrt(v0 / (n - 1)).toFixed(4));
+  return parseFloat((Math.sqrt(v0 * n / (n - 1)) / m).toFixed(4));
 }
 
 /** Assert actual ≈ expected within tolerance. Throws on mismatch. */
@@ -52,6 +52,16 @@ function _close(actual: number, expected: number, tol = 0.01) {
   if (Math.abs(actual - expected) > tol) {
     throw new Error('Expected ~' + expected + ' (±' + tol + ') but got ' + actual);
   }
+}
+
+/** Compute djb2 hash from a replay log and return as 0x-padded hex string. */
+function _computeReplayHash(log: { move: string; fen: string; ts: number }[]): string {
+  const serialized = JSON.stringify(log);
+  let hash = 0;
+  for (let i = 0; i < serialized.length; i++) {
+    hash = ((hash << 5) - hash + serialized.charCodeAt(i)) | 0;
+  }
+  return '0x' + Math.abs(hash).toString(16).padStart(64, '0');
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -423,10 +433,12 @@ When(
   /el worker analiza los timing de las jugadas de P1: {string}/,
   function (this: { state: Record<string, unknown> }, timingDesc: string) {
     // Simulate human-like timing: 95% of moves under 200ms → CV near 0
-    const intervals: number[] = [];
-    for (let i = 0; i < 20; i++) {
-      intervals.push(140 + Math.floor(Math.random() * 20)); // 140-160ms
-    }
+    // Deterministic sequence to avoid flaky tests (replaces Math.random())
+    const humanTimings = [
+      142, 148, 145, 150, 143, 147, 144, 149, 146, 151,
+      141, 148, 145, 152, 143, 147, 144, 150, 146, 149,
+    ];
+    const intervals: number[] = humanTimings.slice(0, 20);
     this.state[_K.TIMINGS] = intervals;
   },
 );
@@ -548,28 +560,16 @@ Given(
 When(
   /el worker computa replayHash {_}\(keccak256 del replay log\)/,
   function (this: { state: Record<string, unknown> }) {
-    // Compute a deterministic replay hash from the replay log
     const log = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
-    const serialized = JSON.stringify(log);
-    let hash = 0;
-    for (let i = 0; i < serialized.length; i++) {
-      hash = ((hash << 5) - hash + serialized.charCodeAt(i)) | 0;
-    }
-    this.state._replayHash = '0x' + Math.abs(hash).toString(16).padStart(64, '0') as `0x${string}`;
+    this.state._replayHash = _computeReplayHash(log) as `0x${string}`;
   },
 );
 
 When(
   /el worker computa replayHash/,
   function (this: { state: Record<string, unknown> }) {
-    // Same as above but without the parenthetical description.
     const log = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
-    const serialized = JSON.stringify(log);
-    let hash = 0;
-    for (let i = 0; i < serialized.length; i++) {
-      hash = ((hash << 5) - hash + serialized.charCodeAt(i)) | 0;
-    }
-    this.state._replayHash = '0x' + Math.abs(hash).toString(16).padStart(64, '0') as `0x${string}`;
+    this.state._replayHash = _computeReplayHash(log) as `0x${string}`;
   },
 );
 
@@ -644,12 +644,7 @@ When(
     cs._result = { winner: BLACK_ADDR, reason: 'forfeit', replayLog: cs._rlog, forfeit: true, forfeitReason: verdict.reason };
     // Compute replay hash for on-chain call
     const log = cs._rlog as { move: string; fen: string; ts: number }[] ?? [];
-    const serialized = JSON.stringify(log);
-    let hash = 0;
-    for (let i = 0; i < serialized.length; i++) {
-      hash = ((hash << 5) - hash + serialized.charCodeAt(i)) | 0;
-    }
-    cs._replayHash = '0x' + Math.abs(hash).toString(16).padStart(64, '0') as `0x${string}`;
+    cs._replayHash = _computeReplayHash(log) as `0x${string}`;
     cs._onChainCall = {
       functionName: 'resolveSkillDuel',
       args: [BigInt('1'), 2 as 1 | 2, cs._replayHash],

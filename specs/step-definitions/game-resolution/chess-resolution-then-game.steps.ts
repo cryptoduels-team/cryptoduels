@@ -350,12 +350,12 @@ Then(
       throw new Error('Expected timing intervals to be set by the Given step');
     }
 
-    // CV = std / mean of intervals.  All-uniform intervals produce CV = 0.
+    // CV = sample stddev / mean of intervals. All-uniform intervals produce CV ≈ 0.
     const n = intervals.length;
     const m = intervals.reduce((s, v) => s + v, 0) / n;
     if (m === 0) { throw new Error('Expected non-zero mean interval timing'); }
-    const variance = intervals.reduce((s, v) => s + (v - m) ** 2, 0) / (n - 1);
-    const cv = parseFloat(Math.sqrt(variance / (n - 1)).toFixed(4));
+    const variance = intervals.reduce((s, v) => s + (v - m) ** 2, 0) / n;
+    const cv = parseFloat((Math.sqrt(variance * n / (n - 1)) / m).toFixed(4));
 
     if (Math.abs(cv - parseFloat(expectedCv)) > 0.01) {
       throw new Error(

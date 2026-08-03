@@ -48,7 +48,7 @@ Feature: Resolucion de duelos de ajedrez
     Then la partida termina con victoria para P2 por timeout
 
   @bdd @game-resolution @chess
-  Scenario: Chess duel — empate por resignacion (P2 se rinde)
+  Scenario: Chess duel — P1 gana por resignacion (P2 se rinde)
     Given un juego de ajedrez esta activo entre P1 (blancas) y P2 (negras)
     And la partida tiene algunos movimientos ya jugados
     When el jugador P2 se rinde

@@ -228,9 +228,13 @@ export function buildResolveInput(
     p2: ADDRESS_P2,
   };
 
+  // Derive winner from the last endHandlerCall (set by stepPongGame when game ends)
+  const lastCall = s.endHandlerCalls.at(-1);
+  const winner = lastCall?.winner ? winnerMap[lastCall.winner] ?? null : null;
+
   return {
     duelId: state.duelId,
-    winner: winnerMap[state.lastEndReason === 'forfeit' ? '' : ''] ?? null,
+    winner,
     reason: state.lastEndReason ?? ('time' as PongEndReason),
     replayLog,
     seed: state.seed,

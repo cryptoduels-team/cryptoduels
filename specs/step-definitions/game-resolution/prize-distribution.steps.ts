@@ -569,13 +569,18 @@ Then(
 
 Then(
   /^el perdedor recibe:\s*(\d+) satoshis\s*\(([^)]+)\)(?:.*)?$/,
-  function (this: BDDWorld, _loserAmountStr: string, _desc: string) {
+  function (this: BDDWorld, loserAmountStr: string, _desc: string) {
+    const expectedLoserPayout = BigInt(loserAmountStr);
     // In VRF instant games, the loser receives 0 (winner takes pot - fee)
-    // This step validates the loser payout is 0
     this.recordChainEvent('prize_distribution', {
       loserPayout: 0n,
       reason: 'vrf_win_no_refund',
     });
+    if (expectedLoserPayout !== 0n) {
+      throw new Error(
+        `Expected loser payout ${expectedLoserPayout} but VRF instant game always pays 0 to loser`,
+      );
+    }
   },
 );
 
