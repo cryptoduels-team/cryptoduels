@@ -57,7 +57,7 @@ if [ -n "$SOL_FILES" ]; then
   if [ -z "$ADERYN_BIN" ] && command -v aderyn >/dev/null 2>&1; then
     ADERYN_BIN="$(command -v aderyn)"
   fi
-  if [ -n "$ADERYN_BIN" ] && [ -f "$ADERYN_BIN" ]; then
+  if [ -n "$ADERYN_BIN" ] && [ -x "$ADERYN_BIN" ]; then
     echo "Aderyn custom: checking staged .sol files..."
     # Only run if any staged file is a production contract (not test/mock/vendor)
     PROD_FILES=$(echo "$SOL_FILES" | grep -E '^contracts/contracts/[^/]+\.sol$' || true)

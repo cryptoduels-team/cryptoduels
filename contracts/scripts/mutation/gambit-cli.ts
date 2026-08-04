@@ -63,7 +63,15 @@ export async function generateMutants(opts: GenerateMutantsOptions): Promise<Mut
  */
 export async function resolveSolc(): Promise<string | undefined> {
   const override = process.env.GAMBIT_SOLC;
-  if (override) return override;
+  if (override) {
+    try {
+      await access(override);
+      return override;
+    } catch {
+      // Stale/typo'd GAMBIT_SOLC: fall through so a bad override doesn't break
+      // the whole campaign with a cryptic solc error.
+    }
+  }
 
   const onPath = await findOnPath('solc');
   if (onPath) return onPath;
@@ -105,87 +113,105 @@ async function findOnPath(name: string): Promise<string | undefined> {
   return undefined;
 }
 
-function runGambitMutate(binary: string, configPath: string, cwd: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    void (async () => {
-      let configArg = configPath;
-      let tmpDir: string | undefined;
-      const solc = await resolveSolc();
-      if (solc) {
-        try {
-          const raw = await readFile(configPath, 'utf8');
-          const parsed: unknown = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            tmpDir = await mkdtemp(path.join(tmpdir(), 'gambit-'));
-            const configFile = path.join(tmpDir, 'gambit-config.json');
-            const rewritten = parsed.map((entry: unknown) => {
-              if (entry && typeof entry === 'object' && 'solc' in entry) {
-                return { ...(entry as Record<string, unknown>), solc };
-              }
-              return entry;
-            });
-            await writeFile(configFile, JSON.stringify(rewritten, null, 2), 'utf8');
-            configArg = configFile;
-          }
-        } catch (err) {
-          // Fall back to the committed config as-is; a broken solc path is then
-          // surfaced by Gambit itself with a clear error.
-          tmpDir = undefined;
-        }
-      }
-      // Semgrep `detect-child-process` is suppressed: this is local developer
-      // tooling invoked from a CLI by the engineer running the mutation campaign.
-      // `binary` originates from `GenerateMutantsOptions.binary` (typed CLI arg),
-      // not from network/user input. `shell: false` and arg-array form prevent
-      // shell interpretation. Same threat model as `pnpm hardhat test`.
-      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-      const child = spawn(binary, ['mutate', '--json', configArg], {
-        cwd,
-        shell: false,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+async function runGambitMutate(binary: string, configPath: string, cwd: string): Promise<void> {
+  const configArg = await rewriteSolcConfig(configPath);
 
-      let stderr = '';
-      child.stderr.on('data', (chunk: Buffer) => {
-        stderr += chunk.toString('utf8');
-      });
+  // Semgrep `detect-child-process` is suppressed: this is local developer
+  // tooling invoked from a CLI by the engineer running the mutation campaign.
+  // `binary` originates from `GenerateMutantsOptions.binary` (typed CLI arg),
+  // not from network/user input. `shell: false` and arg-array form prevent
+  // shell interpretation. Same threat model as `pnpm hardhat test`.
+  // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
+  const child = spawn(binary, ['mutate', '--json', configArg.path], {
+    cwd,
+    shell: false,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 
-      const cleanup = async (): Promise<void> => {
-        if (tmpDir) await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
-      };
+  let stderr = '';
+  child.stderr.on('data', (chunk: Buffer) => {
+    stderr += chunk.toString('utf8');
+  });
 
-      child.on('error', (err: NodeJS.ErrnoException) => {
-        void cleanup();
-        if (err.code === 'ENOENT') {
-          reject(
-            new GambitCliError(
-              'BINARY_NOT_FOUND',
-              `Gambit binary not found at "${binary}". Install with: cargo install --git https://github.com/Certora/gambit.git --locked`,
-              err,
-            ),
-          );
-          return;
-        }
-        reject(
-          new GambitCliError('GENERATION_FAILED', `Failed to spawn gambit: ${err.message}`, err),
-        );
-      });
+  let cleaned = false;
+  const cleanup = async (): Promise<void> => {
+    if (cleaned || !configArg.tmpDir) return;
+    cleaned = true;
+    await rm(configArg.tmpDir, { recursive: true, force: true }).catch((err: NodeJS.ErrnoException) => {
+      console.warn(`[gambit-cli] failed to clean temp dir ${configArg.tmpDir}: ${err.message}`);
+    });
+  };
 
-      child.on('close', (code) => {
-        void cleanup();
-        if (code === 0) {
-          resolve();
-          return;
-        }
+  return new Promise<void>((resolve, reject) => {
+    child.on('error', (err: NodeJS.ErrnoException) => {
+      void cleanup();
+      if (err.code === 'ENOENT') {
         reject(
           new GambitCliError(
-            'GENERATION_FAILED',
-            `gambit mutate exited with code ${code}. Stderr: ${stderr.trim()}`,
+            'BINARY_NOT_FOUND',
+            `Gambit binary not found at "${binary}". Install with: cargo install --git https://github.com/Certora/gambit.git --locked`,
+            err,
           ),
         );
-      });
-    })();
+        return;
+      }
+      reject(
+        new GambitCliError('GENERATION_FAILED', `Failed to spawn gambit: ${err.message}`, err),
+      );
+    });
+
+    child.on('close', (code) => {
+      void cleanup();
+      if (code === 0) {
+        resolve();
+        return;
+      }
+      reject(
+        new GambitCliError(
+          'GENERATION_FAILED',
+          `gambit mutate exited with code ${code}. Stderr: ${stderr.trim()}`,
+        ),
+      );
+    });
   });
+}
+
+/**
+ * Rewrite the committed gambit config so its `solc` entry points at the
+ * resolved runtime binary, written to a temp file. Returns the config path to
+ * use plus an optional temp dir to clean up. Any failure falls back to the
+ * committed config as-is; a broken solc path is then surfaced by Gambit itself.
+ */
+async function rewriteSolcConfig(
+  configPath: string,
+): Promise<{ path: string; tmpDir: string | undefined }> {
+  const solc = await resolveSolc();
+  if (!solc) return { path: configPath, tmpDir: undefined };
+
+  let tmpDir: string | undefined;
+  try {
+    const raw = await readFile(configPath, 'utf8');
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return { path: configPath, tmpDir: undefined };
+
+    tmpDir = await mkdtemp(path.join(tmpdir(), 'gambit-'));
+    const configFile = path.join(tmpDir, 'gambit-config.json');
+    const rewritten = parsed.map((entry: unknown) => {
+      if (entry && typeof entry === 'object' && 'solc' in entry) {
+        return { ...(entry as Record<string, unknown>), solc };
+      }
+      return entry;
+    });
+    await writeFile(configFile, JSON.stringify(rewritten, null, 2), 'utf8');
+    return { path: configFile, tmpDir };
+  } catch (err) {
+    // Temp config creation failed (permissions, disk full) — fall back to the
+    // committed config so the campaign still runs with a surfaced solc error.
+    if (tmpDir) {
+      await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+    }
+    return { path: configPath, tmpDir: undefined };
+  }
 }
 
 async function readResultsJson(resultsPath: string): Promise<GambitResultEntry[]> {
