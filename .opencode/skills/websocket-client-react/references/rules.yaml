@@ -14,8 +14,8 @@ rules:
   - id: websocket-client-react/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.49.0"
-    description: "viem ^2.49.0 — shared types y BigInt handling"
+    expect: "viem@^2.55.10"
+    description: "viem ^2.55.10 — shared types y BigInt handling"
     severity: error
 
   # --- Anti-patterns ---

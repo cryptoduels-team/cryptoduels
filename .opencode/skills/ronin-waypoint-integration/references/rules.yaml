@@ -14,9 +14,16 @@ rules:
   - id: ronin-waypoint-integration/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.49.0"
-    description: "viem ^2.49.0 — transports config para RPC post-Skynet"
+    expect: "viem@^2.55.0"
+    description: "viem ^2.55.0+ — transports config para RPC post-Skynet, viem/chains ronin y saigon"
     severity: error
+
+  - id: ronin-waypoint-integration/only-wagmi-v2
+    type: version
+    target: "apps/web/package.json"
+    expect: '"wagmi": "^2'
+    description: "Proyecto en wagmi v2 (actual). Migrar a v3 cuando se planifique — v3.breaking: useAccount→useConnection (migraciónde v2 a v3 ya investigada)"
+    severity: warn
 
   # --- Anti-patterns ---
   - id: ronin-waypoint-integration/no-skip-transports
