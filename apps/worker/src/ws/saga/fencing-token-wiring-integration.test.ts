@@ -42,7 +42,7 @@ it('ft.1 — saga calls fencingToken.next() before createDuel', async () => {
 it('ft.2 — saga logs fencing token in saga:duel:tx_submitted entry', async () => {
   const fs = await import('node:fs');
   const source = fs.readFileSync(
-    'Z:/DEV/cryptoduels/apps/worker/src/ws/saga/create-duel-saga.ts',
+    new URL('./create-duel-saga.ts', import.meta.url),
     'utf8',
   );
 

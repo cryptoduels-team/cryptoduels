@@ -26,7 +26,7 @@
 | A10 | Mutation testing `CryptoDuelsVault.sol` ≥ 95 % kill rate | DONE (100 %) | `contracts/mutation-report-vault.md` (2026-05-16) | Y |
 | A11 | Mutation testing `GameResolver.sol` ≥ 95 % kill rate | DONE (100 %) | `contracts/mutation-report-resolver.md` (2026-05-12) | Y |
 | A12 | Slither sin findings high / critical | **DONE** | `pnpm security:slither` manual + pre-push hook (Semgrep p/smart-contracts). NO en CI (política #2248: sin cuotas). | Y |
-| A13 | Aderyn sin findings high / critical | **DONE** | 4 custom detectors en Z:\DEV\aderyn + pre-commit hook automático. `pnpm security:aderyn`. | N |
+| A13 | Aderyn sin findings high / critical | **DONE** | 4 custom detectors en el fork local de aderyn (resuelto vía `ADERYN_BIN`/PATH) + pre-commit hook automático. `pnpm security:aderyn`. | N |
 | A14 | Mainnet deploy script probado contra fork de mainnet | **PENDING** | `contracts/deploy/002_deploy_vault.ts` funciona en Saigon, NO probado en fork mainnet | Y |
 | A15 | Storage layout baseline canonicalizado y commiteado | DONE | PR #573 (`eeb0a9f`); `contracts/storage-layouts/*.baseline.json` | Y |
 | A16 | Sentinel de storage layout en pre-push | **DONE** | `pnpm storage:check` en pre-commit hook (check-storage-on-dep-bump.mjs) | Y |

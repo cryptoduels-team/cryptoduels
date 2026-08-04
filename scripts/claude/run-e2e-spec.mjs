@@ -5,7 +5,7 @@
  * Args: node run-e2e-spec.mjs <specFilter> <logFile>
  * Usage: invoked by claude agent for E2E runs. Read-only against source.
  */
-import { readFileSync, openSync, closeSync } from 'node:fs';
+import { readFileSync, openSync, closeSync, accessSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +30,8 @@ if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) {
 }
 
 const childEnv = { ...process.env };
-childEnv.PLAYWRIGHT_BROWSERS_PATH ??= 'Z:\\DEV\\playwright-browsers';
+// PLAYWRIGHT_BROWSERS_PATH propagates from the environment when set (set it
+// system-wide to wherever the browsers live); never hardcode a drive letter.
 
 for (const rawLine of content.split(/\r?\n/)) {
   const line = rawLine.trim();
@@ -43,13 +44,22 @@ for (const rawLine of content.split(/\r?\n/)) {
 const playwrightArgs = ['test', '--config=playwright.integration.saigon.config.ts', ...extraArgs];
 
 // Invoke pnpm via its corepack JS entry + node.exe — shell:false safe, no CWE-78 risk.
-// On this machine pnpm is a corepack shim: node Z:\DEV\nodejs\node_modules\corepack\dist\pnpm.js.
-// PNPM_COREPACK_JS can be overridden for portability; defaults to the path discovered here.
-const PNPM_COREPACK_JS =
-  process.env.PNPM_COREPACK_JS ?? 'Z:\\DEV\\nodejs\\node_modules\\corepack\\dist\\pnpm.js';
+// Resolve corepack's pnpm.js relative to the node binary actually running this
+// script (portable across machines/drives). PNPM_COREPACK_JS can be overridden
+// for portability; if corepack is absent next to node, fall back to `pnpm` on PATH.
+let PNPM_COREPACK_JS =
+  process.env.PNPM_COREPACK_JS ??
+  resolve(dirname(process.execPath), 'node_modules', 'corepack', 'dist', 'pnpm.js');
+try {
+  accessSync(PNPM_COREPACK_JS);
+} catch {
+  PNPM_COREPACK_JS = ''; // corepack not co-located — fall back to `pnpm` on PATH
+}
 const nodeBin = process.execPath; // absolute path to node.exe — always available
-const args = [PNPM_COREPACK_JS, 'exec', 'playwright', ...playwrightArgs];
-const isWin = process.platform === 'win32';
+const args = PNPM_COREPACK_JS
+  ? [PNPM_COREPACK_JS, 'exec', 'playwright', ...playwrightArgs]
+  : ['exec', 'playwright', ...playwrightArgs];
+const spawnBin = PNPM_COREPACK_JS ? nodeBin : 'pnpm';
 
 // Open log file synchronously so the fd is available before spawn (spawn requires
 // a real fd in the stdio array — a WriteStream without an opened fd is invalid).
@@ -61,7 +71,7 @@ const stdio = logFile
 console.error(`[run-e2e-spec] spawning: ${nodeBin} ${args.join(' ')}`);
 console.error(`[run-e2e-spec] log: ${logFile || 'inherited'}`);
 
-const child = spawn(nodeBin, args, {
+const child = spawn(spawnBin, args, {
   cwd: resolve(REPO_ROOT, 'apps', 'web'),
   env: childEnv,
   stdio,

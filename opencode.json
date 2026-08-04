@@ -131,9 +131,7 @@
       "type": "local",
       "command": [
         "code-review-graph",
-        "serve",
-        "--repo",
-        "Z:\\DEV\\cryptoduels"
+        "serve"
       ]
     }
   }
