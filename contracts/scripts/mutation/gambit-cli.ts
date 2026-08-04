@@ -6,7 +6,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { GambitCliError, type Mutant } from './types.js';
@@ -65,8 +65,9 @@ export async function resolveSolc(): Promise<string | undefined> {
   const override = process.env.GAMBIT_SOLC;
   if (override) {
     try {
-      await access(override);
-      return override;
+      const info = await stat(override);
+      if (info.isFile()) return override;
+      console.warn(`[gambit-cli] GAMBIT_SOLC is not a regular file: ${override} — ignoring`);
     } catch {
       // Stale/typo'd GAMBIT_SOLC: fall through so a bad override doesn't break
       // the whole campaign with a cryptic solc error.
