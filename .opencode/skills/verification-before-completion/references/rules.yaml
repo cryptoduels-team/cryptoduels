@@ -58,3 +58,17 @@ rules:
     expect: "saigon|deploy"
     description: "Contract changes must be deployed to Saigon testnet and smoke-tested before declaring complete"
     severity: error
+
+  - id: verification-before-completion/stryker-mutation-score
+    type: pattern
+    target: "apps/worker/stryker.config.json"
+    expect: "mutation.*score.*80|stryker"
+    description: "Worker domain logic must have Stryker mutation score >= 80% before PR"
+    severity: error
+
+  - id: verification-before-completion/aderyn-static-analysis
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "aderyn"
+    description: "Contract changes should be run through Aderyn static analysis before declaring complete"
+    severity: warn
