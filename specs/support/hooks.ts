@@ -17,7 +17,7 @@ setWorldConstructor(BDDWorld);
 
 Before(
   {
-    tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers',
+    tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @game-resolution',
     timeout: 30_000,
   },
   async function (this: BDDWorld) {
@@ -40,7 +40,7 @@ Before(
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
       duel: null,
-      vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0 },
+      vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0, pending: false, timeoutMs: 0, timedOut: false, mappingStored: false },
       cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },
       inDuelState: { locked: false, source: null, releaseReason: null, emergencyRelease: false, syncDiscrepancy: false },
       notifications: [],
@@ -66,6 +66,12 @@ Before(
       nonceGenerated: undefined,
       nonceConsumedValue: null,
       bddAuthHelper: undefined,
+      // ── Chess game resolution ───────────────────────────────
+      chessManager: null,
+      chessGameState: { duelId: null, whiteAddress: null, blackAddress: null, status: null, whiteTimeMs: 0, blackTimeMs: 0, moveCount: 0 },
+      chessGameResult: null,
+      chessMoveResult: null,
+      timingAnalysis: null,
     });
 
     resetEventCounter();
@@ -77,6 +83,24 @@ Before(
         `Failed to boot BDD worker: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  },
+);
+
+/**
+ * Chess game manager setup — initializes ChessGameManager for scenarios with @chess tag.
+ * Runs AFTER the main @bdd hook which boots the worker.
+ */
+Before(
+  { tags: '@chess', timeout: 30_000 },
+  async function (this: BDDWorld) {
+    const { ChessGameManager } = await import('../../apps/worker/src/chess/game-manager.js');
+    const onGameEnd = async (result: import('../../apps/worker/src/chess/types.js').ChessGameResult) => {
+      this.state.chessGameResult = result;
+    };
+    this.state.chessManager = new ChessGameManager(
+      { chessTimeLimitMs: 60_000, chessMaxConcurrentGames: 1 },
+      onGameEnd,
+    );
   },
 );
 
@@ -140,35 +164,33 @@ Before(
 );
 
 After(
-  { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers', timeout: 30_000 },
+  { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @chess or @game-resolution', timeout: 30_000 },
   async function (this: BDDWorld) {
+    const errors: Error[] = [];
+    // Each cleanup runs independently — one failure doesn't skip the rest
     try {
-      // Restore real timers if fake timers were installed
       if (this.state.fakeTimersInstalled) {
         const { vi } = await import('vitest');
         vi.useRealTimers();
         this.state.fakeTimersInstalled = false;
       }
-      // Cancel all pending queue timeouts
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    try {
       const { cancelAllQueueTimeouts } = await import('../../apps/worker/src/matchmaking/queue-timeout.js');
       cancelAllQueueTimeouts();
-      // Cleanup worker (in-memory or Redis-backed)
-      if (this.state.worker) {
-        await this.state.worker.cleanup();
-      }
-      // Cleanup Redis mock if @redis scenario
-      if (this.state.redisWorker) {
-        await this.state.redisWorker.cleanup();
-        this.state.redisWorker = null;
-      }
-    } catch (error) {
-      console.error(
-        JSON.stringify({
-          event: 'bdd-cleanup-failure',
-          message: error instanceof Error ? error.message : String(error),
-          timestamp: new Date().toISOString(),
-        }),
-      );
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    try {
+      if (this.state.worker) { await this.state.worker.cleanup(); }
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    try {
+      if (this.state.redisWorker) { await this.state.redisWorker.cleanup(); this.state.redisWorker = null; }
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    try {
+      if (this.state.chessManager) { this.state.chessManager.shutdown(); this.state.chessManager = null; }
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    if (errors.length > 0) {
+      console.error(JSON.stringify({ event: 'bdd-cleanup-failures', count: errors.length, messages: errors.map(e => e.message), timestamp: new Date().toISOString() }));
+      throw new Error(`BDD cleanup failed (${errors.length} errors): ${errors.map(e => e.message).join('; ')}`);
     }
   },
 );
