@@ -130,9 +130,12 @@
     "code-review-graph": {
       "type": "local",
       "command": [
-        "code-review-graph",
+        "Y:\\toolchain\\tools\\code-review-graph.exe",
         "serve"
-      ]
+      ],
+      "environment": {
+        "PYTHONIOENCODING": "utf-8"
+      }
     }
   }
 }
