@@ -34,7 +34,7 @@ overrides:
   "axios": "^1.15.1"
   "hono": ">=4.12.25"
   "follow-redirects": "^1.16.0"
-  "postcss": "^8.5.13"
+  "postcss": "^8.5.23"
   "qs": "^6.15.2"
   "uuid": "^14.0.0"
   "fast-uri": ">=4.1.1"

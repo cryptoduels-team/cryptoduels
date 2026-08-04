@@ -8,7 +8,7 @@
     "turbo": "^2.10.7",
     "tsx": "^4.23.1",
     "typescript": "~6.0.3",
-    "vite": "^8.1.5"
+    "vite": "^8.2.0"
   },
   "scripts": {
     "build": "turbo build",
@@ -25,11 +25,6 @@
     "check:file-size": "node scripts/check-file-size.mjs",
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
     "mutation:web": "pnpm --filter web run test:mutation"
-  },
-  "pnpm": {
-    "overrides": {
-      "@babel/core": "~7.29.0"
-    }
   },
   "packageManager": "pnpm@11.11.0"
 }
