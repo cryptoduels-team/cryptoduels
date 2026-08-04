@@ -39,10 +39,10 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-07-28** (refresh trimestral `blockchain`).
+> **Verificado: 2026-08-04** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo.
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
-> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.9 + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.10 + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
@@ -136,12 +136,14 @@ Get testnet RON from the faucet: `https://faucet.roninchain.com` (5 requests/day
 
 ```bash
 cd contracts
-npx hardhat deploy --network saigon --gasprice 20000000000
+npx hardhat deploy --network saigon --gasprice 21000000000
 ```
 
-**Gas post-L2 hardfork (mayo 2026)**: EIP-1559 ahora tiene dos componentes — `priority_fee` (mínimo 20 gwei, default que Hardhat usa) + `base_fee` dinámico (empieza en 1 gwei, sube con congestión). El `--gasprice` fuerza el `priority_fee`; no hardcodear un total que ignore la `base_fee`. Usar `provider.getFeeData()` o el Gas Suggestion API de Ronin para producción. Si ves `replacement transaction underpriced`, sube a `21000000000`.
+**Gas post-L2 hardfork (mayo 2026)**: EIP-1559 ahora tiene dos componentes — `priority_fee` (mínimo 21 gwei según docs.roninchain.com/developers/tools/vrf) + `base_fee` dinámico (empieza en 1 gwei, sube con congestión). El `--gasprice` fuerza el `priority_fee`; no hardcodear un total que ignore la `base_fee`. Usar `provider.getFeeData()` o el Gas Suggestion API de Ronin para producción. Si ves `replacement transaction underpriced`, sube a `22000000000`.
 
 ### Step 3: Verify on Sourcify
+
+Sourcify server v3.17.1 (2026-07-06) + monitor v1.6.0 (API v2 submit). Ver [Sourcify server release](https://github.com/argotorg/sourcify/releases/tag/sourcify-server%403.17.1) y [Sourcify monitor release](https://github.com/argotorg/sourcify/releases/tag/sourcify-monitor%401.6.0).
 
 **hardhat-deploy v2 / rocketh (current):**
 ```bash
@@ -237,12 +239,11 @@ node -e "const d = require('./deployments/saigon/GameResolver.json'); console.lo
 ## VRF Native Pricing (Ronin)
 
 Ronin VRF cobra **service charge + fulfillment gas**. NO es subscription como Chainlink.
+Fuente: [Ronin VRF Docs](https://docs.roninchain.com/developers/tools/vrf).
 
 ```
-estimate_random_fee = service_charge + fulfillment_gas_fee
-service_charge      = 0.01 USD (en RON)
-fulfillment_gas_fee = gas_price × (gas_callback + 500_000)
-gas_price           >= 20 GWEI priority_fee + base_fee dinámico (post-L2)
+estimate_random_fee = service_charge (0.01 USD en RON) + (gas_price × (callbackGasLimit + 500_000))
+gas_price           >= 21 GWEI (mínimo recomendado por Ronin) + base_fee dinámico post-L2
 additional_gas      = 500_000 (fixed para verificar proofs + generar seed)
 ```
 
@@ -290,8 +291,8 @@ Deploying without allowlist will fail with a revert.
 
 ```bash
 cd contracts
-# 1. Deploy — post-L2: priority_fee 20 gwei + base_fee dinámico; usar getFeeData() en producción
-npx hardhat deploy --network ronin --gasprice 20000000000
+# 1. Deploy — post-L2: priority_fee 21 gwei mínimo + base_fee dinámico; usar getFeeData() en producción
+npx hardhat deploy --network ronin --gasprice 21000000000
 
 # 2. Verify (hardhat-deploy v2 / rocketh — current)
 pnpm rocketh-verify -e ronin sourcify --endpoint https://sourcify.roninchain.com/server
@@ -355,7 +356,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 
 | Gotcha | Solution |
 |--------|----------|
-| `--gasprice 20000000000` mandatory | priority_fee mínimo 20 gwei. Post-L2 hay también base_fee dinámico. CLI flag lo fuerza |
+| `--gasprice 21000000000` recommended | priority_fee mínimo 21 gwei. Post-L2 hay también base_fee dinámico. CLI flag lo fuerza [docs.roninchain.com/developers/tools/vrf](https://docs.roninchain.com/developers/tools/vrf) |
 | Sourcify trailing slash (v1 legacy) | `https://sourcify.roninchain.com/server/` — without `/` → 404 |
 | Sourcify v2 (rocketh-verify, current) | Sin trailing slash: `--endpoint https://sourcify.roninchain.com/server` |
 | `TransparentProxy` + OZ v5 broken | ProxyAdmin not whitelisted. Use UUPS only via `hardhat-deploy` |
@@ -387,7 +388,7 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 
 | Aspecto | Estado actual (post-L2) |
 |---------|------------------------|
-| Gas model | EIP-1559: `priority_fee` (mín 20 gwei) + `base_fee` dinámico (empieza 1 gwei) |
+| Gas model | EIP-1559: `priority_fee` (mín 21 gwei) + `base_fee` dinámico (empieza 1 gwei) |
 | Block time | **100-200ms** — re-medir todos los polling intervals en worker y frontend |
 | Skynet RPC | **SUNSET** — usar Dwellir/Alchemy/QuickNode/Chainstack |
 | VRF coordinator | Confirmar addresses en docs post-hardfork antes de próximo deploy |
@@ -512,7 +513,7 @@ Antes de mainnet, simular en Saigon:
 | Run post-deploy scripts on wrong network | Always verify `--network` flag matches intent |
 | Transfer ownership before health check | Full health check + functional test BEFORE ownership transfer |
 | Olvidar sync `addresses.ts` post-deploy | Frontend/worker rompen en runtime con `'0x'` address. Ver [Address Drift Sync](#address-drift-sync) |
-| Hardcodear gas en 20 gwei post-L2 | Usar `provider.getFeeData()` o Gas Suggestion API — base_fee es dinámico |
+| Hardcodear gas en 21 gwei post-L2 | Usar `provider.getFeeData()` o Gas Suggestion API — base_fee es dinámico |
 | Seguir usando Skynet RPC en producción | **SUNSET** — migrar a provider externo antes del primer mainnet deploy |
 | `eth_getLogs` spanning block 55,577,490 | Split historical queries en mainnet (igual que Saigon en 45,528,550) |
 

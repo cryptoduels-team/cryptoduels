@@ -50,7 +50,7 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-07-28 — Refresh Q3 2026.3 (OZ Contracts v5.6.1 patch: InteroperableAddress overflow bug fix, no impact directo CryptoDuels; OZ v5.6.0 breaking: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy, throws `ERC1967ProxyUninitialized` — no optional in constructor, PR #5906; OZ v5.7.0-rc.0: new `ERC1967Clones` library for minimal proxy deploy via CREATE/CREATE2, new `SafeERC20.tryGetDecimals()` helper for safe decimal queries); OWASP SC Top 10 2026 (Slither 0.11.5).
+> **Verificado**: 2026-08-04 — Refresh Q3 2026.4 (OWASP SC Top 10:2026 confirmado via [scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/) — SC02 BusinessLogic, SC04 FlashLoan, SC08 Reentrancy, SC10 Proxy+Upgradeability; OZ v5.7.0 EIP712 ShortString: name/version ≤31 bytes, storage fallback eliminado, `StringTooLong` revert, PR #6631 merged 28-Jul-2026; Slither 0.11.6 latest: `msg-value-in-nonpayable` detector, `--timing`, `--exclude-location`, `--warn-unused-ignores`, C3 linearization, `--support 0.8.35` ERC7201 comptime, Hardhat v3 compat, perf improvements 17-27%).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna->Medusa/Halmos toolchain (ver skills hermanas).
 
@@ -113,11 +113,11 @@ metadata:
 CryptoDuelsVault usa UUPS proxy via `hardhat-deploy`. Las 6 vulnerabilidades criticas:
 
 1. **Uninitialized Implementation**: `_disableInitializers()` en constructor de implementation
-2. **Storage Layout Collision**: Append-only + `__gap` arrays. Ver [upgrade-security.md](references/upgrade-security.md) para layout examples.
-3. **Missing _authorizeUpgrade Guards**: `onlyRole(DEFAULT_ADMIN_ROLE)` obligatorio
-4. **Upgrade Bricking**: Siempre heredar `UUPSUpgradeable` — test automatizado en CI
-5. **Dangerous delegatecall**: NEVER user-controlled `delegatecall` (Bybit lesson)
-6. **Admin Key Compromise**: Gnosis Safe multisig (2-of3 minimo) + Timelock en mainnet
+2. **Storage Layout Collision**: Append-only + `__gap` arrays. Heredar `UUPSUpgradeable` + layout test en CI.
+3. **Missing _authorizeUpgrade Guards**: `onlyRole(DEFAULT_ADMIN_ROLE)` obligatorio. NO permitir `self.authorizeUpgrade()`.
+4. **Upgrade Bricking**: Test automatizado en CI que deploya v1 → upgrade a v2 → verifica state preservation.
+5. **Dangerous delegatecall**: NEVER user-controlled `delegatecall` (Bybit lesson). Detectar con `controlled-delegatecall` Slither.
+6. **Admin Key Compromise**: Gnosis Safe multisig (2-of3 minimo) + Timelock en mainnet. Monitorear `onlyOwner`/`onlyRole` con `slither-check-upgradeability`.
 
 > **Deep dive**: [references/upgrade-security.md](references/upgrade-security.md) — casos reales (Wormhole $326M), layout examples, timelock pattern
 
@@ -190,13 +190,17 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 
 **`SafeERC20.tryGetDecimals()`** — Helper para query decimals sin revertir si el token los omite ([PR](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). Útil cross-chain bridges donde algunos tokens no reportan decimals.
 
+**`EIP712` ShortString constraint** (merged 28-Jul-2026, PR [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)): `name` y `version` de EIP712 deben caber en `ShortString` (≤31 bytes). Se eliminó el storage fallback — ahora usa exclusivamente immutables que sobreviven `delegatecall`/clones. Nombres/versiones >31 bytes causan revert con `ShortStrings.StringTooLong`.
+
+**CryptoDuels impact**: **MEDIO**. CryptoDuels no usa EIP712 directamente, pero si se usa `EIP712` como base (hashing de mensajes, permit, etc.), los nombres deben ser ≤31 chars. Heredar de `EIP712` ahora requiere nombre corto. Las `IERC5267` getters (`_EIP712Name()`, `_EIP712Version()`) son view-only.
+
 ## Auditoria y Tooling
 
 ### Pipeline de Seguridad (2026)
 
 ```
 1. Threat Model    → Identificar superficies de ataque (este documento)
-2. Static Analysis → Slither 0.11.5 (CI, 94+ detectors) + Aderyn (segunda pasada)
+2. Static Analysis → Slither 0.11.6 (CI, 95+ detectors) + Aderyn (segunda pasada)
 3. Upgradeability  → slither-check-upgradeability
 4. Symbolic Exec   → Mythril + Halmos (bounded model checking)
 5. Fuzzing         → Medusa (parallel) + Echidna (targeted) / Foundry (invariant)
@@ -205,7 +209,20 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 8. Pre-audit Pkg   → Documentacion para auditores externos
 ```
 
-**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.5** (Jan 2026): new `reentrancy-balance` detector, `unindexed-event-address` (0.11.4), custom storage layout support, CLZ opcode support. **Medusa** supera a Echidna en campaigns paralelas.
+**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.6** (Jul 2026, latest): new `msg-value-in-nonpayable` detector, `--timing` (phase-level perf breakdown), `--exclude-location` (hide file locations), `--warn-unused-ignores` (detect unnecessary slither-disable), C3 linearization printer, ERC7201 comptime support (Sol 0.8.35), Hardhat v3 compat, `uninitialized-state` fix, `divide-before-multiply` false positive fix, dead-code FP fix, perf improvements 17-27% (transitive closure worklist, O(1) membership). **Medusa** supera a Echidna en campaigns paralelas.
+
+> **Slither 0.11.6 key detectors** (fuente: [0.11.6 release](https://github.com/crytic/slither/releases/tag/0.11.6)):
+
+| Detector | Severidad | Que busca |
+|----------|-----------|-----------|
+| `reentrancy-eth` | High | Reentrancy con ETH (hereda `reentrancy-balance` de 0.11.5) |
+| `reentrancy-no-eth` | Medium | Reentrancy sin ETH (tokens) |
+| `msg-value-in-nonpayable` | High | `msg.value` en función no payable (0.11.6 nuevo) |
+| `uninitialized-state` | High | Storage variables sin inicializar |
+| `arbitrary-send-erc20` | High | Transferencias sin access control |
+| `controlled-delegatecall` | High | delegatecall con input controlado por usuario |
+| `div-without-cast-before-mul` | Medium | Dividir antes de multiplicar (FP fix 0.11.6) |
+| `dead-code` | Info | Codigo inutilizable (FP fix 0.11.6 para library/virtual) |
 
 > **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md) — setup commands, CI integration, Foundry handler pattern
 
@@ -301,7 +318,7 @@ Circle can pause USDC globally. If paused: **degraded mode** — worker blocks n
 
 **Drift Protocol lesson** (abr 2026, $285M): NO rompio codigo, rompio proceso humano via durable nonces. Safe proposals expiracion <24h, decode calldata offline, two-eyes verbal antes de firmar.
 
-**OpenZeppelin developments 2026**: Contracts CLI (Apr), OpenZeppelin Skills for AI agents (Mar), Continuous Security Program (May), Defender sunset confirmed (Jun 2025). **v5.6.1** (Jul 2026): InteroperableAddress overflow bug fix (LOW impact, no usa CryptoDuels). **v5.6.0 BREAKING**: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy — throws `ERC1967ProxyUninitialized` if not initialized during construction (PR #5906). **v5.7.0-rc.0**: new `ERC1967Clones` library, `SafeERC20.tryGetDecimals()`. No Critical/High advisories for OZ v5 since GHSA-9rcw-c2f9-2j55 (Jul 2025, Low).
+**OpenZeppelin developments 2026**: Contracts CLI (Apr), OpenZeppelin Skills for AI agents (Mar), Continuous Security Program (May), Defender sunset confirmed (Jun 2025). **v5.6.1** (Jul 2026): InteroperableAddress overflow bug fix (LOW impact, no usa CryptoDuels). **v5.6.0 BREAKING**: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy — throws `ERC1967ProxyUninitialized` if not initialized during construction (PR #5906). **v5.7.0-rc.0**: new `ERC1967Clones` library, `SafeERC20.tryGetDecimals()`, `EIP712` ShortString constraint (≤31 bytes, storage fallback removed, PR #6631). No Critical/High advisories for OZ v5 since GHSA-9rcw-c2f9-2j55 (Jul 2025, Low).
 
 ## Gotchas — Errores Comunes
 
