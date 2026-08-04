@@ -60,7 +60,6 @@ const args = PNPM_COREPACK_JS
   ? [PNPM_COREPACK_JS, 'exec', 'playwright', ...playwrightArgs]
   : ['exec', 'playwright', ...playwrightArgs];
 const spawnBin = PNPM_COREPACK_JS ? nodeBin : 'pnpm';
-const isWin = process.platform === 'win32';
 
 // Open log file synchronously so the fd is available before spawn (spawn requires
 // a real fd in the stdio array — a WriteStream without an opened fd is invalid).

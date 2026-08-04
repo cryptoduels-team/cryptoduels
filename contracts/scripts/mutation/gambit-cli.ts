@@ -78,6 +78,13 @@ export async function resolveSolc(): Promise<string | undefined> {
 
   // Hardhat 3 caches compilers under %LOCALAPPDATA%\hardhat-nodejs\Cache\compilers-v3\...
   const cacheRoot = path.join(homedir(), 'AppData', 'Local', 'hardhat-nodejs', 'Cache', 'compilers-v3');
+  const fromCache = await findSolcInCache(cacheRoot);
+  if (fromCache) return fromCache;
+  return undefined;
+}
+
+/** Recursively collect solc binaries from hardhat's compiler cache. */
+async function findSolcInCache(root: string): Promise<string | undefined> {
   const candidates: string[] = [];
   const walk = async (dir: string): Promise<void> => {
     let entries: import('node:fs').Dirent[];
@@ -93,16 +100,16 @@ export async function resolveSolc(): Promise<string | undefined> {
       else if (name.startsWith('solc-') && name.endsWith('.exe')) candidates.push(full);
     }
   };
-  await walk(cacheRoot);
-  if (candidates.length > 0) return candidates[0];
-  return undefined;
+  await walk(root);
+  return candidates[0];
 }
 
 async function findOnPath(name: string): Promise<string | undefined> {
+  const executableName = process.platform === 'win32' ? `${name}.exe` : name;
   const envPath = process.env.PATH ?? '';
   for (const dir of envPath.split(path.delimiter)) {
     if (!dir) continue;
-    const candidate = path.join(dir, name);
+    const candidate = path.join(dir, executableName);
     try {
       await access(candidate);
       return candidate;
@@ -134,12 +141,22 @@ async function runGambitMutate(binary: string, configPath: string, cwd: string):
   });
 
   let cleaned = false;
-  const cleanup = async (): Promise<void> => {
+  const cleanup = async (retried = false): Promise<void> => {
     if (cleaned || !configArg.tmpDir) return;
-    cleaned = true;
-    await rm(configArg.tmpDir, { recursive: true, force: true }).catch((err: NodeJS.ErrnoException) => {
-      console.warn(`[gambit-cli] failed to clean temp dir ${configArg.tmpDir}: ${err.message}`);
-    });
+    try {
+      await rm(configArg.tmpDir, { recursive: true, force: true });
+      cleaned = true;
+    } catch (err) {
+      const error = err as NodeJS.ErrnoException;
+      if (!retried) {
+        // One retry: transient locks (AV scan, WSL FS) often clear quickly.
+        await new Promise((r) => setTimeout(r, 250));
+        await cleanup(true);
+        return;
+      }
+      console.warn(`[gambit-cli] failed to clean temp dir ${configArg.tmpDir}: ${error.message}`);
+      cleaned = true; // don't loop forever; the dir is already orphaned either way
+    }
   };
 
   return new Promise<void>((resolve, reject) => {
@@ -182,11 +199,20 @@ async function runGambitMutate(binary: string, configPath: string, cwd: string):
  * use plus an optional temp dir to clean up. Any failure falls back to the
  * committed config as-is; a broken solc path is then surfaced by Gambit itself.
  */
-async function rewriteSolcConfig(
-  configPath: string,
-): Promise<{ path: string; tmpDir: string | undefined }> {
+interface RewriteSolcConfigResult {
+  path: string;
+  tmpDir: string | undefined;
+}
+
+async function rewriteSolcConfig(configPath: string): Promise<RewriteSolcConfigResult> {
   const solc = await resolveSolc();
-  if (!solc) return { path: configPath, tmpDir: undefined };
+  if (!solc) {
+    console.warn(
+      '[gambit-cli] solc binary not resolved via GAMBIT_SOLC/PATH/hardhat cache — ' +
+        'gambit config keeps its placeholder and Gambit may fail with a cryptic solc error',
+    );
+    return { path: configPath, tmpDir: undefined };
+  }
 
   let tmpDir: string | undefined;
   try {
