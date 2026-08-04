@@ -30,7 +30,8 @@ if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) {
 }
 
 const childEnv = { ...process.env };
-childEnv.PLAYWRIGHT_BROWSERS_PATH ??= 'Z:\\DEV\\playwright-browsers';
+// PLAYWRIGHT_BROWSERS_PATH propagates from the environment when set (set it
+// system-wide to wherever the browsers live); never hardcode a drive letter.
 
 for (const rawLine of content.split(/\r?\n/)) {
   const line = rawLine.trim();
@@ -43,10 +44,12 @@ for (const rawLine of content.split(/\r?\n/)) {
 const playwrightArgs = ['test', '--config=playwright.integration.saigon.config.ts', ...extraArgs];
 
 // Invoke pnpm via its corepack JS entry + node.exe — shell:false safe, no CWE-78 risk.
-// On this machine pnpm is a corepack shim: node Z:\DEV\nodejs\node_modules\corepack\dist\pnpm.js.
-// PNPM_COREPACK_JS can be overridden for portability; defaults to the path discovered here.
+// Resolve corepack's pnpm.js relative to the node binary actually running this
+// script (portable across machines/drives). PNPM_COREPACK_JS can be overridden
+// for portability; if corepack is absent next to node, fall back to `pnpm` on PATH.
 const PNPM_COREPACK_JS =
-  process.env.PNPM_COREPACK_JS ?? 'Z:\\DEV\\nodejs\\node_modules\\corepack\\dist\\pnpm.js';
+  process.env.PNPM_COREPACK_JS ??
+  resolve(dirname(process.execPath), 'node_modules', 'corepack', 'dist', 'pnpm.js');
 const nodeBin = process.execPath; // absolute path to node.exe — always available
 const args = [PNPM_COREPACK_JS, 'exec', 'playwright', ...playwrightArgs];
 const isWin = process.platform === 'win32';

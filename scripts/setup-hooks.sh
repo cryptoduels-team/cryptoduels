@@ -51,8 +51,13 @@ if [ -n "$SOL_FILES" ]; then
   echo "Solhint passed."
 
   # === Aderyn custom detectors: check staged .sol files ===
-  ADERYN_BIN="Z:/DEV/aderyn/target/release/aderyn.exe"
-  if [ -f "$ADERYN_BIN" ]; then
+  # ADERYN_BIN overrides for the patched build (with custom detectors); default
+  # is `aderyn` from PATH. Machine-specific paths belong in the env, not the repo.
+  ADERYN_BIN="${ADERYN_BIN:-}"
+  if [ -z "$ADERYN_BIN" ] && command -v aderyn >/dev/null 2>&1; then
+    ADERYN_BIN="$(command -v aderyn)"
+  fi
+  if [ -n "$ADERYN_BIN" ] && [ -f "$ADERYN_BIN" ]; then
     echo "Aderyn custom: checking staged .sol files..."
     # Only run if any staged file is a production contract (not test/mock/vendor)
     PROD_FILES=$(echo "$SOL_FILES" | grep -E '^contracts/contracts/[^/]+\.sol$' || true)

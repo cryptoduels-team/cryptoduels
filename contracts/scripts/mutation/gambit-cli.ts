@@ -3,24 +3,18 @@
  *
  * Single responsibility: spawn `gambit mutate --json <config>`, parse the output
  * directory, return a typed Mutant[]. Knows nothing about test execution.
- *
- * Swap-friendly: if Vertigo-rs ships a stable Hardhat 3 release, swap this file
- * with `vertigo-cli.ts` exporting the same `generateMutants` signature.
  */
 
 import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { GambitCliError, type Mutant } from './types.js';
 
 export interface GenerateMutantsOptions {
-  /** Absolute path to the gambit JSON config. */
   configPath: string;
-  /** Working dir from which `gambit` is invoked (mutants paths are relative to here). */
   workingDir: string;
-  /** Override `gambit` binary path. Defaults to `'gambit'` (PATH lookup). */
   binary?: string;
-  /** Override output dir name. Gambit defaults to `gambit_out` under workingDir. */
   outputDir?: string;
 }
 
@@ -50,7 +44,6 @@ export async function generateMutants(opts: GenerateMutantsOptions): Promise<Mut
   const outputDir = opts.outputDir ?? 'gambit_out';
 
   await runGambitMutate(binary, opts.configPath, opts.workingDir);
-
   const resultsPath = path.join(opts.workingDir, outputDir, 'gambit_results.json');
   const entries = await readResultsJson(resultsPath);
 
@@ -62,6 +55,56 @@ export async function generateMutants(opts: GenerateMutantsOptions): Promise<Mut
   return mutants;
 }
 
+/**
+ * Resolve the solc binary path used by Gambit without hardcoding a machine path.
+ * Order: GAMBIT_SOLC env override → `solc` on PATH → hardhat's cache under the
+ * user profile (mirrors where hardhat downloads compilers). Returns undefined
+ * when nothing resolvable is found; Gambit can then fall back to its own lookup.
+ */
+export async function resolveSolc(): Promise<string | undefined> {
+  const override = process.env.GAMBIT_SOLC;
+  if (override) return override;
+
+  const onPath = await findOnPath('solc');
+  if (onPath) return onPath;
+
+  // Hardhat 3 caches compilers under %LOCALAPPDATA%\hardhat-nodejs\Cache\compilers-v3\...
+  const cacheRoot = path.join(homedir(), 'AppData', 'Local', 'hardhat-nodejs', 'Cache', 'compilers-v3');
+  const candidates: string[] = [];
+  const walk = async (dir: string): Promise<void> => {
+    let entries: import('node:fs').Dirent[];
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const name = String(entry.name);
+      const full = path.join(dir, name);
+      if (entry.isDirectory()) await walk(full);
+      else if (name.startsWith('solc-') && name.endsWith('.exe')) candidates.push(full);
+    }
+  };
+  await walk(cacheRoot);
+  if (candidates.length > 0) return candidates[0];
+  return undefined;
+}
+
+async function findOnPath(name: string): Promise<string | undefined> {
+  const envPath = process.env.PATH ?? '';
+  for (const dir of envPath.split(path.delimiter)) {
+    if (!dir) continue;
+    const candidate = path.join(dir, name);
+    try {
+      await access(candidate);
+      return candidate;
+    } catch {
+      /* keep looking */
+    }
+  }
+  return undefined;
+}
+
 function runGambitMutate(binary: string, configPath: string, cwd: string): Promise<void> {
   return new Promise((resolve, reject) => {
     // Semgrep `detect-child-process` is suppressed: this is local developer
@@ -70,45 +113,78 @@ function runGambitMutate(binary: string, configPath: string, cwd: string): Promi
     // not from network/user input. `shell: false` and arg-array form prevent
     // shell interpretation. Same threat model as `pnpm hardhat test`.
     // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-    const child = spawn(binary, ['mutate', '--json', configPath], {
-      cwd,
-      shell: false,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    void (async () => {
+      let configArg = configPath;
+      let tmpDir: string | undefined;
+      const solc = await resolveSolc();
+      if (solc) {
+        try {
+          const raw = await readFile(configPath, 'utf8');
+          const parsed: unknown = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            tmpDir = await mkdtemp(path.join(tmpdir(), 'gambit-'));
+            const configFile = path.join(tmpDir, 'gambit-config.json');
+            const rewritten = parsed.map((entry: unknown) => {
+              if (entry && typeof entry === 'object' && 'solc' in entry) {
+                return { ...(entry as Record<string, unknown>), solc };
+              }
+              return entry;
+            });
+            await writeFile(configFile, JSON.stringify(rewritten, null, 2), 'utf8');
+            configArg = configFile;
+          }
+        } catch (err) {
+          // Fall back to the committed config as-is; a broken solc path is then
+          // surfaced by Gambit itself with a clear error.
+          tmpDir = undefined;
+        }
+      }
+      const child = spawn(binary, ['mutate', '--json', configArg], {
+        cwd,
+        shell: false,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
 
-    let stderr = '';
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8');
-    });
+      let stderr = '';
+      child.stderr.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+      });
 
-    child.on('error', (err: NodeJS.ErrnoException) => {
-      if (err.code === 'ENOENT') {
+      const cleanup = async (): Promise<void> => {
+        if (tmpDir) await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+      };
+
+      child.on('error', (err: NodeJS.ErrnoException) => {
+        void cleanup();
+        if (err.code === 'ENOENT') {
+          reject(
+            new GambitCliError(
+              'BINARY_NOT_FOUND',
+              `Gambit binary not found at "${binary}". Install with: cargo install --git https://github.com/Certora/gambit.git --locked`,
+              err,
+            ),
+          );
+          return;
+        }
+        reject(
+          new GambitCliError('GENERATION_FAILED', `Failed to spawn gambit: ${err.message}`, err),
+        );
+      });
+
+      child.on('close', (code) => {
+        void cleanup();
+        if (code === 0) {
+          resolve();
+          return;
+        }
         reject(
           new GambitCliError(
-            'BINARY_NOT_FOUND',
-            `Gambit binary not found at "${binary}". Install with: cargo install --git https://github.com/Certora/gambit.git --locked`,
-            err,
+            'GENERATION_FAILED',
+            `gambit mutate exited with code ${code}. Stderr: ${stderr.trim()}`,
           ),
         );
-        return;
-      }
-      reject(
-        new GambitCliError('GENERATION_FAILED', `Failed to spawn gambit: ${err.message}`, err),
-      );
-    });
-
-    child.on('close', (code) => {
-      if (code === 0) {
-        resolve();
-        return;
-      }
-      reject(
-        new GambitCliError(
-          'GENERATION_FAILED',
-          `gambit mutate exited with code ${code}. Stderr: ${stderr.trim()}`,
-        ),
-      );
-    });
+      });
+    })();
   });
 }
 
