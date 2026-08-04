@@ -8,13 +8,13 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-07-28
+> Verificado: 2026-08-03
 
 ## Stack
 
 - Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.0.0**
 - Environment: `jsdom` **30.0.0**, globals enabled. Requires Vite >= 6.0 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
-- React 19.2.7 (Jun 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+- React 19.2.8 (Jul 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 
 > **React 19.2.7 form deprecation**: `FormEvent` is deprecated in favor of `SubmitEvent` for form handler types. When typing form onSubmit callbacks:
 > ```tsx
@@ -24,6 +24,10 @@ auto_invoke:
 > function MyForm({ onSubmit }: { onSubmit: (e: React.SubmitEvent) => void }) {}
 > ```
 > Note: this is a type deprecation only — it doesn't affect runtime behavior in tests.
+
+> **React 19.2.7 Server Actions FormData fix** (#36566): Missing `FormData` entries in Server Actions was a regression introduced in 19.2.6. Fixed in 19.2.7. When testing Server Actions that receive FormData, ensure the mock properly constructs `FormData` with all expected keys. Tests using `vi.mock('next/actions', ...)` should verify the FormData payload matches what the browser sends — the fix ensures `formData.get()` / `formData.getAll()` return correct values.
+
+> **React 19.2.8 RSC performance** (#37087): Performance improvements when decoding in React Server Components (FlightReply). This is a backend optimization for the RSC protocol — no test behavior changes, but test runs with heavy Server Component rendering may be slightly faster.
 
 > **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically.
 

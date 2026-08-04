@@ -21,25 +21,14 @@ exclude = [
 ]
 ```
 
-## Aderyn Known Issues (May 2026 — checked against GitHub issues)
+## Aderyn Known Issues (Aug 2026 — checked against GitHub issues)
 
-### Active Issues
+### Reported (unresolved)
 
-| Issue | Summary | Impact | Workaround |
-|---|---|---|---|
-| #1082 | Fails on Osaka-compatible projects | Medium | Check for compatibility before running |
-| #1080 | Panic in detector filter + Windows MCP crash | Medium | Avoid Windows MCP; check file paths |
-| #1068 | Compile panic with `../` remappings | Medium | Use absolute remappings |
-| #1064 | Hardhat AST compile failure (`uint256.sub()`) | High | Compile with `npx hardhat compile` FIRST |
-| #1076 | `--fail-low` / `--fail-high` flags (feature request) | Low | Not yet implemented |
-| #1077 | `--stdout` flag (feature request) | Low | Not yet implemented |
-| #1041 | Gas optimization detectors (feature request) | Low | Not yet implemented |
-| #973 | TODO lint flags comment position | Low | Cosmetic |
-
-### Resolved (v0.6.8+)
-
-- #1053 — `issue_detector!` macro removed (PR #1057) — behavioral no-change
-- #1069 — Custom detector examples in CI test suite (added coverage)
+| Issue | Summary | |
+|---|---|---|
+| `--fail-low / --fail-high` | Flags for filtering by severity (feature request) | Low |
+```
 
 ## False Positive Management Process
 

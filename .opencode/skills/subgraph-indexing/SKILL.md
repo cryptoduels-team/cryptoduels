@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-07-28** — graph-cli `0.98.1` (latest stable, npm), specVersion `1.3.0`, apiVersion `0.0.9`, AssemblyScript `0.27.x` (asc). The Graph **no soporta Ronin** (verificado 2026-07-28: `thegraph.com/docs/en/supported-networks/` → Ronin no aparece en lista de 52+ redes, confirmada). Network identifier `ronin` puede funcionar en self-hosted Graph Node pero no en Studio. Goldsky subgraphs: Ronin mainnet soportado (no Edge RPC, no Compose). Envio HyperIndex: Ronin via RPC (HyperSync pendiente). SubQuery: Ronin mainnet + testnet confirmados. Hosted Service deprecado desde junio 2024 — solo Studio + decentralized network. Hardfork L2 completado el 12-may-2026 en bloque 55,577,490.
+> **Verificado: 2026-08-04** — graph-cli `0.98.1` (latest stable, npm), specVersion `1.3.0` (latest, supports Subgraph Composition), apiVersion `0.0.9`, AssemblyScript `0.27.x` (asc). The Graph **no soporta Ronin** (`thegraph.com/docs/en/supported-networks/` → Ronin ausente de 52+ redes). Goldsky CLI `@goldskycom/cli` v13.7.0 — instalar con `curl https://goldsky.com | sh` (macOS/Linux) o `npm install -g @goldskycom/cli` (Windows). Goldsky subgraphs: Ronin mainnet soportado; Edge RPC y Compose NO soportados Ronin. Envio HyperIndex V3 (shipped mayo 2026): Ronin via RPC (HyperSync pendiente — chain ID 2020 listada como "_RPC only_" en [HyperSync networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md)). SubQuery: Ronin mainnet + testnet confirmados. Hosted Service deprecado desde junio 2024 — solo Studio + decentralized network. Hardfork L2 completado el 12-may-2026 en bloque 55,577,490.
 
 # Subgraph Indexing — CryptoDuels on Ronin
 
@@ -64,7 +64,7 @@ Two tools, two jobs:
 
 The event listener handles the live path. The subgraph handles the analytical path. Never use a subgraph for latency-sensitive operations — indexing lags 1–30 minutes behind chain tip on a fresh index.
 
-Ronin no figura como red soportada en The Graph (verificado 2026-07-28: `thegraph.com/docs/en/supported-networks/` → Ronin no aparece en lista de 52+ redes). Para indexar Ronin: usar Goldsky subgraphs (mainnet confirmado), Envio HyperIndex (RPC confirmado), SubQuery (mainnet+testnet confirmado), self-hosted Graph Node, o verificar directamente si un indexer de la decentralized network aún acepta `ronin`.
+Ronin no figura como red soportada en The Graph (verificado 2026-08-04: `thegraph.com/docs/en/supported-networks/` → Ronin no aparece en lista de 52+ redes). Para indexar Ronin: usar Goldsky subgraphs (mainnet confirmado), Envio HyperIndex (RPC confirmado), SubQuery (mainnet+testnet confirmado), self-hosted Graph Node, o verificar directamente si un indexer de la decentralized network aún acepta `ronin`.
 
 ## 2. Architecture
 
@@ -320,20 +320,20 @@ Pagination: use `first` + `skip` or cursor-based (`where: { id_gt: $lastId }`). 
 
 ## 10. Hosted Alternatives
 
-| Platform | Modelo | Ronin support | GRT required | Notas 2026-07-28 |
-|----------|--------|---------------|--------------|-----------------|
-| The Graph Studio | Decentralized network | **No** — Ronin no listado (verificado 2026-07-28: `thegraph.com/docs/en/supported-networks/` → 52+ redes, Ronin ausente) | Sí (3.000+ GRT para publicar) | Ronin removido de supported networks; usar alternatives o self-hosted Graph Node |
-| Goldsky Subgraphs | Hosted + subgraphs (gratis) | **Sí** — mainnet confirmado (no Edge RPC, no Compose) | No | Compatible con subgraph.yaml existente; webhooks; Mirror/Turbo también soportan Ronin mainnet |
-| Goldsky Edge RPC | RPC de alta performance | **No** — `mainnetSupported=false` | N/A | Solo Mirror/Turbo/Subgraphs soportan Ronin |
-| Goldsky Mirror | Streaming data replication | **Sí** — mainnet confirmado | No | Replicación en tiempo real a sinks externos |
-| Goldsky Turbo | Streaming pipelines sub-segundo | **Sí** — mainnet confirmado | No | Pipelines de alta performance, no Edge RPC |
-| SubQuery | Hosted + SQD Network (gratis) | **Sí** — mainnet + testnet confirmado | No | Open-source; SDK indexador; usado en proyectos Ronin existentes; 3.9x más rápido que The Graph |
-| Envio HyperIndex | Hosted managed | **Sí** — via RPC (no HyperSync) | No | HyperSync pendiente para Ronin; TypeScript handlers; HyperSync requiere API token; usar drpc.org para production RPC |
+| Plataforma | Modelo | Ronin support | GRT required | Notas 2026-08-04 |
+|------------|--------|---------------|--------------|------------------|
+| The Graph Studio | Decentralized network | **No** — Ronin no listado (`thegraph.com/docs/en/supported-networks/` → 52+ redes, Ronin ausente) | Sí (3.000+ GRT para publicar) | Ronin removido de supported networks. Latest specVersion `1.3.0` soporta [Subgraph Composition](https://github.com/graphprotocol/docs/blob/main/website/src/pages/en/subgraphs/developing/creating/advanced.mdx). |
+| Goldsky Subgraphs | Hosted + subgraphs (gratis) | **Sí** — mainnet confirmada (Edge RPC y Compose NO soportados) | No | Compatible con `subgraph.yaml` existente; webhooks; latest CLI v13.7.0. [docs.goldsky.com/llms.txt](https://docs.goldsky.com/llms.txt) para índice completo de docs. |
+| Goldsky Edge RPC | RPC de alta performance | **No** — `mainnetSupported=false` para Ronin en [Goldsky Ronin page](https://docs.goldsky.com/chains/ronin) | N/A | Solo Mirror/Turbo/Subgraphs soportan Ronin |
+| Goldsky Mirror | Streaming data replication | **Sí** — mainnet confirmado | No | Replicación en tiempo real a sinks externos. [docs](https://docs.goldsky.com/chains/ronin) |
+| Goldsky Turbo | Streaming pipelines sub-segundo | **Sí** — mainnet confirmado | No | Pipelines de alta performance, no Edge RPC. [docs](https://docs.goldsky.com/chains/ronin) |
+| SubQuery | Hosted + SQD Network (gratis) | **Sí** — mainnet + testnet confirmado | No | Open-source; SDK indexador; usado en proyectos Ronin existentes. [docs](https://academy.subquery.network) |
+| Envio HyperIndex | Hosted (Envio Cloud) | **Sí** — via RPC (HyperSync **NO** disponible para Ronin) | No | [HyperSync networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md): Ronin (chain ID 2020) listada como "_RPC only_". HyperIndex V3 shipped mayo 2026 (V2 legacy). Preload Optimization (reemplazo de Loaders), top-level await, testing framework Vitest, ClickHouse storage opcional, Wildcard Indexing. [docs](https://docs.envio.dev/docs/HyperIndex/overview.md) |
 | Alchemy Subgraphs (ex-Satsuma) | Hosted (centralizado) | ? (verificar dashboard) | No | Absorbido por Alchemy 2024; mismo formato subgraph |
-| Subsquid (SQD) | Decentralized datalake | **Sí** — 200+ EVM vía RPC; Ronin L2 (OP Stack) apto | No | TypeScript handlers; hasta 150k bloques/s históricos; ideal para analytics masivos |
+| Subsquid (SQD) | Decentralized datalake | **Sí** — 200+ EVM via RPC; Ronin L2 (OP Stack) apto | No | TypeScript handlers; hasta 150k bloques/s históricos; ideal para analytics masivos. [docs](https://docs.subsquid.io) |
 | Self-hosted Graph Node | Docker, infraestructura propia | Cualquier EVM | No | Control total; overhead ops; puede aceptar `ronin` aunque no esté en supported networks |
 
-**Para CryptoDuels (Vault no desplegado aún en mainnet):** Goldsky Subgraphs es la mejor opción — soporta Ronin mainnet confirmado, compatible con formato subgraph.yaml existente, sin GRT, webhooks integrados. SubQuery y Envio son alternativas validadas. The Graph Studio no funciona para Ronin (no soportado oficialmente).
+**Para CryptoDuels (Vault no desplegado aún en mainnet):** Goldsky Subgraphs es la mejor opción — soporta Ronin mainnet confirmado, compatible con formato subgraph.yaml existente, sin GRT, webhooks integrados, CLI v13.7.0. SubQuery y Envio son alternativas validadas. The Graph Studio no funciona para Ronin (no soportado oficialmente).
 
 **Para producción con censorship-resistance:** The Graph decentralized network — el único con garantía de no single-point-of-failure. Pero requiere self-hosted Graph Node con `ronin` (no soportado oficialmente).
 
@@ -343,7 +343,7 @@ Pagination: use `first` + `skip` or cursor-based (`where: { id_gt: $lastId }`). 
 
 Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless + EigenDA) el **12 de mayo de 2026** en el bloque **#55,577,490**, con ~10h de downtime. Saigon ya había migrado el **5 de febrero de 2026** en bloque #45,528,550 — chain ID testnet pasó a `202601`. Mainnet conserva chain ID `2020`.
 
-**Estado post-hardfork confirmado (2026-07-28):**
+**Estado post-hardfork confirmado (2026-08-04):**
 
 | Aspecto | Pre-hardfork | Post-hardfork (actual) |
 |---------|--------------|------------------------|
@@ -351,12 +351,12 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Chain ID Saigon | 2021 | 202601 |
 | Block time | ~3s | ~100–200ms (10–30x más eventos/s) |
 | Backend RPC | Ronin geth | reth + op-node |
-| The Graph network identifier | `ronin` | `ronin` — **no soportado** (ausente de supported networks, verificado 2026-07-28) |
+| The Graph network identifier | `ronin` | `ronin` — **no soportado** (ausente de supported networks, verificado 2026-08-04) |
 | Goldsky subgraphs | N/A | **Sí — mainnet** (no Edge RPC, no Compose; Mirror y Turbo sí) |
-| Envio HyperIndex | N/A | **Sí — via RPC** (HyperSync pendiente; usar drpc.org para production) |
+| Envio HyperIndex | N/A | **Sí — via RPC** (HyperSync pendiente; Ronin listado como "_RPC only_" en [HyperSync networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md)) |
 | SubQuery | N/A | **Sí — mainnet + testnet** |
 
-**The Graph y Ronin post-L2:** Ronin **no figura** en la lista oficial de redes soportadas por The Graph (verificado 2026-07-28: `thegraph.com/docs/en/supported-networks/` → Ronin ausente de 52+ listas). El network identifier `ronin` puede seguir funcionando en la decentralized network con self-hosted Graph Node, pero no está soportado oficialmente por The Graph Studio. Para indexar Ronin: usar Goldsky subgraphs (mainnet confirmado), Envio HyperIndex (RPC confirmado), SubQuery (mainnet+testnet confirmado), self-hosted Graph Node, o verificar directamente si un indexer de la decentralized network aún acepta `ronin`.
+**The Graph y Ronin post-L2:** Ronin **no figura** en la lista oficial de redes soportadas por The Graph (verificado 2026-08-04: `thegraph.com/docs/en/supported-networks/` → Ronin ausente de 52+ listas). El network identifier `ronin` puede seguir funcionando en la decentralized network con self-hosted Graph Node, pero no está soportado oficialmente por The Graph Studio. Para indexar Ronin: usar Goldsky subgraphs (mainnet confirmado), Envio HyperIndex (RPC confirmado), SubQuery (mainnet+testnet confirmado), self-hosted Graph Node, o verificar directamente si un indexer de la decentralized network aún acepta `ronin`.
 
 **Para CryptoDuels (Vault no desplegado aún en mainnet):** la hardfork no tiene impacto práctico. Usar el bloque de deploy del Vault como `startBlock` — post-hardfork por definición, sin historia pre-L2 que indexar. Si The Graph no soporta Ronin, usar SubQuery/Goldsky/Envio.
 
@@ -372,7 +372,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 |--------|--------|
 | `startBlock: 0` performance | Indexing from block 0 on Ronin takes days. Always set to the Vault deployment block. |
 | Network name in subgraph.yaml | Must be exactly `ronin` (not `ronin-mainnet`, not `eip155:2020`). |
-| Ronin no en The Graph supported networks | The Graph no soporta Ronin (verificado 2026-07-28: `thegraph.com/docs/en/supported-networks/` → Ronin ausente de 52+ redes). `network: ronin` puede funcionar en self-hosted Graph Node (no en Studio). Alternativas validadas: Goldsky subgraphs (mainnet), Envio HyperIndex (RPC), SubQuery (mainnet+testnet), self-hosted Graph Node. |
+| Ronin no en The Graph supported networks | The Graph no soporta Ronin (verificado 2026-08-04: `thegraph.com/docs/en/supported-networks/` → Ronin ausente de 52+ redes). `network: ronin` puede funcionar en self-hosted Graph Node (no en Studio). Alternativas validadas: Goldsky subgraphs (mainnet), Envio HyperIndex (RPC), SubQuery (mainnet+testnet), self-hosted Graph Node. |
 | Arbitrum required to publish | Publishing to the decentralized network creates on-chain records on Arbitrum One, not Ronin. |
 | GRT curation signal | Without 3,000+ GRT signal, indexers may ignore your subgraph. Studio endpoint works without it. |
 | Reindexing delay | Schema changes require full reindex. Plan schema carefully before mainnet launch. |
@@ -381,18 +381,18 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | AssemblyScript strictness | No `null` coalescion, no `?.` operator. All null checks must be explicit `if (entity == null)`. |
 | `save()` order | Save referenced entities (Player) before the entity that references them (Duel). |
 | Hosted Service deprecated | The Graph Hosted Service is fully deprecated since June 2024. In 2026 only Studio + decentralized network. |
-| Ronin L2 hardfork (12 may 2026, completado) | Migración completada. The Graph **no soporta Ronin** (verificado 2026-07-28). Alternativas validadas: Goldsky subgraphs (mainnet), Envio HyperIndex (RPC), SubQuery (mainnet+testnet), self-hosted Graph Node. Para subgraphs pre-hardfork: redeploy con `grafting`. Para Vault post-hardfork: Goldsky es la opción recomendada. |
+| Ronin L2 hardfork (12 may 2026, completado) | Migración completada. The Graph **no soporta Ronin** (verificado 2026-08-04). Alternativas validadas: Goldsky subgraphs (mainnet), Envio HyperIndex (RPC), SubQuery (mainnet+testnet), self-hosted Graph Node. Para subgraphs pre-hardfork: redeploy con `grafting`. Para Vault post-hardfork: Goldsky es la opción recomendada. |
 | Block time post-L2 (~100–200ms) | 10–30x más bloques/día. Recalibrar `startBlock` defensivo y considerar costo de query por rango de bloques. |
 | Saigon chain ID changed | Saigon migró el 5 feb 2026, chain ID pasó de 2021 a 202601. Mainnet conserva 2020. |
 | AssemblyScript compiler | Subgraph apiVersion 0.0.9 requiere `asc` (assemblyscript) >= 0.27.x. Validar con `asc --version` antes de `graph build`. |
 | `graph init` auto-migrates | Ejecutar `graph init` puede generar specVersion/apiVersion superiores al máximo soportado por el indexer. Pinear manualmente a 1.3.0 / 0.0.9 si hay rechazo de deploy. |
-| Composed subgraphs requirement | Si usás composición (subgraph que lee de otro subgraph), las entidades source DEBEN tener `@entity(immutable: true)`. |
+| Composed subgraphs requirement | Si usás composición (subgraph que lee de otro subgraph), las entidades source DEBEN tener `@entity(immutable: true)`. Compilable solo con `specVersion: 1.3.0+` |
 | Subgraph Studio free tier | Free tier disponible; límites exactos de queries/mes pueden variar — comprobar Studio dashboard para cuota actualizada. Más allá → pago en GRT o tarjeta. |
-| Goldsky compatible con subgraph.yaml | Goldsky usa el mismo formato subgraph.yaml que The Graph — no requiere migración de código. Deploy con `goldsky subgraph deploy <name>/<version> --path .` |
-| Goldsky no Edge RPC para Ronin | Edge RPC no soportado en Ronin (`mainnetSupported=false`). Usar Mirror, Turbo, o Subgraphs para Ronin. |
-| Goldsky CLI Windows | En Windows: `npm install -g @goldskycom/cli` (no `curl | sh`). |
-| Envio HyperIndex RPC para Ronin | Ronin via RPC (no HyperSync). Configurar `rpc: https://ronin.drpc.org` (no usar chainlist.org endpoints en production). HyperSync pendiente. |
-| Envio HyperSync requiere API token | HyperSync requiere token de `https://envio.dev/app/api-tokens`. Envio Cloud no requiere token personalizado. |
+| Goldsky compatibilidad con subgraph.yaml | Goldsky usa el mismo formato subgraph.yaml que The Graph — no requiere migración de código. Deploy con `goldsky subgraph deploy <name>/<version> --path .` |
+| Goldsky no Edge RPC para Ronin | Edge RPC no soportado en Ronin (`mainnetSupported=false`). Ver [Goldsky Ronin page](https://docs.goldsky.com/chains/ronin). Goldsky CLI latest v13.7.0: `curl https://goldsky.com | sh` (macOS/Linux) o `npm install -g @goldskycom/cli` (Windows). |
+| Goldsky CLI Windows | En Windows: `npm install -g @goldskycom/cli` (no `curl | sh`). Alternativa: `curl https://goldsky.com | sh` con WSL2. |
+| Envio HyperIndex V3 con Ronin via RPC | Ronin chain ID 2020 en HyperSync es "_RPC only_" ([ver tabla](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md)). V3: preload optimization (no loaders), top-level await, ESM, testing framework Vitest, ClickHouse storage opcional. [docs](https://docs.envio.dev/docs/HyperIndex/overview.md) |
+| Envio HyperSync no disponible Ronin | HyperSync requiere red con endpoint Hypersync. Ronin no está en [supported networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md). |
 
 ## 12. Anti-Patterns
 
@@ -408,8 +408,9 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Using call handlers on Ronin | Call handlers are not supported on all EVM chains; use event handlers only |
 | Hardcoding Studio endpoint in production | Switch to decentralized network endpoint after publishing |
 | Publishing without GRT signal | Subgraph may never be indexed on the decentralized network |
-| Using The Graph for Ronin | The Graph no soporta Ronin (2026-07-28: ausente de supported networks). Usar Goldsky, Envio, SubQuery, o self-hosted Graph Node. |
-| Assuming Envio HyperSync for Ronin | HyperSync no disponible para Ronin aún; solo RPC. HyperSync requiere API token. |
+| Using The Graph for Ronin | The Graph no soporta Ronin (ausente de supported networks). Usar Goldsky, Envio, SubQuery, o self-hosted Graph Node. |
+| Assuming Envio HyperSync for Ronin | HyperSync no disponible para Ronin aún; solo RPC. [HyperSync supported networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md) |
+| Using Envio HyperIndex V2 patterns | V3 shipped mayo 2026. No más Loaders → Preload Optimization. No más CommonJS → ESM + top-level await. [Migrate to V3](https://docs.envio.dev/docs/HyperIndex/migrate-to-v3.md) |
 
 ## 13. Reference Map
 
@@ -420,18 +421,15 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Vault contract events and ABI | `.opencode/skills/solidity-ronin` (or `contracts/artifacts`) |
 | Monorepo placement for `packages/subgraph` | `.opencode/skills/turborepo-monorepo` |
 | The Graph official docs | https://thegraph.com/docs/en/subgraphs/overview/ |
-| The Graph supported networks | https://thegraph.com/docs/en/supported-networks/ — **Ronin no listado** (verificado 2026-07-28) |
+| The Graph supported networks | https://thegraph.com/docs/en/supported-networks/ — **Ronin no listado** |
 | Goldsky subgraphs (Ronin) | https://docs.goldsky.com/subgraphs/introduction |
+| Goldsky full docs index | https://docs.goldsky.com/llms.txt |
 | Goldsky Ronin chain page | https://docs.goldsky.com/chains/ronin |
 | Goldsky deploy subgraphs | https://docs.goldsky.com/subgraphs/deploying-subgraphs |
-| Goldsky Mirror (Ronin) | https://docs.goldsky.com/chains/ronin — **mainnet supported** |
-| Goldsky Edge RPC (Ronin) | https://docs.goldsky.com/chains/ronin — **NOT supported** |
-| Goldsky Turbo (Ronin) | https://docs.goldsky.com/chains/ronin — **mainnet supported** |
-| Envio HyperIndex Ronin | https://docs.envio.dev/docs/HyperIndex/ronin |
-| Envio HyperIndex overview | https://docs.envio.dev/docs/HyperIndex/overview |
-| Envio supported chains | https://envio.dev/chains |
+| Envio HyperIndex overview | https://docs.envio.dev/docs/HyperIndex/overview.md |
+| Envio HyperSync supported networks (Ronin = RPC only) | https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md |
+| Envio V3 migration | https://docs.envio.dev/docs/HyperIndex/migrate-to-v3.md |
 | SubQuery Ronin | https://thechaindata.com/indexer/2020 |
-| SubQuery Ronin testnet | https://thechaindata.com/indexer/ronin-testnet |
 | SubQuery documentation | https://academy.subquery.network |
 | Subsquid SDK docs | https://docs.subsquid.io |
 | Alchemy Subgraphs (ex-Satsuma) | https://www.alchemy.com/subgraphs |

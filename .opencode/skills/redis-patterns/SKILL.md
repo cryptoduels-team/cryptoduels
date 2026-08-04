@@ -40,7 +40,9 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. ioredis v5.11.1 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). Nuevo en 5.11: `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK` commands, `ZInter`/`ZUnion` COUNT option, `VECTOR SETS` (VADD/VRANGE/VSCORE, https://github.com/redis/ioredis/pull/2116). Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
+> Verificado: 2026-08-04. ioredis v5.11.1 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). Nuevo en 5.11: `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK` commands, `ZInter`/`ZUnion` COUNT option, `VECTOR SETS` (VADD/VRANGE/VSCORE, https://github.com/redis/ioredis/pull/2116). Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
+
+> **ioredis v6.0.0 (2026-07-31) — NO migrar aun.** Breaking: Node.js 20+ required, RESP3 by default. CryptoDuels corre en Node 20+ pero RESP3 cambia wire protocol y reply shapes. ioredis v6 tiene `replyMapping: "legacy"` (default) que mantiene v5 shapes y auto-fallback a RESP2 si Redis no soporta HELLO. Resp3-only types: maps (`%`) → flat arrays en legacy, doubles (`,`) → strings en legacy, booleans (`#`) → 0/1. Pub/Sub en RESP3 permite commands mientras subscribed (`redis.mode` = `"normal"`), pero Railway 7.x usa RESP2 por defecto. New commands en v6: `LMOVEM`/`BLMOVEM`, `himport`, `MAXCOUNT`/`MAXSIZE` para streams, set cardinality commands. Para migrar: `protocol: 2` para mantener RESP2, o `protocol: 3, replyMapping: "resp3"` para RESP3 nativo con types tipados. Fuente: https://github.com/redis/ioredis/releases/tag/v6.0.0, https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6
 
 # Redis Patterns — CryptoDuels Worker
 
@@ -70,8 +72,8 @@ Redis (via ioredis) is the **sole** persistent store for the worker process. The
 | Use case | Redis type | Command set |
 |----------|------------|-------------|
 | Single scalar (nonce, block number, flag) | String | GET / SET EX / INCR / INCRX (Redis 8.0+) |
-| Object with named fields (session, saga state) | Hash | HGET / HSET / HMSET / HGETALL / HEXPIRE (8.0+) |
-| Unique unordered collection (matchmaking tier) | Set | SADD / SREM / SMEMBERS / SRANDMEMBER |
+| Object with named fields (session, saga state) | Hash | HGET / HSET / HMSET / HGETALL / HEXPIRE (8.0+) / HIMPORT (ioredis v6) |
+| Unique unordered collection (matchmaking tier) | Set | SADD / SREM / SRANDMEMBER / SCARD (ioredis v6) |
 | Vector membership (new: Redis 8.3+, ioredis 5.11.0+) | Vector | VADD / VRANGE / VSCORE — no disponible en Railway 7.x por ahora |
 | Ranked collection (leaderboard) | Sorted Set | ZADD / ZINCRBY / ZREVRANGE / ZREVRANK |
 | Append-only durable queue | Stream | XADD / XREADGROUP / XACK |
@@ -120,6 +122,17 @@ Sorted Sets en CryptoDuels tienen **dos usos primarios**:
 
 O(log N) writes, O(log N + K) reads. Redis 8.6 reduce memoria de sorted sets en **30.5%** vs versiones previas — relevante para queues con miles de miembros y leaderboards permanentes.
 
+### LMOVEM / BLMOVEM (ioredis v6.0.0+)
+
+Nuevo comando Redis 8.2+ para mover elementos entre listas con score — no disponible en Railway 7.x. Solo documentado como referencia post-MVP.
+
+```typescript
+// Move elements from one list to another with SCORE
+await redis.lmovem("sourceList", 1, { destination: "targetList", start: 0, stop: -1 })
+// Blocking version with timeout in microseconds
+await redis.blmovem("sourceList", 100000, 1, { destination: "targetList", start: 0, stop: -1 })
+```
+
 ### Commands
 
 ```typescript
@@ -167,6 +180,8 @@ A subscriber connection **cannot** execute regular commands. Always use two sepa
 const redis = new Redis(config)       // commands + publish
 const redisSub = new Redis(config)    // subscribe only
 ```
+
+> **RESP3 (ioredis v6+):** En RESP3, `redis.mode` se mantiene como `"normal"` y no se bloquea la ejecucion de comandos durante subscription (`SUBSCRIBE`/`unsubscribe` son operaciones async). Sin embargo, Railway 7.x usa RESP2 por defecto — la restriccion aplica. Al migrar a RESP3 (ver §ioredis v6 block arriba), un unico cliente podria subscribirse y ejecutar comandos simultaneamente, simplificando la arquitectura a un solo `Redis`.
 
 ### Channels
 
@@ -305,6 +320,7 @@ Reglas clave (detalle completo en `references/streams-cluster.md`):
 - **Trim obligatorio**: `XADD ... MAXLEN ~ N *` (approximate, mucho mas barato).
 - **Redis 8.6**: stream idempotency nativo en XADD; antes de eso dedup es responsabilidad del producer (eventId + SET).
 - **Redis 8.2**: `XDELEX` (borra si ACKed) y `XACKDEL` (ack+delete atomico) — liberar memoria del outbox sin esperar trim.
+- **ioredis v6.0.0+**: `readStream.MAXCOUNT` y `readStream.MAXSIZE` limitan entries por read call (evita respuestas enormes en Streams grandes). Solo en XREAD/XREADGROUP.
 
 Comandos: `XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK`, `XPENDING`, `XAUTOCLAIM`, `XDELEX` (8.2+), `XACKDEL` (8.2+).
 
@@ -485,6 +501,7 @@ Reglas no negociables si pasamos a cluster:
 | `slotsRefreshInterval: 0` en ioredis 5 cluster | Cluster topology cambia y cliente queda desactualizado | Habilitar explicitamente (`5000`ms tipico) — §13 |
 | Asumir Redis 7 features en Railway | Railway puede provisionar 6.x o 7.x — features 8.x faltan | Validar con `INFO server` al startup, fallback paths |
 | `commandTimeout` default en ioredis 5.9.0 | Antes de 5.9.1, comandos sin respuesta se hanguean hasta cierre de conn. 5.9.1 lo cambio a opt-in. Si tu config no especifica `commandTimeout`, el default deshabilitado es seguro, pero explicitar evita confusiones al migrar | Ver §9 — comentar `commandTimeout` explicito si se necesita |
+| Migrar a ioredis v6 sin validar Railway | v6 requiere Node 20+, cambia wire protocol a RESP3 por defecto, nuevos tipos de reply. `protocol: 2` mantiene compatibilidad pero `replyMapping: "resp3"` cambia return types de TS. NO migrar hasta validar Redis versión en Railway y Node version del worker | §ioredis v6 block — verificar compatibilidad antes de `npm update ioredis` |
 
 ---
 
