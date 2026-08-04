@@ -25,7 +25,7 @@ Ronin Sidechain (DPoS, 22 validators)
 ├── Consensus: DPoS with finality gadget
 ├── DA: Ronin validators store all data
 ├── Bridge: Ronin Bridge (federated)
-└── Gas: RON, EIP-1559 (floor 20 gwei)
+└── Gas: RON, EIP-1559 (floor 21 gwei)
 ```
 
 ### After (OP Stack L2)
@@ -43,7 +43,7 @@ Ronin L2 (OP Stack)
 
 ### Gas Model
 
-**Current**: Single EIP-1559 fee (base_fee + priority_fee, floor 20 gwei).
+**Current**: Single EIP-1559 fee (base_fee + priority_fee, floor 21 gwei).
 
 **Post-migration**: Two-component fee:
 1. **L2 execution fee**: Similar to current (base_fee + priority_fee)
