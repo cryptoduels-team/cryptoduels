@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-07-27 — Motion 12.42.2, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-08-04 — Motion 12.43.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -71,7 +71,7 @@ metadata:
 | `usePresenceData` | Get custom data passed through `AnimatePresence` to children |
 | `propagate` | Control gesture propagation on nested motion elements |
 
-**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^12.42.2`.
+**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^12.43.0`.
 
 ```ts
 import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';
@@ -471,16 +471,22 @@ const loserVariants = { idle: { x: 0 }, shake: { x: [0,-8,8,-6,6,-4,4,0], backgr
 
 ## 12. Version Notes
 
-**Latest**: **v12.42.2** (Jul 2026). CryptoDuels: `motion@^12.42.2`.
-**No breaking changes in 12.x** — all features additive. Safe upgrade from 12.0 → 12.42.2.
+**Latest**: **v12.43.0** (Jul 2026). CryptoDuels: `motion@^12.43.0`.
+**No breaking changes in 12.x** — all features additive. Safe upgrade from 12.0 → 12.43.0.
 Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
 
-### Motion 12.42 — RSC, Layout, Gestures (NEW)
+### Motion 12.43 — Hardware Accel, AnimatePresence Fix (NEW)
+- **Hardware acceleration for `backgroundColor`** (12.43.0) — GPU-accelerated color animations in supported browsers. Reduces main-thread workload for winner/loser glow effects. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **Hardware acceleration for SVG elements** (12.43.0) — GPU layer for SVG `motion` components. Improves dice roll SVG animations on mobile. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **AnimatePresence: no interleave** (12.43.0) — Exiting children no longer interleave with entering children, preventing reorder/remount. Critical for CryptoDuels: game phase transitions (suspense → result → feedback) no longer remount or reorder. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **`motion.create()` ref error** (12.43.0) — Throws error when passing an incorrect `ref` type to a custom `motion` component. Better DX for debugging game wrapper components. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+
+### Motion 12.42 — RSC, Layout, Gestures
 - **`motion/react-client`** (12.42.0+) — RSC entrypoint: `import * as motion from 'motion/react-client'` for Server Components. Tree-shakes client-only code. Source: [motion/react-client docs](https://motion.dev/docs/react-motion-component#server-side-rendering)
 - **`layout="position"`** — Resize elements without triggering child re-layout animations. Prevents distortion during aspect-ratio changes. Source: [layout="position" docs](https://motion.dev/docs/react-layout-animations#fixing-child-distortion-during-layout-animations)
 - **`propagate={{ tap: false }}`** — Prevent gesture inheritance on child motion elements. Source: [propagate docs](https://motion.dev/docs/react-motion-component#propagate)
 - **`onUpdate` callback** — Fired every animation frame during transition. Use for progress bars, debug overlays, VRF suspense sync. Source: [onUpdate docs](https://motion.dev/docs/react-motion-component#onupdate)
-- **`animateView()` layer grouping** (12.42.0) — Layers auto-group by DOM hierarchy. `.group(false)` opt-out. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12420)
+- **`animateView()` layer grouping** (12.42.0) — Layers auto-group by DOM hierarchy. `.group(false)` opt-out.
 - **`animateView()` `.group(false)`** (12.42.0) — Opt-out of DOM-hierarchy auto-grouping when manual layer control needed.
 
 ### Motion 12.41 — animateView Main Library
