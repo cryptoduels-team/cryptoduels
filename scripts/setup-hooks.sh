@@ -14,6 +14,18 @@ fi
 cat > "$HOOKS_DIR/pre-commit" << 'HOOK'
 #!/usr/bin/env bash
 
+# === PATH bootstrap (Windows registry fallback) ===
+# Git hooks inherit the caller's PATH. Sessions started before the Y:\
+# partition migration may still carry dead Y:\DEV\... entries, making node
+# (and therefore this chain) unresolvable. Rebuild PATH from the registry
+# when core tools are missing; no-op in healthy terminals.
+if ! command -v node >/dev/null 2>&1; then
+  MACHINE_PATH="$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','Machine')" 2>/dev/null | tr -d '\r')"
+  USER_PATH="$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','User')" 2>/dev/null | tr -d '\r')"
+  export PATH="$(cygpath -u -p "$MACHINE_PATH;$USER_PATH" 2>/dev/null):$PATH"
+  hash -r 2>/dev/null || true
+fi
+
 # === .only / .skip / .todo policy enforce (F3-G2 / F3-G2b) ===
 # Verifies AGENTS.md `.only/.skip/.todo policy` taxonomy on staged test files.
 # Detects: .only (always BLOCKER), it.todo without // TODO-SPEC: marker,
@@ -109,6 +121,16 @@ fi
 # Pre-push chain: F3-G7 file-size gate (FAIL-HARD) + Semgrep security scan
 cat > "$HOOKS_DIR/pre-push" << 'HOOK'
 #!/usr/bin/env bash
+
+# === PATH bootstrap (Windows registry fallback) ===
+# Same as pre-commit: sessions with stale Y:\DEV\... PATH entries cannot
+# resolve node/semgrep. Rebuild from the registry when node is missing.
+if ! command -v node >/dev/null 2>&1; then
+  MACHINE_PATH="$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','Machine')" 2>/dev/null | tr -d '\r')"
+  USER_PATH="$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','User')" 2>/dev/null | tr -d '\r')"
+  export PATH="$(cygpath -u -p "$MACHINE_PATH;$USER_PATH" 2>/dev/null):$PATH"
+  hash -r 2>/dev/null || true
+fi
 
 # Capture git's pre-push stdin once: bash's stdin is consumed by the first
 # reader and the file-size gate needs the same protocol that the rest of the
