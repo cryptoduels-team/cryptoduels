@@ -17,7 +17,7 @@ no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwr
 ~93% less context than Playwright MCP.
 
 `npm view agent-browser version` → latest is `0.33.0` (2026-07-23).
-Changelog: https://github.com/vercel-labs/agent-browser/releases (or npm view agent-browser versions).
+Changelog: https://github.com/vercel-labs/agent-browser/releases
 
 ## Instalación (Windows 11 + pnpm)
 
@@ -52,7 +52,7 @@ artifact ARM64 publicado).
 
 **Upgrade**: `agent-browser upgrade` detecta el método de instalación y actualiza.
 
-Integración Claude Code (añadir a `.opencode/skills/`):
+Integration con Claude Code (añadir a `.opencode/skills/`):
 ```bash
 # Ya tienes esta skill — no necesitas nada más
 ```
@@ -86,7 +86,7 @@ agent-browser pushstate <url>          # SPA client-side nav, sin page load
 agent-browser close                    # cierra browser (aliases: quit, exit)
 agent-browser close --all              # cierra TODAS las sesiones
 
-# Accessibility (0.33.0+) — axe-core WCAG audits nativos
+# Accessibility (0.33.0+) — axe-core WCAG audits nativos → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.0
 agent-browser a11y https://cryptoduels.gg
 agent-browser a11y https://cryptoduels.gg --tags wcag-aa,wcag-aaa
 agent-browser a11y https://cryptoduels.gg --selector "#main"
@@ -101,7 +101,7 @@ agent-browser snapshot -i -c -d 3     # compact, profundidad 3
 
 # Interacción
 agent-browser click @e1
-agent-browser dblclick @e1             # doble click (0.25.0+)
+agent-browser dblclick @e1             # doble click (0.25.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.25.0
 agent-browser fill @e2 "texto"         # clear + type
 agent-browser type @e2 "texto"         # type sin clear
 agent-browser press Enter
@@ -109,11 +109,10 @@ agent-browser press Control+a
 agent-browser scroll down 500
 agent-browser hover @e3
 agent-browser select @e4 "option"
-agent-browser keyboard type "texto"    # type sin selector, keystrokes reales (0.29.0+)
+agent-browser keyboard type "texto"    # type sin selector, keystrokes reales (0.29.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.29.0
 agent-browser keyboard inserttext "texto"  # insert sin eventos key (0.29.0+)
 
-# getByRole mejorado (0.32.4+) — matches implicit ARIA roles + browser-computed
-# accessible names, case-insensitive substring matching
+# getByRole mejorado (0.32.4+) — matches implicit ARIA roles + browser-computed accessible names, substring case-insensitive → https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.4
 agent-browser find role button "Conectar"
 agent-browser find role link "Cómo funciona"
 # Element-not-found errors ahora preservan locator detail (0.32.4+)
@@ -147,7 +146,7 @@ agent-browser eval --stdin <<'EOF'
   JSON.stringify([...document.querySelectorAll('a')].map(a => a.href))
 EOF
 
-# Read (nuevo 0.30.0) — lectura de texto agent-amigable
+# Read (0.30.0+) — lectura de texto agent-amigable → https://github.com/vercel-labs/agent-browser/releases/tag/v0.30.0
 agent-browser read                     # lee DOM de pestaña activa
 agent-browser read https://example.com # fetch URL (sin Chrome)
 agent-browser read https://example.com --filter auth
@@ -179,7 +178,7 @@ existen en posición correcta, comparar antes/después de un cambio de UI.
 
 **Solo funciona con Chrome/Chromium CDP. No funciona con Safari/WebDriver.**
 
-## React Introspection (0.27.0+)
+## React Introspection (0.27.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.27.0
 
 Primera clase con React DevTools. Requiere `--enable react-devtools` al lanzar.
 
@@ -235,13 +234,12 @@ agent-browser network request <requestId>
 agent-browser network route "**/api/duels" --abort
 agent-browser network route "**/api/auth" --body '{"user":{"id":1}}'
 
-# HAR capture (0.32.3+)
+# HAR capture + derive-client (0.32.3+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.3
 agent-browser network har start
 agent-browser network har start --content text  # embed text response bodies
 agent-browser network har start --content mode  # configurable modes
 agent-browser network har stop output.har
-# derive-client: genera API clients desde HAR (0.32.3+)
-# agent-browser derive-client output.har
+agent-browser derive-client output.har  # genera API clients desde HAR
 ```
 
 ## Clipboard (0.19.0+)
@@ -253,7 +251,7 @@ agent-browser clipboard copy      # Ctrl+C
 agent-browser clipboard paste     # Ctrl+V
 ```
 
-## Tabs (0.26.0+ — IDs estables)
+## Tabs (0.26.0+ — IDs estables) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.26.0
 
 Tabs tienen IDs estables tipo `t1`, `t2`, `t3` que no cambian. También se pueden
 asignar labels memorables.
@@ -271,7 +269,7 @@ agent-browser tab close docs               # cerrar por label
 > **IMPORTANTE**: IDs son strings con prefijo `t`. No se aceptan enteros puros
 > (`tab 2` da error). Labels nunca se auto-generan ni se reescriben.
 
-## Doctor (0.26.0+)
+## Doctor (0.26.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.26.0
 
 ```bash
 agent-browser doctor                   # diagnóstico del entorno
@@ -461,7 +459,7 @@ agent-browser set media light
 agent-browser --session agent1 open <url>
 agent-browser session list
 
-# Sesión persistente (guarda cookies + localStorage) — con --restore
+# Sesión persistente (guarda cookies + localStorage) — con --restore → https://github.com/vercel-labs/agent-browser/releases/tag/v0.31.0
 agent-browser --session myapp --restore open <url>
 # --restore auto-save/restore estado de sesión (0.31.0+ improved lifecycle)
 
@@ -469,7 +467,7 @@ agent-browser --session myapp --restore open <url>
 agent-browser --session-name qa-session open <url>
 # Se restaura automáticamente en próximas ejecuciones
 
-# Autosave periódico mientras el browser está abierto (0.31.2+)
+# Autosave periódico mientras el browser está abierto (0.31.2+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.31.2
 # AGENT_BROWSER_AUTOSAVE_INTERVAL_MS=30000 (default 30s, 0 = solo al close)
 
 # Estado manual
@@ -493,7 +491,7 @@ agent-browser --auto-connect state save ./my-auth.json
 agent-browser --state ./my-auth.json open https://app.example.com/dashboard
 ```
 
-### Estado encryption (0.31+ )
+### Estado encryption (0.31+)
 
 ```bash
 # 64-char hex key AES-256-GCM
@@ -534,12 +532,12 @@ agent-browser diff snapshot --selector "#main" --compact
 | `AGENT_BROWSER_NO_AUTO_DIALOG` | `1` | Desactivar auto-dismiss de alert/beforeunload |
 | `AGENT_BROWSER_ENCRYPTION_KEY` | `<hex>` | AES-256-GCM para estado de sesión |
 | `AGENT_BROWSER_AUTOSAVE_INTERVAL_MS` | `30000` | Autosave periódico (0 = solo al close) |
-| `AGENT_BROWSER_WEBGPU` | `1` | Habilitar WebGPU (0.31.2+) |
+| `AGENT_BROWSER_WEBGPU` | `1` | Habilitar WebGPU (0.31.2+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.31.2 |
 | `AGENT_BROWSER_CONTENT_BOUNDARIES` | `1` | Delimitadores de output para LLM |
-| `AGENT_BROWSER_ENABLE` | `react-devtools` | Init scripts integrados (0.27.0+) |
+| `AGENT_BROWSER_ENABLE` | `react-devtools` | Init scripts integrados (0.27.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.27.0 |
 | `AGENT_BROWSER_STATE_EXPIRE_DAYS` | `30` | Auto-borrar estados antiguos |
 
-## Seguridad (0.24.0+)
+## Seguridad (0.24.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.24.0
 
 agent-browser incluye features de seguridad para despliegues de agentes AI:
 
@@ -555,18 +553,17 @@ agent-browser incluye features de seguridad para despliegues de agentes AI:
 
 > **WebRTC containment**: Cuando `--allowed-domains` está activo, las conexiones peer
 > WebRTC (STUN, TURN, DNS) se deshabilitan para prevenir bypass de HTTP interception.
-> **0.32.0+**: Security hardening — domain allowlists bloquean WebRTC bypasses.
-> **0.32.2+**: Eve extension actualizada a 0.25.1 (mejor interception coverage).
+> **0.32.0+**: Security hardening — domain allowlists bloquean WebRTC bypasses → https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.0
+> **0.32.2+**: Eve extension actualizada a 0.25.1 (mejor interception coverage) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.2
 
 ## QA Patterns para CryptoDuels
 
-Ver `references/qa-patterns.md` para workflows completos de:
 - Smoke test landing → lobby → matchmaking → duelo
-- Responsive testing (mobile/tablet/desktop)
+- Responsive testing (mobile/tablet/desktop) → https://playwright.dev/docs/test-components
 - Verificación de accesibilidad — `agent-browser a11y` (0.33.0+, axe-core WCAG)
 - Comparación visual producción vs staging
 
-### WCAG Accessibility Audit (0.33.0+)
+### WCAG Accessibility Audit (0.33.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.0
 
 Nuevo comando nativo con axe-core — reemplaza auditorías manuales:
 
@@ -585,6 +582,32 @@ agent-browser a11y https://cryptoduels.gg --iframes
 
 # JSON para parsing programático (CI/CD)
 agent-browser a11y https://cryptoduels.gg --json > a11y-report.json
+```
+
+## Playwright como Alternativa (1.62.0) → https://playwright.dev/docs/getting-started-mcp
+→ https://github.com/microsoft/playwright/releases/tag/v1.62.0
+
+Playwright 1.62.0 embute MCP server y `playwright-cli` como CLI nativa para coding agents.
+
+```bash
+# Playwright MCP (bundles con Playwright 1.62.0+)
+npx playwright mcp                        # lanza MCP server
+
+# Playwright CLI (bundles con Playwright 1.62.0+) → https://playwright.dev/docs/getting-started-cli
+npm install -g @playwright/cli@latest
+playwright-cli open https://cryptoduels.gg
+playwright-cli snapshot
+playwright-cli screenshot
+playwright-cli install --skills           # instalar skills para Claude Code / Copilot
+
+# Playwright API features relevantes para QA → https://playwright.dev
+# browser.bind() (1.59.0) — expone browser para conectar multiples clients → https://playwright.dev/docs/api/class-browser#browser-bind
+# screencast (1.59.0) — video recording, action annotations, agentic receipts → https://playwright.dev/docs/api/class-page#page-screencast
+# locator.drop() (1.60.0) — drag-and-drop para testing upload zones → https://playwright.dev/docs/api/class-locator#locator-drop
+# test.abort() (1.60.0) — abortar test desde fixture → https://playwright.dev/docs/api/class-test#test-abort
+# AbortSignal (1.62.0) — cancelar operaciones y assertions → https://playwright.dev/docs/api/class-timeoutoptions#signal
+# WebP screenshots (1.62.0) — compresión lossless/lossy en screenshots → https://playwright.dev/docs/api/class-page#page-screenshot
+# Component testing stories (1.62.0) — mount stories por ID → https://playwright.dev/docs/test-components
 ```
 
 ## Anti-Patrones
@@ -606,18 +629,6 @@ agent-browser a11y https://cryptoduels.gg --json > a11y-report.json
 | Esperar alert() manualmente | 0.23.1+ acepta alert/beforeunload AUTOMATICAMENTE | No es necesario manejarlos |
 | Ignorar `--ignore-https-errors` en dev | TLS errors en self-signed certs (0.24.1+ fija flag) | Usar `--ignore-https-errors` |
 
-## Árbol de Decisión: ¿Cuándo usar agent-browser vs alternativas?
-
-```
-¿Necesito controlar el browser?
-├── Sí: ¿es tarea repetitiva/determinista con selectores estables?
-│   └── Sí → Playwright directo (más fiable, ~100% success rate)
-│   └── No → agent-browser (resiliente a cambios de UI)
-├── Sí: ¿necesito inspección profunda (performance, heap, Lighthouse)?
-│   └── Sí → Chrome DevTools MCP (--aunque consume ~17k tokens)
-└── No → No necesito agent-browser
-```
-
 ## Mapa de Contenido
 
 | Archivo | Descripción | Cuándo leer |
@@ -625,33 +636,48 @@ agent-browser a11y https://cryptoduels.gg --json > a11y-report.json
 | `references/commands-reference.md` | Catálogo completo de todos los comandos | Buscar un comando específico |
 | `references/qa-patterns.md` | Workflows QA para CryptoDuels | Antes de ejecutar smoke tests |
 
+## Mapa de Decisiones: agent-browser vs Playwright
+
+```
+¿Necesito controlar el browser?
+├── Sí: ¿es tarea repetitiva/determinista con selectores estables?
+│   └── Sí → Playwright directo (más fiable, ~100% success rate, scripts programáticos)
+│   └── No → agent-browser (resiliente a cambios de UI, token-efficient, CDP directo)
+├── Sí: ¿necesito screencast/video receipts para evidencias de agente?
+│   └── Sí → Playwright screencast API (1.59.0+, https://playwright.dev/docs/api/class-page#page-screencast)
+├── Sí: ¿necesito component testing con stories y galleries?
+│   └── Sí → Playwright component testing (1.62.0+, https://playwright.dev/docs/test-components)
+├── Sí: ¿necesito inspección profunda (performance, heap, Lighthouse)?
+│   └── Sí → Chrome DevTools MCP (consume ~17k tokens)
+└── No → No necesito agent-browser
+```
+
 ## Referencia de Cambios por Versión
 
 | Versión | Cambio clave |
 |---------|-------------|
-| 0.33.0+ | `agent-browser a11y` — axe-core WCAG audits, tag filtering, selector scoping, iframe-aware, MCP tool |
-| 0.32.4+ | `find role` improved (implicit ARIA roles, case-insensitive substring), element-not-found preserves locator detail |
-| 0.32.3+ | HAR response body capture configurable, derive-client skill (API client gen from HAR) |
-| 0.32.2+ | Eve extension 0.25.1 |
-| 0.32.0+ | Security hardening — domain allowlist WebRTC bypass blocking, eve extension |
-| 0.31.2+ | WebGPU launch preset, autosave periódico |
-| 0.31.0+ | restore workflow, stable session IDs, autosave |
-| 0.32.3 (latest anterior) | HAR response body capture, derive-client skill |
-| 0.30.0+ | URL wait glob patterns (`**/lobby`) |
-| 0.30.0+ | `agent-browser read` command (texto agent-amigable) |
-| 0.29.0+ | `keyboard type`/`inserttext` sin selector, sandbox package |
-| 0.28.0+ | MCP server, plugin system |
-| 0.27.3+ | Windows ARM64 fallback a x64 |
-| 0.27.2+ | Click reliability fix, frame-scoped selectors, warmup 150ms→1ms |
-| 0.27.0+ | React introspection, Web Vitals, SPA pushstate, init scripts |
-| 0.26.0+ | Stable tab IDs (t1/t2), `--state` bug fix, doctor command, session restore |
-| 0.25.5+ | auto-connect CDP websocket path fix |
-| 0.25.0+ | AI chat command, `snapshot --urls`, getByRole rewrite, clipboard |
-| 0.24.1+ | `--ignore-https-errors` fix, Chrome profile reuse |
-| 0.24.0+ | Network route filtering, session cleanup, security features |
-| 0.23.4+ | Daemon hang fix (Linux) |
-| 0.23.1+ | Auto-dismiss alert/beforeunload, external tabs in CDP mode |
-| 0.23.0+ | Observability dashboard, `close --all` |
-| 0.22.3+ | Re-apply download behavior, zombie Chrome detection |
-| 0.22.0+ | Breaking: snapshot `-C` deprecated, interactivos por defecto; network routes, iframes |
-| 0.20.0+ | 100% native Rust (no Node.js), install ~7 MB, warmup ~1 ms |
+| 0.33.0+ | `agent-browser a11y` — axe-core WCAG audits, tag filtering, selector scoping, iframe-aware, MCP tool | https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.0 |
+| 0.32.4+ | `find role` improved (implicit ARIA roles, case-insensitive substring), element-not-found preserves locator detail | https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.4 |
+| 0.32.3+ | HAR response body capture configurable, derive-client skill (API client gen from HAR) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.3 |
+| 0.32.2+ | Eve extension 0.25.1 | https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.2 |
+| 0.32.0+ | Security hardening — domain allowlist WebRTC bypass blocking, eve extension | https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.0 |
+| 0.31.2+ | WebGPU launch preset, autosave periódico | https://github.com/vercel-labs/agent-browser/releases/tag/v0.31.2 |
+| 0.31.0+ | restore workflow, stable session IDs, autosave | https://github.com/vercel-labs/agent-browser/releases/tag/v0.31.0 |
+| 0.30.0+ | URL wait glob patterns (`**/lobby`) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.30.0 |
+| 0.30.0+ | `agent-browser read` command (texto agent-amigable) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.30.0 |
+| 0.29.0+ | `keyboard type`/`inserttext` sin selector, sandbox package | https://github.com/vercel-labs/agent-browser/releases/tag/v0.29.0 |
+| 0.28.0+ | MCP server, plugin system | https://github.com/vercel-labs/agent-browser/releases/tag/v0.28.0 |
+| 0.27.3+ | Windows ARM64 fallback a x64 | https://github.com/vercel-labs/agent-browser/releases/tag/v0.27.3 |
+| 0.27.2+ | Click reliability fix, frame-scoped selectors, warmup 150ms→1ms | https://github.com/vercel-labs/agent-browser/releases/tag/v0.27.2 |
+| 0.27.0+ | React introspection, Web Vitals, SPA pushstate, init scripts | https://github.com/vercel-labs/agent-browser/releases/tag/v0.27.0 |
+| 0.26.0+ | Stable tab IDs (t1/t2), `--state` bug fix, doctor command, session restore | https://github.com/vercel-labs/agent-browser/releases/tag/v0.26.0 |
+| 0.25.5+ | auto-connect CDP websocket path fix | https://github.com/vercel-labs/agent-browser/releases/tag/v0.25.5 |
+| 0.25.0+ | AI chat command, `snapshot --urls`, getByRole rewrite, clipboard | https://github.com/vercel-labs/agent-browser/releases/tag/v0.25.0 |
+| 0.24.1+ | `--ignore-https-errors` fix, Chrome profile reuse | https://github.com/vercel-labs/agent-browser/releases/tag/v0.24.1 |
+| 0.24.0+ | Network route filtering, session cleanup, security features | https://github.com/vercel-labs/agent-browser/releases/tag/v0.24.0 |
+| 0.23.4+ | Daemon hang fix (Linux) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.23.4 |
+| 0.23.1+ | Auto-dismiss alert/beforeunload, external tabs in CDP mode | https://github.com/vercel-labs/agent-browser/releases/tag/v0.23.1 |
+| 0.23.0+ | Observability dashboard, `close --all` | https://github.com/vercel-labs/agent-browser/releases/tag/v0.23.0 |
+| 0.22.3+ | Re-apply download behavior, zombie Chrome detection | https://github.com/vercel-labs/agent-browser/releases/tag/v0.22.3 |
+| 0.22.0+ | Breaking: snapshot `-C` deprecated, interactivos por defecto; network routes, iframes | https://github.com/vercel-labs/agent-browser/releases/tag/v0.22.0 |
+| 0.20.0+ | 100% native Rust (no Node.js), install ~7 MB, warmup ~1 ms | https://github.com/vercel-labs/agent-browser/releases/tag/v0.20.0 |

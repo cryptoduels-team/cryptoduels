@@ -6,9 +6,11 @@ description: >-
   testing, Hardhat fuzz integration, testing the 4 formal invariants
   (accounting balance, inDuel consistency, fee exactness, VRF idempotency),
   handler contracts, target selectors, guided vs unguided fuzzing,
-  and VRF callback edge case testing.
+  instrumented storage hooks, corpus persistence, and VRF callback edge
+  case testing.
   Triggers on invariant, fuzz, property-based, Echidna, forge invariant,
-  stateful testing, accounting invariant, balance check, handler.
+  stateful testing, accounting invariant, balance check, handler, corpus,
+  storage hooks, parseJson comments, grep-exclude.
 trigger: "cuando se implementan invariant tests o property-based tests"
 scope: contracts
 auto_invoke:
@@ -25,7 +27,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-07-28** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default ahora (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793) `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). forge-std v1.16.1: `error()` renombrado a `err()` por Solidity 0.8.35 (#854). Hardhat 3.11.1: `memoryLimit` y fuzz/invariant `timeout` (#8411). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo.
+> **Verificado: 2026-08-03** — Foundry **v1.8.0** (2026-08-01) es la versión estable actual. Nuevas features para invariant/fuzz: instrumented storage hooks (`vm::hook*`) (#15954), preserve fuzz replay runs (#15996), JSON comments en `vm.parseJson` (#15987), unified fuzz input pipeline (#15835). forge-std v1.16.1: `console.table()` y `currentFilePath()` #854. Hardhat 3.12: `--grep-exclude` para excluir tests por nombre (#8442). Medusa v1.0 sigue siendo sucesor de Echidna, Halmos consolidado como capa symbolic. Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo.
 
 ## Context Economy
 
@@ -475,7 +477,112 @@ Foundry now automatically minimizes the broken invariant corpus when an assertio
 
 ---
 
-## 11b. Hardhat 3.x Invariant Config
+## 11a. Foundry v1.8.0 — Instrumented Storage Hooks
+
+Foundry v1.8.0 introduce cheatcodes para **instrumented storage analysis** en fuzz/invariant tests, permitiendo leer y rastrear cambios de storage durante campañas de fuzzing (#15954). Esto es especialmente útil para invariants que verifican que ciertas slots de storage no se modifican bajo condiciones específicas:
+
+```solidity
+// Hook storage access — registra todos los SLOAD/SSTORE durante fuzz
+// vm::hook_* cheatcodes (Foundry 1.8.0+, #15954)
+// Instrumented storage analysis para invariant tests:
+// - Hooks permiten analizar qué slots accede cada llamada
+// - Útil para detectar patrones de acceso sospechosos (front-running, storage collisions)
+// - Compatible con fuzz y invariant campaigns
+
+// Ejemplo: verificar que un invariant no accede slots de otros jugadores
+function invariant_accountingBalance() public {
+    // Con hooks activos, Foundry registra los SLOAD/SSTORE
+    // y las métricas del corpus reflejan coverage de storage
+    uint256 sumBalances;
+    address[] memory players = handler.getActors();
+    for (uint256 i = 0; i < players.length; i++) {
+        sumBalances += vault.balances(players[i]);
+    }
+    assertEq(sumBalances + handler.sumEscrows(), usdc.balanceOf(address(vault)));
+}
+```
+
+> **Nota:** Los storage hooks se activan automáticamente durante fuzz/invariant. No requieren configuración manual para el caso básico. Para análisis avanzados de storage patterns, consulta [forge-std storage hooks docs](https://github.com/foundry-rs/foundry/pull/15954).
+
+---
+
+## 11b. Corpus Persistence para Fuzz Campaigns
+
+La persistencia de corpus es clave para mantener coverage entre runs y campañas largas. Foundry guarda un corpus basándose en coverage de path que se replaya automáticamente (#15867):
+
+```toml
+[invariant]
+corpus_dir      = "cache/invariant-corpus"  # coverage-guided replay automático
+shrink_run_limit = 5000                      # minimiza corpus cuando fails
+```
+
+Cuando un invariant falla, Foundry automáticamente minimiza el corpus roto para producir la secuencia de llamadas mínima que reproduce el fallo (#15867), reemplazando el enfoque anterior basado en `shrink_run_limit`. Para fuzz tests, usa `--fuzz-corpus-dir` para persistir corpus de fuzz:
+
+```bash
+# Persistir corpus de fuzz entre runs de CI
+forge test --match-contract FuzzTest --fuzz-corpus-dir cache/fuzz-corpus
+
+# Invariant con corpus persistente
+forge test --match-contract InvariantTest --corpus-dir cache/invariant-corpus
+```
+
+> **Nota:** La preservación de tmin (minimum test case) para fuzz replay failures se corrigió en nightly 2026-07-28 (#15868). Esto asegura que los casos mínimos encontrados se conservan entre runs, mejorando la efectividad de regresión.
+
+---
+
+## 11c. forge-std v1.16.1 — `console.table()` y `currentFilePath()`
+
+forge-std v1.16.1 añade utilidades de debug que mejoran la legibilidad de output en invariant/fuzz tests:
+
+```solidity
+// console.table() — imprime arrays/tablas formateadas (forge-std v1.16.1)
+function testConsoleTable() public {
+    address[5] memory players = [
+        makeAddr("alice"),
+        makeAddr("bob"),
+        makeAddr("charlie"),
+        makeAddr("dave"),
+        makeAddr("eve")
+    ];
+    uint256[5] memory balances = [
+        vault.balances(players[0]),
+        vault.balances(players[1]),
+        vault.balances(players[2]),
+        vault.balances(players[3]),
+        vault.balances(players[4])
+    ];
+    console.table(players, balances);  // imprime tabla legible de balances
+}
+
+// currentFilePath() — retorna la ruta del archivo de test actual (forge-std v1.16.1)
+function testCurrentFilePath() public {
+    console.log("Running from:", currentFilePath());
+    // Output: Running from: /path/to/test/invariant/VaultInvariant.t.sol
+}
+```
+
+Útiles para:
+- **Debug de invariants**: tablas formateadas muestran balances/estado sin parsear logs
+- **Identificación de test**: `currentFilePath()` ayuda a rastrear de qué archivo proviene el log en tests paralelos con `workers = auto`
+
+---
+
+## 11d. JSON Comments en `vm.parseJson` (Foundry v1.8.0)
+
+Foundry v1.8.0 permite comentarios en JSON, tanto `//` como `/* */`, facilitando fixture files con anotaciones (#15987):
+
+```solidity
+string memory jsonWithComments = vm.parseJson(
+    vm.readFile("fixtures/test.json")
+);
+// test.json puede ahora contener:
+// "// This is a comment" or "/* block comment */"
+// Antes de v1.8.0, vm.parseJson fallaba con JSON parse errors
+```
+
+---
+
+## 11e. Hardhat 3.x Invariant Config
 
 Hardhat 3.11.1 introduces new config options for Solidity tests that affect invariant/fuzz campaigns:
 
@@ -498,6 +605,18 @@ solidity: {
 ```
 
 > **Hardhat 3.9.1 note:** `--snapshot-check` is now READ-ONLY — it reports differences without rewriting `.gas-snapshot` (#8391). Use `--snapshot` explicitly to update baselines. This prevents accidental snapshot corruption in CI pipelines.
+
+> **Hardhat 3.12 note:** `--grep-exclude` permite excluir tests por nombre usando patrón regex (#8442). Útil para excluir tests de invariants específicos durante CI rápido:
+>
+> ```bash
+> # Ejecutar todos los tests excepto los de invariant
+> npx hardhat test --grep ".*" --grep-exclude "(?i)invariant"
+>
+> # Excluir tests de un archivo específico
+> npx hardhat test --grep-exclude "Vault.t.sol"
+> ```
+>
+> El flag se aplica solo al subtask que lo declara (solidity-test). Mocha y node:test runners lo ignoran.
 
 Unguided fuzzing (no handler) wastes most runs on reverts. Guided fuzzing techniques:
 
@@ -573,3 +692,11 @@ OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro p
 | Solidity fuzzer benchmark (devdacian/Cyfrin) — 2026 Medusa 8/8 result | https://github.com/devdacian/solidity-fuzzing-comparison |
 | fast-check ^4.8.0 (property-based for worker/JS layer) | `.opencode/skills/vitest-worker-testing` |
 | Foundry fuzzing metrics JSON output format | https://getfoundry.sh/forge/advanced-testing/invariant-testing |
+| Foundry v1.8.0 storage hooks (#15954) | https://github.com/foundry-rs/foundry/pull/15954 |
+| Foundry v1.8.0 preserve fuzz replay (#15996) | https://github.com/foundry-rs/foundry/pull/15996 |
+| Foundry v1.8.0 JSON comments (#15987) | https://github.com/foundry-rs/foundry/pull/15987 |
+| Foundry v1.8.0 unified fuzz pipeline (#15835) | https://github.com/foundry-rs/foundry/pull/15835 |
+| Corrupted tmin replay fix (#15868) | https://github.com/foundry-rs/foundry/pull/15868 |
+| Foundry v1.8.0 release (2026-08-01) | https://github.com/foundry-rs/foundry/releases |
+| forge-std v1.16.1 (#854 → #855) | https://github.com/foundry-rs/forge-std/pull/854 |
+| Hardhat 3.12 --grep-exclude (#8442) | https://github.com/NomicFoundation/hardhat/pull/8442 |

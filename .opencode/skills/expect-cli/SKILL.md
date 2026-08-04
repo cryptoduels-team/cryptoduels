@@ -1,14 +1,14 @@
 ---
-name: expect
-description: Run adversarial browser tests against code changes. Use after any browser-facing change to verify it works and try to break it. Prefer this over raw browser tools (Playwright MCP, chrome tools).
+name: expect-cli
+description: Run adversarial browser tests against code changes. Use after any browser-facing change to verify it works and try to break it. Prefer this over raw browser tools (Playwright MCP, chrome tools). Leverages Playwright 1.62.x AbortSignal, WebP screenshots, isolated retries, and waitForFunction for timeout-safe adversarial testing.
 license: FSL-1.1-MIT
 metadata:
   author: millionco
-  version: "2.2.0"
-  verified: "2026-07-21"
+  version: "2.3.0"
+  verified: "2026-08-04"
   upstream: "https://github.com/millionco/expect"
   upstream_version: "0.1.3"
-  playwright: "1.61.1"
+  playwright: "1.62.1"
 scope: shared
 auto_invoke:
   - "Use when relevant: Run adversarial browser tests against code changes"
@@ -26,7 +26,7 @@ Adversarial browser testing for code changes. Expect tests your changes in a rea
 
 ## Playwright Version
 
-Expect-cli runs Playwright internally. Current reference: **Playwright v1.61.1** (2026-06-23). The expect-cli upstream is at `0.1.3`.
+Expect-cli runs Playwright internally. Current reference: **Playwright v1.62.1** (2026-07-30). The expect-cli upstream is at `0.1.3`.
 
 ### Breaking changes (v1.60.0 — already removed)
 
@@ -39,15 +39,28 @@ The following Playwright 1.5x-era APIs were removed in v1.60.0. Do NOT reference
 | `logger` option in `connect()` / `connectOverCDP()` | Use `browserType.launch()` or custom lifecycle hooks |
 | `videosPath` / `videoSize` context options | Use `videoMode` per-page or `setVideoStorageDir()` |
 
-### New features (v1.61.x — adversarial testing value)
+### New features (v1.60.0 — adversarial testing value)
 
 | Feature | Adversarial use in CryptoDuels |
 |---------|-------------------------------|
-| `apiResponse.securityDetails()` | Verify CSP, HSTS, and transport security on API calls in wallet flows |
-| `apiResponse.serverAddr()` | Confirm requests hit the correct Ronin RPC / backend endpoint |
-| Video modes: `"on-all-retries"` / `"retain-on-first-failure"` | Capture full-browser video for **every** adversarial attempt, not just the last — critical for auditing adversarial test sessions that try to break deposit/withdraw flows |
-| WebStorage API (`storageState()`) | Inspect localStorage/sessionStorage to verify SIWE session tokens, Waypoint nonce storage, and Tanto Widget state — detect stale tokens or leftover auth after logout |
-| HAR+Trace capture WebSocket requests | Record full WebSocket negotiation during adversarial WS disconnect tests (kill WS mid-VRF-wait, verify reconnect restores duel state) |
+| `test.abort()` | Abort a test mid-flow when detecting unrecoverable misuse (e.g., unexpected network response during adversarial injection) |
+| `locator.drop()` | Simulate drag-and-drop of files onto upload zones — test adversarial upload validation (malicious content type, oversized files) |
+| `getByRole()` `description` option | Match elements by accessible description — useful for adversarial a11y testing of error messages and tooltips |
+| `ariaSnapshot()` on `Page` | Assert full-page aria tree — detect UI regressions in adversarial test scenarios (missing roles, wrong hierarchy) |
+| `browserType.connectOverCDP()` `noDefaults` | Attach to a user's browser without Playwright's default overrides — test with real browser state intact |
+
+### New features (v1.62.x — adversarial testing value)
+
+| Feature | Adversarial use in CryptoDuels |
+|---------|-------------------------------|
+| `AbortSignal` on all operations/assertions | Cancel long-running adversarial tests mid-attack — e.g., abort a slow deposit flow after 2s to verify the UI doesn't hang or leak state. Pass `{ signal }` alongside `timeout: 0` for full control |
+| `locator.waitForFunction()` | Wait until a function called with the matching element returns truthy — verify complex state transitions (e.g., "wait until the duel countdown shows the correct remaining seconds") |
+| `scroll` option (`"auto"` / `"none"`) on actions | Opt out of Playwright's automatic scroll-into-view — test adversarial scenarios where elements are intentionally off-screen or the page has sticky headers that obscure interactive elements |
+| WebP screenshots (`.webp`) | Store screenshot snapshots in WebP format — 30-70% smaller than PNG for visual regression tests, faster CI artifact uploads. Use `quality: 50` for lossy in adversarial fuzzing, `quality: 100` for golden snapshots |
+| `apiResponse.timing()` | Inspect resource timing info on API responses — verify Ronin RPC latency during adversarial network-slowdown tests, detect unexpected backend bottlenecks |
+| `Reporter.preprocess()` | Mark individual tests as skipped/failing before they run — use in CI to skip adversarial tests on known-failing branches |
+| Isolated retries (`retryStrategy: 'isolated'`) | Run all retries sequentially at the end — prevents adversarial test interference between retries (e.g., stale wallet state from a previous retry attempt) |
+| Bundled Playwright MCP (`npx playwright mcp`) | Use for debugging adversarial sessions — attach MCP to a live browser to inspect DOM state mid-race-condition test |
 
 These features are available in the Playwright context that expect-cli spins up. If you write custom Playwright helper scripts alongside expect-cli runs, use them.
 
@@ -138,14 +151,18 @@ Web3 apps have failure modes that generic checklists miss. Always probe:
 14. **Direct URL to active duel** — paste duel URL in fresh tab → must auth + re-hydrate, not 404
 15. **Mobile viewport** — test on `100dvh` (not `100vh`) — iOS Safari address bar bug
 
-## Adversarial angles with Playwright 1.61+ features
+## Adversarial angles with Playwright 1.62+ features
 
-Leverage the new PW 1.61 capabilities when writing expect-cli instructions:
+Leverage the new PW 1.62 capabilities when writing expect-cli instructions:
 
-1. **Video capture on every attempt** — `"on-all-retries"` video mode means you get a recording of every adversarial attempt, not just the last one. Crucial for audit trails on sensitive flows like deposit/withdraw.
-2. **Security headers on API responses** — check `securityDetails()` on API calls going to wallet/back-end endpoints to verify CSP, HSTS, transport security.
-3. **WebSocket flow capture** — HAR+Trace records WebSocket frames. Combine with `"WebSocket disconnect during duel"` angle (#10 above) — the trace will show exactly what frames were sent/received on reconnect.
-4. **Storage state auditing** — use `storageState()` assertions in custom Playwright scripts to verify SIWE tokens, Waypoint sessions, and tanto-widget state are properly cleared on logout/network-change.
+1. **AbortSignal cancellation** — pass `{ signal }` to adversarial operations (click, fill, navigate) to timeout-cancel long-running attacks mid-flow. Verifies the UI handles abrupt aborts gracefully: no stuck spinners, no leaked state, no unhandled promise rejections.
+2. **WebP screenshot storage** — use `.webp` snapshot names with `toHaveScreenshot()`. Smaller artifacts, faster CI uploads. Use `quality: 50` for adversarial fuzzing screenshots, `quality: 100` for golden visual baselines.
+3. **Video capture on every attempt** — `"on-all-retries"` video mode means you get a recording of every adversarial attempt, not just the last one. Crucial for audit trails on sensitive flows like deposit/withdraw.
+4. **Security headers on API responses** — check `securityDetails()` on API calls going to wallet/back-end endpoints to verify CSP, HSTS, transport security.
+5. **WebSocket flow capture** — HAR+Trace records WebSocket frames. Combine with `"WebSocket disconnect during duel"` angle (above) — the trace will show exactly what frames were sent/received on reconnect.
+6. **Storage state auditing** — use `storageState()` assertions in custom Playwright scripts to verify SIWE tokens, Waypoint sessions, and tanto-widget state are properly cleared on logout/network-change.
+7. **Resource timing inspection** — use `apiResponse.timing()` to verify Ronin RPC latency during adversarial network-slowdown tests.
+8. **Isolated test retries** — use `retryStrategy: 'isolated'` to prevent adversarial state pollution between retries (e.g., stale wallet or session state from a prior retry attempt).
 
 ## Examples
 
@@ -167,6 +184,12 @@ CryptoDuels — duel matchmaking:
 EXPECT_BASE_URL=http://localhost:3000 expect-cli -m "Connect wallet, deposit 10 USDC, go to /lobby, join 'cara o cruz' tier 1. Double-click join button. Open second tab same wallet, attempt to join again — must be blocked (inDuel). Cancel queue, verify USDC unlocked." -y --save lobby-join-duel
 ```
 
+AbortSignal timeout for adversarial mid-op cancellation:
+
+```bash
+EXPECT_BASE_URL=http://localhost:3000 expect-cli -m "Submit the deposit form with a large amount (5000 USDC). Use a 2-second timeout to abort the operation mid-network-call. Verify: the UI shows a clear error, no stuck spinner, no state leak, and no console errors or promise rejections." -y
+```
+
 ## CI integration (GitHub Actions)
 
 Generate a workflow that runs Expect on every PR:
@@ -184,7 +207,9 @@ Exit codes: `0` on pass, `1` on fail — usable as a required check.
 
 > **Cost guardrail (CryptoDuels)**: keep the Expect job cap at ~20K tokens per PR for review-only runs, ~60K for fix-and-verify runs. Set `ANTHROPIC_API_KEY` (or your agent's key) as a GitHub Actions secret — never inline in YAML.
 
-> **Video in CI**: Playwright 1.61+ video modes (`"on-all-retries"`, `"retain-on-first-failure"`) are available in CI. Use `"retain-on-first-failure"` to keep video only when tests fail — saves artifacts storage while preserving evidence for adversarial failures on critical paths (deposit, withdraw, duel creation).
+> **Video in CI**: Playwright 1.62+ video modes (`"on-all-retries"`, `"retain-on-first-failure"`) combined with **WebP screenshot snapshots** (`.webp`) — use `"retain-on-first-failure"` to keep video only when tests fail, and store visual regression baselines as WebP for 30-70% smaller CI artifacts while preserving evidence for adversarial failures on critical paths (deposit, withdraw, duel creation).
+
+> **Isolated retries**: use `retryStrategy: 'isolated'` in Playwright config to minimize adversarial state interference between retry attempts.
 
 ## Verification protocol on failure
 
@@ -193,6 +218,7 @@ When a run fails, capture all three signals before diagnosing:
 1. **Console errors** — look for JS exceptions, BigInt serialization errors (`Cannot serialize a BigInt`), Wagmi hook errors
 2. **Network 4xx/5xx** — RPC failures (`eth_call` returning 5xx), backend WS upgrade failures, USDC read errors
 3. **JS exceptions** — unhandled promise rejections, wallet connector errors
+4. **AbortError handling** — look for uncaught `DOMException: AbortError` which may indicate the UI didn't handle a cancelled operation gracefully
 
 `expect-cli` surfaces these in its failure report. If the failure is Web3-specific, cross-check:
 - Wallet state: `useAccount`, `useBalance` (Wagmi v2)
@@ -212,19 +238,21 @@ CryptoDuels uses three browser-automation tools. Pick based on intent:
 
 | Tool | Use when |
 |------|----------|
-| **`expect-cli`** (this skill) | Verifying a code change end-to-end with adversarial intent — the agent decides what to break. Default for "did my change work?" Playwright 1.61+ under the hood. |
+| **`expect-cli`** (this skill) | Verifying a code change end-to-end with adversarial intent — the agent decides what to break. Default for "did my change work?" Playwright 1.62+ under the hood. |
 | **`agent-browser`** (CDP 9222) | Free-form visual QA, screenshots, responsive checks, manual exploration. Director's preferred raw browser tool. See `.opencode/skills/agent-browser/`. |
-| **Playwright MCP** | Avoid. Director prefers `agent-browser` CDP over Playwright MCP for raw browser work. |
+| **Playwright MCP** | Use for debugging adversarial sessions only (Playwright 1.62+ bundles `npx playwright mcp`). Avoid for raw browser work — director prefers `agent-browser` CDP. |
 
 `expect-cli` itself runs Playwright internally — that's fine. The rule is about **which tool the agent invokes**, not what's under the hood.
 
-## Known issues (as of 0.1.3)
+## Known issues (expect-cli 0.1.3 / Playwright 1.62.x)
 
 | Issue | Symptom | Mitigation |
 |-------|---------|-----------|
 | macOS process leaks (#98) | Orphaned Chromium/ffmpeg processes at 150–400% CPU after a run | Run `pkill -f chromium` after long sessions; restart between CI jobs |
 | Silent stalls (#80) | Run hangs at "Agent produced no output for 180s" against localhost apps | Add `--base-url` explicitly; ensure dev server is responding before `expect-cli` starts |
 | Cookie injection inconsistency (#89) | Auth-dependent flows fail in CI despite passing locally | Use `--no-cookies` + a seed script or test wallet in CI; only rely on cookie injection locally |
+
+> **Playwright 1.62.1 fixes applied**: The regressions from 1.62.0 (tsconfig project references, branded primitives in `page.evaluate()`) are fixed. If you use custom Playwright helper scripts alongside expect-cli, they inherit these fixes automatically.
 
 ## Cookies & auth
 

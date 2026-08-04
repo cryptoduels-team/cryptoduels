@@ -1,7 +1,7 @@
 ---
 name: qa-visual
-description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths
-version: 2.0.0
+description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot, toMatchAriaSnapshot) for critical UI paths
+version: 2.1.0
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -28,7 +28,7 @@ cross-references:
   - playwright-best-practices
 ---
 
-> Verificado: 2026-07-28. agent-browser 0.33.0 (npm). Playwright 1.62.0 (latest stable, released 2026-07-24). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP bundleado (`npx playwright mcp`). Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
+> Verificado: 2026-08-04. agent-browser 0.33.0 (npm). Playwright 1.62.1 (proyecto). `toHaveScreenshot` built-in desde v1.27. WebP snapshots (`.webp`) por defecto lossless quality 100. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.60: `page.locator().toMatchAriaSnapshot()` (shortcut a `page.ariaSnapshot()`), `ariaSnapshot()` agrega bounding boxes, `Reporter.preprocess()` para skip/excluir tests programaticamente. v1.61: `page.localStorage`/`page.sessionStorage` (WebStorage API), `browserContext.credentials` (WebAuthn passkeys), `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP lossy/lossless, Playwright MCP bundleado (`npx playwright mcp`) — screencast API con `start()`/`stop()` recording + `showChapter()` annotations y `showOverlay()`. Component testing: `mount()` fixture para JS/TSX. Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
 > WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automaticamente, 0 falsos positivos.
@@ -39,14 +39,14 @@ cross-references:
 Two-track visual QA system for CryptoDuels:
 
 - **Track A — Manual QA**: `agent-browser` CDP 9222 for quick dev-loop visual verification
-- **Track B — Automated regression**: Playwright `toHaveScreenshot` for baseline-tracked visual regression on critical paths
+- **Track B — Automated regression**: Playwright `toHaveScreenshot` + `toMatchAriaSnapshot` for baseline-tracked visual regression on critical paths
 
 ## When to use each track
 
 | Track | When | Tool |
 |-------|------|------|
 | A — Manual | During dev, before PR, quick checks | `agent-browser` CDP 9222 |
-| B — Automated | PR gates, catch visual drift, regression suite | `playwright toHaveScreenshot` |
+| B — Automated | PR gates, catch visual drift, regression suite | `playwright toHaveScreenshot` / `toMatchAriaSnapshot` |
 
 ---
 
@@ -143,7 +143,7 @@ For each discovered page:
   - Prefer: `agent-browser a11y [url]` (native axe-core audits since 0.33.0 — WCAG tag filtering, selector scoping, iframe-aware)
   - Fallback (inline): `agent-browser exec "axe.run().then(r => r.violations)"` (requires axe-core in window or inject via `--script`)
   - Native `a11y` detects ~57% of WCAG issues automatically, 0 false positives, no inline script needed
-- `agent-browser find` now matches implicit ARIA roles (`<h2>` → heading, `<ul>` → list) — mirrors Playwright's `getByRole` (>= 0.32.4)
+- For structural a11y tree assertions in Track A: compare agent-browser snapshot output against expected structure manually, or use Playwright's `toMatchAriaSnapshot` in Track B
 - Normative references: WCAG 2.0/2.1/2.2 A/AA/AAA, Section 508, EN 301 549, RGAA, ADA
 
 ### Phase 4: Web3 Checks (CryptoDuels-specific)
@@ -180,7 +180,7 @@ Visual-only — cannot interact with real wallet extensions (MetaMask, Ronin Wal
 
 ---
 
-## Track B: Automated Visual Regression (Playwright toHaveScreenshot)
+## Track B: Automated Visual Regression (Playwright)
 
 Use for CI gates and baseline-tracked regression. Playwright `toHaveScreenshot` is the **primary choice** for CryptoDuels: free, built-in, baselines committed to git, no external service required.
 
@@ -231,15 +231,15 @@ These are the screens that MUST have visual regression coverage:
 
 | Test | Component | Viewports |
 |------|-----------|-----------|
-| `hero-landing` | Landing hero section | mobile, tablet, desktop | `.webp` (lossless) |
-| `wallet-connect-modal` | Tanto Widget connect modal | mobile, desktop | `.webp` (lossless) |
-| `deposit-modal` | USDC deposit form | mobile, desktop | `.webp` (lossless) |
-| `duel-idle` | Duel screen before start | mobile, desktop | `.webp` (lossless) |
-| `duel-active` | Duel animation mid-run | desktop (reduced motion) | `.webp` (lossless) |
-| `duel-result-win` | Win result state | mobile, desktop | `.webp` (lossless) |
-| `duel-result-loss` | Loss result state | mobile, desktop | `.webp` (lossless) |
-| `withdraw-modal` | USDC withdraw form | mobile, desktop | `.webp` (lossless) |
-| `lobby-list` | Duel list with tiers | mobile, desktop | `.webp` (lossless) |
+| `hero-landing` | Landing hero section | mobile, tablet, desktop |
+| `wallet-connect-modal` | Tanto Widget connect modal | mobile, desktop |
+| `deposit-modal` | USDC deposit form | mobile, desktop |
+| `duel-idle` | Duel screen before start | mobile, desktop |
+| `duel-active` | Duel animation mid-run | desktop (reduced motion) |
+| `duel-result-win` | Win result state | mobile, desktop |
+| `duel-result-loss` | Loss result state | mobile, desktop |
+| `withdraw-modal` | USDC withdraw form | mobile, desktop |
+| `lobby-list` | Duel list with tiers | mobile, desktop |
 
 ### Mobile viewports
 
@@ -334,6 +334,121 @@ await expect(page.locator('#game-visual')).toHaveScreenshot('game-visual.webp', 
 });
 ```
 
+### Accessibility tree assertions (v1.60+)
+
+`toMatchAriaSnapshot()` on `Locator` and `Page` is a fast structural a11y check complementing `toHaveScreenshot`. Store as `.aria.yml` files. OS-independent — no font rendering noise. Use for critical a11y invariants (heading hierarchy, landmark roles, focus order).
+
+```ts
+// Page-level — structural a11y check
+await expect(page.locator('body')).toMatchAriaSnapshot({ name: 'lobby.aria.yml' });
+
+// Locator-level — a11y tree for a specific component
+await expect(page.locator('[data-testid="duel-card"]')).toMatchAriaSnapshot(`
+  - heading "Bronze — 10 USDC"
+  - button "Play"
+  - textbox "Amount"
+`);
+
+// Partial match — verify only specific structure
+await expect(page).toMatchAriaSnapshot(`
+  - heading "CryptoDuels"
+  - navigation:
+    - link "Lobby"
+`);
+
+// Programmatic access — snapshot current tree (with bounding boxes)
+const tree = await page.ariaSnapshot();
+console.log(tree);
+```
+
+### Reporter.preprocess() — skip/exclude tests dynamically (v1.60+)
+
+Custom reporters can hook into `preprocess` to skip, exclude, or mark tests as failing before execution starts. Useful for feature-flag gating or skipping tests on specific environments:
+
+```ts
+// playwright.custom-reporter.ts
+import type { Reporter, Suite } from '@playwright/test/reporter';
+
+class ConditionalReporter implements Reporter {
+  async preprocess({ config, suite, testRun }) {
+    for (const test of suite.allTests()) {
+      // Skip tests requiring wallet flow when in demo mode
+      if (test.title.includes('wallet') && process.env.DEMO_MODE) {
+        testRun.skip(test);
+      }
+    }
+  }
+}
+
+export default ConditionalReporter;
+```
+
+Configure in `playwright.config.ts`:
+```ts
+import { defineConfig } from '@playwright/test';
+export default defineConfig({
+  reporter: [['./playwright.custom-reporter.ts']],
+});
+```
+
+### Screencast API — programmatic video recording (v1.62+)
+
+Playwright's `page.screencast` API supports programmatic video recording with chapter annotations and overlays. Useful for debugging flaky visual tests or generating reproducible bug reports:
+
+```ts
+// Start recording a screencast video
+await page.screencast.start({ path: 'debug-duel.webm', size: { width: 1280, height: 800 } });
+
+await page.goto('/duel/123');
+
+// Show a chapter card — blurs page, shows dialog, auto-removes after duration
+await page.screencast.showChapter('Duel Animation', {
+  description: 'Verifying coin flip sequence',
+  duration: 2000,
+});
+
+// Perform actions
+await page.getByRole('button', { name: 'Play' }).click();
+await page.waitForTimeout(1500);
+
+// Add a sticky annotation that overlays on the video
+const annotation = await page.screencast.showOverlay(`
+  <div style="position:absolute;top:8px;right:8px;padding:6px 12px;
+    background:rgba(0,0,0,0.7);border-radius:8px;font-size:13px;color:white;">
+    ✓ Animation plays correctly
+  </div>
+`);
+
+// Highlight specific elements
+const bounds = await page.getByRole('img', { name: 'coin' }).boundingBox();
+await page.screencast.showOverlay(`
+  <div style="position:absolute;
+    top:${bounds.y}px;left:${bounds.x}px;width:${bounds.width}px;height:${bounds.height}px;
+    border:2px solid red;"></div>
+`, { duration: 2000 });
+
+annotation.dispose();
+await page.screencast.stop();
+```
+
+Combine with `showActions: true` in video config for automatic action annotations (clicks, fills, navigations):
+
+```ts
+// playwright.config.ts
+export default defineConfig({
+  use: {
+    video: {
+      mode: 'on-first-retry',
+      size: { width: 640, height: 480 },
+      show: {
+        actions: { position: 'top-right', duration: 500, fontSize: 14 },
+        test: { position: 'top-left', level: 'step', fontSize: 12 },
+      },
+    },
+  },
+});
+```
+
 ### Font rendering consistency (CI)
 
 Font rendering is OS-level, not specced — the same font renders differently on Linux CI vs Windows/macOS locally. This is the #1 source of false positives in visual regression.
@@ -347,10 +462,10 @@ Font rendering is OS-level, not specced — the same font renders differently on
     ```
 
 2. **`playwright install --with-deps`** — installs system fonts on CI. Reduces drift but does not eliminate it (OS still differs).
-   ```yaml
-   # .github/workflows/visual.yml
-   - run: npx playwright install --with-deps chromium
-   ```
+    ```yaml
+    # .github/workflows/visual.yml
+    - run: npx playwright install --with-deps chromium
+    ```
 
 3. **`maxDiffPixelRatio: 0.01`** — last resort. Allows 1% pixel difference to absorb font anti-aliasing noise. Masks real regressions if too high.
 
@@ -370,6 +485,23 @@ npx playwright test tests/visual/duel-screen.spec.ts --update-snapshots
 ```
 
 Baselines live in `tests/visual/__snapshots__/` and are committed to git. Review them in PRs — a baseline change IS a UI change.
+
+### Component testing with mount fixture
+
+Playwright supports component testing for JS/TSX components via the `mount()` fixture. Useful for isolating non-interactive visual components without full page navigation:
+
+```ts
+import { test, expect } from '@playwright/test';
+
+test('DuelCard renders correctly', async ({ mount }) => {
+  const component = await mount('components/DuelCard/default');
+  await expect(component.locator('[data-testid="duel-card"]')).toHaveScreenshot('duel-card.webp', {
+    animations: 'disabled',
+  });
+});
+```
+
+For CryptoDuels, prefer full-page visual regression (Track B) over component testing since most UI interactions depend on Next.js router, TanStack Query, and wallet context which are hard to mock at component level.
 
 ### Tool comparison (2026)
 
@@ -459,6 +591,7 @@ Issues: {count} ({count} auto-fixed)
 +--------------------------------------------------------------------+
 | Web3 Checks       | {PASS/WARN}                                    |
 | Visual Regression | {N baselines / N diffs detected}               |
+| A11y Tree         | {N aria snapshots matched}                     |
 +--------------------------------------------------------------------+
 | Auto-fixed: {N}   | Reported: {N}       | Remaining: {N}          |
 +====================================================================+
@@ -474,6 +607,7 @@ Issues: {count} ({count} auto-fixed)
 - **No bypass of auth walls** unless app has demo/mock mode
 - **HMR verification** depends on dev server responsiveness
 - **Visual regression baselines are OS/DPR-specific** — generate in CI (Docker), never locally
+- **a11y tree assertions are deterministic** — no font rendering noise, but may miss visual-only issues (color, spacing)
 
 ### Gotchas 2026
 
@@ -487,6 +621,9 @@ Issues: {count} ({count} auto-fixed)
 - **WebP snapshots use `.webp` extension**: `.png` extension still produces PNG output. Playwright auto-detects format by extension — name your snapshot file with `.webp` for lossless compression (quality 100 default) or lossy with `page.screenshot({ quality: 50 })`. WebP reduces file size ~60-80% vs PNG with no quality loss at quality 100.
 - **Isolated retries** (`retryStrategy: 'isolated'`): default `'immediate'` retries as soon as a worker is free; `'isolated'` runs ALL retries at the end, one by one in a single worker, to minimize interference with rest of suite — useful for flaky visual tests.
 - **AbortSignal on assertions**: `toHaveScreenshot({ signal })` or `toBeVisible({ signal })` for timeout guards — does NOT disable the default timeout; pass `timeout: 0` to disable it.
+- **Screencast annotations are overlay-only**: `page.screencast.showOverlay()` renders pointer-events:none so clicks pass through, but overlay elements are NOT part of the a11y tree — use for debugging, not testing.
+- **`page.accessibility` was removed in v1.57**: use `@axe-core/playwright` for automated a11y scanning, or `agent-browser a11y` for manual checks.
+- **a11y tree assertions are language-dependent**: `toMatchAriaSnapshot` uses the page's current locale — Spanish UI text means Spanish assertions. Set `locale: 'es-ES'` in `playwright.config.ts` if running with Spanish locale.
 
 ---
 

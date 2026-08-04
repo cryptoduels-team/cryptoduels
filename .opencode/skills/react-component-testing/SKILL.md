@@ -8,13 +8,13 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-07-28
+> Verificado: 2026-08-04
 
 ## Stack
 
 - Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.0.0**
-- Environment: `jsdom` **30.0.0**, globals enabled. Requires Vite >= 6.0 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
-- React 19.2.7 (Jun 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+- Environment: `jsdom` **30.0.1**, globals enabled. Requires Vite >= 6.0 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
+- React 19.2.8 (Jun 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 
 > **React 19.2.7 form deprecation**: `FormEvent` is deprecated in favor of `SubmitEvent` for form handler types. When typing form onSubmit callbacks:
 > ```tsx
@@ -32,6 +32,8 @@ auto_invoke:
 > **Node.js 22 required**: jsdom 30 and @testing-library/jest-dom 7.0 require Node.js >= 22.22.2. Vitest 4.x supports Node 20+, but the jsdom environment pulls in the 22 requirement. Vitest 5.0 beta also mandates Node 22. Upgrade the dev environment when ready.
 
 > **jsdom 30 changes**: `CSS.escape()` and `CSS.supports()` now available. `getComputedStyle()` converts length values to pixels (previously kept CSS units). No breaking changes for RTL tests but note for pixel-based assertions.
+
+> **RTL v16 peer dep change** (`@testing-library/dom`): From v16 onward, `@testing-library/dom` moved from a transitive dependency to an explicit peer dependency (must be installed separately, `^10.0.0`). If adding RTL v16 to a fresh project, ensure `@testing-library/dom` is installed. `React.act` is preferred over deprecated `react-dom/test-utils.act` (RTL v16 uses `withGlobalActEnvironment`).
 
 ## 1. Setup
 
@@ -343,18 +345,25 @@ render(<BoundaryWrapper />, { onCaughtError: () => {} });
 - Pool crash prevention — test runs no longer hang on worker crash
 - `vi.mock` hoisting for vite-plus/import — improved mock hoisting
 
-### `toMatchScreenshot` (Vitest 4.0)
+### `toMatchScreenshot` (Vitest 4.0 — Browser Mode ONLY)
 
-Visual regression for component screenshots:
+Visual regression testing via Vitest's **Browser Mode** (Playwright provider), NOT available in jsdom environment:
 
 ```ts
-it('renders GameCard', () => {
-  render(<GameCard game={mockGame} />);
-  expect(screen.getByRole('button')).toMatchScreenshot('game-card-normal');
+// vitest.config.ts must enable browser mode
+// import { playwright } from '@vitest/browser-playwright'
+// test: { browser: { provider: playwright(), instances: [{ browser: 'chromium' }] } }
+
+import { expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+
+test('hero section renders correctly', async () => {
+  await expect(page.getByTestId('hero')).toMatchScreenshot('hero-section');
 });
 ```
 
-Requires baseline images in `__screenshots__/`. Compare rendered DOM snapshots to detect visual regressions.
+- Requires baseline images. Uses stable screenshot detection (repeated captures until visual stability).
+- For jsdom component snapshots: use `toMatchInlineSnapshot()` on JSX output or `asFragment()` instead.
 
 ### jest-dom 7.0 — New matchers
 
@@ -397,11 +406,11 @@ Forward-looking — not yet stable in Vitest 4.x, but watch for adoption.
 
 ### Forward-looking: Vitest 5 beta (breaking changes to watch)
 
+- `clearMocks: true` is now default behavior — mock call history is cleared before each test
 - `toHaveTextContent` is now **strict** (exact match) — use `toMatchTextContent` for substring
 - `vi.mock` hoistable methods must be at top level
 - Benchmark public API rewritten
 - Requires Node.js 22 and Vite 6.4+
-- `clearMocks: true` is now default behavior (matches current config)
 - `@vitest/runner` moved inline (no separate package)
 - Reporters output moved to `.vitest` directory
 - `webdriverio` package removed
@@ -411,11 +420,36 @@ Forward-looking — not yet stable in Vitest 4.x, but watch for adoption.
 
 | Change | Action |
 |--------|--------|
+| `clearMocks` default → `true` | Already in config — no action needed. If tests relied on cross-test call history, add `clearMocks: false` |
 | `toHaveTextContent` strict | Replace with `toMatchTextContent` where substring matching needed |
 | `vi.mock` hoisting | Move `vi.mock()` calls to top level of test files |
-| `clearMocks` default | Already in config — no action needed |
 | Reporters → `.vitest` | Update any reporter output file paths |
 | Node 20 → 22 | Upgrade dev environment |
+
+### Vitest config — additional patterns
+
+```ts
+// Environment options for jsdom (e.g. custom URL)
+test: {
+  environmentOptions: {
+    jsdom: { url: 'http://localhost:3000' },
+  },
+},
+
+// Retry with custom condition (regex match on error message)
+test: {
+  retry: { count: 3, delay: 1000, condition: '.*timeout.*' },
+},
+
+// Sequence control
+test: {
+  sequence: {
+    shuffle: false,
+    concurrent: false,
+    seed: 42,
+  },
+},
+```
 
 ## 10. CryptoDuels — Domain testing notes
 
