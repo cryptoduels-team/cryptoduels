@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "dev:e2e": "tsx --env-file=../../.env.integration watch src/index.ts",
@@ -21,8 +24,8 @@
     "@cryptoduels/shared": "workspace:*",
     "chess.js": "^1.4.0",
     "dotenv": "^17.4.2",
-    "ioredis": "^5.11.1",
-    "jose": "^6.2.5",
+    "ioredis": "^6.0.0",
+    "jose": "^6.2.6",
     "p-limit": "^7.3.1",
     "viem": "^2.55.10",
     "ws": "^8.21.1",
@@ -35,7 +38,6 @@
     "@types/ws": "^8.5.0",
     "@vitest/coverage-v8": "^4.1.10",
     "fast-check": "^4.9.0",
-    "ioredis-mock": "^8.13.1",
     "tsup": "^8.5.1",
     "tsx": "^4.23.1",
     "typescript": "~6.0.3",
