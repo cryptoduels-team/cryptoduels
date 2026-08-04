@@ -39,7 +39,8 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-07-28** (refresh trimestral `blockchain`).
+> **Verificado: 2026-08-04** (refresh mensual).
+> **Latest versions**: Hardhat **3.12.0** (30jul2026), OZ contracts **v5.7.0** (29jul2026). Ver [Version Updates](#version-updates) abajo.
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
 > **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.9 + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
@@ -405,7 +406,40 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 4. Frontend: `query.refetchInterval >= 2000ms` para no saturar el RPC
 5. Re-test flujo completo en Saigon (testbed legítimo post-L2) antes de mainnet
 
+## Version Updates — OZ v5.7.0 (29jul2026)
+
+OpenZeppelin **v5.7.0** introdujo breaking changes que afectan el patrón UUPS de CryptoDuels:
+
+### Breaking: `EIP712` immutable-only (CRÍTICO)
+- `name` y `version` ahora **deben caber en ShortString (≤31 bytes)** o el constructor revert con `ShortStrings.StringTooLong`.
+- El domain se almacena exclusivamente en `immutable`, no en storage. Esto mantiene consistencia bajo proxy/clone sin initializer.
+- **Impacto para CryptoDuels**: Si `GameResolver` o `CryptoDuelsVault` usan `EIP712` con domains >31 bytes, el deploy revertirá. Verificar que el nombre de dominio no exceda 31 chars.
+
+### Breaking: `ERC1967Proxy` mande `initialize()` en constructor (v5.6.0 → v5.7.0 no aplica — pero verificar si hardhat-deploy cambia)
+- v5.6.0 introdujo el requisito `initialize()` en constructor para `ERC1967Proxy`/`TransparentUpgradeableProxy`. Revert con `ERC1967ProxyUninitialized` si no hay initialize.
+- **Impacto**: `hardhat-deploy` despliega sin initialize en el constructor por defecto. Si el proxy se despliega directamente (no UUPS), puede fallar. **Patrón UUPS via hardhat-deploy no se ve afectado** (el proxy se pasa como argumento, no se construye inline).
+
+### Deprecations OZ v5.7.0
+- `Checkpoints.at`, `DoubleEndedQueue.at`, `EnumerableMap.at`, `EnumerableSet.at` → usar `.pos()`. No afecta CryptoDuels a menos que se use Checkpoints/EnumerableMap internamente.
+
+### Utilidades nuevas OZ v5.7.0 (opcional para CryptoDuels)
+| Contract | Uso |
+|----------|-----|
+| `RateLimiter` | Primitivas para rate limiting (token bucket + sliding window) — útil si se implementa rate limit on-chain |
+| `Create3` | Deploy determinístico con CREATE3 |
+| `ERC1967Clones` | Proxies mínimos via CREATE/CREATE2 |
+| `SimulateCall` | Call simulation utilitaria |
+| `SafeERC20.tryGetDecimals()` | Verificar decimals sin revert |
+| `BlockHeader` | Verificar/parsing de block headers |
+| `ERC6372Utils` | Clock mode validation (block number/timestamp) |
+
+### Breaking: `Governor`, `IGovernor` (no aplica a CryptoDuels)
+- `GovernorQueueNotImplemented` → `GovernorProposalQueueingNotRequired` + `GovernorProposalQueueingFailed`.
+
+---
+
 > **Hardhat 3.11.0** (Jul 2026): `--gas-stats` y `--snapshot` para deploy cost tracking post-L2. `--snapshot-check` ahora **read-only** (compara gas budgets sin reescribir `.gas-snapshot`), ideal como CI gate — [PR #8391](https://github.com/NomicFoundation/hardhat/pull/8391). Gas cap configurable para tests intensivos (evita OOM) — [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234). Lazy load dependencies → bootstrap más rápido — [PR #8367](https://github.com/NomicFoundation/hardhat/pull/8367).
+> **Hardhat 3.12.0** (30jul2026): `--grep-exclude` para negar filtros de nombre de test en Solidity y Mocha — [PR #8442](https://github.com/NomicFoundation/hardhat/pull/8442). Soporte experimental EIP-7843 SLOTNUM (Amsterdam hardfork) — [PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472). Init ya no ofrece Hardhat 2 (Hardhat 2 option removed) — [PR #8451](https://github.com/NomicFoundation/hardhat/pull/8451). Env vars now preferred over `configurationVariables` hooks — [PR #8464](https://github.com/NomicFoundation/hardhat/pull/8464). `chokidar` actualizado a v5 — [PR #8470](https://github.com/NomicFoundation/hardhat/pull/8470). Stack traces fixes en `-vvv` — [PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472).
 
 ### Gas budget snapshot (Hardhat 3.9.1+)
 

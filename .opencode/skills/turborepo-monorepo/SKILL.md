@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. Proyecto en **Turborepo `^2.10.6`** (root `package.json`). Latest stable: **2.10.7** (Jul 24, 2026). Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — ya protegido en `^2.10.6`.
+> Verificado: 2026-08-04. Proyecto en **Turborepo `^2.10.8`** (root `package.json`). Latest stable: **2.10.8** (Jul 31, 2026). Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — ya protegido en `^2.10.6`.
 >
 > **Microsyntax** ya disponible (estables): `$TURBO_ROOT$` en `inputs` (rutas relativas al repo root, ideal para `tsconfig.json` compartido) y `$TURBO_EXTENDS$` en package configs para heredar+append en lugar de reemplazar arrays. **`description` field** en tasks: util para onboarding y AI agents (relevante en proyecto vibe-coded). **`turbo prune` deprecó `--scope`** → usar argumento posicional. **Command Overrides** (2.10.x): nuevo campo `command` en tasks permite override por workspace sin duplicar `dependsOn`. Nueva `pruneIncludesGlobalFiles` future flag copia `globalDependencies` al output pruned.
 >
@@ -88,16 +88,16 @@ packages:
 {
   "name": "cryptoduels",
   "private": true,
-  "packageManager": "pnpm@11.5.0",
+  "packageManager": "pnpm@11.11.0",
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test",
-    "dev": "turbo run dev --parallel",
+    "dev": "turbo run dev --persistent",
     "lint": "turbo run lint",
     "compile": "turbo run compile"
   },
   "devDependencies": {
-    "turbo": "^2.10.6"
+    "turbo": "^2.10.8"
   }
 }
 ```
@@ -274,7 +274,18 @@ turbo run build --affected --filter=web --filter=worker
 ```
 Ver [Turborepo docs: --filter](https://turbo.build/repo/docs/reference/command-line-reference#--filter).
 
-## 7. --affected: Incremental CI
+## 7. Deprecated flags (2.10.8+) — migrar ANTES de 3.0
+
+| Flag viejo | Reemplazo | CryptoDuels | Fuente |
+|------------|-----------|-------------|--------|
+| `--parallel` | `--persistent` (sin `--parallel` es concurrente por defecto) | `turbo run dev` ya no usa `--parallel` — se reemplaz por `--persistent` | [Docs](https://turbo.build/docs/command-line-reference/turbo-run#--no-parallel) |
+| `--no-cache` | `--cache=false` o `--cache local:,remote:rw` | Verificar si scripts CI usan — actualmente CI desactivado | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
+| `--remote-only` | `--cache local:,remote:rw` | No aplica actualmente | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
+| `--graph .png/.jpg/.pdf/.json` | `.svg`, `.html`, `.mermaid`, `.dot` | No aplica — no se usa `--graph` en CryptoDuels | [PR #13595](https://github.com/vercel/turborepo/pull/13595) |
+
+**NOTA**: `turbo run dev --parallel` debe cambiarse a `turbo run dev --persistent` o simplemente `turbo run dev` (concurrente por defecto sin `--parallel`).
+
+## 8. --affected: Incremental CI
 
 `--affected` auto-detects changed packages vs the base branch using git. Turborepo reads `GITHUB_BASE_REF` (PR context) or `GITHUB_EVENT_PATH` (push context).
 
@@ -299,7 +310,7 @@ TURBO_SCM_BASE=main turbo run build --affected
 
 For PRs, `--affected` is simpler. For push to main, use `--filter=[origin/main~1]`.
 
-## 8. Environment Variables
+## 9. Environment Variables
 
 **How Turborepo handles env vars**:
 - `globalEnv`: affect cache of ALL tasks (e.g., `NODE_ENV`, `CI`)
@@ -322,7 +333,7 @@ For PRs, `--affected` is simpler. For push to main, use `--filter=[origin/main~1
 
 **NEVER put secrets in `globalEnv` or `inputs`** — that bakes them into the cache key hash and can leak via cache artifacts.
 
-## 9. Shared Types (packages/shared)
+## 10. Shared Types (packages/shared)
 
 `packages/shared` contains ONLY: TypeScript types, constants, validation schemas. No business logic, no runtime dependencies.
 
@@ -374,7 +385,7 @@ const nextConfig = {
 }
 ```
 
-## 10. Split Deploy
+## 11. Split Deploy
 
 ### Vercel (apps/web)
 
@@ -402,7 +413,7 @@ restartPolicyType = "on_failure"
 
 `--env-mode=loose` is **required** on Railway — Railway injects env vars at build time that aren't in `turbo.json`, and strict mode would fail.
 
-## 11. CI Pipeline
+## 12. CI Pipeline
 
 > **CI POSTPONED** — GitHub Actions CI está desactivado indefinidamente en CryptoDuels (free tier limitado, pre-revenue). El workflow `.github/workflows/type-check.yml` está renombrado a `.disabled`. Ver Engram `#792` para contexto completo. Este bloque es **referencia para cuando se active**, no configuracion activa.
 
@@ -429,7 +440,7 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 11.5.0
+          version: 11.11.0
 
       - uses: actions/setup-node@v4
         with:
@@ -453,59 +464,70 @@ jobs:
 
 **Cuando se reactive CI**: verificar primero que `.github/workflows/type-check.yml.disabled` existe y renombrarlo, o crear nuevo workflow desde este template.
 
-## 12. Novedades 2.9 aplicables a CryptoDuels
+## 13. Novedades 2.9 aplicables a CryptoDuels
 
 > **Lazy-load**: para ejemplos completos lee `references/turbo-2-9-features.md`. Aqui solo enumeracion para decidir cuando es relevante.
 
 | # | Feature | Cuando aplicarlo en CryptoDuels |
 |---|---------|--------------------------------|
-| 12.1 | `description` en tasks | Recomendado SIEMPRE — proyecto vibe-coded, ayuda a la AI a elegir tasks correctas |
-| 12.2 | `$TURBO_ROOT$` en `inputs` | Cuando una task especifica depende de archivos root (ej. `tsconfig.json`). Mas preciso que `globalDependencies` |
-| 12.3 | `$TURBO_EXTENDS$` en package configs | Cuando `apps/web/turbo.json` necesita appendear a arrays root (ej. outputs PWA Serwist) |
-| 12.4 | `turbo query affected` (estable) | Debugging cuando `--affected` no detecta los paquetes esperados en CI |
-| 12.5 | Graceful Shutdown (2.9.7) | Confirma que `apps/worker` en Railway recibe SIGTERM y ejecuta `drainingSeconds=30` |
-| 12.6 | TypeScript Project References | **NO usar** — Turborepo lo desaconseja oficialmente. CryptoDuels ya esta alineado con `transpilePackages` |
-| 12.7 | `futureFlags` (prep 3.0) | Ignorar por ahora; revisar antes del 3.0 release. Flags nuevos: `affectedUsingTaskInputs` (--affected contra `inputs` por task), `watchUsingTaskInputs`, `filterUsingTasks` (--filter resolution task-level), `strictTaskEntrypointSelection`, `longSignatureKey`, `pruneIncludesGlobalFiles`. Ver §13.x. |
-| 12.8 | Schema URL real | `turbo.build/schema.json` — el repo ya usa esta URL. No `.dev` ni `.com` |
-| 12.9 | `turbo prune` para Docker | Crea sub-monorepo con lockfile filtrado. `--scope` deprecado → usar posicional `turbo prune worker`. Nuevo: `pruneIncludesGlobalFiles` future flag. 2.10.x fix: pnpm patches con version range keys se preservan en prune [PR #13307](https://github.com/vercel/turborepo/pull/13307). Ver `references/turbo-prune-deployment.md` |
+| 13.1 | `description` en tasks | Recomendado SIEMPRE — proyecto vibe-coded, ayuda a la AI a elegir tasks correctas |
+| 13.2 | `$TURBO_ROOT$` en `inputs` | Cuando una task especifica depende de archivos root (ej. `tsconfig.json`). Mas preciso que `globalDependencies` |
+| 13.3 | `$TURBO_EXTENDS$` en package configs | Cuando `apps/web/turbo.json` necesita appendear a arrays root (ej. outputs PWA Serwist) |
+| 13.4 | `turbo query affected` (estable) | Debugging cuando `--affected` no detecta los paquetes esperados en CI |
+| 13.5 | Graceful Shutdown (2.9.7) | Confirma que `apps/worker` en Railway recibe SIGTERM y ejecuta `drainingSeconds=30` |
+| 13.6 | TypeScript Project References | **NO usar** — Turborepo lo desaconseja oficialmente. CryptoDuels ya esta alineado con `transpilePackages` |
+| 13.7 | `futureFlags` (prep 3.0) | Ignorar por ahora; revisar antes del 3.0 release. Flags nuevos: `affectedUsingTaskInputs` (--affected contra `inputs` por task), `watchUsingTaskInputs`, `filterUsingTasks` (--filter resolution task-level), `strictTaskEntrypointSelection`, `longSignatureKey`, `pruneIncludesGlobalFiles`. Ver §14.x. |
+| 13.8 | Schema URL real | `turbo.build/schema.json` — el repo ya usa esta URL. No `.dev` ni `.com` |
+| 13.9 | `turbo prune` para Docker | Crea sub-monorepo con lockfile filtrado. `--scope` deprecado → usar posicional `turbo prune worker`. Nuevo: `pruneIncludesGlobalFiles` future flag. 2.10.x fix: pnpm patches con version range keys se preservan en prune [PR #13307](https://github.com/vercel/turborepo/pull/13307). Ver `references/turbo-prune-deployment.md` |
 
 **Highlight Batch 2026**: Turbo 2.0+ ya incluye TS flags en el cache key (68-74% reduccion en builds incrementales) — esto NO requiere config nueva, viene activo por defecto.
 
-## 13. Novedades 2.10.x aplicables a CryptoDuels
+## 14. Novedades 2.10.x aplicables a CryptoDuels
 
-> Actualizado: 2026-07-28. Turborepo `^2.10.6` ya en produccion. Latest stable: **2.10.7** (Jul 24, 2026). Breaking changes: ninguno documentado para la jump 2.9 → 2.10.6.
+> Actualizado: 2026-08-04. Turborepo `^2.10.8` ya en produccion. Latest stable: **2.10.8** (Jul 31, 2026). Breaking changes: ninguno.
 
-### 13.0 Deprecations y Breaking (preparar 3.0)
+### 14.0 Deprecations y Breaking (preparar 3.0)
 
 | # | Cambio | Impacto en CryptoDuels | Fuente |
 |---|--------|------------------------|--------|
-| 13.0.1 | `turbo scan` **deprecated** | No usar en CI ni scripts. Reemplazar por `turbo query affected` (§7, §12.4). | [PR #13376](https://github.com/vercel/turborepo/pull/13376) |
-| 13.0.2 | `turbo-ignore` **deprecated** → `turbo query affected` | Si se usa `turbo-ignore` en scripts, migrar a `turbo query affected --json`. | [PR #13376](https://github.com/vercel/turborepo/pull/13376) |
-| 13.0.3 | `daemon` option **removed** en 3.0 (deprecated en 2.x) | El daemon corre por defecto siempre en 2.x. Remover cualquier config `daemon: false` en `turbo.json` antes del upgrade a 3.0. | [PR #13538](https://github.com/vercel/turborepo/pull/13538) |
-| 13.0.4 | `globalDependencies` → `global.inputs` (future flag `globalConfiguration`) | En 3.0, `globalDependencies` sera reemplazado. Mientras tanto, usar `inputs` por-task con `$TURBO_ROOT$` (§12.2) es la via preferida. | [PR #13446](https://github.com/vercel/turborepo/pull/13446) |
-| 13.0.5 | `longSignatureKey` (future flag) | En 3.0, las signatures de cache usaran keys largas por defecto. No afecta a 2.x. | [PR #13444](https://github.com/vercel/turborepo/pull/13444) |
+| 14.0.1 | `turbo scan` **deprecated** | No usar en CI ni scripts. Reemplazar por `turbo query affected` (§8, §13.4). | [PR #13376](https://github.com/vercel/turborepo/pull/13376) |
+| 14.0.2 | `turbo-ignore` **deprecated** → `turbo query affected` | Si se usa `turbo-ignore` en scripts, migrar a `turbo query affected --json`. | [PR #13376](https://github.com/vercel/turborepo/pull/13376) |
+| 14.0.3 | `daemon` option **removed** en 3.0 (deprecated en 2.x) | El daemon corre por defecto siempre en 2.x. Remover cualquier config `daemon: false` en `turbo.json` antes del upgrade a 3.0. | [PR #13538](https://github.com/vercel/turborepo/pull/13538) |
+| 14.0.4 | `globalDependencies` → `global.inputs` (future flag `globalConfiguration`) | En 3.0, `globalDependencies` sera reemplazado. Mientras tanto, usar `inputs` por-task con `$TURBO_ROOT$` (§13.2) es la via preferida. | [PR #13446](https://github.com/vercel/turborepo/pull/13446) |
+| 14.0.5 | `longSignatureKey` (future flag) | En 3.0, las signatures de cache usaran keys largas por defecto. No afecta a 2.x. | [PR #13444](https://github.com/vercel/turborepo/pull/13444) |
+| 14.0.6 | `--parallel` deprecated → `--persistent` o concurrente por defecto | CryptoDuels ya migro de `--parallel` a `--persistent` en scripts. | [Docs](https://turbo.build/docs/command-line-reference/turbo-run#--no-parallel) |
+| 14.0.7 | `--no-cache` deprecated → `--cache=false` | Si scripts CI usan `--no-cache`, migrar a `--cache=false` o `--cache local:,remote:rw`. | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
+| 14.0.8 | `--remote-only` deprecated → `--cache local:,remote:rw` | Migrar si se usa `--remote-only` explcitamente. | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
+| 14.0.9 | `--graph .png/.jpg/.pdf/.json` deprecated → .svg/.html/.mermaid/.dot | No aplica actualmente — no se usa `--graph` en CryptoDuels. | [PR #13595](https://github.com/vercel/turborepo/pull/13595) |
 
-### 13.1 Performance y Caching
+### 14.1 v2.10.8 — Jul 31, 2026
+
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.1.1 | **`gitdir` resolution for linked worktrees** | [Release v2.10.8](https://github.com/vercel/turborepo/releases/tag/v2.10.8) | **CRITICO** — CryptoDuels usa Git worktrees via Orca CLI (`/worktree`). Turbo ya resuelve correctamente la ruta git en linked worktrees, evitando errores de cache en worktrees secundarios. Beneficio automatico con `^2.10.8`. |
+| 14.1.2 | Massive package knowledge refactor (internal) | [Release v2.10.8](https://github.com/vercel/turborepo/releases/tag/v2.10.8) | Performance interna — mejora time-to-first-task en todos los worktrees. Beneficio automatico. |
+
+### 14.2 Performance y Caching
 
 | # | Feature | Fuente | Cuando aplicarlo en CryptoDuels |
 |---|---------|--------|--------------------------------|
-| 13.1 | `perf: Evaluate simple include globs without wax compilation` | [PR #13285](https://github.com/vercel/turborepo/pull/13285) | Mejora performance en builds incrementales con globs simples como `.next/**`, `dist/**`. CryptoDuels ya los usa — no requiere config nueva, beneficio automatico. |
-| 13.2 | Report incremental cache reuse in run summary | [PR #13327](https://github.com/vercel/turborepo/pull/13327) | Mejora observabilidad — ver en terminal cuando tasks usan cache incremental vs build fresh. Util para debugging de CI y Railway builds. |
-| 13.3 | **Command Overrides** — `command` field en tasks | [PR #13315](https://github.com/vercel/turborepo/pull/13315), [PR #13313](https://github.com/vercel/turborepo/pull/13313) | Permite override de comando por workspace sin copiar pipeline completo. Ej: `apps/web/turbo.json` puede tener `"build": { "command": "next build", "outputs": [...] }` sin repetir `dependsOn`. **Aplicable SI** — reduce duplicacion de config en CryptoDuels. |
-| 13.4 | `fix: Keep pnpm patches with version range keys during prune` | [PR #13307](https://github.com/vercel/turborepo/pull/13307) | Si CryptoDuels usa `pnpm.overrides` con ranges y hace `turbo prune` para Docker, los patches se preservan correctamente. |
-| 13.5 | `fix: Preserve watch rerun semantics for task inputs` | [PR #13351](https://github.com/vercel/turborepo/pull/13351) | Fix de watch mode — si CryptoDuels usa `turbo run dev --watch`, las reruns ahora respetan inputs correctamente. |
-| 13.6 | `fix: Allow outputs outside package roots` | [PR #13342](https://github.com/vercel/turborepo/pull/13342) | Permite outputs en rutas fuera del package root (ej. outputs en `dist/` desde workspace root). **Aplicable SI** si se centralizan outputs de contratos. |
-| 13.7 | `fix: Resolve output path traversal` (security) | [PR #13290](https://github.com/vercel/turborepo/pull/13290) | Security fix — protege contra path traversal en `outputs`. Ya protegido en `^2.10.6`. |
-| 13.8 | **Deferred input hashing** (`mode: "jit"`, `dependencyOutputs`) | [PR #13835](https://github.com/vercel/turborepo/pull/13835) | Evalua `inputs` con lazy resolution, reduciendo hash churn cuando outputs de tareas cambian frecuentemente. CryptoDuels se beneficia automaticamente sin config explicita. |
-| 13.9 | **Cache auto-eviction** (`cacheMaxAge`, `cacheMaxSize`) | [Docs](https://turbo.build/repo/docs/reference/command-line-reference#--cache-max-age) | `cacheMaxAge` (default 30 dias) y `cacheMaxSize` (default 5GB) gestionan auto-eviccion. No requiere config en CryptoDuels — valores default son apropiados. |
-| 13.10 | **`--affected` + `--filter` combinables** (interseccion) | [Docs](https://turbo.build/repo/docs/reference/command-line-reference#--filter) | `--affected` y `--filter` combinados en un solo command producen la interseccion de paquetes. Ej: `turbo run build --affected --filter=web --filter=worker`. Ver §6. |
-| 13.11 | **Graceful task shutdown** (SIGTERM) | [PR #13468](https://github.com/vercel/turborepo/pull/13468) | Las tasks reciben SIGTERM y pueden limpiarse gracefulmente. Relevante para `apps/worker` en Railway — confirma que `drainingSeconds=30` funciona con Turborepo 2.9.7+. |
-| 13.12 | **Experimental OTEL observability** | [Docs](https://turbo.build/docs/reference/observability) | OpenTelemetry experimental via `futureFlags.experimentalObservability` — envia metrics a Datadog/Prometheus. **NO activar en produccion** — feature experimental. CryptoDuels no usa observabilidad externa actualmente. |
-| 13.13 | **`global.inputs`** reemplaza `globalDependencies` | [PR #13446](https://github.com/vercel/turborepo/pull/13446) | Future flag `globalConfiguration` activa el nuevo formato. `global.inputs` es mas granular que `globalDependencies`. CryptoDuels deberia migrar a `inputs` por-task con `$TURBO_ROOT$` (§12.2). |
+| 14.2.1 | `perf: Evaluate simple include globs without wax compilation` | [PR #13285](https://github.com/vercel/turborepo/pull/13285) | Mejora performance en builds incrementales con globs simples como `.next/**`, `dist/**`. CryptoDuels ya los usa — no requiere config nueva, beneficio automatico. |
+| 14.2.2 | Report incremental cache reuse in run summary | [PR #13327](https://github.com/vercel/turborepo/pull/13327) | Mejora observabilidad — ver en terminal cuando tasks usan cache incremental vs build fresh. Util para debugging de CI y Railway builds. |
+| 14.2.3 | **Command Overrides** — `command` field en tasks | [PR #13315](https://github.com/vercel/turborepo/pull/13315), [PR #13313](https://github.com/vercel/turborepo/pull/13313) | Permite override de comando por workspace sin copiar pipeline completo. Ej: `apps/web/turbo.json` puede tener `"build": { "command": "next build", "outputs": [...] }` sin repetir `dependsOn`. **Aplicable SI** — reduce duplicacion de config en CryptoDuels. |
+| 14.2.4 | `fix: Keep pnpm patches with version range keys during prune` | [PR #13307](https://github.com/vercel/turborepo/pull/13307) | Si CryptoDuels usa `pnpm.overrides` con ranges y hace `turbo prune` para Docker, los patches se preservan correctamente. |
+| 14.2.5 | `fix: Preserve watch rerun semantics for task inputs` | [PR #13351](https://github.com/vercel/turborepo/pull/13351) | Fix de watch mode — si CryptoDuels usa `turbo run dev --watch`, las reruns ahora respetan inputs correctamente. |
+| 14.2.6 | `fix: Allow outputs outside package roots` | [PR #13342](https://github.com/vercel/turborepo/pull/13342) | Permite outputs en rutas fuera del package root (ej. outputs en `dist/` desde workspace root). **Aplicable SI** si se centralizan outputs de contratos. |
+| 14.2.7 | `fix: Resolve output path traversal` (security) | [PR #13290](https://github.com/vercel/turborepo/pull/13290) | Security fix — protege contra path traversal en `outputs`. Ya protegido en `^2.10.8`. |
+| 14.2.8 | **Deferred input hashing** (`mode: "jit"`, `dependencyOutputs`) | [PR #13835](https://github.com/vercel/turborepo/pull/13835) | Evalua `inputs` con lazy resolution, reduciendo hash churn cuando outputs de tareas cambian frecuentemente. CryptoDuels se beneficia automaticamente sin config explicita. |
+| 14.2.9 | **Cache auto-eviction** (`cacheMaxAge`, `cacheMaxSize`) | [Docs](https://turbo.build/repo/docs/reference/command-line-reference#--cache-max-age) | `cacheMaxAge` (default 30 dias) y `cacheMaxSize` (default 5GB) gestionan auto-eviccion. No requiere config en CryptoDuels — valores default son apropiados. |
+| 14.2.10 | **`--affected` + `--filter` combinables** (interseccion) | [Docs](https://turbo.build/repo/docs/reference/command-line-reference#--filter) | `--affected` y `--filter` combinados en un solo command producen la interseccion de paquetes. Ej: `turbo run build --affected --filter=web --filter=worker`. Ver §8. |
+| 14.2.11 | **Graceful task shutdown** (SIGTERM) | [PR #13468](https://github.com/vercel/turborepo/pull/13468) | Las tasks reciben SIGTERM y pueden limpiarse gracefulmente. Relevante para `apps/worker` en Railway — confirma que `drainingSeconds=30` funciona con Turborepo 2.9.7+. |
+| 14.2.12 | **Experimental OTEL observability** | [Docs](https://turbo.build/docs/reference/observability) | OpenTelemetry experimental via `futureFlags.experimentalObservability` — envia metrics a Datadog/Prometheus. **NO activar en produccion** — feature experimental. CryptoDuels no usa observabilidad externa actualmente. |
+| 14.2.13 | **`global.inputs`** reemplaza `globalDependencies` | [PR #13446](https://github.com/vercel/turborepo/pull/13446) | Future flag `globalConfiguration` activa el nuevo formato. `global.inputs` es mas granular que `globalDependencies`. CryptoDuels deberia migrar a `inputs` por-task con `$TURBO_ROOT$` (§13.2). |
 
-**Highlight 2.10.x**: Command Overrides (13.3) es la feature mas relevante — permite configurar CryptoDuels sin duplicar `dependsOn` en cada workspace. Las deprecations (13.0) son criticas para planificar upgrade a 3.0: `turbo scan` y `turbo-ignore` deben reemplazarse, `daemon` ya no sera configurable en 3.0. Deferred hashing (13.8) y cache auto-eviction (13.9) mejoran performance sin cambios de config. `--affected` + `--filter` combinables (13.10) mejoran CI efficiency.
+**Highlight 2.10.x**: Command Overrides (14.2.3) es la feature mas relevante — permite configurar CryptoDuels sin duplicar `dependsOn` en cada workspace. Las deprecations (14.0) son criticas para planificar upgrade a 3.0: `turbo scan`, `turbo-ignore`, `--parallel`, `--no-cache`, `--remote-only` y `--graph` legacy formats deben migrarse. Deferred hashing (14.2.8) y cache auto-eviction (14.2.9) mejoran performance sin cambios de config. `--affected` + `--filter` combinables (14.2.10) mejoran CI efficiency. **`gitdir` resolution (14.1.1)** es critico para CryptoDuels — los linked worktrees de Orca CLI ahora funcionan correctamente sin errores de cache.
 
-## 14. Anti-Patterns
+## 15. Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
 |-------------|---------|-----|
@@ -520,9 +542,9 @@ jobs:
 | Including `.next/cache/**` in outputs | Cache artifact is huge | Exclude with `!.next/cache/**` |
 | Committing `.turbo/` directory | Local cache in git history | Add to `.gitignore` |
 | Hardcoding `"pipeline"` key (v1 API) | Deprecated in Turborepo v2 | Use `"tasks"` key |
-| No `globalDependencies` for tsconfig | tsconfig changes miss cache | Usa `$TURBO_ROOT$` en `inputs` por-task (§12.2) — `globalDependencies` esta deprecated, sera reemplazado por `global.inputs` en 3.0 |
+| No `globalDependencies` for tsconfig | tsconfig changes miss cache | Usa `$TURBO_ROOT$` en `inputs` por-task (§13.2) — `globalDependencies` esta deprecated, sera reemplazado por `global.inputs` en 3.0 |
 
-## 15. Reference Map
+## 16. Reference Map
 
 | Topic | Skill / Doc |
 |-------|-------------|

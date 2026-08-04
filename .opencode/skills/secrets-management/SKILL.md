@@ -539,9 +539,9 @@ jobs:
 
 > Regla simple: si el workflow usa `pull_request_target` Y hace checkout del código del fork Y tiene `id-token: write` — es vulnerable.
 
-### Cooldown post-Wave 4 (obligatorio)
+### Cooldown post-Wave 4
 
-**14 días** (hasta 2026-05-25) sin reintroducir GitHub Actions que estuvieran deshabilitadas durante el incidente. Cross-ref `github-actions-templates` para el estado de cada workflow.
+**14 días** (expiró 2026-05-25). El cooldown ya no es obligatorio — los workflows deshabilitados pueden reintroducirse. **Pero el hardening de `pull_request_target` sigue vigente**: si algún workflow usa `pull_request_target` + `id-token: write` + checkout del fork, es vulnerable.
 
 ### Anti-patterns — Secrets Management
 
@@ -557,6 +557,59 @@ jobs:
 | npm v12 `allowScripts` default on + postinstall hook | Dependency supply chain compromise en CI | `--allow-scripts=package:cmd` + `npm approve-scripts` review |
 | 2FA-bypass GAT para CI publishing | Sep 2026: pierde capacidad de account mgmt; Jan 2027: pierde publish directo | Trusted publishing OIDC o staged publishing |
 
+## Supply Chain Security — August 2026 Updates
+
+### npm publish-time malware scanning (Jul 28, 2026 — en progreso)
+
+npm ahora escanea paquetes **antes de que estén disponibles para instalación**. Nueva capa de seguridad post-Wave 4:
+
+- Empaques se escanean automáticamente al publicar — delay típico **~5 min**, hasta **~15 min** en picos
+- Durante el escaneo: `npm deprecate` y `npm unpublish` NO funcionan hasta que el paquete esté disponible
+- `npm dist-tag` sí funciona mientras el escaneo está pendiente
+- Si un paquete es bloqueado: el publicador recibe notificación con opción de apelación
+- Acciones severas posibles contra las cuentas de mantenedores
+
+**Requerimiento de metadata dual-use** (Jul 28, 2026):
+- Nuevo campo `contentPolicy` en `package.json` para declarar contenido de uso dual (seguridad-relevante que puede parecer malware)
+- Archivo obligatorio `DISCLOSURE` en la raíz del paquete — texto libre describiendo funcionalidad dual y uso legítimo
+- **2FA-enforced publishing**: paquetes dual-use requieren 2FA (OIDC, interactive session, o staged publishing)
+- La declaración es persistente — no se puede remover en versiones posteriores
+
+> Para CryptoDuels: si en el futuro publicamos paquetes npm, verificar que no se marquen como dual-use. Nuestro caso es una plataforma web, no publish de paquetes npm, pero la regla aplica a cualquier dependencias que instalamos.
+
+### GitHub Actions — holds for malicious workflows (Jul 28, 2026)
+
+GitHub Actions ahora **retiene workflows potencialmente maliciosos para aprobación manual**. Diferente de `pull_request_target` hardening:
+
+- GitHub detecta automáticamente patrones sospechosos en workflows (dependencias nuevas de paquetes comprometidos, scripts que acceden a secrets, comandos de C2)
+- El workflow se **retiene** hasta que un maintainer lo apruebe manualmente
+- No es un bloqueo — es un hold que requiere acción humana
+- Reduce la ventana de ataque de supply chain via CI
+
+> Para CryptoDuels: si un workflow falla con "held for approval", revisar el motivo en el dashboard de Actions y aprobar/rechazar manualmente.
+
+### Dependabot default package cooldown (Jul 14, 2026)
+
+Dependabot ahora aplica **cooldown automático** a actualizaciones de paquetes vulnerables a supply chain:
+
+- Cuando un paquete tiene un advisory de supply chain activo, Dependabot **no crea PRs de actualización** hasta que el cooldown expire
+- Previene que Dependabot actualice a versiones que aún pueden estar comprometidas
+- El cooldown es configurable por tipo de dependencia
+
+> Para CryptoDuels: si Dependabot deja de crear PRs de actualización, verificar si hay un cooldown activo por supply chain advisory.
+
+### Anti-patterns actualizados — Supply Chain (Aug 2026)
+
+| Anti-pattern | Consecuencia | Corrección |
+|---|---|---|
+| npm malware scan pending + `npm deprecate` | Comandos fallan hasta que el paquete esté disponible | Esperar el delay (~5-15 min) o verificar status en npm dashboard |
+| Ignorar "held for approval" en GitHub Actions | Workflow no se ejecuta — CI roto | Revisar y aprobar/rechazar manualmente en Actions dashboard |
+| Dependabot PRs de actualización detenidos | No se actualizan dependencias vulnerables | Verificar cooldown activo por supply chain advisory |
+| Publicar paquetes npm sin `contentPolicy` (dual-use) | Publicación bloqueada por npm T&S | Declarar `contentPolicy` + `DISCLOSURE` + 2FA-enforced publishing |
+| `pull_request_target` + `id-token: write` + checkout fork | OIDC token extraction desde memoria (Wave 4) | Separar trust boundary — ver hardening arriba |
+| npm v12 `allowScripts` default on + postinstall hook | Dependency supply chain compromise en CI | `--allow-scripts=package:cmd` + `npm approve-scripts` review |
+| 2FA-bypass GAT para CI publishing | Sep 2026: pierde account mgmt; Jan 2027: pierde publish directo | Trusted publishing OIDC o staged publishing |
+
 ## Related Skills
 
 | Necesidad | Skill |
@@ -568,4 +621,4 @@ jobs:
 | Variables de entorno en monorepo Turborepo | `turborepo-monorepo` |
 | Deployment en Railway (OPERATOR_PRIVATE_KEY) | `railway-general-knowledge` |
 
-> Verificado: 2026-05-15 — Fuentes: thehackernews.com/2026/05/mini-shai-hulud-worm-compromises.html, advisories.gitlab.com/npm/@tanstack/history/CVE-2026-45321, stepsecurity.io/blog/mini-shai-hulud-is-back, wiz.io/blog/mini-shai-hulud-strikes-again (Wave 4 — OIDC extraction, cache poisoning), github.blog/changelog/2026/07/07/secret-scanning-extended-metadata (Jul 7), github.blog/changelog/2026/07/07/secret-scanning-multipart-validation (Jul 7), github.blog/changelog/2026/07/01/secret-scanning-public-monitoring (Jul 1), github.blog/changelog/2026/07/01/secret-scanning-asana-ibm-messagebird-validators (Jul 1), github.blog/changelog/2026/07/10/agentic-autofix-code-scanning (Jul 10), npmjs.com/blog/npm-v12 (Jul 8), github.blog/changelog/2026/07/08/npm-install-security-gat-bypass2fa (Jul 8). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-08-03 — Fuentes: github.blog/changelog/2026/07/28-npm-publish-time-malware-scanning (Jul 28), github.blog/changelog/2026/07/28-github-actions-holds-malicious-workflows (Jul 28), github.blog/changelog/2026/07/14-dependabot-version-updates-default-cooldown (Jul 14), github.blog/changelog/2026/07/08-npm-install-security-gat-bypass2fa (Jul 8), github.blog/changelog/2026/07/10-agentic-autofix-code-scanning (Jul 10), github.blog/changelog/2026/07/14-code-scanning-ai-security-detections (Jul 14), github.blog/changelog/2026/07/13-create-and-manage-secret-scanning-custom-patterns (Jul 13), github.blog/changelog/2026/07/07-secret-scanning-extended-metadata (Jul 7), github.blog/changelog/2026/07/07-secret-scanning-multipart-validation (Jul 7), github.blog/changelog/2026/07/01-secret-scanning-public-monitoring (Jul 1), github.blog/changelog/2026/07/01-secret-scanning-asana-ibm-messagebird-validators (Jul 1), github.blog/changelog/2026/05/11-mini-shai-hulud (Wave 4), vercel.com/docs/environment-variables/sensitive-environment-variables (Jun 3), docs.github.com/actions/security/using-secrets-in-github-actions. Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).

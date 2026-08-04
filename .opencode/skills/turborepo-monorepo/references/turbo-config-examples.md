@@ -59,7 +59,7 @@ Complete, copy-paste-ready files for the CryptoDuels monorepo.
 }
 ```
 
-> **Nota**: este ejemplo refleja el turbo.json real del repo (verificado 2026-05-15). Schema `turbo.build/schema.json`. Sin `globalDependencies` — las tasks usan `inputs` selectivos con `$TURBO_ROOT$` cuando aplica.
+> **Nota**: este ejemplo refleja el turbo.json real del repo (verificado 2026-08-04). Schema `turbo.build/schema.json`. Sin `globalDependencies` — las tasks usan `inputs` selectivos con `$TURBO_ROOT$` cuando aplica.
 
 ---
 
@@ -81,7 +81,7 @@ packages:
   "name": "cryptoduels",
   "version": "0.0.0",
   "private": true,
-  "packageManager": "pnpm@9.15.0",
+  "packageManager": "pnpm@11.11.0",
   "scripts": {
     "build": "turbo run build",
     "build:web": "turbo run build --filter=web",
@@ -89,13 +89,13 @@ packages:
     "test": "turbo run test",
     "test:contracts": "turbo run test --filter=@cryptoduels/contracts",
     "lint": "turbo run lint",
-    "dev": "turbo run dev --parallel",
+    "dev": "turbo run dev --persistent",
     "compile": "turbo run compile",
     "type-check": "turbo run type-check",
     "clean": "turbo run clean && rm -rf node_modules"
   },
   "devDependencies": {
-    "turbo": "^2.9.14",
+    "turbo": "^2.10.8",
     "typescript": "^5.7.0"
   }
 }
@@ -180,7 +180,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 11.11.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

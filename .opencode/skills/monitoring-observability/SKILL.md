@@ -37,7 +37,7 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubren el 95%.
 
-> **Versiones actuales (2026-07-28):** `@sentry/nextjs` ^10.67, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
+> **Versiones actuales (2026-07-29):** `@sentry/nextjs` ^10.69, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
 >
 > **Jul 2026 updates**:
 > - **Log structure best practices** (Jul 21 blog): stable event names, scalar attrs, dot-notation scoped keys, primitive values. Ver skill `sentry` para ejemplos
@@ -50,6 +50,18 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubre
 > - **Sentry MCP Server** (mcp.sentry.dev): acceso programático a Sentry via MCP
 >
 > **Vercel Agent (Public Beta)**: puede instalar Analytics + Speed Insights automaticamente abriendo un PR. Util para bootstrap inicial — el codigo manual abajo sigue siendo valido.
+>
+> **Aug 2026 updates**:
+> - **Sentry ^10.66**: `@sentry/node-core` y `@sentry/tanstackstart` deprecated — no usar en proyectos nuevos
+> - **Sentry ^10.66**: nuevos campos `dataCollection.databaseQueryData` y `dataCollection.graphQL` (default false) — utiles si se usan Supabase filters/mutation bodies o GraphQL queries en el worker
+> - **Sentry ^10.66**: `@sentry/bundlers` package con orchestrion bundler plugins para Vite/Webpack
+> - **Sentry ^10.66**: Next.js opt-in para orchestrion instrumentation (`instrumentationMode: 'orchestrion'`)
+> - **Sentry ^10.67**: `queryParams` → `urlQueryParams` rename en `dataCollection` (BREAKING si se usa config manual). Reemplazar si existe config custom de `dataCollection.queryParams` a `dataCollection.urlQueryParams`
+> - **Sentry ^10.67**: MongoDB y Mongoose migrados a integraciones orchestrion (reemplazan `@opentelemetry/instrumentation-mongodb`/`@opentelemetry/instrumentation-mongoose`)
+> - **Sentry ^10.68**: `http.route` attribute en `http.server` spans con parameterized routes, `url.full` y `url.path` en `http.server` spans
+> - **Sentry ^10.68**: NestJS WebSocket errors capturados en `SentryGlobalFilter`
+> - **Sentry ^10.69**: `ioredis` spans deduplicados para comandos offline-queued (`fix(server-utils): Dedupe ioredis orchestrion span for offline-queued commands`)
+> - **Sentry ^10.69**: `@sentry/node-core` removed (deprecated en 10.66) — migrar a `@sentry/node`
 
 ## Wide Events (Canonical Log Lines) — Patron Principal
 
@@ -136,6 +148,8 @@ Resumen rapido (^10.67, OTel v2):
 
 Nuevo client option `dataCollection` que centraliza el control de datos enviados a Sentry, reemplazando el booleano `sendDefaultPii` (deprecated). Permite filtrado granular a nivel SDK — utile para GDPR y compliance de datos sensibles.
 
+> **BREAKING en ^10.67**: `queryParams` renombrado a `urlQueryParams`. Si existe config manual de `dataCollection.queryParams`, migrar a `dataCollection.urlQueryParams`.
+
 ```typescript
 // sentry.client.config.ts / sentry.server.config.ts
 import * as Sentry from '@sentry/nextjs'
@@ -156,11 +170,15 @@ Sentry.init({
     enableSessionReplay: true,    // default
     enableFeedback: true,         // default
     enableHTTPContext: true,      // default — headers, cookies, user-agent
+    urlQueryParams: true,         // default (renamed from queryParams en ^10.67)
+    // Nuevos en ^10.66 — default false
+    databaseQueryData: false,     // Supabase filter values / mutation bodies
+    graphQL: false,               // GraphQL query data
   },
 })
 ```
 
-> **Fuente**: [sentry-javascript 10.54.0 — Add `dataCollection` client option](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0)
+> **Fuente**: [sentry-javascript 10.54.0 — Add `dataCollection` client option](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0) | [10.66.0 — `databaseQueryData` + `graphQL`](https://github.com/getsentry/sentry-javascript/releases/tag/10.66.0) | [10.67.0 — `queryParams` → `urlQueryParams` rename](https://github.com/getsentry/sentry-javascript/releases/tag/10.67.0)
 
 ### AI Agent Monitoring (GA en Sentry 2026)
 
@@ -195,6 +213,8 @@ Migraciones en 10.67:
 - **Express / Koa / Fastify** → collapse a un canal orchestrion por framework
 
 Beneficio para CryptoDuels: los spans de base de datos y framework son mas precisos y con menos overhead que la instrumentacion manual via OTel. Tambien se eliminan las dependencias de `@opentelemetry/instrumentation-*` directas.
+
+> **ioredis dedup** (10.69 fix): spans de `@sentry/node` deduplican comandos ioredis offline-queued (relevant para worker con Redis). Ver [PR #22279](https://github.com/getsentry/sentry-javascript/pull/22279)
 
 ```typescript
 // No requiere config adicional — Sentry detecta y auto-instrumenta
