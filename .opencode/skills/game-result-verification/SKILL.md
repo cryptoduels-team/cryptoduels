@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-07-28 — viem 2.55.10 (latest), wagmi ^2 (project, 3.7.4 latest), tanto-widget 0.0.5 (project matches latest). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-08-04 — viem 2.55.10 (latest, project pin), wagmi ^2 (project, latest v3 3.7.6), tanto-widget 0.0.5 (project matches latest). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v3 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -80,7 +80,7 @@ Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContr
 
 Minimum TypeScript bumped to 5.9.3.
 
-**Project pin:** `viem: ^2.55.8` (apps/web, apps/worker), `wagmi: ^2` (apps/web). Latest stable: viem 2.55.10, wagmi 3.7.4.
+**Project pin:** `viem: ^2.55.10` (apps/web), `wagmi: ^2` (apps/web). Latest stable: viem 2.55.10, wagmi 3.x latest is 3.7.6 (project stable on v2).
 
 ---
 
@@ -245,6 +245,8 @@ The hook supports these options — critical for Ronin:
 | `batch` | `boolean` | `true` | Keep `true` — onLogs receives an array; iterate to find matching `duelId` |
 
 **IMPORTANT:** Do NOT wrap `onLogs` in `useCallback` — React Compiler handles memoization. Manual `useCallback`/`useMemo` is banned in this project.
+
+> **React 19.2+**: `useEffectEvent` is available for stable event handlers. Use it when `onLogs` captures outer state that the compiler cannot track — it replaces the `useCallback + useEffect` pattern for event listeners. Example: `const onLogsRef = useEffectEvent((logs) => { ... })` passed directly to `useWatchContractEvent`.
 
 ### Polling Fallback Behavior (viem internals)
 
