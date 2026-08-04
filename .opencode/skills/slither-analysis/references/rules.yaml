@@ -121,3 +121,38 @@ rules:
     expect: "codex"
     description: "Slither 0.11.5 REMOVED the codex detector (PR #2853). Do not reference it in configs or CI steps."
     severity: warn
+
+  - id: slither-analysis/msg-value-in-nonpayable
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "(function.*nonpayable|payable.*false).*msg\\.value|msg\\.value.*nonpayable"
+    description: "msg.value sent to nonpayable function — msg-value-in-nonpayable detector (added 0.11.6, PR #2923). Ronin EIP-1559: verify no ETH sent to nonpayable functions."
+    severity: warn
+
+  - id: slither-analysis/slither-version
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "slither-version.*0\\.11\\.6|slither.*0\\.11\\.6"
+    description: "CI must pin Slither 0.11.6+ — includes msg-value-in-nonpayable, C3 linearization, slither-read-storage, FP fixes, 17-27% perf improvement"
+    severity: warn
+
+  - id: slither-analysis/exclude-location-flag
+    type: config
+    target: ".github/workflows/*.yml,.slither-hint"
+    expect: "exclude-location"
+    description: "Slither 0.11.6+ supports --exclude-location flag (PR #2872) for ignoring findings by file location instead of file pattern"
+    severity: info
+
+  - id: slither-analysis/warn-unused-ignores
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "warn-unused-ignores"
+    description: "Slither 0.11.6+ supports --warn-unused-ignores flag (PR #2921) to alert on suppressions that produced no findings"
+    severity: info
+
+  - id: slither-analysis/timing-flag
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "timing"
+    description: "Slither 0.11.6+ supports --timing flag (PR #2928) to report execution time per detector"
+    severity: info

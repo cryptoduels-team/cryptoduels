@@ -50,7 +50,7 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-07-28 — Refresh Q3 2026.3 (OZ Contracts v5.6.1 patch: InteroperableAddress overflow bug fix, no impact directo CryptoDuels; OZ v5.6.0 breaking: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy, throws `ERC1967ProxyUninitialized` — no optional in constructor, PR #5906; OZ v5.7.0-rc.0: new `ERC1967Clones` library for minimal proxy deploy via CREATE/CREATE2, new `SafeERC20.tryGetDecimals()` helper for safe decimal queries); OWASP SC Top 10 2026 (Slither 0.11.5).
+> **Verificado**: 2026-08-04 — Refresh Q3 2026.4 (OZ Contracts v5.7.0 stable: breaking EIP712 ShortString no impacta CryptoDuels; new `RateLimiter`, `SimulateCall`, `Create3`, `BlockHeader`, `ERC6372Utils`; `SafeERC20.tryGetDecimals()` stable; FP fixes: divide-before-multiply, incorrect-modifier, dead-code virtual functions). Slither 0.11.6: Hardhat v3 support, `msg-value-in-nonpayable` detector, 17-27% perf boost, FP fixes (divide-before-multiply, incorrect-modifier, dead-code). OWASP SC Top 10 2026.
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna->Medusa/Halmos toolchain (ver skills hermanas).
 
@@ -182,13 +182,39 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 // HACER: factory pattern con initialize inline
 ```
 
-## OpenZeppelin v5.7.0-rc.0 — Nuevas Features Relevantes
+## OpenZeppelin v5.7.0 — Stable Release (Jul 29, 2026)
 
-**`ERC1967Clones`** — Biblioteca para deploy minimal ERC-1967 proxies via `CREATE`/`CREATE2` ([release notes](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)). Útil para CryptoDuels si se necesita:
-- Deploy de implementation contracts con proxy pattern sin depender de un admin (upgradeability sin owner centralizado)
-- Test de upgrade path en integration tests sin hardhat-deploy
+**Breaking changes** (NO impact CryptoDuels):
+- **EIP712 ShortString**: `name`/`version` now limited to 31 bytes (ShortString). Long values revert with `ShortStrings.StringTooLong`. Storage fallback removed. Domain stored exclusively in immutables for proxy/clone consistency. ([PR #6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631))
+- **Governor**: `GovernorQueueNotImplemented` replaced with `GovernorProposalQueueingNotRequired` + `GovernorProposalQueueingFailed`. ([PR #6582](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6582))
+- **ERC2771Forwarder**: Error renamed `ERC2771ForwarderNoRefundReceiver`. Atomic batch reverts entirely if call with value fails. ([PR #6415](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6415), [#6391](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6391))
 
-**`SafeERC20.tryGetDecimals()`** — Helper para query decimals sin revertir si el token los omite ([PR](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). Útil cross-chain bridges donde algunos tokens no reportan decimals.
+**New features relevantes para CryptoDuels**:
+
+| Feature | Descripción | Relevancia CryptoDuels |
+|---------|-------------|----------------------|
+| `RateLimiter` | Token bucket + sliding window counter para limitar frecuencia de acciones | **MEDIA** — útil para rate-limit operator actions, duel creation frequency |
+| `SimulateCall` | Simula llamadas on-chain para inspect return data sin mutation | **ALTA** — pre-validar transacciones operator antes de enviar, simular `createDuel` cost estimation |
+| `Create3` | Deploy deterministico via CREATE3 con salt | **MEDIA** — deploy de GameResolver instances sin proxy admin, test deployment sin hardhat-deploy |
+| `BlockHeader` | Verificar y parsear block headers on-chain | **BAJA** — posible uso futuro para timestamp/number verification |
+| `ERC6372Utils` | Clock mode validation (block number / timestamp) | **BAJA** — upgrade timelock clock consistency |
+| `SafeERC20.tryGetDecimals()` | Query decimals sin revertir | **BAJA** — cross-chain bridges, tokens sin decimals |
+
+**FP Fixes (False Positives) en Slither 0.11.6**:
+- `divide-before-multiply` FP cuando la variable dividida es reassignada ([PR #3040](https://github.com/crytic/slither/pull/3040))
+- `incorrect-modifier` FP en `revert("msg")` y custom error reverts ([PR #3035](https://github.com/crytic/slither/pull/3035))
+- `dead-code` FP en funciones virtuales ([PR #2951](https://github.com/crytic/slither/pull/2951))
+
+**Deprecations**: `Checkpoints`, `DoubleEndedQueue`, `EnumerableMap`, `EnumerableSet` — `at()` function deprecated, use `pos()` instead. ([PR #6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494))
+
+**CryptoDuels migration path**:
+- No action required para CryptoDuels actual (no usa EIP712 domains largos, no usa Governor, no usa ERC2771)
+- `RateLimiter` puede usarse para rate-limit operator operations (migrar de manual counters)
+- `SimulateCall` puede pre-validar operator TX antes de enviar on-chain (evitar revert costoso)
+- `Create3` para deterministic deploy de game resolver instances sin admin centralizado
+- Migrar `at()` → `pos()` si se usan Checkpoints/EnumerableMap/EnumerableSet
+
+> **Deep dive**: [release notes](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0) | [PR #6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631) | [PR #6490](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6490) | [PR #6290](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6290) | [PR #6402](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6402)
 
 ## Auditoria y Tooling
 
@@ -196,7 +222,7 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 
 ```
 1. Threat Model    → Identificar superficies de ataque (este documento)
-2. Static Analysis → Slither 0.11.5 (CI, 94+ detectors) + Aderyn (segunda pasada)
+2. Static Analysis → Slither 0.11.6 (CI, 94+ detectors, Hardhat v3 support) + Aderyn (segunda pasada)
 3. Upgradeability  → slither-check-upgradeability
 4. Symbolic Exec   → Mythril + Halmos (bounded model checking)
 5. Fuzzing         → Medusa (parallel) + Echidna (targeted) / Foundry (invariant)
@@ -205,7 +231,7 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 8. Pre-audit Pkg   → Documentacion para auditores externos
 ```
 
-**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.5** (Jan 2026): new `reentrancy-balance` detector, `unindexed-event-address` (0.11.4), custom storage layout support, CLZ opcode support. **Medusa** supera a Echidna en campaigns paralelas.
+**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.6** (Jul 28, 2026): new `msg-value-in-nonpayable` detector, Hardhat v3 support, 17-27% perf boost (worklist algorithm, O(1) set membership), `--timing` flag, `--exclude-location`, `--warn-unused-ignores`, C3 linearization printer, ERC7201 comptime 0.8.35 support, FP fixes (divide-before-multiply, incorrect-modifier, dead-code virtual functions, unused-return). ([release](https://github.com/crytic/slither/releases/tag/0.11.6)). Slither 0.11.5: `reentrancy-balance`, `unindexed-event-address` (0.11.4), custom storage layout, CLZ opcode. **Medusa** supera a Echidna en campaigns paralelas.
 
 > **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md) — setup commands, CI integration, Foundry handler pattern
 
@@ -301,7 +327,7 @@ Circle can pause USDC globally. If paused: **degraded mode** — worker blocks n
 
 **Drift Protocol lesson** (abr 2026, $285M): NO rompio codigo, rompio proceso humano via durable nonces. Safe proposals expiracion <24h, decode calldata offline, two-eyes verbal antes de firmar.
 
-**OpenZeppelin developments 2026**: Contracts CLI (Apr), OpenZeppelin Skills for AI agents (Mar), Continuous Security Program (May), Defender sunset confirmed (Jun 2025). **v5.6.1** (Jul 2026): InteroperableAddress overflow bug fix (LOW impact, no usa CryptoDuels). **v5.6.0 BREAKING**: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy — throws `ERC1967ProxyUninitialized` if not initialized during construction (PR #5906). **v5.7.0-rc.0**: new `ERC1967Clones` library, `SafeERC20.tryGetDecimals()`. No Critical/High advisories for OZ v5 since GHSA-9rcw-c2f9-2j55 (Jul 2025, Low).
+**OpenZeppelin developments 2026**: Contracts CLI (Apr), OpenZeppelin Skills for AI agents (Mar), Continuous Security Program (May), Defender sunset confirmed (Jun 2025). **v5.6.1** (Jul 2026): InteroperableAddress overflow bug fix (LOW impact, no usa CryptoDuels). **v5.6.0 BREAKING**: ERC1967Proxy/TransparentUpgradeableProxy init now enforced at deploy — throws `ERC1967ProxyUninitialized` if not initialized during construction (PR #5906). **v5.7.0 stable** (Jul 29, 2026): breaking EIP712 ShortString (no impact CryptoDuels), new `RateLimiter`, `SimulateCall`, `Create3`, `BlockHeader`, `ERC6372Utils`, `SafeERC20.tryGetDecimals()` stable. No Critical/High advisories for OZ v5 since GHSA-9rcw-c2f9-2j55 (Jul 2025, Low).
 
 ## Gotchas — Errores Comunes
 

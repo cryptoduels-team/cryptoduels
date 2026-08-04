@@ -9,13 +9,12 @@ También usar como referencia para mantenimiento trimestral.
 
 ## 1. GitHub Actions Security Pipeline
 
-6 jobs independientes, ~10 min total por push. Dentro del free tier (2,000 min/mes).
+6 jobs independientes, ~15 min total por push (~5 min sin Medusa). Dentro del free tier (2,000 min/mes).
 
 ```yaml
 # .github/workflows/security.yml
 name: Security Pipeline
 on: [push, pull_request]
-
 jobs:
   # Job 1: Dependency audit (rápido, bloquea PRs)
   deps:
@@ -25,19 +24,19 @@ jobs:
       - uses: pnpm/action-setup@v4
       - run: pnpm audit --audit-level=moderate
 
-  # Job 2: Semgrep SAST (backend + frontend)
+  # Job 2: Semgrep SAST (backend + frontend + smart contracts)
   semgrep:
     runs-on: ubuntu-latest
     container: semgrep/semgrep
     steps:
       - uses: actions/checkout@v4
-      - run: semgrep scan --config=p/owasp-top-ten --config=p/security-audit --sarif > semgrep.sarif
+      - run: semgrep scan --config=p/owasp-top-ten --config=p/security-audit --config=p/smart-contracts --config=p/ai-security --sarif > semgrep.sarif
       - uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
           sarif_file: semgrep.sarif
 
-  # Job 3: Slither (contratos)
+  # Job 3: Slither (contratos, con --fail-high para CI gate)
   slither:
     runs-on: ubuntu-latest
     steps:
@@ -45,13 +44,14 @@ jobs:
       - uses: crytic/slither-action@v0.4.0
         with:
           target: contracts/
+          fail_high: true
           sarif: slither.sarif
       - uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
           sarif_file: slither.sarif
 
-  # Job 4: Foundry tests + invariants + gas
+  # Job 4: Foundry tests + invariants + gas + corpus
   foundry:
     runs-on: ubuntu-latest
     steps:
@@ -59,7 +59,18 @@ jobs:
         with:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
-      - run: cd contracts && forge test --gas-report
+      - run: cd contracts && forge test --gas-report --fuzz-corpus-dir corpus/
+
+  # Job 4.5: Medusa parallel fuzzing (invariant tests only, slow)
+  medusa:
+    if: github.event_name != 'pull_request' # Solo en push directo (evita duplicado en PRs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.23' }
+      - run: go install github.com/runtimeverification/medusa@v1.5.1
+      - run: cd contracts && medusa fuzz --target contracts/test/invariant/ --test-limit 50000
 
   # Job 5: Hardhat tests
   hardhat:
