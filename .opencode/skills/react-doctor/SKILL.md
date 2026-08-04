@@ -1,8 +1,8 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.9"
-upstream: millionco/react-doctor@0.9.2
+version: "1.0.0-cryptoduels.10"
+upstream: millionco/react-doctor@0.9.3
 scope: frontend
 auto_invoke:
   - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
@@ -15,6 +15,16 @@ Diagnoses React codebases for security, performance, correctness, accessibility,
 > Note: 52 rules retired in 0.7.x (co-diagnosis with React Compiler). React-Compiler-only rules were deduplicated, keeping the more specific diagnostic. Total rule count is lower in newer versions, but the detection coverage is preserved through the co-diagnosis merge.
 
 ### 0.9.x changelog — new ecosystems, design audit command, opt-in design rules
+
+**v0.9.3 (Aug 1 2026)** — scan performance, Astro, Vite defineConfig, hydration, FP fixes:
+- **Scan performance** (#1533): reduced scan startup time and workspace contention by loading lightweight rule metadata, sharing Oxlint subprocess capacity across projects, and reusing semantic and filesystem analysis within each scan. Cached diagnostics stay correct when imported browser guards, Next.js manifests, nested project targets, or TypeScript path configuration change. ([#1533](https://github.com/millionco/react-doctor/pull/1533))
+- **Astro detection** (#1519): detects Astro projects, runs template design rules through Astro's compiler with source-mapped diagnostics, and keeps Astro's default `sharp` image service out of unused-dependency findings. Not applicable to CryptoDuels (Next.js only). ([#1519](https://github.com/millionco/react-doctor/pull/1519))
+- **Vite defineConfig compiler detection** (#1470, #1531): detects React Compiler transforms passed through bundled config wrappers such as Vite's `defineConfig`, and recognizes exported Vite `defineConfig` callback configs for Fast Refresh integration. CryptoDuels uses Turborepo (not Vite), so this is informational only. ([#1470](https://github.com/millionco/react-doctor/pull/1470), [#1531](https://github.com/millionco/react-doctor/pull/1531))
+- **server-auth-actions FP fix** (#1540): skips server actions that perform credential-establishing operations (signup, signin, OTP verification, password reset) by detecting auth SDK methods like `supabase.auth.signUp()`, `auth.signInWithPassword()`, and `auth.verifyOtp()`. Resolves documented FP (#1538) where credential-establishing endpoints were incorrectly flagged as unauthenticated privileged operations. ([#1540](https://github.com/millionco/react-doctor/pull/1540))
+- **Hydration branch detection** (#1488): detects browser-dependent hydration branches through render-time helpers, mutable aliases, state initializers, and compiled React output. Improves accuracy for SSR/SSG projects. ([#1488](https://github.com/millionco/react-doctor/pull/1488))
+- **`--staged` + `--project` monorepo fix** (#1516): `--staged` now honors `--project` and the config's `projects` field, so a monorepo pre-commit scan stops reporting clean with every React rule gated off. Each selected package brings its own `package.json` / `tsconfig` / config into the staged snapshot. ([#1516](https://github.com/millionco/react-doctor/pull/1516))
+- **Oxc toolchain upgrade** (#1467): upgraded to latest Oxlint releases. ([#1467](https://github.com/millionco/react-doctor/pull/1467))
+- **TUI scan progress** (#1426): shows scan progress immediately after interactive project selection while Git and project setup continue. Experimental TUI improvements. ([#1426](https://github.com/millionco/react-doctor/pull/1426))
 
 **v0.9.2 (Jul 27 2026)** — GLSL/Three.js shaders, TanStack Start, HTML script blocks, React Compiler require.resolve:
 - **GLSL diagnostics** (oxlint): parsed GLSL diagnostics for Three.js shader correctness, stage/uniform contracts, undefined constant ops, GPU performance pitfalls, per-frame material recompilation detection. ([#1455](https://github.com/millionco/react-doctor/pull/1455))
@@ -95,8 +105,8 @@ Upstream tracks two independent versions:
 
 | Field | Current | What it tracks |
 |-------|---------|----------------|
-| `upstream: millionco/react-doctor@0.9.2` | **0.9.2** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). 0.9.x adds: Ink TUI (`react-doctor experimental-tui`), React Native diagnostics (not applicable to CryptoDuels), Three.js/WebGL diagnostics via R3F (not applicable), 38 React Router diagnostics (not applicable), 100+ design-quality lint rules all made opt-in in general scans (v0.9.1), `react-doctor design` focused UI audit command, Tailwind v4 capability gating (CryptoDuels uses Tailwind 4.2.4 — these rules are active), TanStack Start detection, GLSL shader diagnostics, HTML script block scanning, and `require.resolve` React Compiler detection. Critical behavioral change: design rules moved from general to opt-in (v0.9.1) — this may increase production-health score if previous scan included design rules. |
-| `version: "1.0.0-cryptoduels.9"` | **1.0.0-cryptoduels.9** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
+| `upstream: millionco/react-doctor@0.9.3` | **0.9.3** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). 0.9.x adds: Ink TUI (`react-doctor experimental-tui`), React Native diagnostics (not applicable to CryptoDuels), Three.js/WebGL diagnostics via R3F (not applicable), 38 React Router diagnostics (not applicable), 100+ design-quality lint rules all made opt-in in general scans (v0.9.1), `react-doctor design` focused UI audit command, Tailwind v4 capability gating (CryptoDuels uses Tailwind 4.2.4 — these rules are active), TanStack Start detection, GLSL shader diagnostics, HTML script block scanning, and `require.resolve` React Compiler detection. 0.9.3 adds: scan perf (#1533), Astro detection (not applicable), Vite defineConfig compiler detection (#1470, #1531, not applicable), server-auth-actions FP fix (#1540), hydration branch detection (#1488), `--staged` + `--project` monorepo fix (#1516). Critical behavioral change: design rules moved from general to opt-in (v0.9.1) — this may increase production-health score if previous scan included design rules. |
+| `version: "1.0.0-cryptoduels.10"` | **1.0.0-cryptoduels.10** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
 
 The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract (32 lines, 4 fields) hasn't changed. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
 
