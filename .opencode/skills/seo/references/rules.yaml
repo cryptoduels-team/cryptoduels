@@ -15,7 +15,7 @@ rules:
     type: version
     target: "package.json"
     expect: "next@^16"
-    description: Next.js 16 streaming metadata — generateMetadata no longer blocks UI
+    description: Next.js 16 streaming metadata — generateMetadata no longer blocks UI. Also checks for 16.3+ features (prefetchInlining default, robots.ts "other" field)
     severity: info
 
   # --- ANTI-PATTERN rules ---
