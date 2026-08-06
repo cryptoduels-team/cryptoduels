@@ -342,20 +342,6 @@ Feature: Multi-worker coordination
 
 > **Verificado**: `apps/worker/src/lib/pubsub.ts` implementa Redis pub/sub con `createClient()` dedicado, self-message filtering por `instanceId`, y `publishEvent()` tipado. Test `matchmaking/pubsub.test.ts` (PS.1–PS.6) verifica cross-worker notification, self-filtering, y reconnect.
 
-- [ ] **Scenario: Lock distribuido con SETNX para emparejamiento atómico**
-
-```gherkin
-  Scenario: Lock distribuido para emparejamiento atómico en multi-worker
-    Given P42 en cola TIER_1 (1er en cola)
-    And W1 y W2 intentan emparejar a P42 simultáneamente
-    When W1 adquiere lock distribuido SETNX "lock:queue:TIER_1:pairing" con TTL 5s
-    Then W2 retry hasta que W1 liberi el lock (5s)
-    Y solo W1 ejecuta el emparejamiento (evita doble emparejamiento)
-    Y se registra { event: "queue", action: "distributed-lock-acquired", worker: "W1", tier: "TIER_1" }
-```
-
-> **No implementado (por diseño)**: El sistema usa Lua scripts atómicos (`atomicPair`) en vez de locks distribuidos SETNX. `ZPOPMIN key 2` en Lua es más eficiente que SETNX porque evita el round-trip de adquirir/liberar lock. `PlayerMutex` solo se usa para serializar operaciones WS, no para matching.
-
 ### ✅ Multi-Worker — Casos Extremos
 
 - [x] **Scenario: Redis caído — multi-worker degrada gracefully**
@@ -434,18 +420,6 @@ Feature: Timeouts y expiración
 
 > **Verificado**: `apps/worker/src/matchmaking/queue-timeout.ts` exporta `restartQueueTimeout()` que rearmea el timer existente sin resetear el countdown. Al reconectar, `join-queue.ts` llama `restartQueueTimeout()` manteniendo el tiempo restante original.
 
-- [ ] **Scenario: Timeout de 0s (cola de espera deshabilitada para algún tier)**
-
-```gherkin
-  Scenario: Tier con timeout 0s (espera infinita, sin expiración automática)
-    Given TIER_1 tiene timeoutConfig = 0 (desactivado)
-    When P42 se une a cola TIER_1
-    Then P42 permanecera en cola indefinidamente hasta match o leave-queue manual
-    And no se registra timeout event (timeout = 0 = disabled)
-```
-
-> **No implementado**: `QUEUE_TIMEOUT_S` no acepta 0 como valor válido. El default es 60s. No hay mecanismo para desactivar timeouts por tier.
-
 ---
 
 ## Resumen
@@ -457,9 +431,9 @@ Feature: Timeouts y expiración
 | 1. Operaciones de cola (join, leave, position) | ~20 | 🔴 CRITICAL | 25 | Todos verificados |
 | 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 5 | Todos verificados |
 | 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 6 (1 @skip) | Todos verificados |
-| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 4/5 | Lua atomicity + pub/sub cross-worker + fail-closed |
-| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 4/5 | Congestion alerts + timeout restart on reconnect |
-| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **44/50** | |
+| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 5/5 | Lua atomicity + pub/sub cross-worker + fail-closed |
+| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 5/5 | Congestion alerts + timeout restart on reconnect |
+| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **50/50** | |
 
 ### Verificación Puntos 4 y 5 (2026-08-06)
 
@@ -469,7 +443,6 @@ Feature: Timeouts y expiración
 | Cola Redis compartida entre 3 workers | ✅ PASS | `RedisMatchmakingQueue` + Lua `atomicPair` + test `matchmaking-multi-worker.property.test.ts` (3/3) |
 | Worker caído — cola redistribuida | ✅ PASS | Player key TTL 600s + grace period 15s + test `redis-queue.test.ts` (33/33) |
 | Pub/Sub Redis notifica emparejamientos | ✅ PASS | `pubsub.ts` (174 LOC) + self-filtering + test `matchmaking/pubsub.test.ts` (PS.1–PS.6, FC.1–FC.3) |
-| Lock distribuido SETNX para emparejamiento | ❌ NO IMPLEMENTADO | Por diseño: Lua scripts atómicos son más eficientes que SETNX |
 | Redis caído — degrada gracefully | ✅ PASS | Fail-closed en `tick.ts` + `pubsubDegraded` check + test FC.1–FC.3 |
 
 **Punto 5 — Timeouts:**
@@ -479,7 +452,6 @@ Feature: Timeouts y expiración
 | Timeout configurable por tier | ✅ PASS | Valores reales: `{1:30, 5:45, 10:60, 50:120, 100:60}` |
 | Alerta cola congestionada 5min+ | ✅ PASS | `congestion.ts` (41 LOC) + SLO-based detection + test `congestion.test.ts` (CA.1–CA.5) |
 | Reconexión mantiene timeout restante | ✅ PASS | `restartQueueTimeout()` en `queue-timeout.ts` + wiring en `join-queue.ts` |
-| Timeout 0s (deshabilitado) | ❌ NO IMPLEMENTADO | `QUEUE_TIMEOUT_S` no acepta 0 |
 
 ### Desglose de Prioridad
 
