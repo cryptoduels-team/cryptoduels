@@ -408,12 +408,12 @@ Causas comunes:
 
 - **~400% faster dev startup** vs 16.1 — Turbopack defers compilation
 - **~50% faster rendering** — 350% faster RSC payload deserialization → **25-60% faster HTML render**
-- **Server Fast Refresh** — hot-reload sin recarga completa (default 16.2)
+- **Server Fast Refresh** — hot-reload sin recarga completa (default 16.2). Desde PR #91968: `serverFastRefresh` ahora es config top-level en `next.config.ts`, no experimental. Ver §v16.2 Config Reference y §Config Reference abajo.
 - **SRI** for JS files via Turbopack
-- **Separate `.next/dev`** — concurrent dev + build
+- **Separate `.next/dev`** — concurrent dev + build. Dev tracing movido a `.next-profiles/` (ya no `next traces`). Ver PR: #92078
 - **`images.qualities` default**: `[75]` solo — restaurar con `images: { qualities: [25, 50, 75, 100] }`
-- **Turbopack File System Caching** stable
-- **Server Function Logging** — logs en terminal dev (activo por defecto)
+- **Turbopack File System Caching** stable. CSS HMR fix en Safari (PR #92123)
+- **Server Function Logging** — logs en terminal dev (activo por defecto). styled-jsx race condition fix (PR #92459)
 - **Hydration Diff Indicator** — `+ Client / - Server` overlay
 - **Focus management rework** — default a `fragment-scroll` (antes `focus-down`). Mejora focus management al navegar — blurea elemento activo en vez de primer descendiente, mantiene scroll position contextual. Ver PR: #95378
 - **Scroll behavior override removed** — Next.js ya no sobrescribe `scroll-behavior` CSS. `<html data-scroll-behavior="smooth">` se mantiene intacto
@@ -464,17 +464,12 @@ Especifica tipos de View Transition por navegacion. Solo App Router. Array de st
 
 ```tsx
 import Link from 'next/link';
-
-// Fade solo para navegacions cross-origin
-<Link href="/external" transitionTypes={['fade', 'cross-Origin']}>
-  Enlace externo
-</Link>
-
-// Navegacion sin transicion
-<Link href="/lobby" transitionTypes={['none']}>Ir al lobby</Link>
-
-// Fade en rutas misma origin
-<Link href="/duels" transitionTypes={['fade', 'same-Origin']}></Link>
+// Fade para navegacions cross-origin
+<Link href="/" transitionTypes={['fade', 'cross-Origin']}>Externo</Link>
+// Sin transicion
+<Link href="/lobby" transitionTypes={['none']}>Lobby</Link>
+// Fade en misma origin
+<Link href="/duels" transitionTypes={['fade', 'same-Origin']}>Duels</Link>
 ```
 
 - `['fade']` — transicion suave entre paginas
@@ -482,13 +477,18 @@ import Link from 'next/link';
 - `['none']` — desactiva View Transition para esa navegacion
 - Ver docs: https://nextjs.org/blog/next-16-2#transitiontypes-prop-for-nextlink
 
+## Deprecated / Breaking (v16.2+)
+
+- **`next lint`** deprecated — migrar a ESLint Flat Config (`eslint.config.js`). Ver PR de upgrade v16.
+- **`eslint` en `next.config.*`** removido — usar Flat Config solo. Ver docs upgrading v16.
+
 ## v16 Config Reference
 
 ```typescript
 const nextConfig: NextConfig = {
   cacheComponents: true,   // Habilita 'use cache'
   reactCompiler: true,     // React Compiler estable
-  // turbopack: { ... }    // Config Turbopack (top-level en v16)
+  // turbopack: { ... }    // Config Turbopack
 }
 ```
 

@@ -1,0 +1,88 @@
+import { vi } from 'vitest';
+import type { MockRedisStore } from './mock-redis-store.js';
+
+export function createLuaCommands(store: MockRedisStore) {
+  const atomicAddPlayer = vi.fn(
+    async (
+      playerKey: string,
+      induelKey: string,
+      queueKey: string,
+      joinedAt: string,
+      tierId: string,
+      gameType: string,
+      address: string,
+      _ttl: string,
+    ): Promise<[number, number | string]> => {
+      const playerExists =
+        store.strings.has(playerKey) ||
+        store.hashes.has(playerKey) ||
+        store.sortedSets.has(playerKey) ||
+        store.sets.has(playerKey);
+      if (playerExists) return [0, 'ALREADY_IN_QUEUE'];
+      if (store.sets.get(induelKey)?.has(address)) return [0, 'ALREADY_IN_DUEL'];
+      if (!store.sortedSets.has(queueKey)) store.sortedSets.set(queueKey, new Map());
+      store.sortedSets.get(queueKey)!.set(address, Number(joinedAt));
+      if (!store.hashes.has(playerKey)) store.hashes.set(playerKey, new Map());
+      const hash = store.hashes.get(playerKey)!;
+      hash.set('tierId', tierId);
+      hash.set('gameType', gameType);
+      hash.set('joinedAt', joinedAt);
+      store.ttls.set(playerKey, Number(_ttl));
+      const zset = store.sortedSets.get(queueKey)!;
+      const sorted = [...zset.entries()].sort((a, b) => a[1] - b[1]);
+      const idx = sorted.findIndex((s) => s[0] === address);
+      return [1, idx >= 0 ? idx + 1 : 1];
+    },
+  );
+
+  const atomicPair = vi.fn(
+    async (
+      queueKey: string,
+      induelKey: string,
+      tierId: string,
+      gameType: string,
+      playerKeyPrefix: string,
+      duelKeyPrefix: string,
+    ): Promise<string[]> => {
+      const zset = store.sortedSets.get(queueKey);
+      if (!zset || zset.size < 2) return [];
+      const sorted = [...zset.entries()].sort((a, b) => a[1] - b[1]);
+      const [addr1, score1] = sorted[0];
+      const [addr2, score2] = sorted[1];
+      zset.delete(addr1);
+      zset.delete(addr2);
+      if (!store.sets.has(induelKey)) store.sets.set(induelKey, new Set());
+      store.sets.get(induelKey)!.add(addr1);
+      store.sets.get(induelKey)!.add(addr2);
+      store.strings.delete(`${playerKeyPrefix}${addr1}`);
+      store.strings.delete(`${playerKeyPrefix}${addr2}`);
+      store.hashes.delete(`${playerKeyPrefix}${addr1}`);
+      store.hashes.delete(`${playerKeyPrefix}${addr2}`);
+      for (const addr of [addr1, addr2]) {
+        const duelKey = `${duelKeyPrefix}${addr}`;
+        if (!store.hashes.has(duelKey)) store.hashes.set(duelKey, new Map());
+        const duelHash = store.hashes.get(duelKey)!;
+        duelHash.set('partner', addr === addr1 ? addr2 : addr1);
+        duelHash.set('tierId', tierId);
+        duelHash.set('gameType', gameType);
+      }
+      return [addr1, String(score1), addr2, String(score2)];
+    },
+  );
+
+  const atomicClearDuel = vi.fn(
+    async (induelKey: string, addr: string, prefix: string): Promise<number> => {
+      const duelKey = `${prefix}${addr}`;
+      const partner = store.hashes.get(duelKey)?.get('partner');
+      store.hashes.delete(duelKey);
+      let removed = store.sets.get(induelKey)?.delete(addr) ? 1 : 0;
+      if (partner && partner !== '') {
+        store.hashes.delete(`${prefix}${partner}`);
+        removed += store.sets.get(induelKey)?.delete(partner) ? 1 : 0;
+      }
+      return removed;
+    },
+  );
+
+  return { atomicAddPlayer, atomicPair, atomicClearDuel };
+}

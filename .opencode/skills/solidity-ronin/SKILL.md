@@ -3,7 +3,7 @@ name: solidity-ronin
 description: >-
   Smart contract development on Ronin blockchain (now Ethereum L2 via OP Stack, migrated 2026-05-12)
   with Solidity 0.8.28 (project pin) / 0.8.36 (latest compiler), UUPS proxy via hardhat-deploy,
-  Ronin VRF integration, OpenZeppelin v5.6.1 (rc: v5.7.0-rc.0), and Sourcify verification.
+  Ronin VRF integration, OpenZeppelin v5.7.0 (stable), and Sourcify verification.
   Use when writing Solidity contracts, deploying to Ronin/Saigon, integrating VRF, or working with
   hardhat-deploy and UUPS proxies. Triggers on .sol files, hardhat.config, deploy/ scripts,
   CryptoDuelsVault, GameResolver, VRF, UUPS, proxy, Ronin, Saigon, Create3, RateLimiter.
@@ -53,7 +53,7 @@ These rules override default Solidity/EVM knowledge. Violating any = broken depl
 | # | Rule | Why |
 |---|------|-----|
 | 1 | **UUPS only** — NEVER `TransparentUpgradeableProxy` + OZ v5 | OZ v5 auto-creates ProxyAdmin, which is NOT whitelisted on Ronin. Deploy fails silently. |
-| 2 | **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` | Same ProxyAdmin issue. `hardhat-deploy` (v2 / rocketh, ya portado a Hardhat 3) maneja UUPS correctamente en Ronin. **Hardhat ^3.11.1** — latest stable (2026-07-23). Features: `[--snapshot-check](https://github.com/NomicFoundation/hardhat/pull/8391)` (read-only baseline), configurable test gas cap ([#8234](https://github.com/NomicFoundation/hardhat/pull/8234)), lazy-loaded dependencies ([#8367](https://github.com/NomicFoundation/hardhat/pull/8367)). Sin breaking changes desde 3.9.x. |
+| 2 | **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` | Same ProxyAdmin issue. `hardhat-deploy` (v2 / rocketh, ya portado a Hardhat 3) maneja UUPS correctamente en Ronin. **Hardhat ^3.12.0** — latest stable (2026-07-30). Features: `[--snapshot-check](https://github.com/NomicFoundation/hardhat/pull/8391)` (read-only baseline), configurable test gas cap ([#8234](https://github.com/NomicFoundation/hardhat/pull/8234)), lazy-loaded dependencies ([#8367](https://github.com/NomicFoundation/hardhat/pull/8367)), `[--grep-exclude](https://github.com/NomicFoundation/hardhat/pull/8442)` (flag para excluir tests por nombre). Empty stack traces bugfix en Solidity tests (3.12). Sin breaking changes desde 3.9.x. |
 | 3 | **VRF has NO subscriptions** — pay with `msg.value` directly | Ronin VRF ≠ Chainlink VRF. No `VRFCoordinatorV2`, no subscription IDs, no LINK. |
 | 4 | **VRF callback is `_fulfillRandomSeed(bytes32, uint256)`** (internal) | The coordinator calls `rawFulfillRandomSeed` externally, which routes to this internal override. |
 | 5 | **EIP-1559 active en L2 — floor de 20 gwei ELIMINADO** | NEVER hardcode gas price. Use `provider.getFeeData()`. En la sidechain el floor era 20 gwei. **Post-hardfork L2 OP Stack: basefee cae a micro-gwei**. Para VRF: hacer `gasPriceToFulfill` configurable. No usar literales de gwei hardcodeados. |
@@ -150,15 +150,49 @@ All OZ contracts must be the `-Upgradeable` variant. Import from `@openzeppelin/
 >
 > **OZ v5.6.1** (Feb 27, 2026): Last stable release. **SafeERC20.tryGetDecimals()** — attempts `getDecimals()` via `staticcall` and returns `bool` + optional `uint8`, preventing silent truncation on ERC-20s with variable decimals. Not used in CryptoDuels (USDC fixed 6 decimals) but useful if adding tokens with non-standard decimals. **Also in v5.6.1: InteroperableAddress** parsing overflow fix ([PR #6372](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6372)) — irrelevant for CryptoDuels. **No breaking changes** between v5.6.0 → 5.6.1.
 
-> **OZ v5.7-rc.0** (Jul 15, 2026): Release candidate for next major. Relevant changes for CryptoDuels:
-> - **Create3 library** — deterministic proxy deployment via CREATE3 ([PR #6402](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6402)). Useful if deploying proxies deterministically.
-> - **RateLimiter library** — token bucket + sliding window rate limiter ([PR #6490](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6490)). Useful for operator wallet rate limiting.
-> - **SafeERC20.tryGetDecimals()** — safe decimals probe (same as v5.6.1, now in upgradeable).
-> - **AccessManager.canCall** — treats `setAuthority` differently to prevent bypass ([PR #6388](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6388)).
-> - **ERC4337Utils / IERC4337** — dropped `draft` prefix, ERC-4337 finalized ([PR #6581](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6581)).
-> **Not adopted yet** — CryptoDuels uses OZ ^5.6.1 stable. Monitor for v5.7.0 final release.
+> **OZ v5.7.0** (Jul 29, 2026): **Now stable** — was RC, now final. [Release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)
+> - **EIP712 ShortString constraint** (≤31 bytes) — new breaking change, storage fallback removed ([#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631))
+> - **`at()` → `pos()` deprecation** in Checkpoints, EnumerableMap, EnumerableSet ([#6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494))
+> - **Create3, RateLimiter, SimulateCall, ERC1967Clones** — all now stable (were RC)
+> - **ERC721 transfer signature change** — 3-arg `IERC721Transfer` struct (breaking for external callers, not inheritors)
+> - **SafeERC20.tryGetDecimals()** — safe decimals probe
+> - **AccessManager.canCall** — `setAuthority` treatment change ([#6388](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6388))
+> - **ERC4337Utils / IERC4337** — draft prefix dropped ([#6581](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6581))
+> **CryptoDuels status**: `--skip` for the EIP712 constraint (no EIP712 usage), `--warn` for `at()` deprecation (migrate when convenient), `--note` for stable features (Create3, RateLimiter, SimulateCall, ERC1967Clones). No breaking changes impact current codebase.
 
-> **OZ v5.6.0** (Feb 2026) breaking changes that don't affect CryptoDuels: `Strings.escapeJSON`, ERC1155/ERC1967Proxy init, `Memory.x` changes ([PRs #6344 #6170 #5906 #6348 #6340](https://github.com/OpenZeppelin/openzeppelin-contracts/pulls)). The only migration-impact change is the reorganization of which package certain contracts live in — see import shift below.
+> **OZ v5.6** (Feb 2026) breaking changes that don't affect CryptoDuels: `Strings.escapeJSON`, ERC1155/ERC1967Proxy init, `Memory.x` changes ([PRs #6344 #6170 #5906 #6348 #6340](https://github.com/OpenZeppelin/openzeppelin-contracts/pulls)). The only migration-impact change is the reorganization of which package certain contracts live in — see import shift below.
+
+---
+
+## OpenZeppelin v5.7.0 — Stable (2026-07-29)
+
+> **OZ v5.7.0 stable** released 2026-07-29. [Release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0) · [Changelog](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)
+
+### EIP712 ShortString constraint ([#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631))
+`name` and `version` in EIP712 must now fit in a **ShortString** (≤31 bytes). If they don't, deployment fails with `ShortStringTooShort`. Previously, oversized strings fell back to storage slot 0 — now eliminated entirely. This is a **breaking change for contracts that use non-standard EIP712 names >31 bytes**. CryptoDuels doesn't use EIP712 directly (SIWE handles auth), but any future contract with EIP712 must ensure name/version ≤31 bytes.
+
+### `at()` → `pos()` deprecation ([#6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494))
+`at()` deprecated in favor of `pos()` in:
+- `Checkpoints` (e.g., `Checkpoints.uint256().latest().pos()`)
+- `EnumerableMap` and `EnumerableSet`
+Not breaking — `at()` still works with deprecation warnings. Migrate when convenient.
+
+### Stable features (previously RC, now stable)
+
+| Feature | Status | CryptoDuels relevance |
+|---------|--------|----------------------|
+| `Create3` library | ✅ stable | Deterministic proxy deployment — still useful for future UUPS deployments |
+| `RateLimiter` library | ✅ stable | Token bucket + sliding window — useful for operator wallet rate limiting |
+| `SimulateCall` | ✅ stable | Pre-flight simulation before upgrades — useful for Safe multi-sig upgrade flow |
+| `ERC1967Clones` | ✅ stable | ERC1967Clones implementation — for clone deployments, not UUPS |
+
+### Other v5.7 additions
+- Same v5.6.1 features carried through: `SafeERC20.tryGetDecimals()`, `InteroperableAddress` overflow fix ([#6372](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6372))
+- `AccessManager.canCall` treats `setAuthority` differently ([#6388](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6388))
+- `ERC4337Utils` / `IERC4337` dropped `draft` prefix — ERC-4337 finalized ([#6581](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6581))
+
+### ERC721 `transfer` signature change
+`transfer`/`safeTransfer` now use a 3-argument signature with `IERC721Transfer` struct instead of old 1-param signature. This is a **breaking change for external callers but not for inheritors**. CryptoDuels doesn't directly inherit ERC721 so no impact.
 
 ```solidity
 // SPDX-License-Identifier: MIT
@@ -278,7 +312,7 @@ The project targets `pragma solidity 0.8.28`. Key awareness for newer versions:
 | **0.8.34** | **Critical IR bugfix**: `delete` on transient + persistent same-type vars in `--via-ir` mixed opcodes | Upgrade si usas `--via-ir` + transient storage deletes |
 | **0.8.36** | **EOF backend experimental removed** (EOF rejected from Fusaka, no longer experimental) — [source](https://soliditylang.org/blog/2026/07/09/solidity-0.8.36-release-announcement). **Default EVM version changed: `osaka` → `amsterdam`** — [source](https://github.com/argotorg/solidity/releases/tag/v0.8.36). **SSA CFG experimental gains stack-to-memory spilling** — fixes stack-too-deep without `--via-ir` ([source](https://soliditylang.org/blog/2026/07/09/solidity-0.8.36-release-announcement)). **solc optimizer disabled by default** — Foundry v1.0.0 (2026-02-10) changed solc optimizer from enabled→disabled by default, affects gas reports in tests — [source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0) | **Pin `evmVersion: "amsterdam"` explicitly** — no `osaka`/`prague`/`cancun`. Revisar gas reports si usas Foundry v1.0+ (optimizer disabled cambia gas numbers). SSA CFG experimental: si tienes stack-too-deep, habilitar `--experimental-eof` para probar. |
 | **Foundry v1.0.0** | **`testFail*` pattern removed entirely** — [source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0). **`expectRevert` cheatcode disabled for internal calls by default** — [source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0). **solc optimizer disabled by default** — [source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0). **New lints**: `protected-vars`, `unsafe ecrecover`, `unsafe ERC721 mint`, `selector collisions`, `enumerable loop removal`, `boundary tautology compositions`, `balance reentrancy` — [source](https://github.com/foundry-rs/foundry/releases/tag/nightly-5aff6cd84d44310087aacca088500cc147f5a0bf) | CryptoDuels: si usas `testFail*` en tests Foundry, migrar a `vm.expectRevert`. Si usas `expectRevert` en llamadas internas, habilitar con flag. Gas reports de tests cambian con optimizer disabled. Revisar lints nuevos. |
-| **OZ v5.7-rc** | **Create3 library** — deterministic proxy deployment ([PR #6402](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)). **RateLimiter library** — token bucket + sliding window, util para operator wallet rate limiting ([PR #6490](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)). **SafeERC20.tryGetDecimals()** — query decimals sin revert para multi-token ([PR #6482](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)). **AccessManager.canCall treats setAuthority differently** to prevent bypass ([PR #6388](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)). **ERC4337Utils y IERC4337 drop draft prefix** — ERC-4337 finalized ([PR #6581](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)). RC: v5.7.0-rc.0 (2026-07-15) — [source](https://github.com/OpenZeppelin/openzeppelin-contracts/releases) | Create3: util si necesitas deploy deterministico de proxies sin nonce. RateLimiter: util para operator wallet rate limiting (token bucket + sliding window). tryGetDecimals(): si CryptoDuels agrega tokens con decimals variables. AccessManager: si usas AccessManager, revisar `setAuthority`. |
+| **OZ v5.7** | **Stable** (2026-07-29, [release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)): Create3, RateLimiter, SimulateCall, ERC1967Clones are now stable. **EIP712 ShortString constraint** (≤31 bytes) — breaking change ([#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)). **`at()` → `pos()` deprecated** in Checkpoints/EnumerableMap/EnumerableSet ([#6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494)). **ERC721 `transfer`** now uses 3-arg `IERC721Transfer` struct. SafeERC20.tryGetDecimals(), AccessManager.canCall fix, ERC4337 draft removal — all stable. | No breaking changes for CryptoDuels: no EIP712 usage, no direct ERC721 inheritor. Create3, RateLimiter, SimulateCall now stable — consider using for Safe upgrade flow (`SimulateCall`) and future deterministic deploys (`Create3`). Migrate `at()` → `pos()` when convenient. |
 
 **Action**: Pin `solc: "0.8.28"` en hardhat config explícitamente. Al actualizar: siempre verificar EVM version default (`amsterdam` desde 0.8.36) y lista de deprecaciones 0.9.0. La solc latest estable es `0.8.36` (julio 2026). Foundry v1.0+: optimizer disabled cambia gas reports — ajustar tests.
 

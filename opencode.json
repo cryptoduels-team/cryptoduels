@@ -127,13 +127,29 @@
     "./.opencode/plugins/hooks-bridge/index.ts"
   ],
   "mcp": {
+    "better-icons": {
+      "type": "local",
+      "command": [
+        "Y:\\toolchain\\nodejs\\node.exe",
+        "C:\\Users\\chris\\AppData\\Roaming\\npm\\node_modules\\better-icons\\dist\\index.js"
+      ]
+    },
     "code-review-graph": {
       "type": "local",
       "command": [
-        "code-review-graph",
-        "serve",
-        "--repo",
-        "Z:\\DEV\\cryptoduels"
+        "Y:\\toolchain\\tools\\code-review-graph.exe",
+        "serve"
+      ],
+      "environment": {
+        "PYTHONIOENCODING": "utf-8"
+      }
+    },
+    "railway": {
+      "type": "local",
+      "command": [
+        "Y:\\toolchain\\nodejs\\node.exe",
+        "C:\\Users\\chris\\AppData\\Roaming\\npm\\node_modules\\@railway\\cli\\bin\\railway.js",
+        "mcp"
       ]
     }
   }

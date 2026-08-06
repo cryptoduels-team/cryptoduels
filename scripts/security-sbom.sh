@@ -14,20 +14,15 @@ echo ""
 
 # Check syft is available
 if ! command -v "$SYFT" &>/dev/null; then
-  # Try local tools dir
-  if [ -f "Z:/DEV/tools/syft.exe" ]; then
-    SYFT="Z:/DEV/tools/syft.exe"
-  else
-    echo "ERROR: syft not found."
-    echo ""
-    echo "Install options:"
-    echo "  Windows: choco install syft"
-    echo "  macOS:   brew install syft"
-    echo "  Binary:  https://github.com/anchore/syft/releases"
-    echo ""
-    echo "Or set SYFT_PATH environment variable."
-    exit 1
-  fi
+  echo "ERROR: syft not found."
+  echo ""
+  echo "Install options:"
+  echo "  Windows: choco install syft"
+  echo "  macOS:   brew install syft"
+  echo "  Binary:  https://github.com/anchore/syft/releases"
+  echo ""
+  echo "Or set SYFT_PATH environment variable."
+  exit 1
 fi
 
 echo "Using syft: $("$SYFT" --version)"

@@ -18,7 +18,7 @@ it('ek.1 — join-queue passes eventKey to createDuelSaga', async () => {
   // should import a function to generate eventKeys and pass { eventKey }
   // as the 5th argument to createDuelSaga.
   const joinQueueSource = await import('node:fs').then((fs) =>
-    fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/ws/commands/join-queue.ts', 'utf8'),
+    fs.readFileSync(new URL('../commands/join-queue.ts', import.meta.url), 'utf8'),
   );
 
   // Post-fix: should contain 'eventKey' in the createDuelSaga call
@@ -29,7 +29,7 @@ it('ek.1 — join-queue passes eventKey to createDuelSaga', async () => {
 
 it('ek.2 — bot passes eventKey to createDuelSaga at both call sites', async () => {
   const botSource = await import('node:fs').then((fs) =>
-    fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/matchmaking/bot.ts', 'utf8'),
+    fs.readFileSync(new URL('../../matchmaking/bot.ts', import.meta.url), 'utf8'),
   );
 
   // Post-fix: bot.ts should pass eventKey in the options to createDuelSaga

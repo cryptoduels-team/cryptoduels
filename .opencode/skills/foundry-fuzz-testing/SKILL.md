@@ -16,7 +16,7 @@ triggers:
   - forge-std
   - expectAndMockCall
 verified: 2026-08-04
-foundry_version: "1.8.0"
+foundry_version: "nightly"
 forge_std_version: "1.16.1"
 hardhat_version: "3.12.0"
 scope: contracts
@@ -26,31 +26,16 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-08-04** — Foundry v1.8.0: storage hook cheatcodes, JSON comment parsing, preserve fuzz replay runs, Windows remapping fix. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, "err" keyword, SOLC 0.8.35. Hardhat 3.12.0: --grep-exclude, invariant initial check traces.
+> **Verificado: 2026-08-04** — Foundry nightly: preserve fuzz replay runs, multi-profile library linking. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, `err` keyword, SOLC 0.8.35. Hardhat 3.12.0: `--grep-exclude`.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
-> (Medusa, Echidna, formal property catalog, `afterInvariant()` hook). Esta skill se enfoca en **fuzz patterns + cheatcodes
-> + foundry tooling**. `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
+> (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
+> `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
 
-## Foundry — Delta post-2026-08-01 (update 2026-08-04)
-
-| Área | Novedad | Impacto en CryptoDuels |
-|------|---------|------------------------|
-| **Foundry v1.8.0** | **`storage hook cheatcodes`** — `vm.getStorageAccesses` + storage hook tracking (PR #15954) | Permite verificar qué slots de storage accede un handler durante fuzz — útil para detección de storage collision en handlers complejos |
-| **Foundry v1.8.0** | **`parse JSON comments`** — los cheatcodes ahora parsean comentarios en archivos JSON (PR #15987) | Útil si tenias tests que leen JSON con comentarios — ahora soportado sin errores |
-| **Foundry v1.8.0** | **`preserve fuzz replay runs`** — los runs de replay se preservan correctamente (PR #15996) | Si usabas `--fuzz-run` replay, ahora se mantienen los runs completos — importante para reproducibilidad |
-| **Foundry v1.8.0** | **Windows remapping fix** — separadores de remapping en Windows (PR #15973) | Fix crítico si CryptoDuels tiene devs en Windows — remappings ahora funcionan correctamente |
-| **Foundry nightly** | **`preserve arbitrary storage writes`** — storage writes arbitrarios se preservan (PR #15968) | Mejora en tests que manipulan storage directamente sin usar cheatcodes estándar |
-| **Foundry nightly** | **`resolve symlinked library artifacts`** (PR #15984) | Fix si tenias symlinks en lib/ — ahora se resuelven correctamente |
-| **Foundry nightly** | **`speed up selector commands`** (PR #15988) | `forge selectors` y related commands más rápidos — no impacta tests directamente |
-| **Foundry nightly** | **`harden signing cheatcode redaction`** (PR #15923) | Private keys redactados más agresivamente en traces — seguridad mejorada |
-| **Best practice** | **Corpus persistence for fuzz campaigns** — `corpus_dir` para invariant tests | Ya documentado. Para fuzz campaigns extensivas, persiste corpus entre runs para mejorar coverage |
-| **Best practice** | **Pin foundryup releases via immutable** | Usar `foundryup --version <tag>` fijo para determinismo en CI — releases ya no se sobreescriben |
-
-## Foundry — Delta post-2026-07-21 (update 2026-08-04)
+## Foundry — Delta post-2026-07-21 (update 2026-07-28)
 
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
-| forge-std v1.16.1 | **"error" → "err"** — Solidity 0.8.35 reserva "error" como keyword futura (PR #854, #855) | Si tenias tests usando `error(msg)`, cambia a `err(msg)`. Esto es compatibilidad futura con Solidity 0.8.35+ |
+| **Breaking** forge-std v1.16.1 | **"error" → "err"** — Solidity 0.8.35 reserva "error" como keyword futura. forge-std v1.16.1 renombra cheatcode `error()` a `err()` (PR #854) | Si tenias tests usando `error(msg)`, cambia a `err(msg)`. Esto es compatibilidad futura con Solidity 0.8.35+ |
 | forge-std v1.16.1 | **SOLC_LATEST bumped a 0.8.35** (PR #854) | Tu `solc_version = "0.8.28"` sigue siendo correcto para CryptoDuels (pinned a 0.8.28). Pero nuevos proyectos pueden usar 0.8.35 |
 | forge-std v1.16.0 | **`expectAndMockCall`** — expect revert + mock return en una call (PR #844) | Ideal para tests de VRF mock: verificar que se llama al coordinador y mockear el retorno simultaneamente |
 | forge-std v1.16.0 | **`console.table(...)`** — tabla formateada en logs (PR #844) | Debug de arrays de addresses o amounts en tests de handlers |
@@ -65,16 +50,9 @@ auto_invoke:
 | Foundry nightly | **`speed up bytecode verification`** (PR #15791) | Bytecode verification mas rapida — no impacta tests directamente |
 | Best practice | **`workers = "auto"`** (PR #15726) — default desde nightly 2026-07-17 | Ya documentado en foundry.toml config. Comportamiento: usa CPU cores automaticamente |
 | Best practice | **`assert_all = true`** default (PR #12587) | Ya documentado. Todas las `invariant_*` evaluadas por run |
-
-## Hardhat 3 — Delta post-2026-07-28 (update 2026-08-04)
-
-| Área | Novedad | Impacto en CryptoDuels |
-|------|---------|------------------------|
-| Hardhat 3.12.0 | **`--grep-exclude` flag** — excluir tests por nombre (PR #8500+) | Complementa `--grep` para excluir tests específicos sin tener que renombrar archivos |
-| Hardhat 3.12.0 | **Invariant initial check traces** — traces detallados en primera verificación de invariants | Debugging mejorado para invariants que fallan en el primer run de invariant tests |
-| Hardhat 3.11.1 | **Amsterdam hardfork experimental** (PR #8447) | EIP-7778, EIP-7928 disponibles con `hardfork: "amsterdam"` — NO default |
-| Hardhat 3.10 | **`memoryLimit` + `timeout`** en `test.solidity` (v3.10+) | Previene OOM kills y hangs en CI con fuzz/invariant tests pesados |
-| Hardhat 3.9.1 | **`--snapshot-check` READ-ONLY** (PR #8391) | Cambiar snapshot sin bandera = error. Usa `--snapshot-check=force` explícito |
+| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version <tag>` fijo para determinismo en CI — releases ya no se sobreescriben |
+| Foundry nightly | **Preserve fuzz replay runs** (PR #15996, merged 2026-08-03) | Las runs de replay de fallos persistidos NO consumen runs fuzz generados — mayor cobertura en replay de bugs |
+| Foundry nightly | **Multi-profile library linking** (PR #16000, merged 2026-08-03) | Librerías compiladas bajo multiples profiles de compilador ya se enlazan correctamente sin colisionar — util si usa profiles named/optimized en foundry.toml |
 
 ## When to Run
 
@@ -85,7 +63,7 @@ auto_invoke:
 | Before deploy | `forge test --fuzz-runs 100000` | 100,000 | Exhaustive pre-production sweep |
 | CI daily | `forge test --fuzz-seed $DAILY_SEED --fuzz-runs 50000` | 50,000 | Reproducible daily regression |
 
-Configure in `foundry.toml` (Foundry v1.8.0 — todos los params relevantes):
+Configure in `foundry.toml` (Foundry v1.7.0 — todos los params relevantes):
 
 ```toml
 [profile.default]
@@ -107,11 +85,6 @@ shrink_run_limit = 5000          # Intentos para shrinkear secuencia que falla
 show_metrics = true              # Coverage por handler/selector — debug gold
 corpus_dir = "test/corpus"       # Persiste secuencias interesantes (Foundry v1.3+)
 workers = "auto"                 # Default desde nightly 2026-07-17 (PR #15726) — usa CPU cores
-
-# Best practice: persist corpus for fuzz campaigns
-# corpus_dir persiste entre runs — el fuzzer aprende de runs anteriores
-# Para campaigns extensivas: `forge test --fuzz-runs 50000 --corpus-dir test/corpus`
-# y reutiliza el corpus en runs posteriores
 ```
 
 > **Por qué `evm_version = "prague"`**: Ronin todavía corre Shanghai/Cancun, pero
@@ -287,10 +260,6 @@ corpus_dir = "test/corpus"    # Persist and mutate call sequences
 
 The fuzzer stores interesting call sequences and mutates them to find new coverage paths. This significantly improves invariant discovery over pure random generation.
 
-**Corpus persistence for fuzz campaigns**: Para campañas de fuzz extensivas, persiste el corpus
-entre runs para que el fuzzer aprenda de runs anteriores. Usa `--corpus-dir` flag o la config
-en `foundry.toml`. El corpus se reutiliza automáticamente en runs posteriores.
-
 ## Essential Cheatcodes
 
 | Cheatcode | Use in CryptoDuels | Example |
@@ -321,8 +290,6 @@ en `foundry.toml`. El corpus se reutiliza automáticamente en runs posteriores.
 | `currentFilePath()` (forge-std v1.16.0+) | Retorna ruta del archivo de test actual | Logs contextuales y reporting de tests |
 | `expectAndMockCall(...)` (forge-std v1.16.0+) | Expect revert + mock return en una call | Ideal para VRF mock: verificar llamada y mockear retorno simultaneamente |
 | `err(msg)` (forge-std v1.16.1+) | Renamed from `error()` — Solidity 0.8.35 reserva "error" | Si tenias `error(msg)`, cambia a `err(msg)` para compatibilidad futura |
-| `vm.getStorageAccesses()` (v1.8.0+) | Retorna slots de storage accedidos en call actual | Verificar storage collision en handlers complejos |
-| `json.parse(string)` (v1.8.0+) | Parse JSON con comentarios soportados | Leer fixtures JSON con comentarios para tests |
 
 > **EIP-7702 + Ronin**: Ronin mainnet **NO soporta Prague** todavía (mayo 2026).
 > Estos cheatcodes son útiles solo si CryptoDuels migra a una L2 con EIP-7702 o
@@ -465,9 +432,6 @@ npx hardhat test --coverage
 
 # Run contra chain específica (Ronin = chain-type custom)
 npx hardhat test --chain-type optimism   # built-in: l1, optimism
-
-# Excluir tests por nombre (HH3.12+)
-npx hardhat test --grep-exclude "slow|integration"
 ```
 
 ### Configuración HH3 declarativa
@@ -518,7 +482,6 @@ contract MyTest is Test {
 | Invariant testing | Full support | Supported (same `.t.sol` format) |
 | Snapshot check | N/A | **READ-ONLY by default** (v3.9.1+) — `--snapshot-check=force` para actualizar |
 | Memory/timeout | `[fuzz] timeout` | `memoryLimit` + `fuzz.timeout` / `invariant.timeout` (v3.10+) |
-| Test exclusion | `--match-test` | `--grep` / `--grep-exclude` (v3.12+) |
 
 ### Hardhat 3 Breaking Changes (2026)
 
@@ -528,7 +491,7 @@ contract MyTest is Test {
 | EIP-712 name resolution stricter | v3.10 (PR #8417) | Names deben resolver exactamente; breaks con aliases |
 | `hardhat node` CLI options broken | v3.9.1 → fixed v3.10 | `--chain-id`, `--fork`, `--fork-block-number` ahora funcionan correctamente (PR #8438) |
 | Amsterdam hardfork experimental | v3.11 (PR #8447) | EIP-7778, EIP-7928 disponibles con `hardfork: "amsterdam"` — NO default |
-| `--grep-exclude` flag | v3.12.0 | Nuevo flag para excluir tests por nombre — complementa `--grep` |
+| `--grep-exclude` para tests | v3.12 (PR #8442, merged 2026-07-30) | Excluir tests por nombre: `npx hardhat test --grep-exclude "integration"` — soportado en solidity-test y mocha runners |
 
 ### Recommended Workflow for CryptoDuels
 
@@ -539,11 +502,11 @@ forge test --match-contract FuzzDeposit -vvv
 # Full suite including TS integration tests (Hardhat)
 npx hardhat test
 
+# Exclude integration tests in CI (Hardhat 3.12+)
+npx hardhat test --grep-exclude "integration"
+
 # Pre-deploy exhaustive fuzz (Foundry)
 forge test --fuzz-runs 100000 --match-path "test/invariants/*"
-
-# Exclude slow tests in CI
-npx hardhat test --grep-exclude "slow|integration"
 ```
 
 ## Test File Structure
@@ -588,4 +551,3 @@ contracts/test/
 | Conditional logic in invariants | Creates false positives — invariants should be unconditional | Split into separate invariant functions per condition |
 | Bool return in invariant function | forge-std v1.16.1+ warns on bool returns — use `assert*` macros | Replace `InvariantTest.check() returns (bool)` with `invariant_check()` + `assert*` |
 | Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version nightly-<hash>` en CI config |
-| Not using corpus persistence | Each fuzz campaign starts from scratch | Use `--corpus-dir test/corpus` to reuse learned sequences between runs |

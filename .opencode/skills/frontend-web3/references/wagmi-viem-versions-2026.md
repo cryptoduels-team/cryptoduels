@@ -1,6 +1,6 @@
 # Wagmi v3 & Viem v2 Updates (2026) — Full Reference
 
-> **Verificado 2026-07-28:** wagmi 3.7.4 (Jul — no usable, tanto-widget en v2), viem 2.55.10 (npm latest; workspace pinned `^2.55.0`), tanto-widget 0.0.5 (npm verified 2026-05-15).
+> **Verificado 2026-08-04:** wagmi 3.7.6 (Aug — no usable, tanto-widget en v2), viem 2.55.10 (npm latest; workspace pinned `^2.55.0`), tanto-widget 0.0.5 (npm verified 2026-05-15), @wagmi/connectors 8.1.0.
 > **Ronin L2 hardfork completado** 12-may-2026 en block 55,577,490. eth_getLogs no puede cruzar ese bloque en queries históricas.
 
 Load this when planning a dependency bump or evaluating breaking changes for `wagmi`, `@wagmi/core`, `viem`, or `@sky-mavis/tanto-*`.
@@ -19,6 +19,7 @@ Load this when planning a dependency bump or evaluating breaking changes for `wa
 tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "~2"` in `package.json`.
 
 > **@wagmi/core 3.4.8** (May 2026) trae una restriccion de seguridad: `getClient` solo hidrata signing material para connectors locales. Relevante cuando hagamos la migracion futura — connectors remotos (Waypoint server-side) no recibiran el signer.
+> **wagmi 3.7.5/3.7.6** (Aug 2026): patch releases follow-up to 3.7.4 — no new breaking changes or hook renames. `@wagmi/connectors` 8.1.0 available as peer dep packages.
 
 ### Hooks renombrados v2 → v3
 

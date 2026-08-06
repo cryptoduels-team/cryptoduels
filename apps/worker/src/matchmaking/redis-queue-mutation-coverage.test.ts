@@ -1,5 +1,5 @@
 /**
- * Mutation coverage tests for RedisMatchmakingQueue (ioredis-mock backed).
+ * Mutation coverage tests for RedisMatchmakingQueue (mock-redis-store backed).
  *
  * Targets surviving mutations from the Stryker baseline:
  * parseGraceData type guards, grace period reconnect paths, errorCode
@@ -12,9 +12,9 @@
  */
 
 import type { Redis } from 'ioredis';
-import RedisMock from 'ioredis-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -33,7 +33,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
   let q: RedisMatchmakingQueue;
 
   beforeEach(async () => {
-    redis = new RedisMock() as unknown as Redis;
+    redis = createMockRedis() as unknown as Redis;
     q = new RedisMatchmakingQueue(redis);
     await q.clear();
   });
@@ -364,12 +364,12 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
     /**
      * MK-RQ-20 — L428 EqualityOperator (`keys.length > 0`).
      * Multi-page SCAN scenario: many queue keys forcing multiple cursor
-     * iterations. ioredis-mock SCAN returns batches; with 50+ queue keys
+     * iterations. mock-redis-store SCAN returns batches; with 50+ queue keys
      * we exercise the multi-iteration loop.
      */
     it('aggregates correctly when many queues exist (multi-page SCAN)', async () => {
       // Create players across many distinct queues (different tier/game)
-      // ioredis-mock SCAN returns fixed batches; with ~30 queues we
+      // mock-redis-store SCAN returns fixed batches; with ~30 queues we
       // typically hit at least 2 cursor iterations.
       const addresses = Array.from(
         { length: 30 },
@@ -410,21 +410,19 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
     it('removePlayer logs error and returns false when pipeline operation fails', async () => {
       await q.addPlayer(ADDR_A, 1, 0);
 
-      // Force pipeline.exec to return an error in the second operation
-      const originalPipeline = redis.pipeline.bind(redis);
-      const fakePipeline = vi.spyOn(redis, 'pipeline').mockImplementation(() => {
-        const realPipe = originalPipeline();
-        const originalExec = realPipe.exec.bind(realPipe);
-        realPipe.exec = vi.fn(async () => {
-          // Run real pipeline, but inject a synthetic error
-          await originalExec();
-          return [
-            [null, 1] as [Error | null, unknown],
-            [new Error('DEL failed'), null] as [Error | null, unknown],
-          ];
-        });
-        return realPipe;
-      });
+      // Override pipeline to return one that always fails on exec
+      const fakePipeline = vi.spyOn(redis, 'pipeline').mockImplementation(() => ({
+        exec: vi.fn(async () => [
+          [null, 1] as [Error | null, unknown],
+          [new Error('DEL failed'), null] as [Error | null, unknown],
+        ]),
+        zrem: vi.fn().mockReturnThis(),
+        del: vi.fn().mockReturnThis(),
+        set: vi.fn().mockReturnThis(),
+        get length() {
+          return 0;
+        },
+      }) as ReturnType<typeof redis.pipeline>);
 
       const loggerMod = await import('../logger.js');
       const errorMock = vi.mocked(loggerMod.logger.error);

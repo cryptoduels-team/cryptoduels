@@ -332,7 +332,7 @@ async function main() {
 }
 
 // Run only when invoked directly, not when imported by the test file.
-// `pathToFileURL` normalises the Windows path (handles `Z:\` vs `Z:/` and the
+// `pathToFileURL` normalises the Windows path (handles drive-letter `C:\` vs `C:/` and the
 // `file:///` triple-slash for drive letters); guard against `process.argv[1]`
 // being undefined when this module is imported via `node -e`.
 const entryHref = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
