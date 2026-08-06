@@ -19,9 +19,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.55.x + ioredis 5.11.x / Redis 7.x), frontend (viem 2.55.x), Ronin VRF nativo. Adaptado a CryptoDuels.
+> Verificado: 2026-08-04. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.55.x + ioredis 5.11.x / Redis 7.x), frontend (viem 2.55.x), Ronin VRF nativo. Adaptado a CryptoDuels.
 >
-> **Refresh 2026-07-21**: viem actualizado a 2.55.x. Verificación de integridad (score 100/100 — patrones agnósticos de versión sin breaking changes).
+> **Refresh 2026-08-04**: Verificación de integridad (score 100/100 — patrones agnósticos de versión sin breaking changes). No se requieren cambios.
 
 # Idempotency Patterns
 

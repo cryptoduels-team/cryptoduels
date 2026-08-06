@@ -51,3 +51,17 @@ rules:
     expect: "git bisect"
     description: "When a bug was introduced by a recent commit, use git bisect to find it"
     severity: info
+
+  - id: systematic-debugging/genie-behavior-guard
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "expect|assert|toMatch|toBeCloseTo"
+    description: "AI may change test assertions instead of fixing production code. Verify assertion changes by re-running Phase 1 before committing"
+    severity: warn
+
+  - id: systematic-debugging/invariant-preserving-fix
+    type: pattern
+    target: "**/*.ts"
+    expect: "invariant|accounting|balance|escrow|inDuel"
+    description: "Fixes must preserve domain invariants (accounting balance, inDuel consistency, fee exactness). Check side effects of every fix"
+    severity: warn

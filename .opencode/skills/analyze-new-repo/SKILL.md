@@ -12,7 +12,7 @@ triggers:
   - what does this repo do
   - architecture analysis
   - evaluate library
-verified: 2026-07-28
+verified: 2026-08-04
 scope: root
 auto_invoke:
   - "Use when cloning a new repo, onboarding, or evaluating third-party libraries"
@@ -66,14 +66,14 @@ Move from surface evidence to high-leverage internals.
 
 Read the highest-value orientation sources first:
 
-1. `AGENTS.md`
+1. `AGENTS.md` — curated team instructions, conventions, skill registry, and shared behavioral rules. These are the repository's actual operating system for both humans and agents.
 2. `README*`
 3. top-level docs such as `docs/`, `CONTRIBUTING*`, `ARCHITECTURE*`, `CHANGELOG*`
 4. recent git history if it exists
 
 Capture:
 
-- stated purpose
+- stated purpose and architectural thesis
 - runtime and platform assumptions
 - documented build, run, and test commands
 - any local rules that affect future changes
@@ -126,6 +126,8 @@ Find:
 
 If commands disagree across files, call that out explicitly.
 
+**Code intelligence tools**: If the repo has a code knowledge graph, semantic search index, AST-based analysis, or call graph infrastructure (e.g., code-review-graph, similar tools), use it as a primary source — these capture structural relationships that file-by-file reading cannot. They reveal impact radius, community structure, bridge nodes, and execution flows that are invisible to surface inspection. See Thoughtworks Radar Vol 34 on "Code intelligence as agentic tooling."
+
 ### 5. Read the Critical Path
 
 Open the central entrypoint and the main modules on the execution path.
@@ -138,6 +140,8 @@ For each important module, summarize:
 - why it matters architecturally
 
 Favor a small number of high-value modules over broad shallow coverage.
+
+**Graph-assisted deep reads**: When code intelligence tools are available, use them to identify bridge nodes (architectural chokepoints), hub nodes (highly connected code), and community boundaries before reading source. This avoids the common mistake of reading files in isolation and missing cross-module coupling.
 
 ### 6. Assess Quality Signals
 
@@ -169,7 +173,7 @@ Adjust depth to repository size instead of pretending every repo deserves the sa
 
 - **Small repos:** read the main files directly and go deeper on the true control path.
 - **Medium repos:** inspect the full surface, then choose the 3-5 modules that define execution and architecture.
-- **Large repos or monorepos:** explicitly say you are sampling. Start from manifests, workspace config, root docs, CI, and top-level app/package directories before diving into internals.
+- **Large repos or monorepos:** explicitly say you are sampling. Start from manifests, workspace config, root docs, CI, and top-level app/package directories before diving into internals. If a code knowledge graph or semantic search index exists, query it for community structure, bridge nodes, and hub nodes before doing file-by-file reading — this compresses hours of manual exploration into seconds.
 - If the repo is too large for full coverage, prefer breadth-first orientation plus one or two representative deep reads.
 
 ## Monorepo Strategy
@@ -251,6 +255,7 @@ Avoid mechanically reusing the same section titles for every repository if the r
 - Do not invent architecture details that were not verified.
 - If you cannot verify something, say so directly.
 - Prefer observations that connect evidence to architectural or maintenance consequences.
+- When code intelligence tools are available, prefer graph-based findings (community structure, bridge nodes, execution flows) over file-by-file inference for structural claims.
 
 ## CryptoDuels Usage
 

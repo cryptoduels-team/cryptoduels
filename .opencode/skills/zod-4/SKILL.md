@@ -6,14 +6,14 @@ description: >
 license: Apache-2.0
 metadata:
   author: gentleman-programming
-  version: "1.2"
-  lastVerified: "2026-07-21"
+  version: "1.3"
+  lastVerified: "2026-08-04"
 scope: shared
 auto_invoke:
   - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
-> Verificado: 2026-07-28. **Zod 4.4.3 stable** (fuente: https://zod.dev/v4/changelog) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **Novedad Q3 2026**: `catch()` handling para keys ausentes en objetos (fix 4.4.x), `.merge()` deprecated.
+> Verificado: 2026-08-04. **Zod 4.4.3 stable** (fuente: https://zod.dev/v4/changelog) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **4.4.x latest**: `catch()` handling para keys ausentes restaurado (#5937), `z.preprocess` defiere optionality a inner (#5929), `z.looseRecord()` como alternativa a `partialRecord`.
 
 ## Breaking Changes from Zod 3 (resumen)
 
@@ -123,6 +123,9 @@ const tagsSchema = z.array(z.string()).min(1).max(10);
 const numbersSchema = z.array(z.number()).nonempty();   // infiere T[] en v4 (no tuple)
 
 const scoresSchema = z.record(z.string(), z.number());  // v4 requiere 2 args
+
+// Record con keys opcionales (v4.4 — alternativa a partialRecord de v3)
+const configSchema = z.looseRecord(z.string(), z.number());  // { [k: string]?: number }
 
 const coordinatesSchema = z.tuple([z.number(), z.number()]);
 ```

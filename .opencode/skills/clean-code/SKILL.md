@@ -192,6 +192,14 @@ File to edit: UserService.ts
 
 ---
 
+## Updated: 2026-08-04
+
+| Change | Rationale |
+|--------|-----------|
+| TS 6.0: type-only comments replace JSDoc `@param`/`@returns` where TS infers types | Source: [Microsoft TS 6.0 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/) — JSDoc param/returns are deprecated when the compiler can infer types. Use inline type comments only for documentation that types cannot capture. |
+
+---
+
 ## CryptoDuels conventions
 
 Rules specific to this project. They extend (never replace) the general principles above. Source of truth: `AGENTS.md` + `docs/CONVENTIONS.md`.
@@ -220,6 +228,7 @@ Rules specific to this project. They extend (never replace) the general principl
 | **`BigInt` → `string` in JSON** | Never serialize `BigInt` directly; call `.toString()` first |
 | **Explicit type exports** | In `packages/shared/`, always `export type { Foo }` — no value exports |
 | **`import type` para tipos** | Biome 2.4 `useImportType` activo — `import type { Foo }` cuando solo se usa como tipo, evita imports en runtime |
+| **JSDoc deprecado en TS 6.0** | `@param`, `@returns`, `@description` deprecated cuando TS infiere tipos. Usa comentarios inline tipo `// The timeout window (in ms)` solo donde los tipos no pueden documentar. Los JSDoc `@example`, `@see`, `@deprecated` siguen vigentes. |
 
 ### Language rules
 
