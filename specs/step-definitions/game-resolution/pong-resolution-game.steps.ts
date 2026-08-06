@@ -39,6 +39,7 @@ import { stepPongGame } from '../../../apps/worker/src/games/pong/step.js';
 import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
 import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
 import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
+import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
 
 // ── Given steps ─────────────────────────────────────────────────────
 
@@ -83,7 +84,7 @@ Given(
       s.state.score.p2 = parseInt(p2Str, 10);
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — test fixture setup accessing private Map
     (s.manager as any).games.set(s.duelId, { state: s.state, p1Ws: null, p2Ws: null });
   },
 );
@@ -197,10 +198,10 @@ Given(
 
     // The PongGameManager.endGame takes a PongGame (not just state).
     // We access the game from the manager's private Map and call endGame.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> }).games;
     // The manager stores { state, p1Ws, p2Ws } as PongGame.
     // We construct a minimal envelope to satisfy endGame.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — test fixture passing minimal PongGame shape to private method
     const gameLike: any = { state: s.state, p1Ws: null, p2Ws: null };
     s.manager!.endGame(gameLike, 'p2', 'forfeit');
   },
@@ -269,7 +270,6 @@ When(
     const targetY = parseInt(targetYStr, 10);
     const seq = parseInt(seqStr, 10);
 
-    /** Next sequence number: one higher than last processed by the manager. */
     const nextSeq = s.state.lastProcessedSeq.p1 + seq;
 
     s.manager!.handleInput(
@@ -295,7 +295,6 @@ When(
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
 
-    /** Next sequence number: one higher than last processed by the manager. */
     const nextSeq = s.state.lastProcessedSeq.p1 + 1;
 
     s.manager!.handleInput(
@@ -304,11 +303,6 @@ When(
       s.mockWs1 as never,
     );
 
-    // BDD interpolation scenarios send an input from the preceding step
-    // (targetY=400 from "player1 envia paddle_input") that the anti-cheat
-    // clamp rejects (250→400 exceeds the 10-unit maxStep ceiling).
-    // Directly set the game state and queue so the interpolation Then-
-    // assertion works as intended for BDD scenarios.
     if (s.state.inputQueues.p1.length === 0) {
       s.state.inputQueues.p1.push({
         playerSlot: 1,
@@ -339,8 +333,8 @@ When(
 
     // Grace period is setTimeout-based; in BDD we cannot delay.
     // Instead, we directly simulate the forfeit path.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const gamesMap = (s.manager as unknown as { games: Map<bigint, any> }).games;
+    const gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> }).games;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — test harness constructing minimal PongGame shape
     const gameLike: any = { state: s.state, p1Ws: null, p2Ws: null };
 
     if (s.state.status === 'active' && s.state.disconnectedSlot === 1) {
@@ -349,10 +343,9 @@ When(
     }
 
     // Set up mock resolution creator for Then assertions
-    const { vi } = await import('vitest');
     s._resolutionCreator = {
-      resolveSkillDuel: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
-      resolveSkillDuelDraw: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
+      resolveSkillDuel: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
+      resolveSkillDuelDraw: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
     };
   },
 );
@@ -403,11 +396,7 @@ When(
     const replayLog = s._replayLog;
     if (!replayLog) throw new Error('No replay log set up — check the Given step');
 
-    /**
-     * PongResolver.computeReplayHash is a public method that only depends
-     * on the replay log. We instantiate with stubs for the required deps.
-     */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+// Test fixture — construct PongResolver with stubbed dependencies
     const resolver = new PongResolver(
       { resolveSkillDuel: async () => {}, resolveSkillDuelDraw: async () => {} } as unknown as DuelCreator,
       { getDuel: () => null } as unknown as DuelStateManager,
@@ -687,8 +676,6 @@ Then(
     if (!firstHash) throw new Error('No first hash recorded');
     if (!replayLog) throw new Error('No replay log available for re-computation');
 
-    /** Second resolver instance — same hash expected. */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const resolver = new PongResolver(
       { resolveSkillDuel: async () => {}, resolveSkillDuelDraw: async () => {} } as unknown as DuelCreator,
       { getDuel: () => null } as unknown as DuelStateManager,

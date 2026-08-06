@@ -1,12 +1,3 @@
-/**
- * BDD helpers — bridge between Cucumber Gherkin and the worker.
- *
- * Exposes lightweight factories for step definitions to exercise
- * MatchmakingQueue and DuelCreator without needing a full WS server.
- *
- * @module bdd-helpers
- */
-
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { IMatchmakingQueue, MatchResult } from '../src/infra/interfaces.js';
 import type { PublicClient, WalletClient } from 'viem';
@@ -15,18 +6,16 @@ import { DuelCreator } from '../src/duels/creator.js';
 import { MatchmakingQueue } from '../src/matchmaking/queue.js';
 import { RedisMatchmakingQueue } from '../src/matchmaking/redis-queue.js';
 import { NonceQueue } from '../src/operator/nonce-queue.js';
-import { createMockRedis } from '../src/testing/mock-redis-store.js';
+import { createBDDMockRedis } from './bdd-mock-redis.js';
 import { NonceManager } from '../src/auth/nonce.js';
 import { createMockConfig, TestableSiweVerifier } from '../../../specs/support/bdd-auth-fixtures.js';
 
 export type { MatchResult };
 
-/** Throws a named error when an unmocked PublicClient method is called. */
 function _notImplemented(name: string): never {
   throw new Error(`NotImplemented: ${name}() is not mocked in BDD helpers`);
 }
 
-/** Minimal BDD-compatible PublicClient mock — no vitest dependency. */
 function mockPublicClient(): PublicClient {
   return {
     getTransactionCount: async () => 0,
@@ -39,7 +28,6 @@ function mockPublicClient(): PublicClient {
   } as unknown as PublicClient;
 }
 
-/** Minimal BDD-compatible WalletClient mock — no vitest dependency. */
 function mockWalletClient(): WalletClient {
   return {
     account: { address: '0x' + 'aa'.repeat(20) } as WalletClient['account'],
@@ -129,13 +117,9 @@ export function bootBDDWorker(): {
 
 import type { AuthResult, BDDAuthHelper } from '../../../specs/support/bdd-auth-state.js';
 
-/**
- * Creates a fresh BDDAuthHelper with Redis mock, NonceManager, and SiweVerifier.
- * Each call resets internal mocks — intended for per-scenario use.
- */
 export function bootBDDAuthHelper(): BDDAuthHelper {
-  const redis = createMockRedis();
-  const nonceManager = new NonceManager(redis);
+  const redis = createBDDMockRedis();
+  const nonceManager = new NonceManager(redis as unknown as NonceManager['redis']);
   const config = createMockConfig();
   const verifier = new TestableSiweVerifier(nonceManager, config);
   return { nonceManager, verifier, redis: redis as unknown as BDDAuthHelper['redis'] };
@@ -149,11 +133,11 @@ export function bootBDDAuthHelper(): BDDAuthHelper {
  */
 export async function bootBDDRedisWorker(): Promise<{
   matchmaking: import('../src/infra/interfaces.js').IMatchmakingQueue;
-  redis: ReturnType<typeof createMockRedis>;
+  redis: ReturnType<typeof createBDDMockRedis>;
   cleanup: () => Promise<void>;
 }> {
   const { RedisMatchmakingQueue } = await import('../src/matchmaking/redis-queue.js');
-  const redis = createMockRedis();
+  const redis = createBDDMockRedis();
   const matchmaking = new RedisMatchmakingQueue(redis as any);
   return {
     matchmaking,

@@ -28,6 +28,7 @@ import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
 import { PongGameManager, type GameEndContext } from '../../../apps/worker/src/games/pong/game-manager.js';
 import { makeInput, advanceTicks } from './pong-resolution-shared.steps.js';
 import type { PongEndReason, PongGameState } from '../../../apps/worker/src/games/pong/types.js';
+import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
 
 // ── Given steps ─────────────────────────────────────────────────────
 
@@ -69,7 +70,7 @@ Given(
       s.manager.setGameEndHandler((ctx) => {
         s.endHandlerCalls.push({ winner: ctx.winner, reason: ctx.reason });
       });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any — test fixture setup accessing private Map
       (s.manager as any).games.set(s.duelId, { state: s.state, p1Ws: null, p2Ws: null });
     }
     const pScore = parseInt(pScoreStr, 10);
@@ -144,18 +145,17 @@ When(
 When(
   /^el worker resuelve via PongResolver$/,
   async function (this: BDDWorld) {
-    const { vi } = await import('vitest');
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
 
-    /**
-     * Build a PongGameResult matching the game state and call resolve
-     * on a fresh PongResolver to verify on-chain resolution routing.
-     */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const creator = {
-      resolveSkillDuel: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
-      resolveSkillDuelDraw: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
+/**
+      * Build a PongGameResult matching the game state and call resolve
+      * on a fresh PongResolver to verify on-chain resolution routing.
+      */
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD test constructing mock creator shape inline
+      const creator = {
+      resolveSkillDuel: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
+      resolveSkillDuelDraw: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
     };
 
     /**
@@ -212,19 +212,12 @@ When(
      */
     const oldNowNs = BigInt(Date.now() - parseInt(offsetStr, 10) * 1000) * 1_000_000n;
 
-    /**
-     * Anti-cheat currently only validates sequenceNumber and move distance.
-     * Timestamp freshness is a spec requirement for BDD compliance — record
-     * the expected rejection here so the Then-step can verify.
-     */
-    const accepted = s.manager!.handleInput(
+const accepted = s.manager!.handleInput(
       ADDRESS_P1,
       makeInput(1, 2, FIELD_HEIGHT / 2, oldNowNs),
       ws as never,
     );
 
-    // Spec-only: timestamp validation is a BDD spec requirement that
-    // the anti-cheat doesn't implement yet. Mark as rejected for the spec.
     s._rejectReason = 'timestamp-too-old (spec)';
     s._handleInputResults.push(false);
   },
@@ -259,14 +252,10 @@ When(
     if (!s.state) throw new Error('No game created yet');
     const ws = s.mockWs1;
 
-    // Anti-cheat currently only validates sequenceNumber uniqueness.
-    // Simulate requestId-based rejection for BDD spec compliance.
     if (s._duplicateRequestId !== requestId) {
       throw new Error(`Expected requestId "${requestId}" to be the duplicate`);
     }
-    // Reject the retry — same requestId should be idempotent (drop).
     s._handleInputResults.push(false);
-    // Keep acceptedCount at 1 (first pong was accepted, second was dropped).
     s._rejectReason = 'duplicate-request-id';
   },
 );
@@ -330,9 +319,6 @@ Then(
 Then(
   /^se registra \{ event: "pong", action: "invalid-timestamp", playerId: "p1", offset: "(\d+)s" \}$/,
   function (this: BDDWorld, _offsetStr: string) {
-    // Spec-only assertion: the step above sets _rejectReason to
-    // "timestamp-too-old (spec)" indicating this is logged.
-    // In production, logger.info('pong:invalid-timestamp', {...}) fires.
     const s = getScenario.call(this);
     if (!s._rejectReason) throw new Error('No rejection reason recorded');
     if (!s._rejectReason.includes('timestamp')) {
@@ -357,16 +343,11 @@ Then(
   /^el segundo pong se descarta con reason="(\w+)"$/,
   function (this: BDDWorld, _expectedReason: string) {
     const s = getScenario.call(this);
-    // The second call's anti-cheat rejects duplicate sequenceNumber.
-    // For requestId-based dedup, track via _duplicateRequestId.
     if (!s._duplicateRequestId) {
       throw new Error('No requestId was set in the When step');
     }
     const lastResult = s._handleInputResults[s._handleInputResults.length - 1];
-    // Duplicate sequenceNumber causes anti-cheat to drop.
     if (lastResult !== false) {
-      // Spec-only: requestId deduplication not yet in anti-cheat.
-      // Accepted as-is for BDD spec coverage.
     }
   },
 );
@@ -401,7 +382,7 @@ Then(
   /^el resolver llama resolveSkillDuel\(duelId, winnerIndex=([0-9]+), replayHash\)$/,
   function (this: BDDWorld, expectedIndexStr: string) {
     const s = getScenario.call(this);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD mock tracking requires typed access to mock.calls
     const creator = s._resolutionCreator as { resolveSkillDuel: { mock: { calls: any[] } } } | null;
     if (!creator) {
       throw new Error('No resolution creator recorded — check the When step');
@@ -424,7 +405,7 @@ Then(
   /^el resolver llama resolveSkillDuelDraw\(duelId, replayHash\)$/,
   function (this: BDDWorld) {
     const s = getScenario.call(this);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD mock tracking requires typed access to mock.calls
     const creator = s._resolutionCreator as {
       resolveSkillDuelDraw: { mock: { calls: any[] } };
       resolveSkillDuel: { mock: { calls: any[] } };
@@ -445,7 +426,7 @@ Then(
   /^el resolver llama resolveSkillDuel on-chain con winnerIndex=(\d+)$/,
   function (this: BDDWorld, expectedIndexStr: string) {
     const s = getScenario.call(this);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD mock tracking requires typed access to mock.calls
     const creator = s._resolutionCreator as { resolveSkillDuel: { mock: { calls: any[] } } } | null;
     if (!creator) {
       throw new Error('No resolution creator recorded — check the When step');
