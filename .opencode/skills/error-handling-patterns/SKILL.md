@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-21 — Delta: viem 2.55.x compatible (verificado contra `node_modules/viem` v2.55.2). `packages/shared/src/types/result.ts` Result type propia (ok/err/status) implementado. Base previa: viem 2.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 20/22/24), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, TC39 Stage 1.
+> Verificado: 2026-08-04 — Delta: Zod 4.4.3 catch() behavior restored (#5939), Zod 4.4.0 breaking changes (required z.undefined, .merge() throws, prototype pollution fix, tree-shaking), TC39 Error Stack Accessor Stage 3, throw expressions Stage 2, Async Context Stage 2. Base previa: viem 2.55.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry. URL: https://github.com/colinhacks/zod/releases/tag/v4.4.3, https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
 
 # Error Handling Patterns
 
@@ -134,7 +134,7 @@ Usar `BaseError.walk()` + `ContractFunctionRevertedError` para capturar custom e
 
 ### Logs JSON estructurados para fondos
 
-Todo movimiento de fondos DEBE loggear en JSON estructurado con este shape mínimo:
+Todo movimiento de fondos DEBE loggear en JSON estructurado con este shape minimo:
 
 ```typescript
 // Ops: deposit | withdraw | create_duel | cancel_duel | claim_win | resolve_timeout
@@ -201,6 +201,41 @@ if (state.status === 'error') {
 Dominio devuelve `Result<T, DuelError>`; el boundary WS convierte a mensaje de red. No mezclar paradigmas en la misma capa: boundary siempre try/catch, dominio puede usar Result para pipelines de 4+ pasos.
 
 > Ejemplo completo (neverthrow, wrapper de viem call) en `references/proposals-and-neverthrow.md`.
+
+## Validacion con Zod 4.x — cambios críticos
+
+Zod 4.x introdujo cambios que afectan directamente error handling y validacion de inputs en CryptoDuels.
+
+### Zod 4.4.3: catch() behavior restaurado (#5939)
+
+En v4.4.0-4.4.2, `z.object().catch()` y `z.object().prefault()` perdian validaciones cuando las keys no existian en el input. La validacion se saltaba silenciosamente, causando que errores de formato se perdieran.
+
+```typescript
+// Zod 4.4.3+: catch con keys ausentes ahora valida antes de fallback
+const schema = z.object({
+    amount: z.string().transform(Number).optional().catch(0),
+})
+
+// Input sin 'amount' → catch se aplica SOLO si la validacion de transform falla
+// (si la key ausente es permitida por .optional(), no hay catch — undefined)
+```
+
+**Impacto en CryptoDuels**: si usabas `.catch()` con `.optional()` para campos ausentes, el comportamiento ahora es correcto. Verificar que los handlers WS que parsean mensajes de jugador (donde campos opcionales se ausentan) no dependian del viejo catch-silent. Ver: https://github.com/colinhacks/zod/pull/5939
+
+### Zod 4.4.0: cambios relevantes para error handling
+
+| Cambio | Impacto | Accion |
+|--------|---------|--------|
+| `z.undefined()` property required | Los campos con `z.undefined()` son ahora obligatorios. La key debe existir en el input, aunque su valor sea `undefined`. | Verificar esquemas de validacion que usan `z.undefined()` — si la key es opcional, usar `.optional()` en vez. |
+| `.merge()` throws con refinements | `.merge()` ahora lanza error si el receiver tiene `.refine()`. | Reemplazar `.merge()` con `.extend()` o `.safeExtend()` en composition. Ver: [#5856](https://github.com/colinhacks/zod/pull/5856) |
+| `z.base64()` rejects whitespace | Whitelist rejected in base64 validation (closing `atob()` bypass). | Si validabas base64 con espacios, actualizar el formato de entrada. |
+| `z.httpUrl()` strict | URLs `https:/example.com` sin slash despues del protocol ahora se rechazan. | Verificar que no haya URLs malformadas en validaciones on-chain. |
+| Tree-shaking `sideEffects: false` | Bundlers pueden remover validadores no usados (Next.js/Turbopack). | Beneficio automaticos — no requiere cambios. Ver: [#5897](https://github.com/colinhacks/zod/pull/5897) |
+| Prototype pollution fix | `__proto__` keys skipped in object catchall paths. | Seguridad extra — si usabas catchall para validar inputs de usuario, ya no puede crear propiedades prototipo. Ver: [#5898](https://github.com/colinhacks/zod/pull/5898) |
+
+### Zod 4.4.0: JSON Schema `$defs` redundant `id`
+
+JSON Schema conversion via `z.toJSONSchema()` ahora strips redundant `id` fields from `$defs` entries. Si tenias consumers que leian esos `id` fields directamente, podrian romper. Ver: [#5759](https://github.com/colinhacks/zod/pull/5759)
 
 ## Patrones TypeScript
 
@@ -435,16 +470,26 @@ Estandar para encadenar errores preservando el original. Reemplaza patrones lega
 
 Dos mecanismos para captura/reporte transversal de errores en CryptoDuels:
 
-- **Worker (Node.js)**: `AsyncLocalStorage` propaga `requestId`/`playerId`/`duelId` sin pasar por argumento. Un error N capas abajo conserva el contexto del request. Reglas: solo correlation context (NO state caching ni sessions). Node 20/22 requiere patch enero 2026; Node 24+ usa `AsyncContextFrame`.
-- **Frontend (React 19)**: `createRoot`/`hydrateRoot` exponen `onCaughtError`, `onUncaughtError`, `onRecoverableError`. Reportar a Sentry desde alli + combinar con `error.tsx` de Next.js 16 (boundaries para fallback UI; root callbacks como red de seguridad global). Ojo: definir los callbacks **override** los defaults — si querés log dev-mode, llamarlo manual dentro del callback.
+- **Worker (Node.js)**: `AsyncLocalStorage` propaga `requestId`/`playerId`/`duelId` sin pasar por argumento. Un error N capas abajo conserva el contexto del request. Reglas: solo correlation context (NO state caching ni sessions). Node 22 LTS minimum (Node 24+ usa `AsyncContextFrame`); Node 22 soporta `AsyncLocalStorage` nativo. Ver: https://nodejs.org/en/about/previous-releases (v20 EOL Mar 2026, v18 EOL Mar 2025)
+- **Frontend (React 19)**: `createRoot`/`hydrateRoot` exponen `onCaughtError`, `onUncaughtError`, `onRecoverableError`. Reportar a Sentry desde alla + combinar con `error.tsx` de Next.js 16 (boundaries para fallback UI; root callbacks como red de seguridad global). Ojo: definir los callbacks **override** los defaults — si quer\'es log dev-mode, llamarlo manual dentro del callback.
 
 > Ver setup, helpers y ejemplos completos (incluyendo `error.tsx` con fallback de Sentry) en `references/async-context-and-react19.md`.
 
-## Result types — proyecto propio + neverthrow + horizonte TC39
+## Horizon TC39 — proposals relevantes para error handling
 
-El proyecto tiene su propio Result type en `packages/shared/src/types/result.ts` con ok/err/status, type guards isOk/isErr, y unwrap. Interface `Success<T>`/`Failure<E>` con campo `code?: string`. Este es el Result default del proyecto — usar preferentemente sobre neverthrow/unsafeTry.
+Propuestas ECMAScript que impactan error handling. Todas NO USAR en produccion — informational only.
 
-**Decision rapida — cuando usar Result propio vs try/catch nativo**:
+### Stage 3 (espec completa, en implementacion)
+
+**Error Stack Accessor** — `Error.prototype.stack` se convierte en configurable (getter/setter). Permite programatically acceder/modificar stack traces de errores custom, incluyendo los propios (antes `error.stack = 'x'` se ignoraba). Habilita: error wrapping con contexto, stack trace filtering interno, debug tooling. Ver: https://github.com/tc39/proposal-error-stack-accessor / proposal-error-stack-accessor / [notes 2026-05](https://github.com/tc39/notes/blob/HEAD/meetings/2026-05/may-19.md#error-stack-accessor-for-stage-3)
+
+### Stage 2 (bloom, spec inicial, en desarrollo)
+
+**Throw Expressions** — `try { ... } catch { ... }` como expresion. Podria reemplazar `Result<T, E>` en futuro: `const result = try { parse(value) } catch { Err(e) }`. Ver: https://github.com/tc39/proposal-throw-expressions / [notes 2024-06](https://github.com/tc39/notes/blob/HEAD/meetings/2024-06/june-11.md#throw-expressions)
+
+**Async Context** — `AsyncContext` global para propagacion de contexto async sin `AsyncLocalStorage` manual. Ver: https://github.com/tc39/proposal-async-context / [notes 2026-05](https://github.com/tc39/notes/blob/HEAD/meetings/2026-05/may-20.md#asynccontext-stage-2-web-integration-status-update)
+
+### Decision rapida — cuando usar Result propio vs try/catch nativo:
 
 | Caso | Usar |
 |------|------|
@@ -452,8 +497,6 @@ El proyecto tiene su propio Result type en `packages/shared/src/types/result.ts`
 | Pipeline de 5+ pasos, errores tipados, propagacion frecuente | `safeTry` + Result |
 | Boundary HTTP/WS handler (capa final) | try/catch (necesitas mapear a respuesta) |
 | Logica de dominio pura con resultado esperado de fallo | Result type |
-
-**TC39 (no usar todavia)**: throw expressions y try operator estan en Stage 1 — implementar Result en userland con neverthrow sigue siendo lo correcto hoy.
 
 > Ver ejemplo `safeTry` con generators y detalle TC39 en `references/proposals-and-neverthrow.md`.
 
@@ -477,15 +520,17 @@ El proyecto tiene su propio Result type en `packages/shared/src/types/result.ts`
 - **Mensajes pobres** — "Error occurred" no ayuda a nadie
 - **Ignorar errores async** — unhandled promise rejections
 - **`console.warn` + `continue` en loops** — silencia datos incompletos. El caller recibe un resultado parcial sin saber que falta informacion. Usar `throw BusinessRuleError` para fail-fast. (Detectado: PR #80, Calculator)
-- **`catch {}` sin variable** — descarta el mensaje de error original. Siempre capturar `catch (error)` y extraer `error.message` para logging/UX. (Detectado: PR #80, LoginForm)
+- **`catch (error)` sin extraer mensaje** — descarta el mensaje de error original. Siempre capturar `catch (error)` y extraer `error.message` para logging/UX. (Detectado: PR #80, LoginForm)
 - **`catch { return fallback }` sin `reportError`** — defensive wrappers que retornan valor por defecto sin reportar a Sentry. El error desaparece silenciosamente. SIEMPRE `reportError(...)` antes del fallback. (Detectado: enterprise-review Feb 2026, auth.ts safeHashForLog)
 - **`return 0` como fallback de modelo desconocido** — oculta bugs en runtime. Usar exhaustive check (`const _exhaustive: never = x`) para atrapar en compilacion. (Detectado: PR #80, Calculator)
 - **`catch { counts[key] = 0 }` en loops de query** — error silenciado produce datos que parecen validos (0 rows). En verificaciones de integridad, `0 === 0` pasa como "correcto" cuando ambas queries fallaron. Usar `null` para distinguir "fallo" de "vacio" y fallar explicitamente en validacion. (Detectado: enterprise-review Mar 2026, dr-drill.mjs countRows)
 - **`catch {}` en error boundaries sin fallback logging** — Cuando `Sentry.captureException` falla (ad-blocker, red caida), el error original se pierde completamente. SIEMPRE `catch (sentryError) { console.error(...) }` como ultimo recurso — los log drains de Vercel lo capturan. (Detectado: enterprise-review Mar 2026, error.tsx root + dashboard)
 - **NO filtrar bearer credentials completos a Sentry** — `sessionToken`, `refreshToken`, API keys NUNCA van enteros en `metadata`. Usar prefix de 8 chars para correlacion: `sessionTokenPrefix: token.slice(0, 8)`. Un Sentry comprometido expone credenciales activas. (Detectado: enterprise-review Mar 2026, auth.ts 3 ubicaciones)
 - **NO `return null` en catch generico de SIWE verify** — Si la verificacion SIWE retorna `null` ante errores de infra (RPC caido, nonce mismatch), el usuario ve "firma invalida" cuando el problema es la infra. SIEMPRE distinguir errores de auth de errores de infraestructura.
+- **`z.merge()` throwing en Zod 4.4.0** — `.merge()` ahora lanza si el receiver tiene `.refine()`. Si dependias de merge con refinements, cambiar a `.extend()` o `.safeExtend()`. (Detectado: Zod v4.4.0 changelog, [#5856](https://github.com/colinhacks/zod/pull/5856))
+- **`catch()` silent en Zod v4.4.0-4.4.2** — `.catch()` y `.prefault()` saltaban validacion cuando keys ausentes. Corregido en v4.4.3 (#5939). Si habias workarounds para este bug, removerlos. (Zod v4.4.3, [#5939](https://github.com/colinhacks/zod/pull/5939))
 
-> Verificado: 2026-07-21 — Delta: `packages/shared/src/types/result.ts` Result type propio ok/err/status implementado. Base previa: viem 2.55.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 20/22/24), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, TC39 Stage 1.
+> Verificado: 2026-08-04 — Delta: Zod 4.4.3 catch() restored (#5939), Zod 4.4.0 (required z.undefined, .merge() throws, prototype pollution, tree-shaking), TC39 Error Stack Accessor → Stage 3, throw expressions → Stage 2, Node 22 LTS baseline. Base previa: viem 2.55.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry.
 
 ## CryptoDuels Cross-References
 

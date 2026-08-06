@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 1.5.0
+  version: 1.5.1
   sources:
     - Apple Human Interface Guidelines (2025-2027)
     - WWDC23 "Animate with Springs"
@@ -24,7 +24,8 @@ metadata:
     - Apple HIG Design Principles (new page added June 2026)
     - Apple Developer — Liquid Glass Technology Overview
     - Apple Music web player Liquid Glass redesign (April 2026)
-    - Motion (ex Framer Motion) v12 documentation — motion.dev (verified 2026-07-21)
+    - Motion (ex Framer Motion) v12 documentation — motion.dev, `animateView()` imported from "motion" (not "motion/react")
+    - Tailwind CSS v4.3.3 stable — achromatic color behavioral changes (oklch)
     - VisionOS 27 session 287 "Build next-generation experiences with visionOS 27" — Spatial Preview, foveated streaming
     - Safari 27/WebKit 27 session 204 "What's new in WebKit for Safari 27"
     - iOS 26.1 Motion Design Guide
@@ -32,7 +33,7 @@ metadata:
     - UX psychology research on dopamine feedback loops
 ---
 
-> Verificado: 2026-07-28 (delta v1.5.0: 7 design principles from WWDC26 session 250 added; macOS 27 codename flagged as unverified; Spatial Computing section added from visionOS 27 session 287; Safari 27 WebKit session added; lazy-reference cleanup — removed references/ directories from load rules since they don't exist; removed "iOS 27 Motion Design Guide" (only iOS 26.1 exists); removed "Apple HIG accessibility audit" sources)
+> Verificado: 2026-08-04 (delta v1.5.1: Tailwind v4.3.3 achromatic oklch behavioral changes documented; Motion v12 `animateView()` from "motion" added to sources; version bumped to 1.5.1)
 
 ## Context Economy
 
@@ -203,7 +204,38 @@ At WWDC 2026 (June 8, 2026), Apple announced significant refinements to Liquid G
 
 ---
 
+### 1.12 Motion v12: animateView() — Scroll-Driven Animations
+
+Motion (ex Framer Motion) v12 introduced `animateView()` as a new API for scroll-driven animations. **Key detail**: `animateView` is imported from `"motion"` (NOT `"motion/react"`). This is the ESM entry point for view-based animations tied to scroll position, viewport intersection, and scrubbed timelines.
+
+```tsx
+// Import from "motion" for animateView — NOT "motion/react"
+import { animateView } from "motion";
+
+// Scroll-driven opacity + scale on viewport entry
+animateView(element => {
+  element.animate(
+    { opacity: [0, 1], scale: [0.95, 1] },
+    { duration: 0.5, easing: "spring(stiffness: 200, damping: 20)" }
+  );
+});
+```
+
+**CryptoDuels application**: ideal for landing-page scrolltellings (GSAP territory per project rules) and game-list reveal animations. For in-game UI, stick to Framer Motion's `useAnimate`/`AnimatePresence` — `animateView()` is for scroll-anchored sequences.
+
+---
+
 ## 2. TYPOGRAPHY & HIERARCHY — Weight Over Color
+
+### 2.0 Tailwind v4.3.3: Achromatic Color Behavioral Changes
+
+Tailwind CSS v4.3.3 (stable, post-July 2026) changed how achromatic colors are handled in oklch. The key behavioral shift:
+
+- **Achromatic colors now respect oklch lightness more strictly** — previously, `gray-50` through `gray-950` used approximate sRGB-derived values; v4.3.3 shifted to true oklch achromatic (chroma=0) which produces perceptually uniform steps.
+- **Practical impact**: `bg-gray-50` is now perceptually lighter, `bg-gray-900` perceptually darker. Color contrast ratios shift slightly — verify WCAG compliance after upgrading.
+- **CryptoDuels implication**: our dark-mode surface tokens (`--background-subtle`, `--card`, `--muted`) should be audited against oklch achromatic values. If any surface-to-text contrast dropped below 4.5:1 or 3:1, adjust the surface lightness by 2-3 oklch points.
+
+**Source**: [Tailwind CSS v4.3.3 release notes](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3)
 
 ### 2.1 Apple's Typography Philosophy
 

@@ -1,30 +1,20 @@
 /**
  * Redis-backed NonceManager tests — generation, consumption, expiry.
  *
- * Uses ioredis-mock to test Redis semantics: TTL, GETDEL atomicity, EXISTS.
+ * Uses mock-redis-store to test Redis semantics: TTL, GETDEL atomicity, EXISTS.
  * No lifecycle methods — Redis manages memory via TTL.
  */
 
-import Redis from 'ioredis-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NonceManager } from './nonce.js';
-
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 describe('NonceManager (Redis)', () => {
-  let redis: InstanceType<typeof Redis>;
+  let redis: import('ioredis').Redis;
   let manager: NonceManager;
 
   beforeEach(() => {
-    redis = new Redis();
+    redis = createMockRedis() as unknown as import('ioredis').Redis;
     manager = new NonceManager(redis);
   });
 

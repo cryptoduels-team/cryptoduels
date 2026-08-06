@@ -21,15 +21,17 @@ El skill original requería decisión humana por cada PR hermano. Con 5-10 PRs e
 | **R9: Action workflow modificado** | `.github/workflows/*.yml` añadido/modificado sin SHA-pinning | **ESCALAR** | Trivy 2026 demostró force-push de tags |
 | **R10: PR del autor sobre su propia rama** | `author.login` matches usuario de git config local | **ESCALAR** | Tu propio PR — no decidir por ti |
 | **R11: Fresh + CI verde + sin conflictos** | Bot/auto-tooling, < 7 días, semver patch, CI verde | **MERGE auto** con `--squash --delete-branch` | Path feliz puro, sin riesgo |
+| **R13: Stack nativo de GitHub** | `stack` en PR metadata, o `gh pr view {N} --json stackState` revela que el PR es parte de un stacked PRs nativo (no `gh-stack` extension, sino feature nativa de GitHub) | **GROUP** — tratar todos los PRs del stack como un solo cambio. Aplicar R11/R12 al stack completo, no individualmente. | Stack de 5 PRs = 1 cambio unitario ordenado. No triage individual. |
+| **R14: Stack `gh-stack` extension** | PRs hermanos con títulos que indican dependencia (e.g., `[stack/3/5]`), o author usa `gh-stack` | **REBASE auto** + aplicar R11-R12 por capa individual. Verificar que el stack completo tenga CI verde antes de merge. | `gh extension install github/gh-stack` — PRs interdependientes con target chain. |
 | **R12: Default** | Cualquier otro caso | **ESCALAR** con recomendación | Cuando duda, pregunta |
 
 ## Flags
 
 | Flag | Efecto |
 |------|--------|
-| `--triage-policy=auto` | Default. Aplica las reglas R1-R12 sin preguntar para los matches no-ESCALAR |
+| `--triage-policy=auto` | Default. Aplica las reglas R1-R14 sin preguntar para los matches no-ESCALAR |
 | `--triage-policy=interactive` | Modo legacy: cada PR pasa por checkpoint humano (incluso los path feliz) |
-| `--triage-policy=conservative` | R7 y R11 también ESCALAN. Sólo R4 y R5 auto |
+| `--triage-policy=conservative` | R7 y R11 también ESCALAN. Sólo R4 y R5 auto. |
 | `--skip-triage` | Sin triage de PRs hermanos |
 
 ## Audit trail
@@ -62,7 +64,7 @@ El ship se detiene y pregunta sólo cuando:
 2. Bump major sin contexto migración (R8).
 3. Workflow CI modificado sin SHA-pinning (R9).
 4. PR del propio usuario (R10).
-5. Caso no cubierto (R12).
+5. Caso no cubierto (R14).
 
 En cualquier otro caso, el ship aplica la regla, registra y continúa.
 

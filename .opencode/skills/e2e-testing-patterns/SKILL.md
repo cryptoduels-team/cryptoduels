@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test ^1.61.1`. Verificado: 2026-07-28. Ultima estable: **v1.62.0** (2026-07-24). **v1.62.0**: `AbortSignal` en operaciones y web-first assertions, WebP screenshots, `Reporter.preprocess()`, `testConfig.retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado (`npx playwright mcp`), component testing con `mount()`. **v1.61.0**: WebAuthn passkeys (`browserContext.credentials`), WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`, `retain-on-failure-and-retries`), `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `testInfo.errors` AggregateError, `-G` shorthand, HAR+trace WS requests. **BREAKING v1.60**: `Locator.ariaRef()` removed, `handle` option removed from `exposeBinding()`, `logger` option removed from `connect()/connectOverCDP()`, `videosPath`/`videoSize` context options removed. v1.60: `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes`, `--test-list`/`--test-list-invert`. Direccion 2026: agentic workflows + AI-powered failure classification.
+> Proyecto usa `@playwright/test 1.62.1`. Verificado: 2026-08-04. Ultima estable: **v1.62.1** (2026-07-30). **v1.62.1**: Bug fixes — `tsconfig "extends"` bare specifier resolution (regresion fatal), directory-form project references, accessibility snapshot drops button name with nested aria-hidden SVG span, `page.evaluate()` branded primitive type-checking, image-type actionable elements in snapshots. **v1.62.0**: AbortSignal en operaciones/web-first assertions, WebP screenshots (`.webp` extension), `Reporter.preprocess()`, `testConfig.retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, `credentials` en storage state, `scroll` option en acciones, `mergeFiles` reporter, `playwright-cli`, Playwright MCP bundleado (`npx playwright mcp`), **component testing estable** con stories/galería (reemplaza `@playwright/experimental-ct-*`). **v1.61.0**: WebAuthn passkeys, WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `testInfo.errors` AggregateError, `-G` shorthand, HAR+trace WS requests. **BREAKING v1.60**: `Locator.ariaRef()`, `handle` en `exposeBinding()`, `logger` en `connect()`, `videosPath`/`videoSize`. v1.60: `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes`, `--test-list`. Direccion 2026: agentic workflows + AI-powered failure classification.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 
@@ -288,7 +288,8 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 | v1.59 | Abr 2026 | `page.screencast` (overlays + streaming), `browser.bind()`, `--debug=cli`, `init-agents`, html `mergeFiles`. v1.59.1 fixea regresion Windows (codegen/--ui/show) |
 | v1.60 | May 2026 | `tracing.startHar()`/`stopHar()` (HAR como tracing API + `await using`), `locator.drop()`, `test.abort()`, ARIA `boxes` para AI, `--test-list`/`--test-list-invert`. **BREAKING**: `Locator.ariaRef()`, `handle` en `exposeBinding()`, `logger` en `connect()`, `videosPath`/`videoSize` removed |
 | v1.61 | Jun 2026 | WebAuthn passkeys (`browserContext.credentials`), WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`), `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `testInfo.errors`, `-G` shorthand, HAR+trace WS requests. v1.61.1: Bug fixes (Expect.Extend, trace WS, Node 22.15+, pnpm ESM) |
-| v1.62 | Jul 2026 | `AbortSignal` en operaciones/asseriones, WebP screenshots, `Reporter.preprocess()`, `testConfig.retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, `npx playwright mcp`, component testing `mount()` |
+| v1.62 | Jul 2026 | AbortSignal en operaciones/asseriones, WebP screenshots (`.webp` extension), `Reporter.preprocess()`, `testConfig.retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, `credentials` en storage state, `scroll` option, `mergeFiles` reporter, `playwright-cli`, component testing estable con stories/galería |
+| v1.62.1 | Jul 2026 | tsconfig "extends" bare specifier resolution fix, directory-form project references fix, accessibility snapshot button name fix, `page.evaluate()` branded type-checking fix, image-type actionable elements in snapshots |
 
 ```typescript
 // v1.54+ — page.route() glob breaking change
@@ -304,24 +305,21 @@ import AxeBuilder from '@axe-core/playwright';
 const results = await new AxeBuilder({ page }).analyze();
 
 // v1.62+ — AbortSignal timeout en web-first assertions
+// ⚠️ NO deshabilita el timeout por defecto — pasar timeout: 0 para deshabilitarlo
 const signal = AbortSignal.timeout(5_000); // 5s custom timeout
-await expect(page.getByRole('button', { name: 'Aceptar' })
-  , { signal }).toBeEnabled();
+await expect(page.getByRole('button', { name: 'Aceptar' }), { signal }).toBeEnabled();
+
+// v1.62+ — AbortSignal en acciones (click, fill, etc.)
+const controller = new AbortController();
+setTimeout(() => controller.abort(), 3_000);
+await page.getByRole('button', { name: 'Aceptar' }).click({ signal: controller.signal });
 
 // v1.62+ — AbortSignal timeout en locators (cancela operacion larga)
 const slow = page.getByTestId('on-chain-balance').locator('text=Loading', { timeoutSignal: AbortSignal.timeout(10_000) });
 
-// v1.62+ — WebP screenshots (mayor compresion, tamano ~40-60% menor)
-await expect(page).toHaveScreenshot('dashboard.png', {
-  format: 'webp', // new — same API, reduced disk usage
-  maxDiffPixels: 100,
-});
-
-// v1.62+ — WebP en diff screenshots
-await expect(page).toHaveScreenshot('duel-result.webp', { fullPage: true });
-
 // v1.62+ — locator.waitForFunction() para esperar until element function returns truthy
-// Ideal para Framer Motion animations donde AnimatePresence necesita un frame
+// Ideal para Framer Motion animations donde AnimatePresence necesita un paint frame
+// timeout: undefined = retry infinito (default), timeout: ms = max wait
 await page.getByTestId('result-container').waitForFunction(
   (el) => el.textContent?.trim().length > 0,
   { timeout: 15_000 },
@@ -332,13 +330,6 @@ const resp = await page.waitForResponse(/\/api\/duels/);
 const timing = resp.timing(); // { dnsStart, dnsEnd, connectStart, connectEnd, sslEnd, sendStart, sendEnd, waitStart, waitEnd, receiveHeadersEnd }
 console.log(`TTFB: ${timing.waitStart}ms`);
 
-// v1.62+ — Component testing con mount() fixture
-import { mount } from '@playwright/experimental-ctreact19';
-test('game component renders result', async ({ mount }) => {
-  const component = await mount(<GameResult winner="alice" />);
-  await expect(component.getByText('¡Ganaste!')).toBeVisible();
-});
-
 // v1.62+ — testConfig.retryStrategy: 'isolated'
 // Reintentos al final en un solo worker — ideal para flaky tests VRF/duel lifecycle
 // En playwright.config.ts:
@@ -348,18 +339,160 @@ test('game component renders result', async ({ mount }) => {
 
 // v1.62+ — Reporter.preprocess() — marcar tests como skipped desde reporter
 // (necesario para marcar tests como skipped basado en estado de infraestructura)
-// En custom reporter: preprocess(test) { if (!vrfMock) { test.skip = true } }
+// En custom reporter: preprocess({ config, suite, testRun }) { testRun.skip(test) }
+
+// v1.62+ — `scroll` option en acciones para Skip auto-scroll-into-view
+await page.getByRole('button', { name: 'Guardar', scroll: 'none' });
+
+// v1.62+ — `credentials` en storage state para persistir WebAuthn passkeys
+const storageState = await context.storageState({ credentials: [] });
+
+// v1.62+ — testConfig.retryStrategy: 'isolated' (playwright.config.ts)
+// Reintentos al final en un worker unico — para flaky tests con VRF mock
+// export default defineConfig({ retries: 2, retryStrategy: 'isolated' });
+
+// v1.62+ — mergeFiles reporter option (playwright.config.ts)
+// export default defineConfig({ reporter: [['html', { mergeFiles: true }]] });
 ```
 
 ### v1.62 highlights aplicables a CryptoDuels
 
-- **AbortSignal** —timeout custom en assertions de on-chain operations (VRF waits de 20s legítimos). `AbortSignal.timeout(ms)` reemplaza el `timeout` fijo de `expect()` con cancelacion programatica — mejor para tests wallet donde el user puede cerrar el modal a mitad.
-- **WebP screenshots** —reducir tamaño de snapshots visuales en 40-60%. Ideal para CI storage y `duel-lifecycle` que toma screenshots en cada fase. Cambiar `toHaveScreenshot('x.png')` → `toHaveScreenshot('x.webp')` sin cambiar la API.
-- **`locator.waitForFunction()`** —esperar until element function returns truthy. Directo reemplazo de `waitForTimeout()` para Framer Motion animations (AnimatePresence necesita un paint frame antes de poder asserir textContent).
-- **`testConfig.retryStrategy: 'isolated'`** — retries al final en un worker, no distribuidos. Para `duel-lifecycle` que tiene VRF mock timing variable: evitar que 2 retries corran en paralelo en diferentes workers y compitan por el mismo VRF mock.
-- **`apiResponse.timing()`** —perf testing de API routes. Medir TTFB del worker WS endpoint y on-chain cache layer.
-- **`npx playwright mcp`** —bundled Playwright MCP server para interaccion con tests via MCP clients (Orca, Claude Code).
-- **Component testing `mount()`** —Playwright component testing ahora official para React 19 con CT experimental. Complementa Vitest RTL tests (component mocking vs E2E integration).
+- **AbortSignal** — timeout programatico en assertions on-chain y operaciones largas. `AbortSignal.timeout(ms)` permite cancelar mientras la assertion sigue retrying. **NO deshabilita el timeout por defecto** — pasar `timeout: 0` para deshabilitarlo. Ideal para wallet modals donde el user puede cerrar a mitad.
+- **WebP screenshots** — snapshots visuales con `.webp` como extension del nombre (misma API `toHaveScreenshot()`). `page.screenshot()` acepta `type: 'webp'` con calidad configurable (100=lossless). Reduce storage CI ~40-60%.
+- **`locator.waitForFunction()`** — espera hasta que una funcion sobre el elemento retorne truthy. Reemplazo directo de `waitForTimeout()` para Framer Motion (AnimatePresence necesita un paint frame). `timeout: undefined` = retry infinito.
+- **`testConfig.retryStrategy: 'isolated'`** — retries al final en un worker, no distribuidos. Para `duel-lifecycle` con VRF mock timing variable: evita que 2 retries compitan por el mismo VRF mock.
+- **`apiResponse.timing()`** — perf testing de APIroutes. Medir TTFB del worker WS endpoint y on-chain cache layer.
+- **`playwright-cli` y `npx playwright mcp`** — CLI y MCP bundled. `--debug=cli` permite que un agente agente ataque tests fallidos. `playwright-cli attach sessionId` para debugging interactivo.
+- **Component testing estable** — stories/galería reemplaza `@playwright/experimental-ct-react`. El gallery es una pagina servida por el dev server del proyecto. Cada named export en `*.story.tsx` es un story. `mount()`, `component.update()`, `component.unmount()`. Ver Component Testing section abajo.
+- **`scroll` option** — `scroll: 'none'` en acciones para Skip auto-scroll-into-view de Playwright.
+- **`credentials` en storage state** — persistir WebAuthn passkeys entre contextos (para tests de Waypoint/SIWE flow).
+- **`mergeFiles` reporter option** — grupo de archivos en HTML report desde config: `reporter: [['html', { mergeFiles: true }]]`.
+
+## Component Testing (v1.62 estable)
+
+> Playwright component testing se estabilizo en v1.62 reemplazando `@playwright/experimental-ct-*`. Modelo **stories/galería**: un gallery page servido por el dev server del proyecto expone `window.mount({ story, props })` y `window.unmount()`. Cada named export en `*.story.tsx` es un story. `@playwright/test` incluye `fixtures.mount()` como fixture integrado.
+
+### Configuracion
+
+```typescript
+// playwright.config.ts
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  projects: [
+    {
+      name: 'components',
+      testDir: './tests/components',
+      testMatch: '**/*.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: 'http://localhost:5173/playwright/gallery/index.html',
+        serviceWorkers: 'block',
+        reuseContext: true, // speedup: reusa browser context entre tests
+      },
+    },
+  ],
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://localhost:5173/playwright/gallery/index.html',
+    reuseExistingServer: !process.env.CI,
+  },
+});
+```
+
+### Escritura de Stories
+
+Cada story es un named export que envuelve el componente en un escenario especifico (props hardcodeadas, mock data, providers). El story posee todo lo que el componente necesita — el test solo interactua y asierte.
+
+```tsx
+// src/components/GameResult.story.tsx
+import { useState } from 'react';
+import { GameResult } from './GameResult';
+
+// Estado observable via input hidden (pattern record state for assertions)
+export const AliceWins = () => {
+  const [clicks, setClicks] = useState(0);
+  return (
+    <>
+      <GameResult winner="alice" onRetry={() => setClicks(c => c + 1)} />
+      <form hidden>
+        <input data-testid="retry-count" readOnly value={String(clicks)} />
+      </form>
+    </>
+  );
+};
+
+export const BobWins = () => <GameResult winner="bob" />;
+export const Loading = () => <GameResult winner="alice" loading />;
+
+// Con props tipadas desde el test
+export const WithAmount = ({ amount = '1.00' }: { amount?: string }) => (
+  <GameResult winner="alice" amount={amount} />
+);
+```
+
+### Escritura de Tests
+
+```tsx
+// tests/components/game-result.spec.ts
+import { test, expect } from '@playwright/test';
+
+test('displays result for winner', async ({ mount }) => {
+  const component = await mount('components/GameResult/AliceWins');
+  await expect(component.getByText('¡Ganaste!')).toBeVisible();
+});
+
+test('records retry click', async ({ mount }) => {
+  const component = await mount('components/GameResult/AliceWins');
+  await component.getByRole('button', { name: /reintentar/i }).click();
+  await expect(component.getByTestId('retry-count')).toHaveValue('1');
+});
+
+// Props tipados por el story
+test('renders with custom amount', async ({ mount }) => {
+  const component = await mount('components/GameResult/WithAmount', { amount: '5.00' });
+  await expect(component.getByText('5.00 USDC')).toBeVisible();
+});
+
+// update() para transiciones sin remount (state preservado)
+test('changes result', async ({ mount }) => {
+  const component = await mount('components/GameResult/AliceWins');
+  await expect(component.getByText('¡Ganaste!')).toBeVisible();
+  await component.update({ amount: '10.00' });
+  await expect(component.getByText('10.00 USDC')).toBeVisible();
+});
+
+// multiple states + visual comparison
+test('visual regression', async ({ mount }) => {
+  await expect(await mount('components/GameResult/AliceWins'))
+    .toHaveScreenshot('game-result-alice.webp');
+  await expect(await mount('components/GameResult/BobWins'))
+    .toHaveScreenshot('game-result-bob.webp');
+});
+
+// Network mocking (page.route ANTES de mount)
+test('renders error state', async ({ page, mount }) => {
+  await page.route('**/api/vrf', route => route.fulfill({ status: 500 }));
+  const component = await mount('components/GameResult/AliceWins');
+  await expect(component.getByRole('alert')).toContainText('Error');
+});
+```
+
+### Migracion de `@playwright/experimental-ct-*`
+
+El modelo experimental compilaba JSX inline en el test y lo marshalleaba al browser. El nuevo modelo mueve el scenario a un story export que corre nativamente en el browser:
+
+| experimental-ct-* | Nuevo modelo (stories/galería) |
+|---|---|
+| `mount(<Button onClick={spy} />)` | Story con estado observable via input hidden; test asierte `toHaveValue()` |
+| `mount(<Button title="X" />)` | `mount('Button/Title', { title: 'X' })` (props serializables) |
+| `component.update(<Button count={2} />)` | `component.update({ count: 2 })` |
+| `beforeMount`/`afterMount` hooks | Body del gallery `window.mount()` o story decorators |
+| `ctViteConfig`, `ctPort` | Gone — gallery corre via dev server propio del proyecto |
+
+### Debugging
+
+Abrir la URL del gallery en un browser y llamar `await window.mount({ story: 'components/GameResult/AliceWins' })` desde DevTools — eso es exactamente lo que `mount()` fixture hace. Un story desconocido o error de render rechazan `window.mount()`, que se surfacea como el `mount()` del test tirando con stack real.
 
 ## Full Duel Lifecycle E2E Test
 
@@ -529,10 +662,10 @@ See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `asse
 | Patron 2026 | Por que importa | One-liner |
 |-------------|-----------------|-----------|
 | Regla del 5-10 | Test que pasa 1 vez NO es estable | `npx playwright test x.spec.ts --repeat-each=10 --max-failures=1` |
-| `trace: 'on-all-retries'` (nuevo) | `on-first-retry` solo guarda 1 — no podes comparar passing vs failing | Usar SOLO en `duel-lifecycle.spec.ts` y `withdraw.spec.ts`. Resto: `on-first-retry` |
+| `trace: 'on-first-retry'` (solo duel-lifecycle) | `on-all-retries` solo recomendado en `duel-lifecycle.spec.ts` y `withdraw.spec.ts` (VRF + on-chain reads). Resto: `on-first-retry` para reducir storage CI |
 | Fixtures JSON versionados | Mock + codigo en el mismo PR cuando cambia API | Externos al test, NO inline |
 | `route.continue()` fallback | Unmatched request cuelga 30s sin error util | SIEMPRE: `if (...) fulfill else continue` |
-| `serviceWorkers: 'block'` | Serwist (PWA Crypto­Duels) intercepta antes que `page.route()` | `browser.newContext({ serviceWorkers: 'block' })` |
+| `serviceWorkers: 'block'` | Serwist (PWA CryptoDuels) intercepta antes que `page.route()` | `browser.newContext({ serviceWorkers: 'block' })` |
 | HAR files | Escenarios complejos WS + REST | `page.routeFromHAR('./recordings/x.har')` |
 | Mock drift monitor | Mocks divergen del chain real con el tiempo | 1 vez/semana correr subset E2E contra Saigon |
 
@@ -551,6 +684,6 @@ See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `asse
 4. **WS interceptor antes de `page.goto()`** + `serviceWorkers: 'block'` — Serwist precachea y rompe la 1ra conexion WS.
 5. **trace `on-all-retries` solo** en flujos con VRF + on-chain reads. Resto: `on-first-retry`.
 6. **`retryStrategy: 'isolated'`** en `testConfig` para `duel-lifecycle` — retries VRF en un worker unico, no compiten por mock.
-7. **WebP screenshots** —usar `format: 'webp'` en `toHaveScreenshot()` para reducir CI storage. Misma API, 40-60% menos disk.
-8. **`locator.waitForFunction()`** en lugar de `waitForTimeout()` para Framer Motion animations —esperar paint frame, no delay arbitrario.
-9. **AbortSignal en assertions on-chain** —timeout programatico para wallet modals que el user puede cerrar. `AbortSignal.timeout(5_000)` reemplaza `timeout: 5000` fijo.
+7. **WebP screenshots** — usar `.webp` como extension del nombre en `toHaveScreenshot()` para reducir CI storage. Misma API, 40-60% menos disk. `page.screenshot()` acepta `type: 'webp'` con calidad configurable.
+8. **`locator.waitForFunction()`** en lugar de `waitForTimeout()` para Framer Motion animations — esperar paint frame, no delay arbitrario.
+9. **AbortSignal en assertions on-chain** — timeout programatico para wallet modals donde el user puede cerrar. `AbortSignal.timeout(5_000)` permite cancelar mientras sigue retrying. ⚠️ NO deshabilita el timeout por defecto — pasar `timeout: 0` para deshabilitarlo.

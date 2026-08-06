@@ -22,7 +22,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-21. TypeScript 6, Node.js 22+, Next.js 16. Patterns evergreen — SOLID, Screaming Architecture, hexagonal ports, DDD tactical, no-barrel-imports, domain events, TypeScript Project References, ESLint boundaries. Verificado contra codebase: `packages/shared/` types only (no runtime), domain folders `matchmaking/`, `duels/`, `operator/`, `events/`, `auth/`, `ws/` en worker.
+> Verificado: 2026-08-04. TypeScript 6, Node.js 22+, Next.js 16. Patterns evergreen — SOLID, Screaming Architecture, hexagonal ports, DDD tactical, no-barrel-imports, domain events, TypeScript Project References, ESLint boundaries, code-review-graph for architecture drift detection. Verificado contra codebase: `packages/shared/` types only (no runtime), domain folders `matchmaking/`, `duels/`, `operator/`, `events/`, `auth/`, `ws/` en worker.
 
 # Clean Architecture Patterns
 
@@ -483,6 +483,41 @@ class DuelService {
 | Error handling | Solidity custom errors on-chain, typed errors off-chain |
 | DI Container | Simple object container for tests |
 | Amount handling | BigInt throughout, formatUnits/parseUnits at display boundary |
+
+## Code Intelligence for Architecture Verification
+
+SOLID principles and Screaming Architecture alone are not verifiable at build time without tooling. LLMs do not understand call graphs natively (Thoughtworks, "Code intelligence as agentic tooling", abr 2026 → [fuente](https://www.thoughtworks.com/radar/techniques/code-intelligence-as-agentic-tooling)); they need AST-based semantic tools. CryptoDuels uses **code-review-graph** for this — it builds a structural code knowledge graph with Tree-sitter, detects communities, cross-community edges, and coupling violations at graph level, not just regex.
+
+### architecture-drift (RULE — enforce in PR review)
+
+Thoughtworks Radar Vol 34 ("Architecture drift reduction with LLMs", abr 2026 → [fuente](https://www.thoughtworks.com/radar/techniques/architecture-drift-reduction-with-llms)) describes combining static analysis (Spectral/ArchUnit) with LLM assistance. CryptoDuels' equivalent:
+
+| Herramienta | Qué verifican | Trigger |
+|-------------|---------------|---------|
+| `code-review-graph list_communities` | Detecta clusters de código relacionado; si un dominio se fragmenta en muchas comunidades pequeñas → Screaming Architecture se está rompiendo | pre-commit o PR |
+| `code-review-graph query_graph_tool — pattern "callers_of"` | Verifica que las dependencias solo apunten inward; si `duels/` tiene callers de `ws/` → violación del Dependency Rule | revisión de arquitectura |
+| `code-review-graph get_surprising_connections` | Detecta acoplamientos inesperados entre comunidades (cross-community coupling) | weekly review |
+| `code-review-graph get_bridge_nodes` | Identifica chokepoints arquitectónicos (single points of failure structural) | refactor plan |
+
+```bash
+# Quick architecture check pre-commit
+npx code-review-graph list_communities --detail-level minimal
+# Expected: domains map roughly 1:1 with worker domains (matchmaking, duels, operator, events, auth, ws, app)
+```
+
+### LLM-Assisted Architecture Review
+
+When reviewing a PR that touches cross-domain code, run code-review-graph's impact analysis as a second opinion (complements Slither/Aderyn for contracts → [fuente](https://www.thoughtworks.com/radar/techniques/architecture-drift-reduction-with-llms)).
+
+```bash
+# Detecta si un PR viola Screaming Architecture (crear folder técnico)
+npx code-review-graph detect_changes_tool --include_source false
+
+# Muestra si el diff crea dependencies que apuntran outward
+npx code-review-graph query_graph_tool --pattern "callers_of" <target_function>
+```
+
+> **Nota**: Los LLMs no reemplazan herramientas AST — las complementan. Un LLM puede ejecutar las herramientas y reportar violaciones, pero las herramientas proporcionan los datos estructurales reales (llamadas reales, tipos, herencia). Combinar ambos es la práctica recomendada por Thoughtworks Radar.
 
 ## References
 

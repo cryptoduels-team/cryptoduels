@@ -5,9 +5,9 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.3"
-  verified: 2026-07-24
-  gh_cli: ">=2.95.0"
+  version: "1.4"
+  verified: 2026-08-04
+  gh_cli: ">=2.97.0"
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
@@ -346,6 +346,76 @@ updates:
     # cooldown: 7  # custom 7-day window
 ```
 
+### gh skills — code review agent skill (v2.97.0)
+
+gh v2.97.0 introduces `gh skills preview` — a code review agent skill that can be invoked from the CLI. Combined with Copilot automations (see above), this enables comment-triggered review workflows.
+
+```bash
+# Preview available agent skills
+gh skills preview
+
+# Use in CI/CD alongside Copilot automations
+gh pr edit <num> --add-reviewer @copilot
+```
+
+This complements the existing `/enterprise-review` workflow — use `gh skills` for lightweight automated checks and `/enterprise-review` for deep adversarial review.
+
+---
+
+## Security — gh CLI ≥ 2.97.0 (CRITICAL — update immediately)
+
+gh v2.97.0 fixes **4 security vulnerabilities**. All contributors MUST update to v2.97.0+:
+
+| CVE | Severity | Impact |
+|-----|----------|--------|
+| GHSA-3m3g-3wcr-px46 | CRITICAL | Escape-sequence injection via `gh pr diff`, `gh release download`, `gh gist view`, `gh skills preview`, and others — external content printed without neutralization can inject terminal escape sequences |
+| GHSA-4fjg-2h4q-fwg3 | CRITICAL | URL path injection — values with URL path metacharacters could alter request paths and cause gh to address a different resource than intended |
+| GHSA-cg6r-mpgc-h9mm | HIGH | Auth token leak — `gh auth status` (without `--show-token`) prints a portion of the token for `github_pat_*`, `ghs_*`, `ghu_*` formats |
+| GHSA-mm27-mwq9-fr5g | HIGH | Attestation bypass — `gh attestation verify` builds matcher from `--signer-repo`/`--signer-workflow` without escaping regex metacharacters |
+
+**Action**: `gh version` → must report ≥ 2.97.0. If not, update before any PR workflow.
+
+---
+
+## Native Stacked PRs (Jul 30, 2026 — supersedes manual /chained-pr)
+
+GitHub now ships **native stacked pull requests** in public preview. This is a GitHub-native feature, NOT a third-party tool.
+
+```bash
+# Install the CLI extension
+gh extension install github/gh-stack
+```
+
+**How it changes the workflow:**
+
+1. Create a PR on a branch (as usual)
+2. Create additional branches/PRs on top — each targets the layer below it
+3. Review each layer independently via the **stack map** at the top of each PR
+4. Merge the latest ready PR to land it AND all unmerged layers below in one click
+
+**CryptoDuels impact:**
+- The `/chained-pr` skill still works for manual splitting, but native stacks are preferred for multi-layer changes
+- Stack maps show how each PR fits into the larger change
+- Existing branch protections and required checks apply per-layer
+- Merge queue support rolling out progressively
+
+> **When to use native stacks vs /chained-pr**: Use native stacks when layers have natural ordering dependencies (e.g., contracts → worker → frontend). Use `/chained-pr` for independent parallel changes or when the extension is unavailable.
+
+---
+
+## Copilot Cloud Agent Automations via Comments (Aug 3, 2026)
+
+You can now trigger **Copilot cloud agent automations** by commenting on issues or PRs.
+
+**Common use cases for CryptoDuels:**
+- `@copilot generate docs for this change` — auto-generates/updates documentation based on the PR diff
+- `@copilot investigate this error` — triggers investigation of stack traces or error logs on an issue
+- `@copilot create follow-up tasks` — automatically creates follow-up issues for refactoring or tech debt
+
+**Setup**: Repository → Agents tab → Automations in sidebar → configure trigger comment text.
+
+Available for Copilot Pro, Pro+, Max, Business, and Enterprise users.
+
 ---
 
 ## Auto-merge in 2026 (BREAKING CHANGE)
@@ -478,11 +548,13 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 | Squash merge | `gh pr merge --squash --delete-branch` |
 | Auto-merge (2026) | `gh pr merge --auto --squash` (only AFTER reqs met) |
 | Mark ready | `gh pr ready <num>` |
-| Split large PR | `/chained-pr` skill |
+| Split large PR | `/chained-pr` skill or native `gh-stack` |
 | Read file (no clone) | `gh repo read-file <path> --repo <org/repo>` (≥2.95.0) |
 | Issue sub-issue | `gh issue edit <n> --add-sub-issue <m>` (≥2.94.0) |
 | Issue blocked-by | `gh issue create --blocked-by <n>` (≥2.94.0) |
 | Discussion list | `gh discussion list` (≥2.94.0, preview) |
+| Agent skills | `gh skills preview` (≥2.97.0) |
+| Stacked PRs | `gh extension install github/gh-stack` (≥2.97.0) |
 
 ---
 
@@ -495,6 +567,8 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 - [Auto-merge behavior change 2026-03-25](https://github.com/orgs/community/discussions/190610)
 - [gh CLI v2.95.0 — repo read-file / read-dir](https://github.com/cli/cli/releases/tag/v2.95.0)
 - [gh CLI v2.94.0 — Issue 2.0 & gh discussion](https://github.com/cli/cli/releases/tag/v2.94.0)
-- [Copilot CLI in Actions (no PAT) — Jul 2](https://github.blog/changelog/2026-07-02-copilot-cli-no-longer-needs-a-personal-access-token-in-github-actions/)
+- [gh CLI v2.97.0 — 4 security fixes + stacked PRs + gh skills](https://github.com/cli/cli/releases/tag/v2.97.0)
+- [Stacked PRs public preview — Jul 30](https://github.blog/changelog/2026-07-30-stacked-pull-requests-are-now-in-public-preview/)
+- [Copilot automations via comments — Aug 3](https://github.blog/changelog/2026-08-03-trigger-copilot-automations-with-comments/)
 - [Copilot code review customization — Jul 17](https://github.blog/changelog/2026-07-17-copilot-code-review-customization-and-configurability-improvements/)
 - [Dependabot default package cooldown — Jul 14](https://github.blog/changelog/2026-07-14-dependabot-version-updates-introduce-default-package-cooldown/)

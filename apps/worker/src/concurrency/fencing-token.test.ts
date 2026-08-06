@@ -1,14 +1,13 @@
-import Redis from 'ioredis-mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FencingToken } from './fencing-token.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 describe('FencingToken', () => {
-  let redis: InstanceType<typeof Redis>;
+  let redis: import('ioredis').Redis;
   let fencing: FencingToken;
 
-  beforeEach(async () => {
-    redis = new Redis();
-    await redis.flushall();
+  beforeEach(() => {
+    redis = createMockRedis() as unknown as import('ioredis').Redis;
     fencing = new FencingToken(redis);
   });
 

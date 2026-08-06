@@ -57,3 +57,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // apps/web/app/(app)/layout.tsx
 export const metadata = { robots: { index: false, follow: false } };
 ```
+
+---
+
+## Deprecated (Next.js 16.3)
+
+- `experimental.edgeRuntime` — already deprecated, safe to remove. Has no impact on metadata behavior.
+- `experimental.dynamicIO` — deprecated in 16.3. Previously controlled server component rendering after hydration for metadata. The new default behavior (streaming metadata for bots via `htmlLimitedBots`) replaces its use case. **Action**: Remove from `next.config.ts`/`.js`.

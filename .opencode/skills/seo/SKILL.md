@@ -4,9 +4,9 @@ description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadat
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.3"
-  updated: "2026-07-16"
-  stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14, ARIA 1.3"
+  version: "2.4"
+  updated: "2026-08-04"
+  stack: "Next.js 16.2–16.3, App Router, Tailwind CSS 4, GSAP 3.14, ARIA 1.3"
 scope: design
 auto_invoke:
   - "improve SEO"
@@ -93,13 +93,31 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     sitemap: 'https://cryptoduels.gg/sitemap.xml',
+    // Next.js 16.3+: "other" field for NGINX-style AI crawler blocking.
+    // Blocks crawlers that don't support robots.txt (GPT-5, etc.) by returning
+    // a robots.html that denies access — see htmlLimitedBots for HTML-level control.
+    // other: ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended'], // optional
   };
 }
 ```
 
 **Key**: Block all app screens (wallet-gated). Allow landing + public info pages.
 
-> **AI crawler control (2026)**: To opt-in/out of AI training crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended), add specific user-agent rules. **Best Practice**: Use `htmlLimitedBots` in `next.config.js` for granular control — configure `GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended` via `htmlLimitedBots` config to prevent these crawlers from rendering/processing your HTML. See [Next.js htmlLimitedBots docs](https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots). Detail in [references/ai-search-2026.md](references/ai-search-2026.md).
+### AI crawler control (2026)
+
+Two complementary mechanisms to control AI training crawlers:
+
+1. **`robots.ts` rules** — for crawlers that respect robots.txt (GPTBot, ClaudeBot, CCBot, PerplexityBot). Set specific `userAgent` rules. See [references/ai-search-2026.md](references/ai-search-2026.md) for the full crawler policy decision.
+
+2. **`htmlLimitedBots` in `next.config`** — for HTML-level control. Returns HTML with `<meta name="robots" content="noindex, nofollow">` to crawlers matching the list, regardless of whether they parse robots.txt. Covers crawlers that don't support robots.txt (GPT-5, next-gen AI models). Configure `GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended` via `htmlLimitedBots` config. See [Next.js htmlLimitedBots docs](https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots).
+
+3. **`robots.ts` "other" field** (Next.js 16.3+): List crawlers that should receive `robots.html` on every page. This is a fallback mechanism for crawlers that don't support robots.txt but can parse HTML.
+
+> **Decision for CryptoDuels**: Block pure training crawlers (GPTBot, ClaudeBot, CCBot) until a training-data licensing strategy exists. Allow citation crawlers (PerplexityBot, OAI-SearchBot). Document rationale in `robots.ts` as a comment.
+
+### Deprecated: `experimental.dynamicIO` (Next.js 16.3)
+
+`experimental.dynamicIO` is deprecated in Next.js 16.3.0. It previously controlled whether server components could render after hydration for metadata generation. The new default behavior (streaming metadata for bots via `htmlLimitedBots`) replaces its use case. **Action**: Remove any `experimental.dynamicIO` config from `next.config.ts`/`.js`.
 
 ---
 
@@ -288,6 +306,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 > **Core Web Vitals reminder**: INP became a ranking signal in March 2024 and remains the primary interaction metric in 2026. LCP threshold is still 2.5s (the "lowered to 2.0s" claim circulating in clickbait blogs is **false**). See `core-web-vitals` skill.
 
+> **Next.js 16.3+ `prefetchInlining` (Aug 2026)**: Prefetching is now enabled by default for `next/image` and `next/link`. The inlining strategy injects critical resource hints directly into the rendered HTML (no separate prefetch request). **SEO impact**: Can improve LCP by preloading images and fonts above the fold without manual `<link rel="preload">`. Verify LCP with PageSpeed Insights after enabling. Not a replacement for proper image sizing and font display strategies.
+
 ---
 
 ## AI search era (2026) — quick orientation
@@ -344,8 +364,11 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 - [Next.js Metadata & OG Images Guide](https://nextjs.org/docs/app/getting-started/metadata-and-og-images)
 - [Next.js JSON-LD Guide](https://nextjs.org/docs/app/guides/json-ld)
 - [Next.js htmlLimitedBots config](https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots)
+- [Next.js 16.3.0 Release Notes](https://github.com/vercel/next.js/releases/tag/v16.3.0) — prefetchInlining default, robots.ts "other" field, deprecated edgeRuntime/dynamicIO
 - [Google Search Central — Updates](https://developers.google.com/search/updates)
 - [Google Search Central — Core Updates](https://developers.google.com/search/docs/appearance/core-updates)
+- [Google Optimizing for generative AI search](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) — updated 2026
+- [Google Search Generative AI reports in Search Console](https://developers.google.com/search/blog/2026/06/gen-ai-performance-reports) — launched Jun 2026
 - [Google Structured Data Intro](https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data)
 - [Schema.org](https://schema.org/)
 - [ARIA 1.3 Editor's Draft](https://w3c.github.io/aria/)

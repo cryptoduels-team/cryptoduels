@@ -1,7 +1,7 @@
 /**
  * Property-based invariant tests for `NonceManager` — Redis-backed.
  *
- * Uses fast-check with ioredis-mock. All methods are async.
+ * Uses fast-check with mock-redis-store. All methods are async.
  *
  * Properties covered:
  *   INV-SingleUse    — consume(n) succeeds at most once
@@ -10,25 +10,15 @@
  */
 
 import fc from 'fast-check';
-import Redis from 'ioredis-mock';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NonceManager } from './nonce.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
-let redis: InstanceType<typeof Redis>;
+let redis: import('ioredis').Redis;
 let manager: NonceManager;
 
 beforeEach(() => {
-  redis = new Redis();
+  redis = createMockRedis() as unknown as import('ioredis').Redis;
   manager = new NonceManager(redis);
 });
 
