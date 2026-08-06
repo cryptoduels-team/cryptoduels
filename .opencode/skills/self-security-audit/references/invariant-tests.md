@@ -307,6 +307,99 @@ docker run -v $(pwd)/contracts:/contracts trailofbits/echidna /contracts/test/ec
 echidna contracts/test/echidna/VaultEchidna.sol --contract VaultEchidna --config echidna.yaml
 ```
 
+## Parte 2.5: Medusa v1.5.1 — parallel coverage-guided fuzzing
+
+> Medusa reemplaza a Echidna (2.3.2, Maintenance Mode desde marzo 2026: https://github.com/trailofbits/echidna). Usa `assert*` cheatcodes, corpus clean, parallel replay.
+
+### Instalación
+
+```bash
+# Via Cargo (Rust)
+cargo install medusa
+# Verificar: medusa --version → v1.5.1
+```
+
+### Ejemplo: invariante de solvencia
+
+```solidity
+// contracts/test/invariant/VaultMedusa.sol
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.28;
+
+import {CryptoDuelsVault} from "../../src/CryptoDuelsVault.sol";
+import {MockUSDC} from "../mocks/MockUSDC.sol";
+
+contract VaultMedusaTest {
+    CryptoDuelsVault public vault;
+    MockUSDC public usdc;
+
+    constructor() {
+        usdc = new MockUSDC();
+        vault = new CryptoDuelsVault();
+        vault.initialize(address(usdc), address(this), address(this));
+        usdc.mint(address(this), 1_000_000e6);
+        usdc.approve(address(vault), type(uint256).max);
+    }
+
+    // PROPIEDAD: solvencia NUNCA rota
+    function medusa_solvency() public view returns (bool) {
+        uint256 vaultBalance = usdc.balanceOf(address(vault));
+        uint256 totalBalances = vault.totalPlayerBalances();
+        uint256 totalEscrows = vault.totalActiveEscrows();
+        uint256 fees = vault.accumulatedFees();
+        return vaultBalance == totalBalances + totalEscrows + fees;
+    }
+
+    // PROPIEDAD: no overdraft
+    function medusa_no_overdraft() public view returns (bool) {
+        return vault.playerBalances(address(this)) <= 1_000_000e6;
+    }
+
+    function deposit(uint256 amount) public {
+        amount = amount % 10_000e6;
+        if (amount == 0) return;
+        if (usdc.balanceOf(address(this)) < amount) return;
+        vault.deposit(amount);
+    }
+
+    function withdraw(uint256 amount) public {
+        uint256 balance = vault.playerBalances(address(this));
+        if (balance == 0) return;
+        amount = amount % (balance + 1);
+        if (amount == 0) return;
+        vault.withdraw(amount);
+    }
+}
+```
+
+### Configuración (medusa.json)
+
+```json
+{
+  "targetContracts": ["VaultMedusaTest"],
+  "testLimit": 50000,
+  "testDepth": 500,
+  "corpusDirectory": "contracts/corpus/",
+  "assertionChecking": "enabled"
+}
+```
+
+### Ejecución
+
+```bash
+cd contracts
+# 50K runs con corpus persistente
+medusa fuzz --target contracts/test/invariant/VaultMedusa.sol --test-limit 50000
+
+# Output: PASS/FAIL por propiedad, counterexamples preservados en corpus directory
+```
+
+### Interpretación
+
+- **PASS ≥50K runs**: invariante resistente a coverage-guided fuzzing
+- **FAIL**: Medusa encontró counterexample — check corpus trace
+- **Timeout**: reducir `--test-depth` o target más específico contract
+
 ## Parte 3: Certora Formal Verification
 
 ### Instalación

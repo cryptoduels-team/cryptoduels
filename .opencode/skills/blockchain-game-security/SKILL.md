@@ -7,7 +7,7 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-07-28. Full CVE catalog: references/cves-2026.md.
+  Last updated: 2026-08-04. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -178,10 +178,13 @@ Re-validate SIWE every 30 min. Close expired/revoked connections.
 | CVE-2026-32302 | Belt-and-suspenders: proxy rejects non-whitelisted origins before reaching worker.
 
 **RULE WS-13 — ws maxBufferedChunks + maxFragments (CVE-2026-memory-exhaustion)** (BLOCKER)
-| ws 8.21.0 | Remote memory exhaustion DoS by high volume of tiny fragments/data chunks.
-New options: `maxBufferedChunks`, `maxFragments` introduced. Default values reduced in 8.21.1.
+| ws 8.21.0+ | Remote memory exhaustion DoS by high volume of tiny fragments/data chunks.
+New options: `maxBufferedChunks`, `maxFragments` introduced in 8.21.0. Default values reduced in 8.21.1.
+8.21.1 introduced a regression where empty fragments counted toward the limit but the fragment counter
+sometimes failed to reset (fixed in 8.21.2 test fix; backported to 7.x/6.x/5.x as 7.5.13/6.2.6/5.2.7).
 CryptoDuels: already sets `maxPayload: 4*1024`. If not setting `maxBufferedChunks`/`maxFragments` explicitly,
-ensure they are set to prevent fragment-flood DoS. Source: https://github.com/websockets/ws/commit/2b2abd458a1b647d0b6033bd62a619c36189839a
+ensure they are set to prevent fragment-flood DoS. Latest safe version: **ws 8.21.2**.
+Source: https://github.com/websockets/ws/releases
 
 > Full checklist: [references/ws-security-checklist.md](references/ws-security-checklist.md)
 
@@ -312,9 +315,12 @@ Reject messages older than 30 seconds.
 | CWE-359 | Masked/truncated address only.
 
 **RULE GAME-6 — Audit third-party dependencies** (WARNING)
-| CWE-1104 | OWASP A03:2025 | Supply chain = dominant Q1–Q2 2026 vector ($501M / 145 events).
-Highest-risk deps: `@sky-mavis/tanto-widget`, `@walletconnect/ethereum-provider` (vulnerable `pino@7`),
-build tools. Mitigations: `pnpm audit` in CI, exact version pinning, SRI hashes.
+| CWE-1104 | OWASP A03:2025 | Supply chain = dominant 2026 vector ($501M+ / 145+ events).
+Highest-risk deps: `@sky-mavis/tango-widget`, `@walletconnect/ethereum-provider` (vulnerable `pino@7`),
+build tools. Aug 2026 threats: "Suno" malware (npm package masquerading as dev tool, data exfil),
+Supply chain attacks via build toolchains, Injective SDK key theft.
+Mitigations: `pnpm audit` in CI, exact version pinning, SRI hashes, lockfile integrity checks,
+`--production` installs for deployment (no devDeps pulled).
 
 ---
 

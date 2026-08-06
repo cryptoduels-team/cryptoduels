@@ -153,8 +153,8 @@ rules:
   - id: security-hardening-app/config/nextjs-version
     type: version
     target: package.json
-    expect: "next@>=16.2.10"
-    description: "Next.js >= 16.2.10 obligatorio — patchea CVE-2026-44578, -44575, -44579, -45109, -27979, -27978 (July 2026 Security Release Program)."
+    expect: "next@>=16.3.0"
+    description: "Next.js >= 16.3.0 obligatorio — patchea CVE-2025-13465 (lodash), activate validateRSCRequestHeaders (previene RSC header injection). 16.2.12 patchea 4 HIGH + 5 MEDIUM CVEs (jul). 16.3.0 añade seguridad adicional."
     severity: error
 
   - id: security-hardening-app/config/zod-cuid2
