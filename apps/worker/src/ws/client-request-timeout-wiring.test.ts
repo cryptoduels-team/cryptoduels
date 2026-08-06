@@ -12,7 +12,7 @@ import { CLIENT_REQUEST_TIMEOUT_MS } from './handlers.js';
 
 it('to.1 — handler with correlationId times out after CLIENT_REQUEST_TIMEOUT_MS', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/ws/handlers.ts', 'utf8');
+  const source = fs.readFileSync(new URL('./handlers.ts', import.meta.url), 'utf8');
 
   // Verify the constant is exported and has the expected value
   expect(CLIENT_REQUEST_TIMEOUT_MS).toBe(10_000);
@@ -38,7 +38,7 @@ it('to.2 — operation completes within 10s → normal response sent', async () 
 
 it('to.3 — timeout error response includes original correlationId', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/ws/handlers.ts', 'utf8');
+  const source = fs.readFileSync(new URL('./handlers.ts', import.meta.url), 'utf8');
 
   expect(CLIENT_REQUEST_TIMEOUT_MS).toBe(10_000);
 

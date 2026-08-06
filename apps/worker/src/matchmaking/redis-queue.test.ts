@@ -1,13 +1,14 @@
 /**
- * RedisMatchmakingQueue tests — mirrors queue.test.ts but backed by ioredis-mock.
+ * RedisMatchmakingQueue tests — mirrors queue.test.ts but backed by mock-redis-store.
  *
- * Uses real Lua scripts (ATOMIC_ADD_PLAYER_LUA + atomic-pair.lua) via ioredis-mock eval.
+ * Uses real Lua scripts (ATOMIC_ADD_PLAYER_LUA + atomic-pair.lua) via
+ * createMockRedis atomic command implementations.
  */
 
 import type { Redis } from 'ioredis';
-import RedisMock from 'ioredis-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+import { createMockRedis, type MockRedis } from '../testing/mock-redis-store.js';
 
 // Stub the logger to silence output during tests
 vi.mock('../logger.js', () => ({
@@ -24,7 +25,7 @@ describe('RedisMatchmakingQueue', () => {
   let queue: RedisMatchmakingQueue;
 
   beforeEach(async () => {
-    redis = new RedisMock() as unknown as Redis;
+    redis = createMockRedis() as unknown as Redis;
     queue = new RedisMatchmakingQueue(redis);
     await queue.clear();
   });
@@ -301,7 +302,9 @@ describe('RedisMatchmakingQueue', () => {
 
       const total = await queue.getTotalWaiting();
       expect(total).toBe(2);
-      expect(redis.scan).toHaveBeenCalledTimes(2);
+      // scan is called 3 times: initial cursor '0' → paginated cursor '42' → final cursor '0'
+      // (the mock's default scan returns all keys in one batch, but the spy forces pagination)
+      expect(redis.scan).toHaveBeenCalledTimes(3);
     });
 
     it('M4.2 — getTotalWaiting sums zcards across all pages', async () => {
@@ -371,14 +374,14 @@ describe('RedisMatchmakingQueue', () => {
       );
     });
 
-    it('RQ.7: Lua call throws — error propagated', async () => {
+it('RQ.7: Lua call throws — error propagated', async () => {
       // RedisMatchmakingQueue uses defineCommand (`atomicAddPlayer`) instead of
       // raw `eval`. We mock the registered command directly to simulate a
       // Redis connection error during Lua execution.
-      const redisWithCmd = redis as unknown as {
-        atomicAddPlayer: (...args: unknown[]) => Promise<unknown>;
+      const redisForSpy = redis as unknown as {
+        atomicAddPlayer: ReturnType<typeof vi.fn>;
       };
-      vi.spyOn(redisWithCmd, 'atomicAddPlayer').mockRejectedValueOnce(new Error('NOSCRIPT'));
+      vi.spyOn(redisForSpy, 'atomicAddPlayer').mockRejectedValueOnce(new Error('NOSCRIPT'));
 
       await expect(queue.addPlayer('0xaaa', 1, 0)).rejects.toThrow('NOSCRIPT');
     });
@@ -398,7 +401,8 @@ describe('RedisMatchmakingQueue', () => {
   // Without these, production (which runs on Redis) still has the pair
   // invariant bug that the earlier PR was supposed to fix.
   //
-  // LIMITATION: ioredis-mock executes Lua scripts via fengari, which
+  // LIMITATION: mock-redis-store executes Lua commands via internal
+  // atomicAddPlayer/atomicPair/atomicClearDuel implementations, which
   // covers most semantics but is not identical to real Redis. The
   // atomic `clearDuel` Lua script is still best validated end-to-end
   // against a real Redis (see follow-up for testcontainers).

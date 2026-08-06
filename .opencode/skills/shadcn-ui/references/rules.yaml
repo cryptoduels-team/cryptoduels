@@ -1,68 +1,18 @@
-# Reglas verificables — Skill: shadcn-ui
-# Framework: frontend
-# Formato: v1
-# Mantenido por update-skills / learn. Consumido por verify-skills.
+# shadcn/ui References
 
-rules:
-  - id: shadcn-ui/config/components-json
-    type: config
-    target: "apps/web/components.json"
-    expect: "components.json"
-    description: "Debe existir components.json con configuración de aliases y style"
-    severity: error
+## Versions
+- latest: "4.16.1"
+- skill_current: "4.13.1"
+- verified: "2026-07-20"
 
-  - id: shadcn-ui/anti-pattern/toast-component
-    type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
-    expect: '"toast"'
-    description: "toast component deprecado en favor de sonner — CryptoDuels usa Sileo (sileo npm)"
-    severity: error
+## Sources
+- releases: "https://github.com/shadcn/ui/releases"
+- source: "https://github.com/shadcn/ui"
+- docs: "https://ui.shadcn.com"
 
-  - id: shadcn-ui/anti-pattern/forward-ref
-    type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "forwardRef"
-    description: "forwardRef removido en shadcn/ui v4+ — React 19 pasa ref como prop"
-    severity: error
-
-  - id: shadcn-ui/config/data-slot
-    type: convention
-    target: "apps/web/src/components/ui"
-    expect: "data-slot"
-    description: "Todos los primitivos shadcn/ui v4+ emiten data-slot='{nombre}' para targeting CSS"
-    severity: info
-
-  - id: shadcn-ui/anti-pattern/radix-accordion-hydration
-    type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "suppressHydrationWarning"
-    description: "Radix Accordion hydration mismatch — usar dynamic({ssr: false}) en wrapper 'use client'"
-    severity: error
-
-  - id: shadcn-ui/pattern/overrides-data-slot
-    type: pattern
-    target: "apps/web/src/**/*.css"
-    expect: "data-slot"
-    description: "Overrides globales via data-slot en globals.css (patrón BEM adoptado)"
-    severity: info
-
-  - id: shadcn-ui/config/cn-utility
-    type: convention
-    target: "apps/web/src/lib/utils.ts"
-    expect: "twMerge"
-    description: "cn() utils debe existir usando twMerge(clsx(...))"
-    severity: error
-
-  - id: shadcn-ui/config/component-structure
-    type: convention
-    target: "apps/web/src/components/ui"
-    expect: "button.tsx"
-    description: "Componentes shadcn deben estar en components/ui/ — custom components en components/"
-    severity: info
-
-  - id: shadcn-ui/version-shadcn
-    type: version
-    target: "apps/web/package.json"
-    expect: "shadcn"
-    description: "CLI shadcn/ui usado para instalación de componentes (v4.x)"
-    severity: info
+## Rules
+- custom_theme: true
+- never_default: true
+- base: "radix"
+- icon_library: "@phosphor-icons/react"
+- toast: "no-sonner — use Sileo"

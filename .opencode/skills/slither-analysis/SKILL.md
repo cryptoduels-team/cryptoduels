@@ -4,7 +4,7 @@ description: >-
   Run and interpret Slither 0.11.x static analysis on CryptoDuels Solidity contracts.
   Covers: detector configuration, false positive handling for UUPS proxies + OZ v5,
   Ronin-specific patterns, triage of findings by severity, slither-mcp integration,
-  OWASP SC Top 10:2026 alignment.
+  OWASP SC Top 10:2026 alignment, 0.11.6 new detectors and CLI flags.
 triggers:
   - slither
   - static analysis
@@ -18,7 +18,7 @@ auto_invoke:
   - "security scan smart contracts"
   - "triage slither findings"
   - "slither mcp analysis"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash, Task
 scope: contracts
 ---
 
@@ -26,7 +26,21 @@ scope: contracts
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
-> **Status (verified 2026-08-04):** Slither **0.11.6** (16 feb 2026) — última versión estable. Cambios desde 0.11.5: Hardhat v3 support oficial (PR #3043), nuevos detectores `msg-value-in-nonpayable` (#2923) y C3 linearization printer (#2917), flags `--exclude-location` (#2872), `--timing` (#2928), `--warn-unused-ignores` (#2921), printer `slither-read-storage` para constants/immutable (#2920), soporte Solidity 0.8.35 ERC7201 (#3015), `slither.conf.json` como alternativa a `slither.config.json` (#3011). FP fixes: `divide-before-multiply` (#3040), `incorrect-modifier` (#3035), `dead-code` (#2905, #2951), `naming-convention` Yul (#3038), `unprotected-upgrade` solo `onlyDelegateCall` (#3014). Performance: 17-27% faster (#2932). Docker Ubuntu Noble (#2966). Python 3.10+ requerido.
+> **Status (verified 2026-08-04):** Slither **0.11.6** (28 jul 2026) — última versión estable. Cambios respecto a 0.11.5:
+> - Nuevo detector: **`msg-value-in-nonpayable`** (PR #2923) — detecta `msg.value` en contratos no payable
+> - **`unprotected-upgrade`** ahora acepta `onlyDelegateCall` como modifier protegido (PR #3014) — reduce FPs en delegatecall upgrade patterns
+> - **C3-linearization** printer para inheritance analysis (PR #2917)
+> - Nuevos flags CLI: `--timing` (performance breakdown, PR #2928), `--exclude-location` (oculta file locations, PR #2872), `--warn-unused-ignores` (detecta slither-disable innecesarios, PR #2921)
+> - FP fixes: dead-code, unused-return, naming-convention, div-before-multiply, incorrect-modifier
+> - Performance: transitive closure 17-27% más rápido (PR #2932)
+> - Docker migrado a Ubuntu Noble + uv (PR #2966)
+> - Soporte Solidity 0.8.35 erc7201 comptime builtin (PR #3015)
+> - Build env vars: `SOLCHT_SOURCE_MAP`, `NO_SOLC_SELECT` (PR #2942)
+> 
+> 0.11.5 (16 ene 2026): `reentrancy-balance` detector, build setuptools→hatchling+uv (rompe `pip install -e .`), removió `codex`, custom storage layout (PR #2863), Python 3.10+ requerido.
+> 0.11.4: `unindexed-event-address`, CLZ EVM.
+> 0.11.1: call-stack info para loop detectors.
+> 0.11.0: 7 detectores oracle + `entry-points`/`cheatcode` printers.
 
 >
 > **OpenZeppelin Contracts v5.6.0 (13 jun 2026):** Breaking change relevante para Slither FP. `ERC1967Proxy` y `TransparentUpgradeableProxy` ahora **OBLIGATORIO** inicializar durante construcción — deployment revierte con `ERC1967ProxyUninitialized` si no hay `initialize()` — [OZ v5.6.0 release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.0). CryptoDuels usa UUPS (no afecta directamente), pero si se importan contratos que usan ERC1967Proxy directamente, Slither detectará `missing-calls` / `missing-init-modifier` como **reales**, no FPs.
@@ -36,10 +50,11 @@ scope: contracts
 ## Prerequisites
 
 - **Python 3.10+** (requerido desde Slither 0.11.5; soportado hasta 3.14)
-- **slither-analyzer 0.11.5+**: `pip3 install slither-analyzer` o `uv tool install slither-analyzer`
+- **slither-analyzer 0.11.6+**: `pip3 install slither-analyzer` o `uv tool install slither-analyzer`
 - **solc 0.8.28**: `solc-select install 0.8.28 && solc-select use 0.8.28`
 - Contratos deben compilar limpios antes de Slither
 - Solidity 0.8.28 tiene bug conocido (0.8.28–0.8.33) con IR pipeline en transient storage
+- Docker: Ubuntu Noble + uv (0.11.6, PR #2966)
 
 ---
 
@@ -66,7 +81,7 @@ cd contracts && slither .
 ### Focused security scan
 
 ```bash
-cd contracts && slither . --detect reentrancy-eth,reentrancy-no-eth,reentrancy-balance,unprotected-upgrade,arbitrary-send-erc20,unchecked-transfer,controlled-delegatecall,locked-ether,costly-loop,unindexed-event-address
+cd contracts && slither . --detect reentrancy-eth,reentrancy-no-eth,reentrancy-balance,msg-value-in-nonpayable,unprotected-upgrade,arbitrary-send-erc20,unchecked-transfer,controlled-delegatecall,locked-ether,costly-loop,unindexed-event-address
 ```
 
 ### Exclude OpenZeppelin false positives
@@ -154,10 +169,8 @@ Create `contracts/slither.config.json`:
 > **Advanced config (0.11.x):** `triage_database`, `generate_patches`, `fail_on`, `show_ignored_findings`.
 > **Note (0.11.5):** `codex` detector REMOVED (PR #2853) — ya no aparece en `--list-detectors`. No lo busques.
 > **SARIF:** `slither . --sarif results.sarif` para GitHub Code Scanning.
-> **Hardhat v3 (0.11.6):** crytic-compile soporta oficialmente Hardhat 3 (PR #3043).
+> **Hardhat 3 gotcha:** crytic-compile aún no soporta oficialmente Hardhat 3. Fuerza con `crytic-compile . --compile-force-framework hardhat`.
 > **Build migration (0.11.5):** Slither migró de setuptools→hatchling+uv (PR #2849). `pip install -e .` en dev mode rota. Usa `pip install slither-analyzer` o `uv tool install slither-analyzer` para producción.
-> **Config alternativa (0.11.6):** `slither.conf.json` aceptado como alternativa a `slither.config.json` (PR #3011).
-> **Flags nuevos (0.11.6):** `--exclude-location` (#2872) para ignorar por ubicación de archivo; `--timing` (#2928) para reportar tiempo por detector; `--warn-unused-ignores` (#2921) para alertar sobre suppressions que no generaron hallazgos.
 
 ---
 
@@ -170,7 +183,8 @@ Create `contracts/slither.config.json`:
 | `reentrancy-eth` | Reentrancy on ETH transfers | `withdraw()`, `cancelDuel()` — external calls before state updates |
 | `reentrancy-no-eth` | Reentrancy without ETH | State changes in `_fulfillRandomSeed` VRF callback |
 | `reentrancy-balance` | Stale balance read before external call (#2919) | USDC balance reads before/after transfers — verify CEI |
-| `unprotected-upgrade` | UUPS upgrade callable by anyone | `_authorizeUpgrade` must have `onlyOwner` |
+| `msg-value-in-nonpayable` | `msg.value` used in nonpayable function (0.11.6, PR #2923) | Detect accidental `msg.value` usage — CryptoDuels VRF fee uses `msg.value` in payable constructor only |
+| `unprotected-upgrade` | UUPS upgrade callable by anyone | `_authorizeUpgrade` must have `onlyOwner`; 0.11.6 accepts `onlyDelegateCall` as protected modifier (PR #3014) |
 | `arbitrary-send-erc20` | Unauthorized `transferFrom` calls | USDC handling — `msg.sender` must be validated as `from` |
 | `unchecked-transfer` | Transfer return value not checked | Verify all USDC calls use SafeERC20 |
 | `controlled-delegatecall` | User-controlled `delegatecall` | UUPS proxy — custom code is not safe |
@@ -183,10 +197,9 @@ Create `contracts/slither.config.json`:
 |----------|---------------|----------------------|
 | `tx-origin` | `tx.origin` used for auth | Must never appear |
 | `locked-ether` | ETH stuck with no withdraw | VRF fee handling — contract receives ETH for `msg.value` |
-| `divide-before-multiply` | Precision loss from integer division | Fee calculation: `fee = (2 * entryAmount * feeBps) / 10000` — FP fix in 0.11.6 (#3040) |
+| `divide-before-multiply` | Precision loss from integer division | Fee calculation: `fee = (2 * entryAmount * feeBps) / 10000` |
 | `costly-loop` | Expensive ops in loops — may cause out-of-gas | Tier iteration, player lists; 0.11.1+ adds call-stack trace |
 | `unindexed-event-address` | Address params in events not indexed (0.11.4) | All player/operator addresses should be indexed |
-| `msg-value-in-nonpayable` | `msg.value` sent to nonpayable function (#2923) | Ronin EIP-1559: verify no ETH sent to nonpayable functions |
 
 ### Low / Informational — Review but Rarely Block
 
@@ -195,7 +208,7 @@ Create `contracts/slither.config.json`:
 | `naming-convention` | Non-standard naming | `__gap` storage gaps are intentional — FP |
 | `missing-zero-check` | No zero-address validation | `initialize()` pattern differs from constructors |
 | `too-many-digits` | Large numeric literals | Tier amounts in wei — expected |
-| `dead-code` | Unreachable functions | May indicate unused game resolvers; FP fix for certain patterns in 0.11.6 (#2905, #2951) |
+| `dead-code` | Unreachable functions | May indicate unused game resolvers |
 
 ---
 
@@ -291,7 +304,7 @@ function withdraw(uint256 amount) external nonReentrant {
 | Bulk `// slither-disable` without justification | Creates audit debt | Every suppression needs written reason |
 | Running on dirty compilation cache | Phantom findings | `npx hardhat clean && compile` first |
 | Trusting Slither alone for UUPS | Misses storage collision | Complement with `slither-check-upgradeability` |
-| Using `pip install -e .` for Slither 0.11.5+ | Build migrated to hatchling+uv (PR #2849) | Use `pip install slither-analyzer` or `uv tool install` |
+| Using `pip install -e .` for Slither 0.11.6+ | Build migrated to hatchling+uv (PR #2849); Docker now Ubuntu Noble + uv (PR #2966) | Use `pip install slither-analyzer` or `uv tool install` |
 
 ---
 
@@ -324,8 +337,22 @@ function withdraw(uint256 amount) external nonReentrant {
 | `human-summary` | `slither . --print human-summary` | Contract complexity overview |
 | `entry-points` | `slither . --print entry-points` | Attack surface mapping (0.11.0+) |
 | `cheatcode` | `slither . --print cheatcode` | Verify no cheatcodes in production (0.11.0+) |
-| `c3-linearization` | `slither . --print c3-linearization` | Inheritance resolution order (#2917) |
-| `slither-read-storage` | `slither . --print slither-read-storage` | Read constants/immutable values (#2920) |
+| `c3-linearization` | `slither . --print c3-linearization` | Constructor call order / inheritance chain (0.11.6, PR #2917) |
+
+### 0.11.6 New CLI Flags
+
+| Flag | Purpose | Source |
+|------|---------|--------|
+| `--timing` | Performance breakdown per detector/phase | PR #2928 |
+| `--exclude-location` | Omit file locations from output (compact) | PR #2872 |
+| `--warn-unused-ignores` | Warn when `slither-disable` is unnecessary | PR #2921 |
+
+### Environment Variables (0.11.6+)
+
+| Variable | Purpose | Source |
+|----------|---------|--------|
+| `SOLCHT_SOURCE_MAP` | Enable solc source maps output | PR #2942 |
+| `NO_SOLC_SELECT` | Skip solc-select, use system solc | PR #2942 |
 
 ---
 
@@ -372,7 +399,7 @@ cd contracts && slither-check-upgradeability . CryptoDuelsVault
 # SARIF export for CI
 cd contracts && slither . --sarif slither.sarif
 
-# List all detectors (90+ as of 0.11.6; codex removed in 0.11.5)
+# List all detectors (codex removed in 0.11.5, msg-value-in-nonpayable added in 0.11.6 — net count unchanged)
 slither --list-detectors
 
 # Install/update
@@ -390,8 +417,18 @@ uv pip install --upgrade slither-analyzer
 - [Slither detector docs](https://github.com/crytic/slither/wiki/Detector-Documentation) — Full detector catalog
 - [slither-mcp](https://github.com/trailofbits/slither-mcp) — MCP server for LLM integration
 - [OZ slither.config.json](https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/slither.config.json) — Reference config
+- [Slither 0.11.6 release](https://github.com/crytic/slither/releases/tag/0.11.6) — msg-value-in-nonpayable, C3-linearization printer, --timing/--exclude-location/--warn-unused-ignores, FP fixes, transitive closure perf, Ubuntu Noble Docker, SOLCHT_SOURCE_MAP env vars, Solidity 0.8.35 erc7201 builtin
 - [Slither 0.11.5 release](https://github.com/crytic/slither/releases/tag/0.11.5) — Python 3.10+, hatchling build, codex removal, reentrancy-balance, custom storage layout
-- [Slither 0.11.6 release](https://github.com/crytic/slither/releases/tag/0.11.6) — Hardhat v3 support (#3043), msg-value-in-nonpayable (#2923), C3 linearization (#2917), slither-read-storage (#2920), slither.conf.json (#3011), --exclude-location (#2872), --timing (#2928), --warn-unused-ignores (#2921), FP fixes (#3040, #3035, #2905, #2951, #3038, #3014), 17-27% faster (#2932), Docker Noble (#2966), Solidity 0.8.35 ERC7201 (#3015)
+- [Slither PR #2923](https://github.com/crytic/slither/pull/2923) — msg-value-in-nonpayable detector
+- [Slither PR #2917](https://github.com/crytic/slither/pull/2917) — C3-linearization printer
+- [Slither PR #3014](https://github.com/crytic/slither/pull/3014) — unprotected-upgrade accepts onlyDelegateCall modifier
+- [Slither PR #2928](https://github.com/crytic/slither/pull/2928) — --timing performance breakdown flag
+- [Slither PR #2872](https://github.com/crytic/slither/pull/2872) — --exclude-location flag
+- [Slither PR #2921](https://github.com/crytic/slither/pull/2921) — --warn-unused-ignores flag
+- [Slither PR #2932](https://github.com/crytic/slither/pull/2932) — transitive closure 17-27% performance improvement
+- [Slither PR #2966](https://github.com/crytic/slither/pull/2966) — Docker migration: Ubuntu Noble + uv
+- [Slither PR #3015](https://github.com/crytic/slither/pull/3015) — Solidity 0.8.35 erc7201 comptime builtin support
+- [Slither PR #2942](https://github.com/crytic/slither/pull/2942) — SOLCHT_SOURCE_MAP, NO_SOLC_SELECT env vars
 - [Slither PR #2849](https://github.com/crytic/slither/pull/2849) — Build migration setuptools→hatchling+uv (breaks pip install -e .)
 - [Slither PR #2853](https://github.com/crytic/slither/pull/2853) — Codex detector removed
 - [Slither PR #2863](https://github.com/crytic/slither/pull/2863) — Custom storage layout support (custom-storage-layout detector)

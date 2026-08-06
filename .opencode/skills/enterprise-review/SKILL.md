@@ -105,7 +105,7 @@ Cuando `gentle-ai` está instalado y `mode` = `enabled`, el motor de review para
 
 **P1 — `review status`**: determinar next_transition.
 ```bash
-gentle-ai review status --cwd Z:\DEV\cryptoduels --contract gentle-ai.review-integration/v2 --next-transition
+gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --next-transition
 ```
 Devuelve JSON con `kind: execute` (→ `review.start`), `kind: collect` (→ `capture-result`), o `kind: stop`. **Rutea SOLO desde `next_transition`** — nunca hardcodees pasos del lifecycle.
 
@@ -137,9 +137,9 @@ Cierre con manifests ordenados por lens.
 
 **P5 — `review validate`** (gates de delivery, Fase Final):
 ```bash
-gentle-ai review validate --gate pre-commit --cwd Z:\DEV\cryptoduels
-gentle-ai review validate --gate pre-push    --cwd Z:\DEV\cryptoduels
-gentle-ai review validate --gate pre-pr      --cwd Z:\DEV\cryptoduels
+gentle-ai review validate --gate pre-commit --cwd <repo-root>
+gentle-ai review validate --gate pre-push    --cwd <repo-root>
+gentle-ai review validate --gate pre-pr      --cwd <repo-root>
 ```
 `exit 0` = receipt OK → continuar. `exit != 0` = receipt missing/invalid/invalidated → NO ship por ese gate.
 
@@ -765,7 +765,7 @@ Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope d
 **Antes de cualquier ship**: verificar receipt.
 
 ```bash
-gentle-ai review validate --gate pre-commit --cwd Z:\DEV\cryptoduels
+gentle-ai review validate --gate pre-commit --cwd <repo-root>
 # exit 0 → receipt OK (CLEARED)
 # exit != 0 → receipt missing/invalid/invalidated → NO SHIP
 # disabled/unmanaged → delivery: disabled/unmanaged (ver F.1 flujo paso 3)

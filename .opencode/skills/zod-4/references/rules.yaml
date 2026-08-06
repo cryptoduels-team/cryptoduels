@@ -45,6 +45,13 @@ rules:
     description: "Zod v4 z.record() requires 2 arguments (key + value schema) — single-arg removed"
     severity: error
 
+  - id: zod-4/loose-record
+    type: pattern
+    target: "**/*.ts"
+    expect: "looseRecord|partialRecord"
+    description: "For optional-key records, prefer z.looseRecord() in Zod v4 (replaces v3 z.partialRecord())"
+    severity: info
+
   - id: zod-4/stringbool-env
     type: pattern
     target: "packages/shared/src/env.ts"

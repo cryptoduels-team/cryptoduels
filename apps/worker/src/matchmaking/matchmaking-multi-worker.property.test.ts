@@ -11,14 +11,15 @@
  *   non-atomic two-call equivalent (ZRANGE + ZREM + SADD) — concurrent ticks
  *   would each see the same head pair before either removed it.
  *
- * CAVEAT — ioredis-mock concurrency limitation: the mock does NOT execute Lua
- * atomically under Promise.all(); concurrent EVAL calls interleave and produce
- * impossible counterexamples (e.g., 3 matches from 5 players). Real Redis
- * guarantees Lua atomicity per the spec. Therefore this suite uses SEQUENTIAL
- * cross-worker patterns — each worker awaits its previous call before the
- * next — which validates:
+ * CAVEAT — mock-redis-store concurrency limitation: the mock does NOT execute
+ * Lua atomically under Promise.all(); concurrent EVAL calls interleave and
+ * produce impossible counterexamples (e.g., 3 matches from 5 players). Real
+ * Redis guarantees Lua atomicity per the spec. Therefore this suite uses
+ * SEQUENTIAL cross-worker patterns — each worker awaits its previous call
+ * before the next — which validates:
  *   1. State coherence between two queue instances on the same backend
- *   2. Cross-worker clearDuel pair release (pair invariant survives instance switch)
+ *   2. Cross-worker clearDuel pair release (pair invariant survives instance
+ *      switch)
  *   3. Drain consistency when ownership of tryMatch alternates
  *
  * For genuine wire-level concurrency, testcontainers + real Redis under load
@@ -29,10 +30,10 @@
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
 import type { Redis } from 'ioredis';
-import RedisMock from 'ioredis-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MatchResult } from '../infra/interfaces.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 // Silence test logs
 vi.mock('../logger.js', () => ({
@@ -64,7 +65,7 @@ describe('INV-Q7 — Multi-worker atomic pair (Redis-backed)', () => {
   beforeEach(async () => {
     // Single Redis backend shared by two "worker" instances —
     // simulates two Railway replicas hitting the same Redis.
-    redis = new RedisMock() as unknown as Redis;
+    redis = createMockRedis() as unknown as Redis;
     workerA = new RedisMatchmakingQueue(redis);
     workerB = new RedisMatchmakingQueue(redis);
     await workerA.clear();
@@ -81,9 +82,9 @@ describe('INV-Q7 — Multi-worker atomic pair (Redis-backed)', () => {
         arbGameType,
         arbTierId,
         async (addresses, gameType, tierId) => {
-          // Fresh backend per run + explicit clear — ioredis-mock leaks
-          // state between RedisMock instances unless flushed.
-          const r = new RedisMock() as unknown as Redis;
+          // Fresh backend per run + explicit clear — mock-redis-store leaks
+          // state between instances unless flushed.
+          const r = createMockRedis() as unknown as Redis;
           const wA = new RedisMatchmakingQueue(r);
           const wB = new RedisMatchmakingQueue(r);
           await wA.clear();

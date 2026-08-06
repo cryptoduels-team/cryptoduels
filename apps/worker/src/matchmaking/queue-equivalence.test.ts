@@ -7,11 +7,11 @@
  */
 
 import type { Redis } from 'ioredis';
-import RedisMock from 'ioredis-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { MatchmakingQueue } from './queue.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 // Stub loggers — both implementations call logger.*
 vi.mock('../logger.js', () => ({
@@ -37,7 +37,7 @@ describe('Queue equivalence: in-memory vs Redis', () => {
 
   beforeEach(async () => {
     memQueue = new MatchmakingQueue();
-    redis = new RedisMock() as unknown as Redis;
+    redis = createMockRedis() as unknown as Redis;
     redisQueue = new RedisMatchmakingQueue(redis);
     await redisQueue.clear();
   });

@@ -52,7 +52,7 @@ Si hay `bot_consent:*` no-cero con flag OFF → **bug grave**. Investigar antes 
 ### 3. Tests verdes en la rama desplegada
 
 ```bash
-cd Z:/DEV/cryptoduels
+cd <repo-root>
 pnpm --filter worker test     # 1114/1114
 pnpm --filter shared test     # 62/62
 pnpm --filter web test        # 1554/1554
