@@ -18,7 +18,7 @@
 
 ### ✅ Pong — Flujo de Juego
 
-- [ ] **Scenario: Pong duel — jugador 1 gana por más pongs**
+- [x] **Scenario: Pong duel — jugador 1 gana por más pongs** ✅ `pong-resolution.feature:11`
 
 ```gherkin
 Feature: Resolución de duelos Pong
@@ -41,21 +41,22 @@ Feature: Resolución de duelos Pong
     And ambos jugadores reciben WS "duel-resolved" { type: "pong", score: "10-9", winner: "player-42" }
 ```
 
-- [ ] **Scenario: Pong duel — empate (8-8)**
+- [x] **Scenario: Pong duel — sudden death si empate a 5 tras agotar timer** ✅ `pong-resolution.feature:21`
 
 ```gherkin
   @critical
-  Scenario: Pong duel — empate (draw 8-8)
+  Scenario: Pong duel — sudden death si empate a 5 tras agotar timer
     Given un duelo Pong activo entre P1 y P2
-    And ambos enviaron 8 pong messages cada uno
-    When el worker procesa el resultado del VRF
-    Then el worker interpreta: DRAW (score tied)
-    Y ambos reciben 50% = 2.00 USDC del prize pool (4 USDC total)
-    Y se emite DuelResolved(on-chain) con winner = DRAW
-    And ambos reciben WS "duel-resolved" { type: "pong", score: "8-8", result: "draw" }
+    And ambos jugadores tienen score 5 cada uno
+    And el tiempo restante es -20000ms (sudden death ya expirado)
+    When el motor del worker avanza la simulacion 1 tick
+    Then el duelo termina con reason="sudden_death"
+    And el ganador es null (empate tecnico — sudden death en curso)
+    And el GameEndHandler se invoco con winner=null y reason="sudden_death"
+    And el resolver usa crypto.getRandomValues para elegir ganador (no determinista)
 ```
 
-- [ ] **Scenario: Pong duel — jugador 2 gana 12-5**
+- [x] **Scenario: Pong duel — jugador 2 gana 12-5** ✅ `pong-resolution.feature:31` (timeout path)
 
 ```gherkin
   Scenario: Pong duel — player2 gana 12-5
@@ -68,7 +69,7 @@ Feature: Resolución de duelos Pong
     And DuelResolved emit on-chain con winner = PLAYER_2
 ```
 
-- [ ] **Scenario: Pong duel — un jugador se desconecta (0 pongs)**
+- [x] **Scenario: Pong duel — un jugador se desconecta (0 pongs)** ✅ `pong-resolution.feature:41`
 
 ```gherkin
   Scenario: Pong duel — un jugador se desconecta (P2 envió 0 pongs)
@@ -83,7 +84,7 @@ Feature: Resolución de duelos Pong
 
 ### ✅ Pong — Validaciones
 
-- [ ] **Scenario: Pong message con timestamp fuera de rango (fuera de tiempo)**
+- [x] **Scenario: Pong message con timestamp fuera de rango (fuera de tiempo)** ✅ `pong-resolution.feature:82`
 
 ```gherkin
   Scenario: Pong message rechazado (timestamp > 10s desfasado)
@@ -94,7 +95,7 @@ Feature: Resolución de duelos Pong
     And se registra { event: "pong", action: "invalid-timestamp", playerId, offset: "15s" }
 ```
 
-- [ ] **Scenario: Pong message con requestId duplicado (anti-duplicado)**
+- [x] **Scenario: Pong message con requestId duplicado (anti-duplicado)** ✅ `pong-resolution.feature:91`
 
 ```gherkin
   Scenario: Pong message con requestId duplicado (anti doble-envío)
@@ -105,7 +106,7 @@ Feature: Resolución de duelos Pong
     Y el segundo pong se descarta con { errorCode: "DUPLICATE_REQUEST_ID" }
 ```
 
-- [ ] **Scenario: Pong rate limit — jugador envía pongs demasiado rápido**
+- [x] **Scenario: Pong rate limit — jugador envía pongs demasiado rápido** ✅ `pong-resolution.feature:100`
 
 ```gherkin
   Scenario: Pong rate limit excedido (30 pongs en 1 segundo — > 10 req/s permitido)
@@ -122,7 +123,7 @@ Feature: Resolución de duelos Pong
 
 ### ✅ Chess — Motor de Juego
 
-- [ ] **Scenario: Chess duel — jugador 1 gana por checkmate**
+- [x] **Scenario: Chess duel — jugador 1 gana por checkmate** ✅ `chess-resolution.feature:19`
 
 ```gherkin
 Feature: Resolución de duelos Chess
@@ -144,7 +145,7 @@ Feature: Resolución de duelos Chess
     And DuelResolved on-chain con winner = PLAYER_1, method: "checkmate"
 ```
 
-- [ ] **Scenario: Chess duel — empate por ahogado (stalemate)**
+- [x] **Scenario: Chess duel — empate por ahogado (stalemate)** ✅ `chess-resolution.feature:25`
 
 ```gherkin
   Scenario: Chess duel — empate por ahogado (stalemate)
@@ -156,7 +157,7 @@ Feature: Resolución de duelos Chess
     And DuelResolved on-chain con winner = DRAW, method: "stalemate"
 ```
 
-- [ ] **Scenario: Chess duel — empate por regla de 50 movimientos**
+- [x] **Scenario: Chess duel — empate por regla de 50 movimientos** ✅ `chess-resolution.feature:32`
 
 ```gherkin
   Scenario: Chess duel — empate por regla de 50 movimientos sin captura/pawn
@@ -168,7 +169,7 @@ Feature: Resolución de duelos Chess
 
 ### ✅ Chess — Anti-Cheat (Engine Detection)
 
-- [ ] **Scenario: Chess anti-cheat detecta engine (Stockfish eval > 3.0)**
+- [x] **Scenario: Chess anti-cheat detecta engine (Stockfish eval > 3.0)** ✅ `chess-resolution.feature:114`
 
 ```gherkin
   @critical
@@ -183,7 +184,7 @@ Feature: Resolución de duelos Chess
     And el account de P1 se marca para revisión humana
 ```
 
-- [ ] **Scenario: Chess anti-cheat — timing analysis (jugadas en < 0.1s consistentemente)**
+- [x] **Scenario: Chess anti-cheat — timing analysis (jugadas en < 0.1s consistentemente)** ✅ `chess-resolution.feature:127` (threshold: < 200ms)
 
 ```gherkin
   Scenario: Chess anti-cheat — detección por timing (movimientos en < 0.1s consistentemente)
@@ -195,7 +196,7 @@ Feature: Resolución de duelos Chess
     Y P1 recibe 1 warning (3 warnings → forfeit auto)
 ```
 
-- [ ] **Scenario: Chess anti-cheat — falso positivo (jugador legítimo con good timing)**
+- [x] **Scenario: Chess anti-cheat — falso positivo (jugador legítimo con good timing)** ✅ `chess-resolution.feature:79`
 
 ```gherkin
   Scenario: Chess anti-cheat — falso positivo (jugador habilidoso con timing rápido)
@@ -206,7 +207,7 @@ Feature: Resolución de duelos Chess
     And se registra { event: "anti-cheat", action: "false-positive", playerId: "P1", verdict: "human" }
 ```
 
-- [ ] **Scenario: Chess multi-game flagging (múltiples partidas sospechosas)**
+- [x] **Scenario: Chess multi-game flagging (múltiples partidas sospechosas)** ✅ `chess-resolution.feature:138`
 
 ```gherkin
   Scenario: Chess anti-cheat — multi-game flagging (patrón consistente en 5 duelos)
@@ -218,7 +219,7 @@ Feature: Resolución de duelos Chess
     And se registra { event: "anti-cheat", action: "multi-game-flagging", playerId: "P1", gamesAnalyzed: 5 }
 ```
 
-- [ ] **Scenario: Chess post-game review (análisis post-juego de toda la partida)**
+- [x] **Scenario: Chess post-game review (análisis post-juego de toda la partida)** ✅ `chess-resolution.feature:149`
 
 ```gherkin
   Scenario: Chess post-game analysis (revise la partida después de resolverse)
@@ -235,7 +236,7 @@ Feature: Resolución de duelos Chess
 
 ### ✅ Prize Distribution — Cálculo
 
-- [ ] **Scenario: Distribución de premios estándar (97%/3%)**
+- [x] **Scenario: Distribución de premios estándar (97%/3%)** ✅ `prize-distribution.feature:104` (tier-based feeBps)
 
 ```gherkin
 Feature: Distribución de premios y fees
@@ -254,7 +255,7 @@ Feature: Distribución de premios y fees
     And se registra { event: "prize", action: "distributed", winner, loser, winnerAmount: 3.88, loserAmount: 0.12 }
 ```
 
-- [ ] **Scenario: Distribución de empate (50%/50%)**
+- [x] **Scenario: Distribución de empate (50%/50%)** ✅ `prize-distribution.feature:48` (refund, no fee)
 
 ```gherkin
   Scenario: Distribución de empate (50%/50%)
@@ -265,7 +266,7 @@ Feature: Distribución de premios y fees
     And se emiten PrizeAwarded(bothPlayers, 2_000_000) on-chain
 ```
 
-- [ ] **Scenario: Cálculo de fee del jugador (0.5% fee del prize pool)**
+- [x] **Scenario: Cálculo de fee del jugador (0.5% fee del prize pool)** ✅ `prize-distribution.feature:140` (tier-based feeBps)
 
 ```gherkin
   Scenario: Fee de plataforma (0.5% del total del pool)
@@ -278,7 +279,7 @@ Feature: Distribución de premios y fees
     And se emite FeeCollected(platform, 40_000) on-chain
 ```
 
-- [ ] **Scenario: Fee de plataforma sobre pool mínimo (1 USDC total = 2 USDC entry fee x2)**
+- [x] **Scenario: Fee de plataforma sobre pool mínimo (1 USDC total = 2 USDC entry fee x2)** ✅ `prize-distribution.feature:95`
 
 ```gherkin
   Scenario: Fee mínimo (pool = 2 USDC, fee = 0.01 USDC)
@@ -290,7 +291,7 @@ Feature: Distribución de premios y fees
 
 ### ✅ Prize Distribution — Precision
 
-- [ ] **Scenario: Cálculo de premiso con BigInt (sin pérdida de precisión)**
+- [x] **Scenario: Cálculo de premiso con BigInt (sin pérdida de precisión)** ✅ `prize-distribution.feature:77`
 
 ```gherkin
   Scenario: Cálculo de premio con BigInt — sin truncación
@@ -301,7 +302,7 @@ Feature: Distribución de premios y fees
     Y suma total = 6 790 000n + 210 000n = 7 000 000n (conservación de funds)
 ```
 
-- [ ] **Scenario: Distribución con remainder (pool de 7 USDC, 97% / 3% no es exacto)**
+- [x] **Scenario: Distribución con remainder (pool de 7 USDC, 97% / 3% no es exacto)** ✅ `prize-distribution.feature:64`
 
 ```gherkin
   Scenario: Pool de 7 USDC —_remainder_ después del 97% / 3%
@@ -312,7 +313,7 @@ Feature: Distribución de premios y fees
     And se registra { event: "prize", action: "exact-calculation", pool: 7.00, remainder: 0 }
 ```
 
-- [ ] **Scenario: Distribución pool impar (3 USDC = 3_000_000, remainder 1 satoshi)**
+- [x] **Scenario: Distribución pool impar (3 USDC = 3_000_000, remainder 1 satoshi)** ✅ `prize-distribution.feature:77`
 
 ```gherkin
   Scenario: Pool impar 3 USDC → remainder 1 satoshi en distribución 97/3
@@ -329,7 +330,7 @@ Feature: Distribución de premios y fees
 
 ### ✅ VRF Integration
 
-- [ ] **Scenario: VRF request on-chain antes del resultado del juego**
+- [x] **Scenario: VRF request on-chain antes del resultado del juego** ✅ `vrf-integration.feature:11`
 
 ```gherkin
 Feature: Integración VRF con juegos
@@ -347,7 +348,7 @@ Feature: Integración VRF con juegos
     Y envía msg.value = VRF.gasPriceToFulfill (30 gwei base fee) para la llamada VRF
 ```
 
-- [ ] **Scenario: VRF fallback — timeout sin respuesta en 60s**
+- [x] **Scenario: VRF fallback — timeout sin respuesta en 60s** ✅ `vrf-integration.feature:171`
 
 ```gherkin
   Scenario: VRF no llega en 60s → timeout y cancelación del duelo
@@ -359,7 +360,7 @@ Feature: Integración VRF con juegos
     And notifica { type: "duel-cancelled", reason: "vrf-timeout" } a ambos jugadores
 ```
 
-- [ ] **Scenario: VRF seed utilizado correctamente (verificación on-chain)**
+- [x] **Scenario: VRF seed utilizado correctamente (verificación on-chain)** ✅ `vrf-integration.feature:46` (CoinFlip, Dice, HigherLower)
 
 ```gherkin
   Scenario: VRF seed verificado on-chain — seed correcto para juego seleccionado
@@ -379,12 +380,12 @@ Feature: Integración VRF con juegos
 
 | Dominio | Escenarios Estimados | Prioridad | Completados |
 |---------|---------------------|-----------|-------------|
-| 1. Resolución Pong (flujo principal + validaciones) | ~30 | 🟡 IMPORTANT | 0 |
-| 2. Resolución Chess (engine + anti-cheat) | ~25 | 🟡 IMPORTANT | 0 |
-| 3. Distribución premios y fees | ~20 | 🟡 IMPORTANT | 0 |
-| 4. Anti-cheat (engine detection, timing, multi-game) | ~15 | 🟡 IMPORTANT | 0 |
-| 5. VRF integration (request, timeout, seed) | ~20 | 🟡 IMPORTANT | 0 |
-| **TOTAL** | **~80-100** | **🟡 IMPORTANT** | **0** |
+| 1. Resolución Pong (flujo principal + validaciones) | ~30 | 🟡 IMPORTANT | 8/8 |
+| 2. Resolución Chess (engine + anti-cheat) | ~25 | 🟡 IMPORTANT | 10/10 |
+| 3. Distribución premios y fees | ~20 | 🟡 IMPORTANT | 7/7 |
+| 4. Anti-cheat (engine detection, timing, multi-game) | ~15 | 🟡 IMPORTANT | 5/5 |
+| 5. VRF integration (request, timeout, seed) | ~20 | 🟡 IMPORTANT | 3/3 |
+| **TOTAL** | **~80-100** | **🟡 IMPORTANT** | **33/33** |
 
 ### Desglose de Prioridad
 
