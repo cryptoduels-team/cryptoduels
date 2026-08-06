@@ -3,6 +3,7 @@
 import { Circle, Clock, Crown, GameController, Lightning, Sword } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { m } from 'motion/react';
 import { Suspense, useEffect, useOptimistic, useState, useTransition } from 'react';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
@@ -14,6 +15,48 @@ import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { useWallet } from '@/wallet/context/WalletContext';
 
+// ─── Stagger variants for game card list (D3: staggered orchestration) ───
+// Parent and children MUST reside in the identical Client Component tree.
+// Stagger delay: 80ms between items. Each child uses spring physics.
+const gameListVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.08,
+    },
+  },
+};
+
+const gameCardVariants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: 'spring' as const, stiffness: 200, damping: 20 },
+  },
+};
+
+// ─── scheduler.yield helper (D5: INP budget) ───
+// Wraps long tasks so the browser can paint before heavy work.
+// scheduler.yield() is available in Chrome 87+, Edge 87+.
+// Falls back to requestIdleCallback with timeout, or direct execution.
+function yieldSchedule<T extends (...args: Parameters<T>) => void>(fn: T, ...args: Parameters<T>): void {
+  if (typeof scheduler !== 'undefined' && 'yield' in scheduler) {
+    // Chrome 87+ / Edge 87+ — yields to browser paint cycle
+    // scheduler.yield not yet in TypeScript lib — typed assertion
+    (scheduler as { yield: (cb: () => void) => void }).yield(() => fn(...args));
+  } else if ('requestIdleCallback' in window) {
+    // Fallback: requestIdleCallback with 100ms timeout
+    // ensures the work still runs even if no idle period is available
+    window.requestIdleCallback(() => fn(...args), { timeout: 100 });
+  } else {
+    // Last resort: direct execution (blocks main thread)
+    fn(...args);
+  }
+}
+
+// ─── Pure helper: resolveTierParam ───
 function resolveTierParam(param: string | null, tiers: readonly MockTier[]): number | null {
   if (param === null) return null;
   const asNum = Number(param);
@@ -21,6 +64,7 @@ function resolveTierParam(param: string | null, tiers: readonly MockTier[]): num
   return null;
 }
 
+// ─── LobbyContentSkeleton ───
 function LobbyContentSkeleton() {
   return (
     <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
@@ -75,7 +119,6 @@ function LobbyContentInner() {
   // Do NOT destructure `get` — URLSearchParams.get is a prototype method whose
   // `this` binding is lost when extracted, throwing TypeError: Illegal
   // invocation at call time. Keep the URLSearchParams instance bound.
-  // (engram bugfix/lobby-render-crash — surfaced when spec 03 unskipped.)
   const searchParams = useSearchParams();
   const { isConnected, openConnectModal } = useWallet();
 
@@ -97,17 +140,23 @@ function LobbyContentInner() {
     import('@/lobby/data/mock-lobby').then((mod) => setMockStats(mod.MOCK_STATS));
   }, []);
 
+  // D5: scheduler.yield — game mode selection yields to keep INP < 200ms
   function handleSelectMode(mode: GameMode) {
-    startTransition(() => {
-      setSelectedMode(mode);
-    });
+    yieldSchedule((m: GameMode) => {
+      startTransition(() => {
+        setSelectedMode(m);
+      });
+    }, mode);
   }
 
+  // D5: scheduler.yield — tier selection yields to keep INP < 200ms
   function handleSelectTier(tierId: number) {
-    setOptimisticTierId(tierId);
-    startTransition(() => {
-      setSelectedTierId(tierId);
-    });
+    yieldSchedule((id: number) => {
+      setOptimisticTierId(id);
+      startTransition(() => {
+        setSelectedTierId(id);
+      });
+    }, tierId);
   }
 
   function handleSearch() {
@@ -140,11 +189,15 @@ function LobbyContentInner() {
             <p className="text-[16px] text-text-secondary">{MODE_COPY[selectedMode].description}</p>
           </div>
 
-          <div
+          {/* D3: Staggered orchestration — container with staggerChildren */}
+          <m.div
             className="flex flex-col gap-3.5"
             role="radiogroup"
             aria-orientation="vertical"
             aria-label="Modo de juego"
+            variants={gameListVariants}
+            initial="hidden"
+            animate="visible"
           >
             <GameCard
               icon={Lightning}
@@ -153,6 +206,7 @@ function LobbyContentInner() {
               duration="~8 segundos"
               isActive={selectedMode === 'instant'}
               onClick={() => handleSelectMode('instant')}
+              variants={gameCardVariants}
             />
             <GameCard
               icon={Crown}
@@ -161,6 +215,7 @@ function LobbyContentInner() {
               duration="1 minuto bala"
               isActive={selectedMode === 'chess'}
               onClick={() => handleSelectMode('chess')}
+              variants={gameCardVariants}
             />
             <GameCard
               icon={GameController}
@@ -169,8 +224,9 @@ function LobbyContentInner() {
               duration="~1 minuto"
               isActive={selectedMode === 'pong'}
               onClick={() => handleSelectMode('pong')}
+              variants={gameCardVariants}
             />
-          </div>
+          </m.div>
         </div>
 
         {/* Right column — tier selection */}

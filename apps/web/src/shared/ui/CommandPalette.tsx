@@ -91,7 +91,7 @@ export function CommandPalette() {
             transition={spring.smooth}
           >
             <Command
-              className="overflow-hidden rounded-xl border border-[var(--nav-border)] bg-[var(--nav-glass)] shadow-lg backdrop-blur-xl"
+              className="overflow-hidden rounded-xl border border-[var(--nav-border)] bg-[var(--nav-glass)] shadow-lg backdrop-blur-xl ring-1 ring-white/5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
               label="Menú de comandos"
             >
               <Command.Input

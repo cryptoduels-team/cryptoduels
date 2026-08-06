@@ -37,7 +37,7 @@ export function TierCard({ tier, isSelected, onClick, disabled = false }: TierCa
           : undefined
       }
       className={cn(
-        'w-full rounded-[24px] border p-[16px] text-left transition-colors duration-200',
+        'w-full rounded-[24px] border p-4 text-left transition-colors duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         disabled
           ? 'border-border bg-background-surface opacity-50 cursor-not-allowed'
