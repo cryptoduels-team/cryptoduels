@@ -4,9 +4,13 @@ export function useScrollRestoration() {
   const positionRef = { x: 0, y: 0 };
 
   function save() {
-    positionRef.x = window.scrollX;
-    positionRef.y = window.scrollY;
-    sessionStorage.setItem(SCROLL_KEY, JSON.stringify(positionRef));
+    try {
+      positionRef.x = window.scrollX;
+      positionRef.y = window.scrollY;
+      sessionStorage.setItem(SCROLL_KEY, JSON.stringify(positionRef));
+    } catch {
+      // QuotaExceededError or private browsing — silently ignore
+    }
   }
 
   function restore() {
