@@ -10,18 +10,9 @@
  */
 
 import type { Redis } from 'ioredis';
-import RedisMock from 'ioredis-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Leaderboard } from './leaderboard.js';
-
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 // Keys (matches redis-patterns §3 key naming registry)
 const WINS_KEY = 'cryptoduels:leaderboard:wins';
@@ -36,8 +27,8 @@ describe('Leaderboard', () => {
   let lb: Leaderboard;
 
   beforeEach(async () => {
-    redis = new RedisMock() as unknown as Redis;
-    await redis.flushall(); // ioredis-mock shares state across instances
+    redis = createMockRedis() as unknown as Redis;
+    await redis.flushall(); // mock-redis-store shares state across instances
     lb = new Leaderboard(redis);
   });
 

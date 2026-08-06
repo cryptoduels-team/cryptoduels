@@ -7,7 +7,6 @@
  */
 
 import type { Redis } from 'ioredis';
-import RedisMock from 'ioredis-mock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -20,6 +19,8 @@ vi.mock('../logger.js', () => ({
     error: vi.fn(),
   },
 }));
+
+// Import inside test functions to avoid import-time side effects
 
 const _MAX_QUEUE_SIZE = 100;
 
@@ -45,8 +46,9 @@ describe('Item 1 — addPlayer rejects when queue at MAX_QUEUE_SIZE', () => {
 
   it('Q.2 — queue under MAX_QUEUE_SIZE, addPlayer succeeds', async () => {
     const { RedisMatchmakingQueue } = await import('./redis-queue.js');
+    const { createMockRedis } = await import('../testing/mock-redis-store.js');
 
-    const r = new RedisMock() as unknown as Redis;
+    const r = createMockRedis() as unknown as Redis;
     const q = new RedisMatchmakingQueue(r);
 
     // With default MAX_QUEUE_SIZE=100, adding a player must succeed.
@@ -77,7 +79,8 @@ describe('Item 1 — addPlayer rejects when queue at MAX_QUEUE_SIZE', () => {
 
 describe('Item 2 — expireStaleQueueEntries (tier-specific timeout)', () => {
   it('Q.4 — entry older than tier timeout removed from queue + player notified', async () => {
-    const r = new RedisMock() as unknown as Redis;
+    const { createMockRedis } = await import('../testing/mock-redis-store.js');
+    const r = createMockRedis() as unknown as Redis;
     const tierKey = 'cryptoduels:mm:queue:1:0';
     const now = Date.now();
 
@@ -97,7 +100,8 @@ describe('Item 2 — expireStaleQueueEntries (tier-specific timeout)', () => {
   });
 
   it('Q.5 — entry younger than tier timeout stays in queue', async () => {
-    const r = new RedisMock() as unknown as Redis;
+    const { createMockRedis } = await import('../testing/mock-redis-store.js');
+    const r = createMockRedis() as unknown as Redis;
     const tierKey = 'cryptoduels:mm:queue:1:0';
     const now = Date.now();
 
