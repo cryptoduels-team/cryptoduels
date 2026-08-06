@@ -97,7 +97,7 @@ Before(
   { tags: '@game-resolution and @pong' },
   function (this: BDDWorld) {
     /** Cast to PongScenarioState so the Before hook can assign. */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD world state assignment
     this.state.pong = {
       manager: null,
       state: null,

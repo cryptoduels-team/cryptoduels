@@ -306,3 +306,25 @@ WS events (game resolution)
   `chess:game_start` / `chess:game_over` — chess terminal messages.
   `pong:game_start` / `pong:state_snapshot` / `pong:game_over` — pong messages.
   `duel:cancelled` — cancellation with reason.
+
+---
+
+## Grill Gate Decisions (2026-08-05)
+
+### D1: Pong resolution — dual semantics
+Tick-based para game flow (simulación física real del motor).
+Message-count para validaciones (timestamp, rate-limit, dedup).
+Razón: el motor real usa tick-based; el roadmap describe message-count.
+Ambos ángulos son necesarios para cobertura completa.
+
+### D2: Step definition quality — code real obligatorio
+Cada step definition debe ejercer código production real.
+Spec-bypass stubs se reescriben o eliminan.
+Razón: BDD que pasa sin validar código real es ruido (falso positivo).
+Si un escenario no puede ejercer código real → unit test Vitest, no BDD.
+
+### D3: Anti-cheat — implementar todo (Phase 1 + Phase 2)
+Implementar ahora: engine detection (Stockfish post-game),
+multi-game scoring (Redis), post-game review.
+Razón: chess anti-cheat es @critical (fondos en juego).
+Phase 2 no puede esperar a post-launch para escenarios BDD.
