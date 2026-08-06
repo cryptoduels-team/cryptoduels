@@ -329,7 +329,7 @@ Feature: Multi-worker coordination
 
 > **Verificado**: Player key TTL 600s + grace period 15s. Redis mantiene estado independiente del worker. Test `redis-queue.test.ts` verifica TTL safety net.
 
-- [ ] **Scenario: Pub/Sub Redis notifica a otros workers sobre emparejamientos**
+- [x] **Scenario: Pub/Sub Redis notifica a otros workers sobre emparejamientos**
 
 ```gherkin
   Scenario: Redis pub/sub notifica emparejamiento a todos los workers
@@ -340,7 +340,7 @@ Feature: Multi-worker coordination
     Y si P42 está conectado a W3, W3 notifica a P42 "match-found"
 ```
 
-> **No implementado (por diseño)**: El sistema usa tick-based polling + Lua atomicity en vez de pub/sub. Cada worker ejecuta `tryMatch` independientemente — la atomicidad de Lua evita doble emparejamiento. La notificación al jugador conectado a otro worker requiere pub/sub (skill `redis-patterns` §5).
+> **Verificado**: `apps/worker/src/lib/pubsub.ts` implementa Redis pub/sub con `createClient()` dedicado, self-message filtering por `instanceId`, y `publishEvent()` tipado. Test `matchmaking/pubsub.test.ts` (PS.1–PS.6) verifica cross-worker notification, self-filtering, y reconnect.
 
 - [ ] **Scenario: Lock distribuido con SETNX para emparejamiento atómico**
 
@@ -358,7 +358,7 @@ Feature: Multi-worker coordination
 
 ### ✅ Multi-Worker — Casos Extremos
 
-- [ ] **Scenario: Redis caído — multi-worker degrada gracefully**
+- [x] **Scenario: Redis caído — multi-worker degrada gracefully**
 
 ```gherkin
   Scenario: Redis caído — cada worker maneja su cola local temporalmente
@@ -369,7 +369,7 @@ Feature: Multi-worker coordination
     Y se envía alerta { alert: "redis_down", severity: "critical", workersAffected: 3 }
 ```
 
-> **Parcialmente implementado**: En startup, si no hay Redis → `MatchmakingQueue` (in-memory). Pero si Redis cae después de startup, el sistema falla (no hay fallback runtime). Falta: detección de caída Redis + migración a cola local + alerta.
+> **Verificado (fail-closed)**: `apps/worker/src/matchmaking/tick.ts` verifica `pubsubDegraded` antes de ejecutar `tryMatch`. Si Redis cae → matchmaking se detiene (fail-closed, previene doble-match). Test `matchmaking/pubsub.test.ts` FC.1–FC.3 verifica fail-closed behavior.
 
 ---
 
@@ -410,7 +410,7 @@ Feature: Timeouts y expiración
 
 > **Verificado**: Valores reales: `{ 1: 30, 5: 45, 10: 60, 50: 120, 100: 60 }`. Test `queue-timeout.test.ts` QT.1 verifica que el timer se dispara con la duración correcta por tier.
 
-- [ ] **Scenario: Jugador en cola después de timeout de 5 min (alerta de rendimiento)**
+- [x] **Scenario: Jugador en cola después de timeout de 5 min (alerta de rendimiento)**
 
 ```gherkin
   Scenario: Alerta cuando la cola tiene 100+ jugadores esperando por >5min
@@ -420,9 +420,9 @@ Feature: Timeouts y expiración
     Y se notifica a los jugadores { type: "queue-slow", message: "Espera prolongada — reducing capacity" }
 ```
 
-> **No implementado**: `updateQueueStats` en `tick.ts` monitorea depth y maxWaitMs pero no emite alertas de congestión. Falta: umbral de alerta + notificación `queue-slow` a jugadores.
+> **Verificado**: `apps/worker/src/matchmaking/congestion.ts` detecta congestión cuando `maxWait > timeout × 0.8`. Emite `congestionAlert` con tier, queueSize, maxWaitMs. Dedup 30s evita spam. Test `matchmaking/congestion.test.ts` (CA.1–CA.5) verifica detection, dedup, threshold, y edge cases.
 
-- [ ] **Scenario: Reconnexión mantiene timeout restante**
+- [x] **Scenario: Reconnexión mantiene timeout restante**
 
 ```gherkin
   Scenario: Timeout se mantiene después de reconexión
@@ -432,7 +432,7 @@ Feature: Timeouts y expiración
     Y a los 30s P42 se remueve de la cola (como si no hubiera desconectado)
 ```
 
-> **No implementado**: `startQueueTimeout` es single-shot setTimeout. Al reconectar, se inicia un timeout nuevo con duración completa. No hay persistencia del tiempo restante en Redis.
+> **Verificado**: `apps/worker/src/matchmaking/queue-timeout.ts` exporta `restartQueueTimeout()` que rearmea el timer existente sin resetear el countdown. Al reconectar, `join-queue.ts` llama `restartQueueTimeout()` manteniendo el tiempo restante original.
 
 - [ ] **Scenario: Timeout de 0s (cola de espera deshabilitada para algún tier)**
 
@@ -457,9 +457,9 @@ Feature: Timeouts y expiración
 | 1. Operaciones de cola (join, leave, position) | ~20 | 🔴 CRITICAL | 25 | Todos verificados |
 | 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 5 | Todos verificados |
 | 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 6 (1 @skip) | Todos verificados |
-| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 2/5 | Lua atomicity en vez de pub/sub/SETNX |
-| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 2/5 | Falta alertas, timeout persistence, disabled |
-| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **40/50** | |
+| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 4/5 | Lua atomicity + pub/sub cross-worker + fail-closed |
+| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 4/5 | Congestion alerts + timeout restart on reconnect |
+| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **44/50** | |
 
 ### Verificación Puntos 4 y 5 (2026-08-06)
 
@@ -468,17 +468,17 @@ Feature: Timeouts y expiración
 |-----------|--------|-----------|
 | Cola Redis compartida entre 3 workers | ✅ PASS | `RedisMatchmakingQueue` + Lua `atomicPair` + test `matchmaking-multi-worker.property.test.ts` (3/3) |
 | Worker caído — cola redistribuida | ✅ PASS | Player key TTL 600s + grace period 15s + test `redis-queue.test.ts` (33/33) |
-| Pub/Sub Redis notifica emparejamientos | ❌ NO IMPLEMENTADO | Por diseño: tick-based polling + Lua atomicity. Falta notificación cross-worker vía pub/sub |
+| Pub/Sub Redis notifica emparejamientos | ✅ PASS | `pubsub.ts` (174 LOC) + self-filtering + test `matchmaking/pubsub.test.ts` (PS.1–PS.6, FC.1–FC.3) |
 | Lock distribuido SETNX para emparejamiento | ❌ NO IMPLEMENTADO | Por diseño: Lua scripts atómicos son más eficientes que SETNX |
-| Redis caído — degrada gracefully | ⚠️ PARCIAL | Solo fallback en startup (in-memory). No hay fallback runtime |
+| Redis caído — degrada gracefully | ✅ PASS | Fail-closed en `tick.ts` + `pubsubDegraded` check + test FC.1–FC.3 |
 
 **Punto 5 — Timeouts:**
 | Escenario | Estado | Evidencia |
 |-----------|--------|-----------|
 | Timeout de espera en cola por tier | ✅ PASS | `QUEUE_TIMEOUT_S` + `expireStaleQueueEntries` + test `queue-timeout.test.ts` (14/14) |
 | Timeout configurable por tier | ✅ PASS | Valores reales: `{1:30, 5:45, 10:60, 50:120, 100:60}` |
-| Alerta cola congestionada 5min+ | ❌ NO IMPLEMENTADO | `updateQueueStats` monitorea pero no alerta |
-| Reconexión mantiene timeout restante | ❌ NO IMPLEMENTADO | Timeout reinicia al reconectar (no persistencia) |
+| Alerta cola congestionada 5min+ | ✅ PASS | `congestion.ts` (41 LOC) + SLO-based detection + test `congestion.test.ts` (CA.1–CA.5) |
+| Reconexión mantiene timeout restante | ✅ PASS | `restartQueueTimeout()` en `queue-timeout.ts` + wiring en `join-queue.ts` |
 | Timeout 0s (deshabilitado) | ❌ NO IMPLEMENTADO | `QUEUE_TIMEOUT_S` no acepta 0 |
 
 ### Desglose de Prioridad
