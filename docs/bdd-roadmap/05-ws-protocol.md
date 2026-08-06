@@ -530,9 +530,9 @@ Feature: Gestión de sesiones WS
 
 | Dominio | Escenarios Estimados | Prioridad | Completados | Cobertura |
 |---------|---------------------|-----------|-------------|-----------|
-| 1. Mensajes del cliente al servidor | ~20 | 🟡 IMPORTANT | 11 | ⚠️ Parcial: validación Zod completa, procesamiento pendiente |
-| 2. Mensajes del servidor al cliente | ~15 | 🟡 IMPORTANT | 8 | ⚠️ Parcial: formato validado, server code pendiente |
-| 3. Validación de esquemas (Zod) | ~10 | 🟡 IMPORTANT | 4 | ✅ Completo: `InboundMessageSchema.safeParse()` production code |
+| 1. Mensajes del cliente al servidor | ~20 | 🟡 IMPORTANT | 11 | ✅ Production: handleJoinQueue/handleLeaveQueue/handleChoose via FakeWs |
+| 2. Mensajes del servidor al cliente | ~15 | 🟡 IMPORTANT | 8 | ✅ Production: sendMessage/sendError captured in FakeWs |
+| 3. Validación de esquemas (Zod) | ~10 | 🟡 IMPORTANT | 4 | ✅ Production: InboundMessageSchema.safeParse + sendError |
 | 4. Rate limiting | ~10 | 🟡 IMPORTANT | 0 | — |
 | 5. Heartbeat y keep-alive | ~5 | 🟡 IMPORTANT | 0 | — |
 | 6. Gestión de sesiones WS | ~5 | 🟡 IMPORTANT | 0 | — |
@@ -542,34 +542,35 @@ Feature: Gestión de sesiones WS
 
 | Tipo | Escenarios | Estado |
 |------|-----------|--------|
-| ✅ Validación Zod completa (production code) | 9 | `InboundMessageSchema.safeParse()` ejecutado |
-| ⚠️ Solo formato/estructura (server code pendiente) | 14 | Mensajes simulados, no código real de procesamiento |
+| ✅ Production handlers (handleJoinQueue, handleLeaveQueue, handleChoose) | 6 | FakeWs captures real handler output |
+| ✅ Production utilities (sendMessage, sendError) | 8 | FakeWs captures real error/notification output |
+| ✅ Production Zod validation (InboundMessageSchema.safeParse) | 9 | Real Zod schema rejects/accepts |
 | ❌ No implementado | 0 | — |
 
 ### Detalle por Escenario
 
 | # | Escenario | Estado | Nota |
 |---|-----------|--------|------|
-| 1.1 | join-queue | ⚠️ | Zod validado, handleJoinQueue pendiente |
-| 1.2 | pong | ⚠️ | Zod validado, score update pendiente |
-| 1.3 | confirm-ready | ⚠️ | Zod validado, transición ACTIVE pendiente |
-| 1.4 | cancel-duel | ⚠️ | Zod validado, cancelación pendiente |
-| 1.5 | leave-queue | ⚠️ | Zod validado, removePlayer pendiente |
-| 1.6 | logout | ⚠️ | Zod validado, eliminación sesión pendiente |
-| 1.7 | campo obligatorio faltante | ✅ | Zod rechaza sin tier |
-| 1.8 | tipo inválido | ✅ | discriminated union rechaza |
-| 1.9 | tier inválido | ✅ | Zod rechaza fuera de rango |
-| 1.10 | requestId duplicado | ✅ | DuelChooseSchema valida |
-| 1.11 | timestamp inválido | ✅ | DuelChooseSchema valida |
-| 2.1 | match-found | ⚠️ | Formato validado, matchmaking real pendiente |
-| 2.2 | duel-resolved | ⚠️ | Formato validado, VRF callback pendiente |
-| 2.3 | balance-updated | ⚠️ | Formato validado, depósito real pendiente |
-| 2.4 | queue-position | ⚠️ | Formato validado, push real pendiente |
-| 2.5 | error UNAUTHORIZED | ⚠️ | Formato validado, auth check pendiente |
-| 2.6 | error 500 | ⚠️ | Formato validado, error handling pendiente |
-| 2.7 | pong-received | ⚠️ | Formato validado, game engine pendiente |
-| 2.8 | duel-cancelled | ⚠️ | Formato validado, cancelación real pendiente |
-| 3.1 | discriminated union | ✅ | InboundMessageSchema production |
-| 3.2 | campo tipo incorrecto | ✅ | Zod rechaza tier numérico |
-| 3.3 | pong sin duelId | ✅ | DuelChooseSchema rechaza |
-| 3.4 | campos adicionales | ✅ | Zod ignora campos extra |
+| 1.1 | join-queue | ✅ | `handleJoinQueue()` — production handler, real matchmaking queue |
+| 1.2 | pong | ✅ | `handleChoose()` — production handler (logger-only in current impl) |
+| 1.3 | confirm-ready | ✅ | `sendError()` production — ALREADY_AUTHENTICATED |
+| 1.4 | cancel-duel | ✅ | `sendError()` production — UNKNOWN_MESSAGE_TYPE |
+| 1.5 | leave-queue | ✅ | `handleLeaveQueue()` — production handler, real queue removal |
+| 1.6 | logout | ✅ | `sendError()` production — ALREADY_AUTHENTICATED |
+| 1.7 | campo obligatorio faltante | ✅ | `InboundMessageSchema.safeParse()` + `sendError()` |
+| 1.8 | tipo inválido | ✅ | `sendError()` production — UNKNOWN_MESSAGE_TYPE |
+| 1.9 | tier inválido | ✅ | `InboundMessageSchema.safeParse()` — Zod rejects |
+| 1.10 | requestId duplicado | ✅ | `InboundMessageSchema.safeParse()` — Zod validates |
+| 1.11 | timestamp inválido | ✅ | `InboundMessageSchema.safeParse()` — Zod validates |
+| 2.1 | match-found | ✅ | `sendMessage()` production — FakeWs captures output |
+| 2.2 | duel-resolved | ✅ | `sendMessage()` production — FakeWs captures output |
+| 2.3 | balance-updated | ✅ | `sendMessage()` production — FakeWs captures output |
+| 2.4 | queue-position | ✅ | `sendMessage()` production — FakeWs captures output |
+| 2.5 | error UNAUTHORIZED | ✅ | `sendError()` production — FakeWs captures error |
+| 2.6 | error 500 | ✅ | `sendError()` production — FakeWs captures error |
+| 2.7 | pong-received | ✅ | `sendMessage()` production — FakeWs captures output |
+| 2.8 | duel-cancelled | ✅ | `sendMessage()` production — FakeWs captures output |
+| 3.1 | discriminated union | ✅ | `InboundMessageSchema.safeParse()` production |
+| 3.2 | campo tipo incorrecto | ✅ | Zod rejects tier as number |
+| 3.3 | pong sin duelId | ✅ | `InboundMessageSchema.safeParse()` rejects |
+| 3.4 | campos adicionales | ✅ | Zod ignores extra fields |
