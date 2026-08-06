@@ -26,6 +26,10 @@ _Avoid_: Per-player random game pick
 After disconnect, a player's queue position is preserved for 15s (in-memory) or configurable TTL (Redis). On reconnect with identical `tierId`+`gameType`, the player restores their original FIFO position. Grace data is persisted only on disconnect; mismatched rejoin (different tier/game) preserves the key for correct rejoin.
 _Avoid_: Grace data on voluntary leave
 
+**Timeout Restart on Reconnect**:
+When a player reconnects, their queue timeout restarts from zero (full duration). The time spent disconnected does not count toward the timeout. Grace period preserves FIFO position; timeout measures active wait time only. No Redis persistence needed for timeout state.
+_Avoid_: Timeout persistence across disconnect, countdown continuation
+
 ### Infrastructure
 
 **Operator**:
@@ -68,3 +72,17 @@ A matched player pair must both be released from `inDuel` when either disconnect
 
 **Cross-Tier Matching**:
 When no same-tier pair exists, matching falls back to tier+1 and tier-1. Returns `{ crossTier: true }` when adjacent-tier players are paired.
+
+### Matchmaking — Multi-Worker
+
+**Matchmaking Channel**:
+Single Redis pub/sub channel `cryptoduels:mm:notifications` with typed `type` discriminator. One subscribe, one handler, fewer Redis connections. Consistent with WS message protocol pattern.
+_Avoid_: Multiple channels per event type
+
+**Degraded Mode**:
+When Redis pub/sub connection fails, the worker enters degraded mode: publish becomes log-only, subscribe becomes no-op. Worker STOPS matchmaking (fail-closed) — divergent state between workers is more dangerous than temporary unavailability. Circuit breaker from resilience-patterns handles the cascade. Auto-recovers on Redis reconnect.
+_Avoid_: In-memory Map fallback for cross-worker state, fail-open strategy
+
+**Queue Congestion Alert**:
+SLO-based detection: alert when `maxWaitMs > queueTimeout × 0.8` for any tier. Emitted from tick engine, sent only to players in the congested queue. Deduplicated via Redis key with 30s TTL. No depth-based thresholds — SLO violation is the real signal.
+_Avoid_: Fixed depth thresholds, separate monitoring loop, broadcast to all players

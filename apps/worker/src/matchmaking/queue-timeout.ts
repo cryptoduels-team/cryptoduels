@@ -1,15 +1,19 @@
 /**
- * Per-player max-wait timeout for matchmaking queue.
- *
- * When a player joins the queue and no match is found within maxQueueWaitMs,
- * the timeout fires: removes the player from the queue, cancels their bot
- * timer, and sends a queue:timeout notification.
- *
- * Pattern mirrors pendingTimers in bot.ts — module-level Map, .unref() on
- * all timers to avoid blocking graceful shutdown.
- */
+  * Per-player max-wait timeout for matchmaking queue.
+  *
+  * When a player joins the queue and no match is found within maxQueueWaitMs,
+  * the timeout fires: removes the player from the queue, cancels their bot
+  * timer, and sends a queue:timeout notification.
+  *
+  * Pattern mirrors pendingTimers in bot.ts — module-level Map, .unref() on
+  * all timers to avoid blocking graceful shutdown.
+  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
+import { PLAYER_KEY, QUEUE_KEY } from './redis-queue-keys.js';
 
 // ── Timer Map ──────────────────────────────────────────────────────────
 
@@ -120,6 +124,19 @@ export function cancelQueueTimeout(address: string): void {
   }
 }
 
+/**
+ * Cancel and restart a queue timeout for a player (on reconnect).
+ * Cancels any existing timeout and starts a fresh one.
+ */
+export function restartQueueTimeout(
+  address: string,
+  callback: () => Promise<void>,
+  durationMs: number,
+): void {
+  cancelQueueTimeout(address);
+  startQueueTimeout(address, callback, durationMs);
+}
+
 /** Cancel all pending timeouts (graceful shutdown, test cleanup). */
 export function cancelAllQueueTimeouts(): void {
   for (const entry of pendingTimeouts.values()) clearTimeout(entry.timer);
@@ -145,11 +162,6 @@ export function getQueueTimeout(tierUsdc: number): number {
 }
 
 // ── Stale Entry Expiry ─────────────────────────────────────────────────
-
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import type { Redis } from 'ioredis';
-import { PLAYER_KEY, QUEUE_KEY } from './redis-queue-keys.js';
 
 /**
  * Remove players who have waited longer than their tier's timeout.
