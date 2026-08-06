@@ -1,7 +1,7 @@
 /**
  * BDD Auth SIWE Connection — Real code tests (NOT mock-based).
  *
- * These tests exercise the REAL NonceManager (ioredis-mock) + SiweVerifier
+ * These tests exercise the REAL NonceManager (mock-redis-store) + SiweVerifier
  * (mocked viem/siwe + Config). They are NOT BDD step definitions — they
  * verify the actual verification path.
  *
@@ -9,11 +9,11 @@
  * (`this.state.nonce = ...`). This file tests the REAL code path.
  */
 
-import Redis from 'ioredis-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import { NonceManager } from './nonce.js';
 import { SiweVerifier } from './siwe.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 // ── Mock setup via vi.hoisted ────────────────────────────────────────
 
@@ -82,12 +82,12 @@ const VALID_ADDRESS = '0x1234567890abcdef1234567890abcdef12345678';
 
 // ── Real tests ───────────────────────────────────────────────────────
 
-describe('NonceManager (real code, ioredis-mock)', () => {
-  let redis: InstanceType<typeof Redis>;
+describe('NonceManager (real code, mock-redis-store)', () => {
+  let redis: import('ioredis').Redis;
   let manager: NonceManager;
 
   beforeEach(() => {
-    redis = new Redis();
+    redis = createMockRedis() as unknown as import('ioredis').Redis;
     manager = new NonceManager(redis);
   });
 
@@ -118,7 +118,7 @@ describe('NonceManager (real code, ioredis-mock)', () => {
     const nonce = await manager.generate();
     await manager.consume(nonce); // consume once
 
-    // ioredis-mock: simulated "TTL expired" via direct del
+    // mock-redis-store: simulated "TTL expired" via direct del
     await redis.del(`siwe:nonce:${nonce}`);
 
     const consumed = await manager.consume(nonce);
@@ -127,12 +127,12 @@ describe('NonceManager (real code, ioredis-mock)', () => {
 });
 
 describe('SiweVerifier (real class, mocked dependencies)', () => {
-  let redis: InstanceType<typeof Redis>;
+  let redis: import('ioredis').Redis;
   let manager: NonceManager;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    redis = new Redis();
+    redis = createMockRedis() as unknown as import('ioredis').Redis;
     manager = new NonceManager(redis);
   });
 

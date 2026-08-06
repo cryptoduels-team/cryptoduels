@@ -15,7 +15,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@^2.55.8"
-    description: "viem debe ser ^2.55.8+ — workspace pin verificado, latest 2.55.10"
+    description: "viem debe ser ^2.55.8+ — workspace pin verificado, latest 2.55.10, verificado 2026-08-04"
     severity: error
 
   - id: frontend-web3/tanto-widget-version

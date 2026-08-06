@@ -9,10 +9,11 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { resolve } from 'node:path';
 import { buildSaigonEnvLines, type SaigonEnvParams } from './saigon-env';
 
 const PARAMS: SaigonEnvParams = {
-  repoRoot: 'Z:\\DEV\\cryptoduels',
+  repoRoot: resolve(import.meta.dirname, '..', '..', '..'),
   vaultAddress: '0xVAULT',
   usdcAddress: '0xUSDC',
   resolverAddress: '0xRESOLVER',

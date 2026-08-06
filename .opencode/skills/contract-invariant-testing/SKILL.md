@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-07-28** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default ahora (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793) `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). forge-std v1.16.1: `error()` renombrado a `err()` por Solidity 0.8.35 (#854). Hardhat 3.11.1: `memoryLimit` y fuzz/invariant `timeout` (#8411). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo.
+> **Verificado: 2026-08-04** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793), `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). Foundry 2026-08-03: fuzz replay runs preserved (#15996), multi-profile library linking (#16000). Hardhat 3.12.0: `--grep-exclude` flag (#8442), empty stack trace fix for Solidity test failures (-vvv) (#8472), invariant assertion stack trace fix (#8472). forge-std v1.16.1: `error()` renombrado a `err()` por Solidity 0.8.35 (#854). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo.
 
 ## Context Economy
 
@@ -390,7 +390,7 @@ Foundry nightly features cambian frecuentemente. Para CI, fijar la versión exac
 
 ```bash
 # En el workflow de CI, antes de correr tests:
-foundryup --version nightly-2026-07-28
+foundryup --version nightly-2026-08-03
 ```
 
 O pin la SHA del release. Esto evita que `forge test` falle por un feature nuevo en nightly que rompe la compatidad de los tests (ej. `error()` → `err()` en forge-std v1.16.1). Para dev-local, `foundryup` sin `--version` está bien.
@@ -499,6 +499,8 @@ solidity: {
 
 > **Hardhat 3.9.1 note:** `--snapshot-check` is now READ-ONLY — it reports differences without rewriting `.gas-snapshot` (#8391). Use `--snapshot` explicitly to update baselines. This prevents accidental snapshot corruption in CI pipelines.
 
+> **Hardhat 3.12.0 note — `--grep-exclude`:** Se añadió la bandera `--grep-exclude` para Solidity y Mocha tests (#8442). Permite excluir tests por nombre sin usar lookaheads fallidos con `--grep`. Ideal para CI cuando hay tests lentos que se quiere saltar: `hardhat test --grep-exclude "slow|integration"`. Además, Hardhat 3.12 fijó dos problemas de stack traces: las failure messages de Solidity tests con `-vvv` ahora muestran stack trace completo (#8472, kanej), y las invariant failures que fallan en el primer check también muestran stack trace (mismo PR).
+
 Unguided fuzzing (no handler) wastes most runs on reverts. Guided fuzzing techniques:
 
 | Technique | Implementation |
@@ -525,6 +527,20 @@ function afterInvariant() public {
 ```
 
 Prefer `bound` over `assume`. `assume` rejections count against `max_assume_rejects` (default 65536) and abort the run when exceeded.
+
+---
+
+## 11a. Foundry 2026-08-03 — Recent Fixes
+
+Two Foundry fixes landed on 2026-08-03 that affect invariant test campaigns:
+
+### Fuzz Replay Runs Preserved (#15996)
+
+Previously, persisted fuzz failure replay runs consumed the campaign's generated fuzz runs budget, reducing overall coverage and wasting reproduction metadata. The fix ensures replayed runs don't count against the generated run limit, preserving both campaign coverage and failure reproduction metadata. No config change needed — behavior applies automatically when `corpus_dir` is configured.
+
+### Multi-Profile Library Linking (#16000)
+
+Forge flattened library artifacts by `(path, name)` when linking, causing collisions when the same library is compiled under multiple compiler profiles. The fix tracks library addresses per artifact, giving each consumer the complete transitive address map for its selected variants. Legacy flattened APIs continue rejecting lossy mappings rather than silently selecting artifacts. This matters if the invariant test suite depends on libraries compiled with different profiles (e.g., debug vs release).
 
 ---
 
@@ -571,5 +587,8 @@ OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro p
 | Halmos stateful invariants guide | https://a16zcrypto.com/posts/article/implementing-stateful-invariant-testing-with-halmos/ |
 | Recon / create-chimera-app starter | https://github.com/Recon-Fuzz/create-chimera-app |
 | Solidity fuzzer benchmark (devdacian/Cyfrin) — 2026 Medusa 8/8 result | https://github.com/devdacian/solidity-fuzzing-comparison |
+| Hardhat 3.12.0 release (grep-exclude, stack trace fixes) | https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0 |
+| Foundry fuzz replay runs preserved (#15996) | https://github.com/foundry-rs/foundry/pull/15996 |
+| Foundry multi-profile library linking (#16000) | https://github.com/foundry-rs/foundry/pull/16000 |
 | fast-check ^4.8.0 (property-based for worker/JS layer) | `.opencode/skills/vitest-worker-testing` |
 | Foundry fuzzing metrics JSON output format | https://getfoundry.sh/forge/advanced-testing/invariant-testing |

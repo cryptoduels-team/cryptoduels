@@ -1,16 +1,17 @@
 ---
 name: uups-proxy-patterns
 description: >-
-  UUPS proxy deployment and upgrade patterns for CryptoDuels on Ronin.
-  OpenZeppelin v5 UUPSUpgradeable with hardhat-deploy, initialize() pattern,
-  storage gaps and layout compatibility, _authorizeUpgrade with onlyOwner,
-  ERC1967 storage slots, upgrade execution flow, storage-safe migrations,
-  OZ v5.6 initialize() mandate, OZ v5.7-rc Create3/ERC1967Clones/SimulateCall,
-  and Ronin-specific constraint (TransparentProxy + OZ v5 BROKEN).
-  Triggers on UUPS, proxy, upgrade, initialize, _authorizeUpgrade,
-  UUPSUpgradeable, storage gap, ERC1967, hardhat-deploy proxy,
-  upgradeToAndCall, implementation, initializer, Create3, SimulateCall,
-  ERC1967Clones, deterministic deploy.
+UUPS proxy deployment and upgrade patterns for CryptoDuels on Ronin.
+   OpenZeppelin v5 UUPSUpgradeable with hardhat-deploy, initialize() pattern,
+   storage gaps and layout compatibility, _authorizeUpgrade with onlyOwner,
+   ERC1967 storage slots, upgrade execution flow, storage-safe migrations,
+   OZ v5.6 initialize() mandate, stable Create3/ERC1967Clones/SimulateCall,
+   EIP712 ShortString constraint, Ronin-specific constraint (TransparentProxy
+   + OZ v5 BROKEN).
+   Triggers on UUPS, proxy, upgrade, initialize, _authorizeUpgrade,
+   UUPSUpgradeable, storage gap, ERC1967, hardhat-deploy proxy,
+   upgradeToAndCall, implementation, initializer, Create3, SimulateCall,
+   ERC1967Clones, deterministic deploy, EIP712, ShortString.
 trigger: "cuando se implementan contratos upgradeables o se ejecutan upgrades"
 scope: contracts
 auto_invoke:
@@ -37,7 +38,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-07-28 (OZ v5.6.1 stable / v5.7.0-rc.0 pre-release; v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; v5.7 new libraries: Create3, ERC1967Clones, SimulateCall; at() deprecation across Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet)
+> Verified: 2026-08-04 (OZ v5.6.1 stable / v5.7.0 stable 2026-07-29 — Create3, ERC1967Clones, SimulateCall no RC; EIP712 ShortString ≤31 bytes constraint via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation active in stable; Hardhat 3.12.0; v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; RateLimiter stable — not used in CryptoDuels; SafeERC20.tryGetDecimals() added)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -309,6 +310,8 @@ export default func;
 - `execute.init.args` — passed to the initializer
 
 **OZ v5 note on `upgradeToAndCall`**: OZ v5 removed the old `upgradeTo` — only `upgradeToAndCall` exists. If hardhat-deploy has trouble finding the method on upgrade, add `upgradeFunction`:
+
+> **Hardhat 3.12 note**: hardhat-deploy v2.x works on HH3 but receives no new features. CryptoDuels stays on v1.x (rocketh kernel). See Section 6.1.
 ```typescript
 proxy: {
     proxyContract: "UUPS",
@@ -365,9 +368,9 @@ export default func;
 
 ---
 
-## 7.5. OZ v5.7-rc New Libraries (Jul 2026 — pre-release, not yet stable)
+## 7.5. OZ v5.7.0 Stable New Libraries (released 2026-07-29)
 
-v5.7.0-rc.0 introduces three libraries relevant to CryptoDuels upgrade workflows. **NOT yet stable** — wait for v5.7.0 final before production adoption.
+v5.7.0 released 2026-07-29 — Create3, ERC1967Clones, and SimulateCall are **stable production libraries** ([release notes](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)). Can be used in production on Ronin.
 
 ### Create3 — Deterministic Proxy Deployment
 
@@ -398,11 +401,15 @@ Simulate upgrade calldata against a deployed proxy on Saigon fork WITHOUT execut
 
 ---
 
-## 7.2. OZ v5.7-rc Deprecations and Security Notes
+## 7.2. OZ v5.7.0 Stable — Deprecations, Breaking Changes, and Security Notes
+
+### EIP712 ShortString constraint (BREAKING — stable)
+
+`name` and `version` in `EIP712` must fit in a `ShortString` (≤31 bytes). If longer, compile reverts — the storage fallback mechanism was **removed** ([#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)). CryptoDuels: `CryptoDuelsVault` and `GameResolver` must ensure domain separator names are ≤31 bytes. If a short name isn't enough, use the library's `LongHexString` helper. This is a compile-time enforcement, not a runtime check.
 
 ### at() deprecation (Checkpoints, DoubleEndedQueue, EnumerableMap, EnumerableSet)
 
-`at(index)` → `pos(index)` replacement ([#6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494)). If CryptoDuels uses any of these structures, replace before upgrading to v5.7.0 final. Does NOT affect UUPS proxy patterns directly.
+`at(index)` → `pos(index)` replacement ([#6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494)). Replace across CryptoDuels codebase — v5.7.0 stable has removed `at()` aliases. Does NOT affect UUPS proxy patterns directly.
 
 ### AccessManager.canCall security fix
 

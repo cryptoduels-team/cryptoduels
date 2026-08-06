@@ -15,7 +15,7 @@ import { DuelCreator } from '../src/duels/creator.js';
 import { MatchmakingQueue } from '../src/matchmaking/queue.js';
 import { RedisMatchmakingQueue } from '../src/matchmaking/redis-queue.js';
 import { NonceQueue } from '../src/operator/nonce-queue.js';
-import Redis from 'ioredis-mock';
+import { createMockRedis } from '../src/testing/mock-redis-store.js';
 import { NonceManager } from '../src/auth/nonce.js';
 import { createMockConfig, TestableSiweVerifier } from '../../../specs/support/bdd-auth-fixtures.js';
 
@@ -134,7 +134,7 @@ import type { AuthResult, BDDAuthHelper } from '../../../specs/support/bdd-auth-
  * Each call resets internal mocks — intended for per-scenario use.
  */
 export function bootBDDAuthHelper(): BDDAuthHelper {
-  const redis = new Redis();
+  const redis = createMockRedis();
   const nonceManager = new NonceManager(redis);
   const config = createMockConfig();
   const verifier = new TestableSiweVerifier(nonceManager, config);
@@ -149,11 +149,11 @@ export function bootBDDAuthHelper(): BDDAuthHelper {
  */
 export async function bootBDDRedisWorker(): Promise<{
   matchmaking: import('../src/infra/interfaces.js').IMatchmakingQueue;
-  redis: InstanceType<typeof Redis>;
+  redis: ReturnType<typeof createMockRedis>;
   cleanup: () => Promise<void>;
 }> {
   const { RedisMatchmakingQueue } = await import('../src/matchmaking/redis-queue.js');
-  const redis = new Redis();
+  const redis = createMockRedis();
   const matchmaking = new RedisMatchmakingQueue(redis as any);
   return {
     matchmaking,

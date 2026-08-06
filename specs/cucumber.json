@@ -7,7 +7,7 @@
     "html:reports/cucumber-report.html",
     "junit:reports/cucumber-results.xml"
   ],
-  "tags": "(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt) and not @skip",
+  "tags": "(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @chess or @game-resolution) and not @skip",
   "parallel": 4,
   "timeout": 30000,
   "order": "defined",

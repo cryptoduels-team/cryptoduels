@@ -5,7 +5,7 @@ import { chooseRecoveryStrategy } from './listener.js';
 
 it('rs.1 — replayMissedEvents calls chooseRecoveryStrategy', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/events/listener.ts', 'utf8');
+  const source = fs.readFileSync(new URL('./listener.ts', import.meta.url), 'utf8');
 
   // Post-fix: the replay path should call chooseRecoveryStrategy
   // Verify the function is called within the listener's replay logic

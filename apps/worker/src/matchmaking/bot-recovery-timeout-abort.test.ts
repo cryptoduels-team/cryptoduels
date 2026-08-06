@@ -16,7 +16,7 @@ import { TimeoutError, withTimeout } from './bot-recovery-timeout.js';
 it('abort.1 — withTimeout uses AbortSignal internally, not Promise.race', async () => {
   const fs = await import('node:fs');
   const source = fs.readFileSync(
-    'Z:/DEV/cryptoduels/apps/worker/src/matchmaking/bot-recovery-timeout.ts',
+    new URL('./bot-recovery-timeout.ts', import.meta.url),
     'utf8',
   );
 

@@ -186,7 +186,7 @@ This pattern bridges WS fire-and-forget with TanStack Query's mutation lifecycle
 
 ## References
 
-- TanStack Query v5.100.10 `invalidateQueries` API: https://tanstack.com/query/v5/docs/reference/QueryClient
+- TanStack Query v5.101.4 `invalidateQueries` API: https://tanstack.com/query/v5/docs/reference/QueryClient
 - "Using WebSockets with React Query" by Dominik Dorfmeister (tkdodo): https://tkdodo.eu/blog/using-web-sockets-with-react-query
 - `tanstack-query` skill (project) — full v5 patterns, optimistic updates, prefetching
 - `idempotency-patterns` skill — correlationId scope, retry-safe operations
