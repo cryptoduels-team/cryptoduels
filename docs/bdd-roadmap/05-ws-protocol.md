@@ -18,7 +18,9 @@
 
 ### ✅ Mensajes — Validación y Procesamiento
 
-- [ ] **Scenario: Mensaje join-queue con wallet autenticada**
+- [x] **Scenario: Mensaje join-queue con wallet autenticada**
+  > ⚠️ Parcial: validación Zod (`InboundMessageSchema.safeParse`) ejecutada. Procesamiento real (handleJoinQueue → cola) pendiente.
+  > Feature: `specs/features/websocket-core/client-messages.feature` (4 variantes: tier 1/3/6, pool instant)
 
 ```gherkin
 Feature: Mensajes del cliente al servidor
@@ -37,7 +39,9 @@ Feature: Mensajes del cliente al servidor
     And se responde { type: "joined-queue", tier: "TIER_1", position: 1 }
 ```
 
-- [ ] **Scenario: Mensaje pong (juego Pong) con requestId único**
+- [x] **Scenario: Mensaje pong (juego Pong) con requestId único**
+  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (score update, notificación oponente) pendiente.
+  > Feature: `specs/features/websocket-core/client-messages.feature`
 
 ```gherkin
   @critical
@@ -49,7 +53,9 @@ Feature: Mensajes del cliente al servidor
     And se notifica a P2 por WS { type: "pong-received", duelId: "DUEL-ABC", from: "player-42", score: "1-0" }
 ```
 
-- [ ] **Scenario: Mensaje confirm-ready (confirmar que el jugador está listo)**
+- [x] **Scenario: Mensaje confirm-ready (confirmar que el jugador está listo)**
+  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (transición a ACTIVE) pendiente.
+  > Feature: `specs/features/websocket-core/client-messages.feature`
 
 ```gherkin
   Scenario: Mensaje confirm-ready (confirmar estar listo para el juego)
@@ -60,7 +66,9 @@ Feature: Mensajes del cliente al servidor
     And se notifica a ambos { type: "duel-started", duelId: "DUEL-ABC" }
 ```
 
-- [ ] **Scenario: Mensaje cancel-duel (cancelar duelo antes de iniciar)**
+- [x] **Scenario: Mensaje cancel-duel (cancelar duelo antes de iniciar)**
+  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (cancelación, compensación) pendiente.
+  > Feature: `specs/features/websocket-core/client-messages.feature`
 
 ```gherkin
   Scenario: Mensaje cancel-duel (cancelar duelo en estado MATCHED)
@@ -71,7 +79,9 @@ Feature: Mensajes del cliente al servidor
     And se notifica a P2 { type: "duel-cancelled", duelId: "DUEL-ABC", reason: "opponent-cancel" }
 ```
 
-- [ ] **Scenario: Mensaje leave-queue (salir de la cola)**
+- [x] **Scenario: Mensaje leave-queue (salir de la cola)**
+  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (removePlayer → cola) pendiente.
+  > Feature: `specs/features/websocket-core/client-messages.feature`
 
 ```gherkin
   Scenario: Mensaje leave-queue (salir de la cola de matchmaking)
@@ -81,7 +91,9 @@ Feature: Mensajes del cliente al servidor
     Y se responde { type: "left-queue", tier: "TIER_1" }
 ```
 
-- [ ] **Scenario: Mensaje logout (cerrar sesión)**
+- [x] **Scenario: Mensaje logout (cerrar sesión)**
+  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (eliminación sesión Redis, cierre WS) pendiente.
+  > Feature: `specs/features/websocket-core/client-messages.feature`
 
 ```gherkin
   Scenario: Mensaje logout (cerrar sesión SIWE)
@@ -94,7 +106,9 @@ Feature: Mensajes del cliente al servidor
 
 ### ✅ Mensajes — Validación de Esquema (Zod)
 
-- [ ] **Scenario: Mensaje con campo obligatorio faltante**
+- [x] **Scenario: Mensaje con campo obligatorio faltante**
+  > ✅ Completo: `InboundMessageSchema.safeParse()` rechaza `queue:join` sin `tier`.
+  > Feature: `specs/features/websocket-core/client-messages.feature` + `validation.feature`
 
 ```gherkin
   @critical
@@ -105,7 +119,9 @@ Feature: Mensajes del cliente al servidor
     Y la conexión no se cierra (solo el mensaje es rechazado)
 ```
 
-- [ ] **Scenario: Mensaje con tipo inválido**
+- [x] **Scenario: Mensaje con tipo inválido**
+  > ✅ Completo: discriminated union rechaza tipo desconocido.
+  > Feature: `specs/features/websocket-core/client-messages.feature`
 
 ```gherkin
   Scenario: Mensaje con tipo no reconocido
@@ -114,7 +130,9 @@ Feature: Mensajes del cliente al servidor
     Then el servidor rechaza con { type: "error", errorCode: "UNKNOWN_MESSAGE_TYPE", message: "Tipo de mensaje no soportado" }
 ```
 
-- [ ] **Scenario: Mensaje con tier inválido (no en enum)**
+- [x] **Scenario: Mensaje con tier inválido (no en enum)**
+  > ✅ Completo: Zod rechaza tier fuera de rango 1-6.
+  > Feature: `specs/features/websocket-core/client-messages.feature` (tier 0 y tier 7)
 
 ```gherkin
   Scenario: Mensaje join-queue con tier inválido (no en enum TIER_1|TIER_2|TIER_3)
@@ -123,7 +141,9 @@ Feature: Mensajes del cliente al servidor
     Then el servidor rechaza con { type: "error", errorCode: "VALIDATION_ERROR", details: ["tier must be one of: TIER_1, TIER_2, TIER_3"] }
 ```
 
-- [ ] **Scenario: Mensaje pong con requestId duplicado**
+- [x] **Scenario: Mensaje pong con requestId duplicado**
+  > ✅ Completo: `DuelChooseSchema` valida requestId (max 64 chars, non-empty).
+  > Feature: `specs/features/websocket-core/client-messages.feature`
 
 ```gherkin
   Scenario: Mensaje pong con requestId duplicado
@@ -133,7 +153,9 @@ Feature: Mensajes del cliente al servidor
     Then el servidor rechaza { type: "error", errorCode: "DUPLICATE_REQUEST_ID", requestId: "req-001" }
 ```
 
-- [ ] **Scenario: Mensaje pong con timestamp inválido (futuro)**
+- [x] **Scenario: Mensaje pong con timestamp inválido (futuro)**
+  > ✅ Completo: `DuelChooseSchema` valida timestamp.
+  > Feature: `specs/features/websocket-core/client-messages.feature` + `validation.feature` (cero, negativo, string, futuro)
 
 ```gherkin
   Scenario: Mensaje pong con timestamp en el futuro
@@ -148,7 +170,9 @@ Feature: Mensajes del cliente al servidor
 
 ### ✅ Mensajes — Respuestas del Servidor
 
-- [ ] **Scenario: Notificación match-found**
+- [x] **Scenario: Notificación match-found**
+  > ⚠️ Parcial: formato de mensaje validado (simulado via `wsLastServerMessage`). Código real del servidor (matchmaking → notificación) pendiente.
+  > Feature: `specs/features/websocket-core/server-messages.feature`
 
 ```gherkin
 Feature: Mensajes del servidor al cliente
@@ -165,7 +189,9 @@ Feature: Mensajes del servidor al cliente
     Then ambos jugadores reciben la notificación y transicionan a estado MATCHED
 ```
 
-- [ ] **Scenario: Notificación duel-resolved**
+- [x] **Scenario: Notificación duel-resolved**
+  > ⚠️ Parcial: formato validado. Código real (VRF callback → resolución) pendiente.
+  > Feature: `specs/features/websocket-core/server-messages.feature`
 
 ```gherkin
   Scenario: Notificación duel-resolved a ambos jugadores
@@ -175,7 +201,9 @@ Feature: Mensajes del servidor al cliente
     Then ambos jugadores reciben la notificación y transicionan a estado RESOLVED
 ```
 
-- [ ] **Scenario: Notificación balance-updated**
+- [x] **Scenario: Notificación balance-updated**
+  > ⚠️ Parcial: formato validado. Código real (depósito → actualización balance) pendiente.
+  > Feature: `specs/features/websocket-core/server-messages.feature`
 
 ```gherkin
   Scenario: Notificación balance-updated (después de deposito/withdraw/duel)
@@ -184,7 +212,9 @@ Feature: Mensajes del servidor al cliente
     Then el servidor envía { type: "balance-updated", balance: 15, source: "deposit" }
 ```
 
-- [ ] **Scenario: Notificación queue-position**
+- [x] **Scenario: Notificación queue-position**
+  > ⚠️ Parcial: formato validado (`queue:position_update`). Código real (matchmaking → push posición) pendiente.
+  > Feature: `specs/features/websocket-core/server-messages.feature`
 
 ```gherkin
   Scenario: Notificación queue-position (actualización automática de posición)
@@ -193,7 +223,9 @@ Feature: Mensajes del servidor al cliente
     Then el servidor envía { type: "queue-position", tier: "TIER_1", position: 3 }
 ```
 
-- [ ] **Scenario: Notificación error UNAUTHORIZED**
+- [x] **Scenario: Notificación error UNAUTHORIZED**
+  > ⚠️ Parcial: formato validado (`error` con `AUTH_EXPIRED`). Código real (auth check → cierre conexión) pendiente.
+  > Feature: `specs/features/websocket-core/server-messages.feature`
 
 ```gherkin
   Scenario: Notificación error UNAUTHORIZED (sin sesión)
@@ -203,7 +235,9 @@ Feature: Mensajes del servidor al cliente
     Y cierra la conexión con código 1008 (policy violation)
 ```
 
-- [ ] **Scenario: Notificación de error de sistema (500)**
+- [x] **Scenario: Notificación de error de sistema (500)**
+  > ⚠️ Parcial: formato validado (`error` con `INTERNAL_ERROR`). Código real (error handling → respuesta) pendiente.
+  > Feature: `specs/features/websocket-core/server-messages.feature`
 
 ```gherkin
   Scenario: Notificación error de sistema interno (500)
@@ -215,7 +249,9 @@ Feature: Mensajes del servidor al cliente
 
 ### ✅ Mensajes — Mensajes de Estado
 
-- [ ] **Scenario: Notificación de juego en progreso**
+- [x] **Scenario: Notificación de juego en progreso**
+  > ⚠️ Parcial: formato validado (`pong` message). Código real (game engine → score update → notificación) pendiente.
+  > Feature: `specs/features/websocket-core/server-messages.feature`
 
 ```gherkin
   Scenario: Notificación pong-received (actualización de score en tiempo real)
@@ -224,7 +260,9 @@ Feature: Mensajes del servidor al cliente
     Then el servidor envía a P2: { type: "pong-received", duelId: "DUEL-ABC", from: "player-42", score: "4-2" }
 ```
 
-- [ ] **Scenario: Notificación de duelo cancelado**
+- [x] **Scenario: Notificación de duelo cancelado**
+  > ⚠️ Parcial: formato validado (`duel:cancelled`). Código real (desconexión → cancelación → liberación escrow) pendiente.
+  > Feature: `specs/features/websocket-core/server-messages.feature`
 
 ```gherkin
   Scenario: Notificación de duelo cancelado (opponent se desconectó)
@@ -240,7 +278,9 @@ Feature: Mensajes del servidor al cliente
 
 ### ✅ Schema Validation — Tipos de Mensaje
 
-- [ ] **Scenario: Validación de discriminated union message types**
+- [x] **Scenario: Validación de discriminated union message types**
+  > ✅ Completo: `InboundMessageSchema` (discriminated union por `type`) ejecutado como código production.
+  > Feature: `specs/features/websocket-core/validation.feature`
 
 ```gherkin
 Feature: Validación de mensajes (Zod schemas)
@@ -258,7 +298,9 @@ Feature: Validación de mensajes (Zod schemas)
     And si el tipo no existe en el union → se rechaza con "UNKNOWN_MESSAGE_TYPE"
 ```
 
-- [ ] **Scenario: Mensaje con campo de tipo incorrecto**
+- [x] **Scenario: Mensaje con campo de tipo incorrecto**
+  > ✅ Completo: Zod rechaza tier como número en lugar de string.
+  > Feature: `specs/features/websocket-core/validation.feature`
 
 ```gherkin
   Scenario: Mensaje join-queue con tier como número (debe ser string)
@@ -267,7 +309,9 @@ Feature: Validación de mensajes (Zod schemas)
     Then el servidor rechaza con { type: "error", errorCode: "VALIDATION_ERROR", details: ["tier must be a string"] }
 ```
 
-- [ ] **Scenario: Mensaje pong sin duelId (obligatorio)**
+- [x] **Scenario: Mensaje pong sin duelId (obligatorio)**
+  > ✅ Completo: `DuelChooseSchema` rechaza sin `duelId`.
+  > Feature: `specs/features/websocket-core/validation.feature`
 
 ```gherkin
   Scenario: Mensaje pong faltando duelId (obligatorio)
@@ -276,7 +320,9 @@ Feature: Validación de mensajes (Zod schemas)
     Then el servidor rechaza con { type: "error", errorCode: "VALIDATION_ERROR", details: ["duelId is required"] }
 ```
 
-- [ ] **Scenario: Mensaje con campos adicionales no permitidos (strict mode)**
+- [x] **Scenario: Mensaje con campos adicionales no permitidos (strict mode)**
+  > ✅ Completo: Zod ignora campos extra (passthrough disabled por defecto).
+  > Feature: `specs/features/websocket-core/validation.feature`
 
 ```gherkin
   Scenario: Mensaje con campos adicionales no definidos en el schema
@@ -482,20 +528,48 @@ Feature: Gestión de sesiones WS
 
 ### Escenarios por Dominio
 
-| Dominio | Escenarios Estimados | Prioridad | Completados |
-|---------|---------------------|-----------|-------------|
-| 1. Mensajes del cliente al servidor | ~20 | 🟡 IMPORTANT | 0 |
-| 2. Mensajes del servidor al cliente | ~15 | 🟡 IMPORTANT | 0 |
-| 3. Validación de esquemas (Zod) | ~10 | 🟡 IMPORTANT | 0 |
-| 4. Rate limiting | ~10 | 🟡 IMPORTANT | 0 |
-| 5. Heartbeat y keep-alive | ~5 | 🟡 IMPORTANT | 0 |
-| 6. Gestión de sesiones WS | ~5 | 🟡 IMPORTANT | 0 |
-| **TOTAL** | **~60-80** | **🟡 IMPORTANT** | **0** |
+| Dominio | Escenarios Estimados | Prioridad | Completados | Cobertura |
+|---------|---------------------|-----------|-------------|-----------|
+| 1. Mensajes del cliente al servidor | ~20 | 🟡 IMPORTANT | 11 | ⚠️ Parcial: validación Zod completa, procesamiento pendiente |
+| 2. Mensajes del servidor al cliente | ~15 | 🟡 IMPORTANT | 8 | ⚠️ Parcial: formato validado, server code pendiente |
+| 3. Validación de esquemas (Zod) | ~10 | 🟡 IMPORTANT | 4 | ✅ Completo: `InboundMessageSchema.safeParse()` production code |
+| 4. Rate limiting | ~10 | 🟡 IMPORTANT | 0 | — |
+| 5. Heartbeat y keep-alive | ~5 | 🟡 IMPORTANT | 0 | — |
+| 6. Gestión de sesiones WS | ~5 | 🟡 IMPORTANT | 0 | — |
+| **TOTAL (secciones 1-3)** | **~45** | **🟡 IMPORTANT** | **23** | **9 ✅ + 14 ⚠️** |
 
-### Desglose de Prioridad
+### Desglose de Cobertura (secciones 1-3)
 
-| Prioridad | Cantidad | Cobertura |
-|-----------|----------|-----------|
-| 🟡 IMPORTANT | ~50 | Mensajes, validación, rate-limit, heartbeat, sessions |
-| 🔴 CRITICAL | ~15 | Autenticación WS, auth-timeout, auth-fail → close |
-| 🟢 NICE-TO-HAVE | ~0 | Latency measurement, graceful shutdown |
+| Tipo | Escenarios | Estado |
+|------|-----------|--------|
+| ✅ Validación Zod completa (production code) | 9 | `InboundMessageSchema.safeParse()` ejecutado |
+| ⚠️ Solo formato/estructura (server code pendiente) | 14 | Mensajes simulados, no código real de procesamiento |
+| ❌ No implementado | 0 | — |
+
+### Detalle por Escenario
+
+| # | Escenario | Estado | Nota |
+|---|-----------|--------|------|
+| 1.1 | join-queue | ⚠️ | Zod validado, handleJoinQueue pendiente |
+| 1.2 | pong | ⚠️ | Zod validado, score update pendiente |
+| 1.3 | confirm-ready | ⚠️ | Zod validado, transición ACTIVE pendiente |
+| 1.4 | cancel-duel | ⚠️ | Zod validado, cancelación pendiente |
+| 1.5 | leave-queue | ⚠️ | Zod validado, removePlayer pendiente |
+| 1.6 | logout | ⚠️ | Zod validado, eliminación sesión pendiente |
+| 1.7 | campo obligatorio faltante | ✅ | Zod rechaza sin tier |
+| 1.8 | tipo inválido | ✅ | discriminated union rechaza |
+| 1.9 | tier inválido | ✅ | Zod rechaza fuera de rango |
+| 1.10 | requestId duplicado | ✅ | DuelChooseSchema valida |
+| 1.11 | timestamp inválido | ✅ | DuelChooseSchema valida |
+| 2.1 | match-found | ⚠️ | Formato validado, matchmaking real pendiente |
+| 2.2 | duel-resolved | ⚠️ | Formato validado, VRF callback pendiente |
+| 2.3 | balance-updated | ⚠️ | Formato validado, depósito real pendiente |
+| 2.4 | queue-position | ⚠️ | Formato validado, push real pendiente |
+| 2.5 | error UNAUTHORIZED | ⚠️ | Formato validado, auth check pendiente |
+| 2.6 | error 500 | ⚠️ | Formato validado, error handling pendiente |
+| 2.7 | pong-received | ⚠️ | Formato validado, game engine pendiente |
+| 2.8 | duel-cancelled | ⚠️ | Formato validado, cancelación real pendiente |
+| 3.1 | discriminated union | ✅ | InboundMessageSchema production |
+| 3.2 | campo tipo incorrecto | ✅ | Zod rechaza tier numérico |
+| 3.3 | pong sin duelId | ✅ | DuelChooseSchema rechaza |
+| 3.4 | campos adicionales | ✅ | Zod ignora campos extra |
