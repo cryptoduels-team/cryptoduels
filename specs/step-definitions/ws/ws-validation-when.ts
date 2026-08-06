@@ -1,69 +1,21 @@
 /**
- * WS Validation When steps — sending malformed messages and validating.
+ * WS Validation When steps — Zod schema validation only.
  *
- * Uses production Zod schemas from packages/shared to validate inbound
- * messages. The When step runs the schema validation and saves the result
- * to this.state.wsValidationResult.
+ * Uses production Zod schemas from packages/shared to validate
+ * incoming messages in validation scenarios.
+ *
+ * NOTE: The primary step "el jugador envia el mensaje" is defined
+ * in ws-client-messages-when.ts which calls production handlers.
+ * This file only defines the special "con valor" pattern.
  *
  * Steps:
- *   When /el jugador envia el mensaje .*$/
- *   When /el jugador envia el mensaje .* con valor "([^"]*)"$/
+ *   When /el jugador envia el mensaje (.+) con valor "([^"]*)"/
  */
 
 import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { InboundMessageSchema } from '../../../packages/shared/src/schemas/ws-messages.js';
-
-/**
- * When the player sends a WS message (validation scenario).
- *
- * Parses the JSON-like step text and runs it through the production
- * Zod InboundMessageSchema. The result is saved to state.
- */
-When(
-  /el jugador envia el mensaje (.*)$/,
-  function (this: BDDWorld, rawText: string) {
-    let parsed: unknown;
-    try {
-      const jsonText = rawText
-        .replace(/'/g, '"')
-        .replace(/([{,]\s*)(\w+)(\s*[:,])/g, '$1"$2"$3');
-      parsed = JSON.parse(jsonText);
-    } catch {
-      parsed = JSON.parse(rawText);
-    }
-
-    this.state.wsLastSentMessage = {
-      type: typeof parsed === 'object' && parsed !== null && 'type' in parsed
-        ? String((parsed as Record<string, unknown>).type)
-        : 'unknown',
-      payload: typeof parsed === 'object' && parsed !== null && 'payload' in parsed
-        ? (parsed as Record<string, unknown>).payload as Record<string, unknown>
-        : undefined,
-      requestId: typeof parsed === 'object' && parsed !== null && 'requestId' in parsed
-        ? String((parsed as Record<string, unknown>).requestId)
-        : undefined,
-      v: typeof parsed === 'object' && parsed !== null && 'v' in parsed
-        ? Number((parsed as Record<string, unknown>).v)
-        : undefined,
-    };
-
-    const result = InboundMessageSchema.safeParse(parsed);
-    if (result.success) {
-      this.state.wsValidationResult = {
-        valid: true,
-        parsed: result.data,
-      };
-      this.state.wsValidationError = null;
-    } else {
-      this.state.wsValidationResult = {
-        valid: false,
-        error: result.error.message,
-      };
-      this.state.wsValidationError = result.error.message;
-    }
-  },
-);
+import { sendError } from '../../../apps/worker/src/ws/handlers.js';
+import { createBddWsContext } from '../../support/bdd-ws-helpers.js';
 
 /**
  * When the player sends a message with a specific raw value (for JSON parse errors).
@@ -72,10 +24,27 @@ When(
  * Step: When el jugador envia el mensaje { type: "queue:leave", extraField: "no permitido" } con valor "no es json valido {["
  */
 When(
-  /el jugador envia el mensaje (.*) con valor "([^"]*)"/,
-  function (this: BDDWorld, _schemaText: string, _rawValue: string) {
-    // Save the raw invalid value — the message was sent but with invalid content
+  /el jugador envia el mensaje (.+) con valor "([^"]*)"/,
+  async function (this: BDDWorld, _schemaText: string, rawValue: string) {
+    const address =
+      this.state.player1?.address ?? '0x0000000000000000000000000000000000000001';
+
+    const ctx = createBddWsContext(address);
+    const ws = ctx.ws;
+    const deps = ctx.deps;
+
+    // Save the raw invalid value for this.state (compatibility with old steps)
     this.state.wsLastSentMessage = { type: 'invalid_json', payload: undefined };
+
+    // Simulate what production does: try to parse invalid JSON
+    try {
+      JSON.parse(rawValue);
+    } catch {
+      // JSON parse failed — production sends INVALID_JSON error
+      sendError(ws as unknown as Parameters<(typeof ws)['send']>[0], 'INVALID_JSON');
+    }
+
+    this.state.wsContext = ctx;
     this.state.wsValidationResult = {
       valid: false,
       error: 'INVALID_JSON',

@@ -267,6 +267,22 @@ export interface BDDWorldState {
   wsValidationError: string | null;
   /** Track correlationId dedup for duplicate detection. */
   wsCorrelationIdHistory: Map<string, string>;
+  /** BDD WebSocket handler context — real production handlers via FakeWs. */
+  wsContext?: {
+    ws: {
+      messagesSent: Array<{ type: string; payload?: Record<string, unknown> }>;
+      sentRaw: string[];
+      close: (...args: unknown[]) => unknown;
+      ping: (...args: unknown[]) => unknown;
+      readyState: number;
+      address?: string;
+      send: (...args: unknown[]) => unknown;
+      on: (...args: unknown[]) => unknown;
+      removeAllListeners: (...args: unknown[]) => unknown;
+    };
+    deps: unknown;
+    lastError: string | null;
+  };
 
   /** Step-internal data — BDD step definitions attach state for inter-step sharing. */
   [key: string]: unknown;
@@ -351,6 +367,7 @@ export class BDDWorld extends World {
       wsCloseCode: null,
       wsValidationError: null,
       wsCorrelationIdHistory: new Map(),
+      wsContext: undefined,
     };
     this._state = initial as BDDWorldState;
   }
