@@ -30,14 +30,9 @@ When(
         .replace(/([{,]\s*)(\w+)(\s*[:,])/g, '$1"$2"$3');
       parsed = JSON.parse(jsonText);
     } catch {
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        parsed = JSON.parse(rawText);
-      }
+      parsed = JSON.parse(rawText);
     }
 
-    // Save the raw message to state
     this.state.wsLastSentMessage = {
       type: typeof parsed === 'object' && parsed !== null && 'type' in parsed
         ? String((parsed as Record<string, unknown>).type)
@@ -53,7 +48,6 @@ When(
         : undefined,
     };
 
-    // Run production Zod schema validation
     const result = InboundMessageSchema.safeParse(parsed);
     if (result.success) {
       this.state.wsValidationResult = {

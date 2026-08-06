@@ -34,15 +34,9 @@ When(
       parsed = JSON.parse(jsonText);
     } catch {
       // Raw JSON parse failed — try the original text as-is
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        // Final fallback: the step text itself might be the raw JSON string
-        parsed = JSON.parse(rawText);
-      }
+      parsed = JSON.parse(rawText);
     }
 
-    // Save the raw message to state for Then steps
     this.state.wsLastSentMessage = {
       type: typeof parsed === 'object' && parsed !== null && 'type' in parsed
         ? String((parsed as Record<string, unknown>).type)
@@ -58,7 +52,6 @@ When(
         : undefined,
     };
 
-    // Run production Zod schema validation
     const result = InboundMessageSchema.safeParse(parsed);
     if (result.success) {
       this.state.wsValidationResult = {
