@@ -13,7 +13,7 @@ export function DuelNav({ balance, hideBalance = false }: DuelNavProps) {
       className={cn(
         'flex w-full items-center justify-between',
         'h-[52px] rounded-full px-6',
-        'border border-[var(--nav-border)] bg-[var(--nav-glass)] backdrop-blur-[12px]',
+        'border border-[var(--nav-border)] bg-[var(--nav-glass)]',
       )}
       aria-label="Navegación duelo"
     >
