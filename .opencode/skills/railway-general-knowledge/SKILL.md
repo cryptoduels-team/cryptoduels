@@ -30,12 +30,12 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-07-28. CLI v4.33.0 (local), latest stable v5.27.1.
+> Verificado: 2026-08-04. CLI v4.33.0 (local), latest stable v5.27.1.
 >
-> **Railpack 0.34.0** (latest, 2026-07-27) — ver sección Railpack below.
+> **Railpack 0.35.0** (latest, 2026-07-28) — Playwright browser install opt-in. Ver sección Railpack below.
 > **Vercel v58.0.0** (latest, 2026-07-27) — breaking: `VERCEL_TOML_CONFIG_ENABLED` feature flag removido, `vercel.toml` siempre habilitado. Ver sección Vercel Delta.
 >
-> **Delta julho 2026 (Railpack 0.34.0)** — see Railpack section below.
+> **Delta agosto 2026 (Railpack 0.35.0)** — see Railpack section below.
 > **Delta julho 2026 (Vercel v58.0.0)** — see Vercel section below.
 >
 > Delta mayo 2026 (refresh trimestral deep):
@@ -136,7 +136,7 @@ Railpack replaced Nixpacks as Railway's default builder. Go-based, uses BuildKit
 | Config file | `railpack.json` | `nixpacks.toml` |
 | Node default | v22 | Varies |
 
-**Latest: Railpack 0.34.0** (2026-07-27). Full changelog: https://github.com/railwayapp/railpack/releases
+**Latest: Railpack 0.35.0** (2026-07-28). Full changelog: https://github.com/railwayapp/railpack/releases
 
 ### Migrate existing service to Railpack
 
@@ -168,6 +168,10 @@ Or create `.nvmrc`:
 ```
 
 ### Railpack Changelog (v0.28.0 → v0.34.0)
+
+**v0.35.0 (2026-07-28)** — New feature (opt-in, no breaking):
+- **Playwright browser installation now opt-in** — prevents unexpected image-size increases when Playwright is a production dependency. Set `RAILPACK_NODE_PLAYWRIGHT_INSTALL=1` or `RAILPACK_PYTHON_PLAYWRIGHT_INSTALL=1` to install browsers. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.35.0]
+- mise updated to v2026.7.15.
 
 **v0.34.0 (2026-07-27)** — Breaking change for npm users:
 - **Node.js: npm projects now use `npm install` by default** — prevents builds from failing when `package-lock.json` is missing or out of sync. Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` to opt into deterministic installs.
@@ -254,6 +258,7 @@ Or as `railway.json`:
 | Turbo cache stale | Set `TURBO_REMOTE_ONLY=1` or disable cache on Railway |
 | Railpack Node version | Defaults to Node 22. Pin via `engines.node` in `package.json` or `.nvmrc` |
 | Railpack npm default (v0.34.0) | npm projects now use `npm install` by default. Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` for deterministic builds. Commit lockfiles. |
+| Railpack Playwright opt-in (v0.35.0) | Playwright browser install es opt-in para evitar bloat. Set `RAILPACK_NODE_PLAYWRIGHT_INSTALL=1` si Playwright es dependency de produccion para E2E/Visual QA. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.35.0] |
 
 ### Skip Rebuilds + Focused PR Environments (abr 2026)
 

@@ -7,9 +7,9 @@
  */
 
 import type { Redis } from 'ioredis';
-import RedisMock from 'ioredis-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -36,10 +36,10 @@ describe('RedisMatchmakingQueue — grace period', () => {
 
   beforeEach(async () => {
     vi.useFakeTimers();
-    redis = new RedisMock() as unknown as Redis;
-    // flushdb clears both the native and Lua-eval data stores in ioredis-mock.
-    // queue.clear() (scan+del) only clears the native store; ioredis-mock's
-    // eval/evalsha shares a global in-process store across instances, so
+    redis = createMockRedis() as unknown as Redis;
+    // flushdb clears both the native and Lua-eval data stores in mock-redis-store.
+    // queue.clear() (scan+del) only clears the native store; mock-redis-store's
+    // atomic commands share an in-process store across instances, so
     // flushdb is required to prevent state leak from Lua-written keys.
     await redis.flushdb();
     queue = new RedisMatchmakingQueue(redis);

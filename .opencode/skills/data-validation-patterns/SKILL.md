@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. **Zod 4.4.3 stable** (fuente: https://zod.dev/v4/changelog). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1 ya aplicados**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2**: `z.overwrite()` para transforms tipo-preservantes, metadata/registries (`z.globalRegistry`, `.meta()`), boundary env vars (`packages/shared/env.ts`), `TxHashSchema` brand, cross-ref `message-protocol-design §3 Q2`. **Deltas Q3 (2026-07)**: `z.merge()` **deprecated** → usar `.extend()` o destructuring (https://zod.dev/v4/changelog?id=deprecates-merge). Seguridad criticas: `z.object({}).default()` dentro de optional fields **cambia behavior** (default se aplica incluso si key no presente), `z.stringbool()` es la solucion para env booleans (`z.coerce.boolean("false") === true` — footgun). Zod 4.3.6: prototype pollution fix (CWE-1321). 4.3.8: CUID v2 deprecado — migration guide en docs.
+> Verificado: 2026-08-04. **Zod 4.4.3 stable** (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.3). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1 ya aplicados**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2**: `z.overwrite()` para transforms tipo-preservantes, metadata/registries (`z.globalRegistry`, `.meta()`), boundary env vars (`packages/shared/env.ts`), `TxHashSchema` brand, cross-ref `message-protocol-design §3 Q2`. **Deltas Q3 (2026-07)**: `z.merge()` **deprecated** → usar `.extend()` o destructuring (https://zod.dev/v4/changelog?id=deprecates-merge). Seguridad criticas: `z.object({}).default()` dentro de optional fields **cambia behavior** (default se aplica incluso si key no presente), `z.stringbool()` es la solucion para env booleans (`z.coerce.boolean("false") === true` — footgun). Zod 4.3.6: prototype pollution fix (CWE-1321). 4.3.8: CUID v2 deprecado — migration guide en docs. **Deltas Q4 (v4.4.0–4.4.3)**: `z.undefined()` hace property required (clausula key debe existir), `.merge()` throws cuando receiver tiene refinements, `ctx.addIssue()` en transforms, `superRefine()` con `when`, prototype pollution `__proto__` hardening (catchall keys), `z.base64()` strict whitespace rejection, record key transforms aplican, tree-shaking mejorado (`/*@__PURE__*/` + `sideEffects:false` stubs), `z.codec()` + `.invert()`, empty unions no crash, Map/Set defaults cloned, tuple holes rejected.
 
 # Data Validation Patterns — CryptoDuels
 
@@ -43,6 +43,7 @@ metadata:
 |-------------|-----|--------|
 | **Zod 4.3.6 — prototype pollution** (CWE-1321) | Actualizar a `zod@^4.3.6` — vulnerable los 4.3.x-4.3.5 | Propiedades de `Object.prototype` podian pasar validacion de objetos Zod |
 | **Zod 4.3.8 — CUID v2 deprecado** | Usar `z.cuid2()` (top-level, v4) — no `z.string().cuid2()` | CUID v2 tiene colisiones bajo condiciones特定的 — ver https://zod.dev/v4/changelog |
+| **Zod 4.6.0 — prototype pollution via `__proto__`** (CWE-1321) | Zod 4.6.0 #5898 skip `__proto__` keys in object catchall paths | Si usas `.catchall()` en objetos, keys como `__proto__` o `constructor` eran parseadas — ahora son skipadas. Actualizar a `zod@^4.4.6`. |
 | **Zod 4.4.x — `catch()` dentro de optional fields** | comportamiento nuevo: `catch` se aplica incluso si key no presente en input | No security, pero causa bugs silenciosos — ver https://zod.dev/v4/changelog?id=defaults-applied-within-optional-fields |
 
 **Credenciales no se loguean**: Nunca incluir `signature`, `message`, o `nonce` de SIWE en logs de errores Zod. Las `issues` de Zod NO incluyen valores de campo — solo paths y mensajes. Pero si usas `errorMap` custom, asegurate de no incluir valores sensibles.
@@ -98,6 +99,8 @@ Validate at EVERY boundary where data crosses trust zones — data flowing INTO 
 | `schema.default(v)` | Return `v` when input is `undefined` |
 | `schema.catch(v)` | Return `v` on any parse failure |
 | `schema.brand<"T">()` | Nominal typing (Opaque type) — v4 dropped `ZodBranded` class but user-facing API unchanged; brand is now type-level only |
+| `z.codec(from, to, opts)` | Bidirectional codec — encode/decode between representations (e.g. string↔number). Has `.invert()` to flip (v4.4.x) | https://zod.dev/v4/changelog |
+| `.superRefine(fn, { when })` | Conditional refinement — only runs when `when` predicate returns true (v4.4.x) | Skips wasted validation on unconditionally invalid paths |
 | `z.xor([a, b])` | Exclusive union — exactly one option must match (v4 new) |
 | `z.stringbool()` | Env-style boolean coercion (`"true"`, `"1"`, `"yes"` → true) — useful for `process.env` |
 | `z.templateLiteral([...])` | TS template literal types (e.g. `0x...`, `${number}px`) with concatenated regex (v4 new) |
@@ -112,6 +115,7 @@ z.email()      // replaces z.string().email()
 z.uuid()       // replaces z.string().uuid()
 z.url()        // replaces z.string().url()
 z.cuid2()      // replaces z.string().cuid2()
+z.cuid()       // CUID v2 only — v1 deprecated (Tighter regex, see #5880)
 z.ipv4()       // replaces z.string().ip({ version: "v4" })
 z.ipv6()
 z.cidrv4(); z.cidrv6()
@@ -120,6 +124,8 @@ z.base64(); z.base64url(); z.nanoid(); z.jwt(); z.e164()
 ```
 
 Better tree-shaking and shorter call sites. **For CryptoDuels**: `AddressSchema` and `Bytes32Schema` stay as `z.string().regex(...)` because Zod has no built-in `eth_address` format yet. If a future v4.x ships one, swap then.
+
+> **v4.4.x `ctx.addIssue()` en transforms**: Transform callbacks ahora soportan `ctx.addIssue()` (https://github.com/colinhacks/zod/issues/5678). Si necesitas validacion condicional DENTRO de un `.transform()`, usa `ctx.addIssue()` en vez de throw.
 
 ---
 
@@ -460,8 +466,18 @@ Compose: import primitives from `blockchain.ts`, build domain schemas in their o
 | Missing `z.input<>` type for schemas with transforms | Consumers pass wrong wire type | Export both `z.infer<>` and `z.input<>` |
 | Schema defined inline in handler | Schema re-created every call, hard to share | Define at module level, export from `shared/` |
 | `.transform()` for normalization (trim, lowercase) | Changes inferred type unnecessarily — confuses `z.input<>` vs `z.infer<>` callers | `.overwrite(v => v.trim())` — preserves type, better tree-shaking in `zod/v4-mini` |
+| Using `z.undefined()` expecting optional key | Zod 4.4.x `z.undefined()` makes key REQUIRED — must be present with value `undefined` | If key should be optional, use `z.undefined().optional()` — ver https://zod.dev/v4/changelog |
+| Tuple holes `[..., , z.number()]` with required defaults | Zod 4.4.1 rejects tuple holes before required defaults — throws at schema construction | No positional holes in tuples with required defaults |
+| Using `z.base64()` on user-provided data | Zod 4.4.x rejects whitespace (`Zm 9v` → false) — closes `atob()` bypass | Sanitize base64 strings before validation or use z.string().regex for lenient base64 |
+| Using `z.httpUrl()` on user input | Zod 4.4.x rejects malformed URLs with missing slash (`https:/example.com` → false) | Explicit check in tests before relying on strict URL validation |
+| Relying on `z.record()` key transform not running | Zod 4.4.x #5891 record key transforms NOW run — `{ foo: 1 }` → `{ FOO: 1 }` if key schema has transform | Update dependent code that assumed keys were preserved |
+| Assuming `.merge()` works silently on refined schemas | Zod 4.4.x #5856 `.merge()` throws when receiver has refinements | Use `.extend()` instead — merge refinements from second schema preserved |
+| Using default with Map/Set — shared state across parses | Zod 4.4.x #5855 Map/Set defaults are cloned, no longer shared — behavioral change from reference identity | If code relies on shared instance identity, update to use factory pattern |
+| `superRefine` running on every path even when skipped | `superRefine({ when: ... })` only runs when condition met — prevents wasted validation | Use `when: (val, ctx) => val.someCondition === true` to skip refinement |
+| `.catchall()` accepting `__proto__` / `constructor` keys | Zod 4.6.0 #5898 skip `__proto__` keys in catchall — prototype pollution vector closed | If using `.catchall()`, ensure caught values are never spread into objects |
+| Zod Mini bundle includes unused validators | `/*@__PURE__*/` annotations + `sideEffects:false` stubs enable better tree-shaking | Import from `zod/v4-mini` for smaller bundle in Next.js/Turbopack projects |
 
-> **Library choice (senior):** Zod 4 stays. `zod/v4-mini` (~6.88 KB gzip) mitigates bundle weight. If `apps/web` shows a measurable LCP regression, isolate that boundary to Valibot (1.37 KB) — don't migrate the monorepo. Alternatives: ArkType (cyclic types), Standard Schema spec (cross-library interop).
+> **Library choice (senior):** Zod 4 stays. `zod/v4-mini` (~6.88 KB gzip) mitigates bundle weight. v4.4.x tree-shaking improvements (`/*@__PURE__*/` annotations + `sideEffects:false` stubs) give bundlers more room to eliminate unused validators — especially beneficial for Next.js/Turbopack projects like CryptoDuels. If `apps/web` shows a measurable LCP regression, isolate that boundary to Valibot (1.37 KB) — don't migrate the monorepo. Alternatives: ArkType (cyclic types), Standard Schema spec (cross-library interop).
 
 ---
 

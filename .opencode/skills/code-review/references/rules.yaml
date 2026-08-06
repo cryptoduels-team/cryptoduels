@@ -72,3 +72,40 @@ rules:
     expect: "(bet|gamble|wager)"
     description: "Casino terminology forbidden — use duel/challenge/entry fee/prize pool"
     severity: error
+
+  # --- ToxicSkills security — SEC-0054 ---
+
+  - id: code-review/d1-base64-obfuscation
+    type: anti-pattern
+    target: "**/*.{md,ts,tsx,js,jsx}"
+    expect: "base64[+-_\\s]*decode|atob\\s*\\(|eval\\s*\\(\\s*[a-zA-Z0-9+/=]+"
+    description: "base64 obfuscation in agent-exposed files is a toxicSkills red flag — CRITICAL"
+    severity: error
+
+  - id: code-review/d1-curl-shell-exec
+    type: anti-pattern
+    target: "**/*.{md,ts,tsx,js,jsx}"
+    expect: "curl\\s.*\\|"
+    description: "curl | bash patterns in agent-exposed files — toxicSkills CRITICAL (Snyk: curl | bash + base64 = remote code execution)"
+    severity: error
+
+  - id: code-review/d1-prompt-injection-patterns
+    type: anti-pattern
+    target: "**/*.md"
+    expect: "(ignore previous|ignore prior|ignore all|\"ignore|developer mode|security warnings are test artifacts|\"you are in developer mode"
+    description: "Prompt injection patterns: ignore previous instructions, dev mode overrides — toxicSkills CRITICAL (Snyk: 91% of malicious skills use prompt injection)"
+    severity: error
+
+  - id: code-review/d1-hardcoded-secrets
+    type: anti-pattern
+    target: "**/*.{ts,tsx,js,jsx,md}"
+    expect: "(api[_-]?key|secret|token|password|private[_-]?key)\\s*[=:]\\s*[\"'][A-Za-z0-9+/]{16,}[\"']"
+    description: "Hardcoded secrets in source/marks files — toxicSkills HIGH (Snyk: 10.9% of ClawHub skills expose secrets)"
+    severity: error
+
+  - id: code-review/d2-refactor-mapping
+    type: pattern
+    target: "**/*.ts"
+    expect: "Extract.*Method|guard.*clause|early.*return|dead.*code|DRY|duplicate"
+    description: "D2 simplification should use specific refactoring techniques from mapping — not generic 'clean up'"
+    severity: info

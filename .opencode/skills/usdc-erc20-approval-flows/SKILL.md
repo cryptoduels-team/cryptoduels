@@ -1,7 +1,7 @@
 ---
 name: usdc-erc20-approval-flows
-description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs on-chain event verification (Approval+Deposited), useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem 2.55.x. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit/Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
-trigger: "cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend"
+description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs on-chain event verification (Approval+Deposited), useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem 2.55.x. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
+trigger: "cuando trabajes con aprobacion USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend"
 scope: web3
 auto_invoke:
   - "implementar approve USDC"
@@ -9,13 +9,14 @@ auto_invoke:
   - "manejar allowance antes de deposit"
   - "approve + deposit en 2 pasos"
   - "verificar allowance on-chain"
-  - "revocar aprobación USDC"
+  - "revocar aprobacion USDC"
   - "simular approve antes de enviar"
   - "useSimulateContract ERC-20"
   - "front-running approval mitigation"
   - "batch approve + deposit"
   - "verificar evento Approval on-chain"
-  - "parseEventLogs verificación depósito"
+  - "parseEventLogs verificacion deposito"
+  - "getAllowance con token symbol"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
@@ -41,13 +42,13 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-07-28 (Wagmi v2.x, viem 2.55.10 — `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009)
+> Verificado: 2026-08-04 (Wagmi v2.x, viem 2.55.10 — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009)
 
-> **Breaking: wagmi 3.7.4 removió `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.55.8 removió `portalAddresses` de viem/tempo (fuente: https://github.com/wevm/viem/releases/tag/viem%402.55.8). El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
+> **Breaking: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0 cambio critico: ERC-20 token actions ahora resuelven simbolo desde `Client.tokens[]` array, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
 
 # USDC ERC-20 Approval Flows — CryptoDuels
 
-Exact approval, 2-step deposit UX, allowance management, error handling. Wagmi v2 + viem on Ronin. Núcleo aquí; alternativas (Permit2/ERC-7674/batch) en `references/approval-alternatives.md`.
+Exact approval, 2-step deposit UX, allowance management, error handling. Wagmi v2 + viem on Ronin. Nuero aqui; alternativas (Permit2/ERC-7674/batch) en `references/approval-alternatives.md`.
 
 **Complementary skills (do NOT duplicate):**
 - `frontend-web3` → wallet connection, provider setup, on-chain reads
@@ -65,29 +66,75 @@ Exact approval, 2-step deposit UX, allowance management, error handling. Wagmi v
 
 ## 1.1. Wagmi 3.x Breaking Changes (DO NOT UPGRADE YET)
 
-Wagmi 3.7.4 dropped `Hooks.zone.useDepositStatus` — replaces with `useWaitForTransactionReceipt` for Tempo zone deposit tracking ([source: wagmi@3.7.4](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4)). Since CryptoDuels uses `useDepositFlow` with imperative `publicClient.waitForTransactionReceipt` (not `useWaitForTransactionReceipt`), wagmi 3 migration path is: review all reactive `useWaitForTransactionReceipt` usages → ensure no use of `Hooks.zone.*` hooks remain.
+Wagmi 3.7.4 dropped `Hooks.zone.useDepositStatus` — replaces with `useWaitForTransactionReceipt` for zone deposit tracking ([source: wagmi@3.7.4](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4)). Since CryptoDuels uses `useDepositFlow` with imperative `publicClient.waitForTransactionReceipt` (not `useWaitForTransactionReceipt`), wagmi 3 migration path is: review all reactive `useWaitForTransactionReceipt` usages → ensure no use of `Hooks.zone.*` hooks remain.
 
 Wagmi 3 also changes `useReadContract` return shape (consolidates `data`/`isLoading`). The `useDepositFlow` pattern of `data: currentAllowance` still works — Wagmi 3 maintains compat.
 
-**Veredicto para CryptoDuels:** Project has `"wagmi": "^2"`. Tanto Widget 0.0.5 still targets Wagmi v2. Do NOT migrate to wagmi 3 until tanto-widget releases a v3-compatible version. This blocking condition tracks via `rules.yaml` version gate.
+**Veredicto para CryptoDuels:** Project has `"wagmi": "^2"`. Tanto Widget v0.0.5+ still targets Wagmi v2. Do NOT migrate to wagmi 3 until tanto-widget releases a v3-compatible version. Version gate tracked via `rules.yaml` version constraint.
 
 ---
 
-## 1.2. viem 2.55.x — Nuevas Features Relevantes
+## 1.2. viem 2.54+ Breaking: `tokens` Config Requirement
+
+viem 2.54.0 changed ERC-20 token actions to resolve tokens from `Client.tokens[]` array instead of built-in chain config ([source: viem@2.54.0](https://github.com/wevm/viem/releases/tag/viem%402.54.0) #4767). This is **relevant for `client.token.getBalance({ token: 'usdc' })` symbol resolution**, as it will fail without passing `tokens: [usdc]` to `createPublicClient`.
+
+```typescript
+import { createPublicClient, http } from "viem";
+import { ronin } from "viem/chains";  // Ronin mainnet, chainId 2020
+import { defineToken } from "viem/tokens";
+
+const usdcRonin = defineToken({
+  address: "0x0b7007c13325c48911f73a2dad5fa5dcbf808adc",
+  decimals: 6,
+  symbol: "USDC",
+  name: "USD Coin",
+  chainId: 2020,
+});
+
+const client = createPublicClient({
+  chain: ronin,
+  tokens: [usdcRonin],  // required for viem >= 2.54
+  transport: http(),
+});
+
+// NOW WORKS:
+const balance = await client.token.getBalance({ account, token: "usdc" });
+// Returns: { amount: bigint; decimals: number; formatted: string }  (Amount object since 2.54)
+```
+
+**CryptoDuels impact:** The project's `useDepositFlow` (§2.2) uses `useReadContract` (Wagmi v2) with explicit `erc20Abi` and raw `USDC_ADDRESS` — this bypasses Token Actions entirely and is **NOT affected** by the `tokens[]` requirement. The `allowance` reads are always via `useReadContract({ address, abi, functionName: "allowance" })`, never `client.token.getAllowance()`.
+
+However, any direct `client.token.getBalance({ account, token: "usdc" })` call (e.g. in a standalone balance query page) must either:
+1. Pass `tokens: [usdc]` to the client, OR
+2. Use `useReadContract`/`publicClient.read` with explicit `erc20Abi` (recommended for CryptoDuels)
+
+**viem 2.54.0 also changed:**
+- `client.token.getBalance()` / `client.token.getAllowance()` now return `Amount` objects `{ amount, decimals, formatted }` instead of `bigint` ([source: viem@2.54.0](https://github.com/wevm/viem/releases/tag/viem%402.54.0) #4767)
+- `viem/tokens` new entrypoint with curated `usdc`/`usdt`/`dai` definitions ([source: viem@2.54.0](https://github.com/wevm/viem/releases/tag/viem%402.54.0) #4767)
+- `defineToken()` helper for custom tokens ([source: viem@2.54.0](https://github.com/wevm/viem/releases/tag/viem%402.54.0) #4767)
+
+**Note:** `viem/tempo` token actions also changed in 2.54.0, but Tempo is experimental and not used in production.
+
+---
+
+## 1.3. viem 2.55.x — Nuevas features relevantes
 
 | viem ≥ | Feature | CryptoDuels relevance |
 |--------|---------|----------------------|
-| 2.55.0 | `depositNonce` + `depositReceiptVersion` en OP Stack transaction receipts ([PR #4817](https://github.com/wevm/viem/pull/4817)) | Útil para cross-chain deposits via Ronin — verificar el nonce del depósito en receipt para deduplicación |
+| 2.55.0 | `depositNonce` + `depositReceiptVersion` en OP Stack transaction receipts ([PR #4817](https://github.com/wevm/viem/pull/4817)) | Util para cross-chain deposits via Ronin — verificar el nonce del deposito en receipt para deduplicacion |
 | 2.55.1 | `blockHash` + `requireCanonical` en `verifySiweMessage` ([PR #4823](https://github.com/wevm/viem/pull/4823)) | Mejora SIWE verification security — no afecta approval flow directamente |
-| 2.55.5 | Batched concurrent multicall en aggregate call ([PR #4865](https://github.com/wevm/viem/pull/4865)) | Podría acelerar queries múltiples de balance en el futuro — no aplica a approve/deposit flow actual |
+| 2.55.2 | Zone encryption-key y deposit-status waiting helpers ([PR #4828](https://github.com/wevm/viem/pull/4828)) | Tempo Zone experimental — sin impacto en approval flow actual |
+| 2.55.5 | Batched concurrent multicall en aggregate call ([PR #4865](https://github.com/wevm/viem/pull/4865)) | Acelera queries multiples de balance en el futuro — no aplica a approve/deposit flow actual |
+| 2.55.7 | Earn actions para Tempo ([PR #4881](https://github.com/wevm/viem/pull/4881)) | Tempo experimental — sin impacto |
+| 2.55.8 | Removed `portalAddresses` de `viem/tempo` | Si se usa wagmi tempo experimental en futuro, verificar compatibilidad con viem ≥2.55.8 ([source: viem@2.55.8](https://github.com/wevm/viem/releases/tag/viem%402.55.8)) |
+| 2.55.8 | Zone E metadata, added `separators` for Zone E ([PR #4891](https://github.com/wevm/viem/pull/4891)) | Tempo experimental — sin impacto |
+| 2.55.10 | `Addresses.validatorV2` for Tempo Validator Config V2 ([PR #4873](https://github.com/wevm/viem/pull/4873)) | Tempo experimental — sin impacto |
 
-viem 2.55.8 removió `portalAddresses` de `viem/tempo` y añadió Zone E metadata ([source: viem@2.55.8](https://github.com/wevm/viem/releases/tag/viem%402.55.8)). Si se usa wagmi tempo experimental en el futuro, verificar compatibilidad con viem ≥2.55.8.
-
-**viem 2.55.10 es la última version estable** (proyecto tiene `"viem": "^2.55.8"` — 2 patches nuevos disponibles). Actualizar en el próximo sprint de deps.
+**viem 2.55.10 es la ultima version estable** (proyecto tiene `"viem": "^2.55.10"`).
 
 ---
 
-## 1.3. USDC Constants (Ronin)
+## 1.4. USDC Constants (Ronin)
 
 ```typescript
 // packages/shared/src/constants.ts
@@ -100,7 +147,11 @@ export const USDC_ADDRESS = process.env.NEXT_PUBLIC_USDC_ADDRESS as `0x${string}
 export const VAULT_ADDRESS = process.env.NEXT_PUBLIC_VAULT_ADDRESS as `0x${string}`;
 ```
 
-**USDC on Ronin: CCIP Bridged — no EIP-2612 `permit()`, no EIP-3009, no Permit2. Classic `approve` + `transferFrom` only.** See `references/approval-alternatives.md` §1 for full landscape.
+**USDC on Ronin: CCIP Bridged — no EIP-2612 `permit()`, no EIP-3009, no Permit2. Classic `approve` + `transferFrom` only.** See `references/approval-alternatives.md` for full landscape.
+
+When using viem 2.54+ and needing to resolve USDC by symbol (e.g. in a balance query page), either:
+- Use `useReadContract` with explicit `erc20Abi` (CryptoDuels recommended pattern)
+- Or pass `tokens: [defineToken({...})]` to the viem client
 
 ---
 
@@ -109,14 +160,14 @@ export const VAULT_ADDRESS = process.env.NEXT_PUBLIC_VAULT_ADDRESS as `0x${strin
 **ALWAYS exact amount. NEVER `MaxUint256`.**
 
 ```typescript
-import { parseUnits, MaxUint256 } from "viem";
+import { parseUnits } from "viem";
 
 // CORRECT — exact amount only
 const amount = parseUnits("10.00", 6); // 10_000_000n
-approve(VAULT_ADDRESS, amount);        // only 10 USDC exposed
+approve(VAULT_ADDRESS, amount);         // only 10 USDC exposed
 
 // WRONG — never do this
-approve(VAULT_ADDRESS, MaxUint256);    // entire wallet drained if vault is compromised
+// Never hardcode or use MaxUint256 — entire wallet drained if vault is compromised
 ```
 
 **Security rationale:** A compromised or upgraded contract can only drain the exact approved amount. The extra transaction per deposit is an intentional UX tradeoff for user safety. **Drainer attacks in 2022–2023 exploited dormant unlimited allowances — exact approval is the structural defense.**
@@ -173,6 +224,8 @@ export function useDepositFlow() {
   });
 
   // Current allowance (live read — auto-refreshes every 10s)
+  // Uses useReadContract (Wagmi v2) with explicit erc20Abi — NOT affected
+  // by viem 2.54+ tokens[] config requirement
   const { data: currentAllowance, refetch: refetchAllowance } = useReadContract({
     address: USDC_ADDRESS,
     abi: erc20Abi,
@@ -184,7 +237,7 @@ export function useDepositFlow() {
     },
   });
 
-  // USDC balance check
+  // USDC balance check (same pattern — explicit erc20Abi)
   const { data: usdcBalance } = useReadContract({
     address: USDC_ADDRESS,
     abi: erc20Abi,
@@ -260,6 +313,10 @@ export function useDepositFlow() {
 **Simulate before writing** — catches reverts before the wallet popup, prevents wasted gas. Wagmi v2 replaced `usePrepareContractWrite` with `useSimulateContract`.
 
 ```typescript
+import { useSimulateContract } from "wagmi";
+import { useWriteContract } from "wagmi";
+import { erc20Abi } from "viem";
+
 // Standalone approve button pattern
 const { data: sim, error: simError } = useSimulateContract({
   address: USDC_ADDRESS, abi: erc20Abi, functionName: "approve",
@@ -289,7 +346,7 @@ After each tx mines, **verify the outcome against events** — not just a succes
 
 Both use `parseEventLogs({ abi, eventName, logs, args: { ... } })` — type-safe, no manual topic decoding.
 
-**Integration in `useDepositFlow` (§2.2):** after `waitForTransactionReceipt` resolves for each step, call the corresponding verify helper. If it throws, surface a specific error (`"La aprobación no coincide con el monto solicitado"`) rather than marking the step as done.
+**Integration in `useDepositFlow` (§2.2):** after `waitForTransactionReceipt` resolves for each step, call the corresponding verify helper. If it throws, surface a specific error (`"La aprobacion no coincide con el monto solicitado"`) rather than marking the step as done.
 
 Why verify events vs the receipt: a buggy contract could write the wrong amount without reverting. The event `value`/`amount` field is the **source of truth** of what the contract actually recorded — for a financial app, that's the only acceptable confirmation.
 
@@ -309,19 +366,73 @@ Full code of both helpers (paste-ready): [`references/approval-alternatives.md`]
 |-------------|--------------------------|----------|
 | `isPending: true` after hash | `approve-confirming` / `deposit-confirming` | "Confirmando en blockchain..." |
 | `isSuccess: true` | `done` | "Confirmado" |
-| `isError: true` | `error` | "La transacción falló" |
+| `isError: true` | `error` | "La transaccion falló" |
 
 ---
 
-## 2.6. Cross-Section Quick Reference
+## 2.6. Using Client Token Balance (viem 2.54+ Compatibility)
+
+When a standalone component needs `client.token.getBalance()` (e.g., a balance query utility), viem 2.54+ requires either:
+
+**Option A: Pass the token via viem client config (recommended if using Token Actions)**
+```typescript
+import { createPublicClient, http } from "viem";
+import { ronin } from "viem/chains";
+import { defineToken } from "viem/tokens";
+
+const usdcRonin = defineToken({
+  address: "0x0b7007c13325c48911f73a2dad5fa5dcbf808adc",
+  decimals: 6,
+  symbol: "USDC",
+  name: "USD Coin",
+  chainId: 2020,
+});
+
+const client = createPublicClient({
+  chain: ronin,
+  tokens: [usdcRonin],  // required for viem >= 2.54
+  transport: http(),
+});
+```
+
+**Option B: Use explicit read (recommended for CryptoDuels)**
+```typescript
+import { erc20Abi } from "viem";
+const balance = await publicClient.read({
+  address: USDC_ADDRESS,
+  abi: erc20Abi,
+  functionName: "balanceOf",
+  args: [address],
+});
+// Returns bigint — NOT affected by viem 2.54 changes
+```
+
+When using `client.token.getBalance()` or `client.token.getAllowance()` after viem 2.54, the return type changed from `bigint` to `Amount`:
+```typescript
+// viem < 2.54: bigint
+// viem >= 2.54: { amount: bigint; decimals: number; formatted: string }
+const result = await client.token.getBalance({ account, token: "usdc" });
+const rawBalance = result.amount;       // bigint
+const decimals = result.decimals;        // number
+const formatted = result.formatted;       // string
+```
+
+---
+
+## 2.7. Cross-Section Quick Reference
 
 | Section | What |
 |---------|------|
+| §1.1 | Wagmi 3.x breaking changes |
+| §1.2 | viem 2.54+ `tokens[]` config requirement (breaking) |
+| §1.3 | viem 2.55.x new features |
+| §1.4 | USDC constants (Ronin) |
 | §2.1 | Exact approval rule |
 | §2.2 | Core `useDepositFlow` hook |
 | §2.3 | `useSimulateContract` pre-validation |
 | §2.4 | `parseEventLogs` on-chain verification |
 | §2.5 | `useWaitForTransactionReceipt` reactive pattern |
+| §2.6 | Client token balance (viem 2.54+ compatibility) |
 | §3 | Error parser — `BaseError.walk()` |
 | §4 | `DepositButton` UI |
 | §5 | Allowance management & revocation |
@@ -461,6 +572,8 @@ If the user closes the tab after approve but before deposit: on mount, `useDepos
 | Trusting `receipt.status === 'success'` as final proof | Parse `Approval` / `Deposited` events with `parseEventLogs` — verify emitted values (§2.4) |
 | Manual topic decoding for events | Use `parseEventLogs({ abi, eventName, logs })` — type-safe, ABI-driven |
 | Using `increaseAllowance` on Ronin USDC | CCIP Bridged USDC has no `increaseAllowance` — use plain `approve(spender, amount)` |
+| Using `client.token.getBalance({ token: "usdc" })` without `tokens[]` config | viem 2.54+ requires `tokens: [defineToken({...})]` on the client, or use `read`/`useReadContract` explicitly (§2.6) |
+| Assuming `client.token.getBalance()` returns `bigint` | viem 2.54+ returns `Amount` object `{ amount, decimals, formatted }` for Token Actions (§2.6) |
 
 ---
 
@@ -477,3 +590,5 @@ If the user closes the tab after approve but before deposit: on mount, `useDepos
 | Post-deposit WS flow (matchmaking) | `websocket-client-react` skill |
 | Withdraw flow (no approval needed) | `frontend-web3` skill §4 |
 | **Permit2 / ERC-7674 / EIP-5792 / front-running** | `references/approval-alternatives.md` |
+
+(End of file)

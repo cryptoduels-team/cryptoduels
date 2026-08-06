@@ -7,7 +7,7 @@ rules:
     type: version
     target: package.json
     expect: "@cucumber/cucumber@^13.2.0"
-    description: "CryptoDuels usa @cucumber/cucumber ^13.2.0 (verificado 2026-07-31)."
+    description: "CryptoDuels usa @cucumber/cucumber ^13.2.0 (verificado 2026-08-04)."
     severity: error
 
   - id: bdd-gherkin/version/tsx

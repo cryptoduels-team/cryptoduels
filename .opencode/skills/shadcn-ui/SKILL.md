@@ -18,8 +18,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-07-20 (ventana 2026-07-01 → 2026-07-20).
-> CLI: **shadcn@4.13.1** (patch de seguridad + React Aria).
+> Verificado: 2026-08-03 (ventana 2026-07-20 → 2026-08-03).
+> CLI: **shadcn@4.16.1** (search params, build ENOENT fix).
 > React: **@shadcn/react@0.2.1** (MessageScroller fixes).
 
 ## Component Installation
@@ -249,6 +249,46 @@ shadcn@4.13.1 (2026-07-17) incluye tres patches de seguridad en el CLI registry:
 ### `@theme inline` no `@theme`
 
 CryptoDuels usa Tailwind v4 con `@theme inline` (no `@theme`), que expone variables CSS directamente en el CSS bundle sin necesidad de `extend` en config.
+
+## Novedades 4.14–4.16
+
+### shadcn@4.16.1 (2026-07-31) — Patch
+
+- **#11322**: Fix `shadcn build` que fallaba con `ENOENT` cuando registry item names contienen path segments (ej. `extension/foo`) — crea directorios nested antes de escribir.
+- **#11352**: Forward search params a registries para search dinamico server-side.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.16.1)
+
+### shadcn@4.16.0 (2026-07-27) — Minor
+
+- **#11307**: `addRegistryItems` acepta registry configuration explicita sin necesidad de `components.json`.
+- **#11304**: `getRegistriesConfig` + soporte de `registries` en `package.json`.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.16.0)
+
+### shadcn@4.15.0 (2026-07-25) — Minor
+
+- **#11276**: Public API `addRegistryItems` para instalar registry items programaticamente sin invocar CLI.
+  ```typescript
+  import { addRegistryItems } from "@shadcn/cli"
+  await addRegistryItems(items, { cwd: process.cwd() })
+  ```
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.15.0)
+
+### shadcn@4.14.1 (2026-07-23) — Patch
+
+- **#11266**: Add Base UI Toast support — toast de Base UI como alternativa a Sonner.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.14.1)
+
+### shadcn@4.14.0 (2026-07-22) — Minor
+
+- **#11241**: Icon migration support — migracion automatica de iconos entre librerias (Lucide → Phosphor, etc.) via `npx shadcn icons ...`.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.14.0)
+
+> **CryptoDuels nota:** CryptoDuels usa `@phosphor-icons/react` (Light). Icon migration util si se integra otra libreria (ej. lucide-react) y hay iconos duplicados.
 
 ## Novedades 2026
 
