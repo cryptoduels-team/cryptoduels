@@ -55,8 +55,8 @@ rules:
   - id: github-actions-templates/config-pnpm-version
     type: config
     target: ".github/workflows/*.yml"
-    expect: "9.15.0"
-    description: "CI must use pnpm 9.15.0 to match root packageManager"
+    expect: "11.5.0"
+    description: "CI must use pnpm 11.5.0 to match root packageManager"
     severity: warn
 
   - id: github-actions-templates/config-node-version

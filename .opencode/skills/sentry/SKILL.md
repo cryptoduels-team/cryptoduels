@@ -20,7 +20,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. `@sentry/nextjs` v**10.67.x** (última release: 2026-07-21). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`→`dataCollection`). Migracion v9→v10: 8 breaking changes menores. Si `dataCollection.userInfo` no esta explícitamente true, Sentry NO recolecta IP — comportamiento desde v10.57.
+> Verificado: 2026-08-04. `@sentry/nextjs` v**10.69.x** (última release: 2026-07-29). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`→`dataCollection`), `queryParams`→`urlQueryParams` (10.67.0). Migracion v9→v10: 8 breaking changes menores. Si `dataCollection.userInfo` no esta explícitamente true, Sentry NO recolecta IP — comportamiento desde v10.57.
+>
+> **Deltas 10.68.x → 10.69.x** (refresh 2026-08-04):
+> - 10.68: **Dataloader span attributes** (`cache.key`), Redis `cache.remove` operations; Bun SDK `initWithoutDefaultIntegrations`/`getDefaultIntegrationsWithoutPerformance`; Bun SDK auto-instrumentation for Workers AI; Cloudflare Workers AI binding auto-instrument; Replay `stop({ flush: false })` skip final flush ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.68.0))
+> - 10.69: Cloudflare `instrumentAgentWithSentry` (Agents SDK auto-instrument con `@callable` RPC spans, conversationId auto-setting) — NO aplica a CryptoDuels (Vercel), Spotlight integration for local dev ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.69.0))
 >
 > **Deltas Jul 2026 (refresh 2026-07-28)**:
 > - **Log Pinning** (Jul 21): pin log lines while debugging — marca logs importantes para acceso rapido desde el debugger
@@ -38,12 +42,12 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > - **Sentry MCP Server** (mcp.sentry.dev): acceso programático a Sentry via MCP protocol
 > - **Log structure best practices** (Jul 21 blog): stable names, scalar attrs, dot-notation scoped keys, primitive values
 >
-> **Deltas v10.53.1 → v10.67.x** (refresh 2026-07-21):
+> **Deltas 10.53.1 → v10.67.x** (refresh 2026-07-21):
 > - 10.54: **`dataCollection` client option introduced** (reemplaza `sendDefaultPii`); array attributes en spans/logs/metrics; `fetchStreamPerformanceIntegration` GA reemplaza `trackFetchStreamPerformance` ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.54.0))
 > - 10.55: `@sentry/hono` stable; `@sentry/tanstackstart-react` beta; TanStack Start distributed tracing ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.55.0))
 > - 10.56: Deno Redis integration (redis + ioredis); ioredis tracing channels; `WeakRef` Span-Scope circular refs ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.56.0))
 > - 10.57: **`sendDefaultPii` deprecated** (removed in v11), replaced by `dataCollection`; `dataCollection.userInfo` defaults to `true` when `dataCollection` provided; Angular 22; PostgresJs duplicate span fix; Turbopack `__SENTRY_SERVER_MODULES__` lazy read fix ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.57.0))
-> - 10.58–10.67: **Orchestrion-based native tracing** para Express, AWS SDK, Redis, Kafka, MySQL, Postgres, Prisma, LangChain, OpenAI, Anthropic, Google GenAI, Vercel AI; SvelteKit 3 support; deferred segment-span capture; `dataCollection.databaseQueryData` para Supabase filters; `dataCollection.graphQL` ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.58.0, 10.60.0, 10.64.0, 10.66.0, 10.67.0))
+> - 10.58–v10.69: **Orchestrion-based native tracing** para Express, AWS SDK, Redis, Kafka, MySQL, Postgres, Prisma, LangChain, OpenAI, Anthropic, Google GenAI, Vercel AI, React Router, Remix; Bun SDK; SvelteKit 3 support; deferred segment-span capture; `dataCollection.databaseQueryData` para Supabase filters; `dataCollection.graphQL`; Redis cache operations ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.58.0, 10.60.0, 10.64.0, 10.66.0, 10.67.0, 10.68.0, 10.69.0))
 >
 > **CRITICAL — Breaking en v11 (preparar migration):**
 > - `sendDefaultPii` → `dataCollection` (v10.57, eliminado en v11). `dataCollection: {}` tiene defaults MAS permisivos que `sendDefaultPii: false` — debes opt-out explícitamente para mantener misma privacidad ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.57.0))
@@ -57,12 +61,12 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ## Contexto CryptoDuels
 
 ```
-SDK: @sentry/nextjs ^10.67.x / @sentry/node ^10.67.x (v10 usa OpenTelemetry v2 internamente; usa SentryTracerProvider por defecto)
-Verificado: 2026-07-21 (actualizado: 10.50→10.67.x)
+SDK: @sentry/nextjs ^10.69.x / @sentry/node ^10.69.x (v10 usa OpenTelemetry v2 internamente; usa SentryTracerProvider por defecto)
+Verificado: 2026-08-04 (actualizado: 10.53→10.69.x)
 Stack: Next.js 16.2.6 App Router (frontend), Node.js 20+ worker (backend), Solidity 0.8.28 contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)
-Privacy: maskAllText + maskAllInputs + blockAllMedia (wallet addresses = PII); dataCollection granular ( userInfo, httpBodies, httpHeaders, cookies, queryParams)
+Privacy: maskAllText + maskAllInputs + blockAllMedia (wallet addresses = PII); dataCollection granular (userInfo, httpBodies, httpHeaders, cookies, urlQueryParams)
 Budget: Free tier (5K errors/mes, 50 replays) | Team $26/mes (50K errors, 5M spans, 50 replays) | Business $80/mes
 ```
 
@@ -167,7 +171,7 @@ Sentry.init({
     httpBodies: false,         // NO body de requests
     httpHeaders: false,        // NO headers (incluye cookies, auth)
     cookies: false,            // NO cookies
-    queryParams: false,        // NO query params
+    urlQueryParams: false,     // NO query params (v10.67.0+, renamed from queryParams)
   },
 })
 ```
@@ -180,7 +184,7 @@ Sentry.init({
 | `httpBodies` | `true` | `false` | Request/response body |
 | `httpHeaders` | `true` | `false` | Headers (cookies, auth tokens) |
 | `cookies` | `true` | `false` | Cookies del request |
-| `queryParams` | `true` | `false` | Query string parameters |
+| `urlQueryParams` | `true` | `false` | Query string parameters (renamed from `queryParams` en v10.67.0) |
 
 **Otras opciones de `dataCollection` (v10.66+):**
 
@@ -191,7 +195,7 @@ Sentry.init({
 
 **Migracion paso a paso:**
 
-1. Reemplazar `sendDefaultPii: false` → `dataCollection: { userInfo: false, httpBodies: false, httpHeaders: false, cookies: false, queryParams: false }`
+1. Reemplazar `sendDefaultPii: false` → `dataCollection: { userInfo: false, httpBodies: false, httpHeaders: false, cookies: false, urlQueryParams: false }` (v10.67.0+ renombrado de `queryParams`)
 2. Verificar que los warnings de deprecated no aparecen en dev
 3. Planificar migracion completa antes de actualizar a Sentry v11
 
@@ -220,6 +224,12 @@ Sentry.init({
 | `openai` | OpenAI tracing | Completions, embeddings |
 | `@google/generative-ai` | Google GenAI tracing | Model calls, tokens |
 | `@verel/sdk` | Vercel AI tracing | AI SDK integrations |
+
+**URL attributes standardization** (v10.65+): routing spans now use `url.template`, `url.path`, `url.full` consistently across all frameworks. HTTP server spans also have `http.route` with parameterized routes.
+
+**`http.route` attribute** (v10.68+): HTTP server spans now include `http.route` with parameterized routes (e.g. `/duels/:id` instead of `/duels/123`).
+
+**Dataloader span attributes** (v10.68+): Dataloader spans now include `cache.key` attribute. Redis operations captured as `cache.remove` for delete operations.
 
 **Para CryptoDuels:** si se instalan paquetes como Prisma, ioredis, o SDKs de AI, la instrumentation se aplica automaticamente sin config extra.
 
@@ -591,6 +601,7 @@ Session Replay graba sesión para reproducir errores (NO es video — graba camb
 - **Replay AI Summaries** (Early Adopter): Sentry genera resumen escrito con capítulos de la sesión. Activar desde el proyecto en Sentry UI; coste extra.
 - **Server-side scrubbing**: además del masking client-side, Sentry escanea credit cards / SSN / API tokens en el server. No reemplaza al masking de Replay — capa adicional.
 - **Acceso granular**: Business plan permite restringir quién en el equipo ve replays (útil cuando hay PII potencial residual).
+- **Replay `stop({ flush: false })`** (v10.68+): skip final flush when stopping replay, useful for error-only sampling where you want to avoid sending replay data on error-free sessions.
 
 ### CryptoDuels — flujo wallet protegido
 
@@ -658,7 +669,7 @@ Ver ejemplos completos en [`references/config-files.md`](references/config-files
 - [ ] DSN configurado en Vercel env vars
 - [ ] `tunnelRoute: '/monitoring'` (evita ad-blockers)
 - [ ] `ignoreErrors` con patrones ruidosos
-- [ ] `dataCollection: { userInfo: false, httpBodies: false, httpHeaders: false, cookies: false, queryParams: false }` (privacidad, v10.57+)
+- [ ] `dataCollection: { userInfo: false, httpBodies: false, httpHeaders: false, cookies: false, urlQueryParams: false }` (privacidad, v10.57+ / urlQueryParams desde v10.67.0)
 - [ ] Session Replay con `maskAllText` + `maskAllInputs` + `blockAllMedia` (GDPR)
 - [ ] `tracesSampleRate: 0.1` en produccion
 - [ ] `enableLogs: true` en client + server configs

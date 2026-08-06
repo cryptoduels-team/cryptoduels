@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15/+ / 11.5.0+ + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-07-28. Latest: checkout@v6, setup-node@v7, upload-artifact@v7, cache@v6, pnpm/action-setup@v6. Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Critical 2026-07-20**: `actions/checkout@v6.1.0` blocks `pull_request_target` from forks by default — see CRITICAL section below. **Jul 2026**: Dependabot cooldown (14-2026-07-15), Agentic autofix (GA preview Jul 10), Code scanning AI security detections (Jul 14), GitHub Code Quality GA (Jul 20), npm install-time security deprecation (Jul 8), CodeQL 2.26.0 AI prompt injection (Jul 10), GitHub MCP Server next spec (Jul 23). **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
+> Verificado: 2026-08-04. Latest: checkout@v7.0.1, setup-node@v7, upload-artifact@v7, cache@v6, pnpm/action-setup@v6.0.10. Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Aug 2026**: CodeQL Action v4.37.5 / CodeQL 2.26.2 (Aug 3), pnpm/action-setup@v6.0.10 — pnpm 11.19.0 + cache restore keys (Aug 3). **Jul 2026**: self-repository syntax `$/` (Jul 30), npm publish-time malware scanning (Jul 28), GH Actions holds malicious workflows for approval (Jul 28), Dependabot alerts on malicious packages across more ecosystems (Jul 28), Restricting npm bypass-2FA tokens (Jul 31), Xcode 27 runner image preview (Jul 16), Actions steps parallel execution (Jun 25), Dependabot package cooldown (Jul 14), Agentic autofix (GA preview Jul 10), Code scanning AI security detections (Jul 14), GitHub Code Quality GA (Jul 20), npm install-time security deprecation (Jul 8), CodeQL 2.26.0+ AI prompt injection (Jul 10), GitHub MCP Server next spec (Jul 23). **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
 ## Estado actual del proyecto: CI DESACTIVADO
 
@@ -79,10 +79,10 @@ jobs:
     steps:
       # SHA pinning + comment de versión humana (OpenSSF Scorecard)
       - name: Checkout
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6.0.9
+        uses: pnpm/action-setup@v6.0.10
         with:
           version: 11.5.0   # Match `packageManager` en root package.json
 
@@ -144,7 +144,7 @@ jobs:
 
 **Fecha de enforcement**: 20 de julio de 2026 (backport a v6, v5, v4, v3, v2). [fuente: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/]
 
-`actions/checkout@v6.1.0` cambia el comportamiento de `pull_request_target`: ahora **BLOCKED BY DEFAULT** cuando el PR viene de un fork. No se hace checkout del código del PR — el runner no ejecuta código no confiable con accesos a secrets.
+`actions/checkout@v7.0.1` (successor de v6.1.0) mantiene `pull_request_target` from forks **BLOCKED BY DEFAULT**. No se hace checkout del código del PR — el runner no ejecuta código no confiable con accesos a secrets. No se hace checkout del código del PR — el runner no ejecuta código no confiable con accesos a secrets.
 
 ### Comportamiento nuevo
 
@@ -152,15 +152,15 @@ jobs:
 # ANTES (v6.0.x y anteriores) — el PR head se chequeaba por defecto:
 - uses: actions/checkout@v6   # fork + secrets = vector de ataque abierto
 
-# AHORA (v6.1.0+) — fork PR se bloquea automáticamente:
-- uses: actions/checkout@v6.1.0   # fork PR → error, sin checkout
+# AHORA (v7+) — fork PR se bloquea automáticamente:
+- uses: actions/checkout@v7.0.1   # fork PR → error, sin checkout (checkout v7.x blocks unsafe fork PRs by default)
 ```
 
 ### Workarounds habilitados
 
 1. **`allow-unsafe-pr-checkout: true`** — opt-in explícito (RECOMENDADO NO USAR):
    ```yaml
-   - uses: actions/checkout@v6.1.0
+   - uses: actions/checkout@v7.0.1
      with:
        allow-unsafe-pr-checkout: true
    ```
@@ -178,7 +178,7 @@ jobs:
    ```yaml
    steps:
      - if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-       uses: actions/checkout@v6.1.0
+       uses: actions/checkout@v7.0.1
      - if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
        run: echo "Skipping fork PR checkout for security"
    ```
@@ -187,7 +187,7 @@ jobs:
 
 - El workflow de CI planificado ya usa `pull_request: branches: [main]`, **no usa `pull_request_target`** — zero impacto.
 - Dependabot crea PRs desde forks para `github-actions` ecosystem — los checks de tipo/lint/test seguirán funcionando (`pull_request` funciona, solo `secrets` no accesibles).
-- Si se añade un workflow con `pull_request_target` (ej. para approval bots, assign labels, webhooks externos), debe actualizar pins a `@v6.1.0+` y evaluar si se necesita `allow-unsafe-pr-checkout`.
+- Si se añade un workflow con `pull_request_target` (ej. para approval bots, assign labels, webhooks externos), debe actualizar pins a `@v7+` y evaluar si se necesita `allow-unsafe-pr-checkout`.
 
 ### Dependabot cooldown (2026-07-15)
 
@@ -234,6 +234,65 @@ GitHub introduce agentic autofix para code scanning alerts (public preview, Jul 
 - **Relevante para CryptoDuels**: si se usan AI SDKs (OpenAI, Anthropic, Vercel AI) en el codebase, estos detectors pueden flaggear insecure patterns
 - CodeQL 2.26.0 añade AI prompt injection detection (Jul 10) — relevante para cualquier endpoint que reciba user input → LLM
 
+### gh CLI v2.97.0 — 4 CRITICAL CVEs (Jul 31)
+
+**CRITICO**: Actualizar `gh` a v2.97.0 inmediatamente. [fuente: https://github.com/cli/cli/releases/tag/v2.97.0]
+
+| CVE | Severidad | Impacto |
+|-----|-----------|---------|
+| GHSA-3m3g-3wcr-px46 | CRITICAL | Escape sequence injection en `gh gist view`, `gh api`, `gh pr diff`, `gh release download`, `gh codespace logs`, `gh skills preview`, `gh agent-task view/create` |
+| GHSA-4fjg-2h4q-fwg3 | HIGH | URL path injection — valores con metacharacteres alteran el path de la request |
+| GHSA-cg6r-mpgc-h9mm | MEDIUM | `gh auth status` (sin `--show-token`) imprime token en plaintext para `github_pat_*`, `ghs_*`, `ghu_*` |
+| GHSA-mm27-mwq9-fr5g | CRITICAL | `gh attestation verify` — regex injection en `--signer-repo`/`--signer-workflow` bypass de verificación |
+
+**Impacto en CryptoDuels**: `gh` se usa en pre-commit hooks y posiblemente en CI workflows. Asegurar que el runner tenga `gh >= v2.97.0`.
+
+### Self-repository syntax `$/` (Jul 30)
+
+GitHub permite ahora referenciar actions/workflows propios sin `./` ni checkout. Un `uses:` que empieza con `$/` resuelve al repositorio del workflow actual en el commit exacto de ejecución. [fuente: https://github.blog/changelog/2026-07-30-reference-same-repository-actions-with-self-repository-syntax/]
+
+- **Relevante para CryptoDuels**: Cuando se cree un reusable workflow (`_setup-pnpm.yml`), se puede referenciar con `uses: $/.github/workflows/_setup-pnpm.yml` sin checkout explícito.
+- Requiere runner >= v2.336.0.
+- Mejora el SHA pinning: los refs internos se alinean automáticamente con el commit del workflow caller.
+
+### npm publish-time malware scanning (Jul 28)
+
+npm escanea paquetes publish-time antes de hacerlos disponibles. Delay típico ~5 min, hasta 15+ min en picos. [fuente: https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/]
+
+- **Impacto en CryptoDuels**: Si se usa `npm install -g @railway/cli` en CI, verificar que el delay no cause timeouts. `npm dist-tag` funciona mientras scanning está pendiente.
+- Nuevo campo `contentPolicy` en `package.json` para dual-use content + archivo `DISCLOSURE`.
+
+### GitHub Actions holds malicious workflows (Jul 28)
+
+GitHub Actions now holds certain workflow runs for approval before they start — detecta workflows potencialmente maliciosos de supply chain attacks. [fuente: https://github.blog/changelog/2026-07-28-github-actions-holds-potentially-malicious-workflows-for-approval/]
+
+- **Impacto en CryptoDuels**: Si se reactiva CI, algunos workflow runs pueden ser "held" para approval si se detectan patrones sospechosos. Un collaborator con write access debe aprobar via web.
+- Solo aplica a repos publicos por ahora. GitHub Enterprise Server no aplica.
+
+### Dependabot alerts on malicious packages across more ecosystems (Jul 28)
+
+Dependabot now alerts on malicious packages beyond npm — expands to GitHub Actions, Docker, pip, etc. [fuente: https://github.blog/changelog/2026-07-28-dependabot-alerts-on-malicious-packages-across-more-ecosystems/]
+
+- **Impacto**: Cuando se reactive CI, Dependabot creará alerts también para `github-actions` ecosystem, no solo npm.
+
+### Restricting npm bypass-2FA granular access tokens (Jul 31)
+
+npm restringe el uso de granular access tokens que bypass-2FA para publishing de dual-use packages. [fuente: https://github.blog/changelog/2026-07-31-restricting-npm-bypass-2fa-granular-access-tokens/]
+
+- **Impacto en CryptoDuels**: No aplica directamente (no publish npm packages), pero relevante si se usa npm registry para cualquier publish interno.
+
+### Xcode 27 runner image public preview (Jul 16)
+
+Nuevo runner image Xcode 27 en public preview. [fuente: https://github.blog/changelog/2026-07-16-xcode-27-runner-image-now-in-public-preview/]
+
+- **Impacto en CryptoDuels**: No aplica (no tenemos build iOS/macOS).
+
+### Actions steps can now run in parallel (Jun 25)
+
+GitHub Actions permite steps en paralelo dentro de un job. [fuente: https://github.blog/changelog/2026-06-25-actions-steps-can-now-be-run-in-parallel/]
+
+- **Impacto futuro**: Podria acelerar CI de CryptoDuels — pasos de setup (pnpm + node) en paralelo.
+
 ### GitHub Code Quality GA (Jul 2026)
 
 ### GitHub MCP Server (Jul 2026)
@@ -274,8 +333,8 @@ jobs:
     runs-on: ubuntu-slim   # 1 vCPU container — barato para tareas ligeras (Q1 2026)
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6.1.0
-      - uses: pnpm/action-setup@v6.0.9
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.0.10
         with: { version: 11.5.0 }
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
@@ -286,7 +345,7 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
       # ... setup pnpm + node ...
       - run: pnpm exec biome ci .   # Biome 2.4+ — más rápido que ESLint+Prettier
 
@@ -295,7 +354,7 @@ jobs:
     needs: [type-check, lint]
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
       # ... setup ...
       - run: pnpm --filter @cryptoduels/worker test -- --run
         # Vitest 4.1+ con pool:forks (configurado en vitest.config.ts)
@@ -305,7 +364,7 @@ jobs:
     needs: [type-check, lint]
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
       # ... setup ...
       - run: pnpm --filter @cryptoduels/web test -- --run
 
@@ -317,7 +376,7 @@ jobs:
       contains(github.event.pull_request.changed_files, 'contracts/') ||
       github.event_name == 'workflow_dispatch'
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
       # ... setup ...
       - run: cd contracts && pnpm exec hardhat compile
       - run: cd contracts && pnpm exec hardhat test   # Hardhat 3 + node:test
@@ -392,8 +451,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6.1.0
-      - uses: pnpm/action-setup@v6.0.9
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.0.10
         with: { version: 11.5.0 }
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
@@ -431,7 +490,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0   # Historial completo para conventional commits
       - name: Create release
@@ -482,19 +541,19 @@ Railway no soporta OIDC nativo todavía (May 2026). Para deploy desde CI:
 
 **Recomendado**: usar deploy automático de Railway via branch tracking (push a `main` → auto deploy del worker). Cero tokens en GH Actions.
 
-## Action versions reference (Jul 2026)
+## Action versions reference (Aug 2026)
 
 | Action | Latest | Runtime | Notas |
 |--------|--------|---------|-------|
-| `actions/checkout` | **@v6.1.0** | Node 24 | **BREAKING**: `pull_request_target` from forks BLOCKED BY DEFAULT. Requires `allow-unsafe-pr-checkout: true` opt-in. [v6.1.0](https://github.com/actions/checkout/releases/tag/v6.1.0) |
+| `actions/checkout` | **@v7.0.1** | Node 24 | **BREAKING**: `pull_request_target` from forks BLOCKED BY DEFAULT. v7.0.1 bugfixes: unsafe PR check skip, ASCII whitespace trim, `--unset` escaping. [v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) |
 | `actions/setup-node` | **@v7.0.0** | Node 24 (ESM) | ESM migration, `cache-primary-key`/`cache-matched-key` outputs, `NODE_AUTH_TOKEN` dummy removed. [v7.0.0](https://github.com/actions/setup-node/releases/tag/v7.0.0) |
-| `pnpm/action-setup` | **@v6.0.9** | — | pnpm bumped to v11.7.0. Native pnpm 11 support. [v6.0.9](https://github.com/pnpm/action-setup/releases/tag/v6.0.9) |
+| `pnpm/action-setup` | **@v6.0.10** | — | pnpm bumped to v11.19.0. Cache restore keys support. [v6.0.10](https://github.com/pnpm/action-setup/releases/tag/v6.0.10) |
 | `actions/upload-artifact` | **@v7.0.1** | Node 24 | Documentation updates (archive format consistency). [v7.0.1](https://github.com/actions/upload-artifact/releases/tag/v7.0.1) |
 | `actions/download-artifact` | **@v8** | Node 24 | Companion de upload-artifact@v7, soporta `archive: false` |
 | `actions/cache` | **@v6.1.0** | Node 24 (ESM) | **NEW**: Read-only cache for untrusted triggers (`cache-private: true`). ESM migration en v6.0.0. [v6.1.0](https://github.com/actions/cache/releases/tag/v6.1.0) |
-| `github/codeql-action` | **@v4** | Node 24 | CodeQL v2 upgraded to CodeQl 2.x, requiere `actions/checkout@v4+` |
+| `github/codeql-action` | **@v4.37.5** | Node 24 | CodeQL 2.26.2 bundle. `tools` input via repo property `github-codeql-tools`. Network error streaming fix. [v4.37.5](https://github.com/github/codeql-action/releases/tag/v4.37.5) |
 
-v6+ requiere Actions Runner 2.327.1+. GitHub-hosted runners ya lo tienen. Self-hosted requiere v2.329.0+ desde 2026-03-16.
+v7+ requiere Actions Runner 2.336.0+. GitHub-hosted runners ya lo tienen. Self-hosted requiere v2.336.0+.
 
 **ESM migration**: setup-node@v7 y cache@v6 migran a ES modules internos — breaking para composite actions con `node` inline. Ver migration guides en cada release.
 
@@ -518,6 +577,24 @@ v6+ requiere Actions Runner 2.327.1+. GitHub-hosted runners ya lo tienen. Self-h
 Para CryptoDuels: usar Node 22 LTS hasta que Node 24 madure en producción local. Las actions v6+ usan Node 24 nativo (ESM).
 
 > Nota: Node 24 no soporta macOS 13.4- ni ARM32 self-hosted runners.
+
+## Aug 2026 changelog highlights
+
+Cambios recientes relevantes:
+
+| Cambio | Fecha | Impacto CryptoDuels |
+|---|---|---|
+| **checkout@v7.0.1** | 2026-08-03 | Bugfixes: unsafe PR check skip, ASCII whitespace trim, `--unset` escaping. Successor de v6.1.0 |
+| **pnpm/action-setup@v6.0.10** | 2026-08-03 | pnpm 11.19.0. Cache restore keys support. |
+| **CodeQL Action v4.37.5 / CodeQL 2.26.2** | 2026-08-03 | `tools` input via repo property `github-codeql-tools`. Network error streaming fix. |
+| **Self-repository syntax `$/`** | 2026-07-30 | Referenciar actions propios sin `./` ni checkout. Runner >= v2.336.0 |
+| **npm publish-time malware scanning** | 2026-07-28 | Packages scanned before available (~5 min delay). `contentPolicy` + `DISCLOSURE` para dual-use |
+| **GitHub Actions holds malicious workflows** | 2026-07-28 | Workflow runs held for approval if potentially malicious. Public repos only |
+| **gh CLI v2.97.0 — 4 CRITICAL CVEs** | 2026-07-31 | Escape injection, URL path injection, token leak, attestation bypass. Actualizar `gh` |
+| **Dependabot alerts across more ecosystems** | 2026-07-28 | Alerts ahora para GitHub Actions, Docker, pip, etc. No solo npm |
+| **Restricting npm bypass-2FA tokens** | 2026-07-31 | Relevant para publish de dual-use packages |
+| **Xcode 27 runner image preview** | 2026-07-16 | No aplica a CryptoDuels |
+| **Actions steps parallel execution** | 2026-06-25 | Steps en paralelo dentro de un job. Potencialmente útil para CI |
 
 ## Jul 2026 changelog highlights
 
@@ -549,6 +626,7 @@ Cambios recientes relevantes:
 | `cache: 'pnpm'` en setup-node v7+ | Cache automático de `~/.pnpm-store`. `cache-primary-key`/`cache-matched-key` outputs (preferido sobre `cache-key` legacy, v7+) |
 | `turbo run --filter=...[origin/main]` | Solo paquetes afectados — builds incrementales |
 | `turbo.json` pipeline con `dependencies` (v2.10+) | Turborepo detecta y corre solo jobs con deps afectadas |
+| `uses: $/` para actions propios | Self-repository syntax (Jul 30) — sin checkout, runner >= v2.336.0 |
 | `if: ${{ !cancelled() }}` para upload artifacts | Sube reportes incluso si tests fallan |
 | Solo `chromium` en Playwright CI | Ahorra ~3min vs todos los browsers |
 | Dependabot para `github-actions` ecosystem | Bumps automáticos de SHAs. Cooldown 7-14 días post-Wave 4 |
@@ -557,7 +635,7 @@ Cambios recientes relevantes:
 
 | DON'T | DO |
 |-------|-----|
-| `@latest` o `@master` en actions | SHA pin con comentario `# v6.1.0` |
+| `@latest` o `@master` en actions | SHA pin con comentario `# v7.0.1` |
 | `npm ci` o `npm install` en CI | `pnpm install --frozen-lockfile` (CryptoDuels usa pnpm 9.15+/11.5.0+) |
 | npm global install (ej: Railway CLI) | `npm i -g @railway/cli` con `NODE_OPTIONS='--no-warnings'`; npm v12 `allowScripts` off by default — global installs pueden fallar postinstall, verificar flags |
 | Tests sin local chain | Hardhat in-memory network (no fork mainnet en CI por costo RPC) |
@@ -565,7 +643,7 @@ Cambios recientes relevantes:
 | Secrets hardcodeados | `${{ secrets.NAME }}` con least privilege |
 | Sin `permissions:` declarado | Siempre declarar `permissions:` (default `contents: read`) |
 | Sin `concurrency:` en PR workflows | Siempre `cancel-in-progress: true` para PRs |
-| `pull_request_target` con checkout PR head | NUNCA — ejecuta código de fork con secrets (vuln crítica). v6.1.0+ bloquea por defecto |
+| `pull_request_target` con checkout PR head | NUNCA — ejecuta código de fork con secrets (vuln crítica). v7+ bloquea por defecto |
 | Matrix Node `[20, 22, 24]` cuando solo soportas 22 | Matrix de 1 = sin matrix |
 | `runs-on: macos-*` para tasks que corren en Linux | macOS = 10x precio Linux |
 | Duplicar lint/typecheck que Vercel ya hace | Solo cubrir el gap (worker + contracts) |
@@ -578,7 +656,8 @@ Cambios recientes relevantes:
 | `references/security-hardening.md` | Antes de reactivar CI o tocar workflow seguridad — SHA pinning, OIDC, Vercel/Railway federation, zizmor, 2026 roadmap, checklist pre-reactivación |
 | `references/free-tier-optimization.md` | Cuando planifiques reactivación — pricing, ubuntu-slim, paths-ignore, concurrency, Turborepo --filter, estimaciones de minutes, Vercel native checks |
 | `references/supply-chain-2026.md` | Mini Shai-Hulud Wave 4 (CVE-2026-45321) — cadena de ataque completa, por qué `npm audit signatures` es insuficiente, defensas por capa, roadmap H2 2026 |
-| `references/critical-fork-pr-checkout.md` | checkout@v6.1.0 breaking: pull_request_target fork blocking, allow-unsafe-pr-checkout, workarounds seguros |
+| `references/critical-fork-pr-checkout.md` | checkout@v7 breaking: pull_request_target fork blocking, allow-unsafe-pr-checkout, workarounds seguros |
+| `references/rules.yaml` | Reglas verificables para verify-skills — SHA pinning, concurrency, permissions, timeout, frozen-lockfile |
 
 ## Related skills
 

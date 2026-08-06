@@ -9,8 +9,8 @@ description: >-
   hermanos con default policies autonomous (no fricción humana en path feliz).
   Sólo escala al usuario en casos genuinamente ambiguos.
   Usar como /ship [--skip-review] [--draft] [--no-push] [--triage-policy=auto].
-version: 3.3.0
-verified: 2026-07-24
+version: 3.4.0
+verified: 2026-08-04
 trigger: "cuando hagas ship, publiques rama, crees PR, o quieras publicar cambios"
 scope: all
 auto_invoke: false
@@ -158,6 +158,7 @@ gentle-ai review status --cwd "$(pwd)" --contract gentle-ai.review-integration/v
 - **CLEARED para HEAD distinto** + > 30 min → re-validar con `enterprise-review` completo (no hay modo incremental). < 30 min → WARN y continuar.
 - **NOT RUN** + diff ≤ 100 → WARN. diff > 100 → STOP, sugerir `/enterprise-review`.
 - **Divergencia** entre Engram CLEARED y facade nativo bloqueado → STOP: la autoridad nativa manda (receipt oficial), reportar a la fase de review.
+- **Dismiss reviews ruleset** (Jul 7, 2026): si el repo tiene ruleset restringiendo quién puede dismiss reviews, el reviewer automático puede verse bloqueado por "review not found" si el actor no está en la whitelist. En ese caso: WARN + escaladar al usuario con la url del PR.
 - `--skip-review` → saltar, anotar en PR body.
 
 ### Step 5: Push
@@ -188,7 +189,7 @@ gh pr create --title "{conventional title <70ch}" --body "$(cat references/pr-bo
 
 ### Step 7: Triage autonomous
 
-Ver `references/triage-policies.md`. Reglas R1-R12. Sólo escalan: impersonation (R1/R2), bump major sin migration (R8), workflow CI sin SHA-pinning (R9), PR propio (R10), default (R12).
+Ver `references/triage-policies.md`. Reglas R1-R14. Sólo escalan: impersonation (R1/R2), bump major sin migration (R8), workflow CI sin SHA-pinning (R9), PR propio (R10), default (R14).
 
 **Pre-check para R11** (merge auto): verificar `gh pr view {N} --json reviewDecision` — si requiere approval → SKIP, no MERGE.
 
@@ -234,6 +235,9 @@ Presentar resumen narrativo en español (ver `references/narrative-summary.md`).
 - **Scopes**: leer de AGENTS.md. Fallback: `contracts`, `vault`, `resolver`, `worker`, `ws`, `frontend`, `lobby`, `games`, `wallet`, `shared`, `deploy`.
 - **NUNCA** force-push raw. **NUNCA** auto-mergear PRs hermanos fuera de R11.
 - Verificación post-merge **obligatoria** — sin V1+V2+V4+V5 = sin éxito.
+- **gh CLI v2.97.0 critical security patch** (Jul 31, 2026): 4 CVEs — escape sequence injection ([GHSA-3m3g-3wcr-px46](https://github.com/cli/cli/security/advisories/GHSA-3m3g-3wcr-px46)), URL path component escaping ([GHSA-4fjg-2h4q-fwg3](https://github.com/cli/cli/security/advisories/GHSA-4fjg-2h4q-fwg3)), PAT/enterprise token plaintext leak ([GHSA-cg6r-mpgc-h9mm](https://github.com/cli/cli/security/advisories/GHSA-cg6r-mpgc-h9mm)), attestation matcher regex bypass ([GHSA-mm27-mwq9-fr5g](https://github.com/cli/cli/security/advisories/GHSA-mm27-mwq9-fr5g)). **Obligar actualización a v2.97.0+ ANTES de cualquier deploy** — `gh` maneja PATs y tokens directamente.
+- **Native Stacked PRs public preview** (Jul 30, 2026): `gh extension install github/gh-stack` — PRs apilados nativos con merge queue. El ship debe detectar stacks y ajustar triage: un stack de 5 PRs hermanos no es 5 PRs independientes (R12), es un cambio unitario ordenado. Ver regla R13 en `triage-policies.md`.
+- **Review dismissal rulesets** (Jul 7, 2026): reglas de ruleset pueden restringir quién puede dismiss reviews. Si un ruleset activa esto, el review de `gentle-ai` o `enterprise-review` puede quedar atascado si el actor que lo hizo no está en la whitelist. Mencionar en Step 4.
 - **Auto-merge breaking change 2026-03-25**: `gh pr merge --auto` falla HTTP 422 con branch protection. Usar merge síncrono.
 - **gh CLI v2.89+ gotcha**: PR puede aparecer "open" tras auto-merge. Verificar V1 antes de declarar éxito.
 - **Copilot CLI no PAT** (Jul 2, 2026): Copilot CLI en Actions usa `GITHUB_TOKEN` con `copilot-requests: write` permission. **Necesita policy habilitada a nivel org**: "Allow use of Copilot CLI billed to the organization".
