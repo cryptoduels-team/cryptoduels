@@ -72,6 +72,13 @@ Before(
       chessGameResult: null,
       chessMoveResult: null,
       timingAnalysis: null,
+      // ── WS protocol message fields ────────────────────────────
+      wsLastSentMessage: null,
+      wsLastServerMessage: null,
+      wsValidationResult: null,
+      wsCloseCode: null,
+      wsValidationError: null,
+      wsCorrelationIdHistory: new Map(),
     });
 
     resetEventCounter();

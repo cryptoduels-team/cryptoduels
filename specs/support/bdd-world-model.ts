@@ -254,13 +254,25 @@ export interface BDDWorldState {
     _replayHash: string | null;
   } | null;
 
+  // ── WS protocol message fields (ws-protocol-messages) ────────────
+  /** Last message sent by the player (raw JSON object). */
+  wsLastSentMessage: { type: string; payload?: Record<string, unknown>; requestId?: string; v?: number } | null;
+  /** Last message sent by the server (raw JSON object). */
+  wsLastServerMessage: { type: string; payload?: Record<string, unknown>; correlationId?: string } | null;
+  /** Result of Zod schema validation for the last sent message. */
+  wsValidationResult: { valid: boolean; error?: string; parsed?: Record<string, unknown> } | null;
+  /** Close code if the connection was closed. */
+  wsCloseCode: number | null;
+  /** Validation error message from the last validation attempt. */
+  wsValidationError: string | null;
+  /** Track correlationId dedup for duplicate detection. */
+  wsCorrelationIdHistory: Map<string, string>;
+
   /** Step-internal data — BDD step definitions attach state for inter-step sharing. */
   [key: string]: unknown;
 }
 
 let duelIdCounter = 0;
-
-/** Lifecycle state initialized inline in the BDDWorld constructor. */
 
 /**
  * Typed Cucumber World with strong shape guarantees.
@@ -332,6 +344,13 @@ export class BDDWorld extends World {
       timingAnalysis: null,
       // ── Pong game resolution ────────────────────────────────────
       pong: null,
+      // ── WS protocol message fields ─────────────────────────────
+      wsLastSentMessage: null,
+      wsLastServerMessage: null,
+      wsValidationResult: null,
+      wsCloseCode: null,
+      wsValidationError: null,
+      wsCorrelationIdHistory: new Map(),
     };
     this._state = initial as BDDWorldState;
   }
