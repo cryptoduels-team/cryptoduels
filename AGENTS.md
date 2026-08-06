@@ -118,7 +118,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | planificar estrategia de deploy | `deployment-strategies` | cuando planifiques deploys, canary, blue-green, rollback, progressive rollout... |
 | implementar tests E2E Playwright | `e2e-testing-patterns` | cuando implementes tests E2E con Playwright, debuggees tests flaky, o estable... |
 | implementar error handling | `error-handling-patterns` | cuando implementes error handling, Result types, o degradacion graceful |
-| Use when relevant: Run adversarial browser tests against code changes | `expect` |  |
+| Use when relevant: Run adversarial browser tests against code changes | `expect-cli` |  |
 | crear workflows GitHub Actions | `github-actions-templates` | cuando configures CI/CD con GitHub Actions, automatices workflows, o crees te... |
 | implementar idempotencia | `idempotency-patterns` | cuando implementes idempotencia, deduplicacion, retry-safe, o exactly-once se... |
 | implementar structured logging | `logging-best-practices` | cuando implementes logging, wide events, canonical log lines, o structured lo... |
