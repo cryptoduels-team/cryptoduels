@@ -17,9 +17,10 @@ export async function computeEngineMetrics<T>(
     evals.push(await analyzer(move));
   }
 
+  const acpl = computeAcpl(evals);
   return {
-    acpl: computeAcpl(evals),
-    stdCpl: computeStdCpl(evals, computeAcpl(evals)),
+    acpl,
+    stdCpl: computeStdCpl(evals, acpl),
     evalOptimalCount: computeEvalOptimalCount(evals),
   };
 }
