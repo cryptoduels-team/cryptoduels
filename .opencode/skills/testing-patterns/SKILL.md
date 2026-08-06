@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-28 (refresh — Stryker 9.6+ latest, PBT fast-check 4.9+ latest, AI code mutation gate >80%, pyramid 2026, contract testing schema-first Zod, cross-refs actualizados)
+> Verificado: 2026-08-04 (refresh — Vitest ^4.1.10 latest stable, Stryker 9.6.1, fast-check 4.9.0, Playwright 1.62.1, V5 beta features tracked)
 
 # Testing Patterns
 
@@ -383,7 +383,8 @@ describe('heartbeat disconnect', () => {
 | `setTimeout(() => ..., 30_000)` real en tests | `vi.useFakeTimers()` + `vi.advanceTimersByTimeAsync(30_000)` — orden de magnitud más rápido y determinista |
 | `vi.mock()` factory con campos inventados | `vi.mock()` bypasses TS: el test pasa pero valida datos falsos. Verificar campos contra la interfaz real antes de mockear |
 | Reimplementar lógica de producción en `vi.fn()` | Usar `vi.fn()` simple + assertar argumentos; testear la función real en su propio test unitario |
-| Then steps de Cucumber que mutan estado (fabrican el resultado que deberían verificar) | Given/When configuran el estado; Then solo aserta. Un `Then` que hace `s.txConfirmed = true` convierte el test en tautología — pasa porque el propio paso crea el resultado. Si el escenario mezcla ramas excluyentes (reject/allow, fail/confirm), dividir en escenarios separados con Given/When de configuración |
+| `vi.restoreAllMocks()` asume restaura `vi.fn()` | En Vitest v4, `restoreAllMocks()` solo restaura `vi.spyOn()` — no `vi.fn()` ni automocks. Usar `vi.clearAllMocks()` si se necesita limpiarse |
+| Then steps de Cucumber que mutan estado | Given/When configuran el estado; Then solo aserta. Un `Then` que hace `s.txConfirmed = true` convierte el test en tautología — pasa porque el propio paso crea el resultado. Si el escenario mezcla ramas excluyentes (reject/allow, fail/confirm), dividir en escenarios separados con Given/When de configuración |
 
 > **Recuerda:** los tests son documentación. Si alguien no entiende qué hace el código leyendo los tests, reescríbelos.
 
@@ -484,7 +485,12 @@ npx stryker run
     }
   },
   "coverageAnalysis": "perTest",  // medir cobertura por test, no global
-  "reporters": ["progress", "clear-text"]
+  "reporters": ["progress", "clear-text"],
+  "thresholds": {
+    "high": 75,   // Vault/GameResolver — bloquea merge si < 75%
+    "low": 50,     // resto del codebase
+    "total": 60    // codebase entero minimo
+  }
 }
 ```
 
@@ -500,6 +506,8 @@ npx stryker run
 ### Property-Based Testing (fast-check)
 
 Genera automaticamente miles de inputs aleatorios para verificar propiedades invariantes. Revela ~35% mas defects conductuales que code coverage solo (fuente: gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/).
+
+> **Cita verificada**: PBT detecta defects que tests example-based no cubren porque genera inputs en espacios de busqueda que humanos no consideran (boundary cases, edge inputs de BigInt).
 
 **Cuando usar PBT**:
 
@@ -600,11 +608,11 @@ describe('duel state machine', () => {
 
 LLM como **acelerador del primer draft**, NUNCA como autor final. Sirve para boilerplate de factories, enumerar edge cases en pure functions, y convertir tests entre frameworks. NO confiar para: mocks de módulos completos (`vi.mock` inventa shapes), lógica de negocio compleja (invariantes de USDC/VRF/mutex), tests de seguridad, o snapshots auto-generados (captura el bug, no el comportamiento).
 
-> **2026:** estudios reportan 70-95% de fracaso al escalar AI-testing a producción por flakiness y false positives. Trata cada test generado como código de un junior — necesita review.
+> **2026:** estudios reportan 70-95% de fracaso al escalar AI-testing a producción por flakiness y false positives (fuente: Imperialis — [imperialis.tech/post/why-ai-assisted-testing-fails](https://imperialis.tech/)). Trata cada test generado como código de un junior — necesita review.
 
 ### AI code mutation gate (obligatorio 2026)
 
-> **2026 rule**: mutation testing threshold para AI-generated code: **>80%** mutation score obligatorio. AI genera código que pasa tests pero carece de alineación con la intención — mutation testing rompe esa ilusión cambiando lógica mientras tests siguen pasando, exponiendo hallucinations que coverage solo no detecta. Fuente: [imperialis.tech/](https://imperialis.tech/)
+> **2026 rule**: mutation testing threshold para AI-generated code: **>80%** mutation score obligatorio. AI genera código que pasa tests pero carece de alineación con la intención — mutation testing rompe esa ilusión cambiando lógica mientras tests siguen pasando, exponiendo hallucinations que coverage solo no detecta. Fuente: [imperialis.tech](https://imperialis.tech/)
 
 **Procedimiento cuando AI escribe una feature:**
 1. AI escribe implementación + tests (draft)
@@ -627,23 +635,31 @@ La pirámide clásica ahora tiene 2 capas adicionales (2026):
 
 Esto eleva la pirámide de 3 a 5 capas. Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-## 14. Vitest V4 Config (pin: `vitest@^4.1.0`)
+## 14. Vitest V4 Config (pin: `vitest@^4.1.10`)
 
 Vitest v4 introduce cambios disruptivos: multi-project architecture (`projects[]` reemplaza `defineWorkspace`), `maxWorkers` unificado, mock behavior changes en `vi.restoreAllMocks()`, Browser Mode estable y `expect.schemaMatching` para matching con Zod.
 
+Vitest V5 (5.0.0-beta.7, julio 2026) trae features importantes que se incluyen como referencia:
+- **`vi.when()`**: mock condicional — `vi.when(mock).calledWith(args).mockReturnValue(v)` — reemplaza cadenas de `mockReturnValue` encadenadas [PR #10174](https://github.com/vitest-dev/vitest/pull/10174)
+- **Clear mocks by default**: `vi.clearMocks: true` por defecto antes de cada test [v5 beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)
+- **Benchmark rewrite**: nueva API `bench()` — breaking change [PR #10113](https://github.com/vitest-dev/vitest/pull/10113)
+- **`--repeats` CLI**: repetir tests N veces para debug de flaky tests [PR #10504](https://github.com/vitest-dev/vitest/pull/10504)
+- **`toHaveTextContent` strict**: `toHaveTextContent` strict, `toMatchTextContent` como alternativa [PR #10473](https://github.com/vitest-dev/vitest/pull/10473)
+- **`Temporal` support**: `vi.useFakeTimers()` mockea `Temporal.now` [PR #10654](https://github.com/vitest-dev/vitest/pull/10654)
+
 **Cuando importa la version del runner**: configurando un proyecto nuevo, migrando v3 → v4, debugging mocks que "ya no se restauran", o usando Browser Mode.
 
-→ Detalle completo en [`references/vitest-v4-config.md`](references/vitest-v4-config.md): breaking changes, mock behavior changes, multi-environment setup, V4/V4.1 features.
+→ Detalle completo en [`references/vitest-v4-config.md`](references/vitest-v4-config.md): breaking changes, mock behavior changes, multi-environment setup, V4/V4.1 features, V5 beta features tracked.
 
 → Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), ver skill `vitest-worker-testing`. Para tests React, skill `react-component-testing`.
 
 ## 15. Resources
 
-- [Vitest Docs](https://vitest.dev) + [`references/vitest-v4-config.md`](references/vitest-v4-config.md) para breaking changes V4/V4.1
+- [Vitest Docs](https://vitest.dev) + [`references/vitest-v4-config.md`](references/vitest-v4-config.md) para breaking changes V4/V4.1 y V5 beta
 - [Vitest Test Context / `test.extend`](https://vitest.dev/guide/test-context)
-- [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds
+- [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds (v9.6.1)
 - [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators (v4.9.0)
-- [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices`
+- [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices` (v1.62.1: component testing stories, AbortSignal, WebP screenshots, isolated retries)
 
 ## Cross-References por capa
 
@@ -655,7 +671,7 @@ Vitest v4 introduce cambios disruptivos: multi-project architecture (`projects[]
 | `react-component-testing` | Frontend | RTL React 19, userEvent, render Server Components | Tests de componentes (Q2) |
 | `e2e-testing-patterns` | E2E | Flujos completos connect→deposit→duel→withdraw en Saigon | Tests E2E (Q2) |
 | `playwright-best-practices` | E2E | Config, fixtures Playwright, parallelism, traces | Setup E2E (Q2) |
-| `test-driven-development` | Proceso | Ciclo red-green-refactor, Iron Law, property-based fast-check 4.9.0, mutation testing Stryker | TDD y propiedades (Q3) |
+| `test-driven-development` | Proceso | Ciclo red-green-refactor, Iron Law, property-based fast-check 4.9.0, mutation testing Stryker 9.6.1 | TDD y propiedades (Q3) |
 | `verification-before-completion` | Proceso | Tests != runtime. Checklist pre-merge con Saigon | Antes de mergear cualquier cambio |
 | `data-validation-patterns` | Shared | Validacion de inputs USDC, BigInt, direcciones Ronin | Tests de validacion de datos |
 | `concurrency-patterns` | Worker | Tests de race conditions, mutex, nonce queue | Tests del worker concurrente |

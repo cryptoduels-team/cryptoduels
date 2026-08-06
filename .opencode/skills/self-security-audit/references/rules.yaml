@@ -7,7 +7,7 @@ rules:
     type: config
     target: "**/Makefile"
     expect: "slither"
-    description: "Slither 0.11.5 como primer paso del toolchain: 92+ detectores, AST-based, cheap first-pass. Incluye detector reentrancy-balance (0.11.5)."
+    description: "Slither 0.11.6 como primer paso del toolchain: 92+ detectores, AST-based, cheap first-pass. new --fail-high flag for CI gates. 17-27% faster than 0.11.5. Hardhat v3 support."
     severity: warn
 
   - id: self-security-audit/config/aderyn
@@ -35,7 +35,7 @@ rules:
     type: config
     target: "**/.github/workflows/*.yml"
     expect: "trufflehog"
-    description: "TruffleHog en CI: 800+ detectors, TruffleHog Analyze para impacto de keys. 0 verified secrets = pre-deploy gate."
+    description: "TruffleHog en CI: 800+ detectors, TruffleHog Analyze para impacto de keys, .trufflehog.red config. 0 verified secrets = pre-deploy gate."
     severity: error
 
   - id: self-security-audit/config/semgrep-owasp

@@ -15,7 +15,17 @@ auto_invoke:
 
 ## Contexto del Proyecto (CryptoDuels)
 
-Sistema BDD con Cucumber 13.2 + `tsx` loader + TypeScript ~6.0, runnable con `pnpm test:bdd`. Roadmap en `docs/bdd-roadmap/` (00-07, ~630 escenarios planeados); infraestructura (fase 00) completada, escenarios por dominio en progreso.
+Sistema BDD con Cucumber 13.2.x + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Roadmap en `docs/bdd-roadmap/` (00-07, ~630 escenarios planeados); infraestructura (fase 00) completada, escenarios por dominio en progreso.
+
+### Notas de Cucumber 13.x (breaking changes y novedades)
+
+- **Runtime paralelo re-implementado**: workers usan `worker_threads` (no `child_process`). Comparten memoria con el hilo principal; si hay OOM, dar más memoria a Node (ver [PR #2710](https://github.com/cucumber/cucumber-js/pull/2710)).
+- **`BeforeAll`/`AfterAll` siempre se ejecutan**: ya no falla al primer error de hook. Verificar que los hooks funcionen con estado incompleto de hooks previos.
+- **`Cli` export removido** (v13.0.0): si se ejecuta Cucumber programáticamente, usar `runCucumber` de la JS API, no `Cli`. El runner actual (`scripts/run-bdd.mjs`) usa CLI, no se ve afectado.
+- **Ambiguous colons en `format`**: paths con `:` (ej. `file://hostname/...`) ahora requieren comillas dobles `"<format>":"<path>"` en config/CLI. [Breaking v13.0.0](https://github.com/cucumber/cucumber-js/blob/main/UPGRADING.md#ambiguous-colons-in-formats).
+- **`SummaryFormatter` / `ProgressFormatter` deprecatos** (v13.0.0): nueva arquitectura de formatters. Formateo en CLI sigue igual (los formatters por defecto son wrappers).
+- **`option.where`** (v13.2.0): nueva forma de aplicar hooks condicionales a nivel global con `option.where: [...]`. Ver sec 5 de gherkin-reference.md, [PR #2880](https://github.com/cucumber/cucumber-js/pull/2880).
+- **Node 20/25 removidos, Node 22/24/26 soportados**: `enum` en `specs/` ya no compila (Node 22 strip-only, ver Anti-Patrones).
 
 ```
 specs/

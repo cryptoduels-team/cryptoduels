@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. ioredis v5.11.1 estable (latest, Redis 7.x compatible — CSC disponible desde 6+, ioredis 5.10+ Cluster topology mejorado). viem 2.55.4. TanStack Query v5.101.4 (immutable release 5.101.3→5.101.4 — eslint-plugin-query fix only, zero breaking changes). Singleflight pattern confirmado vigente. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026.
+> Verificado: 2026-08-04. ioredis v5.11.1 estable (última v5 estable; v6.0.0 release 2026-07-31 con breaking — RESP3 default, Node.js20+ mínimo, no aplica). TanStack Query v5.101.4 (última estable). viem 2.55.10 (latest stable v2). Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis RESP3). Redis Streams como backplane multi-instancia confirmado en 2026.
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -59,7 +59,7 @@ On-chain events invalidan ambas capas: `viem watchContractEvent` en el worker bo
 
 > Redis es también el store de mutex/locks (`concurrency-patterns`) y nonces SIWE (`siwe-authentication`). Esta skill cubre solo la **capa de cache** sobre la misma conexión ioredis.
 
-> **ioredis vs node-redis (2026)**: ioredis v5.11.1 es estable en Railway (mejor Cluster topology desde v5.10+, memoria optimizada en v5.11.x). node-redis es el cliente recomendado para proyectos nuevos (RESP3, CSC nativa, Redis 8+). Migración fuera de scope — usar ioredis as-is.
+> **ioredis vs node-redis (2026-08)**: ioredis v5.11.1 estable en Railway (latest v5; Cluster topology mejorado v5.10+, memoria optimizada v5.11.x, RESP2 stable). node-redis es el recomendado para proyectos nuevos (RESP3, CSC nativa). ioredis v6.0.0 (2026-07-31) añade RESP3 default pero requiere Node.js20+ y es breaking — no aplica a CryptoDuels. Usar ioredis as-is.
 
 > Ronin stack rule: invalidación on-chain usa **viem `watchContractEvent`** (NO `contract.on(...)` de ethers.js). Ver skill `on-chain-event-listener`.
 

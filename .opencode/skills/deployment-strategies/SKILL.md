@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
-> Verificado: 2026-07-28. Añadido: GitHub Code Quality GA (quality gates via rulesets, 2026-07-20), Agentic autofix for code scanning alerts (preview, 2026-07-10). Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback + `__vdpl` cookie + retention↔skew interplay) actualizado 2026-07-21.
+> Verificado: 2026-08-04. Actualizado: Vercel CLI rolling-release commands (configure, start, approve syntax — `fetch` no existe, auto-advancement types). Agregar: Deployment Protection como gate de Ring 2, Turborepo --filter por servicio, auto-assign domains behavior. Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
 
@@ -86,30 +86,48 @@ Los Rollout Rings aplican tanto a deploys de frontend como a upgrades de contrat
 
 La forma recomendada de hacer canary en Vercel sin middleware custom. Divide el trafico a nivel de plataforma. Disponible en Pro y Enterprise.
 
-**Modo Manual** (recomendado para CryptoDuels — el director valida antes de avanzar):
+**Configurar rolling releases para el proyecto** (solo una vez):
 
 ```bash
-vercel deploy --prod                              # crea release candidate
-vercel rolling-release start --dpl <url>          # arranca el rollout
-vercel rolling-release fetch                      # check status + metricas
-vercel rolling-release approve --dpl <url>        # avanza al siguiente stage
-vercel rolling-release complete --dpl <url>       # promociona a 100%
-vercel rolling-release abort --dpl <url>          # corta y vuelve a la base
+# Modo manual — el director valida antes de avanzar (recomendado para CryptoDuels)
+vercel rolling-release configure --enable --advancement-type=manual-approval --stage=10 --stage=50
+
+# Modo automatico — auto-avance por tiempo (5m entre stages)
+vercel rolling-release configure --enable --advancement-type=automatic --stage=10,5m --stage=50,10m
 ```
 
-**Config ejemplo (stages manuales):**
+**Flujo de rollout** (cada deploy a prod):
 
 ```bash
-vercel rolling-release configure --cfg '{
-  "enabled": true,
-  "advancementType": "manual",
-  "stages": [
-    {"targetPercentage": 10},
-    {"targetPercentage": 50},
-    {"targetPercentage": 100}
-  ]
-}'
+vercel deploy --prod                                     # crea release candidate
+vercel rolling-release start --dpl=<deployment-id>       # arranca el rollout (idempotente)
+vercel rolling-release approve --dpl=<deployment-id> --currentStageIndex=0  # avanza stage
+vercel rolling-release complete --dpl=<deployment-id>    # promociona a 100%
+vercel rolling-release abort --dpl=<deployment-id>       # corta y vuelve a la base
 ```
+
+**Ejemplo completo (modo manual):**
+
+```bash
+# 1. Deploy a produccion (activa rolling release si esta configurado)
+vercel deploy --prod
+
+# 2. Verificar metrics en el dashboard o via CLI
+vercel rolling-release fetch
+
+# 3. Avanzar stage por stage (manual)
+vercel rolling-release approve --dpl=dpl_abc123 --currentStageIndex=0
+vercel rolling-release approve --dpl=dpl_abc123 --currentStageIndex=1
+
+# 4. Completar o abortar
+vercel rolling-release complete --dpl=dpl_abc123
+# o
+vercel rolling-release abort --dpl=dpl_abc123
+```
+
+> **Nota:** `vercel rolling-release start` es idempotente. Si un rolling release ya esta activo para el mismo `canaryDeploymentId`, la request tiene exito y devuelve el estado actual. No avanza stages ni completa el rollout. [fuente: https://vercel.com/docs/cli/rolling-release]
+
+> **Nota:** `vcrrForceCanary=true` y `vcrrForceStable=true` en la URL fuerzan el cookie de rolling release para testing manual de canary/stable. [fuente: https://vercel.com/docs/rolling-releases]
 
 **Siempre activar Skew Protection junto a Rolling Releases** — sin esto, un usuario puede cargar HTML de v1 y golpear una API de v2, rompiendo Server Actions.
 
@@ -144,17 +162,47 @@ La retention policy de Vercel (numero de deployments retenidos) limita el max ag
 
 #### Instant Rollback (Vercel)
 
-Vercel añade Instant Rollback como complemento a `vercel rollback` CLI: desde el dashboard de Deployments o via API, se puede revertir a cualquier deployment previo en segundos, sin necesidad de CLI. Esto es util para hotfixes rapidos donde el equipo no tiene acceso inmediato al CLI. [fuente: https://vercel.com/docs/instant-rollback]
+Vercel Instant Rollback permite revertir a cualquier deployment previo en segundos, sin CLI. Disponible en Pro y Enterprise (rollback a cualquier deployment aliased a prod). Hobby: rollback al deploy inmediatamente previo. [fuente: https://vercel.com/docs/instant-rollback]
 
 **Ciclo completo de rollback en Vercel:**
 
 | Metodo | Uso |
 |---|---|
-| `vercel rollback` (CLI) | Rollback programatico, scripts CI/CD |
-| Dashboard → Deployments → Promote | Rollback manual rapido (equipo disponible) |
-| API → `POST /v13/projects/:id/rollbacks` | Rollback via infra automation (Terraform, etc.) |
+| `vercel promote <deployment-id>` (CLI) | Undo un rollback — restaura auto-assign de dominios |
+| Dashboard → Deployments → Instant Rollback | Rollback manual rapido (equipo disponible) |
+| Dashboard → Production tile → Undo Rollback | Restaurar despues de rollback |
+| API → `POST /v1/projects/{projectId}/rollback/{deploymentId}` | Rollback via infra automation |
+| API → `POST /v1/projects/{idOrName}/rolling-release/complete` | Completar rolling release (promociona canary a 100%) |
 
-> Cross-ref: checklist pre-deploy incluye "Rollback plan: `vercel rollback` o Deployments → Promote to Production"
+> **Importante:** despues de un rollback, Vercel desactiva auto-assign de dominios. Nuevos pushes a la rama de prod NO se despliegan automaticamente. Para restaurar comportamiento normal, usar `vercel promote` o el boton "Undo Rollback" en el dashboard. [fuente: https://vercel.com/docs/instant-rollback]
+
+> Cross-ref: checklist pre-deploy incluye "Rollback plan: `vercel promote` o Dashboard → Instant Rollback"
+
+#### Deployment Protection (Vercel)
+
+Vercel Deployment Protection añade una capa de autentificacion antes de que un deployment sea accesible. Se usa para protejer deployments de preview y staging (NO produccion).
+
+**Uso en CryptoDuels — Ring 0 (preview):**
+
+```
+Configuración → Deployment Protection → Vercel Authentication
+  → Proteger solo branches "Preview" (NO "Production")
+  → Solo miembros del team pueden acceder
+```
+
+- Para preview deployments: habilitar **Vercel Authentication** o **Password Protection**
+- Para produccion: NO usar deployment protection — siempre accesible
+- Si un deployment esta protegido, los usuarios sin acceso ven una pantalla de login
+
+**Integracion con Rollout Rings:**
+
+| Ring | Proteccion | Configuracion |
+|---|---|---|
+| Ring 0 (Saigon / preview) | Vercel Auth o Password | Proteger preview deployments |
+| Ring 1 (allowlist) | Ninguna — accion por rollout | Rolling Release 10% → manual approval |
+| Ring 2 (GA) | Ninguna | 100% de trafico |
+
+> **Cuidado:** si un preview deployment protegido se promueve a produccion accidentalmente, la app queda inaccesible. Verificar que no haya proteccion activa antes de completar un rolling release. [fuente: https://vercel.com/docs/security/deployment-protection]
 
 ---
 
@@ -401,6 +449,57 @@ GitHub Code Quality is now generally available as of 2026-07-20. It enforces qua
 
 > Cross-ref: `github-actions-templates` para configurar los workflows, `deploy-to-vercel` para Native Deployment Checks
 
+## Monorepo Turborepo — Deploy Selectivo
+
+CryptoDuels es un monorepo con Turborepo ^2.10.7. Cada servicio se despliega de forma independiente:
+
+```
+apps/web      → Vercel (Next.js 16 App Router)
+apps/worker   → Railway (Node.js WebSocket)
+contracts     → Ronin (Solidity, hardhat-deploy)
+packages/shared → tipado compartido (sin deploy propio)
+```
+
+**Deploy selectivo con `--filter`:**
+
+```bash
+# Solo build/deploy web (ignora worker y contracts)
+turbo deploy --filter=web
+
+# Solo worker
+turbo deploy --filter=worker
+
+# Web + worker (sin contracts)
+turbo deploy --filter=web --filter=worker
+
+# Contracts solo (saigon)
+turbo deploy --filter=@cryptoduels/contracts
+```
+
+**Configuracion turbo.json pipeline para deploy:**
+
+```json
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "deploy": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "package.json"],
+      "outputLogs": "new-only"
+    }
+  }
+}
+```
+
+**Railway con monorepo:** Railway puede deployar directamente desde el monorepo usando `--filter` o especificando el `rootDirectory` en el service config. El worker se deploya desde `apps/worker/`:
+
+```bash
+# Railway CLI con directorio raiz especifico
+railway deploy --service worker --path apps/worker
+```
+
+> Cross-ref: `turborepo-monorepo` para configuracion turbo.json y workspace dependencies
+
 ## Related Skills
 
 | Necesidad | Skill |
@@ -417,4 +516,4 @@ GitHub Code Quality is now generally available as of 2026-07-20. It enforces qua
 | Multi-sig Gnosis Safe para upgrades | `gnosis-safe-multisig` |
 | Rollback plan UI/UX | `redesign-skill` |
 
-> Verificado: 2026-05-15 — Fuentes: docs.railway.com/deployments, vercel.com/docs/rolling-releases, vercel.com/docs/skew-protection, docs.openzeppelin.com/contracts-stylus/uups-proxy, docs.skymavis.com/ronin/smart-contracts/reference/guidelines, zealynx.io/blogs/upgrade-patterns-security, octopus.com/devops/software-deployments/canary-deployment, getunleash.io/blog/canary-release-vs-progressive-delivery, launchdarkly.com/guides/progressive-delivery
+> Verificado: 2026-08-04 — Fuentes: vercel.com/docs/rolling-releases (2026-06-30), vercel.com/docs/cli/rolling-release (2026-06-30), vercel.com/docs/instant-rollback (2026-07-07), vercel.com/docs/security/deployment-protection, docs.railway.com/deployments, docs.railway.com/develop/healthchecks, docs.openzeppelin.com/contracts/5.x/api/proxy (v5.6.1), docs.skymavis.com/ronin/smart-contracts/reference/guidelines, getunleash.io/blog/canary-release-vs-progressive-delivery

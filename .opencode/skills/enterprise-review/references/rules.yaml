@@ -79,3 +79,31 @@ rules:
     expect: "20"
     description: "NEVER test against Node 20 (EOL) in review or CI"
     severity: error
+
+  - id: enterprise-review/config-gh-cli-min-version
+    type: pattern
+    target: "AGENTS.md"
+    expect: "2.97.0"
+    description: "gh CLI must be >= v2.97.0 (4 CRITICAL security fixes) for review operations"
+    severity: warn
+
+  - id: enterprise-review/config-stacked-prs
+    type: convention
+    target: "AGENTS.md"
+    expect: "stacked"
+    description: "Stacked PRs must be reviewed layer-by-layer, git diff does not understand stacking"
+    severity: warn
+
+  - id: enterprise-review/config-supply-chain-checks
+    type: pattern
+    target: "AGENTS.md"
+    expect: "malicious"
+    description: "R0 must check for malicious workflow patterns (pwn request + exfiltration + npm publish-time)"
+    severity: error
+
+  - id: enterprise-review/config-copilot-agent-skills
+    type: pattern
+    target: "AGENTS.md"
+    expect: "copilot"
+    description: "R0 should check for Copilot Agent Skills as complementary security layer (GA 2026-07-29)"
+    severity: info

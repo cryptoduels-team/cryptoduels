@@ -1,6 +1,12 @@
 # AI search era 2026 — playbook for CryptoDuels
 
-> Verified May 2026 (actualizado 2026-05-15). Sources: Google Search Central, BrightEdge, Pew Research, Anthropic, llmstxt.org, Stackmatix, Seer Interactive, Ahrefs.
+> Verified May 2026 (actualizado 2026-08-04). Sources: Google Search Central, BrightEdge, Pew Research, Anthropic, llmstxt.org, Stackmatix, Seer Interactive, Ahrefs.
+
+## August 2026 updates
+
+- **Google "Optimizing for generative AI search" guide** updated: [developers.google.com/search/docs/fundamentals/ai-optimization-guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide). Key addition: explicit guidance on structuring content for AI-composed answers (definition-first, entity-rich, factually precise).
+- **Google Search Generative AI reports** launched in Search Console (Jun 2026): [developers.google.com/search/blog/2026/06/gen-ai-performance-reports](https://developers.google.com/search/blog/2026/06/gen-ai-performance-reports). Monitor AI overview appearance rate and source citation for your domain.
+- **Google Platform properties rollout** (Jul 2026): [developers.google.com/search/blog/2026/07/platform-properties-social-video-guide](https://developers.google.com/search/blog/2026/07/platform-properties-social-video-guide). X.com and YouTube content can now be attributed to the platform rather than the individual site source. Not applicable to CryptoDuels.
 
 The shift from "10 blue links" to AI-summarized search is real and measurable. This document covers what changed, what works, and what to ignore as clickbait.
 
@@ -243,5 +249,6 @@ Skip: agency blogs ranking for "SEO 2026", LinkedIn thought-leader threads, Twit
 3. **Per-game pages**: VideoGame schema with `playMode: MultiPlayer`, `numberOfPlayers: 2`, `gamePlatform: ['Web', 'Ronin blockchain']`
 4. **FAQ page**: Implement FAQPage schema for AI extraction (no rich snippet expected)
 5. **llms.txt**: Implement as static route (low effort, forward-compatible)
-6. **AI crawler policy**: Document explicit allow/block decision in `robots.ts`
+6. **AI crawler policy**: Document explicit allow/block decision in `robots.ts` (+ `htmlLimitedBots` config + `robots.ts` "other" field in Next.js 16.3+)
 7. **Tracking**: Weekly manual sampling of brand queries on ChatGPT + Perplexity until volume justifies paid tool
+8. **Search Console**: Monitor "Search Generative AI" report (launched Jun 2026) for AI overview appearance rate and source citation metrics

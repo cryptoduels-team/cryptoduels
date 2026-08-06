@@ -12,11 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-  last_refresh: 2026-07-28
+  last_refresh: 2026-08-04
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-07-28 — WCAG 2.2 actualizado a W3C Recommendation 12 December 2024 (errata), 8 criterios nuevos listados, Tailwind 4.2.4 verificado en package.json. ARIA 1.3 Editor's Draft — cambios substantivos integrados. Tailwind 4.3.x added utility coverage + deprecated start-/end-* deprecation note. Vercel WIG activo desde 2026-01-12; WCAG 3.0 WD (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
+> Verificado: 2026-08-04 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 29 Jul 2026 — cambios substantivos integrados confirmados (`aria-haspopup=false` ignorado ver https://w3c.github.io/aria/). Tailwind 4.3.3 stable verificado (pinned 4.2.4→4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG activo 2026-01; WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable.
 
 ## Context Economy
 
@@ -31,18 +31,18 @@ metadata:
 
 Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 AA + WIG 2026 deltas). Las reglas core estan inlineadas abajo; para el set completo, hacer WebFetch del source URL.
 
-## Estado de los estandares (2026-07)
+## Estado de los estandares (2026-08)
 
 | Estandar | Version vigente | Status | Que aplicar |
 |----------|----------------|--------|-------------|
-| **WCAG 2.2** | W3C Recommendation 12 December 2024 (errata applied) | Legal AA en EU/USA | OBLIGATORIO — usar como baseline |
-| **WCAG 3.0** | Working Draft (Mar 2026, 174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
-| **WCAG 2.3** | Working Draft (2026) | Borrador temprano | Monitorear, no migrar |
-| **ARIA 1.3** | Editor's Draft (Jul 9, 2026) | ED — no Recommendation | Watch-breaking + new features (ver sección ARIA 1.3 Delta) |
+| **WCAG 2.2** | W3C Recommendation 5 October 2023 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline. 9 criterios nuevos (uno eliminado: 4.1.1 Parsing). |
+| **WCAG 3.0** | Working Draft 2026 (174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
+| **WCAG 2.3** | Working Draft 2026 | Borrador temprano | Monitorear, no migrar |
+| **ARIA 1.3** | Editor's Draft (29 Jul 2026) | ED — no Recommendation | Watch-breaking + new features (ver sección ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/) |
 | **Vercel WIG** | Living spec, agent skill (Jan 2026) | Activo | Aplicar todas las reglas |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
-| **Tailwind CSS** | 4.2.4→4.3.x (pinned 4.2.4 en proyecto) | 4.3.x añadido 2026-07 | Utilities nuevas relevantes para review: @container-size, scroll-*, zoom-*, tab-*. Deprecated: start-/end-*. Detalle abajo. |
+| **Tailwind CSS** | 4.3.3 (pinned 4.3.3 en proyecto) | Stable — reemplazo de 4.2.4 | Behavioral changes, `m-0` generaba `0` antes `calc(var(--spacing) * 0)`. Deprecated: start-/end-*. Detalle abajo. |
 
 ## 10 Reglas Core (priority checklist)
 
@@ -97,7 +97,7 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 
 ## WCAG 2.2 nuevos criterios (verificar siempre)
 
-WCAG 2.2 (W3C Recommendation 12 December 2024) anadio 8 criterios sobre 2.1. Uno eliminado: 4.1.1 Parsing. Los 3 mas relevantes para review de CryptoDuels estan listados primero, seguidos del set completo:
+WCAG 2.2 (W3C Recommendation 5 October 2023) anadio 9 criterios sobre 2.1. Uno eliminado: 4.1.1 Parsing. Los 3 mas relevantes para review de CryptoDuels estan listados primero, seguidos del set completo:
 
 ### Criterios AA (prioridad review CryptoDuels)
 
@@ -105,20 +105,20 @@ WCAG 2.2 (W3C Recommendation 12 December 2024) anadio 8 criterios sobre 2.1. Uno
 |----------|-------|---------------|
 | **2.4.11 Focus Not Obscured** | AA | Sticky headers/modals/banners no tapan el elemento focuseado |
 | **2.5.7 Dragging Movements** | AA | Toda accion con drag tiene alternativa single-pointer (click, tap). Aplica a sliders, drag-to-reorder, swipe gestures |
-| **2.5.8 Target Size (Minimum)** | AA | Targets >= 24x24 CSS px (excepciones: inline en texto, default UA, esencial) |
+| **2.5.8 Target Size (Minimum)** | AA | Targets >= 24x24 CSS px (excepciones: inline en texto, default UA, esencial). Verificar que no se usen targets menores sin spacing adecuado. |
 | **3.2.6 Consistent Help** | A | Ayuda consistente en pagina — si hay un widget de ayuda, no moverlo entre paginas |
-| **3.3.7 Remembering Action** | AA | Si un formulario corrige errores automaticamente, no re-llenar al navegar atraz |
-| **3.3.8 Accessible Editing (2.2 only)** | AA | Formularios de edicion: auto-suggest no reemplaza input, errores no solo color |
-| **3.3.9 Accessible Editing (2.2 only)** | AA | Formularios de edicion: input que corrige errores automaticamente debe ser reversible |
+| **3.3.7 Redundant Entry** | AA | Si un formulario corrige errores automaticamente, no re-llenar al navegar atraz (formularios de edicion) |
+| **3.3.8 Accessible Authentication** | AA | NO exigir cognitively challenging tasks (puzzles, CAPTCHA). SIWE satifa este criterio (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). |
+| **3.3.9 Accessible Authentication (Enhanced)** | AAA | Lo mismo que 3.3.8 pero tambien prohibe recognize objects / user-supplied images. |
 
 ### Criterios AAA (observacion, no obligatorio AA)
 
 | Criterio | Nivel | Que verificar |
 |----------|-------|---------------|
-| **2.4.12 Focus Appearance (AAA)** | AAA | El indicador de focus no oculta contenido ni se superpone a texto |
-| **2.4.13 Focus Appearance (AAA)** | AAA | El foco visible tiene al menos 2px de padding alrededor (no touching edges) |
+| **2.4.12 Focus Not Obscured (Enhanced)** | AAA | El elemento focuseado NO puede quedar tapado enteramente por sticky headers/modals/banners |
+| **2.4.13 Focus Appearance** | AAA | El foco visible tiene al menos 2px de padding alrededor, y no se superpone a texto |
 
-## ARIA 1.3 Delta (Editor's Draft — Jul 9, 2026)
+## ARIA 1.3 Delta (Editor's Draft — 29 Jul 2026)
 
 ARIA 1.3 Editor's Draft trae cambios substantivos que afectan directamente la implementacion de atributos ARIA en CryptoDuels. **No es Recommendation** — pero si ya se usa `aria-errormessage`, `aria-haspopup`, o live regions, las reglas siguientes aplican. (fuente: https://w3c.github.io/aria/)
 
@@ -126,7 +126,7 @@ ARIA 1.3 Editor's Draft trae cambios substantivos que afectan directamente la im
 
 | Atributo | Cambio ARIA 1.3 | Impacto en CryptoDuels |
 |----------|-----------------|------------------------|
-| `aria-haspopup` | `false` debe ser **ignorado** por UAs. No exponer a AT APIs. | Si algo lee el valor expuesto, comportamiento asincronico puede cambiar. Reemplazar con `aria-expanded` donde aplique. |
+| `aria-haspopup` | `false` debe ser **ignorado** por UAs. UAs / AT SHOULD NOT expose the aria-haspopup property if it has value `false`. | Si something lee el valor expuesto, comportamiento asincronico puede cambiar. Reemplazar con `aria-expanded` donde aplique. (ARIA 1.3 ED [2030](https://github.com/w3c/aria/issues/2030) clarificaron que UAs no deben exponer `false` a AT APIs). |
 | `aria-atomic` | **Sin default**. Debe declararse explicitamente. | Live regions sin `aria-atomic` pueden anunciarse parcial en AT. Declarar `aria-atomic="true"` o `false` explicitamente. |
 | `aria-errormessage` | Pasa a **IDREF list** (multi-valued). Antes era IDREF simple. | Si hay codigo JS que lee el atributo expectando un solo target, adaptar para leer `aria-errormessage.split(/\s+/)`. |
 | `aria-level` | Restringido a valores **solo 1–6** (alineado con heading levels HTML). | Validar que cualquier `aria-level` manual este dentro del rango. |
@@ -145,7 +145,7 @@ ARIA 1.3 Editor's Draft trae cambios substantivos que afectan directamente la im
 ### Validacion pre-commit — nuevos atributos
 
 Anadir al Pre-Commit Checklist:
-- [ ] `aria-haspopup` NO se usa con valor `false` — usar `aria-expanded` donde aplique. (ARIA 1.3 ED [2030](https://w3c.github.io/aria/#2030))
+- [ ] `aria-haspopup` NO se usa con valor `false` — usar `aria-expanded` donde aplique. (ARIA 1.3 ED [2030](https://github.com/w3c/aria/issues/2030))
 - [ ] `aria-atomic` declarado explicitamente en live regions. (ARIA 1.3 ED [1894](https://w3c.github.io/aria/#1894))
 - [ ] `aria-errormessage` compatible con IDREF multi-valued. (ARIA 1.3 ED [1802](https://w3c.github.io/aria/#1802))
 - [ ] `aria-level` entre 1 y 6 si se usa. (ARIA 1.3 ED [1873](https://w3c.github.io/aria/#1873))
@@ -172,7 +172,7 @@ Mas alla de las 10 core, WIG enfatiza:
 ## INP — Performance signal
 
 INP (Interaction to Next Paint) reemplazo a FID como Core Web Vital en 2024. **Threshold**: <200ms good, >500ms poor.
-Toda interaccion en CryptoDuels (click "Apostar"... NO, "Aceptar duelo", abrir wallet, seleccionar tier) debe responder en <200ms al primer paint.
+Toda interaccion en CryptoDuels (click "Aceptar duelo", abrir wallet, seleccionar tier) debe responder en <200ms al primer paint.
 Cross-ref: ver `core-web-vitals` skill para diagnostico y fixes.
 
 ## Reglas adicionales Q2 2026 (WIG net-new)
@@ -218,41 +218,58 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | `h-screen` | Layout wrapper con `h-screen` | `min-h-[100dvh]` |
 | Lucide icons | `import { X } from 'lucide-react'` | `import { X } from '@phosphor-icons/react'` |
 | `aria-haspopup="false"` | Atributo con valor `false` — ARIA 1.3 UAs ignoran | Eliminar o reemplazar con `aria-expanded` |
-| `start-*` / `end-*` | `start-0`, `end-4` (deprecated 4.2.0) | `inset-inline-start-0`, `inset-inline-end-4` |
+| `start-*` / `end-*` | `start-0`, `end-4` (deprecated Tailwind v4.2.0) | `inset-s-0`, `inset-e-4` (shorthand Tailwind v4.3) |
 
-## Tailwind 4.3.x — nuevas utilities (Jul 2026)
+## Tailwind 4.3.x — nuevas utilities y behavioral changes (v4.3.3 stable)
 
-Tailwind 4.3.x anadio utilidades relevantes para UI review. Verificar en PRs:
+Tailwind 4.3.x añade utilidades y cambios de comportamiento relevantes para UI review. El pinned actual es **4.3.3** (reemplazo de 4.2.4). Verificar en PRs:
 
 | Utility | Que hace | Cuando verificar | Source |
 |---------|----------|------------------|--------|
+| `scroll-fade` / `shimmer` | scroll fading + shimmer utilities (v4.12) | Lists de duelos con scroll infinito, skeletons. v4.12.0. | [PR #11022](https://github.com/shadcn-ui/ui/pull/11022) via [PR #19790](https://github.com/tailwindlabs/tailwindcss/pull/19790) |
 | `@container-size` | `@container-size width` activa container queries inline | Componentes responsive que usen container queries en vez de media queries | [PR #18901](https://github.com/tailwindlabs/tailwindcss/pull/18901) |
 | `scroll-*` | `scroll-m-*`, `scroll-p-*`, `scroll-smooth`, `scroll-px-*` | Scroll containers con padding/margin interno; verificar `scroll-smooth` en animaciones de scroll | [PR #20018](https://github.com/tailwindlabs/tailwindcss/pull/20018) |
-| `zoom-*` | `zoom-50`, `zoom-75`, `zoom-100`, `zoom-125`, `zoom-150`, `zoom-200` | Zoom visual sin afectar layout; verificar que no reemplace `scale()` de forma incorrecta | [PR #20020](https://github.com/tailwindlabs/tailwindcss/pull/20020) |
-| `tab-*` | `tab-*` para tab panel styling (tablist, tab, tabpanel) | Tabs accesibles — verificar que `tab-orientation="horizontal"` se mantenga + keyboard nav | [PR #20022](https://github.com/tailwindlabs/tailwindcss/pull/20022) |
-| `@variant` stacked | `@variant dark:&:hover{}` — stacked/compound variants | Reglas complejas con combinaciones de variantes; verificar que no rompa cascada | [PR #19996](https://github.com/tailwindlabs/tailwindcss/pull/19996) |
+| `scrollbar-*` | `scrollbar-width-*`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*` | Custom scrollbars, overlay scroll vs inline. v4.3.0. | [PR #19981](https://github.com/tailwindlabs/tailwindcss/pull/19981), [PR #20019](https://github.com/tailwindlabs/tailwindcss/pull/20019), [PR #20018](https://github.com/tailwindlabs/tailwindcss/pull/20018) |
+| `zoom-*` | `zoom-50` a `zoom-200` (CSS `zoom` property) | Zoom visual sin afectar layout; verificar que no reemplace `scale()` de forma incorrecta | [PR #20020](https://github.com/tailwindlabs/tailwindcss/pull/20020) |
+| `tab-*` | `tab-*` para tab panel styling | Tabs accesibles — verificar `role="tablist"`, `role="tab"`, `aria-selected` | [PR #20022](https://github.com/tailwindlabs/tailwindcss/pull/20022) |
+| `@variant` stacked | `@variant dark:&:hover{}` — stacked/compound variants | Reglas complejas con combinaciones de variantes | [PR #19996](https://github.com/tailwindlabs/tailwindcss/pull/19996) |
+| `inline-*` / `block-*` | `inline-size`, `min-inline-*`, `max-inline-*`, `block-*`, `min-block-*`, `max-block-*` | Sizing based on inline/block direction (RTL-aware). v4.2.0. | [PR #19612](https://github.com/tailwindlabs/tailwindcss/pull/19612) |
+| `font-features-*` | `font-feature-settings` utilities | Activar/desactivar ligaturas, swashes. v4.2.0. | [PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623) |
+| `mbs-*` / `mbe-*` / `pbs-*` / `pbe-*` | margin/padding-block-start/end, border-block-start/end | Sizing based on block direction (RTL-aware). v4.2.0. | [PR #19601](https://github.com/tailwindlabs/tailwindcss/pull/19601) |
 
-### Deprecated: `start-*` / `end-*` (4.2.0)
+### Behavioral changes (Tailwind v4.3.x)
 
-Las utilities `start-*` y `end-*` (flex/grid positioning) estan **DEPRECATED** en Tailwind 4.2.0. Migrar a propiedades lógicas:
+| Cambio | Antes (v4.2.4) | Ahora (v4.3.x) | Impacto |
+|--------|----------------|----------------|---------|
+| `m-0`, `p-0`, etc. | `calc(var(--spacing) * 0)` | `0` (optimized) | `calc()` eliminado en spacing de cero. No rompe pero simplifica CSS output. |
+| Achromatic en oklch | Podía producir hue shifts | No-shift in polar color spaces | Colores grises se mantienen neutros. Mejora consistencia visual. |
+| CJK fonts en Windows | `system-ui` y `ui-sans-serif` | Explicit platform fonts por `lang` | Asegura render correcto de CJK text en Windows con `lang="zh"` etc. |
+| Spacing utilities v4.3.1 | `m-1` → `calc(var(--spacing) * 1)` | `var(--spacing)` (más limpio) | Simplification del CSS output. No afecta functionality. |
 
-| Deprecated | Reemplazo |
-|------------|-----------|
-| `start-0` | `inset-inline-start-0` |
-| `end-4` | `inset-inline-end-4` |
-| `start-auto` | `inset-inline-auto` |
-| `end-auto` | `inset-inline-auto` |
+### Deprecated: `start-*` / `end-*` (v4.2.0, migracion CORREGIDA)
+
+Las utilities `start-*` y `end-*` (flex/grid positioning) estan **DEPRECATED** en Tailwind 4.2.0. La migracion correctas usa shorthand `inset-s-*` / `inset-e-*` (NO `inset-inline-*` como se documentaba antes). (fuente: Tailwind v4.2.0 deprecation, v4.3.0 canonicalization migration)
+
+| Deprecated | Reemplazo correcto |
+|------------|-------------------|
+| `start-0` | `inset-s-0` |
+| `end-4` | `inset-e-4` |
+| `start-auto` | `inset-s-auto` |
+| `end-auto` | `inset-e-auto` |
+| `start-full` | `inset-s-full` |
+| `end-full` | `inset-e-full` |
 
 Cross-ref: `tailwind-v4-shadcn` para setup de Tailwind v4 con `@theme` inline.
 
 ### Pre-Commit Checklist — Tailwind 4.3.x
 
-- [ ] No se usan `start-*` / `end-*` — usar `inset-inline-*` (deprecated en 4.2.0)
+- [ ] No se usan `start-*` / `end-*` — usar `inset-s-*` / `inset-e-*` (deprecated en v4.2.0)
 - [ ] `@container-size` solo donde se necesiten container queries (no reemplaza media queries para layout general)
 - [ ] `scroll-smooth` no se aplica a scroll containers que usan animaciones GSAP/Framer (conflicto de smooth scroll nativo)
 - [ ] `zoom-*` no se usa para efectos de hover interactivo — preferir `scale()` con Framer Motion o CSS `transform`
 - [ ] `tab-*` utilities no reemplazan la semantica ARIA de tab panels (`role="tablist"`, `role="tab"`, `aria-selected`)
 - [ ] `@variant` stacked no rompe reglas existentes de cascada (auditar si se usa en components complejos)
+- [ ] `m-0` usa `0` (canonico) — NO `calc(var(--spacing) * 0)`
 
 ## Pre-Commit Review Checklist
 

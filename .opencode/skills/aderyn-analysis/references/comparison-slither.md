@@ -7,7 +7,7 @@
 | Language | Rust | Python |
 | AST Engine | Custom Rust AST (Nyth) | Slither IR (SSA) |
 | License | GPL-3.0 | AGPL-3.0 |
-| Stars | ~783 (Jun 2026) | ~10,000+ |
+| Stars | ~790 (Aug 2026) | ~10,000+ |
 | Detectors | 100+ (fewer mature) | 80+ (mature) |
 | Install | npm / brew / cyfrinup | pip |
 | Output | .md, .json, .sarif | .md, .json, .sarif |
@@ -53,7 +53,7 @@ real value. Slither + Aderyn is the CryptoDuels baseline.
 
 | Feature | Aderyn | Slither |
 |---|---|---|
-| Config file | `aderyn.toml` (v2) | `slither.config.json` |
+| Config file | `aderyn.toml` (schema v1) | `slither.config.json` |
 | Exclude detectors | `[detectors] exclude = [...]` | `--detector-exclusions` |
 | Include paths | `-i path/to/` | `--exclude-low` + path args |
 | Exclude paths | `-x test,mocks/` | `--exclude-*` flags |

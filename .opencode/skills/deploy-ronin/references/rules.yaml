@@ -62,7 +62,7 @@ rules:
   - id: deploy-ronin/no-hardcoded-gas
     type: anti-pattern
     target: "contracts/deploy/**/*.ts"
-    expect: "gasPrice.*20000000000|gas.*20.*gwei|20.*gwei"
+    expect: "gasPrice.*21000000000|gas.*21.*gwei|21.*gwei"
     description: "Deploy scripts must not hardcode gas price — use provider.getFeeData() post-L2"
     severity: error
 

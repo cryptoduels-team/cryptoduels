@@ -19,7 +19,8 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 > Verificado: 2026-05-15. Deltas May 2026: (a) Next.js security release 13 advisories — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
 > Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo pagás CPU activa, no I/O idle.
-> Jul 2026 (v58.0.0, 2026-07-27): `vercel.toml` siempre habilitado (flag `VERCEL_TOML_CONFIG_ENABLED` removido). Support for Node.js Routing Middleware entrypoints through `proxy.entrypoint` with `proxy.matcher` path matching. Connect connectors via custom environment slug/ID.
+> Aug 2026 (v58.4.4, 2026-07-30): **@vercel/passport** stable 1.0.0 (removido beta). **@vercel/client v18.2.3**: `.vercelignored` files no longer reintroduced via `filePathMap` en `vercel deploy --prebuilt` (seguridad — previene reintroducción de ignore-listed files). **@vercel/next@4.20.5** / **@vercel/build-utils@13.36.3**: per-function `maxConcurrency` propagation to Lambda groups — los límites de concurrencia configuranos en `vercel.toml` o `now.json` se propagan automaticamente a cada grupo Lambda generado por rutas de Next.js. **No breaking changes** para standard deploy workflow.
+> Jul 2026 (previo): `vercel.toml` siempre habilitado (flag `VERCEL_TOML_CONFIG_ENABLED` removido). Support for Node.js Routing Middleware entrypoints through `proxy.entrypoint` with `proxy.matcher` path matching. Connect connectors via custom environment slug/ID.
 > Q1 2026 (vigente): Retención smart para previews con PR abierto; Native Deployment Checks; AI agent CLI (`discover`/`guide`); OAuth 2.0 Device Flow (legacy `--github`/`--gitlab`/`--bitbucket` removidos 26-Feb-2026).
 
 ```
@@ -134,6 +135,32 @@ Fluid Compute (GA, habilitado por defecto en proyectos nuevos) permite que múlt
 **⚠️ Shared module state**: múltiples requests concurrentes comparten el scope de módulo Node.js. Cualquier variable mutable declarada fuera de un request handler puede ser leída/escrita por requests concurrentes. Antes de añadir lógica con estado a un Route Handler, auditar que no haya variables de módulo mutables (contadores, caches en memoria, etc.).
 
 Habilitarlo: Dashboard → Project → Functions tab → activar Fluid Compute. No requiere cambios de código.
+
+### maxConcurrency per-function (v58.4.4+, propagation automático)
+
+A partir de @vercel/next@4.20.5, los límites de `maxConcurrency` definidos en `vercel.toml` (o `now.json`) se propagan automaticamente a cada grupo Lambda generado por las rutas de Next.js. No necesitas configurar concurrencia por ruta — Vercel la deriva automaticamente de tu configuracion global.
+
+Configuración recomendada para CryptoDuels en `vercel.toml` (raiz del monorepo o `apps/web/`):
+```toml
+[build]
+maxConcurrency = 20  # default Vercel, suficiente para WS-heavy + API on-chain
+
+[dev]
+maxConcurrency = 10  # más bajo en dev para evitar saturar recursos locales
+```
+
+Para endpoints específicos que requieren limites custom (ej. un endpoint de resolucion de duelos que espera I/O on-chain):
+```toml
+[[routes]]
+src = '/api/duel/resolve'
+maxConcurrency = 5
+
+[[routes]]
+src = '/api/(.*)'
+maxConcurrency = 20
+```
+
+> **Nota**: no confundir `maxConcurrency` con `scaleToZero` (Scale to One). `maxConcurrency` controla cuantos requests concurrentes maneja una instancia; `scaleToZero` controla si la instancia se apaga tras inactividad.
 
 Extras en Pro: **Scale to One** (instancia warm hasta 14 días desde el último request), **Bytecode Caching** (Node 20+, solo producción — reduce cold starts en funciones poco frecuentes).
 

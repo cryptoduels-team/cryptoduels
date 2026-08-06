@@ -15,10 +15,10 @@ triggers:
   - fuzzing solidity
   - forge-std
   - expectAndMockCall
-verified: 2026-07-28
+verified: 2026-08-04
 foundry_version: "nightly"
 forge_std_version: "1.16.1"
-hardhat_version: "3.11.1"
+hardhat_version: "3.12.0"
 scope: contracts
 auto_invoke:
   - "Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge"
@@ -26,10 +26,10 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-07-28** — Foundry nightly (immutable releases): minimize invariant corpus, bool invariant warns, verify bytecode fast. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, "err" keyword, SOLC 0.8.35. Hardhat 3.11.1 Amsterdam.
+> **Verificado: 2026-08-04** — Foundry nightly: preserve fuzz replay runs, multi-profile library linking. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, `err` keyword, SOLC 0.8.35. Hardhat 3.12.0: `--grep-exclude`.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
-> (Medusa, Echidna, formal property catalog, `afterInvariant()` hook). Esta skill se enfoca en **fuzz patterns + cheatcodes
-> + foundry tooling**. `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
+> (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
+> `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
 
 ## Foundry — Delta post-2026-07-21 (update 2026-07-28)
 
@@ -51,6 +51,8 @@ auto_invoke:
 | Best practice | **`workers = "auto"`** (PR #15726) — default desde nightly 2026-07-17 | Ya documentado en foundry.toml config. Comportamiento: usa CPU cores automaticamente |
 | Best practice | **`assert_all = true`** default (PR #12587) | Ya documentado. Todas las `invariant_*` evaluadas por run |
 | Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version <tag>` fijo para determinismo en CI — releases ya no se sobreescriben |
+| Foundry nightly | **Preserve fuzz replay runs** (PR #15996, merged 2026-08-03) | Las runs de replay de fallos persistidos NO consumen runs fuzz generados — mayor cobertura en replay de bugs |
+| Foundry nightly | **Multi-profile library linking** (PR #16000, merged 2026-08-03) | Librerías compiladas bajo multiples profiles de compilador ya se enlazan correctamente sin colisionar — util si usa profiles named/optimized en foundry.toml |
 
 ## When to Run
 
@@ -489,6 +491,7 @@ contract MyTest is Test {
 | EIP-712 name resolution stricter | v3.10 (PR #8417) | Names deben resolver exactamente; breaks con aliases |
 | `hardhat node` CLI options broken | v3.9.1 → fixed v3.10 | `--chain-id`, `--fork`, `--fork-block-number` ahora funcionan correctamente (PR #8438) |
 | Amsterdam hardfork experimental | v3.11 (PR #8447) | EIP-7778, EIP-7928 disponibles con `hardfork: "amsterdam"` — NO default |
+| `--grep-exclude` para tests | v3.12 (PR #8442, merged 2026-07-30) | Excluir tests por nombre: `npx hardhat test --grep-exclude "integration"` — soportado en solidity-test y mocha runners |
 
 ### Recommended Workflow for CryptoDuels
 
@@ -498,6 +501,9 @@ forge test --match-contract FuzzDeposit -vvv
 
 # Full suite including TS integration tests (Hardhat)
 npx hardhat test
+
+# Exclude integration tests in CI (Hardhat 3.12+)
+npx hardhat test --grep-exclude "integration"
 
 # Pre-deploy exhaustive fuzz (Foundry)
 forge test --fuzz-runs 100000 --match-path "test/invariants/*"

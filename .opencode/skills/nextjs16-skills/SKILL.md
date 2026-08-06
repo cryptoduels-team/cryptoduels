@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-27. Proyecto CryptoDuels usa `next@^16.2.10`. Canary: **16.3.0-canary.90** (Jul 20 2026). 16.2.12 es el último stable confirmado.
+> Verificado: 2026-08-03. Proyecto CryptoDuels usa `next@^16.2.10`. Stable: **v16.3.0** (2026-08-03). 16.2.12 → 16.3.0 recommended (see risk assessment below).
 
 ## Context Economy
 
@@ -26,7 +26,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.2.12** (CryptoDuels: `next@^16.2.10` — dist-tag fix confirmed, CVE-2026-64645+)
+- Current stable: **v16.3.0** (CryptoDuels: `next@^16.2.10` — dist-tag fix confirmed, CVE-2026-64645+)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -46,7 +46,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 npx @next/codemod@canary upgrade latest
 
 # Manual upgrade (CryptoDuels usa pnpm)
-pnpm add next@^16.2.12 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
+pnpm add next@^16.3.0 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
 
 # New project
 npx create-next-app@latest
@@ -105,7 +105,7 @@ Security patch covering 9+ CVEs (CVSS 4.4–8.3). **BLOCKER upgrade para CryptoD
 - **GHSA-q8wf-6r8g-63ch** (Moderate): DoS en Image Optimization API via SVGs (ya parcheado en 16.2.6).
 - **TypeScript 7 SIGSEGV fix** (backport, #95831): `next build` crash con SIGSEGV/SIGABRT cuando `typescript@7` — opt-in experimental `experimental.useTypeScriptCli`.
 
-> **CryptoDuels**: Upgrade a **16.2.12** como prioridad máxima. `proxy.ts` afectado por bypass (GHSA-6gpp-xcg3-4w24, GHSA-26hh-7cqf-hhc6). Server Actions expuestos a DoS (GHSA-m99w-x7hq-7vfj, GHSA-4c39-4ccg-62r3). SSRF en rewrites (CVE-2026-64645) — CryptoDuels no usa rewrites con hostnames dinámicas, pero verificar.
+> **CryptoDuels**: Upgrade a **16.3.0** como prioridad planificada (16.2.12 es seguro y parcheado). `proxy.ts` afectado por bypass (GHSA-6gpp-xcg3-4w24, GHSA-26hh-7cqf-hhc6). Server Actions expuestos a DoS (GHSA-m99w-x7hq-7vfj, GHSA-4c39-4ccg-62r3). SSRF en rewrites (CVE-2026-64645) — CryptoDuels no usa rewrites con hostnames dinámicas, pero verificar.
 
 ### 16.3.0-canary.87–90 (Julio 2026 — preview)
 
@@ -123,9 +123,66 @@ Security patch covering 9+ CVEs (CVSS 4.4–8.3). **BLOCKER upgrade para CryptoD
 
 `next build` crash con SIGSEGV/SIGABRT cuando `typescript@7`. Fix backported a 16.2.12 con opt-in experimental `experimental.useTypeScriptCli` (#95831).
 
-### 16.3 Preview
+### 16.3.0 (2026-08-03 — STABLE, CRITICO)
 
-> **CryptoDuels**: NO upgradear a 16.3 preview/canary. Esperar stable. Ver `references/next-16-3.md` para detalle.
+**Security patches + breaking changes + new defaults.** Upgraded from canary.87-90 preview.
+
+#### Security: CVE-2025-13465 (lodash)
+
+CVE-2025-13465 patched via vendored lodash update to 4.17.23 (#91558). CryptoDuels: backport desde 16.2.12.
+
+#### Breaking / Config Changes
+
+- **`experimental.useCache` deprecated** (`@deprecated` annotation, #92316) → migrar a `cacheComponents: true` top-level.
+- **`experimental.dynamicIO` and `experimental.useCache` both removed** → upgrade guide confirma ambos flags removidos. Migrar a `cacheComponents: true`.
+- **`prefetchInlining` enabled by default** (#92863) → si ya tenias `prefetchInlining: false`, remover para restore old behavior.
+- **`serverFastRefresh` ahora config top-level** (#91968) → no mas `experimental`.
+- **`moduleResolution: "node"` deprecated** (#92654) → migrar a `"bundler"` o `"nodesNext"` en tsconfig. `baseUrl` deprecated (#92653).
+- **Edge runtime deprecated** (#93369) → `proxy.ts` ya usa `nodejs`. Si usabas `middleware.ts` con `runtime: "edge"`, migrar a `proxy`.
+- **`unstable_io` stabilized** (#93621) → ya no requiere flag experimental.
+
+#### Performance / DX
+
+- **Turbopack filesystem cache activado por defecto** → dev + build. `turbopackFileSystemCacheForBuild` ya no es opt-in (#91657, canary.107).
+- **`next internal post-build` CLI** → nueva subcomanda para compaction de DB Turbopack, reemplaza `next internal trace` (#91336). `next internal trace` sigue coexistiendo.
+- **MCP `get_compilation_issues`** → diagnostico de compilacion sin `next build` (#92062). Util en CI para detectar errors antes de build.
+- **`varyParams` tracking for Cached Navigations** → reduce re-render cache misses en navigation (#92113).
+- **React upgraded a 19.2** → PR #92536 actualiza React vendored. App Router usa React 19.2 features (View Transitions, useEffectEvent, Activity).
+- **`NEXT_HASH_SALT` env var** → content-hash filename salting (#91871). Overrideable via `modifyConfig`.
+- **CPU prof files → `.next-profiles/`** en vez de `.next/cpu-profiles` (#92078).
+- **HMR debounce status indicator** → previene flicker en bursts de cambios (#93229).
+- **Partial Fallbacks enabled by default** (#92627) → adapter support for intermediate shells.
+- **`import.meta.glob` support stable** in Turbopack (#92640, Vite-compatible).
+- **Turbopack base38 hash encoding** → remove `~` y `.` del charset (#91832).
+- **Standalone mode: `cacheComponents` fixes for Server Actions** (#91711).
+- **React Compiler support stable** → `reactCompiler: true` moved from `experimental` to stable.
+- **Parallel routes:** `default.js` requirement enforced.
+
+#### CryptoDuels Risk Assessment
+
+**Recomendado upgradear a 16.3.0** pero NO como prioridad critica de seguridad (16.2.12 ya tiene CVEs parcheados). Los breaking changes principales:
+
+- `cacheComponents: true` → ya en config (skill actual). Sin break.
+- `prefetchInlining` → si no configurado explicitamente, 16.3.0 lo activa por defecto.
+- `serverFastRefresh` → no configurado actualmente. Sin break.
+- `moduleResolution` → revisar tsconfig si usa `"node"` → migrar a `"bundler"`.
+- `proxy.ts` edge runtime → CryptoDuels usa `nodejs` (sin break).
+- `next internal trace` → `next internal post-build` reemplaza pero coexiste.
+- **Prioridad:** upgrade cuando siguiente deploy planned. 16.2.12 es seguro y estable.
+
+#### Config Updates (16.3.0)
+
+```typescript
+const nextConfig = {
+  cacheComponents: true,            // stable, no experimental
+  reactCompiler: true,              // stable (desde 16.3)
+  // serverFastRefresh: true,       // top-level (16.3)
+  // prefetchInlining: false,       // desactivado en 16.3 - quitar si se want old
+  turbopack: {
+    // filesystemCache: true,       // default on (16.3)
+  },
+}
+```
 
 ## Config Reference (16.2+)
 
@@ -316,7 +373,7 @@ async function getPostContent(slug: string) {
 ## Removed / Deprecated
 
 - **Removed**: AMP; `next lint`; `eslint` en `next.config.*`; `serverRuntimeConfig/publicRuntimeConfig`; `experimental.ppr` + `experimental_ppr`; `unstable_rootParams`.
-- **Deprecated**: `middleware.ts` (prefer `proxy.ts`); `next/legacy/image`; `images.domains`; `revalidateTag(tag)` single-arg; `FormEvent` en handlers React (→ `SubmitEvent` 19.2.10+).
+- **Deprecated**: `middleware.ts` (prefer `proxy.ts`); `next/legacy/image`; `images.domains`; `revalidateTag(tag)` single-arg; `FormEvent` en handlers React (→ `SubmitEvent` 19.2.10+); `experimental.dynamicIO` + `experimental.useCache` (→ `cacheComponents: true`); `moduleResolution: "node"` (→ `"bundler"` o `"nodesNext"`); edge runtime (`runtime: "edge"` → `runtime: "nodejs"`).
 - 16.3 Preview: `knowledge Skills` de skills.sh retirados (docs bundled en AGENTS.md).
 - **proxy.ts note**: `proxy` runs on `nodejs` only. Edge runtime no soportado.
 - **Config rename**: `skipMiddlewareUrlNormalize` → `skipProxyUrlNormalize`.
@@ -391,5 +448,7 @@ Key constraints:
 
 **16.2.12** (Julio 2026 — CRITICO): CVE-2026-64645 (SSRF), GHSA-m99w-x7hq-7vfj, GHSA-6gpp-xcg3-4w24, GHSA-89xv-2m56-2m9x, GHSA-4c39-4ccg-62r3, GHSA-955p-x3mx-jcvp, GHSA-68g3-v927-f742, GHSA-26hh-7cqf-hhc6, TS7 SIGSEGV (#95831).
 
-> **CryptoDuels**: Upgrade a **16.2.12** como prioridad máxima. Bloqueante por CVEs en proxy.ts, Server Actions, y rewrites. También actualizar `react-server-dom-*` a `19.2.x`.
-> 16.2.x cubre todos los CVEs conocidos (22+ total: 13 en 16.2.6 + CVEs de 16.1.7 + patchlines + 9+ en 16.2.12).
+**16.3.0** (2026-08-03 — CRITICO): CVE-2025-13465 (lodash, #91558). CryptoDuels: backport desde 16.2.12 ya parcheado.
+
+> **CryptoDuels**: Upgrade a **16.3.0** como prioridad planificada (16.2.12 es seguro y parcheado). `proxy.ts` afectado por bypass. También actualizar `react-server-dom-*` a `19.2.x`.
+> 16.3.x cubre todos los CVEs conocidos (23+ total: 13 en 16.2.6 + CVEs de 16.1.7 + patchlines + 9+ en 16.2.12 + 1 en 16.3.0).

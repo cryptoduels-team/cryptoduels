@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-21. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable **Mar 23, 2026**. TS 7.0 stable lanzado **08 jul 2026** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). **NO migrar a TS 7.0 hasta Q4 2026** — `@wagmi/cli` y `typescript-eslint` aún no soportan. Ver abajo migracion checklist.
+> Verificado: 2026-08-04. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable **Mar 23, 2026**. TS 7.0 stable lanzado **08 jul 2026** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). **NO migrar a TS 7.0 hasta Q4 2026** — `@wagmi/cli` y `typescript-eslint` aún no soportan. Ver abajo migracion checklist.
 
 ## Context Economy
 
@@ -379,11 +379,25 @@ TS 7.0 stable lanzado **08 jul 2026** (fuente: https://devblogs.microsoft.com/ty
 
 ### Probar ahora
 ```bash
-pnpm add -D @typescript/native-preview@beta  # instala tsgo CLI stable
-npx tsgo --noEmit                            # type-check sin emit
-npx tsgo -b --noEmit                         # mode build (project references)
+# TypeScript 7 stable (08 jul 2026) — tsc CLI reemplaza tsgo
+pnpm add -D @typescript/native                # instala tsc stable (Go native)
+npx tsc --noEmit                              # type-check sin emit (reemplaza tsgo)
+npx tsc -b --noEmit                           # mode build (project references)
+# @typescript/native-preview (beta) → ahora `typescript@next` para nightlies
 ```
-Extension VS Code: "TypeScript (Native Preview)". Usa LSP — funciona en editores no-VS Code (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
+Extension VS Code: "TypeScript (Native Preview)". Usa LSP nativo — funciona en editores no-VS Code (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
+
+**Instalacion side-by-side con TS 6.x** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/):
+```json
+// package.json para coexistencia
+{
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@^7.0.2",     // tsc → TS 7 (Go native)
+    "typescript": "npm:@typescript/typescript6@^6.0.2"  // tsc6 → TS 6 (JS anterior)
+  }
+}
+```
+Necesario hasta que `@wagmi/cli` y `typescript-eslint` soporten TS 7 estable. `tsc6` binario mantiene compatibilidad con tooling que usa TS 6 programaticamente.
 
 ### NO migrar a TS 7.0 aun (CryptoDuels)
 - `@wagmi/cli` no soporta TS 7 emit pipeline incompleto (fuente: status en viem/releases)
@@ -408,7 +422,7 @@ Extension VS Code: "TypeScript (Native Preview)". Usa LSP — funciona en editor
 - [TS 6.0 Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/)
 - [TS 7.0 Beta Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0-beta/)
 - [TS 7.0 Stable (08 jul 2026)](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
-- [TS Native Preview](https://devblogs.microsoft.com/typescript/announcing-typescript-native-previews/)
+- [TS Native Preview](https://devblogs.microsoft.com/typescript/announcing-typescript-native-previews/) (→ `typescript@next` para nightlies)
 - [TS 5.x → 6.0 Migration Guide](https://gist.github.com/privatenumber/3d2e80da28f84ee30b77d53e1693378f)
 - [Biome v2 Biotype](https://biomejs.dev/blog/biome-v2/)
 - [TC39 Decorators Proposal](https://github.com/tc39/proposal-decorators)

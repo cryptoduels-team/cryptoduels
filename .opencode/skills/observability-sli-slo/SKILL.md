@@ -34,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. Sentry v10.67+ (OTel v1.44+). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing + MongoDB/Redis auto-instrumentation, Seer Copilot handoff GA (Jun 30), Seer GitLab support GA (Jul 21), Log Pinning (Jul 21), Issue grouping mejorada (-20% duplicados), Low-Value Spans beta (Jul 8), Heatmaps Application Metrics (Jul 16), Dashboards equations (Jul 7), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults.
+> Verificado: 2026-08-04. Sentry v10.69+ (OTel v1.44+). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing + MongoDB/Redis auto-instrumentation, Seer Copilot handoff GA (Jun 30), Seer GitLab support GA (Jul 21), Log Pinning (Jul 21), Issue grouping mejorada (-20% duplicados), Low-Value Spans beta (Jul 8), Heatmaps Application Metrics (Jul 16), Dashboards equations (Jul 7), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q4: Sentry `@sentry/node-core` deprecated (10.66.0, #22285), HTTP `http.route` attribute on routing spans (10.68.0, #22564) — habilita SLO by endpoint sin instrumentacion manual, NestJS WebSocket error capture (10.68.0, #22224 — no aplica a CryptoDuels), ioredis span dedup fix (10.67.0, #22279) — critico para queue depth metrics, OTel semantic conventions v1.43.0 (10.67.0, #22333).
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -217,7 +217,7 @@ Sentry.metrics.gauge('cryptoduels_ws_connections_active', activeCount);
 Sentry.metrics.gauge('cryptoduels_operator_ron_balance', Number(ronWei));
 ```
 
-Requirements: `@sentry/node` v10.50.0+. No extra setup beyond `Sentry.init()`.
+Requirements: `@sentry/node` v10.50.0+ (NEVER `@sentry/node-core` — deprecated v10.66+, #22285). No extra setup beyond `Sentry.init()`.
 
 #### Privacy-compliant SLO metrics with `dataCollection` (Sentry v10.54+)
 
@@ -233,6 +233,8 @@ Sentry.init({
     httpHeaders: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
     cookies: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
     queryParams: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+    databaseQueryData: false,   // Don't capture SQL query parameters
+    graphQL: { inputs: false, outputs: false }, // Don't capture GraphQL payloads
   },
 });
 ```
@@ -240,6 +242,8 @@ Sentry.init({
 - `dataCollection.userInfo` defaults to `true` when `dataCollection` is provided (Sentry v10.57+), so explicitly set `false` for privacy compliance.
 - Explicitly-set user data via `Sentry.setUser()` is always sent regardless of `dataCollection`.
 - Empty `dataCollection: {}` falls back to permissive defaults — always opt out explicitly with `dataCollection: { userInfo: false, ... }` to replicate `sendDefaultPii: false` behavior.
+- `databaseQueryData: false` (10.66.0, #22219) — prevents SQL query parameters from appearing in traces/metrics
+- `graphQL: { inputs: false, outputs: false }` (10.66.0, #22221) — prevents GraphQL payloads from being captured
 - Source: [sentry-javascript v10.57.0 — `dataCollection` replaces `sendDefaultPii`](https://github.com/getsentry/sentry-javascript/releases/tag/10.57.0)
 
 #### Orchestrion Tracing (Sentry v10.62+)
@@ -252,6 +256,10 @@ Sentry v10.62+ introduces Orchestrion — diagnostics-channel based auto-instrum
 - **Nuxt**: Experimental `useDiagnosticsChannelInjection` for finer-grained control.
 
 For CryptoDuels SLO monitoring, Orchestrion gives you automatic span attributes like `ATTR_*` (OpenTelemetry semantic conventions v1.43.0 stable) on every RPC call — enabling SLO computation at the span level without manual `Sentry.metrics.*` calls:
+
+**Notable integrations for CryptoDuels:**
+- **ioredis**: Span dedup fix (10.67.0, #22279) — offline-queued commands no longer produce duplicate spans, critical for accurate `matchmaking_queue_depth` metrics
+- **Express/Koa**: `http.route` attribute on HTTP server spans (10.68.0, #22564) — enables SLO computation by endpoint URL pattern without manual instrumentation
 
 ```ts
 // No manual instrumentation needed — Sentry captures spans automatically

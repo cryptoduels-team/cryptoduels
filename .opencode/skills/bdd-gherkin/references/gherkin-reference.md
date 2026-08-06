@@ -1,6 +1,6 @@
 # Referencia Gherkin + Cucumber (deep)
 
-Fuente: documentación oficial Cucumber (cucumber.io/docs), verificada 2026-07-31.
+Fuente: documentación oficial Cucumber (cucumber.io/docs), verificada 2026-08-04.
 
 ## 1. Keywords Gherkin
 
@@ -78,9 +78,11 @@ Given the following users exist:
 | `AfterStep` | Después de cada step | Captura de estado |
 
 - **Condicionales**: `Before({ tags: '@browser and not @headless' }, fn)`.
+- **`option.where`** (Cucumber 13.2+): forma extendida de aplicar hooks condicionales a nivel global con `option.where: [{ matcher }]`. Útil para hooks que se aplican solo en ciertas condiciones complejas. Ver [PR #2880](https://github.com/cucumber/cucumber-js/pull/2880).
 - **JS**: `Before(async function () {...})` — NUNCA arrow function (pierde `this` del World).
 - Orden de `Before` = orden de declaración.
 - Preferir `Background` explícito sobre `Before` cuando el setup debe ser legible; usar `Before` solo para lógica de bajo nivel (boot, limpieza).
+- **`BeforeAll`/`AfterAll` siempre se ejecutan** (v13.0.0 breaking): ya no se detiene al primer error de hook. Asegurar que los hooks manejen estado incompleto de hooks previos. [Breaking #2710](https://github.com/cucumber/cucumber-js/pull/2710).
 
 ## 6. Cucumber Expressions
 
@@ -128,8 +130,11 @@ Args: `name`, `regexp` (puede tener capture groups), `type`, `transformer` (asyn
 
 - CLI: `cucumber-js --require-module tsx --require specs/support/... --require specs/step-definitions/**/*.ts ...`
 - Config JSON: `$schema`, `strict`, `format` (`progress`, `json:path`, `html:path`, `junit:path`), `tags`, `parallel`, `timeout` (ms), `order` (`defined`), `retry: {limit, filter}`, `requireModule`, `require`.
+- **`Cli` removido** (v13.0.0): la clase `Cli` ya no se exporta. Para ejecutar Cucumber programáticamente, usar `runCucumber` de la JavaScript API (`npm i`) en vez de instanciar `Cli`. El runner del proyecto (`scripts/run-bdd.mjs`) usa CLI, no se ve afectado. [Breaking #2820](https://github.com/cucumber/cucumber-js/pull/2820).
+- **Ambiguous colons en formats** (v13.0.0): paths con `:` en `format` (ej. `html:file://hostname/report.html`) ahora deben ir entre comillas dobles clave-value para evitar ambigüedad: `"html":"file://hostname/report.html"`. Verificad cucumber.json — si tiene `file://` o `://` en paths de formatter, añadir comillas. [UPGRADING](https://github.com/cucumber/cucumber-js/blob/main/UPGRADING.md#ambiguous-colons-in-formats).
+- **`SummaryFormatter` / `ProgressFormatter` deprecatos** (v13.0.0): nueva arquitectura de formatters subyacente. Los formatters por defecto (progress, junit, html) siguen funcionando como wrappers; no cambiad config a menos que tengais formatters custom que las extiendan directamente.
 - **Invalid installation**: Cucumber es stateful — si se importan 2 instancias (dependencia duplicada o instalación global) falla con "You're calling functions on an instance of Cucumber that isn't running". Diagnosticar con `npm why @cucumber/cucumber`.
-- **Parallel**: `--parallel N`; en modo parallel Cucumber desactiva ciertos hooks globales en workers hijos (los reportes JSON por worker se mergean en el formatter final). El proyecto además valida pass-rate ≥ 90% post-run.
+- **Parallel**: `--parallel N`; workers usan `worker_threads` (no `child_process`), comparten memoria con el hilo principal. Si hay OOM, dar más memoria a Node. El proyecto además valida pass-rate ≥ 90% post-run. [PR #2710](https://github.com/cucumber/cucumber-js/pull/2710).
 
 ## 9. Troubleshooting
 
@@ -142,3 +147,7 @@ Args: `name`, `regexp` (puede tener capture groups), `type`, `transformer` (asyn
 | Cannot find module al requerir steps | Import bridge con niveles incorrectos (`../../` en vez de `../../../`) | Revisar ruta relativa desde el archivo del step |
 | TS enum rejected | Node 22 strip-only no soporta enum | `as const` + union |
 | `this.state` undefined | Arrow function en step/hook | `function (this: BDDWorld)` |
+| `Cli is not a constructor` / "Cli export not found" | `Cli` removido en Cucumber 13.0.0 | Usar `runCucumber` de la JS API |
+| Formatter falla con paths que tienen `:` | Ambiguous colons (v13.0.0) | Usar comillas dobles `"<key>":"<value>"` en config |
+| Workers mueren inesperadamente en parallel | Worker exit handling (v13.1.0 fix) | Actualizar a ≥ 13.1.0; ver [PR #2878](https://github.com/cucumber/cucumber-js/pull/2878) |
+| OOM en parallel | Workers comparten memoria (worker_threads, no child_process) | Dar más memoria a Node, reducir `parallel` |

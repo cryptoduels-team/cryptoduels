@@ -77,13 +77,18 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 1. **Branch**: `feature/`, `fix/`, `refactor/` o `chore/`. NUNCA `main`.
 2. **PR/Target detection**:
-   - Sin args → auto-discover PRs abiertos en la rama actual creados por enforce-skills:
-     ```bash
-     gh pr list --head $BRANCH --base main --state open --json number,title --jq '.[0].number'
-     ```
-     Si encuentra PR → usar ese como target. Si no → ASK al usuario.
-   - `#N` → usar PR específico.
-   - `branch` → usar diff de esa branch vs main.
+    - Sin args → auto-discover PRs abiertos en la rama actual creados por enforce-skills:
+      ```bash
+      gh pr list --head $BRANCH --base main --state open --json number,title --jq '.[0].number'
+      ```
+      Si encuentra PR → usar ese como target. Si no → ASK al usuario.
+    - `#N` → usar PR específico.
+    - `branch` → usar diff de esa branch vs main.
+    - **Stacked PRs** (native, 2026-07-30): GitHub soporta ahora PRs apilados con revisión capa-por-capo. Si la rama actual tiene PRs hermanos apilados en el mismo path, verificar si el review debe aplicar a una sola capa o al stack completo:
+      ```bash
+      gh pr list --base main --state open --json number,title,headRefName,autoMergeRequest --jq '.[] | select(.headRefName == env.BRANCH) | .number'
+      ```
+      Si hay PRs apilados → revisar cada capa individualmente siguiendo el orden del stack (de más antiguo a más nuevo). [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
 3. **Diff base**: `git diff main...HEAD --stat`. Sin diff → PARAR.
 4. **Engram context**:
     - `mem_context(project: "cryptoduels")` — sesiones recientes.
@@ -105,7 +110,7 @@ Cuando `gentle-ai` está instalado y `mode` = `enabled`, el motor de review para
 
 **P1 — `review status`**: determinar next_transition.
 ```bash
-gentle-ai review status --cwd Z:\DEV\cryptoduels --contract gentle-ai.review-integration/v2 --next-transition
+gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --next-transition
 ```
 Devuelve JSON con `kind: execute` (→ `review.start`), `kind: collect` (→ `capture-result`), o `kind: stop`. **Rutea SOLO desde `next_transition`** — nunca hardcodees pasos del lifecycle.
 
@@ -137,9 +142,9 @@ Cierre con manifests ordenados por lens.
 
 **P5 — `review validate`** (gates de delivery, Fase Final):
 ```bash
-gentle-ai review validate --gate pre-commit --cwd Z:\DEV\cryptoduels
-gentle-ai review validate --gate pre-push    --cwd Z:\DEV\cryptoduels
-gentle-ai review validate --gate pre-pr      --cwd Z:\DEV\cryptoduels
+gentle-ai review validate --gate pre-commit --cwd <repo-root>
+gentle-ai review validate --gate pre-push    --cwd <repo-root>
+gentle-ai review validate --gate pre-pr      --cwd <repo-root>
 ```
 `exit 0` = receipt OK → continuar. `exit != 0` = receipt missing/invalid/invalidated → NO ship por ese gate.
 
@@ -281,25 +286,28 @@ semgrep scan --pro --config p/security-audit --config p/owasp-top-ten \
 | WARNING | HIGH | Fix obligatorio antes de R1 |
 | INFO | MEDIUM | Reportar, fix en R2 |
 
-### Paso 0.1b: Pwn request protection (supply-chain)
+### Paso 0.1b: Pwn request + malicious workflow detection (supply-chain)
 
-`actions/checkout` v7+ (backported a todas las versiones soportadas desde 2026-07-16) bloquea por defecto la extracción de código de fork PRs desde `pull_request_target` — el patrón conocido como "pwn request" que ha causado incidentes de supply-chain. [fuente: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/]
+**Pwn request** (2026-06-18): `actions/checkout` v7+ bloquea por defecto la extracción de código de fork PRs desde `pull_request_target`. [fuente: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/]
 
-**Gate mecánico**: buscar en los workflows del diff (`.github/workflows/*.yml`) cualquier uso de `pull_request_target` o `workflow_run` con `actions/checkout` que referencie `github.event.pull_request.head.sha`, `refs/pull/*/head`, `refs/pull/*/merge`, o `github.event.pull_request.head.repo.full_name`:
+**Malicious workflow detection** (2026-07-28): GitHub Actions ahora retiene y bloquea flujos de trabajo maliciosos detectados en PRs de forks. [fuente: https://github.blog/changelog/2026-07-28-github-actions-holds-malicious-workflows/]
 
+**Gates mecánicos** (ejecutar TODOS):
+
+1. Exfiltración — verificar NO haya URL externas con `curl`/`wget` inyectando secrets:
 ```bash
-# Detectar pull_request_target + checkout patterns vulnerables
+grep -rn -E 'curl.*\$\{.*secrets|wget.*https?://|\.github.*secrets\.' .github/workflows/ 2>/dev/null && \
+  echo "[R0] BLOQUEO: Posible exfiltración en workflows — revisar antes de R1"
+```
+
+2. Pwn request — detectar `pull_request_target` + `actions/checkout` vulnerable:
+```bash
 grep -rn 'pull_request_target' .github/workflows/ 2>/dev/null | while read -r line; do
   workflow=$(echo "$line" | cut -d: -f1)
-  # Buscar checkout step dentro del mismo workflow
   grep -A 10 'pull_request_target' "$workflow" | grep -E 'ref:.*pull|repository:.*head\.repo\.full_name|head\.sha' && \
     echo "[R0] BLOQUEO: Pwn request pattern en $workflow — requiere fix antes de R1"
 done
 ```
-
-**Gate mecánico**: si se detecta cualquier patrón vulnerable → **BLOQUEO**. El fix es reemplazar con `ref: ${{ github.event.pull_request.number }}` + `fetch-depth: 0` si se necesita historial, o usar `actions/checkout@v7` con `allow-unsafe-pr-checkout` explicito SOLO si el workflow necesita checkout de fork con privilegios (ej. coverage reports con registry privado). [fuente: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/]
-
-**Nota**: El flag `allow-unsafe-pr-checkout` es intencionalmente nombrado para ser visible en code review y análisis estático. Si se usa, documentar la razon y requerir ASK-CRITICAL.
 
 ### Paso 0.2: Audit dependencias
 
@@ -325,7 +333,17 @@ pnpm audit --audit-level=high   # exit code != 0  <=>  hay vulnerabilidades HIGH
 
 La allowlist NO es permanente: cada entrada debe incluir `reviewDate`. Si han pasado > 90 días sin revisión, tratar como no listada y bloquear.
 
-### Paso 0.3: Slither (sólo si diff toca `contracts/`)
+### Paso 0.2b: Malware de publish-time (npm v12, cross-ref pnpm)
+
+npm activa scanning de malware en publish-time (2026-07-28) — paquetes nuevos se analizan automáticamente al ser publicados en el registry. [fuente: https://github.blog/changelog/2026-07-28-npm-starts-scanning-packages-for-malware-at-publish-time/]
+
+**Implicacion para enterprise-review**: esto cubre el publish, no el install. Para el install-time (lo que importa al review), cross-referenciar con `pnpm audit` (Paso 0.2). Si `pnpm audit --audit-level=high` detecta vulnerabilidades en paquetes nuevos, verificar si npm los marcó como malware en el publish — si es así, reclasificar como CRITICAL y requerir reemplazo del paquete, no actualización.
+
+```bash
+# Verificar si paquetes nuevos del diff fueron marcados como malware por npm
+npm view <package-name> --json 2>/dev/null | jq 'select(.dist.unverifiedPublish)' && \
+  echo "[R0] BLOQUEO: Paquete con publish no verificado — riesgo de malware"
+```
 
 ```bash
 cd contracts && slither . --fail-high   # exit code != 0 si hay >=1 finding de severidad High
@@ -427,6 +445,32 @@ Usar las MCP tools del grafo estructural para enriquecer la clasificación y el 
 ### Gate R0
 
 Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar al usuario.
+
+### Paso 0.8: gh CLI version check
+
+`gh` CLI v2.97.0 (2026-07) incluye 4 fixes de seguridad CRÍTICOS. Usar una versión anterior puede producir comportamientos inseguros en las consultas de PR/commit que hace este review. [fuente: https://github.com/cli/cli/releases/tag/v2.97.0]
+
+**Gate mecánico**:
+```bash
+gh version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 | \
+  read -r GH_VER && echo "[R0] gh CLI version: $GH_VER"
+# Si la version es < 2.97.0 → WARN fuerte, pero NO bloquear (las herramientas de review son locales)
+```
+
+### Paso 0.9: Copilot Agent Skills (complemento de seguridad GGA)
+
+Copilot Code Review: Agent Skills está **GA** (2026-07-29). Las reglas GGA (security, naming, patterns de CryptoDuels) pueden codificarse como agente skills de Copilot que hacen auto-review de PRs sin intervención humana. [fuente: https://github.blog/changelog/2026-07-29-copilot-code-review-agent-skips-and-mcp-now-generally-available/]
+
+**Integración con enterprise-review**: si el repo tiene Copilot Agent Skills configuradas, ejecutarlas como capa de seguridad complementaria ANTES de R1. Los findings de Copilot Agent Skills son informativos (NO bloquean), pero pueden descubrir patrones que el review local no ve:
+
+```bash
+# Verificar si hay agent skills de Copilot configuradas
+cat .github/copilot-agent-skills.yaml 2>/dev/null && \
+  echo "[R0] Copilot Agent Skills detectadas — auto-review complementario disponible" || \
+  echo "[R0] INFO: Copilot Agent Skills no configuradas — capa de seguridad extra no disponible"
+```
+
+**Recomendacion**: para repos que mover USDC real, configurar las reglas GGA como agent skills de Copilot reduce la superficie de errores humanos en cada review. Las skills se activan automáticamente al abrir un PR.
 
 ---
 
@@ -765,7 +809,7 @@ Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope d
 **Antes de cualquier ship**: verificar receipt.
 
 ```bash
-gentle-ai review validate --gate pre-commit --cwd Z:\DEV\cryptoduels
+gentle-ai review validate --gate pre-commit --cwd <repo-root>
 # exit 0 → receipt OK (CLEARED)
 # exit != 0 → receipt missing/invalid/invalidated → NO SHIP
 # disabled/unmanaged → delivery: disabled/unmanaged (ver F.1 flujo paso 3)
@@ -830,6 +874,7 @@ Flag `--auto-ship`: omite el gate para CI/CD desatendido. Requiere registrar en 
 - **Max 2 intentos de fix por finding**: si un fix falla 2 veces (tests no pasan tras aplicar), revertir al último estado GREEN (`git checkout -- .` del último commit de ronda) y reportar `Fix no seguro tras 2 intentos — revertido al estado GREEN`. No loop infinito. El finding se reclasifica como ASK-HIGH con el contexto de los 2 intentos fallidos para que el director decida.
 - **Modo autónomo por defecto**: el review aplica fixes con audit trail en Engram + dashboard final. Sólo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` activa el modo legacy con bloqueo en cada categoría.
 - **Topic key con SHA**: `review/{branch}/{sha7}/...` siempre — el reuse de branch no debe colisionar.
+- **Stacked PRs** (2026-07-30): revisar cada capa individualmente de más antiguo a más nuevo — git diff no entiende apilamiento. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
 - **Judgment-day OBLIGATORIO** en `contracts/`, `auth/`, `wallet/`, `operator` — via dual blind (`jd-judge-a` + `jd-judge-b` + `jd-fix-agent`).
 - **Motor según complejidad**: MODERATE → `code-review` inline. SUBSTANTIAL → 4R agents via `task()` (fresh-context). Paths críticos → judgment-day. No delegar 4R para MODERATE (gasta tokens sin aportar valor). No usar `code-review` inline para SUBSTANTIAL con paths críticos (fresh-context judgment es objetivamente superior).
 - **Rollback documentado**: cada revert se registra en Engram con razón y plan de re-ejecución.

@@ -49,11 +49,8 @@ if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
 
 const childEnv = { ...process.env };
 
-// Pin Playwright browsers to Z:\DEV\playwright-browsers (out of C:\Users\... default).
-// Director chose this location to keep dev artifacts on Z: drive. The path must reach
-// the child via env — Playwright reads PLAYWRIGHT_BROWSERS_PATH at launch time.
-const PLAYWRIGHT_BROWSERS_PATH = 'Z:\\DEV\\playwright-browsers';
-childEnv.PLAYWRIGHT_BROWSERS_PATH ??= PLAYWRIGHT_BROWSERS_PATH;
+// PLAYWRIGHT_BROWSERS_PATH propagates from the environment when set (set it
+// system-wide to wherever the browsers live); never hardcode a drive letter.
 
 let loaded = 0;
 for (const rawLine of content.split(/\r?\n/)) {

@@ -48,7 +48,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.10 (pinned, latest stable). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0 beta (upcoming)**: `vi.when()` — deferrable condition-based mock resolution ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)), `--repeats` CLI option, clear mocks por default, `toHaveTextContent` strict + `toMatchTextContent`, `expect.poll` timeout fails, Node.js 22 + Vite 6.4 required, benchmark API rewrite, `locators.exact` default, reporters → `.vitest` dir ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)). `vi.mock` hoistable methods now top-level only ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). Config no resuelve desde ancestros ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). `@vitest/runner` inline ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). No migrar hasta v5.0.0 stable. **Node 25 gotcha**: Web Storage API enabled rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante porque worker corre `environment: 'node'`). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` patrón canónico — ver §4. **Stryker 9.x**: `--testFiles` flag (diff-scoped mutation testing, v9.5.1 [#5713](https://github.com/stryker-mutator/stryker-js/pull/5713)), Vitest fixtures `test.extend` nativo (v9.6.0 [#5721](https://github.com/stryker-mutator/stryker-js/pull/5721)), `vitest related` support (v9.1.0 [#5466](https://github.com/stryker-mutator/stryker-js/pull/5466)), concurrency percentage-based `--concurrency 50%CPUT` (v9.6.0 [#5818](https://github.com/stryker-mutator/stryker-js/pull/5818)). **fast-check vitest adapter 0.4.x**: soporta `test.each` (v0.4.1 [release](https://github.com/dubzzz/fast-check/releases/tag/vitest%2Fv0.4.1)), migrado a APIs modernas de Vitest 4.1 (v0.4.0 [release](https://github.com/dubzzz/fast-check/releases/tag/vitest%2Fv0.4.0)).
+> Verificado: 2026-08-04. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.10 (pinned, latest stable). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0 beta (upcoming)**: `vi.when()` — deferrable condition-based mock resolution ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)), `--repeats` CLI option, clear mocks por default ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)), `toHaveTextContent` strict + `toMatchTextContent`, `expect.poll` timeout fails, Node.js 22 + Vite 6.4 required, `[reporters]` output to `.vitest` dir ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)). `vi.mock` hoistable methods now top-level only ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). Config no resuelve desde ancestros ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). `@vitest/runner` inline ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). **Beta.7 additions**: toggable `injectCjsGlobals` option ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)), `fsModuleCache` promoted to top-level option ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)), pluggable benchmark provider API ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)), `@sinonjs/fake-timers` update with Temporal API support ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)). **Performance rewrites (beta.6-7)**: warm modules to workers one round-trip, persist worker cache on teardown, reuse compiled code across vm pool contexts, bundle vitest deps — not applicable to worker testing but good to know for future upgrades. No migrar hasta v5.0.0 stable. **Node 25 gotcha**: Web Storage API enabled rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante porque worker corre `environment: 'node'`). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` patrón canónico — ver §4. **Stryker 9.x**: `--testFiles` flag (diff-scoped mutation testing, v9.5.1 [#5713](https://github.com/stryker-mutator/stryker-js/pull/5713)), Vitest fixtures `test.extend` nativo (v9.6.0 [#5721](https://github.com/stryker-mutator/stryker-js/pull/5721)), `vitest related` support (v9.1.0 [#5466](https://github.com/stryker-mutator/stryker-js/pull/5466)), concurrency percentage-based `--concurrency 50%CPUT` (v9.6.0 [#5818](https://github.com/stryker-mutator/stryker-js/pull/5818)). **fast-check vitest adapter 0.4.x**: soporta `test.each` (v0.4.1 [release](https://github.com/dubzzz/fast-check/releases/tag/vitest%2Fv0.4.1)), migrado a APIs modernas de Vitest 4.1 (v0.4.0 [release](https://github.com/dubzzz/fast-check/releases/tag/vitest%2Fv0.4.0)).
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -396,6 +396,7 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `vi.advanceTimersByTime` | Promise-based timer callbacks not resolved | Use `vi.advanceTimersByTimeAsync` (Vitest 4+) |
 | Shared Redis client across `forks` | Race conditions, stale data | Create fresh client per test file; quit in `afterAll` |
 | `describe.concurrent` with shared WS | Parallel tests write to same server state | Only use `describe.concurrent` for stateless units |
+| `@fast-check/vitest-v4` package | 404 — package no longer exists as separate npm package | Import `assertProperty` from `fast-check` directly |
 | Missing `afterAll(engine.stop)` | Interval keeps firing after test ends, logs noise | Always stop engines/intervals in `afterAll` |
 | `globals: true` in config | Implicit globals hide import errors | Use `globals: false`, import explicitly |
 | `vi.mock('viem', () => ({ ... }))` sin spread | Vitest 4 LANZA al importar export no listado | Spread `...await importOriginal()` siempre |
@@ -481,24 +482,24 @@ export default async (config) => {
 
 Con `pool: 'forks'`, Stryker lanza un proceso por test file. Configurar `concurrency: '50%CPUT'` en vez de un numero fijo de workers ajusta automaticamente segun el CPU disponible del CI runner.
 
-## 14. fast-check Vitest Integration
+## 14. fast-check Property-Based Testing
 
-fast-check (^4.9.0) para property-based testing en el worker. El vitest adapter 0.4.x integrado.
+fast-check (^4.9.0) para property-based testing en el worker. **No requiere adapter package** — usa `assertProperty` de `fast-check` directamente con Vitest.
 
 ### Setup
 
 ```bash
 # En worker
-pnpm add -D fast-check @fast-check/vitest-v4
+pnpm add -D fast-check
 ```
 
-### `test.each` support (v0.4.1)
+### `assertProperty` — Integration with Vitest
 
-El adapter 0.4.1 soporta `test.each`, facilitando parametrizacion de tests.
+fast-check exporta `assertProperty` que integra directamente con Vitest's `it()` — no necesita paquete adapter.
 
 ```typescript
 import { fc } from 'fast-check';
-import { assertProperty } from '@fast-check/vitest-v4';
+import { assertProperty } from 'fast-check';
 
 // Property: duel entry fee is always preserved across resolution
 assertProperty(
@@ -512,6 +513,10 @@ assertProperty(
 );
 ```
 
+### `test.each` support
+
+fast-check v4.9+ soporta `test.each` via `assertProperty`, facilitando parametrizacion de tests.
+
 ### Performance improvements (4.9.0)
 
 fast-check 4.9.0 incluye mejoras masivas de performance en `fc.integer`, `fc.record`, y generadores. Tests property-based corran ~2-3x mas rapido con los mismos numero de runs.
@@ -521,8 +526,7 @@ fast-check 4.9.0 incluye mejoras masivas de performance en `fc.integer`, `fc.rec
 Los objetos grafos generados por `entityGraph` ahora son shrinkable via `chainUntil`, lo que significa que fast-check produce contraejemplos minimos cuando falla.
 
 ```typescript
-import { entityGraph } from 'fast-check';
-import { chainUntil } from 'fast-check';
+import { entityGraph, chainUntil } from 'fast-check';
 
 const graph = entityGraph({
   nodes: { id: fc.integer(), name: fc.string() },
@@ -560,4 +564,4 @@ assertProperty((g) => {
 | testcontainers | https://node.testcontainers.org/ |
 | Stryker docs | https://stryker-mutator.io/docs/stryker-js/vitest-runner/ |
 | fast-check docs | https://fast-check.dev/ |
-| fast-check vitest adapter | https://github.com/dubzzz/fast-check/tree/main/packages/vitest-v4 |
+| fast-check assertProperty | https://fast-check.dev/latest/api/classes/fast_check.AssertProperty.html |

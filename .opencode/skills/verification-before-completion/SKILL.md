@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Verification Before Completion
 
-> Verificado: 2026-07-28 (Vitest 4.1.10 `--reporter=agent`, Biome 2.5.5 `preset`, Hardhat 3.11.1, viem 2.55.x, TypeScript 6.0 — principios EVERGREEN)
+> Verificado: 2026-08-04 (Vitest 4.1.10 `--reporter=agent`, Biome 2.5.6, Hardhat 3.9.1, viem 2.55.x, Stryker 8.x, TypeScript 6.0.3 — principios EVERGREEN)
 
 ## Overview
 
@@ -122,20 +122,24 @@ Cada capa tiene su propia secuencia obligatoria. Tests pasan ≠ capa verificada
 #### Contracts (`contracts/`)
 
 ```bash
-# 1. Tests automatizados (Hardhat 3.11.1)
-#    Hardhat 3.9.1+: --snapshot-check es read-only (no hace cambios)
+# 1. Tests automatizados (Hardhat 3.9.1+)
 cd contracts && npx hardhat test           # solidity + nodejs
 cd contracts && npx hardhat test nodejs    # solo TS/node:test
 cd contracts && npx hardhat test solidity  # solo .t.sol
 
-# 2. Deploy en Saigon (testnet real — obligatorio antes de declarar "listo")
+# 2. Mutation testing en Solidity — Aderyn (Cyfrin) post Hardhat test
+#    cd contracts && npx @cyfrin/aderyn --config aderyn-config.json
+#    Thoughtworks Radar Vol 34: Aderyn como análisis estático complementario
+#    Cross-ref: aderyn-analysis, solidity-testing
+
+# 3. Deploy en Saigon (testnet real — obligatorio antes de declarar "listo")
 cd contracts && npx hardhat run scripts/deploy.ts --network saigon
 
-# 3. Smoke test manual: deposit/withdraw de importe pequeño en Saigon
+# 4. Smoke test manual: deposit/withdraw de importe pequeño en Saigon
 #    Verificar que el evento on-chain coincide con lo esperado (ver §On-chain)
 ```
 
-**No es suficiente**: tests en verde. **Es suficiente**: tests + deploy Saigon + smoke manual.
+**No es suficiente**: tests en verde. **Es suficiente**: tests + mutate + deploy Saigon + smoke manual.
 
 #### Worker (`apps/worker/`)
 
@@ -143,7 +147,14 @@ cd contracts && npx hardhat run scripts/deploy.ts --network saigon
 # 1. Tests automatizados (Vitest 4.1+ con pool=forks obligatorio)
 cd apps/worker && npx vitest run --pool=forks --reporter=agent
 
-# 2. Verificación de concurrencia: 2 clientes WS simultáneos local
+# 2. Mutation testing (Stryker 8.x) — domain logic crítico
+#    Ranear antes de PR sobre el diff (strymek config: testRunner=vitest, mutate=src/**/*.ts)
+#    Mutation score ≥ 80% en código de fundos (matchmaking, nonce queue, saga).
+#    Thoughtworks Radar Vol 34 (Mutating — Adopt): mutation testing como sensor de calidad.
+#    Si no pasa: NO declarar worker verificado.
+#    Nota: stryker.run puede tardar 3-10min en workspace grande; aceptable pre-PR.
+
+# 3. Verificación de concurrencia: 2 clientes WS simultáneos local
 #    Conectar dos clientes en paralelo, ejecutar flujos que compartan estado
 #    (ej: matchmaking simultáneo, operación de escrow concurrente)
 #    Cross-ref: vitest-worker-testing §real WS harness (Q2 2026)
@@ -173,20 +184,14 @@ pnpm dlx react-doctor@latest apps/web --score
 #### Lint y Build (todos los paquetes)
 
 ```bash
-# Lint (Biome 2.5.5) -- exit code != 0 si hay errores
-# Nota: 'recommended' deprecado en v2.5 — usar 'preset: "recommended"' en biome.json
-# biomet migrate --write para migrar config
+# Lint (Biome 2.5.6) -- exit code != 0 si hay errores
 pnpm exec biome check .
 pnpm exec biome ci .   # CI mode: falla en warnings (más estricto)
 pnpm exec biome check . --reporter=concise  # modo agente: output reducido (ahorra tokens)
 
-# Biome 2.5.5: latest patch over 2.5.4 (noUndeclaredClasses/noUnusedClasses promoted from nursery)
-
-# Reglas promoted desde nursery (v2.5.4/v2.5.5) — pueden generar warnings nuevos:
-#   noUndeclaredClasses, noUnusedClasses, no-hex-colors, use-error-cause
-#   noShadow, no-unnecessary-conditions, no-ternary, use-spread-over-apply
-#   no-root-type, use-consistent-enum-value-type, no-hexColors, etc.
-# 73+ reglas promovidas de nursery a stable (correctness, suspicious, style, complexity, performance, security, a11y)
+# Reglas promoted desde nursery (v2.5.x):
+#   noUndeclaredClasses, noUnusedClasses, use-error-cause, no-unnecessary-conditions
+#   73+ reglas promovidas de nursery a stable
 #   noRestrictedDependencies: detecta deps reemplazables (e18e/replacements.fyi)
 
 # Build
@@ -290,9 +295,11 @@ This is non-negotiable.
 | `test-driven-development` | Red-green-refactor — la verificacion es el paso final del ciclo | Verificar ciclo TDD completo |
 | `testing-patterns` | Suite completa de tests unitarios/integracion a correr | Verificar cobertura antes de PR |
 | `solidity-testing` | Comandos de verificacion para contratos Hardhat | Pre-deploy verificacion |
-| `e2e-testing-patterns` | Playwright 1.61.x — video modes (`'on-all-retries'`, `'retain-on-first-failure'`), `page.screencast` para "video receipts", `browser.bind()` para testing agentic con MCP | Antes de release |
+| `slither-analysis` | Slither static analysis — post-compilacion | Pre-deploy verificacion |
+| `aderyn-analysis` | Aderyn (Cyfrin) static analysis — complemento a Slither | Pre-deploy verificacion |
+| `e2e-testing-patterns` | Playwright 1.62 — video modes, `browser.bind()` para testing agentic con MCP | Antes de release |
 | `systematic-debugging` | Si la verificacion falla, volver a investigar root cause | Cuando un test no pasa |
 | `vitest-worker-testing` | Real WS harness Q2 2026 — setup para 2 clientes WS simultáneos | Verificación runtime Worker |
 | `usdc-erc20-approval-flows` | §3.2: `parseEventLogs` para confirmar evento vs expected en transfers USDC | Verificación on-chain post-TX |
-| `playwright-best-practices` | v1.61: WebAuthn passkeys, WebStorage API, `test.abort()`, `locator.drop()`, HAR recording, `ariaSnapshot()` | E2E con auth y storage |
+| `playwright-best-practices` | v1.62: agent-browser a11y, isolated retries, waitForFunction, WebP screenshots | E2E con auth y storage |
 | `defi-security` | Invariant checks — `sum(balances) + sum(escrows) == USDC.balanceOf` pattern | Después de cualquier test que mueva fondos |

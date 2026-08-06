@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-08-04 — Motion 12.43.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-08-03 — Motion 12.43.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -135,7 +135,21 @@ Use `layout="position"` for elements that change size during animation but don't
 
 > Use `layout="position"` instead of full `layout` when you only need the container to resize without triggering child re-layout animations. Saves composite passes (source: Motion 12.42 layout patterns).
 
-## 3.5 Propagate Gestures — tap prevention on children
+## 3.5 Hardware Acceleration — backgroundColor & SVG (12.43.0)
+
+`backgroundColor` and SVG elements now hardware-accelerated in supported browsers. Game UI uses these heavily (winner glow, loser shake, progress bars):
+
+```tsx
+// NOW compositor-only — no layout/paint thrash
+<motion.div
+  animate={{ backgroundColor: isWinner ? 'oklch(0.6 0.2 140)' : '#1a1a2e' }}
+  transition={{ duration: 0.3 }}
+/>
+```
+
+> Game animation tip: prefer `oklch()` over hex for animated colors — Motion 12.36+ animates `oklch`/`oklab`/`lch`/`color-mix` directly. Hardware acceleration means `backgroundColor` is now compositor-only in supported browsers (source: [12.43.0 changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)).
+
+## 3.6 Propagate Gestures — tap prevention on children
 
 Use `propagate` to prevent gesture inheritance on motion children:
 
@@ -151,7 +165,7 @@ Use `propagate` to prevent gesture inheritance on motion children:
 
 > `propagate={{ tap: false }}` stops child motion elements from inheriting parent gesture states. Essential for nested interactive game UI where buttons should respond independently of container interactions (source: motion GitHub changelog).
 
-## 3.6 onUpdate Callback — per-frame execution
+## 3.7 onUpdate Callback — per-frame execution
 
 `onUpdate` fires on every animation frame while a transition is active:
 
@@ -216,7 +230,7 @@ const svgRef = useRef<SVGSVGElement>(null);
 
 > `onAnimationStart` and `onAnimationComplete` receive the target or variant name as argument. Layout callbacks are separate via `onLayoutAnimationStart` / `onLayoutAnimationComplete`. Source: [motion component docs — callbacks](https://motion.dev/docs/react-motion-component)
 
-## 4. 3D Transforms — Coin Flip
+## 5. 3D Transforms — Coin Flip
 
 ```tsx
 <div style={{ perspective: 800 }}>
@@ -277,7 +291,7 @@ const listVariants = {
 
 > Full component with pip stagger: `references/game-sequences.md` § DiceRollAnimation.
 
-## 5. Number Counter — Higher/Lower
+## 6. Number Counter — Higher/Lower
 
 ```tsx
 const count = useMotionValue(0);
@@ -286,7 +300,7 @@ useEffect(() => { animate(count, targetNumber, { duration: 0.8, ease: 'easeOut' 
 // Render: <motion.span>{rounded}</motion.span>
 ```
 
-## 6. Orchestration
+## 7. Orchestration
 
 ### `useAnimate` imperative timeline
 
@@ -320,7 +334,7 @@ await animate(element, { x: 100, y: 100 }, { transition: { path: { shape: 'M0,0 
 await animate(element, { x: 100, y: 100 }, { transition: { arc: { curvature: 0.5 } } });
 ```
 
-## 7. VRF Async Coordination
+## 8. VRF Async Coordination
 
 ```
 Mount → Start suspense loop → WS delivers VRF result → Stop loop →
@@ -345,7 +359,7 @@ const handleResult = useCallback(async (result: DuelResult) => {
 
 > Full hook: `references/game-sequences.md` § useGameAnimation.
 
-## 8. AnimatePresence
+## 9. AnimatePresence
 
 | Mode | Behavior | Use |
 |------|----------|-----|
@@ -406,7 +420,7 @@ When a nested `AnimatePresence` is removed from a parent `AnimatePresence`, set 
 
 > Source: [AnimatePresence docs — propagate exit animations](https://motion.dev/docs/react-animate-presence#propagate-exit-animations)
 
-## 9. Performance
+## 10. Performance
 
 **Property cost tiers**: Compositor (free: transform, opacity) → Paint (medium: color, background) → Layout (expensive: width, height, padding).
 
@@ -446,7 +460,7 @@ Game animations are **gameplay-essential**. Check `data-reduce-motion="true"` fo
 
 > **Known bug**: Windows "Animation effects" OFF → Chrome reports `prefers-reduced-motion: reduce` → coin flip skipped. Playwright misses it.
 
-## 10. Winner/Loser Feedback
+## 11. Winner/Loser Feedback
 
 ```tsx
 import { stagger } from 'motion/react';
@@ -456,7 +470,7 @@ const loserVariants = { idle: { x: 0 }, shake: { x: [0,-8,8,-6,6,-4,4,0], backgr
 <motion.div variants={phase === 'win' ? winnerVariants : loserVariants} initial="hidden" animate={phase === 'win' ? 'show' : 'shake'} />
 ```
 
-## 11. Anti-Patterns
+## 12. Anti-Patterns
 
 | Anti-Pattern | Correct |
 |-------------|---------|
@@ -469,24 +483,24 @@ const loserVariants = { idle: { x: 0 }, shake: { x: [0,-8,8,-6,6,-4,4,0], backgr
 | **game animation inside AnimatePresence** | AnimatePresence `opacity: 0` flattens 3D. Use `<div data-game-animation>` outside. |
 | **checking OS media query for game skip** | Check `dataset.reduceMotion === 'true'` instead. |
 
-## 12. Version Notes
+## 13. Version Notes
 
 **Latest**: **v12.43.0** (Jul 2026). CryptoDuels: `motion@^12.43.0`.
 **No breaking changes in 12.x** — all features additive. Safe upgrade from 12.0 → 12.43.0.
 Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
 
 ### Motion 12.43 — Hardware Accel, AnimatePresence Fix (NEW)
-- **Hardware acceleration for `backgroundColor`** (12.43.0) — GPU-accelerated color animations in supported browsers. Reduces main-thread workload for winner/loser glow effects. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
-- **Hardware acceleration for SVG elements** (12.43.0) — GPU layer for SVG `motion` components. Improves dice roll SVG animations on mobile. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
-- **AnimatePresence: no interleave** (12.43.0) — Exiting children no longer interleave with entering children, preventing reorder/remount. Critical for CryptoDuels: game phase transitions (suspense → result → feedback) no longer remount or reorder. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
-- **`motion.create()` ref error** (12.43.0) — Throws error when passing an incorrect `ref` type to a custom `motion` component. Better DX for debugging game wrapper components. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **`backgroundColor` hardware acceleration** (12.43.0) — Compositor-only in supported browsers. Game UI colors (winner glow, loser shake) now GPU-accelerated. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **SVG elements hardware acceleration** (12.43.0) — SVG transforms now GPU-accelerated. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **`AnimatePresence` de-interleave** (12.43.0) — Exiting children no longer interleave with entering children, preventing reorder/remount. Critical for VRF suspense→result transitions. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **Custom `motion` component ref validation** (12.43.0) — Throws error on incorrect `ref` type. Use `motion.create()` for custom components. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 
-### Motion 12.42 — RSC, Layout, Gestures
+### Motion 12.42 — RSC, Layout, Gestures (NEW)
 - **`motion/react-client`** (12.42.0+) — RSC entrypoint: `import * as motion from 'motion/react-client'` for Server Components. Tree-shakes client-only code. Source: [motion/react-client docs](https://motion.dev/docs/react-motion-component#server-side-rendering)
 - **`layout="position"`** — Resize elements without triggering child re-layout animations. Prevents distortion during aspect-ratio changes. Source: [layout="position" docs](https://motion.dev/docs/react-layout-animations#fixing-child-distortion-during-layout-animations)
 - **`propagate={{ tap: false }}`** — Prevent gesture inheritance on child motion elements. Source: [propagate docs](https://motion.dev/docs/react-motion-component#propagate)
 - **`onUpdate` callback** — Fired every animation frame during transition. Use for progress bars, debug overlays, VRF suspense sync. Source: [onUpdate docs](https://motion.dev/docs/react-motion-component#onupdate)
-- **`animateView()` layer grouping** (12.42.0) — Layers auto-group by DOM hierarchy. `.group(false)` opt-out.
+- **`animateView()` layer grouping** (12.42.0) — Layers auto-group by DOM hierarchy. `.group(false)` opt-out. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12420)
 - **`animateView()` `.group(false)`** (12.42.0) — Opt-out of DOM-hierarchy auto-grouping when manual layer control needed.
 
 ### Motion 12.41 — animateView Main Library
@@ -532,7 +546,7 @@ Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [Changelog](htt
 - **AnimatePresence `anchorY`** (12.27.4) — Vertically position popped children in `popLayout` mode.
 - **AnimatePresence `propagate`** (11.17.0) — Parent exit animations propagate to nested children.
 
-## 13. GSAP Boundary Rules
+## 14. GSAP Boundary Rules
 
 **Rule 77**: GSAP ONLY for landing page (`app/(landing)/`). NEVER in domain folders.
 **Rule 78**: GSAP and Framer Motion NEVER in the same component tree.
@@ -543,7 +557,7 @@ Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [Changelog](htt
 | `games/`, `duels/`, `lobby/` | Framer Motion |
 | Shared UI | CSS |
 
-## 14. Reference Map
+## 15. Reference Map
 
 | Resource | Path | When |
 |----------|------|------|

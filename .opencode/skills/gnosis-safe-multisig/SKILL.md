@@ -35,11 +35,14 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-07-28** — protocol-kit `7.1.0` (r71, Apr 22 2026) / api-kit `4.1.0` / types-kit `3.1.0` / relay-kit `5.0.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
-> **Ronin Guardian role migration (Jun 2026):** Guardian role moved from Conduit Multisig 1 to RoninConduitOwner eth:0xE9Ad97… (5-of-6 joint Ronin/Conduit Safe: 4 Ronin + 2 Conduit signers). ProxyAdminOwner rotated 2026-05-21. Full L2BEAT Stage 0 audit trail: https://disco.l2beat.com/ui/p/roninnetwork. |
+> **Verificado: 2026-08-04** — protocol-kit `7.1.0` (r71, Apr 22 2026) / api-kit `4.1.0` (r70, Mar 27 2026, **API keys ahora obligatorias**) / relay-kit `5.0.0` / types-kit `3.1.0` / testing-kit `0.3.0` / sdk-starter-kit `4.0.0`. Safe v1.5.0 released (Module Guards, repo rename a `safe-fndn/safe-smart-account`). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` MANDATORY. Ver: [r70](https://github.com/safe-global/safe-core-sdk/releases/tag/r70), [r71](https://github.com/safe-global/safe-core-sdk/releases/tag/r71), [v1.5.0 contracts](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0), [safe-deployments](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.61).
+> **Ronin Guardian role migration (Jun 2026):** Guardian role moved from Conduit Multisig 1 to RoninConduitOwner eth:0xE9Ad97… (5-of-6 joint Ronin/Conduit Safe: 4 Ronin + 2 Conduit signers). ProxyAdminOwner rotated 2026-05-21. Full L2BEAT Stage 0 audit trail: https://disco.l2beat.com/ui/p/roninnetwork.
 > **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
 > **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
-> **protocol-kit v7.1.0 (Apr 2026):** new public exports `SAFE_FEATURES` and `hasSafeFeature` — per-version feature gating instead of string-comparison. See [r71 release](https://github.com/safe-global/safe-core-sdk/releases/tag/r71).
+> **protocol-kit v7.1.0 (r71, Apr 2026):** new public exports `SAFE_FEATURES` and `hasSafeFeature` — per-version feature gating instead of string-comparison. See [r71 release](https://github.com/safe-global/safe-core-sdk/releases/tag/r71).
+> **api-kit v4.1.0 (r70, Mar 2026) BREAKING:** API keys now **mandatory** for Transaction Service calls. Must pass `apiKey` or config environment. See [r70 release](https://github.com/safe-global/safe-core-sdk/releases/tag/r70).
+> **Safe contracts rename:** `safe-global/safe-contracts` → `safe-fndn/safe-smart-account` (v1.5.0, Jul 3 2026). NPM package también renombrado a `safe-smart-account`. Ver [PR #719](https://github.com/safe-fndn/safe-smart-account/issues/719).
+> **Safe v1.5.0 deprecations:** Removed `encodeTransactionData`, deprecated `createProxyWithCallback`, legacy `isValidSignature`. Introduce: Extensible Fallback Handler. See [v1.5.0 release](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0).
 
 # Gnosis Safe Multisig on Ronin
 
@@ -184,7 +187,12 @@ Uses https://multisig.roninchain.com UI or `ApiKit`.
 ```typescript
 import SafeApiKit from '@safe-global/api-kit';
 
-const apiKit = new SafeApiKit({ chainId: BigInt(2020) });
+// r70 (4.1.0) BREAKING: API keys now mandatory for Transaction Service.
+// Pass via constructor config or environment variable. See https://github.com/safe-global/safe-core-sdk/releases/tag/r70
+const apiKit = new SafeApiKit({
+  chainId: BigInt(2020),
+  // apiKey: 'YOUR_API_KEY',  // required for api-kit 4.1.0+
+});
 
 // Propose
 const safeTx = await safeSdk.createTransaction({ transactions: [txData] });
@@ -299,6 +307,21 @@ Full upgrade script: [`references/sdk-examples.md#uups-upgrade`](references/sdk-
 - [ ] Rollback plan defined (implementation address of current version noted)
 - [ ] Entry fee balances unchanged post-upgrade: `sum(balances) + sum(escrows) == USDC.balanceOf(proxy)`
 
+### Safe v1.5.0 deprecations (relevantes para futura migration a v1.4.1+/v1.5.0 en Ronin)
+
+Ronin no está en `safe-deployments` registry para v1.5.0 — esto es futuro aviso:
+
+| Cambio v1.5.0 | Impacto en migration a Ronin | Fuente |
+|---|---|---|
+| **Removido** `encodeTransactionData` | Reemplazado por inline-assembly en `getTransactionHash`. Si usas esta función de `SafeProxy`, debe desaparecer. | [PR #603](https://github.com/safe-fndn/safe-smart-account/pull/603) |
+| **Deprecada** `createProxyWithCallback` | Usar directamente `GnosisSafeProxy` constructor con `saltNonce`. | [PR #955](https://github.com/safe-fndn/safe-smart-account/pull/955) |
+| Legacy `isValidSignature` signature update | EIP-1271 function signature actualizada. Compatiblidad con contratos legacy puede fallar. | [Issue #391](https://github.com/safe-fndn/safe-smart-account/issues/391) |
+| Extensible Fallback Handler | Nueva capacidad para múltiples handlers. Mejora para custom validation flow. | [PR #851](https://github.com/safe-fndn/safe-smart-account/pull/851) |
+| Module Guards | **Feature destacada v1.5.0** — pre-execución post-execución guards para txs. Seguridad extra en txs propuestas. | [v1.5.0 announcement](https://safefoundation.org/blog/introducing-safe-v1-5-0-module-guards-enhanced-smart-account-features) |
+| Emitted `initializer` + `saltNonce` | Proxy creation emite eventos con los valores de inicialización. Mejor debugging. | [PR #894](https://github.com/safe-fndn/safe-smart-account/pull/894) |
+
+**Antes de migrar a v1.5.0 en Ronin:** auditar todos los contratos que usen `encodeTransactionData` o `createProxyWithCallback` directamente. Ver `solidity-ronin` para auditoría de upgrade.
+
 ---
 
 ## 8. Lecciones del hack Drift (1 abril 2026, $285M)
@@ -323,11 +346,11 @@ Ninguno fue bug de smart contract — todo operacional. Tu auditoría Solidity N
 
 ## 9. Outlook: Safe v1.4.1 / v1.5.0 (NO migrar todavía)
 
-| Versión | Estado Ronin (May 2026) | Cuándo migrar |
+| Versión | Estado Ronin (Aug 2026) | Cuándo migrar |
 |---|---|---|
 | v1.3.0 | **Canonical desplegado** | Status quo (mantener) |
-| v1.4.1 | Solo `canonical` + `zksync` types — Ronin chain id `2020` NO presente en `safe-deployments` registry | Esperar a que Den o Safe Foundation desplieguen oficialmente. NO desplegar manualmente — perderías compatibilidad con UI multisig.roninchain.com |
-| v1.5.0 | Solo zksync canonical inicialmente | N/A para Ronin. Feature destacada (**Module Guards**) requiere v1.5.0 — útil cuando llegue, no antes |
+| v1.4.1 | `canonical` + `zksync` — Ronin chain id `2020` NO presente en `safe-deployments` v1.37.61 | Esperar despliegue oficial Den/SAFE. NO desplegar manualmente — perderías compatibilidad con UI |
+| v1.5.0 | `canonical` en Ethereum, Arbitrum, BSC, Polygon, etc. — **NO Ronin**. v1.5.0 canonical releases: [safe-fndn v1.5.0](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0) | N/A para Ronin — Module Guards útil cuando llegue. **Repo renombrado**: `safe-global/safe-contracts` → `safe-fndn/safe-smart-account` ([PR #719](https://github.com/safe-fndn/safe-smart-account/issues/719)) |
 
 **Verificación periódica** (script para `/verify-skills`):
 
@@ -411,8 +434,9 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 - Ronin multisig UI (Den): https://ronin.safe.onchainden.com (old URL redirects here)
 - protocol-kit v7 migration guide: https://docs.safe.global/sdk/protocol-kit/guides/migrate-to-v7
 - Ronin Transaction Service: https://transaction.multisig.roninchain.com
-- Safe v1.3.0 contract repo: https://github.com/safe-global/safe-contracts/tree/v1.3.0
-- safe-deployments registry: https://github.com/safe-global/safe-deployments
+- Safe v1.3.0 contract repo: https://github.com/safe-fndn/safe-smart-account/tree/v1.3.0-libs.0
+- Safe v1.5.0 changelog (deprecations, Module Guards, repo rename): https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0
+- safe-deployments registry (v1.37.61): https://github.com/safe-global/safe-deployments/releases/tag/v1.37.61
 - safe-tx-hashes-util (Cyfrin verifier): https://github.com/pcaversaccio/safe-tx-hashes-util
 - Drift hack analysis (Cyfrin): https://www.cyfrin.io/blog/drift-hack-learnings
 - Drift incident report (BlockSec): https://blocksec.com/blog/drift-protocol-incident-multisig-governance-compromise-via-durable-nonce-exploitation

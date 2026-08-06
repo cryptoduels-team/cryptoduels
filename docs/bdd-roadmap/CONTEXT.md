@@ -183,3 +183,126 @@ pause controller
   Mecanismo que permite pausar matchmaking por razón (ej. wallet emergency).
   `isPaused()` → `join-queue` devuele `INTERNAL_ERROR`. `leave-queue` siempre
   permitido.
+
+---
+
+# Game Resolution — Glossario del Dominio
+
+> Términos de resolución de juegos, distribución de premios, VRF y anti-cheat.
+> Extraídos del código real (contracts, worker, shared).
+
+pot
+  Pool total de un duelo: `entryAmount * 2` (ambos jugadores pagan la entrada).
+  Ejemplo: tier Standard → 10 USDC × 2 = 20 USDC (20_000_000 satoshis).
+
+fee (plataforma)
+  Comisión que cobra la plataforma sobre el pot. Fórmula on-chain:
+  `fee = (pot * tier.feeBps) / 10_000`. feeBps varía por tier (200-500 bps).
+  NO es fijo 3% — depende del tier seleccionado.
+
+feeBps
+  Basis points (1 bp = 0.01%) del fee por tier. Rangos reales:
+  Nano=500 (5%), Micro=400 (4%), Standard=350 (3.5%), Pro=300 (3%),
+  Elite=250 (2.5%), Champion=200 (2%).
+
+prize
+  Ganancia del winner: `pot - fee`. El loser NO recibe refund en VRF/skill win.
+  Su entrada forma parte del prize pool.
+
+fee distribution
+  Repartición del fee entre 3 receivers: 20% RON (FeeReceiverRON),
+  20% Treasury (FeeTreasury), 60% Ops (FeeOps). El remainder de redondeo
+  va a Ops: `feeOps = fee - feeRON - feeTreasury`. Pull pattern: `claimFees()`.
+
+instant game
+  Juego resuelto por VRF on-chain (CoinFlip, Dice, HigherLower).
+  `createDuel()` solicita VRF seed → callback → `GameResolver.resolve()`.
+  El tiebreaker (bit 16) desempata — NO hay empate en instant games.
+
+skill game
+  Juego resuelto server-authoritatively (Chess, Pong).
+  `createDuel()` NO solicita VRF (`reqHash = bytes32(0)`).
+  El worker determina el winner → llama `resolveSkillDuel()` on-chain.
+  En empate: `resolveSkillDuelDraw()` → refund total, 0 fee.
+
+GameResolver
+  Contrato puro (sin storage) que resuelve instant games desde VRF seed.
+  Bit allocation: P1 bits 0-7, P2 bits 8-15, tiebreaker bit 16.
+  Solo soporta gameTypes 0-2. Chess (3) y Pong (4) revierten con InvalidGameType.
+
+resolveDuel
+  Función interna del Vault que se ejecuta en el VRF callback
+  (`_fulfillRandomSeed`). Distribuye prize al winner, registra fee,
+  limpia `inDuel`, emite `DuelResolved`.
+
+resolveSkillDuel
+  Función externa del Vault (OPERATOR_ROLE only) para resolver skill games.
+  Parámetros: `duelId`, `winner` (1 o 2), `replayHash` (≠ bytes32(0)).
+  Mismo fee distribution que VRF path. Emite `SkillDuelResolved`.
+
+resolveSkillDuelDraw
+  Función externa del Vault (OPERATOR_ROLE only) para empates en skill games.
+  Devuelve `entryAmount` a cada jugador. 0 fee. Requiere `replayHash`.
+  Emite `SkillDuelDraw`.
+
+replayHash
+  Hash keccak256 del log de movimientos de un skill game. Almacenado on-chain
+  como prueba de auditoría. Construido en worker como:
+  `keccak256(toBytes(JSON.stringify(replayLog)))`.
+
+VRF (Verifiable Random Function)
+  Oráculo de aleatoriedad on-chain. El Vault solicita un seed → el coordinator
+  responde con `_fulfillRandomSeed(reqHash, randomSeed)`. Gas: `block.basefee + vrfGasPriceOffset`.
+  En Ronin: sin subscription, `msg.value` directo.
+
+VRF timeout
+  Si el VRF callback no llega en 60s, el `duel-reaper.ts` del worker cancela
+  el duelo y refunda ambos entries. Emite `DuelCancelled` con reason `vrf-timeout`.
+
+late VRF callback
+  Callback VRF que llega después de que el duelo ya no está ACTIVE
+  (cancelado o resuelto). El Vault lo detecta, limpia el mapping,
+  y emite `LateVrfCallback` (telemetría, no error).
+
+duel-reaper
+  Worker process que monitorea duels stuck (ACTIVE sin resolver).
+  Cancela duels con VRF timeout y duels sin actividad prolongada.
+  Emite `DuelCancelled` on-chain.
+
+invariant (financiera)
+  `sum(balances) + totalEscrow + sum(accFees) == USDC.balanceOf(this)`.
+  Verificada cada 5 min por worker cron. Discrepancia → Sentry fatal
+  → pausa depósitos → alerta al operador.
+
+Pong resolution
+  Primer jugador en llegar a 5 puntos gana. Si empaatan a los 5,
+  sudden death con ball más rápida. Timer: 60s. Si se acaba el tiempo
+  con empate → sudden death. Disconnect: 5s grace period → forfeit.
+
+Chess resolution
+  Checkmate, stalemate, insufficient material, threefold repetition,
+  50-move rule, draw agreement, timeout (60s per player). Server-authoritative
+  con `chess.js`. Replay log completo con FEN + timestamps.
+
+anti-cheat (Phase 1 — MVP)
+  Solo para Chess. Server-authoritative board + clock. Move timing CV
+  (coefficient of variation) post-game. CSP bloquea SharedArrayBuffer
+  (impide Stockfish WASM multi-thread). Replay hash on-chain.
+  NEVER auto-ban. NEVER confiscate funds.
+
+anti-cheat (Phase 2 — post-launch)
+  Stockfish 18 post-game analysis (depth 18). Multi-game Redis score
+  (`anticheat:score:{wallet}`). ACPL + STDCPL thresholds por Elo bracket.
+  Human review obligatoria antes de restricción.
+
+anti-cheat scoring
+  Suspect game: +3pts. Normal game: -0.5pts. Decay ×0.95/day.
+  Score >10: FLAG. Score >20: auto-restrict chess access.
+  NEVER auto-ban — always human review.
+
+WS events (game resolution)
+  `duel:resolving` — duel created, waiting for resolution.
+  `duel:resolved` — VRF resolution confirmation.
+  `chess:game_start` / `chess:game_over` — chess terminal messages.
+  `pong:game_start` / `pong:state_snapshot` / `pong:game_over` — pong messages.
+  `duel:cancelled` — cancellation with reason.

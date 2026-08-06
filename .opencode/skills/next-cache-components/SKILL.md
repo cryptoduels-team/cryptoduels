@@ -8,8 +8,8 @@ auto_invoke:
 
 # Cache Components (Next.js 16.2+)
 
-> Verificado: 2026-07-27 contra Next.js 16.2.11 (stable). 16.3 en preview — Instant Navigations, Partial Prefetching, Actionable Errors. No cambia constraint CSP-7.
-> Actualizaciones recientes: CVEs de seguridad 16.2.11 (Jul 27), `revalidateTag` con perfil cacheLife semantics (Jul 14+), `updateTag` read-your-own-writes best practice (Jul 14), `revalidateTag` `{ expire: 0 }` (Jul 14), `refresh()` API (Jul 14), `connection()` runtime env (Jul 14), explicit `cacheLife` recommendation (Jul 1), incremental adoption path (Jul 10).
+> Verificado: 2026-08-03 contra Next.js ^16.2.12 (stable). 16.3 en preview — Instant Navigations, Partial Prefetching, Actionable Errors. No cambia constraint CSP-7.
+> Actualizaciones recientes: CVEs de seguridad 16.2.11 (Jul 27), `revalidateTag` con perfil cacheLife semantics (Jul 14+), `updateTag` read-your-own-writes best practice (Jul 14), `revalidateTag` `{ expire: 0 }` (Jul 14), `refresh()` API (Jul 14), `connection()` runtime env (Jul 14), explicit `cacheLife` recommendation (Jul 1), incremental adoption path (Jul 10), `varyParams` tracking para Cached Navigations (Jul 20+), `serverFastRefresh` como config top-level (Jul 20+), Server Actions fix con `cacheComponents` en standalone mode (Jul 13+).
 
 Cache Components enable Partial Prerendering (PPR) — mix static, cached, and dynamic content. Stable in Next.js 16: `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` no longer `unstable_`. `cacheComponents` replaces `experimental.ppr` + `experimental.dynamicIO`.
 
@@ -87,6 +87,51 @@ const nextConfig: NextConfig = { cacheComponents: true } // replaces experimenta
 ```
 
 Sincronizar con skill `nextjs16-skills`, skill `security-hardening-app` (CSP-7 re-check post-enable), y skill `next-upgrade` (codemod `migrate-to-cache-components`).
+
+### Next.js 16.2.x Additional Top-Level Config
+
+#### `serverFastRefresh` (Jul 2026 — PR [#91968](https://github.com/vercel/next.js/pull/91968))
+
+`serverFastRefresh` ahora es config top-level en `next.config.ts`, ya no necesita `.swcrc`:
+
+```ts
+const nextConfig: NextConfig = {
+  // experimental: { serverFastRefresh: true } // ← YA NO NECESARIO
+  serverFastRefresh: true, // ← top-level a partir de 16.2.x
+}
+```
+
+Habilita Fast Refresh para archivos de servidor sin `--fast-refresh` CLI flag.
+
+#### `varyParams` Tracking — Cached Navigations (Jul 2026 — PR [#92113](https://github.com/vercel/next.js/pull/92113))
+
+`cacheComponents: true` tracking automático de `searchParams` y `params` vía headers `Vary`:
+
+```ts
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  varyParams: ['session', 'theme'], // params explícitos para Vary headers
+}
+```
+
+**CryptoDuels**: `varyParams` se usa para Cached Navigations y Partial Prefetching. Cada param listado genera un header `Vary` que permite al navegador/CDN servir variaciones cacheadas por ese parametro. Para CryptoDuels con SPA-style navigation, no se necesita config manual — Next.js detecta `searchParams`/`params` automaticamente.
+
+### Standalone Mode Server Actions Fix (Jul 2026 — PR [#91711](https://github.com/vercel/next.js/pull/91711))
+
+Server Actions con `cacheComponents: true` en standalone mode (output: 'standalone') necesitan `cacheComponents` explícito en standalone config:
+
+```ts
+const nextConfig: NextConfig = {
+  output: 'standalone',
+  cacheComponents: true,
+}
+```
+
+Sin esto, Server Actions pueden fallar con errores de cache resolution en standalone deployment.
+
+---
+
+### Incremental Adoption Path (Next.js 16.2+)
 
 ---
 
@@ -417,6 +462,9 @@ El `export const instant = false` no ayuda porque el problema es el shell preren
 - [PR #95325 — Incremental adoption path](https://github.com/vercel/next.js/pull/95325)
 - [PR #95311 — Explicit cacheLife recommendation](https://github.com/vercel/next.js/pull/95311)
 - [PR #95760 — revalidateTag { expire: 0 } for route handlers](https://github.com/vercel/next.js/pull/95760)
+- [PR #92113 — varyParams tracking for Cached Navigations](https://github.com/vercel/next.js/pull/92113)
+- [PR #91968 — serverFastRefresh top-level config](https://github.com/vercel/next.js/pull/91968)
+- [PR #91711 — Server Actions cache fix for standalone mode](https://github.com/vercel/next.js/pull/91711)
 - [CVE GHSA-68g3-v927-f742 — Cache Confusion of Response Bodies](https://github.com/vercel/next.js/security/advisories)
 - [CVE GHSA-4633-3j49-mh5q — Cache Confusion](https://github.com/vercel/next.js/security/advisories)
 - [CVE GHSA-4c39-4ccg-62r3 — Unbounded Server Action Payload in Edge](https://github.com/vercel/next.js/security/advisories)

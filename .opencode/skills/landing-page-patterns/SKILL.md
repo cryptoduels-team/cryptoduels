@@ -54,41 +54,30 @@ DappRadar Q1 2026: protocolos con onboarding moderno (smart wallet, passkey, gas
 ### Hero Section Component
 
 ```tsx
-// src/app/(marketing)/components/hero-section.tsx
-import { Button } from '@/components/ui/button'
-import { PlayCircle } from '@phosphor-icons/react'
-
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden py-20 sm:py-28 lg:py-32">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
+    <section className="relative overflow-hidden py-28">
+      <div className="mx-auto max-w-7xl px-4">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
           <div className="space-y-8">
-            <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+            <h1 className="text-5xl font-bold tracking-tight text-foreground lg:text-6xl">
               Reta y gana USDC en menos de 3 segundos
             </h1>
             <p className="max-w-lg text-lg text-muted-foreground">
               Duelos P2P verificables on-chain. Sin casa, sin trampas, sin esperas.
-              Mira un duelo en vivo antes de jugar.
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
-              {/* CTA primario: bajo friccion */}
               <Button size="lg" className="gap-2">
                 <PlayCircle size={16} /> Ver duelos en vivo
               </Button>
-              {/* Conectar Wallet va MAS ABAJO, despues del scroll */}
             </div>
-            {/* UN solo trust cue, verificable */}
-            <a
-              href="https://app.roninchain.com/tx/0x..."
-              className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-            >
+            <a href="/explorer/tx/..." className="text-sm text-muted-foreground hover:text-foreground">
               <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-green-500" />
-              Ultimo duelo resuelto hace 12s — ver on-chain
+              Ultimo duelo resuelto hace 12s
             </a>
           </div>
           <div className="relative">
-            {/* Loop de juego real (preferencia) o video AI generado */}
+            {/* Loop de juego real o video AI */}
           </div>
         </div>
       </div>
@@ -226,15 +215,11 @@ Cada item linkea al explorer de Ronin — el visitor verifica con sus propios oj
 ## Feature Grid Pattern — Games Showcase
 
 ```tsx
-import { Coin, Dice, TrendingUp } from '@phosphor-icons/react'
-
+// src/app/(marketing)/components/games-showcase.tsx
 const games = [
-  { icon: Coin, title: 'Cara o cruz',
-    description: '50/50. VRF decide. Resultado en menos de 3 segundos.' },
-  { icon: Dice, title: 'Dados',
-    description: 'Cada jugador tira un dado. Numero mas alto gana.' },
-  { icon: TrendingUp, title: 'Higher / lower',
-    description: 'Recibe un numero del 1 al 100. El mas alto se lleva el premio.' },
+  { title: 'Cara o cruz', description: '50/50. VRF decide. Resultado en <3 segundos.' },
+  { title: 'Dados', description: 'Cada jugador tira un dado. Numero mas alto gana.' },
+  { title: 'Higher / lower', description: 'Recibe 1-100. El mas alto se lleva el premio.' },
 ]
 ```
 
@@ -299,7 +284,7 @@ Si la landing tiene algun form (waitlist, newsletter, alpha access):
 
 Regla: un campo = una pregunta = un dato. Si no es critico, fuera.
 
-## FAQ Section -- Objection Handling (post-2026-05-07)
+## FAQ Section — Objection Handling
 
 | Objecion | FAQ que la resuelve |
 |----------|---------------------|
@@ -309,11 +294,11 @@ Regla: un campo = una pregunta = un dato. Si no es critico, fuera.
 | "Cuanto cuesta?" | "Hay comisiones?" → Solo una fee % del prize pool |
 | "Necesito ETH para gas?" | "Como pago el gas?" → RON (no ETH), o gas sponsored si aplica |
 
-**FAQPage schema (cambio 2026-05-07):** Google elimino los FAQ rich results del SERP tradicional. El schema `FAQPage` sigue siendo valido — Google lo usa para AI Overviews (3.2x mas citas en AI Overview si esta marcado). **Accion**: mantener el markup si el contenido es correcto; reescribir respuestas thin/keyword-stuffed como respuestas directas y standalone. Exportar datos historicos de Search Console antes de junio 2026 (cuando se elimina el report). Cross-ref: skill `seo` para detalles de structured data.
+**FAQPage schema:** Google removio FAQ rich results del SERP; schema sigue valido para AO. Cross-ref: skill `seo`.
 
 ## Hero Video — pattern 2026
 
-Video hero esta volviendo, pero con una condicion: **NO debe retrasar el understanding**. Si el video tarda 2s en cargar y oculta la headline, mata conversion.
+Video hero volviendo pero **NO retarda understanding**.
 
 | Tipo | Cuando usar | Tooling 2026 |
 |------|-------------|--------------|
@@ -321,44 +306,68 @@ Video hero esta volviendo, pero con una condicion: **NO debe retrasar el underst
 | Video AI generado | Concept reels, hero stylized | **Veo 3.1** (audio nativo, 4K 60fps) |
 | GIF/Lottie | Animaciones cortas, decorativas | Lottie para UI motion |
 
-**IMPORTANTE 2026**: Sora (OpenAI) **se apago el 2026-04-26** — API hasta 2026-09-24, despues nada. Para video hero AI usar **Veo 3.1** (Google) que ahora es el benchmark: audio sincronizado, 4K 60fps, 8s clips listos para timeline.
+**IMPORTANTE 2026**: Sora se apagó 2026-04-26. Para video hero AI usar **Veo 3.1** (Google): audio sincronizado, 4K 60fps, 8s clips.
 
 Reglas tecnicas:
 - `<video autoplay muted playsinline loop poster="...">` — poster es CRITICO para LCP
-- Preferir loop corto (4-8s) WebM con fallback MP4
-- Lazy si no esta above the fold
-- NUNCA bloquear interaccion con el video — texto y CTA siempre tappables
+- Preferir loop corto (4-8s) WebM/MP4. NUNCA bloquear interaccion.
 
 ## Performance Notes
 
 | Regla | Implementacion | Por que |
 |-------|----------------|---------|
-| Hero image/video con `priority` | `<Image priority>` o `<video poster>` | LCP < 2.5s |
-| Lazy-load below fold | `loading="lazy"` por defecto | Bandwidth + INP |
-| Minimizar JS client | Sections como Server Components | INP < 200ms |
-| WebSocket stats client-only | Aislar live activity en client component | Resto Server Component |
-| Speed = ingresos | 1s extra = -7% conversion | Velocidad = revenue |
+| Hero con `priority` | `<Image priority>` / `<video poster>` | LCP < 2.5s |
+| Lazy below fold | `loading="lazy"` | Bandwidth + INP |
+| Minimizar JS client | Server Components | INP < 200ms |
+| WebSocket stats client-only | Aislar live activity | Resto Server Component |
 
-**Target Core Web Vitals 2026**: LCP < 2.5s, CLS < 0.1, **INP < 200ms** (INP es ranking signal de Google desde 2024 y sigue siendo critico).
+**Target Core Web Vitals 2026**: LCP < 2.5s, CLS < 0.1, **INP < 200ms**.
+
+## AI Search Optimization (Nuevo 2026-08-01)
+
+Google [Optimizing for Generative AI Search](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) — guia para que landing pages sean citadas en AI Overviews. Gaming & Entertainment: 3.2x citas en AO.
+
+**Lo critico para AO (2026-07 actualizado):**
+
+| Checklist AI Search | Estado |
+|---------------------|--------|
+| Texto visible completo (no oculto tras hover)? | ✅ |
+| FAQPage markup? | ✅ (seccion FAQ) |
+| `robots.ts` `other: ['generative-ai']`? | ⬚ (Nuevo 16.3) |
+| Secciones con H2 descriptivo? | ✅ |
+
+**robots.ts `other` (Nuevo 16.3):**
+
+```ts
+// src/app/robots.ts
+export default function robots() {
+  return {
+    rules: {
+      userAgent: '*',
+      disallow: ['/api/', '/admin/'],
+      other: ['generative-ai'],
+    },
+    sitemap: `${SITE_URL}/sitemap.xml`,
+  }
+}
+```
+
+`other` = array de string arbitrary. Google AI crawler respeta `generative-ai` como signal positiva para citation en AO.
 
 ## Anti-Patrones (actualizado 2026)
 
-> **14 anti-patterns completos** (Multi-CTA, wallet connect en hero, lenguaje de casino, stock photos, logo walls, filler words, forms largos, etc.): see [references/details.md](references/details.md)
-
-Claves: un solo CTA primario, wallet connect post-scroll, NUNCA terminologia de casino, loops reales > stock photos, live activity > logo walls, headline de outcome no de mecanismo.
+Un solo CTA primario en hero. Wallet connect post-scroll. NUNCA terminologia de casino (apostar, bet, gamble, casino). Loops reales > stock photos. Live activity > logo walls. Headline de outcome, no mecanismo. Forms ≤ 3 campos. FAQPage visible (no tooltip oculto). No multi-CTA. No filler words. No "Conectar wallet" above fold. Ver: [referencias inline](#anti-patrones)
 
 ## Conversion Benchmarks (referencia 2026)
 
 | Vertical | Median | Top quartile |
 |----------|--------|--------------|
 | Events & entertainment | 12.3% | 18%+ |
-| Financial services | 8.4% | 14%+ |
 | SaaS / tech | 3.8% | 11.6% |
-| Crypto (paid traffic, signup) | 3-8% | 10%+ |
-| Crypto (lead gen / waitlist) | 8-15% | 18%+ |
-| Top quartile cross-industry | — | 11.45%+ |
+| Crypto (signup) | 3-8% | 10%+ |
+| Crypto (waitlist) | 8-15% | 18%+ |
 
-CryptoDuels es **gaming + entertainment** — apuntar al benchmark de 12.3% median, top performers >18%. Si la landing convierte <6%, hay problemas estructurales (no afinacion). Tracking minimo: visitor → conecta wallet → primer deposito.
+CryptoDuels es **gaming + entertainment** — apuntar a 12.3% median, top >18%. Si convierte <6%, problemas estructurales. Tracking minimo: visitor → conecta wallet → primer deposito.
 
 ## Cross-References
 
@@ -367,21 +376,24 @@ CryptoDuels es **gaming + entertainment** — apuntar al benchmark de 12.3% medi
 | `web-design-guidelines` | Spacing, contraste, accesibilidad WCAG 2.2 | Visual design y a11y |
 | `tailwind-v4-shadcn` | Design tokens y variantes CVA | Consistencia visual |
 | `core-web-vitals` | LCP, CLS, INP (ranking signal) | Performance |
-| `gsap-scrolltrigger` | Scrolltelling en landing (NO Framer Motion en marketing) | Hero reveal, stats counter |
-| `gsap-react` | useGSAP, contextSafe, cleanup | Cualquier animacion en landing |
+| `seo` | robots.ts "other" for AI crawlers, FAQPage schema, generative search optimization | SEO, AI Overviews, crawlability |
+| `gsap-scrolltrigger` | Scrolltelling en landing (NO Framer Motion) | Hero reveal, stats counter |
 | `siwe-authentication` | Flujo connect-wallet en seccion 8 (no en hero) | CTA "Conectar Wallet" |
 | `frontend-web3` | Tanto widget, Wagmi v2, aprobacion USDC | Seccion "Como funciona" |
 | `sileo-toast-notifications` | Feedback al conectar wallet o errores | Interacciones CTA |
-| `qa-visual` | A11y check con WCAG 2.2 (target size 24x24, focus appearance) | QA pre-deploy |
-| `accessibility` | SC 2.4.11 Focus Appearance, combobox gotchas, scroll-padding-top para sticky nav | WCAG 2.2 compliance |
+| `qa-visual` | A11y check pre-deploy (target size, focus) | QA pre-deploy |
 
 ## Stack pinning
 
-- Next.js **16.2.12** App Router (Server Components default, `'use client'` solo cuando necesario)
+- Next.js **16.x** App Router (Server Components default, `'use client'` solo cuando necesario)
+
+  **16.3.0** (Aug 1 2026): `prefetchInlining` por defecto. `useOffline()` experimental. `unstable_io` stabilizado. robots.ts: nuevo campo `other` para bots arbitrary.
+
+  **Breaking 16.3**: `experimental.edgeRuntime` eliminado (reemplazado por `export const runtime = 'edge'` estandar), `experimental.dynamicIO` eliminado, `experimental.ppr` eliminado (ya no necesario). Ver: [release notes](https://github.com/vercel/next.js/releases/tag/v16.3.0).
 - React 19 (React Compiler activo — NO useMemo/useCallback manuales)
-- Tailwind v4.2.4 con `@theme inline` (cero hex literals). **Notas de version**: v4.2.0 introduce `font-features-*` (typographic features), `@container` (container queries), `start-*`/`end-*` DEPRECATED (usar `inline-start`/`inline-end`), paletas mauve/olive/mist/taupe. v4.3.0 añade `scroll-*` utilities, `zoom-*`, `tab-*`, `@variant` stacked/compound — no breaking, upgrade transparente.
+- Tailwind v4.2.4 con `@theme inline` (cero hex literals). v4.2: `font-features-*`, `@container`, `start-*`/`end-*` deprecado (usar `inline-start`/`inline-end`). v4.3: `scroll-*`, `zoom-*`, `tab-*`, `@variant` stacked — no breaking.
 - GSAP **3.15.0** + `@gsap/react` 2.1.2 para landing scrolltelling. Fix 3.15: ScrollTrigger snap callbacks dentro de `useGSAP()` ya se limpian correctamente. Nueva prop: `easeReverse` (reemplaza `yoyoEase`, deprecado).
 - **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Solo se usa in-app, NUNCA en landing. No hay breaking changes en el API React.
 - shadcn/ui customizado con Radix primitives
 
-> Verificado: 2026-07-11 — Fuentes: digitalapplied (2,000 paginas testeadas Q4 2025-Q1 2026), DappRadar Q1 2026 (account abstraction +28% MAU), OpenAI Sora shutdown 2026-04-26, Veo 3.1 release, Unbounce Conversion Benchmark 2026 (events & entertainment 12.3%), ChainVibe (wallet connect = weak primary CTA), Google Search Central (FAQPage deprecation 2026-05-07), GSAP changelog 3.15.0, Motion changelog v12 (framer-motion rebrand), Superfiles/SaaSFrame (bento grid 2026), WCAG Patterns / TestParty (SC 2.4.11), Tailwind 4.2.0 changelog (font-features, @container, start/end deprecation), Tailwind 4.3.0 changelog (scroll-*, zoom-*, tab-*, @variant stacked).
+> Verificado: 2026-08-04 — Fuentes: Next.js 16.3.0 release notes & changelog, GSAP 3.15.0 changelog, Motion v12 changelog, Veo 3.1 release, Unbounce Conversion Benchmark 2026, DappRadar Q1 2026, ChainVibe, Google AI Optimization Guide, WCAG Patterns / TestParty, Tailwind 4.2-4.3 changelogs.

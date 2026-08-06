@@ -13,8 +13,8 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-21. TS 6.0.0 estable (2026-03-17). Bridge release: último JS-based, prepara TS 7.0 Go-native (Q2 2026). Last stable JS release. TS 7.0 stable lanzado **08 jul 2026** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). Go-native, ~10x faster, ~3x memory, >95% parity. NO migrar CryptoDuels: @wagmi/cli no soporta, typescript-eslint peer dependency conflict. Evaluar Q4 2026.
-> Complementa: `typescript-expert` (generics basicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<>), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
+> Verificado: 2026-08-04. TS 7.0.2 estable (08 jul 2026). Go-native, ~10x faster, ~3x memory, >95% parity con TS 6.0 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). NO migrar CryptoDuels: @wagmi/cli no soporta TS 7.0 (no expone API programática estable), typescript-eslint necesita `@typescript/typescript6` package para side-by-side. Evaluar migración con @wagmi/cli + Volar (Vue/MDX/Astro) cuando 7.1+ estabilice API. Compilado con TS 6.x para CryptoDuels hasta que tooling ecosistema lo soporte.
+> Complementa: `typescript-expert` (generics basicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<> y z.codec()), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
 
 # TypeScript Advanced Types
 
@@ -391,7 +391,7 @@ function assertDefined<T>(value: T | null | undefined, msg?: string): asserts va
 // TS 5.5+: type predicates inferidos automáticamente para null/equality checks
 const ids = ['0xabc', null, '0xdef', undefined]
 const validIds = ids.filter(id => id !== null && id !== undefined)
-// validIds: string[] — inferido sin type assertion
+// validIds: string[] — inferido sin type assertion (TS 5.5+)
 ```
 
 ### `NoInfer<T>` (TS 5.4)
@@ -429,19 +429,96 @@ test('GameResult discrimina por gameType', () => {
 
 ---
 
-## TS 6.0 Performance (2026-03-17)
+## TypeScript 7.0 — Breaking Changes (stable 08 jul 2026)
 
-| Mejora | Impacto |
-|--------|---------|
-| `types: []` por defecto | -20–50% build time (no auto-incluye @types/*) |
-| `libReplacement` off por defecto | Elimina overhead de resolución fallida en cada lib |
-| Incremental compilation | -40–60% rebuild time en watch mode |
-| Memoria | -25% uso de memoria |
-| Editor operations | -30% latencia (autocomplete, hover, refactor) |
+⚠️ CryptoDuels sigue compilando con TS 6.x porque @wagmi/cli no soporta TS 7.0 (no expone API programática estable) ni typescript-eslint (necesita `@typescript/typescript6` para side-by-side).
 
-**`--stableTypeOrdering`**: ordenamiento determinista de tipos. En TS 7.0 stable **`stableTypeOrdering: true` es default** (no puede deshabilitarse). Útil para comparar output entre TS 6.0 y 7.0 pero penaliza ~25% de perf — solo para diagnóstico de migración.
+### Breaking changes desde 6.x
 
-**TS 7.0 (Go-native, Q2 2026, stable 08 jul 2026)**: 10x más rápido, 3x menos memoria. Parallel type-checking workers con `--checkers` (default 4), parallel project references builders con `--builders`. stable programmatic API en 7.1. NO migrar CryptoDuels hasta Q4 2026 — verificar compatibilidad con @wagmi/cli y typescript-eslint. (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
+| Cambio | Impacto | Accion CryptoDuels |
+|--------|---------|-------------------|
+| `stableTypeOrdering: true` **default irreversible** — no se puede deshabilitar | Orden de tipos determinista. Build reproducible. | Ignorar — es default, no requiere config |
+| Unicode code points en template literal types | `HeadTail<"😀abc">` = `["😀", "abc"]` en vez de `["\ud83d", "\ude00abc"]` | Breaking para utilidades de string que modelan UTF-16 code units (ej. `string Length`) |
+| `target: es5` y `downlevelIteration` removidos | Hard error si se usan | CryptoDuels usa `target: esnext` — sin impacto |
+| `moduleResolution: classic` y `module: amd, umd, systemjs, none` removidos | Hard error | CryptoDuels usa `bundler` — sin impacto |
+| `baseUrl` removido | `paths` debe ser relativo a project root | Verificar tsconfig — si no usa `baseUrl`, sin impacto |
+| `/// <reference no-default-lib />` ignorado bajo `skipDefaultLibCheck` | Directiva sin efecto | Sin impacto si no se usa |
+| `asserts` en imports → usar `with` keyword | Alineacion con import attributes ECMAScript | Sin impacto si no se usa |
+| `eslint`/`--noUncheckedSideEffectImports` default true | Imports sin efectos secundarios tienen `typeof` safety | Verificar imports laterales |
+
+### Config changes por defecto en TS 7.0
+
+```jsonc
+{
+  "compilerOptions": {
+    "strict": true,              // default antes, se mantiene
+    "module": "esnext",          // default — se mantiene
+    "noUncheckedSideEffectImports": true,  // NUEVO default
+    "types": [],                 // NUEVO: listar @types explicitamente — ej: ["node"]
+    "libReplacement": false,     // default antes, se mantiene
+    "rootDir": "./",             // NUEVO: antes inferido desde include
+    "stableTypeOrdering": true   // NUEVO: irreversible, no puede deshabilitarse
+  }
+}
+```
+
+### Parallelization Flags (TS 7.0 — no aplica a TS 6.x)
+
+| Flag | Default | Uso |
+|------|---------|-----|
+| `--checkers` | `4` | Type-checking workers paralelos (1–N). Mas workers = mas velocidad, mas memoria. |
+| `--builders` | implicito | Project reference builders paralelos (monorepos con many projects) |
+| `--singleThreaded` | off | Disable todo parallellization — para debugging o CI con recursos limitados |
+
+Config: `"checkers": 4, "builders": 1` en tsconfig. Multiplicative: `--checkers 4 --builders 4` = hasta 16 type-checkers simultaneos.
+
+### JSDoc Changes (TS 7.0 — no breaking para .ts, pero impacta mixed codebases)
+
+- `@enum` no es especial — usar `@typedef` sobre `(typeof Enum)[keyof typeof Enum]`
+- Values no useds donde types se esperan — usar `typeof x`
+- Postfix `!` no soportado — usar `T` directamente
+- JSDoc analysis more consistent con .ts files
+
+### Side-by-side con `@typescript/typescript6`
+
+Si algun tool necesita TS 6.0 API programatica:
+
+```bash
+npm install -D @typescript/native @typescript/typescript6
+```
+
+```jsonc
+// package.json
+{
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@^7.0.2",  // tsc → TS 7.0
+    "typescript": "npm:@typescript/typescript6@^6.0.2"  // imports → TS 6.0 API
+  }
+}
+```
+
+---
+
+## TS 6.0 Performance (2026-03-17, reference — ahora default en TS 7.0)
+
+En TS 7.0, estos cambios de default son permanentes (no flags):
+
+| Default TS 7.0 | Impacto |
+|----------------|---------|
+| `types: []` | -20–50% build time (no auto-incluye @types/*) |
+| `libReplacement` off | Elimina overhead de resolución fallida en cada lib |
+| `stableTypeOrdering: true` | Orden determinista irreversible — recompilacion reproducible |
+| `--checkers` (default 4) | Type-checking paralelo — 8–12x build speedup en projects grandes |
+| `--singleThreaded` | Debugging / debugging comparativo con TS 6.0 |
+
+### Benchmark real (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
+
+| Codebase | TS 6 | TS 7 (default) | Speedup | Memory delta |
+|----------|------|----------------|---------|--------------|
+| VS Code | 125.7s | 10.6s | **11.9x** | -18% |
+| Sentry | 139.8s | 15.7s | **8.9x** | -6% |
+| Playwright | 12.8s | 1.47s | **8.7x** | -11% |
+| Slack (CI) | 7.5 min | 1.25 min | **6x** | — |
 
 ---
 
@@ -471,4 +548,5 @@ test('GameResult discrimina por gameType', () => {
 9. `type-only imports` siempre (`import type`) — mejora build TS 6.0
 10. Testear tipos complejos con `expectTypeOf` (Vitest) — archivos `.test-d.ts`
 
-> Patrones genéricos (Builder, API Client, Event Emitter) en `references/advanced-patterns.md`.
+> Pattern genéricos (Builder, API Client, Event Emitter) en `references/advanced-patterns.md`.
+> Zod 4.4.3: `z.codec()` para transforms bidireccionales encode/decode — cross-ref `data-validation-patterns`.
