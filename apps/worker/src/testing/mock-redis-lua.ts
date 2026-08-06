@@ -1,8 +1,8 @@
-import { vi } from 'vitest';
 import type { MockRedisStore } from './mock-redis-store.js';
+import { createMockFn } from './mock-fn.js';
 
 export function createLuaCommands(store: MockRedisStore) {
-  const atomicAddPlayer = vi.fn(
+  const atomicAddPlayer = createMockFn(
     async (
       playerKey: string,
       induelKey: string,
@@ -35,7 +35,7 @@ export function createLuaCommands(store: MockRedisStore) {
     },
   );
 
-  const atomicPair = vi.fn(
+  const atomicPair = createMockFn(
     async (
       queueKey: string,
       induelKey: string,
@@ -70,7 +70,7 @@ export function createLuaCommands(store: MockRedisStore) {
     },
   );
 
-  const atomicClearDuel = vi.fn(
+  const atomicClearDuel = createMockFn(
     async (induelKey: string, addr: string, prefix: string): Promise<number> => {
       const duelKey = `${prefix}${addr}`;
       const partner = store.hashes.get(duelKey)?.get('partner');
