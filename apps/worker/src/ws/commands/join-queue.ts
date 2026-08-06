@@ -15,7 +15,7 @@ import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
-import { cancelQueueTimeout, startQueueTimeout } from '../../matchmaking/queue-timeout.js';
+import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { QUEUE_KEY } from '../../matchmaking/redis-queue-keys.js';
 import { vaultAbi } from '../../operator/abi.js';
 import type { HandlerDeps } from '../handlers.js';
@@ -265,7 +265,7 @@ async function doJoinQueue(
     // Capture address into a local so the async closure preserves narrowing
     // (ws.address is `0x${string} | undefined` on the WS type itself).
     const address = ws.address;
-    startQueueTimeout(
+    restartQueueTimeout(
       address,
       async () => {
         const info = await deps.matchmaking.getPlayerQueueInfo(address);

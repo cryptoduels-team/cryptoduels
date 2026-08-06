@@ -1,11 +1,13 @@
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { logger } from '../logger.js';
+import { checkCongestion } from './congestion.js';
 import { QUEUE_KEY } from './redis-queue-keys.js';
 
 export interface TickQueue {
   readonly gameType: number;
   readonly tierUsdc: number;
+  readonly maxWaitMs?: number;
   expireStale(gameType: number, tierUsdc: number): Promise<void>;
   tryMatch(gameType: number, tierUsdc: number): Promise<unknown>;
   updateStats(gameType: number, tierUsdc: number): Promise<void>;
@@ -23,6 +25,7 @@ export interface MatchmakingTickOptions {
   readonly sessions?: {
     notifyPlayer: (address: `0x${string}`, message: ServerMessage) => void;
   };
+  readonly pubsubDegraded?: () => boolean;
 }
 
 const HEARTBEAT_INTERVAL_MS = 5000;
@@ -32,6 +35,7 @@ export function createMatchmakingTick({
   intervalMs = 500,
   redis,
   sessions,
+  pubsubDegraded,
 }: MatchmakingTickOptions) {
   let timer: ReturnType<typeof setInterval> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -40,8 +44,23 @@ export function createMatchmakingTick({
     for (const queue of queues) {
       try {
         await queue.expireStale(queue.gameType, queue.tierUsdc);
+
+        // Fail-closed: skip matchmaking when Redis pub/sub is down
+        if (pubsubDegraded?.() === true) {
+          logger.warn('matchmaking:tick_skip_degraded', {
+            gameType: queue.gameType,
+            tierUsdc: queue.tierUsdc,
+          });
+          continue;
+        }
+
         await queue.tryMatch(queue.gameType, queue.tierUsdc);
+
         await queue.updateStats(queue.gameType, queue.tierUsdc);
+
+        // Congestion alert — 80 % SLO breach on the current queue
+        const key = QUEUE_KEY(queue.tierUsdc, queue.gameType as GameType | undefined);
+        checkCongestion(key, queue.maxWaitMs ?? 0, queue.tierUsdc);
       } catch (err) {
         logger.error('matchmaking:tick_error', {
           gameType: queue.gameType,

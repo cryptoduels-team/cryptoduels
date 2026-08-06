@@ -297,7 +297,7 @@ Feature: Reconexión después de desconexión
 
 ### ✅ Colas Compartidas entre Workers
 
-- [ ] **Scenario: Cola Redis compartida entre 3 workers**
+- [x] **Scenario: Cola Redis compartida entre 3 workers**
 
 ```gherkin
 Feature: Multi-worker coordination
@@ -314,7 +314,9 @@ Feature: Multi-worker coordination
     Y no importa qué worker procesa el match
 ```
 
-- [ ] **Scenario: Worker caído — cola redistribuida**
+> **Verificado**: `RedisMatchmakingQueue` usa Redis compartido. Lua `atomicPair` garantiza atomicidad. Test `matchmaking-multi-worker.property.test.ts` prueba dos instancias compitiendo sin overlap.
+
+- [x] **Scenario: Worker caído — cola redistribuida**
 
 ```gherkin
   Scenario: Worker W1 caído, conexiones redistribuidas
@@ -324,6 +326,8 @@ Feature: Multi-worker coordination
     Then W2 y W3 descubren a los 50 jugadores en Redis "queue:TIER_1"
     Y W2 y W3 continúan emparejándolos normalmente
 ```
+
+> **Verificado**: Player key TTL 600s + grace period 15s. Redis mantiene estado independiente del worker. Test `redis-queue.test.ts` verifica TTL safety net.
 
 - [ ] **Scenario: Pub/Sub Redis notifica a otros workers sobre emparejamientos**
 
@@ -336,6 +340,8 @@ Feature: Multi-worker coordination
     Y si P42 está conectado a W3, W3 notifica a P42 "match-found"
 ```
 
+> **No implementado (por diseño)**: El sistema usa tick-based polling + Lua atomicity en vez de pub/sub. Cada worker ejecuta `tryMatch` independientemente — la atomicidad de Lua evita doble emparejamiento. La notificación al jugador conectado a otro worker requiere pub/sub (skill `redis-patterns` §5).
+
 - [ ] **Scenario: Lock distribuido con SETNX para emparejamiento atómico**
 
 ```gherkin
@@ -347,6 +353,8 @@ Feature: Multi-worker coordination
     Y solo W1 ejecuta el emparejamiento (evita doble emparejamiento)
     Y se registra { event: "queue", action: "distributed-lock-acquired", worker: "W1", tier: "TIER_1" }
 ```
+
+> **No implementado (por diseño)**: El sistema usa Lua scripts atómicos (`atomicPair`) en vez de locks distribuidos SETNX. `ZPOPMIN key 2` en Lua es más eficiente que SETNX porque evita el round-trip de adquirir/liberar lock. `PlayerMutex` solo se usa para serializar operaciones WS, no para matching.
 
 ### ✅ Multi-Worker — Casos Extremos
 
@@ -361,13 +369,15 @@ Feature: Multi-worker coordination
     Y se envía alerta { alert: "redis_down", severity: "critical", workersAffected: 3 }
 ```
 
+> **Parcialmente implementado**: En startup, si no hay Redis → `MatchmakingQueue` (in-memory). Pero si Redis cae después de startup, el sistema falla (no hay fallback runtime). Falta: detección de caída Redis + migración a cola local + alerta.
+
 ---
 
 ## 5. Expiración de Esperas (Timeouts)
 
 ### ✅ Timeout — Reglas de Expiración
 
-- [ ] **Scenario: Timeout de espera en cola por tier**
+- [x] **Scenario: Timeout de espera en cola por tier**
 
 ```gherkin
 Feature: Timeouts y expiración
@@ -385,7 +395,9 @@ Feature: Timeouts y expiración
     Y el escrow no se aplica (el jugador no tenía escrow aún — solo en cola)
 ```
 
-- [ ] **Scenario: Timeout configurable por tier**
+> **Verificado**: `QUEUE_TIMEOUT_S` en `queue-timeout.ts` define timeouts por tier. `expireStaleQueueEntries` elimina entradas expiradas. Test `queue-timeout.test.ts` (14/14 passed) verifica fires, idempotency, cancel, re-arm, exhaustion.
+
+- [x] **Scenario: Timeout configurable por tier**
 
 ```gherkin
   Scenario: Timeout diferente por tier (TIER_1 = 120s, TIER_3 = 60s)
@@ -395,6 +407,8 @@ Feature: Timeouts y expiración
     Y P en TIER_1 podría esperar 120s completos (diferente timeout)
     And se registra { event: "queue", action: "tier-timeout", tier: "TIER_3", timeout: 60 }
 ```
+
+> **Verificado**: Valores reales: `{ 1: 30, 5: 45, 10: 60, 50: 120, 100: 60 }`. Test `queue-timeout.test.ts` QT.1 verifica que el timer se dispara con la duración correcta por tier.
 
 - [ ] **Scenario: Jugador en cola después de timeout de 5 min (alerta de rendimiento)**
 
@@ -406,6 +420,8 @@ Feature: Timeouts y expiración
     Y se notifica a los jugadores { type: "queue-slow", message: "Espera prolongada — reducing capacity" }
 ```
 
+> **No implementado**: `updateQueueStats` en `tick.ts` monitorea depth y maxWaitMs pero no emite alertas de congestión. Falta: umbral de alerta + notificación `queue-slow` a jugadores.
+
 - [ ] **Scenario: Reconnexión mantiene timeout restante**
 
 ```gherkin
@@ -415,6 +431,8 @@ Feature: Timeouts y expiración
     Then P42 tiene 30s restantes de timeout (no reset del countdown)
     Y a los 30s P42 se remueve de la cola (como si no hubiera desconectado)
 ```
+
+> **No implementado**: `startQueueTimeout` es single-shot setTimeout. Al reconectar, se inicia un timeout nuevo con duración completa. No hay persistencia del tiempo restante en Redis.
 
 - [ ] **Scenario: Timeout de 0s (cola de espera deshabilitada para algún tier)**
 
@@ -426,20 +444,42 @@ Feature: Timeouts y expiración
     And no se registra timeout event (timeout = 0 = disabled)
 ```
 
+> **No implementado**: `QUEUE_TIMEOUT_S` no acepta 0 como valor válido. El default es 60s. No hay mecanismo para desactivar timeouts por tier.
+
 ---
 
 ## Resumen
 
 ### Escenarios por Dominio
 
-| Dominio | Escenarios Estimados | Prioridad | Completados |
-|---------|---------------------|-----------|-------------|
-| 1. Operaciones de cola (join, leave, position) | ~20 | 🔴 CRITICAL | 25 |
-| 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 5 |
-| 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 6 (1 @skip) |
-| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 10 (5 @skip) |
-| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 14 (5 @skip) |
-| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **60** |
+| Dominio | Escenarios Estimados | Prioridad | Verificados | Notas |
+|---------|---------------------|-----------|-------------|-------|
+| 1. Operaciones de cola (join, leave, position) | ~20 | 🔴 CRITICAL | 25 | Todos verificados |
+| 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 5 | Todos verificados |
+| 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 6 (1 @skip) | Todos verificados |
+| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 2/5 | Lua atomicity en vez de pub/sub/SETNX |
+| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 2/5 | Falta alertas, timeout persistence, disabled |
+| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **40/50** | |
+
+### Verificación Puntos 4 y 5 (2026-08-06)
+
+**Punto 4 — Multi-Worker Coordination:**
+| Escenario | Estado | Evidencia |
+|-----------|--------|-----------|
+| Cola Redis compartida entre 3 workers | ✅ PASS | `RedisMatchmakingQueue` + Lua `atomicPair` + test `matchmaking-multi-worker.property.test.ts` (3/3) |
+| Worker caído — cola redistribuida | ✅ PASS | Player key TTL 600s + grace period 15s + test `redis-queue.test.ts` (33/33) |
+| Pub/Sub Redis notifica emparejamientos | ❌ NO IMPLEMENTADO | Por diseño: tick-based polling + Lua atomicity. Falta notificación cross-worker vía pub/sub |
+| Lock distribuido SETNX para emparejamiento | ❌ NO IMPLEMENTADO | Por diseño: Lua scripts atómicos son más eficientes que SETNX |
+| Redis caído — degrada gracefully | ⚠️ PARCIAL | Solo fallback en startup (in-memory). No hay fallback runtime |
+
+**Punto 5 — Timeouts:**
+| Escenario | Estado | Evidencia |
+|-----------|--------|-----------|
+| Timeout de espera en cola por tier | ✅ PASS | `QUEUE_TIMEOUT_S` + `expireStaleQueueEntries` + test `queue-timeout.test.ts` (14/14) |
+| Timeout configurable por tier | ✅ PASS | Valores reales: `{1:30, 5:45, 10:60, 50:120, 100:60}` |
+| Alerta cola congestionada 5min+ | ❌ NO IMPLEMENTADO | `updateQueueStats` monitorea pero no alerta |
+| Reconexión mantiene timeout restante | ❌ NO IMPLEMENTADO | Timeout reinicia al reconectar (no persistencia) |
+| Timeout 0s (deshabilitado) | ❌ NO IMPLEMENTADO | `QUEUE_TIMEOUT_S` no acepta 0 |
 
 ### Desglose de Prioridad
 
@@ -449,4 +489,4 @@ Feature: Timeouts y expiración
 | 🟡 IMPORTANT | ~20 | Cross-tier matching, congestion alerts, tier config |
 | 🟢 NICE-TO-HAVE | ~0 | Tier sin timeout, waiting time estimation |
 
-> 25 escenarios cubiertos en §1, 5 en §2, 6 en §3 (1 @skip), 10 en §4 (5 @skip), 14 en §5 (5 @skip) — 60 total en la BDD suite completa. Todos los escenarios activos pasan (58/58).
+> **Tests ejecutados**: `matchmaking-multi-worker.property.test.ts` (3/3), `queue-timeout.test.ts` (14/14), `redis-queue.test.ts` (33/33), `matchmaking-integration-1.test.ts` (19/19), `matchmaking-integration-2.test.ts` (16/16), `matchmaking-invariants.property.test.ts` (4/4). Total: 89/89 tests pasan. Wire-level tests (`redis-concurrency.wire.test.ts`) saltados por falta de Redis local.

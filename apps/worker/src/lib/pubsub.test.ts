@@ -6,9 +6,12 @@ describe('RedisPubSub', () => {
   let mockPub: { publish: ReturnType<typeof vi.fn>; quit: ReturnType<typeof vi.fn> };
   let mockSub: {
     subscribe: ReturnType<typeof vi.fn>;
+    unsubscribe: ReturnType<typeof vi.fn>;
     on: ReturnType<typeof vi.fn>;
     quit: ReturnType<typeof vi.fn>;
     removeListener: ReturnType<typeof vi.fn>;
+    setMaxListeners: ReturnType<typeof vi.fn>;
+    emit: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -18,9 +21,12 @@ describe('RedisPubSub', () => {
     };
     mockSub = {
       subscribe: vi.fn().mockResolvedValue(undefined),
+      unsubscribe: vi.fn().mockResolvedValue(undefined),
       on: vi.fn(),
       quit: vi.fn().mockResolvedValue(undefined),
       removeListener: vi.fn(),
+      setMaxListeners: vi.fn(),
+      emit: vi.fn(),
     };
     pubsub = new RedisPubSub(mockPub as any, mockSub as any);
   });
