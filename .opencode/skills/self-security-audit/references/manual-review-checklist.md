@@ -7,7 +7,9 @@
 Fase 5 de la auditoría. Ejecutar DESPUÉS de invariant testing y formal verification.
 Tiempo estimado: ~4 horas.
 
-## Parte 1: OWASP Smart Contract Top 10 (2026)
+## Parte 1: OWASP Smart Contract Top 10 (2026) — v2026.2 completo
+
+> OWASP SC Top 10:2026 — 10 categorías completas. SC10 es Proxy & Upgradeability (nueva categoría, $363M losses). SC01 Access Control #1 ($953M). SC02 Business Logic sube a #2.
 
 ### SC01 — Access Control ($953M en pérdidas)
 

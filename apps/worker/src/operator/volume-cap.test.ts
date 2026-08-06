@@ -3,18 +3,9 @@
  */
 
 import type { Redis } from 'ioredis';
-import RedisMock from 'ioredis-mock';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { VolumeCap } from './volume-cap.js';
-
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 const COUNTER_KEY = 'cryptoduels:operator:createDuel:count';
 
@@ -27,7 +18,7 @@ describe('VolumeCap', () => {
   let cap: VolumeCap;
 
   beforeEach(async () => {
-    redis = new RedisMock() as unknown as Redis;
+    redis = createMockRedis() as unknown as Redis;
     await redis.flushall();
     cap = new VolumeCap(redis);
   });

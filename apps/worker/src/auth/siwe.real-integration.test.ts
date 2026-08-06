@@ -25,25 +25,15 @@
  *      hasExpiration) is identified deterministically via verbose log payload.
  */
 
-import Redis from 'ioredis-mock';
 import { type Hex, stringToHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { createSiweMessage } from 'viem/siwe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
 import { NonceManager } from './nonce.js';
 import { OriginValidator } from './origin-validator.js';
 import { SiweVerifier } from './siwe.js';
-
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
+import { createMockRedis } from '../testing/mock-redis-store.js';
 
 // Hardhat default account #0 — well-known dev key, NOT a real secret.
 const HARDHAT_KEY_0 = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' as const;
@@ -75,11 +65,11 @@ function buildIntegrationConfig(): Config {
 }
 
 describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
-  let redis: InstanceType<typeof Redis>;
+  let redis: import('ioredis').Redis;
   let nonceManager: NonceManager;
 
   beforeEach(() => {
-    redis = new Redis();
+    redis = createMockRedis() as unknown as import('ioredis').Redis;
     nonceManager = new NonceManager(redis);
   });
 

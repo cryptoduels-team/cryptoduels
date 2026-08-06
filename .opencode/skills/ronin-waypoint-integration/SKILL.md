@@ -25,11 +25,11 @@ metadata:
       - "**/*waypoint*"
       - "**/*tanto*"
     priority: 75
-    verified: "2026-07-28"
-    last_refresh: "2026-07-28"
+    verified: "2026-08-04"
+    last_refresh: "2026-08-04"
 ---
 
-> **Verificado 2026-07-28** (refresh trimestral deep `web3`): Ronin mainnet migró a OP Stack L2 el **12 mayo 2026** (bloque #55577490). **Skynet RPC en sunset** — toda configuración nueva DEBE usar RPC de terceros (Alchemy, Chainstack, dRPC). Versiones actuales: tanto-widget **0.0.5** (NPM latest), tanto-wagmi **0.0.11** ([tanto-wagmi release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-wagmi%2F0.0.11), [NPM](https://www.npmjs.com/package/@sky-mavis/tanto-wagmi)), viem **2.55.x** ([NPM](https://www.npmjs.com/package/viem)). `@sky-mavis/tanto-wagmi` alternativa low-level (§15). tanto-widget sigue siendo la ruta primaria.
+> **Verificado 2026-08-04** (refresh trimestral deep `web3`): Ronin mainnet migró a OP Stack L2 el **12 mayo 2026** (bloque #55577490). **Skynet RPC en sunset** — toda configuración nueva DEBE usar RPC de terceros (Alchemy, Chainstack, dRPC). Versiones actuales: tanto-widget **0.0.5** (NPM latest), tanto-wagmi **0.0.11** ([tanto-wagmi release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-wagmi%2F0.0.11), [NPM](https://www.npmjs.com/package/@sky-mavis/tanto-wagmi)), viem **2.55.10** ([NPM](https://www.npmjs.com/package/viem)). wagmi **2.x** (proyecto — v3.breaking: `useAccount`→`useConnection`, migración pendiente). `@sky-mavis/tanto-wagmi` alternativa low-level (§15). tanto-widget sigue siendo la ruta primaria.
 
 ## Context Economy
 
@@ -308,6 +308,7 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 | Next.js + pnpm `pino-pretty` error | Build falla en WalletConnect deps | Añadir webpack externals |
 | `eth_getLogs` cross L1/L2 | Datos incompletos | Separar queries por rango de bloques |
 | tanto-widget < 0.0.6 Saigon chainId | Firmas fallan en testnet (chainId incorrecto) | `0.0.6` tiene el fix ([PR #72](https://github.com/skymavis/tanto-kit/pull/72)) pero **no publicado en NPM**; `0.0.5` es latest — monitorizar si se publica. [GitHub release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget%2F0.0.6) — [NPM latest](https://www.npmjs.com/package/@sky-mavis/tanto-widget) |
+| wagmi v3 breaking hooks | `useAccount`→`useConnection`, `useAccountEffect` ya no existe como callback, `useSwitchAccount`→`useSwitchConnection` | **No aplicar aún** — proyecto en `wagmi@^2`. Investigado (2026-08-04). Planificar migración cuando se actualice a v3 ([migrate-from-v2-to-v3 guide](https://github.com/wevm/wagmi/blob/main/site/react/guides/migrate-from-v2-to-v3.md)) |
 
 ## 14. Anti-Patterns
 

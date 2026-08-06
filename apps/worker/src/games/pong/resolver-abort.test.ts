@@ -18,7 +18,7 @@ import { PongResolver } from './resolver.js';
 it('abort.1 — drain uses withAbortTimeout instead of Promise.race', async () => {
   const fs = await import('node:fs');
   const source = fs.readFileSync(
-    'Z:/DEV/cryptoduels/apps/worker/src/games/pong/resolver.ts',
+    new URL('./resolver.ts', import.meta.url),
     'utf8',
   );
 
@@ -69,7 +69,7 @@ it('abort.2 — drain resolves when all inflight promises complete before timeou
 it('abort.3 — when drain times out, inflight promises are aborted, not orphaned', async () => {
   const fs = await import('node:fs');
   const source = fs.readFileSync(
-    'Z:/DEV/cryptoduels/apps/worker/src/games/pong/resolver.ts',
+    new URL('./resolver.ts', import.meta.url),
     'utf8',
   );
 

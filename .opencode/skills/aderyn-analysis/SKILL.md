@@ -28,7 +28,7 @@ catches more bugs than either alone.
 
 **Current version:** v0.6.8 (January 22, 2026 — still latest).
 npm package: @cyfrin/aderyn v0.6.8 (~4.2K weekly downloads, 45K+ total).
-Stars: ~786 (Jul 2026).
+Stars: ~790 (Aug 2026).
 License: MIT (npm) / GPL-3.0 (source code).
 
 > **Release cadence:** Cyfrin commits to new detectors monthly. Re-verify this
@@ -137,7 +137,9 @@ aderyn . --skip-update-check
 
 ```toml
 version = 1
+
 root = "."
+
 exclude = ["test/", "mocks/", "node_modules/"]
 
 [detectors]
@@ -358,7 +360,7 @@ value. Some professional audits run 5 (Slither + Mythril + Semgrep + Aderyn + AI
 
 ## Resources
 
-- GitHub: https://github.com/Cyfrin/aderyn (~786 stars)
+- GitHub: https://github.com/Cyfrin/aderyn (~790 stars)
 - Cyfrin Docs: https://cyfrin.gitbook.io/cyfrin-docs/aderyn/
 - CLI Options: https://cyfrin.gitbook.io/cyfrin-docs/aderyn/cli-options.md
 - Detector List: https://cyfrin.gitbook.io/cyfrin-docs/project-configuration/list-of-supported-detectors.md

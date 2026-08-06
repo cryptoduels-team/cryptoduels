@@ -121,3 +121,31 @@ rules:
     expect: "codex"
     description: "Slither 0.11.5 REMOVED the codex detector (PR #2853). Do not reference it in configs or CI steps."
     severity: warn
+
+  - id: slither-analysis/msg-value-in-nonpayable
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "msg\\.value"
+    description: "msg.value should only be used in payable functions. 0.11.6+ msg-value-in-nonpayable detector catches this."
+    severity: warn
+
+  - id: slither-analysis/c3-linearization
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "upgradeToAndCall|_authorizeUpgrade"
+    description: "UUPS upgrade chain: verify constructor call order via C3 linearization (0.11.6+ printer c3-linearization)."
+    severity: warn
+
+  - id: slither-analysis/warn-unused-ignores
+    type: config
+    target: ".github/workflows/*.yml,.slither-hint"
+    expect: "slither-disable"
+    description: "Slither 0.11.6+ --warn-unused-ignores detects unnecessary slither-disable comments. Use to audit suppression debt."
+    severity: info
+
+  - id: slither-analysis/unprotected-upgrade-delegatecall
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "onlyDelegateCall|_authorizeUpgrade"
+    description: "Slither 0.11.6 accepts onlyDelegateCall as a protected modifier for unprotected-upgrade (PR #3014)."
+    severity: info

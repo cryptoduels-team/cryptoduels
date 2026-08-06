@@ -167,8 +167,8 @@ rules:
   - id: blockchain-game-security/config/nextjs-security-release-program
     type: config
     target: "package.json"
-    expect: "next.*16\\.2\\.(1[0-9]|3[0-9])|next.*>=.*16\\.2\\.9"
-    description: "Next.js MUST track monthly security releases per nextjs.org/blog Security Release Program. Current: 16.2.10+."
+    expect: "next.*16\\.2\\.(1[1-9]|2[0-9]|3[0-9])|next.*>=.*16\\.2\\.11"
+    description: "Next.js MUST track monthly security releases per nextjs.org/blog Security Release Program. Current: 16.2.11+."
     severity: error
 
   - id: blockchain-game-security/anti-pattern/zod-merge-refinement

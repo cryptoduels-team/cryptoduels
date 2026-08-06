@@ -73,6 +73,7 @@ Entregar junto con el repositorio:
 - [ ] RPC endpoints documentados (Saigon testnet + mainnet)
 - [ ] Variables de entorno: `.env.example` con todas las keys necesarias (sin valores reales)
 - [ ] `forge remappings.txt` o `foundry.toml` limpio y funcional
+- [ ] OpenZeppelin Contracts compatible: verificar que no se usan APIs breaking (OZ 5.6 → 5.7 rc EIP712 no impacta, pero RateLimiter + SimulateCall APIs nuevas pueden requerir ajustes)
 
 ### 7. Pre-audit tool sweep (obligatorio antes de contratar)
 

@@ -48,10 +48,11 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-07-28** — refresh mensual, grupo `web3`.
-> **Wagmi v3 (latest 3.7.4, Jul 2026)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. See §14 and §17 for full migration map.
-> **Viem 2.55.10 (latest, Jul 2026)**: workspace pinned at `^2.55.0`. Updates: default RPC URL, EIP-1898 params, OP Stack deposit receipts, Robinhood/xLayer blockTime, batched concurrent multicall, `blockHash` siwe verification. See §14 and §17.
-> **Tempo Amount objects (wagmi core #5188, Jul 2026)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
+> **Verificado: 2026-08-04** — refresh mensual, grupo `web3`.
+> **Wagmi v3 (latest 3.7.6, Aug 2026)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. 3.7.6 = patch follow-up to 3.7.4 — no new breaking changes. See §14 and §17 for full migration map.
+> **Viem 2.55.10 (latest, Aug 2026)**: workspace pinned at `^2.55.0`. Updates: default RPC URL, EIP-1898 params, OP Stack deposit receipts, Robinhood/xLayer blockTime, batched concurrent multicall, `blockHash` siwe verification. See §14 and §17.
+> **Tempo Amount objects (wagmi core #5188)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
+> **@wagmi/connectors 8.1.0** (Aug 2026): peer dependency packages for wagmi v3 connectors. Each connector now a separate package. See §17 for connector table.
 > **tanto-widget 0.0.5 (npm verified 2026-05-15)**: latest release. `waypoint` config opcional, Saigon chainId `202601` corregido. Project should track `~0.0.5`.
 > **Ronin L2 completado**: Mainnet hardfork **completado 12-may-2026 (block 55,577,490)**. Skynet RPC **SUNSET** — migrar a Alchemy/Chainstack/dRPC. See §11 gotcha #13, §18.
 > **Smart wallet onboarding (DappRadar Q1 2026)**: smart wallets +28% MAU vs +4% wallets tradicionales. Justifica priorizar Waypoint (keyless) sobre extensiones para nuevos usuarios.
@@ -421,7 +422,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem v2 Updates (2026)
 
-> **Verificado 2026-07-28:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace, latest 2.55.10), `tanto-widget ~0.0.5`.
+> **Verificado 2026-08-04:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace, latest 2.55.10), `tanto-widget ~0.0.5`, `@wagmi/connectors 8.1.0` (peer deps package).
 
 Habilitar multicall en `createPublicClient` para reducir RPC calls (límite Ronin 100 req/s):
 ```typescript
@@ -471,7 +472,7 @@ async function copyToClipboard(text: string) {
 
 ## 17. Wagmi v3 Migration Notes (DO NOT UPGRADE YET)
 
-> **Wagmi v3.7.4** (latest, Jul 2026) tiene BREAKING CHANGES. tanto-widget sigue en v2 — pin `wagmi: ~2.x`.
+> **Wagmi v3.7.6** (latest, Aug 2026) tiene BREAKING CHANGES vs v2. tanto-widget sigue en v2 — pin `wagmi: ~2.x`.
 
 ### Breaking changes resumidos
 

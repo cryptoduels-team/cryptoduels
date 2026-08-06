@@ -69,12 +69,10 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. Node.js 22 active LTS. Cockatiel: **solo v2.0.0 en GitHub** (Sep 2025) — no existe v4.0.0 en repo (404), solo npm. Breaking v2: Node `>=22`, ESM-only. Cockatiel `CountBreaker`/`breaker.toJSON()` vigentes. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici CVE-2026-22036: upgrade ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `npm ls undici`.
+> Verificado: 2026-08-04. Node.js 22 active LTS. Cockatiel: npm latest **v4.0.0** (May 2026). GitHub releases solo muestra v2.0.0 — v3/v4 son npm-only sin release tags. Breaking v4: Node `>=22`, ESM-only (`"type": "module"`). Features nuevos: `halfOpenSampling` en circuit breaker, bulkhead queue starvation fix, `structuredClone` para breaker state, AbortSignal propagation en half-open. Cockatiel `CountBreaker`/`breaker.toJSON()` vigentes. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici CVE-2026-22036: upgrade ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `npm ls undici`.
 
-<!-- TODO-COCKATIEL: Cockatiel v2.0.0 (Sep 2025) — GitHub source only (no v3/v4).
-  Verificar compatibilidad de APIs: circuitBreaker, retry, wrap, ExponentialBackoff,
-  CountBreaker, SamplingBreaker, timeout(), handleAll.
-  Source: github.com/connor4312/cockatiel/releases/tag/v2.0.0
+<!-- TODO-COCKATIEL: Cockatiel v4.0.0 (May 2026) — npm latest; GitHub shows only v2.0.0. Breakings: Node >=22, ESM-only. New: halfOpenSampling (CB), bulkhead fix. APIs ya verificadas como compatibles en skill: circuitBreaker, retry, wrap, ConsecutiveBreaker, SamplingBreaker, timeout(), handleAll siguen vigentes. Migrar dependencia del package.json a ^4.0.0.
+  Source: registry.npmjs.org/cockatiel (latest 4.0.0), github.com/connor4312/cockatiel/releases (only v2.0.0), github.com/connor4312/cockatiel/changelog.md (404 — docs in repo root)
   -->
 
 # Worker Resilience — CryptoDuels Worker

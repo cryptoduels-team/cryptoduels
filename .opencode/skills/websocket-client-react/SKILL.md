@@ -1,7 +1,7 @@
 ---
 name: websocket-client-react
-description: React WebSocket client hook for CryptoDuels — useWebSocket with auto-reconnect (exponential backoff + decorrelated jitter), SIWE authentication flow (post-connect first-message pattern), typed discriminated-union messages from packages/shared, connection state machine (connecting|authenticating|connected|reconnecting|disconnected), message queue for offline state, optimistic updates with correlation IDs, wallet-aware reconnect, WebSocketProvider context, SSR safety, StrictMode double-mount handling, useEffectEvent for stable handlers (React 19.2+), useSyncExternalStore for tearing-safe per-selector subscriptions (React 19), AbortSignal bridge pattern, Page Visibility API integration, circuit breaker for extended outages, multi-tab coordination via BroadcastChannel.
-trigger: "cuando trabajes con WebSocket client React, useWebSocket hook, reconexión automática, autenticación SIWE desde frontend, o mensajes tipados WS"
+description: React WebSocket client hook for CryptoDuels — useWebSocket with auto-reconnect (exponential backoff + decorrelated jitter), SIWE authentication flow (post-connect first-message pattern), typed discriminated-union messages from packages/shared, connection state machine (connecting|authenticating|connected|reconnecting|disconnected), message queue for offline state, optimistic updates with correlation IDs, wallet-aware reconnect, WebSocketProvider context, SSR safety, StrictMode double-mount handling, useEffectEvent for stable handlers (React 19.2+), useSyncExternalStore for tearing-safe per-selector subscriptions (React 19), AbortSignal bridge pattern, Page Visibility API integration, circuit breaker for extended outages, multi-tab coordination via BroadcastChannel, React Activity API for tab state preservation without WS teardown.
+trigger: "cuando trabajes con WebSocket client React, useWebSocket hook, reconexión automática, autenticación SIWE desde frontend, o mensajes tipados WS, o React Activity API para preservar estado de tabs"
 scope: web3
 auto_invoke:
   - "crear o modificar useWebSocket hook"
@@ -36,7 +36,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-07-28 — React 19.2 (useEffectEvent estable), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, Ronin block time 3s sin cambio. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-08-04 — React 19.2 (useEffectEvent estable, Activity API, Performance Tracks), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, wagmi v3 migration guide publicado. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## 0. Versions & Last Update
 
@@ -44,6 +44,7 @@ metadata:
 |---------|---------|--------|---------|
 | ws | 8.21.1 ✓ | 8.21.1 | `maxBufferedChunks`/`maxFragments` reduction + DoS fix (#1965) |
 | viem | 2.55.10 ✓ | 2.55.10 | Patches menores (sin impacto cliente WS) — see [2.55.5](https://github.com/wevm/viem/releases/tag/viem%402.55.5) multicall batching, [2.55.7](https://github.com/wevm/viem/releases/tag/viem%402.55.7) `fromBlobs` fix, [2.55.10](https://github.com/wevm/viem/releases/tag/viem%402.55.10) EIP-7702 `yParity` fix |
+| wagmi | 2.x ✓ | 3.x | v3 released — shifts from batteries-included to fine-grained connector deps. Minimum TS 5.9.3. See [migrate-from-v2-to-v3](https://wagmi.sh/react/guides/migrate-from-v2-to-v3). For CryptoDuels: WS hook is wagmi-agnostic; `useAccount`/`useSignMessage`/`useReadContract` APIs remain stable across v2→v3. Plan upgrade when ready for connector management changes. |
 | TanStack Query | 5.101.4 ✓ | 5.101.4 | `partialMatchKey` array perf fix (#11084) |
 
 ### breaks ws 8.21.1
@@ -53,7 +54,7 @@ metadata:
 
 ### TanStack Query perf fix
 
-- #11084: optimizacion de `partialMatchKey` para arrays — performance improvement en queries con keys array. Impacta directamente a las invalidaciones de este hook cuando se usan arrays como queryKey (p.ej. `['balance', address]`). Para inflexiones post-upgrade: verificar que las invalidaciones en §15 usen `queryKey` exacto (no prefix match innecesario) cuando la performance sea critica.
+- #11084: optimizacion de `partialMatchKey` para arrays — performance improvement en queries con keys array. Impacta directamente a las invalidaciones de este hook cuando se usan arrays como queryKey (p.ej. `['balance', address]`). Para inflexiones post-upgrade: verificar que las invalidaciones en §16 usen `queryKey` exacto (no prefix match innecesario) cuando la performance sea critica.
 
 ## Context Economy
 
@@ -63,6 +64,7 @@ metadata:
 > - `references/visibility-circuit.md` → tuning Page Visibility delay or circuit breaker cooldown
 > - `references/sync-external-store.md` → migrating to useSyncExternalStore, AbortSignal bridge, perf tiers by message rate
 > - `references/multi-tab.md` → BroadcastChannel leader election (post-MVP)
+> - `references/activity-tab-switching.md` → Activity API for tab state preservation without WS teardown
 
 # WebSocket Client React — CryptoDuels
 
@@ -292,7 +294,90 @@ Full pattern, store implementation, migration path → `references/sync-external
 
 ---
 
-## 9. Connection Status UI
+## 9. React Activity API — Tab Switching Without WS Teardown
+
+`<Activity>` (React 19.2 stable, [doc](https://react.dev/reference/react/Activity)) replaces `<Suspense>` for lazy hydration and offers `display:none` state preservation that is directly relevant to WebSocket connections.
+
+### The pattern
+
+```tsx
+import { Activity } from "react";
+
+// Instead of conditional rendering that unmounts/remounts:
+{activeTab === "lobby" ? <LobbyScreen /> : <DuelScreen />}
+
+// Use Activity to preserve state AND connection:
+<Activity mode={activeTab === "lobby" ? "visible" : "hidden"}>
+  <LobbyScreen />
+</Activity>
+<Activity mode={activeTab === "duel" ? "visible" : "hidden"}>
+  <DuelScreen />
+</Activity>
+```
+
+### Why it matters for CryptoDuels WS
+
+`Activity` hides children with `display: none` instead of unmounting them — **the WebSocket connection stays alive** because the component tree remains in the DOM. Effects are cleaned up when hidden but the internal state (including `lastSeqRef`, `queueRef`, `connectRef`) is preserved across tab switches. Benefits:
+
+1. **No WS teardown on tab switch** — the existing `visibilityDelayMs` + reconnect cycle is bypassed entirely. The user switching between lobby and duel screen doesn't lose their connection or SIWE session.
+2. **State preservation** — `lastSeq` is intact, queued messages are preserved, no need to flush/replay on tab change.
+3. **SIWE continuity** — the `auth_ok` token stays valid because the WebSocket never closes.
+
+### Integration example
+
+```tsx
+// In apps/web/layout.tsx or a tab-aware layout:
+import { Activity } from "react";
+
+function DuelLayout({ children, gameType }) {
+  return (
+    <>
+      <Activity mode={gameType === "lobby" ? "visible" : "hidden"}>
+        <LobbyContent />
+      </Activity>
+      <Activity mode={gameType === "game" ? "visible" : "hidden"}>
+        <GameContent>
+          {children}
+        </GameContent>
+      </Activity>
+    </>
+  );
+}
+```
+
+### Activity + ViewTransition (experimental)
+
+React 19.2 also ships `<ViewTransition>` (Canary) which works with Activity for exit/enter animations while preserving state:
+
+```tsx
+<Activity mode={visible ? "visible" : "hidden"}>
+  <ViewTransition enter="auto" exit="auto">
+    <DuelScreen />
+  </ViewTransition>
+</Activity>
+```
+
+### When NOT to use Activity
+
+- When switching between **different players** (`BroadcastChannel` leader handles single-tab)
+- When the component has side effects that should be **fully cleaned** (not just hidden)
+- When memory constraint is critical — Activity keeps DOM nodes alive
+
+### React Performance Tracks (dev only)
+
+React Dev Tools v0.7+ includes **Performance Tracks** in the Performance panel (enabled by default in development):
+- **Scheduler** — renders and commit timings
+- **Components** — per-component render duration (requires `<Profiler>` in profiling builds)
+- **Server Components** — RSC Promise await durations
+- **Server Requests** — server I/O operations
+
+Use when debugging WS handler perf: profile a render → see if `handleMessage` (via `useEffectEvent`) causes excessive re-renders across the tree. The darker the flamegraph block, the longer the render — optimize accordingly using the tiers in §8.
+- [React Dev Tools](https://chromewebstore.google.com/detail/react-developer-tools/fmkadmapgofadopljbjfkapdkoienihi)
+- [Performance Tracks docs](https://react.dev/reference/react/Profiler) | [dev tools guide](https://react.dev/learn/react-developer-tools)
+
+---
+
+## 10. Connection Status UI
 
 Map each `WsConnectionState` to a `{ label, color, pulse }` config, render in a `<span role="status" aria-live="polite">`. Spanish RAE labels — first word capitalised only:
 
@@ -310,13 +395,13 @@ const STATUS_CONFIG: Record<WsConnectionState, { label: string; color: string; p
 
 ---
 
-## 10. State Sync on Reconnect
+## 11. State Sync on Reconnect
 
 The hook tracks `lastSeqRef` and sends it inside the `auth` message. The server replays buffered events with `seq > lastSeq` before resuming normal delivery. Server buffer policy (TTL, bounded size, eviction) → `ws-protocol` skill.
 
 ---
 
-## 11. Common Pitfalls
+## 12. Common Pitfalls
 
 | Pitfall | Correct Pattern |
 |---------|----------------|
@@ -344,11 +429,12 @@ The hook tracks `lastSeqRef` and sends it inside the `auth` message. The server 
 | Server envía `ping`; cliente no responde `pong` | El handler `onmessage` debe responder: `if (msg.type === "ping") send({ type: "pong" })`. Sin esto el server detecta la conexión como muerta (heartbeat 30s) y cierra. |
 | Usar `react-use-websocket` en producción | Biblioteca útil para prototipos, no para CryptoDuels: no soporta re-auth (4001), message versioning, ni heartbeat custom. Implementación custom requerida. |
 | Token 4001 tratado como 4002 | 4001 (auth expiró mid-sesión) → re-firmar SIWE + reconectar. 4002 (token inválido) → `setState("disconnected")`, no reconectar. Son flujos distintos. |
-| TanStack Query invalidation en cada mensaje | Sólo invalidar en mensajes que cambian estado server-side (p.ej. `balance.update`). Estado efímero de UI (`queuePosition`) → `useReducer`. TanStack Query 5.101.4+ optimiza `partialMatchKey` para arrays (#11084) — priorizar queryKey exacto con prefix match cuando la performance sea critica. Ver §15. |
+| TanStack Query invalidation en cada mensaje | Sólo invalidar en mensajes que cambian estado server-side (p.ej. `balance.update`). Estado efímero de UI (`queuePosition`) → `useReducer`. TanStack Query 5.101.4+ optimiza `partialMatchKey` para arrays (#11084) — priorizar queryKey exacto con prefix match cuando la performance sea critica. Ver §16. |
+| Tab switch cierra WS (conditional render) | Usar `<Activity mode="hidden">` en lugar de ternario condicional — preserve DOM y conexión |
 
 ---
 
-## 12. Layout in App Router
+## 13. Layout in App Router
 
 ```tsx
 // app/layout.tsx — Server Component
@@ -374,7 +460,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 ---
 
-## 13. Multi-Tab Coordination
+## 14. Multi-Tab Coordination
 
 For users with multiple tabs open, only ONE tab should hold the WebSocket. Implementation via `BroadcastChannel` leader election + `enabled` flag on the hook → `references/multi-tab.md`.
 
@@ -382,11 +468,22 @@ For users with multiple tabs open, only ONE tab should hold the WebSocket. Imple
 
 ---
 
-## 14. Reference Map
+## 15. Reference Map
+
+| Section | Reference file | Topic |
+|---------|---------------|-------|
+| §3 full impl | `references/use-websocket-impl.md` | Complete hook implementation + test checklist |
+| §5 optimistic | `references/tanstack-query-integration.md` | setQueryData vs invalidateQueries, backpressure |
+| §6 StrictMode | `references/multi-tab.md` | BroadcastChannel leader election (post-MVP) |
+| §7 | `references/visibility-circuit.md` | Page Visibility delay + circuit breaker tuning |
+| §7 + §9 | `references/visibility-circuit.md` | Tab visibility interaction with Activity |
+| §8 | `references/sync-external-store.md` | useSyncExternalStore store, AbortSignal bridge, perf tiers |
+| — | [React Activity](https://react.dev/reference/react/Activity) | Tab state preservation (display:none) |
+| — | [Dev Tools Perf](https://react.dev/learn/react-developer-tools) | Performance Tracks profiling |
 
 ---
 
-## 15. TanStack Query Integration
+## 16. TanStack Query Integration
 
 > Detalle completo de patrones y snippets → `references/tanstack-query-integration.md`.
 

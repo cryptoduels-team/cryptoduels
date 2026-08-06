@@ -9,14 +9,14 @@ description:
 license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
-  version: '2.4.0'
-  react: '19.2'
-  nextjs: '16.2'
+  version: '2.5.0'
+  react: '19.2.8'
+  nextjs: '16.2.12'
   react-compiler: 'babel-plugin-react-compiler 1.0'
   eslint-plugin-react-hooks: '7.1.1'
   tailwind: '4.2.2'
   ui: 'shadcn/ui'
-  last-verified: '2026-07-27'
+  last-verified: '2026-08-03'
 scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
@@ -37,7 +37,7 @@ NO en carpetas genericas `components/`. Cada dominio es autocontenido.
 
 **Stack relevante:**
 - React 19.2.8 + React Compiler activo (`babel-plugin-react-compiler`)
-- Next.js 16.2.11 (App Router, Server Components por defecto)
+- Next.js 16.2.12 (App Router, Server Components por defecto)
 - Tailwind CSS v4.2.2 + shadcn/ui customizado
 - NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza
 - `use()` en vez de `useContext()`, ref como prop regular (sin `forwardRef`)
@@ -64,6 +64,7 @@ Referir estas guias cuando:
 | 4 | APIs de React 19 | ALTO | `react19-` |
 | 5 | React Compiler | ALTO | `compiler-` |
 | 6 | Server/Client composition | ALTO | `nextjs-` |
+| 7 | Profiling y Performance | MEDIO | `profiling-` |
 
 ## Referencia rapida
 
@@ -113,6 +114,11 @@ Referir estas guias cuando:
   ocultar, destruye Effects, preserva estado interno y DOM. Ideal para
   tabs/drawers que el usuario alterna rapidamente. **CryptoDuels**: Sidebar
   en lobby con estado preservado entre toggles.
+  Patrones de composicion:
+  - Tabbed interface: envolver cada panel/tab en su propia `<Activity>`.
+    El usuario alterna tabs sin perder input en textareas ni estado de select.
+  - Sidebar toggle: `<Activity mode={isShowing ? "visible" : "hidden"}>`.
+    Preserva expand/collapse state, scroll position y focus.
   source: https://react.dev/reference/react/Activity
 - `react19-viewtransition` — **⚠️ Solo disponible en Canary**. `<ViewTransition>`
   para animaciones de navegacion nativas via Web Animations API. React coordina
@@ -127,7 +133,9 @@ Referir estas guias cuando:
   **CryptoDuels**: `useWebSocket` usa `useEffectEvent` para el callback `onMessage`,
   permitiendo que el handler acceda a props del componente sin invalidar deps del
   `useEffect`.
-  Caveats: solo se llama desdentro de `useEffect` u otros Effect Events.
+  Patrón `useInterval`: envolver el callback de `setInterval` con `useEffectEvent`
+  para evitar reset del timer cuando el callback cambia — el delay es la única dep.
+  Caveats: solo se llama desde dentro de `useEffect` u otros Effect Events.
   Identity no estable (intencional) — incluir en deps del efecto causa re-run
   infinito. source: https://react.dev/reference/react/useEffectEvent
 - `react19-cachesignal` — `cacheSignal()` devuelve un `AbortSignal` que se aborta
@@ -136,6 +144,15 @@ Referir estas guias cuando:
   **CryptoDuels**: `createCancellableCache()` envuelve `cache()` + `cacheSignal()`
   para cancelacion automatica de fetches on-chain al navegar fuera del component.
   source: https://react.dev/reference/react/cacheSignal
+- `react19-performance-tracks` — React DevTools Performance Tracks: entradas
+  personalizadas en el Performance panel del browser que muestran eventos
+  de React (renders, effects, hydration) junto a network/JS. Los componentes
+  dentro de `<Profiler>` se marcan visualmente en las Component tracks.
+  Disponible en dev y profiling builds. Para medir rendimiento de composicion
+  a nivel de sub-arbol: envolver ramas criticas en `<Profiler id="..." onRender={...}>`.
+  **CryptoDuels**: envolver `GameBoard` o `DuelTable` en Profiler para medir
+  impacto de re-renders en composicion de compound components.
+  source: https://react.dev/reference/dev-tools/react-performance-tracks
 
 ### 5. React Compiler (ALTO)
 

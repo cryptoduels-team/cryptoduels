@@ -4,8 +4,8 @@ description: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.5.0"
-  updated: "2026-07-27"
+  version: "2.6.0"
+  updated: "2026-08-03"
   stack:
     react: "19.2.8"
     nextjs: "16.2.11"
@@ -24,8 +24,8 @@ Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por
 
 ## Stack de CryptoDuels
 
-- **React 19.2.7** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
-- **Next.js 16.2.6** App Router — Server Components por defecto, `'use client'` solo cuando necesario
+- **React 19.2.8** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
+- **Next.js 16.2.11** App Router — Server Components por defecto, `'use client'` solo cuando necesario
 - **Tailwind CSS v4.2.4** (pinned, sin `^`) + **shadcn/ui** customizado
 - **Framer Motion 12** para game UI (coin flip, dice, reveals)
 - **GSAP 3.14** para landing page y scroll animations (useGSAP hook)
@@ -69,6 +69,7 @@ Referenciar estas guias al:
 ### 2. Optimizacion de bundle (CRITICO)
 
 - `bundle-barrel-imports` - Importar directo, evitar barrel files (convencion CryptoDuels: importar desde archivo fuente)
+- `bundle-conditional-loading` - Cargar modulos grandes solo cuando se necesitan (ej: frames de animacion lazy-load). Evita SSR overhead con `typeof window !== 'undefined'`
 - `bundle-analyzable-paths` - **NUEVA (Vercel oficial 2026-04)**: preferir paths estaticamente analizables (no `import(\`./games/${id}\`)`). Critico para output tracing en Vercel y para split correcto en Turbopack
 - `bundle-dynamic-imports` - Usar next/dynamic para componentes pesados (chess board, game animations)
 - `bundle-defer-third-party` - Cargar analytics/logging despues de hidratacion (Sentry, Vercel Analytics)

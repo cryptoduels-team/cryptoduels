@@ -16,7 +16,7 @@ it('pm.1 — WS disconnect handler calls playerMutex.cleanup(address)', async ()
   //
   // We verify by checking the server.ts source code.
   const serverSource = await import('node:fs').then((fs) =>
-    fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/ws/server.ts', 'utf8'),
+    fs.readFileSync(new URL('./server.ts', import.meta.url), 'utf8'),
   );
 
   // Post-fix: server.ts should import PlayerMutex and call cleanup
@@ -33,7 +33,7 @@ it('pm.2 — after connect/disconnect cycles, mutex map stays bounded', async ()
   // grows unbounded as players connect and disconnect.
   //
   const playerMutexSource = await import('node:fs').then((fs) =>
-    fs.readFileSync('Z:/DEV/cryptoduels/apps/worker/src/infra/player-mutex.ts', 'utf8'),
+    fs.readFileSync(new URL('../infra/player-mutex.ts', import.meta.url), 'utf8'),
   );
 
   // cleanup method should exist on the class

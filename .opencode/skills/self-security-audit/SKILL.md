@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-07-21
+  Verified: 2026-08-04
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -43,27 +43,28 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 ## Toolchain completo (todo gratis)
 
-### Versiones actuales (julio 2026)
+### Versiones actuales (agosto 2026)
 
 | Herramienta | Version | Estado |
 |---|---|---|
-| Slither | 0.11.5 | Enero 2026 — nuevo detector `reentrancy-balance`, Python 3.10+ |
-| Aderyn | 0.6.8 | Enero 2026 — MCP stdio, structured responses, via_ir semantic ordering |
-| Foundry | latest (main) | Sancov edges coverage, CI profile con runs estrictos, `fail_on_revert` |
-| Echidna | **2.3.2** | Marzo 2026 — **Maintenance Mode**, Foundry test support, corpus shrinking |
-| Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes, corpus clean, parallel replay |
+| Slither | **0.11.6** | Agosto 2026 — Hardhat v3 support, new detectors, FP fixes, 17-27% faster, `--fail-high` flag ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
+| Aderyn | 0.6.8 | Julio 2026 — MCP stdio, structured responses, via_ir semantic ordering, Cyfrin [github.com/Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) |
+| Foundry | nightly (main) | Sancov edges coverage, CI profile con `fail_on_revert`, storage hook cheatcodes nuevas ([github.com/foundry-rs/foundry](https://github.com/foundry-rs/foundry)) |
+| Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes, corpus clean, parallel replay — **reemplaza Echidna (Maintenance Mode)** |
 | Certora Prover | **8.13.0** | Mayo 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` |
-| Semgrep | latest (v1.171.0, jul 2026) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation` replaces deprecated `--x-no-python-schema-validation` (v1.165.0) |
-| OWASP ZAP | 2.17.0 | 2026 |
-| TruffleHog | latest | 800+ detectors, TruffleHog Analyze |
+| Semgrep | latest (Pro v1.171+) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only` (v1.165.0+, reemplaza `--x-no-python-schema-validation`) |
+| OWASP ZAP | 2.17.0+ | 2026 — PTK add-on, WebSocket fuzzing |
+| TruffleHog | latest (v4+) | 800+ detectors, TruffleHog Analyze, `.trufflehog.red` config |
+| OpenZeppelin Contracts | **5.7.0-rc** | Agosto 2026 — RateLimiter, SimulateCall, ERC3009, new Create3 (EIP712 no-blocker no impacta) ([github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)) |
+| OpenZeppelin Contracts | **5.6.1** | Estable actual — UUPSUpgradeable, SafeERC20, Pausable, ERC1967Clones |
 
 ### Capa de contratos
 
 | Herramienta | Tipo | Comando |
 |---|---|---|
-| **Slither** v0.11.5 | Análisis estático | `cd contracts && slither . --hardhat-ignore-compile` |
+| **Slither** v0.11.6 | Análisis estático | `cd contracts && slither . --hardhat-ignore-compile --fail-high` |
 | **Aderyn** v0.6.8 | Análisis estático | `cd contracts && aderyn .` |
-| **Foundry** latest | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report` |
+| **Foundry** nightly | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/` |
 | **Medusa** v1.5.1 | Parallel fuzzing | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
 | **Certora** v8.13.0 | Verificación formal | `certoraRun --server ronin contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
 | **Solhint** | Linter | `solhint 'contracts/src/**/*.sol'` |
@@ -126,11 +127,11 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 - [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026; Large-Scale GA Abuse → cPanel Jul 22)
 - [ ] Slither + Aderyn: 0 findings HIGH/CRITICAL sin justificación documentada
 - [ ] 4 invariantes formales del Vault: mínimo Foundry + Medusa passing
-- [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes
+- [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes (**CI gate: `medusa fuzz --target contracts/test/invariant/` en push a main**)
 - [ ] Coverage de tests Solidity: ≥ 95% lines, ≥ 90% branches en Vault y GameResolver
 - [ ] Storage layout test passing (UUPS proxy compatibility)
 - [ ] TruffleHog en CI: 0 secrets verificados
-- [ ] Semgrep `p/owasp-top-ten` + `p/security-audit`: 0 HIGH backend
+- [ ] Semgrep `p/owasp-top-ten` + `p/security-audit` + `p/smart-contracts` + `p/ai-security`: 0 HIGH backend, 0 HIGH Solidity
 - [ ] Owner del Vault = Gnosis Safe multisig (NUNCA EOA)
 - [ ] OZ Monitor configurado en Saigon con alertas funcionales
 - [ ] Script accounting invariant corriendo cada N bloques (verificado en testnet)
@@ -209,8 +210,10 @@ Documentar activos, actores, superficie de ataque antes de tocar herramientas.
 > Ver tambien skill `contract-invariant-testing` para patrones Foundry/Medusa avanzados.
 
 Las 4 invariantes formales del Vault — el corazón de la seguridad.
-
 **Ejecutar:** Ver `references/invariant-tests.md`
+
+
+> **Nota:** Echidna 2.3.2 entró en **Maintenance Mode** (marzo 2026). Medusa v1.5.1 es el reemplazo recomendado ([github.com/trailofbits/echidna](https://github.com/trailofbits/echidna)). Foundry fuzzing sancov-edge + Medusa parallel coverage-guided son las herramientas de invariant testing en producción.
 
 - [ ] Foundry latest invariant tests con Sancov edges coverage
 - [ ] Medusa v1.5.1: parallelized coverage-guided fuzzing

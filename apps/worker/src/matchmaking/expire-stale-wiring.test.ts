@@ -15,13 +15,13 @@ import { expireStaleQueueEntries } from './queue-timeout.js';
 it('exp.1 — queue maintenance invokes expireStaleQueueEntries', async () => {
   const fs = await import('node:fs');
   const redisQueueSource = fs.readFileSync(
-    'Z:/DEV/cryptoduels/apps/worker/src/matchmaking/redis-queue.ts',
+    new URL('./redis-queue.ts', import.meta.url),
     'utf8',
   );
 
   // The function itself exists — verify it's exported from queue-timeout
   const queueTimeoutSource = fs.readFileSync(
-    'Z:/DEV/cryptoduels/apps/worker/src/matchmaking/queue-timeout.ts',
+    new URL('./queue-timeout.ts', import.meta.url),
     'utf8',
   );
   expect(queueTimeoutSource.includes('export async function expireStaleQueueEntries')).toBe(true);

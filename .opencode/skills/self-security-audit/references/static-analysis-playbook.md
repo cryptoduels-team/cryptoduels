@@ -10,21 +10,26 @@ Tiempo estimado: ~1 hora para ejecutar, ~2 horas para triaje.
 ## Orden de ejecución
 
 ```
-1. Slither (rápido, amplio)         → ~1 min
+1. Slither (rápido, amplio)         → ~1 min (v0.11.6: Hardhat v3, --fail-high)
 2. Aderyn (rápido, segunda opinión) → ~1 min
 3. Solhint (linter + security)      → ~30 sec
-4. Mythril (lento, profundo)        → ~5-20 min
-5. Semgrep (backend + frontend)     → ~2 min
-6. pnpm audit (dependencias)        → ~30 sec
+4. Semgrep (backend + frontend)     → ~2 min
+5. pnpm audit (dependencias)        → ~30 sec
+6. Medusa (parallel fuzz)           → ~5-30 min (invariantes, solo si 1-5 limpios)
+7. Mythril (lento, profundo)        → ~5-20 min (solo si 1-5 limpios)
 ```
 
-## 1. Slither
+**Regla**: ejecutar herramientas rápidas primero (1-5) para detectar issues obvios antes de correr fuzzing.
+
+## 1. Slither v0.11.6
+
+> **Cambio v0.11.6** (agosto 2026): Hardhat v3 support, new detectors, FP fixes, 17-27% faster, `--fail-high` flag para CI gates. ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6))
 
 ### Instalación
 
 ```bash
 pip install slither-analyzer
-# Verificar: slither --version
+# Verificar: slither --version → 0.11.6
 ```
 
 ### Ejecución
@@ -32,8 +37,11 @@ pip install slither-analyzer
 ```bash
 cd contracts
 
-# Scan completo (recomendado para auditoría)
-slither . --hardhat-ignore-compile
+# Scan completo con CI gate (falla si hay HIGH/CRITICAL)
+slither . --hardhat-ignore-compile --fail-high
+
+# Scan con detectors específicos (más enfocado)
+slither . --detect reentrancy-eth,reentrancy-no-eth,unchecked-transfer,arbitrary-send-erc20,suicidal,uninitialized-state
 
 # Scan con detectors específicos (más enfocado)
 slither . --detect reentrancy-eth,reentrancy-no-eth,unchecked-transfer,arbitrary-send-erc20,suicidal,uninitialized-state
@@ -111,7 +119,58 @@ Aderyn encuentra cosas que Slither no (y viceversa):
 - Slither es mejor detectando reentrancy y paths de ejecución
 - Si ambos reportan el mismo finding → alta probabilidad de ser real
 
-## 3. Solhint
+## 3.5. Medusa v1.5.1 — parallel coverage-guided fuzzing
+
+> Medusa reemplaza a Echidna (2.3.2 Maintenance Mode, marzo 2026: [github.com/trailofbits/echidna](https://github.com/trailofbits/echidna)).
+
+### Instalación
+
+```bash
+# Via Cargo (Rust)
+cargo install medusa
+# O: go install github.com/runtimeverification/medusa@latest
+# Verificar: medusa --version → v1.5.1
+```
+
+### Ejecución
+
+```bash
+# Test contra archivo de invariante
+medusa fuzz --target contracts/test/invariant/VaultInvariant.sol
+
+# Con corpus persistente y runs específicos
+medusa fuzz --target contracts/test/invariant/ --runs 10000 --depth 500
+
+# Generar SARIF para CI
+medusa fuzz --target contracts/test/invariant/ --sarif medusa-report.sarif
+```
+
+### Cheatcodes nuevos en v1.5.1
+
+- `assert*` cheatcodes para invariantes
+- Corpus clean y parallel replay
+- Integración con Foundry test profile
+
+### CI integration (GitHub Actions job snippet)
+
+```yaml
+medusa:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-go@v5
+      with: { go-version: '1.23' }
+    - run: go install github.com/runtimeverification/medusa@v1.5.1
+    - run: cd contracts && medusa fuzz --target contracts/test/invariant/ --test-limit 50000
+```
+
+### Interpretación
+
+- **PASS** en ≥50K runs: invariantes resistentes a fuzzing coverage-guided
+- **FAIL**: Medusa encontró counterexample — investigar y fix
+- **Timeout**: configurar `--target` más específico o reducir contract scope
+
+## 4. Solhint
 
 ### Instalación
 
@@ -145,7 +204,7 @@ cd contracts
 solhint 'src/**/*.sol'
 ```
 
-## 4. Mythril
+## 5. Mythril
 
 ### Instalación
 
@@ -183,7 +242,7 @@ Mythril explora paths de ejecución simbólicamente. Sus findings son más preci
 - Si reporta integer overflow → verificar si está en unchecked block
 - Timeout NO significa "seguro" — puede significar "demasiado complejo para analizar"
 
-## 5. Semgrep
+## 6. Semgrep
 
 ### Ejecución
 
@@ -210,7 +269,7 @@ semgrep scan --config=p/owasp-top-ten --config=p/security-audit --sarif > semgre
 | `javascript.jwt.security.jwt-hardcode` | JWT secrets hardcodeados | Worker |
 | `javascript.express.security.audit.express-open-redirect` | Open redirect | Frontend |
 
-## 6. pnpm audit
+## 7. pnpm audit
 
 ### Ejecución
 
