@@ -38,7 +38,7 @@ export function FloatingNav({
       className={cn(
         'pointer-events-auto mx-auto mt-6 flex w-max items-center justify-between gap-10',
         'h-[56px] rounded-full px-7',
-        'border border-[var(--nav-border)] bg-[var(--nav-glass)] backdrop-blur-[16px]',
+        'border border-[var(--nav-border)] bg-[var(--nav-glass)]',
       )}
       aria-label="Navegación principal"
     >

@@ -19,6 +19,7 @@
 /* Native form control theming — MDN accent-color */
 :root {
   accent-color: var(--accent);
+  color-scheme: dark;
 }
 
 /* ─── Sileo toast tokens ─── */
@@ -211,6 +212,19 @@ button[data-pressed="true"],
 }
 .press-feedback:active {
   transform: scale(0.97);
+}
+
+/* Asymmetric hover timing — enter fast, exit slow.
+   The hover state override controls enter duration (faster).
+   The base transition controls exit duration (slower, settling).
+   Mirrors physical objects: fast push, slow settle. */
+.transition-hover-asymmetric {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow, transform, opacity;
+  transition-timing-function: var(--ease-apple);
+  transition-duration: var(--hover-exit-duration);
+}
+.transition-hover-asymmetric:hover {
+  transition-duration: var(--hover-enter-duration);
 }
 
 /* Tabular numbers for monospaced numeric display */

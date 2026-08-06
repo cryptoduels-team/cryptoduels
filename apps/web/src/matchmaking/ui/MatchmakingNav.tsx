@@ -13,7 +13,7 @@ export function MatchmakingNav({ balance, hideBalance = false }: MatchmakingNavP
       className={cn(
         'flex w-full items-center justify-between',
         'h-14 rounded-full px-6',
-        'border border-[var(--nav-border)] bg-[var(--nav-glass)] backdrop-blur-[16px]',
+        'border border-[var(--nav-border)] bg-[var(--nav-glass)]',
       )}
       aria-label="Navegación matchmaking"
     >

@@ -18,3 +18,27 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = function scrollIntoView() {};
 }
+
+// jsdom scrolls are a no-op. Polyfill scrollTo so tests that read back
+// scrollX/scrollY (e.g. scroll-restoration) see real values instead of
+// staying at their jsdom defaults (0, 0). The polyfill uses a simple
+// property-backed approach that works alongside the test's own
+// Object.defineProperty overrides.
+Object.defineProperty(window, 'scrollTo', {
+  writable: true,
+  configurable: true,
+  value: function scrollTo(x: number, y: number) {
+    // Use Object.defineProperty so the assignment works even in tests that
+    // have also redefined scrollX/scrollY as data properties.
+    Object.defineProperty(window, 'scrollX', {
+      writable: true,
+      configurable: true,
+      value: x,
+    });
+    Object.defineProperty(window, 'scrollY', {
+      writable: true,
+      configurable: true,
+      value: y,
+    });
+  },
+});
