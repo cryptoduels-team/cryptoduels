@@ -27,8 +27,8 @@ export async function postGameReview(
   const moves = parsePgnTokens(pgn);
   let matches = 0;
 
-  for (const _move of moves) {
-    const result = await analyzer.evaluate('', config.engineDepth);
+  for (const move of moves) {
+    const result = await analyzer.evaluate(move, config.engineDepth);
     if (Math.abs(result.eval) < 5) matches++;
   }
 

@@ -34,8 +34,14 @@ export async function updateAntiCheatScore(
   store.set(key, entry);
 
   if (store.size > 10000) {
-    const oldestKey = [...store.entries()]
-      .sort((a, b) => a[1].lastDecay - b[1].lastDecay)[0]?.[0];
+    let oldestKey: string | undefined;
+    let oldestTime = Infinity;
+    for (const [k, v] of store) {
+      if (v.lastDecay < oldestTime) {
+        oldestTime = v.lastDecay;
+        oldestKey = k;
+      }
+    }
     if (oldestKey) store.delete(oldestKey);
   }
 }

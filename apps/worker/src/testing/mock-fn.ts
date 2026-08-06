@@ -70,7 +70,8 @@ export function createMockFn<TArgs extends unknown[] = unknown[], TReturn = unkn
     return spyFn;
   };
 
-  spyFn.mockImplementation = function (): SpyFn<TArgs, TReturn> {
+  spyFn.mockImplementation = function (impl: (...args: TArgs) => TReturn): SpyFn<TArgs, TReturn> {
+    fnRef.fn = impl;
     return spyFn;
   };
 
