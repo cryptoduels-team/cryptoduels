@@ -27,6 +27,7 @@ export function createLuaCommands(store: MockRedisStore) {
       hash.set('tierId', tierId);
       hash.set('gameType', gameType);
       hash.set('joinedAt', joinedAt);
+      store.ttls.set(playerKey, Number(_ttl));
       const zset = store.sortedSets.get(queueKey)!;
       const sorted = [...zset.entries()].sort((a, b) => a[1] - b[1]);
       const idx = sorted.findIndex((s) => s[0] === address);
