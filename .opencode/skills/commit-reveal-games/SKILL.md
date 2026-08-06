@@ -31,7 +31,10 @@ metadata:
 > and deploy/swap procedure. Read `add-game/references/rps-example.md` only to contrast the
 > VRF-instant RPS implementation against this commit-reveal version.
 
-> Verificado: 2026-07-28. Patron commit-reveal evergreen (Solidity 0.8.28 pin, OZ v5.6.1 stable). Post-MVP feature.
+> Verificado: 2026-08-04. Patron commit-reveal evergreen (Solidity 0.8.28 pin, OZ v5.7.0 estable). Post-MVP feature.
+> **Delta 2026-08-04 (Q3 refresh)**: OZ v5.7.0 stable — ERC1967Proxy mandate initialization (BREAKING),
+> Create3/ERC1967Clones/RateLimiter ahora stable, EIP712 ShortString ≤31 bytes limit. Hardhat 3.12.0
+> --grep-exclude + experimental Amsterdam SLOTNUM (0x4b).
 > **Delta 2026-07-28 (Q3 refresh)**: Solidity 0.8.34/0.8.35/0.8.36 release notes, EVM version pinning
 > requirement (0.8.31+ default `osaka`, 0.8.36 adds `amsterdam` experimental), OZ v5.7 Create3 y
 > ERC1967Clones libs, erc7201 builtin (0.8.35), hardhat 3.11.x Amsterdam support.
@@ -103,13 +106,23 @@ pragma solidity 0.8.28; // PIN: 0.8.28 (proyecto). 0.8.35+ introduces erc7201, 0
 // - Solidity 0.8.31+ cambio default de EVM a "osaka" (post-Cancun features).
 // - Solidity 0.8.36 agrega "amsterdam" experimental (post-Bonded).
 // - Ronin L2 hardfork status puede no coincidir con Solidity defaults.
-// - Hardhat 3.11.0+ agrega soporte experimental para hardfork Amsterdam.
+// - Hardhat 3.12.0+ agrega soporte experimental para hardfork Amsterdam con
+//   EIP-7843 SLOTNUM opcode (0x4b) — simula slotNumber incrementando por bloque.
 // - Pin explicito evita cambios no anticipados en codegen/opcode generation.
 // - Fuentes:
 //   - Solidity 0.8.36: https://github.com/argotorg/solidity/releases/tag/v0.8.36
 //   - Solidity 0.8.35: https://github.com/argotorg/solidity/releases/tag/v0.8.35
 //   - Solidity 0.8.34: https://github.com/argotorg/solidity/releases/tag/v0.8.34
-//   - Hardhat 3.11.x: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.11.1
+//   - Hardhat 3.12.0: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0
+//
+// Hardhat 3.12.0 features para tests (baja relevancia para commit-reveal):
+// - --grep-exclude flag en tests Solidity y Mocha (negacion de --grep)
+// - SlotNum opcode experimental (EIP-7843) — no aplica a Ronin post-L2
+// - Fixed stack traces en Solidity test failures (-vvv)
+// - Fuentes:
+//   - Hardhat 3.12.0 release: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0
+//   - #8442 grep-exclude: https://github.com/NomicFoundation/hardhat/pull/8442
+//   - #8472 Amsterdam SLOTNUM: https://github.com/NomicFoundation/hardhat/pull/8472
 
 contract CommitRevealResolver {
     // Custom errors — no require strings
@@ -401,7 +414,8 @@ interface RevealAnimationProps {
 
 ## 7a. Solidity 0.8.x — Version Compatibility Chain
 
-> **Estado:** Proyecto pin en 0.8.28 (pragmática conservative). Las siguientes versiones son relevantes.
+> **Estado:** Proyecto pin en 0.8.28 (pragmática conservative). Verificado 2026-08-04.
+> OZ v5.7.0 stable (2026-07-29) incluye ERC1967Proxy mandate initialization — CRITICO para deploy.
 
 | Versión | Release | Relevancia CryptoDuels |
 |---------|---------|------------------------|
@@ -409,6 +423,14 @@ interface RevealAnimationProps {
 | **0.8.34** | 2026-02-18 | Bugfix critical Yul IR: transient+persistent storage variable clearing. Si alguna vez subimos, CRITICO. [Fuente](https://github.com/argotorg/solidity/releases/tag/v0.8.34) |
 | **0.8.35** | 2026-04-29 | `erc7201` builtin (namespace-safe storage hash, alternativo a `bytes32(uint256(keccak192(...)))`). 0.9.0 keyword reservations (`at`, `error`, `layout`, `leave`, `super`, `this`, `transient`). No afecta nuestro código actual. [Fuente](https://github.com/argotorg/solidity/releases/tag/v0.8.35) |
 | **0.8.36** | 2026-07-09 | Default EVM changed: 0.8.31+ = `osaka`. 0.8.36 agrega experimental `amsterdam`. **OBLIGATORIO pin EVM version en hardhat.config.** [Fuente](https://github.com/argotorg/solidity/releases/tag/v0.8.36) |
+
+| Herramienta | Version | Release | Relevancia CryptoDuels |
+|-------------|---------|---------|------------------------|
+| **OpenZeppelin** | **5.7.0** | 2026-07-29 | **BREAKING**: ERC1967Proxy mandate initialization. Create3, ERC1967Clones, RateLimiter ahora stable. EIP712 ShortString ≤31 bytes. InteroperableAddress overflow fix. [Fuente](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0) |
+| OpenZeppelin | 5.6.1 | 2026-02-27 | Patch seguridad: InteroperableAddress overflow. Reemplazado por v5.7.0. [Fuente](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1) |
+| OpenZeppelin | 5.7-rc.0 | 2026-07-15 | Pre-release (ya estable en v5.7.0). |
+| **Hardhat** | **3.12.0** | 2026-07-30 | --grep-exclude (negacion de filtros de tests), experimental Amsterdam SLOTNUM opcode. Sin breaking de relevancia para commit-reveal. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0) |
+| Hardhat | 3.11.x | 2026-06 | Amsterdam experimental support. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.11.1) |
 
 **Regla de upgrade:**
 1. `pragmatic: "=0.8.28"` → cambiar a `">=0.8.28, <0.9.0"` si se desea flexibility
@@ -418,11 +440,27 @@ interface RevealAnimationProps {
 
 ---
 
-## 7b. OpenZeppelin v5.5+ Migration Notes
+## 7b. OpenZeppelin v5.5+ — Migration Notes (OZ v5.7.0 estable)
 
-> **Importante:** OZ v5.5+ introduce breaking changes que afectan a los contratos upgradeables.
+> **Importante:** OZ v5.7.0 fue liberado 2026-07-29. Breaking changes CRITICOS para CryptoDuels.
 
-### contracts-upgradeable alias removal (v5.5 → v6)
+### ERC1967Proxy mandate initialization (BREAKING — v5.7.0)
+
+- `ERC1967Proxy` y `TransparentUpgradeableProxy` REQUIEREN ahora `initialize()` en el constructor. Deploy sin init reverts con `ERC1967ProxyUninitialized`.
+- Se introduce `_unsafeAllowUninitialized()` como hook para opt-out (por defecto false).
+- Un mock `ERC1967ProxyUnsafe` se incluye para test cases que necesitan proxy sin init.
+- **IMPACTO CRITICO para CryptoDuels:** El deploy script de `CommitRevealResolver` usa `hardhat-deploy` con UUPS proxy. El deploy MUST incluir `runUpgrade: false` con `initialize()` data encoded en el proxy constructor.
+- **Accion inmediata:** verificar `deployments/CommitRevealResolver.json` y el deploy script — asegurar que el proxy se inicializa correctamente con `initialize()` al deploy.
+- **Fuente:** [OZ PR #5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906) (migrado de milestone 5.6 → 5.7.0), [CHANGELOG v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)
+
+### EIP712 ShortString ≤31 bytes limit (BREAKING — v5.7.0)
+
+- `EIP712` domain `name` y `version` ahora DEBEN caber en ≤31 bytes (ShortString). Longues strings revert con `ShortStrings.StringTooLong`.
+- Se usa `immutable storage` en lugar de storage fallback para domain values largos.
+- **IMPACTO BAJO para CryptoDuels:** `CommitRevealResolver` NO usa EIP712 directamente. Si se usa SIWE/EIP-712 en el futuro, verificar que names ≤31 bytes.
+- **Fuente:** [OZ PR #6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)
+
+### contracts-upgradeable alias removal (v5.5 → v6, confirmada)
 
 - `contracts-upgradeable/Initializable.sol` → `contracts/Initializable.sol`
 - `contracts-upgradeable/UUPSUpgradeable.sol` → `contracts/UUPSUpgradeable.sol`
@@ -430,33 +468,22 @@ interface RevealAnimationProps {
 - **Timeline:** Breaking en OZ v6 (sin fecha fija). Migrar en el proximo upgrade de OZ
 - **Fuente:** [OZ PR #5941](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5941)
 
-### ReentrancyGuard flagged as stateless (v5.5)
+### ReentrancyGuard flagged as stateless (v5.5 → v6)
 
 - `ReentrancyGuard` y `ReentrancyGuardTransient` marcados como stateless
 - **IMPACTO BAJO para CryptoDuels:** commit-reveal NO necesita ReentrancyGuard (no hay external calls antes de checks-effects)
 - En OZ v6: podrian ser eliminados o marcados como deprecated
 - **Fuente:** [OZ PR #5944](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5944)
 
-### OZ v5.7-rc.0 — RateLimiter library (media relevancia)
+### OZ v5.7.0 stable — RateLimiter, Create3, ERC1967Clones (ahora estable)
 
-- Nueva librería `RateLimiter` en OZ v5.7-rc.0 para rate-limiting on-chain configurable
-- **Aplica a CryptoDuels:** podria usarse para limitar la tasa de duelos por jugador por bloque
-- **Estado:** pre-release (2026-07-15), NO usar en produccion hasta stable
-- **Fuente:** [OZ 5.7-rc.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0), [PR #6490](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6490)
-
-### OZ v5.7-rc.0 — Create3 y ERC1967Clones libs (media relevancia)
-
-- Nuevas librerías: `Create3` (deploy con address determinista via salt, sin CREATE2 nonce friction) y `ERC1967Clones` (proxy clonación masiva para gas efficient deploy)
-- **Aplica a CryptoDuels:** `Create3` podria usarse para deploy determinista de GameResolver instances (un resolver por gameType); `ERC1967Clones` para deploy economico de proxys de game resolvers
-- **Estado:** pre-release (2026-07-15), NO usar en produccion hasta stable
-- **Fuente:** [OZ 5.7-rc.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)
-
-### OZ v5.6.1 — Patch estable (2026-02-27)
-
-- Patch de seguridad: InteroperableAddress overflow fix
-- **IMPACTO BAJO para CryptoDuels:** no afecta a CommitRevealResolver directamente
-- **Recomendacion:** actualizar a v5.6.1 en el proximo upgrade de OZ
-- **Fuente:** [OZ v5.6.1 release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1)
+- `RateLimiter` (refilling token bucket + sliding window counter) — ya estable, no pre-release
+- `Create3` (deploy determinista via salt) — ya estable
+- `ERC1967Clones` (minimal ERC-1967 proxy via CREATE/CREATE2) — ya estable
+- `SimulateCall` (call simulation utilities, revert-based inspection)
+- `InteroperableAddress` overflow fix (InteroperableAddress parsing de direcciones grandes)
+- **Estado:** todo estable en v5.7.0. NO usar `RateLimiter` o `ERC1967Clones` en produccion hasta validar compatibilidad con Ronin L2.
+- **Fuente:** [OZ v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)
 
 ---
 
