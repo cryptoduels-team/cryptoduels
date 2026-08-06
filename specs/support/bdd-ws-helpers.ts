@@ -114,7 +114,12 @@ export function buildTestDeps(): HandlerDeps {
 
     async getPlayerQueueInfo(address: `0x${string}`): Promise<{ tierId: number; gameType?: number } | null> {
       const key = this.playerQueues.get(address);
-      return key ? { tierId: 1, gameType: undefined } : null;
+      if (!key) return null;
+      const [tierStr, gameStr] = key.split(':');
+      return {
+        tierId: Number(tierStr) || 1,
+        gameType: gameStr === '_instant_' ? undefined : Number(gameStr),
+      };
     }
 
     async removePlayer(_address: `0x${string}`, _disconnect?: boolean): Promise<boolean> {
