@@ -66,6 +66,7 @@ export function gaussianNoise(prng: () => number, sigma: number): number {
 }
 
 export class PongBot {
+  readonly config: PongBotConfig;
   private readonly params: DifficultyParams;
   private readonly perGame = new Map<bigint, BotGameState>();
 

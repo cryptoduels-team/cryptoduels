@@ -286,7 +286,7 @@ async function main(): Promise<void> {
     );
     matchmakingTick = createMatchmakingTick({
       queues: tickQueues,
-      redis: redis as TickRedis,
+      redis: redis as unknown as TickRedis,
       sessions,
     });
     matchmakingTick.start();
@@ -408,7 +408,7 @@ async function main(): Promise<void> {
     // 2c'. Shutdown pong infrastructure (unsubscribe → drain → stop tick → clear state)
     await shutdownPongBootstrap(pong);
 
-    // 2c. Shutdown chess infrastructure
+    // 2d. Shutdown chess infrastructure
     chessResolver.stop();
     clockTicker.stop();
     chessBot.shutdown();

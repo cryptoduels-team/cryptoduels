@@ -422,7 +422,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
         get length() {
           return 0;
         },
-      }) as ReturnType<typeof redis.pipeline>);
+      }) as unknown as ReturnType<typeof redis.pipeline>);
 
       const loggerMod = await import('../logger.js');
       const errorMock = vi.mocked(loggerMod.logger.error);

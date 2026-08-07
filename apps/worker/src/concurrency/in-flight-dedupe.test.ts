@@ -18,7 +18,7 @@ describe('InFlightDedupe', () => {
   it('allows same operation after previous completes', async () => {
     const dedupe = new InFlightDedupe();
 
-    let resolve: () => void;
+    let resolve: ((value: void) => void) | undefined;
     const blocker = new Promise<void>((r) => {
       resolve = r;
     });

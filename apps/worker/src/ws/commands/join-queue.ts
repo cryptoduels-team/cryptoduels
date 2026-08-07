@@ -316,7 +316,7 @@ async function pushPositionUpdatesToQueue(
   if (!deps.redis) return;
   try {
     const players = await (
-      deps.redis as {
+      deps.redis as unknown as {
         zrange: (key: string, start: number, end: number) => Promise<string[]>;
       }
     ).zrange(QUEUE_KEY(tierId, gameType), 0, -1);
