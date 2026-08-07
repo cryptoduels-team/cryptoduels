@@ -79,6 +79,30 @@ Before(
       wsCloseCode: null,
       wsValidationError: null,
       wsCorrelationIdHistory: new Map(),
+      wsUsedRequestIds: null,
+      // ── WS rate limiting fields ──────────────────────────────────
+      wsRateLimitResult: null,
+      wsRateLimitViolations: null,
+      wsWaitSeconds: null,
+      // ── WS heartbeat fields ──────────────────────────────────────
+      wsTimeAdvanced: null,
+      wsHeartbeatTickExecuted: false,
+      wsHeartbeatNoPong: false,
+      wsLatencyRecorded: false,
+      wsHeartbeatPinged: 0,
+      wsHeartbeatTerminated: 0,
+      wsHeartbeatSessions: null,
+      // ── WS session fields ────────────────────────────────────────
+      wsAuthAttempted: false,
+      wsAuthSuccess: false,
+      wsMultiConnectionCount: null,
+      wsLogoutTriggered: false,
+      wsReconnectTriggered: false,
+      wsSessionEstablished: false,
+      wsSessionManager: null,
+      wsAuthTimeoutTriggered: false,
+      wsSessionsClosed: false,
+      wsNewSessionEstablished: false,
     });
 
     resetEventCounter();

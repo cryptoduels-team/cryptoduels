@@ -151,3 +151,30 @@ Then(
     }
   },
 );
+
+/**
+ * Assert that the connection was closed with a specific code.
+ *
+ * Shared across rate-limiting, session-management, and auth scenarios.
+ * Matches both "la conexion se cierra con codigo X" and
+ * "la conexion anterior se cierra con codigo X" (session-replaced).
+ *
+ * Production close codes from close-codes.ts:
+ *   4001 — AUTH_FAILED
+ *   4002 — SESSION_REPLACED
+ *   4003 — RATE_LIMITED
+ *   4008 — POLICY_VIOLATION
+ *   4009 — SERVER_SHUTDOWN
+ *   4010 — AUTH_EXPIRED
+ */
+Then(
+  /la conexion (?:anterior )?se cierra con codigo (\d+)$/,
+  function (this: BDDWorld, codeStr: string) {
+    const expected = parseInt(codeStr, 10);
+    if (this.state.wsCloseCode !== expected) {
+      throw new Error(
+        `Expected close code ${expected} but got ${this.state.wsCloseCode}`,
+      );
+    }
+  },
+);

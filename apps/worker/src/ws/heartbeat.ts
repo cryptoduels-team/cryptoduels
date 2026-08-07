@@ -32,7 +32,8 @@ export class Heartbeat {
     }
   }
 
-  private tick(): void {
+  /** @internal Exposed for BDD testing. Use start()/stop() in production. */
+  tick(): void {
     let terminated = 0;
     let pinged = 0;
 
