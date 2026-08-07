@@ -32,7 +32,8 @@ export class Heartbeat {
     }
   }
 
-  private tick(): void {
+  /** Execute one heartbeat tick — ping alive sockets, terminate zombies. */
+  tick(): void {
     let terminated = 0;
     let pinged = 0;
 

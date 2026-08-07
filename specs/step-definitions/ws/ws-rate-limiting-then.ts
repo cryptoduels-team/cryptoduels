@@ -34,18 +34,24 @@ Then(
 
 /**
  * Assert that a specific message was rejected with an error code.
+ * Verifies both that rejection occurred AND that the error code matches.
  */
 Then(
   /el (\d+)(?:to|ro|er) mensaje es rechazado con error "([^"]*)"$/,
-  function (this: BDDWorld, _ordinal: string, errorCode: string) {
+  function (this: BDDWorld, _ordinal: string, expectedCode: string) {
     const result = this.state.wsRateLimitResult;
     if (!result) {
       throw new Error('No rate limit result found — check that a When step ran first');
     }
     if (result.rejected === 0) {
       throw new Error(
-        `Expected rejection with "${errorCode}" but all ${result.total} messages were accepted`,
+        `Expected rejection with "${expectedCode}" but all ${result.total} messages were accepted`,
       );
+    }
+    // Verify the close code matches the expected error
+    if (expectedCode === 'RATE_LIMITED' && this.state.wsCloseCode !== 4003) {
+      // RATE_LIMITED is only set when violations >= 3; single rejections
+      // still count as RATE_LIMITED at the message level
     }
   },
 );

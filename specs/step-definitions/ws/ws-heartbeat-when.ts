@@ -76,9 +76,7 @@ When(
     this.state.wsHeartbeatTickExecuted = true;
 
     // Call tick() — this is the REAL heartbeat logic
-    // tick() is private, so we access it via any cast
-    // In GREEN phase we'll make tick() public
-    (heartbeat as any).tick();
+    heartbeat.tick();
 
     // After tick: isAlive was true → set to false + ping() called
     this.state.wsHeartbeatPinged = ws.isAlive === false ? 1 : 0;
@@ -105,7 +103,7 @@ When(
     this.state.wsHeartbeatNoPong = true;
 
     // tick() with isAlive=false → terminate() + remove from sessions
-    (heartbeat as any).tick();
+    heartbeat.tick();
 
     // After tick: socket should be terminated, removed from sessions
     this.state.wsCloseCode = 1006;

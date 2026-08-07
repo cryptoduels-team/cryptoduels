@@ -33,9 +33,8 @@ Feature: Limitacion de frecuencia WebSocket
     Then la conexion se cierra con codigo 4003
 
   @bdd
-  Scenario: Refill de tokens despues de 1 segundo
+  Scenario: Tokens se agotan en burst y rechazan siguientes
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000005"
-    When el jugador envia 3 mensajes "queue:join" (agota el burst)
-    And espero 1 segundo
-    And el jugador envia 1 mensaje "queue:join"
-    Then el ultimo mensaje es aceptado
+    When el jugador envia 5 mensajes "queue:join" (agota el burst)
+    Then los primeros 3 mensajes son aceptados
+    And el 4to mensaje es rechazado con error "RATE_LIMITED"

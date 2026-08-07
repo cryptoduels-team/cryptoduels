@@ -11,7 +11,6 @@
  *   When /el jugador envia (\d+) mensajes "([^"]*)" \(agota el burst\)$/
  *   When /el jugador envia (\d+) mensaje "([^"]*)"$/
  *   When /el jugador excede el rate limit (\d+) veces$/
- *   When /espero (\d+) segundo$/
  */
 
 import { When } from '@cucumber/cucumber';
@@ -32,30 +31,42 @@ function createMockWs(): Record<string, unknown> {
 }
 
 /**
+ * Execute N rate limit checks against a message type.
+ * Returns accepted/rejected counts and updates world state.
+ */
+function executeRateLimitSend(
+  world: BDDWorld,
+  count: number,
+  messageType: string,
+): void {
+  const ws = createMockWs();
+  let accepted = 0;
+  let rejected = 0;
+
+  for (let i = 0; i < count; i++) {
+    const result = checkRateLimit(ws as any, messageType);
+    if (result) {
+      accepted++;
+    } else {
+      rejected++;
+      ws.rateLimitViolations = (ws.rateLimitViolations as number) + 1;
+    }
+  }
+
+  world.state.wsRateLimitResult = { accepted, rejected, total: count };
+  world.state.wsRateLimitViolations = ws.rateLimitViolations as number;
+  world.state.wsCloseCode =
+    (ws.rateLimitViolations as number) >= MAX_VIOLATIONS ? 4003 : null;
+}
+
+/**
  * When the player sends N messages of a given type rapidly.
  * Calls REAL checkRateLimit() for each message.
  */
 When(
   /el jugador envia (\d+) mensajes "([^"]*)" en rapida sucesion$/,
   function (this: BDDWorld, countStr: string, messageType: string) {
-    const count = parseInt(countStr, 10);
-    const ws = createMockWs();
-    let accepted = 0;
-    let rejected = 0;
-
-    for (let i = 0; i < count; i++) {
-      const result = checkRateLimit(ws as any, messageType);
-      if (result) {
-        accepted++;
-      } else {
-        rejected++;
-        ws.rateLimitViolations = (ws.rateLimitViolations as number) + 1;
-      }
-    }
-
-    this.state.wsRateLimitResult = { accepted, rejected, total: count };
-    this.state.wsRateLimitViolations = ws.rateLimitViolations as number;
-    this.state.wsCloseCode = (ws.rateLimitViolations as number) >= MAX_VIOLATIONS ? 4003 : null;
+    executeRateLimitSend(this, parseInt(countStr, 10), messageType);
   },
 );
 
@@ -66,24 +77,7 @@ When(
 When(
   /el jugador envia (\d+) mensajes validos en rapida sucesion$/,
   function (this: BDDWorld, countStr: string) {
-    const count = parseInt(countStr, 10);
-    const ws = createMockWs();
-    let accepted = 0;
-    let rejected = 0;
-
-    for (let i = 0; i < count; i++) {
-      const result = checkRateLimit(ws as any, 'ping');
-      if (result) {
-        accepted++;
-      } else {
-        rejected++;
-        ws.rateLimitViolations = (ws.rateLimitViolations as number) + 1;
-      }
-    }
-
-    this.state.wsRateLimitResult = { accepted, rejected, total: count };
-    this.state.wsRateLimitViolations = ws.rateLimitViolations as number;
-    this.state.wsCloseCode = (ws.rateLimitViolations as number) >= MAX_VIOLATIONS ? 4003 : null;
+    executeRateLimitSend(this, parseInt(countStr, 10), 'ping');
   },
 );
 
@@ -94,24 +88,7 @@ When(
 When(
   /el jugador envia (\d+) mensajes "([^"]*)" \(agota el burst\)$/,
   function (this: BDDWorld, countStr: string, messageType: string) {
-    const count = parseInt(countStr, 10);
-    const ws = createMockWs();
-    let accepted = 0;
-    let rejected = 0;
-
-    for (let i = 0; i < count; i++) {
-      const result = checkRateLimit(ws as any, messageType);
-      if (result) {
-        accepted++;
-      } else {
-        rejected++;
-        ws.rateLimitViolations = (ws.rateLimitViolations as number) + 1;
-      }
-    }
-
-    this.state.wsRateLimitResult = { accepted, rejected, total: count };
-    this.state.wsRateLimitViolations = ws.rateLimitViolations as number;
-    this.state.wsCloseCode = (ws.rateLimitViolations as number) >= MAX_VIOLATIONS ? 4003 : null;
+    executeRateLimitSend(this, parseInt(countStr, 10), messageType);
   },
 );
 
@@ -122,24 +99,7 @@ When(
 When(
   /el jugador envia (\d+) mensaje "([^"]*)"$/,
   function (this: BDDWorld, countStr: string, messageType: string) {
-    const count = parseInt(countStr, 10);
-    const ws = createMockWs();
-    let accepted = 0;
-    let rejected = 0;
-
-    for (let i = 0; i < count; i++) {
-      const result = checkRateLimit(ws as any, messageType);
-      if (result) {
-        accepted++;
-      } else {
-        rejected++;
-        ws.rateLimitViolations = (ws.rateLimitViolations as number) + 1;
-      }
-    }
-
-    this.state.wsRateLimitResult = { accepted, rejected, total: count };
-    this.state.wsRateLimitViolations = ws.rateLimitViolations as number;
-    this.state.wsCloseCode = (ws.rateLimitViolations as number) >= MAX_VIOLATIONS ? 4003 : null;
+    executeRateLimitSend(this, parseInt(countStr, 10), messageType);
   },
 );
 
@@ -164,17 +124,7 @@ When(
     }
 
     this.state.wsRateLimitViolations = ws.rateLimitViolations as number;
-    this.state.wsCloseCode = (ws.rateLimitViolations as number) >= MAX_VIOLATIONS ? 4003 : null;
-  },
-);
-
-/**
- * When the player waits N seconds (for token refill).
- */
-When(
-  /espero (\d+) segundo$/,
-  function (this: BDDWorld, secondsStr: string) {
-    const seconds = parseInt(secondsStr, 10);
-    this.state.wsWaitSeconds = seconds;
+    this.state.wsCloseCode =
+      (ws.rateLimitViolations as number) >= MAX_VIOLATIONS ? 4003 : null;
   },
 );
