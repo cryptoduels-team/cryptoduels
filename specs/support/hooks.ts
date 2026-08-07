@@ -79,6 +79,7 @@ Before(
       wsCloseCode: null,
       wsValidationError: null,
       wsCorrelationIdHistory: new Map(),
+      wsUsedRequestIds: null,
       // ── WS rate limiting fields ──────────────────────────────────
       wsRateLimitResult: null,
       wsRateLimitViolations: null,

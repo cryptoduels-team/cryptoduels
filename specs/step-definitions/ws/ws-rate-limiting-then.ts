@@ -48,11 +48,8 @@ Then(
         `Expected rejection with "${expectedCode}" but all ${result.total} messages were accepted`,
       );
     }
-    // Verify the close code matches the expected error
-    if (expectedCode === 'RATE_LIMITED' && this.state.wsCloseCode !== 4003) {
-      // RATE_LIMITED is only set when violations >= 3; single rejections
-      // still count as RATE_LIMITED at the message level
-    }
+    // Note: RATE_LIMITED close code (4003) is only set when violations >= MAX_VIOLATIONS.
+    // Single rejections return RATE_LIMITED at the message level without closing the connection.
   },
 );
 

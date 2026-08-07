@@ -32,7 +32,7 @@ export class Heartbeat {
     }
   }
 
-  /** Execute one heartbeat tick — ping alive sockets, terminate zombies. */
+  /** @internal Exposed for BDD testing. Use start()/stop() in production. */
   tick(): void {
     let terminated = 0;
     let pinged = 0;

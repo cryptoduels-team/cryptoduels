@@ -6,14 +6,14 @@ Feature: Limitacion de frecuencia WebSocket
   Para prevenir abuse y DoS
 
   @bdd @critical
-  Scenario: Rate limit por tipo queue:join (3 msg/s burst)
+  Scenario: Rate limit por tipo queue:join (3 tokens burst, 1/s refill)
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000001"
     When el jugador envia 4 mensajes "queue:join" en rapida sucesion
     Then los primeros 3 mensajes son aceptados
     And el 4to mensaje es rechazado con error "RATE_LIMITED"
 
   @bdd @critical
-  Scenario: Rate limit por tipo duel:choose (2 msg/s burst)
+  Scenario: Rate limit por tipo duel:choose (2 tokens burst, 1/s refill)
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000002"
     When el jugador envia 3 mensajes "duel:choose" en rapida sucesion
     Then los primeros 2 mensajes son aceptados
