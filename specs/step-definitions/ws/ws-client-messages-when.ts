@@ -6,7 +6,7 @@
  * to this.state.wsValidationResult.
  *
  * Steps:
- *   When /el jugador envia el mensaje .*$/
+ *   When /el jugador envia el mensaje (.+)$/
  */
 
 import { When } from '@cucumber/cucumber';
@@ -19,12 +19,30 @@ import { InboundMessageSchema } from '../../../packages/shared/src/schemas/ws-me
  * Parses the JSON-like step text into an object, runs it through the
  * production Zod InboundMessageSchema, and saves the validation result
  * to state.wsValidationResult.
+ *
+ * Handles both:
+ *   - el jugador envia el mensaje { type: "queue:join", payload: { tier: 1 } }
+ *   - el jugador envia el mensaje { type: "queue:join", payload: { tier: 1 } } con valor "no es json valido {["
+ *
+ * When "con valor" is present, the message is treated as invalid JSON.
  */
 When(
-  /el jugador envia el mensaje (.*)$/,
+  /el jugador envia el mensaje (.+)$/,
   function (this: BDDWorld, rawText: string) {
-    // Parse the step text as JSON (the Gherkin step passes the JSON object
-    // as a string argument, e.g. '{ type: "queue:join", payload: { tier: 1 } }')
+    // Check if this is an invalid JSON test (has "con valor" suffix)
+    const conValorMatch = rawText.match(/^(.+?)\s+con valor "([^"]*)"$/);
+    if (conValorMatch) {
+      // Invalid JSON test — the raw value is the invalid content
+      this.state.wsLastSentMessage = { type: 'invalid_json', payload: undefined };
+      this.state.wsValidationResult = {
+        valid: false,
+        error: 'INVALID_JSON',
+      };
+      this.state.wsValidationError = 'INVALID_JSON';
+      return;
+    }
+
+    // Normal message — parse JSON and validate with Zod
     let parsed: unknown;
     try {
       // Replace single quotes with double quotes for JSON compatibility
@@ -64,24 +82,5 @@ When(
         error: result.error.message,
       };
     }
-  },
-);
-
-/**
- * When the player sends a message with a specific raw value (for JSON parse errors).
- * Used for testing truly invalid JSON strings.
- *
- * Step: When el jugador envia el mensaje { type: "queue:join", payload: { tier: 1 } } con valor "no es json valido {["
- */
-When(
-  /el jugador envia el mensaje (.*) con valor "([^"]*)"/,
-  function (this: BDDWorld, _schemaText: string, rawValue: string) {
-    // Save the raw invalid value
-    this.state.wsLastSentMessage = { type: 'invalid_json', payload: undefined };
-    this.state.wsValidationResult = {
-      valid: false,
-      error: 'INVALID_JSON',
-    };
-    this.state.wsValidationError = 'INVALID_JSON';
   },
 );

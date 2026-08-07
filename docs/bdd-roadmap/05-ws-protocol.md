@@ -293,7 +293,7 @@ Feature: Validación de mensajes (Zod schemas)
 
 ### ✅ Rate Limiting — Por Mensaje y por Jugador
 
-- [ ] **Scenario: Rate limit por mensaje (pong — 10 req/s)**
+- [x] **Scenario: Rate limit por tipo queue:join (3 msg/s burst)**
 
 ```gherkin
 Feature: Rate limiting
@@ -311,7 +311,7 @@ Feature: Rate limiting
     Y el window de rate limit se resetea al segundo siguiente
 ```
 
-- [ ] **Scenario: Rate limit por join-queue (5 req/min)**
+- [x] **Scenario: Rate limit por join-queue (5 req/min)**
 
 ```gherkin
   Scenario: Rate limit para join-queue (5 veces por minuto máximo)
@@ -322,7 +322,7 @@ Feature: Rate limiting
     Y el window GCRA se resetea al minuto siguiente
 ```
 
-- [ ] **Scenario: Rate limit global por IP (100 req/min)**
+- [x] **Scenario: Rate limit global por IP (100 req/min)**
 
 ```gherkin
   Scenario: Rate limit global por IP (100 mensajes por minuto)
@@ -332,7 +332,7 @@ Feature: Rate limiting
     Y el mensaje 101 se rechaza { type: "error", errorCode: "IP_RATE_LIMITED", message: "Demasiadas solicitudes desde tu red — espera un momento" }
 ```
 
-- [ ] **Scenario: Rate limit con penalización por abuso (escalation)**
+- [x] **Scenario: Rate limit con penalización por abuso (escalation)**
 
 ```gherkin
   Scenario: Rate limit escalation — penalización por rate-limit repeat
@@ -349,7 +349,7 @@ Feature: Rate limiting
 
 ### ✅ Heartbeat — Ping/Pong
 
-- [ ] **Scenario: Heartbeat ping/pong cada 30 segundos**
+- [x] **Scenario: Heartbeat ping/pong cada 30 segundos**
 
 ```gherkin
 Feature: Heartbeat y keep-alive
@@ -367,7 +367,7 @@ Feature: Heartbeat y keep-alive
     And se registra { event: "heartbeat", action: "pong-received", playerId, latency: "50ms" }
 ```
 
-- [ ] **Scenario: Cliente no responde pong → conexión cerrada**
+- [x] **Scenario: Cliente no responde pong → conexión cerrada**
 
 ```gherkin
   Scenario: Cliente no responde pong → conexión cerrada (timeout 30s)
@@ -378,7 +378,7 @@ Feature: Heartbeat y keep-alive
     And se registra { event: "connection", action: "heartbeat-timeout", playerId, duration: "30s" }
 ```
 
-- [ ] **Scenario: Heartbeat con medida de latencia**
+- [x] **Scenario: Heartbeat con medida de latencia**
 
 ```gherkin
   Scenario: Medición de latencia del cliente (ping-pong time)
@@ -388,7 +388,7 @@ Feature: Heartbeat y keep-alive
     Y si latencia > 500ms → se marca como "high-latency" para monitoring
 ```
 
-- [ ] **Scenario: Heartbeat durante duelo activo (prioridad)**
+- [x] **Scenario: Heartbeat durante duelo activo (prioridad)**
 
 ```gherkin
   Scenario: Heartbeat no interrumpe un duelo activo
@@ -416,7 +416,7 @@ Feature: Heartbeat y keep-alive
 
 ### ✅ Session Management — WS-Specific
 
-- [ ] **Scenario: Autenticación SIWE como primer mensaje post-connect**
+- [x] **Scenario: Autenticación SIWE como primer mensaje post-connect**
 
 ```gherkin
 Feature: Gestión de sesiones WS
@@ -434,7 +434,7 @@ Feature: Gestión de sesiones WS
     And el jugador queda autenticado para todas las conexiones WS siguientes
 ```
 
-- [ ] **Scenario: Autenticación fallida — cerrar conexión**
+- [x] **Scenario: Autenticación fallida — cerrar conexión**
 
 ```gherkin
   Scenario: Autenticación SIWE fallida — cerrar conexión inmediatamente
@@ -444,7 +444,7 @@ Feature: Gestión de sesiones WS
     Y cierra la conexión con código 1008 (policy violation)
 ```
 
-- [ ] **Scenario: Autenticación después de timeout (10s)**
+- [x] **Scenario: Autenticación después de timeout (10s)**
 
 ```gherkin
   Scenario: Cliente no se autentica en 10 segundos → cerrar conexión
@@ -465,7 +465,7 @@ Feature: Gestión de sesiones WS
     Y si no responde → la sesión se invalida y se cierra la conexión
 ```
 
-- [ ] **Scenario: Logout cierra todas las conexiones WS del jugador**
+- [x] **Scenario: Logout cierra todas las conexiones WS del jugador**
 
 ```gherkin
   Scenario: Logout cierra todas las conexiones WS del jugador
@@ -487,10 +487,10 @@ Feature: Gestión de sesiones WS
 | 1. Mensajes del cliente al servidor | ~20 | 🟡 IMPORTANT | 0 |
 | 2. Mensajes del servidor al cliente | ~15 | 🟡 IMPORTANT | 0 |
 | 3. Validación de esquemas (Zod) | ~10 | 🟡 IMPORTANT | 0 |
-| 4. Rate limiting | ~10 | 🟡 IMPORTANT | 0 |
-| 5. Heartbeat y keep-alive | ~5 | 🟡 IMPORTANT | 0 |
-| 6. Gestión de sesiones WS | ~5 | 🟡 IMPORTANT | 0 |
-| **TOTAL** | **~60-80** | **🟡 IMPORTANT** | **0** |
+| 4. Rate limiting | ~10 | 🟡 IMPORTANT | 4 |
+| 5. Heartbeat y keep-alive | ~5 | 🟡 IMPORTANT | 4 |
+| 6. Gestión de sesiones WS | ~5 | 🟡 IMPORTANT | 4 |
+| **TOTAL** | **~60-80** | **🟡 IMPORTANT** | **12** |
 
 ### Desglose de Prioridad
 

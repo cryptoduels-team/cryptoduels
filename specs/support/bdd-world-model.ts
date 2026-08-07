@@ -268,6 +268,52 @@ export interface BDDWorldState {
   /** Track correlationId dedup for duplicate detection. */
   wsCorrelationIdHistory: Map<string, string>;
 
+  // ── WS rate limiting fields ──────────────────────────────────────
+  /** Result of simulated rate limit checks (accepted/rejected counts). */
+  wsRateLimitResult: { accepted: number; rejected: number; total: number } | null;
+  /** Number of rate-limit violations for the current player. */
+  wsRateLimitViolations: number | null;
+  /** Seconds waited (for token refill scenarios). */
+  wsWaitSeconds: number | null;
+
+  // ── WS heartbeat fields ──────────────────────────────────────────
+  /** Seconds of time advanced (for fake-timer heartbeat scenarios). */
+  wsTimeAdvanced: number | null;
+  /** Whether the heartbeat tick was executed. */
+  wsHeartbeatTickExecuted: boolean;
+  /** Whether the last tick received no pong response. */
+  wsHeartbeatNoPong: boolean;
+  /** Whether latency was recorded during heartbeat. */
+  wsLatencyRecorded: boolean;
+  /** Number of pings sent during the last tick. */
+  wsHeartbeatPinged: number;
+  /** Number of sockets terminated during the last tick. */
+  wsHeartbeatTerminated: number;
+  /** Real SessionManager instance for heartbeat testing. */
+  wsHeartbeatSessions: unknown;
+
+  // ── WS session fields ────────────────────────────────────────────
+  /** Whether auth was attempted (SIWE message sent). */
+  wsAuthAttempted: boolean;
+  /** Whether auth succeeded. */
+  wsAuthSuccess: boolean;
+  /** Number of multi-connections for the player. */
+  wsMultiConnectionCount: number | null;
+  /** Whether logout was triggered. */
+  wsLogoutTriggered: boolean;
+  /** Whether a reconnect was triggered. */
+  wsReconnectTriggered: boolean;
+  /** Whether the session was established in SessionManager. */
+  wsSessionEstablished: boolean;
+  /** Real SessionManager instance for session testing. */
+  wsSessionManager: unknown;
+  /** Whether auth timeout was triggered (10s without auth). */
+  wsAuthTimeoutTriggered: boolean;
+  /** Whether all sessions were closed via closeAll(). */
+  wsSessionsClosed: boolean;
+  /** Whether the new session was established after reconnect. */
+  wsNewSessionEstablished: boolean;
+
   /** Step-internal data — BDD step definitions attach state for inter-step sharing. */
   [key: string]: unknown;
 }
@@ -351,7 +397,30 @@ export class BDDWorld extends World {
       wsCloseCode: null,
       wsValidationError: null,
       wsCorrelationIdHistory: new Map(),
-    };
+      // ── WS rate limiting fields ──────────────────────────────────
+      wsRateLimitResult: null,
+      wsRateLimitViolations: null,
+      wsWaitSeconds: null,
+      // ── WS heartbeat fields ──────────────────────────────────────
+      wsTimeAdvanced: null,
+      wsHeartbeatTickExecuted: false,
+      wsHeartbeatNoPong: false,
+      wsLatencyRecorded: false,
+      wsHeartbeatPinged: 0,
+      wsHeartbeatTerminated: 0,
+      wsHeartbeatSessions: null,
+      // ── WS session fields ────────────────────────────────────────
+      wsAuthAttempted: false,
+      wsAuthSuccess: false,
+      wsMultiConnectionCount: null,
+      wsLogoutTriggered: false,
+      wsReconnectTriggered: false,
+      wsSessionEstablished: false,
+      wsSessionManager: null,
+      wsAuthTimeoutTriggered: false,
+      wsSessionsClosed: false,
+      wsNewSessionEstablished: false,
+    } as BDDWorldState;
     this._state = initial as BDDWorldState;
   }
 
