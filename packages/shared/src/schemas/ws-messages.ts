@@ -45,6 +45,7 @@ export const AuthMessageSchema = z.object({
 
 export const QueueJoinSchema = z.object({
   type: z.literal("queue:join"),
+  v: versionField,
   payload: z.object({
     tier: z.number().int().min(1).max(6),
     gameType: z.number().int().min(0).max(4).optional(),
@@ -54,23 +55,28 @@ export const QueueJoinSchema = z.object({
 
 export const QueueLeaveSchema = z.object({
   type: z.literal("queue:leave"),
+  v: versionField,
 });
 
 export const QueueBotAcceptedSchema = z.object({
   type: z.literal("queue:bot_accepted"),
+  v: versionField,
 });
 
 export const DuelChooseSchema = z.object({
   type: z.literal("duel:choose"),
+  v: versionField,
   requestId: z.string().min(1).max(64),
   payload: z.object({
     duelId: BigIntDecimal,
     choice: z.enum(["CARA", "CRUZ"]),
+    timestamp: z.number().int().positive(),
   }),
 });
 
 export const DuelCancelSchema = z.object({
   type: z.literal("duel:cancel"),
+  v: versionField,
   payload: z.object({
     duelId: BigIntDecimal,
   }),
@@ -78,6 +84,7 @@ export const DuelCancelSchema = z.object({
 
 export const PingSchema = z.object({
   type: z.literal("ping"),
+  v: versionField,
 });
 
 /**

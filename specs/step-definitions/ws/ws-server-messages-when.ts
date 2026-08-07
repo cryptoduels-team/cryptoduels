@@ -47,5 +47,11 @@ When(
         payload: this.state.wsLastServerMessage.payload ?? {},
       });
     }
+
+    // Set validation result so Then steps can check it
+    this.state.wsValidationResult = {
+      valid: true,
+      parsed: parsed as Record<string, unknown>,
+    };
   },
 );
