@@ -24,11 +24,7 @@ When(
         .replace(/([{,]\s*)(\w+)(\s*[:,])/g, '$1"$2"$3');
       parsed = JSON.parse(jsonText);
     } catch {
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        parsed = JSON.parse(rawText);
-      }
+      parsed = JSON.parse(rawText);
     }
 
     // Save the server message to state

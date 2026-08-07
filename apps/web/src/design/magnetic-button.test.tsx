@@ -10,7 +10,7 @@
  * wired in the real implementation.
  */
 
-import { MagneticButton } from '@/components/MagneticButton';
+import { MagneticButton } from '@/shared/ui/MagneticButton';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 

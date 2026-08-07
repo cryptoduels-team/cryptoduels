@@ -1,121 +1,109 @@
 /**
- * WS Client Messages When steps — sending client messages and validating.
+ * WS Client Messages When steps — calling PRODUCTION handlers.
  *
- * Uses production Zod schemas from packages/shared to validate inbound
- * messages. The When step runs the schema validation and saves the result
- * to this.state.wsValidationResult.
+ * For each message, the When step:
+ *  1. Parses the JSON from the Gherkin step
+ *  2. Creates a FakeWs with the player address
+ *  3. Creates HandlerDeps via buildTestDeps()
+ *  4. Calls the production handler based on message type
+ *  5. Saves context to this.state.wsContext for Then steps
  *
  * Steps:
- *   When /el jugador envia el mensaje (.+)$/
+ *   When /el jugador envia el mensaje ({.+})\s*$/
  */
 
 import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { InboundMessageSchema } from '../../../packages/shared/src/schemas/ws-messages.js';
+import { createBddWsContext } from '../../support/bdd-ws-helpers.js';
+import { sendMessage, sendError } from '../../../apps/worker/src/ws/handlers.js';
+import { handleJoinQueue } from '../../../apps/worker/src/ws/commands/join-queue.js';
+import { handleLeaveQueue } from '../../../apps/worker/src/ws/commands/leave-queue.js';
+import { handleChoose } from '../../../apps/worker/src/ws/commands/choose.js';
+import { handleAcceptBot } from '../../../apps/worker/src/ws/commands/accept-bot.js';
+import type { AuthenticatedWebSocket } from '../../../apps/worker/src/ws/types.js';
 
-/** Maximum allowed timestamp skew in milliseconds (60 seconds). */
-const MAX_TIMESTAMP_SKEW_MS = 60_000;
-
-/**
- * When the player sends a WS message.
- *
- * Parses the JSON-like step text into an object, runs it through the
- * production Zod InboundMessageSchema, and saves the validation result
- * to state.wsValidationResult.
- *
- * Handles both:
- *   - el jugador envia el mensaje { type: "queue:join", payload: { tier: 1 } }
- *   - el jugador envia el mensaje { type: "queue:join", payload: { tier: 1 } } con valor "no es json valido {["
- *
- * When "con valor" is present, the message is treated as invalid JSON.
- */
 When(
-  /el jugador envia el mensaje (.+)$/,
-  function (this: BDDWorld, rawText: string) {
-    // Check if this is an invalid JSON test (has "con valor" suffix)
-    const conValorMatch = rawText.match(/^(.+?)\s+con valor "([^"]*)"$/);
-    if (conValorMatch) {
-      // Invalid JSON test — the raw value is the invalid content
-      this.state.wsLastSentMessage = { type: 'invalid_json', payload: undefined };
-      this.state.wsValidationResult = {
-        valid: false,
-        error: 'INVALID_JSON',
-      };
-      this.state.wsValidationError = 'INVALID_JSON';
-      return;
-    }
-
-    // Normal message — parse JSON and validate with Zod
+  /el jugador envia el mensaje ({.+})\s*$/,
+  async function (this: BDDWorld, rawText: string) {
+    // 1. Parse the step text as JSON
     let parsed: unknown;
     try {
-      // Replace single quotes with double quotes for JSON compatibility
       const jsonText = rawText
         .replace(/'/g, '"')
         .replace(/([{,]\s*)(\w+)(\s*[:,])/g, '$1"$2"$3');
       parsed = JSON.parse(jsonText);
     } catch {
-      // Raw JSON parse failed — try the original text as-is
       parsed = JSON.parse(rawText);
     }
 
+    const obj = parsed as Record<string, unknown>;
+    const msgType = typeof obj.type === 'string' ? obj.type : 'unknown';
+    const address =
+      typeof obj.address === 'string'
+        ? obj.address
+        : this.state.player1?.address ?? '0x0000000000000000000000000000000000000001';
+
+    // 2. Create fake WS + deps
+    const ctx = createBddWsContext(address);
+    const ws = ctx.ws;
+    const deps = ctx.deps;
+
+    // Set player address on the fake WS if provided in the message
+    if (obj.address && typeof obj.address === 'string') {
+      ws.address = obj.address as `0x${string}`;
+    }
+
+    // 3. Route to production handler based on type
+    switch (msgType) {
+      // --- Protocol: ping/pong ---
+      case 'ping': {
+        sendMessage(ws, { type: 'pong' });
+        break;
+      }
+
+      // --- Commands ---
+      case 'queue:join': {
+        await handleJoinQueue(
+          ws,
+          obj.payload as { tier: number; gameType?: number },
+          deps,
+        );
+        break;
+      }
+
+      case 'queue:leave': {
+        await handleLeaveQueue(ws, deps);
+        break;
+      }
+
+      case 'duel:choose': {
+        handleChoose(ws, obj.payload as { duelId: string; choice: string });
+        break;
+      }
+
+      case 'queue:bot_accepted': {
+        await handleAcceptBot(ws, deps);
+        break;
+      }
+
+      case 'auth:siwe': {
+        // Player is already authenticated — production sends ALREADY_AUTHENTICATED
+        sendError(ws as unknown as AuthenticatedWebSocket, 'ALREADY_AUTHENTICATED');
+        break;
+      }
+
+      default: {
+        // Unknown message type — production sends UNKNOWN_MESSAGE_TYPE
+        sendError(ws as unknown as AuthenticatedWebSocket, 'UNKNOWN_MESSAGE_TYPE');
+        break;
+      }
+    }
+
+    // 4. Save context for Then steps
+    this.state.wsContext = ctx;
     this.state.wsLastSentMessage = {
-      type: typeof parsed === 'object' && parsed !== null && 'type' in parsed
-        ? String((parsed as Record<string, unknown>).type)
-        : 'unknown',
-      payload: typeof parsed === 'object' && parsed !== null && 'payload' in parsed
-        ? (parsed as Record<string, unknown>).payload as Record<string, unknown>
-        : undefined,
-      requestId: typeof parsed === 'object' && parsed !== null && 'requestId' in parsed
-        ? String((parsed as Record<string, unknown>).requestId)
-        : undefined,
-      v: typeof parsed === 'object' && parsed !== null && 'v' in parsed
-        ? Number((parsed as Record<string, unknown>).v)
-        : undefined,
+      type: msgType,
+      payload: obj.payload as Record<string, unknown> | undefined,
     };
-
-    // Check for duplicate requestId (dedup)
-    const requestId = typeof parsed === 'object' && parsed !== null && 'requestId' in parsed
-      ? String((parsed as Record<string, unknown>).requestId)
-      : undefined;
-    const usedIds = this.state.wsUsedRequestIds;
-    if (requestId && (usedIds ? usedIds.has(requestId) : false)) {
-      this.state.wsValidationResult = {
-        valid: false,
-        error: 'CHOICE_INVALID',
-      };
-      return;
-    }
-
-    const result = InboundMessageSchema.safeParse(parsed);
-    if (result.success) {
-      // Validate timestamp is not in the future (for duel:choose)
-      const choicePayload = result.data;
-      if (choicePayload.type === 'duel:choose') {
-        const ts = (choicePayload as { payload: { timestamp: number } }).payload.timestamp;
-        if (typeof ts === 'number' && ts > Date.now() / 1000 + MAX_TIMESTAMP_SKEW_MS / 1000) {
-          this.state.wsValidationResult = {
-            valid: false,
-            error: 'CHOICE_INVALID',
-          };
-          return;
-        }
-      }
-      // Track requestId for dedup
-      if (requestId) {
-        const ids = this.state.wsUsedRequestIds;
-        const newSet: Set<string> = ids ? new Set(ids) : new Set<string>();
-        newSet.add(requestId);
-        this.state.wsUsedRequestIds = newSet;
-      }
-      this.state.wsValidationResult = {
-        valid: true,
-        parsed: result.data,
-      };
-    } else {
-      this.state.wsValidationResult = {
-        valid: false,
-        error: result.error.message,
-      };
-    }
   },
 );

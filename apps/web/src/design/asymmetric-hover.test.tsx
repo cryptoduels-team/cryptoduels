@@ -7,7 +7,7 @@
  * RED — transitions are currently symmetric (same enter/exit).
  */
 
-import { describe, expect, it, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Button } from '@/shared/ui/button';
 

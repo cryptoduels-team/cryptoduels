@@ -2,7 +2,7 @@
 
 import type { Icon } from '@phosphor-icons/react';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
-import { m } from 'motion/react';
+import { m, type Variants } from 'motion/react';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
 
@@ -14,6 +14,7 @@ interface GameCardProps {
   isActive?: boolean;
   isComingSoon?: boolean;
   onClick?: () => void;
+  variants?: Variants;
 }
 
 export function GameCard({
@@ -24,6 +25,7 @@ export function GameCard({
   isActive = false,
   isComingSoon = false,
   onClick,
+  variants,
 }: GameCardProps) {
   const Tag = onClick && !isComingSoon ? m.button : m.div;
 
@@ -36,6 +38,7 @@ export function GameCard({
       whileHover={isComingSoon ? undefined : { scale: 1.01 }}
       whileTap={isComingSoon ? undefined : { scale: 0.98 }}
       transition={spring.interactive}
+      variants={variants}
       style={
         isActive
           ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' }

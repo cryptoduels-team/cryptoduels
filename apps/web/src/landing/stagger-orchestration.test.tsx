@@ -8,7 +8,7 @@
  * RED — staggered container pattern does not exist yet.
  */
 
-import { describe, expect, it, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 // Stub GamesSection — renders game card divs without stagger.
