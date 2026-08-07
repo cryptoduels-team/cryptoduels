@@ -9,7 +9,7 @@
  * RED — [data-glass] elements do not exist yet.
  */
 
-import { describe, expect, it, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 
 describe('Liquid Glass refraction', () => {
@@ -34,7 +34,7 @@ describe('Liquid Glass refraction', () => {
     }
 
     const computed = getComputedStyle(glass);
-    const backdrop = computed.backdropFilter || computed.webkitBackdropFilter;
+    const backdrop = computed.backdropFilter || (computed as unknown as Record<string, string | undefined>).webkitBackdropFilter;
 
     expect(backdrop).toBeTruthy();
     expect(backdrop).toContain('blur');
@@ -83,7 +83,7 @@ describe('Liquid Glass refraction', () => {
     }
 
     const computed = getComputedStyle(glass);
-    const backdrop = computed.backdropFilter || computed.webkitBackdropFilter;
+    const backdrop = computed.backdropFilter || (computed as unknown as Record<string, string | undefined>).webkitBackdropFilter;
     const boxShadow = computed.boxShadow;
 
     // Triple pattern: all three must be present.

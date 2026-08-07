@@ -7,7 +7,7 @@
  * RED — stub exports an empty implementation. Behavior assertions FAIL.
  */
 
-import { useScrollRestoration } from '@/hooks/use-scroll-restoration';
+import { useScrollRestoration } from '@/shared/hooks/use-scroll-restoration';
 import { describe, expect, it, beforeEach } from 'vitest';
 
 describe('useScrollRestoration (RED stub)', () => {

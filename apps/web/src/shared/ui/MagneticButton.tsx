@@ -76,7 +76,6 @@ export function MagneticButton({
       style={{ x: springX, y: springY, scale }}
       className={className}
       data-magnetic
-      {...props}
     >
       {children}
     </m.button>

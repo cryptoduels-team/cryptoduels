@@ -75,7 +75,7 @@ describe('Tinted shadows', () => {
           // Assertion: at least one RGB component is non-zero in G or B.
           expect(
             nums[0] === nums[1] && nums[1] === nums[2],
-          ).not.toBe(true, 'shadow must not be pure gray/black');
+          ).toBe(false);
         }
       }
     }
