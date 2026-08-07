@@ -34,10 +34,10 @@ export function MagneticButton({
   const springY = useSpring(y, { stiffness: 150, damping: 15, mass: 0.1 });
 
   // Subtle scale based on displacement for "stretch" effect
-  const scale = useTransform(
-    [springX, springY],
-    ([vx, vy]) => 1 + Math.sqrt(vx * vx + vy * vy) * 0.001 * strength,
-  );
+  const scale = useTransform([springX, springY], (latest: number[]) => {
+    const [vx, vy] = latest as [number, number];
+    return 1 + Math.sqrt(vx * vx + vy * vy) * 0.001 * strength;
+  });
 
   useEffect(() => {
     const el = ref.current;
