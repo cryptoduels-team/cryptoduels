@@ -189,6 +189,7 @@ export interface BDDWorldState {
   wsCloseCode: number | null;
   wsValidationError: string | null;
   wsCorrelationIdHistory: Map<string, string>;
+  wsUsedRequestIds: Set<string> | null;
 
   // ── WS rate limiting fields ──────────────────────────────────
   wsRateLimitResult: { accepted: number; rejected: number; total: number } | null;

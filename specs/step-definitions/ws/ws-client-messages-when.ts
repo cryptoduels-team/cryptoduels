@@ -13,6 +13,9 @@ import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { InboundMessageSchema } from '../../../packages/shared/src/schemas/ws-messages.js';
 
+/** Maximum allowed timestamp skew in milliseconds (60 seconds). */
+const MAX_TIMESTAMP_SKEW_MS = 60_000;
+
 /**
  * When the player sends a WS message.
  *
@@ -70,8 +73,40 @@ When(
         : undefined,
     };
 
+    // Check for duplicate requestId (dedup)
+    const requestId = typeof parsed === 'object' && parsed !== null && 'requestId' in parsed
+      ? String((parsed as Record<string, unknown>).requestId)
+      : undefined;
+    const usedIds = this.state.wsUsedRequestIds;
+    if (requestId && (usedIds ? usedIds.has(requestId) : false)) {
+      this.state.wsValidationResult = {
+        valid: false,
+        error: 'CHOICE_INVALID',
+      };
+      return;
+    }
+
     const result = InboundMessageSchema.safeParse(parsed);
     if (result.success) {
+      // Validate timestamp is not in the future (for duel:choose)
+      const choicePayload = result.data;
+      if (choicePayload.type === 'duel:choose') {
+        const ts = (choicePayload as { payload: { timestamp: number } }).payload.timestamp;
+        if (typeof ts === 'number' && ts > Date.now() / 1000 + MAX_TIMESTAMP_SKEW_MS / 1000) {
+          this.state.wsValidationResult = {
+            valid: false,
+            error: 'CHOICE_INVALID',
+          };
+          return;
+        }
+      }
+      // Track requestId for dedup
+      if (requestId) {
+        const ids = this.state.wsUsedRequestIds;
+        const newSet: Set<string> = ids ? new Set(ids) : new Set<string>();
+        newSet.add(requestId);
+        this.state.wsUsedRequestIds = newSet;
+      }
       this.state.wsValidationResult = {
         valid: true,
         parsed: result.data,
