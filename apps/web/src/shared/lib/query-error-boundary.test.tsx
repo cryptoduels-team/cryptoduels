@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/error', () => ({
-  unstable_catchError: (Component: React.ComponentType) => Component,
+  catchError: (Component: React.ComponentType) => Component,
 }));
 
 vi.mock('@tanstack/react-query', async (importOriginal) => {
@@ -26,7 +26,7 @@ function renderFallback(props: { title?: string; retry?: () => void }) {
   function Wrapper() {
     return QueryErrorFallback(
       { title: props.title },
-      { error: new Error('test'), reset: vi.fn(), unstable_retry: retry },
+      { error: new Error('test'), reset: vi.fn(), retry: retry },
     ) as ReactNode;
   }
   return { retry, ...render(<Wrapper />) };
@@ -84,7 +84,7 @@ describe('createErrorFallback', () => {
     function Wrapper() {
       return Fallback(
         {},
-        { error: new Error('test'), reset: vi.fn(), unstable_retry: vi.fn() },
+        { error: new Error('test'), reset: vi.fn(), retry: vi.fn() },
       ) as ReactNode;
     }
     render(<Wrapper />);
@@ -97,7 +97,7 @@ describe('createErrorFallback', () => {
     function Wrapper() {
       return Fallback(
         {},
-        { error: new Error('test'), reset: vi.fn(), unstable_retry: vi.fn() },
+        { error: new Error('test'), reset: vi.fn(), retry: vi.fn() },
       ) as ReactNode;
     }
     render(<Wrapper />);
@@ -112,7 +112,7 @@ describe('createErrorFallback', () => {
     function Wrapper() {
       return Fallback(
         {},
-        { error: new Error('test'), reset: vi.fn(), unstable_retry: vi.fn() },
+        { error: new Error('test'), reset: vi.fn(), retry: vi.fn() },
       ) as ReactNode;
     }
     render(<Wrapper />);
@@ -124,7 +124,7 @@ describe('createErrorFallback', () => {
     function Wrapper() {
       return Fallback(
         {},
-        { error: new Error('test'), reset: vi.fn(), unstable_retry: vi.fn() },
+        { error: new Error('test'), reset: vi.fn(), retry: vi.fn() },
       ) as ReactNode;
     }
     render(<Wrapper />);

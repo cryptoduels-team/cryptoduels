@@ -1,12 +1,12 @@
 'use client';
 
-import { type ErrorInfo, unstable_catchError } from 'next/error';
+import { catchError, type ErrorInfo } from 'next/error';
 
 interface ErrorBoundaryOwnProps {
   title?: string;
 }
 
-function ErrorFallback({ title }: ErrorBoundaryOwnProps, { unstable_retry: retry }: ErrorInfo) {
+function ErrorFallback({ title }: ErrorBoundaryOwnProps, { retry }: ErrorInfo) {
   return (
     <div
       role="alert"
@@ -26,4 +26,4 @@ function ErrorFallback({ title }: ErrorBoundaryOwnProps, { unstable_retry: retry
   );
 }
 
-export default unstable_catchError(ErrorFallback);
+export default catchError(ErrorFallback);
