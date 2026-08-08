@@ -134,7 +134,9 @@ fi
 |-----------|--------|
 | Sin moderate/high/critical | Continuar |
 | Con fix disponible | Aplicar override en `pnpm.overrides`, re-instalar, re-correr tests |
-| Sin auto-fix | STOP — documentar en PR body + ASK confirmación |
+| Pre-existing (no introducido por este PR) + fix disponible | Aplicar override, re-instalar, anotar en PR body, continuar |
+| Pre-existing (no introducido por este PR) + sin fix | Documentar en PR body, registrar `tech-debt/supply-chain/{CVE-ID}` en Engram, continuar con WARN |
+| Sin auto-fix Y es nuevo (introducido por este PR) | STOP — documentar en PR body + ASK confirmación |
 | Red/registry caído (confirmado por output) | WARN — documentar en PR body, continuar con verificación manual de `pnpm audit` en CI |
 | Causa desconocida | STOP — no asumir red cuando el output no lo confirma |
 
@@ -235,6 +237,7 @@ Presentar resumen narrativo en español (ver `references/narrative-summary.md`).
 - **Scopes**: leer de AGENTS.md. Fallback: `contracts`, `vault`, `resolver`, `worker`, `ws`, `frontend`, `lobby`, `games`, `wallet`, `shared`, `deploy`.
 - **NUNCA** force-push raw. **NUNCA** auto-mergear PRs hermanos fuera de R11.
 - Verificación post-merge **obligatoria** — sin V1+V2+V4+V5 = sin éxito.
+- **Anti-aplazamiento (ponytail): si durante el ship encuentras un bug, error, o vulnerabilidad en un archivo del diff, lo arreglas en este PR.** No lo etiquetes "pre-existente" para diferir. La auditoría de supply-chain ya sigue esta regla (pre-existing con fix → override, sin fix → tech-debt en Engram). Para bugs de código en el diff: mismo principio — si estás tocando el archivo, lo dejas mejor de lo que estaba. Excepción: ASK al usuario si el fix es demasiado grande.
 - **gh CLI v2.97.0 critical security patch** (Jul 31, 2026): 4 CVEs — escape sequence injection ([GHSA-3m3g-3wcr-px46](https://github.com/cli/cli/security/advisories/GHSA-3m3g-3wcr-px46)), URL path component escaping ([GHSA-4fjg-2h4q-fwg3](https://github.com/cli/cli/security/advisories/GHSA-4fjg-2h4q-fwg3)), PAT/enterprise token plaintext leak ([GHSA-cg6r-mpgc-h9mm](https://github.com/cli/cli/security/advisories/GHSA-cg6r-mpgc-h9mm)), attestation matcher regex bypass ([GHSA-mm27-mwq9-fr5g](https://github.com/cli/cli/security/advisories/GHSA-mm27-mwq9-fr5g)). **Obligar actualización a v2.97.0+ ANTES de cualquier deploy** — `gh` maneja PATs y tokens directamente.
 - **Native Stacked PRs public preview** (Jul 30, 2026): `gh extension install github/gh-stack` — PRs apilados nativos con merge queue. El ship debe detectar stacks y ajustar triage: un stack de 5 PRs hermanos no es 5 PRs independientes (R12), es un cambio unitario ordenado. Ver regla R13 en `triage-policies.md`.
 - **Review dismissal rulesets** (Jul 7, 2026): reglas de ruleset pueden restringir quién puede dismiss reviews. Si un ruleset activa esto, el review de `gentle-ai` o `enterprise-review` puede quedar atascado si el actor que lo hizo no está en la whitelist. Mencionar en Step 4.
