@@ -18,6 +18,9 @@ import { FakeSocket, createFakeSocket, type FakeSocketMessage } from './bdd-fake
 // ── Capa 2: EventProcessor + TestableVault (auth deposit/withdraw) ──────────
 
 import { EventProcessor } from '../src/events/processor.js';
+import type { DuelStateManager } from '../src/duels/state.js';
+import type { SessionManager } from '../src/ws/sessions.js';
+import type { DeliveryManager } from '../src/ws/delivery-manager.js';
 import { TestableVault } from '../src/testable-vault.js';
 import { MockCreateDuelSaga } from './bdd-mock-saga.js';
 // ── Capa 3: Chess/Pong game managers + bot ─────────────────────────────
@@ -179,13 +182,13 @@ export function bootBDDWorker(): BDDWorker {
   const vault = new TestableVault();
   _setGlobalVault(vault); // register for step defs access
   const eventProcessor = new EventProcessor(
-    duelState as any,
-    sessionManager as any,
+    duelState as unknown as DuelStateManager,
+    sessionManager as unknown as SessionManager,
     matchmaking,
     bus,
     mockPublicClient(),
     VAULT_ADDRESS,
-    deliveryManager as any,
+    deliveryManager as unknown as DeliveryManager,
     undefined,  // chessGameManager
     undefined,  // pongGameManager
     undefined,  // pongEndedGames
