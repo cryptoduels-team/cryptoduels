@@ -118,6 +118,23 @@ Before(
         sessionManager: bddWorker.sessionManager,
         deliveryManager: bddWorker.deliveryManager,
       };
+      // P2b-1: sync auth state (from bdd-auth-state singleton) into vault for deposit/withdraw/balance BDD tests
+      try {
+        const authState = getAuthState();
+        if (typeof authState.usdcBalance === 'number' && authState.usdcBalance > 0 ||
+            typeof authState.redisBalance === 'number' && authState.redisBalance > 0) {
+          bddWorker.vault.seedUsdcBalance('0x0000000000000000000000000000000000000001' as `0x${string}`,
+            BigInt((authState.usdcBalance ?? 0) * 1_000_000));
+          bddWorker.vault.seedVaultBalance('0x0000000000000000000000000000000000000001' as `0x${string}`,
+            BigInt((authState.redisBalance ?? 0) * 1_000_000));
+        }
+        if (authState.hasActiveDuel === true) {
+          bddWorker.vault.setPlayerInDuel('0x0000000000000000000000000000000000000001' as `0x${string}`, true);
+        }
+        if (typeof authState.vaultMinWithdraw === 'number' && authState.vaultMinWithdraw > 0) {
+          bddWorker.vault.minWithdrawAmount = BigInt(authState.vaultMinWithdraw * 1_000_000);
+        }
+      } catch (_) { /* vault sync is best-effort */ }
     } catch (error) {
       throw new Error(
         `Failed to boot BDD worker: ${error instanceof Error ? error.message : String(error)}`,

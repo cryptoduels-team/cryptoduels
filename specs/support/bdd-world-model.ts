@@ -263,6 +263,8 @@ export interface BDDWorldState {
     _replayLog: unknown;
     _replayHash: string | null;
   } | null;
+  /** Sequence counter for Pong paddle inputs. */
+  pongPaddleSeqCounter: number;
 
   // ── WS protocol message fields (ws-protocol-messages) ────────────
   /** Last message sent by the player (raw JSON object). */
@@ -371,6 +373,7 @@ export class BDDWorld extends World {
       timingAnalysis: null,
       // ── Pong game resolution ────────────────────────────────────
       pong: null,
+      pongPaddleSeqCounter: 0,
       // ── WS protocol message fields ─────────────────────────────
       wsLastSentMessage: null,
       wsLastServerMessage: null,
