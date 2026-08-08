@@ -67,5 +67,6 @@ allowBuilds:
   hardhat-deploy: false # node ./dist/postinstall.js — notice, non-native
   keccak: true # native keccak256 (ethers/web3 on-chain hashing)
   sharp: true # native libvips (next/image optimization)
+  simple-git-hooks: true
   unrs-resolver: true
   utf-8-validate: true # native ws UTF-8 validation (worker WS)

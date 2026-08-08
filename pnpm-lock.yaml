@@ -42,6 +42,9 @@ importers:
       '@cucumber/cucumber':
         specifier: ^13.2.0
         version: 13.2.0
+      simple-git-hooks:
+        specifier: ^2.11.1
+        version: 2.13.1
       tsx:
         specifier: ^4.23.5
         version: 4.23.8
@@ -7205,6 +7208,10 @@ packages:
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
+
+  simple-git-hooks@2.13.1:
+    resolution: {integrity: sha512-WszCLXwT4h2k1ufIXAgsbiTOazqqevFCIncOuUBZJ91DdvWcC5+OFkluWRQPrcuSYd8fjq+o2y1QfWqYMoAToQ==}
+    hasBin: true
 
   sirv@2.0.4:
     resolution: {integrity: sha512-94Bdh3cC2PKrbgSOUqTiGPWVZeSiXfKOVZNJniWoqrWrRkB1CJzBU3NEbiTsPcYy1lDsANA/THzS+9WBiy5nfQ==}
@@ -16152,6 +16159,8 @@ snapshots:
       react-dom: 19.2.8(react@19.2.8)
     transitivePeerDependencies:
       - '@emotion/is-prop-valid'
+
+  simple-git-hooks@2.13.1: {}
 
   sirv@2.0.4:
     dependencies:
