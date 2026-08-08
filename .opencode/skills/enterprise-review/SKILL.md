@@ -110,7 +110,7 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 **Ambos** MODERATE y SUBSTANTIAL usan el facade nativo de gentle-ai como motor de review principal. Adicionalmente, enterprise-review **fuerza los 4R completos** para ambos: si el CLI asigna menos de 4 lenses (por risk bajo/medium), enterprise-review ejecuta las lenses faltantes como suplemento vía `task()`. Esto asegura cobertura total de las 4 dimensiones independientemente del risk tier que el CLI asigne.
 
-Cuando `gentle-ai` está instalado y `mode` = `enabled`, el motor de review sigue este flujo:
+Cuando `gentle-ai` está instalado y CLI funcional, el motor de review sigue este flujo:
 
 **P1 — `review status`**: determinar next_transition.
 ```bash
@@ -210,7 +210,7 @@ Ambas clasificaciones usan el facade nativo como vía principal. La diferencia e
 
 ### Ruta nativa (preferente)
 
-Cuando `gentle-ai` está instalado y `mode` = `enabled`, el motor ES el facade nativo de `gentle-ai` (`review status` → `review.start` → `capture-result` con los lens agents → `finalize` → `validate`). El CLI determina tier/lenses/presupuesto automáticamente. El orquestador **no decide los lenses** — sigue lo que `next_transition` devuelva.
+Cuando `gentle-ai` está instalado y CLI responde con `review.start` en capabilities, el motor ES el facade nativo de `gentle-ai` (`review status` → `review.start` → `capture-result` con los lens agents → `finalize` → `validate`). El CLI determina tier/lenses/presupuesto automáticamente. El orquestador **no decide los lenses** — sigue lo que `next_transition` devuelva, y suplementa faltantes vía `task()` para 4R completos.
 
 ### Ruta agnóstica (fallback)
 
@@ -224,28 +224,29 @@ Cuando `gentle-ai` NO está disponible, se usa el motor fallback correspondiente
 
 ### Fallback detection
 
-La detección de disponibilidad del facade nativo se hace **antes de cada ronda R1**, no solo al inicio:
+La detección de disponibilidad del facade nativo se hace **antes de cada ronda R1**, no solo al inicio. El modo RDD (`enabled`/`disabled`/`off`) es independiente — solo afecta si los delivery gates exigen receipt, NO si el lifecycle de review funciona.
 
 ```bash
 # Verificar si gentle-ai native facade está disponible
 GENTLE_AI_AVAILABLE=false
 if command -v gentle-ai >/dev/null 2>&1; then
-  MODE=$(gentle-ai review mode status --cwd . 2>/dev/null | grep -oE '(enabled|disabled)')
   CAPABILITIES=$(gentle-ai review capabilities 2>&1 | grep -c "review.start")
-  if [ "$MODE" = "enabled" ] && [ "$CAPABILITIES" -gt 0 ]; then
+  if [ "$CAPABILITIES" -gt 0 ]; then
     GENTLE_AI_AVAILABLE=true
   fi
 fi
 
-# Si disponible → usar native facade
+# Si disponible → usar native facade (review status/start/capture-result/finalize/validate)
 # Si no → usar fallback según complejidad
 ```
 
-**Regla**: si `gentle-ai` **está disponible**, usar SIEMPRE el facade nativo. El fallback solo se activa cuando el CLI no está presente o `mode: disabled`. Si el native facade falla durante el lifecycle (binding error, consent denegado, etc.) → reportar el error al director con el mensaje exacto del CLI y ofrecer continuar con el fallback correspondiente.
+**Regla**: si `gentle-ai` está instalado y `review capabilities` reporta `review.start`, el facade nativo está disponible. No importa si RDD está `off`/`disabled`/`enabled`. El modo solo determina si los delivery gates (`review validate`) exigen receipt o reportan `disabled/unmanaged`.
+
+Si el native facade falla durante el lifecycle (binding error, lineage corrupto, consent denegado) → reportar el error exacto del CLI al director y ofrecer continuar con el fallback correspondiente.
 
 ### MODERATE con native facade
 
-Para MODERATE, el facade nativo corre el lifecycle completo pero con menos rondas enterprise-review (R1 + R3 solamente). El CLI determina los lenses según el risk tier del diff — puede ser 0, 1 o 4. El orquestador no fuerza lenses.
+Para MODERATE, el facade nativo corre el lifecycle completo pero con menos rondas enterprise-review (R1 + R3 solamente). El CLI determina los lenses según el risk tier del diff — puede ser 0, 1 o 4. El orquestador suplementa las faltantes vía task() para asegurar 4R completos.
 
 ### Fallback MODERATE
 
