@@ -24,6 +24,11 @@ import { MockCreateDuelSaga } from './bdd-mock-saga.js';
 import { ChessGameManager } from '../src/chess/game-manager.js';
 import { ChessBot } from '../src/chess/bot.js';
 import { PongGameManager } from '../src/games/pong/game-manager.js';
+// ── EventListener + MockPublicClient (Capa 4: on-chain event subscription) ─
+
+import { EventListener } from '../src/events/listener.js';
+import { MockPublicClient } from '../src/testing/mock-public-client.js';
+import { InMemoryCheckpointStore } from '../src/infra/interfaces.js';
 
 /** Vault contract address — used by EventProcessor for ABI decoding */
 const VAULT_ADDRESS = '0x3333333333333333333333333333333333333333' as `0x${string}`;
@@ -64,6 +69,9 @@ export interface BDDWorker {
   readonly pongManager: PongGameManager;
   /** Pong ended-games registry — { duelId → { reason } } for BDD assertions. */
   readonly pongEndedGames: Map<bigint, { reason: string }>;
+  // New Capa 4: EventListener + MockPublicClient (on-chain event subscription)
+  readonly eventListener?: EventListener;
+  readonly mockPublicClient: MockPublicClient;
 }
 
 function _notImplemented(name: string): never {
@@ -201,6 +209,18 @@ export function bootBDDWorker(): BDDWorker {
     pongEndedGames.set(ctx.game.state.duelId, { reason: ctx.reason });
   });
 
+  // Capa 4: MockPublicClient + EventListener (on-chain event subscription)
+  const mockPubClient = new MockPublicClient();
+  mockPubClient.setBlockNumber(1000n);
+  const checkpointStore = new InMemoryCheckpointStore();
+  const eventListener = new EventListener(
+    mockPubClient.getPublicClient(),
+    null,  // no WS client — BDD uses HTTP polling
+    { eventsPollIntervalMs: 100 } as Config,
+    async (logs: Log[]) => { await eventProcessor.processLogs(logs); },
+    checkpointStore,
+  );
+
   return {
     matchmaking,
     duelCreator,
@@ -215,6 +235,7 @@ export function bootBDDWorker(): BDDWorker {
       chessBot.shutdown();
       pongManager.shutdown();
       pongEndedGames.clear();
+      if (eventListener) { (eventListener as any).stop?.(); }
       await matchmaking.clear();
     },
     duelState,
@@ -228,6 +249,8 @@ export function bootBDDWorker(): BDDWorker {
     chessBot,
     pongManager,
     pongEndedGames,
+    eventListener,
+    mockPublicClient: mockPubClient,
   };
 }
 

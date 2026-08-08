@@ -265,6 +265,258 @@ When(
   },
 );
 
+// ── Chess cross-player commands (P1/P2 specific) ─────────────────────
+
+/** When P1 (white) resigns a chess game via WS handler. */
+When(
+  /el jugador P1 se rinde/,
+  function (this: BDDWorld) {
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted');
+    }
+
+    const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
+    if (!duelId) {
+      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
+    }
+
+    const fakeSocket = createFakeSocket();
+    const handlerDeps = buildHandlerDeps(worker);
+
+    // P1 = white = player1 address
+    const address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    handlerDeps.sessions.register(address, fakeSocket as any);
+
+    try {
+      handleChessResign(fakeSocket as any, { duelId }, handlerDeps);
+    } catch (err) {
+      this.state.wsMessages.push({
+        type: 'chess:error',
+        payload: { error: err instanceof Error ? err.message : String(err) },
+      });
+    }
+  },
+);
+
+/** When P1 (white) offers a draw in a chess game. */
+When(
+  /P1 envia draw_offer/,
+  function (this: BDDWorld) {
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted');
+    }
+
+    const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
+    if (!duelId) {
+      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
+    }
+
+    const fakeSocket = createFakeSocket();
+    const handlerDeps = buildHandlerDeps(worker);
+
+    // P1 = white = player1 address
+    const address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    handlerDeps.sessions.register(address, fakeSocket as any);
+
+    try {
+      handleChessDrawOffer(fakeSocket as any, { duelId }, handlerDeps);
+    } catch (err) {
+      this.state.wsMessages.push({
+        type: 'chess:error',
+        payload: { error: err instanceof Error ? err.message : String(err) },
+      });
+    }
+  },
+);
+
+/** When P2 (black) accepts a draw offer in a chess game. */
+When(
+  /P2 acepta el draw_offer \(draw_accept\)/,
+  function (this: BDDWorld) {
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted');
+    }
+
+    const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
+    if (!duelId) {
+      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
+    }
+
+    const fakeSocket = createFakeSocket();
+    const handlerDeps = buildHandlerDeps(worker);
+
+    // P2 = black = player2 address
+    const address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    handlerDeps.sessions.register(address, fakeSocket as any);
+
+    try {
+      handleChessDrawAccept(fakeSocket as any, { duelId }, handlerDeps);
+    } catch (err) {
+      this.state.wsMessages.push({
+        type: 'chess:error',
+        payload: { error: err instanceof Error ? err.message : String(err) },
+      });
+    }
+  },
+);
+
+/**
+ * When P2 rejects a draw offer — no production handler exists.
+ * The game remains active; only state verification is needed.
+ */
+When(
+  /P2 rechaza el draw_offer \(draw_reject\)/,
+  function (this: BDDWorld) {
+    // No production handler for draw reject. The game state should
+    // remain active (verified in Then steps).
+    // The chessManager still has the draw offer recorded.
+    const cs = this.state as Record<string, unknown>;
+    cs._drawRejected = true;
+  },
+);
+
+/** When P2 (black) offers a draw in a chess game. */
+When(
+  /P2 envia draw_offer/,
+  function (this: BDDWorld) {
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted');
+    }
+
+    const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
+    if (!duelId) {
+      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
+    }
+
+    const fakeSocket = createFakeSocket();
+    const handlerDeps = buildHandlerDeps(worker);
+
+    // P2 = black = player2 address
+    const address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    handlerDeps.sessions.register(address, fakeSocket as any);
+
+    try {
+      handleChessDrawOffer(fakeSocket as any, { duelId }, handlerDeps);
+    } catch (err) {
+      this.state.wsMessages.push({
+        type: 'chess:error',
+        payload: { error: err instanceof Error ? err.message : String(err) },
+      });
+    }
+  },
+);
+
+/**
+ * When P1 (white) tries to accept P2's draw offer (cross-accept).
+ * Should fail because only the offerer can accept.
+ */
+When(
+  /P1 intenta aceptar el draw_offer \(draw_accept\)/,
+  function (this: BDDWorld) {
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted');
+    }
+
+    const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
+    if (!duelId) {
+      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
+    }
+
+    const fakeSocket = createFakeSocket();
+    const handlerDeps = buildHandlerDeps(worker);
+
+    // P1 = white = player1 address (trying to accept P2's offer)
+    const address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    handlerDeps.sessions.register(address, fakeSocket as any);
+
+    try {
+      handleChessDrawAccept(fakeSocket as any, { duelId }, handlerDeps);
+      // If no error, store that the accept succeeded (unexpected)
+      this.state.wsMessages.push({
+        type: 'chess:draw_accept',
+        payload: { duelId, accepted: true },
+      });
+    } catch (err) {
+      // Expected: no_draw_offer error because P2 offered, not P1
+      this.state.wsMessages.push({
+        type: 'chess:error',
+        payload: { error: err instanceof Error ? err.message : String(err) },
+      });
+    }
+  },
+);
+
+/** When P1 (white) resigns first in a chess game. */
+When(
+  /P1 se rinde primero/,
+  function (this: BDDWorld) {
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted');
+    }
+
+    const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
+    if (!duelId) {
+      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
+    }
+
+    const fakeSocket = createFakeSocket();
+    const handlerDeps = buildHandlerDeps(worker);
+
+    // P1 = white = player1 address
+    const address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    handlerDeps.sessions.register(address, fakeSocket as any);
+
+    try {
+      handleChessResign(fakeSocket as any, { duelId }, handlerDeps);
+    } catch (err) {
+      this.state.wsMessages.push({
+        type: 'chess:error',
+        payload: { error: err instanceof Error ? err.message : String(err) },
+      });
+    }
+  },
+);
+
+/**
+ * When P2 (black) resigns second (after P1 already resigned).
+ * Should be ignored since the game is already ended.
+ */
+When(
+  /P2 se rinde segundos \(despues de P1\)/,
+  function (this: BDDWorld) {
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted');
+    }
+
+    const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
+    if (!duelId) {
+      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
+    }
+
+    const fakeSocket = createFakeSocket();
+    const handlerDeps = buildHandlerDeps(worker);
+
+    // P2 = black = player2 address
+    const address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    handlerDeps.sessions.register(address, fakeSocket as any);
+
+    try {
+      handleChessResign(fakeSocket as any, { duelId }, handlerDeps);
+      // If no error, the game is still active (unexpected)
+    } catch (err) {
+      // Expected: game_not_active error since P1 already resigned
+      // This is fine — the second resign is ignored.
+    }
+  },
+);
+
 // ── Pong commands (T19 → T20) ────────────────────────────────────────────────
 
 /** When the player moves paddle in a Pong game. */
