@@ -14,6 +14,46 @@ import { _getGlobalVault } from '../../apps/worker/tests/bdd-helpers.js';
 
 const _PLAYER_ADDR = '0x0000000000000000000000000000000000000001' as `0x${string}`;
 
+/**
+ * Assert vault balance matches expected USDC amount (production-first).
+ * Falls back to legacy redisBalance assertion if vault is not available.
+ */
+function _assertUsdcBalance(expectedUsdc: number, stepLabel: string): void {
+  const vault = _getGlobalVault();
+  if (vault) {
+    const expectedSatoshis = BigInt(expectedUsdc * 1_000_000);
+    const vaultBal = vault.getBalance(_PLAYER_ADDR);
+    if (vaultBal !== expectedSatoshis) {
+      throw new Error(`Expected vault balance ${expectedSatoshis} satoshis (${stepLabel}), got ${vaultBal.toString()}`);
+    }
+    return;
+  }
+  const s = auth();
+  if (s.redisBalance !== expectedUsdc) {
+    throw new Error(`Expected redisBalance ${expectedUsdc}, got ${s.redisBalance}`);
+  }
+}
+
+/**
+ * Assert vault balance matches expected raw satoshis (production-first).
+ * Falls back to depositSatoshis assertion if vault is not available.
+ */
+function _assertVaultSatoshis(expectedRaw: string): void {
+  const expectedBigInt = BigInt(expectedRaw.replace(/_/g, ''));
+  const vault = _getGlobalVault();
+  if (vault) {
+    const vaultBal = vault.getBalance(_PLAYER_ADDR);
+    if (vaultBal !== expectedBigInt) {
+      throw new Error(`Expected vault balance ${expectedRaw} satoshis, got ${vaultBal.toString()}`);
+    }
+    return;
+  }
+  const s = auth();
+  if (s.depositSatoshis !== undefined && s.depositSatoshis !== expectedBigInt) {
+    throw new Error(`Expected vault balance ${expectedRaw}, got ${s.depositSatoshis}`);
+  }
+}
+
 function auth(): AuthState {
   return getAuthState();
 }
@@ -316,23 +356,8 @@ Then(/^la transacción se confirma en blockchain Ronin$/, function () {
 });
 
 Then(/^el saldo del jugador "([^"]+)" se actualiza a (\d+) USDC \(BigInt\)$/, function (_playerId: string, balance: string) {
-   const s = auth();
-   const expectedBal = parseInt(balance, 10);
-
-   // P2b-4: assert on vault balance (production first)
-   const vault = _getGlobalVault();
-   if (vault) {
-     const expectedSatoshis = expectedBal * 1_000_000;
-     const vaultBal = vault.getBalance(_PLAYER_ADDR);
-     if (vaultBal !== BigInt(expectedSatoshis)) {
-       throw new Error(`Expected vault balance ${expectedSatoshis} satoshis, got ${vaultBal.toString()}`);
-     }
-     return;
-   }
-
-   // BDD fallback (original behavior)
-   if (s.redisBalance !== expectedBal) throw new Error(`Expected redisBalance ${balance}, got ${s.redisBalance}`);
- });
+  _assertUsdcBalance(parseInt(balance, 10), 'saldo-jugador');
+});
 
 Then(/^se emiten eventos \{ event: "([^"]+)", action: "([^"]+)", playerId, amount \}$/, function (event: string, action: string) {
   const s = auth();
@@ -368,24 +393,8 @@ Then(/^no se actualiza el saldo del jugador$/, function () {
 });
 
 Then(/^el vault balance reflects exactly ([\d_]+)$/, function (expected: string) {
-   const s = auth();
-   const expectedBigInt = BigInt(expected.replace(/_/g, ''));
-
-   // P2b-4: assert on vault balance (production first)
-   const vault = _getGlobalVault();
-   if (vault) {
-     const vaultBal = vault.getBalance(_PLAYER_ADDR);
-     if (vaultBal !== expectedBigInt) {
-       throw new Error(`Expected vault balance ${expected} satoshis, got ${vaultBal.toString()}`);
-     }
-     return;
-   }
-
-   // BDD fallback (original behavior)
-   if (s.depositSatoshis !== undefined && s.depositSatoshis !== expectedBigInt) {
-     throw new Error(`Expected vault balance ${expected}, got ${s.depositSatoshis}`);
-   }
- });
+  _assertVaultSatoshis(expected);
+});
 
 Then(/^no hay truncación ni loss de precisión en el cálculo$/, function () {
   const s = auth();
@@ -486,23 +495,8 @@ Then(/^el vault envía (\d+) USDC al wallet del jugador "([^"]+)"$/, function (a
 });
 
 Then(/^el saldo "([^"]+)" se reduce a (\d+) USDC$/, function (_playerId: string, balance: string) {
-   const s = auth();
-   const expectedBal = parseInt(balance, 10);
-
-   // P2b-4: assert on vault balance (production first)
-   const vault = _getGlobalVault();
-   if (vault) {
-     const expectedSatoshis = expectedBal * 1_000_000;
-     const vaultBal = vault.getBalance(_PLAYER_ADDR);
-     if (vaultBal !== BigInt(expectedSatoshis)) {
-       throw new Error(`Expected vault balance ${expectedSatoshis} satoshis, got ${vaultBal.toString()}`);
-     }
-     return;
-   }
-
-   // BDD fallback (original behavior)
-   if (s.redisBalance !== expectedBal) throw new Error(`Expected redisBalance ${balance}, got ${s.redisBalance}`);
- });
+  _assertUsdcBalance(parseInt(balance, 10), 'saldo-reduce');
+});
 
 Then(/^se emite \{ event: "([^"]+)", action: "([^"]+)", playerId, amount: (\d+) \}$/, function (event: string, action: string, _amount: string) {
   const s = auth();
@@ -543,23 +537,8 @@ Then(/^el vault envía ([\d.]+) USDC al player wallet$/, function (_amount: stri
 });
 
 Then(/^el saldo "([^"]+)" se actualiza a (\d+) USDC$/, function (_playerId: string, balance: string) {
-   const s = auth();
-   const expectedBal = parseInt(balance, 10);
-
-   // P2b-4: assert on vault balance (production first)
-   const vault = _getGlobalVault();
-   if (vault) {
-     const expectedSatoshis = expectedBal * 1_000_000;
-     const vaultBal = vault.getBalance(_PLAYER_ADDR);
-     if (vaultBal !== BigInt(expectedSatoshis)) {
-       throw new Error(`Expected vault balance ${expectedSatoshis} satoshis, got ${vaultBal.toString()}`);
-     }
-     return;
-   }
-
-   // BDD fallback (original behavior)
-   if (s.redisBalance !== expectedBal) throw new Error(`Expected redisBalance ${balance}, got ${s.redisBalance}`);
- });
+  _assertUsdcBalance(parseInt(balance, 10), 'saldo-actualiza');
+});
 
  Then(/^se notifica \{ type: "([^"]+)", balance: (\d+) \} por WS$/, function (type: string, balance: string) {
   const s = auth();
@@ -610,23 +589,8 @@ Then(/^se permite y envía los ([\d.]+) USDC si no hay minimum on-chain$/, funct
 });
 
 Then(/^el saldo se actualiza a (\d+) USDC$/, function (balance: string) {
-   const s = auth();
-   const expectedBal = parseInt(balance, 10);
-
-   // P2b-4: assert on vault balance (production first)
-   const vault = _getGlobalVault();
-   if (vault) {
-     const expectedSatoshis = expectedBal * 1_000_000;
-     const vaultBal = vault.getBalance(_PLAYER_ADDR);
-     if (vaultBal !== BigInt(expectedSatoshis)) {
-       throw new Error(`Expected vault balance ${expectedSatoshis} satoshis, got ${vaultBal.toString()}`);
-     }
-     return;
-   }
-
-   // BDD fallback (original behavior)
-   if (s.redisBalance !== expectedBal) throw new Error(`Expected redisBalance ${balance}, got ${s.redisBalance}`);
- });
+  _assertUsdcBalance(parseInt(balance, 10), 'saldo');
+});
 
 Then(/^el worker actualiza Redis \{ key: "([^"]+)", value: currentBalance - (\d+) \}$/, function (key: string, _amount: string) {
   const s = auth();

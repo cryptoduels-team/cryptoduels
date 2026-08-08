@@ -456,7 +456,11 @@ When(/^el jugador deposita (\d+) USDC via vault\.deposit\(([\d_]+)n\)$/, functio
       s.eventsFired.push({ event: 'deposit', action: 'completed' });
       s.notifications.push({ type: 'balance-updated', payload: { balance: s.redisBalance } });
       return;
-    } catch (e) { /* fall through to BDD fallback */ }
+    } catch (e) {
+      // Production vault threw — propagate error so test fails RED
+      // (vault is always available in BDD worker, so any throw is a real failure)
+      throw e;
+    }
   }
 
   // BDD fallback (existing behavior for non-auth scenarios)
@@ -582,7 +586,11 @@ When(/^el jugador invoca vault\.withdraw\(([\d_]+)n\)$/, function (satoshis: str
       s.eventsFired.push({ event: 'withdraw', action: 'completed' });
       s.notifications.push({ type: 'balance-updated', payload: { balance: s.redisBalance } });
       return;
-    } catch (e) { /* fall through to BDD fallback */ }
+    } catch (e) {
+      // Production vault threw — propagate error so test fails RED
+      // (vault is always available in BDD worker, so any throw is a real failure)
+      throw e;
+    }
   }
 
   // BDD fallback (existing behavior)
