@@ -41,29 +41,6 @@ const BLACK_ADDR: `0x${string}` = '0x' + 'bb'.repeat(20) as `0x${string}`;
  *   AND  ambos reciben refund del prize pool (sin fee)
  */
 
-Then(
-  /el resultado es "draw" por draw_agreement/,
-  function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
-    const result = cs._result as { winner: null; reason: string; drawType?: string } | undefined;
-
-    if (!result) {
-      throw new Error('Expected _result for draw by agreement');
-    }
-
-    if (result.winner !== null) {
-      throw new Error('Expected winner = null (draw) but got ' + result.winner);
-    }
-
-    if (result.reason !== 'draw_agreement' && result.drawType !== 'draw_agreement') {
-      throw new Error(
-        'Expected draw_agreement but got reason="' + result.reason + '" drawType="' +
-        (result.drawType ?? 'undefined') + '"',
-      );
-    }
-  },
-);
-
 // ═══════════════════════════════════════════════════════════════════════
 // 14. ENGINE DETECTION — @critical
 // ═══════════════════════════════════════════════════════════════════════

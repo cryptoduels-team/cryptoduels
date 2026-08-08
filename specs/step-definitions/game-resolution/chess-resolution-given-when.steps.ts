@@ -81,6 +81,7 @@ Given(
     this.state._chess = new Chess();
     this.state._rlog  = [];
     this.state._mcount = 0;
+    this.state.chessGameState = { duelId: 'CHESS-DUEL-001' };
   },
 );
 
@@ -377,25 +378,15 @@ Given(
 
 /**
  * Scenario: Chess duel — empate por mutuo acuerdo
+ * These steps are now handled by ws-commands-when.ts via real production handlers.
+ * The Given step sets up a duelId for the handler-based steps.
  */
 
 Given(
   /P1 envía draw_offer/,
   function (this: { state: Record<string, unknown> }) {
     this.state._drawOffer = { from: WHITE_ADDR, accepted: false };
-  },
-);
-
-When(
-  /P2 acepta el draw_offer \(draw_accept\)/,
-  function (this: { state: Record<string, unknown> }) {
-    const cs = this.state as Record<string, unknown>;
-    const offer = cs._drawOffer as { from: `0x${string}`; accepted: boolean } | undefined;
-    if (!offer) throw new Error('No draw offer recorded');
-    if (offer.accepted) throw new Error('Draw already accepted');
-    offer.accepted = true;
-    // Set result as draw by agreement
-    cs._result = { winner: null, reason: 'draw_agreement', replayLog: cs._rlog, drawType: 'draw_agreement' };
+    this.state.chessGameState = { duelId: 'CHESS-DUEL-001' };
   },
 );
 
@@ -699,6 +690,7 @@ Given(
     this.state._chess = new Chess();
     this.state._rlog  = [];
     this.state._mcount = 0;
+    this.state.chessGameState = { duelId: 'CHESS-DUEL-001' };
   },
 );
 
@@ -709,6 +701,31 @@ Given(
     this.state._chess = new Chess();
     this.state._rlog  = [];
     this.state._mcount = 0;
+  },
+);
+
+/**
+ * Given step for new draw/resign scenarios: set up a chess game with
+ * N moves already played so the game is not in starting position.
+ */
+Given(
+  /la partida tiene (\d+) jugadas jugadas/,
+  function (this: { state: Record<string, unknown> }, count: number) {
+    _tsReset();
+    const chess = new Chess();
+    const log: { move: string; fen: string; ts: number }[] = [];
+    
+    // Play some opening moves
+    const openings = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'];
+    for (let i = 0; i < Math.min(count, openings.length); i++) {
+      if (!chess.move(openings[i])) break;
+      log.push({ move: openings[i], fen: chess.fen(), ts: Number(_tsBump(2_000)) });
+    }
+    
+    this.state._chess = chess;
+    this.state._rlog = log;
+    this.state._mcount = log.length;
+    this.state.chessGameState = { duelId: 'CHESS-DUEL-001' };
   },
 );
 

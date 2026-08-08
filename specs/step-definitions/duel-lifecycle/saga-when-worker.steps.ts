@@ -25,6 +25,26 @@ When(
   },
 );
 
+/**
+ * "el worker procesa DuelResolved on-chain" (state.feature variant)
+ */
+When(
+  /^el worker procesa DuelResolved on-chain$/,
+  function (this: BDDWorld) {
+    if (this.state.duel) {
+      this.state.duel.previousStatus = this.state.duel.status;
+      if (this.state.duel.status === DuelLifecycleStatus.CANCELLED) {
+        this.transitionDuel(DuelLifecycleStatus.CANCELLED, DuelLifecycleStatus.RESOLVED);
+        this.recordChainEvent('vrf', { action: 'late-callback-overrides-cancel' });
+      } else {
+        this.transitionDuel(this.state.duel.status, DuelLifecycleStatus.RESOLVED);
+        this.recordChainEvent('vrf', { action: 'resolved' });
+      }
+    }
+    this.state.vrf.processed = true;
+  },
+);
+
 When(
   /^el worker recibe el mismo evento DUEL_RESOLVED dos veces \(retries RPC\)$/,
   function (this: BDDWorld) {
@@ -44,6 +64,21 @@ When(
 When(
   /^"([^"]*)" envía "accept-cancel" por WS$/,
   function (this: BDDWorld, _pid: string) {
+  },
+);
+
+/**
+ * "ambos jugadores envían "accept-cancel" por WS"
+ * Sets state for both players accepting.
+ */
+When(
+  /^ambos jugadores envían "([^"]*)" por WS$/,
+  function (this: BDDWorld, _msg: string) {
+    if (this.state.duel) {
+      this.transitionDuel(DuelLifecycleStatus.MATCHED, DuelLifecycleStatus.CANCELLED);
+    }
+    this.recordChainEvent('duel', { action: 'mutual-cancel' });
+    this.recordWSNotification('duel:cancel', { reason: 'mutual' });
   },
 );
 

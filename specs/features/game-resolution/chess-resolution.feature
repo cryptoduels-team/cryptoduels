@@ -153,6 +153,66 @@ Feature: Resolucion de duelos de ajedrez
     Then se registra { event: "anti-cheat", action: "post-game-review", playerId: "postgame", engineMatch: "70%" }
     And si engineMatch > 90% → se marca como "post-game engine suspect" para revision manual
 
+  # ── NEW: P1 resign (blancas) — inverso del existente P2 resign ─────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess duel — P2 gana por resignacion (P1 se rinde, blancas)
+    Given un duelo Chess activo entre P1 (blancas) y P2 (negras)
+    And la partida tiene algunos movimientos ya jugados
+    When el jugador P1 se rinde
+    Then la partida termina con victoria para P2 por resign
+    And sessionManager envia mensaje WS "duel-resolved" a P2 { type: "chess", winner: "P2", method: "resign" }
+    And sessionManager envia mensaje WS "duel-resolved" a P1 { type: "chess", winner: "P2", method: "resign" }
+
+  # ── NEW: Draw offer rechazado ─────────────────────────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess — draw offer rechazado (duelo continua activo)
+    Given un duelo Chess activo entre P1 (blancas) y P2 (negras)
+    And la partida tiene 10 jugadas jugadas
+    And P1 envia draw_offer
+    When P2 rechaza el draw_offer (draw_reject)
+    Then el resultado es null (draw no aceptado)
+    And el duelo continua activo
+    And sessionManager envia mensaje WS "draw-offer-rejected" a P1 { type: "draw", from: "P1", status: "rejected" }
+
+  # ── NEW: Draw offer → accept + WS verify ─────────────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess — draw offer aceptado (mutuo acuerdo) + WS verify
+    Given un duelo Chess activo entre P1 (blancas) y P2 (negras)
+    And la partida tiene 10 jugadas jugadas
+    And P1 envia draw_offer
+    When P2 acepta el draw_offer (draw_accept)
+    Then el resultado es "draw" por draw_agreement
+    And sessionManager envia mensaje WS "duel-resolved" a P1 { type: "chess", result: "draw", method: "draw_agreement" }
+    And sessionManager envia mensaje WS "duel-resolved" a P2 { type: "chess", result: "draw", method: "draw_agreement" }
+
+  # ── NEW: Cross-accept reject (solo el offerer puede aceptar) ─────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess — cross-accept reject (P2 ofrece, P1 intenta aceptar)
+    Given un duelo Chess activo entre P1 (blancas) y P2 (negras)
+    And la partida tiene 10 jugadas jugadas
+    And P2 envia draw_offer
+    When P1 intenta aceptar el draw_offer (draw_accept)
+    Then el worker rechaza el cross-accept
+    And el duelo continua activo
+    And sessionManager envia mensaje WS "draw-offer-error" a P1 { type: "draw", error: "not_your_offer", from: "P2" }
+
+  # ── NEW: Doble resignacion — primer resign gana ─────────────────────
+
+  @bdd @game-resolution @chess
+  Scenario: Chess — doble resignacion (primer resign gana)
+    Given un duelo Chess activo entre P1 (blancas) y P2 (negras)
+    And la partida tiene algunos movimientos ya jugados
+    When P1 se rinde primero
+    And P2 se rinde segundos (despues de P1)
+    Then la partida termina con victoria para P2 por resign
+    And el segundo resign se ignora (solo cuenta el primero)
+    And sessionManager envia mensaje WS "duel-resolved" a P1 { type: "chess", result: "lost", method: "resign" }
+    And sessionManager envia mensaje WS "duel-resolved" a P2 { type: "chess", winner: "P2", method: "resign" }
+
   # ── NEW: resolveSkillDuel on-chain flow ──────────────────────────────
 
   @bdd @game-resolution @chess

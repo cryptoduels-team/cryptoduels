@@ -39,6 +39,7 @@ Before(
       removeResult: null,
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
+      testCapa1: null,
       duel: null,
       vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0, pending: false, timeoutMs: 0, timedOut: false, mappingStored: false },
       cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },
@@ -108,7 +109,32 @@ Before(
     resetEventCounter();
 
     try {
-      this.state.worker = (await import('../../apps/worker/tests/bdd-helpers.js')).bootBDDWorker();
+      const bddWorker = await import('../../apps/worker/tests/bdd-helpers.js').then(m => m.bootBDDWorker());
+      this.state.worker = bddWorker;
+      // Wire Capa 1 services into testCapa1 for lifecycle scenarios (B2)
+      this.state.testCapa1 = {
+        duelState: bddWorker.duelState,
+        bus: bddWorker.bus,
+        sessionManager: bddWorker.sessionManager,
+        deliveryManager: bddWorker.deliveryManager,
+      };
+      // P2b-1: sync auth state (from bdd-auth-state singleton) into vault for deposit/withdraw/balance BDD tests
+      try {
+        const authState = getAuthState();
+        if (typeof authState.usdcBalance === 'number' && authState.usdcBalance > 0 ||
+            typeof authState.redisBalance === 'number' && authState.redisBalance > 0) {
+          bddWorker.vault.seedUsdcBalance('0x0000000000000000000000000000000000000001' as `0x${string}`,
+            BigInt((authState.usdcBalance ?? 0) * 1_000_000));
+          bddWorker.vault.seedVaultBalance('0x0000000000000000000000000000000000000001' as `0x${string}`,
+            BigInt((authState.redisBalance ?? 0) * 1_000_000));
+        }
+        if (authState.hasActiveDuel === true) {
+          bddWorker.vault.setPlayerInDuel('0x0000000000000000000000000000000000000001' as `0x${string}`, true);
+        }
+        if (typeof authState.vaultMinWithdraw === 'number' && authState.vaultMinWithdraw > 0) {
+          bddWorker.vault.minWithdrawAmount = BigInt(authState.vaultMinWithdraw * 1_000_000);
+        }
+      } catch (_) { /* vault sync is best-effort */ }
     } catch (error) {
       throw new Error(
         `Failed to boot BDD worker: ${error instanceof Error ? error.message : String(error)}`,
@@ -212,6 +238,22 @@ After(
     } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
     try {
       if (this.state.worker) { await this.state.worker.cleanup(); }
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    // Capa 1 explicit cleanup (B2): session close, delivery reset, bus teardown
+    try {
+      if (this.state.testCapa1?.sessionManager) {
+        this.state.testCapa1.sessionManager.closeAll(1000, 'bdd-after-cleanup');
+      }
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    try {
+      if (this.state.testCapa1?.deliveryManager) {
+        this.state.testCapa1.deliveryManager.reset();
+      }
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    try {
+      if (this.state.testCapa1?.bus) {
+        this.state.testCapa1.bus.removeAllListeners();
+      }
     } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
     try {
       if (this.state.redisWorker) { await this.state.redisWorker.cleanup(); this.state.redisWorker = null; }
