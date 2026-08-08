@@ -51,7 +51,7 @@ El filtro senior **NO** es un gate exclusivo de R3. Es una lente activa en R0, R
 
 Si la respuesta es no en cualquier ronda → finding clasificado por severidad y **resuelto en la ronda actual**, no diferido. R3 mantiene el gate de cierre formal con las 9 preguntas, pero el espíritu se aplica desde R0.
 
-### 2. NO diferir issues pre-existentes ni "out of scope"
+### 2. Anti-aplazamiento (ponytail: tueste al tocarlo)
 
 Si en cualquier ronda detectas un bug, error, anti-patrón, validación faltante, error handling silencioso o cualquier defecto de calidad en un archivo tocado por el diff o por los fixes que aplicas durante el review:
 
@@ -59,7 +59,9 @@ Si en cualquier ronda detectas un bug, error, anti-patrón, validación faltante
 - **NO** lo etiquetes "fuera del scope del diff" para ignorar.
 - **NO** lo etiquetes "no introducido por este batch" para esquivar.
 
-**Lo resuelves en la ronda actual.** El review no es un filtro de "¿el diff introduce regresiones?", es un gate de "¿el código tocado está al estándar enterprise 2026?". Cualquier excepción (problema demasiado grande para esta ronda) requiere ASK explícito al director y queda registrada en Engram con `tech-debt/{módulo}/{slug}` antes de avanzar.
+**Lo resuelves en la ronda actual.** El review no es un filtro de "¿el diff introduce regresiones?", es un gate de "¿el código tocado está al estándar enterprise 2026?". Si tocas un archivo, lo dejas mejor de como lo encontraste — esa es la regla más simple y la que evita que la deuda técnica se acumule con intereses compuestos. CryptoDuels demostró que los errores TS se acumulan (57 en PR #966) cuando nadie los paga al tocarlos.
+
+Cualquier excepción (problema demasiado grande para esta ronda) requiere ASK explícito al director con dos opciones: "¿lo arreglo ahora (~X min) o lo registro en tech-debt?" Si el director acepta tech-debt, queda registrado en Engram con `tech-debt/{módulo}/{slug}` y fecha antes de avanzar.
 
 Esto también aplica a la tabla de severidad: aunque MEDIUM diga "fix en ronda siguiente", si bloquea el flujo del review o se cruza con tests/refactor en curso, **se resuelve YA**.
 

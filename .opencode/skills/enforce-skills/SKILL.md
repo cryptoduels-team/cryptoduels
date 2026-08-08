@@ -1,7 +1,7 @@
 ---
 name: enforce-skills
-version: "3.1.0"
-verified: 2026-07-22
+version: "3.2.0"
+verified: 2026-08-08
 description: >-
   Pipeline unificado: carga skills + grill gate + TDD + SDD.
   Orchestrator delega todo via task(). Usar como /enforce-skills <tarea>.
@@ -19,6 +19,19 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, Task
 Orchestrator es COORDINATOR — delega TODO via `task()`. NUNCA lee skills inline, NUNCA escribe código, NUNCA ejecuta tests.
 
 **Pipeline**: P0-P4 inline → P5 delegar → P6 question → P6.5-P11 delegar → P12-P13 inline. Termina en P13. No ejecuta enterprise-review/ship automáticamente.
+
+## Regla de anti-aplazamiento (ponytail: tueste al tocarlo)
+
+Si tocas un archivo, y ese archivo tiene un bug, error TS, anti-patrón, validación faltante, o cualquier cosa que un senior de Apple no dejaría pasar:
+
+**Lo arreglas. Ahora. En este PR.** No "lo dejo para otro PR", no "es pre-existente", no "mejor no tocarlo". Eso es aplazar deuda técnica con intereses compuestos. CryptoDuels ya demostró que los errores se acumulan hasta requerir bulk-fixes de 57 errores (PR #966). La deuda que no pagas hoy la pagas con intereses mañana.
+
+Excepción única: el problema es demasiado grande para este PR (refactor mayor, cambio de API, cambio de arquitectura). Entonces:
+1. **ASK** al usuario con el coste estimado
+2. Si acepta diferir → registrar en Engram `tech-debt/{módulo}/{slug}` con fecha
+3. Si rechaza → lo arreglas ahora
+
+Esta regla se aplica en **P5** (Brief: si ves que el scope ignora un pre-existing en un archivo tocado, páralo), **P9** (GREEN: al deep-read antes de editar, arreglas lo que encuentres), y **P10** (REFACTOR: el código que tocas lo dejas mejor de como lo encontraste).
 
 ## Clasificación de complejidad (P1)
 
@@ -99,24 +112,28 @@ Presentar brief + clasificación. No escribir código hasta confirmación.
 
 ## Paso 6.5: Grill Gate
 
-**Saltar TRIVIAL. SUSTANCIAL siempre. MODERADO si `grill: needed`.** DELEGAR a `general`. Lee `grill-with-docs/SKILL.md`.
+**Saltar TRIVIAL. SUSTANCIAL siempre. MODERADO si `grill: needed`.**
 
-```
-Grill Gate de alineación. Tarea: {desc} | Brief: {P5} | CONTEXT.md: {path}
-Preguntas una a la vez, validar terminología, edge cases, actualizar CONTEXT.md inline,
-ADRs solo si los 3 criterios se cumplen.
-Devuelve: decisiones, CONTEXT.md, ADRs, edge cases.
-```
+**El orquestador pregunta AL USUARIO directamente.** NO delega a un sub-agente. El orquestador lee `grill-with-docs/SKILL.md` como guía interna y formula preguntas claras al usuario.
 
-**Reglas**: (1) una pregunta a la vez; (2) walk decision tree; (3) recommended answer; (4) facts en codebase, decisiones del usuario; (5) no implementar hasta shared understanding.
+La interacción sigue estas reglas:
 
-**Output → P8**: decisiones → sdd-explore/propose; CONTEXT.md → spec; ADRs → sdd-design; edge cases → sdd-tasks. Pasar referencias (topic keys, path), NO contenido inline.
+1. **Una pregunta a la vez.** Haces una pregunta, el usuario responde, procesas, y haces la siguiente. No lances 5 preguntas juntas.
 
-**Test Plan (pactar seams antes de tests)**: El grill debe devolver una sección "Test Plan" al spec (P8) con:
-- Lista explícita de **seams** (interfaces públicas) que se van a probar
-- Justificación breve de cada seam (por qué se prueba ahí)
-- Los seams son el **contrato** del P7.2: el sub-agente de tests solo escribe tests en esos seams, NO inventa nuevos.
-- Anti-patterns de tests (implementation-coupled, tautological, horizontal slicing) → ver P7.2.
+2. **Preguntas en términos simples.** Piensa como un ingeniero de Apple o Microsoft que tiene que explicarle el feature a un PM que no es técnico. Evita jerga de framework. Habla de lo que el usuario quiere conseguir, edge cases reales, y riesgos del feature. Ejemplos de ángulos:
+   - "¿Qué esperas que pase si el jugador X hace Y antes de Z?"
+   - "Si la conexión se cae justo aquí, ¿qué debería pasar?"
+   - "¿Hay un límite de veces que alguien puede hacer esto?"
+   - "¿Cuánto crees que debería costar implementar esto? Si es mucho, ¿hay una versión más simple que valga la pena?"
+   - "¿Algún caso raro donde esto no debería funcionar?"
+
+3. **Recommended answer.** Siempre ofrece tu recomendación con trade-offs explícitos. "Yo haría X porque Y. La alternativa Z es más simple pero pierde W."
+
+4. **Facts sobre código, decisiones sobre el feature.** Las preguntas técnicas las respondes tú (búscalas). Las preguntas de dirección, scope, y trade-offs de producto se las preguntas al usuario.
+
+5. **No implementar hasta shared understanding.** No escribas código hasta que el usuario haya respondido todas las preguntas del grill y estés seguro de que ambos entendéis lo mismo.
+
+6. **Output del grill** (lo guardas al final): decisiones del usuario → `sdd-explore/propose`; edge cases → `sdd-tasks`; test seams → `sdd-spec`. Pasa topic keys, no contenido inline.
 
 ## Paso 7: TDD RED
 
@@ -267,7 +284,7 @@ Criterios:
 
 ### Regla anti-aplazamiento
 
-Bug/anti-patron/code smell en archivo que estás tocando → **RESUÉLVLO**. No etiquetar "pre-existente"/"fuera del scope". Excepción: problema demasiado grande → ASK al director + Engram `tech-debt/{modulo}/{slug}`.
+Ver la regla al inicio del pipeline. Al tocar código en P9/P10: si hay un bug, error TS, o anti-patrón en el archivo que estás editando, **lo arreglas en este PR**. No lo etiquetes "pre-existente" para diferir. Excepción: ASK al director + Engram `tech-debt/{module}/{slug}` si el fix es demasiado grande.
 
 ### Validación avanzada (opcional)
 
@@ -367,7 +384,7 @@ Fail-forward (Engram, LSP, SDD), fail-stop (tests, rama git).
 11. SDD artifacts se reúsan
 12. Engram: P4 genérico, P7.1 módulo test, P9 módulo edición, P13 guardar
 13. Context7 prioritario (no TRIVIAL, no skills frescas)
-14. NO diferir pre-existing (ver anti-aplazamiento)
+14. Anti-aplazamiento (ponytail): si tocas un archivo, arreglas sus bugs/pre-existing en este PR. No diferir.
 15. Narrativa P12 obligatoria MODERADO+
 16. No sobre-ingeniería — clasificar P1 primero
 17. Pipeline termina P13 — question tool post-mem_save
