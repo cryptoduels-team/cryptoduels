@@ -15,9 +15,10 @@
 import { World } from '@cucumber/cucumber';
 import type { IWorldOptions } from '@cucumber/cucumber';
 import { bootBDDWorker } from '../../apps/worker/tests/bdd-helpers.js';
-import type { BDDPlayer, MatchResult } from '../../apps/worker/tests/bdd-helpers.js';
-import type { IMatchmakingQueue } from '../../apps/worker/src/infra/interfaces.js';
+import type { BDDPlayer, BDDWorker, TestableDuelState, TestableSessionManager, TestableDeliveryManager } from '../../apps/worker/tests/bdd-helpers.js';
+import type { IMatchmakingQueue, MatchResult } from '../../apps/worker/src/infra/interfaces.js';
 import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
+import type { TypedEventBus } from '../../apps/worker/src/infra/event-bus.js';
 import type { MatchEventLog } from '../step-definitions/shared/types.js';
 import type { ChessGameManager } from '../../apps/worker/src/chess/game-manager.js';
 import type { ChessGameResult } from '../../apps/worker/src/chess/types.js';
@@ -154,7 +155,16 @@ export interface BDDWorldState {
   /** Event processing log for assertions. */
   eventLog: MatchEventLog;
   /** The BDD worker instance (queued or null). */
-  worker: { readonly matchmaking: IMatchmakingQueue; readonly duelCreator: DuelCreator; readonly cleanup: () => Promise<void> } | null;
+  worker: BDDWorker | null;
+
+  // ── Capa 1 same-process services (B1) ────────────────────────────
+  /** Convenience access to Capa 1 testable services for lifecycle scenarios. */
+  testCapa1: {
+    duelState: TestableDuelState | null;
+    bus: TypedEventBus | null;
+    sessionManager: TestableSessionManager | null;
+    deliveryManager: TestableDeliveryManager | null;
+  } | null;
 
   // ── Lifecycle fields (02-duel-lifecycle) ───────────────────────
   /** Detailed duel state for lifecycle scenarios. */
@@ -319,6 +329,7 @@ export class BDDWorld extends World {
       removeResult: null,
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
+      testCapa1: null,
       duel: null,
       vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0, pending: false, timeoutMs: 0, timedOut: false, mappingStored: false },
       cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },

@@ -39,6 +39,7 @@ Before(
       removeResult: null,
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
+      testCapa1: null,
       duel: null,
       vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0, pending: false, timeoutMs: 0, timedOut: false, mappingStored: false },
       cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },
@@ -108,7 +109,15 @@ Before(
     resetEventCounter();
 
     try {
-      this.state.worker = (await import('../../apps/worker/tests/bdd-helpers.js')).bootBDDWorker();
+      const bddWorker = await import('../../apps/worker/tests/bdd-helpers.js').then(m => m.bootBDDWorker());
+      this.state.worker = bddWorker;
+      // Wire Capa 1 services into testCapa1 for lifecycle scenarios (B2)
+      this.state.testCapa1 = {
+        duelState: bddWorker.duelState,
+        bus: bddWorker.bus,
+        sessionManager: bddWorker.sessionManager,
+        deliveryManager: bddWorker.deliveryManager,
+      };
     } catch (error) {
       throw new Error(
         `Failed to boot BDD worker: ${error instanceof Error ? error.message : String(error)}`,
@@ -212,6 +221,22 @@ After(
     } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
     try {
       if (this.state.worker) { await this.state.worker.cleanup(); }
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    // Capa 1 explicit cleanup (B2): session close, delivery reset, bus teardown
+    try {
+      if (this.state.testCapa1?.sessionManager) {
+        this.state.testCapa1.sessionManager.closeAll(1000, 'bdd-after-cleanup');
+      }
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    try {
+      if (this.state.testCapa1?.deliveryManager) {
+        this.state.testCapa1.deliveryManager.reset();
+      }
+    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    try {
+      if (this.state.testCapa1?.bus) {
+        this.state.testCapa1.bus.removeAllListeners();
+      }
     } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
     try {
       if (this.state.redisWorker) { await this.state.redisWorker.cleanup(); this.state.redisWorker = null; }

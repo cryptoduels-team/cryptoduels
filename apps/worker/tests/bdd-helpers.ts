@@ -9,8 +9,38 @@ import { NonceQueue } from '../src/operator/nonce-queue.js';
 import { createBDDMockRedis } from './bdd-mock-redis.js';
 import { NonceManager } from '../src/auth/nonce.js';
 import { createMockConfig, TestableSiweVerifier } from '../../../specs/support/bdd-auth-fixtures.js';
+// ── Capa 1 testable services (same-process BDD infrastructure) ───────────────
+import { TypedEventBus } from '../src/infra/event-bus.js';
+import { TestableSessionManager } from './bdd-session-manager.js';
+import { TestableDeliveryManager } from './bdd-delivery-manager.js';
+import { TestableDuelState, type DuelStatus } from './bdd-testable-duel-state.js';
+import { FakeSocket, createFakeSocket, type FakeSocketMessage } from './bdd-fake-ws.js';
 
-export type { MatchResult };
+// ── Re-exports for BDD step definitions ─────────────────────────────────────
+
+export type { FakeSocket, FakeSocketMessage };
+export { createFakeSocket };
+export type { TestableSessionManager, TestableDeliveryManager, TestableDuelState, DuelStatus };
+
+// ── BDDWorker interface (A5) ────────────────────────────────────────────────
+
+/**
+ * Full BDD worker containing both production bridges (matchmaking, duelCreator)
+ * and same-process testable services (duelState, bus, sessionManager, deliveryManager).
+ *
+ * Backward-compatible: existing consumers read only matchmaking/duelCreator/cleanup.
+ */
+export interface BDDWorker {
+  // Existing (backward-compatible)
+  readonly matchmaking: MatchmakingQueue;
+  readonly duelCreator: DuelCreator;
+  readonly cleanup: () => Promise<void>;
+  // New Capa 1 services
+  readonly duelState: TestableDuelState;
+  readonly bus: TypedEventBus;
+  readonly sessionManager: TestableSessionManager;
+  readonly deliveryManager: TestableDeliveryManager;
+}
 
 function _notImplemented(name: string): never {
   throw new Error(`NotImplemented: ${name}() is not mocked in BDD helpers`);
@@ -81,17 +111,14 @@ export function createBDDPlayer(
   return { address, tierId, gameType };
 }
 
-// ── Worker boot ──────────────────────────────────────────────────────
+// ── Worker boot (extended with Capa 1 services) ──────────────────────
 
 /**
- * Boot a BDD-ready worker with in-memory matchmaking and mocked RPC.
- * Returns { matchmaking, duelCreator, cleanup } — no chain I/O.
+ * Boot a BDD-ready worker with in-memory matchmaking, mocked RPC, and Capa 1
+ * same-process testable services (A1–A5).
+ * Returns BDDWorker with all 7 fields.
  */
-export function bootBDDWorker(): {
-  matchmaking: MatchmakingQueue;
-  duelCreator: DuelCreator;
-  cleanup: () => Promise<void>;
-} {
+export function bootBDDWorker(): BDDWorker {
   const matchmaking = new MatchmakingQueue();
 
   const duelCreator = new DuelCreator(
@@ -110,7 +137,27 @@ export function bootBDDWorker(): {
     } as Config,
   );
 
-  return { matchmaking, duelCreator, cleanup: () => matchmaking.clear() };
+  // Capa 1: same-process testable services (order: session → delivery → duelState → bus)
+  const sessionManager = new TestableSessionManager();
+  const deliveryManager = new TestableDeliveryManager(sessionManager);
+  const duelState = new TestableDuelState();
+  const bus = new TypedEventBus();
+
+  return {
+    matchmaking,
+    duelCreator,
+    cleanup: async () => {
+      sessionManager.closeAll(1000, 'test-cleanup');
+      deliveryManager.reset();
+      duelState.reset();
+      bus.removeAllListeners();
+      await matchmaking.clear();
+    },
+    duelState,
+    bus,
+    sessionManager,
+    deliveryManager,
+  };
 }
 
 // ── BDD Auth SIWE helper ─────────────────────────────────────────────
