@@ -181,14 +181,19 @@
   --dice-face-highlight: rgba(255, 255, 255, 0.06);
   --dice-dot-shadow: rgba(0, 0, 0, 0.15);
 
-  /* Shadows — Apple dark mode layered approach (multiple layers, tinted top) */
-  --shadow-sm: 0 1px 2px rgba(16, 185, 129, 0.06), 0 1px 3px rgba(0, 0, 0, 0.18);
+  /* Shadows — Apple dark mode layered approach (multiple layers, tinted top)
+   *
+   * Depth layers use emerald-tinted near-black (#02100b = rgba(2,16,11))
+   * instead of pure black. This avoids a flat grey cast while keeping the
+   * multi-layer depth illusion intact — the chromatic shift toward the accent
+   * hue is imperceptible at these opacities but eliminates zero-chroma black. */
+  --shadow-sm: 0 1px 2px rgba(16, 185, 129, 0.06), 0 1px 3px rgba(2, 16, 11, 0.18);
   --shadow-md:
-    0 2px 4px rgba(16, 185, 129, 0.04), 0 4px 8px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.14);
+    0 2px 4px rgba(16, 185, 129, 0.04), 0 4px 8px rgba(2, 16, 11, 0.12), 0 8px 16px rgba(2, 16, 11, 0.14);
   --shadow-lg:
-    0 4px 8px rgba(16, 185, 129, 0.06), 0 8px 16px rgba(0, 0, 0, 0.1), 0 16px 32px rgba(0, 0, 0, 0.12),
-    0 32px 64px rgba(0, 0, 0, 0.14);
-  --shadow-hover: 0 4px 8px rgba(16, 185, 129, 0.05), 0 8px 24px rgba(0, 0, 0, 0.15);
+    0 4px 8px rgba(16, 185, 129, 0.06), 0 8px 16px rgba(2, 16, 11, 0.1), 0 16px 32px rgba(2, 16, 11, 0.12),
+    0 32px 64px rgba(2, 16, 11, 0.14);
+  --shadow-hover: 0 4px 8px rgba(16, 185, 129, 0.05), 0 8px 24px rgba(2, 16, 11, 0.15);
   --shadow-glow-accent: 0 0 24px rgba(16, 185, 129, 0.4);
   --shadow-glow-danger: 0 0 20px rgba(244, 63, 94, 0.15);
   --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.05);

@@ -1,5 +1,29 @@
 import '@testing-library/jest-dom/vitest';
 
+// jsdom doesn't implement matchMedia (used by MagneticButton, responsive
+// hooks, etc.). Returns a MediaQueryList with matches=true for hover queries
+// so pointer-driven interactive components (magnetic buttons, hover effects)
+// can initialise in tests. Consumer code should already guard touch/devices
+// at the environment boundary; the test mock keeps them unblocked.
+if (typeof window.matchMedia !== 'function') {
+  window.matchMedia = (query: string) => ({
+    matches: query.includes('hover'),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  });
+}
+
+// Ensure the root element declares color-scheme: dark so OS-level controls
+// (scrollbars, form elements) render in dark mode. The root layout already
+// sets this via Tailwind/globals, but jsdom doesn't parse CSS. We set both
+// the attribute and the style so getComputedStyle reads color-scheme: dark.
+document.documentElement.style.setProperty('color-scheme', 'dark');
+
 // ResizeObserver polyfill — jsdom doesn't ship it, but cmdk + several Radix
 // primitives (Popover, Tooltip, ScrollArea) instantiate one at mount time and
 // crash with "ResizeObserver is not defined" otherwise. A no-op stub is enough
