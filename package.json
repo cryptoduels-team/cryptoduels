@@ -5,6 +5,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.6",
     "@cucumber/cucumber": "^13.2.0",
+    "simple-git-hooks": "^2.11.1",
     "turbo": "^2.10.8",
     "tsx": "^4.23.5",
     "typescript": "~6.0.3",
@@ -24,7 +25,12 @@
     "test:bdd": "node scripts/run-bdd.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
-    "mutation:web": "pnpm --filter web run test:mutation"
+    "mutation:web": "pnpm --filter web run test:mutation",
+    "type-check": "turbo run type-check",
+    "postinstall": "simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm type-check"
   },
   "packageManager": "pnpm@11.11.0"
 }
