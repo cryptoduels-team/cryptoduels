@@ -121,7 +121,13 @@ actual (YYYY-Www) y tiene menos de 7 dias: SKIP. Reporta
 2. Ejecuta mem_review(action: "list", limit: 20) para memorias stale.
    (Nota: mem_review requiere action y limit. observation_id es opcional
    solo para action: "mark_reviewed".)
-3. Despacha 1 sub-agente "Context Reader" con este prompt:
+3. Ejecuta timeline de las 3 memorias más recientes del contexto para
+   entender la cronología reciente:
+   ```bash
+   engram timeline <obs_id> --before 3 --after 3
+   ```
+   (repite para 2-3 IDs de las sesiones más recientes del mem_context)
+4. Despacha 1 sub-agente "Context Reader" con este prompt:
 
    "Lee el contexto de Engram del proyecto CryptoDuels y devuelve SOLO un
    resumen estructurado de maximo 500 palabras:
@@ -130,17 +136,61 @@ actual (YYYY-Www) y tiene menos de 7 dias: SKIP. Reporta
    - Clusters activos: topic_keys agrupados por prefix (architecture/*,
      bugfix/*, etc.)
    - Actividad reciente: ultimas sesiones y topics tocados
+   - Timeline reciente: resumen de las 2-3 lineas de tiempo alrededor
+     de las memorias clave (que paso antes/despues de cada una)
    - Total estimado de memorias por cluster
    Formato del resumen:
    - Stale memories: <lista>
    - Active clusters: <lista con conteos>
    - Recent activity: <resumen de ultimos 7 dias>
+   - Timeline highlights: <eventos clave y su secuencia>
    NO incluyas contenido completo de las memorias. SOLO el resumen."
 
-4. Guarda el resumen del Context Reader — lo pasaras a los Memory
+5. Guarda el resumen del Context Reader — lo pasaras a los Memory
    Reviewers en Fase 2. NO lo vuelvas a leer ni expandir.
-5. NO crees rama — Orca ya te pone en un worktree con su propia rama.
+6. NO crees rama — Orca ya te pone en un worktree con su propia rama.
    Trabaja directamente en la rama del worktree.
+
+### Fase 0.5: Conflicts scan semántico
+
+Ejecuta el escáner automático de contradicciones de Engram. Este comando
+usa un LLM para comparar el contenido de TODAS las memorias y detectar
+contradicciones que los Memory Reviewers (Fase 2) no encontrarían porque
+comparan solo dentro del mismo cluster.
+
+```bash
+# Escanear en modo dry-run primero para ver qué se detectaría
+engram conflicts scan --project cryptoduels --semantic --dry-run --max-insert 50 --max-semantic 20 2>&1
+```
+
+**Interpretación del output**:
+- Si el output muestra candidatos a conflicto `(candidate)`: revisar manualmente
+  los pares propuestos y decidir si aplicar con `--apply`
+- Si el output muestra `scan completed — no candidates found`: skip, no hay nada
+  que aplicar
+- Si falla porque `ENGRAM_AGENT_CLI` no está configurado: skip con warning,
+  no bloquee la automatización
+
+**Gate de calidad** (solo si hay candidatos):
+1. Si hay ≤ 5 candidatos y todos tienen score alto → aplicar auto:
+   ```bash
+   engram conflicts scan --project cryptoduels --semantic --apply --max-insert 50 --max-semantic 20 2>&1
+   ```
+2. Si hay > 5 candidatos → NO aplicar automáticamente. Incluir la lista
+   de candidatos en el issue final como "Propuestos por conflicts scan"
+   para revisión manual.
+3. Si el scan falla por timeout o error de API → no bloquear, continuar.
+
+**Nota técnica**: `--max-insert 50` limita el número de nuevas relaciones
+que puede crear. `--max-semantic 20` limita cuántos pares analiza con LLM.
+Si el total de memorias es grande (>1000 en cryptoduels), ajusta estos
+límites para no saturar. Valores por defecto seguros: max-insert=50,
+max-semantic=20.
+
+**Regla**: el conflicts scan es complementario a los Memory Reviewers. Los
+Reviewers buscan supersedes/duplicados dentro de clusters. El scan busca
+contradicciones cross-cluster que los humanos (o sub-agentes por cluster)
+no detectarían.
 
 ### Fase 1: Identificar clusters
 
@@ -419,7 +469,16 @@ El body del issue debe contener:
 3. Seccion "Conflicts flagged for human review":
    - Lista de conflictos con IDs, titles, y motivo del conflicto
    - Estos requieren decision humana sobre cual memoria es correcta
-4. Seccion "Memories marked as reviewed":
+4. Seccion "Conflicts scan findings" (si se ejecuto Fase 0.5):
+   - Resultado del `conflicts scan --semantic`:
+     - "No candidates found" si no detecto nada
+     - "Auto-applied N relations" si se aplicaron automaticamente
+     - "N candidates pending review" si hay >5 candidatos pendientes
+   - Incluir la lista de candidatos propuestos por el scan con IDs
+5. Seccion "Timeline highlights" (de Fase 0):
+   - Eventos clave de las ultimas semanas detectados via engram timeline
+   - Secuencias notables (ej: "el bugfix X ocurrio 2 dias despues del deploy Y")
+6. Seccion "Memories marked as reviewed":
    - Lista de memories stale que se verificaron como validas
 5. Seccion "Duplicates found":
    - Lista de pares duplicados con IDs
@@ -439,7 +498,7 @@ mem_save(
   title: "Weekly memory review <YYYY-MM-DD>",
   type: "pattern",
   topic_key: "automation/memory-review/YYYY-Www",
-  content: "**What**: Weekly memory hygiene review executed\n**Why**: Prevent stale/superseded memories from polluting search results\n**Where**: Engram persistent memory\n**Learned**: <hallazgos clave del review - cuantos stale, cuantos superseded, conflictos detectados>"
+  content: "**What**: Weekly memory hygiene review executed\n**Why**: Prevent stale/superseded memories from polluting search results\n**Where**: Engram persistent memory\n**Learned**: <hallazgos clave del review - cuantos stale, cuantos superseded, conflictos detectados, resultados del conflicts scan, timeline highlights>"
 )
 ```
 
@@ -459,5 +518,5 @@ saltada" y terminar.
 | ... | ... | ... | ... | ... | ... | ... |
 
 Totales: N clusters, N memories, N reviewed, N superseded, N conflicts,
-N duplicates, N human review
+N duplicates, N human review, N conflicts scan (auto N / pending N)
 Estado terminal: Issue #N creado | Sin cambios (memoria al dia) | ABORTED.
