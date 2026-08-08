@@ -422,6 +422,8 @@ describe('gameReducer · property-based invariants', () => {
         //  - queue:joined from resolved  → resolved → searching (play-again)
         //  - queue:joined from searching → searching → searching (no actual regression
         //    in PHASE_ORDER but covered by the strict `after >= prev` short-circuit)
+        //  - queue:left from offered       → offered → idle (bot offer declined /
+        //    timer expired — legitimate Property #8 server flow)
         const isLegitRegression =
           action.type === 'RESET' ||
           action.type === 'RESET_MATCH' ||
@@ -429,7 +431,8 @@ describe('gameReducer · property-based invariants', () => {
             (action.payload.type === 'duel:cancelled' ||
               action.payload.type === 'duel:force_cancelled' ||
               (action.payload.type === 'error' && state.matchPhase === 'searching') ||
-              (action.payload.type === 'queue:joined' && state.matchPhase === 'resolved')));
+              (action.payload.type === 'queue:joined' && state.matchPhase === 'resolved') ||
+              (action.payload.type === 'queue:left' && state.matchPhase === 'offered')));
         expect(isLegitRegression).toBe(true);
       }),
       { numRuns: 100 },
