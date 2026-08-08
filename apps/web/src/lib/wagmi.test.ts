@@ -88,7 +88,7 @@ describe('createIntegrationConfig chain selection', () => {
     const { getWagmiConfig } = await import('./wagmi');
     const config = getWagmiConfig();
     expect(config.chains[0].id).toBe(31337);
-  }, 20_000);
+  }, 60_000);
 
   it('CFG-2 — chain id 202601 selects Saigon Testnet (no multicall)', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');

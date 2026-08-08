@@ -1,12 +1,16 @@
 'use client';
 
 import { m, useMotionValue, useSpring, useTransform } from 'motion/react';
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
-interface MagneticButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface MagneticButtonProps {
   children: ReactNode;
   /** Strength of the magnetic pull (0-1). Default 0.3 */
   strength?: number;
+  className?: string;
+  disabled?: boolean;
+  onClick?: React.ButtonHTMLAttributes<HTMLButtonElement>['onClick'];
+  'data-testid'?: string;
 }
 
 /** Magnetic button that follows the cursor with spring physics.
@@ -21,7 +25,9 @@ export function MagneticButton({
   children,
   strength = 0.3,
   className,
-  ...props
+  disabled,
+  onClick,
+  'data-testid': testId,
 }: MagneticButtonProps) {
   const ref = useRef<HTMLButtonElement>(null);
 
@@ -76,6 +82,9 @@ export function MagneticButton({
       style={{ x: springX, y: springY, scale }}
       className={className}
       data-magnetic
+      disabled={disabled}
+      onClick={onClick}
+      data-testid={testId}
     >
       {children}
     </m.button>

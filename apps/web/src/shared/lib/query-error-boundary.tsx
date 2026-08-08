@@ -1,7 +1,7 @@
 'use client';
 
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
-import { unstable_catchError as catchError, type ErrorInfo } from 'next/error';
+import { catchError, type ErrorInfo } from 'next/error';
 
 export interface ErrorFallbackConfig {
   title?: string;
@@ -16,7 +16,7 @@ export type ErrorFallbackRenderer = (
 
 export function QueryErrorFallback(
   props: { title?: string },
-  { unstable_retry: retry }: ErrorInfo,
+  { retry }: ErrorInfo,
 ) {
   return (
     <QueryErrorResetBoundary>
@@ -43,7 +43,7 @@ export function createErrorFallback(config: ErrorFallbackConfig): ErrorFallbackR
 
   return function ErrorFallback(
     _props: Record<string, never>,
-    { unstable_retry: retry }: ErrorInfo,
+    { retry }: ErrorInfo,
   ) {
     if (onError) {
       onError(undefined);
