@@ -66,7 +66,7 @@ function makeBotDeps(
       } as unknown as DuelCreator),
     sessions,
     publicClient: {
-      readContract: overrides.readContract ?? vi.fn().mockResolvedValue(TIER_AMOUNT * 10n),
+      readContract: overrides.readContract ?? vi.fn().mockResolvedValue(TIER_AMOUNT! * 10n),
     } as unknown as BotDeps['publicClient'],
     config: {
       vaultAddress: '0xVault00000000000000000000000000000000000',
@@ -144,7 +144,7 @@ describe('bot-consent-wiring · buildConsentDeps', () => {
 
   it('CW.T15 — accept proceeds when balance is sufficient at accept time', async () => {
     const matchmaking = new MatchmakingQueue();
-    const readContract = vi.fn().mockResolvedValue(TIER_AMOUNT * 10n);
+    const readContract = vi.fn().mockResolvedValue(TIER_AMOUNT! * 10n);
     const deps = makeBotDeps({ matchmaking, readContract });
     const consentDeps = buildConsentDeps(deps);
 

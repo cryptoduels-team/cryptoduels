@@ -114,7 +114,7 @@ export class TestableSiweVerifier {
     messageStr: string,
     signature: string,
     expectedNonce: string,
-  ): Promise<{ success: boolean; address?: string }> {
+  ): Promise<{ success: boolean; address?: `0x${string}` }> {
     // We can't mock internal imports, so we replicate the verify flow
     // with mockable entry points. This is the BDD test surface.
     const safeCompare = (a: string, b: string): boolean => {
@@ -191,7 +191,7 @@ export class TestableSiweVerifier {
           address &&
           address.toLowerCase() !== ZERO_ADDRESS
         ) {
-          return { success: true, address };
+          return { success: true, address: address as `0x${string}` };
         }
       }
     } catch {

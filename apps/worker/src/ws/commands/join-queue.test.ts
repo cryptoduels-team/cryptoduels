@@ -767,7 +767,7 @@ describe('handleJoinQueue', () => {
 
       // Rejoin — should succeed (cooldown was cleared by leave)
       // Reset mock to simulate cooldown being cleared
-      vi.mocked(deps.redis?.set).mockResolvedValue('OK');
+      vi.mocked(deps.redis!.set).mockResolvedValue('OK');
       await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
       // queue:joined sent (not error)

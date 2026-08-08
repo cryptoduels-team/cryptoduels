@@ -1,5 +1,5 @@
-/**
- * Game resolution unit tests — chess game ending logic.
+﻿/**
+ * Game resolution unit tests â€” chess game ending logic.
  *
  * Tests cover: endGameWin, endGameDraw, endGame, checkGameEnd,
  * retry behavior on onGameEnd failure, and state transitions.
@@ -42,11 +42,11 @@ function createGameState(overrides?: Partial<ChessGameState>): ChessGameState {
 }
 
 describe('game-resolution', () => {
-  let removeGame: ReturnType<typeof vi.fn>;
+  let removeGame: (duelId: bigint) => void;
 
   beforeEach(() => {
     vi.useFakeTimers();
-    removeGame = vi.fn();
+    removeGame = vi.fn() as unknown as (duelId: bigint) => void;
   });
 
   describe('endGame', () => {

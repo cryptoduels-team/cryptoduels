@@ -301,7 +301,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
       if (execFn) return execFn();
       const results: Array<[null, unknown] | [Error, null]> = [];
       for (const cmd of commands) {
-        const fn = (mock as Record<string, unknown>)[cmd.method] as
+        const fn = (mock as unknown as Record<string, unknown>)[cmd.method] as
           | ((...args: unknown[]) => Promise<unknown>)
           | undefined;
         if (fn) {
@@ -395,6 +395,6 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     ping, quit, disconnect, flushall, flushdb,
     defineCommand, atomicAddPlayer, atomicPair, atomicClearDuel,
     _realPipeline: () => pipeline(),
-  };
+  } as unknown as MockRedis;
   return mock;
 }
