@@ -104,11 +104,13 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 ## Gentle-AI Native Integration
 
-> gentle-ai v2.2.x **governa el lifecycle de review**: inmutabilidad del diff, bounding de correcciones, y receipt de calidad. enterprise-review orquesta rondas de calidad humana (R1-R3) + judgment-day adversarial **sobre el mismo frozen target de gentle-ai**. `gentle-ai review validate` en los gates de delivery como **paso final obligatorio** (receipt = prueba de que el review se cumplió).
+> gentle-ai v2.3.x **governa el lifecycle de review**: inmutabilidad del diff, bounding de correcciones, y receipt de calidad. enterprise-review orquesta rondas de calidad humana (R1-R3) + judgment-day adversarial **sobre el mismo frozen target de gentle-ai**. `gentle-ai review validate` en los gates de delivery como **paso final obligatorio** (receipt = prueba de que el review se cumplió).
 
-### Flujo nativo del facade
+### Flujo nativo del facade (motor único para MODERATE y SUBSTANTIAL)
 
-Cuando `gentle-ai` está instalado y `mode` = `enabled`, el motor de review para SUBSTANTIAL sigue este flujo:
+**Ambos** MODERATE y SUBSTANTIAL usan el facade nativo de gentle-ai como motor de review principal. Adicionalmente, enterprise-review **fuerza los 4R completos** para ambos: si el CLI asigna menos de 4 lenses (por risk bajo/medium), enterprise-review ejecuta las lenses faltantes como suplemento vía `task()`. Esto asegura cobertura total de las 4 dimensiones independientemente del risk tier que el CLI asigne.
+
+Cuando `gentle-ai` está instalado y `mode` = `enabled`, el motor de review sigue este flujo:
 
 **P1 — `review status`**: determinar next_transition.
 ```bash
@@ -173,8 +175,8 @@ Antes de iniciar rondas, clasificar el diff mecánicamente. Esto determina qué 
 
 | Clasificación | Criterio mecánico | Rondas mínimas | Motor de review | Adversarial |
 |---|---|---|---|---|
-| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | `code-review` inline (4 dim D1-D4) | No (salvo `--adversarial`) |
-| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | Native facade gentle-ai (preferred) OR 4R agents via `task()` (fallback) | judgment-day (paths críticos) |
+| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | Native facade gentle-ai + **4R completos** (suplemento vía task() si el CLI asigna menos de 4). Fallback: `code-review` inline (4 dim D1-D4) | No (salvo `--adversarial`) |
+| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | Native facade gentle-ai + **4R completos** (suplemento vía task() si el CLI asigna menos de 4). Fallback: 4R agents via `task()` | judgment-day (paths críticos) |
 
 **Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
 
@@ -191,15 +193,28 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
 | Complejidad | Motor | Cuándo |
 |---|---|---|
-| **MODERATE** | `code-review` inline (4 dim D1-D4) | ≤3 archivos, sin paths críticos |
-| **SUBSTANTIAL** | `gentle-ai` native facade (preferred) OR 4R agents via `task()` (fallback) | 4+ archivos O paths críticos |
+| **MODERATE** | Native facade gentle-ai + **4R completos**. Fallback: `code-review` inline (4 dim D1-D4) | ≤3 archivos, sin paths críticos |
+| **SUBSTANTIAL** | Native facade gentle-ai + **4R completos**. Fallback: 4R agents via `task()` | 4+ archivos O paths críticos |
 | **Paths críticos** | judgment-day (`jd-judge-a` + `jd-judge-b` + `jd-fix-agent`) | `contracts/`, `auth/`, `wallet/`, `operator` |
 
-### Motor SUBSTANTIAL: nativa-first
+### Motor nativo: ambos MODERATE y SUBSTANTIAL
 
-1. **Ruta nativa (preferente)**: cuando `gentle-ai` está instalado y `mode` = `enabled`, el motor ES el facade nativo de `gentle-ai` (`review status` → `review.start` → `capture-result` con los lens agents → `finalize` → `validate`). El CLI determina tier/lenses/presupuesto automáticamente.
+Ambas clasificaciones usan el facade nativo como vía principal. La diferencia está en el **risk tier que el CLI asigna automáticamente** (basado en el contenido del diff) y en las **rondas enterprise-review que se ejecutan**:
 
-2. **Ruta agnóstica (fallback)**: cuando `gentle-ai` NO está disponible, el motor usa 4 subagentes específicos via `task()` con `subagent_type` EXACTOS:
+| Aspecto | MODERATE | SUBSTANTIAL |
+|---|---|---|
+| Lentes | **4R completos** (native facade + suplemento si el CLI asigna menos) | **4R completos** (native facade + suplemento) |
+| Rondas | R1 + R3 (R0 condicional) | R0 + R1 + R2 + R3 |
+| Fallback si no hay gentle-ai | `code-review` inline (4D D1-D4) | 4R agents via `task()` |
+| Consent relay | Medium/high risk → pregunta al director | Medium/high risk → pregunta al director |
+
+### Ruta nativa (preferente)
+
+Cuando `gentle-ai` está instalado y `mode` = `enabled`, el motor ES el facade nativo de `gentle-ai` (`review status` → `review.start` → `capture-result` con los lens agents → `finalize` → `validate`). El CLI determina tier/lenses/presupuesto automáticamente. El orquestador **no decide los lenses** — sigue lo que `next_transition` devuelva.
+
+### Ruta agnóstica (fallback)
+
+Cuando `gentle-ai` NO está disponible, se usa el motor fallback correspondiente según complejidad:
    - `task(subagent_type="review-risk", ...)` → R1 Risk (seguridad, auth, fund-loss)
    - `task(subagent_type="review-readability", ...)` → R2 Readability (naming, complejidad)
    - `task(subagent_type="review-reliability", ...)` → R3 Reliability (tests, coverage, edge cases)
@@ -207,7 +222,50 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
    **PROHIBIDO usar `subagent_type` o `subagent_type: "general"` para review de 4R.** Usar `general` despliega un agente genérico adaptado y pierdes la especialización de cada lente (bug conocido #3577). Cada review agent debe ser invocado con su `subagent_type` específico de OpenCode (`review-risk`, `review-readability`, `review-reliability`, `review-resilience`).
 
-3. **Fallback detection**: si `gentle-ai review capabilities` falla o devuelve `mode: disabled`/`unavailable` → automáticamente usa ruta agnóstica (fallback).
+### Fallback detection
+
+La detección de disponibilidad del facade nativo se hace **antes de cada ronda R1**, no solo al inicio:
+
+```bash
+# Verificar si gentle-ai native facade está disponible
+GENTLE_AI_AVAILABLE=false
+if command -v gentle-ai >/dev/null 2>&1; then
+  MODE=$(gentle-ai review mode status --cwd . 2>/dev/null | grep -oE '(enabled|disabled)')
+  CAPABILITIES=$(gentle-ai review capabilities 2>&1 | grep -c "review.start")
+  if [ "$MODE" = "enabled" ] && [ "$CAPABILITIES" -gt 0 ]; then
+    GENTLE_AI_AVAILABLE=true
+  fi
+fi
+
+# Si disponible → usar native facade
+# Si no → usar fallback según complejidad
+```
+
+**Regla**: si `gentle-ai` **está disponible**, usar SIEMPRE el facade nativo. El fallback solo se activa cuando el CLI no está presente o `mode: disabled`. Si el native facade falla durante el lifecycle (binding error, consent denegado, etc.) → reportar el error al director con el mensaje exacto del CLI y ofrecer continuar con el fallback correspondiente.
+
+### MODERATE con native facade
+
+Para MODERATE, el facade nativo corre el lifecycle completo pero con menos rondas enterprise-review (R1 + R3 solamente). El CLI determina los lenses según el risk tier del diff — puede ser 0, 1 o 4. El orquestador no fuerza lenses.
+
+### Fallback MODERATE
+
+Cuando gentle-ai no está disponible, MODERATE usa `code-review` inline:
+
+```bash
+# Invocar code-review inline (4 dimensiones D1-D4 sobre el diff incremental)
+# scope = git diff {BASELINE_SHA}...HEAD
+```
+
+### Fallback SUBSTANTIAL
+
+Cuando gentle-ai no está disponible, SUBSTANTIAL usa los 4 review agents:
+
+```bash
+task(subagent_type="review-risk", ...)      → R1 Risk
+task(subagent_type="review-readability", ...) → R2 Readability
+task(subagent_type="review-reliability", ...) → R3 Reliability
+task(subagent_type="review-resilience", ...) → R4 Resilience
+```
 
 Delegar 4R para MODERATE gasta tokens sin aportar valor. No usar `code-review` inline para SUBSTANTIAL con paths críticos.
 
@@ -252,11 +310,10 @@ R0 (Pre-flight)  →  R1 (Discovery)  →  R2 (Hardening)  →  R3 (Polish)
 - R4/R5 sólo si exit_condition no se cumple.
 
 **MODERATE** (≤3 archivos, sin paths críticos):
-- R1 + R3 son **siempre** ejecutadas.
+- R1 + R3 son **siempre** ejecutadas. El motor native facade corre en R1 (el CLI determina lenses según risk).
 - R0 sólo si el diff toca `contracts/` o `apps/worker/`.
 - R2 sólo si R1 dejó hallazgos MEDIUM o HIGH.
 - Judgment-day: NO (salvo flag `--adversarial`).
-- **Escalada automática**: si R1 descubre que el scope es mayor → reclasificar a SUBSTANTIAL y ejecutar rondas faltantes.
 
 ---
 
@@ -488,8 +545,66 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
 
 **Motor según complejidad** (ver "Review Motor Selection"):
 
-- **MODERATE**: invocar la skill `code-review` (4 dimensiones D1-D4, inline-first) con scope = diff incremental (`git diff {BASELINE_SHA}...HEAD`).
-- **SUBSTANTIAL**: delegar a los 4 review agents en paralelo via `task()`. Pasar a cada uno: diff incremental, firmas TypeScript de dependencias externas (sin implementación), y skills matching por path. NO pasar findings previos — fresh context. Cada agent devuelve findings con severity: `BLOCKER | CRITICAL | WARNING | SUGGESTION`. Sintetizar los 4 resultados.
+**MODERATE y SUBSTANTIAL**: ejecutar el facade nativo de gentle-ai como motor de análisis. El CLI determina tier/lenses/presupuesto según el risk real del diff. El orquestador **no fuerza lenses** en el CLI, pero **suplementa las lenses faltantes** para asegurar cobertura 4R completa en ambos tiers.
+
+**Flujo nativo para R1 (ambos tiers):**
+
+1. **`review status`**: determinar next_transition.
+   ```bash
+   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --next-transition
+   ```
+   Rutea SOLO desde el `next_transition` devuelto. No hardcodees pasos.
+
+2. Si `execute` con `operation = "review.start"`: iniciar review.
+   ```bash
+   gentle-ai review start --contract="gentle-ai.review-integration/v2" --target=<sha256> --projection=workspace --consent=relay
+   ```
+   Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = scoped a este candidato.
+
+3. **`review status`** de nuevo → si `kind: collect`: ejecutar `capture-result`.
+   ```bash
+   gentle-ai review capture-result --preflight
+   ```
+   **CRÍTICO**: el binding (`GENTLE_AI_REVIEW_BINDING`) lo inyecta el plugin de OpenCode automáticamente. El orquestador **NO** escribe el binding manualmente. Simplemente lanza `capture-result` con los inputs que `next_transition` especifica. El plugin descarta el task body y lo reemplaza con el prompt bindeado del provider.
+
+4. Repetir `status` → seguir transiciones hasta que el CLI indique que la captura está completa.
+
+5. **Suplemento 4R**: tras completar la captura del native facade, verificar qué lenses ejecutó el CLI. Si faltan lenses de las 4R (el CLI asignó menos de 4 por riesgo bajo/medium), ejecutar las lenses faltantes como suplemento vía `task()` con subagent_type exactos:
+   ```bash
+   # Lenses ya ejecutadas por native facade → omitir
+   # Lenses faltantes → suplementar una a una:
+   task(subagent_type="review-risk", ...)       # si risk no se ejecutó
+   task(subagent_type="review-readability", ...) # si readability no se ejecutó
+   task(subagent_type="review-reliability", ...) # si reliability no se ejecutó
+   task(subagent_type="review-resilience", ...)  # si resilience no se ejecutó
+   ```
+   Los findings del suplemento se fusionan con los del native facade. Esto asegura **4R completos** para MODERATE y SUBSTANTIAL sin depender del risk tier que el CLI asigne.
+
+6. Los findings totales se obtienen de: resultados de `capture-result` + resultados del suplemento 4R. Sintetizar findings por lens.
+
+**Si el native facade falla en cualquier paso** (binding error, lineage corrupto, consent denegado, timeout del CLI):
+   - Capturar el mensaje de error EXACTO del CLI
+   - Reportar al director con el error y ofrecer continuar con fallback
+   - **Fallback MODERATE**: `code-review` inline (4 dimensiones D1-D4)
+   - **Fallback SUBSTANTIAL**: 4R agents via `task()` con subagent_type exactos
+
+**Fallback MODERATE** (solo si native facade no disponible):
+```bash
+# scope = diff incremental: git diff {BASELINE_SHA}...HEAD
+# invocar la skill code-review (4 dimensiones D1-D4, inline-first)
+```
+
+**Fallback SUBSTANTIAL** (solo si native facade no disponible):
+```bash
+# 4 review agents en paralelo via task()
+# Pasar a cada uno: diff incremental, firmas TypeScript de dependencias externas
+# (sin implementación), y skills matching por path
+# NO pasar findings previos — fresh context
+# Cada agent devuelve findings con severity: BLOCKER | CRITICAL | WARNING | SUGGESTION
+# Sintetizar los 4 resultados
+```
+
+**Nota sobre el consent relay**: el native facade pregunta al director solo cuando el CLI determina que el risk es medium/high. Para MODERATE con diff realmente pequeño (1-2 archivos triviales), el risk puede ser low → no pregunta, corre directo. Para MODERATE con diff que toca lógica sensible o SUBSTANTIAL, el consent es esperado. Esto es correcto: deja que el CLI evalúe el riesgo real, no la clasificación de enterprise-review.
 
 Tras invocación (cualquier motor):
 
@@ -601,7 +716,13 @@ Guardar en Engram con `topic_key: review/{branch}/{HEAD-SHA-7}/R1`.
 
 ### Paso 2.1: Re-scan incremental
 
-Motor seleccionado (ver "Review Motor Selection") con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero. Para SUBSTANTIAL, re-delegar a 4R agents con el diff incremental actualizado.
+Motor seleccionado (ver "Review Motor Selection") con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero.
+
+Para el diff actualizado tras R1, NO se reinicia el lifecycle de gentle-ai (el lineage de R1 sigue activo a menos que `finalize` se haya ejecutado). En su lugar:
+- Si el lineage sigue abierto → usar `review status` → verificar si hay correcciones pendientes o re-ejecutar lenses sobre el candidato actualizado
+- Si el lineage se finalizó → usar el motor fallback correspondiente para R2 (code-review inline o lectura de findings del receipt)
+
+Para SUBSTANTIAL en fallback, re-delegar a 4R agents con el diff incremental actualizado.
 
 ### Paso 2.1b: Graph coupling check
 
@@ -645,7 +766,9 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R2`.
 
 ### Paso 3.1: Review focalizado + simplificación
 
-Motor seleccionado con foco en D2 (simplificación) + D4 (diseño de tipos) para detectar DRY, complejidad, abstracciones innecesarias. Para SUBSTANTIAL con 4R agents, focalizar en `review-readability` (D2) + `review-reliability` (D4); los otros dos lentes no aportan en Polish.
+Motor seleccionado con foco en simplificación. Para MODERATE/SUBSTANTIAL con native facade, los findings de las lenses ya están capturados en el lineage — R3 se enfoca en aplicar simplificaciones y pasar el senior gate sin re-ejecutar el lifecycle completo.
+
+Para SUBSTANTIAL en fallback con 4R agents, focalizar en `review-readability` (D2) + `review-reliability` (D4); los otros dos lentes no aportan en Polish.
 
 ### Paso 3.1a: Graph quality check (Polish)
 
@@ -878,7 +1001,7 @@ Flag `--auto-ship`: omite el gate para CI/CD desatendido. Requiere registrar en 
 - **Topic key con SHA**: `review/{branch}/{sha7}/...` siempre — el reuse de branch no debe colisionar.
 - **Stacked PRs** (2026-07-30): revisar cada capa individualmente de más antiguo a más nuevo — git diff no entiende apilamiento. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
 - **Judgment-day OBLIGATORIO** en `contracts/`, `auth/`, `wallet/`, `operator` — via dual blind (`jd-judge-a` + `jd-judge-b` + `jd-fix-agent`).
-- **Motor según complejidad**: MODERATE → `code-review` inline. SUBSTANTIAL → 4R agents via `task()` (fresh-context). Paths críticos → judgment-day. No delegar 4R para MODERATE (gasta tokens sin aportar valor). No usar `code-review` inline para SUBSTANTIAL con paths críticos (fresh-context judgment es objetivamente superior).
+- **Motor según complejidad**: Ambos MODERATE y SUBSTANTIAL → native facade gentle-ai + **suplemento 4R** para cobertura completa. Fallback: MODERATE → `code-review` inline. SUBSTANTIAL → 4R agents via `task()`. Paths críticos → judgment-day. No usar `code-review` inline para SUBSTANTIAL con paths críticos (fresh-context judgment es objetivamente superior). El fallback solo se activa cuando gentle-ai no está disponible o `mode: disabled`.
 - **Rollback documentado**: cada revert se registra en Engram con razón y plan de re-ejecución.
 - **Conventional Commits estricto**: `fix(review): R{N} {phase} — {prosa}`. Sin enums entre paréntesis.
 - **Max 3 anti-patrones por R3**: prevenir skill bloat.
