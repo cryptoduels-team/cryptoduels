@@ -46,6 +46,7 @@ overrides:
   "@opentelemetry/core": ">=2.8.0"
   "esbuild": ">=0.28.1"
   "@babel/core": ">=7.29.1"
+  "js-yaml": "^4.3.1"
 
 # pnpm 11 default: reject package versions published within 24h (supply chain
 # cooldown against compromised packages). Made explicit so the policy is
