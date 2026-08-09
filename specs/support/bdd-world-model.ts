@@ -275,10 +275,14 @@ export interface BDDWorldState {
   wsValidationResult: { valid: boolean; error?: string; parsed?: Record<string, unknown> } | null;
   /** Close code if the connection was closed. */
   wsCloseCode: number | null;
+  /** Close code for the previous/evicted connection (session replacement). */
+  wsPrevCloseCode: number | null;
   /** Validation error message from the last validation attempt. */
   wsValidationError: string | null;
   /** Track correlationId dedup for duplicate detection. */
   wsCorrelationIdHistory: Map<string, string>;
+  /** Track used requestId values for dupe detection (duel:choose dedup). */
+  wsUsedRequestIds: Set<string>;
   /** BDD WebSocket handler context — real production handlers via FakeWs. */
   wsContext?: {
     ws: {
@@ -379,8 +383,10 @@ export class BDDWorld extends World {
       wsLastServerMessage: null,
       wsValidationResult: null,
       wsCloseCode: null,
+      wsPrevCloseCode: null,
       wsValidationError: null,
       wsCorrelationIdHistory: new Map(),
+      wsUsedRequestIds: new Set(),
       wsContext: undefined,
     };
     this._state = initial as BDDWorldState;

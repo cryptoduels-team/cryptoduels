@@ -22,7 +22,8 @@ export type ErrorCode =
   | "UNKNOWN_MESSAGE_TYPE"
   | "ALREADY_AUTHENTICATED"
   | "INTERNAL_ERROR"
-  | "COOLDOWN_ACTIVE";
+  | "COOLDOWN_ACTIVE"
+  | "DUPLICATE_REQUEST_ID";
 
 // Client → Server
 export type ClientMessage =

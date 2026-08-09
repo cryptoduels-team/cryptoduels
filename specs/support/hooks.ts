@@ -74,6 +74,7 @@ Before(
       chessMoveResult: null,
       timingAnalysis: null,
       // ── WS protocol message fields ────────────────────────────
+      wsContext: null,
       wsLastSentMessage: null,
       wsLastServerMessage: null,
       wsValidationResult: null,

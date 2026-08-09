@@ -1,5 +1,5 @@
-/**
- * WS Shared Then steps — common assertions for all WS message types.
+﻿/**
+ * WS Shared Then steps â€” common assertions for all WS message types.
  *
  * Verifies REAL production handler behavior through messages
  * captured in the FakeWs.
@@ -8,6 +8,8 @@
  *   Then /debe recibirse mensaje de confirmacion (.+)$/
  *   Then /debe recibirse mensaje de error "([^"]*)"$/
  *   Then /el mensaje debe contener el campo "([^"]*)" con valor "([^"]*)"$/
+ *   Then /la conexion se cierra con codigo (\d+)$/
+ *   Then /la conexion anterior se cierra con codigo (\d+)$/
  */
 
 import { Then } from '@cucumber/cucumber';
@@ -19,12 +21,12 @@ import { findMessage, getLastError } from '../../support/bdd-ws-helpers.js';
  * production handler (captured in FakeWs.messagesSent).
  */
 Then(
-  /debe recibirse mensaje de confirmacion (.+)$/,
+  /debe recibirse mensaje de confirmacion "([^"]+)"$/,
   function (this: BDDWorld, expectedType: string) {
     const ctx = this.state.wsContext;
     if (!ctx) {
       throw new Error(
-        'No BDD WS context found — check that a When step ran first',
+        'No BDD WS context found â€” check that a When step ran first',
       );
     }
 
@@ -57,7 +59,7 @@ Then(
     const ctx = this.state.wsContext;
     if (!ctx) {
       throw new Error(
-        'No BDD WS context found — check that a When step ran first',
+        'No BDD WS context found â€” check that a When step ran first',
       );
     }
 
@@ -118,7 +120,7 @@ Then(
       const serverMsg = this.state.wsLastServerMessage;
       if (!serverMsg) {
         throw new Error(
-          'No message context found — check that a When step ran first',
+          'No message context found â€” check that a When step ran first',
         );
       }
 
@@ -140,10 +142,10 @@ Then(
       return;
     }
 
-    // Use wsContext as primary — check the last sent message
+    // Use wsContext as primary â€” check the last sent message
     const lastMsg = ctx.ws.messagesSent[ctx.ws.messagesSent.length - 1];
     if (!lastMsg) {
-      throw new Error('No messages sent — cannot verify field value');
+      throw new Error('No messages sent â€” cannot verify field value');
     }
 
     const payload = lastMsg.payload ?? {};
@@ -163,3 +165,66 @@ Then(
     }
   },
 );
+
+/**
+ * Assert that the WebSocket connection was closed with a specific code.
+ *
+ * Production: close codes follow the RFC 6455 and custom application codes:
+ *   4000 â€” Unknown error (general)
+ *   4001 â€” Authentication failed (SIWE invalid or timeout)
+ *   4002 â€” Session replaced (reconnect from another window)
+ *   4003 â€” Rate limit exceeded (max violations reached)
+ *   4009 â€” Logout (player-initiated disconnect)
+ *   1006 â€” Abnormal closure (zombie heartbeat termination)
+ */
+Then(
+  /la conexion se cierra con codigo (\d+)$/,
+  function (this: BDDWorld, expectedCodeStr: string) {
+    const expectedCode = parseInt(expectedCodeStr, 10);
+    const actualCode = this.state.wsCloseCode;
+
+    if (actualCode === null || actualCode === undefined) {
+      throw new Error(
+        `Expected connection to close with code ${expectedCode} but no close code was recorded. ` +
+          `This usually means the When step did not trigger a close handler. ` +
+          `Verify that the When step calls the production close/terminate logic.`,
+      );
+    }
+
+    if (actualCode !== expectedCode) {
+      throw new Error(
+        `Expected connection close code ${expectedCode} but got ${actualCode}`,
+      );
+    }
+  },
+);
+
+/**
+ * Assert that the previous WebSocket connection was closed with a specific code.
+ *
+ * Used in session replacement scenarios: when a player reconnects from another
+ * window, the old connection is closed with code 4002 (Session Replaced).
+ * The When step sets wsCloseCode for the old connection before creating the new one.
+ */
+Then(
+  /la conexion anterior se cierra con codigo (\d+)$/,
+  function (this: BDDWorld, expectedCodeStr: string) {
+    const expectedCode = parseInt(expectedCodeStr, 10);
+    const actualCode = this.state.wsPrevCloseCode;
+
+    if (actualCode === null || actualCode === undefined) {
+      throw new Error(
+        `Expected previous connection to close with code ${expectedCode} but no close code was recorded. ` +
+          `This usually means the When step did not close the previous connection. ` +
+          `Verify that the When step calls close() on the old WebSocket before creating the new one.`,
+      );
+    }
+
+    if (actualCode !== expectedCode) {
+      throw new Error(
+        `Expected previous connection close code ${expectedCode} but got ${actualCode}`,
+      );
+    }
+  },
+);
+
