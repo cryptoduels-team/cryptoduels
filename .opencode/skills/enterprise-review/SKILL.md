@@ -2,9 +2,9 @@
 name: enterprise-review
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
-  Discovery, Hardening, Polish. Ambos MODERATE y SUBSTANTIAL usan native facade
-  gentle-ai + 4R completos (review-risk, review-readability, review-reliability,
-  review-resilience). TRIVIAL usa code-review inline (4 dim D1-D4).
+  Discovery, Hardening, Polish. MODERATE y SUBSTANTIAL usan native facade
+  gentle-ai (el CLI asigna 0/1/4 lenses según riesgo; los lenses se ejecutan con
+  binding nativo GENTLE_AI_REVIEW_BINDING). TRIVIAL usa code-review inline (4 dim D1-D4).
   Paths críticos → judgment-day (jd-judge-a, jd-judge-b, jd-fix-agent).
   Sin dependencia de plugins, con diff incremental, Semgrep Pro
   como gate de entrada (R0), rollback protocol entre rondas, AUTO-FIX con
@@ -33,7 +33,7 @@ cross-references:
 
 Las 4 dimensiones (D1-D4) están definidas en `code-review` — no duplicar aquí.
 
-Variante agnóstica de `enterprise-review`: ambos MODERATE y SUBSTANTIAL usan native facade gentle-ai + 4R completos. TRIVIAL usa `code-review` (4 dimensiones inline-first). Sin dependencia de plugins.
+Variante agnóstica de `enterprise-review`: ambos MODERATE y SUBSTANTIAL usan native facade gentle-ai; el CLI asigna 0/1/4 lenses según riesgo y los lenses se ejecutan con binding nativo. TRIVIAL usa `code-review` (4 dimensiones inline-first). Sin dependencia de plugins.
 
 ## Mandato Enterprise
 
@@ -108,7 +108,7 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 ### Flujo nativo del facade (motor único para MODERATE y SUBSTANTIAL)
 
-**Ambos** MODERATE y SUBSTANTIAL usan el facade nativo de gentle-ai como motor de review principal. Adicionalmente, enterprise-review **fuerza los 4R completos** para ambos: si el CLI asigna menos de 4 lenses (por risk bajo/medium), enterprise-review ejecuta las lenses faltantes como suplemento vía `task()`. Esto asegura cobertura total de las 4 dimensiones independientemente del risk tier que el CLI asigne.
+**Ambos** MODERATE y SUBSTANTIAL usan el facade nativo de gentle-ai como motor de review principal. El CLI asigna las lenses según el risk tier real del diff (0 para low, 1 para medium, 4R para high con señales de riesgo). Los 4R sub-agents (`review-risk`, etc.) se despliegan SOLO a través del binding nativo: el orquestador lanza el task con el prefix `GENTLE_AI_REVIEW_BINDING` y el plugin de OpenCode lo intercepta e inyecta el contexto. Si el CLI asigna menos de 4 lenses, enterprise-review suplementa las dimensiones faltantes con `code-review` inline (nunca con task() sueltos a review-* agents, que no tendrían binding).
 
 Cuando `gentle-ai` está instalado y CLI funcional, el motor de review sigue este flujo:
 
@@ -175,8 +175,8 @@ Antes de iniciar rondas, clasificar el diff mecánicamente. Esto determina qué 
 
 | Clasificación | Criterio mecánico | Rondas mínimas | Motor de review | Adversarial |
 |---|---|---|---|---|
-| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | Native facade gentle-ai + **4R completos** (suplemento vía task() si el CLI asigna menos de 4). Fallback: `code-review` inline (4 dim D1-D4) | No (salvo `--adversarial`) |
-| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | Native facade gentle-ai + **4R completos** (suplemento `code-review` inline si el CLI asigna menos de 4). Fallback: `code-review` inline | judgment-day (paths críticos) |
+| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | Native facade gentle-ai (CLI asigna 1 lens en medium; 4R si el diff toca señales de riesgo). Suplemento: `code-review` inline para dimensiones faltantes. Fallback: `code-review` inline (4 dim D1-D4) | No (salvo `--adversarial`) |
+| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | Native facade gentle-ai (4R si el diff toca señales de riesgo: auth/security/webhook/payments; si no, 1 lens). Suplemento `code-review` inline para dimensiones faltantes. Fallback: `code-review` inline | judgment-day (paths críticos) |
 
 **Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
 
@@ -193,8 +193,8 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
 | Complejidad | Motor | Cuándo |
 |---|---|---|
-| **MODERATE** | Native facade gentle-ai + **4R completos**. Fallback: `code-review` inline (4 dim D1-D4) | ≤3 archivos, sin paths críticos |
-| **SUBSTANTIAL** | Native facade gentle-ai + **4R completos**. Fallback: `code-review` inline | 4+ archivos O paths críticos |
+| **MODERATE** | Native facade gentle-ai (CLI asigna 1 lens en medium). Suplemento `code-review` inline | ≤3 archivos, sin paths críticos |
+| **SUBSTANTIAL** | Native facade gentle-ai (4R si señales de riesgo; si no 1 lens). Suplemento `code-review` inline | 4+ archivos O paths críticos |
 | **Paths críticos** | judgment-day (`jd-judge-a` + `jd-judge-b` + `jd-fix-agent`) | `contracts/`, `auth/`, `wallet/`, `operator` |
 
 ### Motor nativo: ambos MODERATE y SUBSTANTIAL
@@ -203,7 +203,7 @@ Ambas clasificaciones usan el facade nativo como vía principal. La diferencia e
 
 | Aspecto | MODERATE | SUBSTANTIAL |
 |---|---|---|
-| Lentes | **4R completos** (native facade + suplemento si el CLI asigna menos) | **4R completos** (native facade + suplemento) |
+| Lentes | CLI asigna 1 lens (medium) + suplemento `code-review` inline | CLI asigna 4R si hay señales de riesgo; suplemento `code-review` inline si asigna menos |
 | Rondas | R1 + R3 (R0 condicional) | R0 + R1 + R2 + R3 |
 | Fallback si no hay gentle-ai | `code-review` inline (4D D1-D4) | `code-review` inline (4D D1-D4) |
 | Consent relay | Medium/high risk → pregunta al director | Medium/high risk → pregunta al director |
@@ -248,7 +248,7 @@ Si el native facade falla durante el lifecycle (binding error, lineage corrupto,
 
 ### MODERATE con native facade
 
-Para MODERATE, el facade nativo corre el lifecycle completo pero con menos rondas enterprise-review (R1 + R3 solamente). El CLI determina los lenses según el risk tier del diff — puede ser 0, 1 o 4. El orquestador suplementa las faltantes vía task() para asegurar 4R completos.
+Para MODERATE, el facade nativo corre el lifecycle completo pero con menos rondas enterprise-review (R1 + R3 solamente). El CLI determina los lenses según el risk tier del diff — puede ser 0, 1 o 4. Los lenses asignados se ejecutan con binding nativo (prefix `GENTLE_AI_REVIEW_BINDING`); las dimensiones faltantes se suplementan con `code-review` inline.
 
 ### Fallback MODERATE
 
@@ -548,37 +548,58 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
 
 **Motor según complejidad** (ver "Review Motor Selection"):
 
-**MODERATE y SUBSTANTIAL**: ejecutar el facade nativo de gentle-ai como motor de análisis. El CLI determina tier/lenses/presupuesto según el risk real del diff. El orquestador **no fuerza lenses** en el CLI, pero **suplementa las lenses faltantes** para asegurar cobertura 4R completa en ambos tiers.
+**MODERATE y SUBSTANTIAL**: ejecutar el facade nativo de gentle-ai como motor de análisis. El CLI determina tier/lenses/presupuesto según el risk real del diff. El orquestador **no decide las lenses** — sigue exactamente lo que `next_transition` devuelva.
+
+**Modelo de riesgo del CLI (decide las lenses):**
+- **Low** (solo docs pasivos, sin config): 0 lenses, structural readback silencioso
+- **Medium** (cambio normal): **1 lens** (focus, default `reliability`; se puede elegir con `--focus risk|resilience|readability|reliability`)
+- **High** (path con señal de riesgo: `auth`, `security`, `webhook`, `payments`, `update`, `internal/reviewtransaction/*`): **canonical 4R** completo
+
+**No hay forma de forzar 4R**: el CLI las decide por evidencia del diff. Una review MODERATE sin paths críticos recibe 1 lens; los 4R solo se activan con señales de riesgo.
 
 **Flujo nativo para R1 (ambos tiers):**
 
-1. **`review status`**: determinar next_transition.
+1. **`review status`**: determinar next_transition. Usa `--agent claude-code` (runtime requerido por el contrato v2.1).
    ```bash
-   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --next-transition
+   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent claude-code --next-transition
    ```
    Rutea SOLO desde el `next_transition` devuelto. No hardcodees pasos.
 
-2. Si `execute` con `operation = "review.start"`: iniciar review.
+2. Si `execute` con `operation = "review.start"`: iniciar review. **Para revisar un PR** (evita el error de "live edits"), el flujo nativo debe congelar un candidato estable: usa el selector que `next_transition` devuelva. Si el workspace tiene cambios sin commit que el CLI rechaza, commitearlos o usar `--base-ref origin/main --committed-only`.
    ```bash
-   gentle-ai review start --contract="gentle-ai.review-integration/v2" --target=<sha256> --projection=workspace --consent=relay
+   # Ejemplo: revisar solo los commits de la rama (sin workspace dirty)
+   gentle-ai review start --contract="gentle-ai.review-integration/v2" --agent claude-code --base-ref origin/main --committed-only --consent=relay
    ```
    Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = scoped a este candidato.
 
-3. **`review status`** de nuevo → si `kind: collect`: ejecutar `capture-result`.
+3. **`review status`** de nuevo → si `kind: collect`: el collect input de `review.capture-result` trae `repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`, y `artifact_subject`. **Este es el punto CRÍTICO donde se despliegan los 4R**:
    ```bash
-   gentle-ai review capture-result --preflight
+   # Para CADA lens que el collect pida, lanzar el reviewer vía task() con el prefix EXACTO:
+   # subagent_type = "review-<lens>" (review-risk, review-readability, review-reliability, review-resilience)
+   # prompt = "GENTLE_AI_REVIEW_BINDING " + JSON de UNA línea con:
+   #   {"lineage": <lineage>, "target": <target>, "lens": <lens>, "order": <order>,
+   #    "revision": <expected-revision>, "repository_context": <repository_context>,
+   #    "subject_hash": <artifact_subject.subject_hash>}
+   #
+   # El plugin de OpenCode (review-result-artifacts.ts) intercepta el task ANTES de ejecutarlo,
+   # extrae el repository_context, llama a `gentle-ai review lens-context` y REEMPLAZA el prompt
+   # con el bloque del provider (base_tree, candidate_tree, manifest, patches).
+   # Sin ese prefix exacto, el plugin NO reconoce el task y el reviewer no tiene binding.
    ```
-   **CRÍTICO**: el binding (`GENTLE_AI_REVIEW_BINDING`) lo inyecta el plugin de OpenCode automáticamente. El orquestador **NO** escribe el binding manualmente. Simplemente lanza `capture-result` con los inputs que `next_transition` especifica. El plugin descarta el task body y lo reemplaza con el prompt bindeado del provider.
+   **El orquestador NO lanza `capture-result` directamente**: primero ejecuta el reviewer task con el binding (paso de arriba), recoge el resultado JSON, y DESPUÉS ejecuta:
+   ```bash
+   gentle-ai review capture-result --repository-context <handle> --expected-revision <rev> --lineage <lineage> --target <target> --lens <lens> --order <order> --input <resultado.json>
+   ```
 
-4. Repetir `status` → seguir transiciones hasta que el CLI indique que la captura está completa.
+4. Repetir `status` → seguir transiciones hasta que el CLI indique que la captura está completa. Si el CLI asignó 1 lens (medium), solo hay 1 collect — no inventar lenses adicionales.
 
-5. **Suplemento 4R**: tras completar la captura del native facade, verificar qué lenses ejecutó el CLI. Si faltan lenses de las 4R (el CLI asignó menos de 4 por riesgo bajo/medium), suplementar con `code-review` inline (skill local, sin binding nativo):
+5. **Suplemento 4R** (solo si se quiere cobertura extra en medium/low): si el CLI asignó < 4 lenses y se necesita cubrir las dimensiones faltantes, suplementar con `code-review` inline (skill local, sin binding nativo):
    ```bash
    # Cargar skill code-review y ejecutar inline desde el orquestador
    skill("code-review")
    # scope: diff incremental sobre el mismo candidato
    # D1 (risk/seguridad), D2 (readability), D3 (tests/reliability), D4 (resilience)
-   # NO usar task() con review-* agents — no tienen binding nativo fuera del lifecycle
+   # NO usar task() con review-* agents — ya se ejecutaron (si el CLI los asignó) con binding nativo
    ```
    Los findings del suplemento se fusionan con los del native facade. Esto asegura **cobertura 4R completa** para MODERATE and SUBSTANTIAL sin depender del risk tier que el CLI asigne y sin requerir binding nativo para el suplemento.
 
@@ -995,7 +1016,7 @@ Flag `--auto-ship`: omite el gate para CI/CD desatendido. Requiere registrar en 
 - **Topic key con SHA**: `review/{branch}/{sha7}/...` siempre — el reuse de branch no debe colisionar.
 - **Stacked PRs** (2026-07-30): revisar cada capa individualmente de más antiguo a más nuevo — git diff no entiende apilamiento. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
 - **Judgment-day OBLIGATORIO** en `contracts/`, `auth/`, `wallet/`, `operator` — via dual blind (`jd-judge-a` + `jd-judge-b` + `jd-fix-agent`).
-- **Motor según complejidad**: Ambos MODERATE y SUBSTANTIAL → native facade gentle-ai + **suplemento `code-review` inline** para cobertura 4R completa. Fallback: `code-review` inline. Paths críticos → judgment-day. No usar `code-review` inline para SUBSTANTIAL con paths críticos (fresh-context judgment es objetivamente superior). El fallback solo se activa cuando gentle-ai no está disponible o `mode: disabled`. Los 4R sub-agents (`review-risk`, `review-readability`, `review-reliability`, `review-resilience`) son exclusivos del lifecycle nativo de gentle-ai y NO deben lanzarse vía `task()` desde el orquestador.
+- **Motor según complejidad**: Ambos MODERATE y SUBSTANTIAL → native facade gentle-ai. El CLI asigna 0/1/4 lenses según risk tier; los lenses asignados se ejecutan con binding nativo (prefix `GENTLE_AI_REVIEW_BINDING`, plugin de OpenCode inyecta el contexto). Las dimensiones faltantes se suplementan con `code-review` inline. Fallback: `code-review` inline. Paths críticos → judgment-day. No usar `code-review` inline para SUBSTANTIAL con paths críticos (fresh-context judgment es objetivamente superior). El fallback solo se activa cuando gentle-ai no está disponible o `mode: disabled`. Los 4R sub-agents (`review-risk`, `review-readability`, `review-reliability`, `review-resilience`) se despliegan SOLO a través del binding nativo del lifecycle (`task` con prefix `GENTLE_AI_REVIEW_BINDING` que el plugin intercepta); NUNCA como task() sueltos sin binding desde el orquestador.
 - **Rollback documentado**: cada revert se registra en Engram con razón y plan de re-ejecución.
 - **Conventional Commits estricto**: `fix(review): R{N} {phase} — {prosa}`. Sin enums entre paréntesis.
 - **Max 3 anti-patrones por R3**: prevenir skill bloat.
