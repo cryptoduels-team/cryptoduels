@@ -1,47 +1,54 @@
 /**
  * C4: inDuel Then steps — lock/release assertions via production code.
  *
- * Instead of manipulating BDD inDuelState.locked, steps read from
- * TestableDuelState.getActiveDuels() and clearPlayerDuels() to verify
- * the production inDuel tracking state.
- *
- * Dual-mode: if duels exist in testCapa1, use production assertions.
- * If no duels exist in testCapa1 (BDD-only), fall back to BDD state.
+ * Uses TestableDuelState.getActiveDuels() and clearPlayerDuels()
+ * to verify the production inDuel tracking state.
+ * NO BDD fallback — throws if testCapa1 not available.
  */
 
 import { Then } from '@cucumber/cucumber';
 import { BDDWorld } from '../../support/bdd-world-model.js';
 import { addr } from './helpers.js';
 
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function requireCapa1(this: BDDWorld) {
+  const capa1 = this.state.testCapa1;
+  if (!capa1 || !capa1.duelState) {
+    throw new Error(
+      'testCapa1.duelState not available — '
+      + 'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
+    );
+  }
+  return {
+    duelState: capa1.duelState,
+  };
+}
+
 Then(
   /^el worker libera escrow: vault\.freeEscrow\(([^,]+), (\d+)\)\s*$/,
   function (this: BDDWorld, player: string, amount: number) {
-    // Production-first: check active duels then clear via testCapa1
-    if (this.state.testCapa1?.duelState) {
-      const before = this.state.testCapa1.duelState.getActiveDuels();
+    const { duelState } = requireCapa1.call(this);
 
-      if (before.length > 0) {
-        // Production has active duels — clear them
-        const playerAddr = addr(this, player) as `0x${string}`;
-        this.state.testCapa1.duelState.clearPlayerDuels(playerAddr);
-        const after = this.state.testCapa1.duelState.getActiveDuels();
+    const before = duelState.getActiveDuels();
 
-        if (after.length >= before.length) {
-          throw new Error(
-            `Expected clearPlayerDuels to remove entries for "${player}" but got ${before.length} -> ${after.length}`,
-          );
-        }
-        this.recordChainEvent('inDuel', { action: 'released', player, amount, produced: true });
-        return;
+    if (before.length > 0) {
+      // Production has active duels — clear them
+      const playerAddr = addr(this, player) as `0x${string}`;
+      duelState.clearPlayerDuels(playerAddr);
+      const after = duelState.getActiveDuels();
+
+      if (after.length >= before.length) {
+        throw new Error(
+          `Expected clearPlayerDuels to remove entries for "${player}" but got ${before.length} -> ${after.length}`,
+        );
       }
-
-      // Production has no active duels but is available — still a valid clear
-      // (no active duels means nothing to clear, which is a valid end-state)
-      this.recordChainEvent('inDuel', { action: 'released', player, amount, clearResult: 'no-active-duels' });
+      this.recordChainEvent('inDuel', { action: 'released', player, amount, produced: true });
       return;
     }
-    // BDD fallback: no testCapa1 available
-    this.state.inDuelState.locked = false;
-    this.state.saga.compensation.push('escrow-release');
+
+    // Production has no active duels but is available — still a valid clear
+    // (no active duels means nothing to clear, which is a valid end-state)
+    this.recordChainEvent('inDuel', { action: 'released', player, amount, clearResult: 'no-active-duels' });
   },
 );

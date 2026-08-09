@@ -100,7 +100,7 @@ When(
     const result = schema.safeParse(parsed);
     if (!result.success) {
       sendBddMessage(ctx, { type: 'error', payload: { code: 'INVALID_MESSAGE' } });
-      this.state.wsContext = ctx;
+      this.state.wsContext = ctx as unknown as typeof this.state.wsContext;
       this.state.wsValidationResult = { valid: false, error: 'INVALID_MESSAGE' };
       this.state.wsValidationError = 'INVALID_MESSAGE';
       this.state.wsLastSentMessage = { type: msgType, payload: obj.payload as Record<string, unknown> | undefined };
@@ -120,7 +120,8 @@ When(
       // --- queue:join — production handler sends queue:joined ---
       case 'queue:join': {
         const validated = parsed as { payload?: { tier?: number; gameType?: number } };
-        await handleJoinQueue(ws, validated.payload, deps);
+        const { tier = 1, gameType } = validated.payload ?? {};
+        await handleJoinQueue(ws, { tier, gameType }, deps);
         // Production already sent queue:joined from the handler's sendMessage()
         break;
       }
@@ -173,7 +174,8 @@ When(
         }
 
         try {
-          handleChoose(ws, validated.payload);
+          const { duelId = 'unknown', choice = '' } = validated.payload ?? {};
+          handleChoose(ws, { duelId, choice });
         } catch (err) {
           console.error('[BDD] handleChoose threw unexpected error:', err);
           sendBddMessage(ctx, { type: 'error', payload: { code: 'CHOICE_INVALID' } });

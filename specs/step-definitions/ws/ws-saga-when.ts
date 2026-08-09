@@ -1,7 +1,8 @@
 /**
  * WS Saga When steps — saga lifecycle actions.
  *
- * Covers: start, compensate, timeout, succeed, halt, recover.
+ * Uses TestableSessionManager messagesSent audit log instead of BDD
+ * wsMessages.push() simulation.
  *
  * Steps:
  *   When /la saga comienza$/

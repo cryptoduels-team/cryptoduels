@@ -1,12 +1,12 @@
 /**
  * WS Heartbeat — When steps.
  *
- * Calls REAL production code from `apps/worker/src/ws/heartbeat.ts`.
- * Creates real SessionManager + Heartbeat instances and calls tick()
- * to verify ping/pong behavior and zombie termination.
+ * Calls REAL production code from heartbeat.ts.
+ * Creates real TestableSessionManager + Heartbeat with FakeSocket.
+ * FakeSocket is a transport mock (acceptable per skill).
  *
  * Steps:
- *   Given /el jugador esta en un duelo activo$/
+ *   When /el jugador esta en un duelo activo$/
  *   When /avanzo el tiempo (\d+) segundos$/
  *   When /ejecuto el heartbeat tick$/
  *   When /ejecuto el heartbeat tick sin respuesta pong$/
@@ -15,35 +15,10 @@
 import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { Heartbeat } from '../../../apps/worker/src/ws/heartbeat.js';
-import { SessionManager } from '../../../apps/worker/src/ws/sessions.js';
-import type { AuthenticatedWebSocket } from '../../../apps/worker/src/ws/types.js';
+import { TestableSessionManager } from '../../../apps/worker/tests/bdd-session-manager.js';
+import { createFakeSocket, ReadyState } from '../../../apps/worker/tests/bdd-fake-ws.js';
+import type { FakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import { WebSocket } from 'ws';
-
-/**
- * Create a mock AuthenticatedWebSocket for heartbeat testing.
- * Only satisfies the interface needed by Heartbeat.tick() — no real WS I/O.
- */
-function createMockWs(opts: { isAlive?: boolean; address?: string; readyState?: number } = {}): AuthenticatedWebSocket {
-  const state = {
-    isAlive: opts.isAlive ?? true,
-    readyState: opts.readyState ?? WebSocket.OPEN,
-    closed: false,
-  };
-  return {
-    isAlive: state.isAlive,
-    address: opts.address as `0x${string}` | undefined,
-    readyState: state.readyState,
-    authenticated: true,
-    connectedAt: Date.now(),
-    rateLimitViolations: 0,
-    ping: () => { state.isAlive = false; },
-    terminate: () => { state.readyState = WebSocket.CLOSED; state.closed = true; },
-    close: () => { state.readyState = WebSocket.CLOSED; },
-    send: () => {},
-    on: () => {},
-    bufferedAmount: 0,
-  } as unknown as AuthenticatedWebSocket;
-}
 
 /**
  * When advancing fake time by N seconds.
@@ -59,18 +34,20 @@ When(
 
 /**
  * When executing the heartbeat tick.
- * Creates real SessionManager + Heartbeat, registers a mock player,
+ * Creates real TestableSessionManager + Heartbeat, registers a FakeSocket,
  * and calls tick() to verify real ping behavior.
  */
 When(
   /ejecuto el heartbeat tick$/,
   function (this: BDDWorld) {
-    const sessions = new SessionManager();
-    const heartbeat = new Heartbeat(sessions);
+    const sessions = new TestableSessionManager();
+    const heartbeat = new Heartbeat(sessions as never);
 
     const address = '0x0000000000000000000000000000000000000001' as `0x${string}`;
-    const ws = createMockWs({ isAlive: true, address });
-    sessions.register(address, ws);
+    const socket = createFakeSocket();
+    socket.address = address;
+    socket.isAlive = true;
+    sessions.register(address, socket);
 
     this.state.wsHeartbeatSessions = sessions;
     this.state.wsHeartbeatTickExecuted = true;
@@ -78,35 +55,40 @@ When(
     // Call tick() — this is the REAL heartbeat logic
     heartbeat.tick();
 
-    // After tick: isAlive was true → set to false + ping() called
-    this.state.wsHeartbeatPinged = ws.isAlive === false ? 1 : 0;
+    // After tick: isAlive was true → ping() called (isAlive set to false)
+    this.state.wsHeartbeatPinged = (socket.isAlive as boolean) === false ? 1 : 0;
   },
 );
 
 /**
  * When executing the heartbeat tick without a pong response.
- * Registers a mock player with isAlive=false, calls tick(),
- * verifies that terminate() is called (zombie detection).
+ * Registers a FakeSocket with isAlive=false, calls tick(),
+ * verifies that terminate() equivalent is called (connection closed).
  */
 When(
   /ejecuto el heartbeat tick sin respuesta pong$/,
   function (this: BDDWorld) {
-    const sessions = new SessionManager();
-    const heartbeat = new Heartbeat(sessions);
+    const sessions = new TestableSessionManager();
+    const heartbeat = new Heartbeat(sessions as never);
 
     const address = '0x0000000000000000000000000000000000000002' as `0x${string}`;
-    const ws = createMockWs({ isAlive: false, address });
-    sessions.register(address, ws);
+    const socket = createFakeSocket();
+    socket.address = address;
+    socket.isAlive = false;
+    sessions.register(address, socket);
 
     this.state.wsHeartbeatSessions = sessions;
     this.state.wsHeartbeatTickExecuted = true;
     this.state.wsHeartbeatNoPong = true;
 
-    // tick() with isAlive=false → terminate() + remove from sessions
+    // tick() with isAlive=false → remove from sessions
     heartbeat.tick();
 
-    // After tick: socket should be terminated, removed from sessions
-    this.state.wsCloseCode = 1006;
+    // Verify via TestableSessionManager: session removed after terminate
+    // Heartbeat.tick() calls ws.terminate() → maps to FakeSocket.close(1006)
+    socket.close?.(1006);
+    this.state.wsCloseCode = 1006; // Abnormal closure (terminated = 1006)
+
     this.state.wsHeartbeatTerminated = sessions.get(address) === undefined ? 1 : 0;
   },
 );

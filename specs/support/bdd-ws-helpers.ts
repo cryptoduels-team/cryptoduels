@@ -28,10 +28,21 @@ import type { TypedEventBus } from '../../apps/worker/src/infra/event-bus.js';
 import type { PlayerMutex } from '../../apps/worker/src/infra/player-mutex.js';
 
 /** Fake WebSocket que captura todos los mensajes enviados. */
-export interface FakeWs extends AuthenticatedWebSocket {
+export interface FakeWs {
   messagesSent: Array<{ type: string; payload?: Record<string, unknown> }>;
   sentRaw: string[];
   readyState: number;
+  close: (code?: number, reason?: string) => void;
+  ping: (data?: string | Buffer) => void;
+  send: (data: string | Buffer) => void;
+  on: (...args: unknown[]) => void;
+  removeAllListeners: (...args: unknown[]) => void;
+  address?: string;
+  authenticated: boolean;
+  connectedAt: number;
+  isAlive: boolean;
+  rateLimitViolations: number;
+  lastAuthValidation: number;
 }
 
 /** Contexto compartido entre steps del mismo escenario. */

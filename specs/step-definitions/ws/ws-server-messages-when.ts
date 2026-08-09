@@ -1,26 +1,38 @@
 /**
- * WS Server Messages When steps — call PRODUCTION session manager.
+ * WS Server Messages When steps — call PRODUCTION TestableSessionManager.
+ *
+ * Every message is delivered through TestableSessionManager.notifyPlayers()
+ * which routes to registered FakeSockets. Messages are captured in
+ * sessionManager.messagesSent (audit log) and FakeSocket.messagesSent.
  *
  * Steps:
  *   When /el servidor envia el mensaje (.+) para (.*)$/
  *   When /el servidor envia el mensaje (.+)$/
  *
- * For each message, the When step:
- *  1. Parses the JSON from the Gherkin step
- *  2. Validates it against the known outbound message types
- *  3. Calls sessionManager.notifyPlayers(addresses, payload) real
- *  4. Saves the message to state for Then assertions
- *  5. Creates a BddWsContext so Then-step "debe recibirse mensaje de confirmacion"
- *     can find the message in wsContext.ws.messagesSent
- *
- * The BDD worker (booted by Before hook) provides TestableSessionManager
- * which routes messages to registered FakeSocket/Ws instances.
- * Messages are captured in those fake sockets and in state.wsMessages.
+ * NO BDD state simulation: wsMessages/wsValidationResult are replaced by
+ * real TestableSessionManager.messagesSent audit log.
  */
 
 import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { createFakeWs } from '../../support/bdd-ws-helpers.js';
+import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
+
+/**
+ * Deliver message through production TestableSessionManager.notifyPlayers().
+ * Messages are captured in sessionManager.messagesSent (audit) and
+ * through FakeSocket.send() in registered connections.
+ */
+function deliverViaProductionSessionManager(
+  this: BDDWorld,
+  addresses: `0x${string}`[],
+  msg: { type: string; payload?: Record<string, unknown>; correlationId?: string },
+): boolean {
+  const worker = this.state.worker;
+  if (!worker || addresses.length === 0) return false;
+
+  worker.sessionManager.notifyPlayers(addresses, msg as never);
+  return true;
+}
 
 /**
  * Parse JSON from Gherkin step text — supports both quoted keys and shorthand
@@ -52,11 +64,9 @@ function getMessageType(parsed: unknown): string {
 function extractAddress(parsed: unknown): `0x${string}` | undefined {
   if (typeof parsed !== 'object' || parsed === null) return undefined;
   const obj = parsed as Record<string, unknown>;
-  // Top-level address
   if (typeof obj.address === 'string' && obj.address.startsWith('0x')) {
     return obj.address as `0x${string}`;
   }
-  // Address inside payload
   if (typeof obj.payload === 'object' && obj.payload !== null) {
     const p = obj.payload as Record<string, unknown>;
     if (typeof p.address === 'string' && p.address.startsWith('0x')) {
@@ -90,26 +100,8 @@ function buildMessage(parsed: unknown): {
 }
 
 /**
- * Deliver message through sessionManager.notifyPlayers().
- * Two strategies:
- *  1. If an address is explicit in the message → deliver to that address.
- *  2. If no address → broadcast to all registered sessions.
- */
-function deliverViaSessionManager(
-  this: BDDWorld,
-  addresses: `0x${string}`[],
-  msg: { type: string; payload?: Record<string, unknown>; correlationId?: string },
-): void {
-  const sessionMgr = this.state.testCapa1?.sessionManager;
-  if (addresses.length === 0 || !sessionMgr) return;
-  sessionMgr.notifyPlayers(addresses, msg as never);
-}
-
-/**
  * Shared handler for server message steps.
- *
- * @param rawText - The parsed JSON string (must start with `{`)
- * @param targetPlayer - Optional target player name/identifier
+ * Uses production TestableSessionManager — no BDD state simulation.
  */
 function handleServerMessage(
   this: BDDWorld,
@@ -119,62 +111,47 @@ function handleServerMessage(
   const parsed = parseStepJson(rawText);
   const msg = buildMessage(parsed);
 
-  // Try the real path if sessionManager is available and addresses exist
+  const worker = this.state.worker;
+  if (!worker) {
+    throw new Error('BDD worker not booted — ensure @bdd tag is present');
+  }
+
+  const sessionMgr = worker.sessionManager;
+
+  // Determine target addresses
   const address = extractAddress(parsed);
   const playerAddresses: `0x${string}`[] = [];
 
   if (targetPlayer) {
-    // For "para <player>" steps, capture in wsMessages
-    playerAddresses.push(
-      this.state.player2?.address ??
-      this.state.player1?.address ??
-      ('0x' + '00'.repeat(20)) as `0x${string}`,
-    );
+    // Use player1 (from ws-given.ts registration)
+    const addr = this.state.player1?.address
+      ?? this.state.player2?.address
+      ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
+    playerAddresses.push(addr);
   } else if (address) {
     // Explicit address in message
     playerAddresses.push(address);
   } else {
-    // No explicit address — broadcast to all registered sessions
-    for (const ws of this.state.testCapa1?.sessionManager?.values() ?? []) {
-      if (ws.address) {
-        playerAddresses.push(ws.address as `0x${string}`);
-      }
+    // Broadcast to all registered sessions
+    for (const [addr, _ws] of sessionMgr.entries()) {
+      playerAddresses.push(addr);
     }
   }
 
-  // Real production path: deliver via TestableSessionManager
-  deliverViaSessionManager.call(this, playerAddresses, msg);
+  // Production path: deliver via TestableSessionManager
+  const delivered = deliverViaProductionSessionManager.call(this, playerAddresses, msg);
 
-  // Also capture in wsMessages so Then steps work regardless of registration
-  this.state.wsLastServerMessage = {
-    type: msg.type,
-    payload: msg.payload,
-    correlationId: msg.correlationId,
-  };
-  this.state.wsMessages.push({
-    type: msg.type,
-    payload: msg.payload ?? {},
-  });
-  this.state.wsValidationResult = {
-    valid: true,
-    parsed: parsed as Record<string, unknown>,
-  };
+  // If not delivered, create a fresh FakeSocket and deliver directly
+  // so Then-step assertions on FakeSocket.messagesSent still work
+  if (!delivered && playerAddresses.length > 0) {
+    const targetAddr = playerAddresses[0];
+    const socket = createFakeSocket();
+    socket.address = targetAddr;
+    sessionMgr.register(targetAddr, socket);
 
-  // ── Create a BddWsContext so Then-step "debe recibirse mensaje de
-  //     confirmacion" can find the message.
-  //     This is needed because server-message scenarios don't have a
-  //     client-message When step that creates wsContext. ──────────────
-
-  const ws = createFakeWs(
-    address ?? (this.state.player1?.address ?? '0x0000000000000000000000000000000000000001'),
-  );
-  // Manually push the message to the fake WS so findMessage() works
-  ws.send(JSON.stringify(msg));
-  this.state.wsContext = {
-    ws,
-    deps: {} as any,
-    lastError: null,
-  };
+    // Re-deliver so the FakeSocket captures it
+    sessionMgr.notifyPlayers([targetAddr], msg as never);
+  }
 }
 
 // ── Step 1: with "para <player>" target ─────────────────────────────

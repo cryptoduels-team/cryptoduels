@@ -283,18 +283,23 @@ export interface BDDWorldState {
   wsCorrelationIdHistory: Map<string, string>;
   /** Track used requestId values for dupe detection (duel:choose dedup). */
   wsUsedRequestIds: Set<string>;
-  /** BDD WebSocket handler context — real production handlers via FakeWs. */
+  /** WS rate limit state (accepted/rejected counts). */
+  wsRateLimitResult: { accepted: number; rejected: number; total: number } | null;
+  /** WS rate limit violation count. */
+  wsRateLimitViolations: number | null;
+  /** WS wait seconds for rate limit scenarios. */
+  wsWaitSeconds: number | null;
   wsContext?: {
     ws: {
       messagesSent: Array<{ type: string; payload?: Record<string, unknown> }>;
       sentRaw: string[];
-      close: (...args: unknown[]) => unknown;
-      ping: (...args: unknown[]) => unknown;
+      close: (code?: number, reason?: string) => void;
+      ping: (data?: string | Buffer) => void;
       readyState: number;
       address?: string;
-      send: (...args: unknown[]) => unknown;
-      on: (...args: unknown[]) => unknown;
-      removeAllListeners: (...args: unknown[]) => unknown;
+      send: (data: string | Buffer, options?: Record<string, unknown>) => void;
+      on: (...args: unknown[]) => void;
+      removeAllListeners: (...args: unknown[]) => void;
     };
     deps: unknown;
     lastError: string | null;
@@ -387,6 +392,10 @@ export class BDDWorld extends World {
       wsValidationError: null,
       wsCorrelationIdHistory: new Map(),
       wsUsedRequestIds: new Set(),
+      wsClosingSocket: null,
+      wsRateLimitResult: null,
+      wsRateLimitViolations: null,
+      wsWaitSeconds: null,
       wsContext: undefined,
     };
     this._state = initial as BDDWorldState;
@@ -436,6 +445,22 @@ export class BDDWorld extends World {
   // Lifecycle helpers (used by 02-duel-lifecycle step defs)
   // ══════════════════════════════════════════════════════════════════
 
+  /**
+   * Get the active duel or create a default one (BDD-safe).
+   * Used by lifecycle step defs that need a duel but may not have a Given step creating one.
+   */
+  getOrCreateDuel(status?: DuelLifecycleStatus) {
+    if (this._state.duel) return this._state.duel;
+    const duelId = `DUEL-${String(++duelIdCounter).padStart(6, '0')}`;
+    const p1 = '0x0000000000000000000000000000000000000001';
+    const p2 = '0x0000000000000000000000000000000000000002';
+    this._state.duel = {
+      duelId, player1: p1, player2: p2, gameType: 0, tierId: 1,
+      entryAmount: 2_000_000n, status: status ?? DuelLifecycleStatus.WAITING, previousStatus: null,
+    };
+    return this._state.duel;
+  }
+
   /** Create a mock duel in lifecycle state. */
   createDuel(player1: string, player2: string, gameType: number, tierId: number, entryAmount: bigint, status?: DuelLifecycleStatus) {
     if (this._state.duel) {
@@ -453,6 +478,8 @@ export class BDDWorld extends World {
         previousStatus: null,
       };
     }
+    // Auto-sync to TestableDuelState so production-first Then steps can verify
+    this.syncDuelToProduction();
   }
 
   /** Transitions the duel through an allowed lifecycle transition. */
@@ -557,5 +584,42 @@ export class BDDWorld extends World {
   /** Record a chess game result from the game end callback. */
   recordChessGameResult(result: ChessGameResult) {
     this._state.chessGameResult = result;
+  }
+
+  /**
+   * Sync the current BDD duel state to TestableDuelState (production).
+   * If the duel doesn't exist there, it's created. If it exists, status is synced.
+   * Seeds vault USDC balance for both players so mock saga can deposit escrow.
+   */
+  syncDuelToProduction() {
+    const duel = this._state.duel;
+    if (!duel) return;
+    const capa1 = this._state.testCapa1;
+    if (!capa1?.duelState) return;
+
+    const existing = capa1.duelState.getDuel(duel.duelId);
+    if (!existing) {
+      if (this._state.worker?.vault) {
+        const vault = this._state.worker.vault;
+        const entry = duel.entryAmount;
+        if (vault.getUsdcBalance(duel.player1 as `0x${string}`) < entry) {
+          vault.seedUsdcBalance(duel.player1 as `0x${string}`, entry * 2n);
+        }
+        if (duel.player2 && vault.getUsdcBalance(duel.player2 as `0x${string}`) < entry) {
+          vault.seedUsdcBalance(duel.player2 as `0x${string}`, entry * 2n);
+        }
+      }
+      capa1.duelState.addDuel(
+        duel.duelId,
+        duel.player1 as `0x${string}`,
+        (duel.player2 || '0x0000000000000000000000000000000000000000') as `0x${string}`,
+        duel.gameType as any,
+        duel.tierId,
+        duel.entryAmount,
+      );
+    }
+    if (duel.previousStatus !== duel.status) {
+      capa1.duelState.setDuelStatus(duel.duelId, duel.status);
+    }
   }
 }

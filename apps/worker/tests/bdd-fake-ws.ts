@@ -88,6 +88,12 @@ export class FakeSocket {
     if (data) this.send(data);
   }
 
+  // ── terminate alias (production calls ws.terminate() on the socket) ──
+
+  terminate(): void {
+    this.close(1006, 'Abnormal closure');
+  }
+
   // ── incoming simulation ───────────────────────────────────────────────
 
   /**

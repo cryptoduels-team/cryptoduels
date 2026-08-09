@@ -31,24 +31,15 @@ When(
 
     const ctx = createBddWsContext(address);
     const ws = ctx.ws;
-    const deps = ctx.deps;
-
-    // Save the raw invalid value for this.state (compatibility with old steps)
-    this.state.wsLastSentMessage = { type: 'invalid_json', payload: undefined };
 
     // Simulate what production does: try to parse invalid JSON
     try {
       JSON.parse(rawValue);
     } catch {
       // JSON parse failed — production sends INVALID_JSON error
-      sendError(ws as unknown as Parameters<(typeof ws)['send']>[0], 'INVALID_JSON');
+      sendError(ws as unknown as import('ws').WebSocket, 'INVALID_JSON');
     }
 
-    this.state.wsContext = ctx;
-    this.state.wsValidationResult = {
-      valid: false,
-      error: 'INVALID_JSON',
-    };
-    this.state.wsValidationError = 'INVALID_JSON';
+    this.state.wsContext = ctx as unknown as typeof this.state.wsContext;
   },
 );

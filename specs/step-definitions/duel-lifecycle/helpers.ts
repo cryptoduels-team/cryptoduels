@@ -5,6 +5,31 @@
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
+/** Default entry fee for lifecycle scenarios. */
+export const DEFAULT_ENTRY_FEE = 2_000_000n;
+
+/**
+ * Seed vault USDC for both players so mock saga can call vault.deposit().
+ * Must be called AFTER players are known and BEFORE duelState.addDuel().
+ */
+export function seedVaultForDuel(
+  world: BDDWorld,
+  player1: string,
+  player2: string,
+  amount: bigint = DEFAULT_ENTRY_FEE,
+): void {
+  const vault = world.state.worker?.vault;
+  if (!vault) return; // no vault available, skip seeding
+  if (vault.getUsdcBalance(player1 as `0x${string}`) < amount) {
+    vault.seedUsdcBalance(player1 as `0x${string}`, amount * 2n);
+    vault.seedVaultBalance(player1 as `0x${string}`, amount * 2n);
+  }
+  if (player2 && player2.startsWith('0x') && vault.getUsdcBalance(player2 as `0x${string}`) < amount) {
+    vault.seedUsdcBalance(player2 as `0x${string}`, amount * 2n);
+    vault.seedVaultBalance(player2 as `0x${string}`, amount * 2n);
+  }
+}
+
 /** Normalize a player label to an address. */
 export function addr(world: BDDWorld, label: string): string {
   if (label.startsWith('0x')) return label;

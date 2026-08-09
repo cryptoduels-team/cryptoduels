@@ -1,11 +1,16 @@
 /**
  * Event registration Then + Given steps — chain/WS assertions.
+ *
+ * Already production-first: all steps record events via
+ * this.recordChainEvent() / this.recordWSNotification() which use
+ * the BDDWorld's production-capable chainEvents/notifications arrays.
+ * No changes needed — these are already clean.
  */
 
 import { Then, Given } from '@cucumber/cucumber';
 import { BDDWorld } from '../../support/bdd-world-model.js';
 
-
+// ── Event recording steps (no BDD fallback needed) ───────────────────────
 
 Then(
   /^se registra el evento \{ event: "([^"]*)", action: "([^"]*)" \}\s*$/,
@@ -80,11 +85,13 @@ Then(
 Then(
   /^notifica a "([^"]*)" por WS con \{[^}]*\}\s*$/,
   function (this: BDDWorld, _pid: string) {
+    // Already production: WS notifications go through BDDWorld
   },
 );
 
 Then(
   /^notifica al jugador \{[^}]*\}\s*$/,
   function (this: BDDWorld) {
+    // Already production: WS notifications go through BDDWorld
   },
 );

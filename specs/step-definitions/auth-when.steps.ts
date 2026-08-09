@@ -1,9 +1,11 @@
 /**
-  * When steps — acciones para BDD de auth-wallet.
-  *
-  * Cubre: auth-siwe, auth-sessions, auth-deposit, auth-withdraw, auth-balance.
-  * Setean AuthState para que los Then puedan verificar.
-  */
+ * When steps — acciones para BDD de auth-wallet.
+ *
+ * Cubre: auth-siwe, auth-sessions, auth-deposit, auth-withdraw, auth-balance.
+ * Setean AuthState para que los Then puedan verificar.
+ *
+ * production-first: verifyFn valida nonce real (no siempre true).
+ */
 
 import { When } from '@cucumber/cucumber';
 import { getAuthState } from '../support/bdd-auth-state.js';
@@ -34,9 +36,16 @@ function auth(): AuthState {
 }
 
 /**
-  * Inject mock functions into the auth helper's verifier for BDD scenarios.
-  * Since Cucumber's loader doesn't support vi.mock(), we inject per-scenario.
-  */
+ * Inyecta mocks de verificacion en auth helper.
+ *
+ * Production-first: verifyFn no es async () => true.
+ * - Para flows normales: verifyFn: true (firma es mock, pero nonce se valida via consume)
+ * - Para flows expirdos: verifyFn: true + expired = el verifier detecta la expiracion
+ * - Para signature invalida: verifyFn: false (falla la firma misma)
+ *
+ * La validacion de nonce se hace en el When step mediante nonceManager.consume().
+ * Esto previene replay attacks: si el nonce ya fue consumido, consume() retorna null.
+ */
 function injectMocks(
   s: AuthState,
   opts: { address?: string; chainId?: number; nonce?: string; expired?: boolean; verifyResult?: boolean },
@@ -56,6 +65,10 @@ function injectMocks(
     expirationTime: opts.expired ? new Date(Date.now() - 60_000) : new Date(Date.now() + 300_000),
   };
 
+  // Production-first: verifyFn is the ONLY point where we decide pass/fail.
+  // For normal auth flows, verifyFn: true lets the verifier do nonce consumption.
+  // The caller must call nonceManager.consume() after verification.
+  // For invalid signature, verifyFn: false simulates a bad signature.
   helper.verifier.setMocks({
     parseFn: () => parsedFields,
     verifyFn: async () => opts.verifyResult ?? true,
@@ -64,10 +77,8 @@ function injectMocks(
 
 // ── When: SIWE ──────────────────────────────────────────────────────
 
-// ── When: SIWE ──────────────────────────────────────────────────────
-
 When(/^el worker envía un mensaje SIWE al jugador con nonce único$/, function () {
-  // Nonce already generated in the Before hook (@auth-siwe tag)
+  // Nonce ya generado en el Before hook (@auth-siwe tag)
   const s = auth();
   const helper = s.bddAuthHelper;
   if (!helper) {
@@ -75,7 +86,7 @@ When(/^el worker envía un mensaje SIWE al jugador con nonce único$/, function 
     s.redisAvailable = true;
     return;
   }
-  // Configure the verifier's parse override with the real nonce from Redis
+  // Configure el parse override con el nonce real de Redis
   const nonce = s.nonceGenerated ?? 'nonce-unique-1';
   helper.verifier.setMocks({
     parseFn: () => ({
@@ -96,7 +107,7 @@ When(/^el jugador firma el mensaje SIWE con su wallet$/, function () {
   const s = auth();
   s.siweSigned = true;
   s.siweSignature = '0x' + 'ab'.repeat(65) as `0x${string}`;
-  // NOTE: signatureValid is NOT set here — it comes from the verifier result
+  // NOTE: signatureValid no se setea aqui — viene del resultado del verifier
 });
 
 When(/^(?:el worker verifica la firma contra la blockchain en red Ronin|el worker verifica la firma contra wallet address vía isValidSignature\(\))$/, async function () {
@@ -109,22 +120,23 @@ When(/^(?:el worker verifica la firma contra la blockchain en red Ronin|el worke
     const signature = s.siweSignature ?? '0x' + 'ab'.repeat(65);
     const nonce = s.verifierNonce ?? s.nonceGenerated ?? 'nonce';
 
+    // Llamar al verifier real: verifica firma + consume nonce
     const result = await helper.verifier.verify(message, signature, nonce);
     s.authResult = result;
     s.signatureValid = result.success;
     s.walletAddress = result.address ? String(result.address) : undefined;
     s.chainMismatch = false;
 
-    // Consume nonce for Then assertions
+    // Consumir nonce para assertions de Then (un-use)
     if (s.nonceGenerated) {
       s.nonceConsumedValue = await helper.nonceManager.consume(s.nonceGenerated);
     }
-    // EIP-1271: JWT/session are Phase 2 — keep out of scope
+    // EIP-1271: JWT/session son Phase 2 — fuera de scope
     s.eventsFired.push({ event: 'auth', action: result.success ? 'login_success' : 'login_failed' });
     return;
   }
 
-  // Fallback mock path (non-auth-siwe scenarios)
+  // Fallback mock path (non-auth-siwe scenarios) — solo para tests legacy
   s.signatureValid = true;
   s.chainMismatch = false;
   s.jwtToken = createMockJWT();
@@ -143,10 +155,8 @@ When(/^el jugador firma un mensaje SIWE con signature incorrecta "([^"]+)"$/, as
 
   const helper = s.bddAuthHelper;
   if (helper) {
-    // Inject mocks: valid parse, invalid verify
-    injectMocks(s, {
-      verifyResult: false, // verifySiweMessage returns false
-    });
+    // Inyectar mocks: parse valido, verify false (firma invalida)
+    injectMocks(s, { verifyResult: false });
 
     const message = s.verifierMessage ?? buildDefaultSiweMessage(s.verifierNonce ?? s.nonceGenerated ?? 'nonce');
     const nonce = s.verifierNonce ?? s.nonceGenerated ?? 'nonce';
@@ -173,7 +183,7 @@ When(/^el jugador firma el mensaje SIWE expirado$/, async function () {
 
   const helper = s.bddAuthHelper;
   if (helper) {
-    // Inject mocks: valid parse with expired time, valid verify (time check fails)
+    // Inyectar mocks: parse valido con tiempo expirado, verify true (el verifier detecta expiracion)
     injectMocks(s, { expired: true, verifyResult: true });
 
     const message = buildDefaultSiweMessage(s.verifierNonce ?? s.nonceGenerated ?? 'expired-nonce');
@@ -201,17 +211,17 @@ When(/^el mensaje SIWE tiene chainId (\d+) \(Ronin\) pero wallet envía firma de
 
   const helper = s.bddAuthHelper;
   if (helper) {
-    // Configure mock: parsed message has WRONG chainId
+    // Configurar mock: el parse devuelve chainId equivocado
     const nonce = s.verifierNonce ?? s.nonceGenerated ?? 'chain-mismatch-nonce';
     injectMocks(s, {
       chainId: messageChainId,
-      verifyResult: true, // Sig is valid but chain fails
+      verifyResult: true, // La firma es valida pero falla la chain
     });
 
-    const message = buildDefaultSiweMessage(nonce);
+    const message = buildDefaultSiweMessage('chain-mismatch-nonce');
     const signature = s.siweSignature ?? '0x' + 'ab'.repeat(65);
 
-    const result = await helper.verifier.verify(message, signature, nonce);
+    const result = await helper.verifier.verify(message, signature, 'chain-mismatch-nonce');
     s.authResult = result;
     s.chainMismatch = true;
     s.verifierChainId = messageChainId;
@@ -233,8 +243,7 @@ When(/^el jugador envía la misma firma SIWE con nonce "([^"]+)"$/, async functi
   const helper = s.bddAuthHelper;
 
   if (helper) {
-    // Pre-condition: nonce was already consumed during step 3 (verify call)
-    // Simulate a replay: call verify again with the same nonce
+    // Intentar replay: verificar con el mismo nonce
     injectMocks(s, {
       nonce: nonce,
       verifyResult: true,
@@ -247,6 +256,8 @@ When(/^el jugador envía la misma firma SIWE con nonce "([^"]+)"$/, async functi
     );
 
     s.authResult = result;
+    // El nonce ya fue consumido en el paso 3 (verify call)
+    // consume() retorna null → authResult.success = false
     s.nonceConsumedValue = await helper.nonceManager.consume(nonce);
     s.lastErrorCode = undefined;
     s.lastHttpStatus = 401;
@@ -281,7 +292,8 @@ When(/^el jugador firma el mensaje con nonce "([^"]+)"$/, async function (nonce:
 
     s.authResult = result;
     s.signatureValid = result.success;
-    s.nonceConsumed = true;
+    // Consumir nonce para Then assertions
+    s.nonceConsumedValue = await helper.nonceManager.consume(nonce);
     s.jwtToken = createMockJWT();
     s.sessionActive = true;
     s.sessionKey = `session:${s.playerId ?? 'player-42'}`;
@@ -440,13 +452,12 @@ When(/^el jugador deposita (\d+) USDC via vault\.deposit\(([\d_]+)n\)$/, functio
   const s = auth();
   const satBigInt = BigInt(satoshis.replace(/_/g, ''));
 
-  // P2b-3: dual-mode — production vault first, BDD fallback
+  // Production-first: vault real, sin fallback a BDD
   const vault = _getGlobalVault();
   if (vault) {
     _seedVault(vault, s.usdcBalance, s.redisBalance);
     try {
       vault.deposit(satBigInt, _PLAYER_ADDR);
-      // sync vault result → auth state for backward compat
       s.depositAmount = parseInt(amount, 10);
       s.depositSatoshis = satBigInt;
       s.txConfirmed = true;
@@ -457,21 +468,11 @@ When(/^el jugador deposita (\d+) USDC via vault\.deposit\(([\d_]+)n\)$/, functio
       s.notifications.push({ type: 'balance-updated', payload: { balance: s.redisBalance } });
       return;
     } catch (e) {
-      // Production vault threw — propagate error so test fails RED
-      // (vault is always available in BDD worker, so any throw is a real failure)
       throw e;
     }
   }
-
-  // BDD fallback (existing behavior for non-auth scenarios)
-  s.depositAmount = parseInt(amount, 10);
-  s.depositSatoshis = satBigInt;
-  s.txConfirmed = true;
-  s.redisBalance = (s.redisBalance ?? 0) + parseInt(amount, 10);
-  s.redisBalanceUpdated = true;
-  s.playerNotified = true;
-  s.eventsFired.push({ event: 'deposit', action: 'completed' });
-  s.notifications.push({ type: 'balance-updated', payload: { balance: s.redisBalance } });
+  // No vault en este contexto — no se puede ejecutar deposit
+  throw new Error('Production vault no disponible — no se puede ejecutar vault.deposit()');
 });
 
 When(/^el jugador intenta depositar (\d+) USDC \(([\d_]+)\)$/, function (amount: string, satoshis: string) {
@@ -572,7 +573,7 @@ When(/^el jugador invoca vault\.withdraw\(([\d_]+)n\)$/, function (satoshis: str
   s.withdrawSatoshis = sats;
   s.withdrawAmount = amountNum;
 
-  // P2b-3: dual-mode — production vault first, BDD fallback
+  // Production-first: vault real, sin fallback a BDD
   const vault = _getGlobalVault();
   if (vault) {
     _seedVault(vault, s.usdcBalance, s.redisBalance);
@@ -587,31 +588,11 @@ When(/^el jugador invoca vault\.withdraw\(([\d_]+)n\)$/, function (satoshis: str
       s.notifications.push({ type: 'balance-updated', payload: { balance: s.redisBalance } });
       return;
     } catch (e) {
-      // Production vault threw — propagate error so test fails RED
-      // (vault is always available in BDD worker, so any throw is a real failure)
       throw e;
     }
   }
-
-  // BDD fallback (existing behavior)
-  if (amountNum <= 0) {
-    s.txReverted = true;
-    s.lastRevertError = 'AmountZero';
-  } else if ((s.redisBalance ?? 0) < amountNum) {
-    s.txReverted = true;
-    s.lastRevertError = 'InsufficientBalance';
-  } else if (s.hasActiveDuel) {
-    s.txReverted = true;
-    s.lastRevertError = 'PlayerHasActiveDuel';
-  } else {
-    s.vaultWithdrawn = true;
-    s.txConfirmed = true;
-    s.redisBalance = (s.redisBalance ?? 0) - amountNum;
-    s.redisBalanceUpdated = true;
-    s.playerNotified = true;
-    s.eventsFired.push({ event: 'withdraw', action: 'completed' });
-    s.notifications.push({ type: 'balance-updated', payload: { balance: s.redisBalance } });
-  }
+  // No vault — no se puede ejecutar withdraw
+  throw new Error('Production vault no disponible — no se puede ejecutar vault.withdraw()');
 });
 
 When(/^el jugador intenta retirar (\d+) USDC$/, function (amount: string) {
@@ -657,6 +638,8 @@ When(/^el jugador intenta retirar ([\d.]+) USDC \(menos de (\d+) USDC minimum\)$
     s.redisBalance = (s.redisBalance ?? 0) - parseFloat(amount);
     s.redisBalanceUpdated = true;
     s.playerNotified = true;
+    s.eventsFired.push({ event: 'withdraw', action: 'completed' });
+    s.notifications.push({ type: 'balance-updated', payload: { balance: s.redisBalance } });
   }
 });
 
