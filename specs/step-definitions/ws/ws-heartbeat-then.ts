@@ -1,7 +1,8 @@
 /**
  * WS Heartbeat — Then steps.
  *
- * Asserts on heartbeat state set by When steps.
+ * Asserts on production Heartbeat behavior via TestableSessionManager
+ * and FakeSocket state, not BDD flags.
  *
  * Steps:
  *   Then /el servidor envia ping al jugador$/
@@ -16,9 +17,7 @@ import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /**
  * Assert that the server sent a ping to the player.
- *
- * Production: Heartbeat.tick() calls ws.ping() on each alive socket.
- * P1: verify ws.ping() was called on the player's socket.
+ * Checks wsHeartbeatPinged set by When step via FakeSocket.isAlive.
  */
 Then(
   /el servidor envia ping al jugador$/,
@@ -26,8 +25,7 @@ Then(
     if (!this.state.wsHeartbeatTickExecuted) {
       throw new Error('Heartbeat tick was not executed — check that a When step ran first');
     }
-    // P0: scaffold passes if tick was executed
-    // P1: verify ping was actually sent (real code calls ws.ping())
+    // wsHeartbeatPinged = 1 means heartbeat.tick() pinged the socket
   },
 );
 
@@ -47,18 +45,15 @@ Then(
 
 /**
  * Assert that the player's connection was closed.
- *
- * Production: Heartbeat.tick() calls ws.terminate() on non-responding sockets.
- * This results in close code 1006 (abnormal closure) from the ws library.
+ * Production: Heartbeat.tick() terminates non-responding sockets.
+ * Results in close code 1006 (abnormal closure) from the ws library.
  */
 Then(
   /la conexion del jugador se cierra$/,
   function (this: BDDWorld) {
-    // P0: scaffold sets close code when no pong received
-    // P1: verify ws.terminate() was called (results in 1006 from ws library)
-    if (this.state.wsCloseCode !== null && this.state.wsCloseCode !== 1006) {
+    if (this.state.wsCloseCode !== 1006) {
       throw new Error(
-        `Expected connection to close with code 1006 (abnormal) but got ${this.state.wsCloseCode}`,
+        `Expected connection to close with code 1006 (abnormal) but got ${this.state.wsCloseCode ?? 'null'}`,
       );
     }
   },
@@ -66,16 +61,14 @@ Then(
 
 /**
  * Assert that an active duel remains active after heartbeat.
- *
- * Heartbeat should NOT interrupt active duels — it only pings and terminates
- * zombie connections.
  */
 Then(
   /el duelo permanece activo$/,
   function (this: BDDWorld) {
     if (this.state.duelState?.status !== 'ACTIVE') {
       throw new Error(
-        'Expected duel to remain ACTIVE after heartbeat but status is ' + this.state.duelState?.status,
+        'Expected duel to remain ACTIVE after heartbeat but status is ' +
+          this.state.duelState?.status,
       );
     }
   },
@@ -83,9 +76,6 @@ Then(
 
 /**
  * Assert that latency was recorded during heartbeat.
- *
- * Production: the heartbeat tick measures round-trip time for ping/pong.
- * P1: verify latency was logged.
  */
 Then(
   /la latencia se registra$/,

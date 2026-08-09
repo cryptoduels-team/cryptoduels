@@ -31,10 +31,6 @@ When(
 
     const ctx = createBddWsContext(address);
     const ws = ctx.ws;
-    const deps = ctx.deps;
-
-    // Save the raw invalid value for this.state (compatibility with old steps)
-    this.state.wsLastSentMessage = { type: 'invalid_json', payload: undefined };
 
     // Simulate what production does: try to parse invalid JSON
     try {
@@ -45,10 +41,5 @@ When(
     }
 
     this.state.wsContext = ctx;
-    this.state.wsValidationResult = {
-      valid: false,
-      error: 'INVALID_JSON',
-    };
-    this.state.wsValidationError = 'INVALID_JSON';
   },
 );

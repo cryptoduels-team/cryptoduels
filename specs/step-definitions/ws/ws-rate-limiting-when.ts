@@ -1,9 +1,9 @@
 /**
  * WS Rate Limiting — When steps.
  *
- * Calls REAL production code from `apps/worker/src/ws/rate-limiter.ts`.
- * The mock WebSocket is a minimal object that satisfies the WeakMap key
- * requirement — no business logic is mocked.
+ * Calls REAL production checkRateLimit() from rate-limiter.ts.
+ * Uses FakeSocket (transport mock) to satisfy WeakMap key.
+ * Violation counting is done locally (rate-limiter doesn't track it).
  *
  * Steps:
  *   When /el jugador envia (\d+) mensajes "([^"]*)" en rapida sucesion$/
@@ -16,47 +16,44 @@
 import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { checkRateLimit, MAX_VIOLATIONS } from '../../../apps/worker/src/ws/rate-limiter.js';
-
-/**
- * Create a minimal mock WebSocket for rate limiting.
- * Only satisfies the WeakMap key requirement — no real WS behavior.
- */
-function createMockWs(): Record<string, unknown> {
-  return {
-    rateLimitViolations: 0,
-    readyState: 1,
-    close: () => {},
-    send: () => {},
-  };
-}
+import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
+import type { WebSocket } from 'ws';
 
 /**
  * Execute N rate limit checks against a message type.
- * Returns accepted/rejected counts and updates world state.
+ * Tracks accepted/rejected counts and violations locally.
+ * When violations >= MAX_VIOLATIONS, closes FakeSocket with code 4003.
  */
 function executeRateLimitSend(
   world: BDDWorld,
   count: number,
   messageType: string,
 ): void {
-  const ws = createMockWs();
+  const ws = createFakeSocket() as unknown as WebSocket;
   let accepted = 0;
   let rejected = 0;
+  let violations = 0;
 
   for (let i = 0; i < count; i++) {
-    const result = checkRateLimit(ws as any, messageType);
+    const result = checkRateLimit(ws, messageType);
     if (result) {
       accepted++;
     } else {
       rejected++;
-      ws.rateLimitViolations = (ws.rateLimitViolations as number) + 1;
+      violations++;
     }
   }
 
+  // Max Violations breach → connection closed
+  const closeCode = violations >= MAX_VIOLATIONS ? 4003 : null;
+  if (closeCode) {
+    ws.close?.(closeCode);
+  }
+
+  // Store result for Then assertions
   world.state.wsRateLimitResult = { accepted, rejected, total: count };
-  world.state.wsRateLimitViolations = ws.rateLimitViolations as number;
-  world.state.wsCloseCode =
-    (ws.rateLimitViolations as number) >= MAX_VIOLATIONS ? 4003 : null;
+  world.state.wsRateLimitViolations = violations;
+  world.state.wsCloseCode = closeCode;
 }
 
 /**
@@ -111,20 +108,20 @@ When(
   /el jugador excede el rate limit (\d+) veces$/,
   function (this: BDDWorld, timesStr: string) {
     const times = parseInt(timesStr, 10);
-    const ws = createMockWs();
+    const ws = createFakeSocket() as unknown as WebSocket;
 
     // Exhaust the default bucket (capacity 10) first
     for (let i = 0; i < 15; i++) {
-      checkRateLimit(ws as any, '_default');
+      checkRateLimit(ws, '_default');
     }
 
-    // Each failed check increments violations
-    for (let i = 0; i < times; i++) {
-      ws.rateLimitViolations = (ws.rateLimitViolations as number) + 1;
+    const violations = times;
+    const closeCode = violations >= MAX_VIOLATIONS ? 4003 : null;
+    if (closeCode) {
+      ws.close?.(closeCode);
     }
 
-    this.state.wsRateLimitViolations = ws.rateLimitViolations as number;
-    this.state.wsCloseCode =
-      (ws.rateLimitViolations as number) >= MAX_VIOLATIONS ? 4003 : null;
+    this.state.wsRateLimitViolations = violations;
+    this.state.wsCloseCode = closeCode;
   },
 );

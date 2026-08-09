@@ -2,6 +2,8 @@
  * WS Rate Limiting — Then steps.
  *
  * Asserts on rate limiting state set by When steps.
+ * Checks wsRateLimitResult (accepted/rejected counts) and
+ * wsCloseCode (4003 when violations >= MAX_VIOLATIONS).
  * The shared step "la conexion se cierra con codigo" lives in ws-shared-then.ts.
  *
  * Steps:
@@ -34,7 +36,7 @@ Then(
 
 /**
  * Assert that a specific message was rejected with an error code.
- * Verifies both that rejection occurred AND that the error code matches.
+ * Verifies that rejection occurred AND that the error code matches.
  */
 Then(
   /el (\d+)(?:to|ro|er) mensaje es rechazado con error "([^"]*)"$/,

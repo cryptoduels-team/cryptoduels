@@ -206,6 +206,9 @@ export interface BDDWorldState {
   wsHeartbeatSessions: { values(): IterableIterator<unknown>; get(addr: string): unknown; remove(addr: string): void } | null;
 
   // ── WS session fields ────────────────────────────────────────
+   /* Raw reference to the FakeSocket being closed in WS sessions,
+    * used as a fallback when the session manager has already removed it. */
+   wsClosingSocket: { closeCode: number } | null;
   wsAuthAttempted: boolean;
   wsAuthSuccess: boolean;
   wsMultiConnectionCount: number | null;

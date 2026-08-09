@@ -138,13 +138,29 @@ node scripts/run-bdd.mjs --quiet                # CI-friendly
 - `reports/` no está en `.gitignore`: no lo commitees (añade a .gitignore si se te olvida).
 - Recuerda que el hook GGA pre-commit revisa el archivo completo: no toques líneas ajenas o el commit puede quedar bloqueado con findings pre-existentes.
 
-## Principio de validación
+## Visión Obligatoria del BDD en CryptoDuels
 
-Un escenario BDD que pasa en CI debe significar que **eso se cumple en el proyecto**. Si pass sin validar nada real, es ruido — un falso positivo que da falsa seguridad.
+> **Un escenario BDD que pasa en CI debe garantizar que la funcionalidad se cumple en el proyecto real.**
+>
+> Si definimos "cuando un jugador tiene más puntos que otro, gana" y el BDD pasa, entonces entrar a la aplicación real y llegar a esa situación **debe** hacer que el jugador con más puntos gane. No es negociable.
 
-**Regla**: el step definition debe llamar al código production real. El único mock aceptable es el transport (ioredis-mock simula Redis, mockWalletClient simula blockchain), nunca la lógica de negocio.
+### Principios fundamentales
 
-| Qué se prueba | Qué lo prueba | ¿Aceptable? |
+1. **No falsos positivos**: un `Then` vacío o que solo lee `this.state` sin llamar a código production es ruido. Si el escenario pasa pero la funcionalidad no funciona en el proyecto real, el BDD no sirve.
+
+2. **Then validan realmente**: cada `Then` debe inspeccionar el resultado observable de una operación real. El `When` ejecuta el código production (`addPlayer`, `tryMatch`, `createDuel`, etc.) y el `Then` verifica el efecto contra el estado resultante. Si el `Then` no puede fallar, no es un buen `Then`.
+
+3. **PASS en CI == feature funciona**: la batería de escenarios BDD es la única fuente de verdad sobre si una funcionalidad opera correctamente. Si el CI da verde, cualquier jugador que llegue a ese flujo en la app real debe experimentar el comportamiento descrito. Si encontramos un caso donde el CI da verde pero la app real no se comporta así, es un bug en el BDD (falso positivo) y se trata con la misma prioridad que un bug de producción.
+
+4. **Cobertura exhaustiva**: los escenarios BDD deben cubrir todos los casos de uso reales del proyecto. No vale cubrir solo el happy path. El roadmap de BDD (`docs/bdd-roadmap/`) define ~630 escenarios planeados — cada dominio (auth, matchmaking, duels, eventos, WS) debe tener escenarios que cubran:
+   - Happy path (lo normal)
+   - Edge cases (límites, valores extremos)
+   - Error paths (lo que debe fallar y cómo)
+   - Condiciones de carrera cuando aplique (ej: dos jugadores en misma cola, duelo simultáneo)
+
+5. **Código real, no mocks de lógica**: el único mock aceptable es el transport (Redis simulado con ioredis-mock, blockchain simulado con mockWalletClient). La lógica de negocio (`MatchmakingQueue`, `RedisMatchmakingQueue`, `DuelCreator`, timeouts, etc.) se ejecuta real — ese es el punto del BDD.
+
+| Qué se prueba | Quién lo ejecuta | ¿Aceptable? |
 |---|---|---|
 | `MatchmakingQueue.addPlayer()` | Step definition lo llama directo | ✅ Código real |
 | `RedisMatchmakingQueue.tryMatch()` + Lua scripts | ioredis-mock ejecuta Lua real | ✅ Transport mock, lógica real |
@@ -152,8 +168,19 @@ Un escenario BDD que pasa en CI debe significar que **eso se cumple en el proyec
 | `expireStaleQueueEntries()` + ZADD directo | Step definition arma Redis state y llama la función | ✅ Código real |
 | `DuelCreator.createDuel()` | mockWalletClient (no envía tx) | ⚠️ Mock de IO, no de lógica — cubierto por unit tests |
 | Step Then no-op (vacío) | Nada | ❌ Falso positivo — eliminar o implementar |
+| Step que solo asigna `this.state.x = valor` sin llamar production | Solo prueba que el step funciona | ❌ Falso positivo — el When debe llamar código real |
 
-Si un escenario no puede validar código real (requiere fakeTimers, concurrencia real, blockchain), no lo pongas como BDD — usa unit tests Vitest. `@skip` permanente = tech-debt disfrazado.
+6. **Un escenario que no se puede validar contra código real no es BDD**: si necesita fakeTimers, concurrencia real no reproducible, o blockchain real, no lo pongas como escenario BDD. Usa unit tests Vitest. Un `@skip` permanente es deuda técnica disfrazada — si no se puede resolver en 1 semana, elimina el escenario.
+
+### Qué significa que un escenario "pase"
+
+| Escenario | Código real llamado | PASS significa | ¿Válido? |
+|---|---|---|---|
+| "Cuando X se une a la cola, debería estar en la cola" | `addPlayer()` real | X está en la cola ✅ | ✅ |
+| "Cuando hay 2 jugadores en la cola, deberían emparejarse" | `tryMatch()` real con Lua | Se crea un duelo válido ✅ | ✅ |
+| "Cuando un jugador gana, debería recibir el premio" | Solo asigna `this.state.winner` | Nada real se prueba ❌ | ❌ |
+| "Cuando el timeout expira, el jugador sale de la cola" | fakeTimers + `expireStale()` directa | Timeout real funciona ⚠️ | ⚠️ Unit test Vitest mejor |
+| "Cuando el servidor se cae, los duelos activos se recuperan" | Solo mock de IO | Depende del transport ❌ | ⚠️ Integration test |
 
 ## Anti-Patrones
 

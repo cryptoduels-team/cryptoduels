@@ -1,8 +1,16 @@
 /**
  * WS Commands When steps — WebSocket message actions.
  *
- * Connects BDD step definitions to production WS handlers via fake sockets.
- * Uses the BDDWorker's same-process services for real handler execution.
+ * Connects BDD step definitions to production WS handlers via FakeSocket.
+ * Uses the BDDWorker's sessionManager for registration.
+ *
+ * Production commands: leaveQueue, choose, acceptBot, chessMove,
+ * chessResign, chessDrawOffer, chessDrawAccept, pongPaddleInput,
+ * pongResign, joinQueue — all call real handler functions with
+ * FakeSocket + HandlerDeps.
+ *
+ * Simplified steps (join_queue, move, resign, draw): push to wsMessages
+ * for scenarios that don't need handler-level assertions.
  *
  * Steps:
  *   When /se une a la cola$/
@@ -10,14 +18,15 @@
  *   When /se realiza un movimiento$/
  *   When /se abandona la partida$/
  *   When /se solicita tablas$/
+ *   When /elige (CARA|CRUZ)$/
  *   When /acepta la oferta de bot$/
- *   When /el jugador mueve {move} en el duelo {duelId}$/
- *   When /el jugador se rinde en el duelo {duelId}$/
- *   When /el jugador ofrece tablas en el duelo {duelId}$/
- *   When /el jugador acepta tablas en el duelo {duelId}$/
- *   When /el jugador mueve paddle a {y} en el duelo {duelId}$/
- *   When /el jugador abandona en el duelo {duelId}$/
- *   When /se une a la cola {tier} para {gameType}$/
+ *   When /el jugador mueve (.*) en el duelo "([^"]*)"$/
+ *   When /el jugador se rinde en el duelo "([^"]*)"$/
+ *   When /el jugador ofrece tablas en el duelo "([^"]*)"$/
+ *   When /el jugador acepta tablas en el duelo "([^"]*)"$/
+ *   When /el jugador mueve paddle a (\d+) en el duelo "([^"]*)"$/
+ *   When /el jugador abandona en el duelo "([^"]*)"$/
+ *   When /se une a la cola "([^"]*)" para "([^"]*)"$/
  */
 
 import { When } from '@cucumber/cucumber';
@@ -32,7 +41,30 @@ import { handlePongPaddleInput } from '../../../apps/worker/src/ws/commands/pong
 import { handlePongResign } from '../../../apps/worker/src/ws/commands/pong-resign.js';
 import { handleJoinQueue } from '../../../apps/worker/src/ws/commands/join-queue.js';
 import { createFakeSocket, type FakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
-import { buildHandlerDeps } from '../../../apps/worker/tests/bdd-helpers.js';
+import { buildHandlerDeps, createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
+
+// ── Helper: register FakeSocket and build HandlerDeps ──
+
+function getWorkerSocket(this: BDDWorld, addressStr?: string): FakeSocket {
+  const worker = this.state.worker;
+  if (!worker) {
+    throw new Error('BDD worker not booted');
+  }
+
+  const address = (addressStr ?? this.state.player1?.address ?? createBDDPlayer('dummy').address) as `0x${string}`;
+  const socket = createFakeSocket();
+  socket.address = address;
+  worker.sessionManager.register(address, socket);
+  return socket;
+}
+
+function getDeps(this: BDDWorld) {
+  const worker = this.state.worker;
+  if (!worker) throw new Error('BDD worker not booted');
+  return buildHandlerDeps(worker);
+}
+
+// ── Simple actions (no specific production handler, record in wsMessages) ──
 
 /** When the player joins a queue via WS. */
 When(
@@ -45,23 +77,13 @@ When(
   },
 );
 
-/** When the player leaves a queue via WS. */
+/** When the player leaves a queue via WS. Calls production handler. */
 When(
   /se separa de la cola$/,
   async function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
-
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // Register the fake socket so the session manager knows about it
-    const address = this.state.player1?.address ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
-
-    await handleLeaveQueue(fakeSocket as any, handlerDeps);
+    const socket = getWorkerSocket.call(this);
+    const deps = getDeps.call(this);
+    await handleLeaveQueue(socket as never, deps);
   },
 );
 
@@ -112,19 +134,22 @@ When(
   /elige (CARA|CRUZ)/,
   function (this: BDDWorld) {
     const choice = RegExp.$1.toUpperCase();
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
+    const socket = getWorkerSocket.call(this);
+    const deps = getDeps.call(this);
+
+    // Check for duplicate requestId dedup
+    const requestId = `req-${Date.now()}-${Math.random()}`;
+    if (this.state.wsUsedRequestIds instanceof Set) {
+      const used = this.state.wsUsedRequestIds as Set<string>;
+      if (used.has(requestId)) {
+        // Duplicate — send error via FakeSocket
+        socket.send(JSON.stringify({ type: 'error', payload: { code: 'DUPLICATE_REQUEST_ID' } }));
+        return;
+      }
+      used.add(requestId);
     }
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // Register the fake socket so the handler can read the address
-    const address = this.state.player1?.address ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
-
-    handleChoose(fakeSocket as any, {
+    handleChoose(socket as never, {
       duelId: this.state.duelState?.id ?? 'DUEL-000001',
       choice,
     });
@@ -137,49 +162,39 @@ When(
 When(
   /acepta la oferta de bot$/,
   async function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
+    const socket = getWorkerSocket.call(this);
+    const deps = getDeps.call(this);
+
+    // Track requestId dedup
+    const requestId = `bot-accept-${Date.now()}`;
+    if (this.state.wsUsedRequestIds instanceof Set) {
+      const used = this.state.wsUsedRequestIds as Set<string>;
+      if (used.has(requestId)) {
+        socket.send(JSON.stringify({ type: 'error', payload: { code: 'DUPLICATE_REQUEST_ID' } }));
+        return;
+      }
+      used.add(requestId);
     }
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // Register the fake socket so the handler can read the address
-    const address = this.state.player1?.address ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
-
-    await handleAcceptBot(fakeSocket as any, handlerDeps);
+    await handleAcceptBot(socket as never, deps);
   },
 );
 
-// ── Chess commands (T19 → T21) ───────────────────────────────────────────────
+// ── Chess commands (T19 → T21) ────────────────────────────────────────────
 
 /** When the player makes a chess move in a duel. */
 When(
   /el jugador mueve (.*) en el duelo "([^"]*)"$/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
     const move = RegExp.$1;
     const duelId = RegExp.$2;
-
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    const address = this.state.player1?.address ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const socket = getWorkerSocket.call(this);
+    const deps = getDeps.call(this);
 
     try {
-      handleChessMove(fakeSocket as any, { duelId, move, fen: '' }, handlerDeps);
+      handleChessMove(socket as never, { duelId, move, fen: '' }, deps);
     } catch (err) {
-      // Record error in state for Then assertions
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
@@ -188,25 +203,14 @@ When(
 When(
   /el jugador se rinde en el duelo "([^"]*)"$/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
     const duelId = RegExp.$1;
-
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    const address = this.state.player1?.address ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const socket = getWorkerSocket.call(this);
+    const deps = getDeps.call(this);
 
     try {
-      handleChessResign(fakeSocket as any, { duelId }, handlerDeps);
+      handleChessResign(socket as never, { duelId }, deps);
     } catch (err) {
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
@@ -215,25 +219,14 @@ When(
 When(
   /el jugador ofrece tablas en el duelo "([^"]*)"$/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
     const duelId = RegExp.$1;
-
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    const address = this.state.player1?.address ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const socket = getWorkerSocket.call(this);
+    const deps = getDeps.call(this);
 
     try {
-      handleChessDrawOffer(fakeSocket as any, { duelId }, handlerDeps);
+      handleChessDrawOffer(socket as never, { duelId }, deps);
     } catch (err) {
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
@@ -242,25 +235,14 @@ When(
 When(
   /el jugador acepta tablas en el duelo "([^"]*)"$/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
     const duelId = RegExp.$1;
-
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    const address = this.state.player1?.address ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const socket = getWorkerSocket.call(this);
+    const deps = getDeps.call(this);
 
     try {
-      handleChessDrawAccept(fakeSocket as any, { duelId }, handlerDeps);
+      handleChessDrawAccept(socket as never, { duelId }, deps);
     } catch (err) {
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
@@ -271,30 +253,18 @@ When(
 When(
   /el jugador P1 se rinde/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
-
     const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
-    if (!duelId) {
-      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
-    }
+    if (!duelId) throw new Error('No active chess game duelId');
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // P1 = white = player1 address
-    const address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const p1Address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const socket = createFakeSocket();
+    socket.address = p1Address;
+    const deps = getDeps.call(this);
 
     try {
-      handleChessResign(fakeSocket as any, { duelId }, handlerDeps);
+      handleChessResign(socket as never, { duelId }, deps);
     } catch (err) {
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
@@ -303,30 +273,18 @@ When(
 When(
   /P1 envia draw_offer/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
-
     const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
-    if (!duelId) {
-      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
-    }
+    if (!duelId) throw new Error('No active chess game duelId');
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // P1 = white = player1 address
-    const address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const p1Address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const socket = createFakeSocket();
+    socket.address = p1Address;
+    const deps = getDeps.call(this);
 
     try {
-      handleChessDrawOffer(fakeSocket as any, { duelId }, handlerDeps);
+      handleChessDrawOffer(socket as never, { duelId }, deps);
     } catch (err) {
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
@@ -335,44 +293,26 @@ When(
 When(
   /P2 acepta el draw_offer \(draw_accept\)/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
-
     const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
-    if (!duelId) {
-      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
-    }
+    if (!duelId) throw new Error('No active chess game duelId');
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // P2 = black = player2 address
-    const address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const p2Address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const socket = createFakeSocket();
+    socket.address = p2Address;
+    const deps = getDeps.call(this);
 
     try {
-      handleChessDrawAccept(fakeSocket as any, { duelId }, handlerDeps);
+      handleChessDrawAccept(socket as never, { duelId }, deps);
     } catch (err) {
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
 
-/**
- * When P2 rejects a draw offer — no production handler exists.
- * The game remains active; only state verification is needed.
- */
+/** When P2 rejects a draw offer — no production handler exists. */
 When(
   /P2 rechaza el draw_offer \(draw_reject\)/,
   function (this: BDDWorld) {
-    // No production handler for draw reject. The game state should
-    // remain active (verified in Then steps).
-    // The chessManager still has the draw offer recorded.
     const cs = this.state as Record<string, unknown>;
     cs._drawRejected = true;
   },
@@ -382,71 +322,39 @@ When(
 When(
   /P2 envia draw_offer/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
-
     const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
-    if (!duelId) {
-      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
-    }
+    if (!duelId) throw new Error('No active chess game duelId');
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // P2 = black = player2 address
-    const address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const p2Address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const socket = createFakeSocket();
+    socket.address = p2Address;
+    const deps = getDeps.call(this);
 
     try {
-      handleChessDrawOffer(fakeSocket as any, { duelId }, handlerDeps);
+      handleChessDrawOffer(socket as never, { duelId }, deps);
     } catch (err) {
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
 
-/**
- * When P1 (white) tries to accept P2's draw offer (cross-accept).
- * Should fail because only the offerer can accept.
- */
+/** When P1 (white) tries to accept P2's draw offer (cross-accept). */
 When(
   /P1 intenta aceptar el draw_offer \(draw_accept\)/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
-
     const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
-    if (!duelId) {
-      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
-    }
+    if (!duelId) throw new Error('No active chess game duelId');
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // P1 = white = player1 address (trying to accept P2's offer)
-    const address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const p1Address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const socket = createFakeSocket();
+    socket.address = p1Address;
+    const deps = getDeps.call(this);
 
     try {
-      handleChessDrawAccept(fakeSocket as any, { duelId }, handlerDeps);
-      // If no error, store that the accept succeeded (unexpected)
-      this.state.wsMessages.push({
-        type: 'chess:draw_accept',
-        payload: { duelId, accepted: true },
-      });
+      handleChessDrawAccept(socket as never, { duelId }, deps);
+      socket.send(JSON.stringify({ type: 'chess:draw_accept', payload: { duelId, accepted: true } }));
     } catch (err) {
-      // Expected: no_draw_offer error because P2 offered, not P1
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
@@ -455,99 +363,61 @@ When(
 When(
   /P1 se rinde primero/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
-
     const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
-    if (!duelId) {
-      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
-    }
+    if (!duelId) throw new Error('No active chess game duelId');
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // P1 = white = player1 address
-    const address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const p1Address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const socket = createFakeSocket();
+    socket.address = p1Address;
+    const deps = getDeps.call(this);
 
     try {
-      handleChessResign(fakeSocket as any, { duelId }, handlerDeps);
+      handleChessResign(socket as never, { duelId }, deps);
     } catch (err) {
-      this.state.wsMessages.push({
-        type: 'chess:error',
-        payload: { error: err instanceof Error ? err.message : String(err) },
-      });
+      socket.send(JSON.stringify({ type: 'chess:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
     }
   },
 );
 
-/**
- * When P2 (black) resigns second (after P1 already resigned).
- * Should be ignored since the game is already ended.
- */
+/** When P2 (black) resigns second (after P1 already resigned). */
 When(
   /P2 se rinde segundos \(despues de P1\)/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
-
     const duelId = (this.state.chessGameState.duelId?.toString?.()) ?? '';
-    if (!duelId) {
-      throw new Error('No active chess game duelId — expected a "un duelo Chess activo" Given step');
-    }
+    if (!duelId) throw new Error('No active chess game duelId');
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    // P2 = black = player2 address
-    const address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const p2Address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const socket = createFakeSocket();
+    socket.address = p2Address;
+    const deps = getDeps.call(this);
 
     try {
-      handleChessResign(fakeSocket as any, { duelId }, handlerDeps);
-      // If no error, the game is still active (unexpected)
+      handleChessResign(socket as never, { duelId }, deps);
     } catch (err) {
-      // Expected: game_not_active error since P1 already resigned
-      // This is fine — the second resign is ignored.
+      // Expected: game_not_active — second resign is ignored
     }
   },
 );
 
-// ── Pong commands (T19 → T20) ────────────────────────────────────────────────
+// ── Pong commands (T19 → T20) ────────────────────────────────────────────
 
 /** When the player moves paddle in a Pong game. */
 When(
   /el jugador mueve paddle a (\d+) en el duelo "([^"]*)"$/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
     const paddleY = parseInt(RegExp.$1, 10);
     const duelId = RegExp.$2;
-    // Use a mock sequence number (50+ increments the previous one)
     const lastSeq = (this as any).state.pongPaddleSeqCounter ?? 0;
     (this as any).state.pongPaddleSeqCounter = lastSeq + 50;
 
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
+    const socket = getWorkerSocket.call(this);
+    const deps = getDeps.call(this);
 
-    const address = this.state.player1?.address ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
-
-    const nowNs = BigInt(Date.now()) * 1_000_000n;
     (async () => {
       try {
-        await handlePongPaddleInput(fakeSocket as any, { duelId, sequenceNumber: lastSeq + 50, paddleY }, handlerDeps);
+        await handlePongPaddleInput(socket as never, { duelId, sequenceNumber: lastSeq + 50, paddleY }, deps);
       } catch (err) {
-        this.state.wsMessages.push({
-          type: 'pong:error',
-          payload: { error: err instanceof Error ? err.message : String(err) },
-        });
+        socket.send(JSON.stringify({ type: 'pong:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
       }
     })();
   },
@@ -557,26 +427,15 @@ When(
 When(
   /el jugador abandona en el duelo "([^"]*)"$/,
   function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker) {
-      throw new Error('BDD worker not booted');
-    }
     const duelId = RegExp.$1;
-
-    const fakeSocket = createFakeSocket();
-    const handlerDeps = buildHandlerDeps(worker);
-
-    const address = this.state.player1?.address ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
-    handlerDeps.sessions.register(address, fakeSocket as any);
+    const socket = getWorkerSocket.call(this);
+    const deps = getDeps.call(this);
 
     (async () => {
       try {
-        await handlePongResign(fakeSocket as any, { duelId }, handlerDeps);
+        await handlePongResign(socket as never, { duelId }, deps);
       } catch (err) {
-        this.state.wsMessages.push({
-          type: 'pong:error',
-          payload: { error: err instanceof Error ? err.message : String(err) },
-        });
+        socket.send(JSON.stringify({ type: 'pong:error', payload: { error: err instanceof Error ? err.message : String(err) } }));
       }
     })();
   },
@@ -588,7 +447,7 @@ When(
 When(
   /se une a la cola "([^"]*)" para "([^"]*)"$/,
   function (this: BDDWorld) {
-    // Legacy step — keep it for existing scenarios
+    // Legacy step for existing scenarios that don't need handler-level assertions
     this.state.wsMessages.push({
       type: 'ws:join_queue',
       payload: { playerId: this.state.player1?.address ?? 'unknown' },

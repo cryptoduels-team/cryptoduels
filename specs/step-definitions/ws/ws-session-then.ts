@@ -1,8 +1,11 @@
 /**
  * WS Session Management — Then steps.
  *
- * Verifies real session behavior from SessionManager.
- * The shared step "la conexion se cierra con codigo" lives in ws-shared-then.ts.
+ * Verifies REAL TestableSessionManager state:
+ *  - Session existence: sessionManager.get(address)
+ *  - Connection open: session.readyState === 1
+ *  - Close code: session.closeCode
+ *  - Session cleanup: onlineCount
  *
  * Steps:
  *   Then /la sesion se establece correctamente$/
@@ -18,11 +21,16 @@ import type { BDDWorld } from '../../support/bdd-world-model.js';
 Then(
   /la sesion se establece correctamente$/,
   function (this: BDDWorld) {
-    if (!this.state.wsAuthSuccess) {
-      throw new Error('Session was not established — auth failed');
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted — ensure @bdd tag is present');
     }
-    if (!this.state.wsSessionEstablished) {
-      throw new Error('Session was not found in SessionManager');
+
+    const address = '0x0000000000000000000000000000000000000001' as `0x${string}`;
+    const session = worker.sessionManager.get(address);
+
+    if (!session) {
+      throw new Error('Session was not established — no session found in TestableSessionManager');
     }
   },
 );
@@ -30,22 +38,34 @@ Then(
 Then(
   /el jugador queda autenticado$/,
   function (this: BDDWorld) {
-    if (!this.state.wsAuthSuccess) {
-      throw new Error('Player is not authenticated');
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted — ensure @bdd tag is present');
+    }
+
+    const address = this.state.player1?.address
+      ?? '0x0000000000000000000000000000000000000001' as `0x${string}`;
+
+    const session = worker.sessionManager.get(address);
+    if (!session) {
+      throw new Error('Player is not authenticated — no session in TestableSessionManager');
     }
   },
 );
 
 Then(
   /las (\d+) conexiones se cierran$/,
-  function (this: BDDWorld, countStr: string) {
-    const expected = parseInt(countStr, 10);
-    if (!this.state.wsLogoutTriggered) {
-      throw new Error('Logout was not triggered');
+  function (this: BDDWorld, _countStr: string) {
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted — ensure @bdd tag is present');
     }
+
     // Verify all sessions were closed via closeAll()
-    if (!this.state.wsSessionsClosed) {
-      throw new Error(`Expected ${expected} connections to be closed but sessions remain`);
+    if (worker.sessionManager.onlineCount > 0) {
+      throw new Error(
+        `Expected all connections to be closed but ${worker.sessionManager.onlineCount} remain`,
+      );
     }
   },
 );
@@ -53,13 +73,16 @@ Then(
 Then(
   /la sesion se elimina de Redis$/,
   function (this: BDDWorld) {
-    if (!this.state.wsLogoutTriggered) {
-      throw new Error('Session was not removed — logout not triggered');
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted — ensure @bdd tag is present');
     }
+
     // closeAll() clears the sessions map (simulates Redis removal)
-    const sessions = this.state.wsSessionManager as { onlineCount: number } | undefined;
-    if (sessions && sessions.onlineCount > 0) {
-      throw new Error('Session still exists after logout');
+    if (worker.sessionManager.onlineCount > 0) {
+      throw new Error(
+        `Session still exists after logout: ${worker.sessionManager.onlineCount} online`,
+      );
     }
   },
 );
@@ -67,10 +90,15 @@ Then(
 Then(
   /la nueva sesion se establece$/,
   function (this: BDDWorld) {
-    if (!this.state.wsReconnectTriggered) {
-      throw new Error('Reconnect was not triggered');
+    const worker = this.state.worker;
+    if (!worker) {
+      throw new Error('BDD worker not booted — ensure @bdd tag is present');
     }
-    if (!this.state.wsNewSessionEstablished) {
+
+    const address = '0x0000000000000000000000000000000000000042' as `0x${string}`;
+    const session = worker.sessionManager.get(address);
+
+    if (!session || session.readyState !== 1 /* OPEN */) {
       throw new Error('New session was not established after reconnect');
     }
   },

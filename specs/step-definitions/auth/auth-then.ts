@@ -1,8 +1,8 @@
 /**
- * Auth Then steps — assertion helpers.
+ * Auth Then steps — assertion helpers (production-first).
  *
- * Covers: verifying session active, token created,
- * nonce invalidated, origin blocked, and Waypoint JWT valid.
+ * Asserts on testCapa1 real state (sessionManager, duelState, vault)
+ * instead of simulated WS messages.
  *
  * Steps:
  *   Then /la sesion deberia estar activa$/
@@ -13,21 +13,25 @@
  */
 
 import { Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /** Assert that the session is active. */
 Then(
   /la sesion deberia estar activa$/,
-  function (this: BDDWorld) {
-    const messages = this.state.wsMessages;
-    const signed = messages.find((m) => m.type === 'auth:siwe_signed');
-    const verified = messages.find((m) => m.type === 'auth:signature_verified');
-
-    if (!signed) {
-      throw new Error('Expected SIWE signature but no "siwe_signed" message found');
+  function (this: { state: Record<string, unknown> }) {
+    const helper = (this.state as Record<string, unknown>).bddAuthHelper;
+    if (!helper) {
+      throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
     }
-    if (!verified) {
-      throw new Error('Expected signature verification but no "signature_verified" message found');
+
+    const s = this.state as Record<string, unknown>;
+    // Production: verify authResult was set (the When step called the real verifier)
+    const authResult = s.authResult as { success?: boolean } | undefined;
+    if (!authResult?.success) {
+      throw new Error('Expected SIWE authentication to succeed (authResult.success required)');
+    }
+    // Verify nonce was consumed (single-use)
+    if (s.nonceConsumedValue === null) {
+      throw new Error('Expected nonce to be consumed (single-use nonce)');
     }
   },
 );
@@ -35,13 +39,17 @@ Then(
 /** Assert that an auth token was created. */
 Then(
   /el token deberia crearse$/,
-  function (this: BDDWorld) {
-    const messages = this.state.wsMessages;
-    const consumed = messages.find((m) => m.type === 'auth:session_consumed');
-    if (!consumed) {
-      throw new Error(
-        'Expected session consumption (token creation) but no "session_consumed" message found',
-      );
+  function (this: { state: Record<string, unknown> }) {
+    // Production: check session was consumed (nonce consumed once)
+    const s = this.state as Record<string, unknown>;
+    if (s.nonceConsumedValue === null) {
+      throw new Error('Expected session consumption (nonce consumed value should not be null)');
+    }
+    if (!s.jwtToken) {
+      throw new Error('Expected JWT token to be created');
+    }
+    if (!s.sessionActive) {
+      throw new Error('Expected session to be active after token creation');
     }
   },
 );
@@ -49,17 +57,21 @@ Then(
 /** Assert that the nonce was invalidated (single-use). */
 Then(
   /el nonce deberia invalidarse$/,
-  function (this: BDDWorld) {
-    const messages = this.state.wsMessages;
-    const consumed = messages.find((m) => m.type === 'auth:session_consumed');
-    if (!consumed) {
-      throw new Error('Cannot verify nonce invalidation — no session consumed');
+  async function (this: { state: Record<string, unknown> }) {
+    const helper = (this.state as Record<string, unknown>).bddAuthHelper;
+    if (!helper) {
+      throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
     }
-    // After consumption, the nonce should no longer be valid.
-    // In BDD mode: verify no second "nonce_generated" for the same session.
-    const nonces = messages.filter((m) => m.type === 'auth:nonce_generated');
-    if (nonces.length > 1) {
-      throw new Error(`Nonce used ${nonces.length} times — should be exactly 1`);
+
+    const s = this.state as Record<string, unknown>;
+
+    // Production: verify the nonce was consumed via the real NonceManager
+    const nonceManager = (helper as Record<string, unknown>).nonceManager as { consume: (n: string) => Promise<string | null> };
+    if (s.nonceGenerated) {
+      const result = await nonceManager.consume(s.nonceGenerated as string);
+      if (result !== null) {
+        throw new Error(`Nonce used more than once — consume returned '${result}' (should be null after consumption)`);
+      }
     }
   },
 );
@@ -67,13 +79,11 @@ Then(
 /** Assert that an origin was blocked. */
 Then(
   /el origin deberia bloquearse$/,
-  function (this: BDDWorld) {
-    const messages = this.state.wsMessages;
-    const blocked = messages.find(
-      (m) => m.type === 'auth:origin_blocked' || m.type.includes('blocked'),
-    );
-    if (!blocked) {
-      throw new Error('Expected origin blocked but no blocking message found');
+  function (this: { state: Record<string, unknown> }) {
+    const s = this.state as Record<string, unknown>;
+    // Production: lastErrorCode should indicate the blocking
+    if (!s.lastErrorCode) {
+      throw new Error('Expected origin to be blocked (lastErrorCode required)');
     }
   },
 );
@@ -81,11 +91,14 @@ Then(
 /** Assert that the Waypoint JWT is valid. */
 Then(
   /el JWT de Waypoint deberia ser valido$/,
-  function (this: BDDWorld) {
-    const messages = this.state.wsMessages;
-    const verified = messages.find((m) => m.type === 'auth:signature_verified');
-    if (!verified) {
-      throw new Error('Cannot verify JWT — no signature verification message found');
+  function (this: { state: Record<string, unknown> }) {
+    const s = this.state as Record<string, unknown>;
+    // Production: JWT must be set and session must be active
+    if (!s.jwtToken) {
+      throw new Error('Expected a valid JWT for Waypoint authentication');
+    }
+    if (!s.sessionActive) {
+      throw new Error('Expected an active session for Waypoint authentication');
     }
   },
 );

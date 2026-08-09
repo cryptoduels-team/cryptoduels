@@ -78,6 +78,13 @@ export class MockPublicClient {
     this.blockNumber_ = blockNumber;
   }
 
+  // ── Test helpers ────────────────────────────────────────────────
+
+  /** Expose internal log storage for BDD assertions. */
+  getLogsByRange(): Array<{ fromBlock: bigint; toBlock: bigint; logs: FullLog[] }> {
+    return this.logsByRange;
+  }
+
   // ── Bridge ──────────────────────────────────────────────────────
 
   /**

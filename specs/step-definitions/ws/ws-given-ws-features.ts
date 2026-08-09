@@ -3,8 +3,7 @@
  *
  * Covers: unauthenticated connection, multi-connection, and session-active players.
  *
- * NOTE: 'un jugador autenticado con wallet' is defined in ws-given.ts — using
- * createBddWsContext for FakeWs + HandlerDeps compatibility.
+ * Uses REAL TestableSessionManager via FakeSocket for registration.
  *
  * Step lines:
  *   Given /una conexion WS abierta sin autenticar$/
@@ -15,50 +14,70 @@
 import { Given } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
+import { createFakeSocket, ReadyState } from '../../../apps/worker/tests/bdd-fake-ws.js';
 
 /**
- *
- * Sets up a fresh connection state without player1 (auth not yet done).
- * Used by session management scenarios that test pre-auth behavior.
+ * Sets up a WS connection without player1 (auth not yet done).
+ * Creates a FakeSocket registered in the TestableSessionManager.
  */
 Given(
   /una conexion WS abierta sin autenticar$/,
   function (this: BDDWorld) {
     this.state.player1 = null;
-    this.state.wsAuthAttempted = false;
-    this.state.wsAuthSuccess = false;
-    this.state.wsCloseCode = null;
+
+    const worker = this.state.worker;
+    if (!worker) return;
+
+    const address = '0x' + '00'.repeat(20) as `0x${string}`;
+    const socket = createFakeSocket();
+    socket.address = address;
+    try {
+      worker.sessionManager.register(address, socket);
+    } catch { /* stale session — already registered, ignore */ }
   },
 );
 
 /**
  * Given a player with N open WS connections.
- *
- * Sets up a named player with multi-connection state for logout / session
- * replacement scenarios.
+ * Registers N FakeSockets under the same address in TestableSessionManager.
  */
 Given(
   /un jugador "([^"]+)" con (\d+) conexiones WS abiertas$/,
-  function (this: BDDWorld, playerId: string, connectionCount: string) {
-    this.state.player1 = createBDDPlayer(playerId);
-    this.state.wsAuthAttempted = true;
-    this.state.wsAuthSuccess = true;
-    this.state.wsCloseCode = null;
-    this.state.wsMultiConnectionCount = parseInt(connectionCount, 10);
+  function (this: BDDWorld, playerId: string, connectionCountStr: string) {
+    const player = createBDDPlayer(playerId);
+    this.state.player1 = player;
+
+    const worker = this.state.worker;
+    if (!worker) return;
+
+    const count = parseInt(connectionCountStr, 10);
+    for (let i = 0; i < count; i++) {
+      const socket = createFakeSocket();
+      socket.address = player.address;
+      try {
+        worker.sessionManager.register(player.address, socket);
+      } catch { /* stale session — already registered, ignore */ }
+    }
   },
 );
 
 /**
  * Given a named player with an active session.
- *
- * Sets up a named player for session replacement scenarios.
+ * Registers one FakeSocket in TestableSessionManager.
  */
 Given(
   /un jugador "([^"]+)" con sesion activa$/,
   function (this: BDDWorld, playerId: string) {
-    this.state.player1 = createBDDPlayer(playerId);
-    this.state.wsAuthAttempted = true;
-    this.state.wsAuthSuccess = true;
-    this.state.wsCloseCode = null;
+    const player = createBDDPlayer(playerId);
+    this.state.player1 = player;
+
+    const worker = this.state.worker;
+    if (!worker) return;
+
+    const socket = createFakeSocket();
+    socket.address = player.address;
+    try {
+      worker.sessionManager.register(player.address, socket);
+    } catch { /* stale session — already registered, ignore */ }
   },
 );

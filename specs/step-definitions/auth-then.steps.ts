@@ -16,41 +16,33 @@ const _PLAYER_ADDR = '0x0000000000000000000000000000000000000001' as `0x${string
 
 /**
  * Assert vault balance matches expected USDC amount (production-first).
- * Falls back to legacy redisBalance assertion if vault is not available.
+ * Throws if vault is not available — BDD fallback removed.
  */
 function _assertUsdcBalance(expectedUsdc: number, stepLabel: string): void {
   const vault = _getGlobalVault();
-  if (vault) {
-    const expectedSatoshis = BigInt(expectedUsdc * 1_000_000);
-    const vaultBal = vault.getBalance(_PLAYER_ADDR);
-    if (vaultBal !== expectedSatoshis) {
-      throw new Error(`Expected vault balance ${expectedSatoshis} satoshis (${stepLabel}), got ${vaultBal.toString()}`);
-    }
-    return;
+  if (!vault) {
+    throw new Error(`Vault no disponible — no se puede verificar saldo ${stepLabel}`);
   }
-  const s = auth();
-  if (s.redisBalance !== expectedUsdc) {
-    throw new Error(`Expected redisBalance ${expectedUsdc}, got ${s.redisBalance}`);
+  const expectedSatoshis = BigInt(expectedUsdc * 1_000_000);
+  const vaultBal = vault.getBalance(_PLAYER_ADDR);
+  if (vaultBal !== expectedSatoshis) {
+    throw new Error(`Expected vault balance ${expectedSatoshis} satoshis (${stepLabel}), got ${vaultBal.toString()}`);
   }
 }
 
 /**
  * Assert vault balance matches expected raw satoshis (production-first).
- * Falls back to depositSatoshis assertion if vault is not available.
+ * Throws if vault is not available — BDD fallback removed.
  */
 function _assertVaultSatoshis(expectedRaw: string): void {
   const expectedBigInt = BigInt(expectedRaw.replace(/_/g, ''));
   const vault = _getGlobalVault();
-  if (vault) {
-    const vaultBal = vault.getBalance(_PLAYER_ADDR);
-    if (vaultBal !== expectedBigInt) {
-      throw new Error(`Expected vault balance ${expectedRaw} satoshis, got ${vaultBal.toString()}`);
-    }
-    return;
+  if (!vault) {
+    throw new Error(`Vault no disponible — no se puede verificar balance vault`);
   }
-  const s = auth();
-  if (s.depositSatoshis !== undefined && s.depositSatoshis !== expectedBigInt) {
-    throw new Error(`Expected vault balance ${expectedRaw}, got ${s.depositSatoshis}`);
+  const vaultBal = vault.getBalance(_PLAYER_ADDR);
+  if (vaultBal !== expectedBigInt) {
+    throw new Error(`Expected vault balance ${expectedRaw} satoshis, got ${vaultBal.toString()}`);
   }
 }
 
@@ -62,9 +54,10 @@ function auth(): AuthState {
 
 Then(/^el worker devuelve un token JWT válido con payload \{ playerId, address \}$/, function () {
   const s = auth();
-  // Real auth-siwe verifier path — assert on verifier result first
+  // Production-first: assert on authResult (real verifier result)
   if (s.authResult) {
     if (!s.authResult.success) throw new Error('Expected authResult.success to be true (verifier failed)');
+    if (!s.walletAddress) throw new Error('Expected wallet address from verifier');
   }
   // Legacy check for non-auth-siwe scenarios
   if (!s.jwtToken) throw new Error('Expected JWT token');
@@ -79,11 +72,14 @@ Then(/^el jugador queda autenticado en sesión$/, function () {
 
 Then(/^el nonce se marca como consumido en Redis$/, function () {
   const s = auth();
-  // Real auth-siwe path — nonce consumed value should not be null
+  // Production-first: nonceConsumedValue must be set (not null) when auth succeeded
   if (s.authResult?.success) {
     if (s.nonceConsumedValue === null) throw new Error('Expected nonce to be consumed (nonceConsumedValue should not be null)');
-  } else if (!s.nonceConsumed) {
-    throw new Error('Expected nonceConsumed to be true');
+  } else {
+    // Legacy path: nonceConsumed flag for non-auth-siwe scenarios
+    if (!s.nonceConsumed) {
+      throw new Error('Expected nonceConsumed to be true');
+    }
   }
 });
 
@@ -109,11 +105,12 @@ Then(/^el worker rechaza la autenticación con error \{ errorCode: "([^"]+)", ht
 
 Then(/^no se crea sesión en Redis$/, function () {
   const s = auth();
-  // Real auth-siwe path: auth failed → no session
+  // Production-first: authResult.failure → no session created
   if (s.authResult?.success !== true) {
-    // authResult.failure implies no session — pass
+    // Verifier rejected → no session (primary assertion)
     return;
   }
+  // Legacy path: check session state
   if (s.sessionActive) throw new Error('Expected sessionActive to be false');
   if (s.sessionKey) throw new Error(`Expected sessionKey to be empty, got ${s.sessionKey}`);
 });
@@ -378,6 +375,16 @@ Then(/^la transacción revert con error "([^"]+)"$/, function (revertError: stri
 });
 
 Then(/^el saldo del jugador permanece en (\d+) \(no se actualiza\)$/, function (balance: string) {
+  // Production-first: vault balance unchanged after revert
+  const vault = _getGlobalVault();
+  if (vault) {
+    const expectedSatoshis = BigInt(balance) * 1_000_000n;
+    const vaultBal = vault.getBalance(_PLAYER_ADDR);
+    if (vaultBal !== expectedSatoshis) {
+      throw new Error(`Expected vault balance ${expectedSatoshis} satoshis, got ${vaultBal.toString()}`);
+    }
+    return;
+  }
   const s = auth();
   if (s.redisBalance !== parseInt(balance, 10)) throw new Error(`Expected balance ${balance}, got ${s.redisBalance}`);
 });

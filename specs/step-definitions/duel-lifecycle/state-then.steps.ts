@@ -1,21 +1,89 @@
 /**
  * State machine Then steps — duel transitions.
  *
- * C1: Production state assertions via testCapa1.duelState.
- * Dual-mode: read from TestableDuelState when duel is registered there
- * (production-first), fall back to BDD state for BDD-only duels.
+ * Production-first: reads from TestableDuelState.
+ * NO BDD fallback — throws if testCapa1 not available.
+ * Only transitionDuel() for simple state machine validation is acceptable.
  */
 
 import { Then } from '@cucumber/cucumber';
 import { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 import type { DuelStatus } from '../../../apps/worker/tests/bdd-helpers.js';
 
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function requireCapa1(this: BDDWorld) {
+  const capa1 = this.state.testCapa1;
+  if (!capa1 || !capa1.duelState) {
+    throw new Error(
+      'testCapa1.duelState not available — '
+      + 'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
+    );
+  }
+  return {
+    duelState: capa1.duelState,
+  };
+}
+
+function toDuelLifecycleStatus(value: string): DuelLifecycleStatus {
+  if (
+    value === DuelLifecycleStatus.WAITING
+    || value === DuelLifecycleStatus.MATCHED
+    || value === DuelLifecycleStatus.ACTIVE
+    || value === DuelLifecycleStatus.RESOLVED
+    || value === DuelLifecycleStatus.CANCELLED
+  ) {
+    return value;
+  }
+  throw new Error(`Invalid duel lifecycle status "${value}"`);
+}
+
+// ── Transition rules (used by the "transiciona a" step) ────────────────────
+
+const DUEL_TRANSITIONS: Record<string, string[]> = {
+  WAITING: ['MATCHED', 'CANCELLED'],
+  MATCHED: ['ACTIVE', 'CANCELLED'],
+  ACTIVE: ['RESOLVED'],
+  CANCELLED: ['RESOLVED'],
+  RESOLVED: [],
+};
+
+function validateTransition(from: string, to: string) {
+  const allowed = DUEL_TRANSITIONS[from];
+  if (!allowed?.includes(to)) {
+    throw new Error(
+      `InvalidTransitionError: ${from} -> ${to} is not allowed (allowed: ${allowed?.join(', ') || 'none'})`,
+    );
+  }
+}
+
+// ── Then steps (production-first only) ────────────────────────────────────
+
 Then(
   /^el duelo transiciona a estado (\w+)\s*$/,
-  function (this: BDDWorld, to: string) {
-    const prodStatus = toDuelLifecycleStatus(to);
-    // Dual-mode: try production code first, fall back to BDD
-    tryTransitionToProdOrBdd(this, prodStatus);
+  function (this: BDDWorld, toStr: string) {
+    const { duelState } = requireCapa1.call(this);
+    const prodStatus = toDuelLifecycleStatus(toStr);
+
+    if (!this.state.duel) {
+      throw new Error('Cannot transition without active duel');
+    }
+
+    const currentStatus = this.state.duel.status
+      ?? duelState.getDuel(this.state.duel.duelId)?.status;
+
+    if (currentStatus) {
+      validateTransition(currentStatus, prodStatus);
+    }
+
+    // Production: set status via production code
+    duelState.setDuelStatus(this.state.duel.duelId, prodStatus as DuelStatus);
+    const record = duelState.getDuel(this.state.duel.duelId);
+    if (record?.status !== prodStatus) {
+      throw new Error(
+        `Expected status "${prodStatus}" but production state is "${record?.status}"`,
+      );
+    }
   },
 );
 
@@ -35,94 +103,20 @@ Then(
         return;
       }
     }
-    // BDD fallback: verify status stayed the same (When step didn't change it)
-    if (this.state.duel) {
-      // Status should be unchanged — no error needed, just verify
-      return;
-    }
   },
 );
 
 Then(
   /^el estado permanece como (\w+)\s*$/,
-  function (this: BDDWorld, expected: string) {
-    const expectedStatus = toDuelLifecycleStatus(expected);
-    // Dual-mode: production-first, BDD fallback
-    assertStatusMatchesProductionOrBdd(this, expectedStatus);
-  },
-);
+  function (this: BDDWorld, expectedStr: string) {
+    const { duelState } = requireCapa1.call(this);
+    const expectedStatus = toDuelLifecycleStatus(expectedStr);
 
-Then(
-  /^el duelo transiciona de (\w+) a (\w+) \(on-chain es autoritativo\)\s*$/,
-  function (this: BDDWorld, _from: string, _to: string) {
-    // Late callback: CANCELLED → RESOLVED is allowed by on-chain authority.
-    // Register duel in production testCapa1 then set status.
-    const resolvedStatus = DuelLifecycleStatus.RESOLVED;
-
-    if (this.state.testCapa1?.duelState && this.state.duel) {
-      // Try production-first: register if not present, then set
-      try {
-        this.state.testCapa1.duelState.setDuelStatus(
-          this.state.duel.duelId,
-          resolvedStatus as DuelStatus,
-        );
-        const record = this.state.testCapa1.duelState.getDuel(this.state.duel.duelId);
-        if (record?.status !== resolvedStatus) {
-          throw new Error(
-            `Expected late-callback override to RESOLVED but production state is "${record?.status}"`,
-          );
-        }
-      } catch {
-        // Duel not in production state — fall back to BDD
-        if (this.state.duel) {
-          this.state.duel.status = resolvedStatus;
-        }
-      }
-    } else if (this.state.duel) {
-      // BDD state-only
-      if (this.state.duel) {
-        this.state.duel.status = resolvedStatus;
-      }
+    if (!this.state.duel) {
+      throw new Error('Cannot verify status without active duel');
     }
-    this.recordChainEvent('vrf', { action: 'late-callback-overrides-cancel' });
-  },
-);
 
-// ── Helpers ────────────────────────────────────────────────────────────────
-
-/**
- * Transition a duel to the given status through production code if available,
- * otherwise fall back to BDD state.
- */
-function tryTransitionToProdOrBdd(world: BDDWorld, toStatus: DuelLifecycleStatus): void {
-  if (world.state.testCapa1?.duelState && world.state.duel) {
-    try {
-      world.state.testCapa1.duelState.setDuelStatus(
-        world.state.duel.duelId,
-        toStatus as DuelStatus,
-      );
-      const record = world.state.testCapa1.duelState.getDuel(world.state.duel.duelId);
-      if (record?.status !== toStatus) {
-        throw new Error(
-          `Expected status "${toStatus}" but production state is "${record?.status}"`,
-        );
-      }
-      return;
-    } catch {
-      // Duel not in production state — fall back to BDD
-    }
-  }
-  if (world.state.duel) {
-    world.state.duel.status = toStatus;
-  }
-}
-
-/**
- * Assert that the duel's status matches expected, via production code first.
- */
-function assertStatusMatchesProductionOrBdd(world: BDDWorld, expectedStatus: DuelLifecycleStatus): void {
-  if (world.state.testCapa1?.duelState && world.state.duel) {
-    const record = world.state.testCapa1.duelState.getDuel(world.state.duel.duelId);
+    const record = duelState.getDuel(this.state.duel.duelId);
     if (record) {
       // Production code assertion
       if (record.status !== expectedStatus) {
@@ -132,26 +126,30 @@ function assertStatusMatchesProductionOrBdd(world: BDDWorld, expectedStatus: Due
       }
       return;
     }
-    // Duel not in production — fall through to BDD
-  }
-  if (world.state.duel) {
-    // BDD fallback
-    const current = world.state.duel.status;
-    if (current !== expectedStatus) {
-      throw new Error(`Expected status to remain "${expectedStatus}" but got "${current}"`);
-    }
-  }
-}
 
-function toDuelLifecycleStatus(value: string): DuelLifecycleStatus {
-  if (
-    value === DuelLifecycleStatus.WAITING
-    || value === DuelLifecycleStatus.MATCHED
-    || value === DuelLifecycleStatus.ACTIVE
-    || value === DuelLifecycleStatus.RESOLVED
-    || value === DuelLifecycleStatus.CANCELLED
-  ) {
-    return value;
-  }
-  throw new Error(`Invalid duel lifecycle status "${value}"`);
-}
+    throw new Error(`Cannot verify status: duel "${this.state.duel.duelId}" not found in production state`);
+  },
+);
+
+Then(
+  /^el duelo transiciona de (\w+) a (\w+) \(on-chain es autoritativo\)\s*$/,
+  function (this: BDDWorld, _from: string, _to: string) {
+    const { duelState } = requireCapa1.call(this);
+    const resolvedStatus = DuelLifecycleStatus.RESOLVED;
+
+    if (!this.state.duel) {
+      throw new Error('Cannot override status without active duel');
+    }
+
+    // Production-first: register if not present, then set
+    duelState.setDuelStatus(this.state.duel.duelId, resolvedStatus as DuelStatus);
+    const record = duelState.getDuel(this.state.duel.duelId);
+    if (record?.status !== resolvedStatus) {
+      throw new Error(
+        `Expected late-callback override to RESOLVED but production state is "${record?.status}"`,
+      );
+    }
+
+    this.recordChainEvent('vrf', { action: 'late-callback-overrides-cancel' });
+  },
+);

@@ -1,0 +1,70 @@
+﻿apps/worker/src/matchmaking/redis-queue-lua.ts(26,41): error TS1343: The 'import.meta' meta-property is only allowed when the '--module' option is 'es2020', 'es2022', 'esnext', 'system', 'node16', 'node18', 'node20', or 'nodenext'.
+specs/step-definitions/ws/ws-client-messages-when.ts(103,7): error TS2322: Type 'BddWsContext' is not assignable to type '{ ws: { messagesSent: { type: string; payload?: Record<string, unknown> | undefined; }[]; sentRaw: string[]; close: (...args: unknown[]) => unknown; ping: (...args: unknown[]) => unknown; readyState: number; address?: string | undefined; send: (...args: unknown[]) => unknown; on: (...args: unknown[]) => unknown; rem...'.
+  The types of 'ws.close' are incompatible between these types.
+    Type '(code?: number | undefined, data?: string | Buffer<ArrayBufferLike> | undefined) => void' is not assignable to type '(...args: unknown[]) => unknown'.
+      Types of parameters 'code' and 'args' are incompatible.
+        Type 'unknown' is not assignable to type 'number | undefined'.
+specs/step-definitions/ws/ws-client-messages-when.ts(123,35): error TS2345: Argument of type '{ tier?: number | undefined; gameType?: number | undefined; } | undefined' is not assignable to parameter of type '{ tier: number; gameType?: number | undefined; }'.
+  Type 'undefined' is not assignable to type '{ tier: number; gameType?: number | undefined; }'.
+specs/step-definitions/ws/ws-client-messages-when.ts(176,28): error TS2345: Argument of type '{ duelId?: string | undefined; choice?: string | undefined; timestamp?: number | undefined; requestId?: string | undefined; } | undefined' is not assignable to parameter of type '{ duelId: string; choice: string; }'.
+  Type 'undefined' is not assignable to type '{ duelId: string; choice: string; }'.
+specs/step-definitions/ws/ws-client-messages-when.ts(215,5): error TS2322: Type 'BddWsContext' is not assignable to type '{ ws: { messagesSent: { type: string; payload?: Record<string, unknown> | undefined; }[]; sentRaw: string[]; close: (...args: unknown[]) => unknown; ping: (...args: unknown[]) => unknown; readyState: number; address?: string | undefined; send: (...args: unknown[]) => unknown; on: (...args: unknown[]) => unknown; rem...'.
+  The types of 'ws.close' are incompatible between these types.
+    Type '(code?: number | undefined, data?: string | Buffer<ArrayBufferLike> | undefined) => void' is not assignable to type '(...args: unknown[]) => unknown'.
+      Types of parameters 'code' and 'args' are incompatible.
+        Type 'unknown' is not assignable to type 'number | undefined'.
+specs/step-definitions/ws/ws-given.ts(26,5): error TS2322: Type 'BddWsContext' is not assignable to type '{ ws: { messagesSent: { type: string; payload?: Record<string, unknown> | undefined; }[]; sentRaw: string[]; close: (...args: unknown[]) => unknown; ping: (...args: unknown[]) => unknown; readyState: number; address?: string | undefined; send: (...args: unknown[]) => unknown; on: (...args: unknown[]) => unknown; rem...'.
+  The types of 'ws.close' are incompatible between these types.
+    Type '(code?: number | undefined, data?: string | Buffer<ArrayBufferLike> | undefined) => void' is not assignable to type '(...args: unknown[]) => unknown'.
+      Types of parameters 'code' and 'args' are incompatible.
+        Type 'unknown' is not assignable to type 'number | undefined'.
+specs/step-definitions/ws/ws-rate-limiting-then.ts(27,16): error TS2339: Property 'accepted' does not exist on type '{}'.
+specs/step-definitions/ws/ws-rate-limiting-then.ts(29,57): error TS2339: Property 'accepted' does not exist on type '{}'.
+specs/step-definitions/ws/ws-rate-limiting-then.ts(29,84): error TS2339: Property 'total' does not exist on type '{}'.
+specs/step-definitions/ws/ws-rate-limiting-then.ts(29,111): error TS2339: Property 'rejected' does not exist on type '{}'.
+specs/step-definitions/ws/ws-rate-limiting-then.ts(46,16): error TS2339: Property 'rejected' does not exist on type '{}'.
+specs/step-definitions/ws/ws-rate-limiting-then.ts(48,69): error TS2339: Property 'total' does not exist on type '{}'.
+specs/step-definitions/ws/ws-rate-limiting-then.ts(66,16): error TS2339: Property 'rejected' does not exist on type '{}'.
+specs/step-definitions/ws/ws-rate-limiting-then.ts(68,60): error TS2339: Property 'rejected' does not exist on type '{}'.
+specs/step-definitions/ws/ws-server-messages-when.ts(174,5): error TS2322: Type 'FakeWs' is not assignable to type '{ messagesSent: { type: string; payload?: Record<string, unknown> | undefined; }[]; sentRaw: string[]; close: (...args: unknown[]) => unknown; ping: (...args: unknown[]) => unknown; readyState: number; address?: string | undefined; send: (...args: unknown[]) => unknown; on: (...args: unknown[]) => unknown; removeAll...'.
+  Types of property 'close' are incompatible.
+    Type '(code?: number | undefined, data?: string | Buffer<ArrayBufferLike> | undefined) => void' is not assignable to type '(...args: unknown[]) => unknown'.
+      Types of parameters 'code' and 'args' are incompatible.
+        Type 'unknown' is not assignable to type 'number | undefined'.
+specs/step-definitions/ws/ws-shared-then.ts(33,31): error TS2345: Argument of type '{ ws: { messagesSent: { type: string; payload?: Record<string, unknown> | undefined; }[]; sentRaw: string[]; close: (...args: unknown[]) => unknown; ping: (...args: unknown[]) => unknown; readyState: number; address?: string | undefined; send: (...args: unknown[]) => unknown; on: (...args: unknown[]) => unknown; rem...' is not assignable to parameter of type 'BddWsContext'.
+  Types of property 'ws' are incompatible.
+    Type '{ messagesSent: { type: string; payload?: Record<string, unknown> | undefined; }[]; sentRaw: string[]; close: (...args: unknown[]) => unknown; ping: (...args: unknown[]) => unknown; readyState: number; address?: string | undefined; send: (...args: unknown[]) => unknown; on: (...args: unknown[]) => unknown; removeAll...' is missing the following properties from type 'FakeWs': authenticated, connectedAt, isAlive, rateLimitViolations, and 34 more.
+specs/step-definitions/ws/ws-shared-then.ts(66,36): error TS2345: Argument of type '{ ws: { messagesSent: { type: string; payload?: Record<string, unknown> | undefined; }[]; sentRaw: string[]; close: (...args: unknown[]) => unknown; ping: (...args: unknown[]) => unknown; readyState: number; address?: string | undefined; send: (...args: unknown[]) => unknown; on: (...args: unknown[]) => unknown; rem...' is not assignable to parameter of type 'BddWsContext'.
+  Types of property 'ws' are incompatible.
+    Type '{ messagesSent: { type: string; payload?: Record<string, unknown> | undefined; }[]; sentRaw: string[]; close: (...args: unknown[]) => unknown; ping: (...args: unknown[]) => unknown; readyState: number; address?: string | undefined; send: (...args: unknown[]) => unknown; on: (...args: unknown[]) => unknown; removeAll...' is missing the following properties from type 'FakeWs': authenticated, connectedAt, isAlive, rateLimitViolations, and 34 more.
+specs/step-definitions/ws/ws-validation-when.ts(44,17): error TS2345: Argument of type 'BufferLike' is not assignable to parameter of type 'WebSocket'.
+  Type 'string' is not assignable to type 'WebSocket'.
+specs/step-definitions/ws/ws-validation-when.ts(47,5): error TS2322: Type 'BddWsContext' is not assignable to type '{ ws: { messagesSent: { type: string; payload?: Record<string, unknown> | undefined; }[]; sentRaw: string[]; close: (...args: unknown[]) => unknown; ping: (...args: unknown[]) => unknown; readyState: number; address?: string | undefined; send: (...args: unknown[]) => unknown; on: (...args: unknown[]) => unknown; rem...'.
+  The types of 'ws.close' are incompatible between these types.
+    Type '(code?: number | undefined, data?: string | Buffer<ArrayBufferLike> | undefined) => void' is not assignable to type '(...args: unknown[]) => unknown'.
+      Types of parameters 'code' and 'args' are incompatible.
+        Type 'unknown' is not assignable to type 'number | undefined'.
+specs/support/bdd-ws-helpers.ts(31,18): error TS2430: Interface 'FakeWs' incorrectly extends interface 'AuthenticatedWebSocket'.
+  Types of property 'readyState' are incompatible.
+    Type 'number' is not assignable to type '0 | 1 | 2 | 3'.
+specs/support/bdd-ws-helpers.ts(69,8): error TS2352: Conversion of type 'FakeWs' to type 'Record<string, unknown>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Index signature for type 'string' is missing in type 'FakeWs'.
+specs/support/bdd-ws-helpers.ts(104,9): error TS2322: Type '{ success: false; errorCode: "ALREADY_IN_QUEUE"; }' is not assignable to type 'AddResult'.
+  Property 'errorMessage' is missing in type '{ success: false; errorCode: "ALREADY_IN_QUEUE"; }' but required in type '{ readonly success: false; readonly errorCode: ErrorCode; readonly errorMessage: string; }'.
+specs/support/bdd-ws-helpers.ts(107,9): error TS2322: Type '{ success: false; errorCode: "ALREADY_IN_DUEL"; }' is not assignable to type 'AddResult'.
+  Property 'errorMessage' is missing in type '{ success: false; errorCode: "ALREADY_IN_DUEL"; }' but required in type '{ readonly success: false; readonly errorCode: ErrorCode; readonly errorMessage: string; }'.
+specs/support/bdd-ws-helpers.ts(112,35): error TS2322: Type 'number | undefined' is not assignable to type 'GameType | undefined'.
+  Type 'number' is not assignable to type 'GameType | undefined'.
+specs/support/bdd-ws-helpers.ts(117,11): error TS2416: Property 'getPlayerQueueInfo' in type '(Anonymous class)' is not assignable to the same property in base type 'IMatchmakingQueue'.
+  Type '(address: `0x${string}`) => Promise<{ tierId: number; gameType?: number | undefined; } | null>' is not assignable to type '(address: `0x${string}`) => Promise<{ tierId: number; gameType: GameType | undefined; } | null>'.
+    Type 'Promise<{ tierId: number; gameType?: number | undefined; } | null>' is not assignable to type 'Promise<{ tierId: number; gameType: GameType | undefined; } | null>'.
+      Type '{ tierId: number; gameType?: number | undefined; } | null' is not assignable to type '{ tierId: number; gameType: GameType | undefined; } | null'.
+        Type '{ tierId: number; gameType?: number | undefined; }' is not assignable to type '{ tierId: number; gameType: GameType | undefined; }'.
+          Types of property 'gameType' are incompatible.
+            Type 'number | undefined' is not assignable to type 'GameType | undefined'.
+              Type 'number' is not assignable to type 'GameType | undefined'.
+specs/support/bdd-ws-helpers.ts(178,15): error TS2352: Conversion of type '{ notifyPlayers: (...args: unknown[]) => unknown; notifyPlayer: (...args: unknown[]) => unknown; get: (...args: unknown[]) => unknown; getWs: (...args: unknown[]) => unknown; }' to type 'SessionManager' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ notifyPlayers: (...args: unknown[]) => unknown; notifyPlayer: (...args: unknown[]) => unknown; get: (...args: unknown[]) => unknown; getWs: (...args: unknown[]) => unknown; }' is missing the following properties from type 'SessionManager': sessions, gameTypes, register, remove, and 7 more.
+specs/support/bdd-ws-helpers.ts(204,34): error TS2345: Argument of type '({ functionName }: { functionName: string; }) => Promise<false | 0n | 100000000n>' is not assignable to parameter of type '(...args: unknown[]) => unknown'.
+  Types of parameters '__0' and 'args' are incompatible.
+    Type 'unknown' is not assignable to type '{ functionName: string; }'.

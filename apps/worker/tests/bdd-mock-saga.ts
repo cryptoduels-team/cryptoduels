@@ -7,6 +7,9 @@
  * Used by accept-bot BDD scenarios where the bot match flow needs to
  * simulate escrow → duel creation → notification without blockchain.
  *
+ * Extended with mockResolve(), mockVrfCallback(), mockTimeout() for
+ * duel-lifecycle BDD scenarios (Visión Obligatoria: código real primero).
+ *
  * Capa 2: BDD mock infrastructure
  */
 
@@ -15,7 +18,7 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { TestableVault } from '../src/testable-vault.js';
 import type { TestableDuelState, DuelRecord } from './bdd-testable-duel-state.js';
-import type { TypedEventBus } from '../src/infra/event-bus.js';
+import type { TypedEventBus, DomainEvents } from '../src/infra/event-bus.js';
 import type { TestableSessionManager } from './bdd-session-manager.js';
 import { logger } from '../src/logger.js';
 
@@ -192,6 +195,211 @@ export class MockCreateDuelSaga {
         duelId,
         player: player.toLowerCase(),
       });
+    } catch (err) {
+      result.success = false;
+      result.error = err instanceof Error ? err.message : String(err);
+    }
+
+    return result;
+  }
+
+  /**
+   * Resolve a duel with a given winner.
+   *
+   * Emits DuelResolved on bus, notifies players via sessionManager,
+   * and records the duel resolution in TestableDuelState.
+   */
+  async mockResolve(
+    duelId: string,
+    winner: `0x${string}`,
+    loser: `0x${string}`,
+    prizeAmount: bigint,
+  ): Promise<MockSagaResult> {
+    const result: MockSagaResult = {
+      duelId,
+      vaultEvents: [],
+      notifications: [],
+      busEvents: [],
+      success: true,
+    };
+
+    try {
+      // Step 1: Resolve duel in TestableDuelState
+      this.duelState.resolveDuel(duelId, winner, 42n);
+
+      // Step 2: Seed vault USDC for both players so deposit/withdraw works.
+      // TestableVault.withdraw() enforces minWithdrawAmount (1 USDC) and
+      // deposit() checks the player's USDC balance — BDD scenarios must seed it.
+      const existingWinnerUsdc = this.vault.getUsdcBalance(winner);
+      if (existingWinnerUsdc < prizeAmount) {
+        this.vault.seedUsdcBalance(winner, prizeAmount * 2n);
+      }
+      const existingLoserUsdc = this.vault.getUsdcBalance(loser);
+      // Default to prizeAmount as a safe fallback when duel is not found
+      const escrow = this.duelState.getDuel(duelId)?.entryAmount ?? prizeAmount;
+      if (existingLoserUsdc < escrow) {
+        this.vault.seedUsdcBalance(loser, escrow * 2n);
+      }
+
+      // Distribute prize via vault
+      const payResult = await this.vault.deposit(prizeAmount, winner);
+      result.vaultEvents.push(...payResult.events.map((e) => ({ ...e, player: e.player })));
+
+      // Step 3: Emit bus event with proper DomainEvents payload
+      const busPayload: DomainEvents['DuelResolved'] = {
+        duelId,
+        winner,
+        loser,
+        prize: prizeAmount.toString(),
+        seed: '42',
+        gameType: 0 as GameType,
+        txHash: '0x' + '00'.repeat(32),
+      };
+      this.bus.emit('DuelResolved', busPayload);
+      result.busEvents.push({ type: 'DuelResolved', payload: busPayload });
+
+      // Step 4: Notify players
+      const notifyMsg = {
+        type: 'duel:resolved',
+        payload: { duelId, winner },
+      } as unknown as ServerMessage;
+      this.sessionManager.notifyPlayers([winner, loser], notifyMsg);
+      this._recordNotifications(result, [winner, loser], notifyMsg);
+
+      logger.info('mock-saga:resolve', { duelId, winner });
+    } catch (err) {
+      result.success = false;
+      result.error = err instanceof Error ? err.message : String(err);
+    }
+
+    return result;
+  }
+
+  /**
+   * Simulate a VRF callback that resolves the duel.
+   *
+   * Uses the VRF seed to determine winner deterministically:
+   * - seed % 2 === 0 → player1 wins
+   * - seed % 2 === 1 → player2 wins
+   * Resolves through mockResolve for consistent flow.
+   */
+  async mockVrfCallback(
+    duelId: string,
+    seed: bigint,
+    gameType: GameType,
+  ): Promise<MockSagaResult> {
+    const duel = this.duelState.getDuel(duelId);
+    if (!duel) {
+      return { duelId, vaultEvents: [], notifications: [], busEvents: [], success: false, error: `Duel ${duelId} not found` };
+    }
+
+    // Deterministic winner from seed
+    const winner = seed % 2n === 0n ? duel.player1 : duel.player2;
+    const loser = seed % 2n === 0n ? duel.player2 : duel.player1;
+    const prizeAmount = duel.entryAmount * 97n / 100n;
+
+    return this.mockResolve(duelId, winner, loser, prizeAmount);
+  }
+
+  /**
+   * Simulate a duel timeout — cancels the duel and refunds both players.
+   *
+   * Emits DuelCancelled on bus, notifies players via sessionManager.
+   */
+  async mockTimeout(
+    duelId: string,
+    reason: 'timeout' | 'forfeit' | 'opponent-disconnected' | 'mutual-cancel' | 'emergency',
+  ): Promise<MockSagaResult> {
+    const result: MockSagaResult = {
+      duelId,
+      vaultEvents: [],
+      notifications: [],
+      busEvents: [],
+      success: true,
+    };
+
+    try {
+      const duel = this.duelState.getDuel(duelId);
+
+      // Step 1: Cancel duel in TestableDuelState
+      this.duelState.cancelDuel(duelId);
+
+      // Step 2: Refund escrow to both players
+      if (duel) {
+        const refundAmount = duel.entryAmount;
+        // Seed vault USDC so deposit (refund) works — same issue as mockResolve.
+        const existingP1 = this.vault.getUsdcBalance(duel.player1);
+        if (existingP1 < refundAmount) {
+          this.vault.seedUsdcBalance(duel.player1, refundAmount * 2n);
+        }
+        const existingP2 = this.vault.getUsdcBalance(duel.player2);
+        if (existingP2 < refundAmount) {
+          this.vault.seedUsdcBalance(duel.player2, refundAmount * 2n);
+        }
+        if (reason === 'mutual-cancel') {
+          // Deposit back to both (simulating refund)
+          const halfRefund = refundAmount / 2n;
+          const p1Ref = await this.vault.deposit(halfRefund, duel.player1);
+          result.vaultEvents.push(...p1Ref.events.map((e) => ({ ...e, player: e.player })));
+          const p2Ref = await this.vault.deposit(halfRefund, duel.player2);
+          result.vaultEvents.push(...p2Ref.events.map((e) => ({ ...e, player: e.player })));
+        } else {
+          const p1Ref = await this.vault.deposit(refundAmount, duel.player1);
+          result.vaultEvents.push(...p1Ref.events.map((e) => ({ ...e, player: e.player })));
+          if (reason !== 'forfeit') {
+            const p2Ref = await this.vault.deposit(refundAmount, duel.player2);
+            result.vaultEvents.push(...p2Ref.events.map((e) => ({ ...e, player: e.player })));
+          }
+        }
+      }
+
+      // Step 3: Emit bus event with proper DomainEvents payload
+      const busPayload: DomainEvents['DuelCancelled'] = {
+        duelId,
+        player: (duel?.player1 ?? '0x0000000000000000000000000000000000000000') as `0x${string}`,
+        txHash: '0x' + '00'.repeat(32),
+      };
+      this.bus.emit('DuelCancelled', busPayload);
+      result.busEvents.push({ type: 'DuelCancelled', payload: busPayload });
+
+      // Step 4: Notify players
+      if (duel) {
+        const notifyMsg = {
+          type: 'duel:cancelled',
+          payload: { duelId, reason },
+        } as unknown as ServerMessage;
+        this.sessionManager.notifyPlayers([duel.player1, duel.player2], notifyMsg);
+        this._recordNotifications(result, [duel.player1, duel.player2], notifyMsg);
+      }
+
+      logger.info('mock-saga:timeout', { duelId, reason });
+    } catch (err) {
+      result.success = false;
+      result.error = err instanceof Error ? err.message : String(err);
+    }
+
+    return result;
+  }
+
+  /**
+   * Simulate a withdraw flow — transfers funds from vault to player.
+   */
+  async mockWithdraw(
+    player: `0x${string}`,
+    amount: bigint,
+  ): Promise<MockSagaResult> {
+    const result: MockSagaResult = {
+      duelId: 'withdraw',
+      vaultEvents: [],
+      notifications: [],
+      busEvents: [],
+      success: true,
+    };
+
+    try {
+      const wdResult = await this.vault.withdraw(amount, player);
+      result.vaultEvents.push(...wdResult.events.map((e) => ({ ...e, player: e.player })));
+      logger.info('mock-saga:withdraw', { player, amount: amount.toString() });
     } catch (err) {
       result.success = false;
       result.error = err instanceof Error ? err.message : String(err);

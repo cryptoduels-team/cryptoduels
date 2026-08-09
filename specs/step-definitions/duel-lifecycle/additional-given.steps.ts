@@ -1,97 +1,159 @@
 /**
  * Additional Given steps — duel lifecycle coverage.
+ *
+ * Production-first: uses testCapa1 for setup.
+ * NO BDD fallback — throws if testCapa1 not available for production steps.
+ * Pure state setup (no business logic) steps remain BDD-compatible.
  */
 
 import { Given } from '@cucumber/cucumber';
 import { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 import { addr, getOrCreate } from './helpers.js';
 
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+/**
+ * Ensure a duel exists in both BDD state and TestableDuelState with the given status.
+ * Creates one if none exists.
+ */
+function ensureDuel(
+  this: BDDWorld,
+  status: DuelLifecycleStatus,
+  duelIdOverride?: string,
+  p1Override?: string,
+  p2Override?: string,
+): void {
+  const { duelState } = requireCapa1.call(this);
+  const duel = this.state.duel;
+
+  // Create BDD duel if missing
+  if (!duel) {
+    this.createDuel(
+      p1Override ?? '0x00000000000000000000000000000000000000ff',
+      p2Override ?? '0x0000000000000000000000000000000000000010',
+      4,
+      1,
+      2_000_000n,
+      status,
+    );
+    return;
+  }
+
+  // Production: register if missing in TestableDuelState
+  const existing = duelState.getDuel(duel.duelId);
+  if (!existing) {
+    duelState.addDuel(
+      duel.duelId,
+      p1Override ? (p1Override as `0x${string}`) : (duel.player1 as `0x${string}`),
+      p2Override ? (p2Override as `0x${string}`) : (duel.player2 as `0x${string}`),
+      4,
+      1,
+      2_000_000n,
+    );
+  }
+
+  // Set the production status
+  duelState.setDuelStatus(duel.duelId, status);
+}
+
+function requireCapa1(this: BDDWorld) {
+  const capa1 = this.state.testCapa1;
+  if (!capa1 || !capa1.duelState) {
+    throw new Error(
+      'testCapa1.duelState not available — '
+      + 'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
+    );
+  }
+  return {
+    duelState: capa1.duelState,
+  };
+}
+
+// ── Production setup steps ────────────────────────────────────────────────
 
 Given(
   /^un jugador "([^"]*)" con inDuel = true \(duelo activo en vault\)\s*$/,
   function (this: BDDWorld, pid: string) {
     getOrCreate(this, pid);
-    this.state.inDuelState.locked = true;
+    ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
   },
 );
 
 Given(
   /^un jugador "([^"]*)" con inDuel = true \(duelo DUEL-ABC activo\)\s*$/,
   function (this: BDDWorld, _pid: string) {
-    this.state.inDuelState.locked = true;
+    ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
   },
 );
 
 Given(
   /^un jugador "([^"]*)" con inDuel = true en Redis$/,
   function (this: BDDWorld, _pid: string) {
-    this.state.inDuelState.locked = true;
+    ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
   },
 );
 
 Given(
   /^un jugador "([^"]*)" con inDuel = true desde hace (\d+) horas$/,
   function (this: BDDWorld, _pid: string, _hours: number) {
-    this.state.inDuelState.locked = true;
+    ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
   },
 );
 
 Given(
   /^el duelo DUEL-ABC fue resuelto on-chain \(DuelResolved event\)$/,
   function (this: BDDWorld) {
+    ensureDuel.call(this, DuelLifecycleStatus.RESOLVED);
   },
 );
 
 Given(
   /^el duelo fue cancelado on-chain \(DuelCancelled event\)$/,
   function (this: BDDWorld) {
-  },
-);
-
-Given(
-  /^el worker crash \(proceso muere\)$/,
-  function (this: BDDWorld) {
-  },
-);
-
-Given(
-  /^el duelo fue resuelto on-chain pero el worker no procesó el callback \(RPC error\)$/,
-  function (this: BDDWorld) {
+    ensureDuel.call(this, DuelLifecycleStatus.CANCELLED);
   },
 );
 
 Given(
   /^el duelo DUEL-ABC está en estado ACTIVE \(sin resolver\)$/,
   function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000020', '0x0000000000000000000000000000000000000021', 4, 1, 2_000_000n, DuelLifecycleStatus.ACTIVE);
-    }
+    ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
   },
 );
 
 Given(
   /^un duelo en estado MATCHED \(listo para iniciar\)$/,
   function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000022', '0x0000000000000000000000000000000000000023', 4, 1, 2_000_000n, DuelLifecycleStatus.MATCHED);
-    }
+    ensureDuel.call(this, DuelLifecycleStatus.MATCHED);
   },
 );
 
 Given(
   /^un duelo en estado RESOLVED \(ya resuelto\)$/,
   function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000024', '0x0000000000000000000000000000000000000025', 4, 1, 2_000_000n, DuelLifecycleStatus.RESOLVED);
-    }
+    ensureDuel.call(this, DuelLifecycleStatus.RESOLVED);
   },
 );
 
 Given(
   /^un duelo en estado ACTIVE \(juego en progreso\)$/,
   function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000026', '0x0000000000000000000000000000000000000027', 4, 1, 2_000_000n, DuelLifecycleStatus.ACTIVE);
+    const { duelState } = requireCapa1.call(this);
+    const duel = this.state.duel;
+    if (duel) {
+      // Also register in TestableDuelState if missing
+      const existing = duelState.getDuel(duel.duelId);
+      if (!existing) {
+        duelState.addDuel(
+          duel.duelId,
+          duel.player1 as `0x${string}`,
+          duel.player2 as `0x${string}`,
+          4,
+          1,
+          2_000_000n,
+        );
+      }
+      duelState.setDuelStatus(duel.duelId, 'ACTIVE');
     }
   },
 );
@@ -99,9 +161,7 @@ Given(
 Given(
   /^un duelo en estado WAITING \(creado pero sin opponent\)$/,
   function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000028', '', 4, 1, 2_000_000n, DuelLifecycleStatus.WAITING);
-    }
+    ensureDuel.call(this, DuelLifecycleStatus.WAITING);
   },
 );
 
@@ -116,42 +176,32 @@ Given(
 Given(
   /^el VRF seed fue consumido on-chain$/,
   function (this: BDDWorld) {
+    const { duelState } = requireCapa1.call(this);
+    const duel = this.state.duel;
+    if (duel) {
+      duelState.setDuelStatus(duel.duelId, 'ACTIVE');
+    }
   },
 );
 
 Given(
   /^un duelo Pong activo ENTRE P1 Y P2$/,
   function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000030', '0x0000000000000000000000000000000000000031', 4, 1, 2_000_000n, DuelLifecycleStatus.ACTIVE);
-    }
+    ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
   },
 );
 
 Given(
   /^el VRF callback aún NO fue procesado$/,
   function (this: BDDWorld) {
-    this.state.vrf.processed = false;
-  },
-);
-
-Given(
-  /^el worker intenta leer evento DuelResolved on-chain$/,
-  function (this: BDDWorld) {
+    // Already production: status is ACTIVE, VRF not yet resolved
   },
 );
 
 Given(
   /^el jugador "([^"]*)" tiene (\d+)\+ cancelaciones por timeout$/,
   function (this: BDDWorld, _pid: string, _count: number) {
-  },
-);
-
-Given(
-  /^la saga ejecutó: approve, escrow, notify-match fallido \(WS error\)$/,
-  function (this: BDDWorld) {
-    this.state.saga.compensation.push('escrow');
-    this.state.saga.errors.push('notify-match: WS error');
+    this.state.cancellation.maxRetriesExhausted = true;
   },
 );
 
