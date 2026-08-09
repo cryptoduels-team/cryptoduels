@@ -292,6 +292,58 @@ When(
 );
 
 When(
+  /^createDuel\(\) se ejecuta para skill game\s*$/,
+  function (this: BDDWorld) {
+    const worker = requireWorker(this);
+    if (!this.state.duel) {
+      throw new Error('No duel active');
+    }
+
+    // Skill games (CHESS=3, PONG=4) skip VRF entirely:
+    // - No VRF request is made (reqHash = bytes32(0))
+    // - No vrfRequestToDuelId mapping is created
+    // - The duel stays ACTIVE — off-chain game manager handles resolution later
+    // - No mockVrfCallback call — the duel is NOT resolved here
+
+    // Verify via production code: check that the duel is ACTIVE and no VRF
+    // request was created in TestableDuelState.
+    const activeDuels = worker.duelState.getActiveDuels();
+    const duelExists = activeDuels.some(
+      (d) => d.duelId === this.state.duel!.duelId,
+    );
+    if (!duelExists) {
+      throw new Error(
+        `Skill game duel ${this.state.duel.duelId} not found in TestableDuelState`,
+      );
+    }
+
+    // Verify no VRF requests were created for this duel (skill games skip VRF)
+    const vrfRequests = worker.duelState.getVrfRequestsForDuel(this.state.duel.duelId);
+    if (vrfRequests.length > 0) {
+      throw new Error(
+        `Skill game should NOT create VRF requests but found ${vrfRequests.length}`,
+      );
+    }
+
+    // Record the skill game VRF skip event
+    this.recordChainEvent('vrf_skip', {
+      duelId: this.state.duel.duelId,
+      gameType: this.state.duel.gameType,
+      reason: 'skill-game-skip-vrf',
+      reqHash: 'bytes32(0)',
+    });
+
+    // Skill games: duel stays ACTIVE, no VRF, no resolution yet
+    // (resolution happens via operator resolveSkillDuel() off-chain)
+    if (this.state.duel) {
+      this.state.duel.status = DuelLifecycleStatus.ACTIVE;
+    }
+    this.state.vrf.requestId = 'bytes32(0)';
+    this.state.vrf.processed = false;
+  },
+);
+
+When(
   /^VRF callback: reqHash → randomSeed = (\d+)\s*$/,
   async function (this: BDDWorld, seedStr: string) {
     const worker = requireWorker(this);
