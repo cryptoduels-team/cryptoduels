@@ -336,24 +336,68 @@ export function cmdFlushall(store: BDDMockRedisStore): 'OK' {
 
 // ── Lua-backed atomic operations ────────────────────────────────────
 
+export function cmdZrangebyscore(
+  store: BDDMockRedisStore,
+  key: string,
+  _min: string,
+  max: string,
+): string[] {
+  const zset = store.sortedSets.get(key);
+  if (!zset) return [];
+  const cutoff = Number(max);
+  const results: string[] = [];
+  for (const [member, score] of zset) {
+    if (score <= cutoff) {
+      results.push(member);
+    }
+  }
+  return results;
+}
+
 export function cmdAtomicAddPlayer(
   store: BDDMockRedisStore,
+  _playerKey: string,
+  _induelKey: string,
   queueKey: string,
+  joinedAt: string,
+  tierId: string,
+  gameType: string,
   address: string,
-  _tierId: number,
-  _gameType: number,
-): number {
-  const value = `${address}:${Date.now()}`;
+  _ttl: string,
+): [number, number | string] {
+  // Check if player already in queue
   if (!store.sortedSets.has(queueKey)) store.sortedSets.set(queueKey, new Map());
   const zset = store.sortedSets.get(queueKey)!;
-  zset.set(value, _tierId);
-  return 1;
+
+  // Check if already in queue (by address)
+  for (const [member] of zset) {
+    if (member.startsWith(address + ':')) {
+      return [0, 'ALREADY_IN_QUEUE'];
+    }
+  }
+
+  const position = zset.size + 1;
+  // Store by address as key in sorted set (member = address, score = joinedAt)
+  zset.set(address, Number(joinedAt));
+
+  // Store player info hash (PLAYER_KEY)
+  const playerHashKey = `cryptoduels:mm:player:${address}`;
+  if (!store.hashes.has(playerHashKey)) store.hashes.set(playerHashKey, new Map());
+  const hash = store.hashes.get(playerHashKey)!;
+  hash.set('tierId', String(tierId));
+  hash.set('gameType', gameType);
+  hash.set('joinedAt', joinedAt);
+
+  return [1, position];
 }
 
 export function cmdAtomicPair(
   store: BDDMockRedisStore,
   queueKey: string,
-): [string, string] | null {
+  induelKey: string,
+  playerKeyPrefix: string,
+  duelKeyPrefix: string,
+): string[] | null {
   const zset = store.sortedSets.get(queueKey);
   if (!zset || zset.size < 2) return null;
   const entries = [...zset.entries()].sort((a, b) => a[1] - b[1]);
@@ -363,25 +407,50 @@ export function cmdAtomicPair(
   zset.delete(p2[0]);
   const addr1 = p1[0].split(':')[0];
   const addr2 = p2[0].split(':')[0];
-  return [addr1, addr2];
+
+  // SADD to induel set
+  if (!store.sets.has(induelKey)) store.sets.set(induelKey, new Set());
+  store.sets.get(induelKey)!.add(addr1);
+  store.sets.get(induelKey)!.add(addr2);
+
+  // DEL PLAYER_KEYs
+  store.hashes.delete(`${playerKeyPrefix}${addr1}`);
+  store.hashes.delete(`${playerKeyPrefix}${addr2}`);
+
+  // HSET DUEL_KEYs with partner reference
+  const duelKey1 = `${duelKeyPrefix}${addr1}`;
+  const duelKey2 = `${duelKeyPrefix}${addr2}`;
+  if (!store.hashes.has(duelKey1)) store.hashes.set(duelKey1, new Map());
+  if (!store.hashes.has(duelKey2)) store.hashes.set(duelKey2, new Map());
+  store.hashes.get(duelKey1)!.set('partner', addr2);
+  store.hashes.get(duelKey2)!.set('partner', addr1);
+
+  return [addr1, String(p1[1]), addr2, String(p2[1])];
 }
 
 export function cmdAtomicClearDuel(
   store: BDDMockRedisStore,
-  queueKey: string,
-  addresses: string[],
+  induelKey: string,
+  address: string,
+  duelKeyPrefix: string,
 ): number {
-  const zset = store.sortedSets.get(queueKey);
-  if (!zset) return 0;
+  // SREM from induel set
+  const induelSet = store.sets.get(induelKey);
   let count = 0;
-  for (const addr of addresses) {
-    for (const [member] of zset) {
-      if (member.startsWith(addr + ':')) {
-        zset.delete(member);
-        count++;
-        break;
-      }
+  if (induelSet && induelSet.delete(address)) count++;
+
+  // Get partner from duel hash to release both sides
+  const duelKey = `${duelKeyPrefix}${address}`;
+  const duelHash = store.hashes.get(duelKey);
+  if (duelHash) {
+    const partner = duelHash.get('partner');
+    if (partner) {
+      induelSet?.delete(partner);
+      store.hashes.delete(`${duelKeyPrefix}${partner}`);
     }
+    store.hashes.delete(duelKey);
+    count++;
   }
+
   return count;
 }
