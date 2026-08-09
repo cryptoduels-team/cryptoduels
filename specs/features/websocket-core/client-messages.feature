@@ -100,7 +100,7 @@ Feature: Mensajes del cliente al servidor (WS)
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000016"
     When el jugador envia el mensaje { type: "duel:choose", requestId: "abc123", payload: { duelId: "456", choice: "CARA", timestamp: 1700000000 } }
     And el jugador envia el mensaje { type: "duel:choose", requestId: "abc123", payload: { duelId: "789", choice: "CRUZ", timestamp: 1700000001 } }
-    Then debe recibirse mensaje de error "CHOICE_INVALID"
+    Then debe recibirse mensaje de error "DUPLICATE_REQUEST_ID"
 
   @bdd
   Scenario: Validacion — timestamp en el futuro

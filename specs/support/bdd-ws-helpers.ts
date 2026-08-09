@@ -56,6 +56,8 @@ export function createFakeWs(address: string): FakeWs {
   const sentRaw: string[] = [];
 
   const fakeWs = {
+    messagesSent,
+    sentRaw,
     address,
     authenticated: true,
     connectedAt: Date.now(),
@@ -64,7 +66,7 @@ export function createFakeWs(address: string): FakeWs {
     lastAuthValidation: Date.now(),
     readyState: 1,
     close: createMockFn(() => {
-      fakeWs.readyState = 3;
+      (fakeWs as Record<string, unknown>).readyState = 3;
     }),
     ping: createMockFn(),
     send: ((data: string) => {
@@ -75,7 +77,7 @@ export function createFakeWs(address: string): FakeWs {
       } catch {
         messagesSent.push({ type: 'unparseable', payload: { raw: data } });
       }
-    }) as unknown as typeof fakeWs.send,
+    }) as unknown as (data: string) => void,
     on: createMockFn(),
     removeAllListeners: createMockFn(),
   } as unknown as FakeWs;
@@ -221,10 +223,10 @@ export function createBddWsContext(address: string): BddWsContext {
 
 /** Finds a sent message by type. */
 export function findMessage(ctx: BddWsContext, type: string): Record<string, unknown> | undefined {
-  return ctx.ws.messagesSent.find((m) => m.type === type);
+  return ctx.ws.messagesSent?.find((m) => m.type === type);
 }
 
 /** Gets the last error sent. */
 export function getLastError(ctx: BddWsContext): Record<string, unknown> | undefined {
-  return ctx.ws.messagesSent.find((m) => m.type === 'error');
+  return ctx.ws.messagesSent?.find((m) => m.type === 'error');
 }

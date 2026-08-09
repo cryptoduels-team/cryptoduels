@@ -163,26 +163,12 @@ Then(
   },
 );
 
-/** Assert that the message payload contains a specific field with a value. */
-Then(
-  /el mensaje debe contener el campo "([^"]*)" con valor "([^"]*)"$/,
-  function (this: BDDWorld) {
-    const field = RegExp.$1;
-    const expectedVal = RegExp.$2;
-    const lastMsg = this.state.wsLastServerMessage;
-    if (!lastMsg || !lastMsg.payload) {
-      throw new Error('No server message available to check field value');
-    }
-    const actualVal = lastMsg.payload[field];
-    if (actualVal == null || String(actualVal) !== expectedVal) {
-      throw new Error(
-        `Expected field "${field}" to be "${expectedVal}" but got "${actualVal}"`,
-      );
-    }
-  },
-);
-
-/** Assert that the message payload contains a specific field with a typed value. */
+/**
+ * El mensaje contiene campo con valor — definido en ws-shared-then.ts
+ * para evitar ambiguedad (ambos archivos matchean el mismo texto Gherkin).
+ * Ver ws-shared-then.ts:/el mensaje debe contener el campo "([^"]*)" con valor "([^"]*)"$/
+ * 
+ * Assert that the message payload contains a specific field with a typed value. */
 Then(
   /el mensaje debe contener el campo "([^"]*)" con valor "([^"]*)" de tipo "([^"]*)"$/,
   function (this: BDDWorld) {
