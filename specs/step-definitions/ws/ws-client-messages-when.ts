@@ -22,104 +22,37 @@ import { handleLeaveQueue } from '../../../apps/worker/src/ws/commands/leave-que
 import { handleChoose } from '../../../apps/worker/src/ws/commands/choose.js';
 import { handleAcceptBot } from '../../../apps/worker/src/ws/commands/accept-bot.js';
 import type { AuthenticatedWebSocket } from '../../../apps/worker/src/ws/types.js';
-import type { z, ZodDiscriminatedUnion } from 'zod';
+import { z } from 'zod';
+import type { ZodDiscriminatedUnion } from 'zod';
 
-/* ── Zod schema factory ──────────────────────────────────────────────── */
+/* ── Zod schema from production (single source of truth) ──────────────── */
 
+import { InboundMessageSchema } from '../../../packages/shared/src/schemas/ws-messages.js';
+
+/**
+ * BDD-specific extension — production InboundMessageSchema + ack.
+ *
+ * Production doesn't handle 'ack', but BDD scenarios send it and expect
+ * no response (valid but no-op). Extending here avoids polluting the
+ * production schema with test-only message types.
+ */
 let _schemaCache: ZodDiscriminatedUnion<any> | null = null;
 
 function getClientMessageSchema(): ZodDiscriminatedUnion<any> {
   if (_schemaCache) return _schemaCache;
 
-  const mod = require('zod') as typeof import('zod');
-  const z = mod.z;
-
-  const versionField = z.number().int().min(1).default(1).optional();
-  const optionalCorrelationId = z
-    .string()
-    .regex(
-      /^[0-9a-fA-F]{8}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{12}$/,
-      'must be a valid UUID',
-    )
-    .min(1).max(64).optional();
-
-  const BigIntDecimal = z
-    .string()
-    .regex(/^\d+$/, 'must be a decimal integer string')
-    .max(78, 'uint256 decimal string too long');
-
-  const DuelChooseSchema = z.object({
-    v: versionField,
-    type: z.literal('duel:choose'),
-    correlationId: optionalCorrelationId,
-    requestId: z.string().min(1).max(64),
-    payload: z.object({
-      duelId: BigIntDecimal,
-      choice: z.enum(['CARA', 'CRUZ']),
-      timestamp: z.number().int().positive(),
-    }),
+  const ackSchema = z.object({
+    type: z.literal('ack'),
+    correlationId: z.string().min(1).max(64),
   });
 
-  const PingSchema = z.object({
-    v: versionField,
-    type: z.literal('ping'),
-    correlationId: optionalCorrelationId,
-  });
-
+  // Extend production schema with BDD-only 'ack' type
   _schemaCache = z.discriminatedUnion('type', [
-    QueueJoinSchema(z),
-    QueueLeaveSchema(z),
-    QueueBotAcceptedSchema(z),
-    DuelChooseSchema,
-    PingSchema,
-    z.object({ type: z.literal('ack'), correlationId: z.string().min(1).max(64) }),
-    z.object({
-      v: versionField,
-      type: z.literal('auth:siwe'),
-      payload: z.object({
-        message: z.string().min(1),
-        signature: z.string().min(1),
-      }),
-    }),
-    CancelDuelSchema(z),
-  ]);
+    ...((InboundMessageSchema as any).options as any[]),
+    ackSchema,
+  ] as any) as ZodDiscriminatedUnion<any>;
 
   return _schemaCache!;
-}
-
-function QueueJoinSchema(z: any) {
-  return z.object({
-    v: z.number().int().min(1).default(1).optional(),
-    type: z.literal('queue:join'),
-    payload: z.object({
-      tier: z.number().int().min(1).max(6),
-      gameType: z.number().int().min(0).max(4).optional(),
-    }),
-  });
-}
-
-function QueueLeaveSchema(z: any) {
-  return z.object({
-    v: z.number().int().min(1).default(1).optional(),
-    type: z.literal('queue:leave'),
-  });
-}
-
-function QueueBotAcceptedSchema(z: any) {
-  return z.object({
-    v: z.number().int().min(1).default(1).optional(),
-    type: z.literal('queue:bot_accepted'),
-  });
-}
-
-function CancelDuelSchema(z: any) {
-  return z.object({
-    v: z.number().int().min(1).default(1).optional(),
-    type: z.literal('duel:cancel'),
-    payload: z.object({
-      duelId: z.string().min(1),
-    }),
-  });
 }
 
 /* ── Parse ───────────────────────────────────────────────────────────── */
@@ -163,22 +96,13 @@ When(
 
     // ── Step 3: Zod validation (per type) ─────────────────────────────
 
-    try {
-      const schema = getClientMessageSchema();
-      const result = schema.safeParse(parsed);
-      if (!result.success) {
-        sendBddMessage(ctx, { type: 'error', payload: { code: 'INVALID_MESSAGE' } });
-        this.state.wsContext = ctx;
-        this.state.wsValidationResult = { valid: false, error: 'INVALID_MESSAGE' };
-        this.state.wsValidationError = 'INVALID_MESSAGE';
-        this.state.wsLastSentMessage = { type: msgType, payload: obj.payload as Record<string, unknown> | undefined };
-        return;
-      }
-    } catch {
-      sendBddMessage(ctx, { type: 'error', payload: { code: 'INVALID_JSON' } });
+    const schema = getClientMessageSchema();
+    const result = schema.safeParse(parsed);
+    if (!result.success) {
+      sendBddMessage(ctx, { type: 'error', payload: { code: 'INVALID_MESSAGE' } });
       this.state.wsContext = ctx;
-      this.state.wsValidationResult = { valid: false, error: 'INVALID_JSON' };
-      this.state.wsValidationError = 'INVALID_JSON';
+      this.state.wsValidationResult = { valid: false, error: 'INVALID_MESSAGE' };
+      this.state.wsValidationError = 'INVALID_MESSAGE';
       this.state.wsLastSentMessage = { type: msgType, payload: obj.payload as Record<string, unknown> | undefined };
       return;
     }
@@ -250,7 +174,8 @@ When(
 
         try {
           handleChoose(ws, validated.payload);
-        } catch {
+        } catch (err) {
+          console.error('[BDD] handleChoose threw unexpected error:', err);
           sendBddMessage(ctx, { type: 'error', payload: { code: 'CHOICE_INVALID' } });
         }
         break;
