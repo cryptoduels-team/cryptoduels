@@ -371,7 +371,7 @@ export function cmdAtomicAddPlayer(
 
   // Check if already in queue (by address)
   for (const [member] of zset) {
-    if (member.startsWith(address + ':')) {
+    if (member === address) {
       return [0, 'ALREADY_IN_QUEUE'];
     }
   }
