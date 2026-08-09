@@ -12,6 +12,7 @@
 
 import { Given, When } from '@cucumber/cucumber';
 import { Chess } from 'chess.js';
+import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
 // ── Deterministic addresses ─────────────────────────────────────────
 
@@ -691,6 +692,32 @@ Given(
     this.state._rlog  = [];
     this.state._mcount = 0;
     this.state.chessGameState = { duelId: 'CHESS-DUEL-001' };
+    // Initialize duel for production-first Then steps (e.g. "P2 recibe 100%").
+    const cs = this.state as Record<string, unknown>;
+    if (!cs.duel) {
+      cs.duel = {
+        duelId: 'CHESS-DUEL-001',
+        player1: WHITE_ADDR,
+        player2: BLACK_ADDR,
+        gameType: 3, // CHESS
+        tierId: 1,
+        entryAmount: 1_000_000n,
+        status: DuelLifecycleStatus.ACTIVE,
+        previousStatus: null,
+      };
+      // Register in TestableDuelState (production truth) so Then steps can verify.
+      const capa1 = (cs.testCapa1 as { duelState: { addDuel: (...a: unknown[]) => void } } | null);
+      if (capa1?.duelState) {
+        capa1.duelState.addDuel(
+          'CHESS-DUEL-001',
+          WHITE_ADDR,
+          BLACK_ADDR,
+          3 as number,
+          1,
+          1_000_000n,
+        );
+      }
+    }
   },
 );
 
@@ -701,6 +728,32 @@ Given(
     this.state._chess = new Chess();
     this.state._rlog  = [];
     this.state._mcount = 0;
+    // Initialize duel for production-first Then steps (e.g. "P2 recibe 100%")
+    const cs = this.state as Record<string, unknown>;
+    if (!cs.duel) {
+      cs.duel = {
+        duelId: 'CHESS-DUEL-001',
+        player1: WHITE_ADDR,
+        player2: BLACK_ADDR,
+        gameType: 3, // CHESS
+        tierId: 1,
+        entryAmount: 1_000_000n,
+        status: DuelLifecycleStatus.ACTIVE,
+        previousStatus: null,
+      };
+      // Register in TestableDuelState (production truth).
+      const capa1 = (cs.testCapa1 as { duelState: { addDuel: (...a: unknown[]) => void } } | null);
+      if (capa1?.duelState) {
+        capa1.duelState.addDuel(
+          'CHESS-DUEL-001',
+          WHITE_ADDR,
+          BLACK_ADDR,
+          3 as number,
+          1,
+          1_000_000n,
+        );
+      }
+    }
   },
 );
 

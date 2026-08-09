@@ -59,6 +59,7 @@ Given(
     } else {
       this.state.duel.gameType = 0;
       this.state.duel.entryAmount = 1_000_000n;
+      this.syncDuelToProduction();
     }
   },
 );
@@ -76,6 +77,7 @@ Given(
     } else {
       this.state.duel.gameType = 1;
       this.state.duel.entryAmount = 2_000_000n;
+      this.syncDuelToProduction();
     }
   },
 );
@@ -93,6 +95,7 @@ Given(
     } else {
       this.state.duel.gameType = 2;
       this.state.duel.entryAmount = 1_000_000n;
+      this.syncDuelToProduction();
     }
   },
 );
@@ -238,10 +241,11 @@ Given(
         0, // COIN_FLIP
         1,
         1_000000n,
+        DuelLifecycleStatus.ACTIVE,
       );
-    }
-    if (this.state.duel) {
-      (this.state.duel as unknown as Record<string, unknown>).status = DuelLifecycleStatus.ACTIVE;
+    } else {
+      this.state.duel.status = DuelLifecycleStatus.ACTIVE;
+      this.syncDuelToProduction();
     }
   },
 );

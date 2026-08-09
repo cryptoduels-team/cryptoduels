@@ -464,12 +464,16 @@ export class BDDWorld extends World {
   /** Create a mock duel in lifecycle state. */
   createDuel(player1: string, player2: string, gameType: number, tierId: number, entryAmount: bigint, status?: DuelLifecycleStatus) {
     if (this._state.duel) {
-      // Update existing duel instead of creating new
+      // Update existing duel instead of creating new — only override fields
+      // when explicitly provided (undefined = keep existing value).
       this._state.duel.player1 = player1;
       this._state.duel.player2 = player2;
-      this._state.duel.gameType = gameType;
-      this._state.duel.tierId = tierId;
-      this._state.duel.entryAmount = entryAmount;
+      this._state.duel.gameType = gameType ?? this._state.duel.gameType;
+      this._state.duel.tierId = tierId ?? this._state.duel.tierId;
+      this._state.duel.entryAmount = entryAmount ?? this._state.duel.entryAmount;
+      if (status !== undefined) {
+        this._state.duel.status = status;
+      }
     } else {
       this._state.duel = {
         duelId: `DUEL-${String(++duelIdCounter).padStart(6, '0')}`,
@@ -584,11 +588,12 @@ export class BDDWorld extends World {
   /** Record a chess game result from the game end callback. */
   recordChessGameResult(result: ChessGameResult) {
     this._state.chessGameResult = result;
-  }
+}
 
   /**
    * Sync the current BDD duel state to TestableDuelState (production).
-   * If the duel doesn't exist there, it's created. If it exists, status is synced.
+   * If the duel doesn't exist there, it's created. If it exists, status
+   * and mutable fields (gameType, entryAmount, tierId) are synced.
    * Seeds vault USDC balance for both players so mock saga can deposit escrow.
    */
   syncDuelToProduction() {
