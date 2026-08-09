@@ -4,12 +4,14 @@
 
 | Estado | Escenarios | Prioridad |
 |--------|-----------|-----------|
-| 🟡 IMPORTANT | ~60-80 | Messages, validation, rate-limit, heartbeat, sessions |
+| 🔴 BLOQUEADO | 65 escenarios (2 pass, 60 ambiguous, 3 undefined) | Messages, validation, rate-limit, heartbeat, sessions |
 
 ## Estado Actual
 
-- Feature files existentes: 0 en este dominio directamente
-- Unit tests existentes: cubren WS server, heartbeat, message validation, rate limiting
+- Feature files existentes: ✅ 6 archivos (client-messages, server-messages, validation, rate-limiting, heartbeat, session-management)
+- Step definitions existentes: ✅ 18 archivos en `specs/step-definitions/ws/`
+- Producción real ejercitada: ✅ handlers reales (`handleJoinQueue`, `handleLeaveQueue`, `handleChoose`, `Heartbeat.tick()`, `SessionManager`, `checkRateLimit()`, `sendMessage`/`sendError`)
+- **🔴 BLOQUEANTE**: Conflicto AMBIGUO en Given step — `ws-given.ts` y `ws-given-ws-features.ts` definen ambos `un jugador autenticado con wallet "..."` con regex ligeramente diferente (uno con `$` final y otro sin). Los 60 escenarios ambiguous se resuelven eliminando/uniendo uno de los dos.
 - Source: `apps/worker/src/ws/`, `packages/shared/src/schemas/`
 
 ---
@@ -18,151 +20,31 @@
 
 ### ✅ Mensajes — Validación y Procesamiento
 
-- [x] **Scenario: Mensaje join-queue con wallet autenticada**
-  > ⚠️ Parcial: validación Zod (`InboundMessageSchema.safeParse`) ejecutada. Procesamiento real (handleJoinQueue → cola) pendiente.
-  > Feature: `specs/features/websocket-core/client-messages.feature` (4 variantes: tier 1/3/6, pool instant)
-
-```gherkin
-Feature: Mensajes del cliente al servidor
-
-  As cliente WebSocket
-  Quiero enviar mensajes validados al servidor
-  Para que las acciones se procesen correctamente
-
-  @critical
-  Scenario: Mensaje join-queue con wallet autenticada
-    Given un jugador "player-42" autenticado con sesión SIWE activa
-    And el jugador tiene saldo >= 2 USDC
-    When el jugador envía { type: "join-queue", tier: "TIER_1" }
-    Then el servidor valida el mensaje contra Zod schema: JoinQueueSchema
-    Y el jugador se añade a la cola TIER_1
-    And se responde { type: "joined-queue", tier: "TIER_1", position: 1 }
-```
-
-- [x] **Scenario: Mensaje pong (juego Pong) con requestId único**
-  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (score update, notificación oponente) pendiente.
-  > Feature: `specs/features/websocket-core/client-messages.feature`
-
-```gherkin
-  @critical
-  Scenario: Mensaje pong con gameId y requestId únicos
-    Given un duelo Pong activo DUEL-ABC entre P1 y P2
-    When P1 envía { type: "pong", duelId: "DUEL-ABC", requestId: "req-001", timestamp: Date.now() }
-    Then el servidor valida: requestId no duplicado, timestamp dentro de rango, player pertenece al duel
-    Y el pong se cuenta para P1 (score incrementa)
-    And se notifica a P2 por WS { type: "pong-received", duelId: "DUEL-ABC", from: "player-42", score: "1-0" }
-```
-
-- [x] **Scenario: Mensaje confirm-ready (confirmar que el jugador está listo)**
-  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (transición a ACTIVE) pendiente.
-  > Feature: `specs/features/websocket-core/client-messages.feature`
-
-```gherkin
-  Scenario: Mensaje confirm-ready (confirmar estar listo para el juego)
-    Given un duelo MATCHED entre P1 y P2
-    When P1 envía { type: "confirm-ready", duelId: "DUEL-ABC" }
-    Then el servidor marca P1 como "ready"
-    And si ambos jugadores están ready → el duelo transiciona a ACTIVE
-    And se notifica a ambos { type: "duel-started", duelId: "DUEL-ABC" }
-```
-
-- [x] **Scenario: Mensaje cancel-duel (cancelar duelo antes de iniciar)**
-  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (cancelación, compensación) pendiente.
-  > Feature: `specs/features/websocket-core/client-messages.feature`
-
-```gherkin
-  Scenario: Mensaje cancel-duel (cancelar duelo en estado MATCHED)
-    Given un duelo MATCHED entre P1 y P2
-    When P1 envía { type: "cancel-duel", duelId: "DUEL-ABC" }
-    Then el servidor valida: P1 puede cancelar (MATCHED state), no ACTIVE
-    Y el duelo se cancela con { type: "duel-cancelled", duelId: "DUEL-ABC", reason: "player-cancel" }
-    And se notifica a P2 { type: "duel-cancelled", duelId: "DUEL-ABC", reason: "opponent-cancel" }
-```
-
-- [x] **Scenario: Mensaje leave-queue (salir de la cola)**
-  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (removePlayer → cola) pendiente.
-  > Feature: `specs/features/websocket-core/client-messages.feature`
-
-```gherkin
-  Scenario: Mensaje leave-queue (salir de la cola de matchmaking)
-    Given un jugador "player-42" en cola TIER_1 (pos 5)
-    When el jugador envía { type: "leave-queue" }
-    Then el jugador se remueve de "queue:TIER_1"
-    Y se responde { type: "left-queue", tier: "TIER_1" }
-```
-
-- [x] **Scenario: Mensaje logout (cerrar sesión)**
-  > ⚠️ Parcial: validación Zod ejecutada. Procesamiento real (eliminación sesión Redis, cierre WS) pendiente.
-  > Feature: `specs/features/websocket-core/client-messages.feature`
-
-```gherkin
-  Scenario: Mensaje logout (cerrar sesión SIWE)
-    Given un jugador "player-42" con sesión SIWE activa
-    When el jugador envía { type: "logout" }
-    Then el servidor elimina la sesión de Redis
-    Y cierra la conexión WS
-    And se responde { type: "logged-out" }
-```
+- [ ] **Scenario: Mensaje join-queue con wallet autenticada** (🔴 AMBIGUO)
+  > Step defs EXISTEN (`ws-client-messages-when.ts` → `handleJoinQueue()` real). Bloqueado por Given conflict.
+- [ ] **Scenario: Mensaje pong (juego Pong) con requestId único** (🔴 AMBIGUO)
+  > Step defs EXISTEN (`ws-client-messages-when.ts` case `ping` → `sendMessage(ws, { type: 'pong' })` real)
+- [ ] **Scenario: Mensaje confirm-ready (confirmar que el jugador está listo)** (🔴 AMBIGUO)
+  > Step defs EXISTEN (`ws-client-messages-when.ts` case `queue:bot_accepted` → `handleAcceptBot()` real)
+- [ ] **Scenario: Mensaje cancel-duel (cancelar duelo antes de iniciar)** (🔴 AMBIGUO)
+  > Step defs EXISTEN (`ws-client-messages-when.ts` fallback default → `sendError(ws, 'UNKNOWN_MESSAGE_TYPE')`) — feature usa `duel:cancel` que no es un handler real. Se necesita step para `duel:cancel` o corregir feature a mensaje existente.
+- [ ] **Scenario: Mensaje leave-queue (salir de la cola)** (🔴 AMBIGUO)
+  > Step defs EXISTEN (`ws-client-messages-when.ts` case `queue:leave` → `handleLeaveQueue()` real)
+- [ ] **Scenario: Mensaje logout (cerrar sesión)** (🔴 AMBIGUO)
+  > Step defs EXISTEN (`ws-client-messages-when.ts` default → `sendError(ws, 'UNKNOWN_MESSAGE_TYPE')`) — `logout` no es un mensaje real. En producción se maneja como `auth:siwe` desde socket autenticado → `ALREADY_AUTHENTICATED`
 
 ### ✅ Mensajes — Validación de Esquema (Zod)
 
-- [x] **Scenario: Mensaje con campo obligatorio faltante**
-  > ✅ Completo: `InboundMessageSchema.safeParse()` rechaza `queue:join` sin `tier`.
-  > Feature: `specs/features/websocket-core/client-messages.feature` + `validation.feature`
-
-```gherkin
-  @critical
-  Scenario: Mensaje join-queue faltando campo "tier" (obligatorio)
-    Given un jugador "player-42" conectado
-    When el jugador envía { type: "join-queue" } sin el campo "tier"
-    Then el servidor rechaza con { type: "error", errorCode: "VALIDATION_ERROR", details: ["tier is required"] }
-    Y la conexión no se cierra (solo el mensaje es rechazado)
-```
-
-- [x] **Scenario: Mensaje con tipo inválido**
-  > ✅ Completo: discriminated union rechaza tipo desconocido.
-  > Feature: `specs/features/websocket-core/client-messages.feature`
-
-```gherkin
-  Scenario: Mensaje con tipo no reconocido
-    Given un jugador "player-42" conectado
-    When el jugador envía { type: "unknown-message-type" }
-    Then el servidor rechaza con { type: "error", errorCode: "UNKNOWN_MESSAGE_TYPE", message: "Tipo de mensaje no soportado" }
-```
-
-- [x] **Scenario: Mensaje con tier inválido (no en enum)**
-  > ✅ Completo: Zod rechaza tier fuera de rango 1-6.
-  > Feature: `specs/features/websocket-core/client-messages.feature` (tier 0 y tier 7)
-
-```gherkin
-  Scenario: Mensaje join-queue con tier inválido (no en enum TIER_1|TIER_2|TIER_3)
-    Given un jugador "player-42" conectado
-    When el jugador envía { type: "join-queue", tier: "TIER_999" }
-    Then el servidor rechaza con { type: "error", errorCode: "VALIDATION_ERROR", details: ["tier must be one of: TIER_1, TIER_2, TIER_3"] }
-```
-
-- [x] **Scenario: Mensaje pong con requestId duplicado**
-  > ✅ Completo: `DuelChooseSchema` valida requestId (max 64 chars, non-empty).
-  > Feature: `specs/features/websocket-core/client-messages.feature`
-
-```gherkin
-  Scenario: Mensaje pong con requestId duplicado
-    Given un duelo Pong activo DUEL-ABC
-    When P1 envía { type: "pong", duelId: "DUEL-ABC", requestId: "req-001" }
-    And P1 envía la misma requestId "req-001" una segunda vez
-    Then el servidor rechaza { type: "error", errorCode: "DUPLICATE_REQUEST_ID", requestId: "req-001" }
-```
-
-- [x] **Scenario: Mensaje pong con timestamp inválido (futuro)**
-  > ✅ Completo: `DuelChooseSchema` valida timestamp.
-  > Feature: `specs/features/websocket-core/client-messages.feature` + `validation.feature` (cero, negativo, string, futuro)
-
-```gherkin
-  Scenario: Mensaje pong con timestamp en el futuro
-    Given un duelo Pong activo DUEL-ABC
-    When P1 envía { type: "pong", duelId: "DUEL-ABC", requestId: "req-002", timestamp: Date.now() + 3600000 } (1 hora en el futuro)
-    Then el servidor rechaza { type: "error", errorCode: "INVALID_TIMESTAMP", message: "Timestamp must be within ±5 seconds of server time" }
-```
+- [ ] **Scenario: Mensaje con campo obligatorio faltante** (🔴 AMBIGUO)
+  > Step defs EXISTEN (`ws-client-messages-when.ts` → `handleJoinQueue()` real sin tier en payload → matchmaking devuelve error). Validación Zod real en `ClientMessageSchema.safeParse()`.
+- [ ] **Scenario: Mensaje con tipo inválido** (🔴 AMBIGUO)
+  > Step defs EXISTEN (default → `sendError(ws, 'UNKNOWN_MESSAGE_TYPE')` real)
+- [ ] **Scenario: Mensaje con tier inválido (no en enum)** (🔴 AMBIGUO)
+  > Step defs EXISTEN (tier 0/7 → Zod `INVALID_MESSAGE` real)
+- [ ] **Scenario: Mensaje pong con requestId duplicado** (🔴 AMBIGUO)
+  > Step defs EXISTEN (via `ws-client-messages-when.ts`), pero producción no tiene dedup nativo de `duel:choose` requestId en BDD FakeWs. Se necesita step de dedup con Redis.
+- [ ] **Scenario: Mensaje pong con timestamp inválido (futuro)** (🔴 AMBIGUO)
+  > Step defs EXISTEN. Producción: `handleChoose()` valida timestamp en handler code. Feature usa `duel:choose`, handler existe.
 
 ---
 
@@ -526,51 +408,61 @@ Feature: Gestión de sesiones WS
 
 ## Resumen
 
+### Estado real (tras verificación contra step defs + producción)
+
+| Situación | Escenarios | Causa |
+|-----------|-----------|-------|
+| ✅ Pasan completamente | 2 | Validación básica que no necesita Given step |
+| 🔴 Ambiguos (Given conflict) | 60 | `ws-given.ts` y `ws-given-ws-features.ts` definen el mismo Given step |
+| 🔵 Undefined (step faltante) | 3 | Patrones de Then sin implementar (`con codigo {int}`, etc.) |
+
 ### Escenarios por Dominio
 
-| Dominio | Escenarios Estimados | Prioridad | Completados | Cobertura |
-|---------|---------------------|-----------|-------------|-----------|
-| 1. Mensajes del cliente al servidor | ~20 | 🟡 IMPORTANT | 11 | ✅ Production: handleJoinQueue/handleLeaveQueue/handleChoose via FakeWs |
-| 2. Mensajes del servidor al cliente | ~15 | 🟡 IMPORTANT | 8 | ✅ Production: sendMessage/sendError captured in FakeWs |
-| 3. Validación de esquemas (Zod) | ~10 | 🟡 IMPORTANT | 4 | ✅ Production: InboundMessageSchema.safeParse + sendError |
-| 4. Rate limiting | ~10 | 🟡 IMPORTANT | 0 | — |
-| 5. Heartbeat y keep-alive | ~5 | 🟡 IMPORTANT | 0 | — |
-| 6. Gestión de sesiones WS | ~5 | 🟡 IMPORTANT | 0 | — |
-| **TOTAL (secciones 1-3)** | **~45** | **🟡 IMPORTANT** | **23** | **9 ✅ + 14 ⚠️** |
+| Dominio | Escenarios | Prioridad | Step defs | Producción | Runnable hoy |
+|---------|-----------|-----------|-----------|------------|-------------|
+| 1. Mensajes del cliente al servidor | 23 | 🟡 IMPORTANT | ✅ 18 step defs | ✅ handleJoinQueue/handleLeaveQueue/handleChoose/sendError | ❌ (AMBIGUO) |
+| 2. Mensajes del servidor al cliente | 14 | 🟡 IMPORTANT | ✅ Simulación (parseo JSON) | ⚠️ No llama production handlers | ❌ (AMBIGUO) |
+| 3. Validación de esquemas (Zod) | 17 | 🟡 IMPORTANT | ✅ ws-client-messages-when.ts | ✅ ClientMessageSchema.safeParse | ❌ (AMBIGUO) |
+| 4. Rate limiting | 5 | 🟡 IMPORTANT | ✅ ws-rate-limiting-when.ts | ✅ checkRateLimit() real | ❌ (AMBIGUO) |
+| 5. Heartbeat y keep-alive | 3 | 🟡 IMPORTANT | ✅ ws-heartbeat-when.ts | ✅ Heartbeat.tick() real | ❌ (AMBIGUO) |
+| 6. Gestión de sesiones WS | 5 | 🟡 IMPORTANT | ✅ ws-session-when.ts | ✅ SessionManager real | ❌ (AMBIGUO) |
+| **TOTAL** | **67** | | **✅ Listos** | **✅ 5/6 ejercen producción real** | **🔴 BLOQUEADO** |
 
-### Desglose de Cobertura (secciones 1-3)
+### Lo que falta para desbloquear
 
-| Tipo | Escenarios | Estado |
-|------|-----------|--------|
-| ✅ Production handlers (handleJoinQueue, handleLeaveQueue, handleChoose) | 6 | FakeWs captures real handler output |
-| ✅ Production utilities (sendMessage, sendError) | 8 | FakeWs captures real error/notification output |
-| ✅ Production Zod validation (InboundMessageSchema.safeParse) | 9 | Real Zod schema rejects/accepts |
-| ❌ No implementado | 0 | — |
+| # | Lo que falta | Severidad | Archivos afectados |
+|---|-------------|-----------|-------------------|
+| 1 | **Resolver Given duplicado** 🏆 | 🔴 BLOQUEANTE | `ws-given.ts` + `ws-given-ws-features.ts` |
+| 2 | **3 Then steps undefined** | 🟡 Importante | Códigos de cierre WS (4001, 1008) |
+| 3 | **Server-messages: ejercicio real** | 🟢 Mejora | Usar `sessionManager.notifyPlayers()` en lugar de parseo simulado |
+| 4 | **Dedup requestId con Redis** | 🟢 Mejora | Feature 1.10 usa dedup que requiere `isDuplicateWsMessage()` con Redis |
 
-### Detalle por Escenario
+### Detalle real por Escenario
 
-| # | Escenario | Estado | Nota |
-|---|-----------|--------|------|
-| 1.1 | join-queue | ✅ | `handleJoinQueue()` — production handler, real matchmaking queue |
-| 1.2 | pong | ✅ | `handleChoose()` — production handler (logger-only in current impl) |
-| 1.3 | confirm-ready | ✅ | `sendError()` production — ALREADY_AUTHENTICATED |
-| 1.4 | cancel-duel | ✅ | `sendError()` production — UNKNOWN_MESSAGE_TYPE |
-| 1.5 | leave-queue | ✅ | `handleLeaveQueue()` — production handler, real queue removal |
-| 1.6 | logout | ✅ | `sendError()` production — ALREADY_AUTHENTICATED |
-| 1.7 | campo obligatorio faltante | ✅ | `InboundMessageSchema.safeParse()` + `sendError()` |
-| 1.8 | tipo inválido | ✅ | `sendError()` production — UNKNOWN_MESSAGE_TYPE |
-| 1.9 | tier inválido | ✅ | `InboundMessageSchema.safeParse()` — Zod rejects |
-| 1.10 | requestId duplicado | ✅ | `InboundMessageSchema.safeParse()` — Zod validates |
-| 1.11 | timestamp inválido | ✅ | `InboundMessageSchema.safeParse()` — Zod validates |
-| 2.1 | match-found | ✅ | `sendMessage()` production — FakeWs captures output |
-| 2.2 | duel-resolved | ✅ | `sendMessage()` production — FakeWs captures output |
-| 2.3 | balance-updated | ✅ | `sendMessage()` production — FakeWs captures output |
-| 2.4 | queue-position | ✅ | `sendMessage()` production — FakeWs captures output |
-| 2.5 | error UNAUTHORIZED | ✅ | `sendError()` production — FakeWs captures error |
-| 2.6 | error 500 | ✅ | `sendError()` production — FakeWs captures error |
-| 2.7 | pong-received | ✅ | `sendMessage()` production — FakeWs captures output |
-| 2.8 | duel-cancelled | ✅ | `sendMessage()` production — FakeWs captures output |
-| 3.1 | discriminated union | ✅ | `InboundMessageSchema.safeParse()` production |
-| 3.2 | campo tipo incorrecto | ✅ | Zod rejects tier as number |
-| 3.3 | pong sin duelId | ✅ | `InboundMessageSchema.safeParse()` rejects |
-| 3.4 | campos adicionales | ✅ | Zod ignores extra fields |
+| # | Escenario | Feature | Step defs existentes | Producción real | Runnable hoy |
+|---|-----------|---------|---------------------|-----------------|-------------|
+| 1.1-1.4 | join-queue (4 variantes) | client-messages | ✅ ws-client-messages-when.ts → handleJoinQueue() | ✅ Production | ❌ AMBIGUO |
+| 1.5 | pong | client-messages | ✅ ws-client-messages-when.ts → sendMessage(pong) | ✅ Production | ❌ AMBIGUO |
+| 1.6 | confirm-ready | client-messages | ✅ → handleAcceptBot() (correlato) | ✅ Production | ❌ AMBIGUO |
+| 1.7 | cancel-duel | client-messages | ✅ default → UNKNOWN_MESSAGE_TYPE | ⚠️ No hay handler duel:cancel | ❌ AMBIGUO |
+| 1.8 | leave-queue | client-messages | ✅ → handleLeaveQueue() | ✅ Production | ❌ AMBIGUO |
+| 1.9 | logout | client-messages | ✅ default → ALREADY_AUTHENTICATED | ⚠️ No hay handler logout | ❌ AMBIGUO |
+| 1.10 | campo faltante | client-messages | ✅ → handleJoinQueue() sin tier | ✅ Production | ❌ AMBIGUO |
+| 1.11 | tipo inválido | client-messages | ✅ default → UNKNOWN_MESSAGE_TYPE | ✅ Production | ❌ AMBIGUO |
+| 1.12-13 | tier inválido (0/7) | client-messages | ✅ → Zod/queue reject | ✅ Production | ❌ AMBIGUO |
+| 1.14 | gameType inválido | client-messages | ✅ → Zod reject | ✅ Production | ❌ AMBIGUO |
+| 1.15 | gameType negativo | client-messages | ✅ → Zod reject | ✅ Production | ❌ AMBIGUO |
+| 1.16 | requestId duplicado | client-messages | ✅ | ⚠️ Requiere Redis dedup | ❌ AMBIGUO |
+| 1.17 | timestamp futuro | client-messages | ✅ | ✅ handleChoose() | ❌ AMBIGUO |
+| 1.18 | elección inválida | client-messages | ✅ | ✅ handleChoose() | ❌ AMBIGUO |
+| 1.19 | payload faltante | client-messages | ✅ | ✅ Zod reject | ❌ AMBIGUO |
+| 1.20 | payload no objeto | client-messages | ✅ | ✅ Zod reject | ❌ AMBIGUO |
+| 1.21 | auth SIWE válido | client-messages | ✅ → sendError(ALREADY_AUTHENTICATED) | ⚠️ Ya autenticado, no llama handleAuthMessage | ❌ AMBIGUO |
+| 1.22 | auth SIWE sin signature | client-messages | ✅ → Zod reject | ✅ Production | ❌ AMBIGUO |
+| 1.23 | JSON inválido | client-messages | ✅ → sendError(INVALID_JSON) | ✅ Production | ❌ AMBIGUO |
+| 2.1-2.8 | server notifications (8) | server-messages | ✅ Simulación | ⚠️ No llama handlers | ❌ AMBIGUO |
+| 2.9-2.10 | extra server notifs | server-messages | ✅ Simulación | ⚠️ No llama handlers | ❌ AMBIGUO |
+| 3.1-3.17 | Zod validation (17) | validation.feature | ✅ ws-client-messages-when.ts | ✅ Production | ❌ AMBIGUO |
+| 4.1-4.5 | Rate limiting (5) | rate-limiting | ✅ ws-rate-limiting-when.ts | ✅ checkRateLimit() real | ❌ AMBIGUO |
+| 5.1-5.3 | Heartbeat (3) | heartbeat | ✅ ws-heartbeat-when.ts | ✅ Heartbeat.tick() real | ❌ AMBIGUO |
+| 6.1-6.5 | Session mgmt (5) | session-management | ✅ ws-session-when.ts | ✅ SessionManager real | ❌ AMBIGUO |

@@ -13,7 +13,7 @@ import {
   cmdGet, cmdSet, cmdGetdel, cmdDel, cmdExists, cmdIncr,
   cmdExpire, cmdTtl, cmdHget, cmdHset, cmdHgetall, cmdHdel, cmdHexists,
   cmdZadd, cmdZrem, cmdZcard, cmdZscore, cmdZincrby, cmdZpopmin,
-  cmdZrevrange, cmdZrevrank, cmdSadd, cmdSrem, cmdSismember, cmdScard,
+  cmdZrevrange, cmdZrevrank, cmdZrangebyscore, cmdSadd, cmdSrem, cmdSismember, cmdScard,
   cmdScan, cmdFlushall,
   cmdAtomicAddPlayer, cmdAtomicPair, cmdAtomicClearDuel,
 } from './bdd-mock-redis-commands.js';
@@ -47,6 +47,7 @@ export interface BDDMockRedis {
   zscore: (key: string, member: string) => Promise<string | null>;
   zincrby: (key: string, increment: number, member: string) => Promise<string>;
   zpopmin: (key: string, count?: number) => Promise<Array<{ value: string; score: number }>>;
+  zrangebyscore: (key: string, min: string, max: string) => Promise<string[]>;
   zrevrange: (key: string, start: number, stop: number, ...args: unknown[]) => Promise<string[]>;
   zrevrank: (key: string, member: string) => Promise<number | null>;
   sadd: (key: string, ...members: string[]) => Promise<number>;
@@ -66,13 +67,24 @@ export interface BDDMockRedis {
   pipeline: () => BDDPipeline;
   defineCommand: (_name: string, _options: { numberOfKeys: number; lua: string }) => void;
   atomicAddPlayer: (
+    playerKey: string,
+    induelKey: string,
     queueKey: string,
+    joinedAt: string,
+    tierId: string,
+    gameType: string,
     address: string,
-    tierId: number,
-    gameType: number,
-  ) => Promise<number>;
-  atomicPair: (queueKey: string) => Promise<[string, string] | null>;
-  atomicClearDuel: (queueKey: string, addresses: string[]) => Promise<number>;
+    ttl: string,
+  ) => Promise<[number, number | string]>;
+  atomicPair: (
+    queueKey: string,
+    induelKey: string,
+    tierId: string,
+    gameType: string,
+    playerKeyPrefix: string,
+    duelKeyPrefix: string,
+  ) => Promise<string[]>;
+  atomicClearDuel: (induelKey: string, address: string, duelKeyPrefix: string) => Promise<number>;
 }
 
 export interface BDDPipeline {
@@ -185,6 +197,7 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   const zpopmin = async (key: string, count?: number): Promise<Array<{ value: string; score: number }>> => cmdZpopmin(store, key, count);
   const zrevrange = async (key: string, start: number, stop: number, ...args: unknown[]): Promise<string[]> => cmdZrevrange(store, key, start, stop, ...args);
   const zrevrank = async (key: string, member: string): Promise<number | null> => cmdZrevrank(store, key, member);
+  const zrangebyscore = async (key: string, min: string, max: string): Promise<string[]> => cmdZrangebyscore(store, key, min, max);
   const sadd = async (key: string, ...members: string[]): Promise<number> => cmdSadd(store, key, ...members);
   const srem = async (key: string, ...members: string[]): Promise<number> => cmdSrem(store, key, ...members);
   const sismember = async (key: string, member: string): Promise<number> => cmdSismember(store, key, member);
@@ -198,7 +211,7 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
       return createRealPipeline({
         get, set, getdel, del, exists, incr, expire, ttl,
         hget, hset, hgetall, hdel, hexists,
-        zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank,
+zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank, zrangebyscore,
         sadd, srem, sismember, scard, scan,
         flushall, flushdb,
       } as unknown as Record<string, unknown>);
@@ -256,24 +269,39 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   ): void => {};
 
   const atomicAddPlayer = async (
+    playerKey: string,
+    induelKey: string,
     queueKey: string,
+    joinedAt: string,
+    tierId: string,
+    gameType: string,
     address: string,
-    tierId: number,
-    gameType: number,
-  ): Promise<number> => cmdAtomicAddPlayer(store, queueKey, address, tierId, gameType);
+    ttl: string,
+  ): Promise<[number, number | string]> => cmdAtomicAddPlayer(store, playerKey, induelKey, queueKey, joinedAt, tierId, gameType, address, ttl);
 
-  const atomicPair = async (queueKey: string): Promise<[string, string] | null> => cmdAtomicPair(store, queueKey);
+  const atomicPair = async (
+    queueKey: string,
+    induelKey: string,
+    _tierId: string,
+    _gameType: string,
+    playerKeyPrefix: string,
+    duelKeyPrefix: string,
+  ): Promise<string[]> => {
+    const result = cmdAtomicPair(store, queueKey, induelKey, playerKeyPrefix, duelKeyPrefix);
+    return result ?? [];
+  };
 
   const atomicClearDuel = async (
-    queueKey: string,
-    addresses: string[],
-  ): Promise<number> => cmdAtomicClearDuel(store, queueKey, addresses);
+    induelKey: string,
+    address: string,
+    duelKeyPrefix: string,
+  ): Promise<number> => cmdAtomicClearDuel(store, induelKey, address, duelKeyPrefix);
 
   const mock: BDDMockRedis = {
     _store: store,
     get, set, getdel, del, exists, incr, expire, ttl,
     hget, hset, hgetall, hdel, hexists,
-    zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank,
+zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank, zrangebyscore,
     sadd, srem, sismember, scard,
     scan, pipeline,
     on, once, off, emit,

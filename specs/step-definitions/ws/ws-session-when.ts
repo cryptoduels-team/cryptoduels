@@ -119,6 +119,7 @@ When(
     this.state.wsSessionManager = sessions;
     this.state.wsReconnectTriggered = true;
     this.state.wsCloseCode = 4002;
+    this.state.wsPrevCloseCode = 4002;
     this.state.wsNewSessionEstablished = sessions.get(address) === ws2;
   },
 );

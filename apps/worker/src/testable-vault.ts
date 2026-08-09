@@ -38,23 +38,59 @@ export type VaultResult = { events: VaultEvent[] };
 export class TestableVault {
   private vaultBalances: Map<string, bigint> = new Map();
   private usdcBalances: Map<string, bigint> = new Map();
+  private inDuelMap: Map<string, boolean> = new Map();
+  private pendingDeposits: Map<string, bigint> = new Map();
+  public minWithdrawAmount: bigint = 1_000_000n; // default 1 USDC (6 decimales)
   private depositListeners: Array<(player: `0x${string}`, amount: bigint) => void> = [];
   private withdrawListeners: Array<(player: `0x${string}`, amount: bigint) => void> = [];
 
+  /** Semilla balanza USDC del jugador (wallet exterior antes del depósito). */
   seedUsdcBalance(player: `0x${string}`, amount: bigint): void {
     this.usdcBalances.set(player, amount);
   }
 
+  /** Semilla balanza del jugador en vault (saldo después de depósito). */
   seedVaultBalance(player: `0x${string}`, amount: bigint): void {
     this.vaultBalances.set(player, amount);
   }
 
+  /** Obtiene el balanza del jugador en vault (fondos depositados). */
   getBalance(player: `0x${string}`): bigint {
     return this.vaultBalances.get(player) ?? 0n;
   }
 
+  /** Obtiene el balanza exterior USDC del jugador. */
   getUsdcBalance(player: `0x${string}`): bigint {
     return this.usdcBalances.get(player) ?? 0n;
+  }
+
+  /** Verifica si el jugador tiene un duelo activo (inDuel). */
+  hasActiveDuel(player: `0x${string}`): boolean {
+    return this.inDuelMap.get(player) ?? false;
+  }
+
+  /** Configura el estado inDuel para test setups. */
+  setPlayerInDuel(player: `0x${string}`, inDuel: boolean): void {
+    this.inDuelMap.set(player, inDuel);
+  }
+
+  /** Registra un depósito pendiente para un jugador. */
+  addPendingDeposit(player: `0x${string}`, amount: bigint): void {
+    const existing = this.pendingDeposits.get(player) ?? 0n;
+    this.pendingDeposits.set(player, existing + amount);
+  }
+
+  /** Obtén depósitos pendientes para un jugador. */
+  getPendingDeposits(player: `0x${string}`): bigint {
+    return this.pendingDeposits.get(player) ?? 0n;
+  }
+
+  /** Resetea todo el estado del vault para tests. */
+  reset(): void {
+    this.vaultBalances.clear();
+    this.usdcBalances.clear();
+    this.inDuelMap.clear();
+    this.pendingDeposits.clear();
   }
 
   onDeposit(listener: (player: `0x${string}`, amount: bigint) => void): void {
@@ -68,6 +104,11 @@ export class TestableVault {
   async deposit(amount: bigint, player: `0x${string}`): Promise<VaultResult> {
     if (amount === 0n) {
       throw new ZeroAmountError();
+    }
+
+    // Verificar inDuel: nunca bloquea depósitos, pero registra el estado
+    if (this.hasActiveDuel(player)) {
+      this.addPendingDeposit(player, amount);
     }
 
     const usdcBalance = this.usdcBalances.get(player) ?? 0n;
@@ -100,6 +141,16 @@ export class TestableVault {
   async withdraw(amount: bigint, player: `0x${string}`): Promise<VaultResult> {
     if (amount === 0n) {
       throw new ZeroAmountError();
+    }
+
+    // inDuel check: nunca permite retiro con duelo activo
+    if (this.hasActiveDuel(player)) {
+      throw new Error('PlayerHasActiveDuel');
+    }
+
+    // minWithdraw check
+    if (amount < this.minWithdrawAmount) {
+      throw new Error('BelowMinWithdraw');
     }
 
     const vaultBal = this.vaultBalances.get(player) ?? 0n;
