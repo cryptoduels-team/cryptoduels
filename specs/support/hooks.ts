@@ -170,11 +170,11 @@ Before(
 Before(
   { tags: '@redis', timeout: 30_000 },
   async function (this: BDDWorld) {
-    // ioredis-mock is a singleton — flush all keys before each scenario
-    const Redis = (await import('ioredis-mock')).default;
-    const tmp = new Redis();
-    await tmp.flushall();
-    tmp.disconnect();
+    // Create BDD mock Redis instance and flush all keys before each scenario
+    const { createBDDMockRedis } = await import('../../apps/worker/tests/bdd-mock-redis.js');
+    const mockRedis = createBDDMockRedis();
+    await mockRedis.flushall();
+    mockRedis.disconnect();
 
     const { bootBDDRedisWorker }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
       await import('../../apps/worker/tests/bdd-helpers.js');
