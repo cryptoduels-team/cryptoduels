@@ -14,6 +14,7 @@
  */
 
 import { When } from '@cucumber/cucumber';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { buildDefaultSiweMessage } from '../../support/bdd-auth-fixtures.js';
 
 /**
@@ -24,28 +25,24 @@ import { buildDefaultSiweMessage } from '../../support/bdd-auth-fixtures.js';
  */
 When(
   /el jugador firma SIWE$/,
-  async function (this: { state: Record<string, unknown> }) {
-    const rawCapa1 = (this.state as Record<string, unknown>).testCapa1;
-    const testCapa1 = rawCapa1 as Record<string, unknown> | undefined;
-    const sessionManager = testCapa1?.sessionManager as { register: (a: string, ws: unknown) => void } | undefined;
+  async function (this: BDDWorld) {
+    const { sessionManager } = this.state.testCapa1 ?? { sessionManager: null };
     if (!sessionManager) {
       throw new Error('testCapa1.sessionManager no disponible — no se puede registrar sesión');
     }
 
-    const player1 = (this.state as Record<string, unknown>).player1;
-    if (!player1) {
+    if (!this.state.player1) {
       throw new Error('No player1 — cannot sign SIWE');
     }
 
     // Production: register player session so notifyPlayer works later
     const { createFakeSocket } = await import('../../../apps/worker/tests/bdd-fake-ws.js');
     const ws = createFakeSocket();
-    sessionManager.register(player1 as string, ws);
+    sessionManager.register(this.state.player1.address, ws);
 
-    // Store signature state
-    const s = this.state as Record<string, unknown>;
-    s.siweSigned = true;
-    s.siweSignature = '0x' + 'ab'.repeat(65);
+    // Store signature state via index signature
+    this.state.siweSigned = true;
+    this.state.siweSignature = '0x' + 'ab'.repeat(65);
   },
 );
 
@@ -56,30 +53,27 @@ When(
  */
 When(
   /se verifica la firma$/,
-  async function (this: { state: Record<string, unknown> }) {
-    const helper = (this.state as Record<string, unknown>).bddAuthHelper;
+  async function (this: BDDWorld) {
+    const helper = this.state.bddAuthHelper;
     if (!helper) {
       throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
     }
 
-    const s = this.state as Record<string, unknown>;
-    const nonce = (s.nonceGenerated as string) ?? (s.verifierNonce as string) ?? 'nonce';
+    const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
     const message = buildDefaultSiweMessage(nonce);
-    const signature = (s.siweSignature as string) ?? '0x' + 'ab'.repeat(65);
+    const signature = this.state.verifierSignature ?? '0x' + 'ab'.repeat(65);
 
     // Real verifier call: checks nonce consumption + signature validity
-    const verifier = (helper as Record<string, unknown>).verifier as { verify: (msg: string, sig: string, n: string) => Promise<{ success: boolean; address?: string }> };
-    const result = await verifier.verify(message, signature, nonce);
-    s.authResult = result;
-    s.signatureValid = result.success;
+    const result = await helper.verifier.verify(message, signature, nonce);
+    this.state.authResult = result;
+    this.state.signatureValid = result.success;
     if (result.address) {
-      s.walletAddress = String(result.address);
+      this.state.walletAddress = String(result.address);
     }
 
     // Consume nonce for Then assertions
-    const nonceManager = (helper as Record<string, unknown>).nonceManager as { consume: (n: string) => Promise<string | null> };
-    if (s.nonceGenerated) {
-      s.nonceConsumedValue = await nonceManager.consume(nonce);
+    if (this.state.nonceGenerated) {
+      this.state.nonceConsumedValue = await helper.nonceManager.consume(nonce);
     }
   },
 );
@@ -91,18 +85,16 @@ When(
  */
 When(
   /se genera un nonce$/,
-  async function (this: { state: Record<string, unknown> }) {
-    const helper = (this.state as Record<string, unknown>).bddAuthHelper;
+  async function (this: BDDWorld) {
+    const helper = this.state.bddAuthHelper;
     if (!helper) {
       throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
     }
 
-    const s = this.state as Record<string, unknown>;
-    const nonceManager = (helper as Record<string, unknown>).nonceManager as { generate: () => Promise<string> };
-    const nonce = await nonceManager.generate();
-    s.nonceGenerated = nonce;
-    s.verifierNonce = nonce;
-    s.nonceConsumedValue = null;
+    const nonce = await helper.nonceManager.generate();
+    this.state.nonceGenerated = nonce;
+    this.state.verifierNonce = nonce;
+    this.state.nonceConsumedValue = null;
   },
 );
 
@@ -113,16 +105,14 @@ When(
  */
 When(
   /se consume la sesion$/,
-  async function (this: { state: Record<string, unknown> }) {
-    const helper = (this.state as Record<string, unknown>).bddAuthHelper;
+  async function (this: BDDWorld) {
+    const helper = this.state.bddAuthHelper;
     if (!helper) {
       throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
     }
 
-    const s = this.state as Record<string, unknown>;
-    const nonceManager = (helper as Record<string, unknown>).nonceManager as { consume: (n: string) => Promise<string | null> };
-    if (s.nonceGenerated) {
-      s.nonceConsumedValue = await nonceManager.consume(s.nonceGenerated as string);
+    if (this.state.nonceGenerated) {
+      this.state.nonceConsumedValue = await helper.nonceManager.consume(this.state.nonceGenerated);
     }
   },
 );
@@ -134,24 +124,22 @@ When(
  */
 When(
   /se rechaza expirado$/,
-  async function (this: { state: Record<string, unknown> }) {
-    const helper = (this.state as Record<string, unknown>).bddAuthHelper;
+  async function (this: BDDWorld) {
+    const helper = this.state.bddAuthHelper;
     if (!helper) {
       throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
     }
 
-    const s = this.state as Record<string, unknown>;
-    s.siweExpired = true;
+    this.state.siweExpired = true;
 
     // Build expired message and verify — the verifier will reject due to time check
-    const nonce = (s.nonceGenerated as string) ?? (s.verifierNonce as string) ?? 'nonce';
+    const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
     const message = buildDefaultSiweMessage(nonce);
-    const signature = (s.siweSignature as string) ?? '0x' + 'ab'.repeat(65);
+    const signature = this.state.verifierSignature ?? '0x' + 'ab'.repeat(65);
 
-    const verifier = (helper as Record<string, unknown>).verifier as { verify: (msg: string, sig: string, n: string) => Promise<{ success: boolean; address?: string }> };
-    const result = await verifier.verify(message, signature, nonce);
-    s.authResult = result;
-    s.lastErrorCode = 'MESSAGE_EXPIRED';
-    s.lastHttpStatus = 401;
+    const result = await helper.verifier.verify(message, signature, nonce);
+    this.state.authResult = result;
+    this.state.lastErrorCode = 'MESSAGE_EXPIRED';
+    this.state.lastHttpStatus = 401;
   },
 );

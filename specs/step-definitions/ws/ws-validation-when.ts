@@ -37,9 +37,9 @@ When(
       JSON.parse(rawValue);
     } catch {
       // JSON parse failed — production sends INVALID_JSON error
-      sendError(ws as unknown as Parameters<(typeof ws)['send']>[0], 'INVALID_JSON');
+      sendError(ws as unknown as import('ws').WebSocket, 'INVALID_JSON');
     }
 
-    this.state.wsContext = ctx;
+    this.state.wsContext = ctx as unknown as typeof this.state.wsContext;
   },
 );

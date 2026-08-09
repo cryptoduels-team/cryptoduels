@@ -101,6 +101,22 @@ export class TestableVault {
     this.withdrawListeners.push(listener);
   }
 
+  /**
+   * Credit prize to a player's vault balance — simulates duel resolution payout.
+   * Unlike deposit(), this does NOT consume USDC balance (prize comes from escrow,
+   * not from the player's outside wallet). Emits an Awarded event.
+   */
+  async creditPrize(amount: bigint, player: `0x${string}`): Promise<VaultResult> {
+    if (amount === 0n) {
+      throw new ZeroAmountError();
+    }
+
+    this.vaultBalances.set(player, (this.vaultBalances.get(player) ?? 0n) + amount);
+    const event: VaultEvent = { type: 'Awarded', player, amount };
+
+    return { events: [event] };
+  }
+
   async deposit(amount: bigint, player: `0x${string}`): Promise<VaultResult> {
     if (amount === 0n) {
       throw new ZeroAmountError();

@@ -56,7 +56,7 @@ When(
     heartbeat.tick();
 
     // After tick: isAlive was true → ping() called (isAlive set to false)
-    this.state.wsHeartbeatPinged = socket.isAlive === false ? 1 : 0;
+    this.state.wsHeartbeatPinged = (socket.isAlive as boolean) === false ? 1 : 0;
   },
 );
 

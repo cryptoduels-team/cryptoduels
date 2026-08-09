@@ -283,18 +283,23 @@ export interface BDDWorldState {
   wsCorrelationIdHistory: Map<string, string>;
   /** Track used requestId values for dupe detection (duel:choose dedup). */
   wsUsedRequestIds: Set<string>;
-  /** BDD WebSocket handler context — real production handlers via FakeWs. */
+  /** WS rate limit state (accepted/rejected counts). */
+  wsRateLimitResult: { accepted: number; rejected: number; total: number } | null;
+  /** WS rate limit violation count. */
+  wsRateLimitViolations: number | null;
+  /** WS wait seconds for rate limit scenarios. */
+  wsWaitSeconds: number | null;
   wsContext?: {
     ws: {
       messagesSent: Array<{ type: string; payload?: Record<string, unknown> }>;
       sentRaw: string[];
-      close: (...args: unknown[]) => unknown;
-      ping: (...args: unknown[]) => unknown;
+      close: (code?: number, reason?: string) => void;
+      ping: (data?: string | Buffer) => void;
       readyState: number;
       address?: string;
-      send: (...args: unknown[]) => unknown;
-      on: (...args: unknown[]) => unknown;
-      removeAllListeners: (...args: unknown[]) => unknown;
+      send: (data: string | Buffer, options?: Record<string, unknown>) => void;
+      on: (...args: unknown[]) => void;
+      removeAllListeners: (...args: unknown[]) => void;
     };
     deps: unknown;
     lastError: string | null;
@@ -388,6 +393,9 @@ export class BDDWorld extends World {
       wsCorrelationIdHistory: new Map(),
       wsUsedRequestIds: new Set(),
       wsClosingSocket: null,
+      wsRateLimitResult: null,
+      wsRateLimitViolations: null,
+      wsWaitSeconds: null,
       wsContext: undefined,
     };
     this._state = initial as BDDWorldState;

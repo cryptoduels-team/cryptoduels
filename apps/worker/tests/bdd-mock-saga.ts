@@ -241,8 +241,9 @@ export class MockCreateDuelSaga {
         this.vault.seedUsdcBalance(loser, escrow * 2n);
       }
 
-      // Distribute prize via vault
-      const payResult = await this.vault.deposit(prizeAmount, winner);
+      // Distribute prize via vault credit (not deposit — prize comes from escrow,
+      // not from the player's wallet. creditPrize skips USDC balance checks.)
+      const payResult = await this.vault.creditPrize(prizeAmount, winner);
       result.vaultEvents.push(...payResult.events.map((e) => ({ ...e, player: e.player })));
 
       // Step 3: Emit bus event with proper DomainEvents payload
