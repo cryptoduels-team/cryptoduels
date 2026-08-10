@@ -187,6 +187,7 @@ node scripts/run-bdd.mjs --quiet                # CI-friendly
 | Anti-patrón | Por qué | Correcto |
 |---|---|---|
 | Import bridge con `../../` | Desde `specs/step-definitions/shared/` resuelve a `specs/apps/...` inexistente; el runner tsx aborta en el primer archivo del glob (bug real CI #891) | `../../../apps/worker/tests/bdd-helpers.js` |
+| ✅ Escenario BDD con step definition que llama código production real | El escenario pasa y significa que el feature funciona en el proyecto, no solo en el mock | `When` llama a `matchmaking.addPlayer()`, `Then` verifica el estado del `BDDWorld` |
 | Drift de frase entre feature y step | Feature dice "el emparejamiento debe ser del mismo tier" y step registra "de tier" → escenario undefined (bug real #891) | Texto idéntico, con acentos y "del mismo" |
 | `{int}`/`{string}` dentro de `(...)` opcional | Cucumber 13.x lanza `CucumberExpressionError` (descubierto en auth-wallet) | Regex separado o un solo patrón con captura |
 | Regex ambiguo `===?` junto a `==` | Cucumber reporta duplicate patterns / match ambiguo (descubierto en duel-lifecycle) | Anclar `$` y capturar variantes explícitas |

@@ -40,7 +40,7 @@ export class TestableVault {
   private usdcBalances: Map<string, bigint> = new Map();
   private inDuelMap: Map<string, boolean> = new Map();
   private pendingDeposits: Map<string, bigint> = new Map();
-  public minWithdrawAmount: bigint = 1_000_000n; // default 1 USDC (6 decimales)
+  readonly minWithdrawAmount: bigint = 1_000_000n; // default 1 USDC (6 decimales)
   private depositListeners: Array<(player: `0x${string}`, amount: bigint) => void> = [];
   private withdrawListeners: Array<(player: `0x${string}`, amount: bigint) => void> = [];
 

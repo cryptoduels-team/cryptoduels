@@ -153,8 +153,10 @@ export class TestableDuelState {
 
   /** Reset all state */
   reset(): void {
-    this.inner['duels'].clear();
-    this.inner['pendingVrf'].clear();
+    // Clear production state via public methods on DuelStateManager
+    for (const duel of this.inner.getActiveDuels()) {
+      this.inner.cancelDuel(duel.duelId.toString());
+    }
     this.stringToBigMap.clear();
     this.bigToStringMap.clear();
     this.nextId = 1n;
