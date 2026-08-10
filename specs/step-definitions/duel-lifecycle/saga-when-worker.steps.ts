@@ -38,6 +38,7 @@ function requireCapa1(this: BDDWorld) {
     );
   }
   return {
+    scenario: this.state.scenario,
     duelState: capa1.duelState,
     bus: capa1.bus,
   };
@@ -48,7 +49,7 @@ function requireCapa1(this: BDDWorld) {
 When(
   /^el worker procesa el DuelResolved evento on-chain$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
       throw new Error('Cannot process DuelResolved without an active duel');
@@ -63,7 +64,7 @@ When(
 
     // Production: resolve through DuelStateManager
     const wasCancelled = record.status === DuelLifecycleStatus.CANCELLED;
-    duelState.setDuelStatus(duelId, 'RESOLVED');
+    scenario?.setDuelStatus(duelId, 'RESOLVED');
 
     this.recordChainEvent('vrf', {
       action: wasCancelled ? 'late-callback-overrides-cancel' : 'resolved',
@@ -78,7 +79,7 @@ When(
 When(
   /^el worker procesa DuelResolved on-chain$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
       throw new Error('Cannot process DuelResolved without an active duel');
@@ -92,7 +93,7 @@ When(
     }
 
     const wasCancelled = record.status === DuelLifecycleStatus.CANCELLED;
-    duelState.setDuelStatus(duelId, 'RESOLVED');
+    scenario?.setDuelStatus(duelId, 'RESOLVED');
 
     this.recordChainEvent('vrf', {
       action: wasCancelled ? 'late-callback-overrides-cancel' : 'resolved',
@@ -133,10 +134,10 @@ When(
 When(
   /^"([^"]*)" envía "accept-cancel" por WS$/,
   function (this: BDDWorld, _pid: string) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
     }
     this.recordChainEvent('duel', { action: 'accept-cancel' });
   },
@@ -148,10 +149,10 @@ When(
 When(
   /^ambos jugadores envían "([^"]*)" por WS$/,
   function (this: BDDWorld, _msg: string) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
     }
     this.recordChainEvent('duel', { action: 'mutual-cancel' });
   },
@@ -160,13 +161,13 @@ When(
 When(
   /^"([^"]*)" envía "cancel-duel" por WS$/,
   function (this: BDDWorld, pid: string) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
       throw new Error('Cannot cancel duel without active duel');
     }
 
-    duelState.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
+    scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
     this.recordChainEvent('duel', { action: 'creator-cancel', player: pid });
     this.recordWSNotification('duel:cancel', { reason: 'unilateral', refund: 2_000_000 });
   },
@@ -211,10 +212,10 @@ When(
 When(
   /^el timeout de disconnect expira \((\d+)s\)$/,
   function (this: BDDWorld, _seconds: number) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
     }
     this.recordChainEvent('duel', { action: 'opponent-disconnect-cancel' });
   },
@@ -223,10 +224,10 @@ When(
 When(
   /^el on-chain event listener procesa DuelResolved$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
     }
     this.state.inDuelState.locked = false;
     this.state.inDuelState.source = 'on-chain';
@@ -238,10 +239,10 @@ When(
 When(
   /^el on-chain event listener procesa DuelCancelled$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
     }
     this.state.inDuelState.locked = false;
     this.state.inDuelState.source = 'on-chain';
@@ -268,7 +269,7 @@ When(
 When(
   /^el sistema intenta transicionar a (\w+)$/,
   function (this: BDDWorld, toStr: string) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
       throw new Error('Cannot transition without active duel');
@@ -281,7 +282,7 @@ When(
       if (currentStatus) {
         validateTransition(currentStatus, target);
       }
-      duelState.setDuelStatus(this.state.duel.duelId, target as 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED');
+      scenario?.setDuelStatus(this.state.duel.duelId, target as 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED');
     } catch (e) {
       this.state.saga.errors.push(e instanceof Error ? e.message : String(e));
     }
@@ -291,7 +292,7 @@ When(
 When(
   /^se intenta transicionar a (\w+)$/,
   function (this: BDDWorld, toStr: string) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
       throw new Error('Cannot transition without active duel');
@@ -304,7 +305,7 @@ When(
       if (currentStatus) {
         validateTransition(currentStatus, target);
       }
-      duelState.setDuelStatus(this.state.duel.duelId, target as 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED');
+      scenario?.setDuelStatus(this.state.duel.duelId, target as 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED');
     } catch (e) {
       this.state.saga.errors.push(e instanceof Error ? e.message : String(e));
     }
@@ -314,7 +315,7 @@ When(
 When(
   /^se intenta transicionar de vuelta a (\w+)$/,
   function (this: BDDWorld, toStr: string) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
       throw new Error('Cannot transition without active duel');
@@ -327,7 +328,7 @@ When(
       if (currentStatus) {
         validateTransition(currentStatus, target);
       }
-      duelState.setDuelStatus(this.state.duel.duelId, target as 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED');
+      scenario?.setDuelStatus(this.state.duel.duelId, target as 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED');
     } catch (e) {
       this.state.saga.errors.push(e instanceof Error ? e.message : String(e));
     }
@@ -357,10 +358,10 @@ When(
 When(
   /^el duelo se cancela por timeout$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
     }
   },
 );

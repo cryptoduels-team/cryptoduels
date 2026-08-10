@@ -21,6 +21,7 @@ function requireCapa1(this: BDDWorld) {
     );
   }
   return {
+    scenario: this.state.scenario,
     duelState: capa1.duelState,
   };
 }
@@ -62,7 +63,7 @@ function validateTransition(from: string, to: string) {
 Then(
   /^el duelo transiciona a estado (\w+)\s*$/,
   function (this: BDDWorld, toStr: string) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
     const prodStatus = toDuelLifecycleStatus(toStr);
 
     if (!this.state.duel) {
@@ -77,7 +78,7 @@ Then(
     }
 
     // Production: set status via production code
-    duelState.setDuelStatus(this.state.duel.duelId, prodStatus as DuelStatus);
+    scenario?.setDuelStatus(this.state.duel.duelId, prodStatus as DuelStatus);
     const record = duelState.getDuel(this.state.duel.duelId);
     if (record?.status !== prodStatus) {
       throw new Error(
@@ -134,7 +135,7 @@ Then(
 Then(
   /^el duelo transiciona de (\w+) a (\w+) \(on-chain es autoritativo\)\s*$/,
   function (this: BDDWorld, _from: string, _to: string) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
     const resolvedStatus = DuelLifecycleStatus.RESOLVED;
 
     if (!this.state.duel) {
@@ -142,7 +143,7 @@ Then(
     }
 
     // Production-first: register if not present, then set
-    duelState.setDuelStatus(this.state.duel.duelId, resolvedStatus as DuelStatus);
+    scenario?.setDuelStatus(this.state.duel.duelId, resolvedStatus as DuelStatus);
     const record = duelState.getDuel(this.state.duel.duelId);
     if (record?.status !== resolvedStatus) {
       throw new Error(

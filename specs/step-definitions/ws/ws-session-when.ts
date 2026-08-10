@@ -30,7 +30,7 @@ When(
     socket.address = address;
 
     // Real production call: register session
-    worker.sessionManager.register(address, socket);
+    this.state.scenario?.registerPlayer(address, socket);
 
     // Verification: session exists (replaces wsSessionEstablished flag)
     const session = worker.sessionManager.get(address);
@@ -74,7 +74,7 @@ When(
         // Capture close code before removing from session map
         session.close(4001, 'Auth timeout');
         this.state.wsCloseCode = 4001;
-        worker.sessionManager.remove(address);
+        this.state.scenario?.removePlayer(address);
       }
     }
   },
@@ -93,13 +93,13 @@ When(
     // Create real FakeSockets and register them (production path)
     const socket1 = createFakeSocket();
     socket1.address = address;
-    worker.sessionManager.register(address, socket1);
+    this.state.scenario?.registerPlayer(address, socket1);
 
     // Second register replaces first (same address)
     const socket2 = createFakeSocket();
     socket2.address = address;
     try {
-      worker.sessionManager.register(address, socket2);
+      this.state.scenario?.registerPlayer(address, socket2);
     } catch { /* stale session — already registered */ }
 
     // Capture close codes before closeAll destroys the session map
@@ -140,14 +140,14 @@ When(
     // First connection
     const ws1 = createFakeSocket();
     ws1.address = address;
-    worker.sessionManager.register(address, ws1);
+    this.state.scenario?.registerPlayer(address, ws1);
 
     // Second connection (reconnect) — closes first with 4002
     const ws2 = createFakeSocket();
     ws2.address = address;
 
     try {
-      worker.sessionManager.register(address, ws2);
+      this.state.scenario?.registerPlayer(address, ws2);
     } catch {
       // SessionExistsError — old session should be closed first
       // In production, the old session gets closed with code 4002
@@ -157,9 +157,9 @@ When(
         // (register() may have already overwritten the session map)
         this.state.wsClosingSocket = oldSession;
         oldSession.close(4002, 'Session replaced');
-        worker.sessionManager.remove(address);
+        this.state.scenario?.removePlayer(address);
       }
-      worker.sessionManager.register(address, ws2);
+      this.state.scenario?.registerPlayer(address, ws2);
     }
 
     // Verification: new session established

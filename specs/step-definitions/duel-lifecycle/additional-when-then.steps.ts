@@ -21,6 +21,7 @@ function requireCapa1(this: BDDWorld) {
   }
   return {
     duelState: capa1.duelState,
+    scenario: capa1 ? this.state.scenario : null,
   };
 }
 
@@ -43,10 +44,10 @@ When(
 When(
   /^el VRF devuelve resultado: P2 gana$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario } = requireCapa1.call(this);
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
     }
 
     this.recordChainEvent('DuelResolved', { winner: 'P2' });
