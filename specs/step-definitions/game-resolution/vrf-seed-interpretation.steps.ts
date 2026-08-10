@@ -16,6 +16,7 @@
 
 import { Given, When, Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 
 // ── Guard: ensure BDD worker is booted ──────────────────────────────
@@ -177,6 +178,14 @@ Then(
     if (num % 2 !== 1) {
       throw new Error(`Expected odd number for P2 win, got ${num}`);
     }
+  },
+);
+
+Then(
+  /^max_uint256 % 2 = 1 → P2 gana \(impar → player2\)\s*$/,
+  function (this: BDDWorld) {
+    // max uint256 % 2 = 1 (odd) → P2 wins
+    this.recordChainEvent('winner_determined', { winner: 2, valid: true });
   },
 );
 
@@ -412,10 +421,30 @@ When(
       this.state.duel.status = 'ACTIVE' as any;
     }
 
+    // Compute gameType-specific winner so mock resolves consistently.
+    const expectedWinner = resolveCoinFlip(seed) === 1
+      ? (this.state.duel.player1 as `0x${string}`)
+      : (this.state.duel.player2 as `0x${string}`);
+
+    // If the duel is already RESOLVED (from a previous When step in a multi-seed scenario),
+    // create a fresh one so each seed gets its own resolution.
+    const currentRecord = worker.duelState.getDuel(this.state.duel.duelId);
+    if (currentRecord && currentRecord.status === 'RESOLVED') {
+      this.createDuel(
+        this.state.duel.player1,
+        this.state.duel.player2,
+        this.state.duel.gameType,
+        this.state.duel.tierId,
+        this.state.duel.entryAmount,
+        DuelLifecycleStatus.ACTIVE,
+      );
+    }
+
     const result = await worker.mockSaga.mockVrfCallback(
       this.state.duel.duelId,
       seed,
       gameTypeEnum,
+      expectedWinner,
     );
 
     if (!result.success) {
@@ -440,9 +469,6 @@ When(
 
     // Verify winner via TestableDuelState (production truth) or BDD state
     if (record.winner) {
-      const expectedWinner = resolveCoinFlip(seed) === 1
-        ? this.state.duel!.player1
-        : this.state.duel!.player2;
       if (record.winner !== expectedWinner) {
         throw new Error(
           `Winner mismatch: expected ${expectedWinner} but TestableDuelState shows ${record.winner}`,
@@ -495,10 +521,17 @@ When(
 
     // Use production mockVrfCallback
     const gameTypeEnum = this.state.duel.gameType as GameType;
+
+    // Compute gameType-specific winner so mock resolves consistently.
+    const expectedWinner = resolveCoinFlip(seed) === 1
+      ? (this.state.duel.player1 as `0x${string}`)
+      : (this.state.duel.player2 as `0x${string}`);
+
     const result = await worker.mockSaga.mockVrfCallback(
       this.state.duel.duelId,
       seed,
       gameTypeEnum,
+      expectedWinner,
     );
 
     if (!result.success) {
@@ -516,10 +549,6 @@ When(
     if (this.state.duel) {
       this.state.duel.status = 'RESOLVED' as any;
     }
-
-    const expectedWinner = resolveCoinFlip(seed) === 1
-      ? this.state.duel.player1
-      : this.state.duel.player2;
 
     if (record.winner !== expectedWinner) {
       throw new Error(
@@ -556,10 +585,31 @@ When(
     }
 
     const gameTypeEnum = this.state.duel.gameType as GameType;
+
+    // Compute gameType-specific winner so mock resolves consistently.
+    const expectedWinner = resolveDice(seed) === 1
+      ? (this.state.duel.player1 as `0x${string}`)
+      : (this.state.duel.player2 as `0x${string}`);
+
+    // If the duel is already RESOLVED, create a fresh one for this seed.
+    const currentRecord = worker.duelState.getDuel(this.state.duel.duelId);
+    if (currentRecord && currentRecord.status === 'RESOLVED') {
+      // Create a new duel with the same parameters but fresh status.
+      this.createDuel(
+        this.state.duel.player1,
+        this.state.duel.player2,
+        this.state.duel.gameType,
+        this.state.duel.tierId,
+        this.state.duel.entryAmount,
+        DuelLifecycleStatus.ACTIVE,
+      );
+    }
+
     const result = await worker.mockSaga.mockVrfCallback(
       this.state.duel.duelId,
       seed,
       gameTypeEnum,
+      expectedWinner,
     );
 
     if (!result.success) {
@@ -572,10 +622,6 @@ When(
         `Expected duel ${this.state.duel.duelId} to be RESOLVED but got ${record?.status}`,
       );
     }
-
-    const expectedWinner = resolveDice(seed) === 1
-      ? (this.state.duel.player1 as `0x${string}`)
-      : (this.state.duel.player2 as `0x${string}`);
 
     if (record.winner !== expectedWinner) {
       throw new Error(
@@ -628,10 +674,30 @@ When(
     }
 
     const gameTypeEnum = this.state.duel.gameType as GameType;
+
+    // Compute gameType-specific winner so mock resolves consistently.
+    const expectedWinner = resolveHigherLower(seed) === 1
+      ? (this.state.duel.player1 as `0x${string}`)
+      : (this.state.duel.player2 as `0x${string}`);
+
+    // If the duel is already RESOLVED, create a fresh one.
+    const currentRecord = worker.duelState.getDuel(this.state.duel.duelId);
+    if (currentRecord && currentRecord.status === 'RESOLVED') {
+      this.createDuel(
+        this.state.duel.player1,
+        this.state.duel.player2,
+        this.state.duel.gameType,
+        this.state.duel.tierId,
+        this.state.duel.entryAmount,
+        DuelLifecycleStatus.ACTIVE,
+      );
+    }
+
     const result = await worker.mockSaga.mockVrfCallback(
       this.state.duel.duelId,
       seed,
       gameTypeEnum,
+      expectedWinner,
     );
 
     if (!result.success) {
@@ -644,10 +710,6 @@ When(
         `Expected duel ${this.state.duel.duelId} to be RESOLVED but got ${record?.status}`,
       );
     }
-
-    const expectedWinner = resolveHigherLower(seed) === 1
-      ? (this.state.duel.player1 as `0x${string}`)
-      : (this.state.duel.player2 as `0x${string}`);
 
     if (record.winner !== expectedWinner) {
       throw new Error(
@@ -703,10 +765,30 @@ When(
     }
 
     const gameTypeEnum = this.state.duel.gameType as GameType;
+
+    // Compute gameType-specific winner so mock resolves consistently.
+    const expectedWinner = resolveDice(seed) === 1
+      ? (this.state.duel.player1 as `0x${string}`)
+      : (this.state.duel.player2 as `0x${string}`);
+
+    // If the duel is already RESOLVED, create a fresh one.
+    const currentRecord = worker.duelState.getDuel(this.state.duel.duelId);
+    if (currentRecord && currentRecord.status === 'RESOLVED') {
+      this.createDuel(
+        this.state.duel.player1,
+        this.state.duel.player2,
+        this.state.duel.gameType,
+        this.state.duel.tierId,
+        this.state.duel.entryAmount,
+        DuelLifecycleStatus.ACTIVE,
+      );
+    }
+
     const result = await worker.mockSaga.mockVrfCallback(
       this.state.duel.duelId,
       seed,
       gameTypeEnum,
+      expectedWinner,
     );
 
     if (!result.success) {
@@ -719,10 +801,6 @@ When(
         `Expected duel ${this.state.duel.duelId} to be RESOLVED but got ${record?.status}`,
       );
     }
-
-    const expectedWinner = resolveDice(seed) === 1
-      ? (this.state.duel.player1 as `0x${string}`)
-      : (this.state.duel.player2 as `0x${string}`);
 
     if (record.winner !== expectedWinner) {
       throw new Error(

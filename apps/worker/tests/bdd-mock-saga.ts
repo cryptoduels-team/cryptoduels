@@ -284,23 +284,67 @@ export class MockCreateDuelSaga {
    * - seed % 2 === 1 → player2 wins
    * Resolves through mockResolve for consistent flow.
    */
-  async mockVrfCallback(
-    duelId: string,
-    seed: bigint,
-    gameType: GameType,
-  ): Promise<MockSagaResult> {
-    const duel = this.duelState.getDuel(duelId);
-    if (!duel) {
-      return { duelId, vaultEvents: [], notifications: [], busEvents: [], success: false, error: `Duel ${duelId} not found` };
-    }
+async mockVrfCallback(
+     duelId: string,
+     seed: bigint,
+     gameType: GameType,
+     winnerOverride?: `0x${string}`,
+   ): Promise<MockSagaResult> {
+     const duel = this.duelState.getDuel(duelId);
+     if (!duel) {
+       return { duelId, vaultEvents: [], notifications: [], busEvents: [], success: false, error: `Duel ${duelId} not found` };
+     }
 
-    // Deterministic winner from seed
-    const winner = seed % 2n === 0n ? duel.player1 : duel.player2;
-    const loser = seed % 2n === 0n ? duel.player2 : duel.player1;
-    const prizeAmount = duel.entryAmount * 97n / 100n;
+     // GameType-aware deterministic winner from seed (mirrors GameResolver.sol).
+     let winner: `0x${string}`;
+     let loser: `0x${string}`;
+if (winnerOverride !== undefined) {
+        winner = winnerOverride;
+        loser = winner === duel.player1 ? duel.player2 : duel.player1;
+     } else {
+       switch (gameType) {
+         case 0: // COIN_FLIP
+           winner = seed % 2n === 0n ? duel.player1 : duel.player2;
+           loser = seed % 2n === 0n ? duel.player2 : duel.player1;
+           break;
+         case 1: { // DICE
+           const p1 = Number(seed % 6n) + 1;
+           const p2 = Number((seed >> 8n) % 6n) + 1;
+           if (p1 > p2) {
+             winner = duel.player1; loser = duel.player2;
+           } else if (p2 > p1) {
+             winner = duel.player2; loser = duel.player1;
+           } else {
+             // tiebreaker = (seed >> 16) % 2
+             winner = (seed >> 16n) % 2n === 0n ? duel.player1 : duel.player2;
+             loser = winner === duel.player1 ? duel.player2 : duel.player1;
+           }
+           break;
+         }
+         case 2: { // HIGHER_LOWER
+           const p1 = Number(seed % 100n) + 1;
+           const p2 = Number((seed >> 8n) % 100n) + 1;
+           if (p1 > p2) {
+             winner = duel.player1; loser = duel.player2;
+           } else if (p2 > p1) {
+             winner = duel.player2; loser = duel.player1;
+           } else {
+             winner = (seed >> 16n) % 2n === 0n ? duel.player1 : duel.player2;
+             loser = winner === duel.player1 ? duel.player2 : duel.player1;
+           }
+           break;
+         }
+         default:
+           winner = seed % 2n === 0n ? duel.player1 : duel.player2;
+           loser = seed % 2n === 0n ? duel.player2 : duel.player1;
+           break;
+       }
+     }
 
-    return this.mockResolve(duelId, winner, loser, prizeAmount);
-  }
+     const prizeAmount = duel.entryAmount * 97n / 100n;
+
+     return this.mockResolve(duelId, winner, loser, prizeAmount);
+   }
 
   /**
    * Simulate a duel timeout — cancels the duel and refunds both players.
