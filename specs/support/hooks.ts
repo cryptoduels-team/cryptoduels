@@ -53,7 +53,7 @@ function attachBusListeners(world: BDDWorld): Array<() => void> {
     const unsub = bus.on(event as typeof DOMAIN_EVENTS[number], (payload: Record<string, unknown>) => {
       // Push to the ORIGINAL wsMessages array (the one that was present when the
       // bus listener attached). This is correct because attached in Before hook
-      ///before any Object.assign reset — the reset clears this array (savedWsRef),
+      // before any Object.assign reset — the reset clears this array (savedWsRef),
       // and the bus listener pushes to it.
       currentRef.push({
         type: `bus:${event}`,
