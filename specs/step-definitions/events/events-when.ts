@@ -161,6 +161,8 @@ When(
     });
 
     await processor.processLogs([mockLog]);
+
+    // State is verified in Then steps via testCapa1.duelState and testCapa1.bus
   },
 );
 
@@ -207,6 +209,25 @@ When(
 );
 
 /**
+ * Process a DuelCancelled event through the real EventProcessor.
+ *
+ * DuelCancelled events emit DuelCancelled(domain: 'cancel') on the bus.
+ * No changes to duel state (duel must already exist to be cancelled).
+ */
+When(
+  /se procesa evento DuelCancelled$/,
+  async function (this: BDDWorld) {
+    const processor = getEventProcessor(this);
+    const mockLog = makeMockLog('DuelCancelled', {
+      duelId: 1n,
+      player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+    });
+
+    await processor.processLogs([mockLog]);
+  },
+);
+
+/**
  * Manually advance the checkpoint by setting the mock block number.
  *
  * The real EventListener uses this to determine which block range to poll.
@@ -221,3 +242,16 @@ When(
     mockClient.setBlockNumber(BigInt(blockStr));
   },
 );
+
+// ── Type extension ──────────────────────────────────────────────────
+
+/** Captured bus emissions from the last processLogs call. */
+interface BDDWorldBusState {
+  _lastBusEmissions?: Array<{ event: string; payload: Record<string, unknown> }>;
+}
+
+declare module '../../support/bdd-world-model.js' {
+  interface BDDWorldState {
+    _lastBusEmissions?: Array<{ event: string; payload: Record<string, unknown> }>;
+  }
+}

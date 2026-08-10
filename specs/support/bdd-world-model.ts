@@ -289,6 +289,8 @@ export interface BDDWorldState {
   wsRateLimitViolations: number | null;
   /** WS wait seconds for rate limit scenarios. */
   wsWaitSeconds: number | null;
+  /** Bus event subscribers — set by BDD hooks to capture emit() calls. */
+  _busListeners?: Array<() => void>;
   wsContext?: {
     ws: {
       messagesSent: Array<{ type: string; payload?: Record<string, unknown> }>;
@@ -397,6 +399,11 @@ export class BDDWorld extends World {
       wsRateLimitViolations: null,
       wsWaitSeconds: null,
       wsContext: undefined,
+      // ── Pub/Sub broadcast fields ────────────────────────────────
+      pubsubBroadcastSent: false,
+      pubsubBroadcastChannel: '',
+      pubsubBroadcastType: '',
+      pubsubBroadcastCaptures: [],
     };
     this._state = initial as BDDWorldState;
   }

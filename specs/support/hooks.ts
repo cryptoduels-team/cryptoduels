@@ -15,12 +15,62 @@ import { resetEventCounter } from '../step-definitions/shared/when-event-arrives
 
 setWorldConstructor(BDDWorld);
 
+/**
+ * Domain events emitted by EventProcessor → bus.emit().
+ * Captured in BDD scenarios so Then steps can assert wsMessages.
+ */
+const DOMAIN_EVENTS = [
+  'DuelCreated',
+  'DuelResolved',
+  'DuelCancelled',
+  'BalanceChanged',
+  'PlayerMatched',
+  'MatchmakingUpdated',
+  'PlayerConnectionChanged',
+  'ChessGameEnded',
+  'PongGameEnded',
+  'CompensationEscalation',
+  'VrfTimeout',
+] as const;
+
+/**
+ * Attach bus listeners that push every emit() to wsMessages.
+ * Returns unsubscribe functions to call during cleanup or
+ * at the end of a Given/When/Then step.
+ * Uses world.state.wsMessages at emission time (not at closure time)
+ * to handle Object.assign resets between hooks and steps.
+ */
+function attachBusListeners(world: BDDWorld): Array<() => void> {
+  const bus = world.state.testCapa1?.bus;
+  if (!bus) return [];
+
+  return DOMAIN_EVENTS.map((event) => {
+    // Capture a reference to the current wsMessages array at attach time.
+    // If Object.assign swaps the array later, we clear the old one (savedWsRef)
+    // in the Before hook, so emissions still go to the right place.
+    const currentRef = world.state.wsMessages;
+    const unsub = bus.on(event as typeof DOMAIN_EVENTS[number], (payload: Record<string, unknown>) => {
+      // Push to the ORIGINAL wsMessages array (the one that was present when the
+      // bus listener attached). This is correct because attached in Before hook
+      ///before any Object.assign reset — the reset clears this array (savedWsRef),
+      // and the bus listener pushes to it.
+      currentRef.push({
+        type: `bus:${event}`,
+        payload,
+      });
+    });
+    return unsub;
+  });
+}
+
 Before(
   {
     tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @game-resolution',
     timeout: 30_000,
   },
   async function (this: BDDWorld) {
+    // Save reference to existing wsMessages — bus listeners may point here
+    const savedWsRef = this.state.wsMessages;
     Object.assign(this.state, {
       player1: null,
       player2: null,
@@ -87,6 +137,12 @@ Before(
       wsRateLimitResult: null,
       wsRateLimitViolations: null,
       wsWaitSeconds: null,
+      // ── Pub/Sub broadcast fields ─────────────────────────────────
+      pubsubBroadcastSent: false,
+      pubsubBroadcastChannel: '',
+      pubsubBroadcastType: '',
+      pubsubBroadcastCaptures: [],
+      _busListeners: [],
       // ── WS heartbeat fields ──────────────────────────────────────
       wsTimeAdvanced: null,
       wsHeartbeatTickExecuted: false,
@@ -107,6 +163,8 @@ Before(
       wsSessionsClosed: false,
       wsNewSessionEstablished: false,
     });
+    // Clear the old wsMessages array — bus listeners from previous scenario may reference it
+    savedWsRef.length = 0;
 
     resetEventCounter();
 
@@ -137,6 +195,10 @@ Before(
           bddWorker.vault.minWithdrawAmount = BigInt(authState.vaultMinWithdraw * 1_000_000);
         }
       } catch (_) { /* vault sync is best-effort */ }
+
+      // Attach bus listeners — captures all bus.emit() to wsMessages for Then assertions
+      const busSubs = attachBusListeners(this);
+      this.state._busListeners = busSubs;
     } catch (error) {
       throw new Error(
         `Failed to boot BDD worker: ${error instanceof Error ? error.message : String(error)}`,
@@ -225,6 +287,11 @@ Before(
 After(
   { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @chess or @game-resolution', timeout: 30_000 },
   async function (this: BDDWorld) {
+    // ── cleanup: bus listeners ─────────────────────────────────────
+    const listeners = this.state._busListeners ?? [];
+    for (const unsub of listeners) { try { unsub(); } catch { /* already removed */ } }
+    this.state._busListeners = [];
+
     const errors: Error[] = [];
     // Each cleanup runs independently — one failure doesn't skip the rest
     try {
