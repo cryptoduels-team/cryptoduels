@@ -1,11 +1,11 @@
 @bdd @events @pubsub @broadcast
-Feature: Dificusion de eventos on-chain via Redis Pub/Sub
+Feature: Difusión de eventos on-chain via Redis Pub/Sub
   Como equipo de CryptoDuels
   Quiero que las notificaciones de eventos on-chain se difundan entre todos los workers en ejecucion
   Para que cada worker pueda avisar a los jugadores conectados a su instancia, aunque el evento se haya procesado en otro worker
 
   @critical
-  Scenario: Dificusion de notificacion de emparejamiento entre workers
+  Scenario: Difusión de notificacion de emparejamiento entre workers
     Given un worker con pubsub coordinator inicializado
     And un jugador "0x0000000000000000000000000000000000000abc" conectado al worker y en cola TIER_1
     And un jugador "0x0000000000000000000000000000000000000def" conectado a otro worker y en cola TIER_1
@@ -16,7 +16,7 @@ Feature: Dificusion de eventos on-chain via Redis Pub/Sub
     And deberia registrarse evento de difusion de emparejamiento
 
   @critical
-  Scenario: Dificusion de notificacion de resolucion de duelo entre workers
+  Scenario: Difusión de notificacion de resolucion de duelo entre workers
     Given un worker con pubsub coordinator inicializado
     And un jugador "0x0000000000000000000000000000000000000abc" conectado al worker en duelo activo
     And un jugador "0x0000000000000000000000000000000000000def" conectado a otro worker en duelo activo
@@ -25,7 +25,7 @@ Feature: Dificusion de eventos on-chain via Redis Pub/Sub
     And el worker que maneja jugador 1 deberia notificar resultado de duelo en su sesion WS
     And el worker que maneja jugador 2 deberia notificar resultado de duelo en su sesion WS
 
-  Scenario: Dificusion de notificacion de balance actualizado entre workers
+  Scenario: Difusión de notificacion de balance actualizado entre workers
     Given un worker con pubsub coordinator inicializado
     And un jugador "0x0000000000000000000000000000000000000abc" conectado al worker
     And un jugador "0x0000000000000000000000000000000000000def" conectado a otro worker

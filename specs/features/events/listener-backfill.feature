@@ -3,7 +3,7 @@ Feature: Backfill de eventos on-chain con chunking y RPC resilience
 
   Como operador del worker
   Quiero recuperar eventos perdidos durante caidas del worker
-  Para garantizar exacta-un-procesado de todos los eventos on-chain
+  Para garantizar un proceso exacto de todos los eventos on-chain
 
   Background:
     Given el worker esta inicializado con EventListener y EventProcessor
@@ -31,3 +31,4 @@ Feature: Backfill de eventos on-chain con chunking y RPC resilience
   Scenario: Backfill de rango vacio avanza checkpoint
     Given el worker esta en bloque 1000 con gap de 500 blocks hacia la head
     When el listener hace backfill de logs con chunk de 200 blocks y no encuentra eventos
+    Then el checkpoint avanza a bloque 1500 sin procesar eventos
