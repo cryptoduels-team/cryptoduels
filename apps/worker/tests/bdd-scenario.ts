@@ -11,9 +11,10 @@
  * - Migration per domain following ADR-007 (Auth → Deposit → Withdraw → etc.).
  */
 
-import type { BDDWorker, TestableDuelState, TestableSessionManager, TestableDeliveryManager } from './bdd-helpers.js';
+import type { BDDWorker, TestableDuelState, TestableSessionManager } from './bdd-helpers.js';
 import type { TypedEventBus } from '../src/infra/event-bus.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { FakeSocket } from './bdd-fake-ws.js';
 
 // ── Type helpers ────────────────────────────────────────────────────────────
 
@@ -27,28 +28,43 @@ interface WSMessage {
 // ── Interface ────────────────────────────────────────────────────────────────
 
 export interface BDDScenarioInterface {
-  // ── Duel state ────────────────────────────────────────────────────
+  // ── Duel state (reads) ────────────────────────────────────
   getDuelStatus(id: string): DuelStatus | undefined;
   getDuelPlayer(id: string, index: 0 | 1): string | undefined;
   getDuelEntryAmount(id: string): bigint | undefined;
   hasDuel(id: string): boolean;
 
-  // ── Messages / WS ──────────────────────────────────────────────
+  // ── Duel state (mutators) ─────────────────────────────────
+  setDuelStatus(id: string, status: DuelStatus): void;
+  addDuel(
+    id: string,
+    player1: `0x${string}`,
+    player2: `0x${string}`,
+    gameType: GameType,
+    tierId: number,
+    entryAmount: bigint,
+  ): void;
+
+  // ── Messages / WS (reads) ─────────────────────────────────
   getLastMessage(playerAddress: string, type?: string): WSMessage | undefined;
   getAllMessages(playerAddress: string): WSMessage[];
 
-  // ── USDC / Vault ──────────────────────────────────────────────────
+  // ── Session management ────────────────────────────────────
+  registerPlayer(address: `0x${string}`, socket: FakeSocket): void;
+  removePlayer(address: `0x${string}`): void;
+
+  // ── USDC / Vault ──────────────────────────────────────────
   getBalance(playerAddress: string): bigint;
 
-  // ── Matchmaking queue ──────────────────────────────────────────
+  // ── Matchmaking queue ─────────────────────────────────────
   isPlayerInQueue(playerAddress: string): Promise<boolean>;
   getQueueDepth(gameType: GameType, tierId: number): Promise<number>;
 
-  // ── Saga state ──────────────────────────────────────────────────
+  // ── Saga state ────────────────────────────────────────────
   isSagaStarted(duelId: string): boolean;
   isSagaCompensated(duelId: string): boolean;
 
-  // ── Events ────────────────────────────────────────────────────
+  // ── Events ────────────────────────────────────────────────
   getLastEvent(eventName: string): unknown;
   hasEvent(eventName: string): boolean;
 }
@@ -57,7 +73,6 @@ type Capa1 = {
   duelState: TestableDuelState | null;
   bus: TypedEventBus | null;
   sessionManager: TestableSessionManager | null;
-  deliveryManager: TestableDeliveryManager | null;
 };
 
 // ── Implementation ──────────────────────────────────────────────────────────
@@ -117,12 +132,30 @@ export class BDDScenario implements BDDScenarioInterface {
     return this.testCapa1?.duelState?.getDuel(id) !== undefined;
   }
 
+  setDuelStatus(id: string, status: DuelStatus): void {
+    this.testCapa1?.duelState?.setDuelStatus(id, status);
+  }
+
+  addDuel(
+    id: string,
+    player1: `0x${string}`,
+    player2: `0x${string}`,
+    gameType: GameType,
+    tierId: number,
+    entryAmount: bigint,
+  ): void {
+    this.testCapa1?.duelState?.addDuel(id, player1, player2, gameType, tierId, entryAmount);
+  }
+
   // ── Messages / WS ──────────────────────────────────────────────
 
   getLastMessage(playerAddress: string, type?: string): WSMessage | undefined {
     const all = this.getAllMessages(playerAddress);
     if (type) {
-      return all.toReversed().find((m) => m.type === type);
+      for (let i = all.length - 1; i >= 0; i--) {
+        if (all[i].type === type) return all[i];
+      }
+      return undefined;
     }
     return all[all.length - 1];
   }
@@ -134,6 +167,14 @@ export class BDDScenario implements BDDScenarioInterface {
     if (Array.isArray(sent)) return sent as WSMessage[];
     const map = sent as Map<string, WSMessage[]> | undefined;
     return map?.get(playerAddress) ?? [];
+  }
+
+  registerPlayer(address: `0x${string}`, socket: FakeSocket): void {
+    this.testCapa1?.sessionManager?.register(address, socket);
+  }
+
+  removePlayer(address: `0x${string}`): void {
+    this.testCapa1?.sessionManager?.remove(address);
   }
 
   // ── USDC / Vault ──────────────────────────────────────────────────
