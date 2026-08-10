@@ -32,7 +32,7 @@ Given(
       // Check if a duel already exists with a different ID
       const existing = this.state.testCapa1.duelState.getDuel(this.state.duel?.duelId ?? '');
       if (!existing) {
-        this.state.testCapa1.duelState.addDuel(
+        this.state.scenario?.addDuel(
           createdDuelId,
           p1 as `0x${string}`,
           '0x0000000000000000000000000000000000000000' as `0x${string}`,
@@ -42,7 +42,7 @@ Given(
         );
       }
       // Transition to WAITING (saga created duel is in WAITING state after DuelCreated)
-      this.state.testCapa1.duelState.setDuelStatus(createdDuelId, DLS.WAITING);
+      this.state.scenario?.setDuelStatus(createdDuelId, DLS.WAITING);
       // Production: emit DuelCreated event
       if (this.state.testCapa1?.bus) {
         this.recordChainEvent('DuelCreated', {
@@ -75,7 +75,7 @@ Given(
     if (this.state.testCapa1?.sessionManager) {
       const fakeSocket = createFakeSocket();
       try {
-        this.state.testCapa1.sessionManager.register(pAddr as `0x${string}`, fakeSocket);
+        this.state.scenario?.registerPlayer(pAddr as `0x${string}`, fakeSocket);
       } catch {
         // Session already exists — that's fine, inDuel state is set
       }
@@ -98,7 +98,7 @@ Given(
     // Production: register in TestableDuelState
     if (this.state.testCapa1?.duelState) {
       seedVaultForDuel(this, pAddress, '0x0000000000000000000000000000000000000000', DEFAULT_ENTRY_FEE);
-      this.state.testCapa1.duelState.addDuel(
+      this.state.scenario?.addDuel(
         createdDuelId,
         pAddress as `0x${string}`,
         '0x0000000000000000000000000000000000000000' as `0x${string}`,
@@ -107,7 +107,7 @@ Given(
         2_000_000n,
       );
       // Transition to WAITING
-      this.state.testCapa1.duelState.setDuelStatus(createdDuelId, DLS.WAITING);
+      this.state.scenario?.setDuelStatus(createdDuelId, DLS.WAITING);
       this.recordChainEvent('DuelCreated', { duelId: createdDuelId });
 
       // Also update BDD state for compatibility
@@ -145,7 +145,7 @@ Given(
       // so we use BDD fallback via createDuel (which updates the record)
       if (!this.state.testCapa1.duelState.getDuel(this.state.duel.duelId)) {
         seedVaultForDuel(this, this.state.duel.player1, this.state.duel.player2, this.state.duel.entryAmount);
-        this.state.testCapa1.duelState.addDuel(
+        this.state.scenario?.addDuel(
           this.state.duel.duelId,
           this.state.duel.player1 as `0x${string}`,
           this.state.duel.player2 as `0x${string}`,
@@ -156,7 +156,7 @@ Given(
       }
       // Set the gameType and tier (production uses these for matchmaking)
       // TestableDuelState wraps DuelStateManager which stores gameType/tier on WorkerDuel
-      this.state.testCapa1.duelState.setDuelStatus(this.state.duel.duelId, this.state.duel.status as any);
+      this.state.scenario?.setDuelStatus(this.state.duel.duelId, this.state.duel.status as any);
     }
     if (!this.state.duel) {
       this.createDuel('0x0000000000000000000000000000000000000042', '', gameType, tierId, 2_000_000n);
@@ -179,7 +179,7 @@ Given(
     if (this.state.testCapa1?.sessionManager) {
       const fakeSocket = createFakeSocket();
       try {
-        this.state.testCapa1.sessionManager.register(oppAddr as `0x${string}`, fakeSocket);
+        this.state.scenario?.registerPlayer(oppAddr as `0x${string}`, fakeSocket);
       } catch {
         // Session exists — fine
       }
@@ -242,7 +242,7 @@ Given(
     if (this.state.testCapa1?.duelState && this.state.duel) {
       // Add the duel to production state so Then step can find it
       if (!this.state.testCapa1.duelState.getDuel(this.state.duel.duelId)) {
-        this.state.testCapa1.duelState.addDuel(
+        this.state.scenario?.addDuel(
           this.state.duel.duelId,
           this.state.duel.player1 as `0x${string}`,
           this.state.duel.player2 as `0x${string}`,
@@ -251,7 +251,7 @@ Given(
           DEFAULT_ENTRY_FEE,
         );
       }
-      this.state.testCapa1.duelState.setDuelStatus(this.state.duel.duelId, DLS.MATCHED);
+      this.state.scenario?.setDuelStatus(this.state.duel.duelId, DLS.MATCHED);
       return;
     }
 
@@ -271,7 +271,7 @@ Given(
     // Production: read DuelResolved event via testCapa1 event listener
     if (this.state.testCapa1?.duelState && this.state.duel) {
       // Ensure the duel is ACTIVE (hasn't been resolved yet)
-      this.state.testCapa1.duelState.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
+      this.state.scenario?.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
     }
     // Mark VRF state: pending resolution, 0 rpc failures so far
     this.state.vrf.pending = true;
@@ -288,7 +288,7 @@ Given(
   function (this: BDDWorld) {
     // Production: set duel status to RESOLVED via testCapa1
     if (this.state.testCapa1?.duelState && this.state.duel) {
-      this.state.testCapa1.duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
+      this.state.scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
     }
     // BDD state
     if (this.state.duel) {
@@ -341,7 +341,7 @@ Given(
       const existing = this.state.testCapa1.duelState.getDuel(this.state.duel.duelId);
       if (!existing) {
         seedVaultForDuel(this, p1, p2, DEFAULT_ENTRY_FEE);
-        this.state.testCapa1.duelState.addDuel(
+        this.state.scenario?.addDuel(
           this.state.duel.duelId,
           p1,
           p2,
@@ -350,7 +350,7 @@ Given(
           DEFAULT_ENTRY_FEE,
         );
       }
-      this.state.testCapa1.duelState.setDuelStatus(this.state.duel.duelId, targetStatus);
+      this.state.scenario?.setDuelStatus(this.state.duel.duelId, targetStatus);
     }
 
     // Also update BDD state for compatibility
@@ -371,7 +371,7 @@ Given(
       if (!this.state.duel) {
         this.createDuel('0x0000000000000000000000000000000000000003', '', 4, 1, 2_000_000n, DLS.WAITING);
       }
-      this.state.testCapa1.duelState.setDuelStatus(this.state.duel!.duelId, DLS.WAITING);
+      this.state.scenario?.setDuelStatus(this.state.duel!.duelId, DLS.WAITING);
       // BDD state already set by createDuel (5th arg)
       return;
     }
@@ -403,7 +403,7 @@ Given(
       const record = this.state.testCapa1.duelState.getDuel(this.state.duel.duelId);
       if (!record) {
         seedVaultForDuel(this, pAddr, '0x0000000000000000000000000000000000000000', DEFAULT_ENTRY_FEE);
-        this.state.testCapa1.duelState.addDuel(
+        this.state.scenario?.addDuel(
           this.state.duel.duelId,
           pAddr as `0x${string}`,
           '0x0000000000000000000000000000000000000000' as `0x${string}`,
@@ -412,7 +412,7 @@ Given(
           2_000_000n,
         );
       }
-      this.state.testCapa1.duelState.setDuelStatus(this.state.duel.duelId, DLS.WAITING);
+      this.state.scenario?.setDuelStatus(this.state.duel.duelId, DLS.WAITING);
     }
   },
 );
@@ -595,7 +595,7 @@ Given(
     this.createDuel(p1Addr as `0x${string}`, p2Addr as `0x${string}`, Number(_gt) as GameType, Number(_tier), BigInt(amount), DLS.WAITING);
     if (this.state.testCapa1?.duelState) {
       seedVaultForDuel(this, p1Addr, p2Addr, BigInt(amount));
-      this.state.testCapa1.duelState.addDuel(String(duelId), p1Addr as `0x${string}`, p2Addr as `0x${string}`, Number(_gt) as GameType, Number(_tier), BigInt(amount));
+      this.state.scenario?.addDuel(String(duelId), p1Addr as `0x${string}`, p2Addr as `0x${string}`, Number(_gt) as GameType, Number(_tier), BigInt(amount));
     }
   },
 );
@@ -607,7 +607,7 @@ Given(
   /^el VRF seed se consumió on-chain$/,
   function (this: BDDWorld) {
     if (this.state.testCapa1?.duelState && this.state.duel) {
-      this.state.testCapa1.duelState.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
+      this.state.scenario?.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
     }
     this.recordChainEvent('vrf', { action: 'seed-consumed' });
   },
