@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-03. Proyecto CryptoDuels usa `next@^16.2.10`. Stable: **v16.3.0** (2026-08-03). 16.2.12 → 16.3.0 recommended (see risk assessment below).
+> Verificado: 2026-08-10. Proyecto CryptoDuels usa `next@^16.2.10`. Stable: **v16.3.0** (2026-08-03). Canary: v16.3.1-canary.10.
 
 ## Context Economy
 
@@ -147,7 +147,7 @@ CVE-2025-13465 patched via vendored lodash update to 4.17.23 (#91558). CryptoDue
 - **`next internal post-build` CLI** → nueva subcomanda para compaction de DB Turbopack, reemplaza `next internal trace` (#91336). `next internal trace` sigue coexistiendo.
 - **MCP `get_compilation_issues`** → diagnostico de compilacion sin `next build` (#92062). Util en CI para detectar errors antes de build.
 - **`varyParams` tracking for Cached Navigations** → reduce re-render cache misses en navigation (#92113).
-- **React upgraded a 19.2** → PR #92536 actualiza React vendored. App Router usa React 19.2 features (View Transitions, useEffectEvent, Activity).
+- **React upgraded a 19.2** → PR #92536 actualiza React vendored. App Router usa React 19.2 features (View Transitions, useEffectEvent, Activity). CryptoDuels: actualizar `react`/`react-dom` a 19.2.8+ para RSC decoding perf (#37087).
 - **`NEXT_HASH_SALT` env var** → content-hash filename salting (#91871). Overrideable via `modifyConfig`.
 - **CPU prof files → `.next-profiles/`** en vez de `.next/cpu-profiles` (#92078).
 - **HMR debounce status indicator** → previene flicker en bursts de cambios (#93229).
@@ -183,6 +183,41 @@ const nextConfig = {
   },
 }
 ```
+
+## Canary Ahead — 16.3.1 (NOT stable yet)
+
+### 16.3.1-canary.8 (Aug 7 2026 — Turbopack defaults cambian) ⚠️ IMPORTANT
+
+**Estable 16.3.0 NO incluye estos cambios.** Son canary-only.
+
+- **CJS tree shaking habilitado por defecto** en Turbopack (#96779).
+  Antes era opt-in vía `turbopackTreeShaking: true`. El flag fue renombrado a `turbopackModuleFragments` y default `false` en stable. Canary.8 → `true` por defecto.
+- **Shared runtime habilitado por defecto** en Turbopack (#96778).
+  Los chunks compartido entre routes ahora se comparten por defecto (antes opt-in). Reduce duplicate code en dev builds.
+- **CJS tree shaking + shared runtime = ambos defaults en canary.8+.**
+  **CryptoDuels**: ambos NO activados en stable 16.3.0. Upgrade a canary.8 o siguiente stable cuando esten maduros. Sin break en stable 16.3.0.
+- `experimental.serverMinification` + expand `turbopackMinify` (#96578).
+- Upgrade a SWC v75 (#96702).
+- DiskWatcher fixes: polling bugs, mocked DiskFileSystem (#96440, #96353).
+
+### 16.3.1-canary.9 (Aug 8 2026)
+- Turbopack deadlock fix en `scope_and_block` (#95695). No afecta stable.
+- Follow re-exports para side-effect free async modules (#95993).
+- `next build` reemplaza `turbopack-build-events` trace span (#96746).
+
+### 16.3.1-canary.10 (Aug 10 2026)
+- Constants con valores que referencian otros → tratados como unsafe (#96190). Turbopack only.
+
+---
+
+## React 19.2.x Updates
+
+### 19.2.8 (July 21 2026 — RSC decoding performance)
+
+- **RSC decoding performance improvement** (#37087 by @eps1lon).
+  Mejora del rendimiento al decodificar React Server Components. **CryptoDuels**: beneficia los Server Components en App Router — RSC stream parsing más rápido, mejor TTFB en SSR. Actualizar `react` y `react-dom` a 19.2.8+ cuando se upgrade a next@16.3.0.
+
+---
 
 ## Config Reference (16.2+)
 

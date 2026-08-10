@@ -1,7 +1,7 @@
 ---
 name: qa-visual
-description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths
-version: 2.0.0
+description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths, with PPR/Cache Components awareness
+version: 2.1.0
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -26,13 +26,15 @@ cross-references:
   - agent-browser
   - agent-browser-verify
   - playwright-best-practices
+  - next-cache-components
 ---
 
-> Verificado: 2026-08-03. agent-browser 0.33.0 (npm). Playwright 1.62.1 (latest stable, released 2026-07-24). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP bundleado (`npx playwright mcp`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`. Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
+> Verificado: 2026-08-10. agent-browser 0.33.2 (npm). Playwright 1.62.1 (latest stable, released 2026-07-24). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP bundleado (`npx playwright mcp`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`. Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
 > WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automaticamente, 0 falsos positivos.
 > Chrome CDP `Page.captureScreenshot` con `captureBeyondViewport` — no hardcodear a `true` (gotcha 2026-01).
+> agent-browser 0.33.2: patch release, bug fixes for accessibility snapshot (button name detection with nested spans + aria-hidden SVG, #41985 in Playwright 1.62.1). Use 0.33.2 or later for best a11y tree accuracy.
 
 # QA Visual
 
@@ -65,7 +67,7 @@ Two-track visual QA system for CryptoDuels:
 ### Prerequisites
 
 - Dev server running (do NOT auto-start — verify with user)
-- `agent-browser` CLI available (>= 0.33.0; `pnpm add -g agent-browser`, NEVER `npm i -g`)
+- `agent-browser` CLI available (>= 0.33.2; `pnpm add -g agent-browser`, NEVER `npm i -g`)
 - Chrome running on CDP 9222 (user preference, see `feedback_use_agent_browser`)
 - For Web3 checks: app must have mock/demo mode (wallet extensions cannot be automated)
 - Optional: `agent-browser doctor` for one-shot env diagnostic
@@ -87,7 +89,7 @@ Two-track visual QA system for CryptoDuels:
 6. Detect framework (Next.js 16.2, React 19)
 7. Note: record baseline state for comparison
 
-### Key commands (agent-browser >= 0.33.0)
+### Key commands (agent-browser >= 0.33.2)
 
 | Command | Use |
 |---------|-----|
@@ -240,6 +242,53 @@ These are the screens that MUST have visual regression coverage:
 | `duel-result-loss` | Loss result state | mobile, desktop | `.webp` (lossless) |
 | `withdraw-modal` | USDC withdraw form | mobile, desktop | `.webp` (lossless) |
 | `lobby-list` | Duel list with tiers | mobile, desktop | `.webp` (lossless) |
+
+### PPR / Cache Components (Next.js 16.3+)
+
+CryptoDuels usa Next.js 16 con PPR (Progressive Static Generation) y `use cache` (Cache Components). Esto introduce consideraciones especiales para visual regression:
+
+**Problema**: PPR renderiza en fases. Las partes con `use cache` pueden tener un estado "partial render" visible brevemente mientras se resuelven datos de red. Capturar en ese estado produce snapshots inconsistentes.
+
+**Solución**: Esperar hidratación completa antes de capturar:
+
+```ts
+// Esperar que todos los Suspense boundaries estén resueltos
+await page.waitForSelector('[data-ppr-complete="true"]');
+
+// O más genérico: esperar a que no haya pending boundaries
+await expect(page.locator('details[open]')).not.toBeVisible(); // No loading indicators
+await expect(page.locator('[data-testid="loading-skeleton"]')).not.toBeVisible({ timeout: 5000 });
+
+// Capturar solo después
+await expect(page.locator('#hero')).toHaveScreenshot('hero-ppr.webp', {
+  animations: 'disabled',
+});
+```
+
+**Regla**: Nunca capturar en el primer `page.goto()` sin espera adicional. PPR puede tener delays de hasta 2s para datos cache-variables.
+
+**Baselines PPR**: Si un componente tiene `use cache` con datos dinámicos (tiempo de resolve variable), generar múltiples baselines:
+
+```ts
+// tests/visual/ppr-baselines.ts — diferentes condiciones de red
+for (const speed of ['fast', 'slow'] as const) {
+  test(`${component}-ppr-${speed}`, async ({ page }) => {
+    // Network throttle simulates cache resolution time variance
+    if (speed === 'slow') {
+      await page.setOffline(false);
+      await page.route('**/api/**', route => {
+        setTimeout(() => route.continue(), 2000); // Simulate slow cache resolve
+      });
+    }
+    await page.goto('/lobby');
+    await expect(page.locator('#lobby-list')).toHaveScreenshot(
+      `lobby-list-ppr-${speed}.webp`, { animations: 'disabled' }
+    );
+  });
+}
+```
+
+**CacheTag stability**: Los componentes con `cacheTag` estable son más seguros para visual regression porque su contenido no cambia entre builds. Componentes sin `cacheTag` o con `cacheTag` variable deben tener `animations: 'disabled'` y `reducedMotion: 'reduce'` simultáneamente.
 
 ### Mobile viewports
 

@@ -5,8 +5,8 @@ license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
   version: "2.3"
-  stack: Next.js 16.2.12, React 19.2, Tailwind v4, shadcn/ui, motion 12
-  updated: "2026-07-28"
+  stack: Next.js 16.3, React 19.2.8, Tailwind v4.2.2, shadcn/ui, motion 12
+  updated: "2026-08-10"
   wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025); ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
   aria_watch: "WAI-ARIA 1.3 Editor's Draft (Jul 2026 — progressing to Rec commitment)"

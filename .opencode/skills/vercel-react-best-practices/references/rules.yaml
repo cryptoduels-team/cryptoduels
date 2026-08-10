@@ -6,15 +6,15 @@ rules:
   - id: vercel-react-best-practices/version-react
     type: version
     target: "apps/web/package.json"
-    expect: "react@^19.2.7"
-    description: "CryptoDuels usa React 19.2.7 con React Compiler 1.0 estable"
+    expect: "react@^19.2.8"
+    description: "CryptoDuels usa React 19.2.8 con React Compiler 1.0 estable"
     severity: error
 
   - id: vercel-react-best-practices/version-nextjs
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.2.6"
-    description: "CryptoDuels usa Next.js 16.2.6 con cacheComponents: true"
+    expect: "next@^16.3.0"
+    description: "CryptoDuels usa Next.js 16.3.0 con cacheComponents: true"
     severity: error
 
   - id: vercel-react-best-practices/version-compiler

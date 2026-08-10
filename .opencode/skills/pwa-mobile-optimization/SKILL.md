@@ -1,7 +1,7 @@
 ---
 name: pwa-mobile-optimization
 description: >-
-  PWA setup for CryptoDuels on Next.js 16.2 App Router with Serwist 9.5+ (Configurator Mode). Web app manifest,
+  PWA setup for CryptoDuels on Next.js 16.3+ App Router with Serwist 9.5+ (Configurator Mode). Web app manifest,
   service worker, installability criteria, viewport and touch
   optimization for mobile gaming, offline fallback page, and roadmap
   toward React Native + Ronin Wallet mobile.
@@ -118,7 +118,7 @@ No `<link rel="manifest">` needed — Next.js injects it.
 > **Serwist 10**: Preview releases exist (10.0.0-preview.x) but no stable release as of Jul 2026. Will require `SerwistProvider` wrapper (already current practice). Monitor for stable.
 
 ```bash
-pnpm add @serwist/next serwist
+pnpm add -D @serwist/next serwist @serwist/cli esbuild concurrently
 ```
 
 ### Configurator Mode (recommended)
@@ -386,4 +386,4 @@ self.addEventListener("notificationclick", (event) => {
 
 > **Serwist 9.5.12** (2026-07-22): bumped TypeScript to 7.0 (Go compiler). Monthly maintenance patch — no API changes. Source: [serwist/serwist#361](https://github.com/serwist/serwist/pull/361)
 >
-> Verificado: 2026-07-28 — Serwist 9.5.12 (latest stable), Serwist 10 preview releases exist (10.0.0-preview.x), Configurator Mode preferred, SerwistProvider from @serwist/next/react, `/// <reference lib="webworker">` required in sw.ts, PWA metadata recommended in layout.tsx, Svsh/dvh Baseline 95%, iOS 26 default web app mode, Ronin Waypoint RN SDK v0.2.x.
+> Verificado: 2026-08-10 — Serwist 9.5.12 (latest stable), Serwist 10 preview releases exist (10.0.0-preview.x), Configurator Mode preferred (bundler-agnostic, accurate SSG precaching), SerwistProvider from @serwist/next/react, `/// <reference lib="webworker">` required in sw.ts, PWA metadata recommended in layout.tsx, Svsh/dvh Baseline 95%, iOS 26 default web app mode, Ronin Waypoint RN SDK v0.2.x, Next.js 16.3+ manifest route unchanged, TypeScript 7.0 Go compiler bump (no API changes).

@@ -1,42 +1,38 @@
 ---
 name: next-cache-components
-description: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag
+description: Next.js 16 Cache Components — PPR, use cache, cacheLife, cacheTag, updateTag, revalidateTag, Instant Navigations, Partial Prefetching
 scope: frontend
 auto_invoke:
   - "Use when relevant: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag"
 ---
 
-# Cache Components (Next.js 16.2+)
+# Cache Components (Next.js 16.3+)
 
-> Verificado: 2026-08-03 contra Next.js ^16.2.12 (stable). 16.3 en preview — Instant Navigations, Partial Prefetching, Actionable Errors. No cambia constraint CSP-7.
-> Actualizaciones recientes: CVEs de seguridad 16.2.11 (Jul 27), `revalidateTag` con perfil cacheLife semantics (Jul 14+), `updateTag` read-your-own-writes best practice (Jul 14), `revalidateTag` `{ expire: 0 }` (Jul 14), `refresh()` API (Jul 14), `connection()` runtime env (Jul 14), explicit `cacheLife` recommendation (Jul 1), incremental adoption path (Jul 10), `varyParams` tracking para Cached Navigations (Jul 20+), `serverFastRefresh` como config top-level (Jul 20+), Server Actions fix con `cacheComponents` en standalone mode (Jul 13+).
+> Verificado: 2026-08-10 contra Next.js 16.3.0 (stable). 16.3 stable — Instant Navigations, Partial Prefetching, Actionable Errors ahora son estables. No cambia constraint CSP-7.
+> Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable.
 
-Cache Components enable Partial Prerendering (PPR) — mix static, cached, and dynamic content. Stable in Next.js 16: `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` no longer `unstable_`. `cacheComponents` replaces `experimental.ppr` + `experimental.dynamicIO`.
+PPR (Partial Prerendering) con Cache Components habilita static shell + dynamic holes. `use cache`, `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` son APIs estables. `cacheComponents` reemplaza `experimental.ppr` + `experimental.dynamicIO`. `partialPrefetching` prefetch reutilizable shell por ruta (no por link).
 
-**Three directives stable**: `use cache` (in-memory LRU), `use cache: private` (browser-only, runtime APIs OK), `use cache: remote` (durable shared cache).
+**Three directives**: `'use cache'` (in-memory LRU), `'use cache: private'` (browser-only), `'use cache: remote'` (durable shared cache).
 
 ---
 
-## Security Advisories — Next.js 16.2.11 (Critical)
-
-> **Fecha verificación**: 2026-07-27. Todos verificados contra advisories oficiales.
+## Security Advisories — Next.js 16.x
 
 ### GHSA-68g3-v927-f742 — Cache Confusion of Response Bodies (Moderate)
-Response bodies pueden ser malinterpretados entre cache y no-cache en ciertas combinaciones de directivas. **Impacto**: posible servir contenido out-of-sync.
-**Mitigación**: asegurar que tags y cacheLife profiles están explícitos, no usar `revalidateTag` solo — combinar con `updateTag` para mutations.
-[Fuente](https://github.com/vercel/next.js/security/advisories)
+Response bodies pueden ser malinterpretados entre cache y no-cache.
+**Mitigación**: tags y cacheLife profiles explícitos, usar `updateTag` para mutations, no `revalidateTag` solo.
 
 ### GHSA-4633-3j49-mh5q — Cache Confusion (Moderate)
-Otra variante de cache confusion en response bodies. Se aplica al mismo patr root pero con diferentes combinaciones de `use cache` directives.
-**Mitigación**: misma que GHSA-68g3 — explicitar siempre tags y profiles.
-[Fuente](https://github.com/vercel/next.js/security/advisories)
+Otra variante de cache confusion.
+**Mitigación**: misma que GHSA-68g3.
 
 ### GHSA-4c39-4ccg-62r3 — Unbounded Server Action Payload in Edge (Moderate)
-Server Actions ejecutadas en Edge runtime sin límites de payload pueden causar DoS por consumo de memoria.
-**Impacto**: CryptoDuels — si proxy.ts delega algún Server Action a Edge runtime (no es el caso actual, TODO verificar cuando se muevan Server Actions a Edge), este es un riesgo.
-**Mitigación**: usar Node.js runtime para Server Actions (default). NO configurar `runtime: 'edge'` en Server Action route handlers.
-**CryptoDuels rule**: Server Actions en `app/actions/` o `app/api/` deben usar `export const runtime = 'nodejs'` explícitamente si se mueven a edge en el futuro.
-[Fuente](https://github.com/vercel/next.js/security/advisories)
+DoS por consumo de memoria con Server Actions en Edge.
+**Mitigación**: usar Node.js runtime para Server Actions. NO configurar `runtime: 'edge'` en Server Action route handlers.
+
+### CVEs adicionales
+GHSA-mg66-mrh9-m8jx (High, DoS), GHSA-wfc6-r584-vfw7 (Moderate, cache poisoning), GHSA-ffhc-5mcf-pf4q (Moderate, XSS via CSP nonces).
 
 ---
 
@@ -67,12 +63,13 @@ Server Actions ejecutadas en Edge runtime sin límites de payload pueden causar 
 
 ### Cache invalidation best practices in CryptoDuels
 
-Cuando se hace mutation (crear duelo, depositar USDC, retirar) y se invalida cache, usar el patrón correcto:
-
-- **Server Action mutations** (crear duelo, depositar): usar `updateTag('duel-prices')` para invalidacion inmediata (read-your-own-writes). El cliente ve el resultado al instante tras la mutation.
-- **Route Handlers externos** (webhooks, CMS): usar `revalidateTag('duel-prices', { expire: 0 })` para expiracion inmediata sin revalidacion automatica, o `revalidateTag('duel-prices', 'hours')` para stale-while-revalidate.
-- **Refresh router del cliente**: `refresh()` tras mutation para actualizar contadores en header sin tags.
-- **Evitar**: `revalidateTag('tag')` sin segundo argumento — deprecado en 16.2.11 y contribuye a cache confusion (GHSA-68g3).
+| Mutation type | Pattern | Rationale |
+|---------------|---------|-----------|
+| Server Action (crear duelo, depositar) | `updateTag('duel-prices')` | Read-your-own-writes, inmediata |
+| Route Handler externo (webhooks, CMS) | `revalidateTag('duel-prices', { expire: 0 })` | Expiración inmediata sin revalidación |
+| Refresh router del cliente | `refresh()` | Actualizar contadores sin tags |
+| Stale-while-revalidate | `revalidateTag('tag', 'max')` | SWSR, revalida al visitar |
+| Evitar | `revalidateTag('tag')` sin profile | Deprecated, contribuye a cache confusion (GHSA-68g3) |
 
 ### Workaround: `use cache: private`
 
@@ -83,29 +80,53 @@ Allows `headers()`/`cookies()` inside cached scope, stored browser-only. Does NO
 ## Enable Cache Components (future reference)
 
 ```ts
-const nextConfig: NextConfig = { cacheComponents: true } // replaces experimental.ppr
+const nextConfig: NextConfig = { cacheComponents: true } // stable — replaces experimental.ppr
 ```
 
 Sincronizar con skill `nextjs16-skills`, skill `security-hardening-app` (CSP-7 re-check post-enable), y skill `next-upgrade` (codemod `migrate-to-cache-components`).
 
-### Next.js 16.2.x Additional Top-Level Config
+### Next.js 16.3 Top-Level Config Options
 
-#### `serverFastRefresh` (Jul 2026 — PR [#91968](https://github.com/vercel/next.js/pull/91968))
-
-`serverFastRefresh` ahora es config top-level en `next.config.ts`, ya no necesita `.swcrc`:
+#### `partialPrefetching` (stable — no experimental)
 
 ```ts
 const nextConfig: NextConfig = {
-  // experimental: { serverFastRefresh: true } // ← YA NO NECESARIO
-  serverFastRefresh: true, // ← top-level a partir de 16.2.x
+  cacheComponents: true,
+  partialPrefetching: true, // stable — prefetch reusable shell POR RUTA, no por link
 }
 ```
 
-Habilita Fast Refresh para archivos de servidor sin `--fast-refresh` CLI flag.
+Prefetch un shell reutilizable por ruta visible. Click en cualquier link a `/duels` → un solo prefetch del shell. Links a `/duels/1`, `/duels/2` comparten shell. Con `prefetch={true}`, se hace per-link prefetch para contenido extra dependiente de URL data.
 
-#### `varyParams` Tracking — Cached Navigations (Jul 2026 — PR [#92113](https://github.com/vercel/next.js/pull/92113))
+#### `validationLevel` — Instant Navigation (stable)
 
-`cacheComponents: true` tracking automático de `searchParams` y `params` vía headers `Vary`:
+```ts
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  experimental: {
+    instantInsights: {
+      validationLevel: 'warning', // 'manual-warning' = no validación automática
+    },
+  },
+}
+```
+
+`validationLevel: 'warning'` (default): valida cada ruta que bloquea la navegación. `manual-warning`: no valida automáticamente, solo segmentos con `export const instant`.
+
+#### `exposeTestingApiInProductionBuild` — e2e testing
+
+```ts
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  experimental: {
+    exposeTestingApiInProductionBuild: true, // necesita para `next start` con instant()
+  },
+}
+```
+
+Habilita `@next/playwright`'s `instant()` helper en CI contra `next build && next start`.
+
+### `varyParams` Tracking — Cached Navigations (Jul 2026 — PR [#92113](https://github.com/vercel/next.js/pull/92113))
 
 ```ts
 const nextConfig: NextConfig = {
@@ -114,11 +135,9 @@ const nextConfig: NextConfig = {
 }
 ```
 
-**CryptoDuels**: `varyParams` se usa para Cached Navigations y Partial Prefetching. Cada param listado genera un header `Vary` que permite al navegador/CDN servir variaciones cacheadas por ese parametro. Para CryptoDuels con SPA-style navigation, no se necesita config manual — Next.js detecta `searchParams`/`params` automaticamente.
+**CryptoDuels**: `varyParams` detecta `searchParams`/`params` automáticamente. No se necesita config manual.
 
 ### Standalone Mode Server Actions Fix (Jul 2026 — PR [#91711](https://github.com/vercel/next.js/pull/91711))
-
-Server Actions con `cacheComponents: true` en standalone mode (output: 'standalone') necesitan `cacheComponents` explícito en standalone config:
 
 ```ts
 const nextConfig: NextConfig = {
@@ -129,35 +148,14 @@ const nextConfig: NextConfig = {
 
 Sin esto, Server Actions pueden fallar con errores de cache resolution en standalone deployment.
 
----
+### `serverFastRefresh` (Jul 2026 — PR [#91968](https://github.com/vercel/next.js/pull/91968))
 
-### Incremental Adoption Path (Next.js 16.2+)
-
----
-
-### Incremental Adoptation Path (Next.js 16.2+)
-
-Staged migration workflow para adopción de cacheComponents con verificación automatica. **Nunca convertir todo de golpe.**
-
-#### Fases
-
-| # | Fase | Validación | Acción |
-|---|---|-----------|--------|
-| 0 | **Enable flag** | `cacheComponents: true` sin errores de build | `next build` limpio |
-| 1 | **Validate** | Verificar cada route que NO tenga sync IO | `next build` — si falla → **stop** |
-| 2 | **Opt out** | Routes problemáticas → `export const instant = false` (o codemod `cache-components-instant-false`) | `next build` limpio |
-| 3 | **Fix sync IO** | Mover `cookies()`/`headers()` a `<Suspense>` + `connection()` o Client Component | `next build` limpio |
-| 4 | **Convert route-by-route** | Cada route convertida individualmente | Cada route bajo `.next/dev` |
-
-> **Critical**: Synchronous IO prerender errors (ej. `cookies()` en layout) NO se pueden defer con `instant = false`. `throwIfSyncIOUsed` corre antes del gate `allowEmptyStaticShell`. Fix obligatorio: `await connection()` + `<Suspense>` wrapping, O mover a Client Component.
-
-#### Codemod de salto: `cache-components-instant-false`
-
-```bash package="pnpm"
-pnpm dlx @next/codemod@canary cache-components-instant-false .
+```ts
+const nextConfig: NextConfig = {
+  // experimental: { serverFastRefresh: true } // ← YA NO NECESARIO
+  serverFastRefresh: true, // ← top-level a partir de 16.2.x
+}
 ```
-
-Agrega automáticamente `export const instant = false` a TODAS las routes. Útil para fase 0-1 — despues se opt-out manual por ruta.
 
 ---
 
@@ -210,13 +208,12 @@ Custom handlers: `references/cache-handlers.md`.
 
 ```tsx
 // RECOMMENDED: cacheLife ES EXPLICITO en cada use cache scope.
-// Dejar sin profile = "default" = implicit y mas dificil de auditar.
 use cache
 cacheLife('days')  // siempre explicit
 ```
 
 ```tsx
-cacheLife('seconds')  // ⚠️ Short-lived — becomes a DYNAMIC HOLE (auto-excluded from prerender)
+cacheLife('seconds')  // ⚠️ Short-lived → dynamic hole (auto-excluded from prerender)
 cacheLife('minutes')  // stale: 1m, revalidate: 1m, expire: 5m
 cacheLife('hours')    // stale: 1h, revalidate: 1h, expire: 1d
 cacheLife('days')     // stale: 1d, revalidate: 1d, expire: 2w
@@ -226,7 +223,7 @@ cacheLife('max')      // effectively permanent until next deploy
 
 > **Critical**: `'seconds'`, `revalidate: 0`, or `expire < 5 minutes` → **dynamic hole**. Use `'minutes'`+ for PPR.
 >
-> **Best practice (Jul 2026):** Siempre usar `cacheLife()` explicito. La version 16.2+ recomienda explicitar profile en cada `use cache` scope. Perfil por defecto ("default") produce warnings en `next build` si no se especifica.
+> **Best practice**: Siempre usar `cacheLife()` explicito. `next build` produce warnings si no se especifica.
 
 ### Inline Configuration
 
@@ -248,7 +245,7 @@ const nextConfig: NextConfig = {
 }
 ```
 
-Custom profile names also work as second arg to `revalidateTag`.
+Custom profile names work as second arg to `revalidateTag`.
 
 ### Dynamic cacheLife from data
 
@@ -273,29 +270,28 @@ cacheTag('game-meta', `game-${gameType}`)
 | | `updateTag` | `revalidateTag` |
 |---|---|---|
 | **Where** | Server Actions ONLY | Server Actions + Route Handlers |
-| **Semantics** | Immediate expire | Stale-while-revalidate |
-| **Use case** | User mutations | Webhooks, CMS pushes, delayed updates |
+| **Semantics** | Immediate expire (no stale) | Stale-while-revalidate |
+| **Use case** | User mutations (read-your-own-writes) | Webhooks, CMS pushes, delayed updates |
 
 **Client cache side effect**: calling `updateTag`/`revalidateTag`/`router.refresh()` from a Server Action **clears the entire client-side router cache** — not just tagged entries.
 
-### `revalidateTag(tag, { expire: 0 })` — Immediate expiracion en Route Handlers
+### `revalidateTag(tag, { expire: 0 })` — Immediate expiration en Route Handlers
 
-`updateTag` es Server Actions-only. Para Route Handlers, usar `revalidateTag` con `expire: 0` para expiracion inmediata (SEMANTICA DISTINTA a stale-while-revalidate):
+`updateTag` es Server Actions-only. Para Route Handlers, usar `revalidateTag` con `expire: 0` para expiración inmediata:
 
 ```ts filename="app/api/webhooks/stripe/route.ts"
 import { revalidateTag } from 'next/cache'
 
 export async function POST(req: Request) {
-  // procesar webhook...
   revalidateTag('duel-prices', { expire: 0 })  // expira ya — cliente ve dato nuevo SIN stale
 }
 ```
 
-{ expire: 0 } es SEMANTICAMENTE diferente a `updateTag` — no genera revalidacion automatica, solo invalida entrada. Cliente hace refetch en proxima interaccion.
+`{ expire: 0 }` es SEMANTICAMENTE diferente a `updateTag` — no genera revalidación automática, solo invalida entrada. Cliente hace refetch en próxima interacción.
 
 ### `refresh()` — Refrescar router del cliente
 
-Nuevo en 16.2. Solo Server Actions. Limpia router cache del cliente sin requerir tags:
+Nuevo en 16.2. Solo Server Actions. Limpia router cache del cliente sin tags:
 
 ```ts filename="app/actions.ts"
 'use server'
@@ -308,9 +304,7 @@ export async function markDuelRead(id: string) {
 }
 ```
 
-No acepta args — refresca el router entero. Para actualizaciones mas granulares, usar `updateTag` con tags especificos.
-
-> **Deprecation**: `revalidateTag('tag')` single-arg form deprecated en 16.2.11+. Always pass profile (`revalidateTag('tag', 'hours')`) or `{ expire }`. Single-arg usage puede contribuir a cache confusion (GHSA-68g3, GHSA-4633).
+> **Deprecation**: `revalidateTag('tag')` single-arg form deprecated. Always pass profile (`revalidateTag('tag', 'max')`) or `{ expire }`. Single-arg usage contribuye a cache confusion (GHSA-68g3, GHSA-4633).
 
 ---
 
@@ -330,18 +324,19 @@ Cannot access `cookies()`, `headers()`, or `searchParams` inside `use cache`. Pa
 
 Exception: `'use cache: private'` allows them but storage is browser-only.
 
----
-
-## Migration from `unstable_cache`
+Pass runtime values as props:
 
 ```tsx
-// Before: unstable_cache(['key'], { tags, revalidate })
-// After:
-async function getCachedTiers() {
+async function ProfileContent() {
+  const session = (await cookies()).get('session')?.value
+  return <CachedContent sessionId={session} />
+}
+
+async function CachedContent({ sessionId }: { sessionId: string }) {
   'use cache'
-  cacheTag('tier-config')
-  cacheLife('days')
-  return fetchTiers()
+  // sessionId becomes part of the cache key
+  const data = await fetchUserData(sessionId)
+  return <div>{data}</div>
 }
 ```
 
@@ -349,7 +344,29 @@ async function getCachedTiers() {
 
 ## `connection()` — Deferring to Request Time
 
-Use `await connection()` for non-deterministic ops. **Often an anti-pattern** — opts entire route into dynamic rendering. Prefer `<Suspense>` + `"use cache"`.
+### Runtime data (random, timestamps)
+
+Para `Math.random()`, `Date.now()`, `crypto.randomUUID()`: usar `await connection()` + `<Suspense>`:
+
+```tsx
+import { connection } from 'next/server'
+
+async function UniqueContent() {
+  await connection()
+  const uuid = crypto.randomUUID()
+  return <p>Request ID: {uuid}</p>
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <UniqueContent />
+    </Suspense>
+  )
+}
+```
+
+O usar `use cache` para compartir valor entre usuarios (build-time constant).
 
 ### Runtime `process.env` con `connection()`
 
@@ -370,6 +387,104 @@ Nota: `serverRuntimeConfig`/`publicRuntimeConfig` eliminados en v16. Usar `proce
 
 ---
 
+## Instant Navigations (stable in 16.3)
+
+> CryptoDuels: NO habilitar hasta que CSP-7 se resuelva.
+
+### Quick start (cuando `cacheComponents: true`)
+
+```ts filename="next.config.ts"
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+}
+```
+
+### How it works
+
+- `use cache` → navigation instantánea (cached)
+- `<Suspense>` → navigation instantánea con loading shell (streaming)
+- `export const instant = false` → bloquea navegación (opt-out)
+
+### `Link prefetch={true}` — Per-link prefetching
+
+Con `partialPrefetching` activo, se prefetchea un shell POR RUTA. Para prefetchear más contenido dependiente de URL data:
+
+```tsx
+<Link href="/duels/123" prefetch>
+  Duel 123
+</Link>
+```
+
+`prefetch={true}` hace per-link prefetch: resuelve `params` y `searchParams` del link antes del click, incluyendo contenido cached dependiente de URL.
+
+### Instant Insights (dev overlay)
+
+Validation surface errores con fix cards:
+- **Stream** con `<Suspense>` → loading shell instantáneo
+- **Cache** con `'use cache'` → UI cached instantánea
+- **Block** con `export const instant = false` → desactiva instant navigation
+
+Error insights más granulares en 16.3:
+- `blocking-route` → ruta que bloquea navegación
+- `blocking-prerender-random` → `Math.random()` / `crypto.randomUUID()` en prerender
+- `blocking-prerender-current-time` → `Date.now()` en prerender
+- `blocking-prerender-crypto` → crypto operations en prerender
+
+### Navigation Inspector (DevTools)
+
+Congela la navegación en el loading shell para ver qué se prefetchea. Disponible cuando `cacheComponents: true`.
+
+### Testing con `@next/playwright`
+
+```ts filename="e2e/navigation.test.ts"
+import { test, expect } from '@playwright/test'
+import { instant } from '@next/playwright'
+
+test('lobby navigation is instant', async ({ page }) => {
+  await page.goto('/lobby')
+  await instant(page, async () => {
+    await page.click('a[href="/duels/123"]')
+    await page.waitForURL((url) => url.pathname === '/duels/123')
+    await expect(page.locator('h1')).toContainText('Duel 123')
+    await expect(page.getByText('Checking inventory...')).toBeVisible()
+  })
+  await expect(page.getByText('Ready')).toBeVisible()
+})
+```
+
+Producir CI requiere `exposeTestingApiInProductionBuild: true`.
+
+### `PageProps` type pattern
+
+```tsx
+export default function ProductPage(props: PageProps<'/store/[slug]'>) {
+  return (
+    <Suspense fallback={<p>Loading product...</p>}>
+      <ProductInfo params={props.params} />
+    </Suspense>
+  )
+}
+
+type Params = PageProps<'/store/[slug]'>['params']
+
+async function ProductInfo({ params }: { params: Params }) {
+  const { slug } = await params
+  const product = await getProduct(slug)
+  return <h1>{product.name}</h1>
+}
+```
+
+### `instant = false` route config
+
+```tsx filename="app/dashboard/layout.tsx"
+export const instant = false
+```
+
+Opta el segmento fuera de validación instantánea. Navegación bloquea en servidor.
+
+---
+
 ## Known Issues & Limitations
 
 - **Navigation stalls**: `cacheComponents: true` + `next-intl` causes 30s–3min stalls (#94550). Audit every `"use cache"` for request-time API leaks.
@@ -380,62 +495,39 @@ Nota: `serverRuntimeConfig`/`publicRuntimeConfig` eliminados en v16. Usar `proce
 - **`unstable_cache` is legacy** — replace with `use cache`
 - **Testing**: `next dev` caching differs from production. Test with `next build && next start`.
 - **cacheHandlers keys include deployment ID** (16.2.6+): multi-deployment environments scope per-deployment.
-- **CVEs**: GHSA-mg66-mrh9-m8jx (High, DoS), GHSA-wfc6-r584-vfw7 (Moderate, cache poisoning), GHSA-ffhc-5mcf-pf4q (Moderate, XSS via CSP nonces). Full catalog: `nextjs16-skills`.
-
+- Todos los bugs de 16.3 Preview se resolvieron en el stable release (Jun 25, 2026).
 ---
 
-## Next.js 16.3 — Instant Navigations (Preview)
+## Migration from `unstable_cache`
 
-> **Estado**: Preview (junio 2026). NO usar en producción. CryptoDuels: NO habilitar aún.
-
-### Instant Insights
-
-Cuando `cacheComponents: true`, cada `await` en servidor presenta un error con 3 opciones:
-
-- **Stream** con `<Suspense>` → loading shell instantáneo
-- **Cache** con `'use cache'` → UI cached instantánea
-- **Block** con `export const instant = false` → desactiva instant navigation para esa ruta
-
-### Navigation Inspector
-
-DevTools de Next.js 16.3 incluye **Navigation Inspector** para pausar navegaciones en el shell y ver qué se prefetchea.
-
-### Partial Prefetching
-
-En lugar de prefetch por link → prefetch reusable shell por ruta:
-
-```typescript
-const nextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true, // nuevo en 16.3
+```tsx
+// Before: unstable_cache(['key'], { tags, revalidate })
+// After:
+async function getCachedTiers() {
+  'use cache'
+  cacheTag('tier-config')
+  cacheLife('days')
+  return fetchTiers()
 }
 ```
 
-### Actionable Errors
+### Incremental Adoption Path (Next.js 16.3+)
 
-- **Copy prompt** button para paste-ready prompts de agents
-- Structured console output en `next build`
-- Error pages escritas para agents en `nextjs.org/docs/messages`
+Staged migration workflow. **Nunca convertir todo de golpe.**
 
-### Testing
+| # | Fase | Validación | Acción |
+|---|---|-----------|--------|
+| 0 | **Enable flag** | `cacheComponents: true` sin errores de build | `next build` limpio |
+| 1 | **Validate** | Verificar cada route que NO tenga sync IO | `next build` — si falla → **stop** |
+| 2 | **Opt out** | Routes problemáticas → `export const instant = false` | `next build` limpio |
+| 3 | **Fix sync IO** | Mover `cookies()`/`headers()` a `<Suspense>` + `connection()` o Client Component | `next build` limpio |
+| 4 | **Convert route-by-route** | Cada route convertida individualmente | Cada route bajo `.next/dev` |
 
-```typescript
-import { instant } from '@next/playwright'
+> **Critical**: Synchronous IO prerender errors (ej. `cookies()` en layout) NO se pueden defer con `instant = false`. Fix obligatorio: `await connection()` + `<Suspense>` wrapping, O mover a Client Component.
 
-test('navigation is instant', async ({ page }) => {
-  await instant(page, async () => {
-    await page.click('a[href="/dashboard"]')
-    await expect(page.locator('h1')).toContainText('Dashboard')
-  })
-})
-```
+---
 
-### CryptoDuels Impacto en CSP-7
-
-La constraint **NO cambia**: `cacheComponents: true` + nonce-based CSP siguen incompatibles.
-El `export const instant = false` no ayuda porque el problema es el shell prerenderizado, no la navegación instantánea.
-
-### Sources
+## References
 
 - [Caching (Getting Started)](https://nextjs.org/docs/app/getting-started/caching)
 - [use cache Directive](https://nextjs.org/docs/app/api-reference/directives/use-cache)
@@ -447,6 +539,8 @@ El `export const instant = false` no ayuda porque el problema es el shell preren
 - [updateTag](https://nextjs.org/docs/app/api-reference/functions/updateTag)
 - [revalidateTag](https://nextjs.org/docs/app/api-reference/functions/revalidateTag)
 - [connection()](https://nextjs.org/docs/app/api-reference/functions/connection)
+- [Instant Navigation Guide](https://nextjs.org/docs/app/guides/instant-navigation)
+- [Optimizing Prefetching](https://nextjs.org/docs/app/guides/optimizing-prefetching)
 - [PPR Platform Guide](https://nextjs.org/docs/app/guides/ppr-platform-guide)
 - [Upgrading to Next.js 16](https://nextjs.org/docs/app/guides/upgrading/version-16)
 - [Migrating to Cache Components](https://nextjs.org/docs/app/guides/migrating-to-cache-components)
@@ -458,13 +552,12 @@ El `export const instant = false` no ayuda porque el problema es el shell preren
 - [GH Discussion #94550: Navigation stalls](https://github.com/vercel/next.js/discussions/94550)
 - [refresh() — Server Action router refresh](https://nextjs.org/docs/app/api-reference/functions/refresh)
 - [Environment Variables — runtime with connection()](https://nextjs.org/docs/app/guides/environment-variables)
-- [Migrating to Cache Components — incremental adoption](https://nextjs.org/docs/app/guides/migrating-to-cache-components)
 - [PR #95325 — Incremental adoption path](https://github.com/vercel/next.js/pull/95325)
 - [PR #95311 — Explicit cacheLife recommendation](https://github.com/vercel/next.js/pull/95311)
 - [PR #95760 — revalidateTag { expire: 0 } for route handlers](https://github.com/vercel/next.js/pull/95760)
-- [PR #92113 — varyParams tracking for Cached Navigations](https://github.com/vercel/next.js/pull/92113)
-- [PR #91968 — serverFastRefresh top-level config](https://github.com/vercel/next.js/pull/91968)
-- [PR #91711 — Server Actions cache fix for standalone mode](https://github.com/vercel/next.js/pull/91711)
+- [PR #92113 — varyParams tracking](https://github.com/vercel/next.js/pull/92113)
+- [PR #91968 — serverFastRefresh top-level](https://github.com/vercel/next.js/pull/91968)
+- [PR #91711 — Server Actions cache fix standalone](https://github.com/vercel/next.js/pull/91711)
 - [CVE GHSA-68g3-v927-f742 — Cache Confusion of Response Bodies](https://github.com/vercel/next.js/security/advisories)
 - [CVE GHSA-4633-3j49-mh5q — Cache Confusion](https://github.com/vercel/next.js/security/advisories)
 - [CVE GHSA-4c39-4ccg-62r3 — Unbounded Server Action Payload in Edge](https://github.com/vercel/next.js/security/advisories)

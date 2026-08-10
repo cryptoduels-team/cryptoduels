@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-08-03 — Motion 12.43.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-08-10 — Motion 13.1.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -71,7 +71,7 @@ metadata:
 | `usePresenceData` | Get custom data passed through `AnimatePresence` to children |
 | `propagate` | Control gesture propagation on nested motion elements |
 
-**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^12.43.0`.
+**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.1.0`.
 
 ```ts
 import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';
@@ -135,7 +135,7 @@ Use `layout="position"` for elements that change size during animation but don't
 
 > Use `layout="position"` instead of full `layout` when you only need the container to resize without triggering child re-layout animations. Saves composite passes (source: Motion 12.42 layout patterns).
 
-## 3.5 Hardware Acceleration — backgroundColor & SVG (12.43.0)
+## 3.5 Hardware Acceleration — backgroundColor & SVG
 
 `backgroundColor` and SVG elements now hardware-accelerated in supported browsers. Game UI uses these heavily (winner glow, loser shake, progress bars):
 
@@ -147,7 +147,7 @@ Use `layout="position"` for elements that change size during animation but don't
 />
 ```
 
-> Game animation tip: prefer `oklch()` over hex for animated colors — Motion 12.36+ animates `oklch`/`oklab`/`lch`/`color-mix` directly. Hardware acceleration means `backgroundColor` is now compositor-only in supported browsers (source: [12.43.0 changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)).
+> Game animation tip: prefer `oklch()` over hex for animated colors — Motion 12.36+ animates `oklch`/`oklab`/`lch`/`color-mix` directly. Hardware acceleration means `backgroundColor` is now compositor-only in supported browsers. SVG elements also hardware-accelerated since 12.43.0 (`useEffect` correctly applies final style in 13.0.0). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 
 ## 3.6 Propagate Gestures — tap prevention on children
 
@@ -230,7 +230,7 @@ const svgRef = useRef<SVGSVGElement>(null);
 
 > `onAnimationStart` and `onAnimationComplete` receive the target or variant name as argument. Layout callbacks are separate via `onLayoutAnimationStart` / `onLayoutAnimationComplete`. Source: [motion component docs — callbacks](https://motion.dev/docs/react-motion-component)
 
-## 5. 3D Transforms — Coin Flip
+## 4. 3D Transforms — Coin Flip
 
 ```tsx
 <div style={{ perspective: 800 }}>
@@ -247,7 +247,7 @@ const svgRef = useRef<SVGSVGElement>(null);
 
 > Full suspense loop + result reveal: `references/game-sequences.md` § CoinFlipAnimation.
 
-## 4. Spring Physics — Dice Roll
+## 5. Spring Physics — Dice Roll
 
 | Param | Low value | High value | Default |
 |-------|-----------|------------|---------|
@@ -485,17 +485,28 @@ const loserVariants = { idle: { x: 0 }, shake: { x: [0,-8,8,-6,6,-4,4,0], backgr
 
 ## 13. Version Notes
 
-**Latest**: **v12.43.0** (Jul 2026). CryptoDuels: `motion@^12.43.0`.
-**No breaking changes in 12.x** — all features additive. Safe upgrade from 12.0 → 12.43.0.
-Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
+**Latest**: **v13.1.0** (Aug 2026). CryptoDuels: `motion@^13.1.0`.
+**No breaking changes for CSS-in-JS-free projects** — only one targeted breaking change (removes `@emotion/is-prop-valid` optional dep). CryptoDuels uses Tailwind v4 → unaffected.
+Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade Guide](https://motion.dev/docs/react-upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
 
-### Motion 12.43 — Hardware Accel, AnimatePresence Fix (NEW)
+### Motion 13.1 — Reorder Features (NEW)
+- **Multidimensional Reorder** (13.1.0) — Reorder works in both axes simultaneously.
+- **Automatic axis detection** (13.1.0) — Reorder detects axis from content.
+- **RTL support** (13.1.0) — Reorder works with right-to-left text direction.
+Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1310)
+
+### Motion 13.0 — Breaking Change, SVG Fix
+- **`@emotion/is-prop-valid` removed** (13.0.0) — CSS-in-JS filtered props no longer auto-filtered. For Styled Components/Emotion: `<MotionConfig isValidProp={isPropValid}>`. **CryptoDuels unaffected** (uses Tailwind v4, not CSS-in-JS). Source: [React upgrade guide](https://motion.dev/docs/react-upgrade-guide#130)
+- **SVG hardware-accelerated final style fix** (13.0.0) — SVG elements now correctly apply final style on animation complete. Previously fixed in 12.43.0 but could leave stale styles.
+- **`AnimatePresence` propagate fix** (13.0.0) — Nodes with `propagate` and no `motion` children now correctly marked safe to remove.
+
+### Motion 12.43 — Hardware Accel, AnimatePresence Fix
 - **`backgroundColor` hardware acceleration** (12.43.0) — Compositor-only in supported browsers. Game UI colors (winner glow, loser shake) now GPU-accelerated. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 - **SVG elements hardware acceleration** (12.43.0) — SVG transforms now GPU-accelerated. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 - **`AnimatePresence` de-interleave** (12.43.0) — Exiting children no longer interleave with entering children, preventing reorder/remount. Critical for VRF suspense→result transitions. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 - **Custom `motion` component ref validation** (12.43.0) — Throws error on incorrect `ref` type. Use `motion.create()` for custom components. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 
-### Motion 12.42 — RSC, Layout, Gestures (NEW)
+### Motion 12.42 — RSC, Layout, Gestures
 - **`motion/react-client`** (12.42.0+) — RSC entrypoint: `import * as motion from 'motion/react-client'` for Server Components. Tree-shakes client-only code. Source: [motion/react-client docs](https://motion.dev/docs/react-motion-component#server-side-rendering)
 - **`layout="position"`** — Resize elements without triggering child re-layout animations. Prevents distortion during aspect-ratio changes. Source: [layout="position" docs](https://motion.dev/docs/react-layout-animations#fixing-child-distortion-during-layout-animations)
 - **`propagate={{ tap: false }}`** — Prevent gesture inheritance on child motion elements. Source: [propagate docs](https://motion.dev/docs/react-motion-component#propagate)

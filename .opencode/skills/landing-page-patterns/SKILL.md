@@ -327,16 +327,18 @@ Reglas tecnicas:
 
 Google [Optimizing for Generative AI Search](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) — guia para que landing pages sean citadas en AI Overviews. Gaming & Entertainment: 3.2x citas en AO.
 
-**Lo critico para AO (2026-07 actualizado):**
+**Lo critico para AO (2026-08 actualizado):**
 
 | Checklist AI Search | Estado |
 |---------------------|--------|
 | Texto visible completo (no oculto tras hover)? | ✅ |
 | FAQPage markup? | ✅ (seccion FAQ) |
-| `robots.ts` `other: ['generative-ai']`? | ⬚ (Nuevo 16.3) |
+| `robots.ts` `other: ['generative-ai']`? | ✅ (16.3 stable) |
 | Secciones con H2 descriptivo? | ✅ |
+| `sitemap.xml` con `lastmod`? | ⬚ (Revisar) |
+| `next.config.ts` `generateSitemaps: true`? | ⬚ (Opcional) |
 
-**robots.ts `other` (Nuevo 16.3):**
+**robots.ts `other` (16.3 stable):**
 
 ```ts
 // src/app/robots.ts
@@ -353,6 +355,8 @@ export default function robots() {
 ```
 
 `other` = array de string arbitrary. Google AI crawler respeta `generative-ai` como signal positiva para citation en AO.
+
+> **Next.js 16.3 Agent Rules**: Next.js stable 16.3 introduce `agentRules` en config que permite bundlear AGENTS.md docs en la app. No aplica a CryptoDuels (deploy en Vercel sin acceso directo al AGENTS.md), pero relevante para futuros proyectos. Ver: [Next.js 16.3 blog](https://nextjs.org/blog/next-16-3-instant-navigations).
 
 ## Anti-Patrones (actualizado 2026)
 
@@ -385,15 +389,13 @@ CryptoDuels es **gaming + entertainment** — apuntar a 12.3% median, top >18%. 
 
 ## Stack pinning
 
-- Next.js **16.x** App Router (Server Components default, `'use client'` solo cuando necesario)
-
-  **16.3.0** (Aug 1 2026): `prefetchInlining` por defecto. `useOffline()` experimental. `unstable_io` stabilizado. robots.ts: nuevo campo `other` para bots arbitrary.
-
-  **Breaking 16.3**: `experimental.edgeRuntime` eliminado (reemplazado por `export const runtime = 'edge'` estandar), `experimental.dynamicIO` eliminado, `experimental.ppr` eliminado (ya no necesario). Ver: [release notes](https://github.com/vercel/next.js/releases/tag/v16.3.0).
-- React 19 (React Compiler activo — NO useMemo/useCallback manuales)
-- Tailwind v4.2.4 con `@theme inline` (cero hex literals). v4.2: `font-features-*`, `@container`, `start-*`/`end-*` deprecado (usar `inline-start`/`inline-end`). v4.3: `scroll-*`, `zoom-*`, `tab-*`, `@variant` stacked — no breaking.
-- GSAP **3.15.0** + `@gsap/react` 2.1.2 para landing scrolltelling. Fix 3.15: ScrollTrigger snap callbacks dentro de `useGSAP()` ya se limpian correctamente. Nueva prop: `easeReverse` (reemplaza `yoyoEase`, deprecado).
-- **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Solo se usa in-app, NUNCA en landing. No hay breaking changes en el API React.
+- Next.js **16.3.0** App Router (Server Components default, `'use client'` solo cuando necesario). Stable confirmado 2026-08-03. Stable: **v16.3.0** (CryptoDuels: `next@^16.3.0`).
+  **Breaking 16.3**: `experimental.edgeRuntime` eliminado (Edge runtime deprecated, `proxy.ts` usa `nodejs`). `experimental.dynamicIO` y `experimental.ppr` eliminados → migrar a `cacheComponents: true`. `experimental.useCache` deprecated → migra a `cacheComponents: true`. `prefetchInlining` activado por defecto. `unstable_io` stabilizado (ya no flag). robots.ts: nuevo campo `other` para bots arbitrary (AI crawlers).
+- React 19.2.8 (`react`/`react-dom`+`react-server-dom-turbopack`) — RSC decoding performance (#37087). React Compiler activo — NO useMemo/useCallback manuales.
+- Tailwind v4.2.4 con `@theme inline` (cero hex literals).
+- GSAP **3.15.0** + `@gsap/react` 2.1.2 para landing scrolltelling. Nueva prop: `easeReverse` (reemplaza `yoyoEase`, deprecado).
+- **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Solo se usa in-app, NUNCA en landing.
 - shadcn/ui customizado con Radix primitives
+- Serwist 9.5+ para PWA (Service Worker, manifest, installability). CryptoDuels ya integrado (serwist.config.ts + `ServiceWorkerProvider`).
 
-> Verificado: 2026-08-04 — Fuentes: Next.js 16.3.0 release notes & changelog, GSAP 3.15.0 changelog, Motion v12 changelog, Veo 3.1 release, Unbounce Conversion Benchmark 2026, DappRadar Q1 2026, ChainVibe, Google AI Optimization Guide, WCAG Patterns / TestParty, Tailwind 4.2-4.3 changelogs.
+> Verificado: 2026-08-10 — Fuentes: Next.js 16.3.0 stable & changelog, Next.js 16.3 Preview releases, React 19.2 changelog, GSAP 3.15.0 changelog, Motion v12 changelog, Veo 3.1 release, Unbounce Conversion Benchmark 2026, DappRadar Q1 2026, Google AI Optimization Guide, WCAG Patterns / TestParty, Tailwind 4.2-4.3 changelogs.

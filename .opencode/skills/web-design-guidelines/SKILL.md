@@ -12,11 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-  last_refresh: 2026-08-04
+  last_refresh: 2026-08-10
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-08-04 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 29 Jul 2026 — cambios substantivos integrados confirmados (`aria-haspopup=false` ignorado ver https://w3c.github.io/aria/). Tailwind 4.3.3 stable verificado (pinned 4.2.4→4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG activo 2026-01; WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable.
+> Verificado: 2026-08-10 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 10 Aug 2026 — cambios substantivos integrados confirmados (`aria-haspopup=false` ignorado ver https://w3c.github.io/aria/). Tailwind 4.3.3 stable verificado (pinned 4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG actualizado (scroll-margin-top, input attributes, anti-patterns `user-scalable=no`, deep-linking states). WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable.
 
 ## Context Economy
 
@@ -158,16 +158,98 @@ Mas alla de las 10 core, WIG enfatiza:
 - **Keyboard works everywhere**: todos los flujos operables con teclado, siguen WAI-ARIA Authoring Patterns.
 - **Async updates announced**: usar `aria-live="polite"` para toasts y validacion inline.
 - **Locale-aware shortcuts**: internacionalizar atajos de teclado (no QWERTY-only).
+- **Icon buttons need `aria-label`**: cada boton con solo icono requiere `aria-label`.
+- **Semantic HTML prioritario**: usar `<button>`, `<a>`, `<label>`, `<table>` antes que ARIA roles.
+- **Heading hierarchical `<h1>`–`<h6>`**: jerarquia consecutiva de headings. Skip link obligatorio para main content.
+- **Decorative icons `aria-hidden="true"`**: icons decorativos deben estar ocultos del AT.
+- **`scroll-margin-top` on heading anchors**: para que no queden tapados por sticky headers al navegar a anchor.
 
 ### Forms
 - **Enter submits**: cuando un text input esta focuseado, Enter submit si es el unico control. Si hay varios, aplica al ultimo.
 - **Textarea**: Cmd/Ctrl+Enter submit; Enter inserta newline.
 - **Labels everywhere**: cada control con `<label>` o asociado a uno (assistive tech).
+- **Input autocomplete + name**: inputs con datos reutilizables deben tener `autocomplete`.
+- **Correct input type/ inputmode**: `email`, `tel`, `url`, `number`, `inputmode`.
+- **Never block paste**: nunca usar `onPaste` + `preventDefault`.
+- **Labels clickable**: `htmlFor` o wrapping control.
+- **Disable spellcheck**: en emails, codes, usernames (`spellCheck={false}`).
+- **Checkboxes/radios**: label + control comparten hit target (no dead zones).
+- **Submit enabled hasta request**: spinner durante request.
+- **Errors inline**: al lado de campos, focus en primer error al submit.
+- **Placeholders con `…`**: mostrar patron de ejemplo.
+- **`autocomplete="off"` en non-auth**: evitar triggers de password manager.
+- **Warn before unsaved**: `beforeunload` o router guard con cambios no guardados.
+
+### Performance
+- **Virtualize lists >50 items**: `virtua`, `content-visibility: auto`.
+- **No layout reads in render**: prohibido `getBoundingClientRect`, `offsetHeight`, `offsetWidth`, `scrollTop` durante render.
+- **Batch DOM reads/writes**: nunca intercalar.
+- **Uncontrolled inputs preferidos**: controlled inputs deben ser cheap por keystroke.
+- **`<link rel="preconnect">`** para CDN/asset domains.
+- **Critical fonts preload**: `<link rel="preload" as="font">` con `font-display: swap`.
+
+### Images
+- **Explicit `width` + `height`** en `<img>` para prevenir CLS.
+- **Below-fold: `loading="lazy"`**.
+- **Above-fold: `priority` o `fetchpriority="high"`**.
+
+### Navigation & State
+- **URL refleja estado**: filtros, tabs, pagination, panels expandidos en query params (deep-linking).
+- **Links usen `<a>`/`<Link>`**: Cmd/Ctrl+click, middle-click support.
+- **Deep-link all stateful UI**: si usa `useState`, considerar URL sync (nuqs o similar).
+- **Destructive actions require confirmation**: modal de confirmacion o undo window — nunca eliminar inmediatamente.
+
+### Content & Copy
+- **Text containers con truncacion**: `truncate`, `line-clamp-*`, o `break-words`.
+- **Flex children con `min-w-0`**: permitir text truncation.
+- **Empty states**: no render UI roto para strings/arrays vacios.
+- **User generated content**: anticipar corto, promedio y muy largo.
+- **Active voice** ("Install the CLI", no "The CLI will be installed").
+- **Numerals para counts** ("8 deployments", no "eight").
+- **Specific button labels** ("Save API Key", no "Continue").
+- **Error messages con fix/next step**, no solo problema.
+- **Segunda persona**, evitar primera persona.
+- **`&` sobre "and"** cuando espacio limitado.
+- **Title Case para headings/buttons** (Chicago style) — cross-ref: reglas cryptoDuels de idioma aplica para copy en español.
+
+### Touch & Interaction
+- **`touch-action: manipulation`** (prevents double-tap zoom delay).
+- **`-webkit-tap-highlight-color`** set intencionalmente.
+- **`overscroll-behavior: contain`** en modals/drawers/sheets.
+- **During drag**: disable text selection, `inert` en elementos arrastrados.
+- **`autoFocus` sparingly**: desktop only, single primary input; evitar en mobile.
+
+### Safe Areas & Layout
+- **Full-bleed needs `env(safe-area-inset-*)`** para notches.
+- **Evitar scrollbars no deseados**: `overflow-x-hidden` en containers.
+- **Flex/grid over JS measurement** para layout.
+
+### Dark Mode & Theming
+- **`color-scheme: dark`** en `<html>` para dark themes.
+- **`<meta name="theme-color">`** coincide con page background.
+- **Native `<select>` explicit colors en Windows dark mode**.
+
+### Hydration Safety
+- **Inputs con `value` necesitan `onChange`** (o `defaultValue` para uncontrolled).
+- **Date/time rendering**: evitar hydration mismatch (server vs client).
+- **`suppressHydrationWarning`** solo cuando sea verdaderamente necesario.
 
 ### Copywriting (WIG brand)
 - Active voice ("Install the CLI", no "The CLI will be installed").
 - Numerals para counts ("8 deployments", no "eight").
 - Currency consistente: 0 decimales O 2 decimales en un mismo contexto, nunca mezclar.
+
+### Anti-patterns WIG (flag these)
+- **`user-scalable=no`** o `maximum-scale=1` — NO permitir.
+- **`onPaste` con `preventDefault`** — NO permitir.
+- **Inline `onClick` navigation** sin `<a>` — usar `<Link>`.
+- **`<div>` o `<span>` con click handlers** — usar `<button>`.
+- **Imagens sin dimensiones** — siempre `width`+`height`.
+- **Large arrays `.map()` sin virtualizacion** — content-visibility/virtua.
+- **Form inputs sin labels**.
+- **Icon buttons sin `aria-label`**.
+- **Hardcoded date/number formats** — usar `Intl.*`.
+- **`autoFocus` sin justificacion clara**.
 
 ## INP — Performance signal
 
@@ -292,6 +374,16 @@ Ejecutar antes de cada PR que toque UI. Si algún item falla → NO mergear sin 
 - [ ] INP estimado <200ms para las interacciones más frecuentes del flow
 - [ ] `aria-haspopup` sin valor `false` — usar `aria-expanded` donde aplique (ARIA 1.3 ED)
 - [ ] `aria-atomic` declarado explicitamente en live regions (ARIA 1.3 ED)
+- [ ] Inputs tienen `autocomplete` y `inputmode` donde aplique (emails, tel, etc.)
+- [ ] No hay `onPaste` con `preventDefault` — WIG anti-pattern
+- [ ] No hay `user-scalable=no` ni `maximum-scale=1` — WIG anti-pattern
+- [ ] No hay `getBoundingClientRect`, `offsetHeight`, `offsetWidth` en render — WIG performance
+- [ ] Listas >50 items usan virtualizacion o `content-visibility: auto` — WIG performance
+- [ ] `<img>` tienen `width` y `height` explicitos — CLS prevention
+- [ ] Placeholder de inputs termina con `…` y muestran patron de ejemplo
+- [ ] `translate="no"` en brand names, code tokens, identifiers
+- [ ] `spellCheck={false}` en emails, codes, usernames
+- [ ] Deep-linking de stateful UI en query params (filters, tabs, pagination)
 
 ## Guidelines Source (set completo, fresh)
 

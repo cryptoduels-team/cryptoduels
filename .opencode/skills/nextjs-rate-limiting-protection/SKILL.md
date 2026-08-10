@@ -1,9 +1,9 @@
 ---
 name: nextjs-rate-limiting-protection
-description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
-version: "2.4"
-verificado: 2026-07-27
-next_version: "16.2.x"
+description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, GCRA leaky bucket, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
+version: "2.5"
+verificado: 2026-08-10
+next_version: "16.3.0"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -328,12 +328,13 @@ export const fundsLimiter = new Ratelimit({
 
 ### WebSocket Rate Limiting
 
-> El WS rate limiting NO se maneja con `@upstash/ratelimit`. Se gestiona en el worker (backend) con el patron de token-bucket por `(playerId, messageType)`. Ver skill `ws-protocol` para detalles de implementacion.
+> El WS rate limiting NO se maneja con `@upstash/ratelimit`. Se gestiona en el worker (backend) con GCRA (leaky bucket) por `(playerId, messageType)` — permite burst controlados con tasa media estricta. Ver skill `ws-protocol` + `redis-patterns` (GCRA Lua script) y `matchmaking-engine` para los limites por action.
 
-- **Baseline**: 100 msg/min por `playerId` (global)
-- **Matchmaking**: 5 msg/min por `playerId` (join/leave queue) — `matchmaking-engine`
+- **Baseline**: 100 msg/min por `playerId` (global) — GCRA `rate=100, interval=60000`
+- **Matchmaking**: 5 msg/min por `playerId` (join/leave queue) — `matchmaking-engine` + GCRA `rate=5, interval=60000`
 - **Código de cierre**: 1008 (policy violation), NUNCA 1000
 - **Causa**: GGA rules — sin rate-limit por `(playerId, messageType)` = memory exhaustion + spam
+- **GGA BLOCKER**: `Origin` validate on upgrade (CVE-2026-32302), MAX 20 concurrent/IP sin CAPTCHA (DDoS protection)
 
 ### Proteger Server Actions
 
@@ -395,6 +396,53 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 > **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: Ver `references/ddos-advanced.md` para defense-in-depth completo y patrón DAL.
 
+## Next.js 16.3.0 Impacto en Rate Limiting
+
+Updated: 2026-08-10 (crypto-duels `next@^16.2.10` dist-tag → stable `16.3.0`)
+
+Breaking / deprecations relevantes:
+
+| Cambio | Impacto en CryptoDuels |
+|--------|----------------------|
+| `experimental.useCache` deprecated → `cacheComponents: true` | Sin break — ya configurado |
+| `experimental.dynamicIO` removed → `cacheComponents` | Sin break — ya configurado |
+| Edge runtime deprecated (`runtime: "edge"` → `runtime: "nodejs"`) | Sin break — ya usamos `nodejs` |
+| `prefetchInlining` enabled by default | Sin break — no configurado explicitamente |
+| `serverFastRefresh` → top-level config | Sin break — no configurado |
+| `moduleResolution: "node"` deprecated → `"bundler"` | Check tsconfig si usa `"node"` |
+| GCRA stable en Redis (`@upstash/ratelimit`) | No cambia API de `@upstash/ratelimit` (sliding window/token bucket default) |
+
+### DDoS Mitigations (16.3)
+
+New in 16.3.0 — body size limits y request inspection:
+
+- **`bodySizeLimit`** en Route Handlers — nueva opcion en `RequestInit` para limitar size del body. Previene DoS de body-stream desde el handler level.
+- **`next internal post-build`** — reemplaza `next internal trace` para diagnostics de compilacion. Útil en CI para detectar errors de rate limiting en build-time.
+- **Turbopack file system cache default** — `next dev` y `next build` usan disk cache automaticamente. Sin impacto en rate limiting.
+- **MCP `get_compilation_issues`** — diagnostico pre-build. Verificar rate limiter en CI antes de deploy: `npx next-mcp get_compilation_issues`
+
+```typescript
+// Route Handler bodySizeLimit (16.3+)
+export async function POST(request: Request) {
+  // 1MB body limit en handler
+  if (request.body) {
+    const reader = request.body.getReader()
+    let totalBytes = 0
+    const maxBytes = 1 * 1024 * 1024 // 1MB
+    
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      totalBytes += value?.length ?? 0
+      if (totalBytes > maxBytes) {
+        throw new Error('Body too large')
+      }
+    }
+  }
+  // ... rest of handler
+}
+```
+
 ## Common Mistakes
 
 - **Rate limiting exclusivo en `proxy.ts`**: desde CVE-2025-29927, GHSA-6gpp-xcg3-4w24 (locale bypass), GHSA-26hh-7cqf-hhc6 (segment-prefetch bypass), y May 2026 security release (12 CVEs), `proxy.ts` NO es una frontera de seguridad. Rate limiting DEBE vivir en Route Handler / Server Action / DAL — con o sin capa adicional en proxy.ts.
@@ -405,9 +453,9 @@ Siempre incluir headers informativos en respuestas rate-limited:
 - **No proteger Server Actions**: Son endpoints HTTP publicos, necesitan rate limiting igual que API routes (ver patron `rateLimitAction`)
 - **Usar `middleware.ts` en Next.js 16+**: Renombrar a `proxy.ts` y exportar `proxy()`. Codemod: `npx @next/codemod@latest middleware-to-proxy .`. Excepcion: OpenNext aun no soporta el rename
 - **Seguridad exclusiva en `proxy.ts`**: Post CVE-2025-29927, nunca depender solo de `proxy.ts` para auth/rate-limiting. Siempre tener fallback en Route Handlers.
-- **Confiar el rate limit para mitigar DoS body-stream**: el limiter se ejecuta despues de `cloneBodyStream`. Mitigacion real = capa de plataforma + `bodySizeLimit`
+- **Confiar el rate limit para mitigar DoS body-stream**: el limiter se ejecuta despues de `cloneBodyStream`. Mitigacion real = capa de plataforma + `bodySizeLimit` (16.3+ en Route Handler)
 - **Missing burst protection**: Sliding windows alone allow sudden spikes — combine with token buckets
 - **In-memory en produccion distribuida**: Usar Redis/Upstash cuando hay multiples instancias. In-memory solo para desarrollo o single-instance
 - **Lenguaje casino en errores 429**: usar "duelo/peticion", NUNCA "bet/wager/gamble" en mensajes visibles al usuario
-- **WS rate limiting sin`(playerId, messageType)`**: El backend WS debe tener token-bucket por conexion + accion (matchmaking ≤5/min, global ≤100/min). Ver skill `ws-protocol` + GGA rules. Codigo de cierre: 1008 (policy violation), no 1000.
+- **WS rate limiting sin`(playerId, messageType)`**: El backend WS debe tener GCRA (leaky bucket) por conexion + accion (matchmaking ≤5/min, global ≤100/min). Ver skill `ws-protocol` + GGA rules. Codigo de cierre: 1008 (policy violation), no 1000.
 - **Sin `serverActions.allowedOrigins` detras de CDN multi-capas**: Vercel → Cloudflare bypasea la validacion de Origin por defecto. Configurar `allowedOrigins` en `next.config.ts` para cerrar el vector GHSA-955p-x3mx-jcvp.
