@@ -1,6 +1,6 @@
 import type { Icon } from '@phosphor-icons/react';
 import { ArrowSquareOut, Coin, DiceFive, Question, TrendUp } from '@phosphor-icons/react/dist/ssr';
-import { type ColumnDef, createColumnHelper } from '@tanstack/react-table';
+import { type ColumnDef, createColumnHelper, stockFeatures } from '@tanstack/react-table';
 import type { DuelRecord, GameId } from '@/history/data/types';
 import { cn } from '@/shared/lib/cn';
 
@@ -18,10 +18,10 @@ const GAME_ICON_COLOR: Record<GameId, string> = {
   'higher-lower': 'text-game-higher-lower',
 };
 
-const col = createColumnHelper<DuelRecord>();
+const col = createColumnHelper<typeof stockFeatures, DuelRecord>();
 
-// biome-ignore lint/suspicious/noExplicitAny: see DataTable.tsx — TanStack Table v8 requires `any` in TValue for heterogeneous column arrays (mixed accessor value types).
-export const duelColumns: ColumnDef<DuelRecord, any>[] = [
+// biome-ignore lint/suspicious/noExplicitAny: see DataTable.tsx — TanStack Table v9 requires `any` in TValue for heterogeneous column arrays (mixed accessor value types).
+export const duelColumns: ColumnDef<typeof stockFeatures, DuelRecord, any>[] = [
   col.display({
     id: 'game',
     header: 'Juego',

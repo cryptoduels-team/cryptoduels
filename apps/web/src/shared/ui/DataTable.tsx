@@ -1,19 +1,19 @@
 'use client';
 
+import type { RowData } from '@tanstack/table-core';
 import {
   type ColumnDef,
   flexRender,
-  getCoreRowModel,
+  stockFeatures,
   type OnChangeFn,
   type PaginationState,
   type SortingState,
-  useReactTable,
+  useTable,
 } from '@tanstack/react-table';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-interface DataTableProps<TData> {
-  // biome-ignore lint/suspicious/noExplicitAny: TanStack Table v8 ColumnDef is invariant in TValue; `any` is required for heterogeneous accessor arrays (mixed column value types). `unknown` breaks assignability because TValue appears in both AccessorFn return and ColumnDefTemplate parameter positions.
-  columns: ColumnDef<TData, any>[];
+interface DataTableProps<TData extends RowData> {
+  columns: ColumnDef<typeof stockFeatures, TData>[];
   data: TData[];
   rowCount?: number;
   sorting?: SortingState;
@@ -24,7 +24,7 @@ interface DataTableProps<TData> {
   ariaLabel?: string;
 }
 
-export function DataTable<TData>({
+export function DataTable<TData extends RowData>({
   columns,
   data,
   rowCount,
@@ -35,13 +35,8 @@ export function DataTable<TData>({
   emptyMessage = 'Sin resultados.',
   ariaLabel,
 }: DataTableProps<TData>) {
-  // React Compiler opt-out: TanStack Table v8 is compiler-incompatible (React
-  // Compiler PR #31820). useReactTable returns a stable object with methods that
-  // read mutable internal state; compiling this component makes sorting/pagination
-  // silently stop reacting in a production build. See react-table-compiler-optout.test.ts.
-  'use no memo';
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 compiler incompatibility, already mitigated by the 'use no memo' opt-out above
-  const table = useReactTable<TData>({
+  const table = useTable<typeof stockFeatures, TData>({
+    features: stockFeatures,
     data,
     columns,
     rowCount,
@@ -51,10 +46,6 @@ export function DataTable<TData>({
     },
     onSortingChange,
     onPaginationChange,
-    getCoreRowModel: getCoreRowModel(),
-    manualSorting: true,
-    manualPagination: true,
-    manualFiltering: true,
   });
 
   return (

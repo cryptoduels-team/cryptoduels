@@ -1,7 +1,12 @@
 'use client';
 
+import type { RowData } from '@tanstack/table-core';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
-import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import {
+  flexRender,
+  stockFeatures,
+  useTable,
+} from '@tanstack/react-table';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
@@ -30,18 +35,10 @@ function EmptyState() {
 }
 
 export function TransactionList({ transactions, className }: TransactionListProps) {
-  // React Compiler opt-out: TanStack Table v8 is compiler-incompatible (React
-  // Compiler PR #31820). Compiling this component makes the table silently stop
-  // reacting to data changes in a production build. See react-table-compiler-optout.test.ts.
-  'use no memo';
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 compiler incompatibility, already mitigated by the 'use no memo' opt-out above
-  const table = useReactTable<Transaction>({
+  const table = useTable<typeof stockFeatures, Transaction>({
+    features: stockFeatures,
     data: transactions,
     columns: transactionColumns,
-    getCoreRowModel: getCoreRowModel(),
-    manualSorting: true,
-    manualPagination: true,
-    manualFiltering: true,
   });
 
   return (

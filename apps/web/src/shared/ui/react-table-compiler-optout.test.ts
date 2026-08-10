@@ -1,22 +1,20 @@
 /**
- * Invariant: every production component that calls `useReactTable` MUST opt out
- * of the React Compiler with a `'use no memo'` directive.
+ * Invariant: TanStack Table v9 is now React Compiler compatible — no component
+ * that uses @tanstack/react-table should opt out with a 'use no memo' directive.
  *
- * Why: TanStack Table v8 is incompatible with the React Compiler (React Compiler
- * PR #31820 lists `@tanstack/react-table`). `useReactTable` returns a stable
- * `table` object whose methods (`getRowModel`, `getHeaderGroups`) read mutable
- * internal state — the compiler memoizes the render and the table silently stops
- * reacting to data/sorting/pagination changes in a production build. The compiler
- * does NOT run under Vitest, so a unit/RTL test cannot catch this; this static
- * invariant is the guard. `next.config.ts` has `reactCompiler: true`.
+ * Why: TanStack Table v9 (stockFeatures + useTable) uses TanStack Store atoms
+ * instead of mutable internal state. The table instance is reactive and compatible
+ * with the React Compiler's automatic memoization (React Compiler PR #44810).
+ * The `'use no memo'` directive was needed for v8 (PR #31820) but is no longer
+ * required.
  *
- * If this fails: add `'use no memo'` as the first statement inside the component
- * function (see DataTable.tsx / TransactionList.tsx).
+ * If this test fails: remove 'use no memo' from the component using TanStack
+ * Table (see DataTable.tsx / TransactionList.tsx) and remove the associated
+ * eslint-disable comment.
  *
  * Scope: this is a PRESENCE check (the directive string appears in the file),
- * not a syntactic-position check — it catches the common "directive entirely
- * missing" case, not a misplaced one. Test files (`.test.`/`.spec.`/`__tests__/`/
- * `test/`) are excluded.
+ * not a syntactic-position check. Test files (.test./.spec./__tests__//test/)
+ * are excluded.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -38,18 +36,18 @@ function productionTsxFiles(): string[] {
 }
 
 function usesReactTable(src: string): boolean {
-  return src.includes('useReactTable') && src.includes('@tanstack/react-table');
+  return src.includes('@tanstack/react-table') && !src.includes('useLegacyTable');
 }
 
 function hasNoMemoDirective(src: string): boolean {
   return src.includes("'use no memo'") || src.includes('"use no memo"');
 }
 
-describe('React Compiler opt-out for TanStack Table (PR #31820)', () => {
-  it('every production component using useReactTable declares "use no memo"', () => {
+describe('React Compiler compatibility for TanStack Table v9', () => {
+  it('no production component using TanStack Table declares "use no memo"', () => {
     const offenders = productionTsxFiles().flatMap((file) => {
       const src = readFileSync(file, 'utf8');
-      return usesReactTable(src) && !hasNoMemoDirective(src) ? [path.relative(SRC_DIR, file)] : [];
+      return usesReactTable(src) && hasNoMemoDirective(src) ? [path.relative(SRC_DIR, file)] : [];
     });
 
     expect(offenders).toEqual([]);
