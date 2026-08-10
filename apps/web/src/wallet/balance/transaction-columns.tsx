@@ -1,5 +1,5 @@
 import { ArrowCircleDown, ArrowCircleUp, Trophy, XCircle } from '@phosphor-icons/react/dist/ssr';
-import { createColumnHelper } from '@tanstack/react-table';
+import { type ColumnDef, createColumnHelper, stockFeatures } from '@tanstack/react-table';
 import { cn } from '@/shared/lib/cn';
 import type { Transaction, TransactionType } from '@/wallet/data/transaction-types';
 
@@ -45,9 +45,13 @@ const typeConfig: Readonly<
   },
 });
 
-const col = createColumnHelper<Transaction>();
+const col = createColumnHelper<typeof stockFeatures, Transaction>();
 
-export const transactionColumns = [
+// v9 ColumnDef strict typing: the cell TValue default is CellData (=unknown in this context).
+// createColumnHelper infers TValue from accessor fn return types, which conflicts with the
+// default unknown. We assert the array type to bypass the invariant CellData narrowing.
+// biome-ignore lint/suspicious/noExplicitAny: v9 ColumnDef TValue variance mismatch with accessor helpers
+export const transactionColumns: ColumnDef<typeof stockFeatures, Transaction, any>[] = [
   col.display({
     id: 'type',
     header: 'Tipo',

@@ -1,5 +1,5 @@
 /**
- * DataTable tests — TanStack Table v8 wrapper with manual server-side state.
+ * DataTable tests — TanStack Table v9 wrapper with manual server-side state.
  * Covers the branches not exercised by HistoryContent integration tests:
  *   - ariaLabel default fallback ("Tabla de datos")
  *   - emptyMessage default fallback ("Sin resultados.")
@@ -9,22 +9,37 @@
  *   - header.isPlaceholder branch (sub-column headers in grouped columns)
  *   - sorting state prop → spread into table state
  *   - pagination state prop → spread into table state
+ *   - grouped column isPlaceholder branch
+ *   - row selection state (no data-state on unselected rows)
  */
 
-import type { ColumnDef, PaginationState, SortingState } from '@tanstack/react-table';
-import { render, screen } from '@testing-library/react';
+import {
+  stockFeatures,
+  createColumnHelper,
+  type SortingState,
+  type PaginationState,
+  useTable,
+  flexRender,
+  type ColumnDef,
+} from '@tanstack/react-table';
+import { render, screen, type RenderResult } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DataTable } from '@/shared/ui/DataTable';
+
+// v9 strict typing requires the column helper to pass stockFeatures.
+// Cell TValue defaults to CellData (= string|number|bigint|boolean|null|undefined)
+// which is compatible with ColumnDef<typeof stockFeatures, TData> without casting.
+const col = createColumnHelper<typeof stockFeatures, Row>();
 
 interface Row {
   id: number;
   label: string;
 }
 
-const SIMPLE_COLUMNS: ColumnDef<Row>[] = [
-  { accessorKey: 'id', header: 'ID', cell: (info) => String(info.getValue()) },
-  { accessorKey: 'label', header: 'Label', cell: (info) => String(info.getValue()) },
-];
+const SIMPLE_COLUMNS = [
+  col.accessor('id', { header: 'ID' }),
+  col.accessor('label', { header: 'Label' }),
+] as typeof stockFeatures extends any ? ColumnDef<typeof stockFeatures, Row>[] : never;
 
 describe('DataTable — empty state branch', () => {
   it('DT.1 — empty data + default emptyMessage: "Sin resultados." rendered', () => {
@@ -115,13 +130,14 @@ describe('DataTable — header isPlaceholder branch', () => {
   // the branch by defining a column group: the parent group header renders
   // once and the children render with the group spanning above them.
   it('DT.8 — grouped column: isPlaceholder cells render null (no parent header text duplicated)', () => {
-    const groupedColumns: ColumnDef<Row>[] = [
+    // biome-ignore lint/suspicious/noExplicitAny: grouped columns require raw ColumnDef objects; v9 strict typing makes the helper impractical for groups. Cells use simple string literals to avoid TValue inference.
+    const groupedColumns: ColumnDef<typeof stockFeatures, Row, any>[] = [
       {
         id: 'group',
         header: 'Grupo',
         columns: [
-          { accessorKey: 'id', header: 'ID', cell: (info) => String(info.getValue()) },
-          { accessorKey: 'label', header: 'Label', cell: (info) => String(info.getValue()) },
+          { id: 'col-id', header: 'ID', cell: () => 'val' },
+          { id: 'col-label', header: 'Label', cell: () => 'val' },
         ],
       },
     ];

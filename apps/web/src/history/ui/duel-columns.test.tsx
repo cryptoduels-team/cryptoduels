@@ -5,7 +5,7 @@
  * unknown gameId fallback, won/lost styling, valid/invalid txHash, etc.).
  */
 
-import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import { stockFeatures, useTable, flexRender } from '@tanstack/react-table';
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DuelRecord } from '@/history/data/types';
@@ -29,11 +29,10 @@ function makeRow(overrides: Partial<DuelRecord>): DuelRecord {
 }
 
 function TableHarness({ data }: { data: DuelRecord[] }) {
-  // eslint-disable-next-line react-hooks/incompatible-library -- test harness (useReactTable); not production
-  const table = useReactTable({
+  const table = useTable({
+    features: stockFeatures,
     data,
     columns: duelColumns,
-    getCoreRowModel: getCoreRowModel(),
   });
   return (
     <table>
