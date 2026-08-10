@@ -16,6 +16,8 @@ import { World } from '@cucumber/cucumber';
 import type { IWorldOptions } from '@cucumber/cucumber';
 import { bootBDDWorker } from '../../apps/worker/tests/bdd-helpers.js';
 import type { BDDPlayer, BDDWorker, TestableDuelState, TestableSessionManager, TestableDeliveryManager } from '../../apps/worker/tests/bdd-helpers.js';
+import type { BDDScenarioInterface } from '../../apps/worker/tests/bdd-scenario.js';
+import { BDDScenario } from '../../apps/worker/tests/bdd-scenario.js';
 import type { IMatchmakingQueue, MatchResult } from '../../apps/worker/src/infra/interfaces.js';
 import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
 import type { TypedEventBus } from '../../apps/worker/src/infra/event-bus.js';
@@ -165,6 +167,8 @@ export interface BDDWorldState {
     sessionManager: TestableSessionManager | null;
     deliveryManager: TestableDeliveryManager | null;
   } | null;
+  /** Domain-level facade for BDD step definitions. */
+  scenario: BDDScenarioInterface | null;
 
   // ── Lifecycle fields (02-duel-lifecycle) ───────────────────────
   /** Detailed duel state for lifecycle scenarios. */
@@ -341,6 +345,7 @@ export class BDDWorld extends World {
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
       testCapa1: null,
+      scenario: null,
       duel: null,
       vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0, pending: false, timeoutMs: 0, timedOut: false, mappingStored: false },
       cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },

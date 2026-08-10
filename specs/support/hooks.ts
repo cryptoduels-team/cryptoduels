@@ -10,6 +10,7 @@
 
 import { After, Before, setWorldConstructor } from '@cucumber/cucumber';
 import { BDDWorld } from './bdd-world-model.js';
+import { BDDScenario } from '../../apps/worker/tests/bdd-scenario.js';
 import { resetAuthState, getAuthState } from './bdd-auth-state.js';
 import { resetEventCounter } from '../step-definitions/shared/when-event-arrives-from-chain.js';
 
@@ -40,6 +41,7 @@ Before(
       eventLog: { handlerCalled: 0, notifiedPlayers: false, emitWSEvent: false, checkpoint: 0n },
       worker: null,
       testCapa1: null,
+      scenario: null,
       duel: null,
       vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0, pending: false, timeoutMs: 0, timedOut: false, mappingStored: false },
       cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },
@@ -120,6 +122,8 @@ Before(
         sessionManager: bddWorker.sessionManager,
         deliveryManager: bddWorker.deliveryManager,
       };
+      // Wire scenario facade for domain-level step definitions
+      this.state.scenario = new BDDScenario(bddWorker, this.state.testCapa1);
       // P2b-1: sync auth state (from bdd-auth-state singleton) into vault for deposit/withdraw/balance BDD tests
       try {
         const authState = getAuthState();
