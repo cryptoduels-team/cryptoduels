@@ -421,7 +421,7 @@ export function syncAuthToVault(
     vault.setPlayerInDuel('0x0000000000000000000000000000000000000001' as `0x${string}`, true);
   }
   if (typeof vaultMinWithdraw === 'number' && vaultMinWithdraw > 0) {
-    vault.minWithdrawAmount = BigInt(vaultMinWithdraw * 1_000_000);
+    (vault as { minWithdrawAmount: bigint }).minWithdrawAmount = BigInt(vaultMinWithdraw * 1_000_000);
   }
 }
 

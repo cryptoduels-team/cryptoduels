@@ -292,7 +292,10 @@ async function _handleMessageBody(
       await handleAcceptBot(ws, deps);
       break;
     case 'duel:choose':
-      handleChoose(ws, msg.payload as { duelId: string; choice: string });
+      handleChoose(ws, {
+        ...msg.payload as { duelId: string; choice: string },
+        requestId: 'requestId' in msg ? (msg as { requestId: string }).requestId : undefined,
+      });
       break;
 
     // --- Chess commands ---

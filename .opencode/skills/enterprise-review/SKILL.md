@@ -114,15 +114,21 @@ Cuando `gentle-ai` está instalado y CLI funcional, el motor de review sigue est
 
 **P1 — `review status`**: determinar next_transition.
 ```bash
-gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --next-transition
+gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent claude-code --next-transition
 ```
+> **Flags obligatorios**: `--cwd <repo>`, `--contract gentle-ai.review-integration/v2`, `--agent claude-code`, `--next-transition`. Todos son necesarios para la negociación v2.1. Sin ellos, el CLI no puede determinar la transición correcta.
 Devuelve JSON con `kind: execute` (→ `review.start`), `kind: collect` (→ `capture-result`), o `kind: stop`. **Rutea SOLO desde `next_transition`** — nunca hardcodees pasos del lifecycle.
 
 **P2 — `review.start`** (solo si `kind: execute` con `execute.operation = "review.start"`):
 ```bash
-gentle-ai review start --contract="gentle-ai.review-integration/v2" --target=<sha256> --projection=workspace --consent=relay
+gentle-ai review start --contract="gentle-ai.review-integration/v2" --target=<sha256> --projection=workspace
 ```
-Puede devolver un envelope de consentimiento `gentle-ai.review-integration.consent/v2` (para medium/high risk). Cuando ocurra, presenta el envelope completo al director como **Lossless Blocking Prompt**: todas las opciones, labels, y answer tokens originales en español. **NO resume** — el director debe ver el target exacto, el diff hash, evidencia de riesgo, y cada choice label con sus consecuencias explicitadas. `granted` = proceed; `declined` = scoped to that exact candidate only; no persiste entre candidatos.
+
+**P2.1 — Consentimiento del director (Lossless Blocking Prompt):**
+Puede devolver un envelope de consentimiento `gentle-ai.review-integration.consent/v2` (para medium/high risk). Cuando ocurra, este paso se ejecuta ANTES de que el comando `review.start` proceda. El orquestador:
+1. Presenta el envelope completo al director como **Lossless Blocking Prompt**: todas las opciones, labels, y answer tokens originales en español. **NO resume** — el director debe ver el target exacto, el diff hash, evidencia de riesgo, y cada choice label con sus consecuencias explicitadas.
+2. Solo tras `granted` explícito del director se ejecuta el comando `review.start` (sin `--consent=relay`, que es interno).
+3. `declined` = scoped to that exact candidate only; no persiste entre candidatos.
 
 **P3 — `capture-result`** (solo si `kind: collect`):
 ```bash
@@ -228,15 +234,16 @@ Cuando `gentle-ai` NO está disponible, se usa `code-review` inline (4 dimension
 
 La detección de disponibilidad del facade nativo se hace **antes de cada ronda R1**, no solo al inicio. El modo RDD (`enabled`/`disabled`/`off`) es independiente — solo afecta si los delivery gates exigen receipt, NO si el lifecycle de review funciona.
 
-```bash
-# Verificar si gentle-ai native facade está disponible
-GENTLE_AI_AVAILABLE=false
-if command -v gentle-ai >/dev/null 2>&1; then
-  CAPABILITIES=$(gentle-ai review capabilities 2>&1 | grep -c "review.start")
-  if [ "$CAPABILITIES" -gt 0 ]; then
-    GENTLE_AI_AVAILABLE=true
-  fi
-fi
+```powershell
+# Verificar si gentle-ai native facade está disponible (Windows PowerShell 5.1+)
+$gentleAiAvailable = $false
+$gentleAiCmd = Get-Command gentle-ai -ErrorAction SilentlyContinue
+if ($gentleAiCmd) {
+  $capabilities = & gentle-ai review capabilities 2>&1 | Select-String -Pattern "review.start" | Measure-Object | Select-Object -ExpandProperty Count
+  if ($capabilities -gt 0) {
+    $gentleAiAvailable = $true
+  }
+}
 
 # Si disponible → usar native facade (review status/start/capture-result/finalize/validate)
 # Si no → usar fallback según complejidad

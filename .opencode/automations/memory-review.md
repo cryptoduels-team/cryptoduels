@@ -121,12 +121,15 @@ actual (YYYY-Www) y tiene menos de 7 dias: SKIP. Reporta
 2. Ejecuta mem_review(action: "list", limit: 20) para memorias stale.
    (Nota: mem_review requiere action y limit. observation_id es opcional
    solo para action: "mark_reviewed".)
-3. Ejecuta timeline de las 3 memorias más recientes del contexto para
-   entender la cronología reciente:
+3. Extrae los observation_ids (columna `#id` o `ID`) del resultado de
+   mem_review y del mem_context. Toma nota de los 2-3 IDs más recientes
+   con su título y topic_key.
+4. Ejecuta timeline de las 3 memorias más recientes usando los IDs
+   extraídos en el paso anterior para entender la cronología reciente:
    ```bash
    engram timeline <obs_id> --before 3 --after 3
    ```
-   (repite para 2-3 IDs de las sesiones más recientes del mem_context)
+   (repite para 2-3 IDs de las sesiones más recientes del paso 3)
 4. Despacha 1 sub-agente "Context Reader" con este prompt:
 
    "Lee el contexto de Engram del proyecto CryptoDuels y devuelve SOLO un
