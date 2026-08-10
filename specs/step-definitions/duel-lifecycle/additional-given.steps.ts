@@ -9,6 +9,7 @@
 import { Given } from '@cucumber/cucumber';
 import { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 import { addr, getOrCreate } from './helpers.js';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -23,6 +24,7 @@ function ensureDuel(
   p1Override?: string,
   p2Override?: string,
 ): void {
+  const scenario = this.state.scenario;
   const { duelState } = requireCapa1.call(this);
   const duel = this.state.duel;
 
@@ -42,18 +44,18 @@ function ensureDuel(
   // Production: register if missing in TestableDuelState
   const existing = duelState.getDuel(duel.duelId);
   if (!existing) {
-    duelState.addDuel(
+    scenario?.addDuel(
       duel.duelId,
       p1Override ? (p1Override as `0x${string}`) : (duel.player1 as `0x${string}`),
       p2Override ? (p2Override as `0x${string}`) : (duel.player2 as `0x${string}`),
-      4,
+      4 as GameType,
       1,
       2_000_000n,
     );
   }
 
   // Set the production status
-  duelState.setDuelStatus(duel.duelId, status);
+  scenario?.setDuelStatus(duel.duelId, status);
 }
 
 function requireCapa1(this: BDDWorld) {
@@ -138,13 +140,14 @@ Given(
 Given(
   /^un duelo en estado ACTIVE \(juego en progreso\)$/,
   function (this: BDDWorld) {
+    const scenario = this.state.scenario;
     const { duelState } = requireCapa1.call(this);
     const duel = this.state.duel;
     if (duel) {
       // Also register in TestableDuelState if missing
       const existing = duelState.getDuel(duel.duelId);
       if (!existing) {
-        duelState.addDuel(
+        scenario?.addDuel(
           duel.duelId,
           duel.player1 as `0x${string}`,
           duel.player2 as `0x${string}`,
@@ -153,7 +156,7 @@ Given(
           2_000_000n,
         );
       }
-      duelState.setDuelStatus(duel.duelId, 'ACTIVE');
+      scenario?.setDuelStatus(duel.duelId, 'ACTIVE');
     }
   },
 );
@@ -176,10 +179,11 @@ Given(
 Given(
   /^el VRF seed fue consumido on-chain$/,
   function (this: BDDWorld) {
+    const scenario = this.state.scenario;
     const { duelState } = requireCapa1.call(this);
     const duel = this.state.duel;
     if (duel) {
-      duelState.setDuelStatus(duel.duelId, 'ACTIVE');
+      scenario?.setDuelStatus(duel.duelId, 'ACTIVE');
     }
   },
 );

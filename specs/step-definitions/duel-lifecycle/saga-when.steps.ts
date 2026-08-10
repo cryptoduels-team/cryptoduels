@@ -29,6 +29,7 @@ function requireCapa1(this: BDDWorld, feature?: string) {
     );
   }
   return {
+    scenario: this.state.scenario,
     duelState: capa1.duelState,
     bus: capa1.bus,
     sessionManager: capa1.sessionManager,
@@ -107,7 +108,7 @@ When(
 When(
   /^el matchmaking no encuentra opponent durante (\d+) segundos$/,
   function (this: BDDWorld, _seconds: number) {
-    const { duelState } = requireCapa1.call(this, 'matchmaking-timeout');
+    const { scenario, duelState } = requireCapa1.call(this, 'matchmaking-timeout');
 
     if (!this.state.duel) {
       throw new Error('Cannot trigger matchmaking timeout without an active duel');
@@ -124,7 +125,7 @@ When(
     if (!record) {
       throw new Error(`Cannot timeout: duel "${duelId}" not registered`);
     }
-    duelState.setDuelStatus(duelId, 'CANCELLED');
+    scenario?.setDuelStatus(duelId, 'CANCELLED');
     this.recordChainEvent('DuelCancelled', { reason: 'matchmaking-timeout' });
   },
 );
@@ -154,8 +155,8 @@ When(
     }
 
     // Production: set status via DuelStateManager
-    const { duelState } = requireCapa1.call(this, 'matchmaking-found');
-    duelState.setDuelStatus(this.state.duel.duelId, 'MATCHED');
+    const { scenario, duelState } = requireCapa1.call(this, 'matchmaking-found');
+    scenario?.setDuelStatus(this.state.duel.duelId, 'MATCHED');
     this.recordChainEvent('PlayerMatched', {
       player1: this.state.duel.player1,
       player2: this.state.duel.player2,
@@ -388,11 +389,11 @@ When(
 When(
   /^el timeout de matchmaking expira(?: \((\d+)s sin opponent\))?$/,
   function (this: BDDWorld, _timeout?: string) {
-    const { duelState } = requireCapa1.call(this, 'matchmaking-timeout-expire');
+    const { scenario, duelState } = requireCapa1.call(this, 'matchmaking-timeout-expire');
 
     if (this.state.duel) {
       void this.state.worker?.mockSaga.mockTimeout(this.state.duel.duelId, 'timeout').catch(() => {});
-      duelState.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
     }
 
     this.recordChainEvent('duel', { action: 'timeout-cancelled' });
@@ -402,11 +403,11 @@ When(
 When(
   /^el VRF seed se solicita on-chain$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this, 'vrf-seed-request');
+    const { scenario, duelState } = requireCapa1.call(this, 'vrf-seed-request');
 
     if (this.state.duel) {
       // Production: mark status ACTIVE (seed consumed)
-      duelState.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
     }
 
     this.recordChainEvent('duel', { action: 'state-transition', from: 'MATCHED', to: 'ACTIVE' });
@@ -416,11 +417,11 @@ When(
 When(
   /^ambos jugadores aceptan cancelar el duelo$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this, 'mutual-cancel');
+    const { scenario, duelState } = requireCapa1.call(this, 'mutual-cancel');
 
     if (this.state.duel) {
       void this.state.worker?.mockSaga.mockTimeout(this.state.duel.duelId, 'mutual-cancel').catch(() => {});
-      duelState.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
     }
 
     this.recordChainEvent('duel', { action: 'mutual-cancel' });
@@ -430,10 +431,10 @@ When(
 When(
   /^el jugador "([^"]*)" envía "accept-cancel" por WS$/,
   function (this: BDDWorld, pid: string) {
-    const { duelState } = requireCapa1.call(this, 'accept-cancel');
+    const { scenario, duelState } = requireCapa1.call(this, 'accept-cancel');
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
     }
 
     this.recordWSNotification('duel:cancel', { reason: 'accept-cancel', player: pid });
@@ -443,7 +444,7 @@ When(
 When(
   /^el worker procesa el evento VRF_fulfilled \(DuelResolved\)$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this, 'vrf-fulfilled');
+    const { scenario, duelState } = requireCapa1.call(this, 'vrf-fulfilled');
 
     if (this.state.duel) {
       // Production: check if already resolved (idempotency)
@@ -452,7 +453,7 @@ When(
         this.recordChainEvent('vrf', { action: 'idempotent-duplicate' });
         return;
       }
-      duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
     }
 
     this.recordChainEvent('vrf', { action: 'resolved' });
@@ -462,10 +463,10 @@ When(
 When(
   /^el VRF devuelve resultado DRAW$/,
   function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this, 'vrf-draw');
+    const { scenario, duelState } = requireCapa1.call(this, 'vrf-draw');
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
     }
 
     this.recordChainEvent('DuelResolved', { winner: 'DRAW' });
@@ -475,10 +476,10 @@ When(
 When(
   /^el VRF devuelve seed = (\d+) \(mínimo posible\)\s*$/,
   function (this: BDDWorld, _seed: number) {
-    const { duelState } = requireCapa1.call(this, 'vrf-min-seed');
+    const { scenario, duelState } = requireCapa1.call(this, 'vrf-min-seed');
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
     }
 
     this.recordChainEvent('vrf', { action: 'resolved', seed: 'min' });
@@ -488,10 +489,10 @@ When(
 When(
   /^el VRF devuelve seed = (\d+)\s*\(max uint256 max\)\s*$/,
   function (this: BDDWorld, _seed: number) {
-    const { duelState } = requireCapa1.call(this, 'vrf-max-seed');
+    const { scenario, duelState } = requireCapa1.call(this, 'vrf-max-seed');
 
     if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
+      scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
     }
 
     this.recordChainEvent('vrf', { action: 'resolved', seed: 'max' });

@@ -21,6 +21,7 @@ function requireCapa1(this: BDDWorld) {
     );
   }
   return {
+    scenario: this.state.scenario,
     duelState: capa1.duelState,
     bus: capa1.bus,
   };
@@ -398,7 +399,7 @@ Then(
 Then(
   /^el estado del duelo cambia a (\w+)\s*$/,
   function (this: BDDWorld, status: string) {
-    const { duelState } = requireCapa1.call(this);
+    const { scenario, duelState } = requireCapa1.call(this);
     const targetStatus = toDuelLifecycleStatus(status);
 
     if (!this.state.duel) {
@@ -406,7 +407,7 @@ Then(
     }
 
     // Production: set status via production code
-    duelState.setDuelStatus(this.state.duel.duelId, targetStatus as 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED');
+    scenario?.setDuelStatus(this.state.duel.duelId, targetStatus as 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED');
     const record = duelState.getDuel(this.state.duel.duelId);
     if (record?.status !== targetStatus) {
       throw new Error(

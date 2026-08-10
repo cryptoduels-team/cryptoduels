@@ -38,7 +38,7 @@ When(
     // Production: register player session so notifyPlayer works later
     const { createFakeSocket } = await import('../../../apps/worker/tests/bdd-fake-ws.js');
     const ws = createFakeSocket();
-    sessionManager.register(this.state.player1.address, ws);
+    this.state.scenario?.registerPlayer(this.state.player1.address, ws);
 
     // Store signature state via index signature
     this.state.siweSigned = true;
