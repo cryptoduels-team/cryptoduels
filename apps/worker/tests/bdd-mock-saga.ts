@@ -13,7 +13,6 @@
  * Capa 2: BDD mock infrastructure
  */
 
-import { randomUUID } from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { TestableVault } from '../src/testable-vault.js';
@@ -158,6 +157,18 @@ export class MockCreateDuelSaga {
    * @returns MockSagaResult with cancellation events
    */
   async mockCancelDuel(duelId: string, player: `0x${string}`): Promise<MockSagaResult> {
+    const duel = this.duelState.getDuel(duelId);
+    if (!duel) {
+      return {
+        duelId,
+        vaultEvents: [],
+        notifications: [],
+        busEvents: [],
+        success: false,
+        error: `Duel ${duelId} not found`,
+      };
+    }
+
     const result: MockSagaResult = {
       duelId,
       vaultEvents: [],
@@ -180,16 +191,13 @@ export class MockCreateDuelSaga {
       result.busEvents.push({ type: 'DuelCancelled', payload: busPayload });
 
       // Notify players
-      const duel = this.duelState.getDuel(duelId);
-      if (duel) {
-        const notifyMsg = {
-          type: 'duel:cancelled',
-          correlationId: crypto.randomUUID(),
-          payload: { duelId, reason: 'Duel cancelled' },
-        } as unknown as ServerMessage;
-        this.sessionManager.notifyPlayers([duel.player1, duel.player2], notifyMsg);
-        this._recordNotifications(result, [duel.player1, duel.player2], notifyMsg);
-      }
+      const notifyMsg = {
+        type: 'duel:cancelled',
+        correlationId: crypto.randomUUID(),
+        payload: { duelId, reason: 'Duel cancelled' },
+      } as unknown as ServerMessage;
+      this.sessionManager.notifyPlayers([duel.player1, duel.player2], notifyMsg);
+      this._recordNotifications(result, [duel.player1, duel.player2], notifyMsg);
 
       logger.info('mock-saga:cancel', {
         duelId,
@@ -355,6 +363,18 @@ if (winnerOverride !== undefined) {
     duelId: string,
     reason: 'timeout' | 'forfeit' | 'opponent-disconnected' | 'mutual-cancel' | 'emergency',
   ): Promise<MockSagaResult> {
+    const duel = this.duelState.getDuel(duelId);
+    if (!duel) {
+      return {
+        duelId,
+        vaultEvents: [],
+        notifications: [],
+        busEvents: [],
+        success: false,
+        error: `Duel ${duelId} not found`,
+      };
+    }
+
     const result: MockSagaResult = {
       duelId,
       vaultEvents: [],
@@ -364,8 +384,6 @@ if (winnerOverride !== undefined) {
     };
 
     try {
-      const duel = this.duelState.getDuel(duelId);
-
       // Step 1: Cancel duel in TestableDuelState
       this.duelState.cancelDuel(duelId);
 
@@ -382,11 +400,10 @@ if (winnerOverride !== undefined) {
           this.vault.seedUsdcBalance(duel.player2, refundAmount * 2n);
         }
         if (reason === 'mutual-cancel') {
-          // Deposit back to both (simulating refund)
-          const halfRefund = refundAmount / 2n;
-          const p1Ref = await this.vault.deposit(halfRefund, duel.player1);
+          // Deposit back full entryAmount to both players (no 50% split)
+          const p1Ref = await this.vault.deposit(refundAmount, duel.player1);
           result.vaultEvents.push(...p1Ref.events.map((e) => ({ ...e, player: e.player })));
-          const p2Ref = await this.vault.deposit(halfRefund, duel.player2);
+          const p2Ref = await this.vault.deposit(refundAmount, duel.player2);
           result.vaultEvents.push(...p2Ref.events.map((e) => ({ ...e, player: e.player })));
         } else {
           const p1Ref = await this.vault.deposit(refundAmount, duel.player1);

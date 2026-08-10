@@ -28,10 +28,6 @@ export interface FakeSocketMessage {
   options: Record<string, unknown>;
 }
 
-export interface FakeSocketListener {
-  (...args: unknown[]): void;
-}
-
 /** Error thrown when calling send() on a closed socket. */
 export class CloseError extends Error {
   constructor(message = 'Connection closed') {
@@ -148,11 +144,11 @@ export class FakeSocket {
   // ── DOM-style event listeners (for compatibility) ─────────────────────
 
   addEventListener(event: string, listener: FakeSocketListener): void {
-    this.on(event, listener as FakeSocketListener);
+    this.on(event, listener);
   }
 
   removeEventListener(event: string, listener: FakeSocketListener): void {
-    this.removeListener(event, listener as FakeSocketListener);
+    this.removeListener(event, listener);
   }
 
   // ── internal ──────────────────────────────────────────────────────────
