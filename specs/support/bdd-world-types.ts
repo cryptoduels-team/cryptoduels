@@ -195,6 +195,8 @@ export interface BDDWorldState {
   wsRateLimitResult: { accepted: number; rejected: number; total: number } | null;
   wsRateLimitViolations: number | null;
   wsWaitSeconds: number | null;
+  /** Bus event subscribers — set by BDD hooks to capture emit() calls. */
+  _busListeners?: Array<() => void>;
 
   // ── WS heartbeat fields ──────────────────────────────────────
   wsTimeAdvanced: number | null;
