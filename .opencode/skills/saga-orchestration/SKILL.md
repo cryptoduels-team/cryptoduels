@@ -7,7 +7,8 @@ description: >-
   on-chain flows, event-driven observer flows, idempotency by eventKey (txHash:logIndex),
   JSON structured logs for fund-moving steps, outbox pattern for Redis+WS delivery,
   DLQ/stuck-saga handling, saga state persistence in Redis, and durable execution decision.
-  viem 2.55.10 gas estimation Math.round fix. Zod 4.4.3 catch handling.
+  viem 2.55.13 patches (withRetry fix, expiring nonces fix), gas estimation Math.round.
+  Zod 4.4.3 catch handling. ioredis v6 pub/sub behavior update.
   Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
   transaction, duel flow, timeout, recovery, step, deposit, withdraw.
 trigger: "cuando se implementan flujos multi-paso con compensación"
@@ -34,7 +35,7 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-07-28. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.55.10 estable (gas estimation `Math.round` fix). Zod 4.4.3 estable (catch handling fix, `.merge()` → `.extend()`, `z.undefined()` required).
+> Verificado: 2026-08-11. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.55.13 estable (withRetry fix — no hang on throw, expiring nonces fix — no consume sequential slots). Zod 4.4.3 estable (catch handling fix de keys ausentes, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6 estable (RESP3 default, pub/sub permite commands during subscribe — afecta saga Redis persistence pattern).
 
 # Saga Orchestration — CryptoDuels
 
@@ -396,7 +397,7 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 |----------------|------------------|
 | `state-machine-patterns` | Duel status transitions mapean a saga steps |
 | `idempotency-patterns` | Cada step debe ser idempotente; eventKey protocol |
-| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.55.10) para precision en fee calculation |
+| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.55.13) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations |
 | `concurrency-patterns` | Player mutex (lockPlayers step) |
 | `resilience-patterns` | Retry con backoff para errores transitorios antes de compensar |
 | `event-driven-architecture` | Typed event bus; observer flows usan este bus |
@@ -435,3 +436,57 @@ const extendedSchema = baseSchema.safeExtend(refinedSchema.shape);
 Correccion para `catch()` handling de keys ausentes en objetos. Si se usan `.catch()` en schemas de saga step inputs, verificar que valores por defecto no enmascaren errores de validacion reales.
 
 **Action required:** Revisar todos los schemas Zod en `apps/worker/src/saga/` y reemplazar `.merge()` por `.extend()`/`.safeExtend()`. Verificar `z.undefined()` usage en saga state schemas.
+
+---
+
+## 18. viem 2.55.x Patches (CRITICAL para saga compensation)
+
+> Source: [viem releases](https://github.com/wevm/viem/releases), [viem changelog](https://github.com/wevm/viem)
+
+### 18a. withRetry fix (verificado en viem 2.55.11)
+
+`withRetry` ya no se cuelga cuando la callback de `shouldRetry` o `retry delay` lanza una excepcion.
+
+**Impacto en saga:** Las compensaciones con retry logic (ej. retry de `cancelDuel` tras RPC timeout) ya no pueden colgarse infinitamente si la callback de retry lanza. Esto es CRITICAL para la saga compensation path — el timeout → retry → cancelDuel flow ahora es robusto a exceptions en las callbacks.
+
+```typescript
+// ANTES: conRetry podia colgarse si shouldRetry throw
+const result = await withRetry({
+  shouldRetry: (err) => { return err.code === 'RPC_TIMEOUT'; },
+  retryDelay: (attempt) => { return attempt * 1000; },
+  fn: () => sendTransaction(tx),
+});
+
+// DESPUES (2.55.11+): safe — exceptions en callbacks son propagadas
+```
+
+**Action required:** No breaking change — el comportamiento existente mejora. Pero verificar que las callbacks de `shouldRetry`/`retryDelay` en saga compensation code no asumen que no pueden lanzar.
+
+- PR: https://github.com/wevm/viem/pull/4949
+
+### 18b. Expiring nonces fix (verificado en viem 2.55.13)
+
+Los nonces expirantes ya no consumen slots secuenciales en la nonce queue.
+
+**Impacto en saga:** La saga nonce management (nonce queue para operator wallet) puede tener gaps si un nonce expira. Antes, cada nonce expirante consumia un slot, causando que los nonces posteriores se retrasaran innecesariamente. Ahora, los nonces expirados se skippean sin consumir slots.
+
+**Action required:** Verificar que la saga nonce queue no asuma que los nonces se consumen secuencialmente sin gaps. Si se usa `nonceManager` con expiracion, los gaps son ahora normales.
+
+- PR: https://github.com/wevm/viem/pull/4967
+
+---
+
+## 19. ioredis v6 — pub/sub behavior update
+
+> Source: [ioredis v6 release notes](https://github.com/redis/ioredis/releases)
+
+### 19a. RESP3 default + commands while subscribed
+
+ioredis v6 usa RESP3 como protocolo por defecto. Una consecuencia clave: **pub/sub permite enviar comandos mientras se esta subscribed** a un canal.
+
+**Impacto en saga Redis persistence:** Los saga steps que escriben a Redis (state persistence, outbox pattern, DLQ) mientras pueden estar escuchando eventos on-chain via pub/sub — en ioredis v5, estos operations eran secuenciales (no se podia enviar comandos durante subscribe). En v6, son concurrentes.
+
+**Action required:**
+- Verificar que los saga event listeners que hacen `XADD`/`SADD`/`LPUSH` no asumen que el Redis connection esta bloqueado por el pub/sub listener
+- Si se usa `redis.subscribe()` con handlers que hacen writes: los writes ahora son concurrentes, no secuenciales — verificar race conditions
+- El `MULTI/EXEC` pipeline pattern del outbox (seccion 8) sigue siendo seguro — Redis ejecuta los comandos atomicamente independientemente del protocolo

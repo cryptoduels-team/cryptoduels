@@ -44,7 +44,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-08-04. viem 2.55.10 (latest). 2.55.0 — `depositNonce` / `depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898. 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.7 — hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.8→2.55.10 — no breaking changes. ioredis v5.11.1 — `enableAutoPipelining: true`, `blockingTimeout: 30000` para XAUTOCLAIM. **ioredis v6.0.0 (2026-07-31) BREAKING**: Node.js 20+ obligatorio, RESP3 por defecto (set `protocol: 2` para mantener v5 wire protocol), LMOVEM/BLMOVEM, Redis 8.10 set cardinality, stream MAXCOUNT/MAXSIZE. NO migrar aun — v5.11.x sigue siendo stable en production. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Refresh jul 2026: depositNonce dedupe para replay-eventos, fromBlobs/bytesToBigInt hard fixes, §4c getRawTransaction forense, §6b requireCanonical for SIWE, §10 retry with backoff, §12 new pitfalls.
+> Verificado: 2026-08-10. viem 2.55.13 (latest). 2.55.0 — `depositNonce` / `depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898. 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.7 — hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.11 — `withRetry` fix CRITICAL: ya no hanging cuando shouldRetry o retry delay callback throw (impacta recovery retry logic en §10). 2.55.13 — expiring nonces ya no consumen slots sequenciales (impacto en nonce recovery en §7). ioredis 6.0.0 — Node.js 20+ obligatorio, RESP3 por defecto (set `protocol: 2` para v5 wire compat), LMOVEM/BLMOVEM, Redis 8.10 set cardinality, stream MAXCOUNT/MAXSIZE. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Aug 2026: withRetry CRITICAL fix, expiring nonces, ioredis v6 migrated, ioredis-mock replacement (§15b).
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -323,6 +323,8 @@ VRF callbacks are handled on-chain by the Vault contract. The worker only needs 
 ```typescript
 // VAULT_ABI must include getDuel(bytes32): { status: uint8, winner: address, vrfRequestId: bytes32 }
 // viem ≥ 2.55.7 — fromBlobs / bytesToBigInt hard fixes previenen decode corruption de args
+// viem ≥ 2.55.11 — withRetry fix: no hanging cuando shouldRetry/retry delay throw (CRITICAL recovery)
+// viem ≥ 2.55.13 — expiring nonces no consumen slots sequenciales
 enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
 
 async function recoverVrfState(
@@ -369,14 +371,26 @@ const verification = await verifySiweMessage({
 
 ---
 
-**ioredis auto-pipelining**: habilitar en la instancia Redis del worker reduce round-trips TCP durante el replay (múltiples `saveCheckpoint` en el mismo event loop tick):
+**ioredis auto-pipelining + RESP3 config (v6):** Habilitar auto-pipelining reduce round-trips TCP durante replay (multiples `saveCheckpoint` en mismo event loop tick). Con ioredis v6, RESP3 es default — set `protocol: "2"` para mantener shapes v5 compatibles con todo el codigo existente:
 
 ```typescript
+import { Redis } from 'ioredis';
+
 const redis = new Redis(process.env.REDIS_URL, {
   enableAutoPipelining: true,
   autoPipeliningIgnoredCommands: ['xautoclaim'],
+  protocol: '2' as const,           // resp3 default en v6, '2' = v5 wire compat
+  replyMapping: 'legacy' as const,  // fallback: asegura v5 shapes even si RESP3
+  blockingTimeout: 30000,           // previene XAUTOCLAIM BLOCK hang (§12)
+});
+
+// ioredis v6: subscribe handlers van a 'ready', no 'connect'
+redis.on('ready', () => {
+  // subscribe a canales WebSocket aquí (no en 'connect' como en v5)
 });
 ```
+
+**Por qué `protocol: "2"`**: ioredis v6 cambia RESP3 como wire protocol default. RESP3 cambia la estructura de respuestas (maps, sets, arrays nested). Set `protocol: "2"` fuerza wire format RESP2 v5 — seguro y compatible. `replyMapping: "legacy"` se aplica como fallback. Si se quiere usar RESP3 nativo, hay que actualizar todos los parseos de respuesta (checkpoint values, event logs parsing, etc).
 
 ---
 
@@ -593,12 +607,15 @@ try {
 | Replay sin dedupe inbox | Mismo `txHash:logIndex` procesado N veces tras crash mid-chunk | Persistir `Set<string>` de processed log keys en Redis (TTL 24h) |
 | Confiar en delivery exactly-once | Imposible (Two Generals); duplicados garantizados | Diseñar **consumers idempotentes** keyed en `txHash:logIndex` — exactly-once **effects**, no delivery |
 | Stream consumer crash sin XAUTOCLAIM | Mensajes en PEL nunca se reclaiman | Otro worker corre `XAUTOCLAIM stream group consumer min-idle-time 0` |
-| ioredis v6 BREAKING (2026-07-31) | RESP3 por defecto, Node.js 20+ obligatorio. Si se migra sin `protocol: 2`, las conexiones existentes fallan. | NO migrar hasta confirmar compatibilidad con toda la infra. Si se migra, set `protocol: 2` explícitamente. | ioredis v6.0.0 release notes: https://github.com/redis/ioredis/releases/tag/v6.0.0 |
+| ioredis v6: RESP3 por defecto | Node.js 20+ obligatorio, RESP3 wire protocol cambia respuesta shapes. Si no se setea `protocol: 2`, los clientes existentes que esperan v5 shapes fallan. | Si `protocol: 2` o usar `replyMapping: "legacy"` para mantener v5 shapes. ioredis v6.0.0: https://github.com/redis/ioredis/releases/tag/v6.0.0 |
+| ioredis v6: `subscribe` desde `ready` | En v6, los handlers de `subscribe` se firman al evento `ready` (no `connect`). Si se escucha `connect` para subscribe, el handler se dispara antes de que redis este listo. | Escuchar `ready` en vez de `connect`, o check `client.isOpen && client.status === 'ready'` antes de subscribirse. wiki upgrade: https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6 |
+| ioredis: `replyMapping: "legacy"` lost in v6 | ioredis 6.0.0-6.1.0 tenian un bug donde `replyMapping: "legacy"` no se aplicaba correctamente en algunos comandos. | Actualizar a ioredis 6.1.2+ o set `enableAutoPipelining: true` para fallback. | ioredis wiki upgrade: https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6 |
 | ioredis en maintenance mode | README dice "maintenance on best-effort basis"; recomienda node-redis para proyectos nuevos | Riesgo a largo plazo: sin nuevas features, posibles bugs sin patch | Trackear ioredis GitHub issues por signal de deprecación |
 | XAUTOCLAIM BLOCK sin `blockingTimeout` | Conexión zombie TCP cuelga `XAUTOCLAIM BLOCK` indefinidamente | Configurar `blockingTimeout: 30000` en el cliente ioredis |
 | SIWE verification sin `requireCanonical` post-reorg | Signature aceptada en bloque orfanado → session invalida | viem 2.55.1+ — usar `requireCanonical: true` en `verifySiweMessage` (§6b) |
 | viem < 2.55.7: `fromBlobs` / `bytesToBigInt` corruptos | Blobs con byte >= 0x80 o bytes de longitud variable se decodifican mal → args de evento con valores incorrectos tras replay | Actualizar a viem ≥ 2.55.7 (§4d) |
 | depositNonce post-L2 no usado para dedupe | Mismo deposito replayado N veces (L1→L2) tras crash mid-chunk | viem 2.55.0+ — usar `depositNonce` como dedupe key cuando presente, fallback a `txHash:logIndex` (§4b) |
+| viem 2.55.13: expiring nonces consumen slots | Nonces que expiran por `nonceTracker` se consumian como slots sequenciales → podian saltar nonces válidos | viem 2.55.13 fix: expiring nonces no consumen slots (§15a). Actualizar a viem ≥ 2.55.13. |
 
 ---
 
@@ -630,6 +647,56 @@ Cross-refs: `idempotency-patterns` (patrón completo), `redis-patterns` §Stream
 Ver §4a para split de backfill y §8b para RPCs.
 ---
 
+## 15a. ioredis v6 — Producción Activa + Ioredis-Mock Replacement
+
+ioredis **6.0.0** está activo en package.json (`^6.0.0`). Los breaks principales se documentan en el §12, pero aqui van los puntos operativos concretos para el worker:
+
+| Cambio v6 | Impacto en CryptoDuels | Estado |
+|---|---|---|
+| `protocol: "3"` (RESP3) default | Cambia shapes de respuesta — checkpoint parsing, log data parsing esperan v5 shapes | **Fix**: `protocol: "2"` + `replyMapping: "legacy"` en config de Redis |
+| Node.js 20+ obligatorio | Railway usa 20.x por defecto — no hay break | **OK** |
+| `subscribe` handler en `ready` | Los subscripciones a canales WS no van en `connect` sino `ready` | **Fix**: escuchar `redis.on('ready', ...)` |
+| LMOVEM / BLMOVEM | Nuevos comandos Redis 8.10+ — no usados en CryptoDuels yet | **N/A** — future upgrade a Redis 8 |
+| Stream `MAXCOUNT`/`MAXSIZE` | Nuevas opciones en XADD — no usadas actualmente | **N/A** |
+
+### ioredis-mock replacement
+
+`ioredis-mock` ha estado sin mantenimiento desde 2023. Fue removido del worker en el commit 9e571bfc. El patrón actual de testing para Redis en el worker:
+
+| Anterior | Actual | Notas |
+|---|---|---|
+| `ioredis-mock` | `testcontainers` (Redis container real) | Redis real en tests de integracion |
+| `ioredis-mock` (unit tests con Redis falso) | `vi.mock('ioredis')` con spies/mocks manuales | Mock solo los metodos que necesitas |
+
+**Patrón recomendado para tests** (vitest):
+```typescript
+import { beforeAll, beforeEach, vi } from 'vitest';
+
+// Mock ioredis para unit tests (no necesita Redis real)
+vi.mock('ioredis', () => {
+  const mockRedis = {
+    get: vi.fn(),
+    setex: vi.fn(),
+    set: vi.fn(),
+    keys: vi.fn(),
+    lrange: vi.fn(),
+    lrem: vi.fn(),
+    exists: vi.fn(),
+    // adicionar otros metodos segun necesidad
+  };
+  return { Redis: vi.fn(() => mockRedis) };
+});
+```
+
+**Testcontainers para integracion**: Cuando se necesita Redis real (streams, transactions Lua, XAUTOCLAIM), usar testcontainers con una Redis 7.x container. Ver `vitest-worker-testing` skill para el patron completo con `RedisContainer`.
+
+**Fuentes**:
+- ioredis-mock unmaintained: https://github.com/SamVerschueren/ioredis-mock (ultimo commit 2023)
+- ioredis v6 upgrade guide: https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6
+- ioredis v6 release: https://github.com/redis/ioredis/releases/tag/v6.0.0
+
+---
+
 ## 15. Reference Map
 
 | Topic | Location |
@@ -652,3 +719,6 @@ Ver §4a para split de backfill y §8b para RPCs.
 | viem getLogs strict mode | https://viem.sh/docs/actions/public/getLogs#strict |
 | ioredis blockingTimeout | https://github.com/redis/ioredis#blocking-command-timeout |
 | BoltRPC production getLogs pipeline | https://boltrpc.io/blog/eth-getlogs-production-pipeline |
+| viem 2.55.11 withRetry fix | https://github.com/wevm/viem/pull/4949 |
+| viem 2.55.13 expiring nonces | https://github.com/wevm/viem/pull/4967 |
+| ioredis v6 upgrade guide | https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6 |

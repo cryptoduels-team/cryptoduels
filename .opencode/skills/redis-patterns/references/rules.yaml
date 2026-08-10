@@ -41,8 +41,11 @@ rules:
   - id: redis-patterns/redis-dep-version
     type: version
     target: "apps/worker/package.json"
-    expect: "ioredis@^5"
-    description: ioredis dependency MUST be v5+ for ESM named import and full Cluster/Sentinel support
+    expect: "ioredis@6"
+    description: |-
+      ioredis dependency MUST be v6+ for ESM named import, RESP3 support, and
+      full Cluster/Sentinel support. v6 requires Node.js 20+, RESP3 by default,
+      replyMapping uses legacy shape to maintain v5 types
     severity: warn
 
   - id: redis-patterns/pipeline-batch-limit

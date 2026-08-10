@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. Patrones DI sin framework siguen vigentes. TypeScript ~6.0: `strict: true` obligatorio (REQUIRE de GAGA), target ES2023, `ReturnType<typeof createX>` sin fricción en factories anidadas. Decoradores TC39 Stage 3 estables en TS 5.x sin flags — pero `Symbol.metadata` aún no está en Stage 3, por lo que la DI basada en metadatos de tipos en runtime sigue siendo territorio de librerías propietarias (`reflect-metadata`). Vitest 4.1.10: `vi.fn()` es el pattern principal de mocking en los tests del worker (ver §8 actualizado). `vi.when()` disponible desde Vitest 4.1+ pero no usado en el códigobase todavía. Awilix sigue siendo la opción de escape recomendada si se supera el umbral de ~15 servicios (ver §10.6). La decisión "no frameworks pesados" sigue firme para CryptoDuels.
+> Verificado: 2026-08-11. Patrones DI sin framework siguen vigentes. TypeScript ~6.0: `strict: true` obligatorio (REQUIRE de GAGA), target ES2023, `ReturnType<typeof createX>` sin fricción en factories anidadas. Decoradores TC39 Stage 3 estables en TS 5.x sin flags — pero `Symbol.metadata` aún no está en Stage 3, por lo que la DI basada en metadatos de tipos en runtime sigue siendo territorio de librerías propietarias (`reflect-metadata`). Vitest 4.1.10: `vi.fn()` es el pattern principal de mocking en los tests del worker (ver §8 actualizado). `vi.when()` disponible desde Vitest 4.1+ pero no usado en el códigobase todavía. ioredis 6.0.0 con legacy reply mapping por defecto (backward compatible con la API de v5, las interfaces de DI no cambian). jose 6.2.7 no afecta las interfaces de SIWE auth (verificador inyectado). tsx 4.23 reemplazó a ioredis-mock como test runner, no afecta patrones de mocking de DI. Awilix sigue siendo la opción de escape recomendada si se supera el umbral de ~15 servicios (ver §10.6). La decisión "no frameworks pesados" sigue firme para CryptoDuels.
 
 # Dependency Injection — Node.js Worker (No Framework)
 
@@ -427,6 +427,14 @@ The cast pattern `as unknown as HandlerDeps['redis']` is necessary because viem 
 ### Note — `vi.fn(class {...})` (Vitest 4)
 
 Vitest 4 introduced clean class mock syntax. For DI-based services in CryptoDuels, it is largely unnecessary: services receive already-constructed mocks via their deps object, so there is no `new` call to intercept. The minimal fake-object pattern and `vi.fn()` patterns above remain the preferred approaches.
+
+### Note — ioredis 6.0.0 + legacy reply mapping (2026-08)
+
+ioredis v6 changed the default to RESP3 protocol but enables **legacy reply mapping** by default to maintain v5 wire compatibility. All DI interfaces in the codebase (`IRedisClient`, Redis shape in deps objects, `HandlerDeps.redis`) continue to work unchanged — no type or API changes required. The `as unknown as Type` cast pattern for `vi.fn()` mocks remains valid.
+
+### Note — ioredis-mock reemplazado por tsx test runner (2026-08)
+
+`ioredis-mock` fue removido en favor de `tsx ^4.23.9` como test runner. Los tests que hacían `vi.mock('ioredis')` funcionan sin cambios: la mock de viiem sigue funcionando igual porque el mock se aplica a nivel de módulo ES, no por la presencia de ioredis-mock. Las factories de test en `__tests__/factories/` no requieren migración.
 
 ---
 

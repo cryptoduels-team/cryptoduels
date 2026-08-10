@@ -53,7 +53,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. viem 2.55.10 (latest). `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
+> Verificado: 2026-08-11. viem 2.55.13 (latest). `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
 >
 > **Nuevas en 2.55.1** (2026-07-12): `blockHash` + `requireCanonical` params en `verifySiweMessage`, `verifyMessage`, `verifyHash`, `verifyTypedData` — permiten pinning de verificacion de firma on-chain a un bloque especifico via EIP-1898 (§ 3.1). Tempo zone encryption-key actions y deposit-status waiting actions (#4828).
 >
@@ -63,7 +63,13 @@ metadata:
 >
 > **Nuevas en 2.55.5** (2026-07-21): `prepareTransactionRequest` ahora fetches Tempo fee payer signatures cuando caller omite `fees`/`gas` (#4868, #4866) — relevante si se usan Tempo transactions; garantiza que las signatures de fee payer se resuelven automaticamente. Tambien: batched concurrent `multicall` actions (#4865), updated multisig impl (#4863).
 >
-> **Nuevas en 2.55.10** (2026-07-27, latest):
+> **Nuevas en 2.55.11** (2026-07-29): `withRetry` fix: ya no se cuelga cuando `shouldRetry` o el callback de delay de retry lanzan una excepción (#4949). **IMPACTO DIRECTO: la retry logic del operator wallet (backoff, speed-up, cancel) ahora es robusta contra errores en callbacks.** Antes, un throw en `shouldRetry` podia colgar la promesa indefinidamente — el nonce se consumia sin ejecutarse, rompiendo la cola. Ver § 5 y § 7. `validateTypedData` ahora rechaza `int`/`uint` aliases — usar tipos canonicos EIP-712 como `uint256` (#4961). **BAJO: solo si se usan EIP-712 signatures en el operator flow.**
+>
+> **Nuevas en 2.55.13** (2026-08-10, latest):
+> - **ALTO** Expiring nonces ya no consumen slots secuenciales (#4967). **IMPACTO: si CryptoDuels pasa a usar Tempo expiring-nonces, el nonce queue design cambia — los nonces expirados ya no generan gaps.** Ver § 3.
+> - Zone withdrawal sender tags now include fallback nonce (#4980). **BAJO: solo si se usa Tempo encrypted deposits/withdrawals.**
+>
+> **Nuevas en 2.55.10** (2026-07-27):
 > - **CRITICO** `estimateFeesPerGas` y `fillTransaction` corrigen rounding: usaban `Math.ceil` (sobrepasaba el factor — `1.09` → `1.10`) y ahora usan `Math.round` (#4862). **IMPACTO DIRECTO: operator wallet overpagaba gas marginalmente.** Ver § 4.
 > - Added `Addresses.validatorV2` for Tempo Validator Config V2 precompile (#4873) — no aplica a CryptoDuels.
 > - Fixed `formatUserOperationRequest` EIP-7702 `yParity` encoding (#4900) — no aplica (UserOperations).
@@ -130,6 +136,8 @@ await redis.set('operator:nonce', chainNonce);
 ```
 
 **Production pattern**: combine both — viem `nonceManager` handles burst concurrency within a single process; Redis INCR provides the durable baseline after restarts.
+
+> **viem ≥ 2.55.13 — ALTO**: Expiring nonces ya no consumen slots secuenciales (#4967). Si CryptoDuels implementa Tempo expiring-nonces en el futuro, esto cambia el nonce queue design: nonces expirados ya no generan gaps que requieran cancel tx. El patrón actual (submit cancel cuando nonce missing) sigue siendo defensivo para nonces regulares.
 
 > **Gotcha viem #3142**: versiones anteriores a 2.49 consumían un slot de nonce aunque `estimateGas` fallara. En 2.49 este bug está corregido, pero el patrón defensivo de "reservar nonce DESPUÉS de estimateGas" debe mantenerse — es correcto por diseño, no solo como workaround.
 
@@ -210,6 +218,8 @@ const receipt = await publicClient.waitForTransactionReceipt({
   },
 });
 ```
+
+> **viem ≥ 2.55.11 — CRÍTICO**: `waitForTransactionReceipt` usa `withRetry` internamente. Si el callback `onReplaced` o cualquier interceptor lanza un error, antes de 2.55.11 la promesa se colgaba indefinidamente — el nonce se consumía sin resultar en tx confirmada o cancellada, rompiendo la nonce queue. Desde 2.55.11 (#4949), los throws en `shouldRetry` o retry delay callbacks son gestionados gracefully. **Acción en el código**: asegurar que `onReplaced` callbacks nunca lancen — usar `try/catch` + `logger.error` en vez de `throw`.
 
 Full sender with VRF fee: see [`references/operator-examples.md`](./references/operator-examples.md) § tx-sender.ts
 

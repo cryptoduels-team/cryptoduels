@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. viem 2.55.10 (ultima estable). 2.55.10 (2026-07-27): latest stable, sin breaking changes — solo patches. 2.55.8 (2026-07-25): fixes varios. 2.55.4 (2026-07-19): `getRawTransaction` action — util para auditoría on-chain de eventos procesados (verificar log data contra transaction raw). 2.55.1 (2026-07-12): `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` agregaron `blockHash` + `requireCanonical` -- signature pinning onchain via EIP-1898, relevante para auth WS firmadas Y replay determinístico de events (pinning on-chain verifica que el block referenced existe y no cambió). 2.55.0: OP Stack receipts incluyen `depositNonce` y `depositReceiptVersion` — para dedupe/replay de eventos post-restart en Ronin (OP Stack L2). 2.55: `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opções nativas. `onError` callback sigue siendo unico hook de reconnect. 2.54.0 breaking: tempo tokens return Amount objects (no bigint), ERC-20 resolve from `Client.tokens[]`, `.call` take client before action args. 2.54.3: TIP-1061 multisig gas estimation. **Ronin OP Stack L2 hardfork: Saigon 2026-02-05 (2021 to 202601), mainnet 2026-05-12 (boundary 55.577.490). Block times 3s to ~250ms (12x mas rapido). `eth_getLogs` NO cruza L1<>L2 -- split obligatorio.** Skynet sunset -- migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC L2 day-1.
+> Verificado: 2026-08-11. viem 2.55.13 (ultima estable). 2.55.13 (2026-08-10): nonce expirando fix (‘avoid consuming nonces for expiring transactions’, #4967) — baja impact para event listener. 2.55.11 (2026-08-05): ‘withRetry’ hanging fix (‘Fixed withRetry hanging when retry callbacks throw’, #4949) — CRITICAL para reconnect logic del worker. 2.55.10 (2026-07-27): base. 2.55.8 (2026-07-25): fixes varios. 2.55.4 (2026-07-19): `getRawTransaction` action — util para auditoría on-chain de eventos procesados (verificar log data contra transaction raw). 2.55.1 (2026-07-12): `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` agregaron `blockHash` + `requireCanonical` -- signature pinning onchain via EIP-1898, relevante para auth WS firmadas Y replay determinístico de events (pinning on-chain verifica que el block referenced existe y no cambió). 2.55.0: OP Stack receipts incluyen `depositNonce` y `depositReceiptVersion` — para dedupe/replay de eventos post-restart en Ronin (OP Stack L2). 2.55: `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opções nativas. `onError` callback sigue siendo unico hook de reconnect. 2.54.0 breaking: tempo tokens return Amount objects (no bigint), ERC-20 resolve from `Client.tokens[]`, `.call` take client before action args. 2.54.3: TIP-1061 multisig gas estimation. **Ronin OP Stack L2 hardfork: Saigon 2026-02-05 (2021 to 202601), mainnet 2026-05-12 (boundary 55.577.490). Block times 3s to ~250ms (12x mas rapido). `eth_getLogs` NO cruza L1<>L2 -- split obligatorio.** Skynet sunset -- migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC L2 day-1.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
@@ -177,6 +177,37 @@ export function subscribeVrfEvents(client, vrfAddress, handler) {
 }
 ```
 
+### fromBlock — Especificar bloque inicio (viem 2.55+)
+
+viem `watchContractEvent` acepta `fromBlock: bigint` para especificar desde qué bloque comenzar a escuchar. Esto es útil cuando se quiere suscribirse a eventos nuevos empezando desde un bloque específico sin necesidad de backfill manual:
+
+```ts
+export function subscribeVaultEvents(
+  client: PublicClient,
+  address: Address,
+  handlers: EventHandlers,
+  fromBlock: bigint,
+): () => void {
+  return client.watchContractEvent({
+    address,
+    abi: VAULT_ABI,
+    fromBlock, // comienza a escuchar desde este bloque
+    onLogs: async (logs) => {
+      for (const log of logs) {
+        await processLog(log, handlers)
+      }
+    },
+    onError: (err) => {
+      logger.error({ err }, 'watchContractEvent error')
+    },
+  })
+}
+```
+
+Uso en startup: `fromBlock = lastCheckpoint + 1n` para que la subscrición WS continúe exactamente donde quedó el backfill HTTP. Sin esta opción, `watchContractEvent` empieza desde `latest` y los eventos entre checkpoint y latest se pierden si no se hace backfill separadamente.
+
+**Nota**: `fromBlock` en `watchContractEvent` se comporta como `toBlock` inclusive en `getLogs`. Si se backfilló hasta `lastBlock`, usar `fromBlock: lastBlock + 1n`.
+
 ## getLogs — Polling HTTP / Backfill
 
 Ver `references/getlogs-polling.md` para implementación completa del polling loop y backfill de inicio.
@@ -214,6 +245,8 @@ export async function backfillLogs(
 ## Reconnect Strategy
 
 La estrategia robusta combina: watchdog heartbeat + exponential backoff + backfill al reconectar.
+
+> **withRetry fix (viem 2.55.11, #4949)**: `withRetry` podía colgarse indefinidamente cuando `shouldRetry` o el delay callback lanzaban. Antes de 2.55.11, un error en estas callbacks hacía que el retry loop se quedara pending para siempre — impacta directamente la reconnect logic del worker. Actualizar a 2.55.11+ es crítico para la robustez de reconexión.
 
 Ver `references/reconnect-strategy.md` para implementación completa.
 
