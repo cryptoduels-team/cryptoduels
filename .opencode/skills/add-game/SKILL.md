@@ -43,7 +43,7 @@ metadata:
 > Cross-ref `commit-reveal-games` skill ONLY when player CHOICE must stay hidden until both reveal (post-MVP). For VRF-instant + pre-game choice (CoinFlip CARA/CRUZ) use the `choices` parameter in `interpretResult` — NOT commit-reveal.
 
 > Verificado: 2026-08-04 (Q3 refresh). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
-> **Q3 2026 stack**: Next.js 16.2.11 + React 19.2.8 + Wagmi v2 + viem 2.55.x + Tailwind 4.2.2 (pinned) + `motion/react` (Framer Motion rebrand) + ws 8.20.1 + Zod 4 + Solidity 0.8.36+/0.8.37 (Ronin L2 post-hardfork) + Hardhat 3.12.x + OpenZeppelin v5.7.x/upgradeable + rocketh 0.19.x. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
+> **Q3 2026 stack**: Next.js 16.2.11 + React 19.2.8 + Wagmi v2 + viem 2.55.x + Tailwind 4.2.2 (pinned) + `motion/react` (Framer Motion rebrand) + ws 8.20.1 + Zod 4 + Solidity 0.8.28 (GameResolver.sol existente) / 0.8.36+ (nuevos contracts) + Hardhat 3.12.x + OpenZeppelin v5.7.x/upgradeable + rocketh 0.19.x. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
 
 # Add Game — End-to-End Guide
 
@@ -192,7 +192,7 @@ Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tien
 | 13 | **Animations sin `prefers-reduced-motion` respect** | Accesibilidad WCAG 2.2 rota, posibles síntomas físicos en usuarios | Nunca saltarse §11 checklist. Usar `document.documentElement.dataset.reduceMotion` (NO media query directa). Cross-ref `accessibility` skill |
 | 14 | **`import { motion } from 'framer-motion'`** post-Q2 | Bundler warning / eventual break | Usar `import { motion, AnimatePresence } from 'motion/react'` — rebrand definitivo Q2 2026 (cross-ref `apple-experience`) |
 | 15 | **`RandomSeedFulfilled`** en listener VRF | Event nunca dispara — duelo se queda bloqueado | Usar `RandomnessFulfilled` (PR #401). Verificar en ABI de VRF contract en Saigon antes de deploy |
-| 16 | **Solidity 0.8.36+ default EVM** — `osaka` (2026-04) por defecto, `amsterdam` experimental | `evmVersion` implicito puede no coincidir con Ronin | Explicitar `evmVersion` en `hardhat.config.ts`. Ronin usa EVM compatible con post-L2 hardfork 2026-05-12. Ver [Solidity 0.8.36 release](https://github.com/argotorg/solidity/releases/tag/v0.8.36). Hardhat 3.11.x soporta Amsterdam experimental. |
+| 16 | **Solidity 0.8.36+ default EVM** — `osaka` (2026-04) por defecto, `amsterdam` experimental | `evmVersion` implicito puede no coincidir con Ronin | Hardhat 3.x solc no soporta preset `amsterdam`; no es necesario explicitar `evmVersion` para Ronin L2 (compatible con OP Stack post-hardfork). Ver [rules.yaml](references/rules.yaml) §evm-version-explicit. |
 
 ---
 
@@ -267,13 +267,17 @@ Source: [Hardhat 3.12.0 release](https://github.com/NomicFoundation/hardhat/rele
 | `--grep-exclude` flag for negative test filtering | Bajo — útil para tests que excluyen suites específicas | Oportunista: `npx hardhat test --grep-exclude "slow"` |
 | `--grep` regex improvements | Bajo — mejor soporte regex en filter | Sin acción |
 
-## 9D. Solidity 0.8.37 — Latest Compiler
+## 9D. Solidity Compiler — GameResolver vs New Contracts
+
+- **Existing GameResolver.sol**: `pragma solidity 0.8.28` (keep as-is — existing contract, verificado en codebase)
+- **New game contracts going forward**: `pragma solidity 0.8.36+` (pin to latest stable)
+- Ronin L2 post-hardfork (2026-05-12) usa EVM compatible OP Stack, compatible con ambas versiones.
 
 Source: [Solidity 0.8.37 release](https://github.com/ethereum/solidity/releases).
 
 | Cambio | Impacto CryptoDuels | Acción |
 |--------|-------------------|--------|
-| 0.8.31+ default EVM = `osaka` | Si hardhat.config NO explicita `evmVersion`, se compila con EVM por defecto | **OBLIGATORIO**: explicitar `evmVersion` en `hardhat.config.ts` para Ronin L2 post-hardfork (2026-05-12) |
+| 0.8.31+ default EVM = `osaka` | Si hardhat.config NO explicita `evmVersion`, se compila con EVM por defecto | **NO es necesario** explicitar `evmVersion` para Ronin L2 (Hardhat 3.x solc no soporta `amsterdam`, Ronin usa EVM compatible OP Stack). Ver [rules.yaml](references/rules.yaml) §add-game/evm-version-explicit. |
 | 0.8.36: experimental `amsterdam` EVM | Soporte Experimental — hardhat 3.12.x lo soporta via `network.hardfork` | Sin accion; monitorear stable |
 | 0.8.35: `erc7201` builtin namespace hash | Namespaced storage — util para resolvers multi-juego evitar colisiones storage | Oportunista — usar si se refactoriza GameResolver storage layout |
 

@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-08-10 — Motion 13.1.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-08-11 — Motion 13.1.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -81,6 +81,8 @@ import * as motionClient from 'motion/react-client'; // RSC entrypoint for Serve
 ```
 
 > `motion/react-m` is the official preferred way to import lightweight `m` since Motion 12. Context sharing between `/m` and main entry points works since 12.39.0+.
+>
+> **⚠️ BREAKING 13.0.0 — `@emotion/is-prop-valid` removed**: Motion no longer bundles `@emotion/is-prop-valid`. When using `styled` from emotion with `motion`, props now pass through to the DOM unfiltered. Wrap your app with `<MotionConfig isValidProp={isPropValid}>` (import `isPropValid` from `@emotion/is-prop-valid`) to restore filtering. Source: [Upgrade Guide § 13.0](https://motion.dev/docs/react-upgrade-guide#130)
 >
 > **RSC pattern**: `motion/react-client` is the React Server Components entrypoint. Import it in Server Components to avoid client-side bundle leak. `* as m` works inside RSC boundaries since Motion 12 — client-only code is tree-shaken automatically.
 
@@ -492,8 +494,7 @@ Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade 
 ### Motion 13.1 — Reorder Features (NEW)
 - **Multidimensional Reorder** (13.1.0) — Reorder works in both axes simultaneously.
 - **Automatic axis detection** (13.1.0) — Reorder detects axis from content.
-- **RTL support** (13.1.0) — Reorder works with right-to-left text direction.
-Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1310)
+- **RTL support** (13.1.0) — Reorder works with right-to-left text direction (casino table Spanish). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1310)
 
 ### Motion 13.0 — Breaking Change, SVG Fix
 - **`@emotion/is-prop-valid` removed** (13.0.0) — CSS-in-JS filtered props no longer auto-filtered. For Styled Components/Emotion: `<MotionConfig isValidProp={isPropValid}>`. **CryptoDuels unaffected** (uses Tailwind v4, not CSS-in-JS). Source: [React upgrade guide](https://motion.dev/docs/react-upgrade-guide#130)

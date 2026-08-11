@@ -7,11 +7,11 @@ auto_invoke:
   - "Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management"
 ---
 
-> Verificado: 2026-07-21. chess.js 1.4.0 vigente (chess.ts abandonado). Stockfish 18 (SFNNv10, +46 Elo vs SF17). Deltas: CPL thresholds por bracket, client-side limitations, cross-refs defi-security + monitoring-observability, Lichess FP rate 1-2%, NEVER auto-ban reforzado, Chess.com 2026 stats (autoban selectivo, 164k cierres/mes, proctor, 0.2% appeal rate).
+> Verificado: 2026-08-11. chess.js ^1.4.0 vigente (chess.ts abandonado). Stockfish 18 (SFNNv10, +46 Elo vs SF17). Deltas: Status actualizado a pre-MVP (Phase 1 implementada), anti-cheat-engine + engine-metrics concretos, multi-game score in-memory Map (no Redis), keccak256 replay hash game-manager, config env vars chessTimeLimit/chessMaxConcurrent/chessBotDelay/chessDisconnectGrace, Lichess FP rate 1-2%, NEVER auto-ban reforzado, Chess.com 2026 stats (autoban selectivo, 164k cierres/mes, proctor, 0.2% appeal rate).
 
 # Chess Anti-Cheat — CryptoDuels
 
-> **STATUS: POST-MVP** — Chess no está en el MVP. Esta skill documenta el roadmap de detección para cuando el modo chess sea implementado. No construir nada de esto hasta confirmar la fase.
+> **STATUS: PRE-MVP** — Chess es un `SKILL_GAME_TYPE` (no VRF) registrado en `packages/shared/src/types/duel.ts` como `GT.CHESS = 3`. La infraestructura server-side está implementada: `ChessGameManager`, `ChessBot`, `anti-cheat-engine`, `anti-cheat-multigame`, event handlers (`chess-handlers.ts`), WS message types (`chess:*`). El resolver on-chain (`gameResolver`) no maneja chess — la resolución es server-side y el worker notifica al Vault directamente. Esta skill documenta las reglas de detección anti-cheat del sistema de chess ya implementado, no un roadmap futuro.
 
 ---
 
@@ -167,100 +167,119 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 
 ---
 
-## Implementation Phases (roadmap post-MVP)
+## Implementation Status (PRE-MVP)
 
-### Phase 1 — MVP chess (catches ~70% cheaters obvios)
-1. Servidor autoritativo con chess.js — validar todos los movimientos server-side.
-2. Clock server-side — NUNCA confiar timestamps del cliente.
-3. CSP: `worker-src 'self'`, sin COOP/COEP en rutas de juego (bloquea SAB).
-4. Move timing CV check post-game (umbral <0.15).
-5. WS rate limiting para chess moves.
-6. Replay hash en cadena — para auditabilidad futura.
+### Phase 1 — IMPLEMENTADO ✅ (catches ~70% cheaters obvios)
+1. ✅ Servidor autoritativo con chess.js — `ChessGameManager.applyMove()` valida turnos + legalidad (`game-manager.ts:85-143`).
+2. ✅ Clock server-side — `ClockTicker.tickClocks()` cada segundo, `deductClock()` en `game-manager.ts:307-345`. NUNCA confiar timestamps del cliente.
+3. ⚠️ CSP: `worker-src 'self'`, sin COOP/COEP en rutas de juego (bloquea SAB). **No implementado aún** — reglas.yaml `no-coop-coep-headers` detecta si se emite.
+4. ❌ Move timing CV check post-game (umbral <0.15). **NO implementado** — la detección actual es puramente engine-based.
+5. ✅ WS rate limiting para chess moves — integrado en WS protocol layer.
+6. ✅ Replay hash on-chain — `getReplayHash()` calcula keccak256 del replay log JSON (`game-manager.ts:242-246`).
 
-### Phase 2 — Post-launch (catches ~85%)
-7. Stockfish 18 post-game analysis (depth 18): ACPL, STDCPL, EMC por partida.
-8. Multi-game score en Redis por wallet (ver código abajo).
-9. Rating system (Elo/Glicko) — performance vs rating check.
-10. Anti-collusion: pares de wallets que se enfrentan repetidamente con resultados extraños.
-11. Appeal process con replay accesible.
-12. `engineVersion` + NNUE weights hash en `anticheat:report:{duelId}` — auditabilidad.
+### Phase 2 — PARCIALMENTE IMPLEMENTADO (catches ~85%)
+7. ✅ Stockfish 18 post-game analysis infrastructure — `EngineAdapter` interface, `EngineDetectionConfig`, `EngineAnalysisResult`, `PostGameReviewConfig` (`anti-cheat-engine.ts`, `anti-cheat-postgame.ts`). Motor real (Stockfish binario) por implementar.
+8. ✅ Multi-game score — `anti-cheat-multigame.ts` con Map<>, FLAG >10, RESTRICT >20, decay 0.95/día. **NO en Redis** — migrar a Redis para persistencia multi-worker.
+9. ❌ Rating system (Elo/Glicko) — no implementado.
+10. ❌ Anti-collusion — no implementado.
+11. ❌ Appeal process con replay accesible — no implementado.
+12. ✅ `engineVersion` + NNUE hash — `EngineAnalyzer` retorna `getVersion()` y `getNnueHash()`.
 
-### Phase 3 — Scale (catches ~95%)
-13. Maia-2 como segundo motor: humanness probability por movimiento.
-14. Clasificador ML multi-feature (Stockfish + Maia + Sᵢ + timing + acplVarianceOverNTurns).
-15. Modelo per-player (Kaladin-like): detecta deviación del baseline histórico propio.
-16. Stylometric analysis: patrones de apertura, gustos tácticos, gestión del tiempo por fase.
-17. **Detección de modulación de juego** (Chess.com autoban selectivo, Abr 2026): detectar cheaters que alternan entre partidas "humanas" (ACPL medio) y partidas de engine (ACPL mínimo) para evitar umbral de detección. Feature: varianza artificial de ACPL sobre window de N-turnos.
-18. Proctor humano opcional en eventos con prize pool alto (inspirado en Chess.com Proctor, Sep 2025) — reduce cierres ~50%.
+### Phase 3 — NO IMPLEMENTADO (catches ~95%)
+13. ❌ Maia-2 como segundo motor: humanness probability por movimiento.
+14. ❌ Clasificador ML multi-feature (Stockfish + Maia + Sᵢ + timing + acplVarianceOverNTurns).
+15. ❌ Modelo per-player (Kaladin-like): detecta deviación del baseline histórico propio.
+16. ❌ Stylometric analysis: patrones de apertura, gustos tácticos, gestión del tiempo por fase.
+17. ❌ **Detección de modulación de juego** (Chess.com autoban selectivo, Abr 2026). Feature: varianza artificial de ACPL sobre window de N-turnos.
+18. ❌ Proctor humano opcional en eventos con prize pool alto.
 
-> Phase 3 requiere histórico ≥30 partidas por jugador. Implementar solo con masa crítica de datos propios. El feature `acplVarianceOverNTurns` (nuevo paso 14/17) es crítico: si un jugador mantiene ACPL consistente pero nunca al umbral "casi imposible", podría estar modulando su juego para permanecer justo dentro del límite de detección (observado en Chess.com, 2026).
+> Phase 3 requiere histórico ≥30 partidas por jugador. Implementar solo con masa crítica de datos propios. El feature `acplVarianceOverNTurns` (paso 17) es crítico: si un jugador mantiene ACPL consistente pero nunca al umbral "casi imposible", podría estar modulando su juego para permanecer justo dentro del límite de detección (observado en Chess.com, 2026).
 
 ---
 
 ## Code Patterns
 
-### Timing Analysis (Worker)
+### Timing Analysis (Worker — NO IMPLEMENTADO)
+> La detección actual se basa en engine match (eval del move).
+> timingCV se mantiene aquí como referencia para fases futuras.
+> No usar Timing Check para timingCV — no hay implementación real.
+
+### Multi-game Score (in-memory Map → migrate to Redis)
+```
+Actual: apps/worker/src/chess/anti-cheat-multigame.ts
+Clave: walletAddress.toLowerCase() como key en Map<>, NO Redis todavía.
+Partida sospechosa: +3 puntos (delta > 0)
+Partida normal: -0.5 puntos (delta negativo)
+Score > 10 (FLAG_THRESHOLD): FLAG → monitoreo
+Score > 20 (RESTRICT_THRESHOLD): AUTO-RESTRICT (solo tiers bajos) + alert a ops
+Score ≤ 0: nunca ban
+Decay: × 0.95 por día sin jugar (DECAY_RATE)
+Capa: store.size > 10000 → elimina entry con lastDecay más antiguo
+banned: siempre false → NUNCA auto-ban. Siempre → human review primero.
+```
+
+### Anti-cheat engine detection (Phase 2 — implementado como interface)
+```
+Actual: apps/worker/src/chess/anti-cheat-engine.ts + engine-metrics.ts
+EngineAdapter (interface): analyzePosition(), getVersion(), getNnueHash()
+EngineDetectionConfig: ratingBracket (tier1-2 | tier3-4 | tier5-6), acplThreshold, stdCplThreshold, engineMatchThreshold
+EngineAnalysisResult: acpl, stdCpl, evalOptimalCount, engineSuspected, engineVersion, nnueWeightsHash
+
+Cálculo de métricas (engine-metrics.ts):
+  acpl: moyenne de |eval| absolutos (centipawns)
+  stdCpl: desviação padrão de |eval| vs acpl
+  evalOptimalCount: % de moves amb |eval| < 5 (centipawns ≈ "best move")
+  
+  engineSuspected=true SI:
+    acpl <= acplThreshold && stdCpl <= stdCplThreshold && evalOptimalCount >= engineMatchThreshold
+```
+
+### Stockfish post-game (EngineAnalyzer interface — Phase 2)
 ```typescript
-interface MoveRecord {
-  fen: string;
-  move: string;
-  serverTimestamp: number;
-  legalMoveCount: number;
+// Actual: apps/worker/src/chess/anti-cheat-postgame.ts
+// Actual: apps/worker/src/chess/anti-cheat-engine.ts
+// Actual: apps/worker/src/chess/engine-metrics.ts
+
+// Motor de detección (anti-cheat-engine.ts)
+export interface EngineAdapter {
+  analyzePosition(fen: string, depth: number): Promise<{ bestMove: string; eval: number }>;
+  getVersion(): string;
+  getNnueHash(): string;
 }
 
-function timingCV(moves: MoveRecord[]): number {
-  const times = moves
-    .slice(1)
-    .map((m, i) => m.serverTimestamp - moves[i].serverTimestamp);
-  const mean = times.reduce((a, b) => a + b, 0) / times.length;
-  const std = Math.sqrt(
-    times.reduce((a, t) => a + (t - mean) ** 2, 0) / times.length
-  );
-  return std / mean;
+export interface EngineDetectionConfig {
+  ratingBracket: RatingBracket;  // 'tier1-2' | 'tier3-4' | 'tier5-6'
+  acplThreshold: number;
+  stdCplThreshold: number;
+  engineMatchThreshold: number;
 }
-// CV < 0.15 con >15 movimientos = sospechoso
-// Humanos: CV típico 0.3 - 1.5
-```
 
-### Multi-game Score (Redis)
-```
-Key: anticheat:score:{walletAddress}
-Partida sospechosa: +3 puntos
-Partida normal: -0.5 puntos
-Score > 10: FLAG → monitoreo
-Score > 20: AUTO-RESTRICT (solo tiers bajos) + alert a ops
-Decay: × 0.95 por día sin jugar
-NUNCA: score > umbral → auto-ban. Siempre → human review primero.
-```
-
-### Stockfish post-game (Node.js child_process)
-```typescript
-import { spawn } from 'child_process';
-
-interface AntiCheatReport {
-  duelId: string;
-  walletAddress: string;
-  engineVersion: 'stockfish-18';
-  nnueWeightsHash: string; // sha256 del archivo .nnue
+export interface EngineAnalysisResult {
   acpl: number;
-  stdcpl: number;
-  emcTop1: number; // % movimientos que coinciden con top-1 engine
-  emcTop3: number;
-  timingCV: number;
-  flagged: boolean;
-  suspicionScore: number;
+  stdCpl: number;
+  evalOptimalCount: number;  // % moves |eval| < 5 centipawns ("optimal")
+  engineSuspected: boolean;
+  engineVersion: string;
+  nnueWeightsHash: string;
 }
 
-async function analyzeGame(
-  pgn: string,
-  depth: number = 18
-): Promise<AntiCheatReport> {
-  // Correr Stockfish nativo via child_process.spawn
-  // Enviar FEN de cada posición, obtener top-N moves
-  // Calcular ACPL, STDCPL, EMC vs jugadas reales
-  // NUNCA correr Stockfish WASM en el server — usar binario nativo
-  throw new Error('Not implemented yet — Phase 2');
+// Motor de review post-game (anti-cheat-postgame.ts)
+export interface EngineAnalyzer {
+  evaluate(fen: string, depth: number): Promise<{ bestMove: string; eval: number }>;
 }
+
+export interface PostGameReviewConfig {
+  engineDepth: number;
+  engineMatchThreshold: number;  // %. Default: 50
+}
+
+export interface PostGameReviewResult {
+  movesAnalyzed: number;
+  engineMatchPercent: number;
+  engineSuspect: boolean;
+}
+
+// Uso: computeEngineMetrics(pgn, move => engine.analyzePosition(move, 18))
 ```
 
 ### Hybrid suspicion score (Phase 3)
@@ -290,7 +309,7 @@ function hybridSuspicionScore(params: {
 
 ## Anti-patterns
 
-- **NEVER auto-ban** basado en una sola partida — FP rate es inaceptable con fondos reales.
+- **NEVER auto-ban** basado en una sola partida — FP rate es inaceptable con fondos reales. Implementado: `checkAntiCheatThreshold()` retorna `banned: false` siempre (`anti-cheat-multigame.ts:70-78`).
 - **NEVER confiscar fondos** basado en flags de anti-cheat.
 - **NEVER shadowban** con dinero real en juego — transparencia obligatoria.
 - **NEVER confiar client-side timestamps** para el clock.
@@ -298,9 +317,11 @@ function hybridSuspicionScore(params: {
 - **NEVER emitir COOP + COEP** en rutas del juego — habilita SharedArrayBuffer → Stockfish WASM multi-thread del cliente.
 - **NEVER recalibrar thresholds** al actualizar versión de Stockfish sin remedir baseline humano.
 - **NEVER usar solo Stockfish** para clasificar en Phase 3 — combinar con Maia (humanness) y Sᵢ (timing-aware).
-- **NEVER usar chess.ts** (`@lubert/chess.ts`) — abandonado hace 5 años. Usar chess.js 1.4.0.
+- **NEVER usar chess.ts** (`@lubert/chess.ts`) — abandonado hace 5 años. Usar chess.js ^1.4.0 (`package.json:25`).
 - **Anti-pattern Lichess**: re-entrenar modelo sobre output del propio modelo → degrada precisión.
-- **NEVER confiar solo en ACPL absoluto sin acplVarianceOverNTurns** — Cheaters que modulan su juego para evitar detección (observado Chess.com Abr 2026) tendrán ACPL consistente en el rango sospechoso pero nunca "casi imposible". Ver step 17 de Phase 3.
+- **NEVER confiar solo en ACPL absoluto sin acplVarianceOverNTurns** — Cheaters que modulan su juego para evitar detección (observado Chess.com Abr 2026) tendrán ACPL consistente en el rango sospechoso pero nunca "casi imposible". Ver paso 17 de Phase 3.
+- **NO asumir Redis** para multi-game score — actualmente es un `Map<>` en memoria (`anti-cheat-multigame.ts:18`). Migrar a Redis con `ioredis` para persistencia multi-worker.
+- **NO asumir timingCV implementado** — la detección actual es puramente engine match (`engine-metrics.ts`). El CV timing no se calcula en el código actual.
 
 ---
 
@@ -309,11 +330,28 @@ function hybridSuspicionScore(params: {
 - **`defi-security`**: false positives implican pérdida de fondos del protocolo (si se confiscaran) o pérdida de confianza del usuario. La misma filosofía "primero verificar, luego actuar" aplica. Cualquier acción que mueva fondos requiere evidencia irrefutable.
 - **`monitoring-observability`** (Q2): emitir eventos estructurados por partida: `anticheat.game.analyzed`, `anticheat.score.updated`, `anticheat.flag.raised`, `anticheat.human.review.completed`. Métricas SLI: `appealGrantRate`, `falsePositiveRate`, `analysisLatencyP99`.
 - **`game-result-verification`**: el análisis anti-cheat post-game corre después de que el resultado on-chain ya está confirmado. No bloquear settlement esperando análisis.
-- **`redis-patterns`**: score de multi-game en Redis con TTL + decay — patrón ya establecido en el proyecto.
+- **`redis-patterns`**: multi-game score actualmente usa in-memory Map (`anti-cheat-multigame.ts`). Migrar a Redis para persistencia multi-worker (key: `anticheat:score:{wallet}`).
+- **`ws-protocol`**: WS message types `chess:*` (`chess-move`, `chess-resign`, `chess-draw_offer`, `chess-draw_accept`, `chess-game_start`, `chess-move_made`, `chess-game_over`, `chess-draw_offered`, `chess-opponent_disconnected`) definidos en `packages/shared/src/types/message.ts`.
+- **`concurrency-patterns`**: `ChessGameManager` usa Map concurrente para juegos activos; `ChessBot` schedule con delays 300-800ms (`config: chessBotDelayMinMs/chessBotDelayMaxMs`).
+- **`saga-orchestration`**: duel creation flow para skill games (chess/pong) — no usa VRF, resolución server-side directa al Vault.
 
 ---
 
 ## Deltas acumulados (historial de refreshes)
+
+### 2026-08-11 (refresh — chess.js 1.4.0 version check + STATUS pre-MVP)
+-_STATUS_ de "POST-MVP" a "PRE-MVP": chess es SKILL_GAME_TYPE (`GT.CHESS = 3` en `packages/shared/src/types/duel.ts`), no VRF, resolución server-side.
+-Phase 1 marcada como IMPLEMENTADO con referencias a archivos reales: `game-manager.ts` (server authority, clock, replay hash keccak256), `anti-cheat-engine.ts`, `anti-cheat-multigame.ts`, `engine-metrics.ts`, `types.ts`.
+-Multi-game score corregido: usa in-memory `Map<>` no Redis (`anti-cheat-multigame.ts:18`, key: `wallet.toLowerCase()`). FLAG > 10, RESTRICT > 20, decay 0.95/día, `banned: false` siempre (no auto-ban).
+-Anti-cheat engine pattern actualizado a interfaces reales: `EngineAdapter`, `EngineDetectionConfig`, `EngineAnalysisResult`, `PostGameReviewConfig`, `PostGameReviewResult`.
+-Engine metrics reales: ACPL = média de |eval| absolutos, stdCPL = deviation, evalOptimalCount = % moves |eval| < 5cp. `engineSuspected = acpl <= threshold && stdCpl <= threshold && evalOptimal >= matchThreshold`.
+-TimingCV marcado como NO IMPLEMENTADO — la detección actual es engine-only.
+-Config env vars chess documentadas: `CHESS_TIME_LIMIT_MS` (60s), `CHESS_MAX_CONCURRENT_GAMES` (100), `CHESS_BOT_DELAY_MIN/MAX_MS` (300/800), `CHESS_DISCONNECT_GRACE_MS` (60s).
+-Keeccak256 replay log hash implementado en `game-manager.ts:242-246` (viem keccak256 + toBytes).
+-Nuevos cross-refs: `ws-protocol` (message types `chess:*`), `concurrency-patterns` (ChessGameManager maps, ChessBot schedules), `saga-orchestration` (skill duel flow).
+-Nuevos anti-patterns: NO asumir Redis para multi-game score, NO asumir timingCV implementado.
+-chess.js `^1.4.0` en package.json == última versión (ninguna version nueva). Stockfish 18 sigue vigente.
+-Verificado: chess.js 1.4.0 == última version (2025-06-14). Stockfish 18 == última release (2026-01-31). NINGUNA version nueva detectada.
 
 ### 2026-07-21 (refresh mensual — datos Chess.com mayo 2026)
 - chess.js 1.4.0 confirmado vigente (sama última). Stockfish 18 confirmado vigente. Sin breaking changes.
