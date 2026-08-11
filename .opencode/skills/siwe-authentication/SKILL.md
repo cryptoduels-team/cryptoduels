@@ -32,7 +32,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-07-28 (viem 2.55.10; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWX propuesto por Reown — no aplica a CryptoDuels)
+> Verificado: 2026-08-11 (viem 2.55.13; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; wagmi v3 connector management breaking pero no urgente; ws 8.21.3 security fix)
 
 ## Context Economy
 
@@ -61,10 +61,11 @@ metadata:
 | `siwe` npm | Requires `ethers.js`. Heavier. Uses `SiweMessage` class. |
 | `viem/siwe` | Pure viem. Zero extra dependencies. **Use this.** |
 
-CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.55.10.
+CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.55.13.
 
 > **siwe-parser 3.0.0 (npm):** Lanzada 2026-07 — `validate()` eliminado en favor de `verify()`. CryptoDuels ya usa `viem/siwe`'s `verifySiweMessage()`, no el npm `siwe` package — sin breakage. Reference: <https://github.com/spruceid/siwe/releases/tag/siwe-parser-v3.0.0> — no aplica a CryptoDuels pero util para ecosistema.
 > **SIWX notice (Reown, 2026):** Reown recomienda migrar de SIWE a SIWX (multichain: EVM + Solana + Bitcoin). CryptoDuels es Ronin-only y no usa Reown AppKit — SIWE es correcto aquí. Re-evaluar si adoptamos auth cross-chain.
+> **wagmi v3 (3.7.x):** Connector management breaking — batteries-included removed, connectors as peer deps. Import path changes pero runtime API compatible. No urgente para CryptoDuels (no usamos connectors custom que requieran v3). Re-evaluar post-MVP o cuando necesitemos nuevos connectors (Safe, WalletConnect). Reference: <https://wagmi.sh/react/guides/migrate-from-v2-to-v3>
 
 ```typescript
 import {
@@ -145,7 +146,8 @@ const valid = await verifySiweMessage(publicClient, {
 | ERC-6492 (pre-deployment) | `blockTag: "latest"` — el contract aún no está deployed |
 | Testing/development | Sin pinning — más flexible |
 
-> **viem 2.55.10 note:** (also backported from 2.55.4 via <https://github.com/wevm/viem/pull/4858>) Expiring nonces ahora default a timestamps random en el pasado para `validAfter` — evita race conditions donde el nonce se consume ANTES de que el client lo envíe.
+> **viem 2.55.13 — nonce expiring fix (#4967):** Previene nonce consumption cuando chain prep selecciona un nonce expirando. Mejora la confiabilidad del endpoint `/auth/nonce`. Reference: <https://github.com/wevm/viem/releases/tag/viem%402.55.13>
+> **viem 2.55.11 — withRetry hanging fix (#4949):** Previene hanging cuando retry callback throws. Relevante para EIP-1271 verify en SIWE bajo red defectuosa. Reference: <https://github.com/wevm/viem/releases/tag/viem%402.55.11>
 
 > **viem 2.55.1 note:** EIP-1898 blockHash pinning añadido a `verifySiweMessage`. <https://github.com/wevm/viem/pull/4823>
 
@@ -327,7 +329,7 @@ If the player switches wallet in the Ronin Wallet extension (triggers `accountsC
 
 ## 7. WebSocket Authentication
 
-> **WS transport layer**: For WS server setup, close codes, heartbeat, session map, and the full SIWE handshake in the WS context, see [`ws-protocol`](../ws-protocol/SKILL.md). This section covers the auth pattern principles that apply regardless of transport.
+> **WS transport layer:** For WS server setup, close codes, heartbeat, session map, and the full SIWE handshake in the WS context, see [`ws-protocol`](../ws-protocol/SKILL.md). This section covers the auth pattern principles that apply regardless of transport.
 
 **Pattern: post-connect first-message** (not query param — avoids log leakage).
 
@@ -350,6 +352,15 @@ Key rules:
 - Log address (not token) after successful auth
 
 Full implementation with eviction + cleanup: `references/implementation-examples.md` → `ws-auth.ts`
+
+### WS Server — Security Update (ws 8.21.3)
+
+ws 8.21.3 incluye security fixes relevantes para SIWE/WSS:
+
+- **permessage-deflate fix:** Server now rejects offers where `client_max_window_bits < configured`. Previene race condition de fragment counter que podría causar DoS. Reference: <https://github.com/websockets/ws/commit/e97a20eaa6f2ad7969419eed732a506453251eb9>
+- **Fragment counter race condition fixed** (8.21.2/8.21.3): <https://github.com/websockets/ws/commit/18bcb11afa5ecebb7b1e33fc359acd5b7c7fcc9b>
+
+**Recomendación:** Asegurar `ws` ≥ 8.21.3 en `apps/worker/package.json` y configurar `clientMaxWindowBits` explícitamente si se usa permessage-deflate.
 
 ---
 
@@ -516,7 +527,7 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 | Assume SIWE = ECDSA only | EIP-1271 (contract wallets) and future EIP-7702 require `verifySiweMessage` not raw `ecrecover` |
 | Combine "Connect Wallet" + "Sign In" in one click | Breaks WalletConnect deep linking on iOS — 2 separate steps; pre-fetch nonce on render so the sign click is a single deep-link op |
 | Stateless nonce (iron-session / cookie without server tracking) | Stateless sessions don't invalidate nonces — replay attacks remain possible; use Redis GETDEL |
-| `useSignMessage({ message })` (wagmi v1 style) | wagmi v2: message is passed at call time — `signMessageAsync({ message })`, not to the hook |
+| `useSignMessage({ message })` (wagmi v1 style) | wagmi v2/v3: message is passed at call time — `signMessageAsync({ message })`, not to the hook |
 | CSRF token as SIWE nonce (NextAuth pattern) | Acceptable in NextAuth setups; CryptoDuels uses dedicated `/auth/nonce` endpoint for cleaner audit trail |
 
 > Session-specific anti-patterns (token storage, refresh rotation, wallet change) are in Section 6.

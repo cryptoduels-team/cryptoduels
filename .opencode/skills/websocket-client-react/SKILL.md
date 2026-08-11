@@ -36,21 +36,28 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-08-04 — React 19.2 (useEffectEvent estable, Activity API, Performance Tracks), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, wagmi v3 migration guide publicado. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-08-11 — React 19.2.8 (useEffectEvent estable, Activity API, Performance Tracks), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, wagmi v3 migration guide publicado. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## 0. Versions & Last Update
 
 | Library | Current | Latest | Changed |
 |---------|---------|--------|---------|
-| ws | 8.21.1 ✓ | 8.21.1 | `maxBufferedChunks`/`maxFragments` reduction + DoS fix (#1965) |
-| viem | 2.55.10 ✓ | 2.55.10 | Patches menores (sin impacto cliente WS) — see [2.55.5](https://github.com/wevm/viem/releases/tag/viem%402.55.5) multicall batching, [2.55.7](https://github.com/wevm/viem/releases/tag/viem%402.55.7) `fromBlobs` fix, [2.55.10](https://github.com/wevm/viem/releases/tag/viem%402.55.10) EIP-7702 `yParity` fix |
+| ws | 8.21.3 ✓ | 8.21.3 | Security fixes: permessage-deflate `client_max_window_bits` validation (#1970), fragment counter race condition (#1968). See [ws 8.21.3](https://github.com/websockets/ws/releases/tag/v8.21.3) |
+| viem | 2.55.13 ✓ | 2.55.13 | Patches menores: nonce expiring fix (#4967), withRetry hanging fix (#4949). Impacto minimo en cliente WS — ver [2.55.11](https://github.com/wevm/viem/releases/tag/viem%402.55.11), [2.55.13](https://github.com/wevm/viem/releases/tag/viem%402.55.13) |
 | wagmi | 2.x ✓ | 3.x | v3 released — shifts from batteries-included to fine-grained connector deps. Minimum TS 5.9.3. See [migrate-from-v2-to-v3](https://wagmi.sh/react/guides/migrate-from-v2-to-v3). For CryptoDuels: WS hook is wagmi-agnostic; `useAccount`/`useSignMessage`/`useReadContract` APIs remain stable across v2→v3. Plan upgrade when ready for connector management changes. |
 | TanStack Query | 5.101.4 ✓ | 5.101.4 | `partialMatchKey` array perf fix (#11084) |
 
-### breaks ws 8.21.1
+### breaks ws 8.21.3
 
-- `maxBufferedChunks` y `maxFragments` default values reducidos. Fragmentos vacios ahora cuentan hacia el limite — si el worker envia ws.messages fragmentadas (partidas por el protocolo), el nuevo limite podria rechazar fragmentos vacios (según [a2f4e7c046c](https://github.com/websockets/ws/commit/a2f4e7c046c2112bbce6fef39a083dac77d6f0d2)). Si se produce un problema: asegurar que `perMessageDeflate: false` en client-side (por defecto en ws.js) y revisar que los mensajes no se fragmenten. No afecta al hook cliente en React porque WebSockets nativos del browser no exponen el limite de fragmentos.
+- ws 8.21.3: security fix para permessage-deflate `client_max_window_bits` validation ([e97a20e](https://github.com/websockets/ws/commit/e97a20eaa6f2ad7969419eed732a506453251eb9)). Mejora de seguridad para el lado servidor — no afecta al hook cliente en React porque WebSockets nativos del browser no pasan por ws.
+- ws 8.21.2/8.21.3: fixed fragment counter race condition ([18bcb11](https://github.com/websockets/ws/commit/18bcb11afa5ecebb7b1e33fc359acd5b7c7fcc9b)). Race condition en el conteo de fragmentos — aplica a infraestructura del worker ws server, no al hook cliente de React.
+- ws 8.21.1: `maxBufferedChunks` y `maxFragments` default values reducidos. Fragmentos vacios ahora cuentan hacia el limite — si el worker envia ws.messages fragmentadas (partidas por el protocolo), el nuevo limite podria rechazar fragmentos vacios (según [a2f4e7c046c](https://github.com/websockets/ws/commit/a2f4e7c046c2112bbce6fef39a083dac77d6f0d2)). Si se produce un problema: asegurar que `perMessageDeflate: false` en client-side (por defecto en ws.js) y revisar que los mensajes no se fragmenten. No afecta al hook cliente en React porque WebSockets nativos del browser no exponen el limite de fragmentos.
 - ws 8.21.0: vulnerability de memory exhaustion DoS fija por Nadav Magier [2b2abd458a1b6](https://github.com/websockets/ws/commit/2b2abd458a1b647d0b6033bd62a619c36189839a). Aplicable a infraestructura del worker (servidor ws), no al hook cliente de React.
+
+### viem patches
+
+- #4967 (2.55.13): nonce expiring fix — manejo correcto de expiracion de nonces. Impacto minimo en WS cliente (el WS maneja su propio ciclo de auth, no depende de viem nonces). Ver [viem 2.55.13](https://github.com/wevm/viem/releases/tag/viem%402.55.13).
+- #4949 (2.55.11): withRetry hanging fix — mejora la fiabilidad de retry operations. Impacto indirecto: si el hook cliente usa viem operations de fondo (p.ej. para on-chain reads post-auth), retry es mas fiable. Ver [viem 2.55.11](https://github.com/wevm/viem/releases/tag/viem%402.55.11).
 
 ### TanStack Query perf fix
 

@@ -42,7 +42,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-08-04 (Wagmi v2.x, viem 2.55.10 — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009)
+> Verificado: 2026-08-11 (Wagmi v2.x, viem 2.55.x — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; viem 2.55.11-13 sin cambios relevantes para approval)
 
 > **Breaking: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0 cambio critico: ERC-20 token actions ahora resuelven simbolo desde `Client.tokens[]` array, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
 
@@ -130,7 +130,7 @@ However, any direct `client.token.getBalance({ account, token: "usdc" })` call (
 | 2.55.8 | Zone E metadata, added `separators` for Zone E ([PR #4891](https://github.com/wevm/viem/pull/4891)) | Tempo experimental — sin impacto |
 | 2.55.10 | `Addresses.validatorV2` for Tempo Validator Config V2 ([PR #4873](https://github.com/wevm/viem/pull/4873)) | Tempo experimental — sin impacto |
 
-**viem 2.55.10 es la ultima version estable** (proyecto tiene `"viem": "^2.55.10"`).
+**viem 2.55.13 es la ultima version estable** (proyecto tiene `"viem": "^2.55.11"`). Patch releases 2.55.11-2.55.13: nonce consumption fix (#4967, #4980) — no afecta approval flows.
 
 ---
 

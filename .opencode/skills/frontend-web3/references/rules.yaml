@@ -15,14 +15,14 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@^2.55.8"
-    description: "viem debe ser ^2.55.8+ — workspace pin verificado, latest 2.55.10, verificado 2026-08-04"
+    description: "viem debe ser ^2.55.8+ — workspace pin verificado, latest 2.55.13, verificado 2026-08-11"
     severity: error
 
   - id: frontend-web3/tanto-widget-version
     type: version
     target: "apps/web/package.json"
     expect: "@sky-mavis/tanto-widget@^0.0.5"
-    description: "tanto-widget debe ser ^0.0.5 — pin verificado 2026-05-15"
+    description: "tanto-widget debe ser ^0.0.5 — pin verificado 2026-05-15. 0.0.6 disponible en GitHub releases, no en NPM"
     severity: warn
 
   # --- Anti-patterns ---
