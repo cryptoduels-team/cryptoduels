@@ -7,7 +7,7 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-08-04. Full CVE catalog: references/cves-2026.md.
+  Last updated: 2026-08-11. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -229,7 +229,11 @@ Real-world: Gala Games $216M, Klever $486M, Flooring Protocol — all insufficie
 2. `inDuel[player] == true` iff player has ACTIVE duel
 3. `fee = (2 * entryAmount * feeBps) / 10000`
 4. No player with two simultaneous active duels
-Test with Foundry stateful fuzz tests, not just unit tests.
+Test with Foundry v1.8+ stateful fuzz tests (transient storage inspection cheatcode available).
+Use multi-toolchain: Slither 0.11.6 + Aderyn (minimum 2 scanners per OWASP SC08:2026).
+Slither 0.11.6 adds `--fail-high` flag, `--exclude-location`, `msg-value-in-nonpayable` detector.
+Performance: 17-27% faster than 0.11.5. Use `--fail-high` in CI to block deploys on findings.
+Source: https://github.com/crytic/slither/releases/tag/0.11.6
 
 ---
 
@@ -267,11 +271,12 @@ Critical bug: FormData entries dropped during server action processing. Fix: Nex
 
 **RULE RUN-5 — Next.js Security Release Program (July 2026+)** (BLOCKER)
 | nextjs.org/blog | Next.js announced formal monthly security releases (first: July 21, 2026).
-Covers: next-resume DoS, RSC Flight RCE, WS-upgrade SSRF, FormData drops, Server Actions forwarding loops,
-July batch: Server Actions DoS (CVE-2026-64641), middleware/i18n bypass (CVE-2026-64642),
+Next.js 16.3.0 is the current target — track monthly security releases at nextjs.org/blog.
+The security release cadence replaces ad-hoc patches. CryptoDuels target: latest minor+patch in
+security-patched range. Verify lockfile on each monthly release date.
+July 2026 batch: Server Actions DoS (CVE-2026-64641), middleware/i18n bypass (CVE-2026-64642),
 SSRF rewrites/redirects (CVE-2026-64645), SSRF custom server (CVE-2026-64649),
 cache confusion (CVE-2026-64647/64648).
-CryptoDuels: already on 16.2.11 (patches all July 2026 advisories ✅). Lockfile must stay current on each monthly release cycle.
 Source: https://nextjs.org/blog/next-security-release-program
 
 **RULE RUN-6 — Zod `.merge()` breaking change (v4.4.0)** (WARNING)
@@ -281,6 +286,20 @@ CWE-754 (improper handling of undefined/nullable). Source: https://github.com/co
 **RULE RUN-7 — Zod CUID v2 deprecation** (WARNING)
 Zod 4.4.x: `z.cuid()` generates CUID v1 which is deprecated (collision risk). Use `z.cuid2()` for CUID v2.
 Source: https://github.com/colinhacks/zod/pull/5880
+
+**RULE RUN-8 — npm v12 install scripts OFF by default** (WARNING)
+npm v12: `postinstall`/`preinstall` hooks blocked by default unless explicitly allowed via `--allow-scripts`.
+CryptoDuels uses pnpm exclusively (workspaces, exact pinning), so npm behavior is indirect:
+when generating lockfiles for multi-package tooling that calls npm, ensure `--allow-scripts` is set.
+Supply chain hygiene: prefer `--production` install for deployment (no devDeps).
+Source: https://socket.dev/blog/npm-12
+
+**RULE RUN-9 — Foundry v1.8.0 cheatcodes** (WARNING)
+Foundry v1.8.0 adds: `transient_storage` inspection cheatcode, `test_json` file output,
+`CREATE2(init_code).hash`, storage hook cheatcodes (`storage_write`), locked build mode,
+JSON comment support, artifact remappings.
+Use `transient_storage` to test VRF callback transient state. `--lock-build` prevents concurrent forge processes.
+Source: https://github.com/foundry-rs/foundry/releases
 
 ---
 
@@ -314,13 +333,19 @@ Reject messages older than 30 seconds.
 **RULE GAME-5 — Never expose opponent addresses pre-match** (WARNING)
 | CWE-359 | Masked/truncated address only.
 
-**RULE GAME-6 — Audit third-party dependencies** (WARNING)
+**RULE GAME-6 — Audit third-party dependencies** (BLOCKER)
 | CWE-1104 | OWASP A03:2025 | Supply chain = dominant 2026 vector ($501M+ / 145+ events).
 Highest-risk deps: `@sky-mavis/tango-widget`, `@walletconnect/ethereum-provider` (vulnerable `pino@7`),
-build tools. Aug 2026 threats: "Suno" malware (npm package masquerading as dev tool, data exfil),
-Supply chain attacks via build toolchains, Injective SDK key theft.
-Mitigations: `pnpm audit` in CI, exact version pinning, SRI hashes, lockfile integrity checks,
-`--production` installs for deployment (no devDeps pulled).
+build tools, LLM agent supply chain. Aug 2026 threats: "Suno" malware (npm package masquerading as dev tool,
+data exfil), "Slopsquatting of LLMs" (53 targets across 5 frontier LLMs), AI Agent social engineering
+of open source maintainers (UK Cyber Test), "PolinRider" campaign (North Korea linked, expanding across
+npm/PyPI), "GlassWASM" WebAssembly malware in trojanized Open VSX extensions.
+Supply chain vectors evolved: provenance attestation now stolen (Wave 4: "Mini Shai-Hulud"),
+behavioral analysis > provenance (Socket behavioral analysis = only valid defense).
+Cross-chain MEV (Symbiosis, Aug-Oct 2025) — source-chain event leakage enabled sandwich attacks, $5.27M extracted.
+Mitigations: pnpm audit in CI, exact version pinning, SRI hashes, lockfile integrity checks,
+`--production` installs for deployment (no devDeps), behavioral analysis on deps not just signatures.
+Source: https://scs.owasp.org/sctop10/, https://socket.dev/blog/npm-12, https://socket.dev/blog/glasswasm-malware-open-vsx-extensions, https://openssf.org/blog/2026/06/10/mini-shai-hulud-where-slas-boundaries-fall/
 
 ---
 
@@ -371,16 +396,45 @@ WS handlers: try/catch, structured error. Never expose stack traces.
 
 ---
 
+## OWASP SC Top 10:2026 Alignment
+
+CryptoDuels rules map to OWASP SC Top 10:2026 (Feb 2026):
+
+| OWASP SC01 (AI Security) | OWASP SC04 (Off-chain) | OWASP SC06 (Smart Contract) | OWASP SC08 (Supply Chain) |
+| SC-6 access control | GAME-6 supply chain | SC-1..9 | GAME-6 (full stack) |
+| GAME-6 LLM supply chain | WS-1 origin, SC-3 replay | SC-5 forceApprove | N/A (covered by GAME-6) |
+| | | SC-9 invariants | RUN-8 npm v12 |
+| | | SC-8 UUPS | OWASP Top 10:2025 A03 Supply Chain |
+
+Alternate Top 15 additional vectors: Multi-sig hijacking, phishing, exchange breaches.
+Mitigation: multi-sig on admin functions (SC-8), operator monitoring (GAME-6), deposit age limits (6f).
+
+Sources: https://scs.owasp.org/sctop10/, https://owasp.org/www-project-top-10/
+
+---
+
+## SBOM & SLSA Compliance (EU CRA 2026)
+
+- **SBOM**: CycloneDX 1.7 (Ecma ECMA-424) / SPDX 3.0. EU CRA: 24h incident reporting by Sep 2026,
+  machine-readable SBOM by Dec 2027. Living SBOM with continuous correlation to threat intel.
+- **SLSA v1.2 Approved**: Build Track + Source Track separated. Use `slsa framework integrity` for supply chain evidence.
+- **Unified workflow**: VEX as contextual input to SBOM. Signed Declaration of Conformity for EU compliance.
+- **Source**: https://slsa.dev/spec/v1.2/, https://www.cisa.gov/uscert/ai-sbom-guidance,
+  https://cyclonedx.org/capabilities/sbom/, https://socket.dev/blog/spdx-3.0-and-ai-bom
+
+---
+
 ## Decision Tree
 
 ```
 WS message handler          → WS-1..4, WS-7..13
 SIWE auth                   → WS-5, WS-6, WS-11, FE-3, FE-4
 CSP / security headers      → CSP-1..19, HDR-1..6
-Next.js / React upgrade     → CSP-8..19, FE-7, RUN-5
+Next.js / React upgrade     → CSP-8..19, FE-7, RUN-5, RUN-8
 USDC approve / allowance    → ERC-1..4, SC-5
 On-chain game resolution    → SC-1..4, SC-6, SC-9, §6
 UUPS proxy / contract admin → SC-6..9
+Slither static analysis     → SC-9, RUN-9 (multi-scanner required)
 Worker game state           → GAME-1..4, §6a
 New npm dep (game/fund)     → GAME-6
 Frontend wallet / funds     → FE-1..4
@@ -389,6 +443,8 @@ proxy.ts (Next.js)          → CSP-1, CSP-7..19, FE-7
 Zod schema composition      → RUN-6, RUN-7
 Next.js security release    → RUN-5
 ws security update          → WS-13
+Foundry transient state     → RUN-9, SC-9
+Cross-chain MEV vector      → GAME-6 (supply chain lateral movement)
 ```
 
 ---
@@ -403,3 +459,5 @@ ws security update          → WS-13
 | `references/game-integrity-detection.md` | VRF fairness, collusion, bots | Al disenar matchmaking |
 | `references/cves-2026.md` | CVE catalog + DeFi incidents | Al revisar dependencias |
 | `references/rules.yaml` | Reglas verificables (verify-skills) | En CI/CD verification |
+
+(End of file - total 425 lines)

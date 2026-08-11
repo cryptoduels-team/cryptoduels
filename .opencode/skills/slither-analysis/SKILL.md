@@ -3,15 +3,15 @@ name: slither-analysis
 description: >-
   Run and interpret Slither 0.11.x static analysis on CryptoDuels Solidity contracts.
   Covers: detector configuration, false positive handling for UUPS proxies + OZ v5,
-  Ronin-specific patterns, triage of findings by severity, slither-mcp integration,
-  OWASP SC Top 10:2026 alignment, 0.11.6 new detectors and CLI flags.
+  Ronin-specific patterns, triage of findings by severity, slither-mcp / Serena MCP
+  integration, OWASP SC Top 10:2026 alignment, 0.11.6 new detectors and CLI flags.
 triggers:
   - slither
   - static analysis
   - security scan solidity
   - vulnerability scan contracts
   - slither-mcp
-verified: 2026-08-04
+verified: 2026-08-11
 auto_invoke:
   - "run slither on contracts"
   - "static analysis solidity"
@@ -26,16 +26,19 @@ scope: contracts
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
-> **Status (verified 2026-08-04):** Slither **0.11.6** (28 jul 2026) — última versión estable. Cambios respecto a 0.11.5:
+> **Status (verified 2026-08-11):** Slither **0.11.6** (28 jul 2026) — última versión estable. Cambios respecto a 0.11.5:
 > - Nuevo detector: **`msg-value-in-nonpayable`** (PR #2923) — detecta `msg.value` en contratos no payable
 > - **`unprotected-upgrade`** ahora acepta `onlyDelegateCall` como modifier protegido (PR #3014) — reduce FPs en delegatecall upgrade patterns
 > - **C3-linearization** printer para inheritance analysis (PR #2917)
-> - Nuevos flags CLI: `--timing` (performance breakdown, PR #2928), `--exclude-location` (oculta file locations, PR #2872), `--warn-unused-ignores` (detecta slither-disable innecesarios, PR #2921)
-> - FP fixes: dead-code, unused-return, naming-convention, div-before-multiply, incorrect-modifier
-> - Performance: transitive closure 17-27% más rápido (PR #2932)
+> - Nuevos flags CLI: `--timing` (performance breakdown, PR #2928), `--exclude-location` (oculta file locations, PR #2872), `--warn-unused-ignores` (detecta slither-disable innecesarios, PR #2921), `--fail-high` (devuelve non-zero exit si hay findings de severidad dada), `slither.conf.json` como config alternativa por defecto (PR #3011)
+> - FP fixes: dead-code + virtual functions (PR #2951), unused-return + return statement (PR #2950), naming-convention + Yul params (PR #3038), incorrect-modifier + custom-error reverts (PR #3035), divide-before-multiply + variable reassigned (PR #3040)
+> - Performance: transitive closure 17-27% más rápido (PR #2932), cache Literal.__str__ (PR #2934), cache Type.__eq__ (PR #2935), cache filename lookups (PR #2936), set for O(1) membership en _explore_functions (PR #2924), cache derived_contracts lookup (PR #2925)
+> - JSON output incluye **reference URL** por finding (PR #2910) — útil para parsing de resultados
 > - Docker migrado a Ubuntu Noble + uv (PR #2966)
 > - Soporte Solidity 0.8.35 erc7201 comptime builtin (PR #3015)
 > - Build env vars: `SOLCHT_SOURCE_MAP`, `NO_SOLC_SELECT` (PR #2942)
+> - **Serena MCP Server** — config MCP integrado para AI coding tools (PR #2948, PR #2949)
+> - Mejoras: `slither-read-storage` soporta constant + immutable (PR #2920), detector's name en upgradeability tool (PR #2942), output a stdout en vez de stderr (PR #2912), enum ranges en echidna printer (PR #2908), call-graph printer mejora sobreloads + top-level functions (PR #2909, PR #2904), `fix: raise exception for malformed disable comments` (PR #2897), `fix: len should gte 2` (PR #2969), fix super call resolution (PR #2958), register_printer multi-compilation-units (PR #3025), fix call classification Yul/Vyper (PR #2938), fix external call Yul/Vyper (PR #2938)
 > 
 > 0.11.5 (16 ene 2026): `reentrancy-balance` detector, build setuptools→hatchling+uv (rompe `pip install -e .`), removió `codex`, custom storage layout (PR #2863), Python 3.10+ requerido.
 > 0.11.4: `unindexed-event-address`, CLZ EVM.
@@ -46,6 +49,7 @@ scope: contracts
 > **OpenZeppelin Contracts v5.6.0 (13 jun 2026):** Breaking change relevante para Slither FP. `ERC1967Proxy` y `TransparentUpgradeableProxy` ahora **OBLIGATORIO** inicializar durante construcción — deployment revierte con `ERC1967ProxyUninitialized` si no hay `initialize()` — [OZ v5.6.0 release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.0). CryptoDuels usa UUPS (no afecta directamente), pero si se importan contratos que usan ERC1967Proxy directamente, Slither detectará `missing-calls` / `missing-init-modifier` como **reales**, no FPs.
 
 > **slither-mcp v2.3.2** (3 feb 2026) — typed Python client con pydantic-ai helpers. Alternativa: [remix-project-org/slither-mcp](https://github.com/remix-project-org/slither-mcp) (TypeScript/Docker).
+> **Serena MCP Server** (jul 2026, PR #2948) — Serena config integrado en Slither 0.11.6 para AI coding tools. [Serena PR #2948](https://github.com/crytic/slither/pull/2948), [PR #2949](https://github.com/crytic/slither/pull/2949).
 
 ## Prerequisites
 
@@ -108,6 +112,8 @@ cd contracts && slither . --print human-summary
 cd contracts && slither . --json slither-output.json
 ```
 
+> **0.11.6:** Cada finding en el JSON output incluye una campo `reference` con URL a la documentación del detector (PR #2910). Útil para parsing automático y cross-reference con docs.
+
 ### Upgradeability check (UUPS-specific)
 
 ```bash
@@ -151,6 +157,24 @@ cd contracts && slither . --exclude-dependencies --filter-paths "node_modules|li
 | `get_inheritance` | Inheritance hierarchy for UUPS chain |
 | `function_callees` | Find callees of a function |
 
+### Serena MCP Server (0.11.6+)
+
+Slither 0.11.6 incluye **Serena MCP Server** configuration nativa (PR #2948, #2949).
+Para usar Serena como servidor MCP:
+
+```json
+{
+  "mcpServers": {
+    "serena": {
+      "command": "uvx",
+      "args": ["serena", "--project-path", "./contracts"]
+    }
+  }
+}
+```
+
+> Serena es la alternativa ligera a slither-mcp — configurado directamente en el repositorio Slither sin dependencias externas de pydantic-ai.
+
 ---
 
 ## Configuration File
@@ -167,6 +191,7 @@ Create `contracts/slither.config.json`:
 ```
 
 > **Advanced config (0.11.x):** `triage_database`, `generate_patches`, `fail_on`, `show_ignored_findings`.
+> **Advanced config (0.11.6):** `--fail-high <severity>` para CI gates (PR #3011); `slither.conf.json` como config alternativa por defecto (PR #3011).
 > **Note (0.11.5):** `codex` detector REMOVED (PR #2853) — ya no aparece en `--list-detectors`. No lo busques.
 > **SARIF:** `slither . --sarif results.sarif` para GitHub Code Scanning.
 > **Hardhat 3 gotcha:** crytic-compile aún no soporta oficialmente Hardhat 3. Fuerza con `crytic-compile . --compile-force-framework hardhat`.
@@ -320,6 +345,8 @@ function withdraw(uint256 amount) external nonReentrant {
     sarif: slither.sarif
 ```
 
+> **0.11.6:** `slither-action` soporta `--fail-high` via `fail-on` param. Equivale a `slither . --fail-high high`.
+
 ### Pin Slither version
 
 ```yaml
@@ -346,6 +373,8 @@ function withdraw(uint256 amount) external nonReentrant {
 | `--timing` | Performance breakdown per detector/phase | PR #2928 |
 | `--exclude-location` | Omit file locations from output (compact) | PR #2872 |
 | `--warn-unused-ignores` | Warn when `slither-disable` is unnecessary | PR #2921 |
+| `--fail-high` | Non-zero exit if findings at or above given severity | PR #3011 |
+| `slither.conf.json` | Alternative default config file (replaces slither.conf) | PR #3011 |
 
 ### Environment Variables (0.11.6+)
 
@@ -434,4 +463,25 @@ uv pip install --upgrade slither-analyzer
 - [Slither PR #2863](https://github.com/crytic/slither/pull/2863) — Custom storage layout support (custom-storage-layout detector)
 - [Slither PR #2919](https://github.com/crytic/slither/pull/2919) — Reentrancy-balance detector
 - [Slither PR #2866](https://github.com/crytic/slither/pull/2866) — Unindexed-event-address detector
+- [Slither PR #2950](https://github.com/crytic/slither/pull/2950) — unused-return FP fix + return statement
+- [Slither PR #2951](https://github.com/crytic/slither/pull/2951) — dead-code FP fix + virtual functions
+- [Slither PR #3038](https://github.com/crytic/slither/pull/3038) — naming-convention FP fix + Yul params
+- [Slither PR #3035](https://github.com/crytic/slither/pull/3035) — incorrect-modifier FP fix + custom-error reverts
+- [Slither PR #3040](https://github.com/crytic/slither/pull/3040) — divide-before-multiply FP fix + variable reassigned
+- [Slither PR #2949](https://github.com/crytic/slither/pull/2949) — Serena MCP optimization
+- [Slither PR #2910](https://github.com/crytic/slither/pull/2910) — Reference URL in JSON output
+- [Slither PR #2920](https://github.com/crytic/slither/pull/2920) — slither-read-storage constant + immutable support
+- [Slither PR #2934](https://github.com/crytic/slither/pull/2934) — Cache Literal.__str__ conversion
+- [Slither PR #2935](https://github.com/crytic/slither/pull/2935) — Cache Type.__eq__ methods
+- [Slither PR #2936](https://github.com/crytic/slither/pull/2936) — Cache filename lookups in _convert_source_mapping
+- [Slither PR #2924](https://github.com/crytic/slither/pull/2924) — O(1) membership en _explore_functions
+- [Slither PR #2925](https://github.com/crytic/slither/pull/2925) — Cache derived_contracts lookup
+- [Slither PR #2942](https://github.com/crytic/slither/pull/2942) — detector name en upgradeability tool
+- [Slither PR #2909](https://github.com/crytic/slither/pull/2909) — call-graph printer overloaded functions
+- [Slither PR #2904](https://github.com/crytic/slither/pull/2904) — call-graph printer top-level functions
+- [Slither PR #2969](https://github.com/crytic/slither/pull/2969) — fix len gte 2
+- [Slither PR #2958](https://github.com/crytic/slither/pull/2958) — super call resolution fix
+- [Slither PR #3025](https://github.com/crytic/slither/pull/3025) — register_printer multi compilation units
+- [Slither PR #2938](https://github.com/crytic/slither/pull/2938) — external call classification Yul/Vyper
+- [Slither PR #2897](https://github.com/crytic/slither/pull/2897) — malformed disable comments exception
 - [OZ v5.6.0 release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.0) — ERC1967Proxy require initialize() (no longer a FP for Slither)
