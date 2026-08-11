@@ -1,9 +1,10 @@
 ---
 name: solidity-ronin
 description: >-
-  Smart contract development on Ronin blockchain (now Ethereum L2 via OP Stack, migrated 2026-05-12)
-  with Solidity 0.8.28 (project pin) / 0.8.36 (latest compiler), UUPS proxy via hardhat-deploy,
-  Ronin VRF integration, OpenZeppelin v5.7.0 (stable), and Sourcify verification.
+Smart contract development on Ronin blockchain (now Ethereum L2 via OP Stack, migrated 2026-05-12)
+   with Solidity 0.8.28 (project pin) / 0.8.36 (latest compiler), UUPS proxy via hardhat-deploy,
+   Ronin VRF integration, OpenZeppelin v5.7.0 (stable), Slither 0.11.x + Aderyn static analysis,
+   Foundry v1.7.1 (test patterns). Sourcify verification.
   Use when writing Solidity contracts, deploying to Ronin/Saigon, integrating VRF, or working with
   hardhat-deploy and UUPS proxies. Triggers on .sol files, hardhat.config, deploy/ scripts,
   CryptoDuelsVault, GameResolver, VRF, UUPS, proxy, Ronin, Saigon, Create3, RateLimiter.
@@ -46,7 +47,7 @@ metadata:
 
 ## Ronin Gotchas (CRITICAL — overrides general knowledge)
 
-> **Verificado: 2026-07-28** (refresh trimestral blockchain). **Hardfork L2 COMPLETADO: 12 mayo 2026** (block 55,577,490). Ronin es ahora Ethereum L2 (OP Stack).
+> **Verificado: 2026-08-11** (refresh post-merge). **Hardfork L2 COMPLETADO: 12 mayo 2026** (block 55,577,490). Ronin es ahora Ethereum L2 (OP Stack).
 
 These rules override default Solidity/EVM knowledge. Violating any = broken deploy or lost funds.
 
@@ -312,6 +313,7 @@ The project targets `pragma solidity 0.8.28`. Key awareness for newer versions:
 | **0.8.34** | **Critical IR bugfix**: `delete` on transient + persistent same-type vars in `--via-ir` mixed opcodes | Upgrade si usas `--via-ir` + transient storage deletes |
 | **0.8.36** | **EOF backend experimental removed** (EOF rejected from Fusaka, no longer experimental) — [source](https://soliditylang.org/blog/2026/07/09/solidity-0.8.36-release-announcement). **Default EVM version changed: `osaka` → `amsterdam`** — [source](https://github.com/argotorg/solidity/releases/tag/v0.8.36). **SSA CFG experimental gains stack-to-memory spilling** — fixes stack-too-deep without `--via-ir` ([source](https://soliditylang.org/blog/2026/07/09/solidity-0.8.36-release-announcement)). **solc optimizer disabled by default** — Foundry v1.0.0 (2026-02-10) changed solc optimizer from enabled→disabled by default, affects gas reports in tests — [source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0) | **Pin `evmVersion: "amsterdam"` explicitly** — no `osaka`/`prague`/`cancun`. Revisar gas reports si usas Foundry v1.0+ (optimizer disabled cambia gas numbers). SSA CFG experimental: si tienes stack-too-deep, habilitar `--experimental-eof` para probar. |
 | **Foundry v1.0.0** | **`testFail*` pattern removed entirely** — [source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0). **`expectRevert` cheatcode disabled for internal calls by default** — [source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0). **solc optimizer disabled by default** — [source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0). **New lints**: `protected-vars`, `unsafe ecrecover`, `unsafe ERC721 mint`, `selector collisions`, `enumerable loop removal`, `boundary tautology compositions`, `balance reentrancy` — [source](https://github.com/foundry-rs/foundry/releases/tag/nightly-5aff6cd84d44310087aacca088500cc147f5a0bf) | CryptoDuels: si usas `testFail*` en tests Foundry, migrar a `vm.expectRevert`. Si usas `expectRevert` en llamadas internas, habilitar con flag. Gas reports de tests cambian con optimizer disabled. Revisar lints nuevos. |
+| **Foundry v1.7.1** ( Forge/Anvil update ) | **`error()` cheatcode replaced by `err()`** — [source](https://github.com/foundry-rs/foundry/releases/tag/v1.7.1). **`solc 0.8.35` keyword warning fix** — `ERC7201` comptime builtin now emits keyword warning instead of syntax error ([#14615](https://github.com/foundry-rs/foundry/pull/14615)). **`reverter-address` enforcement for CREATE frames** ([#14619](https://github.com/foundry-rs/foundry/pull/14619)). **`expectEmit` reverts now preserved** ([#14615](https://github.com/foundry-rs/foundry/pull/14615)). | **MIGRATE `error()` → `err()`** en tests Foundry. Si usas `vm.error()` para reverts, cambia a `vm.err()`. `expectEmit` comportamiento corregido — si tienes tests que dependen de la vieja behavior, ajustar. Slither 0.11.6 soporta `ERC7201` comptime builtin — compatible si agregas contratos ERC7201. |
 | **OZ v5.7** | **Stable** (2026-07-29, [release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)): Create3, RateLimiter, SimulateCall, ERC1967Clones are now stable. **EIP712 ShortString constraint** (≤31 bytes) — breaking change ([#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)). **`at()` → `pos()` deprecated** in Checkpoints/EnumerableMap/EnumerableSet ([#6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494)). **ERC721 `transfer`** now uses 3-arg `IERC721Transfer` struct. SafeERC20.tryGetDecimals(), AccessManager.canCall fix, ERC4337 draft removal — all stable. | No breaking changes for CryptoDuels: no EIP712 usage, no direct ERC721 inheritor. Create3, RateLimiter, SimulateCall now stable — consider using for Safe upgrade flow (`SimulateCall`) and future deterministic deploys (`Create3`). Migrate `at()` → `pos()` when convenient. |
 
 **Action**: Pin `solc: "0.8.28"` en hardhat config explícitamente. Al actualizar: siempre verificar EVM version default (`amsterdam` desde 0.8.36) y lista de deprecaciones 0.9.0. La solc latest estable es `0.8.36` (julio 2026). Foundry v1.0+: optimizer disabled cambia gas reports — ajustar tests.
@@ -345,6 +347,32 @@ test/
 ```
 
 > **Deep dive**: See [references/testing-patterns.md](references/testing-patterns.md)
+
+## Static Analysis — Slither 0.11.x + Aderyn
+
+Usar Slither + Aderyn como segundo opinion post-compilacion. El CI debe ejecutar ambos antes de deploy.
+
+| Herramienta | Version | Proposito | Comando base |
+|-------------|---------|-----------|-------------|
+| **Slither** | 0.11.6+ | Analisis estatico — detecta anti-patterns, vulnerabilidades, centralization risks | `slither .` (desde carpeta `contracts/`) |
+| **Aderyn** | latest | Analisis estatico complementario — deteccion de vulnerabilidades semânticas | `aderyn .` (desde carpeta `contracts/`) |
+
+**Slither 0.11.6** (2026): Soporte para `solc 0.8.35` ERC7201 comptime builtin ([PR #3015](https://github.com/crytic/slither/pull/3015)). Compatibilidad con OZ v5.7 — verificar false positives en UUPS + Ronin. Slither MCP server disponible para integrar en CI/CD.
+
+**Ronin-specific false positives comunes**:
+- `solc-version` — False positive porque `0.8.28` < latest. Ignorar — 0.8.28 es la version estable en Ronin.
+- `immutable-state` — False positive in `feeReceiverRON`, `feeReceiverTreasury` — diseño deliberado.
+- `self-destruct` — Deteccion correcta, NO usar `selfdestruct` nunca (Regla #6).
+
+**CI recommended**:
+```bash
+cd contracts
+npx slither . --detectable-assertions 2>/dev/null | tee slither-report.md
+npx aderyn . --output aderyn-report.md --json aderyn-report.json
+```
+
+Ver `slither-analysis` skill para configuracion avanzada de detectores, false positive handling para UUPS + OZ v5, Ronin-specific patterns, y triage-by-severity.
+Ver `aderyn-analysis` skill para configuracion centralization risks, report interpretation, y auditor-mode.
 
 ## Deploy & Verify
 

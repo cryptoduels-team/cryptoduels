@@ -100,3 +100,24 @@ rules:
     expect: "getFeeData"
     description: "Gas pricing must use provider.getFeeData() — never hardcode gas prices post-L2"
     severity: warn
+
+  - id: solidity-ronin/foundry-err-cheatcode
+    type: anti-pattern
+    target: "contracts/**/*.t.sol"
+    expect: "vm\\.error\\("
+    description: "Foundry v1.0+ removed old error() cheatcode — use err() instead: vm.err(errorType)"
+    severity: warn
+
+  - id: solidity-ronin/slither-ci
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "slither"
+    description: "CI should run Slither static analysis on every PR at minimum"
+    severity: suggest
+
+  - id: solidity-ronin/aderyn-ci
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "aderyn"
+    description: "CI should run Aderyn static analysis as second opinion to Slither"
+    severity: suggest

@@ -39,7 +39,7 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-08-04** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo.
+> **Verificado: 2026-08-11** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo. Hardhat 3.12.0 (`--grep-exclude`, chokidar v5). hardhat-verify 3.0.22 (`verifyContract()` API programática).
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
 > **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.10 + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
@@ -117,6 +117,7 @@ Run through this checklist before every deploy. Skip nothing.
 | 2 | Coverage > 95% (Vault) | `npx hardhat coverage` |
 | 3 | Gas within budget | `REPORT_GAS=true npx hardhat test` |
 | 3a | Snapshot check (CI gate) | `npx hardhat test --snapshot-check` — read-only, falla si gas aumenta vs baseline ([Hardhat 3.9.1+](https://github.com/NomicFoundation/hardhat/pull/8391)) |
+| 3b | grep-exclude CI filter | `npx hardhat test --grep-exclude "@slow"` — excluir tests lentos/problema en CI ([Hardhat 3.12.0](https://github.com/NomicFoundation/hardhat/pull/8442)) |
 | 4 | Slither no high/medium | `slither .` (see `defi-security` skill) |
 | 5 | `.env` complete | All vars present, no placeholders |
 | 6 | Deployer has RON | Check balance on explorer |
@@ -406,6 +407,8 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 4. Frontend: `query.refetchInterval >= 2000ms` para no saturar el RPC
 5. Re-test flujo completo en Saigon (testbed legítimo post-L2) antes de mainnet
 
+> **Hardhat 3.12.0** (Ago 2026): `--grep-exclude` para tests — permite negar filtros de nombre, util para exclusión de tests en CI — [PR #8442](https://github.com/NomicFoundation/hardhat/pull/8442). chokidar actualizado a v5 — reduce warnings de instalación — [PR #8470](https://github.com/NomicFoundation/hardhat/pull/8470). EIP-7843 SLOTNUM experimental (Amsterdam hardfork) — no impacta Ronin pero util si deploy futuro EVM L2 — [PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472).
+> **Hardhat 3.11.1**: Removed Hardhat 2 option from `init` — projects now only create with Hardhat 3 — [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.11.1).
 > **Hardhat 3.11.0** (Jul 2026): `--gas-stats` y `--snapshot` para deploy cost tracking post-L2. `--snapshot-check` ahora **read-only** (compara gas budgets sin reescribir `.gas-snapshot`), ideal como CI gate — [PR #8391](https://github.com/NomicFoundation/hardhat/pull/8391). Gas cap configurable para tests intensivos (evita OOM) — [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234). Lazy load dependencies → bootstrap más rápido — [PR #8367](https://github.com/NomicFoundation/hardhat/pull/8367).
 
 ### Gas budget snapshot (Hardhat 3.9.1+)
@@ -438,6 +441,39 @@ export default defineConfig({
 ```
 
 Ver [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234).
+
+## Hardhat 3.12.0 Features
+
+### `--grep-exclude` for CI
+
+```bash
+# CI: run all tests EXCEPT slow or flaky ones
+npx hardhat test --grep-exclude "@slow|@flaky|@skip"
+
+# Combine with snapshot-check
+npx hardhat test --grep-exclude "@slow" --snapshot-check
+```
+
+### hardhat-verify 3.0.22
+
+`verifyContract()` programmatic API with `provider: "sourcify"` and build profiles support:
+
+```typescript
+import { verifyContract } from "@nomicfoundation/hardhat-verify";
+
+// Programmatic Sourcify verification (CLI alternative)
+await verifyContract({
+  address: "0x...",
+  contract: "contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
+  constructorArguments: [owner, operator, feeRon, feeTreasury, feeOps],
+  network: "ronin",
+  provider: "sourcify",
+});
+```
+
+Ver [hardhat-verify docs](https://www.npmjs.com/package/@nomicfoundation/hardhat-verify).
+
+---
 
 ## Soft Launch Strategy & TDS
 

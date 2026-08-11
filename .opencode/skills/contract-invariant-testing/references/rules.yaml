@@ -86,3 +86,24 @@ rules:
     expect: "fulfillTwice|duplicate.*callback|MockVRF"
     description: "Tests must include VRF duplicate callback scenario via MockVRF"
     severity: error
+
+  - id: contract-invariant-testing/foundry-version-pin
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "foundryup.*--version.*v1\\.7|foundryup.*--version.*nightly"
+    description: "CI must pin foundryup version with --version flag (immutable release model since Foundry v1.7.1)"
+    severity: error
+
+  - id: contract-invariant-testing/expectemit-preserve-reverts
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "expectEmit.*emit|emit.*expectEmit|RandomnessFulfilled.*expectEmit"
+    description: "expectEmit + revert patterns are now supported by Foundry v1.7.1+; tests should preserve emit under revert"
+    severity: info
+
+  - id: contract-invariant-testing/slither-version
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "slither.*0\\.11\\.(?:[6-9]|[1-9][0-9])"
+    description: "Slither must be >= 0.11.6 for Solc 0.8.35 + ERC7201 support"
+    severity: warn
