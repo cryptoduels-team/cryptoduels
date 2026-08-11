@@ -150,13 +150,6 @@ rules:
     description: "Env vars MUST be validated at startup via Zod schema with process.exit(1) on failure."
     severity: error
 
-  - id: blockchain-game-security/config/nextjs-version
-    type: version
-    target: "package.json"
-    expect: "next.*16\\.2\\.(9|1[0-9])|next.*>=.*16\\.2\\.9"
-    description: "Next.js MUST be >= 16.2.9 to patch all May 2026 security advisories (CVE-2026-44581, 44580, 44579, 45109, 44578)."
-    severity: error
-
   - id: blockchain-game-security/anti-pattern/untrusted-beforeinteractive
     type: anti-pattern
     target: "apps/web/src/**/*.tsx"
@@ -164,12 +157,26 @@ rules:
     description: "beforeInteractive scripts must not receive untrusted data; content must be HTML-escaped (CVE-2026-44580)."
     severity: warn
 
-  - id: blockchain-game-security/config/nextjs-security-release-program
-    type: config
+  - id: blockchain-game-security/config/nextjs-version
+    type: version
     target: "package.json"
-    expect: "next.*16\\.2\\.(1[1-9]|2[0-9]|3[0-9])|next.*>=.*16\\.2\\.11"
-    description: "Next.js MUST track monthly security releases per nextjs.org/blog Security Release Program. Current: 16.2.11+."
+    expect: "next.*16\\.3\\.\\d+|next.*>=.*16\\.2\\.11"
+    description: "Next.js MUST track monthly security releases. Target: 16.3.x (latest security-patched). >= 16.2.11 required for all July 2026 CVEs."
     severity: error
+
+  - id: blockchain-game-security/config/npm-install-scripts-policy
+    type: config
+    target: "pnpm-lock.yaml|package.json"
+    expect: "allow-scripts|--production|strict-peer-deps"
+    description: "npm v12+ blocks postinstall by default. Use pnpm with --production installs. Verify lockfile integrity."
+    severity: warn
+
+  - id: blockchain-game-security/config/foundry-transient-storage
+    type: config
+    target: "contracts/test/**/*.t.sol|contracts/test/**/*.test.ts"
+    expect: "transient_storage|transientStorage"
+    description: "Foundry v1.8.0+: use transient_storage cheatcode to test VRF callback transient state. Required for VRF callback tests."
+    severity: warn
 
   - id: blockchain-game-security/anti-pattern/zod-merge-refinement
     type: anti-pattern
