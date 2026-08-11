@@ -12,9 +12,10 @@
  * @module pubsub-sharding
  */
 
+import type { Redis } from 'ioredis';
 import { Given, When, Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { createBDDMockRedis } from '../../../apps/worker/tests/bdd-mock-redis.js';
+import { createMockPubSubSetup } from '../../support/pubsub-helpers.js';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import { TestableSessionManager } from '../../../apps/worker/tests/bdd-session-manager.js';
 import { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';
@@ -31,27 +32,14 @@ function resolveAddress(addr: string): `0x${string}` {
 
 /**
  * Create a pub/sub setup using ioredis-mock.
- * Same pattern as pubsub-broadcast.steps.ts but with per-player channel support.
+ * Shared in-memory store enables pub/sub between publisher and subscriber.
  */
 async function createPubSubSetup(): Promise<{
-  pub: unknown;
-  sub: unknown;
+  pub: Redis;
+  sub: Redis;
   cleanup: () => Promise<void>;
 }> {
-  const { Redis } = await import('ioredis');
-
-  const pub = new Redis({ host: '127.0.0.1', port: 6379, lazyConnect: true });
-  const sub = new Redis({ host: '127.0.0.1', port: 6379, lazyConnect: true });
-
-  await Promise.all([pub.connect(), sub.connect()]);
-
-  return {
-    pub,
-    sub,
-    cleanup: async () => {
-      await Promise.allSettled([pub.quit(), sub.quit()]);
-    },
-  };
+  return createMockPubSubSetup();
 }
 
 // ── Given ───────────────────────────────────────────────────────────
@@ -76,15 +64,13 @@ Given(
     const { PubSubCoordinator: Coordinator } = await import(
       '../../../apps/worker/src/infra/redis-pubsub.js'
     );
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const coordinator = new Coordinator({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      subscriber: sub as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      publisher: pub as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      sessions: this.state.shardingSM1 as any,
-    } as any);
+    const coordinatorObj: Record<string, unknown> = {
+      subscriber: sub,
+      publisher: pub,
+      sessions: this.state.shardingSM1,
+    };
+    // TestableSessionManager (FakeSocket) ≠ ISessionManager (AuthenticatedWebSocket): minimal cast for BDD test double
+    const coordinator = new Coordinator(coordinatorObj as any);
 
     Object.assign(this.state as Record<string, unknown>, {
       shardingCoordinator: coordinator,
