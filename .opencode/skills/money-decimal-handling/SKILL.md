@@ -19,7 +19,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28 (viem 2.55.x — formatUnits/parseUnits sin cambios; Wagmi v3.7.4 stable — `useDepositStatus` eliminado, usar `useWaitForTempoBlock`; ECMAScript Decimal Stage 1 sin cambios; JSON.rawJSON() Stage 4 — Chrome/Firefox en production, Safari pending Q3 2026)
+> Verificado: 2026-08-11 (viem 2.55.x — formatUnits/parseUnits sin cambios; Wagmi v3.7.6 stable — `useDepositStatus` eliminado, usar `useWaitForTempoBlock`; ECMAScript Decimal Stage 1 sin cambios; JSON.rawJSON() Stage 4 — Chrome/Firefox en production, Safari pending Q3 2026)
 
 # Money & Decimal Handling
 
@@ -411,8 +411,8 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 |------|----------------|--------|
 | ECMAScript Decimal proposal (TC39) | **Stage 1** — base IEEE 754 Decimal128. NO esta en ES2026 | Vigilar pero NO migrar — BigInt sigue siendo la opcion correcta para CryptoDuels (representamos enteros, no decimales arbitrarios) |
 | `JSON.rawJSON()` (TC39) | **Stage 4** — parte de ES2026. Chrome/Firefox OK. Safari pendiente (2026-05) | NO usar aun en prod — Safari blocker. Revisar Q4 2026. Patron `.toString()` sigue siendo el correcto |
-| viem 3.0 | No anunciado a 2026-07. v2.55.x estable | Sin accion |
-| Wagmi v3 | **v3.7.4 stable (julio 2026)** — migración completa lista. `useDepositStatus` eliminado → usar `useWaitForTempoBlock` | Migrar frontend a v3; money patterns (formatUnits/parseUnits) no cambian |
+| viem 3.0 | No anunciado a 2026-08. v2.55.13 estable | Sin accion |
+| Wagmi v3 | **v3.7.6 stable (ago 2026)** — migración completa lista. `useDepositStatus` eliminado → usar `useWaitForTempoBlock` | Migrar frontend a v3; money patterns (formatUnits/parseUnits) no cambian |
 | USDC nativo en Ronin (no CCIP) | No anunciado | Si llega, reemplazar address — el patron BigInt/6-dec no cambia |
 
 **Nota**: Aunque Decimal128 llegue eventualmente a JS, **CryptoDuels seguira usando BigInt** porque las cantidades on-chain son enteros (uint256), no decimales arbitrarios. La conversion a Decimal128 solo tendria sentido para display avanzado (porcentajes con muchos decimales, scoring), no para fee/balance arithmetic.
