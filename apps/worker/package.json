@@ -38,6 +38,7 @@
     "@types/ws": "^8.5.0",
     "@vitest/coverage-v8": "^4.1.10",
     "fast-check": "^4.9.0",
+    "ioredis-mock": "^8.13.1",
     "tsup": "^8.5.1",
     "tsx": "^4.23.9",
     "typescript": "~6.0.3",
