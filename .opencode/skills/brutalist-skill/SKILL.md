@@ -8,7 +8,7 @@ auto_invoke:
 
 # SKILL: Industrial Brutalism & Tactical Telemetry UI
 
-> Verificado: 2026-08-04 — Delta: Tailwind v4.3.x (CSS mixins en @apply, @container-size, scrollbar/zoom/tab stacked variants, achromatic oklch). Fuentes: [Tailwind v4.3.3](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3), [v4.3.1](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.1).
+> Verificado: 2026-08-11 ⚠️ Version mismatch: project pins Tailwind v4.2.2 (`apps/web/AGENTS.md`), pero el skill documenta features de v4.3.x que no están disponibles en producción. Features v4.3.x marcadas con `(v4.3+)` — aplicar tras upgrade. Delta reciente: v4.2.0 mauve/olive/mist/taupe palettes, `font-feature-*`, `@tailwindcss/webpack`, `block-*`/`inline-*` sizing. Fuentes: [Tailwind v4.3.3 (latest)](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3), [v4.3.1](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.1), [v4.2.0](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.2.0).
 
 ## 1. Skill Meta
 **Name:** Industrial Brutalism & Tactical Telemetry Interface Engineering
@@ -54,8 +54,9 @@ Typography is the primary structural and decorative infrastructure. Imagery is s
 *   **Classification:** Monospace / Technical Sans. **In 2026, prefer variable monospace fonts** — they cut payload and let you tweak weight/width without shipping multiple files.
 *   **Optimal Web Fonts (2026):**
     *   **Free / Open Source:** **Geist Mono** (Vercel, variable weight axis, no ligatures, OFL — pairs naturally with Geist Sans), **JetBrains Mono** (variable, programming ligatures), **Maple Mono v7** (OFL — variable `wght` + custom OpenType, rounded glyphs with larger x-height; v7 completely remade with smarter ligatures; notably strong for financial numerics where `0`/`O` disambiguation is critical; disable ligatures for data tables same as other monos), IBM Plex Mono, Space Mono, VT323 (CRT/pixel), Courier Prime, Commit Mono.
-    *   **Premium:** **Berkeley Mono v2 / TX-02** (U.S. Graphics — variable with 3 axes: `wdth`, `wght`, `slnt`; 5 widths × 12 weights × 2 slants; 150+ ligatures; ~$75 dev license). The reference for premium telemetry interfaces in 2026.
+    *   **Premium:** **Berkeley Mono v2 / TX-02** (U.S. Graphics — variable with 3 axes: `wdth`, `wght`, `slnt`; 5 widths x 12 weights x 2 slants; 150+ ligatures; ~$75 dev license). The reference for premium telemetry interfaces in 2026.
     *   **Pairing rule:** if macro is Inter/Geist Sans → micro is Geist Mono or JetBrains Mono (geometric rationality). If macro is Söhne/Suisse → Berkeley Mono (refined humanist mono). Maple Mono suits contexts where slightly warmer mono feel is acceptable (audit logs, less military-strict).
+*   **Font Feature Settings (v4.3+):** Use Tailwind's `font-feature-*` utility to control OpenType features per-element, not just globally. For telemetry interfaces, pair `font-features-tnum` (tabular nums) with `font-features-calt` (contextual alternates) on macro headers but disable on data rows. Source: [Tailwind v4.3.0](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.0).
 *   **Implementation Parameters:**
     *   **Scale:** Fixed and small (`10px` to `14px` / `0.7rem` to `0.875rem`).
     *   **Tracking:** Generous (`0.05em` to `0.1em`) to simulate mechanical typewriter spacing or terminal matrices.
@@ -89,6 +90,12 @@ The color architecture is uncompromising. Gradients, soft drop shadows, and mode
 *   **Foreground:** `#18181B` (Zinc 900) / `#FAFAFA` (Zinc 50).
 *   **Borders/Elevation:** `#D4D4D8` (Zinc 300) / `#27272A` (Zinc 800) — 1px solid, NO shadows.
 *   **Accent:** ONE accent — typically the primary CTA color (often black or a single saturated hue). Everything else is grayscale. Source: [WebToolsHub — Clean Brutalism 2026](https://www.webtoolshub.online/blog/clean-brutalism-minimalist-saas-ui-design-2026).
+### Alternative Muted Palettes (Tailwind v4.2.0+)
+Nuevas palettes `mauve`, `olive`, `mist`, `taupe`, `blueberry`, `saffron`, `grape` añadidas a Tailwind v4.2.0. Útiles para brutalismo limpio sin necesitar colores saturados artificiales:
+*   **Muted Olive:** `--color-olive-50: oklch(...)` — funciona como reemplazo natural del off-white `#EAE8E3` para fondos warm con carácter técnico sin parecer "designer".
+*   **Dark Taupe:** `(--color-taupe-950`~`--color-taupe-900) — alternativa al `#0A0A0A` para telemetry dark mode con más profundidad cromática.
+*   **Mist Blue:** `(--color-mist-50`~`--color-mist-950) — alternativa grisáxa azulada para sufixos de metadata (timestamps, hashes, checksums).
+*   **Grape/Mauve/Blueberry/Saffron:** Únicas como accent secundario para estados (error, warning, success, info) sin romper la monotonía del brutalismo limpio.
 
 ## 5. Layout and Spatial Engineering
 The layout must appear mathematically engineered. It rejects conventional web padding in favor of visible compartmentalization.
@@ -131,6 +138,8 @@ To prevent the design from appearing purely digital, simulated analog degradatio
 10.  **scrollbar-*, zoom-*, tab-* utilities (v4.3+):** Native utility classes for scrollbar styling (directional, track, thumb, corner), zoom cursors, and tab-focus management. Useful for telemetry interfaces with custom scroll containers. Source: [Tailwind v4.3.3](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3).
 11.  **Achromatic oklch (v4.3+):** oklch achromatic values no longer shift hue in `color-mix()` operations. Relevant when building grayscale palettes via CSS math — neutral grays stay neutral. Source: [Tailwind v4.3.3](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3).
 12.  **Machine Experience (MX) — AI Agent Readability (2026):** As users increasingly bypass traditional search for AI agents (ChatGPT, Claude, Perplexity), raw semantic code becomes critical. AI models parse HTML structure — perfect heading hierarchy (H1→H6), accurate ARIA labeling, and semantic tags are architectural mandates. LLMs cannot interpret visual design, but they can parse `<header>`, `<nav>`, `<main>`, `<section>`, `<h1>` vs `<h2>`. For brutalist UI: the aesthetic lives in CSS; the semantic structure must remain pristine and machine-readable. Source: [Fireart — Tactile Brutalism & MX](https://fireart.studio/blog/the-best-web-design-trends/).
+13.  **Block/Inline sizing (v4.2.0+):** `block-*`, `min-block-*`, `max-block-*` map to `block-size`, `min-block-size`, `max-block-size`; `inline-*`, `min-inline-*`, `max-inline-*` map to `inline-size` axes. Useful for brutalist cards that must maintain aspect ratio regardless of reading direction. Source: [Tailwind v4.2.0](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.2.0).
+14.  **@tailwindcss/webpack (v4.2.0+):** New package to run Tailwind as a webpack plugin. Only relevant if using webpack instead of Vite. Source: [Tailwind v4.2.0](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.2.0).
 
 ## 9. Reference Implementations (2026)
 Study these sites — they execute the discipline correctly. **Not all are pure brutalism**; some are tactile-brutalism hybrids worth studying for typography/grid mechanics:

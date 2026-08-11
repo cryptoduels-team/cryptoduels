@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Landing Page Patterns
 
-Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.2, React 19, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion fue renombrado a `motion` (package `motion`, import `motion/react`) — solo se usa in-app, NUNCA en la landing.
+Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.3, React 19, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion fue renombrado a `motion` (package `motion`, import `motion/react`) — solo se usa in-app, NUNCA en la landing.
 
 ## Page Structure -- Above the Fold
 
@@ -312,7 +312,15 @@ Reglas tecnicas:
 - `<video autoplay muted playsinline loop poster="...">` — poster es CRITICO para LCP
 - Preferir loop corto (4-8s) WebM/MP4. NUNCA bloquear interaccion.
 
-## Performance Notes
+## Enhanced Routing — Performance Automatico (Nuevo 16.3)
+
+**Sin configuracion necesaria** — pero afecta la landing:
+
+- **Layout deduplication**: al prefetchar multiples URLs con layout compartido, el layout se descarga UNA vez. Landing con header/footer comun = menos bytes.
+- **Incremental prefetching**: solo se prefetchea lo que no esta ya en cache. Navegacion de marketing → dapp = mas ligero.
+- **Impacto en perf**: mas requests con menos size total. La landing se siente mas rapida al navegar fuera.
+
+## Performance (Cache Components stable)
 
 | Regla | Implementacion | Por que |
 |-------|----------------|---------|
@@ -320,8 +328,12 @@ Reglas tecnicas:
 | Lazy below fold | `loading="lazy"` | Bandwidth + INP |
 | Minimizar JS client | Server Components | INP < 200ms |
 | WebSocket stats client-only | Aislar live activity | Resto Server Component |
+| Cache Components stable | `cacheComponents: true` en next.config | PPR estable (reemplaza PPR experimental) |
 
 **Target Core Web Vitals 2026**: LCP < 2.5s, CLS < 0.1, **INP < 200ms**.
+
+<!-- markdown-link-check-disable-next-line -->
+> Ver Next.js docs: [Migrating to Cache Components](https://nextjs.org/docs/app/guides/migrating-to-cache-components).
 
 ## AI Search Optimization (Nuevo 2026-08-01)
 
@@ -385,15 +397,39 @@ CryptoDuels es **gaming + entertainment** — apuntar a 12.3% median, top >18%. 
 
 ## Stack pinning
 
-- Next.js **16.x** App Router (Server Components default, `'use client'` solo cuando necesario)
+- Next.js **16.3** (stable). App Router, Turbopack por defecto, PPR via `cacheComponents`, Server Components default, `'use client'` solo cuando necesario.
 
-  **16.3.0** (Aug 1 2026): `prefetchInlining` por defecto. `useOffline()` experimental. `unstable_io` stabilizado. robots.ts: nuevo campo `other` para bots arbitrary.
+  **16.3** (stable): `prefetchInlining` por defecto. `cacheComponents` como reemplazo estable de PPR experimental. `updateTag()` y `refresh()` son Server Action-only. `revalidateTag` requiere segundo arg `cacheLife`. Layout deduplication + incremental prefetch automatico. robots.ts `other` para bots arbitrary.
 
-  **Breaking 16.3**: `experimental.edgeRuntime` eliminado (reemplazado por `export const runtime = 'edge'` estandar), `experimental.dynamicIO` eliminado, `experimental.ppr` eliminado (ya no necesario). Ver: [release notes](https://github.com/vercel/next.js/releases/tag/v16.3.0).
-- React 19 (React Compiler activo — NO useMemo/useCallback manuales)
-- Tailwind v4.2.4 con `@theme inline` (cero hex literals). v4.2: `font-features-*`, `@container`, `start-*`/`end-*` deprecado (usar `inline-start`/`inline-end`). v4.3: `scroll-*`, `zoom-*`, `tab-*`, `@variant` stacked — no breaking.
-- GSAP **3.15.0** + `@gsap/react` 2.1.2 para landing scrolltelling. Fix 3.15: ScrollTrigger snap callbacks dentro de `useGSAP()` ya se limpian correctamente. Nueva prop: `easeReverse` (reemplaza `yoyoEase`, deprecado).
+  **Breaking 16.3**:
+  - `middleware` → `proxy.ts` (rename de archivo + export). `nodejs` runtime, NO `edge`.
+  - `experimental.edgeRuntime` eliminado. `experimental.dynamicIO` eliminado. `experimental.ppr` eliminado.
+  - `revalidateTag` single-arg => TS error (necesita `cacheLife` profile).
+  - Iconos y sitemap: `params` y `id` ahora son `Promise`.
+  - `images.minimumCacheTTL` default: 60s → 4h. `images.qualities` default: all → `[75]`. `imageSizes` remuevo `16`. `maximumRedirects` default: unlimited → 3.
+  - `image.domains` deprecated (usar `remotePatterns`). `next/legacy/image` deprecated.
+  - `parallelRoutes` requiere `default.js` en cada slot.
+  - `next lint` command removed (usar ESLint / Biome directamente).
+  - AMP removed (todas las APIs AMP eliminadas).
+  - `devIndicators`: `appIsrStatus`, `buildActivity`, `buildActivityPosition` removed.
+  - `runtime prefetching` → `runtime optimising`.
+  - `next build` output: removed `size` y `First Load JS` metrics (inaccurate con RSC).
+  - `scroll-behavior` override disabled por defecto (usar `data-scroll-behavior="smooth"` si se quiere el comportamiento previo).
+  - `unstable_` prefixes removed: `unstable_cacheLife` → `cacheLife`, `unstable_cacheTag` → `cacheTag`.
+  - `buildAdapters` API (alpha) — hooks en build process.
+
+  Ver: [release notes](https://github.com/vercel/next.js/releases), [upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16).
+
+- React 19 (React Compiler activo via `reactCompiler: true` — NO useMemo/useCallback manuales). React 19.2 features en App Router: View Transitions, `useEffectEvent`, Activity.
+
+- [`reactCompiler: true`](https://nextjs.org/docs/app/guides/upgrading/version-16#react-compiler-support) promoted from experimental to stable. Instalar `babel-plugin-react-compiler` como dep de desarrollo.
+
+- Tailwind v4.2.x con `@theme inline` (cero hex literals). v4.2: `font-features-*`, `@container`, `start-*`/`end-*` deprecated (usar `inline-start`/`inline-end`). v4.3: `scroll-*`, `zoom-*`, `tab-*`, `@variant` stacked — no breaking.
+
+- GSAP **3.15.0** + `@gsap/react` 2.1.2 para landing scrolltelling. Fix 3.15: ScrollTrigger snap callbacks dentro de `useGSAP()` ya se limpian correctamente. Nueva prop: `easeReverse` (reemplaza `yoyoEase`, deprecated).
+
 - **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Solo se usa in-app, NUNCA en landing. No hay breaking changes en el API React.
-- shadcn/ui customizado con Radix primitives
 
-> Verificado: 2026-08-04 — Fuentes: Next.js 16.3.0 release notes & changelog, GSAP 3.15.0 changelog, Motion v12 changelog, Veo 3.1 release, Unbounce Conversion Benchmark 2026, DappRadar Q1 2026, ChainVibe, Google AI Optimization Guide, WCAG Patterns / TestParty, Tailwind 4.2-4.3 changelogs.
+- shadcn/ui customizado con Radix primitives.
+
+> Verificado: 2026-08-11 — Fuentes: Next.js 16.3.0 upgrade guide & changelog, React 19.2 blog, GSAP 3.15.0 changelog, Motion v12/v14 changelog, Veo 3.1 release, Unbounce Conversion Benchmark 2026, DappRadar Q1 2026, ChainVibe, Google AI Optimization Guide, WCAG Patterns / TestParty, Tailwind 4.2-4.3 changelogs.

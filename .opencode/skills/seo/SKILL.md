@@ -4,8 +4,8 @@ description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadat
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.4"
-  updated: "2026-08-04"
+  version: "2.5"
+  updated: "2026-08-11"
   stack: "Next.js 16.2–16.3, App Router, Tailwind CSS 4, GSAP 3.14, ARIA 1.3"
 scope: design
 auto_invoke:
@@ -62,8 +62,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/privacy`, lastModified: new Date(), changeFrequency: 'yearly' as const, priority: 0.3 },
   ];
 
-  const gamePages = ['coin-flip', 'dice', 'higher-lower'].map((slug) => ({
-    url: `${BASE}/games/${slug}`,
+const gamePages = ['coin-flip', 'dice', 'higher-lower'].map((slug) => ({
+    url: `${BASE_URL}/games/${slug}`,
     lastModified: new Date(),
     changeFrequency: 'monthly' as const,
     priority: 0.7,
@@ -74,6 +74,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
 ```
 
 Served automatically at `/sitemap.xml`. No plugin needed.
+
+> **Next.js 16+**: Multiple sitemaps use `generateSitemaps()` + `id: Promise<string>`. Image/video sitemaps supported via `images` and `videos` properties. Localized via `alternates.languages` on each entry.
 
 ---
 
@@ -118,6 +120,146 @@ Two complementary mechanisms to control AI training crawlers:
 ### Deprecated: `experimental.dynamicIO` (Next.js 16.3)
 
 `experimental.dynamicIO` is deprecated in Next.js 16.3.0. It previously controlled whether server components could render after hydration for metadata generation. The new default behavior (streaming metadata for bots via `htmlLimitedBots`) replaces its use case. **Action**: Remove any `experimental.dynamicIO` config from `next.config.ts`/`.js`.
+
+### Next.js 16+ async params in image/icon/sitemap (breaking)
+
+In Next.js 16, `params` and `id` in `opengraph-image`, `twitter-image`, `icon`, `apple-icon`, and `sitemap` functions are now `Promise<T>` (async). Always `await` them.
+
+```tsx
+// opengraph-image.tsx — Next.js 16+
+export default async function Image({
+  params,
+  id,
+}: {
+  params: Promise<{ slug: string }>
+  id: Promise<string>
+}) {
+  const { slug } = await params
+  const imageId = await id
+  // ...
+}
+```
+
+```ts
+// sitemap.ts — Next.js 16+ (multiple sitemaps)
+export async function generateSitemaps() {
+  return [{ id: 0 }, { id: 1 }]
+}
+
+export default async function sitemap({
+  id,
+}: {
+  id: Promise<string>
+}): Promise<MetadataRoute.Sitemap> {
+  const pageId = await id
+  // Google's limit: 50,000 URLs per sitemap
+  // ...
+}
+```
+
+### Image and video sitemaps (Next.js 16)
+
+Add `images` and `videos` properties to sitemap entries for media-rich site indexing.
+
+```tsx
+import type { MetadataRoute } from 'next'
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [
+    {
+      url: `${BASE_URL}/games/coin-flip`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly' as const,
+      priority: 0.7,
+      images: [`${BASE_URL}/og/coin-flip.png`],
+      videos: [
+        {
+          title: 'Coin Flip — CryptoDuels Game',
+          thumbnail_loc: `${BASE_URL}/thumbs/coin-flip.jpg`,
+          description: 'Play Coin Flip P2P duels with USDC on Ronin',
+        },
+      ],
+    },
+  ]
+}
+```
+
+### Sitemap localization
+
+Add `alternates.languages` to each sitemap entry for hreflang support.
+
+```tsx
+import type { MetadataRoute } from 'next'
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [
+    {
+      url: BASE_URL,
+      lastModified: new Date(),
+      changeFrequency: 'weekly' as const,
+      priority: 1.0,
+      alternates: {
+        languages: {
+          es: '/',
+          en: '/en',
+        },
+      },
+    },
+  ]
+}
+```
+
+---
+
+## Streaming metadata and Cache Components
+
+Next.js 16 streaming metadata improves perceived performance by rendering UI before `generateMetadata` resolves. Bots that can't execute JS (Googlebot runs JS, but Facebook/Slack don't) get blocking metadata via `htmlLimitedBots`.
+
+When **Cache Components** (`cacheComponents: true`) is enabled, `generateMetadata` follows the same rules as other components. If metadata accesses runtime data (`cookies()`, `headers()`, `params`, `searchParams`) or uncached data fetching, it defers to request time.
+
+### DynamicMarker pattern — forced deferred metadata with static content
+
+If metadata needs runtime data but the page should still prerender statically, use a `DynamicMarker`:
+
+```tsx
+// app/page.tsx — Next.js 16+ with Cache Components
+import { Suspense } from 'react'
+import { cookies } from 'next/headers'
+import { connection } from 'next/server'
+
+export async function generateMetadata() {
+  const token = (await cookies()).get('token')?.value
+  // fetch personalized metadata using token
+  return { title: 'Personalized Title' }
+}
+
+const Connection = async () => {
+  await connection()
+  return null
+}
+
+async function DynamicMarker() {
+  return (
+    <Suspense>
+      <Connection />
+    </Suspense>
+  )
+}
+
+export default function Page() {
+  // Static content prerenders; DynamicMarker signals deferred metadata
+  return (
+    <>
+      <article>Static content</article>
+      <DynamicMarker />
+    </>
+  )
+}
+```
+
+The `DynamicMarker` component renders nothing but tells Next.js the page has intentional dynamic content. Static content still prerenders normally inside `Suspense`.
+
+See also: `blocking-prerender-metadata-runtime` and `blocking-prerender-metadata-dynamic` error docs in Next.js.
 
 ---
 
@@ -342,6 +484,7 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 | Expecting FAQPage rich snippet | Eliminado definitivamente el 7 mayo 2026 (Google Search Central) | Implementar solo para AI extraction — nunca para rich snippets |
 | Believing "LCP threshold dropped to 2.0s" | Clickbait myth — Google has not changed it | Verify via web.dev / Google Search Central |
 | Skipping `sameAs` in Organization | Misses AI citation opportunity in 2026 | Link to social + Wikidata/Crunchbase when available |
+| Using sync `id` in multi-sitemap (Next.js 16) | `generateSitemaps` id is now `Promise<string>` | `await props.id` in sitemap function |
 
 ---
 
@@ -365,6 +508,9 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 - [Next.js JSON-LD Guide](https://nextjs.org/docs/app/guides/json-ld)
 - [Next.js htmlLimitedBots config](https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots)
 - [Next.js 16.3.0 Release Notes](https://github.com/vercel/next.js/releases/tag/v16.3.0) — prefetchInlining default, robots.ts "other" field, deprecated edgeRuntime/dynamicIO
+- [Next.js Sitemap XML API Reference](https://nextjs.org/docs/app/api-reference/file-conventions/metadata/sitemap)
+- [Next.js 16 Upgrade Guide — Async params in image/icon/sitemap](https://nextjs.org/docs/app/guides/upgrading/version-16#async-parameters-for-icon-and-open-graph-image), sitemap id as Promise
+- [Next.js 16 Upgrade Guide — Async params in image/icon/sitemap](https://nextjs.org/docs/app/guides/upgrading/version-16) — `params` and `id` in opengraph-image, twitter-image, icon, apple-icon, and sitemap functions now async (Promise<T>)
 - [Google Search Central — Updates](https://developers.google.com/search/updates)
 - [Google Search Central — Core Updates](https://developers.google.com/search/docs/appearance/core-updates)
 - [Google Optimizing for generative AI search](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) — updated 2026

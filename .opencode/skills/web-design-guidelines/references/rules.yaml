@@ -97,3 +97,18 @@ rules:
     expect: "duel"
     description: P2P language only — zero "bet", "gamble", "wager", "casino"
     severity: error
+
+  # --- NEXT.JS 16 RULES ---
+  - id: web-design-guidelines/no-next-lint
+    type: anti-pattern
+    target: "**/package.json"
+    expect: "next lint"
+    description: "next lint" command removed in Next.js 16 — run eslint/biome directly
+    severity: error
+
+  - id: web-design-guidelines/middleware-deprecated
+    type: anti-pattern
+    target: "apps/web/src/middleware.{ts,js,tsx,jsx}"
+    expect: ""
+    description: "middleware.ts is deprecated in Next.js 16 — use proxy.ts instead"
+    severity: warn
