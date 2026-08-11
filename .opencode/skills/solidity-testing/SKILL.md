@@ -41,7 +41,7 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-08-04 — Hardhat **3.12.0** (latest, `--grep-exclude`, stack trace fixes), `hardhat-node-test-runner` **3.1.0**, rocketh **0.19.9**, fast-check **4.9.0** (latest, latest blog 4.7 still valid). OZ Hardhat Upgrades **4.0.2**. forge-std **1.16.1** (SOLC_LATEST 0.8.35, "error"→"err"). Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
+> Verificado: 2026-08-04 — Hardhat **3.12.0** (latest, `--grep-exclude`, stack trace fixes), `hardhat-node-test-runner` **3.1.0**, rocketh **0.19.9**, fast-check **4.9.0** (latest, latest blog 4.7 still valid). OZ Hardhat Upgrades **4.0.2**. forge-std **1.16.1** (SOLC_LATEST 0.8.35, "error"→"err"). **Foundry v1.0.0+**: testFail* pattern REMOVED, solc optimizer disabled by default; v1.7.1 latest stable. Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
 >> **HH 3.12.0 New** (`--grep-exclude`): flag para excluir tests por nombre en Solidity y Mocha tests (negación del filtro `--grep`). Útil para skip tests específicos sin comentarlos: `hardhat test --grep-exclude "integration"` ([PR #8442](https://github.com/NomicFoundation/hardhat/pull/8442)).
 >> **HH 3.12.0 Bugfix**: stack traces vacíos en Solidity test failures con `-vvv` o superior ([PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
 >> **HH 3.12.0 Bugfix**: stack traces faltantes cuando invariant ya falla en check inicial con `-vvv` o superior ([PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
@@ -63,7 +63,7 @@ metadata:
 | Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.0** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
 | Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` **0.19.9** | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
 | Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` | Incluye `anyValue` predicate |
-| Forge Std | **1.16.1** | SOLC_LATEST → 0.8.35; `error` → `err` (Solidity 0.8.35 reserva keyword); `expectAndMockCall`, `console.table`, `currentFilePath()` (v1.16.0) |
+| Forge Std | **1.16.1+** | SOLC_LATEST → 0.8.35; `error` → `err`; immutable releases pin `foundryup --version v1.7.1` |
 | Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
 | Upgrade Testing | `@openzeppelin/hardhat-upgrades` **4.0.2** | Solo tests locales — NO usar para deploy en Ronin; peer dep HH ≥3.6.0 |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
@@ -476,25 +476,48 @@ HH 3.10+ incluye soporte experimental para el hardfork Amsterdam de Ethereum L1.
 
 Config: `networks.hardhatAmsterdam: { type: "edr-simulated", chainType: "l1", hardfork: "amsterdam" }`
 
-## Foundry Nightly — Features 2026-07
+## Foundry — Major Release Notes (v1.0.0→v1.7.1)
 
-> Verificado: 2026-07-28 — Foundry nightly builds activos, immutable releases disponibles.
+> **CRITICO**: Foundry v1.0.0 (2025-09) fue release mayor con breaking changes. v1.7.1 es latest estable (agosto 2026). Pin en CI con `foundryup --version v1.7.1`.
 
-### Nuevas Features Relevant para CryptoDuels
+### Breaking Changes Foundry v1.0.0
 
-| Feature | PR | Relevancia |
-|---------|----|------------|
-| `forge verify external factory deployments` | [#15863](https://github.com/foundry-rs/foundry/pull/15863) | Verificar contratos deployados via factory (ej. UUPS proxy) sin recompilar |
-| `preserve revert data when tracing` | [#15838](https://github.com/foundry-rs/foundry/pull/15838) | Debugging de reverts con revert data preservada en trace output |
-| `minimize broken invariant corpus` | [#15854](https://github.com/foundry-rs/foundry/pull/15854) | Reduce corpus de invariant tests rotos — más rápido en CI |
-| `warn on bool invariant returns` | [#15853](https://github.com/foundry-rs/foundry/pull/15853) | Alerta si invariant test retorna bool en lugar de usar assertions |
-| `support libraries in verify-bytecode` | [#15856](https://github.com/foundry-rs/foundry/pull/15856) | Verificar bytecode de libraries (útil para librerías de utilidades) |
+- **`testFail*` pattern REMOVED**: Ya no se pueden usar funciones `test*Fail*` para testear reverts. Migrar a `vm.expectRevert`. [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0)
+- **Solc optimizer disabled by default**: Cambia comportamiento de gas reports entre compilaciones. Si tenias `optimizer.runs` alto y de repente gas reports suben, esto es la causa. [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0)
 
-### Best Practices Nuevas
+### Breaking Changes forge-std v1.16.1
 
-- **`workers = "auto"`** en `[invariant]` section de `foundry.toml` — paralelización automática de invariant tests. [Source](https://github.com/foundry-rs/foundry/pull/15726)
-- **`assert_all = true`** ahora default — evalua TODAS las funciones `invariant_*` por run, no solo la primera que falla. [Source](https://github.com/foundry-rs/foundry/pull/12587)
-- **Immutable releases**: `foundryup --version <tag>` fijo para determinismo en CI. Los releases ya no se sobreescriben. [Source](https://github.com/foundry-rs/foundry/releases)
+- **`error()` → `err()`**: Cheatcode renombrado porque Solidity 0.8.35 reserva la keyword `error` para uso futuro. Los tests existentes que llamen `vm.error(...)` fallarán en compilación. [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0)
+- **SOLC_LATEST → 0.8.35**: forge-std actualiza su versión de Solidity por defecto.
+
+### Changes Foundry v1.7.1
+
+- **Solc 0.8.35 keyword warning fix**: El warning sobre keyword reservada `error` eliminado en 0.8.35 ya no molesta. [Source](https://github.com/foundry-rs/foundry/pull/14615)
+- **Reverter-address enforcement for CREATE frames**: Los CREATE frames ahora verifican reverter-address de forma estricta. [Source](https://github.com/foundry-rs/foundry/pull/14619)
+- **`--fuzz-seed` ahora efectivo en `forge coverage`**: Si tu coverage varia entre runs, pin `--fuzz-seed` en CI para results reproducibles. [Source](https://github.com/foundry-rs/foundry/pull/14610)
+- **`expectEmit` reverts preservados**: Reverts dentro de `expectEmit` blocks ahora se preservan correctamente. [Source](https://github.com/foundry-rs/foundry/pull/14615)
+
+### Best Practices Foundry
+
+- **Immutable releases**: `foundryup --version v1.7.1` fijo en CI (ya no se sobreescriben). [Source](https://github.com/foundry-rs/foundry/pull/14496)
+- **`workers = "auto"`** en `[invariant]` — paralelización automática. [Source](https://github.com/foundry-rs/foundry/pull/15726)
+- **`assert_all = true`** default — evalua TODAS las funciones `invariant_*` por run. [Source](https://github.com/foundry-rs/foundry/pull/12587)
+- **`memoryLimit`** (HH3): gas limit per file compilation para prevenir OOM con muchos mocks/interfaces. [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
+
+### Migration Cheat Sheet: testFail* → vm.expectRevert
+
+```solidity
+// ANTES (Foundry < 1.0 — YA NO FUNCIONA):
+function testFailRevert() public {
+    vault.withdraw(0); // Expected to revert
+}
+
+// DESPUÉS (Foundry ≥ 1.0):
+function test_revert_on_zero_withdraw() public {
+    vm.expectRevert(vault.ZeroAmount.selector);
+    vault.withdraw(0);
+}
+```
 
 ## fast-check 4.x: Highlights para CryptoDuels
 
@@ -539,6 +562,11 @@ describe('GameResolver properties', () => {
   });
 });
 ```
+
+## Slither 0.11.x — Notas de Version
+
+- **0.11.6**: Soporte para Solc 0.8.35 `ERC7201` comptime builtin. Si usas ERC7201 storage layout (EIP-7201), Slither 0.11.6+ lo detecta correctamente. [Source](https://github.com/crytic/slither/pull/3015)
+- **0.11.x**: UUPS proxy + OpenZeppelin v5 ROTO ( Ronin Upgradeable Timelock ) genera false positives en certain detectors. Verificar con `--exclude-contract-name` si aplica.
 
 ## Anti-Patterns
 
@@ -588,3 +616,8 @@ describe('GameResolver properties', () => {
 | 9 | HH 3.10.0+ EIP-712 stricter name resolution | Collectors con nombres de dominio ambiguos fallan — `TypedDataEncoder` throws | Verificar que `EIP712Domain` name match exacto entre contrato y test |
 | 10 | `--grep-exclude` disponible desde HH 3.12.0 | Tests que dependen de `--grep` no filtran exclusiones si se actualiza a HH 3.12+ sin awareness | `--grep-exclude` aplica negación DESPUÉS de `--grep`; HH < 3.12 no reconoce el flag (falla con unknown option) |
 | 11 | Stack traces vacíos en Solidity tests con `-vvv` (HH < 3.12.0) | Debug de revert en Solidity tests sin información útil — solo se veía "Error" sin línea del contrato | Actualizar a HH 3.12.0+ que fija stack traces para Solidity failures y invariant initial check ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)) |
+| 12 | Foundry ≥ 1.0: usar `Test*` o `test*Fail*` pattern | Foundry v1.0.0 REMOVED `testFail*` pattern — los tests existentes que usan `testFail*` fallan sin compilar | Migrar todos los tests a `vm.expectRevert()`. Ver `## Foundry — Major Release Notes` en esta skill |
+| 13 | Forge Std `error()` cheatcode en Solidity 0.8.35 | `error` es keyword reservada en Solc 0.8.35 — compilación falla | Usar `err()` en lugar de `error()`. forge-std 1.16.1+ usa `err` por defecto |
+| 14 | No pin Foundry version en CI | Foundry mutable tags → builds no determinísticos entre runs | `foundryup --version v1.7.1` en CI workflow |
+| 15 | `--fuzz-seed` no pindeado en `forge coverage` | Coverage results varían entre runs por fuzz no-determinístico | Añadir `--fuzz-seed <value>` fija en CI para coverage reproducible |
+| 16 | Slither 0.11.x sin soporte Solc 0.8.35 | ERC7201 comptime builtin no detectado — false negatives en storage layout | Actualizar a Slither 0.11.6+ ([PR #3015](https://github.com/crytic/slither/pull/3015)) |

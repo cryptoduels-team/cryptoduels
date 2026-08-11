@@ -16,7 +16,8 @@ triggers:
   - forge-std
   - expectAndMockCall
 verified: 2026-08-04
-foundry_version: "nightly"
+foundry_version: "1.7.1"
+foundryup_version: "v1.7.1"
 forge_std_version: "1.16.1"
 hardhat_version: "3.12.0"
 scope: contracts
@@ -26,10 +27,20 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-08-04** — Foundry nightly: preserve fuzz replay runs, multi-profile library linking. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, `err` keyword, SOLC 0.8.35. Hardhat 3.12.0: `--grep-exclude`.
+> **Verificado: 2026-08-04** — Foundry nightly/v1.7.1 stable: preserve fuzz replay runs, multi-profile library linking, preserve reverts under expectEmit, --fuzz-seed en coverage, immutable releases. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, `err` keyword, SOLC 0.8.35. Hardhat 3.12.0: `--grep-exclude`.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
+
+## Foundry v1.7.1 Stable — Delta post-nightly (update 2026-08-04)
+
+| Área | Novedad | Impacto en CryptoDuels |
+|------|---------|------------------------|
+| **Stable** | **v1.7.1 releases son inmutables** (PR #14496) | Update `foundryup --version foundry-v1.7.1` en CI. Releases ya no se sobreescriben — pin semver para determinismo total. |
+| **Cheatcode** | **`preserve reverts under expectEmit`** (PR #14619) | Tests de eventos + revert ya no pierden revert data. **Crítico para VRF mock**: si un test usa `expectEmit` + luego revierte, el revert data se preserva. Actualiza VRF mock tests que usen expectEmit para verificar events y luego validar revert. |
+| **Cheatcode** | **`--fuzz-seed` efectivo en `forge coverage`** (PR #14610) | Ahora puedes pin seed en `forge coverage --fuzz-seed` para coverage reproducible. Usa lo mismo que CI fuzz: `--fuzz-seed $SEED`. |
+| **Solc** | **Keyword warning fix para 0.8.35** (PR #14615) | La warning de `error` como keyword futura ya no aparece falsamente. Confirmado compatible. |
+| **EVM** | **Reverter-address enforcement for CREATE frames** (PR #14619) | CREATE frames ahora respetan `reverterAddress`. Más preciso en pruebas de clone/factory patterns. Si usas factory patterns en tests, comportamiento de revert mas preciso. |
 
 ## Foundry — Delta post-2026-07-21 (update 2026-07-28)
 
@@ -50,7 +61,7 @@ auto_invoke:
 | Foundry nightly | **`speed up bytecode verification`** (PR #15791) | Bytecode verification mas rapida — no impacta tests directamente |
 | Best practice | **`workers = "auto"`** (PR #15726) — default desde nightly 2026-07-17 | Ya documentado en foundry.toml config. Comportamiento: usa CPU cores automaticamente |
 | Best practice | **`assert_all = true`** default (PR #12587) | Ya documentado. Todas las `invariant_*` evaluadas por run |
-| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version <tag>` fijo para determinismo en CI — releases ya no se sobreescriben |
+| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version foundry-v1.7.1` fijo para determinismo en CI — releases son inmutables (PR #14496, v1.7.1) |
 | Foundry nightly | **Preserve fuzz replay runs** (PR #15996, merged 2026-08-03) | Las runs de replay de fallos persistidos NO consumen runs fuzz generados — mayor cobertura en replay de bugs |
 | Foundry nightly | **Multi-profile library linking** (PR #16000, merged 2026-08-03) | Librerías compiladas bajo multiples profiles de compilador ya se enlazan correctamente sin colisionar — util si usa profiles named/optimized en foundry.toml |
 
@@ -260,6 +271,17 @@ corpus_dir = "test/corpus"    # Persist and mutate call sequences
 
 The fuzzer stores interesting call sequences and mutates them to find new coverage paths. This significantly improves invariant discovery over pure random generation.
 
+### Reproducible Coverage (Foundry v1.7.1+)
+
+`--fuzz-seed` ahora es efectivo en `forge coverage` (PR #14610). Para coverage reproducible en CI:
+
+```bash
+# Mismo seed que fuzz — coverage deterministica
+forge coverage --fuzz-seed $DAILY_SEED --report lcov
+```
+
+Usa el mismo seed que tu fuzz CI setup para que siempre cubra las mismas ramas.
+
 ## Essential Cheatcodes
 
 | Cheatcode | Use in CryptoDuels | Example |
@@ -298,6 +320,10 @@ The fuzzer stores interesting call sequences and mutates them to find new covera
 > **Amsterdam (2026-07-21)**: Hardhat 3.11+ soporta experimentalmente Amsterdam (EIP-7778, EIP-7928).
 > Foundry nightly también soporta Amsterdam (PR #15682). Si necesitas testar EIP-7702 en un entorno
 > compatible, usa `evm_version = "amsterdam"` en foundry.toml o `hardfork: "amsterdam"` en HH3.11+.
+>
+> **Foundry v1.7.1 — `preserve reverts under expectEmit`** (PR #14619): Tests que combinan
+> `expectEmit` con reverts (común en tests VRF donde verificas eventos y luego confirmas state)
+> ahora preservan el revert data correctamente. No necesitas workarounds extra.
 
 ### Custom Error Assertions
 
@@ -352,6 +378,11 @@ contract MockVRFCoordinator {
 ```
 
 ### VRF Edge Case Tests
+
+> **Foundry v1.7.1 — `preserve reverts under expectEmit`** (PR #14619): Si tu test usa
+> `expectEmit` (espera eventos VRF) y luego realiza assertion que podría revertir, el revert
+> data se preserva correctamente en v1.7.1+. No necesitas workarounds — las tests existentes
+> de VRF mock con expectEmit + revert ya funcionan.
 
 ```solidity
 function test_lateCallback_afterCancel() public {
@@ -550,4 +581,5 @@ contracts/test/
 | Invariant depth = 15 (default) | Too shallow for complex state transitions | Set depth to 50+ in `foundry.toml` |
 | Conditional logic in invariants | Creates false positives — invariants should be unconditional | Split into separate invariant functions per condition |
 | Bool return in invariant function | forge-std v1.16.1+ warns on bool returns — use `assert*` macros | Replace `InvariantTest.check() returns (bool)` with `invariant_check()` + `assert*` |
-| Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version nightly-<hash>` en CI config |
+| Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version foundry-v1.7.1` en CI config |
+| Coverage runs without fuzz seed | `forge coverage` sin `--fuzz-seed` = coverage no reproducible en CI | `forge coverage --fuzz-seed $SEED` (Foundry v1.7.1+) |

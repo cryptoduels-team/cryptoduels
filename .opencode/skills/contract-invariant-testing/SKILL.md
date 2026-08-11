@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-08-04** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793), `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). Foundry 2026-08-03: fuzz replay runs preserved (#15996), multi-profile library linking (#16000). Hardhat 3.12.0: `--grep-exclude` flag (#8442), empty stack trace fix for Solidity test failures (-vvv) (#8472), invariant assertion stack trace fix (#8472). forge-std v1.16.1: `error()` renombrado a `err()` por Solidity 0.8.35 (#854). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo.
+> **Verificado: 2026-08-11** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry v1.7.1 (immutable release): `--fuzz-seed` efectivo en `forge coverage` para CI reproducible (#14610), `preserve reverts under expectEmit` (#14619), reverter-address enforcement for CREATE frames (#14615), pipeline de release inmutable (#14496). Foundry v1.7.0 nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793), `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). Foundry 2026-08-03: fuzz replay runs preserved (#15996), multi-profile library linking (#16000). Hardhat 3.12.0: `--grep-exclude` flag (#8442), empty stack trace fix for Solidity test failures (-vvv) (#8472), invariant assertion stack trace fix (#8472). forge-std v1.16.1: `error()` renombrado a `err()` por Solidity 0.8.35 (#854). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo. Slither 0.11.6: soporte Solc 0.8.35 + ERC7201 comptime builtin (#3015).
 
 ## Context Economy
 
@@ -386,14 +386,22 @@ Hardhat does NOT have native invariant testing — use Foundry for that.
 
 ### CI determinism — pin foundryup
 
-Foundry nightly features cambian frecuentemente. Para CI, fijar la versión exacta de foundryup para evitar breaks entre compiles:
+Foundry v1.7.1+ usa un pipeline de release **inmutable** (#14496): cada release es definitivo, no hay rollbacks. Para CI, fijar la versión exacta:
 
 ```bash
 # En el workflow de CI, antes de correr tests:
+foundryup --version v1.7.1
+```
+
+Para nightly features (symbolic execution, workers=auto):
+
+```bash
 foundryup --version nightly-2026-08-03
 ```
 
-O pin la SHA del release. Esto evita que `forge test` falle por un feature nuevo en nightly que rompe la compatidad de los tests (ej. `error()` → `err()` en forge-std v1.16.1). Para dev-local, `foundryup` sin `--version` está bien.
+Esto evita que `forge test` falle por un feature nuevo que rompe la compatidad de los tests (ej. `error()` → `err()` en forge-std v1.16.1). Para dev-local, `foundryup` sin `--version` está bien.
+
+> **Nota `--fuzz-seed` en coverage:** Foundry v1.7.1 hace `--fuzz-seed` efectivo en `forge coverage` (#14610). Para CI reproducible, añadir `--fuzz-seed <valor>` al workflow de coverage para que los resultados de coverage sean idénticos entre runs con el mismo corpus.
 
 ---
 
@@ -544,6 +552,38 @@ Forge flattened library artifacts by `(path, name)` when linking, causing collis
 
 ---
 
+## 11c. Foundry v1.7.1 — Immutable Release (CRITICAL)
+
+Foundry v1.0.0+ lanzado con pipeline de release **inmutable** ([#14496](https://github.com/foundry-rs/foundry/pull/14496)). Esto significa que cada release es definitivo — no hay nightly rollbacks, no versions mutables. Para CI y determinismo absoluto:
+
+```bash
+# CI — pin exact version (inmutable, no cambia)
+foundryup --version v1.7.1
+
+# Dev-local — ok para iteracion rapida
+foundryup
+```
+
+**Cambios relevantes para invariant testing:**
+
+| Change | Impacto en CryptoDuels | Fuente |
+|--------|----------------------|--------|
+| `--fuzz-seed` efectivo en `forge coverage` | CI reproducible: fijar seed en workflow de coverage para resultados consistentes entre runs. Ideal para regression de invariants fallidas. | [#14610](https://github.com/foundry-rs/foundry/pull/14610) |
+| `preserve reverts under expectEmit` | Tests de eventos con `expectEmit` + revert ya no pierden datos del emit. **Crítico para VRF callback tests**: si un handler hace `expectEmit` del `RandomnessFulfilled` antes de un revert, el evento se preserva. | [#14615](https://github.com/foundry-rs/foundry/pull/14619) |
+| Reverter-address enforcement for CREATE frames | Tests de VRF mock con CREATE validan el address correcto. Si el MockVRF usa CREATE para instanciar un contract, Foundry fuerza el address esperado. | [#14619](https://github.com/foundry-rs/foundry/pull/14615) |
+
+---
+
+## 11d. Slither 0.11.6 — Solidity 0.8.35 + ERC7201
+
+Slither 0.11.6 añade soporte para Solc 0.8.35 y el builtin comptime `ERC7201` ([#3015](https://github.com/crytic/slither/pull/3015)).
+
+Para CryptoDuels:
+- **Solc 0.8.35**: relevante si el proyecto migra a 0.8.36 (última compiler). Slither 0.11.6 detecta correctamente los warnings y patterns de 0.8.35+.
+- **ERC7201 comptime**: si CryptoDuels implementa namespaces de storage via ERC7201 (hash de nombre de contrato para evitar storage collisions en UUPS upgradeable), Slither 0.11.6 incluye rules específicas para detectar violations de ERC7201. Por ahora no aplica — Vault no usa namespaces — pero tener Slither 0.11.6 preparado para cuando se migre.
+
+---
+
 ## 12. Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
@@ -590,5 +630,10 @@ OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro p
 | Hardhat 3.12.0 release (grep-exclude, stack trace fixes) | https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0 |
 | Foundry fuzz replay runs preserved (#15996) | https://github.com/foundry-rs/foundry/pull/15996 |
 | Foundry multi-profile library linking (#16000) | https://github.com/foundry-rs/foundry/pull/16000 |
+| Foundry v1.7.1 immutable release pipeline (#14496) | https://github.com/foundry-rs/foundry/pull/14496 |
+| Foundry --fuzz-seed in forge coverage (#14610) | https://github.com/foundry-rs/foundry/pull/14610 |
+| Foundry preserve reverts under expectEmit (#14619) | https://github.com/foundry-rs/foundry/pull/14619 |
+| Foundry reverter-address for CREATE frames (#14615) | https://github.com/foundry-rs/foundry/pull/14615 |
+| Slither 0.11.6 — Solc 0.8.35 + ERC7201 support (#3015) | https://github.com/crytic/slither/pull/3015 |
 | fast-check ^4.8.0 (property-based for worker/JS layer) | `.opencode/skills/vitest-worker-testing` |
 | Foundry fuzzing metrics JSON output format | https://getfoundry.sh/forge/advanced-testing/invariant-testing |

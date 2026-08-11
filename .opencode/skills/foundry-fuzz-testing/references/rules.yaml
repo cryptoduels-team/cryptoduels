@@ -94,6 +94,13 @@ rules:
     description: "Foundry must use the same Solidity version as hardhat (0.8.28)"
     severity: error
 
+  - id: foundry-fuzz-testing/foundryup-pin
+    type: pattern
+    target: ".github/workflows/**/*.yml"
+    expect: 'foundryup.*--version.*v?1\\.7\\.1|foundryup.*--version.*foundry-v1\\.7\\.1'
+    description: "CI must pin foundryup --version foundry-v1.7.1 for immutable release determinism (v1.7.1+)"
+    severity: warn
+
   - id: foundry-fuzz-testing/assume-no-revert
     type: pattern
     target: "contracts/test/**/*.sol"
@@ -105,8 +112,8 @@ rules:
     type: pattern
     target: "contracts/test/**/*.sol"
     expect: "err\\("
-    description: "forge-std v1.16.1+ renamed error() to err(). Use err() for Solidity 0.8.35+ compatibility"
-    severity: warn
+    description: "Foundry 0.8.35+ compatibility: use err() instead of error() cheatcode (keyword reserved in 0.8.35+)"
+    severity: suggest
 
   - id: foundry-fuzz-testing/invariant-assert-macros
     type: pattern
@@ -121,3 +128,24 @@ rules:
     expect: "expectAndMockCall"
     description: "forge-std v1.16.0+ prefer expectAndMockCall over separate expectCall + mockCall for cleaner VRF mocks"
     severity: suggest
+
+  - id: foundry-fuzz-testing/coverage-fuzz-seed
+    type: pattern
+    target: "contracts/foundry.toml"
+    expect: "--fuzz-seed.*coverage|coverage.*--fuzz-seed"
+    description: "Foundry v1.7.1+: forge coverage requires --fuzz-seed for reproducible coverage in CI"
+    severity: suggest
+
+  - id: foundry-fuzz-testing/expect-emit-preserve-revert
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "expectEmit.*revert|revert.*expectEmit|rawFulfillRandomSeed.*expectEmit"
+    description: "VRF mock tests should use expectEmit with revert assertions — v1.7.1+ preserve reverts under expectEmit, use full event+state verification"
+    severity: suggest
+
+  - id: foundry-fuzz-testing/foundry-version
+    type: config
+    target: ".opencode/skills/foundry-fuzz-testing/SKILL.md"
+    expect: 'foundry_version: "1\.7\.1"'
+    description: "Skill metadata must reference Foundry v1.7.1 stable (not nightly)"
+    severity: error

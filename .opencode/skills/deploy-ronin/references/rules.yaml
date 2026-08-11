@@ -13,9 +13,9 @@ rules:
   - id: deploy-ronin/sourcify-trailing-slash
     type: config
     target: "contracts/**/hardhat.config.*"
-    expect: "sourcify.*server/$"
-    description: "Sourcify endpoint on Ronin must have trailing slash (v1 deploy scripts)"
-    severity: error
+    expect: "sourcify.*server(\\/?)"
+    description: "Sourcify on Ronin endpoint — v1 legacy requires trailing slash (server/), v2 (rocketh-verify) uses no trailing slash (server)."
+    severity: warn
 
   - id: deploy-ronin/fee-addresses-immutable
     type: config
@@ -93,3 +93,35 @@ rules:
     expect: "gasPriceToFulfill|callbackGasLimit"
     description: "VRF gas parameters must be configurable via admin setter (post-L2 hardfork)"
     severity: warn
+
+  # === G6: Anti-patterns (Nuevos 2026-08) ===
+
+  - id: deploy-ronin/cloned-with-hardhat-v2-init
+    type: anti-pattern
+    target: "**/hardhat.init*"
+    expect: "hardhat.config.ts.*3"
+    description: "New Hardhat 3 projects should use hardhat.config.ts; H2 init option removed in 3.11.1 — see PR for init migration"
+    severity: info
+
+  - id: deploy-ronin/hardcoded-gas-in-clone
+    type: anti-pattern
+    target: "contracts/deploy/**/*.ts"
+    expect: "gasPrice.*21000000000.*clone.*network"
+    description: "If cloning deploy scripts, ensure --gasprice 21000000000 matches network — use conditional per-network"
+    severity: warn
+
+  # === G7: Patterns (Nuevos 2026-08) ===
+
+  - id: deploy-ronin/hardhat-grep-exclude-ci
+    type: pattern
+    target: "**/.github/workflows/*.yml"
+    expect: "grep-exclude|grepExclude|--grep-exclude"
+    description: "CI workflows should use --grep-exclude to skip slow/flaky tests before --snapshot-check"
+    severity: info
+
+  - id: deploy-ronin/hardhat-verify-programmatic
+    type: pattern
+    target: "contracts/scripts/**/*.ts"
+    expect: "verifyContract|@nomicfoundation/hardhat-verify"
+    description: "Use verifyContract() programmatic API from hardhat-verify 3.0.22+ for build-profile-aware verification"
+    severity: info
