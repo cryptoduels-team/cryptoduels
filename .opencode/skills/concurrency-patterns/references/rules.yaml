@@ -93,3 +93,17 @@ rules:
     expect: "clearQueue"
     description: "p-limit instances MUST call clearQueue on graceful shutdown to prevent pending tasks from hanging worker exit"
     severity: warn
+
+  - id: concurrency-patterns/ioredis-resp3-legacy
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "ioredis"
+    description: "ioredis v6 uses RESP3 by default; use protocol: 2 for RESP2 or replyMapping: legacy for v5-compatible shapes"
+    severity: warn
+
+  - id: concurrency-patterns/ioredis-mock-deprecated
+    type: note
+    target: "apps/worker/**/*.test.ts"
+    expect: "testcontainers"
+    description: "ioredis-mock is deprecated (unmaintained). Use testcontainers for integration tests or vi.mock for unit tests"
+    severity: info

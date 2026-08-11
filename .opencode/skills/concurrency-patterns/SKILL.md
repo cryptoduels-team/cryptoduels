@@ -46,7 +46,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-27. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.11.1 (`blockingTimeout` opt-in desde v5.9.0 para BLPOP/XREAD BLOCK), Redis 8 GA. **p-limit v7.3.1**: `.map()` detached call fix (v7.3.1), v7.2.0 `concurrency` opt per-batch + iterables, v7.1.0 `.map()` index param. **ioredis v5.11.0**: GCRA native rate limiting (§8). Refresh jul 2026: §7 p-limit v7.3.1 fixes + GCRA ref.
+> Verificado: 2026-08-11. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v6.0.0 (RESP3 default, `protocol: 2` para wire v5, `replyMapping: "legacy"` default). **p-limit v7.3.1**: `.map()` detached call fix (v7.3.1), v7.2.0 `concurrency` opt per-batch + iterables, v7.1.0 `.map()` index param. **ioredis GCRA**: rate limiting nativo. **ioredis-mock**: deprecated (unmaintained since 2023); usar testcontainers para integration tests o vi.mock para unit tests.
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -261,7 +261,9 @@ redis.defineCommand('releaseLock', {
 
 All reusable scripts → `references/concurrency-examples.md` → `lua-scripts.ts`.
 
-> **ioredis v5.11.0+ (2026)**: Native GCRA (Leaky Bucket) rate limiting — alternative to Lua scripts. See `.opencode/skills/redis-patterns` for detailed GCRA examples.
+> **ioredis v6.0.0 (2026-07-31)**: RESP3 by default, `replyMapping: "legacy"` (default) mantiene shapes v5/RESP2. Para wire protocol v5: `protocol: 2`. Native GCRA (Leaky Bucket) rate limiting — alternative a Lua scripts. Ver `.opencode/skills/redis-patterns` para GCRA examples.
+
+> **ioredis-mock deprecated** (unmaintained since 2023). Para tests: usar testcontainers con Redis real (integration tests) o `vi.mock('ioredis')` con handlers manuales (unit tests). Ver `.opencode/skills/vitest-worker-testing/references/redis-testing.md`.
 
 ## 9. WebSocket Message Ordering
 
@@ -506,6 +508,7 @@ Full class with structured JSON logs → `references/cryptoduels-patterns.md` �
 | Redis data structures (sorted sets, streams) | `.opencode/skills/redis-patterns` |
 | Matchmaking engine completo | `.opencode/skills/matchmaking-engine` |
 | ioredis Lua defineCommand | https://github.com/redis/ioredis#lua-scripting |
+| ioredis v6 upgrade guide | https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6 |
 | async-mutex API | https://github.com/DirtyHairy/async-mutex |
 | p-limit API | https://github.com/sindresorhus/p-limit |
 | p-map API (con `stopOnError`) | https://github.com/sindresorhus/p-map |

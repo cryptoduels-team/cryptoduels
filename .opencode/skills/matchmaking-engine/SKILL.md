@@ -6,10 +6,12 @@ description: >-
   per-player mutex (SETNX), disconnect grace period and reconnect restoration,
   max-wait timeouts per tier, double-match prevention with MULTI/EXEC and
   on-chain inDuel check, operator createDuel transition with rollback, and
-  queue depth / wait-time monitoring. ioredis v5.11+ GCRA rate limiting,
-  sharded pub/sub for multi-worker. p-limit v7.3 options. Triggers on
-  matchmaking, queue, pairing, duel creation, join-queue, leave-queue, tier
-  queue, ZADD, ZPOPMIN, GCRA, rate-limit, ioredis multi-worker.
+  queue depth / wait-time monitoring. Redis pub/sub cross-worker notifications,
+  SLO congestion detection, fail-closed Redis degradation. ioredis v6 RESP3,
+  GCRA rate limiting, sharded pub/sub for multi-worker. p-limit v7.3 options.
+  Triggers on matchmaking, queue, pairing, duel creation, join-queue,
+  leave-queue, tier queue, ZADD, ZPOPMIN, GCRA, rate-limit, ioredis multi-worker,
+  pub/sub, congestion, fail-closed, Redis outage.
 trigger: "cuando se implementa o modifica el motor de matchmaking o colas de duelos"
 scope: backend
 auto_invoke:
@@ -19,6 +21,8 @@ auto_invoke:
   - "Preventing double-match or double-join races"
   - "Creating or resolving queue timeout logic"
   - "Transitioning from queue state to active duel"
+  - "Setting up cross-worker pub/sub or congestion alerts"
+  - "Implementing fail-closed Redis degradation"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -37,6 +41,10 @@ metadata:
     - "gcra"
     - "rate-limit"
     - "ioredis"
+    - "pubsub"
+    - "congestion"
+    - "fail-closed"
+    - "Redis"
   priority: 90
 ---
 
@@ -47,7 +55,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-07-28. ioredis v5.11.1. Redis 8.6 GA. `ZPOPMIN` nativo con count desde Redis 6.2 — preferido sobre Lua en deployments modernos. `ZMPOP` multi-key desde Redis 7.0. `BZMPOP` (blocking) desde Redis 7.0 — alternativa a setInterval (§10). `HEXPIRE` per-field TTL desde Redis 8 / ioredis v5.10 (§18). `ZRANGEBYSCORE` deprecado → `ZRANGE key min max BYSCORE`. `scaleReads` auto-routing desde ioredis v5.9. Refresh jul 2026: §3 native ZPOPMIN, §10 BZMPOP, §13 new pitfalls, §18 v5.11.1 + HEXPIRE, §19 GCRA + p-limit v7.3.
+> Verificado: 2026-08-10. ioredis v6.0.0 (2026-07-31). RESP3 by default, `protocol: 2` para RESP2 legacy. `replyMapping: "legacy"` (default) mantiene shapes v5/RESP2. `replyMapping: "resp3"` retorna RESP3 shapes. Node.js 20+ requerido. Redis 8.6 GA. `ZPOPMIN` nativo con count desde Redis 6.2 — preferido sobre Lua en deployments modernos. `ZMPOP` multi-key desde Redis 7.0. `BZMPOP` (blocking) desde Redis 7.0 — alternativa a setInterval (§10). `HEXPIRE` per-field TTL desde Redis 8 / ioredis v5.10 (§18). `ZRANGEBYSCORE` deprecado → `ZRANGE key min max BYSCORE`. `scaleReads` auto-routing desde ioredis v5.9. Pub/Sub en RESP3 permite comandos regulares mientras subscribed, `redis.mode` permanece `"normal"` (§21). v6: `LMOVEM`/`BLMOVEM` (#2144), `himport` managed fieldsets (#2159), `stringNumbers: true` (#2136). Refresh ago 2026: §3 native ZPOPMIN, §10 BZMPOP, §13 new pitfalls, §18 v6 RESP3, §19 GCRA + p-limit v7.3, §21 ioredis v6 RESP3 + pub/sub, §22 cross-worker pub/sub + SLO + fail-closed.
 
 # Matchmaking Engine — CryptoDuels Worker
 
@@ -436,21 +444,15 @@ Metrics to track per queue:
 | No max queue size | Unbounded growth under attack | `ZCARD` check before `ZADD` |
 | Notifying players before Redis state is written | Race: player receives DUEL_CREATED, reconnects, no duel state found | Write Redis state before WS notification |
 | Tick runs while pairing still in-flight | Two ticks pair the same players | Use a running-flag or `p-limit(1)` per queue during tick |
-| Cruzar threshold listpack -> skiplist (>128 members o >64 bytes/member) | Spike de memoria + latencia inesperada al pasar la barrera | Monitorear `ZCARD` y alertar antes de cruzar; pre-dimensionar via `zset-max-listpack-entries`/`zset-max-listpack-value` si tu workload es predecible |
+| Cruzar threshold listpack -> skiplist (>128 members o >64 bytes/member) | Spike de memoria + latencia inesperada al pasar la barrera | Monitorear `ZCARD` y alertar antes de cruzar; pre-dimensionar via `zset-max-listpack-entries` si workload es predecible |
 | `redis.eval()` raw en cada llamada | Cada call envia el script completo (sin EVALSHA caching) | Usar `redis.defineCommand()` — ioredis cachea SHA1 y hace fallback `EVAL` en `NOSCRIPT` |
 | `ZRANGEBYSCORE` (legacy) en codigo nuevo | Comando deprecado desde Redis 6.2 | Usar `ZRANGE key min max BYSCORE` (forma canonica 2026) |
 | Olvidar `commandTimeout` en cliente ioredis | Una llamada lenta bloquea el matchmaking tick | Configurar `new Redis({ commandTimeout: 3000 })` y wrappear el tick en circuit breaker |
 | No `scaleReads` en Redis Replication/Cluster | Lecturas (`ZCARD`/`ZRANGE`) van a master — latencia mayor | Configurar `scaleReads: 'replicas'` en ioredis v5.9+ |
 | `BZMPOP` con timeout 0 en conexión compartida | Blocking indefinido congela worker si no hay jugadores | Si usas BZMPOP, usa timeout > 0 y conexión dedicada |
-| Rate limiting sin GCRA/Token Bucket | Players hacen join spam → queue overflow | Usar `redis.gcra()` (ioredis v5.11.0+) o Lua script antes de `ZADD` |
+| Rate limiting sin GCRA/Token Bucket | Players hacen join spam → queue overflow | Usar `redis.gcra()` (ioredis v6+) o Lua script antes de `ZADD` |
 
 ## 14. Queue Depth Communication to Frontend
-
-The frontend needs real-time queue depth and estimated wait time to show players "47 players online" and "~12s average wait."
-
-**Redis data (already exists):**
-- Queue depth: `ZCARD matchmaking:{gameType}:{tier}`
-- Recent match rate: track via `INCR matchmaking:matches:{gameType}:{tier}:minute:{timestamp}` with 5min TTL
 
 **WS message**: `{ type: 'matchmaking_stats', data: { gameType, tier, queueDepth, estimatedWaitSeconds, recentMatches } }` — añadir a `packages/shared/src/types/message.ts`.
 
@@ -493,7 +495,7 @@ Ver `references/matchmaking-examples.md` §11 para implementación completa de `
 
 ## 17. Latency Budget
 
-SLOs del worker (confirmación on-chain Ronin ~3-5s no controlable):
+SLOs del worker (confirmacion on-chain Ronin ~3-5s no controlable):
 
 | Fase | SLO |
 |---|---|
@@ -505,9 +507,9 @@ SLOs del worker (confirmación on-chain Ronin ~3-5s no controlable):
 
 **Total percibido (p99)**: ≤ **6 segundos** (dominado por Ronin block time).
 
-**Observabilidad**: log estructurado con `{ action: 'matchmaking_phase', phase, playerA, playerB, gameType, tierUsdc, latencyMs }` en cada transición (mandatado por `MATCHMAKING-CONSTITUTION.md` §5). Alerta si `latencyMs` de `locks_acquired → tx_submitted` supera 300ms (3× nominal): indica contención de locks o Redis lento.
+**Observabilidad**: log estructurado con `{ action: 'matchmaking_phase', phase, playerA, playerB, gameType, tierUsdc, latencyMs }` en cada transicion (mandatado por `MATCHMAKING-CONSTITUTION.md` §5). Alerta si `latencyMs` de `locks_acquired → tx_submitted` supera 300ms (3x nominal): indica contencion de locks o Redis lento.
 
-**Tick latency vs. fairness**: 500ms tick da p99 matching gap de ~500ms. Reducir a 200ms mejora latencia media; con 4 gameTypes × 4 tiers = 16 colas → 160 Redis ops/s a 200ms. Aceptable para Redis single-instance.
+**Tick latency vs. fairness**: 500ms tick da p99 matching gap de ~500ms. Reducir a 200ms mejora latencia media; con 4 gameTypes x 4 tiers = 16 colas → 160 Redis ops/s a 200ms. Aceptable para Redis single-instance.
 
 ## 18. ioredis Client — Opciones de Resiliencia (2026)
 
@@ -631,3 +633,147 @@ const pairLimit = pLimit({ concurrency: 1 }); // 1 pair por tick — evita doubl
 | On-chain `inDuel` invariant | `docs/SPEC.md` → Vault contract |
 | Bot fallback design decisions | `docs/MATCHMAKING-CONSTITUTION.md` §1 prop. #8, §13 |
 | Latency budget & observability | `docs/MATCHMAKING-CONSTITUTION.md` §5 |
+| Redis pub/sub cross-worker, SLO, fail-closed | §21 §22 `docs/adr/0008-redis-fail-closed.md` |
+
+## 21. ioredis v6 — RESP3 y Breaking Changes (2026-07-31)
+
+ioredis **v6.0.0** (2026-07-31) es la version actual en `apps/worker/package.json` (`^6.0.0`).
+
+### RESP3 by default
+
+v6 envia `HELLO 3` al abrir conexion. Si Redis no soporta RESP3 o proxy rechaza `HELLO`, ioredis hace fallback a RESP2 automaticamente.
+
+```typescript
+// RESP3 default (v6)
+const redis = new Redis();
+// Forzar RESP2 (comportamiento v5)
+const redis = new Redis({ protocol: 2 });
+```
+
+### replyMapping — control de shapes de respuesta
+
+| Opcion | Comportamiento |
+|---|---|
+| `"legacy"` (default) | Mantiene shapes v5/RESP2: maps como arrays `[k, v, ...]`, doubles como strings |
+| `"resp3"` | Retorna shapes RESP3: maps como objetos plain, doubles como numbers |
+
+```typescript
+// RESP3 shapes (typing mejora para TypeScript)
+const redis = new Redis({ protocol: 3, replyMapping: "resp3" });
+await redis.zscore("zset", "member"); // number | null (vs string | null en legacy)
+```
+
+`stringNumbers: true` — serializar large integers en notacion decimal (#2136).
+
+### Pub/Sub en RESP3
+
+En RESP3, comandos regulares son permitidos mientras subscribed — `redis.mode` permanece `"normal"`. Elimina la restriccion de v5 donde no se podian enviar comandos durante subscription mode.
+
+```typescript
+// RESP3: subscribirse y seguir usando redis normalmente
+await redis.subscribe("updates", (msg) => { /* handler */ });
+// redis.zpopmin() funciona aqui — modo "normal", no subscriber-mode
+```
+
+### Migracion de connect → ready
+
+Con `enableOfflineQueue: false`, comandos enviados desde `connect` listener pueden rechazar:
+
+```typescript
+redis.once("ready", () => {
+  void redis.subscribe("matchmaking:notifications");
+});
+```
+
+### Cluster y Sentinel opciones
+
+```typescript
+// Cluster: opciones van en redisOptions
+const cluster = new Redis.Cluster(nodes, {
+  redisOptions: { protocol: 3, replyMapping: "resp3" },
+});
+// Sentinel: opciones top-level
+const redis = new Redis({
+  sentinels: [{ host: "localhost", port: 26379 }],
+  name: "mymaster", protocol: 3, replyMapping: "resp3",
+});
+```
+
+### Nuevos commands en v6
+
+`LMOVEM`/`BLMOVEM` (#2144), Redis 8.10 set cardinality (#2143), `himport` managed fieldsets (#2159), `MAXCOUNT`/`MAXSIZE` para stream reads (#2142), `stringNumbers: true` (#2136).
+
+### ioredis-mock replacement
+
+`ioredis-mock` fue reemplazado (git log: `9e571bfc`, `609e01b9`). Las 32 TS errors resueltas incluyen Redis type casts para compatibilidad con v6.
+
+**Recomendacion**: Para tests del worker, usar `vi.mock("ioredis")` con mock manual de la interface Redis v6 (sorted sets, Lua scripts, pub/sub). Los mocks deben seguir la misma interface que ioredis v6.
+
+### Fuentes
+
+- Release v6.0.0: <https://github.com/redis/ioredis/releases/tag/v6.0.0>
+- Upgrading v5→v6 wiki: <https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6>
+- RESP3 PR: <https://github.com/redis/ioredis/issues/2127>
+- LMOVEM PR: <https://github.com/redis/ioredis/pull/2144>
+
+## 22. Cross-Worker Pub/Sub, SLO Congestion y Fail-Closed (2026-08-06)
+
+### RedisPubSub — Manager de pub/sub cross-worker
+
+El worker usa pub/sub para coordinar matchmaking entre multiples instancias Railway:
+
+```typescript
+// src/lib/pubsub.ts — RedisPubSub manager
+// Self-message filtering: el mismo worker no procesa sus propios mensajes
+this.redis.on('message', (channel, message) => {
+  if (channel === 'matchmaking:notifications') {
+    this.handleNotification(JSON.parse(message));
+  }
+});
+// Degraded mode: si Redis pub/sub falla, log + skip (fail-closed)
+```
+
+### SLO Congestion Alerts
+
+Deteccion basada en SLO de latencia — alerta cuando wait time supera 80% del timeout:
+
+```typescript
+// src/matchmaking/congestion.ts — isCongested(queueKey, timeoutMs)
+// Retorno: true si waitMs > timeoutMs * 0.8
+```
+
+Cuando congested:
+1. Log `queue_congestion` con `{ gameType, tier, waitMs, timeoutMs, p95 }`
+2. No re-queue players — dejar timeout natural actuar
+3. Si congestion persistente (>5 min): considerar reducir tick interval
+
+### Fail-Closed Redis Degradation
+
+Cuando Redis no esta disponible (timeout, desconexion, NOSCRIPT):
+
+```typescript
+// src/matchmaking/tick.ts — fail-closed guard
+if (!redisPingOk()) {
+  logger.error({ err }, 'Redis unavailable — matchmaking tick skipped (fail-closed)');
+  return; // NUNCA intentar pairing sin Redis
+}
+```
+
+**Reglas fail-closed:**
+- Si Redis ping falla → skip tick completo, NUNCA intentar pairing
+- Si Lua script falla (NOSCRIPT) → re-load script, skip solo ese tick
+- Si WS publish falla → `publishSafe()` catch + log, NUNCA crash
+- Al reconnectar → reiniciar timers de timeout (no persisten, safe porque players reintentan)
+
+**ADR 0008**: `docs/adr/0008-redis-fail-closed.md`.
+
+### Timeout restart on reconnect
+
+Cuando un player se reconecta, los timers de grace period se reinician. No se necesita persistencia — el player re-entera la cola si lo desea.
+
+### Fuentes
+
+- Commit `2f3ca706`: pub/sub cross-worker, SLO congestion, fail-closed
+- ADR 0008: `docs/adr/0008-redis-fail-closed.md`
+- Congestion tests: `src/matchmaking/congestion.test.ts` (14 nuevos tests)
+- PubSub tests: `src/matchmaking/pubsub.test.ts` (254 lineas de tests)
