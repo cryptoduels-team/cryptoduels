@@ -1,6 +1,6 @@
 # WCAG 2.2 Quick Reference
 
-> **Baseline (2026-05)**: WCAG 2.2 December 2024 update applied (errata batch 2024-11-19 — see
+> **Baseline (2026-08)**: WCAG 2.2 December 2024 update applied (errata batch 2024-11-19 — see
 > [W3C errata](https://www.w3.org/WAI/WCAG22/errata/)). Now formally **ISO/IEC 40500:2025** (October 2025).
 > WCAG 3.0 Working Draft March 2026 ("outcomes" → "requirements", 174 ítems, modelo Bronze/Silver/Gold).
 > Final WCAG 3.0 esperado ~2028-2030; no adoptable ni exigible aún. No authoritative para CryptoDuels.

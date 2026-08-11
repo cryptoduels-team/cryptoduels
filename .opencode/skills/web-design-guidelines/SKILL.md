@@ -12,11 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-  last_refresh: 2026-08-10
+last_refresh: 2026-08-11
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-08-10 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 10 Aug 2026 — cambios substantivos integrados confirmados (`aria-haspopup=false` ignorado ver https://w3c.github.io/aria/). Tailwind 4.3.3 stable verificado (pinned 4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG actualizado (scroll-margin-top, input attributes, anti-patterns `user-scalable=no`, deep-linking states). WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable.
+> Verificado: 2026-08-11 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 10 Aug 2026 — cambios de 29 Jul→10 Aug son editorial (sin breaking changes). Tailwind 4.3.3 stable verificado (pinned 4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG actualizado (scroll-margin-top, input attributes, anti-patterns `user-scalable=no`, deep-linking states). WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable. Next.js 16: `next lint` command ELIMINADO, `middleware` filename DEPRECATED → `proxy.ts`/`.js`.
 
 ## Context Economy
 
@@ -38,11 +38,32 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **WCAG 2.2** | W3C Recommendation 5 October 2023 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline. 9 criterios nuevos (uno eliminado: 4.1.1 Parsing). |
 | **WCAG 3.0** | Working Draft 2026 (174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **WCAG 2.3** | Working Draft 2026 | Borrador temprano | Monitorear, no migrar |
-| **ARIA 1.3** | Editor's Draft (29 Jul 2026) | ED — no Recommendation | Watch-breaking + new features (ver sección ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/) |
+| **ARIA 1.3** | Editor's Draft (10 Aug 2026) | ED — no Recommendation | Watch-breaking + new features (ver seccion ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/) |
 | **Vercel WIG** | Living spec, agent skill (Jan 2026) | Activo | Aplicar todas las reglas |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
-| **Tailwind CSS** | 4.3.3 (pinned 4.3.3 en proyecto) | Stable — reemplazo de 4.2.4 | Behavioral changes, `m-0` generaba `0` antes `calc(var(--spacing) * 0)`. Deprecated: start-/end-*. Detalle abajo. |
+| **Tailwind CSS** | 4.2.4 (exacto en package.json) | Stable | Behavioral changes, `m-0` generaba `calc(var(--spacing) * 0)`. Deprecated: start-/end-. Detalle abajo. (Utilities de 4.3+ documentadas para migration planning). |
+| **Next.js** | 16.x (App Router, PPR) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. |
+
+## Next.js 16 — cambios relevantes (2026-08)
+
+Cambios de breaking que impactan UI review y development workflow.
+
+### `next lint` ELIMINADO
+
+El comando `next lint` fue completamente removido en Next.js 16. No ejecutar `next lint` antes de commits o PRs.
+
+**Nuevo workflow**: ejecutar ESLint directamente (`eslint`) o Biome (`biome lint`) en las rutas necesarias. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16)
+
+### `ESLint` option eliminado de `next.config`
+
+La configuracion `eslint: { ... }` en `next.config` fue eliminada. Si se necesita, migrar a `.eslintrc.json` o `eslint.config.js` fuera del archivo de config de Next.js.
+
+### `middleware` filename DEPRECATED → `proxy.ts`
+
+El archivo `middleware.ts/js` esta deprecated. Next.js 16 migra hacia `proxy.ts/js` como nueva convencion. No soporta ni requiere el runtime `edge` explicitamente. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16)
+
+**Impacto en UI review**: si un PR toca `middleware.ts`, alertar sobre migration path hacia `proxy.ts`.
 
 ## 10 Reglas Core (priority checklist)
 
@@ -301,10 +322,12 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | Lucide icons | `import { X } from 'lucide-react'` | `import { X } from '@phosphor-icons/react'` |
 | `aria-haspopup="false"` | Atributo con valor `false` — ARIA 1.3 UAs ignoran | Eliminar o reemplazar con `aria-expanded` |
 | `start-*` / `end-*` | `start-0`, `end-4` (deprecated Tailwind v4.2.0) | `inset-s-0`, `inset-e-4` (shorthand Tailwind v4.3) |
+| `next lint` | `next lint --fix` en pre-commit o CI | `eslint .` o `biome lint .` (eliminada en Next.js 16) |
+| `middleware.ts` | `apps/web/src/middleware.ts` (deprecated) | `apps/web/src/proxy.ts` (nuevo en Next.js 16) |
 
-## Tailwind 4.3.x — nuevas utilities y behavioral changes (v4.3.3 stable)
+## Tailwind 4.3.x — nuevas utilities y behavioral changes (migration planning)
 
-Tailwind 4.3.x añade utilidades y cambios de comportamiento relevantes para UI review. El pinned actual es **4.3.3** (reemplazo de 4.2.4). Verificar en PRs:
+Note: El proyecto tiene Tailwind pinned en **4.2.4** (exacto, package.json). Esta seccion documenta utilities de 4.3+ para planning de migration. Verificar en PRs si se actualiza:
 
 | Utility | Que hace | Cuando verificar | Source |
 |---------|----------|------------------|--------|
@@ -343,7 +366,9 @@ Las utilities `start-*` y `end-*` (flex/grid positioning) estan **DEPRECATED** e
 
 Cross-ref: `tailwind-v4-shadcn` para setup de Tailwind v4 con `@theme` inline.
 
-### Pre-Commit Checklist — Tailwind 4.3.x
+### Pre-Commit Checklist — Tailwind 4.3.x (migration planning)
+
+Note: Proyecto tiene Tailwind 4.2.4. Estos checks aplican cuando se actualice a 4.3+.
 
 - [ ] No se usan `start-*` / `end-*` — usar `inset-s-*` / `inset-e-*` (deprecated en v4.2.0)
 - [ ] `@container-size` solo donde se necesiten container queries (no reemplaza media queries para layout general)
@@ -384,6 +409,8 @@ Ejecutar antes de cada PR que toque UI. Si algún item falla → NO mergear sin 
 - [ ] `translate="no"` en brand names, code tokens, identifiers
 - [ ] `spellCheck={false}` en emails, codes, usernames
 - [ ] Deep-linking de stateful UI en query params (filters, tabs, pagination)
+- [ ] No se usa `next lint` (comando eliminado en Next.js 16) — usar `eslint` o `biome lint` directamente
+- [ ] `middleware.ts` no se usa para logica nueva — preferir `proxy.ts` (Next.js 16 deprecated)
 
 ## Guidelines Source (set completo, fresh)
 

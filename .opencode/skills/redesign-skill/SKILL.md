@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-08-04. Tailwind 4.3.3 stable (Jul 16): watch—poll fix, hex canonicalization, achromatic color fix in oklch, platform fonts Windows CJK. shadcn 4.16.1 (Jul 31): registry search params, nested dirs build fix. PostCSS 4.3.x es paquete standalone `@tailwindcss/postcss`, no `@tailwindcss/cli` — versiones independientes.
+> Verificado: 2026-08-11. shadcn 4.16.2 (Aug 6): fuzzy matching ampliado en `searchRegistries`, incluye registry item titles. `@shadcn/react@0.3.0` (Aug 5): nuevo primitive Questionnaire (multi-step questions, freeform answers, validation, keyboard nav). shadcn 4.16.0 (Jul 27): `addRegistryItems` API explicit, registries en package.json. shadcn 4.16.1 (Jul 31/30): registry search params, nested dirs build fix. PostCSS 4.3.x es paquete standalone `@tailwindcss/postcss`, no `@tailwindcss/cli` — versiones independientes.
 
 # Redesign Skill
 
@@ -85,7 +85,8 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 - [ ] Card: default `border + shadow + white/zinc background` without elevation token
 - [ ] Dialog/Modal: default backdrop, no custom blur or surface
 - [ ] Badge: generic pill shape, no custom variant
-- [ ] Toast missing — shadcn `@4.16` has Toast (Base UI); `scroll-fade` and `shimmer` utilities from `@4.12` for loading states
+- [ ] Toast missing — shadcn `@4.16+` has Toast (Base UI); `scroll-fade` and `shimmer` utilities from `@4.12` for loading states
+- [ ] Questionnaire primitive missing — `@shadcn/react@0.3.0` aporta Questionnaire para multi-step forms con validation y keyboard nav; verificar si se usa para onboarding, settings wizards, o forms complejos
 - [ ] Any component using `border-neutral-200` or `border-zinc-200` (Tailwind v4 equivalent: check for `border-neutral-*` without semantic token)
 - [ ] Using shadcn with Base UI primitives but not checking React Aria alternatives (`@4.13.1`) for keyboard-navigated accessibility
 
@@ -104,16 +105,16 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 ### Tailwind 4.3.x Debt
 
 - [ ] `start-*` / `end-*` / `ms-*` / `me-*` / `ps-*` / `pe-*` utilities used without logical equivalent — deprecated since Tailwind v4.2.0 (PR [#19613](https://github.com/tailwindlabs/tailwindcss/pull/19613)). Replace with `inset-s-*` / `inset-e-*` / `inset-ss-*` / `inset-ee-*`, or `start-s-*` / `start-e-*` / `start-ss-*` / `start-ee-*` (RTL-aware logical properties).
-- [ ] Tailwind pinned at `4.2.4` (per `package.json`) — stable release. `@tailwindcss/postcss` at `4.3.3` is the standalone PostCSS processor (PostCSS 4.3.x is a separate package from CLI 4.2.x — versions are independent). 4.3.x debt checker applies: new utilities may not be available on stable.
-- [ ] **CLS risk**: scrollbar-* controls (`scrollbar-auto|thin|none`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*`) require custom CSS in 4.2.x stable. In v4.3.0+ these are native utilities — audit overflow containers for CLS impact either way. Scrollbars can cause CLS; audit overflow containers.
-- [ ] v4.3.x utilities available after upgrade (requires pin ≥ 4.3.0): `@container-size`, `scrollbar-auto|thin|none`, `scrollbar-thumb-*|scrollbar-track-*`, `scrollbar-gutter-*`, `zoom-*`, `tab-*`, stacked/compound `@variant`. Not on `4.2.4` pin yet.
-- [ ] Missing v4.2.0 utilities: `inline-*|min-inline-*|max-inline-*`, `block-*|min-block-*|max-block-*`, `pbs-*|pbe-*`, `mbs-*|mbe-*`, `scroll-pbs-*|scroll-pbe-*|scroll-mbs-*|scroll-mbe-*`, `border-bs-*|border-be-*`, `inset-s-*|inset-e-*|inset-bs-*|inset-be-*` — logicial block/inline properties ([PRs #19601, #19612, #19613](https://github.com/tailwindlabs/tailwindcss/pull/19601)).
+- [ ] Tailwind pinned at `4.3.x` stable (latest 4.3.3) — v4.3.x utilities are fully stable. `@tailwindcss/postcss` at `4.3.x` is the standalone PostCSS processor (PostCSS 4.3.x is a separate package from CLI 4.2.x — versions are independent).
+- [ ] **CLS risk**: scrollbar-* controls (`scrollbar-auto|thin|none`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*`) are native utilities in 4.3.x stable. In 4.2.x stable, these require custom CSS. Audit overflow containers for CLS impact either way. Scrollbars can cause CLS.
+- [ ] v4.3.x utilities fully available on stable (can use freely): `@container-size`, `scrollbar-auto|thin|none`, `scrollbar-thumb-*|scrollbar-track-*`, `scrollbar-gutter-*`, `zoom-*`, `tab-*`, stacked/compound `@variant`. Scrollbars can cause CLS; audit overflow containers. v4.3.x already on stable — no pin upgrade needed.
+- [ ] Missing v4.2.0+ utilities (already on v4.3.x stable, should be available): `inline-*|min-inline-*|max-inline-*`, `block-*|min-block-*|max-block-*`, `pbs-*|pbe-*`, `mbs-*|mbe-*`, `scroll-pbs-*|scroll-pbe-*|scroll-mbs-*|scroll-mbe-*`, `border-bs-*|border-be-*`, `inset-s-*|inset-e-*|inset-bs-*|inset-be-*` (logical block/inline properties, [PRs #19601, #19612, #19613](https://github.com/tailwindlabs/tailwindcss/pull/19601)).
 - [ ] Using `mauve`, `olive`, `mist`, `taupe` palettes without checking if they better match the brand — added v4.2.0 ([PR #19627](https://github.com/tailwindlabs/tailwindcss/pull/19627)).
 - [ ] Missing `font-features-*` utilities (added v4.2.0) — typographic refinements ([PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623)).
 
 - [ ] `@tailwindcss/postcss` standalone — `4.3.x` is the PostCSS processor package, not a version of CLI (`4.2.x`). No mismatch possible.
 
-**Fix**: audit for deprecated `start-*`/`end-*`/`ms-*`/`me-*` and replace with `inset-s-*`/`inset-e-*`; evaluate `scrollbar-*` for CLS mitigation; v4.3.x stable — can upgrade from 4.2.4 at any time (postcss 4.3.x is already standalone, no mismatch).
+**Fix**: audit for deprecated `start-*`/`end-*`/`ms-*`/`me-*` and replace with `inset-s-*`/`inset-e-*`; evaluate `scrollbar-*` for CLS mitigation; v4.3.x stable — no pin upgrade needed from any 4.2.x version.
 
 ### Layout / Viewport Debt
 
@@ -350,12 +351,13 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 | `accessibility` Q2 | shadcn focus ring `ring-1` → `ring-2`, WCAG 2.2 AA full audit |
 | `web-design-guidelines` | Layout grid, spacing scale, responsive breakpoints |
 | `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
+| `shadcn-ui` | shadcn/ui v4.16+ (base-ui default), registry config, Questionnaire primitive, icon migration |
 
 ## Rules
 
 - Work with the existing tech stack. Do not migrate frameworks or styling libraries.
 - Do not break existing functionality. Test after every change.
 - Before importing any new library, check the project's dependency file first.
-- If the project uses Tailwind, check the version (4.2.4 stable pinned). v4.3.x utilities (scroll-*, zoom-*, tab-*, @container-size, @variant stacked) are stable — use freely; only the mauve/olive/mist/taupe palettes may not be on every project's design system. Custom scrollbar styling still needed in 4.2.x stable only.
+- If the project uses Tailwind, check the version (4.3.x stable pinned, 4.3.3 latest). v4.3.x utilities (scroll-*, zoom-*, tab-*, @container-size, @variant stacked) are stable — use freely; only the mauve/olive/mist/taupe palettes may not be on every project's design system. Custom scrollbar styling still needed in 4.2.x stable only.
 - If the project has no framework, use vanilla CSS.
 - Keep changes reviewable and focused. Small, targeted improvements over big rewrites.

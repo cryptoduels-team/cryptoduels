@@ -5,11 +5,11 @@ license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
   version: "2.3"
-  stack: Next.js 16.3, React 19.2.8, Tailwind v4.2.2, shadcn/ui, motion 12
-  updated: "2026-08-10"
+stack: Next.js 16.3, React 19.2.8, Tailwind v4.2.2, shadcn/ui, motion 12
+  updated: "2026-08-11"
   wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025); ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
-  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Jul 2026 — progressing to Rec commitment)"
+  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Aug 10 2026 — progressing to Rec commitment)"
 scope: frontend
 auto_invoke:
   - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
@@ -193,7 +193,7 @@ Regla rápida:
 
 Default: ARIA 1.2 en todo código de producción. Adoptar 1.3 solo cuando AT support verificado.
 
-Breaking changes (ARIA 1.3 Editor's Draft, Jul 2026):
+Breaking changes (ARIA 1.3 Editor's Draft, Aug 2026):
 - **`aria-haspopup=false`** → user agents DEBEN ignorarlo (antes: exponía popup status a AT).
   Source: https://w3c.github.io/aria/#2030
 - **`aria-atomic`** → ya NO tiene default. Debe declararse explícitamente.
@@ -331,7 +331,7 @@ páginas, debe aparecer en la misma posición relativa en todas ellas.
 **Gotcha `aria-atomic`** (ARIA 1.3): ya no tiene default — TODOS los live regions DEBEN declararlo
 explicito. `aria-atomic="true"` = leer whole content al cambiar, `false` = solo texto nuevo.
 
-**Gotcha live region timing** (ARIA 1.3 Editor's Draft): user agents pueden ignorar cambios en live
+**Gotcha live region timing** (ARIA 1.3 Editor's Draft, Aug 2026): user agents pueden ignorar cambios en live
 regions trigger por usuario (ej: cambio de estado tras interaccion con el elemento mismo).
 Si el status cambia como resultado de un click/drag del jugador, puede que no se anuncie.
 Solution: en live region result-trigger-interaccion, anadir delay minimo (~50ms) o usar `role="alert"`
