@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-27. Proyecto CryptoDuels usa `next@^16.2.9` → stable **16.2.11** (2026-07-21, 8 advisories de seguridad). Canary: **16.3.0-canary.87** (preview.6, Jul 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack performance. Ver `nextjs16-skills` §Version History para detalle completo. Turbopack default en dev+build.
+> Verificado: 2026-08-10. Proyecto CryptoDuels usa `next@^16.2.10` → stable **16.3.0** (2026-08-03). Canary: **16.3.1-canary.10** (Aug 10 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. Ver `nextjs16-skills` §Version History para detail completo. Turbopack default en dev+build.
 
 ## Context Economy
 
@@ -27,7 +27,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Route groups: `(group)` — no URL impact, organizes layouts
 - Parallel routes: `@slot` — require explicit `default.tsx` (v16 breaking)
 - Intercepting routes: `(.)`, `(..)`, `(...)` for modals
-- `proxy.ts` reemplaza `middleware.ts` (v16). Edge runtime NO soportado en proxy
+- `proxy.ts` reemplaza `middleware.ts` (v16). Edge runtime NO soportado en proxy. `proxy` usa `nodejs` solo.
+- **Root params** (16.3+): `import { lang } from 'next/root-params'` para acceder a params de root layout desde cualquier Server Component sin prop-drilling. Ideal para i18n.
 - **Cobertura proxy**: cambiar el `matcher` o mover un Server Function a otra ruta puede eliminar cobertura del proxy. Verificar auth/autorizacion DENTRO de cada Server Function, NO depender solo del proxy. Ver §Data Security abajo.
 
 ## RSC Boundaries
@@ -218,14 +219,16 @@ export default function Page() {
 - [ ] **`proxy.ts` y `route.ts`**: Auditados con penetration testing?
 - [ ] **Cada Server Action**: Re-verifica auth propia, NO solo page-level?
 
-## Caching (v16)
+## Caching (v16+)
 
-- `cacheComponents: true` en `next.config.ts` — habilita `'use cache'`
+- `cacheComponents: true` en `next.config.ts` — stable (antes experimental)
 - Profiles: `'default'`, `'seconds'`, `'minutes'`, `'hours'`, `'days'`, `'weeks'`, `'max'`
 - `cacheTag('tag')` + `updateTag('tag')` (Server Actions, read-your-writes)
-- `revalidateTag('tag')` para SWR (background revalidation)
+- `revalidateTag('tag', profile)` — requiere **2do arg** cacheLife profile (16.3 breaking). `updateTag('tag')` para read-your-writes inmediato. `refresh()` para refrescar client router desde Server Actions.
 - NO usar `cookies()`/`headers()` dentro de `use cache` — pasar como argumentos
-- **Partial Prefetching (16.3+):** `partialPrefetching: true` — prefetch shell per route en vez de per link. Mejor UX, menos requests. Ver `nextjs16-skills` §v16.3.
+- **Partial Prefetching (16.3+):** `partialPrefetching: true` — prefetch shell per route en vez de per link. Mejor UX, menos requests. `prefetchInlining` default enabled en 16.3 (agrupa requests pequenas).
+- `cacheLife` y `cacheTag` estables (sin `unstable_`). Import desde `next/cache`.
+- **Immutable static assets** (16.3): assets nuevos en deploy son inmutables post-build. Se reusan entre deploys.
 - Detalle completo: skill `next-cache-components`
 
 ## Error Handling
@@ -240,7 +243,7 @@ export default function Page() {
 
 Con `cacheComponents: true`, cada `await` en el servidor es una decision. El **Instant Insights** panel surfacea navigaciones lentas en dev y ofrece tres fixes: **Stream** (Suspense), **Cache** (use cache), o **Block** (`instant = false`). Ver docs completas en `nextjs16-skills` §v16.3 Instant Navigation.
 
-### `unstable_catchError` (Next.js 16.2+)
+### `catchError` (Next.js 16.2+, stable en 16.3+)
 
 **Reemplaza `react-error-boundary`**. Razones:
 1. `react-error-boundary` intercepta `notFound()`/`redirect()` — rompe el framework
@@ -300,11 +303,17 @@ export async function generateMetadata({ params }) {
 
 - OG images: `opengraph-image.tsx` (recibe `params` como Promise en v16)
 - Multiple icon formats (v16.2): `icon`, `appleIcon`, `opengraphImage`, `twitterImage`
+- Metadata images: `params` y `id` son **Promises** en 16.3+ (ya no sincronico)
 
 ## Image & Font
 
 - Siempre `next/image` sobre `<img>`. Requiere `width`+`height` o `fill`
-- Remote images: `images.remotePatterns` (no `images.domains` — deprecated)
+- `next/image`: `minimumCacheTTL` default cambiado a **4 horas** (antes 60s) en v16. `imageSizes` removio `16px`. `qualities` default `[75]`.
+- `next/legacy/image` deprecated — usar `next/image` directamente.
+- `images.domains` deprecated — usar `images.remotePatterns`.
+- `images.localPatterns.search` requerido para imagenes locales con query strings (v16 breaking).
+- `images.maximumRedirects` default: 3 redirects max (antes unlimited).
+- `images.dangerouslyAllowLocalIP` — bloquea local IP por defecto (SSRF).
 - `priority` en LCP images
 - `images.maximumDiskCacheSize` (v16.1.7): LRU disk cache
 - `ImageResponse` (v16.2): 2x–20x más rápido. Font default: Geist Sans
@@ -313,6 +322,14 @@ export async function generateMetadata({ params }) {
 ## Bundling
 
 Ver `references/nextjs-best-practices-extended.md` para: packages server-incompatibles, native bindings, ESM/CJS issues, bundle analysis (16.1+), Turbopack default.
+
+### `import.meta.glob` (16.3+ stable)
+
+Turbopack soporta glob imports Vite-compatible en Server Components:
+
+```tsx
+const posts = import.meta.glob('./posts/*.md', { eager: true })
+```
 
 ## Anti-patron: `<a>` en vez de `<Link>`
 
@@ -373,6 +390,8 @@ async headers() {
 **v16.2.6** (13 advisories): GHSA-8h8q (DoS Server Components), GHSA-267c (proxy bypass), GHSA-mg66 (DoS Cache Components), GHSA-c4j6 (SSRF WS), GHSA-ffhc (XSS CSP nonces), GHSA-wfc6 (cache poisoning RSC).
 
 **v16.2.4**: CVE-2026-23869 backport.
+
+**16.3.0** (2026-08-03 — CRITICO): CVE-2025-13465 (lodash, #91558). CryptoDuels: backport desde 16.2.12 ya parcheado.
 
 > **Full CVE catalog**: ver skill `nextjs16-skills` §Version History.
 
@@ -482,15 +501,22 @@ import Link from 'next/link';
 - **`next lint`** deprecated — migrar a ESLint Flat Config (`eslint.config.js`). Ver PR de upgrade v16.
 - **`eslint` en `next.config.*`** removido — usar Flat Config solo. Ver docs upgrading v16.
 
-## v16 Config Reference
+## v16 Config Reference (16.3+)
 
 ```typescript
 const nextConfig: NextConfig = {
-  cacheComponents: true,   // Habilita 'use cache'
-  reactCompiler: true,     // React Compiler estable
-  // turbopack: { ... }    // Config Turbopack
+  cacheComponents: true,   // stable (no experimental)
+  reactCompiler: true,     // stable
+  serverFastRefresh: true,  // top-level (16.3)
+  partialPrefetching: true, // opt-in: Instant Navigation
+  turbopack: {
+    // filesystemCache default: true (16.3)
+    // memoryEviction default: 'full' (16.3) – 90% menos RAM en dev
+  },
 }
 ```
+
+> **16.3 breaking**: `prefetchInlining` default a `true`. Si configurabas `experimental.prefetchInlining: false`, remover para mantener comportamiento viejo. `moduleResolution: "node"` deprecated → migrar a `"bundler"` o `"nodesNext"` en tsconfig.
 
 ## v16.3 Instant Navigation + Partial Prefetch
 
@@ -550,3 +576,6 @@ Surfacea navigaciones lentas como errores con Fixes listos. Ver `nextjs16-skills
 - **NO usar `prefers-reduced-motion` para saltar animaciones de juego** — Windows usuarios sin animaciones ven el juego roto. Fix: `data-game-animation`. Ver `framer-motion-game-animations` skill §9.
 - **`forwardRef` obsolete en React 19** — pasar `ref` como prop directamente.
 - **NO usar `useEffect` directamente** — fuente #1 de race conditions. Usar estado derivado, event handlers, Server Components, TanStack Query. Escape hatch: `useMountEffect`.
+- **NO usar `revalidateTag(tag)` sin profile** (16.3+ breaking) — requiere `revalidateTag(tag, 'max')` o `revalidateTag(tag, { expire: 0 })`.
+- **NO usar `moduleResolution: "node"` en tsconfig** (16.3 deprecated) — migrar a `"bundler"` o `"nodesNext"`.
+- **NO confiar en `experimental.useCache` o `experimental.dynamicIO`** (16.3 removed) — usar `cacheComponents: true` top-level.

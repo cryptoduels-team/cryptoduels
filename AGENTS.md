@@ -93,7 +93,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI | `playwright-best-practices` |  |
 | Setting up PWA for mobile users | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
 | verificar UI antes de ship | `qa-visual` | cuando hagas QA visual, smoke testing, visual regression, o verificacion de U... |
-| Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router | `react-component-testing` |  |
+| Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router | `react-component-testing` |  |
 | Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor | `react-doctor` |  |
 | Use when relevant: Upgrades existing websites and apps to premium quality | `redesign-existing-projects` |  |
 | instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Rad... |
@@ -101,9 +101,9 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when relevant: Teaches the AI to design like a high-end agency | `high-end-visual-design` |  |
 | inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme in... |
 | Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination | `tanstack-query` |  |
-| Use when relevant: TanStack Table v8 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
+| Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
 | Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
-| Use when relevant: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
+| Use when relevant: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.0 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
 | revisar UI/UX | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
 
 ### Shared (scope: shared)

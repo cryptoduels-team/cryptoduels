@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
-> Verificado: 2026-07-27. Proyecto usa `@tanstack/react-query@^5.101.4` (latest: **v5.101.4**). Peer deps: `react ^18 || ^19`.
+> Verificado: 2026-08-10. Proyecto usa `@tanstack/react-query@^5.101.4` (latest: **v5.101.4**). Peer deps: `react ^18 || ^19`.
 >
 > **No hay v6 para React**. `@tanstack/solid-query` v6.0.0-beta.6 existe (Solid) pero corre sobre core v5. Línea v5 estable.
 >
@@ -323,4 +323,4 @@ Retry config: `retry: (failureCount, error) => error.status < 500 ? false : fail
 ¿Wagmi hook ya existe? → Usarlo. No reimplementar.
 ```
 
-> Verificado: 2026-07-27 — @tanstack/react-query v5.101.4 latest, v5.101.3 performance (partialMatchKey arrays), v5.101 environmentManager public API, maxPages for infinite queries, combine for useQueries, gcTime→cacheTime v5 rename, retryOnMount callback pattern, no v6 for React, BigInt structuralSharing workaround confirmed.
+> Verificado: 2026-08-10 — @tanstack/react-query v5.101.4 latest, v5.101.3 performance (partialMatchKey arrays), v5.101 environmentManager public API, maxPages for infinite queries, combine for useQueries, gcTime→cacheTime v5 rename, retryOnMount callback pattern, no v6 for React, BigInt structuralSharing workaround confirmed.

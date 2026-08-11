@@ -18,9 +18,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-08-03 (ventana 2026-07-20 → 2026-08-03).
-> CLI: **shadcn@4.16.1** (search params, build ENOENT fix).
-> React: **@shadcn/react@0.2.1** (MessageScroller fixes).
+> Verificado: 2026-08-10 (ventana 2026-07-20 → 2026-08-10).
+> CLI: **shadcn@4.16.2** (searchRegistries con titles + fuzzy matching).
+> React: **@shadcn/react@0.3.0** (Questionnaire primitive).
 
 ## Component Installation
 
@@ -251,6 +251,26 @@ shadcn@4.13.1 (2026-07-17) incluye tres patches de seguridad en el CLI registry:
 CryptoDuels usa Tailwind v4 con `@theme inline` (no `@theme`), que expone variables CSS directamente en el CSS bundle sin necesidad de `extend` en config.
 
 ## Novedades 4.14–4.16
+
+### shadcn@4.16.2 (2026-08-06) — Patch
+
+- **#11370**: Mejora `searchRegistries` con `titles` + fuzzy matching — las busquedas ahora buscan en los titulos de los items del registry ademas de los nombres y descripciones, con tolerancia a fallos ortograficos. Mejora significativa en discoverabilidad.
+- **#11365**: `searchRegistries` respeta `filter` del registry config para aplicar filtros server-side antes de devolver resultados.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.16.2)
+
+### @shadcn/react@0.3.0 (2026-08-05) — Major
+
+- **Questionnaire primitive**: nuevo primitivo multi-step para flujos de preguntas encadenadas.
+  - Preguntas con validacion por paso, respuestas libre (freeform), y navegacion por teclado completa.
+  - Soporte para `next`, `previous`, `submit`, progresion condicional segun respuestas anteriores.
+  - Accesibilidad: ARIA flow, focus trap entre steps, `data-slot="questionnaire-*"`.
+  - API: `Questionnaire`, `Question`, `Answer`, `QuestionnaireStep`, `QuestionnaireFooter`.
+  - Import: `import { Questionnaire, Question, Answer } from "@shadcn/react"`
+
+**Veredicto CryptoDuels:** NO prioridad actual. CryptoDuels no tiene flujos tipo survey/fomulario multi-paso que requieran Questionnaire. Los formularios existentes (login, deposit, withdraw) son de un solo paso o usan flujos separados (pages/routes distinctos). Reevaluar si se implementa onboarding multi-paso, flow de referral con varias questions, o admin wizard de configuracion de juego. Por ahora, mantener el `@shadcn/react` actualizado pero sin instalar el componente — sigue siendo un package de primitivas React, no de componentes UI copiados.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/%40shadcn%2Freact%400.3.0)
 
 ### shadcn@4.16.1 (2026-07-31) — Patch
 
