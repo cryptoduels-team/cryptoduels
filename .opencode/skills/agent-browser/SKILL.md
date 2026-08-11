@@ -16,7 +16,7 @@ CLI by Vercel Labs for AI-driven browser control. 100% native Rust daemon + dire
 no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwright).
 ~93% less context than Playwright MCP.
 
-`npm view agent-browser version` → latest is `0.33.0` (2026-07-23).
+`npm view agent-browser version` → latest is `0.34.0` (2026-08-11).
 Changelog: https://github.com/vercel-labs/agent-browser/releases
 
 ## Instalación (Windows 11 + pnpm)
@@ -281,6 +281,8 @@ agent-browser doctor --json            # salida estructurada
 Verifica: ambiente, Chrome, estado del daemon, archivos de config, providers,
 red, y lanza un test headless. Limpia archivos stale de daemon automáticamente.
 
+> **0.34.0**: `agent-browser doctor` ya no se cuelga en Chrome version detection en Windows — lee la tabla de recursos del ejecutable sin lanzar Chrome. En otras plataformas, el subprocess de version se acota con deadline + kill + reap.
+
 ## Conectar al navegador real del usuario (MÉTODO VERIFICADO)
 
 Método probado y funcional. **Nota**: 0.25.5 cambió auto-connect para preferir
@@ -462,6 +464,9 @@ agent-browser session list
 # Sesión persistente (guarda cookies + localStorage) — con --restore → https://github.com/vercel-labs/agent-browser/releases/tag/v0.31.0
 agent-browser --session myapp --restore open <url>
 # --restore auto-save/restore estado de sesión (0.31.0+ improved lifecycle)
+# Session-to-tab binding (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0
+agent-browser --session myapp --pin-tab --restore open <url>  # --pin-tab hace binding estricto
+# --pin-tab: si el tab se cierra externamente, retorna `tab_gone` en vez de adoptar otro tab
 
 # Sesión con persistencia legacy (nombrada)
 agent-browser --session-name qa-session open <url>
@@ -523,7 +528,7 @@ agent-browser diff snapshot --selector "#main" --compact
 | `AGENT_BROWSER_AUTO_CONNECT` | `1` | Auto-conectar Chrome activo |
 | `AGENT_BROWSER_HEADED` | `1` | Mostrar ventana del browser |
 | `AGENT_BROWSER_DEFAULT_TIMEOUT` | `30000` | Timeout ms (default: 25000) |
-| `AGENT_BROWSER_IDLE_TIMEOUT_MS` | `60000` | Auto-shutdown por inactividad |
+| `AGENT_BROWSER_IDLE_TIMEOUT_MS` | `3600000` | Default 1h auto-shutdown por inactividad (0.33.1+). `0` = siempre persistente. Solo afecta headless/cloud, nunca headed real del usuario → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.1 |
 | `AGENT_BROWSER_COLOR_SCHEME` | `dark` | Forzar dark mode |
 | `AGENT_BROWSER_ANNOTATE` | `1` | Siempre --annotate en screenshots |
 | `AGENT_BROWSER_SCREENSHOT_DIR` | `./qa/screenshots` | Directorio screenshots |
@@ -536,6 +541,44 @@ agent-browser diff snapshot --selector "#main" --compact
 | `AGENT_BROWSER_CONTENT_BOUNDARIES` | `1` | Delimitadores de output para LLM |
 | `AGENT_BROWSER_ENABLE` | `react-devtools` | Init scripts integrados (0.27.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.27.0 |
 | `AGENT_BROWSER_STATE_EXPIRE_DAYS` | `30` | Auto-borrar estados antiguos |
+| `AGENT_BROWSER_STREAM_QUALITY` | `20` | Calidad de codificación del stream (1-100, default = viewport quality 80). Reduce bandwidth sin perder frames (0.33.2+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.2 |
+| `AGENT_BROWSER_STREAM_MAX_WIDTH` | `-` | Ancho máximo del stream, default = viewport |
+| `AGENT_BROWSER_STREAM_MAX_HEIGHT` | `-` | Altura máxima del stream, default = viewport |
+
+## --pin-tab: Session-to-Tab Binding (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0
+
+Named sessions connected through `--cdp` or `--auto-connect` now remember their CDP target across commands and daemon restarts. Use `--pin-tab` to make the binding strict so a tab closed externally returns a stable `tab_gone` error instead of silently adopting a neighboring tab.
+
+```bash
+# Pin session to tab — stable CDP target across restarts
+agent-browser --session qa --pin-tab --cdp 9222 open https://cryptoduels.gg
+# On next command, re-attaches to same CDP target
+agent-browser --session qa snapshot -i
+```
+
+JSON output includes `data.targetId` and optional sanitized `data.lastUrl`. This prevents the parallel session tab-hijacking bug fixed in 0.34.0.
+
+> **Recovery data**: JSON output includes `data.targetId` and `data.lastUrl`; batch exposes recovery data under `result` for all sessions in parallel, not just pinned ones.
+
+## Remote Agent Browser (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0
+
+Provider guide for running agent-browser remotely (Vercel infrastructure). Covers authentication, disposable sessions, stable sessions, custom VCR images, snapshots, live-view URLs, and connecting via `--provider`. Useful for headless CI/CD, multi-user shared Chrome instances, and sandboxed environments.
+
+## Variables de Stream (0.33.2+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.2
+
+El stream server ahora soporta encoding configurable y per-client config:
+
+```bash
+# Calidad de streaming (afecta bandwidth, no frame rate)
+AGENT_BROWSER_STREAM_QUALITY=20       # 20 = ~9-25 KB/frame vs 54 KB a quality 80
+AGENT_BROWSER_STREAM_MAX_WIDTH=640    # Downscaled a 640px ancho
+AGENT_BROWSER_STREAM_MAX_HEIGHT=360   # Downscaled a 360px alto
+
+# Per-client config (en connection URL del stream)
+?maxFps=10&pacing=ack    # Cap 10 FPS + ack pacing opt-in
+```
+
+`metadata.timestamp` ahora muestra epoch milliseconds reales (antes siempre 0). Frame delivery es latest-wins: solo se envía el frame más nuevo, los intermedios se skippean.
 
 ## Seguridad (0.24.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.24.0
 
@@ -628,6 +671,8 @@ playwright-cli install --skills           # instalar skills para Claude Code / C
 | Usar `tab 2` para cambiar de pestaña | 0.26.0+ usa IDs estables `t1`, `t2` (enteros puros rechazados) | `agent-browser tab t2` |
 | Esperar alert() manualmente | 0.23.1+ acepta alert/beforeunload AUTOMATICAMENTE | No es necesario manejarlos |
 | Ignorar `--ignore-https-errors` en dev | TLS errors en self-signed certs (0.24.1+ fija flag) | Usar `--ignore-https-errors` |
+| No usar `--pin-tab` en sesiones compartidas | 0.34.0+ sessions en paralelo pueden secuestrar tabs | Named sessions con `--cdp` siempre usar `--pin-tab` |
+| No configurar `AGENT_BROWSER_IDLE_TIMEOUT_MS=0` | 0.33.1+ default 1h auto-shutdown; sin este flag integrations sin `close()` leak Chrome | Si el daemon debe persistir indefinidamente, set `0` |
 
 ## Mapa de Contenido
 
@@ -656,6 +701,9 @@ playwright-cli install --skills           # instalar skills para Claude Code / C
 
 | Versión | Cambio clave |
 |---------|-------------|
+| 0.34.0+ | Persistent session-to-tab binding for shared Chrome sessions (`--pin-tab`), parallel sessions stop tab hijacking, Remote Agent Browser provider guide (Vercel auth, disposable/stable sessions, custom VCR images), doctor Windows version detection fix | https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0 |
+| 0.33.2+ | Stream server improvements: input priority, per-client maxfps/pacing config, configurable stream quality (`AGENT_BROWSER_STREAM_QUALITY`, `AGENT_BROWSER_STREAM_MAX_WIDTH/HEIGHT`), latest-wins frame delivery, keyboard input fix over stream, click latency fix behind mouse movement | https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.2 |
+| 0.33.1+ | **Default idle timeout 1 hour** (`AGENT_BROWSER_IDLE_TIMEOUT_MS=0` to disable), tab recovery for Memory Saver-discarded tabs, a11y selector errors report clean CSS selector errors | https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.1 |
 | 0.33.0+ | `agent-browser a11y` — axe-core WCAG audits, tag filtering, selector scoping, iframe-aware, MCP tool | https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.0 |
 | 0.32.4+ | `find role` improved (implicit ARIA roles, case-insensitive substring), element-not-found preserves locator detail | https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.4 |
 | 0.32.3+ | HAR response body capture configurable, derive-client skill (API client gen from HAR) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.3 |

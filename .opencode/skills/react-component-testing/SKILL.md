@@ -1,6 +1,10 @@
 ---
 name: react-component-testing
+<<<<<<< HEAD
 description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(), jest-dom 7.0 toContainAnyBy/toContainOne, jsdom 30 CSS changes, Vitest 5 migration. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock, toContainAnyBy, toContainOneBy, jsdom 30, Vitest 5 migration.
+=======
+description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(), jest-dom 7.0 toContainAnyBy/toContainOne, jsdom 30 CSS changes, jsdom Node 20 compatibility, Vitest 5 migration. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock, toContainAnyBy, toContainOneBy, jsdom 30, jsdom node 20, Vitest 5 migration.
+>>>>>>> origin/auto-a-skills-testing-run-4-20260811T0300
 scope: frontend
 auto_invoke:
   - "Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router"
@@ -8,13 +12,52 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
+<<<<<<< HEAD
 > Verificado: 2026-08-10
+=======
+> Verificado: 2026-08-11
+>>>>>>> origin/auto-a-skills-testing-run-4-20260811T0300
 
 ## Stack
 
 - Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.0.0**
-- Environment: `jsdom` **30.0.0**, globals enabled. Requires Vite >= 6.0 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
+- Environment: `jsdom` **30.0.1**, globals enabled. Requires Vite >= 6.0 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
+- Tailwind **4.2.4** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
+- Next.js **16.3.0** App Router + RSC (FlightReply optimization in React 19.2.8)
+
+> **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). Si el worker de CryptoDuels corre sobre Node 20, **jsdom 30 es incompatible** — usar jsdom **v29.x** (ultima estable v29.7.x) como ambiente de testing. La alternativa: migrar dev/CI a Node 22.
+
+> **Vitest 5 breakage** (futuro): Vitest 5.0+ (beta) requiere Node 22 + Vite 6.4+. Si se hace upgrade, verificar `toHaveTextContent` strict mode, `vi.mock` hoisting, y `clearMocks: true` default.
+
+### React & Next.js
+
 - React 19.2.8 (Jul 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+
+> **Compatibility matrix** (CRITICO para CryptoDuels):
+>
+> | Package | Version actual | Ultima estable | Node ≥ requirement | Match? |
+> |---------|---------------|----------------|--------------------|--------|
+> | Vitest | 4.1.10 | 4.1.10 | 20+ (4.x) | ✅ |
+> | jsdom | 30.0.1 | 30.0.1 | **22.22.2+** (30.x) | ⚠️ |
+> | @testing-library/react | 16.3.2 | 16.3.2 | 18+ | ✅ |
+> | @testing-library/jest-dom | 7.0.0 | 7.0.x | 18+ | ✅ |
+>
+> **Si el worker de CryptoDuels corre sobre Node 20**: jsdom 30 es incompatible.
+> Dos opciones:
+>
+> 1. **jsdom v29.x** (recomendado para Node 20): `pnpm add -D jsdom@^29.7`. Las APIs son equivalentes excepto `CSS.escape()`/`CSS.supports()` (no disponibles en v29). Source: [jsdom v30.0.0 release](https://github.com/jsdom/jsdom/releases/tag/v30.0.0)
+> 2. **Migrar a Node 22**: desbloquea jsdom 30 y Vitest 5. `CSS.escape()`, `CSS.supports()`, `background-position-x/y` support.
+
+> **Forward-looking: Vitest 5.0 breaking changes** (beta):
+> - `toHaveTextContent` strict exact match → use `toMatchTextContent` for substring
+> - `vi.mock` hoisting: must be at top level (already follows convention ✅)
+> - `clearMocks: true` default (already in config ✅)
+> - `@vitest/runner` inlined, report output → `.vitest/` dir
+> - Requires Node 22 + Vite 6.4+
+> - New stable `vi.when()` API for delayed mock implementations
+> Source: [vitest PR #10613](https://github.com/vitest-dev/vitest/pull/10613), [#10511](https://github.com/vitest-dev/vitest/pull/10511), [#10473](https://github.com/vitest-dev/vitest/pull/10473)
+
+> React 19.2.8 (Jul 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 
 > **React 19.2.7 form deprecation**: `FormEvent` is deprecated in favor of `SubmitEvent` for form handler types. When typing form onSubmit callbacks:
 > ```tsx
@@ -32,10 +75,6 @@ auto_invoke:
 > **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically.
 
 > **`act` in React 19**: Import from `@testing-library/react` or `react` — NOT from `react-dom/test-utils` (deprecated). React 19 downgrades unwrapped-update warnings from `console.error` → `console.warn`. `render`, `renderHook`, and `fireEvent` are already wrapped in `act` by RTL — only use explicit `act()` for imperative state updates inside `renderHook`.
-
-> **Node.js 22 required**: jsdom 30 and @testing-library/jest-dom 7.0 require Node.js >= 22.22.2. Vitest 4.x supports Node 20+, but the jsdom environment pulls in the 22 requirement. Vitest 5.0 beta also mandates Node 22. Upgrade the dev environment when ready.
-
-> **jsdom 30 changes**: `CSS.escape()` and `CSS.supports()` now available. `getComputedStyle()` converts length values to pixels (previously kept CSS units). No breaking changes for RTL tests but note for pixel-based assertions.
 
 ## 1. Setup
 

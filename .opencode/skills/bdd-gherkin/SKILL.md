@@ -15,7 +15,7 @@ auto_invoke:
 
 ## Contexto del Proyecto (CryptoDuels)
 
-Sistema BDD con Cucumber 13.2.x + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Roadmap en `docs/bdd-roadmap/` (00-07, ~630 escenarios planeados); infraestructura (fase 00) completada, escenarios por dominio en progreso.
+Sistema BDD con Cucumber 13.2.x (latest 13.2.1) + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Roadmap en `docs/bdd-roadmap/` (00-07, ~630 escenarios planeados); infraestructura (fase 00) completada, escenarios por dominio en progreso.
 
 ### Notas de Cucumber 13.x (breaking changes y novedades)
 

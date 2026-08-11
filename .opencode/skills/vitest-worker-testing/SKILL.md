@@ -48,7 +48,11 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+<<<<<<< HEAD
 > Verificado: 2026-08-11. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.10 (pinned, latest stable). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0 beta (upcoming)**: `vi.when()` — deferrable condition-based mock resolution ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)), `--repeats` CLI option, clear mocks por default ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)), `toHaveTextContent` strict + `toMatchTextContent`, `expect.poll` timeout fails, Node.js 22 + Vite 6.4 required, `[reporters]` output to `.vitest` dir ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)). `vi.mock` hoistable methods now top-level only ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). Config no resuelve desde ancestros ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). `@vitest/runner` inline ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). Fix: `setImmediate` await en detect-async-leak ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)). Support non-ascii chars in `for/each` title placeholders ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)). Pluggable benchmark provider API ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)). Togglable `injectCjsGlobals` option ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)). `fsModuleCache` promoted to top-level option ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)). Perf: Node compile cache opt-in, warm modules in one round-trip, prewarm module graph ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)). Node.js 20 deprecation warnings removed ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7))., pluggable benchmark provider API ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)), `@sinonjs/fake-timers` update with Temporal API support ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)). **Performance rewrites (beta.6-7)**: warm modules to workers one round-trip, persist worker cache on teardown, reuse compiled code across vm pool contexts, bundle vitest deps — not applicable to worker testing but good to know for future upgrades. No migrar hasta v5.0.0 stable. **Node 25 gotcha**: Web Storage API enabled rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante porque worker corre `environment: 'node'`). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` patrón canónico — ver §4. **Stryker 9.x**: `--testFiles` flag (diff-scoped mutation testing, v9.5.1 [#5713](https://github.com/stryker-mutator/stryker-js/pull/5713)), Vitest fixtures `test.extend` nativo (v9.6.0 [#5721](https://github.com/stryker-mutator/stryker-js/pull/5721)), `vitest related` support (v9.1.0 [#5466](https://github.com/stryker-mutator/stryker-js/pull/5466)), concurrency percentage-based `--concurrency 50%CPUT` (v9.6.0 [#5818](https://github.com/stryker-mutator/stryker-js/pull/5818)). **fast-check vitest adapter 0.4.x**: soporta `test.each` (v0.4.1 [release](https://github.com/dubzzz/fast-check/releases/tag/vitest%2Fv0.4.1)), migrado a APIs modernas de Vitest 4.1 (v0.4.0 [release](https://github.com/dubzzz/fast-check/releases/tag/vitest%2Fv0.4.0)).
+=======
+> Verificado: 2026-08-11. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.10 (pinned, latest stable). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0 beta (upcoming)**: `vi.when()` — deferrable condition-based mock resolution ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)), `--repeats` CLI option, clear mocks por default ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)), `toHaveTextContent` strict + `toMatchTextContent`, `expect.poll` timeout fails, Node.js 22 + Vite 6.4 required, `[reporters]` output to `.vitest` dir ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)). `vi.mock` hoistable methods now top-level only ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). Config no resuelve desde ancestros ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). `@vitest/runner` inline ([beta.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.5)). **Beta.7 additions**: toggable `injectCjsGlobals` option ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)), `fsModuleCache` promoted to top-level option ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)), pluggable benchmark provider API ([beta.7](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.7)), `@sinonjs/fake-timers` update with Temporal API support ([beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)). **Performance rewrites (beta.6-7)**: warm modules to workers one round-trip, persist worker cache on teardown, reuse compiled code across vm pool contexts, bundle vitest deps — not applicable to worker testing but good to know for future upgrades. No migrar hasta v5.0.0 stable. **Node 25 gotcha**: Web Storage API enabled rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante porque worker corre `environment: 'node'`). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` patrón canónico — ver §4. **Stryker 9.x**: `--testFiles` flag (diff-scoped mutation testing, v9.5.1 [#5713](https://github.com/stryker-mutator/stryker-js/pull/5713)), Vitest fixtures `test.extend` nativo (v9.6.0 [#5721](https://github.com/stryker-mutator/stryker-js/pull/5721)), `vitest related` support (v9.1.0 [#5466](https://github.com/stryker-mutator/stryker-js/pull/5466)), concurrency percentage-based `--concurrency 50%CPUT` (v9.6.0 [#5818](https://github.com/stryker-mutator/stryker-js/pull/5818)). **fast-check vitest adapter 0.4.x**: soporta `test.each` (v0.4.1 [release](https://github.com/dubzzz/fast-check/releases/tag/vitest%2Fv0.4.1)), migrado a APIs modernas de Vitest 4.1 (v0.4.0 [release](https://github.com/dubzzz/fast-check/releases/tag/vitest%2Fv0.4.0)).
+>>>>>>> origin/auto-a-skills-testing-run-4-20260811T0300
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -543,7 +547,103 @@ assertProperty((g) => {
 }, { numRuns: 100 });
 ```
 
-## 15. Reference Map
+## 15. Biome — Lint & Rule Enforcement en Tests
+
+Biome 2.5.7 integrado para verificación estática de tests del worker. Ejecutar antes de commit y en CI.
+
+### 15.1 Setup
+
+```bash
+# En worker
+pnpm add -D @biomejs/biome@^2.5.7
+```
+
+Script en `package.json`:
+```json
+{
+  "scripts": {
+    "lint:tests": "biome check --files-ignore-unknown=true 'apps/worker/**/*.test.ts' 'apps/worker/**/*.spec.ts'",
+    "check:tests": "biome check --no-errors-on-unmatched 'apps/worker/**/*.test.ts' 'apps/worker/**/*.spec.ts'"
+  }
+}
+```
+
+### 15.2 Reglas relevantes para CryptoDuels
+
+| Regla | Qué hace | Por qué importa |
+|---|---|---|
+| `noConsole` | Error si hay `console.log` en código (tests incluidos) | GGA regla: tests no deben usar `console.log` — usar structured logging o eliminar |
+| `useConsoleLog` / `noUndeclaredVariables` | Variables no declaradas en tests | Previene tests que pasan por efecto colateral |
+| `noUnusedImports` / `noUnusedVariables` | Imports no usados | Tests limpios, sin ruido |
+| **`noTailwindArbitraryValue`** (nursery) | Reporta valores arbitrarios de Tailwind (`h-[123px]`, `w-[300px]`) | CryptoDuels usa tokens CSS (cero hex literals en UI) — este rule es nursery, habilitar con `allow: []` |
+| `noDoubleEquals` | `==` en vez de `===` | Consistencia de código en tests |
+
+### 15.3 Config Biome para tests
+
+`.biomerc` (o `biome.json` root):
+```json
+{
+  "formatter": {
+    "enabled": true,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true,
+      "complexity": {
+        "noForEach": "error",
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": { "maxAllowedComplexity": 10 }
+        }
+      },
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error"
+      },
+      "suspicious": {
+        "noExplicitAny": "warn"
+      },
+      "style": {
+        "noUselessElse": "error",
+        "noNonNullAssertion": "warn"
+      }
+    }
+  },
+  "files": {
+    "ignoreUnknown": true
+  }
+}
+```
+
+> **Nota**: Para activar reglas nursery como `noTailwindArbitraryValue`, agregar bajo `rules` → `nursery`:
+> ```json
+> "nursery": {
+>   "rules": {
+>     "noTailwindArbitraryValue": "warn"
+>   }
+> }
+> ```
+
+### 15.4 Integración con CI / pre-commit
+
+```bash
+# Pre-commit (si Biome está configurado como linter pre-commit)
+pnpm lint:tests --fix  # auto-fix donde sea posible
+```
+
+En CI (GitHub Actions):
+```yaml
+- name: Check worker tests with Biome
+  run: pnpm lint:tests
+```
+
+El goal es **cero `console.log` y cero valores arbitrarios de Tailwind en tests** que rendericen UI — Biome detecta ambos de forma automática.
+
+**See `references/redis-testing.md` for Redis-specific examples.**
+
+## 16. Reference Map
 
 | Topic | Reference |
 |---|---|
@@ -565,3 +665,5 @@ assertProperty((g) => {
 | Stryker docs | https://stryker-mutator.io/docs/stryker-js/vitest-runner/ |
 | fast-check docs | https://fast-check.dev/ |
 | fast-check assertProperty | https://fast-check.dev/latest/api/classes/fast_check.AssertProperty.html |
+| Biome docs | https://biomejs.dev/ |
+| noTailwindArbitraryValue | https://github.com/biomejs/biome/pull/10094 |

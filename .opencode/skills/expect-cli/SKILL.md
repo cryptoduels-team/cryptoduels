@@ -5,7 +5,7 @@ license: FSL-1.1-MIT
 metadata:
   author: millionco
   version: "2.3.0"
-  verified: "2026-08-04"
+  verified: "2026-08-11"
   upstream: "https://github.com/millionco/expect"
   upstream_version: "0.1.3"
   playwright: "1.62.1"
@@ -26,7 +26,30 @@ Adversarial browser testing for code changes. Expect tests your changes in a rea
 
 ## Playwright Version
 
-Expect-cli runs Playwright internally. Current reference: **Playwright v1.62.1** (2026-07-30). The expect-cli upstream is at `0.1.3`.
+Expect-cli runs Playwright internally. Current reference: **Playwright v1.62.1** (2026-07-30). The expect-cli upstream is at `0.1.3`. expect-sdk latest: `0.0.26` (2026-04-05).
+
+### Playwright CLI (`npx playwright cli`)
+
+Playwright ships a built-in CLI for direct browser automation, separate from expect-cli's adversarial agent layer:
+
+```bash
+npx playwright cli --help          # list available commands
+npx playwright cli --persistent    # persist browser profile to disk (see below)
+```
+
+- **CLI docs**: https://playwright.dev/docs/getting-started-cli
+- **MCP docs**: https://playwright.dev/docs/getting-started-mcp
+
+Use `npx playwright cli` when you need raw browser control (screenshots, DOM inspection, manual exploration) without an adversarial agent. Use expect-cli when you want an AI agent to actively try to break the feature.
+
+The CLI and MCP are bundled with Playwright — no separate install needed.
+
+#### `--persistent` flag
+
+`npx playwright cli --persistent` stores the browser profile on disk, so logged-in sessions, cookies, and localStorage persist between runs. Without it, the profile starts fresh each invocation.
+
+- **With `--persistent`**: SIWE session, Waypoint cookies, and tanto-widget state survive across test runs — useful for sequential adversarial flows that rely on auth state.
+- **Without `--persistent`**: Clean-slate profile every run — useful for testing first-time-user flows or ensuring no state leakage between adversarial scenarios.
 
 ### Breaking changes (v1.60.0 — already removed)
 
