@@ -93,7 +93,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI | `playwright-best-practices` |  |
 | Setting up PWA for mobile users | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
 | verificar UI antes de ship | `qa-visual` | cuando hagas QA visual, smoke testing, visual regression, o verificacion de U... |
-| Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router | `react-component-testing` |  |
+| Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router | `react-component-testing` |  |
 | Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor | `react-doctor` |  |
 | Use when relevant: Upgrades existing websites and apps to premium quality | `redesign-existing-projects` |  |
 | instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Rad... |

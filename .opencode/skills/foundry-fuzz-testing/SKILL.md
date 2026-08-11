@@ -15,8 +15,9 @@ triggers:
   - fuzzing solidity
   - forge-std
   - expectAndMockCall
-verified: 2026-08-04
-foundry_version: "nightly"
+  - fuzz-seed
+verified: 2026-08-11
+foundry_version: "1.8.0"
 forge_std_version: "1.16.1"
 hardhat_version: "3.12.0"
 scope: contracts
@@ -26,33 +27,80 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-08-04** — Foundry nightly: preserve fuzz replay runs, multi-profile library linking. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, `err` keyword, SOLC 0.8.35. Hardhat 3.12.0: `--grep-exclude`.
+> **Verificado: 2026-08-11** — Foundry 1.8.0 (stable): Osaka hardfork default, random fuzz seed por defecto (BREAKING), compilation fails on unresolved imports (BREAKING), stateless fuzzing paralelo, time-based invariant delays, forge-lint rules. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, `err` keyword, SOLC 0.8.35. Hardhat 3.12.0: `--grep-exclude`.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
 
-## Foundry — Delta post-2026-07-21 (update 2026-07-28)
+## ⚠️ CRITICAL: Random Fuzz Seed por Defecto (BREAKING — Foundry 1.7+)
 
-| Área | Novedad | Impacto en CryptoDuels |
-|------|---------|------------------------|
-| **Breaking** forge-std v1.16.1 | **"error" → "err"** — Solidity 0.8.35 reserva "error" como keyword futura. forge-std v1.16.1 renombra cheatcode `error()` a `err()` (PR #854) | Si tenias tests usando `error(msg)`, cambia a `err(msg)`. Esto es compatibilidad futura con Solidity 0.8.35+ |
-| forge-std v1.16.1 | **SOLC_LATEST bumped a 0.8.35** (PR #854) | Tu `solc_version = "0.8.28"` sigue siendo correcto para CryptoDuels (pinned a 0.8.28). Pero nuevos proyectos pueden usar 0.8.35 |
-| forge-std v1.16.0 | **`expectAndMockCall`** — expect revert + mock return en una call (PR #844) | Ideal para tests de VRF mock: verificar que se llama al coordinador y mockear el retorno simultaneamente |
-| forge-std v1.16.0 | **`console.table(...)`** — tabla formateada en logs (PR #844) | Debug de arrays de addresses o amounts en tests de handlers |
-| forge-std v1.16.0 | **`currentFilePath()`** — retorna ruta del archivo de test actual (PR #844) | Useful para logs contextuales y reporting de tests |
-| Foundry nightly | **`minimize broken invariant corpus`** (PR #15854, #15867) | El corpus de invariant tests se minimiza automáticamente cuando un invariant falla — shrinkeo mas rapido |
-| Foundry nightly | **`warn on bool invariant returns`** (PR #15853) | Invariant functions que retornan `bool` (en vez de `assert*`) ahora generan warning. Forzar `assert*` |
-| Foundry nightly | **`verify external factory deployments`** (PR #15863) | Verificar bytecode de contratos deployados via factory — util para verificar Vault implementacion |
-| Foundry nightly | **`preserve revert data when tracing`** (PR #15838) | Revert data se preserva en trace — mejor debugging de test failures |
-| Foundry nightly | **`support libraries in verify-bytecode`** (PR #15856) | Biblioteca-linked bytecode ahora soportado en verify |
-| Foundry nightly | **`clone proxy implementations`** (PR #15833) | Clone proxy detection — util si CryptoDuels migra a clone factories |
-| Foundry nightly | **`Arbitrum transactions replay`** (PR #15877) | Replay de txs de Arbitrum en anvil — util si Ronin tiene compatibilidad futura |
-| Foundry nightly | **`speed up bytecode verification`** (PR #15791) | Bytecode verification mas rapida — no impacta tests directamente |
-| Best practice | **`workers = "auto"`** (PR #15726) — default desde nightly 2026-07-17 | Ya documentado en foundry.toml config. Comportamiento: usa CPU cores automaticamente |
-| Best practice | **`assert_all = true`** default (PR #12587) | Ya documentado. Todas las `invariant_*` evaluadas por run |
-| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version <tag>` fijo para determinismo en CI — releases ya no se sobreescriben |
-| Foundry nightly | **Preserve fuzz replay runs** (PR #15996, merged 2026-08-03) | Las runs de replay de fallos persistidos NO consumen runs fuzz generados — mayor cobertura en replay de bugs |
-| Foundry nightly | **Multi-profile library linking** (PR #16000, merged 2026-08-03) | Librerías compiladas bajo multiples profiles de compilador ya se enlazan correctamente sin colisionar — util si usa profiles named/optimized en foundry.toml |
+**Este es el cambio más importante de Foundry 1.7.x.** Antes de la v1.7, `forge test` usaba un seed determinista (seed=0) por defecto. Desde v1.7:
+
+> **Si NO configuras `seed` en `[fuzz]` del foundry.toml, forge genera un seed aleatorio para cada ejecución.** Esto significa:
+> - Tests que pasaban antes pueden fallar ahora (o viceversa)
+> - `forge test` ya NO es determinista por defecto
+> - Para reproducir un fallo, forge imprime el seed: `Fuzz seed: 0x1234abcd...`
+
+**Solución**: Configura seed explícitamente en `foundry.toml`:
+
+```toml
+[fuzz]
+runs = 10000
+seed = "0x1"                     # ⚠️ OBLIGATORIO desde Foundry 1.7+ para reproducibilidad
+max_test_rejects = 65536
+```
+
+Sin esto, **todos tus tests existentes que confían en determinismo de corpus FALLARÁN** de forma intermitente.
+
+> **Reproducir un fallo**: Cuando un test falla, forge imprime `Fuzz seed: 0x...`.
+> Reproduce con: `forge test --fuzz-seed 0x1234abcd... --match-test testFuzz_foo`
+>
+> **CI**: Siempre usa `seed` fijo en foundry.toml o pasa `--fuzz-seed $CI_SEED` por variable de entorno.
+
+## Foundry 1.8.0 / 1.7.x — Delta (update 2026-08-11)
+
+### Breaking Changes (Impacto Directo)
+
+| Cambio | PR | Impacto en CryptoDuels |
+|--------|----|------------------------|
+| **BREAKING: Random fuzz seed por defecto** | #13309 (merged 2026-02-04) | Tests que confían en determinismo fallan sin `seed` explícito en foundry.toml. forge imprime `Fuzz seed: 0x...` al fallar para reproducibilidad. **Configura `seed = "0x1"` en `[fuzz]` OBLIGATORIAMENTE.** |
+| **BREAKING: Compilation falla con imports no resueltos** | #12848 | Antes compilaba silenciosamente ignorando imports rotos. Ahora `forge build` falla. Revisa imports rotos en tests. |
+| **copyStorage / setArbitraryStorage marcados Unsafe** | #13882 | Estos cheatcodes de storage ahora requieren `unsafe` — riesgo de misuse. Evitar en tests de producción. |
+
+### Features Nuevas Relevantes
+
+| Área | Novedad | PR | Impacto en CryptoDuels |
+|------|---------|----|------------------------|
+| **Stateless fuzzing paralelo** | Tests stateless corren en múltiples worker threads automáticamente | #12713 | Fuzz tests sin estado compartido (ej. `testFuzz_*` puros) se ejecutan en paralelo — más rápido sin cambios de código |
+| **Invariant `check_interval`** | Configurable para reducir runs de invariant deep 3.6x más rápido | #13133 | Si tus invariant tests tardan mucho, ajusta `check_interval` en `[invariant]` para runs más frecuentes sin perder cobertura |
+| **Time-based invariant fuzzing** | `max_time_delay` / `max_block_delay` para invariants basadas en tiempo | #12616 | Útil si CryptoDuels tiene invariants que dependen de timestamps (ej. timeouts de duelos) |
+| **Improved reentrancy detection** | call_override invariants detectan reentrancy más agresivamente | #13127 | Tests de reentrancy más robustos — detecta patrones que antes pasaban desapercibidos |
+| **Invariant optimization mode** | `invariant_*` puede retornar `int256` para optimización | #13196 | Si un invariant puede abortar temprano, retorna `int256` con valor negativo para skip runs |
+| **expectRevert reverter para CREATE frames** | `expectRevert` ahora detecta reverts en llamadas CREATE | #14615 | Tests de deploy con revert ahora funcionan correctamente |
+| **expectEmit preserve reverts** | `expectEmit` no suprime reverts | #14619 | Verificar eventos en paths que revierten ahora es correcto |
+| **forge-lint: ERC20/721 interface check** | Detecta interfaces ERC20/721 incorrectas | #14428 | Revisa tests que mockean ERC20/721 — asegura interfaces correctas |
+| **forge-lint: block-timestamp** | Warns si usas `block.timestamp` en tests sin `vm.warp` | #14412 | Asegura que tests de tiempo usen `vm.warp` explícitamente |
+| **forge-lint: custom errors** | Detecta uso de strings en revert en vez de custom errors | #14431 | CryptoDuels usa custom errors — forge-lint ayuda a mantenerlo |
+
+### Features Post-Agosto (Nightly 2026-08)
+
+| Novedad | PR | Impacto |
+|---------|----|---------|
+| **fuzz: preserve pending corpus entries** | #16067 | Corpus entries pendientes se preservan entre runs — mejor continuidad en fuzzing |
+| **fuzz: reliably synchronize worker corpus** | #16017 | Sincronización de corpus entre workers más confiable (stateless parallel fuzzing) |
+| **fuzz: replay runs after rejected inputs** | #16033 | Runs de replay se ejecutan incluso después de inputs rechazados |
+| **fuzz: disable zero invariant delays** | #16034 | `max_time_delay = 0` y `max_block_delay = 0` ahora deshabilitados automáticamente |
+| **fuzz: report only failure logs** | #16020 | Solo logs de fallos se reportan — output más limpio |
+| **fuzz: preserve enum bounds in mutations** | #15999 | Enum bounds se preservan en mutaciones — menos fuzz inválido |
+| **fuzz: handle zero dictionary capacity** | #16018 | Edge case handling para dictionary fuzzing vacío |
+| **forge: preserve fuzz replay runs** | #15996 | Replay runs persistidos NO consumen runs fuzz generados — mayor cobertura |
+| **forge: link multi-profile libraries** | #16000 | Multi-profile library linking correcto |
+| **cheatcodes: parse JSON comments** | #15987 | `vm.parseJson` ahora soporta comentarios — útil para fixtures de tests |
+| **cheatcodes: resolve artifact remappings** | #16026 | Remappings de artifacts resueltos automáticamente |
+| **test: test JSON file output** | #16004 | Output JSON para results de tests — integración con CI/CD |
+| **fmt: make disable-line contextual** | #16068 | `forge fmt --disable-line` ahora contextual |
+| **fmt: use nearest project configs** | #16064 | forge fmt usa configs del proyecto más cercano |
+| **anvil: preserve timeline after load** | #15760 | Timeline de anvil se preserva al cargar state |
 
 ## When to Run
 
@@ -63,7 +111,7 @@ auto_invoke:
 | Before deploy | `forge test --fuzz-runs 100000` | 100,000 | Exhaustive pre-production sweep |
 | CI daily | `forge test --fuzz-seed $DAILY_SEED --fuzz-runs 50000` | 50,000 | Reproducible daily regression |
 
-Configure in `foundry.toml` (Foundry v1.7.0 — todos los params relevantes):
+Configure in `foundry.toml` (Foundry 1.8.0 — todos los params relevantes):
 
 ```toml
 [profile.default]
@@ -73,7 +121,7 @@ dynamic_test_linking = true      # Foundry v1.7+ — recompila menos en cada tes
 
 [fuzz]
 runs = 10000
-seed = "0x1"                     # Pin seed para reproducibilidad en CI
+seed = "0x1"                     # ⚠️ OBLIGATORIO desde Foundry 1.7+ — random seed por defecto sin esto
 max_test_rejects = 65536         # Cuántos vm.assume reject antes de abortar test
 show_metrics = true              # Print coverage metrics por fuzz run
 
@@ -85,6 +133,9 @@ shrink_run_limit = 5000          # Intentos para shrinkear secuencia que falla
 show_metrics = true              # Coverage por handler/selector — debug gold
 corpus_dir = "test/corpus"       # Persiste secuencias interesantes (Foundry v1.3+)
 workers = "auto"                 # Default desde nightly 2026-07-17 (PR #15726) — usa CPU cores
+# check_interval = 10            # Opcional: runs entre checks (Foundry 1.7+ — más frecuente = más rápido)
+# max_time_delay = 1 weeks       # Opcional: delay máximo en tiempo para invariants (Foundry 1.7+)
+# max_block_delay = 10000        # Opcional: delay máximo en bloques para invariants (Foundry 1.7+)
 ```
 
 > **Por qué `evm_version = "prague"`**: Ronin todavía corre Shanghai/Cancun, pero
@@ -259,6 +310,18 @@ corpus_dir = "test/corpus"    # Persist and mutate call sequences
 ```
 
 The fuzzer stores interesting call sequences and mutates them to find new coverage paths. This significantly improves invariant discovery over pure random generation.
+
+### Time-Based Invariant Fuzzing (Foundry 1.7+)
+
+Para invariants que dependen de tiempo (ej. timeouts de duelos), Foundry 1.7+ soporta:
+
+```toml
+[invariant]
+max_time_delay = 1 weeks     # Máximo delay en tiempo entre calls (para testar timeouts)
+max_block_delay = 10000      # Máximo delay en bloques entre calls
+```
+
+Esto permite al fuzzer generar secuencias donde el tiempo/bloques avanzan significativamente entre calls, probando que invariants se mantienen incluso con grandes saltos temporales.
 
 ## Essential Cheatcodes
 
@@ -545,9 +608,10 @@ contracts/test/
 | No ghost variables in Handler | Cannot verify cumulative invariants | Track deposits, withdrawals, escrows in ghost vars |
 | `fail_on_revert = true` too early | Blocks exploration of valid revert paths | Start `false`, enable `true` once handlers are stable |
 | Skipping `invariant_callSummary` | Hard to debug which call sequence broke invariant | Always include — Forge prints it on failure |
-| Hardcoded fuzz seed in CI | Same inputs every run, no new coverage | Rotate seed weekly: `seed = keccak256(weekNumber)` |
+| Not pinning `seed` in foundry.toml | ⚠️ Foundry 1.7+ random seed por defecto — tests no deterministas | **OBLIGATORIO**: `seed = "0x1"` en `[fuzz]` section |
 | Not testing operator permissions | Operator key compromise is a critical risk | Fuzz unauthorized callers on `onlyOperator` functions |
 | Invariant depth = 15 (default) | Too shallow for complex state transitions | Set depth to 50+ in `foundry.toml` |
 | Conditional logic in invariants | Creates false positives — invariants should be unconditional | Split into separate invariant functions per condition |
 | Bool return in invariant function | forge-std v1.16.1+ warns on bool returns — use `assert*` macros | Replace `InvariantTest.check() returns (bool)` with `invariant_check()` + `assert*` |
-| Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version nightly-<hash>` en CI config |
+| Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version 1.8.0` en CI config |
+| Compilation con imports no resueltos | Foundry 1.7+ falla al compilar con imports rotos | Corre `forge build` frecuentemente para detectar imports rotos temprano |

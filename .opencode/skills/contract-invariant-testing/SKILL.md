@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-08-04** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793), `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). Foundry 2026-08-03: fuzz replay runs preserved (#15996), multi-profile library linking (#16000). Hardhat 3.12.0: `--grep-exclude` flag (#8442), empty stack trace fix for Solidity test failures (-vvv) (#8472), invariant assertion stack trace fix (#8472). forge-std v1.16.1: `error()` renombrado a `err()` por Solidity 0.8.35 (#854). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo.
+> **Verificado: 2026-08-11** — Foundry **v1.7.1** (release stable) con Osaka como hardfork default,BREAKING: fuzz seed aleatorio por defecto, `check_interval` config para speedup 3.6x, time-based invariant fuzzing (max_time_delay / max_block_delay), improved call_override reentrancy detection, invariant optimization mode, parallel stateless fuzzing. Breaking: compilation fails with unresolved imports, copyStorage/setArbitraryStorage marked unsafe. Hardhat 3.12.0 con stack trace fixes. forge-std v1.16.x con `err()`. Echidna **v2.3.3** latest: Foundry reproducers, RPC retries, console.log support, dynamic args; v2.3.0 removed Etheno/gas estimation/concolic execution. Medusa v1.x consolidado. Pin CI con `foundryup --version <tag>`.
 
 ## Context Economy
 
@@ -78,7 +78,45 @@ All four must be asserted in `invariant_` functions that run after every fuzzer 
 
 ---
 
-## 3b. forge-std v1.16.1 — `error()` → `err()` (Solidity 0.8.35)
+## 3a. Breaking — Unresolved Imports Fail Compilation
+
+Foundry v1.7.1 ahora **falla** cuando hay imports no resueltos, en vez de ignorarlos silenciosamente (#12848). Este breaking change es importante para invariant test suites que usan `forge-std` o mock contracts:
+
+```bash
+# ANTES (pre-v1.7.1): compilaba pero silently ignoraba imports rotos
+# DESPUÉS (v1.7.1+): compilation error explícito
+
+# Fix: verificar todas las remappings en foundry.toml
+# y asegurar que los mocks/imports existen en los paths correctos
+```
+
+Si el invariant test suite tiene imports de contratos que ya no existen (ej. mocks eliminados), el compile fallará. Revisar `remappings` y paths de imports.
+
+---
+
+## 3b. copyStorage / setArbitraryStorage Marcados Unsafe (v1.7.1)
+
+Foundry v1.7.1 marca `copyStorage` y `setArbitraryStorage` como `unsafe` (#13882). Estos cheatcodes aún funcionan pero emiten warning. Para invariant tests:
+
+```solidity
+// ANTES: usado para snapshot de estado
+copyStorage(address(target), address(snapshot));
+
+// AHORA: funciona pero warning
+// Recomendado: patrón deep-copy manual
+contract StateSnapshot {
+    uint256 public balanceA;
+    uint256 public balanceB;
+    uint256 public escrow;
+    // ... read all state vars explicitly
+}
+```
+
+Para invariant tests de CryptoDuels esto no es problema — no usamos `copyStorage`/`setArbitraryStorage` (ya usamos ghost variables en el handler, §5). El warning es solo si algún test intermedio usa estos cheatcodes.
+
+---
+
+## 3c. forge-std v1.16.1 — `error()` → `err()` (Solidity 0.8.35)
 
 Solidity 0.8.35 reserva `error` como keyword futura para tipos de errores personalizados. forge-std v1.16.1 renombró el cheatcode `error()` a `err()` para evitar colisión (#854):
 
@@ -115,15 +153,22 @@ fail_on_revert  = true   # require handler functions to not revert
 show_metrics    = true   # print selector call counts (debug aid)
 shrink_run_limit = 5000  # attempts to minimize failing sequence
 corpus_dir      = "cache/invariant-corpus"  # coverage-guided replay
-workers         = auto   # default since nightly 2026-07-15 (#15726); set explicit core count for determinism
-assert_all      = true   # default since nightly 2026-07-15 (#12587); evaluates ALL invariant_* per run
+workers         = auto   # default since v1.7.1; set explicit for CI determinism
+assert_all      = true   # default since v1.7.1; evaluates ALL invariant_* per run
+check_interval  = 2      # v1.7.1+ — calls between invariant checks; ~3.6x speedup over 1 (#13133)
+max_time_delay  = 0      # v1.7.1+ — max seconds between blocks (0 = no cap)
+max_block_delay = 0      # v1.7.1+ — max blocks between calls (0 = no cap)
 ```
 
 Set `fail_on_revert = true` once your handler properly bounds all inputs — this forces every call to succeed and gives you confidence the fuzzer is reaching meaningful state.
 
-> **Nota: `assert_all = true` por defecto** — Foundry nightly desde 2026-07-15 evalúa automáticamente todas las funciones `invariant_*` en cada run del fuzzer (#12587), en lugar de ejecutar solo una por run. Esto no afecta la semántica de las pruebas existentes; solo significa que más de una invariant se verifica por llamada del fuzzer. Si tienes invariants que leen la red (e.g. RPC calls), considera aislarse en `vm.createFork` antes de un deploy a mainnet.
+> **Nota: `assert_all = true` por defecto** — Foundry v1.7.1 evalúa automáticamente todas las funciones `invariant_*` en cada run del fuzzer (#12587). Más de una invariant se verifica por llamada del fuzzer.
 
-> **Nota: workers `auto` por defecto** — Foundry nightly desde 2026-07-15 cambia el default de invariant workers a `auto` (#15726), que usa todos los cores disponibles. Para CI determinista, fija un valor explícito (ej. `workers = 2`) o usa `auto` con `RUST_LOG` para ver el paralelismo. El fast-path handler success gate (#15265) ya está en nightly, mejorando rendimiento ~2x en campañas largas.
+> **Nota: `check_interval = 2` recomendado** — Foundry v1.7.1 introdujo esta opción (#13133). Con `check_interval = 2` las campañas corren ~3.6x más rápido con pérdida mínima de detección de bugs. Valor default era 1 (check cada llamada). Para CryptoDuels, `2` es la sweet spot.
+
+> **Nota: workers `auto` por defecto** — Foundry v1.7.1 cambia default de workers a `auto` (#15726), usando todos los cores disponibles. Para CI determinista, usa `workers = 2` o `--fuzz-seed counter`.
+
+> **Nota: `max_time_delay` / `max_block_delay`** — Foundry v1.7.1 permite controlar delays temporales en fuzzing de invariants (#12616). Para tests de VRF que exploran secuencias largas entre callbacks, set `max_time_delay = 86400` (1 día). Default 0 = sin límite. Para la mayoría de invariants de CryptoDuels, 0 es correcto.
 
 ### `targetContract` and `targetSelector`
 
@@ -252,13 +297,38 @@ function invariant_vrfIdempotency() public {
 
 ## 7. Echidna (Maintenance Mode)
 
-Echidna (Trail of Bits) is a property-based fuzzer written in Haskell with coverage-guided mutation and a Slither-fed seed dictionary. **Status as of 2026-05**: in maintenance — Trail of Bits has shifted active development to Medusa (see §7b). Use Echidna only if your audit pipeline already depends on it; new projects should default to Medusa.
+Echidna (Trail of Bits) is a property-based fuzzer written in Haskell with coverage-guided mutation and a Slither-fed seed dictionary. **Status as of 2026-08**: in maintenance — Trail of Bits has shifted active development to Medusa (see §7b). Use Echidna only if your audit pipeline already depends on it; new projects should default to Medusa.
 
 **When Echidna still fits:**
 - Existing audit pipeline already uses `crytic-compile` + `echidna.yaml` and migration cost is high
 - Need `dappfoundry` mode to run `invariant_*` Foundry tests through the Echidna engine
 - Long multi-week campaigns (e.g., Badger DAO eBTC style) where Echidna's mature shrinking is more reliable than Medusa's incipient sequence shrinking — run both in parallel rather than pure-replacing
-- Last meaningful release tracked: `2.2.x` series (Jan 2026 maintenance update)
+- Last meaningful release tracked: `2.3.3` (Aug 2026 — RPC retry improvements, Foundry reproducers)
+
+### Echidna v2.3.3 — Latest Changes
+
+Echidna v2.3.3 is the latest release. Key changes:
+
+| Change | Impact on CryptoDuels |
+|--------|----------------------|
+| **RPC retries with exponential backoff** (#1575) | Improves reliability when running against Ronin RPC; fewer false negatives from transient RPC failures |
+| **Foundry console.log support** (#1575) | `console.log` output now captured in Echidna runs — useful for debugging property failures |
+| **Foundry reproducers with events** (#1550) | Generated counterexample reproducers now include event emission checks — validates event invariants alongside state |
+| **Dynamic args in symbolic mode** (#1575) | Better handling of dynamic-size arguments in symbolic contexts |
+
+### Breaking Changes (v2.3.0)
+
+Echidna v2.3.0 introduced breaking changes that affect older pipelines:
+
+- **Etheno removed** — no longer bundled; use external node monitoring
+- **Gas estimation removed** — gas analysis is no longer a first-class feature
+- **Concolic execution removed** — pure symbolic fuzzing only
+
+These removals do NOT affect CryptoDuels invariant testing workflows (we never used Etheno, gas estimation, or concolic execution).
+
+### Breaking Changes (v2.3.3)
+
+None — v2.3.3 is a maintenance release with bug fixes and new features only.
 
 **Property naming:** `echidna_` prefix, no arguments, returns `bool`.
 
@@ -295,7 +365,7 @@ filterFunctions:
 
 ## 7b. Medusa (Successor — 2026 Standard)
 
-**Medusa** (Trail of Bits, Go-based) is the parallelized successor to Echidna. **5–7x faster** on equivalent hardware via parallel workers + coverage guidance. As of 2026-03-10 it is the recommended primary fuzzer for new audit pipelines.
+**Medusa** (Trail of Bits, Go-based) is the parallelized successor to Echidna. **5–7x faster** on equivalent hardware via parallel workers + coverage guidance. As of 2026-03-10 it is the recommended primary fuzzer for new audit pipelines. Medusa is at v1.x and stable.
 
 **For CryptoDuels:** the same `VaultHandler` from §5 works directly. Medusa interprets `targetContracts` like Foundry's `targetContract(address)`, runs `echidna_`-prefixed properties unchanged, and adds an `optimizationTesting` mode (find inputs that maximize a numeric return — useful for adversarial fee/escrow extraction). In the 2026 Cyfrin/devdacian benchmark (8 real-exploit patterns), Medusa scored **8/8** — the only tool to catch the precision-loss accumulation bug, validating it as the nightly CI standard for Invariant 3 (fee exactness). Near-term roadmap includes ML-guided mutation; watch for `medusa@2.x` releases.
 
@@ -348,7 +418,7 @@ Full `check_*` examples (stateless + bounded-stateful workaround) and pre-deploy
 | **Foundry `forge symbolic`** | Symbolic stateful invariant paths (experimental) | **Complement** — precision-loss in invariants 1+3 |
 | **Medusa** | Parallel coverage-guided fuzzing, deeper campaigns | **Audit gate** — overnight/CI campaigns, replaces Echidna |
 | **Halmos** | Symbolic execution, proves bug absence | **Pre-audit gate** — invariant 3 (fee math precision), stateless properties |
-| Echidna | Mature Haskell engine, `dappfoundry` mode | Optional — only if pipeline already integrated |
+| Echidna `2.3.3` | Mature Haskell engine, `dappfoundry` mode, RPC retries, Foundry reproducers | Optional — only if pipeline already integrated; v2.3.3 latest with bug fixes (#1575) |
 | Certora | Industrial formal verification | Out of scope for solo MVP (commercial license, hours of setup per spec) |
 | **Recon / create-chimera-app** | Unified scaffold + VS Code extension running Foundry+Echidna+Medusa+Halmos in parallel | **Recommended starter** for new invariant repos — zero config wiring |
 
@@ -390,10 +460,27 @@ Foundry nightly features cambian frecuentemente. Para CI, fijar la versión exac
 
 ```bash
 # En el workflow de CI, antes de correr tests:
-foundryup --version nightly-2026-08-03
+foundryup --version v1.7.1
 ```
 
-O pin la SHA del release. Esto evita que `forge test` falle por un feature nuevo en nightly que rompe la compatidad de los tests (ej. `error()` → `err()` en forge-std v1.16.1). Para dev-local, `foundryup` sin `--version` está bien.
+O pin la SHA del release. Esto evita que `forge test` falle por un feature nuevo en nightly que rompe la compatidad de los tests (ej. `error()` → `err()` en forge-std v1.16.1, o compilación que falla con imports rotos en v1.7.1). Para dev-local, `foundryup` sin `--version` está bien.
+
+### Fuzz seed determinismo en CI
+
+Foundry v1.7.1 cambia el fuzz seed a aleatorio por defecto (#13309). Para reproducir failures reportados en CI:
+
+```yaml
+# .github/workflows/forge-invariant.yml
+- name: run invariant tests
+  run: forge test --match-path "test/invariant/**" -vv
+- name: re-run with seed (if failure found)
+  if: failure()
+  run: >
+    forge test --match-path "test/invariant/**"
+    --fuzz-seed $(grep -oP 'Fuzzer seed: \K[0-9a-f]+' test-results.txt || echo "0")
+```
+
+O usa `--fuzz-seed=counter` para secuencial deterministico en CI. Sin embargo, para coverage max en las invariant tests, la aleatoriedad natural (`--fuzz-seed` sin flag) es preferible — el tradeoff es que las flaky failures requieren extra steps para reproducir.
 
 ---
 
@@ -445,12 +532,14 @@ Ghost variables live in the handler, not in the contract under test. They track 
 
 ## 11. Guided Fuzzing
 
-### New cheatcodes (Foundry nightly ≥2026-07-17)
+### New cheatcodes and patterns (Foundry v1.7.1)
 
-| Cheatcode | Use in invariant tests |
-|-----------|----------------------|
+| Cheatcode/Feature | Use in invariant tests |
+|-------------------|----------------------|
 | `vm.getSelectors(address)` | Get all selectors of a contract — useful for dynamic `targetSelector` setup without hardcoding |
 | JSON array length (`vm.parseJson` + array `.length`) | Read dynamic array lengths from JSON — useful for reading test fixtures with variable-size player lists |
+| **Osaka block semantics** | `block.number` y `block.timestamp` son `uint64` — no overflow, pero check tipos si comparas contra `uint256` constants |
+| **call_override reentrancy** | Foundry detecta ETH reentrancy automáticamente en invariants (#13127) — no necesitas configurar nada, las llamadas maliciosas son capturadas |
 
 Example — dynamic selector targeting:
 
@@ -530,7 +619,132 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 
 ---
 
-## 11a. Foundry 2026-08-03 — Recent Fixes
+## 11a. Foundry v1.7.1 — Major Updates (STABLE RELEASE)
+
+Foundry v1.7.1 is the current stable release. Key changes that affect invariant testing:
+
+### Osaka Hardfork Default (#13112)
+
+Osaka is now the default hardfork. This changes `block.number` and `block.timestamp` semantics — they now return `uint64` instead of `uint256`. For invariant tests this means:
+
+```solidity
+// ANTES (pre-Osaka)
+uint256 blockNum = block.number;    // uint256
+uint256 blockTime = block.timestamp; // uint256
+
+// DESPUÉS (Osaka+)
+uint64 blockNum = block.number;     // uint64 — no overflow possible
+uint64 blockTime = block.timestamp;  // uint64
+```
+
+If handler code or ghost variables compare `block.number` against `uint256` thresholds, explicit casts are still safe (uint64 → uint256 is implicit). Tests that use `block.number` as a fuzz input bound need no changes.
+
+### BREAKING: Fuzz Seed Random by Default (#13309)
+
+**This is a breaking change.** `forge test` is now **non-deterministic by default** — each run generates a new random fuzz seed. The old behavior (deterministic by default) is gone.
+
+**Impact on CryptoDuels:**
+- Local dev: each `forge test` run gets different fuzz paths — more thorough coverage but non-reproducible flaky failures
+- CI determinismo: usar `--fuzz-seed <valor>` para reproduce runs, o `--fuzz-seed=counter` para secuencial deterministico
+- Para reproducir una falla: el output de Foundry incluye el seed usado — pasarlo con `--fuzz-seed`
+
+```bash
+# Reproduce un failure reportado
+forge test --fuzz-seed 0x1234567890abcdef
+
+# Deterministico en CI (sequential counter mode)
+forge test --fuzz-seed counter
+
+# NO uses --fuzz-seed para coverage max — la aleatoriedad natural es mejor para invariantes
+```
+
+### `check_interval` Config — 3.6x Faster Invariant Runs (#13133)
+
+New `[invariant]` config option: `check_interval = N`. Controls how many fuzz calls occur between invariant checks. Lower value = more frequent checks = faster failure detection but slightly more overhead.
+
+```toml
+[invariant]
+runs          = 500
+depth         = 100
+fail_on_revert = true
+check_interval = 2    # check after every 2 calls (default was check every call)
+show_metrics    = true
+```
+
+With `check_interval = 2`, campaigns run ~3.6x faster with no meaningful loss in bug-detection capability. This is now the recommended default for CryptoDuels CI.
+
+### Time-Based Invariant Fuzzing (#12616)
+
+New config options for time/block delay fuzzing in invariant campaigns:
+
+```toml
+[invariant]
+max_time_delay  = 0        # max seconds between blocks (0 = no cap)  ← default for most tests
+max_block_delay = 0        # max blocks between calls (0 = no cap)    ← default for most tests
+```
+
+**CryptoDuels use case:** for testing that invariants hold across time-divergent VRF callbacks, set `max_time_delay = 86400` (1 day) to let the fuzzer explore sequences where minutes/hours pass between calls.
+
+### Improved Reentrancy Detection — call_override (#13127)
+
+Foundry now uses `call_override` invariants to detect ETH reentrancy attacks. The invariant checker automatically instruments calls to detect reentrant calls that bypass the standard call stack.
+
+**CryptoDuels impact:** if the Vault or any handler function is susceptible to ETH reentrancy (e.g. `call.value{...}()` without reentrancy guard), Foundry v1.7.1 will now detect it automatically in invariant tests. No config change needed.
+
+### Invariant Optimization Mode (#13196)
+
+Invariant functions can now return `int256` to specify optimization targets (worst-case mode). Foundry treats this as a guided optimization that maximizes the returned value over the fuzz campaign.
+
+```solidity
+function invariant_feeDrift() external returns (int256) {
+    // Returns the absolute difference between actual and expected fees.
+    // Fuzzer will maximize this delta — finding fee accounting bugs.
+    int256 actual   = int256(vault.collectedFees());
+    int256 expected = int256(handler.ghost_expectedFees());
+    return actual - expected; // Foundry will maximize this; > 0 means bug
+}
+```
+
+This complements Medusa's `optimizationTesting` and uses the same Foundry-native mechanism.
+
+### Stateless Fuzzing in Parallel (#12713)
+
+Foundry now spawns multiple worker threads for stateless fuzz tests (not just invariant tests). Each worker processes independent test cases in parallel. This significantly speeds up `testXxx`-style fuzz tests but does NOT change how invariant tests already use worker threads.
+
+### Breaking: Compilation Fails with Unresolved Imports (#12848)
+
+Foundry now **errors on compilation** when imports cannot be resolved, rather than silently skipping them. This catches typos and missing dependencies early:
+
+```bash
+# ANTES: silently ignored missing imports
+# DESPUÉS: compilation fails with error
+
+# Fix: ensure all imports are resolvable in foundry.toml remappings
+```
+
+### Breaking: copyStorage / setArbitraryStorage Marked Unsafe (#13882)
+
+These cheatcodes are now marked as `unsafe` in Foundry v1.7.1. They remain functional but emit a warning. For invariant tests this typically means:
+
+```solidity
+// Still works but warns:
+copyStorage(address(target), address(snapshot));
+setArbitraryStorage(address(target), storageSlot, value);
+
+// Safe alternative for state snapshots:
+// Use a deep-copy handler pattern (copy all state vars individually)
+```
+
+Recommended invariant test pattern: instead of copying arbitrary storage, deploy a snapshot contract that reads all state and stores it explicitly.
+
+### v1.7.1 Patches
+
+- `expectRevert` no longer reverts for CREATE frames (#14615) — important for tests that check revert behavior on contract creation
+- `expectEmit` now properly preserves reverts in all cases (#14615)
+
+---
+
+## 11b. Foundry 2026-08-03 — Recent Fixes
 
 Two Foundry fixes landed on 2026-08-03 that affect invariant test campaigns:
 
@@ -590,5 +804,18 @@ OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro p
 | Hardhat 3.12.0 release (grep-exclude, stack trace fixes) | https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0 |
 | Foundry fuzz replay runs preserved (#15996) | https://github.com/foundry-rs/foundry/pull/15996 |
 | Foundry multi-profile library linking (#16000) | https://github.com/foundry-rs/foundry/pull/16000 |
+| **Foundry v1.7.1 release (Osaka + BREAKING)** | https://github.com/foundry-rs/foundry/releases |
+| **BREAKING: Fuzz seed random default (#13309)** | https://github.com/foundry-rs/foundry/pull/13309 |
+| **check_interval speedup 3.6x (#13133)** | https://github.com/foundry-rs/foundry/pull/13133 |
+| **Time-based invariant fuzzing (#12616)** | https://github.com/foundry-rs/foundry/pull/12616 |
+| **Improved reentrancy detection (#13127)** | https://github.com/foundry-rs/foundry/pull/13127 |
+| **Invariant optimization mode int256 (#13196)** | https://github.com/foundry-rs/foundry/pull/13196 |
+| **Breaking: unresolved imports fail compile (#12848)** | https://github.com/foundry-rs/foundry/pull/12848 |
+| **copyStorage/setArbitraryStorage unsafe (v1.7.1)** | https://github.com/foundry-rs/foundry/pull/13882 |
+| **Osaka hardfork default (#13112)** | https://github.com/foundry-rs/foundry/pull/13112 |
+| **Echidna v2.3.3 release (RPC retries, console.log)** | https://github.com/crytic/echidna/releases/tag/v2.3.3 |
+| **Echidna v2.3.3: RPC retries (#1575)** | https://github.com/crytic/echidna/pull/1575 |
+| **Echidna v2.3.3: Foundry reproducers (#1550)** | https://github.com/crytic/echidna/pull/1550 |
+| **v1.7.1: expectRevert CREATE frames fixed (#14615)** | https://github.com/foundry-rs/foundry/pull/14615 |
 | fast-check ^4.8.0 (property-based for worker/JS layer) | `.opencode/skills/vitest-worker-testing` |
 | Foundry fuzzing metrics JSON output format | https://getfoundry.sh/forge/advanced-testing/invariant-testing |

@@ -1,6 +1,6 @@
 # Property-Based Testing con fast-check
 
-> Verificado: 2026-07-21 (fast-check 4.9.0 — 2026-07-08, latest)
+> Verificado: 2026-08-11 (fast-check 4.9.0 — 2026-07-08, latest)
 > Stack CryptoDuels: Vitest 4.1.10 + `@fast-check/vitest`
 
 ## Overview

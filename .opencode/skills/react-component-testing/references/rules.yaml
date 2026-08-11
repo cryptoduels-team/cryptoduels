@@ -34,9 +34,17 @@ rules:
   - id: react-component-testing/version-jsdom
     type: version
     target: "apps/web/package.json"
-    expect: "jsdom@^30"
-    description: "jsdom 30.0.0 — CSS.escape, CSS.supports, pixel getComputedStyle, requires Node.js 22"
+    expect: "jsdom@^29.7 || jsdom@^30"
+    description: "jsdom 29.x para Node 20, jsdom 30.x para Node 22+ (requiere Node 22.22.2); CSS.escape(), CSS.supports(), pixel getComputedStyle"
     severity: warn
+
+  - id: react-component-testing/version-jsdom-node-compat
+    type: version
+    target: "apps/web/package.json"
+    expect: "jsdom@30"
+    expect_not: true
+    description: "jsdom 30 incompatible con Node 20 — verificar que el team usa Node 22+ o downgradea a jsdom 29.x"
+    severity: error
 
   - id: react-component-testing/config-pool-forks
     type: config

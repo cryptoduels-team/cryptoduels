@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-04 (refresh — Vitest ^4.1.10 latest stable, Stryker 9.6.1, fast-check 4.9.0, Playwright 1.62.1, V5 beta features tracked)
+> Verificado: 2026-08-11 (refresh — Vitest ^4.1.10 latest stable, Stryker 9.6.1, fast-check 4.9.0, Playwright 1.62.1, jsdom 30 Node >= 22.22.2, Biome 2.5.7, mutation testing trends)
 
 # Testing Patterns
 
@@ -42,7 +42,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
   /----------------\  Unit (Some)
  /                  \ Pure functions, transformers
 /--------------------\
-        Static        Linter + tipos (TS, Biome) — fundacion gratis
+         Static        Linter + tipos (TS, Biome 2.5+) — fundacion gratis
 ```
 
 ### Pyramid vs Trophy (cuando usar cada modelo)
@@ -501,7 +501,7 @@ npx stryker run
 - `test.skip` / `describe.skip` → BLOCKER salvo formato permitido (regla GGA)
 - Archivo de test ≤ 800 lineas (regla GGA)
 
-> **Caveat**: mutation testing es costoso (3-10x slowdown). Ejecutar en CI solo en paths criticos, no full-repo cada PR. Full mutation analysis cada 2-4 sprintes como gate de calidad.
+> **Caveat**: mutation testing es costoso (3-10x slowdown). Ejecutar en CI solo en paths criticos no full-repo cada PR. Full mutation analysis cada 2-4 sprintes como gate de calidad. **2026**: usar `--git diff` para diff-scoped mutation testing — solo mutar archivos cambiados, reduciendo tiempo de 10-30min a 1-3min. Ver seccion 14d.
 
 ### Property-Based Testing (fast-check)
 
@@ -635,17 +635,148 @@ La pirámide clásica ahora tiene 2 capas adicionales (2026):
 
 Esto eleva la pirámide de 3 a 5 capas. Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-## 14. Vitest V4 Config (pin: `vitest@^4.1.10`)
+## 14b. Biome como Testing Lint Tool (pin: `@biomejs/biome@^2.5.7`)
+
+Biome es el linter/formatter de uso general para CryptoDuels, pero tiene reglas nursery relevantes para testing.
+
+### Reglas nursery para tests (2026)
+
+| Regla | Que detecta | Por que importa |
+|-------|-------------|-----------------|
+| `noTailwindArbitraryValue` | Clases arbitrarias como `bg-[#ff0000]` en tests | CryptoDuels tiene CERO hex literals en tests — obligar uso de tokens CSS |
+| `noUnusedImports` | Imports no usados en archivos de test | Evita ruido en CI y confusión sobre dependencias reales |
+| `useSortedClasses` | Clases Tailwind desordenadas en tests con snapshots | Snapshots frágiles si el orden cambia |
+| `noConsoleLog` | `console.log` residual en tests | Regla GGA: solo structured logging JSON o removed |
+
+### Configuracion Biome para tests
+
+```jsonc
+{
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true,
+      "nursery": {
+        "noTailwindArbitraryValue": "error",  // CryptoDuels: cero hex en tests
+        "noUnusedImports": "error",
+        "useSortedClasses": "warn"            // snapshots deterministic
+      }
+    }
+  },
+  "files": {
+    "includes": [
+      "**/*.ts",
+      "**/*.tsx",
+      "apps/web/tests/**/*",
+      "apps/worker/tests/**/*",
+      "packages/shared/tests/**/*",
+      "{vitest,biome,playwright}.config.*"
+    ]
+  }
+}
+```
+
+### Integracion con CI
+
+```bash
+# Lint + format en un solo paso — rápido (< 1s para codebase mediano)
+npx @biomejs/biome check --write .
+
+# Solo verificar (CI check-only)
+npx @biomejs/biome check . --diagnostic-level=warn
+```
+
+**Regla GGA para tests**: Biome `check` pasa OBLIGATORIAMENTE antes de cada commit de tests. Un test que no pasa Biome es un test que no se puede mergeear — sin excepciones. Esto es mas estricto que el codigo de produccion porque los tests son la documentacion ejecutable.
+
+> **2026 trend**: Biome 2.5+ tiene velocidad ~10x superior a ESLint+Prettier combinados, y es un solo binario. Para monorepo CryptoDuels, ejecutar Biome en el workspace root con `files.includes` apropiado es sufficiente — no necesita config por sub-package. Fuente: [Biome 2.5 release](https://biomejs.dev/blog/announcing-2.0.0/), [nursery rules](https://github.com/biomejs/biome/pull/10094) (`noTailwindArbitraryValue`).
+
+## 14c. jsdom 30 — Node.js Version Breaking Change
+
+jsdom 30.0.1 (latest) rompe compatibilidad con Node.js < 22.22.2. Esto afecta a todos los tests que usan `jsdom` como environment de Vitest (frontend/components).
+
+**Impacto en CryptoDuels**:
+
+| Escenario | Afectado | Action |
+|-----------|----------|--------|
+| `apps/web` tests con jsdom env | YES — React Testing Library render | Asegurar Node >= 22.22.2 |
+| `apps/worker` tests (Node env) | NO — usa Node, no jsdom | Ningun cambio |
+| `packages/shared` tests | NO — sin DOM | Ningun cambio |
+
+**Verificacion rapida**:
+
+```bash
+# Check Node version antes de correr tests
+node --version  # Debe ser >= v22.22.2 para jsdom 30
+
+# Si el CI usa Node menos reciente, actualizar .nvmrc / engine restrictios
+# package.json: "engines": { "node": ">=22.22.2" }
+
+# Alternativa: congelar jsdom en v24 (soporta Node 18+) si no se puede migrar Node
+# npm i jsdom@24 — pero se pierden fixes de seguridad y features nuevas
+```
+
+**Recomendacion**: migrar el workspace completo a Node 22+ (o el LTS mas reciente que soporte jsdom 30). jsdom 30 tiene mejoras de accuracy en DOM parsing y soporte CSS completo que valen la migracion.
+
+> **Fuente**: [jsdom v30.0.1 release](https://github.com/jsdom/jsdom/releases/tag/v30.0.1) ("Node >= 22.22.2 required").
+
+## 14d. Mutation Testing Trends (2026)
+
+Mutation testing ya no es solo para equipos grandes — 2026 trends relevantes para CryptoDuels:
+
+### Diff-scoped mutation testing (Stryker)
+
+En lugar de mutar TODO el codebase, Stryker 9.6+ soporta mutar solo los archivos cambiados en un PR. Esto reduce el tiempo de 10-30 min a 1-3 min.
+
+```bash
+# Diff-scoped: solo la diff actual — ideal para CI de cada PR
+cd apps/worker
+npx stryker run --git diff "origin/main"
+```
+
+### Mutation score jako feature flag
+
+Estrategia 2026: habilitar mutation testing como feature flag. Se activa progresivamente por modulo, no todo junto:
+
+| Fase | Modulos | Mutation score target |
+|------|---------|----------------------|
+| 1 (mes 1-2) | Vault, GameResolver, fee calc | ≥ 75% |
+| 2 (mes 3-4) | Matchmaking, saga, SIWE auth | ≥ 60% |
+| 3 (mes 5-6) | Resto del codebase | ≥ 50% |
+
+### Integration con CI flow
+
+```yaml
+# .github/workflows/mutation-testing.yml (pseudocode)
+jobs:
+  mutation-diff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # necesario para git diff
+      - name: Run stryker on changed files only
+        working-directory: apps/worker
+        run: npx stryker run --git diff "${{ github.base_ref }}"
+```
+
+**Fuente**: [Stryker 9.6.1 changes](https://github.com/stryker-mutator/stryker-js/pull/5928), [fingerprint detection](https://github.com/stryker-mutator/stryker-js/issues/5947).
 
 Vitest v4 introduce cambios disruptivos: multi-project architecture (`projects[]` reemplaza `defineWorkspace`), `maxWorkers` unificado, mock behavior changes en `vi.restoreAllMocks()`, Browser Mode estable y `expect.schemaMatching` para matching con Zod.
 
 Vitest V5 (5.0.0-beta.7, julio 2026) trae features importantes que se incluyen como referencia:
 - **`vi.when()`**: mock condicional — `vi.when(mock).calledWith(args).mockReturnValue(v)` — reemplaza cadenas de `mockReturnValue` encadenadas [PR #10174](https://github.com/vitest-dev/vitest/pull/10174)
-- **Clear mocks by default**: `vi.clearMocks: true` por defecto antes de cada test [v5 beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)
+- **Clear mocks by default**: `vi.clearMocks: true` por defecto antes de cada test [release v5.0.0-beta.6](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-beta.6)
 - **Benchmark rewrite**: nueva API `bench()` — breaking change [PR #10113](https://github.com/vitest-dev/vitest/pull/10113)
 - **`--repeats` CLI**: repetir tests N veces para debug de flaky tests [PR #10504](https://github.com/vitest-dev/vitest/pull/10504)
 - **`toHaveTextContent` strict**: `toHaveTextContent` strict, `toMatchTextContent` como alternativa [PR #10473](https://github.com/vitest-dev/vitest/pull/10473)
 - **`Temporal` support**: `vi.useFakeTimers()` mockea `Temporal.now` [PR #10654](https://github.com/vitest-dev/vitest/pull/10654)
+- **`@vitest/runner` inlined**: se elimina como paquete separado, se integra en core [PR #10613](https://github.com/vitest-dev/vitest/pull/10613)
+- **`clearMocks` default change**: behavior cambia de `false` a `true` — breaking para suites que dependen de mocks acumulados [PR #10511](https://github.com/vitest-dev/vitest/pull/10511)
 
 **Cuando importa la version del runner**: configurando un proyecto nuevo, migrando v3 → v4, debugging mocks que "ya no se restauran", o usando Browser Mode.
 
@@ -655,11 +786,16 @@ Vitest V5 (5.0.0-beta.7, julio 2026) trae features importantes que se incluyen c
 
 ## 15. Resources
 
-- [Vitest Docs](https://vitest.dev) + [`references/vitest-v4-config.md`](references/vitest-v4-config.md) para breaking changes V4/V4.1 y V5 beta
+- [Vitest Docs](https://vitest.dev) + seccion 14 para breaking changes V4/V4.1 y V5 beta
 - [Vitest Test Context / `test.extend`](https://vitest.dev/guide/test-context)
-- [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds (v9.6.1)
-- [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators (v4.9.0)
+- [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds, diff-scoped (v9.6.1)
+- [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators, vitest adapter (v4.9.0)
 - [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices` (v1.62.1: component testing stories, AbortSignal, WebP screenshots, isolated retries)
+- [Biome Docs](https://biomejs.dev) — linter/formatter, nursery rules, JS/TS speed (~10x ESLint+Prettier) (v2.5.7)
+- [jsdom](https://github.com/jsdom/jsdom) — DOM environment para Vitest (v30.0.1: Node >= 22.22.2 required)
+- [Imperialis — AI testing failures](https://imperialis.tech/) — 2026 studies on AI-assisted testing 70-95% failure rate at scale
+- [fwctecnologia — TDD guide 2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026) — 5-layer pyramid (contract + mutation)
+- [gabogil — PBT benefits](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/) — PBT detects ~35% more behavioral defects than coverage alone
 
 ## Cross-References por capa
 
@@ -676,3 +812,4 @@ Vitest V5 (5.0.0-beta.7, julio 2026) trae features importantes que se incluyen c
 | `data-validation-patterns` | Shared | Validacion de inputs USDC, BigInt, direcciones Ronin | Tests de validacion de datos |
 | `concurrency-patterns` | Worker | Tests de race conditions, mutex, nonce queue | Tests del worker concurrente |
 | `dependency-injection-node` | Worker/Web | Container swap en tests de servicios | Inyeccion de dependencias para testeo |
+| `tailwind-v4-shadcn` | Frontend | CSS vars, @theme inline, dark mode — afecta tests con snapshots de clases | Tests de componentes con Tailwind (Q2) |
