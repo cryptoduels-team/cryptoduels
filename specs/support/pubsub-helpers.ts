@@ -4,11 +4,12 @@
  * ioredis-mock shares pub/sub state between instances created in the same process,
  * enabling broadcast and per-player channels to work between publisher and subscriber.
  */
-import type { Redis } from 'ioredis';
+import type { Redis as RedisClient } from 'ioredis';
+import Redis from 'ioredis-mock';
 
 export interface PubSubSetup {
-  pub: Redis;
-  sub: Redis;
+  pub: RedisClient;
+  sub: RedisClient;
   cleanup: () => Promise<void>;
 }
 
@@ -17,8 +18,6 @@ export interface PubSubSetup {
  * Both clients share the same in-memory store, so pub/sub works between them.
  */
 export async function createMockPubSubSetup(): Promise<PubSubSetup> {
-  const Redis = (await import('ioredis-mock')).default;
-
   const pub = new Redis();
   const sub = new Redis();
 
