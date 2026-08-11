@@ -5,8 +5,8 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.4"
-  verified: 2026-08-04
+  version: "1.5"
+verified: 2026-08-11
   gh_cli: ">=2.97.0"
 scope: root
 auto_invoke:
@@ -449,6 +449,29 @@ If a CODEOWNER opens a PR, their own approval does NOT count — they still need
 
 ---
 
+### Copilot code review — effort levels (GA Aug 7)
+
+Copilot code review's **Low** and **Medium** effort levels are now renamed to **Lite** and **Balanced**:
+- **Lite** — focused feedback, use for routine changes (small fixes, docs, refactor)
+- **Balanced** — deeper analysis with higher-reasoning model, use for complex logic, security-sensitive code, or cross-service changes
+
+Effort level choice is per-review and does not affect the default. Organization admins can set a default that repositories inherit (Org settings → Copilot → Copilot code review). Copilot labels each review with the effort level used, visible in the timeline event and PR overview comment.
+
+This is GA — available on Copilot Pro, Pro+, Max, Business, and Enterprise plans.
+
+### GitHub Code Quality — no automatic Copilot reviewer config (Aug 7)
+
+Enabling GitHub Code Quality no longer creates or modifies a ruleset that automatically requests Copilot code review. Previously, enabling Code Quality on GitHub Team or Enterprise Cloud created a ruleset named `Code Quality Copilot review for default branch` with automatic review enabled. If you previously had that ruleset, it still exists but with the three settings **disabled**:
+- **Automatically request Copilot code review** — OFF
+- **Review new pushes** — OFF
+- **Review draft pull requests** — OFF
+
+If you want Copilot reviews automatic again, configure it manually via a ruleset. See the [configuring automatic code review by Copilot](https://docs.github.com/copilot/how-tos/copilot-on-github/set-up-copilot/configure-automatic-review#configuring-automatic-code-review-for-a-single-repository) docs.
+
+> **CryptoDuels impact**: If the repo has Code Quality enabled (e.g., via enterprise templates), Copilot is NOT automatically requested. Use `gh pr edit <n> --add-reviewer @copilot` or a ruleset to add it explicitly.
+
+---
+
 ## Commands Cheat Sheet
 
 ```bash
@@ -572,3 +595,7 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 - [Copilot automations via comments — Aug 3](https://github.blog/changelog/2026-08-03-trigger-copilot-automations-with-comments/)
 - [Copilot code review customization — Jul 17](https://github.blog/changelog/2026-07-17-copilot-code-review-customization-and-configurability-improvements/)
 - [Dependabot default package cooldown — Jul 14](https://github.blog/changelog/2026-07-14-dependabot-version-updates-introduce-default-package-cooldown/)
+- [Copilot code review effort levels GA — Aug 7](https://github.blog/changelog/2026-08-07-copilot-code-review-effort-levels-are-generally-available/)
+- [GitHub Code Quality no longer auto-adds Copilot reviewer — Aug 7](https://github.blog/changelog/2026-08-07-github-code-quality-no-longer-adds-copilot-as-a-reviewer/)
+- [Set PR limits at org level — Aug 6](https://github.blog/changelog/2026-08-06-set-pull-request-limits-at-the-organization-level/)
+- [MCP allowlists in enterprise managed settings — Aug 6](https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/)

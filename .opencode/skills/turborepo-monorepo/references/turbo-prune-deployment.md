@@ -1,6 +1,6 @@
 # `turbo prune` — Deployment Pruning
 
-> Verificado: 2026-08-04. Turborepo `^2.10.8`.
+> Verificado: 2026-08-11. Turborepo `^2.10.9`.
 
 `turbo prune` genera un sub-monorepo con solo los paquetes necesarios para construir un target dado, incluyendo un `pnpm-lock.yaml` filtrado. Útil para crear imágenes Docker optimizadas o deploys aislados sin arrastrar todo el monorepo.
 

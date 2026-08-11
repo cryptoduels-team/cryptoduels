@@ -17,6 +17,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 # Deployment Strategies
 
 > Verificado: 2026-08-04. Actualizado: Vercel CLI rolling-release commands (configure, start, approve syntax — `fetch` no existe, auto-advancement types). Agregar: Deployment Protection como gate de Ring 2, Turborepo --filter por servicio, auto-assign domains behavior. Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
+> Aug 2026: **Vercel Free Domain** — nuevos planes Pro incluyen free domain por primer anio en 6 TLDs (changelog 2026-08-07). Relevante para estrategia de deploy si se despliega dominio propio en Pro sin costo adicional.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
 

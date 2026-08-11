@@ -365,7 +365,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | No `selfdestruct` | Prohibido por Ronin guidelines |
 | No returnbomb | Do not return arbitrary data amounts to callers |
 | Public RPC rate limited | HTTP: 100/s, 140k/day. Use dedicated provider for production |
-| Skynet RPC **SUNSET** post-L2 | **Migrar a Dwellir/Alchemy/QuickNode/Chainstack** — Skynet ya no disponible |
+| Skynet RPC **SUNSET** post-L2 | **Migrar a Conduit (core provider oficial de Ronin) + dRPC/Moralis/Tatum/Tenderly/Alchemy/Chainstack/Dwellir** — Skynet ya no disponible |
 | Saigon historical queries | `eth_getLogs` no puede abarcar pre/post block 45,528,550 en una sola llamada |
 | Mainnet historical queries | `eth_getLogs` no puede abarcar pre/post block 55,577,490 (hardfork L2) en una sola llamada |
 | Contract-creating contracts | May need manual review by Sky Mavis |
@@ -390,7 +390,7 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 |---------|------------------------|
 | Gas model | EIP-1559: `priority_fee` (mín 21 gwei) + `base_fee` dinámico (empieza 1 gwei) |
 | Block time | **100-200ms** — re-medir todos los polling intervals en worker y frontend |
-| Skynet RPC | **SUNSET** — usar Dwellir/Alchemy/QuickNode/Chainstack |
+| Skynet RPC | **SUNSET** — usar Conduit (core provider de Ronin) + Alchemy/Chainstack/dRPC/Moralis/Tatum/Tenderly/Dwellir |
 | VRF coordinator | Confirmar addresses en docs post-hardfork antes de próximo deploy |
 | Oracle infra | API3 feeds (Chainlink cesó soporte en Ronin) |
 | Tokenomics | RON inflation < 1% (era 20%). "Proof of Distribution" rewards para builders activos |
@@ -444,6 +444,8 @@ Ver [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234).
 Plan de lanzamiento mainnet con TVL cap progresivo (10k → 50k → ilimitado), activación de tiers escalonada, y registro Trusted Domain System.
 
 **TDS resumen**: submit PR a [axieinfinity/ronin-ecosystem-projects](https://github.com/axieinfinity/ronin-ecosystem-projects). Sin TDS, Ronin Wallet muestra **Unknown badge** (amarillo, disuade usuarios). Con TDS aprobado → **"Mavis' Friends" badge** (verde). Adicionalmente, Ronin Wallet usa **Blockaid dApp scanning** para detectar contratos maliciosos — CryptoDuels debe pasar este scan automáticamente. Tiempo de aprobación: **1–2 semanas**.
+
+> **Proof of Distribution** (nuevo en Ronin post-L2): Sky Mavis lanzo el sistema Proof of Distribution para registar builders y proyectos directamente en Ronin, sin intermediarios. Ver [Proof of Distribution docs](https://docs.roninchain.com/proof-of-distribution/). Complementa el TDS — puedes activar tu perfil de builder on-chain mientras el TDS se aprueba.
 
 > **Carga [references/launch-strategy.md](references/launch-strategy.md) cuando estés en T-2/T-4 semanas pre-launch mainnet.** Para deploys regulares testnet/dev, NO es relevante.
 

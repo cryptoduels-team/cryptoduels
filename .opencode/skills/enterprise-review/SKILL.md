@@ -104,76 +104,38 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 ## Gentle-AI Native Integration
 
-> gentle-ai v2.3.x **governa el lifecycle de review**: inmutabilidad del diff, bounding de correcciones, y receipt de calidad. enterprise-review orquesta rondas de calidad humana (R1-R3) + judgment-day adversarial **sobre el mismo frozen target de gentle-ai**. `gentle-ai review validate` en los gates de delivery como **paso final obligatorio** (receipt = prueba de que el review se cumplió).
+> gentle-ai v2.8.x (2026-08-08) **governa el lifecycle de review**: inmutabilidad, bounding de correcciones, receipt. enterprise-review orquesta rondas humanas (R1-R3) + judgment-day sobre el mismo frozen target. `gentle-ai review validate` es **paso final obligatorio**.
 
-### Flujo nativo del facade (motor único para MODERATE y SUBSTANTIAL)
+### Flujo nativo (MODERATE y SUBSTANTIAL comparten motor)
 
-**Ambos** MODERATE y SUBSTANTIAL usan el facade nativo de gentle-ai como motor de review principal. El CLI asigna las lenses según el risk tier real del diff (0 para low, 1 para medium, 4R para high con señales de riesgo). Los 4R sub-agents (`review-risk`, etc.) se despliegan SOLO a través del binding nativo: el orquestador lanza el task con el prefix `GENTLE_AI_REVIEW_BINDING` y el plugin de OpenCode lo intercepta e inyecta el contexto. Si el CLI asigna menos de 4 lenses, enterprise-review suplementa las dimensiones faltantes con `code-review` inline (nunca con task() sueltos a review-* agents, que no tendrían binding).
+El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus lens default `reliability`), **4R** (high: auth/security/payments/webhook/update). Nunca se fuerzan 4R — el CLI las decide por evidencia del diff.
 
-Cuando `gentle-ai` está instalado y CLI funcional, el motor de review sigue este flujo:
+| Paso | Comando | Condición |
+|------|---------|-----------|
+| **P1** `status` | `gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent claude-code --next-transition` | Siempre primero |
+| **P2** `start` | `gentle-ai review start --contract=... --target=<sha256> --projection=workspace` | Si `execute.operation = "review.start"` |
+| **P2.1** | *Consent relay* (Lossless Blocking Prompt) | Solo si medium/high risk envelope devuelto |
+| **P3** `capture-result` | `gentle-ai review capture-result --preflight` | Si `kind: collect` |
+| **P4** `finalize` | `gentle-ai review finalize` | Al completar todos los lenses |
+| **P5** `validate` | `gentle-ai review validate --gate pre-commit` | Gates de delivery (pre-commit/pre-push/pre-pr) |
 
-**P1 — `review status`**: determinar next_transition.
-```bash
-gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent claude-code --next-transition
-```
-> **Flags obligatorios**: `--cwd <repo>`, `--contract gentle-ai.review-integration/v2`, `--agent claude-code`, `--next-transition`. Todos son necesarios para la negociación v2.1. Sin ellos, el CLI no puede determinar la transición correcta.
-Devuelve JSON con `kind: execute` (→ `review.start`), `kind: collect` (→ `capture-result`), o `kind: stop`. **Rutea SOLO desde `next_transition`** — nunca hardcodees pasos del lifecycle.
+**P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v2`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Solo tras `granted` explícito se ejecuta `review.start` (sin `--consent=relay`, interno). `declined` = scoped al candidato.
 
-**P2 — `review.start`** (solo si `kind: execute` con `execute.operation = "review.start"`):
-```bash
-gentle-ai review start --contract="gentle-ai.review-integration/v2" --target=<sha256> --projection=workspace
-```
+**P3 — Lens agents** (OpenCode mapeados a 4R):
+- `review-risk` → R1: seguridad, auth, fund-loss
+- `review-readability` → R2: naming, complejidad, mantenibilidad
+- `review-reliability` → R3: tests, coverage, determinism
+- `review-resilience` → R4: fallbacks, retry/debackoff, observability
 
-**P2.1 — Consentimiento del director (Lossless Blocking Prompt):**
-Puede devolver un envelope de consentimiento `gentle-ai.review-integration.consent/v2` (para medium/high risk). Cuando ocurra, este paso se ejecuta ANTES de que el comando `review.start` proceda. El orquestador:
-1. Presenta el envelope completo al director como **Lossless Blocking Prompt**: todas las opciones, labels, y answer tokens originales en español. **NO resume** — el director debe ver el target exacto, el diff hash, evidencia de riesgo, y cada choice label con sus consecuencias explicitadas.
-2. Solo tras `granted` explícito del director se ejecuta el comando `review.start` (sin `--consent=relay`, que es interno).
-3. `declined` = scoped to that exact candidate only; no persiste entre candidatos.
+Input transport: binding literal `GENTLE_AI_REVIEW_BINDING ` + JSON de `artifact_subject` / `base_tree` / `candidate_tree` / manifiesto. Lenses operan sobre árboles Git inmutables (solo lectura).
 
-**P3 — `capture-result`** (solo si `kind: collect`):
-```bash
-gentle-ai review capture-result --preflight
-```
-Colecciona los resultados de los lens agents. Para SUBSTANTIAL en high risk → 4 lens agents (canonical 4R). Para standard → 1 focus lens. Para low → zero lenses. El CLI determina tier/lenses/presupuesto.
+#### Fallback: `suplemento 4R` post-native
 
-Los lens agents son los agent types de OpenCode mapeados a los 4R de gentle-ai:
-- `review-risk` → R1 Risk (seguridad, autenticación, fund-loss)
-- `review-readability` → R2 Readability (naming, complejidad, intención, mantenibilidad)
-- `review-reliability` → R3 Reliability (tests, coverage, edge cases, determinism)
-- `review-resilience` → R4 Resilience (fallbacks, retry/backoff, graceful degradation, observability)
-
-Reviewer input transport es provider-owned: binding literal `GENTLE_AI_REVIEW_BINDING ` + JSON de `artifact_subject`, `base_tree`, `candidate_tree`, y manifiesto ordenado. Los lens agents operan sobre árboles Git inmutables (solo lectura). OpenCode preflight inyecta el binding y descart el task body.
-
-**P4 — `finalize`**:
-```bash
-gentle-ai review finalize
-```
-Cierre con manifests ordenados por lens.
-
-**P5 — `review validate`** (gates de delivery, Fase Final):
-```bash
-gentle-ai review validate --gate pre-commit --cwd <repo-root>
-gentle-ai review validate --gate pre-push    --cwd <repo-root>
-gentle-ai review validate --gate pre-pr      --cwd <repo-root>
-```
-`exit 0` = receipt OK → continuar. `exit != 0` = receipt missing/invalid/invalidated → NO ship por ese gate.
-
-**P6 — `review capabilities`** (verificar disponibilidad):
-```bash
-gentle-ai review capabilities
-```
-Operations esperadas: `review.bind_sdd`, `review.capabilities`, `review.finalize`, `review.repair`, `review.retry_final_verification`, `review.start`, `review.status`, `review.validate`.
+Si el CLI asignó < 4 lenses y se quiere cobertura extra, suplementar con `code-review` inline (skill local, sin binding). Esto cubre las dimensiones faltantes sin requerir binding nativo.
 
 ### Fallback agnóstico
 
-Si `gentle-ai` no está disponible (CI limpio, host sin CLI, `mode status` error): el motor fallback usa los subagentes específicos de OpenCode vía `task()` (ver "Motor de review" tabla). Las rondas R1-R3 se ejecutan igual; solo el lifecycle de inmutabilidad/corrección/bounded-fix de gentle-ai se omite. El review sigue siendo válido.
-
-### Reglas del motor nativo
-
-- **NUNCA inventes comandos o flags no listados arriba**. Solo los 6 comandos documentados.
-- El CLI determina automáticamente tier/lenses/budget — nunca overridees.
-- El binding provider-owned (`GENTLE_AI_REVIEW_BINDING`) es inmutable — no intentas editarlo.
-- `gentle-ai review validate` en pre-commit/pre-push/pre-pr es **paso final obligatorio** para receipt cuando native está disponible.
+Si `gentle-ai` no está disponible (CI limpio, host sin CLI, `mode status` error): usar `code-review` inline (4D D1-D4) para cualquier complejidad. Rondas R1-R3 se ejecutan igual.
 
 ## Clasificación de Complejidad
 
@@ -197,87 +159,19 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
 ## Motor de review
 
-| Complejidad | Motor | Cuándo |
-|---|---|---|
-| **MODERATE** | Native facade gentle-ai (CLI asigna 1 lens en medium). Suplemento `code-review` inline | ≤3 archivos, sin paths críticos |
-| **SUBSTANTIAL** | Native facade gentle-ai (4R si señales de riesgo; si no 1 lens). Suplemento `code-review` inline | 4+ archivos O paths críticos |
-| **Paths críticos** | judgment-day (`jd-judge-a` + `jd-judge-b` + `jd-fix-agent`) | `contracts/`, `auth/`, `wallet/`, `operator` |
+| Complejidad | Motor | Rondas | Adversarial |
+|---|---|---|---|
+| **MODERATE** (≤3 archivos, sin paths críticos) | Native facade gentle-ai (CLI asigna lens) + suplemento `code-review` inline | R1 + R3 | No (salvo `--adversarial`) |
+| **SUBSTANTIAL** (≥4 archivos O path crítico) | Native facade gentle-ai (4R si riesgo; 1 lens si no) + suplemento `code-review` inline | R0 + R1 + R2 + R3 | judgment-day (paths críticos) |
+| **Paths críticos** | `jd-judge-a` + `jd-judge-b` + `jd-fix-agent` | R0+R1+R2+R3 + JD | Sí |
 
-### Motor nativo: ambos MODERATE y SUBSTANTIAL
+**Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
 
-Ambas clasificaciones usan el facade nativo como vía principal. La diferencia está en el **risk tier que el CLI asigna automáticamente** (basado en el contenido del diff) y en las **rondas enterprise-review que se ejecutan**:
-
-| Aspecto | MODERATE | SUBSTANTIAL |
-|---|---|---|
-| Lentes | CLI asigna 1 lens (medium) + suplemento `code-review` inline | CLI asigna 4R si hay señales de riesgo; suplemento `code-review` inline si asigna menos |
-| Rondas | R1 + R3 (R0 condicional) | R0 + R1 + R2 + R3 |
-| Fallback si no hay gentle-ai | `code-review` inline (4D D1-D4) | `code-review` inline (4D D1-D4) |
-| Consent relay | Medium/high risk → pregunta al director | Medium/high risk → pregunta al director |
-
-### Ruta nativa (preferente)
-
-Cuando `gentle-ai` está instalado y CLI responde con `review.start` en capabilities, el motor ES el facade nativo de `gentle-ai` (`review status` → `review.start` → `capture-result` con los lens agents → `finalize` → `validate`). El CLI determina tier/lenses/presupuesto automáticamente. El orquestador **no decide los lenses** — sigue lo que `next_transition` devuelva, y suplementa faltantes con `code-review` inline para cobertura 4R completa.
-
-### Ruta agnóstica (fallback)
-
-Cuando `gentle-ai` NO está disponible, se usa `code-review` inline (4 dimensiones D1-D4) para cualquier complejidad:
-
-```bash
-# scope = diff incremental: git diff {BASELINE_SHA}...HEAD
-# invocar la skill code-review (4 dimensiones D1-D4, inline-first)
-# Un solo task() con general si el diff es grande (>3 archivos)
-# NO task() con review-* agents — esos sub-agentes requieren el binding nativo
-# de gentle-ai y no están disponibles sin el lifecycle nativo.
-```
-
-### Fallback detection
-
-La detección de disponibilidad del facade nativo se hace **antes de cada ronda R1**, no solo al inicio. El modo RDD (`enabled`/`disabled`/`off`) es independiente — solo afecta si los delivery gates exigen receipt, NO si el lifecycle de review funciona.
-
+**Regla de selection**: El CLI determina tier/lenses automáticamente (0/low, 1/medium, 4R/high). NUNCA se fuerzan 4R — si el CLI asigna < 4, suplementar con `code-review` inline. Sin native facade → `code-review` inline (4D D1-D4) para cualquier complejidad. Detectar disponibilidad con `gentle-ai review capabilities` (single-linier PowerShell):
 ```powershell
-# Verificar si gentle-ai native facade está disponible (Windows PowerShell 5.1+)
-$gentleAiAvailable = $false
-$gentleAiCmd = Get-Command gentle-ai -ErrorAction SilentlyContinue
-if ($gentleAiCmd) {
-  $capabilities = & gentle-ai review capabilities 2>&1 | Select-String -Pattern "review.start" | Measure-Object | Select-Object -ExpandProperty Count
-  if ($capabilities -gt 0) {
-    $gentleAiAvailable = $true
-  }
-}
-
-# Si disponible → usar native facade (review status/start/capture-result/finalize/validate)
-# Si no → usar fallback según complejidad
+$g = $false; try { $c = & gentle-ai review capabilities 2>&1 | Select-String "review.start"; if ($c.Count -gt 0) { $g = $true } } catch {}
 ```
-
-**Regla**: si `gentle-ai` está instalado y `review capabilities` reporta `review.start`, el facade nativo está disponible. No importa si RDD está `off`/`disabled`/`enabled`. El modo solo determina si los delivery gates (`review validate`) exigen receipt o reportan `disabled/unmanaged`.
-
-Si el native facade falla durante el lifecycle (binding error, lineage corrupto, consent denegado) → reportar el error exacto del CLI al director y ofrecer continuar con el fallback correspondiente.
-
-### MODERATE con native facade
-
-Para MODERATE, el facade nativo corre el lifecycle completo pero con menos rondas enterprise-review (R1 + R3 solamente). El CLI determina los lenses según el risk tier del diff — puede ser 0, 1 o 4. Los lenses asignados se ejecutan con binding nativo (prefix `GENTLE_AI_REVIEW_BINDING`); las dimensiones faltantes se suplementan con `code-review` inline.
-
-### Fallback MODERATE
-
-Cuando gentle-ai no está disponible, MODERATE usa `code-review` inline:
-
-```bash
-# Invocar code-review inline (4 dimensiones D1-D4 sobre el diff incremental)
-# scope = git diff {BASELINE_SHA}...HEAD
-```
-
-### Fallback SUBSTANTIAL
-
-Cuando gentle-ai no está disponible, cualquier complejidad usa `code-review` inline:
-
-```bash
-# Invocar code-review inline (4 dimensiones D1-D4 sobre el diff incremental)
-# scope = git diff {BASELINE_SHA}...HEAD
-# Un solo task() con general si el diff es grande (>3 archivos)
-# NO usar task() con review-* agents — no tienen binding nativo fuera del lifecycle
-```
-
-Delegar 4R vía task() gasta tokens sin aportar valor: los review-* agents requieren el binding nativo de gentle-ai. Usar `code-review` inline cubre las 4 dimensiones sin depender del CLI.
+Si fallo del native facade (binding, lineage corrupto, consent denegado) → error exacto al director + oferta de fallback.
 
 ## Tablas de soporte (referencias)
 
@@ -485,7 +379,11 @@ Si diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/
 
 ### Paso 0.6: Graph risk preview (code-review-graph)
 
-**Salteo seguro**: Si las MCP tools del server `code-review-graph` no están disponibles, saltar toda la sección del grafo. Continuar al Paso 0.7 sin impacto en la clasificación.
+**Salteo seguro + MCP allowlists** (GA 2026-08-06): Enterprise owners pueden usar `allowedMcpServers` / `deniedMcpServers` en `copilot/managed-settings.json` (`copilot/` desde `.github-private`). Las políticas son fail-closed — config maldada se bloquea.
+
+Si estamos en un entorno enterprise donde `code-review-graph` (usado en este review) no está en la allowlist, las MCP tools del grafo fallarán silenciosamente: verificar `Test-Path ".github-private/copilot/managed-settings.json"` → si existe, verificar si `code-review-graph` está en la allowlist. Si no está permitido, saltar el graph y continuar. [fuente: https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/]
+
+**Salteo seguro**: Si las MCP tools del server `code-review-graph` no están disponibles (enterprise no permite, o server no instalado), saltar toda la sección del grafo. Continuar al Paso 0.7 sin impacto.
 
 Usar las MCP tools del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura:
 
@@ -509,13 +407,13 @@ Usar las MCP tools del grafo estructural para enriquecer la clasificación y el 
 
 **Nota**: Los MCP tools de `code-review-graph` son: `detect_changes_tool`, `get_affected_flows_tool`, `get_impact_radius_tool`, `get_hub_nodes_tool`, `query_graph_tool`, `get_review_context_tool`, `get_surprising_connections_tool`, `find_large_functions_tool`, `refactor_tool`, `get_knowledge_gaps_tool`, entre otros. Schema completo: `code-review-graph serve --help` o listar resources del server MCP.
 
-**Reclasificación por grafo**: si el risk score del grafo indica alta criticidad, o si los flujos/flujos críticos afectados son >3, reclasificar SUBSTANTIAL aunque el conteo de archivos diga MODERATE. Registrar en `review/{branch}/{sha7}/R0/graph-risk`.
-
 ### Gate R0
 
 Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar al usuario.
 
-### Paso 0.8: gh CLI version check
+**Reclasificación por grafo**: si el risk score del grafo indica alta criticidad, o si los flujos críticos afectados son >3, reclasificar SUBSTANTIAL aunque el conteo de archivos diga MODERATE. Registrar en `review/{branch}/{sha7}/R0/graph-risk`.
+
+### Paso 0.9: gh CLI version check
 
 `gh` CLI v2.97.0 (2026-07) incluye 4 fixes de seguridad CRÍTICOS. Usar una versión anterior puede producir comportamientos inseguros en las consultas de PR/commit que hace este review. [fuente: https://github.com/cli/cli/releases/tag/v2.97.0]
 
@@ -526,7 +424,7 @@ gh version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 | \
 # Si la version es < 2.97.0 → WARN fuerte, pero NO bloquear (las herramientas de review son locales)
 ```
 
-### Paso 0.9: Copilot Agent Skills (complemento de seguridad GGA)
+### Paso 0.10: Copilot Agent Skills (complemento de seguridad GGA)
 
 Copilot Code Review: Agent Skills está **GA** (2026-07-29). Las reglas GGA (security, naming, patterns de CryptoDuels) pueden codificarse como agente skills de Copilot que hacen auto-review de PRs sin intervención humana. [fuente: https://github.blog/changelog/2026-07-29-copilot-code-review-agent-skips-and-mcp-now-generally-available/]
 
@@ -540,6 +438,27 @@ cat .github/copilot-agent-skills.yaml 2>/dev/null && \
 ```
 
 **Recomendacion**: para repos que mover USDC real, configurar las reglas GGA como agent skills de Copilot reduce la superficie de errores humanos en cada review. Las skills se activan automáticamente al abrir un PR.
+
+### Paso 0.11: Copilot effort levels (Code Review)
+
+**Copilot effort levels GA** (2026-08-07): Los niveles **Lite** y **Balanced** reemplazan a Low y Medium definitivamente.
+
+- **Lite**: feedback rápido para cambios triviales (docs, typos, config).
+- **Balanced**: análisis profundo con modelo de mayor razonamiento para lógica compleja, código sensible a seguridad o cambios cross-service.
+- **Org-wide defaults**: enterprise admins pueden definir un esfuerzo default que todos los repos heredan.
+- Copilot code review ya no se autopopula como reviewer cuando Code Quality se habilita (cambio 2026-08-07) [fuente: https://github.blog/changelog/2026-08-07-github-code-quality-no-longer-adds-copilot-as-a-reviewer/].
+
+**Integración con enterprise-review**: para el review automático de Copilot en PRs de CryptoDuels:
+
+- **MODERATE** → `Lite` (el review local gentle-ai + code-review inline ya cubre las dimensiones críticas).
+- **SUBSTANTIAL** → `Balanced` (el código que mueve USDC necesita análisis profundo).
+- Nunca pasar `Low`/`Medium` (deprecated) a Copilot.
+
+```bash
+# Verificar effort level del default de org (si accesible)
+gh api orgs/{owner}/copilot/code-review/settings 2>/dev/null | jq '.default_effort'
+# Opciones: "Lite", "Balanced", o null (sin default configurado)
+```
 
 ---
 
@@ -579,60 +498,19 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
    ```
    Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = scoped a este candidato.
 
-3. **`review status`** de nuevo → si `kind: collect`: el collect input de `review.capture-result` trae `repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`, y `artifact_subject`. **Este es el punto CRÍTICO donde se despliegan los 4R**:
-   ```bash
-   # Para CADA lens que el collect pida, lanzar el reviewer vía task() con el prefix EXACTO:
-   # subagent_type = "review-<lens>" (review-risk, review-readability, review-reliability, review-resilience)
-   # prompt = "GENTLE_AI_REVIEW_BINDING " + JSON de UNA línea con:
-   #   {"lineage": <lineage>, "target": <target>, "lens": <lens>, "order": <order>,
-   #    "revision": <expected-revision>, "repository_context": <repository_context>,
-   #    "subject_hash": <artifact_subject.subject_hash>}
-   #
-   # El plugin de OpenCode (review-result-artifacts.ts) intercepta el task ANTES de ejecutarlo,
-   # extrae el repository_context, llama a `gentle-ai review lens-context` y REEMPLAZA el prompt
-   # con el bloque del provider (base_tree, candidate_tree, manifest, patches).
-   # Sin ese prefix exacto, el plugin NO reconoce el task y el reviewer no tiene binding.
-   ```
-   **El orquestador NO lanza `capture-result` directamente**: primero ejecuta el reviewer task con el binding (paso de arriba), recoge el resultado JSON, y DESPUÉS ejecuta:
-   ```bash
-   gentle-ai review capture-result --repository-context <handle> --expected-revision <rev> --lineage <lineage> --target <target> --lens <lens> --order <order> --input <resultado.json>
-   ```
+3. **`review status`** → si `kind: collect`: ejecutar `capture-result` con los lens agents del collect input (`repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`).
 
-4. Repetir `status` → seguir transiciones hasta que el CLI indique que la captura está completa. Si el CLI asignó 1 lens (medium), solo hay 1 collect — no inventar lenses adicionales.
+   Para CADA lens: lanzar reviewer via task() con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. El plugin de OpenCode intercepta este task, extrae `repository_context` y reemplaza el prompt con los árboles Git inmutables (base_tree, candidate_tree). Sin este prefix exacto, NO se obtiene binding. El resultado JSON se pasa a `gentle-ai review capture-result`.
 
-5. **Suplemento 4R** (solo si se quiere cobertura extra en medium/low): si el CLI asignó < 4 lenses y se necesita cubrir las dimensiones faltantes, suplementar con `code-review` inline (skill local, sin binding nativo):
-   ```bash
-   # Cargar skill code-review y ejecutar inline desde el orquestador
-   skill("code-review")
-   # scope: diff incremental sobre el mismo candidato
-   # D1 (risk/seguridad), D2 (readability), D3 (tests/reliability), D4 (resilience)
-   # NO usar task() con review-* agents — ya se ejecutaron (si el CLI los asignó) con binding nativo
-   ```
-   Los findings del suplemento se fusionan con los del native facade. Esto asegura **cobertura 4R completa** para MODERATE and SUBSTANTIAL sin depender del risk tier que el CLI asigne y sin requerir binding nativo para el suplemento.
+4. Repetir `status` hasta que el CLI indique captura completa. Si asignó 1 lens → solo 1 collect.
+5. **Suplemento 4R**: si el CLI asignó < 4 lenses, suplementar con `skill("code-review")` inline sobre el mismo candidato (D1-D4). findings del suplemento se fusionan con los del native facade.
+6. Findings = resultados de `capture-result` + suplemento 4R. Sintetizar por lens.
 
-6. Los findings totales se obtienen de: resultados de `capture-result` + resultados del suplemento 4R. Sintetizar findings por lens.
+**Fallo del native facade** (binding error, lineage corrupto, consent denegado, timeout): capturar error exacto del CLI y reportar al director. **Fallback**: `code-review` inline (4D D1-D4) para cualquier complejidad. Ver sección "Motor de review".
 
-**Si el native facade falla en cualquier paso** (binding error, lineage corrupto, consent denegado, timeout del CLI):
-   - Capturar el mensaje de error EXACTO del CLI
-   - Reportar al director con el error y ofrecer continuar con fallback
-- **Fallback MODERATE**: `code-review` inline (4 dimensiones D1-D4)
-    - **Fallback SUBSTANTIAL**: `code-review` inline (4 dimensiones D1-D4)
+**Nota**: el native facade pregunta al director solo si el CLI determina risk medium/high. Para MODERATE trivial (1-2 archivos), risk puede ser low → no pregunta. Para MODERATE que toca lógica sensible o SUBSTANTIAL, el consent es esperado. Correcto: deja que el CLI evalúe riesgo real.
 
-**Fallback único** (solo si native facade no disponible):
-```bash
-# scope = diff incremental: git diff {BASELINE_SHA}...HEAD
-# invocar la skill code-review (4 dimensiones D1-D4, inline-first)
-```
-
-
-
-**Nota sobre el consent relay**: el native facade pregunta al director solo cuando el CLI determina que el risk es medium/high. Para MODERATE con diff realmente pequeño (1-2 archivos triviales), el risk puede ser low → no pregunta, corre directo. Para MODERATE con diff que toca lógica sensible o SUBSTANTIAL, el consent es esperado. Esto es correcto: deja que el CLI evalúe el riesgo real, no la clasificación de enterprise-review.
-
-Tras invocación (cualquier motor):
-
-1. Verificar que el output contiene las 4 dimensiones D1-D4 de `code-review`. Si falta alguna sección → reintentar UNA vez.
-2. Si segunda vez falla → BLOQUEO + reportar al usuario.
-3. Findings vacíos NO es señal de "OK" automático. **Check mecánico**: el output debe contener al menos una referencia `archivo:línea` (patrón `.+:[0-9]+`) de un fichero del diff. Si no contiene ninguna → tratar como fallo y reintentar (aplica la lógica de retry de los puntos 1-2).
+Tras invocación (cualquier motor): output debe contener las 4D D1-D4. Si falta alguna sección → reintentar 1 vez. Findings vacíos → check mecánico: debe haber al menos una referencia `archivo:línea` (patrón `.+:[0-9]+`), sino → fallo + reintentar.
 
 ### Paso 1.1b: LSP diagnostics sobre diff (type-check que code-review no ve)
 
@@ -643,21 +521,12 @@ Tras invocación (cualquier motor):
 3. Si LSP no disponible para el lenguaje → fallback a `pnpm type-check` / `npx hardhat compile` (más lento).
 
 ```
-[LSP] diagnostics: apps/worker/src/matchmaking/queue.ts → 0 errores
-[LSP] diagnostics: apps/web/src/wallet/DepositForm.tsx → 1 error: TS2322 type mismatch
-[R1] LSP finding: DepositForm.tsx:45 — MEDIUM — type mismatch en amount prop
+[LSP] diagnostics: queue.ts → 0; DepositForm.tsx → 1 error TS2322 — MEDIUM
 ```
 
 ### Paso 1.1c: grep_app (validar patrones idiomáticos)
 
-Si un finding de `code-review` cuestiona si un uso de API es idiomático, validar con grep_app buscando patrones reales en GitHub:
-
-```
-[grep_app] Buscando: useSimulateContract( en TypeScript → 47 repos usan este patrón
-[grep_app] Hallazgo: el patrón { args, value } es correcto en Wagmi v2 — finding RECHAZADO
-```
-
-Complementa Context7 (doc oficial) con código real en producción. Marcar finding con `[grep_app]` en dashboard cuando la decisión viene reforzada por evidencia de uso real.
+Si un finding cuestiona idiomático de API, validar con grep_app en GitHub. Marcar con `[grep_app]` cuando la decisión viene reforzada por evidencia de uso real (complementa Context7).
 
 ### Paso 1.2: Enforce-skills inline + SDD cross-ref + Domain model check
 
@@ -666,11 +535,7 @@ Complementa Context7 (doc oficial) con código real en producción. Marcar findi
 3. Leer skills Core. Conflict precedent en `.opencode/conflict-precedents.md` si 2+ skills concurren.
 4. **Transversales obligatorias**: cargar `clean-code` y `ponytail` como skills transversales SIEMPRE (igual que enforce-skills Paso 2C). El senior gate (Paso 3.3) ya captura el espíritu, pero cargar las skills da acceso a las reglas concretas: anti-patrones de clean-code, criterios de sobre-ingenieria de ponytail. No delegar el review sin haberlas leído.
 5. SDD check: `mem_search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
-6. **Domain model check**: si existe `CONTEXT.md` en el repo (o `CONTEXT-MAP.md` para multi-context), verificar consistencia del diff contra el glossary:
-   - ¿El código usa terminos inconsistentes con CONTEXT.md? → finding MEDIUM (naming drift).
-   - ¿El diff introduce terminos de dominio nuevos no documentados en CONTEXT.md? → finding MEDIUM (glossary gap). Sugerir añadirlos.
-   - ¿El diff implementa una decision arquitectural que cumple los 3 criterios ADR (hard-to-reverse + surprising + real trade-off) pero no tiene ADR? → finding MEDIUM. Sugerir crearlo en `docs/adr/`.
-   - Si no existe CONTEXT.md → skip (no es bloqueante; la disciplina de crearlo vive en enforce-skills Paso 2C/6.5, no en el review).
+6. **Domain model check**: si existe `CONTEXT.md` (o `CONTEXT-MAP.md`), verificar consistencia: naming drift → MEDIUM, glossary gap → MEDIUM. ¿Decision arquitectural sin ADR (hard-to-reverse + surprising + real trade-off)? → MEDIUM. Si no existe CONTEXT.md → skip.
 
 ### Paso 1.3: Clasificar hallazgos + filtro senior ligero
 
@@ -686,22 +551,7 @@ Sólo categoría AUTO-FIX-SAFE de la policy. Cualquier otra cosa va al checkpoin
 
 ### Paso 1.5: Gate R1 con retry policy
 
-Tests obligatorios según diff:
-
-```bash
-# contracts (si aplica)
-cd contracts && npx hardhat test
-
-# worker (si aplica)
-cd apps/worker && pnpm vitest run --pool=forks --coverage
-
-# web (si aplica) — type-check en vez de build (regla "Never build after changes"; bundle-size se mide en CI)
-cd apps/web && pnpm vitest run --coverage && pnpm type-check
-```
-
-**Retry policy**: si un test falla, reintentar 2 veces antes de declarar failure. Si las 3 ejecuciones fallan → fix obligatorio. Si 1-2 fallan pero la 3ª pasa → flaky test detectado, reportar como MEDIUM finding.
-
-Quality gates (ver `references/quality-gates.md`): coverage delta no negativo + complejidad ≤ 20 en archivos del diff.
+Tests obligatorios (reintentar 2x antes de fail): `cd contracts && npx hardhat test` · `cd apps/worker && pnpm vitest run --pool=forks --coverage` · `cd apps/web && pnpm vitest run --coverage && pnpm type-check`. 3 fallos → fix obligatorio. 1-2/3 → flaky test (MEDIUM). Quality gates: `references/quality-gates.md` — coverage δ no negativo, complejidad ≤ 20.
 
 ### Paso 1.6: Aplicar AUTO-FIX-REVIEW + auto-resolver ASK-MEDIUM/LOW
 
@@ -873,7 +723,7 @@ Motor: `jd-judge-a` + `jd-judge-b` (dos jueces ciegos, fresh context) + `jd-fix-
 
 ## Resumen Final + Dashboard
 
-Tras la última ronda (R3 mínimo, R5 máximo), generar resumen ejecutivo en español + dashboard:
+Tras la última ronda (R3 mínimo, R5 máximo), generar resumen + dashboard + narrativa.
 
 ```
 +====================================================================+
@@ -886,64 +736,19 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen ejecutivo en esp
 +====================================================================+
 ```
 
-Persistir en `review/{branch}/{HEAD-SHA-7}/state` con dashboard, métricas, narrativa, commits.
+Persistir en `review/{branch}/{HEAD-SHA-7}/state`.
 
-## Narrativa final en lenguaje simple
+## Narrativa final
 
-Tras el dashboard, generar una narrativa en español simple que el director pueda leer de principio a fin y entender qué pasó, cómo se abordó, qué se arregló, y cómo se verificó. Esta narrativa va **antes** de la Fase Final: Ship y es el último output que el director lee antes de decidir si hace ship.
+Estructura fija de 5 secciones antes de Fase Final (ver `references/narrative-example.md` para ejemplo completo):
 
-Ver `references/narrative-example.md` para un ejemplo completo aplicado a CryptoDuels (PR #730 — 14 NOT_IMPL design items).
+1. **Contexto**: qué diff se revisó, rama, complejidad, paths críticos, por qué importaba para CryptoDuels.
+2. **Cómo se abordó**: motor de review usado (native facade gentle-ai + 4R, o code-review inline), rondas ejecutadas, qué encontraron los agents, qué fixes se aplicaron.
+3. **Qué se arregló**: ejemplos concretos — antes vs ahora, qué findings se encontraron, qué impacto tenía.
+4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, judgment-day APPROVED si aplica.
+5. **Fuentes consultadas**: Context7, web (URL concreto), skills cargadas.
 
-Estructura fija de 5 secciones (misma filosofía que `enforce-skills` Paso 12):
-
-```
-[OUTPUT] Narrativa final del review
-
-### Contexto: qué pasaba
-<Narrativa de 3-5 frases. Qué diff se revisó, qué rama, qué complejidad, qué paths
-críticos tocaba. Por qué importaba para CryptoDuels — qué riesgo había para los
-jugadores, los fondos, o la seguridad.>
-
-### Cómo se abordó
-<Narrativa contando el proceso: qué motor de review se usó (code-review inline para
-MODERATE/SUBSTANTIAL → native facade gentle-ai + 4R completos (suplemento code-review inline), judgment-day para paths críticos), qué rondas
-se ejecutaron (R0 pre-flight, R1 discovery, R2 hardening, R3 polish), qué encontraron
-los agents, qué fixes se aplicaron, qué se consultó en Context7 o web. Contar la
-historia de las rondas, no listar bullets.>
-
-### Qué se arregló
-<Ejemplos concretos aplicados a CryptoDuels. Antes vs. ahora. Qué findings se
-encontraron (CRITICAL, HIGH, MEDIUM, LOW), qué código estaba mal, qué impacto tenía
-en el proyecto, y cómo quedó después del fix. Escenarios reales: "En R1 el agente
-review-risk encontró que X. Antes, esto significaba que Y. Ahora, Z.">
-
-### Cómo se verificó
-<Evidencia concreta: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, senior
-gate 9/9, quality gates aprobados, judgment-day APPROVED si aplica. Datos que el
-director pueda comprobar.>
-
-### Fuentes consultadas (si aplica)
-- Context7: <librería> <feature>
-- Web: <URL/issue concreto>
-- Skills: <skills cargadas para el review>
-```
-
-### Principio sobre vocabulario
-
-Cualquier término de dominio (Semgrep, Slither, CRITICAL, judgment-day, etc.) se define una vez entre paréntesis la primera vez. El director es informático pero quiere entender — simple pero preciso.
-
-### Principio sobre narrativa
-
-La narrativa NO es un listado de bullets ni un resumen técnico denso. Es un relato que cuenta la historia del review: qué se encontró, cómo se investigó, cómo se arregló, y cómo se verificó. Si el director puede leerla y explicarle a otro humano qué pasó y por qué, cumple su propósito.
-
-### Diferencia con el Dashboard
-
-| Aspecto | Dashboard | Narrativa final |
-|---------|-----------|-----------------|
-| Formato | Tabla compacta (rondas, SHAs, gates) | Relato en lenguaje simple |
-| Audiencia | revisión técnica rápida | comprensión humana completa |
-| Contenido | estado y métricas | historia con ejemplos CryptoDuels |
-| Cuando | durante el review (cada ronda) | al final, antes de ship |
+La narrativa es un relato, no un listado técnico. Si el director puede leerla y explicársela a otro humano, cumple su propósito. Ver tabla diferenciación con dashboard en `references/narrative-example.md`.
 
 ## Fase Final: Sprint Journal + Interactive Decision
 
@@ -951,83 +756,36 @@ La narrativa NO es un listado de bullets ni un resumen técnico denso. Es un rel
 
 Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope drift, security grade, métricas. Guardar en `sprint/{branch}/{HEAD-SHA-7}`.
 
-### P.1: Receipt validation (gentle-ai native)
+### F.1: Receipt validation
 
-**Antes de cualquier ship**: verificar receipt.
+Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` → CLEARED. `exit != 0` → NO SHIP. Sin native facade → `delivery: manual`.
 
-```bash
-gentle-ai review validate --gate pre-commit --cwd <repo-root>
-# exit 0 → receipt OK (CLEARED)
-# exit != 0 → receipt missing/invalid/invalidated → NO SHIP
-# disabled/unmanaged → delivery: disabled/unmanaged (ver F.1 flujo paso 3)
-```
+### F.2: Decisión interactiva post-review
 
-Si `gentle-ai` no está disponible: el review sigue siendo válido, se marca `delivery: manual` en el dashboard y se continúa sin validación automática.
-
-### F.1: Decisión interactiva post-review
-
-**OBLIGATORIO** — usar `question` tool para preguntar al director qué hacer después del review. El review termina con una decisión humana, no con un "done" silencioso.
-
-**Pre-condición**: mostrar el dashboard final + `git diff --stat` + narrativa ANTES de la pregunta. El director necesita ver el resultado completo antes de decidir.
-
-```
-┌─────────────────────────────────────────────────────────┐
-│  REVIEW COMPLETADO                                      │
-│                                                         │
-│  Veredicto: CLEARED / ESCALATED                        │
-│  Rondas ejecutadas: R0 + R1 + R2 + R3                  │
-│  Findings resueltos: N BLOCKER, N CRITICAL, N WARNING  │
-│  Judgment-day: N/A | APPROVED | ESCALATED               │
-│                                                         │
-│  [mostrar dashboard + diff stat + narrativa aquí]       │
-└─────────────────────────────────────────────────────────┘
-```
-
-Usar `question` tool con estas opciones:
+**OBLIGATORIO** — usar `question` tool. Mostrar dashboard + `git diff --stat` + narrativa. Opciones:
 
 | Opción | Acción |
 |--------|--------|
-| **Ship (crear PR)** | Ejecutar `/ship` — push + PR + post-merge verification |
-| **Ship (dry-run)** | Ejecutar `/ship --dry-run` — simular sin hacer push |
-| **Re-review** | Volver a R1 con diff incremental (nuevo ciclo) |
-| **Aplicar fixes pendientes** | Si quedaron items ASK/WARNING, resolverlos ahora |
-| **Detener** |Cerrar el review sin hacer ship. El director puede reanudar después con `/enterprise-review` |
+| **Ship (crear PR)** | `/ship` — push + PR + post-merge verification |
+| **Ship (dry-run)** | `/ship --dry-run` |
+| **Re-review** | Volver a R1 con diff incremental |
+| **Aplicar fixes pendientes** | Resolver items ASK/WARNING restantes |
+| **Detener** | Cerrar review; reanudar con `/enterprise-review` |
 
-**Flujo**:
+**Flujo**: CLEARED → Ship/Re-review/Detener. ESCALATED → Fixes/Re-review/Detener (sin Ship). Si Ship → validar receipt → `/ship`. Si disabled/unmanaged → delivery: disabled/unmanaged. Si Detener → guardar Engram `status: paused`.
 
-1. Si veredicto = **CLEARED** (0 CRITICAL + 0 HIGH): opciones = Ship, Ship (dry-run), Re-review, Detener
-2. Si veredicto = **ESCALATED** (1+ CRITICAL/HIGH): opciones = Aplicar fixes pendientes, Re-review, Detener. **NO ofrecer Ship** — no está listo.
-3. Si el director elige **Ship**:
-   a. Si receipt no se validó aún → ejecutar `gentle-ai review validate --gate pre-commit --cwd .` (P.1).
-   b. Si receipt OK → ejecutar `/ship` (push + PR + post-merge verification).
-   c. Si receipt missing/invalid → NO ship. Opciones: Re-review o Detener.
-   d. Si disabled/unmanaged → delivery: disabled/unmanaged, continuar con política de repo ordinaria.
-4. Si el director elige **Re-review**: volver a R1 con `BASELINE_SHA` actualizado
-5. Si el director elige **Detener**: guardar estado en Engram `review/{branch}/{sha7}/state` con `status: paused` para poder reanudar
-
-**Soft Gate**: por defecto, el humano debe confirmar antes del ship. Ningún agente hace merge automático a main/producción sin validación humana final — un LLM puede haber alucinado un test que pasa pero valida un comportamiento incorrecto.
-
-Flag `--auto-ship`: omite el gate para CI/CD desatendido. Requiere registrar en Engram `review/{branch}/{sha7}/auto-ship` con justificación del contexto automatizado.
+**Soft Gate**: confirmación humana obligatoria para ship (salvo `--auto-ship` registrado en Engram con justificación).
 
 ## Reglas duras
 
-- **Adaptive loop, no contador fijo**: salir por exit_condition, no por número de rondas.
-- **Filtro senior continuo**: la lente senior se aplica desde R0, no espera a R3. R3 es el cierre formal con las 9 preguntas, pero los findings de calidad detectados por la lente entran en la ronda donde se descubrieron.
-- **NO diferir pre-existing**: prohibido etiquetar findings "pre-existente", "out of scope" o "no introducido por este batch" para diferir. Si está en el código tocado, se resuelve en la ronda actual. Excepción solo via ASK explícito al director + registro en Engram (`tech-debt/{módulo}/{slug}`).
-- **Context7 prioritario, web complementaria, estándares 2026**: al verificar APIs de librería/framework, Context7 PRIMERO. Web SEGUNDA solo cuando Context7 no aporta o el bug es buscable por mensaje exacto. Marcar findings reforzados con `[CTX7]` en el dashboard.
-- **Gate obligatorio**: tests + quality gates + Semgrep deben pasar antes de cada commit. Sin excepciones.
-- **Un commit por ronda**: audit trail.
-- **Root cause siempre**: si un fix es parche → rollback (`references/rollback-protocol.md`).
-- **Max 2 intentos de fix por finding**: si un fix falla 2 veces (tests no pasan tras aplicar), revertir al último estado GREEN (`git checkout -- .` del último commit de ronda) y reportar `Fix no seguro tras 2 intentos — revertido al estado GREEN`. No loop infinito. El finding se reclasifica como ASK-HIGH con el contexto de los 2 intentos fallidos para que el director decida.
-- **Modo autónomo por defecto**: el review aplica fixes con audit trail en Engram + dashboard final. Sólo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` activa el modo legacy con bloqueo en cada categoría.
-- **Topic key con SHA**: `review/{branch}/{sha7}/...` siempre — el reuse de branch no debe colisionar.
-- **Stacked PRs** (2026-07-30): revisar cada capa individualmente de más antiguo a más nuevo — git diff no entiende apilamiento. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
-- **Judgment-day OBLIGATORIO** en `contracts/`, `auth/`, `wallet/`, `operator` — via dual blind (`jd-judge-a` + `jd-judge-b` + `jd-fix-agent`).
-- **Motor según complejidad**: Ambos MODERATE y SUBSTANTIAL → native facade gentle-ai. El CLI asigna 0/1/4 lenses según risk tier; los lenses asignados se ejecutan con binding nativo (prefix `GENTLE_AI_REVIEW_BINDING`, plugin de OpenCode inyecta el contexto). Las dimensiones faltantes se suplementan con `code-review` inline. Fallback: `code-review` inline. Paths críticos → judgment-day. No usar `code-review` inline para SUBSTANTIAL con paths críticos (fresh-context judgment es objetivamente superior). El fallback solo se activa cuando gentle-ai no está disponible o `mode: disabled`. Los 4R sub-agents (`review-risk`, `review-readability`, `review-reliability`, `review-resilience`) se despliegan SOLO a través del binding nativo del lifecycle (`task` con prefix `GENTLE_AI_REVIEW_BINDING` que el plugin intercepta); NUNCA como task() sueltos sin binding desde el orquestador.
-- **Rollback documentado**: cada revert se registra en Engram con razón y plan de re-ejecución.
-- **Conventional Commits estricto**: `fix(review): R{N} {phase} — {prosa}`. Sin enums entre paréntesis.
-- **Max 3 anti-patrones por R3**: prevenir skill bloat.
-- **Español natural** en todo output al usuario.
-- **gentle-ai receipt validation**: antes de ship, ejecutar `gentle-ai review validate --gate pre-commit --cwd .`. receipt missing/invalid → NO ship. disabled/unmanaged → delivery: disabled/unmanaged.
+- **Adaptive loop**: salir por `exit_condition`, no por número de rondas. Máx 5 rondas (tope duro, escalación si alcanza).
+- **Filtro senior continuo**: aplicarse desde R0. R3 = cierre formal (9 preguntas). Findings entran en ronda del descubrimiento.
+- **NO diferir pre-existing**: resolver en ronda actual. Excepción: ASK + Engram `tech-debt/{módulo}/{slug}`.
+- **Context7 prioritario, web complementaria**: [CT] cuando la decisión viene de doc oficial.
+- **Un commit por ronda** (audit trail). **Root cause siempre**: parche → rollback. **Max 2 intentos** de fix por finding → 3º intento = revert al estado GREEN + ASK-HIGH.
+- **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
+- **Topic key con SHA** `review/{branch}/{sha7}/...`. **Stacked PRs** (2026-07-30): revisar cada capa de más antiguo a más nuevo. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
+- **Motor**: gentle-ai native (CLI asigna 0/1/4 lenses) + suplemento code-review inline. 4R sub-agents SOLO via binding nativo (`GENTLE_AI_REVIEW_BINDING`). Fallback: code-review inline. Paths críticos → judgment-day.
+- **gentle-ai receipt**: antes de ship, `gentle-ai review validate --gate pre-commit --cwd .`.
 
 
