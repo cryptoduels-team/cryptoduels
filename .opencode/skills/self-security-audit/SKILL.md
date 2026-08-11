@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-08-04
+  Verified: 2026-08-11
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -47,9 +47,9 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 | Herramienta | Version | Estado |
 |---|---|---|
-| Slither | **0.11.6** | Agosto 2026 — Hardhat v3 support, new detectors, FP fixes, 17-27% faster, `--fail-high` flag ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
+| Slither | **0.11.6** | Agosto 2026 — Serena MCP Server integration, Hardhat v3 support, new detectors, FP fixes, 17-27% faster, `--fail-high` flag, `--warn-unused-ignores`, msg-value-in-nonpayable detector — breaking: API Contract class vars y Calls API ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
 | Aderyn | 0.6.8 | Julio 2026 — MCP stdio, structured responses, via_ir semantic ordering, Cyfrin [github.com/Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) |
-| Foundry | nightly (main) | Sancov edges coverage, CI profile con `fail_on_revert`, storage hook cheatcodes nuevas ([github.com/foundry-rs/foundry](https://github.com/foundry-rs/foundry)) |
+| Foundry | **v1.8.0** | Agosto 2026 — transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes, test JSON file output, locked build mode — **nightly ya no necesario** ([github.com/foundry-rs/foundry](https://github.com/foundry-rs/foundry/releases)) |
 | Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes, corpus clean, parallel replay — **reemplaza Echidna (Maintenance Mode)** |
 | Certora Prover | **8.13.0** | Mayo 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` |
 | Semgrep | latest (Pro v1.171+) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only` (v1.165.0+, reemplaza `--x-no-python-schema-validation`) |
@@ -99,7 +99,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 5. Medusa       (horas, parallel fuzz)      → coverage-guided invariantes
 6. Foundry      (horas, stateful invariant) → Sancov edges + inline config
 7. Certora      (horas-dias, formal)        → solo invariantes criticas (las 4 del Vault)
-8. AI review    (asincrono)                 → Claude Opus + Aderyn MCP + OZ Contracts MCP
+8. AI + MCP review (asincrono) → Serena MCP + Claude Opus + Aderyn MCP + OZ Contracts MCP
 9. Manual       (horas humanas)             → 12 vectores + OWASP SC + business logic
 ```
 
@@ -116,12 +116,13 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **False positive** | NUNCA borrar — anotar en `references/static-analysis-playbook.md` |
 
 **Cross-tool dedupe**: si Slither + Aderyn reportan lo mismo → 1 finding. Si discrepan → revisar manualmente.
+**Cross-tool mandatory**: mínimo 2 scanners cruzados para pre-deploy gate (2026 best practice).
 
 ## Pre-deploy gate criteria
 
 Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, NO se deploya.
 
-- [ ] npm v12+ compatible: verificar que dependencias no ejecuten postinstall malicioso (scripts OFF by default en npm v12+, verificar pnpm config) — `pnpm pack --json` audit
+- [ ] SLSA v1.2 compliant: Build + Source Track attestation (2026 approved spec) — machine-readable provenance, behavioral analysis > simple provenance (Mini Shai-Hulud Wave 4 bypass) — SBOM/CBOM por EU CRA (deadline Dec 2027, reporting 24h incident) ([slsa.dev/spec/v1.2](https://slsa.dev/spec/v1.2/))
 - [ ] pnpm 11.10+ _auth hardening: tokens atados a registry URL, no reutilizar tokens entre registries
 - [ ] Socket Certified Patches: verificar que dependencias críticas tengan patches certificados (Jul 27+, Socket.dev)
 - [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026; Large-Scale GA Abuse → cPanel Jul 22)
@@ -265,12 +266,14 @@ Prueba matemática de invariantes con Certora Prover v8.13.0.
 | 4 | **VRF manipulation** | ALTO | Timeout + cancelación, late callback check | VRF timeout: GAP |
 | 5 | **USDC blacklist/freeze** | ALTO | Check blacklist pre-deposit, plan contingencia | Blacklist check: GAP |
 | 6 | **Front-running / MEV** | ALTO | cancelDuel solo participante, timelock post-VRF | Bajo riesgo en L2 |
+| 6b | **Cross-chain MEV** | ALTO | Source-chain event leakage → sandwich attacks ($5.27M, Symbiosis Aug-Oct 2025, OWASP SC Top 10:2026) | Post-MVP |
 | 7 | **WebSocket attacks** | ALTO | Origin validation, SIWE, rate limiting, Zod | ZAP WS fuzzing: GAP |
 | 8 | **Sybil matchmaking** | MEDIO | FIFO matching, IP monitoring, cooldown | Sybil detection: GAP |
 | 9 | **Flash loan** | MEDIO | Off-chain matchmaking rompe atomicidad, ReentrancyGuard | Riesgo bajo |
 | 10 | **Replay cross-chain** | MEDIO | ChainId en SIWE, EIP-712 domain separator | Cubierto |
-| 11 | **Game manipulation** | BAJO-MEDIO | Commit-reveal, anti-cheat, server-authoritative | Post-MVP |
-| 12 | **Tier arbitrage** | BAJO | Fórmula fija, tiers predefinidos, invariante de fees | Cubierto |
+| 11 | **Supply chain / AI Agent phishing** | MEDIO | npm v12 scripts OFF, Socket Certified Patches, behavioral analysis > provenance (Mini Shai-Hulud Wave 4), slopsquatting LLMs, PolinRider N.K. campaign ([slsa.dev/spec/v1.2](https://slsa.dev/spec/v1.2/), [socket.dev/blog/slopsquatting-targets-across-frontier-llms](https://socket.dev/blog/slopsquatting-targets-across-frontier-llms)) | pnpm _auth hardening: GAP |
+| 12 | **Game manipulation** | BAJO-MEDIO | Commit-reveal, anti-cheat, server-authoritative | Post-MVP |
+| 13 | **Tier arbitrage** | BAJO | Fórmula fija, tiers predefinidos, invariante de fees | Cubierto |
 
 ## Las 4 invariantes formales del Vault
 
@@ -359,7 +362,7 @@ Lanzar post-MVP, antes de mainnet idealmente.
 | Static analysis contratos | Slither + Aderyn | Configurado |
 | SAST backend/frontend | Semgrep Pro (OWASP + security-audit + Guardian) | Autofix public beta, Multimodal AI+rule-based detection, Guardian (27 AI Security + 122 Pro rules real-time) |
 | Pre-commit review | GGA hooks (design + convention) | Configurado |
-| Supply chain | Socket.dev | Integrado via GitHub — Suno/Shai-Hulud worm (jul 2026), jscrambler compromised (jul 2026), Fake Corepack infostealer (Jul 24), GitHub Actions → cPanel abuse (Jul 22), npm v12 install scripts OFF by default, pnpm 11.10 _auth registry-scoped tokens, Socket MCP (7 tools), Socket Certified Patches (Jul 27) |
+| Supply chain | Socket.dev | Integrado via GitHub — Suno/Shai-Hulud worm (jul 2026), jscrambler compromised (jul 2026), Fake Corepack infostealer (Jul 24), GitHub Actions → cPanel abuse (Jul 22), npm v12 install scripts OFF by default, SLSA v1.2 Build+Source Track (approved), Mini Shai-Hulud Wave 4 (provenance robada → behavioral analysis mandatory), slopsquatting de LLMs (53 targets), AI Agent phishing social engineering (UK Cyber Test), PolinRider N.K.-linked campaign (npm/PyPI) — Socket Certified Patches (Jul 27), Socket MCP (7 tools) ([socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm), [socket.dev/blog/slopsquatting-targets-across-frontier-llms](https://socket.dev/blog/slopsquatting-targets-across-frontier-llms), [socket.dev/blog/ai-agent-open-source-malware](https://socket.dev/blog/ai-agent-open-source-malware), [socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands](https://socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands)) |
 | Security IaC | Semgrep .tofu | v1.171.0 — soporte OpenTofu para infraestructura como código |
 | Security docs | docs/SECURITY.md con invariantes y edge cases | Escrito |
 | Guard rules | 47 dangerous command patterns | Configurado |
@@ -373,8 +376,8 @@ Datos 2026 (publicados en investigaciones del sector):
 - **Tools automaticas detectan ~40%** de hallazgos vs. human-only (sube de ~30% en 2025 gracias a AI-assisted: Aderyn MCP + OZ Contracts MCP + Claude/CertiK)
 - **70-90% cobertura** alcanzable con toolchain completo (Slither + Aderyn + Medusa + Foundry + Certora + AI review)
 - **10-30% restante** = razonamiento humano experto sobre business logic, novel attack chains, economic exploits
-- **2026 stats**: $3.4B perdidos — Proxy/Upgradeability nueva categoría OWASP SC #10. Business Logic sube a #2. Access Control sigue #1 ($953M)
-- **Supply chain 2026**: Suno breach via Shai-Hulud worm (Jul 16), jscrambler compromised via preinstall hook (Jul 11), Miasma v3 hits 4 AsyncAPI packages (Jul 14), Fake Corepack Site infostealer+proxyware (Jul 24), Large-Scale GitHub Actions Abuse → cPanel exploitation (Jul 22), npm v12 GA cambia install scripts a OFF by default (reduce riesgo pero pnpm 11.10 hardenes _auth — tokens atados a registry URL) — Socket MCP (7 tools), Socket Certified Patches (Jul 27) ([socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm), [socket.dev/blog/fake-corepack-site-distributes-infostealer-and-proxyware](https://socket.dev/blog/fake-corepack-site-distributes-infostealer-and-proxyware), [socket.dev/blog/github-actions-abuse-powers-cpanel-and-whm-exploitation](https://socket.dev/blog/github-actions-abuse-powers-cpanel-and-whm-exploitation), [socket.dev/blog/pnpm-11-1-hardens-registry-authentication](https://socket.dev/blog/pnpm-11-1-hardens-registry-authentication), [socket.dev/blog/socket-mcp-supply-chain-investigation](https://socket.dev/blog/socket-mcp-supply-chain-investigation), [socket.dev/blog/patches-for-nuxt-security-vulnerabilities](https://socket.dev/blog/patches-for-nuxt-security-vulnerabilities))
+- **2026 stats**: $3.4B perdidos — Proxy/Upgradeability nueva categoría OWASP SC #10. Business Logic sube a #2. Access Control sigue #1 ($953M). Cross-chain MEV: $5.27M via source-chain event leakage (Symbiosis, Aug-Oct 2025, OWASP SC Top 10:2026)
+- **Supply chain 2026**: Suno breach via Shai-Hulud worm (Jul 16), jscrambler compromised via preinstall hook (Jul 11), Miasma v3 hits 4 AsyncAPI packages (Jul 14), Fake Corepack Site infostealer+proxyware (Jul 24), Large-Scale GitHub Actions Abuse → cPanel exploitation (Jul 22), npm v12 GA cambia install scripts a OFF by default (reduce riesgo pero pnpm 11.10 hardenes _auth — tokens atados a registry URL) — Mini Shai-Hulud Wave 4 (provenance robada → behavioral analysis mandatory), slopsquatting de LLMs (53 targets across 5 frontier LLMs), AI Agent social engineering phishing (UK Cyber Test), PolinRider N.K.-linked campaign (npm/PyPI) — Socket Certified Patches (Jul 27), SLSA v1.2 approved — Socket MCP (7 tools) ([slsa.dev/spec/v1.2](https://slsa.dev/spec/v1.2/), [socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm), [socket.dev/blog/slopsquatting-targets-across-frontier-llms](https://socket.dev/blog/slopsquatting-targets-across-frontier-llms), [socket.dev/blog/ai-agent-open-source-malware](https://socket.dev/blog/ai-agent-open-source-malware), [socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands](https://socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands))
 - **GitHub Actions**: `pull_request_target` con checkout de código PR ahora bloqueado por defecto por GitHub (Jun 2026) — proyectos que aún lo usan deben migrar ([socket.dev/blog/github-actions-checkout-blocks-pull-request-target-checkouts](https://socket.dev/blog/github-actions-checkout-blocks-pull-request-target-checkouts))
 - **Audited apps = 10.8% of exploit losses** — tener audit no garantiza seguridad; exploits atacan business logic
 - **2026 trend**: AI dev tools introducen nuevos vectores — exposición de credentials a 2x rate vs human-only

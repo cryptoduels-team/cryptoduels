@@ -1,7 +1,7 @@
 # TDD por Layer en CryptoDuels
 
-> Verificado: 2026-05-01
-> Stack: Hardhat 3 + node:test (contracts), Vitest 4.1.5 (worker + frontend)
+> Verificado: 2026-08-11
+> Stack: Hardhat 3 + node:test (contracts), Vitest 4.1.10 (worker + frontend), Biome 2.5.7 (lint)
 
 ## Overview
 
@@ -64,11 +64,11 @@ cd apps/worker && npx vitest --reporter=agent  # output structured for AI
 cd apps/worker && npx vitest run src/auth/origin-validator.test.ts
 ```
 
-### Gaps actuales (2026-05)
+### Gaps actuales (2026-08)
 
-- Falta cobertura de mutation testing en `matchmaking/queue.ts` y `auth/origin-validator.ts`
-- WebSocket handlers tests incompletos (no cubren reconnect race)
-- Saga `match→createDuel→VRF→resolve` solo cubre happy path
+- Mutation testing diff-scoped en `matchmaking/queue.ts` (Stryker `--testFiles`)
+- WebSocket handlers tests incompletos (reconnect race)
+- Saga `match→createDuel→VRF→resolve` solo happy path
 
 ## Contracts Layer
 

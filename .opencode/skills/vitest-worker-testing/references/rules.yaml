@@ -100,3 +100,31 @@ rules:
     expect: "vitest@^4"
     description: Vitest dependency MUST be v4.1+ for pool:forks, detectAsyncLeaks, and Chai-style assertions
     severity: warn
+
+  - id: vitest-worker-testing/biome-dep-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "@biomejs/biome@^2.5"
+    description: Biome MUST be ^2.5.7 for noTailwindArbitraryValue nursery rule and latest bugfixes
+    severity: warn
+
+  - id: vitest-worker-testing/no-console-test
+    type: lint
+    target: "apps/worker/**/*.test.ts"
+    expect: "noConsole"
+    description: Tests MUST NOT use console.log — use structured JSON logging or remove (GGA rule)
+    severity: error
+
+  - id: vitest-worker-testing/biome-no-unused
+    type: lint
+    target: "apps/worker/**/*.test.ts"
+    expect: "noUnusedImports"
+    description: No unused imports or variables in tests — Biome noUnusedVariables + noUnusedImports enforced
+    severity: error
+
+  - id: vitest-worker-testing/biome-no-forgo
+    type: lint
+    target: "apps/worker/**/*.test.ts"
+    expect: "noForEach"
+    description: No forEach in tests — prefer for...of or map for explicit iteration (Biome complexity rule)
+    severity: warn

@@ -1,6 +1,6 @@
----
+﻿---
 name: secrets-management
-description: Secure secrets management for CI/CD pipelines and Vercel/Next.js deployments. Vault, AWS Secrets Manager, GitHub Secrets, secret scanning.
+description: Secure secrets management for CI/CD pipelines and Vercel deployments. Vault, AWS Secrets Manager, GitHub Secrets, secret scanning, CI artifact security.
 trigger: "cuando manejes secrets, variables de entorno seguras, Vault, o secret scanning"
 scope: shared
 auto_invoke:
@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
-> Verificado: 2026-07-21. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-07-24: secret scanning REST API + agentic autofix + npm v12 `allowScripts:off` + Copilot CLI GITHUB_TOKEN + Dependabot cooldown default. Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-08-11. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -143,7 +143,7 @@ El worker corre en Railway. Railway ofrece **sealed variables**: el valor queda 
 - Sealing es solo a nivel **dashboard de Railway** — si sincronizas con Vercel u otra plataforma, alli SIGUE siendo legible
 - Sealed vars **NO se copian** a PR environments
 - Sealed vars **NO se copian** al duplicar environment o servicio
-- Sealed vars **NO aparecen** en diffs de sync de environments
+- Sealed vars **NO aparecen** en diffs de sync of environments
 - Sealed vars **NO se sincronizan** con integraciones externas
 
 ### Gotcha conocido (Mar 2026) + workaround oficial (May 2026)
@@ -179,20 +179,41 @@ Asi la reference resuelve sin caer en el bug de sealed-reference, y el secreto v
 - `REDIS_URL` (con auth string)
 - `SENTRY_DSN`
 
-### OPERATOR_PRIVATE_KEY — Máxima sensibilidad (CryptoDuels)
+### OPERATOR_PRIVATE_KEY — Maxima sensibilidad (CryptoDuels)
 
 La clave privada del operador firma TODAS las transacciones del protocolo. Su compromiso equivale al compromiso total del juego.
 
 **Reglas absolutas:**
 - Solo en **Railway env sealed** del worker. **NUNCA en GitHub Secrets** — el worker no interviene en CI, no necesita estar disponible en pipelines.
 - **NUNCA en Vercel** (frontend no firma transacciones on-chain).
-- **NUNCA en `.env.local`** de ningún dev — usar wallet de desarrollo separada para local testing.
-- Rotar cada **90 días** (ver tabla de rotación más abajo).
+- **NUNCA en `.env.local`** de ningun dev — usar wallet de desarrollo separada para local testing.
+- Rotar cada **90 dias** (ver tabla de rotacion más abajo).
 - Backup obligatorio en **multi-sig Gnosis Safe** — si la clave se pierde, el acceso al wallet operador no desaparece. Ver `gnosis-safe-multisig` para la estructura recomendada.
-- Log estructurado CRÍTICO en cada uso (JSON): `{ action, playerId, amount, txHash, timestamp }`. Requerido por `AGENTS.md`.
-- Auditar logs del wallet operador ante cualquier rotación o sospecha de exposición.
+- Log estructurado CRITICO en cada uso (JSON): `{ action, playerId, amount, txHash, timestamp }`. Requerido por `AGENTS.md`.
+- Auditar logs del wallet operador ante cualquier rotacion o sospecha de exposicion.
 
-> El worker solo tiene acceso a `OPERATOR_PRIVATE_KEY` — el frontend nunca la toca. Si en algún momento el frontend la necesita (por la razón que sea), eso es un **error de diseño**, no de configuración.
+> El worker solo tiene acceso a `OPERATOR_PRIVATE_KEY` — el frontend nunca la toca. Si en algun momento el frontend la necesita (por la razon que sea), eso es un **error de diseno**, no de configuracion.
+
+### Railway — Pin to environment sealed variable
+
+Para variables de Railway que apuntan a URLs de providers, el binding reference es la forma canonical de anclar config:
+
+```bash
+# NUNCA hardcodear URLs en .env
+# SIEMPRE usar reference variables para routing + sealed para auth:
+
+# Shared (project level):
+REDIS_HOST=redis.red-xxx.railway.internal   # sin sellar — hostname
+
+# Service (worker):
+REDIS_URL=redis://default:${{shared.REDIS_PASSWORD}}@${{shared.REDIS_HOST}}:${{shared.REDIS_PORT}}
+# ^^^^^^^^^^^^^^ reference no sellada ^^^^^^^^^^^^ sellada
+```
+
+Esto garantiza que:
+- La **direccion** (host+port) es configurable sin re-encrypt
+- El **secreto** (password) queda sealed en Railway
+- El **binding** (reference) es inmutable hasta que se cambie explicitamente
 
 ### Alternativa: Infisical / Doppler (si crece el equipo)
 
@@ -242,12 +263,12 @@ deploy:
 
 GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados por GitHub que el cloud provider valida — **elimina** la necesidad de almacenar long-lived access keys como secrets.
 
-**Updates 2026 relevantes**:
+**Updates 2026 relevantes:**
 
 - **Immutable subject claims** (Apr 23, 2026 — auto rollout Jun 18, 2026): el `sub` claim incluye repo IDs inmutables (`repo:octocat-123456/my-repo-456789:ref:refs/heads/main`). Previene spoofing si se recicla el nombre del repo. Repos creados desde Jun 18, 2026 lo usan por defecto.
 - **Repository custom property claims** (Mar 12, 2026): admins de org pueden anadir custom properties (`environment_tier`, `business_unit`) como claims, habilitando ABAC en cloud provider trust policies sin allow-lists hardcoded.
 
-**Reglas para trust policies**:
+**Reglas para trust policies:**
 
 1. Restringir a repo + branch especificos (NO wildcards): `ref:refs/heads/main`
 2. Least-privilege en IAM role (NUNCA `AdministratorAccess`)
@@ -277,18 +298,18 @@ GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados po
 
 ## Secret Rotation
 
-### Política de rotación por secreto (CryptoDuels)
+### Politica de rotacion por secreto (CryptoDuels)
 
 | Secreto | Plataforma | Cadencia | Razón |
 |---|---|---|---|
-| `OPERATOR_PRIVATE_KEY` | Railway (worker) | **90 días** | Máxima sensibilidad — firma todas las tx |
-| `SIWE_JWT_SECRET` / `JWT_SECRET` | Railway (worker) | **30 días** | Tokens de sesión falsificables si se filtra |
-| `RONIN_RPC_URL` (API key) | Railway (worker) | **180 días** | API key de proveedor externo (Alchemy/Chainstack) |
-| `REDIS_URL` / `REDIS_PASSWORD` | Railway (worker) | **90 días** | Acceso a estado del matchmaking |
+| `OPERATOR_PRIVATE_KEY` | Railway (worker) | **90 dias** | Maxima sensibilidad — firma todas las tx |
+| `SIWE_JWT_SECRET` / `JWT_SECRET` | Railway (worker) | **30 dias** | Tokens de sesion falsificables si se filtra |
+| `RONIN_RPC_URL` (API key) | Railway (worker) | **180 dias** | API key de proveedor externo (Alchemy/Chainstack) |
+| `REDIS_URL` / `REDIS_PASSWORD` | Railway (worker) | **90 dias** | Acceso a estado del matchmaking |
 | `SENTRY_DSN` | Vercel + Railway | **Solo si expuesta** | Write-only, bajo riesgo, no rotar en ciclo |
-| `NEXT_PUBLIC_*` | Vercel | Nunca | Público por diseño |
+| `NEXT_PUBLIC_*` | Vercel | Nunca | Público por diseno |
 
-> **Regla crítica**: ante cualquier exposición sospechosa (leak en log, acceso no autorizado, supply chain incident), rotar **inmediatamente** — no esperar al ciclo.
+> **Regla crítica**: ante cualquier exposicion sospechosa (leak en log, acceso no autorizado, supply chain incident), rotar **inmediatamente** — no esperar al ciclo.
 
 ### Manual Rotation Process
 
@@ -304,9 +325,19 @@ GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados po
 
 Vercel ahora **auto-revoca** credenciales API expuestas en repos publicos de GitHub, gists y paquetes npm. Nuevos formatos de token con prefijos identificables: `vcp` (personal), `vci` (integration), `vca` (app access), `vcr` (refresh), `vck` (API keys). Tokens expuestos se revocan automaticamente y se notifica al usuario via dashboard.
 
-### GitHub Push Protection
+### GitHub Push Protection (expandido Aug 2026)
 
-GitHub Push Protection bloquea pushes que contienen secrets detectados. Habilitado por defecto en repos publicos. Recomendado habilitarlo tambien en repos privados via Settings > Code security > Push protection.
+GitHub Push Protection bloquea pushes que contienen secrets detectados. Habilitado por defecto en repos publicos.
+
+**Aug 7, 2026 — cobertura expandida automaticamente:**
+- Nuevos detectores se aplican como push protection de forma automatizada — ya NO requieren config manual
+- Nuevos formatos detectados: **Lovable Labs partner tokens**, tokens expansivos de CI/CD, y patterns adicionales
+- El "default coverage" crece sin que el repo owner tenga que activar nada
+
+**Recomendacion para CryptoDuels:**
+- Verificar periodicamente en Settings > Code security > Push protection — ver que detectores activos
+- Activar en repos privados SIEMPRE (no esperar a que sea publico)
+- Si un push es bloqueado, revisar el alert y rotar el secret expuesto
 
 ### Estrategia dual recomendada (2026): Gitleaks + TruffleHog
 
@@ -326,7 +357,7 @@ El **creador original de Gitleaks** lanzo **Betterleaks** como nuevo scanner OSS
 - Validacion flexible (estilo TruffleHog pero opcional)
 - Workflows AI-agent-ready (para asistentes de codigo que generan secrets accidentalmente)
 
-**Estado para CryptoDuels**: NO adoptar todavia — recien lanzado, sin track record. **Mantener Gitleaks + TruffleHog**. Re-evaluar en refresh de 2026-08 si Betterleaks suma adopcion seria y la API se estabiliza. La señal a vigilar: si los ataques via codigo generado por AI (secrets hardcoded por LLMs en PRs) crecen, su nicho cobra sentido.
+**Estado para CryptoDuels**: NO adoptar todavia — recien lanzado, sin track record. **Mantener Gitleaks + TruffleHog**. Re-evaluar en refresh de 2026-08 si Betterleaks suma adopcion seria y la API se estabiliza. La senal a vigilar: si los ataques via codigo generado por AI (secrets hardcoded por LLMs en PRs) crecen, su nicho cobra sentido.
 
 ### Pre-commit Hook (Gitleaks — speed)
 
@@ -449,6 +480,16 @@ Code scanning now surfaces AI-powered security detections on pull requests for l
 
 **For CryptoDuels**: enable on `apps/web/` (TSX/Tailwind CSP patterns) and `apps/worker/` (Node.js security patterns) as a supplementary scanning layer alongside Gitleaks/TruffleHog.
 
+### Customize code scanning default setup at scale (Aug 4, 2026)
+
+GitHub permite customizar el code scanning default a escala (org/enterprise level):
+- Configurar code scanning defaults via **Organization Security Config** sin necesitar el repo owner
+- Habilitar/deshabilitar analyzers por tipo de lenguaje en toda la org
+- Configurar default code scanning queries via **Security events** settings
+- Ideal para orgs con muchos repos que necesitan security scanning consistente
+
+**Para CryptoDuels**: si se multiplica el numero de repos publicos, usar Organization Security Config para mantener code scanning habilitado consistentemente sin depender de cada repo owner para habilitarlo manualmente.
+
 ## npm v12 — install-time security defaults (Jul 8, 2026, GA)
 
 npm v12 GA turns on strict install-time security defaults — critical for CI pipelines where dependency scripts run automatically:
@@ -483,13 +524,13 @@ npm granular access tokens with 2FA-bypass **will stop skipping 2FA** for accoun
 
 ### Cadena de ataque (nuevo vector — OIDC extraction)
 
-El ataque de TeamPCP del 11 de mayo de 2026 es cualitativamente diferente de las oleadas anteriores. **No robó credenciales npm** — las usó sin necesidad.
+El ataque de TeamPCP del 11 de mayo de 2026 es cualitativamente diferente de las oleadas anteriores. **No robo credenciales npm** — las uso sin necesidad.
 
-1. **Pwn Request vía `pull_request_target`**: el atacante abrió un PR desde un fork. El workflow `pull_request_target` ejecutó código del fork (error de configuración clásico). Ese código **envenenó la caché de GitHub Actions** con un pnpm store malicioso.
-2. **Cache poisoning cross-boundary**: cuando maintainers legítimos hicieron merge a `main`, el workflow de release **restauró la caché envenenada**.
-3. **OIDC token extraction desde memoria del runner**: los binarios controlados por el atacante leyeron `/proc/<pid>/mem` del proceso Actions y extrajeron el token OIDC **de la RAM del runner en ejecución**. Con ese token publicaron directamente los paquetes maliciosos usando la identidad OIDC legítima de TanStack.
+1. **Pwn Request via `pull_request_target`**: el atacante abrio un PR desde un fork. El workflow `pull_request_target` ejecuto codigo del fork (error de configuracion clasico). Ese codigo **enveneno la cache de GitHub Actions** con un pnpm store malicioso.
+2. **Cache poisoning cross-boundary**: cuando maintainers legitimos hicieron merge a `main`, el workflow de release **resto la cache envenenada**.
+3. **OIDC token extraction desde memoria del runner**: los binarios controlados por el atacante leyeron `/proc/<pid>/mem` del proceso Actions y extrajeron el token OIDC **de la RAM del runner en ejecucion**. Con ese token publicaron directamente los paquetes maliciosos usando la identidad OIDC legitima de TanStack.
 
-> **El dato que lo cambia todo**: los 84 paquetes maliciosos tienen **SLSA Build Level 3 provenance VÁLIDO**. `npm audit signatures` pasa. La provenance sola ya NO es señal de confianza.
+> **El dato que lo cambia todo**: los 84 paquetes maliciosos tienen **SLSA Build Level 3 provenance VALIDO**. `npm audit signatures` pasa. La provenance sola ya NO es señal de confianza.
 
 ### Impacto en CryptoDuels
 
@@ -499,14 +540,14 @@ Las familias `@tanstack/*` instaladas en el proyecto son TODAS confirmadas CLEAN
 
 | Paquete | Familia | Status |
 |---------|---------|--------|
-| `@tanstack/react-query` | `query*` | ✅ Clean |
-| `@tanstack/react-query-devtools` | `query*` | ✅ Clean |
-| `@tanstack/react-table` | `table*` | ✅ Clean |
-| `@tanstack/react-virtual` | `virtual*` | ✅ Clean |
+| `@tanstack/react-query` | `query*` | CLEAN |
+| `@tanstack/react-query-devtools` | `query*` | CLEAN |
+| `@tanstack/react-table` | `table*` | CLEAN |
+| `@tanstack/react-virtual` | `virtual*` | CLEAN |
 
-Solo afectadas las familias **`router*` / `react-router*` / `react-start*` / `solid-router*` / `vue-router*`** — CryptoDuels no usa ninguna. Confirmado vía `grep "react-router\|react-start\|@tanstack/router" pnpm-lock.yaml` → 0 matches (sin dependencias directas ni transitivas).
+Solo afectadas las familias **`router*` / `react-router*` / `react-start*` / `solid-router*` / `vue-router*`** — CryptoDuels no usa ninguna. Confirmado via `grep "react-router\|react-start\|@tanstack/router" pnpm-lock.yaml` → 0 matches (sin dependencias directas ni transitivas).
 
-Si en un futuro PR se añade alguna dependencia router/start de TanStack: bloquear hasta verificar contra el postmortem oficial (https://tanstack.com/blog/npm-supply-chain-compromise-postmortem) y pinear a versión publicada **antes** del 2026-05-11 19:20 UTC o **después** del 2026-05-12.
+Si en un futuro PR se anade alguna dependencia router/start de TanStack: bloquear hasta verificar contra el postmortem oficial (https://tanstack.com/blog/npm-supply-chain-compromise-postmortem) y pinear a version publicada **antes** del 2026-05-11 19:20 UTC o **despues** del 2026-05-12.
 
 ### Hardening `pull_request_target` (obligatorio)
 
@@ -517,18 +558,18 @@ on:
 jobs:
   build:
     steps:
-      - uses: actions/checkout@v4  # ← ejecuta código del fork con permisos del repo base
+      - uses: actions/checkout@v4  # → ejecuta codigo del fork con permisos del repo base
 ```
 
 ```yaml
-# Correcto — separar lectura de ejecución:
+# Correcto — separar lectura de ejecucion:
 on:
   pull_request_target:
 jobs:
   build:
     permissions:
       contents: read
-      # NUNCA: id-token: write en workflows que ejecutan código de forks
+      # NUNCA: id-token: write en workflows que ejecutan codigo de forks
     steps:
       - uses: actions/checkout@v4
         with:
@@ -541,74 +582,149 @@ jobs:
 
 ### Cooldown post-Wave 4
 
-**14 días** (expiró 2026-05-25). El cooldown ya no es obligatorio — los workflows deshabilitados pueden reintroducirse. **Pero el hardening de `pull_request_target` sigue vigente**: si algún workflow usa `pull_request_target` + `id-token: write` + checkout del fork, es vulnerable.
+**14 dias** (expiro 2026-05-25). El cooldown ya no es obligatorio — los workflows deshabilitados pueden reintroducirse. **Pero el hardening de `pull_request_target` sigue vigente**: si algun workflow usa `pull_request_target` + `id-token: write` + checkout del fork, es vulnerable.
 
 ### Anti-patterns — Secrets Management
 
-| Anti-pattern | Consecuencia | Corrección |
+| Anti-pattern | Consecuencia | Correccion |
 |---|---|---|
 | Commitear `.env` (con valores reales) | Secret en git history para siempre | `.gitignore` con `**/.env*` + pre-commit gitleaks |
 | Reusar mismo secreto entre entornos (dev/staging/prod) | Compromiso de un env expone todos | Secret distinto por entorno, siempre |
-| No rotar después de exposición conocida | Ventana de ataque indefinida | Rotación inmediata — no esperar el ciclo |
+| No rotar después de exposicion conocida | Ventana de ataque indefinida | Rotacion inmediata — no esperar el ciclo |
 | `OPERATOR_PRIVATE_KEY` en GitHub Secrets | Expuesto en CI innecesariamente | Solo Railway, nunca CI |
-| Confiar en SLSA provenance post-Wave 4 | Malware con provenance válida | SLSA + hash pin + audit manual |
+| Confiar en SLSA provenance post-Wave 4 | Malware con provenance valida | SLSA + hash pin + audit manual |
 | `pull_request_target` + `id-token: write` + checkout fork | OIDC token extraction desde memoria | Separar trust boundary — ver hardening arriba |
-| Unlimited approval sin multi-sig backup | Pérdida irreversible si se rota sin backup | Multi-sig Gnosis Safe como fallback (`gnosis-safe-multisig`) |
+| Unlimited approval sin multi-sig backup | Perdida irreversible si se rota sin backup | Multi-sig Gnosis Safe como fallback (`gnosis-safe-multisig`) |
 | npm v12 `allowScripts` default on + postinstall hook | Dependency supply chain compromise en CI | `--allow-scripts=package:cmd` + `npm approve-scripts` review |
 | 2FA-bypass GAT para CI publishing | Sep 2026: pierde capacidad de account mgmt; Jan 2027: pierde publish directo | Trusted publishing OIDC o staged publishing |
+
+## CI Artifacts — Nunca confes en ellos (CRITICO)
+
+### El caso Toradex (Jul 17, 2026)
+
+Una empresa llamada Toradex tuvo un **Docker Hub PAT leakado via GitLab CI artifacts**. El token estaba en un script de deploy que se ejecuta en GitLab CI, y el **artifacts del pipeline fue descargable publicamente**. El masking de GitLab (que oculta secretos en logs visibles del pipeline) — **NO se aplica a artifacts descargables**.
+
+### La regla (aplicable a GitHub Actions TAMBIEN)
+
+> **El masking de secretos aplica solo a logs en vivo del pipeline. NO a artifacts descargables.**
+
+GitHub Actions, GitLab CI, CircleCI, Jenkins — todos tienen logs con masking activado. Pero los artifacts generados por el workflow (tarballs, logs como archivo descargable, build outputs, test reports) estan disponibles para cualquier persona con acceso al repo.
+
+### Reglas para CryptoDuels
+
+1. **NUNCA** hacer artifacts descargables de logs que contengan env vars o logs con secrets (Gitleaks/TruffleHog output)
+2. **Limitar scope de GitHub Secrets** en `workflow_dispatch` y `pull_request` events (por defecto `read`, NUNCA `write` a menos que el step lo requiera explicitamente)
+3. **Escaneo de artifacts**: `trufflehog filesystem .github/artifacts --only-verified` antes de publicar
+4. **NUNCA** hacer artifacts de `.env` files, `.env.backup`, `dump.env` o logs con valores revelados
+5. **Eliminar automaticamente artifacts** despues de CI (no guardarlos en el repo indefinidamente)
+
+### Extended Metadata Triaging (May 2026 — GitHub)
+
+GitHub ahora expone owner, creation/expiry dates, y project context para tipos de secret soportados directamente en alerts. **Prioridad de triage antes de rotar:**
+
+1. Secret **expirado** — no rotar, solo eliminar del alert
+2. Secret **creado hace < 30 dias** — prioridad ALTA, rotar dentro de 24h
+3. Secret sin expiry + usado en CI — prioridad media (solo lectura probablemente)
+4. Secret usado en artifact descargable — prioridad CRITICA, rotar inmediatamente
+
+> `--extended-metadata` de TruffleHog (desde Jul 7, 2026) expone los mismos datos que GitHub: owner, creation/expiry, project context
 
 ## Supply Chain Security — August 2026 Updates
 
 ### npm publish-time malware scanning (Jul 28, 2026 — en progreso)
 
-npm ahora escanea paquetes **antes de que estén disponibles para instalación**. Nueva capa de seguridad post-Wave 4:
+npm ahora escanea paquetes **antes de que estén disponibles para instalacion**. Nueva capa de seguridad post-Wave 4:
 
-- Empaques se escanean automáticamente al publicar — delay típico **~5 min**, hasta **~15 min** en picos
+- Empaques se escanean automaticamente al publicar — delay típico **~5 min**, hasta **~15 min** en picos
 - Durante el escaneo: `npm deprecate` y `npm unpublish` NO funcionan hasta que el paquete esté disponible
-- `npm dist-tag` sí funciona mientras el escaneo está pendiente
-- Si un paquete es bloqueado: el publicador recibe notificación con opción de apelación
+- `npm dist-tag` si funciona mientras el escaneo está pendiente
+- Si un paquete es bloqueado: el publicador recibe notificacion con opcion de apelacion
 - Acciones severas posibles contra las cuentas de mantenedores
 
 **Requerimiento de metadata dual-use** (Jul 28, 2026):
 - Nuevo campo `contentPolicy` en `package.json` para declarar contenido de uso dual (seguridad-relevante que puede parecer malware)
-- Archivo obligatorio `DISCLOSURE` en la raíz del paquete — texto libre describiendo funcionalidad dual y uso legítimo
+- Archivo obligatorio `DISCLOSURE` en la raiz del paquete — texto libre describiendo funcionalidad dual y uso legitimo
 - **2FA-enforced publishing**: paquetes dual-use requieren 2FA (OIDC, interactive session, o staged publishing)
-- La declaración es persistente — no se puede remover en versiones posteriores
+- La declaracion es persistente — no se puede remover en versiones posteriores
 
 > Para CryptoDuels: si en el futuro publicamos paquetes npm, verificar que no se marquen como dual-use. Nuestro caso es una plataforma web, no publish de paquetes npm, pero la regla aplica a cualquier dependencias que instalamos.
 
 ### GitHub Actions — holds for malicious workflows (Jul 28, 2026)
 
-GitHub Actions ahora **retiene workflows potencialmente maliciosos para aprobación manual**. Diferente de `pull_request_target` hardening:
+GitHub Actions ahora **retiene workflows potencialmente maliciosos para aprobacion manual**. Diferente de `pull_request_target` hardening:
 
-- GitHub detecta automáticamente patrones sospechosos en workflows (dependencias nuevas de paquetes comprometidos, scripts que acceden a secrets, comandos de C2)
+- GitHub detecta automaticamente patrones sospechosos en workflows (dependencias nuevas de paquetes comprometidos, scripts que acceden a secrets, comandos de C2)
 - El workflow se **retiene** hasta que un maintainer lo apruebe manualmente
-- No es un bloqueo — es un hold que requiere acción humana
+- No es un bloqueo — es un hold que requiere accion humana
 - Reduce la ventana de ataque de supply chain via CI
 
 > Para CryptoDuels: si un workflow falla con "held for approval", revisar el motivo en el dashboard de Actions y aprobar/rechazar manualmente.
 
 ### Dependabot default package cooldown (Jul 14, 2026)
 
-Dependabot ahora aplica **cooldown automático** a actualizaciones de paquetes vulnerables a supply chain:
+Dependabot ahora aplica **cooldown automatico** a actualizaciones de paquetes vulnerables a supply chain:
 
-- Cuando un paquete tiene un advisory de supply chain activo, Dependabot **no crea PRs de actualización** hasta que el cooldown expire
+- Cuando un paquete tiene un advisory de supply chain activo, Dependabot **no crea PRs de actualizacion** hasta que el cooldown expire
 - Previene que Dependabot actualice a versiones que aún pueden estar comprometidas
 - El cooldown es configurable por tipo de dependencia
 
-> Para CryptoDuels: si Dependabot deja de crear PRs de actualización, verificar si hay un cooldown activo por supply chain advisory.
+> Para CryptoDuels: si Dependabot deja de crear PRs de actualizacion, verificar si hay un cooldown activo por supply chain advisory.
 
 ### Anti-patterns actualizados — Supply Chain (Aug 2026)
 
-| Anti-pattern | Consecuencia | Corrección |
+| Anti-pattern | Consecuencia | Correccion |
 |---|---|---|
 | npm malware scan pending + `npm deprecate` | Comandos fallan hasta que el paquete esté disponible | Esperar el delay (~5-15 min) o verificar status en npm dashboard |
 | Ignorar "held for approval" en GitHub Actions | Workflow no se ejecuta — CI roto | Revisar y aprobar/rechazar manualmente en Actions dashboard |
-| Dependabot PRs de actualización detenidos | No se actualizan dependencias vulnerables | Verificar cooldown activo por supply chain advisory |
-| Publicar paquetes npm sin `contentPolicy` (dual-use) | Publicación bloqueada por npm T&S | Declarar `contentPolicy` + `DISCLOSURE` + 2FA-enforced publishing |
+| Dependabot PRs de actualizacion detenidos | No se actualizan dependencias vulnerables | Verificar cooldown activo por supply chain advisory |
+| Publicar paquetes npm sin `contentPolicy` (dual-use) | Publicacion bloqueada por npm T&S | Declarar `contentPolicy` + `DISCLOSURE` + 2FA-enforced publishing |
 | `pull_request_target` + `id-token: write` + checkout fork | OIDC token extraction desde memoria (Wave 4) | Separar trust boundary — ver hardening arriba |
 | npm v12 `allowScripts` default on + postinstall hook | Dependency supply chain compromise en CI | `--allow-scripts=package:cmd` + `npm approve-scripts` review |
 | 2FA-bypass GAT para CI publishing | Sep 2026: pierde account mgmt; Jan 2027: pierde publish directo | Trusted publishing OIDC o staged publishing |
+
+## Pin to Digests — Prevenir Supply Chain Poisoning (2026)
+
+> **"Pin to digests, no tags."** Canonicalizacion de references es la unica forma 100% de prevenir supply chain poisoning via dependency updates.
+
+### Por que los tags son inseguros
+
+Los tags de Docker, npm, y otros providers son **moviles** — un attacker puede rebasar el tag `v3.88.0` de un paquete compromised. Un digest `sha256:<hash>` es **inmutable** — una vez publicado, el mismo hash no puede cambiar.
+
+### Docker (actions/checkout, trufflehog, etc.)
+
+```yaml
+# NO hacer esto — tag movable:
+- uses: trufflesecurity/trufflehog@v3.88.0
+
+# Hacer esto — digest inmutable:
+- uses: actions/checkout@v4
+  with:
+    repo-token: ${{ secrets.GITHUB_TOKEN }}
+- run: docker pull sha256:f7b5790b1f8e... # verify digest before use
+```
+
+### npm (pnpm workspace de CryptoDuels)
+
+pnpm tiene **fingerprint-lockfile** por defecto — los locks de paquetes ya son inmutables una vez generados. Pero al **verificar** un paquete antes de instalar:
+
+```bash
+# Verificar hash de npm package antes de instalar
+pnpm add --lockfile-only <package>
+# Luego verificar en pnpm-lock.yaml que el hash de integrity no cambió
+
+# O verificar con npm directly:
+npm pack <package>@<version> --dry-run && shasum -a 256 <package.tgz>
+```
+
+### Para CryptoDuels (checklist post-merge de cambios de accion):
+
+Despues de un `pnpm up` o update de dependencias en `devDependencies`:
+
+| Verificacion | Comando |
+|---|---|
+| Integrity hashes inmutables en pnpm-lock.yaml | `diff pnpm-lock.yaml.old pnpm-lock.yaml` — verificar `integrity` no cambio |
+| Nuevo paquete tiene `dist.integrity` con `sha512` | `cat pnpm-lock.yaml \| grep -A2 "integrity: sha512"` |
+| No se aadieron scripts en postinstall | `grep -B5 "postinstall" pnpm-lock.yaml` |
 
 ## Related Skills
 
@@ -616,9 +732,9 @@ Dependabot ahora aplica **cooldown automático** a actualizaciones de paquetes v
 |---|---|
 | CI/CD workflows que consumen secrets | `github-actions-templates` |
 | OWASP A04 — Cryptographic failures, secret leaks | `vulnerability-scanner` |
-| Operator private key — gestión segura en worker | `operator-wallet-management` |
-| SIWE session tokens — generación y rotación | `siwe-authentication` |
+| Operator private key — gestion segura en worker | `operator-wallet-management` |
+| SIWE session tokens — generacion y rotacion | `siwe-authentication` |
 | Variables de entorno en monorepo Turborepo | `turborepo-monorepo` |
 | Deployment en Railway (OPERATOR_PRIVATE_KEY) | `railway-general-knowledge` |
 
-> Verificado: 2026-08-03 — Fuentes: github.blog/changelog/2026/07/28-npm-publish-time-malware-scanning (Jul 28), github.blog/changelog/2026/07/28-github-actions-holds-malicious-workflows (Jul 28), github.blog/changelog/2026/07/14-dependabot-version-updates-default-cooldown (Jul 14), github.blog/changelog/2026/07/08-npm-install-security-gat-bypass2fa (Jul 8), github.blog/changelog/2026/07/10-agentic-autofix-code-scanning (Jul 10), github.blog/changelog/2026/07/14-code-scanning-ai-security-detections (Jul 14), github.blog/changelog/2026/07/13-create-and-manage-secret-scanning-custom-patterns (Jul 13), github.blog/changelog/2026/07/07-secret-scanning-extended-metadata (Jul 7), github.blog/changelog/2026/07/07-secret-scanning-multipart-validation (Jul 7), github.blog/changelog/2026/07/01-secret-scanning-public-monitoring (Jul 1), github.blog/changelog/2026/07/01-secret-scanning-asana-ibm-messagebird-validators (Jul 1), github.blog/changelog/2026/05/11-mini-shai-hulud (Wave 4), vercel.com/docs/environment-variables/sensitive-environment-variables (Jun 3), docs.github.com/actions/security/using-secrets-in-github-actions. Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-08-11 — Fuentes: github.blog/changelog/2026/08/11-secret-scanning-coverage-updates (Aug 7), github.blog/changelog/2026/08/04-customize-code-scanning-default-setup (Aug 4), github.blog/changelog/2026/07/28-npm-publish-time-malware-scanning (Jul 28), github.blog/changelog/2026/07/28-github-actions-holds-malicious-workflows (Jul 28), blog.trufflesecurity.com/rubygems-cache-vulnerability (Jul 17), blog.trufflesecurity.com/dockerhub-pat-gitlab-ci-artifact (Jul 17), github.blog/changelog/2026/07/14-dependabot-version-updates-default-cooldown (Jul 14), github.blog/changelog/2026/07/10-agentic-autofix-code-scanning (Jul 10), github.blog/changelog/2026/07/14-code-scanning-ai-security-detections (Jul 14), github.blog/changelog/2026/07/13-create-and-manage-secret-scanning-custom-patterns (Jul 13), github.blog/changelog/2026/07/08-npm-install-security-gat-bypass2fa (Jul 8), github.blog/changelog/2026/07/07-secret-scanning-extended-metadata (Jul 7), github.blog/changelog/2026/07/07-secret-scanning-multipart-validation (Jul 7), github.blog/changelog/2026/07/01-secret-scanning-public-monitoring (Jul 1), github.blog/changelog/2026/07/01-secret-scanning-asana-ibm-messagebird-validators (Jul 1), github.blog/changelog/2026/05/11-mini-shai-hulud (Wave 4), vercel.com/docs/environment-variables/sensitive-environment-variables (Jun 3), docs.github.com/actions/security/using-secrets-in-github-actions. Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).

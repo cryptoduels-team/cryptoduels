@@ -1,6 +1,6 @@
 # AI-Assisted TDD (Vibe Coding Guardrails)
 
-> Verificado: 2026-07-21
+> Verificado: 2026-08-11
 > Crítico para CryptoDuels: 100% del código es AI-driven (vibe coding). TDD es el guardrail principal contra hallucinations.
 
 ## Por qué importa en CryptoDuels
@@ -131,7 +131,7 @@ Fuentes: [Simon Willison — Agentic Engineering Patterns: Red/Green TDD](https:
 
 ## Cross-References
 
-- `references/property-based-testing.md` — fast-check 4.7+ para invariantes
+- `references/property-based-testing.md` — fast-check 4.9+ para invariantes
 - `references/mutation-testing.md` — Stryker 9.6+ para validar test quality
 - `testing-anti-patterns.md` — qué NO hacer al revisar tests generados por LLM
 - Skill `systematic-debugging` — root cause antes de pedir el fix al LLM

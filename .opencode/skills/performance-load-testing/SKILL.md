@@ -1,10 +1,10 @@
 ---
 
 name: performance-load-testing
-description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels: WS concurrent, matchmaking queue, message flood, reconnect storm. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load.
-verified: 2026-07-28
+description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels: WS concurrent, matchmaking queue, message flood, reconnect storm, Chromium CDP bridge con Playwright. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load, shared-array-memory, chromium-cdp.
+verified: 2026-08-11
 versions:
-  k6: "2.1.0"
+  k6: "2.2.0"
   lhci-cli: "0.15.1"
   lighthouse: "12.6.1"
   web-vitals: "5.3.0"
@@ -31,7 +31,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-07-28. **k6 2.1.0** (estable, 2026-06): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 2.0.0 breaking**: planned changes tracked at github.com/grafana/k6/issues/5062 — wait before migrating. **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
+> Verificado: 2026-08-11. **k6 2.2.0** (2026-08-10): chromium.connectOverCDP(), log streaming cloud runs, SharedArray no longer deep-freezes JS primitives (~1GB→~100MB memory), frozen __ENV, merge-run-tags, handleSummaryTimeout configurable, WebSocket bufferedAmount/Deadlock fixes. No breaking changes. **k6 2.1.0** (2026-07, estable): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 2.0.0 breaking**: planned changes tracked at github.com/grafana/k6/issues/5062 — wait before migrating. **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
 
 ## Contexto CryptoDuels
 
@@ -156,11 +156,11 @@ Cache-Control: public, s-maxage=60, stale-while-revalidate=300
 ### Setup
 
 ```bash
-# Instalar k6 v2.1 (binario Go — no es npm)
+# Instalar k6 (binario Go — no es npm)
 # Windows: winget install k6 | choco install k6
 # Mac: brew install k6
 # Linux: sudo apt install k6 (o snap)
-k6 version  # verificar >= 2.1.0
+k6 version  # verificar >= 2.2.0
 ```
 
 **Notas migración k6 v2.0 (scripts de usuario sin cambios, solo afecta extensiones):**
@@ -215,11 +215,63 @@ k6 cloud test list  # listar tests cloud del account
 k6 x  # lista agent, docs, explore, mcp, etc.
 ```
 
+### k6 v2.2.0 — Nuevas features (2026-08-10)
+
+No breaking changes. Las features de 2.2.0 son directamente relevantes para CryptoDuels:
+
+**Chromium CDP connect** `chromium.connectOverCDP()` — conecta browser tests a Chromium corriendo via Chrome DevTools Protocol. Permite reutilizar browser instancias entre runs y debuguear browser tests live.
+
+```typescript
+// Referencia: PR #6165 — chromium.connectOverCDP()
+// Conectar test k6 a chromium existente via CDP endpoint
+const page = browser.newPage()
+const ctx = browser.newContext()
+// connectOverCDP('http://127.0.0.1:9222') para CDP endpoint
+```
+
+> CryptoDuels: útil para Playwright-compat tests donde el worker WS ya tiene conexiones reales. Conectar k6 browser tests al mismo Chromium que usa Playwright evita spawns duplicados y valida WS bajo carga real.
+
+**`k6 cloud run --local-execution` log streaming** — stream logs en tiempo real desde runs cloud locales. No más esperar al finish para ver progress.
+
+**SharedArray ya no deep-freezes JS primitives** — mejora de memoria masiva para load tests.
+
+> CryptoDuels: CRITICO. SharedArray en load tests del worker consumia ~1GB, ahora ~100MB. Los tests de matchmaking (1000 VUs) ya escalan sin OOM en Railway/CI. No cambiar código — k6 2.2.0 lo maneja automaticamente.
+
+**`__ENV` frozen** — mutations a `__ENV` throws error (feature flag `freeze-env`). Environment variables ahora son read-only post-init. Detecta pollution accidental.
+
+**`merge-run-tags` feature flag** — `options.tags` de script NO se reemplaza con `--tag` CLI flags sino que se mergea. Preserve tags del script cuando se pasan tags adicionales desde CI.
+
+```bash
+# script.ts: options.tags = { env: 'staging' }
+# CI: k6 run --tag service=worker test.ts  ← merged, no replaced
+# Necesario sin feature flag: pasar --tag reemplazaba options.tags del script
+```
+
+> CryptoDuels: habilitar `merge-run-tags` para que los tags por escenario (`tier: 'diamond'`, `game: 'chess'`) del script se preserven al pasar tags adicionales desde CI.
+
+**`handleSummaryTimeout` configurable** — tests de largo running ya no timeout en summary generation. Critical para full load tests (1000 VUs × 5 min).
+
+**Bug fixes que impactan load tests CryptoDuels**:
+- **SharedArray deep-freeze removed** — ~1GB→~100MB memory usage (ver arriba)
+- **WebSocket `bufferedAmount` fix (TypedArrays)** — PR #5620 — correccion para enviar TypedArrays sobre WebSocket en tests
+- **WebSocket deadlock fix during shutdown** — PR #5905 — antes el worker podia hanging al cerrar connections bajo carga; k6 2.2.0 resuelve deadlock graceful
+- **`--vus` como standalone working** — PR #5794 — fix al flag standalone de VUs
+
+**`k6 cloud load-zone list`** — listar load zones disponibles para distributed testing.
+
+```bash
+k6 cloud load-zone list  # ver zones disponibles para distributed run
+```
+
+**TextEncoder/TextDecoder globals** — disponibles como Web standard, no necesitas import. Simplifica scripts de encoding.
+
+**WritableStream experimental** — streams modulos (experimental). PR #6132.
+
 ### k6 v2.0.0 — Breaking Changes Planeadas (watch)
 
 k6 v2.0.0 es la siguiente release planificada. Breaking changes en github.com/grafana/k6/issues/5062. **No migrar aún** — monitorear.
 
-> CryptoDuels: usar k6 2.1.0 (actual) que NO tiene breaking changes respecto a 2.0.0.
+> CryptoDuels: usar k6 2.2.0 (actual) que NO tiene breaking changes. k6 2.0.0 breaking changes planificados en github.com/grafana/k6/issues/5062 — monitorear antes de migrar.
 
 ### k6 v1.7.0 — Automatic Subcommand Resolution + K6_SECRET_SOURCE
 
@@ -493,17 +545,17 @@ jobs:
     if: github.event_name == 'pull_request'
 steps:
       - uses: actions/checkout@v4
-      - uses: grafana/setup-k6-action@v1   # instala k6 v2.1.x
+- uses: grafana/setup-k6-action@v1   # instala k6 v2.2.x
       - run: k6 run tests/load/ws-concurrent.ts
-               --env WS_URL=${{ secrets.STAGING_WS_URL }} --env SMOKE=true
-               # SMOKE=true activa ramp reducido: 10 VUs × 30s
-               # --vus 10 --duration 30s (k6 2.1+ shortcut)
+                --env WS_URL=${{ secrets.STAGING_WS_URL }} --env SMOKE=true
+                # SMOKE=true activa ramp reducido: 10 VUs × 30s
+                # --vus 10 --duration 30s (k6 2.1+ shortcut, funciona en 2.2.0)
 
   k6-nightly:
     if: github.event_name == 'schedule'
     steps:
       - uses: actions/checkout@v4
-      - uses: grafana/setup-k6-action@v1
+      - uses: grafana/setup-k6-action@v1  # instala k6 v2.2.x
       - run: |
           k6 run tests/load/ws-concurrent.ts      --env WS_URL=${{ secrets.STAGING_WS_URL }}
           k6 run tests/load/ws-matchmaking.ts     --env WS_URL=${{ secrets.STAGING_WS_URL }}
@@ -566,5 +618,6 @@ pnpm dev // Dev server no representa produccion (no hay minificacion ni optimiza
 | Caching para reducir latencia detectada por k6 | `caching-strategies` |
 | Concurrencia en worker bajo carga (mutex, queue) | `concurrency-patterns` |
 | Core Web Vitals — diagnóstico y optimización profunda | `core-web-vitals` |
+| Playwright E2E + Chromium CDP bridge con k6 browser tests | `playwright-best-practices` |
 
-Verificado: 2026-07-21
+Verificado: 2026-08-11

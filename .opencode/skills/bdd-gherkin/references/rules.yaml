@@ -6,15 +6,15 @@ rules:
   - id: bdd-gherkin/version/cucumber
     type: version
     target: package.json
-    expect: "@cucumber/cucumber@^13.2.0"
-    description: "CryptoDuels usa @cucumber/cucumber ^13.2.0 (verificado 2026-08-04)."
+    expect: "@cucumber/cucumber@^13.2.1"
+    description: "CryptoDuels usa @cucumber/cucumber ^13.2.1 (verificado 2026-08-11)."
     severity: error
 
   - id: bdd-gherkin/version/tsx
     type: version
     target: package.json
-    expect: "tsx@^4.23.1"
-    description: "tsx loader ^4.23.1 requerido por requireModule del runner."
+    expect: "tsx@^4.23.9"
+    description: "tsx loader ^4.23.9 requerido por requireModule del runner."
     severity: error
 
   - id: bdd-gherkin/config/strict

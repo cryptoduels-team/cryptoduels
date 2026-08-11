@@ -20,6 +20,13 @@ rules:
   - id: monitoring-observability/config-version-pkg
     type: version
     target: "apps/web/package.json"
+    expect: "@sentry/nextjs@^10"
+    description: "Sentry must be v10.x (stable) — v11 is alpha"
+    severity: warn
+
+  - id: monitoring-observability/config-speed-insights-version
+    type: version
+    target: "apps/web/package.json"
     expect: "@vercel/speed-insights@^2"
     description: "Speed Insights must be v2.x (resilient intake)"
     severity: warn

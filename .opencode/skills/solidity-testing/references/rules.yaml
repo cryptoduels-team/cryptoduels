@@ -93,3 +93,31 @@ rules:
     expect: "networkHelpers"
     description: "HH3 tests must use networkHelpers from network.connect(), not direct imports"
     severity: error
+
+  - id: solidity-testing/foundry-fuzz-seed
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "seed\\s*=\\s*\"0x"
+    description: "Foundry v1.7.x requires explicit seed in [fuzz] section for deterministic CI runs (breaking: fuzz seed random by default)"
+    severity: error
+
+  - id: solidity-testing/foundry-evm-version
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "evm_version\\s*=\\s*\"osaka\""
+    description: "Foundry v1.7.x default is Osaka hardfork — must match evm_version to osaka"
+    severity: warn
+
+  - id: solidity-testing/oz-contracts-version
+    type: version
+    target: "contracts/package.json"
+    expect: "@openzeppelin/contracts@5\\.7"
+    description: "Using OpenZeppelin Contracts 5.7.x — breaking changes: proxy init mandated, EIP712 shortString enforcement"
+    severity: warn
+
+  - id: solidity-testing/fixture-no-loadfixture-wrap
+    type: pattern
+    target: "contracts/test/**/fixtures.ts"
+    expect: "network\\.connect"
+    description: "HH3 fixtures use network.connect() directly, NOT the old loadFixture wrapper pattern"
+    severity: error

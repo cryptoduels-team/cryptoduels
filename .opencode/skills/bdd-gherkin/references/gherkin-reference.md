@@ -1,6 +1,6 @@
 # Referencia Gherkin + Cucumber (deep)
 
-Fuente: documentación oficial Cucumber (cucumber.io/docs), verificada 2026-08-04.
+Fuente: documentación oficial Cucumber (cucumber.io/docs), verificada 2026-08-11.
 
 ## 1. Keywords Gherkin
 

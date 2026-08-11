@@ -127,9 +127,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | configurar error tracking | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produc... |
 | Defining SLIs and SLOs for the platform | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
 | configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, stress tests... |
-| gestionar secrets CI/CD | `secrets-management` | cuando manejes secrets, variables de entorno seguras, Vault, o secret scanning |
 | Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
-| configurar Sentry | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o... |
 | implementar state machine | `state-machine-patterns` | cuando implementes state machines, transitions, guards, lifecycle management ... |
 | debuggear bugs | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de ... |
 | implementar feature nueva | `test-driven-development` | cuando implementes features o bugfixes, ANTES de escribir codigo |
@@ -168,6 +166,8 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Accion | Skill | Trigger |
 |--------|-------|---------|
 | Verifying skill compliance against codebase | `verify-skills` | cuando se quiere verificar que el proyecto cumple lo documentado en las skills |
+| ejecutar Sentry para Next.js | `sentry` | cuando configures Sentry error tracking, performance, structured logging, cron monitors, Session Replay, o AI monitoring |
+| seguridad CI/CD y secrets | `secrets-management` | cuando manejes secrets CI/CD, variables de entorno seguras, Vault, GitHub Secrets, secret scanning, o railway sealed variables |
 
 <!-- skill-sync:end -->
 
@@ -186,4 +186,4 @@ Cargados automaticamente via `opencode.json` instructions glob patterns.
 
 ## Gentle-AI (integrado)
 
-CLI global `gentle-ai` (v2.2.x) gobierna el lifecycle de review y el presupuesto de intentos SDD. Mantener al día con `gentle-ai upgrade && gentle-ai sync`. El flujo de review nativo (`review status → start → capture-result → finalize → validate`) lo ejecuta `enterprise-review`; el presupuesto de apply/verify lo ejecuta `enforce-skills` vía `sdd-attempt acquire/settle`. Kill switch del usuario: `gentle-ai review mode enable|disable|status`.
+CLI global `gentle-ai` (v2.2.x) gobierna el lifecycle de review y el presupuesto de intentos SDD. Mantener al dia con `gentle-ai upgrade && gentle-ai sync`. El flujo de review nativo (`review status -> start -> capture-result -> finalize -> validate`) lo ejecuta `enterprise-review`; el presupuesto de apply/verify lo ejecuta `enforce-skills` via `sdd-attempt acquire/settle`. Kill switch del usuario: `gentle-ai review mode enable|disable|status`.

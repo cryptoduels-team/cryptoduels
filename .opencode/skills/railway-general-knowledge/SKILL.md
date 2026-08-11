@@ -30,12 +30,12 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-08-04. CLI v4.33.0 (local), latest stable v5.27.1.
+> Verificado: 2026-08-11. CLI v4.33.0 (local), latest stable v5.27.1.
 >
-> **Railpack 0.35.0** (latest, 2026-07-28) — Playwright browser install opt-in. Ver sección Railpack below.
+> **Railpack 0.36.0** (latest, 2026-08-10) — Node.js default cambia de `22.x` fijo a `lts` (breaking si hardcoda Node 22 en skill, pero CryptoDuels pina via engines.node/\.nvmrc). Lockfile auto-detection: pnpm-lock.yaml detectado sin config extra.
 > **Vercel v58.0.0** (latest, 2026-07-27) — breaking: `VERCEL_TOML_CONFIG_ENABLED` feature flag removido, `vercel.toml` siempre habilitado. Ver sección Vercel Delta.
 >
-> **Delta agosto 2026 (Railpack 0.35.0)** — see Railpack section below.
+> **Delta agosto 2026 (Railpack 0.36.0)** — see Railpack section below.
 > **Delta julho 2026 (Vercel v58.0.0)** — see Vercel section below.
 >
 > Delta mayo 2026 (refresh trimestral deep):
@@ -134,7 +134,7 @@ Railpack replaced Nixpacks as Railway's default builder. Go-based, uses BuildKit
 | Caching | BuildKit-powered, sharable across environments | Limited |
 | Versioning | Granular (major.minor.patch) | Approximate |
 | Config file | `railpack.json` | `nixpacks.toml` |
-| Node default | v22 | Varies |
+| Node default | lts (was Node 22) | Varies |
 
 **Latest: Railpack 0.35.0** (2026-07-28). Full changelog: https://github.com/railwayapp/railpack/releases
 
@@ -167,7 +167,15 @@ Or create `.nvmrc`:
 22
 ```
 
-### Railpack Changelog (v0.28.0 → v0.34.0)
+### Railpack Changelog (v0.28.0 → v0.36.0)
+
+**v0.36.0 (2026-08-10)** — Breaking change for fixed-version users:
+- **Node.js default version changed** — Railpack now defaults to `lts` instead of fixed `22.x`. If your skill/infra hardcodes `Node 22`, this doesn't affect you (you pin via `engines.node` or `.nvmrc`). [PR #650](https://github.com/railwayapp/railpack/pull/650)
+- **TanStack Start auto-detection** (PR #672) — not applicable to CryptoDuels (Next.js)
+- **Lockfile detection: `pnpm-lock.yaml` auto-detected** — no extra config needed. [PR #677](https://github.com/railwayapp/railpack/pull/677) — automatic benefit for CryptoDuels, pnpm is now detected purely from lockfile presence
+- **`.dockerignore` support in local builds** (PR #373)
+- **Config fix: `deploy.inputs` with filters no longer overwritten** (PR #562)
+- mise updated to v2026.8.9.
 
 **v0.35.0 (2026-07-28)** — New feature (opt-in, no breaking):
 - **Playwright browser installation now opt-in** — prevents unexpected image-size increases when Playwright is a production dependency. Set `RAILPACK_NODE_PLAYWRIGHT_INSTALL=1` or `RAILPACK_PYTHON_PLAYWRIGHT_INSTALL=1` to install browsers. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.35.0]
@@ -256,7 +264,8 @@ Or as `railway.json`:
 | Cross-service rebuilds (web triggers worker rebuild) | Set `watchPatterns` to limit scope |
 | `pnpm` not found / cae a npm | NO setear `rootDirectory` en monorepo compartido — Railway busca lock file en raiz; si rootDirectory apunta a subdirectorio, no encuentra pnpm-lock y cae a npm |
 | Turbo cache stale | Set `TURBO_REMOTE_ONLY=1` or disable cache on Railway |
-| Railpack Node version | Defaults to Node 22. Pin via `engines.node` in `package.json` or `.nvmrc` |
+| Railpack Node version (v0.36.0+) | Now defaults to `lts` (was `22.x`). Pin via `engines.node` in `package.json` or `.nvmrc` to keep a specific major version. |
+| Railpack pnpm lockfile detection (v0.36.0) | `pnpm-lock.yaml` auto-detected without extra config. Automatic for CryptoDuels monorepo. |
 | Railpack npm default (v0.34.0) | npm projects now use `npm install` by default. Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` for deterministic builds. Commit lockfiles. |
 | Railpack Playwright opt-in (v0.35.0) | Playwright browser install es opt-in para evitar bloat. Set `RAILPACK_NODE_PLAYWRIGHT_INSTALL=1` si Playwright es dependency de produccion para E2E/Visual QA. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.35.0] |
 

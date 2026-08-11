@@ -29,7 +29,8 @@ cross-references:
   - next-cache-components
 ---
 
-> Verificado: 2026-08-10. agent-browser 0.33.2 (npm). Playwright 1.62.1 (latest stable, released 2026-07-24). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP bundleado (`npx playwright mcp`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`. Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
+> Verificado: 2026-08-11. agent-browser 0.34.0 (npm). Playwright 1.62.1 (latest stable, released 2026-07-24). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP bundleado (`npx playwright mcp`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`. Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
+> agent-browser 0.33.1+: default idle timeout 1h (`AGENT_BROWSER_IDLE_TIMEOUT_MS=0` para desactivar), tab recovery para Memory Saver-discarded tabs. 0.33.2+: stream quality configurable (`AGENT_BROWSER_STREAM_QUALITY`), latest-wins frame delivery, click latency fix. 0.34.0+: `--pin-tab` session-to-tab binding para sesiones compartidas, parallel sessions tab hijacking fix.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
 > WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automaticamente, 0 falsos positivos.
@@ -67,7 +68,7 @@ Two-track visual QA system for CryptoDuels:
 ### Prerequisites
 
 - Dev server running (do NOT auto-start — verify with user)
-- `agent-browser` CLI available (>= 0.33.2; `pnpm add -g agent-browser`, NEVER `npm i -g`)
+- `agent-browser` CLI available (>= 0.34.0; `pnpm add -g agent-browser`, NEVER `npm i -g`)
 - Chrome running on CDP 9222 (user preference, see `feedback_use_agent_browser`)
 - For Web3 checks: app must have mock/demo mode (wallet extensions cannot be automated)
 - Optional: `agent-browser doctor` for one-shot env diagnostic
@@ -89,7 +90,11 @@ Two-track visual QA system for CryptoDuels:
 6. Detect framework (Next.js 16.2, React 19)
 7. Note: record baseline state for comparison
 
+<<<<<<< HEAD
 ### Key commands (agent-browser >= 0.33.2)
+=======
+### Key commands (agent-browser >= 0.34.0)
+>>>>>>> origin/auto-a-skills-testing-run-4-20260811T0300
 
 | Command | Use |
 |---------|-----|

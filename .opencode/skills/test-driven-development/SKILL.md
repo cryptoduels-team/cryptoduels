@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
+description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.7 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-28 (refresh — Stryker 9.6.6 latest, fast-check 4.9.0 latest, AI-assisted TDD 6-steps, mutation >80% gate, Pyramid 2026 con contract+mutation layers)
+> Verificado: 2026-08-11 (refresh — Biome 2.5.7 test linting, Stryker 9.6.1 vitest runner fix, fast-check 4.9.0 latest, AI-assisted TDD 6-steps, mutation >80% gate, Pyramid 2026 con contract+mutation layers)
 
 # Test-Driven Development (TDD)
 
@@ -295,14 +295,46 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 
 | Layer | Cuándo | Herramienta |
 |-------|--------|-------------|
-| **1 — Static** | Commit | Biome (lint), TypeScript (type-check) |
+| **1 — Static** | Commit | Biome 2.5.7 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
 | **2 — Mutation** | Nightly CI | Stryker 9.6+ → gate **>80%** en código financiero |
 | **3 — PBT** | Nightly CI | fast-check 4.9+ → invariantes financieros |
 | **4 — Unit+Integration** | PR CI | Vitest 4.1+ → comportamiento unitario |
 | **5 — Contract** | Pre-deploy | Zod schema tests → fronteras consumer/provider |
-| **6 — E2E** | Post-merge / release | Playwright → flujos críticos reales |
+| **6 — E2E** | Post-merge / release | Playwright 1.62+ → flujos críticos reales |
 
 Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
+
+### Test Linting con Biome 2.5.7
+
+Los tests son código. Deben pasar lint **antes** de pasar tests. Biome 2.5.7 (2026-07, latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
+
+```bash
+# Lint de tests incluidos (no solo src/)
+pnpm biome check apps/worker/src/**/*.test.ts apps/web/src/**/*.test.tsx apps/web/src/**/*.test.ts
+```
+
+**Reglas relevantes para tests en CryptoDuels:**
+
+| Regla | Tipo | Impacto |
+|---|---|---|
+| `noUnknownProperty` | CSS (Tailwind v4) | Detecta clases Tailwind no validadas en test files que renderizan componentes |
+| `noTailwindArbitraryValue` (nursery) | CSS (Tailwind v4) | Previene valores arbitrarios que pueden romper con actualizaciones de Tailwind [PR#10094](https://github.com/biomejs/biome/pull/10094) |
+| `useImportType` | TypeScript | Forzar `import type` para imports de solo-tipos en tests (mejor tree-shaking) |
+| `noUnusedImports` | TypeScript | Limpia imports de mocks/fakers que ya no se usan |
+| `useConsistentArrayType` | TypeScript | Consistencia en tipo de array en test fixtures |
+
+**Performance**: Biome latest incluye ~7% improvement en formatter performance [PR#11045](https://github.com/biomejs/biome/pull/11045). Para suites grandes de tests (CryptoDuels worker ~200 tests), esta mejora se acumula en CI.
+
+**Pre-commit gate**: Biome lint DEBE pasar antes de `pnpm vitest run`. Si el linter falla con `--changed --staged`, el test no se ejecuta. Dos razones:
+1. Code review del test (los tests también son producción)
+2. Si el build/lint falla, los tests generados por LLM pueden tener imports rotos
+
+```bash
+# .github/workflows/test-lint.yml — gate antes de test execution
+pnpm biome check --staged --no-errors-on-unmatched 2>&1
+# Si exit == 0 → run tests
+pnpm vitest run path/to/test.test.ts
+```
 
 ### AI-Assisted TDD — Workflow formalizado de 6 pasos (2026)
 
@@ -321,11 +353,11 @@ Fonte: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://f
 
 ## TDD by Stack Layer
 
-| Layer | Runner | Mocks | Pattern |
-|---|---|---|---|
-| Worker | Vitest 4.1+ `pool:forks` | `vi.fn()` on I/O, real queues | `createMockDeps()` |
-| Contracts | `node:test` + Hardhat 3 EDR | Solidity mock contracts | `loadFixture()` 3-tier |
-| Frontend | Vitest + jsdom | Almost none (pure functions) | Message builder helpers |
+| Layer | Runner | Lint | Mocks | Pattern |
+|---|---|---|---|---|
+| Worker | Vitest 4.1+ `pool:forks` | Biome 2.5.7 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
+| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.7 | Solidity mock contracts | `loadFixture()` 3-tier |
+| Frontend | Vitest + jsdom | Biome 2.5.7 | Almost none (pure functions) | Message builder helpers |
 
 Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
 
@@ -418,7 +450,7 @@ Mide **calidad de tests**, no de código. Stryker introduce mutantes (`>` → `>
 
 ### Nuevas capacidades Stryker 9.6.x (2026)
 
-- **`--testFiles` flag** (v9.5.1): mutation testing diff-scoped — solo mutar tests que tocan archivos cambiados, reduce runtime CI en 70%+. PR [stryker-js/#5713](https://github.com/stryker-mutator/stryker-js/pull/5713).
+- **`--testFiles` flag** (v9.5.1): mutation testing diff-scoped — solo mutar tests que tocan archivos cambiados, reduce runtime CI en 70%+. PR [#5713](https://github.com/stryker-mutator/stryker-js/pull/5713).
 - **Vitest fixtures** (`test.extend`) soporte nativo (PR [stryker-js/#5721](https://github.com/stryker-mutator/stryker-js/pull/5721)).
 - **`vitest related`** (v9.1.0): solo mutar tests relacionados con archivos cambiados — ideal para PR gates. PR [stryker-js/#5466](https://github.com/stryker-mutator/stryker-js/pull/5466).
 - **MSP — Mutation Server Protocol** (v9.1.0): arquitectura servidor para instrumentación eficiente. PR [stryker-js/#5086](https://github.com/stryker-mutator/stryker-js/pull/5086).

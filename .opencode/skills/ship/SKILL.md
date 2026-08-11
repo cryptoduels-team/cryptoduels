@@ -9,8 +9,8 @@ description: >-
   hermanos con default policies autonomous (no fricción humana en path feliz).
   Sólo escala al usuario en casos genuinamente ambiguos.
   Usar como /ship [--skip-review] [--draft] [--no-push] [--triage-policy=auto].
-version: 3.4.0
-verified: 2026-08-04
+version: 3.5.0
+verified: 2026-08-11
 trigger: "cuando hagas ship, publiques rama, crees PR, o quieras publicar cambios"
 scope: all
 auto_invoke: false
@@ -245,10 +245,13 @@ Presentar resumen narrativo en español (ver `references/narrative-summary.md`).
 - **gh CLI v2.89+ gotcha**: PR puede aparecer "open" tras auto-merge. Verificar V1 antes de declarar éxito.
 - **Copilot CLI no PAT** (Jul 2, 2026): Copilot CLI en Actions usa `GITHUB_TOKEN` con `copilot-requests: write` permission. **Necesita policy habilitada a nivel org**: "Allow use of Copilot CLI billed to the organization".
 - **Dependabot cooldown default** (Jul 14, 2026): 3-días antes de abrir PRs actualizacion de versiones de paquetes. Security updates siguen inmediatos.
+- **Dependabot branch names customize** (Aug 4, 2026): Dependabot permite personalizar el nombre de rama para los PRs de actualizacion. Formato configurable vía `directory` config `versioning-strategy` o global `commit-message` con `branch-name` option. El ship debe detectar esta config en `dependabot.yml` para no tratar PRs de Dependabot como PRs hermanos normales si el nombre fue modificado (evita false positive en R10 "PR propio").
+- **Copilot code review effort levels GA** (Aug 7, 2026): `Lite` y `Balanced` reemplazan a `Low` y `Medium` (nombres nuevos, misma semantica). Organizacion puede setear default por repository. El ship al crear PRs (Step 6) debe verificar si el repo tiene Copilot code review configurado con `Automatically request Copilot code review` enabled — si es asi, los reviews automaticos ahora usan `Lite` para changes pequeños y `Balanced` para security-sensitive o cross-service. El Step 4 (review gate) no bloquea por effort level, pero si el repo esta en `Balanced` mode y el diff es grande, el ship NOTIFICA que el review Copilot puede tardar mas.
+- **GitHub Code Quality no-auto-review** (Aug 7, 2026): Code Quality Ya NO crea ni activa rulesets automaticos para solicitar reviews de Copilot a los PRs. Si el repo tenia el ruleset `Code Quality Copilot review for default branch`, los 3 settings (auto-request, review new pushes, review draft PRs) estan apagados now. Los owners del repo deben activar manualmente si lo desean. El ship en Step 4 (review gate) no asume que hay review automatica de Copilot — solo verifica gentle-ai/Engram. Si el repo no tiene Copilot review activado manualmente, el ship NOTIFICA al usuario que configure las ruleset manualmente si desea reviews automaticos.
 
 ## Integration
 
-- **enterprise-review**: consulta `review/{branch}/{HEAD-SHA-7}/state`. Re-valida si HEAD avanzó > 30 min.
+- **enterprise-review**: consulta `review/{branch}/{HEAD-SHA-7}/state`. Re-valida si HEAD avanzó > 30 min. Si el repo esta configurado con ruleset de **Copilot code review** activado manualmente (post Aug 7, 2026), el enterprise-review usa el effort level configured por la org (`Lite` o `Balanced`); si no esta especificado, el ship asume `Balanced` y NOTIFICA que la review automata de Copilot puede ser mas lenta. Si el repo no tiene ruleset de Copilot review (por defecto post Aug 7), el enterprise-review no espera review automatica de Copilot — solo usa `gentle-ai` facade.
 - **qa-visual**: incluir resultados en PR body si existen en Engram.
 
 ## Cuándo NO usar este skill

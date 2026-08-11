@@ -72,3 +72,31 @@ rules:
     expect: "pull_request_target"
     description: "NEVER use pull_request_target with id-token: write (Mini Shai-Hulud CVE-2026-45321)"
     severity: error
+
+  - id: secrets-management/anti-artifact-env
+    type: anti-pattern
+    target: ".github/workflows/*.yml"
+    expect: "workflow_dispatch"
+    description: "workflow_dispatch events must NOT have write access to secrets; secrets should be read-only for manual triggers"
+    severity: warn
+
+  - id: secrets-management/anti-artifact-secret-files
+    type: anti-pattern
+    target: "**/.*.backup, **/.*.old, **/dump.*, **/.env.*"
+    expect: "secrets"
+    description: "NEVER create artifact files (.env.backup, dump.env, etc.) that could contain secrets in CI artifacts"
+    severity: error
+
+  - id: secrets-management/pin-to-digests
+    type: pattern
+    target: "pnpm-lock.yaml"
+    expect: "integrity"
+    description: "pnpm lockfile must have sha512 integrity hashes for all dependencies (prevents tag tampering)"
+    severity: warn
+
+  - id: secrets-management/verified-2026-08-11
+    type: config
+    target: ".opencode/skills/secrets-management/SKILL.md"
+    expect: "2026-08-11"
+    description: "secrets-management skill must be verified as of 2026-08-11 (CI artifact scanning, Pin to Digests, push protection expanded)"
+    severity: info

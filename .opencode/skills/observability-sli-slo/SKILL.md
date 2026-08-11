@@ -34,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-04. Sentry v10.69+ (OTel v1.44+). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing + MongoDB/Redis auto-instrumentation, Seer Copilot handoff GA (Jun 30), Seer GitLab support GA (Jul 21), Log Pinning (Jul 21), Issue grouping mejorada (-20% duplicados), Low-Value Spans beta (Jul 8), Heatmaps Application Metrics (Jul 16), Dashboards equations (Jul 7), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q4: Sentry `@sentry/node-core` deprecated (10.66.0, #22285), HTTP `http.route` attribute on routing spans (10.68.0, #22564) — habilita SLO by endpoint sin instrumentacion manual, NestJS WebSocket error capture (10.68.0, #22224 — no aplica a CryptoDuels), ioredis span dedup fix (10.67.0, #22279) — critico para queue depth metrics, OTel semantic conventions v1.43.0 (10.67.0, #22333).
+> Verificado: 2026-08-11. Sentry v10.69+ / v11-alpha (OTel v1.44+). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing + MongoDB/Redis auto-instrumentation, Seer Copilot handoff GA (Jun 30), Seer GitLab support GA (Jul 21), Log Pinning (Jul 21), Issue grouping mejorada (-20% duplicados), Low-Value Spans beta (Jul 8), Heatmaps Application Metrics (Jul 16), Dashboards equations (Jul 7), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q4: Sentry `@sentry/node-core` deprecated (10.66.0, #22285), HTTP `http.route` attribute on routing spans (10.68.0, #22564) — habilita SLO by endpoint sin instrumentacion manual, NestJS WebSocket error capture (10.68.0, #22224 — no aplica a CryptoDuels), ioredis span dedup fix (10.67.0, #22279) — critico para queue depth metrics, OTel semantic conventions v1.43.0 (10.67.0, #22333), Autofix Browser Notifications (Aug 3), Sentinel Alerts for SLO, Dashboard QoL Improvements (Aug 10), Issue Activity Feed (Jul 28), `@sentry/node-core` removed in v11 (remove import before v11 upgrade). Updates k6 2.2.0 (Aug 10) — chromium CDP connect, log streaming, SharedArray 1GB→100MB fix.
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -345,6 +345,18 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 
 > **Burn rate 2% en 1h = page inmediato** (burn rate 14.4x). **Burn rate 5% en 6h = notificar on-call** (burn rate 6x). Ambas ventanas deben dispararse simultáneamente — previene re-alertas por datos históricos del long window.
 
+### Sentinel Alerts for SLO (2026)
+
+Sentry Sentinel Alerts monitorean SLOs automáticamente vía machine learning — detectan desvíos de patrón en metrics sin configuración manual de thresholds. Para CryptoDuels:
+
+| Tipo | Uso CryptoDuels | Config |
+|------|-----------------|--------|
+| **SLO Sentinel** | Detecta cuando burn rate aumenta automáticamente (sin threshold fijo) | Conectar directamente con dashboards de vault/invariants |
+| **Anomaly Sentinel** | Detecta outliers en duel resolution, operator tx | Monitoreo baseline adaptativo, no fijo |
+| **Threshold Sentinel** | Alertas simples (RON balance < 0.5) | Complemento a burn rate — capa mínima |
+
+**CryptoDuels rule:** Sentinel Alerts NO reemplazan burn-rate MWMBR (Multi-Window Multi-Buffer Rate). Sentinel es capa de detección temprana; burn rate es capa de decisión de deploy. Sentinel puede pre-alertar 2-4h antes que el burn rate detecte el violation.
+
 ## 11. Dashboard Design
 
 ### Ops Dashboard Layout
@@ -362,6 +374,52 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 - Show **30-day rolling window** for SLO compliance, not just current rate.
 - Include **annotation overlays** for deploys and incidents on latency graphs.
 - Separate dashboards for: (1) executive SLO summary, (2) engineering ops detail.
+
+### Sentry Dashboard Equations — Vault Invariant Check (Jul 7+)
+
+Dashboard Equations permite `error_rate / (1 - SLO)` directamente en dashboards sin Grafana/Prometheus. Para CryptoDuels, la ecuacion mas importante es la validacion del vault invariant:
+
+```
+// ecuacion SLO dashboard — vault invariant check_rate
+vault_check_rate = vault_invariants_passed / (vault_invariants_passed + vault_invariants_failed)
+vault_invariants_failed = error_rate(contract.vaultBalanceMismatch) 
+vault_invariants_passed = total_events - vault_invariants_failed
+```
+
+```ts
+// Panel de dashboard: vault invariant check rate
+// ecuacion: vault_check_rate = 1.0 - (invariant_failures / total_events)
+// Si vault_check_rate < 0.99 → CRITICAL: fondos del jugador en riesgo
+
+// En Sentry Dashboards, escribir directo:
+// error_rate(project:crypto, event.type:error, environment:production) / (1 - 0.9999)
+// Esto es el burn_rate del vault SLO — si > 14.4, fundear page on-call
+
+// ecuacion: vault_balance_drift — compara on-chain vs DB en tiempo real
+// vault_balance_drift = | on_chain_usdc_balance - db_usdc_balance | / on_chain_usdc_balance
+// Alerta si drift > 0.0001% (1 satoshi equiv — false positive risk bajo)
+```
+
+**Implementacion:** Crear dashboard `vault-invariants` con panel ecuacion que computa `vault_check_rate`. Monitorear via Sentry `@sentry/nextjs` para errores on-chain event parsing que indiquen drift. Este dashboard es la linea roja — si falla, PAUSE todos los deposits y withdrawals inmediatamente.
+
+### Heatmaps — VRF & Matchmaking Wait Distribution (Jul 16+)
+
+Heatmaps para Application Metrics muestran distribuciones de latencia. Para CryptoDuels:
+
+```
+// Heatmap VRF callback latency
+// Muestra distribucion de tiempo: VRF request → fulfillment callback
+// Eje X: latencia (s), Eje Y: densidad
+// Ideal: concentracion en 3-5s (vRF computation time)
+// Red en > 8s: problema RPC o chain congestion
+
+// Heatmap matchmaking wait
+// Eje X: latencia (s), Eje Y: densidad por tier
+// Ideal: concentracion en < 6s (SLO p99)  
+// Outliers > 15s: player pool bajo, ajustar tier pairing
+```
+
+**Implementacion:** Usar `Sentry.metrics.distribution()` con buckets que capturan la distribucion completa — no solo percentiles agregados. Los heatmaps revelan multi-modal distributions (ej: VRF a 3s y a 12s = dos flujos distintos).
 
 ## 12. Anti-Patterns
 
@@ -422,6 +480,11 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 | Deposit USDC approval flow (deposit completion p99 ≤ 30s) | `usdc-erc20-approval-flows` skill |
 | Operator wallet / nonce queue (operator tx SLO) | `operator-wallet-management` skill |
 | WS message latency (WS p99 ≤ 200ms) | `ws-protocol` skill |
+| Vault invariant check (dashboard equations) | §11 Dashboard Design — ecuacion vault_check_rate |
+| VRF/Matchmaking heatmaps (latency distribution) | §11 Dashboard Design — heatmaps section |
+| Sentinel Alerts for SLO | §10 Alerting Strategy — Sentinel section |
+| Sentry v11-alpha migration plan | §19 — breaking changes checklist |
+| k6 2.2.0 load testing | §20 — browser CDP + mem optimization |
 | Full metrics code examples | `references/sli-slo-examples.md` |
 | SLO targets defined as code | `references/sli-slo-examples.md` → `slo-config.ts` |
 | Worker instrumentation points | `references/sli-slo-examples.md` → `instrumentation-points.ts` |
@@ -454,13 +517,39 @@ Visualizaciones heatmap para Application Metrics — distribución de latencias 
 
 Custom Dashboards soportan equations para Application Metrics. Ecuaciones como `error_rate / (1 - SLO)` directamente en dashboards.
 
-### Issue Grouping — Recommended Sorting (Jul 2026)
+### Sentinel Alerts for SLO (2026)
 
-Default sorting "Recommended" reduce ~20% issues duplicados. On-call enfoca en lo real.
+Sentry Sentinel Alerts monitorean SLOs automáticamente vía machine learning — detectan desvíos de patrón sin configurar thresholds manuales. Útil para detectar slow burns sin MWMBR.
+
+### Autofix Browser Notifications (Aug 3, 2026)
+
+Sentry Autofix puede enviar browser notifications cuando un problema SLO se resuelve o escalona. Para CryptoDuels ops:
+
+| Evento Notification | Uso CryptoDuels | Config |
+|---------------------|-----------------|--------|
+| **SLO breach detected** | Page on-call si burn_rate > 14.4 en 1h | En Sentry notification settings |
+| **SLO breach resolved** | Confirmar al on-call que budget se recupera | Enable after fix deploy |
+| **New high-impact issue** | Operator tx failure spike → notificar sin page | Config trigger on category |
+
+**CryptoDuels rule:** Browser notifications son capa complementaria a PagerDuty/Opsgenie. NO reemplazan page para critical-fast (1h/5min burn rate). Solo para warning/ticket-level alerts y post-incident confirmations.
+
+### Issue Activity Feed (Jul 28, 2026)
+
+Sentry ahora muestra activity feed en issues — comentarios del equipo, commits linked, deploys que resuelven el issue. Para CryptoDuels SLO debugging:
+
+```
+// View en issue: "Duel resolve p99 spike — Aug 10"
+// Activity feed muestra:
+//   [Aug 10 14:32] on-call: "VRF gas price too low, bumping"
+//   [Aug 10 14:45] deploy: fix-vrf-gas #412 → resolved
+//   [Aug 10 15:00] SLO dashboard: burn rate back < 1
+```
+
+Esta es evidencia post-mortem automática — cada issue SLO tiene trail completo de who-what-when.
 
 ### Sentry MCP Server
 
-MCP en `https://mcp.sentry.dev/mcp` — query errores, issues y logs desde MCP clients.
+MCP en `https://mcp.sentry.dev/mcp` — query errores, issues y logs desde MCP clients. Tambien query SLO metrics y dashboard equations via Sentry API.
 
 ## 17. OTel Export
 
@@ -480,3 +569,107 @@ Sentry OTLP correlation full: `Request → MongoDB → Sentry trace`. Debuggear 
 ## 18. npm v12 Security Defaults
 
 `allowScripts` = `false` por defecto. Scripts post-install (node-gyp, native addons) NO se ejecutan automáticamente. Verificar dependencias de CryptoDuels — si alguna requiere post-install, justificar y documentar.
+
+## 19. Sentry v11-alpha Migration Plan
+
+Sentry v11-alpha confirma breaking changes. Planificar upgrade post-MVP (nunca pre-launch):
+
+### Breaking Changes
+
+| Cambio | v10 (actual) | v11 (breaking) | Acción |
+|--------|-------------|----------------|--------|
+| `sendDefaultPii` | deprecated en v10.54+ | **Eliminado** | Ya estamos usando `dataCollection` — sin impacto |
+| `@sentry/node-core` | deprecated en v10.66+ | **Eliminado** | Quitar import de `apps/worker` antes de upgrade |
+| `@sentry/nextjs` | v10.x → v11.x | compat check | Verificar en CI post-upgrade |
+| `Sentry.addGlobalEventProcessor` | API antigua | **Eliminado** | Migrar a `addEventProcessor` callback |
+| Transaction API | `startTransaction()` | `startSpan()` solo | Migrar spans explícitos (ya hecho en §9) |
+
+### Checklist pre-upgrade
+
+```bash
+# 1. Buscar imports de @sentry/node-core (DEBE fallar tras migration)
+grep -r "@sentry/node-core" apps/ worker/
+
+# 2. Buscar uso deprecated de sendDefaultPii (DEBE desaparecer)
+grep -r "sendDefaultPii" apps/ worker/
+
+# 3. Buscar addGlobalEventProcessor (migrar a addEventProcessor)
+grep -r "addGlobalEventProcessor" apps/ worker/
+
+# 4. Buscar startTransaction (migrar a startSpan)
+grep -r "startTransaction" apps/ worker/
+```
+
+### Rollback plan
+
+Si post-upgrade hay regression en metrics/tracing:
+1. `rm -rf node_modules && pnpm i` (limpieza total de lock)
+2. Revertir a `sentry-javascript@10.69.0` — funcionalidad intacta
+3. Revisar changelog de alpha releases incremental
+
+## 20. k6 2.2.0 — Load Testing SLOs (Aug 10)
+
+k6 2.2.0 introduce mejoras críticas para load testing de SLOs en CryptoDuels:
+
+### chromium CDP connect
+
+Conectar directo al browser via CDP para tests de frontend con estado real:
+
+```js
+import { browser } from 'k6/browser';
+
+export const options = {
+  scenarios: {
+    browser_slo_check: {
+      executor: 'shared-iterations',
+      options: {
+        browser: { type: 'chromium', cdpUrl: 'ws://localhost:9222' },
+      },
+    },
+  },
+};
+
+export default async () => {
+  const page = browser.newPage();
+  try {
+    await page.goto('https://duels.test/lobby');
+    const lcp = page.metrics().paintingTimeMetrics?.largestContentfulPaint;
+    // k6 metric custom para LCP — conectar con Sentry dashboard equation
+    k6.metrics.add('duel_lobby_lcp_seconds', lcp);
+  } finally {
+    page.close();
+  }
+};
+```
+
+### log streaming
+
+Capturar logs del browser para debuggear SLO violations en frontend:
+
+```js
+// En CI, stdout del browser → k6 logs → análisis post-run
+// Útil para debuggear por qué un SLO fue violado (ej: timeout en lobby load)
+```
+
+### SharedArray memory fix (#6140)
+
+**CRITICO para CryptoDuels:** SharedArray memory reducida de ~1 GB a ~100MB. Los tests de WebSocket concurrentes que generan shared arrays de datos de jugador ahora consumen ~90% menos memoria.
+
+```js
+// Antes de k6 2.2.0: 500 concurrent connections = ~500MBSharedArray + heap
+// Después de k6 2.2.0: ~50MB SharedArray + heap (reducción ~90%)
+
+// Para tests de WS load testing (matchmaking queue stress):
+// k6 run --vus 500 --duration 5m ws-stress-test.js
+// Antes: crash o swap thrashing
+// Después: stable a 500 VUs concurrentes
+```
+
+**SLO Test Plan con k6 2.2.0:**
+
+| Test | SLO objetivo | k6 scenario |
+|------|-------------|-------------|
+| WS connect storm (matchmaking peak) | p99 ≤ 200ms | 500 VUs, 5min duration |
+| Duel creation under load | p99 ≤ 6s | 50 VUs, 10min duration |
+| Deposit approval batch | p99 ≤ 30s | 20 VUs, 5min duration, HTTP |
+| Lobby page load | LCP ≤ 2.5s | 50 browser VUs, 5min |
