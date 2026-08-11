@@ -15,7 +15,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-28 (XState v5.32.6 stable — v6.0.0-alpha.16 existe pero NO migrar. TypeScript stable compatible 5.x). Patch 5.32.6: fix unserializable data in stopped actors. State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
+> Verificado: 2026-08-11 (XState v5.32.5 stable — v6.0.0-alpha.16 existe pero NO migrar. TypeScript stable compatible 5.x/6.x). Patch: unserializable data en stopped actors ya no throws. State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
 
 # State Machine Patterns
 
@@ -337,13 +337,15 @@ actor.start()
 | v5 correcto | v4 deprecated — NO usar |
 |---|---|
 | `createActor(machine)` | `interpret(machine)` |
-| `guards: { name: fn }` en setup | `cond:` en transitions |
+| `guards: { name: fn }` en setup | `cond:` in transitions |
 | `actors: { name: fromPromise(...) }` | `services:` |
 | `setup().createMachine()` | `createMachine()` directamente |
 | `actor.select(selector)` | `.subscribe()` manual |
 | `setup.extend()` | Re-declarar máquina completa |
 
-**TypeScript 5.x+**: compatible con XState v5.
+**TypeScript 5.x / 6.x**: compatible con XState v5.
+
+> **XState 6 alpha**: v6.0.0-alpha.16 introduce `state-level onError transitions`, `createStateConfig(path)`, y `onDone infers output`. Es alpha — NO migrar aún. Referenciar cuando stable, pero preservar XState v5 como ruta principal por mientras.
 
 ---
 
