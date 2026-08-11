@@ -95,7 +95,7 @@ packages:
     "clean": "turbo run clean && rm -rf node_modules"
   },
   "devDependencies": {
-    "turbo": "^2.10.8",
+    "turbo": "^2.10.9",
     "typescript": "^5.7.0"
   }
 }

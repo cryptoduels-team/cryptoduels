@@ -18,30 +18,46 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15/+ / 11.5.0+ + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-08-04. Latest: checkout@v7.0.1, setup-node@v7, upload-artifact@v7, cache@v6, pnpm/action-setup@v6.0.10. Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Aug 2026**: CodeQL Action v4.37.5 / CodeQL 2.26.2 (Aug 3), pnpm/action-setup@v6.0.10 — pnpm 11.19.0 + cache restore keys (Aug 3). **Jul 2026**: self-repository syntax `$/` (Jul 30), npm publish-time malware scanning (Jul 28), GH Actions holds malicious workflows for approval (Jul 28), Dependabot alerts on malicious packages across more ecosystems (Jul 28), Restricting npm bypass-2FA tokens (Jul 31), Xcode 27 runner image preview (Jul 16), Actions steps parallel execution (Jun 25), Dependabot package cooldown (Jul 14), Agentic autofix (GA preview Jul 10), Code scanning AI security detections (Jul 14), GitHub Code Quality GA (Jul 20), npm install-time security deprecation (Jul 8), CodeQL 2.26.0+ AI prompt injection (Jul 10), GitHub MCP Server next spec (Jul 23). **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
+> Verificado: 2026-08-11. Latest: checkout@v7.0.1, setup-node@v7, upload-artifact@v7, cache@v6, pnpm/action-setup@v6.0.10. Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Aug 2026**: Copilot Code Review effort levels GA (Lite/Balanced, Aug 7), MCP allowlists enterprise (Aug 6), Dependabot branch name customization (Aug 4), Code scanning default setup at scale (Aug 4), Secret scanning coverage updates (Aug 7), CodeQL Action v4.37.5 / CodeQL 2.26.2 (Aug 3), pnpm/action-setup@v6.0.10 — pnpm 11.19.0 + cache restore keys (Aug 3). **Jul 2026**: self-repository syntax `$/` (Jul 30), npm publish-time malware scanning (Jul 28), GH Actions holds malicious workflows for approval (Jul 28), Dependabot alerts on malicious packages across more ecosystems (Jul 28), Restricting npm bypass-2FA tokens (Jul 31), Xcode 27 runner image preview (Jul 16), Actions steps parallel execution (Jun 25), Dependabot package cooldown (Jul 14), Agentic autofix (GA preview Jul 10), Code scanning AI security detections (Jul 14), GitHub Code Quality GA (Jul 20), npm install-time security deprecation (Jul 8), CodeQL 2.26.0+ AI prompt injection (Jul 10), GitHub MCP Server next spec (Jul 23). **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
-## Estado actual del proyecto: CI DESACTIVADO
+## Estado actual del proyecto: CI parcialmente activo
 
-GitHub Actions está **intencionalmente desactivado** en CryptoDuels (PR #205, May 2026):
+GitHub Actions tiene workflows activos parcial (Agosto 2026):
 
 ```
 .github/
-├── dependabot.yml                       # Activo (auto-PRs de deps)
+├── dependabot.yml                       # Activo (npm ecosystem, weekly para github-actions pendiente)
 └── workflows/
-    └── type-check.yml.disabled          # DESACTIVADO (renamed)
+    ├── aderyn.yml                       # ACTIVO — Aderyn static analysis (cyfrin/aderyn)
+    ├── bdd.yml                          # ACTIVO — BDD tests (Cucumber/Playwright)
+    └── type-check.yml.disabled          # DESACTIVADO — listo para reactivación
 ```
 
-**Por qué desactivado**:
+**Notas de activación**:
+- `aderyn.yml` usa SHA pinning (v4.3.1) con comentario de versión — pattern correcto para OpenSSF Scorecard
+- `bdd.yml` usa `@v4` refs (no SHA pin) — actualiza a v7+ cuando se reactive para consistencia
+- `bdd.yml` usa `--no-frozen-lockfile` — intencional para BDD que instala Playwright browsers
+
+**Cobertura actual**:
+- ✅ Aderyn static analysis de contracts — cubierto en `aderyn.yml`
+- ✅ BDD tests de worker — cubierto en `bdd.yml`
+- ❌ Type-check (Turborepo) — `type-check.yml.disabled`, pendiente de reactivación
+- ❌ Vitest unit tests — NO cubierto (aún no hay workflow)
+- ❌ Hardhat compile + tests — NO cubierto (aún no hay workflow)
+- ❌ Slither — NO cubierto (Aderyn es suficiente post-Skynet sunset)
+- ❌ Lint (Biome) — NO cubierto (Vercel ya lo hace para web)
+
+**Por qué `type-check.yml` está desactivado**:
 1. Pre-revenue, free tier (2,000 min/mes) demasiado ajustado para monorepo con contracts + worker + web
 2. Local quality gates ya cubren la superficie: `pnpm -w turbo run type-check`, vitest, hardhat test, pre-commit/pre-push hooks (`.opencode/hooks/`)
 3. Equipo 1-dev + AI — el AI valida pre-commit antes de push
 4. **Vercel native checks** ya hacen lint/typecheck en build de `apps/web` (paralelo a deploy) — duplicar en GH Actions sería desperdicio
 
-**Cómo se reactiva** (cuando llegue revenue o crezca el equipo):
+**Cómo reactivar `type-check.yml`** (cuando llegue revenue o crezca el equipo):
 
 ```bash
 git mv .github/workflows/type-check.yml.disabled .github/workflows/type-check.yml
-# Verificar versiones de pnpm/Node, regenerar SHA pins, validar branch protection
+# Verificar versions de pnpm/Node, actualizar SHA pins a v7+, validar branch protection
 ```
 
 GitHub Actions solo carga archivos `.yml`/`.yaml` bajo `.github/workflows/`. Renombrar con `.disabled` preserva contenido para reactivación, sin que el runner lo ejecute.
@@ -293,15 +309,6 @@ GitHub Actions permite steps en paralelo dentro de un job. [fuente: https://gith
 
 - **Impacto futuro**: Podria acelerar CI de CryptoDuels — pasos de setup (pnpm + node) en paralelo.
 
-### GitHub Code Quality GA (Jul 2026)
-
-### GitHub MCP Server (Jul 2026)
-
-GitHub MCP Server soporta el próximo spec de MCP (Jul 23, 2026). [fuente: https://github.blog/changelog/2026-07-23-github-mcp-server-supports-the-next-mcp-specification/]
-
-- **Relevante**: permite a agents/agentic tools (Copilot agents, Seer) interactuar con la repo via MCP protocol — queries de code, PRs, issues programáticos
-- El MCP Server de GitHub es relevante para workflows agentic — se puede usar en pre-commit hooks para code review automatizado
-
 ## Templates por tipo de workflow
 
 ### CI completo (cuando reactivemos)
@@ -518,11 +525,17 @@ El `.github/dependabot.yml` actual cubre `npm` (pnpm workspaces). Falta el bloqu
     commit-message:
       prefix: "chore(deps-dev)"
       include: "scope"
+    # NUEVO (Aug 2026): branch name customization
+    pull-request-branch-name:
+      separator: "-"       # "dependabot-gh-actions-checkout-v7"
+      truncate: true       # Trunca a 100 chars
     # Dependabot actualiza SHAs en pins automáticamente + comment de semver
-    # Con cooldown de 7-14 días en review (post-Mini Shai-Hulud Wave 4)
+    # Cooldown 7-14 días post-Wave 4 (Jul 14)
 ```
 
 **Importante**: el dependabot.yml actual usa `package-ecosystem: "npm"` con schedule `daily` para pnpm deps. El bloque `github-actions` debe ser `weekly` — las actions no requieren daily bumps y reducen ruido de PRs.
+
+> Nota: el `.github/dependabot.yml` actual (Agosto 2026) tiene `open-pull-requests-limit: 15` para npm y usa `minor-and-patch` group. El bloqueo de `github-actions` debe mantener `interval: "weekly"` y `limit: 5`.
 
 **Cooldown (Jul 2026)**: Dependabot introduce package cooldown por defecto — los bumps de dependencias pasan un periodo de espera automático antes de auto-merge. Alineado con cooldown de 14 días post-Mini Shai-Hulud Wave 4.
 
@@ -595,6 +608,77 @@ Cambios recientes relevantes:
 | **Restricting npm bypass-2FA tokens** | 2026-07-31 | Relevant para publish de dual-use packages |
 | **Xcode 27 runner image preview** | 2026-07-16 | No aplica a CryptoDuels |
 | **Actions steps parallel execution** | 2026-06-25 | Steps en paralelo dentro de un job. Potencialmente útil para CI |
+| **Copilot Code Review effort levels GA** | 2026-08-07 | Lite y Balanced reemplazan Low/Medium. code_review_effort config. GA Aug 7 |
+| **MCP allowlists enterprise** | 2026-08-06 | Enterprise owners controlán MCP servers. Solo aplica si se migra a org |
+| **Dependabot branch name customization** | 2026-08-04 | `pull-request-branch-name` config. `separator` + `truncate`. Impacto directo |
+| **Code scanning default setup at scale** | 2026-08-04 | Default code scanning a nivel org. Future-proof para migración a org |
+| **Secret scanning coverage updates** | 2026-08-07 | Más tipos de secrets detectados. Precaución antes de reactivar CI |
+
+## Copilot Code Review — Effort levels GA (Aug 7)
+
+Copilot Code Review effort levels are now generally available (Aug 7, 2026). Lite y Balanced reemplazan los anteriores Low/Medium. [fuente: https://github.blog/changelog/2026-08-07-copilot-code-review-effort-levels-are-generally-available/]
+
+| Effort Level | Qué hace | Cuándo usar |
+|---|---|---|
+| **Lite** | Revisa diffs pequeños, detecta bugs simples, comments de estilo | PRs de docs, typo fixes, trivial refactors |
+| **Balanced** | Revisión completa: security, performance, correctness, testability | PRs de features, cambios de lógica, refactors significativos |
+
+**Configuración en workflows de code scanning**:
+```yaml
+- uses: github/codeql-action/upload-sarif@v4.37.5
+  with:
+    category: /languages:javascript-typescript,languages:solidity
+# O desde Settings > Code scanning > CodeQL config:
+# code_review_effort: balanced   # GA Aug 7
+```
+
+- El `code_review_effort` se puede configurar a nivel de organization (Jul 9) o por repo en `codeql-config.yml`.
+- **Relevante para CryptoDuels**: Cuando se reactive CI con `codeql-action`, usar `code_review_effort: balanced` para PRs de contracts/tests, `lite` para PRs triviales de docs/config.
+- Copilot agent autofix se aplica también al nuevo modelo — `Lite` autofixes rápidos, `Balanced` requiere más reasoning steps.
+
+### Customize Dependabot branch names (Aug 4)
+
+Dependabot ahora soporta custom branch names via `pull-request-branch-name` config (Aug 4, 2026). [fuente: https://github.blog/changelog/2026-08-04-customize-dependabot-pull-request-branch-names/]
+
+```yaml
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # NUEVO:
+    pull-request-branch-name:
+      separator: "-"          # Separa scope del dep: "dependabot-<sep><scope>-<dep>"
+      truncate: true          # Trunca nombres largos a 100 chars
+    open-pull-requests-limit: 5
+```
+
+- Opciones de `separator`: `"-"` (default), `"/"`, `"."`, `"_"`, o cualquier string de 1-3 chars.
+- `truncate: true` (default: false) — los nombres largos de branch se cortan a 100 chars.
+- **Impacto en CryptoDuels**: Si se reactiva CI, se puede usar `separator: "-"` para mantener nombres consistentes y legibles en branch names de Dependabot PRs.
+
+### GitHub MCP allowlists enterprise (Aug 6)
+
+Enterprise owners pueden definir allowlists de MCP servers que pueden usarse en workflows (Aug 6, 2026). [fuente: https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/]
+
+- Organizaciones pueden restringir qué MCP servers están disponibles para repos bajo su control.
+- **Impacto en CryptoDuels**: Solo aplica si el repo se migra a una organization con MCP allowlist activa. Por ahora (repo individual), no impacta.
+
+### Code scanning default setup at scale (Aug 4)
+
+GitHub permite configurar code scanning defaults a nivel de organization (Aug 4, 2026). [fuente: https://github.blog/changelog/2026-08-04-customize-code-scanning-default-setup-at-scale/]
+
+- Se puede definir un `codeql-config.yml` default para toda la organization que se aplica a todos los repos nuevos.
+- Permite definir languages, trigger config, y analysis interval como defaults organization-wide.
+- **Impacto en CryptoDuels**: Si CryptoDuels se migra a una organization en el futuro, se puede definir un default que incluya `solidity` y `javascript-typescript` automáticamente sin crear workflow por repo.
+
+### Secret scanning coverage updates (Aug 7)
+
+GitHub expande la cobertura de secret scanning (Aug 7, 2026).
+
+- Nuevos detectors para más proveedores y tipos de credenciales (API keys de cloud providers, tokens de CI/CD, certificados de signing).
+- **Impacto en CryptoDuels**: Cuando se reactive CI, GitHub detectará accidentalmente secrets en PRs más agresivamente. Asegurar que no haya secrets en workflow files, commits de prueba, o docs antes de reactivar.
 
 ## Jul 2026 changelog highlights
 
@@ -627,6 +711,7 @@ Cambios recientes relevantes:
 | `turbo run --filter=...[origin/main]` | Solo paquetes afectados — builds incrementales |
 | `turbo.json` pipeline con `dependencies` (v2.10+) | Turborepo detecta y corre solo jobs con deps afectadas |
 | `uses: $/` para actions propios | Self-repository syntax (Jul 30) — sin checkout, runner >= v2.336.0 |
+| `pull-request-branch-name` en dependabot | Branch name customization (Aug 4) — `separator` + `truncate` |
 | `if: ${{ !cancelled() }}` para upload artifacts | Sube reportes incluso si tests fallan |
 | Solo `chromium` en Playwright CI | Ahorra ~3min vs todos los browsers |
 | Dependabot para `github-actions` ecosystem | Bumps automáticos de SHAs. Cooldown 7-14 días post-Wave 4 |

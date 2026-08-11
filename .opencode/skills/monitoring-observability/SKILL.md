@@ -37,7 +37,7 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubren el 95%.
 
-> **Versiones actuales (2026-07-29):** `@sentry/nextjs` ^10.69, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
+> **Versiones actuales (2026-08-11):** `@sentry/nextjs` ^10.70, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
 >
 > **Jul 2026 updates**:
 > - **Log structure best practices** (Jul 21 blog): stable event names, scalar attrs, dot-notation scoped keys, primitive values. Ver skill `sentry` para ejemplos
@@ -62,6 +62,38 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubre
 > - **Sentry ^10.68**: NestJS WebSocket errors capturados en `SentryGlobalFilter`
 > - **Sentry ^10.69**: `ioredis` spans deduplicados para comandos offline-queued (`fix(server-utils): Dedupe ioredis orchestrion span for offline-queued commands`)
 > - **Sentry ^10.69**: `@sentry/node-core` removed (deprecated en 10.66) — migrar a `@sentry/node`
+>
+> **v10.70 (2026-08):** sin breaking changes — mejoras de rendimiento en orchestrion spans, ioredis dedup refinado
+>
+> ### Aug 2026 product updates
+>
+> | Feature | Fecha | Relevancia CryptoDuels |
+> |---------|-------|----------------------|
+> | **Dashboard Equations** | Jul 7 | Ecuaciones directas en dashboards: `error_rate / (1 - SLO)` para burn rate sin exporter externo. Crear dashboard `vault.invariant.check_rate` con ecuacion de `% checks exitosos` |
+> | **Heatmaps for Application Metrics** | Jul 16 | Distribuciones de latencia en vez de averages. Relevante: VRF wait distribution, matchmaking wait distribution |
+> | **Autofix Browser Notifications** | Aug 3 | Notificaciones de browser para autofix events |
+> | **Dashboard QoL** | Aug 10 | Mejor discoverability, faster filtering, mejor pagination en dashboards de Sentry |
+> | **Issue Activity Feed** | Jul 28 | PRs linked aparecen en issue feed — traceabilidad de fixes |
+> | **Search & Aggregate Errors** | Jul 28 | mejor search/aggregation en developer plans |
+> | **Weekly Report Revamp** | Aug 2 | Mejor resumen de trends, menos noise en reporte semanal |
+>
+> **Fuentes**: [Dashboard Equations](https://sentry.io/changelog/dashboards-with-equations/) | [Heatmaps](https://sentry.io/changelog/heatmaps-for-application-metrics/) | [Autofix Notifications](https://sentry.io/changelog/autofix-browser-notifications/) | [Dashboard QoL](https://sentry.io/changelog/dashboard-quality-of-life-improvements/) | [Issue Activity Feed](https://sentry.io/changelog/issue-activity-feed-enhancements/) | [Search & Aggregate](https://sentry.io/changelog/search-and-aggregate-errors-on-developer-plans/) | [Weekly Report](https://sentry.io/changelog/weekly-report-revamp/)
+>
+> ### Sentry v11-alpha — Roadmap (2026-08)
+>
+> Sentry esta en v11-alpha. Breaking changes clave:
+>
+> | v10 (actual) | v11 (breaking) | Impacto CryptoDuels |
+> |--------------|----------------|---------------------|
+> | `sendDefaultPii` (deprecated en 10.66) | **removido** | Ya usamos `dataCollection` — sin impacto |
+> | `@sentry/node-core` | **removido** (removed en 10.69) | Ya migrado a `@sentry/node` — sin impacto |
+> | Sentry 11: nueva architecture de integrations | Breaking — nuevas import paths | Migrar cuando stable (estimado Q1 2027) |
+>
+> **Action para v11**: cuando v11 llegue a stable:
+> 1. Actualizar `@sentry/nextjs` a `^11.x`
+> 2. Verificar que NO se usa nada de los packages removidos
+> 3. Todas las imports ya vienen de `@sentry/nextjs` — patron actual valido
+> 4. No es urgente — v10.x se mantiene compatible mientras v11 es alpha
 
 ## Wide Events (Canonical Log Lines) — Patron Principal
 
@@ -593,7 +625,22 @@ MongoDB query tracing con Sentry + OTLP. [fuente: https://blog.sentry.io/mongodb
 
 ### MongoDB query tracing pattern (generico)
 
-Para cualquier DB en el worker (ioredis, PostgreSQL, etc.), el pattern es:
+Para cualquier DB en el worker (ioredis, PostgreSQL, etc.), el pattern es exactamente el mismo que MongoDB query tracing arriba: instrumentar via OTel instrumentation > correlacionar con errors > full correlation en Sentry trace view.
+
+### Load Testing con k6 (2.2.0 — Aug 2026)
+
+Para verificar SLOs de latencia y error rate antes de deploy, se usa k6. Ver skill `performance-load-testing` para scripts y patrones completos.
+
+**k6 2.2.0** (2026-08-10) trae mejoras críticas para CryptoDuels:
+- **Chromium CDP connect**: conectar con Chrome DevTools Protocol para tests mas precisos de rendimiento web
+- **Log streaming**: logs en tiempo real durante el load test — sin esperar al final
+- **WritableStream API**: escritura eficiente de resultados a disco
+- **SharedArray memory fix**: resuelto problema de memory leak en tests de larga duracion
+
+**Scripts de referencia para CryptoDuels** (ver `performance-load-testing` para implementacion completa):
+- `load/duel-creation.k6.ts`: simula 50 concurrent users creando duelos (p95 < 500ms)
+- `load/vrf-wait.k6.ts`: simula VRF wait de 3-9s — verificar que no se pierden WebSocket connections
+- `load/withdraw-flow.k6.ts`: validacion de throughput de withdrawals (>= 99% success rate)
 
 ### Metricas criticas CryptoDuels
 
@@ -639,8 +686,8 @@ Para cualquier DB en el worker (ioredis, PostgreSQL, etc.), el pattern es:
 | Necesidad | Skill |
 |---|---|
 | Logs estructurados (wide events, AsyncLocalStorage, redact) | `logging-best-practices` |
-| Performance testing (k6, Lighthouse CI) | `performance-load-testing` |
-| Core Web Vitals — diagnóstico profundo | `core-web-vitals` |
+| Performance testing (k6 2.2.0, Lighthouse CI, Chromium CDP) | `performance-load-testing` |
+| Core Web Vitals — diagnostico profundo | `core-web-vitals` |
 | Deploy seguro con rollback | `deployment-strategies` |
 | SLI/SLO framework detallado | `observability-sli-slo` |
 | Error handling y fail-fast patterns | `error-handling-patterns` |
