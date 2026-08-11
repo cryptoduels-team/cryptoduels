@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-08-03 — Motion 12.43.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-08-11 — Motion 13.1.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -71,7 +71,7 @@ metadata:
 | `usePresenceData` | Get custom data passed through `AnimatePresence` to children |
 | `propagate` | Control gesture propagation on nested motion elements |
 
-**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^12.43.0`.
+**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.1.0`.
 
 ```ts
 import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';
@@ -81,6 +81,8 @@ import * as motionClient from 'motion/react-client'; // RSC entrypoint for Serve
 ```
 
 > `motion/react-m` is the official preferred way to import lightweight `m` since Motion 12. Context sharing between `/m` and main entry points works since 12.39.0+.
+>
+> **⚠️ BREAKING 13.0.0 — `@emotion/is-prop-valid` removed**: Motion no longer bundles `@emotion/is-prop-valid`. When using `styled` from emotion with `motion`, props now pass through to the DOM unfiltered. Wrap your app with `<MotionConfig isValidProp={isPropValid}>` (import `isPropValid` from `@emotion/is-prop-valid`) to restore filtering. Source: [Upgrade Guide § 13.0](https://motion.dev/docs/react-upgrade-guide#130)
 >
 > **RSC pattern**: `motion/react-client` is the React Server Components entrypoint. Import it in Server Components to avoid client-side bundle leak. `* as m` works inside RSC boundaries since Motion 12 — client-only code is tree-shaken automatically.
 
@@ -485,11 +487,19 @@ const loserVariants = { idle: { x: 0 }, shake: { x: [0,-8,8,-6,6,-4,4,0], backgr
 
 ## 13. Version Notes
 
-**Latest**: **v12.43.0** (Jul 2026). CryptoDuels: `motion@^12.43.0`.
-**No breaking changes in 12.x** — all features additive. Safe upgrade from 12.0 → 12.43.0.
-Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
+**Latest**: **v13.1.0** (2026-08-10). CryptoDuels: `motion@^13.1.0`.
+Sources: [Upgrade Guide](https://motion.dev/docs/react-upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
 
-### Motion 12.43 — Hardware Accel, AnimatePresence Fix (NEW)
+### Motion 13.1 — Reorder Multidimensional (NEW)
+- **Reorder multidimensional** (13.1.0) — Reorder.Item supports multi-axis reordering, not just list-sequential. Useful for tile grids (e.g. game board layouts). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1310)
+- **Reorder axis detection** (13.1.0) — Automatic axis detection in Reorder. No manual `direction` prop needed for standard list/tile layouts. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1310)
+- **Reorder RTL support** (13.1.0) — Automatic right-to-left item ordering in Reorder. Essential for Spanish RTL game layouts (e.g. casino table). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1310)
+
+### Motion 13.0 — Breaking Change: @emotion (MAJOR)
+- **`@emotion/is-prop-valid` removed** (13.0.0) — Motion no longer bundles the prop filter. When using `styled` from emotion with `motion`, props leak to the DOM unfiltered. **Fix**: wrap app with `<MotionConfig isValidProp={isPropValid}>` (`isPropValid` from `@emotion/is-prop-valid`). CryptoDuels does not use emotion-styled components, so this is a safety note for future integrations. Source: [Upgrade Guide § 13.0](https://motion.dev/docs/react-upgrade-guide#130)
+- **SVG hardware accel final style fix** (13.0.0) — SVG elements correctly apply final style on animation complete.
+
+### Motion 12.43 — Hardware Accel, AnimatePresence Fix
 - **`backgroundColor` hardware acceleration** (12.43.0) — Compositor-only in supported browsers. Game UI colors (winner glow, loser shake) now GPU-accelerated. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 - **SVG elements hardware acceleration** (12.43.0) — SVG transforms now GPU-accelerated. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 - **`AnimatePresence` de-interleave** (12.43.0) — Exiting children no longer interleave with entering children, preventing reorder/remount. Critical for VRF suspense→result transitions. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
