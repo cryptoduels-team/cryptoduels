@@ -50,30 +50,30 @@ rules:
   # --- Pattern rules ---
   - id: rns-integration/playername-component
     type: pattern
-    target: "apps/web/**/PlayerName*"
+    target: "apps/web/src/shared/ui/PlayerName*"
     expect: "useRnsName"
-    description: "Usar componente PlayerName con useRnsName + fallback truncated address"
+    description: "Usar componente PlayerName con useRnsName + fallback truncated address + chainId"
     severity: error
 
   - id: rns-integration/batch-resolution
     type: pattern
-    target: "apps/web/**/useRnsNames*"
+    target: "apps/web/src/shared/hooks/useBatchRnsNames*"
     expect: "useReadContracts"
-    description: "Para listas de jugadores, usar batch resolution con useReadContracts"
+    description: "Para listas de jugadores, usar batch resolution con useReadContracts via useBatchRnsNames"
     severity: warn
 
   - id: rns-integration/rns-input-resolution
     type: pattern
-    target: "apps/web/**/RnsAddressInput*"
+    target: "apps/web/src/wallet/ui/RnsAddressInput*"
     expect: "useRnsAddress"
-    description: "Input fields con .ron names deben usar useRnsAddress con debounce"
+    description: "Input fields con .ron names deben usar useRnsAddress con debounce + chainId"
     severity: warn
 
   - id: rns-integration/truncation-fallback
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "truncateAddress"
-    description: "Siempre implementar truncated address fallback cuando se resuelve RNS"
+    description: "Siempre implementar truncated address fallback cuando se resuelve RNS — truncateAddress desde @/shared/lib/format"
     severity: error
 
   - id: rns-integration/queryclient-staletime
@@ -85,7 +85,14 @@ rules:
 
   - id: rns-integration/aria-label-rns
     type: pattern
-    target: "apps/web/**/PlayerName*"
+    target: "apps/web/src/shared/ui/PlayerName*"
     expect: "aria-label"
     description: "PlayerName debe incluir aria-label con nombre RNS + address para screen readers"
     severity: warn
+
+  - id: rns-integration/chainid-required
+    type: pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "chainId.*CHAIN_ID|chainId.*2020|chainId.*202601"
+    description: "Todos los hooks RNS deben incluir chainId explicito — tanto-widget hooks requieren chainId"
+    severity: error

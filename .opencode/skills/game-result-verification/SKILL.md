@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-08-04 — viem 2.55.10 (latest, project pin), wagmi ^2 (project, latest v3 3.7.6), tanto-widget 0.0.5 (project matches latest). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-08-11 — viem 2.55.13 (latest, project pin 2.55.10), wagmi ^2 (project, latest v3 3.7.6), tanto-widget 0.0.5 (project matches latest). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v3 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -71,16 +71,17 @@ Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContr
 
 **Relevant viem 2.55.x changes for OP Stack (Ronin):**
 
+- **Nonce expiring fix** (viem 2.55.13): `eth_getTransactionByBlockNumberAndIndex` no longer consumes nonces when the chain pre-selects an expiring nonce ([#4967](https://github.com/wevm/viem/pull/4967)). Relevant if polling fallback uses sequential nonce-based RPC calls — prevents silent nonce drift during VRF wait.
+- **`withRetry` hanging fix** (viem 2.55.11): Fixed hanging when retry callback throws an error ([#4949](https://github.com/wevm/viem/pull/4949)). Relevant for polling fallback reliability — `useWatchContractEvent` retry logic now fails fast instead of hanging indefinitely.
+- **`waitForTransactionReceipt` fix for reverted txs** (viem 2.55.9+): Fixed stuck `pending` status for reverted transactions — now resolves with correct status ([#5190](https://github.com/wevm/viem/pull/5190)). Relevant for polling fallback when verifying `DuelResolved` via `getTransactionReceipt` before event arrival.
 - **OP Stack receipts** (viem 2.55.0): `blockReceipts` response now includes `depositNonce` + `depositReceiptVersion` on OP Stack chains like Ronin ([#4817](https://github.com/wevm/viem/pull/4817)). When reading transaction receipts for `DuelResolved` verification, the receipt object shape changed.
 - **EIP-1898 blockHash params** (viem 2.55.1): `verifySiweMessage` now handles `blockHash`-based historical verification with `requireCanonical` flag ([#4823](https://github.com/wevm/viem/pull/4823)). Relevant if SIWE verification intersects result workflows.
-- **`waitForTransactionReceipt` fix**: Fixed staying `pending` for reverted transactions — now resolves with correct status ([#5190](https://github.com/wevm/wagmi/pull/5190)). More relevant to tx-watching than event-listening but useful for the polling fallback path.
-- **`getTransaction(index:0)` fix**: Fixed returning wrong tx from batched requests ([#5197](https://github.com/wevm/wagmi/pull/5197)).
 - **`portalAddresses` removed** (viem 2.55.8): Removed `portalAddresses` from `viem/tempo` — replaced by Zone E metadata ([viem 2.55.8 release](https://github.com/wevm/viem/releases/tag/viem%402.55.8)). If any code references `portalAddresses`, migrate to the new Zone E metadata API.
 - **Batched multicall** (viem 2.55.5): Added batched concurrent `multicall` actions within a single aggregate call for improved performance on multi-balance queries ([#4865](https://github.com/wevm/viem/pull/4865)). Useful for batch-fetching player balances in the `/verify` page or duel history screens.
 
 Minimum TypeScript bumped to 5.9.3.
 
-**Project pin:** `viem: ^2.55.10` (apps/web), `wagmi: ^2` (apps/web). Latest stable: viem 2.55.10, wagmi 3.x latest is 3.7.6 (project stable on v2).
+**Project pin:** `viem: ^2.55.10` (apps/web), `wagmi: ^2` (apps/web). Latest stable: viem 2.55.13 (patches 2.55.11, 2.55.12, 2.55.13 since last verify), wagmi 3.x latest is 3.7.6 (project stable on v2).
 
 ---
 

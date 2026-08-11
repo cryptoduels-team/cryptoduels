@@ -3,14 +3,15 @@ name: rns-integration
 description: >-
   Ronin Name Service (RNS) integration — display .ron names instead of
   truncated addresses in lobby and duel screens. useRnsName/useRnsAddress
-  hooks from tanto-widget, graceful fallback on resolution failure,
+  hooks from tanto-widget with chainId, graceful fallback on resolution failure,
   RNS contract addresses, batch resolution via useReadContracts,
   caching strategy (staleTime largo), input field resolution with debounce,
   duel screen pattern (alice.ron vs 0xdef...123), identity anti-pattern,
-  .ron.id ENS cross-chain bridge, OP Stack post-L2 status.
+  .ron.id ENS cross-chain bridge, OP Stack post-L2 status,
+  project wrapper hooks (useRnsNameForAddress, useBatchRnsNames, formatRnsDisplay).
   Triggers on RNS, .ron, name resolution, useRnsName, useRnsAddress,
   display name, address display, Ronin Name Service, batch resolution,
-  PlayerName, player address.
+  PlayerName, player address, chainId, RNS_RESOLVER_ADDRESSES.
 trigger: "cuando se muestra un address de jugador en la UI"
 scope: web3
 auto_invoke:
@@ -29,12 +30,12 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-07-28"
+  updated: "2026-08-11"
 ---
 
 # RNS Integration Skill
 
-> Verified: 2026-07-28 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget latest NPM: 0.0.5 (GitHub tag 0.0.6 existe pero no publicado a NPM), wagmi 2.x (latest v2: 2.19.5), viem 2.55.x (latest: 2.55.10), TanStack Query 5.101.4+ (partialMatchKey array perf fix, PR #11084). Added: batch resolution, caching strategy, duel screen pattern, identity anti-pattern.
+> Verified: 2026-08-11 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget latest NPM: 0.0.5 (GitHub tag 0.0.6 existe pero no publicado a NPM), wagmi 2.x (latest v2: 2.19.5), viem 2.55.x (latest: 2.55.13, nonce fix + withRetry fix, no breaking for RNS). TanStack Query 5.101.4+ (partialMatchKey array perf fix, PR #11084). Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. Added: chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[].
 
 ## 1. What is RNS
 
@@ -59,19 +60,44 @@ Both hooks are exported from `@sky-mavis/tanto-widget` v0.0.5 (latest on NPM). N
 
 > tanto-widget 0.0.5 (Dec 2 2025) — typo fix for `getDefaultConfig` and Waypoint config no longer required init. NPM latest: 0.0.5. GitHub monorepo also has a `tanto-widget/0.0.6` tag (Feb 6 2026, Saigon chainId fix PR #72) but this version has NOT been published to NPM yet. Source: https://github.com/skymavis/tanto-kit/releases
 
+Both hooks use the named-parameter object pattern. **crucial: `chainId` parameter is REQUIRED in CryptoDuels** — tanto-widget hooks read from the active chain context, and the project uses `CHAIN_ID` from `@/contracts/addresses` to select the correct Ronin/Saigon network.
+
 ```typescript
 import { useRnsName, useRnsAddress } from '@sky-mavis/tanto-widget';
+import { CHAIN_ID } from '@/contracts/addresses';
 
 // Reverse resolution: address -> .ron name (the common case)
-const { data: rnsName } = useRnsName({ address: '0x1234...abcd' });
+const { data: rnsName } = useRnsName({
+  address: '0x1234...abcd' as `0x${string}`,
+  chainId: CHAIN_ID,
+});
 // rnsName: "alice.ron" | null | undefined
 
 // Forward resolution: .ron name -> address (rare, only for input fields)
-const { data: resolvedAddress } = useRnsAddress({ name: 'alice.ron' });
+const { data: resolvedAddress } = useRnsAddress({
+  name: 'alice.ron',
+  chainId: CHAIN_ID,
+});
 // resolvedAddress: "0x1234...abcd" | null | undefined
 ```
 
 > Both hooks use the named-parameter object pattern. Return value wraps in a `data` property consistent with Wagmi v2/TanStack Query conventions. Results are cached automatically via TanStack Query.
+
+### Project wrapper: useRnsNameForAddress
+
+The project provides a thin wrapper that injects `CHAIN_ID` automatically:
+
+```typescript
+// apps/web/src/wallet/hooks/useRnsNameForAddress.ts
+import { useRnsName as useTantoRnsName } from '@sky-mavis/tanto-widget';
+import { CHAIN_ID } from '@/contracts/addresses';
+
+export function useRnsNameForAddress({ address }: { address?: `0x${string}` }) {
+  return useTantoRnsName({ address, chainId: CHAIN_ID });
+}
+```
+
+Usage: `const { data: rnsName } = useRnsNameForAddress({ address })`.
 
 **Provider requirements:** App must be wrapped with `WagmiProvider` + `QueryClientProvider` + `TantoProvider`.
 
@@ -119,29 +145,42 @@ export const queryClient = new QueryClient({
 Reusable component: show `.ron` name if resolved, fall back to truncated address. Never block render on resolution.
 
 ```typescript
-// apps/web/src/wallet/components/PlayerName.tsx
+// apps/web/src/shared/ui/PlayerName.tsx
 'use client';
 
 import { useRnsName } from '@sky-mavis/tanto-widget';
-import { truncateAddress } from '@/wallet/utils/truncateAddress';
+import { m } from 'motion/react';
+import { truncateAddress } from '@/shared/lib/format';
+import { CHAIN_ID } from '@/contracts/addresses';
 
 interface PlayerNameProps {
-  address: `0x${string}`;
+  address: string;
   className?: string;
-  /** Show full address as tooltip (default: true per Sky Mavis guidelines) */
-  showTooltip?: boolean;
 }
 
-export function PlayerName({ address, className, showTooltip = true }: PlayerNameProps) {
-  const { data: rnsName } = useRnsName({ address });
+export function PlayerName({ address, className }: PlayerNameProps) {
+  const { data: rnsName, isLoading } = useRnsName({
+    address: address as `0x${string}`,
+    chainId: CHAIN_ID,
+  });
+
+  // Graceful fallback: show truncated address while loading or on failure
+  const displayName = rnsName || truncateAddress(address);
 
   return (
-    <span
-      className={className}
-      title={showTooltip ? address : undefined}
-      aria-label={rnsName ? `${rnsName} (${address})` : address}
-    >
-      {rnsName ?? truncateAddress(address)}
+    <span className={className} title={address}>
+      {isLoading && !rnsName ? (
+        // Skeleton fade animation (per GGA rule D4 — use Framer Motion, not CSS animate-pulse)
+        <m.span
+          className="inline-block"
+          animate={{ opacity: [0.4, 0.8, 0.4] }}
+          transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+        >
+          {truncateAddress(address)}
+        </m.span>
+      ) : (
+        displayName
+      )}
     </span>
   );
 }
@@ -190,57 +229,84 @@ export function DuelHeader({ player1, player2 }: DuelHeaderProps) {
 For lobby player lists and leaderboards where you need to resolve many addresses at once, use `useReadContracts` (Wagmi v2) directly against the Public Resolver. This batches all calls into a single multicall, avoiding N individual RPC requests.
 
 ```typescript
-// apps/web/src/wallet/hooks/useRnsNames.ts
+// apps/web/src/shared/hooks/useBatchRnsNames.ts
 'use client';
 
+import { type Address, namehash } from 'viem';
 import { useReadContracts } from 'wagmi';
-import { namehash } from 'viem';
+import { truncateAddress } from '@/shared/lib/format';
 
-// Public Resolver ABI (minimal — only the name() reverse lookup)
-const PUBLIC_RESOLVER_ABI = [
+// RNS Public Resolver ABI — minimal subset for name() lookup.
+// Inline instead of importing from tanto-widget internals (not re-exported).
+const RNS_NAME_ABI = [
   {
+    inputs: [{ internalType: 'bytes32', name: 'node', type: 'bytes32' }],
     name: 'name',
-    type: 'function',
+    outputs: [{ internalType: 'string', name: '', type: 'string' }],
     stateMutability: 'view',
-    inputs: [{ name: 'node', type: 'bytes32' }],
-    outputs: [{ name: '', type: 'string' }],
+    type: 'function',
   },
 ] as const;
 
-const PUBLIC_RESOLVER_MAINNET = '0xadb077d236d9e81fb24b96ae9cb8089ab9942d48';
+// RNS Public Resolver address per chain
+// NOTE: This address differs from the one in the RNS deployments docs table.
+// The project uses 0xa4cb3a487894c9a4b52f9a464067dba5b61c574e for both mainnet & Saigon.
+// If using the docs table address (0xadb077...), verify which resolver the network expects.
+const RNS_RESOLVER_ADDRESSES: Record<number, Address> = {
+  2020: '0xa4cb3a487894c9a4b52f9a464067dba5b61c574e', // Ronin Mainnet
+  202601: '0xa4cb3a487894c9a4b52f9a464067dba5b61c574e', // Saigon Testnet
+};
+
+interface UseBatchRnsNamesOptions {
+  addresses: string[];
+  chainId?: number; // Default: 2020 (Ronin Mainnet)
+}
+
+interface RnsNameResult {
+  address: string;
+  name: string | null;
+  isLoading: boolean;
+  isError: boolean; // true when the contract read failed (RPC error, revert, network)
+}
 
 /**
- * Batch-resolve RNS names for a list of addresses.
- * Returns a map: address (lowercase) -> .ron name | null
+ * Batch resolve multiple wallet addresses to their RNS names (.ron).
+ * Returns an array of RnsNameResult (one per input address).
+ * Falls back to truncated addresses on failure.
  *
- * Internally calls the Public Resolver for each address's reverse node
- * in a single multicall, then filters out empty strings.
+ * @security RNS names are transferable NFTs — NEVER use as stable player identity.
  */
-export function useRnsNames(addresses: `0x${string}`[]) {
+export function useBatchRnsNames({
+  addresses,
+  chainId = 2020,
+}: UseBatchRnsNamesOptions): RnsNameResult[] {
+  const resolverAddress = RNS_RESOLVER_ADDRESSES[chainId];
+
   const contracts = addresses.map((address) => ({
-    address: PUBLIC_RESOLVER_MAINNET as `0x${string}`,
-    abi: PUBLIC_RESOLVER_ABI,
+    address: resolverAddress,
+    abi: RNS_NAME_ABI,
     functionName: 'name' as const,
-    // Reverse node = namehash("{address_without_0x}.addr.reverse")
     args: [namehash(`${address.toLowerCase().slice(2)}.addr.reverse`)] as const,
+    chainId,
   }));
 
-  const { data, isLoading } = useReadContracts({
-    contracts,
-    query: {
-      enabled: addresses.length > 0,
-      staleTime: 1000 * 60 * 60 * 24, // 24h — names rarely change
-    },
-  });
+  const { data, isLoading } = useReadContracts({ contracts });
 
-  const names: Record<string, string | null> = {};
-  addresses.forEach((address, i) => {
-    const result = data?.[i];
-    names[address.toLowerCase()] =
-      result?.status === 'success' && result.result ? result.result : null;
-  });
+  return addresses.map((address, index) => {
+    const result = data?.[index];
+    const rnsName = result?.status === 'success' ? result.result : null;
+    const isError = result?.status === 'failure' || (data === undefined && !isLoading);
 
-  return { names, isLoading };
+    return { address, name: rnsName || null, isLoading, isError };
+  });
+}
+
+/**
+ * Format a batch RNS result for display.
+ * Returns the .ron name if available, otherwise truncated address.
+ */
+export function formatRnsDisplay(result: RnsNameResult): string {
+  return result.name || truncateAddress(result.address);
 }
 ```
 
@@ -250,25 +316,24 @@ Usage in lobby list:
 // apps/web/src/lobby/components/PlayerList.tsx
 'use client';
 
-import { useRnsNames } from '@/wallet/hooks/useRnsNames';
-import { truncateAddress } from '@/wallet/utils/truncateAddress';
+import { useBatchRnsNames, formatRnsDisplay } from '@/shared/hooks/useBatchRnsNames';
 
 interface PlayerListProps {
-  players: { address: `0x${string}`; joinedAt: number }[];
+  players: { address: string; joinedAt: number }[];
 }
 
 export function PlayerList({ players }: PlayerListProps) {
   const addresses = players.map((p) => p.address);
-  const { names, isLoading } = useRnsNames(addresses);
+  const results = useBatchRnsNames({ addresses });
 
   return (
     <ul>
       {players.map((player) => {
-        const name = names[player.address.toLowerCase()];
+        const result = results.find((r) => r.address === player.address);
         return (
           <li key={player.address} title={player.address}>
             <span className="font-mono text-sm">
-              {name ?? truncateAddress(player.address)}
+              {result ? formatRnsDisplay(result) : player.address}
             </span>
           </li>
         );
@@ -280,63 +345,96 @@ export function PlayerList({ players }: PlayerListProps) {
 
 > **Wagmi multicall gotcha (Nov 2025, issue #4856):** There is a known bug where `useReadContracts` may only include one call in the multicall aggregate even when batching is enabled. If you observe N individual RPC calls instead of one multicall, pin wagmi to a version that has the fix, or verify by checking network requests in DevTools. The `tanto-widget` peer dep requires `wagmi: 2.x` — latest v2 is 2.19.5.
 
+> **Public Resolver address note (Aug 2026):** The project's `RNS_RESOLVER_ADDRESSES` uses `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` for both mainnet and Saigon, which differs from the address documented in Sky Mavis RNS deployments (`0xadb077d236d9e81fb24b96ae9cb8089ab9942d48`). Use the project's address. This discrepancy should be verified against the Ronin node.
+
 ## 7. Input Resolution Pattern — RnsAddressInput
 
 For input fields where users can type a `.ron` name or a hex address. Wait until user types `.ron` TLD or 0.2-1.0s after typing stops before resolving.
 
 ```typescript
-// apps/web/src/wallet/components/RnsAddressInput.tsx
+// apps/web/src/wallet/ui/RnsAddressInput.tsx
 'use client';
 
-import { useState, useDeferredValue } from 'react';
 import { useRnsAddress } from '@sky-mavis/tanto-widget';
-import { isAddress } from 'viem';
+import { useId, useState } from 'react';
+import { CHAIN_ID } from '@/contracts/addresses';
+import { cn } from '@/shared/lib/cn';
 
 interface RnsAddressInputProps {
-  onResolve: (address: `0x${string}` | null) => void;
+  onResolve: (address: `0x${string}`) => void;
   placeholder?: string;
+  disabled?: boolean;
   className?: string;
 }
 
-export function RnsAddressInput({ onResolve, placeholder, className }: RnsAddressInputProps) {
-  const [input, setInput] = useState('');
-  const deferredInput = useDeferredValue(input);
+/**
+ * Input that resolves .ron names to hex addresses.
+ * Accepts .ron names or raw hex addresses. Shows resolution status.
+ */
+export function RnsAddressInput({
+  onResolve,
+  placeholder = 'player.ron o 0x...',
+  disabled = false,
+  className,
+}: RnsAddressInputProps) {
+  const errorId = useId();
+  const [inputValue, setInputValue] = useState('');
+  const [status, setStatus] = useState<'idle' | 'resolving' | 'resolved' | 'error'>('idle');
+  const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
 
-  const isRnsName = deferredInput.endsWith('.ron');
-  const { data: resolvedAddress } = useRnsAddress(
-    isRnsName ? { name: deferredInput } : { name: '' }
-  );
+  const isRonName = inputValue.endsWith('.ron') && inputValue.length > 4;
+  const { data: rnsAddress, isLoading } = useRnsAddress({
+    name: isRonName ? inputValue : undefined,
+    chainId: CHAIN_ID,
+  });
 
-  function handleChange(value: string) {
-    setInput(value);
-    if (isAddress(value)) {
-      onResolve(value as `0x${string}`);
-    } else if (value.endsWith('.ron') && resolvedAddress) {
-      onResolve(resolvedAddress as `0x${string}`);
-    } else {
-      onResolve(null);
+  function handleSubmit(value: string) {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+
+    if (/^0x[0-9a-fA-F]{40}$/.test(trimmed)) {
+      setStatus('resolved');
+      setResolvedAddress(trimmed);
+      onResolve(trimmed as `0x${string}`);
+      return;
     }
+
+    if (isRonName && rnsAddress) {
+      setStatus('resolved');
+      setResolvedAddress(rnsAddress);
+      onResolve(rnsAddress);
+      return;
+    }
+
+    if (isRonName && isLoading) {
+      setStatus('resolving');
+      return;
+    }
+
+    setStatus('error');
+    setResolvedAddress(null);
   }
 
   return (
-    <div className={className}>
+    <div className={cn('flex flex-col gap-1.5', className)}>
       <input
         type="text"
-        value={input}
-        onChange={(e) => handleChange(e.target.value)}
-        placeholder={placeholder ?? 'Dirección 0x... o nombre.ron'}
-        className="w-full"
+        value={inputValue}
+        onChange={(e) => { setInputValue(e.target.value); setStatus('idle'); setResolvedAddress(null); }}
+        placeholder={placeholder}
+        disabled={disabled}
+        onKeyUp={(e) => { if (e.key === 'Enter') handleSubmit(inputValue); }}
+        onBlur={() => handleSubmit(inputValue)}
+        autoComplete="off"
+        className={cn('w-full rounded-full border bg-background px-4 py-3')}
       />
-      {isRnsName && resolvedAddress && (
-        <p className="text-xs text-muted-foreground mt-1">
-          Resuelto: {resolvedAddress.slice(0, 6)}...{resolvedAddress.slice(-4)}
-        </p>
+      {status === 'resolving' && <span aria-live="polite">Resolviendo nombre RNS...</span>}
+      {status === 'resolved' && resolvedAddress && (
+        <span aria-live="polite">
+          {isRonName ? `${inputValue} → ` : ''}{resolvedAddress.slice(0, 6)}...{resolvedAddress.slice(-4)}
+        </span>
       )}
-      {isRnsName && !resolvedAddress && deferredInput.length > 4 && (
-        <p className="text-xs text-destructive mt-1">
-          No se encontró este nombre .ron
-        </p>
-      )}
+      {status === 'error' && <span role="alert">Formato no válido: introduce un nombre .ron o una dirección 0x...</span>}
     </div>
   );
 }
@@ -345,13 +443,15 @@ export function RnsAddressInput({ onResolve, placeholder, className }: RnsAddres
 ## 8. Truncation Helper
 
 ```typescript
-// apps/web/src/wallet/utils/truncateAddress.ts
+// apps/web/src/shared/lib/format.ts
 export function truncateAddress(address: string): string {
   if (!address || address.length < 12) return address;
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 // "0xbd4b...0ab5"
 ```
+
+> In CryptoDuels, `truncateAddress` lives in `@/shared/lib/format` (shared package), NOT in wallet-specific utils.
 
 ## 9. Where to Use in CryptoDuels
 
@@ -369,7 +469,7 @@ export function truncateAddress(address: string): string {
 
 ## 10. Contract Addresses
 
-Verified post-L2 hardfork (May 12 2026). **No changes — same addresses as pre-L2.** RNS contract state was preserved via state snapshot during migration. Source: https://docs.skymavis.com/ronin/rns/reference/deployments
+Verified post-L2 hardfork (May 12 2026). **No changes — same addresses as pre-L2.** RNS contract state was preserved via state snapshot. Source: https://docs.skymavis.com/ronin/rns/reference/deployments
 
 | Contract | Mainnet | Saigon Testnet |
 |----------|---------|---------------|
@@ -381,11 +481,13 @@ Verified post-L2 hardfork (May 12 2026). **No changes — same addresses as pre-
 | Name Checker | `0x486334ab27ffdc989fd6cbaf44e711ffa80a7bc2` | `0xbc07dfda8f91aae03141b98278cb2321e36ec2f3` |
 | RNS Domain Price | `0x2bdc555a87db9207e5d175f0c12b237736181675` | `0x51caf51678f469e9dd4c878a7b0cebebbd4a4ab5` |
 
-For CryptoDuels MVP we only read from **RNS Unified** + **Public Resolver** (via tanto-widget hooks and the batch `useRnsNames` hook). The other contracts are listed for completeness — useful if you ever need to register, auction, or query domain prices/availability programmatically.
+> **⚠️ Public Resolver address discrepancy:** The project's `useBatchRnsNames` hook uses `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` for both mainnet and Saigon, which does NOT match the address documented in Sky Mavis RNS deployments (`0xadb077d236d9e81fb24b96ae9cb8089ab9942d48`). The project's address is the one to use in code. This should be verified against the Ronin node — the docs table may reference a different resolver contract or a future upgrade.
+
+For CryptoDuels MVP we only read from **RNS Unified** + **Public Resolver** (via tanto-widget hooks and the batch `useBatchRnsNames` hook). The other contracts are listed for completeness — useful if you ever need to register, auction, or query domain prices/availability programmatically.
 
 ### rnsjs library (non-React fallback)
 
-`@roninnetwork/rnsjs` v0.2.3 is ethers-based and has NOT been updated since 2024. Use only outside React context (e.g. backend scripts, CLI tools). In React, ALWAYS prefer tanto-widget hooks.
+`@roninnetwork/rnsjs` v0.2.3 is ethers-based and has NOT been updated since 2024. Use only outside React context (e.g. backend scripts, CLI tools). In React, ALWAYS prefer tanto-widget hooks. Source: https://github.com/r0quin/rnsjs
 
 ```bash
 pnpm add ethers @ethersproject/providers@5.7.2 @roninnetwork/rnsjs
@@ -447,6 +549,7 @@ Implications for CryptoDuels:
 
 | Issue | Detail |
 |-------|--------|
+| chainId is REQUIRED on hooks | tanto-widget hooks need `chainId: CHAIN_ID` parameter — omitting causes silent null. The project provides `CHAIN_ID` from `@/contracts/addresses`. |
 | Not all addresses have .ron names | Most wallets won't. Always implement truncated address fallback. |
 | Resolution is async | Never block render. Show truncated address immediately, update when resolved. |
 | Saigon testnet RNS sparse | Few test accounts have .ron names — don't rely on it for testing flows. |
