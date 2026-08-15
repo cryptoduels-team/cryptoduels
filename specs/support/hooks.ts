@@ -173,6 +173,9 @@ Before(
     try {
       const bddWorker = await import('../../apps/worker/tests/bdd-helpers.js').then(m => m.bootBDDWorker());
       this.state.worker = bddWorker;
+      // Reset auth state singleton before vault sync — prevents cross-scenario leakage
+      // from previous scenarios (redisBalance, usdcBalance, etc.)
+      import('./bdd-auth-state.js').then(m => m.resetAuthState());
       // Reset vault state for every scenario — prevents cross-scenario contamination
       if (typeof bddWorker.vault?.reset === 'function') {
         bddWorker.vault.reset();
@@ -189,22 +192,7 @@ Before(
       // Wire scenario facade for domain-level step definitions
       this.state.scenario = new BDDScenario(bddWorker, this.state.testCapa1);
       // P2b-1: sync auth state (from bdd-auth-state singleton) into vault for deposit/withdraw/balance BDD tests
-      try {
-        const authState = getAuthState();
-        if (typeof authState.usdcBalance === 'number' && authState.usdcBalance > 0 ||
-            typeof authState.redisBalance === 'number' && authState.redisBalance > 0) {
-          bddWorker.vault.seedUsdcBalance('0x0000000000000000000000000000000000000001' as `0x${string}`,
-            BigInt((authState.usdcBalance ?? 0) * 1_000_000));
-          bddWorker.vault.seedVaultBalance('0x0000000000000000000000000000000000000001' as `0x${string}`,
-            BigInt((authState.redisBalance ?? 0) * 1_000_000));
-        }
-        if (authState.hasActiveDuel === true) {
-          bddWorker.vault.setPlayerInDuel('0x0000000000000000000000000000000000000001' as `0x${string}`, true);
-        }
-        if (typeof authState.vaultMinWithdraw === 'number' && authState.vaultMinWithdraw > 0) {
-          bddWorker.vault.minWithdrawAmount = BigInt(authState.vaultMinWithdraw * 1_000_000);
-        }
-      } catch (_) { /* vault sync is best-effort */ }
+      // NOTE: auth state is now freshly reset above — only step definitions should populate it
 
       // Attach bus listeners — captures all bus.emit() to wsMessages for Then assertions
       const busSubs = attachBusListeners(this);
