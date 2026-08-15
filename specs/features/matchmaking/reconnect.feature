@@ -15,9 +15,8 @@
 
   # @skip: BDD runner no soporta fake timers — no se puede avanzar 15s.
   # Unit tests en reconnect.test.ts cubren este caso con vi.advanceTimersByTime.
-  @skip @c3
-  @bdd
-Scenario: Reconexion fuera del grace period pierde posicion
+  @skip @bdd @c3
+  Scenario: Reconexion fuera del grace period pierde posicion
     Given el motor de matchmaking esta vacio
     And un jugador "0xaaa" se unio a "TIER_1" instant
     When el jugador "0xaaa" se desconecta
@@ -46,7 +45,7 @@ Scenario: Reconexion fuera del grace period pierde posicion
     And un jugador "0xaaa" se unio a "TIER_1" instant
     And un jugador "0xbbb" se unio a "TIER_1" instant
     And los jugadores "0xaaa" y "0xbbb" fueron emparejados
-When el jugador "0xaaa" se desconecta
+    When el jugador "0xaaa" se desconecta
     And el jugador "0xaaa" se reconecta detectando match
     Then el jugador "0xaaa" recibe notificacion de match pendiente
     And el jugador "0xaaa" tiene un duelo activo
