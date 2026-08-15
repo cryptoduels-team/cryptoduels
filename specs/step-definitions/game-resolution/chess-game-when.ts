@@ -153,6 +153,8 @@ When(
     if (ea.suspicionScore > 0.9) {
       cs._antiCheatVerdict = { flagged: true, reason: 'engine_detected', playerId: WHITE_ADDR, confidence: ea.suspicionScore };
       cs._result = { winner: BLACK_ADDR, reason: 'forfeit', replayLog: cs._rlog, forfeit: true, forfeitReason: 'engine_detected' };
+      const chainEvents = this.state as { chainEvents: Array<{ name: string; data: Record<string, unknown> }> };
+      chainEvents.chainEvents.push({ name: 'anti-cheat', data: { reason: 'engine_detected', playerId: WHITE_ADDR } });
     }
   },
 );
