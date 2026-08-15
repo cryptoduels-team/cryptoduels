@@ -44,10 +44,10 @@
     And el USDC balance exterior del jugador es 40 USDC (BigInt)
 
   @bdd @auth-deposit
-  Scenario: Deposito de 100000000000000000000000000 — overflow BigInt
-    Given un jugador con 100000000000000000000000000 USDC (BigInt)
-    When el jugador deposita 100000000000000000000000000 (max precision)
-    Then el vault balance reflects exactly 100_000_000_000_000_000_000_000_000
+  Scenario: Deposito de 999999999999999999999999999 — max precision BigInt
+    Given un jugador con 999999999999999999999999999 USDC (BigInt)
+    When el jugador deposita 999999999999999999999999999 (max precision)
+    Then el vault balance reflects exactly 999999999999999999999999999
     And no hay truncación ni loss de precisión en el cálculo
 
   @bdd @auth-deposit

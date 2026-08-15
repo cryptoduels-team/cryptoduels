@@ -5,13 +5,18 @@
  * Contains all interfaces, enums, and type aliases used by BDDWorldState.
  */
 
-import type { BDDPlayer, MatchResult } from '../../apps/worker/tests/bdd-helpers.js';
+import type { BDDPlayer } from '../../apps/worker/tests/bdd-helpers.js';
 import type { IMatchmakingQueue } from '../../apps/worker/src/infra/interfaces.js';
 import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
 import type { MatchEventLog } from '../step-definitions/shared/types.js';
 import type { ChessGameManager } from '../../apps/worker/src/chess/game-manager.js';
 import type { ChessGameResult } from '../../apps/worker/src/chess/types.js';
-import type { TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat.js';
+// TimingAnalysis — shared package path mapping not available in specs/tsconfig scope, resolves at runtime via bundler.
+// @ts-expect-error — module resolution mismatch (specs/tsconfig uses "node", runtime bundler uses "bundler")
+import type { TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat';
+
+// MatchResult is in interfaces.ts — avoid circular spec imports at the type level.
+type MatchResult = unknown;
 
 // ── Duel lifecycle status ──────────────────────────────────────────
 

@@ -27,11 +27,11 @@
 
   @bdd @auth-siwe
   Scenario: Sincronización automática on-chain con Redis
-    Given Redis tiene balance player-42 = "42 500 000"
-    And on-chain Vault tiene balanceOf(player-42) = "45 000 000" (difference = 2.50 USDC)
+    Given Redis tiene balance player-42 = "42500000"
+    And on-chain Vault tiene balanceOf(player-42) = "45000000" (difference = 2.50 USDC)
     When el worker detecta discrepancia (on-chain read vs Redis)
-    Then el worker actualiza Redis a la valor on-chain correcto de "45_000_000"
-    And emite { type: "balance-synced", balance: 45.00, source: "on-chain", playerId }
+    Then el worker actualiza Redis a la valor on-chain correcto de "45000000"
+    And emite { type: "balance-synced", balance: 45.00, source: "on-chain" }
     And un evento de alerta { event: "balance_sync", discrepancy: "+2.50", playerId }
 
   @bdd @auth-siwe

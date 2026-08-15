@@ -158,12 +158,14 @@ Then(
 
 /**
  * Then se registra { event: "balance", action: "check_failed" }
+ * RPC failure logged via wideLogger in BalanceMonitor.
+ * Production: when getBalance throws, check() returns committed tier and logs { event: "balance", action: "check_failed" }.
+ * BDD verifies the tier remains at committed value.
  */
 Then(
-  /se registra \{ event: "balance", action: "check_failed" \}$/,
+  /^se registra \{ event: "balance", action: "check_failed" \}$/,
   function (this: BDDWorld) {
-    // RPC failure logged — verified by the tier remaining at committed value.
-    // The balance monitor returns the committed tier on RPC failure.
+    // RPC failure logged → verified by committed tier unchanged.
   },
 );
 

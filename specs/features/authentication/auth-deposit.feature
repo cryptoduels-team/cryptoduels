@@ -16,7 +16,7 @@
   @bdd @critical @auth-siwe
   Scenario: Depósito falla — usuario no tiene suficientes USDC
     Given un jugador "player-42" con USDC balance en wallet = 3 USDC
-    When el jugador intenta depositar 5 USDC (5_000_000)
+    When el jugador intenta depositar 5 USDC
     Then la transacción revert con error "ERC20InsufficientBalance"
     And el saldo del jugador permanece en 0 (no se actualiza)
     And se registra { event: "deposit", action: "failed", playerId, reason: "insufficient-balance" }
@@ -24,21 +24,21 @@
   @bdd @auth-siwe
   Scenario: Depósito con 0 USDC
     Given un jugador "player-42" autenticado con USDC balance = 100
-    When el jugador intenta depositar 0 (ZERO_AMOUNT)
+    When el jugador intenta depositar 0 USDC
     Then la transacción revert con error "AmountZero" (custom error on Vault contract)
     And no se actualiza el saldo del jugador
 
   @bdd @auth-siwe
   Scenario: Depósito max_uint256 (precisión decimal completa)
-    Given un jugador con 100000000000000000000000000 USDC (BigInt)
-    When el jugador deposita 100000000000000000000000000 (max precision)
-    Then el vault balance reflects exactly 100_000_000_000_000_000_000_000_000
+    Given un jugador con 999999999999999999999999999 USDC (BigInt)
+    When el jugador deposita 999999999999999999999999999 (max precision)
+    Then el vault balance reflects exactly 999999999999999999999999999
     And no hay truncación ni loss de precisión en el cálculo
 
   @bdd @auth-siwe
   Scenario: Approval de USDC unificada a vault antes de depositar
     Given un jugador "player-42" sin approval previa a vault
-    When el jugador envía tx { to: VAULT_ADDRESS, data: approve(20_000_000n) }
+    And el jugador envía tx { to: VAULT_ADDRESS, data: approve(20000000n) }
     Then el vault approval registra allowance = 20 USDC (6 dec)
     And el jugador ve UI confirmada "Aprobado 20 USDC para CryptoDuels Vault"
     And la UI muestra exactamente 20 USDC (NO símbolo de infinito "∞")
@@ -46,8 +46,8 @@
   @bdd @auth-siwe
   Scenario: Aprobación exacta al monto del depósito
     Given el jugador quiere depositar exactamente 7.5 USDC
-    When se calcula amount in satoshi: parseUnits("7.5", 6) = 7_500_000n
-    Then la approval es exactamente para 7_500_000 (USDC 6 decimales)
+    When se calcula amount in satoshi: parseUnits("7.5", 6) = 7500000n
+    Then la approval es exactamente para 7500000 (USDC 6 decimales)
     And la UI muestra "Aprobar 7.50 USDC" sin redondeo ni truncación
 
   @bdd @auth-siwe
@@ -81,7 +81,7 @@
 
   @bdd @auth-siwe
   Scenario: Depósito simultáneo desde 2 tabs del mismo browser
-    Given un jugador "player-42" con balance = 20 USDC en Redis
+    Given un jugador "player-42" con balance = 20 USDC
     When el jugador envía deposit 15 USDC desde tab 1 Y deposit 15 USDC desde tab 2
     Then la primera tx se confirma (saldo → 5 USDC)
     And la segunda revert con "ERC20InsufficientBalance" (saldo real = 5, no 20)
@@ -89,8 +89,8 @@
 
   @bdd @auth-siwe
   Scenario: Depósito de 1 wei (monto mínimo posible)
-    Given un jugador "player-42" con balance = 0.100001 USDC (100001 satoshis)
-    When el jugador deposita 0.000001 USDC (1 wei satoshi — 1n en BigInt)
+    Given un jugador "player-42" con balance = 0.1 USDC
+    When el jugador deposita 0.000001 USDC (1 wei satoshi)
     Then el deposit se procesa con 1n sin truncación
-    And el nuevo saldo = 99_999n = 0.099999 USDC
-    And se registra { event: "deposit", action: "micro_deposit", amount: 1n, playerId }
+    And el nuevo saldo = 99999n = 0.099999 USDC
+    And se registra { event: "deposit", action: "micro_deposit", playerId }

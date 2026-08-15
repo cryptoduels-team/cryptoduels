@@ -239,11 +239,15 @@ Before(
 
     const { bootBDDRedisWorker }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
       await import('../../apps/worker/tests/bdd-helpers.js');
-    this.state.redisWorker = await bootBDDRedisWorker();
+    this.state.redisWorker = (await bootBDDRedisWorker()) as unknown as {
+      readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue;
+      readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator;
+      readonly cleanup: () => Promise<void>;
+    };
     if (this.state.worker) {
       this.state.worker = {
         ...this.state.worker,
-        matchmaking: this.state.redisWorker.matchmaking,
+        matchmaking: this.state.redisWorker.matchmaking as unknown as typeof this.state.worker['matchmaking'],
       };
     }
   },
