@@ -173,6 +173,12 @@ Before(
     try {
       const bddWorker = await import('../../apps/worker/tests/bdd-helpers.js').then(m => m.bootBDDWorker());
       this.state.worker = bddWorker;
+      // Reset vault state for every scenario — prevents cross-scenario contamination
+      if (typeof bddWorker.vault?.reset === 'function') {
+        bddWorker.vault.reset();
+        // Keep default minWithdrawAmount (1 USDC)
+        bddWorker.vault.minWithdrawAmount = 1_000_000n;
+      }
       // Wire Capa 1 services into testCapa1 for lifecycle scenarios (B2)
       this.state.testCapa1 = {
         duelState: bddWorker.duelState,
