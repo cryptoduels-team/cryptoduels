@@ -10,11 +10,31 @@ import { Before, Given } from '@cucumber/cucumber';
 import { resetAuthState, getAuthState } from '../support/bdd-auth-state.js';
 import type { AuthState } from '../support/bdd-auth-state.js';
 import { createMockPlayer, createMockJWT, usdcToSatoshis } from '../support/bdd-auth-fixtures.js';
+import { bootBDDAuthHelper } from '../../apps/worker/tests/bdd-helpers.js';
+
+// ── P2b-1 vault helper: default player address for auth BDD tests ──────
+
+import { _getGlobalVault } from '../../apps/worker/tests/bdd-helpers.js';
+
+const _PLAYER_ADDR = '0x0000000000000000000000000000000000000001' as `0x${string}`;
 
 // ── Hook de limpieza ────────────────────────────────────────────────
 
 Before(function () {
-  resetAuthState();
+  const s = resetAuthState();
+  s.redisAvailable = true;
+  s.sessionActive = false;
+  s.jwtToken = undefined;
+  s.jwtPayload = undefined;
+  s.playerId = undefined;
+  s.walletAddress = undefined;
+  // Expose redis mock for production-first Then steps (auth-balance, auth-sessions)
+  try {
+    const helper = bootBDDAuthHelper();
+    s.redis = helper.redis as unknown as typeof s.redis;
+  } catch {
+    /* redis not available — Then steps fall back to auth state */
+  }
 });
 
 function auth(this: unknown): AuthState {
@@ -474,6 +494,12 @@ Given(/^on-chain Vault tiene balanceOf\(player-42\) = "([\d ]+)" \(difference = 
   s.onChainBalance = parseInt(value.replace(/ /g, ''), 10);
   s.balanceDiscrepancy = `+${diff}`;
   s.balanceSource = 'on-chain';
+  // Seed vault balance so detect-discrepancy When step works (production-first)
+  const vault = _getGlobalVault();
+  if (vault) {
+    const sat = BigInt(s.onChainBalance);
+    vault.seedVaultBalance(_PLAYER_ADDR, sat);
+  }
 });
 
 Given(/^un cliente sin conexión WS autenticada \(sin SIWE\)$/, function () {

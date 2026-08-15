@@ -116,6 +116,8 @@ export interface AuthState {
 
   // ── BDD helper reference (NEW — bdd-connect-auth-siwe) ────────────
   bddAuthHelper: BDDAuthHelper | undefined;
+  /** Redis mock instance — set by Before hook for production-first BDD checks. */
+  redis: { get(key: string): Promise<string | null>; set(key: string, val: string, ...args: unknown[]): Promise<string> } | undefined;
 }
 
 export function createAuthState(): AuthState {
@@ -210,6 +212,7 @@ export function createAuthState(): AuthState {
     nonceGenerated: undefined,
     nonceConsumedValue: null,
     bddAuthHelper: undefined,
+    redis: undefined,
   };
 }
 

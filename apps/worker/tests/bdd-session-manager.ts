@@ -104,9 +104,39 @@ export class TestableSessionManager {
     this.sessions.clear();
   }
 
+  /** TTL extension tracking for BDD assertions. */
+  private readonly _ttlExtensions = new Map<string, number>();
+
+  extendTTL(address: string, ttlSeconds: number): void {
+    this._ttlExtensions.set(address, ttlSeconds);
+  }
+
+  get ttlExtensions(): ReadonlyMap<string, number> {
+    return this._ttlExtensions;
+  }
+
+  /** Logout: close all connections for an address and track the logout. */
+  logout(address: `0x${string}`): void {
+    const sessionsToRemove: FakeSocket[] = [];
+    for (const [key, ws] of this.sessions.entries()) {
+      if (key === address.toLowerCase()) {
+        if (ws.readyState === 1) {
+          ws.close(1000, 'logout');
+          this.closeEvents.push({ address: address, code: 1000, reason: 'logout' });
+        }
+        sessionsToRemove.push(ws);
+      }
+    }
+    for (const ws of sessionsToRemove) {
+      this.sessions.delete(ws.address?.toLowerCase() ?? '');
+    }
+  }
+
   reset(): void {
     this.sessions.clear();
     this.messagesSent.length = 0;
     this._notificationsByType.clear();
+    this._ttlExtensions.clear();
+    this.closeEvents.length = 0;
   }
 }

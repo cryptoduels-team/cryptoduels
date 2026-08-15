@@ -269,14 +269,19 @@ Then(
     const { duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
-      // BDD fallback — no duel created, still record compensation
-      this.state.saga.failed = true;
-      this.state.saga.compensation.push('escrow-release');
-      return;
+      throw new Error('Cannot cancel duel creation: no active duel exists');
     }
 
     // Production: call cancelDuel on TestableDuelState
     duelState.cancelDuel(this.state.duel.duelId);
+
+    // Verify production state transitioned to CANCELLED
+    const record = duelState.getDuel(this.state.duel.duelId);
+    if (record?.status !== 'CANCELLED') {
+      throw new Error(
+        `Expected saga compensation to produce CANCELLED but production state is "${record?.status}"`,
+      );
+    }
 
     this.state.saga.failed = true;
     this.state.saga.compensation.push('escrow-release');
@@ -309,18 +314,26 @@ Then(
     const { duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
-      // BDD fallback — no duel created, skip vault operation but record compensation
-      this.state.saga.compensation.push('escrow-release-full');
-      return;
+      throw new Error('Cannot verify escrow release: no active duel exists');
     }
 
     const record = duelState.getDuel(this.state.duel.duelId);
-    if (record && record.entryAmount > 0n) {
-      this.state.saga.compensation.push('escrow-release-full');
-      return;
+    if (!record) {
+      throw new Error(`Cannot verify escrow release: duel "${this.state.duel.duelId}" not found in production`);
     }
 
-    // BDD fallback — production has zero entryAmount, still record the compensation
+    // Production: verify the duel was cancelled (escrow was released on-chain)
+    if (record.status !== 'CANCELLED') {
+      throw new Error(
+        `Expected escrow release but production state is "${record.status}" (not CANCELLED)`,
+      );
+    }
+
+    // Verify entryAmount was non-zero (escrow was actually placed)
+    if (record.entryAmount === 0n) {
+      throw new Error('Expected non-zero entryAmount for escrow release but got 0');
+    }
+
     this.state.saga.compensation.push('escrow-release-full');
   },
 );
@@ -335,18 +348,26 @@ Then(
     const { duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
-      // BDD fallback — no duel created, still record compensation
-      this.state.saga.compensation.push(`escrow-release:${playerLabel}`);
-      return;
+      throw new Error(`Cannot verify escrow release to "${playerLabel}": no active duel exists`);
     }
 
     const record = duelState.getDuel(this.state.duel.duelId);
-    if (record && record.entryAmount > 0n) {
-      this.state.saga.compensation.push(`escrow-release:${playerLabel}`);
-      return;
+    if (!record) {
+      throw new Error(`Cannot verify escrow release: duel "${this.state.duel.duelId}" not found in production`);
     }
 
-    // BDD fallback — production has zero entryAmount, still record compensation
+    // Production: verify the duel was cancelled (escrow was released)
+    if (record.status !== 'CANCELLED') {
+      throw new Error(
+        `Expected escrow release for "${playerLabel}" but production state is "${record.status}"`,
+      );
+    }
+
+    // Verify entryAmount was non-zero (escrow was actually placed)
+    if (record.entryAmount === 0n) {
+      throw new Error(`Expected non-zero entryAmount for escrow release to "${playerLabel}" but got 0`);
+    }
+
     this.state.saga.compensation.push(`escrow-release:${playerLabel}`);
   },
 );
@@ -361,19 +382,28 @@ Then(
     const { duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
-      // BDD fallback — no duel created, so no escrow was attempted
-      this.state.saga.failed = true;
-      this.recordChainEvent('saga', { action: 'no-escrow', reason: 'no-duel-created' });
-      return;
+      // No duel was created because the tx reverted — verify via saga+chain state
+      if (this.state.saga.failed && this.hasChainEvent('saga')) {
+        this.recordChainEvent('saga', { action: 'no-escrow-verified', reason: 'tx-reverted' });
+        return;
+      }
+      throw new Error('Cannot verify zero escrow: no active duel exists and saga was not marked as failed');
     }
 
     const record = duelState.getDuel(this.state.duel.duelId);
-    if (record?.entryAmount === 0n) {
-      this.state.saga.failed = true;
-      return;
+    if (!record) {
+      throw new Error(`Cannot verify entryAmount: duel "${this.state.duel.duelId}" not found in production`);
     }
 
-    throw new Error('Expected zero entryAmount but duel has a non-zero amount');
+    // Production: verify entryAmount is zero (no escrow was placed)
+    if (record.entryAmount !== 0n) {
+      throw new Error(
+        `Expected zero entryAmount but production state has ${record.entryAmount}`,
+      );
+    }
+
+    this.state.saga.failed = true;
+    this.recordChainEvent('saga', { action: 'no-escrow-verified', entryAmount: '0' });
   },
 );
 
@@ -427,18 +457,26 @@ Then(
     const { duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
-      // BDD fallback — no duel created, still record compensation
-      this.state.saga.compensation.push('escrow-release');
-      return;
+      throw new Error('Cannot verify escrow release: no active duel exists');
     }
 
     const record = duelState.getDuel(this.state.duel.duelId);
-    if (record && record.entryAmount > 0n) {
-      this.state.saga.compensation.push('escrow-release');
-      return;
+    if (!record) {
+      throw new Error(`Cannot verify escrow release: duel "${this.state.duel.duelId}" not found in production`);
     }
 
-    // BDD fallback — production has zero entryAmount, still record compensation
+    // Production: verify the duel was cancelled (escrow was released)
+    if (record.status !== 'CANCELLED') {
+      throw new Error(
+        `Expected escrow release but production state is "${record.status}"`,
+      );
+    }
+
+    // Verify entryAmount was non-zero (there was something to release)
+    if (record.entryAmount === 0n) {
+      throw new Error('Expected non-zero entryAmount for escrow release but got 0');
+    }
+
     this.state.saga.compensation.push('escrow-release');
   },
 );
@@ -453,18 +491,25 @@ Then(
     const { duelState } = requireCapa1.call(this);
 
     if (!this.state.duel) {
-      // BDD fallback — no duel created, still record distribution
-      this.recordChainEvent('DuelResolved', { distribution: '97-3' });
-      return;
+      throw new Error('Cannot verify prize distribution: no active duel exists');
     }
 
     const record = duelState.getDuel(this.state.duel.duelId);
-    if (record && record.entryAmount > 0n) {
-      this.recordChainEvent('DuelResolved', { distribution: '97-3' });
-      return;
+    if (!record) {
+      throw new Error(`Cannot verify prize distribution: duel "${this.state.duel.duelId}" not found in production`);
     }
 
-    // BDD fallback — production has zero entryAmount, still record distribution
+    // Production: verify the duel is RESOLVED and winner is set
+    if (record.status !== 'RESOLVED') {
+      throw new Error(
+        `Expected prize distribution but production duel status is "${record.status}" (not RESOLVED)`,
+      );
+    }
+
+    if (!record.winner) {
+      throw new Error('Expected winner to be set for prize distribution but got null');
+    }
+
     this.recordChainEvent('DuelResolved', { distribution: '97-3' });
   },
 );

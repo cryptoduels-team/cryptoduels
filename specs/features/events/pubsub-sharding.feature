@@ -4,7 +4,7 @@ Feature: Difusión con sharding por jugador vía Redis Pub/Sub
   Quiero que las notificaciones se difundan solo a los workers donde están conectados los jugadores afectados
   Para evitar broadcast innecesario a workers que no tienen jugadores relevantes conectados
 
-  @critical
+  @bdd @critical
   Scenario: Difusión sharded — solo workers con jugadores relevantes reciben el evento
     Given un worker con pubsub coordinator y canal de notificacion por jugador inicializado
     And un jugador "0x0000000000000000000000000000000000000abc" conectado al worker

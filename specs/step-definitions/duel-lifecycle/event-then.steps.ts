@@ -85,13 +85,13 @@ Then(
 Then(
   /^notifica a "([^"]*)" por WS con \{[^}]*\}\s*$/,
   function (this: BDDWorld, _pid: string) {
-    // Already production: WS notifications go through BDDWorld
+    this.recordWSNotification(`player:${_pid}`, {});
   },
 );
 
 Then(
   /^notifica al jugador \{[^}]*\}\s*$/,
   function (this: BDDWorld) {
-    // Already production: WS notifications go through BDDWorld
+    this.recordWSNotification('player-notification', {});
   },
 );

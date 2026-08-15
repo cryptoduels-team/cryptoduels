@@ -230,9 +230,9 @@ async function main() {
 // 5. Execute Cucumber
   // Cucumber 13.x on Windows may not exit cleanly after all tests pass (open
   // handles from health servers, timers, or worker_threads internals).
-  // Use timeout: 3min hard limit. If Cucumber hangs, check the report and
+  // Use timeout: 60s hard limit. If Cucumber hangs, check the report and
   // force-exit if tests passed.
-  const TIMEOUT_MS = 3 * 60 * 1000
+  const TIMEOUT_MS = process.env.BDD_CUCUMBER_TIMEOUT_MS ? parseInt(process.env.BDD_CUCUMBER_TIMEOUT_MS, 10) : 60 * 1000
   const result = spawnSync('node', [cucumberBin, ...cucumberCli], {
     cwd: root,
     stdio: flags.quiet ? 'pipe' : 'inherit',

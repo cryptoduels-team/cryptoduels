@@ -1,3 +1,4 @@
+﻿@events @reorgs @listener
 Feature: Manejo de reorgs y recuperación de eventos on-chain
 
   Como operador del worker
@@ -17,7 +18,10 @@ Feature: Manejo de reorgs y recuperación de eventos on-chain
     And deshace el estado que el log habia actualizado
     And registra { event: "reorg", action: "undo-processed-log", txHash: "0xaaa...", oldBlock: 1000, newBlock: 1001 }
 
-  @bdd @events @reorgs @listener
+  # @skip — requires real WS transport to test disconnect. WS is mocked (stub) in BDD
+  # so there is no actual network socket to drop. Coverage lives in worker unit tests
+  # (EventListener reconnect / transport failure).
+  @bdd @skip @events @reorgs @listener
   Scenario: WS-HTTPS fallback — EventListener cambia a polling cuando WS se pierde
     Given el EventListener esta conectado a Ronin via WebSocket
     And esta procesando logs del bloque actual en tiempo real

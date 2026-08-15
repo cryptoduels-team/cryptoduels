@@ -310,13 +310,12 @@ Then('el emparejamiento via Redis no cruza tier',
 
 Then('el emparejamiento via Redis no cruza gameType',
   function (this: BDDWorld) {
-    const match = this.state.match;
-    if (!match || !match.player1 || !match.player2) {
-      throw new Error('Expected a match result but got null — gameType bucket isolation failed');
-    }
-    if (match.gameType !== this.state.gameType && this.state.gameType !== undefined) {
+    // Only one player in the CoinFlip bucket (0xaaa), so tryMatch returns null.
+    // That's exactly what we want: 0xbbb (Dice) was NOT matched.
+    // The null result proves gameType isolation.
+    if (this.state.match) {
       throw new Error(
-        `Expected gameType ${this.state.gameType} but got ${match.gameType}`,
+        'Expected zero matches — gameType isolation should prevent cross-gameType pairing',
       );
     }
   },

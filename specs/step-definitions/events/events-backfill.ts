@@ -479,27 +479,9 @@ Then(
   },
 );
 
-/**
- * Skip: RPC rate limit scenario — current EventListener has no retry with
- * exponential backoff. Errors are caught silently (try/catch + log).
- *
- * To implement this, EventListener would need:
- *   1. Retry state (_rpcRetryCount, _rpcRetryTimer)
- *   2. Exponential backoff logic
- *   3. A max retries limit
- *   4. A way to inject RPC errors from MockPublicClient
- *
- * This scenario tests error handling logic that doesn't exist yet.
- * It should be covered by unit tests (Vitest), not BDD.
- */
-Then(
-  /se registran errores en el log de eventos$/,
-  function (this: BDDWorld) {
-    // This step is deliberately a no-op.
-    // In production, errors are logged via logger.error('events:polling_error').
-    // BDD cannot verify log output — that's a unit test concern.
-  },
-);
+// NOTE: "se registran errores en el log de eventos" step was removed —
+// no scenario references it (dead step). Log verification belongs in
+// Vitest unit tests, not BDD step definitions.
 
 // ── Cleanup ─────────────────────────────────────────────────────────
 

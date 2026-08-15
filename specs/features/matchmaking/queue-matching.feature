@@ -1,4 +1,4 @@
-Feature: Emparejamiento FIFO y filtros
+﻿Feature: Emparejamiento FIFO y filtros
   Como jugador que busca duelo
   Quiero que el emparejamiento respete el orden FIFO, filtre por gameType
   y permita emparejamiento cross-tier cuando sea necesario
@@ -6,7 +6,8 @@ Feature: Emparejamiento FIFO y filtros
 
   @bdd
   @c2
-  Scenario: FIFO — primer en cola es primero emparejado
+  @bdd
+Scenario: FIFO — primer en cola es primero emparejado
     Given 3 jugadores ya en cola "TIER_1" instant: P1, P2, P3
     When se intenta emparejar "TIER_1" instant
     Then el match tiene player1 y player2
@@ -15,7 +16,8 @@ Feature: Emparejamiento FIFO y filtros
 
   @bdd
   @c2
-  Scenario: gameType Pong solo empareja con Pong
+  @bdd
+Scenario: gameType Pong solo empareja con Pong
     Given un jugador "0xaaa" se unio a "TIER_1" Pong
     And un jugador "0xbbb" se unio a "TIER_1" Pong
     When se intenta emparejar "TIER_1" Pong
@@ -25,7 +27,8 @@ Feature: Emparejamiento FIFO y filtros
 
   @bdd
   @c2
-  Scenario: gameType diferente no empareja
+  @bdd
+Scenario: gameType diferente no empareja
     Given un jugador "0xaaa" se unio a "TIER_1" Pong
     And un jugador "0xbbb" se unio a "TIER_1" Dice
     When se intenta emparejar "TIER_1" Pong
@@ -35,7 +38,8 @@ Feature: Emparejamiento FIFO y filtros
 
   @bdd
   @c2
-  Scenario: cross-tier empareja TIER_1 con TIER_2
+  @bdd
+Scenario: cross-tier empareja TIER_1 con TIER_2
     Given un jugador "0xaaa" se unio a "TIER_1" instant
     And un jugador "0xbbb" se unio a "TIER_2" instant
     When se intenta emparejar tiered "TIER_1" instant
@@ -44,7 +48,8 @@ Feature: Emparejamiento FIFO y filtros
 
   @bdd
   @c2
-  Scenario: cross-tier prioriza same-tier
+  @bdd
+Scenario: cross-tier prioriza same-tier
     Given 2 jugadores ya en cola "TIER_1" instant: P1, P2
     And un jugador "0xccc" se unio a "TIER_2" instant
     When se intenta emparejar tiered "TIER_1" instant
@@ -55,7 +60,8 @@ Feature: Emparejamiento FIFO y filtros
 
   @bdd
   @c2
-  Scenario: emparejar con solo un jugador no produce match
+  @bdd
+Scenario: emparejar con solo un jugador no produce match
     Given un jugador "0xaaa" se unio a "TIER_1" instant
     When se intenta emparejar "TIER_1" instant
     Then no hay match
@@ -63,7 +69,8 @@ Feature: Emparejamiento FIFO y filtros
 
   @bdd
   @c2
-  Scenario: emparejar cola vacia no produce match
+  @bdd
+Scenario: emparejar cola vacia no produce match
     Given el motor de matchmaking esta vacio
     When se intenta emparejar "TIER_1" instant
     Then no hay match

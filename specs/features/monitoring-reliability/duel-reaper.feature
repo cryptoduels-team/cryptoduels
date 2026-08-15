@@ -6,7 +6,8 @@ Feature: Duel reaper  deteccion de duelos stuck
   Para no dejar fondos bloqueados indefinidamente
 
   @skip
-  Scenario: Reaper detecta duelos que exceden timeout
+  @bdd
+Scenario: Reaper detecta duelos que exceden timeout
     Given un duel reaper con intervalMs=1000, instantTimeoutMs=5000
     And un duelo ACTIVE que tiene 6000ms de antiguedad
     When se ejecuta un tick del reaper
@@ -14,7 +15,8 @@ Feature: Duel reaper  deteccion de duelos stuck
     And verifica el estado on-chain del duelo
 
   @skip
-  Scenario: Reaper self-heals duelo ya resuelto on-chain
+  @bdd
+Scenario: Reaper self-heals duelo ya resuelto on-chain
     Given un duelo ACTIVE in-memory pero RESOLVED on-chain
     When se ejecuta un tick del reaper
     Then el reaper se llama self-heal (RESOLVED on-chain)
@@ -23,7 +25,8 @@ Feature: Duel reaper  deteccion de duelos stuck
     And se registra { event: "reaper", action: "self_heal", duelStatus: "resolved" }
 
   @skip
-  Scenario: Reaper self-heals duelo ya cancelado on-chain
+  @bdd
+Scenario: Reaper self-heals duelo ya cancelado on-chain
     Given un duelo ACTIVE in-memory pero CANCELLED on-chain
     When se ejecuta un tick del reaper
     Then el reaper se llama self-heal (CANCELLED on-chain)
@@ -32,7 +35,8 @@ Feature: Duel reaper  deteccion de duelos stuck
     And se registra { event: "reaper", action: "self_heal", duelStatus: "cancelled" }
 
   @skip
-  Scenario: Reaper no cancela si hay blocks insuficientes
+  @bdd
+Scenario: Reaper no cancela si hay blocks insuficientes
     Given un duelo ACTIVE in-memory con timeout excedido
     And blocksElapsed < reaperEmergencyTimeoutBlocks
     When se ejecuta un tick del reaper
@@ -41,7 +45,8 @@ Feature: Duel reaper  deteccion de duelos stuck
     And se registra { event: "reaper", action: "pending", reason: "soft_timeout" }
 
   @skip
-  Scenario: Reaper cancela emergency tras blocks suficientes
+  @bdd
+Scenario: Reaper cancela emergency tras blocks suficientes
     Given un duelo ACTIVE in-memory con timeout excedido
     And blocksElapsed >= reaperEmergencyTimeoutBlocks
     When se ejecuta un tick del reaper
@@ -53,7 +58,8 @@ Feature: Duel reaper  deteccion de duelos stuck
     And se registra { event: "reaper", action: "emergency_cancel" }
 
   @skip
-  Scenario: Reaper tiene per-duel error isolation
+  @bdd
+Scenario: Reaper tiene per-duel error isolation
     Given 3 duelos stale
     When uno falla con error de RPC
     Then los otros 2 duelos se procesan normalmente
@@ -61,14 +67,16 @@ Feature: Duel reaper  deteccion de duelos stuck
     And el error no bloquea el tick (finally cleanup)
 
   @skip
-  Scenario: Reaper no procesa si no hay duelos activos
+  @bdd
+Scenario: Reaper no procesa si no hay duelos activos
     Given no hay duelos activos
     When se ejecuta un tick del reaper
     Then el reaper retorna temprano (sin procesar nada)
     And no se hacen llamadas a on-chain
 
   @skip
-  Scenario: Reaper valida config al construir
+  @bdd
+Scenario: Reaper valida config al construir
     Given un reaper config con reaperIntervalMs=0
     When se construye el reaper
     Then se lanza error "reaperIntervalMs must be positive"
@@ -82,13 +90,15 @@ Feature: Duel reaper  deteccion de duelos stuck
     Then se lanza error "reaperEmergencyTimeoutBlocks must be positive"
 
   @skip
-  Scenario: Reaper start es idempotente
+  @bdd
+Scenario: Reaper start es idempotente
     Given un duel reaper sin interval
     When se llama start() dos veces
     Then solo se crea un interval (idempotente)
 
   @skip
-  Scenario: Reaper stop es idempotente
+  @bdd
+Scenario: Reaper stop es idempotente
     Given un duel reaper con interval activo
     When se llama stop() dos veces
     Then el segundo stop no tiene efecto (idempotente)

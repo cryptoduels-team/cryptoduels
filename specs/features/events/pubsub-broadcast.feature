@@ -4,7 +4,7 @@ Feature: Difusión de eventos on-chain via Redis Pub/Sub
   Quiero que las notificaciones de eventos on-chain se difundan entre todos los workers en ejecucion
   Para que cada worker pueda avisar a los jugadores conectados a su instancia, aunque el evento se haya procesado en otro worker
 
-  @critical
+  @bdd @critical
   Scenario: Difusión de notificacion de emparejamiento entre workers
     Given un worker con pubsub coordinator inicializado
     And un jugador "0x0000000000000000000000000000000000000abc" conectado al worker y en cola TIER_1
@@ -15,7 +15,7 @@ Feature: Difusión de eventos on-chain via Redis Pub/Sub
     And el worker que maneja jugador 2 deberia notificar con mensaje de emparejamiento en su sesion WS
     And deberia registrarse evento de difusion de emparejamiento
 
-  @critical
+  @bdd @critical
   Scenario: Difusión de notificacion de resolucion de duelo entre workers
     Given un worker con pubsub coordinator inicializado
     And un jugador "0x0000000000000000000000000000000000000abc" conectado al worker en duelo activo
@@ -25,6 +25,7 @@ Feature: Difusión de eventos on-chain via Redis Pub/Sub
     And el worker que maneja jugador 1 deberia notificar resultado de duelo en su sesion WS
     And el worker que maneja jugador 2 deberia notificar resultado de duelo en su sesion WS
 
+  @bdd
   Scenario: Difusión de notificacion de balance actualizado entre workers
     Given un worker con pubsub coordinator inicializado
     And un jugador "0x0000000000000000000000000000000000000abc" conectado al worker y en cola TIER_1
