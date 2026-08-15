@@ -297,6 +297,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
       player2: p2.address,
       tierId,
       gameType: resolvedGameType,
+      crossTier: false,
     };
   }
 

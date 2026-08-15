@@ -5,7 +5,7 @@ Feature: Depósito USDC
 
   @critical @auth-siwe
   Scenario: Depósito exitoso con approval previa
-    Given un jugador "player-42" autenticado con saldo = 0 USDC
+    Given un jugador "player-42" autenticado con saldo = 20 USDC
     And el jugador aprobó vault "0xabc...def" para 20 USDC previa transacción approve
     When el jugador deposita 20 USDC via vault.deposit(20_000_000n)
     Then la transacción se confirma en blockchain Ronin

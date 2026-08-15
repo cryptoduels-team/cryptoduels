@@ -52,7 +52,7 @@ Given(
 );
 
 /**
- * Given un retry config: maxRetries=N, baseDelayMs=N
+ * Given un retry config: maxRetries=N, baseDelayMs=N (exactly 2 params)
  */
 Given(
   /un retry config: maxRetries=(\d+), baseDelayMs=(\d+)$/,

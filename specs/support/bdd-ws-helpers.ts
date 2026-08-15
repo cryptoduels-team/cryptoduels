@@ -77,7 +77,7 @@ export function createFakeWs(address: string): FakeWs {
     lastAuthValidation: Date.now(),
     readyState: 1,
     close: createMockFn(() => {
-      (fakeWs as Record<string, unknown>).readyState = 3;
+      (Object.assign(fakeWs as unknown as Record<string, unknown>, { readyState: 3 }) as Record<string, unknown>);
     }),
     ping: createMockFn(),
     send: ((data: string) => {

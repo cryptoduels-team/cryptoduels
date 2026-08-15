@@ -261,6 +261,13 @@ export class EventListener {
 
     try {
       await this._replayMissedEventsInner();
+    } catch (err) {
+      // Non-fatal: if RPC fails during replay, start() continues to the polling
+      // loop so the worker can still pick up new events. The polling loop will
+      // retry the missed events on subsequent ticks.
+      logger.error('events:replay_failed_continue_polling', {
+        error: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       clearTimeout(timeoutId);
     }

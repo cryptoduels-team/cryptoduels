@@ -70,6 +70,40 @@ Given(
     if (this.state.worker) {
       await this.state.worker.matchmaking.clear();
     }
+    // Reset C2 state used by scenarios that need player-specific setup
+    this.state.tier = 1;
+    this.state.gameType = undefined;
+    this.state.lastErrorCode = null;
+    this.state.inQueue = false;
+  },
+);
+
+/** Given multiple players already joined a queue (C2 pattern). */
+Given(
+  /(\d+) jugadores "([^"]+)" y "([^"]+)" se unieron a "([^"]+)" instant$/,
+  async function (this: BDDWorld, countStr: string, addr1: string, addr2: string, tierName: string) {
+    if (!this.state.worker) {
+      throw new Error('BDD worker not booted');
+    }
+    const tierId = parseInt(tierName.replace('TIER_', ''), 10);
+    const count = parseInt(countStr, 10);
+    // Join both players to the queue
+    const padded1 = addr1.padEnd(42, '0');
+    const addr1p = padded1.toLowerCase() as `0x${string}`;
+    await this.state.worker.matchmaking.addPlayer(addr1p, tierId, undefined);
+    const padded2 = addr2.padEnd(42, '0');
+    const addr2p = padded2.toLowerCase() as `0x${string}`;
+    await this.state.worker.matchmaking.addPlayer(addr2p, tierId, undefined);
+  },
+);
+
+/** Given: fake timeout elapsed — no-op in BDD (see unit tests for timing). */
+Given(
+  /se espera a que pase \d+ segundos sin match$/,
+  function (this: BDDWorld) {
+    // Fake-timer step — in BDD the timeout is treated as elapsed.
+    // The next step will call tryMatchTiered which should see expired
+    // wait time and fall back to cross-tier matching.
   },
 );
 
@@ -112,6 +146,23 @@ Given(
       const addr = `0x${'a'.padEnd(40, String.fromCharCode(97 + (i % 26)))}`;
       const padded = addr.padEnd(42, '0');
       const address = padded.toLowerCase() as `0x${string}`;
+      await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
+    }
+  },
+);
+
+/** Given N players in queue by name (C2 scenario pattern). */
+Given(
+  /(\d+) jugadores en cola "([^"]+)" instant: .+$/,
+  async function (this: BDDWorld, countStr: string, tierName: string) {
+    if (!this.state.worker) {
+      throw new Error('BDD worker not booted');
+    }
+    const tierId = parseInt(tierName.replace('TIER_', ''), 10);
+    const count = parseInt(countStr, 10);
+    for (let i = 0; i < count; i++) {
+      const name = (i + 1).toString().padStart(40, '0');
+      const address = `0x${name}` as `0x${string}`;
       await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
     }
   },

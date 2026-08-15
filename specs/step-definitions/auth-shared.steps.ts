@@ -21,6 +21,22 @@ function auth(this: unknown): AuthState {
   return getAuthState();
 }
 
+/**
+ * Sync auth state balances into vault for BDD tests.
+ * Called after any Given step that sets usdcBalance or redisBalance.
+ */
+function vaultSync(vault: any, playerAddr: `0x${string}`, usdcBalance: number, vaultBalance: number): void {
+   if (typeof usdcBalance === 'number') {
+      vault.seedUsdcBalance(playerAddr, BigInt(usdcBalance * 1_000_000));
+     }
+    if (typeof vaultBalance === 'number') {
+      const currentVaultBal = vault.getBalance ? Number(vault.getBalance(playerAddr)) / 1_000_000 : undefined;
+if (currentVaultBal === undefined || currentVaultBal === 0 || Number.isNaN(currentVaultBal)) {
+        vault.seedVaultBalance(playerAddr, BigInt(vaultBalance * 1_000_000));
+      }
+    }
+  }
+
 // ── Given: Auth base ────────────────────────────────────────────────
 
 Given(/^un jugador que no está autenticado$/, function () {
@@ -275,11 +291,17 @@ Given(/^un jugador tiene 2 cuentas en su wallet: account 0 y account 1$/, functi
 // ── Given: Deposit ──────────────────────────────────────────────────
 
 Given(/^un jugador "([^"]+)" autenticado con saldo = (\d+) USDC$/, function (playerId: string, amount: string) {
+  const amountNum = parseInt(amount, 10);
   const s = auth();
   s.playerId = playerId;
   s.sessionActive = true;
   s.jwtToken = createMockJWT(playerId);
-  s.usdcBalance = parseInt(amount, 10);
+  s.usdcBalance = amountNum;
+  // Sync to vault so deposit step works (vault.seedUsdcBalance + seedVaultBalance)
+  const vw = (this as any)?.state?.worker?.vault as any;
+  if (vw && s.walletAddress) {
+    vaultSync(vw, s.walletAddress as `0x${string}`, amountNum, amountNum);
+  }
 });
 
 Given(/^el jugador aprobó vault "([^"]+)" para (\d+) USDC previa transacción approve$/, function (vaultAddress: string, amount: string) {
@@ -289,16 +311,26 @@ Given(/^el jugador aprobó vault "([^"]+)" para (\d+) USDC previa transacción a
 });
 
 Given(/^un jugador "([^"]+)" con USDC balance en wallet = (\d+) USDC$/, function (playerId: string, amount: string) {
+  const amountNum = parseInt(amount, 10);
   const s = auth();
   s.playerId = playerId;
-  s.usdcBalance = parseInt(amount, 10);
+  s.usdcBalance = amountNum;
+  // Sync to vault so deposit step works
+  const vw = (this as any)?.state?.worker?.vault as any;
+  if (vw) vaultSync(vw, '0x0000000000000000000000000000000000000001' as `0x${string}`, amountNum, 0);
 });
 
 Given(/^un jugador "([^"]+)" autenticado con USDC balance = (\d+)$/, function (playerId: string, amount: string) {
+  const amountNum = parseInt(amount, 10);
   const s = auth();
   s.playerId = playerId;
   s.sessionActive = true;
-  s.usdcBalance = parseInt(amount, 10);
+  s.usdcBalance = amountNum;
+  // Sync to vault so deposit step works
+  const vw = (this as any)?.state?.worker?.vault as any;
+  if (vw && s.walletAddress) {
+    vaultSync(vw, s.walletAddress as `0x${string}`, amountNum, amountNum);
+  }
 });
 
 Given(/^un jugador con (\d+) USDC \(BigInt\)$/, function (amount: string) {
@@ -360,18 +392,27 @@ Given(/^un jugador "([^"]+)" con balance = ([\d.]+) USDC \((\d+) satoshis\)$/, f
 // ── Given: Withdraw ─────────────────────────────────────────────────
 
 Given(/^un jugador "([^"]+)" con saldo = ([\d.]+) USDC$/, function (playerId: string, amount: string) {
+  const amountNum = parseFloat(amount);
   const s = auth();
   s.playerId = playerId;
-  s.redisBalance = parseFloat(amount);
-  s.availableBalance = parseFloat(amount);
+  s.redisBalance = amountNum;
+  s.availableBalance = amountNum;
+  const vw = (this as any)?.state?.worker?.vault as any;
+  if (vw) vaultSync(vw, '0x0000000000000000000000000000000000000001' as `0x${string}`, amountNum, amountNum);
+  // Also set auth usdcBalance for auth-then "exterior balance" checks
+  s.usdcBalance = amountNum;
 });
 
 Given(/^un jugador "([^"]+)" con saldo = ([\d.]+) USDC \(([\d_]+)\)$/, function (playerId: string, usdc: string, satoshis: string) {
+  const usdcNum = parseFloat(usdc);
   const s = auth();
   s.playerId = playerId;
-  s.redisBalance = parseFloat(usdc);
-  s.availableBalance = parseFloat(usdc);
+  s.redisBalance = usdcNum;
+  s.availableBalance = usdcNum;
   s.withdrawSatoshis = BigInt(satoshis.replace(/_/g, ''));
+  // Sync to vault
+  const vw = (this as any)?.state?.worker?.vault as any;
+  if (vw) vaultSync(vw, '0x0000000000000000000000000000000000000001' as `0x${string}`, usdcNum, usdcNum);
 });
 
 Given(/^el jugador intentó retirar (\d+) USDC pero el tx no confirmó \(timeout\)$/, function (amount: string) {

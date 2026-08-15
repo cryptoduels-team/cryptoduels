@@ -40,17 +40,21 @@ export class TestableVault {
   private usdcBalances: Map<string, bigint> = new Map();
   private inDuelMap: Map<string, boolean> = new Map();
   private pendingDeposits: Map<string, bigint> = new Map();
-  readonly minWithdrawAmount: bigint = 1_000_000n; // default 1 USDC (6 decimales)
+  minWithdrawAmount: bigint = 1_000_000n; // default 1 USDC (6 decimales)
   private depositListeners: Array<(player: `0x${string}`, amount: bigint) => void> = [];
   private withdrawListeners: Array<(player: `0x${string}`, amount: bigint) => void> = [];
 
   /** Semilla balanza USDC del jugador (wallet exterior antes del depósito). */
   seedUsdcBalance(player: `0x${string}`, amount: bigint): void {
+    const id = (this as any)._id;
+    if (id) console.log(`[vault] id=${id} seedUsdcBalance(${player}, ${amount})`);
     this.usdcBalances.set(player, amount);
   }
 
   /** Semilla balanza del jugador en vault (saldo después de depósito). */
   seedVaultBalance(player: `0x${string}`, amount: bigint): void {
+    const id = (this as any)._id;
+    if (id) console.log(`[vault] id=${id} seedVaultBalance(${player}, ${amount})`);
     this.vaultBalances.set(player, amount);
   }
 
@@ -118,6 +122,10 @@ export class TestableVault {
   }
 
   async deposit(amount: bigint, player: `0x${string}`): Promise<VaultResult> {
+    const id = (this as any)._id;
+    if (id && amount === 10000000n) {
+      console.log(`[vault] id=${id} deposit(${amount}) BEFORE usdcBal=${this.usdcBalances.get(player)} vaultBal=${this.vaultBalances.get(player)}`);
+    }
     if (amount === 0n) {
       throw new ZeroAmountError();
     }

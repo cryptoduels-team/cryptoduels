@@ -27,9 +27,16 @@ export interface SentMessageRecord {
 
 // ── TestableSessionManager ──────────────────────────────────────────────────
 
+export interface CloseEventRecord {
+  readonly address: `0x${string}`;
+  readonly code: number;
+  readonly reason: string;
+}
+
 export class TestableSessionManager {
   private readonly sessions = new Map<string, FakeSocket>();
   readonly messagesSent: SentMessageRecord[] = [];
+  readonly closeEvents: CloseEventRecord[] = [];
   private readonly _notificationsByType = new Map<string, number>();
 
   /** Map exposed for BDD assertions (readonly view). */
@@ -90,6 +97,8 @@ export class TestableSessionManager {
     for (const ws of this.sessions.values()) {
       if (ws.readyState === 1 /* OPEN */) {
         ws.close(code, reason);
+        // Store close event for BDD assertions
+        this.closeEvents.push({ address: ws.address as `0x${string}`, code, reason });
       }
     }
     this.sessions.clear();

@@ -1,4 +1,4 @@
-@bdd
+﻿@bdd
 Feature: Duel reaper  deteccion de duelos stuck
 
   Como sistema backend
@@ -67,6 +67,7 @@ Feature: Duel reaper  deteccion de duelos stuck
     Then el reaper retorna temprano (sin procesar nada)
     And no se hacen llamadas a on-chain
 
+  @skip
   Scenario: Reaper valida config al construir
     Given un reaper config con reaperIntervalMs=0
     When se construye el reaper

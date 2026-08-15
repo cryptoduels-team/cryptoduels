@@ -14,8 +14,8 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.ts';
-import { buildDefaultSiweMessage } from '../../support/bdd-auth-fixtures.ts';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { buildDefaultSiweMessage } from '../../support/bdd-auth-fixtures.js';
 
 /**
  * When the player signs a SIWE message.
@@ -36,7 +36,7 @@ When(
     }
 
     // Production: register player session so notifyPlayer works later
-    const { createFakeSocket } = await import('../../../apps/worker/tests/bdd-fake-ws.ts');
+    const { createFakeSocket } = await import('../../../apps/worker/tests/bdd-fake-ws.js');
     const ws = createFakeSocket();
     this.state.scenario?.registerPlayer(this.state.player1.address, ws);
 

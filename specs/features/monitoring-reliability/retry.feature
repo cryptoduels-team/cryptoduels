@@ -30,16 +30,15 @@ Feature: Retry con backoff exponencial
 
   @skip
   Scenario: Retry respeta maxDelayMs (cap)
-    Given un retry config: baseDelayMs=200, maxDelayMs=1000
-    When se ejecutan multiples retries consecutivos
+    Given un retry config: maxRetries=10, baseDelayMs=500, maxDelayMs=1000
+    When se ejecuta una funcion que falla en el primer intento
     Then cada delay nunca supera maxDelayMs (1000ms)
-    And el jitter decorrelado se aplica pero se captea
+    And el retry agota los 10 reintentos (11 intentos total)
 
-  @skip
   Scenario: Retry con AbortSignal puede cancelar
     Given un retry config con AbortSignal
     When se cancela el signal durante el retry
-    Then el retry lanza el error de cancelacion
+    And el retry lanza el error de cancelacion
     And no se realizan mas intentos
 
   Scenario: isTransientError detecta errores de red

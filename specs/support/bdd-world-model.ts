@@ -207,6 +207,8 @@ export interface BDDWorldState {
   wsBackoff: { attempt: number; baseDelayMs: number; maxDelayMs: number; lastDelayMs: number | null } | null;
   /** Redis-backed worker (for @redis tag scenarios). */
   redisWorker: { readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue; readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator; readonly cleanup: () => Promise<void> } | null;
+  /** Congestion detection: tier that triggered congestion (C4). */
+  congestionDetected: string | null;
   // ── Auth SIWE fields (bdd-connect-auth-siwe) ─────────────────────
   authResult: { success: boolean; address?: `0x${string}` } | undefined;
   verifierMessage: string | undefined;
@@ -387,6 +389,8 @@ export class BDDWorld extends World {
       fakeTimersInstalled: false,
       wsBackoff: null,
       redisWorker: null,
+      // ── Congestion detection ───────────────────────────────────
+      congestionDetected: null,
       // ── Auth SIWE fields ──────────────────────────────────────
       authResult: undefined,
       verifierMessage: undefined,
