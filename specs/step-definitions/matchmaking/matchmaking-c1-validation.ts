@@ -16,20 +16,31 @@ import { resolveGameType } from './matchmaking-shared.js';
 
 // ── BDD-only helper: put a player in inDuel state for tests ─────
 
-/** BDD-only private-field access for inDuel state (name-mangling tolerant). */
-interface MatchmakingQueueTestAccess {
+/**
+ * Type guard for matchmaker queues that expose private inDuel/state fields.
+ * Name-mangling tolerant (works with/without __ prefix).
+ */
+function isTestableQueue(
+  queue: IMatchmakingQueue,
+): queue is IMatchmakingQueue & {
   __inDuel?: Map<string, { tierId: number; gameType: number; partner: string }>;
   inDuel?: Map<string, { tierId: number; gameType: number; partner: string }>;
   __matchedPlayers?: Set<string>;
   matchedPlayers?: Set<string>;
   __playerQueues?: Map<string, string>;
   playerQueues?: Map<string, string>;
+} {
+  return queue != null && typeof queue === 'object';
 }
 
 /**
  * BDD-only: manually put a player in inDuel status.
  * This is required because clearDuel(p2) also clears p1 (partner)
  * from the inDuel map. We need p1 to be inDuel but NOT in queue.
+ *
+ * TODO: Replace with a proper test accessor on IMatchmakingQueue.
+ * Currently reads private fields via name-mangling check (brittle
+ * against renames). Better: expose setInDuel(player, pair) test method.
  */
 function putInDuelForBDD(
   queue: IMatchmakingQueue,
@@ -37,26 +48,17 @@ function putInDuelForBDD(
   tierId: number,
   partner: `0x${string}`,
 ): void {
-  const q = queue as unknown as MatchmakingQueueTestAccess;
-  // Check if inDuel field exists (name-mangling: __inDuel or inDuel)
-  const inDuelKey: keyof MatchmakingQueueTestAccess = q.__inDuel
-    ? '__inDuel'
-    : 'inDuel';
-  const mpKey: keyof MatchmakingQueueTestAccess = q.__matchedPlayers
-    ? '__matchedPlayers'
-    : 'matchedPlayers';
-  const pqKey: keyof MatchmakingQueueTestAccess = q.__playerQueues
-    ? '__playerQueues'
-    : 'playerQueues';
-  if (inDuelKey in q && q[inDuelKey]) {
-    q[inDuelKey].set(address, { tierId, gameType: 0, partner });
-    if (mpKey in q && q[mpKey]) {
-      q[mpKey].add(address);
-    }
-  }
-  // Also remove from playerQueues (the engine checks playerQueues first)
-  if (pqKey in q && q[pqKey]) {
-    q[pqKey].delete(address);
+  if (!isTestableQueue(queue)) return;
+
+  // Determine field names (works with or without __ prefix)
+  const inDuelMap = queue.__inDuel ?? queue.inDuel;
+  const matchedSet = queue.__matchedPlayers ?? queue.matchedPlayers;
+  const playerQueues = queue.__playerQueues ?? queue.playerQueues;
+
+  if (inDuelMap && matchedSet && playerQueues) {
+    inDuelMap.set(address, { tierId, gameType: 0, partner });
+    matchedSet.add(address);
+    playerQueues.delete(address);
   }
 }
 
