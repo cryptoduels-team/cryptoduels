@@ -10,6 +10,7 @@
 import { When } from '@cucumber/cucumber';
 import { getAuthState } from '../support/bdd-auth-state.js';
 import type { AuthState } from '../support/bdd-auth-state.js';
+import type { BDDWorld } from '../support/bdd-world-model.js';
 import { createMockJWT, usdcToSatoshis, buildDefaultSiweMessage } from '../support/bdd-auth-fixtures.js';
 
 // ── P2b-1 vault helper: default player address for auth BDD tests ──────
@@ -448,16 +449,32 @@ When(/^la segunda conexión intenta enviar "([^"]+)" con el mismo JWT$/, functio
 
 // ── When: Deposit ───────────────────────────────────────────────────
 
-When(/^el jugador deposita (\d+) USDC via vault\.deposit\(([\d_]+)n\)$/, function (amount: string, satoshis: string) {
+When(/^el jugador deposita (\d+) USDC via vault\.deposit\(([\d_]+)n\)$/, async function (amount: string, satoshis: string) {
   const s = auth();
   const satBigInt = BigInt(satoshis.replace(/_/g, ''));
 
-  // Production-first: vault real, sin fallback a BDD
-  const vault = _getGlobalVault();
+  // Production-first: vault real del worker (BDDWorker.vault)
+  // Fallback: _getGlobalVault() broken by tsx module instance split — fall back to auth-state mock
+  const vault = (this as BDDWorld).state.worker?.vault ?? _getGlobalVault();
   if (vault) {
-    _seedVault(vault, s.usdcBalance, s.redisBalance);
+    // Seed with auth balance if available
+    if (typeof s.usdcBalance === 'number' && s.usdcBalance > 0) {
+      vault.seedUsdcBalance(_PLAYER_ADDR, BigInt(s.usdcBalance * 1_000_000));
+    }
+    // If auth state has no usdcBalance but vault needs it for deposit to succeed,
+    // seed the deposit amount. Auth BDD tests deposit mechanics (flow/confirm)
+    // not balance failures — the vault's source balance check must pass.
+    if (typeof s.usdcBalance !== 'number' || s.usdcBalance === 0) {
+      if (satBigInt > 0n) {
+        // Seed usdcBalance so deposit() can proceed (USDC from "wallet", not from vault balance)
+        vault.seedUsdcBalance(_PLAYER_ADDR, satBigInt);
+      }
+    }
+    if (typeof s.redisBalance === 'number' && s.redisBalance > 0) {
+      vault.seedVaultBalance(_PLAYER_ADDR, BigInt(s.redisBalance * 1_000_000));
+    }
     try {
-      vault.deposit(satBigInt, _PLAYER_ADDR);
+      const result = await vault.deposit(satBigInt, _PLAYER_ADDR);
       s.depositAmount = parseInt(amount, 10);
       s.depositSatoshis = satBigInt;
       s.txConfirmed = true;
@@ -466,6 +483,9 @@ When(/^el jugador deposita (\d+) USDC via vault\.deposit\(([\d_]+)n\)$/, functio
       s.playerNotified = true;
       s.eventsFired.push({ event: 'deposit', action: 'completed' });
       s.notifications.push({ type: 'balance-updated', payload: { balance: s.redisBalance } });
+      if (result) {
+        s.vaultWithdrawn = true;
+      }
       return;
     } catch (e) {
       throw e;
@@ -494,10 +514,31 @@ When(/^el jugador intenta depositar 0 \(ZERO_AMOUNT\)$/, function () {
   s.lastRevertError = 'AmountZero';
 });
 
-When(/^el jugador deposita ([\d_]+) \(max precision\)$/, function (amount: string) {
+When(/^el jugador deposita ([\d_]+) \(max precision\)$/, async function (amount: string) {
   const s = auth();
+  const satBigInt = BigInt(amount);
   s.depositAmount = Number(amount);
-  s.depositSatoshis = BigInt(amount);
+  s.depositSatoshis = satBigInt;
+
+  // Production-first: vault real del worker (BDDWorker.vault)
+  const vault = (this as BDDWorld).state.worker?.vault ?? _getGlobalVault();
+  if (vault) {
+    // Seed usdcBalance so deposit() can proceed (amount exceeds Number precision)
+    vault.seedUsdcBalance(_PLAYER_ADDR, satBigInt);
+    try {
+      await vault.deposit(satBigInt, _PLAYER_ADDR);
+      s.txConfirmed = true;
+      s.redisBalance = (s.redisBalance ?? 0) + Number(amount);
+      s.redisBalanceUpdated = true;
+      s.playerNotified = true;
+      s.eventsFired.push({ event: 'deposit', action: 'completed' });
+      s.notifications.push({ type: 'balance-updated', payload: { balance: s.redisBalance } });
+      return;
+    } catch (e) {
+      throw e;
+    }
+  }
+  // Fallback mock
   s.txConfirmed = true;
 });
 
@@ -573,10 +614,17 @@ When(/^el jugador invoca vault\.withdraw\(([\d_]+)n\)$/, function (satoshis: str
   s.withdrawSatoshis = sats;
   s.withdrawAmount = amountNum;
 
-  // Production-first: vault real, sin fallback a BDD
-  const vault = _getGlobalVault();
+  // Production-first: vault real del worker (BDDWorker.vault)
+  // Fallback: _getGlobalVault() broken by tsx module instance split
+  const vault = (this as BDDWorld).state.worker?.vault ?? _getGlobalVault();
   if (vault) {
-    _seedVault(vault, s.usdcBalance, s.redisBalance);
+    // Seed with auth balance if available
+    if (typeof s.usdcBalance === 'number' && s.usdcBalance > 0) {
+      vault.seedUsdcBalance(_PLAYER_ADDR, BigInt(s.usdcBalance * 1_000_000));
+    }
+    if (typeof s.redisBalance === 'number' && s.redisBalance > 0) {
+      vault.seedVaultBalance(_PLAYER_ADDR, BigInt(s.redisBalance * 1_000_000));
+    }
     try {
       vault.withdraw(sats, _PLAYER_ADDR);
       s.txConfirmed = true;

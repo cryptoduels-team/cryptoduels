@@ -31,7 +31,7 @@ Feature: Autenticación SIWE
     Then el worker rechaza la autenticación con error { errorCode: "MESSAGE_EXPIRED" }
     And no se crea sesión ni se emite token
 
-  @critical
+  @critical @auth-siwe
   Scenario: Login desde IP nueva (re-autenticación requerida)
     Given un jugador autenticado con sesión activa desde IP "10.0.0.1"
     When el jugador intenta autenticar desde IP "10.0.2.42"
@@ -54,12 +54,14 @@ Feature: Autenticación SIWE
     Then el worker verifica y marca nonce como consumido
     And el worker emite JWT con TTL 15 min
 
+  @auth-siwe
   Scenario: Nonce expirado antes de firma del jugador
     Given un trabajador envía nonce "nonce-old" con TTL expirado
     When el jugador firma y envía la respuesta
     Then el worker rechaza { errorCode: "NONCE_EXPIRED" }
     And el worker emite un nuevo nonce al jugador
 
+  @auth-siwe
   Scenario: Login con Ronin Waypoint JWT
     Given un jugador que usa Waypoint (keyless) en lugar de MetaMask
     And el jugador inicia sesión con email a través del flujo Waypoint Headless
@@ -68,6 +70,7 @@ Feature: Autenticación SIWE
     Then el worker deriva playerId del wallet address y emite JWT con exp 15m
     And se registra { event: "auth", action: "waypoint_login", playerId }
 
+  @auth-siwe
   Scenario: JWT Waypoint expirado
     Given un jugador autenticado con Waypoint JWT
     And el JWT expiró hace 5 min
@@ -75,6 +78,7 @@ Feature: Autenticación SIWE
     Then el worker rechaza con 401 { errorCode: "TOKEN_EXPIRED" }
     And el jugador debe refrescar su sesión con nuevo JWKS
 
+  @auth-siwe
   Scenario: JWKS key rotation durante sesión activa
     Given una key de JWKS fue invalidada hace 30 días (debería rotar cada 6 sem)
     When un jugador nuevo intenta autenticar con Waypoint firmada por key antigua "key-rotate-2024-q4"
@@ -89,6 +93,7 @@ Feature: Autenticación SIWE
     Then el worker acepta la firma si el contrato devuelve "0x1626ba7e"
     And emite JWT { playerId, wallet: "0x..." } como autenticación válida
 
+  @auth-siwe
   Scenario: Intentar autenticar sin wallet conectada
     Given un jugador que no conectó su wallet
     When el jugador intenta autenticar vía WS "authenticate" message
@@ -100,6 +105,7 @@ Feature: Autenticación SIWE
     When el mensaje SIWE tiene chainId 2026 (Ronin) pero wallet envía firma desde Mainnet
     Then el worker rechaza { errorCode: "WRONG_CHAIN" } indicando que debe conectar Ronin Mainnet/Testnet
 
+  @auth-siwe
   Scenario: Usuario con múltiples cuentas (account 0 vs account 1)
     Given un jugador tiene 2 cuentas en su wallet: account 0 y account 1
     When account 1 se autentica con address "0x111...222"

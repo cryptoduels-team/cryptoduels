@@ -33,6 +33,7 @@ const MODULE_PATHS = {
   auth:         ['authentication'],
   resilience:   ['resilience'],
   game_resolution: ['game-resolution'],
+  monitoring_reliability: ['monitoring-reliability'],
 }
 
 // ── Helpers ────────────────────────────────────────────────────────
@@ -137,6 +138,9 @@ function parseFlags(argv) {
 
 // ── Main ───────────────────────────────────────────────────────────
 
+// Resolve cucumber CLI from installed node_modules (CWD must be root)
+const cucumberBin = join(__dirname, '..', 'node_modules', '@cucumber', 'cucumber', 'bin', 'cucumber.js')
+
 async function main() {
   const flags = parseFlags(process.argv)
 
@@ -178,14 +182,15 @@ async function main() {
   const featurePaths = filtered.map((f) => f.replace(root + sep, ''))
 
   // 4. Build cucumber args
-  // Note: --require-module tsx enables TS support. Cucumber's --require-module
-  // requires tsx to be installed as a dependency (which it is).
+  // CWD: root ensures relative --require paths resolve correctly.
+  // Parallel workers (worker_threads) on Windows inherit a broken CWD
+  // from Cucumber 13.x — disable to avoid tsx resolution failures.
   const cucumberCli = [
-    // Config file (lives in specs/, not repo root)
+    // Config file (lives in specs/, use relative so CWD resolution works)
     '--config', 'specs/cucumber.json',
-    // TypeScript loader
+    // TypeScript loader must come before any TS require
     '--require-module', 'tsx',
-    // World + hooks + support
+    // World + hooks + support  (relative paths resolved against CWD=repo root)
     '--require', 'specs/support/bdd-setup.ts',
     '--require', 'specs/support/hooks.ts',
     '--require', 'specs/support/bdd-fixture-helpers.ts',
@@ -196,7 +201,7 @@ async function main() {
     // BDD bridge helpers
     '--require', 'apps/worker/tests/bdd-helpers.ts',
     // Tags filter (matches cucumber.json but passed explicitly for reliability)
-    '--tags', '(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @chess or @game-resolution) and not @skip',
+    '--tags', '(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @auth-siwe or @chess or @game-resolution) and not @skip',
     // Non-strict: undefined/ambiguous steps are warnings, not errors
     // (pre-existing undefined steps in other feature files cause false failures)
     '--no-strict',
@@ -209,27 +214,21 @@ async function main() {
     ...featurePaths,
     // Tags override
     ...(flags.tags ? ['--tags', flags.tags] : []),
-    // Parallel workers
-    ...(flags.parallel > 0 ? ['--parallel', String(flags.parallel)] : []),
   ]
 
-  const cucumberBin = join(root, 'node_modules', '@cucumber', 'cucumber', 'bin', 'cucumber.js')
+  // NOTE: --parallel is intentionally disabled on Windows (worker_threads CWD
+  // bug). For CI parallelism use the CI's own parallelism:
+  //   node scripts/run-bdd.mjs --shard 1/4
+  //   node scripts/run-bdd.mjs --shard 2/4
+  //   node scripts/run-bdd.mjs --shard 3/4
+  //   node scripts/run-bdd.mjs --shard 4/4
 
-  // Ensure reports directory exists (Cucumber writes to it but won't create it)
-  await mkdir(join(root, 'reports'), { recursive: true })
-
-  // Invoke cucumber CLI binary (not node directly — node doesn't understand
-  // cucumber's --require-module, --require, etc. flags).
-  const result = spawnSync(
-    'node',
-    [cucumberBin, ...cucumberCli],
-    {
-      cwd: root,
-      stdio: flags.quiet ? 'pipe' : 'inherit',
-      shell: false,
-      env: { ...process.env },
-    },
-  )
+  const result = spawnSync('node', [cucumberBin, ...cucumberCli], {
+    cwd: root,
+    stdio: flags.quiet ? 'pipe' : 'inherit',
+    shell: false,
+    env: { ...process.env },
+  })
 
   // 5. Post-run: LCOV
   if (flags.lcov) {

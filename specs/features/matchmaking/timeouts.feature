@@ -103,7 +103,7 @@ Feature: Timeouts de la cola de emparejamiento (C5)
 
   @bdd @skip @critical @c5
   Scenario: Timeout no se reinicia al reconectar (continua cuenta atras)
-    Given el jugador "0xaaa" tiene un timeout activo TIER_1 hace 20 segundos
+    Given el jugador "0xaaa" tiene un timeout activo TIER_1
     When el jugador "0xaaa" reconecta
     Then el timeout no se reinicia
     And el jugador "0xaaa" sigue con timeout activo

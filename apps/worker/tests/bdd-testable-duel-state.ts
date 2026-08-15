@@ -58,27 +58,35 @@ export class TestableDuelState {
 
   /** Register a new duel (delegates to production DuelStateManager) */
   addDuel(
-    duelId: string,
-    player1: `0x${string}`,
-    player2: `0x${string}`,
-    gameType: GameType,
-    tierId: number,
-    entryAmount: bigint,
+    duelIdOrDuel: string | WorkerDuel,
+    _player1?: `0x${string}`,
+    _player2?: `0x${string}`,
+    gameType?: GameType,
+    tierId?: number,
+    entryAmount?: bigint,
   ): void {
-    const bigId = this.toBigInt(duelId);
-    this.inner.addDuel({
-      duelId: bigId,
-      player1,
-      player2,
-      gameType,
-      tierId,
-      entryAmount,
-      status: WorkerDuelStatus.ACTIVE,
-      seed: null,
-      winner: null,
-      createdAt: Date.now(),
-      resolvedAt: null,
-    });
+    // Support both production addDuel(WorkerDuel) and TestableDuelState.addDuel(string, ...) signatures.
+    let realDuel: WorkerDuel;
+    if (typeof duelIdOrDuel === 'string') {
+      const bigId = this.toBigInt(duelIdOrDuel);
+      realDuel = {
+        duelId: bigId,
+        player1: _player1!,
+        player2: _player2!,
+        gameType: gameType!,
+        tierId: tierId!,
+        entryAmount: entryAmount!,
+        status: WorkerDuelStatus.ACTIVE,
+        seed: null,
+        winner: null,
+        createdAt: Date.now(),
+        resolvedAt: null,
+      };
+    } else {
+      // Production signature: addDuel(WorkerDuel). Just pass through.
+      realDuel = duelIdOrDuel;
+    }
+    this.inner.addDuel(realDuel);
   }
 
   /** Resolve a duel (delegates to production DuelStateManager) */

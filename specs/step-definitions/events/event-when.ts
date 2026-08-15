@@ -71,24 +71,27 @@ function getEventProcessor(world: BDDWorld): NonNullable<BDDWorld['state']['work
 }
 
 /**
- * Process a named on-chain event through EventProcessor.processLogs().
- *
- * The step captures bus emissions and duel state changes into BDDWorldState
- * so Then steps can verify side effects.
- *
- * NO BDD fallback — no manual counter increments.
- */
-When(
-  /el worker procesa evento on-chain$/,
-  async function (this: BDDWorld) {
+  * Process a generic on-chain event through EventProcessor.processLogs().
+  *
+  * The step captures bus emissions and duel state changes into BDDWorldState
+  * so Then steps can verify side effects.
+  *
+  * NO BDD fallback — no manual counter increments.
+  *
+  * NOTE: Must NOT be named "el worker procesa evento on-chain" (substring of
+  * the named-event pattern). Using "genérico" to keep patterns non-overlapping.
+  */
+ When(
+   /el worker procesa un evento on-chain genérico$/,
+   async function (this: BDDWorld) {
     const { state } = this;
     if (!state.worker) throw new Error('BDD worker not booted');
     const worker = state.worker;
 
     // Capture bus state before processing for Then assertions.
-    const busEmissions: Array<{ event: string; payload: unknown }> = [];
+    const busEmissions: Array<{ event: string; payload: Record<string, unknown> }> = [];
     const handler = (event: string, payload: unknown) => {
-      busEmissions.push({ event, payload });
+      busEmissions.push({ event, payload: payload as Record<string, unknown> });
     };
 
     // Subscribe to all known domain events to capture anything emitted.
@@ -129,9 +132,9 @@ When(
     const worker = state.worker;
 
     // Capture bus emissions.
-    const busEmissions: Array<{ event: string; payload: unknown }> = [];
+    const busEmissions: Array<{ event: string; payload: Record<string, unknown> }> = [];
     const handler = (event: string, payload: unknown) => {
-      busEmissions.push({ event, payload });
+      busEmissions.push({ event, payload: payload as Record<string, unknown> });
     };
 
     const knownEvents: Array<keyof import('../../../apps/worker/src/infra/event-bus.js').DomainEvents> =
@@ -199,6 +202,8 @@ When(
 
 // ── Type extension for BDDWorld state ───────────────────────────────
 
-interface BDDWorldState {
-  _lastBusEmissions?: Array<{ event: string; payload: unknown }>;
+declare module '../../support/bdd-world-model.js' {
+  interface BDDWorldState {
+    _lastBusEmissions?: Array<{ event: string; payload: Record<string, unknown> }>;
+  }
 }

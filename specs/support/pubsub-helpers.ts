@@ -16,12 +16,16 @@ export interface PubSubSetup {
 /**
  * Create a publisher/subscriber pair backed by ioredis-mock.
  * Both clients share the same in-memory store, so pub/sub works between them.
+ *
+ * NOTE: ioredis-mock does NOT require/connect — it works immediately.
+ * Calling .connect() will throw "Redis is already connecting/connected".
  */
 export async function createMockPubSubSetup(): Promise<PubSubSetup> {
   const pub = new Redis();
   const sub = new Redis();
 
-  await Promise.all([pub.connect(), sub.connect()]);
+  // ioredis-mock is immediately ready — no connect() needed.
+  // Connect would throw "Redis is already connecting/connected".
 
   return {
     pub,

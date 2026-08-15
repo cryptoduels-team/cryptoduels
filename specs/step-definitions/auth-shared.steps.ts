@@ -303,7 +303,9 @@ Given(/^un jugador "([^"]+)" autenticado con USDC balance = (\d+)$/, function (p
 
 Given(/^un jugador con (\d+) USDC \(BigInt\)$/, function (amount: string) {
   const s = auth();
-  s.usdcBalance = Number(amount);
+  // Guard against values exceeding Number.MAX_SAFE_INTEGER → loss of precision
+  const n = Number(amount);
+  s.usdcBalance = n > 0 && Number.isSafeInteger(n) ? n : 0;
 });
 
 Given(/^un jugador "([^"]+)" sin approval previa a vault$/, function (playerId: string) {

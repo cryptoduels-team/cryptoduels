@@ -312,6 +312,26 @@ export interface BDDWorldState {
   };
 
   /** Step-internal data — BDD step definitions attach state for inter-step sharing. */
+  // ── Monitoring / reliability fields ──────────────────────────────────
+  healthServer: unknown;
+  healthServerPort: number;
+  balanceMonitor: unknown;
+  balanceMonitorTier: string | null;
+  balanceMonitorCommittedTier: string | null;
+  balanceMonitorConsecutiveAgree: number;
+  balanceMonitorLastObservedTier: string | null;
+  balanceMonitorMatchmakingPaused: boolean;
+  balanceMonitorOnTierChange: ((newTier: string, prevTier: string) => void) | null;
+  balanceMonitorRpcFailed: boolean;
+  circuitBreaker: unknown;
+  circuitBreakerState: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+  retryConfig: { maxRetries?: number; baseDelayMs?: number; maxDelayMs?: number } | null;
+  retryAttempts: number;
+  duelReaper: unknown;
+  duelReaperConfig: unknown;
+  gracefulShutdownState: { isShuttingDown: boolean; signal: string | null; draining: boolean } | null;
+  sagaCircuitBreaker: unknown;
+
   [key: string]: unknown;
 }
 
@@ -409,6 +429,25 @@ export class BDDWorld extends World {
       pubsubBroadcastChannel: '',
       pubsubBroadcastType: '',
       pubsubBroadcastCaptures: [],
+      // ── Monitoring / reliability fields ──────────────────────────────────
+      healthServer: null,
+      healthServerPort: 0,
+      balanceMonitor: null,
+      balanceMonitorTier: null,
+      balanceMonitorCommittedTier: null,
+      balanceMonitorConsecutiveAgree: 0,
+      balanceMonitorLastObservedTier: null,
+      balanceMonitorMatchmakingPaused: false,
+      balanceMonitorOnTierChange: null,
+      balanceMonitorRpcFailed: false,
+      circuitBreaker: null,
+      circuitBreakerState: 'CLOSED',
+      retryConfig: null,
+      retryAttempts: 0,
+      duelReaper: null,
+      duelReaperConfig: null,
+      gracefulShutdownState: null,
+      sagaCircuitBreaker: null,
     };
     this._state = initial as BDDWorldState;
   }

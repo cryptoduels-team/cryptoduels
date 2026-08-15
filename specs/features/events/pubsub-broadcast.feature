@@ -27,8 +27,8 @@ Feature: Difusión de eventos on-chain via Redis Pub/Sub
 
   Scenario: Difusión de notificacion de balance actualizado entre workers
     Given un worker con pubsub coordinator inicializado
-    And un jugador "0x0000000000000000000000000000000000000abc" conectado al worker
-    And un jugador "0x0000000000000000000000000000000000000def" conectado a otro worker
+    And un jugador "0x0000000000000000000000000000000000000abc" conectado al worker y en cola TIER_1
+    And un jugador "0x0000000000000000000000000000000000000def" conectado a otro worker y en cola TIER_1
     When un otro worker procesa deposito y publica actualizacion de balance "USDC:deposit" en Redis channel "balance:events"
     Then ambos workers deberian recibir el evento de Redis
     And el worker que maneja jugador 1 deberia notificar balance actualizado en su sesion WS

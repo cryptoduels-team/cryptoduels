@@ -37,7 +37,8 @@ Feature: Suscripcion a eventos on-chain del Vault
 
   @critical
   Scenario: Suscripcion a eventos DuelCancelled on-chain
-    When se procesa evento DuelCancelled
+    When se procesa evento DuelCreated
+    And se procesa evento DuelCancelled
     Then el handler deberia invocarse una vez
     And deberia emitirse el evento DuelCancelled
     And deberia emitirse evento WS

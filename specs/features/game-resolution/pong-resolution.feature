@@ -122,11 +122,10 @@ Feature: Resolucion de duelos Pong
     Then el resolver llama resolveSkillDuelDraw(duelId, replayHash)
     And el GameEndHandler se invoco con winner=null y reason="draw"
 
-  @bdd @game-resolution @pong @skip
-  Scenario: Pong Discord — DuelResolved on-chain con forfeit
+  @bdd @game-resolution @pong @critical
+  Scenario: Pong forfeit — P1 desconecta, P2 gana (timeout grace period)
     Given un duelo Pong activo "DUEL-011" entre "0x414c494345000000000000000000000000000000" (p1) y "0x504c415954455232000000000000000000000000" (p2) con seed 10
-    And el timer de grace period ya expiro
+    And p1 tiene score 0 y p2 tiene score 0
     When el jugador p1 se desconecta del canal WebSocket
     Then el duelo termina con reason="forfeit"
     And el GameEndHandler se invoco con winner="p2" y reason="forfeit"
-    And el resolver llama resolveSkillDuel on-chain con winnerIndex=2

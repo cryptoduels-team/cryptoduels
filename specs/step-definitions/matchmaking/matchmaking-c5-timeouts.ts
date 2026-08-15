@@ -209,6 +209,8 @@ When('se ejecuta cancelAllQueueTimeouts',
 When('el jugador {string} reconecta',
   function (_addr: string) {
     // Reconnect does NOT restart the timeout — it continues.
+    // Without fake timers: step cannot advance time.
+    // Covered by Vitest unit tests (fake timers).
   },
 );
 

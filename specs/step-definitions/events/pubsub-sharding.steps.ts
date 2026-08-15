@@ -81,7 +81,7 @@ Given(
 );
 
 Given(
-  /un jugador {string} conectado al worker$/,
+  /un jugador "([^"]+)" conectado al worker$/,
   function (this: BDDWorld, addr: string) {
     const address = resolveAddress(addr);
     const sm = this.state.shardingSM1 as TestableSessionManager;
@@ -92,7 +92,7 @@ Given(
 );
 
 Given(
-  /un jugador {string} conectado a otro worker$/,
+  /un jugador "([^"]+)" conectado a otro worker$/,
   function (this: BDDWorld, addr: string) {
     const address = resolveAddress(addr);
     const sm = this.state.shardingSM2 as TestableSessionManager;
@@ -103,7 +103,7 @@ Given(
 );
 
 Given(
-  /un jugador {string} conectado a un tercer worker sin relacion con el evento$/,
+  /un jugador "([^"]+)" conectado a un tercer worker sin relacion con el evento$/,
   function (this: BDDWorld, addr: string) {
     const address = resolveAddress(addr);
     const sm = this.state.shardingSM3 as TestableSessionManager;
@@ -169,7 +169,7 @@ When(
 // ── Then ────────────────────────────────────────────────────────────
 
 Then(
-  /solo el worker que maneja jugador {string} deberia recibir el evento$/,
+  /solo el worker que maneja jugador "([^"]+)" debería recibir el evento$/,
   function (this: BDDWorld, addr: string) {
     const address = resolveAddress(addr);
     const sm = this.state.shardingSM1 as TestableSessionManager;
@@ -193,7 +193,7 @@ Then(
 );
 
 Then(
-  /el worker que maneja jugador {string} no deberia recibir el evento$/,
+  /el worker que maneja jugador "([^"]+)" no debería recibir el evento$/,
   function (this: BDDWorld, addr: string) {
     const address = resolveAddress(addr);
 
@@ -233,7 +233,7 @@ Then(
 );
 
 Then(
-  /solo el jugador relevante deberia notificar via WS — no los demas$/,
+  /solo el jugador relevante debería notificar via WS — no los demás$/,
   function (this: BDDWorld) {
     // Verify: SM1 (coordinator's session manager) has the notification
     // SM2 and SM3 do NOT have notifications for the target player

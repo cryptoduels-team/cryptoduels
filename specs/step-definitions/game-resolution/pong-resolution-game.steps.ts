@@ -128,6 +128,16 @@ Given(
 );
 
 Given(
+  /^p1 tiene score (\d+) y p2 tiene score (\d+)$/,
+  function (this: BDDWorld, p1ScoreStr: string, p2ScoreStr: string) {
+    const s = getScenario.call(this);
+    if (!s.state) throw new Error('No game created yet');
+    s.state.score.p1 = parseInt(p1ScoreStr, 10);
+    s.state.score.p2 = parseInt(p2ScoreStr, 10);
+  },
+);
+
+Given(
   /^player1 gana el siguiente punto$/,
   function (this: BDDWorld) {
     const s = getScenario.call(this);

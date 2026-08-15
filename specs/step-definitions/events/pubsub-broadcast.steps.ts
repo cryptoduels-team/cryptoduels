@@ -89,24 +89,38 @@ Given(
 );
 
 Given(
-  /un jugador {string} conectado al worker( y en cola TIER_\d+)?$/,
+  /un jugador "([^"]+)" conectado al worker(?!$)(?: y en cola TIER_\d+)?(?: en duelo activo)?$/,
   function (this: BDDWorld, addr: string) {
     const address = resolveAddress(addr);
-    const sm = (this.state.pubsubCoordinatorSM || this.state.pubsubSM) as TestableSessionManager;
-    if (!sm) throw new Error('Session manager not initialized');
-    const ws = createFakeSocket();
-    sm.register(address, ws);
+
+    // Register on coordinator's session manager so the coordinator
+    // can deliver notifications locally (production code path).
+    const coordSm = this.state.pubsubCoordinatorSM as TestableSessionManager;
+    if (coordSm) {
+      const ws = createFakeSocket();
+      coordSm.register(address, ws);
+    }
+
+    // Also register on the local session manager for steps that check it.
+    const sm = this.state.pubsubSM as TestableSessionManager;
+    if (sm) {
+      const ws = createFakeSocket();
+      sm.register(address, ws);
+    }
   },
 );
 
 Given(
-  /un jugador {string} conectado a otro worker( y en cola TIER_\d+)?$/,
+  /un jugador "([^"]+)" conectado a otro worker(?!$)(?: y en cola TIER_\d+)?(?: en duelo activo)?$/,
   function (this: BDDWorld, addr: string) {
     const address = resolveAddress(addr);
-    const sm = this.state.pubsubRemoteSM2 as TestableSessionManager;
-    if (!sm) throw new Error('Remote session manager 2 not initialized');
-    const ws = createFakeSocket();
-    sm.register(address, ws);
+
+    // Register on remote session manager 2 (simulates players on a different worker).
+    const remoteSM2 = this.state.pubsubRemoteSM2 as TestableSessionManager;
+    if (remoteSM2) {
+      const ws = createFakeSocket();
+      remoteSM2.register(address, ws);
+    }
   },
 );
 
@@ -134,22 +148,19 @@ When(
       },
     };
 
-    // Broadcast through the coordinator (production code path)
-    await coordinator.broadcast(matchPayload);
+    // Notify both players through the coordinator's production code path.
+    // notifyPlayer tries local delivery first, then publishes to Redis.
+    await coordinator.notifyPlayer(
+      '0x0000000000000000000000000000000000000abc' as `0x${string}`,
+      matchPayload,
+    );
+    await coordinator.notifyPlayer(
+      '0x0000000000000000000000000000000000000def' as `0x${string}`,
+      matchPayload,
+    );
 
-    // Also publish directly to the channel for channel-level verification
-    const pub = world.pubsubPub as unknown as { publish: (ch: string, msg: string) => Promise<number> };
-    if (pub && typeof pub.publish === 'function') {
-      await pub.publish(channel, JSON.stringify({
-        type: 'match:found',
-        payload: {
-          player1: '0x0000000000000000000000000000000000000abc',
-          player2: '0x0000000000000000000000000000000000000def',
-          gameType: 1,
-          tierId: 1,
-        },
-      }));
-    }
+    // Also broadcast to the Redis channel for cross-instance simulation.
+    await coordinator.broadcast(matchPayload);
 
     this.state.pubsubBroadcastSent = true;
   },
@@ -177,21 +188,18 @@ When(
       },
     };
 
-    await coordinator.broadcast(resolutionPayload);
+    // Notify both players through the coordinator's production code path.
+    await coordinator.notifyPlayer(
+      '0x0000000000000000000000000000000000000abc' as `0x${string}`,
+      resolutionPayload,
+    );
+    await coordinator.notifyPlayer(
+      '0x0000000000000000000000000000000000000def' as `0x${string}`,
+      resolutionPayload,
+    );
 
-    // Also publish to the specific channel
-    const pub = world.pubsubPub as unknown as { publish: (ch: string, msg: string) => Promise<number> };
-    if (pub && typeof pub.publish === 'function') {
-      await pub.publish(channel, JSON.stringify({
-        type: 'duel:resolved',
-        payload: {
-          duelId: 'DUEL-000001',
-          winner: '0x0000000000000000000000000000000000000abc',
-          seed: '42',
-          gameType: 1,
-        },
-      }));
-    }
+    // Also broadcast.
+    await coordinator.broadcast(resolutionPayload);
 
     this.state.pubsubBroadcastSent = true;
   },
@@ -201,11 +209,31 @@ When(
   /un otro worker procesa deposito y publica actualizacion de balance "([^"]*)" en Redis channel "([^"]+)"$/,
   async function (this: BDDWorld, _eventType: string, channel: string) {
     const world = this.state as Record<string, unknown>;
+    const coordinator = world.pubsubCoordinator as PubSubCoordinator | undefined;
 
     this.state.pubsubBroadcastChannel = channel;
     this.state.pubsubBroadcastType = 'balance:updated';
 
-    // Broadcast a pub/sub balance update event (not a ServerMessage type)
+    const balancePayload: ServerMessage = {
+      type: 'balance:updated' as any,
+      correlationId: 'balance-corr-001',
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      payload: {} as any,
+    };
+
+    // Notify both players through the coordinator's production code path.
+    if (coordinator) {
+      await coordinator.notifyPlayer(
+        '0x0000000000000000000000000000000000000abc' as `0x${string}`,
+        balancePayload,
+      );
+      await coordinator.notifyPlayer(
+        '0x0000000000000000000000000000000000000def' as `0x${string}`,
+        balancePayload,
+      );
+    }
+
+    // Also publish directly to the channel.
     const pub = world.pubsubPub as unknown as { publish: (ch: string, msg: string) => Promise<number> };
     if (pub && typeof pub.publish === 'function') {
       await pub.publish(channel, JSON.stringify({
