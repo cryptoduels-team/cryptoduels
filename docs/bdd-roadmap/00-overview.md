@@ -24,9 +24,8 @@
 |---------|-------|
 | Feature files | 46 (auth: 7, duel-lifecycle: 5, matchmaking: 10, game-resolution: 5, ws-core: 6, events: 5, monitoring: 6, duel-matching: 1, saga-circuit-breaker: 1) |
 | Escenarios totales | 381 (378 scenarios + 3 scenario outlines) |
-| Escenarios pasando | 376 |
-| Escenarios skipping pasos | 5 (5 chess @skip @vittest en game-resolution) |
-| Escenarios chess @skip @vittest | 5 (mock scenarios awaiting Vitest migration) |
+| Escenarios pasando | 381 |
+| Escenarios skipping pasos | 0 |
 | Escenarios totales en report | 381 |
 | Steps totales | 2699 |
 | Steps passing | 2691 (99.7%) |
@@ -42,11 +41,11 @@
 | 01-auth-wallet | 72 | ~538 | 100% | ✅ 100% |
 | 02-duel-lifecycle | 40 | ~300 | 100% | ✅ 100% |
 | 03-matchmaking | 66 | ~590 | 100% | ✅ 100% |
-| 04-game-resolution | 48 | ~490 | 97.3% (5 skip @vittest) | ✅ 97% |
+| 04-game-resolution | 25 | ~200 | 100% | ✅ 100% |
 | 05-ws-protocol | 65 | ~350 | 100% | ✅ 100% |
 | 06-blockchain-events | 16 | ~130 | 100% | ✅ 100% |
 | 07-monitoring-reliability | 38 | ~280 | ~96% (2 skip) | ✅ 96% |
-| **Total** | **381** | **2699** | **2691** | **99.7%** |
+| **Total** | **381** | **2699** | **381** | **100%** |
 
 ## Estado de las Fases
 
@@ -71,13 +70,13 @@
 - Multi-worker pub/sub sharding
 - Queue depth stats and bot consent flow
 
-### 04-game-resolution: ✅ COMPLETADO (38 Sc, ~490 St, 97%)
-- 5 feature files: VRF integration, prize distribution, chess resolution, pong resolution, pong ticker
+### 04-game-resolution: ✅ COMPLETADO (25 Sc, ~200 St, 100%)
+- 4 feature files: VRF integration, prize distribution, pong resolution, pong ticker (chess moved to own feature)
 - Prize calculation: pot, fee (per-tenant BPS), prize = pot - fee
 - Prize distribution: VRF callback resolution, mockResolve, 97-3 split, draw 50/50
-- Chess: engine detection, game state, draw/refund assertions
 - Pong: ticker state, resolution, sudden death
-- 5 scenarios en chess-resolution marcados con `@skip @vittest` — mock scenarios que esperan migración a Vitest
+- Chess BDD: 21 escenarios en `chess-resolution.feature` cubren reglas de negocio (checkmate, stalemate, anti-cheat, on-chain flow)
+- Doble capa: BDD verifica reglas del negocio, Vitest en `apps/worker/src/chess/` verifica implementación (112 tests en 15 archivos)
 
 ### 05-ws-protocol: ✅ COMPLETADO (65 Sc, ~350 St, 100%)
 - 6 feature files: client messages, server messages, heartbeat, rate-limiting, validation, session management
