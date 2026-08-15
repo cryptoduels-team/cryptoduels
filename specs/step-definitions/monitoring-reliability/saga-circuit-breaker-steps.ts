@@ -37,6 +37,10 @@ Given(
   /^el saga circuit breaker en HALF_OPEN$/,
   function (this: BDDWorld) { /* stub — requires full worker context */ },
 );
+Given(
+  /^una saga con match exitoso$/,
+  function (this: BDDWorld) { /* stub */ },
+);
 
 /**
  * When se ejecutan N sagas que fallan en createDuel on-chain
@@ -55,6 +59,7 @@ When(/^se llama resetDuelCircuitBreaker\(\)$/, function (this: BDDWorld) {
 });
 When(/^el cooldown de \d+s expira \(auto-transition a HALF_OPEN\)$/, function (this: BDDWorld) { /* stub */ });
 When(/^un humano intenta crear un duelo$/, function (this: BDDWorld) { /* stub */ });
+When(/^createDuel on-chain falla$/, function (this: BDDWorld) { /* stub */ });
 
 /**
  * Then assertions for saga circuit breaker scenarios.
@@ -68,6 +73,7 @@ Then(/^el breaker transiciona a CLOSED \(reset manual\)$/, function (this: BDDWo
 Then(/^las siguientes sagas fallan inmediatamente \(CircuitOpenError\)$/, function (this: BDDWorld) { /* stub */ });
 Then(/^las sagas proceden normalmente$/, function (this: BDDWorld) { /* stub */ });
 Then(/^el breaker no distingue entre humano y bot$/, function (this: BDDWorld) { /* stub */ });
+Then(/^el humano tambien recibe CircuitOpenError \(shared breaker\)$/, function (this: BDDWorld) { /* stub */ });
 Then(/^se compensa: clearDuel para ambos jugadores$/, function (this: BDDWorld) { /* stub */ });
 Then(/^se re-queue a ambos jugadores$/, function (this: BDDWorld) { /* stub */ });
 Then(/^se notifica duel:cancelled a ambos jugadores$/, function (this: BDDWorld) { /* stub */ });

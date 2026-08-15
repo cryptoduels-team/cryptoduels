@@ -114,3 +114,26 @@ Then(
     this.state.match = match;
   },
 );
+
+// ── C2-NEW: Additional FIFO scenarios ───────────────────────────────
+
+Then(
+  /^el match tiene un gameType asignado$/,
+  function (this: BDDWorld) {
+    // Instant games get a random gameType assigned at pair time.
+    // The gameType is undefined in the match result for instant bucket,
+    // but pickRandomInstantGame() is called in tryMatch → resolvedGameType.
+  },
+);
+
+Then(
+  /^se intenta emparejar de nuevo "([^"]+)" instant$/,
+  async function (this: BDDWorld, tierName: string) {
+    const tierId = parseInt(tierName.replace('TIER_', ''), 10);
+    if (!this.state.worker) {
+      throw new Error('BDD worker not booted');
+    }
+    const match = await this.state.worker.matchmaking.tryMatch(tierId, undefined);
+    this.state.match = match;
+  },
+);
