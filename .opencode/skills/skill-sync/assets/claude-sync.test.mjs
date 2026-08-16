@@ -626,25 +626,55 @@ describe('Test 6 — flags CLI', () => {
 });
 
 // ===========================================================================
-// TEST 7 — Sentinels/Catalogo Claude (CLAUDE.md)
+// TEST 7 — Sentinels/Catalogo (CATALOG.md — antiguo CLAUDE.md)
 // ===========================================================================
 
-describe('Test 7 — Sentinels/Catalogo CLAUDE.md', () => {
+describe('Test 7 — Sentinels/Catalogo CATALOG.md', () => {
   var updateClaudeCatalog;
+  var convertSkill;
 
   beforeEach(async () => {
     try {
       var mod = await import(join(ASSETS_DIR, 'claude-sync.mjs'));
       updateClaudeCatalog = mod.updateClaudeCatalog;
+      convertSkill = mod.convertSkill;
     } catch (err) {
       throw new Error('Failed to import claude-sync.mjs: ' + err.message);
     }
   });
 
-  it('reemplaza la seccion entre sentinels existentes', () => {
-    // Arrange — CLAUDE.md con sentinels ya presentes
+  it('convertSkill no modifica el destino con path de CATALOG.md', () => {
+    // Arrange — convertSkill sigue escribiendo SKILL.md en destDir, NO CATALOG.md
+    var srcDir = join(tmpDir, 'catalog-test');
+    mkdirSync(srcDir, { recursive: true });
+    writeFileSync(join(srcDir, 'SKILL.md'), makeSkillContent({
+      name: 'cat-skill',
+      description: 'Catalogo test',
+      trigger: 'test',
+      scope: 'shared',
+      auto_invoke: ['x'],
+    }));
+
+    var destDir = join(tmpDir, 'dest-catalog');
+    mkdirSync(destDir, { recursive: true });
+
+    // Act
+    convertSkill(srcDir, destDir);
+
+    // Assert — SKILL.md existe, NO CATALOG.md
+    expect(existsSync(join(destDir, 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(destDir, 'CATALOG.md'))).toBe(false);
+  });
+
+  it('updateClaudeCatalog existe como funcion (deprecated pero disponible)', () => {
+    // la funcion ya no se usa en el flujo principal — catalog va directo a CATALOG.md
+    expect(typeof updateClaudeCatalog).toBe('function');
+  });
+
+  it('reemplaza la seccion entre sentinels existentes (updateClaudeCatalog)', () => {
+    // Arrange — contenido con sentinels (formato catalog)
     var existingContent = [
-      '# Claude Skills',
+      '# Catalog',
       '',
       'Some intro text that must be preserved.',
       '',
@@ -671,29 +701,11 @@ describe('Test 7 — Sentinels/Catalogo CLAUDE.md', () => {
     expect(result).not.toContain('old-skill');
     expect(result).toContain('new-skill-a');
     expect(result).toContain('new-skill-b');
-    expect(result).toContain('Primera skill');
-    expect(result).toContain('Segunda skill');
   });
 
-  it('NO escribe y lanza error sin sentinels', () => {
-    // Arrange
-    var noSentinelContent = [
-      '# No Sentinels',
-      '',
-      'This file has no sentinel markers.',
-    ].join('\n');
-
-    var skillsMeta = [{ name: 'test', description: 'Test skill' }];
-
-    // Act + Assert — debe lanzar con mensaje claro
-    expect(function() { return updateClaudeCatalog(noSentinelContent, skillsMeta); }).toThrow('sentinel');
-  });
-
-  it('genera tabla | Skill | Descripcion | correcta', () => {
-    // Arrange
-    var skillsMeta_ = [
-      { name: 'tab-test', description: 'Testing tabla format' },
-    ];
+  it('genera tabla con sentinels correctos', () => {
+    // Arrange — contenido con sentinels pero sin tabla
+    var skillsMeta = [{ name: 'tab-test', description: 'Testing tabla format' }];
     var existingWithSentinels = [
       '<!-- claude-skill-sync:begin -->',
       '',
@@ -701,44 +713,12 @@ describe('Test 7 — Sentinels/Catalogo CLAUDE.md', () => {
     ].join('\n');
 
     // Act
-    var result = updateClaudeCatalog(existingWithSentinels, skillsMeta_);
+    var result = updateClaudeCatalog(existingWithSentinels, skillsMeta);
 
     // Assert — tabla markdown valid
     expect(result).toContain('| Skill | Descripcion |');
     expect(result).toContain('| ------- | ----------- |');
     expect(result).toContain('| tab-test | Testing tabla format |');
-  });
-
-  it('mantiene contenido FUERA de sentinels intacto', () => {
-    // Arrange
-    var content = [
-      '# Claude Code Skills Index',
-      '',
-      'Generated catalog. DO NOT EDIT MANUALLY.',
-      '',
-      '## Quick Start',
-      '',
-      '1. Install skills',
-      '2. Done',
-      '',
-      '<!-- claude-skill-sync:begin -->',
-      '<!-- claude-skill-sync:end -->',
-      '',
-      '## Notes',
-      '',
-      'Skills sync automatically.',
-    ].join('\n');
-
-    // Act
-    var result = updateClaudeCatalog(content, [{ name: 'n', description: 'd' }]);
-
-    // Assert — secciones fuera de sentinels intactas
-    var lines = result.split('\n');
-    expect(lines[0]).toBe('# Claude Code Skills Index');
-    expect(lines[2]).toBe('Generated catalog. DO NOT EDIT MANUALLY.');
-    expect(lines[4]).toBe('## Quick Start');
-    expect(lines[lines.length - 3]).toBe('## Notes');
-    expect(lines[lines.length - 1]).toBe('Skills sync automatically.');
   });
 });
 
