@@ -40,9 +40,9 @@ function parseFrontmatter(content) {
       else { fields[currentKey] = v.replace(/^["']|["']$/g, ''); }
       continue;
     }
-    var dm = line.match(/^>\s*(.+)$/);
+    var dm = line.match(/^\s+.+$/);
     if (dm && currentKey && typeof fields[currentKey] === 'string') {
-      fields[currentKey] += ' ' + dm[1].replace(/^["']|["']$/g, '');
+      fields[currentKey] += ' ' + dm[0].replace(/^\s+/, '').replace(/^["']|["']$/g, '');
     }
   }
   return fields;
@@ -52,6 +52,10 @@ function parseFrontmatter(content) {
 function convertFrontmatter(fm) {
   var r = {}, desc = fm.description || '';
 
+  // Strip YAML block scalar indicators (>-, >, |- etc.) that got stored as literal
+  if (typeof desc === 'string') {
+    desc = desc.replace(/^\s*>-?\s*/g, '');
+  }
   if (typeof desc === 'string' && desc.indexOf('\n') !== -1) {
     desc = desc.split('\n').map(function (l) { return l.replace(/^[\s]+/g, ''); }).join(' ').replace(/\s+/g, ' ').trim();
   }
@@ -94,7 +98,7 @@ function copyDirRecursive(src, dest) {
   }
 }
 
-// --- Build Claude YAML and extract body (shared by convertSkill and cliMain) ---
+// --- Build Claude YAML and extract body (shared) ---
 function buildOutput(rawContent, fm) {
   var claudeFm = convertFrontmatter(fm);
   var bodyM = rawContent.match(/^---\n[\s\S]*?\n---\n\n([\s\S]*)$/);
@@ -136,18 +140,24 @@ function updateClaudeCatalog(content, skillsMeta) {
   var table = [bM, '| Skill | Descripcion |', '| ------- | ----------- |'];
   var sorted = skillsMeta.slice().sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
   for (var s of sorted) {
-    var d = (s.description || '').substring(0, 60);
+    var desc = String(s.description || '');
+    var d = desc.substring(0, 60);
     table.push('| ' + s.name + ' | ' + d + ' |');
   }
   table.push(eM);
-  return content.substring(0, endLine) + '\n' + table.join('\n') + '\n' + content.substring(ei);
+  // Replace everything between (and including) the sentinel markers with the new table
+  return content.substring(0, bi) + table.join('\n') + '\n' + content.substring(ei + eM.length);
 }
 
 // --- CLI entry point ---
 function cliMain(argv) {
   var dryRun = false, checkMode = false;
-  var srcDir = join(__dirname, '..', '..', '..');
-  var destDir; // default: go up from __dirname 7 levels → project root + .claude/skills
+  var srcDir, destDir, projectRoot;
+
+  // Defaults from __dirname (assets/ is at .opencode/skills/skill-sync/assets)
+  srcDir = join(__dirname, '..', '..');
+  projectRoot = join(__dirname, '..', '..', '..', '..');
+  destDir = join(projectRoot, '.claude', 'skills');
 
   for (var i = 2; i < argv.length; i++) {
     switch (argv[i]) {
@@ -158,9 +168,6 @@ function cliMain(argv) {
       default: console.error('Unknown flag: ' + argv[i]); return 1;
     }
   }
-
-  // Default dest: .claude/skills relative to project root
-  if (!destDir) destDir = join(__dirname, '..', '..', '..', '..', '..', '..', '..', '.claude', 'skills');
 
   if (!existsSync(srcDir)) { console.error('Source not found: ' + srcDir); return 1; }
 
@@ -185,18 +192,6 @@ function cliMain(argv) {
     }
 
     processed.push({ name: dir, meta: convertFrontmatter(fm) });
-
-    if (checkMode) {
-      var destPath = join(destDir, dir, 'SKILL.md');
-      if (existsSync(destPath)) {
-        var existing = readFileSync(destPath, 'utf-8');
-        if (existing !== expectedOutput) wouldUpdate.push(dir);
-      } else {
-        wouldUpdate.push(dir);
-      }
-    }
-
-    processed.push({ name: dir, meta: convertFrontmatter(fm) });
   }
 
   if (checkMode) {
@@ -207,8 +202,8 @@ function cliMain(argv) {
   }
 
   if (dryRun) {
-    for (var p of processed) console.log('WOULD UPDATE: ' + p.name);
-    console.log('Total: ' + processed.length + ' skills, ' + processed.length + ' would update');
+    for (var p of processed) console.error('WOULD UPDATE: ' + p.name);
+    console.error('Total: ' + processed.length + ' skills, ' + processed.length + ' would update');
     return 0;
   }
 
@@ -216,14 +211,17 @@ function cliMain(argv) {
   for (var p of processed) convertSkill(join(srcDir, p.name), join(destDir, p.name));
 
   // Update CLAUDE.md catalog
-  var claudeMdPath = join(__dirname, '..', '..', '..', '..', '..', '..', '..', '.claude', 'CLAUDE.md');
+  var claudeMdPath = join(projectRoot, '.claude', 'CLAUDE.md');
   if (existsSync(claudeMdPath)) {
     var claudeMd = readFileSync(claudeMdPath, 'utf-8');
-    var skillsMeta = processed.map(function (p) { return { name: p.name, description: p.meta.description || '' }; });
+    var skillsMeta = processed.map(function (p) {
+      var desc = p.meta.description != null ? String(p.meta.description) : '';
+      return { name: p.name, description: desc };
+    });
     writeFileSync(claudeMdPath, updateClaudeCatalog(claudeMd, skillsMeta), 'utf-8');
   }
 
-  console.log('Synced ' + processed.length + ' skills to ' + destDir);
+  console.error('Synced ' + processed.length + ' skills to ' + destDir);
   return 0;
 }
 
