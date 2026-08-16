@@ -119,11 +119,22 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Download HTML report
+      - name: Download JSON report
         uses: actions/download-artifact@v4
         with:
           name: json-node22
-          path: reports/
+          path: reports/json
+
+      - name: Download HTML report
+        uses: actions/download-artifact@v4
+        with:
+          name: html-node22
+          path: reports/html
+
+      - name: Flatten reports
+        run: |
+          mv reports/json/cucumber-report.json reports/cucumber-report.json
+          mv reports/html/cucumber-report.html reports/cucumber-report.html
 
       - name: Generate bdd-summary.md from report
         run: |
