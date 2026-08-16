@@ -115,3 +115,7 @@ pendiente-*.md
 .atl/
 # Added by code-review-graph
 .code-review-graph/
+
+# Claude Code - generated skills (source: .opencode/)
+.claude/skills/*/references/**
+.claude/skills/*/assets/**

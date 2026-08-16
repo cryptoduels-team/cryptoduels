@@ -1,0 +1,230 @@
+#!/usr/bin/env node
+/**
+ * claude-sync.mjs — Convert OpenCode SKILL.md → Claude Code SKILL.md.
+ *
+ * Deterministic converter: reads `.opencode/skills/<name>/SKILL.md`,
+ * converts frontmatter to Claude Code format, writes to
+ * `.claude/skills/<name>/SKILL.md`.
+ *
+ * Usage:
+ *   node claude-sync.mjs              # Full sync
+ *   node claude-sync.mjs --dry-run    # Preview
+ *   node claude-sync.mjs --check      # CI check
+ */
+
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, statSync } from 'node:fs';
+import { join, dirname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// --- Frontmatter parse (pattern from sync.mjs) ---
+function parseFrontmatter(content) {
+  var trimmed = content.replace(/\r\n/g, '\n');
+  var m = trimmed.match(/^---\n([\s\S]*?)\n---/);
+  if (!m) return null;
+  var fields = {}, currentKey = null;
+  for (var line of m[1].split('\n')) {
+    var lm = line.match(/^[\s-]+-\s+(.+)$/);
+    if (lm && currentKey) {
+      fields[currentKey] = fields[currentKey] || [];
+      fields[currentKey].push(lm[1].replace(/^["']|["']$/g, '').trim());
+      continue;
+    }
+    var km = line.match(/^(\w[\w-]*):\s*(.*)$/);
+    if (km) {
+      currentKey = km[1]; var v = km[2].trim();
+      if (v === 'false') { fields[currentKey] = false; }
+      else if (v === 'true') { fields[currentKey] = true; }
+      else if (v === '') { fields[currentKey] = []; }
+      else { fields[currentKey] = v.replace(/^["']|["']$/g, ''); }
+      continue;
+    }
+    var dm = line.match(/^>\s*(.+)$/);
+    if (dm && currentKey && typeof fields[currentKey] === 'string') {
+      fields[currentKey] += ' ' + dm[1].replace(/^["']|["']$/g, '');
+    }
+  }
+  return fields;
+}
+
+// --- OpenCode → Claude Code frontmatter conversion ---
+function convertFrontmatter(fm) {
+  var r = {}, desc = fm.description || '';
+
+  if (typeof desc === 'string' && desc.indexOf('\n') !== -1) {
+    desc = desc.split('\n').map(function (l) { return l.replace(/^[\s]+/g, ''); }).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  if (fm['argument-hint']) { desc = 'Hint: ' + fm['argument-hint'] + '. ' + desc; }
+  if (fm.trigger) { desc += ' Trigger: ' + fm.trigger; }
+
+  r.name = fm.name || '';
+  r.description = desc;
+  r.disable_model_invocation = typeof fm.disable_model_invocation === 'boolean' ? fm.disable_model_invocation : false;
+  if (fm['allowed-tools']) {
+    var raw = fm['allowed-tools'];
+    r.allowed_tools = typeof raw === 'string'
+      ? raw.split(',').map(function (t) { return t.trim(); }).filter(function (t) { return t.length > 0; })
+      : (Array.isArray(raw) ? raw : []);
+  }
+  return r;
+}
+
+// --- Exclusion filter ---
+function shouldInclude(dirPath, content, fm) {
+  var firstLines = content.replace(/\r\n/g, '\n').split('\n').slice(0, 5);
+  if (firstLines.some(function (l) { return l.toLowerCase().indexOf('merged into') !== -1; })) return false;
+  if (fm && fm.auto_invoke === false) return false;
+  var np = dirPath.replace(/\\/g, '/');
+  if (np.indexOf('/vendor/') !== -1 || np.endsWith('/vendor')) return false;
+  if (np.indexOf('/_shared/') !== -1 || np.endsWith('/_shared')) return false;
+  if (!fm) return false;
+  if (!fm.name || fm.name === '') return false;
+  return true;
+}
+
+// --- Recursive directory copy ---
+function copyDirRecursive(src, dest) {
+  if (!existsSync(src)) return;
+  mkdirSync(dest, { recursive: true });
+  for (var e of readdirSync(src)) {
+    var sp = join(src, e), dp = join(dest, e);
+    if (statSync(sp).isDirectory()) copyDirRecursive(sp, dp);
+    else writeFileSync(dp, readFileSync(sp));
+  }
+}
+
+// --- Build Claude YAML and extract body (shared by convertSkill and cliMain) ---
+function buildOutput(rawContent, fm) {
+  var claudeFm = convertFrontmatter(fm);
+  var bodyM = rawContent.match(/^---\n[\s\S]*?\n---\n\n([\s\S]*)$/);
+  var body = bodyM ? bodyM[1] : '';
+  var yaml = ['name: ' + claudeFm.name, 'description: ' + claudeFm.description,
+    'disable_model_invocation: ' + claudeFm.disable_model_invocation];
+  if (claudeFm.allowed_tools) {
+    yaml.push('allowed_tools:');
+    for (var t of claudeFm.allowed_tools) yaml.push('  - ' + t);
+  }
+  return { yamlBlock: yaml.join('\n'), body: body, fullOutput: '---\n' + yaml.join('\n') + '\n---\n\n' + body };
+}
+
+// --- Convert a single skill ---
+function convertSkill(srcDir, destDir) {
+  var raw = readFileSync(join(srcDir, 'SKILL.md'), 'utf-8');
+  var fm = parseFrontmatter(raw);
+  if (!fm) throw new Error('Cannot convert ' + srcDir + ': no frontmatter in SKILL.md');
+  if (!shouldInclude(srcDir, raw, fm)) throw new Error('Skill excluded: ' + basename(srcDir));
+  var { fullOutput } = buildOutput(raw, fm);
+  mkdirSync(destDir, { recursive: true });
+  writeFileSync(join(destDir, 'SKILL.md'), fullOutput, 'utf-8');
+  var sr = join(srcDir, 'references');
+  if (existsSync(sr)) copyDirRecursive(sr, join(destDir, 'references'));
+  var sa = join(srcDir, 'assets');
+  if (existsSync(sa)) copyDirRecursive(sa, join(destDir, 'assets'));
+}
+
+// --- Update CLAUDE.md catalog between sentinels ---
+function updateClaudeCatalog(content, skillsMeta) {
+  var bM = '<!-- claude-skill-sync:begin -->', eM = '<!-- claude-skill-sync:end -->';
+  var bi = content.indexOf(bM), ei = content.indexOf(eM, bi + bM.length);
+  if (bi === -1 || ei === -1) {
+    throw new Error('Claude.md sentinel markers not found. Add <!-- claude-skill-sync:begin --> and <!-- claude-skill-sync:end --> around the skills table section.');
+  }
+  var afterB = bi + bM.length, endLine = content.indexOf('\n', afterB);
+  if (endLine === -1) endLine = afterB; else endLine++;
+
+  var table = [bM, '| Skill | Descripcion |', '| ------- | ----------- |'];
+  var sorted = skillsMeta.slice().sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  for (var s of sorted) {
+    var d = (s.description || '').substring(0, 60);
+    table.push('| ' + s.name + ' | ' + d + ' |');
+  }
+  table.push(eM);
+  return content.substring(0, endLine) + '\n' + table.join('\n') + '\n' + content.substring(ei);
+}
+
+// --- CLI entry point ---
+function cliMain(argv) {
+  var dryRun = false, checkMode = false;
+  var srcDir = join(__dirname, '..', '..', '..');
+  var destDir; // default: go up from __dirname 7 levels → project root + .claude/skills
+
+  for (var i = 2; i < argv.length; i++) {
+    switch (argv[i]) {
+      case '--dry-run': dryRun = true; break;
+      case '--check': checkMode = true; break;
+      case '--src': srcDir = argv[++i] || ''; break;
+      case '--dest': destDir = argv[++i] || ''; break;
+      default: console.error('Unknown flag: ' + argv[i]); return 1;
+    }
+  }
+
+  // Default dest: .claude/skills relative to project root
+  if (!destDir) destDir = join(__dirname, '..', '..', '..', '..', '..', '..', '..', '.claude', 'skills');
+
+  if (!existsSync(srcDir)) { console.error('Source not found: ' + srcDir); return 1; }
+
+  var skillDirs = readdirSync(srcDir).filter(function (d) { return existsSync(join(srcDir, d, 'SKILL.md')); });
+  var processed = [], wouldUpdate = [];
+
+  for (var dir of skillDirs) {
+    var skillPath = join(srcDir, dir);
+    var content = readFileSync(join(skillPath, 'SKILL.md'), 'utf-8');
+    var fm = parseFrontmatter(content);
+    if (!fm || !shouldInclude(skillPath, content, fm)) continue;
+    var { fullOutput: expectedOutput } = buildOutput(content, fm);
+
+    if (checkMode) {
+      var destPath = join(destDir, dir, 'SKILL.md');
+      if (existsSync(destPath)) {
+        var existing = readFileSync(destPath, 'utf-8');
+        if (existing !== expectedOutput) wouldUpdate.push(dir);
+      } else {
+        wouldUpdate.push(dir);
+      }
+    }
+
+    processed.push({ name: dir, meta: convertFrontmatter(fm) });
+
+    if (checkMode) {
+      var destPath = join(destDir, dir, 'SKILL.md');
+      if (existsSync(destPath)) {
+        var existing = readFileSync(destPath, 'utf-8');
+        if (existing !== expectedOutput) wouldUpdate.push(dir);
+      } else {
+        wouldUpdate.push(dir);
+      }
+    }
+
+    processed.push({ name: dir, meta: convertFrontmatter(fm) });
+  }
+
+  if (checkMode) {
+    if (wouldUpdate.length === 0) { console.log('IN SYNC'); return 0; }
+    console.log('OUT OF SYNC: ' + wouldUpdate.length + ' diffs');
+    for (var d of wouldUpdate) console.log('  - ' + d);
+    return 1;
+  }
+
+  if (dryRun) {
+    for (var p of processed) console.log('WOULD UPDATE: ' + p.name);
+    console.log('Total: ' + processed.length + ' skills, ' + processed.length + ' would update');
+    return 0;
+  }
+
+  // Full sync — write files
+  for (var p of processed) convertSkill(join(srcDir, p.name), join(destDir, p.name));
+
+  // Update CLAUDE.md catalog
+  var claudeMdPath = join(__dirname, '..', '..', '..', '..', '..', '..', '..', '.claude', 'CLAUDE.md');
+  if (existsSync(claudeMdPath)) {
+    var claudeMd = readFileSync(claudeMdPath, 'utf-8');
+    var skillsMeta = processed.map(function (p) { return { name: p.name, description: p.meta.description || '' }; });
+    writeFileSync(claudeMdPath, updateClaudeCatalog(claudeMd, skillsMeta), 'utf-8');
+  }
+
+  console.log('Synced ' + processed.length + ' skills to ' + destDir);
+  return 0;
+}
+
+export { parseFrontmatter, convertFrontmatter, shouldInclude, convertSkill, updateClaudeCatalog, cliMain };
