@@ -15,8 +15,8 @@
 
 import { Given, When, Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { TIERS } from '@cryptoduels/shared/dist/constants/tiers.js';
-import { GameType } from '@cryptoduels/shared/dist/types/duel.js';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
 

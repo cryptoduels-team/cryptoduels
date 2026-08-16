@@ -15,7 +15,7 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import type { GameType } from '@cryptoduels/shared/dist/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import {
   getPlayerAddr,
   validateWinnerResult,
