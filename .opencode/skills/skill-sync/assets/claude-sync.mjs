@@ -210,16 +210,20 @@ function cliMain(argv) {
   // Full sync — write files
   for (var p of processed) convertSkill(join(srcDir, p.name), join(destDir, p.name));
 
-  // Update CLAUDE.md catalog
-  var claudeMdPath = join(projectRoot, '.claude', 'CLAUDE.md');
-  if (existsSync(claudeMdPath)) {
-    var claudeMd = readFileSync(claudeMdPath, 'utf-8');
-    var skillsMeta = processed.map(function (p) {
-      var desc = p.meta.description != null ? String(p.meta.description) : '';
-      return { name: p.name, description: desc };
-    });
-    writeFileSync(claudeMdPath, updateClaudeCatalog(claudeMd, skillsMeta), 'utf-8');
+  // Update catalog (separate file from CLAUDE.md)
+  var catalogPath = join(projectRoot, '.claude', 'skills', 'CATALOG.md');
+  var catalogLines = [
+    '<!-- claude-skill-sync:begin -->',
+    '| Skill | Descripcion |',
+    '| ------- | ----------- |',
+  ];
+  var skMeta = processed.slice().sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  for (var sk of skMeta) {
+    var dsc = String(sk.meta.description || '');
+    catalogLines.push('| ' + sk.name + ' | ' + dsc.substring(0, 60) + ' |');
   }
+  catalogLines.push('<!-- claude-skill-sync:end -->');
+  writeFileSync(catalogPath, catalogLines.join('\n') + '\n', 'utf-8');
 
   console.error('Synced ' + processed.length + ' skills to ' + destDir);
   return 0;
