@@ -106,6 +106,18 @@ function resolveLogFilePath(): string | undefined {
 
 const LOG_FILE_PATH = resolveLogFilePath();
 
+/**
+ * Resolve `WORKER_LOG_LEVEL` env var. Supports: info, warn, error, debug, off.
+ * Defaults to 'info' (all levels). When 'off', all logging is suppressed.
+ */
+const LOG_LEVEL = (process.env.WORKER_LOG_LEVEL?.toLowerCase() ?? 'info') as LogLevel | 'off';
+
+function shouldEmit(level: LogLevel): boolean {
+  if (LOG_LEVEL === 'off') return false;
+  const levels: LogLevel[] = ['debug', 'info', 'warn', 'error'];
+  return levels.indexOf(level) >= levels.indexOf(LOG_LEVEL);
+}
+
 function teeToFile(line: string): void {
   if (!LOG_FILE_PATH) return;
   try {
@@ -130,6 +142,7 @@ function teeToFile(line: string): void {
  */
 
 function emit(level: LogLevel, action: string, details?: Record<string, unknown>): void {
+  if (!shouldEmit(level)) return;
   const entry: LogEntry = {
     action,
     level,

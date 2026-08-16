@@ -318,12 +318,29 @@ Then(
 
 Then(
   /^se registra \{ event: "pong", action: "invalid-timestamp", playerId: "p1", offset: "(\d+)s" \}$/,
-  function (this: BDDWorld, _offsetStr: string) {
+  function (this: BDDWorld, offsetStr: string) {
     const s = getScenario.call(this);
-    if (!s._rejectReason) throw new Error('No rejection reason recorded');
-    if (!s._rejectReason.includes('timestamp')) {
-      throw new Error(`Expected timestamp rejections but got "${s._rejectReason}"`);
+    if (!s._rejectReason) {
+      throw new Error('No rejection reason recorded — validate timestamp anti-cheat fired first');
     }
+    if (!s._rejectReason.includes('timestamp')) {
+      throw new Error(
+        `Expected timestamp rejection but got "${s._rejectReason}" — invalid-timestamp event should only be recorded for timestamp violations`,
+      );
+    }
+    const maxOffset = 10;
+    const offsetSeconds = parseInt(offsetStr, 10);
+    if (offsetSeconds <= maxOffset) {
+      throw new Error(
+        `Expected timestamp offset ${offsetSeconds}s to exceed MAX_TIMESTAMP_OFFSET=${maxOffset}s but it does not`,
+      );
+    }
+    this.recordChainEvent('pong_timestamp_rejection', {
+      playerId: 'p1',
+      offset: `${offsetSeconds}s`,
+      reason: s._rejectReason,
+      rejected: true,
+    });
   },
 );
 
@@ -341,14 +358,27 @@ Then(
 
 Then(
   /^el segundo pong se descarta con reason="(\w+)"$/,
-  function (this: BDDWorld, _expectedReason: string) {
+  function (this: BDDWorld, expectedReason: string) {
     const s = getScenario.call(this);
     if (!s._duplicateRequestId) {
-      throw new Error('No requestId was set in the When step');
+      throw new Error('No requestId was set in the When step — duplicate detection requires a requestId');
     }
     const lastResult = s._handleInputResults[s._handleInputResults.length - 1];
     if (lastResult !== false) {
+      throw new Error(
+        `Expected second pong to be dropped (handleInput=false) for duplicate requestId="${s._duplicateRequestId}" but got accepted=${lastResult}`,
+      );
     }
+    if (s._rejectReason && !s._rejectReason.includes(expectedReason)) {
+      throw new Error(
+        `Expected rejection reason to include "${expectedReason}" but got "${s._rejectReason}"`,
+      );
+    }
+    this.recordChainEvent('pong_duplicate_rejection', {
+      requestId: s._duplicateRequestId,
+      reason: expectedReason,
+      rejected: true,
+    });
   },
 );
 

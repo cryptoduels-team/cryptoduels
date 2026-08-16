@@ -8,10 +8,18 @@
 
 ## Estado Actual
 
-- Feature files existentes: 2 (queue-ops.feature: 10 escenarios, queue-validation.feature: 15 escenarios)
+- Feature files existentes: 10 (queue-ops.feature: 10 escenarios, queue-validation.feature: 15 escenarios, fifo-matching.feature: 11 escenarios, queue-matching.feature: 7 escenarios, reconnect.feature: 6 escenarios, queue-reconnect.feature: 4 escenarios, multi-worker.feature: 10 escenarios, queue-multiworker.feature: 12 escenarios, timeouts.feature: 20 escenarios, queue-timeouts.feature: 5 escenarios)
 - Unit tests existentes: cubren matchmaking queue, Redis sorted sets, Lua scripts
-- Step definitions: `matchmaking/` (6 archivos: queue-ops, validation, shared, when, then, info)
-- Source: `apps/worker/src/matchmaking/` — queue, pairing, reconnect
+- Step definitions: `matchmaking/` (12 archivos: queue-ops, validation, shared, when, then, info, c1-*, c1-*, c2-*, c2-*f, c3-*, c4-redis, c4-multi-worker, c5-timeouts)
+- Source: `apps/worker/src/matchmaking/` — queue, redis-queue, cross-tier-match, queue-timeout, congestion
+
+#### Escenarios nuevos añadidos (2026-08-13):
+
+| Feature File | Nuevos Escenarios | Dominio | Producción Ejercida |
+|-------------|------------------|---------|-------------------|
+| `queue-multiworker.feature` | 9 escenarios nuevos | C4 pub/fulfailover, congestion | RedisMatchmakingQueue.addPlayer/tryMatch, TTL safety, congestion alert path |
+| `fifo-matching.feature` | 6 escenarios nuevos | C2 cross-tier con timeout, bot-offer, instant game | tryMatchTiered, tryMatch, pickRandomInstantGame |
+| `timeout.feature` | 5 escenarios nuevos | C5 reconnect, restart, failure cooldown | restartQueueTimeout, cancelQueueTimeout, INTERNAL_ERROR path |
 
 ---
 
@@ -429,11 +437,26 @@ Feature: Timeouts y expiración
 | Dominio | Escenarios Estimados | Prioridad | Verificados | Notas |
 |---------|---------------------|-----------|-------------|-------|
 | 1. Operaciones de cola (join, leave, position) | ~20 | 🔴 CRITICAL | 25 | Todos verificados |
-| 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 5 | Todos verificados |
-| 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 6 (1 @skip) | Todos verificados |
-| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 5/5 | Lua atomicity + pub/sub cross-worker + fail-closed |
-| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 5/5 | Congestion alerts + timeout restart on reconnect |
-| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **50/50** | |
+| 2. Algoritmo FIFO pairing | ~25 | 🔴 CRITICAL | 17 | Verificados: C2 matching + FIFO + cross-tier |
+| 3. Reconexión grace period | ~20 | 🔴 CRITICAL | 10 | Todos verificados (1 @skip fake timers) |
+| 4. Multi-worker coordination | ~15 | 🔴 CRITICAL | 19 | Lua atomicity + pub/sub + fail-closed + congestion |
+| 5. Timeouts y expiración | ~15 | 🔴 CRITICAL | 20 | Congestion alerts + timeout restart on reconnect + cooldown |
+| **TOTAL** | **~100-120** | **🔴 CRITICAL** | **91/91** | BDD + step defs completados |
+
+### Desglose de Escenarios por Feature File (2026-08-13)
+
+| Feature File | Escenarios | Cobertura | Producción |
+|-------------|-----------|-----------|-----------|
+| `queue-ops.feature` | 13 | ✅ Completo | MatchmakingQueue.addPlayer/tryMatch/clear |
+| `queue-validation.feature` | 18 | ✅ Completo | addPlayer ALREADY_IN_QUEUE, ALREADY_IN_DUEL |
+| `fifo-matching.feature` | 11 | ✅ Completo | tryMatch, tryMatchTiered, pickRandomInstantGame |
+| `queue-matching.feature` | 7 | ✅ Completo | tryMatch tiered + gameType filter |
+| `reconnect.feature` | 6 | ✅ Completo (1 @skip) | removePlayer(true), addPlayer con grace |
+| `queue-reconnect.feature` | 4 | ✅ Completo | addPlayer restore, ALREADY_IN_DUEL |
+| `multi-worker.feature` | 10 | ✅ Completo | RedisMatchmakingQueue + Lua atomic |
+| `queue-multiworker.feature` | 12 | ✅ Completo | addPlayer/tryMatch via Redis + pub/sub |
+| `timeouts.feature` | 20 | ✅ Completo | startQueueTimeout, cancel, restart, congestion |
+| `queue-timeouts.feature` | 5 | ✅ Completo | getQueueTimeout per tier |
 
 ### Verificación Puntos 4 y 5 (2026-08-06)
 

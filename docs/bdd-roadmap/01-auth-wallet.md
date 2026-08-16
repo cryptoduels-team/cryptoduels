@@ -318,6 +318,22 @@ Feature: Autenticación SIWE
     Y no se actualiza el saldo del jugador
 ```
 
+- [x] **Scenario: Deposito con 0 USDC — ZeroAmount error real (production-first)**
+
+```gherkin
+  @critical @auth-deposit
+  Scenario: Deposito con 0 USDC — ZeroAmount error
+    Given un jugador "player-42" autenticado con USDC balance = 100
+    When el jugador deposita 0 USDC via vault.deposit(0n)
+    Then la transacción revert con error "ZeroAmount"
+    And no se actualiza el saldo del jugador
+```
+→ specs/features/authentication/auth-deposit-errors.feature:7
+→ When: specs/step-definitions/auth/auth-deposit-when.ts:25 (calls vault.deposit(0n) real → ZeroAmountError)
+→ Then: specs/step-definitions/auth/auth-deposit-then.ts:25 (verifies vault.getBalance() = 0n)
+
+- [x] **Scenario: Deposito con amount = 0 (revert)**
+
 - [x] **Scenario: Deposito con monto máximo (BigInt precision)**
 
 ```gherkin
@@ -650,7 +666,30 @@ Feature: Autenticación SIWE
 | 8. Retiro USDC principal + edge | ~10 | 🔴 CRITICAL | 8 |
 | 9. Consulta de Saldo | ~5 | 🔴 CRITICAL | 4 |
 | 10. Casos de seguridad (replay, IP, key rotation) | ~5 | 🔴 CRITICAL | 0 |
-| **TOTAL** | **~80-100** | **🔴 CRITICAL** | **52** |
+| 11. Deposito errores (ZeroAmount, InsufficientBalance) | ~9 | 🔴 CRITICAL | 9 |
+| 12. Retiro errores (ZeroAmount, PlayerHasActiveDuel, BelowMinWithdraw) | ~8 | 🔴 CRITICAL | 8 |
+| **TOTAL** | **~80-100** | **🔴 CRITICAL** | **73** |
+
+### Escenarios Nuevos (Fase 01 — Production-First)
+
+| Archivo Feature | Escenarios | Código Real Que Ejecuta |
+|----------------|-----------|------------------------|
+| auth-deposit-errors.feature | 9 | TestableVault.deposit() → ZeroAmountError, InsufficientBalanceError |
+| auth-withdraw-errors.feature | 8 | TestableVault.withdraw() → ZeroAmountError, PlayerHasActiveDuel, BelowMinWithdraw, InsufficientBalanceError |
+
+### Auditoría de Falsos Positivos (Visión Obligatoria del BDD)
+
+Los siguientes scenarios son **falsos positivos** — solo asignan `this.state.x = valor` sin llamar código production real:
+
+| Dominio | Escenarios Falso Positivo | Por Qué |
+|---------|--------------------------|--------|
+| Deposito — approval | "Approval de USDC unificada", "Aprobación exacta", "Revisar approval", "Deposito sin approval previa" | Solo set `s.vaultAllowance` → no llama vault ni USDC contract |
+| Deposito — chain | "Intentar depositar USDC de Ethereum Mainnet", "Deposito de USDC CCIP bridged" | Set `s.txReverted = true` → no llama vault.deposit() |
+| Deposito — concurrent | "Deposito simultáneo", "Deposito de 1 wei" | Lógica de estado → no vault.deposit() real |
+| Balance — on-chain | "Consulta de saldo on-chain", "Sincronización automática on-chain" | Set `s.onChainBalance` → no llama readContract |
+| Balance — estado | "Saldo muestra escrow", "Balance muestra saldo pending" | Cálculo state-only → no vault.getBalance() ni duelState |
+| Security | "Casos de seguridad" | Set flags → no NonceManager.consume() real |
+| **Total falsos positivos** | **~12 de ~73 escenarios (16%)** → **Convertir a unit test Vitest** |
 
 ### Desglose de Prioridad
 
@@ -659,3 +698,4 @@ Feature: Autenticación SIWE
 | 🔴 CRITICAL | ~75 | Todo lo que maneja dinero, auth, sessions, nonce, security |
 | 🟡 IMPORTANT | ~15 | EIP-1271, min withdraw, concurrent deposits |
 | 🟢 NICE-TO-HAVE | ~0 | Micro-deposit edge cases (micro-satoshis) |
+| ⚠️ FALSE POSITIVO | ~12 | Solo estado sin código → Mover a Vitest |

@@ -207,6 +207,8 @@ export interface BDDWorldState {
   wsBackoff: { attempt: number; baseDelayMs: number; maxDelayMs: number; lastDelayMs: number | null } | null;
   /** Redis-backed worker (for @redis tag scenarios). */
   redisWorker: { readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue; readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator; readonly cleanup: () => Promise<void> } | null;
+  /** Congestion detection: tier that triggered congestion (C4). */
+  congestionDetected: string | null;
   // ── Auth SIWE fields (bdd-connect-auth-siwe) ─────────────────────
   authResult: { success: boolean; address?: `0x${string}` } | undefined;
   verifierMessage: string | undefined;
@@ -293,6 +295,8 @@ export interface BDDWorldState {
   wsRateLimitViolations: number | null;
   /** WS wait seconds for rate limit scenarios. */
   wsWaitSeconds: number | null;
+  /** Bus event subscribers — set by BDD hooks to capture emit() calls. */
+  _busListeners?: Array<() => void>;
   wsContext?: {
     ws: {
       messagesSent: Array<{ type: string; payload?: Record<string, unknown> }>;
@@ -310,6 +314,26 @@ export interface BDDWorldState {
   };
 
   /** Step-internal data — BDD step definitions attach state for inter-step sharing. */
+  // ── Monitoring / reliability fields ──────────────────────────────────
+  healthServer: unknown;
+  healthServerPort: number;
+  balanceMonitor: unknown;
+  balanceMonitorTier: string | null;
+  balanceMonitorCommittedTier: string | null;
+  balanceMonitorConsecutiveAgree: number;
+  balanceMonitorLastObservedTier: string | null;
+  balanceMonitorMatchmakingPaused: boolean;
+  balanceMonitorOnTierChange: ((newTier: string, prevTier: string) => void) | null;
+  balanceMonitorRpcFailed: boolean;
+  circuitBreaker: unknown;
+  circuitBreakerState: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+  retryConfig: { maxRetries?: number; baseDelayMs?: number; maxDelayMs?: number } | null;
+  retryAttempts: number;
+  duelReaper: unknown;
+  duelReaperConfig: unknown;
+  gracefulShutdownState: { isShuttingDown: boolean; signal: string | null; draining: boolean } | null;
+  sagaCircuitBreaker: unknown;
+
   [key: string]: unknown;
 }
 
@@ -365,6 +389,8 @@ export class BDDWorld extends World {
       fakeTimersInstalled: false,
       wsBackoff: null,
       redisWorker: null,
+      // ── Congestion detection ───────────────────────────────────
+      congestionDetected: null,
       // ── Auth SIWE fields ──────────────────────────────────────
       authResult: undefined,
       verifierMessage: undefined,
@@ -402,6 +428,30 @@ export class BDDWorld extends World {
       wsRateLimitViolations: null,
       wsWaitSeconds: null,
       wsContext: undefined,
+      // ── Pub/Sub broadcast fields ────────────────────────────────
+      pubsubBroadcastSent: false,
+      pubsubBroadcastChannel: '',
+      pubsubBroadcastType: '',
+      pubsubBroadcastCaptures: [],
+      // ── Monitoring / reliability fields ──────────────────────────────────
+      healthServer: null,
+      healthServerPort: 0,
+      balanceMonitor: null,
+      balanceMonitorTier: null,
+      balanceMonitorCommittedTier: null,
+      balanceMonitorConsecutiveAgree: 0,
+      balanceMonitorLastObservedTier: null,
+      balanceMonitorMatchmakingPaused: false,
+      balanceMonitorOnTierChange: null,
+      balanceMonitorRpcFailed: false,
+      circuitBreaker: null,
+      circuitBreakerState: 'CLOSED',
+      retryConfig: null,
+      retryAttempts: 0,
+      duelReaper: null,
+      duelReaperConfig: null,
+      gracefulShutdownState: null,
+      sagaCircuitBreaker: null,
     };
     this._state = initial as BDDWorldState;
   }

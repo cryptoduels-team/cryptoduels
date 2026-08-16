@@ -43,26 +43,29 @@ Then(
 /** Assert that a specific player is NOT in the queue. */
 Then(
   /no deberia estar en la cola$/,
-  function (this: BDDWorld) {
-    if (this.state.inQueue) {
-      throw new Error(`Player ${this.state.player1?.address} is still in the queue`);
+  async function (this: BDDWorld) {
+    if (!this.state.player1 || !this.state.worker) {
+      throw new Error('No player1 or worker for queue membership check');
+    }
+    // Use production code to verify the player is not in queue.
+    const inQueue = await this.state.worker.matchmaking.isInQueue(this.state.player1.address);
+    if (inQueue) {
+      throw new Error(`Player ${this.state.player1.address} is still in the queue`);
     }
   },
 );
 
-/** Assert that the entire queue is empty. */
+/** Assert that the entire queue is empty. Calls getTotalWaiting from production code. */
 Then(
   /la cola deberia estar vacia$/,
-  function (this: BDDWorld) {
+  async function (this: BDDWorld) {
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    // Use the cached inQueue state as a proxy: if any player was in queue
-    // and the queue is non-empty, the assertion fails.
-    // For a full emptiness check, the scenario should call the
-    // "se limpia la cola" When step which sets inQueue=false.
-    if (this.state.inQueue) {
-      throw new Error('Player is still in the queue');
+    // Use production code to verify queue emptiness.
+    const totalWaiting = await this.state.worker.matchmaking.getTotalWaiting();
+    if (totalWaiting !== 0) {
+      throw new Error(`Expected empty queue but got ${totalWaiting} players waiting`);
     }
   },
 );
@@ -77,7 +80,7 @@ Then(
  */
 Then(
   /deberia seguir FIFO$/,
-  function (this: BDDWorld) {
+  async function (this: BDDWorld) {
     const match = this.state.match;
     if (match == null) {
       throw new Error('No match — cannot verify FIFO order');
@@ -88,22 +91,39 @@ Then(
     if (match.player1 === match.player2) {
       throw new Error('FIFO violation: same player matched twice');
     }
+    // Also verify with production queue state — both players should
+    // NOT be in queue after a match.
+    const { worker } = this.state;
+    if (worker) {
+      const p1InQueue = await worker.matchmaking.isInQueue(match.player1);
+      const p2InQueue = await worker.matchmaking.isInQueue(match.player2);
+      if (p1InQueue || p2InQueue) {
+        throw new Error(
+          `FIFO post-match violation: p1 inQueue=${p1InQueue}, p2 inQueue=${p2InQueue}`,
+        );
+      }
+    }
   },
 );
 
 /**
  * Assert that the player is self-excluded.
  *
- * In BDD mode: a player that was removed from the queue and
- * cannot re-enter until they explicitly rejoin.
+ * Verified against production queue (isInQueue) and inDuel state.
  */
 Then(
   /deberia estar auto-excluido$/,
-  function (this: BDDWorld) {
-    if (this.state.inQueue) {
+  async function (this: BDDWorld) {
+    if (!this.state.player1 || !this.state.worker) {
+      throw new Error('No player1 or worker for self-exclusion check');
+    }
+    // Verify against production queue state, not in-memory flags.
+    const inQueue = await this.state.worker.matchmaking.isInQueue(this.state.player1.address);
+    if (inQueue) {
       throw new Error('Player is still in queue — not self-excluded');
     }
-    if (this.state.inDuel) {
+    const inDuel = await this.state.worker.matchmaking.isInDuel(this.state.player1.address);
+    if (inDuel) {
       throw new Error('Player is in a duel — cannot be self-excluded');
     }
   },

@@ -23,6 +23,9 @@
     "compile": {
       "dependsOn": ["^compile"],
       "outputs": ["artifacts/**", "typechain-types/**", "generated/abis/**", "generated/artifacts/**"]
+    },
+    "test:bdd": {
+      "cache": true
     }
   }
 }

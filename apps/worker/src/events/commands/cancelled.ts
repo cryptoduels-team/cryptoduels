@@ -47,12 +47,6 @@ export async function handleDuelCancelled(
     await deps.matchmaking.clearDuel(duel.player1);
     await deps.matchmaking.clearDuel(duel.player2);
 
-    deps.bus?.emit('DuelCancelled', {
-      duelId,
-      player: duel.player1,
-      txHash: ctx.txHash ?? '',
-    });
-
     notifyDuelCancelled(
       duel.player1,
       duel.player2,
@@ -60,4 +54,10 @@ export async function handleDuelCancelled(
       { sessions: deps.sessions, deliveryManager: deps.deliveryManager },
     );
   }
+
+  deps.bus?.emit('DuelCancelled', {
+    duelId,
+    player: (duel?.player1 ?? ('0x0000000000000000000000000000000000000000' as `0x${string}`)) as `0x${string}`,
+    txHash: ctx.txHash ?? '',
+  });
 }

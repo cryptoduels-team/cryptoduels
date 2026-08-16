@@ -42,24 +42,6 @@
       "*": "allow"
     }
   },
-  "provider": {
-    "tokenrouter": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "TokenRouter GLM",
-      "options": {
-        "baseURL": "https://api.tokenrouter.com/v1"
-      },
-      "models": {
-        "z-ai/glm-5.2-free": {
-          "name": "GLM 5.2 Free",
-          "limit": {
-            "context": 1000000,
-            "output": 128000
-          }
-        }
-      }
-    }
-  },
   "agent": {
     "general": {
       "model": "nan/qwen3.6"

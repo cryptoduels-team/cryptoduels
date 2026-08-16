@@ -103,7 +103,7 @@ Feature: Timeouts de la cola de emparejamiento (C5)
 
   @bdd @skip @critical @c5
   Scenario: Timeout no se reinicia al reconectar (continua cuenta atras)
-    Given el jugador "0xaaa" tiene un timeout activo TIER_1 hace 20 segundos
+    Given el jugador "0xaaa" tiene un timeout activo TIER_1
     When el jugador "0xaaa" reconecta
     Then el timeout no se reinicia
     And el jugador "0xaaa" sigue con timeout activo
@@ -112,3 +112,34 @@ Feature: Timeouts de la cola de emparejamiento (C5)
   Scenario: Tier con timeout 0 (desactivado)
     Given un tier con entry 0 USDC (timeout 60)
     Then el timeout para entry 0 USDC es 60 segundos
+
+  @bdd @important @c5
+  Scenario: Timeout se mantiene tras reconexión (continua countdown)
+    Given el jugador "0xaaa" tiene un timeout activo TIER_1
+    When el jugador "0xaaa" se desconecta
+    And el jugador "0xaaa" se reconecta
+    Then el timeout no se reinicia
+    And el jugador "0xaaa" sigue con timeout activo
+
+  @bdd @important @c5
+  Scenario: Fallo de worker — cooldown de matchmaking se activa
+    Given el motor de matchmaking esta vacio
+    When se produce un fallo de motor
+    Then el matchmaking se pausa temporalmente
+    And las uniones a cola reciben { errorCode: "INTERNAL_ERROR" }
+
+  @bdd @critical @c5
+  Scenario: Reiniciar timeout tras reconexión (restartQueueTimeout)
+    Given el jugador "0xaaa" tiene un timeout activo TIER_1
+    And el tiempo restante del timeout es de 20 segundos
+    When se reinicia el timeout para "0xaaa"
+    Then el jugador "0xaaa" tiene un timeout activo
+    And el timeout tiene 20 segundos restantes (no reset)
+
+  @bdd @critical @c5
+  Scenario: Timeout de 30s para TIER_1 (entry 1 USDC) se dispara
+    Given TIER_1 (entry 1 USDC) timeout = 30 segundos
+    And el jugador "0xaaa" entra en cola TIER_1
+    When el timeout de 30 segundos expira
+    Then el jugador "0xaaa" se remueve de la cola
+    And el jugador "0xaaa" no tiene timeout activo

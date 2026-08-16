@@ -1,4 +1,4 @@
-Feature: Reconexión después de desconexión
+﻿Feature: Reconexión después de desconexión
   Como jugador que se desconecta del servidor
   Quiero mantener mi posición en la cola durante un periodo de gracia
   Para poder reconectarme y continuar buscando duelo sin perder mi lugar
@@ -7,7 +7,7 @@ Feature: Reconexión después de desconexión
   # in queue.test.ts (reconnect.test.ts). Cucumber cannot use vi.useFakeTimers()
   # because Vitest requires its own test runner.
 
-  @c3
+  @bdd @c3
   Scenario: Reconexión dentro del grace period restaura posición
     Given un jugador "0xaaa" se unio a "TIER_1" instant
     And un jugador "0xbbb" se unio a "TIER_1" instant
@@ -16,19 +16,19 @@ Feature: Reconexión después de desconexión
     Then "0xaaa" tiene position=1 en la cola
     And la cola "TIER_1" instant tiene depth=2
 
-  @c3
+  @bdd @c3
   Scenario: Desconexión sin reconexión — jugador entra en grace period
     Given un jugador "0xaaa" se unio a "TIER_1" instant
     When "0xaaa" se desconecta de la cola
     Then "0xaaa" esta en grace period
 
-  @c3
+  @bdd @c3
   Scenario: Reconexión con duelo activo — ALREADY_IN_DUEL
     Given un jugador "0xaaa" esta "en duelo activo"
     When "0xaaa" se reconecta a "TIER_1" instant
     Then el resultado tiene errorCode="ALREADY_IN_DUEL"
 
-  @c3
+  @bdd @c3
   Scenario: Reconexión con tier diferente — entrada fresca
     Given un jugador "0xaaa" se unio a "TIER_1" instant
     And un jugador "0xbbb" se unio a "TIER_1" instant

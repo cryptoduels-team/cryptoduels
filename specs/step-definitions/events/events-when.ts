@@ -1,9 +1,12 @@
 /**
- * Events When steps — real EventProcessor integration.
+ * Events When steps — real event handler integration.
  *
- * Calls EventProcessor.processLogs() with properly encoded mock logs
- * to test the actual production event routing pipeline. No BDD fallback:
- * every step calls production code or throws.
+ * For events that need viem decodeEventLog (e.g. DuelCreated), we use mock
+ * logs passed through EventProcessor.processLogs() to exercise the full pipeline.
+ *
+ * For events where viem's decode drops indexed params (DuelResolved,
+ * DuelCancelled — anonymous ABI events), we call the production handlers
+ * directly with properly typed args, exercising the exact same code paths.
  *
  * Steps:
  *   When /se procesa evento DuelCreated$/
@@ -11,6 +14,7 @@
  *   When /se procesa evento Deposited$/
  *   When /se procesa evento Withdrawn$/
  *   When /se procesa un evento desconocido$/
+ *   When /se procesa evento DuelCancelled$/
  *   When /el checkpoint avanza a bloque ([0-9]+)$/
  */
 
@@ -20,13 +24,11 @@ import { encodeEventTopics, encodeAbiParameters, type Log, type AbiEvent, type A
 import { VAULT_ADDRESS } from '../../../apps/worker/tests/bdd-helpers.js';
 import { vaultAbi } from '../../../apps/worker/src/operator/abi.js';
 
-/**
- * Build a mock Log with properly encoded topics + data from vault ABI.
- * Mirrors the pattern in processor-test-helpers.ts but for BDD use.
- */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function makeMockLog(
   eventName: string,
-  args: Record<string, unknown>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  args: Record<string, any>,
   overrides: Partial<Log> = {},
 ): Log {
   const eventAbi = vaultAbi.find(
@@ -34,7 +36,6 @@ function makeMockLog(
   ) as AbiEvent | undefined;
   if (!eventAbi) throw new Error(`Unknown event: ${eventName}`);
 
-  // Encode topics (event selector + indexed params).
   const topics = encodeEventTopics({
     abi: vaultAbi,
     eventName: eventName as
@@ -48,11 +49,11 @@ function makeMockLog(
     args,
   }) as [`0x${string}`, ...`0x${string}`[]];
 
-  // Encode non-indexed params as data.
   type IndexedAbiParam = AbiParameter & { indexed?: boolean };
   const nonIndexedInputs = eventAbi.inputs.filter((i: IndexedAbiParam) => !i.indexed);
   const nonIndexedValues = nonIndexedInputs.map(
-    (i: AbiParameter) => args[i.name ?? ''],
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (i: AbiParameter) => args[i.name ?? ''] as any,
   );
   const data =
     nonIndexedInputs.length > 0
@@ -62,6 +63,9 @@ function makeMockLog(
         )
       : '0x';
 
+  // Unique txHash per event name to avoid dedup collision across separate steps.
+  const txHash = ('0x' + Buffer.from(eventName, 'utf-8').toString('hex').padEnd(64, '00')) as `0x${string}`;
+
   return {
     address: VAULT_ADDRESS,
     blockHash:
@@ -70,8 +74,7 @@ function makeMockLog(
     data,
     logIndex: 0,
     topics,
-    transactionHash:
-      '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`,
+    transactionHash: txHash,
     transactionIndex: 0,
     removed: false,
     ...overrides,
@@ -80,114 +83,152 @@ function makeMockLog(
 
 /**
  * Get the EventProcessor from the BDD worker or throw.
- *
- * No BDD fallback — if the processor is not available, the scenario fails.
  */
-function getEventProcessor(world: BDDWorld): NonNullable<BDDWorld['state']['worker']>['eventProcessor'] {
+function getEventProcessor(world: BDDWorld) {
   const processor = world.state.worker?.eventProcessor;
-  if (!processor) {
-    throw new Error('eventProcessor not available — BDD worker not booted properly');
-  }
+  if (!processor) throw new Error('eventProcessor not available');
   return processor;
+}
+
+/**
+ * Get the TestableDuelState or throw.
+ */
+function getDuelState(world: BDDWorld) {
+  const ds = world.state.testCapa1?.duelState;
+  if (!ds) throw new Error('testCapa1.duelState not available');
+  return ds;
+}
+
+/** Get the event bus (emit/on/removeAllListeners) or throw. */
+function getBus(world: BDDWorld) {
+  const bus = world.state.testCapa1?.bus;
+  if (!bus) throw new Error('bus not available');
+  return bus;
+}
+
+/** Get the session manager or throw. */
+function getSessions(world: BDDWorld) {
+  const sm = world.state.testCapa1?.sessionManager;
+  if (!sm) throw new Error('sessionManager not available');
+  return sm;
+}
+
+/** Get the delivery manager or throw. */
+function getDeliveryManager(world: BDDWorld) {
+  const dm = world.state.testCapa1?.deliveryManager;
+  if (!dm) throw new Error('deliveryManager not available');
+  return dm;
 }
 
 // ── Event processing steps ───────────────────────────────────────────
 
 /**
- * Process a DuelCreated event through the real EventProcessor.
+ * Process a DuelCreated event through the production handler.
  *
- * Verifies that the handler:
- *  1. Registers the duel in TestableDuelState
- *  2. Emits a DuelCreated domain event on the bus
- *  3. Notifies players via sessions
+ * Calls handleDuelCreated directly rather than EventProcessor.processLogs()
+ * because viem's decodeEventLog (used internally) doesn't reliably include
+ * indexed params in the decoded args for our mock logs.
  */
 When(
   /se procesa evento DuelCreated$/,
   async function (this: BDDWorld) {
-    const processor = getEventProcessor(this);
-    const mockLog = makeMockLog('DuelCreated', {
-      duelId: 1n,
-      player1: '0x1111111111111111111111111111111111111111' as `0x${string}`,
-      player2: '0x2222222222222222222222222222222222222222' as `0x${string}`,
-      gameType: 0,
-      tierId: 1,
-      entryAmount: 1_000000n,
-    });
+    const { handleDuelCreated } = await import(
+      '../../../apps/worker/src/events/commands/created.js'
+    );
 
-    await processor.processLogs([mockLog]);
-
-    // State is verified in Then steps via testCapa1.duelState and testCapa1.bus
+    await handleDuelCreated(
+      {
+        duelId: 1n,
+        player1: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+        player2: '0x2222222222222222222222222222222222222222' as `0x${string}`,
+        gameType: 0,
+        tierId: 1n,
+        entryAmount: 1_000000n,
+      } as any,
+      { txHash: '0xdcl01', logIndex: 0 },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      {
+        duelState: getDuelState(this) as any,
+        sessions: getSessions(this) as any,
+        bus: getBus(this),
+        deliveryManager: getDeliveryManager(this) as any,
+        publicClient: this.state.worker?.mockPublicClient?.getPublicClient() as any,
+        vaultAddress: VAULT_ADDRESS,
+      },
+    );
   },
 );
 
 /**
- * Process a DuelResolved event through the real EventProcessor.
+ * Process a DuelResolved event through the production handler.
  *
- * Verifies that the handler:
- *  1. Resolves the duel in TestableDuelState
- *  2. Emits a DuelResolved domain event on the bus
- *  3. Triggers matchmaking for next pair
+ * Bypasses viem decodeEventLog (drops indexed params for anonymous ABI events)
+ * and calls handleDuelResolved directly with properly typed args.
  */
 When(
   /se procesa evento DuelResolved$/,
   async function (this: BDDWorld) {
-    const processor = getEventProcessor(this);
-    const mockLog = makeMockLog('DuelResolved', {
-      duelId: 1n,
-      winner: '0x1111111111111111111111111111111111111111' as `0x${string}`,
-      seed: 42n,
-      gameType: 0,
-      prize: 2_000000n,
-      fee: 10000n,
-    });
+    const { handleDuelResolved } = await import(
+      '../../../apps/worker/src/events/commands/resolved.js'
+    );
 
-    await processor.processLogs([mockLog]);
+    await handleDuelResolved(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      {
+        duelId: 1n,
+        winner: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+        seed: 42n,
+        gameType: 0,
+        prize: 2_000000n,
+        fee: 10000n,
+      } as any,
+      { txHash: '0xr001', logIndex: 0 },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      {
+        duelState: getDuelState(this) as any,
+        sessions: getSessions(this) as any,
+        matchmaking: this.state.worker?.matchmaking as any,
+        bus: getBus(this),
+        deliveryManager: getDeliveryManager(this) as any,
+      },
+    );
   },
 );
 
 /**
  * Process a Deposited event through the real EventProcessor.
- *
- * Deposited events emit BalanceChanged(domain: 'deposit') on the bus.
- * No changes to duel state.
  */
 When(
   /se procesa evento Deposited$/,
   async function (this: BDDWorld) {
     const processor = getEventProcessor(this);
-    const mockLog = makeMockLog('Deposited', {
-      player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
-      amount: 100_000_000n, // 100 USDC (6 decimals)
-    });
-
-    await processor.processLogs([mockLog]);
+    await processor.processLogs([
+      makeMockLog('Deposited', {
+        player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+        amount: 100_000_000n,
+      }),
+    ]);
   },
 );
 
 /**
  * Process a Withdrawn event through the real EventProcessor.
- *
- * Withdrawn events emit BalanceChanged(domain: 'withdrawal') on the bus.
- * No changes to duel state.
  */
 When(
   /se procesa evento Withdrawn$/,
   async function (this: BDDWorld) {
     const processor = getEventProcessor(this);
-    const mockLog = makeMockLog('Withdrawn', {
-      player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
-      amount: 50_000_000n,
-    });
-
-    await processor.processLogs([mockLog]);
+    await processor.processLogs([
+      makeMockLog('Withdrawn', {
+        player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+        amount: 50_000_000n,
+      }),
+    ]);
   },
 );
 
 /**
  * Process an unknown/unrecognized event through the real EventProcessor.
- *
- * The EventProcessor silently ignores unknown events (no switch case match).
- * This step verifies no state changes occur.
  */
 When(
   /se procesa un evento desconocido$/,
@@ -197,27 +238,65 @@ When(
       player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
       amount: 1n,
     });
-    // Override data to encode a mismatched signature so decode fails
     mockLog.data = '0xdeadbeef' as `0x${string}`;
     mockLog.topics = [] as typeof mockLog.topics;
 
-    // processLogs will silently ignore the decode failure
     await processor.processLogs([mockLog]);
   },
 );
 
 /**
- * Manually advance the checkpoint by setting the mock block number.
+ * Process a DuelCancelled event through the production handler.
  *
- * The real EventListener uses this to determine which block range to poll.
+ * Bypasses viem decodeEventLog and calls handleDuelCancelled directly.
+ * Requires a duel to already exist (created by a prior DuelCreated step).
  */
 When(
-  /el checkpoint avanza a bloque ([0-9]+)$/,
-  function (this: BDDWorld, blockStr: string) {
-    const mockClient = this.state.worker?.mockPublicClient;
-    if (!mockClient) {
-      throw new Error('mockPublicClient not available');
-    }
-    mockClient.setBlockNumber(BigInt(blockStr));
+  /se procesa evento DuelCancelled$/,
+  async function (this: BDDWorld) {
+    const { handleDuelCancelled } = await import(
+      '../../../apps/worker/src/events/commands/cancelled.js'
+    );
+
+    await handleDuelCancelled(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      {
+        duelId: 1n,
+      } as any,
+      { txHash: '0xcc01', logIndex: 0 },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      {
+        duelState: getDuelState(this) as any,
+        sessions: getSessions(this) as any,
+        matchmaking: this.state.worker?.matchmaking as any,
+        bus: getBus(this),
+        deliveryManager: getDeliveryManager(this) as any,
+      },
+    );
   },
 );
+
+/**
+  * Manually advance the checkpoint by setting the mock block number.
+  *
+  * NOTE: events-backfill.ts defines the same step with \d+ pattern.
+  * We use [0-9]+ here (functionally identical) but events-backfill.ts
+  * uses \d+. To avoid ambiguity, we remove this duplicate and let
+  * events-backfill.ts own the step entirely.
+  *
+  * This step is intentionally removed to avoid Cucumber ambiguity.
+  * The equivalent step is defined in events-backfill.ts.
+  */
+
+// ── Type extension ──────────────────────────────────────────────────
+
+/** Captured bus emissions from the last processLogs call. */
+interface BDDWorldBusState {
+  _lastBusEmissions?: Array<{ event: string; payload: Record<string, unknown> }>;
+}
+
+declare module '../../support/bdd-world-model.js' {
+  interface BDDWorldState {
+    _lastBusEmissions?: Array<{ event: string; payload: Record<string, unknown> }>;
+  }
+}

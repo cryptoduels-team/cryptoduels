@@ -1,16 +1,9 @@
 {
+  "extends": "../tsconfig.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "CommonJS",
-    "moduleResolution": "node",
-    "esModuleInterop": true,
-    "strict": true,
-    "skipLibCheck": true,
-    "resolveJsonModule": true,
-    "ignoreDeprecations": "6.0",
-    "paths": {
-      "@cryptoduels/shared/*": ["../packages/shared/*"]
-    }
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": true
   },
-  "include": ["step-definitions/**/*.ts", "features/**/*.feature"]
+  "include": ["step-definitions/**/*.ts", "features/**/*.feature", "support/**/*.ts"]
 }

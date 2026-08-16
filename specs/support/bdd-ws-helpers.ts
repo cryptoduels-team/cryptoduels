@@ -77,7 +77,7 @@ export function createFakeWs(address: string): FakeWs {
     lastAuthValidation: Date.now(),
     readyState: 1,
     close: createMockFn(() => {
-      (fakeWs as Record<string, unknown>).readyState = 3;
+      (Object.assign(fakeWs as unknown as Record<string, unknown>, { readyState: 3 }) as Record<string, unknown>);
     }),
     ping: createMockFn(),
     send: ((data: string) => {
@@ -112,27 +112,27 @@ export function buildTestDeps(): HandlerDeps {
 
     async addPlayer(address: `0x${string}`, tierId: number, gameType?: number): Promise<import('../../apps/worker/src/infra/interfaces.js').AddResult> {
       if (this.playerQueues.has(address)) {
-        return { success: false, errorCode: 'ALREADY_IN_QUEUE' };
+        return { success: false, errorCode: 'ALREADY_IN_QUEUE', errorMessage: 'Player already in queue' };
       }
       if (this.inDuel.has(address) || this.matchedPlayers.has(address)) {
-        return { success: false, errorCode: 'ALREADY_IN_DUEL' };
+        return { success: false, errorCode: 'ALREADY_IN_DUEL', errorMessage: 'Player already in duel' };
       }
       const key = `${tierId}:${gameType ?? '_instant_'}`;
       let arr = this.queues.get(key);
       if (!arr) { arr = []; this.queues.set(key, arr); }
-      arr.push({ address, tierId, gameType: gameType as number | undefined, joinedAt: Date.now() });
+      arr.push({ address, tierId, gameType: gameType as import('../../packages/shared/src/types/duel.js').GameType | undefined, joinedAt: Date.now() });
       this.playerQueues.set(address, key);
       return { success: true, position: arr.length };
     }
 
-    async getPlayerQueueInfo(address: `0x${string}`): Promise<{ tierId: number; gameType?: number } | null> {
+    async getPlayerQueueInfo(address: `0x${string}`): Promise<{ tierId: number; gameType: import('../../packages/shared/src/types/duel.js').GameType | undefined } | null> {
       const key = this.playerQueues.get(address);
       if (!key) return null;
       const [tierStr, gameStr] = key.split(':');
       return {
         tierId: Number(tierStr) || 1,
-        gameType: gameStr === '_instant_' ? undefined : Number(gameStr),
-      };
+        gameType: gameStr === '_instant_' ? undefined : (Number(gameStr) as import('../../packages/shared/src/types/duel.js').GameType),
+      } as unknown as { tierId: number; gameType: import('../../packages/shared/src/types/duel.js').GameType | undefined } | null;
     }
 
     async removePlayer(_address: `0x${string}`, _disconnect?: boolean): Promise<boolean> {
@@ -191,7 +191,7 @@ export function buildTestDeps(): HandlerDeps {
       notifyPlayer: createMockFn(() => true),
       get: createMockFn(),
       getWs: createMockFn(),
-    } as SessionManager,
+    } as unknown as SessionManager,
     siweVerifier: {} as SiweVerifier,
     duelState: new (class {
       duels = new Map<string, import('../../apps/worker/src/duels/state.js').WorkerDuel>();
@@ -212,9 +212,10 @@ export function buildTestDeps(): HandlerDeps {
       roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
     } as Config,
     publicClient: {
-      readContract: createMockFn(async ({ functionName }: { functionName: string }) => {
-        if (functionName === 'balances') return 100_000_000n;
-        if (functionName === 'inDuel') return false;
+      readContract: createMockFn((_args: unknown): unknown => {
+        const fn = (Array.isArray(_args) ? (_args[0] as { functionName: string })?.functionName : undefined) as string | undefined;
+        if (fn === 'balances') return 100_000_000n;
+        if (fn === 'inDuel') return false;
         return 0n;
       }),
     } as PublicClient,

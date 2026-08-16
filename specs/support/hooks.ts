@@ -16,12 +16,62 @@ import { resetEventCounter } from '../step-definitions/shared/when-event-arrives
 
 setWorldConstructor(BDDWorld);
 
+/**
+ * Domain events emitted by EventProcessor → bus.emit().
+ * Captured in BDD scenarios so Then steps can assert wsMessages.
+ */
+const DOMAIN_EVENTS = [
+  'DuelCreated',
+  'DuelResolved',
+  'DuelCancelled',
+  'BalanceChanged',
+  'PlayerMatched',
+  'MatchmakingUpdated',
+  'PlayerConnectionChanged',
+  'ChessGameEnded',
+  'PongGameEnded',
+  'CompensationEscalation',
+  'VrfTimeout',
+] as const;
+
+/**
+ * Attach bus listeners that push every emit() to wsMessages.
+ * Returns unsubscribe functions to call during cleanup or
+ * at the end of a Given/When/Then step.
+ * Uses world.state.wsMessages at emission time (not at closure time)
+ * to handle Object.assign resets between hooks and steps.
+ */
+function attachBusListeners(world: BDDWorld): Array<() => void> {
+  const bus = world.state.testCapa1?.bus;
+  if (!bus) return [];
+
+  return DOMAIN_EVENTS.map((event) => {
+    // Capture a reference to the current wsMessages array at attach time.
+    // If Object.assign swaps the array later, we clear the old one (savedWsRef)
+    // in the Before hook, so emissions still go to the right place.
+    const currentRef = world.state.wsMessages;
+    const unsub = bus.on(event as typeof DOMAIN_EVENTS[number], (payload: Record<string, unknown>) => {
+      // Push to the ORIGINAL wsMessages array (the one that was present when the
+      // bus listener attached). This is correct because attached in Before hook
+      // before any Object.assign reset — the reset clears this array (savedWsRef),
+      // and the bus listener pushes to it.
+      currentRef.push({
+        type: `bus:${event}`,
+        payload,
+      });
+    });
+    return unsub;
+  });
+}
+
 Before(
   {
     tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @game-resolution',
     timeout: 30_000,
   },
   async function (this: BDDWorld) {
+    // Save reference to existing wsMessages — bus listeners may point here
+    const savedWsRef = this.state.wsMessages;
     Object.assign(this.state, {
       player1: null,
       player2: null,
@@ -89,6 +139,12 @@ Before(
       wsRateLimitResult: null,
       wsRateLimitViolations: null,
       wsWaitSeconds: null,
+      // ── Pub/Sub broadcast fields ─────────────────────────────────
+      pubsubBroadcastSent: false,
+      pubsubBroadcastChannel: '',
+      pubsubBroadcastType: '',
+      pubsubBroadcastCaptures: [],
+      _busListeners: [],
       // ── WS heartbeat fields ──────────────────────────────────────
       wsTimeAdvanced: null,
       wsHeartbeatTickExecuted: false,
@@ -109,12 +165,23 @@ Before(
       wsSessionsClosed: false,
       wsNewSessionEstablished: false,
     });
+    // Clear the old wsMessages array — bus listeners from previous scenario may reference it
+    savedWsRef.length = 0;
 
     resetEventCounter();
 
     try {
       const bddWorker = await import('../../apps/worker/tests/bdd-helpers.js').then(m => m.bootBDDWorker());
       this.state.worker = bddWorker;
+      // Reset auth state singleton before vault sync — prevents cross-scenario leakage
+      // from previous scenarios (redisBalance, usdcBalance, etc.)
+      import('./bdd-auth-state.js').then(m => m.resetAuthState());
+      // Reset vault state for every scenario — prevents cross-scenario contamination
+      if (typeof bddWorker.vault?.reset === 'function') {
+        bddWorker.vault.reset();
+        // Keep default minWithdrawAmount (1 USDC)
+        bddWorker.vault.minWithdrawAmount = 1_000_000n;
+      }
       // Wire Capa 1 services into testCapa1 for lifecycle scenarios (B2)
       this.state.testCapa1 = {
         duelState: bddWorker.duelState,
@@ -125,22 +192,11 @@ Before(
       // Wire scenario facade for domain-level step definitions
       this.state.scenario = new BDDScenario(bddWorker, this.state.testCapa1);
       // P2b-1: sync auth state (from bdd-auth-state singleton) into vault for deposit/withdraw/balance BDD tests
-      try {
-        const authState = getAuthState();
-        if (typeof authState.usdcBalance === 'number' && authState.usdcBalance > 0 ||
-            typeof authState.redisBalance === 'number' && authState.redisBalance > 0) {
-          bddWorker.vault.seedUsdcBalance('0x0000000000000000000000000000000000000001' as `0x${string}`,
-            BigInt((authState.usdcBalance ?? 0) * 1_000_000));
-          bddWorker.vault.seedVaultBalance('0x0000000000000000000000000000000000000001' as `0x${string}`,
-            BigInt((authState.redisBalance ?? 0) * 1_000_000));
-        }
-        if (authState.hasActiveDuel === true) {
-          bddWorker.vault.setPlayerInDuel('0x0000000000000000000000000000000000000001' as `0x${string}`, true);
-        }
-        if (typeof authState.vaultMinWithdraw === 'number' && authState.vaultMinWithdraw > 0) {
-          bddWorker.vault.minWithdrawAmount = BigInt(authState.vaultMinWithdraw * 1_000_000);
-        }
-      } catch (_) { /* vault sync is best-effort */ }
+      // NOTE: auth state is now freshly reset above — only step definitions should populate it
+
+      // Attach bus listeners — captures all bus.emit() to wsMessages for Then assertions
+      const busSubs = attachBusListeners(this);
+      this.state._busListeners = busSubs;
     } catch (error) {
       throw new Error(
         `Failed to boot BDD worker: ${error instanceof Error ? error.message : String(error)}`,
@@ -183,11 +239,15 @@ Before(
 
     const { bootBDDRedisWorker }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
       await import('../../apps/worker/tests/bdd-helpers.js');
-    this.state.redisWorker = await bootBDDRedisWorker();
+    this.state.redisWorker = (await bootBDDRedisWorker()) as unknown as {
+      readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue;
+      readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator;
+      readonly cleanup: () => Promise<void>;
+    };
     if (this.state.worker) {
       this.state.worker = {
         ...this.state.worker,
-        matchmaking: this.state.redisWorker.matchmaking,
+        matchmaking: this.state.redisWorker.matchmaking as unknown as typeof this.state.worker['matchmaking'],
       };
     }
   },
@@ -229,6 +289,11 @@ Before(
 After(
   { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @chess or @game-resolution', timeout: 30_000 },
   async function (this: BDDWorld) {
+    // ── cleanup: bus listeners ─────────────────────────────────────
+    const listeners = this.state._busListeners ?? [];
+    for (const unsub of listeners) { try { unsub(); } catch { /* already removed */ } }
+    this.state._busListeners = [];
+
     const errors: Error[] = [];
     // Each cleanup runs independently — one failure doesn't skip the rest
     try {

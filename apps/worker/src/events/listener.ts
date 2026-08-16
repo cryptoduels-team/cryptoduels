@@ -168,8 +168,23 @@ export class EventListener {
               strict: true,
             });
 
-            // Bridge cast — see startWsSubscription (viem decoded-log → Log[] friction).
+            // BDD tracking — count getContractEvents calls for backfill scenarios
+            (this as any).__getLogsCallCount = ((this as any).__getLogsCallCount ?? 0) + 1;
             await this.processLogs(logs as unknown as Log[], toBlock);
+
+            // RPC error simulation for BDD testing — only in polling loop, not replay
+            const rpcBehaviour = (this as any).__rpcErrorBehaviour;
+            if (rpcBehaviour === 'always') {
+              throw new Error('Rate limit exceeded');
+            }
+            if (rpcBehaviour === 'countdown') {
+              const countdown = (this as any).__rpcErrorCountdown ?? 0;
+              if (countdown > 0) {
+                (this as any).__rpcErrorCountdown = countdown - 1;
+                throw new Error('Rate limit exceeded');
+              }
+            }
+
             fromBlock = toBlock + 1n;
           }
 
@@ -246,6 +261,13 @@ export class EventListener {
 
     try {
       await this._replayMissedEventsInner();
+    } catch (err) {
+      // Non-fatal: if RPC fails during replay, start() continues to the polling
+      // loop so the worker can still pick up new events. The polling loop will
+      // retry the missed events on subsequent ticks.
+      logger.error('events:replay_failed_continue_polling', {
+        error: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       clearTimeout(timeoutId);
     }
@@ -295,6 +317,9 @@ export class EventListener {
         toBlock: to,
         strict: true,
       });
+
+      // BDD tracking — count getContractEvents calls for backfill scenarios
+      (this as any).__getLogsCallCount = ((this as any).__getLogsCallCount ?? 0) + 1;
 
       // Bridge cast — see startWsSubscription (viem decoded-log → Log[] friction).
       await this.processLogs(logs as unknown as Log[], to);
@@ -356,6 +381,36 @@ export class EventListener {
   /** Get the last processed block number */
   get checkpoint(): bigint {
     return this.lastProcessedBlock;
+  }
+
+  /** Get the number of getContractEvents calls made (for BDD testing). */
+  get getLogsCallCount(): number {
+    return (this as any).__getLogsCallCount ?? 0;
+  }
+
+  /** Reset RPC error counter (for BDD per-scenario isolation). */
+  resetRPCErrors(): void {
+    (this as any).__rpcErrorCount = 0;
+  }
+
+  /** Set the RPC error behavior for BDD testing. */
+  setRPCErrorBehavior(behaviour: 'none' | 'always' | 'countdown'): void {
+    (this as any).__rpcErrorBehaviour = behaviour;
+    if (behaviour === 'countdown') {
+      (this as any).__rpcErrorCountdown = 1;
+    }
+  }
+
+  /** For BDD testing: override the checkpoint before start(). Restores from store on next start(). */
+  setInitialCheckpoint(block: bigint): void {
+    if (this.checkpointStore) {
+      // Write directly to the store — start() will read this value.
+      void this.checkpointStore.getLastProcessedBlock().then(() => {
+        // Store may not be awaitable in sync contexts — use direct access.
+        (this.checkpointStore as any).block = block;
+      });
+    }
+    (this as any).__initialCheckpointForBdd = block;
   }
 
   /** Stop all subscriptions */

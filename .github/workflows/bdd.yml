@@ -101,3 +101,148 @@ jobs:
       - name: Check BDD result
         if: needs.bdd-tests.result != 'skipped'
         run: test "${{ needs.bdd-tests.result }}" = "success"
+
+  # ── GitHub Pages: BDD Dashboard ──────────────────────────────────────
+  bdd-pages-deploy:
+    name: Deploy BDD Dashboard (GitHub Pages)
+    runs-on: ubuntu-latest
+    needs: [bdd-tests]
+    if: github.ref == 'refs/heads/main' && needs.bdd-tests.result == 'success'
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download HTML report
+        uses: actions/download-artifact@v4
+        with:
+          name: json-node22
+          path: reports/
+
+      - name: Generate bdd-summary.md from report
+        run: |
+          mkdir -p docs/bdd
+          python3 - <<'PYEOF'
+          import json, sys
+          try:
+              with open("reports/cucumber-report.json") as f:
+                  report = json.load(f)
+          except Exception as e:
+              print(f"Failed to read report: {e}", file=sys.stderr)
+              sys.exit(1)
+
+          total_scenarios = 0
+          passed_scenarios = 0
+          failed_scenarios = 0
+          skipped_scenarios = 0
+          total_steps = 0
+          passed_steps = 0
+          failed_steps = 0
+          skipped_steps = 0
+          categories = {"@critical": {"total": 0, "passed": 0, "failed": 0},
+                        "@important": {"total": 0, "passed": 0, "failed": 0},
+                        "other": {"total": 0, "passed": 0, "failed": 0}}
+          features_by_cat = {"@critical": [], "@important": [], "other": []}
+
+          for feature in report:
+              fname = feature.get("name", feature.get("element", "Unknown"))
+              for elem in feature.get("elements", []):
+                  tags = [t.get("name", "") for t in elem.get("tags", [])]
+                  cat = "@critical" if "@critical" in tags else ("@important" if "@important" in tags else "other")
+
+                  sc_result = (elem.get("result", {}).get("status", "skipped") if
+                               len(elem.get("steps", [])) == 0 else
+                               min(
+                                   (s.get("result", {}).get("status", "passed") for s in elem.get("steps", [])),
+                                   key=lambda s: {"passed": 0, "failed": 1, "failed-step": 2, "failedstep": 2,
+                                                   "skipped": 3, "undefined": 4, "pending": 4, "amended": 5}.get(s, 5)
+                               ) or "passed")
+                  # Actually, check if ANY step failed
+                  step_statuses = [s.get("result", {}).get("status", "passed") for s in elem.get("steps", [])]
+                  has_failed = any(s in ("failed", "undefined", "pending") for s in step_statuses)
+                  has_skipped = any(s in ("skipped",) for s in step_statuses)
+
+                  total_scenarios += 1
+                  if has_failed:
+                      failed_scenarios += 1
+                      categories[cat]["failed"] += 1
+                      features_by_cat[cat].append(f"- ❌ {fname}")
+                  else:
+                      passed_scenarios += 1
+                      categories[cat]["passed"] += 1
+                      features_by_cat[cat].append(f"- ✅ {fname}")
+
+                  for s in elem.get("steps", []):
+                      total_steps += 1
+                      st = s.get("result", {}).get("status", "passed")
+                      if st == "passed":
+                          passed_steps += 1
+                      elif st == "failed":
+                          failed_steps += 1
+                      elif st == "skipped":
+                          skipped_steps += 1
+                      elif st in ("undefined", "pending"):
+                          skipped_steps += 1
+                      skipped_steps += 1
+
+          # NOTE: failed_steps / skipped_steps already counted per step — no dedupe needed
+
+          with open("docs/bdd/README.md", "w") as f:
+              f.write(f"# BDD Dashboard\n")
+              f.write(f"\n")
+              f.write(f"## Summary — {passed_scenarios}/{total_scenarios} scenarios passing\n")
+              f.write(f"\n")
+              f.write(f"| Metric | Value |\n")
+              f.write(f"|--------|-------|\n")
+              f.write(f"| Total scenarios | {total_scenarios} |\n")
+              f.write(f"| Passing | {passed_scenarios} |\n")
+              f.write(f"| Failed | {failed_scenarios} |\n")
+              f.write(f"| Skipped | {skipped_scenarios} |\n")
+              f.write(f"| Total steps | {total_steps} |\n")
+              f.write(f"| Steps passing | {passed_steps} |\n")
+              f.write(f"\n")
+              f.write(f"## Categories\n")
+              f.write(f"\n")
+              for cat in ["@critical", "@important", "other"]:
+                  c = categories[cat]
+                  f.write(f"### {cat}\n")
+                  f.write(f"- Passing: {c['passed']}\n")
+                  f.write(f"- Failed: {c['failed']}\n")
+                  f.write(f"- Total: {c['total']}\n")
+                  f.write(f"\n")
+                  if features_by_cat[cat]:
+                      for item in features_by_cat[cat]:
+                          f.write(item + "\n")
+                      f.write(f"\n")
+
+          f.write(f"---\n")
+          f.write(f"Auto-generated by BDD CI pipeline. See [Cucumber Report](cucumber-report.html) for details.\n")
+
+          print(f"Generated docs/bdd/README.md with {passed_scenarios}/{total_scenarios} scenarios passing.")
+          PYEOF
+
+      - name: Prepare HTML report directory
+        run: |
+          mkdir -p docs/bdd
+          if [ -f reports/cucumber-report.html ]; then
+            cp reports/cucumber-report.html docs/bdd/cucumber-report.html
+            echo "Copied cucumber-report.html to docs/bdd/"
+          else
+            echo "No HTML report found"
+            exit 1
+          fi
+
+      - name: Upload docs for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/bdd/
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}

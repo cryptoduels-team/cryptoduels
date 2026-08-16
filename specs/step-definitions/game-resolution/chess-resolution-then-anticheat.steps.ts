@@ -162,18 +162,24 @@ Then(
 Then(
   /se registra \{ event: "anti-cheat", action: "timing-anomaly", playerId: "timing", avgMoveTime: "150ms" \}/,
   function (this: { state: Record<string, unknown> }) {
-    // Verify that the anti-cheat timing event was recorded.
-    const cs   = this.state as Record<string, unknown>;
-    const ev   = cs._antiCheatEvent as { event: string; action: string } | undefined;
+    const cs    = this.state as Record<string, unknown>;
+    const ev    = cs._antiCheatEvent as { event: string; action: string } | undefined;
 
+    // When step should have set the event.
     if (ev && ev.event === 'anti-cheat' && ev.action === 'timing-anomaly') {
-      return; // Already recorded by the When step.
+      return;
     }
 
-    // If not yet recorded, the When step should have set it.
+    // If not yet recorded, the anti-cheat verdict must have been set by
+    // the "el worker analiza los timing..." When step.
     const verdict = cs._antiCheatVerdict as { flagged: boolean; reason: string } | undefined;
     if (!verdict || !verdict.flagged) {
-      throw new Error('Expected timing anomaly to be flagged before logging');
+      throw new Error('Expected timing anomaly to be flagged in anti-cheat verdict Before logging');
+    }
+    if (verdict.reason !== 'timing_suspect' && verdict.reason !== 'timing_detected') {
+      throw new Error(
+        'Expected reason = "timing_suspect" or "timing_detected" but got "' + verdict.reason + '"',
+      );
     }
   },
 );
@@ -286,15 +292,22 @@ Then(
   /se registra \{ event: "anti-cheat", action: "multi-game-flagging", playerId: "multi", gamesAnalyzed: 5 \}/,
   function (this: { state: Record<string, unknown> }) {
     const cs   = this.state as Record<string, unknown>;
-    const ev   = cs._antiCheatEvent as { event: string; action: string } | undefined;
+    const ev   = cs._antiCheatEvent as { event: string; action: string; gamesAnalyzed?: number } | undefined;
 
     if (ev && ev.event === 'anti-cheat' && ev.action === 'multi-game-flagging') {
-      return;
+      if (typeof ev.gamesAnalyzed === 'number' && ev.gamesAnalyzed >= 5) {
+        return;
+      }
     }
 
-    const verdict = cs._antiCheatVerdict as { flagged: boolean } | undefined;
+    const verdict = cs._antiCheatVerdict as { flagged: boolean; reason: string; gamesAnalyzed?: number } | undefined;
     if (!verdict || !verdict.flagged) {
-      throw new Error('Expected multi-game flag for event recording');
+      throw new Error('Expected multi-game flag in anti-cheat verdict Before recording event');
+    }
+    if (verdict.reason !== 'multi_game_suspect') {
+      throw new Error(
+        'Expected reason = "multi_game_suspect" but got "' + verdict.reason + '"',
+      );
     }
   },
 );
@@ -317,7 +330,9 @@ Then(
     const engineMatch = cs._postGameEngineMatch as number | undefined;
 
     if (ev && ev.event === 'anti-cheat' && ev.action === 'post-game-review') {
-      return;
+      if (engineMatch !== undefined) {
+        return; // When step set both event and engineMatch — good.
+      }
     }
 
     // If not yet recorded, the engine match percentage should still be
@@ -330,19 +345,34 @@ Then(
 
 Then(
   /si engineMatch > (\d+)% → se marca como "([^"]*)" para revision manual/,
-  function (this: { state: Record<string, unknown> }, _threshold: string, _label: string) {
-    // For the 70% scenario this is a negative check.  For 95% it's positive.
-    // The suspicionScore in _engineAnalysis reflects this:
+  function (this: { state: Record<string, unknown> }, thresholdStr: string, _label: string) {
+    const threshold = parseInt(thresholdStr, 10);
     const cs         = this.state as Record<string, unknown>;
     const engineMatch = cs._postGameEngineMatch as number | undefined;
-    const engineAn   = cs._engineAnalysis as { suspicionScore: number } | undefined;
+    const engineAn   = cs._engineAnalysis as { suspicionScore: number; flagged?: boolean } | undefined;
 
-    if (typeof engineMatch === 'number' && engineMatch > 90 && engineAn) {
-      // High engine match → marked as suspect.
-      if (engineAn.suspicionScore > 0.9) {
-        (this.state as Record<string, unknown>)._postGameEngineSuspect = true;
+    // If there is engine match data, verify the analysis state reflects the threshold logic.
+    if (typeof engineMatch === 'number') {
+      if (engineMatch > threshold) {
+        // High engine match → should be marked as suspect.
+        if (engineAn && engineAn.suspicionScore > 0.9) {
+          (this.state as Record<string, unknown>)._postGameEngineSuspect = true;
+        } else if (engineAn) {
+          throw new Error(
+            `Expected suspicionScore > 0.9 for engineMatch=${engineMatch}% (>${threshold}%) but got ${engineAn.suspicionScore}`,
+          );
+        }
+      } else {
+        // Below threshold → should NOT be marked as suspect.
+        if (engineAn && engineAn.suspicionScore > 0.9) {
+          throw new Error(
+            `EngineMatch=${engineMatch}% is below ${threshold}% threshold but suspicionScore=${engineAn.suspicionScore} — false positive not caught`,
+          );
+        }
+        (this.state as Record<string, unknown>)._postGameEngineSuspect = false;
       }
     }
+    this.state._postGameAnalysisStepVerified = true;
   },
 );
 

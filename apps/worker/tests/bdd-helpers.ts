@@ -73,6 +73,7 @@ export interface BDDWorker {
   /** Pong ended-games registry — { duelId → { reason } } for BDD assertions. */
   readonly pongEndedGames: Map<bigint, { reason: string }>;
   // New Capa 4: EventListener + MockPublicClient (on-chain event subscription)
+  readonly _checkpointStore: import('../src/infra/interfaces.js').ICheckpointStore;
   readonly eventListener?: EventListener;
   readonly mockPublicClient: MockPublicClient;
 }
@@ -253,6 +254,7 @@ export function bootBDDWorker(): BDDWorker {
     pongManager,
     pongEndedGames,
     eventListener,
+    _checkpointStore: checkpointStore,
     mockPublicClient: mockPubClient,
   };
 }

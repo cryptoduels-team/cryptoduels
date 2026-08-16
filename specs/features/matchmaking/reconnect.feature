@@ -1,4 +1,4 @@
-Feature: Reconexion (C3)
+﻿Feature: Reconexion (C3)
   Como jugador que se desconecta momentaneamente
   Quiero recuperar mi posicion en la cola al reconectar
   Para no perder mi lugar en el emparejamiento FIFO
@@ -15,7 +15,7 @@ Feature: Reconexion (C3)
 
   # @skip: BDD runner no soporta fake timers — no se puede avanzar 15s.
   # Unit tests en reconnect.test.ts cubren este caso con vi.advanceTimersByTime.
-  @skip @c3
+  @skip @bdd @c3
   Scenario: Reconexion fuera del grace period pierde posicion
     Given el motor de matchmaking esta vacio
     And un jugador "0xaaa" se unio a "TIER_1" instant
@@ -45,7 +45,7 @@ Feature: Reconexion (C3)
     And un jugador "0xaaa" se unio a "TIER_1" instant
     And un jugador "0xbbb" se unio a "TIER_1" instant
     And los jugadores "0xaaa" y "0xbbb" fueron emparejados
-When el jugador "0xaaa" se desconecta
+    When el jugador "0xaaa" se desconecta
     And el jugador "0xaaa" se reconecta detectando match
     Then el jugador "0xaaa" recibe notificacion de match pendiente
     And el jugador "0xaaa" tiene un duelo activo

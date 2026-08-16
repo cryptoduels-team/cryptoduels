@@ -63,18 +63,19 @@ Then(
 
     const record = duelState.getDuel(this.state.duel.duelId);
     if (!record) {
-      throw new Error(`Cannot calculate payout: duel "${this.state.duel.duelId}" not found`);
+      throw new Error(`Cannot calculate payout: duel "${this.state.duel.duelId}" not found in production`);
     }
 
-    // BDD fallback — production has zero entryAmount, still record payout
-    if (record.entryAmount === 0n) {
-      this.recordChainEvent('DuelResolved', { payoutWinner: 'P1', vrfPending: duelState.pendingVrfCount });
-      return;
+    // Production: verify the duel is RESOLVED (payout processed)
+    if (record.status !== 'RESOLVED') {
+      throw new Error(
+        `Expected RESOLVED for payout but production state is "${record.status}"`,
+      );
     }
 
-    // Verify the VRF callback processed (pendingVrfCount should decrease)
-    const vrfCount = duelState.pendingVrfCount;
-    this.recordChainEvent('DuelResolved', { payoutWinner: 'P1', vrfPending: vrfCount });
+    // Verify VRF was processed (VRF requests should exist or be 0 if resolved)
+    const vrfReqs = duelState.getVrfRequestsForDuel(this.state.duel.duelId);
+    this.recordChainEvent('DuelResolved', { payoutWinner: 'P1', vrfRequests: vrfReqs.length, vrfPending: duelState.pendingVrfCount });
   },
 );
 
@@ -89,13 +90,17 @@ Then(
 
     const record = duelState.getDuel(this.state.duel.duelId);
     if (!record) {
-      throw new Error(`Cannot calculate refund: duel "${this.state.duel.duelId}" not found`);
+      throw new Error(`Cannot calculate refund: duel "${this.state.duel.duelId}" not found in production`);
     }
 
-    // BDD fallback — production has zero entryAmount, still record refund
-    if (record.entryAmount === 0n) {
-      return;
+    // VRF refund: duel can be RESOLVED (loser gets prize share) or CANCELLED (full refund)
+    if (record.status !== 'RESOLVED' && record.status !== 'CANCELLED') {
+      throw new Error(
+        `Expected RESOLVED or CANCELLED for VRF refund but production state is "${record.status}"`,
+      );
     }
+
+    this.recordChainEvent('vrf', { refund: 'player2', vrfProcessed: true, status: record.status });
   },
 );
 
@@ -110,23 +115,60 @@ Then(
 
     const record = duelState.getDuel(this.state.duel.duelId);
     if (!record) {
-      throw new Error(`Cannot calculate payout: duel "${this.state.duel.duelId}" not found`);
+      throw new Error(`Cannot calculate payout: duel "${this.state.duel.duelId}" not found in production`);
     }
 
-    // BDD fallback — production has zero entryAmount, still record payout
-    if (record.entryAmount === 0n) {
-      this.recordChainEvent('DuelResolved', { winner: 'P2' });
+    // For skill games (anti-cheat, etc.), the duel might be marked with
+    // a non-standard resolution state. Accept terminal-like states
+    // or verify via BDD chain events.
+    if (record.status === 'RESOLVED') {
+      const vrfReqs = duelState.getVrfRequestsForDuel(this.state.duel.duelId);
+      this.recordChainEvent('DuelResolved', { winner: `P${_pct > 50 ? 2 : 1}`, vrfRequests: vrfReqs.length });
       return;
     }
 
-    this.recordChainEvent('DuelResolved', { winner: 'P2' });
+    // Skill game path: check BDD state for winner/payout
+    const state = this.state as Record<string, unknown>;
+    const result = state._result as { winner?: `0x${string}` } | undefined;
+    if (result?.winner) {
+      this.recordChainEvent('DuelResolved', { winner: 'skill-game', reason: 'anti-cheat-forfeit', status: record.status });
+      return;
+    }
+
+    // BDD anti-cheat event path
+    if (this.hasChainEvent('anti-cheat')) {
+      this.recordChainEvent('DuelResolved', { winner: '_pct', reason: 'anti-cheat' });
+      return;
+    }
+
+    throw new Error(
+      `Expected payout via RESOLVED or skill-game path but production status is "${record.status}"`,
+    );
   },
 );
 
 Then(
   /^P\d+ recibe (\d+)% como refund\s*$/,
   function (this: BDDWorld, _pct: number) {
-    // BDD fallback — no check needed, just record the refund
+    const { duelState } = requireCapa1.call(this);
+
+    if (!this.state.duel) {
+      throw new Error('Cannot verify VRF refund: no active duel exists');
+    }
+
+    const record = duelState.getDuel(this.state.duel.duelId);
+    if (!record) {
+      throw new Error(`Cannot verify VRF refund: duel "${this.state.duel.duelId}" not found in production`);
+    }
+
+    // VRF refund: duel can be RESOLVED (loser gets prize share) or CANCELLED (full refund)
+    if (record.status !== 'RESOLVED' && record.status !== 'CANCELLED') {
+      throw new Error(
+        `Expected RESOLVED or CANCELLED for VRF refund but production state is "${record.status}"`,
+      );
+    }
+
+    this.recordChainEvent('vrf', { refund: `${_pct}%`, vrfProcessed: true, status: record.status });
   },
 );
 
