@@ -9,7 +9,7 @@
 | agentation-self-driving | Autonomous design critique mode using the Agentation annotat |
 | analyze-new-repo | Analyze an unfamiliar repository — architecture, execution m |
 | api-patterns | API design principles and decision-making. REST vs GraphQL v |
-| apple-experience | Deep Apple design philosophy applied to web development. Not |
+| apple-experience | Deep Apple design philosophy applied to web development. Cov |
 | bdd-gherkin | Escribir features Gherkin y step definitions Cucumber en Cry |
 | blockchain-game-security | GGA security rules for CryptoDuels — full-stack (Next.js + W |
 | bountyforge | All-round bug bounty skill — parallelized agents for smart c |
@@ -59,7 +59,7 @@
 | money-decimal-handling | Manejo preciso de USDC (6 decimales) con BigInt/viem, almace |
 | monitoring-observability | Monitoring y observabilidad para Next.js en produccion con S |
 | next-best-practices | Next.js best practices - file conventions, RSC boundaries, d |
-| next-cache-components | Next.js 16 Cache Components - PPR, use cache directive, cach |
+| next-cache-components | Next.js 16 Cache Components — PPR, use cache, cacheLife, cac |
 | next-upgrade | Hint: [version-destino]. Actualizar Next.js siguiendo guias  |
 | nextjs-rate-limiting-protection | Advanced Next.js 16+ API rate limiting with sliding window a |
 | nextjs16-skills | Key facts and links for Next.js 16 (v16.3+). Use for plannin |
@@ -74,7 +74,7 @@
 | ponytail-debt | Harvest every `ponytail:` comment in the codebase into a deb |
 | ponytail-help | Quick-reference card for all ponytail modes, skills, and com |
 | ponytail-review | Code review focused exclusively on over-engineering. Finds w |
-| pwa-mobile-optimization | PWA setup for CryptoDuels on Next.js 16.2 App Router with Se |
+| pwa-mobile-optimization | PWA setup for CryptoDuels on Next.js 16.3+ App Router with S |
 | qa-visual | Visual QA testing — agent-browser smoke checks + Playwright  |
 | railway-general-knowledge | Railway platform general knowledge — project setup, service  |
 | react-component-testing | React component testing with Vitest + React Testing Library  |
@@ -85,10 +85,8 @@
 | rns-integration | Ronin Name Service (RNS) integration — display .ron names in |
 | ronin-waypoint-integration | Ronin Waypoint (keyless wallet) integration for CryptoDuels. |
 | saga-orchestration | Saga orchestration pattern for CryptoDuels multi-step flows. |
-| secrets-management | Secure secrets management for CI/CD pipelines and Vercel/Nex |
 | security-hardening-app | Application-level security hardening for CryptoDuels. CSP he |
 | self-security-audit | Auto-auditoría de seguridad enterprise-grade para CryptoDuel |
-| sentry | Sentry para Next.js 16 — error tracking, performance, struct |
 | seo | SEO optimization for CryptoDuels — Next.js 16 App Router met |
 | shadcn-ui | shadcn/ui component catalog, installation, customization, th |
 | sileo-toast-notifications | |- Sileo toast notification library for CryptoDuels React fr |
@@ -105,7 +103,7 @@
 | systematic-debugging | Use when encountering any bug, test failure, or unexpected b |
 | tailwind-v4-shadcn | | Set up Tailwind v4 with shadcn/ui using @theme inline patt |
 | tanstack-query | TanStack Query v5 patterns for CryptoDuels — setup, queries, |
-| tanstack-table | TanStack Table v8 headless data table for CryptoDuels — colu |
+| tanstack-table | TanStack Table v9 headless data table for CryptoDuels — colu |
 | test-driven-development | Use when implementing any feature or bugfix, before writing  |
 | testing-patterns | Testing patterns and principles. Unit, integration, mocking  |
 | turborepo-monorepo | Turborepo monorepo configuration for CryptoDuels. turbo.json |
@@ -113,9 +111,9 @@
 | typescript-expert | TypeScript expert - type-level programming, performance opti |
 | update-skills | Hint: [--all|--check-only|--deep|--group <nombre>|--list] [n |
 | usdc-erc20-approval-flows | ERC-20 USDC approval patterns for CryptoDuels — exact approv |
-| uups-proxy-patterns | OpenZeppelin v5 UUPSUpgradeable with hardhat-deploy, initial |
+| uups-proxy-patterns | UUPS proxy deployment and upgrade patterns for CryptoDuels o |
 | vercel-composition-patterns |  |
-| vercel-react-best-practices | Guia de optimizacion de rendimiento para React 19.2 y Next.j |
+| vercel-react-best-practices | Guia de optimizacion de rendimiento para React 19.2.8 y Next |
 | verification-before-completion | Use when about to claim work is complete, fixed, or passing, |
 | verify-skills | Verify skill content against actual project code. Detects vi |
 | vitest-worker-testing | Vitest 4.1+ testing patterns for CryptoDuels Node.js backend |

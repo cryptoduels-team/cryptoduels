@@ -23,26 +23,30 @@ function parseFrontmatter(content) {
   var trimmed = content.replace(/\r\n/g, '\n');
   var m = trimmed.match(/^---\n([\s\S]*?)\n---/);
   if (!m) return null;
-  var fields = {}, currentKey = null;
+  var fields = {}, currentKey = null, inBlockScalar = false;
   for (var line of m[1].split('\n')) {
     var lm = line.match(/^[\s-]+-\s+(.+)$/);
     if (lm && currentKey) {
       fields[currentKey] = fields[currentKey] || [];
       fields[currentKey].push(lm[1].replace(/^["']|["']$/g, '').trim());
+      inBlockScalar = false;
       continue;
     }
     var km = line.match(/^(\w[\w-]*):\s*(.*)$/);
     if (km) {
       currentKey = km[1]; var v = km[2].trim();
+      inBlockScalar = /^[>|]-?\s*$/.test(v);
       if (v === 'false') { fields[currentKey] = false; }
       else if (v === 'true') { fields[currentKey] = true; }
       else if (v === '') { fields[currentKey] = []; }
       else { fields[currentKey] = v.replace(/^["']|["']$/g, ''); }
       continue;
     }
+    // Continuation: indented lines always; column-0 lines only while inside a
+    // block scalar (some sources put the first scalar line at column 0).
     var dm = line.match(/^\s+.+$/);
-    if (dm && currentKey && typeof fields[currentKey] === 'string') {
-      fields[currentKey] += ' ' + dm[0].replace(/^\s+/, '').replace(/^["']|["']$/g, '');
+    if ((dm || inBlockScalar) && currentKey && typeof fields[currentKey] === 'string') {
+      fields[currentKey] += ' ' + (dm ? dm[0].replace(/^\s+/, '') : line).replace(/^["']|["']$/g, '');
     }
   }
   return fields;
@@ -184,7 +188,9 @@ function cliMain(argv) {
     if (checkMode) {
       var destPath = join(destDir, dir, 'SKILL.md');
       if (existsSync(destPath)) {
-        var existing = readFileSync(destPath, 'utf-8');
+        // Normalize CRLF on Windows checkouts: git stores LF (text=auto), so
+        // byte-exact comparison would always report OUT OF SYNC on win32.
+        var existing = readFileSync(destPath, 'utf-8').replace(/\r\n/g, '\n');
         if (existing !== expectedOutput) wouldUpdate.push(dir);
       } else {
         wouldUpdate.push(dir);
@@ -227,6 +233,11 @@ function cliMain(argv) {
 
   console.error('Synced ' + processed.length + ' skills to ' + destDir);
   return 0;
+}
+
+// Entry point: run only when executed directly, not when imported by tests.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  process.exitCode = cliMain(process.argv);
 }
 
 export { parseFrontmatter, convertFrontmatter, shouldInclude, convertSkill, updateClaudeCatalog, cliMain };
