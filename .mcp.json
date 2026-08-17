@@ -1,5 +1,22 @@
 {
   "mcpServers": {
+    "better-icons": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "better-icons",
+        "server"
+      ]
+    },
+    "code-review-graph": {
+      "command": "Y:\\toolchain\\tools\\code-review-graph.exe",
+      "args": ["serve"],
+      "env": {
+        "PYTHONIOENCODING": "utf-8"
+      }
+    },
     "agentation": {
       "command": "cmd",
       "args": [
