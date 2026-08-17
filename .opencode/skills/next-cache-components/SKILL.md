@@ -8,12 +8,29 @@ auto_invoke:
 
 # Cache Components (Next.js 16.3+)
 
-> Verificado: 2026-08-10 contra Next.js 16.3.0 (stable). 16.3 stable — Instant Navigations, Partial Prefetching, Actionable Errors ahora son estables. No cambia constraint CSP-7.
+> Verificado: 2026-08-10 contra Next.js 16.3.1 (stable, Aug 13 2026). 16.3.1 stable — optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration wait (#97321), literal exports in 'use cache' (#97312), HMR for dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). PPR no cambia constraint CSP-7 (#89754 sigue open).
 > Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable.
 
 PPR (Partial Prerendering) con Cache Components habilita static shell + dynamic holes. `use cache`, `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` son APIs estables. `cacheComponents` reemplaza `experimental.ppr` + `experimental.dynamicIO`. `partialPrefetching` prefetch reutilizable shell por ruta (no por link).
 
 **Three directives**: `'use cache'` (in-memory LRU), `'use cache: private'` (browser-only), `'use cache: remote'` (durable shared cache).
+
+---
+
+## `use cache` Literal Exports (16.3.1+)
+
+16.3.1 habilita literal exports desde archivos con `'use cache'` (#97312). Antes rotos en game metadata/tiers.
+
+```tsx filename="app/lib/game-meta.ts"
+'use cache'
+import { cacheLife } from 'next/cache'
+
+export const GAME_META = { /* ... */ }  // Ahora valido en 16.3.1+
+cacheLife('max')
+export default GAME_META  // Tambien valido
+```
+
+Fuente: https://github.com/vercel/next.js/pull/97312
 
 ---
 
