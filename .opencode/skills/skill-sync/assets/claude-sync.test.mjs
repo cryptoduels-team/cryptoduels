@@ -319,9 +319,9 @@ describe('Test 3 — shouldInclude exclusiones', () => {
     expect(shouldInclude(join(tmpDir, 'merged'), mergedContent, {})).toBe(false);
   });
 
-  it('excluye skill con auto_invoke: false', () => {
-    // Assert
-    expect(shouldInclude(join(tmpDir, 'disabled'), '', { auto_invoke: false, name: 'x', scope: 'root' })).toBe(false);
+  it('incluye skill con auto_invoke: false (Claude Code no tiene este concepto)', () => {
+    // Claude Code has no auto_invoke concept — include these skills
+    expect(shouldInclude(join(tmpDir, 'disabled'), '', { auto_invoke: false, name: 'x', scope: 'root' })).toBe(true);
   });
 
   it('excluye directorios vendor/ y _shared/', () => {

@@ -82,7 +82,10 @@ function convertFrontmatter(fm) {
 function shouldInclude(dirPath, content, fm) {
   var firstLines = content.replace(/\r\n/g, '\n').split('\n').slice(0, 5);
   if (firstLines.some(function (l) { return l.toLowerCase().indexOf('merged into') !== -1; })) return false;
-  if (fm && fm.auto_invoke === false) return false;
+  if (fm && fm.auto_invoke === false) {
+    // Claude Code has no auto_invoke concept — include these skills so they
+    // appear in CATALOG.md and are available when explicitly requested.
+  }
   var np = dirPath.replace(/\\/g, '/');
   if (np.indexOf('/vendor/') !== -1 || np.endsWith('/vendor')) return false;
   if (np.indexOf('/_shared/') !== -1 || np.endsWith('/_shared')) return false;
