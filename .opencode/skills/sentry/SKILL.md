@@ -20,7 +20,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11. `@sentry/nextjs` v**10.70.x** (Ãºltima release: 2026-08-10). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`â†’`dataCollection`), `queryParams`â†’`urlQueryParams` (10.67.0). Migracion v9â†’v10: 8 breaking changes menores. Si `dataCollection.userInfo` no esta explÃ­citamente true, Sentry NO recolecta IP â€” comportamiento desde v10.57.
+> Verificado: 2026-08-18. `@sentry/nextjs` v**10.70.x** (Ãºltima release: 2026-08-10). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`â†’`dataCollection`), `queryParams`â†’`urlQueryParams` (10.67.0). Migracion v9â†’v10: 8 breaking changes menores. Si `dataCollection.userInfo` no esta explÃ­citamente true, Sentry NO recolecta IP â€” comportamiento desde v10.57.
 >
 > **Deltas 10.69.x â†’ 10.70.x** (refresh 2026-08-11):
 > - **MCP SDK v2 stable** â€” `instrumentStateGraph` API para LangGraph, stable MCP integration con SDKs de IA ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.70.0))
@@ -78,7 +78,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 ```
 SDK: @sentry/nextjs ^10.70.x / @sentry/node ^10.70.x (v10 usa OpenTelemetry v2 internamente; usa SentryTracerProvider por defecto)
-Verificado: 2026-08-11 (actualizado: 10.69â†’10.70.x)
+Verificado: 2026-08-18 (actualizado: 10.69â†’10.70.x)
 Stack: Next.js 16.2.6 App Router (frontend), Node.js 20+ worker (backend), Solidity 0.8.28 contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)

@@ -39,10 +39,11 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-08-11** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo. Hardhat 3.12.0 (`--grep-exclude`, chokidar v5). hardhat-verify 3.0.22 (`verifyContract()` API programática).
+> **Verificado: 2026-08-18** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo. Hardhat 3.13.0 (`--tolerance`, `--grep-exclude`, default config values, HHE27 native binding detection, stack trace perf). hardhat-verify 3.0.22 (`verifyContract()` API programática). hardhat-deploy ^2.0.23 (peer re-write, rocketh v2). rocketh 0.19.17.
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
-> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.10 + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+> **hardhat-deploy v2 / rocketh**: el proyecto usa `^2.0.23` + rocketh 0.19.17. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. 
+> ⚠️ **BREAKING hardhat-deploy 2.0.23**: re-escritura total de peer dependencies. rocketh ya NO se declara como dependency, solo `peerDependencies`. Peers internos ahora publican `^` ranges en lugar de versiones exactas. `pnpm init` genera `^2.0.x` en package.json. Ver [Breaking Changes](#breaking-changes-hardhat-deploy-2023). Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
@@ -407,7 +408,7 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 4. Frontend: `query.refetchInterval >= 2000ms` para no saturar el RPC
 5. Re-test flujo completo en Saigon (testbed legítimo post-L2) antes de mainnet
 
-> **Hardhat 3.12.0** (Ago 2026): `--grep-exclude` para tests — permite negar filtros de nombre, util para exclusión de tests en CI — [PR #8442](https://github.com/NomicFoundation/hardhat/pull/8442). chokidar actualizado a v5 — reduce warnings de instalación — [PR #8470](https://github.com/NomicFoundation/hardhat/pull/8470). EIP-7843 SLOTNUM experimental (Amsterdam hardfork) — no impacta Ronin pero util si deploy futuro EVM L2 — [PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472).
+> **Hardhat 3.13.0** (Ago 2026): `--tolerance` para `--snapshot-check`, default config values, HHE27, stack traces perf (-vvvvv), chokidar v5, EIP-7843 SLOTNUM. Ver [Breaking Changes](#breaking-changes-hardhat-deploy-2023) para hardhat-deploy 2.0.23.
 > **Hardhat 3.11.1**: Removed Hardhat 2 option from `init` — projects now only create with Hardhat 3 — [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.11.1).
 > **Hardhat 3.11.0** (Jul 2026): `--gas-stats` y `--snapshot` para deploy cost tracking post-L2. `--snapshot-check` ahora **read-only** (compara gas budgets sin reescribir `.gas-snapshot`), ideal como CI gate — [PR #8391](https://github.com/NomicFoundation/hardhat/pull/8391). Gas cap configurable para tests intensivos (evita OOM) — [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234). Lazy load dependencies → bootstrap más rápido — [PR #8367](https://github.com/NomicFoundation/hardhat/pull/8367).
 
@@ -442,7 +443,117 @@ export default defineConfig({
 
 Ver [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234).
 
-## Hardhat 3.12.0 Features
+### Snapshot drift tolerance (Hardhat 3.13.0+)
+
+`--tolerance` permite un drift porcentual en gas snapshots sin fallar CI — útil cuando cambios no contractuales (librerías, tooling, node version) causan variación < 5% en gas:
+
+```bash
+# CI: permite hasta 5% de drift sin fallar
+npx hardhat test --snapshot-check --tolerance 5
+```
+
+Ver [PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487).
+
+### Default values for config variables (Hardhat 3.13.0+)
+
+Config variables ahora soportan valores por defecto con `configVariable("env", "DEFAULT_VALUE")` — si la variable de entorno no está definida, se usa el default:
+
+```typescript
+// hardhat.config.ts
+export default defineConfig({
+  networks: {
+    ronin: {
+      url: configVariable("RONIN_RPC_URL", "https://api.roninchain.com/rpc"),
+      accounts: [configVariable("DEPLOYER_PRIVATE_KEY", "")],
+    },
+  },
+});
+```
+
+Ver [PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453).
+
+### Native binding failure detection (Hardhat 3.13.0+)
+
+Error personalizado **HHE27** detecta fallos de binding nativo (missing .node files, ABIIncompatibleError, etc.):
+
+```
+HHE27: Native binding failed to load.
+This usually means:
+- The native module (.node file) is missing or incompatible
+- You're running on an unsupported Node.js version
+- The binary was built for a different platform
+```
+
+Ver [PR #8490](https://github.com/NomicFoundation/hardhat/pull/8490).
+
+### Stack traces performance (Hardhat 3.13.0+)
+
+Stack traces de Solidity tests ahora solo se muestran con `-vvvvv` (antes se mostraban con `-vvv`). Esto reduce el overhead de rendimiento en tests sin stack traces detallados:
+
+```bash
+# Solo con -vvvvv (antes -vvv ya mostraba stack traces)
+npx hardhat test --grep "Vault" -vvvvv
+```
+
+Ver [PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454).
+
+## Breaking Changes — hardhat-deploy 2.0.23
+
+### Peer re-write (CRÍTICO)
+
+hardhat-deploy 2.0.23 reescribió completamente sus peer dependencies:
+
+- **rocketh ya NO se declara como dependency** — solo como `peerDependencies`. Esto significa que hardhat-deploy se instala sin rocketh automáticamente; rocketh debe añadirse explícitamente.
+- **Peers internos publican `^` ranges** en lugar de versiones exactas. `@rocketh/*` packages ahora usan `^2.0.x` en lugar de versiones pin.
+- **`pnpm init` genera `^2.0.x`** en package.json en lugar de pin exacto.
+
+```diff
+// package.json — antes (2.0.10)
+- "hardhat-deploy": "2.0.10"
++ "hardhat-deploy": "^2.0.23"
+
+// rocketh DEBE añadirse explícitamente como peer dependency
++ "rocketh": "^0.19.17"
+```
+
+> **No hardcodear versiones exactas** en `package.json`. Usar `^2.0.x` para hardhat-deploy y `^0.19.x` para rocketh. Las versiones exactas se rompen con cada minor release.
+
+### rocketh-export breaking changes
+
+Dos errores nuevos que antes eran silent no-op:
+
+- **`NoDeploymentsError`**: `rocketh-export` sin deployments en el entorno ahora throws y `exit 1` (antes: silently no-op, `exit 0`).
+- **`NoOutputPathError`**: `rocketh-export` sin flags `--output` / `--output-file` ahora throws y `exit 1` (antes: silently no-op, `exit 0`).
+
+> **En CI/CD**: si un entorno no tiene deployments, `rocketh-export` ahora fallará explícitamente. Manejar con `try/catch` o verificar existencia de deployments antes de llamar.
+
+## Node & API Providers — Ronin Docs
+
+### Node Providers (docs.roninchain.com/developers/tools/node-providers)
+
+| Provider | Notas |
+|----------|-------|
+| **Conduit** | Core provider oficial de Ronin post-L2 hardfork |
+| Alchemy | Soporte Ronin L2 |
+| Chainstack | Soporte Ronin L2 |
+| dRPC | RPC aggregation |
+| Moralis | Ronin L2 support |
+| Tatum | Ronin L2 support |
+| Tenderly | Ronin L2 support |
+| Dwellir | Ronin L2 support |
+
+### API Providers (docs.roninchain.com/developers/tools/api-providers)
+
+| Provider | Notas |
+|----------|-------|
+| **GoldRush** (Covalent) | Indexación on-chain Ronin |
+| Moralis | APIs de datos Ronin |
+
+> **Skynet RPC SUNSET**: Skynet ya no está disponible post-L2 hardfork. Migrar a provider externo (Conduit recomendado como core provider de Ronin).
+
+## Hardhat 3.13.0 Features (was 3.12.0)
+
+> **Hardhat 3.13.0**: `--tolerance` para `--snapshot-check` (drift %, ver arriba), default values for config variables, HHE27 native binding detection, stack traces only at `-vvvvv` (performance). Chokidar updated to v5 — reduces installation warnings — [PR #8470](https://github.com/NomicFoundation/hardhat/pull/8470). EIP-7843 SLOTNUM experimental (Amsterdam hardfork) — no impacta Ronin pero util si deploy futuro EVM L2 — [PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472).
 
 ### `--grep-exclude` for CI
 
@@ -554,6 +665,9 @@ Antes de mainnet, simular en Saigon:
 | Hardcodear gas en 21 gwei post-L2 | Usar `provider.getFeeData()` o Gas Suggestion API — base_fee es dinámico |
 | Seguir usando Skynet RPC en producción | **SUNSET** — migrar a provider externo antes del primer mainnet deploy |
 | `eth_getLogs` spanning block 55,577,490 | Split historical queries en mainnet (igual que Saigon en 45,528,550) |
+| Hardcodear version exacta de hardhat-deploy | Usar `^2.0.x` en package.json — se rompen con cada minor release |
+| `rocketh-exports` sin manejo de errores | NoDeploymentsError / NoOutputPathError son ahora fatal. Verificar existencia de deployments antes de llamar |
+| `pnpm init` sin revisar version pin | `pnpm init` genera `^2.0.x` en package.json para hardhat-deploy — no pin exacto |
 
 ## Reference Map
 

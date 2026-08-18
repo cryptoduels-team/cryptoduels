@@ -2,9 +2,10 @@
 
 name: performance-load-testing
 description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels: WS concurrent, matchmaking queue, message flood, reconnect storm, Chromium CDP bridge con Playwright. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load, shared-array-memory, chromium-cdp.
-verified: 2026-08-11
+verified: 2026-08-18
 versions:
   k6: "2.2.0"
+  k6-patch: "1.8.1"
   lhci-cli: "0.15.1"
   lighthouse: "12.6.1"
   web-vitals: "5.3.0"
@@ -31,7 +32,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-08-11. **k6 2.2.0** (2026-08-10): chromium.connectOverCDP(), log streaming cloud runs, SharedArray no longer deep-freezes JS primitives (~1GB→~100MB memory), frozen __ENV, merge-run-tags, handleSummaryTimeout configurable, WebSocket bufferedAmount/Deadlock fixes. No breaking changes. **k6 2.1.0** (2026-07, estable): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 2.0.0 breaking**: planned changes tracked at github.com/grafana/k6/issues/5062 — wait before migrating. **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
+> Verificado: 2026-08-18. **k6 2.2.0** (2026-08-10): chromium.connectOverCDP(), log streaming cloud runs, SharedArray no longer deep-freezes JS primitives (~1GB→~100MB memory), frozen __ENV, merge-run-tags, handleSummaryTimeout configurable, WebSocket bufferedAmount/Deadlock fixes. No breaking changes. **k6 1.8.1** (2026-08-12, patch v1.x): **cloud secret source revert** (#6274) — crítica para scripts con secret-source config; **HTTP/2 negotiation fix** (#6275) under Go 1.27; security updates (grpc, x/net, x/text, crypto, otel, klauspost/compress). **k6 2.1.0** (2026-07, estable): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 2.0.0 breaking**: planned changes tracked at github.com/grafana/k6/issues/5062 — wait before migrating. **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
 
 ## Contexto CryptoDuels
 
@@ -273,6 +274,36 @@ k6 v2.0.0 es la siguiente release planificada. Breaking changes en github.com/gr
 
 > CryptoDuels: usar k6 2.2.0 (actual) que NO tiene breaking changes. k6 2.0.0 breaking changes planificados en github.com/grafana/k6/issues/5062 — monitorear antes de migrar.
 
+### k6 v1.8.1 — Patch Critico (2026-08-12, branch v1.x)
+
+Patch de mantenimiento en branche v1.x. **CRITICO para CI** — si usas `k6 cloud run --local-execution` con secret-source personalizado:
+
+**Cloud secret source revert** (#6274) — **BUG FIX CRITICO**
+
+> k6 1.8.0 habilitó el Grafana Cloud secret source por defecto en `k6 cloud run --local-execution`, lo que rompió scripts que configuran su propio secret-source (`no secret source with name "default" is configured`). **v1.8.1 revierte esto**, restaurando el comportamiento v1.7.
+>
+> **CryptoDuels**: si usas `k6 cloud run --local-execution` con secret-source personalizado, **DEBES usar k6 ≥ 1.8.1**. k6 2.2.0 no tiene este bug (estaba en v1.x-only). Si tu CI tiene `grafana/setup-k6-action@v1` que instala 2.2.0, no impacta. Si usas 1.x branch, actualizar.
+>
+> - PR: https://github.com/grafana/k6/pull/6274
+> - Issue: https://github.com/grafana/k6/issues/6093
+
+**HTTP/2 negotiation & error classification fix** (#6275)
+
+> Go 1.27 cambió el comportamiento de HTTP/2 negotiation. Este fix mantiene VUs en HTTP/2, clasifica errores de conexión y `GOAWAY` consistentemente entre Go versions, y preserva buckets de errores HTTP/2 desconocidos.
+>
+> **CryptoDuels**: relevante si los tests k6 consumen APIs HTTP/2 del worker (WebSocket upgrades, etc.). Asegura que errores de GOAWAY no se clasifiquen mal y no falsen thresholds.
+>
+> - PR: https://github.com/grafana/k6/pull/6275
+
+**Security updates** (múltiples PRs):
+- `google.golang.org/grpc` → `v1.82.1` — [security]
+- `golang.org/x/net` → `v0.56.0` — [security]
+- `golang.org/x/text` → `v0.39.0` — [security]
+- `go.opentelemetry.io/otel` → `v1.44.0` — [security]
+- `github.com/klauspost/compress` → `v1.18.7` — [security]
+- Go toolchain → `v1.25.12` — [security]
+- `golang.org/x/crypto` → `v0.53.0` — [security]
+
 ### k6 v1.7.0 — Automatic Subcommand Resolution + K6_SECRET_SOURCE
 
 **Automatic subcommand resolution**: no más `xk6` builds manuales. Si un subcommand extension no está en el binary, k6 lo provisiona on-demand.
@@ -345,6 +376,10 @@ Los 4 escenarios críticos contra staging Railway. Scripts completos en `referen
 ### k6 Cloud free tier (500 VUh)
 
 Grafana Cloud k6 ofrece 500 Virtual User Hours gratuitos — suficiente para smoke tests desde CI sin infraestructura propia. Para tests completos (1000 VUs × 30 min = 500 VUh), usar k6 OSS local o k6 Operator en Kubernetes.
+
+### Nota: k6 v1.8.1 — Cloud Secret Source Revert
+
+Si tu pipeline CI usa `k6 cloud run --local-execution` con secret-source personalizado y la versión de k6 es la v1.8.0, **fallará** con `no secret source with name "default" is configured`. El fix llegó en v1.8.1 (Aug 12). `setup-k6-action@v1` instala 2.2.x que no tiene el bug (era v1.x-only), pero CI que bindea k6 1.x directamente necesita ≥ 1.8.1.
 
 ## Capa 2: Lighthouse CI (lhci 0.15.1, Lighthouse 12.6.1) — Core Web Vitals
 
@@ -543,9 +578,9 @@ jobs:
 
   k6-smoke:
     if: github.event_name == 'pull_request'
-steps:
+    steps:
       - uses: actions/checkout@v4
-- uses: grafana/setup-k6-action@v1   # instala k6 v2.2.x
+      - uses: grafana/setup-k6-action@v1   # instala k6 v2.2.x (v1.8.1 patch también disponible)
       - run: k6 run tests/load/ws-concurrent.ts
                 --env WS_URL=${{ secrets.STAGING_WS_URL }} --env SMOKE=true
                 # SMOKE=true activa ramp reducido: 10 VUs × 30s
@@ -555,7 +590,7 @@ steps:
     if: github.event_name == 'schedule'
     steps:
       - uses: actions/checkout@v4
-      - uses: grafana/setup-k6-action@v1  # instala k6 v2.2.x
+      - uses: grafana/setup-k6-action@v1  # instala k6 v2.2.x (v1.8.1 patch también disponible)
       - run: |
           k6 run tests/load/ws-concurrent.ts      --env WS_URL=${{ secrets.STAGING_WS_URL }}
           k6 run tests/load/ws-matchmaking.ts     --env WS_URL=${{ secrets.STAGING_WS_URL }}
@@ -620,4 +655,4 @@ pnpm dev // Dev server no representa produccion (no hay minificacion ni optimiza
 | Core Web Vitals — diagnóstico y optimización profunda | `core-web-vitals` |
 | Playwright E2E + Chromium CDP bridge con k6 browser tests | `playwright-best-practices` |
 
-Verificado: 2026-08-11
+Verificado: 2026-08-18
