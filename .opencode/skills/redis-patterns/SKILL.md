@@ -40,7 +40,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11. ioredis v6.0.0 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). NEW en v6: subscribe desde `ready` no `connect` (breaking), `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK`/`LMOVEM`/`BLMOVEM`/`himport`/`MAXCOUNT`/`MAXSIZE` commands, `ZInter`/`ZUnion` COUNT option, `VECTOR SETS` (VADD/VRANGE/VSCORE, https://github.com/redis/ioredis/pull/2116). RESP3 by default, `replyMapping:"legacy"` mantiene v5 shapes. Railway 7.x usa RESP2 por defecto — `protocol: 2` fuerza RESP2, `protocol: 3, replyMapping: "resp3"` activa RESP3. Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
+> Verificado: 2026-08-18. ioredis v6.0.0 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). NEW en v6: subscribe desde `ready` no `connect` (breaking), `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK`/`LMOVEM`/`BLMOVEM`/`himport`/`MAXCOUNT`/`MAXSIZE` commands, `ZInter`/`ZUnion` COUNT option, `VECTOR SETS` (VADD/VRANGE/VSCORE, https://github.com/redis/ioredis/pull/2116). RESP3 by default, `replyMapping:"legacy"` mantiene v5 shapes. Railway 7.x usa RESP2 por defecto — `protocol: 2` fuerza RESP2, `protocol: 3, replyMapping: "resp3"` activa RESP3. Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
 
 > **ioredis v6.0.0 breaking changes (ya aplicados en package.json `^6.0.0`):** RESP3 by default — Railway 7.x usa RESP2, por lo que `replyMapping: "legacy"` mantiene v5 reply shapes sin cambios. Si algun dia subimos a Redis 8+ en Railway, cambiar a `protocol: 3, replyMapping: "resp3"` para RESP3 nativo con types tipados. New commands en v6: `LMOVEM`/`BLMOVEM`, `himport`, `MAXCOUNT`/`MAXSIZE` para streams, set cardinality commands. Source: https://github.com/redis/ioredis/releases/tag/v6.0.0, https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6
 
@@ -507,7 +507,64 @@ Reglas no negociables si pasamos a cluster:
 
 ---
 
-## 15. Reference Files
+## 14. Observability — TracingChannel (ioredis v5.11.0+)
+
+ioredis v5.11.0+ expone **TracingChannel** via Node.js `diagnostics_channel` — un mechanismo de observabilidad de zero-cost que permite a Sentry, OpenTelemetry, y otras herramientas instrumentar actividad de Redis sin monkey-patching.
+
+### Por que TracingChannel importa para CryptoDuels
+
+Matchmaking tick y duel resolution crean traces distribuidos multi-servicio: WS receive → Redis ops → viem → Ronin RPC → VRF callback → WS notify. TracingChannel correlaciona Redis commands dentro de cada trace con latencia por comando, timeout detection, y cross-service span correlation.
+
+**Cuando no hay subscribers**: `diagnostics_channel` NO emite eventos → overhead de CPU/memory = 0.
+
+### Canales disponibles
+
+| Canal | Emited cuando | Payload |
+|-------|---------------|---------|
+| `ioredis:command` (before/after) | Antes + despues de cada comando | `{ commandName, args, keyPrefix, callback, reply, latency }` |
+| `ioredis:batch` (before/after) | Antes + despues de batch commands (pipeline/MULTI) | `{ commands: [{ commandName, args, ... }] }` |
+| `ioredis:connect` (before/after) | Lifecycle de conexion | `{ connectionStatus, id }` |
+
+### Integracion con Sentry (Sentry Node SDK 7.x+)
+
+```typescript
+import * as Sentry from '@sentry/node';
+
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  tracesSampleRate: 1.0,
+});
+// Sentry Node SDK 7.x+ usa ioredis TracingChannel automaticamente — no necesita config adicional.
+// Cada command de Redis aparece como span hijos del trace raiz.
+```
+
+### Integracion con OpenTelemetry
+
+```typescript
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import { IORedisInstrumentation } from '@opentelemetry/instrumentation-ioredis';
+
+const sdk = new NodeSDK({
+  instrumentations: [new IORedisInstrumentation()],
+});
+sdk.start();
+// OTEL se suscribe a TracingChannel events de ioredis — no necesita config en el cliente Redis.
+```
+
+### Monitorizacion de SLOs de latencia
+
+Con TracingChannel, los spans de Redis se correlacionan con los SLOs del matchmaking tick (§17):
+
+| Comando Redis | SLO relacionado | Latencia max |
+|---------------|-----------------|--------------|
+| `ZPOPMIN` / `ZADD` | queue → duel transition | < 50ms total (§17) |
+| `ZCARD` (depth check) | queue join | < 10ms |
+| `HGET`/`HEXIST` (info) | reconnect restore | < 5ms |
+| `PUBLISH` (notificaciones) | WS fan-out post-match | < 20ms |
+
+**Pattern**: log structured events con la correlacionID del trace para debugging de latencias en produccion (Railway logs).
+
+**Source**: TracingChannel fue introduced en ioredis v5.11.0 por <https://github.com/redis/ioredis/pull/2089>. Confirmado: TracingChannel soporta instrumentacion por @sentry/node, OpenTelemetry, y custom listeners via `diagnostics_channel`. Zero-cost sin subscribers.
 
 | File | Contents |
 |------|----------|
