@@ -6,7 +6,7 @@ description: >
 metadata:
   author: gentleman-programming
   version: "1.5"
-verified: 2026-08-11
+verified: 2026-08-18
   gh_cli: ">=2.97.0"
 scope: root
 auto_invoke:
