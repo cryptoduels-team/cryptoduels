@@ -36,16 +36,28 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-08-11 — React 19.2.8 (useEffectEvent estable, Activity API, Performance Tracks), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, wagmi v3 migration guide publicado. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-08-18 — React 19.2.8 (useEffectEvent estable, Activity API, useSyncExternalStore tearing-safe en transitions, Performance Tracks), ws 8.21.3 (permessage-deflate validation, fragment counter fix), viem 2.55.13, wagmi 3.x migration path, TanStack Query 5.101.4. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## 0. Versions & Last Update
 
 | Library | Current | Latest | Changed |
 |---------|---------|--------|---------|
-| ws | 8.21.3 ✓ | 8.21.3 | Security fixes: permessage-deflate `client_max_window_bits` validation (#1970), fragment counter race condition (#1968). See [ws 8.21.3](https://github.com/websockets/ws/releases/tag/v8.21.3) |
+| ws | 8.21.3 ✓ | 8.21.3 | Security fixes: permessage-deflate `client_max_window_bits` validation ([e97a20e](https://github.com/websockets/ws/commit/e97a20eaa6f2ad7969419eed732a506453251eb9)), fragment counter race condition ([18bcb11](https://github.com/websockets/ws/commit/18bcb11afa5ecebb7b1e33fc359acd5b7c7fcc9b)). No impact en hook cliente (browser WebSocket nativo, no pasa por ws). |
 | viem | 2.55.13 ✓ | 2.55.13 | Patches menores: nonce expiring fix (#4967), withRetry hanging fix (#4949). Impacto minimo en cliente WS — ver [2.55.11](https://github.com/wevm/viem/releases/tag/viem%402.55.11), [2.55.13](https://github.com/wevm/viem/releases/tag/viem%402.55.13) |
 | wagmi | 2.x ✓ | 3.x | v3 released — shifts from batteries-included to fine-grained connector deps. Minimum TS 5.9.3. See [migrate-from-v2-to-v3](https://wagmi.sh/react/guides/migrate-from-v2-to-v3). For CryptoDuels: WS hook is wagmi-agnostic; `useAccount`/`useSignMessage`/`useReadContract` APIs remain stable across v2→v3. Plan upgrade when ready for connector management changes. |
 | TanStack Query | 5.101.4 ✓ | 5.101.4 | `partialMatchKey` array perf fix (#11084) |
+
+### Linter — eslint-plugin-react-hooks v6
+
+React 19.2 ships with **eslint-plugin-react-hooks v6** which introduces a new recommended preset with flat config and new React Compiler rules ([React 19.2 blog](https://react.dev/blog/2025/10/01/react-19-2)).
+
+For CryptoDuels:
+- **`exhaustive-deps`** now respects `useEffectEvent` automatically — no need for `// eslint-disable-next-line` comments on WS handlers.
+- **`react-hooks/extraneous-deps`** — new rule that catches dependencies that are read but never used in effects (useful for `connectRef` cleanup).
+- **`react-hooks/consistent-list-deps`** — new rule for consistent dependency list formatting.
+- **React Compiler preset** — enables `react-hooks/exhaustive-deps` in "relaxed" mode when React Compiler is active, since the compiler handles automatic memoization.
+
+**Action**: ensure `eslint-plugin-react-hooks@^6` in devDependencies and use the new flat config preset (`@react-hooks/flat-config-preset`) in `apps/web/eslint.config.mjs`.
 
 ### breaks ws 8.21.3
 
@@ -284,6 +296,13 @@ WebSocket is browser-only → mark file `"use client"`. StrictMode double-mount 
 
 After `maxAttempts` consecutive failures, the hook enters circuit-breaker OPEN state and waits `circuitOpenMs` before retrying. Tab-hidden detection delays close by `visibilityDelayMs` (5s default) to avoid churn on brief tab switches.
 
+### Page Visibility API + WebSocket exemptions
+
+Browsers throttle timers in background tabs, but **WebSockets and WebRTC are EXEMPTED** from this throttling ([MDN — Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)). However, the visibility API is still useful for UX:
+
+- **Background tab**: The WS connection stays alive (browser exemption), but React's `requestAnimationFrame` and some timers may be throttled. The hook's `setTimeout`-based reconnect backoff may be delayed — use the visibility `visibilitychange` event to immediately attempt reconnect when the tab becomes visible again (instead of waiting for a backoff timer).
+- **Mobile**: Background tabs may have stricter throttling. The `visibilityDelayMs` should be lower on mobile (2s vs 5s desktop) to reconnect faster when the user returns.
+
 **Defaults:** `maxAttempts=10`, `circuitOpenMs=60_000`, `visibilityDelayMs=5_000`. Tuning checklist, interaction matrix, mobile considerations → `references/visibility-circuit.md`.
 
 ---
@@ -296,6 +315,58 @@ For tearing-free per-component subscriptions in Concurrent Mode (React 19), and 
 - For per-selector subs that don't re-render on every message → `useSyncExternalStore` with a module-scope WS store.
 - Performance tiers by message rate: `<1/s` use `useState` (current default), `1–50/s` migrate to useSyncExternalStore, `>50/s` add ref buffer + 100ms flush, `>200/s` bypass React for hot paths.
 - Suspense + WS: WebSocket is a subscription, NOT a resource → do NOT `use(wsPromise)`. Conditional render on `connectionState` instead.
+
+### React 19.2 useSyncExternalStore tearing-safe (CRITICO)
+
+React 19.2 improved `useSyncExternalStore` consistency guarantee: during **Transition updates**, `getSnapshot` is called **twice**. If the two calls return different values, React **replays** the transition as a blocking update to prevent tearing ([react.dev](https://react.dev/reference/react/useSyncExternalStore)).
+
+**What this means for CryptoDuels:**
+
+1. **Connection state is now tearing-proof** in transitions. `useSyncExternalStore(subscribe, getSnapshot)` wrapping connection state (connecting/authenticating/connected/reconnecting/disconnected) will NOT cause stale UI during concurrent interactions (e.g., a player clicks "reject duel" while WS is in reconnecting state — React 19.2 ensures they see a consistent snapshot).
+
+2. **BroadcastChannel multi-tab state** — The `enabled` flag (leader election output) is read by multiple components. Encapsulating it as `useSyncExternalStore` + `getServerSnapshot: () => false` prevents hydration mismatch and tearing in SSR transitions.
+   - `subscribe` → listens for `storage` event on BroadcastChannel, emits on leader change.
+   - `getSnapshot` → returns current `enabled` value.
+   - `getServerSnapshot` → returns `false` (server has no BroadcastChannel).
+
+3. **Page Visibility as external store** — `document.visibilityState` can also be wrapped in `useSyncExternalStore` for tearing-safe reads across components (lobby checks visibility before sending, WS hook checks it before reconnecting). `useSyncExternalStore` reading `document.visibilityState` is a browser API pattern explicitly recommended by React docs ([subscribe to browser API](https://react.dev/reference/react/useSyncExternalStore#subscribing-to-a-browser-api)).
+
+### useSyncExternalStore template for WS subscription
+
+```typescript
+import { useSyncExternalStore, useTransition } from "react";
+import type { ServerMessage } from "@cryptoduels/shared";
+
+// Module-scope store
+let listeners: Set<(msg: ServerMessage) => void> = new Set();
+let latestMsg: ServerMessage | undefined;
+let connected = false;
+
+export function subscribeWs(selector: (msg: ServerMessage) => unknown, onSelect: (v: ReturnType<typeof selector>) => void) {
+  const handler = (msg: ServerMessage) => {
+    latestMsg = msg;
+    onSelect(selector(msg));
+  };
+  listeners.add(handler);
+  return () => { listeners.delete(handler); };
+}
+
+export function useWsMessage(selector: (msg: ServerMessage) => unknown) {
+  return useSyncExternalStore(
+    (onUpdate) => subscribeWs(selector, onUpdate),
+    () => latestMsg !== undefined ? selector(latestMsg) : undefined,
+    () => undefined,  // SSR
+  );
+}
+
+export function useWsConnection(): boolean {
+  return useSyncExternalStore(
+    (onUpdate) => { connected && onUpdate(true); }, // simplified — real impl listens to WS state changes
+    () => connected,
+    () => false,  // SSR — getServerSnapshot OBLIGATORIO
+  );
+}
+```
 
 Full pattern, store implementation, migration path → `references/sync-external-store.md`.
 
@@ -438,6 +509,8 @@ The hook tracks `lastSeqRef` and sends it inside the `auth` message. The server 
 | Token 4001 tratado como 4002 | 4001 (auth expiró mid-sesión) → re-firmar SIWE + reconectar. 4002 (token inválido) → `setState("disconnected")`, no reconectar. Son flujos distintos. |
 | TanStack Query invalidation en cada mensaje | Sólo invalidar en mensajes que cambian estado server-side (p.ej. `balance.update`). Estado efímero de UI (`queuePosition`) → `useReducer`. TanStack Query 5.101.4+ optimiza `partialMatchKey` para arrays (#11084) — priorizar queryKey exacto con prefix match cuando la performance sea critica. Ver §16. |
 | Tab switch cierra WS (conditional render) | Usar `<Activity mode="hidden">` en lugar de ternario condicional — preserve DOM y conexión |
+| useSyncExternalStore sin getServerSnapshot en SSR | OBLIGATORIO: `getServerSnapshot` debe devolver valor seguro (ej: `false` para connection state). Sin esto → hydration mismatch en Next.js. |
+| useSyncExternalStore con subscribe inline | Módulo-scope subscribe + getSnapshot — inline resubscribe cada render, causa leaks y tears |
 
 ---
 
@@ -545,4 +618,4 @@ const handleMessage = useCallback((msg: ServerMessage) => {
 
 **Local references (lazy):** `references/visibility-circuit.md`, `references/sync-external-store.md`, `references/multi-tab.md`, `references/tanstack-query-integration.md`.
 
-**External:** `packages/shared/src/ws-messages.ts` (authoritative types), `docs/SPEC.md §6` (backend WS spec), [React useEffectEvent](https://react.dev/reference/react/useEffectEvent), [React useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore), [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API), [AbortSignal.any()](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static).
+**External:** `packages/shared/src/ws-messages.ts` (authoritative types), `docs/SPEC.md §6` (backend WS spec), [React useEffectEvent](https://react.dev/reference/react/useEffectEvent), [React useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore) (19.2 tearing-safe in transitions), [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API), [AbortSignal.any()](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static), [eslint-plugin-react-hooks v6](https://react.dev/blog/2025/10/01/react-19-2).
