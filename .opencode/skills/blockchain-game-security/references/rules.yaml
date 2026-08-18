@@ -55,8 +55,15 @@ rules:
   - id: blockchain-game-security/config/ws-maxpayload
     type: config
     target: "apps/worker/src/**/*.ts"
-    expect: "maxPayload.*64"
-    description: "WS server requiere maxPayload: 64 * 1024 (64KB) para prevenir memory exhaustion."
+    expect: "maxPayload.*4|maxPayload.*64"
+    description: "WS server requiere maxPayload: 64 * 1024 (64KB) para prevenir memory exhaustion. CryptoDuels usa 4*1024."
+    severity: error
+
+  - id: blockchain-game-security/config/ws-fragment-limits
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "maxBufferedChunks|maxFragments"
+    description: "WS server requiere maxBufferedChunks y maxFragments (ws 8.21.0+) para prevenir fragment-flood DoS. ws 8.21.3+ requiere version >= 8.21.3 para validacion client_max_window_bits."
     severity: error
 
   - id: blockchain-game-security/anti-pattern/ws-permessage-deflate
@@ -64,6 +71,13 @@ rules:
     target: "apps/worker/src/**/*.ts"
     expect: "perMessageDeflate.*true"
     description: "perMessageDeflate: true en production es BLOCKER (CVE-2026-1526/1528/22036). Usar false."
+    severity: error
+
+  - id: blockchain-game-security/config/ws-client-max-window-bits
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "clientMaxWindowBits|perMessageDeflate.*false"
+    description: "Si perMessageDeflate se usa, WS library debe ser >= ws 8.21.3 y validar client_max_window_bits contra clientMaxWindowBits. Defense-in-depth: WS-8 prefiere perMessageDeflate:false."
     severity: error
 
   - id: blockchain-game-security/config/ws-rate-limit
