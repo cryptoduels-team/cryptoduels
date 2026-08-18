@@ -48,12 +48,12 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-08-11** — refresh mensual, grupo `web3`.
+> **Verificado: 2026-08-18** — refresh mensual, grupo `web3`.
 > **Wagmi v3 (latest 3.7.6, Aug 2026)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. 3.7.6 = patch follow-up to 3.7.4 — no new breaking changes. See §14 and §17 for full migration map.
-> **Viem 2.55.13 (latest, Aug 2026)**: workspace pinned at `^2.55.0`. Updates: base fee rounding fix (4862, CRITICAL for Ronin gas estimation), nonce expiring fix (#4967, prevents nonce consumption), withRetry hanging fix (#4949), EIP-1898 params, OP Stack deposit receipts, batched concurrent multicall, `blockHash` siwe verification. See §14 and §17.
+> **Viem 2.55.18 (latest, Aug 2026)**: workspace pinned at `^2.55.0` (actual 2.55.11 → upgrade recomendado a ^2.55.18). Patches: Isthmus gas estimation (#4290, HIGH para Ronin), withRetry + nonce expiring fix (#4967/#4980), EIP-4361 SIWE RFC3339 stricter (#4990), validateTypedData rejects non-standard uint/int aliases (#4961), tempoRefundRecipient rename, portalAddresses removed. See §14 and §17.
 > **Tempo Amount objects (wagmi core #5188)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
 > **@wagmi/connectors 8.1.0** (Aug 2026): peer dependency packages for wagmi v3 connectors. Each connector now a separate package. See §17 for connector table.
-> **tanto-widget 0.0.5** (NPM): latest on npm. **0.0.6** available on GitHub releases only, not yet on NPM. `waypoint` config opcional, Saigon chainId `202601` corregido. Project tracks `~0.0.5`.
+> **tanto-widget 0.0.6** (GitHub releases, not on NPM yet): `waypoint` config opcional, Saigon chainId `202601` corregido. Project tracks `~0.0.5`.
 > **Ronin L2 completado**: Mainnet hardfork **completado 12-may-2026 (block 55,577,490)**. Skynet RPC **SUNSET** — migrar a Alchemy/Chainstack/dRPC. See §11 gotcha #13, §18.
 > **Smart wallet onboarding (DappRadar Q1 2026)**: smart wallets +28% MAU vs +4% wallets tradicionales. Justifica priorizar Waypoint (keyless) sobre extensiones para nuevos usuarios.
 
@@ -369,7 +369,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 // fees?.maxPriorityFeePerGas — tip to sequencer
 ```
 
-**Post-hardfork:** `priority_fee` floor = 20 gwei (se mantiene). `base_fee` dinámico (empieza 1 gwei). Total mínimo = 21+ gwei. No hardcodear total. Wagmi auto-estima en `useWriteContract` — sin cambios de código. **Nota:** viem 2.55.10 fix base fee rounding (#4862) mejora precisión de gas estimation — transacciones post-upgrade pueden usar menos gas que antes.
+**Post-hardfork:** `priority_fee` floor = 20 gwei (se mantiene). `base_fee` dinámico (empieza 1 gwei). Total mínimo = 21+ gwei. No hardcodear total. Wagmi auto-estima en `useWriteContract` — sin cambios de código. **Nota:** viem 2.55.10+ fix base fee rounding (#4862) mejora precisión de gas estimation. viem 2.55.17+ Isthmus upgrade (#4290) mejora aún más con `getOperatorFee` del Gas Price Oracle para OP Stack L2s como Ronin. Transacciones post-upgrade pueden usar menos gas que antes.
 
 ---
 
@@ -422,7 +422,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem v2 Updates (2026)
 
-> **Verificado 2026-08-11:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace, latest 2.55.13), `tanto-widget ~0.0.5`, `@wagmi/connectors 8.1.0` (peer deps package).
+> **Verificado 2026-08-18:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace, latest 2.55.18 — 2.55.11 actual, upgrade recomendado), `tanto-widget ~0.0.5`, `@wagmi/connectors 8.1.0` (peer deps package).
 
 Habilitar multicall en `createPublicClient` para reducir RPC calls (límite Ronin 100 req/s):
 ```typescript
@@ -431,18 +431,27 @@ const client = createPublicClient({ chain: ronin, transport: http(), batch: { mu
 
 ### Viem 2.55.x — Features nuevas para CryptoDuels
 
+- **Isthmus upgrade — improved gas estimation (#4290, 2.55.17):** `getOperatorFee` del Gas Price Oracle mejora gas estimation precision para OP Stack L2s como Ronin. **Impacto directo:** transacciones de operator wallet y UX de estimación de gas en frontend pueden usar gas más preciso. [fuente: viem PR #4290](https://github.com/wevm/viem/pull/4290)
 - **Batched concurrent multicall** (viem 2.55.5): `multicall` actions se ejecutan concurrentemente en un solo aggregate call — mejor performance para queries de balances múltiples. Se activa automáticamente cuando se usa `batch.multicall` en `createPublicClient`. Sin cambios de código requeridos, pero las lecturas de balances múltiples (ej. `useReadContracts` con 5+ contratos) son más rapidas. [fuente: viem PR #4865](https://github.com/wevm/viem/pull/4865)
 - **EIP-1898 `blockHash` + `requireCanonical`** (viem 2.55.1): `verifySiweMessage` ahora acepta `blockHash` (block hash para pinning) y `requireCanonical` (solo blocks canonicos). Para CryptoDuels: no es aplicable en el flujo actual de SIWE server-side (el nonce se genera y verifica en el worker), pero relevante si se agrega on-chain signature verification en el futuro. [fuente: viem PR #4823](https://github.com/wevm/viem/pull/4823)
 - **OP Stack deposit receipts** (viem 2.55.0): `depositNonce` y `depositReceiptVersion` en transaction receipts. Para CryptoDuels: util si se implementa cross-chain deposits via Ronin bridge en el futuro. [fuente: viem PR #4817](https://github.com/wevm/viem/pull/4817)
 
-### Viem 2.55.x — Patch fixes (2.55.8–2.55.13)
+### Viem 2.55.x — Patch fixes (2.55.8–2.55.18)
+
+- **Isthmus gas precision (#4290, HIGH):** getOperatorFee del Gas Price Oracle mejora estimación para OP Stack L2s. **Impacto en Ronin:** más precisión en gas estimation para operator wallet y frontend. [fuente: viem PR #4290](https://github.com/wevm/viem/pull/4290)
 - **base fee rounding (#4862, CRITICAL):** `estimateFeesPerGas` usaba `Math.ceil` para base fee → sobreestimaba gas EIP-1559. Fix: `Math.round`. **Impacto en Ronin:** transacciones que usaban `useEstimateFeesPerGas` o estimaciones manuales podían pagar gas de más. Post-fix: estimación más precisa, menor gas gastado. `useWriteContract` de wagmi usa esto internamente → mejora automática para todas las transacciones. [fuente: viem PR #4862](https://github.com/wevm/viem/pull/4862)
+- **withRetry + nonce expiring fix (#4967, #4980):** `withRetry` fixed para no colgarse con expiring nonces y preservar nonce correcto. Impacto: operator wallet stability mejorada, previene double-spend por nonces expirados. [fuente: viem PR #4967](https://github.com/wevm/viem/pull/4967), [PR #4980](https://github.com/wevm/viem/pull/4980)
 - **withRetry hanging fix (#4949):** `withRetry` se colgaba si el callback de retry lanzaba error. Fix: error se propaga correctamente. Impacto bajo en CryptoDuels (no se usa `withRetry` directamente), pero mejora estabilidad general. [fuente: viem PR #4949](https://github.com/wevm/viem/pull/4949)
-- **nonce expiring fix (#4967):** Previene consumo de nonce cuando chain prep selecciona nonce expirando. Impacto bajo en CryptoDuels (single operator wallet, nonce secuencial), pero relevante si se integran múltiples wallets o transacciones concurrentes. [fuente: viem PR #4967](https://github.com/wevm/viem/pull/4967)
+- **EIP-4361 SIWE stricter validation (#4990, 2.55.16):** `verifySiweMessage` ahora enforce RFC 3339 date-time strings. Impacto bajo — backend SIWE propio, frontend usa tanto-widget. [fuente: viem PR #4990](https://github.com/wevm/viem/pull/4990)
+- **validateTypedData rejects non-standard uint/int aliases (#4961, 2.55.11):** Mejora EIP-712 security — rejects `uint256` alias para `uint256` standard. Impacto: si se integran meta-transacciones o sign typed data desde frontend, verificar que ABI no use aliases no-standard. [fuente: viem PR #4961](https://github.com/wevm/viem/pull/4961)
 
 ### Viem 2.55.8 — Breaking: removed `portalAddresses`
 
 - `portalAddresses` removido de `viem/tempo`. Si se usaba para Tempo DeFi composability, migrar a `withRelay` (reemplazo de `withFeePayer`, deprecated). No relevante para CryptoDuels (no se usa Tempo). [fuente: viem release notes](https://github.com/wevm/viem/releases/tag/viem%402.55.8)
+
+### Viem — `recoveryRecipient` → `tempoRefundRecipient`
+
+- Renamed en `viem/tempo` (Tempo Earn). Impacto bajo — CryptoDuels no usa Tempo Earn directamente. [fuente: viem PR #5016](https://github.com/wevm/viem/pull/5016)
 
 **Deep dive (changelog, eth_getLogs split point, Skynet config, plan de migración):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
 

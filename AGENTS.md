@@ -146,7 +146,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | conectar wallet con Tanto/Wagmi | `frontend-web3` | cuando trabajes con wallet, Tanto Widget, Wagmi, USDC deposit/withdraw, o jue... |
 | verificar resultado de duelo contra blockchain | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelRe... |
 | Displaying player addresses in lobby or duel screens | `rns-integration` | cuando se muestra un address de jugador en la UI |
-| Integrating Ronin Waypoint keyless wallet | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
+| Integrating Ronin Stash (Waypoint) keyless wallet | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint/Stash o se configura Gas Sponsoring |
 | implementar approve USDC | `usdc-erc20-approval-flows` | cuando trabajes con aprobacion USDC, deposit flow, allowance, approve+transfe... |
 | crear o modificar useWebSocket hook | `websocket-client-react` | cuando trabajes con WebSocket client React, useWebSocket hook, reconexión aut... |
 
