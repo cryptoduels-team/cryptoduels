@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11. viem 2.55.13 (ultima estable). 2.55.13 (2026-08-10): nonce expirando fix (‘avoid consuming nonces for expiring transactions’, #4967) — baja impact para event listener. 2.55.11 (2026-08-05): ‘withRetry’ hanging fix (‘Fixed withRetry hanging when retry callbacks throw’, #4949) — CRITICAL para reconnect logic del worker. 2.55.10 (2026-07-27): base. 2.55.8 (2026-07-25): fixes varios. 2.55.4 (2026-07-19): `getRawTransaction` action — util para auditoría on-chain de eventos procesados (verificar log data contra transaction raw). 2.55.1 (2026-07-12): `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` agregaron `blockHash` + `requireCanonical` -- signature pinning onchain via EIP-1898, relevante para auth WS firmadas Y replay determinístico de events (pinning on-chain verifica que el block referenced existe y no cambió). 2.55.0: OP Stack receipts incluyen `depositNonce` y `depositReceiptVersion` — para dedupe/replay de eventos post-restart en Ronin (OP Stack L2). 2.55: `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opções nativas. `onError` callback sigue siendo unico hook de reconnect. 2.54.0 breaking: tempo tokens return Amount objects (no bigint), ERC-20 resolve from `Client.tokens[]`, `.call` take client before action args. 2.54.3: TIP-1061 multisig gas estimation. **Ronin OP Stack L2 hardfork: Saigon 2026-02-05 (2021 to 202601), mainnet 2026-05-12 (boundary 55.577.490). Block times 3s to ~250ms (12x mas rapido). `eth_getLogs` NO cruza L1<>L2 -- split obligatorio.** Skynet sunset -- migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC L2 day-1.
+> Verificado: 2026-08-18. viem 2.55.18 (latest). 2.55.0: OP Stack receipts incluyen `depositNonce` y `depositReceiptVersion` — para dedupe/replay de eventos post-restart en Ronin (OP Stack L2). 2.55.1: `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` agregaron `blockHash` + `requireCanonical` -- signature pinning onchain via EIP-1898, relevante para auth WS firmadas Y replay determinístico de events (pinning on-chain verifica que el block referenced existe y no cambió). 2.55.4: `getRawTransaction` action — util para auditoría on-chain de eventos procesados (verificar log data contra transaction raw). 2.55.7: hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.11: `withRetry` fix CRITICAL (#4949: https://github.com/wevm/viem/pull/4949) — no hanging cuando shouldRetry o retry delay callback throw. 2.55.13: expiring nonces ya no consumen slots sequenciales (#4967: https://github.com/wevm/viem/pull/4967) — relevante para operator wallet manager en event listeners (nonce recovery en startup). 2.55.15: `#5002` — encrypted Zone deposits limitados al parent-chain portal caller. CryptoDuels no usa Tempo Zone → impacto NULO (§13c). 2.55.16: `#4990` — **BREAKING**: SIWE (`verifySiweMessage`) ahora exige RFC 3339 date-time strings (`time` field) y rechaza invalidos. Impacto en WS auth: si el cliente envia timestamp SIWE sin formato RFC 3339, la autenticacion del worker falla silenciosamente con viem 2.55.16+ (§13b). 2.55.17: `#4290` — Operator Fee estimation cambia a usar `getOperatorFee()` del Gas Price Oracle (post-Isthmus upgrade). Impacto indirecto: cualquier gas estimation manual en event handlers (e.g. calcular fees de operator tx on-event) usa formula antigua incorrecta (#4290: https://github.com/wevm/viem/pull/4290). 2.55.18: `#5016` — Tempo Earn `recoveryRecipient` renameado a `tempoRefundRecipient` — CryptoDuels no usa Tempo → impacto NULO (§13c). 2.55: `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opções nativas. `onError` callback sigue siendo unico hook de reconnect. 2.54.0 breaking: tempo tokens return Amount objects (no bigint), ERC-20 resolve from `Client.tokens[]`, `.call` take client before action args. 2.54.3: TIP-1061 multisig gas estimation. **Ronin OP Stack L2 hardfork: Saigon 2026-02-05 (2021 to 202601), mainnet 2026-05-12 (boundary 55.577.490). Block times 3s to ~250ms (12x mas rapido). `eth_getLogs` NO cruza L1<>L2 -- split obligatorio.** Skynet sunset -- migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC L2 day-1. Aug 2026: withRetry fix, expiring nonces, Zone deposit bounds (#5002, no-impact), SIWE RFC 3339 (#4990), Operator Fee (#4290), Tempo rename (#5016, no-impact) (§13).ido). `eth_getLogs` NO cruza L1<>L2 -- split obligatorio.** Skynet sunset -- migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC L2 day-1.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
@@ -477,6 +477,7 @@ Fondos críticos (Withdrawn, DuelResolved payout) → confirmar en `safe` block 
 | `getLogs(fromBlock, toBlock)` cruzando L1↔L2 boundary | Error o resultado parcial silencioso (chain ID 2020 mainnet, 202601 Saigon) | Detectar boundary y splittear en dos llamadas — ver `references/post-l2-hardfork.md` |
 | Pagar `DuelResolved` o `Withdrawn` desde `latest` post-L2 | Reorg de 1-2 bloques puede invalidar el evento → doble pago / pérdida | Esperar `safe` block tag (~12s post-L2) antes de mover fondos críticos |
 | Mantener constantes `BATCH_SIZE=200n` / `POLL=4000ms` post-hardfork | Sub-utilizas RPC paid; lag innecesario post-L2 | Re-tunear a `2000n` / `1000ms` con feature flag tras hardfork verification |
+| SIWE `verifySiweMessage` con tiempo no-RFC-3339 | viem 2.55.16+ lanza error si `time` no es RFC 3339 ISO 8601 — WS auth falla silenciosamente | Asegurar que el SIWE client genera `time` en formato RFC 3339 (ISO 8601 o RFC 2822) |
 
 ## Change Data Capture (CDC) Pattern
 
@@ -544,6 +545,61 @@ async function monitorUsdcProxy(httpClient: PublicClient, usdcAddress: Address):
 
 **Why this matters**: The Munchables exploit showed that proxy upgrades can fundamentally change contract behavior. Monitoring the USDC proxy is cheap insurance against silent behavioral changes.
 
+## 13a. Operator Fee Estimation — Post-Isthmus (viem 2.55.17+)
+
+viem 2.55.17 cambiao la forma de estimar gas para transactions L2 OP Stack (ronin es OP Stack Isthmus). La formula manual que usaba `estimateFeesPerGas` con L1Block params ya no es precisa — se usa la funcion `getOperatorFee()` del Gas Price Oracle.
+
+**Impacto en CryptoDuels**: Si el worker usa gas estimation manual en event handlers (e.g. al responder a un evento `DuelResolved` con una operator tx), la formula antigua puede dar estimaciones incorrectas en Ronin post-Isthmus.
+
+```typescript
+import { getOperatorFee, toCoin } from 'viem/op';
+import { http, toHex, type PublicClient } from 'viem';
+
+// Nueva forma (viem >= 2.55.17):
+const operatorFee = await getOperatorFee(http(client), {
+  account: toHex(vaultAddress, { size: 20 }),  // 20 bytes, 0x-prefixed
+  request: {
+    account: fromAddress,
+    value: amount,
+    data: '0x...' as `0x${string}`,
+  },
+});
+// Retorna { baseFee, gasLimit, l1Fee } — convertir a RON con `toCoin(l1Fee)`
+```
+
+**Fuente**: Fixed Operator Fee estimation — viem 2.55.17 (#4290): https://github.com/wevm/viem/pull/4290
+
+---
+
+## 13b. SIWE RFC 3339 Date-Time Required (viem 2.55.16+)
+
+viem 2.55.16 (`#4990`: https://github.com/wevm/viem/pull/4990) hizo `verifySiweMessage` mas estricto: el campo `time` del mensaje SIWE ahora DEBE ser un string RFC 3339 date-time (ISO 8601). viem rechaza mensajes con timestamp invalido.
+
+**Impacto en CryptoDuels**: Durante WS auth, si el cliente (Tanto Widget, Ronin Wallet) envia el timestamp en formato no-RFC-3339, la autenticacion falla con viem 2.55.16+. Esto puede pasar si un cliente viejo usa formato no-estandar.
+
+**Formato correcto**:
+```
+"2025-08-11T20:31:00Z"           // ✅ RFC 3339 (recomendado)
+"Mon, 11 Aug 2025 20:31:00 GMT"  // ✅ RFC 2822 (también valido)
+"2025-08-11T20:31:00"            // ❌ Sin timezone — RECHAZADO
+```
+
+**No impacta el worker** (donde se verifica el mensaje del cliente). El problema es si el cliente genera el SIWE message con timestamp invalido — el cliente fallara generando el mensaje, no el worker.
+
+**Fuente**: Required EIP-4361 / RFC 3339 date-time strings — viem 2.55.16: https://github.com/wevm/viem/pull/4990
+
+---
+
+## 13c. Tempo Zone Deposit Bounds — No-Impact for CryptoDuels (viem 2.55.15+)
+
+viem 2.55.15 (`#5002`: https://github.com/wevm/viem/pull/5002) bounded encrypted Zone deposits a el parent-chain portal caller. Tambien, viem 2.55.18 (`#5016`: https://github.com/wevm/viem/pull/5016) renameo Tempo Earn `recoveryRecipient` → `tempoRefundRecipient`.
+
+**Impacto CryptoDuels: NULO** — CryptoDuels no usa Tempo Earn, Tempo Zone, ni funciones de deposit/withdraw a Tempo. Vault contract solo usa USDC ERC-20 en Ronin L2.
+
+**Fuente**: Tempo Zone bounds: https://github.com/wevm/viem/pull/5002 · Tempo rename: https://github.com/wevm/viem/pull/5016
+
+---
+
 ## Mapa de Contenido
 
 | Archivo | Descripción | Cuándo leer |
@@ -554,3 +610,9 @@ async function monitorUsdcProxy(httpClient: PublicClient, usdcAddress: Address):
 | `references/ronin-rate-limits.md` | Rate limits detallados Ronin WS/HTTP y estrategia de throttling | Al dimensionar polling intervals |
 | `references/post-l2-hardfork.md` | Hardfork 12-may-2026: boundary L1↔L2, retuning chunking/polling, finality tags, checklists | Al planear cutover, debug post-L2, o backfill que cruce 55.577.490 |
 | `references/fallback-strategy.md` | Detalles WS↔HTTP↔degraded: replay function, circuit breaker state, métricas alerting, batchSize por época, state machine | Al implementar el fallback completo, debug de mode switching, o configurar alerts |
+| viem 2.55.11 withRetry fix | #4949 — no hanging en retry callbacks | https://github.com/wevm/viem/pull/4949 |
+| viem 2.55.13 expiring nonces | #4967 — expiring nonces no consumen slots sequenciales | https://github.com/wevm/viem/pull/4967 |
+| viem 2.55.15 Tempo Zone deposit bounds | #5002 — no-impact para CryptoDuels | https://github.com/wevm/viem/pull/5002 |
+| viem 2.55.16 SIWE RFC 3339 | #4990 — breaks SIWE auth con timestamp invalido | https://github.com/wevm/viem/pull/4990 |
+| viem 2.55.17 Operator Fee post-Isthmus | #4290 — getOperatorFee() del Gas Price Oracle | https://github.com/wevm/viem/pull/4290 |
+| viem 2.55.18 Tempo Earn rename | #5016 — no-impact para CryptoDuels | https://github.com/wevm/viem/pull/5016 |

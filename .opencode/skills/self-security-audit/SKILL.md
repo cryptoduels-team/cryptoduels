@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-08-11
+  Verified: 2026-08-18
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -49,14 +49,30 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 |---|---|---|
 | Slither | **0.11.6** | Agosto 2026 — Serena MCP Server integration, Hardhat v3 support, new detectors, FP fixes, 17-27% faster, `--fail-high` flag, `--warn-unused-ignores`, msg-value-in-nonpayable detector — breaking: API Contract class vars y Calls API ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
 | Aderyn | 0.6.8 | Julio 2026 — MCP stdio, structured responses, via_ir semantic ordering, Cyfrin [github.com/Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) |
-| Foundry | **v1.8.0** | Agosto 2026 — transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes, test JSON file output, locked build mode — **nightly ya no necesario** ([github.com/foundry-rs/foundry](https://github.com/foundry-rs/foundry/releases)) |
+| Foundry | **v1.8.0** | Agosto 2026 — transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes, test JSON file output, locked build mode (`--lock-build` para prevenir concurrent forge processes, reemplaza nightly-only) — **nightly ya no necesario**. Nuevos: `secp256k1 EC arithmetic` cheatcode (signature verification tests), `expectDelegateCall` cheatcode, `show fork block on failures` (debug info) ([github.com/foundry-rs/foundry/releases](https://github.com/foundry-rs/foundry/releases)) |
 | Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes, corpus clean, parallel replay — **reemplaza Echidna (Maintenance Mode)** |
 | Certora Prover | **8.13.0** | Mayo 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` |
 | Semgrep | latest (Pro v1.171+) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only` (v1.165.0+, reemplaza `--x-no-python-schema-validation`) |
 | OWASP ZAP | 2.17.0+ | 2026 — PTK add-on, WebSocket fuzzing |
 | TruffleHog | latest (v4+) | 800+ detectors, TruffleHog Analyze, `.trufflehog.red` config |
-| OpenZeppelin Contracts | **5.7.0-rc** | Agosto 2026 — RateLimiter, SimulateCall, ERC3009, new Create3 (EIP712 no-blocker no impacta) ([github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0-rc.0)) |
-| OpenZeppelin Contracts | **5.6.1** | Estable actual — UUPSUpgradeable, SafeERC20, Pausable, ERC1967Clones |
+| OpenZeppelin Contracts | **5.7.0** | Agosto 2026 — estable. `BlockHeader` library (validacion/parsing de block headers on-chain), `SimulateCall` (pre-validate on-chain txs sin mutation), RateLimiter, ERC3009, new Create3 (EIP712 no-blocker no impacta). BREAKING: `Memory.asBytes32` y `Memory.asPointer` eliminados (v5.6.0/v5.7.0), EIP712 storage fallback >31 bytes eliminado. ([github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)) |
+
+### Breaking changes y migracion (agosto 2026)
+
+| Herramienta | Cambio | Impacto CryptoDuels | Mitigacion |
+|---|---|---|---|
+| **OZ 5.7.0** | `Memory.asBytes32` y `Memory.asPointer` eliminados | Si usamos inline-assembly que dependa de estas utilidades de OZ | Reemplazar con assembly manual equivalente o usar `bytes32` directo ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6340](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6340)) |
+| **OZ 5.7.0** | EIP712 storage fallback >31 bytes eliminado | Si hay domains con name/version >31 chars, dejaran de funcionar | Usar EIP712ShortString (nuevo en 5.7.0) o acortar domain names ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)) |
+| **Foundry** | `--lock-build` obligatorio para prevencir concurrent forge processes | CI con forge paralelo puede corromper build cache | Agregar `--lock-build` a todos los jobs forge ([github.com/foundry-rs/foundry/pull/16048](https://github.com/foundry-rs/foundry/pull/16048)) |
+
+### Features nuevas de Foundry v1.8.0 (antes nightly-only, ahora stable)
+
+| Feature | Uso en CryptoDuels | Fuente |
+|---|---|---|
+| `secp256k1 EC arithmetic` | Tests de firma ECDSA para operator wallet y VRF proofs ([github.com/foundry-rs/foundry/pull/16160](https://github.com/foundry-rs/foundry/pull/16160)) |
+| `expectDelegateCall` | Tests de UUPS proxy upgrade con delegatecall ([github.com/foundry-rs/foundry/pull/16192](https://github.com/foundry-rs/foundry/pull/16192)) |
+| `show fork block on failures` | Debugging de fork-based tests en CI ([github.com/foundry-rs/foundry/pull/16179](https://github.com/foundry-rs/foundry/pull/16179)) |
+| `--lock-build` | CI determinista — previene concurrent forge processes que corrompen cache ([github.com/foundry-rs/foundry/pull/16048](https://github.com/foundry-rs/foundry/pull/16048)) |
 
 ### Capa de contratos
 
@@ -64,7 +80,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 |---|---|---|
 | **Slither** v0.11.6 | Análisis estático | `cd contracts && slither . --hardhat-ignore-compile --fail-high` |
 | **Aderyn** v0.6.8 | Análisis estático | `cd contracts && aderyn .` |
-| **Foundry** nightly | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/` |
+| **Foundry** v1.8.0 | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/ --lock-build` |
 | **Medusa** v1.5.1 | Parallel fuzzing | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
 | **Certora** v8.13.0 | Verificación formal | `certoraRun --server ronin contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
 | **Solhint** | Linter | `solhint 'contracts/src/**/*.sol'` |
@@ -97,7 +113,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 3. Semgrep      (minutos, AST)              → SAST backend/frontend, Guardian AI Security rules (27 + 122 Pro)
 4. Semgrep autofix (beta) → aplicar autofix automático en findings LOW/MEDIUM de `p/owasp-top-ten`, `p/security-audit`, `p/ai-security` ([semgrep.dev/blog/2026/semgrep-autofix-public-beta](https://semgrep.dev/blog/2026/semgrep-autofix-public-beta)); usar `--x-rule-validation=core-only` (v1.165.0+, reemplaza deprecated `--x-no-python-schema-validation`)
 5. Medusa       (horas, parallel fuzz)      → coverage-guided invariantes
-6. Foundry      (horas, stateful invariant) → Sancov edges + inline config
+6. Foundry      (horas, stateful invariant) → Sancov edges + inline config + `--lock-build` (determinista, previene concurrent forge processes)
 7. Certora      (horas-dias, formal)        → solo invariantes criticas (las 4 del Vault)
 8. AI + MCP review (asincrono) → Serena MCP + Claude Opus + Aderyn MCP + OZ Contracts MCP
 9. Manual       (horas humanas)             → 12 vectores + OWASP SC + business logic
@@ -127,6 +143,7 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 - [ ] Socket Certified Patches: verificar que dependencias críticas tengan patches certificados (Jul 27+, Socket.dev)
 - [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026; Large-Scale GA Abuse → cPanel Jul 22)
 - [ ] Slither + Aderyn: 0 findings HIGH/CRITICAL sin justificación documentada
+- [ ] Foundry v1.8.0 `--lock-build`: CI determinista sin concurrent forge processes
 - [ ] 4 invariantes formales del Vault: mínimo Foundry + Medusa passing
 - [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes (**CI gate: `medusa fuzz --target contracts/test/invariant/` en push a main**)
 - [ ] Coverage de tests Solidity: ≥ 95% lines, ≥ 90% branches en Vault y GameResolver
@@ -367,7 +384,7 @@ Lanzar post-MVP, antes de mainnet idealmente.
 | Security docs | docs/SECURITY.md con invariantes y edge cases | Escrito |
 | Guard rules | 47 dangerous command patterns | Configurado |
 | Fuzz testing skill | Foundry fuzz skill documentado | Disponible |
-| Solidity conventions | UUPS, CEI, custom errors, SafeERC20, events | Documentados |
+| Solidity conventions | UUPS, CEI, custom errors, SafeERC20, events, OZ v5.7.0 (`BlockHeader`, `SimulateCall`, EIP712 ShortString) | Documentados |
 | WS security patterns | SIWE, rate limiting, heartbeat, Zod validation | Documentados |
 
 ## Limitación honesta

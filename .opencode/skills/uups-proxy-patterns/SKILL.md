@@ -38,7 +38,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-08-04 (OZ v5.6.1 stable / v5.7.0 stable 2026-07-29 — Create3, ERC1967Clones, SimulateCall no RC; EIP712 ShortString ≤31 bytes constraint via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation active in stable; Hardhat 3.12.0; v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; RateLimiter stable — not used in CryptoDuels; SafeERC20.tryGetDecimals() added)
+> Verified: 2026-08-18 (OZ v5.7.0 stable 2026-07-29 — Create3, ERC1967Clones, SimulateCall final; EIP712 ShortString ≤31 bytes via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation in stable; Hardhat 3.13.0 — `--tolerance` for `--snapshot-check` (PR [#8487](https://github.com/NomicFoundation/hardhat/pull/8487)), fallback configVariable values (PR [#8453](https://github.com/NomicFoundation/hardhat/pull/8453)), stack traces only at `-vvvvv`+ (PR [#8454](https://github.com/NomicFoundation/hardhat/pull/8454)); v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; RateLimiter stable — not used in CryptoDuels; SafeERC20.tryGetDecimals() added)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -330,6 +330,28 @@ proxy: {
 **CryptoDuels rule for the MVP**: stay on **v1** (the pattern documented in Section 6 above). Upgrade pipelines are critical-path infrastructure — do NOT mid-MVP migrate.
 
 When CryptoDuels eventually migrates (HH3 incompatibility, Diamond need, or quiet sprint), see [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) for module map, import path changes (`Proxied.sol`, `namedAccounts` → `rocketh.config.ts`), `deployViaProxy` API, and a step-by-step playbook.
+
+### 6.2. Hardhat 3.13.0 — new features (Aug 12, 2026)
+
+Hardhat v3.13.0 shipped with non-breaking changes relevant to contract testing:
+
+- **`--tolerance` flag for `--snapshot-check`**: allows a percentage drift between gas snapshots during development ([PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487)). Useful in CI when gas snapshots are slightly affected by compiler or dependency updates:
+  ```
+  npx hardhat test --grep ".*gas.*" --snapshot-check --tolerance 5
+  ```
+  This fails only if gas drift exceeds 5%, not on every minor variance.
+
+- **Fallback values for `configVariable`**: `hardhat.config.ts` can now provide fallback values for config variables, reducing the need for `process.env` fallbacks ([PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453)):
+  ```typescript
+  const operatorAddress = configVariable("OPERATOR_ADDRESS", process.env.OPERATOR_ADDRESS);
+  ```
+  If the config variable is not set in `hardhat.config.ts`, it falls back to the provided default.
+
+- **Stack traces at `-vvvvv`+**: stack traces are now only collected at verbosity level 5 or above, fixing excessive memory usage with `-vvv`/`-vvvv` ([PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454)). No action needed — this is a performance improvement.
+
+- **`mining.interval: 0` fix**: `mining.interval: 0` (disables interval mining) is no longer rejected by EDR validation ([PR #8486](https://github.com/NomicFoundation/hardhat/pull/8486)). Relevant for custom network configs in tests.
+
+CryptoDuels: no breaking changes. The `--tolerance` flag can be adopted in CI gas-snapshot tests to reduce flakiness.
 
 ---
 

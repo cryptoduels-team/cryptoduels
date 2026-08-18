@@ -242,6 +242,8 @@ txLimit.clearQueue(); // pending tasks reject with AbortError → fast shutdown
 
 **p-limit v7.3.1 (2026-07-20)**: fix for detached `limit.map` calls — previously `limit.map()` called outside a `Promise.all()` context could lose concurrency bounds. Ensure `.map()` is awaited directly or chained on the limit instance (never stored in a variable and called later).
 
+**Claim**: `[verified]` v7.3.1 fix detached `limit.map` calls. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1>
+
 ## 8. Atomic Redis Operations (Lua Scripts)
 
 Redis executes Lua scripts atomically — no other command runs during execution. Use `defineCommand` (preferred over raw `eval`; ioredis caches SHA automatically).

@@ -7,7 +7,7 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-08-11. Full CVE catalog: references/cves-2026.md.
+  Last updated: 2026-08-18. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -183,8 +183,17 @@ New options: `maxBufferedChunks`, `maxFragments` introduced in 8.21.0. Default v
 8.21.1 introduced a regression where empty fragments counted toward the limit but the fragment counter
 sometimes failed to reset (fixed in 8.21.2 test fix; backported to 7.x/6.x/5.x as 7.5.13/6.2.6/5.2.7).
 CryptoDuels: already sets `maxPayload: 4*1024`. If not setting `maxBufferedChunks`/`maxFragments` explicitly,
-ensure they are set to prevent fragment-flood DoS. Latest safe version: **ws 8.21.2**.
+ensure they are set to prevent fragment-flood DoS. Latest safe version: **ws 8.21.3**.
 Source: https://github.com/websockets/ws/releases
+
+**RULE WS-14 — Validate permessage-deflate client_max_window_bits (ws 8.21.3+)** (BLOCKER)
+| CVE-2026-memory-exhaustion variant | ws 8.21.3+ correctly rejects permessage-deflate offers where
+`client_max_window_bits` < configured `clientMaxWindowBits`. Prior to 8.21.3, invalid offers were silently
+accepted, allowing attacker-controlled decompression state. When `perMessageDeflate` is needed, always set
+both `clientMaxWindowBits` and verify the WebSocket library version >= 8.21.3.
+CryptoDuels: WS-8 disables perMessageDeflate entirely — this rule is defense-in-depth for any future
+configuration change. Latest safe version: **ws 8.21.3**.
+Source: https://github.com/websockets/ws/commit/e97a20e
 
 > Full checklist: [references/ws-security-checklist.md](references/ws-security-checklist.md)
 
@@ -271,7 +280,7 @@ Critical bug: FormData entries dropped during server action processing. Fix: Nex
 
 **RULE RUN-5 — Next.js Security Release Program (July 2026+)** (BLOCKER)
 | nextjs.org/blog | Next.js announced formal monthly security releases (first: July 21, 2026).
-Next.js 16.3.0 is the current target — track monthly security releases at nextjs.org/blog.
+Next.js 16.3.x is the current target — track monthly security releases at nextjs.org/blog.
 The security release cadence replaces ad-hoc patches. CryptoDuels target: latest minor+patch in
 security-patched range. Verify lockfile on each monthly release date.
 July 2026 batch: Server Actions DoS (CVE-2026-64641), middleware/i18n bypass (CVE-2026-64642),
@@ -292,14 +301,22 @@ npm v12: `postinstall`/`preinstall` hooks blocked by default unless explicitly a
 CryptoDuels uses pnpm exclusively (workspaces, exact pinning), so npm behavior is indirect:
 when generating lockfiles for multi-package tooling that calls npm, ensure `--allow-scripts` is set.
 Supply chain hygiene: prefer `--production` install for deployment (no devDeps).
+npm v12 also deprecates 2FA-bypass GATs (step 1: Aug 2026, step 2: Jan 2027) — migrate automated
+publishing to OIDC trusted publishing instead of 2FA-bypass tokens.
+Socket research (Aug 2026): behavioral analysis > provenance attestation (provenance now stolen, Wave 4).
 Source: https://socket.dev/blog/npm-12
 
-**RULE RUN-9 — Foundry v1.8.0 cheatcodes** (WARNING)
-Foundry v1.8.0 adds: `transient_storage` inspection cheatcode, `test_json` file output,
+**RULE RUN-9 — Foundry v1.8.0+ / nightly (Aug 2026) cheatcodes** (WARNING)
+Foundry v1.8.0+ adds: `transient_storage` inspection cheatcode, `test_json` file output,
 `CREATE2(init_code).hash`, storage hook cheatcodes (`storage_write`), locked build mode,
 JSON comment support, artifact remappings.
 Use `transient_storage` to test VRF callback transient state. `--lock-build` prevents concurrent forge processes.
-Source: https://github.com/foundry-rs/foundry/releases
+Nightly (Aug 2026) adds: `secp256k1 EC arithmetic` cheatcode — useful for signature verification tests;
+`expectDelegateCall` cheatcode — essential for testing UUPS proxy delegation; `show fork block on failures`
+— debug info from forge. Use `--lock-build` mode to prevent concurrent forge processes in CI.
+Source: https://github.com/foundry-rs/foundry/releases, https://github.com/foundry-rs/foundry/pull/16160,
+https://github.com/foundry-rs/foundry/pull/16192, https://github.com/foundry-rs/foundry/pull/16179,
+https://github.com/foundry-rs/foundry/pull/16048
 
 ---
 
@@ -427,7 +444,7 @@ Sources: https://scs.owasp.org/sctop10/, https://owasp.org/www-project-top-10/
 ## Decision Tree
 
 ```
-WS message handler          → WS-1..4, WS-7..13
+WS message handler          → WS-1..4, WS-7..14
 SIWE auth                   → WS-5, WS-6, WS-11, FE-3, FE-4
 CSP / security headers      → CSP-1..19, HDR-1..6
 Next.js / React upgrade     → CSP-8..19, FE-7, RUN-5, RUN-8
@@ -442,7 +459,7 @@ Error handling boundaries   → FE-6
 proxy.ts (Next.js)          → CSP-1, CSP-7..19, FE-7
 Zod schema composition      → RUN-6, RUN-7
 Next.js security release    → RUN-5
-ws security update          → WS-13
+ws security update          → WS-13, WS-14
 Foundry transient state     → RUN-9, SC-9
 Cross-chain MEV vector      → GAME-6 (supply chain lateral movement)
 ```

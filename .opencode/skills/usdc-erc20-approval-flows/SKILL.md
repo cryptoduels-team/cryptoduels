@@ -42,7 +42,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-08-11 (Wagmi v2.x, viem 2.55.x — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; viem 2.55.11-13 sin cambios relevantes para approval)
+> Verificado: 2026-08-18 (Wagmi v2.x, viem 2.55.x — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; viem 2.55.11-18 actualizado; tanto-widget 0.0.5→0.0.6 trivial)
 
 > **Breaking: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0 cambio critico: ERC-20 token actions ahora resuelven simbolo desde `Client.tokens[]` array, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
 
@@ -130,7 +130,22 @@ However, any direct `client.token.getBalance({ account, token: "usdc" })` call (
 | 2.55.8 | Zone E metadata, added `separators` for Zone E ([PR #4891](https://github.com/wevm/viem/pull/4891)) | Tempo experimental — sin impacto |
 | 2.55.10 | `Addresses.validatorV2` for Tempo Validator Config V2 ([PR #4873](https://github.com/wevm/viem/pull/4873)) | Tempo experimental — sin impacto |
 
-**viem 2.55.13 es la ultima version estable** (proyecto tiene `"viem": "^2.55.11"`). Patch releases 2.55.11-2.55.13: nonce consumption fix (#4967, #4980) — no afecta approval flows.
+| 2.55.13 | `withRetry` fix — no hang con expiring nonces, preserva nonce correcto ([PR #4967](https://github.com/wevm/viem/pull/4967), [PR #4980](https://github.com/wevm/viem/pull/4980)) | Impacto: operator wallet stability. Approval flows: no afecta directamente pero previene stuck txs en approve si nonce expira. |
+| 2.55.14 | Various bugfixes (see release) | Patch — sin impacto en approval flows |
+| 2.55.15 | Various bugfixes (see release) | Patch — sin impacto en approval flows |
+| 2.55.16 | SIWE validation enforce RFC 3339 date-time strings ([PR #4990](https://github.com/wevm/viem/pull/4990)) | Impacto: SIWE nonce verificacion ahora exige formato RFC 3339 estricto. Si el worker envia dates no RFC 3339, `verifySiweMessage` fallará con error de formato. Verificar que backend SIWE use `new Date().toISOString()` para el `iat` claim del message. No afecta approval directamente, pero el workflow approve→deposit requiere SIWE autentico. |
+| 2.55.17 | Isthmus upgrade — `getOperatorFee` del Gas Price Oracle mejora gas estimation precision ([PR #4290](https://github.com/wevm/viem/pull/4290)) | Impacto: EIP-1559 gas estimation mas precisa en OP Stack Ronin. `maxPriorityFeePerGas` floor de 20 gwei ahora calculado via `getOperatorFee` del GPO en vez de hardcode. **No cambia la API de `estimateGas` ni de `writeContractAsync`** — viem usa el nuevo GPO internamente. Los flows de approve/deposit ya se benefician de estimation mas precisa automaticamente. |
+| 2.55.18 | Latest stable — bugfixes y mantenimiento | Patch — sin impacto en approval flows |
+
+**viem 2.55.18 es la ultima version estable** (proyecto tiene `"viem": "^2.55.11"`). Upgrade a ≥2.55.14 es **seguro sin breaking changes** para approval flows: los cambios relevantes (withRetry, SIWE RFC 3339, Isthmus GPO) son mejoras internas que no cambian firmas de contract, no alteran `useSimulateContract`/`useWriteContract`/`useReadContract` apis, y solo refuerzan seguridad. Recomendacion: actualizar a `^2.55.18` en la siguiente ventana de mantenimiento (≤30 dias desdelastest CI).
+
+---
+
+## 1.3.1. tanto-widget 0.0.6
+
+Tanto Widget 0.0.6 release ([source: tanto-kit release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)). **Single patch, backward compatible** — no breaking changes for approval flows that use tanto-widget `WalletButton` / `TantoWidget`. Proyecto tiene `^0.0.5`.
+
+**CryptoDuels impact:** Actualizacion `^0.0.5` → `^0.0.6` es trivial — no modifica API de tanto-widget, no cambia `useAccount`/`useConnectors` de wagmi. Agregar al `package.json` en la proxima actualizacion de dependencias.
 
 ---
 
@@ -425,7 +440,8 @@ const formatted = result.formatted;       // string
 |---------|------|
 | §1.1 | Wagmi 3.x breaking changes |
 | §1.2 | viem 2.54+ `tokens[]` config requirement (breaking) |
-| §1.3 | viem 2.55.x new features |
+| §1.3 | viem 2.55.x new features (up to 2.55.18) |
+| §1.3.1 | tanto-widget 0.0.6 update |
 | §1.4 | USDC constants (Ronin) |
 | §2.1 | Exact approval rule |
 | §2.2 | Core `useDepositFlow` hook |

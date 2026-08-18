@@ -42,8 +42,8 @@ metadata:
 >
 > Cross-ref `commit-reveal-games` skill ONLY when player CHOICE must stay hidden until both reveal (post-MVP). For VRF-instant + pre-game choice (CoinFlip CARA/CRUZ) use the `choices` parameter in `interpretResult` — NOT commit-reveal.
 
-> Verificado: 2026-08-04 (Q3 refresh). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
-> **Q3 2026 stack**: Next.js 16.2.11 + React 19.2.8 + Wagmi v2 + viem 2.55.x + Tailwind 4.2.2 (pinned) + `motion/react` (Framer Motion rebrand) + ws 8.20.1 + Zod 4 + Solidity 0.8.28 (GameResolver.sol existente) / 0.8.36+ (nuevos contracts) + Hardhat 3.12.x + OpenZeppelin v5.7.x/upgradeable + rocketh 0.19.x. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
+> Verificado: 2026-08-18 (Q3 refresh). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> **Q3 2026 stack**: Next.js 16.3.0 + React 19.2.8 + Wagmi v2 + viem 2.55.x + Tailwind 4.2.4 (pinned) + `motion` (Framer Motion rebrand, imports from `motion/react` in React code) + ws 8.21 + jose 6.2.7 + Zod 4.4 + chess.js 1.4 + Solidity 0.8.28 (GameResolver.sol existente) / 0.8.36+ (nuevos contracts) + Hardhat 3.12 + OpenZeppelin v5.6/upgradeable v5.1 + rocketh 0.19 + xstate 5 + ioredis 6. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
 
 # Add Game — End-to-End Guide
 
@@ -141,6 +141,23 @@ Reglas confirmadas en debugging real. Violar cualquiera = fallos visuales silenc
 6. **CSS keyframes para spin continuo de suspense, CSS transition para flip determinista del resultado** — Framer Motion solo para siblings 2D (text reveal, glow pulse, winner ring).
 
 Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tienen 3D — siguen animation-a11y rules generales.
+
+### Framer Motion 13 — Features verificadas (motion 13.0.0)
+
+Source: [Motion changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md).
+
+| Feature | Uso en CryptoDuels | Fuente |
+|---------|-------------------|--------|
+| `backgroundColor` hardware acceleration | Glow de winner / shake de loser ahora compositor-only (no layout) | [12.43.0](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430) |
+| `AnimatePresence` de-interleave | Exiting children no interleave con entering — critico para VRF suspense→result | [12.43.0](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430) |
+| `skipAnimations` en `MotionConfig` | `prefers-reduced-motion` sin logica custom — complementa `dataset.reduceMotion` | [12.30.0](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12300) |
+| `animateView` (View Transitions API) | Transiciones suaves entre game states sin AnimatePresence | [12.41.0](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12410) |
+| `arc()` motion along an arc | Trayectorias curvas para fichas/monedas animadas | [12.40.0](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12400) |
+| SVG hardware-accelerated | Animaciones SVG en game UI aplican estilo final correctamente al completar | [13.0.0](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1300) |
+| Reorder multidimensional | Tabla de casino con texto RTL — auto axis detection | [13.1.0](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1310) |
+| AnimatePresence `propagate` safe remove | Limpieza de nodes en VRF suspense transitions sin motion children | [13.0.0](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1300) |
+
+Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `delayChildren: stagger()`. [Fuente](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12220).
 
 ---
 
