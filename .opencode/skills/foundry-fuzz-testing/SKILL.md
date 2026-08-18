@@ -19,7 +19,7 @@ triggers:
 verified: 2026-08-11
 foundry_version: "1.8.0"
 foundryup_version: "v1.8.0"
-forge_std_version: "1.16.1"
+forge_std_version: "1.16.2"
 hardhat_version: "3.12.0"
 scope: contracts
 auto_invoke:
@@ -28,7 +28,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-08-11** — Foundry 1.8.0 (stable): Osaka hardfork default, random fuzz seed por defecto (BREAKING), compilation fails on unresolved imports (BREAKING), stateless fuzzing paralelo, time-based invariant delays, forge-lint rules. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, `err` keyword, SOLC 0.8.35. Hardhat 3.12.0: `--grep-exclude`.
+> **Verificado: 2026-08-18** — Foundry 1.8.0 (stable): Osaka hardfork default, random fuzz seed por defecto (BREAKING), compilation fails on unresolved imports (BREAKING), stateless fuzzing paralelo, time-based invariant delays, forge-lint rules. forge-std v1.16.2: Vm interface cheatcodes actualizados, stdJson key syntax clarification, NatSpec additions. Hardhat 3.12.0: `--grep-exclude`.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
@@ -82,8 +82,8 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
-| **Breaking** forge-std v1.16.1 | **"error" → "err"** — Solidity 0.8.35 reserva "error" como keyword futura. forge-std v1.16.1 renombra cheatcode `error()` a `err()` (PR #854) | Si tenias tests usando `error(msg)`, cambia a `err(msg)`. Esto es compatibilidad futura con Solidity 0.8.35+ |
-| forge-std v1.16.1 | **SOLC_LATEST bumped a 0.8.35** (PR #854) | Tu `solc_version = "0.8.28"` sigue siendo correcto para CryptoDuels (pinned a 0.8.28). Pero nuevos proyectos pueden usar 0.8.35 |
+| **Breaking** forge-std v1.16.2 | **"error" → "err"** — Solidity 0.8.35 reserva "error" como keyword futura. forge-std v1.16.x renombra cheatcode `error()` a `err()` (PR #854) | Si tenias tests usando `error(msg)`, cambia a `err(msg)`. Esto es compatibilidad futura con Solidity 0.8.35+ |
+| forge-std v1.16.2 | **SOLC_LATEST bumped a 0.8.35** (PR #854) | Tu `solc_version = "0.8.28"` sigue siendo correcto para CryptoDuels (pinned a 0.8.28). Pero nuevos proyectos pueden usar 0.8.35 |
 | forge-std v1.16.0 | **`expectAndMockCall`** — expect revert + mock return en una call (PR #844) | Ideal para tests de VRF mock: verificar que se llama al coordinador y mockear el retorno simultaneamente |
 | forge-std v1.16.0 | **`console.table(...)`** — tabla formateada en logs (PR #844) | Debug de arrays de addresses o amounts en tests de handlers |
 | forge-std v1.16.0 | **`currentFilePath()`** — retorna ruta del archivo de test actual (PR #844) | Useful para logs contextuales y reporting de tests |
@@ -114,7 +114,7 @@ Configure in `foundry.toml` (Foundry 1.8.0 — todos los params relevantes):
 
 ```toml
 [profile.default]
-solc_version = "0.8.28"          # CryptoDuels pinned solc (forge-std v1.16.1 bump SOLC_LATEST a 0.8.35, pero CryptoDuels usa 0.8.28)
+solc_version = "0.8.28"          # CryptoDuels pinned solc (forge-std v1.16.2 bump SOLC_LATEST a 0.8.35, pero CryptoDuels usa 0.8.28)
 evm_version = "prague"           # Necesario si usas EIP-7702 cheatcodes. Para Amsterdam (experimental): `solidity.settings.evmVersion = "amsterdam"` en HH3.11+
 dynamic_test_linking = true      # Foundry v1.7+ — recompila menos en cada test
 
@@ -310,7 +310,6 @@ corpus_dir = "test/corpus"    # Persist and mutate call sequences
 
 The fuzzer stores interesting call sequences and mutates them to find new coverage paths. This significantly improves invariant discovery over pure random generation.
 
-<<<<<<< HEAD
 ### Reproducible Coverage (Foundry v1.7.1+)
 
 `--fuzz-seed` ahora es efectivo en `forge coverage` (PR #14610). Para coverage reproducible en CI:
@@ -333,6 +332,14 @@ max_block_delay = 10000      # Máximo delay en bloques entre calls
 ```
 
 Esto permite al fuzzer generar secuencias donde el tiempo/bloques avanzan significativamente entre calls, probando que invariants se mantienen incluso con grandes saltos temporales.
+
+### Vm Interface Cheatcodes Actualizados (forge-std v1.16.2)
+
+Forge-std v1.16.2 actualizó la interfaz `Vm` de cheatcodes para coincidir con Foundry nightly (PRs [#872](https://github.com/foundry-rs/forge-std/pull/872), [#883](https://github.com/foundry-rs/forge-std/pull/883)). **No breaking**: es una actualizacion de mantenimientomismo API. Si tus tests usan cheatcodes directamente importando `Vm.sol`, verifica que coincidan.
+
+### stdJson key syntax clarification (forge-std v1.16.2)
+
+PR [#832](https://github.com/foundry-rs/forge-std/pull/832) clarifica que las keys en `stdJson` deben ser strings validos (escape de comillas dobles). No afecta CryptoDuels a menos que uses `stdJson.readXXX` directamente.
 
 ## Essential Cheatcodes
 
@@ -363,7 +370,7 @@ Esto permite al fuzzer generar secuencias donde el tiempo/bloques avanzan signif
 | `console.table(...)` (forge-std v1.16.0+) | Tabla formateada en logs de test | Debug de arrays de addresses/amounts en handlers |
 | `currentFilePath()` (forge-std v1.16.0+) | Retorna ruta del archivo de test actual | Logs contextuales y reporting de tests |
 | `expectAndMockCall(...)` (forge-std v1.16.0+) | Expect revert + mock return en una call | Ideal para VRF mock: verificar llamada y mockear retorno simultaneamente |
-| `err(msg)` (forge-std v1.16.1+) | Renamed from `error()` — Solidity 0.8.35 reserva "error" | Si tenias `error(msg)`, cambia a `err(msg)` para compatibilidad futura |
+| `err(msg)` (forge-std v1.16.2+) | Renamed from `error()` — Solidity 0.8.35 reserva "error" | Si tenias `error(msg)`, cambia a `err(msg)` para compatibilidad futura |
 
 > **EIP-7702 + Ronin**: Ronin mainnet **NO soporta Prague** todavía (mayo 2026).
 > Estos cheatcodes son útiles solo si CryptoDuels migra a una L2 con EIP-7702 o
@@ -389,7 +396,7 @@ vm.expectRevert(
 vault.withdraw(200e6);
 ```
 
-> **forge-std v1.16.1 Breaking**: `error()` cheatcode renamed to `err()`.
+> **forge-std v1.16.2 Breaking**: `error()` cheatcode renamed to `err()`.
 > Solidity 0.8.35 reserves "error" as a future keyword. If you use
 > `error("message")` in tests, update to `err("message")`. The `expectRevert`
 > pattern above (custom error selectors) is NOT affected — only the bare
@@ -632,7 +639,7 @@ contracts/test/
 | Not testing operator permissions | Operator key compromise is a critical risk | Fuzz unauthorized callers on `onlyOperator` functions |
 | Invariant depth = 15 (default) | Too shallow for complex state transitions | Set depth to 50+ in `foundry.toml` |
 | Conditional logic in invariants | Creates false positives — invariants should be unconditional | Split into separate invariant functions per condition |
-| Bool return in invariant function | forge-std v1.16.1+ warns on bool returns — use `assert*` macros | Replace `InvariantTest.check() returns (bool)` with `invariant_check()` + `assert*` |
+| Bool return in invariant function | forge-std v1.16.2+ warns on bool returns — use `assert*` macros | Replace `InvariantTest.check() returns (bool)` with `invariant_check()` + `assert*` |
 | Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version v1.8.0` en CI config |
 | Compilation con imports no resueltos | Foundry 1.7+ falla al compilar con imports rotos | Corre `forge build` frecuentemente para detectar imports rotos temprano |
 | Coverage runs without fuzz seed | `forge coverage` sin `--fuzz-seed` = coverage no reproducible en CI | `forge coverage --fuzz-seed $SEED` (Foundry v1.8.0+) |
