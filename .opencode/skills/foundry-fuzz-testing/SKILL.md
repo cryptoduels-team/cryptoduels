@@ -15,12 +15,22 @@ triggers:
   - fuzzing solidity
   - forge-std
   - expectAndMockCall
+  - expectDelegateCall
+  - gas multiplier
+  - snapshot-tolerance
+  - config-variable
+  - mining-interval
+  - op-support
+  - ameerstam-evm
+  - ssa-cfg
+  - eof-deprecation
+  - coverage-free-functions
 - fuzz-seed
-verified: 2026-08-11
-foundry_version: "1.8.0"
-foundryup_version: "v1.8.0"
-forge_std_version: "1.16.1"
-hardhat_version: "3.12.0"
+verified: 2026-08-18
+foundry_version: "nightly"
+foundryup_version: "nightly-latest"
+forge_std_version: "1.16.2"
+hardhat_version: "3.13.0"
 scope: contracts
 auto_invoke:
   - "Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge"
@@ -28,7 +38,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-08-11** — Foundry 1.8.0 (stable): Osaka hardfork default, random fuzz seed por defecto (BREAKING), compilation fails on unresolved imports (BREAKING), stateless fuzzing paralelo, time-based invariant delays, forge-lint rules. forge-std v1.16.1: `expectAndMockCall`, `console.table`, `currentFilePath()`, `err` keyword, SOLC 0.8.35. Hardhat 3.12.0: `--grep-exclude`.
+> **Verificado: 2026-08-18** — Foundry nightly: `expectDelegateCall`, skip preservation after caught revert, gas multiplier, coverage includes file-level free functions, OP support restored, Monad Foundry support. forge-std v1.16.2: toolchain actualizada a 1.8.0 (PR #857), SOLC_LATEST 0.8.36. Hardhat 3.13.0: `--tolerance` para `--snapshot-check`, `configVariable` default values, EDR `mining.interval: 0` fix. Solidity 0.8.36: `PostTypeContractLevelChecker` fix (BREAKING para `linearizedBaseContracts`), Amsterdam EVM support, SSA CFG codegen experimental, EOF backend experimental deprecated (BREAKING para experimental).
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
@@ -78,6 +88,36 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | **Solc** | **Keyword warning fix para 0.8.35** (PR #14615) | La warning de `error` como keyword futura ya no aparece falsamente. Confirmado compatible. |
 | **EVM** | **Reverter-address enforcement for CREATE frames** (PR #14619) | CREATE frames ahora respetan `reverterAddress`. Más preciso en pruebas de clone/factory patterns. Si usas factory patterns en tests, comportamiento de revert mas preciso. |
 
+## Solidity 0.8.36 (2026-07-09) — Breaking Changes
+
+| Área | Novedad | Impacto en CryptoDuels |
+|------|---------|------------------------|
+| **BREAKING** | **EOF backend experimental removed** | Si usabas `viaIR = true` + `evmVersion = "eof"` experimental, compilará error. CryptoDuels usa `viaIR = false` (default) — sin impacto. |
+| **BUGFIX** | **PostTypeContractLevelChecker fix** (`linearizedBaseContracts` annotation reversal) | Corrección de bug donde los tipos post-assembly se anotaban en orden inverso en `linearizedBaseContracts`. Afecta tests que inspectan tipos de contratos hereditarios via `type(MyContract).creationCode` en hierarquías complejas. |
+| **Feature** | **Amsterdam EVM version** | Soporte para EIP-7778, EIP-7928. Usa `evmVersion = "amsterdam"` en foundry.toml. |
+| **Feature** | **SSA CFG codegen experimental** | Nueva generación de código basada en SSA CFG. Mejora generación de bytecode para tests deterministas. |
+
+## Hardhat 3.13.0 (2026-08-12) — Delta post-3.12
+
+| Área | Novedad | Impacto en CryptoDuels | URL |
+|------|---------|------------------------|-----|
+| **Feature** | **`--tolerance` para `--snapshot-check`** | Tolerance percentage para diffs entre snapshots: `--snapshot-check=force --tolerance 0.5` permite 0.5% de diferencia. Útil cuando cambios menores generan diffs de gas. | [PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487) |
+| **Feature** | **`configVariable` default values** | Hardhat config vars now: `task("test").addOptionalEnumOption(...) |  |
+| **BUGFIX** | **EDR `mining.interval: 0` accepted** | EDR now accepts `mining.interval: 0` for auto-mining. Fix para [issue] |
+
+## Foundry nightly — Delta post-2026-08-11 (update 2026-08-18)
+
+| Área | Novedad | Impacto en CryptoDuels | URL |
+|------|---------|------------------------|-----|
+| **Cheatcode** | **`expectDelegateCall`** (PR #16192) | Nuevo cheatcode para testar EIP-7702 delegatecall scenarios. Expect que un contrato hace delegatecall a otro. | [PR #16192](https://github.com/foundry-rs/foundry/pull/16192) |
+| **Cheatcode** | **Skip preservation after caught revert** (PR #16200) | `vm.expectRevert` combinado con skip ahora preserva correctamente el skip. Tests combinados más robustos. | [PR #16200](https://github.com/foundry-rs/foundry/pull/16200) |
+| **Feature** | **Gas multiplier** (PR #16173) | `--gas-multiper` option para escalado de gas en fuzz/invariant tests. Útil para compatibilidad entre EVM versions. | [PR #16173](https://github.com/foundry-rs/foundry/pull/16173) |
+| **Feature** | **Coverage incluye file-level free functions** (PR #16098) | `forge coverage` ahora reporta coverage para free functions file-level. Más completo, menos false negatives. | [PR #16098](https://github.com/foundry-rs/foundry/pull/16098) |
+| **Feature** | **OP support restored** (PR #16186) | Optimism L2 support restored in foundry/rust. Si testes OP fork patterns, vuelve a funcionar. | [PR #16186](https://github.com/foundry-rs/foundry/pull/16186) |
+| **Feature** | **Monad Foundry support** (PR #15343) | Monad chain support para foundry testing. Chain custom con EVM compat. | [PR #15343](https://github.com/foundry-rs/foundry/pull/15343) |
+| **forge-std** | **v1.16.2 — toolchain 1.8.0 → 1.8.0** (PR #857) | forge-std actualiza toolchain a 1.8.0, SOLC_LATEST a 0.8.36. Compatible con CryptoDuels. | [PR #857](https://github.com/foundry-rs/forge-std/pull/857) |
+| **Breaking** | **SOLIDITY 0.8.36 — EOF experimental deprecated** | Si usabas experimental EOF en tests (raro), compilará error. CryptoDuELS no usa EOF experimental — sin impacto directo. | [Solidity v0.8.36 release notes](https://github.com/argotorg/solidity/releases/tag/v0.8.36) |
+
 ## Foundry — Delta post-2026-07-21 (update 2026-08-11)
 
 | Área | Novedad | Impacto en CryptoDuels |
@@ -114,7 +154,7 @@ Configure in `foundry.toml` (Foundry 1.8.0 — todos los params relevantes):
 
 ```toml
 [profile.default]
-solc_version = "0.8.28"          # CryptoDuels pinned solc (forge-std v1.16.1 bump SOLC_LATEST a 0.8.35, pero CryptoDuels usa 0.8.28)
+solc_version = "0.8.28"          # CryptoDuels pinned solc (forge-std v1.16.2 bump SOLC_LATEST a 0.8.36, pero CryptoDuels usa 0.8.28)
 evm_version = "prague"           # Necesario si usas EIP-7702 cheatcodes. Para Amsterdam (experimental): `solidity.settings.evmVersion = "amsterdam"` en HH3.11+
 dynamic_test_linking = true      # Foundry v1.7+ — recompila menos en cada test
 
@@ -123,6 +163,7 @@ runs = 10000
 seed = "0x1"                     # ⚠️ OBLIGATORIO desde Foundry 1.7+ — random seed por defecto sin esto
 max_test_rejects = 65536         # Cuántos vm.assume reject antes de abortar test
 show_metrics = true              # Print coverage metrics por fuzz run
+gas_metering_mode = "default"    # default, full, o none (Foundry nightly — gas multiplier via --gas-multiplier)
 
 [invariant]
 runs = 256                       # Number of call sequences
@@ -135,6 +176,7 @@ workers = "auto"                 # Default desde nightly 2026-07-17 (PR #15726) 
 # check_interval = 10            # Opcional: runs entre checks (Foundry 1.7+ — más frecuente = más rápido)
 # max_time_delay = 1 weeks       # Opcional: delay máximo en tiempo para invariants (Foundry 1.7+)
 # max_block_delay = 10000        # Opcional: delay máximo en bloques para invariants (Foundry 1.7+)
+# gas_multiplier = 100           # Opcional: gas scaling % (Foundry nightly — PR #16173)
 ```
 
 > **Por qué `evm_version = "prague"`**: Ronin todavía corre Shanghai/Cancun, pero
@@ -310,7 +352,6 @@ corpus_dir = "test/corpus"    # Persist and mutate call sequences
 
 The fuzzer stores interesting call sequences and mutates them to find new coverage paths. This significantly improves invariant discovery over pure random generation.
 
-<<<<<<< HEAD
 ### Reproducible Coverage (Foundry v1.7.1+)
 
 `--fuzz-seed` ahora es efectivo en `forge coverage` (PR #14610). Para coverage reproducible en CI:
@@ -364,6 +405,7 @@ Esto permite al fuzzer generar secuencias donde el tiempo/bloques avanzan signif
 | `currentFilePath()` (forge-std v1.16.0+) | Retorna ruta del archivo de test actual | Logs contextuales y reporting de tests |
 | `expectAndMockCall(...)` (forge-std v1.16.0+) | Expect revert + mock return en una call | Ideal para VRF mock: verificar llamada y mockear retorno simultaneamente |
 | `err(msg)` (forge-std v1.16.1+) | Renamed from `error()` — Solidity 0.8.35 reserva "error" | Si tenias `error(msg)`, cambia a `err(msg)` para compatibilidad futura |
+| `expectDelegateCall(addr, data)` (nightly PR #16192) | Expect delegatecall a la dirección especificada | EIP-7702 + smart account test scenarios |
 
 > **EIP-7702 + Ronin**: Ronin mainnet **NO soporta Prague** todavía (mayo 2026).
 > Estos cheatcodes son útiles solo si CryptoDuels migra a una L2 con EIP-7702 o
@@ -493,6 +535,26 @@ function testVRF_mockWithExpectAndMockCall() public {
 }
 ```
 
+## `expectDelegateCall` — EIP-7702 Delegation Tests (Foundry nightly PR #16192)
+
+Foundry nightly añadió `expectDelegateCall` para testar EIP-7702 delegatecall:
+
+```solidity
+function test_eip7702_delegatecall() public {
+    // Espera que se haga delegatecall al contract account
+    expectDelegateCall(
+        address(contractAccount),
+        abi.encodeWithSelector(vault.deposit.selector, 100e6)
+    );
+
+    // El caller realiza delegatecall al contract account EIP-7702
+    assembly {
+        calldatacopy(0, 0, calldatasize())
+        let success := delegatecall(gas(), contractAccount, 0, calldatasize(), 0, 0)
+    }
+}
+```
+
 ## Hardhat 3 Integration (GA en 2026)
 
 Hardhat 3 ya está GA. Soporta **Solidity tests nativos** Foundry-compatible: mismo formato `.t.sol`,
@@ -532,6 +594,7 @@ const config: HardhatUserConfig = {
     solidity: {
       timeout: 60_000,       // ms max por call (fuzz/invariant)
       memoryLimit: 4096,     // MB — previene OOM en invariant tests pesados
+      // configVariable('DEFAULT_HARDCODED') — Hardhat 3.13+ default values via configVariable
       // Hardhat 3 lee mismos params que foundry.toml [fuzz]/[invariant]
     },
   },
@@ -563,7 +626,7 @@ contract MyTest is Test {
 | Deploy scripts | Solidity scripts | `hardhat-deploy` (JS/TS) |
 | Cheatcode import | `forge-std/Test.sol` | Same — uses `forge-std` |
 | Invariant testing | Full support | Supported (same `.t.sol` format) |
-| Snapshot check | N/A | **READ-ONLY by default** (v3.9.1+) — `--snapshot-check=force` para actualizar |
+| Snapshot check | N/A | **READ-ONLY by default** (v3.9.1+) — `--snapshot-check=force` para actualizar. `--tolerance <%>` para diff tolerancia (v3.13+) |
 | Memory/timeout | `[fuzz] timeout` | `memoryLimit` + `fuzz.timeout` / `invariant.timeout` (v3.10+) |
 
 ### Hardhat 3 Breaking Changes (2026)
@@ -575,6 +638,7 @@ contract MyTest is Test {
 | `hardhat node` CLI options broken | v3.9.1 → fixed v3.10 | `--chain-id`, `--fork`, `--fork-block-number` ahora funcionan correctamente (PR #8438) |
 | Amsterdam hardfork experimental | v3.11 (PR #8447) | EIP-7778, EIP-7928 disponibles con `hardfork: "amsterdam"` — NO default |
 | `--grep-exclude` para tests | v3.12 (PR #8442, merged 2026-07-30) | Excluir tests por nombre: `npx hardhat test --grep-exclude "integration"` — soportado en solidity-test y mocha runners |
+| `--tolerance` para `--snapshot-check` | v3.13 (PR #8487) | Tolerance percentage para diffs entre snapshots: `--snapshot-check=force --tolerance 0.5` |
 
 ### Recommended Workflow for CryptoDuels
 
@@ -590,6 +654,22 @@ npx hardhat test --grep-exclude "integration"
 
 # Pre-deploy exhaustive fuzz (Foundry)
 forge test --fuzz-runs 100000 --match-path "test/invariants/*"
+```
+
+## Gas Multiplier (Foundry nightly PR #16173)
+
+`--gas-multiplier` permite escalar el gas en fuzz/invariant tests para compatibilidad entre EVM versions:
+
+```bash
+# Escala gas 120% — más conservador para EVM upgrades
+forge test --fuzz-runs 10000 --gas-multiplier 120
+```
+
+Configurable en `foundry.toml`:
+```toml
+[fuzz]
+gas_metering_mode = "full"  # "default", "full", o "none"
+# gas_multiplier = 120      # Opcional: % de multiplicación (nightly)
 ```
 
 ## Test File Structure
@@ -636,3 +716,5 @@ contracts/test/
 | Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version v1.8.0` en CI config |
 | Compilation con imports no resueltos | Foundry 1.7+ falla al compilar con imports rotos | Corre `forge build` frecuentemente para detectar imports rotos temprano |
 | Coverage runs without fuzz seed | `forge coverage` sin `--fuzz-seed` = coverage no reproducible en CI | `forge coverage --fuzz-seed $SEED` (Foundry v1.8.0+) |
+| Ignorar EOF deprecation en Solidity 0.8.36 | EOF experimental deprecated — compilará error si usabas | CryptoDuels no usa EOF experimental — sin impacto, pero actualizar si usabas |
+| No usar gas multiplier para compatibilidad EVM | Diferencias de gas entre EVM versions pueden hacer tests frágiles | Usa `--gas-multiplier 120` para tests entre Prague/Amsterdam |

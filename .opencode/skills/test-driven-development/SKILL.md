@@ -1,6 +1,6 @@
----
+﻿---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.7 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
+description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.9 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-11 (refresh — Biome 2.5.7 test linting, Stryker 9.6.1 vitest runner fix, fast-check 4.9.0 latest, AI-assisted TDD 6-steps, mutation >80% gate, Pyramid 2026 con contract+mutation layers)
+> Verificado: 2026-08-18 (refresh â€” Biome 2.5.9 test linting, Stryker 10.0.0 vitest runner fix, fast-check 4.9.0 latest, AI-assisted TDD 6-steps, mutation >80% gate, Pyramid 2026 con contract+mutation layers)
 
 # Test-Driven Development (TDD)
 
@@ -25,33 +25,33 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 **Violating the letter of the rules is violating the spirit of the rules.**
 
-## Por qué TDD es CRÍTICO en CryptoDuels
+## Por quÃ© TDD es CRÃTICO en CryptoDuels
 
-100% del código es AI-driven (vibe coding). El director NO escribe código directamente. Sin TDD:
+100% del cÃ³digo es AI-driven (vibe coding). El director NO escribe cÃ³digo directamente. Sin TDD:
 - LLMs hallucinan APIs (chess.js methods inexistentes, viem functions que no son)
-- Context contamination: si dejas código roto en context y pides "arregla", el LLM copia patrones rotos
-- Sin spec medible, cada iteración del LLM "interpreta" distinto el requisito
+- Context contamination: si dejas cÃ³digo roto en context y pides "arregla", el LLM copia patrones rotos
+- Sin spec medible, cada iteraciÃ³n del LLM "interpreta" distinto el requisito
 
-**Tests son la única especificación que el LLM no puede negociar.**
+**Tests son la Ãºnica especificaciÃ³n que el LLM no puede negociar.**
 
-### TDD en 2026 — Defensa contra código AI-generated
+### TDD en 2026 â€” Defensa contra cÃ³digo AI-generated
 
-- **TDD como barrera anti-hallucination**: cuando AI genera 30-40% del codebase, escribir tests ANTES de código es lo que define "correcto". Los tests post-código solo validan lo que el code hace (bugs incluidos), no lo que debería. — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development)
-- **Property-based testing revela 35% más defects conductuales** que code coverage solo. Tests example-based no detectan bugs en edge cases que PBT genera automáticamente. — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
-- **Mutation testing post-coverage**: high code coverage sin mutation testing genera false confidence. Stryker detecta logic branches no testeadas — boosting fault detection 50%. — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
-- **Dip de productividad real**: equipos que adoptan TDD ven un dip de 2-4 semanas; los que lo anticipan tienen tasa de retención 3x mayor. — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development)
-- **Human-in-the-loop obligatorio**: 76% de enterprises implementaron review humano explícito para AI outputs. Tests + revisión = doble filtro. — [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
+- **TDD como barrera anti-hallucination**: cuando AI genera 30-40% del codebase, escribir tests ANTES de cÃ³digo es lo que define "correcto". Los tests post-cÃ³digo solo validan lo que el code hace (bugs incluidos), no lo que deberÃ­a. â€” [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development)
+- **Property-based testing revela 35% mÃ¡s defects conductuales** que code coverage solo. Tests example-based no detectan bugs en edge cases que PBT genera automÃ¡ticamente. â€” [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
+- **Mutation testing post-coverage**: high code coverage sin mutation testing genera false confidence. Stryker detecta logic branches no testeadas â€” boosting fault detection 50%. â€” [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
+- **Dip de productividad real**: equipos que adoptan TDD ven un dip de 2-4 semanas; los que lo anticipan tienen tasa de retenciÃ³n 3x mayor. â€” [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development)
+- **Human-in-the-loop obligatorio**: 76% de enterprises implementaron review humano explÃ­cito para AI outputs. Tests + revisiÃ³n = doble filtro. â€” [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
 
 ### Anti-patrons documentados 2026
 
 | Anti-pattern | Impacto |
 |---|---|
-| Escribir tests DESPUÉS de código | Valida bugs existentes, no especificaciones | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
-| Coverage KPI tracking | Incentiva tests triviales, no meaningful tests | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
-| Over-mocking dependencias propias | Tests pasan con código roto (mocks muy permissivos) | — [monday.com, what-is-tdd](https://monday.com/blog/rnd/what-is-tdd/) |
-| Coverage 100% sin mutation | False confidence — tests "pasan" con mutantes vivos | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
+| Escribir tests DESPUÃ‰S de cÃ³digo | Valida bugs existentes, no especificaciones | â€” [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
+| Coverage KPI tracking | Incentiva tests triviales, no meaningful tests | â€” [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
+| Over-mocking dependencias propias | Tests pasan con cÃ³digo roto (mocks muy permissivos) | â€” [monday.com, what-is-tdd](https://monday.com/blog/rnd/what-is-tdd/) |
+| Coverage 100% sin mutation | False confidence â€” tests "pasan" con mutantes vivos | â€” [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
 
-Detalle completo en `references/ai-assisted-tdd.md` — leer ANTES de delegar feature a sub-agente o iterar con el LLM.
+Detalle completo en `references/ai-assisted-tdd.md` â€” leer ANTES de delegar feature a sub-agente o iterar con el LLM.
 
 ## When to Use
 
@@ -92,7 +92,7 @@ RED  -> Verify RED  -> GREEN -> Verify GREEN -> REFACTOR -> next test
  +--------------------------------------------------------------+
 ```
 
-### RED — Write Failing Test
+### RED â€” Write Failing Test
 
 Write one minimal test showing what should happen.
 
@@ -134,7 +134,7 @@ Vague name, tests mock not code
 - Clear name
 - Real code (no mocks unless unavoidable)
 
-### Verify RED — Watch It Fail
+### Verify RED â€” Watch It Fail
 
 **MANDATORY. Never skip.**
 
@@ -150,7 +150,7 @@ Confirm:
 **Test passes?** You're testing existing behavior. Fix test.
 **Test errors?** Fix error, re-run until it fails correctly.
 
-### GREEN — Minimal Code
+### GREEN â€” Minimal Code
 
 Write simplest code to pass the test. Don't add features, refactor other code, or "improve" beyond the test.
 
@@ -177,14 +177,14 @@ async function retryOperation<T>(
 Over-engineered
 </Bad>
 
-### Verify GREEN — Watch It Pass
+### Verify GREEN â€” Watch It Pass
 
 **MANDATORY.** Confirm test passes, other tests still pass, output pristine.
 
 **Test fails?** Fix code, not test.
 **Other tests fail?** Fix now.
 
-### REFACTOR — Clean Up
+### REFACTOR â€” Clean Up
 
 After green only: remove duplication, improve names, extract helpers. Keep tests green. Don't add behavior.
 
@@ -203,7 +203,7 @@ After green only: remove duplication, improve names, extract helpers. Keep tests
 | "Too simple to test" | Simple code breaks. Test takes 30s. |
 | "I'll test after" | Tests passing immediately prove nothing. |
 | "Tests after achieve same goals" | Tests-after = "what does this do?" Tests-first = "what should this do?" |
-| "Already manually tested" | Ad-hoc ≠ systematic. No record, can't re-run. |
+| "Already manually tested" | Ad-hoc â‰  systematic. No record, can't re-run. |
 | "Deleting X hours is wasteful" | Sunk cost fallacy. Unverified code = tech debt. |
 | "Keep as reference, write tests first" | You'll adapt it. That's testing after. Delete means delete. |
 | "Need to explore first" | Fine. Throw away exploration, start with TDD. |
@@ -213,7 +213,7 @@ After green only: remove duplication, improve names, extract helpers. Keep tests
 | "Existing code has no tests" | You're improving it. Add tests. |
 | "The LLM already wrote it, why test?" | LLM hallucinates. Tests are the only spec it can't negotiate. |
 
-## Red Flags — STOP and Start Over
+## Red Flags â€” STOP and Start Over
 
 - Code before test
 - Test after implementation
@@ -242,7 +242,7 @@ test('rejects empty email', async () => {
   expect(result.error).toBe('Email required');
 });
 
-// Verify RED: FAIL: expected 'Email required', got undefined ✓
+// Verify RED: FAIL: expected 'Email required', got undefined âœ“
 
 // GREEN
 function submitForm(data: FormData) {
@@ -250,7 +250,7 @@ function submitForm(data: FormData) {
   // ...
 }
 
-// Verify GREEN: PASS ✓
+// Verify GREEN: PASS âœ“
 // REFACTOR: extract validation if multiple fields
 ```
 
@@ -264,28 +264,28 @@ function submitForm(data: FormData) {
 | Best for | Pure domain logic | I/O-heavy integration |
 
 CryptoDuels application:
-- `MatchmakingQueue`, `NonceQueue`, resolvers → Chicago (in-memory, deterministic)
-- WS handlers, saga, event processor → London (mock I/O)
-- Smart contracts → Chicago (real EVM via Hardhat EDR)
-- React reducer → Chicago (pure function)
+- `MatchmakingQueue`, `NonceQueue`, resolvers â†’ Chicago (in-memory, deterministic)
+- WS handlers, saga, event processor â†’ London (mock I/O)
+- Smart contracts â†’ Chicago (real EVM via Hardhat EDR)
+- React reducer â†’ Chicago (pure function)
 
-**Chicago preferida en el worker** — evidencia del Q2: PR-A/B/C (#388/389/390) migró los tests WS a un real WS harness (`ws-test-harness.ts`) usando `SessionManager` y `MatchmakingQueue` reales, con mock solo en I/O externo (`duelCreator`, `publicClient`). Cross-ref: `vitest-worker-testing` §4.1 Harness compartido.
+**Chicago preferida en el worker** â€” evidencia del Q2: PR-A/B/C (#388/389/390) migrÃ³ los tests WS a un real WS harness (`ws-test-harness.ts`) usando `SessionManager` y `MatchmakingQueue` reales, con mock solo en I/O externo (`duelCreator`, `publicClient`). Cross-ref: `vitest-worker-testing` Â§4.1 Harness compartido.
 
 Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strategies, Walking Skeleton: ver `references/tdd-per-layer.md`.
 
 ## Testing Pyramid 2026 + AI-Assisted TDD
 
-### Pyramid 2026 — 6 capas (actualización 2026)
+### Pyramid 2026 â€” 6 capas (actualizaciÃ³n 2026)
 
 ```
          /\            E2E (Few)        Contract + Mutation (Nightly)
-        /  \                        Layer 6 (verificación de calidad)
+        /  \                        Layer 6 (verificaciÃ³n de calidad)
        /----\
       /      \     Integration (Some)  Layer 5 (contratos entre servicio
      /--------\      API, DB, WS, chain  y contratos on-chain)
     /          \
    /------------\   Unit (Many)          Layer 4 (unit tests)
-                    /---------------\   Layer 3 (PBT — propiedades)
+                    /---------------\   Layer 3 (PBT â€” propiedades)
    /---------------\  \           /  /   Layer 2 (mutation score gateway)
   / Static \   \    /   \       /  /    Layer 1 (linter + tipos TS)
  /  (Lint  \   \/  /     \     /  /
@@ -293,20 +293,20 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 /-----------\___\/___________\_/__/
 ```
 
-| Layer | Cuándo | Herramienta |
+| Layer | CuÃ¡ndo | Herramienta |
 |-------|--------|-------------|
-| **1 — Static** | Commit | Biome 2.5.7 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
-| **2 — Mutation** | Nightly CI | Stryker 9.6+ → gate **>80%** en código financiero |
-| **3 — PBT** | Nightly CI | fast-check 4.9+ → invariantes financieros |
-| **4 — Unit+Integration** | PR CI | Vitest 4.1+ → comportamiento unitario |
-| **5 — Contract** | Pre-deploy | Zod schema tests → fronteras consumer/provider |
-| **6 — E2E** | Post-merge / release | Playwright 1.62+ → flujos críticos reales |
+| **1 â€” Static** | Commit | Biome 2.5.9 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
+| **2 â€” Mutation** | Nightly CI | Stryker 10.0.0+ â†’ gate **>80%** en cÃ³digo financiero |
+| **3 â€” PBT** | Nightly CI | fast-check 4.9+ â†’ invariantes financieros |
+| **4 â€” Unit+Integration** | PR CI | Vitest 4.1+ â†’ comportamiento unitario |
+| **5 â€” Contract** | Pre-deploy | Zod schema tests â†’ fronteras consumer/provider |
+| **6 â€” E2E** | Post-merge / release | Playwright 1.62+ â†’ flujos crÃ­ticos reales |
 
 Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-### Test Linting con Biome 2.5.7
+### Test Linting con Biome 2.5.9
 
-Los tests son código. Deben pasar lint **antes** de pasar tests. Biome 2.5.7 (2026-07, latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
+Los tests son cÃ³digo. Deben pasar lint **antes** de pasar tests. Biome 2.5.9 (2026-08-17, latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
 
 ```bash
 # Lint de tests incluidos (no solo src/)
@@ -319,6 +319,9 @@ pnpm biome check apps/worker/src/**/*.test.ts apps/web/src/**/*.test.tsx apps/we
 |---|---|---|
 | `noUnknownProperty` | CSS (Tailwind v4) | Detecta clases Tailwind no validadas en test files que renderizan componentes |
 | `noTailwindArbitraryValue` (nursery) | CSS (Tailwind v4) | Previene valores arbitrarios que pueden romper con actualizaciones de Tailwind [PR#10094](https://github.com/biomejs/biome/pull/10094) |
+| `useTailwindShorthandClasses` (nursery) | CSS (Tailwind v4) | Sugiere clases Tailwind mÃ¡s cortas â `w-4 h-4` â `size-4`. Relevante para tests que renderizan componentes [PR#10312](https://github.com/biomejs/biome/pull/10312) |
+| `noUnsafeTypeAssertion` (nursery) | TypeScript | Desaconjeta type assertions `as` en tests (permite `as const`). Ãtil para tests con fixtures tipados [PR#11221](https://github.com/biomejs/biome/pull/11221) |
+| `useExpect` (Nursery) | TypeScript | Reconoce `expect.element()` de Vitest Browser Mode [PR#11333](https://github.com/biomejs/biome/pull/11333) |
 | `useImportType` | TypeScript | Forzar `import type` para imports de solo-tipos en tests (mejor tree-shaking) |
 | `noUnusedImports` | TypeScript | Limpia imports de mocks/fakers que ya no se usan |
 | `useConsistentArrayType` | TypeScript | Consistencia en tipo de array en test fixtures |
@@ -326,28 +329,28 @@ pnpm biome check apps/worker/src/**/*.test.ts apps/web/src/**/*.test.tsx apps/we
 **Performance**: Biome latest incluye ~7% improvement en formatter performance [PR#11045](https://github.com/biomejs/biome/pull/11045). Para suites grandes de tests (CryptoDuels worker ~200 tests), esta mejora se acumula en CI.
 
 **Pre-commit gate**: Biome lint DEBE pasar antes de `pnpm vitest run`. Si el linter falla con `--changed --staged`, el test no se ejecuta. Dos razones:
-1. Code review del test (los tests también son producción)
+1. Code review del test (los tests tambiÃ©n son producciÃ³n)
 2. Si el build/lint falla, los tests generados por LLM pueden tener imports rotos
 
 ```bash
-# .github/workflows/test-lint.yml — gate antes de test execution
+# .github/workflows/test-lint.yml â€” gate antes de test execution
 pnpm biome check --staged --no-errors-on-unmatched 2>&1
-# Si exit == 0 → run tests
+# Si exit == 0 â†’ run tests
 pnpm vitest run path/to/test.test.ts
 ```
 
-### AI-Assisted TDD — Workflow formalizado de 6 pasos (2026)
+### AI-Assisted TDD â€” Workflow formalizado de 6 pasos (2026)
 
 El LLM puede acelerar TDD, pero NO puede saltarse el flujo. **6 pasos formales:**
 
-1. **Prompt de especificación**: El usuario describe comportamiento Deseado. LLM genera test FAILING.
-2. **Verify RED**: Se confirma que el test falla **por la razón correcta** (feature missing, no typo).
-3. **Green mínimo**: LLM escribe la implementación más simple posible.
+1. **Prompt de especificaciÃ³n**: El usuario describe comportamiento Deseado. LLM genera test FAILING.
+2. **Verify RED**: Se confirma que el test falla **por la razÃ³n correcta** (feature missing, no typo).
+3. **Green mÃ­nimo**: LLM escribe la implementaciÃ³n mÃ¡s simple posible.
 4. **Verify GREEN**: Tests pasan + otros tests no se rompieron.
-5. **Refactor**: Mejorar código sin cambiar comportamiento.
-6. **AI gate**: Si mutation score < **80%** en código financiero → marca como "review-required".
+5. **Refactor**: Mejorar cÃ³digo sin cambiar comportamiento.
+6. **AI gate**: Si mutation score < **80%** en cÃ³digo financiero â†’ marca como "review-required".
 
-> **No al "vibe coding" sin TDD**: LLM puede generar tests más rápido, pero siempre tests primero.
+> **No al "vibe coding" sin TDD**: LLM puede generar tests mÃ¡s rÃ¡pido, pero siempre tests primero.
 
 Fonte: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
@@ -355,15 +358,15 @@ Fonte: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://f
 
 | Layer | Runner | Lint | Mocks | Pattern |
 |---|---|---|---|---|
-| Worker | Vitest 4.1+ `pool:forks` | Biome 2.5.7 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
-| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.7 | Solidity mock contracts | `loadFixture()` 3-tier |
-| Frontend | Vitest + jsdom | Biome 2.5.7 | Almost none (pure functions) | Message builder helpers |
+| Worker | Vitest 4.1+ `pool:forks` | Biome 2.5.9 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
+| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.9 | Solidity mock contracts | `loadFixture()` 3-tier |
+| Frontend | Vitest + jsdom | Biome 2.5.9 | Almost none (pure functions) | Message builder helpers |
 
 Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
 
-## Typed Mocks — No `any` from Day 1
+## Typed Mocks â€” No `any` from Day 1
 
-> NUNCA `as any` en mocks. Usar `as unknown as T` o `Partial<T>`. Los `any` en tests son deuda técnica invisible (CryptoDuels acumuló 417 antes del cleanup B4).
+> NUNCA `as any` en mocks. Usar `as unknown as T` o `Partial<T>`. Los `any` en tests son deuda tÃ©cnica invisible (CryptoDuels acumulÃ³ 417 antes del cleanup B4).
 
 ```typescript
 // MAL
@@ -372,7 +375,7 @@ const mockDeps = { service: { call: vi.fn() } } as any;
 // BIEN
 const mockDeps = { service: { call: vi.fn() } } as unknown as HandlerDeps;
 
-// MEJOR — Partial es explícito
+// MEJOR â€” Partial es explÃ­cito
 const mockDeps: Partial<HandlerDeps> = { service: { call: vi.fn() } };
 
 // Catch blocks
@@ -382,7 +385,7 @@ const mockDeps: Partial<HandlerDeps> = { service: { call: vi.fn() } };
 }
 ```
 
-`biome-ignore` solo cuando el tipo real NO es exportado o es excesivamente complejo (3+ niveles de generics). Siempre con justificación explícita.
+`biome-ignore` solo cuando el tipo real NO es exportado o es excesivamente complejo (3+ niveles de generics). Siempre con justificaciÃ³n explÃ­cita.
 
 ## Property-Based Testing (resumen)
 
@@ -391,84 +394,42 @@ Property tests generan cientos de inputs aleatorios y verifican invariantes. **C
 ```
 RED:    Failing example test
 GREEN:  Minimal implementation passes
-GREEN+: Property test — confirma la regla general
+GREEN+: Property test â€” confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-**Stack actual**: `fast-check` **4.9.0** (2026-07-08, latest) + `@fast-check/vitest`. 
+**Stack actual**: `@stryker-mutator/core` **10.0.0** (2026-08-14, latest). **BREAKING**: requiere Node.js 22+ (Node 20 removido [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002)), Babel major bumped a v8 [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104). Vitest runner improvements: noisy warnings eliminadas [PR#6098](https://github.com/stryker-mutator/stryker-js/pull/6098). Mutant filtering experimental [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010), `empty-expression-mutator` nuevo [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012). Experimental TypeScript@7 support [PR#6099](https://github.com/stryker-mutator/stryker-js/pull/6099).
 
-**Cambios relevantes 4.7→4.9**:
-- **v4.9.0** (2026-07-08): `entityGraph` ahora shrinkable (PR#7008), bug fixing: latent state-sharing en entityGraph (PR#7010), equiprobable alternatives en `stringMatching` (PR#7063), performance improvements en `fc.integer`, `fc.record`, `fc.dictionary`, `fc.webPath`, `fc.webUrl`, `fc.stringMatching` (PRs#7035-#7049).
-- **v4.8.0** (2026-05-11): nuevo arbitrary `chainUntil` para chaining iterativo en loops (PR#6678).
-- **v4.7.0** (2026-04-18): Unicode property escapes en `stringMatching` (`.p{}`/`.p{}`), `fc.json()` reversible.
-- **v4.0.0** (2025-03): Major — dates incluyen invalid, objects pueden no tener prototype, smarter defaults.
-- `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)`.
-- **v4.6.0** (2026-03): `stringMatching` ahora soporta `maxLength`. `Random::next(n)` y `Random::nextInt()` deprecated.
+## Stryker 10.0.0 changelog
 
-Migration path 3.x → 4.x: actualizar a último 3.x → resolver deprecations → saltar a 4.x.
+### Breaking changes
+- **Node.js 20 removido**: requiere Node.js 22+ [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002)
+- **Babel v8**: major bump de instrumentación [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104)
 
-**Arbitraries CryptoDuels más usados**:
-```typescript
-// Amounts USDC (6 decimals, max 1M USDC)
-fc.bigInt({ min: 0n, max: 1_000_000n * 10n ** 6n })
+### Nuevos mutantes
+- **`empty-expression-mutator`** [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012): muta expresiones vacías, captura guards ausentes en async code
+- **Mutant filtering** [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010): filtrar mutantes por categoría, tag o patrón — útil para PR gates rápidos
 
-// Ethereum address (40 hex chars lowercase, sin checksum)
-fc.hexaString({ minLength: 40, maxLength: 40 }).map(s => `0x${s}`)
-
-// VRF seed (256-bit unsigned)
-fc.bigUintN(256)
-
-// Game state graph — player actions → state transitions (shrinkable, v4.9.0)
-// Útil para model-based testing de duel lifecycle
-fc.entityGraph({
-  nodes: [
-    fc.constant('playerA'),
-    fc.constant('playerB'),
-  ],
-  edges: fc.array(fc.tuple(fc.string(), fc.string())),
-})
-
-// Iterative chaining — simula secuencias de acciones en loop
-// Ej: simular N turnos de un juego donde cada turno depende del anterior
-fc.chainUntil(
-  (state) => fc.record({ action: fc.oneof(fc.constant('higher'), fc.constant('lower')), state }),
-  (seq) => seq.length >= 10,
-)
-```
-
-**Targets de alto valor**: game resolvers (winner ∈ players), fee math (≤ pot), MatchmakingQueue (no self-match), VRF determinismo, parseUnits/formatUnits roundtrip.
-
-Setup, ejemplos, breaking changes 3.x→4.x, race condition detection, model-based testing: ver `references/property-based-testing.md`.
-
-## Mutation Testing (resumen)
-
-Mide **calidad de tests**, no de código. Stryker introduce mutantes (`>` → `>=`) y verifica si tests los detectan. Mutante survived = blind spot.
-
-> **2026 trend**: organizations moving beyond coverage metrics toward mutation testing. Coverage 100% sin mutation = false confidence (tests pueden pasar con mutantes vivos boosting fault detection 50%). — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
-
-**Stack actual**: `@stryker-mutator/core` **9.6.1** (2026-04-10). Node 20+. Mutation switching mejora 20-70% performance. `vitest-runner` fix para Vitest 4.1 (`9.6.1`): mutant hitcount y coverage accuracy — critical para CryptoDuels worker con Vitest 4.1.10.
-
-### Nuevas capacidades Stryker 9.6.x (2026)
-
-- **`--testFiles` flag** (v9.5.1): mutation testing diff-scoped — solo mutar tests que tocan archivos cambiados, reduce runtime CI en 70%+. PR [#5713](https://github.com/stryker-mutator/stryker-js/pull/5713).
-- **Vitest fixtures** (`test.extend`) soporte nativo (PR [stryker-js/#5721](https://github.com/stryker-mutator/stryker-js/pull/5721)).
-- **`vitest related`** (v9.1.0): solo mutar tests relacionados con archivos cambiados — ideal para PR gates. PR [stryker-js/#5466](https://github.com/stryker-mutator/stryker-js/pull/5466).
-- **MSP — Mutation Server Protocol** (v9.1.0): arquitectura servidor para instrumentación eficiente. PR [stryker-js/#5086](https://github.com/stryker-mutator/stryker-js/pull/5086).
-- **Concurrency percentage-based** (v9.6.0): workers como % de CPU, no count fijo. PR [stryker-js/#5818](https://github.com/stryker-mutator/stryker-js/pull/5818).
-- **Stryker VS Code Plugin** (2025-11): mutation testing desde editor. [stryker-mutator.io/blog/vscode-plugin/](https://stryker-mutator.io/blog/vscode-plugin/).
+### Features conservados (desde versiones menores)
+- **`--testFiles` flag** (v9.5.1 conservado): mutation testing diff-scoped — solo mutar tests que tocan archivos cambiados, reduce runtime CI en 70%+. PR [#5713](https://github.com/stryker-mutator/stryker-js/pull/5713)
+- **Vitest fixtures** (`test.extend`) soporte nativo. PR [stryker-js/#5721](https://github.com/stryker-mutator/stryker-js/pull/5721)
+- **`vitest related`** (v9.1.0 conservado): solo mutar tests relacionados con archivos cambiados — ideal para PR gates. PR [#5466](https://github.com/stryker-mutator/stryker-js/pull/5466)
+- **MSP** — Mutation Server Protocol (v9.1.0 conservado): arquitectura servidor para instrumentación eficiente. PR [#5086](https://github.com/stryker-mutator/stryker-js/pull/5086)
+- **Concurrency percentage-based** (v9.6.0 conservado): workers como % de CPU, no count fijo. PR [#5818](https://github.com/stryker-mutator/stryker-js/pull/5818)
+- **Stryker VS Code Plugin** (2025-11 conservado): mutation testing desde editor. [stryker-mutator.io/blog/vscode-plugin/](https://stryker-mutator.io/blog/vscode-plugin/)
 
 ### AI-generated code gate
 
-> **2026 rule**: mutation testing threshold para AI-generated code: **>80%** mutation score obligatorio. AI produces code that passes tests but lacks intent alignment — mutation breaks that alignment by changing logic while tests still pass. Source: [imperialis.tech/](https://imperialis.tech/)
+> **2026 rule**: mutation testing threshold para AI-generated code: **>80%** mutation score obligatorio. AI produces code that passes tests but lacks intent alignment â€” mutation breaks that alignment by changing logic while tests still pass. Source: [imperialis.tech/](https://imperialis.tech/)
 
 ### Critical targets en CryptoDuels
-| File | Por qué |
+| File | Por quÃ© |
 |---|---|
 | `auth/origin-validator.ts` | Surviving `.endsWith()` mutant = CSWSH bypass |
 | `operator/nonce-queue.ts` | Off-by-one = transacciones stuck |
 | `games/*/resolver.ts` | Flip winner/loser = fondos a address equivocada |
 | `matchmaking/queue.ts` | Boundary mutants = self-match o duplicados |
-| `packages/shared/money.ts` | Off-by-one en decimals = pérdida de precisión USDC |
+| `packages/shared/money.ts` | Off-by-one en decimals = pÃ©rdida de precisiÃ³n USDC |
 | `CryptoDuelsVault.sol` | Fee arithmetic, `inDuel` guards (Gambit, no Stryker) |
 
 Setup, config, CI nightly pattern, Gambit para Solidity: ver `references/mutation-testing.md`.
@@ -485,7 +446,7 @@ Before marking work complete:
 - [ ] Output pristine (no errors, warnings)
 - [ ] Tests use real code (mocks only if unavoidable)
 - [ ] Edge cases and errors covered
-- [ ] Si código fue generado por LLM: tests revisados contra `testing-anti-patterns.md`
+- [ ] Si cÃ³digo fue generado por LLM: tests revisados contra `testing-anti-patterns.md`
 
 Can't check all boxes? You skipped TDD. Start over.
 
@@ -497,13 +458,13 @@ Can't check all boxes? You skipped TDD. Start over.
 | Test too complicated | Design too complicated. Simplify interface. |
 | Must mock everything | Code too coupled. Use dependency injection. |
 | Test setup huge | Extract helpers. Still complex? Simplify design. |
-| LLM keeps generating tests that pass instantly | Verify RED skipped — force the LLM to show failing output before implementing |
+| LLM keeps generating tests that pass instantly | Verify RED skipped â€” force the LLM to show failing output before implementing |
 
 ## Debugging Integration
 
 Bug found? Write failing test reproducing it. Follow TDD cycle. Test proves fix and prevents regression.
 
-**Never fix bugs without a test.** Especialmente cuando el LLM "ya identificó el bug" — pídele el test que repro primero, sin él no hay garantía de que entendió el problema.
+**Never fix bugs without a test.** Especialmente cuando el LLM "ya identificÃ³ el bug" â€” pÃ­dele el test que repro primero, sin Ã©l no hay garantÃ­a de que entendiÃ³ el problema.
 
 ## Testing Anti-Patterns
 
@@ -515,7 +476,7 @@ When adding mocks or test utilities, read `testing-anti-patterns.md` to avoid:
 - Incomplete mocks
 - Integration tests as afterthought
 
-Crítico cuando revisas tests generados por LLM — son los anti-patterns más comunes en código vibe-coded.
+CrÃ­tico cuando revisas tests generados por LLM â€” son los anti-patterns mÃ¡s comunes en cÃ³digo vibe-coded.
 
 ## Final Rule
 
@@ -528,25 +489,25 @@ No exceptions without your human partner's permission.
 
 ## Cross-References
 
-| Skill | Relación | Cuándo leer |
+| Skill | RelaciÃ³n | CuÃ¡ndo leer |
 |---|---|---|
 | `testing-patterns` | AAA pattern, mocking strategies, test pyramid | Estructurar tests TDD |
 | `solidity-testing` | TDD con Hardhat 3 + node:test para contratos (viem typed, HH3 EDR) | Bugs en contratos |
-| `contract-invariant-testing` | Property-based TDD para invariantes del vault | Tests de contratos críticos |
+| `contract-invariant-testing` | Property-based TDD para invariantes del vault | Tests de contratos crÃ­ticos |
 | `foundry-fuzz-testing` | Fuzz/invariant en Foundry para Solidity | Alternativa robusta a Hardhat |
-| `e2e-testing-patterns` | TDD de flujos completos connect→deposit→duel | Features full-platform |
+| `e2e-testing-patterns` | TDD de flujos completos connectâ†’depositâ†’duel | Features full-platform |
 | `vitest-worker-testing` | Vitest 4.1 setup worker, **shared WS harness** (PR-A/B/C), Chicago mock policy | Tests del worker WS |
 | `react-component-testing` | Vitest + RTL React 19 para componentes Next.js 16 | Component tests frontend |
-| `systematic-debugging` | Root cause antes de escribir test de regresión | Al corregir un bug |
-| `verification-before-completion` | **Failing Tests Policy** (§ "No `.skip` sin issue"), verificar antes de cerrar | Pre-commit/PR |
-| `enforce-skills` | Pipeline TDD + SDD para tareas grandes | Features con múltiples archivos |
+| `systematic-debugging` | Root cause antes de escribir test de regresiÃ³n | Al corregir un bug |
+| `verification-before-completion` | **Failing Tests Policy** (Â§ "No `.skip` sin issue"), verificar antes de cerrar | Pre-commit/PR |
+| `enforce-skills` | Pipeline TDD + SDD para tareas grandes | Features con mÃºltiples archivos |
 
 ## Mapa de Contenido
 
-| Archivo | Descripción | Cuándo leer |
+| Archivo | DescripciÃ³n | CuÃ¡ndo leer |
 |---|---|---|
-| `testing-anti-patterns.md` | Mock pitfalls, test-only methods, incomplete mocks | Writing/reviewing mocks, especialmente código generado por LLM |
-| `references/ai-assisted-tdd.md` | TDD como guardrail vs LLM hallucinations, hard reset pattern, TDD prompting paradox | **CRÍTICO**: antes de iterar con LLM o delegar a sub-agente |
+| `testing-anti-patterns.md` | Mock pitfalls, test-only methods, incomplete mocks | Writing/reviewing mocks, especialmente cÃ³digo generado por LLM |
+| `references/ai-assisted-tdd.md` | TDD como guardrail vs LLM hallucinations, hard reset pattern, TDD prompting paradox | **CRÃTICO**: antes de iterar con LLM o delegar a sub-agente |
 | `references/tdd-per-layer.md` | Per-layer test config, mocks, fixtures, gaps actuales | Setting up tests en worker/contracts/frontend |
 | `references/property-based-testing.md` | fast-check 4.9+ setup, breaking changes v4, CryptoDuels invariants, `chainUntil`, `entityGraph` | Adding property tests a pure functions |
-| `references/mutation-testing.md` | Stryker 9.6+ + Gambit config, CI nightly, targets críticos | Measuring/improving test quality |
+| `references/mutation-testing.md` | Stryker 10.0.0+ + Gambit config, CI nightly, targets crÃ­ticos | Measuring/improving test quality |
