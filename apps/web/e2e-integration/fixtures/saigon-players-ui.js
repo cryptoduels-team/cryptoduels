@@ -30,21 +30,24 @@ import { test as base } from '@playwright/test';
 import { privateKeyToAccount } from 'viem/accounts';
 import { resetBridgeApproval } from './wallet-mock';
 import { interceptWebSocket } from './ws-interceptor';
+
 /** Saigon-dedicated bridge ports (different from hardhat 8901/8902). */
 const BRIDGE_PORT_A = 8911;
 const BRIDGE_PORT_B = 8912;
 const SAIGON_CHAIN_ID_HEX = '0x317e9'; // 202601
 function readPk(envVar, label) {
-    const pk = process.env[envVar];
-    if (!pk || !pk.startsWith('0x') || pk.length !== 66) {
-        throw new Error(`${envVar} missing or malformed. Populate .env.integration.saigon before running pnpm test:e2e:integration:saigon.`);
-    }
-    const hexPk = pk;
-    return {
-        label,
-        address: privateKeyToAccount(hexPk).address,
-        privateKey: hexPk,
-    };
+  const pk = process.env[envVar];
+  if (!pk || !pk.startsWith('0x') || pk.length !== 66) {
+    throw new Error(
+      `${envVar} missing or malformed. Populate .env.integration.saigon before running pnpm test:e2e:integration:saigon.`,
+    );
+  }
+  const hexPk = pk;
+  return {
+    label,
+    address: privateKeyToAccount(hexPk).address,
+    privateKey: hexPk,
+  };
 }
 /**
  * Injects a `window.ethereum` provider into the page that proxies JSON-RPC
@@ -58,76 +61,80 @@ function readPk(envVar, label) {
  * MUST be called BEFORE `page.goto`.
  */
 async function injectSaigonWallet(context, player, bridgePort) {
-    // Read auth token at Node side (serialization time) — browser sandboxes
-    // cannot access process.env at runtime. Empty string preserves fail-open
-    // behavior: no Authorization header is sent when no token is configured.
-    const authToken = process.env.BRIDGE_AUTH_TOKEN ?? '';
-    await context.addInitScript(({ address, port, label, chainIdHex, token }) => {
-        const listeners = new Map();
-        const provider = {
-            isMetaMask: false,
-            isCryptoDuelsTest: true,
-            chainId: chainIdHex,
-            request: async ({ method, params }) => {
-                const headers = { 'content-type': 'application/json' };
-                if (token)
-                    headers['authorization'] = `Bearer ${token}`;
-                const res = await fetch(`http://localhost:${port}/rpc`, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: params ?? [] }),
-                });
-                const json = (await res.json());
-                if (json.error)
-                    throw new Error(json.error.message);
-                return json.result;
-            },
-            on: (event, fn) => {
-                const arr = listeners.get(event) ?? [];
-                arr.push(fn);
-                listeners.set(event, arr);
-            },
-            removeListener: (event, fn) => {
-                const arr = listeners.get(event);
-                if (arr)
-                    listeners.set(event, arr.filter((f) => f !== fn));
-            },
-        };
-        Object.defineProperty(window, 'ethereum', { value: provider, writable: false });
-        Object.defineProperty(provider, 'cryptoDuelsLabel', { value: label, writable: false });
-    }, {
-        address: player.address,
-        port: bridgePort,
-        label: player.label,
-        chainIdHex: SAIGON_CHAIN_ID_HEX,
-        token: authToken,
-    });
+  // Read auth token at Node side (serialization time) — browser sandboxes
+  // cannot access process.env at runtime. Empty string preserves fail-open
+  // behavior: no Authorization header is sent when no token is configured.
+  const authToken = process.env.BRIDGE_AUTH_TOKEN ?? '';
+  await context.addInitScript(
+    ({ address, port, label, chainIdHex, token }) => {
+      const listeners = new Map();
+      const provider = {
+        isMetaMask: false,
+        isCryptoDuelsTest: true,
+        chainId: chainIdHex,
+        request: async ({ method, params }) => {
+          const headers = { 'content-type': 'application/json' };
+          if (token) headers['authorization'] = `Bearer ${token}`;
+          const res = await fetch(`http://localhost:${port}/rpc`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: params ?? [] }),
+          });
+          const json = await res.json();
+          if (json.error) throw new Error(json.error.message);
+          return json.result;
+        },
+        on: (event, fn) => {
+          const arr = listeners.get(event) ?? [];
+          arr.push(fn);
+          listeners.set(event, arr);
+        },
+        removeListener: (event, fn) => {
+          const arr = listeners.get(event);
+          if (arr)
+            listeners.set(
+              event,
+              arr.filter((f) => f !== fn),
+            );
+        },
+      };
+      Object.defineProperty(window, 'ethereum', { value: provider, writable: false });
+      Object.defineProperty(provider, 'cryptoDuelsLabel', { value: label, writable: false });
+    },
+    {
+      address: player.address,
+      port: bridgePort,
+      label: player.label,
+      chainIdHex: SAIGON_CHAIN_ID_HEX,
+      token: authToken,
+    },
+  );
 }
 export const saigonUITest = base.extend({
-    playerA: async ({ browser }, use) => {
-        const player = readPk('PRIVATE_KEY_PLAYER_A', 'A');
-        const context = await browser.newContext();
-        // Reset bridge approval — same isolation rationale as the hardhat fixture
-        // in two-players.ts. Engram tech-debt/integration-bridge-hasuserapproved-persistence (#1669).
-        await resetBridgeApproval(BRIDGE_PORT_A);
-        await interceptWebSocket(context);
-        await injectSaigonWallet(context, player, BRIDGE_PORT_A);
-        const page = await context.newPage();
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        await use({ context, page, player });
-        await context.close();
-    },
-    playerB: async ({ browser }, use) => {
-        const player = readPk('PRIVATE_KEY_PLAYER_B', 'B');
-        const context = await browser.newContext();
-        await resetBridgeApproval(BRIDGE_PORT_B);
-        await interceptWebSocket(context);
-        await injectSaigonWallet(context, player, BRIDGE_PORT_B);
-        const page = await context.newPage();
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        await use({ context, page, player });
-        await context.close();
-    },
+  playerA: async ({ browser }, use) => {
+    const player = readPk('PRIVATE_KEY_PLAYER_A', 'A');
+    const context = await browser.newContext();
+    // Reset bridge approval — same isolation rationale as the hardhat fixture
+    // in two-players.ts. Engram tech-debt/integration-bridge-hasuserapproved-persistence (#1669).
+    await resetBridgeApproval(BRIDGE_PORT_A);
+    await interceptWebSocket(context);
+    await injectSaigonWallet(context, player, BRIDGE_PORT_A);
+    const page = await context.newPage();
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    await use({ context, page, player });
+    await context.close();
+  },
+  playerB: async ({ browser }, use) => {
+    const player = readPk('PRIVATE_KEY_PLAYER_B', 'B');
+    const context = await browser.newContext();
+    await resetBridgeApproval(BRIDGE_PORT_B);
+    await interceptWebSocket(context);
+    await injectSaigonWallet(context, player, BRIDGE_PORT_B);
+    const page = await context.newPage();
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    await use({ context, page, player });
+    await context.close();
+  },
 });
 export { expect } from '@playwright/test';
 //# sourceMappingURL=saigon-players-ui.js.map

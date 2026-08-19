@@ -7,7 +7,7 @@
  * @see .opencode/skills/zod-4/SKILL.md §Object Schemas
  */
 
-import { z, type ZodRawShape } from 'zod'
+import { type ZodRawShape, z } from 'zod';
 
 /**
  * Create a loose object schema that allows unknown keys.
@@ -19,5 +19,5 @@ import { z, type ZodRawShape } from 'zod'
  * configSchema.parse({ timeout: 30, extra: 'field' })  // OK — extra passes through
  */
 export function looseObjectSchema<T extends ZodRawShape>(shape: T) {
-  return z.looseObject(shape)
+  return z.looseObject(shape);
 }

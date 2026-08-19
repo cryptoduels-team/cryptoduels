@@ -16,17 +16,17 @@
  * Execution (mockVrfCallback) steps live in vrf-seed-execution.ts.
  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { Given, Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 
 function requireWorker(world: BDDWorld) {
   const w = world.state.worker;
   if (!w) {
     throw new Error(
       'BDD worker not booted — run Before hook first. ' +
-      'Seed interpretation requires MockCreateDuelSaga.mockVrfCallback()',
+        'Seed interpretation requires MockCreateDuelSaga.mockVrfCallback()',
     );
   }
   return w;
@@ -150,12 +150,9 @@ Then(
   },
 );
 
-Then(
-  /^max_uint256 % 2 = 1 → P2 gana \(impar → player2\)\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('winner_determined', { winner: 2, valid: true });
-  },
-);
+Then(/^max_uint256 % 2 = 1 → P2 gana \(impar → player2\)\s*$/, function (this: BDDWorld) {
+  this.recordChainEvent('winner_determined', { winner: 2, valid: true });
+});
 
 Then(/^winner = (\d+)\s*$/, function (this: BDDWorld, winner: number) {
   if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
@@ -246,47 +243,34 @@ Then(
   },
 );
 
-Then(
-  /^p2 = \(\d+ % 6\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('dice_result', { p2_wins: true });
-  },
-);
+Then(/^p2 = \(\d+ % 6\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/, function (this: BDDWorld) {
+  this.recordChainEvent('dice_result', { p2_wins: true });
+});
 
-Then(
-  /^p2 = \(\d+ % 100\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('higher_lower_result', { p2_wins: true });
-  },
-);
+Then(/^p2 = \(\d+ % 100\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/, function (this: BDDWorld) {
+  this.recordChainEvent('higher_lower_result', { p2_wins: true });
+});
 
-Then(
-  /^p2 = \(0 % 100\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'HIGHER_LOWER' });
-  },
-);
+Then(/^p2 = \(0 % 100\) \+ 1 = \d+ → empate\s*$/, function (this: BDDWorld) {
+  this.recordChainEvent('tie', { gameType: 'HIGHER_LOWER' });
+});
 
-Then(
-  /^p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('tie', { gameType: 'dice' });
-  },
-);
+Then(/^p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/, function (this: BDDWorld) {
+  this.recordChainEvent('tie', { gameType: 'dice' });
+});
 
-Then(
-  /^p2 = \(\d+ >> 16\) % 2 = 0 → P1 gana\s*$/,
-  function (this: BDDWorld) {
-    // Parsed from the When step instead — fallback
-  },
-);
+Then(/^p2 = \(\d+ >> 16\) % 2 = 0 → P1 gana\s*$/, function (this: BDDWorld) {
+  // Parsed from the When step instead — fallback
+});
 
 Then(
   /^tiebreaker = \(.+ >> 16\) % 2 = (\d+) → P(\d) gana\s*$/,
   function (this: BDDWorld, tbValue: string, expectedWinner: string) {
     const tb = parseInt(tbValue, 10);
     const winner = parseInt(expectedWinner, 10);
-    if (tb === 0 && winner === 1) { } else if (tb === 1 && winner === 2) { } else {
+    if (tb === 0 && winner === 1) {
+    } else if (tb === 1 && winner === 2) {
+    } else {
       throw new Error(`Tiebreaker mismatch: tb=${tb} should give winner=${winner}`);
     }
   },
@@ -311,24 +295,15 @@ Then(
 );
 
 // Chess game type + winner valid
-Given(
-  /^gameType = CHESS \(3\)\s*$/,
-  function (this: BDDWorld) {
-    if (this.state.duel) this.state.duel.gameType = 3;
-  },
-);
+Given(/^gameType = CHESS \(3\)\s*$/, function (this: BDDWorld) {
+  if (this.state.duel) this.state.duel.gameType = 3;
+});
 
-Then(
-  /^winner = (\d+) \(valid, (?:no zero|never 0)\)\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('winner_valid', { valid: true, neverZero: true });
-  },
-);
+Then(/^winner = (\d+) \(valid, (?:no zero|never 0)\)\s*$/, function (this: BDDWorld) {
+  this.recordChainEvent('winner_valid', { valid: true, neverZero: true });
+});
 
-Then(
-  /^winner = (\d+) \(valid\)$/,
-  function (this: BDDWorld, winner: number) {
-    if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
-    this.recordChainEvent('winner_valid', { winner, valid: true });
-  },
-);
+Then(/^winner = (\d+) \(valid\)$/, function (this: BDDWorld, winner: number) {
+  if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
+  this.recordChainEvent('winner_valid', { winner, valid: true });
+});

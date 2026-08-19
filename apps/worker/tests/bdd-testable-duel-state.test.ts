@@ -4,10 +4,10 @@
  * A4.1–A4.6: add, resolve, cancel, query, clear, reset.
  */
 
-import { describe, expect, it, beforeEach } from 'vitest';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { COIN_FLIP, PLAYER_A, PLAYER_B } from '../src/__tests__/factories/constants.js';
 import { TestableDuelState } from './bdd-testable-duel-state.js';
-import { PLAYER_A, PLAYER_B, COIN_FLIP } from '../src/__tests__/factories/constants.js';
 
 describe('TestableDuelState', () => {
   let state: TestableDuelState;

@@ -60,14 +60,11 @@ Given(
   },
 );
 
-Given(
-  /un jugador "(.*)" tiene un duelo activo \(inDuel = true\)$/,
-  function (this: BDDWorld) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    const vault = this.state.worker.vault;
-    vault.setPlayerInDuel(getPlayerAddress.call(this), true);
-  },
-);
+Given(/un jugador "(.*)" tiene un duelo activo \(inDuel = true\)$/, function (this: BDDWorld) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  const vault = this.state.worker.vault;
+  vault.setPlayerInDuel(getPlayerAddress.call(this), true);
+});
 
 /**
  * Given the player has an active duel (no player name - auth-withdraw.given.ts has canonical).
@@ -108,12 +105,9 @@ Given(/un jugador con (\d+) USDC \(BigInt\)$/, function (this: BDDWorld, _amount
   this.state._maxPrecisionDeposit = _amount;
 });
 
-Given(
-  /un jugador ".*" con balance = \d[\d_]* USDC en Redis$/,
-  function (this: BDDWorld) {
-    /* Redis concurrency test — state only */
-  },
-);
+Given(/un jugador ".*" con balance = \d[\d_]* USDC en Redis$/, function (this: BDDWorld) {
+  /* Redis concurrency test — state only */
+});
 
 /**
  * Deposit uses a slightly different pattern to avoid ambiguity with auth-withdraw:

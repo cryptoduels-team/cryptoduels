@@ -31,7 +31,7 @@
 
 import { parseUnits } from 'viem';
 import { assertVaultInvariant, getVaultBalance } from './fixtures/chain-helpers';
-import { test, expect } from './fixtures/two-players';
+import { expect, test } from './fixtures/two-players';
 import { connectWalletUI } from './fixtures/wallet-mock';
 
 const DEPOSIT_AMOUNT = parseUnits('10', 6); // 10 USDC

@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import {
-  extractLayoutFromBuildInfo,
-  compareLayouts,
-  validateLayoutShape,
-} from '../../scripts/storage-layout/lib.js';
-import {
-  TRACKED_CONTRACTS,
   BASELINE_DIR,
   loadLatestBuildInfoFor,
+  TRACKED_CONTRACTS,
 } from '../../scripts/storage-layout/build-info.js';
+import {
+  compareLayouts,
+  extractLayoutFromBuildInfo,
+  validateLayoutShape,
+} from '../../scripts/storage-layout/lib.js';
 
 /**
  * Sentinel E2E: valida en cada `pnpm test` que el storage layout actual

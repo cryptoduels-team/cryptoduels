@@ -4,12 +4,12 @@
  * A3.1–A3.5: track, ack, advanceTime, pending/exhausted, reset.
  */
 
-import { describe, expect, it, beforeEach } from 'vitest';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import { createFakeSocket } from './bdd-fake-ws.js';
-import { TestableDeliveryManager } from './bdd-delivery-manager.js';
-import { TestableSessionManager } from './bdd-session-manager.js';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../src/__tests__/factories/constants.js';
+import { TestableDeliveryManager } from './bdd-delivery-manager.js';
+import { createFakeSocket } from './bdd-fake-ws.js';
+import { TestableSessionManager } from './bdd-session-manager.js';
 
 const ACK_TIMEOUT_MS = 5000;
 const MAX_RETRIES = 3;

@@ -52,11 +52,7 @@ describe('PubSub — instance awareness and self-filtering', () => {
     };
 
     // DESIRED constructor: new RedisPubSub(pub, sub, { instanceId })
-    pubsub = new RedisPubSub(
-      mockPub as any,
-      mockSub as any,
-      { instanceId: INSTANCE_ID },
-    );
+    pubsub = new RedisPubSub(mockPub as any, mockSub as any, { instanceId: INSTANCE_ID });
   });
 
   afterEach(() => {
@@ -163,11 +159,9 @@ describe('PubSub — degraded mode (fail-closed)', () => {
     loggerError = vi.spyOn(logger, 'error').mockReturnValue();
 
     // DESIRED: accept { instanceId } to enter degraded-only state when subscribe fails
-    pubsub = new RedisPubSub(
-      { publish: vi.fn().mockResolvedValue(1) } as any,
-      mockSub as any,
-      { instanceId: INSTANCE_ID },
-    );
+    pubsub = new RedisPubSub({ publish: vi.fn().mockResolvedValue(1) } as any, mockSub as any, {
+      instanceId: INSTANCE_ID,
+    });
   });
 
   afterEach(() => {
@@ -181,9 +175,7 @@ describe('PubSub — degraded mode (fail-closed)', () => {
     pubsub.subscribe(CHANNEL, handler);
 
     // publish in degraded mode must NOT throw
-    await expect(
-      pubsub.publish(CHANNEL, { type: 'test' }),
-    ).resolves.not.toThrow();
+    await expect(pubsub.publish(CHANNEL, { type: 'test' })).resolves.not.toThrow();
 
     // Should log a degradation warning
     expect(loggerError).toHaveBeenCalled();
@@ -198,9 +190,7 @@ describe('PubSub — degraded mode (fail-closed)', () => {
   // PS.6: graceful shutdown unsubscribes cleanly
   it('PS.6: graceful shutdown unsubscribes cleanly', async () => {
     // Force subscribe to succeed first
-    (mockSub.subscribe as ReturnType<typeof vi.fn>)
-      .mockReset()
-      .mockResolvedValue(undefined);
+    (mockSub.subscribe as ReturnType<typeof vi.fn>).mockReset().mockResolvedValue(undefined);
 
     const handler = vi.fn();
     pubsub.subscribe(CHANNEL, handler);
@@ -222,7 +212,7 @@ describe('PubSub — degraded mode (fail-closed)', () => {
 
   // FC.3: players in queue are NOT removed during degraded mode
   it('FC.3: destroy does NOT call queue.clear()', async () => {
-    let queueClearCalled = false;
+    const queueClearCalled = false;
 
     // If pubsub.destroy accidentally wired to queue.clear(), this would be true
     // DESIDED: destroy should only clean pub/sub, not touch queues

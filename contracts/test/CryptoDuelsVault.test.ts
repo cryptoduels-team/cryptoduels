@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { decodeEventLog, parseUnits, zeroAddress } from 'viem';
-import { DEFAULT_ADMIN_ROLE, DUEL_FIELD, DuelStatus, OPERATOR_ROLE, TIER_1 } from './helpers/constants.js';
+import {
+  DEFAULT_ADMIN_ROLE,
+  DUEL_FIELD,
+  DuelStatus,
+  OPERATOR_ROLE,
+  TIER_1,
+} from './helpers/constants.js';
 import { deployFixture, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 describe('CryptoDuelsVault', () => {
@@ -94,10 +100,13 @@ describe('CryptoDuelsVault', () => {
 
     it('reverts on zero amount', async () => {
       const { vault, player1 } = await deployFixture();
-      await assert.rejects(vault.write.deposit([0n], { account: player1.account }), (err: unknown) => {
-        assert.ok((err as Error).message.includes('ZeroAmount'));
-        return true;
-      });
+      await assert.rejects(
+        vault.write.deposit([0n], { account: player1.account }),
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('ZeroAmount'));
+          return true;
+        },
+      );
     });
 
     it('reverts when paused', async () => {
@@ -137,10 +146,13 @@ describe('CryptoDuelsVault', () => {
 
     it('reverts on zero amount', async () => {
       const { vault, player1 } = await withDepositsFixture();
-      await assert.rejects(vault.write.withdraw([0n], { account: player1.account }), (err: unknown) => {
-        assert.ok((err as Error).message.includes('ZeroAmount'));
-        return true;
-      });
+      await assert.rejects(
+        vault.write.withdraw([0n], { account: player1.account }),
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('ZeroAmount'));
+          return true;
+        },
+      );
     });
 
     it('reverts on insufficient balance', async () => {
@@ -324,7 +336,10 @@ describe('CryptoDuelsVault', () => {
         }),
         (err: unknown) => {
           const msg = (err as Error).message;
-          assert.ok(msg.includes('InsufficientBalance'), `Expected InsufficientBalance, got: ${msg}`);
+          assert.ok(
+            msg.includes('InsufficientBalance'),
+            `Expected InsufficientBalance, got: ${msg}`,
+          );
           // The revert encoding includes the player address as the first arg.
           // Verify it is p1, not p2 — confirms the p1 check is intact.
           assert.ok(
@@ -351,7 +366,10 @@ describe('CryptoDuelsVault', () => {
         }),
         (err: unknown) => {
           const msg = (err as Error).message;
-          assert.ok(msg.includes('InsufficientBalance'), `Expected InsufficientBalance, got: ${msg}`);
+          assert.ok(
+            msg.includes('InsufficientBalance'),
+            `Expected InsufficientBalance, got: ${msg}`,
+          );
           assert.ok(
             msg.toLowerCase().includes(player2.account.address.toLowerCase()),
             `Expected revert to mention p2=${player2.account.address}, got: ${msg}`,
@@ -449,7 +467,11 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, player1, player2 } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
 
       assert.equal(await vault.read.inDuel([player1.account.address]), false);
       assert.equal(await vault.read.inDuel([player2.account.address]), false);
@@ -458,7 +480,11 @@ describe('CryptoDuelsVault', () => {
     it('reduces totalEscrow to zero', async () => {
       const { vault, vrfCoordinator } = await withActiveDuelFixture();
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
       assert.equal(await vault.read.totalEscrow(), 0n);
     });
 
@@ -466,7 +492,11 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, publicClient } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      const hash = await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      const hash = await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
       const event = receipt.logs.find((log) => {
@@ -630,7 +660,11 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, feeRON, feeTreasury, feeOps } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
 
       // Tier 1: 5 USDC entry, pot = 10 USDC, fee = 10 * 400 / 10000 = 400000 (0.40 USDC)
       // feeRON = 400000 * 2000 / 10000 = 80000 (0.08 USDC)
@@ -649,7 +683,11 @@ describe('CryptoDuelsVault', () => {
       const { vault, usdc, vrfCoordinator, feeRON } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
 
       // Claim fees for RON receiver
       const balanceBefore = await usdc.read.balanceOf([feeRON.account.address]);
@@ -672,7 +710,11 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, feeRON, publicClient } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
 
       const hash = await vault.write.claimFees([feeRON.account.address]);
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -698,7 +740,11 @@ describe('CryptoDuelsVault', () => {
       await vault.write.setFeeReceiverOps([outsider.account.address]);
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
 
       // New ops wallet should have accumulated fees
       const newOpsFees = await vault.read.accumulatedFees([outsider.account.address]);
@@ -713,7 +759,11 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, player1 } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
 
       // pot = 10 USDC, fee = 0.40, prize = 9.60
       // 0.40 + 9.60 = 10.00 ✓
@@ -737,18 +787,24 @@ describe('CryptoDuelsVault', () => {
 
     it('setTier: reverts for tier 0', async () => {
       const { vault } = await deployFixture();
-      await assert.rejects(vault.write.setTier([0, parseUnits('5', 6), 400, true]), (err: unknown) => {
-        assert.ok((err as Error).message.includes('InvalidTier'));
-        return true;
-      });
+      await assert.rejects(
+        vault.write.setTier([0, parseUnits('5', 6), 400, true]),
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('InvalidTier'));
+          return true;
+        },
+      );
     });
 
     it('setTier: reverts for fee too high', async () => {
       const { vault } = await deployFixture();
-      await assert.rejects(vault.write.setTier([1, parseUnits('5', 6), 1001, true]), (err: unknown) => {
-        assert.ok((err as Error).message.includes('FeeBpsTooHigh'));
-        return true;
-      });
+      await assert.rejects(
+        vault.write.setTier([1, parseUnits('5', 6), 1001, true]),
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('FeeBpsTooHigh'));
+          return true;
+        },
+      );
     });
 
     it('setTier: reverts for non-admin', async () => {
@@ -798,14 +854,11 @@ describe('CryptoDuelsVault', () => {
     it('setFeeReceiverOps: reverts when given zero address', async () => {
       const { vault } = await deployFixture();
       const zeroAddress = '0x0000000000000000000000000000000000000000' as const;
-      await assert.rejects(
-        vault.write.setFeeReceiverOps([zeroAddress]),
-        (err: unknown) => {
-          const msg = (err as Error).message;
-          assert.ok(msg.includes('ZeroAddress'), `Expected ZeroAddress revert, got: ${msg}`);
-          return true;
-        },
-      );
+      await assert.rejects(vault.write.setFeeReceiverOps([zeroAddress]), (err: unknown) => {
+        const msg = (err as Error).message;
+        assert.ok(msg.includes('ZeroAddress'), `Expected ZeroAddress revert, got: ${msg}`);
+        return true;
+      });
     });
 
     it('pause/unpause: controls deposit and createDuel', async () => {
@@ -838,7 +891,12 @@ describe('CryptoDuelsVault', () => {
   describe('accounting invariant', () => {
     /** Helper: sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault) */
     // biome-ignore lint/suspicious/noExplicitAny: Hardhat viem contract instances lack stable exported types
-    async function checkInvariant(vault: any, usdc: any, players: string[], feeReceivers: string[]) {
+    async function checkInvariant(
+      vault: any,
+      usdc: any,
+      players: string[],
+      feeReceivers: string[],
+    ) {
       let sumBalances = 0n;
       for (const player of players) {
         sumBalances += await vault.read.balances([player]);
@@ -883,7 +941,11 @@ describe('CryptoDuelsVault', () => {
         await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
 
       await checkInvariant(
         vault,
@@ -898,7 +960,11 @@ describe('CryptoDuelsVault', () => {
         await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        0n,
+      ]);
 
       // Claim all fees
       await vault.write.claimFees([feeRON.account.address]);

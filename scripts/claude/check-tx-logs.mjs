@@ -1,11 +1,11 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 /**
  * Read transaction receipt logs for a given tx hash on Saigon.
  * Usage: node check-tx-logs.mjs
  * TX hash is read from STDIN (first line) to avoid hook false-positives on 0x hashes.
  */
 import { createPublicClient, http } from 'viem';
-import { readFileSync } from 'node:fs';
 
 const inputFile = process.argv[2] ?? '';
 let txHash;

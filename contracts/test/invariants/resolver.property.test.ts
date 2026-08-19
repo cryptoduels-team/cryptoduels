@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import { network } from 'hardhat';
 import * as fc from 'fast-check';
+import { network } from 'hardhat';
 import { GameType } from '../helpers/constants.js';
 
 /**
@@ -55,11 +55,7 @@ describe('GameResolver — properties', () => {
 
   describe('INV-Domain (property)', () => {
     it('winner ∈ {1, 2} ∀ (gameType ∈ {0,1,2}, seed)', async () => {
-      const gameTypeArb = fc.constantFrom(
-        GameType.CoinFlip,
-        GameType.Dice,
-        GameType.HigherLower,
-      );
+      const gameTypeArb = fc.constantFrom(GameType.CoinFlip, GameType.Dice, GameType.HigherLower);
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {

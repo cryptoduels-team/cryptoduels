@@ -19,10 +19,16 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { encodeEventTopics, encodeAbiParameters, type Log, type AbiEvent, type AbiParameter } from 'viem';
-import { VAULT_ADDRESS } from '../../../apps/worker/tests/bdd-helpers.js';
+import {
+  type AbiEvent,
+  type AbiParameter,
+  encodeAbiParameters,
+  encodeEventTopics,
+  type Log,
+} from 'viem';
 import { vaultAbi } from '../../../apps/worker/src/operator/abi.js';
+import { VAULT_ADDRESS } from '../../../apps/worker/tests/bdd-helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function makeMockLog(
@@ -57,14 +63,12 @@ function makeMockLog(
   );
   const data =
     nonIndexedInputs.length > 0
-      ? encodeAbiParameters(
-          nonIndexedInputs as readonly AbiParameter[],
-          nonIndexedValues,
-        )
+      ? encodeAbiParameters(nonIndexedInputs as readonly AbiParameter[], nonIndexedValues)
       : '0x';
 
   // Unique txHash per event name to avoid dedup collision across separate steps.
-  const txHash = ('0x' + Buffer.from(eventName, 'utf-8').toString('hex').padEnd(64, '00')) as `0x${string}`;
+  const txHash = ('0x' +
+    Buffer.from(eventName, 'utf-8').toString('hex').padEnd(64, '00')) as `0x${string}`;
 
   return {
     address: VAULT_ADDRESS,
@@ -129,35 +133,30 @@ function getDeliveryManager(world: BDDWorld) {
  * because viem's decodeEventLog (used internally) doesn't reliably include
  * indexed params in the decoded args for our mock logs.
  */
-When(
-  /se procesa evento DuelCreated$/,
-  async function (this: BDDWorld) {
-    const { handleDuelCreated } = await import(
-      '../../../apps/worker/src/events/commands/created.js'
-    );
+When(/se procesa evento DuelCreated$/, async function (this: BDDWorld) {
+  const { handleDuelCreated } = await import('../../../apps/worker/src/events/commands/created.js');
 
-    await handleDuelCreated(
-      {
-        duelId: 1n,
-        player1: '0x1111111111111111111111111111111111111111' as `0x${string}`,
-        player2: '0x2222222222222222222222222222222222222222' as `0x${string}`,
-        gameType: 0,
-        tierId: 1n,
-        entryAmount: 1_000000n,
-      } as any,
-      { txHash: '0xdcl01', logIndex: 0 },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      {
-        duelState: getDuelState(this) as any,
-        sessions: getSessions(this) as any,
-        bus: getBus(this),
-        deliveryManager: getDeliveryManager(this) as any,
-        publicClient: this.state.worker?.mockPublicClient?.getPublicClient() as any,
-        vaultAddress: VAULT_ADDRESS,
-      },
-    );
-  },
-);
+  await handleDuelCreated(
+    {
+      duelId: 1n,
+      player1: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+      player2: '0x2222222222222222222222222222222222222222' as `0x${string}`,
+      gameType: 0,
+      tierId: 1n,
+      entryAmount: 1_000000n,
+    } as any,
+    { txHash: '0xdcl01', logIndex: 0 },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    {
+      duelState: getDuelState(this) as any,
+      sessions: getSessions(this) as any,
+      bus: getBus(this),
+      deliveryManager: getDeliveryManager(this) as any,
+      publicClient: this.state.worker?.mockPublicClient?.getPublicClient() as any,
+      vaultAddress: VAULT_ADDRESS,
+    },
+  );
+});
 
 /**
  * Process a DuelResolved event through the production handler.
@@ -165,85 +164,73 @@ When(
  * Bypasses viem decodeEventLog (drops indexed params for anonymous ABI events)
  * and calls handleDuelResolved directly with properly typed args.
  */
-When(
-  /se procesa evento DuelResolved$/,
-  async function (this: BDDWorld) {
-    const { handleDuelResolved } = await import(
-      '../../../apps/worker/src/events/commands/resolved.js'
-    );
+When(/se procesa evento DuelResolved$/, async function (this: BDDWorld) {
+  const { handleDuelResolved } = await import(
+    '../../../apps/worker/src/events/commands/resolved.js'
+  );
 
-    await handleDuelResolved(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      {
-        duelId: 1n,
-        winner: '0x1111111111111111111111111111111111111111' as `0x${string}`,
-        seed: 42n,
-        gameType: 0,
-        prize: 2_000000n,
-        fee: 10000n,
-      } as any,
-      { txHash: '0xr001', logIndex: 0 },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      {
-        duelState: getDuelState(this) as any,
-        sessions: getSessions(this) as any,
-        matchmaking: this.state.worker?.matchmaking as any,
-        bus: getBus(this),
-        deliveryManager: getDeliveryManager(this) as any,
-      },
-    );
-  },
-);
+  await handleDuelResolved(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    {
+      duelId: 1n,
+      winner: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+      seed: 42n,
+      gameType: 0,
+      prize: 2_000000n,
+      fee: 10000n,
+    } as any,
+    { txHash: '0xr001', logIndex: 0 },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    {
+      duelState: getDuelState(this) as any,
+      sessions: getSessions(this) as any,
+      matchmaking: this.state.worker?.matchmaking as any,
+      bus: getBus(this),
+      deliveryManager: getDeliveryManager(this) as any,
+    },
+  );
+});
 
 /**
  * Process a Deposited event through the real EventProcessor.
  */
-When(
-  /se procesa evento Deposited$/,
-  async function (this: BDDWorld) {
-    const processor = getEventProcessor(this);
-    await processor.processLogs([
-      makeMockLog('Deposited', {
-        player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
-        amount: 100_000_000n,
-      }),
-    ]);
-  },
-);
+When(/se procesa evento Deposited$/, async function (this: BDDWorld) {
+  const processor = getEventProcessor(this);
+  await processor.processLogs([
+    makeMockLog('Deposited', {
+      player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+      amount: 100_000_000n,
+    }),
+  ]);
+});
 
 /**
  * Process a Withdrawn event through the real EventProcessor.
  */
-When(
-  /se procesa evento Withdrawn$/,
-  async function (this: BDDWorld) {
-    const processor = getEventProcessor(this);
-    await processor.processLogs([
-      makeMockLog('Withdrawn', {
-        player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
-        amount: 50_000_000n,
-      }),
-    ]);
-  },
-);
+When(/se procesa evento Withdrawn$/, async function (this: BDDWorld) {
+  const processor = getEventProcessor(this);
+  await processor.processLogs([
+    makeMockLog('Withdrawn', {
+      player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+      amount: 50_000_000n,
+    }),
+  ]);
+});
 
 /**
  * Process an unknown/unrecognized event through the real EventProcessor.
  */
-When(
-  /se procesa un evento desconocido$/,
-  async function (this: BDDWorld) {
-    const processor = getEventProcessor(this);
-    const mockLog = makeMockLog('Deposited', {
-      player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
-      amount: 1n,
-    });
-    mockLog.data = '0xdeadbeef' as `0x${string}`;
-    mockLog.topics = [] as typeof mockLog.topics;
+When(/se procesa un evento desconocido$/, async function (this: BDDWorld) {
+  const processor = getEventProcessor(this);
+  const mockLog = makeMockLog('Deposited', {
+    player: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+    amount: 1n,
+  });
+  mockLog.data = '0xdeadbeef' as `0x${string}`;
+  mockLog.topics = [] as typeof mockLog.topics;
 
-    await processor.processLogs([mockLog]);
-  },
-);
+  await processor.processLogs([mockLog]);
+});
 
 /**
  * Process a DuelCancelled event through the production handler.
@@ -251,42 +238,39 @@ When(
  * Bypasses viem decodeEventLog and calls handleDuelCancelled directly.
  * Requires a duel to already exist (created by a prior DuelCreated step).
  */
-When(
-  /se procesa evento DuelCancelled$/,
-  async function (this: BDDWorld) {
-    const { handleDuelCancelled } = await import(
-      '../../../apps/worker/src/events/commands/cancelled.js'
-    );
+When(/se procesa evento DuelCancelled$/, async function (this: BDDWorld) {
+  const { handleDuelCancelled } = await import(
+    '../../../apps/worker/src/events/commands/cancelled.js'
+  );
 
-    await handleDuelCancelled(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      {
-        duelId: 1n,
-      } as any,
-      { txHash: '0xcc01', logIndex: 0 },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      {
-        duelState: getDuelState(this) as any,
-        sessions: getSessions(this) as any,
-        matchmaking: this.state.worker?.matchmaking as any,
-        bus: getBus(this),
-        deliveryManager: getDeliveryManager(this) as any,
-      },
-    );
-  },
-);
+  await handleDuelCancelled(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    {
+      duelId: 1n,
+    } as any,
+    { txHash: '0xcc01', logIndex: 0 },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    {
+      duelState: getDuelState(this) as any,
+      sessions: getSessions(this) as any,
+      matchmaking: this.state.worker?.matchmaking as any,
+      bus: getBus(this),
+      deliveryManager: getDeliveryManager(this) as any,
+    },
+  );
+});
 
 /**
-  * Manually advance the checkpoint by setting the mock block number.
-  *
-  * NOTE: events-backfill.ts defines the same step with \d+ pattern.
-  * We use [0-9]+ here (functionally identical) but events-backfill.ts
-  * uses \d+. To avoid ambiguity, we remove this duplicate and let
-  * events-backfill.ts own the step entirely.
-  *
-  * This step is intentionally removed to avoid Cucumber ambiguity.
-  * The equivalent step is defined in events-backfill.ts.
-  */
+ * Manually advance the checkpoint by setting the mock block number.
+ *
+ * NOTE: events-backfill.ts defines the same step with \d+ pattern.
+ * We use [0-9]+ here (functionally identical) but events-backfill.ts
+ * uses \d+. To avoid ambiguity, we remove this duplicate and let
+ * events-backfill.ts own the step entirely.
+ *
+ * This step is intentionally removed to avoid Cucumber ambiguity.
+ * The equivalent step is defined in events-backfill.ts.
+ */
 
 // ── Type extension ──────────────────────────────────────────────────
 

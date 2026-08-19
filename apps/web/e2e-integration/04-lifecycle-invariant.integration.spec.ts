@@ -11,14 +11,14 @@
  */
 
 import { type Address, parseUnits } from 'viem';
-import { test, expect } from './fixtures/two-players';
-import { connectWalletUI } from './fixtures/wallet-mock';
 import {
   assertVaultInvariant,
   getUsdcBalance,
   getVaultBalance,
   publicClient,
 } from './fixtures/chain-helpers';
+import { expect, test } from './fixtures/two-players';
+import { connectWalletUI } from './fixtures/wallet-mock';
 
 const DEPOSIT = parseUnits('10', 6);
 

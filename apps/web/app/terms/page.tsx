@@ -15,21 +15,17 @@ export default function TermsPage() {
         </h1>
         <div className="space-y-6 text-text-secondary">
           <p className="text-pretty">
-            Al usar CryptoDuels, aceptas estos términos. CryptoDuels es una
-            plataforma de duelos P2P en la blockchain Ronin. Los resultados se
-            determinan mediante VRF (Verifiable Random Function) on-chain.
+            Al usar CryptoDuels, aceptas estos términos. CryptoDuels es una plataforma de duelos P2P
+            en la blockchain Ronin. Los resultados se determinan mediante VRF (Verifiable Random
+            Function) on-chain.
           </p>
-          <h2 className="font-display text-xl font-semibold text-text-primary">
-            Responsabilidad
-          </h2>
+          <h2 className="font-display text-xl font-semibold text-text-primary">Responsabilidad</h2>
           <ul className="list-disc space-y-2 pl-6">
             <li>Los resultados de los duelos son deterministas y verificables on-chain.</li>
             <li>No garantizamos disponibilidad continua del servicio.</li>
             <li>Las transacciones on-chain son irreversibles.</li>
           </ul>
-          <h2 className="font-display text-xl font-semibold text-text-primary">
-            Prohibiciones
-          </h2>
+          <h2 className="font-display text-xl font-semibold text-text-primary">Prohibiciones</h2>
           <ul className="list-disc space-y-2 pl-6">
             <li>No está permitido el uso de bots para manipular el matchmaking.</li>
             <li>No está permitido explotar vulnerabilidades del contrato.</li>

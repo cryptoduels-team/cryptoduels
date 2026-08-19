@@ -9,10 +9,10 @@
  *   - packages/shared/package.json MUST list viem as a dependency
  */
 
-import { describe, expect, it, test } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { describe, expect, it, test } from 'vitest';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '../../../..');
@@ -32,9 +32,9 @@ describe('build artifacts excluded from git', () => {
 });
 
 describe('viem dependency in shared package', () => {
-  const pkg = JSON.parse(
-    readFileSync(resolve(ROOT, 'packages/shared/package.json'), 'utf-8'),
-  ) as { dependencies?: Record<string, string> };
+  const pkg = JSON.parse(readFileSync(resolve(ROOT, 'packages/shared/package.json'), 'utf-8')) as {
+    dependencies?: Record<string, string>;
+  };
 
   it('viem is listed in dependencies', () => {
     // addresses.ts imports `import type { Address } from 'viem'`

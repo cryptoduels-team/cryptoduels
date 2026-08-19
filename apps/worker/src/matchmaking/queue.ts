@@ -17,8 +17,8 @@ import type {
   PlayerEntry,
 } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import { type CrossTierMatchContext, tryMatchTiered } from './cross-tier-match.js';
 import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
-import { tryMatchTiered, type CrossTierMatchContext } from './cross-tier-match.js';
 
 /** How long a disconnected player holds their queue position (ms) */
 const GRACE_PERIOD_MS = 15_000;

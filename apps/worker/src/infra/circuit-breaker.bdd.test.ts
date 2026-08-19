@@ -6,20 +6,21 @@
  * Production code: apps/worker/src/infra/circuit-breaker.ts
  */
 
-import { describe, it, expect, vi } from 'vitest';
-import {
-  CircuitBreaker,
-  CircuitOpenError,
-  type CircuitState,
-} from './circuit-breaker.js';
-
+import { describe, expect, it, vi } from 'vitest';
 import { backoffDelay } from './backoff.js';
+import { CircuitBreaker, CircuitOpenError, type CircuitState } from './circuit-breaker.js';
 
 // Helper: trip the circuit breaker N times.
 // Uses try/catch on the promise to properly handle the rejection.
 async function _trip(cb: CircuitBreaker, count: number): Promise<void> {
   for (let i = 0; i < count; i++) {
-    try { await cb.execute(async () => { throw new Error('fail'); }); } catch { /* consumed */ }
+    try {
+      await cb.execute(async () => {
+        throw new Error('fail');
+      });
+    } catch {
+      /* consumed */
+    }
   }
 }
 
@@ -36,7 +37,6 @@ const _makeCB = (overrides?: {
   new CircuitBreaker({ name: 'test', failureThreshold: 5, resetTimeoutMs: 30_000, ...overrides });
 
 describe('BDD Circuit Breaker — States and Transitions', () => {
-
   it('CB-01: starts in CLOSED', () => {
     const cb = _makeCB();
     expect(cb.currentState).toBe('CLOSED');
@@ -110,20 +110,29 @@ describe('BDD Circuit Breaker — States and Transitions', () => {
       name: 'test',
       failureThreshold: 2,
       isFailure: (err: unknown) => {
-        if (err instanceof Error && err.message === 'count-me') { counted++; return true; }
+        if (err instanceof Error && err.message === 'count-me') {
+          counted++;
+          return true;
+        }
         return false;
       },
     });
     // "other" → NOT counted (isFailure returns false)
-    const p1 = cb.execute(async () => { throw new Error('other'); });
+    const p1 = cb.execute(async () => {
+      throw new Error('other');
+    });
     await p1.catch(() => {});
     expect(counted).toBe(0);
     expect(cb.currentState).toBe('CLOSED');
     // "count-me" → counted
-    const p2 = cb.execute(async () => { throw new Error('count-me'); });
+    const p2 = cb.execute(async () => {
+      throw new Error('count-me');
+    });
     await p2.catch(() => {});
     expect(counted).toBe(1);
-    const p3 = cb.execute(async () => { throw new Error('count-me'); });
+    const p3 = cb.execute(async () => {
+      throw new Error('count-me');
+    });
     await p3.catch(() => {});
     expect(counted).toBe(2);
     expect(cb.currentState).toBe('OPEN'); // 2 >= 2

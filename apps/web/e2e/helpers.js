@@ -1,55 +1,54 @@
 import { expect } from '@playwright/test';
 /** Navigate to lobby and select a game mode + tier, then click search. */
 export async function startDuel(page, mode = 'instant', tierIndex = 0) {
-    await page.goto('/lobby');
-    // Select game mode
-    if (mode === 'chess') {
-        await page.getByRole('button', { name: /ajedrez/i }).click();
-    }
-    else if (mode === 'pong') {
-        await page.getByRole('button', { name: /pong/i }).click();
-    }
-    // instant is default, no click needed
-    // Select first tier.
-    // The `goto → click game mode → click tier → click search → waitForURL`
-    // chain walks the UI through an ordered state machine; each click depends
-    // on the previous interaction having fully rendered. async-parallel would
-    // race the clicks against the DOM and the navigation flow breaks.
-    const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-    // react-doctor-disable-next-line react-doctor/async-parallel
-    await tierGrid.getByRole('button').nth(tierIndex).click();
-    // Click search
-    await page.getByRole('button', { name: /buscar oponente/i }).click();
-    // Wait for matchmaking page
-    await page.waitForURL('**/matchmaking**');
+  await page.goto('/lobby');
+  // Select game mode
+  if (mode === 'chess') {
+    await page.getByRole('button', { name: /ajedrez/i }).click();
+  } else if (mode === 'pong') {
+    await page.getByRole('button', { name: /pong/i }).click();
+  }
+  // instant is default, no click needed
+  // Select first tier.
+  // The `goto → click game mode → click tier → click search → waitForURL`
+  // chain walks the UI through an ordered state machine; each click depends
+  // on the previous interaction having fully rendered. async-parallel would
+  // race the clicks against the DOM and the navigation flow breaks.
+  const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
+  // react-doctor-disable-next-line react-doctor/async-parallel
+  await tierGrid.getByRole('button').nth(tierIndex).click();
+  // Click search
+  await page.getByRole('button', { name: /buscar oponente/i }).click();
+  // Wait for matchmaking page
+  await page.waitForURL('**/matchmaking**');
 }
 /** Wait for matchmaking to complete and land on duel page. */
 export async function waitForDuel(page) {
-    // Matchmaking takes ~8s (5s search + 3s countdown)
-    await page.waitForURL('**/duel**', { timeout: 15_000 });
+  // Matchmaking takes ~8s (5s search + 3s countdown)
+  await page.waitForURL('**/duel**', { timeout: 15_000 });
 }
 /** Wait for duel result to appear. */
 export async function waitForResult(page) {
-    // VRF games show "¡Ganaste!" or "Perdiste" in ResultState.
-    // Skill games may also show "¡Victoria!" or "Derrota" in PongGame before transitioning.
-    await expect(page.getByText(/¡Ganaste!|Perdiste|¡Victoria!|Derrota/i).first()).toBeVisible({
-        timeout: 30_000,
-    });
+  // VRF games show "¡Ganaste!" or "Perdiste" in ResultState.
+  // Skill games may also show "¡Victoria!" or "Derrota" in PongGame before transitioning.
+  await expect(page.getByText(/¡Ganaste!|Perdiste|¡Victoria!|Derrota/i).first()).toBeVisible({
+    timeout: 30_000,
+  });
 }
 /** Connect the mock wallet via the floating nav. */
 export async function connectWallet(page) {
-    // Click connect button in nav — opens the ConnectWalletModal
-    const connectBtn = page.getByRole('button', { name: /conectar billetera/i });
-    if (await connectBtn.isVisible()) {
-        // Mock-wallet connect flow: each click drives the modal one step further
-        // (open → pick provider → wait for fake handshake). The awaits cannot be
-        // parallelised — `Ronin Wallet` only renders after the modal opens.
-        // react-doctor-disable-next-line react-doctor/async-parallel
-        await connectBtn.click();
-        // Click "Ronin Wallet" option inside the modal to trigger mock connection
-        await page.getByText('Ronin Wallet').click();
-        // Wait for mock connection (1.5s delay) — address appears in nav
-        await expect(page.getByText(/0x7a3F/i)).toBeVisible({ timeout: 5_000 });
-    }
+  // Click connect button in nav — opens the ConnectWalletModal
+  const connectBtn = page.getByRole('button', { name: /conectar billetera/i });
+  if (await connectBtn.isVisible()) {
+    // Mock-wallet connect flow: each click drives the modal one step further
+    // (open → pick provider → wait for fake handshake). The awaits cannot be
+    // parallelised — `Ronin Wallet` only renders after the modal opens.
+    // react-doctor-disable-next-line react-doctor/async-parallel
+    await connectBtn.click();
+    // Click "Ronin Wallet" option inside the modal to trigger mock connection
+    await page.getByText('Ronin Wallet').click();
+    // Wait for mock connection (1.5s delay) — address appears in nav
+    await expect(page.getByText(/0x7a3F/i)).toBeVisible({ timeout: 5_000 });
+  }
 }
 //# sourceMappingURL=helpers.js.map

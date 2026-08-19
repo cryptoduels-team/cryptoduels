@@ -23,33 +23,41 @@
  */
 import { parseUnits } from 'viem';
 import { getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
-import { assertInvariantPreservedSince, captureInvariantSnapshot, depositAsPlayerSaigon, } from './fixtures/saigon-actions';
+import {
+  assertInvariantPreservedSince,
+  captureInvariantSnapshot,
+  depositAsPlayerSaigon,
+} from './fixtures/saigon-actions';
 import { expect, saigonTest } from './fixtures/saigon-players';
+
 const DEPOSIT = parseUnits('10', 6); // 10 USDC
 saigonTest.describe('F2-P0 Saigon RED-2 · single-player deposit', () => {
-    // Saigon block time ~150 ms × finality confirmations + RPC roundtrips — wider
-    // than hardhat instant. 60 s covers approve + deposit + read deltas with
-    // headroom for transient RPC blips.
-    saigonTest.setTimeout(60_000);
-    saigonTest('player A deposits 10 USDC → vault balance += 10 USDC', async ({ playerA }) => {
-        // Snapshot the invariant baseline BEFORE any mutation. The delta-based
-        // assertion that follows is outcome-independent of any USDC orphan the
-        // Vault may already hold from prior testing — only what THIS test changes
-        // counts.
-        const snapshot = await captureInvariantSnapshot([playerA.address]);
-        // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-        const { approveTx, depositTx, depositBlock } = await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT);
-        expect(approveTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
-        expect(depositTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
-        // Block-pinned reads: balanceBefore at (depositBlock - 1), balanceAfter at
-        // depositBlock. Delta is exactly DEPOSIT regardless of concurrent VRF
-        // callbacks that may credit prize to playerA between wall-clock reads.
-        const balanceBefore = await getSaigonVaultBalance(playerA.address, depositBlock - 1n);
-        // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-        const balanceAfter = await getSaigonVaultBalance(playerA.address, depositBlock);
-        expect(balanceAfter - balanceBefore).toBe(DEPOSIT);
-        // Fund-safety invariant DELTA must hold after the deposit.
-        await assertInvariantPreservedSince(snapshot, [playerA.address]);
-    });
+  // Saigon block time ~150 ms × finality confirmations + RPC roundtrips — wider
+  // than hardhat instant. 60 s covers approve + deposit + read deltas with
+  // headroom for transient RPC blips.
+  saigonTest.setTimeout(60_000);
+  saigonTest('player A deposits 10 USDC → vault balance += 10 USDC', async ({ playerA }) => {
+    // Snapshot the invariant baseline BEFORE any mutation. The delta-based
+    // assertion that follows is outcome-independent of any USDC orphan the
+    // Vault may already hold from prior testing — only what THIS test changes
+    // counts.
+    const snapshot = await captureInvariantSnapshot([playerA.address]);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const { approveTx, depositTx, depositBlock } = await depositAsPlayerSaigon(
+      playerA.privateKey,
+      DEPOSIT,
+    );
+    expect(approveTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
+    expect(depositTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
+    // Block-pinned reads: balanceBefore at (depositBlock - 1), balanceAfter at
+    // depositBlock. Delta is exactly DEPOSIT regardless of concurrent VRF
+    // callbacks that may credit prize to playerA between wall-clock reads.
+    const balanceBefore = await getSaigonVaultBalance(playerA.address, depositBlock - 1n);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const balanceAfter = await getSaigonVaultBalance(playerA.address, depositBlock);
+    expect(balanceAfter - balanceBefore).toBe(DEPOSIT);
+    // Fund-safety invariant DELTA must hold after the deposit.
+    await assertInvariantPreservedSince(snapshot, [playerA.address]);
+  });
 });
 //# sourceMappingURL=02-single-deposit.saigon.integration.spec.js.map

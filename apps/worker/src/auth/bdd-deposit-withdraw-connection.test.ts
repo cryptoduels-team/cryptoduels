@@ -13,8 +13,8 @@
  * @module bdd-deposit-withdraw-connection
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatUnits, parseUnits } from 'viem';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootBDDVaultHelper } from '../../tests/bdd-helpers.js';
 import { TestableVault } from '../testable-vault.js';
 

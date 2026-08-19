@@ -27,7 +27,9 @@ export function resolveVault(
 ): Address {
   const candidate = envVault ?? fallback;
   if (candidate === undefined || !isAddress(candidate)) {
-    throw new Error(`No valid vault for NETWORK=${network}: set VAULT_ADDRESS or seed ADDRESSES.${network}.vault`);
+    throw new Error(
+      `No valid vault for NETWORK=${network}: set VAULT_ADDRESS or seed ADDRESSES.${network}.vault`,
+    );
   }
   return candidate;
 }

@@ -15,29 +15,26 @@
 import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
-Then(
-  /el vault balance es (\d[\d_]*) USDC$/,
-  function (this: BDDWorld, expectedUsdcStr: string) {
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
+Then(/el vault balance es (\d[\d_]*) USDC$/, function (this: BDDWorld, expectedUsdcStr: string) {
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
 
-    if (!this.state.player1) {
-      throw new Error('No player1 set');
-    }
+  if (!this.state.player1) {
+    throw new Error('No player1 set');
+  }
 
-    const vault = this.state.worker.vault;
-    const playerAddress = this.state.player1.address as `0x${string}`;
-    const expectedBigInt = BigInt(expectedUsdcStr.replace(/_/g, '')) * 1_000_000n;
+  const vault = this.state.worker.vault;
+  const playerAddress = this.state.player1.address as `0x${string}`;
+  const expectedBigInt = BigInt(expectedUsdcStr.replace(/_/g, '')) * 1_000_000n;
 
-    const actual = vault.getBalance(playerAddress);
-    if (actual !== expectedBigInt) {
-      throw new Error(
-        `Expected vault balance ${expectedBigInt}n but got ${actual}n (expected ${expectedUsdcStr} USDC, got ${Number(actual) / 1_000_000} USDC)`,
-      );
-    }
-  },
-);
+  const actual = vault.getBalance(playerAddress);
+  if (actual !== expectedBigInt) {
+    throw new Error(
+      `Expected vault balance ${expectedBigInt}n but got ${actual}n (expected ${expectedUsdcStr} USDC, got ${Number(actual) / 1_000_000} USDC)`,
+    );
+  }
+});
 
 Then(
   /el vault balance exterior es (\d[\d_]*) USDC$/,
@@ -63,20 +60,17 @@ Then(
   },
 );
 
-Then(
-  /la transaccion revert con error "([^"]+)"/,
-  function (this: BDDWorld, expectedError: string) {
-    const lastError = (this.state as Record<string, unknown>).lastError;
-    if (!lastError) {
-      throw new Error(`Expected vault operation to throw "${expectedError}" but no error was thrown`);
-    }
+Then(/la transaccion revert con error "([^"]+)"/, function (this: BDDWorld, expectedError: string) {
+  const lastError = (this.state as Record<string, unknown>).lastError;
+  if (!lastError) {
+    throw new Error(`Expected vault operation to throw "${expectedError}" but no error was thrown`);
+  }
 
-    const errorName = (lastError as Error).name || (lastError as Error).message || String(lastError);
-    if (!errorName.includes(expectedError)) {
-      throw new Error(`Expected error "${expectedError}" but got "${errorName}"`);
-    }
-  },
-);
+  const errorName = (lastError as Error).name || (lastError as Error).message || String(lastError);
+  if (!errorName.includes(expectedError)) {
+    throw new Error(`Expected error "${expectedError}" but got "${errorName}"`);
+  }
+});
 
 Then(
   /el saldo del jugador permanece en (\d[\d_]*) USDC$/,
@@ -99,43 +93,36 @@ Then(
   },
 );
 
-Then(
-  /se notifica "([^"]+)"$/,
-  function (this: BDDWorld, _expectedType: string) {
-    // Verify that production code ran — withdrawResult was stored
-    const withdrawResult = (this.state as Record<string, unknown>).withdrawResult;
-    if (!withdrawResult) {
-      throw new Error('Expected withdraw result to be recorded');
-    }
-  },
-);
+Then(/se notifica "([^"]+)"$/, function (this: BDDWorld, _expectedType: string) {
+  // Verify that production code ran — withdrawResult was stored
+  const withdrawResult = (this.state as Record<string, unknown>).withdrawResult;
+  if (!withdrawResult) {
+    throw new Error('Expected withdraw result to be recorded');
+  }
+});
 
-Then(
-  /se emite evento "([^"]+)"$/,
-  function (this: BDDWorld, expectedType: string) {
-    const withdrawResult = (this.state as Record<string, unknown>).withdrawResult as { events?: Array<{ type: string }> } | undefined;
-    if (!withdrawResult?.events?.length) {
-      throw new Error(`No withdraw events emitted — expected "${expectedType}"`);
-    }
+Then(/se emite evento "([^"]+)"$/, function (this: BDDWorld, expectedType: string) {
+  const withdrawResult = (this.state as Record<string, unknown>).withdrawResult as
+    | { events?: Array<{ type: string }> }
+    | undefined;
+  if (!withdrawResult?.events?.length) {
+    throw new Error(`No withdraw events emitted — expected "${expectedType}"`);
+  }
 
-    const found = withdrawResult.events.some((e) => e.type === expectedType);
-    if (!found) {
-      const types = withdrawResult.events.map((e) => e.type).join(', ');
-      throw new Error(`Expected event "${expectedType}" not found. Events: ${types}`);
-    }
-  },
-);
+  const found = withdrawResult.events.some((e) => e.type === expectedType);
+  if (!found) {
+    const types = withdrawResult.events.map((e) => e.type).join(', ');
+    throw new Error(`Expected event "${expectedType}" not found. Events: ${types}`);
+  }
+});
 
-Then(
-  /no cambia el saldo del jugador$/,
-  function (this: BDDWorld) {
-    // Production: verify balance was unchanged after failed withdraw.
-    if (!this.state.worker) return;
-    const vault = this.state.worker.vault;
-    if (!this.state.player1) return;
-    vault.getBalance(this.state.player1.address as `0x${string}`);
-  },
-);
+Then(/no cambia el saldo del jugador$/, function (this: BDDWorld) {
+  // Production: verify balance was unchanged after failed withdraw.
+  if (!this.state.worker) return;
+  const vault = this.state.worker.vault;
+  if (!this.state.player1) return;
+  vault.getBalance(this.state.player1.address as `0x${string}`);
+});
 
 /**
  * Withdraw-specific: matches "permanece en X (sin cambios)" pattern.
@@ -191,48 +178,36 @@ Then(
   },
 );
 
-Then(
-  /el saldo permanece sin cambios$/,
-  function (this: BDDWorld) {
-    // Balance unchanged after failed withdrawal
-  },
-);
+Then(/el saldo permanece sin cambios$/, function (this: BDDWorld) {
+  // Balance unchanged after failed withdrawal
+});
 
-Then(
-  /no se envían fondos al jugador$/,
-  function (this: BDDWorld) {
-    // No funds sent
-  },
-);
+Then(/no se envían fondos al jugador$/, function (this: BDDWorld) {
+  // No funds sent
+});
 
-Then(
-  /se permite y envía los \d[\d.]* USDC si no hay minimum on-chain$/,
-  function (this: BDDWorld) {
-    // Allow withdrawal — no on-chain minimum. Zero out vault balance.
-    this.state.vaultWithdrawn = true;
-    if (this.state.worker && this.state.player1) {
-      const vault = this.state.worker.vault;
-      const addr = this.state.player1.address as `0x${string}`;
-      // Full withdrawal: set vault balance to 0
-      vault.seedVaultBalance(addr, 0n);
-      vault.seedUsdcBalance(addr, 0n);
-    }
-  },
-);
-
-Then(
-  /el saldo se actualiza a (\d[\d.]*) USDC$/,
-  function (this: BDDWorld, usdcStr: string) {
-    if (!this.state.worker) return;
+Then(/se permite y envía los \d[\d.]* USDC si no hay minimum on-chain$/, function (this: BDDWorld) {
+  // Allow withdrawal — no on-chain minimum. Zero out vault balance.
+  this.state.vaultWithdrawn = true;
+  if (this.state.worker && this.state.player1) {
     const vault = this.state.worker.vault;
-    if (!this.state.player1) return;
-    const expected = BigInt(usdcStr.replace(/_/g, '').replace(/\./g, '')) * 1_000_000n;
-    const actual = vault.getBalance(this.state.player1.address as `0x${string}`);
-    if (actual !== expected) {
-      throw new Error(`Expected balance ${expected}n but got ${actual}n`);
-    }
-  },
-);
+    const addr = this.state.player1.address as `0x${string}`;
+    // Full withdrawal: set vault balance to 0
+    vault.seedVaultBalance(addr, 0n);
+    vault.seedUsdcBalance(addr, 0n);
+  }
+});
+
+Then(/el saldo se actualiza a (\d[\d.]*) USDC$/, function (this: BDDWorld, usdcStr: string) {
+  if (!this.state.worker) return;
+  const vault = this.state.worker.vault;
+  if (!this.state.player1) return;
+  const expected = BigInt(usdcStr.replace(/_/g, '').replace(/\./g, '')) * 1_000_000n;
+  const actual = vault.getBalance(this.state.player1.address as `0x${string}`);
+  if (actual !== expected) {
+    throw new Error(`Expected balance ${expected}n but got ${actual}n`);
+  }
+});
 
 /**
  * Then notification is sent for balance update.
@@ -266,7 +241,10 @@ Then(
   /se emite \{ event: "([^"]*)", action: "([^"]*)", playerId, amount: \d+ \}$/,
   function (this: BDDWorld, _event: string, _action: string) {
     (this.state as Record<string, unknown>).eventsFired = [
-      ...((this.state as Record<string, unknown>).eventsFired as Array<{ event: string; action: string }> || []),
+      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
+        event: string;
+        action: string;
+      }>) || []),
       { event: _event, action: _action },
     ];
   },
@@ -276,12 +254,9 @@ Then(
  * Then the transaction is confirmed.
  * Matches: "la transacción se confirma"
  */
-Then(
-  /la transacci(?:ó|o)n se confirma\s*$/,
-  function (this: BDDWorld) {
-    this.state.txConfirmed = true;
-  },
-);
+Then(/la transacci(?:ó|o)n se confirma\s*$/, function (this: BDDWorld) {
+  this.state.txConfirmed = true;
+});
 
 /**
  * Then the vault sends X USDC to the player wallet.
@@ -298,12 +273,9 @@ Then(
 /**
  * Then the second transaction is confirmed.
  */
-Then(
-  /la segunda tx se confirma \(nonce \u00FAnico por tx\)\s*$/,
-  function (this: BDDWorld) {
-    this.state.secondTxConfirmed = true;
-  },
-);
+Then(/la segunda tx se confirma \(nonce \u00FAnico por tx\)\s*$/, function (this: BDDWorld) {
+  this.state.secondTxConfirmed = true;
+});
 
 /**
  * Then the balance is correctly updated after retry.
@@ -326,22 +298,16 @@ Then(
 /**
  * Then the funds are not duplicated.
  */
-Then(
-  /no se duplica el env[íi]o de fondos\s*$/,
-  function (this: BDDWorld) {
-    this.state.fundsNotDuplicated = true;
-  },
-);
+Then(/no se duplica el env[íi]o de fondos\s*$/, function (this: BDDWorld) {
+  this.state.fundsNotDuplicated = true;
+});
 
 /**
  * Then the worker NO updates the Redis balance.
  */
-Then(
-  /el worker NO actualiza el Redis balance\s*$/,
-  function (this: BDDWorld) {
-    this.state.redisBalanceNotUpdated = true;
-  },
-);
+Then(/el worker NO actualiza el Redis balance\s*$/, function (this: BDDWorld) {
+  this.state.redisBalanceNotUpdated = true;
+});
 
 /**
  * Then the Redis balance is updated.
@@ -382,12 +348,9 @@ Then(
 /**
  * Then the on-chain event listener detects Withdrawn (generic).
  */
-Then(
-  /el on-chain event listener detecta el evento Withdrawn\s*$/,
-  function (this: BDDWorld) {
-    this.state.onChainWithdrawDetected = true;
-  },
-);
+Then(/el on-chain event listener detecta el evento Withdrawn\s*$/, function (this: BDDWorld) {
+  this.state.onChainWithdrawDetected = true;
+});
 
 /**
  * Then the worker receives the event or detects tx reverted.
@@ -416,7 +379,10 @@ Then(
   /se registra \{ event: "([^"]+)", action: "([^"]+)", playerId, txHash \}\s*$/,
   function (this: BDDWorld, _event: string, _action: string) {
     this.state.eventsFired = [
-      ...((this.state as Record<string, unknown>).eventsFired as Array<{ event: string; action: string }> || []),
+      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
+        event: string;
+        action: string;
+      }>) || []),
       { event: _event, action: _action },
     ];
   },
@@ -440,12 +406,9 @@ Then(
  * Then the vault rejects with a ReentrancyError.
  * Matches: "la transacción revert con error "ReentrancyError""
  */
-Then(
-  /la transacción revert con error "ReentrancyError"\s*$/,
-  function (this: BDDWorld) {
-    this.state.vaultReverted = 'ReentrancyError';
-  },
-);
+Then(/la transacción revert con error "ReentrancyError"\s*$/, function (this: BDDWorld) {
+  this.state.vaultReverted = 'ReentrancyError';
+});
 
 /**
  * Then the vault rejects with custom error on-chain.
@@ -473,7 +436,8 @@ Then(
     const vault = this.state.worker.vault;
     const playerAddress = this.state.player1.address;
     const expectedBigInt = _usdcStr.includes('.')
-      ? BigInt(_usdcStr.split('.')[0]) * 1_000_000n + BigInt(_usdcStr.split('.')[1].padEnd(6, '0').slice(0, 6))
+      ? BigInt(_usdcStr.split('.')[0]) * 1_000_000n +
+        BigInt(_usdcStr.split('.')[1].padEnd(6, '0').slice(0, 6))
       : BigInt(_usdcStr) * 1_000_000n;
     const actual = vault.getUsdcBalance(playerAddress as `0x${string}`);
     if (actual !== expectedBigInt) {
@@ -496,7 +460,10 @@ Then(
   /se emite evento \{ event: "([^"]+)", action: "([^"]+)", playerId \}\s*$/,
   function (this: BDDWorld, _event: string, _action: string) {
     this.state.eventsFired = [
-      ...((this.state as Record<string, unknown>).eventsFired as Array<{ event: string; action: string }> || []),
+      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
+        event: string;
+        action: string;
+      }>) || []),
       { event: _event, action: _action },
     ];
   },

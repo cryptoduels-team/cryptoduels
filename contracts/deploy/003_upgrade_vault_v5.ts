@@ -50,7 +50,9 @@ export default deployScript(
 
     console.log(`\nV5 post-upgrade init:`);
     console.log(`  Proxy:           ${vault.address}`);
-    console.log(`  initialFallback: ${initialFallback} wei (${Number(initialFallback) / 1e18} RON)`);
+    console.log(
+      `  initialFallback: ${initialFallback} wei (${Number(initialFallback) / 1e18} RON)`,
+    );
     console.log(`  Deployer:        ${deployer}`);
 
     // Call reinitializeV5 on the proxy. The rocketh execute helper resolves the

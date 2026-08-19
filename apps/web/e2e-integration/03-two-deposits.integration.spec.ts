@@ -17,9 +17,9 @@
  */
 
 import { parseUnits } from 'viem';
-import { test, expect } from './fixtures/two-players';
 import { depositAsPlayer } from './fixtures/chain-actions';
 import { assertVaultInvariant, getVaultBalance } from './fixtures/chain-helpers';
+import { expect, test } from './fixtures/two-players';
 
 const DEPOSIT_A = parseUnits('10', 6); // 10 USDC
 const DEPOSIT_B = parseUnits('25', 6); // 25 USDC
@@ -56,16 +56,10 @@ test.describe('F2-P0 RED-3 · two-player deposits', () => {
     expect(balanceBAfter - balanceBBefore).not.toBe(DEPOSIT_A);
 
     // Fund-safety invariant must hold with both players present.
-    await assertVaultInvariant(
-      [playerA.player.address, playerB.player.address],
-      [],
-    );
+    await assertVaultInvariant([playerA.player.address, playerB.player.address], []);
   });
 
-  test('parallel deposits — both succeed, invariant intact', async ({
-    playerA,
-    playerB,
-  }) => {
+  test('parallel deposits — both succeed, invariant intact', async ({ playerA, playerB }) => {
     // Same balance-read rationale as the previous test (see comment above).
     const balanceABefore = await getVaultBalance(playerA.player.address);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
@@ -86,9 +80,6 @@ test.describe('F2-P0 RED-3 · two-player deposits', () => {
     expect(balanceAAfter - balanceABefore).toBe(DEPOSIT_A);
     expect(balanceBAfter - balanceBBefore).toBe(DEPOSIT_B);
 
-    await assertVaultInvariant(
-      [playerA.player.address, playerB.player.address],
-      [],
-    );
+    await assertVaultInvariant([playerA.player.address, playerB.player.address], []);
   });
 });

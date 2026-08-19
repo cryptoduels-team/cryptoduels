@@ -21,39 +21,40 @@
  */
 import { expect, test } from '@playwright/test';
 import { getSaigonAddresses, saigonPublicClient } from './fixtures/chain-helpers.saigon';
+
 const SAIGON_CHAIN_ID = 202601;
 test.describe('F2-P0 Saigon RED-1 · stack reaches Saigon real', () => {
-    test('Saigon RPC responds with chainId 202601', async () => {
-        const chainId = await saigonPublicClient.getChainId();
-        expect(chainId).toBe(SAIGON_CHAIN_ID);
-    });
-    test('addresses are loaded from .env.integration.saigon', () => {
-        const addresses = getSaigonAddresses();
-        expect(addresses.vault).toMatch(/^0x[a-fA-F0-9]{40}$/);
-        expect(addresses.usdc).toMatch(/^0x[a-fA-F0-9]{40}$/);
-        expect(addresses.resolver).toMatch(/^0x[a-fA-F0-9]{40}$/);
-    });
-    test('vault contract is deployed on Saigon (has bytecode)', async () => {
-        const { vault } = getSaigonAddresses();
-        const bytecode = await saigonPublicClient.getCode({ address: vault });
-        expect(bytecode).toBeDefined();
-        expect(bytecode).not.toBe('0x');
-    });
-    test('official Saigon USDC has bytecode', async () => {
-        const { usdc } = getSaigonAddresses();
-        const bytecode = await saigonPublicClient.getCode({ address: usdc });
-        expect(bytecode).toBeDefined();
-        expect(bytecode).not.toBe('0x');
-    });
-    test('GameResolver has bytecode on Saigon', async () => {
-        const { resolver } = getSaigonAddresses();
-        const bytecode = await saigonPublicClient.getCode({ address: resolver });
-        expect(bytecode).toBeDefined();
-        expect(bytecode).not.toBe('0x');
-    });
-    test('frontend health: GET / returns 200', async ({ page }) => {
-        const response = await page.goto('/');
-        expect(response?.status()).toBe(200);
-    });
+  test('Saigon RPC responds with chainId 202601', async () => {
+    const chainId = await saigonPublicClient.getChainId();
+    expect(chainId).toBe(SAIGON_CHAIN_ID);
+  });
+  test('addresses are loaded from .env.integration.saigon', () => {
+    const addresses = getSaigonAddresses();
+    expect(addresses.vault).toMatch(/^0x[a-fA-F0-9]{40}$/);
+    expect(addresses.usdc).toMatch(/^0x[a-fA-F0-9]{40}$/);
+    expect(addresses.resolver).toMatch(/^0x[a-fA-F0-9]{40}$/);
+  });
+  test('vault contract is deployed on Saigon (has bytecode)', async () => {
+    const { vault } = getSaigonAddresses();
+    const bytecode = await saigonPublicClient.getCode({ address: vault });
+    expect(bytecode).toBeDefined();
+    expect(bytecode).not.toBe('0x');
+  });
+  test('official Saigon USDC has bytecode', async () => {
+    const { usdc } = getSaigonAddresses();
+    const bytecode = await saigonPublicClient.getCode({ address: usdc });
+    expect(bytecode).toBeDefined();
+    expect(bytecode).not.toBe('0x');
+  });
+  test('GameResolver has bytecode on Saigon', async () => {
+    const { resolver } = getSaigonAddresses();
+    const bytecode = await saigonPublicClient.getCode({ address: resolver });
+    expect(bytecode).toBeDefined();
+    expect(bytecode).not.toBe('0x');
+  });
+  test('frontend health: GET / returns 200', async ({ page }) => {
+    const response = await page.goto('/');
+    expect(response?.status()).toBe(200);
+  });
 });
 //# sourceMappingURL=01-stack-up.saigon.integration.spec.js.map

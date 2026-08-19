@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { xorSchema, xorPair } from './xor.js';
+import { xorPair, xorSchema } from './xor.js';
 
 describe('xorSchema', () => {
   it('passes when exactly one variant matches', () => {
@@ -40,10 +40,7 @@ describe('xorSchema', () => {
 
 describe('xorPair', () => {
   it('works like xorSchema with two schemas', () => {
-    const schema = xorPair(
-      z.object({ a: z.number() }),
-      z.object({ b: z.string() }),
-    );
+    const schema = xorPair(z.object({ a: z.number() }), z.object({ b: z.string() }));
 
     expect(schema.safeParse({ a: 1 }).success).toBe(true);
     expect(schema.safeParse({ b: 'x' }).success).toBe(true);

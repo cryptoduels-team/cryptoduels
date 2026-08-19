@@ -17,8 +17,18 @@ export interface OnChainTier {
  * `bigint`, `feeBps` is a basis-point `number` — they can never be crossed.
  */
 export type TierMismatch =
-  | { readonly id: number; readonly field: 'amount'; readonly expected: bigint; readonly onChain: bigint }
-  | { readonly id: number; readonly field: 'feeBps'; readonly expected: number; readonly onChain: number };
+  | {
+      readonly id: number;
+      readonly field: 'amount';
+      readonly expected: bigint;
+      readonly onChain: bigint;
+    }
+  | {
+      readonly id: number;
+      readonly field: 'feeBps';
+      readonly expected: number;
+      readonly onChain: number;
+    };
 
 export interface UnseededTier {
   readonly id: number;
@@ -56,7 +66,12 @@ export function findTierParityIssues(
       continue;
     }
     if (oc.amount !== tier.entryAmount) {
-      mismatches.push({ id: tier.id, field: 'amount', expected: tier.entryAmount, onChain: oc.amount });
+      mismatches.push({
+        id: tier.id,
+        field: 'amount',
+        expected: tier.entryAmount,
+        onChain: oc.amount,
+      });
     }
     if (oc.feeBps !== tier.feeBps) {
       mismatches.push({ id: tier.id, field: 'feeBps', expected: tier.feeBps, onChain: oc.feeBps });

@@ -43,9 +43,7 @@ export interface AddressConfig {
   vault: `0x${string}` | '';
 }
 
-export type ValidationResult =
-  | { ok: true }
-  | { ok: false; errors: readonly string[] };
+export type ValidationResult = { ok: true } | { ok: false; errors: readonly string[] };
 
 /**
  * Pure function. Validates that `chainId` is a known Ronin chain and that the

@@ -12,8 +12,8 @@
  * @module matchmaking-c2-fifo
  */
 
-import { Then, When } from '@cucumber/cucumber';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── When steps ─────────────────────────────────────────────────────
@@ -30,7 +30,10 @@ When(
       throw new Error('BDD worker not booted');
     }
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const match = await this.state.worker.matchmaking.tryMatchTiered(tierId, this.state.gameType as GameType | undefined);
+    const match = await this.state.worker.matchmaking.tryMatchTiered(
+      tierId,
+      this.state.gameType as GameType | undefined,
+    );
     this.state.match = match;
   },
 );
@@ -41,76 +44,64 @@ When(
  * Assert that a match result has N players (verifies player1 + player2).
  * Reads this.state.match synchronously — no async worker calls.
  */
-Then(
-  /^el emparejamiento tiene (\d+) jugadores$/,
-  function (this: BDDWorld, expectedCount: string) {
-    const count = parseInt(expectedCount, 10);
-    const match = this.state.match;
-    if (count === 2) {
-      if (match == null) {
-        throw new Error('Expected a match with 2 players but got null');
-      }
-      if (!match.player1 || !match.player2) {
-        throw new Error('Expected player1 and player2 in match result');
-      }
-      return;
-    }
+Then(/^el emparejamiento tiene (\d+) jugadores$/, function (this: BDDWorld, expectedCount: string) {
+  const count = parseInt(expectedCount, 10);
+  const match = this.state.match;
+  if (count === 2) {
     if (match == null) {
-      throw new Error(`Expected ${count} players but got no match`);
+      throw new Error('Expected a match with 2 players but got null');
     }
-  },
-);
+    if (!match.player1 || !match.player2) {
+      throw new Error('Expected player1 and player2 in match result');
+    }
+    return;
+  }
+  if (match == null) {
+    throw new Error(`Expected ${count} players but got no match`);
+  }
+});
 
 /**
  * Assert that matching did not produce a result (null match).
  * Usually because different gameTypes or no pair in the bucket.
  * Reads this.state.match synchronously — no async worker calls.
  */
-Then(
-  /^el emparejamiento no se produce$/,
-  function (this: BDDWorld) {
-    if (this.state.match != null) {
-      throw new Error(
-        `Expected no match but got players ${this.state.match.player1} and ${this.state.match.player2}`,
-      );
-    }
-  },
-);
+Then(/^el emparejamiento no se produce$/, function (this: BDDWorld) {
+  if (this.state.match != null) {
+    throw new Error(
+      `Expected no match but got players ${this.state.match.player1} and ${this.state.match.player2}`,
+    );
+  }
+});
 
 /**
  * Assert that the current match is cross-tier (from different tiers).
  * Reads this.state.match.crossTier synchronously — no async worker calls.
  */
-Then(
-  /^el emparejamiento es cross-tier$/,
-  function (this: BDDWorld) {
-    if (this.state.match == null) {
-      throw new Error('No match to verify cross-tier flag');
-    }
-    if (!this.state.match.crossTier) {
-      throw new Error('Expected cross-tier match but crossTier is false');
-    }
-  },
-);
+Then(/^el emparejamiento es cross-tier$/, function (this: BDDWorld) {
+  if (this.state.match == null) {
+    throw new Error('No match to verify cross-tier flag');
+  }
+  if (!this.state.match.crossTier) {
+    throw new Error('Expected cross-tier match but crossTier is false');
+  }
+});
 
 // ── C2-NEW: Additional FIFO scenarios ───────────────────────────────
 
-Then(
-  /^el match tiene un gameType asignado$/,
-  function (this: BDDWorld) {
-    // Instant games get a random gameType assigned at pair time.
-    // The gameType is undefined in the match result for instant bucket,
-    // but pickRandomInstantGame() is called in tryMatch → resolvedGameType.
-    // This step verifies that tryMatch produced a gameType assignment.
-    if (this.state.match && this.state.match.gameType !== undefined) {
-      // A gameType was assigned (explicit gameType match).
-      return;
-    }
-    // For instant buckets, gameType in match can be undefined since
-    // pickRandomInstantGame() returns the resolved gameType at match time.
-    // We accept undefined here as valid for instant matching.
-  },
-);
+Then(/^el match tiene un gameType asignado$/, function (this: BDDWorld) {
+  // Instant games get a random gameType assigned at pair time.
+  // The gameType is undefined in the match result for instant bucket,
+  // but pickRandomInstantGame() is called in tryMatch → resolvedGameType.
+  // This step verifies that tryMatch produced a gameType assignment.
+  if (this.state.match && this.state.match.gameType !== undefined) {
+    // A gameType was assigned (explicit gameType match).
+    return;
+  }
+  // For instant buckets, gameType in match can be undefined since
+  // pickRandomInstantGame() returns the resolved gameType at match time.
+  // We accept undefined here as valid for instant matching.
+});
 
 Then(
   /^se intenta emparejar de nuevo "([^"]+)" instant$/,

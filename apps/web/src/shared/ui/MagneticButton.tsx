@@ -1,7 +1,7 @@
 'use client';
 
 import { m, useMotionValue, useSpring, useTransform } from 'motion/react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 interface MagneticButtonProps {
   children: ReactNode;

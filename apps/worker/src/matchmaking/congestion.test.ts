@@ -18,7 +18,7 @@ describe('Congestion — SLO threshold', () => {
   // CA.1: alert emitted when maxWaitMs > queueTimeout * 0.8
   it('CA.1: alert emitted when maxWaitMs > queueTimeout * 0.8', () => {
     const queueTimeoutMs = 10_000; // 10s queue timeout
-    const maxWaitMs = 8_500;        // 8500ms > 8000ms (0.8 * 10000) → alert
+    const maxWaitMs = 8_500; // 8500ms > 8000ms (0.8 * 10000) → alert
 
     const shouldAlert = maxWaitMs > queueTimeoutMs * 0.8;
 
@@ -89,7 +89,7 @@ describe('Congestion — deduplication', () => {
         state.lastAlertByQueue.set(queueKey, nowMs);
         return true;
       }
-      return (nowMs - lastTime) >= alertWindowMs;
+      return nowMs - lastTime >= alertWindowMs;
     };
 
     // First alert — should send
@@ -135,8 +135,8 @@ describe('Congestion — proportional thresholds', () => {
 
     // Same wait time (10s): tier1 alerts (10s > 8s), tier2/tier3 no alert
     const waitMs = 10_000;
-    expect(waitMs > tierAlertThreshold(1)).toBe(true);   // tier 1: breach
-    expect(waitMs > tierAlertThreshold(2)).toBe(false);  // tier 2: no breach
-    expect(waitMs > tierAlertThreshold(3)).toBe(false);  // tier 3: no breach
+    expect(waitMs > tierAlertThreshold(1)).toBe(true); // tier 1: breach
+    expect(waitMs > tierAlertThreshold(2)).toBe(false); // tier 2: no breach
+    expect(waitMs > tierAlertThreshold(3)).toBe(false); // tier 3: no breach
   });
 });

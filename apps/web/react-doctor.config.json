@@ -45,10 +45,7 @@
         "rules": ["react-doctor/jsx-no-constructed-context-values"]
       },
       {
-        "files": [
-          "src/wallet/lib/error-logger.ts",
-          "src/matchmaking/ui/LiveMatchmaking.tsx"
-        ],
+        "files": ["src/wallet/lib/error-logger.ts", "src/matchmaking/ui/LiveMatchmaking.tsx"],
         "rules": ["react-doctor/no-event-handler"]
       }
     ]

@@ -1,8 +1,8 @@
-import type { UserConfig } from "rocketh/types";
-import * as deployExtension from "@rocketh/deploy";
-import * as proxyExtension from "@rocketh/proxy";
-import * as readExecuteExtension from "@rocketh/read-execute";
-import * as viemExtension from "@rocketh/viem";
+import * as deployExtension from '@rocketh/deploy';
+import * as proxyExtension from '@rocketh/proxy';
+import * as readExecuteExtension from '@rocketh/read-execute';
+import * as viemExtension from '@rocketh/viem';
+import type { UserConfig } from 'rocketh/types';
 
 // ─── Chain Configuration ─────────────────────────────────────────────
 
@@ -17,21 +17,21 @@ export const config = {
     2020: {
       info: {
         id: 2020,
-        name: "ronin",
-        nativeCurrency: { name: "RON", symbol: "RON", decimals: 18 },
+        name: 'ronin',
+        nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
         rpcUrls: {
-          default: { http: ["https://api.roninchain.com/rpc"] },
+          default: { http: ['https://api.roninchain.com/rpc'] },
         },
       },
     },
     202601: {
       info: {
         id: 202601,
-        name: "saigon",
-        nativeCurrency: { name: "RON", symbol: "RON", decimals: 18 },
+        name: 'saigon',
+        nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
         rpcUrls: {
           default: {
-            http: ["https://saigon-testnet.roninchain.com/rpc"],
+            http: ['https://saigon-testnet.roninchain.com/rpc'],
           },
         },
         testnet: true,
@@ -48,10 +48,11 @@ const extensions = {
   ...readExecuteExtension,
   ...viemExtension,
 };
+
 export { extensions };
 
 type Extensions = typeof extensions;
 type Accounts = typeof config.accounts;
 type Data = typeof config.data;
 
-export type { Extensions, Accounts, Data };
+export type { Accounts, Data, Extensions };

@@ -16,14 +16,7 @@
  *   sequences the invariant runs against.
  */
 
-import {
-  type Address,
-  createWalletClient,
-  type Hex,
-  http,
-  keccak256,
-  parseEventLogs,
-} from 'viem';
+import { type Address, createWalletClient, type Hex, http, keccak256, parseEventLogs } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { VRF_BOT_SALT } from '../../../../scripts/e2e-integration/lib/vrf-constants';
 import {

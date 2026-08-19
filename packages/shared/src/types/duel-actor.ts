@@ -1,4 +1,4 @@
-import { setup, createActor, type Actor } from 'xstate'
+import { type Actor, createActor, setup } from 'xstate';
 
 export const DuelLifecycleState = {
   IDLE: 'IDLE',
@@ -10,8 +10,8 @@ export const DuelLifecycleState = {
   CLAIMED: 'CLAIMED',
   CANCELLED: 'CANCELLED',
   REFUNDED: 'REFUNDED',
-} as const
-export type DuelLifecycleState = (typeof DuelLifecycleState)[keyof typeof DuelLifecycleState]
+} as const;
+export type DuelLifecycleState = (typeof DuelLifecycleState)[keyof typeof DuelLifecycleState];
 
 type DuelEvent =
   | { type: 'MATCH_FOUND' }
@@ -20,11 +20,11 @@ type DuelEvent =
   | { type: 'REQUEST_VRF' }
   | { type: 'VRF_FULFILLED' }
   | { type: 'CLAIM_PRIZE' }
-  | { type: 'CANCEL' }
+  | { type: 'CANCEL' };
 
 interface DuelContext {
-  duelId: string | null
-  winner: string | null
+  duelId: string | null;
+  winner: string | null;
 }
 
 /**
@@ -40,8 +40,8 @@ interface DuelContext {
  */
 const duelMachine = setup({
   types: {} as {
-    context: DuelContext
-    events: DuelEvent
+    context: DuelContext;
+    events: DuelEvent;
   },
 }).createMachine({
   id: 'duel',
@@ -79,12 +79,12 @@ const duelMachine = setup({
     [DuelLifecycleState.CANCELLED]: { type: 'final' },
     [DuelLifecycleState.REFUNDED]: { type: 'final' },
   },
-})
+});
 
 export function createDuelMachine() {
-  return duelMachine
+  return duelMachine;
 }
 
 export function createDuelActor(): Actor<typeof duelMachine> {
-  return createActor(duelMachine)
+  return createActor(duelMachine);
 }

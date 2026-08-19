@@ -1,8 +1,6 @@
 import { z } from 'zod';
 
-export function xorSchema<T extends readonly z.core.SomeType[]>(
-  schemas: T,
-): z.ZodXor<T> {
+export function xorSchema<T extends readonly z.core.SomeType[]>(schemas: T): z.ZodXor<T> {
   return z.xor(schemas);
 }
 

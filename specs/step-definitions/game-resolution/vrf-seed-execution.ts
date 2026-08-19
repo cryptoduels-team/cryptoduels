@@ -9,15 +9,15 @@
  * Post-resolution verifications están en vrf-resolver-then.ts.
  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import {
+  parseSeed,
   resolveCoinFlip,
   resolveDice,
   resolveHigherLower,
-  parseSeed,
 } from './vrf-seed-calculation.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
@@ -27,8 +27,8 @@ function requireWorker(world: BDDWorld) {
   if (!w) {
     throw new Error(
       'BDD worker not booted — run Before hook first. ' +
-      'Seed interpretation requires MockCreateDuelSaga.mockVrfCallback() ' +
-      'and TestableDuelState for verification.',
+        'Seed interpretation requires MockCreateDuelSaga.mockVrfCallback() ' +
+        'and TestableDuelState for verification.',
     );
   }
   return w;
@@ -55,9 +55,10 @@ When(
     }
 
     // Compute gameType-specific winner so mock resolves consistently.
-    const expectedWinner = resolveCoinFlip(seed) === 1
-      ? (this.state.duel.player1 as `0x${string}`)
-      : (this.state.duel.player2 as `0x${string}`);
+    const expectedWinner =
+      resolveCoinFlip(seed) === 1
+        ? (this.state.duel.player1 as `0x${string}`)
+        : (this.state.duel.player2 as `0x${string}`);
 
     // If the duel is already RESOLVED (from a previous When step),
     // create a fresh one so each seed gets its own resolution.
@@ -107,7 +108,7 @@ When(
       }
 
       // Verify vault balance for winner
-      const expectedPrize = this.state.duel.entryAmount * 97n / 100n;
+      const expectedPrize = (this.state.duel.entryAmount * 97n) / 100n;
       const vaultBalance = worker.vault.getBalance(expectedWinner);
       if (vaultBalance < expectedPrize) {
         throw new Error(
@@ -149,9 +150,10 @@ When(
       this.state.duel.status = 'ACTIVE' as any;
     }
 
-    const expectedWinner = resolveCoinFlip(seed) === 1
-      ? (this.state.duel.player1 as `0x${string}`)
-      : (this.state.duel.player2 as `0x${string}`);
+    const expectedWinner =
+      resolveCoinFlip(seed) === 1
+        ? (this.state.duel.player1 as `0x${string}`)
+        : (this.state.duel.player2 as `0x${string}`);
 
     const gameTypeEnum = this.state.duel.gameType as GameType;
     const result = await worker.mockSaga.mockVrfCallback(
@@ -206,9 +208,10 @@ When(
       this.state.duel.status = 'ACTIVE' as any;
     }
 
-    const expectedWinner = resolveDice(seed) === 1
-      ? (this.state.duel.player1 as `0x${string}`)
-      : (this.state.duel.player2 as `0x${string}`);
+    const expectedWinner =
+      resolveDice(seed) === 1
+        ? (this.state.duel.player1 as `0x${string}`)
+        : (this.state.duel.player2 as `0x${string}`);
 
     // If the duel is already RESOLVED, create a fresh one for this seed.
     const currentRecord = worker.duelState.getDuel(this.state.duel.duelId);
@@ -248,17 +251,18 @@ When(
       );
     }
 
-    const expectedPrize = this.state.duel.entryAmount * 97n / 100n;
+    const expectedPrize = (this.state.duel.entryAmount * 97n) / 100n;
     const vaultBalance = worker.vault.getBalance(expectedWinner);
 
     this.state.vrf.seed = seed;
     this.state.vrf.processed = true;
 
-    const winnerNum = expectedWinner === this.state.duel.player1
-      ? 1
-      : expectedWinner === this.state.duel.player2
-        ? 2
-        : 0;
+    const winnerNum =
+      expectedWinner === this.state.duel.player1
+        ? 1
+        : expectedWinner === this.state.duel.player2
+          ? 2
+          : 0;
     const p1 = Number(seed % 6n) + 1;
     const p2 = Number((seed >> 8n) % 6n) + 1;
     const tb = Number((seed >> 16n) % 2n);
@@ -292,9 +296,10 @@ When(
       this.state.duel.status = 'ACTIVE' as any;
     }
 
-    const expectedWinner = resolveHigherLower(seed) === 1
-      ? (this.state.duel.player1 as `0x${string}`)
-      : (this.state.duel.player2 as `0x${string}`);
+    const expectedWinner =
+      resolveHigherLower(seed) === 1
+        ? (this.state.duel.player1 as `0x${string}`)
+        : (this.state.duel.player2 as `0x${string}`);
 
     // If the duel is already RESOLVED, create a fresh one.
     const currentRecord = worker.duelState.getDuel(this.state.duel.duelId);
@@ -334,17 +339,18 @@ When(
       );
     }
 
-    const expectedPrize = this.state.duel.entryAmount * 97n / 100n;
+    const expectedPrize = (this.state.duel.entryAmount * 97n) / 100n;
     const vaultBalance = worker.vault.getBalance(expectedWinner);
 
     this.state.vrf.seed = seed;
     this.state.vrf.processed = true;
 
-    const winnerNum = expectedWinner === this.state.duel.player1
-      ? 1
-      : expectedWinner === this.state.duel.player2
-        ? 2
-        : 0;
+    const winnerNum =
+      expectedWinner === this.state.duel.player1
+        ? 1
+        : expectedWinner === this.state.duel.player2
+          ? 2
+          : 0;
     const p1 = Number(seed % 100n) + 1;
     const p2 = Number((seed >> 8n) % 100n) + 1;
     const tb = Number((seed >> 16n) % 2n);
@@ -381,9 +387,10 @@ When(
       this.state.duel.status = 'ACTIVE' as any;
     }
 
-    const expectedWinner = resolveDice(seed) === 1
-      ? (this.state.duel.player1 as `0x${string}`)
-      : (this.state.duel.player2 as `0x${string}`);
+    const expectedWinner =
+      resolveDice(seed) === 1
+        ? (this.state.duel.player1 as `0x${string}`)
+        : (this.state.duel.player2 as `0x${string}`);
 
     // If the duel is already RESOLVED, create a fresh one.
     const currentRecord = worker.duelState.getDuel(this.state.duel.duelId);

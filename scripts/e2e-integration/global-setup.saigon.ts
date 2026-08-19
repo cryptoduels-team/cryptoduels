@@ -6,14 +6,16 @@
  * (`--pk-env`), player RON balance pre-flight, and rollback on failure.
  */
 
-import { appendFileSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { type Address, createPublicClient, formatUnits, http } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
 // Relative path (not the `@cryptoduels/shared` alias) — `scripts/` is not a
 // pnpm workspace member so the alias does not resolve here. Verified empirically.
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses';
-import { type Address, createPublicClient, formatUnits, http } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { writeSaigonEnv } from './lib/saigon-env';
+import { assertOperatorRole, recoverStuckFixtures } from './lib/saigon-preflight-recovery';
 import {
   clearPidFile,
   ensurePortFree,
@@ -22,8 +24,6 @@ import {
   spawnDetached,
   waitForHttp,
 } from './lib/spawn-helpers';
-import { writeSaigonEnv } from './lib/saigon-env';
-import { assertOperatorRole, recoverStuckFixtures } from './lib/saigon-preflight-recovery';
 
 /* biome-ignore-all lint/suspicious/noConsole: setup orchestration trace */
 
@@ -204,24 +204,25 @@ export default async function globalSetupSaigon(): Promise<void> {
       },
     ] as const;
 
-    const [operatorRon, playerARon, playerBRon, playerAUsdc, playerBUsdc, vaultBytecode] = await Promise.all([
-      client.getBalance({ address: operatorAddress }),
-      client.getBalance({ address: playerAAddress }),
-      client.getBalance({ address: playerBAddress }),
-      client.readContract({
-        address: usdcAddress,
-        abi: erc20BalanceOfAbi,
-        functionName: 'balanceOf',
-        args: [playerAAddress],
-      }),
-      client.readContract({
-        address: usdcAddress,
-        abi: erc20BalanceOfAbi,
-        functionName: 'balanceOf',
-        args: [playerBAddress],
-      }),
-      client.getCode({ address: vaultAddress }),
-    ]);
+    const [operatorRon, playerARon, playerBRon, playerAUsdc, playerBUsdc, vaultBytecode] =
+      await Promise.all([
+        client.getBalance({ address: operatorAddress }),
+        client.getBalance({ address: playerAAddress }),
+        client.getBalance({ address: playerBAddress }),
+        client.readContract({
+          address: usdcAddress,
+          abi: erc20BalanceOfAbi,
+          functionName: 'balanceOf',
+          args: [playerAAddress],
+        }),
+        client.readContract({
+          address: usdcAddress,
+          abi: erc20BalanceOfAbi,
+          functionName: 'balanceOf',
+          args: [playerBAddress],
+        }),
+        client.getCode({ address: vaultAddress }),
+      ]);
 
     if (operatorRon < MIN_OPERATOR_RON) {
       throw new Error(

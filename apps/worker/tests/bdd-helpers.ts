@@ -1,47 +1,56 @@
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { IMatchmakingQueue, MatchResult } from '../src/infra/interfaces.js';
 import type { Log, PublicClient, WalletClient } from 'viem';
+import {
+  createMockConfig,
+  TestableSiweVerifier,
+} from '../../../specs/support/bdd-auth-fixtures.js';
+import { NonceManager } from '../src/auth/nonce.js';
 import type { Config } from '../src/config.js';
 import { DuelCreator } from '../src/duels/creator.js';
+// ── Capa 1 testable services (same-process BDD infrastructure) ───────────────
+import { TypedEventBus } from '../src/infra/event-bus.js';
+import type { IMatchmakingQueue, MatchResult } from '../src/infra/interfaces.js';
 import { MatchmakingQueue } from '../src/matchmaking/queue.js';
 import { RedisMatchmakingQueue } from '../src/matchmaking/redis-queue.js';
 import { NonceQueue } from '../src/operator/nonce-queue.js';
-import { createBDDMockRedis } from './bdd-mock-redis.js';
-import { NonceManager } from '../src/auth/nonce.js';
-import { createMockConfig, TestableSiweVerifier } from '../../../specs/support/bdd-auth-fixtures.js';
-// ── Capa 1 testable services (same-process BDD infrastructure) ───────────────
-import { TypedEventBus } from '../src/infra/event-bus.js';
-import { TestableSessionManager } from './bdd-session-manager.js';
 import { TestableDeliveryManager } from './bdd-delivery-manager.js';
-import { TestableDuelState, type DuelStatus } from './bdd-testable-duel-state.js';
-import { FakeSocket, createFakeSocket, type FakeSocketMessage } from './bdd-fake-ws.js';
+import { createFakeSocket, type FakeSocket, type FakeSocketMessage } from './bdd-fake-ws.js';
+import { createBDDMockRedis } from './bdd-mock-redis.js';
+import { TestableSessionManager } from './bdd-session-manager.js';
+import { type DuelStatus, TestableDuelState } from './bdd-testable-duel-state.js';
+
 // ── Capa 2: EventProcessor + TestableVault (auth deposit/withdraw) ──────────
 
-import { EventProcessor } from '../src/events/processor.js';
-import type { DuelStateManager } from '../src/duels/state.js';
-import type { SessionManager } from '../src/ws/sessions.js';
-import type { DeliveryManager } from '../src/ws/delivery-manager.js';
-import { TestableVault } from '../src/testable-vault.js';
-import { MockCreateDuelSaga } from './bdd-mock-saga.js';
+import { ChessBot } from '../src/chess/bot.js';
 // ── Capa 3: Chess/Pong game managers + bot ─────────────────────────────
 import { ChessGameManager } from '../src/chess/game-manager.js';
-import { ChessBot } from '../src/chess/bot.js';
+import type { DuelStateManager } from '../src/duels/state.js';
+import { EventProcessor } from '../src/events/processor.js';
 import { PongGameManager } from '../src/games/pong/game-manager.js';
+import { TestableVault } from '../src/testable-vault.js';
+import type { DeliveryManager } from '../src/ws/delivery-manager.js';
+import type { SessionManager } from '../src/ws/sessions.js';
+import { MockCreateDuelSaga } from './bdd-mock-saga.js';
 // ── EventListener + MockPublicClient (Capa 4: on-chain event subscription) ─
 
 import { EventListener } from '../src/events/listener.js';
-import { MockPublicClient } from '../src/testing/mock-public-client.js';
 import { InMemoryCheckpointStore } from '../src/infra/interfaces.js';
+import { MockPublicClient } from '../src/testing/mock-public-client.js';
 
 /** Vault contract address — used by EventProcessor for ABI decoding */
 const VAULT_ADDRESS = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 
 // ── Re-exports for BDD step definitions ─────────────────────────────────────
 
-export type { FakeSocket, FakeSocketMessage };
-export { createFakeSocket };
-export type { TestableSessionManager, TestableDeliveryManager, TestableDuelState, DuelStatus };
-export { EventProcessor, VAULT_ADDRESS };
+export type {
+  DuelStatus,
+  FakeSocket,
+  FakeSocketMessage,
+  TestableDeliveryManager,
+  TestableDuelState,
+  TestableSessionManager,
+};
+export { createFakeSocket, EventProcessor, VAULT_ADDRESS };
 
 // ── BDDWorker interface (A5) ────────────────────────────────────────────────
 
@@ -97,7 +106,7 @@ function mockPublicClient(): PublicClient {
 function mockWalletClient(): WalletClient {
   return {
     account: { address: '0x' + 'aa'.repeat(20) } as WalletClient['account'],
-    writeContract: async () => '0x' + 'ff'.repeat(32) as `0x${string}`,
+    writeContract: async () => ('0x' + 'ff'.repeat(32)) as `0x${string}`,
   } as unknown as WalletClient;
 }
 
@@ -116,7 +125,9 @@ export function resolveTierId(tierName: string): number {
   const key = tierName.trim() as keyof typeof TIER_NAMES;
   const id = TIER_NAMES[key];
   if (id === undefined) {
-    throw new Error(`Unknown tier: "${tierName}" — must be one of ${Object.keys(TIER_NAMES).join(', ')}`);
+    throw new Error(
+      `Unknown tier: "${tierName}" — must be one of ${Object.keys(TIER_NAMES).join(', ')}`,
+    );
   }
   return id;
 }
@@ -190,9 +201,9 @@ export function bootBDDWorker(): BDDWorker {
     mockPublicClient(),
     VAULT_ADDRESS,
     deliveryManager as unknown as DeliveryManager,
-    undefined,  // chessGameManager
-    undefined,  // pongGameManager
-    undefined,  // pongEndedGames
+    undefined, // chessGameManager
+    undefined, // pongGameManager
+    undefined, // pongEndedGames
   );
 
   // Capa 2: Mock saga for accept-bot BDD scenarios
@@ -201,7 +212,9 @@ export function bootBDDWorker(): BDDWorker {
   // Capa 3: Chess/Pong game managers for skill-game BDD scenarios
   const chessManager = new ChessGameManager(
     { chessTimeLimitMs: 60_000, chessMaxConcurrentGames: 20 },
-    async () => { /* no-op — BDD scenarios handle game end via duelState */ },
+    async () => {
+      /* no-op — BDD scenarios handle game end via duelState */
+    },
   );
   const chessBot = new ChessBot(chessManager, {
     chessBotDelayMinMs: 100,
@@ -219,9 +232,11 @@ export function bootBDDWorker(): BDDWorker {
   const checkpointStore = new InMemoryCheckpointStore();
   const eventListener = new EventListener(
     mockPubClient.getPublicClient(),
-    null,  // no WS client — BDD uses HTTP polling
+    null, // no WS client — BDD uses HTTP polling
     { eventsPollIntervalMs: 100 } as Config,
-    async (logs: Log[]) => { await eventProcessor.processLogs(logs); },
+    async (logs: Log[]) => {
+      await eventProcessor.processLogs(logs);
+    },
     checkpointStore,
   );
 
@@ -239,7 +254,9 @@ export function bootBDDWorker(): BDDWorker {
       chessBot.shutdown();
       pongManager.shutdown();
       pongEndedGames.clear();
-      if (eventListener) { (eventListener as any).stop?.(); }
+      if (eventListener) {
+        (eventListener as any).stop?.();
+      }
       await matchmaking.clear();
     },
     duelState,
@@ -340,7 +357,7 @@ const _mockConfig: BDDConfig = {
 function _mockSiweVerifier(): SiweVerifier {
   return {
     async verify(_messageStr: string, _signature: string, _expectedNonce: string) {
-      return { success: true, address: '0x' + '00'.repeat(20) as `0x${string}` };
+      return { success: true, address: ('0x' + '00'.repeat(20)) as `0x${string}` };
     },
   } as SiweVerifier;
 }
@@ -414,16 +431,24 @@ export function syncAuthToVault(
   vaultMinWithdraw?: number,
 ): void {
   if (typeof usdcBalance === 'number' && usdcBalance > 0) {
-    vault.seedUsdcBalance('0x0000000000000000000000000000000000000001' as `0x${string}`, BigInt(usdcBalance * 1_000_000));
+    vault.seedUsdcBalance(
+      '0x0000000000000000000000000000000000000001' as `0x${string}`,
+      BigInt(usdcBalance * 1_000_000),
+    );
   }
   if (typeof vaultBalance === 'number' && vaultBalance > 0) {
-    vault.seedVaultBalance('0x0000000000000000000000000000000000000001' as `0x${string}`, BigInt(vaultBalance * 1_000_000));
+    vault.seedVaultBalance(
+      '0x0000000000000000000000000000000000000001' as `0x${string}`,
+      BigInt(vaultBalance * 1_000_000),
+    );
   }
   if (hasActiveDuel === true) {
     vault.setPlayerInDuel('0x0000000000000000000000000000000000000001' as `0x${string}`, true);
   }
   if (typeof vaultMinWithdraw === 'number' && vaultMinWithdraw > 0) {
-    (vault as { minWithdrawAmount: bigint }).minWithdrawAmount = BigInt(vaultMinWithdraw * 1_000_000);
+    (vault as { minWithdrawAmount: bigint }).minWithdrawAmount = BigInt(
+      vaultMinWithdraw * 1_000_000,
+    );
   }
 }
 

@@ -18,117 +18,130 @@
  */
 import { parseUnits } from 'viem';
 import { getSaigonUsdcBalance, getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
-import { assertInvariantPreservedSince, captureInvariantSnapshot, } from './fixtures/saigon-actions';
-import { saigonUITest, expect } from './fixtures/saigon-players-ui';
+import { assertInvariantPreservedSince, captureInvariantSnapshot } from './fixtures/saigon-actions';
+import { expect, saigonUITest } from './fixtures/saigon-players-ui';
 import { connectWalletUI } from './fixtures/wallet-mock';
+
 // Tier 1 config (contracts/scripts/configure-tiers.ts): 1 USDC entry, 5% fee.
 // Mirrors the chain-only spec 04-full-duel.saigon so the delta math matches.
 const TIER_AMOUNT = parseUnits('1', 6);
 const TIER_FEE_BPS = 500n;
 saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)', () => {
-    // BLOCKED-BY: wagmi v2 + wallet-mock handshake bug (same as siblings).
-    // Setup fixes APPLIED 2026-05-18; root cause is wallet-mock vs wagmi
-    // provider semantics. Engram `tech-debt/integration-connect-handshake`.
-    // 2026-05-18: handshake bug FIXED (engram #1614) + spec drift FIXED (engram #1615).
-    // Saigon variant still requires PRIVATE_KEY_PLAYER_A/B in `.env.integration.saigon.secrets`
-    // and the deterministic addresses funded with tier-1 USDC on Saigon.
-    saigonUITest.skip(!process.env.PRIVATE_KEY_PLAYER_A || !process.env.PRIVATE_KEY_PLAYER_B, 'Set PRIVATE_KEY_PLAYER_A/B in .env.integration.saigon.secrets to run this Saigon UI spec.');
-    saigonUITest('full duel + invariant holds + winner withdraws + invariant still holds', async ({ playerA, playerB }) => {
-        saigonUITest.slow();
-        const players = [playerA.player.address, playerB.player.address];
-        const snapshot = await captureInvariantSnapshot(players);
-        // Per-player vault balance captured AFTER each deposit but BEFORE the match.
-        // The duel delta is asserted against this baseline (not absolutes) because
-        // the shared Saigon chain accumulates balance across specs/runs.
-        const preMatchVault = new Map();
-        await saigonUITest.step('Both deposit + match + resolve (preconditions)', async () => {
-            for (const { page, player } of [playerA, playerB]) {
-                // react-doctor-disable-next-line react-doctor/async-await-in-loop
-                await page.goto('/wallet/deposit');
-                await connectWalletUI(page, player);
-                await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
-                // Single click drives approve + deposit cascade in useDepositFlow.
-                // Saigon timeout doubled vs hardhat for real-chain tx finality.
-                await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
-                await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
-                    timeout: 120_000,
-                });
-                // Baseline for the outcome-independent duel-delta assertion below.
-                preMatchVault.set(player.address.toLowerCase(), await getSaigonVaultBalance(player.address));
-                // Client-side nav (NOT page.goto): a full reload unloads the page → the
-                // browser closes the authed WS with code 1001, churning the session right
-                // before matchmaking (engram tech-debt/ws-delivery-resilience). Clicking the
-                // FloatingNav link keeps the root WebSocketProvider mounted across the route.
-                await page.getByRole('link', { name: 'Lobby' }).click();
-                await page.waitForURL('**/lobby**');
-                // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
-                const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
-                await tierGrid.getByRole('radio').first().click();
-                await page.getByRole('button', { name: /buscar oponente/i }).click();
-            }
-            await Promise.all(
-            // Ronin VRF latency is validator-driven, 8s..~8.6min observed (engram
-            // discovery/sky-mavis-vrf-saigon-outage). 540s caps just under the worker
-            // DuelReaper's 600s emergency-cancel so a slow VRF still resolves first.
-            [playerA.page, playerB.page].map((page) => expect(page.getByText(/¡ganaste!|perdiste/i).first()).toBeVisible({
-                timeout: 540_000,
-            })));
+  // BLOCKED-BY: wagmi v2 + wallet-mock handshake bug (same as siblings).
+  // Setup fixes APPLIED 2026-05-18; root cause is wallet-mock vs wagmi
+  // provider semantics. Engram `tech-debt/integration-connect-handshake`.
+  // 2026-05-18: handshake bug FIXED (engram #1614) + spec drift FIXED (engram #1615).
+  // Saigon variant still requires PRIVATE_KEY_PLAYER_A/B in `.env.integration.saigon.secrets`
+  // and the deterministic addresses funded with tier-1 USDC on Saigon.
+  saigonUITest.skip(
+    !process.env.PRIVATE_KEY_PLAYER_A || !process.env.PRIVATE_KEY_PLAYER_B,
+    'Set PRIVATE_KEY_PLAYER_A/B in .env.integration.saigon.secrets to run this Saigon UI spec.',
+  );
+  saigonUITest(
+    'full duel + invariant holds + winner withdraws + invariant still holds',
+    async ({ playerA, playerB }) => {
+      saigonUITest.slow();
+      const players = [playerA.player.address, playerB.player.address];
+      const snapshot = await captureInvariantSnapshot(players);
+      // Per-player vault balance captured AFTER each deposit but BEFORE the match.
+      // The duel delta is asserted against this baseline (not absolutes) because
+      // the shared Saigon chain accumulates balance across specs/runs.
+      const preMatchVault = new Map();
+      await saigonUITest.step('Both deposit + match + resolve (preconditions)', async () => {
+        for (const { page, player } of [playerA, playerB]) {
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
+          await page.goto('/wallet/deposit');
+          await connectWalletUI(page, player);
+          await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
+          // Single click drives approve + deposit cascade in useDepositFlow.
+          // Saigon timeout doubled vs hardhat for real-chain tx finality.
+          await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
+          await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
+            timeout: 120_000,
+          });
+          // Baseline for the outcome-independent duel-delta assertion below.
+          preMatchVault.set(
+            player.address.toLowerCase(),
+            await getSaigonVaultBalance(player.address),
+          );
+          // Client-side nav (NOT page.goto): a full reload unloads the page → the
+          // browser closes the authed WS with code 1001, churning the session right
+          // before matchmaking (engram tech-debt/ws-delivery-resilience). Clicking the
+          // FloatingNav link keeps the root WebSocketProvider mounted across the route.
+          await page.getByRole('link', { name: 'Lobby' }).click();
+          await page.waitForURL('**/lobby**');
+          // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
+          const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+          await tierGrid.getByRole('radio').first().click();
+          await page.getByRole('button', { name: /buscar oponente/i }).click();
+        }
+        await Promise.all(
+          // Ronin VRF latency is validator-driven, 8s..~8.6min observed (engram
+          // discovery/sky-mavis-vrf-saigon-outage). 540s caps just under the worker
+          // DuelReaper's 600s emergency-cancel so a slow VRF still resolves first.
+          [playerA.page, playerB.page].map((page) =>
+            expect(page.getByText(/¡ganaste!|perdiste/i).first()).toBeVisible({
+              timeout: 540_000,
+            }),
+          ),
+        );
+      });
+      await saigonUITest.step('Invariant holds after duel resolution', async () => {
+        await assertInvariantPreservedSince(snapshot, players);
+      });
+      await saigonUITest.step('Duel applied the correct net delta to each player', async () => {
+        // VRF picks the winner, so assert the per-player vault DELTA shape
+        // (outcome-independent) against the pre-match baseline — NOT absolutes,
+        // which drift because the shared Saigon chain accumulates across runs.
+        const pot = TIER_AMOUNT * 2n;
+        const fee = (pot * TIER_FEE_BPS) / 10000n;
+        const prize = pot - fee;
+        const [balA, balB] = await Promise.all(players.map((p) => getSaigonVaultBalance(p)));
+        const deltaA = balA - (preMatchVault.get(playerA.player.address.toLowerCase()) ?? 0n);
+        const deltaB = balB - (preMatchVault.get(playerB.player.address.toLowerCase()) ?? 0n);
+        const [loserDelta, winnerDelta] = deltaA < deltaB ? [deltaA, deltaB] : [deltaB, deltaA];
+        // Loser forfeits the entry; winner takes the pot back minus the fee.
+        expect(loserDelta).toBe(-TIER_AMOUNT);
+        expect(winnerDelta).toBe(prize - TIER_AMOUNT);
+      });
+      await saigonUITest.step('Winner withdraws full vault balance to wallet', async () => {
+        const [balA, balB] = await Promise.all(players.map((p) => getSaigonVaultBalance(p)));
+        // Identify the winner by who GAINED vs the pre-match baseline, not by
+        // absolute balance — prior-run accumulation can make the loser's
+        // absolute balance the larger one.
+        const deltaA = balA - (preMatchVault.get(playerA.player.address.toLowerCase()) ?? 0n);
+        const deltaB = balB - (preMatchVault.get(playerB.player.address.toLowerCase()) ?? 0n);
+        const winner = deltaA > deltaB ? playerA : playerB;
+        const winnerAddress = winner.player.address;
+        const usdcBefore = await getSaigonUsdcBalance(winnerAddress);
+        // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+        const vaultBalance = await getSaigonVaultBalance(winnerAddress);
+        await winner.page.goto('/wallet/withdraw');
+        // The goto is a full reload → wagmi starts disconnected (noopStorage →
+        // isAuthorized=false), so usePlayerBalance has no `address`, the vault
+        // balance never loads, and the max/withdraw buttons stay disabled — the
+        // click then hangs until the test cap. Reconnect the wallet on the fresh
+        // page, mirroring the deposit step above (engram tech-debt/ws-delivery-resilience).
+        await connectWalletUI(winner.page, winner.player);
+        await winner.page
+          .getByRole('button', { name: /seleccionar monto máximo disponible/i })
+          .click();
+        await winner.page.getByRole('button', { name: /retirar.*usdc/i }).click();
+        // WithdrawPage uses the same single-button cascade; done state renders
+        // literal label "Retirado" (engram #1615 spec-drift fix).
+        await expect(winner.page.getByRole('button', { name: /^retirado$/i })).toBeVisible({
+          timeout: 120_000,
         });
-        await saigonUITest.step('Invariant holds after duel resolution', async () => {
-            await assertInvariantPreservedSince(snapshot, players);
-        });
-        await saigonUITest.step('Duel applied the correct net delta to each player', async () => {
-            // VRF picks the winner, so assert the per-player vault DELTA shape
-            // (outcome-independent) against the pre-match baseline — NOT absolutes,
-            // which drift because the shared Saigon chain accumulates across runs.
-            const pot = TIER_AMOUNT * 2n;
-            const fee = (pot * TIER_FEE_BPS) / 10000n;
-            const prize = pot - fee;
-            const [balA, balB] = await Promise.all(players.map((p) => getSaigonVaultBalance(p)));
-            const deltaA = balA - (preMatchVault.get(playerA.player.address.toLowerCase()) ?? 0n);
-            const deltaB = balB - (preMatchVault.get(playerB.player.address.toLowerCase()) ?? 0n);
-            const [loserDelta, winnerDelta] = deltaA < deltaB ? [deltaA, deltaB] : [deltaB, deltaA];
-            // Loser forfeits the entry; winner takes the pot back minus the fee.
-            expect(loserDelta).toBe(-TIER_AMOUNT);
-            expect(winnerDelta).toBe(prize - TIER_AMOUNT);
-        });
-        await saigonUITest.step('Winner withdraws full vault balance to wallet', async () => {
-            const [balA, balB] = await Promise.all(players.map((p) => getSaigonVaultBalance(p)));
-            // Identify the winner by who GAINED vs the pre-match baseline, not by
-            // absolute balance — prior-run accumulation can make the loser's
-            // absolute balance the larger one.
-            const deltaA = balA - (preMatchVault.get(playerA.player.address.toLowerCase()) ?? 0n);
-            const deltaB = balB - (preMatchVault.get(playerB.player.address.toLowerCase()) ?? 0n);
-            const winner = deltaA > deltaB ? playerA : playerB;
-            const winnerAddress = winner.player.address;
-            const usdcBefore = await getSaigonUsdcBalance(winnerAddress);
-            // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-            const vaultBalance = await getSaigonVaultBalance(winnerAddress);
-            await winner.page.goto('/wallet/withdraw');
-            // The goto is a full reload → wagmi starts disconnected (noopStorage →
-            // isAuthorized=false), so usePlayerBalance has no `address`, the vault
-            // balance never loads, and the max/withdraw buttons stay disabled — the
-            // click then hangs until the test cap. Reconnect the wallet on the fresh
-            // page, mirroring the deposit step above (engram tech-debt/ws-delivery-resilience).
-            await connectWalletUI(winner.page, winner.player);
-            await winner.page
-                .getByRole('button', { name: /seleccionar monto máximo disponible/i })
-                .click();
-            await winner.page.getByRole('button', { name: /retirar.*usdc/i }).click();
-            // WithdrawPage uses the same single-button cascade; done state renders
-            // literal label "Retirado" (engram #1615 spec-drift fix).
-            await expect(winner.page.getByRole('button', { name: /^retirado$/i })).toBeVisible({
-                timeout: 120_000,
-            });
-            const usdcAfter = await getSaigonUsdcBalance(winnerAddress);
-            // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-            const vaultAfter = await getSaigonVaultBalance(winnerAddress);
-            expect(usdcAfter - usdcBefore).toBe(vaultBalance);
-            expect(vaultAfter).toBe(0n);
-        });
-        await saigonUITest.step('Invariant STILL holds after withdraw', async () => {
-            await assertInvariantPreservedSince(snapshot, players);
-        });
-    });
+        const usdcAfter = await getSaigonUsdcBalance(winnerAddress);
+        // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+        const vaultAfter = await getSaigonVaultBalance(winnerAddress);
+        expect(usdcAfter - usdcBefore).toBe(vaultBalance);
+        expect(vaultAfter).toBe(0n);
+      });
+      await saigonUITest.step('Invariant STILL holds after withdraw', async () => {
+        await assertInvariantPreservedSince(snapshot, players);
+      });
+    },
+  );
 });
 //# sourceMappingURL=04-lifecycle-invariant.saigon.integration.spec.js.map

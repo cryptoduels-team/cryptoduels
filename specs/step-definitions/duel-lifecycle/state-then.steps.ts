@@ -7,8 +7,8 @@
  */
 
 import { Then } from '@cucumber/cucumber';
-import { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 import type { DuelStatus } from '../../../apps/worker/tests/bdd-helpers.js';
+import { type BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -16,8 +16,8 @@ function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
   if (!capa1 || !capa1.duelState) {
     throw new Error(
-      'testCapa1.duelState not available — '
-      + 'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
+      'testCapa1.duelState not available — ' +
+        'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
     );
   }
   return {
@@ -28,11 +28,11 @@ function requireCapa1(this: BDDWorld) {
 
 function toDuelLifecycleStatus(value: string): DuelLifecycleStatus {
   if (
-    value === DuelLifecycleStatus.WAITING
-    || value === DuelLifecycleStatus.MATCHED
-    || value === DuelLifecycleStatus.ACTIVE
-    || value === DuelLifecycleStatus.RESOLVED
-    || value === DuelLifecycleStatus.CANCELLED
+    value === DuelLifecycleStatus.WAITING ||
+    value === DuelLifecycleStatus.MATCHED ||
+    value === DuelLifecycleStatus.ACTIVE ||
+    value === DuelLifecycleStatus.RESOLVED ||
+    value === DuelLifecycleStatus.CANCELLED
   ) {
     return value;
   }
@@ -60,77 +60,67 @@ function validateTransition(from: string, to: string) {
 
 // ── Then steps (production-first only) ────────────────────────────────────
 
-Then(
-  /^el duelo transiciona a estado (\w+)\s*$/,
-  function (this: BDDWorld, toStr: string) {
-    const { scenario, duelState } = requireCapa1.call(this);
-    const prodStatus = toDuelLifecycleStatus(toStr);
+Then(/^el duelo transiciona a estado (\w+)\s*$/, function (this: BDDWorld, toStr: string) {
+  const { scenario, duelState } = requireCapa1.call(this);
+  const prodStatus = toDuelLifecycleStatus(toStr);
 
-    if (!this.state.duel) {
-      throw new Error('Cannot transition without active duel');
-    }
+  if (!this.state.duel) {
+    throw new Error('Cannot transition without active duel');
+  }
 
-    const currentStatus = this.state.duel.status
-      ?? duelState.getDuel(this.state.duel.duelId)?.status;
+  const currentStatus = this.state.duel.status ?? duelState.getDuel(this.state.duel.duelId)?.status;
 
-    if (currentStatus) {
-      validateTransition(currentStatus, prodStatus);
-    }
+  if (currentStatus) {
+    validateTransition(currentStatus, prodStatus);
+  }
 
-    // Production: set status via production code
-    scenario?.setDuelStatus(this.state.duel.duelId, prodStatus as DuelStatus);
-    const record = duelState.getDuel(this.state.duel.duelId);
-    if (record?.status !== prodStatus) {
-      throw new Error(
-        `Expected status "${prodStatus}" but production state is "${record?.status}"`,
-      );
-    }
-  },
-);
+  // Production: set status via production code
+  scenario?.setDuelStatus(this.state.duel.duelId, prodStatus as DuelStatus);
+  const record = duelState.getDuel(this.state.duel.duelId);
+  if (record?.status !== prodStatus) {
+    throw new Error(`Expected status "${prodStatus}" but production state is "${record?.status}"`);
+  }
+});
 
-Then(
-  /^se rechaza con InvalidTransitionError\s*$/,
-  function (this: BDDWorld) {
-    // Production code: verify status hasn't changed via testCapa1
-    if (this.state.testCapa1?.duelState && this.state.duel) {
-      const record = this.state.testCapa1.duelState.getDuel(this.state.duel.duelId);
-      if (record) {
-        // Duel exists in production — verify status hasn't changed
-        if (record.status !== toDuelLifecycleStatus(this.state.duel.status)) {
-          throw new Error(
-            `Expected status to remain "${this.state.duel.status}" after InvalidTransitionError but got "${record.status}"`,
-          );
-        }
-        return;
-      }
-    }
-  },
-);
-
-Then(
-  /^el estado permanece como (\w+)\s*$/,
-  function (this: BDDWorld, expectedStr: string) {
-    const { duelState } = requireCapa1.call(this);
-    const expectedStatus = toDuelLifecycleStatus(expectedStr);
-
-    if (!this.state.duel) {
-      throw new Error('Cannot verify status without active duel');
-    }
-
-    const record = duelState.getDuel(this.state.duel.duelId);
+Then(/^se rechaza con InvalidTransitionError\s*$/, function (this: BDDWorld) {
+  // Production code: verify status hasn't changed via testCapa1
+  if (this.state.testCapa1?.duelState && this.state.duel) {
+    const record = this.state.testCapa1.duelState.getDuel(this.state.duel.duelId);
     if (record) {
-      // Production code assertion
-      if (record.status !== expectedStatus) {
+      // Duel exists in production — verify status hasn't changed
+      if (record.status !== toDuelLifecycleStatus(this.state.duel.status)) {
         throw new Error(
-          `Expected status to remain "${expectedStatus}" but production state is "${record.status}"`,
+          `Expected status to remain "${this.state.duel.status}" after InvalidTransitionError but got "${record.status}"`,
         );
       }
       return;
     }
+  }
+});
 
-    throw new Error(`Cannot verify status: duel "${this.state.duel.duelId}" not found in production state`);
-  },
-);
+Then(/^el estado permanece como (\w+)\s*$/, function (this: BDDWorld, expectedStr: string) {
+  const { duelState } = requireCapa1.call(this);
+  const expectedStatus = toDuelLifecycleStatus(expectedStr);
+
+  if (!this.state.duel) {
+    throw new Error('Cannot verify status without active duel');
+  }
+
+  const record = duelState.getDuel(this.state.duel.duelId);
+  if (record) {
+    // Production code assertion
+    if (record.status !== expectedStatus) {
+      throw new Error(
+        `Expected status to remain "${expectedStatus}" but production state is "${record.status}"`,
+      );
+    }
+    return;
+  }
+
+  throw new Error(
+    `Cannot verify status: duel "${this.state.duel.duelId}" not found in production state`,
+  );
+});
 
 Then(
   /^el duelo transiciona de (\w+) a (\w+) \(on-chain es autoritativo\)\s*$/,

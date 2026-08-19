@@ -20,24 +20,29 @@ import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
 // ── Deterministic addresses ─────────────────────────────────────────
 
-const WHITE_ADDR: `0x${string}` = '0x' + 'aa'.repeat(20) as `0x${string}`;
-const BLACK_ADDR: `0x${string}` = '0x' + 'bb'.repeat(20) as `0x${string}`;
+const WHITE_ADDR: `0x${string}` = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+const BLACK_ADDR: `0x${string}` = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
 
 // ── Timestamp counter (deterministic per scenario) ──────────────────
 
 let _ts = 1_700_000_000_000n;
-function _tsBump(ms: number) { _ts += BigInt(ms); return _ts; }
-function _tsReset() { _ts = 1_700_000_000_000n; }
+function _tsBump(ms: number) {
+  _ts += BigInt(ms);
+  return _ts;
+}
+function _tsReset() {
+  _ts = 1_700_000_000_000n;
+}
 
 // ── Internal step-state keys ────────────────────────────────────────
 
 const _K = {
   EXP_INVALID: '_s_exp_invalid',
-  MOVE_SEQ:    '_s_move_seq',
-  REPLAY_H:    '_s_replay_h',
-  MOVE_RES:    '_s_move_result',
-  FEN_LAST:    '_s_fen_last',
-  TIMINGS:     '_s_timings',
+  MOVE_SEQ: '_s_move_seq',
+  REPLAY_H: '_s_replay_h',
+  MOVE_RES: '_s_move_result',
+  FEN_LAST: '_s_fen_last',
+  TIMINGS: '_s_timings',
 } as const;
 
 // ── Helpers (pure functions, no `this`) ─────────────────────────────
@@ -49,7 +54,7 @@ function _cv(intervals: number[]): number {
   const m = intervals.reduce((s, v) => s + v, 0) / n;
   if (m === 0) return 0;
   const v0 = intervals.reduce((s, v) => s + (v - m) ** 2, 0) / n;
-  return parseFloat((Math.sqrt(v0 * n / (n - 1)) / m).toFixed(4));
+  return parseFloat((Math.sqrt((v0 * n) / (n - 1)) / m).toFixed(4));
 }
 
 /** Assert actual ≈ expected within tolerance. Throws on mismatch. */
@@ -80,7 +85,7 @@ Given(
   function (this: { state: Record<string, unknown> }) {
     _tsReset();
     this.state._chess = new Chess();
-    this.state._rlog  = [];
+    this.state._rlog = [];
     this.state._mcount = 0;
     this.state.chessGameState = { duelId: 'CHESS-DUEL-001' };
   },
@@ -90,10 +95,12 @@ Given(
   /se aplican las jugadas del mate del escolatico/,
   function (this: { state: Record<string, unknown> }) {
     const chess = this.state._chess as Chess;
-    const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
-    const cs    = this.state as Record<string, unknown>;
+    const log = this.state._rlog as { move: string; fen: string; ts: number }[];
+    const cs = this.state as Record<string, unknown>;
     for (const m of ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']) {
-      if (!chess.move(m)) { throw new Error('Scholar Mate broken at ' + m); }
+      if (!chess.move(m)) {
+        throw new Error('Scholar Mate broken at ' + m);
+      }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
     }
@@ -128,13 +135,15 @@ Given(
   /la partida tiene (\d+) movimientos sin capturas ni movimientos de peon/,
   function (this: { state: Record<string, unknown> }, count: number) {
     const chess = (this.state._chess as Chess) || new Chess();
-    const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
-    const cs    = this.state as Record<string, unknown>;
+    const log = this.state._rlog as { move: string; fen: string; ts: number }[];
+    const cs = this.state as Record<string, unknown>;
     chess.load('K6k/8/8/8/8/8/8/8 w - - 0 1');
     const validMoves = ['a8b8', 'h8h7', 'b8a8', 'h7h8'];
     for (let i = 0; i < count; i++) {
       const m = validMoves[i % validMoves.length];
-      if (!chess.move(m)) { throw new Error('50-move move failed: ' + m); }
+      if (!chess.move(m)) {
+        throw new Error('50-move move failed: ' + m);
+      }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
     }
@@ -151,8 +160,8 @@ Given(
   /se aplican jugadas que repiten la posicion (\d+) veces/,
   function (this: { state: Record<string, unknown> }, reps: number) {
     const chess = (this.state._chess as Chess) || new Chess();
-    const log   = this.state._rlog as { move: string; fen: string; ts: number }[];
-    const cs    = this.state as Record<string, unknown>;
+    const log = this.state._rlog as { move: string; fen: string; ts: number }[];
+    const cs = this.state as Record<string, unknown>;
     chess.load('K6k/8/8/8/8/8/8/8 w - - 0 1');
     const cycleMoves = ['a8b8', 'h8h7', 'b8a8', 'h7h8'];
     for (let i = 0; i < reps * 4; i++) {
@@ -165,7 +174,14 @@ Given(
         return;
       }
     }
-    throw new Error('Expected ' + reps + '-fold repetition after ' + (reps * 4) + ' moves but did not occur. FEN: ' + chess.fen());
+    throw new Error(
+      'Expected ' +
+        reps +
+        '-fold repetition after ' +
+        reps * 4 +
+        ' moves but did not occur. FEN: ' +
+        chess.fen(),
+    );
   },
 );
 
@@ -178,11 +194,24 @@ Given(
   function (this: { state: Record<string, unknown> }, mc: number) {
     const chess = (this.state._chess as Chess) || new Chess();
     const cs = this.state as Record<string, unknown>;
-    const log = cs._rlog as { move: string; fen: string; ts: number }[] ?? [];
-    const opening = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'd2d4', 'e5d4', 'f3d2', 'f8c5'];
+    const log = (cs._rlog as { move: string; fen: string; ts: number }[]) ?? [];
+    const opening = [
+      'e2e4',
+      'e7e5',
+      'g1f3',
+      'b8c6',
+      'f1c4',
+      'g8f6',
+      'd2d4',
+      'e5d4',
+      'f3d2',
+      'f8c5',
+    ];
     for (let i = 0; i < mc; i++) {
       const m = opening[i % opening.length];
-      if (!chess.move(m)) { throw new Error('timeout move failed at move ' + i + ': ' + m); }
+      if (!chess.move(m)) {
+        throw new Error('timeout move failed at move ' + i + ': ' + m);
+      }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(5_000)) });
       cs._mcount = log.length;
     }
@@ -204,7 +233,7 @@ Given(
       this.state._rlog = [];
     }
     const log = (this.state._rlog as { move: string; fen: string; ts: number }[]) ?? [];
-    const cs  = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     for (const m of ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'd2d4', 'e5d4']) {
       log.push({ move: m, fen: '', ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
@@ -231,7 +260,9 @@ Given(
   /el jugador real (\d+) jugadas con tempo uniformes de (\d+) ms/,
   function (this: { state: Record<string, unknown> }, count: number, interval: number) {
     const intervals: number[] = [];
-    for (let i = 0; i < count; i++) { intervals.push(interval); }
+    for (let i = 0; i < count; i++) {
+      intervals.push(interval);
+    }
     this.state[_K.TIMINGS] = intervals;
   },
 );
@@ -240,21 +271,22 @@ Given(
 // 10. FALSE POSITIVE — human timing not flagged
 // ═══════════════════════════════════════════════════════════════════════
 
-Given(
-  /P1 no tiene patron de timing natural/,
-  function (this: { state: Record<string, unknown> }) {
-    // Human-like timing data (natural variability, not suspicious)
-    // The CV should be high (> 0.3) so anti-cheat does NOT flag P1
-    this.state[_K.TIMINGS] = [2400, 1800, 3100, 2200, 3700, 1500, 2900, 2100, 3400, 1700,
-      2600, 1300, 3200, 2000, 2800, 1900, 3600, 1400, 2500, 3000];
-  },
-);
+Given(/P1 no tiene patron de timing natural/, function (this: { state: Record<string, unknown> }) {
+  // Human-like timing data (natural variability, not suspicious)
+  // The CV should be high (> 0.3) so anti-cheat does NOT flag P1
+  this.state[_K.TIMINGS] = [
+    2400, 1800, 3100, 2200, 3700, 1500, 2900, 2100, 3400, 1700, 2600, 1300, 3200, 2000, 2800, 1900,
+    3600, 1400, 2500, 3000,
+  ];
+});
 
 Given(
   /el jugador tiene tiempos de respuesta naturales/,
   function (this: { state: Record<string, unknown> }) {
-    this.state[_K.TIMINGS] = [2400, 1800, 3100, 2200, 3700, 1500, 2900, 2100, 3400, 1700,
-      2600, 1300, 3200, 2000, 2800, 1900, 3600, 1400, 2500, 3000];
+    this.state[_K.TIMINGS] = [
+      2400, 1800, 3100, 2200, 3700, 1500, 2900, 2100, 3400, 1700, 2600, 1300, 3200, 2000, 2800,
+      1900, 3600, 1400, 2500, 3000,
+    ];
   },
 );
 
@@ -266,11 +298,16 @@ Given(
   /el tablero tiene solo (\d+) reyes \(re1,e8\)/,
   function (this: { state: Record<string, unknown> }, count: number) {
     const chess = (this.state._chess as Chess) || new Chess();
-    const log   = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
-    const cs    = this.state as Record<string, unknown>;
+    const log = (this.state._rlog as { move: string; fen: string; ts: number }[]) ?? [];
+    const cs = this.state as Record<string, unknown>;
     chess.load('4k3/8/8/8/8/8/8/4K3 w - - 0 1');
     this.state._chess = chess;
-    cs._result = { winner: null, reason: 'insufficient_material', replayLog: log, drawType: 'insufficient_material' };
+    cs._result = {
+      winner: null,
+      reason: 'insufficient_material',
+      replayLog: log,
+      drawType: 'insufficient_material',
+    };
   },
 );
 
@@ -278,13 +315,10 @@ Given(
 // 13. DRAW BY AGREEMENT — mutual draw offer
 // ═══════════════════════════════════════════════════════════════════════
 
-Given(
-  /P1 envía draw_offer/,
-  function (this: { state: Record<string, unknown> }) {
-    this.state._drawOffer = { from: WHITE_ADDR, accepted: false };
-    this.state.chessGameState = { duelId: 'CHESS-DUEL-001' };
-  },
-);
+Given(/P1 envía draw_offer/, function (this: { state: Record<string, unknown> }) {
+  this.state._drawOffer = { from: WHITE_ADDR, accepted: false };
+  this.state.chessGameState = { duelId: 'CHESS-DUEL-001' };
+});
 
 // ═══════════════════════════════════════════════════════════════════════
 // 14. ANTI-CHEAT — Engine detection (Stockfish)
@@ -396,7 +430,12 @@ Given(
   /P1 es marcado como "ENGINE_SUSPECTED" por el anti-cheat/,
   function (this: { state: Record<string, unknown> }) {
     const cs = this.state as Record<string, unknown>;
-    cs._antiCheatVerdict = { flagged: true, reason: 'engine_detected', playerId: WHITE_ADDR, confidence: 0.98 };
+    cs._antiCheatVerdict = {
+      flagged: true,
+      reason: 'engine_detected',
+      playerId: WHITE_ADDR,
+      confidence: 0.98,
+    };
   },
 );
 
@@ -409,7 +448,7 @@ Given(
   function (this: { state: Record<string, unknown> }) {
     _tsReset();
     this.state._chess = new Chess();
-    this.state._rlog  = [];
+    this.state._rlog = [];
     this.state._mcount = 0;
     this.state.chessGameState = { duelId: 'CHESS-DUEL-001' };
     const cs = this.state as Record<string, unknown>;
@@ -424,40 +463,44 @@ Given(
         status: DuelLifecycleStatus.ACTIVE,
         previousStatus: null,
       };
-      const capa1 = (cs.testCapa1 as { duelState: { addDuel: (...a: unknown[]) => void } } | null);
+      const capa1 = cs.testCapa1 as { duelState: { addDuel: (...a: unknown[]) => void } } | null;
       if (capa1?.duelState) {
-        capa1.duelState.addDuel('CHESS-DUEL-001', WHITE_ADDR, BLACK_ADDR, 3 as number, 1, 1_000_000n);
+        capa1.duelState.addDuel(
+          'CHESS-DUEL-001',
+          WHITE_ADDR,
+          BLACK_ADDR,
+          3 as number,
+          1,
+          1_000_000n,
+        );
       }
     }
   },
 );
 
-Given(
-  /un duelo Chess activo entre P1 y P2/,
-  function (this: { state: Record<string, unknown> }) {
-    _tsReset();
-    this.state._chess = new Chess();
-    this.state._rlog  = [];
-    this.state._mcount = 0;
-    const cs = this.state as Record<string, unknown>;
-    if (!cs.duel) {
-      cs.duel = {
-        duelId: 'CHESS-DUEL-001',
-        player1: WHITE_ADDR,
-        player2: BLACK_ADDR,
-        gameType: 3,
-        tierId: 1,
-        entryAmount: 1_000_000n,
-        status: DuelLifecycleStatus.ACTIVE,
-        previousStatus: null,
-      };
-      const capa1 = (cs.testCapa1 as { duelState: { addDuel: (...a: unknown[]) => void } } | null);
-      if (capa1?.duelState) {
-        capa1.duelState.addDuel('CHESS-DUEL-001', WHITE_ADDR, BLACK_ADDR, 3 as number, 1, 1_000_000n);
-      }
+Given(/un duelo Chess activo entre P1 y P2/, function (this: { state: Record<string, unknown> }) {
+  _tsReset();
+  this.state._chess = new Chess();
+  this.state._rlog = [];
+  this.state._mcount = 0;
+  const cs = this.state as Record<string, unknown>;
+  if (!cs.duel) {
+    cs.duel = {
+      duelId: 'CHESS-DUEL-001',
+      player1: WHITE_ADDR,
+      player2: BLACK_ADDR,
+      gameType: 3,
+      tierId: 1,
+      entryAmount: 1_000_000n,
+      status: DuelLifecycleStatus.ACTIVE,
+      previousStatus: null,
+    };
+    const capa1 = cs.testCapa1 as { duelState: { addDuel: (...a: unknown[]) => void } } | null;
+    if (capa1?.duelState) {
+      capa1.duelState.addDuel('CHESS-DUEL-001', WHITE_ADDR, BLACK_ADDR, 3 as number, 1, 1_000_000n);
     }
-  },
-);
+  }
+});
 
 Given(
   /la partida tiene (\d+) jugadas jugadas/,

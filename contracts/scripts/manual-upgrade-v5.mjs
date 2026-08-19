@@ -6,7 +6,7 @@
 // Or:                     node scripts/manual-upgrade-v5.mjs   (if no TS needed)
 
 import 'dotenv/config';
-import { createPublicClient, createWalletClient, http, parseEther, parseAbi } from 'viem';
+import { createPublicClient, createWalletClient, http, parseAbi, parseEther } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 const RPC = process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
@@ -20,7 +20,9 @@ if (!PRIVATE_KEY) {
   process.exit(1);
 }
 
-const account = privateKeyToAccount(PRIVATE_KEY.startsWith('0x') ? PRIVATE_KEY : `0x${PRIVATE_KEY}`);
+const account = privateKeyToAccount(
+  PRIVATE_KEY.startsWith('0x') ? PRIVATE_KEY : `0x${PRIVATE_KEY}`,
+);
 
 const saigon = {
   id: 202601,

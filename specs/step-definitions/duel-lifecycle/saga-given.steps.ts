@@ -5,12 +5,18 @@
  * Dual-mode pattern: production-first, BDD state for backward-compatible steps.
  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { Given } from '@cucumber/cucumber';
+import { createFakeSocket } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus as DLS } from '../../support/bdd-world-model.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { getOrCreate, addr, toDuelLifecycleStatus, seedVaultForDuel, DEFAULT_ENTRY_FEE } from './helpers.js';
-import { createFakeSocket } from '../../../apps/worker/tests/bdd-helpers.js';
+import {
+  addr,
+  DEFAULT_ENTRY_FEE,
+  getOrCreate,
+  seedVaultForDuel,
+  toDuelLifecycleStatus,
+} from './helpers.js';
 
 // ── Given steps — production-first ────────────────────────────────────────
 
@@ -19,71 +25,65 @@ import { createFakeSocket } from '../../../apps/worker/tests/bdd-helpers.js';
  * Production: register in duelState + emit DuelCreated on bus.
  * BDD: register in duel state as WAITING.
  */
-Given(
-  /^un jugador "([^"]*)" invocó createDuel\(\)$/,
-  function (this: BDDWorld, pid: string) {
-    const p1 = addr(this, pid);
-    const createdDuelId = getOrCreate(this, pid);
+Given(/^un jugador "([^"]*)" invocó createDuel\(\)$/, function (this: BDDWorld, pid: string) {
+  const p1 = addr(this, pid);
+  const createdDuelId = getOrCreate(this, pid);
 
-    // Production: register in TestableDuelState
-    if (this.state.testCapa1?.duelState) {
-      // Seed vault so mock saga can deposit escrow
-      seedVaultForDuel(this, p1, '0x0000000000000000000000000000000000000000', DEFAULT_ENTRY_FEE);
-      // Check if a duel already exists with a different ID
-      const existing = this.state.testCapa1.duelState.getDuel(this.state.duel?.duelId ?? '');
-      if (!existing) {
-        this.state.scenario?.addDuel(
-          createdDuelId,
-          p1 as `0x${string}`,
-          '0x0000000000000000000000000000000000000000' as `0x${string}`,
-          4,
-          1,
-          DEFAULT_ENTRY_FEE,
-        );
-      }
-      // Transition to WAITING (saga created duel is in WAITING state after DuelCreated)
-      this.state.scenario?.setDuelStatus(createdDuelId, DLS.WAITING);
-      // Production: emit DuelCreated event
-      if (this.state.testCapa1?.bus) {
-        this.recordChainEvent('DuelCreated', {
-          duelId: createdDuelId,
-          player1: p1,
-        });
-      }
-      // Also update BDD state for backward-compatible Then steps
-      if (!this.state.duel) {
-        this.createDuel(p1, '', 4, 1, 2_000_000n);
-      }
-      return;
+  // Production: register in TestableDuelState
+  if (this.state.testCapa1?.duelState) {
+    // Seed vault so mock saga can deposit escrow
+    seedVaultForDuel(this, p1, '0x0000000000000000000000000000000000000000', DEFAULT_ENTRY_FEE);
+    // Check if a duel already exists with a different ID
+    const existing = this.state.testCapa1.duelState.getDuel(this.state.duel?.duelId ?? '');
+    if (!existing) {
+      this.state.scenario?.addDuel(
+        createdDuelId,
+        p1 as `0x${string}`,
+        '0x0000000000000000000000000000000000000000' as `0x${string}`,
+        4,
+        1,
+        DEFAULT_ENTRY_FEE,
+      );
     }
+    // Transition to WAITING (saga created duel is in WAITING state after DuelCreated)
+    this.state.scenario?.setDuelStatus(createdDuelId, DLS.WAITING);
+    // Production: emit DuelCreated event
+    if (this.state.testCapa1?.bus) {
+      this.recordChainEvent('DuelCreated', {
+        duelId: createdDuelId,
+        player1: p1,
+      });
+    }
+    // Also update BDD state for backward-compatible Then steps
+    if (!this.state.duel) {
+      this.createDuel(p1, '', 4, 1, 2_000_000n);
+    }
+    return;
+  }
 
-    // BDD fallback (no testCapa1)
-    this.createDuel(p1, '', 4, 1, 2_000_000n);
-  },
-);
+  // BDD fallback (no testCapa1)
+  this.createDuel(p1, '', 4, 1, 2_000_000n);
+});
 
 /**
  * "un jugador 'X' con inDuel = true"
  * Production: check via sessionManager (if connected, inDuel applies).
  */
-Given(
-  /^un jugador "([^"]*)" con inDuel = true$/,
-  function (this: BDDWorld, pid: string) {
-    const pAddr = addr(this, pid);
+Given(/^un jugador "([^"]*)" con inDuel = true$/, function (this: BDDWorld, pid: string) {
+  const pAddr = addr(this, pid);
 
-    // Production: register in sessionManager
-    if (this.state.testCapa1?.sessionManager) {
-      const fakeSocket = createFakeSocket();
-      try {
-        this.state.scenario?.registerPlayer(pAddr as `0x${string}`, fakeSocket);
-      } catch {
-        // Session already exists — that's fine, inDuel state is set
-      }
+  // Production: register in sessionManager
+  if (this.state.testCapa1?.sessionManager) {
+    const fakeSocket = createFakeSocket();
+    try {
+      this.state.scenario?.registerPlayer(pAddr as `0x${string}`, fakeSocket);
+    } catch {
+      // Session already exists — that's fine, inDuel state is set
     }
+  }
 
-    this.state.inDuelState.locked = true;
-  },
-);
+  this.state.inDuelState.locked = true;
+});
 
 /**
  * "un duelo WAITING creado por 'X' (sin opponent aún)"
@@ -97,7 +97,12 @@ Given(
 
     // Production: register in TestableDuelState
     if (this.state.testCapa1?.duelState) {
-      seedVaultForDuel(this, pAddress, '0x0000000000000000000000000000000000000000', DEFAULT_ENTRY_FEE);
+      seedVaultForDuel(
+        this,
+        pAddress,
+        '0x0000000000000000000000000000000000000000',
+        DEFAULT_ENTRY_FEE,
+      );
       this.state.scenario?.addDuel(
         createdDuelId,
         pAddress as `0x${string}`,
@@ -144,7 +149,12 @@ Given(
       // TestableDuelState doesn't have a separate gameType/tier method,
       // so we use BDD fallback via createDuel (which updates the record)
       if (!this.state.testCapa1.duelState.getDuel(this.state.duel.duelId)) {
-        seedVaultForDuel(this, this.state.duel.player1, this.state.duel.player2, this.state.duel.entryAmount);
+        seedVaultForDuel(
+          this,
+          this.state.duel.player1,
+          this.state.duel.player2,
+          this.state.duel.entryAmount,
+        );
         this.state.scenario?.addDuel(
           this.state.duel.duelId,
           this.state.duel.player1 as `0x${string}`,
@@ -159,7 +169,13 @@ Given(
       this.state.scenario?.setDuelStatus(this.state.duel.duelId, this.state.duel.status as any);
     }
     if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000042', '', gameType, tierId, 2_000_000n);
+      this.createDuel(
+        '0x0000000000000000000000000000000000000042',
+        '',
+        gameType,
+        tierId,
+        2_000_000n,
+      );
     } else {
       this.state.duel.gameType = gameType;
       this.state.duel.tierId = tierId;
@@ -170,44 +186,38 @@ Given(
 /**
  * "matchmaking encontró 'X' como opponent" — production: register opponent in sessionManager.
  */
-Given(
-  /^el matchmaking encontró "([^"]*)" como opponent$/,
-  function (this: BDDWorld, opp: string) {
-    const oppAddr = addr(this, opp);
+Given(/^el matchmaking encontró "([^"]*)" como opponent$/, function (this: BDDWorld, opp: string) {
+  const oppAddr = addr(this, opp);
 
-    // Production: register opponent in sessionManager
-    if (this.state.testCapa1?.sessionManager) {
-      const fakeSocket = createFakeSocket();
-      try {
-        this.state.scenario?.registerPlayer(oppAddr as `0x${string}`, fakeSocket);
-      } catch {
-        // Session exists — fine
-      }
+  // Production: register opponent in sessionManager
+  if (this.state.testCapa1?.sessionManager) {
+    const fakeSocket = createFakeSocket();
+    try {
+      this.state.scenario?.registerPlayer(oppAddr as `0x${string}`, fakeSocket);
+    } catch {
+      // Session exists — fine
     }
+  }
 
-    // Update BDD state
-    if (this.state.duel) {
-      this.state.duel.player2 = getOrCreate(this, opp);
-    }
-  },
-);
+  // Update BDD state
+  if (this.state.duel) {
+    this.state.duel.player2 = getOrCreate(this, opp);
+  }
+});
 
 /**
  * "opponent 'X' desconectado de WS" — production: remove from sessionManager.
  */
-Given(
-  /^el opponent "([^"]*)" está desconectado de WS$/,
-  function (this: BDDWorld, opp: string) {
-    const oppAddr = addr(this, opp);
+Given(/^el opponent "([^"]*)" está desconectado de WS$/, function (this: BDDWorld, opp: string) {
+  const oppAddr = addr(this, opp);
 
-    // Production: remove from session (disconnected)
-    if (this.state.testCapa1?.sessionManager) {
-      this.state.testCapa1.sessionManager.remove(oppAddr as `0x${string}`);
-    }
+  // Production: remove from session (disconnected)
+  if (this.state.testCapa1?.sessionManager) {
+    this.state.testCapa1.sessionManager.remove(oppAddr as `0x${string}`);
+  }
 
-    this.state.notifications.push({ type: 'disconnect', payload: { player: opp } });
-  },
-);
+  this.state.notifications.push({ type: 'disconnect', payload: { player: opp } });
+});
 
 /**
  * "no hay opponent disponible" — mark BDD state (no-op for production).
@@ -219,12 +229,9 @@ Given(/^no hay opponent disponible en TIER_\d+$/, function (this: BDDWorld) {
 /**
  * "vault tiene saldo insuficiente" — mark saga error.
  */
-Given(
-  /^el vault tiene saldo insuficiente para payout$/,
-  function (this: BDDWorld) {
-    this.state.saga.errors.push('VAULT_INSUFFICIENT_LIQUIDITY');
-  },
-);
+Given(/^el vault tiene saldo insuficiente para payout$/, function (this: BDDWorld) {
+  this.state.saga.errors.push('VAULT_INSUFFICIENT_LIQUIDITY');
+});
 
 /**
  * "la saga ejecutó: approve, escrow, notify-match fallido (WS error)"
@@ -235,7 +242,14 @@ Given(
   function (this: BDDWorld) {
     // Establish an implicit duel so Then assertions work
     if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000020', '0x0000000000000000000000000000000000000021', 4, 1, DEFAULT_ENTRY_FEE, DLS.MATCHED);
+      this.createDuel(
+        '0x0000000000000000000000000000000000000020',
+        '0x0000000000000000000000000000000000000021',
+        4,
+        1,
+        DEFAULT_ENTRY_FEE,
+        DLS.MATCHED,
+      );
     }
 
     // Production: register in testCapa1 duelState
@@ -265,19 +279,16 @@ Given(
  * "el worker intenta leer evento DuelResolved on-chain"
  * Sets up VRF state for RPC failure / on-chain read scenario.
  */
-Given(
-  /^el worker intenta leer evento DuelResolved on-chain$/,
-  function (this: BDDWorld) {
-    // Production: read DuelResolved event via testCapa1 event listener
-    if (this.state.testCapa1?.duelState && this.state.duel) {
-      // Ensure the duel is ACTIVE (hasn't been resolved yet)
-      this.state.scenario?.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
-    }
-    // Mark VRF state: pending resolution, 0 rpc failures so far
-    this.state.vrf.pending = true;
-    this.state.vrf.rpcFailureCount = 0;
-  },
-);
+Given(/^el worker intenta leer evento DuelResolved on-chain$/, function (this: BDDWorld) {
+  // Production: read DuelResolved event via testCapa1 event listener
+  if (this.state.testCapa1?.duelState && this.state.duel) {
+    // Ensure the duel is ACTIVE (hasn't been resolved yet)
+    this.state.scenario?.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
+  }
+  // Mark VRF state: pending resolution, 0 rpc failures so far
+  this.state.vrf.pending = true;
+  this.state.vrf.rpcFailureCount = 0;
+});
 
 /**
  * "el duelo fue resuelto on-chain pero el worker no procesó el callback (RPC error)"
@@ -324,39 +335,29 @@ Given(
  * "un duelo en estado X"
  * Production: use TestableDuelState.
  */
-Given(
-  /^un duelo en estado (\w+)(?:\(.*?\))?$/,
-  function (this: BDDWorld, status: string) {
-    const targetStatus = toDuelLifecycleStatus(status);
-    const p1 = '0x0000000000000000000000000000000000000001' as `0x${string}`;
-    const p2 = '0x0000000000000000000000000000000000000002' as `0x${string}`;
+Given(/^un duelo en estado (\w+)(?:\(.*?\))?$/, function (this: BDDWorld, status: string) {
+  const targetStatus = toDuelLifecycleStatus(status);
+  const p1 = '0x0000000000000000000000000000000000000001' as `0x${string}`;
+  const p2 = '0x0000000000000000000000000000000000000002' as `0x${string}`;
 
-    // Ensure BDD state duel exists
-    if (!this.state.duel) {
-      this.createDuel(p1, p2, 4, 1, DEFAULT_ENTRY_FEE);
+  // Ensure BDD state duel exists
+  if (!this.state.duel) {
+    this.createDuel(p1, p2, 4, 1, DEFAULT_ENTRY_FEE);
+  }
+
+  // Production: register duel in TestableDuelState if not already there
+  if (this.state.testCapa1?.duelState && this.state.duel) {
+    const existing = this.state.testCapa1.duelState.getDuel(this.state.duel.duelId);
+    if (!existing) {
+      seedVaultForDuel(this, p1, p2, DEFAULT_ENTRY_FEE);
+      this.state.scenario?.addDuel(this.state.duel.duelId, p1, p2, 4, 1, DEFAULT_ENTRY_FEE);
     }
+    this.state.scenario?.setDuelStatus(this.state.duel.duelId, targetStatus);
+  }
 
-    // Production: register duel in TestableDuelState if not already there
-    if (this.state.testCapa1?.duelState && this.state.duel) {
-      const existing = this.state.testCapa1.duelState.getDuel(this.state.duel.duelId);
-      if (!existing) {
-        seedVaultForDuel(this, p1, p2, DEFAULT_ENTRY_FEE);
-        this.state.scenario?.addDuel(
-          this.state.duel.duelId,
-          p1,
-          p2,
-          4,
-          1,
-          DEFAULT_ENTRY_FEE,
-        );
-      }
-      this.state.scenario?.setDuelStatus(this.state.duel.duelId, targetStatus);
-    }
-
-    // Also update BDD state for compatibility
-    this.state.duel!.status = targetStatus;
-  },
-);
+  // Also update BDD state for compatibility
+  this.state.duel!.status = targetStatus;
+});
 
 /**
  * "creó duelo WAITING hace Ns sin opponent"
@@ -369,7 +370,14 @@ Given(
     if (this.state.testCapa1?.duelState) {
       // Check if a duel is already registered
       if (!this.state.duel) {
-        this.createDuel('0x0000000000000000000000000000000000000003', '', 4, 1, 2_000_000n, DLS.WAITING);
+        this.createDuel(
+          '0x0000000000000000000000000000000000000003',
+          '',
+          4,
+          1,
+          2_000_000n,
+          DLS.WAITING,
+        );
       }
       this.state.scenario?.setDuelStatus(this.state.duel!.duelId, DLS.WAITING);
       // BDD state already set by createDuel (5th arg)
@@ -378,7 +386,14 @@ Given(
 
     // BDD fallback (no testCapa1)
     if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000003', '', 4, 1, 2_000_000n, DLS.WAITING);
+      this.createDuel(
+        '0x0000000000000000000000000000000000000003',
+        '',
+        4,
+        1,
+        2_000_000n,
+        DLS.WAITING,
+      );
     }
   },
 );
@@ -402,7 +417,12 @@ Given(
     if (this.state.testCapa1?.duelState && this.state.duel) {
       const record = this.state.testCapa1.duelState.getDuel(this.state.duel.duelId);
       if (!record) {
-        seedVaultForDuel(this, pAddr, '0x0000000000000000000000000000000000000000', DEFAULT_ENTRY_FEE);
+        seedVaultForDuel(
+          this,
+          pAddr,
+          '0x0000000000000000000000000000000000000000',
+          DEFAULT_ENTRY_FEE,
+        );
         this.state.scenario?.addDuel(
           this.state.duel.duelId,
           pAddr as `0x${string}`,
@@ -424,7 +444,14 @@ Given(
   /^un duelo DUEL-ABC en estado CANCELLED \(cancelado hace (\d+) min\)$/,
   function (this: BDDWorld, _minutes: number) {
     if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000010', '0x0000000000000000000000000000000000000011', 4, 1, 2_000_000n, DLS.CANCELLED);
+      this.createDuel(
+        '0x0000000000000000000000000000000000000010',
+        '0x0000000000000000000000000000000000000011',
+        4,
+        1,
+        2_000_000n,
+        DLS.CANCELLED,
+      );
     }
     this.state.vrf.lateCallback = true;
   },
@@ -437,7 +464,14 @@ Given(
   /^un duelo CANCELLED \(cancelado hace (\d+) min\)$/,
   function (this: BDDWorld, _minutes: number) {
     if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000010', '0x0000000000000000000000000000000000000011', 4, 1, 2_000_000n, DLS.CANCELLED);
+      this.createDuel(
+        '0x0000000000000000000000000000000000000010',
+        '0x0000000000000000000000000000000000000011',
+        4,
+        1,
+        2_000_000n,
+        DLS.CANCELLED,
+      );
     }
     this.state.vrf.lateCallback = true;
   },
@@ -446,14 +480,11 @@ Given(
 /**
  * "on-chain vault dice que 'X' inDuel = true"
  */
-Given(
-  /^on-chain vault dice que "([^"]*)" inDuel = true$/,
-  function (this: BDDWorld, pid: string) {
-    getOrCreate(this, pid);
-    this.state.inDuelState.locked = true;
-    this.state.inDuelState.source = 'on-chain';
-  },
-);
+Given(/^on-chain vault dice que "([^"]*)" inDuel = true$/, function (this: BDDWorld, pid: string) {
+  getOrCreate(this, pid);
+  this.state.inDuelState.locked = true;
+  this.state.inDuelState.source = 'on-chain';
+});
 
 /**
  * "Redis tiene inDuel('X') = false (desincronizado)"
@@ -468,27 +499,34 @@ Given(
 /**
  * "un duelo DUEL-ABC en estado X"
  */
-Given(
-  /^un duelo DUEL-ABC en estado (\w+)$/,
-  function (this: BDDWorld, status: string) {
-    if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000006', '0x0000000000000000000000000000000000000007', 4, 1, 2_000_000n);
-    }
-    this.state.duel!.status = toDuelLifecycleStatus(status);
-  },
-);
+Given(/^un duelo DUEL-ABC en estado (\w+)$/, function (this: BDDWorld, status: string) {
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x0000000000000000000000000000000000000006',
+      '0x0000000000000000000000000000000000000007',
+      4,
+      1,
+      2_000_000n,
+    );
+  }
+  this.state.duel!.status = toDuelLifecycleStatus(status);
+});
 
 /**
  * "un duelo ACTIVE DUEL-XYZ"
  */
-Given(
-  /^un duelo ACTIVE DUEL-XYZ$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000008', '0x0000000000000000000000000000000000000009', 4, 1, 2_000_000n, DLS.ACTIVE);
-    }
-  },
-);
+Given(/^un duelo ACTIVE DUEL-XYZ$/, function (this: BDDWorld) {
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x0000000000000000000000000000000000000008',
+      '0x0000000000000000000000000000000000000009',
+      4,
+      1,
+      2_000_000n,
+      DLS.ACTIVE,
+    );
+  }
+});
 
 /**
  * "un duelo Pong activo ENTRE 'P1' y 'P2'"
@@ -505,14 +543,18 @@ Given(
 /**
  * "un activo activo (juego en curso)"
  */
-Given(
-  /^un duelo ACTIVE \(juego en Curso\)$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000012', '0x0000000000000000000000000000000000000013', 4, 1, 2_000_000n, DLS.ACTIVE);
-    }
-  },
-);
+Given(/^un duelo ACTIVE \(juego en Curso\)$/, function (this: BDDWorld) {
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x0000000000000000000000000000000000000012',
+      '0x0000000000000000000000000000000000000013',
+      4,
+      1,
+      2_000_000n,
+      DLS.ACTIVE,
+    );
+  }
+});
 
 /**
  * "un duelo WAITING creado por 'X' hace Ns (timeout expirado)"
@@ -521,7 +563,14 @@ Given(
   /^un duelo WAITING creado por "([^"]*)" hace (\d+)s \(timeout expirado\)$/,
   function (this: BDDWorld, _pid: string, _seconds: number) {
     if (!this.state.duel) {
-      this.createDuel('0x0000000000000000000000000000000000000014', '', 4, 1, 2_000_000n, DLS.WAITING);
+      this.createDuel(
+        '0x0000000000000000000000000000000000000014',
+        '',
+        4,
+        1,
+        2_000_000n,
+        DLS.WAITING,
+      );
     }
   },
 );
@@ -589,13 +638,35 @@ Given(
  */
 Given(
   /^el duelo \{ duelId: "([^"]+)", player1: "([^"]+)", player2: "([^"]+)", gameType: (\d+), tierId: (\d+), entryAmount: (\d+) \}$/,
-  function (this: BDDWorld, duelId: string, p1: string, p2: string, _gt: number, _tier: number, amount: number) {
+  function (
+    this: BDDWorld,
+    duelId: string,
+    p1: string,
+    p2: string,
+    _gt: number,
+    _tier: number,
+    amount: number,
+  ) {
     const p1Addr = addr(this, p1);
     const p2Addr = addr(this, p2);
-    this.createDuel(p1Addr as `0x${string}`, p2Addr as `0x${string}`, Number(_gt) as GameType, Number(_tier), BigInt(amount), DLS.WAITING);
+    this.createDuel(
+      p1Addr as `0x${string}`,
+      p2Addr as `0x${string}`,
+      Number(_gt) as GameType,
+      Number(_tier),
+      BigInt(amount),
+      DLS.WAITING,
+    );
     if (this.state.testCapa1?.duelState) {
       seedVaultForDuel(this, p1Addr, p2Addr, BigInt(amount));
-      this.state.scenario?.addDuel(String(duelId), p1Addr as `0x${string}`, p2Addr as `0x${string}`, Number(_gt) as GameType, Number(_tier), BigInt(amount));
+      this.state.scenario?.addDuel(
+        String(duelId),
+        p1Addr as `0x${string}`,
+        p2Addr as `0x${string}`,
+        Number(_gt) as GameType,
+        Number(_tier),
+        BigInt(amount),
+      );
     }
   },
 );
@@ -603,12 +674,9 @@ Given(
 /**
  * "el VRF seed se consumió on-chain"
  */
-Given(
-  /^el VRF seed se consumió on-chain$/,
-  function (this: BDDWorld) {
-    if (this.state.testCapa1?.duelState && this.state.duel) {
-      this.state.scenario?.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
-    }
-    this.recordChainEvent('vrf', { action: 'seed-consumed' });
-  },
-);
+Given(/^el VRF seed se consumió on-chain$/, function (this: BDDWorld) {
+  if (this.state.testCapa1?.duelState && this.state.duel) {
+    this.state.scenario?.setDuelStatus(this.state.duel.duelId, 'ACTIVE');
+  }
+  this.recordChainEvent('vrf', { action: 'seed-consumed' });
+});

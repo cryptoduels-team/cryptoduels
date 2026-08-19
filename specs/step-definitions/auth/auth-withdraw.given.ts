@@ -84,18 +84,15 @@ Given(
  * Given the player has an active duel with escrowed amount.
  * Matches: auth-withdraw.feature "el jugador tiene un duelo activo (inDuel = true, escrowed 2 USDC)"
  */
-Given(
-  /el jugador tiene un duelo activo \(inDuel = true\)$/,
-  function (this: BDDWorld) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    const vault = this.state.worker.vault;
-    if (!this.state.player1) {
-      const addr = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
-      this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-    }
-    vault.setPlayerInDuel(this.state.player1.address as `0x${string}`, true);
-  },
-);
+Given(/el jugador tiene un duelo activo \(inDuel = true\)$/, function (this: BDDWorld) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  const vault = this.state.worker.vault;
+  if (!this.state.player1) {
+    const addr = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
+  }
+  vault.setPlayerInDuel(this.state.player1.address as `0x${string}`, true);
+});
 
 Given(
   /el jugador tiene un duelo activo \(inDuel = true, escrowed (\d+) USDC\)$/,
@@ -151,17 +148,14 @@ Given(
  * Given a player with no balance.
  * Matches: "un jugador "player-42" con balance = 0 USDC"
  */
-Given(
-  /un jugador "([^"]+)" con balance = 0 USDC$/,
-  function (this: BDDWorld, _playerId: string) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    const vault = this.state.worker.vault;
-    const addr = ('0x' + 'ff'.repeat(20)) as `0x${string}`;
-    vault.seedUsdcBalance(addr, 0n);
-    vault.seedVaultBalance(addr, 0n);
-    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-  },
-);
+Given(/un jugador "([^"]+)" con balance = 0 USDC$/, function (this: BDDWorld, _playerId: string) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  const vault = this.state.worker.vault;
+  const addr = ('0x' + 'ff'.repeat(20)) as `0x${string}`;
+  vault.seedUsdcBalance(addr, 0n);
+  vault.seedVaultBalance(addr, 0n);
+  this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
+});
 
 /**
  * Given a USDC balance value.
@@ -185,23 +179,17 @@ Given(
  * Given the vault has an on-chain balance.
  * Matches: "el vault tiene balance = 100 USDC on-chain"
  */
-Given(
-  /el vault tiene balance = (\d+) USDC on-chain$/,
-  function (this: BDDWorld, usdcStr: string) {
-    this.state.vaultOnChainBalance = BigInt(usdcStr) * 1_000_000n;
-  },
-);
+Given(/el vault tiene balance = (\d+) USDC on-chain$/, function (this: BDDWorld, usdcStr: string) {
+  this.state.vaultOnChainBalance = BigInt(usdcStr) * 1_000_000n;
+});
 
 /**
  * Given a specific on-chain balance.
  * Matches: "el joueur a on-chain balanse de 25 USDC"
  */
-Given(
-  /el joueur a on-chain balanse de (\d+) USDC$/,
-  function (this: BDDWorld, usdcStr: string) {
-    this.state.onChainBalance = BigInt(usdcStr) * 1_000_000n;
-  },
-);
+Given(/el joueur a on-chain balanse de (\d+) USDC$/, function (this: BDDWorld, usdcStr: string) {
+  this.state.onChainBalance = BigInt(usdcStr) * 1_000_000n;
+});
 
 /**
  * Given a USDC balance outside the vault.

@@ -3,7 +3,7 @@
  * Check player vault balances on Saigon using hardcoded test addresses
  * (public addresses from globalSetup logs — no private keys).
  */
-import { createPublicClient, http, formatUnits } from 'viem';
+import { createPublicClient, formatUnits, http } from 'viem';
 
 // From globalSetup.saigon logs (public addresses only, no keys):
 const VAULT = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
@@ -22,18 +22,67 @@ const client = createPublicClient({
   transport: http('https://saigon-testnet.roninchain.com/rpc'),
 });
 
-const balanceOfAbi = [{ inputs: [{ name: 'account', type: 'address' }], name: 'balanceOf', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' }];
-const vaultBalAbi = [{ inputs: [{ name: '', type: 'address' }], name: 'balances', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' }];
-const escrowAbi = [{ inputs: [], name: 'totalEscrow', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' }];
+const balanceOfAbi = [
+  {
+    inputs: [{ name: 'account', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+];
+const vaultBalAbi = [
+  {
+    inputs: [{ name: '', type: 'address' }],
+    name: 'balances',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+];
+const escrowAbi = [
+  {
+    inputs: [],
+    name: 'totalEscrow',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+];
 
 const block = await client.getBlockNumber();
 const [vaultUsdc, totalEscrow, pAVault, pBVault, pAUsdc, pBUsdc, opRon] = await Promise.all([
-  client.readContract({ address: USDC, abi: balanceOfAbi, functionName: 'balanceOf', args: [VAULT] }),
+  client.readContract({
+    address: USDC,
+    abi: balanceOfAbi,
+    functionName: 'balanceOf',
+    args: [VAULT],
+  }),
   client.readContract({ address: VAULT, abi: escrowAbi, functionName: 'totalEscrow' }),
-  client.readContract({ address: VAULT, abi: vaultBalAbi, functionName: 'balances', args: [PLAYER_A] }),
-  client.readContract({ address: VAULT, abi: vaultBalAbi, functionName: 'balances', args: [PLAYER_B] }),
-  client.readContract({ address: USDC, abi: balanceOfAbi, functionName: 'balanceOf', args: [PLAYER_A] }),
-  client.readContract({ address: USDC, abi: balanceOfAbi, functionName: 'balanceOf', args: [PLAYER_B] }),
+  client.readContract({
+    address: VAULT,
+    abi: vaultBalAbi,
+    functionName: 'balances',
+    args: [PLAYER_A],
+  }),
+  client.readContract({
+    address: VAULT,
+    abi: vaultBalAbi,
+    functionName: 'balances',
+    args: [PLAYER_B],
+  }),
+  client.readContract({
+    address: USDC,
+    abi: balanceOfAbi,
+    functionName: 'balanceOf',
+    args: [PLAYER_A],
+  }),
+  client.readContract({
+    address: USDC,
+    abi: balanceOfAbi,
+    functionName: 'balanceOf',
+    args: [PLAYER_B],
+  }),
   client.getBalance({ address: OPERATOR }),
 ]);
 

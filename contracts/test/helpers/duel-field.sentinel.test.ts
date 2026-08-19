@@ -74,7 +74,11 @@ describe('INV-StructFieldsAlignment (sentinel): DUEL_FIELD ↔ Duel struct on-ch
     assert.equal(duel[DUEL_FIELD.tier], 1, 'tier del fixture es 1');
 
     // status (number 0-255): ACTIVE tras createDuel — KEY GUARD del bug histórico
-    assert.equal(typeof duel[DUEL_FIELD.status], 'number', 'status debería ser number (uint8 enum)');
+    assert.equal(
+      typeof duel[DUEL_FIELD.status],
+      'number',
+      'status debería ser number (uint8 enum)',
+    );
     assert.equal(
       duel[DUEL_FIELD.status],
       DuelStatus.ACTIVE,

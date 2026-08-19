@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as fc from 'fast-check';
 import { parseUnits } from 'viem';
-import { DUEL_FIELD, GameType, TIER_1, TIER_2, TIER_3 } from '../helpers/constants.js';
-import { withDepositsFixture } from '../helpers/fixtures.js';
 import { assertAccountingInvariant } from '../helpers/assertions.js';
+import { DUEL_FIELD, GameType, TIER_1, TIER_2, TIER_3 } from '../helpers/constants.js';
 import { resolveDuelWithSeed } from '../helpers/duels.js';
+import { withDepositsFixture } from '../helpers/fixtures.js';
 
 /**
  * Property-based tests for vault invariants.
@@ -41,8 +41,17 @@ describe('INV-FeeExactness (property)', () => {
     await fc.assert(
       fc.asyncProperty(tierArb, async (tier) => {
         const base = await withDepositsFixture();
-        const { vault, usdc, vrfCoordinator, operator, player1, player2, feeRON, feeTreasury, feeOps } =
-          base;
+        const {
+          vault,
+          usdc,
+          vrfCoordinator,
+          operator,
+          player1,
+          player2,
+          feeRON,
+          feeTreasury,
+          feeOps,
+        } = base;
 
         const p1Before = await vault.read.balances([player1.account.address]);
         const p2Before = await vault.read.balances([player2.account.address]);
@@ -234,12 +243,7 @@ describe('INV-Accounting (property)', () => {
               }
               case 'duelResolve': {
                 await vault.write.createDuel(
-                  [
-                    player1.account.address,
-                    player2.account.address,
-                    GameType.CoinFlip,
-                    op.tier.id,
-                  ],
+                  [player1.account.address, player2.account.address, GameType.CoinFlip, op.tier.id],
                   { account: operator.account, value: VRF_FEE_RON },
                 );
                 const duelId = await vault.read.duelCounter();

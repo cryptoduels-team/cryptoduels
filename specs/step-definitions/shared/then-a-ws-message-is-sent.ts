@@ -22,9 +22,7 @@ Then(
   function (this: BDDWorld, expectedType: string) {
     const messages = this.state.wsMessages;
 
-    const found = messages.find(
-      (msg) => msg.type === expectedType,
-    );
+    const found = messages.find((msg) => msg.type === expectedType);
 
     if (!found) {
       const availableTypes = messages.map((m) => m.type).join(', ') || '(none)';

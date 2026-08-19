@@ -13,9 +13,9 @@
  *   - No-op on touch devices (matchMedia '(hover: hover)')
  */
 
-import { MagneticButton } from '@/shared/ui/MagneticButton';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { MagneticButton } from '@/shared/ui/MagneticButton';
 
 describe('MagneticButton — render contract', () => {
   it('MB.1 — renders children', () => {
@@ -26,10 +26,7 @@ describe('MagneticButton — render contract', () => {
 
   it('MB.2 — renders a <button> with role=button', () => {
     render(<MagneticButton data-testid="mb">Click me</MagneticButton>);
-    expect(screen.getByRole('button', { name: 'Click me' })).toHaveAttribute(
-      'data-testid',
-      'mb',
-    );
+    expect(screen.getByRole('button', { name: 'Click me' })).toHaveAttribute('data-testid', 'mb');
   });
 
   it('MB.3 — onClick fires on click', () => {
@@ -77,11 +74,7 @@ describe('MagneticButton — render contract', () => {
   });
 
   it('MB.7 — pointer proximity tracking must enable magnetic pull', () => {
-    render(
-      <MagneticButton data-testid="mb-pull">
-        Magnetic pull
-      </MagneticButton>,
-    );
+    render(<MagneticButton data-testid="mb-pull">Magnetic pull</MagneticButton>);
     const btn = screen.getByText('Magnetic pull') as HTMLButtonElement;
 
     // The component sets data-magnetic on the m.button wrapper.

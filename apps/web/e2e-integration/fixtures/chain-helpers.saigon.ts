@@ -15,7 +15,7 @@
  *   reads + the chain config exports needed by saigon-actions.ts.
  */
 
-import { type Address, type PublicClient, createPublicClient, http } from 'viem';
+import { type Address, createPublicClient, http, type PublicClient } from 'viem';
 import { erc20Abi, vaultBalancesAbi } from './chain-abis';
 
 export const SAIGON_RPC_URL =
@@ -158,7 +158,10 @@ export async function getSaigonVaultBalance(
   });
 }
 
-export async function getSaigonUsdcBalance(account: Address, blockNumber?: bigint): Promise<bigint> {
+export async function getSaigonUsdcBalance(
+  account: Address,
+  blockNumber?: bigint,
+): Promise<bigint> {
   const { usdc } = getSaigonAddresses();
   return saigonPublicClient.readContract({
     address: usdc,

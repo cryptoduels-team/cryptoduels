@@ -5,11 +5,11 @@
  * Tests actual component renders, not hardcoded test data.
  */
 
-import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
-import { DoubleBezelCard } from '@/shared/ui/DoubleBezelCard';
-import { TierCard } from '@/lobby/tier-select/TierCard';
+import { describe, expect, it } from 'vitest';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
+import { TierCard } from '@/lobby/tier-select/TierCard';
+import { DoubleBezelCard } from '@/shared/ui/DoubleBezelCard';
 
 /** Check if a className contains arbitrary spacing not on 8pt/4pt grid */
 function hasOffGridSpacing(className: string): boolean {
@@ -38,13 +38,7 @@ describe('8pt/4pt grid compliance', () => {
   });
 
   it('TierCard uses 8pt grid spacing', () => {
-    const result = render(
-      <TierCard
-        tier={MOCK_TIERS[0]}
-        isSelected={false}
-        onClick={() => {}}
-      />,
-    );
+    const result = render(<TierCard tier={MOCK_TIERS[0]} isSelected={false} onClick={() => {}} />);
     const elements = result.container.querySelectorAll('*');
     for (const el of elements) {
       expect(hasOffGridSpacing(el.className)).toBe(false);

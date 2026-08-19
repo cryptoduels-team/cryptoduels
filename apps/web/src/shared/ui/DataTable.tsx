@@ -1,15 +1,15 @@
 'use client';
 
-import type { RowData } from '@tanstack/table-core';
 import {
   type ColumnDef,
   flexRender,
-  stockFeatures,
   type OnChangeFn,
   type PaginationState,
   type SortingState,
+  stockFeatures,
   useTable,
 } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/table-core';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 interface DataTableProps<TData extends RowData> {

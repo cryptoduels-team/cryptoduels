@@ -1,19 +1,22 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 /**
  * Check player vault balances and vault USDC balance on Saigon.
  * Reads addresses from ADDRESSES constant in shared package.
  * No private keys needed.
  */
-import { createPublicClient, http, formatUnits } from 'viem';
-import { readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createPublicClient, formatUnits, http } from 'viem';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
 
 // Read addresses from shared constants (same way start-frontend.saigon does it)
-const sharedSrc = readFileSync(resolve(REPO_ROOT, 'packages/shared/src/constants/addresses.ts'), 'utf8');
+const sharedSrc = readFileSync(
+  resolve(REPO_ROOT, 'packages/shared/src/constants/addresses.ts'),
+  'utf8',
+);
 const saigonBlock = sharedSrc.match(/saigon:\s*Object\.freeze[^}]*?\{([\s\S]*?)\}\)/);
 const body = saigonBlock[1];
 const VAULT = body.match(/vault:\s*'(0x[a-fA-F0-9]{40})'/)[1];
@@ -44,15 +47,54 @@ const client = createPublicClient({
   transport: http('https://saigon-testnet.roninchain.com/rpc'),
 });
 
-const erc20BalanceAbi = [{ inputs: [{ name: 'account', type: 'address' }], name: 'balanceOf', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' }];
-const vaultBalanceAbi = [{ inputs: [{ name: '', type: 'address' }], name: 'balances', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' }];
-const totalEscrowAbi = [{ inputs: [], name: 'totalEscrow', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' }];
+const erc20BalanceAbi = [
+  {
+    inputs: [{ name: 'account', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+];
+const vaultBalanceAbi = [
+  {
+    inputs: [{ name: '', type: 'address' }],
+    name: 'balances',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+];
+const totalEscrowAbi = [
+  {
+    inputs: [],
+    name: 'totalEscrow',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+];
 
 const [vaultUsdc, vaultBal, playerAVault, playerBVault] = await Promise.all([
-  client.readContract({ address: USDC, abi: erc20BalanceAbi, functionName: 'balanceOf', args: [VAULT] }),
+  client.readContract({
+    address: USDC,
+    abi: erc20BalanceAbi,
+    functionName: 'balanceOf',
+    args: [VAULT],
+  }),
   client.readContract({ address: VAULT, abi: totalEscrowAbi, functionName: 'totalEscrow' }),
-  client.readContract({ address: VAULT, abi: vaultBalanceAbi, functionName: 'balances', args: [PLAYER_A] }),
-  client.readContract({ address: VAULT, abi: vaultBalanceAbi, functionName: 'balances', args: [PLAYER_B] }),
+  client.readContract({
+    address: VAULT,
+    abi: vaultBalanceAbi,
+    functionName: 'balances',
+    args: [PLAYER_A],
+  }),
+  client.readContract({
+    address: VAULT,
+    abi: vaultBalanceAbi,
+    functionName: 'balances',
+    args: [PLAYER_B],
+  }),
 ]);
 
 console.log('\nCurrent state:');

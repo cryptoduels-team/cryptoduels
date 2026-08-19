@@ -9,18 +9,33 @@
  *
  * Fixing gherkin parse errors on line 40 due to empty parentheses in regex.
  */
-import { Given, When, Then } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
+import {
+  CircuitBreaker,
+  CircuitOpenError,
+  type CircuitState,
+} from '../../../apps/worker/src/infra/circuit-breaker.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { CircuitBreaker, CircuitOpenError, type CircuitState } from '../../../apps/worker/src/infra/circuit-breaker.js';
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
-function _makeCB(opts: { failureThreshold?: number; resetTimeoutMs?: number; halfOpenMax?: number; isFailure?: (e: unknown) => boolean }): CircuitBreaker {
+function _makeCB(opts: {
+  failureThreshold?: number;
+  resetTimeoutMs?: number;
+  halfOpenMax?: number;
+  isFailure?: (e: unknown) => boolean;
+}): CircuitBreaker {
   return new CircuitBreaker({ name: 'test', ...opts });
 }
 
 function _trip(cb: CircuitBreaker, n: number): Promise<void>[] {
-  return Array.from({ length: n }, () => cb.execute(async () => { throw new Error('transient'); }).catch(() => {}));
+  return Array.from({ length: n }, () =>
+    cb
+      .execute(async () => {
+        throw new Error('transient');
+      })
+      .catch(() => {}),
+  );
 }
 
 function _success(cb: CircuitBreaker): Promise<number> {
@@ -48,48 +63,42 @@ Given(
  * Given un circuit breaker en estado OPEN que abrio hace <n> segundos
  * Forces OPEN state and ensures auto-transition HAS happened (we set nextAttemptAt in the past).
  */
- Given(
-   /un circuit breaker en estado OPEN que abrio hace (\d+) segundos$/,
-   async function (this: BDDWorld, _secondsStr: string) {
-     const cb = _makeCB({ failureThreshold: 5, resetTimeoutMs: 30_000 });
-     await _trip(cb, 5); // Trip to OPEN
-     cb['state'] = 'OPEN';
-     // Set nextAttemptAt FAR in the past so auto-transition to HALF_OPEN fires immediately
-     cb['nextAttemptAt'] = Date.now() - 60_000;
-     this.state.circuitBreaker = cb;
-     this.state.circuitBreakerState = 'OPEN';
-   },
- );
+Given(
+  /un circuit breaker en estado OPEN que abrio hace (\d+) segundos$/,
+  async function (this: BDDWorld, _secondsStr: string) {
+    const cb = _makeCB({ failureThreshold: 5, resetTimeoutMs: 30_000 });
+    await _trip(cb, 5); // Trip to OPEN
+    cb['state'] = 'OPEN';
+    // Set nextAttemptAt FAR in the past so auto-transition to HALF_OPEN fires immediately
+    cb['nextAttemptAt'] = Date.now() - 60_000;
+    this.state.circuitBreaker = cb;
+    this.state.circuitBreakerState = 'OPEN';
+  },
+);
 
 /**
  * Given un circuit breaker en estado HALF_OPEN
  * Forces HALF_OPEN state by manipulating nextAttemptAt to prevent
  * auto-transition from triggering during the test.
  */
-Given(
-  /un circuit breaker en estado HALF_OPEN$/,
-  async function (this: BDDWorld) {
-    const cb = _makeCB({ failureThreshold: 2, resetTimeoutMs: 100 });
-    await _trip(cb, 2); // trip to OPEN
-    cb['state'] = 'HALF_OPEN';
-    cb['halfOpenAttempts'] = 0;
-    cb['nextAttemptAt'] = Date.now() + 60_000;
-    this.state.circuitBreaker = cb;
-    this.state.circuitBreakerState = 'HALF_OPEN';
-  },
-);
+Given(/un circuit breaker en estado HALF_OPEN$/, async function (this: BDDWorld) {
+  const cb = _makeCB({ failureThreshold: 2, resetTimeoutMs: 100 });
+  await _trip(cb, 2); // trip to OPEN
+  cb['state'] = 'HALF_OPEN';
+  cb['halfOpenAttempts'] = 0;
+  cb['nextAttemptAt'] = Date.now() + 60_000;
+  this.state.circuitBreaker = cb;
+  this.state.circuitBreakerState = 'HALF_OPEN';
+});
 
 /**
  * Given un circuit breaker con halfOpenMax de <n>
  */
-Given(
-  /un circuit breaker con halfOpenMax de (\d+)/,
-  function (this: BDDWorld, maxStr: string) {
-    const cb = _makeCB({ failureThreshold: 2, halfOpenMax: parseInt(maxStr, 10) });
-    this.state.circuitBreaker = cb;
-    this.state.circuitBreakerState = 'CLOSED';
-  },
-);
+Given(/un circuit breaker con halfOpenMax de (\d+)/, function (this: BDDWorld, maxStr: string) {
+  const cb = _makeCB({ failureThreshold: 2, halfOpenMax: parseInt(maxStr, 10) });
+  this.state.circuitBreaker = cb;
+  this.state.circuitBreakerState = 'CLOSED';
+});
 
 /**
  * Given un circuit breaker con failureThreshold de <n>
@@ -114,7 +123,7 @@ Given(
 Given(
   /un circuit breaker con isFailure = \{ solo errores transitorios \}$/,
   function (this: BDDWorld) {
-    let counted = 0;
+    const counted = 0;
     const cb = new CircuitBreaker({
       name: 'test',
       failureThreshold: 3,

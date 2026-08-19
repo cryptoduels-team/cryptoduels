@@ -81,7 +81,8 @@ function hasMarkerInCluster(lines, idx, markerRegex, clusterContinuesRegex) {
 // scope (functions, declarations) — we recognise the few shapes the construct
 // can take.
 const CLUSTER_LINE_TODO = /\b(?:it|test)\.todo\s*\(|^\s*['"`]|^\s*\)\s*;?\s*$|^\s*,\s*$/;
-const CLUSTER_LINE_SKIP_TRUE = /\b(?:it|test)\.skip\s*\(\s*true\b|^\s*['"`]|^\s*\)\s*;?\s*$|^\s*,\s*$/;
+const CLUSTER_LINE_SKIP_TRUE =
+  /\b(?:it|test)\.skip\s*\(\s*true\b|^\s*['"`]|^\s*\)\s*;?\s*$|^\s*,\s*$/;
 
 /**
  * @param {string} content  Full source text.
@@ -156,7 +157,6 @@ export function analyzeFile(content, path) {
             'test.skip(true, ...) requires a `// BLOCKED-BY: <issue> — alt coverage: <path>` comment in the immediate 5 lines or above the cluster.',
         });
       }
-      continue;
     }
     // test.skip(<non-literal-expr>, ...) is the runtime conditional form and is OK.
   }
@@ -207,7 +207,8 @@ function formatIssue(issue) {
 
 function main() {
   const argv = process.argv.slice(2);
-  const paths = argv.length > 0 ? argv.filter((p) => TEST_FILE_PATTERN.test(p)) : listStagedTestFiles();
+  const paths =
+    argv.length > 0 ? argv.filter((p) => TEST_FILE_PATTERN.test(p)) : listStagedTestFiles();
 
   if (paths.length === 0) {
     return 0; // nothing to check

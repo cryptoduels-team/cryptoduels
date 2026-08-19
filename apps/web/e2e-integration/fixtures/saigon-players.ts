@@ -17,7 +17,7 @@
  */
 
 import { test as base } from '@playwright/test';
-import { type Address, type Hex } from 'viem';
+import type { Address, Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 export type SaigonPlayer = {

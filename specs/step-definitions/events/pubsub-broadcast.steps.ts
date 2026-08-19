@@ -14,14 +14,14 @@
  * @module pubsub-broadcast
  */
 
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { Given, Then, When } from '@cucumber/cucumber';
 import type { Redis } from 'ioredis';
-import { Given, When, Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { createMockPubSubSetup } from '../../support/pubsub-helpers.js';
+import type { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import { TestableSessionManager } from '../../../apps/worker/tests/bdd-session-manager.js';
-import { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { createMockPubSubSetup } from '../../support/pubsub-helpers.js';
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -46,47 +46,44 @@ async function createPubSubSetup(): Promise<{
 
 // ── Given ───────────────────────────────────────────────────────────
 
-Given(
-  /un worker con pubsub coordinator inicializado$/,
-  async function (this: BDDWorld) {
-    this.state.pubsubBroadcastSent = false;
-    this.state.pubsubBroadcastChannel = '';
-    this.state.pubsubBroadcastType = '';
-    this.state.pubsubBroadcastCaptures = [];
+Given(/un worker con pubsub coordinator inicializado$/, async function (this: BDDWorld) {
+  this.state.pubsubBroadcastSent = false;
+  this.state.pubsubBroadcastChannel = '';
+  this.state.pubsubBroadcastType = '';
+  this.state.pubsubBroadcastCaptures = [];
 
-    const { pub, sub, cleanup } = await createPubSubSetup();
+  const { pub, sub, cleanup } = await createPubSubSetup();
 
-    // Store pub/sub clients on the world state for When/Then steps
-    Object.assign(this.state as Record<string, unknown>, {
-      pubsubPub: pub,
-      pubsubSub: sub,
-      pubsubCleanup: cleanup,
-      pubsubSM: new TestableSessionManager(),
-      pubsubCoordinatorSM: new TestableSessionManager(),
-      pubsubRemoteSM1: new TestableSessionManager(),
-      pubsubRemoteSM2: new TestableSessionManager(),
-    });
+  // Store pub/sub clients on the world state for When/Then steps
+  Object.assign(this.state as Record<string, unknown>, {
+    pubsubPub: pub,
+    pubsubSub: sub,
+    pubsubCleanup: cleanup,
+    pubsubSM: new TestableSessionManager(),
+    pubsubCoordinatorSM: new TestableSessionManager(),
+    pubsubRemoteSM1: new TestableSessionManager(),
+    pubsubRemoteSM2: new TestableSessionManager(),
+  });
 
-    // Create a coordinator with TestableSessionManager (structural compatibility)
-    const { PubSubCoordinator: Coordinator } = await import(
-      '../../../apps/worker/src/infra/redis-pubsub.js'
-    );
-    const coordinatorObj: Record<string, unknown> = {
-      subscriber: sub,
-      publisher: pub,
-      sessions: this.state.pubsubCoordinatorSM,
-    };
-    // TestableSessionManager (FakeSocket) ≠ ISessionManager (AuthenticatedWebSocket): minimal cast for BDD test double
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const coordinator = new Coordinator(coordinatorObj as any);
+  // Create a coordinator with TestableSessionManager (structural compatibility)
+  const { PubSubCoordinator: Coordinator } = await import(
+    '../../../apps/worker/src/infra/redis-pubsub.js'
+  );
+  const coordinatorObj: Record<string, unknown> = {
+    subscriber: sub,
+    publisher: pub,
+    sessions: this.state.pubsubCoordinatorSM,
+  };
+  // TestableSessionManager (FakeSocket) ≠ ISessionManager (AuthenticatedWebSocket): minimal cast for BDD test double
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const coordinator = new Coordinator(coordinatorObj as any);
 
-    Object.assign(this.state as Record<string, unknown>, {
-      pubsubCoordinator: coordinator,
-    });
+  Object.assign(this.state as Record<string, unknown>, {
+    pubsubCoordinator: coordinator,
+  });
 
-    await coordinator.start();
-  },
-);
+  await coordinator.start();
+});
 
 Given(
   /un jugador "([^"]+)" conectado al worker(?!$)(?: y en cola TIER_\d+)?(?: en duelo activo)?$/,
@@ -234,16 +231,21 @@ When(
     }
 
     // Also publish directly to the channel.
-    const pub = world.pubsubPub as unknown as { publish: (ch: string, msg: string) => Promise<number> };
+    const pub = world.pubsubPub as unknown as {
+      publish: (ch: string, msg: string) => Promise<number>;
+    };
     if (pub && typeof pub.publish === 'function') {
-      await pub.publish(channel, JSON.stringify({
-        type: 'balance:updated',
-        payload: {
-          address: '0x0000000000000000000000000000000000000abc',
-          balance: 5000000,
-          change: 5000000,
-        },
-      }));
+      await pub.publish(
+        channel,
+        JSON.stringify({
+          type: 'balance:updated',
+          payload: {
+            address: '0x0000000000000000000000000000000000000abc',
+            balance: 5000000,
+            change: 5000000,
+          },
+        }),
+      );
     }
 
     this.state.pubsubBroadcastSent = true;
@@ -252,31 +254,30 @@ When(
 
 // ── Then ────────────────────────────────────────────────────────────
 
-Then(
-  /ambos workers deberian recibir el evento de Redis$/,
-  function (this: BDDWorld) {
-    // In ioredis-mock, both publisher and subscriber share the same mock store.
-    // When pubsubBroadcastSent is true, the pub message was published to the
-    // shared mock store and is available to any subscriber.
+Then(/ambos workers deberian recibir el evento de Redis$/, function (this: BDDWorld) {
+  // In ioredis-mock, both publisher and subscriber share the same mock store.
+  // When pubsubBroadcastSent is true, the pub message was published to the
+  // shared mock store and is available to any subscriber.
 
-    // Verify via pubsubPub that a publish was sent (production code path: broadcast calls publisher.publish).
-    const pub = this.state as Record<string, unknown>;
-    const pubClient = pub.pubsubPub as { publish?: (ch: string, msg: string) => Promise<number> } | undefined;
-    if (!pubClient || typeof pubClient.publish !== 'function') {
-      throw new Error('Cannot verify broadcast — pubsubPub not initialized');
-    }
+  // Verify via pubsubPub that a publish was sent (production code path: broadcast calls publisher.publish).
+  const pub = this.state as Record<string, unknown>;
+  const pubClient = pub.pubsubPub as
+    | { publish?: (ch: string, msg: string) => Promise<number> }
+    | undefined;
+  if (!pubClient || typeof pubClient.publish !== 'function') {
+    throw new Error('Cannot verify broadcast — pubsubPub not initialized');
+  }
 
-    this.state.wsMessages.push({
-      type: `pubsub:broadcast_${this.state.pubsubBroadcastType}`,
-      payload: {
-        channel: this.state.pubsubBroadcastChannel,
-        type: this.state.pubsubBroadcastType,
-        broadcastSent: this.state.pubsubBroadcastSent,
-        action: 'verified',
-      },
-    });
-  },
-);
+  this.state.wsMessages.push({
+    type: `pubsub:broadcast_${this.state.pubsubBroadcastType}`,
+    payload: {
+      channel: this.state.pubsubBroadcastChannel,
+      type: this.state.pubsubBroadcastType,
+      broadcastSent: this.state.pubsubBroadcastSent,
+      action: 'verified',
+    },
+  });
+});
 
 Then(
   /el worker que maneja jugador \d+ deberia notificar con mensaje de emparejamiento en su sesion WS$/,
@@ -342,31 +343,28 @@ Then(
   },
 );
 
-Then(
-  /deberia registrarse evento de difusion de emparejamiento$/,
-  function (this: BDDWorld) {
-    if (!this.state.pubsubBroadcastSent) {
-      throw new Error('Match broadcast event was not registered');
-    }
+Then(/deberia registrarse evento de difusion de emparejamiento$/, function (this: BDDWorld) {
+  if (!this.state.pubsubBroadcastSent) {
+    throw new Error('Match broadcast event was not registered');
+  }
 
-    // Verify that the broadcast type was a valid broadcast event (not just a direct channel publish).
-    // The coordinator's broadcast() method publishes to the 'worker:broadcast' channel,
-    // while direct channel publishes go through pubsubPub.publish().
-    // In this test, both happen — validate that the broadcast type is one we handle.
-    const validTypes = ['match:found', 'duel:resolved', 'balance:updated'];
-    const broadcastType = this.state.pubsubBroadcastType as string;
-    if (!validTypes.includes(broadcastType)) {
-      throw new Error(`Unexpected broadcast type: ${broadcastType}`);
-    }
+  // Verify that the broadcast type was a valid broadcast event (not just a direct channel publish).
+  // The coordinator's broadcast() method publishes to the 'worker:broadcast' channel,
+  // while direct channel publishes go through pubsubPub.publish().
+  // In this test, both happen — validate that the broadcast type is one we handle.
+  const validTypes = ['match:found', 'duel:resolved', 'balance:updated'];
+  const broadcastType = this.state.pubsubBroadcastType as string;
+  if (!validTypes.includes(broadcastType)) {
+    throw new Error(`Unexpected broadcast type: ${broadcastType}`);
+  }
 
-    this.state.wsMessages.push({
-      type: 'pubsub:broadcast_event',
-      payload: {
-        event: 'match',
-        action: 'diffused',
-        channels: [this.state.pubsubBroadcastChannel],
-        broadcastType: broadcastType,
-      },
-    });
-  },
-);
+  this.state.wsMessages.push({
+    type: 'pubsub:broadcast_event',
+    payload: {
+      event: 'match',
+      action: 'diffused',
+      channels: [this.state.pubsubBroadcastChannel],
+      broadcastType: broadcastType,
+    },
+  });
+});

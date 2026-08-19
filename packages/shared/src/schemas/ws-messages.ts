@@ -8,8 +8,8 @@
  * Boundary: Worker uses safeParse (inbound), frontend uses parse in tests.
  */
 
-import { z } from "zod";
-import { GameType } from "../types/duel.js";
+import { z } from 'zod';
+import { GameType } from '../types/duel.js';
 
 /**
  * BigInt decimal string — validates unsigned decimal integer (no hex, no
@@ -17,8 +17,8 @@ import { GameType } from "../types/duel.js";
  */
 export const BigIntDecimal = z
   .string()
-  .regex(/^\d+$/, "must be a decimal integer string")
-  .max(78, "uint256 decimal string too long");
+  .regex(/^\d+$/, 'must be a decimal integer string')
+  .max(78, 'uint256 decimal string too long');
 
 /**
  * Message version field — forward-compatible schema evolution.
@@ -36,7 +36,7 @@ export const WsEnvelopeSchema = z.object({
 
 export const AuthMessageSchema = z.object({
   v: versionField,
-  type: z.literal("auth:siwe"),
+  type: z.literal('auth:siwe'),
   payload: z.object({
     message: z.string().min(1).max(2048),
     signature: z.string().min(1).max(256),
@@ -44,7 +44,7 @@ export const AuthMessageSchema = z.object({
 });
 
 export const QueueJoinSchema = z.object({
-  type: z.literal("queue:join"),
+  type: z.literal('queue:join'),
   v: versionField,
   payload: z.object({
     tier: z.number().int().min(1).max(6),
@@ -54,28 +54,28 @@ export const QueueJoinSchema = z.object({
 });
 
 export const QueueLeaveSchema = z.object({
-  type: z.literal("queue:leave"),
+  type: z.literal('queue:leave'),
   v: versionField,
 });
 
 export const QueueBotAcceptedSchema = z.object({
-  type: z.literal("queue:bot_accepted"),
+  type: z.literal('queue:bot_accepted'),
   v: versionField,
 });
 
 export const DuelChooseSchema = z.object({
-  type: z.literal("duel:choose"),
+  type: z.literal('duel:choose'),
   v: versionField,
   requestId: z.string().min(1).max(64),
   payload: z.object({
     duelId: BigIntDecimal,
-    choice: z.enum(["CARA", "CRUZ"]),
+    choice: z.enum(['CARA', 'CRUZ']),
     timestamp: z.number().int().positive(),
   }),
 });
 
 export const DuelCancelSchema = z.object({
-  type: z.literal("duel:cancel"),
+  type: z.literal('duel:cancel'),
   v: versionField,
   payload: z.object({
     duelId: BigIntDecimal,
@@ -83,7 +83,7 @@ export const DuelCancelSchema = z.object({
 });
 
 export const PingSchema = z.object({
-  type: z.literal("ping"),
+  type: z.literal('ping'),
   v: versionField,
 });
 
@@ -91,7 +91,7 @@ export const PingSchema = z.object({
  * Discriminated union of all inbound WS messages.
  * Worker uses this for routing: the `type` field selects the schema in O(1).
  */
-export const InboundMessageSchema = z.discriminatedUnion("type", [
+export const InboundMessageSchema = z.discriminatedUnion('type', [
   AuthMessageSchema,
   QueueJoinSchema,
   QueueLeaveSchema,
@@ -118,14 +118,14 @@ export function parseInboundMessage(
 // --- Outbound (Server → Client) ---
 
 export const QueuePositionUpdateSchema = z.object({
-  type: z.literal("queue:position_update"),
+  type: z.literal('queue:position_update'),
   payload: z.object({
     position: z.number().int().min(1),
   }),
 });
 
 export const QueueHeartbeatSchema = z.object({
-  type: z.literal("queue:heartbeat"),
+  type: z.literal('queue:heartbeat'),
   payload: z.object({
     queueDepth: z.number().int().min(0),
   }),

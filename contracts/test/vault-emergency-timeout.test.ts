@@ -7,10 +7,11 @@
  *
  * RED-first: these tests describe the V4 contract and MUST fail on V3.
  */
-import { describe, it } from 'node:test';
+
 import assert from 'node:assert/strict';
-import { parseUnits, encodeFunctionData } from 'viem';
-import { withActiveDuelFixture, withDepositsFixture, deployFixture } from './helpers/fixtures.js';
+import { describe, it } from 'node:test';
+import { encodeFunctionData, parseUnits } from 'viem';
+import { deployFixture, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 // New default seeded by reinitializeV4. Matches V4 spec.
 const DEFAULT_EMERGENCY_TIMEOUT = 300n;
@@ -22,20 +23,29 @@ const MIN_TIMEOUT = 75n;
 // ABI fragments for new functions/event/errors (added in V4).
 const V4_ABI = [
   {
-    type: 'function', name: 'emergencyTimeoutBlocks', inputs: [],
-    outputs: [{ type: 'uint256' }], stateMutability: 'view',
+    type: 'function',
+    name: 'emergencyTimeoutBlocks',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
   },
   {
-    type: 'function', name: 'setEmergencyTimeoutBlocks',
+    type: 'function',
+    name: 'setEmergencyTimeoutBlocks',
     inputs: [{ name: 'newValue', type: 'uint256' }],
-    outputs: [], stateMutability: 'nonpayable',
+    outputs: [],
+    stateMutability: 'nonpayable',
   },
   {
-    type: 'function', name: 'reinitializeV4', inputs: [],
-    outputs: [], stateMutability: 'nonpayable',
+    type: 'function',
+    name: 'reinitializeV4',
+    inputs: [],
+    outputs: [],
+    stateMutability: 'nonpayable',
   },
   {
-    type: 'event', name: 'EmergencyTimeoutUpdated',
+    type: 'event',
+    name: 'EmergencyTimeoutUpdated',
     inputs: [
       { name: 'oldValue', type: 'uint256', indexed: false },
       { name: 'newValue', type: 'uint256', indexed: false },
@@ -43,7 +53,8 @@ const V4_ABI = [
     ],
   },
   {
-    type: 'error', name: 'EmergencyTimeoutOutOfRange',
+    type: 'error',
+    name: 'EmergencyTimeoutOutOfRange',
     inputs: [
       { name: 'provided', type: 'uint256' },
       { name: 'minAllowed', type: 'uint256' },
@@ -58,7 +69,8 @@ describe('CryptoDuelsVault V4 — emergencyTimeoutBlocks configurable', () => {
   it('G.1: fresh deploy via initialize() seeds emergencyTimeoutBlocks=300', async () => {
     const base = await deployFixture();
     const value = (await base.publicClient.readContract({
-      address: base.vault.address, abi: V4_ABI,
+      address: base.vault.address,
+      abi: V4_ABI,
       functionName: 'emergencyTimeoutBlocks',
     })) as bigint;
     assert.equal(value, DEFAULT_EMERGENCY_TIMEOUT, 'expected default 300 post-initialize');
@@ -76,7 +88,8 @@ describe('CryptoDuelsVault V4 — emergencyTimeoutBlocks configurable', () => {
     await base.publicClient.waitForTransactionReceipt({ hash: txHash });
 
     const stored = (await base.publicClient.readContract({
-      address: base.vault.address, abi: V4_ABI,
+      address: base.vault.address,
+      abi: V4_ABI,
       functionName: 'emergencyTimeoutBlocks',
     })) as bigint;
     assert.equal(stored, newValue);
@@ -170,13 +183,19 @@ describe('CryptoDuelsVault V4 — emergencyTimeoutBlocks configurable', () => {
 
     // Mine 100 blocks. Then admin lowers timeout to 75 (below elapsed).
     await base.testClient.mine({ blocks: 100 });
-    await base.vault.write.setEmergencyTimeoutBlocks([MIN_TIMEOUT], { account: base.owner.account });
+    await base.vault.write.setEmergencyTimeoutBlocks([MIN_TIMEOUT], {
+      account: base.owner.account,
+    });
 
     const txHash = await base.vault.write.emergencyCancel([1n], {
       account: base.operator.account,
     });
     const rcpt = await base.publicClient.waitForTransactionReceipt({ hash: txHash });
-    assert.equal(rcpt.status, 'success', 'admin-tuned timeout (75) must unlock stuck duels immediately');
+    assert.equal(
+      rcpt.status,
+      'success',
+      'admin-tuned timeout (75) must unlock stuck duels immediately',
+    );
   });
 
   // ─── G.6 CANCEL_DELAY recalibrated to 300 ──────────────────────────────
@@ -222,7 +241,8 @@ describe('CryptoDuelsVault V4 — emergencyTimeoutBlocks configurable', () => {
 
     // Value should still be 300 (initialize seeded it; reinitializer is no-op when non-zero).
     const value = (await base.publicClient.readContract({
-      address: base.vault.address, abi: V4_ABI,
+      address: base.vault.address,
+      abi: V4_ABI,
       functionName: 'emergencyTimeoutBlocks',
     })) as bigint;
     assert.equal(value, DEFAULT_EMERGENCY_TIMEOUT);

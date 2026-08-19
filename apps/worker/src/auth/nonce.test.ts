@@ -6,8 +6,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NonceManager } from './nonce.js';
 import { createMockRedis } from '../testing/mock-redis-store.js';
+import { NonceManager } from './nonce.js';
 
 describe('NonceManager (Redis)', () => {
   let redis: import('ioredis').Redis;

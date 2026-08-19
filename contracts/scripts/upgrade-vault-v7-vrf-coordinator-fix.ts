@@ -52,23 +52,64 @@ const PROXY_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 const VRF_COORDINATOR_CORRECT: Address = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
 const VRF_COORDINATOR_PHANTOM: Address = '0xa155c6e5d0a5e6b6885a80279177dd5aea099743';
 // EIP-1967 implementation slot computed (avoids hardcoded 64-hex literal that hooks flag as PK).
-const IMPL_SLOT: Hex = toHex(BigInt(keccak256(toBytes('eip1967.proxy.implementation'))) - 1n, { size: 32 }) as Hex;
+const IMPL_SLOT: Hex = toHex(BigInt(keccak256(toBytes('eip1967.proxy.implementation'))) - 1n, {
+  size: 32,
+}) as Hex;
 
 const GAS_PRICE_FALLBACK = parseGwei('25');
 
 const UPGRADE_ABI = [
-  { type: 'function', name: 'upgradeToAndCall', stateMutability: 'payable',
-    inputs: [{ name: 'newImplementation', type: 'address' }, { name: 'data', type: 'bytes' }], outputs: [] },
-  { type: 'function', name: 'vrfCoordinator', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
-  { type: 'function', name: 'vrfGasPriceOffset', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
-  { type: 'function', name: 'emergencyTimeoutBlocks', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
-  { type: 'function', name: 'duelCounter', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
+  {
+    type: 'function',
+    name: 'upgradeToAndCall',
+    stateMutability: 'payable',
+    inputs: [
+      { name: 'newImplementation', type: 'address' },
+      { name: 'data', type: 'bytes' },
+    ],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'vrfCoordinator',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'address' }],
+  },
+  {
+    type: 'function',
+    name: 'vrfGasPriceOffset',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'emergencyTimeoutBlocks',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'duelCounter',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
 ] as const;
 
 const COORD_ESTIMATE_ABI = [
-  { type: 'function', name: 'estimateRequestRandomFee', stateMutability: 'view',
-    inputs: [{ name: '_callbackGasLimit', type: 'uint256' }, { name: '_gasPrice', type: 'uint256' }],
-    outputs: [{ type: 'uint256' }] },
+  {
+    type: 'function',
+    name: 'estimateRequestRandomFee',
+    stateMutability: 'view',
+    inputs: [
+      { name: '_callbackGasLimit', type: 'uint256' },
+      { name: '_gasPrice', type: 'uint256' },
+    ],
+    outputs: [{ type: 'uint256' }],
+  },
 ] as const;
 
 async function main() {
@@ -91,31 +132,47 @@ async function main() {
   const head = await publicClient.getBlock();
   const baseFee = head.baseFeePerGas ?? 0n;
   const offset = (await publicClient.readContract({
-    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'vrfGasPriceOffset',
+    address: PROXY_ADDRESS,
+    abi: UPGRADE_ABI,
+    functionName: 'vrfGasPriceOffset',
   })) as bigint;
   const gasPrice = baseFee + offset;
   const estFee = (await publicClient.readContract({
-    address: VRF_COORDINATOR_CORRECT, abi: COORD_ESTIMATE_ABI,
-    functionName: 'estimateRequestRandomFee', args: [500_000n, gasPrice],
+    address: VRF_COORDINATOR_CORRECT,
+    abi: COORD_ESTIMATE_ABI,
+    functionName: 'estimateRequestRandomFee',
+    args: [500_000n, gasPrice],
   })) as bigint;
   if (estFee === 0n) {
-    throw new Error(`New coordinator returned estimateRequestRandomFee=0 — it is also broken. Investigate before upgrading.`);
+    throw new Error(
+      `New coordinator returned estimateRequestRandomFee=0 — it is also broken. Investigate before upgrading.`,
+    );
   }
-  console.log(`  [OK] New coordinator estimateRequestRandomFee(500k, ${Number(gasPrice)/1e9} gwei) = ${Number(estFee)/1e18} RON`);
+  console.log(
+    `  [OK] New coordinator estimateRequestRandomFee(500k, ${Number(gasPrice) / 1e9} gwei) = ${Number(estFee) / 1e18} RON`,
+  );
 
   let txGasPrice: bigint;
-  try { txGasPrice = await publicClient.getGasPrice(); }
-  catch { txGasPrice = GAS_PRICE_FALLBACK; }
+  try {
+    txGasPrice = await publicClient.getGasPrice();
+  } catch {
+    txGasPrice = GAS_PRICE_FALLBACK;
+  }
   console.log(`  Tx gas price: ${txGasPrice} wei`);
 
   // 1. Read current implementation + verify vault currently points to phantom.
-  const currentImplRaw = await publicClient.getStorageAt({ address: PROXY_ADDRESS, slot: IMPL_SLOT });
+  const currentImplRaw = await publicClient.getStorageAt({
+    address: PROXY_ADDRESS,
+    slot: IMPL_SLOT,
+  });
   if (!currentImplRaw) throw new Error('getStorageAt returned undefined for IMPL slot');
   const currentImpl = `0x${currentImplRaw.slice(-40)}` as Address;
   console.log(`\nCurrent implementation: ${currentImpl}`);
 
   const currentCoordinator = (await publicClient.readContract({
-    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'vrfCoordinator',
+    address: PROXY_ADDRESS,
+    abi: UPGRADE_ABI,
+    functionName: 'vrfCoordinator',
   })) as Address;
   console.log(`Current vrfCoordinator: ${currentCoordinator}`);
   if (currentCoordinator.toLowerCase() === VRF_COORDINATOR_CORRECT.toLowerCase()) {
@@ -123,7 +180,9 @@ async function main() {
     return;
   }
   if (currentCoordinator.toLowerCase() !== VRF_COORDINATOR_PHANTOM.toLowerCase()) {
-    console.log(`WARN: vault points to ${currentCoordinator}, not the known phantom. Proceeding with upgrade.`);
+    console.log(
+      `WARN: vault points to ${currentCoordinator}, not the known phantom. Proceeding with upgrade.`,
+    );
   }
 
   // 2. Load compiled artifact (deploy must have run with the corrected
@@ -138,27 +197,36 @@ async function main() {
   // 3. Deploy new implementation with the canonical coordinator address.
   console.log('\nDeploying new implementation (constructor: vrfCoordinator = canonical)...');
   const deployData = encodeDeployData({
-    abi: artifact.abi, bytecode: artifact.bytecode, args: [VRF_COORDINATOR_CORRECT],
+    abi: artifact.abi,
+    bytecode: artifact.bytecode,
+    args: [VRF_COORDINATOR_CORRECT],
   });
   const deployHash = await walletClient.sendTransaction({ data: deployData, gasPrice: txGasPrice });
   console.log(`Deploy tx: ${deployHash}`);
   const deployReceipt = await publicClient.waitForTransactionReceipt({ hash: deployHash });
   if (deployReceipt.status !== 'success') throw new Error(`Deploy reverted! Hash: ${deployHash}`);
   const newImplAddress = deployReceipt.contractAddress;
-  if (!newImplAddress) throw new Error('Could not determine new implementation address from receipt');
+  if (!newImplAddress)
+    throw new Error('Could not determine new implementation address from receipt');
   console.log(`New implementation: ${newImplAddress}`);
   console.log(`  Block: ${deployReceipt.blockNumber} | Gas: ${deployReceipt.gasUsed}`);
 
   // 4. upgradeToAndCall with empty data — no reinitializer needed (immutable change only).
   console.log('\nUpgrading proxy (upgradeToAndCall, empty calldata — no storage migration)...');
   const upgradeHash = await walletClient.writeContract({
-    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'upgradeToAndCall',
-    args: [newImplAddress, '0x'], gasPrice: txGasPrice,
+    address: PROXY_ADDRESS,
+    abi: UPGRADE_ABI,
+    functionName: 'upgradeToAndCall',
+    args: [newImplAddress, '0x'],
+    gasPrice: txGasPrice,
   });
   console.log(`Upgrade tx: ${upgradeHash}`);
   const upgradeReceipt = await publicClient.waitForTransactionReceipt({ hash: upgradeHash });
-  if (upgradeReceipt.status !== 'success') throw new Error(`Upgrade reverted! Hash: ${upgradeHash}`);
-  console.log(`Upgrade confirmed block ${upgradeReceipt.blockNumber} | Gas: ${upgradeReceipt.gasUsed}`);
+  if (upgradeReceipt.status !== 'success')
+    throw new Error(`Upgrade reverted! Hash: ${upgradeHash}`);
+  console.log(
+    `Upgrade confirmed block ${upgradeReceipt.blockNumber} | Gas: ${upgradeReceipt.gasUsed}`,
+  );
 
   // 5. Verify: coordinator now correct, storage preserved (vrfGasPriceOffset, emergencyTimeoutBlocks, duelCounter).
   console.log('\n=== Verification ===');
@@ -171,7 +239,9 @@ async function main() {
   console.log(`  [OK] Implementation slot: ${verifiedImpl}`);
 
   const newCoord = (await publicClient.readContract({
-    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'vrfCoordinator',
+    address: PROXY_ADDRESS,
+    abi: UPGRADE_ABI,
+    functionName: 'vrfCoordinator',
   })) as Address;
   if (newCoord.toLowerCase() !== VRF_COORDINATOR_CORRECT.toLowerCase()) {
     throw new Error(`Coordinator mismatch! Expected ${VRF_COORDINATOR_CORRECT}, got ${newCoord}`);
@@ -179,17 +249,25 @@ async function main() {
   console.log(`  [OK] vrfCoordinator: ${newCoord} (canonical)`);
 
   const preservedOffset = (await publicClient.readContract({
-    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'vrfGasPriceOffset',
+    address: PROXY_ADDRESS,
+    abi: UPGRADE_ABI,
+    functionName: 'vrfGasPriceOffset',
   })) as bigint;
-  console.log(`  [OK] vrfGasPriceOffset preserved: ${preservedOffset} wei (${Number(preservedOffset)/1e9} gwei)`);
+  console.log(
+    `  [OK] vrfGasPriceOffset preserved: ${preservedOffset} wei (${Number(preservedOffset) / 1e9} gwei)`,
+  );
 
   const preservedTimeout = (await publicClient.readContract({
-    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'emergencyTimeoutBlocks',
+    address: PROXY_ADDRESS,
+    abi: UPGRADE_ABI,
+    functionName: 'emergencyTimeoutBlocks',
   })) as bigint;
   console.log(`  [OK] emergencyTimeoutBlocks preserved: ${preservedTimeout}`);
 
   const preservedCounter = (await publicClient.readContract({
-    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'duelCounter',
+    address: PROXY_ADDRESS,
+    abi: UPGRADE_ABI,
+    functionName: 'duelCounter',
   })) as bigint;
   console.log(`  [OK] duelCounter preserved: ${preservedCounter}`);
 
@@ -205,7 +283,8 @@ type LoadedArtifact = { bytecode: Hex; abi: readonly unknown[] };
 
 function loadArtifact(path: string): LoadedArtifact {
   const raw: unknown = JSON.parse(readFileSync(path, 'utf-8'));
-  if (typeof raw !== 'object' || raw === null) throw new Error(`Artifact at ${path} is not a JSON object`);
+  if (typeof raw !== 'object' || raw === null)
+    throw new Error(`Artifact at ${path} is not a JSON object`);
   const obj = raw as Record<string, unknown>;
   const bytecode = obj.bytecode;
   const abi = obj.abi;
@@ -216,4 +295,7 @@ function loadArtifact(path: string): LoadedArtifact {
   return { bytecode: bytecode as Hex, abi };
 }
 
-main().catch((err) => { console.error('\nUpgrade v7 failed:', err); process.exit(1); });
+main().catch((err) => {
+  console.error('\nUpgrade v7 failed:', err);
+  process.exit(1);
+});

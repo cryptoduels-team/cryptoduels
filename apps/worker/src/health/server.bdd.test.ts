@@ -6,11 +6,15 @@
  * Production code: apps/worker/src/health/server.ts
  */
 
-import { describe, it, expect, vi } from 'vitest';
-import { HealthServer, type HealthState } from './server.js';
 import type { PublicClient } from 'viem';
+import { describe, expect, it, vi } from 'vitest';
+import { HealthServer, type HealthState } from './server.js';
 
-const _createServer = (overrides?: { rpcOk?: boolean; redisOk?: boolean; draining?: boolean }): { server: HealthServer; state: HealthServer } => {
+const _createServer = (overrides?: {
+  rpcOk?: boolean;
+  redisOk?: boolean;
+  draining?: boolean;
+}): { server: HealthServer; state: HealthServer } => {
   const mockClient = {
     getBlockNumber: async () => {
       if (!overrides?.rpcOk) throw new Error('RPC connection failed');
@@ -23,9 +27,12 @@ const _createServer = (overrides?: { rpcOk?: boolean; redisOk?: boolean; drainin
     getOnlineCount: async () => 0,
     getQueueDepth: async () => 0,
     getActiveDuels: async () => 0,
-    checkRedis: overrides && Object.prototype.hasOwnProperty.call(overrides, 'redisOk')
-    ? (overrides.redisOk ? async () => true : async () => false)
-    : undefined,
+    checkRedis:
+      overrides && Object.hasOwn(overrides, 'redisOk')
+        ? overrides.redisOk
+          ? async () => true
+          : async () => false
+        : undefined,
     isMatchmakingPaused: overrides?.draining ? () => true : () => false,
     getPauseReason: () => null,
   });
@@ -33,7 +40,6 @@ const _createServer = (overrides?: { rpcOk?: boolean; redisOk?: boolean; drainin
 };
 
 describe('BDD Health Checks — Liveness and Readiness', () => {
-
   it('HC-01: liveness /healthz returns 200 OK', async () => {
     const { server } = _createServer();
     await server.listen(0);

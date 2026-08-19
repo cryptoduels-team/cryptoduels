@@ -20,8 +20,8 @@
  */
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { resolve } from 'node:path';
+import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 const CONFIG_PATH = resolve(

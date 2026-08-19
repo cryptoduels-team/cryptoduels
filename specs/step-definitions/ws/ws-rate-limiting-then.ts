@@ -18,21 +18,18 @@ import type { BDDWorld } from '../../support/bdd-world-model.js';
 /**
  * Assert that the first N messages were accepted.
  */
-Then(
-  /los primeros (\d+) mensajes son aceptados$/,
-  function (this: BDDWorld, countStr: string) {
-    const expected = parseInt(countStr, 10);
-    const result = this.state.wsRateLimitResult;
-    if (!result) {
-      throw new Error('No rate limit result found — check that a When step ran first');
-    }
-    if (result.accepted !== expected) {
-      throw new Error(
-        `Expected ${expected} accepted but got ${result.accepted} (total: ${result.total}, rejected: ${result.rejected})`,
-      );
-    }
-  },
-);
+Then(/los primeros (\d+) mensajes son aceptados$/, function (this: BDDWorld, countStr: string) {
+  const expected = parseInt(countStr, 10);
+  const result = this.state.wsRateLimitResult;
+  if (!result) {
+    throw new Error('No rate limit result found — check that a When step ran first');
+  }
+  if (result.accepted !== expected) {
+    throw new Error(
+      `Expected ${expected} accepted but got ${result.accepted} (total: ${result.total}, rejected: ${result.rejected})`,
+    );
+  }
+});
 
 /**
  * Assert that a specific message was rejected with an error code.
@@ -58,17 +55,14 @@ Then(
 /**
  * Assert that the last message was accepted (no rejection).
  */
-Then(
-  /el ultimo mensaje es aceptado$/,
-  function (this: BDDWorld) {
-    const result = this.state.wsRateLimitResult;
-    if (!result) {
-      throw new Error('No rate limit result found — check that a When step ran first');
-    }
-    if (result.rejected > 0) {
-      throw new Error(
-        `Expected last message to be accepted but ${result.rejected} message(s) were rejected`,
-      );
-    }
-  },
-);
+Then(/el ultimo mensaje es aceptado$/, function (this: BDDWorld) {
+  const result = this.state.wsRateLimitResult;
+  if (!result) {
+    throw new Error('No rate limit result found — check that a When step ran first');
+  }
+  if (result.rejected > 0) {
+    throw new Error(
+      `Expected last message to be accepted but ${result.rejected} message(s) were rejected`,
+    );
+  }
+});

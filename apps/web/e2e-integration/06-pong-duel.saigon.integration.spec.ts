@@ -22,7 +22,7 @@
  */
 
 // Live coverage: apps/web/e2e-integration/06-pong-duel.saigon.integration.spec.ts
-import { saigonUITest, expect } from './fixtures/saigon-players-ui';
+import { expect, saigonUITest } from './fixtures/saigon-players-ui';
 import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
@@ -129,12 +129,14 @@ saigonUITest.describe('Saigon · Pong UI flow (skill game, gameType=4)', () => {
       await saigonUITest.step(
         'WS protocol: queue:join → match:found → pong:game_start → pong:game_over',
         async () => {
-          const messagesA = (await playerA.page.evaluate(
-            () => window.__wsMessages,
-          )) as WsMessage[] | undefined;
+          const messagesA = (await playerA.page.evaluate(() => window.__wsMessages)) as
+            | WsMessage[]
+            | undefined;
           expect(messagesA).toBeDefined();
 
-          const joined = messagesA!.filter((m) => m.direction === 'sent' && m.type === 'queue:join');
+          const joined = messagesA!.filter(
+            (m) => m.direction === 'sent' && m.type === 'queue:join',
+          );
           const matched = messagesA!.filter(
             (m) => m.direction === 'received' && m.type === 'match:found',
           );

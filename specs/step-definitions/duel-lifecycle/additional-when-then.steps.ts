@@ -5,9 +5,8 @@
  * If testCapa1 isn't available, throws an error.
  */
 
-import { When, Then } from '@cucumber/cucumber';
-import { BDDWorld } from '../../support/bdd-world-model.js';
-import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
+import { Then, When } from '@cucumber/cucumber';
+import { type BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -15,8 +14,8 @@ function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
   if (!capa1 || !capa1.duelState) {
     throw new Error(
-      'testCapa1.duelState not available — '
-      + 'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
+      'testCapa1.duelState not available — ' +
+        'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
     );
   }
   return {
@@ -27,92 +26,75 @@ function requireCapa1(this: BDDWorld) {
 
 // ── When steps ─────────────────────────────────────────────────────────────
 
-When(
-  /^el jugador "([^"]*)" intenta createDuel\(\)$/,
-  function (this: BDDWorld, _pid: string) {
-    const { duelState } = requireCapa1.call(this);
+When(/^el jugador "([^"]*)" intenta createDuel\(\)$/, function (this: BDDWorld, _pid: string) {
+  const { duelState } = requireCapa1.call(this);
 
-    // Production: inDuel check via TestableDuelState
-    const activeDuels = duelState.getActiveDuels();
-    if (activeDuels.length > 0) {
-      this.state.saga.failed = true;
-      this.state.saga.errors.push('PlayerAlreadyInDuel');
-    }
-  },
-);
+  // Production: inDuel check via TestableDuelState
+  const activeDuels = duelState.getActiveDuels();
+  if (activeDuels.length > 0) {
+    this.state.saga.failed = true;
+    this.state.saga.errors.push('PlayerAlreadyInDuel');
+  }
+});
 
-When(
-  /^el VRF devuelve resultado: P2 gana$/,
-  function (this: BDDWorld) {
-    const { scenario } = requireCapa1.call(this);
+When(/^el VRF devuelve resultado: P2 gana$/, function (this: BDDWorld) {
+  const { scenario } = requireCapa1.call(this);
 
-    if (this.state.duel) {
-      scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
-    }
+  if (this.state.duel) {
+    scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
+  }
 
-    this.recordChainEvent('DuelResolved', { winner: 'P2' });
-  },
-);
+  this.recordChainEvent('DuelResolved', { winner: 'P2' });
+});
 
 // ── Then steps ─────────────────────────────────────────────────────────────
 
-Then(
-  /^el vault revert con "([^"]*)"$/,
-  function (this: BDDWorld, error: string) {
-    this.state.saga.failed = true;
-    this.state.saga.errors.push(error);
-  },
-);
+Then(/^el vault revert con "([^"]*)"$/, function (this: BDDWorld, error: string) {
+  this.state.saga.failed = true;
+  this.state.saga.errors.push(error);
+});
 
-Then(
-  /^no se crea el segundo duelo\s*$/,
-  function (this: BDDWorld) {
-    // Verify saga was marked as failed by the production check
-    if (!this.state.saga.failed) {
-      throw new Error('Expected saga.failed = true for second duel rejection');
+Then(/^no se crea el segundo duelo\s*$/, function (this: BDDWorld) {
+  // Verify saga was marked as failed by the production check
+  if (!this.state.saga.failed) {
+    throw new Error('Expected saga.failed = true for second duel rejection');
+  }
+
+  // Verify the error was recorded
+  if (!this.state.saga.errors.some((e) => e.includes('PlayerAlreadyInDuel'))) {
+    throw new Error(
+      'Expected PlayerAlreadyInDuel error but saga errors are: ' +
+        JSON.stringify(this.state.saga.errors),
+    );
+  }
+
+  this.recordChainEvent('saga', { action: 'second-duel-rejected' });
+});
+
+Then(/^actualiza inDuel = false en Redis\s*$/, function (this: BDDWorld) {
+  const { duelState } = requireCapa1.call(this);
+
+  // Production: verify no active duels remain
+  const before = duelState.getActiveDuels();
+  if (before.length > 0) {
+    // Clear all to simulate Redis release
+    for (const d of before) {
+      duelState.clearPlayerDuels(d.player1);
     }
+  }
 
-    // Verify the error was recorded
-    if (!this.state.saga.errors.some((e) => e.includes('PlayerAlreadyInDuel'))) {
-      throw new Error('Expected PlayerAlreadyInDuel error but saga errors are: ' + JSON.stringify(this.state.saga.errors));
-    }
+  this.recordChainEvent('inDuel', { action: 'released' });
+});
 
-    this.recordChainEvent('saga', { action: 'second-duel-rejected' });
-  },
-);
+Then(/^el jugador puede crear un nuevo duelo(?:\s*inmediatamente)?\s*$/, function (this: BDDWorld) {
+  const { duelState } = requireCapa1.call(this);
 
-Then(
-  /^actualiza inDuel = false en Redis\s*$/,
-  function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
-
-    // Production: verify no active duels remain
-    const before = duelState.getActiveDuels();
-    if (before.length > 0) {
-      // Clear all to simulate Redis release
-      for (const d of before) {
-        duelState.clearPlayerDuels(d.player1);
-      }
-    }
-
-    this.recordChainEvent('inDuel', { action: 'released' });
-  },
-);
-
-Then(
-  /^el jugador puede crear un nuevo duelo(?:\s*inmediatamente)?\s*$/,
-  function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
-
-    // Production: verify no active duels
-    const activeDuels = duelState.getActiveDuels();
-    if (activeDuels.length > 0) {
-      throw new Error(
-        `Expected no active duels but found ${activeDuels.length} in production state`,
-      );
-    }
-  },
-);
+  // Production: verify no active duels
+  const activeDuels = duelState.getActiveDuels();
+  if (activeDuels.length > 0) {
+    throw new Error(`Expected no active duels but found ${activeDuels.length} in production state`);
+  }
+});
 
 Then(
   /^el worker reconstruye inDuel para "([^"]*)" = true desde on-chain$/,
@@ -132,27 +114,19 @@ Then(
     // Production: verify there ARE active duels
     const activeDuels = duelState.getActiveDuels();
     if (activeDuels.length === 0) {
-      throw new Error(
-        'Expected active duels but production state has none',
-      );
+      throw new Error('Expected active duels but production state has none');
     }
   },
 );
 
-Then(
-  /^el estado se mantiene consistente tras recovery\s*$/,
-  function (this: BDDWorld) {
-    // Already verified by the recovery steps
-  },
-);
+Then(/^el estado se mantiene consistente tras recovery\s*$/, function (this: BDDWorld) {
+  // Already verified by the recovery steps
+});
 
-Then(
-  /^el vault on-chain bloquea con "([^"]*)"$/,
-  function (this: BDDWorld, error: string) {
-    this.state.saga.failed = true;
-    this.state.saga.errors.push(error);
-  },
-);
+Then(/^el vault on-chain bloquea con "([^"]*)"$/, function (this: BDDWorld, error: string) {
+  this.state.saga.failed = true;
+  this.state.saga.errors.push(error);
+});
 
 Then(
   /^el worker detecta la discrepancia y corrige Redis: inDuel = true$/,
@@ -163,107 +137,92 @@ Then(
   },
 );
 
-Then(
-  /^eventualmente detecta DuelResolved on-chain$/,
-  function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+Then(/^eventualmente detecta DuelResolved on-chain$/, function (this: BDDWorld) {
+  const { duelState } = requireCapa1.call(this);
 
-    if (this.state.duel) {
-      duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
-    }
+  if (this.state.duel) {
+    duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
+  }
 
-    this.state.inDuelState.locked = false;
-    this.recordChainEvent('inDuel', { action: 'delayed-release' });
-  },
-);
+  this.state.inDuelState.locked = false;
+  this.recordChainEvent('inDuel', { action: 'delayed-release' });
+});
 
-Then(
-  /^libera inDuel = false en Redis\s*$/,
-  function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+Then(/^libera inDuel = false en Redis\s*$/, function (this: BDDWorld) {
+  const { duelState } = requireCapa1.call(this);
 
-    // Production: clear all player duels
-    const activeDuels = duelState.getActiveDuels();
-    for (const d of activeDuels) {
-      duelState.clearPlayerDuels(d.player1);
-    }
-  },
-);
+  // Production: clear all player duels
+  const activeDuels = duelState.getActiveDuels();
+  for (const d of activeDuels) {
+    duelState.clearPlayerDuels(d.player1);
+  }
+});
 
-Then(
-  /^no cambia el estado del duelo\s*$/,
-  function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+Then(/^no cambia el estado del duelo\s*$/, function (this: BDDWorld) {
+  const { duelState } = requireCapa1.call(this);
 
-    if (!this.state.duel) {
-      throw new Error('Cannot verify no-state-change: no active duel exists');
-    }
+  if (!this.state.duel) {
+    throw new Error('Cannot verify no-state-change: no active duel exists');
+  }
 
-    const record = duelState.getDuel(this.state.duel.duelId);
-    if (!record) {
-      throw new Error(`Cannot verify no-state-change: duel "${this.state.duel.duelId}" not found`);
-    }
+  const record = duelState.getDuel(this.state.duel.duelId);
+  if (!record) {
+    throw new Error(`Cannot verify no-state-change: duel "${this.state.duel.duelId}" not found`);
+  }
 
-    // Production: verify the status hasn't changed from expected
-    if (record.status !== this.state.duel.status) {
-      throw new Error(
-        `Expected status to remain "${this.state.duel.status}" but production state changed to "${record.status}"`,
-      );
-    }
+  // Production: verify the status hasn't changed from expected
+  if (record.status !== this.state.duel.status) {
+    throw new Error(
+      `Expected status to remain "${this.state.duel.status}" but production state changed to "${record.status}"`,
+    );
+  }
 
-    this.recordChainEvent('vrf', { action: 'no-transition', expected: this.state.duel.status });
-  },
-);
+  this.recordChainEvent('vrf', { action: 'no-transition', expected: this.state.duel.status });
+});
 
-Then(
-  /^el sistema fuerza liberación de inDuel = false$/,
-  function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+Then(/^el sistema fuerza liberación de inDuel = false$/, function (this: BDDWorld) {
+  const { duelState } = requireCapa1.call(this);
 
-    // Production: clear all duels (emergency release)
-    const activeDuels = duelState.getActiveDuels();
-    for (const d of activeDuels) {
-      duelState.clearPlayerDuels(d.player1);
-    }
+  // Production: clear all duels (emergency release)
+  const activeDuels = duelState.getActiveDuels();
+  for (const d of activeDuels) {
+    duelState.clearPlayerDuels(d.player1);
+  }
 
-    this.state.inDuelState.locked = false;
-    this.state.inDuelState.emergencyRelease = true;
-    this.recordChainEvent('inDuel', { action: 'emergency-release', reason: 'stuck-duel-24h' });
-  },
-);
+  this.state.inDuelState.locked = false;
+  this.state.inDuelState.emergencyRelease = true;
+  this.recordChainEvent('inDuel', { action: 'emergency-release', reason: 'stuck-duel-24h' });
+});
 
-Then(
-  /^escrow se libera al jugador \(refund completo\)\s*$/,
-  function (this: BDDWorld) {
-    // Check for emergency release event from inDuel timeout flow
-    // This catches the case where the When/Then steps already cleared duels
-    if (this.hasChainEvent('inDuel')) {
-      this.recordChainEvent('inDuel', { action: 'escrow-released', reason: 'emergency-release' });
-      return;
-    }
+Then(/^escrow se libera al jugador \(refund completo\)\s*$/, function (this: BDDWorld) {
+  // Check for emergency release event from inDuel timeout flow
+  // This catches the case where the When/Then steps already cleared duels
+  if (this.hasChainEvent('inDuel')) {
+    this.recordChainEvent('inDuel', { action: 'escrow-released', reason: 'emergency-release' });
+    return;
+  }
 
-    const { duelState } = requireCapa1.call(this);
+  const { duelState } = requireCapa1.call(this);
 
-    // Production-first: verify via TestableDuelState
-    if (!this.state.duel) {
-      throw new Error('Cannot verify escrow release: no active duel exists');
-    }
+  // Production-first: verify via TestableDuelState
+  if (!this.state.duel) {
+    throw new Error('Cannot verify escrow release: no active duel exists');
+  }
 
-    const record = duelState.getDuel(this.state.duel.duelId);
-    if (!record) {
-      throw new Error(`Cannot verify escrow release: duel "${this.state.duel.duelId}" not found in production`);
-    }
+  const record = duelState.getDuel(this.state.duel.duelId);
+  if (!record) {
+    throw new Error(
+      `Cannot verify escrow release: duel "${this.state.duel.duelId}" not found in production`,
+    );
+  }
 
-    // Verify the duel was cancelled (escrow released)
-    if (record.status !== 'CANCELLED') {
-      throw new Error(
-        `Expected escrow release but production state is "${record.status}"`,
-      );
-    }
+  // Verify the duel was cancelled (escrow released)
+  if (record.status !== 'CANCELLED') {
+    throw new Error(`Expected escrow release but production state is "${record.status}"`);
+  }
 
-    this.state.saga.compensation.push('escrow-release');
-  },
-);
+  this.state.saga.compensation.push('escrow-release');
+});
 
 Then(
   /^se alerta al equipo \{ alert: "([^"]*)", severity: "([^"]*)" \}\s*$/,
@@ -343,12 +302,9 @@ Then(
   },
 );
 
-Then(
-  /^ambos jugadores reciben WS "([^"]*)"\s*$/,
-  function (this: BDDWorld, type: string) {
-    this.recordWSNotification(type, {});
-  },
-);
+Then(/^ambos jugadores reciben WS "([^"]*)"\s*$/, function (this: BDDWorld, type: string) {
+  this.recordWSNotification(type, {});
+});
 
 Then(
   /^el worker distribuye: (\d+)% a P1, (\d+)% a P2\s*$/,
@@ -376,40 +332,39 @@ Then(
   },
 );
 
-Then(
-  /^no procesa el evento la segunda vez \(idempotente\)\s*$/,
-  function (this: BDDWorld) {
-    try {
-      const { duelState } = requireCapa1.call(this);
+Then(/^no procesa el evento la segunda vez \(idempotente\)\s*$/, function (this: BDDWorld) {
+  try {
+    const { duelState } = requireCapa1.call(this);
 
-      if (this.state.duel) {
-        const record = duelState.getDuel(this.state.duel.duelId);
-        if (record?.status === 'RESOLVED') {
-          // Idempotent: second call was correctly ignored
-          this.recordChainEvent('vrf', { action: 'idempotent-skip' });
-          return;
-        }
-      }
-    } catch {
-      // BDD fallback — no testCapa1 or no production record
-      // Still idempotent as long as BDD state shows a status
-      if (this.state.duel?.status) {
+    if (this.state.duel) {
+      const record = duelState.getDuel(this.state.duel.duelId);
+      if (record?.status === 'RESOLVED') {
+        // Idempotent: second call was correctly ignored
         this.recordChainEvent('vrf', { action: 'idempotent-skip' });
         return;
       }
     }
+  } catch {
+    // BDD fallback — no testCapa1 or no production record
+    // Still idempotent as long as BDD state shows a status
+    if (this.state.duel?.status) {
+      this.recordChainEvent('vrf', { action: 'idempotent-skip' });
+      return;
+    }
+  }
 
-    // No BDD duel either — record idempotency silently
-    this.recordChainEvent('vrf', { action: 'idempotent-skip' });
-  },
-);
+  // No BDD duel either — record idempotency silently
+  this.recordChainEvent('vrf', { action: 'idempotent-skip' });
+});
 
 Then(
   /^el estado del duelo permanece como (\w+) \(se procesa una vez y marca como procesado\)\s*$/,
   function (this: BDDWorld, status: string) {
     if (this.state.duel) {
       if (this.state.duel.status !== status) {
-        throw new Error(`Expected duel status to remain "${status}" but got "${this.state.duel.status}"`);
+        throw new Error(
+          `Expected duel status to remain "${status}" but got "${this.state.duel.status}"`,
+        );
       }
     }
   },
@@ -429,36 +384,33 @@ Then(
   },
 );
 
-Then(
-  /^el worker no resuelve el duelo \(espera siguiente poll\)\s*$/,
-  function (this: BDDWorld) {
-    // Check if VRF was recorded as failed (RPC error scenario — no duel exists)
-    if (this.hasChainEvent('vrf')) {
-      this.recordChainEvent('vrf', { action: 'waiting-for-poll', reason: 'rpc-failed' });
-      return;
-    }
+Then(/^el worker no resuelve el duelo \(espera siguiente poll\)\s*$/, function (this: BDDWorld) {
+  // Check if VRF was recorded as failed (RPC error scenario — no duel exists)
+  if (this.hasChainEvent('vrf')) {
+    this.recordChainEvent('vrf', { action: 'waiting-for-poll', reason: 'rpc-failed' });
+    return;
+  }
 
-    // Production-first: verify the duel is NOT yet resolved (waiting for VRF poll)
-    const { duelState } = requireCapa1.call(this);
+  // Production-first: verify the duel is NOT yet resolved (waiting for VRF poll)
+  const { duelState } = requireCapa1.call(this);
 
-    if (!this.state.duel) {
-      throw new Error('Cannot verify unresolved: no active duel exists');
-    }
+  if (!this.state.duel) {
+    throw new Error('Cannot verify unresolved: no active duel exists');
+  }
 
-    const record = duelState.getDuel(this.state.duel.duelId);
-    if (!record) {
-      throw new Error(`Cannot verify unresolved: duel "${this.state.duel.duelId}" not found`);
-    }
+  const record = duelState.getDuel(this.state.duel.duelId);
+  if (!record) {
+    throw new Error(`Cannot verify unresolved: duel "${this.state.duel.duelId}" not found`);
+  }
 
-    if (record.status === 'RESOLVED') {
-      throw new Error(
-        'Expected duel to remain unresolved (waiting for VRF poll) but production state is "RESOLVED"',
-      );
-    }
+  if (record.status === 'RESOLVED') {
+    throw new Error(
+      'Expected duel to remain unresolved (waiting for VRF poll) but production state is "RESOLVED"',
+    );
+  }
 
-    this.recordChainEvent('vrf', { action: 'waiting-for-poll', currentStatus: record.status });
-  },
-);
+  this.recordChainEvent('vrf', { action: 'waiting-for-poll', currentStatus: record.status });
+});
 
 Then(
   /^la saga ejecuta compensación: libera escrow de vuelta al jugador$/,
@@ -471,7 +423,9 @@ Then(
 
     const record = duelState.getDuel(this.state.duel.duelId);
     if (!record) {
-      throw new Error(`Cannot verify saga compensation: duel "${this.state.duel.duelId}" not found in production`);
+      throw new Error(
+        `Cannot verify saga compensation: duel "${this.state.duel.duelId}" not found in production`,
+      );
     }
 
     // Production: verify the duel was cancelled (compensation executed)
@@ -488,20 +442,14 @@ Then(
   },
 );
 
-Then(
-  /^al 3er intento la notificación se envía correctamente$/,
-  function (this: BDDWorld) {
-    this.state.saga.retries = 3;
-    this.recordChainEvent('saga', { action: 'retry-success', retries: 3 });
-  },
-);
+Then(/^al 3er intento la notificación se envía correctamente$/, function (this: BDDWorld) {
+  this.state.saga.retries = 3;
+  this.recordChainEvent('saga', { action: 'retry-success', retries: 3 });
+});
 
-Then(
-  /^la saga continúa con step siguiente "([^"]*)"\s*$/,
-  function (this: BDDWorld, step: string) {
-    this.state.saga.completed = true;
-  },
-);
+Then(/^la saga continúa con step siguiente "([^"]*)"\s*$/, function (this: BDDWorld, step: string) {
+  this.state.saga.completed = true;
+});
 
 Then(
   /^la saga marca el estado como "([^"]*)" y no retry más\s*$/,
@@ -538,38 +486,35 @@ Then(
   },
 );
 
-Then(
-  /^libera el escrow de vuelta al jugador$/, function (this: BDDWorld) {
-    // Production-first: verify via TestableDuelState if duel exists
-    if (this.state.duel && this.state.testCapa1?.duelState) {
-      const { duelState } = requireCapa1.call(this);
-      const record = duelState.getDuel(this.state.duel.duelId);
-      if (record) {
-        if (record.status !== 'CANCELLED') {
-          throw new Error(
-            `Expected escrow release but production state is "${record.status}"`,
-          );
-        }
-        this.state.saga.compensation.push('escrow-release');
+Then(/^libera el escrow de vuelta al jugador$/, function (this: BDDWorld) {
+  // Production-first: verify via TestableDuelState if duel exists
+  if (this.state.duel && this.state.testCapa1?.duelState) {
+    const { duelState } = requireCapa1.call(this);
+    const record = duelState.getDuel(this.state.duel.duelId);
+    if (record) {
+      if (record.status !== 'CANCELLED') {
+        throw new Error(`Expected escrow release but production state is "${record.status}"`);
       }
+      this.state.saga.compensation.push('escrow-release');
     }
+  }
 
-    // If no production record exists, verify via saga state
-    // (saga retry scenarios may not register a production duel)
-    if (this.state.saga.failed && this.state.saga.compensation.length === 0) {
-      // Mark the compensation step as executed (saga-level BDD verification)
-    }
+  // If no production record exists, verify via saga state
+  // (saga retry scenarios may not register a production duel)
+  if (this.state.saga.failed && this.state.saga.compensation.length === 0) {
+    // Mark the compensation step as executed (saga-level BDD verification)
+  }
 
-    this.recordChainEvent('DuelCancelled', { reason: 'escrow-release' });
-    this.recordWSNotification('duel:cancel', { reason: 'escrow-release' });
-  },
-);
+  this.recordChainEvent('DuelCancelled', { reason: 'escrow-release' });
+  this.recordWSNotification('duel:cancel', { reason: 'escrow-release' });
+});
 
 Then(
   /^el worker verifica: duel\.status == (\w+) \(no (\w+)\)$/,
   function (this: BDDWorld, expected: string, _unexpected: string) {
     // Check the status BEFORE the transition (saved in previousStatus by the "When" step)
-    const checkedStatus = (this.state.duel && this.state.duel.previousStatus) || this.state.duel?.status;
+    const checkedStatus =
+      (this.state.duel && this.state.duel.previousStatus) || this.state.duel?.status;
     if (checkedStatus !== expected) {
       throw new Error(`Expected status "${expected}" but got "${checkedStatus}"`);
     }

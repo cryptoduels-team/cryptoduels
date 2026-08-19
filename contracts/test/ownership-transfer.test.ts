@@ -8,11 +8,12 @@
  * RED phase: these tests describe the DESIRED behavior of the ownership
  * transfer flow. They should PASS after the transfer script is implemented.
  */
-import { describe, it } from 'node:test';
+
 import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { network } from 'hardhat';
+import { pad, parseUnits, zeroAddress } from 'viem';
 import { deployFixture } from './helpers/fixtures.js';
-import { parseUnits, zeroAddress, pad } from 'viem';
 
 // AccessControl DEFAULT_ADMIN_ROLE is bytes32(0)
 const DEFAULT_ADMIN_ROLE = pad(zeroAddress) as `0x${string}`;

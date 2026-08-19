@@ -17,10 +17,7 @@ const DECAY_RATE = 0.95;
 
 const store = new Map<string, ScoreEntry>();
 
-export async function updateAntiCheatScore(
-  wallet: `0x${string}`,
-  delta: number,
-): Promise<void> {
+export async function updateAntiCheatScore(wallet: `0x${string}`, delta: number): Promise<void> {
   const key = wallet.toLowerCase();
   const entry = store.get(key) ?? createEntry();
 
@@ -46,9 +43,7 @@ export async function updateAntiCheatScore(
   }
 }
 
-export async function getAntiCheatScore(
-  wallet: `0x${string}`,
-): Promise<AntiCheatScore> {
+export async function getAntiCheatScore(wallet: `0x${string}`): Promise<AntiCheatScore> {
   const key = wallet.toLowerCase();
   const entry = store.get(key);
 
@@ -82,7 +77,7 @@ export async function checkAntiCheatThreshold(
 function applyDecay(entry: ScoreEntry): void {
   const daysSinceDecay = (Date.now() - entry.lastDecay) / 86400000;
   if (daysSinceDecay >= 1) {
-    const decayed = Math.pow(DECAY_RATE, Math.floor(daysSinceDecay));
+    const decayed = DECAY_RATE ** Math.floor(daysSinceDecay);
     entry.total *= decayed;
     entry.lastDecay = Date.now();
   }

@@ -20,12 +20,12 @@
 
 import {
   type Address,
-  type Hex,
-  type PublicClient,
   createWalletClient,
+  type Hex,
   http,
   keccak256,
   nonceManager,
+  type PublicClient,
   stringToHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -33,7 +33,9 @@ import { type DuelStatus, decideRecoveryAction } from './recover-duel-decision';
 
 const hasRoleAbi = [
   {
-    type: 'function', name: 'hasRole', stateMutability: 'view',
+    type: 'function',
+    name: 'hasRole',
+    stateMutability: 'view',
     inputs: [
       { name: 'role', type: 'bytes32' },
       { name: 'account', type: 'address' },
@@ -86,19 +88,50 @@ export function planStuckDuelIds(players: readonly FixtureDuelState[]): bigint[]
 }
 
 const recoveryAbi = [
-  { type: 'function', name: 'inDuel', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'bool' }] },
-  { type: 'function', name: 'lastActiveDuelId', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] },
-  { type: 'function', name: 'emergencyTimeoutBlocks', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
   {
-    type: 'function', name: 'duels', stateMutability: 'view', inputs: [{ type: 'uint256' }],
+    type: 'function',
+    name: 'inDuel',
+    stateMutability: 'view',
+    inputs: [{ type: 'address' }],
+    outputs: [{ type: 'bool' }],
+  },
+  {
+    type: 'function',
+    name: 'lastActiveDuelId',
+    stateMutability: 'view',
+    inputs: [{ type: 'address' }],
+    outputs: [{ type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'emergencyTimeoutBlocks',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'duels',
+    stateMutability: 'view',
+    inputs: [{ type: 'uint256' }],
     outputs: [
-      { name: 'player1', type: 'address' }, { name: 'player2', type: 'address' },
-      { name: 'amount', type: 'uint256' }, { name: 'gameType', type: 'uint8' },
-      { name: 'tier', type: 'uint8' }, { name: 'status', type: 'uint8' },
-      { name: 'createdBlock', type: 'uint256' }, { name: 'vrfRequestHash', type: 'bytes32' },
+      { name: 'player1', type: 'address' },
+      { name: 'player2', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+      { name: 'gameType', type: 'uint8' },
+      { name: 'tier', type: 'uint8' },
+      { name: 'status', type: 'uint8' },
+      { name: 'createdBlock', type: 'uint256' },
+      { name: 'vrfRequestHash', type: 'bytes32' },
     ],
   },
-  { type: 'function', name: 'emergencyCancel', stateMutability: 'nonpayable', inputs: [{ name: 'duelId', type: 'uint256' }], outputs: [] },
+  {
+    type: 'function',
+    name: 'emergencyCancel',
+    stateMutability: 'nonpayable',
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    outputs: [],
+  },
 ] as const;
 
 export interface RecoverStuckFixturesDeps {
@@ -124,7 +157,12 @@ export async function recoverStuckFixtures(deps: RecoverStuckFixturesDeps): Prom
   // call site casts the result to the concrete type. Same pattern as the #480
   // recover-stuck-duel executor. The ABI (`recoveryAbi`) is the type anchor.
   const read = (functionName: string, args: readonly unknown[] = []) =>
-    publicClient.readContract({ address: vault, abi: recoveryAbi, functionName: functionName as never, args: args as never });
+    publicClient.readContract({
+      address: vault,
+      abi: recoveryAbi,
+      functionName: functionName as never,
+      args: args as never,
+    });
 
   const states: FixtureDuelState[] = await Promise.all(
     playerAddresses.map(async (address) => ({
@@ -158,7 +196,16 @@ export async function recoverStuckFixtures(deps: RecoverStuckFixturesDeps): Prom
   const operatorWallet = createWalletClient({ account, chain, transport: http(deps.rpcUrl) });
 
   for (const duelId of stuckDuelIds) {
-    const duel = (await read('duels', [duelId])) as readonly [Address, Address, bigint, number, number, number, bigint, Hex];
+    const duel = (await read('duels', [duelId])) as readonly [
+      Address,
+      Address,
+      bigint,
+      number,
+      number,
+      number,
+      bigint,
+      Hex,
+    ];
     const [p1, p2, , , , status, createdBlock] = duel;
     // Re-read BOTH participants' flags fresh: a late VRF callback may have
     // resolved the duel between the initial scan and now (clears both atomically).
@@ -199,7 +246,9 @@ export async function recoverStuckFixtures(deps: RecoverStuckFixturesDeps): Prom
     });
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
     if (receipt.status !== 'success') {
-      throw new Error(`emergencyCancel(${duelId}) reverted (tx ${hash}, block ${receipt.blockNumber}).`);
+      throw new Error(
+        `emergencyCancel(${duelId}) reverted (tx ${hash}, block ${receipt.blockNumber}).`,
+      );
     }
     log(`  duel ${duelId} cancelled + refunded`);
   }

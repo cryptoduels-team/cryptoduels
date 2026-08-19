@@ -7,8 +7,8 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RedisMatchmakingQueue } from './redis-queue.js';
 import { createMockRedis, type MockRedis } from '../testing/mock-redis-store.js';
+import { RedisMatchmakingQueue } from './redis-queue.js';
 
 // Stub the logger to silence output during tests
 vi.mock('../logger.js', () => ({
@@ -374,7 +374,7 @@ describe('RedisMatchmakingQueue', () => {
       );
     });
 
-it('RQ.7: Lua call throws — error propagated', async () => {
+    it('RQ.7: Lua call throws — error propagated', async () => {
       // RedisMatchmakingQueue uses defineCommand (`atomicAddPlayer`) instead of
       // raw `eval`. We mock the registered command directly to simulate a
       // Redis connection error during Lua execution.

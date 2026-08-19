@@ -38,19 +38,19 @@ export const SUDDEN_DEATH_MAX_MS = 30_000;
 const SERVE_ANGLE_RANGE = 0.6;
 /* ----------------------------- Factory ----------------------------------- */
 export function createInitialState() {
-    return {
-        ball: { x: FIELD_WIDTH / 2, y: FIELD_HEIGHT / 2, vx: 0, vy: 0, speed: INITIAL_BALL_SPEED },
-        p1Y: FIELD_HEIGHT / 2,
-        p2Y: FIELD_HEIGHT / 2,
-        score: { p1: 0, p2: 0 },
-        serving: true,
-        timeRemainingMs: GAME_DURATION_MS,
-    };
+  return {
+    ball: { x: FIELD_WIDTH / 2, y: FIELD_HEIGHT / 2, vx: 0, vy: 0, speed: INITIAL_BALL_SPEED },
+    p1Y: FIELD_HEIGHT / 2,
+    p2Y: FIELD_HEIGHT / 2,
+    score: { p1: 0, p2: 0 },
+    serving: true,
+    timeRemainingMs: GAME_DURATION_MS,
+  };
 }
 /* ----------------------------- Helpers ----------------------------------- */
 export function clampPaddleY(y) {
-    const half = PADDLE_HEIGHT / 2;
-    return Math.max(half, Math.min(FIELD_HEIGHT - half, y));
+  const half = PADDLE_HEIGHT / 2;
+  return Math.max(half, Math.min(FIELD_HEIGHT - half, y));
 }
 /**
  * Interpolate the paddle Y toward a target with a speed clamp.
@@ -65,66 +65,60 @@ export function clampPaddleY(y) {
  * effectively reached but floating-point can't represent equality.
  */
 export function interpolatePaddle(currentY, targetY, dtMs) {
-    const diff = targetY - currentY;
-    if (Math.abs(diff) < 1.0)
-        return clampPaddleY(targetY);
-    const dt = dtMs / 1000;
-    const maxStep = MAX_PADDLE_SPEED * dt;
-    const step = Math.sign(diff) * Math.min(Math.abs(diff), maxStep);
-    return clampPaddleY(currentY + step);
+  const diff = targetY - currentY;
+  if (Math.abs(diff) < 1.0) return clampPaddleY(targetY);
+  const dt = dtMs / 1000;
+  const maxStep = MAX_PADDLE_SPEED * dt;
+  const step = Math.sign(diff) * Math.min(Math.abs(diff), maxStep);
+  return clampPaddleY(currentY + step);
 }
 /* ----------------------------- Ball physics ------------------------------ */
 export function updateBall(ball, dtMs) {
-    const dt = dtMs / 1000;
-    const { vx, speed } = ball;
-    let { x, y, vy } = ball;
-    x += vx * dt;
-    y += vy * dt;
-    // Top/bottom wall bounce
-    if (y - BALL_SIZE / 2 <= 0) {
-        y = BALL_SIZE / 2;
-        vy = Math.abs(vy);
-    }
-    if (y + BALL_SIZE / 2 >= FIELD_HEIGHT) {
-        y = FIELD_HEIGHT - BALL_SIZE / 2;
-        vy = -Math.abs(vy);
-    }
-    return { x, y, vx, vy, speed };
+  const dt = dtMs / 1000;
+  const { vx, speed } = ball;
+  let { x, y, vy } = ball;
+  x += vx * dt;
+  y += vy * dt;
+  // Top/bottom wall bounce
+  if (y - BALL_SIZE / 2 <= 0) {
+    y = BALL_SIZE / 2;
+    vy = Math.abs(vy);
+  }
+  if (y + BALL_SIZE / 2 >= FIELD_HEIGHT) {
+    y = FIELD_HEIGHT - BALL_SIZE / 2;
+    vy = -Math.abs(vy);
+  }
+  return { x, y, vx, vy, speed };
 }
 export function checkPaddleCollision(ball, paddleY, side) {
-    const paddleX = side === 'left' ? PADDLE_MARGIN : FIELD_WIDTH - PADDLE_MARGIN;
-    const halfH = PADDLE_HEIGHT / 2;
-    const halfW = PADDLE_WIDTH / 2;
-    // Ball edge nearest the paddle
-    const ballEdge = side === 'left' ? ball.x - BALL_SIZE / 2 : ball.x + BALL_SIZE / 2;
-    const paddleFace = side === 'left' ? paddleX + halfW : paddleX - halfW;
-    // Must be moving towards paddle and crossing its face
-    if (side === 'left' && (ball.vx > 0 || ballEdge > paddleFace))
-        return null;
-    if (side === 'right' && (ball.vx < 0 || ballEdge < paddleFace))
-        return null;
-    // Y overlap check
-    if (ball.y < paddleY - halfH || ball.y > paddleY + halfH)
-        return null;
-    // Collision — calculate bounce
-    const offset = (ball.y - paddleY) / halfH; // -1 to 1
-    const angle = offset * MAX_BOUNCE_ANGLE;
-    const newSpeed = Math.min(ball.speed * SPEED_INCREMENT, MAX_BALL_SPEED);
-    const dir = side === 'left' ? 1 : -1;
-    return {
-        x: side === 'left' ? paddleFace + BALL_SIZE / 2 : paddleFace - BALL_SIZE / 2,
-        y: ball.y,
-        vx: dir * Math.cos(angle) * newSpeed,
-        vy: Math.sin(angle) * newSpeed,
-        speed: newSpeed,
-    };
+  const paddleX = side === 'left' ? PADDLE_MARGIN : FIELD_WIDTH - PADDLE_MARGIN;
+  const halfH = PADDLE_HEIGHT / 2;
+  const halfW = PADDLE_WIDTH / 2;
+  // Ball edge nearest the paddle
+  const ballEdge = side === 'left' ? ball.x - BALL_SIZE / 2 : ball.x + BALL_SIZE / 2;
+  const paddleFace = side === 'left' ? paddleX + halfW : paddleX - halfW;
+  // Must be moving towards paddle and crossing its face
+  if (side === 'left' && (ball.vx > 0 || ballEdge > paddleFace)) return null;
+  if (side === 'right' && (ball.vx < 0 || ballEdge < paddleFace)) return null;
+  // Y overlap check
+  if (ball.y < paddleY - halfH || ball.y > paddleY + halfH) return null;
+  // Collision — calculate bounce
+  const offset = (ball.y - paddleY) / halfH; // -1 to 1
+  const angle = offset * MAX_BOUNCE_ANGLE;
+  const newSpeed = Math.min(ball.speed * SPEED_INCREMENT, MAX_BALL_SPEED);
+  const dir = side === 'left' ? 1 : -1;
+  return {
+    x: side === 'left' ? paddleFace + BALL_SIZE / 2 : paddleFace - BALL_SIZE / 2,
+    y: ball.y,
+    vx: dir * Math.cos(angle) * newSpeed,
+    vy: Math.sin(angle) * newSpeed,
+    speed: newSpeed,
+  };
 }
 export function checkScore(ball) {
-    if (ball.x - BALL_SIZE / 2 <= 0)
-        return 'p2';
-    if (ball.x + BALL_SIZE / 2 >= FIELD_WIDTH)
-        return 'p1';
-    return null;
+  if (ball.x - BALL_SIZE / 2 <= 0) return 'p2';
+  if (ball.x + BALL_SIZE / 2 >= FIELD_WIDTH) return 'p1';
+  return null;
 }
 /**
  * Reset the ball for a new serve.
@@ -137,14 +131,14 @@ export function checkScore(ball) {
  * import that broke cross-package portability.
  */
 export function resetBall(serveTowards, rng) {
-    const dir = serveTowards === 'left' ? -1 : 1;
-    const angleVar = (rng() * 2 - 1) * SERVE_ANGLE_RANGE;
-    return {
-        x: FIELD_WIDTH / 2,
-        y: FIELD_HEIGHT / 2,
-        vx: dir * Math.cos(angleVar) * INITIAL_BALL_SPEED,
-        vy: Math.sin(angleVar) * INITIAL_BALL_SPEED,
-        speed: INITIAL_BALL_SPEED,
-    };
+  const dir = serveTowards === 'left' ? -1 : 1;
+  const angleVar = (rng() * 2 - 1) * SERVE_ANGLE_RANGE;
+  return {
+    x: FIELD_WIDTH / 2,
+    y: FIELD_HEIGHT / 2,
+    vx: dir * Math.cos(angleVar) * INITIAL_BALL_SPEED,
+    vy: Math.sin(angleVar) * INITIAL_BALL_SPEED,
+    speed: INITIAL_BALL_SPEED,
+  };
 }
 //# sourceMappingURL=physics.js.map

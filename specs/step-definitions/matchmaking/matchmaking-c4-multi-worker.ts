@@ -9,9 +9,9 @@
  * @module matchmaking-c4-multi-worker
  */
 
-import { Given, When, Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { bootBDDRedisWorker } from '../../../apps/worker/tests/bdd-helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Helper ──────────────────────────────────────────────────────────
 
@@ -34,7 +34,8 @@ export async function ensureRedisWorker(world: BDDWorld): Promise<void> {
 
 // ── Given ───────────────────────────────────────────────────────────
 
-Given('un jugador {string} en cola TIER_{int} via Redis',
+Given(
+  'un jugador {string} en cola TIER_{int} via Redis',
   async function (this: BDDWorld, addr: string, tierId: number) {
     await ensureRedisWorker(this);
     const address = resolveAddress(addr);
@@ -43,38 +44,33 @@ Given('un jugador {string} en cola TIER_{int} via Redis',
   },
 );
 
-Given('se marca la conexión del jugador como caída',
-  async function (this: BDDWorld) {
-    // Simulates worker crash: in mocked env, the Redis player keys still have TTL.
-    // BDD: mark grace period so reconnect behavior can be verified.
-    this.state.graceState = {
-      address: this.state.player1?.address ?? null,
-      disconnected: true,
-      expired: false,
-    };
-  },
-);
+Given('se marca la conexión del jugador como caída', async function (this: BDDWorld) {
+  // Simulates worker crash: in mocked env, the Redis player keys still have TTL.
+  // BDD: mark grace period so reconnect behavior can be verified.
+  this.state.graceState = {
+    address: this.state.player1?.address ?? null,
+    disconnected: true,
+    expired: false,
+  };
+});
 
-Given('el tiempo de espera máximo es > {int} minutos',
-  function (this: BDDWorld, _minutes: number) {
-    // Simulates prolonged wait time for congestion detection.
-    // BDD: record that the player has been waiting long enough.
-    this.state.congestionDetected = this.state.tier.toString();
-  },
-);
+Given('el tiempo de espera máximo es > {int} minutos', function (this: BDDWorld, _minutes: number) {
+  // Simulates prolonged wait time for congestion detection.
+  // BDD: record that the player has been waiting long enough.
+  this.state.congestionDetected = this.state.tier.toString();
+});
 
-Given('el motor verifica congestión en {string}',
-  async function (this: BDDWorld, tier: string) {
-    // Calls production queueDepth to check congestion threshold.
-    // Below threshold — no alert should fire.
-    await ensureRedisWorker(this);
-    const tierId = parseInt(tier.replace('TIER_', ''), 10) || 1;
-    const depth = await this.state.worker!.matchmaking.queueDepth(tierId, undefined);
-    this.state.congestionDetected = depth > 50 ? tier : null;
-  },
-);
+Given('el motor verifica congestión en {string}', async function (this: BDDWorld, tier: string) {
+  // Calls production queueDepth to check congestion threshold.
+  // Below threshold — no alert should fire.
+  await ensureRedisWorker(this);
+  const tierId = parseInt(tier.replace('TIER_', ''), 10) || 1;
+  const depth = await this.state.worker!.matchmaking.queueDepth(tierId, undefined);
+  this.state.congestionDetected = depth > 50 ? tier : null;
+});
 
-When('se publica un evento en {string} desde el worker actual',
+When(
+  'se publica un evento en {string} desde el worker actual',
   async function (this: BDDWorld, channel: string) {
     // Self-publishing filtered by instanceId.
     // Call production pub/sub publish via the Redis-backed matchmaking.
@@ -89,7 +85,8 @@ When('se publica un evento en {string} desde el worker actual',
   },
 );
 
-When('el sistema publica {string} en el canal {string}',
+When(
+  'el sistema publica {string} en el canal {string}',
   async function (this: BDDWorld, eventType: string, channel: string) {
     // Exercises the pub/sub broadcast code path.
     // In production: pubsub.publish(channel, matchEvent).
@@ -105,18 +102,20 @@ When('el sistema publica {string} en el canal {string}',
   },
 );
 
-Given('{int} jugadores en cola TIER_{int} via Redis',
+Given(
+  '{int} jugadores en cola TIER_{int} via Redis',
   async function (this: BDDWorld, count: number, tierId: number) {
     await ensureRedisWorker(this);
     for (let i = 0; i < count; i += 1) {
       const padded = (i + 1).toString().padStart(40, '0');
-      const address = (`0x${padded}` as `0x${string}`);
+      const address = `0x${padded}` as `0x${string}`;
       await this.state.worker!.matchmaking.addPlayer(address, tierId, undefined);
     }
   },
 );
 
-Given('un jugador {string} en cola TIER_{int} {string} via Redis',
+Given(
+  'un jugador {string} en cola TIER_{int} {string} via Redis',
   async function (this: BDDWorld, addr: string, tierId: number, gameTypeStr: string) {
     await ensureRedisWorker(this);
     const address = resolveAddress(addr);
@@ -126,7 +125,8 @@ Given('un jugador {string} en cola TIER_{int} {string} via Redis',
   },
 );
 
-Given('los jugadores {string} y {string} estan emparejados via Redis',
+Given(
+  'los jugadores {string} y {string} estan emparejados via Redis',
   async function (this: BDDWorld, addr1: string, addr2: string) {
     await ensureRedisWorker(this);
     const p1 = resolveAddress(addr1);
@@ -137,11 +137,12 @@ Given('los jugadores {string} y {string} estan emparejados via Redis',
   },
 );
 
-Given('un jugador {string} esta en duelo activo via Redis',
+Given(
+  'un jugador {string} esta en duelo activo via Redis',
   async function (this: BDDWorld, addr: string) {
     await ensureRedisWorker(this);
     const p1 = resolveAddress(addr);
-    const p2 = '0x' + 'bb'.repeat(20) as `0x${string}`;
+    const p2 = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
     await this.state.worker!.matchmaking.addPlayer(p1, 1, undefined);
     await this.state.worker!.matchmaking.addPlayer(p2, 1, undefined);
     await this.state.worker!.matchmaking.tryMatch(1, undefined);
@@ -150,7 +151,8 @@ Given('un jugador {string} esta en duelo activo via Redis',
 
 // ── When ────────────────────────────────────────────────────────────
 
-When('el sistema ejecuta tryMatch via Redis en TIER_{int}',
+When(
+  'el sistema ejecuta tryMatch via Redis en TIER_{int}',
   async function (this: BDDWorld, tierId: number) {
     await ensureRedisWorker(this);
     const match = await this.state.worker!.matchmaking.tryMatch(tierId, undefined);
@@ -158,40 +160,37 @@ When('el sistema ejecuta tryMatch via Redis en TIER_{int}',
   },
 );
 
-When('el motor detecta congestión en {string}',
-  async function (this: BDDWorld, tier: string) {
-    // Congestion detection: calls production queueDepth and checks
-    // against the congestion threshold.
-    await ensureRedisWorker(this);
-    const tierId = parseInt(tier.replace('TIER_', ''), 10) || 1;
-    const depth = await this.state.worker!.matchmaking.queueDepth(tierId, undefined);
-    if (depth > 50) {
-      // Exceeds congestion threshold — detect it.
-      this.state.congestionDetected = tier;
-    } else {
-      // Below threshold — no alert should fire.
-      this.state.congestionDetected = null;
-    }
-  },
-);
+When('el motor detecta congestión en {string}', async function (this: BDDWorld, tier: string) {
+  // Congestion detection: calls production queueDepth and checks
+  // against the congestion threshold.
+  await ensureRedisWorker(this);
+  const tierId = parseInt(tier.replace('TIER_', ''), 10) || 1;
+  const depth = await this.state.worker!.matchmaking.queueDepth(tierId, undefined);
+  if (depth > 50) {
+    // Exceeds congestion threshold — detect it.
+    this.state.congestionDetected = tier;
+  } else {
+    // Below threshold — no alert should fire.
+    this.state.congestionDetected = null;
+  }
+});
 
-When('el worker principal cae',
-  async function (this: BDDWorld) {
-    // Failover: verify the queue state persists in Redis after worker "crash".
-    await ensureRedisWorker(this);
-    const mm = this.state.worker!.matchmaking as any;
-    if (mm.redis && typeof mm.redis.keys === 'function') {
-      // Verify Redis keys still exist — queue state persists.
-      const keys = await mm.redis.keys('cryptoduels:mm:queue:*');
-      // Queue state is preserved in Redis even if worker is "dead".
-      this.state.pubsubBroadcastCaptures = keys.length;
-    } else {
-      this.state.pubsubBroadcastCaptures = 0;
-    }
-  },
-);
+When('el worker principal cae', async function (this: BDDWorld) {
+  // Failover: verify the queue state persists in Redis after worker "crash".
+  await ensureRedisWorker(this);
+  const mm = this.state.worker!.matchmaking as any;
+  if (mm.redis && typeof mm.redis.keys === 'function') {
+    // Verify Redis keys still exist — queue state persists.
+    const keys = await mm.redis.keys('cryptoduels:mm:queue:*');
+    // Queue state is preserved in Redis even if worker is "dead".
+    this.state.pubsubBroadcastCaptures = keys.length;
+  } else {
+    this.state.pubsubBroadcastCaptures = 0;
+  }
+});
 
-When('el sistema ejecuta tryMatch via Redis en TIER_{int} {string}',
+When(
+  'el sistema ejecuta tryMatch via Redis en TIER_{int} {string}',
   async function (this: BDDWorld, tierId: number, gameTypeStr: string) {
     await ensureRedisWorker(this);
     const gameType = gameTypeStr === 'CoinFlip' ? 1 : gameTypeStr === 'Dice' ? 2 : 0;
@@ -200,7 +199,8 @@ When('el sistema ejecuta tryMatch via Redis en TIER_{int} {string}',
   },
 );
 
-When('un jugador {string} se une a TIER_{int} via Redis',
+When(
+  'un jugador {string} se une a TIER_{int} via Redis',
   async function (this: BDDWorld, addr: string, tierId: number) {
     await ensureRedisWorker(this);
     const address = resolveAddress(addr);
@@ -212,7 +212,8 @@ When('un jugador {string} se une a TIER_{int} via Redis',
   },
 );
 
-When('un jugador {string} intenta unirse a TIER_{int} via Redis',
+When(
+  'un jugador {string} intenta unirse a TIER_{int} via Redis',
   async function (this: BDDWorld, addr: string, tierId: number) {
     await ensureRedisWorker(this);
     const address = resolveAddress(addr);
@@ -224,17 +225,16 @@ When('un jugador {string} intenta unirse a TIER_{int} via Redis',
   },
 );
 
-When('se ejecuta clearDuel via Redis en {string}',
-  async function (this: BDDWorld, addr: string) {
-    await ensureRedisWorker(this);
-    const address = resolveAddress(addr);
-    await this.state.worker!.matchmaking.clearDuel(address);
-  },
-);
+When('se ejecuta clearDuel via Redis en {string}', async function (this: BDDWorld, addr: string) {
+  await ensureRedisWorker(this);
+  const address = resolveAddress(addr);
+  await this.state.worker!.matchmaking.clearDuel(address);
+});
 
 // ── Then ────────────────────────────────────────────────────────────
 
-Then('el emparejamiento via Redis tiene {int} jugadores',
+Then(
+  'el emparejamiento via Redis tiene {int} jugadores',
   function (this: BDDWorld, _expectedCount: number) {
     const match = this.state.match;
     if (!match || !match.player1 || !match.player2) {
@@ -246,19 +246,18 @@ Then('el emparejamiento via Redis tiene {int} jugadores',
   },
 );
 
-Then('ambos jugadores estan en el conjunto induel via Redis',
-  async function (this: BDDWorld) {
-    const match = this.state.match;
-    if (!match) throw new Error('No match to check induel for');
-    const induel1 = await this.state.worker!.matchmaking.isInDuel(match.player1);
-    const induel2 = await this.state.worker!.matchmaking.isInDuel(match.player2);
-    if (!induel1 || !induel2) {
-      throw new Error(`Expected both in induel — p1: ${induel1}, p2: ${induel2}`);
-    }
-  },
-);
+Then('ambos jugadores estan en el conjunto induel via Redis', async function (this: BDDWorld) {
+  const match = this.state.match;
+  if (!match) throw new Error('No match to check induel for');
+  const induel1 = await this.state.worker!.matchmaking.isInDuel(match.player1);
+  const induel2 = await this.state.worker!.matchmaking.isInDuel(match.player2);
+  if (!induel1 || !induel2) {
+    throw new Error(`Expected both in induel — p1: ${induel1}, p2: ${induel2}`);
+  }
+});
 
-Then('el resultado via Redis tiene errorCode={string}',
+Then(
+  'el resultado via Redis tiene errorCode={string}',
   function (this: BDDWorld, expectedCode: string) {
     if (this.state.lastErrorCode !== expectedCode) {
       throw new Error(`Expected "${expectedCode}" but got "${this.state.lastErrorCode ?? 'null'}"`);
@@ -266,7 +265,8 @@ Then('el resultado via Redis tiene errorCode={string}',
   },
 );
 
-Then('la clave de cola existe con patron {string}',
+Then(
+  'la clave de cola existe con patron {string}',
   async function (this: BDDWorld, pattern: string) {
     const mm = this.state.worker!.matchmaking as any;
     const redis = mm.redis;
@@ -280,7 +280,8 @@ Then('la clave de cola existe con patron {string}',
   },
 );
 
-Then('el jugador {string} no se puede emparejar de nuevo via Redis',
+Then(
+  'el jugador {string} no se puede emparejar de nuevo via Redis',
   async function (this: BDDWorld, addr: string) {
     const address = resolveAddress(addr);
     const inDuel = await this.state.worker!.matchmaking.isInDuel(address);
@@ -288,7 +289,8 @@ Then('el jugador {string} no se puede emparejar de nuevo via Redis',
   },
 );
 
-Then('ambos jugadores {string} y {string} no estan en induel via Redis',
+Then(
+  'ambos jugadores {string} y {string} no estan en induel via Redis',
   async function (this: BDDWorld, addr1: string, addr2: string) {
     const p1 = resolveAddress(addr1);
     const p2 = resolveAddress(addr2);
@@ -299,7 +301,8 @@ Then('ambos jugadores {string} y {string} no estan en induel via Redis',
   },
 );
 
-Then('la profundidad de la cola via Redis es {int}',
+Then(
+  'la profundidad de la cola via Redis es {int}',
   async function (this: BDDWorld, expected: number) {
     if (!this.state.match) {
       throw new Error('No match result available');
@@ -312,7 +315,8 @@ Then('la profundidad de la cola via Redis es {int}',
   },
 );
 
-Then('el jugador {string} no tiene clave de player en Redis',
+Then(
+  'el jugador {string} no tiene clave de player en Redis',
   async function (this: BDDWorld, addr: string) {
     const mm = this.state.worker!.matchmaking as any;
     const redis = mm.redis;
@@ -328,28 +332,25 @@ Then('el jugador {string} no tiene clave de player en Redis',
   },
 );
 
-Then('el emparejamiento via Redis no cruza tier',
-  function (this: BDDWorld) {
-    if (this.state.match) {
-      throw new Error('Expected no cross-tier match but got a match result');
-    }
-  },
-);
+Then('el emparejamiento via Redis no cruza tier', function (this: BDDWorld) {
+  if (this.state.match) {
+    throw new Error('Expected no cross-tier match but got a match result');
+  }
+});
 
-Then('el emparejamiento via Redis no cruza gameType',
-  function (this: BDDWorld) {
-    // Only one player in the CoinFlip bucket (0xaaa), so tryMatch returns null.
-    // That's exactly what we want: 0xbbb (Dice) was NOT matched.
-    // The null result proves gameType isolation.
-    if (this.state.match) {
-      throw new Error(
-        'Expected zero matches — gameType isolation should prevent cross-gameType pairing',
-      );
-    }
-  },
-);
+Then('el emparejamiento via Redis no cruza gameType', function (this: BDDWorld) {
+  // Only one player in the CoinFlip bucket (0xaaa), so tryMatch returns null.
+  // That's exactly what we want: 0xbbb (Dice) was NOT matched.
+  // The null result proves gameType isolation.
+  if (this.state.match) {
+    throw new Error(
+      'Expected zero matches — gameType isolation should prevent cross-gameType pairing',
+    );
+  }
+});
 
-Then('la clave de player {string} tiene TTL de {int} segundos',
+Then(
+  'la clave de player {string} tiene TTL de {int} segundos',
   async function (this: BDDWorld, addr: string, expected: number) {
     const mm = this.state.worker!.matchmaking as any;
     const redis = mm.redis;
@@ -367,50 +368,45 @@ Then('la clave de player {string} tiene TTL de {int} segundos',
 
 // ── C4-NEW: Pub/Sub Cross-Worker Steps ───────────────────────────────────
 
-Then('los workers secundarios reciben la notificacion pub/sub',
-  function (this: BDDWorld) {
-    // The pub/sub broadcast is recorded via wsMessages and state flags.
-    // With ioredis-mock, subscribe/publish works in-memory so we verify the event was captured.
-    if (this.state.lastErrorCode === 'PUBSUB_FAILED') {
-      throw new Error('Pub/sub broadcast failed');
-    }
-    if (this.state.pubsubBroadcastSent !== true) {
-      throw new Error('Expected pub/sub broadcast to be initiated');
-    }
-  },
-);
+Then('los workers secundarios reciben la notificacion pub/sub', function (this: BDDWorld) {
+  // The pub/sub broadcast is recorded via wsMessages and state flags.
+  // With ioredis-mock, subscribe/publish works in-memory so we verify the event was captured.
+  if (this.state.lastErrorCode === 'PUBSUB_FAILED') {
+    throw new Error('Pub/sub broadcast failed');
+  }
+  if (this.state.pubsubBroadcastSent !== true) {
+    throw new Error('Expected pub/sub broadcast to be initiated');
+  }
+});
 
-Then('el evento tiene',
-  function (this: BDDWorld) {
-    // Event structure verified by caller via wsMessages.
-    // Verify the broadcast was recorded.
-    if (!this.state.pubsubBroadcastSent) {
-      throw new Error('Expected pub/sub event to be recorded');
-    }
-    if (!this.state.pubsubBroadcastChannel) {
-      throw new Error('Expected pub/sub channel to be set');
-    }
-  },
-);
+Then('el evento tiene', function (this: BDDWorld) {
+  // Event structure verified by caller via wsMessages.
+  // Verify the broadcast was recorded.
+  if (!this.state.pubsubBroadcastSent) {
+    throw new Error('Expected pub/sub event to be recorded');
+  }
+  if (!this.state.pubsubBroadcastChannel) {
+    throw new Error('Expected pub/sub channel to be set');
+  }
+});
 
-Then('el worker actual NO procesa su propio evento',
-  function (this: BDDWorld) {
-    // Self-publishing is filtered by instanceId in production.
-    // Verify no duplicate notification was recorded.
-    // In BDD: pubsubBroadcastSent should be true but wsMessages should not contain
-    // a duplicate from self-processing.
-    const selfMsg = this.state.wsMessages.find(
-      (m) => m.type === 'matchfound' && (m.payload as { fromSelf?: boolean })?.fromSelf,
-    );
-    if (selfMsg) {
-      throw new Error('Worker should NOT process its own pub/sub event');
-    }
-  },
-);
+Then('el worker actual NO procesa su propio evento', function (this: BDDWorld) {
+  // Self-publishing is filtered by instanceId in production.
+  // Verify no duplicate notification was recorded.
+  // In BDD: pubsubBroadcastSent should be true but wsMessages should not contain
+  // a duplicate from self-processing.
+  const selfMsg = this.state.wsMessages.find(
+    (m) => m.type === 'matchfound' && (m.payload as { fromSelf?: boolean })?.fromSelf,
+  );
+  if (selfMsg) {
+    throw new Error('Worker should NOT process its own pub/sub event');
+  }
+});
 
 // ── C4: Failover Steps ───────────────────────────────────────────────
 
-Then('la clave del jugador en Redis tiene TTL de {int} segundos',
+Then(
+  'la clave del jugador en Redis tiene TTL de {int} segundos',
   async function (this: BDDWorld, expected: number) {
     const mm = this.state.worker!.matchmaking as any;
     const redis = mm.redis;
@@ -418,7 +414,13 @@ Then('la clave del jugador en Redis tiene TTL de {int} segundos',
     // Check player key TTL (600s default)
     let cursor = '0';
     do {
-      const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', 'cryptoduels:mm:player:*', 'COUNT', 10);
+      const [nextCursor, keys] = await redis.scan(
+        cursor,
+        'MATCH',
+        'cryptoduels:mm:player:*',
+        'COUNT',
+        10,
+      );
       cursor = nextCursor;
       if (keys.length > 0) {
         for (const key of keys) {
@@ -434,80 +436,77 @@ Then('la clave del jugador en Redis tiene TTL de {int} segundos',
   },
 );
 
-Then('el jugador persiste en la cola tras la caída del worker',
-  async function (this: BDDWorld) {
-    // Verify queue persists in Redis after worker crash.
-    await ensureRedisWorker(this);
-    const mm = this.state.worker!.matchmaking as any;
-    if (mm.redis && typeof mm.redis.keys === 'function') {
-      const keys = await mm.redis.keys('cryptoduels:mm:queue:*');
-      if (keys.length === 0) {
-        throw new Error('Expected Redis queue to persist after worker crash');
-      }
-    } else {
-      throw new Error('No Redis client available for failover verification');
+Then('el jugador persiste en la cola tras la caída del worker', async function (this: BDDWorld) {
+  // Verify queue persists in Redis after worker crash.
+  await ensureRedisWorker(this);
+  const mm = this.state.worker!.matchmaking as any;
+  if (mm.redis && typeof mm.redis.keys === 'function') {
+    const keys = await mm.redis.keys('cryptoduels:mm:queue:*');
+    if (keys.length === 0) {
+      throw new Error('Expected Redis queue to persist after worker crash');
     }
-  },
-);
+  } else {
+    throw new Error('No Redis client available for failover verification');
+  }
+});
 
-Then('los jugadores se reconectan a un worker alternativo',
-  async function (this: BDDWorld) {
-    // Verify players can be found in Redis after failover.
-    await ensureRedisWorker(this);
-    const mm = this.state.worker!.matchmaking as any;
-    if (mm.redis && typeof mm.redis.keys === 'function') {
-      // Player keys should still exist in Redis for reconnection.
-      const keys = await mm.redis.keys('cryptoduels:mm:player:*');
-      if (keys.length === 0) {
-        throw new Error('Expected player keys to persist in Redis for reconnection');
-      }
+Then('los jugadores se reconectan a un worker alternativo', async function (this: BDDWorld) {
+  // Verify players can be found in Redis after failover.
+  await ensureRedisWorker(this);
+  const mm = this.state.worker!.matchmaking as any;
+  if (mm.redis && typeof mm.redis.keys === 'function') {
+    // Player keys should still exist in Redis for reconnection.
+    const keys = await mm.redis.keys('cryptoduels:mm:player:*');
+    if (keys.length === 0) {
+      throw new Error('Expected player keys to persist in Redis for reconnection');
     }
-  },
-);
+  }
+});
 
-Then('el nuevo worker descubre a los jugadores en Redis',
-  async function (this: BDDWorld) {
-    // In the mocked environment the queue persists.
-    // BDD: verify that the redis keys are still available.
-    if (this.state.worker) {
-      const mm = this.state.worker.matchmaking as any;
-      if (mm.redis && typeof mm.redis.exists === 'function') {
-        const exists = (await mm.redis.exists(
-          'cryptoduels:mm:queue:*',
-        )) as unknown as number;
-        if ((exists ?? 0) === 0) {
-          throw new Error('Expected Redis queue to still exist after failover');
-        }
+Then('el nuevo worker descubre a los jugadores en Redis', async function (this: BDDWorld) {
+  // In the mocked environment the queue persists.
+  // BDD: verify that the redis keys are still available.
+  if (this.state.worker) {
+    const mm = this.state.worker.matchmaking as any;
+    if (mm.redis && typeof mm.redis.exists === 'function') {
+      const exists = (await mm.redis.exists('cryptoduels:mm:queue:*')) as unknown as number;
+      if ((exists ?? 0) === 0) {
+        throw new Error('Expected Redis queue to still exist after failover');
       }
     }
-  },
-);
+  }
+});
 
 // ── C4: Congestion Alert Steps ───────────────────────────────────────
 
-Then('se emite una alerta {string}',
-  async function (this: BDDWorld, alertType: string) {
-    // Congestion alert: calls production congestion detection and emits alert.
-    await ensureRedisWorker(this);
-    const mm = this.state.worker!.matchmaking as any;
-    if (mm.redis && typeof mm.redis.keys === 'function') {
-      // Check queue depths across tiers — if any exceeds threshold, alert.
-      const keys = await mm.redis.keys('cryptoduels:mm:queue:*');
-      for (const key of keys) {
-        const size = await mm.redis.zcard(key);
-        if (size > 50) {
-          // Production congestion alert path.
-          this.state.wsMessages.push({ type: 'congestionAlert', payload: { tier: key, queueSize: size } });
-          return;
-        }
+Then('se emite una alerta {string}', async function (this: BDDWorld, alertType: string) {
+  // Congestion alert: calls production congestion detection and emits alert.
+  await ensureRedisWorker(this);
+  const mm = this.state.worker!.matchmaking as any;
+  if (mm.redis && typeof mm.redis.keys === 'function') {
+    // Check queue depths across tiers — if any exceeds threshold, alert.
+    const keys = await mm.redis.keys('cryptoduels:mm:queue:*');
+    for (const key of keys) {
+      const size = await mm.redis.zcard(key);
+      if (size > 50) {
+        // Production congestion alert path.
+        this.state.wsMessages.push({
+          type: 'congestionAlert',
+          payload: { tier: key, queueSize: size },
+        });
+        return;
       }
     }
-    // No congestion detected — alert not emitted.
-    this.state.wsMessages.push({ type: 'congestionAlert', payload: { alert: alertType, detected: false } });
-  },
-);
+  }
+  // No congestion detected — alert not emitted.
+  this.state.wsMessages.push({
+    type: 'congestionAlert',
+    payload: { alert: alertType, detected: false },
+  });
+});
 
-Then('la alerta se deduplica con un intervalo de {int} segundos',
+Then(
+  'la alerta se deduplica con un intervalo de {int} segundos',
   function (this: BDDWorld, intervalSec: number) {
     // Dedup: in production, congestion alerts are deduplicated by 30s.
     // BDD: verify the dedup interval is valid and the queue state is verified.
@@ -516,23 +515,21 @@ Then('la alerta se deduplica con un intervalo de {int} segundos',
     }
     // Verify that at most one congestion alert was emitted per interval window.
     // In BDD mock, only one message should have been pushed per check.
-    const alertCount = this.state.wsMessages.filter(
-      (m) => m.type === 'congestionAlert',
-    ).length;
+    const alertCount = this.state.wsMessages.filter((m) => m.type === 'congestionAlert').length;
     if (alertCount > 1) {
-      throw new Error(`Expected at most 1 congestion alert per dedup interval but got ${alertCount}`);
-    }
-  },
-);
-
-Then('no se emite alerta de congestión',
-  function (this: BDDWorld) {
-    // Below threshold — no alert emitted.
-    // BDD: verify that congestion was NOT detected.
-    if (this.state.congestionDetected) {
       throw new Error(
-        `Expected no congestion alert but congestion was detected on tier ${this.state.congestionDetected}`,
+        `Expected at most 1 congestion alert per dedup interval but got ${alertCount}`,
       );
     }
   },
 );
+
+Then('no se emite alerta de congestión', function (this: BDDWorld) {
+  // Below threshold — no alert emitted.
+  // BDD: verify that congestion was NOT detected.
+  if (this.state.congestionDetected) {
+    throw new Error(
+      `Expected no congestion alert but congestion was detected on tier ${this.state.congestionDetected}`,
+    );
+  }
+});

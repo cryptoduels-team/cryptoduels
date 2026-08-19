@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type TierConfig, calculatePrize } from './tiers';
+import { calculatePrize, type TierConfig } from './tiers';
 
 /**
  * TIERS-PROPERTY-CONSTITUTION — calculatePrize invariants.

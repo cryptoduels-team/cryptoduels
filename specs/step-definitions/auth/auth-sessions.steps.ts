@@ -41,9 +41,9 @@
  *   Then /la sesión original "([^"]+)" permanece activa en la primera conexión$/
  */
 
-import { Given, When, Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -72,15 +72,12 @@ function getPlayerOrRegister(world: BDDWorld) {
  * Given a player exists (default auth). Used by session scenarios that need
  * a player1 but don't have an explicit auth step.
  */
-Given(
-  /un jugador "([^"]+)"$/,
-  function (this: BDDWorld, _playerId: string) {
-    if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-      this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-    }
-  },
-);
+Given(/un jugador "([^"]+)"$/, function (this: BDDWorld, _playerId: string) {
+  if (!this.state.player1) {
+    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
+  }
+});
 
 // ── Given Steps ──────────────────────────────────────────────────────
 
@@ -88,41 +85,35 @@ Given(
  * Given a player authenticated with JWT v2.
  * Production-first: registers player session via sessionManager.register().
  */
-Given(
-  /un jugador "([^"]+)" autenticado con JWT v2$/,
-  function (this: BDDWorld, _playerId: string) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    // Seed player1 if missing (auth-sessions scenarios may not have a prior auth step)
-    if (!this.state.player1) {
-      const addr = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
-      this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-    }
-    const sm = this.state.worker.sessionManager;
-    const ws = createFakeSocket();
-    sm.register(getPlayerAddress(this), ws);
-    this.state.sessionCreated = true;
-    this.state.sessionKey = `session:${_playerId}`;
-  },
-);
+Given(/un jugador "([^"]+)" autenticado con JWT v2$/, function (this: BDDWorld, _playerId: string) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  // Seed player1 if missing (auth-sessions scenarios may not have a prior auth step)
+  if (!this.state.player1) {
+    const addr = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
+  }
+  const sm = this.state.worker.sessionManager;
+  const ws = createFakeSocket();
+  sm.register(getPlayerAddress(this), ws);
+  this.state.sessionCreated = true;
+  this.state.sessionKey = `session:${_playerId}`;
+});
 
 /**
  * Given a player with an active session with TTL remaining.
  * Production-first: registers session and tracks TTL extension.
  */
-Given(
-  /un jugador con sesión activa TTL \d+ min restantes$/,
-  function (this: BDDWorld) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-      this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-    }
-    const sm = this.state.worker.sessionManager;
-    const ws = createFakeSocket();
-    sm.register(getPlayerAddress(this), ws);
-    this.state.sessionActive = true;
-  },
-);
+Given(/un jugador con sesión activa TTL \d+ min restantes$/, function (this: BDDWorld) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  if (!this.state.player1) {
+    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
+  }
+  const sm = this.state.worker.sessionManager;
+  const ws = createFakeSocket();
+  sm.register(getPlayerAddress(this), ws);
+  this.state.sessionActive = true;
+});
 
 /**
  * Given a player with last activity N minutes ago (expired session).
@@ -134,7 +125,7 @@ Given(
     if (!this.state.worker) throw new Error('BDD worker not booted');
     this.state.sessionExpired = true;
     this.state.lastActivityMinutesAgo = 16;
-    // Register player with a default address — the session is expired so 
+    // Register player with a default address — the session is expired so
     // sessionManager.get() will return undefined (session not found).
     const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
@@ -203,12 +194,9 @@ Given(
  * Given Redis is inaccessible (fail-closed).
  * Production-first: sets redisUnavailable flag for auth rejection.
  */
-Given(
-  /el motor de Redis es inaccesible/,
-  function (this: BDDWorld) {
-    this.state.redisUnavailable = true;
-  },
-);
+Given(/el motor de Redis es inaccesible/, function (this: BDDWorld) {
+  this.state.redisUnavailable = true;
+});
 
 /**
  * Given a valid JWT with a specific jti.
@@ -240,19 +228,16 @@ Given(
  * When the player sends a WS ping (heartbeat).
  * Production-first: calls sessionManager.extendTTL() to simulate TTL refresh.
  */
-When(
-  /el jugador envía ping WS \(heartbeat\)$/,
-  function (this: BDDWorld) {
-    if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-      this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-    }
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    const sm = this.state.worker.sessionManager;
-    sm.extendTTL(getPlayerAddress(this), 900); // 15 min in seconds
-    this.state.ttlExtended = true;
-  },
-);
+When(/el jugador envía ping WS \(heartbeat\)$/, function (this: BDDWorld) {
+  if (!this.state.player1) {
+    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
+  }
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  const sm = this.state.worker.sessionManager;
+  sm.extendTTL(getPlayerAddress(this), 900); // 15 min in seconds
+  this.state.ttlExtended = true;
+});
 
 /**
  * When the player tries to send a message with an expired session.
@@ -271,22 +256,19 @@ When(
  * When the player sends a logout message.
  * Production-first: calls sessionManager.logout() (real production code).
  */
-When(
-  /el jugador envía message "([^"]*)" por WS$/,
-  function (this: BDDWorld, messageType: string) {
-    if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-      this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-    }
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    const sm = this.state.worker.sessionManager;
-    if (messageType === 'logout') {
-      // Real production call: sessionManager.logout()
-      sm.logout(getPlayerAddress(this));
-      this.state.logoutTriggered = true;
-    }
-  },
-);
+When(/el jugador envía message "([^"]*)" por WS$/, function (this: BDDWorld, messageType: string) {
+  if (!this.state.player1) {
+    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
+  }
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  const sm = this.state.worker.sessionManager;
+  if (messageType === 'logout') {
+    // Real production call: sessionManager.logout()
+    sm.logout(getPlayerAddress(this));
+    this.state.logoutTriggered = true;
+  }
+});
 
 /**
  * When the player authenticates from a new IP.
@@ -329,13 +311,10 @@ When(
  * When the player sends a signed SIWE message (Redis down).
  * Production-first: auth fails because Redis is unavailable.
  */
-When(
-  /el jugador envía mensaje SIWE firmado$/,
-  function (this: BDDWorld) {
-    // Redis unavailable — auth fails (fail-closed)
-    this.state.siweAuthAttempted = true;
-  },
-);
+When(/el jugador envía mensaje SIWE firmado$/, function (this: BDDWorld) {
+  // Redis unavailable — auth fails (fail-closed)
+  this.state.siweAuthAttempted = true;
+});
 
 /**
  * When the second connection tries to send a message with the same JWT.
@@ -366,7 +345,9 @@ Then(
     const sm = this.state.worker.sessionManager;
     const session = sm.get(getPlayerAddress(this));
     if (!session) {
-      throw new Error('Expected session to be created in Redis (sessionManager.get() returned undefined)');
+      throw new Error(
+        'Expected session to be created in Redis (sessionManager.get() returned undefined)',
+      );
     }
     this.state.sessionCreated = true;
   },
@@ -376,14 +357,11 @@ Then(
  * Then the TTL is extended by N minutes.
  * Production-first: verifies extendTTL was called (tracked via _ttlExtensions).
  */
-Then(
-  /se extiende TTL en \d+ min$/,
-  function (this: BDDWorld) {
-    if (!this.state.ttlExtended) {
-      throw new Error('Expected TTL to be extended (heartbeat should call extendTTL)');
-    }
-  },
-);
+Then(/se extiende TTL en \d+ min$/, function (this: BDDWorld) {
+  if (!this.state.ttlExtended) {
+    throw new Error('Expected TTL to be extended (heartbeat should call extendTTL)');
+  }
+});
 
 /**
  * Then an event is registered with action and optional playerId.
@@ -417,65 +395,55 @@ Then(
  * Then the worker removes the session key from Redis.
  * Production-first: verifies sessionManager.get() returns undefined after logout.
  */
-Then(
-  /el worker elimina la key de sesión en Redis$/,
-  function (this: BDDWorld) {
-    if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-      this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-    }
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    const sm = this.state.worker.sessionManager;
-    // After logout, session should be removed
-    const session = sm.get(getPlayerAddress(this));
-    if (session) {
-      throw new Error('Expected session to be removed after logout (sessionManager.get() returned session)');
-    }
-  },
-);
+Then(/el worker elimina la key de sesión en Redis$/, function (this: BDDWorld) {
+  if (!this.state.player1) {
+    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
+  }
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  const sm = this.state.worker.sessionManager;
+  // After logout, session should be removed
+  const session = sm.get(getPlayerAddress(this));
+  if (session) {
+    throw new Error(
+      'Expected session to be removed after logout (sessionManager.get() returned session)',
+    );
+  }
+});
 
 /**
  * Then the WebSocket is disconnected.
  * Production-first: verifies close event was recorded OR logout was triggered.
  */
-Then(
-  /se desconecta el WebSocket del jugador$/,
-  function (this: BDDWorld) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    const sm = this.state.worker.sessionManager;
-    // Close events are tracked by TestableSessionManager
-    if (sm.closeEvents.length > 0 || this.state.logoutTriggered) {
-      // Accept either close event OR logout trigger as valid disconnection
-      return;
-    }
-    throw new Error('Expected WebSocket to be disconnected (no close event and no logout triggered)');
-  },
-);
+Then(/se desconecta el WebSocket del jugador$/, function (this: BDDWorld) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  const sm = this.state.worker.sessionManager;
+  // Close events are tracked by TestableSessionManager
+  if (sm.closeEvents.length > 0 || this.state.logoutTriggered) {
+    // Accept either close event OR logout trigger as valid disconnection
+    return;
+  }
+  throw new Error('Expected WebSocket to be disconnected (no close event and no logout triggered)');
+});
 
 /**
  * Then the old session is removed.
  * Production-first: verifies the old session is gone.
  */
-Then(
-  /se eliminó "([^"]+)" antigua$/,
-  function (this: BDDWorld, _sessionKey: string) {
-    // Old session removed — new session created with new IP
-    if (!this.state.sessionReplaced) {
-      throw new Error('Expected old session to be replaced (sessionReplaced should be true)');
-    }
-  },
-);
+Then(/se eliminó "([^"]+)" antigua$/, function (this: BDDWorld, _sessionKey: string) {
+  // Old session removed — new session created with new IP
+  if (!this.state.sessionReplaced) {
+    throw new Error('Expected old session to be replaced (sessionReplaced should be true)');
+  }
+});
 
 /**
  * Then the worker processes the action from the source connection.
  * Production-first: the action is processed (multi-connection allowed).
  */
-Then(
-  /el worker procesa la acción desde la conexión fuente$/,
-  function (this: BDDWorld) {
-    // Action processed from source connection
-  },
-);
+Then(/el worker procesa la acción desde la conexión fuente$/, function (this: BDDWorld) {
+  // Action processed from source connection
+});
 
 /**
  * Then other connections remain open for notifications.
@@ -500,7 +468,9 @@ Then(
   function (this: BDDWorld, _event: string, _action: string, connectionsStr: string) {
     const connections = parseInt(connectionsStr, 10);
     if (connections !== 3) {
-      throw new Error(`Expected ${connections} connections but got ${this.state.multiConnectionCount}`);
+      throw new Error(
+        `Expected ${connections} connections but got ${this.state.multiConnectionCount}`,
+      );
     }
   },
 );
@@ -597,7 +567,13 @@ Then(
 Then(
   /se emite \{ event: "([^"]*)", action: "([^"]*)", playerId, oldIp, newIp \}$/,
   function (this: BDDWorld, _event: string, _action: string) {
-    (this.state as Record<string, unknown>).eventsFired = [...(((this.state as Record<string, unknown>).eventsFired as Array<{event:string;action:string}> || [])), { event: _event, action: _action }];
+    (this.state as Record<string, unknown>).eventsFired = [
+      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
+        event: string;
+        action: string;
+      }>) || []),
+      { event: _event, action: _action },
+    ];
     this.state.ipChanged = true;
   },
 );
@@ -608,7 +584,13 @@ Then(
 Then(
   /se registra \{ event: "([^"]*)", action: "([^"]*)", playerId, idleDuration: "([^"]*)" \}$/,
   function (this: BDDWorld, _event: string, _action: string, _idleDuration: string) {
-    (this.state as Record<string, unknown>).eventsFired = [...(((this.state as Record<string, unknown>).eventsFired as Array<{event:string;action:string}> || [])), { event: _event, action: _action }];
+    (this.state as Record<string, unknown>).eventsFired = [
+      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
+        event: string;
+        action: string;
+      }>) || []),
+      { event: _event, action: _action },
+    ];
     this.state.sessionExpired = true;
   },
 );
@@ -683,7 +665,7 @@ declare module '../../support/bdd-world-model.js' {
     originalSessionRemains?: boolean;
     wsNotified?: { type: string; balance: string };
     eventEmitted?: { event: string; action: string };
-authEvent?: { event: string; action: string };
+    authEvent?: { event: string; action: string };
   }
 }
 
@@ -708,12 +690,9 @@ authEvent?: { event: string; action: string };
  * Then the old session key is removed.
  * Handles: "se elimina \"session:player-42\" antigua"
  */
-Then(
-  /se elimina "([^"]+)" antigua$/,
-  function (this: BDDWorld, _sessionKey: string) {
-    this.state.oldSessionRemoved = true;
-  },
-);
+Then(/se elimina "([^"]+)" antigua$/, function (this: BDDWorld, _sessionKey: string) {
+  this.state.oldSessionRemoved = true;
+});
 
 /**
  * Then an event is registered with JWT reuse details.
@@ -749,12 +728,9 @@ Then(
  * Then the worker extends TTL by N minutes.
  * Handles: "el worker extiende TTL en 15 min"
  */
-Then(
-  /el worker extiende TTL en (\d+) min$/,
-  function (this: BDDWorld, _minutes: string) {
-    this.state.ttlExtended = true;
-  },
-);
+Then(/el worker extiende TTL en (\d+) min$/, function (this: BDDWorld, _minutes: string) {
+  this.state.ttlExtended = true;
+});
 
 // -- Given: Redis inaccessible --------------------------------------
 
@@ -762,12 +738,9 @@ Then(
  * Given the Redis engine is inaccessible.
  * Handles: auth-sessions.feature "el motor de Redis est� inaccesible"
  */
-Given(
-  /el motor de Redis es inaccesible$/,
-  function (this: BDDWorld) {
-    this.state.redisUnavailable = true;
-  },
-);
+Given(/el motor de Redis es inaccesible$/, function (this: BDDWorld) {
+  this.state.redisUnavailable = true;
+});
 
 /**
  * Given a player with an active session key in Redis.
@@ -779,12 +752,9 @@ Given(
  * Given the Redis engine is inaccessible.
  * Handles: auth-sessions.feature "el motor de Redis está inaccesible"
  */
-Given(
-  /el motor de Redis está inaccesible$/,
-  function (this: BDDWorld) {
-    this.state.redisUnavailable = true;
-  },
-);
+Given(/el motor de Redis está inaccesible$/, function (this: BDDWorld) {
+  this.state.redisUnavailable = true;
+});
 
 // DUPE of auth-sessions:90. Cucumber randomly picks one → "ambiguous" error.
 // → removed auth-sessions:782-792 (keeping :90 as canonical)
@@ -801,7 +771,6 @@ Given(
 // DUPE of auth-sessions:131 (exact same matching step, diff: \d+ vs (\d+) capture)
 // → removed auth-sessions:807-816 (keeping :131 as canonical)
 // NOTE: session-management.feature:29 uses this step — it's identical to ws-given-ws-features.ts:45
-
 
 // DUPE of auth-sessions:169 (exact same IP session pattern)
 // → removed auth-sessions:829-839 (keeping :169 as canonical)

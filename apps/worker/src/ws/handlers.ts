@@ -293,7 +293,7 @@ async function _handleMessageBody(
       break;
     case 'duel:choose':
       handleChoose(ws, {
-        ...msg.payload as { duelId: string; choice: string },
+        ...(msg.payload as { duelId: string; choice: string }),
         requestId: 'requestId' in msg ? (msg as { requestId: string }).requestId : undefined,
       });
       break;

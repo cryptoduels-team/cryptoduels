@@ -8,8 +8,8 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RedisMatchmakingQueue } from './redis-queue.js';
 import { createMockRedis } from '../testing/mock-redis-store.js';
+import { RedisMatchmakingQueue } from './redis-queue.js';
 
 vi.mock('../logger.js', () => ({
   logger: {

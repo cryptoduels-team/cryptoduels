@@ -10,12 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { getDefaultMode, getClaudeDir } = require('./ponytail-config');
 const { getPonytailInstructions } = require('./ponytail-instructions');
-const {
-  clearMode,
-  isCodex,
-  setMode,
-  writeHookOutput,
-} = require('./ponytail-runtime');
+const { clearMode, isCodex, setMode, writeHookOutput } = require('./ponytail-runtime');
 
 const claudeDir = getClaudeDir();
 const settingsPath = path.join(claudeDir, 'settings.json');
@@ -40,33 +35,36 @@ try {
 let output = getPonytailInstructions(mode);
 
 // 3. Detect missing statusline config — nudge Claude to help set it up
-if (!isCodex) try {
-  let hasStatusline = false;
-  if (fs.existsSync(settingsPath)) {
-    const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-    if (settings.statusLine) {
-      hasStatusline = true;
+if (!isCodex)
+  try {
+    let hasStatusline = false;
+    if (fs.existsSync(settingsPath)) {
+      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      if (settings.statusLine) {
+        hasStatusline = true;
+      }
     }
-  }
 
-  if (!hasStatusline) {
-    const isWindows = process.platform === 'win32';
-    const scriptName = isWindows ? 'ponytail-statusline.ps1' : 'ponytail-statusline.sh';
-    const scriptPath = path.join(__dirname, scriptName);
-    const command = isWindows
-      ? `powershell -ExecutionPolicy Bypass -File "${scriptPath}"`
-      : `bash "${scriptPath}"`;
-    const statusLineSnippet =
-      '"statusLine": { "type": "command", "command": ' + JSON.stringify(command) + ' }';
-    output += "\n\n" +
-      "STATUSLINE SETUP NEEDED: The ponytail plugin includes a statusline badge showing active mode " +
-      "(e.g. [PONYTAIL], [PONYTAIL:ULTRA]). It is not configured yet. " +
-      "To enable, add this to ~/.claude/settings.json: " +
-      statusLineSnippet + " " +
-      "Proactively offer to set this up for the user on first interaction.";
+    if (!hasStatusline) {
+      const isWindows = process.platform === 'win32';
+      const scriptName = isWindows ? 'ponytail-statusline.ps1' : 'ponytail-statusline.sh';
+      const scriptPath = path.join(__dirname, scriptName);
+      const command = isWindows
+        ? `powershell -ExecutionPolicy Bypass -File "${scriptPath}"`
+        : `bash "${scriptPath}"`;
+      const statusLineSnippet =
+        '"statusLine": { "type": "command", "command": ' + JSON.stringify(command) + ' }';
+      output +=
+        '\n\n' +
+        'STATUSLINE SETUP NEEDED: The ponytail plugin includes a statusline badge showing active mode ' +
+        '(e.g. [PONYTAIL], [PONYTAIL:ULTRA]). It is not configured yet. ' +
+        'To enable, add this to ~/.claude/settings.json: ' +
+        statusLineSnippet +
+        ' ' +
+        'Proactively offer to set this up for the user on first interaction.';
+    }
+  } catch (e) {
+    // Silent fail — don't block session start over statusline detection
   }
-} catch (e) {
-  // Silent fail — don't block session start over statusline detection
-}
 
 writeHookOutput('SessionStart', mode, output);

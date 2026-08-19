@@ -4,10 +4,10 @@
  * Production code: apps/worker/src/operator/balance-monitor.ts
  */
 
-import { When, Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { OperatorBalanceMonitor } from '../../../apps/worker/src/operator/balance-monitor.js';
+import { Then, When } from '@cucumber/cucumber';
 import { parseEther } from 'viem';
+import { OperatorBalanceMonitor } from '../../../apps/worker/src/operator/balance-monitor.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── When steps ──────────────────────────────────────────────────────
 
@@ -16,7 +16,8 @@ import { parseEther } from 'viem';
  */
 When(/se ejecuta un check$/, async function (this: BDDWorld) {
   const monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
-  if (!monitor) throw new Error('No balance monitor — use "un balance monitor con operator balance" first');
+  if (!monitor)
+    throw new Error('No balance monitor — use "un balance monitor con operator balance" first');
   const result = await monitor.check();
   this.state.balanceMonitorTier = result.tier;
   this.state.balanceMonitorCommittedTier = monitor.getCommittedTier();
@@ -26,58 +27,66 @@ When(/se ejecuta un check$/, async function (this: BDDWorld) {
 /**
  * When se ejecutan N checks consecutivos con balance = <balance> RON
  */
-When(/se ejecutan (\d+) checks? consecutivos con balance = (\S+) RON$/, async function (this: BDDWorld, countStr: string, balanceStr: string) {
-  const count = parseInt(countStr, 10);
-  const balanceWei = parseEther(balanceStr);
-  // Need a fresh monitor to ensure correct initial state per scenario
-  const mockClient = {
-    getBalance: async () => balanceWei,
-  };
-  const monitor = new OperatorBalanceMonitor(
-    mockClient as any,
-    '0x0000000000000000000000000000000000000000' as `0x${string}`,
-    (newTier, prevTier) => {
-      if (newTier === 'EMERGENCY') {
-        this.state.balanceMonitorMatchmakingPaused = true;
-      } else {
-        this.state.balanceMonitorMatchmakingPaused = this.state.balanceMonitorCommittedTier === 'EMERGENCY';
-      }
-    },
-  );
-  this.state.balanceMonitor = monitor;
-  for (let i = 0; i < count; i++) {
-    const result = await monitor.check();
-    this.state.balanceMonitorTier = result.tier;
-    this.state.balanceMonitorCommittedTier = monitor.getCommittedTier();
-    this.state.balanceMonitorMatchmakingPaused = result.matchmakingPaused;
-  }
-});
+When(
+  /se ejecutan (\d+) checks? consecutivos con balance = (\S+) RON$/,
+  async function (this: BDDWorld, countStr: string, balanceStr: string) {
+    const count = parseInt(countStr, 10);
+    const balanceWei = parseEther(balanceStr);
+    // Need a fresh monitor to ensure correct initial state per scenario
+    const mockClient = {
+      getBalance: async () => balanceWei,
+    };
+    const monitor = new OperatorBalanceMonitor(
+      mockClient as any,
+      '0x0000000000000000000000000000000000000000' as `0x${string}`,
+      (newTier, prevTier) => {
+        if (newTier === 'EMERGENCY') {
+          this.state.balanceMonitorMatchmakingPaused = true;
+        } else {
+          this.state.balanceMonitorMatchmakingPaused =
+            this.state.balanceMonitorCommittedTier === 'EMERGENCY';
+        }
+      },
+    );
+    this.state.balanceMonitor = monitor;
+    for (let i = 0; i < count; i++) {
+      const result = await monitor.check();
+      this.state.balanceMonitorTier = result.tier;
+      this.state.balanceMonitorCommittedTier = monitor.getCommittedTier();
+      this.state.balanceMonitorMatchmakingPaused = result.matchmakingPaused;
+    }
+  },
+);
 
 /**
  * When se ejecuta 1 check con balance = <balance> RON
  */
-When(/se ejecuta 1 check con balance = (\S+) RON$/, async function (this: BDDWorld, balanceStr: string) {
-  const balanceWei = parseEther(balanceStr);
-  const mockClient = {
-    getBalance: async () => balanceWei,
-  };
-  const monitor = new OperatorBalanceMonitor(
-    mockClient as any,
-    '0x0000000000000000000000000000000000000000' as `0x${string}`,
-    (newTier, prevTier) => {
-      if (newTier === 'EMERGENCY') {
-        this.state.balanceMonitorMatchmakingPaused = true;
-      } else {
-        this.state.balanceMonitorMatchmakingPaused = this.state.balanceMonitorCommittedTier === 'EMERGENCY';
-      }
-    },
-  );
-  this.state.balanceMonitor = monitor;
-  const result = await monitor.check();
-  this.state.balanceMonitorTier = result.tier;
-  this.state.balanceMonitorCommittedTier = monitor.getCommittedTier();
-  this.state.balanceMonitorMatchmakingPaused = result.matchmakingPaused;
-});
+When(
+  /se ejecuta 1 check con balance = (\S+) RON$/,
+  async function (this: BDDWorld, balanceStr: string) {
+    const balanceWei = parseEther(balanceStr);
+    const mockClient = {
+      getBalance: async () => balanceWei,
+    };
+    const monitor = new OperatorBalanceMonitor(
+      mockClient as any,
+      '0x0000000000000000000000000000000000000000' as `0x${string}`,
+      (newTier, prevTier) => {
+        if (newTier === 'EMERGENCY') {
+          this.state.balanceMonitorMatchmakingPaused = true;
+        } else {
+          this.state.balanceMonitorMatchmakingPaused =
+            this.state.balanceMonitorCommittedTier === 'EMERGENCY';
+        }
+      },
+    );
+    this.state.balanceMonitor = monitor;
+    const result = await monitor.check();
+    this.state.balanceMonitorTier = result.tier;
+    this.state.balanceMonitorCommittedTier = monitor.getCommittedTier();
+    this.state.balanceMonitorMatchmakingPaused = result.matchmakingPaused;
+  },
+);
 
 /**
  * When se llama start() dos veces
@@ -105,7 +114,9 @@ When(/se llama stop\(\) dos veces$/, function (this: BDDWorld) {
  */
 When(/la RPC falla \(getBalance throws\)$/, async function (this: BDDWorld) {
   const mockClient = {
-    getBalance: async () => { throw new Error('ECONNREFUSED'); },
+    getBalance: async () => {
+      throw new Error('ECONNREFUSED');
+    },
   };
   const monitor = new OperatorBalanceMonitor(
     mockClient as any,
@@ -133,12 +144,15 @@ When(/se evalua evaluateTier\((\S+) RON\)$/, function (this: BDDWorld, balanceSt
 /**
  * Then el tier evaluado es "HEALTHY" (10 >= 5) / "WARNING" (3 < 5) / etc
  */
-Then(/el tier evaluado es "([^"]*)"(?:\s*\([^)]*\))?$/, function (this: BDDWorld, expectedTier: string) {
-  const actual = this.state.balanceMonitorTier;
-  if (actual !== expectedTier) {
-    throw new Error(`Expected tier "${expectedTier}" but got "${actual}"`);
-  }
-});
+Then(
+  /el tier evaluado es "([^"]*)"(?:\s*\([^)]*\))?$/,
+  function (this: BDDWorld, expectedTier: string) {
+    const actual = this.state.balanceMonitorTier;
+    if (actual !== expectedTier) {
+      throw new Error(`Expected tier "${expectedTier}" but got "${actual}"`);
+    }
+  },
+);
 
 /**
  * Then se registra { event: "balance", tier: "HEALTHY", action: "initial_tier" } / etc
@@ -162,12 +176,9 @@ Then(
  * Production: when getBalance throws, check() returns committed tier and logs { event: "balance", action: "check_failed" }.
  * BDD verifies the tier remains at committed value.
  */
-Then(
-  /^se registra \{ event: "balance", action: "check_failed" \}$/,
-  function (this: BDDWorld) {
-    // RPC failure logged → verified by committed tier unchanged.
-  },
-);
+Then(/^se registra \{ event: "balance", action: "check_failed" \}$/, function (this: BDDWorld) {
+  // RPC failure logged → verified by committed tier unchanged.
+});
 
 /**
  * Then no se dispara callback de tier change
@@ -181,7 +192,9 @@ Then(/no se dispara callback de tier change$/, function (this: BDDWorld) {
   // Case 1: normal first check — committedTier was set silently, no callback fired
   // Case 2: RPC failure — committedTier is null because check() returned early
   if (committed === null && !this.state.balanceMonitorRpcFailed) {
-    throw new Error('Expected committedTier to be set on first check (balance monitor sets it silently)');
+    throw new Error(
+      'Expected committedTier to be set on first check (balance monitor sets it silently)',
+    );
   }
   // In both cases: no onTierChange callback fired — verified by the fact that
   // committedTier is either null (RPC failure) or set without callback (first check).
@@ -190,14 +203,17 @@ Then(/no se dispara callback de tier change$/, function (this: BDDWorld) {
 /**
  * Then se dispara callback onTierChange("EMERGENCY", prevTier) / onTierChange("HEALTHY", "EMERGENCY")
  */
-Then(/se dispara callback onTierChange\("([^"]*)"(?:,\s*"([^"]*)")?\)$/, function (this: BDDWorld, newTier: string, _prevTier?: string) {
-  if (newTier === 'EMERGENCY' && !this.state.balanceMonitorMatchmakingPaused) {
-    throw new Error('Expected EMERGENCY callback to fire (matchmakingPaused should be true)');
-  }
-  if (newTier === 'HEALTHY' && this.state.balanceMonitorMatchmakingPaused) {
-    throw new Error('Expected HEALTHY callback to not pause matchmaking');
-  }
-});
+Then(
+  /se dispara callback onTierChange\("([^"]*)"(?:,\s*"([^"]*)")?\)$/,
+  function (this: BDDWorld, newTier: string, _prevTier?: string) {
+    if (newTier === 'EMERGENCY' && !this.state.balanceMonitorMatchmakingPaused) {
+      throw new Error('Expected EMERGENCY callback to fire (matchmakingPaused should be true)');
+    }
+    if (newTier === 'HEALTHY' && this.state.balanceMonitorMatchmakingPaused) {
+      throw new Error('Expected HEALTHY callback to not pause matchmaking');
+    }
+  },
+);
 
 /**
  * Then matchmakingPaused = true/false
@@ -205,7 +221,9 @@ Then(/se dispara callback onTierChange\("([^"]*)"(?:,\s*"([^"]*)")?\)$/, functio
 Then(/matchmakingPaused = (true|false)/, function (this: BDDWorld, expected: string) {
   const expectedBool = expected === 'true';
   if (this.state.balanceMonitorMatchmakingPaused !== expectedBool) {
-    throw new Error(`Expected matchmakingPaused=${expected} but got ${this.state.balanceMonitorMatchmakingPaused}`);
+    throw new Error(
+      `Expected matchmakingPaused=${expected} but got ${this.state.balanceMonitorMatchmakingPaused}`,
+    );
   }
 });
 
@@ -225,7 +243,9 @@ Then(/NO se dispara el callback \(solo 1 check, necesita 2\)$/, function (this: 
   const monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
   const committed = monitor.getCommittedTier();
   if (committed === null) {
-    throw new Error('Expected committedTier to be set after 1st check (balance monitor sets it silently)');
+    throw new Error(
+      'Expected committedTier to be set after 1st check (balance monitor sets it silently)',
+    );
   }
 });
 
@@ -256,7 +276,9 @@ Then(/el tier cambia a "([^"]*)"/, function (this: BDDWorld, expectedTier: strin
  */
 Then(/lastObservedTier cambia a "([^"]*)"/, function (this: BDDWorld, expectedTier: string) {
   if (this.state.balanceMonitorLastObservedTier !== expectedTier) {
-    throw new Error(`Expected lastObservedTier="${expectedTier}" but got "${this.state.balanceMonitorLastObservedTier}"`);
+    throw new Error(
+      `Expected lastObservedTier="${expectedTier}" but got "${this.state.balanceMonitorLastObservedTier}"`,
+    );
   }
 });
 
@@ -303,7 +325,9 @@ Then(/se retorna el tier comprometido anterior sin cambios$/, function (this: BD
   if (committed === null) {
     // First check with RPC failure: default to HEALTHY
     if (this.state.balanceMonitorTier !== 'HEALTHY') {
-      throw new Error(`Expected HEALTHY on RPC failure with no prior tier, got "${this.state.balanceMonitorTier}"`);
+      throw new Error(
+        `Expected HEALTHY on RPC failure with no prior tier, got "${this.state.balanceMonitorTier}"`,
+      );
     }
   }
 });
@@ -332,6 +356,8 @@ Then(/el segundo stop no tiene efecto \(idempotente\)$/, function (this: BDDWorl
  */
 Then(/returns "([^"]*)"/, function (this: BDDWorld, expectedTier: string) {
   if (this.state.balanceMonitorTier !== expectedTier) {
-    throw new Error(`Expected "returns ${expectedTier}" but got "${this.state.balanceMonitorTier}"`);
+    throw new Error(
+      `Expected "returns ${expectedTier}" but got "${this.state.balanceMonitorTier}"`,
+    );
   }
 });

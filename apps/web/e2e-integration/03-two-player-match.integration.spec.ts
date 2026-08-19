@@ -41,7 +41,7 @@
  *     - wallet-bridge double-hex-encoding fix (#1717, PR #452 — this PR)
  */
 
-import { test, expect } from './fixtures/two-players';
+import { expect, test } from './fixtures/two-players';
 import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
@@ -70,21 +70,21 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
         // is retained as a defensive gate against future regressions that
         // would manifest as the originally-suspected oscillation. Explicit
         // 15 × 2s for-loop (NOT expect.poll) catches mid-window flips.
-        await test.step(
-          'Wagmi state continuity — 30s post-connect (engram #1645 regression)',
-          async () => {
-            const disconnectBtn = page.getByRole('button', {
-              name: 'Desconectar billetera',
-              exact: true,
-            });
-            for (let i = 1; i <= 15; i++) {
-              // react-doctor-disable-next-line react-doctor/async-await-in-loop
-              await expect(disconnectBtn, `Player ${player.label}: iteration ${i}/15 — useAccount() flipped to disconnected`).toBeVisible({ timeout: 1_000 });
-              // react-doctor-disable-next-line react-doctor/async-await-in-loop
-              await page.waitForTimeout(2_000);
-            }
-          },
-        );
+        await test.step('Wagmi state continuity — 30s post-connect (engram #1645 regression)', async () => {
+          const disconnectBtn = page.getByRole('button', {
+            name: 'Desconectar billetera',
+            exact: true,
+          });
+          for (let i = 1; i <= 15; i++) {
+            // react-doctor-disable-next-line react-doctor/async-await-in-loop
+            await expect(
+              disconnectBtn,
+              `Player ${player.label}: iteration ${i}/15 — useAccount() flipped to disconnected`,
+            ).toBeVisible({ timeout: 1_000 });
+            // react-doctor-disable-next-line react-doctor/async-await-in-loop
+            await page.waitForTimeout(2_000);
+          }
+        });
 
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
         // Single click drives the approve + deposit cascade in useDepositFlow.
@@ -151,9 +151,9 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
     });
 
     await test.step('WS protocol: queue:join → match:found → duel:resolved (exactly-once)', async () => {
-      const messagesA = (await playerA.page.evaluate(
-        () => window.__wsMessages,
-      )) as WsMessage[] | undefined;
+      const messagesA = (await playerA.page.evaluate(() => window.__wsMessages)) as
+        | WsMessage[]
+        | undefined;
       expect(messagesA).toBeDefined();
 
       const sent = messagesA!.filter((m) => m.direction === 'sent' && m.type === 'queue:join');

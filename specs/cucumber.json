@@ -8,7 +8,7 @@
     "junit:reports/cucumber-results.xml"
   ],
   "tags": "(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @auth-siwe or @chess or @game-resolution) and not @skip",
-  
+
   "timeout": 30000,
   "order": "defined",
   "retry": {

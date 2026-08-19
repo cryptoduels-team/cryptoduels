@@ -17,31 +17,34 @@
  */
 import { test as base } from '@playwright/test';
 import { privateKeyToAccount } from 'viem/accounts';
+
 function readPk(envVar, label) {
-    const pk = process.env[envVar];
-    if (!pk || !pk.startsWith('0x') || pk.length !== 66) {
-        throw new Error(`${envVar} missing or malformed. Populate .env.integration.saigon with a 0x-prefixed 32-byte hex private key before running pnpm test:e2e:integration:saigon.`);
-    }
-    const hexPk = pk;
-    return {
-        label,
-        address: privateKeyToAccount(hexPk).address,
-        privateKey: hexPk,
-    };
+  const pk = process.env[envVar];
+  if (!pk || !pk.startsWith('0x') || pk.length !== 66) {
+    throw new Error(
+      `${envVar} missing or malformed. Populate .env.integration.saigon with a 0x-prefixed 32-byte hex private key before running pnpm test:e2e:integration:saigon.`,
+    );
+  }
+  const hexPk = pk;
+  return {
+    label,
+    address: privateKeyToAccount(hexPk).address,
+    privateKey: hexPk,
+  };
 }
 export const saigonTest = base.extend({
-    operator: async ({}, use) => {
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        await use(readPk('PRIVATE_KEY_OPERATOR', 'operator'));
-    },
-    playerA: async ({}, use) => {
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        await use(readPk('PRIVATE_KEY_PLAYER_A', 'A'));
-    },
-    playerB: async ({}, use) => {
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        await use(readPk('PRIVATE_KEY_PLAYER_B', 'B'));
-    },
+  operator: async ({}, use) => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    await use(readPk('PRIVATE_KEY_OPERATOR', 'operator'));
+  },
+  playerA: async ({}, use) => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    await use(readPk('PRIVATE_KEY_PLAYER_A', 'A'));
+  },
+  playerB: async ({}, use) => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    await use(readPk('PRIVATE_KEY_PLAYER_B', 'B'));
+  },
 });
 export { expect } from '@playwright/test';
 //# sourceMappingURL=saigon-players.js.map

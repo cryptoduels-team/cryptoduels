@@ -47,12 +47,9 @@ async function main(): Promise<void> {
   // prefers ::1 on Windows). Detached + tracked in PID file so globalTeardown
   // can kill it cleanly regardless of which process spawned it.
   console.log('[prepare-stack] spawning hardhat node...');
-  spawnDetached(
-    'hardhat-node',
-    'pnpm',
-    ['exec', 'hardhat', 'node', '--hostname', '0.0.0.0'],
-    { cwd: join(REPO_ROOT, 'contracts') },
-  );
+  spawnDetached('hardhat-node', 'pnpm', ['exec', 'hardhat', 'node', '--hostname', '0.0.0.0'], {
+    cwd: join(REPO_ROOT, 'contracts'),
+  });
   await waitForRpc(RPC_URL, 30_000);
   console.log('[prepare-stack] hardhat node ready');
 

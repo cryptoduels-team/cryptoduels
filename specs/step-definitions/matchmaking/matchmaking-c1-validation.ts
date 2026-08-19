@@ -9,9 +9,9 @@
  */
 
 import { Given, Then, When } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { IMatchmakingQueue } from './../../../apps/worker/src/infra/interfaces.js';
+import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { resolveGameType } from './matchmaking-shared.js';
 
 // ── BDD-only helper: put a player in inDuel state for tests ─────
@@ -20,9 +20,7 @@ import { resolveGameType } from './matchmaking-shared.js';
  * Type guard for matchmaker queues that expose private inDuel/state fields.
  * Name-mangling tolerant (works with/without __ prefix).
  */
-function isTestableQueue(
-  queue: IMatchmakingQueue,
-): queue is IMatchmakingQueue & {
+function isTestableQueue(queue: IMatchmakingQueue): queue is IMatchmakingQueue & {
   __inDuel?: Map<string, { tierId: number; gameType: number; partner: string }>;
   inDuel?: Map<string, { tierId: number; gameType: number; partner: string }>;
   __matchedPlayers?: Set<string>;
@@ -74,11 +72,7 @@ When(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const result = await this.state.worker.matchmaking.addPlayer(
-      address,
-      tierId,
-      undefined,
-    );
+    const result = await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
     if (result.success) {
       this.state.inQueue = true;
       this.state.wsMessages.push({
@@ -103,11 +97,7 @@ When(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const result = await this.state.worker.matchmaking.addPlayer(
-      address,
-      tierId,
-      gameType,
-    );
+    const result = await this.state.worker.matchmaking.addPlayer(address, tierId, gameType);
     if (result.success) {
       this.state.inQueue = true;
       this.state.wsMessages.push({
@@ -132,11 +122,7 @@ When(
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const padded = addr.padEnd(42, '0');
     const address = padded.toLowerCase() as `0x${string}`;
-    const result = await this.state.worker!.matchmaking.addPlayer(
-      address,
-      tierId,
-      undefined,
-    );
+    const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, undefined);
     if (result.success) {
       this.state.inQueue = true;
     } else {
@@ -185,14 +171,11 @@ When(
  * after ws.authenticated === true. Here we verify that addPlayer is NOT
  * called (engine seam works; WS layer gate blocks).
  */
-When(
-  /se intenta unir "([^"]+)" sin autenticar/,
-  async function (this: BDDWorld, _addr: string) {
-    // Engine seam: addPlayer would work fine without auth — it's the
-    // WS layer that rejects. So we intentionally DON'T call addPlayer.
-    this.state.inQueue = false;
-  },
-);
+When(/se intenta unir "([^"]+)" sin autenticar/, async function (this: BDDWorld, _addr: string) {
+  // Engine seam: addPlayer would work fine without auth — it's the
+  // WS layer that rejects. So we intentionally DON'T call addPlayer.
+  this.state.inQueue = false;
+});
 
 /** removePlayer of a specific address (voluntary, disconnect=false). */
 When(
@@ -200,10 +183,7 @@ When(
   async function (this: BDDWorld, addr: string) {
     const padded = addr.padEnd(42, '0');
     const address = padded.toLowerCase() as `0x${string}`;
-    const removed = await this.state.worker!.matchmaking.removePlayer(
-      address,
-      false,
-    );
+    const removed = await this.state.worker!.matchmaking.removePlayer(address, false);
     this.state.removeResult = removed;
   },
 );
@@ -215,26 +195,23 @@ When(
  * Achieved by matching two players, then manually reconstructing p1's
  * inDuel state (since clearDuel(p2) clears both from inDuel).
  */
-Given(
-  /un jugador "([^"]+)" esta "en duelo activo"/,
-  async function (this: BDDWorld, addr: string) {
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const p1 = addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
-    const p2 = '0x' + 'bb'.repeat(20) as `0x${string}`;
+Given(/un jugador "([^"]+)" esta "en duelo activo"/, async function (this: BDDWorld, addr: string) {
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const p1 = addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
+  const p2 = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
 
-    await this.state.worker.matchmaking.addPlayer(p1, 1, undefined);
-    await this.state.worker.matchmaking.addPlayer(p2, 1, undefined);
-    await this.state.worker.matchmaking.tryMatch(1, undefined);
+  await this.state.worker.matchmaking.addPlayer(p1, 1, undefined);
+  await this.state.worker.matchmaking.addPlayer(p2, 1, undefined);
+  await this.state.worker.matchmaking.tryMatch(1, undefined);
 
-    // clearDuel(p2) removes both from inDuel — rebuild p1's inDuel state
-    this.state.worker.matchmaking.clearDuel(p2);
-    putInDuelForBDD(this.state.worker.matchmaking, p1, 1, p2);
+  // clearDuel(p2) removes both from inDuel — rebuild p1's inDuel state
+  this.state.worker.matchmaking.clearDuel(p2);
+  putInDuelForBDD(this.state.worker.matchmaking, p1, 1, p2);
 
-    this.state.player1 = createBDDPlayer(addr, 'TIER_1', 0);
-  },
-);
+  this.state.player1 = createBDDPlayer(addr, 'TIER_1', 0);
+});
 
 /**
  * Simulate: player matched but clearDuel not executed.
@@ -248,7 +225,7 @@ Given(
       throw new Error('BDD worker not booted');
     }
     const p1 = addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
-    const p2 = '0x' + 'cc'.repeat(20) as `0x${string}`;
+    const p2 = ('0x' + 'cc'.repeat(20)) as `0x${string}`;
 
     await this.state.worker.matchmaking.addPlayer(p1, 1, undefined);
     await this.state.worker.matchmaking.addPlayer(p2, 1, undefined);
@@ -280,55 +257,40 @@ Given(
 // ── Then steps ─────────────────────────────────────────────────────
 
 /** Then the result has a specific errorCode. */
-Then(
-  /el resultado tiene errorCode="([^"]+)"/,
-  function (this: BDDWorld, expectedCode: string) {
-    if (this.state.lastErrorCode !== expectedCode) {
-      const actual = this.state.lastErrorCode ?? 'null';
-      throw new Error(
-        `Expected errorCode="${expectedCode}" but got "${actual}"`,
-      );
-    }
-  },
-);
+Then(/el resultado tiene errorCode="([^"]+)"/, function (this: BDDWorld, expectedCode: string) {
+  if (this.state.lastErrorCode !== expectedCode) {
+    const actual = this.state.lastErrorCode ?? 'null';
+    throw new Error(`Expected errorCode="${expectedCode}" but got "${actual}"`);
+  }
+});
 
 /** Then the player is in queue without an inDuel error. */
-Then(
-  /el jugador esta en la cola sin error de duelo/,
-  function (this: BDDWorld) {
-    if (!this.state.inQueue) {
-      throw new Error('Expected player to be in queue');
-    }
-    if (this.state.lastErrorCode === 'ALREADY_IN_DUEL'
-      || this.state.lastErrorCode === 'VERIFICATION_FAILED'
-    ) {
-      throw new Error('Expected no ALREADY_IN_DUEL error');
-    }
-  },
-);
+Then(/el jugador esta en la cola sin error de duelo/, function (this: BDDWorld) {
+  if (!this.state.inQueue) {
+    throw new Error('Expected player to be in queue');
+  }
+  if (
+    this.state.lastErrorCode === 'ALREADY_IN_DUEL' ||
+    this.state.lastErrorCode === 'VERIFICATION_FAILED'
+  ) {
+    throw new Error('Expected no ALREADY_IN_DUEL error');
+  }
+});
 
 /** Then the removePlayer result is boolean. */
-Then(
-  /el resultado de removePlayer es (true|false)/,
-  function (this: BDDWorld, expected: string) {
-    const expectedBool = expected === 'true';
-    if (this.state.removeResult !== expectedBool) {
-      const actual = this.state.removeResult ?? 'null';
-      throw new Error(
-        `Expected removeResult=${expected} but got ${actual}`,
-      );
-    }
-  },
-);
+Then(/el resultado de removePlayer es (true|false)/, function (this: BDDWorld, expected: string) {
+  const expectedBool = expected === 'true';
+  if (this.state.removeResult !== expectedBool) {
+    const actual = this.state.removeResult ?? 'null';
+    throw new Error(`Expected removeResult=${expected} but got ${actual}`);
+  }
+});
 
 /** Then the player was NOT added to any queue (WS auth gate). */
-Then(
-  /el jugador no se anade a ninguna cola/,
-  function (this: BDDWorld) {
-    // The WS auth gate blocks the message; addPlayer was NOT called.
-    // lastErrorCode remains null (no engine error).
-    if (this.state.inQueue) {
-      throw new Error('Expected player NOT to be added to queue');
-    }
-  },
-);
+Then(/el jugador no se anade a ninguna cola/, function (this: BDDWorld) {
+  // The WS auth gate blocks the message; addPlayer was NOT called.
+  // lastErrorCode remains null (no engine error).
+  if (this.state.inQueue) {
+    throw new Error('Expected player NOT to be added to queue');
+  }
+});

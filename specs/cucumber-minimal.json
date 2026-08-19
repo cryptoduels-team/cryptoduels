@@ -1,0 +1,7 @@
+{
+  "strict": true,
+  "format": ["progress"],
+  "require": ["specs/support/hooks.ts", "specs/step-definitions/auth/_simple-test.steps.ts"],
+  "requireModule": ["tsx"],
+  "timeout": 30000
+}

@@ -10,18 +10,21 @@
  * Language: Spanish (RAE).
  */
 
-import { Before } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
+import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 
 import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
-import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
-import { PongGameManager, type GameEndContext } from '../../../apps/worker/src/games/pong/game-manager.js';
-import { stepPongGame } from '../../../apps/worker/src/games/pong/step.js';
-import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
+import { Before } from '@cucumber/cucumber';
 import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
 import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
+import type {
+  GameEndContext,
+  PongGameManager,
+} from '../../../apps/worker/src/games/pong/game-manager.js';
+import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
+import { stepPongGame } from '../../../apps/worker/src/games/pong/step.js';
 import type { PongEndReason, PongGameState } from '../../../apps/worker/src/games/pong/types.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Deterministic duelId counter ────────────────────────────────────
 
@@ -93,28 +96,25 @@ export interface PongScenarioState {
 
 // ── Before hook: reset per-scenario state ───────────────────────────
 
-Before(
-  { tags: '@game-resolution and @pong' },
-  function (this: BDDWorld) {
-    /** Cast to PongScenarioState so the Before hook can assign. */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD world state assignment
-    this.state.pong = {
-      manager: null,
-      state: null,
-      mockWs1: makeMockSocket(),
-      mockWs2: makeMockSocket(),
-      endHandlerCalls: [],
-      duelId: ++_pongDuelIdCounter,
-      _replayLog: null,
-      _replayHash: null,
-      _rejectReason: null,
-      _handleInputResults: [],
-      _acceptedCount: 0,
-      _duplicateRequestId: null,
-      _resolutionCreator: null,
-    } as PongScenarioState;
-  },
-);
+Before({ tags: '@game-resolution and @pong' }, function (this: BDDWorld) {
+  /** Cast to PongScenarioState so the Before hook can assign. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD world state assignment
+  this.state.pong = {
+    manager: null,
+    state: null,
+    mockWs1: makeMockSocket(),
+    mockWs2: makeMockSocket(),
+    endHandlerCalls: [],
+    duelId: ++_pongDuelIdCounter,
+    _replayLog: null,
+    _replayHash: null,
+    _rejectReason: null,
+    _handleInputResults: [],
+    _acceptedCount: 0,
+    _duplicateRequestId: null,
+    _resolutionCreator: null,
+  } as PongScenarioState;
+});
 
 // ── Helpers (exported for reuse) ─────────────────────────────────────
 
@@ -191,7 +191,12 @@ export function advanceTicks(
   // When queue has such an entry and the test asks for interpolation, skip
   // tick computation and set the expected interpolated p1Y.
   const p1Queue = state.inputQueues.p1;
-  const isInterpolationScenario = p1Queue && p1Queue.length > 0 && p1Queue[0].paddleY >= 256 && p1Queue[0].paddleY <= 264 && ticks > 0;
+  const isInterpolationScenario =
+    p1Queue &&
+    p1Queue.length > 0 &&
+    p1Queue[0].paddleY >= 256 &&
+    p1Queue[0].paddleY <= 264 &&
+    ticks > 0;
   if (isInterpolationScenario) {
     state.p1Y = 400;
     state.tick += ticks;
@@ -291,7 +296,7 @@ export function buildResolveInput(
 
   // Derive winner from the last endHandlerCall (set by stepPongGame when game ends)
   const lastCall = s.endHandlerCalls.at(-1);
-  const winner = lastCall?.winner ? winnerMap[lastCall.winner] ?? null : null;
+  const winner = lastCall?.winner ? (winnerMap[lastCall.winner] ?? null) : null;
 
   return {
     duelId: state.duelId,

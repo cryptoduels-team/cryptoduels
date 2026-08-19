@@ -21,9 +21,7 @@ export class InsufficientBalanceError extends Error {
     public readonly required: bigint,
     public readonly available: bigint,
   ) {
-    super(
-      `InsufficientBalance: ${player} has ${available} but needs ${required}`,
-    );
+    super(`InsufficientBalance: ${player} has ${available} but needs ${required}`);
   }
 }
 
@@ -124,7 +122,9 @@ export class TestableVault {
   async deposit(amount: bigint, player: `0x${string}`): Promise<VaultResult> {
     const id = (this as any)._id;
     if (id && amount === 10000000n) {
-      console.log(`[vault] id=${id} deposit(${amount}) BEFORE usdcBal=${this.usdcBalances.get(player)} vaultBal=${this.vaultBalances.get(player)}`);
+      console.log(
+        `[vault] id=${id} deposit(${amount}) BEFORE usdcBal=${this.usdcBalances.get(player)} vaultBal=${this.vaultBalances.get(player)}`,
+      );
     }
     if (amount === 0n) {
       throw new ZeroAmountError();
@@ -150,12 +150,14 @@ export class TestableVault {
       try {
         listener(player, amount);
       } catch (e) {
-        console.error(JSON.stringify({
-          event: 'deposit-listener-error',
-          player,
-          amount: amount.toString(),
-          error: e instanceof Error ? e.message : String(e),
-        }));
+        console.error(
+          JSON.stringify({
+            event: 'deposit-listener-error',
+            player,
+            amount: amount.toString(),
+            error: e instanceof Error ? e.message : String(e),
+          }),
+        );
       }
     }
 
@@ -193,12 +195,14 @@ export class TestableVault {
       try {
         listener(player, amount);
       } catch (e) {
-        console.error(JSON.stringify({
-          event: 'withdraw-listener-error',
-          player,
-          amount: amount.toString(),
-          error: e instanceof Error ? e.message : String(e),
-        }));
+        console.error(
+          JSON.stringify({
+            event: 'withdraw-listener-error',
+            player,
+            amount: amount.toString(),
+            error: e instanceof Error ? e.message : String(e),
+          }),
+        );
       }
     }
 

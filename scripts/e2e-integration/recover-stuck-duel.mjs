@@ -30,8 +30,10 @@ const childEnv = { ...process.env };
 if (existsSync(SECRETS_PATH)) {
   const buf = readFileSync(SECRETS_PATH);
   let content;
-  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) content = buf.subarray(2).toString('utf16le');
-  else if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) content = buf.subarray(3).toString('utf8');
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe)
+    content = buf.subarray(2).toString('utf16le');
+  else if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf)
+    content = buf.subarray(3).toString('utf8');
   else content = buf.toString('utf8');
 
   for (const rawLine of content.split(/\r?\n/)) {
@@ -42,7 +44,9 @@ if (existsSync(SECRETS_PATH)) {
     childEnv[m[1]] = m[2].trim().replace(/^["']|["']$/g, '');
   }
 } else {
-  console.error(`[recover-wrapper] WARN: ${SECRETS_PATH} not found — DRY RUN only (no operator key).`);
+  console.error(
+    `[recover-wrapper] WARN: ${SECRETS_PATH} not found — DRY RUN only (no operator key).`,
+  );
 }
 
 const executor = resolve(HERE, 'recover-stuck-duel.ts');

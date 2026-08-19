@@ -22,7 +22,10 @@ describe('Security: Self-Match Prevention', () => {
         value: parseUnits('0.02', 18),
       }),
       (err: unknown) => {
-        assert.ok((err as Error).message.includes('SelfDuel'), `Expected SelfDuel error, got: ${(err as Error).message}`);
+        assert.ok(
+          (err as Error).message.includes('SelfDuel'),
+          `Expected SelfDuel error, got: ${(err as Error).message}`,
+        );
         return true;
       },
     );

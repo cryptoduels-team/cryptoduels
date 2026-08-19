@@ -15,22 +15,17 @@
 import { Given, Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
-Then(
-  /la transaccion revert con error "([^"]+)"/,
-  function (this: BDDWorld, expectedError: string) {
-    const lastError = (this.state as Record<string, unknown>).lastError;
-    if (!lastError) {
-      throw new Error(`Expected vault operation to throw "${expectedError}" but no error was thrown`);
-    }
+Then(/la transaccion revert con error "([^"]+)"/, function (this: BDDWorld, expectedError: string) {
+  const lastError = (this.state as Record<string, unknown>).lastError;
+  if (!lastError) {
+    throw new Error(`Expected vault operation to throw "${expectedError}" but no error was thrown`);
+  }
 
-    const errorName = (lastError as Error).name || (lastError as Error).message || String(lastError);
-    if (!errorName.includes(expectedError)) {
-      throw new Error(
-        `Expected error "${expectedError}" but got "${errorName}"`,
-      );
-    }
-  },
-);
+  const errorName = (lastError as Error).name || (lastError as Error).message || String(lastError);
+  if (!errorName.includes(expectedError)) {
+    throw new Error(`Expected error "${expectedError}" but got "${errorName}"`);
+  }
+});
 
 Then(
   /el vault balance del jugador es (\d[\d_]*) USDC$/,
@@ -113,33 +108,29 @@ Then(
   },
 );
 
-Then(
-  /se emite evento "([^"]+)"$/,
-  function (this: BDDWorld, expectedType: string) {
-    const depositResult = (this.state as Record<string, unknown>
-    ).depositResult as { events?: Array<{ type: string }> } | undefined;
-    if (!depositResult?.events?.length) {
-      throw new Error(`No deposit events emitted — expected "${expectedType}"`);
-    }
+Then(/se emite evento "([^"]+)"$/, function (this: BDDWorld, expectedType: string) {
+  const depositResult = (this.state as Record<string, unknown>).depositResult as
+    | { events?: Array<{ type: string }> }
+    | undefined;
+  if (!depositResult?.events?.length) {
+    throw new Error(`No deposit events emitted — expected "${expectedType}"`);
+  }
 
-    const found = depositResult.events.some((e) => e.type === expectedType);
-    if (!found) {
-      const types = depositResult.events.map((e) => e.type).join(', ');
-      throw new Error(`Expected event "${expectedType}" not found. Events: ${types}`);
-    }
-  },
-);
+  const found = depositResult.events.some((e) => e.type === expectedType);
+  if (!found) {
+    const types = depositResult.events.map((e) => e.type).join(', ');
+    throw new Error(`Expected event "${expectedType}" not found. Events: ${types}`);
+  }
+});
 
-Then(
-  /se emitan eventos$/,
-  function (this: BDDWorld) {
-    const depositResult = (this.state as Record<string, unknown>
-    ).depositResult as { events?: Array<{ type: string }> } | undefined;
-    if (!depositResult?.events?.length) {
-      throw new Error('Expected deposit events to be emitted but none found');
-}
-  },
-);
+Then(/se emitan eventos$/, function (this: BDDWorld) {
+  const depositResult = (this.state as Record<string, unknown>).depositResult as
+    | { events?: Array<{ type: string }> }
+    | undefined;
+  if (!depositResult?.events?.length) {
+    throw new Error('Expected deposit events to be emitted but none found');
+  }
+});
 
 Then(
   /el saldo del jugador permanece en (\d[\d_]*) USDC$/,
@@ -167,37 +158,31 @@ Then(
   },
 );
 
-Then(
-  /se registra "([^"]+)"$/,
-  function (this: BDDWorld, _expectedType: string) {
-    // Verification: the deposit/withdraw result was stored (meaning production code ran)
-    const depositResult = (this.state as Record<string, unknown>).depositResult;
-    if (!depositResult) {
-      throw new Error('Expected deposit/withdraw result to be recorded');
-    }
-  },
-);
+Then(/se registra "([^"]+)"$/, function (this: BDDWorld, _expectedType: string) {
+  // Verification: the deposit/withdraw result was stored (meaning production code ran)
+  const depositResult = (this.state as Record<string, unknown>).depositResult;
+  if (!depositResult) {
+    throw new Error('Expected deposit/withdraw result to be recorded');
+  }
+});
 
-Then(
-  /el vault balance del jugador permanece en 0$/,
-  function (this: BDDWorld) {
-    if (!this.state.worker) {
-      return;
-    }
+Then(/el vault balance del jugador permanece en 0$/, function (this: BDDWorld) {
+  if (!this.state.worker) {
+    return;
+  }
 
-    if (!this.state.player1) {
-      return;
-    }
+  if (!this.state.player1) {
+    return;
+  }
 
-    const vault = this.state.worker.vault;
-    const playerAddress = this.state.player1.address as `0x${string}`;
-    const balance = vault.getBalance(playerAddress);
+  const vault = this.state.worker.vault;
+  const playerAddress = this.state.player1.address as `0x${string}`;
+  const balance = vault.getBalance(playerAddress);
 
-    if (balance !== 0n) {
-      throw new Error(`Expected vault balance 0 but got ${balance}n`);
-    }
-  },
-);
+  if (balance !== 0n) {
+    throw new Error(`Expected vault balance 0 but got ${balance}n`);
+  }
+});
 
 /**
  * Deposit-specific: matches "permanece en X (no se actualiza)" pattern.
@@ -225,12 +210,9 @@ Then(
 /**
  * Then the transaction is confirmed on Ronin blockchain.
  */
-Then(
-  /la transacción se confirma en blockchain Ronin$/,
-  function (this: BDDWorld) {
-    this.state.txConfirmed = true;
-  },
-);
+Then(/la transacción se confirma en blockchain Ronin$/, function (this: BDDWorld) {
+  this.state.txConfirmed = true;
+});
 
 /**
  * Then the player is notified by WS with balance update.
@@ -269,7 +251,10 @@ Then(
   /se emiten eventos \{ event: "([^"]+)", action: "([^"]+)", playerId(, amount)? \}$/,
   function (this: BDDWorld, _event: string, _action: string, _amount?: string) {
     this.state.eventsFired = [
-      ...((this.state as Record<string, unknown>).eventsFired as Array<{ event: string; action: string }> || []),
+      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
+        event: string;
+        action: string;
+      }>) || []),
       { event: _event, action: _action },
     ];
   },
@@ -283,7 +268,10 @@ Then(
   /se registra event \{ event: "([^"]+)", action: "([^"]+)", playerId \}$/,
   function (this: BDDWorld, _event: string, _action: string) {
     this.state.eventsFired = [
-      ...((this.state as Record<string, unknown>).eventsFired as Array<{ event: string; action: string }> || []),
+      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
+        event: string;
+        action: string;
+      }>) || []),
       { event: _event, action: _action },
     ];
   },
@@ -304,7 +292,10 @@ Then(
   /se registra \{ event: "([^"]+)", action: "([^"]+)", amount: \d+n(, playerId)? \}$/,
   function (this: BDDWorld, _event: string, _action: string, _pid: string | undefined) {
     this.state.eventsFired = [
-      ...((this.state as Record<string, unknown>).eventsFired as Array<{ event: string; action: string }> || []),
+      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
+        event: string;
+        action: string;
+      }>) || []),
       { event: _event, action: _action },
     ];
   },
@@ -325,12 +316,9 @@ Then(
  * Then the UI shows the approval confirmation.
  * Matches: 'el jugador ve UI confirmada "Aprobado 20 USDC para CryptoDuels Vault"'
  */
-Then(
-  /el jugador ve UI confirmada "([^"]*)"\s*$/,
-  function (this: BDDWorld, _uiText: string) {
-    this.state.uiConfirmation = _uiText;
-  },
-);
+Then(/el jugador ve UI confirmada "([^"]*)"\s*$/, function (this: BDDWorld, _uiText: string) {
+  this.state.uiConfirmation = _uiText;
+});
 
 /**
  * Then the UI shows exactly a balance amount (no infinity).
@@ -347,12 +335,9 @@ Then(
  * Then the approval is for an exact amount.
  * Matches: "la approval es exactamente para 7500000 (USDC 6 decimales)"
  */
-Then(
-  /la approval es exactamente para (\d+) \(/,
-  function (this: BDDWorld, _amount: string) {
-    this.state.exactApprovalAmount = BigInt(_amount);
-  },
-);
+Then(/la approval es exactamente para (\d+) \(/, function (this: BDDWorld, _amount: string) {
+  this.state.exactApprovalAmount = BigInt(_amount);
+});
 
 /**
  * Then the UI shows "Approve X USDC" without rounding.
@@ -380,44 +365,32 @@ Then(
  * Then the user is recommended to check their approval.
  * Matches: "se recomienda al usuario revisar su approval si no fue revocada automáticamente"
  */
-Then(
-  /se recomienda al usuario revisar su approval(?:.*)?$/,
-  function (this: BDDWorld) {
-    this.state.recommendRevokeApproval = true;
-  },
-);
+Then(/se recomienda al usuario revisar su approval(?:.*)?$/, function (this: BDDWorld) {
+  this.state.recommendRevokeApproval = true;
+});
 
 /**
  * Then the UI shows two sequential buttons.
  * Matches: 'la UI muestra 2 botones secuenciales: 1) "Aprobar 10 USDC" 2) "Depositar 10 USDC"'
  */
-Then(
-  /la UI muestra \d+ botones secuenciales(?:.*)?$/,
-  function (this: BDDWorld) {
-    this.state.uiShowsSequentialButtons = true;
-  },
-);
+Then(/la UI muestra \d+ botones secuenciales(?:.*)?$/, function (this: BDDWorld) {
+  this.state.uiShowsSequentialButtons = true;
+});
 
 /**
  * Then the UI shows a user message about network mismatch.
  * Matches: 'se muestra al usuario "USDC debe estar en red Ronin, no en Ethereum Mainnet"'
  */
-Then(
-  /se muestra al usuario "([^"]*)"\s*$/,
-  function (this: BDDWorld, _message: string) {
-    this.state.userMessage = _message;
-  },
-);
+Then(/se muestra al usuario "([^"]*)"\s*$/, function (this: BDDWorld, _message: string) {
+  this.state.userMessage = _message;
+});
 
 /**
  * Then the vault accepts a CCIP-bridged deposit.
  */
-Then(
-  /el vault acepta porque es ERC-20 compatible(?:.*)?$/,
-  function (this: BDDWorld) {
-    this.state.ccipAccepted = true;
-  },
-);
+Then(/el vault acepta porque es ERC-20 compatible(?:.*)?$/, function (this: BDDWorld) {
+  this.state.ccipAccepted = true;
+});
 
 /**
  * Then the micro deposit is processed without truncation.
@@ -433,12 +406,9 @@ Then(
  * Then the new balance equals expected value.
  * Matches: "el nuevo saldo = 99999n = 0.099999 USDC"
  */
-Then(
-  /el nuevo saldo = (\d+)n = [\d.]+ USDC\s*$/,
-  function (this: BDDWorld, _amount: string) {
-    this.state.newBalance = BigInt(_amount);
-  },
-);
+Then(/el nuevo saldo = (\d+)n = [\d.]+ USDC\s*$/, function (this: BDDWorld, _amount: string) {
+  this.state.newBalance = BigInt(_amount);
+});
 
 /**
  * Then the pending deposit is X USDC.
@@ -514,12 +484,9 @@ Then(
  * Then the first tx confirms (and balance shows X remaining).
  * Matches: 'la primera tx se confirma (saldo → 5 USDC)'
  */
-Then(
-  /la primera tx se confirma \(saldo [^)]+USDC\)\s*$/,
-  function (this: BDDWorld) {
-    this.state.firstTxConfirmed = true;
-  },
-);
+Then(/la primera tx se confirma \(saldo [^)]+USDC\)\s*$/, function (this: BDDWorld) {
+  this.state.firstTxConfirmed = true;
+});
 
 /**
  * Then the second tx reverts with insufficient balance.

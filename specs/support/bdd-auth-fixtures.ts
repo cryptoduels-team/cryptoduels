@@ -1,10 +1,10 @@
 /**
-  * Fixtures mock para BDD specs de auth-wallet.
-  * @test-only — nunca usar estos patrones en código de producción.
-  *
-  * IMPORTANT: This file is loaded by Cucumber (CommonJS via tsx), NOT by Vitest.
-  * Do NOT import from 'vitest' — use manual mock functions instead.
-  */
+ * Fixtures mock para BDD specs de auth-wallet.
+ * @test-only — nunca usar estos patrones en código de producción.
+ *
+ * IMPORTANT: This file is loaded by Cucumber (CommonJS via tsx), NOT by Vitest.
+ * Do NOT import from 'vitest' — use manual mock functions instead.
+ */
 
 import type { Config } from '../../apps/worker/src/config.js';
 
@@ -14,7 +14,10 @@ export interface MockPlayer {
 }
 
 /** Crea un jugador mock con playerId y wallet deterministas. */
-export function createMockPlayer(playerId = 'player-42', walletAddress = '0xabc...def'): MockPlayer {
+export function createMockPlayer(
+  playerId = 'player-42',
+  walletAddress = '0xabc...def',
+): MockPlayer {
   return { playerId, walletAddress };
 }
 
@@ -43,27 +46,43 @@ export const fakeNonce = (): string => `nonce-${(++nonceCounter).toString(36)}`;
  * Creates a manual mock function (no vitest dependency — Cucumber CommonJS).
  * Returns a callable function with mockReturnValue/mockReset support.
  */
-function createMockFn(defaultReturn: unknown): (() => unknown) & { mockReturnValue: (v: unknown) => void; mockReset: () => void; _calls: unknown[][] } {
+function createMockFn(
+  defaultReturn: unknown,
+): (() => unknown) & {
+  mockReturnValue: (v: unknown) => void;
+  mockReset: () => void;
+  _calls: unknown[][];
+} {
   let _value = defaultReturn;
-  const fn = (() => _value) as (() => unknown) & { mockReturnValue: (v: unknown) => void; mockReset: () => void; _calls: unknown[][] };
-  fn.mockReturnValue = (v: unknown) => { _value = v; };
-  fn.mockReset = () => { _value = defaultReturn; };
+  const fn = (() => _value) as (() => unknown) & {
+    mockReturnValue: (v: unknown) => void;
+    mockReset: () => void;
+    _calls: unknown[][];
+  };
+  fn.mockReturnValue = (v: unknown) => {
+    _value = v;
+  };
+  fn.mockReset = () => {
+    _value = defaultReturn;
+  };
   fn._calls = [];
   return fn;
 }
 
 /**
-  * Crea un Config mock con valores por defecto para BDD tests.
-  * Cada llamada crea nuevos mock functions — intended for per-scenario use.
-  * No vitest dependency — Cucumber loads this file in CommonJS mode.
-  */
-export function createMockConfig(overrides: {
-  domainAllowed?: boolean;
-  originAllowed?: boolean;
-  chainId?: number;
-  nodeEnv?: string;
-  siweVerboseAuthLog?: boolean;
-} = {}): Config {
+ * Crea un Config mock con valores por defecto para BDD tests.
+ * Cada llamada crea nuevos mock functions — intended for per-scenario use.
+ * No vitest dependency — Cucumber loads this file in CommonJS mode.
+ */
+export function createMockConfig(
+  overrides: {
+    domainAllowed?: boolean;
+    originAllowed?: boolean;
+    chainId?: number;
+    nodeEnv?: string;
+    siweVerboseAuthLog?: boolean;
+  } = {},
+): Config {
   const {
     domainAllowed = true,
     originAllowed = true,
@@ -88,10 +107,15 @@ export function createMockConfig(overrides: {
  */
 export class TestableSiweVerifier {
   private parseFn: ((message: string) => Record<string, unknown>) | undefined;
-  private verifyFn: ((args: { message: string; signature: string }) => Promise<boolean>) | undefined;
+  private verifyFn:
+    | ((args: { message: string; signature: string }) => Promise<boolean>)
+    | undefined;
 
   constructor(
-    private readonly nonceManager: { consume(nonce: string): Promise<string | null>; generate(): Promise<string> },
+    private readonly nonceManager: {
+      consume(nonce: string): Promise<string | null>;
+      generate(): Promise<string>;
+    },
     private readonly cfg: unknown,
   ) {}
 
@@ -132,7 +156,7 @@ export class TestableSiweVerifier {
 
     try {
       const fields = this.parseFn
-        ? this.parseFn(messageStr) as Record<string, unknown>
+        ? (this.parseFn(messageStr) as Record<string, unknown>)
         : (await import('viem/siwe')).parseSiweMessage(messageStr);
 
       const wellFormed =
@@ -171,7 +195,10 @@ export class TestableSiweVerifier {
           const { verifySiweMessage } = await import('viem/siwe');
           const { createPublicClient, http } = await import('viem');
           const client = createPublicClient({ transport: http() });
-          sigValid = await verifySiweMessage(client, { message: messageStr, signature: signature as `0x${string}` });
+          sigValid = await verifySiweMessage(client, {
+            message: messageStr,
+            signature: signature as `0x${string}`,
+          });
         }
 
         if (sigValid) {

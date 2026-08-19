@@ -14,8 +14,8 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /**
  * Deliver message through production TestableSessionManager.notifyPlayers().
@@ -40,9 +40,7 @@ function deliverViaProductionSessionManager(
  */
 function parseStepJson(rawText: string): unknown {
   try {
-    const jsonText = rawText
-      .replace(/'/g, '"')
-      .replace(/([{,]\s*)(\w+)(\s*[:,])/g, '$1"$2"$3');
+    const jsonText = rawText.replace(/'/g, '"').replace(/([{,]\s*)(\w+)(\s*[:,])/g, '$1"$2"$3');
     return JSON.parse(jsonText);
   } catch {
     return JSON.parse(rawText);
@@ -103,11 +101,7 @@ function buildMessage(parsed: unknown): {
  * Shared handler for server message steps.
  * Uses production TestableSessionManager — no BDD state simulation.
  */
-function handleServerMessage(
-  this: BDDWorld,
-  rawText: string,
-  targetPlayer?: string,
-): void {
+function handleServerMessage(this: BDDWorld, rawText: string, targetPlayer?: string): void {
   const parsed = parseStepJson(rawText);
   const msg = buildMessage(parsed);
 
@@ -124,9 +118,10 @@ function handleServerMessage(
 
   if (targetPlayer) {
     // Use player1 (from ws-given.ts registration)
-    const addr = this.state.player1?.address
-      ?? this.state.player2?.address
-      ?? ('0x' + '00'.repeat(20)) as `0x${string}`;
+    const addr =
+      this.state.player1?.address ??
+      this.state.player2?.address ??
+      (('0x' + '00'.repeat(20)) as `0x${string}`);
     playerAddresses.push(addr);
   } else if (address) {
     // Explicit address in message
@@ -165,9 +160,6 @@ When(
 
 // ── Step 2: bare message pattern ─────────────────────────────────────
 
-When(
-  /el servidor envia el mensaje (.+)$/,
-  function (this: BDDWorld, rawText: string) {
-    handleServerMessage.call(this, rawText);
-  },
-);
+When(/el servidor envia el mensaje (.+)$/, function (this: BDDWorld, rawText: string) {
+  handleServerMessage.call(this, rawText);
+});

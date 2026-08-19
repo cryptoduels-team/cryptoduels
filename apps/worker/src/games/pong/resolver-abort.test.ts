@@ -17,10 +17,7 @@ import { PongResolver } from './resolver.js';
 
 it('abort.1 — drain uses withAbortTimeout instead of Promise.race', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync(
-    new URL('./resolver.ts', import.meta.url),
-    'utf8',
-  );
+  const source = fs.readFileSync(new URL('./resolver.ts', import.meta.url), 'utf8');
 
   // Post-fix: drain should import and use withAbortTimeout
   expect(source).toContain('withAbortTimeout');
@@ -68,10 +65,7 @@ it('abort.2 — drain resolves when all inflight promises complete before timeou
 
 it('abort.3 — when drain times out, inflight promises are aborted, not orphaned', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync(
-    new URL('./resolver.ts', import.meta.url),
-    'utf8',
-  );
+  const source = fs.readFileSync(new URL('./resolver.ts', import.meta.url), 'utf8');
 
   // Post-fix: drain should use withAbortTimeout which aborts on timeout
   // Verify the drain method contains withAbortTimeout call

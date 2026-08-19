@@ -10,7 +10,7 @@
  *   bridge.defWhen(/se intenta emparejar$/, async () => { ... });
  */
 
-import { When, Given, Then } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 
 /**
  * Create a step definition that bridges to an async worker call.
@@ -23,22 +23,10 @@ export function createWorkerBridge(
   state: { wsMessages: Array<{ type: string; payload: Record<string, unknown> }> },
   _workerGetter: () => unknown,
 ): {
-  defWhen: (
-    regex: RegExp,
-    fn: (this: unknown) => Promise<void>,
-  ) => void;
-  defGiven: (
-    regex: RegExp,
-    fn: (this: unknown) => Promise<void>,
-  ) => void;
-  defThen: (
-    regex: RegExp,
-    fn: (this: unknown) => Promise<void>,
-  ) => void;
-  defAnd: (
-    regex: RegExp,
-    fn: (this: unknown) => Promise<void>,
-  ) => void;
+  defWhen: (regex: RegExp, fn: (this: unknown) => Promise<void>) => void;
+  defGiven: (regex: RegExp, fn: (this: unknown) => Promise<void>) => void;
+  defThen: (regex: RegExp, fn: (this: unknown) => Promise<void>) => void;
+  defAnd: (regex: RegExp, fn: (this: unknown) => Promise<void>) => void;
 } {
   const makeHandler = (
     fn: (this: unknown) => Promise<void>,

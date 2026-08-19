@@ -30,10 +30,10 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { createSiweMessage } from 'viem/siwe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 import { NonceManager } from './nonce.js';
 import { OriginValidator } from './origin-validator.js';
 import { SiweVerifier } from './siwe.js';
-import { createMockRedis } from '../testing/mock-redis-store.js';
 
 // Hardhat default account #0 — well-known dev key, NOT a real secret.
 const HARDHAT_KEY_0 = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' as const;

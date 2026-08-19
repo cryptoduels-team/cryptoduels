@@ -25,8 +25,6 @@
  */
 
 import { parseUnits } from 'viem';
-import { test, expect } from './fixtures/two-players';
-import { connectWalletUI } from './fixtures/wallet-mock';
 import { depositAsPlayer, waitForDuelResolved } from './fixtures/chain-actions';
 import {
   assertVaultInvariant,
@@ -34,7 +32,8 @@ import {
   getVaultBalance,
   publicClient,
 } from './fixtures/chain-helpers';
-import { PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
+import { expect, test } from './fixtures/two-players';
+import { connectWalletUI, PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 const TIER_AMOUNT = parseUnits('1', 6); // tier 1 = 1 USDC entry
@@ -44,146 +43,144 @@ const DEPOSIT_PER_PLAYER = parseUnits('20', 6); // headroom above tier entry
 test.describe('F2-P0 RED-7 · result stitch — UI winner == on-chain winner', () => {
   test.setTimeout(120_000);
 
-  test(
-    'UI winner heading matches on-chain DuelResolved.winner; balances + invariant hold',
-    async ({ playerA, playerB }) => {
-      test.slow();
+  test('UI winner heading matches on-chain DuelResolved.winner; balances + invariant hold', async ({
+    playerA,
+    playerB,
+  }) => {
+    test.slow();
 
-      await test.step('Pre-fund both players via chain helper (bypasses UI deposit flow)', async () => {
-        await depositAsPlayer(playerA.player.privateKey, DEPOSIT_PER_PLAYER);
-        await depositAsPlayer(playerB.player.privateKey, DEPOSIT_PER_PLAYER);
-      });
+    await test.step('Pre-fund both players via chain helper (bypasses UI deposit flow)', async () => {
+      await depositAsPlayer(playerA.player.privateKey, DEPOSIT_PER_PLAYER);
+      await depositAsPlayer(playerB.player.privateKey, DEPOSIT_PER_PLAYER);
+    });
 
-      // Capture pre-duel balances BEFORE entering the queue.
-      // Sequential reads: parallel RPC calls on the same chain state can race
-      // with each other and with the on-chain nonce sequence.
-      const balanceABefore = await getVaultBalance(PLAYER_A.address);
-      // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-      const balanceBBefore = await getVaultBalance(PLAYER_B.address);
+    // Capture pre-duel balances BEFORE entering the queue.
+    // Sequential reads: parallel RPC calls on the same chain state can race
+    // with each other and with the on-chain nonce sequence.
+    const balanceABefore = await getVaultBalance(PLAYER_A.address);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const balanceBBefore = await getVaultBalance(PLAYER_B.address);
 
-      // Capture fromBlock BEFORE the players enter the lobby so the later
-      // waitForDuelResolved event scan covers the block that contains the
-      // DuelResolved log.
-      const fromBlock = await publicClient.getBlockNumber();
+    // Capture fromBlock BEFORE the players enter the lobby so the later
+    // waitForDuelResolved event scan covers the block that contains the
+    // DuelResolved log.
+    const fromBlock = await publicClient.getBlockNumber();
 
-      await test.step('Both connect wallet and navigate to lobby', async () => {
-        for (const { page, player } of [playerA, playerB]) {
-          // react-doctor-disable-next-line react-doctor/async-await-in-loop
-          await page.goto('/wallet/deposit');
-          await page.waitForLoadState('networkidle');
-          await connectWalletUI(page, player);
-        }
-      });
+    await test.step('Both connect wallet and navigate to lobby', async () => {
+      for (const { page, player } of [playerA, playerB]) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
+        await page.goto('/wallet/deposit');
+        await page.waitForLoadState('networkidle');
+        await connectWalletUI(page, player);
+      }
+    });
 
-      await test.step('Both select Cara o cruz tier 1 and join queue', async () => {
-        // 'Cara o cruz' is the default game (game=0, CoinFlip). Both players
-        // MUST select the same game+tier — the worker pairs by gameType+tier.
-        // engram #1681 was exactly a per-player game-type mismatch.
-        for (const { page } of [playerA, playerB]) {
-          // react-doctor-disable-next-line react-doctor/async-await-in-loop
-          await page.goto('/lobby');
-          const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
-          await tierGrid.getByRole('radio').first().click();
-          await page.getByRole('button', { name: /buscar oponente/i }).click();
-          await page.waitForURL('**/matchmaking**');
-        }
-      });
+    await test.step('Both select Cara o cruz tier 1 and join queue', async () => {
+      // 'Cara o cruz' is the default game (game=0, CoinFlip). Both players
+      // MUST select the same game+tier — the worker pairs by gameType+tier.
+      // engram #1681 was exactly a per-player game-type mismatch.
+      for (const { page } of [playerA, playerB]) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
+        await page.goto('/lobby');
+        const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+        await tierGrid.getByRole('radio').first().click();
+        await page.getByRole('button', { name: /buscar oponente/i }).click();
+        await page.waitForURL('**/matchmaking**');
+      }
+    });
 
-      await test.step('Both receive ¡oponente encontrado!', async () => {
-        await Promise.all(
-          [playerA.page, playerB.page].map((page) =>
-            expect(page.getByText(/¡oponente encontrado!/i)).toBeVisible({ timeout: 15_000 }),
-          ),
-        );
-      });
-
-      await test.step('Both navigate to duel page', async () => {
-        await Promise.all(
-          [playerA.page, playerB.page].map((page) =>
-            page.waitForURL('**/duel**', { timeout: 15_000 }),
-          ),
-        );
-      });
-
-      // Extract duelId from the match:found WS message BEFORE waiting for the
-      // result — match:found payload is { duelId, opponent, gameType, entryAmount }.
-      // The WS interceptor stores the raw envelope so duelId is at
-      // msg.payload.payload.duelId (outer: { type, correlationId, payload: {...} }).
-      // Using match:found is more reliable than duel:resolved for duelId extraction
-      // because it arrives earlier and is guaranteed to be present.
-      const matchFoundMsg = await playerA.page.waitForFunction(
-        () => {
-          const msgs = window.__wsMessages ?? [];
-          return msgs.find((m) => m.direction === 'received' && m.type === 'match:found');
-        },
-        undefined,
-        { timeout: 15_000 },
+    await test.step('Both receive ¡oponente encontrado!', async () => {
+      await Promise.all(
+        [playerA.page, playerB.page].map((page) =>
+          expect(page.getByText(/¡oponente encontrado!/i)).toBeVisible({ timeout: 15_000 }),
+        ),
       );
-      const matchFoundRaw = await matchFoundMsg.jsonValue() as WsMessage;
-      const duelIdStr = (matchFoundRaw.payload as { payload?: { duelId?: string } }).payload?.duelId;
-      expect(duelIdStr).toBeDefined();
-      const duelId = BigInt(duelIdStr!);
+    });
 
-      await test.step('Both see result heading (¡Ganaste! or Perdiste)', async () => {
-        // VRF bot auto-fulfills within ~1s on hardhat.
-        await Promise.all(
-          [playerA.page, playerB.page].map((page) =>
-            expect(page.getByText(/¡ganaste!|perdiste/i).first()).toBeVisible({ timeout: 30_000 }),
-          ),
-        );
-      });
+    await test.step('Both navigate to duel page', async () => {
+      await Promise.all(
+        [playerA.page, playerB.page].map((page) =>
+          page.waitForURL('**/duel**', { timeout: 15_000 }),
+        ),
+      );
+    });
 
-      await test.step('Read on-chain DuelResolved winner — this is the source of truth', async () => {
-        const resolved = await waitForDuelResolved(duelId, fromBlock, 20_000);
-        expect([PLAYER_A.address, PLAYER_B.address]).toContain(resolved.winner);
+    // Extract duelId from the match:found WS message BEFORE waiting for the
+    // result — match:found payload is { duelId, opponent, gameType, entryAmount }.
+    // The WS interceptor stores the raw envelope so duelId is at
+    // msg.payload.payload.duelId (outer: { type, correlationId, payload: {...} }).
+    // Using match:found is more reliable than duel:resolved for duelId extraction
+    // because it arrives earlier and is guaranteed to be present.
+    const matchFoundMsg = await playerA.page.waitForFunction(
+      () => {
+        const msgs = window.__wsMessages ?? [];
+        return msgs.find((m) => m.direction === 'received' && m.type === 'match:found');
+      },
+      undefined,
+      { timeout: 15_000 },
+    );
+    const matchFoundRaw = (await matchFoundMsg.jsonValue()) as WsMessage;
+    const duelIdStr = (matchFoundRaw.payload as { payload?: { duelId?: string } }).payload?.duelId;
+    expect(duelIdStr).toBeDefined();
+    const duelId = BigInt(duelIdStr!);
 
-        // === STITCH ASSERTION ===
-        // Map the on-chain winner address to the corresponding Playwright context.
-        // Case-insensitive comparison — the chain emits a checksum address;
-        // our constants are lower-case deterministic keys.
-        const winnerIsA = resolved.winner.toLowerCase() === PLAYER_A.address.toLowerCase();
-        const [winnerCtx, loserCtx] = winnerIsA
-          ? [playerA, playerB]
-          : [playerB, playerA];
+    await test.step('Both see result heading (¡Ganaste! or Perdiste)', async () => {
+      // VRF bot auto-fulfills within ~1s on hardhat.
+      await Promise.all(
+        [playerA.page, playerB.page].map((page) =>
+          expect(page.getByText(/¡ganaste!|perdiste/i).first()).toBeVisible({ timeout: 30_000 }),
+        ),
+      );
+    });
 
-        // The UI heading in the winner's context MUST show "¡Ganaste!".
-        // If it shows "Perdiste", the stitch is broken — this is a FLOW bug.
-        await expect(
-          winnerCtx.page.getByRole('heading', { level: 1, name: /¡ganaste!/i }),
-        ).toBeVisible({ timeout: 5_000 });
+    await test.step('Read on-chain DuelResolved winner — this is the source of truth', async () => {
+      const resolved = await waitForDuelResolved(duelId, fromBlock, 20_000);
+      expect([PLAYER_A.address, PLAYER_B.address]).toContain(resolved.winner);
 
-        // The UI heading in the loser's context MUST show "Perdiste".
-        await expect(
-          loserCtx.page.getByRole('heading', { level: 1, name: /perdiste/i }),
-        ).toBeVisible({ timeout: 5_000 });
+      // === STITCH ASSERTION ===
+      // Map the on-chain winner address to the corresponding Playwright context.
+      // Case-insensitive comparison — the chain emits a checksum address;
+      // our constants are lower-case deterministic keys.
+      const winnerIsA = resolved.winner.toLowerCase() === PLAYER_A.address.toLowerCase();
+      const [winnerCtx, loserCtx] = winnerIsA ? [playerA, playerB] : [playerB, playerA];
 
-        // Verify prize math.
-        const pot = TIER_AMOUNT * 2n;
-        const expectedFee = (pot * BigInt(TIER_FEE_BPS)) / 10_000n;
-        const expectedPrize = pot - expectedFee;
-        expect(resolved.fee).toBe(expectedFee);
-        expect(resolved.prize).toBe(expectedPrize);
+      // The UI heading in the winner's context MUST show "¡Ganaste!".
+      // If it shows "Perdiste", the stitch is broken — this is a FLOW bug.
+      await expect(
+        winnerCtx.page.getByRole('heading', { level: 1, name: /¡ganaste!/i }),
+      ).toBeVisible({ timeout: 5_000 });
 
-        // Balance deltas — winner +prize-entry, loser -entry.
-        const balanceAAfter = await getVaultBalance(PLAYER_A.address);
-        // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-        const balanceBAfter = await getVaultBalance(PLAYER_B.address);
+      // The UI heading in the loser's context MUST show "Perdiste".
+      await expect(loserCtx.page.getByRole('heading', { level: 1, name: /perdiste/i })).toBeVisible(
+        { timeout: 5_000 },
+      );
 
-        if (winnerIsA) {
-          // A: -entry + prize = TIER_AMOUNT - expectedFee
-          expect(balanceAAfter - balanceABefore).toBe(TIER_AMOUNT - expectedFee);
-          expect(balanceBAfter - balanceBBefore).toBe(-TIER_AMOUNT);
-        } else {
-          expect(balanceBAfter - balanceBBefore).toBe(TIER_AMOUNT - expectedFee);
-          expect(balanceAAfter - balanceABefore).toBe(-TIER_AMOUNT);
-        }
-      });
+      // Verify prize math.
+      const pot = TIER_AMOUNT * 2n;
+      const expectedFee = (pot * BigInt(TIER_FEE_BPS)) / 10_000n;
+      const expectedPrize = pot - expectedFee;
+      expect(resolved.fee).toBe(expectedFee);
+      expect(resolved.prize).toBe(expectedPrize);
 
-      await test.step('Fund-safety invariant holds after full lifecycle', async () => {
-        const feeReceivers = getFeeReceivers();
-        expect(feeReceivers).toHaveLength(3);
-        await assertVaultInvariant([PLAYER_A.address, PLAYER_B.address], feeReceivers);
-      });
-    },
-  );
+      // Balance deltas — winner +prize-entry, loser -entry.
+      const balanceAAfter = await getVaultBalance(PLAYER_A.address);
+      // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+      const balanceBAfter = await getVaultBalance(PLAYER_B.address);
+
+      if (winnerIsA) {
+        // A: -entry + prize = TIER_AMOUNT - expectedFee
+        expect(balanceAAfter - balanceABefore).toBe(TIER_AMOUNT - expectedFee);
+        expect(balanceBAfter - balanceBBefore).toBe(-TIER_AMOUNT);
+      } else {
+        expect(balanceBAfter - balanceBBefore).toBe(TIER_AMOUNT - expectedFee);
+        expect(balanceAAfter - balanceABefore).toBe(-TIER_AMOUNT);
+      }
+    });
+
+    await test.step('Fund-safety invariant holds after full lifecycle', async () => {
+      const feeReceivers = getFeeReceivers();
+      expect(feeReceivers).toHaveLength(3);
+      await assertVaultInvariant([PLAYER_A.address, PLAYER_B.address], feeReceivers);
+    });
+  });
 });

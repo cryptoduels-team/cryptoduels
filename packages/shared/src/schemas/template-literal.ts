@@ -8,7 +8,7 @@
  * @see .opencode/skills/zod-4/SKILL.md §Template Literals
  */
 
-import { z } from 'zod'
+import { z } from 'zod';
 
 /**
  * Create a template literal schema from parts.
@@ -22,7 +22,7 @@ import { z } from 'zod'
  * hex.parse('0x' + 'ab'.repeat(20))  // OK
  */
 export function templateLiteralSchema(parts: readonly (string | z.core.$ZodType)[]) {
-  return z.templateLiteral(parts as z.core.$ZodTemplateLiteralPart[])
+  return z.templateLiteral(parts as z.core.$ZodTemplateLiteralPart[]);
 }
 
 /**
@@ -35,7 +35,7 @@ export function templateLiteralSchema(parts: readonly (string | z.core.$ZodType)
 export const hexAddressSchema = templateLiteralSchema([
   z.literal('0x'),
   z.string().regex(/^[0-9a-fA-F]{40}$/, 'Invalid address: must be 40 hex chars'),
-])
+]);
 
 /**
  * Validate a CSS unit string: number + unit (px, em, rem, %).
@@ -49,4 +49,4 @@ export const hexAddressSchema = templateLiteralSchema([
 export const cssUnitSchema = templateLiteralSchema([
   z.string().regex(/^\d+(\.\d+)?/, 'Must start with a number'),
   z.enum(['px', 'em', 'rem', '%']),
-])
+]);

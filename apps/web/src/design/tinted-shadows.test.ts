@@ -10,9 +10,9 @@
  * black to brand-tinted oklch.
  */
 
-import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
 
 describe('Tinted shadows', () => {
   function getShadowValue(token: string): string {
@@ -73,9 +73,7 @@ describe('Tinted shadows', () => {
         if (nums && nums.length >= 3) {
           // NOT all shadows are pure gray/black.
           // Assertion: at least one RGB component is non-zero in G or B.
-          expect(
-            nums[0] === nums[1] && nums[1] === nums[2],
-          ).toBe(false);
+          expect(nums[0] === nums[1] && nums[1] === nums[2]).toBe(false);
         }
       }
     }

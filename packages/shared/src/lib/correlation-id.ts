@@ -17,7 +17,7 @@
  *
  * @see .opencode/skills/api-patterns/SKILL.md §Unique ID Generation
  */
-import { ulid } from 'ulidx'
+import { ulid } from 'ulidx';
 
 /**
  * Generate a new ULID correlation ID.
@@ -29,5 +29,5 @@ import { ulid } from 'ulidx'
  * ```
  */
 export function generateCorrelationId(): string {
-  return ulid()
+  return ulid();
 }

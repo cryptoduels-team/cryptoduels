@@ -11,7 +11,7 @@
  * @see .opencode/skills/zod-4/SKILL.md §Stringbool
  */
 
-import { z } from 'zod'
+import { z } from 'zod';
 
 // ── Schema ───────────────────────────────────────────────────────────
 
@@ -20,13 +20,9 @@ const EnvSchema = z.object({
 
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 
-  OPERATOR_PK: z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{64}$/, 'OPERATOR_PK must be 0x + 64 hex chars'),
+  OPERATOR_PK: z.string().regex(/^0x[0-9a-fA-F]{64}$/, 'OPERATOR_PK must be 0x + 64 hex chars'),
 
-  USDC_ADDRESS: z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{40}$/, 'USDC_ADDRESS must be 0x + 40 hex chars'),
+  USDC_ADDRESS: z.string().regex(/^0x[0-9a-fA-F]{40}$/, 'USDC_ADDRESS must be 0x + 40 hex chars'),
 
   CONTRACT_ADDRESS: z
     .string()
@@ -35,11 +31,11 @@ const EnvSchema = z.object({
   REDIS_URL: z.url().default('redis://localhost:6379'),
 
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
-})
+});
 
 // ── Types ────────────────────────────────────────────────────────────
 
-export type Env = z.infer<typeof EnvSchema>
+export type Env = z.infer<typeof EnvSchema>;
 
 // ── Parse once at boot ───────────────────────────────────────────────
 
@@ -52,5 +48,5 @@ export type Env = z.infer<typeof EnvSchema>
  *   const env = parseEnv(process.env);
  */
 export function parseEnv(raw: Record<string, unknown>): Env {
-  return EnvSchema.parse(raw)
+  return EnvSchema.parse(raw);
 }

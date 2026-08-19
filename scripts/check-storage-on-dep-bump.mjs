@@ -36,7 +36,7 @@ export const STORAGE_AFFECTING_DEPS = new Set([
 
 // `"<dep>": "<version>"` (package.json). Description/script lines have no
 // version on the RHS, so the trailing version pattern filters them out.
-const PKG_JSON_LINE = /^[+\-]\s*"([^"]+)"\s*:\s*"[^"]+"\s*,?$/;
+const PKG_JSON_LINE = /^[+-]\s*"([^"]+)"\s*:\s*"[^"]+"\s*,?$/;
 
 /**
  * Parse a git diff blob and return the set of STORAGE_AFFECTING_DEPS whose

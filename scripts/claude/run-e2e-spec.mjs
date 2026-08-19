@@ -1,13 +1,13 @@
 #!/usr/bin/env node
+import { spawn } from 'node:child_process';
 /**
  * Minimal runner: loads .env.integration.saigon.secrets then spawns
  * `pnpm exec playwright test --config=... <specFilter>`.
  * Args: node run-e2e-spec.mjs <specFilter> <logFile>
  * Usage: invoked by claude agent for E2E runs. Read-only against source.
  */
-import { readFileSync, openSync, closeSync, accessSync } from 'node:fs';
-import { spawn } from 'node:child_process';
-import { resolve, dirname } from 'node:path';
+import { accessSync, closeSync, openSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -21,9 +21,9 @@ const logFile = process.argv[3] ?? '';
 
 const buf = readFileSync(SECRETS_PATH);
 let content;
-if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) {
+if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
   content = buf.subarray(3).toString('utf8');
-} else if (buf[0] === 0xFF && buf[1] === 0xFE) {
+} else if (buf[0] === 0xff && buf[1] === 0xfe) {
   content = buf.subarray(2).toString('utf16le');
 } else {
   content = buf.toString('utf8');
@@ -65,7 +65,10 @@ const spawnBin = PNPM_COREPACK_JS ? nodeBin : 'pnpm';
 // a real fd in the stdio array — a WriteStream without an opened fd is invalid).
 let logFd = null;
 const stdio = logFile
-  ? (() => { logFd = openSync(logFile, 'w'); return ['ignore', logFd, logFd]; })()
+  ? (() => {
+      logFd = openSync(logFile, 'w');
+      return ['ignore', logFd, logFd];
+    })()
   : 'inherit';
 
 console.error(`[run-e2e-spec] spawning: ${nodeBin} ${args.join(' ')}`);

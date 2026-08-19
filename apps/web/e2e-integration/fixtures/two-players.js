@@ -13,6 +13,7 @@
 import { test as base } from '@playwright/test';
 import { injectWallet, PLAYER_A, PLAYER_B, resetBridgeApproval } from './wallet-mock';
 import { interceptWebSocket } from './ws-interceptor';
+
 const BRIDGE_PORT_A = 8901;
 const BRIDGE_PORT_B = 8902;
 // Engram #1619: `markIntegration` was removed. The `IS_INTEGRATION`
@@ -23,31 +24,31 @@ const BRIDGE_PORT_B = 8902;
 // redundant — and removing it lets Next.js dead-code-eliminate the
 // integration branch from production builds.
 export const test = base.extend({
-    playerA: async ({ browser }, use) => {
-        const context = await browser.newContext();
-        // Reset bridge approval BEFORE any page navigation. The wallet-bridge
-        // sidecar runs once per session, so its `hasUserApproved` state persists
-        // across specs. Without this reset, wagmi's `eth_accounts` poll on mount
-        // returns the address immediately and auto-connects before the test's
-        // explicit click. See engram tech-debt/integration-bridge-hasuserapproved-persistence (#1669).
-        await resetBridgeApproval(BRIDGE_PORT_A);
-        await interceptWebSocket(context);
-        await injectWallet(context, PLAYER_A, BRIDGE_PORT_A);
-        const page = await context.newPage();
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        await use({ context, page, player: PLAYER_A });
-        await context.close();
-    },
-    playerB: async ({ browser }, use) => {
-        const context = await browser.newContext();
-        await resetBridgeApproval(BRIDGE_PORT_B);
-        await interceptWebSocket(context);
-        await injectWallet(context, PLAYER_B, BRIDGE_PORT_B);
-        const page = await context.newPage();
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        await use({ context, page, player: PLAYER_B });
-        await context.close();
-    },
+  playerA: async ({ browser }, use) => {
+    const context = await browser.newContext();
+    // Reset bridge approval BEFORE any page navigation. The wallet-bridge
+    // sidecar runs once per session, so its `hasUserApproved` state persists
+    // across specs. Without this reset, wagmi's `eth_accounts` poll on mount
+    // returns the address immediately and auto-connects before the test's
+    // explicit click. See engram tech-debt/integration-bridge-hasuserapproved-persistence (#1669).
+    await resetBridgeApproval(BRIDGE_PORT_A);
+    await interceptWebSocket(context);
+    await injectWallet(context, PLAYER_A, BRIDGE_PORT_A);
+    const page = await context.newPage();
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    await use({ context, page, player: PLAYER_A });
+    await context.close();
+  },
+  playerB: async ({ browser }, use) => {
+    const context = await browser.newContext();
+    await resetBridgeApproval(BRIDGE_PORT_B);
+    await interceptWebSocket(context);
+    await injectWallet(context, PLAYER_B, BRIDGE_PORT_B);
+    const page = await context.newPage();
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    await use({ context, page, player: PLAYER_B });
+    await context.close();
+  },
 });
 export { expect } from '@playwright/test';
 //# sourceMappingURL=two-players.js.map

@@ -19,11 +19,8 @@
 
 import { type Address, parseUnits } from 'viem';
 import { getSaigonUsdcBalance, getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
-import {
-  assertInvariantPreservedSince,
-  captureInvariantSnapshot,
-} from './fixtures/saigon-actions';
-import { saigonUITest, expect } from './fixtures/saigon-players-ui';
+import { assertInvariantPreservedSince, captureInvariantSnapshot } from './fixtures/saigon-actions';
+import { expect, saigonUITest } from './fixtures/saigon-players-ui';
 import { connectWalletUI } from './fixtures/wallet-mock';
 
 // Tier 1 config (contracts/scripts/configure-tiers.ts): 1 USDC entry, 5% fee.

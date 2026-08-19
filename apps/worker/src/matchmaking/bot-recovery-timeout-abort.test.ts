@@ -15,10 +15,7 @@ import { TimeoutError, withTimeout } from './bot-recovery-timeout.js';
 
 it('abort.1 — withTimeout uses AbortSignal internally, not Promise.race', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync(
-    new URL('./bot-recovery-timeout.ts', import.meta.url),
-    'utf8',
-  );
+  const source = fs.readFileSync(new URL('./bot-recovery-timeout.ts', import.meta.url), 'utf8');
 
   // Post-fix: the function should use AbortController internally instead of Promise.race
   expect(source).toContain('AbortController');

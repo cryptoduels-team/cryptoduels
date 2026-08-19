@@ -19,7 +19,6 @@
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { mulberry32 } from './rng.js';
 import {
   clampPaddleY,
   FIELD_HEIGHT,
@@ -29,6 +28,7 @@ import {
   resetBall,
   updateBall,
 } from './physics.js';
+import { mulberry32 } from './rng.js';
 
 const FIELD_MIN_Y = PADDLE_HEIGHT / 2;
 const FIELD_MAX_Y = FIELD_HEIGHT - PADDLE_HEIGHT / 2;

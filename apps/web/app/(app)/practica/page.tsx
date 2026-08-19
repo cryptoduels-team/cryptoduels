@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { PracticeContent } from '@/practice/ui/PracticeContent';
 import type { PracticeGameId } from '@/practice/types';
+import { PracticeContent } from '@/practice/ui/PracticeContent';
 
 export const metadata: Metadata = {
   title: 'Modo práctica',
@@ -20,9 +20,7 @@ const VALID_GAME_IDS: readonly PracticeGameId[] = [
 
 function resolveGameId(param: string | undefined): PracticeGameId | undefined {
   if (!param) return undefined;
-  return VALID_GAME_IDS.includes(param as PracticeGameId)
-    ? (param as PracticeGameId)
-    : undefined;
+  return VALID_GAME_IDS.includes(param as PracticeGameId) ? (param as PracticeGameId) : undefined;
 }
 
 /**

@@ -28,8 +28,8 @@ import { Chess } from 'chess.js';
 
 // ── Deterministic addresses ─────────────────────────────────────────
 
-const WHITE_ADDR: `0x${string}` = '0x' + 'aa'.repeat(20) as `0x${string}`;
-const BLACK_ADDR: `0x${string}` = '0x' + 'bb'.repeat(20) as `0x${string}`;
+const WHITE_ADDR: `0x${string}` = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+const BLACK_ADDR: `0x${string}` = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
 
 // ═══════════════════════════════════════════════════════════════════════
 // 13. DRAW BY AGREEMENT
@@ -56,8 +56,10 @@ const BLACK_ADDR: `0x${string}` = '0x' + 'bb'.repeat(20) as `0x${string}`;
 Then(
   /el worker marca P1 como "ENGINE_SUSPECTED"/,
   function (this: { state: Record<string, unknown> }) {
-    const cs        = this.state as Record<string, unknown>;
-    const verdict   = cs._antiCheatVerdict as { flagged: boolean; reason: string; playerId?: `0x${string}` } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const verdict = cs._antiCheatVerdict as
+      | { flagged: boolean; reason: string; playerId?: `0x${string}` }
+      | undefined;
 
     if (!verdict) {
       throw new Error('Expected _antiCheatVerdict to be set by the When step');
@@ -68,9 +70,7 @@ Then(
     }
 
     if (verdict.reason !== 'engine_detected') {
-      throw new Error(
-        'Expected reason = "engine_detected" but got "' + verdict.reason + '"',
-      );
+      throw new Error('Expected reason = "engine_detected" but got "' + verdict.reason + '"');
     }
   },
 );
@@ -78,8 +78,10 @@ Then(
 Then(
   /P1 recibe penalizacion: pérdida automática del duelo \(forfeit\)/,
   function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
-    const result = cs._result as { winner: `0x${string}`; reason: string; forfeit?: boolean } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const result = cs._result as
+      | { winner: `0x${string}`; reason: string; forfeit?: boolean }
+      | undefined;
 
     if (!result) {
       throw new Error('Expected _result for forfeit penalty');
@@ -98,8 +100,10 @@ Then(
 Then(
   /se registra \{ event: "anti-cheat", action: "engine-detected", playerId: "engine", confidence: 0.98 \}/,
   function (this: { state: Record<string, unknown> }) {
-    const cs         = this.state as Record<string, unknown>;
-    const verdict    = cs._antiCheatVerdict as { flagged: boolean; reason: string; confidence: number } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const verdict = cs._antiCheatVerdict as
+      | { flagged: boolean; reason: string; confidence: number }
+      | undefined;
 
     if (!verdict) {
       throw new Error('Expected _antiCheatVerdict for engine detection log');
@@ -140,8 +144,8 @@ Then(
 Then(
   /el worker marca P1 como "TIMING_SUSPECTED"/,
   function (this: { state: Record<string, unknown> }) {
-    const cs        = this.state as Record<string, unknown>;
-    const verdict   = cs._antiCheatVerdict as { flagged: boolean; reason: string } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const verdict = cs._antiCheatVerdict as { flagged: boolean; reason: string } | undefined;
 
     if (!verdict) {
       throw new Error('Expected _antiCheatVerdict for timing suspect');
@@ -162,8 +166,8 @@ Then(
 Then(
   /se registra \{ event: "anti-cheat", action: "timing-anomaly", playerId: "timing", avgMoveTime: "150ms" \}/,
   function (this: { state: Record<string, unknown> }) {
-    const cs    = this.state as Record<string, unknown>;
-    const ev    = cs._antiCheatEvent as { event: string; action: string } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const ev = cs._antiCheatEvent as { event: string; action: string } | undefined;
 
     // When step should have set the event.
     if (ev && ev.event === 'anti-cheat' && ev.action === 'timing-anomaly') {
@@ -220,7 +224,9 @@ Then(
       throw new Error('Expected CV >= 0.3 for human-like timing, got ' + cv);
     }
     // Verify no anti-cheat verdict was flagged (false positive scenario).
-    const verdict = (this.state as Record<string, unknown>)._antiCheatVerdict as { flagged: boolean } | undefined;
+    const verdict = (this.state as Record<string, unknown>)._antiCheatVerdict as
+      | { flagged: boolean }
+      | undefined;
     if (verdict?.flagged) {
       throw new Error('Expected false positive — no anti-cheat flag for human-like timing');
     }
@@ -241,8 +247,10 @@ Then(
 Then(
   /el worker marca P1 como "MULTI-GAME_SUSPECTED" \(confianza: 0.95\)/,
   function (this: { state: Record<string, unknown> }) {
-    const cs        = this.state as Record<string, unknown>;
-    const verdict   = cs._antiCheatVerdict as { flagged: boolean; reason: string; confidence: number } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const verdict = cs._antiCheatVerdict as
+      | { flagged: boolean; reason: string; confidence: number }
+      | undefined;
 
     if (!verdict) {
       throw new Error('Expected _antiCheatVerdict for multi-game suspect');
@@ -253,13 +261,13 @@ Then(
     }
 
     if (verdict.reason !== 'multi_game_suspect') {
-      throw new Error(
-        'Expected reason = "multi_game_suspect" but got "' + verdict.reason + '"',
-      );
+      throw new Error('Expected reason = "multi_game_suspect" but got "' + verdict.reason + '"');
     }
 
     if (verdict.confidence < 0.9) {
-      throw new Error('Expected confidence >= 0.9 for multi-game flag but got ' + verdict.confidence);
+      throw new Error(
+        'Expected confidence >= 0.9 for multi-game flag but got ' + verdict.confidence,
+      );
     }
   },
 );
@@ -275,8 +283,10 @@ Then(
     }
 
     // Also verify the result reflects P1 forfeit → P2 wins.
-    const cs     = this.state as Record<string, unknown>;
-    const result = cs._result as { winner: `0x${string}`; reason: string; forfeit?: boolean } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const result = cs._result as
+      | { winner: `0x${string}`; reason: string; forfeit?: boolean }
+      | undefined;
     if (result) {
       if (result.reason !== 'forfeit' && result.reason !== 'multi_game_forfeit') {
         throw new Error('Expected forfeit reason for 5th duel resolution');
@@ -291,8 +301,10 @@ Then(
 Then(
   /se registra \{ event: "anti-cheat", action: "multi-game-flagging", playerId: "multi", gamesAnalyzed: 5 \}/,
   function (this: { state: Record<string, unknown> }) {
-    const cs   = this.state as Record<string, unknown>;
-    const ev   = cs._antiCheatEvent as { event: string; action: string; gamesAnalyzed?: number } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const ev = cs._antiCheatEvent as
+      | { event: string; action: string; gamesAnalyzed?: number }
+      | undefined;
 
     if (ev && ev.event === 'anti-cheat' && ev.action === 'multi-game-flagging') {
       if (typeof ev.gamesAnalyzed === 'number' && ev.gamesAnalyzed >= 5) {
@@ -300,14 +312,14 @@ Then(
       }
     }
 
-    const verdict = cs._antiCheatVerdict as { flagged: boolean; reason: string; gamesAnalyzed?: number } | undefined;
+    const verdict = cs._antiCheatVerdict as
+      | { flagged: boolean; reason: string; gamesAnalyzed?: number }
+      | undefined;
     if (!verdict || !verdict.flagged) {
       throw new Error('Expected multi-game flag in anti-cheat verdict Before recording event');
     }
     if (verdict.reason !== 'multi_game_suspect') {
-      throw new Error(
-        'Expected reason = "multi_game_suspect" but got "' + verdict.reason + '"',
-      );
+      throw new Error('Expected reason = "multi_game_suspect" but got "' + verdict.reason + '"');
     }
   },
 );
@@ -325,8 +337,8 @@ Then(
 Then(
   /se registra \{ event: "anti-cheat", action: "post-game-review", playerId: "postgame", engineMatch: "70%" \}/,
   function (this: { state: Record<string, unknown> }) {
-    const cs         = this.state as Record<string, unknown>;
-    const ev         = cs._antiCheatEvent as { event: string; action: string } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const ev = cs._antiCheatEvent as { event: string; action: string } | undefined;
     const engineMatch = cs._postGameEngineMatch as number | undefined;
 
     if (ev && ev.event === 'anti-cheat' && ev.action === 'post-game-review') {
@@ -347,9 +359,11 @@ Then(
   /si engineMatch > (\d+)% → se marca como "([^"]*)" para revision manual/,
   function (this: { state: Record<string, unknown> }, thresholdStr: string, _label: string) {
     const threshold = parseInt(thresholdStr, 10);
-    const cs         = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     const engineMatch = cs._postGameEngineMatch as number | undefined;
-    const engineAn   = cs._engineAnalysis as { suspicionScore: number; flagged?: boolean } | undefined;
+    const engineAn = cs._engineAnalysis as
+      | { suspicionScore: number; flagged?: boolean }
+      | undefined;
 
     // If there is engine match data, verify the analysis state reflects the threshold logic.
     if (typeof engineMatch === 'number') {
@@ -390,15 +404,17 @@ Then(
 Then(
   /se emite SkillDuelResolved on-chain con winner = PLAYER_(\d+)/,
   function (this: { state: Record<string, unknown> }, playerIdx: number) {
-    const cs     = this.state as Record<string, unknown>;
-    const call   = cs._onChainCall as { functionName: string; args: unknown[] } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const call = cs._onChainCall as { functionName: string; args: unknown[] } | undefined;
 
     if (!call) {
       throw new Error('Expected _onChainCall to be set by the When step');
     }
 
     if (call.functionName !== 'resolveSkillDuel') {
-      throw new Error('Expected on-chain call = "resolveSkillDuel" but got "' + call.functionName + '"');
+      throw new Error(
+        'Expected on-chain call = "resolveSkillDuel" but got "' + call.functionName + '"',
+      );
     }
 
     // args should be [duelId, winner (1 or 2), replayHash].
@@ -413,15 +429,13 @@ Then(
   },
 );
 
-
-
 Then(
   /fee se distribuye según tier\.feeBps \(20% RON,? 20% Treasury,? 60% Ops\)/,
   function (this: { state: Record<string, unknown> }) {
     // For a standard win (not draw), fee is distributed per tier.feeBps.
     // This is a confirmation that the on-chain result uses the fee distribution.
-    const cs       = this.state as Record<string, unknown>;
-    const call     = cs._onChainCall as { functionName: string; args?: unknown[] } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const call = cs._onChainCall as { functionName: string; args?: unknown[] } | undefined;
 
     if (call && call.functionName === 'resolveSkillDuel') {
       // resolveSkillDuel uses tier.feeBps — confirmed by the call existing.
@@ -435,10 +449,19 @@ Then(
 Then(
   /ambos jugadores reciben WS "duel-resolved" \{ type: "chess", winner: "P1", method: "checkmate" \}/,
   function (this: { state: Record<string, unknown> }) {
-    const cs           = this.state as Record<string, unknown>;
-    const wsEvents     = cs._wsNotifications as Array<{ type: string; event: string; data: unknown }> | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const wsEvents = cs._wsNotifications as
+      | Array<{ type: string; event: string; data: unknown }>
+      | undefined;
 
-    if (wsEvents && wsEvents.some((e) => e.event === 'duel-resolved' && (e.data as { winner?: string; type?: string }).type === 'chess')) {
+    if (
+      wsEvents &&
+      wsEvents.some(
+        (e) =>
+          e.event === 'duel-resolved' &&
+          (e.data as { winner?: string; type?: string }).type === 'chess',
+      )
+    ) {
       return;
     }
 
@@ -477,7 +500,7 @@ Then(
   function (this: { state: Record<string, unknown> }) {
     // Draw → refund.  The on-chain call is resolveSkillDuelDraw which
     // sends entryAmount back to both players with fee = 0.
-    const cs     = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     const result = cs._result as { winner: null; reason: string } | undefined;
 
     if (!result) {
@@ -497,30 +520,32 @@ Then(
   },
 );
 
-Then(
-  /fee = 0 \(no se cobra fee en empate\)/,
-  function (this: { state: Record<string, unknown> }) {
-    // For resolveSkillDuelDraw, fee = 0 by design.
-    const cs     = this.state as Record<string, unknown>;
-    const call   = cs._onChainCall as { functionName: string } | undefined;
+Then(/fee = 0 \(no se cobra fee en empate\)/, function (this: { state: Record<string, unknown> }) {
+  // For resolveSkillDuelDraw, fee = 0 by design.
+  const cs = this.state as Record<string, unknown>;
+  const call = cs._onChainCall as { functionName: string } | undefined;
 
-    if (!call) {
-      throw new Error('Expected _onChainCall for fee assertion');
-    }
+  if (!call) {
+    throw new Error('Expected _onChainCall for fee assertion');
+  }
 
-    if (call.functionName !== 'resolveSkillDuelDraw') {
-      throw new Error('Expected resolveSkillDuelDraw for fee = 0 assertion');
-    }
-  },
-);
+  if (call.functionName !== 'resolveSkillDuelDraw') {
+    throw new Error('Expected resolveSkillDuelDraw for fee = 0 assertion');
+  }
+});
 
 Then(
   /ambos jugadores reciben WS "duel-resolved" \{ type: "chess", result: "draw" \}/,
   function (this: { state: Record<string, unknown> }) {
-    const cs           = this.state as Record<string, unknown>;
-    const wsEvents     = cs._wsNotifications as Array<{ type: string; data: unknown }> | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const wsEvents = cs._wsNotifications as Array<{ type: string; data: unknown }> | undefined;
 
-    if (wsEvents && wsEvents.some((e) => e.type === 'duel-resolved' && (e.data as { result?: string }).result === 'draw')) {
+    if (
+      wsEvents &&
+      wsEvents.some(
+        (e) => e.type === 'duel-resolved' && (e.data as { result?: string }).result === 'draw',
+      )
+    ) {
       return;
     }
 
@@ -551,26 +576,25 @@ Then(
  *   AND  P1 account se marca para revision humana
  */
 
-Then(
-  /P1 forfeits automáticamente/,
-  function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
-    const result = cs._result as { winner: `0x${string}`; reason: string; forfeit?: boolean } | undefined;
+Then(/P1 forfeits automáticamente/, function (this: { state: Record<string, unknown> }) {
+  const cs = this.state as Record<string, unknown>;
+  const result = cs._result as
+    | { winner: `0x${string}`; reason: string; forfeit?: boolean }
+    | undefined;
 
-    if (!result) {
-      throw new Error('Expected _result for forfeit assertion');
-    }
+  if (!result) {
+    throw new Error('Expected _result for forfeit assertion');
+  }
 
-    if (result.reason !== 'forfeit') {
-      throw new Error('Expected reason = "forfeit" but got "' + result.reason + '"');
-    }
+  if (result.reason !== 'forfeit') {
+    throw new Error('Expected reason = "forfeit" but got "' + result.reason + '"');
+  }
 
-    // P2 (BLACK_ADDR) should be the winner because P1 forfeited.
-    if (result.winner !== BLACK_ADDR) {
-      throw new Error('Expected P2 (BLACK_ADDR) to win after P1 forfeit');
-    }
-  },
-);
+  // P2 (BLACK_ADDR) should be the winner because P1 forfeited.
+  if (result.winner !== BLACK_ADDR) {
+    throw new Error('Expected P2 (BLACK_ADDR) to win after P1 forfeit');
+  }
+});
 
 Then(
   /P2 recibe (\d+)% del prize pool via resolveSkillDuel\(duelId, P2, replayHash\)/,
@@ -579,8 +603,8 @@ Then(
       throw new Error('Expected 100% prize pool for forfeited opponent');
     }
 
-    const cs     = this.state as Record<string, unknown>;
-    const call   = cs._onChainCall as { functionName: string; args?: unknown[] } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const call = cs._onChainCall as { functionName: string; args?: unknown[] } | undefined;
 
     if (!call || call.functionName !== 'resolveSkillDuel') {
       throw new Error('Expected resolveSkillDuel on-chain call for forfeit payout');
@@ -592,8 +616,8 @@ Then(
   /se emite SkillDuelResolved on-chain con forfeit = true/,
   function (this: { state: Record<string, unknown> }) {
     // Anti-cheat forfeiture emits SkillDuelResolved with a forfeit flag.
-    const cs     = this.state as Record<string, unknown>;
-    const call   = cs._onChainCall as { functionName: string; args?: unknown[] } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const call = cs._onChainCall as { functionName: string; args?: unknown[] } | undefined;
 
     if (!call) {
       throw new Error('Expected _onChainCall for forfeit emission');
@@ -613,7 +637,7 @@ Then(
   /P1 account se marca para revision humana/,
   function (this: { state: Record<string, unknown> }) {
     // Anti-cheat flagged player account → manual review queue.
-    const cs         = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
 
     // The player P1 (WHITE_ADDR) should be marked for review.
     if ((cs._antiCheatVerdict as { flagged: boolean } | undefined)?.flagged) {

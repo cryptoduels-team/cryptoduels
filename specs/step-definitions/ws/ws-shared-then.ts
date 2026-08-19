@@ -29,7 +29,13 @@ function getAllSentMessages(this: BDDWorld): Array<{
   const messages: Array<{ type: string; payload: Record<string, unknown>; address?: string }> = [];
 
   // 1. wsContext FakeSocket messagesSent
-  const ctx = (this.state as { wsContext?: { ws: { messagesSent: Array<{ type: string; payload?: Record<string, unknown> }> } } }).wsContext;
+  const ctx = (
+    this.state as {
+      wsContext?: {
+        ws: { messagesSent: Array<{ type: string; payload?: Record<string, unknown> }> };
+      };
+    }
+  ).wsContext;
   if (ctx) {
     for (const m of ctx.ws.messagesSent) {
       messages.push({ type: m.type, payload: m.payload ?? {}, address: undefined });
@@ -76,35 +82,32 @@ Then(
  * also accepts INVALID_MESSAGE as a fallback — the BDD step sends the
  * generic code when Zod rejects a message before the domain handler runs.
  */
-Then(
-  /debe recibirse mensaje de error "([^"]*)"$/,
-  function (this: BDDWorld, expectedCode: string) {
-    const allMessages = getAllSentMessages.call(this);
-    const fallbackCodes = ['UNKNOWN_MESSAGE_TYPE', 'CHOICE_INVALID'];
+Then(/debe recibirse mensaje de error "([^"]*)"$/, function (this: BDDWorld, expectedCode: string) {
+  const allMessages = getAllSentMessages.call(this);
+  const fallbackCodes = ['UNKNOWN_MESSAGE_TYPE', 'CHOICE_INVALID'];
 
-    const errorRecord = allMessages.find(
-      (m) => m.type === 'error' && (m.payload?.code as string) === expectedCode,
+  const errorRecord = allMessages.find(
+    (m) => m.type === 'error' && (m.payload?.code as string) === expectedCode,
+  );
+  if (errorRecord) return;
+
+  // Fallback: accept INVALID_MESSAGE for specific domain codes
+  if (fallbackCodes.includes(expectedCode)) {
+    const fallbackFound = allMessages.find(
+      (m) => m.type === 'error' && (m.payload?.code as string) === 'INVALID_MESSAGE',
     );
-    if (errorRecord) return;
+    if (fallbackFound) return;
+  }
 
-    // Fallback: accept INVALID_MESSAGE for specific domain codes
-    if (fallbackCodes.includes(expectedCode)) {
-      const fallbackFound = allMessages.find(
-        (m) => m.type === 'error' && (m.payload?.code as string) === 'INVALID_MESSAGE',
-      );
-      if (fallbackFound) return;
-    }
+  const allCodes = allMessages
+    .filter((m) => m.type === 'error')
+    .map((m) => m.payload?.code ?? 'unknown')
+    .join(', ');
 
-    const allCodes = allMessages
-      .filter((m) => m.type === 'error')
-      .map((m) => m.payload?.code ?? 'unknown')
-      .join(', ');
-
-    throw new Error(
-      `Expected error message with code "${expectedCode}" but found: ${allCodes || '(none)'}`,
-    );
-  },
-);
+  throw new Error(
+    `Expected error message with code "${expectedCode}" but found: ${allCodes || '(none)'}`,
+  );
+});
 
 /**
  * Assert that a sent message contains a specific field with a specific value.
@@ -114,7 +117,11 @@ Then(
   /el mensaje debe contener el campo "([^"]*)" con valor "([^"]*)"$/,
   function (this: BDDWorld, fieldName: string, expectedValue: string) {
     // Primary: wsContext FakeSocket last message
-    const ctxRaw = this.state as { wsContext?: { ws: { messagesSent: Array<{ type: string; payload?: Record<string, unknown> }> } } };
+    const ctxRaw = this.state as {
+      wsContext?: {
+        ws: { messagesSent: Array<{ type: string; payload?: Record<string, unknown> }> };
+      };
+    };
     if (ctxRaw.wsContext) {
       const msgs = ctxRaw.wsContext.ws.messagesSent;
       if (msgs.length > 0) {
@@ -159,39 +166,33 @@ Then(
  * Reads close code from wsCloseCode state.
  * Falls back to reading directly from the current session's FakeSocket.
  */
-Then(
-  /la conexion se cierra con codigo (\d+)$/,
-  function (this: BDDWorld, expectedCodeStr: string) {
-    const expectedCode = parseInt(expectedCodeStr, 10);
-    let actualCode = this.state.wsCloseCode;
+Then(/la conexion se cierra con codigo (\d+)$/, function (this: BDDWorld, expectedCodeStr: string) {
+  const expectedCode = parseInt(expectedCodeStr, 10);
+  let actualCode = this.state.wsCloseCode;
 
-    // Fallback: read directly from the session (works when no When step recorded the code)
-    if (actualCode === null || actualCode === undefined) {
-      const worker = this.state.worker;
-      if (worker) {
-        const address = this.state.player1?.address
-          ?? '0x' + '00'.repeat(20) as `0x${string}`;
-        const session = worker.sessionManager.get(address);
-        if (session) {
-          actualCode = session.closeCode;
-        }
+  // Fallback: read directly from the session (works when no When step recorded the code)
+  if (actualCode === null || actualCode === undefined) {
+    const worker = this.state.worker;
+    if (worker) {
+      const address = this.state.player1?.address ?? (('0x' + '00'.repeat(20)) as `0x${string}`);
+      const session = worker.sessionManager.get(address);
+      if (session) {
+        actualCode = session.closeCode;
       }
     }
+  }
 
-    if (actualCode === null || actualCode === undefined) {
-      throw new Error(
-        `Expected connection to close with code ${expectedCode} but no close code was recorded. ` +
-          `This usually means the When step did not trigger a close handler.`,
-      );
-    }
+  if (actualCode === null || actualCode === undefined) {
+    throw new Error(
+      `Expected connection to close with code ${expectedCode} but no close code was recorded. ` +
+        `This usually means the When step did not trigger a close handler.`,
+    );
+  }
 
-    if (actualCode !== expectedCode) {
-      throw new Error(
-        `Expected connection close code ${expectedCode} but got ${actualCode}`,
-      );
-    }
-  },
-);
+  if (actualCode !== expectedCode) {
+    throw new Error(`Expected connection close code ${expectedCode} but got ${actualCode}`);
+  }
+});
 
 /**
  * Assert that the previous WebSocket connection was closed with a specific code.
@@ -207,7 +208,8 @@ Then(
 
     // Fallback 1: wsClosingSocket — reconnect When step stores old socket here
     if (actualCode === null || actualCode === undefined) {
-      const closing = (this.state as { wsClosingSocket?: { closeCode: number } | null }).wsClosingSocket;
+      const closing = (this.state as { wsClosingSocket?: { closeCode: number } | null })
+        .wsClosingSocket;
       if (closing) {
         actualCode = closing.closeCode;
       }
@@ -217,8 +219,7 @@ Then(
     if (actualCode === null || actualCode === undefined) {
       const worker = this.state.worker;
       if (worker) {
-        const address = this.state.player1?.address
-          ?? '0x' + '00'.repeat(20) as `0x${string}`;
+        const address = this.state.player1?.address ?? (('0x' + '00'.repeat(20)) as `0x${string}`);
         const session = worker.sessionManager.get(address);
         if (session) {
           actualCode = session.closeCode;

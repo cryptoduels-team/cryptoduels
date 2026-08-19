@@ -8,8 +8,8 @@
  */
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { resolve } from 'node:path';
+import { test } from 'node:test';
 import { buildSaigonEnvLines, type SaigonEnvParams } from './saigon-env';
 
 const PARAMS: SaigonEnvParams = {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 /**
  * Frontend launcher for F2-P0 Saigon integration tests.
  *
@@ -14,8 +15,8 @@
  * a deadlock (the runner gates globalSetup behind webServer ready).
  */
 
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -57,8 +58,7 @@ if (!SAIGON_USDC || !SAIGON_VAULT) {
   process.exit(1);
 }
 
-const SAIGON_RPC_URL =
-  process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
+const SAIGON_RPC_URL = process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
 
 // @security The frontend RPC must satisfy the production CSP `connect-src`
 // allowlist in `apps/web/src/proxy.ts`, which only includes the public Ronin
@@ -88,12 +88,7 @@ const env = {
 };
 
 const isWin = process.platform === 'win32';
-const nextBin = resolve(
-  REPO_ROOT,
-  'node_modules',
-  '.bin',
-  isWin ? 'next.cmd' : 'next',
-);
+const nextBin = resolve(REPO_ROOT, 'node_modules', '.bin', isWin ? 'next.cmd' : 'next');
 
 console.log('[start-frontend.saigon] NEXT_PUBLIC_CHAIN_ID:', env.NEXT_PUBLIC_CHAIN_ID);
 console.log('[start-frontend.saigon] SAIGON_RPC_URL:', SAIGON_RPC_URL);
@@ -110,16 +105,17 @@ console.log('[start-frontend.saigon] NEXT_PUBLIC_VAULT_ADDRESS:', env.NEXT_PUBLI
 // getDefaultConfig wins → wallet UI hits the SUNSET skymavis API gateway.
 // File is gitignored via .env.*.local and removed on script exit.
 const envProdLocal = resolve(WEB_DIR, '.env.production.local');
-const envProdLocalContents = [
-  `NEXT_PUBLIC_MOCK_MODE=${env.NEXT_PUBLIC_MOCK_MODE}`,
-  `NEXT_PUBLIC_CHAIN_ID=${env.NEXT_PUBLIC_CHAIN_ID}`,
-  `NEXT_PUBLIC_INTEGRATION_MODE=${env.NEXT_PUBLIC_INTEGRATION_MODE}`,
-  `NEXT_PUBLIC_RPC_URL=${env.NEXT_PUBLIC_RPC_URL}`,
-  `NEXT_PUBLIC_USDC_ADDRESS=${env.NEXT_PUBLIC_USDC_ADDRESS}`,
-  `NEXT_PUBLIC_VAULT_ADDRESS=${env.NEXT_PUBLIC_VAULT_ADDRESS}`,
-  `NEXT_PUBLIC_WS_URL=${env.NEXT_PUBLIC_WS_URL}`,
-  `ALLOW_INTEGRATION_MODE=${env.ALLOW_INTEGRATION_MODE}`,
-].join('\n') + '\n';
+const envProdLocalContents =
+  [
+    `NEXT_PUBLIC_MOCK_MODE=${env.NEXT_PUBLIC_MOCK_MODE}`,
+    `NEXT_PUBLIC_CHAIN_ID=${env.NEXT_PUBLIC_CHAIN_ID}`,
+    `NEXT_PUBLIC_INTEGRATION_MODE=${env.NEXT_PUBLIC_INTEGRATION_MODE}`,
+    `NEXT_PUBLIC_RPC_URL=${env.NEXT_PUBLIC_RPC_URL}`,
+    `NEXT_PUBLIC_USDC_ADDRESS=${env.NEXT_PUBLIC_USDC_ADDRESS}`,
+    `NEXT_PUBLIC_VAULT_ADDRESS=${env.NEXT_PUBLIC_VAULT_ADDRESS}`,
+    `NEXT_PUBLIC_WS_URL=${env.NEXT_PUBLIC_WS_URL}`,
+    `ALLOW_INTEGRATION_MODE=${env.ALLOW_INTEGRATION_MODE}`,
+  ].join('\n') + '\n';
 writeFileSync(envProdLocal, envProdLocalContents, 'utf8');
 function cleanupEnvProdLocal() {
   try {
@@ -150,7 +146,9 @@ const buildResult = spawnSync(nextBin, ['build'], {
   stdio: 'inherit',
   shell: isWin,
 });
-console.log(`[start-frontend.saigon] next build finished in ${Date.now() - buildStart}ms (status=${buildResult.status})`);
+console.log(
+  `[start-frontend.saigon] next build finished in ${Date.now() - buildStart}ms (status=${buildResult.status})`,
+);
 if (buildResult.status !== 0) {
   console.error('[start-frontend.saigon] FATAL: next build failed with status', buildResult.status);
   process.exit(buildResult.status ?? 1);

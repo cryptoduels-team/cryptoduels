@@ -25,13 +25,16 @@ import { Chess } from 'chess.js';
 
 // ── Deterministic addresses (same as chess-game-given.ts) ─────────
 
-const WHITE_ADDR: `0x${string}` = '0x' + 'aa'.repeat(20) as `0x${string}`;
-const BLACK_ADDR: `0x${string}` = '0x' + 'bb'.repeat(20) as `0x${string}`;
+const WHITE_ADDR: `0x${string}` = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+const BLACK_ADDR: `0x${string}` = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
 
 // ── Timestamp counter (separate from chess-game-given.ts) ─────────
 
 let _ts2 = 1_700_000_000_000n;
-function _tsBump(ms: number) { _ts2 += BigInt(ms); return _ts2; }
+function _tsBump(ms: number) {
+  _ts2 += BigInt(ms);
+  return _ts2;
+}
 
 // ── Helpers needed by when steps ──────────────────────────────────
 
@@ -46,21 +49,18 @@ function _computeReplayHash(log: { move: string; fen: string; ts: number }[]): s
 
 const _K = {
   EXP_INVALID: '_s_exp_invalid',
-  MOVE_SEQ:    '_s_move_seq',
-  TIMINGS:     '_s_timings',
+  MOVE_SEQ: '_s_move_seq',
+  TIMINGS: '_s_timings',
 } as const;
 
 // ═══════════════════════════════════════════════════════════════════════
 // Resignation
 // ═══════════════════════════════════════════════════════════════════════
 
-When(
-  /el jugador P2 se rinde/,
-  function (this: { state: Record<string, unknown> }) {
-    const cs = this.state as Record<string, unknown>;
-    cs._result = { winner: WHITE_ADDR, reason: 'resign', replayLog: cs._rlog };
-  },
-);
+When(/el jugador P2 se rinde/, function (this: { state: Record<string, unknown> }) {
+  const cs = this.state as Record<string, unknown>;
+  cs._result = { winner: WHITE_ADDR, reason: 'resign', replayLog: cs._rlog };
+});
 
 // ═══════════════════════════════════════════════════════════════════════
 // Move application (valid)
@@ -70,10 +70,12 @@ When(
   /se aplican las jugadas: (.+)/,
   function (this: { state: Record<string, unknown> }, movesStr: string) {
     const chess = (this.state._chess as Chess) || new Chess();
-    const log   = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
-    const cs    = this.state as Record<string, unknown>;
+    const log = (this.state._rlog as { move: string; fen: string; ts: number }[]) ?? [];
+    const cs = this.state as Record<string, unknown>;
     for (const m of movesStr.split(',').map((s) => s.trim())) {
-      if (!chess.move(m)) { throw new Error('Expected valid move but failed: ' + m); }
+      if (!chess.move(m)) {
+        throw new Error('Expected valid move but failed: ' + m);
+      }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
     }
@@ -92,7 +94,8 @@ When(
   /se intenta aplicar la jugada: (.+)/,
   function (this: { state: Record<string, unknown> }, move: string) {
     const chess = (this.state._chess as Chess) || new Chess();
-    const logBefore = (this.state._rlog as { move: string; fen: string; ts: number }[] ?? []).length;
+    const logBefore = ((this.state._rlog as { move: string; fen: string; ts: number }[]) ?? [])
+      .length;
     this.state[_K.EXP_INVALID] = true;
     let result: unknown;
     try {
@@ -101,7 +104,8 @@ When(
       result = undefined;
     }
     this.state._chess = chess;
-    const logAfter = (this.state._rlog as { move: string; fen: string; ts: number }[] ?? []).length;
+    const logAfter = ((this.state._rlog as { move: string; fen: string; ts: number }[]) ?? [])
+      .length;
     // Set rejection indicator for the Then step "la jugada invalida es rechazada"
     this.state['_s_move_result'] = result === undefined && logBefore === logAfter;
   },
@@ -144,38 +148,60 @@ When(
 // Anti-cheat — timing detection
 // ═══════════════════════════════════════════════════════════════════════
 
-When(
-  /el worker detecta la anomalía/,
-  function (this: { state: Record<string, unknown> }) {
-    const cs = this.state as Record<string, unknown>;
-    const ea = cs._engineAnalysis as { suspicionScore: number } | undefined;
-    if (!ea) throw new Error('No engine analysis recorded');
-    if (ea.suspicionScore > 0.9) {
-      cs._antiCheatVerdict = { flagged: true, reason: 'engine_detected', playerId: WHITE_ADDR, confidence: ea.suspicionScore };
-      cs._result = { winner: BLACK_ADDR, reason: 'forfeit', replayLog: cs._rlog, forfeit: true, forfeitReason: 'engine_detected' };
-      const chainEvents = this.state as { chainEvents: Array<{ name: string; data: Record<string, unknown> }> };
-      chainEvents.chainEvents.push({ name: 'anti-cheat', data: { reason: 'engine_detected', playerId: WHITE_ADDR } });
-    }
-  },
-);
+When(/el worker detecta la anomalía/, function (this: { state: Record<string, unknown> }) {
+  const cs = this.state as Record<string, unknown>;
+  const ea = cs._engineAnalysis as { suspicionScore: number } | undefined;
+  if (!ea) throw new Error('No engine analysis recorded');
+  if (ea.suspicionScore > 0.9) {
+    cs._antiCheatVerdict = {
+      flagged: true,
+      reason: 'engine_detected',
+      playerId: WHITE_ADDR,
+      confidence: ea.suspicionScore,
+    };
+    cs._result = {
+      winner: BLACK_ADDR,
+      reason: 'forfeit',
+      replayLog: cs._rlog,
+      forfeit: true,
+      forfeitReason: 'engine_detected',
+    };
+    const chainEvents = this.state as {
+      chainEvents: Array<{ name: string; data: Record<string, unknown> }>;
+    };
+    chainEvents.chainEvents.push({
+      name: 'anti-cheat',
+      data: { reason: 'engine_detected', playerId: WHITE_ADDR },
+    });
+  }
+});
 
 When(
   /el worker analiza los timing de las jugadas de P1: (.+)/,
   function (this: { state: Record<string, unknown> }, _timingDesc: string) {
     const humanTimings = [
-      142, 148, 145, 150, 143, 147, 144, 149, 146, 151,
-      141, 148, 145, 152, 143, 147, 144, 150, 146, 149,
+      142, 148, 145, 150, 143, 147, 144, 149, 146, 151, 141, 148, 145, 152, 143, 147, 144, 150, 146,
+      149,
     ];
     const intervals: number[] = humanTimings.slice(0, 20);
     this.state[_K.TIMINGS] = intervals;
     const n = intervals.length;
     const m = intervals.reduce((s, v) => s + v, 0) / n;
     const v0 = intervals.reduce((s, v) => s + (v - m) ** 2, 0) / n;
-    const cv = m === 0 ? 0 : (Math.sqrt(v0 * n / (n - 1)) / m);
+    const cv = m === 0 ? 0 : Math.sqrt((v0 * n) / (n - 1)) / m;
     const cs = this.state as Record<string, unknown>;
     if (cv < 0.3) {
-      cs._antiCheatVerdict = { flagged: true, reason: 'timing_suspect', confidence: Number(cv.toFixed(4)) };
-      cs._antiCheatEvent = { event: 'anti-cheat', action: 'timing-anomaly', playerId: 'timing', avgMoveTime: '150ms' };
+      cs._antiCheatVerdict = {
+        flagged: true,
+        reason: 'timing_suspect',
+        confidence: Number(cv.toFixed(4)),
+      };
+      cs._antiCheatEvent = {
+        event: 'anti-cheat',
+        action: 'timing-anomaly',
+        playerId: 'timing',
+        avgMoveTime: '150ms',
+      };
     }
   },
 );
@@ -216,7 +242,7 @@ When(
 When(
   /el worker computa replayHash\s*(?:\(keccak256 del replay log\))?/,
   function (this: { state: Record<string, unknown> }) {
-    const log = this.state._rlog as { move: string; fen: string; ts: number }[] ?? [];
+    const log = (this.state._rlog as { move: string; fen: string; ts: number }[]) ?? [];
     this.state._replayHash = _computeReplayHash(log) as `0x${string}`;
   },
 );
@@ -235,7 +261,7 @@ When(
       functionName: 'resolveSkillDuel',
       args: [BigInt('1'), winnerIdx as 1 | 2, rh],
     };
-    cs._onChainTxHash = '0x' + 'ab'.repeat(32) as `0x${string}`;
+    cs._onChainTxHash = ('0x' + 'ab'.repeat(32)) as `0x${string}`;
     const resolution = cs._onChainResolution as { winner: string; method: string } | undefined;
     const winnerAddr = winnerIdx === 1 ? WHITE_ADDR : BLACK_ADDR;
     const reason = resolution?.method || 'checkmate';
@@ -257,8 +283,13 @@ When(
       functionName: 'resolveSkillDuelDraw',
       args: [BigInt('1'), rh],
     };
-    cs._onChainTxHash = '0x' + 'cd'.repeat(32) as `0x${string}`;
-    cs._result = { winner: null, reason: 'draw_agreement', replayLog: cs._rlog, drawType: 'stalemate' };
+    cs._onChainTxHash = ('0x' + 'cd'.repeat(32)) as `0x${string}`;
+    cs._result = {
+      winner: null,
+      reason: 'draw_agreement',
+      replayLog: cs._rlog,
+      drawType: 'stalemate',
+    };
   },
 );
 
@@ -266,21 +297,24 @@ When(
 // Anti-cheat → Forfeit processing
 // ═══════════════════════════════════════════════════════════════════════
 
-When(
-  /el worker procesa la detección/,
-  function (this: { state: Record<string, unknown> }) {
-    const cs = this.state as Record<string, unknown>;
-    const verdict = cs._antiCheatVerdict as { flagged: boolean; reason: string } | undefined;
-    if (!verdict || !verdict.flagged) throw new Error('No active anti-cheat flag');
-    cs._result = { winner: BLACK_ADDR, reason: 'forfeit', replayLog: cs._rlog, forfeit: true, forfeitReason: verdict.reason };
-    const log = cs._rlog as { move: string; fen: string; ts: number }[] ?? [];
-    cs._replayHash = _computeReplayHash(log) as `0x${string}`;
-    cs._onChainCall = {
-      functionName: 'resolveSkillDuel',
-      args: [BigInt('1'), 2 as 1 | 2, cs._replayHash],
-    };
-  },
-);
+When(/el worker procesa la detección/, function (this: { state: Record<string, unknown> }) {
+  const cs = this.state as Record<string, unknown>;
+  const verdict = cs._antiCheatVerdict as { flagged: boolean; reason: string } | undefined;
+  if (!verdict || !verdict.flagged) throw new Error('No active anti-cheat flag');
+  cs._result = {
+    winner: BLACK_ADDR,
+    reason: 'forfeit',
+    replayLog: cs._rlog,
+    forfeit: true,
+    forfeitReason: verdict.reason,
+  };
+  const log = (cs._rlog as { move: string; fen: string; ts: number }[]) ?? [];
+  cs._replayHash = _computeReplayHash(log) as `0x${string}`;
+  cs._onChainCall = {
+    functionName: 'resolveSkillDuel',
+    args: [BigInt('1'), 2 as 1 | 2, cs._replayHash],
+  };
+});
 
 // ═══════════════════════════════════════════════════════════════════════
 // Game end condition verification
@@ -290,14 +324,25 @@ When(
   /el worker verifica las condiciones de fin de juego/,
   function (this: { state: Record<string, unknown> }) {
     const chess = (this.state._chess as Chess) || new Chess();
-    const cs    = this.state as Record<string, unknown>;
-    const whitePieces   = chess.board().flat().filter((p) => p && p.color === 'w');
-    const blackPieces   = chess.board().flat().filter((p) => p && p.color === 'b');
+    const cs = this.state as Record<string, unknown>;
+    const whitePieces = chess
+      .board()
+      .flat()
+      .filter((p) => p && p.color === 'w');
+    const blackPieces = chess
+      .board()
+      .flat()
+      .filter((p) => p && p.color === 'b');
     const whiteOnlyKing = whitePieces.length === 1 && whitePieces[0]?.type === 'k';
     const blackOnlyKing = blackPieces.length === 1 && blackPieces[0]?.type === 'k';
     if (whiteOnlyKing && blackOnlyKing) {
-      const log   = cs._rlog as { move: string; fen: string; ts: number }[] ?? [];
-      cs._result  = { winner: null, reason: 'insufficient_material', drawType: 'insufficient_material', replayLog: log };
+      const log = (cs._rlog as { move: string; fen: string; ts: number }[]) ?? [];
+      cs._result = {
+        winner: null,
+        reason: 'insufficient_material',
+        drawType: 'insufficient_material',
+        replayLog: log,
+      };
       cs._gameEndVerified = true;
     } else {
       cs._gameEndVerified = chess.isGameOver();

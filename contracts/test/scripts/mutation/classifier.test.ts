@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  classifyExitCode,
-  computeScore,
-} from '../../../scripts/mutation/result-classifier.js';
+import { classifyExitCode, computeScore } from '../../../scripts/mutation/result-classifier.js';
 import type { MutantOutcome } from '../../../scripts/mutation/types.js';
 
 /**

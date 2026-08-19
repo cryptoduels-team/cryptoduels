@@ -10,12 +10,12 @@
  */
 
 import { Given, When } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
 import {
   createBDDPlayer,
   makePlayerFactory,
   resolveTierId,
 } from '../../../apps/worker/tests/bdd-helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /** Instant game type (uint8). */
 const GAME_TYPE_INSTANT = 0;
@@ -25,38 +25,35 @@ const GAME_TYPE_INSTANT = 0;
  *
  * Adds both player1 and player2 to the same tier bucket.
  */
-When(
-  /el jugador entra en la cola$/,
-  async function (this: BDDWorld) {
-    if (!this.state.player1) {
-      throw new Error(
-        'Cannot join queue — no player1 set; run a "Given un jugador conectado" step first',
-      );
-    }
+When(/el jugador entra en la cola$/, async function (this: BDDWorld) {
+  if (!this.state.player1) {
+    throw new Error(
+      'Cannot join queue — no player1 set; run a "Given un jugador conectado" step first',
+    );
+  }
 
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted — check @bdd hook ran');
-    }
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted — check @bdd hook ran');
+  }
 
-    const { matchmaking } = this.state.worker;
-    const tierId = this.state.tier;
-    const gameType = GAME_TYPE_INSTANT;
+  const { matchmaking } = this.state.worker;
+  const tierId = this.state.tier;
+  const gameType = GAME_TYPE_INSTANT;
 
-    // Add player1 if not already in queue
-    const inQueue1 = await matchmaking.isInQueue(this.state.player1.address);
-    if (!inQueue1) {
-      await matchmaking.addPlayer(this.state.player1.address, tierId, gameType);
-    }
+  // Add player1 if not already in queue
+  const inQueue1 = await matchmaking.isInQueue(this.state.player1.address);
+  if (!inQueue1) {
+    await matchmaking.addPlayer(this.state.player1.address, tierId, gameType);
+  }
 
-    // Add player2 if already set
-    if (this.state.player2) {
-      const inQueue2 = await matchmaking.isInQueue(this.state.player2.address);
-      if (!inQueue2) {
-        await matchmaking.addPlayer(this.state.player2.address, tierId, gameType);
-      }
+  // Add player2 if already set
+  if (this.state.player2) {
+    const inQueue2 = await matchmaking.isInQueue(this.state.player2.address);
+    if (!inQueue2) {
+      await matchmaking.addPlayer(this.state.player2.address, tierId, gameType);
     }
-  },
-);
+  }
+});
 
 /*
  * Alias for "el jugador busca un duelo en tier X" — provides consistency

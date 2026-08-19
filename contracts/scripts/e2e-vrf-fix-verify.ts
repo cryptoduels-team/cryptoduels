@@ -267,7 +267,9 @@ async function main() {
           const cancelReceipt = await client.waitForTransactionReceipt({ hash: cancelHash });
           console.log(`    -> Cancelled! tx=${cancelHash}, status=${cancelReceipt.status}`);
         } catch (err: unknown) {
-          console.log(`    -> Cancel failed: ${(err as { shortMessage?: string; message?: string }).shortMessage ?? (err as Error).message}`);
+          console.log(
+            `    -> Cancel failed: ${(err as { shortMessage?: string; message?: string }).shortMessage ?? (err as Error).message}`,
+          );
         }
       } else {
         console.log(
@@ -402,7 +404,9 @@ async function main() {
         await client.waitForTransactionReceipt({ hash: mintHash });
         console.log(`  Minted 100 USDC for P1`);
       } catch (err: unknown) {
-        console.log(`  Mint failed (may not be mintable): ${(err as { shortMessage?: string; message?: string }).shortMessage ?? (err as Error).message}`);
+        console.log(
+          `  Mint failed (may not be mintable): ${(err as { shortMessage?: string; message?: string }).shortMessage ?? (err as Error).message}`,
+        );
         console.log(`  P1 needs more USDC. Aborting.`);
         process.exit(1);
       }

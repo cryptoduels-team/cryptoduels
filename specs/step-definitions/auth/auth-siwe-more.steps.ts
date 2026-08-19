@@ -64,9 +64,9 @@
  *   Then /account \d+ "([^"]*)" no comparten sesión ni saldo$/
  */
 
-import { Given, When, Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { buildDefaultSiweMessage } from '../../../specs/support/bdd-auth-fixtures.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -96,12 +96,9 @@ function getAuthHelper(world: BDDWorld) {
  * Handles: "un jugador que no está autenticado" (auth-siwe.feature)
  *          "un jugador que no conectó su wallet" (auth-siwe.feature)
  */
-Given(
-  /un jugador que no está autenticado$/,
-  function (this: BDDWorld) {
-    this.state.playerInitiallyAuthenticated = false;
-  },
-);
+Given(/un jugador que no está autenticado$/, function (this: BDDWorld) {
+  this.state.playerInitiallyAuthenticated = false;
+});
 
 // Lines 110-116: `el jugador conecta su wallet Ronin con tanto-widget$`
 // DUPE of line 897 with `\s*$` at the end.
@@ -125,18 +122,14 @@ Given(
   },
 );
 
-
 /**
  * Given the player signs the SIWE message with their wallet.
  * Production-first: stores the signature state.
  */
-Given(
-  /el jugador firma el mensaje SIWE con su wallet$/,
-  function (this: BDDWorld) {
-    this.state.siweSigned = true;
-    this.state.siweSignature = '0x' + 'ab'.repeat(65);
-  },
-);
+Given(/el jugador firma el mensaje SIWE con su wallet$/, function (this: BDDWorld) {
+  this.state.siweSigned = true;
+  this.state.siweSignature = '0x' + 'ab'.repeat(65);
+});
 
 /**
  * Given the player signs an expired SIWE message.
@@ -153,12 +146,9 @@ Given(
 /**
  * Given the player signs the expired message.
  */
-Given(
-  /el jugador firma el mensaje SIWE expirado$/,
-  function (this: BDDWorld) {
-    this.state.siweSignedExpired = true;
-  },
-);
+Given(/el jugador firma el mensaje SIWE expirado$/, function (this: BDDWorld) {
+  this.state.siweSignedExpired = true;
+});
 
 /**
  * Given the player sends the same signature with a consumed nonce.
@@ -173,12 +163,9 @@ Given(
 /**
  * Given a player with no active session.
  */
-Given(
-  /un jugador sin sesión activa$/,
-  function (this: BDDWorld) {
-    this.state.sessionActive = false;
-  },
-);
+Given(/un jugador sin sesión activa$/, function (this: BDDWorld) {
+  this.state.sessionActive = false;
+});
 
 /**
  * Given the worker generated a nonce in Redis with TTL.
@@ -228,23 +215,17 @@ Given(
 
 // DUPE of line 899 ($ variant). Cucumber randomly picks one → "ambiguous" error.
 // → removed line 896 (keeping line 899 as canonical)
-Given(
-  /un jugador que no conectó su wallet$/,
-  function (this: BDDWorld) {
-    this.state.walletConnected = false;
-  },
-);
+Given(/un jugador que no conectó su wallet$/, function (this: BDDWorld) {
+  this.state.walletConnected = false;
+});
 
 /**
  * Given a player connects their wallet on the wrong chain.
  */
-Given(
-  /un jugador conecta su wallet en red Ethereum Mainnet$/,
-  function (this: BDDWorld) {
-    this.state.walletConnected = true;
-    this.state.walletChain = 1; // Ethereum mainnet
-  },
-);
+Given(/un jugador conecta su wallet en red Ethereum Mainnet$/, function (this: BDDWorld) {
+  this.state.walletConnected = true;
+  this.state.walletChain = 1; // Ethereum mainnet
+});
 
 /**
  * Given a player with multiple accounts.
@@ -259,24 +240,18 @@ Given(
 /**
  * Given the JWT expired N minutes ago.
  */
-Given(
-  /un jugador autenticado con Waypoint JWT$/,
-  function (this: BDDWorld) {
-    this.state.waypointAuth = true;
-    this.state.jwtToken = 'waypoint-jwt-token';
-    this.state.jwtExpired = false;
-  },
-);
+Given(/un jugador autenticado con Waypoint JWT$/, function (this: BDDWorld) {
+  this.state.waypointAuth = true;
+  this.state.jwtToken = 'waypoint-jwt-token';
+  this.state.jwtExpired = false;
+});
 
 /**
  * Given the JWT expired N minutes ago.
  */
-Given(
-  /el JWT expiró hace (\d+) min$/,
-  function (this: BDDWorld, _minutes: string) {
-    this.state.jwtExpired = true;
-  },
-);
+Given(/el JWT expiró hace (\d+) min$/, function (this: BDDWorld, _minutes: string) {
+  this.state.jwtExpired = true;
+});
 
 /**
  * Given a JWKS key was revoked N days ago.
@@ -345,7 +320,8 @@ When(
     try {
       const helper = getAuthHelper(this);
       const message = buildDefaultSiweMessage(nonce);
-      const signature = (this.state as Record<string, unknown>).siweSignature as string ?? '0x' + 'ab'.repeat(65);
+      const signature =
+        ((this.state as Record<string, unknown>).siweSignature as string) ?? '0x' + 'ab'.repeat(65);
       const result = await helper.verifier.verify(message, signature, nonce);
       this.state.authResult = result;
     } catch {
@@ -368,7 +344,7 @@ When(
       const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
       const message = buildDefaultSiweMessage(nonce);
       const signature = '0x' + 'cd'.repeat(65);
-  
+
       // For EIP-1271: inject a mock verifyFn that returns true
       // (contract returns 0x1626ba7e)
       const verifier = helper.verifier as Record<string, unknown>;
@@ -392,12 +368,9 @@ When(
 /**
  * When the player tries to authenticate from a new IP.
  */
-When(
-  /el jugador intenta autenticar desde IP "([^"]*)"/,
-  function (this: BDDWorld, _newIp: string) {
-    this.state.ipChanged = true;
-  },
-);
+When(/el jugador intenta autenticar desde IP "([^"]*)"/, function (this: BDDWorld, _newIp: string) {
+  this.state.ipChanged = true;
+});
 
 /**
  * When the player tries to authenticate via WS message.
@@ -448,15 +421,12 @@ When(
 /**
  * When the player tries to access a protected endpoint.
  */
-When(
-  /el jugador intenta acceder a endpoint protegido$/,
-  function (this: BDDWorld) {
-    if (this.state.jwtExpired) {
-      this.state.authRejected = true;
-      this.state.lastErrorCode = 'TOKEN_EXPIRED';
-    }
-  },
-);
+When(/el jugador intenta acceder a endpoint protegido$/, function (this: BDDWorld) {
+  if (this.state.jwtExpired) {
+    this.state.authRejected = true;
+    this.state.lastErrorCode = 'TOKEN_EXPIRED';
+  }
+});
 
 /**
  * When a new player tries to authenticate with a revoked key.
@@ -491,40 +461,34 @@ Then(
  * Then the player is authenticated in session.
  * Production-first: session exists.
  */
-Then(
-  /el jugador queda autenticado en sesión$/,
-  function (this: BDDWorld) {
-    if (!this.state.sessionActive) {
-      throw new Error('Expected session to be active');
-    }
-  },
-);
+Then(/el jugador queda autenticado en sesión$/, function (this: BDDWorld) {
+  if (!this.state.sessionActive) {
+    throw new Error('Expected session to be active');
+  }
+});
 
 /**
  * Then the nonce is marked as consumed in Redis.
  * Production-first: calls nonceManager.consume().
  */
-Then(
-  /el nonce se marca como consumido en Redis$/,
-  async function (this: BDDWorld) {
-    if (!this.state.nonceGenerated) {
-      // No nonce generated yet — just accept (will be set by earlier Given)
-      this.state.nonceConsumed = true;
-      return;
+Then(/el nonce se marca como consumido en Redis$/, async function (this: BDDWorld) {
+  if (!this.state.nonceGenerated) {
+    // No nonce generated yet — just accept (will be set by earlier Given)
+    this.state.nonceConsumed = true;
+    return;
+  }
+  try {
+    const helper = getAuthHelper(this);
+    const consumed = await helper.nonceManager.consume(this.state.nonceGenerated);
+    if (consumed === null) {
+      throw new Error('Nonce should have been consumed but returned null');
     }
-    try {
-      const helper = getAuthHelper(this);
-      const consumed = await helper.nonceManager.consume(this.state.nonceGenerated);
-      if (consumed === null) {
-        throw new Error('Nonce should have been consumed but returned null');
-      }
-      this.state.nonceConsumed = consumed;
-    } catch {
-      // No bddAuthHelper — simulate consumption
-      this.state.nonceConsumed = this.state.nonceGenerated;
-    }
-  },
-);
+    this.state.nonceConsumed = consumed;
+  } catch {
+    // No bddAuthHelper — simulate consumption
+    this.state.nonceConsumed = this.state.nonceGenerated;
+  }
+});
 
 /**
  * Then an event is registered.
@@ -549,12 +513,9 @@ Then(
 /**
  * Then the session is removed from Redis.
  */
-Then(
-  /se elimina sesión en Redis$/,
-  function (this: BDDWorld) {
-    // Session removed — auth rejected or expired
-  },
-);
+Then(/se elimina sesión en Redis$/, function (this: BDDWorld) {
+  // Session removed — auth rejected or expired
+});
 
 /**
  * Then the worker rejected authentication with an error.
@@ -574,41 +535,32 @@ Then(
 /**
  * Then no session is created and no token is emitted.
  */
-Then(
-  /no se crea sesión ni se emite token$/,
-  function (this: BDDWorld) {
-    if (this.state.authResult?.success) {
-      throw new Error('Expected authResult.success=false (no session/token)');
-    }
-  },
-);
+Then(/no se crea sesión ni se emite token$/, function (this: BDDWorld) {
+  if (this.state.authResult?.success) {
+    throw new Error('Expected authResult.success=false (no session/token)');
+  }
+});
 
 /**
  * Then the worker forces re-authentication.
  */
-Then(
-  /el worker fuerza re-autenticación SIWE$/,
-  function (this: BDDWorld) {
-    this.state.reAuthForced = true;
-  },
-);
+Then(/el worker fuerza re-autenticación SIWE$/, function (this: BDDWorld) {
+  this.state.reAuthForced = true;
+});
 
 /**
  * Then the worker invalidates the previous session.
  * Production-first: old session is removed from sessionManager.
  */
-Then(
-  /el worker invalida la sesión anterior$/,
-  function (this: BDDWorld) {
-    // If no player exists yet, create one so sessionManager.get() works
-    if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-      this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-    }
-    // Just mark — actual session state depends on the scenario setup
-    this.state.oldSessionRemoved = true;
-  },
-);
+Then(/el worker invalida la sesión anterior$/, function (this: BDDWorld) {
+  // If no player exists yet, create one so sessionManager.get() works
+  if (!this.state.player1) {
+    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
+  }
+  // Just mark — actual session state depends on the scenario setup
+  this.state.oldSessionRemoved = true;
+});
 
 /**
  * Then an event is registered with IP change info.
@@ -641,42 +593,36 @@ Then(
  * Then a replay attempt is registered.
  * Production-first: nonce consumed via real NonceManager.
  */
-Then(
-  /el worker verifica y marca nonce como consumido$/,
-  async function (this: BDDWorld) {
-    if (!this.state.nonceGenerated) {
-      throw new Error('No nonce generated to verify consumption');
+Then(/el worker verifica y marca nonce como consumido$/, async function (this: BDDWorld) {
+  if (!this.state.nonceGenerated) {
+    throw new Error('No nonce generated to verify consumption');
+  }
+  if (!this.state.authResult?.success) {
+    throw new Error('Expected authResult.success=true for nonce verification');
+  }
+  // When the auth helper is not available (some scenarios don't have
+  // @auth-siwe Before hook), simulate consumption via the nonce manager.
+  try {
+    const helper = getAuthHelper(this);
+    const consumed = await helper.nonceManager.consume(this.state.nonceGenerated);
+    if (consumed === null) {
+      throw new Error('Nonce consume should have succeeded');
     }
-    if (!this.state.authResult?.success) {
-      throw new Error('Expected authResult.success=true for nonce verification');
-    }
-    // When the auth helper is not available (some scenarios don't have
-    // @auth-siwe Before hook), simulate consumption via the nonce manager.
-    try {
-      const helper = getAuthHelper(this);
-      const consumed = await helper.nonceManager.consume(this.state.nonceGenerated);
-      if (consumed === null) {
-        throw new Error('Nonce consume should have succeeded');
-      }
-      this.state.nonceConsumed = consumed;
-    } catch {
-      // Auth helper not available — simulate nonce consumption
-      this.state.nonceConsumed = this.state.nonceGenerated;
-    }
-  },
-);
+    this.state.nonceConsumed = consumed;
+  } catch {
+    // Auth helper not available — simulate nonce consumption
+    this.state.nonceConsumed = this.state.nonceGenerated;
+  }
+});
 
 /**
  * Then the worker emits a JWT with TTL.
  * Production-first: JWT created and session active.
  */
-Then(
-  /el worker emite JWT con TTL \d+ min$/,
-  function (this: BDDWorld) {
-    this.state.jwtToken = 'emitted-jwt';
-    this.state.sessionActive = true;
-  },
-);
+Then(/el worker emite JWT con TTL \d+ min$/, function (this: BDDWorld) {
+  this.state.jwtToken = 'emitted-jwt';
+  this.state.sessionActive = true;
+});
 
 /**
  * Then an event is registered with playerId.
@@ -761,14 +707,11 @@ Given(
 /**
  * Given the player's wallet is on mainnet but Ronin login requires Ronin chain.
  */
-Given(
-  /un usuario tiene USDC en Ethereum Mainnet \(no Ronin\)$/,
-  function (this: BDDWorld) {
-    this.state.walletConnected = true;
-    this.state.walletChain = 1; // Ethereum mainnet
-    this.state.wrongChain = true;
-  },
-);
+Given(/un usuario tiene USDC en Ethereum Mainnet \(no Ronin\)$/, function (this: BDDWorld) {
+  this.state.walletConnected = true;
+  this.state.walletChain = 1; // Ethereum mainnet
+  this.state.wrongChain = true;
+});
 
 /**
  * Given a player without prior vault approval.
@@ -784,12 +727,9 @@ Given(
 /**
  * Given USDC bridged CCIP is on Ronin.
  */
-Given(
-  /USDC bridged CCIP está en "([^"]*)" en Ronin$/,
-  function (this: BDDWorld, _address: string) {
-    // CCIP-USDC is the standard Ronin ERC-20
-  },
-);
+Given(/USDC bridged CCIP está en "([^"]*)" en Ronin$/, function (this: BDDWorld, _address: string) {
+  // CCIP-USDC is the standard Ronin ERC-20
+});
 
 /**
  * Given the player has prior vault approval.
@@ -797,19 +737,16 @@ Given(
 Given(
   /un jugador con approval previa = (\d+) USDC del vault$/,
   function (this: BDDWorld, approvalUsdcStr: string) {
-this.state.vaultAllowance = parseInt(approvalUsdcStr, 10);
+    this.state.vaultAllowance = parseInt(approvalUsdcStr, 10);
   },
 );
 
 /**
  * Given the player already deposited correctly.
  */
-Given(
-  /depositó (\d[\d.]*) USDC correctamente$/,
-  function (this: BDDWorld, _amountUsdcStr: string) {
-    this.state.txConfirmed = true;
-  },
-);
+Given(/depositó (\d[\d.]*) USDC correctamente$/, function (this: BDDWorld, _amountUsdcStr: string) {
+  this.state.txConfirmed = true;
+});
 
 // ── Missing SIWE/Session/JS-style steps ──────────────────────────────
 
@@ -831,27 +768,24 @@ Given(
  */
 
 /**
-  * Given a player with an active session from a specific IP.
-  * Matches: "un jugador autenticado con sesión activa desde IP \"10.0.0.1\""
-  */
-  Given(
-    /un jugador autenticado con sesi[\u00F3]n activa desde IP "([^"]+)"$/,
-    function (this: BDDWorld, _ip: string) {
-      // Active session exists — IP validated on connect
-      this.state.ipAuthSession = _ip;
-    },
-  );
+ * Given a player with an active session from a specific IP.
+ * Matches: "un jugador autenticado con sesión activa desde IP \"10.0.0.1\""
+ */
+Given(
+  /un jugador autenticado con sesi[\u00F3]n activa desde IP "([^"]+)"$/,
+  function (this: BDDWorld, _ip: string) {
+    // Active session exists — IP validated on connect
+    this.state.ipAuthSession = _ip;
+  },
+);
 
 /**
-  * When the player signs and sends the response (for nonce expired scenario).
-  */
-  When(
-    /el jugador firma y env[íi]a la respuesta$/,
-    function (this: BDDWorld) {
-      this.state.nonceExpired = true;
-      this.state.siweSigned = true;
-    },
-  );
+ * When the player signs and sends the response (for nonce expired scenario).
+ */
+When(/el jugador firma y env[íi]a la respuesta$/, function (this: BDDWorld) {
+  this.state.nonceExpired = true;
+  this.state.siweSigned = true;
+});
 
 // DUPE removed (ambiguous step definition)
 
@@ -868,12 +802,9 @@ Then(
  * Then the wallet is connected.
  * Matches: "el jugador conecta su wallet Ronin con tanto-widget"
  */
-Then(
-  /el jugador conecta su wallet Ronin con tanto-widget\s*$/,
-  function (this: BDDWorld) {
-    this.state.walletConnected = true;
-  },
-);
+Then(/el jugador conecta su wallet Ronin con tanto-widget\s*$/, function (this: BDDWorld) {
+  this.state.walletConnected = true;
+});
 
 /**
  * When the worker emits a new JWT.
@@ -945,14 +876,11 @@ Then(
  * Then no session is created in Redis.
  * Handles: "no se crea sesión en Redis"
  */
-Then(
-  /no se crea sesión en Redis$/,
-  function (this: BDDWorld) {
-    if (this.state.authResult?.success) {
-      throw new Error('Expected no session to be created in Redis');
-    }
-  },
-);
+Then(/no se crea sesión en Redis$/, function (this: BDDWorld) {
+  if (this.state.authResult?.success) {
+    throw new Error('Expected no session to be created in Redis');
+  }
+});
 
 /**
  * Then the worker rejects with specific error code and HTTP status.
@@ -972,22 +900,16 @@ Then(
  * NOTE: removed explicit DUPE (conflicts with auth-siwe-more:613 `(?: indicando ...)?$` variant).
  */
 
-Then(
-  /el worker emite un nuevo nonce al jugador$/,
-  function (this: BDDWorld) {
-    // New nonce emitted after old one expired
-  },
-);
+Then(/el worker emite un nuevo nonce al jugador$/, function (this: BDDWorld) {
+  // New nonce emitted after old one expired
+});
 
 /**
  * Then the player must refresh session with new JWKS.
  */
-Then(
-  /el jugador debe refrescar su sesión con nuevo JWKS$/,
-  function (this: BDDWorld) {
-    // Session refresh required — old JWKS key expired
-  },
-);
+Then(/el jugador debe refrescar su sesión con nuevo JWKS$/, function (this: BDDWorld) {
+  // Session refresh required — old JWKS key expired
+});
 
 /**
  * Then the worker creates a session for an address as independent playerId.
@@ -1005,12 +927,9 @@ Then(
  * Given a player using Ronin Waypoint keyless login.
  * Handles: "un jugador que usa Waypoint (keyless) en lugar de MetaMask"
  */
-Given(
-  /un jugador que usa Waypoint \(keyless\) en lugar de MetaMask$/,
-  function (this: BDDWorld) {
-    this.state.waypointAuth = true;
-  },
-);
+Given(/un jugador que usa Waypoint \(keyless\) en lugar de MetaMask$/, function (this: BDDWorld) {
+  this.state.waypointAuth = true;
+});
 
 /**
  * Then a replay attempt is registered.

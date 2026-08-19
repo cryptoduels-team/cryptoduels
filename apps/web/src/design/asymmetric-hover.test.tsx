@@ -7,8 +7,8 @@
  * RED — transitions are currently symmetric (same enter/exit).
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Button } from '@/shared/ui/button';
 
 describe('Asymmetric hover timing', () => {
@@ -34,12 +34,10 @@ describe('Asymmetric hover timing', () => {
     expect(transition).toBeTruthy();
 
     // Extract individual durations (comma-separated)
-    const durations = transition
-      .split(',')
-      .map((d) => {
-        const match = d.trim().match(/(\d+(?:\.\d+)?)ms/);
-        return match ? parseFloat(match[1]) : 0;
-      });
+    const durations = transition.split(',').map((d) => {
+      const match = d.trim().match(/(\d+(?:\.\d+)?)ms/);
+      return match ? parseFloat(match[1]) : 0;
+    });
 
     // With asymmetric timing there should be at least 2 distinct durations
     // (enter and exit). If all are the same, timing is symmetric.

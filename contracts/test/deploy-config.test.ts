@@ -8,16 +8,17 @@
  * only line of defense against a config drift in `002_deploy_vault.ts`
  * before it reaches a real-chain deploy.
  */
-import { describe, it } from 'node:test';
+
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { describe, it } from 'node:test';
 
 // Official VRF coordinators per docs.roninchain.com/developers/tools/vrf
 // (verified 2026-05-17 via on-chain estimateRequestRandomFee returning non-zero).
 const OFFICIAL_VRF_COORDINATORS: Record<number, string> = {
-  2020: '0x16a62a921e7fec5bf867ff5c805b662db757b778',     // Ronin mainnet
-  202601: '0xa60c1e07fa030e4b49eb54950adb298ab94dd312',   // Saigon testnet
+  2020: '0x16a62a921e7fec5bf867ff5c805b662db757b778', // Ronin mainnet
+  202601: '0xa60c1e07fa030e4b49eb54950adb298ab94dd312', // Saigon testnet
 };
 
 describe('deploy/002_deploy_vault.ts — VRF coordinator config', () => {
@@ -27,7 +28,9 @@ describe('deploy/002_deploy_vault.ts — VRF coordinator config', () => {
   );
 
   // Extract the VRF_COORDINATOR record body specifically (not USDC or other maps).
-  const vrfRecordMatch = deployScript.match(/VRF_COORDINATOR:\s*Record<number,\s*string>\s*=\s*\{([\s\S]*?)\}/);
+  const vrfRecordMatch = deployScript.match(
+    /VRF_COORDINATOR:\s*Record<number,\s*string>\s*=\s*\{([\s\S]*?)\}/,
+  );
   assert.ok(vrfRecordMatch, 'VRF_COORDINATOR record not found in deploy script');
   const vrfBlock = vrfRecordMatch[1];
 

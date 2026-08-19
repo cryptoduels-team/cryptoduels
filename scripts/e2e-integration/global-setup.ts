@@ -17,29 +17,21 @@
  * On any failure, attempts cleanup and rethrows.
  */
 
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import {
-  killGracefully,
-  readPids,
-  spawnDetached,
-  waitForHttp,
-} from './lib/spawn-helpers';
+import { killGracefully, readPids, spawnDetached, waitForHttp } from './lib/spawn-helpers';
 
 /* biome-ignore-all lint/suspicious/noConsole: setup orchestration trace */
 
 const REPO_ROOT = resolve(__dirname, '..', '..');
 
 // Operator pk = hardhat #2 (matches OPERATOR_ADDR in deploy-stack).
-const OPERATOR_PK =
-  '0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a';
+const OPERATOR_PK = '0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a';
 
 // Player keys (must match wallet-mock.ts).
-const PLAYER_A_PK =
-  '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
-const PLAYER_B_PK =
-  '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
+const PLAYER_A_PK = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
+const PLAYER_B_PK = '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
 
 async function probeBridge(port: number, authToken: string): Promise<void> {
   const deadline = Date.now() + 30_000;
@@ -120,22 +112,27 @@ export default async function globalSetup(): Promise<void> {
   try {
     // 2. VRF bot — listens to RandomnessRequested on the deployed VRF coordinator
     console.log('[globalSetup] spawning VRF bot...');
-    spawnDetached('vrf-bot', 'pnpm', [
-      'exec',
-      'tsx',
-      join(REPO_ROOT, 'scripts', 'e2e-integration', 'vrf-bot.ts'),
-      '--vrf',
-      parsedEnv.VRF_ADDRESS,
-      '--pk',
-      OPERATOR_PK,
-    ], {
-      cwd: REPO_ROOT,
-      // Per-child log tee: vrf-bot.ts auto-installs `installLogTee('VRF_BOT_LOG_FILE')`
-      // at import time. The path is wired here so the child gets exactly one
-      // file (avoids leaking `VRF_BOT_LOG_FILE` to unrelated children inheriting
-      // process.env). See `lib/log-tee.ts` for the Windows-stdio rationale.
-      env: { ...process.env, VRF_BOT_LOG_FILE: parsedEnv.VRF_BOT_LOG_FILE },
-    });
+    spawnDetached(
+      'vrf-bot',
+      'pnpm',
+      [
+        'exec',
+        'tsx',
+        join(REPO_ROOT, 'scripts', 'e2e-integration', 'vrf-bot.ts'),
+        '--vrf',
+        parsedEnv.VRF_ADDRESS,
+        '--pk',
+        OPERATOR_PK,
+      ],
+      {
+        cwd: REPO_ROOT,
+        // Per-child log tee: vrf-bot.ts auto-installs `installLogTee('VRF_BOT_LOG_FILE')`
+        // at import time. The path is wired here so the child gets exactly one
+        // file (avoids leaking `VRF_BOT_LOG_FILE` to unrelated children inheriting
+        // process.env). See `lib/log-tee.ts` for the Windows-stdio rationale.
+        env: { ...process.env, VRF_BOT_LOG_FILE: parsedEnv.VRF_BOT_LOG_FILE },
+      },
+    );
 
     // 3. Wallet bridges (player A and player B). Direct tsx invocation
     // matches what worked for the worker spawn — bypasses pnpm exec shell
@@ -197,12 +194,9 @@ export default async function globalSetup(): Promise<void> {
     //       that swallows child stdout on Windows shell:true mode.
     console.log('[globalSetup] spawning worker...');
     const workerDir = join(REPO_ROOT, 'apps', 'worker');
-    spawnDetached(
-      'worker',
-      'pnpm',
-      ['exec', 'tsx', `--env-file=${envPath}`, 'src/index.ts'],
-      { cwd: workerDir },
-    );
+    spawnDetached('worker', 'pnpm', ['exec', 'tsx', `--env-file=${envPath}`, 'src/index.ts'], {
+      cwd: workerDir,
+    });
     await waitForHttp('http://localhost:8080/healthz', 60_000);
     console.log('[globalSetup] worker ready');
 

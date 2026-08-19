@@ -5,10 +5,10 @@
  * globalSetup), and tracks their PIDs in a single file for clean teardown.
  */
 
-import { type ChildProcess, spawn, type SpawnOptions } from 'node:child_process';
+import { type ChildProcess, type SpawnOptions, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export const PID_FILE = join(tmpdir(), 'cryptoduels-e2e-integration.pids');
 
@@ -25,7 +25,8 @@ export function spawnDetached(
   args: readonly string[],
   options: SpawnOptions = {},
 ): ChildProcess {
-  const child = spawn(command, args, { // nosemgrep: detect-child-process — command is always a hardcoded test harness binary (hardhat, tsx), never user-controlled
+  const child = spawn(command, args, {
+    // nosemgrep: detect-child-process — command is always a hardcoded test harness binary (hardhat, tsx), never user-controlled
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: process.platform === 'win32',
@@ -156,7 +157,8 @@ export async function ensurePortFree(port: number): Promise<void> {
   const { spawnSync } = await import('node:child_process');
   let pids: number[] = [];
   if (process.platform === 'win32') {
-    const out = spawnSync('netstat', ['-ano'], { encoding: 'utf8', windowsHide: true }).stdout ?? '';
+    const out =
+      spawnSync('netstat', ['-ano'], { encoding: 'utf8', windowsHide: true }).stdout ?? '';
     pids = parseWindowsNetstatPids(out, port);
   } else {
     const out =

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { distributeFees } from './fee-distribution.js';
 
 describe('distributeFees (remainder to operator)', () => {

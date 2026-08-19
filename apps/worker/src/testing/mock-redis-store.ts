@@ -18,25 +18,42 @@ export interface MockRedisStore {
 }
 export interface MockRedis {
   readonly _store: MockRedisStore;
-  get: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn>;
-  getdel: ReturnType<typeof vi.fn>; del: ReturnType<typeof vi.fn>;
-  exists: ReturnType<typeof vi.fn>; incr: ReturnType<typeof vi.fn>;
-  expire: ReturnType<typeof vi.fn>; ttl: ReturnType<typeof vi.fn>;
-  hget: ReturnType<typeof vi.fn>; hset: ReturnType<typeof vi.fn>;
-  hgetall: ReturnType<typeof vi.fn>; hdel: ReturnType<typeof vi.fn>;
+  get: ReturnType<typeof vi.fn>;
+  set: ReturnType<typeof vi.fn>;
+  getdel: ReturnType<typeof vi.fn>;
+  del: ReturnType<typeof vi.fn>;
+  exists: ReturnType<typeof vi.fn>;
+  incr: ReturnType<typeof vi.fn>;
+  expire: ReturnType<typeof vi.fn>;
+  ttl: ReturnType<typeof vi.fn>;
+  hget: ReturnType<typeof vi.fn>;
+  hset: ReturnType<typeof vi.fn>;
+  hgetall: ReturnType<typeof vi.fn>;
+  hdel: ReturnType<typeof vi.fn>;
   hexists: ReturnType<typeof vi.fn>;
-  zadd: ReturnType<typeof vi.fn>; zrem: ReturnType<typeof vi.fn>;
-  zcard: ReturnType<typeof vi.fn>; zscore: ReturnType<typeof vi.fn>;
-  zincrby: ReturnType<typeof vi.fn>; zpopmin: ReturnType<typeof vi.fn>;
-  zrevrange: ReturnType<typeof vi.fn>; zrevrank: ReturnType<typeof vi.fn>;
-  sadd: ReturnType<typeof vi.fn>; srem: ReturnType<typeof vi.fn>;
-  sismember: ReturnType<typeof vi.fn>; scard: ReturnType<typeof vi.fn>;
-  scan: ReturnType<typeof vi.fn>; pipeline: ReturnType<typeof vi.fn>;
-  on: ReturnType<typeof vi.fn>; once: ReturnType<typeof vi.fn>;
-  off: ReturnType<typeof vi.fn>; emit: ReturnType<typeof vi.fn>;
-  ping: ReturnType<typeof vi.fn>; quit: ReturnType<typeof vi.fn>;
+  zadd: ReturnType<typeof vi.fn>;
+  zrem: ReturnType<typeof vi.fn>;
+  zcard: ReturnType<typeof vi.fn>;
+  zscore: ReturnType<typeof vi.fn>;
+  zincrby: ReturnType<typeof vi.fn>;
+  zpopmin: ReturnType<typeof vi.fn>;
+  zrevrange: ReturnType<typeof vi.fn>;
+  zrevrank: ReturnType<typeof vi.fn>;
+  sadd: ReturnType<typeof vi.fn>;
+  srem: ReturnType<typeof vi.fn>;
+  sismember: ReturnType<typeof vi.fn>;
+  scard: ReturnType<typeof vi.fn>;
+  scan: ReturnType<typeof vi.fn>;
+  pipeline: ReturnType<typeof vi.fn>;
+  on: ReturnType<typeof vi.fn>;
+  once: ReturnType<typeof vi.fn>;
+  off: ReturnType<typeof vi.fn>;
+  emit: ReturnType<typeof vi.fn>;
+  ping: ReturnType<typeof vi.fn>;
+  quit: ReturnType<typeof vi.fn>;
   disconnect: ReturnType<typeof vi.fn>;
-  flushall: ReturnType<typeof vi.fn>; flushdb: ReturnType<typeof vi.fn>;
+  flushall: ReturnType<typeof vi.fn>;
+  flushdb: ReturnType<typeof vi.fn>;
   defineCommand: ReturnType<typeof vi.fn>;
   atomicAddPlayer: ReturnType<typeof vi.fn>;
   atomicPair: ReturnType<typeof vi.fn>;
@@ -56,11 +73,12 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
       Object.entries(options?.initialHashes ?? {}).map(([k, v]) => [k, new Map(Object.entries(v))]),
     ),
     sortedSets: new Map(
-      Object.entries(options?.initialSortedSets ?? {}).map(([k, v]) => [k, new Map(Object.entries(v))]),
+      Object.entries(options?.initialSortedSets ?? {}).map(([k, v]) => [
+        k,
+        new Map(Object.entries(v)),
+      ]),
     ),
-    sets: new Map(
-      Object.entries(options?.initialSets ?? {}).map(([k, v]) => [k, new Set(v)]),
-    ),
+    sets: new Map(Object.entries(options?.initialSets ?? {}).map(([k, v]) => [k, new Set(v)])),
     ttls: new Map(),
   };
 
@@ -97,7 +115,8 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
   });
   const exists = vi.fn(async (...keys: string[]): Promise<number> => {
     return keys.filter(
-      (k) => store.strings.has(k) || store.hashes.has(k) || store.sortedSets.has(k) || store.sets.has(k),
+      (k) =>
+        store.strings.has(k) || store.hashes.has(k) || store.sortedSets.has(k) || store.sets.has(k),
     ).length;
   });
 
@@ -108,21 +127,32 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     return next;
   });
   const expire = vi.fn(async (key: string, seconds: number): Promise<number> => {
-    const hasKey = store.strings.has(key) || store.hashes.has(key) ||
-      store.sortedSets.has(key) || store.sets.has(key);
+    const hasKey =
+      store.strings.has(key) ||
+      store.hashes.has(key) ||
+      store.sortedSets.has(key) ||
+      store.sets.has(key);
     if (seconds <= 0) {
-      store.strings.delete(key); store.hashes.delete(key);
-      store.sortedSets.delete(key); store.sets.delete(key);
+      store.strings.delete(key);
+      store.hashes.delete(key);
+      store.sortedSets.delete(key);
+      store.sets.delete(key);
       store.ttls.delete(key);
       return 1;
     }
-    if (hasKey) { store.ttls.set(key, seconds); return 1; }
+    if (hasKey) {
+      store.ttls.set(key, seconds);
+      return 1;
+    }
     return 0;
   });
 
   const ttl = vi.fn(async (key: string): Promise<number> => {
-    const hasKey = store.strings.has(key) || store.hashes.has(key) ||
-      store.sortedSets.has(key) || store.sets.has(key);
+    const hasKey =
+      store.strings.has(key) ||
+      store.hashes.has(key) ||
+      store.sortedSets.has(key) ||
+      store.sets.has(key);
     return hasKey ? (store.ttls.get(key) ?? -1) : -2;
   });
   const hget = vi.fn(async (key: string, field: string): Promise<string | null> => {
@@ -190,23 +220,19 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     return score !== undefined ? String(score) : null;
   });
 
-  const zincrby = vi.fn(
-    async (key: string, increment: number, member: string): Promise<string> => {
-      if (!store.sortedSets.has(key)) store.sortedSets.set(key, new Map());
-      const zset = store.sortedSets.get(key)!;
-      const current = zset.get(member) ?? 0;
-      const next = current + increment;
-      zset.set(member, next);
-      return String(next);
-    },
-  );
+  const zincrby = vi.fn(async (key: string, increment: number, member: string): Promise<string> => {
+    if (!store.sortedSets.has(key)) store.sortedSets.set(key, new Map());
+    const zset = store.sortedSets.get(key)!;
+    const current = zset.get(member) ?? 0;
+    const next = current + increment;
+    zset.set(member, next);
+    return String(next);
+  });
   const zpopmin = vi.fn(
     async (key: string, count?: number): Promise<Array<{ value: string; score: number }>> => {
       const zset = store.sortedSets.get(key);
       if (!zset || zset.size === 0) return [];
-      const entries = [...zset.entries()]
-        .sort((a, b) => a[1] - b[1])
-        .slice(0, count ?? 1);
+      const entries = [...zset.entries()].sort((a, b) => a[1] - b[1]).slice(0, count ?? 1);
       const result = entries.map(([member, score]) => ({ value: member, score }));
       for (const [member] of entries) {
         zset.delete(member);
@@ -352,16 +378,25 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     const wrapper = (...args: unknown[]) => {
       handler(...args);
       const h = eventHandlers.get(event);
-      if (h) { const i = h.indexOf(wrapper); if (i >= 0) h.splice(i, 1); }
+      if (h) {
+        const i = h.indexOf(wrapper);
+        if (i >= 0) h.splice(i, 1);
+      }
     };
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
     eventHandlers.get(event)!.push(wrapper);
     return mock;
   });
   const off = vi.fn((event: string, handler?: (...args: unknown[]) => void) => {
-    if (!handler) { eventHandlers.delete(event); return mock; }
+    if (!handler) {
+      eventHandlers.delete(event);
+      return mock;
+    }
     const h = eventHandlers.get(event);
-    if (h) { const i = h.indexOf(handler); if (i >= 0) h.splice(i, 1); }
+    if (h) {
+      const i = h.indexOf(handler);
+      if (i >= 0) h.splice(i, 1);
+    }
     return mock;
   });
 
@@ -373,8 +408,11 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
   const quit = vi.fn(async (): Promise<string> => 'OK');
   const disconnect = vi.fn(async (): Promise<void> => undefined);
   const flushall = vi.fn(async (): Promise<string> => {
-    store.strings.clear(); store.hashes.clear();
-    store.sortedSets.clear(); store.sets.clear(); store.ttls.clear();
+    store.strings.clear();
+    store.hashes.clear();
+    store.sortedSets.clear();
+    store.sets.clear();
+    store.ttls.clear();
     return 'OK';
   });
   const flushdb = flushall;
@@ -386,14 +424,46 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
 
   const mock: MockRedis = {
     _store: store,
-    get, set, getdel, del, exists, incr, expire, ttl,
-    hget, hset, hgetall, hdel, hexists,
-    zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank,
-    sadd, srem, sismember, scard,
-    scan, pipeline,
-    on, once, off, emit,
-    ping, quit, disconnect, flushall, flushdb,
-    defineCommand, atomicAddPlayer, atomicPair, atomicClearDuel,
+    get,
+    set,
+    getdel,
+    del,
+    exists,
+    incr,
+    expire,
+    ttl,
+    hget,
+    hset,
+    hgetall,
+    hdel,
+    hexists,
+    zadd,
+    zrem,
+    zcard,
+    zscore,
+    zincrby,
+    zpopmin,
+    zrevrange,
+    zrevrank,
+    sadd,
+    srem,
+    sismember,
+    scard,
+    scan,
+    pipeline,
+    on,
+    once,
+    off,
+    emit,
+    ping,
+    quit,
+    disconnect,
+    flushall,
+    flushdb,
+    defineCommand,
+    atomicAddPlayer,
+    atomicPair,
+    atomicClearDuel,
     _realPipeline: () => pipeline(),
   } as unknown as MockRedis;
   return mock;

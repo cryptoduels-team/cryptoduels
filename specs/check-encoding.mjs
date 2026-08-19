@@ -45,7 +45,7 @@ for (const ch of content) {
 }
 
 console.log('  Unique non-ASCII characters in file:');
-uniqueChars.forEach(ch => {
+uniqueChars.forEach((ch) => {
   console.log(`    U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')} (${ch})`);
 });
 

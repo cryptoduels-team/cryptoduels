@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Wrapper: calls the Node.js sync script
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const script = join(__dirname, '..', '.opencode', 'skills', 'skill-sync', 'assets', 'sync.mjs');

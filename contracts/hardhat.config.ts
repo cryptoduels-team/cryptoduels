@@ -1,10 +1,10 @@
 import 'dotenv/config';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'hardhat/config';
-import HardhatDeploy from 'hardhat-deploy';
 import HardhatNodeTestRunner from '@nomicfoundation/hardhat-node-test-runner';
 import HardhatViem from '@nomicfoundation/hardhat-viem';
+import { defineConfig } from 'hardhat/config';
+import HardhatDeploy from 'hardhat-deploy';
 
 // hardhat-deploy v2 (rocketh) resolves `destinations[].folder` against
 // process.cwd(), not Hardhat's paths.root. Pinning an absolute path keeps

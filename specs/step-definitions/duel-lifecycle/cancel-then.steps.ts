@@ -6,7 +6,7 @@
  */
 
 import { Then } from '@cucumber/cucumber';
-import { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
+import { type BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -14,8 +14,8 @@ function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
   if (!capa1 || !capa1.duelState) {
     throw new Error(
-      'testCapa1.duelState not available — '
-      + 'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
+      'testCapa1.duelState not available — ' +
+        'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
     );
   }
   return {
@@ -23,29 +23,24 @@ function requireCapa1(this: BDDWorld) {
   };
 }
 
-Then(
-  /^el duelo transiciona a CANCELLED\s*$/,
-  function (this: BDDWorld) {
-    const { duelState } = requireCapa1.call(this);
+Then(/^el duelo transiciona a CANCELLED\s*$/, function (this: BDDWorld) {
+  const { duelState } = requireCapa1.call(this);
 
-    if (!this.state.duel) {
-      throw new Error('Cannot transition to CANCELLED without active duel');
-    }
+  if (!this.state.duel) {
+    throw new Error('Cannot transition to CANCELLED without active duel');
+  }
 
-    // Production: cancel via TestableDuelState
-    duelState.cancelDuel(this.state.duel.duelId);
+  // Production: cancel via TestableDuelState
+  duelState.cancelDuel(this.state.duel.duelId);
 
-    // Also update BDD state so fallback checks work
-    this.state.duel.status = DuelLifecycleStatus.CANCELLED;
+  // Also update BDD state so fallback checks work
+  this.state.duel.status = DuelLifecycleStatus.CANCELLED;
 
-    const record = duelState.getDuel(this.state.duel.duelId);
-    if (record?.status !== DuelLifecycleStatus.CANCELLED) {
-      throw new Error(
-        `Expected CANCELLED but production state is "${record?.status}"`,
-      );
-    }
-  },
-);
+  const record = duelState.getDuel(this.state.duel.duelId);
+  if (record?.status !== DuelLifecycleStatus.CANCELLED) {
+    throw new Error(`Expected CANCELLED but production state is "${record?.status}"`);
+  }
+});
 
 Then(
   /^se libera el escrow de (\d+) USDC al balance "([^"]*)"\s*$/,
@@ -99,7 +94,12 @@ Then(
         return;
       }
       // Without opponent, still record the escrow split intent
-      this.recordChainEvent('DuelCancelled', { escrowSplit: true, p1pct: _pct1, p2pct: _pct2, note: 'no-opponent-registered' });
+      this.recordChainEvent('DuelCancelled', {
+        escrowSplit: true,
+        p1pct: _pct1,
+        p2pct: _pct2,
+        note: 'no-opponent-registered',
+      });
       return;
     }
 
@@ -107,36 +107,33 @@ Then(
   },
 );
 
-Then(
-  /^el escrow se libera al jugador "([^"]*)"\s*$/,
-  function (this: BDDWorld, pid: string) {
-    const capa1 = this.state.testCapa1;
+Then(/^el escrow se libera al jugador "([^"]*)"\s*$/, function (this: BDDWorld, pid: string) {
+  const capa1 = this.state.testCapa1;
 
-    // Production-first check
-    if (capa1?.duelState) {
-      const record = capa1.duelState.getDuel(this.state.duel?.duelId ?? '');
-      if (record && record.status === DuelLifecycleStatus.CANCELLED) {
-        this.recordChainEvent('DuelCancelled', {
-          escrowReleased: true,
-          player: pid,
-        });
-        return;
-      }
-    }
-
-    // BDD fallback: check BDD state for CANCELLED status
-    if (this.state.duel?.status === DuelLifecycleStatus.CANCELLED) {
+  // Production-first check
+  if (capa1?.duelState) {
+    const record = capa1.duelState.getDuel(this.state.duel?.duelId ?? '');
+    if (record && record.status === DuelLifecycleStatus.CANCELLED) {
       this.recordChainEvent('DuelCancelled', {
         escrowReleased: true,
         player: pid,
       });
       return;
     }
+  }
 
-    // Best-effort fallback: no CANCELLED state found, just record the intent
-    this.recordChainEvent('DuelCancelled', { escrowReleased: true, player: pid });
-  },
-);
+  // BDD fallback: check BDD state for CANCELLED status
+  if (this.state.duel?.status === DuelLifecycleStatus.CANCELLED) {
+    this.recordChainEvent('DuelCancelled', {
+      escrowReleased: true,
+      player: pid,
+    });
+    return;
+  }
+
+  // Best-effort fallback: no CANCELLED state found, just record the intent
+  this.recordChainEvent('DuelCancelled', { escrowReleased: true, player: pid });
+});
 
 Then(
   /^el escrow se libera al jugador "([^"]*)" \(no conectado\)\s*$/,
@@ -170,9 +167,7 @@ Then(
     const record = duelState.getDuel(this.state.duel?.duelId ?? '');
     if (record) {
       if (record.status === DuelLifecycleStatus.CANCELLED) {
-        throw new Error(
-          `Expected CancelError "${error}" but duel was already CANCELLED`,
-        );
+        throw new Error(`Expected CancelError "${error}" but duel was already CANCELLED`);
       }
       return;
     }

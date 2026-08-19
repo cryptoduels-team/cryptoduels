@@ -11,8 +11,8 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Leaderboard } from './leaderboard.js';
 import { createMockRedis } from '../testing/mock-redis-store.js';
+import { Leaderboard } from './leaderboard.js';
 
 // Keys (matches redis-patterns §3 key naming registry)
 const WINS_KEY = 'cryptoduels:leaderboard:wins';

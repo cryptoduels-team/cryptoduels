@@ -14,15 +14,15 @@
  */
 
 import {
-  stockFeatures,
-  createColumnHelper,
-  type SortingState,
-  type PaginationState,
-  useTable,
-  flexRender,
   type ColumnDef,
+  createColumnHelper,
+  flexRender,
+  type PaginationState,
+  type SortingState,
+  type stockFeatures,
+  useTable,
 } from '@tanstack/react-table';
-import { render, screen, type RenderResult } from '@testing-library/react';
+import { type RenderResult, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DataTable } from '@/shared/ui/DataTable';
 

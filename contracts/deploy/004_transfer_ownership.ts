@@ -1,6 +1,13 @@
-import { deployScript } from '../rocketh/deploy.js';
-import { getAddress, getContract, parseAbi, createPublicClient, createWalletClient, custom } from 'viem';
+import {
+  createPublicClient,
+  createWalletClient,
+  custom,
+  getAddress,
+  getContract,
+  parseAbi,
+} from 'viem';
 import { hardhat } from 'viem/chains';
+import { deployScript } from '../rocketh/deploy.js';
 
 /**
  * Transfer DEFAULT_ADMIN_ROLE from deployer to TimelockController.
@@ -62,7 +69,9 @@ export default deployScript(
 
     // Step 3: Grant DEFAULT_ADMIN_ROLE to TimelockController
     try {
-      await vaultContract.write.grantRole([DEFAULT_ADMIN_ROLE, timelockAddress], { account: deployer });
+      await vaultContract.write.grantRole([DEFAULT_ADMIN_ROLE, timelockAddress], {
+        account: deployer,
+      });
       console.log(`Granted DEFAULT_ADMIN_ROLE to ${timelockAddress}`);
     } catch (error) {
       console.error('Failed to grant DEFAULT_ADMIN_ROLE to TimelockController:', error);
@@ -78,8 +87,8 @@ export default deployScript(
     } catch (error) {
       console.error(
         `Failed to revoke DEFAULT_ADMIN_ROLE from deployer. ` +
-        `TimelockController at ${timelockAddress} already has DEFAULT_ADMIN_ROLE. ` +
-        `Manual recovery: propose revokeRole through TimelockController.`,
+          `TimelockController at ${timelockAddress} already has DEFAULT_ADMIN_ROLE. ` +
+          `Manual recovery: propose revokeRole through TimelockController.`,
       );
       throw error;
     }

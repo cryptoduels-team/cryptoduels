@@ -60,34 +60,34 @@ export function createMockFn<TArgs extends unknown[] = unknown[], TReturn = unkn
 
   spyFn.mock = mock;
 
-  spyFn.mockResolvedValue = function (value: TReturn): SpyFn<TArgs, TReturn> {
+  spyFn.mockResolvedValue = (value: TReturn): SpyFn<TArgs, TReturn> => {
     fnRef.fn = (() => Promise.resolve(value)) as (...args: TArgs) => TReturn;
     return spyFn;
   };
 
-  spyFn.mockReturnValue = function (value: TReturn): SpyFn<TArgs, TReturn> {
+  spyFn.mockReturnValue = (value: TReturn): SpyFn<TArgs, TReturn> => {
     fnRef.fn = (() => value) as (...args: TArgs) => TReturn;
     return spyFn;
   };
 
-  spyFn.mockImplementation = function (impl: (...args: TArgs) => TReturn): SpyFn<TArgs, TReturn> {
+  spyFn.mockImplementation = (impl: (...args: TArgs) => TReturn): SpyFn<TArgs, TReturn> => {
     fnRef.fn = impl;
     return spyFn;
   };
 
-  spyFn.mockResolvedValueOnce = function (value: TReturn): SpyFn<TArgs, TReturn> {
+  spyFn.mockResolvedValueOnce = (value: TReturn): SpyFn<TArgs, TReturn> => {
     if (!onceValues.has(spyFn)) onceValues.set(spyFn, []);
     onceValues.get(spyFn)!.push(value);
     return spyFn;
   };
 
-  spyFn.mockReturnValueOnce = function (value: TReturn): SpyFn<TArgs, TReturn> {
+  spyFn.mockReturnValueOnce = (value: TReturn): SpyFn<TArgs, TReturn> => {
     if (!onceValues.has(spyFn)) onceValues.set(spyFn, []);
     onceValues.get(spyFn)!.push(value);
     return spyFn;
   };
 
-  spyFn.mockRejectedValueOnce = function (err: unknown): SpyFn<TArgs, TReturn> {
+  spyFn.mockRejectedValueOnce = (err: unknown): SpyFn<TArgs, TReturn> => {
     if (!onceValues.has(spyFn)) onceValues.set(spyFn, []);
     onceValues.get(spyFn)!.push(err instanceof Error ? err : new Error(String(err)));
     return spyFn;

@@ -133,9 +133,23 @@ async function deployV2Fixture() {
   await vaultV2.write.reinitializeV2({ account: owner.account });
 
   return {
-    vault: vaultV1, vaultV2, proxyAddress: proxy.address, vaultImpl, usdc, resolver, vrfCoordinator,
-    publicClient, testClient, viem,
-    owner, operator, player1, player2, feeRON, feeTreasury, feeOps,
+    vault: vaultV1,
+    vaultV2,
+    proxyAddress: proxy.address,
+    vaultImpl,
+    usdc,
+    resolver,
+    vrfCoordinator,
+    publicClient,
+    testClient,
+    viem,
+    owner,
+    operator,
+    player1,
+    player2,
+    feeRON,
+    feeTreasury,
+    feeOps,
     outsider,
   };
 }
@@ -268,10 +282,7 @@ describe('Vault VRF Gas Formula (L2 OP Stack post-hardfork)', () => {
         vaultV2.write.setVrfGasPriceOffset([TOO_HIGH], { account: owner.account }),
         (err: unknown) => {
           const msg = err instanceof Error ? err.message : String(err);
-          assert.ok(
-            msg.includes('OffsetOutOfRange'),
-            `Expected OffsetOutOfRange, got: ${msg}`,
-          );
+          assert.ok(msg.includes('OffsetOutOfRange'), `Expected OffsetOutOfRange, got: ${msg}`);
           return true;
         },
       );
@@ -283,10 +294,7 @@ describe('Vault VRF Gas Formula (L2 OP Stack post-hardfork)', () => {
         vaultV2.write.setVrfGasPriceOffset([0n], { account: owner.account }),
         (err: unknown) => {
           const msg = err instanceof Error ? err.message : String(err);
-          assert.ok(
-            msg.includes('OffsetOutOfRange'),
-            `Expected OffsetOutOfRange, got: ${msg}`,
-          );
+          assert.ok(msg.includes('OffsetOutOfRange'), `Expected OffsetOutOfRange, got: ${msg}`);
           return true;
         },
       );
@@ -352,10 +360,10 @@ describe('Vault VRF Gas Formula (L2 OP Stack post-hardfork)', () => {
       assert.equal(before.internal, before.external);
 
       // Trigger duel + VRF callback
-      await vault.write.createDuel(
-        [player1.account.address, player2.account.address, 0, 1],
-        { account: operator.account, value: parseUnits('0.02', 18) },
-      );
+      await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+        account: operator.account,
+        value: parseUnits('0.02', 18),
+      });
       const duel = await vault.read.duels([1n]);
       await vrfCoordinator.write.fulfillRandomSeed([proxyAddress, duel[7], 0n]);
 

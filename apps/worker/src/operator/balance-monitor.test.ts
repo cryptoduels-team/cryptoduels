@@ -183,9 +183,13 @@ describe('OperatorBalanceMonitor', () => {
       monitor = new OperatorBalanceMonitor(client, OPERATOR, onTierChange);
 
       monitor.start();
-      const timer1 = (monitor as unknown as { timer: ReturnType<typeof setInterval> | null | undefined }).timer;
+      const timer1 = (
+        monitor as unknown as { timer: ReturnType<typeof setInterval> | null | undefined }
+      ).timer;
       monitor.start(); // second call
-      const timer2 = (monitor as unknown as { timer: ReturnType<typeof setInterval> | null | undefined }).timer;
+      const timer2 = (
+        monitor as unknown as { timer: ReturnType<typeof setInterval> | null | undefined }
+      ).timer;
 
       expect(timer1).toBe(timer2); // same timer reference
     });

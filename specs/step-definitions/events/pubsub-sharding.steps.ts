@@ -12,14 +12,14 @@
  * @module pubsub-sharding
  */
 
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { Given, Then, When } from '@cucumber/cucumber';
 import type { Redis } from 'ioredis';
-import { Given, When, Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { createMockPubSubSetup } from '../../support/pubsub-helpers.js';
+import type { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import { TestableSessionManager } from '../../../apps/worker/tests/bdd-session-manager.js';
-import { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { createMockPubSubSetup } from '../../support/pubsub-helpers.js';
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -80,27 +80,21 @@ Given(
   },
 );
 
-Given(
-  /un jugador "([^"]+)" conectado al worker$/,
-  function (this: BDDWorld, addr: string) {
-    const address = resolveAddress(addr);
-    const sm = this.state.shardingSM1 as TestableSessionManager;
-    if (!sm) throw new Error('SM1 not initialized');
-    const ws = createFakeSocket();
-    sm.register(address, ws);
-  },
-);
+Given(/un jugador "([^"]+)" conectado al worker$/, function (this: BDDWorld, addr: string) {
+  const address = resolveAddress(addr);
+  const sm = this.state.shardingSM1 as TestableSessionManager;
+  if (!sm) throw new Error('SM1 not initialized');
+  const ws = createFakeSocket();
+  sm.register(address, ws);
+});
 
-Given(
-  /un jugador "([^"]+)" conectado a otro worker$/,
-  function (this: BDDWorld, addr: string) {
-    const address = resolveAddress(addr);
-    const sm = this.state.shardingSM2 as TestableSessionManager;
-    if (!sm) throw new Error('SM2 not initialized');
-    const ws = createFakeSocket();
-    sm.register(address, ws);
-  },
-);
+Given(/un jugador "([^"]+)" conectado a otro worker$/, function (this: BDDWorld, addr: string) {
+  const address = resolveAddress(addr);
+  const sm = this.state.shardingSM2 as TestableSessionManager;
+  if (!sm) throw new Error('SM2 not initialized');
+  const ws = createFakeSocket();
+  sm.register(address, ws);
+});
 
 Given(
   /un jugador "([^"]+)" conectado a un tercer worker sin relacion con el evento$/,
@@ -148,16 +142,21 @@ When(
     );
 
     // Also publish directly to the per-player channel for explicit sharding verification
-    const pub = world.shardingPub as unknown as { publish: (ch: string, msg: string) => Promise<number> };
+    const pub = world.shardingPub as unknown as {
+      publish: (ch: string, msg: string) => Promise<number>;
+    };
     if (pub && typeof pub.publish === 'function') {
-      await pub.publish(channel, JSON.stringify({
-        type: 'match:found',
-        payload: {
-          player: '0x0000000000000000000000000000000000000abc',
-          gameType: 1,
-          tierId: 1,
-        },
-      }));
+      await pub.publish(
+        channel,
+        JSON.stringify({
+          type: 'match:found',
+          payload: {
+            player: '0x0000000000000000000000000000000000000abc',
+            gameType: 1,
+            tierId: 1,
+          },
+        }),
+      );
 
       // Capture that the sharded notification was sent to this specific player channel
       const captures = world.shardingNotificationCaptures as Map<string, boolean>;

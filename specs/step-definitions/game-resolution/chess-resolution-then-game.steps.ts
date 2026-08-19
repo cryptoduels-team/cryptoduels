@@ -27,15 +27,15 @@ import { Chess } from 'chess.js';
 
 const _K = {
   EXP_INVALID: '_s_exp_invalid',
-  MOVE_SEQ:    '_s_move_seq',
-  MOVE_RES:    '_s_move_result',
-  REPLAY_H:    '_s_replay_h',
+  MOVE_SEQ: '_s_move_seq',
+  MOVE_RES: '_s_move_result',
+  REPLAY_H: '_s_replay_h',
 } as const;
 
 // ── Deterministic addresses ─────────────────────────────────────────
 
-const WHITE_ADDR: `0x${string}` = '0x' + 'aa'.repeat(20) as `0x${string}`;
-const BLACK_ADDR: `0x${string}` = '0x' + 'bb'.repeat(20) as `0x${string}`;
+const WHITE_ADDR: `0x${string}` = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+const BLACK_ADDR: `0x${string}` = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
 
 // ═══════════════════════════════════════════════════════════════════════
 // 1. CHECKMATE — Scholar's Mate result
@@ -49,9 +49,11 @@ const BLACK_ADDR: `0x${string}` = '0x' + 'bb'.repeat(20) as `0x${string}`;
 Then(
   /la partida termina con victoria para P1 por checkmate/,
   function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
-    const chess  = cs._chess as Chess;
-    const result = cs._result as { winner: `0x${string}`; reason: string; replayLog: unknown } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const chess = cs._chess as Chess;
+    const result = cs._result as
+      | { winner: `0x${string}`; reason: string; replayLog: unknown }
+      | undefined;
 
     if (!chess.isCheckmate()) {
       throw new Error('Expected chess game to be in checkmate but isCheckmate() returned false');
@@ -82,20 +84,19 @@ Then(
  *     And  la partida termina en empate por stalemate
  */
 
-Then(
-  /el motor verifica que es ahogado/,
-  function (this: { state: Record<string, unknown> }) {
-    const chess  = (this.state._chess as Chess) || new Chess();
-    if (!chess.isStalemate()) {
-      throw new Error('Expected stalemate position but isStalemate() returned false. FEN: ' + chess.fen());
-    }
-  },
-);
+Then(/el motor verifica que es ahogado/, function (this: { state: Record<string, unknown> }) {
+  const chess = (this.state._chess as Chess) || new Chess();
+  if (!chess.isStalemate()) {
+    throw new Error(
+      'Expected stalemate position but isStalemate() returned false. FEN: ' + chess.fen(),
+    );
+  }
+});
 
 Then(
   /la partida termina en empate por stalemate/,
   function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     const result = cs._result as { winner: null; reason: string; drawType?: string } | undefined;
 
     if (!result) {
@@ -128,7 +129,7 @@ Then(
     // 50-move / 3-fold are both game-over conditions — just verify the
     // chess library reports the game as ended.  The specific reason is
     // asserted in the next step.
-    const cs    = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     const chess = cs._chess as Chess;
     // chess.js sets `gameOver` flag via isDraw() / isGameOver().
     if (!chess.isGameOver() && !chess.isDraw()) {
@@ -140,7 +141,7 @@ Then(
 Then(
   /la partida termina en empate por fifty_moves/,
   function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     const result = cs._result as { winner: null; reason: string; drawType?: string } | undefined;
 
     if (!result) {
@@ -149,8 +150,11 @@ Then(
 
     if (result.reason !== 'fifty_moves' && result.drawType !== 'fifty_moves') {
       throw new Error(
-        'Expected fifty_moves but got reason="' + result.reason + '" drawType="' +
-        (result.drawType ?? 'undefined') + '"',
+        'Expected fifty_moves but got reason="' +
+          result.reason +
+          '" drawType="' +
+          (result.drawType ?? 'undefined') +
+          '"',
       );
     }
   },
@@ -168,7 +172,7 @@ Then(
 Then(
   /la partida termina en empate por threefold_repetition/,
   function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     const result = cs._result as { winner: null; reason: string; drawType?: string } | undefined;
 
     if (!result) {
@@ -177,8 +181,11 @@ Then(
 
     if (result.reason !== 'threefold_repetition' && result.drawType !== 'threefold_repetition') {
       throw new Error(
-        'Expected threefold_repetition but got reason="' + result.reason + '" drawType="' +
-        (result.drawType ?? 'undefined') + '"',
+        'Expected threefold_repetition but got reason="' +
+          result.reason +
+          '" drawType="' +
+          (result.drawType ?? 'undefined') +
+          '"',
       );
     }
 
@@ -200,8 +207,10 @@ Then(
 Then(
   /la partida termina con victoria para P2 por timeout/,
   function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
-    const result = cs._result as { winner: `0x${string}`; reason: string; clockExhausted?: boolean } | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const result = cs._result as
+      | { winner: `0x${string}`; reason: string; clockExhausted?: boolean }
+      | undefined;
 
     if (!result) {
       throw new Error('Expected _result for timeout');
@@ -229,7 +238,7 @@ Then(
 Then(
   /la partida termina con victoria para P1 por resign/,
   function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     const result = cs._result as { winner: `0x${string}`; reason: string } | undefined;
 
     if (!result) {
@@ -259,10 +268,10 @@ Then(
 Then(
   /la jugada es aceptada y el tablero se actualiza/,
   function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
-    const chess  = cs._chess as Chess | undefined;
-    const log    = cs._rlog as { move: string; fen: string; ts: number }[] | undefined;
-    const seq    = cs[_K.MOVE_SEQ] as string | undefined;
+    const cs = this.state as Record<string, unknown>;
+    const chess = cs._chess as Chess | undefined;
+    const log = cs._rlog as { move: string; fen: string; ts: number }[] | undefined;
+    const seq = cs[_K.MOVE_SEQ] as string | undefined;
 
     if (!chess) {
       throw new Error('_chess not set in state');
@@ -288,16 +297,13 @@ Then(
   },
 );
 
-Then(
-  /el juego continua activo/,
-  function (this: { state: Record<string, unknown> }) {
-    const chess  = (this.state._chess as Chess) || new Chess();
-    // The game is active when NOT in checkmate, stalemate, drawn, or game over.
-    if (chess.isCheckmate() || chess.isStalemate() || chess.isDraw() || chess.isGameOver()) {
-      throw new Error('Expected game to be active but game over state detected');
-    }
-  },
-);
+Then(/el juego continua activo/, function (this: { state: Record<string, unknown> }) {
+  const chess = (this.state._chess as Chess) || new Chess();
+  // The game is active when NOT in checkmate, stalemate, drawn, or game over.
+  if (chess.isCheckmate() || chess.isStalemate() || chess.isDraw() || chess.isGameOver()) {
+    throw new Error('Expected game to be active but game over state detected');
+  }
+});
 
 // ═══════════════════════════════════════════════════════════════════════
 // 8. MOVE INVALID — rejected
@@ -311,11 +317,11 @@ Then(
 Then(
   /la jugada invalida es rechazada y el estado no cambia/,
   function (this: { state: Record<string, unknown> }) {
-    const cs     = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     const expInv = cs[_K.EXP_INVALID] as boolean | undefined;
     const result = cs[_K.MOVE_RES] as boolean | undefined;
 
-    const chess  = cs._chess as Chess;
+    const chess = cs._chess as Chess;
     const illegalMove = 'e2e9';
     let hasLegal: boolean;
     try {
@@ -324,9 +330,7 @@ Then(
       hasLegal = false;
     }
     if (hasLegal) {
-      throw new Error(
-        'Expected illegal move e2e9 to be rejected but chess.js accepted it',
-      );
+      throw new Error('Expected illegal move e2e9 to be rejected but chess.js accepted it');
     }
 
     if (!result) {
@@ -348,10 +352,7 @@ Then(
 
 Then(
   /el analisis de timing tiene CV ([\d.]+) - sospechoso true/,
-  function (
-    this: { state: Record<string, unknown> },
-    expectedCv: number,
-  ) {
+  function (this: { state: Record<string, unknown> }, expectedCv: number) {
     const intervals = this.state['_s_timings'] as number[] | undefined;
 
     if (!intervals || intervals.length === 0) {
@@ -361,9 +362,11 @@ Then(
     // CV = sample stddev / mean of intervals. All-uniform intervals produce CV ≈ 0.
     const n = intervals.length;
     const m = intervals.reduce((s, v) => s + v, 0) / n;
-    if (m === 0) { throw new Error('Expected non-zero mean interval timing'); }
+    if (m === 0) {
+      throw new Error('Expected non-zero mean interval timing');
+    }
     const variance = intervals.reduce((s, v) => s + (v - m) ** 2, 0) / n;
-    const cv = parseFloat((Math.sqrt(variance * n / (n - 1)) / m).toFixed(4));
+    const cv = parseFloat((Math.sqrt((variance * n) / (n - 1)) / m).toFixed(4));
 
     if (Math.abs(cv - expectedCv) > 0.01) {
       throw new Error('Expected CV near ' + expectedCv + ' but got ' + cv.toFixed(4));
@@ -374,7 +377,9 @@ Then(
     if (!isSuspicious) {
       throw new Error(
         'Expected CV analysis to be suspicious (CV < 0.15, moves > 15) but CV=' +
-        cv.toFixed(4) + ' moves=' + n,
+          cv.toFixed(4) +
+          ' moves=' +
+          n,
       );
     }
 
@@ -404,7 +409,9 @@ Then(
 
     const n = intervals.length;
     const m = intervals.reduce((s, v) => s + v, 0) / n;
-    if (m === 0) { throw new Error('Expected non-zero mean interval timing'); }
+    if (m === 0) {
+      throw new Error('Expected non-zero mean interval timing');
+    }
     const variance = intervals.reduce((s, v) => s + (v - m) ** 2, 0) / (n - 1);
     const cv = Math.sqrt(variance / (n - 1));
 
@@ -429,47 +436,41 @@ Then(
  *   AND  el hash del replay log es no vacio
  */
 
-Then(
-  /el hash del replay log es determinista/,
-  function (this: { state: Record<string, unknown> }) {
-    const cs   = this.state as Record<string, unknown>;
-    const log  = cs._rlog as { move: string; fen: string; ts: number }[] | undefined;
+Then(/el hash del replay log es determinista/, function (this: { state: Record<string, unknown> }) {
+  const cs = this.state as Record<string, unknown>;
+  const log = cs._rlog as { move: string; fen: string; ts: number }[] | undefined;
 
-    if (!log || log.length === 0) {
-      throw new Error('Expected replay log to be set for hash determinism check');
-    }
+  if (!log || log.length === 0) {
+    throw new Error('Expected replay log to be set for hash determinism check');
+  }
 
-    // Determinism means: same input → same output.
-    // Re-compute the hash and compare against the stored value.
-    const serialized1 = JSON.stringify(log);
-    let hash1 = 0;
-    for (let i = 0; i < serialized1.length; i++) {
-      hash1 = ((hash1 << 5) - hash1 + serialized1.charCodeAt(i)) | 0;
-    }
+  // Determinism means: same input → same output.
+  // Re-compute the hash and compare against the stored value.
+  const serialized1 = JSON.stringify(log);
+  let hash1 = 0;
+  for (let i = 0; i < serialized1.length; i++) {
+    hash1 = ((hash1 << 5) - hash1 + serialized1.charCodeAt(i)) | 0;
+  }
 
-    const serialized2 = JSON.stringify(log);
-    let hash2 = 0;
-    for (let i = 0; i < serialized2.length; i++) {
-      hash2 = ((hash2 << 5) - hash2 + serialized2.charCodeAt(i)) | 0;
-    }
+  const serialized2 = JSON.stringify(log);
+  let hash2 = 0;
+  for (let i = 0; i < serialized2.length; i++) {
+    hash2 = ((hash2 << 5) - hash2 + serialized2.charCodeAt(i)) | 0;
+  }
 
-    if (hash1 !== hash2) {
-      throw new Error('Replay hash is NOT deterministic: re-computation differs');
-    }
-    // Hash is deterministic — same input always produces same output.
-  },
-);
+  if (hash1 !== hash2) {
+    throw new Error('Replay hash is NOT deterministic: re-computation differs');
+  }
+  // Hash is deterministic — same input always produces same output.
+});
 
-Then(
-  /el hash del replay log es no vacio/,
-  function (this: { state: Record<string, unknown> }) {
-    const cs = this.state as Record<string, unknown>;
-    const log = cs._rlog as { move: string; fen: string; ts: number }[] | undefined;
-    if (!log || log.length === 0) {
-      throw new Error('Expected replay log to be non-empty');
-    }
-  },
-);
+Then(/el hash del replay log es no vacio/, function (this: { state: Record<string, unknown> }) {
+  const cs = this.state as Record<string, unknown>;
+  const log = cs._rlog as { move: string; fen: string; ts: number }[] | undefined;
+  if (!log || log.length === 0) {
+    throw new Error('Expected replay log to be non-empty');
+  }
+});
 
 // ═══════════════════════════════════════════════════════════════════════
 // 12. INSUFFICIENT MATERIAL — King vs King
@@ -484,7 +485,7 @@ Then(
 Then(
   /el resultado es "([^"]*)" por insufficient_material/,
   function (this: { state: Record<string, unknown> }, _expectedResult: string) {
-    const cs     = this.state as Record<string, unknown>;
+    const cs = this.state as Record<string, unknown>;
     const result = cs._result as { winner: null; reason: string; drawType?: string } | undefined;
 
     if (!result) {
@@ -501,8 +502,11 @@ Then(
 
     // Known draw reasons from chess.js that imply insufficient material.
     const drawReasons = [
-      'stalemate', 'fifty_moves', 'threefold_repetition',
-      'insufficient_material', 'draw',
+      'stalemate',
+      'fifty_moves',
+      'threefold_repetition',
+      'insufficient_material',
+      'draw',
     ];
     if (drawReasons.includes(result.reason)) {
       return;
@@ -510,7 +514,10 @@ Then(
 
     throw new Error(
       'Expected result = "draw" by insufficient_material but got reason="' +
-      result.reason + '" drawType="' + (result.drawType ?? 'undefined') + '"',
+        result.reason +
+        '" drawType="' +
+        (result.drawType ?? 'undefined') +
+        '"',
     );
   },
 );
@@ -525,16 +532,19 @@ Then(
     // Accept either a result flag or an onChainCall with refund semantics.
     if (cs._result) {
       const result = cs._result as { reason: string } | undefined;
-      if (!result) { throw new Error('Expected _result for refund assertion'); }
+      if (!result) {
+        throw new Error('Expected _result for refund assertion');
+      }
       // Draw reasons imply fee = 0 by convention.
       const drawReasons = [
-        'insufficient_material', 'stalemate', 'fifty_moves',
-        'threefold_repetition', 'draw_agreement',
+        'insufficient_material',
+        'stalemate',
+        'fifty_moves',
+        'threefold_repetition',
+        'draw_agreement',
       ];
       if (!drawReasons.includes(result.reason)) {
-        throw new Error(
-          'Expected refund for draw reason but got reason="' + result.reason + '"',
-        );
+        throw new Error('Expected refund for draw reason but got reason="' + result.reason + '"');
       }
     }
   },

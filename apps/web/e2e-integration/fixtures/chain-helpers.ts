@@ -16,7 +16,7 @@
  *   this as the runtime verification of fund safety.
  */
 
-import { type Address, type PublicClient, createPublicClient, formatUnits, http } from 'viem';
+import { type Address, createPublicClient, formatUnits, http, type PublicClient } from 'viem';
 import { erc20Abi, vaultBalancesAbi } from './chain-abis';
 
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
@@ -37,9 +37,7 @@ export function getAddresses(): { vault: Address; usdc: Address; vrf: Address; r
   const required = ['VAULT_ADDRESS', 'USDC_ADDRESS', 'VRF_ADDRESS', 'RESOLVER_ADDRESS'];
   for (const name of required) {
     if (!process.env[name]) {
-      throw new Error(
-        `Missing ${name} — globalSetup must write .env.integration before tests run`,
-      );
+      throw new Error(`Missing ${name} — globalSetup must write .env.integration before tests run`);
     }
   }
   return {

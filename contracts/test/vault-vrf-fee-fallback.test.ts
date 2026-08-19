@@ -57,9 +57,9 @@ const V5_ABI = [
   },
 ] as const;
 
-const DEFAULT_FALLBACK = parseEther('0.05');  // 0.05 RON — covers Saigon real fee (~0.036) + ~40% buffer
-const MIN_FALLBACK = parseEther('0.001');     // 0.001 RON floor
-const MAX_FALLBACK = parseEther('1');         // 1 RON ceiling
+const DEFAULT_FALLBACK = parseEther('0.05'); // 0.05 RON — covers Saigon real fee (~0.036) + ~40% buffer
+const MIN_FALLBACK = parseEther('0.001'); // 0.001 RON floor
+const MAX_FALLBACK = parseEther('1'); // 1 RON ceiling
 
 // Fixture: fresh deploy (no reinitializeV5 called — caller decides).
 async function deployBaseFixture() {
@@ -310,7 +310,9 @@ describe('Vault VRF Fee Fallback (V5)', () => {
         .filter((e) => e?.eventName === 'VrfFeeFallbackUpdated');
 
       assert.equal(events.length, 1);
-      const ev = events[0] as { args: { oldFallback: bigint; newFallback: bigint; admin: `0x${string}` } };
+      const ev = events[0] as {
+        args: { oldFallback: bigint; newFallback: bigint; admin: `0x${string}` };
+      };
       assert.equal(ev.args.oldFallback, DEFAULT_FALLBACK);
       assert.equal(ev.args.newFallback, newFallback);
       assert.equal(ev.args.admin.toLowerCase(), owner.account.address.toLowerCase());
@@ -322,10 +324,7 @@ describe('Vault VRF Fee Fallback (V5)', () => {
         vaultV5.write.setVrfFeeFallback([0n], { account: owner.account }),
         (err: unknown) => {
           const msg = err instanceof Error ? err.message : String(err);
-          assert.ok(
-            msg.includes('FallbackOutOfRange'),
-            `Expected FallbackOutOfRange, got: ${msg}`,
-          );
+          assert.ok(msg.includes('FallbackOutOfRange'), `Expected FallbackOutOfRange, got: ${msg}`);
           return true;
         },
       );
@@ -337,10 +336,7 @@ describe('Vault VRF Fee Fallback (V5)', () => {
         vaultV5.write.setVrfFeeFallback([parseEther('2')], { account: owner.account }),
         (err: unknown) => {
           const msg = err instanceof Error ? err.message : String(err);
-          assert.ok(
-            msg.includes('FallbackOutOfRange'),
-            `Expected FallbackOutOfRange, got: ${msg}`,
-          );
+          assert.ok(msg.includes('FallbackOutOfRange'), `Expected FallbackOutOfRange, got: ${msg}`);
           return true;
         },
       );
@@ -380,7 +376,11 @@ describe('Vault VRF Fee Fallback (V5)', () => {
 
       // Slot 17 = vrfFeeFallback (set to DEFAULT_FALLBACK by reinitializeV5 in fixture)
       const fallback = await vaultV5.read.vrfFeeFallback();
-      assert.equal(fallback, DEFAULT_FALLBACK, 'slot 17 (vrfFeeFallback) must equal DEFAULT_FALLBACK');
+      assert.equal(
+        fallback,
+        DEFAULT_FALLBACK,
+        'slot 17 (vrfFeeFallback) must equal DEFAULT_FALLBACK',
+      );
     });
   });
 });

@@ -149,9 +149,19 @@ async function deployV3Fixture() {
   await vault.write.deposit([parseUnits('100', 6)], { account: player2.account });
 
   return {
-    vault, vaultV3, proxyAddress: proxy.address, usdc, vrfCoordinator,
-    publicClient, testClient, viem,
-    owner, operator, player1, player2, outsider,
+    vault,
+    vaultV3,
+    proxyAddress: proxy.address,
+    usdc,
+    vrfCoordinator,
+    publicClient,
+    testClient,
+    viem,
+    owner,
+    operator,
+    player1,
+    player2,
+    outsider,
   };
 }
 
@@ -171,8 +181,16 @@ async function withStuckInDuelFixture() {
   const slotA = inDuelSlotFor(base.player1.account.address);
   const slotB = inDuelSlotFor(base.player2.account.address);
   const TRUE_VALUE = toHex(1n, { size: 32 }); // bool true in 32-byte slot
-  await base.testClient.setStorageAt({ address: base.proxyAddress, index: slotA, value: TRUE_VALUE });
-  await base.testClient.setStorageAt({ address: base.proxyAddress, index: slotB, value: TRUE_VALUE });
+  await base.testClient.setStorageAt({
+    address: base.proxyAddress,
+    index: slotA,
+    value: TRUE_VALUE,
+  });
+  await base.testClient.setStorageAt({
+    address: base.proxyAddress,
+    index: slotB,
+    value: TRUE_VALUE,
+  });
 
   return { ...base, duelId: 1n };
 }
@@ -205,7 +223,9 @@ describe('Vault V3 — forceClearInDuel admin recovery', () => {
   it('F.2 — non-admin caller is rejected (AccessControl)', async () => {
     const { vaultV3, outsider, player1, duelId } = await withStuckInDuelFixture();
     await assert.rejects(
-      vaultV3.write.forceClearInDuel([player1.account.address, duelId], { account: outsider.account }),
+      vaultV3.write.forceClearInDuel([player1.account.address, duelId], {
+        account: outsider.account,
+      }),
       (err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
         assert.ok(
@@ -221,7 +241,9 @@ describe('Vault V3 — forceClearInDuel admin recovery', () => {
     const { vaultV3, owner, outsider, duelId } = await withStuckInDuelFixture();
     // outsider is never in any duel.
     await assert.rejects(
-      vaultV3.write.forceClearInDuel([outsider.account.address, duelId], { account: owner.account }),
+      vaultV3.write.forceClearInDuel([outsider.account.address, duelId], {
+        account: owner.account,
+      }),
       (err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
         assert.ok(msg.includes('ForceClearNotInDuel'), `Expected ForceClearNotInDuel, got: ${msg}`);
@@ -236,7 +258,10 @@ describe('Vault V3 — forceClearInDuel admin recovery', () => {
       vaultV3.write.forceClearInDuel([player1.account.address, 0n], { account: owner.account }),
       (err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
-        assert.ok(msg.includes('ForceClearInvalidDuelId'), `Expected ForceClearInvalidDuelId, got: ${msg}`);
+        assert.ok(
+          msg.includes('ForceClearInvalidDuelId'),
+          `Expected ForceClearInvalidDuelId, got: ${msg}`,
+        );
         return true;
       },
     );
@@ -248,7 +273,10 @@ describe('Vault V3 — forceClearInDuel admin recovery', () => {
       vaultV3.write.forceClearInDuel([player1.account.address, 999n], { account: owner.account }),
       (err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
-        assert.ok(msg.includes('ForceClearInvalidDuelId'), `Expected ForceClearInvalidDuelId, got: ${msg}`);
+        assert.ok(
+          msg.includes('ForceClearInvalidDuelId'),
+          `Expected ForceClearInvalidDuelId, got: ${msg}`,
+        );
         return true;
       },
     );
@@ -259,11 +287,17 @@ describe('Vault V3 — forceClearInDuel admin recovery', () => {
       await withStuckInDuelFixture();
     // Fabricate inDuel[outsider]=true so we bypass F.3's NotInDuel guard.
     const slot = inDuelSlotFor(outsider.account.address);
-    await testClient.setStorageAt({ address: proxyAddress, index: slot, value: toHex(1n, { size: 32 }) });
+    await testClient.setStorageAt({
+      address: proxyAddress,
+      index: slot,
+      value: toHex(1n, { size: 32 }),
+    });
     assert.equal(await vault.read.inDuel([outsider.account.address]), true);
 
     await assert.rejects(
-      vaultV3.write.forceClearInDuel([outsider.account.address, duelId], { account: owner.account }),
+      vaultV3.write.forceClearInDuel([outsider.account.address, duelId], {
+        account: owner.account,
+      }),
       (err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
         assert.ok(
@@ -345,10 +379,10 @@ describe('Vault V3 — forceClearInDuel admin recovery', () => {
     });
 
     // 2. New legitimate duel — createDuel writes lastActiveDuelId[player1] = newDuelId (2).
-    await vault.write.createDuel(
-      [player1.account.address, player2.account.address, 0, 1],
-      { account: operator.account, value: parseUnits('0.02', 18) },
-    );
+    await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+      account: operator.account,
+      value: parseUnits('0.02', 18),
+    });
     assert.equal(await vault.read.inDuel([player1.account.address]), true);
 
     // 3. Admin tries replay with the OLD terminal duelId. Must revert.
@@ -387,7 +421,11 @@ describe('Vault V3 — forceClearInDuel admin recovery', () => {
         LAST_ACTIVE_SLOT,
       ]),
     );
-    await testClient.setStorageAt({ address: proxyAddress, index: slot, value: toHex(0n, { size: 32 }) });
+    await testClient.setStorageAt({
+      address: proxyAddress,
+      index: slot,
+      value: toHex(0n, { size: 32 }),
+    });
 
     // Sanity: lastActiveDuelId[player1] is now 0 and inDuel is still true.
     assert.equal(await vault.read.inDuel([player1.account.address]), true);

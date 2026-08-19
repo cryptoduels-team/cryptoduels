@@ -116,7 +116,10 @@ export function evaluateFile({ filePath, currentLoc, baselineLoc }) {
  */
 export function parsePrePushStdin(stdin) {
   if (!stdin || stdin.trim().length === 0) return [];
-  const lines = stdin.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = stdin
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   const refs = [];
   for (const line of lines) {
     const parts = line.split(/\s+/);
@@ -157,9 +160,7 @@ function git(args) {
     if (err && typeof err === 'object' && 'status' in err && err.status === 128) {
       return ''; // expected — path/ref not present at this revision
     }
-    process.stderr.write(
-      `check-file-size: git ${args.join(' ')} failed: ${err?.message ?? err}\n`,
-    );
+    process.stderr.write(`check-file-size: git ${args.join(' ')} failed: ${err?.message ?? err}\n`);
     return '';
   }
 }
@@ -188,19 +189,20 @@ function locInWorkingTree(filePath) {
 
 /** Files changed between two refs, excluding deletes. */
 function filesChangedBetween(fromRef, toRef) {
-  const out = git([
-    'diff',
-    '--name-only',
-    '--diff-filter=ACMR',
-    `${fromRef}...${toRef}`,
-  ]);
-  return out.split('\n').map((s) => s.trim()).filter(Boolean);
+  const out = git(['diff', '--name-only', '--diff-filter=ACMR', `${fromRef}...${toRef}`]);
+  return out
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 /** Files in a single commit/ref (used when pushing a brand-new branch). */
 function filesInRef(sha) {
   const out = git(['ls-tree', '-r', '--name-only', sha]);
-  return out.split('\n').map((s) => s.trim()).filter(Boolean);
+  return out
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 function formatBlock(results) {
@@ -214,9 +216,8 @@ function formatBlock(results) {
     '',
   ];
   for (const r of crossed) {
-    const delta = r.baselineLoc === null
-      ? '(new file)'
-      : `(was ${r.baselineLoc} → now ${r.currentLoc})`;
+    const delta =
+      r.baselineLoc === null ? '(new file)' : `(was ${r.baselineLoc} → now ${r.currentLoc})`;
     lines.push(`  - ${r.filePath}: ${r.currentLoc} LoC ${delta}`);
   }
   lines.push('');
@@ -270,21 +271,25 @@ function evaluatePrePush(stdin) {
 function evaluateFallback() {
   const base = defaultRemoteHead();
   const changed = filesChangedBetween(base, 'HEAD');
-  return changed.map((path) => {
-    const currentLoc = locInWorkingTree(path);
-    if (currentLoc === null) return null;
-    const baselineLoc = locAtSha(base, path);
-    return evaluateFile({ filePath: path, currentLoc, baselineLoc });
-  }).filter(Boolean);
+  return changed
+    .map((path) => {
+      const currentLoc = locInWorkingTree(path);
+      if (currentLoc === null) return null;
+      const baselineLoc = locAtSha(base, path);
+      return evaluateFile({ filePath: path, currentLoc, baselineLoc });
+    })
+    .filter(Boolean);
 }
 
 /** Manual mode — evaluate the given paths against the working tree LoC. */
 function evaluateManual(paths) {
-  return paths.map((path) => {
-    const currentLoc = locInWorkingTree(path);
-    if (currentLoc === null) return null;
-    return evaluateFile({ filePath: path, currentLoc, baselineLoc: null });
-  }).filter(Boolean);
+  return paths
+    .map((path) => {
+      const currentLoc = locInWorkingTree(path);
+      if (currentLoc === null) return null;
+      return evaluateFile({ filePath: path, currentLoc, baselineLoc: null });
+    })
+    .filter(Boolean);
 }
 
 /**

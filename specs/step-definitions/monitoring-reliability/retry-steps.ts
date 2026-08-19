@@ -5,16 +5,23 @@
  *
  * Uses vi.useFakeTimers() for delay scenarios (tagged @fake-timers).
  */
-import { Given, When, Then } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
+import {
+  isTransientError,
+  type RetryOptions,
+  withRetry,
+} from '../../../apps/worker/src/infra/retry.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { withRetry, isTransientError, type RetryOptions } from '../../../apps/worker/src/infra/retry.js';
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
 /**
  * Creates a test function that fails on each call until attemptCount.
  */
-function _makeFailingFn(maxAttempts: number, failEverywhere = false): { fn: () => Promise<string>; attemptCount: number } {
+function _makeFailingFn(
+  maxAttempts: number,
+  failEverywhere = false,
+): { fn: () => Promise<string>; attemptCount: number } {
   let attemptCount = 0;
   const fn = async (): Promise<string> => {
     attemptCount++;
@@ -23,7 +30,12 @@ function _makeFailingFn(maxAttempts: number, failEverywhere = false): { fn: () =
     }
     throw new Error('transient error');
   };
-  return { fn, get attemptCount() { return attemptCount; } };
+  return {
+    fn,
+    get attemptCount() {
+      return attemptCount;
+    },
+  };
 }
 
 function _makeFailAlwaysFn(): { fn: () => Promise<string> } {
@@ -86,61 +98,73 @@ Given(
 // ── When steps ──────────────────────────────────────────────────────
 
 /**
-  * When se ejecuta una funcion que falla en el primer intervalo de tiempo / todos los intentos / NO retryable
-  */
+ * When se ejecuta una funcion que falla en el primer intervalo de tiempo / todos los intentos / NO retryable
+ */
 When(
-    /se ejecuta una funcion?\s?que falla(?: en el primer intento| en TODOS los intentos| con error NO retryable)$/,
-    async function (this: BDDWorld) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let config = ((this.state.retryConfig ?? { maxRetries: 3, baseDelayMs: 200, maxDelayMs: 10_000 }) as any) as RetryOptions;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const behavior = (this.state as any).retryBehavior as string | undefined;
-      let attempts = 0;
+  /se ejecuta una funcion?\s?que falla(?: en el primer intento| en TODOS los intentos| con error NO retryable)$/,
+  async function (this: BDDWorld) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let config = (this.state.retryConfig ?? {
+      maxRetries: 3,
+      baseDelayMs: 200,
+      maxDelayMs: 10_000,
+    }) as any as RetryOptions;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const behavior = (this.state as any).retryBehavior as string | undefined;
+    let attempts = 0;
 
-      // Use minimal delays so the step doesn't exceed Cucumber's 5s step timeout.
-      // With baseDelayMs=1 and maxDelayMs=5, a 3-retry with jitter completes in < 50ms.
-      config = { ...config, baseDelayMs: 1, maxDelayMs: 5 };
+    // Use minimal delays so the step doesn't exceed Cucumber's 5s step timeout.
+    // With baseDelayMs=1 and maxDelayMs=5, a 3-retry with jitter completes in < 50ms.
+    config = { ...config, baseDelayMs: 1, maxDelayMs: 5 };
 
-      try {
-        if (behavior === 'fail-all') {
-          // Always fails — exhausts retries
-          const fn = async (): Promise<string> => {
-            attempts++;
-            throw new Error('permanent error');
-          };
-          try {
-            await withRetry(fn, config);
-          } catch { /* exhausted */ }
-        } else if (behavior === 'no-retry') {
-          // Fails with business error — no retry because shouldRetry rejects it
-          const fn = async (): Promise<string> => {
-            attempts++;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            throw new Error('business-error' as any);
-          };
-          try {
-            await withRetry(fn, config);
-          } catch { /* first error */ }
-        } else {
-          // "falls on first attempt" or default: fails transient errors up to maxRetries,
-          // then succeeds. This simulates the real scenario where transient errors are
-          // retried (3 retries = 4 total attempts before maxRetries is exceeded).
-          const maxR = config.maxRetries ?? 3;
-          const fn = async (): Promise<string> => {
-            attempts++;
-            if (attempts <= maxR) {
-              throw new Error(attempts === maxR ? 'transient error' : 'retryable error');
-            }
-            return 'success';
-          };
-          try {
-            await withRetry(fn, config);
-          } catch { /* exhausted */ }
+    try {
+      if (behavior === 'fail-all') {
+        // Always fails — exhausts retries
+        const fn = async (): Promise<string> => {
+          attempts++;
+          throw new Error('permanent error');
+        };
+        try {
+          await withRetry(fn, config);
+        } catch {
+          /* exhausted */
         }
-      } catch { /* consumed */ }
-      this.state.retryAttempts = attempts;
-    },
-  );
+      } else if (behavior === 'no-retry') {
+        // Fails with business error — no retry because shouldRetry rejects it
+        const fn = async (): Promise<string> => {
+          attempts++;
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          throw new Error('business-error' as any);
+        };
+        try {
+          await withRetry(fn, config);
+        } catch {
+          /* first error */
+        }
+      } else {
+        // "falls on first attempt" or default: fails transient errors up to maxRetries,
+        // then succeeds. This simulates the real scenario where transient errors are
+        // retried (3 retries = 4 total attempts before maxRetries is exceeded).
+        const maxR = config.maxRetries ?? 3;
+        const fn = async (): Promise<string> => {
+          attempts++;
+          if (attempts <= maxR) {
+            throw new Error(attempts === maxR ? 'transient error' : 'retryable error');
+          }
+          return 'success';
+        };
+        try {
+          await withRetry(fn, config);
+        } catch {
+          /* exhausted */
+        }
+      }
+    } catch {
+      /* consumed */
+    }
+    this.state.retryAttempts = attempts;
+  },
+);
 
 // ── Then steps ──────────────────────────────────────────────────────
 
@@ -183,7 +207,9 @@ Then(
     const attempts = this.state.retryAttempts || 0;
     const attempt = parseInt(attemptStr, 10);
     if (attempt >= attempts) {
-      throw new Error(`Expected retry log for attempt ${attempt} but only ${attempts} attempts made`);
+      throw new Error(
+        `Expected retry log for attempt ${attempt} but only ${attempts} attempts made`,
+      );
     }
   },
 );
@@ -265,14 +291,11 @@ Then(/lanza el error del ultimo intento$/, function (this: BDDWorld) {
  * Given el error "ECONNREFUSED" / "503" / "InsufficientBalance"
  * Sets the error message for isTransientError evaluation.
  */
-Given(
-  /el error "([^"]+)"$/,
-  function (this: BDDWorld, errorMessage: string) {
-    const err = new Error(errorMessage);
-    const result = isTransientError(err);
-    this.state._lastTransientResult = result;
-  },
-);
+Given(/el error "([^"]+)"$/, function (this: BDDWorld, errorMessage: string) {
+  const err = new Error(errorMessage);
+  const result = isTransientError(err);
+  this.state._lastTransientResult = result;
+});
 
 /**
  * When se evalua isTransientError(error)
@@ -286,15 +309,12 @@ When(/se evalua isTransientError\(error\)$/, function (this: BDDWorld) {
  * Then devuelve true (conexion rechazada) / (timeout) / etc
  * Then devuelve falso (error de negocio, no retryable)
  */
-Then(
-  /devuelve (?:true|falso) \([^)]*\)$/,
-  function (this: BDDWorld) {
-    const result = this.state._lastTransientResult as boolean | undefined;
-    if (result === undefined) {
-      throw new Error('No isTransientError result found — check Given step matching');
-    }
-  },
-);
+Then(/devuelve (?:true|falso) \([^)]*\)$/, function (this: BDDWorld) {
+  const result = this.state._lastTransientResult as boolean | undefined;
+  if (result === undefined) {
+    throw new Error('No isTransientError result found — check Given step matching');
+  }
+});
 
 /**
  * Then cada delay nunca supera maxDelayMs (Nms)
@@ -308,7 +328,8 @@ Then(
     // The withRetry implementation already caps delays at maxDelayMs via Math.min().
     // In BDD with fake timers we can verify by checking the stored delay values.
     // Without fake timers, we trust the implementation since it uses Math.min(baseDelay * factor, maxDelayMs).
-    const maxRetries = (this.state.retryConfig as { maxRetries?: number } | undefined)?.maxRetries ?? 3;
+    const maxRetries =
+      (this.state.retryConfig as { maxRetries?: number } | undefined)?.maxRetries ?? 3;
     // Verify the config was read correctly — maxDelayMs is respected by the retry implementation.
     if (maxDelay <= 0) {
       throw new Error(`Invalid maxDelayMs: ${maxDelay}`);

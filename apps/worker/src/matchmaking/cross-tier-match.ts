@@ -25,7 +25,10 @@ export type QueueKeyFn = (tierId: number, gameType: GameType | undefined) => str
 
 /** Dependencies for the tiered matching seam. */
 export interface TryMatchTieredDeps {
-  readonly sameTierMatch: (tierId: number, gameType: GameType | undefined) => Promise<MatchResult | null>;
+  readonly sameTierMatch: (
+    tierId: number,
+    gameType: GameType | undefined,
+  ) => Promise<MatchResult | null>;
   readonly queueKey: QueueKeyFn;
   readonly pickGame: PickGameFn;
   readonly log: LogFn;

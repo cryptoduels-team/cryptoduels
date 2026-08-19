@@ -1,12 +1,8 @@
 'use client';
 
-import type { RowData } from '@tanstack/table-core';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
-import {
-  flexRender,
-  stockFeatures,
-  useTable,
-} from '@tanstack/react-table';
+import { flexRender, stockFeatures, useTable } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/table-core';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
