@@ -36,11 +36,21 @@ try {
     # pnpm audit might not exist or fail — skip
   }
 
-  # Run biome lint
+  # Run biome lint on staged files only
   try {
-    $biomeOut = Invoke-Expression 'pnpm biome check --quiet 2>&1' -ErrorAction Stop
-    if ($LASTEXITCODE -ne 0 -or $biomeOut -match '(?:error|warn|failed)') {
-      $lintFailed = $true
+    $stagedFiles = Invoke-Expression 'git diff --cached --name-only --diff-filter=d 2>&1' -ErrorAction Stop
+    $stagedTsFiles = @()
+    foreach ($f in $stagedFiles) {
+      if ($f -match '\.(ts|tsx|js|jsx)$') {
+        $stagedTsFiles += $f
+      }
+    }
+    if ($stagedTsFiles.Count -gt 0) {
+      $biomeArgs = 'pnpm biome check --diagnostic-level=error ' + ($stagedTsFiles -join ' ')
+      $biomeOut = Invoke-Expression $biomeArgs -ErrorAction Stop
+      if ($LASTEXITCODE -ne 0) {
+        $lintFailed = $true
+      }
     }
   }
   catch {

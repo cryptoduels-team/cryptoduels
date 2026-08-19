@@ -28,21 +28,25 @@
   },
   "files": {
     "includes": [
-      "**",
-      "!**/node_modules",
+      "apps/**/*.{ts,tsx,js,jsx}",
+      "packages/**/*.{ts,tsx,js,jsx}",
+      "specs/**/*.ts",
+      "scripts/**/*.ts",
+      "scripts/**/*.js",
       "!**/.next",
       "!**/dist",
+      "!**/node_modules",
+      "!**/playwright-report",
+      "!**/.stryker-tmp",
       "!**/contracts/artifacts",
       "!**/contracts/cache",
       "!**/contracts/typechain-types",
       "!**/contracts/generated",
-      "!**/.turbo",
       "!**/coverage",
-      "!**/*.pen",
-      "!**/playwright-report",
-      "!**/.opencode/skills",
-      "!**/.opencode/plugins",
-      "!**/tokens/theme.css"
+      "!**/.next",
+      "!**/next-env.d.ts",
+      "!**/e2e-integration",
+      "!**/specs/tmp-*"
     ]
   }
 }

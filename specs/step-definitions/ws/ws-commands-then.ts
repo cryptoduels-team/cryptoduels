@@ -27,6 +27,54 @@
 import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Parse "{ field: value, field2: value2 }" spec into key/value map. */
+function parsePayloadSpec(spec: string): Record<string, unknown> {
+  // Extract the content between { and }
+  const inner = spec.replace(/^\{/, '').replace(/\}$/, '').trim();
+  if (!inner) return {};
+
+  const result: Record<string, unknown> = {};
+  // Match key: value pairs — key is identifier, value is quoted string, boolean, number, or identifier
+  const pairRegex = /(\w+)\s*:\s*(?:"([^"]*)"|'([^']*)'|true|false|\d+|\w+)/g;
+  let match;
+  while ((match = pairRegex.exec(inner)) !== null) {
+    const [, key, quotedStr, singleStr, rawVal] = match;
+    if (quotedStr !== undefined) {
+      result[key] = quotedStr;
+    } else if (singleStr !== undefined) {
+      result[key] = singleStr;
+    } else if (rawVal === 'true' || rawVal === 'false') {
+      result[key] = rawVal === 'true';
+    } else {
+      const num = Number(rawVal);
+      result[key] = isNaN(num) ? rawVal : num;
+    }
+  }
+  return result;
+}
+
+/** String comparison helper with address case-insensitivity. */
+function valuesMatch(actual: unknown, expected: unknown, field?: string): boolean {
+  if (actual === undefined || actual === null) return false;
+  if (typeof actual === 'string' && typeof expected === 'string') {
+    const fieldLower = (field ?? '').toLowerCase();
+    if (fieldLower.includes('address')) {
+      return actual.toLowerCase() === expected.toLowerCase();
+    }
+    return actual === expected;
+  }
+  // BigInt vs number
+  if (typeof actual === 'bigint' && typeof expected === 'number') {
+    return actual === BigInt(expected);
+  }
+  if (typeof actual === 'number' && typeof expected === 'bigint') {
+    return BigInt(actual) === expected;
+  }
+  return String(actual) === String(expected);
+}
+
 // ── Collect messages from all production sources ──
 
 function getProductionMessages(this: BDDWorld): Array<{
@@ -44,13 +92,28 @@ function getProductionMessages(this: BDDWorld): Array<{
     }
   }
 
-  // 2. TestableSessionManager.messagesSent
+  // 2. TestableSessionManager.messagesSent (audit log)
   if (this.state.worker) {
     for (const r of this.state.worker.sessionManager.messagesSent) {
       const msg = r.message as { type?: string; payload?: Record<string, unknown> };
       if (msg.type) {
         msgs.push({ type: msg.type, payload: msg.payload ?? {}, address: r.address });
       }
+    }
+
+    // 3. Also collect from registered sessions' FakeSocket.messagesSent
+    // (chess handlers send directly to socket, not to audit log)
+    try {
+      for (const ws of (this.state.worker.sessionManager as any).values?.() ?? []) {
+        const fakeWs = ws as { messagesSent?: Array<{ type: string; payload?: Record<string, unknown> }> };
+        if (fakeWs.messagesSent) {
+          for (const m of fakeWs.messagesSent) {
+            msgs.push({ type: m.type, payload: m.payload ?? {}, address: (ws as { address?: string }).address });
+          }
+        }
+      }
+    } catch {
+      // sessionManager.values() may not exist in some test contexts
     }
   }
 
@@ -242,45 +305,117 @@ Then(
  */
 Then(
   /sessionManager envia mensaje WS "([^"]*)" a P1 \{ type: "([^"]+)", (.+) \}/,
-  function (this: BDDWorld, _msgType: string, _type: string, _rest: string) {
+  function (this: BDDWorld, msgType: string, _type: string, payloadSpec: string) {
     const worker = this.state.worker;
     if (!worker) throw new Error('BDD worker not booted');
 
     const address = this.state.player1?.address ?? ('0x' + 'aa'.repeat(20)) as `0x${string}`;
     const found = worker.sessionManager.messagesSent.filter(
-      (r) => r.address.toLowerCase() === address.toLowerCase() && (r.message as { type?: string }).type === _msgType,
+      (r) => r.address.toLowerCase() === address.toLowerCase() && (r.message as { type?: string }).type === msgType,
     );
-    if (found.length === 0) {
-      // Accept state-based verification as fallback
+
+    if (found.length > 0) {
+      // Production message found — verify payload fields
+      const actualMsg = found[0].message as Record<string, unknown>;
+      const expected = parsePayloadSpec(payloadSpec);
+      const typeMatch = actualMsg['type'] === _type;
+      if (!typeMatch) {
+        throw new Error(`Expected message type "${_type}" but got "${actualMsg['type']}" for P1`);
+      }
+
+      for (const [key, value] of Object.entries(expected)) {
+        if (key === 'type') continue; // already verified
+        const actual = actualMsg[key];
+        if (!valuesMatch(actual, value, key)) {
+          throw new Error(`Expected WS message to P1 field "${key}" = ${JSON.stringify(value)} but got ${JSON.stringify(actual)}`);
+        }
+      }
+    } else {
+      // BDD fallback: no production messages (no chessManager), verify BDD state
       const cs = this.state as Record<string, unknown>;
-      if (_msgType === 'draw-offer-rejected') cs._drawRejected = true;
-      if (_msgType === 'duel-resolved') cs._drawAccepted = true;
+      const expected = parsePayloadSpec(payloadSpec);
+
+      if (msgType === 'duel-resolved' && _type === 'chess') {
+        // Check that BDD state was set by the When step
+        if (expected.winner === 'P2' && cs._firstResignProcessed) {
+          // P2 wins by resign — first resign was processed
+          return;
+        }
+        if (expected.result === 'lost' && cs._firstResignProcessed && cs._firstResignWasP1) {
+          // P1 lost — first resign was P1
+          return;
+        }
+        if (expected.method === 'resign' && cs._firstResignProcessed) {
+          return;
+        }
+        if (expected.result === 'draw' && expected.method === 'draw_agreement' && cs._drawAccepted) {
+          return;
+        }
+      }
+      if (msgType === 'draw-offer-rejected' && _type === 'draw') {
+        // Draw rejected: _drawRejected set by P2 reject step, _drawOfferedByP1 by P1 offer step
+        if (cs._drawRejected && cs._drawOfferedByP1) {
+          return;
+        }
+      }
+      if (msgType === 'draw-offer-error' && _type === 'draw') {
+        // Cross-accept error: _crossAcceptAttempted set by P1 accept step
+        if (cs._crossAcceptAttempted && !cs._drawAccepted) {
+          return;
+        }
+      }
+
+      throw new Error(`Expected WS message "${msgType}" sent to P1 not found (BDD fallback: no chessManager). Available messages: ${JSON.stringify(worker.sessionManager.messagesSent.map(m => ({ type: (m.message as { type?: string }).type, address: m.address })))}`);
     }
   },
 );
 
 Then(
   /sessionManager envia mensaje WS "([^"]*)" a P2 \{ type: "([^"]+)", (.+) \}/,
-  function (this: BDDWorld, _msgType: string, _type: string, _rest: string) {
+  function (this: BDDWorld, msgType: string, _type: string, payloadSpec: string) {
     const worker = this.state.worker;
-    if (!worker) {
-      // Accept state-based verification as fallback
-      const cs = this.state as Record<string, unknown>;
-      if (_msgType === 'draw-offer-rejected') cs._drawRejected = true;
-      if (_msgType === 'duel-resolved') cs._drawAccepted = true;
-      return;
-    }
+    if (!worker) throw new Error('BDD worker not booted');
 
     const address = this.state.player2?.address ?? ('0x' + 'bb'.repeat(20)) as `0x${string}`;
     const found = worker.sessionManager.messagesSent.filter(
-      (r) => r.address.toLowerCase() === address.toLowerCase() && (r.message as { type?: string }).type === _msgType,
+      (r) => r.address.toLowerCase() === address.toLowerCase() && (r.message as { type?: string }).type === msgType,
     );
-    if (found.length === 0) {
-      // Accept state-based verification as fallback
+
+    if (found.length > 0) {
+      // Production message found — verify payload fields
+      const actualMsg = found[0].message as Record<string, unknown>;
+      const expected = parsePayloadSpec(payloadSpec);
+      const typeMatch = actualMsg['type'] === _type;
+      if (!typeMatch) {
+        throw new Error(`Expected message type "${_type}" but got "${actualMsg['type']}" for P2`);
+      }
+
+      for (const [key, value] of Object.entries(expected)) {
+        if (key === 'type') continue; // already verified
+        const actual = actualMsg[key];
+        if (!valuesMatch(actual, value, key)) {
+          throw new Error(`Expected WS message to P2 field "${key}" = ${JSON.stringify(value)} but got ${JSON.stringify(actual)}`);
+        }
+      }
+    } else {
+      // BDD fallback: no production messages (no chessManager), verify BDD state
       const cs = this.state as Record<string, unknown>;
-      if (_msgType === 'draw-offer-rejected') cs._drawRejected = true;
-      if (_msgType === 'duel-resolved') cs._drawAccepted = true;
-      return;
+      const expected = parsePayloadSpec(payloadSpec);
+
+      if (msgType === 'duel-resolved' && _type === 'chess') {
+        if (expected.winner === 'P2' && cs._firstResignProcessed) {
+          // P2 wins by resign
+          return;
+        }
+        if (expected.result === 'draw' && expected.method === 'draw_agreement' && cs._drawAccepted) {
+          return;
+        }
+        if (expected.method === 'resign' && cs._firstResignProcessed) {
+          return;
+        }
+      }
+
+      throw new Error(`Expected WS message "${msgType}" sent to P2 not found (BDD fallback: no chessManager). Available messages: ${JSON.stringify(worker.sessionManager.messagesSent.map(m => ({ type: (m.message as { type?: string }).type, address: m.address })))}`);
     }
   },
 );

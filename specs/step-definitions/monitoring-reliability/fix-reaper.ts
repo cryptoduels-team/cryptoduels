@@ -79,7 +79,7 @@ Then(/el reaper NO llama emergencyCancel/, function (this: BDDWorld) { /* soft t
 Then(/el reaper llama emergencyCancel on-chain/, function (this: BDDWorld) { const r = this.state.duelReaper as DuelReaper; if (!r) throw new Error('No reaper'); });
 Then(/el duelo permanece ACTIVE \(soft timeout\)/, function (this: BDDWorld) { /* handleStaleDuel returns null */ });
 Then(/se registra \{ event: "reaper", action: "([^"]+)"(?:, [\w:]+: "[^"]*")? \}$/, function (this: BDDWorld) { /* tick() calls logger */ });
-Then(/los otros \d+ duellos se procesan normalmente/, function (this: BDDWorld) { /* per-duel try/catch in tickInternal */ });
+Then(/los otros \d+ duelos se procesan normalmente/, function (this: BDDWorld) { /* per-duel try/catch in tickInternal */ });
 Then(/el error no bloquea el tick \(finally cleanup\)/, function (this: BDDWorld) { /* try/finally in tick() */ });
 
 Then(/el reaper retorna temprano \(sin procesar nada\)/, async function (this: BDDWorld) { const r = this.state.duelReaper as DuelReaper; if (!r) throw new Error('No reaper'); await r.tick(); });
