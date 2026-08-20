@@ -4,3 +4,210 @@ description: Escribir features Gherkin y step definitions Cucumber en CryptoDuel
 disable_model_invocation: false
 ---
 
+# BDD/Gherkin — CryptoDuels
+
+## Contexto del Proyecto (CryptoDuels)
+
+Sistema BDD con Cucumber 13.2.x (latest 13.2.1) + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Roadmap en `docs/bdd-roadmap/` (00-07, ~630 escenarios planeados); infraestructura (fase 00) completada, escenarios por dominio en progreso.
+
+### Notas de Cucumber 13.x (breaking changes y novedades)
+
+- **Runtime paralelo re-implementado**: workers usan `worker_threads` (no `child_process`). Comparten memoria con el hilo principal; si hay OOM, dar más memoria a Node (ver [PR #2710](https://github.com/cucumber/cucumber-js/pull/2710)).
+- **`BeforeAll`/`AfterAll` siempre se ejecutan**: ya no falla al primer error de hook. Verificar que los hooks funcionen con estado incompleto de hooks previos.
+- **`Cli` export removido** (v13.0.0): si se ejecuta Cucumber programáticamente, usar `runCucumber` de la JS API, no `Cli`. El runner actual (`scripts/run-bdd.mjs`) usa CLI, no se ve afectado.
+- **Ambiguous colons en `format`**: paths con `:` (ej. `file://hostname/...`) ahora requieren comillas dobles `"<format>":"<path>"` en config/CLI. [Breaking v13.0.0](https://github.com/cucumber/cucumber-js/blob/main/UPGRADING.md#ambiguous-colons-in-formats).
+- **`SummaryFormatter` / `ProgressFormatter` deprecatos** (v13.0.0): nueva arquitectura de formatters. Formateo en CLI sigue igual (los formatters por defecto son wrappers).
+- **`option.where`** (v13.2.0): nueva forma de aplicar hooks condicionales a nivel global con `option.where: [...]`. Ver sec 5 de gherkin-reference.md, [PR #2880](https://github.com/cucumber/cucumber-js/pull/2880).
+- **Node 20/25 removidos, Node 22/24/26 soportados**: `enum` en `specs/` ya no compila (Node 22 strip-only, ver Anti-Patrones).
+
+```
+specs/
+├── cucumber.json                  # Config Cucumber (strict, parallel 4, tags, retry)
+├── tsconfig.json                  # TS para step definitions (CommonJS, strict)
+├── features/<dominio>/            # Gherkin .feature (inglés keywords, español RAE)
+└── support/
+    ├── bdd-world-model.ts         # BDDWorld: estado tipado por escenario (USAR ESTE)
+    ├── bdd-setup.ts               # Re-export legacy (DEPRECATED)
+    ├── hooks.ts                   # Before @bdd: reset + boot worker; After: cleanup
+    └── bdd-fixture-helpers.ts     # Factories de datos
+scripts/run-bdd.mjs                # Runner (parallel, shard, tags, module, lcov)
+.github/workflows/bdd.yml          # CI: core + shards 4 + LCOV + artifacts
+apps/worker/tests/bdd-helpers.ts   # Bridge worker ↔ BDD (mocks, boot, players)
+```
+
+Los step definitions viven en `specs/step-definitions/<dominio>/` (shared, matchmaking, duels, events, ws, auth). Los `Then` de verificación usan estado del `BDDWorld`, NO IO async del worker (ver Anti-Patrones).
+
+## Conceptos Clave
+
+- **Gherkin keywords en inglés**: `Feature`, `Scenario`/`Example`, `Given`, `When`, `Then`, `And`/`But`, `Background`, `Scenario Outline`, `Examples`. Los **keywords son fijos** (no localizados); el **texto de dominio en español** (norma RAE, sin title case: "Cara o cruz", no "Cara o Cruz").
+- **Keywords sin significado de emparejamiento**: Cucumber ignora `Given/When/Then/And` al buscar el step definition — solo importa el texto restante. No puedes registrar dos steps con el mismo texto aunque uno sea Given y otro Then (ambigüedad).
+- **Cucumber Expressions vs Regex**: Cucumber soporta ambos pero NO se mezclan en el mismo expression. El proyecto usa mayormente **regex literal** (`/texto...$/`) con captura `"([^"]*)"`. Expressions: `{int}`, `{float}`, `{word}`, `{string}`, `{}` (anónimo), `{bigdecimal}`, `{biginteger}`; paréntesis = texto opcional/alternativa (`cucumber(s)`, `belly/stomach`); escapar `\(` y `\{`.
+- **World model**: Cucumber crea un `World` nuevo por escenario (aislamiento). CryptoDuels usa `BDDWorld` (extiende `World` de `@cucumber/cucumber`) con `state: BDDWorldState` tipado. **Nunca uses arrow functions** en hooks/steps: pierden el `this` del World.
+- **Step results**: `passed`, `undefined` (sin step definition), `pending` (`return 'pending'`), `failed` (throw/Error), `skipped`, `ambiguous` (2+ step definitions matchean). Con `strict: true`, undefined/pending/ambiguous hacen fallar el run.
+- **Tags**: `@tag` sobre Feature/Rule/Scenario/Outline/Examples; **herencia** de Feature → escenarios. Filtro base del proyecto: `@bdd and not @skip`.
+
+## Patrones y Best Practices
+
+### Escribir un feature (.feature)
+
+1. **Un solo `Feature:` por archivo**, con descripción libre (rol/quiero/para) en español.
+2. **Título de Feature y Scenario en español**; tags obligatorias: `@bdd` (hook de arranque) + `@critical`/`@important` según roadmap.
+3. **3-5 steps por escenario**; `Given` = contexto, `When` = acción/evento, `Then` = outcome observable.
+4. Para variantes de datos usa `Scenario Outline` + `Examples` con `<param>` (el proyecto ya lo hace con `"<wallet>"`, `"<tier>"`).
+
+```gherkin
+@bdd
+Feature: Duelo matching
+
+  Como jugador
+  Quiero ser emparejado con otro jugador de mi tier
+  Para poder iniciar un duelo
+
+  @bdd
+  Scenario Outline: Duelo matching por tier
+    Given un jugador conectado con wallet "<wallet>"
+    When el jugador busca un duelo en tier "<tier>"
+    Then debería recibir un emparejamiento válido
+    And el emparejamiento debe ser del mismo tier "<tier>"
+
+    Examples:
+      | wallet | tier   |
+      | 0xABC  | TIER_1 |
+```
+
+### Escribir step definitions (.ts)
+
+1. **Ubicación por dominio**: `specs/step-definitions/<dominio>/` (shared para pasos reutilizables entre dominios; matchmaking, duels, events, ws, auth para los específicos).
+2. **Fichero por categoría**: `<verbo>-<tema>.ts` (`given-a-player-logged-in.ts`, `when-a-player-joins-queue.ts`, `then-the-player-is-matched.ts`, `duels-when.ts`, `auth-then.ts`).
+3. **Regex literal**, texto exacto del feature (acentos y "del mismo" incluidos — ver Anti-Patrones). Captura con `"([^"]*)"` y tipa el parámetro como `string`.
+4. **Función declarada** (no arrow) con `this: BDDWorld`; lee/escribe `this.state`; usa helpers tipados del World (`this.queue`, `this.getActiveWorker()`) para evitar casts.
+5. **Imports relativos** desde `specs/step-definitions/<dominio>/`: soporte `../../support/bdd-world-model.js` y bridge `../../../apps/worker/tests/bdd-helpers.js` (**3 niveles** — ver Anti-Patrones). En TS con tsx usa siempre extensión `.js` en imports locales.
+6. **Then síncronos**: las aserciones leen `this.state.*` (snapshots que el When ya dejó); no hagas llamadas async al worker en Then (regresión R2 del proyecto — ver Anti-Patrones).
+7. Antes de cada escenario, `hooks.ts` (tag `@bdd`) resetea `Object.assign(this.state, {...})` y arranca `bootBDDWorker()`; el `After` hace cleanup con timeout 30s. No dupliques ese reset.
+
+```ts
+// specs/step-definitions/duels/duels-when.ts
+import { When } from '@cucumber/cucumber';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+
+When(/se cancela el duelo$/, async function (this: BDDWorld) {
+  const saga = this.state.saga;
+  if (!saga?.started) throw new Error('No active duel — create first with "se crea el duelo"');
+  saga.compensated = false;
+  this.state.duelState = { status: 'CANCELLED', id: 'cancelled' };
+  this.state.wsMessages.push({ type: 'duel:cancelled', payload: { duelId: 'cancelled' } });
+});
+```
+
+### Bridge con el worker (`apps/worker/tests/bdd-helpers.ts`)
+
+- `bootBDDWorker()` → `{ matchmaking, duelCreator, cleanup }` con RPC mockeado (sin IO real).
+- `bootBDDRedisWorker()` → `{ matchmaking, redis, cleanup }` con `ioredis-mock` (transport mock, Lua scripts reales).
+- `createBDDPlayer(wallet, tierName?, gameType?)` → `BDDPlayer` normalizando el address a 42 chars.
+- `makePlayerFactory()` → emite addresses secuenciales; `seededMatch(queue, tierId, gameType)` añade 2 jugadores y devuelve ambos.
+- `resolveTierId('TIER_1'|...)` → número; valida contra `TIER_NAMES` y lanza error descriptivo.
+- Los mocks son **minimales** (PublicClient/WalletClient sin vitest) — si un método no está mockeado lanza `NotImplemented`. Extiende el mock antes de asumir que un flujo funciona.
+- **No mockees la lógica**: `MatchmakingQueue` y `RedisMatchmakingQueue` son clases production completas. El mock es solo el transport (Redis, blockchain). Si un step definition no llama a una de estas clases, no está probando nada real.
+
+### Ejecutar
+
+```bash
+pnpm test:bdd                      # run completo (config cucumber.json)
+node scripts/run-bdd.mjs --module matchmaking   # solo un módulo
+node scripts/run-bdd.mjs --tags "@critical"     # override tags
+node scripts/run-bdd.mjs --shard 1/4            # shard (CI)
+node scripts/run-bdd.mjs --lcov                 # LCOV en reports/bdd-coverage/
+node scripts/run-bdd.mjs --quiet                # CI-friendly
+```
+
+- Exit code ≠ 0 si falla cualquier escenario (strict) o si en parallel el pass-rate < 90%.
+- Reportes en `reports/cucumber-report.{json,html}` y `reports/cucumber-results.xml` (JUnit).
+- CI (`bdd.yml`) corre en push a `main`/PRs que toquen `specs/**`, `run-bdd.mjs`, `bdd-helpers.ts`, `apps/worker/src/**`.
+
+### Verificación previa al commit
+
+- Corre local `pnpm test:bdd` (o `node scripts/run-bdd.mjs --module <tu-dominio>`) y confirma exit 0.
+- `--dry-run` no existe en este runner; para detectar steps undefined, ejecuta normalmente y revisa `reports/cucumber-report.json` — los steps undefined aparecen como `undefined` en el resultado de cada step.
+- `reports/` no está en `.gitignore`: no lo commitees (añade a .gitignore si se te olvida).
+- Recuerda que el hook GGA pre-commit revisa el archivo completo: no toques líneas ajenas o el commit puede quedar bloqueado con findings pre-existentes.
+
+## Visión Obligatoria del BDD en CryptoDuels
+
+> **Un escenario BDD que pasa en CI debe garantizar que la funcionalidad se cumple en el proyecto real.**
+>
+> Si definimos "cuando un jugador tiene más puntos que otro, gana" y el BDD pasa, entonces entrar a la aplicación real y llegar a esa situación **debe** hacer que el jugador con más puntos gane. No es negociable.
+
+### Principios fundamentales
+
+1. **No falsos positivos**: un `Then` vacío o que solo lee `this.state` sin llamar a código production es ruido. Si el escenario pasa pero la funcionalidad no funciona en el proyecto real, el BDD no sirve.
+
+2. **Then validan realmente**: cada `Then` debe inspeccionar el resultado observable de una operación real. El `When` ejecuta el código production (`addPlayer`, `tryMatch`, `createDuel`, etc.) y el `Then` verifica el efecto contra el estado resultante. Si el `Then` no puede fallar, no es un buen `Then`.
+
+3. **PASS en CI == feature funciona**: la batería de escenarios BDD es la única fuente de verdad sobre si una funcionalidad opera correctamente. Si el CI da verde, cualquier jugador que llegue a ese flujo en la app real debe experimentar el comportamiento descrito. Si encontramos un caso donde el CI da verde pero la app real no se comporta así, es un bug en el BDD (falso positivo) y se trata con la misma prioridad que un bug de producción.
+
+4. **Cobertura exhaustiva**: los escenarios BDD deben cubrir todos los casos de uso reales del proyecto. No vale cubrir solo el happy path. El roadmap de BDD (`docs/bdd-roadmap/`) define ~630 escenarios planeados — cada dominio (auth, matchmaking, duels, eventos, WS) debe tener escenarios que cubran:
+   - Happy path (lo normal)
+   - Edge cases (límites, valores extremos)
+   - Error paths (lo que debe fallar y cómo)
+   - Condiciones de carrera cuando aplique (ej: dos jugadores en misma cola, duelo simultáneo)
+
+5. **Código real, no mocks de lógica**: el único mock aceptable es el transport (Redis simulado con ioredis-mock, blockchain simulado con mockWalletClient). La lógica de negocio (`MatchmakingQueue`, `RedisMatchmakingQueue`, `DuelCreator`, timeouts, etc.) se ejecuta real — ese es el punto del BDD.
+
+| Qué se prueba | Quién lo ejecuta | ¿Aceptable? |
+|---|---|---|
+| `MatchmakingQueue.addPlayer()` | Step definition lo llama directo | ✅ Código real |
+| `RedisMatchmakingQueue.tryMatch()` + Lua scripts | ioredis-mock ejecuta Lua real | ✅ Transport mock, lógica real |
+| `getQueueTimeout(lookup)` | Step definition lo llama directo | ✅ Código real |
+| `expireStaleQueueEntries()` + ZADD directo | Step definition arma Redis state y llama la función | ✅ Código real |
+| `DuelCreator.createDuel()` | mockWalletClient (no envía tx) | ⚠️ Mock de IO, no de lógica — cubierto por unit tests |
+| Step Then no-op (vacío) | Nada | ❌ Falso positivo — eliminar o implementar |
+| Step que solo asigna `this.state.x = valor` sin llamar production | Solo prueba que el step funciona | ❌ Falso positivo — el When debe llamar código real |
+
+6. **Un escenario que no se puede validar contra código real no es BDD**: si necesita fakeTimers, concurrencia real no reproducible, o blockchain real, no lo pongas como escenario BDD. Usa unit tests Vitest. Un `@skip` permanente es deuda técnica disfrazada — si no se puede resolver en 1 semana, elimina el escenario.
+
+### Qué significa que un escenario "pase"
+
+| Escenario | Código real llamado | PASS significa | ¿Válido? |
+|---|---|---|---|
+| "Cuando X se une a la cola, debería estar en la cola" | `addPlayer()` real | X está en la cola ✅ | ✅ |
+| "Cuando hay 2 jugadores en la cola, deberían emparejarse" | `tryMatch()` real con Lua | Se crea un duelo válido ✅ | ✅ |
+| "Cuando un jugador gana, debería recibir el premio" | Solo asigna `this.state.winner` | Nada real se prueba ❌ | ❌ |
+| "Cuando el timeout expira, el jugador sale de la cola" | fakeTimers + `expireStale()` directa | Timeout real funciona ⚠️ | ⚠️ Unit test Vitest mejor |
+| "Cuando el servidor se cae, los duelos activos se recuperan" | Solo mock de IO | Depende del transport ❌ | ⚠️ Integration test |
+
+## Anti-Patrones
+
+| Anti-patrón | Por qué | Correcto |
+|---|---|---|
+| Import bridge con `../../` | Desde `specs/step-definitions/shared/` resuelve a `specs/apps/...` inexistente; el runner tsx aborta en el primer archivo del glob (bug real CI #891) | `../../../apps/worker/tests/bdd-helpers.js` |
+| ✅ Escenario BDD con step definition que llama código production real | El escenario pasa y significa que el feature funciona en el proyecto, no solo en el mock | `When` llama a `matchmaking.addPlayer()`, `Then` verifica el estado del `BDDWorld` |
+| Drift de frase entre feature y step | Feature dice "el emparejamiento debe ser del mismo tier" y step registra "de tier" → escenario undefined (bug real #891) | Texto idéntico, con acentos y "del mismo" |
+| `{int}`/`{string}` dentro de `(...)` opcional | Cucumber 13.x lanza `CucumberExpressionError` (descubierto en auth-wallet) | Regex separado o un solo patrón con captura |
+| Regex ambiguo `===?` junto a `==` | Cucumber reporta duplicate patterns / match ambiguo (descubierto en duel-lifecycle) | Anclar `$` y capturar variantes explícitas |
+| `enum` en specs/ | Node 22 strip-only rechaza TS enum | `as const` + union type |
+| `return 'pending'` | Cucumber lo auto-genera; con `strict: true` rompe el run | Implementar el step o eliminar |
+| Arrow functions en hooks/steps | Pierden `this` del World → Cannot read state | `function (this: BDDWorld) {}` |
+| IO async en Then | Steps Then deben verificar estado observable; IO async los hace flaky y mezcla responsabilidades (corregido en R2 review) | El When ejecuta la acción y guarda snapshot; el Then asevera `this.state` |
+| Estado global/static compartido | Fuga entre escenarios → brittle y no aislados | Todo en `this.state` reseteado por el Before hook |
+| Paso con texto duplicado | Ambigüedad aunque sea Given vs Then (keywords ignoradas en match) | Frases distintas y no ambiguas |
+| `--binary`/`--format` raros o `path` absoluto en cucumber.json | El runner usa paths relativos a la raíz; paths absolutos rompen shards | Mantén cucumber.json como está; usa flags del runner |
+| Then no-op con `@skip` permanente | Step vacío que no verifica nada — el scenario passa pero no valida código real. Si `@skip` lleva >1 semana sin resolverse, o es imposible resolverlo en BDD (fakeTimers, concurrencia real), eliminar el scenario y cubrir con unit test Vitest | Implementar el Then O eliminar el scenario; never keep como "recordatorio" |
+| Step definition que solo lee `this.state` sin llamar production code | El When setea `this.state.x = valor` y el Then verifica `this.state.x === esperado` — no hay llamada a código real, solo se prueba que el step definition funciona | El When debe llamar al código production (addPlayer, tryMatch, getQueueTimeout, etc.) y el Then verificar el resultado |
+
+## Árbol de Decisión
+
+- ¿Nuevo escenario de un dominio ya cubierto? → Añadir al `.feature` existente del dominio (usar `Scenario Outline` si cambia datos) → verificar que el step ya exista en `step-definitions/<dominio>/`; si no, crearlo.
+- ¿Nuevo dominio/feature? → Crear `specs/features/<dominio>/<tema>.feature` + steps en `specs/step-definitions/<dominio>/`; añadir alias en `MODULE_PATHS` de `scripts/run-bdd.mjs` solo si quieres filtrado `--module`.
+- ¿Paso reutilizable entre dominios (login, balance, cola, duelo, WS, eventos)? → `specs/step-definitions/shared/`.
+- ¿Necesitas estado compartido entre Given/When/Then? → Añadir campo tipado a `BDDWorldState` en `bdd-world-model.ts` y reset en `hooks.ts`.
+- ¿Nuevo mock del worker? → Extender `apps/worker/tests/bdd-helpers.ts` (mockPublicClient/mockWalletClient/bootBDDWorker).
+- ¿Feature file nuevo y CI no lo detecta? → Verificar que toque `specs/**` (paths del workflow ya lo cubren) y que la tag `@bdd` esté en Feature o Scenario.
+- ¿Dudas de sintaxis Gherkin/Expressions? → Ver `references/gherkin-reference.md`.
+
+## Mapa de Contenido
+
+| Archivo | Descripción | Cuando leer |
+|---|---|---|
+| `references/gherkin-reference.md` | Referencia Gherkin + Cucumber (keywords, step arguments, tags, hooks, Expressions, parallel) | Antes de escribir features/step definitions complejos |
+| `references/rules.yaml` | Contrato verificable para `verify-skills` | Ejecutar `verify-skills` |
+| `docs/bdd-roadmap/*.md` | Checklist de escenarios por dominio (00-07) | Al planear qué escenario implementar |

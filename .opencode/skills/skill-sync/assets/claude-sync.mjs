@@ -108,7 +108,12 @@ function copyDirRecursive(src, dest) {
 // --- Build Claude YAML and extract body (shared) ---
 function buildOutput(rawContent, fm) {
   var claudeFm = convertFrontmatter(fm);
-  var bodyM = rawContent.match(/^---\n[\s\S]*?\n---\n\n([\s\S]*)$/);
+  // Normalize CRLF first (same as parseFrontmatter). The body regex expects
+  // \n; on a Windows checkout SKILL.md arrives as CRLF and `---\r\n` would
+  // fail to match, silently dropping the entire body (only frontmatter
+  // written to .claude/skills, and --check wrongly reports IN SYNC).
+  var content = String(rawContent).replace(/\r\n/g, '\n');
+  var bodyM = content.match(/^---\n[\s\S]*?\n---\n\n([\s\S]*)$/);
   var body = bodyM ? bodyM[1] : '';
   var yaml = ['name: ' + claudeFm.name, 'description: ' + claudeFm.description,
     'disable_model_invocation: ' + claudeFm.disable_model_invocation];

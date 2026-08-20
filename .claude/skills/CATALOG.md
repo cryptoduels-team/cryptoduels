@@ -89,6 +89,7 @@
 | self-security-audit | Auto-auditoría de seguridad enterprise-grade para CryptoDuel |
 | seo | SEO optimization for CryptoDuels — Next.js 16 App Router met |
 | shadcn-ui | shadcn/ui component catalog, installation, customization, th |
+| ship | Pipeline de shipping autónomo — pre-flight con assertion de  |
 | sileo-toast-notifications | |- Sileo toast notification library for CryptoDuels React fr |
 | siwe-authentication | SIWE (Sign-In with Ethereum, EIP-4361) authentication for Cr |
 | skill-creator | Creates new AI agent skills following the CryptoDuels standa |
@@ -104,6 +105,7 @@
 | tailwind-v4-shadcn | | Set up Tailwind v4 with shadcn/ui using @theme inline patt |
 | tanstack-query | TanStack Query v5 patterns for CryptoDuels — setup, queries, |
 | tanstack-table | TanStack Table v9 headless data table for CryptoDuels — colu |
+| taste-skill | Senior UI/UX Engineer. Architect digital interfaces overridi |
 | test-driven-development | Use when implementing any feature or bugfix, before writing  |
 | testing-patterns | Testing patterns and principles. Unit, integration, mocking  |
 | turborepo-monorepo | Turborepo monorepo configuration for CryptoDuels. turbo.json |
