@@ -119,3 +119,6 @@ pendiente-*.md
 # Claude Code - generated skills (source: .opencode/)
 .claude/skills/*/references/**
 .claude/skills/*/assets/**
+# Exception: enterprise-review-claude is a Claude-Code-only skill (no .opencode source
+# to regenerate references from via skill-sync), so its references MUST be versioned.
+!.claude/skills/enterprise-review-claude/references/**
