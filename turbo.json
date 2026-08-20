@@ -3,6 +3,22 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "env": [
+        "NEXT_PUBLIC_WS_URL",
+        "NEXT_PUBLIC_CHAIN_ID",
+        "NEXT_PUBLIC_USDC_ADDRESS",
+        "NEXT_PUBLIC_VAULT_ADDRESS",
+        "NEXT_PUBLIC_RPC_URL",
+        "NEXT_PUBLIC_WAYPOINT_CLIENT_ID",
+        "NEXT_PUBLIC_WC_PROJECT_ID",
+        "NEXT_PUBLIC_SENTRY_DSN",
+        "NEXT_PUBLIC_MOCK_MODE",
+        "NEXT_PUBLIC_API_URL",
+        "NEXT_PUBLIC_RONIN_RPC_URL",
+        "NEXT_PUBLIC_SAIGON_RPC_URL",
+        "NEXT_PUBLIC_AGENTATION_ENDPOINT",
+        "NEXT_PUBLIC_INTEGRATION_MODE"
+      ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "dev": {
