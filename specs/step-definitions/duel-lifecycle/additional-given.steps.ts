@@ -6,10 +6,10 @@
  * Pure state setup (no business logic) steps remain BDD-compatible.
  */
 
-import { Given } from '@cucumber/cucumber';
-import { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import { addr, getOrCreate } from './helpers.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { Given } from '@cucumber/cucumber';
+import { type BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
+import { addr, getOrCreate } from './helpers.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -62,8 +62,8 @@ function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
   if (!capa1 || !capa1.duelState) {
     throw new Error(
-      'testCapa1.duelState not available — '
-      + 'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
+      'testCapa1.duelState not available — ' +
+        'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
     );
   }
   return {
@@ -88,12 +88,9 @@ Given(
   },
 );
 
-Given(
-  /^un jugador "([^"]*)" con inDuel = true en Redis$/,
-  function (this: BDDWorld, _pid: string) {
-    ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
-  },
-);
+Given(/^un jugador "([^"]*)" con inDuel = true en Redis$/, function (this: BDDWorld, _pid: string) {
+  ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
+});
 
 Given(
   /^un jugador "([^"]*)" con inDuel = true desde hace (\d+) horas$/,
@@ -109,64 +106,46 @@ Given(
   },
 );
 
-Given(
-  /^el duelo fue cancelado on-chain \(DuelCancelled event\)$/,
-  function (this: BDDWorld) {
-    ensureDuel.call(this, DuelLifecycleStatus.CANCELLED);
-  },
-);
+Given(/^el duelo fue cancelado on-chain \(DuelCancelled event\)$/, function (this: BDDWorld) {
+  ensureDuel.call(this, DuelLifecycleStatus.CANCELLED);
+});
 
-Given(
-  /^el duelo DUEL-ABC está en estado ACTIVE \(sin resolver\)$/,
-  function (this: BDDWorld) {
-    ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
-  },
-);
+Given(/^el duelo DUEL-ABC está en estado ACTIVE \(sin resolver\)$/, function (this: BDDWorld) {
+  ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
+});
 
-Given(
-  /^un duelo en estado MATCHED \(listo para iniciar\)$/,
-  function (this: BDDWorld) {
-    ensureDuel.call(this, DuelLifecycleStatus.MATCHED);
-  },
-);
+Given(/^un duelo en estado MATCHED \(listo para iniciar\)$/, function (this: BDDWorld) {
+  ensureDuel.call(this, DuelLifecycleStatus.MATCHED);
+});
 
-Given(
-  /^un duelo en estado RESOLVED \(ya resuelto\)$/,
-  function (this: BDDWorld) {
-    ensureDuel.call(this, DuelLifecycleStatus.RESOLVED);
-  },
-);
+Given(/^un duelo en estado RESOLVED \(ya resuelto\)$/, function (this: BDDWorld) {
+  ensureDuel.call(this, DuelLifecycleStatus.RESOLVED);
+});
 
-Given(
-  /^un duelo en estado ACTIVE \(juego en progreso\)$/,
-  function (this: BDDWorld) {
-    const scenario = this.state.scenario;
-    const { duelState } = requireCapa1.call(this);
-    const duel = this.state.duel;
-    if (duel) {
-      // Also register in TestableDuelState if missing
-      const existing = duelState.getDuel(duel.duelId);
-      if (!existing) {
-        scenario?.addDuel(
-          duel.duelId,
-          duel.player1 as `0x${string}`,
-          duel.player2 as `0x${string}`,
-          4,
-          1,
-          2_000_000n,
-        );
-      }
-      scenario?.setDuelStatus(duel.duelId, 'ACTIVE');
+Given(/^un duelo en estado ACTIVE \(juego en progreso\)$/, function (this: BDDWorld) {
+  const scenario = this.state.scenario;
+  const { duelState } = requireCapa1.call(this);
+  const duel = this.state.duel;
+  if (duel) {
+    // Also register in TestableDuelState if missing
+    const existing = duelState.getDuel(duel.duelId);
+    if (!existing) {
+      scenario?.addDuel(
+        duel.duelId,
+        duel.player1 as `0x${string}`,
+        duel.player2 as `0x${string}`,
+        4,
+        1,
+        2_000_000n,
+      );
     }
-  },
-);
+    scenario?.setDuelStatus(duel.duelId, 'ACTIVE');
+  }
+});
 
-Given(
-  /^un duelo en estado WAITING \(creado pero sin opponent\)$/,
-  function (this: BDDWorld) {
-    ensureDuel.call(this, DuelLifecycleStatus.WAITING);
-  },
-);
+Given(/^un duelo en estado WAITING \(creado pero sin opponent\)$/, function (this: BDDWorld) {
+  ensureDuel.call(this, DuelLifecycleStatus.WAITING);
+});
 
 Given(
   /^un jugador "([^"]*)" invocó createDuel\(\) con fee (\d+)$/,
@@ -176,31 +155,22 @@ Given(
   },
 );
 
-Given(
-  /^el VRF seed fue consumido on-chain$/,
-  function (this: BDDWorld) {
-    const scenario = this.state.scenario;
-    const { duelState } = requireCapa1.call(this);
-    const duel = this.state.duel;
-    if (duel) {
-      scenario?.setDuelStatus(duel.duelId, 'ACTIVE');
-    }
-  },
-);
+Given(/^el VRF seed fue consumido on-chain$/, function (this: BDDWorld) {
+  const scenario = this.state.scenario;
+  const { duelState } = requireCapa1.call(this);
+  const duel = this.state.duel;
+  if (duel) {
+    scenario?.setDuelStatus(duel.duelId, 'ACTIVE');
+  }
+});
 
-Given(
-  /^un duelo Pong activo ENTRE P1 Y P2$/,
-  function (this: BDDWorld) {
-    ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
-  },
-);
+Given(/^un duelo Pong activo ENTRE P1 Y P2$/, function (this: BDDWorld) {
+  ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
+});
 
-Given(
-  /^el VRF callback aún NO fue procesado$/,
-  function (this: BDDWorld) {
-    // Already production: status is ACTIVE, VRF not yet resolved
-  },
-);
+Given(/^el VRF callback aún NO fue procesado$/, function (this: BDDWorld) {
+  // Already production: status is ACTIVE, VRF not yet resolved
+});
 
 Given(
   /^el jugador "([^"]*)" tiene (\d+)\+ cancelaciones por timeout$/,

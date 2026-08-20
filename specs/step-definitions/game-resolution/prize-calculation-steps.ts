@@ -13,10 +13,10 @@
  * Se conecta al código real: TIERS, calculatePrize() de packages/shared.
  */
 
-import { Given, When, Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { Given, Then, When } from '@cucumber/cucumber';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
 
@@ -25,7 +25,7 @@ function requireWorker(world: BDDWorld) {
   if (!w) {
     throw new Error(
       'BDD worker not booted — run Before hook first. ' +
-      'Prize distribution requires TestableVault and MockCreateDuelSaga.',
+        'Prize distribution requires TestableVault and MockCreateDuelSaga.',
     );
   }
   return w;
@@ -40,12 +40,14 @@ function calculatePrizeForDuel(
   includeDouble = true,
 ): { pot: bigint; fee: bigint; prize: bigint } {
   const entryAmount = getEntryAmount(world);
-  const feeBps = overrideFeeBps ?? (() => {
-    const duel = world.state.duel;
-    if (!duel) return 500;
-    const tier = TIERS.find((t) => t.id === duel.tierId);
-    return tier?.feeBps ?? 500;
-  })();
+  const feeBps =
+    overrideFeeBps ??
+    (() => {
+      const duel = world.state.duel;
+      if (!duel) return 500;
+      const tier = TIERS.find((t) => t.id === duel.tierId);
+      return tier?.feeBps ?? 500;
+    })();
   const pot = includeDouble ? entryAmount * 2n : entryAmount;
   const fee = (pot * BigInt(feeBps)) / 10000n;
   const prize = pot - fee;
@@ -86,7 +88,10 @@ function getEntryAmount(world: BDDWorld): bigint {
 }
 
 /** Assert conservation invariant: prize + fee == pot (BigInt exact). */
-function assertConservationInvariant(calc: { prize: bigint; fee: bigint; pot: bigint }, label: string): void {
+function assertConservationInvariant(
+  calc: { prize: bigint; fee: bigint; pot: bigint },
+  label: string,
+): void {
   if (calc.prize + calc.fee !== calc.pot) {
     throw new Error(
       `${label}: prize(${calc.prize}) + fee(${calc.fee}) = ${calc.prize + calc.fee} != pot(${calc.pot})`,
@@ -160,14 +165,11 @@ Given(/^un empate en el duelo$/, function (this: BDDWorld) {
   }
 });
 
-Given(
-  /^un fee total de "([^"]*)"(?:.*)?$/,
-  function (this: BDDWorld, amount: string) {
-    requireWorker(this);
-    const fee = parseBigIntLit(amount);
-    this.state.feeSplit = { ron: 0n, treasury: 0n, ops: 0n, fee };
-  },
-);
+Given(/^un fee total de "([^"]*)"(?:.*)?$/, function (this: BDDWorld, amount: string) {
+  requireWorker(this);
+  const fee = parseBigIntLit(amount);
+  this.state.feeSplit = { ron: 0n, treasury: 0n, ops: 0n, fee };
+});
 
 Given(
   /^un pool de "([^"]*)" \(([^)]+)\)$/,
@@ -190,22 +192,19 @@ Given(
   },
 );
 
-Given(
-  /un tier con feeBps = (\d+)/,
-  function (this: BDDWorld, feeBps: number) {
-    requireWorker(this);
-    if (!this.state.duel) {
-      this.createDuel(
-        '0x1111111111111111111111111111111111111111',
-        '0x2222222222222222222222222222222222222222',
-        GameType.COIN_FLIP,
-        3,
-        1_500000n,
-      );
-    }
-    this.state._feeBpsOverride = feeBps;
-  },
-);
+Given(/un tier con feeBps = (\d+)/, function (this: BDDWorld, feeBps: number) {
+  requireWorker(this);
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x1111111111111111111111111111111111111111',
+      '0x2222222222222222222222222222222222222222',
+      GameType.COIN_FLIP,
+      3,
+      1_500000n,
+    );
+  }
+  this.state._feeBpsOverride = feeBps;
+});
 
 Given(
   /^(?:el|un) tier "([^"]*)" con feeBps = (\d+)/,
@@ -231,7 +230,9 @@ Given(
     requireWorker(this);
     const tier = tierByName(name);
     if (!tier) {
-      throw new Error(`Tier "${name}" no encontrado. Tiers: ${TIERS.map((t) => t.name).join(', ')}`);
+      throw new Error(
+        `Tier "${name}" no encontrado. Tiers: ${TIERS.map((t) => t.name).join(', ')}`,
+      );
     }
     this.createDuel(
       '0x1111111111111111111111111111111111111111',
@@ -254,12 +255,9 @@ Given(
   },
 );
 
-Given(
-  /^feeBps = (\d+)$/,
-  function (this: BDDWorld, feeBps: number) {
-    this.state._feeBpsOverride = feeBps;
-  },
-);
+Given(/^feeBps = (\d+)$/, function (this: BDDWorld, feeBps: number) {
+  this.state._feeBpsOverride = feeBps;
+});
 
 // ── When Steps ───────────────────────────────────────────────────
 
@@ -326,35 +324,30 @@ When(/se calcula fee mínima$/, function (this: BDDWorld) {
 
 // ── Then Steps ───────────────────────────────────────────────────
 
-Then(
-  /^el pot calculado es "([^"]*)"(?:.*)?$/,
-  function (this: BDDWorld, expectedStr: string) {
-    const expected = parseBigIntLit(expectedStr);
-    const actual = this.state.prizeCalc?.pot;
-    if (actual === undefined) throw new Error('No hay resultado de cálculo de premio (¿se ejecutó el When?)');
-    if (actual !== expected) throw new Error(`Pot mismatch: esperado ${expectedStr}, obtenido ${actual}`);
-  },
-);
+Then(/^el pot calculado es "([^"]*)"(?:.*)?$/, function (this: BDDWorld, expectedStr: string) {
+  const expected = parseBigIntLit(expectedStr);
+  const actual = this.state.prizeCalc?.pot;
+  if (actual === undefined)
+    throw new Error('No hay resultado de cálculo de premio (¿se ejecutó el When?)');
+  if (actual !== expected)
+    throw new Error(`Pot mismatch: esperado ${expectedStr}, obtenido ${actual}`);
+});
 
-Then(
-  /la tasa calculada es "([^"]*)"(?:.*)?$/,
-  function (this: BDDWorld, expectedStr: string) {
-    const expected = parseBigIntLit(expectedStr);
-    const actual = this.state.prizeCalc?.fee;
-    if (actual === undefined) throw new Error('No hay resultado de cálculo de premio');
-    if (actual !== expected) throw new Error(`Fee mismatch: esperado ${expectedStr}, obtenido ${actual}`);
-  },
-);
+Then(/la tasa calculada es "([^"]*)"(?:.*)?$/, function (this: BDDWorld, expectedStr: string) {
+  const expected = parseBigIntLit(expectedStr);
+  const actual = this.state.prizeCalc?.fee;
+  if (actual === undefined) throw new Error('No hay resultado de cálculo de premio');
+  if (actual !== expected)
+    throw new Error(`Fee mismatch: esperado ${expectedStr}, obtenido ${actual}`);
+});
 
-Then(
-  /el premio calculado es "([^"]*)"(?:.*)?$/,
-  function (this: BDDWorld, expectedStr: string) {
-    const expected = parseBigIntLit(expectedStr);
-    const actual = this.state.prizeCalc?.prize;
-    if (actual === undefined) throw new Error('No hay resultado de cálculo de premio');
-    if (actual !== expected) throw new Error(`Prize mismatch: esperado ${expectedStr}, obtenido ${actual}`);
-  },
-);
+Then(/el premio calculado es "([^"]*)"(?:.*)?$/, function (this: BDDWorld, expectedStr: string) {
+  const expected = parseBigIntLit(expectedStr);
+  const actual = this.state.prizeCalc?.prize;
+  if (actual === undefined) throw new Error('No hay resultado de cálculo de premio');
+  if (actual !== expected)
+    throw new Error(`Prize mismatch: esperado ${expectedStr}, obtenido ${actual}`);
+});
 
 Then(
   /^el premio más la tasa suma el pot: "([^"]*)"(?:.*)?$/,
@@ -364,7 +357,9 @@ Then(
     if (!calc) throw new Error('No hay resultado de cálculo de premio');
     const actualSum = calc.prize + calc.fee;
     if (actualSum !== expectedSum) {
-      throw new Error(`Conservation broken: prize(${calc.prize}) + fee(${calc.fee}) = ${actualSum} != pot(${expectedSum})`);
+      throw new Error(
+        `Conservation broken: prize(${calc.prize}) + fee(${calc.fee}) = ${actualSum} != pot(${expectedSum})`,
+      );
     }
   },
 );
@@ -376,7 +371,9 @@ Then(
     const draw = this.state.drawRefund;
     if (!draw) throw new Error('No hay resultado de draw');
     if (draw.p1Refund !== expected || draw.p2Refund !== expected) {
-      throw new Error(`Reembolso mismatch: P1=${draw.p1Refund}, P2=${draw.p2Refund} != ${expected}`);
+      throw new Error(
+        `Reembolso mismatch: P1=${draw.p1Refund}, P2=${draw.p2Refund} != ${expected}`,
+      );
     }
   },
 );
@@ -387,7 +384,8 @@ Then(
     const expected = parseBigIntLit(expectedStr);
     const draw = this.state.drawRefund;
     if (!draw) throw new Error('No hay resultado de draw');
-    if (draw.fee !== expected) throw new Error(`Draw fee esperada ${expectedStr}, obtenido ${draw.fee}`);
+    if (draw.fee !== expected)
+      throw new Error(`Draw fee esperada ${expectedStr}, obtenido ${draw.fee}`);
   },
 );
 
@@ -398,7 +396,8 @@ Then(
     const draw = this.state.drawRefund;
     if (!draw) throw new Error('No hay resultado de draw');
     const totalReturn = draw.p1Refund + draw.p2Refund;
-    if (totalReturn !== expected) throw new Error(`Pool total mismatch: ${totalReturn} != ${expected}`);
+    if (totalReturn !== expected)
+      throw new Error(`Pool total mismatch: ${totalReturn} != ${expected}`);
   },
 );
 
@@ -410,7 +409,8 @@ Then(
     if (!split) throw new Error('No hay split de fee configurado');
     const actual: bigint =
       wallet === 'RON' ? split.ron : wallet === 'Treasury' ? split.treasury : split.ops;
-    if (actual !== expected) throw new Error(`${wallet} mismatch: esperado ${expectedStr}, obtenido ${actual}`);
+    if (actual !== expected)
+      throw new Error(`${wallet} mismatch: esperado ${expectedStr}, obtenido ${actual}`);
   },
 );
 
@@ -424,7 +424,8 @@ Then(
     if (!split) throw new Error('No hay split de fee configurado');
     const actual: bigint =
       key === 'RON' ? split.ron : key === 'Treasury' ? split.treasury : split.ops;
-    if (actual !== expected) throw new Error(`${key} mismatch: esperado ${expectedStr}, obtenido ${actual}`);
+    if (actual !== expected)
+      throw new Error(`${key} mismatch: esperado ${expectedStr}, obtenido ${actual}`);
   },
 );
 
@@ -447,7 +448,8 @@ Then(
     const expected = parseBigIntLit(expectedStr);
     const calc = this.state.prizeCalc;
     if (!calc) throw new Error('No hay resultado de cálculo de premio');
-    if (calc.fee !== expected) throw new Error(`Fee mismatch: esperado ${expectedStr}, obtenido ${calc.fee}`);
+    if (calc.fee !== expected)
+      throw new Error(`Fee mismatch: esperado ${expectedStr}, obtenido ${calc.fee}`);
   },
 );
 
@@ -457,7 +459,8 @@ Then(
     const expected = parseBigIntLit(expectedStr);
     const calc = this.state.prizeCalc;
     if (!calc) throw new Error('No hay resultado de cálculo de premio');
-    if (calc.prize !== expected) throw new Error(`Prize mismatch: esperado ${expectedStr}, obtenido ${calc.prize}`);
+    if (calc.prize !== expected)
+      throw new Error(`Prize mismatch: esperado ${expectedStr}, obtenido ${calc.prize}`);
   },
 );
 
@@ -468,15 +471,15 @@ Then(
     const calc = this.state.prizeCalc;
     if (!calc) throw new Error('No hay resultado de cálculo de premio');
     const actualSum = calc.prize + calc.fee;
-    if (actualSum !== expected) throw new Error(`Conservation break: ${calc.prize} + ${calc.fee} = ${actualSum} != ${expectedStr}`);
+    if (actualSum !== expected)
+      throw new Error(
+        `Conservation break: ${calc.prize} + ${calc.fee} = ${actualSum} != ${expectedStr}`,
+      );
   },
 );
 
-Then(
-  /^no hay problema de dust:\s*fee\s*>\s*0(?:.*)?$/,
-  function (this: BDDWorld) {
-    const calc = this.state.prizeCalc;
-    if (!calc) throw new Error('No hay resultado de cálculo de premio');
-    if (calc.fee <= 0n) throw new Error(`Fee dust: fee=${calc.fee}, se esperaba fee > 0`);
-  },
-);
+Then(/^no hay problema de dust:\s*fee\s*>\s*0(?:.*)?$/, function (this: BDDWorld) {
+  const calc = this.state.prizeCalc;
+  if (!calc) throw new Error('No hay resultado de cálculo de premio');
+  if (calc.fee <= 0n) throw new Error(`Fee dust: fee=${calc.fee}, se esperaba fee > 0`);
+});

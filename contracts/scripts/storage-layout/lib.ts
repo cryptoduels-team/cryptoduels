@@ -150,9 +150,7 @@ export function validateLayoutShape(parsed: unknown, contextPath: string): Stora
     }
   }
   const types =
-    obj.types === null || obj.types === undefined
-      ? {}
-      : (obj.types as Record<string, unknown>);
+    obj.types === null || obj.types === undefined ? {} : (obj.types as Record<string, unknown>);
   return { storage: obj.storage as StorageLayout['storage'], types };
 }
 
@@ -182,8 +180,8 @@ export function extractLayoutFromBuildInfo(
   sourceFile: string,
   contractName: string,
 ): StorageLayout {
-  const contracts = (buildInfo as { output?: { contracts?: Record<string, unknown> } })
-    ?.output?.contracts;
+  const contracts = (buildInfo as { output?: { contracts?: Record<string, unknown> } })?.output
+    ?.contracts;
 
   if (!contracts || typeof contracts !== 'object') {
     throw new Error('Invalid build-info: output.contracts missing or malformed');
@@ -201,9 +199,7 @@ export function extractLayoutFromBuildInfo(
 
   const contract = fileContracts[contractName];
   if (!contract) {
-    throw new Error(
-      `Contract '${contractName}' not found in build-info under '${sourceFile}'`,
-    );
+    throw new Error(`Contract '${contractName}' not found in build-info under '${sourceFile}'`);
   }
 
   if (!contract.storageLayout) {
@@ -237,18 +233,11 @@ const SLOT_DECIMAL_RE = /^\d+$/;
  *
  * Lanza error si el tipo del `__gap` no encaja con `t_array(BASE)N_storage`.
  */
-export function compareLayouts(
-  baseline: StorageLayout,
-  current: StorageLayout,
-): CompareResult {
+export function compareLayouts(baseline: StorageLayout, current: StorageLayout): CompareResult {
   const diffs: Diff[] = [];
 
-  const baselineByLabel = new Map<string, StorageEntry>(
-    baseline.storage.map((e) => [e.label, e]),
-  );
-  const currentByLabel = new Map<string, StorageEntry>(
-    current.storage.map((e) => [e.label, e]),
-  );
+  const baselineByLabel = new Map<string, StorageEntry>(baseline.storage.map((e) => [e.label, e]));
+  const currentByLabel = new Map<string, StorageEntry>(current.storage.map((e) => [e.label, e]));
 
   const baselineGap = baselineByLabel.get(GAP_LABEL);
   const currentGap = currentByLabel.get(GAP_LABEL);
@@ -362,9 +351,7 @@ export function compareLayouts(
     const baselineGapParsed = parseGapType(baselineGap.type);
     const currentGapParsed = parseGapType(currentGap.type);
     const gapShrinkage = baselineGapParsed.size - currentGapParsed.size;
-    const safeAddedCount = diffs.filter(
-      (d) => d.kind === 'ADDED' && d.severity === 'SAFE',
-    ).length;
+    const safeAddedCount = diffs.filter((d) => d.kind === 'ADDED' && d.severity === 'SAFE').length;
 
     const gapBaseChanged = baselineGapParsed.base !== currentGapParsed.base;
     const gapGrew = gapShrinkage < 0;

@@ -13,7 +13,10 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { verifyDeployedBytecodeWithImmutables, type ArtifactWithImmutables } from '../../scripts/lib/verify-deployed-bytecode.js';
+import {
+  type ArtifactWithImmutables,
+  verifyDeployedBytecodeWithImmutables,
+} from '../../scripts/lib/verify-deployed-bytecode.js';
 
 // Small fixture: 20 bytes of dummy opcodes. (Real bytecode is much larger;
 // structure matters more than size for these tests.)

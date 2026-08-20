@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TIERS } from './tiers.js';
 import { findTierParityIssues, type OnChainTier } from './tier-parity.js';
+import { TIERS } from './tiers.js';
 
 /** All shared tiers, active and matching — the "fully seeded, no drift" baseline. */
 function onChainMatching(): OnChainTier[] {

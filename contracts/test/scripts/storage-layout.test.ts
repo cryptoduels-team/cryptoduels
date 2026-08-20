@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   canonicalizeType,
-  extractLayoutFromBuildInfo,
   compareLayouts,
+  extractLayoutFromBuildInfo,
   type StorageLayout,
 } from '../../scripts/storage-layout/lib.js';
 
@@ -127,11 +127,7 @@ describe('extractLayoutFromBuildInfo', () => {
 
     assert.throws(
       () =>
-        extractLayoutFromBuildInfo(
-          buildInfo,
-          'contracts/CryptoDuelsVault.sol',
-          'CryptoDuelsVault',
-        ),
+        extractLayoutFromBuildInfo(buildInfo, 'contracts/CryptoDuelsVault.sol', 'CryptoDuelsVault'),
       /storageLayout missing.*outputSelection/i,
     );
   });
@@ -147,11 +143,7 @@ describe('extractLayoutFromBuildInfo', () => {
 
     assert.throws(
       () =>
-        extractLayoutFromBuildInfo(
-          buildInfo,
-          'contracts/CryptoDuelsVault.sol',
-          'CryptoDuelsVault',
-        ),
+        extractLayoutFromBuildInfo(buildInfo, 'contracts/CryptoDuelsVault.sol', 'CryptoDuelsVault'),
       /not found in build-info/i,
     );
   });
@@ -255,9 +247,7 @@ describe('compareLayouts', () => {
     // había bytes que reinterpretar. El gate debería marcarlo SAFE, no UNSAFE.
     const STATELESS_BASELINE: StorageLayout = { storage: [], types: {} };
     const STATEFUL_CURRENT: StorageLayout = {
-      storage: [
-        { label: 'newField', slot: '0', offset: 0, type: 't_uint256' },
-      ],
+      storage: [{ label: 'newField', slot: '0', offset: 0, type: 't_uint256' }],
       types: {},
     };
     const result = compareLayouts(STATELESS_BASELINE, STATEFUL_CURRENT);
@@ -295,10 +285,7 @@ describe('canonicalizeType — strips non-deterministic solc AST IDs', () => {
   });
 
   it('C2: strips struct AST IDs while preserving the _storage suffix', () => {
-    assert.equal(
-      canonicalizeType('t_struct(Duel)3001_storage'),
-      't_struct(Duel)_storage',
-    );
+    assert.equal(canonicalizeType('t_struct(Duel)3001_storage'), 't_struct(Duel)_storage');
     assert.equal(
       canonicalizeType('t_struct(TierConfig)2983_storage'),
       't_struct(TierConfig)_storage',
@@ -341,15 +328,11 @@ describe('canonicalizeType — strips non-deterministic solc AST IDs', () => {
 describe('compareLayouts — AST ID resilience (regression barrier for engram #2214)', () => {
   it('AST1: pure AST ID drift on a contract type is NOT reported as a diff', () => {
     const BASELINE_WITH_OLD_AST: StorageLayout = {
-      storage: [
-        { label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)1632' },
-      ],
+      storage: [{ label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)1632' }],
       types: {},
     };
     const CURRENT_WITH_NEW_AST: StorageLayout = {
-      storage: [
-        { label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)2383' },
-      ],
+      storage: [{ label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)2383' }],
       types: {},
     };
     const result = compareLayouts(BASELINE_WITH_OLD_AST, CURRENT_WITH_NEW_AST);
@@ -390,15 +373,11 @@ describe('compareLayouts — AST ID resilience (regression barrier for engram #2
     // actual job. If a developer accidentally changes `usdc` from IERC20 to
     // IERC721, the sentinel must catch it.
     const BASELINE: StorageLayout = {
-      storage: [
-        { label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)1632' },
-      ],
+      storage: [{ label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC20)1632' }],
       types: {},
     };
     const CURRENT_WITH_TYPE_CHANGE: StorageLayout = {
-      storage: [
-        { label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC721)9999' },
-      ],
+      storage: [{ label: 'usdc', slot: '0', offset: 0, type: 't_contract(IERC721)9999' }],
       types: {},
     };
     const result = compareLayouts(BASELINE, CURRENT_WITH_TYPE_CHANGE);

@@ -4,8 +4,8 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { VolumeCap } from './volume-cap.js';
 import { createMockRedis } from '../testing/mock-redis-store.js';
+import { VolumeCap } from './volume-cap.js';
 
 const COUNTER_KEY = 'cryptoduels:operator:createDuel:count';
 

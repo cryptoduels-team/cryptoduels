@@ -4,10 +4,11 @@
  * Generates a per-request nonce + CSP header string. Trusted Types report-only
  * string is returned in the same call so proxy.ts can stamp both headers.
  *
- * @security Nonce: 128 bits CSPRNG (crypto.randomBytes(16)) — OWASP minimum.
+ * @security Nonce: 128 bits CSPRNG (Web Crypto API) — OWASP minimum.
  * Never reuse a nonce across requests.
+ * Uses crypto.subtle (Web Crypto API) instead of node:crypto so the proxy
+ * works on both Edge runtime (Vercel Routing Middleware) and Node.js.
  */
-import crypto from 'node:crypto';
 import { buildConnectSrcExtra } from './csp';
 
 export interface CspConfig {
@@ -18,10 +19,17 @@ export interface CspConfig {
 
 /**
  * Build Content-Security-Policy header with per-request nonce.
- * 16 bytes = 128 bits CSPRNG (OWASP minimum).
+ * 16 bytes = 128 bits CSPRNG via Web Crypto API (OWASP minimum).
+ * Async because crypto.subtle is promise-based — works on Edge + Node.js.
  */
-export function buildCsp(isProd: boolean, isIntegration: boolean, wsUrl: string): CspConfig {
-  const nonce = crypto.randomBytes(16).toString('base64');
+export async function buildCsp(
+  isProd: boolean,
+  isIntegration: boolean,
+  wsUrl: string,
+): Promise<CspConfig> {
+  const nonceBytes = new Uint8Array(16);
+  crypto.getRandomValues(nonceBytes);
+  const nonce = btoa(String.fromCharCode(...nonceBytes));
 
   const connectSrcExtra = buildConnectSrcExtra(isProd, isIntegration, wsUrl);
 

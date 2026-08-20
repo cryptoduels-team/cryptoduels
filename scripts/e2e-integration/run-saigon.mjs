@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 /**
  * Wrapper para ejecutar `pnpm test:e2e:integration:saigon` cargando las 3
  * private keys desde `.env.integration.saigon.secrets` y pasándolas vía
@@ -17,8 +18,8 @@
  *   - Alguna de las 3 PRIVATE_KEY_* falta o malformed (no 0x + 64 hex)
  */
 
-import { readFileSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,7 +29,9 @@ const SECRETS_PATH = resolve(REPO_ROOT, '.env.integration.saigon.secrets');
 
 if (!existsSync(SECRETS_PATH)) {
   console.error(`[run-saigon] MISSING ${SECRETS_PATH}`);
-  console.error('[run-saigon] Crea el archivo con PRIVATE_KEY_OPERATOR, PRIVATE_KEY_PLAYER_A, PRIVATE_KEY_PLAYER_B antes de continuar.');
+  console.error(
+    '[run-saigon] Crea el archivo con PRIVATE_KEY_OPERATOR, PRIVATE_KEY_PLAYER_A, PRIVATE_KEY_PLAYER_B antes de continuar.',
+  );
   process.exit(1);
 }
 
@@ -38,11 +41,15 @@ let content;
 if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
   // UTF-16 LE BOM — Windows Notepad "Unicode" default
   content = buf.subarray(2).toString('utf16le');
-  console.error('[run-saigon] WARN: archivo en UTF-16 LE — considera re-guardarlo como UTF-8 sin BOM para consistencia.');
+  console.error(
+    '[run-saigon] WARN: archivo en UTF-16 LE — considera re-guardarlo como UTF-8 sin BOM para consistencia.',
+  );
 } else if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
   // UTF-8 BOM — Windows Notepad UTF-8 default
   content = buf.subarray(3).toString('utf8');
-  console.error('[run-saigon] WARN: archivo en UTF-8 with BOM — considera re-guardarlo como UTF-8 sin BOM para consistencia.');
+  console.error(
+    '[run-saigon] WARN: archivo en UTF-8 with BOM — considera re-guardarlo como UTF-8 sin BOM para consistencia.',
+  );
 } else {
   content = buf.toString('utf8');
 }
@@ -75,14 +82,20 @@ for (const name of required) {
     console.error(`[run-saigon] MISSING ${name} in .env.integration.saigon.secrets`);
     allOk = false;
   } else if (!PK_RE.test(v)) {
-    console.error(`[run-saigon] MALFORMED ${name}: must be 0x + 64 hex chars (got ${v.length} chars, startsWith0x=${v.startsWith('0x')})`);
+    console.error(
+      `[run-saigon] MALFORMED ${name}: must be 0x + 64 hex chars (got ${v.length} chars, startsWith0x=${v.startsWith('0x')})`,
+    );
     allOk = false;
   } else {
-    console.error(`[run-saigon] OK ${name} (66 chars, derived address will be checked by globalSetup pre-flight)`);
+    console.error(
+      `[run-saigon] OK ${name} (66 chars, derived address will be checked by globalSetup pre-flight)`,
+    );
   }
 }
 if (!allOk) process.exit(1);
-console.error(`[run-saigon] ${loaded} vars loaded · launching pnpm --filter web test:e2e:integration:saigon`);
+console.error(
+  `[run-saigon] ${loaded} vars loaded · launching pnpm --filter web test:e2e:integration:saigon`,
+);
 console.error('---');
 
 const isWin = process.platform === 'win32';

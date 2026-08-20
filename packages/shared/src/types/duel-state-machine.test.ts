@@ -1,27 +1,24 @@
-import { describe, expect, it } from 'vitest'
-import { DuelStatus } from './duel.js'
-import {
-  DuelStateMachine,
-  InvalidTransitionError,
-} from './duel-state-machine.js'
+import { describe, expect, it } from 'vitest';
+import { DuelStatus } from './duel.js';
+import { DuelStateMachine, InvalidTransitionError } from './duel-state-machine.js';
 
 describe('InvalidTransitionError', () => {
   it('has from and to properties', () => {
-    const error = new InvalidTransitionError(DuelStatus.ACTIVE, DuelStatus.PENDING)
-    expect(error.from).toBe(DuelStatus.ACTIVE)
-    expect(error.to).toBe(DuelStatus.PENDING)
-  })
+    const error = new InvalidTransitionError(DuelStatus.ACTIVE, DuelStatus.PENDING);
+    expect(error.from).toBe(DuelStatus.ACTIVE);
+    expect(error.to).toBe(DuelStatus.PENDING);
+  });
 
   it('has descriptive message', () => {
-    const error = new InvalidTransitionError(DuelStatus.RESOLVED, DuelStatus.ACTIVE)
-    expect(error.message).toBe('Invalid transition: 2 → 1')
-  })
+    const error = new InvalidTransitionError(DuelStatus.RESOLVED, DuelStatus.ACTIVE);
+    expect(error.message).toBe('Invalid transition: 2 → 1');
+  });
 
   it('is an instance of Error', () => {
-    const error = new InvalidTransitionError(DuelStatus.PENDING, DuelStatus.ACTIVE)
-    expect(error).toBeInstanceOf(Error)
-  })
-})
+    const error = new InvalidTransitionError(DuelStatus.PENDING, DuelStatus.ACTIVE);
+    expect(error).toBeInstanceOf(Error);
+  });
+});
 
 describe('DuelStateMachine', () => {
   describe('validate', () => {
@@ -31,8 +28,8 @@ describe('DuelStateMachine', () => {
       [DuelStatus.ACTIVE, DuelStatus.RESOLVED],
       [DuelStatus.ACTIVE, DuelStatus.CANCELLED],
     ])('%s → %s is valid', (from, to) => {
-      expect(() => DuelStateMachine.validate(from, to)).not.toThrow()
-    })
+      expect(() => DuelStateMachine.validate(from, to)).not.toThrow();
+    });
 
     it.each([
       [DuelStatus.PENDING, DuelStatus.RESOLVED],
@@ -44,33 +41,33 @@ describe('DuelStateMachine', () => {
       [DuelStatus.CANCELLED, DuelStatus.RESOLVED],
       [DuelStatus.ACTIVE, DuelStatus.PENDING],
     ])('%s → %s throws InvalidTransitionError', (from, to) => {
-      expect(() => DuelStateMachine.validate(from, to)).toThrow(InvalidTransitionError)
-    })
-  })
+      expect(() => DuelStateMachine.validate(from, to)).toThrow(InvalidTransitionError);
+    });
+  });
 
   describe('allowed', () => {
     it('PENDING allows ACTIVE and CANCELLED', () => {
       expect(DuelStateMachine.allowed(DuelStatus.PENDING)).toEqual([
         DuelStatus.ACTIVE,
         DuelStatus.CANCELLED,
-      ])
-    })
+      ]);
+    });
 
     it('ACTIVE allows RESOLVED and CANCELLED', () => {
       expect(DuelStateMachine.allowed(DuelStatus.ACTIVE)).toEqual([
         DuelStatus.RESOLVED,
         DuelStatus.CANCELLED,
-      ])
-    })
+      ]);
+    });
 
     it('RESOLVED allows nothing (terminal)', () => {
-      expect(DuelStateMachine.allowed(DuelStatus.RESOLVED)).toEqual([])
-    })
+      expect(DuelStateMachine.allowed(DuelStatus.RESOLVED)).toEqual([]);
+    });
 
     it('CANCELLED allows nothing (terminal)', () => {
-      expect(DuelStateMachine.allowed(DuelStatus.CANCELLED)).toEqual([])
-    })
-  })
+      expect(DuelStateMachine.allowed(DuelStatus.CANCELLED)).toEqual([]);
+    });
+  });
 
   describe('isTerminal', () => {
     it.each([
@@ -79,7 +76,7 @@ describe('DuelStateMachine', () => {
       [DuelStatus.PENDING, false],
       [DuelStatus.ACTIVE, false],
     ])('status %s: isTerminal=%s', (status, expected) => {
-      expect(DuelStateMachine.isTerminal(status)).toBe(expected)
-    })
-  })
-})
+      expect(DuelStateMachine.isTerminal(status)).toBe(expected);
+    });
+  });
+});

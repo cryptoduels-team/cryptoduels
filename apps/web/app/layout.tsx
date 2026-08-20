@@ -2,18 +2,18 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Agentation } from 'agentation';
 import type { Viewport } from 'next';
-import { WebVitals } from '@/components/WebVitals';
 import { Geist, Geist_Mono, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Toaster } from 'sileo';
+import { WebVitals } from '@/components/WebVitals';
+import { organizationSchema, websiteSchema } from '@/shared/lib/json-ld';
+import { rootMetadata } from '@/shared/lib/site-metadata';
 import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvider';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
 import { CookieConsent } from '@/shared/ui/CookieConsent';
-import { rootMetadata } from '@/shared/lib/site-metadata';
-import { organizationSchema, websiteSchema } from '@/shared/lib/json-ld';
 import { WalletShell } from '@/wallet/WalletShell';
 import { WsShell } from '@/ws/WsShell';
 import 'sileo/styles.css';
@@ -119,14 +119,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }}
         />
         <TrustedTypesProvider>
-        <MotionFeaturesProvider>
-          <QueryProvider>
-            <WalletShell>
-              <WsShell>{children}</WsShell>
-            </WalletShell>
-          </QueryProvider>
-          <CommandPalette />
-        </MotionFeaturesProvider>
+          <MotionFeaturesProvider>
+            <QueryProvider>
+              <WalletShell>
+                <WsShell>{children}</WsShell>
+              </WalletShell>
+            </QueryProvider>
+            <CommandPalette />
+          </MotionFeaturesProvider>
         </TrustedTypesProvider>
         {process.env.NODE_ENV === 'development' && (
           <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />

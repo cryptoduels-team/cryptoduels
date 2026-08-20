@@ -109,7 +109,12 @@ function parseArgs(argv: readonly string[]): CliArgs {
 
 /** Structured logger — emits one JSON object per line on stderr (canonical log lines). */
 function log(event: string, fields: Record<string, unknown> = {}): void {
-  const line = JSON.stringify({ ts: new Date().toISOString(), source: 'mutation', event, ...fields });
+  const line = JSON.stringify({
+    ts: new Date().toISOString(),
+    source: 'mutation',
+    event,
+    ...fields,
+  });
   process.stderr.write(`${line}\n`);
 }
 

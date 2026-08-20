@@ -17,23 +17,23 @@
  *     baseline tras un cambio antes de mergear)
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
-  canonicalizeType,
-  extractLayoutFromBuildInfo,
-  compareLayouts,
-  validateLayoutShape,
-  type Diff,
-  type StorageLayout,
-} from './lib.js';
-import {
-  TRACKED_CONTRACTS,
   BASELINE_DIR,
   loadLatestBuildInfoFor,
+  TRACKED_CONTRACTS,
   type TrackedContract,
 } from './build-info.js';
+import {
+  canonicalizeType,
+  compareLayouts,
+  type Diff,
+  extractLayoutFromBuildInfo,
+  type StorageLayout,
+  validateLayoutShape,
+} from './lib.js';
 
 // ─── Helpers ────────────────────────────────────────────────────────────
 
@@ -47,11 +47,7 @@ function baselinePath(contractName: string): string {
  */
 function loadCurrentLayout(contract: TrackedContract): StorageLayout {
   const buildInfo = loadLatestBuildInfoFor(contract, { assertNotStale: true });
-  return extractLayoutFromBuildInfo(
-    buildInfo,
-    contract.sourceFile,
-    contract.contractName,
-  );
+  return extractLayoutFromBuildInfo(buildInfo, contract.sourceFile, contract.contractName);
 }
 
 function loadBaseline(contractName: string): StorageLayout | null {
@@ -213,10 +209,11 @@ async function update(): Promise<number> {
     console.log(`🔍 ${name}: ${result.diffs.length} change(s) (${unsafeCount} UNSAFE):`);
     for (const d of result.diffs) console.log(formatDiff(d));
 
-    const prompt = unsafeCount > 0
-      ? `⚠ ${unsafeCount} UNSAFE change(s) will be baselined as the new starting point. ` +
-        `This LEGITIMIZES these changes for future upgrades — only confirm if the change is correct on-chain. Confirm?`
-      : `Are these changes INTENTIONAL upgrades you want to baseline?`;
+    const prompt =
+      unsafeCount > 0
+        ? `⚠ ${unsafeCount} UNSAFE change(s) will be baselined as the new starting point. ` +
+          `This LEGITIMIZES these changes for future upgrades — only confirm if the change is correct on-chain. Confirm?`
+        : `Are these changes INTENTIONAL upgrades you want to baseline?`;
 
     const confirmed = await confirm(prompt);
     if (confirmed) {

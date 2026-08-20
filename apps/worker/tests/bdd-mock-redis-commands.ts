@@ -62,8 +62,8 @@ export function cmdDel(store: BDDMockRedisStore, ...keys: string[]): number {
 
 export function cmdExists(store: BDDMockRedisStore, ...keys: string[]): number {
   return keys.filter(
-    (k) => store.strings.has(k) || store.hashes.has(k) ||
-      store.sortedSets.has(k) || store.sets.has(k),
+    (k) =>
+      store.strings.has(k) || store.hashes.has(k) || store.sortedSets.has(k) || store.sets.has(k),
   ).length;
 }
 
@@ -74,13 +74,12 @@ export function cmdIncr(store: BDDMockRedisStore, key: string): number {
   return next;
 }
 
-export function cmdExpire(
-  store: BDDMockRedisStore,
-  key: string,
-  seconds: number,
-): number {
-  const hasKey = store.strings.has(key) || store.hashes.has(key) ||
-    store.sortedSets.has(key) || store.sets.has(key);
+export function cmdExpire(store: BDDMockRedisStore, key: string, seconds: number): number {
+  const hasKey =
+    store.strings.has(key) ||
+    store.hashes.has(key) ||
+    store.sortedSets.has(key) ||
+    store.sets.has(key);
   if (seconds <= 0) {
     store.strings.delete(key);
     store.hashes.delete(key);
@@ -97,18 +96,17 @@ export function cmdExpire(
 }
 
 export function cmdTtl(store: BDDMockRedisStore, key: string): number {
-  const hasKey = store.strings.has(key) || store.hashes.has(key) ||
-    store.sortedSets.has(key) || store.sets.has(key);
+  const hasKey =
+    store.strings.has(key) ||
+    store.hashes.has(key) ||
+    store.sortedSets.has(key) ||
+    store.sets.has(key);
   return hasKey ? (store.ttls.get(key) ?? -1) : -2;
 }
 
 // ── Hash commands ───────────────────────────────────────────────────
 
-export function cmdHget(
-  store: BDDMockRedisStore,
-  key: string,
-  field: string,
-): string | null {
+export function cmdHget(store: BDDMockRedisStore, key: string, field: string): string | null {
   return store.hashes.get(key)?.get(field) ?? null;
 }
 
@@ -147,11 +145,7 @@ export function cmdHexists(store: BDDMockRedisStore, key: string, field: string)
 
 // ── Sorted set commands ─────────────────────────────────────────────
 
-export function cmdZadd(
-  store: BDDMockRedisStore,
-  key: string,
-  ...args: unknown[]
-): number {
+export function cmdZadd(store: BDDMockRedisStore, key: string, ...args: unknown[]): number {
   if (!store.sortedSets.has(key)) store.sortedSets.set(key, new Map());
   const zset = store.sortedSets.get(key)!;
   let count = 0;
@@ -164,11 +158,7 @@ export function cmdZadd(
   return count;
 }
 
-export function cmdZrem(
-  store: BDDMockRedisStore,
-  key: string,
-  ...members: string[]
-): number {
+export function cmdZrem(store: BDDMockRedisStore, key: string, ...members: string[]): number {
   const zset = store.sortedSets.get(key);
   if (!zset) return 0;
   let count = 0;
@@ -182,11 +172,7 @@ export function cmdZcard(store: BDDMockRedisStore, key: string): number {
   return store.sortedSets.get(key)?.size ?? 0;
 }
 
-export function cmdZscore(
-  store: BDDMockRedisStore,
-  key: string,
-  member: string,
-): string | null {
+export function cmdZscore(store: BDDMockRedisStore, key: string, member: string): string | null {
   const score = store.sortedSets.get(key)?.get(member);
   return score !== undefined ? String(score) : null;
 }
@@ -212,9 +198,7 @@ export function cmdZpopmin(
 ): Array<{ value: string; score: number }> {
   const zset = store.sortedSets.get(key);
   if (!zset || zset.size === 0) return [];
-  const entries = [...zset.entries()]
-    .sort((a, b) => a[1] - b[1])
-    .slice(0, count ?? 1);
+  const entries = [...zset.entries()].sort((a, b) => a[1] - b[1]).slice(0, count ?? 1);
   const result = entries.map(([member, score]) => ({ value: member, score }));
   for (const [member] of entries) {
     zset.delete(member);
@@ -241,11 +225,7 @@ export function cmdZrevrange(
   return slice.map(([member]) => member);
 }
 
-export function cmdZrevrank(
-  store: BDDMockRedisStore,
-  key: string,
-  member: string,
-): number | null {
+export function cmdZrevrank(store: BDDMockRedisStore, key: string, member: string): number | null {
   const zset = store.sortedSets.get(key);
   if (!zset) return null;
   const sorted = [...zset.entries()].sort((a, b) => b[1] - a[1]);
@@ -255,11 +235,7 @@ export function cmdZrevrank(
 
 // ── Set commands ────────────────────────────────────────────────────
 
-export function cmdSadd(
-  store: BDDMockRedisStore,
-  key: string,
-  ...members: string[]
-): number {
+export function cmdSadd(store: BDDMockRedisStore, key: string, ...members: string[]): number {
   if (!store.sets.has(key)) store.sets.set(key, new Set());
   const set = store.sets.get(key)!;
   let count = 0;
@@ -270,11 +246,7 @@ export function cmdSadd(
   return count;
 }
 
-export function cmdSrem(
-  store: BDDMockRedisStore,
-  key: string,
-  ...members: string[]
-): number {
+export function cmdSrem(store: BDDMockRedisStore, key: string, ...members: string[]): number {
   const set = store.sets.get(key);
   if (!set) return 0;
   let count = 0;
@@ -317,9 +289,7 @@ export function cmdScan(
     ...store.sortedSets.keys(),
     ...store.sets.keys(),
   ];
-  const matched = prefix
-    ? allKeys.filter((k) => k.startsWith(prefix))
-    : allKeys;
+  const matched = prefix ? allKeys.filter((k) => k.startsWith(prefix)) : allKeys;
   return ['0', matched];
 }
 

@@ -69,11 +69,11 @@ describe('PROP-Golden — mulberry32(1337) reference vectors', () => {
    * If any of these change, the on-chain replay hash is BROKEN.
    */
   const GOLDEN_SEED_1337 = [
-    0.1844118325971067,   // call 1
-    0.18998925131745636,  // call 2
-    0.8104719922412187,   // call 3
-    0.6437488221563399,   // call 4
-    0.430774615611881,    // call 5
+    0.1844118325971067, // call 1
+    0.18998925131745636, // call 2
+    0.8104719922412187, // call 3
+    0.6437488221563399, // call 4
+    0.430774615611881, // call 5
   ] as const;
 
   it('first 5 outputs match documented golden values (exact float64)', () => {

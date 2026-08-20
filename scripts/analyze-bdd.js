@@ -25,18 +25,19 @@ for (const f of r.results || []) {
 
 console.log('\n--- UNDEFINED STEPS (' + undefinedPatterns.length + ') ---');
 const seen = new Set();
-const unique = undefinedPatterns.filter(p => {
+const unique = undefinedPatterns.filter((p) => {
   if (seen.has(p)) return false;
   seen.add(p);
   return true;
 });
-unique.forEach(p => console.log(p));
+unique.forEach((p) => console.log(p));
 
 // Failed scenarios list
 console.log('\n--- FAILED SCENARIOS ---');
 for (const f of r.results || []) {
   for (const sc of f.scenarios || []) {
-    const isFailed = sc.steps && sc.steps.some(step => step.result && step.result.status === 'failed');
+    const isFailed =
+      sc.steps && sc.steps.some((step) => step.result && step.result.status === 'failed');
     if (isFailed) {
       console.log(f.uri + ' > ' + sc.name);
     }

@@ -12,10 +12,10 @@
  * Distribution steps live in prize-distribution-steps.ts.
  */
 
-import { Given, When, Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { TIERS, calculatePrize } from '@cryptoduels/shared/src/constants/tiers.js';
+import { calculatePrize, TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { Given, Then, When } from '@cucumber/cucumber';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
 
@@ -24,7 +24,7 @@ function requireWorker(world: BDDWorld) {
   if (!w) {
     throw new Error(
       'BDD worker not booted — run Before hook first. ' +
-      'Prize distribution requires TestableVault and MockCreateDuelSaga.',
+        'Prize distribution requires TestableVault and MockCreateDuelSaga.',
     );
   }
   return w;
@@ -53,12 +53,14 @@ function calculatePrizeForDuel(
     if (!duel) return 1_000000n;
     return duel.entryAmount;
   })();
-  const feeBps = overrideFeeBps ?? (() => {
-    const duel = world.state.duel;
-    if (!duel) return 500;
-    const tier = TIERS.find((t) => t.id === duel.tierId);
-    return tier?.feeBps ?? 500;
-  })();
+  const feeBps =
+    overrideFeeBps ??
+    (() => {
+      const duel = world.state.duel;
+      if (!duel) return 500;
+      const tier = TIERS.find((t) => t.id === duel.tierId);
+      return tier?.feeBps ?? 500;
+    })();
   const pot = includeDouble ? entryAmount * 2n : entryAmount;
   const fee = (pot * BigInt(feeBps)) / 10000n;
   const prize = pot - fee;
@@ -84,101 +86,86 @@ Given(
   },
 );
 
-Given(
-  /para cada tier en \[([^"]+)\]/,
-  function (this: BDDWorld, tiersStr: string) {
-    requireWorker(this);
-    const names: string[] = tiersStr.split(/,\s*/);
-    const found = names
-      .map((n) => n.trim())
-      .map((n) => {
-        const tier = tierByName(n);
-        if (!tier) throw new Error(`Tier "${n}" no encontrado`);
-        return tier;
-      });
-    this.state.invariantResults = found.map((tier) => {
-      const pot = tier.entryAmount * 2n;
-      const fee = (pot * BigInt(tier.feeBps)) / 10000n;
-      const prize = calculatePrize(tier);
-      return { name: tier.name, pot, fee, prize, runs: true, passes: prize + fee === pot };
+Given(/para cada tier en \[([^"]+)\]/, function (this: BDDWorld, tiersStr: string) {
+  requireWorker(this);
+  const names: string[] = tiersStr.split(/,\s*/);
+  const found = names
+    .map((n) => n.trim())
+    .map((n) => {
+      const tier = tierByName(n);
+      if (!tier) throw new Error(`Tier "${n}" no encontrado`);
+      return tier;
     });
-  },
-);
+  this.state.invariantResults = found.map((tier) => {
+    const pot = tier.entryAmount * 2n;
+    const fee = (pot * BigInt(tier.feeBps)) / 10000n;
+    const prize = calculatePrize(tier);
+    return { name: tier.name, pot, fee, prize, runs: true, passes: prize + fee === pot };
+  });
+});
 
 // ── When: Fee calculation ────────────────────────────────────────
 
-When(
-  /^se calcula el fee(?:.*)?$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) throw new Error('No hay duelo configurado');
-    const feeBpsStr = this.state.redisKeys.get(`tier_${this.state.duel.tierId}_feeBps`);
-    const overrideBps = feeBpsStr ? Number(feeBpsStr) : undefined;
-    const { pot, fee, prize } = calculatePrizeForDuel(this, overrideBps);
-    this.state.prizeCalc = { pot, fee, prize };
-  },
-);
+When(/^se calcula el fee(?:.*)?$/, function (this: BDDWorld) {
+  if (!this.state.duel) throw new Error('No hay duelo configurado');
+  const feeBpsStr = this.state.redisKeys.get(`tier_${this.state.duel.tierId}_feeBps`);
+  const overrideBps = feeBpsStr ? Number(feeBpsStr) : undefined;
+  const { pot, fee, prize } = calculatePrizeForDuel(this, overrideBps);
+  this.state.prizeCalc = { pot, fee, prize };
+});
 
 // ── Then: Satoshi-based assertions ───────────────────────────────
 
-Then(
-  /^fee = ([\d_]+) satoshis(?:.*)?$/,
-  function (this: BDDWorld, expectedStr: string) {
-    const expected = BigInt(expectedStr.replace(/_/g, ''));
-    const calc = this.state.prizeCalc;
-    if (!calc) throw new Error('No hay resultado de cálculo de fee');
-    if (calc.fee !== expected) throw new Error(`Fee mismatch: esperado ${expected}, obtenido ${calc.fee}`);
-  },
-);
+Then(/^fee = ([\d_]+) satoshis(?:.*)?$/, function (this: BDDWorld, expectedStr: string) {
+  const expected = BigInt(expectedStr.replace(/_/g, ''));
+  const calc = this.state.prizeCalc;
+  if (!calc) throw new Error('No hay resultado de cálculo de fee');
+  if (calc.fee !== expected)
+    throw new Error(`Fee mismatch: esperado ${expected}, obtenido ${calc.fee}`);
+});
 
-Then(
-  /^prize = ([\d_]+) satoshis(?:.*)?$/,
-  function (this: BDDWorld, expectedStr: string) {
-    const expected = BigInt(expectedStr.replace(/_/g, ''));
-    const calc = this.state.prizeCalc;
-    if (!calc) throw new Error('No hay resultado de cálculo de prize');
-    if (calc.prize !== expected) throw new Error(`Prize mismatch: esperado ${expected}, obtenido ${calc.prize}`);
-  },
-);
+Then(/^prize = ([\d_]+) satoshis(?:.*)?$/, function (this: BDDWorld, expectedStr: string) {
+  const expected = BigInt(expectedStr.replace(/_/g, ''));
+  const calc = this.state.prizeCalc;
+  if (!calc) throw new Error('No hay resultado de cálculo de prize');
+  if (calc.prize !== expected)
+    throw new Error(`Prize mismatch: esperado ${expected}, obtenido ${calc.prize}`);
+});
 
 // ── Then: Invariant assertions ───────────────────────────────────
 
-Then(
-  /^el invariant se cumple para todos los tiers(?:.*)?$/,
-  function (this: BDDWorld) {
-    const results = this.state.invariantResults;
-    if (!results) {
-      throw new Error('No se ejecutó la verificación del invariant (¿se ejecutó el When?)');
-    }
-    const failures = results.filter((r) => !r.passes);
-    if (failures.length > 0) {
-      throw new Error(
-        `Invariant FAILED en ${failures.length} tier(s): ${failures.map((f) => `${f.name}(prize=${f.prize}+fee=${f.fee}!=pot=${f.pot})`).join(', ')}`,
-      );
-    }
-  },
-);
+Then(/^el invariant se cumple para todos los tiers(?:.*)?$/, function (this: BDDWorld) {
+  const results = this.state.invariantResults;
+  if (!results) {
+    throw new Error('No se ejecutó la verificación del invariant (¿se ejecutó el When?)');
+  }
+  const failures = results.filter((r) => !r.passes);
+  if (failures.length > 0) {
+    throw new Error(
+      `Invariant FAILED en ${failures.length} tier(s): ${failures.map((f) => `${f.name}(prize=${f.prize}+fee=${f.fee}!=pot=${f.pot})`).join(', ')}`,
+    );
+  }
+});
 
-Then(
-  /^no hay pérdida de precisión con BigInt(?:.*)?$/,
-  function (this: BDDWorld) {
-    const calc = this.state.prizeCalc;
-    if (!calc) throw new Error('No hay resultado de cálculo de premio');
-    if (calc.prize + calc.fee !== calc.pot) {
-      throw new Error(`Pérdida de precisión: prize(${calc.prize}) + fee(${calc.fee}) = ${calc.prize + calc.fee} != pot(${calc.pot})`);
-    }
-  },
-);
+Then(/^no hay pérdida de precisión con BigInt(?:.*)?$/, function (this: BDDWorld) {
+  const calc = this.state.prizeCalc;
+  if (!calc) throw new Error('No hay resultado de cálculo de premio');
+  if (calc.prize + calc.fee !== calc.pot) {
+    throw new Error(
+      `Pérdida de precisión: prize(${calc.prize}) + fee(${calc.fee}) = ${calc.prize + calc.fee} != pot(${calc.pot})`,
+    );
+  }
+});
 
-Then(
-  /^no hay pérdida de precisión en pools grandes(?:.*)?$/,
-  function (this: BDDWorld) {
-    const calc = this.state.prizeCalc;
-    if (!calc) throw new Error('No hay resultado de cálculo de premio');
-    if (calc.prize + calc.fee !== calc.pot) {
-      throw new Error(`Pérdida de precisión en pool grande: prize(${calc.prize}) + fee(${calc.fee}) = ${calc.prize + calc.fee} != pot(${calc.pot})`);
-    }
-  },
-);
+Then(/^no hay pérdida de precisión en pools grandes(?:.*)?$/, function (this: BDDWorld) {
+  const calc = this.state.prizeCalc;
+  if (!calc) throw new Error('No hay resultado de cálculo de premio');
+  if (calc.prize + calc.fee !== calc.pot) {
+    throw new Error(
+      `Pérdida de precisión en pool grande: prize(${calc.prize}) + fee(${calc.fee}) = ${calc.prize + calc.fee} != pot(${calc.pot})`,
+    );
+  }
+});
 
 // ── NOTE: 'la suma prize + fee = pool...' and 'no hay problema de dust...' are
 // defined in prize-calculation-steps.ts to avoid Cucumber ambiguity.
@@ -197,7 +184,9 @@ Then(
       const expected = calc.pot * BigInt(multiplier);
       const actual = calc.prize + calc.fee;
       if (actual !== expected) {
-        throw new Error(`Invariant broken: prize(${calc.prize}) + fee(${calc.fee}) = ${actual} != pot * ${multiplier}(${expected})`);
+        throw new Error(
+          `Invariant broken: prize(${calc.prize}) + fee(${calc.fee}) = ${actual} != pot * ${multiplier}(${expected})`,
+        );
       }
       return;
     }

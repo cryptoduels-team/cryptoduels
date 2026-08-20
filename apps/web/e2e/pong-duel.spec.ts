@@ -15,7 +15,7 @@
  * Live coverage: apps/web/e2e-integration/06-pong-duel.saigon.integration.spec.ts
  */
 
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { connectWallet, waitForResult } from './helpers.js';
 
 // ---------------------------------------------------------------------------
@@ -64,10 +64,7 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
 
   test('T28.1 — both tabs reach Pong canvas after connecting', async () => {
     // Open both tabs in parallel — they are independent and share no state.
-    await Promise.all([
-      openPongDuel(p1, 'tab-p1-canvas'),
-      openPongDuel(p2, 'tab-p2-canvas'),
-    ]);
+    await Promise.all([openPongDuel(p1, 'tab-p1-canvas'), openPongDuel(p2, 'tab-p2-canvas')]);
 
     // Both must show the canvas (game component mounted in both contexts).
     await expect(p1.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible();
@@ -75,10 +72,7 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
   });
 
   test('T28.2 — game completes when one player forfeits; both tabs observe result', async () => {
-    await Promise.all([
-      openPongDuel(p1, 'tab-p1-forfeit'),
-      openPongDuel(p2, 'tab-p2-forfeit'),
-    ]);
+    await Promise.all([openPongDuel(p1, 'tab-p1-forfeit'), openPongDuel(p2, 'tab-p2-forfeit')]);
 
     // P1 forfeits — triggers game_over on P1's context.
     // In mock mode, SkillDuelContent handles the result locally.
@@ -132,7 +126,7 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
           const rect = canvas!.getBoundingClientRect();
           const event = new MouseEvent('mousemove', {
             clientX: rect.left + rect.width / 2,
-            clientY: rect.top + rect.height / 2 + (count * 10),
+            clientY: rect.top + rect.height / 2 + count * 10,
             bubbles: true,
           });
           canvas!.dispatchEvent(event);
@@ -191,4 +185,3 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
     expect(usesHScreen).toBe(false);
   });
 });
-

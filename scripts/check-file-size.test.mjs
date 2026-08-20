@@ -11,14 +11,15 @@
  * fragile on Git Bash for Windows. We test the decision layer exhaustively
  * here so the shell layer can stay minimal and obvious.
  */
-import { describe, it } from 'node:test';
+
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
+import { describe, it } from 'node:test';
 import {
-  MAX_LOC,
   EXCLUDED_PATTERNS,
-  isExcluded,
   evaluateFile,
+  isExcluded,
+  MAX_LOC,
   parsePrePushStdin,
 } from './check-file-size.mjs';
 
@@ -79,10 +80,7 @@ describe('check-file-size — isExcluded', () => {
   });
 
   it('exempts contracts/deployments/ JSON artifacts (hardhat-deploy output)', () => {
-    assert.equal(
-      isExcluded('contracts/deployments/saigon/CryptoDuelsVault.json'),
-      true,
-    );
+    assert.equal(isExcluded('contracts/deployments/saigon/CryptoDuelsVault.json'), true);
   });
 });
 
@@ -208,9 +206,7 @@ describe('check-file-size — integration (pre-push hook plumbing)', () => {
   });
 
   it('INT.3 — manual mode with over-threshold prod file BLOCKS (fail-hard)', () => {
-    const { stderr, status } = runWithStdin('', [
-      'packages/shared/src/types/message.ts',
-    ]);
+    const { stderr, status } = runWithStdin('', ['packages/shared/src/types/message.ts']);
     assert.equal(status, 1);
     assert.match(stderr, /F3-G7 file-size gate/);
     assert.match(stderr, /message\.ts: \d+ LoC/);

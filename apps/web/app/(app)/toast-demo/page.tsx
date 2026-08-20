@@ -60,10 +60,7 @@ export default function ToastDemoPage() {
           Error
         </DemoButton>
 
-        <DemoButton
-          variant="warning"
-          onClick={() => toast.warning('Aviso', 'Tu saldo es bajo')}
-        >
+        <DemoButton variant="warning" onClick={() => toast.warning('Aviso', 'Tu saldo es bajo')}>
           Aviso
         </DemoButton>
 

@@ -26,13 +26,7 @@
  */
 
 import 'dotenv/config';
-import {
-  type Address,
-  type Chain,
-  createPublicClient,
-  createWalletClient,
-  http,
-} from 'viem';
+import { type Address, type Chain, createPublicClient, createWalletClient, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 // ---------------------------------------------------------------------------
@@ -112,8 +106,7 @@ function isValidPrivateKey(value: string): value is `0x${string}` {
 // Main
 // ---------------------------------------------------------------------------
 async function main(): Promise<void> {
-  const rpcUrl =
-    process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
+  const rpcUrl = process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
   const rawKey = process.env.DEPLOYER_PRIVATE_KEY ?? '';
 
   if (!isValidPrivateKey(rawKey)) {
@@ -241,8 +234,7 @@ async function main(): Promise<void> {
   const feeData = await publicClient.estimateFeesPerGas();
   const maxPriorityFee = feeData.maxPriorityFeePerGas ?? BigInt(20e9); // Ronin floor 20 gwei
   const maxFeePerGas = feeData.maxFeePerGas ?? BigInt(22e9);
-  const estimatedCostRon =
-    Number((maxFeePerGas * BigInt(60_000)) / BigInt(1e12)) / 1e6; // rough gas units @ 60k
+  const estimatedCostRon = Number((maxFeePerGas * BigInt(60_000)) / BigInt(1e12)) / 1e6; // rough gas units @ 60k
 
   console.log(
     JSON.stringify({

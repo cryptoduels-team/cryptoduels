@@ -61,10 +61,13 @@ describe('Security: Reentrancy Protection', () => {
     await vault.write.withdraw([depositAmount], { account: player1.account });
 
     // Second withdrawal of any amount should fail (balance is 0)
-    await assert.rejects(vault.write.withdraw([1n], { account: player1.account }), (err: unknown) => {
-      assert.ok((err as Error).message.includes('InsufficientBalance'));
-      return true;
-    });
+    await assert.rejects(
+      vault.write.withdraw([1n], { account: player1.account }),
+      (err: unknown) => {
+        assert.ok((err as Error).message.includes('InsufficientBalance'));
+        return true;
+      },
+    );
   });
 
   it('ReentrancyAttacker contract cannot exploit withdraw via ERC20 callback', async () => {

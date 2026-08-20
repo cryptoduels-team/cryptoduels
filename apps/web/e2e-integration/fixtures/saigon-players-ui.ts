@@ -27,8 +27,8 @@
  *   ports 8901/8902 so both stacks can coexist if needed.
  */
 
-import { test as base, type BrowserContext, type Page } from '@playwright/test';
-import { type Address, type Hex } from 'viem';
+import { type BrowserContext, test as base, type Page } from '@playwright/test';
+import type { Address, Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { resetBridgeApproval } from './wallet-mock';
 import { interceptWebSocket } from './ws-interceptor';
@@ -118,7 +118,11 @@ async function injectSaigonWallet(
         },
         removeListener: (event: string, fn: (...args: unknown[]) => void) => {
           const arr = listeners.get(event);
-          if (arr) listeners.set(event, arr.filter((f) => f !== fn));
+          if (arr)
+            listeners.set(
+              event,
+              arr.filter((f) => f !== fn),
+            );
         },
       };
 
@@ -151,7 +155,7 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
   },
   playerB: async ({ browser }, use) => {
     const player = readPk('PRIVATE_KEY_PLAYER_B', 'B');
-     
+
     const context = await browser.newContext();
     await resetBridgeApproval(BRIDGE_PORT_B);
     await interceptWebSocket(context);

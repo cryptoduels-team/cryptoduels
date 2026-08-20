@@ -7,9 +7,9 @@
  * @module matchmaking-c1-queue-ops
  */
 
-import { Then, When, Given } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { resolveGameType } from './matchmaking-shared.js';
 
 // ── Then helpers ───────────────────────────────────────────────────
@@ -56,7 +56,12 @@ Given(
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
       type: 'queue:joined',
-      payload: { address, gameType: undefined, tier: tierId, position: result.success ? result.position : 0 },
+      payload: {
+        address,
+        gameType: undefined,
+        tier: tierId,
+        position: result.success ? result.position : 0,
+      },
     });
   },
 );
@@ -64,24 +69,27 @@ Given(
 // ── When steps ─────────────────────────────────────────────────────
 
 /** Given the matchmaking engine is empty (reset). */
-Given(
-  /el motor de matchmaking esta vacio$/,
-  async function (this: BDDWorld) {
-    if (this.state.worker) {
-      await this.state.worker.matchmaking.clear();
-    }
-    // Reset C2 state used by scenarios that need player-specific setup
-    this.state.tier = 1;
-    this.state.gameType = undefined;
-    this.state.lastErrorCode = null;
-    this.state.inQueue = false;
-  },
-);
+Given(/el motor de matchmaking esta vacio$/, async function (this: BDDWorld) {
+  if (this.state.worker) {
+    await this.state.worker.matchmaking.clear();
+  }
+  // Reset C2 state used by scenarios that need player-specific setup
+  this.state.tier = 1;
+  this.state.gameType = undefined;
+  this.state.lastErrorCode = null;
+  this.state.inQueue = false;
+});
 
 /** Given multiple players already joined a queue (C2 pattern). */
 Given(
   /(\d+) jugadores "([^"]+)" y "([^"]+)" se unieron a "([^"]+)" instant$/,
-  async function (this: BDDWorld, countStr: string, addr1: string, addr2: string, tierName: string) {
+  async function (
+    this: BDDWorld,
+    countStr: string,
+    addr1: string,
+    addr2: string,
+    tierName: string,
+  ) {
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
@@ -98,14 +106,11 @@ Given(
 );
 
 /** Given: fake timeout elapsed — no-op in BDD (see unit tests for timing). */
-Given(
-  /se espera a que pase \d+ segundos sin match$/,
-  function (this: BDDWorld) {
-    // Fake-timer step — in BDD the timeout is treated as elapsed.
-    // The next step will call tryMatchTiered which should see expired
-    // wait time and fall back to cross-tier matching.
-  },
-);
+Given(/se espera a que pase \d+ segundos sin match$/, function (this: BDDWorld) {
+  // Fake-timer step — in BDD the timeout is treated as elapsed.
+  // The next step will call tryMatchTiered which should see expired
+  // wait time and fall back to cross-tier matching.
+});
 
 /** Given a player joined the queue (pre-condition, no assertion). */
 Given(
@@ -115,11 +120,7 @@ Given(
     const gameType = resolveGameType(gameTypeStr);
     const padded = addr.padEnd(42, '0');
     const address = padded.toLowerCase() as `0x${string}`;
-    const result = await this.state.worker!.matchmaking.addPlayer(
-      address,
-      tierId,
-      gameType,
-    );
+    const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, gameType);
     this.state.inQueue = result.success;
     this.state.tier = tierId;
     this.state.gameType = gameType;
@@ -169,26 +170,24 @@ Given(
 );
 
 /** When a player joins with a specific tier name. */
-When(
-  /un jugador se une a "([^"]+)" instant$/,
-  async function (this: BDDWorld, tierName: string) {
-    const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const player = createBDDPlayer('0xjoin', tierName, 0);
-    const result = await this.state.worker!.matchmaking.addPlayer(
-      player.address,
-      tierId,
-      undefined,
-    );
-    this.state.player1 = player;
-    this.state.tier = tierId;
-    this.state.gameType = undefined;
-    this.state.inQueue = result.success;
-    this.state.wsMessages.push({
-      type: 'queue:joined',
-      payload: { address: player.address, gameType: undefined, tier: tierId, position: result.success ? result.position : 0 },
-    });
-  },
-);
+When(/un jugador se une a "([^"]+)" instant$/, async function (this: BDDWorld, tierName: string) {
+  const tierId = parseInt(tierName.replace('TIER_', ''), 10);
+  const player = createBDDPlayer('0xjoin', tierName, 0);
+  const result = await this.state.worker!.matchmaking.addPlayer(player.address, tierId, undefined);
+  this.state.player1 = player;
+  this.state.tier = tierId;
+  this.state.gameType = undefined;
+  this.state.inQueue = result.success;
+  this.state.wsMessages.push({
+    type: 'queue:joined',
+    payload: {
+      address: player.address,
+      gameType: undefined,
+      tier: tierId,
+      position: result.success ? result.position : 0,
+    },
+  });
+});
 
 /** When a player joins with a specific gameType. */
 When(
@@ -197,18 +196,19 @@ When(
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const gameType = resolveGameType(gameTypeStr) ?? 0;
     const player = createBDDPlayer('0xjoin', tierName, gameType);
-    const result = await this.state.worker!.matchmaking.addPlayer(
-      player.address,
-      tierId,
-      gameType,
-    );
+    const result = await this.state.worker!.matchmaking.addPlayer(player.address, tierId, gameType);
     this.state.player1 = player;
     this.state.tier = tierId;
     this.state.gameType = gameType;
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
       type: 'queue:joined',
-      payload: { address: player.address, gameType, tier: tierId, position: result.success ? result.position : 0 },
+      payload: {
+        address: player.address,
+        gameType,
+        tier: tierId,
+        position: result.success ? result.position : 0,
+      },
     });
   },
 );
@@ -220,32 +220,30 @@ When(
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const gameType = resolveGameType(gameTypeStr);
     const player = createBDDPlayer('0xsecond', tierName, gameType ?? 0);
-    const result = await this.state.worker!.matchmaking.addPlayer(
-      player.address,
-      tierId,
-      gameType,
-    );
+    const result = await this.state.worker!.matchmaking.addPlayer(player.address, tierId, gameType);
     this.state.player2 = player;
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
       type: 'queue:joined',
-      payload: { address: player.address, gameType, tier: tierId, position: result.success ? result.position : 0 },
+      payload: {
+        address: player.address,
+        gameType,
+        tier: tierId,
+        position: result.success ? result.position : 0,
+      },
     });
   },
 );
 
 /** When the queue is cleared (works as both). */
-When(
-  /se elimina la cola$/,
-  async function (this: BDDWorld) {
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    await this.state.worker.matchmaking.clear();
-    this.state.inQueue = false;
-    this.state.wsMessages.push({ type: 'queue:cleared', payload: {} });
-  },
-);
+When(/se elimina la cola$/, async function (this: BDDWorld) {
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  await this.state.worker.matchmaking.clear();
+  this.state.inQueue = false;
+  this.state.wsMessages.push({ type: 'queue:cleared', payload: {} });
+});
 
 /** When a specific address joins a queue. */
 When(
@@ -255,11 +253,7 @@ When(
     const gameType = resolveGameType(gameTypeStr);
     const padded = addr.padEnd(42, '0');
     const address = padded.toLowerCase() as `0x${string}`;
-    const result = await this.state.worker!.matchmaking.addPlayer(
-      address,
-      tierId,
-      gameType,
-    );
+    const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, gameType);
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
       type: 'queue:joined',
@@ -276,11 +270,7 @@ When(
     const gameType = resolveGameType(gameTypeStr);
     const padded = addr.padEnd(42, '0');
     const address = padded.toLowerCase() as `0x${string}`;
-    const result = await this.state.worker!.matchmaking.addPlayer(
-      address,
-      tierId,
-      gameType,
-    );
+    const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, gameType);
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
       type: 'queue:joined',
@@ -304,7 +294,12 @@ When(
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
       type: 'queue:joined',
-      payload: { address: hexAddr, gameType, tier: tierId, position: result.success ? result.position : 0 },
+      payload: {
+        address: hexAddr,
+        gameType,
+        tier: tierId,
+        position: result.success ? result.position : 0,
+      },
     });
   },
 );
@@ -320,20 +315,17 @@ When(
 );
 
 /** When a specific player leaves the queue voluntarily. */
-When(
-  /se remueve el jugador voluntariamente$/,
-  async function (this: BDDWorld) {
-    if (!this.state.player1 || !this.state.worker) {
-      throw new Error('No player1 or worker');
-    }
-    const removed = await this.state.worker.matchmaking.removePlayer(
-      this.state.player1.address,
-      false,
-    );
-    this.state.removeResult = removed;
-    this.state.inQueue = !removed;
-  },
-);
+When(/se remueve el jugador voluntariamente$/, async function (this: BDDWorld) {
+  if (!this.state.player1 || !this.state.worker) {
+    throw new Error('No player1 or worker');
+  }
+  const removed = await this.state.worker.matchmaking.removePlayer(
+    this.state.player1.address,
+    false,
+  );
+  this.state.removeResult = removed;
+  this.state.inQueue = !removed;
+});
 
 /** When attempting to join a queue already occupied. */
 When(
@@ -346,54 +338,46 @@ When(
 );
 
 /** When a player is removed from queue (disconnect). */
-When(
-  /se remueve el jugador de la cola$/,
-  async function (this: BDDWorld) {
-    if (!this.state.player1) return;
-    await this.state.worker!.matchmaking.removePlayer(this.state.player1.address, true);
-    this.state.inQueue = false;
-  },
-);
+When(/se remueve el jugador de la cola$/, async function (this: BDDWorld) {
+  if (!this.state.player1) return;
+  await this.state.worker!.matchmaking.removePlayer(this.state.player1.address, true);
+  this.state.inQueue = false;
+});
 
 // ── Then steps ─────────────────────────────────────────────────────
 
 /** Then the player has a specific position in the queue. */
-Then(
-  /el jugador tiene position=(\d+) en la cola$/,
-  function (this: BDDWorld, expectedPos: string) {
-    const expected = parseInt(expectedPos, 10);
-    const address = this.state.player1?.address;
-    const actual = lastJoinPosition(this, address);
-    if (actual === undefined || actual !== expected) {
-      throw new Error(`Expected position ${expected} for ${address ?? 'unknown'} but got ${actual ?? 'none'}`);
-    }
-  },
-);
+Then(/el jugador tiene position=(\d+) en la cola$/, function (this: BDDWorld, expectedPos: string) {
+  const expected = parseInt(expectedPos, 10);
+  const address = this.state.player1?.address;
+  const actual = lastJoinPosition(this, address);
+  if (actual === undefined || actual !== expected) {
+    throw new Error(
+      `Expected position ${expected} for ${address ?? 'unknown'} but got ${actual ?? 'none'}`,
+    );
+  }
+});
 
 /** Then the player has position=N (generic). */
-Then(
-  /el jugador tiene position=(\d+)$/,
-  function (this: BDDWorld, expectedPos: string) {
-    const expected = parseInt(expectedPos, 10);
-    const address = this.state.player1?.address;
-    const actual = lastJoinPosition(this, address);
-    if (actual === undefined || actual !== expected) {
-      throw new Error(`Expected position ${expected} for ${address ?? 'unknown'} but got ${actual ?? 'none'}`);
-    }
-  },
-);
+Then(/el jugador tiene position=(\d+)$/, function (this: BDDWorld, expectedPos: string) {
+  const expected = parseInt(expectedPos, 10);
+  const address = this.state.player1?.address;
+  const actual = lastJoinPosition(this, address);
+  if (actual === undefined || actual !== expected) {
+    throw new Error(
+      `Expected position ${expected} for ${address ?? 'unknown'} but got ${actual ?? 'none'}`,
+    );
+  }
+});
 
 /** Then another player has position=N. */
-Then(
-  /el segundo jugador tiene position=(\d+)$/,
-  function (this: BDDWorld, expectedPos: string) {
-    const expected = parseInt(expectedPos, 10);
-    const actual = nthJoinPosition(this, 2);
-    if (actual === undefined || actual !== expected) {
-      throw new Error(`Expected position ${expected} for second player but got ${actual ?? 'none'}`);
-    }
-  },
-);
+Then(/el segundo jugador tiene position=(\d+)$/, function (this: BDDWorld, expectedPos: string) {
+  const expected = parseInt(expectedPos, 10);
+  const actual = nthJoinPosition(this, 2);
+  if (actual === undefined || actual !== expected) {
+    throw new Error(`Expected position ${expected} for second player but got ${actual ?? 'none'}`);
+  }
+});
 
 /** Then the result is success=true with position=N. */
 Then(
@@ -402,7 +386,9 @@ Then(
     const expected = parseInt(expectedPos, 10);
     const actual = lastJoinPosition(this);
     if (actual === undefined || actual !== expected) {
-      throw new Error(`Expected position ${expected} for most recent join but got ${actual ?? 'none'}`);
+      throw new Error(
+        `Expected position ${expected} for most recent join but got ${actual ?? 'none'}`,
+      );
     }
   },
 );
@@ -423,9 +409,7 @@ Then(
     }
     const actual = lastJoinPosition(this, address);
     if (actual === undefined || actual !== expected) {
-      throw new Error(
-        `Expected position ${expected} for ${address} but got ${actual ?? 'none'}`,
-      );
+      throw new Error(`Expected position ${expected} for ${address} but got ${actual ?? 'none'}`);
     }
   },
 );
@@ -433,33 +417,27 @@ Then(
 // ── Shared steps (used by C2-C5 scenarios) ─────────────────────────
 
 /** Then a named address is not in the queue. */
-Then(
-  /^"([^"]+)" no esta en la cola$/,
-  async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const inQueue = await this.state.worker.matchmaking.isInQueue(address);
-    if (inQueue) {
-      throw new Error(`Expected ${address} NOT in queue but isInQueue returned true`);
-    }
-  },
-);
+Then(/^"([^"]+)" no esta en la cola$/, async function (this: BDDWorld, addr: string) {
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const inQueue = await this.state.worker.matchmaking.isInQueue(address);
+  if (inQueue) {
+    throw new Error(`Expected ${address} NOT in queue but isInQueue returned true`);
+  }
+});
 
 /** Then a named address is still in the queue. */
-Then(
-  /^"([^"]+)" sigue en la cola$/,
-  async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const inQueue = await this.state.worker.matchmaking.isInQueue(address);
-    if (!inQueue) {
-      throw new Error(`Expected ${address} in queue but isInQueue returned false`);
-    }
-  },
-);
+Then(/^"([^"]+)" sigue en la cola$/, async function (this: BDDWorld, addr: string) {
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const inQueue = await this.state.worker.matchmaking.isInQueue(address);
+  if (!inQueue) {
+    throw new Error(`Expected ${address} in queue but isInQueue returned false`);
+  }
+});

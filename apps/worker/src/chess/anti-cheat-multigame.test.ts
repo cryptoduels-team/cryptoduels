@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  updateAntiCheatScore,
-  getAntiCheatScore,
   checkAntiCheatThreshold,
+  getAntiCheatScore,
+  updateAntiCheatScore,
 } from './anti-cheat-multigame.js';
 
 const PLAYER_A = '0x0000000000000000000000000000000000000001' as `0x${string}`;

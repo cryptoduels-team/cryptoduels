@@ -9,8 +9,8 @@
  * snapshot cadence).
  */
 
-import type { PongGameManager } from './game-manager.js';
 import { FIXED_DT_NS } from '@cryptoduels/shared/src/games/pong/constants.js';
+import type { PongGameManager } from './game-manager.js';
 
 /** Default tick interval: 16 ms ≈ 60 Hz */
 const DEFAULT_TICK_INTERVAL_MS = 16;

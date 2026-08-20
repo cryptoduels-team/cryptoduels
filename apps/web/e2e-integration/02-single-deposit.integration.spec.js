@@ -19,26 +19,27 @@
  *   real F2-P0.b acceptance criterion. The UI is a façade over this state.
  */
 import { parseUnits } from 'viem';
-import { test, expect } from './fixtures/two-players';
 import { depositAsPlayer } from './fixtures/chain-actions';
 import { assertVaultInvariant, getVaultBalance } from './fixtures/chain-helpers';
+import { expect, test } from './fixtures/two-players';
+
 const DEPOSIT = parseUnits('10', 6); // 10 USDC
 test.describe('F2-P0 RED-2 · single-player deposit', () => {
-    test('player A deposits 10 USDC → vault balance += 10 USDC', async ({ playerA }) => {
-        const { player } = playerA;
-        const balanceBefore = await getVaultBalance(player.address);
-        // State dependency: `balanceBefore` MUST be read before `depositAsPlayer`
-        // touches the chain. Parallelizing would race the read against the deposit
-        // tx confirmation and the `balanceAfter - balanceBefore == DEPOSIT` assert
-        // would intermittently fail.
-        // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-        const { approveTx, depositTx } = await depositAsPlayer(player.privateKey, DEPOSIT);
-        expect(approveTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
-        expect(depositTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
-        const balanceAfter = await getVaultBalance(player.address);
-        expect(balanceAfter - balanceBefore).toBe(DEPOSIT);
-        // Fund-safety invariant must hold after the deposit.
-        await assertVaultInvariant([player.address], []);
-    });
+  test('player A deposits 10 USDC → vault balance += 10 USDC', async ({ playerA }) => {
+    const { player } = playerA;
+    const balanceBefore = await getVaultBalance(player.address);
+    // State dependency: `balanceBefore` MUST be read before `depositAsPlayer`
+    // touches the chain. Parallelizing would race the read against the deposit
+    // tx confirmation and the `balanceAfter - balanceBefore == DEPOSIT` assert
+    // would intermittently fail.
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const { approveTx, depositTx } = await depositAsPlayer(player.privateKey, DEPOSIT);
+    expect(approveTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
+    expect(depositTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
+    const balanceAfter = await getVaultBalance(player.address);
+    expect(balanceAfter - balanceBefore).toBe(DEPOSIT);
+    // Fund-safety invariant must hold after the deposit.
+    await assertVaultInvariant([player.address], []);
+  });
 });
 //# sourceMappingURL=02-single-deposit.integration.spec.js.map

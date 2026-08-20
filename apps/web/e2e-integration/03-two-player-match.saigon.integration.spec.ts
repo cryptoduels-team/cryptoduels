@@ -17,7 +17,7 @@
  *   → real VRF callback → win/lose UI assertion.
  */
 
-import { saigonUITest, expect } from './fixtures/saigon-players-ui';
+import { expect, saigonUITest } from './fixtures/saigon-players-ui';
 import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
@@ -35,101 +35,101 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
     !process.env.PRIVATE_KEY_PLAYER_A || !process.env.PRIVATE_KEY_PLAYER_B,
     'Set PRIVATE_KEY_PLAYER_A/B in .env.integration.saigon.secrets to run this Saigon UI spec.',
   );
-  saigonUITest('A + B match → real Saigon VRF resolves → exactly one winner', async ({
-    playerA,
-    playerB,
-  }) => {
-    saigonUITest.slow();
+  saigonUITest(
+    'A + B match → real Saigon VRF resolves → exactly one winner',
+    async ({ playerA, playerB }) => {
+      saigonUITest.slow();
 
-    await saigonUITest.step('Both connect + deposit 10 USDC', async () => {
-      for (const { page, player } of [playerA, playerB]) {
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
-        await page.goto('/wallet/deposit');
-        await connectWalletUI(page, player);
-        await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
-        // Single click drives approve + deposit cascade in useDepositFlow.
-        // Saigon timeout doubled vs hardhat for real-chain tx finality.
-        await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
-        await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
-          timeout: 120_000,
-        });
-      }
-    });
-
-    await saigonUITest.step('Both join lobby queue (Cara o cruz, tier 1 USDC)', async () => {
-      for (const { page } of [playerA, playerB]) {
-        // Client-side nav (NOT page.goto): a full reload unloads the page → the
-        // browser closes the authed WS with code 1001, churning the session right
-        // before matchmaking (engram tech-debt/ws-delivery-resilience). Clicking the
-        // FloatingNav link keeps the root WebSocketProvider mounted across the route.
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
-        await page.getByRole('link', { name: 'Lobby' }).click();
-        await page.waitForURL('**/lobby**');
-        // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
-        const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
-        await tierGrid.getByRole('radio').first().click();
-        await page.getByRole('button', { name: /buscar oponente/i }).click();
-        await page.waitForURL('**/matchmaking**');
-      }
-    });
-
-    await saigonUITest.step('Both receive match:found over WS', async () => {
-      await Promise.all(
-        [playerA.page, playerB.page].map((page) =>
-          expect(page.getByText(/¡oponente encontrado!/i)).toBeVisible({ timeout: 30_000 }),
-        ),
-      );
-    });
-
-    await saigonUITest.step('Both navigate to duel page', async () => {
-      await Promise.all(
-        [playerA.page, playerB.page].map((page) =>
-          page.waitForURL('**/duel**', { timeout: 30_000 }),
-        ),
-      );
-    });
-
-    await saigonUITest.step('Real Saigon VRF resolves, exactly one wins', async () => {
-      // Ronin VRF latency is validator-driven and highly variable: 8s on a good
-      // run, but observed up to ~8.6 min (duel 161, engram discovery/sky-mavis-vrf-saigon-outage).
-      // 540s caps just under the worker DuelReaper's 600s emergency-cancel (300
-      // blocks @ 2s) so a slow-but-successful VRF still lands before the reaper
-      // force-cancels — without the 120s cap flaking on normal testnet latency.
-      const resultsP = [playerA.page, playerB.page].map(async (page) => {
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
-        await expect(page.getByText(/¡ganaste!|perdiste/i).first()).toBeVisible({
-          timeout: 540_000,
-        });
-        const heading = await page.getByRole('heading', { level: 1 }).textContent();
-        return heading?.trim() ?? '';
+      await saigonUITest.step('Both connect + deposit 10 USDC', async () => {
+        for (const { page, player } of [playerA, playerB]) {
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
+          await page.goto('/wallet/deposit');
+          await connectWalletUI(page, player);
+          await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
+          // Single click drives approve + deposit cascade in useDepositFlow.
+          // Saigon timeout doubled vs hardhat for real-chain tx finality.
+          await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
+          await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
+            timeout: 120_000,
+          });
+        }
       });
-      const results = await Promise.all(resultsP);
 
-      const winners = results.filter((r) => /ganaste/i.test(r));
-      const losers = results.filter((r) => /perdiste/i.test(r));
-      expect(winners).toHaveLength(1);
-      expect(losers).toHaveLength(1);
-    });
+      await saigonUITest.step('Both join lobby queue (Cara o cruz, tier 1 USDC)', async () => {
+        for (const { page } of [playerA, playerB]) {
+          // Client-side nav (NOT page.goto): a full reload unloads the page → the
+          // browser closes the authed WS with code 1001, churning the session right
+          // before matchmaking (engram tech-debt/ws-delivery-resilience). Clicking the
+          // FloatingNav link keeps the root WebSocketProvider mounted across the route.
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
+          await page.getByRole('link', { name: 'Lobby' }).click();
+          await page.waitForURL('**/lobby**');
+          // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
+          const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+          await tierGrid.getByRole('radio').first().click();
+          await page.getByRole('button', { name: /buscar oponente/i }).click();
+          await page.waitForURL('**/matchmaking**');
+        }
+      });
 
-    await saigonUITest.step('WS protocol: queue:join → match:found → duel:resolved', async () => {
-      const messagesA = (await playerA.page.evaluate(
-        () => window.__wsMessages,
-      )) as WsMessage[] | undefined;
-      expect(messagesA).toBeDefined();
+      await saigonUITest.step('Both receive match:found over WS', async () => {
+        await Promise.all(
+          [playerA.page, playerB.page].map((page) =>
+            expect(page.getByText(/¡oponente encontrado!/i)).toBeVisible({ timeout: 30_000 }),
+          ),
+        );
+      });
 
-      const sent = messagesA!.filter((m) => m.direction === 'sent' && m.type === 'queue:join');
-      const matched = messagesA!.filter(
-        (m) => m.direction === 'received' && m.type === 'match:found',
-      );
-      const resolved = messagesA!.filter(
-        (m) => m.direction === 'received' && m.type === 'duel:resolved',
-      );
+      await saigonUITest.step('Both navigate to duel page', async () => {
+        await Promise.all(
+          [playerA.page, playerB.page].map((page) =>
+            page.waitForURL('**/duel**', { timeout: 30_000 }),
+          ),
+        );
+      });
 
-      expect(sent).toHaveLength(1);
-      expect(matched).toHaveLength(1);
-      expect(resolved).toHaveLength(1);
-      expect(matched[0].timestamp).toBeGreaterThan(sent[0].timestamp);
-      expect(resolved[0].timestamp).toBeGreaterThan(matched[0].timestamp);
-    });
-  });
+      await saigonUITest.step('Real Saigon VRF resolves, exactly one wins', async () => {
+        // Ronin VRF latency is validator-driven and highly variable: 8s on a good
+        // run, but observed up to ~8.6 min (duel 161, engram discovery/sky-mavis-vrf-saigon-outage).
+        // 540s caps just under the worker DuelReaper's 600s emergency-cancel (300
+        // blocks @ 2s) so a slow-but-successful VRF still lands before the reaper
+        // force-cancels — without the 120s cap flaking on normal testnet latency.
+        const resultsP = [playerA.page, playerB.page].map(async (page) => {
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
+          await expect(page.getByText(/¡ganaste!|perdiste/i).first()).toBeVisible({
+            timeout: 540_000,
+          });
+          const heading = await page.getByRole('heading', { level: 1 }).textContent();
+          return heading?.trim() ?? '';
+        });
+        const results = await Promise.all(resultsP);
+
+        const winners = results.filter((r) => /ganaste/i.test(r));
+        const losers = results.filter((r) => /perdiste/i.test(r));
+        expect(winners).toHaveLength(1);
+        expect(losers).toHaveLength(1);
+      });
+
+      await saigonUITest.step('WS protocol: queue:join → match:found → duel:resolved', async () => {
+        const messagesA = (await playerA.page.evaluate(() => window.__wsMessages)) as
+          | WsMessage[]
+          | undefined;
+        expect(messagesA).toBeDefined();
+
+        const sent = messagesA!.filter((m) => m.direction === 'sent' && m.type === 'queue:join');
+        const matched = messagesA!.filter(
+          (m) => m.direction === 'received' && m.type === 'match:found',
+        );
+        const resolved = messagesA!.filter(
+          (m) => m.direction === 'received' && m.type === 'duel:resolved',
+        );
+
+        expect(sent).toHaveLength(1);
+        expect(matched).toHaveLength(1);
+        expect(resolved).toHaveLength(1);
+        expect(matched[0].timestamp).toBeGreaterThan(sent[0].timestamp);
+        expect(resolved[0].timestamp).toBeGreaterThan(matched[0].timestamp);
+      });
+    },
+  );
 });

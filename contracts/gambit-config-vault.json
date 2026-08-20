@@ -3,9 +3,7 @@
     "filename": "contracts/CryptoDuelsVault.sol",
     "num_mutants": 100,
     "solc": "<resolved-at-runtime>",
-    "solc_remappings": [
-      "@openzeppelin/=../node_modules/@openzeppelin/"
-    ],
+    "solc_remappings": ["@openzeppelin/=../node_modules/@openzeppelin/"],
     "mutations": [
       "binary-op-mutation",
       "unary-operator-mutation",

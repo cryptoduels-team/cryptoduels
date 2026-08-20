@@ -13,8 +13,8 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { sendError } from '../../../apps/worker/src/ws/handlers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { createBddWsContext } from '../../support/bdd-ws-helpers.js';
 
 /**
@@ -26,8 +26,7 @@ import { createBddWsContext } from '../../support/bdd-ws-helpers.js';
 When(
   /el jugador envia el mensaje (.+) con valor "([^"]*)"/,
   async function (this: BDDWorld, _schemaText: string, rawValue: string) {
-    const address =
-      this.state.player1?.address ?? '0x0000000000000000000000000000000000000001';
+    const address = this.state.player1?.address ?? '0x0000000000000000000000000000000000000001';
 
     const ctx = createBddWsContext(address);
     const ws = ctx.ws;

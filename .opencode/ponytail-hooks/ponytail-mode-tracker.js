@@ -6,7 +6,9 @@ const { getDefaultMode } = require('./ponytail-config');
 const { clearMode, setMode, writeHookOutput } = require('./ponytail-runtime');
 
 let input = '';
-process.stdin.on('data', chunk => { input += chunk; });
+process.stdin.on('data', (chunk) => {
+  input += chunk;
+});
 process.stdin.on('end', () => {
   try {
     // Strip UTF-8 BOM some shells prepend when piping (breaks JSON.parse)
@@ -33,11 +35,7 @@ process.stdin.on('end', () => {
 
       if (mode && mode !== 'off') {
         setMode(mode);
-        writeHookOutput(
-          'UserPromptSubmit',
-          mode,
-          'PONYTAIL MODE CHANGED — level: ' + mode,
-        );
+        writeHookOutput('UserPromptSubmit', mode, 'PONYTAIL MODE CHANGED — level: ' + mode);
       } else if (mode === 'off') {
         clearMode();
         writeHookOutput('UserPromptSubmit', 'off', 'PONYTAIL MODE OFF');

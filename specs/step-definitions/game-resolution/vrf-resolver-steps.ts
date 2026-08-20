@@ -12,14 +12,11 @@
  * Post-resolution verifications are in vrf-resolver-then.ts.
  */
 
-import { Given, When, Then } from '@cucumber/cucumber';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { Given, Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import {
-  getPlayerAddr,
-  validateWinnerResult,
-} from './vrf-seed-calculation.js';
+import { getPlayerAddr, validateWinnerResult } from './vrf-seed-calculation.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
 
@@ -28,7 +25,7 @@ function requireWorker(world: BDDWorld) {
   if (!w) {
     throw new Error(
       'BDD worker not booted — run Before hook first. ' +
-      'This step requires production infrastructure (MockCreateDuelSaga, TestableVault, TestableDuelState).',
+        'This step requires production infrastructure (MockCreateDuelSaga, TestableVault, TestableDuelState).',
     );
   }
   return w;
@@ -45,115 +42,96 @@ Given(
   },
 );
 
-Given(
-  /^un duelo ACTIVE DUEL-1 con gameType = COIN_FLIP \(0\)\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel(
-        '0x0000000000000000000000000000000000000001',
-        '0x0000000000000000000000000000000000000002',
-        0, 1, 1_000_000n,
-        DuelLifecycleStatus.ACTIVE,
-      );
-    } else {
-      this.state.duel.gameType = 0;
-      this.state.duel.entryAmount = 1_000_000n;
-      this.syncDuelToProduction();
-    }
-  },
-);
+Given(/^un duelo ACTIVE DUEL-1 con gameType = COIN_FLIP \(0\)\s*$/, function (this: BDDWorld) {
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x0000000000000000000000000000000000000001',
+      '0x0000000000000000000000000000000000000002',
+      0,
+      1,
+      1_000_000n,
+      DuelLifecycleStatus.ACTIVE,
+    );
+  } else {
+    this.state.duel.gameType = 0;
+    this.state.duel.entryAmount = 1_000_000n;
+    this.syncDuelToProduction();
+  }
+});
 
-Given(
-  /^un duelo ACTIVE DUEL-1 con gameType = DICE \(1\)\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel(
-        '0x0000000000000000000000000000000000000001',
-        '0x0000000000000000000000000000000000000002',
-        1, 1, 2_000_000n,
-        DuelLifecycleStatus.ACTIVE,
-      );
-    } else {
-      this.state.duel.gameType = 1;
-      this.state.duel.entryAmount = 2_000_000n;
-      this.syncDuelToProduction();
-    }
-  },
-);
+Given(/^un duelo ACTIVE DUEL-1 con gameType = DICE \(1\)\s*$/, function (this: BDDWorld) {
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x0000000000000000000000000000000000000001',
+      '0x0000000000000000000000000000000000000002',
+      1,
+      1,
+      2_000_000n,
+      DuelLifecycleStatus.ACTIVE,
+    );
+  } else {
+    this.state.duel.gameType = 1;
+    this.state.duel.entryAmount = 2_000_000n;
+    this.syncDuelToProduction();
+  }
+});
 
-Given(
-  /^un duelo ACTIVE DUEL-1 con gameType = HIGHER_LOWER \(2\)\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel(
-        '0x0000000000000000000000000000000000000001',
-        '0x0000000000000000000000000000000000000002',
-        2, 1, 1_000_000n,
-        DuelLifecycleStatus.ACTIVE,
-      );
-    } else {
-      this.state.duel.gameType = 2;
-      this.state.duel.entryAmount = 1_000_000n;
-      this.syncDuelToProduction();
-    }
-  },
-);
+Given(/^un duelo ACTIVE DUEL-1 con gameType = HIGHER_LOWER \(2\)\s*$/, function (this: BDDWorld) {
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x0000000000000000000000000000000000000001',
+      '0x0000000000000000000000000000000000000002',
+      2,
+      1,
+      1_000_000n,
+      DuelLifecycleStatus.ACTIVE,
+    );
+  } else {
+    this.state.duel.gameType = 2;
+    this.state.duel.entryAmount = 1_000_000n;
+    this.syncDuelToProduction();
+  }
+});
 
-Given(
-  /^gameType = COIN_FLIP \(0\)\s*$/,
-  function (this: BDDWorld) {
-    if (this.state.duel) {
-      this.state.duel.gameType = 0;
-    }
-  },
-);
+Given(/^gameType = COIN_FLIP \(0\)\s*$/, function (this: BDDWorld) {
+  if (this.state.duel) {
+    this.state.duel.gameType = 0;
+  }
+});
 
-Given(
-  /^duel\.status = ([A-Z_]+)\s*$/,
-  function (this: BDDWorld, status: string) {
-    if (this.state.duel) {
-      (this.state.duel as unknown as Record<string, unknown>).status = status;
-    }
-  },
-);
+Given(/^duel\.status = ([A-Z_]+)\s*$/, function (this: BDDWorld, status: string) {
+  if (this.state.duel) {
+    (this.state.duel as unknown as Record<string, unknown>).status = status;
+  }
+});
 
-Given(
-  /^feeBps = (\d+) \((.+)\)\s*$/,
-  function (this: BDDWorld, feeBps: number, _desc: string) {
-    this.state.redisKeys.set(`tier_${this.state.duel?.tierId ?? 1}_feeBps`, String(feeBps));
-  },
-);
+Given(/^feeBps = (\d+) \((.+)\)\s*$/, function (this: BDDWorld, feeBps: number, _desc: string) {
+  this.state.redisKeys.set(`tier_${this.state.duel?.tierId ?? 1}_feeBps`, String(feeBps));
+});
 
-Given(
-  /^isSkillGameType\[CHESS\] = true\s*$/,
-  function (this: BDDWorld) {
-    this.state.redisKeys.set('skill_game_types', JSON.stringify([3, 4]));
-  },
-);
+Given(/^isSkillGameType\[CHESS\] = true\s*$/, function (this: BDDWorld) {
+  this.state.redisKeys.set('skill_game_types', JSON.stringify([3, 4]));
+});
 
-Given(
-  /^un duelo DUEL-1 en estado RESOLVED \(ya resuelto\)\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.createDuel(
-        '0x0000000000000000000000000000000000000001',
-        '0x0000000000000000000000000000000000000002',
-        0, 1, 1_000_000n,
-        DuelLifecycleStatus.RESOLVED,
-      );
-    } else {
-      this.state.duel.status = DuelLifecycleStatus.RESOLVED;
-    }
-    this.state.vrf.lateCallback = true;
-  },
-);
+Given(/^un duelo DUEL-1 en estado RESOLVED \(ya resuelto\)\s*$/, function (this: BDDWorld) {
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x0000000000000000000000000000000000000001',
+      '0x0000000000000000000000000000000000000002',
+      0,
+      1,
+      1_000_000n,
+      DuelLifecycleStatus.RESOLVED,
+    );
+  } else {
+    this.state.duel.status = DuelLifecycleStatus.RESOLVED;
+  }
+  this.state.vrf.lateCallback = true;
+});
 
-Given(
-  /^vrfRequestToDuelId\[reqHash\] = DUEL-1 \(mapeo vigente\)\s*$/,
-  function (this: BDDWorld) {
-    // The VRF mapping exists in TestableDuelState — verified by the VRF request step.
-  },
-);
+Given(/^vrfRequestToDuelId\[reqHash\] = DUEL-1 \(mapeo vigente\)\s*$/, function (this: BDDWorld) {
+  // The VRF mapping exists in TestableDuelState — verified by the VRF request step.
+});
 
 Given(
   /^un duelo ACTIVE \(VRF_PENDING\) creado hace (\d+) segundos\s*$/,
@@ -168,8 +146,9 @@ Given(
         DuelLifecycleStatus.ACTIVE,
       );
     }
-    (this.state.duel as unknown as Record<string, unknown> & { vrfPendingAt: number })
-      .vrfPendingAt = Date.now() - (secondsAgo * 1000);
+    (
+      this.state.duel as unknown as Record<string, unknown> & { vrfPendingAt: number }
+    ).vrfPendingAt = Date.now() - secondsAgo * 1000;
     this.state.vrf.pending = true;
     this.state.vrf.timeoutMs = secondsAgo * 1000;
   },
@@ -202,122 +181,112 @@ Given(
   },
 );
 
-Given(
-  /^un duelo ACTIVE con duelId = (\d+)\s*$/,
-  function (this: BDDWorld, duelNum: string) {
-    if (!this.state.duel) {
-      this.createDuel(
-        '0x0000000000000000000000000000000000000001',
-        '0x0000000000000000000000000000000000000002',
-        0,
-        1,
-        1_000_000n,
-        DuelLifecycleStatus.ACTIVE,
-      );
-    }
-    if (!this.state.duel) throw new Error('No duel to set ID');
-    this.state.duel.duelId = `DUEL-${String(duelNum).padStart(6, '0')}`;
-  },
-);
+Given(/^un duelo ACTIVE con duelId = (\d+)\s*$/, function (this: BDDWorld, duelNum: string) {
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x0000000000000000000000000000000000000001',
+      '0x0000000000000000000000000000000000000002',
+      0,
+      1,
+      1_000_000n,
+      DuelLifecycleStatus.ACTIVE,
+    );
+  }
+  if (!this.state.duel) throw new Error('No duel to set ID');
+  this.state.duel.duelId = `DUEL-${String(duelNum).padStart(6, '0')}`;
+});
 
-Given(
-  /^un duelo ACTIVE (DUEL-1)$/,
-  function (this: BDDWorld, _duelId: string) {
-    if (!this.state.duel) {
-      this.createDuel(
-        '0x1111111111111111111111111111111111111111',
-        '0x2222222222222222222222222222222222222222',
-        0,
-        1,
-        1_000000n,
-        DuelLifecycleStatus.ACTIVE,
-      );
-    } else {
-      this.state.duel.status = DuelLifecycleStatus.ACTIVE;
-      this.syncDuelToProduction();
-    }
-  },
-);
+Given(/^un duelo ACTIVE (DUEL-1)$/, function (this: BDDWorld, _duelId: string) {
+  if (!this.state.duel) {
+    this.createDuel(
+      '0x1111111111111111111111111111111111111111',
+      '0x2222222222222222222222222222222222222222',
+      0,
+      1,
+      1_000000n,
+      DuelLifecycleStatus.ACTIVE,
+    );
+  } else {
+    this.state.duel.status = DuelLifecycleStatus.ACTIVE;
+    this.syncDuelToProduction();
+  }
+});
 
 // ── When Steps ───────────────────────────────────────────────────
 
-When(
-  /^createDuel\(\) se ejecuta para instant game\s*$/,
-  function (this: BDDWorld) {
-    const worker = requireWorker(this);
-    if (!this.state.duel) throw new Error('No duel active');
+When(/^createDuel\(\) se ejecuta para instant game\s*$/, function (this: BDDWorld) {
+  const worker = requireWorker(this);
+  if (!this.state.duel) throw new Error('No duel active');
 
-    // Skill games (CHESS=3, PONG=4) → skip VRF, resolve immediately
-    if (this.state.duel.gameType >= 3) {
-      const winner = (this.state.duel.gameType === 3)
+  // Skill games (CHESS=3, PONG=4) → skip VRF, resolve immediately
+  if (this.state.duel.gameType >= 3) {
+    const winner =
+      this.state.duel.gameType === 3
         ? (this.state.duel.player1 as `0x${string}`)
         : (this.state.duel.player2 as `0x${string}`);
-      const loser = (this.state.duel.gameType === 3)
+    const loser =
+      this.state.duel.gameType === 3
         ? (this.state.duel.player2 as `0x${string}`)
         : (this.state.duel.player1 as `0x${string}`);
-      void this.state.worker!.mockSaga.mockVrfCallback(
+    void this.state
+      .worker!.mockSaga.mockVrfCallback(
         this.state.duel.duelId,
         42n,
         this.state.duel.gameType as GameType,
-      ).catch(() => {});
-      this.state.duel.status = DuelLifecycleStatus.RESOLVED;
-      this.state.vrf.processed = true;
-      this.recordChainEvent('skill-game-resolved', {
-        duelId: this.state.duel.duelId,
-        winner,
-        gameType: this.state.duel.gameType,
-      });
-      return;
-    }
-
-    // Instant games (COIN_FLIP=0, DICE=1, HIGHER_LOWER=2) → VRF request
-    if (this.state.duel.gameType >= 0 && this.state.duel.gameType <= 2) {
-      const reqHash = `0xreqhash_${this.state.duel.duelId}_vrf`;
-      this.state.vrf.requestId = reqHash;
-      this.state.vrf.seed = BigInt(Date.now());
-    }
-    this.state.duel.status = DuelLifecycleStatus.ACTIVE;
-  },
-);
-
-When(
-  /^createDuel\(\) se ejecuta para skill game\s*$/,
-  function (this: BDDWorld) {
-    const worker = requireWorker(this);
-    if (!this.state.duel) throw new Error('No duel active');
-
-    // Skill games (CHESS=3, PONG=4) skip VRF entirely:
-    // - No VRF request is made (reqHash = bytes32(0))
-    // - No vrfRequestToDuelId mapping is created
-    // - The duel stays ACTIVE — off-chain game manager handles resolution later
-
-    const activeDuels = worker.duelState.getActiveDuels();
-    const duelExists = activeDuels.some(
-      (d) => d.duelId === this.state.duel!.duelId,
-    );
-    if (!duelExists) {
-      throw new Error(`Skill game duel ${this.state.duel.duelId} not found in TestableDuelState`);
-    }
-
-    const vrfRequests = worker.duelState.getVrfRequestsForDuel(this.state.duel.duelId);
-    if (vrfRequests.length > 0) {
-      throw new Error(`Skill game should NOT create VRF requests but found ${vrfRequests.length}`);
-    }
-
-    this.recordChainEvent('vrf_skip', {
+      )
+      .catch(() => {});
+    this.state.duel.status = DuelLifecycleStatus.RESOLVED;
+    this.state.vrf.processed = true;
+    this.recordChainEvent('skill-game-resolved', {
       duelId: this.state.duel.duelId,
+      winner,
       gameType: this.state.duel.gameType,
-      reason: 'skill-game-skip-vrf',
-      reqHash: 'bytes32(0)',
     });
+    return;
+  }
 
-    if (this.state.duel) {
-      this.state.duel.status = DuelLifecycleStatus.ACTIVE;
-    }
-    this.state.vrf.requestId = 'bytes32(0)';
-    this.state.vrf.processed = false;
-  },
-);
+  // Instant games (COIN_FLIP=0, DICE=1, HIGHER_LOWER=2) → VRF request
+  if (this.state.duel.gameType >= 0 && this.state.duel.gameType <= 2) {
+    const reqHash = `0xreqhash_${this.state.duel.duelId}_vrf`;
+    this.state.vrf.requestId = reqHash;
+    this.state.vrf.seed = BigInt(Date.now());
+  }
+  this.state.duel.status = DuelLifecycleStatus.ACTIVE;
+});
+
+When(/^createDuel\(\) se ejecuta para skill game\s*$/, function (this: BDDWorld) {
+  const worker = requireWorker(this);
+  if (!this.state.duel) throw new Error('No duel active');
+
+  // Skill games (CHESS=3, PONG=4) skip VRF entirely:
+  // - No VRF request is made (reqHash = bytes32(0))
+  // - No vrfRequestToDuelId mapping is created
+  // - The duel stays ACTIVE — off-chain game manager handles resolution later
+
+  const activeDuels = worker.duelState.getActiveDuels();
+  const duelExists = activeDuels.some((d) => d.duelId === this.state.duel!.duelId);
+  if (!duelExists) {
+    throw new Error(`Skill game duel ${this.state.duel.duelId} not found in TestableDuelState`);
+  }
+
+  const vrfRequests = worker.duelState.getVrfRequestsForDuel(this.state.duel.duelId);
+  if (vrfRequests.length > 0) {
+    throw new Error(`Skill game should NOT create VRF requests but found ${vrfRequests.length}`);
+  }
+
+  this.recordChainEvent('vrf_skip', {
+    duelId: this.state.duel.duelId,
+    gameType: this.state.duel.gameType,
+    reason: 'skill-game-skip-vrf',
+    reqHash: 'bytes32(0)',
+  });
+
+  if (this.state.duel) {
+    this.state.duel.status = DuelLifecycleStatus.ACTIVE;
+  }
+  this.state.vrf.requestId = 'bytes32(0)';
+  this.state.vrf.processed = false;
+});
 
 When(
   /^VRF callback: reqHash → randomSeed = (\d+)\s*$/,
@@ -349,7 +318,7 @@ When(
       this.state.duel.status = DuelLifecycleStatus.RESOLVED;
     }
 
-    const winner = (seed % 2n === 0n) ? (player1 as `0x${string}`) : (player2 as `0x${string}`);
+    const winner = seed % 2n === 0n ? (player1 as `0x${string}`) : (player2 as `0x${string}`);
     const loser = seed % 2n === 0n ? (player2 as `0x${string}`) : (player1 as `0x${string}`);
     const pot = entryAmount * 2n;
     const fee = (pot * 300n) / 10000n;
@@ -390,21 +359,18 @@ When(
   },
 );
 
-When(
-  /^el Vault registra el duelo y solicita VRF seed\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) throw new Error('No duel for VRF request');
-    const reqHash = `0xreqhash_${this.state.duel.duelId}_vrf`;
-    this.state.vrf.requestId = reqHash;
-    this.state.vrf.seed = BigInt(Date.now());
-    this.state.vrf.pending = true;
-    this.recordChainEvent('vrf_request_onchain', {
-      duelId: this.state.duel.duelId,
-      reqHash,
-      gasPrice: '30 gwei',
-    });
-  },
-);
+When(/^el Vault registra el duelo y solicita VRF seed\s*$/, function (this: BDDWorld) {
+  if (!this.state.duel) throw new Error('No duel for VRF request');
+  const reqHash = `0xreqhash_${this.state.duel.duelId}_vrf`;
+  this.state.vrf.requestId = reqHash;
+  this.state.vrf.seed = BigInt(Date.now());
+  this.state.vrf.pending = true;
+  this.recordChainEvent('vrf_request_onchain', {
+    duelId: this.state.duel.duelId,
+    reqHash,
+    gasPrice: '30 gwei',
+  });
+});
 
 When(
   /^el VRF callback no llega después de (\d+)s \(timeout\)\s*$/,
@@ -413,10 +379,7 @@ When(
 
     const worker = this.state.worker;
     if (worker) {
-      const result = worker.mockSaga.mockTimeout(
-        this.state.duel.duelId,
-        'timeout',
-      );
+      const result = worker.mockSaga.mockTimeout(this.state.duel.duelId, 'timeout');
 
       const duelRecord = worker.duelState.getDuel(this.state.duel.duelId);
       if (duelRecord && duelRecord.status === 'CANCELLED') {

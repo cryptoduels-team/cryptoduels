@@ -9,8 +9,8 @@
  * Source-of-truth: keys de `output.contracts` en `artifacts/build-info/*.output.json`.
  */
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -55,16 +55,12 @@ function readJson<T>(path: string, label: string): T {
   try {
     raw = readFileSync(path, 'utf8');
   } catch (e) {
-    throw new Error(
-      `Failed to read ${label} at ${path}: ${(e as Error).message}`,
-    );
+    throw new Error(`Failed to read ${label} at ${path}: ${(e as Error).message}`);
   }
   try {
     return JSON.parse(raw) as T;
   } catch (e) {
-    throw new Error(
-      `Failed to parse ${label} as JSON at ${path}: ${(e as Error).message}`,
-    );
+    throw new Error(`Failed to parse ${label} as JSON at ${path}: ${(e as Error).message}`);
   }
 }
 

@@ -6,8 +6,8 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { resolveTierId } from '../../apps/worker/tests/bdd-helpers.js';
 import type { BDDPlayer } from '../../apps/worker/tests/bdd-helpers.js';
+import { resolveTierId } from '../../apps/worker/tests/bdd-helpers.js';
 
 // ── Type exports ──────────────────────────────────────────────────────
 
@@ -113,16 +113,13 @@ export function makeDuelFixture(): {
  *   const event = makeChainEventFixture().build('DuelCreated', 55_000_000n);
  */
 export function makeChainEventFixture(): {
-  build: (
-    eventType: string,
-    blockNumber?: bigint,
-  ) => FixedChainEventFixture;
+  build: (eventType: string, blockNumber?: bigint) => FixedChainEventFixture;
 } {
   return {
     build(eventType, blockNumber = 55_000_000n) {
-      const padded = ('ff'.repeat(32)).padEnd(66, '0');
+      const padded = 'ff'.repeat(32).padEnd(66, '0');
       return {
-        txHash: '0x' + ('ee'.repeat(31)) + (blockNumber.toString(16).padStart(2, '0')),
+        txHash: '0x' + 'ee'.repeat(31) + blockNumber.toString(16).padStart(2, '0'),
         logIndex: 0,
         blockNumber,
         eventType,

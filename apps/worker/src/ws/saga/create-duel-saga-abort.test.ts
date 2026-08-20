@@ -22,10 +22,7 @@ const SENTINEL_TX_HASH = `0x${'0'.repeat(64)}` as `0x${string}`;
 
 it('abort.1 — saga calls withAbortTimeout instead of Promise.race', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync(
-    new URL('./create-duel-saga.ts', import.meta.url),
-    'utf8',
-  );
+  const source = fs.readFileSync(new URL('./create-duel-saga.ts', import.meta.url), 'utf8');
 
   // Post-fix: saga should import and use withAbortTimeout, not Promise.race
   expect(source).toContain('withAbortTimeout');
@@ -36,10 +33,7 @@ it('abort.1 — saga calls withAbortTimeout instead of Promise.race', async () =
 
 it('abort.2 — on timeout, createDuel receives aborted signal', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync(
-    new URL('./create-duel-saga.ts', import.meta.url),
-    'utf8',
-  );
+  const source = fs.readFileSync(new URL('./create-duel-saga.ts', import.meta.url), 'utf8');
   const abortSource = fs.readFileSync(
     new URL('../../concurrency/abort-signal-timeout.ts', import.meta.url),
     'utf8',
@@ -68,10 +62,7 @@ it('abort.3 — successful createDuel resolves without error', async () => {
 
 it('abort.4 — no dangling timer/promise after successful createDuel', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync(
-    new URL('./create-duel-saga.ts', import.meta.url),
-    'utf8',
-  );
+  const source = fs.readFileSync(new URL('./create-duel-saga.ts', import.meta.url), 'utf8');
 
   // Post-fix: saga should use withAbortTimeout which handles cleanup internally
   // Verify no manual setTimeout/clearTimeout for the timeout pattern

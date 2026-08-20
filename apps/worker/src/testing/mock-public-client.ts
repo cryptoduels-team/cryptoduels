@@ -93,7 +93,13 @@ export class MockPublicClient {
    */
   getPublicClient(): PublicClient {
     return {
-      getContractEvents: async ({ fromBlock, toBlock }: { fromBlock?: bigint; toBlock?: bigint }) => {
+      getContractEvents: async ({
+        fromBlock,
+        toBlock,
+      }: {
+        fromBlock?: bigint;
+        toBlock?: bigint;
+      }) => {
         const result: FullLog[] = [];
         for (const entry of this.logsByRange) {
           if (
@@ -114,7 +120,10 @@ export class MockPublicClient {
       getTransactionReceipt: async ({ hash }: { hash: `0x${string}` }) => {
         const status = this.receipts.get(hash);
         if (status === undefined) return null;
-        return { status: status === '0x1' ? 'success' : 'reverted', blockNumber: this.blockNumber_ };
+        return {
+          status: status === '0x1' ? 'success' : 'reverted',
+          blockNumber: this.blockNumber_,
+        };
       },
       getBlockNumber: async () => this.blockNumber_,
     } as unknown as PublicClient;
@@ -125,17 +134,18 @@ export class MockPublicClient {
 
 /** Convert MockLogEntry[] → Log[] with default values. */
 function toFullLogs(entries: MockLogEntry[]): Log[] {
-  return entries.map((e) =>
-    ({
-      address: e.address,
-      blockNumber: e.blockNumber,
-      transactionHash: e.transactionHash,
-      logIndex: e.logIndex,
-      data: e.data,
-      topics: e.topics as [],
-      removed: e.removed ?? false,
-      blockHash: ('0x' + '00'.repeat(32)) as `0x${string}`,
-      transactionIndex: 0,
-    } as unknown as Log),
+  return entries.map(
+    (e) =>
+      ({
+        address: e.address,
+        blockNumber: e.blockNumber,
+        transactionHash: e.transactionHash,
+        logIndex: e.logIndex,
+        data: e.data,
+        topics: e.topics as [],
+        removed: e.removed ?? false,
+        blockHash: ('0x' + '00'.repeat(32)) as `0x${string}`,
+        transactionIndex: 0,
+      }) as unknown as Log,
   );
 }

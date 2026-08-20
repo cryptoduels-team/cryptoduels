@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseUnits } from 'viem';
-import { TIER_1, TIER_2, TIER_3 } from '../helpers/constants.js';
-import { withDepositsFixture } from '../helpers/fixtures.js';
 import { assertAccountingInvariant } from '../helpers/assertions.js';
+import { TIER_1, TIER_2, TIER_3 } from '../helpers/constants.js';
 import { resolveDuelWithSeed } from '../helpers/duels.js';
+import { withDepositsFixture } from '../helpers/fixtures.js';
 
 /**
  * Invariant: Multi-tier concurrent duels — totalEscrow accumulation.
@@ -68,11 +68,7 @@ describe('INV-Accounting / multi-tier (example-based)', () => {
         extra3.account.address,
         extra4.account.address,
       ],
-      feeReceivers: [
-        feeRON.account.address,
-        feeTreasury.account.address,
-        feeOps.account.address,
-      ],
+      feeReceivers: [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
     });
   });
 
@@ -134,11 +130,7 @@ describe('INV-Accounting / multi-tier (example-based)', () => {
         extra1.account.address,
         extra2.account.address,
       ],
-      feeReceivers: [
-        feeRON.account.address,
-        feeTreasury.account.address,
-        feeOps.account.address,
-      ],
+      feeReceivers: [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
     });
   });
 
@@ -200,11 +192,7 @@ describe('INV-Accounting / multi-tier (example-based)', () => {
         extra3.account.address,
         extra4.account.address,
       ],
-      feeReceivers: [
-        feeRON.account.address,
-        feeTreasury.account.address,
-        feeOps.account.address,
-      ],
+      feeReceivers: [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
     });
   });
 });

@@ -30,38 +30,39 @@
  */
 import { parseUnits } from 'viem';
 import { assertVaultInvariant, getVaultBalance } from './fixtures/chain-helpers';
-import { test, expect } from './fixtures/two-players';
+import { expect, test } from './fixtures/two-players';
 import { connectWalletUI } from './fixtures/wallet-mock';
+
 const DEPOSIT_AMOUNT = parseUnits('10', 6); // 10 USDC
 test.describe('F2-P0 RED-2b · deposit cascade UI (single-player)', () => {
-    test('player A drives UI deposit cascade → vault balance += 10 USDC', async ({ playerA }) => {
-        test.slow(); // UI cascade legitimately takes 30-60s under the integration stack
-        const { page, player } = playerA;
-        const balanceBefore = await getVaultBalance(player.address);
-        await test.step('Navigate + connect wallet', async () => {
-            await page.goto('/wallet/deposit');
-            // Hydration guard — `next start` may be mid-hydration when the test
-            // arrives. Matches the pattern in spec 03 step 1.
-            await page.waitForLoadState('networkidle');
-            await connectWalletUI(page, player);
-        });
-        await test.step('Fill amount and trigger approve+deposit cascade', async () => {
-            await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
-            // `useDepositFlow` drives approve tx then deposit tx from a single click.
-            // The Aprobar CTA's accessible name embeds the formatted amount.
-            await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
-            // Terminal state — `Depositado` appears once the deposit tx is mined and
-            // the on-chain `Deposited` event is reflected in the local store.
-            await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
-                timeout: 60_000,
-            });
-        });
-        await test.step('Verify on-chain delta + fund-safety invariant', async () => {
-            const balanceAfter = await getVaultBalance(player.address);
-            expect(balanceAfter - balanceBefore).toBe(DEPOSIT_AMOUNT);
-            // Fund-safety invariant must hold after the UI-driven deposit.
-            await assertVaultInvariant([player.address], []);
-        });
+  test('player A drives UI deposit cascade → vault balance += 10 USDC', async ({ playerA }) => {
+    test.slow(); // UI cascade legitimately takes 30-60s under the integration stack
+    const { page, player } = playerA;
+    const balanceBefore = await getVaultBalance(player.address);
+    await test.step('Navigate + connect wallet', async () => {
+      await page.goto('/wallet/deposit');
+      // Hydration guard — `next start` may be mid-hydration when the test
+      // arrives. Matches the pattern in spec 03 step 1.
+      await page.waitForLoadState('networkidle');
+      await connectWalletUI(page, player);
     });
+    await test.step('Fill amount and trigger approve+deposit cascade', async () => {
+      await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
+      // `useDepositFlow` drives approve tx then deposit tx from a single click.
+      // The Aprobar CTA's accessible name embeds the formatted amount.
+      await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
+      // Terminal state — `Depositado` appears once the deposit tx is mined and
+      // the on-chain `Deposited` event is reflected in the local store.
+      await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
+        timeout: 60_000,
+      });
+    });
+    await test.step('Verify on-chain delta + fund-safety invariant', async () => {
+      const balanceAfter = await getVaultBalance(player.address);
+      expect(balanceAfter - balanceBefore).toBe(DEPOSIT_AMOUNT);
+      // Fund-safety invariant must hold after the UI-driven deposit.
+      await assertVaultInvariant([player.address], []);
+    });
+  });
 });
 //# sourceMappingURL=02-deposit-ui.integration.spec.js.map

@@ -93,15 +93,8 @@ describe('Security: Upgrade Timelock 24h (SC-8)', () => {
   });
 
   it('4. scheduleUpgrade blocked when ACTIVE duels exist', async () => {
-    const {
-      vault,
-      vrfCoordinator,
-      owner,
-      operator,
-      player1,
-      player2,
-      viem,
-    } = await deployFixture();
+    const { vault, vrfCoordinator, owner, operator, player1, player2, viem } =
+      await deployFixture();
 
     // Deposit
     await vault.write.deposit([parseUnits('100', 6)], {
@@ -112,10 +105,10 @@ describe('Security: Upgrade Timelock 24h (SC-8)', () => {
     });
 
     // Create active duel (CoinFlip, tier 1)
-    await vault.write.createDuel(
-      [player1.account.address, player2.account.address, 0, 1],
-      { account: operator.account, value: parseUnits('0.02', 18) },
-    );
+    await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+      account: operator.account,
+      value: parseUnits('0.02', 18),
+    });
 
     // scheduleUpgrade should revert with ActiveDuelsExist when duels are active
     const v2Impl = await viem.deployContract('CryptoDuelsVaultV2Mock', [vrfCoordinator.address]);
@@ -140,10 +133,7 @@ describe('Security: Upgrade Timelock 24h (SC-8)', () => {
     const { address: vrfAddress } = await viem.deployContract('MockVRFCoordinator');
 
     // Deploy a fresh V2Mock as the "initial" impl
-    const v2Impl = await viem.deployContract(
-      'CryptoDuelsVaultV2Mock',
-      [vrfAddress],
-    );
+    const v2Impl = await viem.deployContract('CryptoDuelsVaultV2Mock', [vrfAddress]);
 
     const usdc = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
     const resolver = await viem.deployContract('GameResolver');

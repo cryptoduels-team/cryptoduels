@@ -104,10 +104,7 @@
       "model": "nan/qwen3.6"
     }
   },
-  "plugin": [
-    "./.opencode/plugins/ponytail.mjs",
-    "./.opencode/plugins/hooks-bridge/index.ts"
-  ],
+  "plugin": ["./.opencode/plugins/ponytail.mjs", "./.opencode/plugins/hooks-bridge/index.ts"],
   "mcp": {
     "better-icons": {
       "type": "local",
@@ -118,10 +115,7 @@
     },
     "code-review-graph": {
       "type": "local",
-      "command": [
-        "Y:\\toolchain\\tools\\code-review-graph.exe",
-        "serve"
-      ],
+      "command": ["Y:\\toolchain\\tools\\code-review-graph.exe", "serve"],
       "environment": {
         "PYTHONIOENCODING": "utf-8"
       }

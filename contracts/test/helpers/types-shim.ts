@@ -23,8 +23,9 @@ import type { GetContractReturnType } from 'viem';
  *   const vault = toContract(await viem.deployContract('CryptoDuelsVault', [vrfAddress]));
  *   await vault.read.balances([owner]);
  */
-export function toContract<const Abi extends readonly unknown[]>(
-  contract: { readonly address: `0x${string}`; readonly abi: Abi },
-): GetContractReturnType<Abi> {
+export function toContract<const Abi extends readonly unknown[]>(contract: {
+  readonly address: `0x${string}`;
+  readonly abi: Abi;
+}): GetContractReturnType<Abi> {
   return contract as any;
 }

@@ -15,22 +15,60 @@ const chain = {
 const c = createPublicClient({ chain, transport: http(SAIGON_RPC) });
 
 const abi = [
-  { inputs: [{ name: '', type: 'address' }], name: 'balances', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' },
-  { inputs: [{ name: '', type: 'address' }], name: 'inDuel', outputs: [{ type: 'bool' }], stateMutability: 'view', type: 'function' },
-  { inputs: [], name: 'totalEscrow', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' },
-  { inputs: [], name: 'nextDuelId', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' },
-  { inputs: [{ name: '', type: 'uint256' }], name: 'duels', outputs: [
-    { name: 'player1', type: 'address' },
-    { name: 'player2', type: 'address' },
-    { name: 'amount', type: 'uint256' },
-    { name: 'gameType', type: 'uint8' },
-    { name: 'tier', type: 'uint8' },
-    { name: 'status', type: 'uint8' },
-    { name: 'createdBlock', type: 'uint256' },
-    { name: 'vrfRequestHash', type: 'bytes32' },
-  ], stateMutability: 'view', type: 'function' },
+  {
+    inputs: [{ name: '', type: 'address' }],
+    name: 'balances',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ name: '', type: 'address' }],
+    name: 'inDuel',
+    outputs: [{ type: 'bool' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'totalEscrow',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'nextDuelId',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ name: '', type: 'uint256' }],
+    name: 'duels',
+    outputs: [
+      { name: 'player1', type: 'address' },
+      { name: 'player2', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+      { name: 'gameType', type: 'uint8' },
+      { name: 'tier', type: 'uint8' },
+      { name: 'status', type: 'uint8' },
+      { name: 'createdBlock', type: 'uint256' },
+      { name: 'vrfRequestHash', type: 'bytes32' },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
 ];
-const erc20 = [{ inputs: [{ name: 'a', type: 'address' }], name: 'balanceOf', outputs: [{ type: 'uint256' }], stateMutability: 'view', type: 'function' }];
+const erc20 = [
+  {
+    inputs: [{ name: 'a', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+];
 
 const [balA, balB, inDuelA, inDuelB, totalEscrow, vaultUsdc, currentBlock] = await Promise.all([
   c.readContract({ address: VAULT, abi, functionName: 'balances', args: [A] }),
@@ -62,7 +100,12 @@ console.log('currentBlock           :', currentBlock);
 
 const lastDuelId = nextDuelId - 1n;
 if (lastDuelId >= 0n) {
-  const duel = await c.readContract({ address: VAULT, abi, functionName: 'duels', args: [lastDuelId] });
+  const duel = await c.readContract({
+    address: VAULT,
+    abi,
+    functionName: 'duels',
+    args: [lastDuelId],
+  });
   console.log('========== Last duel #' + lastDuelId + ' ==========');
   console.log('  player1:', duel[0]);
   console.log('  player2:', duel[1]);

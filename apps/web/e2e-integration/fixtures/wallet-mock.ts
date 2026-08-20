@@ -11,7 +11,7 @@
  * desync foot-gun (cross-model R1 MEDIUM).
  */
 
-import type { Page, BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import type { Address, Hex } from 'viem';
 
 export type TestPlayer = {
@@ -125,7 +125,11 @@ export async function injectWallet(
         },
         removeListener: (event: string, fn: (...args: unknown[]) => void) => {
           const arr = listeners.get(event);
-          if (arr) listeners.set(event, arr.filter((f) => f !== fn));
+          if (arr)
+            listeners.set(
+              event,
+              arr.filter((f) => f !== fn),
+            );
         },
       };
       Object.defineProperty(window, 'ethereum', { value: provider, writable: false });
@@ -192,7 +196,12 @@ export async function connectWalletUI(page: Page, player: TestPlayer): Promise<v
       }),
     );
     console.error(
-      JSON.stringify({ action: 'connectWalletUI:failed', playerLabel: player.label, errors, buttons }),
+      JSON.stringify({
+        action: 'connectWalletUI:failed',
+        playerLabel: player.label,
+        errors,
+        buttons,
+      }),
     );
     throw err;
   }

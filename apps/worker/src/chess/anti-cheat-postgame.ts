@@ -32,9 +32,7 @@ export async function postGameReview(
     if (Math.abs(result.eval) < 5) matches++;
   }
 
-  const engineMatchPercent = moves.length > 0
-    ? Math.round((matches / moves.length) * 100)
-    : 0;
+  const engineMatchPercent = moves.length > 0 ? Math.round((matches / moves.length) * 100) : 0;
 
   return {
     movesAnalyzed: moves.length,

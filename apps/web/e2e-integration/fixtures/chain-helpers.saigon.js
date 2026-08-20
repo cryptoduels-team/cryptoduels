@@ -16,7 +16,8 @@
  */
 import { createPublicClient, http } from 'viem';
 import { erc20Abi, vaultBalancesAbi } from './chain-abis';
-export const SAIGON_RPC_URL = process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
+export const SAIGON_RPC_URL =
+  process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
 const SAIGON_CHAIN_ID = 202601;
 /**
  * Saigon chain definition WITHOUT multicall3.
@@ -29,14 +30,14 @@ const SAIGON_CHAIN_ID = 202601;
  * "two chain consts can drift" failure mode).
  */
 export const SAIGON_CHAIN_DEF = {
-    id: SAIGON_CHAIN_ID,
-    name: 'Ronin Saigon Testnet',
-    nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-    rpcUrls: { default: { http: [SAIGON_RPC_URL] } },
+  id: SAIGON_CHAIN_ID,
+  name: 'Ronin Saigon Testnet',
+  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
+  rpcUrls: { default: { http: [SAIGON_RPC_URL] } },
 };
 export const saigonPublicClient = createPublicClient({
-    chain: SAIGON_CHAIN_DEF,
-    transport: http(SAIGON_RPC_URL),
+  chain: SAIGON_CHAIN_DEF,
+  transport: http(SAIGON_RPC_URL),
 });
 /**
  * Returns the contract addresses required for Saigon E2E tests.
@@ -46,41 +47,43 @@ export const saigonPublicClient = createPublicClient({
  * official Saigon USDC address (constant, not deployed per-run).
  */
 export function getSaigonAddresses() {
-    const required = ['SAIGON_VAULT_ADDRESS', 'SAIGON_USDC_ADDRESS', 'SAIGON_RESOLVER_ADDRESS'];
-    for (const name of required) {
-        if (!process.env[name]) {
-            throw new Error(`Missing ${name} — globalSetup.saigon must write .env.integration.saigon before tests run`);
-        }
+  const required = ['SAIGON_VAULT_ADDRESS', 'SAIGON_USDC_ADDRESS', 'SAIGON_RESOLVER_ADDRESS'];
+  for (const name of required) {
+    if (!process.env[name]) {
+      throw new Error(
+        `Missing ${name} — globalSetup.saigon must write .env.integration.saigon before tests run`,
+      );
     }
-    return {
-        vault: process.env.SAIGON_VAULT_ADDRESS,
-        usdc: process.env.SAIGON_USDC_ADDRESS,
-        resolver: process.env.SAIGON_RESOLVER_ADDRESS,
-    };
+  }
+  return {
+    vault: process.env.SAIGON_VAULT_ADDRESS,
+    usdc: process.env.SAIGON_USDC_ADDRESS,
+    resolver: process.env.SAIGON_RESOLVER_ADDRESS,
+  };
 }
 /** Vault fee-receiver getters. Inlined here (3 entries) instead of shipping a separate ABI file. */
 const vaultFeeReceiversAbi = [
-    {
-        inputs: [],
-        name: 'feeReceiverRON',
-        outputs: [{ name: '', type: 'address' }],
-        stateMutability: 'view',
-        type: 'function',
-    },
-    {
-        inputs: [],
-        name: 'feeReceiverTreasury',
-        outputs: [{ name: '', type: 'address' }],
-        stateMutability: 'view',
-        type: 'function',
-    },
-    {
-        inputs: [],
-        name: 'feeReceiverOps',
-        outputs: [{ name: '', type: 'address' }],
-        stateMutability: 'view',
-        type: 'function',
-    },
+  {
+    inputs: [],
+    name: 'feeReceiverRON',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'feeReceiverTreasury',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'feeReceiverOps',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
 ];
 /**
  * Reads the three fee receiver addresses directly from the deployed Vault.
@@ -96,28 +99,27 @@ const vaultFeeReceiversAbi = [
  */
 let cachedFeeReceivers = null;
 export async function getFeeReceiversFromVault() {
-    if (cachedFeeReceivers)
-        return cachedFeeReceivers;
-    const { vault } = getSaigonAddresses();
-    const [ron, treasury, ops] = await Promise.all([
-        saigonPublicClient.readContract({
-            address: vault,
-            abi: vaultFeeReceiversAbi,
-            functionName: 'feeReceiverRON',
-        }),
-        saigonPublicClient.readContract({
-            address: vault,
-            abi: vaultFeeReceiversAbi,
-            functionName: 'feeReceiverTreasury',
-        }),
-        saigonPublicClient.readContract({
-            address: vault,
-            abi: vaultFeeReceiversAbi,
-            functionName: 'feeReceiverOps',
-        }),
-    ]);
-    cachedFeeReceivers = [ron, treasury, ops];
-    return cachedFeeReceivers;
+  if (cachedFeeReceivers) return cachedFeeReceivers;
+  const { vault } = getSaigonAddresses();
+  const [ron, treasury, ops] = await Promise.all([
+    saigonPublicClient.readContract({
+      address: vault,
+      abi: vaultFeeReceiversAbi,
+      functionName: 'feeReceiverRON',
+    }),
+    saigonPublicClient.readContract({
+      address: vault,
+      abi: vaultFeeReceiversAbi,
+      functionName: 'feeReceiverTreasury',
+    }),
+    saigonPublicClient.readContract({
+      address: vault,
+      abi: vaultFeeReceiversAbi,
+      functionName: 'feeReceiverOps',
+    }),
+  ]);
+  cachedFeeReceivers = [ron, treasury, ops];
+  return cachedFeeReceivers;
 }
 /**
  * Reads `vault.balances[player]`. Pass `blockNumber` to pin the read to a
@@ -131,23 +133,23 @@ export async function getFeeReceiversFromVault() {
  *   // after - before == amount exactly, regardless of concurrent callbacks.
  */
 export async function getSaigonVaultBalance(player, blockNumber) {
-    const { vault } = getSaigonAddresses();
-    return saigonPublicClient.readContract({
-        address: vault,
-        abi: vaultBalancesAbi,
-        functionName: 'balances',
-        args: [player],
-        ...(blockNumber !== undefined ? { blockNumber } : {}),
-    });
+  const { vault } = getSaigonAddresses();
+  return saigonPublicClient.readContract({
+    address: vault,
+    abi: vaultBalancesAbi,
+    functionName: 'balances',
+    args: [player],
+    ...(blockNumber !== undefined ? { blockNumber } : {}),
+  });
 }
 export async function getSaigonUsdcBalance(account, blockNumber) {
-    const { usdc } = getSaigonAddresses();
-    return saigonPublicClient.readContract({
-        address: usdc,
-        abi: erc20Abi,
-        functionName: 'balanceOf',
-        args: [account],
-        ...(blockNumber !== undefined ? { blockNumber } : {}),
-    });
+  const { usdc } = getSaigonAddresses();
+  return saigonPublicClient.readContract({
+    address: usdc,
+    abi: erc20Abi,
+    functionName: 'balanceOf',
+    args: [account],
+    ...(blockNumber !== undefined ? { blockNumber } : {}),
+  });
 }
 //# sourceMappingURL=chain-helpers.saigon.js.map

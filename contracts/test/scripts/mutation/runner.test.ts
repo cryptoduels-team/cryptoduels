@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { describe, it, before, after } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import { generateMutants } from '../../../scripts/mutation/gambit-cli.js';
 import { runMutationCampaign } from '../../../scripts/mutation/mutation-runner.js';
 import { GambitCliError, type Mutant } from '../../../scripts/mutation/types.js';
@@ -46,7 +46,9 @@ const GAMBIT_CONFIG = path.join(PROJECT_ROOT, 'gambit-config-fixture.json');
 const SANDBOX_DIR = path.join(PROJECT_ROOT, '.tmp-mutation-tests');
 
 describe('L1 generateMutants (gambit-cli)', () => {
-  it('G1 — parses Gambit output into typed Mutant[] with operator + content', { skip: SKIP_REASON }, async () => {
+  it('G1 — parses Gambit output into typed Mutant[] with operator + content', {
+    skip: SKIP_REASON,
+  }, async () => {
     const mutants = await generateMutants({
       configPath: GAMBIT_CONFIG,
       workingDir: PROJECT_ROOT,
@@ -82,9 +84,7 @@ describe('L1 generateMutants (gambit-cli)', () => {
           workingDir: PROJECT_ROOT,
           binary: 'gambit-this-does-not-exist-xyz123',
         }),
-      (err) =>
-        err instanceof GambitCliError &&
-        err.code === 'BINARY_NOT_FOUND',
+      (err) => err instanceof GambitCliError && err.code === 'BINARY_NOT_FOUND',
     );
   });
 });
@@ -113,10 +113,7 @@ describe('L2 runMutationCampaign (mutation-runner)', () => {
   }
 
   it('M1 — fake test command exit 1 → all mutants KILLED', async () => {
-    const mutants = [
-      syntheticMutant('1', 'MUTATED_1\n'),
-      syntheticMutant('2', 'MUTATED_2\n'),
-    ];
+    const mutants = [syntheticMutant('1', 'MUTATED_1\n'), syntheticMutant('2', 'MUTATED_2\n')];
 
     const result = await runMutationCampaign({
       mutants,

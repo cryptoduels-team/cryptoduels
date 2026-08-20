@@ -1,9 +1,9 @@
 'use client';
 
 import { Circle, Clock, Crown, GameController, Lightning, Sword } from '@phosphor-icons/react';
+import { m } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { m } from 'motion/react';
 import { Suspense, useEffect, useOptimistic, useState, useTransition } from 'react';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
@@ -41,7 +41,10 @@ const gameCardVariants = {
 // Wraps long tasks so the browser can paint before heavy work.
 // scheduler.yield() is available in Chrome 87+, Edge 87+.
 // Falls back to requestIdleCallback with timeout, or direct execution.
-function yieldSchedule<T extends (...args: Parameters<T>) => void>(fn: T, ...args: Parameters<T>): void {
+function yieldSchedule<T extends (...args: Parameters<T>) => void>(
+  fn: T,
+  ...args: Parameters<T>
+): void {
   if (typeof scheduler !== 'undefined' && 'yield' in scheduler) {
     // Chrome 87+ / Edge 87+ — yields to browser paint cycle
     // scheduler.yield not yet in TypeScript lib — typed assertion

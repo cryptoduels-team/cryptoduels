@@ -35,7 +35,10 @@ describe('check-tier-parity target resolution', () => {
     // vault is undefined pre-deploy), feeding undefined into readContract. The
     // gate must instead fail loud.
     it('throws when neither override nor canonical address exists (mainnet pre-deploy)', () => {
-      assert.throws(() => resolveVault(undefined, undefined, 'mainnet'), /No valid vault for NETWORK=mainnet/);
+      assert.throws(
+        () => resolveVault(undefined, undefined, 'mainnet'),
+        /No valid vault for NETWORK=mainnet/,
+      );
     });
 
     it('throws on a malformed override instead of trusting it', () => {

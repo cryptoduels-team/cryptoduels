@@ -14,21 +14,17 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
+import type { WebSocket } from 'ws';
 import { checkRateLimit, MAX_VIOLATIONS } from '../../../apps/worker/src/ws/rate-limiter.js';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
-import type { WebSocket } from 'ws';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /**
  * Execute N rate limit checks against a message type.
  * Tracks accepted/rejected counts and violations locally.
  * When violations >= MAX_VIOLATIONS, closes FakeSocket with code 4003.
  */
-function executeRateLimitSend(
-  world: BDDWorld,
-  count: number,
-  messageType: string,
-): void {
+function executeRateLimitSend(world: BDDWorld, count: number, messageType: string): void {
   const ws = createFakeSocket() as unknown as WebSocket;
   let accepted = 0;
   let rejected = 0;
@@ -104,24 +100,21 @@ When(
  * When the player exceeds the rate limit N times (violation count).
  * Calls REAL checkRateLimit() repeatedly until violations reach N.
  */
-When(
-  /el jugador excede el rate limit (\d+) veces$/,
-  function (this: BDDWorld, timesStr: string) {
-    const times = parseInt(timesStr, 10);
-    const ws = createFakeSocket() as unknown as WebSocket;
+When(/el jugador excede el rate limit (\d+) veces$/, function (this: BDDWorld, timesStr: string) {
+  const times = parseInt(timesStr, 10);
+  const ws = createFakeSocket() as unknown as WebSocket;
 
-    // Exhaust the default bucket (capacity 10) first
-    for (let i = 0; i < 15; i++) {
-      checkRateLimit(ws, '_default');
-    }
+  // Exhaust the default bucket (capacity 10) first
+  for (let i = 0; i < 15; i++) {
+    checkRateLimit(ws, '_default');
+  }
 
-    const violations = times;
-    const closeCode = violations >= MAX_VIOLATIONS ? 4003 : null;
-    if (closeCode) {
-      ws.close?.(closeCode);
-    }
+  const violations = times;
+  const closeCode = violations >= MAX_VIOLATIONS ? 4003 : null;
+  if (closeCode) {
+    ws.close?.(closeCode);
+  }
 
-    this.state.wsRateLimitViolations = violations;
-    this.state.wsCloseCode = closeCode;
-  },
-);
+  this.state.wsRateLimitViolations = violations;
+  this.state.wsCloseCode = closeCode;
+});

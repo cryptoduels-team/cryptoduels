@@ -1,4 +1,4 @@
-# Dependency Watch — PostToolUse Write|Edit
+# Dependency Watch - PostToolUse Write|Edit
 # Warns when package.json is modified, shows dependency count
 
 try {
@@ -32,7 +32,7 @@ try {
         }
       }
       catch {
-        # Can't parse — count lines with dependencies
+        # Can't parse - count lines with dependencies
         $depCount = ($content | Select-String -Pattern '\s+"[^"]+"\s*:\s*"').Count
       }
     }
@@ -56,7 +56,7 @@ try {
       hookSpecificOutput = @{
         hookEventName    = "PostToolUse"
         permissionDecision = "allow"
-        permissionDecisionReason = ("Warning: package.json modificado — $depCount dependencias" + $depMsg)
+        permissionDecisionReason = ("Warning: package.json modificado - $depCount dependencias" + $depMsg)
       }
     } | ConvertTo-Json -Depth 5
   }

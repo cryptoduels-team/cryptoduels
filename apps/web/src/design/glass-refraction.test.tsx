@@ -10,8 +10,8 @@
  * Visual reference: design/liquid-glass.png
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('Liquid Glass refraction', () => {
   let container: HTMLDivElement;
@@ -26,7 +26,11 @@ describe('Liquid Glass refraction', () => {
   });
 
   it('GR.1 — [data-glass] element must have backdrop-filter CSS class', () => {
-    render(<div data-glass="true" data-testid="glass-card" className="backdrop-blur-xl">Glass content</div>);
+    render(
+      <div data-glass="true" data-testid="glass-card" className="backdrop-blur-xl">
+        Glass content
+      </div>,
+    );
     const glass = document.querySelector('[data-glass="true"]') as HTMLElement;
 
     if (!glass) {
@@ -39,7 +43,11 @@ describe('Liquid Glass refraction', () => {
   });
 
   it('GR.2 — [data-glass] must have white-tinted inner border class', () => {
-    render(<div data-glass="true" data-testid="glass-border" className="border-white/5">Glass content</div>);
+    render(
+      <div data-glass="true" data-testid="glass-border" className="border-white/5">
+        Glass content
+      </div>,
+    );
     const glass = document.querySelector('[data-glass="true"]') as HTMLElement;
 
     if (!glass) {
@@ -51,7 +59,11 @@ describe('Liquid Glass refraction', () => {
   });
 
   it('GR.3 — [data-glass] must have inset box-shadow class', () => {
-    render(<div data-glass="true" data-testid="glass-inset" className="shadow-inner">Glass content</div>);
+    render(
+      <div data-glass="true" data-testid="glass-inset" className="shadow-inner">
+        Glass content
+      </div>,
+    );
     const glass = document.querySelector('[data-glass="true"]') as HTMLElement;
 
     if (!glass) {

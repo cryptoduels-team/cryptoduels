@@ -1,18 +1,18 @@
 /**
-  * Cucumber hooks — set world constructor, scenario lifecycle.
-  *
-  * Before (tags @bdd, @c1..@c6): resets state, boots the BDD worker.
-  * Before (tags @auth-siwe): boots the auth SIWE helper with real NonceManager.
-  * Before (tags @redis): boots RedisMatchmakingQueue with ioredis-mock.
-  * Before (tags @fake-timers): installs vi.useFakeTimers() for timeout scenarios.
-  * After  (same tags): best-effort cleanup with 30s timeout.
-  */
+ * Cucumber hooks — set world constructor, scenario lifecycle.
+ *
+ * Before (tags @bdd, @c1..@c6): resets state, boots the BDD worker.
+ * Before (tags @auth-siwe): boots the auth SIWE helper with real NonceManager.
+ * Before (tags @redis): boots RedisMatchmakingQueue with ioredis-mock.
+ * Before (tags @fake-timers): installs vi.useFakeTimers() for timeout scenarios.
+ * After  (same tags): best-effort cleanup with 30s timeout.
+ */
 
 import { After, Before, setWorldConstructor } from '@cucumber/cucumber';
-import { BDDWorld } from './bdd-world-model.js';
 import { BDDScenario } from '../../apps/worker/tests/bdd-scenario.js';
-import { resetAuthState, getAuthState } from './bdd-auth-state.js';
 import { resetEventCounter } from '../step-definitions/shared/when-event-arrives-from-chain.js';
+import { getAuthState, resetAuthState } from './bdd-auth-state.js';
+import { BDDWorld } from './bdd-world-model.js';
 
 setWorldConstructor(BDDWorld);
 
@@ -50,16 +50,19 @@ function attachBusListeners(world: BDDWorld): Array<() => void> {
     // If Object.assign swaps the array later, we clear the old one (savedWsRef)
     // in the Before hook, so emissions still go to the right place.
     const currentRef = world.state.wsMessages;
-    const unsub = bus.on(event as typeof DOMAIN_EVENTS[number], (payload: Record<string, unknown>) => {
-      // Push to the ORIGINAL wsMessages array (the one that was present when the
-      // bus listener attached). This is correct because attached in Before hook
-      // before any Object.assign reset — the reset clears this array (savedWsRef),
-      // and the bus listener pushes to it.
-      currentRef.push({
-        type: `bus:${event}`,
-        payload,
-      });
-    });
+    const unsub = bus.on(
+      event as (typeof DOMAIN_EVENTS)[number],
+      (payload: Record<string, unknown>) => {
+        // Push to the ORIGINAL wsMessages array (the one that was present when the
+        // bus listener attached). This is correct because attached in Before hook
+        // before any Object.assign reset — the reset clears this array (savedWsRef),
+        // and the bus listener pushes to it.
+        currentRef.push({
+          type: `bus:${event}`,
+          payload,
+        });
+      },
+    );
     return unsub;
   });
 }
@@ -79,7 +82,16 @@ Before(
       match: null,
       tier: 1,
       gameType: undefined,
-      saga: { started: false, compensated: null, completed: false, failed: false, compensation: [], errors: [], retries: 0, maxRetries: 3 },
+      saga: {
+        started: false,
+        compensated: null,
+        completed: false,
+        failed: false,
+        compensation: [],
+        errors: [],
+        retries: 0,
+        maxRetries: 3,
+      },
       wsMessages: [],
       onChainEvents: [],
       duelState: null,
@@ -93,9 +105,32 @@ Before(
       testCapa1: null,
       scenario: null,
       duel: null,
-      vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0, pending: false, timeoutMs: 0, timedOut: false, mappingStored: false },
-      cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },
-      inDuelState: { locked: false, source: null, releaseReason: null, emergencyRelease: false, syncDiscrepancy: false },
+      vrf: {
+        seed: null,
+        requestId: null,
+        processed: false,
+        isDuplicate: false,
+        lateCallback: false,
+        rpcFailureCount: 0,
+        pending: false,
+        timeoutMs: 0,
+        timedOut: false,
+        mappingStored: false,
+      },
+      cancellation: {
+        reason: null,
+        refundAmount: null,
+        mutual: false,
+        unilateral: false,
+        maxRetriesExhausted: false,
+      },
+      inDuelState: {
+        locked: false,
+        source: null,
+        releaseReason: null,
+        emergencyRelease: false,
+        syncDiscrepancy: false,
+      },
       notifications: [],
       chainEvents: [],
       redisKeys: new Map(),
@@ -121,7 +156,15 @@ Before(
       bddAuthHelper: undefined,
       // ── Chess game resolution ───────────────────────────────
       chessManager: null,
-      chessGameState: { duelId: null, whiteAddress: null, blackAddress: null, status: null, whiteTimeMs: 0, blackTimeMs: 0, moveCount: 0 },
+      chessGameState: {
+        duelId: null,
+        whiteAddress: null,
+        blackAddress: null,
+        status: null,
+        whiteTimeMs: 0,
+        blackTimeMs: 0,
+        moveCount: 0,
+      },
       chessGameResult: null,
       chessMoveResult: null,
       timingAnalysis: null,
@@ -171,11 +214,13 @@ Before(
     resetEventCounter();
 
     try {
-      const bddWorker = await import('../../apps/worker/tests/bdd-helpers.js').then(m => m.bootBDDWorker());
+      const bddWorker = await import('../../apps/worker/tests/bdd-helpers.js').then((m) =>
+        m.bootBDDWorker(),
+      );
       this.state.worker = bddWorker;
       // Reset auth state singleton before vault sync — prevents cross-scenario leakage
       // from previous scenarios (redisBalance, usdcBalance, etc.)
-      import('./bdd-auth-state.js').then(m => m.resetAuthState());
+      import('./bdd-auth-state.js').then((m) => m.resetAuthState());
       // Reset vault state for every scenario — prevents cross-scenario contamination
       if (typeof bddWorker.vault?.reset === 'function') {
         bddWorker.vault.reset();
@@ -209,89 +254,89 @@ Before(
  * Chess game manager setup — initializes ChessGameManager for scenarios with @chess tag.
  * Runs AFTER the main @bdd hook which boots the worker.
  */
-Before(
-  { tags: '@chess', timeout: 30_000 },
-  async function (this: BDDWorld) {
-    const { ChessGameManager } = await import('../../apps/worker/src/chess/game-manager.js');
-    const onGameEnd = async (result: import('../../apps/worker/src/chess/types.js').ChessGameResult) => {
-      this.state.chessGameResult = result;
-    };
-    this.state.chessManager = new ChessGameManager(
-      { chessTimeLimitMs: 60_000, chessMaxConcurrentGames: 1 },
-      onGameEnd,
-    );
-  },
-);
+Before({ tags: '@chess', timeout: 30_000 }, async function (this: BDDWorld) {
+  const { ChessGameManager } = await import('../../apps/worker/src/chess/game-manager.js');
+  const onGameEnd = async (
+    result: import('../../apps/worker/src/chess/types.js').ChessGameResult,
+  ) => {
+    this.state.chessGameResult = result;
+  };
+  this.state.chessManager = new ChessGameManager(
+    { chessTimeLimitMs: 60_000, chessMaxConcurrentGames: 1 },
+    onGameEnd,
+  );
+});
 
 /**
  * Redis matchmaking hook — boots RedisMatchmakingQueue with ioredis-mock for @redis scenarios.
  * Runs AFTER the main @bdd hook (which boots the in-memory worker).
  * Replaces worker.matchmaking with the Redis-backed implementation.
  */
-Before(
-  { tags: '@redis', timeout: 30_000 },
-  async function (this: BDDWorld) {
-    // Create BDD mock Redis instance and flush all keys before each scenario
-    const { createBDDMockRedis } = await import('../../apps/worker/tests/bdd-mock-redis.js');
-    const mockRedis = createBDDMockRedis();
-    await mockRedis.flushall();
-    mockRedis.disconnect();
+Before({ tags: '@redis', timeout: 30_000 }, async function (this: BDDWorld) {
+  // Create BDD mock Redis instance and flush all keys before each scenario
+  const { createBDDMockRedis } = await import('../../apps/worker/tests/bdd-mock-redis.js');
+  const mockRedis = createBDDMockRedis();
+  await mockRedis.flushall();
+  mockRedis.disconnect();
 
-    const { bootBDDRedisWorker }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
-      await import('../../apps/worker/tests/bdd-helpers.js');
-    this.state.redisWorker = (await bootBDDRedisWorker()) as unknown as {
-      readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue;
-      readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator;
-      readonly cleanup: () => Promise<void>;
+  const { bootBDDRedisWorker }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
+    await import('../../apps/worker/tests/bdd-helpers.js');
+  this.state.redisWorker = (await bootBDDRedisWorker()) as unknown as {
+    readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue;
+    readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator;
+    readonly cleanup: () => Promise<void>;
+  };
+  if (this.state.worker) {
+    this.state.worker = {
+      ...this.state.worker,
+      matchmaking: this.state.redisWorker
+        .matchmaking as unknown as (typeof this.state.worker)['matchmaking'],
     };
-    if (this.state.worker) {
-      this.state.worker = {
-        ...this.state.worker,
-        matchmaking: this.state.redisWorker.matchmaking as unknown as typeof this.state.worker['matchmaking'],
-      };
-    }
-  },
-);
+  }
+});
 
 /**
  * Fake timers hook — installs vi.useFakeTimers() for @fake-timers scenarios.
  * Used by timeout and grace period scenarios that need deterministic time control.
  */
-Before(
-  { tags: '@fake-timers', timeout: 30_000 },
-  async function (this: BDDWorld) {
-    const { vi } = await import('vitest');
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    this.state.fakeTimersInstalled = true;
-  },
-);
+Before({ tags: '@fake-timers', timeout: 30_000 }, async function (this: BDDWorld) {
+  const { vi } = await import('vitest');
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  this.state.fakeTimersInstalled = true;
+});
 
 /**
  * Auth SIWE hook — boots real NonceManager + TestableSiweVerifier for @auth-siwe scenarios.
  * Runs AFTER the main @bdd hook (which resets state and boots the worker).
  * Cucumber executes hooks in declaration order for the same lifecycle event.
  */
-Before(
-  { tags: '@auth-siwe', timeout: 30_000 },
-  async function () {
-    const { bootBDDAuthHelper }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
-      await import('../../apps/worker/tests/bdd-helpers.js');
+Before({ tags: '@auth-siwe', timeout: 30_000 }, async () => {
+  const { bootBDDAuthHelper }: typeof import('../../apps/worker/tests/bdd-helpers.js') =
+    await import('../../apps/worker/tests/bdd-helpers.js');
 
-    resetAuthState();
-    const helper = bootBDDAuthHelper();
-    const authState = getAuthState();
-    authState.bddAuthHelper = helper;
-    authState.nonceGenerated = await helper.nonceManager.generate();
-    authState.verifierNonce = authState.nonceGenerated;
-  },
-);
+  resetAuthState();
+  const helper = bootBDDAuthHelper();
+  const authState = getAuthState();
+  authState.bddAuthHelper = helper;
+  authState.nonceGenerated = await helper.nonceManager.generate();
+  authState.verifierNonce = authState.nonceGenerated;
+});
 
 After(
-  { tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @chess or @game-resolution', timeout: 30_000 },
+  {
+    tags: '@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @redis or @fake-timers or @chess or @game-resolution',
+    timeout: 30_000,
+  },
   async function (this: BDDWorld) {
     // ── cleanup: bus listeners ─────────────────────────────────────
     const listeners = this.state._busListeners ?? [];
-    for (const unsub of listeners) { try { unsub(); } catch { /* already removed */ } }
+    for (const unsub of listeners) {
+      try {
+        unsub();
+      } catch {
+        /* already removed */
+      }
+    }
     this.state._busListeners = [];
 
     const errors: Error[] = [];
@@ -302,39 +347,74 @@ After(
         vi.useRealTimers();
         this.state.fakeTimersInstalled = false;
       }
-    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    } catch (e) {
+      errors.push(e instanceof Error ? e : new Error(String(e)));
+    }
     try {
-      const { cancelAllQueueTimeouts } = await import('../../apps/worker/src/matchmaking/queue-timeout.js');
+      const { cancelAllQueueTimeouts } = await import(
+        '../../apps/worker/src/matchmaking/queue-timeout.js'
+      );
       cancelAllQueueTimeouts();
-    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    } catch (e) {
+      errors.push(e instanceof Error ? e : new Error(String(e)));
+    }
     try {
-      if (this.state.worker) { await this.state.worker.cleanup(); }
-    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+      if (this.state.worker) {
+        await this.state.worker.cleanup();
+      }
+    } catch (e) {
+      errors.push(e instanceof Error ? e : new Error(String(e)));
+    }
     // Capa 1 explicit cleanup (B2): session close, delivery reset, bus teardown
     try {
       if (this.state.testCapa1?.sessionManager) {
         this.state.testCapa1.sessionManager.closeAll(1000, 'bdd-after-cleanup');
       }
-    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    } catch (e) {
+      errors.push(e instanceof Error ? e : new Error(String(e)));
+    }
     try {
       if (this.state.testCapa1?.deliveryManager) {
         this.state.testCapa1.deliveryManager.reset();
       }
-    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    } catch (e) {
+      errors.push(e instanceof Error ? e : new Error(String(e)));
+    }
     try {
       if (this.state.testCapa1?.bus) {
         this.state.testCapa1.bus.removeAllListeners();
       }
-    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+    } catch (e) {
+      errors.push(e instanceof Error ? e : new Error(String(e)));
+    }
     try {
-      if (this.state.redisWorker) { await this.state.redisWorker.cleanup(); this.state.redisWorker = null; }
-    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+      if (this.state.redisWorker) {
+        await this.state.redisWorker.cleanup();
+        this.state.redisWorker = null;
+      }
+    } catch (e) {
+      errors.push(e instanceof Error ? e : new Error(String(e)));
+    }
     try {
-      if (this.state.chessManager) { this.state.chessManager.shutdown(); this.state.chessManager = null; }
-    } catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
+      if (this.state.chessManager) {
+        this.state.chessManager.shutdown();
+        this.state.chessManager = null;
+      }
+    } catch (e) {
+      errors.push(e instanceof Error ? e : new Error(String(e)));
+    }
     if (errors.length > 0) {
-      console.error(JSON.stringify({ event: 'bdd-cleanup-failures', count: errors.length, messages: errors.map(e => e.message), timestamp: new Date().toISOString() }));
-      throw new Error(`BDD cleanup failed (${errors.length} errors): ${errors.map(e => e.message).join('; ')}`);
+      console.error(
+        JSON.stringify({
+          event: 'bdd-cleanup-failures',
+          count: errors.length,
+          messages: errors.map((e) => e.message),
+          timestamp: new Date().toISOString(),
+        }),
+      );
+      throw new Error(
+        `BDD cleanup failed (${errors.length} errors): ${errors.map((e) => e.message).join('; ')}`,
+      );
     }
   },
 );

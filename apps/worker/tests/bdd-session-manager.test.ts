@@ -4,8 +4,8 @@
  * A2.1–A2.9: register, remove, notify, closeAll, reset, audit log.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../src/__tests__/factories/constants.js';
 import { createFakeSocket } from './bdd-fake-ws.js';
 import { SessionExistsError, TestableSessionManager } from './bdd-session-manager.js';
@@ -60,8 +60,7 @@ describe('TestableSessionManager', () => {
 
     sessionManager.register(PLAYER_A, oldWs as any);
 
-    expect(() => sessionManager.register(PLAYER_A, newWs as any))
-      .toThrow(SessionExistsError);
+    expect(() => sessionManager.register(PLAYER_A, newWs as any)).toThrow(SessionExistsError);
   });
 
   it('A2.3b — stale closed session can be reused without error', () => {

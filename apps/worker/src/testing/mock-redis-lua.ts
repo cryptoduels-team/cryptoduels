@@ -1,5 +1,5 @@
-import type { MockRedisStore } from './mock-redis-store.js';
 import { createMockFn } from './mock-fn.js';
+import type { MockRedisStore } from './mock-redis-store.js';
 
 export function createLuaCommands(store: MockRedisStore) {
   const atomicAddPlayer = createMockFn(

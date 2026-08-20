@@ -8,39 +8,33 @@
  */
 
 import { Given, Then, When } from '@cucumber/cucumber';
+import { backoffDelay } from '../../../apps/worker/src/infra/backoff.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { resolveGameType } from './matchmaking-shared.js';
-import { backoffDelay } from '../../../apps/worker/src/infra/backoff.js';
 
 // ÔöÇÔöÇ When steps ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
 
 /** Player disconnects from the queue (enters grace period). */
-When(
-  /^"([^"]+)" se desconecta de la cola$/,
-  async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const removed = await this.state.worker.matchmaking.removePlayer(address, true);
-    this.state.graceState = { address, disconnected: removed, expired: false };
-  },
-);
+When(/^"([^"]+)" se desconecta de la cola$/, async function (this: BDDWorld, addr: string) {
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const removed = await this.state.worker.matchmaking.removePlayer(address, true);
+  this.state.graceState = { address, disconnected: removed, expired: false };
+});
 
 /** Player disconnects from the queue (alternative pattern: "el jugador X se desconecta"). */
-When(
-  /^el jugador "([^"]+)" se desconecta$/,
-  async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const removed = await this.state.worker.matchmaking.removePlayer(address, true);
-    this.state.graceState = { address, disconnected: removed, expired: false };
-  },
-);
+When(/^el jugador "([^"]+)" se desconecta$/, async function (this: BDDWorld, addr: string) {
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const removed = await this.state.worker.matchmaking.removePlayer(address, true);
+  this.state.graceState = { address, disconnected: removed, expired: false };
+});
 
 /** Player reconnects to the queue after disconnect. */
 When(
@@ -52,11 +46,7 @@ When(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const result = await this.state.worker.matchmaking.addPlayer(
-      address,
-      tierId,
-      undefined,
-    );
+    const result = await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
     this.state.graceState.address = address;
     this.state.graceState.expired = false;
     if (result.success) {
@@ -81,11 +71,7 @@ When(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const result = await this.state.worker.matchmaking.addPlayer(
-      address,
-      tierId,
-      gameType,
-    );
+    const result = await this.state.worker.matchmaking.addPlayer(address, tierId, gameType);
     this.state.graceState.address = address;
     this.state.graceState.expired = false;
     if (result.success) {
@@ -124,36 +110,30 @@ When(
 );
 
 /** Wait for grace period to expire (no-op in BDD, covered by unit tests). */
-When(
-  /^se espera a que expire el grace period$/,
-  async function () {
-    // Intentional no-op — see @skip tag on the scenario.
-  },
-);
+When(/^se espera a que expire el grace period$/, async () => {
+  // Intentional no-op — see @skip tag on the scenario.
+});
 
 /** Player reconnects (generic — used after grace expired or within). */
-When(
-  /^el jugador "([^"]+)" se reconecta$/,
-  async function (this: BDDWorld, addr: string) {
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    const tierId = this.state.tier ?? 1;
-    const result = await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
-    this.state.inQueue = result.success;
-    this.state.wsMessages.push({
-      type: 'queue:joined',
-      payload: {
-        address,
-        gameType: undefined,
-        tier: tierId,
-        position: result.success ? result.position : 0,
-      },
-    });
-  },
-);
+When(/^el jugador "([^"]+)" se reconecta$/, async function (this: BDDWorld, addr: string) {
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  const tierId = this.state.tier ?? 1;
+  const result = await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
+  this.state.inQueue = result.success;
+  this.state.wsMessages.push({
+    type: 'queue:joined',
+    payload: {
+      address,
+      gameType: undefined,
+      tier: tierId,
+      position: result.success ? result.position : 0,
+    },
+  });
+});
 
 /** Player reconnects and worker detects pending match (matchmaking in progress). */
 When(
@@ -255,68 +235,56 @@ Then(
 );
 
 /** Then a specific player is in the queue. */
-Then(
-  /^el jugador "([^"]+)" esta en la cola$/,
-  async function (this: BDDWorld, addr: string) {
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    const isInQueue = await this.state.worker.matchmaking.isInQueue(address);
-    if (!isInQueue) {
-      throw new Error(`Expected ${address} to be in queue but isInQueue=false`);
-    }
-  },
-);
+Then(/^el jugador "([^"]+)" esta en la cola$/, async function (this: BDDWorld, addr: string) {
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  const isInQueue = await this.state.worker.matchmaking.isInQueue(address);
+  if (!isInQueue) {
+    throw new Error(`Expected ${address} to be in queue but isInQueue=false`);
+  }
+});
 
 /** Then a specific player is in the grace period. */
-Then(
-  /^"([^"]+)" esta en grace period$/,
-  async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const inGrace = await this.state.worker.matchmaking.isInGracePeriod(address);
-    if (!inGrace) {
-      throw new Error(`Expected ${address} in grace period`);
-    }
-  },
-);
+Then(/^"([^"]+)" esta en grace period$/, async function (this: BDDWorld, addr: string) {
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const inGrace = await this.state.worker.matchmaking.isInGracePeriod(address);
+  if (!inGrace) {
+    throw new Error(`Expected ${address} in grace period`);
+  }
+});
 
 /** Then a specific player is in the grace period (alternative: "el jugador X esta en grace period"). */
-Then(
-  /^el jugador "([^"]+)" esta en grace period$/,
-  async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const inGrace = await this.state.worker.matchmaking.isInGracePeriod(address);
-    if (!inGrace) {
-      throw new Error(`Expected ${address} in grace period`);
-    }
-  },
-);
+Then(/^el jugador "([^"]+)" esta en grace period$/, async function (this: BDDWorld, addr: string) {
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const inGrace = await this.state.worker.matchmaking.isInGracePeriod(address);
+  if (!inGrace) {
+    throw new Error(`Expected ${address} in grace period`);
+  }
+});
 
 /** Then a specific player is NOT in the grace period. */
-Then(
-  /^"([^"]+)" no esta en grace period$/,
-  async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const inGrace = await this.state.worker.matchmaking.isInGracePeriod(address);
-    if (inGrace) {
-      throw new Error(`Expected ${address} NOT in grace period`);
-    }
-  },
-);
+Then(/^"([^"]+)" no esta en grace period$/, async function (this: BDDWorld, addr: string) {
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const inGrace = await this.state.worker.matchmaking.isInGracePeriod(address);
+  if (inGrace) {
+    throw new Error(`Expected ${address} NOT in grace period`);
+  }
+});
 
 // ─╯╯ Additional C3 reconnect steps ─╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯╯
 
@@ -383,54 +351,47 @@ Given(
  *
  * Uses the backoffDelay helper (deterministic with fixed rng seed).
  */
-Given(
-  /^una conexion WS con estrategia de backoff decorrelated jitter$/,
-  function () {
-    // Use a fixed RNG for deterministic backoff values in tests.
-    // decorrelated jitter: delay = min(max, randomBetween(base, prev*3))
-    // With fixed r=1.0 this yields: base, base*3, base*9, ... until cap
-    const fixedRng = () => 1.0;
-    this.state.wsBackoff = {
-      attempt: 0,
-      baseDelayMs: 2_000,
-      maxDelayMs: 20_000,
-      fixedRng,
-    };
-  },
-);
+Given(/^una conexion WS con estrategia de backoff decorrelated jitter$/, function () {
+  // Use a fixed RNG for deterministic backoff values in tests.
+  // decorrelated jitter: delay = min(max, randomBetween(base, prev*3))
+  // With fixed r=1.0 this yields: base, base*3, base*9, ... until cap
+  const fixedRng = () => 1.0;
+  this.state.wsBackoff = {
+    attempt: 0,
+    baseDelayMs: 2_000,
+    maxDelayMs: 20_000,
+    fixedRng,
+  };
+});
 
 /** Connection fails at the given attempt number (1-indexed). */
-When(
-  /^la conexion falla en el intento (\d+)$/,
-  function (this: BDDWorld, attemptStr: string) {
-    const attempt = parseInt(attemptStr, 10);
-    if (!this.state.wsBackoff) {
-      throw new Error('No backoff state setup — run "una conexion WS con estrategia de backoff decorrelated jitter" first');
-    }
-    this.state.wsBackoff.attempt = attempt;
+When(/^la conexion falla en el intento (\d+)$/, function (this: BDDWorld, attemptStr: string) {
+  const attempt = parseInt(attemptStr, 10);
+  if (!this.state.wsBackoff) {
+    throw new Error(
+      'No backoff state setup — run "una conexion WS con estrategia de backoff decorrelated jitter" first',
+    );
+  }
+  this.state.wsBackoff.attempt = attempt;
 
-    // Call the production backoffDelay function to compute delay
-    const delay = backoffDelay(attempt, (this.state.wsBackoff as any).fixedRng, {
-      baseDelayMs: (this.state.wsBackoff as any).baseDelayMs,
-      maxDelayMs: (this.state.wsBackoff as any).maxDelayMs,
-    });
-    (this.state.wsBackoff as any).lastDelayMs = delay;
-  },
-);
+  // Call the production backoffDelay function to compute delay
+  const delay = backoffDelay(attempt, (this.state.wsBackoff as any).fixedRng, {
+    baseDelayMs: (this.state.wsBackoff as any).baseDelayMs,
+    maxDelayMs: (this.state.wsBackoff as any).maxDelayMs,
+  });
+  (this.state.wsBackoff as any).lastDelayMs = delay;
+});
 
 /** Then the reconnection delay is the expected number of seconds. */
-Then(
-  /^el delay de reconexion es (\d+) segundos$/,
-  function (this: BDDWorld, expectedSec: string) {
-    const expectedMs = parseInt(expectedSec, 10) * 1000;
-    if (!this.state.wsBackoff) {
-      throw new Error('No backoff state setup');
-    }
-    const actualMs = this.state.wsBackoff.lastDelayMs ?? 0;
-    if (actualMs !== expectedMs) {
-      throw new Error(
-        `Expected backoff delay ${expectedSec}s (${expectedMs}ms) but got ${actualMs}ms (attempt=${this.state.wsBackoff.attempt})`,
-      );
-    }
-  },
-);
+Then(/^el delay de reconexion es (\d+) segundos$/, function (this: BDDWorld, expectedSec: string) {
+  const expectedMs = parseInt(expectedSec, 10) * 1000;
+  if (!this.state.wsBackoff) {
+    throw new Error('No backoff state setup');
+  }
+  const actualMs = this.state.wsBackoff.lastDelayMs ?? 0;
+  if (actualMs !== expectedMs) {
+    throw new Error(
+      `Expected backoff delay ${expectedSec}s (${expectedMs}ms) but got ${actualMs}ms (attempt=${this.state.wsBackoff.attempt})`,
+    );
+  }
+});

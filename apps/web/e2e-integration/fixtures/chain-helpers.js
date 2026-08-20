@@ -17,30 +17,31 @@
  */
 import { createPublicClient, formatUnits, http } from 'viem';
 import { erc20Abi, vaultBalancesAbi } from './chain-abis';
+
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
 const hardhatLocal = {
-    id: 31337,
-    name: 'Hardhat Local',
-    nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-    rpcUrls: { default: { http: [RPC_URL] } },
+  id: 31337,
+  name: 'Hardhat Local',
+  nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+  rpcUrls: { default: { http: [RPC_URL] } },
 };
 export const publicClient = createPublicClient({
-    chain: hardhatLocal,
-    transport: http(RPC_URL),
+  chain: hardhatLocal,
+  transport: http(RPC_URL),
 });
 export function getAddresses() {
-    const required = ['VAULT_ADDRESS', 'USDC_ADDRESS', 'VRF_ADDRESS', 'RESOLVER_ADDRESS'];
-    for (const name of required) {
-        if (!process.env[name]) {
-            throw new Error(`Missing ${name} — globalSetup must write .env.integration before tests run`);
-        }
+  const required = ['VAULT_ADDRESS', 'USDC_ADDRESS', 'VRF_ADDRESS', 'RESOLVER_ADDRESS'];
+  for (const name of required) {
+    if (!process.env[name]) {
+      throw new Error(`Missing ${name} — globalSetup must write .env.integration before tests run`);
     }
-    return {
-        vault: process.env.VAULT_ADDRESS,
-        usdc: process.env.USDC_ADDRESS,
-        vrf: process.env.VRF_ADDRESS,
-        resolver: process.env.RESOLVER_ADDRESS,
-    };
+  }
+  return {
+    vault: process.env.VAULT_ADDRESS,
+    usdc: process.env.USDC_ADDRESS,
+    vrf: process.env.VRF_ADDRESS,
+    resolver: process.env.RESOLVER_ADDRESS,
+  };
 }
 /**
  * Returns the three fee receiver addresses written by globalSetup. Throws
@@ -51,34 +52,36 @@ export function getAddresses() {
  * doesn't account for them.
  */
 export function getFeeReceivers() {
-    const keys = ['FEE_RON_ADDRESS', 'FEE_TREASURY_ADDRESS', 'FEE_OPS_ADDRESS'];
-    const out = [];
-    for (const key of keys) {
-        const value = process.env[key];
-        if (!value) {
-            throw new Error(`Missing ${key} — globalSetup must export it before tests assert vault invariant`);
-        }
-        out.push(value);
+  const keys = ['FEE_RON_ADDRESS', 'FEE_TREASURY_ADDRESS', 'FEE_OPS_ADDRESS'];
+  const out = [];
+  for (const key of keys) {
+    const value = process.env[key];
+    if (!value) {
+      throw new Error(
+        `Missing ${key} — globalSetup must export it before tests assert vault invariant`,
+      );
     }
-    return out;
+    out.push(value);
+  }
+  return out;
 }
 export async function getVaultBalance(player) {
-    const { vault } = getAddresses();
-    return publicClient.readContract({
-        address: vault,
-        abi: vaultBalancesAbi,
-        functionName: 'balances',
-        args: [player],
-    });
+  const { vault } = getAddresses();
+  return publicClient.readContract({
+    address: vault,
+    abi: vaultBalancesAbi,
+    functionName: 'balances',
+    args: [player],
+  });
 }
 export async function getUsdcBalance(account) {
-    const { usdc } = getAddresses();
-    return publicClient.readContract({
-        address: usdc,
-        abi: erc20Abi,
-        functionName: 'balanceOf',
-        args: [account],
-    });
+  const { usdc } = getAddresses();
+  return publicClient.readContract({
+    address: usdc,
+    abi: erc20Abi,
+    functionName: 'balanceOf',
+    args: [account],
+  });
 }
 /**
  * The fund-safety invariant. AGENTS.md:
@@ -93,42 +96,48 @@ export async function getUsdcBalance(account) {
  * @param feeReceivers fee wallets (RON, treasury, ops)
  */
 export async function assertVaultInvariant(players, feeReceivers) {
-    const { vault, usdc } = getAddresses();
-    const [vaultUsdcBalance, totalEscrow, ...rest] = await Promise.all([
-        publicClient.readContract({
-            address: usdc,
-            abi: erc20Abi,
-            functionName: 'balanceOf',
-            args: [vault],
-        }),
-        publicClient.readContract({
-            address: vault,
-            abi: vaultBalancesAbi,
-            functionName: 'totalEscrow',
-        }),
-        ...players.map((p) => publicClient.readContract({
-            address: vault,
-            abi: vaultBalancesAbi,
-            functionName: 'balances',
-            args: [p],
-        })),
-        ...feeReceivers.map((f) => publicClient.readContract({
-            address: vault,
-            abi: vaultBalancesAbi,
-            functionName: 'accumulatedFees',
-            args: [f],
-        })),
-    ]);
-    const playerBalances = rest.slice(0, players.length);
-    const feeBalances = rest.slice(players.length);
-    const sumPlayers = playerBalances.reduce((acc, b) => acc + b, 0n);
-    const sumFees = feeBalances.reduce((acc, b) => acc + b, 0n);
-    const lhs = sumPlayers + totalEscrow + sumFees;
-    if (lhs !== vaultUsdcBalance) {
-        const diff = vaultUsdcBalance - lhs;
-        throw new Error(`INVARIANT BROKEN: sum(balances) + sum(escrows) + sum(fees) = ${formatUnits(lhs, 6)} ` +
-            `!= USDC.balanceOf(vault) = ${formatUnits(vaultUsdcBalance, 6)} ` +
-            `(diff: ${formatUnits(diff, 6)} USDC)`);
-    }
+  const { vault, usdc } = getAddresses();
+  const [vaultUsdcBalance, totalEscrow, ...rest] = await Promise.all([
+    publicClient.readContract({
+      address: usdc,
+      abi: erc20Abi,
+      functionName: 'balanceOf',
+      args: [vault],
+    }),
+    publicClient.readContract({
+      address: vault,
+      abi: vaultBalancesAbi,
+      functionName: 'totalEscrow',
+    }),
+    ...players.map((p) =>
+      publicClient.readContract({
+        address: vault,
+        abi: vaultBalancesAbi,
+        functionName: 'balances',
+        args: [p],
+      }),
+    ),
+    ...feeReceivers.map((f) =>
+      publicClient.readContract({
+        address: vault,
+        abi: vaultBalancesAbi,
+        functionName: 'accumulatedFees',
+        args: [f],
+      }),
+    ),
+  ]);
+  const playerBalances = rest.slice(0, players.length);
+  const feeBalances = rest.slice(players.length);
+  const sumPlayers = playerBalances.reduce((acc, b) => acc + b, 0n);
+  const sumFees = feeBalances.reduce((acc, b) => acc + b, 0n);
+  const lhs = sumPlayers + totalEscrow + sumFees;
+  if (lhs !== vaultUsdcBalance) {
+    const diff = vaultUsdcBalance - lhs;
+    throw new Error(
+      `INVARIANT BROKEN: sum(balances) + sum(escrows) + sum(fees) = ${formatUnits(lhs, 6)} ` +
+        `!= USDC.balanceOf(vault) = ${formatUnits(vaultUsdcBalance, 6)} ` +
+        `(diff: ${formatUnits(diff, 6)} USDC)`,
+    );
+  }
 }
 //# sourceMappingURL=chain-helpers.js.map

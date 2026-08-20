@@ -40,7 +40,7 @@ function getConfigDir() {
   if (process.platform === 'win32') {
     return path.join(
       process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'),
-      'ponytail'
+      'ponytail',
     );
   }
   return path.join(os.homedir(), '.config', 'ponytail');

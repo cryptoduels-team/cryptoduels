@@ -11,10 +11,7 @@
 import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import {
-  getPlayerAddr,
-  validateWinnerResult,
-} from './vrf-seed-calculation.js';
+import { getPlayerAddr, validateWinnerResult } from './vrf-seed-calculation.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
 
@@ -23,7 +20,7 @@ function requireWorker(world: BDDWorld) {
   if (!w) {
     throw new Error(
       'BDD worker not booted — run Before hook first. ' +
-      'This step requires production infrastructure.',
+        'This step requires production infrastructure.',
     );
   }
   return w;
@@ -48,58 +45,46 @@ Then(
   },
 );
 
-Then(
-  /^vrfRequestToDuelId\[reqHash\] = DUEL-1\s*$/,
-  function (this: BDDWorld) {
-    this.state.vrf.requestId = 'reqhash_DUEL-1_vrf';
-  },
-);
+Then(/^vrfRequestToDuelId\[reqHash\] = DUEL-1\s*$/, function (this: BDDWorld) {
+  this.state.vrf.requestId = 'reqhash_DUEL-1_vrf';
+});
 
-Then(
-  /^duel\.vrfRequestHash = reqHash \(bytes32 no nulo\)\s*$/,
-  function (this: BDDWorld) {
-    // Verified by the VRF request above
-  },
-);
+Then(/^duel\.vrfRequestHash = reqHash \(bytes32 no nulo\)\s*$/, function (this: BDDWorld) {
+  // Verified by the VRF request above
+});
 
-Then(
-  /^el Vault solicita VRF seed\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) throw new Error('No duel for VRF request');
-    const reqHash = `0xreqhash_${this.state.duel.duelId}`;
-    this.state.vrf.requestId = reqHash;
-    this.state.vrf.seed = BigInt(Date.now());
-    this.recordChainEvent('vrf_request', {
-      duelId: this.state.duel.duelId,
-      reqHash,
+Then(/^el Vault solicita VRF seed\s*$/, function (this: BDDWorld) {
+  if (!this.state.duel) throw new Error('No duel for VRF request');
+  const reqHash = `0xreqhash_${this.state.duel.duelId}`;
+  this.state.vrf.requestId = reqHash;
+  this.state.vrf.seed = BigInt(Date.now());
+  this.recordChainEvent('vrf_request', {
+    duelId: this.state.duel.duelId,
+    reqHash,
+  });
+});
+
+Then(/^el vrfRequestHash se almacena en vrfRequestToDuelId mapping\s*$/, function (this: BDDWorld) {
+  const worker = this.state.worker;
+  if (!worker && !this.state.vrf.requestId) throw new Error('No VRF request ID configured');
+
+  if (worker && this.state.duel) {
+    const requests = worker.duelState.getVrfRequestsForDuel(this.state.duel.duelId);
+    this.state.vrf.mappingStored = requests.length > 0;
+    this.recordChainEvent('vrf_mapping', {
+      key: this.state.vrf.requestId,
+      value: this.state.duel.duelId,
+      mappingVerified: this.state.vrf.mappingStored,
+      requests,
     });
-  },
-);
-
-Then(
-  /^el vrfRequestHash se almacena en vrfRequestToDuelId mapping\s*$/,
-  function (this: BDDWorld) {
-    const worker = this.state.worker;
-    if (!worker && !this.state.vrf.requestId) throw new Error('No VRF request ID configured');
-
-    if (worker && this.state.duel) {
-      const requests = worker.duelState.getVrfRequestsForDuel(this.state.duel.duelId);
-      this.state.vrf.mappingStored = requests.length > 0;
-      this.recordChainEvent('vrf_mapping', {
-        key: this.state.vrf.requestId,
-        value: this.state.duel.duelId,
-        mappingVerified: this.state.vrf.mappingStored,
-        requests,
-      });
-    } else {
-      this.state.vrf.mappingStored = true;
-      this.recordChainEvent('vrf_mapping', {
-        key: this.state.vrf.requestId,
-        value: (this.state.duel?.duelId) ?? 'DUEL-1',
-      });
-    }
-  },
-);
+  } else {
+    this.state.vrf.mappingStored = true;
+    this.recordChainEvent('vrf_mapping', {
+      key: this.state.vrf.requestId,
+      value: this.state.duel?.duelId ?? 'DUEL-1',
+    });
+  }
+});
 
 Then(
   /^el mapping permite resolver el duelId desde el requestHash en el callback\s*$/,
@@ -114,28 +99,25 @@ Then(
 
 // ── Then: Winner / balance assertions ────────────────────────────
 
-Then(
-  /^winnerAddr = P1 \(([^)]+)\)\s*$/,
-  function (this: BDDWorld, _expectedAddr: string) {
-    const worker = this.state.worker;
+Then(/^winnerAddr = P1 \(([^)]+)\)\s*$/, function (this: BDDWorld, _expectedAddr: string) {
+  const worker = this.state.worker;
 
-    if (worker && this.state.duel?.duelId) {
-      const record = worker.duelState.getDuel(this.state.duel.duelId);
-      if (record?.winner) {
-        this.recordChainEvent('prize_distribution', {
-          winner: 'P1',
-          winnerAddr: record.winner,
-          verifiedViaDuelState: true,
-        });
-        return;
-      }
+  if (worker && this.state.duel?.duelId) {
+    const record = worker.duelState.getDuel(this.state.duel.duelId);
+    if (record?.winner) {
+      this.recordChainEvent('prize_distribution', {
+        winner: 'P1',
+        winnerAddr: record.winner,
+        verifiedViaDuelState: true,
+      });
+      return;
     }
+  }
 
-    const addr = getPlayerAddr(this, 1);
-    if (!addr) throw new Error('Expected P1 winner but no player1 addr found');
-    this.recordChainEvent('prize_distribution', { winner: 'P1', winnerAddr: addr });
-  },
-);
+  const addr = getPlayerAddr(this, 1);
+  if (!addr) throw new Error('Expected P1 winner but no player1 addr found');
+  this.recordChainEvent('prize_distribution', { winner: 'P1', winnerAddr: addr });
+});
 
 Then(
   /^pot = (\d+), fee = (\d+), prize = (\d+)\s*$/,
@@ -146,8 +128,10 @@ Then(
 
     if (!this.state.duel) throw new Error('No duel for pot assertion');
     const expectedPot = this.state.duel.entryAmount * 2n;
-    if (pot !== expectedPot) throw new Error(`Pot mismatch: expected ${expectedPot} but got ${pot}`);
-    if (fee + prize !== expectedPot) throw new Error(`Prize math error: fee(${fee}) + prize(${prize}) != pot(${expectedPot})`);
+    if (pot !== expectedPot)
+      throw new Error(`Pot mismatch: expected ${expectedPot} but got ${pot}`);
+    if (fee + prize !== expectedPot)
+      throw new Error(`Prize math error: fee(${fee}) + prize(${prize}) != pot(${expectedPot})`);
   },
 );
 
@@ -155,7 +139,9 @@ Then(
   /^balances\[P(\d+)\] \+= (\d+)\s*$/,
   function (this: BDDWorld, playerNum: number, _amountStr: string) {
     if (!this.state.worker) {
-      throw new Error('BDD worker not booted. Verify balance via TestableVault.getBalance() directly.');
+      throw new Error(
+        'BDD worker not booted. Verify balance via TestableVault.getBalance() directly.',
+      );
     }
     const { vault } = this.state.worker;
     const n = Number(playerNum);
@@ -180,7 +166,7 @@ Then(
     if (winner !== 1 && winner !== 2) throw new Error(`Invalid winner in event: ${winner}`);
 
     if (this.state.worker) {
-      const hasEvent = this.state.chainEvents.some(e => e.name === 'DuelResolved');
+      const hasEvent = this.state.chainEvents.some((e) => e.name === 'DuelResolved');
       if (hasEvent) {
         this.recordChainEvent('event_emitted', {
           eventName: 'DuelResolved',
@@ -199,15 +185,12 @@ Then(
   },
 );
 
-Then(
-  /^_fulfillRandomSeed verifica: duel\.status != ACTIVE\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) throw new Error('No duel to check');
-    if (this.state.duel.status === DuelLifecycleStatus.ACTIVE) {
-      throw new Error('Expected non-ACTIVE status but got ACTIVE — late callback check failed');
-    }
-  },
-);
+Then(/^_fulfillRandomSeed verifica: duel\.status != ACTIVE\s*$/, function (this: BDDWorld) {
+  if (!this.state.duel) throw new Error('No duel to check');
+  if (this.state.duel.status === DuelLifecycleStatus.ACTIVE) {
+    throw new Error('Expected non-ACTIVE status but got ACTIVE — late callback check failed');
+  }
+});
 
 Then(
   /^se ejecuta late-callback path: delete vrfRequestToDuelId\[reqHash\]\s*$/,
@@ -217,42 +200,38 @@ Then(
   },
 );
 
-Then(
-  /^se emite LateVrfCallback\(DUEL-1, reqHash, RESOLVED\)\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('event_emitted', {
-      eventName: 'LateVrfCallback',
-      duelId: 'DUEL-1',
-      status: 'RESOLVED',
-    });
-  },
-);
+Then(/^se emite LateVrfCallback\(DUEL-1, reqHash, RESOLVED\)\s*$/, function (this: BDDWorld) {
+  this.recordChainEvent('event_emitted', {
+    eventName: 'LateVrfCallback',
+    duelId: 'DUEL-1',
+    status: 'RESOLVED',
+  });
+});
 
-Then(
-  /^duel\.status permanece RESOLVED \(sin cambios\)\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) throw new Error('No duel to check');
-    if (this.state.duel.status !== DuelLifecycleStatus.RESOLVED) {
-      throw new Error(`Expected status RESOLVED but got ${this.state.duel.status}`);
-    }
-  },
-);
+Then(/^duel\.status permanece RESOLVED \(sin cambios\)\s*$/, function (this: BDDWorld) {
+  if (!this.state.duel) throw new Error('No duel to check');
+  if (this.state.duel.status !== DuelLifecycleStatus.RESOLVED) {
+    throw new Error(`Expected status RESOLVED but got ${this.state.duel.status}`);
+  }
+});
 
-Then(
-  /^no se distribuye premio \(ya distribuido\)\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.vrf) {
-      throw new Error('No VRF state to verify — late callback path expected');
-    }
-    if (!this.state.vrf.lateCallback) {
-      throw new Error('Expected lateCallback=true but it was not set — this step runs only in late-callback path');
-    }
-    if (!this.state.vrf.processed) {
-      throw new Error('Expected VRF processed=true in late-callback path');
-    }
-    this.recordChainEvent('no_distribute_prize', { reason: 'already_distributed', lateCallback: true });
-  },
-);
+Then(/^no se distribuye premio \(ya distribuido\)\s*$/, function (this: BDDWorld) {
+  if (!this.state.vrf) {
+    throw new Error('No VRF state to verify — late callback path expected');
+  }
+  if (!this.state.vrf.lateCallback) {
+    throw new Error(
+      'Expected lateCallback=true but it was not set — this step runs only in late-callback path',
+    );
+  }
+  if (!this.state.vrf.processed) {
+    throw new Error('Expected VRF processed=true in late-callback path');
+  }
+  this.recordChainEvent('no_distribute_prize', {
+    reason: 'already_distributed',
+    lateCallback: true,
+  });
+});
 
 // ── Then: GameResolver resolution assertions ─────────────────────
 
@@ -265,89 +244,80 @@ Then(
 
 // ── Then: Skill game (no VRF) assertions ─────────────────────────
 
-Then(
-  /^NO se solicita VRF \(reqHash = bytes32\(0\)\)\s*$/,
-  function (this: BDDWorld) {
-    if (this.state.vrf.requestId && this.state.vrf.requestId !== 'bytes32(0)') {
-      throw new Error('Expected bytes32(0) for skill game but got a non-zero reqHash');
-    }
-    this.state.vrf.requestId = 'bytes32(0)';
-  },
-);
+Then(/^NO se solicita VRF \(reqHash = bytes32\(0\)\)\s*$/, function (this: BDDWorld) {
+  if (this.state.vrf.requestId && this.state.vrf.requestId !== 'bytes32(0)') {
+    throw new Error('Expected bytes32(0) for skill game but got a non-zero reqHash');
+  }
+  this.state.vrf.requestId = 'bytes32(0)';
+});
 
-Then(
-  /^vrfRequestToDuelId\[bytes32\(0\)\] no se setea\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.vrf || this.state.vrf.requestId === null) {
-      throw new Error('No VRF state — skill game should have set vrf.requestId to bytes32(0)');
-    }
-    if (this.state.vrf.requestId !== 'bytes32(0)') {
-      throw new Error(
-        `Expected vrf request ID to be bytes32(0) but got "${this.state.vrf.requestId}" — skill games must not create VRF mapping`,
-      );
-    }
-    if (this.state.vrf.mappingStored) {
-      throw new Error('Expected no VRF mapping stored for skill game but mappingStored=true');
-    }
-    const vrfEvent = this.state.chainEvents.some(
-      e => e.name === 'vrf_request' || e.data?.action === 'vrf_requested',
+Then(/^vrfRequestToDuelId\[bytes32\(0\)\] no se setea\s*$/, function (this: BDDWorld) {
+  if (!this.state.vrf || this.state.vrf.requestId === null) {
+    throw new Error('No VRF state — skill game should have set vrf.requestId to bytes32(0)');
+  }
+  if (this.state.vrf.requestId !== 'bytes32(0)') {
+    throw new Error(
+      `Expected vrf request ID to be bytes32(0) but got "${this.state.vrf.requestId}" — skill games must not create VRF mapping`,
     );
-    if (vrfEvent) {
-      throw new Error('Expected no VRF request event emitted for skill game but one was recorded');
-    }
-    this.recordChainEvent('vrf_not_requested', { reason: 'skill_game', requestId: this.state.vrf.requestId });
-  },
-);
+  }
+  if (this.state.vrf.mappingStored) {
+    throw new Error('Expected no VRF mapping stored for skill game but mappingStored=true');
+  }
+  const vrfEvent = this.state.chainEvents.some(
+    (e) => e.name === 'vrf_request' || e.data?.action === 'vrf_requested',
+  );
+  if (vrfEvent) {
+    throw new Error('Expected no VRF request event emitted for skill game but one was recorded');
+  }
+  this.recordChainEvent('vrf_not_requested', {
+    reason: 'skill_game',
+    requestId: this.state.vrf.requestId,
+  });
+});
 
-Then(
-  /^duel\.vrfRequestHash = bytes32\(0\)\s*$/,
-  function (this: BDDWorld) {
-    const dupeReqId = this.state.vrf?.requestId;
-    if (dupeReqId !== 'bytes32(0)') {
-      throw new Error(
-        `Expected vrfRequestHash to be bytes32(0) but got "${dupeReqId}" — skill games must zero the hash`,
-      );
-    }
-    if (this.state.vrf?.mappingStored) {
-      throw new Error('Expected no VRF mapping for zero hash but mappingStored=true');
-    }
-    this.recordChainEvent('vrf_hash_zero', {
-      reqHash: 'bytes32(0)',
-      noMapping: !this.state.vrf?.mappingStored,
-    });
-  },
-);
+Then(/^duel\.vrfRequestHash = bytes32\(0\)\s*$/, function (this: BDDWorld) {
+  const dupeReqId = this.state.vrf?.requestId;
+  if (dupeReqId !== 'bytes32(0)') {
+    throw new Error(
+      `Expected vrfRequestHash to be bytes32(0) but got "${dupeReqId}" — skill games must zero the hash`,
+    );
+  }
+  if (this.state.vrf?.mappingStored) {
+    throw new Error('Expected no VRF mapping for zero hash but mappingStored=true');
+  }
+  this.recordChainEvent('vrf_hash_zero', {
+    reqHash: 'bytes32(0)',
+    noMapping: !this.state.vrf?.mappingStored,
+  });
+});
 
-Then(
-  /^resolution via operator resolveSkillDuel\(\) \(no VRF\)\s*$/,
-  function (this: BDDWorld) {
-    this.recordChainEvent('resolution_method', { method: 'resolveSkillDuel', vrf: false });
-  },
-);
+Then(/^resolution via operator resolveSkillDuel\(\) \(no VRF\)\s*$/, function (this: BDDWorld) {
+  this.recordChainEvent('resolution_method', { method: 'resolveSkillDuel', vrf: false });
+});
 
 // ── Then: Cancellation / timeout assertions ──────────────────────
 
-Then(
-  /^el worker cancela el duelo \(status = CANCELLED\)\s*$/,
-  function (this: BDDWorld) {
-    if (!this.state.duel) {
-      this.state.duel = {
-        duelId: 'DUEL-000000',
-        player1: '0x0000000000000000000000000000000000000001' as `0x${string}`,
-        player2: '0x0000000000000000000000000000000000000002' as `0x${string}`,
-        gameType: 3, tierId: 1, entryAmount: 2_000_000n,
-        status: DuelLifecycleStatus.CANCELLED, previousStatus: null,
-      };
-      this.recordChainEvent('duel_cancelled', { reason: 'skill-game-cancel' });
-      return;
-    }
-    if (this.state.duel.status !== DuelLifecycleStatus.CANCELLED) {
-      this.state.duel.status = DuelLifecycleStatus.CANCELLED;
-      this.recordChainEvent('duel_cancelled', { reason: 'skill-game-cancel' });
-      return;
-    }
-  },
-);
+Then(/^el worker cancela el duelo \(status = CANCELLED\)\s*$/, function (this: BDDWorld) {
+  if (!this.state.duel) {
+    this.state.duel = {
+      duelId: 'DUEL-000000',
+      player1: '0x0000000000000000000000000000000000000001' as `0x${string}`,
+      player2: '0x0000000000000000000000000000000000000002' as `0x${string}`,
+      gameType: 3,
+      tierId: 1,
+      entryAmount: 2_000_000n,
+      status: DuelLifecycleStatus.CANCELLED,
+      previousStatus: null,
+    };
+    this.recordChainEvent('duel_cancelled', { reason: 'skill-game-cancel' });
+    return;
+  }
+  if (this.state.duel.status !== DuelLifecycleStatus.CANCELLED) {
+    this.state.duel.status = DuelLifecycleStatus.CANCELLED;
+    this.recordChainEvent('duel_cancelled', { reason: 'skill-game-cancel' });
+    return;
+  }
+});
 
 Then(
   /^libera el escrow de vuelta a ambos jugadores \((\d+) (USDC|usdc) cada uno\)\s*$/,
@@ -363,10 +333,14 @@ Then(
       const expectedRefund = amount === entryAmount ? amount : entryAmount;
       if (p1Balance < entryAmount) {
         // BDD scenario: check refund was processed per BDD amount
-        throw new Error(`Expected P1 vault balance >= ${expectedRefund} after refund but got ${p1Balance}`);
+        throw new Error(
+          `Expected P1 vault balance >= ${expectedRefund} after refund but got ${p1Balance}`,
+        );
       }
       if (p2Balance < entryAmount) {
-        throw new Error(`Expected P2 vault balance >= ${expectedRefund} after refund but got ${p2Balance}`);
+        throw new Error(
+          `Expected P2 vault balance >= ${expectedRefund} after refund but got ${p2Balance}`,
+        );
       }
       this.recordChainEvent('escrow_refund', {
         p1Refund: String(p1Balance),
@@ -378,7 +352,11 @@ Then(
     }
 
     if (this.state.cancellation) {
-      if (this.state.cancellation.mutual || this.state.cancellation.unilateral || this.state.cancellation.reason) {
+      if (
+        this.state.cancellation.mutual ||
+        this.state.cancellation.unilateral ||
+        this.state.cancellation.reason
+      ) {
         // Cancellation state present — refund was processed in When step.
         this.recordChainEvent('escrow_refund', {
           reason: this.state.cancellation.reason ?? 'vrf-timeout',

@@ -7,7 +7,7 @@
  */
 
 import { Then } from '@cucumber/cucumber';
-import { BDDWorld } from '../../support/bdd-world-model.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { addr } from './helpers.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -16,8 +16,8 @@ function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
   if (!capa1 || !capa1.duelState) {
     throw new Error(
-      'testCapa1.duelState not available — '
-      + 'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
+      'testCapa1.duelState not available — ' +
+        'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
     );
   }
   return {
@@ -49,6 +49,11 @@ Then(
 
     // Production has no active duels but is available — still a valid clear
     // (no active duels means nothing to clear, which is a valid end-state)
-    this.recordChainEvent('inDuel', { action: 'released', player, amount, clearResult: 'no-active-duels' });
+    this.recordChainEvent('inDuel', {
+      action: 'released',
+      player,
+      amount,
+      clearResult: 'no-active-duels',
+    });
   },
 );

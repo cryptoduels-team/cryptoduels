@@ -7,8 +7,8 @@
  * No changes needed — these are already clean.
  */
 
-import { Then, Given } from '@cucumber/cucumber';
-import { BDDWorld } from '../../support/bdd-world-model.js';
+import { Given, Then } from '@cucumber/cucumber';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Event recording steps (no BDD fallback needed) ───────────────────────
 
@@ -28,21 +28,45 @@ Then(
 
 Then(
   /^se registra el evento \{ event: "([^"]*)", action: "([^"]*)", from: "([^"]*)", to: "([^"]*)", reason: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, event: string, action: string, from: string, to: string, reason: string) {
+  function (
+    this: BDDWorld,
+    event: string,
+    action: string,
+    from: string,
+    to: string,
+    reason: string,
+  ) {
     this.recordChainEvent(event, { action, from, to, reason });
   },
 );
 
 Then(
   /^se registra el evento \{ event: "([^"]*)", action: "([^"]*)", from: "([^"]*)", to: "([^"]*)", reason: "([^"]*)", refund: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, event: string, action: string, from: string, to: string, reason: string, refund: string) {
+  function (
+    this: BDDWorld,
+    event: string,
+    action: string,
+    from: string,
+    to: string,
+    reason: string,
+    refund: string,
+  ) {
     this.recordChainEvent(event, { action, from, to, reason, refund });
   },
 );
 
 Then(
   /^se registra el evento \{ event: "([^"]*)", action: "([^"]*)", from: "([^"]*)", to: "([^"]*)", reason: "([^"]*)", refund: "([^"]*)", playerId: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, event: string, action: string, from: string, to: string, reason: string, refund: string, playerId: string) {
+  function (
+    this: BDDWorld,
+    event: string,
+    action: string,
+    from: string,
+    to: string,
+    reason: string,
+    refund: string,
+    playerId: string,
+  ) {
     this.recordChainEvent(event, { action, from, to, reason, refund, playerId });
   },
 );
@@ -82,16 +106,10 @@ Then(
   },
 );
 
-Then(
-  /^notifica a "([^"]*)" por WS con \{[^}]*\}\s*$/,
-  function (this: BDDWorld, _pid: string) {
-    this.recordWSNotification(`player:${_pid}`, {});
-  },
-);
+Then(/^notifica a "([^"]*)" por WS con \{[^}]*\}\s*$/, function (this: BDDWorld, _pid: string) {
+  this.recordWSNotification(`player:${_pid}`, {});
+});
 
-Then(
-  /^notifica al jugador \{[^}]*\}\s*$/,
-  function (this: BDDWorld) {
-    this.recordWSNotification('player-notification', {});
-  },
-);
+Then(/^notifica al jugador \{[^}]*\}\s*$/, function (this: BDDWorld) {
+  this.recordWSNotification('player-notification', {});
+});

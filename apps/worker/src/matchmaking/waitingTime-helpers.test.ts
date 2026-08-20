@@ -109,10 +109,7 @@ describe('calculateWaitingTimeMs', () => {
     // Unknown tier should fall back to 1 USDC (shortest timeout)
     expect(result).toBe(0);
     // And emit a warning log
-    expect(logger.warn).toHaveBeenCalledWith(
-      'waiting-time-unknown-tier',
-      { tierId: 99 },
-    );
+    expect(logger.warn).toHaveBeenCalledWith('waiting-time-unknown-tier', { tierId: 99 });
   });
 
   it('warns for tier 0 (below valid range)', async () => {
@@ -124,10 +121,7 @@ describe('calculateWaitingTimeMs', () => {
 
     // floor(2/2) * 30_000 = 1 * 30_000 = 30_000 (fallback 1)
     expect(result).toBe(30_000);
-    expect(logger.warn).toHaveBeenCalledWith(
-      'waiting-time-unknown-tier',
-      { tierId: 0 },
-    );
+    expect(logger.warn).toHaveBeenCalledWith('waiting-time-unknown-tier', { tierId: 0 });
   });
 
   it('warns for negative tier -1', async () => {
@@ -138,10 +132,7 @@ describe('calculateWaitingTimeMs', () => {
     const result = calculateWaitingTimeMs(1, -1);
 
     expect(result).toBe(0);
-    expect(logger.warn).toHaveBeenCalledWith(
-      'waiting-time-unknown-tier',
-      { tierId: -1 },
-    );
+    expect(logger.warn).toHaveBeenCalledWith('waiting-time-unknown-tier', { tierId: -1 });
   });
 
   it('valid tiers do NOT produce a warning', async () => {
@@ -152,9 +143,6 @@ describe('calculateWaitingTimeMs', () => {
     calculateWaitingTimeMs(1, 1);
     calculateWaitingTimeMs(5, 5);
 
-    expect(logger.warn).not.toHaveBeenCalledWith(
-      'waiting-time-unknown-tier',
-      expect.anything(),
-    );
+    expect(logger.warn).not.toHaveBeenCalledWith('waiting-time-unknown-tier', expect.anything());
   });
 });

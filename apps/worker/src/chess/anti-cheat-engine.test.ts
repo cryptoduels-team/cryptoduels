@@ -17,7 +17,7 @@
  * - Tier 5-6 (2000+): ACPL < 100 flagged
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   analyzeGameWithEngine,
   type EngineAdapter,

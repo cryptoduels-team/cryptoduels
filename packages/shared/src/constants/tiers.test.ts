@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { TIERS, calculatePrize } from './tiers';
+import { calculatePrize, TIERS } from './tiers';
 
 describe('TIERS — registry invariants', () => {
   it('TIER-Count: registry holds exactly 6 tiers (Nano → Champion)', () => {

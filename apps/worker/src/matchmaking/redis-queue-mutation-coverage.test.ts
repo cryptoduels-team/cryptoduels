@@ -13,8 +13,8 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RedisMatchmakingQueue } from './redis-queue.js';
 import { createMockRedis } from '../testing/mock-redis-store.js';
+import { RedisMatchmakingQueue } from './redis-queue.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -411,18 +411,21 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       await q.addPlayer(ADDR_A, 1, 0);
 
       // Override pipeline to return one that always fails on exec
-      const fakePipeline = vi.spyOn(redis, 'pipeline').mockImplementation(() => ({
-        exec: vi.fn(async () => [
-          [null, 1] as [Error | null, unknown],
-          [new Error('DEL failed'), null] as [Error | null, unknown],
-        ]),
-        zrem: vi.fn().mockReturnThis(),
-        del: vi.fn().mockReturnThis(),
-        set: vi.fn().mockReturnThis(),
-        get length() {
-          return 0;
-        },
-      }) as unknown as ReturnType<typeof redis.pipeline>);
+      const fakePipeline = vi.spyOn(redis, 'pipeline').mockImplementation(
+        () =>
+          ({
+            exec: vi.fn(async () => [
+              [null, 1] as [Error | null, unknown],
+              [new Error('DEL failed'), null] as [Error | null, unknown],
+            ]),
+            zrem: vi.fn().mockReturnThis(),
+            del: vi.fn().mockReturnThis(),
+            set: vi.fn().mockReturnThis(),
+            get length() {
+              return 0;
+            },
+          }) as unknown as ReturnType<typeof redis.pipeline>,
+      );
 
       const loggerMod = await import('../logger.js');
       const errorMock = vi.mocked(loggerMod.logger.error);

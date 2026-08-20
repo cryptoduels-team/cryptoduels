@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseUnits } from 'viem';
-import { TIER_1 } from '../helpers/constants.js';
-import { withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
 import { assertAccountingInvariant } from '../helpers/assertions.js';
+import { TIER_1 } from '../helpers/constants.js';
 import { resolveDuelWithSeed } from '../helpers/duels.js';
+import { withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
 
 /**
  * Invariant: sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault)

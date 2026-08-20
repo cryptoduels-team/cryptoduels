@@ -1,5 +1,3 @@
-import { network } from 'hardhat';
-import { encodeFunctionData, getContract, parseUnits } from 'viem';
 import type {
   GetContractReturnType,
   HardhatViemHelpers,
@@ -7,6 +5,8 @@ import type {
   TestClient,
   WalletClient,
 } from '@nomicfoundation/hardhat-viem/types';
+import { network } from 'hardhat';
+import { encodeFunctionData, getContract, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../../generated/artifacts/MockVRFCoordinator.js';

@@ -5,7 +5,12 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { createFakeSocket, type FakeSocket, type FakeSocketListener, type FakeSocketMessage } from './bdd-fake-ws.js';
+import {
+  createFakeSocket,
+  type FakeSocket,
+  type FakeSocketListener,
+  type FakeSocketMessage,
+} from './bdd-fake-ws.js';
 
 // ── A1.1: Basic lifecycle ─────────────────────────────────────────────────
 
@@ -102,7 +107,9 @@ describe('FakeSocket', () => {
     const socket = createFakeSocket();
     let closeCode: number | undefined;
 
-    socket.on('close', (code: unknown) => { closeCode = code as number; });
+    socket.on('close', (code: unknown) => {
+      closeCode = code as number;
+    });
     socket.simulateIncomingMessage(null, 1000);
 
     expect(closeCode).toBe(1000);
@@ -126,7 +133,9 @@ describe('FakeSocket', () => {
     const socket = createFakeSocket();
     let fired = false;
 
-    const handler = () => { fired = true; };
+    const handler = () => {
+      fired = true;
+    };
     socket.on('custom', handler);
     socket.removeListener('custom', handler);
     socket.emit('custom', 'x');
@@ -137,7 +146,8 @@ describe('FakeSocket', () => {
   // A1.6.3: removeAllListeners clears all
   it('A1.6.3 — removeAllListeners() clears all listeners', () => {
     const socket = createFakeSocket();
-    let a = 0, b = 0;
+    let a = 0,
+      b = 0;
 
     socket.on('a', () => a++);
     socket.on('b', () => b++);
@@ -153,7 +163,9 @@ describe('FakeSocket', () => {
   it('A1.6.4 — addEventListener / removeEventListener work', () => {
     const socket = createFakeSocket();
     let fired = false;
-    const handler = () => { fired = true; };
+    const handler = () => {
+      fired = true;
+    };
 
     socket.addEventListener('custom', handler);
     socket.removeEventListener('custom', handler);
@@ -183,8 +195,8 @@ describe('FakeSocket', () => {
   it('A1.8 — bufferedAmount accumulates byte counts from send()', () => {
     const socket = createFakeSocket();
 
-    socket.send('hello');     // 5 bytes
-    socket.send('world!');   // 6 bytes
+    socket.send('hello'); // 5 bytes
+    socket.send('world!'); // 6 bytes
 
     expect(socket.bufferedAmount).toBe(11);
   });

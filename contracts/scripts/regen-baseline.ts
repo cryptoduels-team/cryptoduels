@@ -1,7 +1,8 @@
 // Regenerate CryptoDuelsVault.baseline.json bypassing TTY guard (run via tsx).
+
+import { writeFileSync } from 'node:fs';
 import { loadLatestBuildInfoFor, TRACKED_CONTRACTS } from './storage-layout/build-info.js';
 import { extractLayoutFromBuildInfo } from './storage-layout/lib.js';
-import { writeFileSync } from 'node:fs';
 
 const target = TRACKED_CONTRACTS.find((c) => c.contractName === 'CryptoDuelsVault');
 if (!target) throw new Error('CryptoDuelsVault not in TRACKED_CONTRACTS');

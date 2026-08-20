@@ -8,8 +8,8 @@
  */
 
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import type { TestableSessionManager } from './bdd-session-manager.js';
 import { logger } from '../src/logger.js';
+import type { TestableSessionManager } from './bdd-session-manager.js';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 

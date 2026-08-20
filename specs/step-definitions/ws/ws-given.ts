@@ -9,8 +9,8 @@
  */
 
 import { Given } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { createFakeSocket, ReadyState } from '../../../apps/worker/tests/bdd-fake-ws.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /**
  * Given an authenticated player with a specific wallet address.

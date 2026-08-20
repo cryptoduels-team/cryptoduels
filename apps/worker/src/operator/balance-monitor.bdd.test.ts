@@ -6,12 +6,11 @@
  * Production code: apps/worker/src/operator/balance-monitor.ts
  */
 
-import { describe, it, expect, vi } from 'vitest';
-import { OperatorBalanceMonitor } from './balance-monitor.js';
 import { parseEther } from 'viem';
+import { describe, expect, it, vi } from 'vitest';
+import { OperatorBalanceMonitor } from './balance-monitor.js';
 
 describe('BDD Operator Balance Monitor — Tier Evaluation', () => {
-
   it('BM-01: HEALTHY tier (>= 5 RON)', () => {
     const tier = OperatorBalanceMonitor.evaluateTier(parseEther('10'));
     expect(tier).toBe('HEALTHY');
@@ -54,7 +53,11 @@ describe('BDD Operator Balance Monitor — Tier Evaluation', () => {
 
   it('BM-09: start() is idempotent', () => {
     const mockClient = { getBalance: async () => parseEther('10') } as any;
-    const monitor = new OperatorBalanceMonitor(mockClient, '0x0000000000000000000000000000000000000001' as `0x${string}`, vi.fn());
+    const monitor = new OperatorBalanceMonitor(
+      mockClient,
+      '0x0000000000000000000000000000000000000001' as `0x${string}`,
+      vi.fn(),
+    );
     monitor.start();
     monitor.start(); // second call should be no-op
     // Timer should still exist (not doubled)
@@ -62,7 +65,11 @@ describe('BDD Operator Balance Monitor — Tier Evaluation', () => {
 
   it('BM-10: stop() is idempotent', () => {
     const mockClient = { getBalance: async () => parseEther('10') } as any;
-    const monitor = new OperatorBalanceMonitor(mockClient, '0x0000000000000000000000000000000000000001' as `0x${string}`, vi.fn());
+    const monitor = new OperatorBalanceMonitor(
+      mockClient,
+      '0x0000000000000000000000000000000000000001' as `0x${string}`,
+      vi.fn(),
+    );
     monitor.start();
     monitor.stop();
     monitor.stop(); // second call should be no-op

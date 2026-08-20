@@ -1,4 +1,4 @@
-# Commit Quality — PreToolUse Bash, if: Bash(git commit *)
+# Commit Quality - PreToolUse Bash, if: Bash(git commit *)
 # Runs pnpm audit and biome lint before allowing commit
 
 try {
@@ -17,34 +17,38 @@ try {
   $auditFailed = $false
   $lintFailed = $false
 
-  # Run pnpm audit
+  # Run pnpm audit - fail closed on vulnerability findings (aligns with commit-quality.ts)
   try {
-    $auditOut = Invoke-Expression 'pnpm audit --json 2>&1' -ErrorAction Stop
-    $auditData = $auditOut | ConvertFrom-Json -ErrorAction Stop
-    if ($auditData -and $auditData.metadata -and $auditData.metadata.vulnerabilities) {
-      $vulns = $auditData.metadata.vulnerabilities
-      $total = 0
-      foreach ($key in $vulns.PSObject.Properties.Name) {
-        $total += [int]$vulns.$key
-      }
-      if ($total -gt 0) {
-        $auditFailed = $true
-      }
+    $auditOut = Invoke-Expression 'pnpm audit --audit-level moderate 2>&1' -ErrorAction SilentlyContinue
+    $auditExit = $LASTEXITCODE
+    if ($auditExit -and $auditExit -gt 0) {
+      # Non-zero exit means vulnerabilities found (same semantics as execFileAsync in .ts)
+      $auditFailed = $true
     }
   }
   catch {
-    # pnpm audit might not exist or fail — skip
+    # Tool not installed (ENOENT) - allow (matches .ts)
   }
 
-  # Run biome lint
+  # Run biome lint on staged files only
   try {
-    $biomeOut = Invoke-Expression 'pnpm biome check --quiet 2>&1' -ErrorAction Stop
-    if ($LASTEXITCODE -ne 0 -or $biomeOut -match '(?:error|warn|failed)') {
-      $lintFailed = $true
+    $stagedFiles = Invoke-Expression 'git diff --cached --name-only --diff-filter=d 2>&1' -ErrorAction Stop
+    $stagedTsFiles = @()
+    foreach ($f in $stagedFiles) {
+      if ($f -match '\.(ts|tsx|js|jsx)$') {
+        $stagedTsFiles += $f
+      }
+    }
+    if ($stagedTsFiles.Count -gt 0) {
+      $biomeArgs = 'pnpm biome check --diagnostic-level=error ' + ($stagedTsFiles -join ' ')
+      $biomeOut = Invoke-Expression $biomeArgs -ErrorAction Stop
+      if ($LASTEXITCODE -ne 0) {
+        $lintFailed = $true
+      }
     }
   }
   catch {
-    # biome might not be installed — skip
+    # biome might not be installed - skip
   }
 
   if ($auditFailed -or $lintFailed) {
@@ -59,7 +63,7 @@ try {
       hookSpecificOutput = @{
         hookEventName    = "PreToolUse"
         permissionDecision = "deny"
-        permissionDecisionReason = ("Blogeado: " + ($reason -join "; "))
+        permissionDecisionReason = ("Bloqueado: " + ($reason -join "; "))
       }
     } | ConvertTo-Json -Depth 5
     exit 0

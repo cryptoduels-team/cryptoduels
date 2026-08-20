@@ -14,10 +14,7 @@ export type ErrorFallbackRenderer = (
   errorInfo: ErrorInfo,
 ) => React.ReactNode;
 
-export function QueryErrorFallback(
-  props: { title?: string },
-  { retry }: ErrorInfo,
-) {
+export function QueryErrorFallback(props: { title?: string }, { retry }: ErrorInfo) {
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
@@ -41,10 +38,7 @@ export function QueryErrorFallback(
 export function createErrorFallback(config: ErrorFallbackConfig): ErrorFallbackRenderer {
   const { title, retryLabel = 'Reintentar', onError } = config;
 
-  return function ErrorFallback(
-    _props: Record<string, never>,
-    { retry }: ErrorInfo,
-  ) {
+  return function ErrorFallback(_props: Record<string, never>, { retry }: ErrorInfo) {
     if (onError) {
       onError(undefined);
     }

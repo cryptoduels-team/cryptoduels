@@ -25,15 +25,16 @@ When(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const result = await this.state.worker.matchmaking.addPlayer(
-      address,
-      tierId,
-      undefined,
-    );
+    const result = await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
       type: 'queue:joined',
-      payload: { address, gameType: undefined, tier: tierId, position: result.success ? result.position : 0 },
+      payload: {
+        address,
+        gameType: undefined,
+        tier: tierId,
+        position: result.success ? result.position : 0,
+      },
     });
   },
 );
@@ -57,16 +58,13 @@ When(
 );
 
 /** Given the Redis queue is empty. */
-When(
-  /el motor de matchmaking esta vacio via redis$/,
-  async function (this: BDDWorld) {
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    await this.state.worker.matchmaking.clear();
-    this.state.inQueue = false;
-  },
-);
+When(/el motor de matchmaking esta vacio via redis$/, async function (this: BDDWorld) {
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  await this.state.worker.matchmaking.clear();
+  this.state.inQueue = false;
+});
 
 // ── When steps ──────────────────────────────────────────────────────
 
@@ -116,17 +114,14 @@ When(
 );
 
 /** Remove a player via Redis. */
-When(
-  /^"([^"]+)" se remueve de la cola via redis$/,
-  async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    await this.state.worker.matchmaking.removePlayer(address, false);
-  },
-);
+When(/^"([^"]+)" se remueve de la cola via redis$/, async function (this: BDDWorld, addr: string) {
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  await this.state.worker.matchmaking.removePlayer(address, false);
+});
 
 // ── Then steps ──────────────────────────────────────────────────────
 

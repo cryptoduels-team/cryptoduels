@@ -28,7 +28,7 @@ function applyStaticHeaders(res: Response, headers: Record<string, string>): voi
   }
 }
 
-export default function proxy(request: NextRequest) {
+export default async function proxy(request: NextRequest) {
   const isProd = process.env.NODE_ENV === 'production';
   // @security Integration tests run a PRODUCTION build (`next start`) to
   // avoid the dev-mode wagmi disconnect cycle (engram-#1102), but they need
@@ -69,7 +69,7 @@ export default function proxy(request: NextRequest) {
   const wsUrl = (process.env.NEXT_PUBLIC_WS_URL ?? 'wss://ws.cryptoduels.gg').trim();
 
   // HDR-1: Build CSP with per-request nonce.
-  const { nonce, cspHeader, trustedTypesReportOnly } = buildCsp(isProd, isIntegration, wsUrl);
+  const { nonce, cspHeader, trustedTypesReportOnly } = await buildCsp(isProd, isIntegration, wsUrl);
 
   // Pass nonce to Server Components via request header.
   // layout.tsx reads x-nonce via `headers()` to stamp <script> tags.

@@ -23,23 +23,23 @@
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { type Address, type Hex, parseUnits, zeroAddress } from 'viem';
-import { deployFixture } from '../helpers/fixtures.js';
-import {
-  compareLayouts,
-  extractLayoutFromBuildInfo,
-  validateLayoutShape,
-} from '../../scripts/storage-layout/lib.js';
+import { ADDRESSES } from '../../../packages/shared/src/constants/addresses.js';
 import {
   BASELINE_DIR,
   loadLatestBuildInfoFor,
   TRACKED_CONTRACTS,
 } from '../../scripts/storage-layout/build-info.js';
-import { ADDRESSES } from '../../../packages/shared/src/constants/addresses.js';
+import {
+  compareLayouts,
+  extractLayoutFromBuildInfo,
+  validateLayoutShape,
+} from '../../scripts/storage-layout/lib.js';
+import { deployFixture } from '../helpers/fixtures.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CONTRACTS_ROOT = join(HERE, '..', '..');
@@ -70,10 +70,7 @@ describe('INT-A: F2-P1.3 — post-deploy invariants', () => {
   describe('Ownership invariants (AccessControl + immutability)', () => {
     it('OWN-1: owner holds DEFAULT_ADMIN_ROLE', async () => {
       const { vault, owner } = await deployFixture();
-      const has = await vault.read.hasRole([
-        DEFAULT_ADMIN_ROLE,
-        owner.account.address,
-      ]);
+      const has = await vault.read.hasRole([DEFAULT_ADMIN_ROLE, owner.account.address]);
       assert.equal(has, true, 'owner must hold DEFAULT_ADMIN_ROLE post-init');
     });
 
@@ -86,10 +83,7 @@ describe('INT-A: F2-P1.3 — post-deploy invariants', () => {
 
     it('OWN-3: outsider does NOT hold DEFAULT_ADMIN_ROLE', async () => {
       const { vault, outsider } = await deployFixture();
-      const has = await vault.read.hasRole([
-        DEFAULT_ADMIN_ROLE,
-        outsider.account.address,
-      ]);
+      const has = await vault.read.hasRole([DEFAULT_ADMIN_ROLE, outsider.account.address]);
       assert.equal(
         has,
         false,
@@ -157,7 +151,7 @@ describe('INT-A: F2-P1.3 — post-deploy invariants', () => {
       });
       assert.ok(typeof stored === 'string', 'storage read must return Hex');
       // Last 20 bytes (40 hex chars after `0x`) hold the address; pad-zero left-aligned.
-      const implFromSlot = (`0x${(stored as Hex).slice(-40)}`).toLowerCase() as Address;
+      const implFromSlot = `0x${(stored as Hex).slice(-40)}`.toLowerCase() as Address;
       assert.equal(
         implFromSlot,
         vaultImpl.address.toLowerCase(),
@@ -240,11 +234,7 @@ describe('INT-A: F2-P1.3 — post-deploy invariants', () => {
         undefined,
         'Mainnet artifact exists but shared.mainnet.vault is undefined — DRIFT, fund-loss risk',
       );
-      assert.equal(
-        deployed,
-        ADDRESSES.mainnet.vault?.toLowerCase(),
-        'mainnet vault drift',
-      );
+      assert.equal(deployed, ADDRESSES.mainnet.vault?.toLowerCase(), 'mainnet vault drift');
     });
 
     it('DRIFT-4: if mainnet deploy artifact exists, shared.mainnet.gameResolver is set and matches', () => {
@@ -305,7 +295,11 @@ describe('INT-A: F2-P1.3 — post-deploy invariants', () => {
       const playerAfter = await usdc.read.balanceOf([player1.account.address]);
       const vaultAfter = await usdc.read.balanceOf([vault.address]);
 
-      assert.equal(playerBefore - playerAfter, amount, 'player USDC must decrease by deposit amount');
+      assert.equal(
+        playerBefore - playerAfter,
+        amount,
+        'player USDC must decrease by deposit amount',
+      );
       assert.equal(vaultAfter - vaultBefore, amount, 'vault USDC must increase by deposit amount');
     });
 

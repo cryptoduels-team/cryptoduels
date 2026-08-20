@@ -106,6 +106,7 @@
 | tanstack-query | TanStack Query v5 patterns for CryptoDuels — setup, queries, |
 | tanstack-table | TanStack Table v9 headless data table for CryptoDuels — colu |
 | taste-skill | Senior UI/UX Engineer. Architect digital interfaces overridi |
+| test-driven-development | Use when implementing any feature or bugfix, before writing  |
 | testing-patterns | Testing patterns and principles. Unit, integration, mocking  |
 | turborepo-monorepo | Turborepo monorepo configuration for CryptoDuels. turbo.json |
 | typescript-advanced-types | Advanced TypeScript type system - branded/nominal types, con |

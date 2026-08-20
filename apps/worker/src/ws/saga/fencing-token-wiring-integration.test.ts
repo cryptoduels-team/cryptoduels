@@ -41,10 +41,7 @@ it('ft.1 — saga calls fencingToken.next() before createDuel', async () => {
 
 it('ft.2 — saga logs fencing token in saga:duel:tx_submitted entry', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync(
-    new URL('./create-duel-saga.ts', import.meta.url),
-    'utf8',
-  );
+  const source = fs.readFileSync(new URL('./create-duel-saga.ts', import.meta.url), 'utf8');
 
   // Post-fix: the tx_submitted log entry should include the fencing token
   expect(source).toContain('fenceToken');

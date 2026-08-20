@@ -1,6 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
-import { extractBumpedDeps, shouldCheckStorageLayout, STORAGE_AFFECTING_DEPS } from './check-storage-on-dep-bump.mjs';
+import {
+  extractBumpedDeps,
+  STORAGE_AFFECTING_DEPS,
+  shouldCheckStorageLayout,
+} from './check-storage-on-dep-bump.mjs';
 
 // Stub `getDiff` for pure-function testing. The real CLI uses
 // `execFileSync('git', ['diff', '--cached', file])` — tests pass a map.
@@ -44,10 +48,7 @@ describe('extractBumpedDeps — parse diff for version line changes', () => {
   });
 
   it('ignores unknown deps even if their version line changes', () => {
-    const diff = [
-      '-    "ethers": "^6.13.0",',
-      '+    "ethers": "^6.14.0",',
-    ].join('\n');
+    const diff = ['-    "ethers": "^6.13.0",', '+    "ethers": "^6.14.0",'].join('\n');
     const found = extractBumpedDeps(diff);
     assert.equal(found.size, 0);
   });
@@ -67,10 +68,9 @@ describe('extractBumpedDeps — parse diff for version line changes', () => {
     // pnpm-lock.yaml has lines like:
     //   /@openzeppelin/contracts@5.6.0:
     // Treat them as version line for the dep.
-    const diff = [
-      '-/@openzeppelin/contracts@5.1.0:',
-      '+/@openzeppelin/contracts@5.6.0:',
-    ].join('\n');
+    const diff = ['-/@openzeppelin/contracts@5.1.0:', '+/@openzeppelin/contracts@5.6.0:'].join(
+      '\n',
+    );
     const found = extractBumpedDeps(diff);
     assert.deepEqual([...found].sort(), ['@openzeppelin/contracts']);
   });
@@ -79,9 +79,7 @@ describe('extractBumpedDeps — parse diff for version line changes', () => {
     // A purely additive line (no preceding removal) still counts as a bump
     // because it introduces a new dep that may affect layout. But if the
     // diff has ONLY a description change with the dep name, no match.
-    const diff = [
-      '+    "@openzeppelin/contracts": "^5.6.0",',
-    ].join('\n');
+    const diff = ['+    "@openzeppelin/contracts": "^5.6.0",'].join('\n');
     const found = extractBumpedDeps(diff);
     assert.deepEqual([...found], ['@openzeppelin/contracts']);
   });
@@ -89,9 +87,7 @@ describe('extractBumpedDeps — parse diff for version line changes', () => {
   it('does NOT match the dep when only its version field is removed (dep dropped)', () => {
     // Dropping a dep is still a layout-affecting event — the contract may
     // no longer compile. Treat removal as bump-equivalent for safety.
-    const diff = [
-      '-    "@openzeppelin/contracts": "^5.1.0",',
-    ].join('\n');
+    const diff = ['-    "@openzeppelin/contracts": "^5.1.0",'].join('\n');
     const found = extractBumpedDeps(diff);
     assert.deepEqual([...found], ['@openzeppelin/contracts']);
   });
@@ -171,7 +167,8 @@ describe('shouldCheckStorageLayout — orchestrator over staged files', () => {
     const result = shouldCheckStorageLayout(
       staged,
       fakeDiff({
-        'package.json': '-    "@openzeppelin/contracts": "^5.1.0",\n+    "@openzeppelin/contracts": "^5.6.0",',
+        'package.json':
+          '-    "@openzeppelin/contracts": "^5.1.0",\n+    "@openzeppelin/contracts": "^5.6.0",',
         'pnpm-lock.yaml': '-/@openzeppelin/contracts@5.1.0:\n+/@openzeppelin/contracts@5.6.0:',
       }),
     );

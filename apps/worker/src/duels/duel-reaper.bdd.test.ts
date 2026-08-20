@@ -6,12 +6,12 @@
  * Production code: apps/worker/src/duels/duel-reaper.ts
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import type { PublicClient } from 'viem';
+import { describe, expect, it, vi } from 'vitest';
+import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
+import type { DuelCreator } from './creator.js';
 import { DuelReaper } from './duel-reaper.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
-import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
-import type { PublicClient } from 'viem';
-import type { DuelCreator } from './creator.js';
 
 const _makeReaper = (overrides?: {
   instantTimeoutMs?: number;
@@ -56,7 +56,14 @@ const _makeReaper = (overrides?: {
   };
 
   return {
-    reaper: new DuelReaper(mockDuelState, mockCreator, mockMatchmaking, mockSessions, mockClient, config),
+    reaper: new DuelReaper(
+      mockDuelState,
+      mockCreator,
+      mockMatchmaking,
+      mockSessions,
+      mockClient,
+      config,
+    ),
     mockDuelState,
     mockCreator,
     mockMatchmaking,
@@ -68,7 +75,6 @@ const _makeReaper = (overrides?: {
 };
 
 describe('BDD Duel Reaper — Stuck Duel Detection', () => {
-
   it('REAPER-01: validates config at construction — intervalMs must be positive', () => {
     const mockDuelState = { getActiveDuels: vi.fn() } as unknown as DuelStateManager;
     const mockCreator = { emergencyCancel: vi.fn() } as unknown as DuelCreator;
@@ -76,13 +82,16 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
     const mockSessions = { notifyPlayer: vi.fn() } as unknown as ISessionManager;
     const mockClient = {} as unknown as PublicClient;
 
-    expect(() => new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, {
-      reaperIntervalMs: 0,
-      reaperInstantTimeoutMs: 60_000,
-      reaperSkillTimeoutMs: 120_000,
-      reaperEmergencyTimeoutBlocks: 10,
-      vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
-    })).toThrow(/reaperIntervalMs must be positive/);
+    expect(
+      () =>
+        new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, {
+          reaperIntervalMs: 0,
+          reaperInstantTimeoutMs: 60_000,
+          reaperSkillTimeoutMs: 120_000,
+          reaperEmergencyTimeoutBlocks: 10,
+          vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+        }),
+    ).toThrow(/reaperIntervalMs must be positive/);
   });
 
   it('REAPER-02: validates config at construction — instantTimeoutMs must be positive', () => {
@@ -92,13 +101,16 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
     const mockSessions = { notifyPlayer: vi.fn() } as unknown as ISessionManager;
     const mockClient = {} as unknown as PublicClient;
 
-    expect(() => new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, {
-      reaperIntervalMs: 1000,
-      reaperInstantTimeoutMs: 0,
-      reaperSkillTimeoutMs: 120_000,
-      reaperEmergencyTimeoutBlocks: 10,
-      vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
-    })).toThrow(/reaperInstantTimeoutMs must be positive/);
+    expect(
+      () =>
+        new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, {
+          reaperIntervalMs: 1000,
+          reaperInstantTimeoutMs: 0,
+          reaperSkillTimeoutMs: 120_000,
+          reaperEmergencyTimeoutBlocks: 10,
+          vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+        }),
+    ).toThrow(/reaperInstantTimeoutMs must be positive/);
   });
 
   it('REAPER-03: validates config at construction — emergencyTimeoutBlocks must be positive', () => {
@@ -108,13 +120,16 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
     const mockSessions = { notifyPlayer: vi.fn() } as unknown as ISessionManager;
     const mockClient = {} as unknown as PublicClient;
 
-    expect(() => new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, {
-      reaperIntervalMs: 1000,
-      reaperInstantTimeoutMs: 60_000,
-      reaperSkillTimeoutMs: 120_000,
-      reaperEmergencyTimeoutBlocks: 0,
-      vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
-    })).toThrow(/reaperEmergencyTimeoutBlocks must be positive/);
+    expect(
+      () =>
+        new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, {
+          reaperIntervalMs: 1000,
+          reaperInstantTimeoutMs: 60_000,
+          reaperSkillTimeoutMs: 120_000,
+          reaperEmergencyTimeoutBlocks: 0,
+          vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+        }),
+    ).toThrow(/reaperEmergencyTimeoutBlocks must be positive/);
   });
 
   it('REAPER-04: start() is idempotent', () => {
@@ -142,7 +157,15 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
     const { reaper, mockDuelState, mockClient } = _makeReaper({ instantTimeoutMs: 100 });
 
     vi.mocked(mockDuelState.getActiveDuels).mockReturnValue([
-      { duelId: 1n, player1: p1, player2: p2, gameType: 0, createdAt: Date.now() - 200, tierId: 1, entryAmount: 1000000n },
+      {
+        duelId: 1n,
+        player1: p1,
+        player2: p2,
+        gameType: 0,
+        createdAt: Date.now() - 200,
+        tierId: 1,
+        entryAmount: 1000000n,
+      },
     ] as unknown as WorkerDuel[]);
 
     // First call: RPC error (malformed response)
@@ -161,5 +184,3 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
     reaper.stop();
   });
 });
-
-

@@ -11,9 +11,9 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 import { NonceManager } from './nonce.js';
 import { SiweVerifier } from './siwe.js';
-import { createMockRedis } from '../testing/mock-redis-store.js';
 
 // ── Mock setup via vi.hoisted ────────────────────────────────────────
 
@@ -52,13 +52,15 @@ function wellFormedFields(overrides: Record<string, unknown> = {}): Record<strin
   };
 }
 
-function createMockConfig(overrides: {
-  domainAllowed?: boolean;
-  originAllowed?: boolean;
-  chainId?: number;
-  nodeEnv?: string;
-  siweVerboseAuthLog?: boolean;
-} = {}): Config {
+function createMockConfig(
+  overrides: {
+    domainAllowed?: boolean;
+    originAllowed?: boolean;
+    chainId?: number;
+    nodeEnv?: string;
+    siweVerboseAuthLog?: boolean;
+  } = {},
+): Config {
   const {
     domainAllowed = true,
     originAllowed = true,
@@ -160,7 +162,10 @@ describe('SiweVerifier (real class, mocked dependencies)', () => {
 
     // Expected: success with recovered address.
     // Verifier uses claimed address from message.fields (VIEM-TRUSTED).
-    expect(result).toEqual({ success: true, address: '0x1234567890abcdef1234567890abcdef12345678' });
+    expect(result).toEqual({
+      success: true,
+      address: '0x1234567890abcdef1234567890abcdef12345678',
+    });
 
     loggerMock.info.mock.calls; // auth:success logged
   });
@@ -242,9 +247,7 @@ describe('SiweVerifier (real class, mocked dependencies)', () => {
     const expectedNonce = await manager.generate();
 
     // First verify: nonce + sig + domain + chain + uri + expiration all valid
-    mockParseSiweMessage.mockReturnValueOnce(
-      wellFormedFields({ nonce: expectedNonce }),
-    );
+    mockParseSiweMessage.mockReturnValueOnce(wellFormedFields({ nonce: expectedNonce }));
     mockVerifySiweMessage.mockResolvedValueOnce(true);
 
     const cfg = createMockConfig();
@@ -255,9 +258,7 @@ describe('SiweVerifier (real class, mocked dependencies)', () => {
     expect(first).toEqual({ success: true, address: '0x1234567890abcdef1234567890abcdef12345678' });
 
     // Second verify with same nonce: nonce was consumed by first call
-    mockParseSiweMessage.mockReturnValueOnce(
-      wellFormedFields({ nonce: expectedNonce }),
-    );
+    mockParseSiweMessage.mockReturnValueOnce(wellFormedFields({ nonce: expectedNonce }));
     mockVerifySiweMessage.mockResolvedValueOnce(true);
     const second = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, expectedNonce);
 

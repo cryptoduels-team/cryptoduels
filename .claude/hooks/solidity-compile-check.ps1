@@ -1,4 +1,4 @@
-# Solidity Compile Check — PostToolUse Write|Edit, if: Edit(*.sol)
+# Solidity Compile Check - PostToolUse Write|Edit, if: Edit(*.sol)
 # Runs hardhat compile after editing .sol files
 
 try {
@@ -35,7 +35,7 @@ try {
         hookSpecificOutput = @{
           hookEventName    = "PostToolUse"
           permissionDecision = "allow"
-          permissionDecisionReason = ("Warning: compilacion fallida — $errorStr")
+          permissionDecisionReason = ("Warning: compilacion fallida - $errorStr")
         }
       } | ConvertTo-Json -Depth 5
     }

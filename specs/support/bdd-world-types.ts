@@ -5,15 +5,15 @@
  * Contains all interfaces, enums, and type aliases used by BDDWorldState.
  */
 
-import type { BDDPlayer } from '../../apps/worker/tests/bdd-helpers.js';
-import type { IMatchmakingQueue } from '../../apps/worker/src/infra/interfaces.js';
-import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
-import type { MatchEventLog } from '../step-definitions/shared/types.js';
-import type { ChessGameManager } from '../../apps/worker/src/chess/game-manager.js';
-import type { ChessGameResult } from '../../apps/worker/src/chess/types.js';
 // TimingAnalysis — shared package path mapping not available in specs/tsconfig scope, resolves at runtime via bundler.
 // @ts-expect-error — module resolution mismatch (specs/tsconfig uses "node", runtime bundler uses "bundler")
 import type { TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat';
+import type { ChessGameManager } from '../../apps/worker/src/chess/game-manager.js';
+import type { ChessGameResult } from '../../apps/worker/src/chess/types.js';
+import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
+import type { IMatchmakingQueue } from '../../apps/worker/src/infra/interfaces.js';
+import type { BDDPlayer } from '../../apps/worker/tests/bdd-helpers.js';
+import type { MatchEventLog } from '../step-definitions/shared/types.js';
 
 // MatchResult is in interfaces.ts — avoid circular spec imports at the type level.
 type MatchResult = unknown;
@@ -111,7 +111,11 @@ export interface BDDWorldState {
   lastErrorCode: string | null;
   removeResult: boolean | null;
   eventLog: MatchEventLog;
-  worker: { readonly matchmaking: IMatchmakingQueue; readonly duelCreator: DuelCreator; readonly cleanup: () => Promise<void> } | null;
+  worker: {
+    readonly matchmaking: IMatchmakingQueue;
+    readonly duelCreator: DuelCreator;
+    readonly cleanup: () => Promise<void>;
+  } | null;
 
   // ── Lifecycle fields (02-duel-lifecycle) ───────────────────────
   duel: BDDDetailedDuelState | null;
@@ -130,11 +134,26 @@ export interface BDDWorldState {
   pendingTimeoutCount: number;
 
   // ── Matchmaking BDD fields ──────────────────────────────────
-  matchHistory: Array<{ player1: string; player2: string; tierId: number; gameType: number; crossTier: boolean }>;
+  matchHistory: Array<{
+    player1: string;
+    player2: string;
+    tierId: number;
+    gameType: number;
+    crossTier: boolean;
+  }>;
   graceState: { address: string | null; disconnected: boolean; expired: boolean };
   fakeTimersInstalled: boolean;
-  wsBackoff: { attempt: number; baseDelayMs: number; maxDelayMs: number; lastDelayMs: number | null } | null;
-  redisWorker: { readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue; readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator; readonly cleanup: () => Promise<void> } | null;
+  wsBackoff: {
+    attempt: number;
+    baseDelayMs: number;
+    maxDelayMs: number;
+    lastDelayMs: number | null;
+  } | null;
+  redisWorker: {
+    readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue;
+    readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator;
+    readonly cleanup: () => Promise<void>;
+  } | null;
 
   // ── Auth SIWE fields ─────────────────────────────────────
   authResult: { success: boolean; address?: `0x${string}` } | undefined;
@@ -144,21 +163,47 @@ export interface BDDWorldState {
   verifierChainId: number | undefined;
   nonceGenerated: string | undefined;
   nonceConsumedValue: string | null;
-  bddAuthHelper: {
-    nonceManager: { generate(): Promise<string>; consume(nonce: string): Promise<string | null> };
-    verifier: {
-      verify(msg: string, sig: string, nonce: string): Promise<{ success: boolean; address?: `0x${string}` }>;
-      __injectMocks(overrides: { parseFn?: (...args: unknown[]) => unknown; verifyFn?: (...args: unknown[]) => Promise<boolean> }): void;
-    };
-    redis: { [k: string]: unknown };
-  } | undefined;
+  bddAuthHelper:
+    | {
+        nonceManager: {
+          generate(): Promise<string>;
+          consume(nonce: string): Promise<string | null>;
+        };
+        verifier: {
+          verify(
+            msg: string,
+            sig: string,
+            nonce: string,
+          ): Promise<{ success: boolean; address?: `0x${string}` }>;
+          __injectMocks(overrides: {
+            parseFn?: (...args: unknown[]) => unknown;
+            verifyFn?: (...args: unknown[]) => Promise<boolean>;
+          }): void;
+        };
+        redis: { [k: string]: unknown };
+      }
+    | undefined;
 
   // ── Prize distribution fields ───────────────────────────────────
   prizeCalc: { pot: bigint; fee: bigint; prize: bigint } | null;
   drawRefund: { p1Refund: bigint; p2Refund: bigint; fee: bigint } | null;
-  feeSplit: { ron: bigint; treasury: bigint; ops: bigint; fee: bigint; feeReceiverRON?: bigint; feeReceiverTreasury?: bigint; feeReceiverOps?: bigint } | null;
+  feeSplit: {
+    ron: bigint;
+    treasury: bigint;
+    ops: bigint;
+    fee: bigint;
+    feeReceiverRON?: bigint;
+    feeReceiverTreasury?: bigint;
+    feeReceiverOps?: bigint;
+  } | null;
   _feeBpsOverride?: number;
-  invariantResults: Array<{ name: string; pot: bigint; fee: bigint; prize: bigint; passes: boolean }> | null;
+  invariantResults: Array<{
+    name: string;
+    pot: bigint;
+    fee: bigint;
+    prize: bigint;
+    passes: boolean;
+  }> | null;
 
   // ── Chess game resolution fields ──────────────────────────────────
   chessManager: ChessGameManager | null;
@@ -188,8 +233,17 @@ export interface BDDWorldState {
   } | null;
 
   // ── WS protocol message fields ────────────────────────────────
-  wsLastSentMessage: { type: string; payload?: Record<string, unknown>; requestId?: string; v?: number } | null;
-  wsLastServerMessage: { type: string; payload?: Record<string, unknown>; correlationId?: string } | null;
+  wsLastSentMessage: {
+    type: string;
+    payload?: Record<string, unknown>;
+    requestId?: string;
+    v?: number;
+  } | null;
+  wsLastServerMessage: {
+    type: string;
+    payload?: Record<string, unknown>;
+    correlationId?: string;
+  } | null;
   wsValidationResult: { valid: boolean; error?: string; parsed?: Record<string, unknown> } | null;
   wsCloseCode: number | null;
   wsValidationError: string | null;
@@ -210,19 +264,27 @@ export interface BDDWorldState {
   wsLatencyRecorded: boolean;
   wsHeartbeatPinged: number;
   wsHeartbeatTerminated: number;
-  wsHeartbeatSessions: { values(): IterableIterator<unknown>; get(addr: string): unknown; remove(addr: string): void } | null;
+  wsHeartbeatSessions: {
+    values(): IterableIterator<unknown>;
+    get(addr: string): unknown;
+    remove(addr: string): void;
+  } | null;
 
   // ── WS session fields ────────────────────────────────────────
-   /* Raw reference to the FakeSocket being closed in WS sessions,
-    * used as a fallback when the session manager has already removed it. */
-   wsClosingSocket: { closeCode: number } | null;
+  /* Raw reference to the FakeSocket being closed in WS sessions,
+   * used as a fallback when the session manager has already removed it. */
+  wsClosingSocket: { closeCode: number } | null;
   wsAuthAttempted: boolean;
   wsAuthSuccess: boolean;
   wsMultiConnectionCount: number | null;
   wsLogoutTriggered: boolean;
   wsReconnectTriggered: boolean;
   wsSessionEstablished: boolean;
-  wsSessionManager: { onlineCount: number; closeAll(code: number, reason: string): void; get(addr: string): unknown } | null;
+  wsSessionManager: {
+    onlineCount: number;
+    closeAll(code: number, reason: string): void;
+    get(addr: string): unknown;
+  } | null;
   wsAuthTimeoutTriggered: boolean;
   wsSessionsClosed: boolean;
   wsNewSessionEstablished: boolean;

@@ -21,7 +21,10 @@
 /* biome-ignore-all lint/suspicious/noConsole: pre-deploy gate report */
 import { createPublicClient, http } from 'viem';
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses.js';
-import { findTierParityIssues, type OnChainTier } from '../../packages/shared/src/constants/tier-parity.js';
+import {
+  findTierParityIssues,
+  type OnChainTier,
+} from '../../packages/shared/src/constants/tier-parity.js';
 import { TIERS } from '../../packages/shared/src/constants/tiers.js';
 import { type Network, parseNetwork, resolveVault } from './check-tier-parity.lib.js';
 
@@ -71,7 +74,9 @@ async function main(): Promise<void> {
       );
     }
     onChain.push({ id: tier.id, amount, feeBps, active });
-    console.log(`[parity] tier ${tier.id} ${tier.name}: amount=${amount} feeBps=${feeBps} active=${active}`);
+    console.log(
+      `[parity] tier ${tier.id} ${tier.name}: amount=${amount} feeBps=${feeBps} active=${active}`,
+    );
   }
 
   const { mismatches, unseeded } = findTierParityIssues(onChain, TIERS);
@@ -79,7 +84,9 @@ async function main(): Promise<void> {
 
   for (const m of mismatches) {
     failed = true;
-    console.error(`[parity] MISMATCH tier ${m.id} ${m.field}: on-chain=${m.onChain} expected=${m.expected}`);
+    console.error(
+      `[parity] MISMATCH tier ${m.id} ${m.field}: on-chain=${m.onChain} expected=${m.expected}`,
+    );
   }
 
   if (unseeded.length > 0) {

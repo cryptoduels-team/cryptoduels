@@ -26,8 +26,6 @@
  */
 
 import { parseUnits } from 'viem';
-import { test, expect } from './fixtures/two-players';
-import { connectWalletUI } from './fixtures/wallet-mock';
 import { depositAsPlayer, waitForSkillDuelResolved } from './fixtures/chain-actions';
 import {
   assertVaultInvariant,
@@ -35,7 +33,8 @@ import {
   getVaultBalance,
   publicClient,
 } from './fixtures/chain-helpers';
-import { PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
+import { expect, test } from './fixtures/two-players';
+import { connectWalletUI, PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 const TIER_AMOUNT = parseUnits('1', 6); // tier 1 = 1 USDC
@@ -109,9 +108,7 @@ async function runSkillDuelForfeitFlow(
 
   await stepFn(`Both navigate to duel page (${gameLabel})`, async () => {
     await Promise.all(
-      [playerA.page, playerB.page].map((page) =>
-        page.waitForURL('**/duel**', { timeout: 20_000 }),
-      ),
+      [playerA.page, playerB.page].map((page) => page.waitForURL('**/duel**', { timeout: 20_000 })),
     );
   });
 
@@ -149,8 +146,9 @@ async function runSkillDuelForfeitFlow(
     undefined,
     { timeout: 15_000 },
   );
-  const matchFoundRaw = await matchFoundMsg.jsonValue() as WsMessage;
-  const duelIdFromMatch = (matchFoundRaw.payload as { payload?: { duelId?: string } }).payload?.duelId;
+  const matchFoundRaw = (await matchFoundMsg.jsonValue()) as WsMessage;
+  const duelIdFromMatch = (matchFoundRaw.payload as { payload?: { duelId?: string } }).payload
+    ?.duelId;
   expect(duelIdFromMatch).toBeDefined();
   const duelId = BigInt(duelIdFromMatch!);
 
@@ -195,9 +193,9 @@ async function runSkillDuelForfeitFlow(
           { label: 'B', addr: PLAYER_B.address, ctx: playerB },
         ].map(async (p) => {
           // react-doctor-disable-next-line react-doctor/async-await-in-loop
-          const msgs = (await p.ctx.page.evaluate(
-            () => window.__wsMessages,
-          )) as WsMessage[] | undefined;
+          const msgs = (await p.ctx.page.evaluate(() => window.__wsMessages)) as
+            | WsMessage[]
+            | undefined;
           const goMsg = (msgs ?? []).find(
             (m) => m.direction === 'received' && m.type === gameOverType,
           );
@@ -252,15 +250,13 @@ async function runSkillDuelForfeitFlow(
       // The on-chain settlement above is CORRECT — only the UI lies. Do NOT weaken
       // these assertions: this RED test is the evidence of the production bug.
       const winnerIsA = resolved.winner.toLowerCase() === PLAYER_A.address.toLowerCase();
-      const [winnerCtx, loserCtx] = winnerIsA
-        ? [playerA, playerB]
-        : [playerB, playerA];
+      const [winnerCtx, loserCtx] = winnerIsA ? [playerA, playerB] : [playerB, playerA];
       await expect(
         winnerCtx.page.getByRole('heading', { level: 1, name: /¡ganaste!/i }),
       ).toBeVisible({ timeout: 5_000 });
-      await expect(
-        loserCtx.page.getByRole('heading', { level: 1, name: /perdiste/i }),
-      ).toBeVisible({ timeout: 5_000 });
+      await expect(loserCtx.page.getByRole('heading', { level: 1, name: /perdiste/i })).toBeVisible(
+        { timeout: 5_000 },
+      );
     },
   );
 
@@ -271,32 +267,35 @@ async function runSkillDuelForfeitFlow(
   });
 
   // WS protocol order check.
-  await stepFn(`WS protocol order: queue:join → match:found → ${gameStartType} → duel:resolved`, async () => {
-    const allMsgsA = (await playerA.page.evaluate(
-      () => window.__wsMessages,
-    )) as WsMessage[] | undefined;
-    expect(allMsgsA).toBeDefined();
+  await stepFn(
+    `WS protocol order: queue:join → match:found → ${gameStartType} → duel:resolved`,
+    async () => {
+      const allMsgsA = (await playerA.page.evaluate(() => window.__wsMessages)) as
+        | WsMessage[]
+        | undefined;
+      expect(allMsgsA).toBeDefined();
 
-    const joined = allMsgsA!.filter((m) => m.direction === 'sent' && m.type === 'queue:join');
-    const matched = allMsgsA!.filter(
-      (m) => m.direction === 'received' && m.type === 'match:found',
-    );
-    const gameStarted = allMsgsA!.filter(
-      (m) => m.direction === 'received' && m.type === gameStartType,
-    );
-    const resolvedMsgs = allMsgsA!.filter(
-      (m) => m.direction === 'received' && m.type === 'duel:resolved',
-    );
+      const joined = allMsgsA!.filter((m) => m.direction === 'sent' && m.type === 'queue:join');
+      const matched = allMsgsA!.filter(
+        (m) => m.direction === 'received' && m.type === 'match:found',
+      );
+      const gameStarted = allMsgsA!.filter(
+        (m) => m.direction === 'received' && m.type === gameStartType,
+      );
+      const resolvedMsgs = allMsgsA!.filter(
+        (m) => m.direction === 'received' && m.type === 'duel:resolved',
+      );
 
-    expect(joined).toHaveLength(1);
-    expect(matched).toHaveLength(1);
-    expect(gameStarted).toHaveLength(1);
-    expect(resolvedMsgs).toHaveLength(1);
+      expect(joined).toHaveLength(1);
+      expect(matched).toHaveLength(1);
+      expect(gameStarted).toHaveLength(1);
+      expect(resolvedMsgs).toHaveLength(1);
 
-    expect(matched[0].timestamp).toBeGreaterThan(joined[0].timestamp);
-    expect(gameStarted[0].timestamp).toBeGreaterThan(matched[0].timestamp);
-    expect(resolvedMsgs[0].timestamp).toBeGreaterThan(gameStarted[0].timestamp);
-  });
+      expect(matched[0].timestamp).toBeGreaterThan(joined[0].timestamp);
+      expect(gameStarted[0].timestamp).toBeGreaterThan(matched[0].timestamp);
+      expect(resolvedMsgs[0].timestamp).toBeGreaterThan(gameStarted[0].timestamp);
+    },
+  );
 }
 
 // ─── Pong skill duel spec ─────────────────────────────────────────────────────
@@ -304,21 +303,21 @@ async function runSkillDuelForfeitFlow(
 test.describe('F2-P0 RED-9 · skill duel stitch — Pong forfeit → on-chain winner', () => {
   test.setTimeout(120_000);
 
-  test(
-    'Pong: A forfeits → resolveSkillDuel → A=Perdiste, B=¡Ganaste!, balances + invariant',
-    async ({ playerA, playerB }) => {
-      test.slow();
-      await runSkillDuelForfeitFlow(
-        playerA,
-        playerB,
-        'Pong',
-        'pong',
-        'pong:game_start',
-        'Campo de Pong',
-        test.step,
-      );
-    },
-  );
+  test('Pong: A forfeits → resolveSkillDuel → A=Perdiste, B=¡Ganaste!, balances + invariant', async ({
+    playerA,
+    playerB,
+  }) => {
+    test.slow();
+    await runSkillDuelForfeitFlow(
+      playerA,
+      playerB,
+      'Pong',
+      'pong',
+      'pong:game_start',
+      'Campo de Pong',
+      test.step,
+    );
+  });
 });
 
 // ─── Chess skill duel spec ────────────────────────────────────────────────────
@@ -326,19 +325,19 @@ test.describe('F2-P0 RED-9 · skill duel stitch — Pong forfeit → on-chain wi
 test.describe('F2-P0 RED-9b · skill duel stitch — Chess forfeit → on-chain winner', () => {
   test.setTimeout(120_000);
 
-  test(
-    'Chess: A forfeits → resolveSkillDuel → A=Perdiste, B=¡Ganaste!, balances + invariant',
-    async ({ playerA, playerB }) => {
-      test.slow();
-      await runSkillDuelForfeitFlow(
-        playerA,
-        playerB,
-        'Ajedrez',
-        'chess',
-        'chess:game_start',
-        null, // Chess renders a board, not a canvas
-        test.step,
-      );
-    },
-  );
+  test('Chess: A forfeits → resolveSkillDuel → A=Perdiste, B=¡Ganaste!, balances + invariant', async ({
+    playerA,
+    playerB,
+  }) => {
+    test.slow();
+    await runSkillDuelForfeitFlow(
+      playerA,
+      playerB,
+      'Ajedrez',
+      'chess',
+      'chess:game_start',
+      null, // Chess renders a board, not a canvas
+      test.step,
+    );
+  });
 });

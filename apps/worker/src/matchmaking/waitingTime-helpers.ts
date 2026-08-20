@@ -11,8 +11,8 @@
  */
 
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { getQueueTimeout } from './queue-timeout.js';
 import { logger } from '../logger.js';
+import { getQueueTimeout } from './queue-timeout.js';
 
 /** Maximum integer for safe waiting time (prevents overflow in display). */
 const MAX_WAIT_MS = 86_400_000; // 24 hours

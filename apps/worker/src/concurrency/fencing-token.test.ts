@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FencingToken } from './fencing-token.js';
 import { createMockRedis } from '../testing/mock-redis-store.js';
+import { FencingToken } from './fencing-token.js';
 
 describe('FencingToken', () => {
   let redis: import('ioredis').Redis;

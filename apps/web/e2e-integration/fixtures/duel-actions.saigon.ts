@@ -13,12 +13,12 @@
 
 import {
   type Address,
-  type Hex,
-  type TransactionReceipt,
   createWalletClient,
+  type Hex,
   http,
   nonceManager,
   parseEventLogs,
+  type TransactionReceipt,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { vaultDuelAbi } from './chain-abis';
@@ -35,13 +35,24 @@ const VRF_CALLBACK_GAS_LIMIT = 500_000n; // matches CryptoDuelsVault constant
 const VRF_FEE_BUFFER_BPS = 2000n; // +20% over estimated fee to absorb basefee jitter
 const ESTIMATE_FEE_ABI = [
   {
-    type: 'function', name: 'estimateRequestRandomFee', stateMutability: 'view',
-    inputs: [{ name: '_callbackGasLimit', type: 'uint256' }, { name: '_gasPrice', type: 'uint256' }],
+    type: 'function',
+    name: 'estimateRequestRandomFee',
+    stateMutability: 'view',
+    inputs: [
+      { name: '_callbackGasLimit', type: 'uint256' },
+      { name: '_gasPrice', type: 'uint256' },
+    ],
     outputs: [{ type: 'uint256' }],
   },
 ] as const;
 const VRF_OFFSET_ABI = [
-  { type: 'function', name: 'vrfGasPriceOffset', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
+  {
+    type: 'function',
+    name: 'vrfGasPriceOffset',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
 ] as const;
 
 function buildSaigonWalletClient(pk: Hex) {
@@ -86,12 +97,16 @@ async function estimateVrfFeeSaigon(): Promise<bigint> {
   const head = await saigonPublicClient.getBlock();
   const baseFee = head.baseFeePerGas ?? 0n;
   const offset = (await saigonPublicClient.readContract({
-    address: vault, abi: VRF_OFFSET_ABI, functionName: 'vrfGasPriceOffset',
+    address: vault,
+    abi: VRF_OFFSET_ABI,
+    functionName: 'vrfGasPriceOffset',
   })) as bigint;
   const gasPrice = baseFee + offset;
   const estimate = (await saigonPublicClient.readContract({
-    address: VRF_COORDINATOR_SAIGON, abi: ESTIMATE_FEE_ABI,
-    functionName: 'estimateRequestRandomFee', args: [VRF_CALLBACK_GAS_LIMIT, gasPrice],
+    address: VRF_COORDINATOR_SAIGON,
+    abi: ESTIMATE_FEE_ABI,
+    functionName: 'estimateRequestRandomFee',
+    args: [VRF_CALLBACK_GAS_LIMIT, gasPrice],
   })) as bigint;
   if (estimate === 0n) {
     throw new Error(
@@ -140,7 +155,11 @@ export async function createDuelAsOperatorSaigon(args: {
   const receipt = await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
   const createdBlock = receipt.blockNumber;
 
-  const events = parseEventLogs({ abi: vaultDuelAbi, eventName: 'DuelCreated', logs: receipt.logs });
+  const events = parseEventLogs({
+    abi: vaultDuelAbi,
+    eventName: 'DuelCreated',
+    logs: receipt.logs,
+  });
   const created = events.find(
     (e) =>
       e.address.toLowerCase() === vault.toLowerCase() &&
@@ -181,8 +200,11 @@ export async function waitForDuelResolvedSaigon(
   while (Date.now() < deadline) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const logs = await saigonPublicClient.getContractEvents({
-      address: vault, abi: vaultDuelAbi, eventName: 'DuelResolved',
-      fromBlock, toBlock: 'latest',
+      address: vault,
+      abi: vaultDuelAbi,
+      eventName: 'DuelResolved',
+      fromBlock,
+      toBlock: 'latest',
     });
     // react-doctor-disable-next-line react-doctor/js-index-maps
     const match = logs.find((l) => l.args.duelId === duelId);

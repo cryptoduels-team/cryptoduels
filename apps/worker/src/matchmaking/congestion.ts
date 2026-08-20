@@ -8,19 +8,15 @@
  * Uses QUEUE_TIMEOUT_S from queue-timeout.ts for tier lookup.
  */
 
-import { getQueueTimeout, QUEUE_TIMEOUT_S } from './queue-timeout.js';
 import { logger } from '../logger.js';
+import { getQueueTimeout, QUEUE_TIMEOUT_S } from './queue-timeout.js';
 
 const ALERT_DEDUP_WINDOW_MS = 30_000;
 
 // Queue key → last alert timestamp
 const lastAlert = new Map<string, number>();
 
-export function checkCongestion(
-  queueKey: string,
-  maxWaitMs: number,
-  tierUsdc: number,
-): boolean {
+export function checkCongestion(queueKey: string, maxWaitMs: number, tierUsdc: number): boolean {
   const timeoutS = QUEUE_TIMEOUT_S[tierUsdc] ?? getQueueTimeout(tierUsdc);
   const thresholdMs = timeoutS * 1000 * 0.8;
   if (maxWaitMs > thresholdMs) {

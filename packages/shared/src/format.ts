@@ -9,7 +9,7 @@
  * - NEVER use Number() or parseFloat() directly on BigInt amounts
  */
 
-import { formatUnits, parseUnits } from 'viem'
+import { formatUnits, parseUnits } from 'viem';
 
 /**
  * Format a raw USDC amount (6 decimals) to human-readable Spanish locale.
@@ -25,10 +25,10 @@ import { formatUnits, parseUnits } from 'viem'
 const usdcFormatter = new Intl.NumberFormat('es-ES', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
-})
+});
 
 export function formatUSDC(rawAmount: bigint): string {
-  return usdcFormatter.format(parseFloat(formatUnits(rawAmount, 6))) + ' USDC'
+  return usdcFormatter.format(parseFloat(formatUnits(rawAmount, 6))) + ' USDC';
 }
 
 /**
@@ -44,5 +44,5 @@ export function formatUSDC(rawAmount: bigint): string {
  * Callers should validate format before calling (e.g., Zod regex).
  */
 export function parseUSDC(value: string): bigint {
-  return parseUnits(value as `${number}`, 6)
+  return parseUnits(value as `${number}`, 6);
 }

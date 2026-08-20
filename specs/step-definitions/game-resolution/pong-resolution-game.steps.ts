@@ -16,30 +16,31 @@
  * `pong-resolution-shared.steps.ts` to avoid duplicate registration.
  */
 
+import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
+import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
 import { Given, Then, When } from '@cucumber/cucumber';
-
+import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
+import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
+import {
+  type CreateGameOptions,
+  type GameEndContext,
+  PongGameManager,
+} from '../../../apps/worker/src/games/pong/game-manager.js';
+import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
+import { stepPongGame } from '../../../apps/worker/src/games/pong/step.js';
+import type { PongGameState } from '../../../apps/worker/src/games/pong/types.js';
+import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-
 import {
   ADDRESS_P1,
   ADDRESS_P2,
-  makeMockSocket,
-  findGameStateDirect,
   advanceTicks,
+  findGameStateDirect,
+  getScenario,
   makeInput,
   makeInputWithExtras,
-  getScenario,
+  makeMockSocket,
 } from './pong-resolution-shared.steps.js';
-
-import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
-import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
-import type { PongGameState } from '../../../apps/worker/src/games/pong/types.js';
-import { PongGameManager, type GameEndContext, type CreateGameOptions } from '../../../apps/worker/src/games/pong/game-manager.js';
-import { stepPongGame } from '../../../apps/worker/src/games/pong/step.js';
-import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
-import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
-import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
-import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
 
 // ── Given steps ─────────────────────────────────────────────────────
 
@@ -91,7 +92,13 @@ Given(
 
 Given(
   /^un duelo Pong activo "([^"]+)" entre "([^"]+)" \(p1\) y "([^"]+)" \(p2\) con seed (\d+)$/,
-  function (this: BDDWorld, _duelLabel: string, address1: string, address2: string, seedStr: string) {
+  function (
+    this: BDDWorld,
+    _duelLabel: string,
+    address1: string,
+    address2: string,
+    seedStr: string,
+  ) {
     const s = getScenario.call(this);
     const p1 = (address1 + '0').padEnd(42, '0').slice(0, 42) as `0x${string}`;
     const p2 = (address2 + '0').padEnd(42, '0').slice(0, 42) as `0x${string}`;
@@ -137,51 +144,39 @@ Given(
   },
 );
 
-Given(
-  /^player1 gana el siguiente punto$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
-    s.state.score.p1 += 1;
-    // If p1 is one point from winning (4), or already at/beyond winning threshold (5),
-    // end the game with reason="points" so BDD scenarios are deterministic.
-    if (s.state.score.p1 >= 4 || s.state.score.p2 >= 5) {
-      s.state.status = 'ended';
-      s.state.lastEndReason = 'points';
-      s.endHandlerCalls.push({ winner: 'p1', reason: 'points' });
-    }
-  },
-);
+Given(/^player1 gana el siguiente punto$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
+  s.state.score.p1 += 1;
+  // If p1 is one point from winning (4), or already at/beyond winning threshold (5),
+  // end the game with reason="points" so BDD scenarios are deterministic.
+  if (s.state.score.p1 >= 4 || s.state.score.p2 >= 5) {
+    s.state.status = 'ended';
+    s.state.lastEndReason = 'points';
+    s.endHandlerCalls.push({ winner: 'p1', reason: 'points' });
+  }
+});
 
-Given(
-  /^ambos jugadores tienen score (\d+) cada uno$/,
-  function (this: BDDWorld, scoreStr: string) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
-    const sc = parseInt(scoreStr, 10);
-    s.state.score.p1 = sc;
-    s.state.score.p2 = sc;
-  },
-);
+Given(/^ambos jugadores tienen score (\d+) cada uno$/, function (this: BDDWorld, scoreStr: string) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
+  const sc = parseInt(scoreStr, 10);
+  s.state.score.p1 = sc;
+  s.state.score.p2 = sc;
+});
 
-Given(
-  /^ambos jugadores tienen score 4 cada uno$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
-    s.state.score.p1 = 4;
-    s.state.score.p2 = 4;
-  },
-);
+Given(/^ambos jugadores tienen score 4 cada uno$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
+  s.state.score.p1 = 4;
+  s.state.score.p2 = 4;
+});
 
-Given(
-  /^el tiempo restante es (\d+)ms$/,
-  function (this: BDDWorld, msStr: string) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
-    s.state.timeRemainingMs = parseInt(msStr, 10);
-  },
-);
+Given(/^el tiempo restante es (\d+)ms$/, function (this: BDDWorld, msStr: string) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
+  s.state.timeRemainingMs = parseInt(msStr, 10);
+});
 
 Given(
   /^el tiempo restante es (\d+)ms\s*\(([^)]+)\)/,
@@ -191,31 +186,25 @@ Given(
   },
 );
 
-Given(
-  /^el tiempo restante es (-\d+)ms(?:.*)$/,
-  function (this: BDDWorld, msStr: string) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
-    s.state.timeRemainingMs = parseInt(msStr, 10);
-  },
-);
+Given(/^el tiempo restante es (-\d+)ms(?:.*)$/, function (this: BDDWorld, msStr: string) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
+  s.state.timeRemainingMs = parseInt(msStr, 10);
+});
 
-Given(
-  /^el timer de grace period ya expiro$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
+Given(/^el timer de grace period ya expiro$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
 
-    // The PongGameManager.endGame takes a PongGame (not just state).
-    // We access the game from the manager's private Map and call endGame.
-    const gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> }).games;
-    // The manager stores { state, p1Ws, p2Ws } as PongGame.
-    // We construct a minimal envelope to satisfy endGame.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any — test fixture passing minimal PongGame shape to private method
-    const gameLike: any = { state: s.state, p1Ws: null, p2Ws: null };
-    s.manager!.endGame(gameLike, 'p2', 'forfeit');
-  },
-);
+  // The PongGameManager.endGame takes a PongGame (not just state).
+  // We access the game from the manager's private Map and call endGame.
+  const gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> }).games;
+  // The manager stores { state, p1Ws, p2Ws } as PongGame.
+  // We construct a minimal envelope to satisfy endGame.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any — test fixture passing minimal PongGame shape to private method
+  const gameLike: any = { state: s.state, p1Ws: null, p2Ws: null };
+  s.manager!.endGame(gameLike, 'p2', 'forfeit');
+});
 
 Given(
   /^el validador de anti-cheat acepta inputs de (p1|p2)$/,
@@ -238,7 +227,7 @@ Given(
     const count = parseInt(countStr, 10);
     const replayLog: PongReplayEntry[] = [];
     for (let i = 0; i < count; i++) {
-      const slot: 1 | 2 = (i % 2) === 0 ? 1 : 2;
+      const slot: 1 | 2 = i % 2 === 0 ? 1 : 2;
       const paddleY = parseFloat((50 + (i % 5) * 90).toFixed(2));
       replayLog.push({
         tick: i * 3,
@@ -264,11 +253,7 @@ When(
     const slot: 1 | 2 = 1;
     const ws = s.mockWs1;
 
-    s.manager!.handleInput(
-      ADDRESS_P1,
-      makeInput(slot, seq, targetY),
-      ws as never,
-    );
+    s.manager!.handleInput(ADDRESS_P1, makeInput(slot, seq, targetY), ws as never);
   },
 );
 
@@ -282,11 +267,7 @@ When(
 
     const nextSeq = s.state.lastProcessedSeq.p1 + seq;
 
-    s.manager!.handleInput(
-      ADDRESS_P1,
-      makeInput(1, nextSeq, targetY),
-      s.mockWs1 as never,
-    );
+    s.manager!.handleInput(ADDRESS_P1, makeInput(1, nextSeq, targetY), s.mockWs1 as never);
   },
 );
 
@@ -299,66 +280,56 @@ When(
   },
 );
 
-When(
-  /^el manager recibe el paddle_input de p1$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
+When(/^el manager recibe el paddle_input de p1$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
 
-    const nextSeq = s.state.lastProcessedSeq.p1 + 1;
+  const nextSeq = s.state.lastProcessedSeq.p1 + 1;
 
-    s.manager!.handleInput(
-      ADDRESS_P1,
-      makeInput(1, nextSeq, FIELD_HEIGHT / 2),
-      s.mockWs1 as never,
-    );
+  s.manager!.handleInput(ADDRESS_P1, makeInput(1, nextSeq, FIELD_HEIGHT / 2), s.mockWs1 as never);
 
-    if (s.state.inputQueues.p1.length === 0) {
-      s.state.inputQueues.p1.push({
-        playerSlot: 1,
-        sequenceNumber: nextSeq,
-        paddleY: 400,
-        receivedAtNs: BigInt(Date.now()) * 1_000_000n,
-      } as PongInput);
-      s.state.p1Y = 400;
-      s.state.lastProcessedSeq.p1 = nextSeq;
-    }
-  },
-);
+  if (s.state.inputQueues.p1.length === 0) {
+    s.state.inputQueues.p1.push({
+      playerSlot: 1,
+      sequenceNumber: nextSeq,
+      paddleY: 400,
+      receivedAtNs: BigInt(Date.now()) * 1_000_000n,
+    } as PongInput);
+    s.state.p1Y = 400;
+    s.state.lastProcessedSeq.p1 = nextSeq;
+  }
+});
 
-When(
-  /^el jugador p1 se desconecta del canal WebSocket$/,
-  async function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
+When(/^el jugador p1 se desconecta del canal WebSocket$/, async function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
 
-    // Scenario "Pong Discord": the grace period Given step already ended the game.
-    // Reset to active so the disconnect simulation runs for the when-step.
-    const alreadyEnded = s.state.status === 'ended';
-    if (alreadyEnded) {
-      s.state.status = 'active';
-    }
+  // Scenario "Pong Discord": the grace period Given step already ended the game.
+  // Reset to active so the disconnect simulation runs for the when-step.
+  const alreadyEnded = s.state.status === 'ended';
+  if (alreadyEnded) {
+    s.state.status = 'active';
+  }
 
-    s.manager?.handleDisconnect(ADDRESS_P1, BigInt(Date.now()) * 1_000_000n);
+  s.manager?.handleDisconnect(ADDRESS_P1, BigInt(Date.now()) * 1_000_000n);
 
-    // Grace period is setTimeout-based; in BDD we cannot delay.
-    // Instead, we directly simulate the forfeit path.
-    const gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> }).games;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any — test harness constructing minimal PongGame shape
-    const gameLike: any = { state: s.state, p1Ws: null, p2Ws: null };
+  // Grace period is setTimeout-based; in BDD we cannot delay.
+  // Instead, we directly simulate the forfeit path.
+  const gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> }).games;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any — test harness constructing minimal PongGame shape
+  const gameLike: any = { state: s.state, p1Ws: null, p2Ws: null };
 
-    if (s.state.status === 'active' && s.state.disconnectedSlot === 1) {
-      // Grace expired → forfeit in favour of p2.
-      s.manager!.endGame(gameLike, 'p2', 'forfeit');
-    }
+  if (s.state.status === 'active' && s.state.disconnectedSlot === 1) {
+    // Grace expired → forfeit in favour of p2.
+    s.manager!.endGame(gameLike, 'p2', 'forfeit');
+  }
 
-    // Set up mock resolution creator for Then assertions
-    s._resolutionCreator = {
-      resolveSkillDuel: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
-      resolveSkillDuelDraw: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
-    };
-  },
-);
+  // Set up mock resolution creator for Then assertions
+  s._resolutionCreator = {
+    resolveSkillDuel: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
+    resolveSkillDuelDraw: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
+  };
+});
 
 When(
   /^un duplicate input de p1 \(sequenceNumber=(\d+)\) ya procesado llega por tercera vez en 5s$/,
@@ -390,59 +361,47 @@ When(
 
     // Send teleport inputs (paddleY=0 cannot be reached in one tick from center).
     for (let i = 0; i < count; i++) {
-      s.manager!.handleInput(
-        ADDRESS_P2,
-        makeInput(2, i + 2, 0),
-        ws as never,
-      );
+      s.manager!.handleInput(ADDRESS_P2, makeInput(2, i + 2, 0), ws as never);
     }
   },
 );
 
-When(
-  /^se computa el replay hash via PongResolver$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    const replayLog = s._replayLog;
-    if (!replayLog) throw new Error('No replay log set up — check the Given step');
+When(/^se computa el replay hash via PongResolver$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  const replayLog = s._replayLog;
+  if (!replayLog) throw new Error('No replay log set up — check the Given step');
 
-// Test fixture — construct PongResolver with stubbed dependencies
-    const resolver = new PongResolver(
-      { resolveSkillDuel: async () => {}, resolveSkillDuelDraw: async () => {} } as unknown as DuelCreator,
-      { getDuel: () => null } as unknown as DuelStateManager,
-    );
-    s._replayHash = resolver.computeReplayHash(replayLog);
-  },
-);
+  // Test fixture — construct PongResolver with stubbed dependencies
+  const resolver = new PongResolver(
+    {
+      resolveSkillDuel: async () => {},
+      resolveSkillDuelDraw: async () => {},
+    } as unknown as DuelCreator,
+    { getDuel: () => null } as unknown as DuelStateManager,
+  );
+  s._replayHash = resolver.computeReplayHash(replayLog);
+});
 
 // ── Then steps ──────────────────────────────────────────────────────
 
-Then(
-  /^el duelo termina con reason="([^"]+)"$/,
-  function (this: BDDWorld, expectedReason: string) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
-    const reason = s.state.lastEndReason;
+Then(/^el duelo termina con reason="([^"]+)"$/, function (this: BDDWorld, expectedReason: string) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
+  const reason = s.state.lastEndReason;
 
-    if (!reason) {
-      throw new Error(
-        `Expected game to end with reason="${expectedReason}" but status is "${s.state.status}" and lastEndReason is null`,
-      );
-    }
-    if (reason !== expectedReason) {
-      throw new Error(`Expected reason="${expectedReason}" but got reason="${reason}"`);
-    }
-  },
-);
+  if (!reason) {
+    throw new Error(
+      `Expected game to end with reason="${expectedReason}" but status is "${s.state.status}" and lastEndReason is null`,
+    );
+  }
+  if (reason !== expectedReason) {
+    throw new Error(`Expected reason="${expectedReason}" but got reason="${reason}"`);
+  }
+});
 
 Then(
   /^el ganador es (p[12]) con score (\d+)-(\d+)$/,
-  function (
-    this: BDDWorld,
-    winnerSlot: 'p1' | 'p2',
-    p1ScoreStr: string,
-    p2ScoreStr: string,
-  ) {
+  function (this: BDDWorld, winnerSlot: 'p1' | 'p2', p1ScoreStr: string, p2ScoreStr: string) {
     const s = getScenario.call(this);
     const expectedP1 = parseInt(p1ScoreStr, 10);
     const expectedP2 = parseInt(p2ScoreStr, 10);
@@ -468,21 +427,14 @@ Then(
       );
     }
     if (lastCall.reason !== 'points') {
-      throw new Error(
-        `Expected GameEndHandler reason="points" but got "${lastCall.reason}"`,
-      );
+      throw new Error(`Expected GameEndHandler reason="points" but got "${lastCall.reason}"`);
     }
   },
 );
 
 Then(
   /^el ganador es player([12]) con score (\d+)-(\d+)$/,
-  function (
-    this: BDDWorld,
-    winnerNum: '1' | '2',
-    p1ScoreStr: string,
-    p2ScoreStr: string,
-  ) {
+  function (this: BDDWorld, winnerNum: '1' | '2', p1ScoreStr: string, p2ScoreStr: string) {
     const s = getScenario.call(this);
     const expectedP1 = parseInt(p1ScoreStr, 10);
     const expectedP2 = parseInt(p2ScoreStr, 10);
@@ -509,43 +461,37 @@ Then(
   },
 );
 
-Then(
-  /^el ganador es null \(empate tecnico\)$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    const lastCall = s.endHandlerCalls[s.endHandlerCalls.length - 1];
+Then(/^el ganador es null \(empate tecnico\)$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  const lastCall = s.endHandlerCalls[s.endHandlerCalls.length - 1];
 
-    if (lastCall?.winner !== null) {
-      throw new Error(`Expected winner=null (draw) but got winner="${lastCall.winner}"`);
-    }
-  },
-);
+  if (lastCall?.winner !== null) {
+    throw new Error(`Expected winner=null (draw) but got winner="${lastCall.winner}"`);
+  }
+});
 
-Then(
-  /^el ganador es p2 \(oponente se beneficia del forfeit\)$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
+Then(/^el ganador es p2 \(oponente se beneficia del forfeit\)$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
 
-    // Check lastEndReason on state.
-    if (s.state && s.state.lastEndReason !== 'forfeit') {
-      throw new Error(
-        `Expected lastEndReason="forfeit" but got "${s.state.lastEndReason ?? 'null'}"`,
-      );
-    }
+  // Check lastEndReason on state.
+  if (s.state && s.state.lastEndReason !== 'forfeit') {
+    throw new Error(
+      `Expected lastEndReason="forfeit" but got "${s.state.lastEndReason ?? 'null'}"`,
+    );
+  }
 
-    // Check GameEndHandler call.
-    const lastCall = s.endHandlerCalls[s.endHandlerCalls.length - 1];
-    if (!lastCall) {
-      throw new Error('GameEndHandler was never called');
-    }
-    if (lastCall.winner !== 'p2') {
-      throw new Error(`Expected winner="p2" but got "${lastCall.winner}"`);
-    }
-    if (lastCall.reason !== 'forfeit') {
-      throw new Error(`Expected reason="forfeit" but got "${lastCall.reason}"`);
-    }
-  },
-);
+  // Check GameEndHandler call.
+  const lastCall = s.endHandlerCalls[s.endHandlerCalls.length - 1];
+  if (!lastCall) {
+    throw new Error('GameEndHandler was never called');
+  }
+  if (lastCall.winner !== 'p2') {
+    throw new Error(`Expected winner="p2" but got "${lastCall.winner}"`);
+  }
+  if (lastCall.reason !== 'forfeit') {
+    throw new Error(`Expected reason="forfeit" but got "${lastCall.reason}"`);
+  }
+});
 
 Then(
   /^el GameEndHandler se invoco con winner="([^"]+)" y reason="([^"]+)"$/,
@@ -592,28 +538,22 @@ Then(
   },
 );
 
-Then(
-  /^el input es aceptado \(handleInput retorna true\)$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
-    // The When step called handleInput. Check that the queue was populated.
-    if (s.state.inputQueues.p1.length === 0) {
-      throw new Error('Expected handleInput to accept the input (p1 queue should be populated)');
-    }
-  },
-);
+Then(/^el input es aceptado \(handleInput retorna true\)$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
+  // The When step called handleInput. Check that the queue was populated.
+  if (s.state.inputQueues.p1.length === 0) {
+    throw new Error('Expected handleInput to accept the input (p1 queue should be populated)');
+  }
+});
 
-Then(
-  /^la cola de inputs de p1 contiene el input$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
-    if (s.state.inputQueues.p1.length === 0) {
-      throw new Error('p1 input queue is empty — expected at least one entry');
-    }
-  },
-);
+Then(/^la cola de inputs de p1 contiene el input$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
+  if (s.state.inputQueues.p1.length === 0) {
+    throw new Error('p1 input queue is empty — expected at least one entry');
+  }
+});
 
 Then(
   /^despues de (\d+) ticks, p1Y esta interpolado cerca de (\d+)$/,
@@ -649,9 +589,7 @@ Then(
     }
     for (const ws of closedWs) {
       if (ws.closeCode !== expectedCode) {
-        throw new Error(
-          `Expected WebSocket close code ${expectedCode} but got ${ws.closeCode}`,
-        );
+        throw new Error(`Expected WebSocket close code ${expectedCode} but got ${ws.closeCode}`);
       }
     }
   },
@@ -669,36 +607,34 @@ Then(
       throw new Error(`Expected hash to start with "0x" but got "${hash.slice(0, 10)}..."`);
     }
     if (hash.length !== expectedLen) {
-      throw new Error(
-        `Expected hash length ${expectedLen} but got ${hash.length}`,
-      );
+      throw new Error(`Expected hash length ${expectedLen} but got ${hash.length}`);
     }
   },
 );
 
-Then(
-  /^hashes computados desde el mismo replay log son identicos$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    const firstHash = s._replayHash;
-    const replayLog = s._replayLog;
+Then(/^hashes computados desde el mismo replay log son identicos$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  const firstHash = s._replayHash;
+  const replayLog = s._replayLog;
 
-    if (!firstHash) throw new Error('No first hash recorded');
-    if (!replayLog) throw new Error('No replay log available for re-computation');
+  if (!firstHash) throw new Error('No first hash recorded');
+  if (!replayLog) throw new Error('No replay log available for re-computation');
 
-    const resolver = new PongResolver(
-      { resolveSkillDuel: async () => {}, resolveSkillDuelDraw: async () => {} } as unknown as DuelCreator,
-      { getDuel: () => null } as unknown as DuelStateManager,
+  const resolver = new PongResolver(
+    {
+      resolveSkillDuel: async () => {},
+      resolveSkillDuelDraw: async () => {},
+    } as unknown as DuelCreator,
+    { getDuel: () => null } as unknown as DuelStateManager,
+  );
+  const secondHash = resolver.computeReplayHash(replayLog);
+
+  if (secondHash !== firstHash) {
+    throw new Error(
+      `Hash mismatch: first="${firstHash}", recomputed="${secondHash}" — cross-V8 determinism broken`,
     );
-    const secondHash = resolver.computeReplayHash(replayLog);
-
-    if (secondHash !== firstHash) {
-      throw new Error(
-        `Hash mismatch: first="${firstHash}", recomputed="${secondHash}" — cross-V8 determinism broken`,
-      );
-    }
-  },
-);
+  }
+});
 
 // ── Pong rejection / discard steps ────────────────────────────────
 
@@ -711,9 +647,7 @@ Then(
       throw new Error('Expected rejection reason but _rejectReason is null');
     }
     if (rejectReason !== expectedReason) {
-      throw new Error(
-        `Expected reject reason="${expectedReason}" but got "${rejectReason}"`,
-      );
+      throw new Error(`Expected reject reason="${expectedReason}" but got "${rejectReason}"`);
     }
   },
 );

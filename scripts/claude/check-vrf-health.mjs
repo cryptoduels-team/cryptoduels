@@ -20,12 +20,23 @@ const block = await client.getBlockNumber();
 console.log('Current block:', block.toString());
 
 // Get all logs from VRF coordinator in last 10000 blocks
-const logs = await client.getLogs({ address: VRF_COORDINATOR, fromBlock: block - 10000n, toBlock: 'latest' });
+const logs = await client.getLogs({
+  address: VRF_COORDINATOR,
+  fromBlock: block - 10000n,
+  toBlock: 'latest',
+});
 console.log('VRF coordinator logs (last 10000 blocks):', logs.length);
 if (logs.length > 0) {
   console.log('Latest VRF log:');
   const last = logs[logs.length - 1];
-  console.log('  block:', last.blockNumber.toString(), 'topic0:', last.topics[0].slice(0, 10), 'tx:', last.transactionHash);
+  console.log(
+    '  block:',
+    last.blockNumber.toString(),
+    'topic0:',
+    last.topics[0].slice(0, 10),
+    'tx:',
+    last.transactionHash,
+  );
   console.log('First VRF log in range:');
   const first = logs[0];
   console.log('  block:', first.blockNumber.toString(), 'topic0:', first.topics[0].slice(0, 10));

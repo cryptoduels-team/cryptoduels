@@ -17,13 +17,18 @@
  *
  * Hook @graceful-shutdown: boot worker + HealthServer real, teardown After.
  */
-import { Before, After, Given, When, Then } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { HealthServer, type HealthState } from '../../../apps/worker/src/health/server.js';
+import { After, Before, Given, Then, When } from '@cucumber/cucumber';
 import type { PublicClient } from 'viem';
-import { bootBDDWorker, type BDDWorker, type TestableSessionManager, type TestableDeliveryManager } from '../../../apps/worker/tests/bdd-helpers.js';
+import { HealthServer, type HealthState } from '../../../apps/worker/src/health/server.js';
 import type { TypedEventBus } from '../../../apps/worker/src/infra/event-bus.js';
 import { CLOSE_CODES } from '../../../apps/worker/src/ws/close-codes.js';
+import {
+  type BDDWorker,
+  bootBDDWorker,
+  type TestableDeliveryManager,
+  type TestableSessionManager,
+} from '../../../apps/worker/tests/bdd-helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Shutdown state tracker (mutable, shared across steps) ────────────
 
@@ -193,7 +198,9 @@ class ShutdownOrchestrator {
     });
     try {
       await Promise.race([closePromise, timeoutPromise]);
-    } catch { /* close was aborted or failed — non-fatal in shutdown */ }
+    } catch {
+      /* close was aborted or failed — non-fatal in shutdown */
+    }
     _tracker.eventLog.push('health:server_closed');
 
     // Complete
@@ -209,90 +216,88 @@ class ShutdownOrchestrator {
  * The @bdd hook already booted the BDD worker — reuse it instead of booting again.
  * We only need to wire the HealthServer into the shutdown tracker.
  */
-Before(
-  { tags: '@graceful-shutdown' },
-  async function (this: BDDWorld) {
-    // 1. Use the worker already booted by the @bdd Before hook
-    // If somehow missing (e.g., another hook removed it), boot defensively.
-    let bddWorker = this.state.worker;
-    if (!bddWorker) {
-      bddWorker = await bootBDDWorker();
-      this.state.worker = bddWorker;
-      this.state.testCapa1 = {
-        duelState: bddWorker.duelState,
-        bus: bddWorker.bus,
-        sessionManager: bddWorker.sessionManager,
-        deliveryManager: bddWorker.deliveryManager,
-      };
-    } else {
-      // Worker exists — wire Capa 1 services in case testCapa1 is stale
-      this.state.testCapa1 ||= {
-        duelState: bddWorker.duelState,
-        bus: bddWorker.bus,
-        sessionManager: bddWorker.sessionManager,
-        deliveryManager: bddWorker.deliveryManager,
-      };
-    }
+Before({ tags: '@graceful-shutdown' }, async function (this: BDDWorld) {
+  // 1. Use the worker already booted by the @bdd Before hook
+  // If somehow missing (e.g., another hook removed it), boot defensively.
+  let bddWorker = this.state.worker;
+  if (!bddWorker) {
+    bddWorker = await bootBDDWorker();
+    this.state.worker = bddWorker;
+    this.state.testCapa1 = {
+      duelState: bddWorker.duelState,
+      bus: bddWorker.bus,
+      sessionManager: bddWorker.sessionManager,
+      deliveryManager: bddWorker.deliveryManager,
+    };
+  } else {
+    // Worker exists — wire Capa 1 services in case testCapa1 is stale
+    this.state.testCapa1 ||= {
+      duelState: bddWorker.duelState,
+      bus: bddWorker.bus,
+      sessionManager: bddWorker.sessionManager,
+      deliveryManager: bddWorker.deliveryManager,
+    };
+  }
 
-    // 2. Create health server (ready state by default)
-    const { server, port } = await _createHealthServer('ready', { rpcOk: true });
+  // 2. Create health server (ready state by default)
+  const { server, port } = await _createHealthServer('ready', { rpcOk: true });
 
-    // 3. Wire shared state
-    _tracker.healthServer = server;
-    _tracker.healthServerPort = port;
-    _tracker.state = 'ready' as HealthState;
-    _tracker.bddWorker = bddWorker;
-    _tracker.sessionManager = bddWorker.sessionManager as unknown as TestableSessionManager;
-    _tracker.deliveryManager = bddWorker.deliveryManager as unknown as TestableDeliveryManager;
-    _tracker.bus = bddWorker.bus;
-    _tracker.watchdogTimer = null;
-    _tracker.eventLog = [];
-    _tracker.shutdownDone = false;
-    _tracker.redisDisconnected = false;
-    _tracker.drainSeconds = 30;
-    _tracker.heartbeat = null;
-    _tracker.statsBroadcaster = null;
-    _tracker.balanceMonitor = null;
-    _tracker.duelReaper = null;
+  // 3. Wire shared state
+  _tracker.healthServer = server;
+  _tracker.healthServerPort = port;
+  _tracker.state = 'ready' as HealthState;
+  _tracker.bddWorker = bddWorker;
+  _tracker.sessionManager = bddWorker.sessionManager as unknown as TestableSessionManager;
+  _tracker.deliveryManager = bddWorker.deliveryManager as unknown as TestableDeliveryManager;
+  _tracker.bus = bddWorker.bus;
+  _tracker.watchdogTimer = null;
+  _tracker.eventLog = [];
+  _tracker.shutdownDone = false;
+  _tracker.redisDisconnected = false;
+  _tracker.drainSeconds = 30;
+  _tracker.heartbeat = null;
+  _tracker.statsBroadcaster = null;
+  _tracker.balanceMonitor = null;
+  _tracker.duelReaper = null;
 
-    // Sync to world state for step defs that read healthServer from BDDWorld
-    this.state.healthServer = server;
-    this.state.healthServerPort = port;
-  },
-);
+  // Sync to world state for step defs that read healthServer from BDDWorld
+  this.state.healthServer = server;
+  this.state.healthServerPort = port;
+});
 
 // ── After hook: @graceful-shutdown ────────────────────────────────────
 
-After(
-  { tags: '@graceful-shutdown' },
-  async function (this: BDDWorld) {
-    // Stop health server if still listening
-    if (_tracker.healthServer?.httpServer?.listening) {
-      try {
-        await _tracker.healthServer.close();
-      } catch { /* ignore */ }
+After({ tags: '@graceful-shutdown' }, async function (this: BDDWorld) {
+  // Stop health server if still listening
+  if (_tracker.healthServer?.httpServer?.listening) {
+    try {
+      await _tracker.healthServer.close();
+    } catch {
+      /* ignore */
     }
-    _tracker.healthServer = null;
-    _tracker.healthServerPort = 0;
+  }
+  _tracker.healthServer = null;
+  _tracker.healthServerPort = 0;
 
-    // Clear watchdog timer
-    if (_tracker.watchdogTimer) {
-      clearTimeout(_tracker.watchdogTimer);
-      _tracker.watchdogTimer = null;
-    }
-    _tracker.shutdownDone = false;
-    _tracker.eventLog = [];
+  // Clear watchdog timer
+  if (_tracker.watchdogTimer) {
+    clearTimeout(_tracker.watchdogTimer);
+    _tracker.watchdogTimer = null;
+  }
+  _tracker.shutdownDone = false;
+  _tracker.eventLog = [];
 
-    // Cleanup BDD worker (existing After hook handles this, but be explicit)
-    if (this.state.worker) {
-      try {
-        await this.state.worker.cleanup();
-      } catch { /* ignore */ }
+  // Cleanup BDD worker (existing After hook handles this, but be explicit)
+  if (this.state.worker) {
+    try {
+      await this.state.worker.cleanup();
+    } catch {
+      /* ignore */
     }
-    this.state.worker = null;
-    this.state.healthServer = null;
-  },
-);
+  }
+  this.state.worker = null;
+  this.state.healthServer = null;
+});
 
 // ── Given: health server en estado ────────────────────────────────────
 
@@ -322,19 +327,35 @@ Given(
     }
 
     if (comp === 'heartbeat corriendo') {
-      _tracker.heartbeat = { stop: () => { /* no-op */ } };
+      _tracker.heartbeat = {
+        stop: () => {
+          /* no-op */
+        },
+      };
     }
 
     if (comp === 'stats broadcaster corriendo') {
-      _tracker.statsBroadcaster = { stop: () => { /* no-op */ } };
+      _tracker.statsBroadcaster = {
+        stop: () => {
+          /* no-op */
+        },
+      };
     }
 
     if (comp === 'balance monitor corriendo') {
-      _tracker.balanceMonitor = { stop: () => { /* no-op */ } };
+      _tracker.balanceMonitor = {
+        stop: () => {
+          /* no-op */
+        },
+      };
     }
 
     if (comp === 'un duel reaper corriendo') {
-      _tracker.duelReaper = { stop: () => { /* no-op */ } };
+      _tracker.duelReaper = {
+        stop: () => {
+          /* no-op */
+        },
+      };
     }
 
     if (comp === 'Redis activo') {
@@ -343,7 +364,9 @@ Given(
 
     if (comp === 'event bus con listeners') {
       // Register a dummy listener to prove bus has listeners before shutdown
-      _tracker.bus?.on('PlayerConnectionChanged', () => { /* dummy */ });
+      _tracker.bus?.on('PlayerConnectionChanged', () => {
+        /* dummy */
+      });
     }
 
     if (drainStr) {
@@ -356,38 +379,32 @@ Given(
  * Given un worker que ya esta en shutdown (isShuttingDown = true)
  * Already running → skip re-shutdown
  */
-Given(
-  /un worker que ya esta en shutdown \(isShuttingDown = true\)/,
-  function (this: BDDWorld) {
-    _tracker.shutdownDone = true;
-  },
-);
+Given(/un worker que ya esta en shutdown \(isShuttingDown = true\)/, function (this: BDDWorld) {
+  _tracker.shutdownDone = true;
+});
 
 /**
  * Given un worker con sesiones WS activas
  * Create fake WS sessions to test closeAll behavior.
  */
-Given(
-  /un worker con sesiones WS activas/,
-  function (this: BDDWorld) {
-    const sm = _tracker.sessionManager;
-    if (!sm) throw new Error('SessionManager not wired — use @graceful-shutdown scenario');
+Given(/un worker con sesiones WS activas/, function (this: BDDWorld) {
+  const sm = _tracker.sessionManager;
+  if (!sm) throw new Error('SessionManager not wired — use @graceful-shutdown scenario');
 
-    // Register mock sessions (FakeSocket)
-    const { createFakeSocket } = require('../../../apps/worker/tests/bdd-fake-ws.js');
+  // Register mock sessions (FakeSocket)
+  const { createFakeSocket } = require('../../../apps/worker/tests/bdd-fake-ws.js');
 
-    const players: `0x${string}`[] = [
-      '0x0000000000000000000000000000000000000001',
-      '0x0000000000000000000000000000000000000002',
-      '0x0000000000000000000000000000000000000003',
-    ];
+  const players: `0x${string}`[] = [
+    '0x0000000000000000000000000000000000000001',
+    '0x0000000000000000000000000000000000000002',
+    '0x0000000000000000000000000000000000000003',
+  ];
 
-    for (const addr of players) {
-      const ws = createFakeSocket();
-      sm.register(addr, ws as any);
-    }
-  },
-);
+  for (const addr of players) {
+    const ws = createFakeSocket();
+    sm.register(addr, ws as any);
+  }
+});
 
 // ── When: graceful shutdown ───────────────────────────────────────────
 
@@ -398,7 +415,12 @@ Given(
 When(
   /se inicia graceful shutdown(?: \((?:llama shutdown\("SIGTERM"\)|todos los componentes se paran)\))?/,
   async function (this: BDDWorld) {
-    if (!_tracker.healthServer || !_tracker.sessionManager || !_tracker.deliveryManager || !_tracker.bus) {
+    if (
+      !_tracker.healthServer ||
+      !_tracker.sessionManager ||
+      !_tracker.deliveryManager ||
+      !_tracker.bus
+    ) {
       throw new Error('Shutdown components not wired — use @graceful-shutdown scenario');
     }
     const orch = new ShutdownOrchestrator({
@@ -420,13 +442,10 @@ When(
 /**
  * When se envia SIGTERM de nuevo (duplicado)
  */
-When(
-  /se envia SIGTERM de nuevo/,
-  function (this: BDDWorld) {
-    // Already in shutdown — duplicate call
-    _tracker.shutdownDone = true;
-  },
-);
+When(/se envia SIGTERM de nuevo/, function (this: BDDWorld) {
+  // Already in shutdown — duplicate call
+  _tracker.shutdownDone = true;
+});
 
 /**
  * When un watchdog timer esta programado para [N]ms
@@ -467,7 +486,8 @@ Then(
     const event = _tracker.eventLog.find((e) => e.startsWith('worker:shutdown_start'));
     if (!event) {
       throw new Error(
-        'Expected event "worker:shutdown_start" not found in event log. Log: ' + JSON.stringify(_tracker.eventLog),
+        'Expected event "worker:shutdown_start" not found in event log. Log: ' +
+          JSON.stringify(_tracker.eventLog),
       );
     }
   },
@@ -529,9 +549,7 @@ Then(
     }
 
     // Check ws:close event was logged
-    const event = _tracker.eventLog.find(
-      (e) => e.startsWith('ws:close:4009'),
-    );
+    const event = _tracker.eventLog.find((e) => e.startsWith('ws:close:4009'));
     if (!event) {
       throw new Error('Expected ws:close event in log');
     }
@@ -541,51 +559,39 @@ Then(
 /**
  * Then el heartbeat se detiene
  */
-Then(
-  /el heartbeat se detiene/,
-  function (this: BDDWorld) {
-    if (!_tracker.shutdownDone) {
-      throw new Error('Shutdown not completed — heartbeat was not stopped');
-    }
-  },
-);
+Then(/el heartbeat se detiene/, function (this: BDDWorld) {
+  if (!_tracker.shutdownDone) {
+    throw new Error('Shutdown not completed — heartbeat was not stopped');
+  }
+});
 
 /**
  * Then el stats broadcaster se detiene
  */
-Then(
-  /el stats broadcaster se detiene/,
-  function (this: BDDWorld) {
-    if (!_tracker.shutdownDone) {
-      throw new Error('Shutdown not completed — stats broadcaster was not stopped');
-    }
-  },
-);
+Then(/el stats broadcaster se detiene/, function (this: BDDWorld) {
+  if (!_tracker.shutdownDone) {
+    throw new Error('Shutdown not completed — stats broadcaster was not stopped');
+  }
+});
 
 /**
  * Then se remueven todos los listeners del bus
  */
-Then(
-  /se remueven todos los listeners del bus/,
-  function (this: BDDWorld) {
-    const event = _tracker.eventLog.find((e) => e === 'bus:listeners_cleared');
-    if (!event) {
-      throw new Error('Expected bus listeners cleared event not found');
-    }
-  },
-);
+Then(/se remueven todos los listeners del bus/, function (this: BDDWorld) {
+  const event = _tracker.eventLog.find((e) => e === 'bus:listeners_cleared');
+  if (!event) {
+    throw new Error('Expected bus listeners cleared event not found');
+  }
+});
 
 /**
  * Then se desconecta Redis
  */
-Then(
-  /se desconecta Redis/,
-  function (this: BDDWorld) {
-    if (!_tracker.redisDisconnected) {
-      throw new Error('Expected Redis to be disconnected');
-    }
-  },
-);
+Then(/se desconecta Redis/, function (this: BDDWorld) {
+  if (!_tracker.redisDisconnected) {
+    throw new Error('Expected Redis to be disconnected');
+  }
+});
 
 /**
  * Then el health server se cierra / health:server_closed
@@ -608,9 +614,7 @@ Then(
   function (this: BDDWorld, _signal?: string) {
     const event = _tracker.eventLog.find((e) => e.startsWith('worker:shutdown_complete'));
     if (!event) {
-      throw new Error(
-        'Expected event "worker:shutdown_complete" not found in event log',
-      );
+      throw new Error('Expected event "worker:shutdown_complete" not found in event log');
     }
   },
 );
@@ -619,15 +623,12 @@ Then(
  * Then el proceso exit(0)
  * The worker exits with code 0 after graceful shutdown.
  */
-Then(
-  /el proceso exit\(0\)/,
-  function (this: BDDWorld) {
-    if (!_tracker.shutdownDone) {
-      throw new Error('Expected shutdown to be complete (exit(0) would have been called)');
-    }
-    _tracker.shutdownDone = true;
-  },
-);
+Then(/el proceso exit\(0\)/, function (this: BDDWorld) {
+  if (!_tracker.shutdownDone) {
+    throw new Error('Expected shutdown to be complete (exit(0) would have been called)');
+  }
+  _tracker.shutdownDone = true;
+});
 
 /**
  * Then el shutdown NO se ejecuta dos veces (doble proteccion)
@@ -647,34 +648,31 @@ Then(
  * Verifies the watchdog timer fires at the expected duration.
  * Requires @fake-timers tag for time control.
  */
-Then(
-  /si el watchdog dispara se ejecuta exit\(1\) \(force kill\)/,
-  async function (this: BDDWorld) {
-    // Verify shutdown happened
-    if (!_tracker.shutdownDone) {
-      throw new Error('Shutdown not completed before watchdog check');
-    }
+Then(/si el watchdog dispara se ejecuta exit\(1\) \(force kill\)/, async function (this: BDDWorld) {
+  // Verify shutdown happened
+  if (!_tracker.shutdownDone) {
+    throw new Error('Shutdown not completed before watchdog check');
+  }
 
-    // Check if watchdog timer exists
-    if (!_tracker.watchdogTimer) {
-      throw new Error('Expected watchdog timer to exist');
-    }
+  // Check if watchdog timer exists
+  if (!_tracker.watchdogTimer) {
+    throw new Error('Expected watchdog timer to exist');
+  }
 
-    // Check duration (drainSeconds - 2) * 1000
-    const expectedMs = (_tracker.drainSeconds - 2) * 1000;
-    if (expectedMs <= 0) {
-      throw new Error(`Invalid watchdog duration: ${expectedMs}ms`);
-    }
+  // Check duration (drainSeconds - 2) * 1000
+  const expectedMs = (_tracker.drainSeconds - 2) * 1000;
+  if (expectedMs <= 0) {
+    throw new Error(`Invalid watchdog duration: ${expectedMs}ms`);
+  }
 
-    // If fake timers are installed, advance time to fire the watchdog
-    if (this.state.fakeTimersInstalled) {
-      const { vi } = await import('vitest');
-      // Advance to just after the watchdog fires
-      vi.advanceTimersByTime(expectedMs + 100);
-      // Run pending timers
-      vi.runOnlyPendingTimers();
-    }
-    // Without fake timers: the timer was correctly created. The watchdog
-    // behavior (process.exit(1)) is verified by the timeout value being correct.
-  },
-);
+  // If fake timers are installed, advance time to fire the watchdog
+  if (this.state.fakeTimersInstalled) {
+    const { vi } = await import('vitest');
+    // Advance to just after the watchdog fires
+    vi.advanceTimersByTime(expectedMs + 100);
+    // Run pending timers
+    vi.runOnlyPendingTimers();
+  }
+  // Without fake timers: the timer was correctly created. The watchdog
+  // behavior (process.exit(1)) is verified by the timeout value being correct.
+});

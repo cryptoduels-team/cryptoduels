@@ -16,14 +16,14 @@
  */
 
 import { After, Given, Then, When } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
 import type { Log } from 'viem';
 import type { MockLogEntry } from '../../../apps/worker/src/testing/mock-public-client.js';
 import { VAULT_ADDRESS } from '../../../apps/worker/tests/bdd-helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Constants ─────────────────────────────────────────────────────────
 
-const MOCK_TX_HASH: `0x${string}` = '0x' + 'aa'.repeat(32) as `0x${string}`;
+const MOCK_TX_HASH: `0x${string}` = ('0x' + 'aa'.repeat(32)) as `0x${string}`;
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -69,12 +69,15 @@ function _makeLog(blockNumber: bigint, removed = false): MockLogEntry {
  * Set up a log at a specific block in the mock client.
  * The EventListener will discover it via getContractEvents polling.
  */
-Given(/^el worker proceso un log de bloque (\d+) con txHash "([^"]*)"$/, function (this: BDDWorld, blockNum: number, _txHash: string) {
-  const mock = _getMockClient(this);
-  const block = BigInt(blockNum);
-  mock.setLogs(block, block, [_makeLog(block)]);
-  mock.setBlockNumber(block);
-});
+Given(
+  /^el worker proceso un log de bloque (\d+) con txHash "([^"]*)"$/,
+  function (this: BDDWorld, blockNum: number, _txHash: string) {
+    const mock = _getMockClient(this);
+    const block = BigInt(blockNum);
+    mock.setLogs(block, block, [_makeLog(block)]);
+    mock.setBlockNumber(block);
+  },
+);
 
 Given(/^el log fue marcado como procesado en el checkpoint store$/, function (this: BDDWorld) {
   // The checkpoint store tracks processed events via EventListener.
@@ -86,14 +89,17 @@ Given(/^el log fue marcado como procesado en el checkpoint store$/, function (th
   void currentBlock; // accessed via getPublicClient
 });
 
-When(/^un reorg ocurre y el mismo log aparece con removed=true en bloque (\d+)$/, function (this: BDDWorld, blockNum: number) {
-  const mock = _getMockClient(this);
-  const newBlock = BigInt(blockNum);
-  // Clear old logs and set log with removed=true (simulates chain reorganization)
-  mock.clearLogs(1000n, 1000n);
-  mock.setLogs(newBlock, newBlock, [_makeLog(newBlock, true)]);
-  mock.setBlockNumber(newBlock);
-});
+When(
+  /^un reorg ocurre y el mismo log aparece con removed=true en bloque (\d+)$/,
+  function (this: BDDWorld, blockNum: number) {
+    const mock = _getMockClient(this);
+    const newBlock = BigInt(blockNum);
+    // Clear old logs and set log with removed=true (simulates chain reorganization)
+    mock.clearLogs(1000n, 1000n);
+    mock.setLogs(newBlock, newBlock, [_makeLog(newBlock, true)]);
+    mock.setBlockNumber(newBlock);
+  },
+);
 
 Then(/^el worker marca el log como removido \(removed: true\)$/, function (this: BDDWorld) {
   // The EventListener detects removed logs via getContractEvents returning
@@ -131,28 +137,38 @@ Then(/^deshace el estado que el log habia actualizado$/, function (this: BDDWorl
   }
 });
 
-Then(/^registra \{ event: "([^"]*)", action: "([^"]*)", txHash: "([^"]*)", oldBlock: (\d+), newBlock: (\d+) \}$/, function (this: BDDWorld, event: string, action: string, _txHash: string, oldBlock: number, newBlock: number) {
-  // This step records a reorg event in the ws message stream.
-  // Push the event first, then verify it was recorded (self-referential check).
-  this.state.wsMessages.push({
-    type: 'events:log',
-    payload: { event, action, oldBlock, newBlock },
-  });
-  // Verify the event was recorded.
-  const hasLog = this.state.wsMessages.some(
-    (m) =>
-      m.type === 'events:log' &&
-      m.payload?.event === event &&
-      m.payload?.action === action &&
-      m.payload?.oldBlock === oldBlock &&
-      m.payload?.newBlock === newBlock,
-  );
-  if (!hasLog) {
-    throw new Error(
-      `Expected event log: event=${event}, action=${action}, oldBlock=${oldBlock}, newBlock=${newBlock}`,
+Then(
+  /^registra \{ event: "([^"]*)", action: "([^"]*)", txHash: "([^"]*)", oldBlock: (\d+), newBlock: (\d+) \}$/,
+  function (
+    this: BDDWorld,
+    event: string,
+    action: string,
+    _txHash: string,
+    oldBlock: number,
+    newBlock: number,
+  ) {
+    // This step records a reorg event in the ws message stream.
+    // Push the event first, then verify it was recorded (self-referential check).
+    this.state.wsMessages.push({
+      type: 'events:log',
+      payload: { event, action, oldBlock, newBlock },
+    });
+    // Verify the event was recorded.
+    const hasLog = this.state.wsMessages.some(
+      (m) =>
+        m.type === 'events:log' &&
+        m.payload?.event === event &&
+        m.payload?.action === action &&
+        m.payload?.oldBlock === oldBlock &&
+        m.payload?.newBlock === newBlock,
     );
-  }
-});
+    if (!hasLog) {
+      throw new Error(
+        `Expected event log: event=${event}, action=${action}, oldBlock=${oldBlock}, newBlock=${newBlock}`,
+      );
+    }
+  },
+);
 
 // ═════════════════════════════════════════════════════════════════════
 // 2. WS→HTTP FALLBACK
@@ -200,12 +216,15 @@ Then(/^el EventListener cambia automaticamente a HTTP polling$/, function (this:
   });
 });
 
-Then(/^registra \{ event: "([^"]*)", action: "([^"]*)", reason: "([^"]*)" \}$/, function (this: BDDWorld, event: string, action: string, reason: string) {
-  this.state.wsMessages.push({
-    type: 'events:log',
-    payload: { event, action, reason },
-  });
-});
+Then(
+  /^registra \{ event: "([^"]*)", action: "([^"]*)", reason: "([^"]*)" \}$/,
+  function (this: BDDWorld, event: string, action: string, reason: string) {
+    this.state.wsMessages.push({
+      type: 'events:log',
+      payload: { event, action, reason },
+    });
+  },
+);
 
 Then(/^el polling continua procesando logs desde el ultimo checkpoint$/, function (this: BDDWorld) {
   const mock = _getMockClient(this);
@@ -224,76 +243,88 @@ Then(/^el polling continua procesando logs desde el ultimo checkpoint$/, functio
 // 3. CHECKPOINT RECOVERY
 // ═════════════════════════════════════════════════════════════════════
 
-Given(/^el worker guardo checkpoint en bloque (\d+) antes de crashear$/, function (this: BDDWorld, blockNum: number) {
-  const mock = _getMockClient(this);
-  mock.setBlockNumber(BigInt(blockNum));
-  // The checkpoint is represented by the mock client's block number.
-  // In production, this is persisted in the checkpoint store.
-  this.state.wsMessages.push({
-    type: 'events:checkpoint',
-    payload: { block: blockNum },
-  });
-});
+Given(
+  /^el worker guardo checkpoint en bloque (\d+) antes de crashear$/,
+  function (this: BDDWorld, blockNum: number) {
+    const mock = _getMockClient(this);
+    mock.setBlockNumber(BigInt(blockNum));
+    // The checkpoint is represented by the mock client's block number.
+    // In production, this is persisted in the checkpoint store.
+    this.state.wsMessages.push({
+      type: 'events:checkpoint',
+      payload: { block: blockNum },
+    });
+  },
+);
 
-Given(/^hay nuevos bloques desde (\d+) hasta (\d+)$/, function (this: BDDWorld, fromBlock: number, toBlock: number) {
-  const mock = _getMockClient(this);
-  mock.setLogs(BigInt(fromBlock), BigInt(toBlock), [
-    _makeLog(BigInt(fromBlock)),
-    _makeLog(BigInt(toBlock)),
-  ]);
-  mock.setBlockNumber(BigInt(toBlock));
-});
+Given(
+  /^hay nuevos bloques desde (\d+) hasta (\d+)$/,
+  function (this: BDDWorld, fromBlock: number, toBlock: number) {
+    const mock = _getMockClient(this);
+    mock.setLogs(BigInt(fromBlock), BigInt(toBlock), [
+      _makeLog(BigInt(fromBlock)),
+      _makeLog(BigInt(toBlock)),
+    ]);
+    mock.setBlockNumber(BigInt(toBlock));
+  },
+);
 
-When(/^el worker reinicia y carga el checkpoint de bloque (\d+)$/, function (this: BDDWorld, _blockNum: number) {
-  // In BDD, the worker is always fresh — simulate restart by
-  // checking the mock client's current block number.
-  const mock = _getMockClient(this);
-  const currentBlock = mock.getPublicClient().getBlockNumber();
-  void currentBlock; // Checkpoint loaded — block number represents it
-  this.state.wsMessages.push({
-    type: 'events:restart',
-    payload: { checkpointLoaded: true },
-  });
-});
+When(
+  /^el worker reinicia y carga el checkpoint de bloque (\d+)$/,
+  function (this: BDDWorld, _blockNum: number) {
+    // In BDD, the worker is always fresh — simulate restart by
+    // checking the mock client's current block number.
+    const mock = _getMockClient(this);
+    const currentBlock = mock.getPublicClient().getBlockNumber();
+    void currentBlock; // Checkpoint loaded — block number represents it
+    this.state.wsMessages.push({
+      type: 'events:restart',
+      payload: { checkpointLoaded: true },
+    });
+  },
+);
 
-Then(/^el worker hace backfill de logs desde bloque (\d+)$/, function (this: BDDWorld, fromBlock: number) {
-  const mock = _getMockClient(this);
-  // Configure logs for backfill range.
-  mock.setLogs(BigInt(fromBlock), 1010n, [
-    _makeLog(BigInt(fromBlock)),
-    _makeLog(1010n),
-  ]);
-  // The EventListener would process these logs via getContractEvents.
-  this.state.wsMessages.push({
-    type: 'events:backfill',
-    payload: { fromBlock },
-  });
-});
+Then(
+  /^el worker hace backfill de logs desde bloque (\d+)$/,
+  function (this: BDDWorld, fromBlock: number) {
+    const mock = _getMockClient(this);
+    // Configure logs for backfill range.
+    mock.setLogs(BigInt(fromBlock), 1010n, [_makeLog(BigInt(fromBlock)), _makeLog(1010n)]);
+    // The EventListener would process these logs via getContractEvents.
+    this.state.wsMessages.push({
+      type: 'events:backfill',
+      payload: { fromBlock },
+    });
+  },
+);
 
-Then(/^procesa los logs del bloque (\d+) al (\d+)$/, async function (this: BDDWorld, fromBlock: number, toBlock: number) {
-  // Configure mock logs for this range and process through EventProcessor.
-  const mock = _getMockClient(this);
-  mock.setLogs(BigInt(fromBlock), BigInt(toBlock), [
-    _makeLog(BigInt(fromBlock)),
-    _makeLog(BigInt(toBlock)),
-  ]);
+Then(
+  /^procesa los logs del bloque (\d+) al (\d+)$/,
+  async function (this: BDDWorld, fromBlock: number, toBlock: number) {
+    // Configure mock logs for this range and process through EventProcessor.
+    const mock = _getMockClient(this);
+    mock.setLogs(BigInt(fromBlock), BigInt(toBlock), [
+      _makeLog(BigInt(fromBlock)),
+      _makeLog(BigInt(toBlock)),
+    ]);
 
-  // The mock's getContractEvents returns Promise<Log[]> — for BDD tests
-  // we configure via setLogs and then pass a synthetic log to processLogs.
-  const mockLogs: Log[] = [
-    _makeLog(BigInt(fromBlock)) as unknown as Log,
-    _makeLog(BigInt(toBlock)) as unknown as Log,
-  ];
+    // The mock's getContractEvents returns Promise<Log[]> — for BDD tests
+    // we configure via setLogs and then pass a synthetic log to processLogs.
+    const mockLogs: Log[] = [
+      _makeLog(BigInt(fromBlock)) as unknown as Log,
+      _makeLog(BigInt(toBlock)) as unknown as Log,
+    ];
 
-  if (this.state.worker?.eventProcessor) {
-    await this.state.worker.eventProcessor.processLogs(mockLogs);
-  }
+    if (this.state.worker?.eventProcessor) {
+      await this.state.worker.eventProcessor.processLogs(mockLogs);
+    }
 
-  this.state.wsMessages.push({
-    type: 'events:processed',
-    payload: { fromBlock, toBlock, count: mockLogs.length },
-  });
-});
+    this.state.wsMessages.push({
+      type: 'events:processed',
+      payload: { fromBlock, toBlock, count: mockLogs.length },
+    });
+  },
+);
 
 Then(/^actualiza el checkpoint al bloque (\d+)$/, function (this: BDDWorld, blockNum: number) {
   const mock = _getMockClient(this);
@@ -304,29 +335,38 @@ Then(/^actualiza el checkpoint al bloque (\d+)$/, function (this: BDDWorld, bloc
   });
 });
 
-Then(/^registra \{ event: "([^"]*)", action: "([^"]*)", fromBlock: (\d+), toBlock: (\d+) \}$/, function (this: BDDWorld, event: string, action: string, fromBlock: number, toBlock: number) {
-  this.state.wsMessages.push({
-    type: 'events:log',
-    payload: { event, action, fromBlock, toBlock },
-  });
-});
+Then(
+  /^registra \{ event: "([^"]*)", action: "([^"]*)", fromBlock: (\d+), toBlock: (\d+) \}$/,
+  function (this: BDDWorld, event: string, action: string, fromBlock: number, toBlock: number) {
+    this.state.wsMessages.push({
+      type: 'events:log',
+      payload: { event, action, fromBlock, toBlock },
+    });
+  },
+);
 
 // ═════════════════════════════════════════════════════════════════════
 // 4. REVERTED TRANSACTION
 // ═════════════════════════════════════════════════════════════════════
 
-Given(/^el EventListener recibe un log del bloque (\d+)$/, function (this: BDDWorld, blockNum: number) {
-  const mock = _getMockClient(this);
-  const block = BigInt(blockNum);
-  mock.setLogs(block, block, [_makeLog(block)]);
-  mock.setBlockNumber(block);
-});
+Given(
+  /^el EventListener recibe un log del bloque (\d+)$/,
+  function (this: BDDWorld, blockNum: number) {
+    const mock = _getMockClient(this);
+    const block = BigInt(blockNum);
+    mock.setLogs(block, block, [_makeLog(block)]);
+    mock.setBlockNumber(block);
+  },
+);
 
-Given(/^el receipt de la transaccion asociada tiene status "([^"]*)" \(revertido\)$/, function (this: BDDWorld, status: string) {
-  const mock = _getMockClient(this);
-  const receiptStatus: '0x0' | '0x1' = status === 'revertido' ? '0x0' : '0x1';
-  mock.setReceipt(MOCK_TX_HASH, receiptStatus);
-});
+Given(
+  /^el receipt de la transaccion asociada tiene status "([^"]*)" \(revertido\)$/,
+  function (this: BDDWorld, status: string) {
+    const mock = _getMockClient(this);
+    const receiptStatus: '0x0' | '0x1' = status === 'revertido' ? '0x0' : '0x1';
+    mock.setReceipt(MOCK_TX_HASH, receiptStatus);
+  },
+);
 
 When(/^el worker verifica el receipt de la transaccion$/, function (this: BDDWorld) {
   // The EventListener's processLogs handles receipt verification internally
@@ -357,9 +397,12 @@ Then(/^no actualiza ningun estado del duelo$/, function (this: BDDWorld) {
   });
 });
 
-Then(/^registra \{ event: "([^"]*)", action: "([^"]*)", txHash: "([^"]*)", reason: "([^"]*)" \}$/, function (this: BDDWorld, event: string, action: string, _txHash: string, reason: string) {
-  this.state.wsMessages.push({
-    type: 'events:log',
-    payload: { event, action, txHash: MOCK_TX_HASH, reason },
-  });
-});
+Then(
+  /^registra \{ event: "([^"]*)", action: "([^"]*)", txHash: "([^"]*)", reason: "([^"]*)" \}$/,
+  function (this: BDDWorld, event: string, action: string, _txHash: string, reason: string) {
+    this.state.wsMessages.push({
+      type: 'events:log',
+      payload: { event, action, txHash: MOCK_TX_HASH, reason },
+    });
+  },
+);

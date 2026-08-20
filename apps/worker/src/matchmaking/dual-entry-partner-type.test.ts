@@ -48,9 +48,9 @@ describe('DuelEntry.partner behavioral contract (#908)', () => {
     const addrA = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
     const addrB = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`;
 
-    await queue.addPlayer(addrA, 1, 0);  // T1 instant
-    await queue.addPlayer(addrB, 2, 0);  // T2 instant (cross-tier)
-    await queue.tryMatchTiered(2, 0);   // T2 finds T1 fallback
+    await queue.addPlayer(addrA, 1, 0); // T1 instant
+    await queue.addPlayer(addrB, 2, 0); // T2 instant (cross-tier)
+    await queue.tryMatchTiered(2, 0); // T2 finds T1 fallback
 
     // Access the internal inDuel map to verify the partner:
     // biome-ignore lint/suspicious/noExplicitAny: test accessing private member

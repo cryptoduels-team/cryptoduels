@@ -1,7 +1,7 @@
 /**
-  * Estado simple de autenticación para BDD specs de auth-wallet.
-  * Singleton compartido entre Given/When/Then; se resetea en cada escenario.
-  */
+ * Estado simple de autenticación para BDD specs de auth-wallet.
+ * Singleton compartido entre Given/When/Then; se resetea en cada escenario.
+ */
 
 /** AuthResult shape from SiweVerifier — inline to avoid cross-module imports. */
 export interface AuthResult {
@@ -14,7 +14,10 @@ export interface BDDAuthHelper {
   nonceManager: { generate(): Promise<string>; consume(nonce: string): Promise<string | null> };
   verifier: {
     verify(message: string, signature: string, nonce: string): Promise<AuthResult>;
-    setMocks(opts: { parseFn?: (message: string) => Record<string, unknown>; verifyFn?: (args: { message: string; signature: string }) => Promise<boolean> }): void;
+    setMocks(opts: {
+      parseFn?: (message: string) => Record<string, unknown>;
+      verifyFn?: (args: { message: string; signature: string }) => Promise<boolean>;
+    }): void;
     clearMocks(): void;
   };
   redis: { flushall(): Promise<string>; disconnect(): void; [key: string]: unknown };
@@ -117,7 +120,12 @@ export interface AuthState {
   // ── BDD helper reference (NEW — bdd-connect-auth-siwe) ────────────
   bddAuthHelper: BDDAuthHelper | undefined;
   /** Redis mock instance — set by Before hook for production-first BDD checks. */
-  redis: { get(key: string): Promise<string | null>; set(key: string, val: string, ...args: unknown[]): Promise<string> } | undefined;
+  redis:
+    | {
+        get(key: string): Promise<string | null>;
+        set(key: string, val: string, ...args: unknown[]): Promise<string>;
+      }
+    | undefined;
 }
 
 export function createAuthState(): AuthState {
@@ -225,7 +233,9 @@ export function getAuthState(): AuthState {
 export function resetAuthState(): AuthState {
   const fresh = createAuthState();
   for (const k of Object.keys(fresh) as (keyof AuthState)[]) {
-    (_state as unknown as Record<string, unknown>)[k] = (fresh as unknown as Record<string, unknown>)[k];
+    (_state as unknown as Record<string, unknown>)[k] = (
+      fresh as unknown as Record<string, unknown>
+    )[k];
   }
   return _state;
 }

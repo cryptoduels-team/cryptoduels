@@ -37,7 +37,7 @@ import {
   getVaultBalance,
   publicClient,
 } from './fixtures/chain-helpers';
-import { test, expect } from './fixtures/two-players';
+import { expect, test } from './fixtures/two-players';
 import { PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
 
 const TIER_AMOUNT = parseUnits('1', 6); // tier 1 = 1 USDC entry (matches Saigon on-chain)
@@ -89,10 +89,7 @@ test.describe('F2-P0 RED-5 · withdraw lifecycle', () => {
     await assertVaultInvariant([PLAYER_A.address, PLAYER_B.address], feeReceivers);
   });
 
-  test('W2: full duel → winner withdraws prize → invariant holds', async ({
-    playerA,
-    playerB,
-  }) => {
+  test('W2: full duel → winner withdraws prize → invariant holds', async ({ playerA, playerB }) => {
     // 0. Capture starting vault balances BEFORE any deposit in this spec.
     // The integration suite shares one hardhat chain across all specs, so
     // by the time W2 runs both players may already have non-zero balances
@@ -126,9 +123,7 @@ test.describe('F2-P0 RED-5 · withdraw lifecycle', () => {
 
     // 4. Identify winner and read their post-duel vault balance.
     const winnerPrivateKey =
-      resolved.winner === PLAYER_A.address
-        ? playerA.player.privateKey
-        : playerB.player.privateKey;
+      resolved.winner === PLAYER_A.address ? playerA.player.privateKey : playerB.player.privateKey;
 
     const winnerVaultBefore = await getVaultBalance(resolved.winner);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await

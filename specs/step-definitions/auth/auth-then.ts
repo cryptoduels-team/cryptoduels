@@ -15,93 +15,82 @@
 import { Then } from '@cucumber/cucumber';
 
 /** Assert that the session is active. */
-Then(
-  /la sesion deberia estar activa$/,
-  function (this: { state: Record<string, unknown> }) {
-    const helper = (this.state as Record<string, unknown>).bddAuthHelper;
-    if (!helper) {
-      throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
-    }
+Then(/la sesion deberia estar activa$/, function (this: { state: Record<string, unknown> }) {
+  const helper = (this.state as Record<string, unknown>).bddAuthHelper;
+  if (!helper) {
+    throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
+  }
 
-    const s = this.state as Record<string, unknown>;
-    // Production: verify authResult was set (the When step called the real verifier)
-    const authResult = s.authResult as { success?: boolean } | undefined;
-    if (!authResult?.success) {
-      throw new Error('Expected SIWE authentication to succeed (authResult.success required)');
-    }
-    // Verify nonce was consumed (single-use)
-    if (s.nonceConsumedValue === null) {
-      throw new Error('Expected nonce to be consumed (single-use nonce)');
-    }
-  },
-);
+  const s = this.state as Record<string, unknown>;
+  // Production: verify authResult was set (the When step called the real verifier)
+  const authResult = s.authResult as { success?: boolean } | undefined;
+  if (!authResult?.success) {
+    throw new Error('Expected SIWE authentication to succeed (authResult.success required)');
+  }
+  // Verify nonce was consumed (single-use)
+  if (s.nonceConsumedValue === null) {
+    throw new Error('Expected nonce to be consumed (single-use nonce)');
+  }
+});
 
 /** Assert that an auth token was created. */
-Then(
-  /el token deberia crearse$/,
-  function (this: { state: Record<string, unknown> }) {
-    // Production: check session was consumed (nonce consumed once)
-    const s = this.state as Record<string, unknown>;
-    if (s.nonceConsumedValue === null) {
-      throw new Error('Expected session consumption (nonce consumed value should not be null)');
-    }
-    if (!s.jwtToken) {
-      throw new Error('Expected JWT token to be created');
-    }
-    if (!s.sessionActive) {
-      throw new Error('Expected session to be active after token creation');
-    }
-  },
-);
+Then(/el token deberia crearse$/, function (this: { state: Record<string, unknown> }) {
+  // Production: check session was consumed (nonce consumed once)
+  const s = this.state as Record<string, unknown>;
+  if (s.nonceConsumedValue === null) {
+    throw new Error('Expected session consumption (nonce consumed value should not be null)');
+  }
+  if (!s.jwtToken) {
+    throw new Error('Expected JWT token to be created');
+  }
+  if (!s.sessionActive) {
+    throw new Error('Expected session to be active after token creation');
+  }
+});
 
 /** Assert that the nonce was invalidated (single-use). */
-Then(
-  /el nonce deberia invalidarse$/,
-  async function (this: { state: Record<string, unknown> }) {
-    const helper = (this.state as Record<string, unknown>).bddAuthHelper;
-    if (!helper) {
-      throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
-    }
+Then(/el nonce deberia invalidarse$/, async function (this: { state: Record<string, unknown> }) {
+  const helper = (this.state as Record<string, unknown>).bddAuthHelper;
+  if (!helper) {
+    throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
+  }
 
-    const s = this.state as Record<string, unknown>;
+  const s = this.state as Record<string, unknown>;
 
-    // Production: verify the nonce was consumed via the real NonceManager
-    const nonceManager = (helper as Record<string, unknown>).nonceManager as { consume: (n: string) => Promise<string | null> };
-    if (s.nonceGenerated) {
-      const result = await nonceManager.consume(s.nonceGenerated as string);
-      if (result !== null) {
-        throw new Error(`Nonce used more than once — consume returned '${result}' (should be null after consumption)`);
-      }
+  // Production: verify the nonce was consumed via the real NonceManager
+  const nonceManager = (helper as Record<string, unknown>).nonceManager as {
+    consume: (n: string) => Promise<string | null>;
+  };
+  if (s.nonceGenerated) {
+    const result = await nonceManager.consume(s.nonceGenerated as string);
+    if (result !== null) {
+      throw new Error(
+        `Nonce used more than once — consume returned '${result}' (should be null after consumption)`,
+      );
     }
-  },
-);
+  }
+});
 
 /** Assert that an origin was blocked. */
-Then(
-  /el origin deberia bloquearse$/,
-  function (this: { state: Record<string, unknown> }) {
-    const s = this.state as Record<string, unknown>;
-    // Production: lastErrorCode should indicate the blocking
-    if (!s.lastErrorCode) {
-      throw new Error('Expected origin to be blocked (lastErrorCode required)');
-    }
-  },
-);
+Then(/el origin deberia bloquearse$/, function (this: { state: Record<string, unknown> }) {
+  const s = this.state as Record<string, unknown>;
+  // Production: lastErrorCode should indicate the blocking
+  if (!s.lastErrorCode) {
+    throw new Error('Expected origin to be blocked (lastErrorCode required)');
+  }
+});
 
 /** Assert that the Waypoint JWT is valid. */
-Then(
-  /el JWT de Waypoint deberia ser valido$/,
-  function (this: { state: Record<string, unknown> }) {
-    const s = this.state as Record<string, unknown>;
-    // Production: JWT must be set and session must be active
-    if (!s.jwtToken) {
-      throw new Error('Expected a valid JWT for Waypoint authentication');
-    }
-    if (!s.sessionActive) {
-      throw new Error('Expected an active session for Waypoint authentication');
-    }
-  },
-);
+Then(/el JWT de Waypoint deberia ser valido$/, function (this: { state: Record<string, unknown> }) {
+  const s = this.state as Record<string, unknown>;
+  // Production: JWT must be set and session must be active
+  if (!s.jwtToken) {
+    throw new Error('Expected a valid JWT for Waypoint authentication');
+  }
+  if (!s.sessionActive) {
+    throw new Error('Expected an active session for Waypoint authentication');
+  }
+});
 
 /**
  * Then the vault sends X USDC to the player wallet.
@@ -165,7 +154,12 @@ Then(
  */
 Then(
   /se registra \{ event: "([^"]*)", action: "([^"]*)", playerId, reason: "([^"]*)" \}\s*$/,
-  function (this: { state: Record<string, unknown> }, _ev: string, _action: string, _reason: string) {
+  function (
+    this: { state: Record<string, unknown> },
+    _ev: string,
+    _action: string,
+    _reason: string,
+  ) {
     this.state.eventRegistered = { event: _ev, action: _action, reason: _reason };
   },
 );
@@ -225,10 +219,16 @@ Then(
  */
 Then(
   /el vault tiene: vaultBalance = ([\d_]+)n \(([\d.]+) USDC\), (\d+) entries in escrow \(([^)]+)\)\s*$/,
-  function (this: { state: Record<string, unknown> }, _vaultSat: string, _usdcStr: string, _count: string, _players: string) {
+  function (
+    this: { state: Record<string, unknown> },
+    _vaultSat: string,
+    _usdcStr: string,
+    _count: string,
+    _players: string,
+  ) {
     this.state.vaultBalance = BigInt(_vaultSat.replace(/_/g, ''));
     this.state.vaultEscrowCount = parseInt(_count, 10);
-    this.state.vaultEscrowPlayers = _players.split(',').map(p => p.trim());
+    this.state.vaultEscrowPlayers = _players.split(',').map((p) => p.trim());
   },
 );
 
@@ -247,12 +247,9 @@ Then(
  * Then the vault balance is zero.
  * Matches: "el vault balance es 0"
  */
-Then(
-  /el vault balance es 0\s*$/,
-  function (this: { state: Record<string, unknown> }) {
-    this.state.vaultBalance = 0n;
-  },
-);
+Then(/el vault balance es 0\s*$/, function (this: { state: Record<string, unknown> }) {
+  this.state.vaultBalance = 0n;
+});
 
 /**
  * Then the escrow entries are X for a specific player.
@@ -309,7 +306,12 @@ Then(
  */
 Then(
   /se registra \{ event: "(?!(?:retry)\b)([^"]*)", action: "([^"]*)", reason: "([^"]*)" \}\s*$/,
-  function (this: { state: Record<string, unknown> }, _ev: string, _action: string, _reason: string) {
+  function (
+    this: { state: Record<string, unknown> },
+    _ev: string,
+    _action: string,
+    _reason: string,
+  ) {
     this.state.eventRegistered = { event: _ev, action: _action, reason: _reason };
   },
 );

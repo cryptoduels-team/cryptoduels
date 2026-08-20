@@ -91,7 +91,9 @@ async function main(): Promise<void> {
         const consumer = log.args.consumer as Address;
         const seed = deterministicSeed(reqHash);
         // biome-ignore lint/suspicious/noConsole: trace event
-        console.log(`[vrf-bot] req ${reqHash.slice(0, 10)} from ${consumer} → fulfill in ${FULFILL_DELAY_MS}ms`);
+        console.log(
+          `[vrf-bot] req ${reqHash.slice(0, 10)} from ${consumer} → fulfill in ${FULFILL_DELAY_MS}ms`,
+        );
         await new Promise((r) => setTimeout(r, FULFILL_DELAY_MS));
         try {
           const hash = await walletClient.writeContract({

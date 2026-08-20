@@ -6,11 +6,10 @@
  * Production code: apps/worker/src/infra/retry.ts
  */
 
-import { describe, it, expect, vi } from 'vitest';
-import { withRetry, isTransientError } from './retry.js';
+import { describe, expect, it, vi } from 'vitest';
+import { isTransientError, withRetry } from './retry.js';
 
 describe('BDD Retry — Exponential Backoff with Decorrelated Jitter', () => {
-
   it('RETRY-01: succeeds on first attempt', async () => {
     const result = await withRetry(async () => 'ok', { maxRetries: 3, baseDelayMs: 1 });
     expect(result).toBe('ok');
@@ -35,7 +34,10 @@ describe('BDD Retry — Exponential Backoff with Decorrelated Jitter', () => {
     let lastError: Error | null = null;
     try {
       await withRetry(
-        async () => { attempts++; throw new Error('transient'); },
+        async () => {
+          attempts++;
+          throw new Error('transient');
+        },
         { maxRetries: 3, baseDelayMs: 1, maxDelayMs: 10 },
       );
     } catch (err) {
@@ -141,7 +143,6 @@ describe('BDD Retry — Exponential Backoff with Decorrelated Jitter', () => {
 });
 
 describe('BDD isTransientError — Error Classification', () => {
-
   it('TRANS-01: ECONNREFUSED is transient', () => {
     expect(isTransientError(new Error('ECONNREFUSED'))).toBe(true);
   });

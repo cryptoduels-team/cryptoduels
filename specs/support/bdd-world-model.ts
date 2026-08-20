@@ -12,19 +12,25 @@
  * compatible with existing step defs and auth-wallet fixtures.
  */
 
-import { World } from '@cucumber/cucumber';
+import type { TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat.js';
 import type { IWorldOptions } from '@cucumber/cucumber';
-import { bootBDDWorker } from '../../apps/worker/tests/bdd-helpers.js';
-import type { BDDPlayer, BDDWorker, TestableDuelState, TestableSessionManager, TestableDeliveryManager } from '../../apps/worker/tests/bdd-helpers.js';
-import type { BDDScenarioInterface } from '../../apps/worker/tests/bdd-scenario.js';
-import { BDDScenario } from '../../apps/worker/tests/bdd-scenario.js';
-import type { IMatchmakingQueue, MatchResult } from '../../apps/worker/src/infra/interfaces.js';
-import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
-import type { TypedEventBus } from '../../apps/worker/src/infra/event-bus.js';
-import type { MatchEventLog } from '../step-definitions/shared/types.js';
+import { World } from '@cucumber/cucumber';
 import type { ChessGameManager } from '../../apps/worker/src/chess/game-manager.js';
 import type { ChessGameResult } from '../../apps/worker/src/chess/types.js';
-import type { TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat.js';
+import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
+import type { TypedEventBus } from '../../apps/worker/src/infra/event-bus.js';
+import type { IMatchmakingQueue, MatchResult } from '../../apps/worker/src/infra/interfaces.js';
+import type {
+  BDDPlayer,
+  BDDWorker,
+  TestableDeliveryManager,
+  TestableDuelState,
+  TestableSessionManager,
+} from '../../apps/worker/tests/bdd-helpers.js';
+import { bootBDDWorker } from '../../apps/worker/tests/bdd-helpers.js';
+import type { BDDScenarioInterface } from '../../apps/worker/tests/bdd-scenario.js';
+import { BDDScenario } from '../../apps/worker/tests/bdd-scenario.js';
+import type { MatchEventLog } from '../step-definitions/shared/types.js';
 
 // ── Duel lifecycle status ──────────────────────────────────────────
 //
@@ -198,15 +204,30 @@ export interface BDDWorldState {
   pendingTimeoutCount: number;
   // ── Matchmaking BDD fields (bdd-connect-matchmaking) ─────────────
   /** History of matches produced by tryMatch / tryMatchTiered. */
-  matchHistory: Array<{ player1: string; player2: string; tierId: number; gameType: number; crossTier: boolean }>;
+  matchHistory: Array<{
+    player1: string;
+    player2: string;
+    tierId: number;
+    gameType: number;
+    crossTier: boolean;
+  }>;
   /** Grace period state for reconnect scenarios. */
   graceState: { address: string | null; disconnected: boolean; expired: boolean };
   /** Fake timers installed (vi.useFakeTimers). */
   fakeTimersInstalled: boolean;
   /** WS reconnect backoff state for decorrelated jitter scenarios. */
-  wsBackoff: { attempt: number; baseDelayMs: number; maxDelayMs: number; lastDelayMs: number | null } | null;
+  wsBackoff: {
+    attempt: number;
+    baseDelayMs: number;
+    maxDelayMs: number;
+    lastDelayMs: number | null;
+  } | null;
   /** Redis-backed worker (for @redis tag scenarios). */
-  redisWorker: { readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue; readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator; readonly cleanup: () => Promise<void> } | null;
+  redisWorker: {
+    readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue;
+    readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator;
+    readonly cleanup: () => Promise<void>;
+  } | null;
   /** Congestion detection: tier that triggered congestion (C4). */
   congestionDetected: string | null;
   // ── Auth SIWE fields (bdd-connect-auth-siwe) ─────────────────────
@@ -217,14 +238,26 @@ export interface BDDWorldState {
   verifierChainId: number | undefined;
   nonceGenerated: string | undefined;
   nonceConsumedValue: string | null;
-  bddAuthHelper: {
-    nonceManager: { generate(): Promise<string>; consume(nonce: string): Promise<string | null> };
-    verifier: {
-      verify(msg: string, sig: string, nonce: string): Promise<{ success: boolean; address?: `0x${string}` }>;
-      __injectMocks(overrides: { parseFn?: (...args: unknown[]) => unknown; verifyFn?: (...args: unknown[]) => Promise<boolean> }): void;
-    };
-    redis: { [k: string]: unknown };
-  } | undefined;
+  bddAuthHelper:
+    | {
+        nonceManager: {
+          generate(): Promise<string>;
+          consume(nonce: string): Promise<string | null>;
+        };
+        verifier: {
+          verify(
+            msg: string,
+            sig: string,
+            nonce: string,
+          ): Promise<{ success: boolean; address?: `0x${string}` }>;
+          __injectMocks(overrides: {
+            parseFn?: (...args: unknown[]) => unknown;
+            verifyFn?: (...args: unknown[]) => Promise<boolean>;
+          }): void;
+        };
+        redis: { [k: string]: unknown };
+      }
+    | undefined;
 
   // ── Prize distribution fields (game-resolution) ───────────────────
   /** Calculated prize split for a single resolution. */
@@ -232,11 +265,25 @@ export interface BDDWorldState {
   /** Draw refund state (skill game draw: both players refunded, 0 fee). */
   drawRefund: { p1Refund: bigint; p2Refund: bigint; fee: bigint } | null;
   /** Fee distribution split: RON / Treasury / Ops + remainder handling + receiver addresses. */
-  feeSplit: { ron: bigint; treasury: bigint; ops: bigint; fee: bigint; feeReceiverRON?: bigint; feeReceiverTreasury?: bigint; feeReceiverOps?: bigint } | null;
+  feeSplit: {
+    ron: bigint;
+    treasury: bigint;
+    ops: bigint;
+    fee: bigint;
+    feeReceiverRON?: bigint;
+    feeReceiverTreasury?: bigint;
+    feeReceiverOps?: bigint;
+  } | null;
   /** Override feeBps for pool-impar / pool-grande scenarios. */
   _feeBpsOverride?: number;
   /** Invariant check results: one entry per tier with pass/fail. */
-  invariantResults: Array<{ name: string; pot: bigint; fee: bigint; prize: bigint; passes: boolean }> | null;
+  invariantResults: Array<{
+    name: string;
+    pot: bigint;
+    fee: bigint;
+    prize: bigint;
+    passes: boolean;
+  }> | null;
 
   // ── Chess game resolution fields ──────────────────────────────────
   /** Server-authoritative chess game manager (per-scenario). */
@@ -274,9 +321,18 @@ export interface BDDWorldState {
 
   // ── WS protocol message fields (ws-protocol-messages) ────────────
   /** Last message sent by the player (raw JSON object). */
-  wsLastSentMessage: { type: string; payload?: Record<string, unknown>; requestId?: string; v?: number } | null;
+  wsLastSentMessage: {
+    type: string;
+    payload?: Record<string, unknown>;
+    requestId?: string;
+    v?: number;
+  } | null;
   /** Last message sent by the server (raw JSON object). */
-  wsLastServerMessage: { type: string; payload?: Record<string, unknown>; correlationId?: string } | null;
+  wsLastServerMessage: {
+    type: string;
+    payload?: Record<string, unknown>;
+    correlationId?: string;
+  } | null;
   /** Result of Zod schema validation for the last sent message. */
   wsValidationResult: { valid: boolean; error?: string; parsed?: Record<string, unknown> } | null;
   /** Close code if the connection was closed. */
@@ -331,7 +387,11 @@ export interface BDDWorldState {
   retryAttempts: number;
   duelReaper: unknown;
   duelReaperConfig: unknown;
-  gracefulShutdownState: { isShuttingDown: boolean; signal: string | null; draining: boolean } | null;
+  gracefulShutdownState: {
+    isShuttingDown: boolean;
+    signal: string | null;
+    draining: boolean;
+  } | null;
   sagaCircuitBreaker: unknown;
 
   [key: string]: unknown;
@@ -357,7 +417,16 @@ export class BDDWorld extends World {
       match: null,
       tier: 1,
       gameType: undefined,
-      saga: { started: false, compensated: null, completed: false, failed: false, compensation: [], errors: [], retries: 0, maxRetries: 3 },
+      saga: {
+        started: false,
+        compensated: null,
+        completed: false,
+        failed: false,
+        compensation: [],
+        errors: [],
+        retries: 0,
+        maxRetries: 3,
+      },
       wsMessages: [],
       onChainEvents: [],
       duelState: null,
@@ -371,9 +440,32 @@ export class BDDWorld extends World {
       testCapa1: null,
       scenario: null,
       duel: null,
-      vrf: { seed: null, requestId: null, processed: false, isDuplicate: false, lateCallback: false, rpcFailureCount: 0, pending: false, timeoutMs: 0, timedOut: false, mappingStored: false },
-      cancellation: { reason: null, refundAmount: null, mutual: false, unilateral: false, maxRetriesExhausted: false },
-      inDuelState: { locked: false, source: null, releaseReason: null, emergencyRelease: false, syncDiscrepancy: false },
+      vrf: {
+        seed: null,
+        requestId: null,
+        processed: false,
+        isDuplicate: false,
+        lateCallback: false,
+        rpcFailureCount: 0,
+        pending: false,
+        timeoutMs: 0,
+        timedOut: false,
+        mappingStored: false,
+      },
+      cancellation: {
+        reason: null,
+        refundAmount: null,
+        mutual: false,
+        unilateral: false,
+        maxRetriesExhausted: false,
+      },
+      inDuelState: {
+        locked: false,
+        source: null,
+        releaseReason: null,
+        emergencyRelease: false,
+        syncDiscrepancy: false,
+      },
       notifications: [],
       chainEvents: [],
       redisKeys: new Map(),
@@ -407,7 +499,15 @@ export class BDDWorld extends World {
       invariantResults: null,
       // ── Chess game resolution ─────────────────────────────────
       chessManager: null,
-      chessGameState: { duelId: null, whiteAddress: null, blackAddress: null, status: null, whiteTimeMs: 0, blackTimeMs: 0, moveCount: 0 },
+      chessGameState: {
+        duelId: null,
+        whiteAddress: null,
+        blackAddress: null,
+        status: null,
+        whiteTimeMs: 0,
+        blackTimeMs: 0,
+        moveCount: 0,
+      },
       chessGameResult: null,
       chessMoveResult: null,
       timingAnalysis: null,
@@ -465,11 +565,17 @@ export class BDDWorld extends World {
   }
 
   /** Get the active worker or throw if not booted. */
-  getActiveWorker(): { readonly matchmaking: IMatchmakingQueue; readonly duelCreator: DuelCreator } {
+  getActiveWorker(): {
+    readonly matchmaking: IMatchmakingQueue;
+    readonly duelCreator: DuelCreator;
+  } {
     if (!this.state.worker) {
       throw new Error('BDD worker not booted — run Before hook first');
     }
-    return { matchmaking: this.state.worker.matchmaking, duelCreator: this.state.worker.duelCreator };
+    return {
+      matchmaking: this.state.worker.matchmaking,
+      duelCreator: this.state.worker.duelCreator,
+    };
   }
 
   /**
@@ -510,14 +616,27 @@ export class BDDWorld extends World {
     const p1 = '0x0000000000000000000000000000000000000001';
     const p2 = '0x0000000000000000000000000000000000000002';
     this._state.duel = {
-      duelId, player1: p1, player2: p2, gameType: 0, tierId: 1,
-      entryAmount: 2_000_000n, status: status ?? DuelLifecycleStatus.WAITING, previousStatus: null,
+      duelId,
+      player1: p1,
+      player2: p2,
+      gameType: 0,
+      tierId: 1,
+      entryAmount: 2_000_000n,
+      status: status ?? DuelLifecycleStatus.WAITING,
+      previousStatus: null,
     };
     return this._state.duel;
   }
 
   /** Create a mock duel in lifecycle state. */
-  createDuel(player1: string, player2: string, gameType: number, tierId: number, entryAmount: bigint, status?: DuelLifecycleStatus) {
+  createDuel(
+    player1: string,
+    player2: string,
+    gameType: number,
+    tierId: number,
+    entryAmount: bigint,
+    status?: DuelLifecycleStatus,
+  ) {
     if (this._state.duel) {
       // Update existing duel instead of creating new — only override fields
       // when explicitly provided (undefined = keep existing value).
@@ -532,7 +651,11 @@ export class BDDWorld extends World {
     } else {
       this._state.duel = {
         duelId: `DUEL-${String(++duelIdCounter).padStart(6, '0')}`,
-        player1, player2, gameType, tierId, entryAmount,
+        player1,
+        player2,
+        gameType,
+        tierId,
+        entryAmount,
         status: status ?? DuelLifecycleStatus.WAITING,
         previousStatus: null,
       };
@@ -552,7 +675,7 @@ export class BDDWorld extends World {
     const allowed: Record<DuelLifecycleStatus, DuelLifecycleStatus[]> = {
       [DuelLifecycleStatus.WAITING]: [DuelLifecycleStatus.MATCHED, DuelLifecycleStatus.CANCELLED],
       [DuelLifecycleStatus.MATCHED]: [DuelLifecycleStatus.ACTIVE, DuelLifecycleStatus.CANCELLED],
-      [DuelLifecycleStatus.ACTIVE]:  [DuelLifecycleStatus.RESOLVED],
+      [DuelLifecycleStatus.ACTIVE]: [DuelLifecycleStatus.RESOLVED],
       [DuelLifecycleStatus.CANCELLED]: [DuelLifecycleStatus.RESOLVED],
       [DuelLifecycleStatus.RESOLVED]: [],
     };
@@ -643,7 +766,7 @@ export class BDDWorld extends World {
   /** Record a chess game result from the game end callback. */
   recordChessGameResult(result: ChessGameResult) {
     this._state.chessGameResult = result;
-}
+  }
 
   /**
    * Sync the current BDD duel state to TestableDuelState (production).

@@ -11,10 +11,10 @@
  * - Migration per domain following ADR-007 (Auth → Deposit → Withdraw → etc.).
  */
 
-import type { BDDWorker, TestableDuelState, TestableSessionManager } from './bdd-helpers.js';
-import type { TypedEventBus } from '../src/infra/event-bus.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { TypedEventBus } from '../src/infra/event-bus.js';
 import type { FakeSocket } from './bdd-fake-ws.js';
+import type { BDDWorker, TestableDuelState, TestableSessionManager } from './bdd-helpers.js';
 
 // ── Type helpers ────────────────────────────────────────────────────────────
 
@@ -203,7 +203,9 @@ export class BDDScenario implements BDDScenarioInterface {
     const saga = this.worker?.mockSaga;
     const started = (saga as unknown as Record<string, unknown>)?.started;
     if (typeof started === 'boolean') return started;
-    const startedDuels = (saga as unknown as Record<string, unknown>)?.startedDuels as string[] | undefined;
+    const startedDuels = (saga as unknown as Record<string, unknown>)?.startedDuels as
+      | string[]
+      | undefined;
     return startedDuels?.includes(duelId) ?? false;
   }
 
@@ -211,7 +213,9 @@ export class BDDScenario implements BDDScenarioInterface {
     const saga = this.worker?.mockSaga;
     const compensated = (saga as unknown as Record<string, unknown>)?.compensated;
     if (typeof compensated === 'boolean') return compensated;
-    const compensatedDuels = (saga as unknown as Record<string, unknown>)?.compensatedDuels as string[] | undefined;
+    const compensatedDuels = (saga as unknown as Record<string, unknown>)?.compensatedDuels as
+      | string[]
+      | undefined;
     return compensatedDuels?.includes(duelId) ?? false;
   }
 

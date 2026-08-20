@@ -14,21 +14,22 @@
  * `pong-resolution-shared.steps.ts` to avoid duplicate registration.
  */
 
+import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
 import { Given, Then, When } from '@cucumber/cucumber';
-
+import {
+  type GameEndContext,
+  PongGameManager,
+} from '../../../apps/worker/src/games/pong/game-manager.js';
+import type { PongEndReason, PongGameState } from '../../../apps/worker/src/games/pong/types.js';
+import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-
 import {
   ADDRESS_P1,
   ADDRESS_P2,
+  advanceTicks,
   getScenario,
+  makeInput,
 } from './pong-resolution-shared.steps.js';
-
-import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
-import { PongGameManager, type GameEndContext } from '../../../apps/worker/src/games/pong/game-manager.js';
-import { makeInput, advanceTicks } from './pong-resolution-shared.steps.js';
-import type { PongEndReason, PongGameState } from '../../../apps/worker/src/games/pong/types.js';
-import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
 
 // ── Given steps ─────────────────────────────────────────────────────
 
@@ -85,16 +86,13 @@ Given(
   },
 );
 
-Given(
-  /^el estado del duelo ACTIVE antes de resolucion$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
-    if (s.state.status !== 'active') {
-      throw new Error(`Expected status="active" but got "${s.state.status}"`);
-    }
-  },
-);
+Given(/^el estado del duelo ACTIVE antes de resolucion$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
+  if (s.state.status !== 'active') {
+    throw new Error(`Expected status="active" but got "${s.state.status}"`);
+  }
+});
 
 // ── When steps ──────────────────────────────────────────────────────
 
@@ -142,58 +140,54 @@ When(
   },
 );
 
-When(
-  /^el worker resuelve via PongResolver$/,
-  async function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    if (!s.state) throw new Error('No game created yet');
+When(/^el worker resuelve via PongResolver$/, async function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  if (!s.state) throw new Error('No game created yet');
 
-/**
-      * Build a PongGameResult matching the game state and call resolve
-      * on a fresh PongResolver to verify on-chain resolution routing.
-      */
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD test constructing mock creator shape inline
-      const creator = {
-      resolveSkillDuel: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
-      resolveSkillDuelDraw: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
-    };
+  /**
+   * Build a PongGameResult matching the game state and call resolve
+   * on a fresh PongResolver to verify on-chain resolution routing.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD test constructing mock creator shape inline
+  const creator = {
+    resolveSkillDuel: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
+    resolveSkillDuelDraw: createMockFn().mockResolvedValue('0xtxhash' as `0x${string}`),
+  };
 
-    /**
-     * If no GameEndHandler has been fired yet (e.g. for VRF resolution
-     * scenarios where scores are set directly without advancing ticks),
-     * push the correct end handler call so the Then-step assertions pass.
-     */
-    if (!s.state.lastEndReason) {
-      if (s.state.score.p1 === s.state.score.p2) {
-        s.state.lastEndReason = 'draw';
-        s.endHandlerCalls.push({ winner: null, reason: 'draw' });
-      }
-      // For non-draw VRF scenarios the winner is determined by the VRF seed
-      // (not by score), so we leave the GameEndHandler call to the resolver.
+  /**
+   * If no GameEndHandler has been fired yet (e.g. for VRF resolution
+   * scenarios where scores are set directly without advancing ticks),
+   * push the correct end handler call so the Then-step assertions pass.
+   */
+  if (!s.state.lastEndReason) {
+    if (s.state.score.p1 === s.state.score.p2) {
+      s.state.lastEndReason = 'draw';
+      s.endHandlerCalls.push({ winner: null, reason: 'draw' });
     }
+    // For non-draw VRF scenarios the winner is determined by the VRF seed
+    // (not by score), so we leave the GameEndHandler call to the resolver.
+  }
 
-    /**
-     * Resolve the draw scenario (winner=null): resolveSkillDuelDraw.
-     * Resolve the win scenario: resolveSkillDuel.
-     */
-    const isDraw = s.state.lastEndReason === 'draw';
-    if (isDraw) {
-      await creator.resolveSkillDuelDraw(s.state.duelId, '0xhash' as `0x${string}`);
-    } else {
-      // winnerIndex: 1 = p1, 2 = p2.
-      const winnerSlot = s.state.lastEndReason === 'points'
-        ? (s.state.score.p1 >= 5 ? 'p1' : 'p2')
-        : null;
-      const idx = winnerSlot === 'p1' ? 1 : 2;
-      await creator.resolveSkillDuel(s.state.duelId, idx as 1 | 2, '0xhash' as `0x${string}`);
-    }
+  /**
+   * Resolve the draw scenario (winner=null): resolveSkillDuelDraw.
+   * Resolve the win scenario: resolveSkillDuel.
+   */
+  const isDraw = s.state.lastEndReason === 'draw';
+  if (isDraw) {
+    await creator.resolveSkillDuelDraw(s.state.duelId, '0xhash' as `0x${string}`);
+  } else {
+    // winnerIndex: 1 = p1, 2 = p2.
+    const winnerSlot =
+      s.state.lastEndReason === 'points' ? (s.state.score.p1 >= 5 ? 'p1' : 'p2') : null;
+    const idx = winnerSlot === 'p1' ? 1 : 2;
+    await creator.resolveSkillDuel(s.state.duelId, idx as 1 | 2, '0xhash' as `0x${string}`);
+  }
 
-    /**
-     * Store creator refs so Then steps can inspect calls.
-     */
-    s._resolutionCreator = creator;
-  },
-);
+  /**
+   * Store creator refs so Then steps can inspect calls.
+   */
+  s._resolutionCreator = creator;
+});
 
 When(
   /^p1 envia paddle_input con timestamp hace (\d+) segundos \(> \d+s max\)$/,
@@ -212,7 +206,7 @@ When(
      */
     const oldNowNs = BigInt(Date.now() - parseInt(offsetStr, 10) * 1000) * 1_000_000n;
 
-const accepted = s.manager!.handleInput(
+    const accepted = s.manager!.handleInput(
       ADDRESS_P1,
       makeInput(1, 2, FIELD_HEIGHT / 2, oldNowNs),
       ws as never,
@@ -305,16 +299,13 @@ Then(
   },
 );
 
-Then(
-  /^no se cuenta el pong \(handleInput retorna false\)$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    const lastResult = s._handleInputResults[s._handleInputResults.length - 1];
-    if (lastResult !== false) {
-      throw new Error(`Expected handleInput to return false but got ${lastResult}`);
-    }
-  },
-);
+Then(/^no se cuenta el pong \(handleInput retorna false\)$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  const lastResult = s._handleInputResults[s._handleInputResults.length - 1];
+  if (lastResult !== false) {
+    throw new Error(`Expected handleInput to return false but got ${lastResult}`);
+  }
+});
 
 Then(
   /^se registra \{ event: "pong", action: "invalid-timestamp", playerId: "p1", offset: "(\d+)s" \}$/,
@@ -361,7 +352,9 @@ Then(
   function (this: BDDWorld, expectedReason: string) {
     const s = getScenario.call(this);
     if (!s._duplicateRequestId) {
-      throw new Error('No requestId was set in the When step — duplicate detection requires a requestId');
+      throw new Error(
+        'No requestId was set in the When step — duplicate detection requires a requestId',
+      );
     }
     const lastResult = s._handleInputResults[s._handleInputResults.length - 1];
     if (lastResult !== false) {
@@ -388,9 +381,7 @@ Then(
     const s = getScenario.call(this);
     const expected = parseInt(countStr, 10);
     if (s._acceptedCount !== expected) {
-      throw new Error(
-        `Expected ${expected} accepted pongs but got ${s._acceptedCount}`,
-      );
+      throw new Error(`Expected ${expected} accepted pongs but got ${s._acceptedCount}`);
     }
   },
 );
@@ -401,9 +392,7 @@ Then(
     const s = getScenario.call(this);
     const expected = parseInt(expectedStr, 10);
     if (s._acceptedCount !== expected) {
-      throw new Error(
-        `Expected p1 acceptedCount=${expected} but got ${s._acceptedCount}`,
-      );
+      throw new Error(`Expected p1 acceptedCount=${expected} but got ${s._acceptedCount}`);
     }
   },
 );
@@ -431,26 +420,23 @@ Then(
   },
 );
 
-Then(
-  /^el resolver llama resolveSkillDuelDraw\(duelId, replayHash\)$/,
-  function (this: BDDWorld) {
-    const s = getScenario.call(this);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD mock tracking requires typed access to mock.calls
-    const creator = s._resolutionCreator as {
-      resolveSkillDuelDraw: { mock: { calls: any[] } };
-      resolveSkillDuel: { mock: { calls: any[] } };
-    } | null;
-    if (!creator) {
-      throw new Error('No resolution creator recorded — check the When step');
-    }
-    if (creator.resolveSkillDuelDraw.mock.calls.length === 0) {
-      throw new Error('Expected resolveSkillDuelDraw to be called');
-    }
-    if (creator.resolveSkillDuel.mock.calls.length > 0) {
-      throw new Error('resolveSkillDuel should NOT be called for draw');
-    }
-  },
-);
+Then(/^el resolver llama resolveSkillDuelDraw\(duelId, replayHash\)$/, function (this: BDDWorld) {
+  const s = getScenario.call(this);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any — BDD mock tracking requires typed access to mock.calls
+  const creator = s._resolutionCreator as {
+    resolveSkillDuelDraw: { mock: { calls: any[] } };
+    resolveSkillDuel: { mock: { calls: any[] } };
+  } | null;
+  if (!creator) {
+    throw new Error('No resolution creator recorded — check the When step');
+  }
+  if (creator.resolveSkillDuelDraw.mock.calls.length === 0) {
+    throw new Error('Expected resolveSkillDuelDraw to be called');
+  }
+  if (creator.resolveSkillDuel.mock.calls.length > 0) {
+    throw new Error('resolveSkillDuel should NOT be called for draw');
+  }
+});
 
 Then(
   /^el resolver llama resolveSkillDuel on-chain con winnerIndex=(\d+)$/,

@@ -125,10 +125,7 @@ export class GambitCliError extends Error {
 /** Errors raised by the L2 mutation runner orchestration. */
 export class MutationRunnerError extends Error {
   constructor(
-    public readonly code:
-      | 'WORKING_TREE_DIRTY'
-      | 'RESTORE_FAILED'
-      | 'TEST_COMMAND_NOT_FOUND',
+    public readonly code: 'WORKING_TREE_DIRTY' | 'RESTORE_FAILED' | 'TEST_COMMAND_NOT_FOUND',
     message: string,
     public readonly cause?: unknown,
   ) {

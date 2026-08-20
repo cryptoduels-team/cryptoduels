@@ -15,8 +15,8 @@ export default function AccessibilityPage() {
         </h1>
         <div className="space-y-6 text-text-secondary">
           <p className="text-pretty">
-            CryptoDuels está comprometido con la accesibilidad web. Nos esforzamos por
-            cumplir las directrices WCAG 2.2 nivel AA en todas nuestras páginas.
+            CryptoDuels está comprometido con la accesibilidad web. Nos esforzamos por cumplir las
+            directrices WCAG 2.2 nivel AA en todas nuestras páginas.
           </p>
           <h2 className="font-display text-xl font-semibold text-text-primary">
             Medidas implementadas
@@ -28,9 +28,7 @@ export default function AccessibilityPage() {
             <li>Soporte para prefers-reduced-motion y prefers-reduced-transparency.</li>
             <li>Enlace de saltar al contenido principal en todas las páginas.</li>
           </ul>
-          <h2 className="font-display text-xl font-semibold text-text-primary">
-            Contacto
-          </h2>
+          <h2 className="font-display text-xl font-semibold text-text-primary">Contacto</h2>
           <p className="text-pretty">
             Si encuentras una barrera de accesibilidad, contáctanos en
             <a
@@ -39,7 +37,8 @@ export default function AccessibilityPage() {
               rel="noopener noreferrer"
               className="text-accent hover:text-accent-hover"
             >
-              {' '}nuestro GitHub{' '}
+              {' '}
+              nuestro GitHub{' '}
             </a>
             abriendo un issue con la etiqueta "accessibility".
           </p>

@@ -1,4 +1,4 @@
-# Format on Save — PostToolUse Write|Edit
+# Format on Save - PostToolUse Write|Edit
 # Auto-formats with biome for TS/JS, solhint for SOL
 
 try {
@@ -21,7 +21,7 @@ try {
       }
     }
     catch {
-      # biome not available — skip
+      # biome not available - skip
     }
   }
 
@@ -34,11 +34,11 @@ try {
       }
     }
     catch {
-      # solhint not available — skip
+      # solhint not available - skip
     }
   }
 
-  # Always return allow — formatting is informational
+  # Always return allow - formatting is informational
   $msg = if ($result.Count -gt 0) { $result -join '; ' } else { "Sin cambios de formato necesarios" }
   @{
     hookSpecificOutput = @{

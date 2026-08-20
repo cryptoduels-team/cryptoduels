@@ -3,10 +3,7 @@ export interface FeeDistribution {
   operatorFee: bigint;
 }
 
-export function distributeFees(
-  totalFee: bigint,
-  calculatedTreasuryFee: bigint,
-): FeeDistribution {
+export function distributeFees(totalFee: bigint, calculatedTreasuryFee: bigint): FeeDistribution {
   const operatorFee = totalFee - calculatedTreasuryFee;
   return {
     treasuryFee: calculatedTreasuryFee,

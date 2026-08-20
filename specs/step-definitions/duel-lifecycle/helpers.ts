@@ -24,7 +24,11 @@ export function seedVaultForDuel(
     vault.seedUsdcBalance(player1 as `0x${string}`, amount * 2n);
     vault.seedVaultBalance(player1 as `0x${string}`, amount * 2n);
   }
-  if (player2 && player2.startsWith('0x') && vault.getUsdcBalance(player2 as `0x${string}`) < amount) {
+  if (
+    player2 &&
+    player2.startsWith('0x') &&
+    vault.getUsdcBalance(player2 as `0x${string}`) < amount
+  ) {
     vault.seedUsdcBalance(player2 as `0x${string}`, amount * 2n);
     vault.seedVaultBalance(player2 as `0x${string}`, amount * 2n);
   }
@@ -48,7 +52,13 @@ export function getOrCreate(world: BDDWorld, label: string): string {
 
 /** Validate a Gherkin-captured status string against the lifecycle enum. */
 export function toDuelLifecycleStatus(value: string): DuelLifecycleStatus {
-  if (value === DuelLifecycleStatus.WAITING || value === DuelLifecycleStatus.MATCHED || value === DuelLifecycleStatus.ACTIVE || value === DuelLifecycleStatus.RESOLVED || value === DuelLifecycleStatus.CANCELLED) {
+  if (
+    value === DuelLifecycleStatus.WAITING ||
+    value === DuelLifecycleStatus.MATCHED ||
+    value === DuelLifecycleStatus.ACTIVE ||
+    value === DuelLifecycleStatus.RESOLVED ||
+    value === DuelLifecycleStatus.CANCELLED
+  ) {
     return value;
   }
   throw new Error(`Invalid duel lifecycle status "${value}"`);

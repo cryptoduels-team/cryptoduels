@@ -6,7 +6,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { access, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { GambitCliError, type Mutant } from './types.js';
@@ -78,7 +78,14 @@ export async function resolveSolc(): Promise<string | undefined> {
   if (onPath) return onPath;
 
   // Hardhat 3 caches compilers under %LOCALAPPDATA%\hardhat-nodejs\Cache\compilers-v3\...
-  const cacheRoot = path.join(homedir(), 'AppData', 'Local', 'hardhat-nodejs', 'Cache', 'compilers-v3');
+  const cacheRoot = path.join(
+    homedir(),
+    'AppData',
+    'Local',
+    'hardhat-nodejs',
+    'Cache',
+    'compilers-v3',
+  );
   const fromCache = await findSolcInCache(cacheRoot);
   if (fromCache) return fromCache;
   return undefined;

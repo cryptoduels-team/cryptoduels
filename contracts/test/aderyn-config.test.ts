@@ -4,10 +4,11 @@
  *
  * See: .opencode/skills/aderyn-analysis/SKILL.md
  */
-import { describe, it } from 'node:test';
+
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { describe, it } from 'node:test';
 
 const ADERYN_TOML_PATH = resolve(import.meta.dirname ?? '.', '../aderyn.toml');
 
@@ -18,10 +19,7 @@ describe('aderyn.toml', () => {
 
   it('has version = 1', () => {
     const content = readFileSync(ADERYN_TOML_PATH, 'utf-8');
-    assert.ok(
-      content.includes('version = 1'),
-      'aderyn.toml must declare version = 1',
-    );
+    assert.ok(content.includes('version = 1'), 'aderyn.toml must declare version = 1');
   });
 
   it('excludes test/, mocks/, and node_modules/', () => {

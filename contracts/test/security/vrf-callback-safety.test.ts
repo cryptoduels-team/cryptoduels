@@ -164,11 +164,7 @@ describe('Security: VRF Callback Safety', () => {
     }
     assert.equal(decoded.args.duelId, 1n, 'duelId argument mismatch');
     assert.equal(decoded.args.reqHash, reqHash, 'reqHash argument mismatch');
-    assert.equal(
-      decoded.args.status,
-      DuelStatus.CANCELLED,
-      'status argument should be CANCELLED',
-    );
+    assert.equal(decoded.args.status, DuelStatus.CANCELLED, 'status argument should be CANCELLED');
   });
 
   it('normal resolve deletes vrfRequestToDuelId (gas refund + no garbage storage)', async () => {
@@ -199,12 +195,20 @@ describe('Security: VRF Callback Safety', () => {
   it('chance duel resolve success: duel.vrfRequestHash is cleared', async () => {
     const { vault, vrfCoordinator } = await withActiveDuelFixture();
     const reqHashBefore = (await vault.read.duels([1n]))[DUEL_FIELD.vrfRequestHash];
-    assert.notEqual(reqHashBefore, `0x${'00'.repeat(32)}`, 'precondition: chance duel has non-zero reqHash');
+    assert.notEqual(
+      reqHashBefore,
+      `0x${'00'.repeat(32)}`,
+      'precondition: chance duel has non-zero reqHash',
+    );
 
     await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     const reqHashAfter = (await vault.read.duels([1n]))[DUEL_FIELD.vrfRequestHash];
-    assert.equal(reqHashAfter, `0x${'00'.repeat(32)}`, 'vrfRequestHash should be cleared on resolve');
+    assert.equal(
+      reqHashAfter,
+      `0x${'00'.repeat(32)}`,
+      'vrfRequestHash should be cleared on resolve',
+    );
   });
 
   it('chance duel cancelDuel: duel.vrfRequestHash is cleared', async () => {
@@ -213,7 +217,11 @@ describe('Security: VRF Callback Safety', () => {
     await vault.write.cancelDuel([1n], { account: player1.account });
 
     const reqHashAfter = (await vault.read.duels([1n]))[DUEL_FIELD.vrfRequestHash];
-    assert.equal(reqHashAfter, `0x${'00'.repeat(32)}`, 'vrfRequestHash should be cleared on cancel');
+    assert.equal(
+      reqHashAfter,
+      `0x${'00'.repeat(32)}`,
+      'vrfRequestHash should be cleared on cancel',
+    );
   });
 
   it('chance duel emergencyCancel: duel.vrfRequestHash is cleared', async () => {
@@ -223,7 +231,11 @@ describe('Security: VRF Callback Safety', () => {
     await vault.write.emergencyCancel([1n], { account: operator.account });
 
     const reqHashAfter = (await vault.read.duels([1n]))[DUEL_FIELD.vrfRequestHash];
-    assert.equal(reqHashAfter, `0x${'00'.repeat(32)}`, 'vrfRequestHash should be cleared on emergencyCancel');
+    assert.equal(
+      reqHashAfter,
+      `0x${'00'.repeat(32)}`,
+      'vrfRequestHash should be cleared on emergencyCancel',
+    );
   });
 
   it('CEI order: DuelResolved emits BEFORE FeesAccumulated on chance duel', async () => {

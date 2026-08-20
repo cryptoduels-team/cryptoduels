@@ -12,21 +12,9 @@
  *   debits or skips a safeTransfer must fail here before reaching production.
  */
 
-import {
-  type Address,
-  createWalletClient,
-  formatUnits,
-  type Hex,
-  http,
-  nonceManager,
-} from 'viem';
+import { type Address, createWalletClient, formatUnits, type Hex, http, nonceManager } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import {
-  erc20Abi,
-  vaultBalancesAbi,
-  vaultDepositAbi,
-  vaultWithdrawAbi,
-} from './chain-abis';
+import { erc20Abi, vaultBalancesAbi, vaultDepositAbi, vaultWithdrawAbi } from './chain-abis';
 import {
   getFeeReceiversFromVault,
   getSaigonAddresses,
@@ -294,4 +282,3 @@ export async function assertInvariantPreservedSince(
     );
   }
 }
-

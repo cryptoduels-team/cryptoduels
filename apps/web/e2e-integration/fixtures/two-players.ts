@@ -11,8 +11,14 @@
  * the page loads.
  */
 
-import { test as base, type BrowserContext, type Page } from '@playwright/test';
-import { injectWallet, PLAYER_A, PLAYER_B, resetBridgeApproval, type TestPlayer } from './wallet-mock';
+import { type BrowserContext, test as base, type Page } from '@playwright/test';
+import {
+  injectWallet,
+  PLAYER_A,
+  PLAYER_B,
+  resetBridgeApproval,
+  type TestPlayer,
+} from './wallet-mock';
 import { interceptWebSocket } from './ws-interceptor';
 
 type PlayerHandle = {
@@ -39,7 +45,6 @@ const BRIDGE_PORT_B = 8902;
 
 export const test = base.extend<Fixtures>({
   playerA: async ({ browser }, use) => {
-     
     const context = await browser.newContext();
     // Reset bridge approval BEFORE any page navigation. The wallet-bridge
     // sidecar runs once per session, so its `hasUserApproved` state persists
@@ -55,7 +60,6 @@ export const test = base.extend<Fixtures>({
     await context.close();
   },
   playerB: async ({ browser }, use) => {
-     
     const context = await browser.newContext();
     await resetBridgeApproval(BRIDGE_PORT_B);
     await interceptWebSocket(context);

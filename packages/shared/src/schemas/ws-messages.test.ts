@@ -1,118 +1,124 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest';
 import {
-  BigIntDecimal,
-  WsEnvelopeSchema,
   AuthMessageSchema,
-  QueueJoinSchema,
+  BigIntDecimal,
   InboundMessageSchema,
   parseInboundMessage,
-} from './ws-messages.js'
+  QueueJoinSchema,
+  WsEnvelopeSchema,
+} from './ws-messages.js';
 
 describe('BigIntDecimal', () => {
   it('accepts valid decimal integer string', () => {
-    expect(BigIntDecimal.parse('123')).toBe('123')
-  })
+    expect(BigIntDecimal.parse('123')).toBe('123');
+  });
 
   it('accepts large uint256', () => {
-    expect(BigIntDecimal.parse('115792089237316195423570985008687907853269984665640564039457584007913129639935')).toBeDefined()
-  })
+    expect(
+      BigIntDecimal.parse(
+        '115792089237316195423570985008687907853269984665640564039457584007913129639935',
+      ),
+    ).toBeDefined();
+  });
 
   it('rejects hex strings', () => {
-    expect(() => BigIntDecimal.parse('0xabc')).toThrow()
-  })
+    expect(() => BigIntDecimal.parse('0xabc')).toThrow();
+  });
 
   it('rejects negative numbers', () => {
-    expect(() => BigIntDecimal.parse('-1')).toThrow()
-  })
+    expect(() => BigIntDecimal.parse('-1')).toThrow();
+  });
 
   it('rejects floats', () => {
-    expect(() => BigIntDecimal.parse('1.5')).toThrow()
-  })
+    expect(() => BigIntDecimal.parse('1.5')).toThrow();
+  });
 
   it('rejects empty string', () => {
-    expect(() => BigIntDecimal.parse('')).toThrow()
-  })
-})
+    expect(() => BigIntDecimal.parse('')).toThrow();
+  });
+});
 
 describe('WsEnvelopeSchema', () => {
   it('validates minimal envelope with type', () => {
-    const result = WsEnvelopeSchema.safeParse({ type: 'auth:siwe' })
-    expect(result.success).toBe(true)
-  })
+    const result = WsEnvelopeSchema.safeParse({ type: 'auth:siwe' });
+    expect(result.success).toBe(true);
+  });
 
   it('strips unknown keys', () => {
-    const result = WsEnvelopeSchema.parse({ type: 'test', extra: 'ignored' })
-    expect(result).not.toHaveProperty('extra')
-  })
+    const result = WsEnvelopeSchema.parse({ type: 'test', extra: 'ignored' });
+    expect(result).not.toHaveProperty('extra');
+  });
 
   it('rejects missing type', () => {
-    expect(WsEnvelopeSchema.safeParse({}).success).toBe(false)
-  })
-})
+    expect(WsEnvelopeSchema.safeParse({}).success).toBe(false);
+  });
+});
 
 describe('AuthMessageSchema', () => {
   it('validates auth:siwe message', () => {
     const result = AuthMessageSchema.safeParse({
       type: 'auth:siwe',
       payload: { message: 'siwe message', signature: '0xabc' },
-    })
-    expect(result.success).toBe(true)
-  })
+    });
+    expect(result.success).toBe(true);
+  });
 
   it('rejects empty payload', () => {
-    expect(AuthMessageSchema.safeParse({ type: 'auth:siwe', payload: {} }).success).toBe(false)
-  })
-})
+    expect(AuthMessageSchema.safeParse({ type: 'auth:siwe', payload: {} }).success).toBe(false);
+  });
+});
 
 describe('QueueJoinSchema', () => {
   it('validates queue:join with tier', () => {
     const result = QueueJoinSchema.safeParse({
       type: 'queue:join',
       payload: { tier: 1 },
-    })
-    expect(result.success).toBe(true)
-  })
+    });
+    expect(result.success).toBe(true);
+  });
 
   it('rejects tier out of range', () => {
-    expect(QueueJoinSchema.safeParse({ type: 'queue:join', payload: { tier: 7 } }).success).toBe(false)
-  })
-})
+    expect(QueueJoinSchema.safeParse({ type: 'queue:join', payload: { tier: 7 } }).success).toBe(
+      false,
+    );
+  });
+});
 
 describe('InboundMessageSchema', () => {
   it('discriminates auth:siwe', () => {
     const result = InboundMessageSchema.safeParse({
       type: 'auth:siwe',
       payload: { message: 'test', signature: '0xabc' },
-    })
-    expect(result.success).toBe(true)
-    if (result.success) expect(result.data.type).toBe('auth:siwe')
-  })
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('auth:siwe');
+  });
 
   it('discriminates queue:join', () => {
     const result = InboundMessageSchema.safeParse({
       type: 'queue:join',
       payload: { tier: 1 },
-    })
-    expect(result.success).toBe(true)
-    if (result.success) expect(result.data.type).toBe('queue:join')
-  })
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('queue:join');
+  });
 
   it('rejects unknown type', () => {
-    expect(InboundMessageSchema.safeParse({ type: 'unknown:type' }).success).toBe(false)
-  })
-})
+    expect(InboundMessageSchema.safeParse({ type: 'unknown:type' }).success).toBe(false);
+  });
+});
 
 describe('parseInboundMessage', () => {
   it('returns success result for valid message', () => {
     const result = parseInboundMessage({
       type: 'queue:join',
       payload: { tier: 1 },
-    })
-    expect(result.ok).toBe(true)
-  })
+    });
+    expect(result.ok).toBe(true);
+  });
 
   it('returns error result for invalid message', () => {
-    const result = parseInboundMessage({ type: 'invalid' })
-    expect(result.ok).toBe(false)
-  })
-})
+    const result = parseInboundMessage({ type: 'invalid' });
+    expect(result.ok).toBe(false);
+  });
+});

@@ -4,7 +4,7 @@
 
 | Estado | Escenarios Totales | Prioridad |
 |--------|-------------------|-----------|
-| ✅ COMPLETADO | 381 | Auth, Wallet, Duel, Matchmaking, Blockchain, WS, Monitoring |
+| ✅ COMPLETADO | 401 | Auth, Wallet, Duel, Matchmaking, Blockchain, WS, Monitoring, Chess |
 
 ## Fases por Prioridad
 
@@ -22,13 +22,13 @@
 
 | Métrica | Valor |
 |---------|-------|
-| Feature files | 46 (auth: 7, duel-lifecycle: 5, matchmaking: 10, game-resolution: 5, ws-core: 6, events: 5, monitoring: 6, duel-matching: 1, saga-circuit-breaker: 1) |
-| Escenarios totales | 381 (378 scenarios + 3 scenario outlines) |
-| Escenarios pasando | 381 |
-| Escenarios skipping pasos | 0 |
-| Escenarios totales en report | 381 |
-| Steps totales | 2699 |
-| Steps passing | 2691 (99.7%) |
+| Feature files | 48 (auth: 7, duel-lifecycle: 5, matchmaking: 10, game-resolution: 6, ws-core: 6, events: 5, monitoring: 6, duel-matching: 1, saga-circuit-breaker: 1) |
+| Escenarios totales | 406 (401 + 5 chess cross-player que usaban BDD fallback) |
+| Escenarios pasando | 406 |
+| Escenarios con @skip @vittest | 0 |
+| Escenarios totales en report | 406 |
+| Steps totales | 2904 |
+| Steps passing | 2904 (100%) |
 | Step definitions | Modular por dominio: `step-definitions/01-auth/`, `step-definitions/02-duel-lifecycle/`, `step-definitions/matchmaking/`, `step-definitions/game-resolution/`, `step-definitions/websocket-core/`, `step-definitions/events/`, `step-definitions/monitoring-reliability/` (101 archivos .ts, 50+ steps implementados) |
 | Infrastructure tasks | 10/13 completadas (Tasks 4, 7, 11 pending) |
 | Unit test files | 1192+ |
@@ -44,8 +44,8 @@
 | 04-game-resolution | 25 | ~200 | 100% | ✅ 100% |
 | 05-ws-protocol | 65 | ~350 | 100% | ✅ 100% |
 | 06-blockchain-events | 16 | ~130 | 100% | ✅ 100% |
-| 07-monitoring-reliability | 38 | ~280 | ~96% (2 skip) | ✅ 96% |
-| **Total** | **381** | **2699** | **381** | **100%** |
+| 07-monitoring-reliability | 38 | ~280 | 100% | ✅ 100% |
+| **Total** | **406** | **2904** | **406** | **100%** |
 
 ## Estado de las Fases
 
@@ -75,8 +75,9 @@
 - Prize calculation: pot, fee (per-tenant BPS), prize = pot - fee
 - Prize distribution: VRF callback resolution, mockResolve, 97-3 split, draw 50/50
 - Pong: ticker state, resolution, sudden death
-- Chess BDD: 21 escenarios en `chess-resolution.feature` cubren reglas de negocio (checkmate, stalemate, anti-cheat, on-chain flow)
+- Chess BDD: 26 escenarios en `chess-resolution.feature` cubren reglas de negocio (checkmate, stalemate, anti-cheat, on-chain flow, draw_agreement, cross-accept, double_resign, engine_detection, timing_detection, multi_game_flagging, post_game_analysis, forfeiture)
 - Doble capa: BDD verifica reglas del negocio, Vitest en `apps/worker/src/chess/` verifica implementación (112 tests en 15 archivos)
+- 5 chess cross-player scenarios fijados con BDD state fallbacks (parsePayloadSpec robusto + P1/P2 fallbacks)
 
 ### 05-ws-protocol: ✅ COMPLETADO (65 Sc, ~350 St, 100%)
 - 6 feature files: client messages, server messages, heartbeat, rate-limiting, validation, session management
@@ -93,13 +94,13 @@
 - Redis pub/sub for multi-instance worker coordination
 - State reconciliation after reorg
 
-### 07-monitoring-reliability: ✅ COMPLETADO (~38 Sc, ~280 St, ~96%)
+### 07-monitoring-reliability: ✅ COMPLETADO (~38 Sc, ~280 St, 100%)
 - 6 feature files: health checks, graceful shutdown, circuit breaker, retry, saga circuit breaker, balance monitor
 - Circuit breaker: 3 failures in 30s → open state
 - Graceful shutdown: signal handling, drain connections, flush nonces
 - Retry with exponential backoff
 - Balance monitor: 5-min accounting invariant check
-- 2 scenarios con pasos skipped (RPC failure graceful handling, logout cleanup)
+- 0 scenarios con pasos skipped — todos ejecutables y verificando producción real
 
 ## Cómo Usar
 

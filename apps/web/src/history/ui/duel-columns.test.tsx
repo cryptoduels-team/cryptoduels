@@ -5,7 +5,7 @@
  * unknown gameId fallback, won/lost styling, valid/invalid txHash, etc.).
  */
 
-import { stockFeatures, useTable, flexRender } from '@tanstack/react-table';
+import { flexRender, stockFeatures, useTable } from '@tanstack/react-table';
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DuelRecord } from '@/history/data/types';

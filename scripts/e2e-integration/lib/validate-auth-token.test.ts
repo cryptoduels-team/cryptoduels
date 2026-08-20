@@ -23,10 +23,7 @@ import { test } from 'node:test';
 import { validateAuthToken } from './validate-auth-token';
 
 test('VAT-01 returns true when Authorization header matches expected Bearer token', () => {
-  assert.equal(
-    validateAuthToken({ authorization: 'Bearer abc123' }, 'abc123'),
-    true,
-  );
+  assert.equal(validateAuthToken({ authorization: 'Bearer abc123' }, 'abc123'), true);
 });
 
 test('VAT-02 returns false when Authorization header is missing', () => {
@@ -34,15 +31,9 @@ test('VAT-02 returns false when Authorization header is missing', () => {
 });
 
 test('VAT-03 returns false when Authorization header uses wrong scheme', () => {
-  assert.equal(
-    validateAuthToken({ authorization: 'Basic abc123' }, 'abc123'),
-    false,
-  );
+  assert.equal(validateAuthToken({ authorization: 'Basic abc123' }, 'abc123'), false);
 });
 
 test('VAT-04 returns false when token does not match', () => {
-  assert.equal(
-    validateAuthToken({ authorization: 'Bearer wrong-token' }, 'abc123'),
-    false,
-  );
+  assert.equal(validateAuthToken({ authorization: 'Bearer wrong-token' }, 'abc123'), false);
 });

@@ -28,7 +28,6 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-
   return (
     <html lang="es">
       <body

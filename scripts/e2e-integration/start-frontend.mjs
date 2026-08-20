@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 /**
  * Frontend launcher for F2-P0 integration tests.
  *
@@ -15,8 +16,8 @@
  * specs (engram-#1099 superseded → root cause was env propagation here).
  */
 
-import { existsSync, readFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -91,26 +92,25 @@ const env = {
   // client. globalSetup writes the addresses without the prefix (worker
   // reads them too). Fallback to current process.env if globalSetup
   // already injected them in-memory.
-  NEXT_PUBLIC_USDC_ADDRESS:
-    integrationEnv.USDC_ADDRESS ?? process.env.USDC_ADDRESS ?? '',
-  NEXT_PUBLIC_VAULT_ADDRESS:
-    integrationEnv.VAULT_ADDRESS ?? process.env.VAULT_ADDRESS ?? '',
+  NEXT_PUBLIC_USDC_ADDRESS: integrationEnv.USDC_ADDRESS ?? process.env.USDC_ADDRESS ?? '',
+  NEXT_PUBLIC_VAULT_ADDRESS: integrationEnv.VAULT_ADDRESS ?? process.env.VAULT_ADDRESS ?? '',
 };
 
 const isWin = process.platform === 'win32';
 // Resolve `next` from the monorepo root .bin (pnpm hoists it there).
 // Direct invocation preserves env across spawn — pnpm exec wrapping can
 // drop NEXT_PUBLIC_* vars on Windows shell paths.
-const nextBin = resolve(
-  REPO_ROOT,
-  'node_modules',
-  '.bin',
-  isWin ? 'next.cmd' : 'next',
-);
+const nextBin = resolve(REPO_ROOT, 'node_modules', '.bin', isWin ? 'next.cmd' : 'next');
 
 console.log('[start-frontend] NEXT_PUBLIC_CHAIN_ID:', env.NEXT_PUBLIC_CHAIN_ID);
-console.log('[start-frontend] NEXT_PUBLIC_USDC_ADDRESS:', env.NEXT_PUBLIC_USDC_ADDRESS || '(empty — globalSetup not run?)');
-console.log('[start-frontend] NEXT_PUBLIC_VAULT_ADDRESS:', env.NEXT_PUBLIC_VAULT_ADDRESS || '(empty — globalSetup not run?)');
+console.log(
+  '[start-frontend] NEXT_PUBLIC_USDC_ADDRESS:',
+  env.NEXT_PUBLIC_USDC_ADDRESS || '(empty — globalSetup not run?)',
+);
+console.log(
+  '[start-frontend] NEXT_PUBLIC_VAULT_ADDRESS:',
+  env.NEXT_PUBLIC_VAULT_ADDRESS || '(empty — globalSetup not run?)',
+);
 
 // Build production bundle, then serve with `next start`. We use the production
 // runtime (not `next dev`) because dev mode triggers a React.StrictMode
@@ -130,7 +130,9 @@ const buildResult = spawnSync(nextBin, ['build'], {
   stdio: 'inherit',
   shell: isWin,
 });
-console.log(`[start-frontend] next build finished in ${Date.now() - buildStart}ms (status=${buildResult.status})`);
+console.log(
+  `[start-frontend] next build finished in ${Date.now() - buildStart}ms (status=${buildResult.status})`,
+);
 if (buildResult.status !== 0) {
   console.error('[start-frontend] FATAL: next build failed with status', buildResult.status);
   process.exit(buildResult.status ?? 1);

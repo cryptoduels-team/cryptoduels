@@ -14,8 +14,8 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { buildDefaultSiweMessage } from '../../support/bdd-auth-fixtures.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /**
  * When the player signs a SIWE message.
@@ -23,126 +23,111 @@ import { buildDefaultSiweMessage } from '../../support/bdd-auth-fixtures.js';
  * Production-first: registra la sesión del jugador en testCapa1.sessionManager
  * y almacena el estado de firma en authState.
  */
-When(
-  /el jugador firma SIWE$/,
-  async function (this: BDDWorld) {
-    const { sessionManager } = this.state.testCapa1 ?? { sessionManager: null };
-    if (!sessionManager) {
-      throw new Error('testCapa1.sessionManager no disponible — no se puede registrar sesión');
-    }
+When(/el jugador firma SIWE$/, async function (this: BDDWorld) {
+  const { sessionManager } = this.state.testCapa1 ?? { sessionManager: null };
+  if (!sessionManager) {
+    throw new Error('testCapa1.sessionManager no disponible — no se puede registrar sesión');
+  }
 
-    if (!this.state.player1) {
-      throw new Error('No player1 — cannot sign SIWE');
-    }
+  if (!this.state.player1) {
+    throw new Error('No player1 — cannot sign SIWE');
+  }
 
-    // Production: register player session so notifyPlayer works later
-    const { createFakeSocket } = await import('../../../apps/worker/tests/bdd-fake-ws.js');
-    const ws = createFakeSocket();
-    this.state.scenario?.registerPlayer(this.state.player1.address, ws);
+  // Production: register player session so notifyPlayer works later
+  const { createFakeSocket } = await import('../../../apps/worker/tests/bdd-fake-ws.js');
+  const ws = createFakeSocket();
+  this.state.scenario?.registerPlayer(this.state.player1.address, ws);
 
-    // Store signature state via index signature
-    this.state.siweSigned = true;
-    this.state.siweSignature = '0x' + 'ab'.repeat(65);
-  },
-);
+  // Store signature state via index signature
+  this.state.siweSigned = true;
+  this.state.siweSignature = '0x' + 'ab'.repeat(65);
+});
 
 /**
  * When the signature is verified.
  *
  * Production-first: llama al verifier real con el nonce generado.
  */
-When(
-  /se verifica la firma$/,
-  async function (this: BDDWorld) {
-    const helper = this.state.bddAuthHelper;
-    if (!helper) {
-      throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
-    }
+When(/se verifica la firma$/, async function (this: BDDWorld) {
+  const helper = this.state.bddAuthHelper;
+  if (!helper) {
+    throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
+  }
 
-    const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
-    const message = buildDefaultSiweMessage(nonce);
-    const signature = this.state.verifierSignature ?? '0x' + 'ab'.repeat(65);
+  const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
+  const message = buildDefaultSiweMessage(nonce);
+  const signature = this.state.verifierSignature ?? '0x' + 'ab'.repeat(65);
 
-    // Real verifier call: checks nonce consumption + signature validity
-    const result = await helper.verifier.verify(message, signature, nonce);
-    this.state.authResult = result;
-    this.state.signatureValid = result.success;
-    if (result.address) {
-      this.state.walletAddress = String(result.address);
-    }
+  // Real verifier call: checks nonce consumption + signature validity
+  const result = await helper.verifier.verify(message, signature, nonce);
+  this.state.authResult = result;
+  this.state.signatureValid = result.success;
+  if (result.address) {
+    this.state.walletAddress = String(result.address);
+  }
 
-    // Consume nonce for Then assertions
-    if (this.state.nonceGenerated) {
-      this.state.nonceConsumedValue = await helper.nonceManager.consume(nonce);
-    }
-  },
-);
+  // Consume nonce for Then assertions
+  if (this.state.nonceGenerated) {
+    this.state.nonceConsumedValue = await helper.nonceManager.consume(nonce);
+  }
+});
 
 /**
  * When a nonce is generated.
  *
  * Production-first: llama al NonceManager real para generar el nonce.
  */
-When(
-  /se genera un nonce$/,
-  async function (this: BDDWorld) {
-    const helper = this.state.bddAuthHelper;
-    if (!helper) {
-      throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
-    }
+When(/se genera un nonce$/, async function (this: BDDWorld) {
+  const helper = this.state.bddAuthHelper;
+  if (!helper) {
+    throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
+  }
 
-    const nonce = await helper.nonceManager.generate();
-    this.state.nonceGenerated = nonce;
-    this.state.verifierNonce = nonce;
-    this.state.nonceConsumedValue = null;
-  },
-);
+  const nonce = await helper.nonceManager.generate();
+  this.state.nonceGenerated = nonce;
+  this.state.verifierNonce = nonce;
+  this.state.nonceConsumedValue = null;
+});
 
 /**
  * When the session is consumed (single-use).
  *
  * Production-first: consume el nonce real para simular un-use.
  */
-When(
-  /se consume la sesion$/,
-  async function (this: BDDWorld) {
-    const helper = this.state.bddAuthHelper;
-    if (!helper) {
-      throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
-    }
+When(/se consume la sesion$/, async function (this: BDDWorld) {
+  const helper = this.state.bddAuthHelper;
+  if (!helper) {
+    throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
+  }
 
-    if (this.state.nonceGenerated) {
-      this.state.nonceConsumedValue = await helper.nonceManager.consume(this.state.nonceGenerated);
-    }
-  },
-);
+  if (this.state.nonceGenerated) {
+    this.state.nonceConsumedValue = await helper.nonceManager.consume(this.state.nonceGenerated);
+  }
+});
 
 /**
  * When an expired token is rejected.
  *
  * Production-first: marca el estado como expirado y llama al verifier real.
  */
-When(
-  /se rechaza expirado$/,
-  async function (this: BDDWorld) {
-    const helper = this.state.bddAuthHelper;
-    if (!helper) {
-      throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
-    }
+When(/se rechaza expirado$/, async function (this: BDDWorld) {
+  const helper = this.state.bddAuthHelper;
+  if (!helper) {
+    throw new Error('bddAuthHelper no disponible — run @auth-siwe Before hook first');
+  }
 
-    this.state.siweExpired = true;
+  this.state.siweExpired = true;
 
-    // Build expired message and verify — the verifier will reject due to time check
-    const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
-    const message = buildDefaultSiweMessage(nonce);
-    const signature = this.state.verifierSignature ?? '0x' + 'ab'.repeat(65);
+  // Build expired message and verify — the verifier will reject due to time check
+  const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
+  const message = buildDefaultSiweMessage(nonce);
+  const signature = this.state.verifierSignature ?? '0x' + 'ab'.repeat(65);
 
-    const result = await helper.verifier.verify(message, signature, nonce);
-    this.state.authResult = result;
-    this.state.lastErrorCode = 'MESSAGE_EXPIRED';
-    this.state.lastHttpStatus = 401;
-  },
-);
+  const result = await helper.verifier.verify(message, signature, nonce);
+  this.state.authResult = result;
+  this.state.lastErrorCode = 'MESSAGE_EXPIRED';
+  this.state.lastHttpStatus = 401;
+});
 
 /**
  * When the player deposits X USDC via vault.deposit(Xn).
@@ -152,7 +137,8 @@ When(
   async function (this: BDDWorld, _amountUsdc: string, amountSatoshis: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = this.state.player1?.address as `0x${string}` || ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const addr =
+      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
     try {
       await vault.deposit(BigInt(amountSatoshis.replace(/_/g, '')), addr);
       this.state.depositResult = { success: true };
@@ -162,16 +148,12 @@ When(
   },
 );
 
-
 /**
  * When a player tries to deposit Mainnet USDC on Ronin Vault.
  */
-When(
-  /el jugador intenta depositar en Vault Ronin USDC del Mainnet$/,
-  function (this: BDDWorld) {
-    // Attempt deposit with wrong chain USDC
-  },
-);
+When(/el jugador intenta depositar en Vault Ronin USDC del Mainnet$/, function (this: BDDWorld) {
+  // Attempt deposit with wrong chain USDC
+});
 
 /**
  * When a player deposits CCIP bridged USDC.
@@ -181,7 +163,8 @@ When(
   async function (this: BDDWorld, _amount: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = this.state.player1?.address as `0x${string}` || ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const addr =
+      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
     try {
       await vault.deposit(BigInt(_amount) * 1_000_000n, addr);
       this.state.depositResult = { success: true };
@@ -199,7 +182,8 @@ When(
   async function (this: BDDWorld, _amount: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = this.state.player1?.address as `0x${string}` || ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const addr =
+      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
     try {
       await vault.deposit(BigInt(_amount) * 1_000_000n, addr);
       this.state.depositResult = { success: true };
@@ -270,7 +254,10 @@ When(
     if (!this.state.player1) throw new Error('No player1 set');
     const vault = this.state.worker.vault;
     try {
-      await vault.withdraw(BigInt(amountUsdcStr) * 1_000_000n, this.state.player1.address as `0x${string}`);
+      await vault.withdraw(
+        BigInt(amountUsdcStr) * 1_000_000n,
+        this.state.player1.address as `0x${string}`,
+      );
       this.state.withdrawResult = { success: true };
     } catch (error) {
       this.state.withdrawResult = { success: false, error };
@@ -285,7 +272,10 @@ When(
     if (!this.state.player1) throw new Error('No player1 set');
     const vault = this.state.worker.vault;
     try {
-      await vault.withdraw(BigInt(amountUsdcStr) * 1_000_000n, this.state.player1.address as `0x${string}`);
+      await vault.withdraw(
+        BigInt(amountUsdcStr) * 1_000_000n,
+        this.state.player1.address as `0x${string}`,
+      );
       this.state.withdrawResult = { success: true };
     } catch (error) {
       this.state.withdrawResult = { success: false, error };
@@ -298,15 +288,12 @@ When(
 /**
  * When the player deposits 1 satoshi (1n).
  */
-When(
-  /el jugador deposita 1 satoshi via vault\.deposit\(1n\)\s*$/,
-  async function (this: BDDWorld) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    if (!this.state.player1) throw new Error('No player1 set');
-    const vault = this.state.worker.vault;
-    await vault.deposit(1n, this.state.player1.address as `0x${string}`);
-  },
-);
+When(/el jugador deposita 1 satoshi via vault\.deposit\(1n\)\s*$/, async function (this: BDDWorld) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  if (!this.state.player1) throw new Error('No player1 set');
+  const vault = this.state.worker.vault;
+  await vault.deposit(1n, this.state.player1.address as `0x${string}`);
+});
 
 /**
  * When the player deposits max precision (max_uint256).
@@ -337,15 +324,12 @@ When(
 /**
  * When the player deposits 0.000001 USDC (1 wei satoshi).
  */
-When(
-  /el jugador deposita 0\.000001 USDC \(1 wei satoshi\)\s*$/,
-  async function (this: BDDWorld) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    if (!this.state.player1) throw new Error('No player1 set');
-    const vault = this.state.worker.vault;
-    await vault.deposit(1n, this.state.player1.address as `0x${string}`);
-  },
-);
+When(/el jugador deposita 0\.000001 USDC \(1 wei satoshi\)\s*$/, async function (this: BDDWorld) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  if (!this.state.player1) throw new Error('No player1 set');
+  const vault = this.state.worker.vault;
+  await vault.deposit(1n, this.state.player1.address as `0x${string}`);
+});
 
 /**
  * When the player tries to deposit without approve.
@@ -361,7 +345,10 @@ When(
     }
     const vault = this.state.worker.vault;
     try {
-      await vault.deposit(BigInt(amountUsdcStr) * 1_000_000n, this.state.player1.address as `0x${string}`);
+      await vault.deposit(
+        BigInt(amountUsdcStr) * 1_000_000n,
+        this.state.player1.address as `0x${string}`,
+      );
       this.state.depositResult = { success: true };
     } catch (error) {
       this.state.depositResult = { success: false, error };
@@ -375,7 +362,10 @@ When(
 When(
   /el on-chain event listener detecta el evento Deposit\(([^,]+), (\d[\d_]*)n, (\d+)\)$/,
   function (this: BDDWorld, _player: string, _amount: string, _block: string) {
-    (this.state as Record<string, unknown>).depositEventDetected = { amount: _amount, block: _block };
+    (this.state as Record<string, unknown>).depositEventDetected = {
+      amount: _amount,
+      block: _block,
+    };
   },
 );
 
@@ -410,7 +400,8 @@ When(
   async function (this: BDDWorld, _amountUsdc: string, amountSatoshis: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = this.state.player1?.address as `0x${string}` || ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const addr =
+      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
     try {
       await vault.deposit(BigInt(amountSatoshis.replace(/_/g, '')), addr);
       this.state.depositResult = { success: true };
@@ -443,7 +434,8 @@ When(
     }
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = this.state.player1?.address as `0x${string}` || ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const addr =
+      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
     try {
       await vault.deposit(BigInt(amountUsdcStr) * 1_000_000n, addr);
       this.state.depositResult = { success: true };
@@ -468,12 +460,9 @@ When(
  * When the UI queries allowance post deposit.
  * Matches: auth-deposit.feature "la UI consulta allowance(PLAYER_ADDRESS, VAULT_ADDRESS) post deposit"
  */
-When(
-  /la UI consulta allowance\([^)]+\) post deposit$/,
-  function (this: BDDWorld) {
-    this.state.allowanceQueried = true;
-  },
-);
+When(/la UI consulta allowance\([^)]+\) post deposit$/, function (this: BDDWorld) {
+  this.state.allowanceQueried = true;
+});
 
 /**
  * When the satoshi calculation is performed.

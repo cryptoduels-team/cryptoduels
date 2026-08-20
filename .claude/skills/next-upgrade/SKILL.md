@@ -4,3 +4,366 @@ description: Hint: [version-destino]. Actualizar Next.js siguiendo guias oficial
 disable_model_invocation: false
 ---
 
+# Actualizar Next.js (CryptoDuels)
+
+> Verificado: 2026-07-20 — Next.js 16.2.10 estable (proyecto), 16.3.0-canary.87 activo
+
+Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
+
+## Contexto del proyecto
+
+- **Next.js actual**: 16.2.10 (App Router) — version stable mas reciente
+- **React**: 19.2 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
+- **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
+- **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
+- **Proxy**: Usamos `apps/web/proxy.ts` (NO `middleware.ts`) — ya migrado por CVE-2025-29927
+- **Bundler**: Turbopack (default desde v16, config top-level en `next.config.ts`)
+- **PWA**: Serwist 9.5 (verificar compatibilidad con nueva version)
+- **Error tracking**: Sentry (`@sentry/nextjs` 10.48+ — verificar compatibilidad)
+- **Package manager**: pnpm OBLIGATORIO (NUNCA npm ni yarn)
+- **Node.js minimo**: 20.9+ (requisito Next.js 16+)
+- **Linter**: Biome 2.4 — NO usar codemod `next-lint-to-eslint-cli` (ver Notas CryptoDuels)
+
+## Versiones actuales
+
+| Componente | Version actual | Ultima estable | Canary |
+|---|---|---|---|
+| Next.js | 16.2.10 | 16.2.10 | 16.3.0-canary.87 |
+| React | 19.2.7 | 19.2.7 | — |
+| @sentry/nextjs | ^10.57.0 | ^10.57.0 | — |
+| serwist | ^9.5.11 | ^9.5.11 | — |
+| tailwindcss | 4.2.4 | 4.2.4 | — |
+
+## Instrucciones
+
+### 1. Detectar version actual
+
+Leer `apps/web/package.json` para identificar la version actual de Next.js y dependencias relacionadas (React, React DOM, @types/react, @sentry/nextjs, serwist, etc.).
+
+### 2. Consultar guia de migracion
+
+Usar Context7 o WebFetch para obtener la documentacion oficial de upgrade:
+- Codemods: https://nextjs.org/docs/app/guides/upgrading/codemods
+- Guias por version (ajustar segun corresponda):
+  - https://nextjs.org/docs/app/guides/upgrading/version-16
+  - https://nextjs.org/docs/app/guides/upgrading/version-15
+
+### 3. Determinar ruta de actualizacion
+
+Identificar que pasos de migracion aplican segun la version actual. Para saltos de version mayor, actualizar incrementalmente (ej: 15 -> 16 -> futuras).
+
+### 4. Ejecutar codemods primero
+
+Next.js proporciona codemods para automatizar breaking changes. Desde Next.js **16.1.0+** existe el comando integrado:
+
+```bash
+# Comando integrado (Next.js 16.1.0+) — preferido
+cd apps/web && pnpm next upgrade [revision]
+```
+
+```bash
+# Fallback / version pre-16.1 — usar @next/codemod CLI
+pnpm dlx @next/codemod@latest upgrade [revision]
+```
+
+Revisiones disponibles: `patch`, `minor`, `major`, dist tag (`latest`, `canary`, `rc`), o version especifica (ej: `17`). Default: `minor` para versiones stable.
+
+Flags utiles:
+- `--dry` — dry-run, no edita codigo
+- `--print` — muestra diff
+- `--verbose` — output detallado durante upgrade
+
+> **Smart upgrade**: si la version target es igual o menor a la actual, el comando termina sin cambios. Durante el upgrade puede pedir elegir que codemods aplicar y si correr codemods de React 19.
+
+Codemods relevantes para v16+:
+- `middleware-to-proxy` — Migra middleware.ts a proxy.ts (YA APLICADO en CryptoDuels)
+- `next-async-request-api` — Migra `cookies()`, `headers()`, `draftMode()` y `params`/`searchParams` a async (await o `React.use()`)
+- `remove-unstable-prefix` — Elimina prefijo `unstable_` de APIs estabilizadas (cacheTag, cacheLife, after)
+- `remove-experimental_ppr` — Elimina Route Segment Config `experimental_ppr`
+- `next-experimental-turbo-to-turbopack` — Mueve config de `experimental.turbo` a `turbopack` top-level
+- `experimental-edge-to-edge` — Convierte `runtime: 'experimental-edge'` a `runtime: 'edge'`
+- `built-in-next-font` — Migra `@next/font` a `next/font` (probablemente N/A en CryptoDuels)
+- `next-lint-to-eslint-cli` — **NO USAR en CryptoDuels** (usamos Biome 2.4, no ESLint)
+
+```bash
+# Ejecutar codemod especifico
+pnpm dlx @next/codemod@latest <transform> apps/web/
+```
+
+### 4b. Generar tipos para async params (opcional)
+
+Tras migrar a async APIs, ejecutar:
+
+```bash
+cd apps/web && pnpm exec next typegen
+```
+
+Genera type helpers globales (`PageProps`, `LayoutProps`, `RouteContext`) con `params` y `searchParams` ya tipados como `Promise<...>`.
+
+### 5. Actualizar dependencias (monorepo-aware)
+
+Usar `--filter` de pnpm para actualizar solo `apps/web`:
+
+```bash
+# Next.js + React + React DOM
+pnpm --filter web add next@latest react@latest react-dom@latest
+
+# TypeScript types
+pnpm --filter web add -D @types/react@latest @types/react-dom@latest
+
+# Verificar compatibilidad de dependencias criticas
+pnpm --filter web add @sentry/nextjs@latest
+pnpm --filter web add serwist@latest @serwist/next@latest
+```
+
+**IMPORTANTE**: Despues de actualizar, ejecutar desde la raiz:
+```bash
+pnpm install
+```
+
+### 6. Revisar breaking changes
+
+Verificar cambios manuales necesarios segun la guia de upgrade:
+
+#### proxy.ts (NO middleware.ts)
+- CryptoDuels YA usa `proxy.ts` con funcion `proxy()` exportada
+- `proxy.ts` corre en **Node.js runtime** (NO Edge). `middleware.ts` deprecado pero sigue funcionando en Edge
+- Si la guia menciona cambios en middleware, aplicarlos en `apps/web/proxy.ts`
+- Verificar que `skipProxyUrlNormalize` (antes `skipMiddlewareUrlNormalize`) este correcto en `next.config.ts`
+
+#### Turbopack
+- Desde v16, Turbopack es el bundler por defecto. **`--turbopack` flag deprecated** en scripts package.json
+- Scripts package.json deben ser `next dev` / `next build` sin flags `--turbopack`/`--turbo`
+- Config DEBE estar en `turbopack` top-level. **`experimental.turbopack` no tiene efecto desde v16.2**
+- **16.2**: Server Fast Refresh por defecto (67-100% mas rapido). 400% mas rapido dev startup
+  .next/dev para dev output, .next/build para build output (separados, concurrentes)
+- **16.3 canary**: experimental React compiler support in Turbopack
+- Si necesitas seguir con Webpack: `next build --webpack` (opt-out)
+- `next dev` ya no carga `next.config.ts` dos veces (antes lo hacia dev command + server)
+
+#### React Compiler (estable en v16)
+- React Compiler **1.0 estable** — `reactCompiler: true` es top-level en `next.config.ts`
+- **16.3 canary**: `experimental.useExperimentalReact` para optar al canal experimental de React
+- El compiler reemplaza `useMemo`/`useCallback` — NO agregar manualmente
+
+#### FormEvent → SubmitEvent (React 19.2.10+)
+- `FormEvent` y `FormEventHandler` **deprecated** desde React 19.2.10+
+- Reemplazar `React.FormEvent<HTMLInputElement>` por `React.FormEvent<HTMLFormElement>` o `React.SubmitEvent` en handlers `onSubmit`
+- Buscar TODOS los usos de `FormEvent` en `apps/web/src/` y migrar:
+
+```tsx
+// Before (deprecated)
+const handleSubmit = (e: React.FormEvent<HTMLInputElement>) => { ... }
+
+// After
+const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => { ... }
+// O directamente:
+const handleSubmit = (e: React.SyntheticEvent) => { ... }
+```
+
+- Codemod: NO hay codemod automatico — migracion manual por archivo
+- Referencia: PR vercel/next.js#95453 (eps1lon approved, merged to canary 2026-07-03)
+
+#### Async Request APIs (v16 — sync FULL REMOVED)
+- `cookies()`, `headers()`, `draftMode()` de `next/headers` SOLO async
+- `params` y `searchParams` son `Promise<...>` en page, layout, route, default, opengraph, twitter-image, icon, apple-icon
+- Con Cache Components: **leer `cookies()`, `headers()`, `searchParams` FUERA del scope cacheado**
+- Codemod: `next-async-request-api`. Generar tipos con `pnpm exec next typegen`
+
+#### APIs estabilizadas (v16+)
+- `unstable_cacheTag` -> `cacheTag`
+- `unstable_cacheLife` -> `cacheLife`
+- `unstable_after` -> `after`
+- Ejecutar codemod `remove-unstable-prefix` si aplica
+
+#### Cache Components
+- `experimental.dynamicIO` y `experimental.useCache` **DEPRECADOS en v16** -> `cacheComponents: true`
+- `experimental.ppr` ELIMINADO — PPR vive bajo Cache Components
+- Migra `export const revalidate = 60` a `"use cache"` + `cacheLife()`
+- Sin `cacheComponents`, `revalidate` sigue funcionando
+
+**Adopcion incremental** (guia oficial migracion a Cache Components):
+1. **Habilitar flag**: `cacheComponents: true` en `next.config.ts`
+2. **Opt-out por ruta**: `instant = false` en `use cache` para rutas que no estan listas, O usar codemod `cache-components-instant-false` para opt-out automatico
+3. **Corregir sync IO**: `throwIfSyncIOUsed` corre antes de `instant = false` — el sync IO es un ERROR de build unconditional (NO puede ser deferred). Fijar: mover la llamada a request time via `<Suspense>` + `connection()` o Client Component
+4. **Convertir ruta por ruta**: dejar que los errores de desarrollo guien que cambiar — uncached data → `use cache` con `cacheLife`, runtime data → `<Suspense>`
+- `generateStaticParams` debe retornar al menos un param (empty array → error de build)
+- `unstable_noStore`/`noStore()` — no necesario, nada se cachea sin `use cache`, remover llamadas
+- `runtime = 'edge'` — no soportado con Cache Components (requiere Node.js)
+- Referencia: PR vercel/next.js#95325 (aurorascharff → icyJoseph, merged to canary 2026-07-10)
+
+#### `revalidateTag` requiere segundo argumento (BREAKING en v16)
+- Antes: `revalidateTag('user-123')`
+- Ahora: `revalidateTag('user-123', 'default')` — segundo arg es perfil de `cacheLife`
+- Buscar TODOS los usos de `revalidateTag` y agregar el perfil
+
+#### `revalidateTag`, `updateTag`, `refresh` (v16 APIs establecidas)
+- `updateTag()` — nuevo API solo Server Actions para read-your-writes (expira + refresca en el mismo request)
+- `refresh()` — nuevo API para refresh del router client desde Server Action
+- `revalidateTag()` sin segundo arg → TypeScript error (deprecated)
+
+#### Image config — cambios en v16
+- `images.domains` **DEPRECADO** -> usar `images.remotePatterns`
+- `images.minimumCacheTTL`: 60s -> **14400s (4h)**
+- `images.qualities`: antes "todos" -> ahora **`[75]`** unicamente
+- `images.localPatterns.search`: nueva config v16 — requerida si usas imagenes locales con query strings
+- `images.dangerouslyAllowLocalIP`: nueva flag — local IPs bloqueadas por seguridad
+- `images.maximumRedirects`: maximo 3 redirects (antes ilimitado)
+
+#### Immutable static assets (config: `supportsImmutableAssets`)
+- **Nuevos assets en deploy** (next build, generados) son inmutables por defecto — nunca expiran con cache-Control, se sirven con fingerprinting via hash de contenido
+- **Ejecutable**: activar `supportsImmutableAssets: true` en `next.config.ts` si el platform/adapter lo soporta (Vercel por defecto lo tiene)
+- **Impacto**: los assets generados por build (`_next/static/...`) se pueden servir con `Cache-Control: public, max-age=31536000, immutable` sin riesgo de stale content
+- **Adaptadores**: verificar si el adapter/platform de hosting soporta el header `immutable`. Vercel = automatic. Hosting propio = configurar headers en CDN/proxy
+- **Assets de desarrollador**: NO afectados — dev sigue con invalidacion inmediata
+- **Referencia**: PR vercel/next.js#95348 (mischnic → icyJoseph/lukesandberg/sokra, merged to canary 2026-07-10)
+
+#### Removed en v16
+- `next lint` (interno) — usar Biome/ESLint CLI directamente. Build ya NO ejecuta lint. **CryptoDuels usa Biome, verificar package.json**
+- AMP completo
+- Legacy runtime configs (`serverRuntimeConfig`, `publicRuntimeConfig`)
+- `experimental.ppr` flag
+- `experimental.dynamicIO` / `experimental.useCache`
+- `unstable_rootParams()`
+- `next/legacy/image` component (deprecated, usar `next/image`)
+- Node.js < 20.9
+- `experimental.adapterPath` → `adapterPath` (stable en 16.2)
+- `devIndicators.appIsrStatus`, `devIndicators.buildActivity`, `devIndicators.buildActivityPosition`
+- `size` y `First Load JS` metrics de `next build` output
+
+### 7. Verificar configuracion next.config.ts
+
+Revisar `apps/web/next.config.ts` para:
+- Opciones deprecadas o renombradas
+- Turbopack config en ubicacion correcta (top-level, NO `experimental.turbopack`)
+- `skipProxyUrlNormalize` si se usaba `skipMiddlewareUrlNormalize`
+- Compatibilidad con React Compiler config
+- `images.domains` migrado a `images.remotePatterns`
+
+> **NOTA CRITICA**: Si `next.config.ts` tiene un bloque `webpack:` (como el actual de CryptoDuels para WalletConnect transitive deps), esto es **deprecated** en v16. Funciona via escape hatch `next dev --webpack`, pero la migracion larga plazo es eliminarlo. No romperia el build, pero genera warnings.
+
+### 8. Verificar Turborepo pipeline
+
+Desde la raiz del monorepo:
+
+```bash
+# Build completo para detectar errores
+pnpm turbo run build --filter=web
+
+# Si hay shared packages afectados
+pnpm turbo run build
+
+# Limpiar cache de Turbo si hay problemas
+pnpm turbo run build --force --filter=web
+```
+
+### 9. Testing post-upgrade
+
+```bash
+# Build de produccion
+cd apps/web && pnpm run build
+
+# Dev server
+cd apps/web && pnpm run dev
+
+# Lint (Biome, no ESLint)
+cd apps/web && pnpm run lint
+```
+
+Verificar manualmente:
+- Flujo completo: connect wallet -> deposit -> duel -> withdraw
+- PWA: service worker registra correctamente
+- Sentry: errores se capturan
+- proxy.ts: headers CSP, redirects funcionan
+- Tailwind v4: estilos no rotos (tokens custom en `globals.css`)
+- Server Fast Refresh (16.2+): HMR de Server Components funciona sin loops
+
+### 10. Verificar dependencias del ecosystem
+
+Despues de actualizar Next.js, verificar compatibilidad de:
+- `@sentry/nextjs` — Puede necesitar version especifica para Next.js nuevo
+- `serwist` / `@serwist/next` — PWA service worker
+- `@sky-mavis/tanto-widget` — Wallet connection (Ronin)
+- `wagmi` / `viem` — Web3 (verificar peer deps)
+- `babel-plugin-react-compiler` — React Compiler
+- `@vercel/analytics` / `@vercel/speed-insights` — Analytics
+
+## Notas CryptoDuels
+
+- **NUNCA usar npm o yarn** — siempre `pnpm add`, `pnpm dlx`, `pnpm --filter`
+- **proxy.ts ya existe** — no crear middleware.ts, no ejecutar codemod `middleware-to-proxy`
+- **Tailwind v4.2.4 pinned** — no actualizar Tailwind sin validar tokens custom y `@theme` inline
+- **React Compiler activo (1.0 estable)** — no agregar `useMemo`/`useCallback` manuales post-upgrade
+- **Monorepo** — cambios en `packages/shared/` pueden afectar `apps/worker/` tambien
+- **Biome 2.4** — CryptoDuels usa Biome, NO ESLint. **NO ejecutar codemod `next-lint-to-eslint-cli`**. Verificar package.json: `"lint": "next lint"` → cambiar a Biome CLI directo (`next lint` removed en v16)
+- **Script dev: quitar `--turbopack`** — `next dev --turbopack` deprecated, usar `next dev` (Turbopack por defecto desde v16). Mismo para `next build`.
+- **Build outputs separados**: `.next/dev` (dev) y `.next/build` (build) concurrentes desde v16
+- **`revalidateTag` segundo arg** — buscar TODOS los usos en `apps/web/` y `packages/shared/`
+- **Image config** — verificar `next.config.ts` tras upgrade: defaults nuevos (`minimumCacheTTL` 4h, `qualities: [75]`)
+- **Async params/searchParams** — todas las `page.tsx` y `route.ts` con dynamic segments deben usar `await params`. Generar tipos con `pnpm exec next typegen`
+- **`experimental.turbopack` no tiene efecto en 16.2** — si existe en `next.config.ts`, moverlo a top-level `turbopack`
+- **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero
+- **Version minima de seguridad: 16.2.6** — 12 CVEs parcheados (mayo 2026), incluyendo SSRF critico (CVE-2026-44578) y middleware bypass. NO usar versiones anteriores de 16.x
+- **webpack key en next.config.ts** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next build --webpack` pero la migracion larga plazo es eliminarlo
+- **Scroll behavior** — Next.js 16 ya no override scroll-behavior. Si necesitas scroll instant en navigation, agregar `data-scroll-behavior="smooth"` a `<html>`
+- **Parallel routes** — todos los slots requieren `default.js`. Builds fallan si no existe
+- **Image `imageSizes: [16]` removed** — si se necesitan, agregar `[50, 75, 100]` en config
+- **FormEvent → SubmitEvent** — buscar TODOS los `FormEvent` en `apps/web/src/` y migrar a `FormEvent<HTMLFormElement>` o `SubmitEvent`. No hay codemod automatico. React 19.2.10+ marca como deprecated.
+- **Immutable static assets** — verificar si el hosting soporta `supportsImmutableAssets`. Vercel = automatic. Hosting propio = configurar headers CDN.
+
+## Seguridad — patch obligatorio 16.2.6
+
+Mayo 2026: 12 vulnerabilidades parcheadas. Versiones anteriores de 16.x NO reciben backport.
+
+| CVE | Severidad | Descripcion |
+|-----|-----------|-------------|
+| CVE-2026-44578 | Critical | SSRF via WebSocket upgrade (solo self-hosted) |
+| CVE-2026-44574 | High | Dynamic route param injection / middleware bypass |
+| CVE-2026-44575 | High | App Router segment-prefetch middleware bypass |
+| CVE-2026-44573 | High | Pages Router i18n default-locale path bypass |
+| CVE-2026-44581 | Moderate | XSS en apps con CSP nonces |
+| CVE-2026-23870 | High | DoS en React Server Components |
+
+**Accion**: `pnpm --filter web add next@16.2.6` y verificar que `react-server-dom-*` sea 19.2.6.
+
+## Novedades 16.3 canary (julio 2026)
+
+16.3 canary introduce mejoras significativas (pre-stable, NO usar en produccion):
+
+- **Cache Components incremental** — path oficial para migrar de forma gradual (enable → opt-out → sync IO fix → route-by-route), merged a 16 stable via PR#95325
+- **Immutable static assets** — assets generados en deploy son inmutables, merged a 16 stable via PR#95348
+- **Experimental React compiler en Turbopack** — el compiler corre dentro de Turbopack (antes solo con SWC/Babel)
+- **Partial Prefetching** — `prefetch="allow-runtime"` reemplaza `prefetch="force-runtime"` (renamed)
+- **`useExperimentalReact`** — flag para optar al canal experimental de React
+- **AGENTS.md scaffolding** — `create-next-app` genera AGENTS.md para AI agents
+- **Browser errors to terminal** — configurable via `logging.browserToTerminal`
+- **Turbopack arena allocation** — JSValues en arena, RawVc a 8 bytes, CellId a 4 bytes (menos memory)
+- **Subresource Integrity** — SRI para archivos JS
+- **`prefetchInlining` config** — control granular del prefetch
+- **TypeScript 7 experimental** — CLI backend soporta TS 7 (preparar migration si se usa)
+- **Service Workers for Pages Router** (#94923) — SWs en Pages Router via Turbopack
+- **Request Insights API** (#93978) — debugging de requests en dev
+- **`import with {type: 'text'}`** enabled por defecto en Turbopack (#95606)
+- **Experimental `chunkingHeuristics`** config (#95019)
+- **SWC v72 + Rust React compiler** (#95536) — compiler mas rapido
+- **Cache handler type validation** (#95428) — no necesita runtime asserts
+- **Build Adapters stable** — `adapterPath` stable desde 16.2 (alpha en 16.3 canary)
+
+## Comando de upgrade rapido (CryptoDuels)
+
+```bash
+# 1. Branch dedicada
+git checkout -b chore/upgrade-next-X.Y
+
+# 2. Upgrade integrado (16.1+)
+cd apps/web && pnpm next upgrade minor
+
+# 3. Generar tipos async params
+pnpm exec next typegen
+
+# 4. Lock + install desde raiz
+cd ../.. && pnpm install
+
+# 5. Build con cache limpia para detectar issues reales
+pnpm turbo run build --filter=web --force
+```

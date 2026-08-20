@@ -10,12 +10,37 @@
  */
 
 import {
-  cmdGet, cmdSet, cmdGetdel, cmdDel, cmdExists, cmdIncr,
-  cmdExpire, cmdTtl, cmdHget, cmdHset, cmdHgetall, cmdHdel, cmdHexists,
-  cmdZadd, cmdZrem, cmdZcard, cmdZscore, cmdZincrby, cmdZpopmin,
-  cmdZrevrange, cmdZrevrank, cmdZrangebyscore, cmdSadd, cmdSrem, cmdSismember, cmdScard,
-  cmdScan, cmdFlushall,
-  cmdAtomicAddPlayer, cmdAtomicPair, cmdAtomicClearDuel,
+  cmdAtomicAddPlayer,
+  cmdAtomicClearDuel,
+  cmdAtomicPair,
+  cmdDel,
+  cmdExists,
+  cmdExpire,
+  cmdFlushall,
+  cmdGet,
+  cmdGetdel,
+  cmdHdel,
+  cmdHexists,
+  cmdHget,
+  cmdHgetall,
+  cmdHset,
+  cmdIncr,
+  cmdSadd,
+  cmdScan,
+  cmdScard,
+  cmdSet,
+  cmdSismember,
+  cmdSrem,
+  cmdTtl,
+  cmdZadd,
+  cmdZcard,
+  cmdZincrby,
+  cmdZpopmin,
+  cmdZrangebyscore,
+  cmdZrem,
+  cmdZrevrange,
+  cmdZrevrank,
+  cmdZscore,
 } from './bdd-mock-redis-commands.js';
 
 export interface BDDMockRedisStore {
@@ -107,18 +132,17 @@ export function createStore(options?: MockRedisOptions): BDDMockRedisStore {
       Object.entries(options?.initialHashes ?? {}).map(([k, v]) => [k, new Map(Object.entries(v))]),
     ),
     sortedSets: new Map(
-      Object.entries(options?.initialSortedSets ?? {}).map(([k, v]) => [k, new Map(Object.entries(v))]),
+      Object.entries(options?.initialSortedSets ?? {}).map(([k, v]) => [
+        k,
+        new Map(Object.entries(v)),
+      ]),
     ),
-    sets: new Map(
-      Object.entries(options?.initialSets ?? []).map(([k, v]) => [k, new Set(v)]),
-    ),
+    sets: new Map(Object.entries(options?.initialSets ?? []).map(([k, v]) => [k, new Set(v)])),
     ttls: new Map(),
   };
 }
 
-function createRealPipeline(
-  methods: Record<string, unknown>,
-): BDDPipeline {
+function createRealPipeline(methods: Record<string, unknown>): BDDPipeline {
   const commands: Array<{ method: string; args: unknown[] }> = [];
   let execFn: (() => Promise<Array<[null, unknown] | [Error, null]>>) | null = null;
 
@@ -126,9 +150,7 @@ function createRealPipeline(
     if (execFn) return execFn();
     const results: Array<[null, unknown] | [Error, null]> = [];
     for (const cmd of commands) {
-      const fn = methods[cmd.method] as
-        | ((...args: unknown[]) => Promise<unknown>)
-        | undefined;
+      const fn = methods[cmd.method] as ((...args: unknown[]) => Promise<unknown>) | undefined;
       if (fn) {
         try {
           const result = await fn(...cmd.args);
@@ -182,38 +204,85 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   const del = async (...keys: string[]): Promise<number> => cmdDel(store, ...keys);
   const exists = async (...keys: string[]): Promise<number> => cmdExists(store, ...keys);
   const incr = async (key: string): Promise<number> => cmdIncr(store, key);
-  const expire = async (key: string, seconds: number): Promise<number> => cmdExpire(store, key, seconds);
+  const expire = async (key: string, seconds: number): Promise<number> =>
+    cmdExpire(store, key, seconds);
   const ttl = async (key: string): Promise<number> => cmdTtl(store, key);
-  const hget = async (key: string, field: string): Promise<string | null> => cmdHget(store, key, field);
-  const hset = async (key: string, ...args: unknown[]): Promise<number> => cmdHset(store, key, ...args);
+  const hget = async (key: string, field: string): Promise<string | null> =>
+    cmdHget(store, key, field);
+  const hset = async (key: string, ...args: unknown[]): Promise<number> =>
+    cmdHset(store, key, ...args);
   const hgetall = async (key: string): Promise<Record<string, string>> => cmdHgetall(store, key);
-  const hdel = async (key: string, ...fields: string[]): Promise<number> => cmdHdel(store, key, ...fields);
-  const hexists = async (key: string, field: string): Promise<number> => cmdHexists(store, key, field);
-  const zadd = async (key: string, ...args: unknown[]): Promise<number> => cmdZadd(store, key, ...args);
-  const zrem = async (key: string, ...members: string[]): Promise<number> => cmdZrem(store, key, ...members);
+  const hdel = async (key: string, ...fields: string[]): Promise<number> =>
+    cmdHdel(store, key, ...fields);
+  const hexists = async (key: string, field: string): Promise<number> =>
+    cmdHexists(store, key, field);
+  const zadd = async (key: string, ...args: unknown[]): Promise<number> =>
+    cmdZadd(store, key, ...args);
+  const zrem = async (key: string, ...members: string[]): Promise<number> =>
+    cmdZrem(store, key, ...members);
   const zcard = async (key: string): Promise<number> => cmdZcard(store, key);
-  const zscore = async (key: string, member: string): Promise<string | null> => cmdZscore(store, key, member);
-  const zincrby = async (key: string, increment: number, member: string): Promise<string> => cmdZincrby(store, key, increment, member);
-  const zpopmin = async (key: string, count?: number): Promise<Array<{ value: string; score: number }>> => cmdZpopmin(store, key, count);
-  const zrevrange = async (key: string, start: number, stop: number, ...args: unknown[]): Promise<string[]> => cmdZrevrange(store, key, start, stop, ...args);
-  const zrevrank = async (key: string, member: string): Promise<number | null> => cmdZrevrank(store, key, member);
-  const zrangebyscore = async (key: string, min: string, max: string): Promise<string[]> => cmdZrangebyscore(store, key, min, max);
-  const sadd = async (key: string, ...members: string[]): Promise<number> => cmdSadd(store, key, ...members);
-  const srem = async (key: string, ...members: string[]): Promise<number> => cmdSrem(store, key, ...members);
-  const sismember = async (key: string, member: string): Promise<number> => cmdSismember(store, key, member);
+  const zscore = async (key: string, member: string): Promise<string | null> =>
+    cmdZscore(store, key, member);
+  const zincrby = async (key: string, increment: number, member: string): Promise<string> =>
+    cmdZincrby(store, key, increment, member);
+  const zpopmin = async (
+    key: string,
+    count?: number,
+  ): Promise<Array<{ value: string; score: number }>> => cmdZpopmin(store, key, count);
+  const zrevrange = async (
+    key: string,
+    start: number,
+    stop: number,
+    ...args: unknown[]
+  ): Promise<string[]> => cmdZrevrange(store, key, start, stop, ...args);
+  const zrevrank = async (key: string, member: string): Promise<number | null> =>
+    cmdZrevrank(store, key, member);
+  const zrangebyscore = async (key: string, min: string, max: string): Promise<string[]> =>
+    cmdZrangebyscore(store, key, min, max);
+  const sadd = async (key: string, ...members: string[]): Promise<number> =>
+    cmdSadd(store, key, ...members);
+  const srem = async (key: string, ...members: string[]): Promise<number> =>
+    cmdSrem(store, key, ...members);
+  const sismember = async (key: string, member: string): Promise<number> =>
+    cmdSismember(store, key, member);
   const scard = async (key: string): Promise<number> => cmdScard(store, key);
-  const scan = async (cursor: string, ...args: unknown[]): Promise<[string, string[]]> => cmdScan(store, cursor, ...args);
+  const scan = async (cursor: string, ...args: unknown[]): Promise<[string, string[]]> =>
+    cmdScan(store, cursor, ...args);
 
   let _pipelineNesting = 0;
   const pipeline = (): BDDPipeline => {
     _pipelineNesting++;
     try {
       return createRealPipeline({
-        get, set, getdel, del, exists, incr, expire, ttl,
-        hget, hset, hgetall, hdel, hexists,
-zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank, zrangebyscore,
-        sadd, srem, sismember, scard, scan,
-        flushall, flushdb,
+        get,
+        set,
+        getdel,
+        del,
+        exists,
+        incr,
+        expire,
+        ttl,
+        hget,
+        hset,
+        hgetall,
+        hdel,
+        hexists,
+        zadd,
+        zrem,
+        zcard,
+        zscore,
+        zincrby,
+        zpopmin,
+        zrevrange,
+        zrevrank,
+        zrangebyscore,
+        sadd,
+        srem,
+        sismember,
+        scard,
+        scan,
+        flushall,
+        flushdb,
       } as unknown as Record<string, unknown>);
     } finally {
       _pipelineNesting--;
@@ -230,7 +299,10 @@ zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank, zrangebyscore,
     const wrapper = (...args: unknown[]) => {
       handler(...args);
       const h = eventHandlers.get(event);
-      if (h) { const i = h.indexOf(wrapper); if (i >= 0) h.splice(i, 1); }
+      if (h) {
+        const i = h.indexOf(wrapper);
+        if (i >= 0) h.splice(i, 1);
+      }
     };
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
     eventHandlers.get(event)!.push(wrapper);
@@ -238,9 +310,15 @@ zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank, zrangebyscore,
   };
 
   const off = (event: string, handler?: (...args: unknown[]) => void): BDDMockRedis => {
-    if (!handler) { eventHandlers.delete(event); return mock; }
+    if (!handler) {
+      eventHandlers.delete(event);
+      return mock;
+    }
     const h = eventHandlers.get(event);
-    if (h) { const i = h.indexOf(handler); if (i >= 0) h.splice(i, 1); }
+    if (h) {
+      const i = h.indexOf(handler);
+      if (i >= 0) h.splice(i, 1);
+    }
     return mock;
   };
 
@@ -277,7 +355,18 @@ zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank, zrangebyscore,
     gameType: string,
     address: string,
     ttl: string,
-  ): Promise<[number, number | string]> => cmdAtomicAddPlayer(store, playerKey, induelKey, queueKey, joinedAt, tierId, gameType, address, ttl);
+  ): Promise<[number, number | string]> =>
+    cmdAtomicAddPlayer(
+      store,
+      playerKey,
+      induelKey,
+      queueKey,
+      joinedAt,
+      tierId,
+      gameType,
+      address,
+      ttl,
+    );
 
   const atomicPair = async (
     queueKey: string,
@@ -299,14 +388,47 @@ zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank, zrangebyscore,
 
   const mock: BDDMockRedis = {
     _store: store,
-    get, set, getdel, del, exists, incr, expire, ttl,
-    hget, hset, hgetall, hdel, hexists,
-zadd, zrem, zcard, zscore, zincrby, zpopmin, zrevrange, zrevrank, zrangebyscore,
-    sadd, srem, sismember, scard,
-    scan, pipeline,
-    on, once, off, emit,
-    ping, quit, disconnect, flushall, flushdb,
-    defineCommand, atomicAddPlayer, atomicPair, atomicClearDuel,
+    get,
+    set,
+    getdel,
+    del,
+    exists,
+    incr,
+    expire,
+    ttl,
+    hget,
+    hset,
+    hgetall,
+    hdel,
+    hexists,
+    zadd,
+    zrem,
+    zcard,
+    zscore,
+    zincrby,
+    zpopmin,
+    zrevrange,
+    zrevrank,
+    zrangebyscore,
+    sadd,
+    srem,
+    sismember,
+    scard,
+    scan,
+    pipeline,
+    on,
+    once,
+    off,
+    emit,
+    ping,
+    quit,
+    disconnect,
+    flushall,
+    flushdb,
+    defineCommand,
+    atomicAddPlayer,
+    atomicPair,
+    atomicClearDuel,
   };
 
   return mock;

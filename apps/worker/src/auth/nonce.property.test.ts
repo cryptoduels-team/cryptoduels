@@ -11,8 +11,8 @@
 
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { NonceManager } from './nonce.js';
 import { createMockRedis } from '../testing/mock-redis-store.js';
+import { NonceManager } from './nonce.js';
 
 let redis: import('ioredis').Redis;
 let manager: NonceManager;

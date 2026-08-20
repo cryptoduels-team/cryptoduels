@@ -7,7 +7,7 @@
  * @see .opencode/skills/zod-4/SKILL.md §Object Schemas
  */
 
-import { z, type ZodRawShape } from 'zod'
+import { type ZodRawShape, z } from 'zod';
 
 /**
  * Create a strict object schema that rejects unknown keys.
@@ -21,5 +21,5 @@ import { z, type ZodRawShape } from 'zod'
  * userSchema.parse({ name: 'Alice', extra: 1 })    // FAIL — extra key
  */
 export function strictObjectSchema<T extends ZodRawShape>(shape: T) {
-  return z.strictObject(shape)
+  return z.strictObject(shape);
 }

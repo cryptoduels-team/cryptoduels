@@ -1,8 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { expectTypeOf } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { GameType } from '../types/duel';
-import { GAME_DURATIONS, GAME_LABELS, GAME_META } from './games';
 import type { GameMeta } from './games';
+import { GAME_DURATIONS, GAME_LABELS, GAME_META } from './games';
 
 describe('GAME_META — registry invariants', () => {
   it('GAME-Coverage: GAME_META has an entry for every GameType', () => {

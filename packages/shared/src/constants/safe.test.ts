@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  RONIN_CONTRACT_NETWORKS,
   RONIN_CHAIN_IDS,
+  RONIN_CONTRACT_NETWORKS,
+  type RoninSafeAddresses,
   SAFE_TX_SERVICE_URL,
   SAFE_UI_URL,
   type SafeChainId,
-  type RoninSafeAddresses,
 } from './safe';
 
 describe('RONIN_CONTRACT_NETWORKS', () => {

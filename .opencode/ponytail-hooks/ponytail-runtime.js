@@ -18,14 +18,17 @@ function setMode(mode) {
 }
 
 function clearMode() {
-  try { fs.unlinkSync(statePath); } catch (e) {}
+  try {
+    fs.unlinkSync(statePath);
+  } catch (e) {}
 }
 
 function writeHookOutput(event, mode, context = '') {
   if (isCopilot) {
     // Copilot reads additionalContext on SessionStart; ignores output elsewhere.
-    process.stdout.write(JSON.stringify(
-      event === 'SessionStart' && context ? { additionalContext: context } : {}));
+    process.stdout.write(
+      JSON.stringify(event === 'SessionStart' && context ? { additionalContext: context } : {}),
+    );
     return;
   }
   if (isCodex) {

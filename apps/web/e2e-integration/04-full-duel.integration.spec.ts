@@ -22,7 +22,6 @@
  */
 
 import { parseUnits } from 'viem';
-import { test, expect } from './fixtures/two-players';
 import {
   createDuelAsOperator,
   depositAsPlayer,
@@ -35,6 +34,7 @@ import {
   getVaultBalance,
   publicClient,
 } from './fixtures/chain-helpers';
+import { expect, test } from './fixtures/two-players';
 import { PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
 
 const TIER_AMOUNT = parseUnits('1', 6); // tier 1 = 1 USDC entry (matches Saigon on-chain)

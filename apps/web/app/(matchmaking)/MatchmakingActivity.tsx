@@ -1,5 +1,5 @@
-import { Activity } from 'react';
 import type { ReactNode } from 'react';
+import { Activity } from 'react';
 
 interface MatchmakingActivityProps {
   active: boolean;
@@ -7,9 +7,5 @@ interface MatchmakingActivityProps {
 }
 
 export function MatchmakingActivity({ active, children }: MatchmakingActivityProps) {
-  return (
-    <Activity mode={active ? 'visible' : 'hidden'}>
-      {children}
-    </Activity>
-  );
+  return <Activity mode={active ? 'visible' : 'hidden'}>{children}</Activity>;
 }

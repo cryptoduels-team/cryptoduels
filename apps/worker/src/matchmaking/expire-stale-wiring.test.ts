@@ -14,10 +14,7 @@ import { expireStaleQueueEntries } from './queue-timeout.js';
 
 it('exp.1 — queue maintenance invokes expireStaleQueueEntries', async () => {
   const fs = await import('node:fs');
-  const redisQueueSource = fs.readFileSync(
-    new URL('./redis-queue.ts', import.meta.url),
-    'utf8',
-  );
+  const redisQueueSource = fs.readFileSync(new URL('./redis-queue.ts', import.meta.url), 'utf8');
 
   // The function itself exists — verify it's exported from queue-timeout
   const queueTimeoutSource = fs.readFileSync(

@@ -11,8 +11,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function fixEncoding(filePath) {
   const raw = fs.readFileSync(filePath);
-  console.log(`${path.basename(filePath)}: ${raw.length} bytes, ${raw.filter(b => b > 127).length} non-ASCII`);
-  
+  console.log(
+    `${path.basename(filePath)}: ${raw.length} bytes, ${raw.filter((b) => b > 127).length} non-ASCII`,
+  );
+
   // Decode as Latin-1 (raw bytes -> chars), then encode back to UTF-8
   const text = Buffer.from(raw).toString('latin1');
   const fixed = Buffer.from(text, 'latin1');
@@ -30,24 +32,31 @@ const verified = fs.readFileSync(featurePath, 'utf8');
 const lines = verified.split(/\r?\n/);
 console.log('After fix (first 5 lines):');
 for (let i = 0; i < Math.min(5, lines.length); i++) {
-  console.log(`  L${i+1}: ${lines[i]}`);
+  console.log(`  L${i + 1}: ${lines[i]}`);
 }
 
 // Check for remaining double-encoded chars
 const corruptedChars = new Set();
 for (const ch of verified) {
   const code = ch.charCodeAt(0);
-  if (code > 127 && code !== 0xfeff) { // skip BOM
+  if (code > 127 && code !== 0xfeff) {
+    // skip BOM
     // Double-encoded chars are typically > 0x10000 or invalid UTF-8 sequences
     corruptedChars.add(code);
   }
 }
 
-console.log('\nNon-ASCII char codes found:', [...corruptedChars].sort((a,b) => a-b).map(c => `0x${c.toString(16)}`));
+console.log(
+  '\nNon-ASCII char codes found:',
+  [...corruptedChars].sort((a, b) => a - b).map((c) => `0x${c.toString(16)}`),
+);
 
 // If no high codepoints, encoding is likely fixed
-const highChars = [...corruptedChars].filter(c => c > 0xff);
-console.log('Characters above Latin-1 range:', highChars.length > 0 ? highChars.map(c => `0x${c.toString(16)}`) : 'NONE (encoding looks good)');
+const highChars = [...corruptedChars].filter((c) => c > 0xff);
+console.log(
+  'Characters above Latin-1 range:',
+  highChars.length > 0 ? highChars.map((c) => `0x${c.toString(16)}`) : 'NONE (encoding looks good)',
+);
 // Fix step definitions with encoding corruption
 const stepDefPaths = [
   path.join(__dirname, 'step-definitions', 'auth', 'auth-balance-then.ts'),
@@ -60,7 +69,7 @@ const stepDefPaths = [
   path.join(__dirname, 'step-definitions', 'auth', 'auth-withdraw-when.ts'),
 ];
 
-stepDefPaths.forEach(f => {
+stepDefPaths.forEach((f) => {
   fixEncoding(f);
 });
 
@@ -69,6 +78,6 @@ console.log('\\nVerifying auth-balance-then.ts fix...');
 const stepFile = fs.readFileSync(stepDefPaths[0], 'utf8');
 const stepLines = stepFile.split(/\r?\n/);
 // Check line with "caché" pattern
-const cachLine = stepLines.find(l => l.includes('cach') || l.includes('stale'))
+const cachLine = stepLines.find((l) => l.includes('cach') || l.includes('stale'));
 if (cachLine) console.log('cach line:', cachLine.substring(0, 80));
 else console.log('No cach line found');

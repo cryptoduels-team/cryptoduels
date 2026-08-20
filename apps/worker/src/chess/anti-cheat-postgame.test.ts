@@ -11,11 +11,11 @@
  * - engineMatch <= 90% → logs but no flag
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  postGameReview,
   type EngineAnalyzer,
   type PostGameReviewConfig,
+  postGameReview,
 } from './anti-cheat-postgame.js';
 
 const PLAYER_A = '0x0000000000000000000000000000000000000001' as `0x${string}`;

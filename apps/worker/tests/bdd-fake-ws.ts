@@ -19,9 +19,7 @@ export const ReadyState = {
 
 export type ReadyStateValue = (typeof ReadyState)[keyof typeof ReadyState];
 
-export interface FakeSocketListener {
-  (...args: unknown[]): void;
-}
+export type FakeSocketListener = (...args: unknown[]) => void;
 
 export interface FakeSocketMessage {
   data: string | Buffer;

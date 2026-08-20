@@ -28,17 +28,14 @@ describe('color-scheme: dark', () => {
     // exposes a color-scheme rule (inline style or class selector).
     const html = document.documentElement;
     const isDark =
-      html.getAttribute('data-theme') === 'dark' ||
-      html.getAttribute('data-mode') === 'dark';
+      html.getAttribute('data-theme') === 'dark' || html.getAttribute('data-mode') === 'dark';
 
     if (isDark) {
       // In dark mode the root should have color-scheme: dark declared.
       // Check if globals.css or theme.css carries a selector rule.
       // We assert the root has the --color-scheme custom property available.
       const root = document.documentElement;
-      const schemeVar = getComputedStyle(root)
-        .getPropertyValue('--color-scheme')
-        .trim();
+      const schemeVar = getComputedStyle(root).getPropertyValue('--color-scheme').trim();
       // Either the var or the attribute path must work.
       expect(schemeVar || isDark).toBeTruthy();
     }

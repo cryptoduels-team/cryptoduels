@@ -10,43 +10,62 @@
  * `chain-helpers.saigon.ts` for chain reads, `saigon-actions.ts` for
  * deposit/withdraw + invariant, this file for duel orchestration.
  */
-import { createWalletClient, http, nonceManager, parseEventLogs, } from 'viem';
+import { createWalletClient, http, nonceManager, parseEventLogs } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { vaultDuelAbi } from './chain-abis';
-import { getSaigonAddresses, SAIGON_CHAIN_DEF, SAIGON_RPC_URL, saigonPublicClient, } from './chain-helpers.saigon';
+import {
+  getSaigonAddresses,
+  SAIGON_CHAIN_DEF,
+  SAIGON_RPC_URL,
+  saigonPublicClient,
+} from './chain-helpers.saigon';
+
 // Ronin VRF coordinator (Saigon) — docs.roninchain.com/developers/tools/vrf.
 const VRF_COORDINATOR_SAIGON = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
 const VRF_CALLBACK_GAS_LIMIT = 500000n; // matches CryptoDuelsVault constant
 const VRF_FEE_BUFFER_BPS = 2000n; // +20% over estimated fee to absorb basefee jitter
 const ESTIMATE_FEE_ABI = [
-    {
-        type: 'function', name: 'estimateRequestRandomFee', stateMutability: 'view',
-        inputs: [{ name: '_callbackGasLimit', type: 'uint256' }, { name: '_gasPrice', type: 'uint256' }],
-        outputs: [{ type: 'uint256' }],
-    },
+  {
+    type: 'function',
+    name: 'estimateRequestRandomFee',
+    stateMutability: 'view',
+    inputs: [
+      { name: '_callbackGasLimit', type: 'uint256' },
+      { name: '_gasPrice', type: 'uint256' },
+    ],
+    outputs: [{ type: 'uint256' }],
+  },
 ];
 const VRF_OFFSET_ABI = [
-    { type: 'function', name: 'vrfGasPriceOffset', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
+  {
+    type: 'function',
+    name: 'vrfGasPriceOffset',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
 ];
 function buildSaigonWalletClient(pk) {
-    // Same nonceManager rationale as saigon-actions.ts: the operator signs
-    // createDuel txs that accumulate across specs on the load-balanced RPC, so it
-    // is exposed to the same stale-nonce flake. Keep all Saigon wallet clients
-    // symmetric — viem keys the manager by (address, chainId), so the operator
-    // and players are tracked independently.
-    return createWalletClient({
-        account: privateKeyToAccount(pk, { nonceManager }),
-        chain: SAIGON_CHAIN_DEF,
-        transport: http(SAIGON_RPC_URL),
-    });
+  // Same nonceManager rationale as saigon-actions.ts: the operator signs
+  // createDuel txs that accumulate across specs on the load-balanced RPC, so it
+  // is exposed to the same stale-nonce flake. Keep all Saigon wallet clients
+  // symmetric — viem keys the manager by (address, chainId), so the operator
+  // and players are tracked independently.
+  return createWalletClient({
+    account: privateKeyToAccount(pk, { nonceManager }),
+    chain: SAIGON_CHAIN_DEF,
+    transport: http(SAIGON_RPC_URL),
+  });
 }
 async function assertReceiptSuccess(hash, operation) {
-    const receipt = await saigonPublicClient.waitForTransactionReceipt({ hash });
-    if (receipt.status !== 'success') {
-        throw new Error(`${operation} REVERTED on-chain (tx ${hash}, block ${receipt.blockNumber}). ` +
-            'Run `cast run <tx>` or inspect via Sourcify explorer to decode the revert reason.');
-    }
-    return receipt;
+  const receipt = await saigonPublicClient.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') {
+    throw new Error(
+      `${operation} REVERTED on-chain (tx ${hash}, block ${receipt.blockNumber}). ` +
+        'Run `cast run <tx>` or inspect via Sourcify explorer to decode the revert reason.',
+    );
+  }
+  return receipt;
 }
 /**
  * Compute the exact `msg.value` required for a chance-game `createDuel` on Saigon.
@@ -62,23 +81,29 @@ async function assertReceiptSuccess(hash, operation) {
  * `discovery/sky-mavis-vrf-saigon-outage` for the diagnosis history.
  */
 async function estimateVrfFeeSaigon() {
-    const vault = getSaigonAddresses().vault;
-    const head = await saigonPublicClient.getBlock();
-    const baseFee = head.baseFeePerGas ?? 0n;
-    const offset = (await saigonPublicClient.readContract({
-        address: vault, abi: VRF_OFFSET_ABI, functionName: 'vrfGasPriceOffset',
-    }));
-    const gasPrice = baseFee + offset;
-    const estimate = (await saigonPublicClient.readContract({
-        address: VRF_COORDINATOR_SAIGON, abi: ESTIMATE_FEE_ABI,
-        functionName: 'estimateRequestRandomFee', args: [VRF_CALLBACK_GAS_LIMIT, gasPrice],
-    }));
-    if (estimate === 0n) {
-        throw new Error(`estimateRequestRandomFee returned 0 for coordinator ${VRF_COORDINATOR_SAIGON} ` +
-            `(gasPrice=${gasPrice} wei). Coordinator may be broken, replaced, or not monitored ` +
-            `by the Sky Mavis VRF oracle backend. Verify against docs.roninchain.com/developers/tools/vrf.`);
-    }
-    return estimate + (estimate * VRF_FEE_BUFFER_BPS) / 10000n;
+  const vault = getSaigonAddresses().vault;
+  const head = await saigonPublicClient.getBlock();
+  const baseFee = head.baseFeePerGas ?? 0n;
+  const offset = await saigonPublicClient.readContract({
+    address: vault,
+    abi: VRF_OFFSET_ABI,
+    functionName: 'vrfGasPriceOffset',
+  });
+  const gasPrice = baseFee + offset;
+  const estimate = await saigonPublicClient.readContract({
+    address: VRF_COORDINATOR_SAIGON,
+    abi: ESTIMATE_FEE_ABI,
+    functionName: 'estimateRequestRandomFee',
+    args: [VRF_CALLBACK_GAS_LIMIT, gasPrice],
+  });
+  if (estimate === 0n) {
+    throw new Error(
+      `estimateRequestRandomFee returned 0 for coordinator ${VRF_COORDINATOR_SAIGON} ` +
+        `(gasPrice=${gasPrice} wei). Coordinator may be broken, replaced, or not monitored ` +
+        `by the Sky Mavis VRF oracle backend. Verify against docs.roninchain.com/developers/tools/vrf.`,
+    );
+  }
+  return estimate + (estimate * VRF_FEE_BUFFER_BPS) / 10000n;
 }
 /**
  * Operator creates a duel between p1 and p2 on Saigon. Returns the duelId from
@@ -93,29 +118,36 @@ async function estimateVrfFeeSaigon() {
  *   surfaces loudly rather than proceeding against a non-existent duel.
  */
 export async function createDuelAsOperatorSaigon(args) {
-    const { vault } = getSaigonAddresses();
-    const walletClient = buildSaigonWalletClient(args.operatorPk);
-    const value = args.value ?? (await estimateVrfFeeSaigon());
-    const txHash = await walletClient.writeContract({
-        address: vault,
-        abi: vaultDuelAbi,
-        functionName: 'createDuel',
-        args: [args.p1, args.p2, args.gameType, args.tierId],
-        value,
-    });
-    // Single receipt wait: assertReceiptSuccess already awaited it for status,
-    // so reuse the same receipt for the block number AND the event logs below
-    // (no redundant second waitForTransactionReceipt round-trip).
-    const receipt = await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
-    const createdBlock = receipt.blockNumber;
-    const events = parseEventLogs({ abi: vaultDuelAbi, eventName: 'DuelCreated', logs: receipt.logs });
-    const created = events.find((e) => e.address.toLowerCase() === vault.toLowerCase() &&
-        e.args.player1?.toLowerCase() === args.p1.toLowerCase() &&
-        e.args.player2?.toLowerCase() === args.p2.toLowerCase());
-    if (!created?.args.duelId) {
-        throw new Error('DuelCreated event not found in createDuel receipt');
-    }
-    return { duelId: created.args.duelId, txHash, createdBlock };
+  const { vault } = getSaigonAddresses();
+  const walletClient = buildSaigonWalletClient(args.operatorPk);
+  const value = args.value ?? (await estimateVrfFeeSaigon());
+  const txHash = await walletClient.writeContract({
+    address: vault,
+    abi: vaultDuelAbi,
+    functionName: 'createDuel',
+    args: [args.p1, args.p2, args.gameType, args.tierId],
+    value,
+  });
+  // Single receipt wait: assertReceiptSuccess already awaited it for status,
+  // so reuse the same receipt for the block number AND the event logs below
+  // (no redundant second waitForTransactionReceipt round-trip).
+  const receipt = await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
+  const createdBlock = receipt.blockNumber;
+  const events = parseEventLogs({
+    abi: vaultDuelAbi,
+    eventName: 'DuelCreated',
+    logs: receipt.logs,
+  });
+  const created = events.find(
+    (e) =>
+      e.address.toLowerCase() === vault.toLowerCase() &&
+      e.args.player1?.toLowerCase() === args.p1.toLowerCase() &&
+      e.args.player2?.toLowerCase() === args.p2.toLowerCase(),
+  );
+  if (!created?.args.duelId) {
+    throw new Error('DuelCreated event not found in createDuel receipt');
+  }
+  return { duelId: created.args.duelId, txHash, createdBlock };
 }
 /**
  * Polls Saigon for a `DuelResolved` event matching `duelId`. Returns the event
@@ -135,32 +167,39 @@ export async function createDuelAsOperatorSaigon(args) {
  * limit (~10 req/s).
  */
 export async function waitForDuelResolvedSaigon(duelId, fromBlock, timeoutMs = 540_000) {
-    const { vault } = getSaigonAddresses();
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
-        const logs = await saigonPublicClient.getContractEvents({
-            address: vault, abi: vaultDuelAbi, eventName: 'DuelResolved',
-            fromBlock, toBlock: 'latest',
-        });
-        // react-doctor-disable-next-line react-doctor/js-index-maps
-        const match = logs.find((l) => l.args.duelId === duelId);
-        if (match?.args.winner &&
-            match.args.prize !== undefined &&
-            match.args.fee !== undefined &&
-            match.args.seed !== undefined &&
-            match.blockNumber !== null) {
-            return {
-                winner: match.args.winner,
-                prize: match.args.prize,
-                fee: match.args.fee,
-                seed: match.args.seed,
-                resolvedBlock: match.blockNumber,
-            };
-        }
-        await new Promise((r) => setTimeout(r, 1_000));
+  const { vault } = getSaigonAddresses();
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    const logs = await saigonPublicClient.getContractEvents({
+      address: vault,
+      abi: vaultDuelAbi,
+      eventName: 'DuelResolved',
+      fromBlock,
+      toBlock: 'latest',
+    });
+    // react-doctor-disable-next-line react-doctor/js-index-maps
+    const match = logs.find((l) => l.args.duelId === duelId);
+    if (
+      match?.args.winner &&
+      match.args.prize !== undefined &&
+      match.args.fee !== undefined &&
+      match.args.seed !== undefined &&
+      match.blockNumber !== null
+    ) {
+      return {
+        winner: match.args.winner,
+        prize: match.args.prize,
+        fee: match.args.fee,
+        seed: match.args.seed,
+        resolvedBlock: match.blockNumber,
+      };
     }
-    throw new Error(`DuelResolved for duelId=${duelId} not seen within ${timeoutMs / 1000}s — check Saigon RPC status, VRF coordinator health, or extend timeout`);
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+  throw new Error(
+    `DuelResolved for duelId=${duelId} not seen within ${timeoutMs / 1000}s — check Saigon RPC status, VRF coordinator health, or extend timeout`,
+  );
 }
 /**
  * Verifies that the resolved winner is one of the two participants. Saigon VRF
@@ -173,9 +212,11 @@ export async function waitForDuelResolvedSaigon(duelId, fromBlock, timeoutMs = 5
  *   loudly rather than let a mis-routed-funds bug pass silently.
  */
 export function assertWinnerLegitimate(winner, p1, p2) {
-    const winnerLower = winner.toLowerCase();
-    if (winnerLower !== p1.toLowerCase() && winnerLower !== p2.toLowerCase()) {
-        throw new Error(`Winner ${winner} is neither participant (p1=${p1}, p2=${p2}) — fund-safety violation`);
-    }
+  const winnerLower = winner.toLowerCase();
+  if (winnerLower !== p1.toLowerCase() && winnerLower !== p2.toLowerCase()) {
+    throw new Error(
+      `Winner ${winner} is neither participant (p1=${p1}, p2=${p2}) — fund-safety violation`,
+    );
+  }
 }
 //# sourceMappingURL=duel-actions.saigon.js.map

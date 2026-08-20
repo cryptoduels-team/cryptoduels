@@ -121,7 +121,8 @@ async function main(): Promise<void> {
     // Native currency label is informational here — the bridge never displays it
     // and the browser provider derives its own from chainId via wagmi. RON for
     // chainId 2020/202601, ETH for 31337 (hardhat default), inferred best-effort.
-    name: chainId === 202601 ? 'Ronin Saigon Testnet' : chainId === 2020 ? 'Ronin' : 'Hardhat Local',
+    name:
+      chainId === 202601 ? 'Ronin Saigon Testnet' : chainId === 2020 ? 'Ronin' : 'Hardhat Local',
     nativeCurrency: {
       name: chainId === 31337 ? 'ETH' : 'RON',
       symbol: chainId === 31337 ? 'ETH' : 'RON',
@@ -234,7 +235,10 @@ async function main(): Promise<void> {
         // Fail-closed: require an explicit signer address that matches the bridge's account.
         // Cross-model R1 HIGH: prior `typeof ... === 'string' && ...` skipped validation when
         // the caller omitted params[1], leaking signatures to non-signer-bound requests.
-        if (typeof claimedAddress !== 'string' || claimedAddress.toLowerCase() !== account.address.toLowerCase()) {
+        if (
+          typeof claimedAddress !== 'string' ||
+          claimedAddress.toLowerCase() !== account.address.toLowerCase()
+        ) {
           throw new Error(
             `personal_sign: address mismatch — claimed=${String(claimedAddress)} signer=${account.address}`,
           );
@@ -297,7 +301,11 @@ async function main(): Promise<void> {
       if (!validateAuthToken(headers, authToken)) {
         res.writeHead(401, { 'content-type': 'application/json' });
         res.end(
-          JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized' } }),
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32001, message: 'Unauthorized' },
+          }),
         );
         return;
       }

@@ -26,11 +26,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { writeFile as writeFileAsync } from 'node:fs/promises';
 import { classifyExitCode } from './result-classifier.js';
 import {
-  MutationRunnerError,
   type Mutant,
   type MutantOutcome,
-  type RunResult,
+  MutationRunnerError,
   type RunnerConfig,
+  type RunResult,
 } from './types.js';
 
 export interface RunMutationCampaignOptions {
@@ -48,9 +48,7 @@ export interface RunMutationCampaignOptions {
  */
 type RunnerState = 'idle' | 'swapping' | 'testing' | 'restoring';
 
-export async function runMutationCampaign(
-  opts: RunMutationCampaignOptions,
-): Promise<RunResult> {
+export async function runMutationCampaign(opts: RunMutationCampaignOptions): Promise<RunResult> {
   // Pre-flight: refuse to run against a dirty working tree. Without this guard,
   // a developer edit between L1 snapshot capture and L2 restore would be
   // silently overwritten by the stale `originalContent` buffer.
@@ -325,4 +323,3 @@ function runTestCommand(config: RunnerConfig): Promise<TestRunResult> {
     });
   });
 }
-

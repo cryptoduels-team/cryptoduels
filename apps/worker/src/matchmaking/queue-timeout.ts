@@ -1,13 +1,13 @@
 /**
-  * Per-player max-wait timeout for matchmaking queue.
-  *
-  * When a player joins the queue and no match is found within maxQueueWaitMs,
-  * the timeout fires: removes the player from the queue, cancels their bot
-  * timer, and sends a queue:timeout notification.
-  *
-  * Pattern mirrors pendingTimers in bot.ts — module-level Map, .unref() on
-  * all timers to avoid blocking graceful shutdown.
-  */
+ * Per-player max-wait timeout for matchmaking queue.
+ *
+ * When a player joins the queue and no match is found within maxQueueWaitMs,
+ * the timeout fires: removes the player from the queue, cancels their bot
+ * timer, and sends a queue:timeout notification.
+ *
+ * Pattern mirrors pendingTimers in bot.ts — module-level Map, .unref() on
+ * all timers to avoid blocking graceful shutdown.
+ */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';

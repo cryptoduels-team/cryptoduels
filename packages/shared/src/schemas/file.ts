@@ -11,7 +11,7 @@
  * @see .opencode/skills/zod-4/SKILL.md §z.file()
  */
 
-import { z } from 'zod'
+import { z } from 'zod';
 
 /**
  * Create a file schema with optional size and MIME constraints.
@@ -23,7 +23,7 @@ import { z } from 'zod'
  * @returns A ZodFile schema — chain `.min()`, `.max()`, `.mime()` for constraints.
  */
 export function fileSchema() {
-  return z.file()
+  return z.file();
 }
 
 /**
@@ -37,4 +37,4 @@ export const avatarUploadSchema = z
   .file()
   .min(1_000, 'Avatar must be at least 1KB')
   .max(5_000_000, 'Avatar must be under 5MB')
-  .mime(['image/png', 'image/jpeg'], 'Avatar must be PNG or JPEG')
+  .mime(['image/png', 'image/jpeg'], 'Avatar must be PNG or JPEG');

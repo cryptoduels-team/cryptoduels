@@ -24,10 +24,7 @@ export function parseWithBigInt(text: string): unknown {
 /**
  * Validate a payload against a simple type schema.
  */
-export function assertValidPayload(
-  payload: unknown,
-  schema: string,
-): boolean {
+export function assertValidPayload(payload: unknown, schema: string): boolean {
   switch (schema) {
     case 'string':
       return typeof payload === 'string';

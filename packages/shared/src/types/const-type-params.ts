@@ -17,7 +17,7 @@
  * // type: readonly ['pending', 'settled'] — literals preserved
  */
 export function makeConst<const T extends readonly unknown[]>(values: T): T {
-  return values
+  return values;
 }
 
 /**
@@ -28,7 +28,7 @@ export function makeConst<const T extends readonly unknown[]>(values: T): T {
  * // type: readonly ['coin_flip', 'dice', 'higher_lower']
  */
 export function constTuple<const T extends readonly unknown[]>(...values: T): T {
-  return values
+  return values;
 }
 
 /**
@@ -38,7 +38,7 @@ export function constTuple<const T extends readonly unknown[]>(...values: T): T 
  * const gameTypes = ['coin_flip', 'dice'] as const
  * type Values = ConstValues<typeof gameTypes> // 'coin_flip' | 'dice'
  */
-export type ConstValues<T extends readonly unknown[]> = T[number]
+export type ConstValues<T extends readonly unknown[]> = T[number];
 
 /**
  * Extract literal keys from a `const` object.
@@ -47,7 +47,7 @@ export type ConstValues<T extends readonly unknown[]> = T[number]
  * const config = { vrf: 1, skill: 2 } as const
  * type Keys = ConstKeys<typeof config> // 'vrf' | 'skill'
  */
-export type ConstKeys<T> = keyof T
+export type ConstKeys<T> = keyof T;
 
 /**
  * Flatten intersection types for readable hover tooltips.
@@ -56,4 +56,4 @@ export type ConstKeys<T> = keyof T
  * type Flat = Prettify<{ a: string } & { b: number }>
  * // hover shows { a: string; b: number } instead of { a: string } & { b: number }
  */
-export type Prettify<T> = { [K in keyof T]: T[K] } & {}
+export type Prettify<T> = { [K in keyof T]: T[K] } & {};

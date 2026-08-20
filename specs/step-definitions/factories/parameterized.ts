@@ -5,7 +5,7 @@
  * dynamic regex patterns or type-safe value parsing.
  */
 
-import { Given, When, Then } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 
 /** Binding result — provides Given/When/Then/And methods. */
 interface StepBinding {
@@ -30,23 +30,29 @@ export function createParamStep(
 
   function onlyOnce() {
     if (registered) {
-      throw new Error(`createParamStep for "${regex}" already registered — define only one category per regex`);
+      throw new Error(
+        `createParamStep for "${regex}" already registered — define only one category per regex`,
+      );
     }
     registered = true;
   }
 
   return {
     defineGiven() {
-      onlyOnce(); Given(regex, handler);
+      onlyOnce();
+      Given(regex, handler);
     },
     defineWhen() {
-      onlyOnce(); When(regex, handler);
+      onlyOnce();
+      When(regex, handler);
     },
     defineThen() {
-      onlyOnce(); Then(regex, handler);
+      onlyOnce();
+      Then(regex, handler);
     },
     defineAnd() {
-      onlyOnce(); Then(regex, handler);
+      onlyOnce();
+      Then(regex, handler);
     },
   };
 }

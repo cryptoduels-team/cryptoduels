@@ -11,6 +11,10 @@
 *.mjs           text eol=lf
 *.cjs           text eol=lf
 
+# PowerShell hooks — executed by powershell.exe (parses cleanly with LF;
+# keeps critical guard scripts deterministic across Windows checkouts)
+*.ps1           text eol=lf
+
 # JSON — consumed by jq, node, and custom parsers in hooks
 *.json          text eol=lf
 

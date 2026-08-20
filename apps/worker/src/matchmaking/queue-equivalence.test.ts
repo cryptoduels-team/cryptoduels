@@ -9,9 +9,9 @@
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 import { MatchmakingQueue } from './queue.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
-import { createMockRedis } from '../testing/mock-redis-store.js';
 
 // Stub loggers — both implementations call logger.*
 vi.mock('../logger.js', () => ({
