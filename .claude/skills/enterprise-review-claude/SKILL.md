@@ -1,6 +1,6 @@
 ---
-name: enterprise-review
-description: Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean): Discovery, Hardening, Polish. MODERATE y SUBSTANTIAL usan native facade gentle-ai (el CLI asigna 0/1/4 lenses según riesgo; los lenses se ejecutan con binding nativo GENTLE_AI_REVIEW_BINDING). TRIVIAL usa code-review inline (4 dim D1-D4). Paths críticos → judgment-day (jd-judge-a, jd-judge-b, jd-fix-agent). Sin dependencia de plugins, con diff incremental, Semgrep Pro como gate de entrada (R0), rollback protocol entre rondas, AUTO-FIX con dry-run + ASK checkpoint sincrónico, métricas objetivas por capa (coverage, complexity, mutation, bundle), senior gate final. Mandato enterprise: Google/Microsoft/Apple — sin parches, production-ready. Usar como /enterprise-review [PR-number o branch].  **Auto-discovery**: al invocarse sin args, busca PRs abiertos en la rama actual creados por enforce-skills (mismo branch, título conventional). Usa el primero encontrado. Si no encuentra → ASK al usuario. Trigger: cuando hagas review de PR enterprise o necesites validacion production-ready
+name: enterprise-review-claude
+description: Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean) específica del harness de Claude Code. R1/R2/R3 lanzan el comando nativo /pr-review-toolkit:review-pr (plugin oficial de Claude Code, 6 agentes especializados: code-reviewer, code-simplifier, silent-failure-hunter, type-design-analyzer, comment-analyzer, pr-test-analyzer), iterando sobre el diff incremental para maximizar hallazgos. Al cierre del flujo (post-R3 + fixes, solo si procede) ejecuta /security-review (bundled skill de Claude Code) una única vez como capa de seguridad final. Paths críticos → judgment-day (jd-judge-a, jd-judge-b, jd-fix-agent). Con diff incremental, Semgrep Pro como gate de entrada (R0), rollback protocol entre rondas, AUTO-FIX con ASK checkpoint sincrónico, métricas objetivas por capa (coverage, complexity, mutation, bundle), senior gate final. Mandato enterprise: Google/Microsoft/Apple — sin parches, production-ready. Usar como /enterprise-review-claude [PR-number o branch].  **Auto-discovery**: al invocarse sin args, busca PRs abiertos en la rama actual creados por enforce-skills (mismo branch, título conventional). Usa el primero encontrado. Si no encuentra → ASK al usuario. Trigger: cuando hagas review de PR enterprise o necesites validacion production-ready
 disable_model_invocation: false
 allowed_tools:
   - Read
@@ -14,11 +14,11 @@ allowed_tools:
   - Task
 ---
 
-# Enterprise Review v2 — Rondas Adaptativas (agnóstico, host-independiente)
+# Enterprise Review Claude — Rondas Adaptativas (harness Claude Code)
 
 Las 4 dimensiones (D1-D4) están definidas en `code-review` — no duplicar aquí.
 
-Variante agnóstica de `enterprise-review`: ambos MODERATE y SUBSTANTIAL usan native facade gentle-ai; el CLI asigna 0/1/4 lenses según riesgo y los lenses se ejecutan con binding nativo. TRIVIAL usa `code-review` (4 dimensiones inline-first). Sin dependencia de plugins.
+Variante **específica del harness de Claude Code** de `enterprise-review`: ambos MODERATE y SUBSTANTIAL usan como motor de análisis el comando nativo `/pr-review-toolkit:review-pr` (plugin oficial de Claude Code). Cada ronda R1/R2/R3 relanza el comando sobre el diff incremental — iterar varias veces sobre lo mismo tiende a encontrar más errores por solucionar. Al cierre del flujo, si procede, se ejecuta `/security-review` (bundled skill de Claude Code) una única vez como capa de seguridad final. Los fixes los aplica el orquestador (no el plugin), según la AUTO-FIX policy.
 
 ## Mandato Enterprise
 
@@ -85,42 +85,54 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 5. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
 6. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
 7. **SDD cross-ref**: si existen specs/design/tasks en Engram, comparar contra implementación. Discrepancias → MEDIUM o HIGH según severidad.
-8. **Gentle-AI review mode check**: ejecutar `gentle-ai review mode status --cwd .` antes de empezar. Si `disabled/unmanaged` → continuar (review sigue siendo válido), pero marcar `delivery: disabled/unmanaged` en el dashboard final. Si `enabled` → normal. Si `gentle-ai` no está disponible → saltar.
+8. **Plugin pr-review-toolkit check**: verificar que el plugin oficial `pr-review-toolkit` esté instalado y disponible (`/pr-review-toolkit:review-pr`). Si no está disponible → fallback: usar `code-review` inline (4D D1-D4) como motor para cualquier complejidad, y marcar el motor en el dashboard final.
 
-## Gentle-AI Native Integration
+## Claude Code Native Integration (pr-review-toolkit)
 
-> gentle-ai v2.8.x (2026-08-08) **governa el lifecycle de review**: inmutabilidad, bounding de correcciones, receipt. enterprise-review orquesta rondas humanas (R1-R3) + judgment-day sobre el mismo frozen target. `gentle-ai review validate` es **paso final obligatorio**.
+> El motor de análisis R1-R3 es el comando nativo `/pr-review-toolkit:review-pr` (plugin oficial de Claude Code). A diferencia de la variante agnóstica (que usaba gentle-ai / code-review inline), aquí cada ronda **relanza el plugin** sobre el diff incremental. Iterar varias veces sobre lo mismo tiende a encontrar más errores por solucionar — es el valor de las rondas múltiples. Al cierre del flujo se ejecuta `/security-review` una única vez (ver "Security Review").
 
-### Flujo nativo (MODERATE y SUBSTANTIAL comparten motor)
+### Comando del plugin
 
-El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus lens default `reliability`), **4R** (high: auth/security/payments/webhook/update). Nunca se fuerzan 4R — el CLI las decide por evidencia del diff.
+Invocación: `/pr-review-toolkit:review-pr`, con aspecto opcional `[review-aspects]` (comma-separated) para afinar la pasada.
 
-| Paso | Comando | Condición |
-|------|---------|-----------|
-| **P1** `status` | `gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent claude-code --next-transition` | Siempre primero |
-| **P2** `start` | `gentle-ai review start --contract=... --target=<sha256> --projection=workspace` | Si `execute.operation = "review.start"` |
-| **P2.1** | *Consent relay* (Lossless Blocking Prompt) | Solo si medium/high risk envelope devuelto |
-| **P3** `capture-result` | `gentle-ai review capture-result --preflight` | Si `kind: collect` |
-| **P4** `finalize` | `gentle-ai review finalize` | Al completar todos los lenses |
-| **P5** `validate` | `gentle-ai review validate --gate pre-commit` | Gates de delivery (pre-commit/pre-push/pre-pr) |
+```text
+/pr-review-toolkit:review-pr              # all aspects (default)
+/pr-review-toolkit:review-pr tests errors  # solo coverage + manejo de errores
+/pr-review-toolkit:review-pr simplify      # solo simplificación
+```
 
-**P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v2`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Solo tras `granted` explícito se ejecuta `review.start` (sin `--consent=relay`, interno). `declined` = scoped al candidato.
+**6 agentes especializados** que lanza el plugin (cubren las 6 vistas que en la variante OpenCode eran 4D + comentarios + tests):
 
-**P3 — Lens agents** (OpenCode mapeados a 4R):
-- `review-risk` → R1: seguridad, auth, fund-loss
-- `review-readability` → R2: naming, complejidad, mantenibilidad
-- `review-reliability` → R3: tests, coverage, determinism
-- `review-resilience` → R4: fallbacks, retry/debackoff, observability
+| Agente | Responsabilidad |
+|--------|-----------------|
+| `code-reviewer` | Bugs, lógica, convenciones AGENTS.md, seguridad |
+| `code-simplifier` | Simplificación, claridad, desover-engineering |
+| `pr-test-analyzer` | Calidad y cobertura de tests del diff |
+| `silent-failure-hunter` | Errores manejados mal, catch vacíos, fallbacks silenciosos |
+| `type-design-analyzer` | Encapsulación, invariantes, diseño de tipos |
+| `comment-analyzer` | Corrección/precisión de comentarios, comment rot |
 
-Input transport: binding literal `GENTLE_AI_REVIEW_BINDING ` + JSON de `artifact_subject` / `base_tree` / `candidate_tree` / manifiesto. Lenses operan sobre árboles Git inmutables (solo lectura).
+Los findings del plugin (con `archivo:línea`) alimentan la tabla de severidad de esta skill y la AUTO-FIX policy (`references/auto-fix-policy.md`). **El plugin analiza, NO edita** — los fixes los aplica el orquestador de esta skill, con sanity check y audit trail.
 
-#### Fallback: `suplemento 4R` post-native
+### Flujo por ronda (R1/R2/R3)
 
-Si el CLI asignó < 4 lenses y se quiere cobertura extra, suplementar con `code-review` inline (skill local, sin binding). Esto cubre las dimensiones faltantes sin requerir binding nativo.
+Cada ronda consume del plugin, entonces el orquestador clasifica los hallazgos, aplica fixes (AUTO-FIX policy), hace commit y avanza a la siguiente ronda:
 
-### Fallback agnóstico
+```
+R1 Discovery   → /pr-review-toolkit:review-pr          (all aspects sobre git diff main...HEAD)
+   ↓ fixes (AUTO-FIX) + 1 commit
+R2 Hardening   → /pr-review-toolkit:review-pr          (diff incremental BASELINE→HEAD)
+   ↓ fixes (AUTO-FIX) + 1 commit
+R3 Polish      → /pr-review-toolkit:review-pr simplify → senior gate (9 preguntas)
+   ↓ fixes (AUTO-FIX) + 1 commit
+SecurityCheck  → /security-review                       (UNA vez, si procede)
+```
 
-Si `gentle-ai` no está disponible (CI limpio, host sin CLI, `mode status` error): usar `code-review` inline (4D D1-D4) para cualquier complejidad. Rondas R1-R3 se ejecutan igual.
+### Fallback si el plugin no está disponible
+
+Si `/pr-review-toolkit:review-pr` no responde (plugin no instalado, plugin roto, entorno sin acceso al marketplace): usar `code-review` inline (4D D1-D4) de la skill hermana como motor para cualquier complejidad. Rondas R1-R3 se ejecutan igual, y se marca `motor: code-review-inline (fallback)` en el dashboard final.
+
+**Security-review**: es el bundled skill de `/security-review` de Claude Code — se invoca en la fase de cierre (ver sección `Security Review (cierre)`), NO en cada ronda.
 
 ## Clasificación de Complejidad
 
@@ -128,8 +140,8 @@ Antes de iniciar rondas, clasificar el diff mecánicamente. Esto determina qué 
 
 | Clasificación | Criterio mecánico | Rondas mínimas | Motor de review | Adversarial |
 |---|---|---|---|---|
-| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | Native facade gentle-ai (CLI asigna 1 lens en medium; 4R si el diff toca señales de riesgo). Suplemento: `code-review` inline para dimensiones faltantes. Fallback: `code-review` inline (4 dim D1-D4) | No (salvo `--adversarial`) |
-| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | Native facade gentle-ai (4R si el diff toca señales de riesgo: auth/security/webhook/payments; si no, 1 lens). Suplemento `code-review` inline para dimensiones faltantes. Fallback: `code-review` inline | judgment-day (paths críticos) |
+| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | `/pr-review-toolkit:review-pr` (all aspects) en R1 + R3. Fallback: `code-review` inline (4 dim D1-D4) | No (salvo `--adversarial`) |
+| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | `/pr-review-toolkit:review-pr` en cada ronda (all aspects en R1/R2, simplify en R3). Fallback: `code-review` inline | judgment-day (paths críticos) |
 
 **Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
 
@@ -146,17 +158,13 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
 | Complejidad | Motor | Rondas | Adversarial |
 |---|---|---|---|
-| **MODERATE** (≤3 archivos, sin paths críticos) | Native facade gentle-ai (CLI asigna lens) + suplemento `code-review` inline | R1 + R3 | No (salvo `--adversarial`) |
-| **SUBSTANTIAL** (≥4 archivos O path crítico) | Native facade gentle-ai (4R si riesgo; 1 lens si no) + suplemento `code-review` inline | R0 + R1 + R2 + R3 | judgment-day (paths críticos) |
+| **MODERATE** (≤3 archivos, sin paths críticos) | `/pr-review-toolkit:review-pr` (all aspects) en R1 + R3 | R1 + R3 | No (salvo `--adversarial`) |
+| **SUBSTANTIAL** (≥4 archivos O path crítico) | `/pr-review-toolkit:review-pr` en cada ronda (R1/R2 all aspects, R3 simplify) | R0 + R1 + R2 + R3 | judgment-day (paths críticos) |
 | **Paths críticos** | `jd-judge-a` + `jd-judge-b` + `jd-fix-agent` | R0+R1+R2+R3 + JD | Sí |
 
 **Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
 
-**Regla de selection**: El CLI determina tier/lenses automáticamente (0/low, 1/medium, 4R/high). NUNCA se fuerzan 4R — si el CLI asigna < 4, suplementar con `code-review` inline. Sin native facade → `code-review` inline (4D D1-D4) para cualquier complejidad. Detectar disponibilidad con `gentle-ai review capabilities` (single-linier PowerShell):
-```powershell
-$g = $false; try { $c = & gentle-ai review capabilities 2>&1 | Select-String "review.start"; if ($c.Count -gt 0) { $g = $true } } catch {}
-```
-Si fallo del native facade (binding, lineage corrupto, consent denegado) → error exacto al director + oferta de fallback.
+**Regla de selección**: el motor default de R1-R3 es `/pr-review-toolkit:review-pr`. Si el plugin no está disponible o falla → `code-review` inline (4D D1-D4) para cualquier complejidad. No hay selección de lenses manual: el plugin lanza sus 6 agentes según los aspectos del diff. Si falla el plugin (plugin roto, entorno sin marketplace) → error exacto al director + oferta de fallback a `code-review` inline.
 
 ## Tablas de soporte (referencias)
 
@@ -199,7 +207,7 @@ R0 (Pre-flight)  →  R1 (Discovery)  →  R2 (Hardening)  →  R3 (Polish)
 - R4/R5 sólo si exit_condition no se cumple.
 
 **MODERATE** (≤3 archivos, sin paths críticos):
-- R1 + R3 son **siempre** ejecutadas. El motor native facade corre en R1 (el CLI determina lenses según risk).
+- R1 + R3 son **siempre** ejecutadas. El motor `/pr-review-toolkit:review-pr` corre en R1 (all aspects) y R3 (simplify).
 - R0 sólo si el diff toca `contracts/` o `apps/worker/`.
 - R2 sólo si R1 dejó hallazgos MEDIUM o HIGH.
 - Judgment-day: NO (salvo flag `--adversarial`).
@@ -433,9 +441,9 @@ cat .github/copilot-agent-skills.yaml 2>/dev/null && \
 - **Org-wide defaults**: enterprise admins pueden definir un esfuerzo default que todos los repos heredan.
 - Copilot code review ya no se autopopula como reviewer cuando Code Quality se habilita (cambio 2026-08-07) [fuente: https://github.blog/changelog/2026-08-07-github-code-quality-no-longer-adds-copilot-as-a-reviewer/].
 
-**Integración con enterprise-review**: para el review automático de Copilot en PRs de CryptoDuels:
+**Integración con enterprise-review-claude**: para el review automático de Copilot en PRs de CryptoDuels:
 
-- **MODERATE** → `Lite` (el review local gentle-ai + code-review inline ya cubre las dimensiones críticas).
+- **MODERATE** → `Lite` (el review local pr-review-toolkit ya cubre las dimensiones críticas).
 - **SUBSTANTIAL** → `Balanced` (el código que mueve USDC necesita análisis profundo).
 - Nunca pasar `Low`/`Medium` (deprecated) a Copilot.
 
@@ -455,51 +463,28 @@ gh api orgs/{owner}/copilot/code-review/settings 2>/dev/null | jq '.default_effo
 
 Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0 Paso 0.6. Aplicar las mismas tools MCP. Pasar resultado a agents como input adicional.
 
-### Paso 1.1: Análisis con motor seleccionado (con assertion de completion)
+### Paso 1.1: Análisis con motor pr-review-toolkit (con assertion de completion)
 
-**Motor según complejidad** (ver "Review Motor Selection"):
+**Motor según complejidad** (ver "Motor de review"):
 
-**MODERATE y SUBSTANTIAL**: ejecutar el facade nativo de gentle-ai como motor de análisis. El CLI determina tier/lenses/presupuesto según el risk real del diff. El orquestador **no decide las lenses** — sigue exactamente lo que `next_transition` devuelva.
+**MODERATE y SUBSTANTIAL**: ejecutar `/pr-review-toolkit:review-pr` como motor de análisis (all aspects, R1). El plugin lanza sus 6 agentes especializados según los archivos del diff. El orquestador **no decide agentes individuales** — el plugin lo hace por el diff. El orquestador SÍ decide: qué findings corregir (AUTO-FIX policy), con qué severidad y en qué ronda.
 
-**Modelo de riesgo del CLI (decide las lenses):**
-- **Low** (solo docs pasivos, sin config): 0 lenses, structural readback silencioso
-- **Medium** (cambio normal): **1 lens** (focus, default `reliability`; se puede elegir con `--focus risk|resilience|readability|reliability`)
-- **High** (path con señal de riesgo: `auth`, `security`, `webhook`, `payments`, `update`, `internal/reviewtransaction/*`): **canonical 4R** completo
+**Flujo para R1 (ambos tiers):**
 
-**No hay forma de forzar 4R**: el CLI las decide por evidencia del diff. Una review MODERATE sin paths críticos recibe 1 lens; los 4R solo se activan con señales de riesgo.
+1. **Invocar el plugin**: `/pr-review-toolkit:review-pr`. Scope = `git diff main...HEAD` (o base del PR). El plugin devuelve el reporte de los 6 agentes con findings `archivo:línea` organizados en Critical / Important / Suggestions.
+2. **El plugin NO edita** — solo analiza. El orquestador toma los findings y los clasifica con la tabla de severidad de esta skill (CRITICAL/HIGH/MEDIUM/LOW) + la AUTO-FIX policy (`references/auto-fix-policy.md`).
+3. **Assertion de completion**: tras la invocación, verificar que el reporte tenga hallazgos con referencias `archivo:línea` (patrón `.+:[0-9]+`) o declare explícitamente 0 findings tras escanear todos los aspectos aplicables. Si falta alguna sección del reporte (bugs, tests, errors, types, comments, simplify) sin justificación → reintentar 1 vez.
+4. **Fusionar con `code-review` si hace falta profundidad**: si algún finding requiere las 4 dimensiones inline (D1-D4) para confirmar/refutar, cargar la skill hermana `code-review` y aplicarla focalizada sobre ese finding. Los findings del suplemento se fusionan con los del plugin.
 
-**Flujo nativo para R1 (ambos tiers):**
+**Fallo del plugin** (plugin no instalado, roto, o sin acceso al marketplace): capturar error exacto y reportar al director. **Fallback**: `code-review` inline (4D D1-D4) para cualquier complejidad, marcando `motor: code-review-inline (fallback)` en el dashboard. Ver sección "Motor de review".
 
-1. **`review status`**: determinar next_transition. Usa `--agent claude-code` (runtime requerido por el contrato v2.1).
-   ```bash
-   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent claude-code --next-transition
-   ```
-   Rutea SOLO desde el `next_transition` devuelto. No hardcodees pasos.
+**Nota**: a diferencia de gentle-ai, el plugin no requiere consent ni binding nativo — es un comando de Claude Code que responde directamente. No hay risk envelope que presentar; el orquestador procede directo a la clasificación de findings.
 
-2. Si `execute` con `operation = "review.start"`: iniciar review. **Para revisar un PR** (evita el error de "live edits"), el flujo nativo debe congelar un candidato estable: usa el selector que `next_transition` devuelva. Si el workspace tiene cambios sin commit que el CLI rechaza, commitearlos o usar `--base-ref origin/main --committed-only`.
-   ```bash
-   # Ejemplo: revisar solo los commits de la rama (sin workspace dirty)
-   gentle-ai review start --contract="gentle-ai.review-integration/v2" --agent claude-code --base-ref origin/main --committed-only --consent=relay
-   ```
-   Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = scoped a este candidato.
+Tras invocación (cualquier motor): findings vacíos NO es "OK" automático: confirmar que el plugin escaneó los 6 aspectos aplicables (no saltó por contexto insuficiente).
 
-3. **`review status`** → si `kind: collect`: ejecutar `capture-result` con los lens agents del collect input (`repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`).
+### Paso 1.1b: LSP diagnostics sobre diff (type-check que el motor no ve)
 
-   Para CADA lens: lanzar reviewer via task() con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. El plugin de OpenCode intercepta este task, extrae `repository_context` y reemplaza el prompt con los árboles Git inmutables (base_tree, candidate_tree). Sin este prefix exacto, NO se obtiene binding. El resultado JSON se pasa a `gentle-ai review capture-result`.
-
-4. Repetir `status` hasta que el CLI indique captura completa. Si asignó 1 lens → solo 1 collect.
-5. **Suplemento 4R**: si el CLI asignó < 4 lenses, suplementar con `skill("code-review")` inline sobre el mismo candidato (D1-D4). findings del suplemento se fusionan con los del native facade.
-6. Findings = resultados de `capture-result` + suplemento 4R. Sintetizar por lens.
-
-**Fallo del native facade** (binding error, lineage corrupto, consent denegado, timeout): capturar error exacto del CLI y reportar al director. **Fallback**: `code-review` inline (4D D1-D4) para cualquier complejidad. Ver sección "Motor de review".
-
-**Nota**: el native facade pregunta al director solo si el CLI determina risk medium/high. Para MODERATE trivial (1-2 archivos), risk puede ser low → no pregunta. Para MODERATE que toca lógica sensible o SUBSTANTIAL, el consent es esperado. Correcto: deja que el CLI evalúe riesgo real.
-
-Tras invocación (cualquier motor): output debe contener las 4D D1-D4. Si falta alguna sección → reintentar 1 vez. Findings vacíos → check mecánico: debe haber al menos una referencia `archivo:línea` (patrón `.+:[0-9]+`), sino → fallo + reintentar.
-
-### Paso 1.1b: LSP diagnostics sobre diff (type-check que code-review no ve)
-
-`code-review` analiza lógica y patrones, pero no ejecuta el type-checker. LSP sí. Para cada archivo `.ts`/`.tsx`/`.sol` del diff:
+El motor de review (pr-review-toolkit o code-review inline) analiza lógica y patrones, pero no ejecuta el type-checker. LSP sí. Para cada archivo `.ts`/`.tsx`/`.sol` del diff:
 
 1. **`lsp_diagnostics`** con `severity: "error"` — errores de tipo son findings MEDIUM mínimo (HIGH si tocan fondos/auth/contract).
 2. Errores pre-existentes en archivos tocados → **no diferir** (principio 2). Resolver en R1 o registrar tech-debt con ASK.
@@ -573,13 +558,11 @@ Guardar en Engram con `topic_key: review/{branch}/{HEAD-SHA-7}/R1`.
 
 ### Paso 2.1: Re-scan incremental
 
-Motor seleccionado (ver "Review Motor Selection") con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero.
+Motor seleccionado (ver "Motor de review") con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero.
 
-Para el diff actualizado tras R1, NO se reinicia el lifecycle de gentle-ai (el lineage de R1 sigue activo a menos que `finalize` se haya ejecutado). En su lugar:
-- Si el lineage sigue abierto → usar `review status` → verificar si hay correcciones pendientes o re-ejecutar lenses sobre el candidato actualizado
-- Si el lineage se finalizó → usar el motor fallback correspondiente para R2 (code-review inline o lectura de findings del receipt)
+**Iteración R2**: relanzar `/pr-review-toolkit:review-pr` sobre el diff incremental actualizado. El valor de esta segunda ronda es que el plugin **vuelve a analizar lo mismo (ahora con los fixes de R1 aplicados) desde contexto fresco** — iterar sobre el mismo código tiende a encontrar más errores que una sola pasada. El plugin detecta hallazgos nuevos introducidos por los fixes de R1 y re-verifica los corregidos.
 
-Para SUBSTANTIAL en fallback, usar `code-review` inline con el diff incremental actualizado.
+Para SUBSTANTIAL en fallback, re-lanzar `code-review` inline con el diff incremental actualizado (4D D1-D4).
 
 ### Paso 2.1b: Graph coupling check
 
@@ -623,7 +606,7 @@ Guardar en `review/{branch}/{HEAD-SHA-7}/R2`.
 
 ### Paso 3.1: Review focalizado + simplificación
 
-Motor seleccionado con foco en simplificación. Para MODERATE/SUBSTANTIAL con native facade, los findings de las lenses ya están capturados en el lineage — R3 se enfoca en aplicar simplificaciones y pasar el senior gate sin re-ejecutar el lifecycle completo.
+Motor seleccionado con foco en simplificación. Relanzar `/pr-review-toolkit:review-pr` una tercera vez sobre el diff incremental: el plugin alterna el foco de sus agentes (simplificación + limpieza en esta ronda), y los agentes `code-simplifier` + `comment-analyzer` barren los archivos tocados en busca de código muerto, duplicación y comentarios que mienten. Con los fixes de R1/R2 aplicados, este es el cierre del ciclo de iteración.
 
 Para SUBSTANTIAL en fallback, focalizar `code-review` inline en readability (D2) + reliability (D4); las otras dimensiones ya se cubrieron en rondas previas.
 
@@ -706,9 +689,20 @@ Motor: `jd-judge-a` + `jd-judge-b` (dos jueces ciegos, fresh context) + `jd-fix-
 
 ---
 
+## Security Review (cierre)
+
+**Una sola invocación**, tras R3 + fixes + quality gates, y SOLO si el flujo procede (no se aborta). Es la capa de seguridad final del pipeline — un barrido nativo de Claude Code (`/security-review`) sobre el estado final del diff.
+
+- Ejecutar `/security-review` exactamente **una vez** al cierre (post-R3 + fixes + tests verdes).
+- Scope = el diff final consolidado. El comando corre como skill bundled de Claude Code (no requiere archivo en repo).
+- Findings que aparezcan aquí se tratan como hallazgos de la ronda en curso (misma política AUTO-FIX / ASK que R1-R3).
+- No re-ejecutar el comando: está demostrado que repetir sobre lo mismo añade ruido, no señal.
+
+> **Ubicación**: esta sección vive entre la fase de rondas (R3) y el cierre formal. Es distinta de los paths críticos (→ judgment-day), que se ejecutan **durante** las rondas cuando el diff toca `contracts/**`, `auth/**`, `wallet/**` o `operator`.
+
 ## Resumen Final + Dashboard
 
-Tras la última ronda (R3 mínimo, R5 máximo), generar resumen + dashboard + narrativa.
+Tras la última ronda (R3 mínimo, R5 máximo) + security-review, generar resumen + dashboard + narrativa.
 
 ```
 +====================================================================+
@@ -717,7 +711,7 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen + dashboard + na
 | R0    | {ISO}     | {s} | {S}   | sec OK                          |
 | ...                                                                   |
 | VERDICT: {CLEARED|ESCALATED} — {summary}                            |
-| Motor: {code-review|4R|judgment-day}                                |
+| Motor: pr-review-toolkit (6 agents) + security-review              |
 +====================================================================+
 ```
 
@@ -728,9 +722,9 @@ Persistir en `review/{branch}/{HEAD-SHA-7}/state`.
 Estructura fija de 5 secciones antes de Fase Final (ver `references/narrative-example.md` para ejemplo completo):
 
 1. **Contexto**: qué diff se revisó, rama, complejidad, paths críticos, por qué importaba para CryptoDuels.
-2. **Cómo se abordó**: motor de review usado (native facade gentle-ai + 4R, o code-review inline), rondas ejecutadas, qué encontraron los agents, qué fixes se aplicaron.
+2. **Cómo se abordó**: motor de review usado (pr-review-toolkit + security-review, o code-review inline de fallback), rondas ejecutadas, qué encontraron los agents, qué fixes se aplicaron.
 3. **Qué se arregló**: ejemplos concretos — antes vs ahora, qué findings se encontraron, qué impacto tenía.
-4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, judgment-day APPROVED si aplica.
+4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, security-review limpió, judgment-day APPROVED si aplica.
 5. **Fuentes consultadas**: Context7, web (URL concreto), skills cargadas.
 
 La narrativa es un relato, no un listado técnico. Si el director puede leerla y explicársela a otro humano, cumple su propósito. Ver tabla diferenciación con dashboard en `references/narrative-example.md`.
@@ -743,7 +737,7 @@ Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope d
 
 ### F.1: Receipt validation
 
-Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` → CLEARED. `exit != 0` → NO SHIP. Sin native facade → `delivery: manual`.
+Verificar que todos los quality gates pasan y el diff final está en verde (tests, type-check, lint). Si el repositorio usa el receipt-driven review de gentle-ai: `gentle-ai review validate --gate pre-commit --cwd .` → `exit 0` = CLEARED. `exit != 0` → NO SHIP. Sin native facade → `delivery: manual`.
 
 ### F.2: Decisión interactiva post-review
 
@@ -757,7 +751,7 @@ Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` �
 | **Aplicar fixes pendientes** | Resolver items ASK/WARNING restantes |
 | **Detener** | Cerrar review; reanudar con `/enterprise-review` |
 
-**Flujo**: CLEARED → Ship/Re-review/Detener. ESCALATED → Fixes/Re-review/Detener (sin Ship). Si Ship → validar receipt → `/ship`. Si disabled/unmanaged → delivery: disabled/unmanaged. Si Detener → guardar Engram `status: paused`.
+**Flujo**: CLEARED → Ship/Re-review/Detener. ESCALATED → Fixes/Re-review/Detener (sin Ship). Si Ship → validar gates/security-review → `/ship`. Si Detener → guardar Engram `status: paused`.
 
 **Soft Gate**: confirmación humana obligatoria para ship (salvo `--auto-ship` registrado en Engram con justificación).
 
@@ -770,7 +764,7 @@ Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` �
 - **Un commit por ronda** (audit trail). **Root cause siempre**: parche → rollback. **Max 2 intentos** de fix por finding → 3º intento = revert al estado GREEN + ASK-HIGH.
 - **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
 - **Topic key con SHA** `review/{branch}/{sha7}/...`. **Stacked PRs** (2026-07-30): revisar cada capa de más antiguo a más nuevo. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
-- **Motor**: gentle-ai native (CLI asigna 0/1/4 lenses) + suplemento code-review inline. 4R sub-agents SOLO via binding nativo (`GENTLE_AI_REVIEW_BINDING`). Fallback: code-review inline. Paths críticos → judgment-day.
-- **gentle-ai receipt**: antes de ship, `gentle-ai review validate --gate pre-commit --cwd .`.
+- **Motor**: `/pr-review-toolkit:review-pr` (plugin nativo Claude Code, 6 agentes) para R1-R3 + `/security-review` (bundled skill) una vez al cierre. Fallback si el plugin no está disponible: `code-review` inline (4D D1-D4). Paths críticos → judgment-day (durante las rondas).
+- **Pr-review-toolkit**: iterar sobre el diff incremental en cada ronda (relanzar bind up). No re-ejecutar security-review (una vez basta).
 
 
