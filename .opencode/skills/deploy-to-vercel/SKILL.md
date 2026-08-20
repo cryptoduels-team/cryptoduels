@@ -3,7 +3,7 @@ name: deploy-to-vercel
 description: Deploy applications and websites to Vercel. Use when the user requests deployment actions like "deploy my app", "deploy and give me the link", "push this live", or "create a preview deployment".
 metadata:
   author: vercel (adapted for CryptoDuels)
-  version: "4.2.0"
+  version: "4.3.0"
 scope: root
 auto_invoke:
   - "Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\""
@@ -17,11 +17,12 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
-> Verificado: 2026-05-15. Deltas May 2026: (a) Next.js security release 13 advisories — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
+> Verificado: 2026-08-18. Deltas May 2026: (a) Next.js security release 13 advisories — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
 > Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo pagás CPU activa, no I/O idle.
 > Aug 2026 (v58.4.4, 2026-07-30): **@vercel/passport** stable 1.0.0 (removido beta). **@vercel/client v18.2.3**: `.vercelignored` files no longer reintroduced via `filePathMap` en `vercel deploy --prebuilt` (seguridad — previene reintroducción de ignore-listed files). **@vercel/next@4.20.5** / **@vercel/build-utils@13.36.3**: per-function `maxConcurrency` propagation to Lambda groups — los límites de concurrencia configuranos en `vercel.toml` o `now.json` se propagan automaticamente a cada grupo Lambda generado por rutas de Next.js. **No breaking changes** para standard deploy workflow.
 > Jul 2026 (previo): `vercel.toml` siempre habilitado (flag `VERCEL_TOML_CONFIG_ENABLED` removido). Support for Node.js Routing Middleware entrypoints through `proxy.entrypoint` with `proxy.matcher` path matching. Connect connectors via custom environment slug/ID.
 > Q1 2026 (vigente): Retención smart para previews con PR abierto; Native Deployment Checks; AI agent CLI (`discover`/`guide`); OAuth 2.0 Device Flow (legacy `--github`/`--gitlab`/`--bitbucket` removidos 26-Feb-2026).
+> Aug 2026: **Dominio gratuito con Pro** (12-Aug) — todos los equipos Pro pueden reclamar un dominio gratis por 1 año (6 TLDs, ver sección Free Domain). **One-click Node.js upgrade** (13-Aug) — dashboard ahora permite subir de cualquier versión <22 a Node 24 con un click. **ECH en CDN** (14-Aug) — Encrypted Client Hello soportado para dominios en Vercel DNS, encripta SNI del TLS handshake.
 
 ```
 cryptoduels/              ← monorepo root
@@ -41,6 +42,8 @@ cryptoduels/              ← monorepo root
 | **Build Command** | `cd ../.. && npx turbo run build --filter=web` |
 | **Install Command** | `pnpm install` (auto-detected from root) |
 | **Node.js Version** | 22 (required — v20 causes vague build errors) |
+
+> **One-click Node.js upgrade (Aug 2026)**: El dashboard de Vercel ahora permite a team owners y miembros subir cualquier proyecto con Node ≤20 a **Node 24** con un click. Si el proyecto ya define Node en `package.json`, ese debe actualizarse manualmente. Deployments existentes no se ven afectados. Ver: `https://vercel.com/d?to=%2F%5Bteam%5D%23upgrade-deprecated-nodejs-versions`
 
 > Why `cd ../..`? Vercel sets the working directory to `apps/web`. We must navigate to the monorepo root to run `turbo`, which reads `turbo.json` and resolves workspace dependencies.
 >
@@ -115,6 +118,10 @@ Our `proxy.ts` middleware generates a per-request nonce injected into CSP header
 - **XSS en nonces (CVE-2026-44576)**: `next@16.2.6` incluye el fix. Cualquier versión anterior con CSP nonces + App Router es vulnerable.
 
 > **Routing Middleware sigue corriendo en Edge runtime** (V8, no Node.js APIs, 25s response timeout). Esto es lo que necesitamos para `proxy.ts` — Edge Functions standalone están deprecadas (Abr 2026), pero Routing Middleware NO lo está. No migrar `proxy.ts` a Node.js runtime.
+
+### ECH — Encrypted Client Hello (Aug 2026)
+
+Vercel CDN soporta ECH para dominios gestionados por Vercel DNS: encripta el SNI del TLS handshake, previniendo que observadores de red vean a qué hostname se conecta el cliente (solo ve `vercel-ech.com`). Gestionado por plataforma, habilitado automáticamente en navegadores compatibles (Chrome, Edge, Firefox). Ver: [CDN Encryption docs](https://vercel.com/docs/cdn-security/encryption#encrypted-client-hello-ech).
 
 ---
 
@@ -284,6 +291,28 @@ Recordatorio: el workflow type-check de GH Actions está pospuesto (free-tier mi
 - **Hobby plan**: cap máximo 30 días desde 29-Abr-2026. Deployments fuera de la ventana se borran automáticamente.
 - **Excepciones (todos los planes)**: las 10 producciones más recientes + cualquier deployment aliased se preservan SIEMPRE.
 - **Smart retention para previews (17-Abr-2026, todos los planes)**: previews con PR abierto/no-merged ya NO se borran al expirar. Podés usar ventanas cortas sin perder previews activos.
+
+---
+
+## Free Domain Promo (Pro Plan)
+
+> Source: [Vercel Changelog — Aug 12, 2026](https://vercel.com/changelog/free-domain-for-one-year-now-for-all-pro-teams)
+
+Todos los equipos Pro (nuevos y existentes) pueden reclamar **un dominio gratuito por un año** desde la búsqueda de dominios en el dashboard.
+
+| Detalle | Valor |
+|---------|-------|
+| TLDs disponibles | `.online`, `.site`, `.space`, `.store`, `.tech`, `.website` |
+| Cantidad | 1 dominio por equipo |
+| Vencimiento | Renueva automáticamente al precio regular tras el primer año |
+| Dónde reclamar | `vercel.com/domains` en el dashboard |
+
+**Estrategia de costos:** Para CryptoDuels (Hobby/Pro balanceado):
+- **Hobby**: sin dominio custom incluido — usar `*.vercel.app` default (gratis para previews) o `*.now.sh`
+- **Pro**: **aprovechar el free domain** para cualquier dominio secundario/landing/checkout que no sea el dominio principal (`duels.gg`) — el dominio principal tiene su propio registro, el free domain es ideal para dominios auxiliares
+- **Recomendación**: Reclamar `.tech` (relacionado con gaming/tech) o `.site` (genérico, barato de renew post-year-1)
+
+Cross-ref: `secrets-management` (manejo de domain variables en env).
 
 ---
 

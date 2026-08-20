@@ -83,7 +83,7 @@
 | redis-patterns | Redis data structure patterns for CryptoDuels worker. Unifie |
 | resilience-patterns | Resilience and lifecycle patterns for CryptoDuels Node.js ba |
 | rns-integration | Ronin Name Service (RNS) integration — display .ron names in |
-| ronin-waypoint-integration | Ronin Waypoint (keyless wallet) integration for CryptoDuels. |
+| ronin-waypoint-integration | Ronin Stash (Waypoint → Stash migration) integration via Pri |
 | saga-orchestration | Saga orchestration pattern for CryptoDuels multi-step flows. |
 | security-hardening-app | Application-level security hardening for CryptoDuels. CSP he |
 | self-security-audit | Auto-auditoría de seguridad enterprise-grade para CryptoDuel |

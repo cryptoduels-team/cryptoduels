@@ -9,8 +9,10 @@ description: >-
   hermanos con default policies autonomous (no fricción humana en path feliz).
   Sólo escala al usuario en casos genuinamente ambiguos.
   Usar como /ship [--skip-review] [--draft] [--no-push] [--triage-policy=auto].
-version: 3.5.0
-verified: 2026-08-11
+   gentle-ai v2.4.0: RDD opt-in (no default), background subagents, clone-scoped reset.
+   Windows execution: verified (primer release con superficie real en win32).
+version: 3.6.0
+verified: 2026-08-18
 trigger: "cuando hagas ship, publiques rama, crees PR, o quieras publicar cambios"
 scope: all
 auto_invoke: false
@@ -83,10 +85,11 @@ Verificar review en Engram: `review/{branch}/{HEAD-SHA-7}/state`. Si Engram no r
 ```bash
 gentle-ai review status --cwd "$(pwd)" --contract gentle-ai.review-integration/v2 --next-transition
 ```
-- `stop` con `reason_code` → el PR no tiene receipt aprobado → STOP, no ship.
+- RDD **opt-in** (v2.4.0): si `reason_code=disabled/unmanaged` o no se devuelve envelope, RDD no está activado → no es bloqueo; continuar (el kill switch del usuario no está activo).
+- Si RDD está activado (`enabled`) y `stop` con `reason_code` → el PR no tiene receipt aprobado → STOP, no ship.
 - `execute`/`collect` pendientes → review incompleto → STOP, sugerir `/enterprise-review`.
-- Engram `state` + facade nativo `review.validate` (o `disabled/unmanaged`) alineados → continuar.
-- Si Engram dice CLEARED pero el facade nativo no emite allow → divergencia: STOP, reportar y no asumir la autoridad más antigua.
+- Engram `state` + facade nativo `review.validate` alineados → continuar.
+- Si Engram dice CLEARED pero el facade nativo bloquea (RDD activado) → divergencia: STOP, reportar. Si RDD no está activado, Engram CLEARED es suficiente.
 
 ### Step 2: Merge base
 
@@ -149,17 +152,20 @@ Consultar Engram `review/{branch}/{HEAD-SHA-7}/state` Y la autoridad nativa cuan
 ```bash
 # 1. Autoridad nativa (preferida) — facade gentle-ai
 gentle-ai review status --cwd "$(pwd)" --contract gentle-ai.review-integration/v2 --next-transition
-#    stop con reason_code != disabled/unmanaged → NO hay receipt → STOP.
-#    disabled/unmanaged (kill switch apagado o sin RDD) → depende de Engram como fallback.
+#    RDD opt-in (v2.4.0): disabled/unmanaged = no activado, NO es bloqueo; usar Engram como fuente de verdad.
+#    enabled + stop con reason_code → NO hay receipt → STOP.
+#    enabled + execute/collect pendientes → review incompleto → STOP.
 
-# 2. Fallback Engram (solo si facade nativo no disponible o disabled/unmanaged)
+# 2. Fallback Engram (si facade no disponible o disabled/unmanaged)
 #    review/{branch}/{HEAD-SHA-7}/state
 ```
 
-- **CLEARED en HEAD actual** (Engram) Y facade nativo sin bloqueos → continuar.
+- **CLEARED en HEAD actual** (Engram) Y facade sin bloqueos → continuar.
+- **Facade disabled/unmanaged** (RDD no activado) + Engram CLEARED → continuar. RDD es opt-in, no activado no es fallo.
+- **Facade enabled** + no blocked → continuar (review aprobado nativamente).
 - **CLEARED para HEAD distinto** + > 30 min → re-validar con `enterprise-review` completo (no hay modo incremental). < 30 min → WARN y continuar.
-- **NOT RUN** + diff ≤ 100 → WARN. diff > 100 → STOP, sugerir `/enterprise-review`.
-- **Divergencia** entre Engram CLEARED y facade nativo bloqueado → STOP: la autoridad nativa manda (receipt oficial), reportar a la fase de review.
+- **NOT RUN** + diff ≤ 100 → WARN. diff > 100 → STOP, sugerir `/enterprise-review` o `--skip-review`.
+- **Divergencia** entre Engram CLEARED y facade nativo bloqueado (RDD activado) → STOP: la autoridad nativa manda, reportar. Si RDD no activado → Engram CLEARED basta, continuar.
 - **Dismiss reviews ruleset** (Jul 7, 2026): si el repo tiene ruleset restringiendo quién puede dismiss reviews, el reviewer automático puede verse bloqueado por "review not found" si el actor no está en la whitelist. En ese caso: WARN + escaladar al usuario con la url del PR.
 - `--skip-review` → saltar, anotar en PR body.
 
@@ -248,6 +254,16 @@ Presentar resumen narrativo en español (ver `references/narrative-summary.md`).
 - **Dependabot branch names customize** (Aug 4, 2026): Dependabot permite personalizar el nombre de rama para los PRs de actualizacion. Formato configurable vía `directory` config `versioning-strategy` o global `commit-message` con `branch-name` option. El ship debe detectar esta config en `dependabot.yml` para no tratar PRs de Dependabot como PRs hermanos normales si el nombre fue modificado (evita false positive en R10 "PR propio").
 - **Copilot code review effort levels GA** (Aug 7, 2026): `Lite` y `Balanced` reemplazan a `Low` y `Medium` (nombres nuevos, misma semantica). Organizacion puede setear default por repository. El ship al crear PRs (Step 6) debe verificar si el repo tiene Copilot code review configurado con `Automatically request Copilot code review` enabled — si es asi, los reviews automaticos ahora usan `Lite` para changes pequeños y `Balanced` para security-sensitive o cross-service. El Step 4 (review gate) no bloquea por effort level, pero si el repo esta en `Balanced` mode y el diff es grande, el ship NOTIFICA que el review Copilot puede tardar mas.
 - **GitHub Code Quality no-auto-review** (Aug 7, 2026): Code Quality Ya NO crea ni activa rulesets automaticos para solicitar reviews de Copilot a los PRs. Si el repo tenia el ruleset `Code Quality Copilot review for default branch`, los 3 settings (auto-request, review new pushes, review draft PRs) estan apagados now. Los owners del repo deben activar manualmente si lo desean. El ship en Step 4 (review gate) no asume que hay review automatica de Copilot — solo verifica gentle-ai/Engram. Si el repo no tiene Copilot review activado manualmente, el ship NOTIFICA al usuario que configure las ruleset manualmente si desea reviews automaticos.
+
+## gentle-ai v2.4.0 — Cambios recientes (2026-08-18)
+
+- **RDD opt-in**: `gentle-ai review mode status` → `disabled/unmanaged` ya NO es bloqueo. RDD se activa explícitamente con `enable`. Ver Step 1 y Step 4 para lógica de decision.
+- **No breaking changes**: el facade nativo y `review-integration/v2` siguen vigentes.
+- **Background subagents**: `--opencode-background-subagents=on` al instalar — los agentes de review corren en segundo plano sin bloquear el thread principal. Útil para enterprise-review sin freeze del pipeline ship.
+- **Clone-scoped reset**: `gentle-ai review store reset --scope clone` — limpia el review store del clone específico sin afectar repos globales.
+- **Non-blocking findings on approved receipts**: cuando un receipt ya fue aprobado, los nuevos findings son informativos y NO bloquean el deploy.
+- **Windows execution**: verificado (primer release con superficie real de ejecucion en win32).
+- **Provider contract bundle v1.0.0**: el contrato de provider estable.
 
 ## Integration
 

@@ -20,7 +20,10 @@ publicHoistPattern:
 # (undici, elliptic, axios, ws). Acceptance gate: `pnpm why <pkg>` must resolve
 # to these targets after install.
 overrides:
-  "minimatch>brace-expansion": "^1.1.17"
+  # CVE OOM patch (GHSA) only applies to brace-expansion 1.x (minimatch 3.x).
+  # minimatch 10.x requires brace-expansion ^5 (new `expand` API); forcing 1.1.18
+  # breaks tools using glob 13 / @eslint/config-array. Scope the pin to minimatch 3 only.
+  "minimatch@3>brace-expansion": "^1.1.17"
   "adm-zip": ">=0.6.0"
   "sharp": "0.35.3"
   "elliptic": ">=6.6.1"

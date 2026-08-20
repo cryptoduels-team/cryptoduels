@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-10. Proyecto CryptoDuels usa `next@^16.2.10`. Stable: **v16.3.0** (2026-08-03). Canary: v16.3.1-canary.10.
+> Verificado: 2026-08-10. Proyecto CryptoDuels usa `next@^16.2.10`. Stable: **v16.3.1** (2026-08-13). Canary: v16.3.1-canary.13 (Aug 14 2026).
 
 ## Context Economy
 
@@ -26,7 +26,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.3.0** (CryptoDuels: `next@^16.2.10` — dist-tag fix confirmed, CVE-2026-64645+)
+- Current stable: **v16.3.1** (CryptoDuels: `next@^16.2.10` — dist-tag fix confirmed, CVE-2026-64645+)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -46,7 +46,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 npx @next/codemod@canary upgrade latest
 
 # Manual upgrade (CryptoDuels usa pnpm)
-pnpm add next@^16.3.0 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
+pnpm add next@^16.3.1 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
 
 # New project
 npx create-next-app@latest
@@ -184,11 +184,33 @@ const nextConfig = {
 }
 ```
 
-## Canary Ahead — 16.3.1 (NOT stable yet)
+### 16.3.1 (2026-08-13 — STABLE)
+
+Bug-fix release sobre 16.3.0. **Sin breaking changes.**
+
+#### New features
+
+- **Literal exports in `'use cache'`** (#97312) — habilita patterns de exportacion de literales desde archivos con `use cache`. Antes rotos en game metadata/tiers. Fuente: https://github.com/vercel/next.js/pull/97312
+- **HMR for dynamic imports from layouts** (#97317, #97213) — hot-module-replacement funciona correctamente cuando dynamic imports vienen de layouts. Fuente: https://github.com/vercel/next.js/pull/97317
+- **Turbopack shared runtime fix** (#96653) — mejor gestion de chunk compartido entre routes en dev/build. Fuente: https://github.com/vercel/next.js/pull/96653
+
+#### Bug fixes
+
+- **Optimistic routing bugs leading to repeated prefetch loops** (#97325) — apps affected by Nav Inspector request loops pueden ver behavior change. Fuente: https://github.com/vercel/next.js/pull/97325
+- **Restore the live headers() view of incoming requests** (#97311) — `headers()` en development ahora actualiza correctamente en cada request. Fuente: https://github.com/vercel/next.js/pull/97311
+- **Wait for back-before-hydration recoveries** (#97321) — hydration recovery al navegar hacia atras ahora espera correctamente. Fuente: https://github.com/vercel/next.js/pull/97321
+
+#### CryptoDuels Risk Assessment
+
+Sin impacto critico. Las fixes de optimistic routing y headers() mejoran DX. `use cache` literal exports habilita patrones antes rotos. **Upgrade sin break.**
+
+---
+
+### Canary Ahead — 16.3.2 (AFTER 16.3.1 stable)
 
 ### 16.3.1-canary.8 (Aug 7 2026 — Turbopack defaults cambian) ⚠️ IMPORTANT
 
-**Estable 16.3.0 NO incluye estos cambios.** Son canary-only.
+**Estable 16.3.1 NO incluye estos cambios.** Son canary-only.
 
 - **CJS tree shaking habilitado por defecto** en Turbopack (#96779).
   Antes era opt-in vía `turbopackTreeShaking: true`. El flag fue renombrado a `turbopackModuleFragments` y default `false` en stable. Canary.8 → `true` por defecto.
@@ -485,5 +507,7 @@ Key constraints:
 
 **16.3.0** (2026-08-03 — CRITICO): CVE-2025-13465 (lodash, #91558). CryptoDuels: backport desde 16.2.12 ya parcheado.
 
-> **CryptoDuels**: Upgrade a **16.3.0** como prioridad planificada (16.2.12 es seguro y parcheado). `proxy.ts` afectado por bypass. También actualizar `react-server-dom-*` a `19.2.x`.
-> 16.3.x cubre todos los CVEs conocidos (23+ total: 13 en 16.2.6 + CVEs de 16.1.7 + patchlines + 9+ en 16.2.12 + 1 en 16.3.0).
+**16.3.1** (2026-08-13 — BUG FIX): Sin CVEs nuevos. Fixes: optimistic routing (#97325), headers() live (#97311), back-before-hydration (#97321), literal exports 'use cache' (#97312), HMR dynamic imports (#97317), Turbopack shared runtime (#96653). No es necesario upgrade si 16.3.0 esta funcionando, pero recomendado por las mejoras DX.
+
+> **CryptoDuels**: Upgrade a **16.3.1** como prioridad planificada (16.3.0/16.3.1 son seguros y estables). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
+> 16.3.x cubre todos los CVEs conocidos (23+ total).

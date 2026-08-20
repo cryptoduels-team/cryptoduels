@@ -20,17 +20,17 @@
     "@nomicfoundation/hardhat-viem": "^3.0.9",
     "@openzeppelin/contracts": "^5.6.1",
     "@openzeppelin/contracts-upgradeable": "^5.1.0",
-    "@rocketh/deploy": "^0.19.11",
-    "@rocketh/node": "^0.19.11",
-    "@rocketh/proxy": "^0.19.17",
-    "@rocketh/signer": "^0.19.6",
-    "@rocketh/viem": "^0.19.6",
+    "@rocketh/deploy": "^0.19.15",
+    "@rocketh/node": "^0.19.16",
+    "@rocketh/proxy": "^0.19.21",
+    "@rocketh/signer": "^0.19.10",
+    "@rocketh/viem": "^0.19.10",
     "dotenv": "^17.4.2",
     "fast-check": "^4.9.0",
-    "hardhat": "^3.12.0",
-    "hardhat-deploy": "^2.0.15",
-    "rocketh": "^0.19.10",
+    "hardhat": "^3.13.0",
+    "hardhat-deploy": "^2.0.20",
+    "rocketh": "^0.19.15",
     "typescript": "~6.0.3",
-    "viem": "2.55.11"
+    "viem": "2.55.15"
   }
 }

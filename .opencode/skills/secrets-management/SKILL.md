@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
-> Verificado: 2026-08-11. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-08-18. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -400,7 +400,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with: { fetch-depth: 0 }
       - name: TruffleHog PR diff
         uses: trufflesecurity/trufflehog@v3.88.0
@@ -413,7 +413,7 @@ jobs:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with: { fetch-depth: 0 }
       - name: TruffleHog full history (verified only)
         uses: trufflesecurity/trufflehog@v3.88.0
@@ -558,7 +558,7 @@ on:
 jobs:
   build:
     steps:
-      - uses: actions/checkout@v4  # → ejecuta codigo del fork con permisos del repo base
+      - uses: actions/checkout@v7.0.1  # → ejecuta codigo del fork con permisos del repo base
 ```
 
 ```yaml
@@ -571,10 +571,10 @@ jobs:
       contents: read
       # NUNCA: id-token: write en workflows que ejecutan codigo de forks
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
+- uses: actions/checkout@v7.0.1
+          with:
+            ref: ${{ github.event.pull_request.head.sha }}
+            persist-credentials: false
       # Nunca ejecutar scripts del PR sin review previo
 ```
 
@@ -697,7 +697,7 @@ Los tags de Docker, npm, y otros providers son **moviles** — un attacker puede
 - uses: trufflesecurity/trufflehog@v3.88.0
 
 # Hacer esto — digest inmutable:
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7.0.1
   with:
     repo-token: ${{ secrets.GITHUB_TOKEN }}
 - run: docker pull sha256:f7b5790b1f8e... # verify digest before use

@@ -28,8 +28,8 @@ rules:
   - id: add-game/motion-version
     type: version
     target: "package.json"
-    expect: "@motion/react"
-    description: Framer Motion rebranded to motion/react — imports must use motion/react
+    expect: "motion"
+    description: Framer Motion rebranded to `motion` (v13.x) — React imports must use `motion/react` (not `framer-motion`)
     severity: error
 
   # --- PATTERN rules ---

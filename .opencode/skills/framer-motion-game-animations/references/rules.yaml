@@ -6,8 +6,8 @@ rules:
   - id: framer-motion-game-animations/version-motion
     type: version
     target: "apps/web/package.json"
-    expect: "motion@^12"
-    description: "CryptoDuels usa motion (framer-motion) v12+ — importar desde motion/react"
+    expect: "motion@^13"
+    description: "CryptoDuels usa motion (framer-motion) v13+ — importar desde motion/react"
     severity: error
 
   - id: framer-motion-game-animations/anti-pattern/width-height-animate

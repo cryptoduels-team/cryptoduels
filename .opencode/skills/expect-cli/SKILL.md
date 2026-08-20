@@ -1,11 +1,11 @@
 ---
 name: expect-cli
-description: Run adversarial browser tests against code changes. Use after any browser-facing change to verify it works and try to break it. Prefer this over raw browser tools (Playwright MCP, chrome tools). Leverages Playwright 1.62.x AbortSignal, WebP screenshots, isolated retries, and waitForFunction for timeout-safe adversarial testing.
+description: Run adversarial browser tests against code changes. Use after any browser-facing change to verify it works and try to break it. Prefer this over raw browser tools (Playwright MCP, chrome tools). Leverages Playwright 1.62.x AbortSignal, WebP screenshots, isolated retries, and waitForFunction for timeout-safe adversarial testing. Checks for performance (INP, LCP, long animation frames), security (npm deps, CSRF, vulns), design tweaks, and app completeness (missing metadata, dead links).
 license: FSL-1.1-MIT
 metadata:
   author: millionco
-  version: "2.3.0"
-  verified: "2026-08-11"
+  version: "2.4.0"
+  verified: "2026-08-18"
   upstream: "https://github.com/millionco/expect"
   upstream_version: "0.1.3"
   playwright: "1.62.1"
@@ -22,7 +22,11 @@ Adversarial browser testing for code changes. Expect tests your changes in a rea
 
 > Built by Million Software (YC W24). Public launch: 2026-03-12. Stack under the hood: Playwright (DOM automation) + Vercel AI SDK + agent providers (Claude Code, Codex). Distributed as `expect-cli` on npm. License: FSL-1.1-MIT (converts to MIT after 2 years).
 >
+> **What Expect checks**: performance (long animation frames, INP, LCP), security (npm deps, CSRF attacks, vulns), design tweaks (broken hover states, links, buttons), and app completeness (missing metadata, dead links).
+>
 > **Framing important**: Expect is a **change validator**, not a regression test suite. It tests what changed, not everything that could have broken. For full regression coverage, complement with Playwright suites or Passmark.
+>
+> Also works inside OpenCode and Codex. Select OpenCode with `-a opencode` when running inside OpenCode.
 
 ## Playwright Version
 
@@ -109,18 +113,26 @@ Then confirm installation succeeded by re-running `expect-cli --version`. Do not
 expect-cli -m "INSTRUCTION" -y
 ```
 
-Always pass `-y` to skip interactive review. Always set `EXPECT_BASE_URL` or `--base-url` if the app isn't on `localhost:3000`. Run `expect-cli --help` for all flags.
+Always pass `-y` to skip interactive review. Always set `EXPECT_BASE_URL` or `-u` / `--url` if the app isn't on `localhost:3000`. Run `expect-cli --help` for all flags.
 
-### Core flags (2026-05)
+### Core flags
 
 | Flag | Purpose |
 |------|---------|
 | `-m "..."` | Free-form instruction for the adversarial agent |
 | `-y` | Skip plan review (mandatory in scripts/CI) |
-| `--ci` | CI mode: headless, no cookies, auto-approve, 30-min timeout |
-| `--no-cookies` | Disable browser-cookie auth injection |
-| `-a <provider>` | Pick agent: `claude-code` or `codex` (auto-detected by default) |
 | `-f <slug>` | Re-run a saved flow by slug (YAML in repo) |
+| `-a <provider>` | Pick agent: `claude`, `copilot`, `gemini`, `codex`, `cursor`, `opencode`, or `droid` (auto-detected by default) |
+| `-t <target>` | What to test: `unstaged`, `branch`, or `changes` (default: `changes`) |
+| `-u <url>` | Base URL for the dev server (skips port picker; can repeat for multiple URLs) |
+| `--browser-mode <mode>` | `headed` or `headless` (default: `headed`) |
+| `--cdp <url>` | Connect to an existing Chrome via CDP WebSocket URL |
+| `--profile <name>` | Reuse a Chrome profile by name (e.g. `Default`) |
+| `--no-cookies` | Skip browser-cookie auth injection |
+| `--ci` | CI mode: headless, no cookies, auto-approve, 30-min timeout |
+| `--timeout <ms>` | Execution timeout in milliseconds |
+| `--output <format>` | Output format: `text` or `json` (default: `text`) |
+| `--verbose` | Enable verbose logging |
 | `--base-url <url>` | Override target URL (or use `EXPECT_BASE_URL` env) |
 
 ### Saved flows

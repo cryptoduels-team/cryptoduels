@@ -31,7 +31,9 @@ metadata:
 > and deploy/swap procedure. Read `add-game/references/rps-example.md` only to contrast the
 > VRF-instant RPS implementation against this commit-reveal version.
 
-> Verificado: 2026-08-04. Patron commit-reveal evergreen (Solidity 0.8.28 pin, OZ v5.7.0 estable). Post-MVP feature.
+> Verificado: 2026-08-18. Patron commit-reveal evergreen (Solidity 0.8.28 pin, OZ v5.7.0 estable). Post-MVP feature.
+> **Delta 2026-08-18 (Motion 13.x refresh)**: Framer Motion 13.0.x/13.1.0 — hardware SVG acceleration,
+> AnimatePresence safe-reduce, skipAnimations WCAG 2.2, motion/react entrypoint, AnimatePresence de-interleave.
 > **Delta 2026-08-04 (Q3 refresh)**: OZ v5.7.0 stable — ERC1967Proxy mandate initialization (BREAKING),
 > Create3/ERC1967Clones/RateLimiter ahora stable, EIP712 ShortString ≤31 bytes limit. Hardhat 3.12.0
 > --grep-exclude + experimental Amsterdam SLOTNUM (0x4b).
@@ -333,6 +335,109 @@ Emite `reveal:timeout-warning` cuando `blocksRemaining <= 20` (~60s en Ronin).
 ---
 
 ## 5. Frontend — Máquina de Estado UX
+
+### 5a. Animaciones de Revelación (Motion 13.x)
+
+> **Motion 13.0.x** (actual 13.0.x, última stable 13.1.0). CryptoDuels no usa `@emotion/is-prop-valid` —
+> su eliminación en 13.0.0 no impacta (Tailwind v4 no usa Emotion).
+> **Verificado:** 2026-08-18.
+
+```tsx
+'use client';
+import { motion, motionValue, AnimatePresence } from "motion/react";
+import { HandFist, HandRaised, HandScissors } from "@phosphor-icons/react";
+
+const CHOICE_ICONS = [HandFist, HandRaised, HandScissors];
+
+// Card flip animation — hardware accelerated SVG (Motion 13.0.0+)
+export function RevealCard({ choice }: { choice: number }) {
+  const Icon = CHOICE_ICONS[choice];
+  return (
+    <motion.div
+      className="relative w-24 h-24"
+      animate={{ rotateY: 360 }}
+      transition={{ duration: 1.5, ease: "easeOut" }}
+    >
+      {/* SVG animado con GPU accel (13.0.0+) */}
+      <Icon size={96} weight="fill" />
+    </motion.div>
+  );
+}
+```
+
+### Reglas Motion 13.x para juegos CryptoDuels
+
+| Feature | Estado | Aplicación en commit-reveal |
+|---------|--------|----------------------------|
+| `motion/react` entrypoint | 12.09+ | **OBLIGATORIO** — Server Components. Importar desde `motion/react`, NUNCA `framer-motion` |
+| SVG hardware acceleration | 13.0.0+ | **CRITICO** — `motion.div` para contenedores, SVG nativo usa GPU accel |
+| AnimatePresence safe reduce | 13.0.0+ | **OPTIMIZAR** — nodos marcados safe reduce DOM automatically tras exit animation |
+| `animateView` stable | 12.41+ | Opcional — alternativa a `AnimatePresence` para view transitions. No usar hasta consolidar |
+| `skipAnimations` en `MotionConfig` | 12.30+ | **ACcesibilidad** — envolver app con `skipAnimations={reducedMotion === 'reduce'}` |
+
+### `skipAnimations` para accesibilidad (WCAG 2.2)
+
+```tsx
+import { MotionConfig } from "motion/react";
+import { useReducedMotion } from "motion/react";
+
+export function App({ children }: { children: React.ReactNode }) {
+  const prefersReducedMotion = useReducedMotion();
+  return (
+    <MotionConfig transition={{ duration: prefersReducedMotion ? 0 : undefined }}>
+      {children}
+    </MotionConfig>
+  );
+}
+```
+
+### AnimatePresence de-interleave (Motion 13.0.0+)
+
+Para reveal sequences con múltiples nodes (ej. "esperando oponente" → "oponente revealed" → "resultado"):
+
+```tsx
+import { AnimatePresence, motion } from "motion/react";
+
+export function StatusMessage({ status }: { status: "waiting" | "revealed" | "result" }) {
+  return (
+    <AnimatePresence mode="popLayout">
+      {/* mode="popLayout" = de-interleave (13.0.0+) */}
+      {status === "waiting" && (
+        <motion.div
+          key="waiting"
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.3 }}
+        >
+          Esperando oponente...
+        </motion.div>
+      )}
+      {status === "revealed" && (
+        <motion.div
+          key="revealed"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.4, ease: "backOut" }}
+        >
+          Oponente reveló 🎉
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+```
+
+### Lo que NO se usa (y por qué)
+
+| Feature Motion 13.x | Relevant | Razón |
+|---------------------|----------|-------|
+| `arc()` motion (12.40+) | No | Solo para motion a lo largo de arco — no aplica a card flip o reveal |
+| `backgroundColor` accel (12.43+) | No | CryptoDuels usa tokens CSS, no colores inline animados |
+| `animateView` (12.41+) | No | View transitions — no compatible con our AnimatePresence pattern para reveal |
+| `staggerChildren/staggerDirection` | No | **DEPRECATED** en 12.22.0 — no usar (ya no estaba en nuestro código) |
+
+---
+
+### 5b. Máquina de Estado UX
 
 ```typescript
 type CommitRevealPhase =

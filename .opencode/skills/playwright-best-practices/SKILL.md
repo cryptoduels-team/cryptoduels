@@ -12,13 +12,13 @@ metadata:
     - agent-browser
     - frontend-web3
     - siwe-authentication
-  last_verified: "2026-08-10"
+  last_verified: "2026-08-18"
 scope: frontend
 auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-08-10. Playwright **1.62.1** (ultima estable, 2026-07-24). 1.62.1 (Aug 2026): patch release sin cambio de features. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions (timeout custom en tests wallet), **WebP screenshots** (reducir tamaño de snapshots visuales), `Reporter.preprocess()` (marcar tests como skipped desde reporter), `testConfig.retryStrategy: 'isolated'` (retries al final en un worker para flaky VRF/duel), `locator.waitForFunction()` (esperar until element function returns truthy — ideal para Framer Motion animations), `apiResponse.timing()` (timing info en responses), Playwright MCP bundleado (`npx playwright mcp`), `playwright-cli` (control CLI desde MCP), `credentials` en storage state (persistir WebAuthn passkeys entre contexts), scroll action option (`'auto'`/`'none'` — evitar scroll interferente en tests wallet), `mergeFiles` reporter option, `init-agents --loop` (generar agent definitions con Claude/VSCode/opencode), component testing con stories (`mount()`). Breaking: Debian 11 no soportado. agent-browser **0.33.0** (2026-07-23): `agent-browser a11y [url]` — axe-core WCAG audits nativos. 0.32.0: domain allowlists bloquean WebRTC bypasses. 0.32.4: `find role` mejora — implicit ARIA roles. 1.61 (Jun 2026): WebAuthn passkeys, WebStorage API, `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `-G` shorthand, HAR+trace WS, mergeFiles HTML reporter. 1.60 (May 2026): **Breaking** — removed `Locator.ariaRef()`, `handle` option en `exposeBinding`, `logger` option en `connect`/`connectOverCDP`, `videosPath`/`videoSize` context options. 1.59 (Apr 2026): Screencast API, `browser.bind()`, CLI debugger, async disposables, AI-a11y snapshots. 1.58: Timeline/Speedboard, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing. **Deprecados**: `page.type()` → `locator.fill()`. **Breaking 1.60**: dropped `ariaRef()`, `handle`, `logger`, `videosPath`/`videoSize`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-08-18. Playwright **1.62.1** (ultima estable, 2026-07-24). 1.62.1 (Aug 2026): patch release sin cambio de features. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions (timeout custom en tests wallet), **WebP screenshots** (reducir tamaño de snapshots visuales), `Reporter.preprocess()` (marcar tests como skipped desde reporter), `testConfig.retryStrategy: 'isolated'` (retries al final en un worker para flaky VRF/duel), `locator.waitForFunction()` (esperar until element function returns truthy — ideal para Framer Motion animations), `apiResponse.timing()` (timing info en responses), Playwright MCP bundleado (`npx playwright mcp`), `playwright-cli` (control CLI desde MCP), `credentials` en storage state (persistir WebAuthn passkeys entre contexts), scroll action option (`'auto'`/`'none'` — evitar scroll interferente en tests wallet), `mergeFiles` reporter option, `init-agents --loop` (generar agent definitions con Claude/VSCode/opencode), component testing con stories (`mount()`). Breaking: Debian 11 no soportado. agent-browser **0.34.0** (2026-08-11): **persistent session-to-tab binding** (`--pin-tab`, `data.targetId` — sessions via `--cdp`/`--auto-connect` recuerdan target entre restarts, `tab_gone` estable si tab cerrado externamente), **`agent-browser doctor` fixed on Windows** (version detection sin spawn de Chrome, sin hangs). 0.33.0: `agent-browser a11y [url]` — axe-core WCAG audits nativos. 0.32.0: domain allowlists bloquean WebRTC bypasses. 0.32.4: `find role` mejora — implicit ARIA roles. 1.61 (Jun 2026): WebAuthn passkeys, WebStorage API, `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `-G` shorthand, HAR+trace WS, mergeFiles HTML reporter. 1.60 (May 2026): **Breaking** — removed `Locator.ariaRef()`, `handle` option en `exposeBinding`, `logger` option en `connect`/`connectOverCDP`, `videosPath`/`videoSize` context options. 1.59 (Apr 2026): Screencast API, `browser.bind()`, CLI debugger, async disposables, AI-a11y snapshots. 1.58: Timeline/Speedboard, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing. **Deprecados**: `page.type()` → `locator.fill()`. **Breaking 1.60**: dropped `ariaRef()`, `handle`, `logger`, `videosPath`/`videoSize`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -50,7 +50,7 @@ CryptoDuels es una plataforma de duelos P2P en Ronin. El frontend es Next.js 16.
 | Regression test permanente | Playwright | Se commitea, corre en cada PR |
 | Test multi-usuario (2 jugadores en duelo) | Playwright | Multiples browser contexts controlados |
 | Flujo completo connect -> deposit -> duel -> withdraw | Playwright | Assertions tipadas, retry automatico |
-| Accesibilidad automatizada (axe-core) | Playwright — O bien `agent-browser a11y [url]` (v0.33+ — mas rapido para auditorias ad-hoc) |
+| Accesibilidad automatizada (axe-core) | Playwright — O bien `agent-browser a11y [url]` (v0.34+ — mas rapido para auditorias ad-hoc) |
 | Visual regression con snapshots | Playwright | toHaveScreenshot() con threshold |
 | Performance budgets / Web Vitals | Playwright | Lighthouse integration en CI |
 | Tests con MetaMask real (no mock) | Playwright + Synpress | Caching de wallet, popups reales |
@@ -495,7 +495,7 @@ Para evitar inflar este SKILL.md, best practices de `storageState` (incluyendo `
 - Integrar Synpress para tests con MetaMask real (suite de release)
 - Activar `@axe-core/playwright` en CI para WCAG 2.2 AA
 
-> **agent-browser a11y (v0.33+)**: para auditorias de accesibilidad ad-hoc, usar `agent-browser a11y [url]` en lugar de `agent-browser exec "axe.run()..."`. Soporta WCAG tag filtering (`--wcag aa`). `find role` (v0.32.4) ahora coincide con implicit ARIA roles y browser-computed accessible names.
+> **agent-browser a11y (v0.34+)**: para auditorias de accesibilidad ad-hoc, usar `agent-browser a11y [url]` en lugar de `agent-browser exec "axe.run()..."`. Soporta WCAG tag filtering (`--wcag aa`). `find role` (v0.32.4) ahora coincide con implicit ARIA roles y browser-computed accessible names.
 
 > **agent-browser WebRTC (v0.32+)**: security hardening — domain allowlists bloquean WebRTC bypasses. Verificar que las URLs de test esten en la allowlist.
 
@@ -659,7 +659,7 @@ Que necesitas hacer?
 |   --> WebP format: screenshot: { format: 'webp' } (v1.62+)
 |
 +-- Auditoria a11y ad-hoc?
-|   --> agent-browser a11y [url] (v0.33+) — axe-core nativo
+|   --> agent-browser a11y [url] (v0.34+) — axe-core nativo
 |
 +-- Timeout custom en operaciones?
 |   --> AbortSignal.timeout(ms) (v1.62+)

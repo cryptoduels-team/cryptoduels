@@ -67,7 +67,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Implementing circuit breaker for RPC calls | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, inicialización d... |
 | Implementing multi-step duel creation flow | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
 | Implementing SIWE authentication flow | `siwe-authentication` | cuando se implementa autenticación SIWE o sesiones de usuario |
-| Writing or debugging worker tests with Vitest | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
 | configurar servidor WebSocket | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backe... |
 
 ### Frontend (scope: frontend, lobby, games, wallet)
@@ -102,6 +101,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme in... |
 | Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination | `tanstack-query` |  |
 | Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
+| Use when relevant: Senior UI/UX Engineer | `design-taste-frontend` |  |
 | Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
 | Use when relevant: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.0 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
 | revisar UI/UX | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
@@ -130,7 +130,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
 | implementar state machine | `state-machine-patterns` | cuando implementes state machines, transitions, guards, lifecycle management ... |
 | debuggear bugs | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de ... |
-| implementar feature nueva | `test-driven-development` | cuando implementes features o bugfixes, ANTES de escribir codigo |
 | escribir tests unitarios/integracion | `testing-patterns` | cuando escribas tests unitarios, de integracion, o estrategias de mocking |
 | crear branded/nominal types | `typescript-advanced-types` | cuando implementes branded types, conditional/mapped types, APIs type-safe, A... |
 | resolver issues complejos de TypeScript | `typescript-expert` | cuando trabajes con TypeScript avanzado, migracion TS, build performance, o t... |
@@ -145,7 +144,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | conectar wallet con Tanto/Wagmi | `frontend-web3` | cuando trabajes con wallet, Tanto Widget, Wagmi, USDC deposit/withdraw, o jue... |
 | verificar resultado de duelo contra blockchain | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelRe... |
 | Displaying player addresses in lobby or duel screens | `rns-integration` | cuando se muestra un address de jugador en la UI |
-| Integrating Ronin Waypoint keyless wallet | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
+| Integrating Ronin Stash (Waypoint) keyless wallet | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint/Stash o se configura Gas Sponsoring |
 | implementar approve USDC | `usdc-erc20-approval-flows` | cuando trabajes con aprobacion USDC, deposit flow, allowance, approve+transfe... |
 | crear o modificar useWebSocket hook | `websocket-client-react` | cuando trabajes con WebSocket client React, useWebSocket hook, reconexión aut... |
 
@@ -166,8 +165,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Accion | Skill | Trigger |
 |--------|-------|---------|
 | Verifying skill compliance against codebase | `verify-skills` | cuando se quiere verificar que el proyecto cumple lo documentado en las skills |
-| ejecutar Sentry para Next.js | `sentry` | cuando configures Sentry error tracking, performance, structured logging, cron monitors, Session Replay, o AI monitoring |
-| seguridad CI/CD y secrets | `secrets-management` | cuando manejes secrets CI/CD, variables de entorno seguras, Vault, GitHub Secrets, secret scanning, o railway sealed variables |
 
 <!-- skill-sync:end -->
 

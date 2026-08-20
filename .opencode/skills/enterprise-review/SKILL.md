@@ -100,11 +100,23 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 5. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
 6. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
 7. **SDD cross-ref**: si existen specs/design/tasks en Engram, comparar contra implementación. Discrepancias → MEDIUM o HIGH según severidad.
-8. **Gentle-AI review mode check**: ejecutar `gentle-ai review mode status --cwd .` antes de empezar. Si `disabled/unmanaged` → continuar (review sigue siendo válido), pero marcar `delivery: disabled/unmanaged` en el dashboard final. Si `enabled` → normal. Si `gentle-ai` no está disponible → saltar.
+8. **Gentle-AI review mode check**: ejecutar `gentle-ai review mode status --cwd .` antes de empezar.
+    - RDD **opt-in** (v2.4.0): `disabled/unmanaged` = no activado, NO es bloqueo — continuar (el kill switch del usuario no está activo).
+    - `enabled` = RDD activado, normal.
 
 ## Gentle-AI Native Integration
 
-> gentle-ai v2.8.x (2026-08-08) **governa el lifecycle de review**: inmutabilidad, bounding de correcciones, receipt. enterprise-review orquesta rondas humanas (R1-R3) + judgment-day sobre el mismo frozen target. `gentle-ai review validate` es **paso final obligatorio**.
+> gentle-ai v2.4.0 (2026-08-18) **governa el lifecycle de review**: inmutabilidad, bounding de correcciones, receipt. enterprise-review orquesta rondas humanas (R1-R3) + judgment-day sobre el mismo frozen target. `gentle-ai review validate` es **paso final obligatorio**.
+>
+> **Cambios v2.4.0:**
+> - RDD ahora **opt-in** (antes default): `disabled/unmanaged` no es bloqueo.
+> - `--bare` removido del transport del reviewer (drop en commit f6dc2b2).
+> - Background subagents: `--opencode-background-subagents=on` (subagents en segundo plano).
+> - Clone-scoped reset: `gentle-ai review store reset --scope clone`.
+> - Non-blocking findings on approved receipts (nuevos findings no bloquean si ya hay receipt aprobado).
+> - Correction scope killswitch advisory (PR #3402).
+> - Windows execution: verificado (primer release con superficie real de ejecucion en win32).
+> - Provider contract bundle v1.0.0.
 
 ### Flujo nativo (MODERATE y SUBSTANTIAL comparten motor)
 
@@ -119,7 +131,8 @@ El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus le
 | **P4** `finalize` | `gentle-ai review finalize` | Al completar todos los lenses |
 | **P5** `validate` | `gentle-ai review validate --gate pre-commit` | Gates de delivery (pre-commit/pre-push/pre-pr) |
 
-**P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v2`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Solo tras `granted` explícito se ejecuta `review.start` (sin `--consent=relay`, interno). `declined` = scoped al candidato.
+**P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v2`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Solo tras `granted` explícito se ejecuta `review.start` (sin `--consent=relay`, interno, sin `--bare`). `declined` = scoped al candidato.
+> **Non-blocking findings (v2.4.0)**: si ya existe un receipt aprobado, los nuevos findings son informativos y NO bloquean el deploy.
 
 **P3 — Lens agents** (OpenCode mapeados a 4R):
 - `review-risk` → R1: seguridad, auth, fund-loss
@@ -759,6 +772,7 @@ Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope d
 ### F.1: Receipt validation
 
 Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` → CLEARED. `exit != 0` → NO SHIP. Sin native facade → `delivery: manual`.
+> **RDD opt-in (v2.4.0)**: `disabled/unmanaged` = no activado, no es fallo — reportar `delivery: disabled (RDD no activado)` en lugar de `disabled/unmanaged`.
 
 ### F.2: Decisión interactiva post-review
 
@@ -772,9 +786,21 @@ Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` �
 | **Aplicar fixes pendientes** | Resolver items ASK/WARNING restantes |
 | **Detener** | Cerrar review; reanudar con `/enterprise-review` |
 
-**Flujo**: CLEARED → Ship/Re-review/Detener. ESCALATED → Fixes/Re-review/Detener (sin Ship). Si Ship → validar receipt → `/ship`. Si disabled/unmanaged → delivery: disabled/unmanaged. Si Detener → guardar Engram `status: paused`.
+**Flujo**: CLEARED → Ship/Re-review/Detener. ESCALATED → Fixes/Re-review/Detener (sin Ship). Si Ship → validar receipt → `/ship`. Si `disabled/unmanaged` (RDD no activado) → `delivery: disabled (opt-in)`. Si Detener → guardar Engram `status: paused`.
 
 **Soft Gate**: confirmación humana obligatoria para ship (salvo `--auto-ship` registrado en Engram con justificación).
+
+## gentle-ai v2.4.0 — Notas de cambio (2026-08-18)
+
+- **RDD opt-in**: `gentle-ai review mode status` → `disabled/unmanaged` ya NO es bloqueo por defecto. RDD se activa explícitamente con `gentle-ai review mode enable`. Ver Pre-requisito 8, P2.1, F.1, F.2 y Reglas duras para logica de decision.
+- **--bare removido**: el transport del reviewer Claude perde el flag `--bare` (commit f6dc2b2). No usar en ninguna invocacion.
+- **Background subagents**: `--opencode-background-subagents=on` al instalar — subagents de review corren en fondo sin bloquear el thread principal.
+- **Clone-scoped reset**: `gentle-ai review store reset --scope clone` — limpia review store del clone sin afectar repos globales.
+- **Non-blocking findings**: con receipt ya aprobados, nuevos findings son informativos (no bloquean deploy).
+- **Correction killswitch**: PR #3402 — advisory de scope para correcciones.
+- **Windows execution**: verificado (primer release con superficie real de ejecucion en win32).
+- **Provider contract bundle v1.0.0**.
+- **SDD verify through native settlement**.
 
 ## Reglas duras
 
@@ -785,7 +811,7 @@ Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` �
 - **Un commit por ronda** (audit trail). **Root cause siempre**: parche → rollback. **Max 2 intentos** de fix por finding → 3º intento = revert al estado GREEN + ASK-HIGH.
 - **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
 - **Topic key con SHA** `review/{branch}/{sha7}/...`. **Stacked PRs** (2026-07-30): revisar cada capa de más antiguo a más nuevo. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
-- **Motor**: gentle-ai native (CLI asigna 0/1/4 lenses) + suplemento code-review inline. 4R sub-agents SOLO via binding nativo (`GENTLE_AI_REVIEW_BINDING`). Fallback: code-review inline. Paths críticos → judgment-day.
-- **gentle-ai receipt**: antes de ship, `gentle-ai review validate --gate pre-commit --cwd .`.
+- **Motor**: gentle-ai native (CLI asigna 0/1/4 lenses) + suplemento code-review inline. 4R sub-agents SOLO via binding nativo (`GENTLE_AI_REVIEW_BINDING`). Fallback: code-review inline. Paths críticos → judgment-day. Sin `--bare` (removido en v2.4.0).
+- **gentle-ai receipt**: antes de ship, `gentle-ai review validate --gate pre-commit --cwd .`. RDD opt-in (v2.4.0): `disabled/unmanaged` = no activado, no es fallo — reportar `disabled (opt-in)`.
 
 
