@@ -1,4 +1,4 @@
-# Design Tokens — PostToolUse Write|Edit
+# Design Tokens - PostToolUse Write|Edit
 # Warns on hex color literals in .ts/.tsx, casino terminology in non-.md files
 
 try {
@@ -12,44 +12,33 @@ try {
 
   $ext = [System.IO.Path]::GetExtension($filePath).ToLowerInvariant()
 
-  # Exempt non-source files
-  if ($ext -notin @('.ts', '.tsx', '.js', '.jsx', '.css', '.scss', '.sol')) {
-    @{
-      hookSpecificOutput = @{
-        hookEventName    = "PostToolUse"
-        permissionDecision = "allow"
-        permissionDecisionReason = "OK"
-      }
-    } | ConvertTo-Json -Depth 5
-    exit 0
-  }
+  # Exempt non-markdown docs (the .ts fileFilter only skips .md and docs/)
+  $pathNorm = $filePath -replace '\\', '/'
 
   $warnings = @()
 
-  # Warn on hex color literals in TS/JS files
-  if ($ext -in @('.ts', '.tsx', '.js', '.jsx')) {
-    if ($content -match '#[0-9a-fA-F]{3,8}\b') {
-      $warnings += "Warning: hex color literal detectado — usar CSS variable token (e.g. var(--color-primary))"
+  # Hex color literal: #rgb, #rrggbb, #rrggbbaa (WARN only in .ts/.tsx, matching hex-guard.ts fileFilter)
+  if ($ext -in @('.ts', '.tsx')) {
+    if ($content -match '#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?\b') {
+      $warnings += "Warning: hex color literal detectado - usar design token (var(--*) o @theme token)"
     }
   }
 
-  # Casino terminology in non-markdown files
-  if ($ext -ne '.md') {
+  # Casino terminology - exclude .md and docs/ (matching .ts CASINO_RE fileFilter)
+  if ($pathNorm -notmatch '(?i)\.md$' -and $pathNorm -notmatch '(?i)/docs/') {
     $casinoPatterns = @(
       [regex]'\bcasino\b',
-      [regex]'\bbet\b',
-      [regex]'\bgambl\b',
-      [regex]'\bwager\b',
+      [regex]'\bbet(?:t(?:ing|or|ed)?|s)?\b',
+      [regex]'\bgambl(?:e|ing|er)\b',
+      [regex]'\bwager(?:ing|ed|s)?\b',
       [regex]'\bjackpot\b',
       [regex]'\broulette\b',
-      [regex]'\bslot\s*machine\b',
-      [regex]'\bgamble\b',
-      [regex]'\bslot\b'
+      [regex]'\bslot\s*machine\b'
     )
 
     foreach ($cp in $casinoPatterns) {
       if ($content -match $cp) {
-        $warnings += "Warning: terminologia casino detectada (pattern: $($cp.ToString())) — verificar si es apropiado"
+        $warnings += "Warning: terminologia casino detectada - usar duel/challenge/entry fee/prize pool"
         break  # One warning is enough
       }
     }

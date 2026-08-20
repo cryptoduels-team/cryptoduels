@@ -1,5 +1,6 @@
-# Auto Test Runner — PostToolUse Edit
+# Auto Test Runner - PostToolUse Edit
 # Derives test file path from source path, runs vitest with 10s timeout
+# Aligned with .opencode/plugins/hooks-bridge/hooks/auto-test-runner.ts
 
 try {
   $callInput = [Console]::In.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop
@@ -9,38 +10,51 @@ try {
     exit 0
   }
 
-  # Derive test file path
-  $testPath = $filePath
+  # Skip test files themselves and declaration files
+  if ($filePath -match '\.(test|spec)\.|\.d\.ts$') {
+    exit 0
+  }
 
-  # src/components/foo.tsx -> src/components/foo.test.tsx
-  $testPath = $testPath -replace '\.tsx$', '.test.tsx'
-  $testPath = $testPath -replace '\.ts$', '.test.ts'
-  $testPath = $testPath -replace '\.jsx$', '.test.jsx'
-  $testPath = $testPath -replace '\.js$', '.test.js'
+  # Only TS/JS source files
+  if ($filePath -notmatch '\.(ts|tsx|js|jsx)$') {
+    exit 0
+  }
 
-  # Also check for __tests__ directory pattern
-  if ($testPath -match '/src/') {
-    $altPath = $testPath -replace '/src/', '/src/__tests__/'
-    if (Test-Path $altPath -ErrorAction SilentlyContinue) {
-      $testPath = $altPath
+  # Derive candidate test paths: same-dir (.test.ts/.test.tsx/.spec.ts) + __tests__/
+  $dir = [System.IO.Path]::GetDirectoryName($filePath)
+  $base = [System.IO.Path]::GetFileNameWithoutExtension($filePath)
+  $candidates = @()
+  foreach ($conv in @('.test.ts', '.test.tsx', '.spec.ts')) {
+    $candidates += (Join-Path $dir ($base + $conv))
+  }
+  # __tests__ variants
+  $testsDir = Join-Path $dir '__tests__'
+  foreach ($conv in @('.test.ts', '.test.tsx', '.spec.ts')) {
+    $candidates += (Join-Path $testsDir ($base + $conv))
+  }
+
+  $testPath = $null
+  foreach ($cand in $candidates) {
+    if (Test-Path $cand -ErrorAction SilentlyContinue) {
+      $testPath = $cand
+      break
     }
   }
 
-  # Check if test file exists
-  if (-not (Test-Path $testPath -ErrorAction SilentlyContinue)) {
+  if (-not $testPath) {
     @{
       hookSpecificOutput = @{
         hookEventName    = "PostToolUse"
         permissionDecision = "allow"
-        permissionDecisionReason = "No test file found at $testPath — crear test para $filePath"
+        permissionDecisionReason = "No test file found for $filePath - crear test"
       }
     } | ConvertTo-Json -Depth 5
     exit 0
   }
 
-  # Run vitest with timeout
+  # Run vitest - fail-safe (errors never block)
   try {
-    $result = Invoke-Expression "npx vitest run `"$testPath`" --no-threads 2>&1" -ErrorAction SilentlyContinue
+    $result = Invoke-Expression "npx vitest run `"$testPath`" --reporter=verbose 2>&1" -ErrorAction SilentlyContinue
     if ($LASTEXITCODE -eq 0) {
       @{
         hookSpecificOutput = @{
@@ -51,7 +65,6 @@ try {
       } | ConvertTo-Json -Depth 5
     }
     else {
-      # Extract error summary
       $errors = $result | Where-Object { $_ -match '(?i)fail|Error|expected' } | Select-Object -First 2
       $errorStr = ($errors -join '; ') -replace '[\r\n]', ' '
       if (-not $errorStr) { $errorStr = "Tests fallidos" }
@@ -59,7 +72,7 @@ try {
         hookSpecificOutput = @{
           hookEventName    = "PostToolUse"
           permissionDecision = "allow"
-          permissionDecisionReason = "Warning: tests fallidos en $testPath — $errorStr"
+          permissionDecisionReason = "Warning: tests fallidos en $testPath - $errorStr"
         }
       } | ConvertTo-Json -Depth 5
     }
@@ -69,7 +82,7 @@ try {
       hookSpecificOutput = @{
         hookEventName    = "PostToolUse"
         permissionDecision = "allow"
-        permissionDecisionReason = "No se pudo ejecutar vitest — $($_.Exception.Message)"
+        permissionDecisionReason = "No se pudo ejecutar vitest - $($_.Exception.Message)"
       }
     } | ConvertTo-Json -Depth 5
   }

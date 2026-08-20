@@ -1,4 +1,4 @@
-# Shared Types Change — PostToolUse Write|Edit
+# Shared Types Change - PostToolUse Write|Edit
 # Warns when files in packages/shared/ are edited
 
 try {
@@ -20,7 +20,7 @@ try {
         hookSpecificOutput = @{
           hookEventName    = "PostToolUse"
           permissionDecision = "allow"
-          permissionDecisionReason = "Nota: $filePath en packages/shared/ — recordar: solo tipos y constantes, sin logica de negocio"
+          permissionDecisionReason = "Nota: $filePath en packages/shared/ - recordar: solo tipos y constantes, sin logica de negocio"
         }
       } | ConvertTo-Json -Depth 5
     }
@@ -29,7 +29,7 @@ try {
         hookSpecificOutput = @{
           hookEventName    = "PostToolUse"
           permissionDecision = "allow"
-          permissionDecisionReason = "Warning: $filePath en packages/shared/ — packages/shared NO debe tener dependencias de runtime ni logica de negocio"
+          permissionDecisionReason = "Warning: $filePath en packages/shared/ - packages/shared NO debe tener dependencias de runtime ni logica de negocio"
         }
       } | ConvertTo-Json -Depth 5
     }

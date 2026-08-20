@@ -1,5 +1,6 @@
-# Output Secrets Scanner — PostToolUse Bash
+# Output Secrets Scanner - PostToolUse Bash
 # Warns when command output contains API keys, private keys, JWTs, or AWS access keys
+# Reads the command output from tool_response (the PostToolUse stdin field for Bash tool output)
 
 $RULES = @(
   @{ Pattern = [regex]'sk-[a-zA-Z0-9]{32,}';                          Reason = "Posible API key de OpenAI detectada en output. Nunca imprimir API keys." },
@@ -13,16 +14,24 @@ $RULES = @(
 try {
   $callInput = [Console]::In.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop
 
-  # PostToolUse may provide output in tool_result or output field
+  # PostToolUse carries the executed tool output under tool_response
   $output = $null
-  if ($callInput.tool_result) {
-    $output = $callInput.tool_result -as [string]
-  } elseif ($callInput.output) {
-    $output = $callInput.output -as [string]
-  } elseif ($callInput.command_output) {
-    $output = $callInput.command_output -as [string]
+  if ($callInput.tool_response) {
+    # tool_response for Bash is an object with the tool's output; stringify defensively
+    if ($callInput.tool_response -is [System.Management.Automation.PSCustomObject]) {
+      if ($callInput.tool_response.output) {
+        $output = $callInput.tool_response.output -as [string]
+      } elseif ($callInput.tool_response.stdout) {
+        $output = $callInput.tool_response.stdout -as [string]
+      }
+    } else {
+      $output = $callInput.tool_response -as [string]
+    }
   }
-
+  # Fallback: some versions may surface it under result/output directly
+  if (-not $output -and $callInput.tool_result) {
+    $output = $callInput.tool_result -as [string]
+  }
   if (-not $output) {
     exit 0
   }

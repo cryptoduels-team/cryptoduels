@@ -1,6 +1,7 @@
-# Solidity Guard — PreToolUse Write|Edit, if: Edit(*.sol)
+# Solidity Guard - PreToolUse Write|Edit, if: Edit(*.sol)
 # Denies Math.random(), type(uint256).max, MaxUint256, block.timestamp/block.number near random/seed/winner
-# Warns on division before multiply pattern
+# Warns on division before multiply pattern; mocks without assertMockMode
+# Aligned with .opencode/plugins/hooks-bridge/hooks/solidity-guard.ts
 
 try {
   $callInput = [Console]::In.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop
@@ -17,22 +18,28 @@ try {
     exit 0
   }
 
+  # --- Deny rules (ported from solidity-guard.ts) ---
   $denies = @(
-    @{ Pattern = [regex]'\bMath\.random\s*\('; Reason = "Blogeado: Math.random() no es seguro on-chain — usar VRF" },
-    @{ Pattern = [regex]'\btype\s*\(\s*uint256\s*\)\.max\b'; Reason = "Blogeado: type(uint256).max — usar OpenZeppelin SafeCast" },
-    @{ Pattern = [regex]'\bMaxUint256\b'; Reason = "Blogeado: MaxUint256 — usar SafeCast o valor especifico" },
-    @{ Pattern = [regex]'\bblock\.timestamp\b.*\b(?:random|seed|winner)\b'; Reason = "Blogeado: block.timestamp como fuente de aleatoriedad" },
-    @{ Pattern = [regex]'\b(?:random|seed|winner)\b.*\bblock\.timestamp\b'; Reason = "Blogeado: block.timestamp como fuente de aleatoriedad" },
-    @{ Pattern = [regex]'\bblock\.number\b.*\b(?:random|seed|winner)\b'; Reason = "Blogeado: block.number como fuente de aleatoriedad" },
-    @{ Pattern = [regex]'\b(?:random|seed|winner)\b.*\bblock\.number\b'; Reason = "Blogeado: block.number como fuente de aleatoriedad" },
-    @{ Pattern = [regex]'\.approve\s*\(\s*(?:.*\.\s*max|type\(uint256\)\.max|MaxUint256)'; Reason = "Blogeado: approval unlimited — usar exact approval" },
-    @{ Pattern = [regex]'\bblock\.hash\b'; Reason = "Blogeado: block.hash manipulable por miner/validator" }
+    # 1. Unlimited approve (MaxUint256)
+    @{ Pattern = [regex]'(?i)type\s*\(\s*uint256\s*\)\s*\.\s*max|MaxUint256'; Reason = "Bloqueado: approval unlimited (MaxUint256) - usar exact approval amount" },
+    # 2. Math.random() as seed
+    @{ Pattern = [regex]'\bMath\s*\.\s*random\s*\(';                                                Reason = "Bloqueado: Math.random() no es seguro on-chain - usar VRF" },
+    # 3. block.timestamp / block.number as randomness
+    @{ Pattern = [regex]'(?i)\b(?:block\.timestamp|block\.number)\b[\s\S]{0,40}(?:random|seed|winner|%|mod)'; Reason = "Bloqueado: block.timestamp/block.number como fuente de aleatoriedad - usar VRF" },
+    # 4. block.hash (manipulable)
+    @{ Pattern = [regex]'\bblock\.hash\b';                                                         Reason = "Bloqueado: block.hash manipulable por miner/validator" }
   )
 
+  # --- Warn rules ---
   $warnings = @()
-  # Division before multiply warning
-  if ($content -match '/\s*\d+\s*\*\s*\d+') {
-    $warnings += "Advertencia: division antes de multiply detectado — puede causar precision loss (usa multiply/division por orden inverso)"
+  # Division before multiply: a * (b / c) loses precision
+  if ($content -match '\*\s*\(?\s*\w+\s*\/\s*\w+') {
+    $warnings += "Division antes de multiply detectado - multiplicar ANTES de dividir (a*b)/c para evitar perdida de precision"
+  }
+
+  # Mock files missing assertMockMode()
+  if ($filePath -match '[\\/]Mock' -and $content -notmatch '\bassertMockMode\s*\(') {
+    $warnings += "Archivo Mock sin assertMockMode() - agregar assertMockMode() a nivel de modulo para evitar datos mock en produccion"
   }
 
   foreach ($d in $denies) {
