@@ -3,12 +3,12 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@biomejs/biome": "^2.5.7",
+    "@biomejs/biome": "^2.5.9",
     "@cucumber/cucumber": "^13.2.1",
     "nanoid": "^6.0.1",
     "simple-git-hooks": "^2.11.1",
-    "tsx": "^4.23.9",
-    "turbo": "^2.10.8",
+    "tsx": "^4.23.12",
+    "turbo": "^2.10.10",
     "typescript": "~6.0.3",
     "vite": "^8.2.1"
   },
