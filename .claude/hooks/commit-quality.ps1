@@ -34,11 +34,14 @@ try {
   # biome's exit-code-1 on "no files processed" when only non-code files
   # (e.g. vercel.json) are staged. --diagnostic-level=error only fails on real
   # errors, not formatting warnings.
+  # Note: biome always ignores package.json (not lintable), so exclude it here —
+  # otherwise passing it explicitly makes biome exit 1 with "no files processed"
+  # and every commit that touches package.json gets blocked.
   try {
     $stagedFiles = Invoke-Expression 'git diff --cached --name-only --diff-filter=d 2>&1' -ErrorAction Stop
     $stagedCodeFiles = @()
     foreach ($f in $stagedFiles) {
-      if ($f -match '\.(ts|tsx|js|jsx|json)$') {
+      if ($f -match '\.(ts|tsx|js|jsx|json)$' -and $f -notmatch '(^|/)package\.json$') {
         $stagedCodeFiles += $f
       }
     }
