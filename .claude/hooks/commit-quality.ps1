@@ -30,21 +30,12 @@ try {
     # Tool not installed (ENOENT) - allow (matches .ts)
   }
 
-  # Run biome lint on staged files only
+  # Run biome lint on staged files only (--staged is native in biome 2.5.7+,
+  # --quiet was removed; --diagnostic-level=error only fails on real errors)
   try {
-    $stagedFiles = Invoke-Expression 'git diff --cached --name-only --diff-filter=d 2>&1' -ErrorAction Stop
-    $stagedTsFiles = @()
-    foreach ($f in $stagedFiles) {
-      if ($f -match '\.(ts|tsx|js|jsx)$') {
-        $stagedTsFiles += $f
-      }
-    }
-    if ($stagedTsFiles.Count -gt 0) {
-      $biomeArgs = 'pnpm biome check --diagnostic-level=error ' + ($stagedTsFiles -join ' ')
-      $biomeOut = Invoke-Expression $biomeArgs -ErrorAction Stop
-      if ($LASTEXITCODE -ne 0) {
-        $lintFailed = $true
-      }
+    $biomeOut = Invoke-Expression 'pnpm biome check --staged --diagnostic-level=error 2>&1' -ErrorAction Stop
+    if ($LASTEXITCODE -ne 0) {
+      $lintFailed = $true
     }
   }
   catch {
