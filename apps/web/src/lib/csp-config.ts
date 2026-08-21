@@ -51,7 +51,17 @@ export async function buildCsp(
     .filter(Boolean)
     .join('; ');
 
-  const trustedTypesReportOnly = `trusted-types default react react-dom dompurify; require-trusted-types-for 'script'`;
+  // @security Trusted Types directive — WITHOUT require-trusted-types-for 'script'.
+  // require-trusted-types-for 'script' forces EVERY `script.src` assignment to go
+  // through a TrustedScriptURL policy. Next.js 16 Turbopack assigns `script.src`
+  // at runtime to load lazy chunks; the initTrustedTypes() policy is created in a
+  // useEffect AFTER Turbopack starts loading, so the enforcement blocks chunk
+  // loading and the root layout fails hydration (global-error.tsx on every route,
+  // observed 2026-08-21). Keeping `trusted-types default react react-dom dompurify`
+  // still protects innerHTML-style DOM sinks (React/DOMPurify) from XSS.
+  // initTrustedTypes also registers createScriptURL as defense-in-depth in case
+  // anyone re-enables the stricter directive later.
+  const trustedTypesReportOnly = `trusted-types default react react-dom dompurify`;
 
   return { nonce, cspHeader: cspDirectives, trustedTypesReportOnly };
 }
