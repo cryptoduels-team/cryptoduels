@@ -1,5 +1,8 @@
 ﻿# Dependencies
 node_modules/
+# pnpm-first monorepo: never commit the npm lockfile (Vercel auto-detects npm from it
+# and crashes on pnpm-syntax overrides in package.json — see PR #1041)
+package-lock.json
 
 # Environment / Secrets
 .env
