@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { buildConnectSrcExtra, SAIGON_RPC_ORIGIN } from './csp';
+import { buildCsp } from './csp-config';
 
 const WS = 'wss://ws.cryptoduels.gg';
 
@@ -47,5 +48,24 @@ describe('buildConnectSrcExtra', () => {
       ].join(' '),
     );
     expect(extra).not.toContain('localhost');
+  });
+});
+
+describe('buildCsp trusted-types directive', () => {
+  it('CSP-4 — production CSP does NOT emit require-trusted-types-for script (breaks Turbopack)', async () => {
+    // Regression 2026-08-21: `require-trusted-types-for 'script'` forces every
+    // `script.src` assignment through a TrustedScriptURL policy. Next.js 16
+    // Turbopack assigns script.src at runtime to load lazy chunks, and the
+    // TrustedTypesProvider policy is created in a useEffect AFTER Turbopack
+    // starts loading — so chunk loading is blocked and global-error.tsx shows
+    // on every route. See PR #1043.
+    const { trustedTypesReportOnly } = await buildCsp(
+      true,
+      false,
+      'wss://ws.cryptoduels.gg',
+    );
+    expect(trustedTypesReportOnly).not.toContain('require-trusted-types-for');
+    // The relaxed directive still protects DOM sinks.
+    expect(trustedTypesReportOnly).toContain('trusted-types default react react-dom dompurify');
   });
 });
