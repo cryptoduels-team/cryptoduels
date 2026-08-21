@@ -75,6 +75,6 @@
     "undici": "^7.29.0",
     "vitest": "4.1.10",
     "@stryker-mutator/core": "^10.0.0",
-    "@stryker-mutator/vitest-runner": "^9.2.0"
+    "@stryker-mutator/vitest-runner": "^10.0.0"
   }
 }
