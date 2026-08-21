@@ -7,6 +7,13 @@
  *
  * @security Start with a no-op createHTML policy for known-safe sinks.
  * React and DOMPurify are already compatible by default.
+ * createScriptURL is REQUIRED: Next.js 16 Turbopack assigns `script.src`
+ * at runtime to load lazy chunks. Without it, the production CSP
+ * `require-trusted-types-for 'script'` blocks every chunk load with
+ * "TypeError: Failed to set the 'src' property on 'HTMLScriptElement'"
+ * and the root layout fails hydration (global-error.tsx on every route).
+ * Returning the URL unchanged is safe: Turbopack only assigns internal
+ * same-origin /_next/static/... URLs, already governed by script-src 'self'.
  *
  * @security If a third-party script (Sentry Replay, GSAP SplitText)
  * needs innerHTML, register a custom policy for it here.
@@ -22,6 +29,7 @@ export function initTrustedTypes(): void {
     try {
       tt.createPolicy('default', {
         createHTML: (input: string) => input,
+        createScriptURL: (url: string) => url,
       });
     } catch (err) {
       // Policy may already exist (multiple mounts) or be blocked by existing CSP.

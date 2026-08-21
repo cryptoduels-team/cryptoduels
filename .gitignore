@@ -13,6 +13,7 @@ package-lock.json
 .env.integration
 .env.integration.saigon
 .env.integration.saigon.secrets
+.env.vercel-prod
 !.env.example
 !.env.integration.saigon.example
 
