@@ -7,6 +7,7 @@
  */
 
 import 'dotenv/config';
+import type { Redis } from 'ioredis';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import {
   type GameType,
@@ -88,10 +89,21 @@ async function main(): Promise<void> {
   const pauseController = new MatchmakingPauseController();
 
   const redisEnabled = config.redisUrl.length > 0;
-  const redis = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
+  let redis: Redis | null = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
   if (redis) {
-    await redis.connect();
-    logger.info('redis:ready', { url: config.redisUrl.replace(/\/\/.*@/, '//<redacted>@') });
+    try {
+      await redis.connect();
+      logger.info('redis:ready', { url: config.redisUrl.replace(/\/\/.*@/, '//<redacted>@') });
+    } catch (err) {
+      // Fail closed to the in-memory backend: a Redis client that cannot
+      // establish a TCP handshake silently drops every command — nonce
+      // anti-replay and queues would break without any signal. Never treat
+      // "lazyConnect resolved" as "Redis operational".
+      logger.error('redis:connect_failed_fallback_inmemory', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      redis = null;
+    }
   } else {
     logger.info('redis:disabled', { reason: 'REDIS_URL not set' });
   }
