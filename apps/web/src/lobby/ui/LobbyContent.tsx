@@ -50,8 +50,14 @@ function yieldSchedule<T extends (...args: Parameters<T>) => void>(
     // scheduler.yield() takes no callback — it returns a Promise and resumes
     // on a later task at "user-visible" priority. Chain the continuation via
     // .then() so the state update still runs. (Passing a callback was ignored
-    // by browsers and silently dropped the update in production.)
-    void (scheduler as { yield: () => Promise<void> }).yield().then(() => fn(...args));
+    // by browsers and silently dropped the update in production.) The .catch()
+    // keeps the update fail-open if the scheduler ever abandons the yield
+    // (e.g. an aborted surrounding task) — a dropped selection must never
+    // recur silently.
+    void (scheduler as { yield: () => Promise<void> })
+      .yield()
+      .then(() => fn(...args))
+      .catch(() => fn(...args));
   } else if ('requestIdleCallback' in window) {
     // Fallback: requestIdleCallback with 100ms timeout
     // ensures the work still runs even if no idle period is available
