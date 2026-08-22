@@ -91,14 +91,18 @@ describe('LobbyContent — resolveTierParam (via ?tier URL load)', () => {
     mockSearchParamGet.mockReturnValue(null);
     render(<LobbyContent />);
     const radios = screen.getAllByRole('radio', { name: /Ganar/ });
-    radios.forEach((r) => expect(r).toHaveAttribute('aria-checked', 'false'));
+    radios.forEach((r) => {
+      expect(r).toHaveAttribute('aria-checked', 'false');
+    });
   });
 
   it('LC.2 — searchParam "abc" (non-integer): falls back to null, no tier pre-selected', () => {
     mockSearchParamGet.mockReturnValue('abc');
     render(<LobbyContent />);
     const radios = screen.getAllByRole('radio', { name: /Ganar/ });
-    radios.forEach((r) => expect(r).toHaveAttribute('aria-checked', 'false'));
+    radios.forEach((r) => {
+      expect(r).toHaveAttribute('aria-checked', 'false');
+    });
   });
 
   it('LC.3 — searchParam valid integer matching MOCK_TIERS[0].id: that tier is pre-selected', () => {
@@ -116,7 +120,9 @@ describe('LobbyContent — resolveTierParam (via ?tier URL load)', () => {
     mockSearchParamGet.mockReturnValue('9999');
     render(<LobbyContent />);
     const radios = screen.getAllByRole('radio', { name: /Ganar/ });
-    radios.forEach((r) => expect(r).toHaveAttribute('aria-checked', 'false'));
+    radios.forEach((r) => {
+      expect(r).toHaveAttribute('aria-checked', 'false');
+    });
   });
 });
 
@@ -430,6 +436,54 @@ describe('LobbyContent — useTransition for game/tier selection', () => {
     render(<LobbyContent />);
     // When not pending, no pending indicator should be visible
     expect(screen.queryByRole('status', { name: /actualizando/i })).not.toBeInTheDocument();
+  });
+});
+
+// === Production scheduler.yield regression (bugfix: callback was dropped) ===
+// In real Chromium-based browsers (production), scheduler.yield() exists and is
+// a Promise-returning method that takes NO callback — the old code passed a
+// callback that browsers silently ignore, so handleSelectMode/handleSelectTier
+// never ran and no selection happened. jsdom has no scheduler, so the fallback
+// branch always executed in tests and the bug was invisible. This test stubs
+// globalThis.scheduler with the production shape and proves the selection works.
+
+describe('LobbyContent — scheduler.yield regression (production branch)', () => {
+  it('LC.29 — with scheduler.yield present, clicking "Ajedrez" still changes the mode', async () => {
+    // Simulate a Chromium environment: scheduler.yield exists, takes no
+    // callback, and returns a promise that resolves on the next task.
+    vi.stubGlobal('scheduler', {
+      yield: vi.fn(() => Promise.resolve()),
+    });
+    try {
+      render(<LobbyContent />);
+      const chessCard = screen.getByRole('radio', { name: /Ajedrez/ });
+      fireEvent.click(chessCard);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Ajedrez' })).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('LC.30 — with scheduler.yield present, clicking a tier selects it', async () => {
+    vi.stubGlobal('scheduler', {
+      yield: vi.fn(() => Promise.resolve()),
+    });
+    try {
+      render(<LobbyContent />);
+      const tierRadios = screen.getAllByRole('radio', { name: /Ganar/ });
+      // First tier (id 1). Click it and expect aria-checked to become true.
+      fireEvent.click(tierRadios[0]);
+      // Optimistic update is synchronous; the selected state lands after the
+      // scheduler continuation resolves (microtask), so waitFor is required.
+      await waitFor(() => {
+        const checked = screen.getAllByRole('radio', { name: /Ganar/ }).filter(
+          (r) => r.getAttribute('aria-checked') === 'true',
+        );
+        expect(checked).toHaveLength(1);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
