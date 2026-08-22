@@ -172,4 +172,25 @@ describe('NonceManager (fallback in-memory)', () => {
       expect(manager.size).toBe(0);
     });
   });
+
+  describe('expiry pruning (memory leak guard)', () => {
+    it('drops an expired nonce on the next generate so the Map stays bounded', async () => {
+      const NONCE_TTL_MS = 300_000;
+      vi.useFakeTimers();
+      try {
+        // Simulate a nonce that was never consumed (e.g. connection dropped).
+        const orphan = await manager.generate();
+        expect(manager.size).toBe(1);
+
+        // Advance past the 5-minute TTL, then generate: prune should drop it.
+        vi.setSystemTime(Date.now() + NONCE_TTL_MS + 1);
+        const next = await manager.generate();
+        expect(next).not.toBe(orphan);
+        expect(manager.size).toBe(1); // orphan pruned, only `next` remains
+        expect(await manager.consume(orphan)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

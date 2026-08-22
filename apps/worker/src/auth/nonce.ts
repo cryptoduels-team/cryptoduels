@@ -17,7 +17,6 @@ const NONCE_TTL_SECONDS = 300; // 5 minutes
 const NONCE_KEY_PREFIX = 'siwe:nonce:';
 
 interface MemoryEntry {
-  value: string;
   expiresAt: number;
 }
 
@@ -35,7 +34,14 @@ export class NonceManager {
     if (this.redis) {
       await this.redis.set(`${NONCE_KEY_PREFIX}${nonce}`, '1', 'EX', NONCE_TTL_SECONDS);
     } else {
-      this.memory.set(nonce, { value: '1', expiresAt: Date.now() + NONCE_TTL_SECONDS * 1000 });
+      // Prune expired entries so the fallback Map does not grow unbounded
+      // when connections generate nonces they never consume (Redis TTL is
+      // the live-expiry counterpart; in-memory has none).
+      const now = Date.now();
+      for (const [key, entry] of this.memory) {
+        if (entry.expiresAt <= now) this.memory.delete(key);
+      }
+      this.memory.set(nonce, { expiresAt: now + NONCE_TTL_SECONDS * 1000 });
     }
     return nonce;
   }
@@ -54,7 +60,7 @@ export class NonceManager {
       return null;
     }
     this.memory.delete(nonce);
-    return entry.value;
+    return '1';
   }
 
   /** Check if a nonce exists (without consuming) */
