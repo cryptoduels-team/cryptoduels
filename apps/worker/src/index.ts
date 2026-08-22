@@ -121,7 +121,7 @@ async function main(): Promise<void> {
     mutex: redis ? 'redis' : 'none',
   });
 
-  const nonceManager = new NonceManager(redis!);
+  const nonceManager = new NonceManager(redis);
 
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();

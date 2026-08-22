@@ -147,13 +147,13 @@ export async function handleAuthMessage(
   // Notify server that auth succeeded (e.g. to arm reauth timer)
   deps.onAuthenticated?.(ws);
 
-  deps.sessions.register(ws.address, ws);
+  deps.sessions.register(ws.address as `0x${string}`, ws);
   // @security Funds path: cancel any pending Pong forfeit timer armed by the
   // close handler when the player dropped. Without this, a player who
   // reconnects within the 5s grace window still auto-forfeits and loses
   // their escrow to the opponent. handleReconnect is a no-op when there is
   // no active Pong game for this address.
-  deps.pongManager?.handleReconnect(ws.address, ws);
+  deps.pongManager?.handleReconnect(ws.address as `0x${string}`, ws);
 
   const correlationId = crypto.randomUUID();
   sendMessage(ws, {
