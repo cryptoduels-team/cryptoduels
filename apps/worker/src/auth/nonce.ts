@@ -55,7 +55,7 @@ export class NonceManager {
       return this.redis.getdel(`${NONCE_KEY_PREFIX}${nonce}`);
     }
     const entry = this.memory.get(nonce);
-    if (!entry || entry.expiresAt < Date.now()) {
+    if (!entry || entry.expiresAt <= Date.now()) {
       this.memory.delete(nonce);
       return null;
     }
@@ -70,7 +70,7 @@ export class NonceManager {
       return val === 1;
     }
     const entry = this.memory.get(nonce);
-    return entry != null && entry.expiresAt >= Date.now();
+    return entry != null && entry.expiresAt > Date.now();
   }
 
   get size(): number {
