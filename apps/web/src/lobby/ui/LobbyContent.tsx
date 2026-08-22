@@ -39,16 +39,19 @@ const gameCardVariants = {
 
 // ─── scheduler.yield helper (D5: INP budget) ───
 // Wraps long tasks so the browser can paint before heavy work.
-// scheduler.yield() is available in Chrome 87+, Edge 87+.
-// Falls back to requestIdleCallback with timeout, or direct execution.
+// scheduler.yield() is available in Chromium 111+ (limited availability —
+// not Baseline). Falls back to requestIdleCallback with timeout, or direct
+// execution in any other browser, so selection works everywhere.
 function yieldSchedule<T extends (...args: Parameters<T>) => void>(
   fn: T,
   ...args: Parameters<T>
 ): void {
   if (typeof scheduler !== 'undefined' && 'yield' in scheduler) {
-    // Chrome 87+ / Edge 87+ — yields to browser paint cycle
-    // scheduler.yield not yet in TypeScript lib — typed assertion
-    (scheduler as { yield: (cb: () => void) => void }).yield(() => fn(...args));
+    // scheduler.yield() takes no callback — it returns a Promise and resumes
+    // on a later task at "user-visible" priority. Chain the continuation via
+    // .then() so the state update still runs. (Passing a callback was ignored
+    // by browsers and silently dropped the update in production.)
+    void (scheduler as { yield: () => Promise<void> }).yield().then(() => fn(...args));
   } else if ('requestIdleCallback' in window) {
     // Fallback: requestIdleCallback with 100ms timeout
     // ensures the work still runs even if no idle period is available
