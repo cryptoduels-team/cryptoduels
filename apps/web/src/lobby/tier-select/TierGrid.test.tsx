@@ -123,6 +123,8 @@ describe('TierGrid — disabledTierIds prop', () => {
   it('TG.6 — no disabledTierIds (undefined): all TierCards are enabled (no aria-disabled)', () => {
     render(<TierGrid tiers={SIX_TIERS} selectedTierId={null} onSelectTier={() => {}} />);
     const radios = screen.getAllByRole('radio');
-    radios.forEach((r) => expect(r).not.toHaveAttribute('aria-disabled', 'true'));
+    radios.forEach((r) => {
+      expect(r).not.toHaveAttribute('aria-disabled', 'true');
+    });
   });
 });
