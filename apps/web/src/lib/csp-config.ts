@@ -42,6 +42,7 @@ export async function buildCsp(
     `font-src 'self' https://fonts.gstatic.com`,
     `connect-src 'self' ${connectSrcExtra}`,
     `frame-ancestors 'none'`,
+    `manifest-src 'self' https://vercel.com`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,
