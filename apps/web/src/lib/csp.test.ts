@@ -52,6 +52,16 @@ describe('buildConnectSrcExtra', () => {
 });
 
 describe('buildCsp trusted-types directive', () => {
+  it('CSP-5 — production CSP allows Vercel SSO manifest (manifest-src)', async () => {
+    // Regression 2026-08-21: Vercel Analytics loads its web manifest from
+    // https://vercel.com/sso-api?... When manifest-src is absent the browser
+    // falls back to default-src 'self' and blocks it, spamming console errors.
+    // Vercel analytics is non-functional without it. Whitelist is narrow:
+    // 'self' (own manifest) + vercel.com (SSO manifest) only — no wildcards.
+    const { cspHeader } = await buildCsp(true, false, 'wss://ws.cryptoduels.gg');
+    expect(cspHeader).toContain(`manifest-src 'self' https://vercel.com`);
+  });
+
   it('CSP-4 — production CSP does NOT emit require-trusted-types-for script (breaks Turbopack)', async () => {
     // Regression 2026-08-21: `require-trusted-types-for 'script'` forces every
     // `script.src` assignment through a TrustedScriptURL policy. Next.js 16
