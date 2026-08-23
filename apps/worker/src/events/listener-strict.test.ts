@@ -198,7 +198,7 @@ describe('Item 6 — HARDFORK_BLOCK split in backfill', () => {
     }
   });
 
-  it('E.7 — range entirely post-fork → chunk size <= 500', async () => {
+  it('E.7 — range entirely post-fork → chunk size <= 200', async () => {
     process.env.CHAIN_ID = '2020';
 
     vi.resetModules();
@@ -209,7 +209,7 @@ describe('Item 6 — HARDFORK_BLOCK split in backfill', () => {
       const from = c.fromBlock as bigint | undefined;
       const to = c.toBlock as bigint | undefined;
       if (from !== undefined && to !== undefined) {
-        expect(Number(to - from) + 1).toBeLessThanOrEqual(500);
+        expect(Number(to - from) + 1).toBeLessThanOrEqual(200);
       }
     }
   });

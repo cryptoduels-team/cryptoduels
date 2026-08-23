@@ -38,7 +38,7 @@ function resolveHardforkBlock(): bigint {
 
 /** Chunk sizes for eth_getLogs — configurable via env, Ronin-specific limits. */
 const CHUNK_PRE_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_PRE_L2 ?? '200');
-const CHUNK_POST_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? '500');
+const CHUNK_POST_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? '200');
 
 /** Wall-clock gap threshold: < 1800s → incremental, >= 1800s → full replay. */
 export const INCREMENTAL_THRESHOLD_SECONDS = 1800;

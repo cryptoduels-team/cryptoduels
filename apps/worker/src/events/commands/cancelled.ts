@@ -41,24 +41,36 @@ export async function handleDuelCancelled(
   });
 
   const duel = deps.duelState.getDuel(duelId);
+
+  // Unknown duel — nothing to cancel or notify. The on-chain event may be a
+  // duplicate replay or a duel this worker never tracked (e.g. created before
+  // this instance caught up). cancelDuel below is idempotent, but emitting a
+  // domain event with a fabricated player address would poison downstream
+  // consumers. Mirror resolved.ts: ignore and return.
+  if (!duel) {
+    logger.info('duel_cancelled_ignored', {
+      action: 'duel_cancelled_ignored',
+      duelId,
+      txHash: ctx.txHash,
+    });
+    return;
+  }
+
   deps.duelState.cancelDuel(duelId);
 
-  if (duel) {
-    await deps.matchmaking.clearDuel(duel.player1);
-    await deps.matchmaking.clearDuel(duel.player2);
+  await deps.matchmaking.clearDuel(duel.player1);
+  await deps.matchmaking.clearDuel(duel.player2);
 
-    notifyDuelCancelled(
-      duel.player1,
-      duel.player2,
-      { duelId, reason: 'Duelo cancelado en cadena' },
-      { sessions: deps.sessions, deliveryManager: deps.deliveryManager },
-    );
-  }
+  notifyDuelCancelled(
+    duel.player1,
+    duel.player2,
+    { duelId, reason: 'Duelo cancelado en cadena' },
+    { sessions: deps.sessions, deliveryManager: deps.deliveryManager },
+  );
 
   deps.bus?.emit('DuelCancelled', {
     duelId,
-    player: (duel?.player1 ??
-      ('0x0000000000000000000000000000000000000000' as `0x${string}`)) as `0x${string}`,
+    player: duel.player1,
     txHash: ctx.txHash ?? '',
   });
 }
