@@ -92,18 +92,64 @@ describe('scripts/upgrade-vault-v7-vrf-coordinator-fix.ts — upgrade direction 
     );
   });
 
-  it('never upgrades the proxy to the phantom implementation address', () => {
+it('never upgrades the proxy to the phantom implementation address', () => {
     const phantom = '0xa155c6e5d0a5e6b6885a80279177dd5aea099743';
-    // The immutable coordinator lives in the implementation bytecode; the upgrade
-    // end-to-end MUST supply the correct constructor arg. The phantom is allowed
-    // to appear only in the pre-flight/verification role.
-    const upgradeInvocation = upgradeScript.match(
-      /upgradeToAndCall[\s\S]{0,400}/,
-    );
-    assert.ok(upgradeInvocation, 'upgradeToAndCall invocation must exist');
+    // The upgrade executes through writeContract({functionName:'upgradeToAndCall'}),
+    // not a literal 'upgradeToAndCall(' call — so a match() against the bare
+    // function name captures the ABI declaration and inspects nothing real.
+    // Assert structurally instead: every invocation must (1) supply the new
+    // implementation as the `newImplAddress` variable (never a hardcoded literal),
+    // and (2) never reference the phantom address within the call arguments.
+    const invocations = [
+      ...upgradeScript.matchAll(
+        /functionName:\s*['"](upgradeToAndCall|upgradeTo)['"][\s\S]{0,600}/g,
+      ),
+    ];
     assert.ok(
-      !upgradeInvocation[0].toLowerCase().includes(phantom.toLowerCase()),
-      'upgradeToAndCall must never reference the phantom address as the new implementation',
+      invocations.length >= 1,
+      'upgrade script must contain a writeContract({functionName:"upgradeToAndCall"}) call',
+    );
+    for (const inv of invocations) {
+      assert.ok(
+        inv[0].includes('newImplAddress'),
+        'upgradeToAndCall call must pass its new target via the newImplAddress variable — never hardcode the implementation address',
+      );
+      assert.ok(
+        !inv[0].toLowerCase().includes(phantom.toLowerCase()),
+        'upgradeToAndCall call must never reference the phantom address',
+      );
+      assert.ok(
+        !/[0-9a-fA-F]{40}/.test(inv[0].replace(/newImplAddress/g, '')),
+        'upgradeToAndCall must not hardcode a raw 40-hex implementation address in its arguments',
+      );
+    }
+
+    // The deployment path (constructor args) must reference the canonical
+    // coordinator constant, never a phantom — otherwise the immutable bytecode
+    // would bake a wrong address in.
+    const deployCall = upgradeScript.match(
+      /encodeDeployData[\s\S]{0,500}?args:\s*\[([^\]]*)\]/,
+    );
+    assert.ok(deployCall, 'encodeDeployData call with args must exist');
+    assert.ok(
+      deployCall[1].includes('VRF_COORDINATOR_CORRECT'),
+      'encodeDeployData constructor args must reference VRF_COORDINATOR_CORRECT',
+    );
+    assert.ok(
+      !deployCall[1].toUpperCase().includes('PHANTOM'),
+      'encodeDeployData constructor args must not reference the phantom constant',
+    );
+
+    // The constant itself must equal the canonical address — a changed constant
+    // value would silently bake the wrong coordinator into bytecode.
+    const constDef = upgradeScript.match(
+      /VRF_COORDINATOR_CORRECT\s*:\s*Address\s*=\s*'(0x[0-9a-fA-F]{40})'/,
+    );
+    assert.ok(constDef, 'VRF_COORDINATOR_CORRECT constant must be defined');
+    assert.equal(
+      constDef[1].toLowerCase(),
+      CORRECT.toLowerCase(),
+      'VRF_COORDINATOR_CORRECT constant value must be the canonical Saigon coordinator',
     );
   });
 });
