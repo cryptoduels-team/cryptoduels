@@ -13,7 +13,8 @@
 
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYER_A } from '../__tests__/factories/constants.js';
+import { COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { DUEL_FIELD } from '../operator/abi.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import {
   createReaper,
@@ -184,16 +185,27 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
    * MK-R-12 — L285 BooleanLiteral on soft_timeout_pending return false.
    * Verifies the soft-timeout path does NOT mark duel as reaped.
    */
-  it('MK-R-12 — soft_timeout_pending path returns false (not reaped)', async () => {
-    const reaper = createReaper(mocks, {
-      reaperInstantTimeoutMs: 30_000,
-      reaperEmergencyTimeoutBlocks: 100,
-    });
-    const duel = makeDuel({ createdAt: Date.now() - 60_000 });
-    mocks.duelState.getActiveDuels.mockReturnValue([duel]);
-    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 1000n));
-    // blocksElapsed = 50, threshold = 100 → soft timeout (no emergencyCancel)
-    mocks.publicClient.getBlockNumber.mockResolvedValue(1050n);
+it('MK-R-12 — soft_timeout_pending path returns false (not reaped)', async () => {
+     const reaper = createReaper(mocks, {
+       reaperInstantTimeoutMs: 30_000,
+       reaperEmergencyTimeoutBlocks: 100,
+     });
+     const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+     // Non-empty vrfHash so the instant game still waits for VRF callback
+     const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+     tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+     tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+     tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+     tuple[DUEL_FIELD.GAME_TYPE] = COIN_FLIP;
+     tuple[DUEL_FIELD.TIER] = 1;
+     tuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.ACTIVE);
+     tuple[DUEL_FIELD.CREATED_BLOCK] = 1000n;
+     tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+       '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+     mocks.publicClient.readContract.mockResolvedValue(tuple);
+     // blocksElapsed = 50, threshold = 100 → soft timeout (no emergencyCancel)
+     mocks.publicClient.getBlockNumber.mockResolvedValue(1050n);
 
     const debugMock = vi.mocked((await import('../logger.js')).logger.debug);
     debugMock.mockClear();
