@@ -21,7 +21,7 @@ import { vaultAbi } from '../../operator/abi.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendError, sendMessage } from '../handlers.js';
 import { createDuelSaga, generateMatchEventKey, type SagaDeps } from '../saga/create-duel-saga.js';
-import { materializeDuelFromReceipt } from '../saga/materialize-duel-from-receipt.js';
+import { buildOnReceiptSuccess } from '../saga/materialize-duel-from-receipt.js';
 import type { AuthenticatedWebSocket } from '../types.js';
 
 /** Valid GameType numeric values, derived from the shared enum. */
@@ -371,7 +371,7 @@ async function doJoinQueue(
       // This avoids the ~3.5 min EventProcessor lag in Saigon dRPC.
       // If this fails, the slow EventProcessor will catch up later and the
       // idempotency guard in handleDuelCreated prevents duplication.
-      onReceiptSuccess: (txHash) => materializeDuelFromReceipt(deps, txHash),
+      onReceiptSuccess: buildOnReceiptSuccess(deps),
     };
     const eventKey = generateMatchEventKey(
       matched.player1,
