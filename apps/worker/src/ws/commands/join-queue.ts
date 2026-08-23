@@ -13,10 +13,7 @@ import crypto from 'node:crypto';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { DuelStatus, GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import { parseEventLogs } from 'viem';
-import type { PublicClient } from 'viem';
 import { logger } from '../../logger.js';
-import { handleDuelCreated } from '../../events/commands/created.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { QUEUE_KEY } from '../../matchmaking/redis-queue-keys.js';
@@ -24,6 +21,7 @@ import { vaultAbi } from '../../operator/abi.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendError, sendMessage } from '../handlers.js';
 import { createDuelSaga, generateMatchEventKey, type SagaDeps } from '../saga/create-duel-saga.js';
+import { materializeDuelFromReceipt } from '../saga/materialize-duel-from-receipt.js';
 import type { AuthenticatedWebSocket } from '../types.js';
 
 /** Valid GameType numeric values, derived from the shared enum. */
@@ -412,60 +410,6 @@ async function doJoinQueue(
       },
       deps.config.maxQueueWaitMs,
     );
-  }
-}
-
-async function materializeDuelFromReceipt(
-  deps: HandlerDeps,
-  txHash: string,
-): Promise<void> {
-  try {
-    const receipt = await deps.publicClient.getTransactionReceipt({
-      hash: txHash as `0x${string}`,
-    });
-    if (!receipt) {
-      logger.warn('saga:onReceiptSuccess_noReceipt', { txHash });
-      return;
-    }
-    const parsed = parseEventLogs({
-      abi: vaultAbi,
-      eventName: 'DuelCreated',
-      logs: receipt.logs,
-    });
-    // viem infers the event shape from the ABI + eventName; the return is
-    // an array of LogDescription objects with typed args.
-    const duelEvent = parsed[0];
-    if (!duelEvent?.args) {
-      logger.warn('saga:onReceiptSuccess_noDuelCreated', { txHash });
-      return;
-    }
-    await handleDuelCreated(
-      {
-        duelId: duelEvent.args.duelId,
-        player1: duelEvent.args.player1 as `0x${string}`,
-        player2: duelEvent.args.player2 as `0x${string}`,
-        gameType: duelEvent.args.gameType as GameType,
-        tierId: duelEvent.args.tierId as number,
-        entryAmount: duelEvent.args.entryAmount as bigint,
-      },
-      { txHash, logIndex: duelEvent.logIndex },
-      {
-        duelState: deps.duelState,
-        sessions: deps.sessions,
-        bus: deps.bus,
-        deliveryManager: deps.deliveryManager,
-        publicClient: deps.publicClient,
-        vaultAddress: deps.config.vaultAddress as `0x${string}`,
-      },
-    );
-  } catch (err) {
-    // Graceful degradation — EventProcessor will catch up later;
-    // idempotency guard prevents duplication if both run.
-    logger.warn('saga:onReceiptSuccess_failed', {
-      txHash,
-      error: err instanceof Error ? err.message : String(err),
-      note: 'EventProcessor fallback will catch up',
-    });
   }
 }
 

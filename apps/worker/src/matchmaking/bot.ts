@@ -18,6 +18,7 @@ import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
+import { materializeDuelFromReceipt } from '../ws/saga/materialize-duel-from-receipt.js';
 import {
   type BotMatchDeps,
   handleBotAlreadyInQueue,
@@ -403,11 +404,26 @@ export async function executeBotMatch(
       retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
       scheduleBotMatch(tid, gt, deps);
     },
-    // NOTE: onReceiptSuccess is intentionally NOT set for bot matches.
-    // BotDeps/BotMatchDeps don't include duelState or deliveryManager, and
-    // the EventProcessor will process DuelCreated eventually. The idempotency
-    // guard in handleDuelCreated prevents duplication if both paths fire.
-    // Human matches (join-queue) get the fast path via onReceiptSuccess.
+    // Materialize the duel immediately on receipt success (no EventProcessor
+    // lag) when the bot has the needed state — same fast-path as humans.
+    // Falls back to undefined (EventProcessor catch-up + idempotency) when
+    // duelState isn't available.
+    ...(deps.duelState
+      ? {
+          onReceiptSuccess: (txHash: string) =>
+            materializeDuelFromReceipt(
+              {
+                publicClient: deps.publicClient,
+                duelState: deps.duelState as import('../duels/state.js').DuelStateManager,
+                vaultAddress: deps.vaultAddress,
+                sessions: deps.sessions,
+                bus: deps.bus,
+                deliveryManager: deps.deliveryManager,
+              },
+              txHash,
+            ),
+        }
+      : {}),
   };
 
   // Use match.gameType (concrete) for the saga — instant-mode pairs receive

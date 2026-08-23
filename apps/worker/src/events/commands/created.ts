@@ -9,7 +9,6 @@ import crypto from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { PublicClient } from 'viem';
 import type { DuelStateManager, WorkerDuelStatus } from '../../duels/state.js';
-import type { TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../../operator/abi.js';
 import type { DeliveryManager } from '../../ws/delivery-manager.js';
@@ -23,8 +22,8 @@ export interface DuelCreatedCtx {
 
 export interface DuelCreatedDeps {
   readonly duelState: DuelStateManager;
-  readonly sessions: SessionManager;
-  readonly bus?: TypedEventBus;
+  readonly sessions: Pick<SessionManager, 'notifyPlayer'>;
+  readonly bus?: { emit(event: string, payload: Record<string, unknown>): void };
   readonly deliveryManager?: DeliveryManager;
   readonly publicClient?: PublicClient;
   readonly vaultAddress?: `0x${string}`;
