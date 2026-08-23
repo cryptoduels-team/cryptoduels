@@ -51,7 +51,7 @@ describe('deploy/002_deploy_vault.ts — VRF coordinator config', () => {
     });
   }
 
-it('does NOT contain the phantom Saigon coordinator 0xa155c6e5... (PR #137 regression)', () => {
+  it('does NOT contain the phantom Saigon coordinator 0xa155c6e5... (PR #137 regression)', () => {
     const phantom = '0xa155c6e5d0a5e6b6885a80279177dd5aea099743';
     assert.ok(
       !deployScript.toLowerCase().includes(phantom.toLowerCase()),
@@ -76,13 +76,10 @@ describe('scripts/upgrade-vault-v7-vrf-coordinator-fix.ts — upgrade direction 
     'utf-8',
   );
 
-  const CORRECT: string[] = [
-    '0xa60c1e07fa030e4b49eb54950adb298ab94dd312',
-    '0xA60C1e07fa030e4b49eb54950adb298ab94dd312'.toLowerCase(),
-  ];
+  const CORRECT = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
 
   it('targets the canonical Saigon coordinator as the NEW implementation argument', () => {
-    const target = CORRECT[0].toLowerCase();
+    const target = CORRECT.toLowerCase();
     // The v7 script must bake the canonical address into the new implementation's
     // constructor via deployment args (VRF_COORDINATOR_CORRECT).
     assert.ok(
@@ -90,7 +87,7 @@ describe('scripts/upgrade-vault-v7-vrf-coordinator-fix.ts — upgrade direction 
       'upgrade script must define VRF_COORDINATOR_CORRECT',
     );
     assert.ok(
-      upgradeScript.includes('0xa60c1e') || upgradeScript.includes('0xa60c1e'),
+      upgradeScript.toLowerCase().includes(target),
       `upgrade script must encode the canonical Saigon coordinator (${target})`,
     );
   });
@@ -107,6 +104,6 @@ describe('scripts/upgrade-vault-v7-vrf-coordinator-fix.ts — upgrade direction 
     assert.ok(
       !upgradeInvocation[0].toLowerCase().includes(phantom.toLowerCase()),
       'upgradeToAndCall must never reference the phantom address as the new implementation',
-);
+    );
   });
 });
