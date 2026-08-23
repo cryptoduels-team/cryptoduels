@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Shared HandlerDeps factory for worker tests.
  *
  * Creates a fully-mocked HandlerDeps with sensible defaults.

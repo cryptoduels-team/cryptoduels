@@ -63,7 +63,7 @@ export interface SagaDeps {
       gameType: GameType,
       tierId: number,
     ): Promise<`0x${string}`>;
-    readonly txHash?: string;
+    readonly txHash?: `0x${string}`;
   };
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: {
@@ -266,7 +266,7 @@ logger.error('saga:duel:failed', {
     // — trust the chain. A later reconciliation process resolves the state.
     // When receiptCheck is not provided (existing code path), fall back to
     // always-compensating for backward compatibility.
-    const txHash = (deps.duelCreator as { txHash?: string }).txHash;
+    const txHash = deps.duelCreator.txHash;
     logger.info('saga:receipt-check', {
       hasTxHash: !!txHash,
       txHash,

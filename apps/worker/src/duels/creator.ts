@@ -87,9 +87,6 @@ export class DuelCreator {
     gameType: GameType,
     tierId: number,
   ): Promise<`0x${string}`> {
-    // Reset txHash for each new attempt so the saga reads a fresh value
-    this.txHash = undefined;
-
     // Skill games skip VRF entirely — no lock, no fee, no fulfillPending.
     // The contract sets vrfRequestHash = bytes32(0) for skill game types.
     if (isSkillGame(gameType)) {
@@ -118,6 +115,10 @@ export class DuelCreator {
     gameType: GameType,
     tierId: number,
   ): Promise<`0x${string}`> {
+    // Reset txHash so the saga reads a fresh value for this call only.
+    // Placed here (not in createDuel) to avoid concurrent calls clobbering each other.
+    this.txHash = undefined;
+
     const duelKey = `createDuel:${player1}:${player2}:${Date.now()}`;
     const startTime = Date.now();
 

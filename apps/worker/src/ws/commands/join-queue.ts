@@ -11,7 +11,7 @@
 
 import crypto from 'node:crypto';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus, GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
@@ -186,44 +186,52 @@ async function doJoinQueue(
             const dTierId = duelData[4] as number;
             const dStatus = duelData[5] as number;
 
-            const statusMap: Record<number, string> = { 1: 'ACTIVE', 2: 'RESOLVED', 3: 'CANCELLED' };
-            const status = (statusMap[dStatus] ?? 'ACTIVE') as 'ACTIVE' | 'RESOLVED' | 'CANCELLED';
-
-            const workerDuel = {
-              duelId: lastDuelId,
-              player1: dPlayer1,
-              player2: dPlayer2,
-              gameType: dGameType,
-              tierId: dTierId,
-              entryAmount: dAmount,
-              status,
-              seed: null,
-              winner: null as `0x${string}` | null,
-              createdAt: Date.now(),
-              resolvedAt: null,
-            };
-
-            deps.duelState.addDuel(workerDuel);
-
-            sendMessage(ws, {
-              type: 'match:found',
-              correlationId: crypto.randomUUID(),
-              payload: {
+            // Only reconstruct when the on-chain duel is still ACTIVE.
+            // (DuelStatus.ACTIVE === 1)
+            if (dStatus !== DuelStatus.ACTIVE) {
+              logger.warn('duel:reconstruct_skip_not_active', {
+                address: ws.address,
                 duelId: lastDuelId.toString(),
-                opponent: dPlayer1 === ws.address ? dPlayer2 : dPlayer1,
+                dStatus,
+              });
+              // Do NOT reconstruct — fall through to sendError(ALREADY_IN_DUEL).
+            } else {
+              const workerDuel = {
+                duelId: lastDuelId,
+                player1: dPlayer1,
+                player2: dPlayer2,
                 gameType: dGameType,
-                entryAmount: dAmount.toString(),
-              },
-            });
+                tierId: dTierId,
+                entryAmount: dAmount,
+                status: 'ACTIVE' as const,
+                seed: null,
+                winner: null as `0x${string}` | null,
+                createdAt: Date.now(),
+                resolvedAt: null,
+              };
 
-            logger.info('duel:reconstructed_from_onchain', {
-              address: ws.address,
-              duelId: lastDuelId.toString(),
-            });
+              deps.duelState.addDuel(workerDuel);
 
-            // Player is now tracked — return early to avoid calling queueDepth etc.
-            // The reconstructed duel will be played out normally.
-            return;
+              sendMessage(ws, {
+                type: 'match:found',
+                correlationId: crypto.randomUUID(),
+                payload: {
+                  duelId: lastDuelId.toString(),
+                  opponent: dPlayer1 === ws.address ? dPlayer2 : dPlayer1,
+                  gameType: dGameType,
+                  entryAmount: dAmount.toString(),
+                },
+              });
+
+              logger.info('duel:reconstructed_from_onchain', {
+                address: ws.address,
+                duelId: lastDuelId.toString(),
+              });
+
+              // Player is now tracked — return early to avoid sendError(ALREADY_IN_DUEL).
+              // The reconstructed duel will be played out normally.
+              return;
+            }
           }
         }
       }
@@ -322,9 +330,17 @@ async function doJoinQueue(
       onCompensationRequeue: (tid: number, gt: GameType | undefined) =>
         scheduleBotMatch(tid, gt, sharedDeps),
       receiptCheck: async (txHash: string) => {
-        const receipt = await deps.publicClient.waitForTransactionReceipt({ hash: txHash as `0x${string}` });
-        if (receipt.status === 'success') return { status: 'success' };
-        return { status: 'failure' };
+        try {
+          const receipt = await deps.publicClient.waitForTransactionReceipt({
+            hash: txHash as `0x${string}`,
+            timeout: 15_000, // bounded — never hang the saga
+          });
+          return receipt.status === 'success' ? { status: 'success' as const } : { status: 'failure' as const };
+        } catch {
+          // RPC unavailable — trust-chain: saga must NOT compensate (Decision #3)
+          logger.error('saga:receipt_check_rpc_error', { txHash });
+          return null;
+        }
       },
     };
     const eventKey = generateMatchEventKey(
