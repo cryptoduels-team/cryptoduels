@@ -110,11 +110,16 @@ const DESTRUCTIVE_RULES: Rule[] = [
     message: 'Perl recursive directory deletion detected. File::Path::rmtree is irreversible.',
   },
 
-  // 16. eval() with parentheses (JS/TS/PHP)
+  // 16. eval() inside inline node/bun execution (`node -e "eval(...)"`).
+  //     Scoped to inline executors so legitimate eval() in shell/git
+  //     commands (e.g. `git commit -m "eval(1+1)"`) is not a false
+  //     positive. Static-content eval() in edited files is already
+  //     covered by secrets-guard (pre-edit, dynamic-content only).
   {
-    pattern: /\beval\s*\(/,
+    pattern:
+      /\b(?:node|bun|tsx)\s+(?:-e|--eval|--input-type)\s*["'][^"']*\beval\s*\(/i,
     action: 'deny',
-    message: 'eval() call detected. This is a security risk — use safe alternatives.',
+    message: 'eval() in inline node/bun execution detected. This is a security risk — use safe alternatives.',
   },
 
   // 17. Function constructor (JS/TS)

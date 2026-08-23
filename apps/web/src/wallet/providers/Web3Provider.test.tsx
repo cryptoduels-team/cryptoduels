@@ -6,7 +6,7 @@
  *   - WagmiProvider receives config from getWagmiConfig() in both branches
  *   - TantoProvider receives theme (darkTheme), clientId (env var or ''), initialChainId (CHAIN_ID)
  *
- * IS_INTEGRATION is a top-level `const` in @/lib/wagmi — mocked via a hoisted
+ * IS_INTEGRATION is a top-level `const` in @/wallet/config/wagmi — mocked via a hoisted
  * mutable ref + getter so each test can flip the branch without re-importing.
  * tanto-widget and the bridges are mocked with identity components that mark
  * themselves in the DOM via data-testid for assertion.
@@ -25,7 +25,7 @@ const { mockIsIntegration, mockGetWagmiConfig, mockDarkTheme, fakeWagmiConfig, f
     fakeTantoTheme: { __tanto: 'fake-theme' },
   }));
 
-vi.mock('@/lib/wagmi', () => ({
+vi.mock('@/wallet/config/wagmi', () => ({
   get IS_INTEGRATION() {
     return mockIsIntegration.value;
   },

@@ -49,8 +49,8 @@ describe('evidence-guard', () => {
   // ── check() integration ─────────────────────────────────
 
   it('records "vitest run" to evidence.json and returns allow', async () => {
-    mockedRead.mockReturnValue('[]');
-    mockedWrite.mockReturnValue();
+    mockedRead.mockResolvedValue('[]' as string);
+    mockedWrite.mockResolvedValue(undefined);
 
     const input: HookInput = { tool: 'bash', command: 'vitest run' };
     const result = await check(input);
@@ -64,7 +64,7 @@ describe('evidence-guard', () => {
   });
 
   it('records "hardhat test" to evidence.json and returns allow', async () => {
-    mockedRead.mockReturnValue('[]');
+    mockedRead.mockResolvedValue('[]' as string);
 
     const input: HookInput = { tool: 'bash', command: 'hardhat test' };
     const result = await check(input);
@@ -103,7 +103,7 @@ describe('evidence-guard', () => {
       command: `cmd-${i}`,
       timestamp: new Date().toISOString(),
     }));
-    mockedRead.mockReturnValue(JSON.stringify(existing));
+    mockedRead.mockResolvedValue(JSON.stringify(existing));
 
     const input: HookInput = { tool: 'bash', command: 'vitest run' };
     await check(input);
@@ -115,7 +115,7 @@ describe('evidence-guard', () => {
   });
 
   it('creates new array when evidence.json has invalid JSON', async () => {
-    mockedRead.mockReturnValue('not valid json {{{');
+    mockedRead.mockResolvedValue('not valid json {{{' as string);
 
     const input: HookInput = { tool: 'bash', command: 'vitest run' };
     const result = await check(input);
@@ -128,7 +128,7 @@ describe('evidence-guard', () => {
   });
 
   it('returns allow when writeFile throws (fail-safe)', async () => {
-    mockedRead.mockReturnValue('[]');
+    mockedRead.mockResolvedValue('[]' as string);
     mockedWrite.mockImplementation(() => {
       throw new Error('EACCES');
     });

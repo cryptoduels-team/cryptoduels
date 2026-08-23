@@ -4,7 +4,7 @@ import { darkTheme, TantoProvider } from '@sky-mavis/tanto-widget';
 import type { ReactNode } from 'react';
 import { WagmiProvider } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
-import { getWagmiConfig, IS_INTEGRATION } from '@/lib/wagmi';
+import { getWagmiConfig, IS_INTEGRATION } from '@/wallet/config/wagmi';
 import { IntegrationWalletBridge } from '@/wallet/providers/IntegrationWalletBridge';
 import { Web3WalletBridge } from '@/wallet/providers/Web3WalletBridge';
 

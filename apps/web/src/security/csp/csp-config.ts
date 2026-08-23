@@ -1,8 +1,8 @@
 /**
- * apps/web/src/lib/csp-config.ts — Content-Security-Policy builder.
- *
- * Generates a per-request nonce + CSP header string. Trusted Types report-only
- * string is returned in the same call so proxy.ts can stamp both headers.
+ * Content-Security-Policy builder (moved from lib/ to security/csp per AGENTS
+ * grouping rule). Generates a per-request nonce + CSP header string. Trusted
+ * Types report-only string is returned in the same call so proxy.ts can stamp
+ * both headers.
  *
  * @security Nonce: 128 bits CSPRNG (Web Crypto API) — OWASP minimum.
  * Never reuse a nonce across requests.

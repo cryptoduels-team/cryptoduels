@@ -38,7 +38,10 @@ async function auditCheck(): Promise<CheckerResult> {
 
 async function lintCheck(): Promise<CheckerResult> {
   try {
-    await execFileAsync('biome', ['lint'], { timeout: 5000 });
+    // `--staged` limits the run to files the developer is about to commit,
+    // instead of linting the entire workspace (monorepo: slow + noisy).
+    // Local-only command: Biome reads the index, no extra plumbing needed.
+    await execFileAsync('biome', ['lint', '--staged'], { timeout: 5000 });
     return { action: 'allow' };
   } catch (e: unknown) {
     const err = e as { stdout?: string; stderr?: string; code?: number };
@@ -46,7 +49,7 @@ async function lintCheck(): Promise<CheckerResult> {
       const detail = err.stdout ?? err.stderr ?? 'lint failed';
       return {
         action: 'deny',
-        message: `Biome lint errors found. Run 'biome lint' for details.\n${detail.slice(0, 200)}`,
+        message: `Biome lint errors found. Run 'biome lint --staged' for details.\n${detail.slice(0, 200)}`,
       };
     }
     return { action: 'allow' };

@@ -29,8 +29,19 @@ async function check(input: HookInput): Promise<HookResult> {
   const [cmd, ...args] = _FILE_FORMATTERS[ext];
   try {
     await execFileAsync(cmd, [...args, filePath], { timeout: 3000 });
-  } catch {
-    // Tool not installed, timeout, or other error — never block
+  } catch (err) {
+    // Fail-safe: never block the editor. But log the reason so a missing
+    // formatter (e.g. biome not on PATH on Windows) is discoverable instead
+    // of silently skipping the format.
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error(
+      JSON.stringify({
+        hook: 'format-on-save',
+        event: 'format_failed',
+        filePath,
+        detail: detail.slice(0, 200),
+      }),
+    );
   }
   return { action: 'allow' };
 }

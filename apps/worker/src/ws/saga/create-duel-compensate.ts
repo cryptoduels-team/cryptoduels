@@ -1,0 +1,177 @@
+/**
+ * Compensation helpers for the Create Duel Saga (create-duel-saga.ts).
+ *
+ * Extracted from create-duel-saga.ts to keep that file under the 400-line
+ * AGENTS cap. `clearDuelWithRetry` restores a player's inDuel flag with retry
+ * + escalation; `compensate` restores both players to their pre-match state
+ * when createDuel fails.
+ */
+
+import crypto from 'node:crypto';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { TypedEventBus } from '../../infra/event-bus.js';
+import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
+import { wideLogger } from '../../infra/wide-logger.js';
+import { logger } from '../../logger.js';
+import { errorMsg } from './create-duel-saga-idempotency.js';
+import type { SagaDeps } from './create-duel-saga.js';
+
+/**
+ * Clear a player's inDuel flag with retry and linear backoff.
+ * Delay between retries: 100ms * attempt (100ms, 200ms, ...).
+ * On exhausting retries, emits CompensationEscalation for monitoring.
+ */
+export async function clearDuelWithRetry(
+  address: `0x${string}`,
+  matchmaking: IMatchmakingQueue,
+  bus: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void } | undefined,
+  maxRetries = 3,
+): Promise<boolean> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      await matchmaking.clearDuel(address);
+      return true;
+    } catch (err) {
+      lastError = err;
+      logger.warn('saga:clearDuel:retry', {
+        address,
+        attempt,
+        maxRetries,
+        error: errorMsg(err),
+      });
+      // Linear backoff with decorrelated jitter before next retry (50-150ms, 100-300ms, 150-450ms)
+      if (attempt < maxRetries) {
+        const base = 100 * attempt;
+        const jitter = Math.floor(base * (0.5 + Math.random() * 0.5));
+        await new Promise((resolve) => setTimeout(resolve, jitter));
+      }
+    }
+  }
+
+  // All retries exhausted — escalate
+  logger.error('saga:clearDuel:exhausted', {
+    address,
+    maxRetries,
+    error: errorMsg(lastError),
+  });
+  // Wrap bus emit: a thrown bus must NOT propagate out of clearDuelWithRetry,
+  // because the caller (compensate()) relies on the boolean return to decide
+  // whether to push an error entry. An unhandled bus throw would skip the
+  // second player's clearDuel and break INV-Atomicity.
+  try {
+    bus?.emit('CompensationEscalation', {
+      player: address,
+      error: errorMsg(lastError),
+      step: 'clearDuel',
+    });
+  } catch (busErr) {
+    logger.warn('saga:bus:escalation_failed', {
+      address,
+      error: errorMsg(busErr),
+    });
+  }
+  return false;
+}
+
+/**
+ * Compensation — called when createDuel fails.
+ * Restores both players to their pre-match state.
+ */
+export async function compensate(
+  match: MatchResult,
+  gameType: GameType,
+  tierId: number,
+  deps: SagaDeps,
+  error: unknown,
+): Promise<void> {
+  const { player1, player2 } = match;
+  const errors: Array<{ step: string; error: string }> = [];
+
+  // 1. Clear inDuel flags (with retry + escalation).
+  // Each clearDuelWithRetry is wrapped in its own try/catch — even though the
+  // helper already swallows internal failures and returns boolean, an unexpected
+  // throw (e.g., a bug in retry helper itself) MUST NOT abort the second player's
+  // compensation. Defense in depth per §3 row 2 of WS-SAGA-CONSTITUTION.
+  let p1Cleared = false;
+  try {
+    p1Cleared = await clearDuelWithRetry(player1, deps.matchmaking, deps.bus);
+  } catch (err) {
+    errors.push({ step: 'clearDuel:p1', error: errorMsg(err) });
+  }
+  if (!p1Cleared) {
+    errors.push({ step: 'clearDuel:p1', error: 'exhausted retries' });
+  }
+  let p2Cleared = false;
+  try {
+    p2Cleared = await clearDuelWithRetry(player2, deps.matchmaking, deps.bus);
+  } catch (err) {
+    errors.push({ step: 'clearDuel:p2', error: errorMsg(err) });
+  }
+  if (!p2Cleared) {
+    errors.push({ step: 'clearDuel:p2', error: 'exhausted retries' });
+  }
+
+  // 2. Re-add to the queue (they get fresh timestamps — fair, since the match failed)
+  let r1 = { success: false };
+  let r2 = { success: false };
+  try {
+    r1 = await deps.matchmaking.addPlayer(player1, tierId, gameType);
+  } catch (err) {
+    errors.push({ step: 'requeue:p1', error: errorMsg(err) });
+  }
+  try {
+    r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
+  } catch (err) {
+    errors.push({ step: 'requeue:p2', error: errorMsg(err) });
+  }
+
+  // Triggers bot reschedule if players were re-queued
+  if (r1.success || r2.success) {
+    try {
+      deps.onCompensationRequeue?.(tierId, gameType);
+    } catch (err) {
+      errors.push({ step: 'onCompensationRequeue', error: errorMsg(err) });
+    }
+  }
+
+  // 3. Notify both players
+  try {
+    const correlationId = crypto.randomUUID();
+    deps.sessions.notifyPlayers([player1, player2], {
+      type: 'duel:cancelled',
+      correlationId,
+      payload: {
+        duelId: '0',
+        reason: 'Duel creation failed — you have been re-queued',
+      },
+    });
+  } catch (err) {
+    errors.push({ step: 'notify', error: errorMsg(err) });
+  }
+
+  // 4. Wide event log
+  try {
+    wideLogger.operatorTx({
+      txId: `saga:compensate:${player1}:${player2}`,
+      action: 'createDuel',
+      nonce: -1,
+      durationMs: 0,
+      success: false,
+      error: errorMsg(error),
+    });
+  } catch (err) {
+    errors.push({ step: 'wideLog', error: errorMsg(err) });
+  }
+
+  if (errors.length > 0) {
+    logger.error('saga:compensate:partial_failure', { player1, player2, errors });
+  }
+
+  logger.info('saga:compensated', {
+    player1,
+    player2,
+    p1Requeued: r1.success,
+    p2Requeued: r2.success,
+  });
+}

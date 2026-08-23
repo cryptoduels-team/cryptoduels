@@ -343,9 +343,10 @@ async function main() {
 const entryHref = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
 if (import.meta.url === entryHref) {
   main().catch((err) => {
-    // Never let the hook break the developer's push because of a bug in
-    // this script — log to stderr and exit clean.
+    // A hook that crashes on a security gate must fail closed: a bug in
+    // this script must never silently pass a push that exceeds the file
+    // size limit. Log to stderr and exit non-zero.
     process.stderr.write(`check-file-size: internal error — ${err?.message ?? err}\n`);
-    process.exit(0);
+    process.exit(1);
   });
 }
