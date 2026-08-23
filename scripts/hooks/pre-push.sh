@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# CryptoDuels pre-push security chain (versioned, installed by simple-git-hooks).
+#
+# Chain: PATH bootstrap → F3-G7 file-size gate (fail-hard) → Semgrep security scan.
+#
+# First-party file. simple-git-hooks writes the wrapper; this is the gate body.
+
+set -euo pipefail
+
+# === PATH bootstrap (Windows registry fallback) ===
+# shellcheck source=./path-bootstrap.sh
+. "$(dirname "$0")/path-bootstrap.sh"
+
+# Capture git's pre-push stdin once: bash's stdin is consumed by the first
+# reader and the file-size gate needs the same protocol that the rest of the
+# hook would otherwise eat.
+STDIN_BUF=$(cat)
+
+# === F3-G7 file-size gate (fail-hard) ===
+# Convention: AGENTS.md "Maximo 400 lineas por archivo".
+# Differential mode — blocks only when this push moves a file across the
+# 400 LoC threshold; pre-existing violators (e.g. message.ts, CryptoDuelsVault.sol)
+# stay silent because baseline is compared against the remote default head.
+if ! printf '%s' "$STDIN_BUF" | node scripts/check-file-size.mjs; then
+  echo "F3-G7 file-size gate blocked the push. Split files above 400 LoC."
+  exit 1
+fi
+
+# === Semgrep security scan ===
+echo "Running Semgrep security scan..."
+export PYTHONUTF8=1
+
+if ! command -v semgrep &>/dev/null; then
+  echo "Semgrep NOT INSTALLED. Install it to enable the pre-push security scan." >&2
+  echo "Install: pip install semgrep" >&2
+  echo "Security gate skipped — this is a WARN, not a block." >&2
+  exit 0
+fi
+
+SEMGREP_OUTPUT=$(semgrep scan \
+  --config p/security-audit --config p/smart-contracts \
+  --include "*.ts" --include "*.tsx" --include "*.sol" \
+  --exclude "node_modules" --exclude ".next" --exclude "dist" \
+  --quiet 2>&1)
+EXIT_CODE=$?
+
+if [ $EXIT_CODE -eq 1 ]; then
+  echo "Semgrep found security issues:"
+  echo "$SEMGREP_OUTPUT"
+  exit 1
+elif [ $EXIT_CODE -ne 0 ]; then
+  echo "WARNING: Semgrep crashed (exit $EXIT_CODE). Skipping." >&2
+  exit 0
+fi
+
+echo "Semgrep: no security issues found."

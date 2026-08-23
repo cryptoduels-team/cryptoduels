@@ -31,7 +31,8 @@
     "postinstall": "simple-git-hooks"
   },
   "simple-git-hooks": {
-    "pre-commit": "pnpm type-check"
+    "pre-commit": "bash scripts/hooks/pre-commit.sh",
+    "pre-push": "bash scripts/hooks/pre-push.sh"
   },
   "overrides": {
     "minimatch@3>brace-expansion": "^1.1.17",

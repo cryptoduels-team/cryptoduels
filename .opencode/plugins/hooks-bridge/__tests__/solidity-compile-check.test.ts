@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { HookInput } from '../types';
 
-// Shared callback reference — set per-test via beforeEach
-let _compileCb: ((err: Error | null) => void) | null = null;
+// Shared callback reference — set per-test via beforeEach.
+// Semantics: a function that receives the real promisified callback and
+// invokes it (or not), simulating execFile's callback behavior.
+let _compileCb: ((cb: (err: Error | null) => void) => void) | null = null;
 
 // Create the mocked execFile that uses the shared callback
 const mockedExecFile = (
