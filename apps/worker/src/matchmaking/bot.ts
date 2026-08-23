@@ -386,6 +386,18 @@ export async function executeBotMatch(
     sessions: deps.sessions,
     bus: deps.bus,
     config: deps.config,
+    receiptCheck: async (txHash: string) => {
+      try {
+        const receipt = await deps.publicClient.waitForTransactionReceipt({
+          hash: txHash as `0x${string}`,
+          timeout: 15_000,
+        });
+        return receipt.status === 'success' ? { status: 'success' as const } : { status: 'failure' as const };
+      } catch {
+        logger.error('saga:receipt_check_rpc_error', { txHash });
+        return null;
+      }
+    },
     onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
       const rk = queueKey(tid, gt);
       retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);

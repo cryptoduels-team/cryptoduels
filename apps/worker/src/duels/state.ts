@@ -140,6 +140,22 @@ export class DuelStateManager {
   }
 
   /**
+   * Check if a player has an active duel in the worker state.
+   */
+  hasActiveDuel(address: `0x${string}`): boolean {
+    const normalized = address.toLowerCase();
+    for (const duel of this.duels.values()) {
+      if (
+        duel.status === WorkerDuelStatus.ACTIVE &&
+        (duel.player1.toLowerCase() === normalized || duel.player2.toLowerCase() === normalized)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Clear all duels involving a specific player address.
    * Used when on-chain state shows the player is NOT in a duel
    * but in-memory state still has stale ACTIVE entries.

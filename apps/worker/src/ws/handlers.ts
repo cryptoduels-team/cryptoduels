@@ -273,7 +273,7 @@ async function _handleMessageBody(
   };
 
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  if (correlationId) {
+  if (correlationId && msg.type !== 'queue:join') {
     timeoutId = setTimeout(sendTimeoutError, CLIENT_REQUEST_TIMEOUT_MS);
     if (typeof timeoutId === 'object' && timeoutId !== null && 'unref' in timeoutId) {
       (timeoutId as { unref: () => void }).unref();
@@ -284,7 +284,15 @@ async function _handleMessageBody(
   switch (msg.type) {
     // --- Commands (mutate state) ---
     case 'queue:join':
-      await handleJoinQueue(ws, msg.payload as { tier: number; gameType?: GameType }, deps);
+      await handleJoinQueue(
+        ws,
+        {
+          tier: (msg.payload as { tier: number }).tier,
+          gameType: (msg.payload as { gameType?: GameType }).gameType,
+          correlationId: 'correlationId' in msg ? msg.correlationId : undefined,
+        } as { tier: number; gameType?: GameType; correlationId?: string },
+        deps,
+      );
       break;
     case 'queue:leave':
       await handleLeaveQueue(ws, deps);

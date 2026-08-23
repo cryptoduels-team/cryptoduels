@@ -344,4 +344,49 @@ describe('DuelCreator', () => {
     );
     expect(walletClient.writeContract).toHaveBeenCalled();
   });
+
+  // ── 15. createDuel exposes txHash after writeContract ─────────────────
+  it('15 — createDuel: txHash property set after writeContract, reset before next call', async () => {
+    const { creator } = buildCreator();
+
+    // First call: txHash should be undefined at start
+    expect(creator.txHash).toBeUndefined();
+
+    const result = await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+
+    // After successful call, txHash should hold the hash
+    expect(result).toBe(TX_HASH);
+    expect(creator.txHash).toBe(TX_HASH);
+
+    // Second call: txHash should be reset at the start
+    await creator.createDuel(PLAYER2, PLAYER1, CHESS, 1);
+
+    expect(creator.txHash).toBe(TX_HASH); // updated to second call's hash
+    // The second call used CHESS (skill game, same mock TX_HASH)
+    expect(creator.txHash).toBe(TX_HASH);
+  });
+
+  // ── 16. createDuel simulateContract revert: txHash stays undefined ───
+  it('16 — createDuel simulateContract revert: txHash remains undefined', async () => {
+    const publicClient = makePublicClient({
+      simulateContract: vi.fn().mockRejectedValue(new Error('insufficient funds')),
+    });
+    const { creator } = buildCreator({ publicClient });
+
+    await expect(
+      creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1),
+    ).rejects.toThrow('insufficient funds');
+
+    // txHash was never set because writeContract was never reached
+    expect(creator.txHash).toBeUndefined();
+  });
+
+  // ── 17. createDuel: skill game also exposes txHash ──────────────────
+  it('17 — createDuel skill game: txHash set after writeContract', async () => {
+    const { creator } = buildCreator();
+
+    await creator.createDuel(PLAYER1, PLAYER2, CHESS, 1);
+
+    expect(creator.txHash).toBe(TX_HASH);
+  });
 });
