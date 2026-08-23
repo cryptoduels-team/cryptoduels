@@ -100,11 +100,12 @@ it('never upgrades the proxy to the phantom implementation address', () => {
     // Assert structurally instead: every invocation must (1) supply the new
     // implementation as the `newImplAddress` variable (never a hardcoded literal),
     // and (2) never reference the phantom address within the call arguments.
+    // Filter to writeContract sites (not comments) by anchoring on `args:`.
     const invocations = [
       ...upgradeScript.matchAll(
         /functionName:\s*['"](upgradeToAndCall|upgradeTo)['"][\s\S]{0,600}/g,
       ),
-    ];
+    ].filter((inv) => inv[0].includes('args:') || inv[0].includes('args :'));
     assert.ok(
       invocations.length >= 1,
       'upgrade script must contain a writeContract({functionName:"upgradeToAndCall"}) call',
@@ -123,10 +124,12 @@ it('never upgrades the proxy to the phantom implementation address', () => {
         'upgradeToAndCall must not hardcode a raw 40-hex implementation address in its arguments',
       );
     }
+  });
 
+  it('constructor args reference the canonical coordinator constant, never phantom', () => {
     // The deployment path (constructor args) must reference the canonical
-    // coordinator constant, never a phantom — otherwise the immutable bytecode
-    // would bake a wrong address in.
+    // coordinator constant — otherwise the immutable bytecode would bake a
+    // wrong address in.
     const deployCall = upgradeScript.match(
       /encodeDeployData[\s\S]{0,500}?args:\s*\[([^\]]*)\]/,
     );
@@ -139,7 +142,9 @@ it('never upgrades the proxy to the phantom implementation address', () => {
       !deployCall[1].toUpperCase().includes('PHANTOM'),
       'encodeDeployData constructor args must not reference the phantom constant',
     );
+  });
 
+  it('VRF_COORDINATOR_CORRECT constant equals the canonical Saigon coordinator', () => {
     // The constant itself must equal the canonical address — a changed constant
     // value would silently bake the wrong coordinator into bytecode.
     const constDef = upgradeScript.match(
