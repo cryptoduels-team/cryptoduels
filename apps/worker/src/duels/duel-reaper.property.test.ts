@@ -3,10 +3,12 @@
  * `docs/DUELS-CONSTITUTION.md`. fast-check 4.7 with shrinking.
  */
 
-import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_A, PLAYER_B, VAULT } from '../__tests__/factories/constants.js';
+import { DUEL_FIELD } from '../operator/abi.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import { DuelReaper } from './duel-reaper.js';
 import type { WorkerDuel } from './state.js';
@@ -365,15 +367,28 @@ describe('INV-StaleAndBlockBoundary — `>=` boundaries are inclusive', () => {
 
   it('arbitrary blocks elapsed → emergencyCancel iff blocks >= threshold', async () => {
     // Hold duel stale; vary blocksElapsed only. delta < 0 → soft timeout.
+    // Use a skill game type (CHESS) so the VRF-empty path never applies —
+    // the block-threshold property holds for skill games unconditionally.
     await fc.assert(
       fc.asyncProperty(fc.bigInt({ min: -50n, max: 50n }), async (delta) => {
         const { reaper, mocks } = buildReaper();
-        const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+        const duel = makeDuel({
+          createdAt: Date.now() - 200_000, // 200s → stale for both instant (30s) and skill (120s) timeouts
+          gameType: SKILL_GAME_TYPES[0] as unknown as GameType, // CHESS or first skill game
+        });
         mocks.duelState.getActiveDuels.mockReturnValue([duel]);
         const createdBlock = 1000n;
-        mocks.publicClient.readContract.mockResolvedValue(
-          makeOnChainTuple(DuelStatus.ACTIVE, createdBlock),
-        );
+        const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+        tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+        tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+        tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+        tuple[DUEL_FIELD.GAME_TYPE] = SKILL_GAME_TYPES[0];
+        tuple[DUEL_FIELD.TIER] = 1;
+        tuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.ACTIVE);
+        tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
+        tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+          '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+        mocks.publicClient.readContract.mockResolvedValue(tuple);
         mocks.publicClient.getBlockNumber.mockResolvedValue(
           createdBlock + BigInt(BLOCK_THRESHOLD) + delta,
         );
