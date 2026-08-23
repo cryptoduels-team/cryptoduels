@@ -148,9 +148,10 @@ export class EventProcessor {
     // Cleanup dedup set if too large
     if (this.processedEvents.size > MAX_PROCESSED_EVENTS) {
       const entries = Array.from(this.processedEvents);
-      entries
-        .slice(0, entries.length - MAX_PROCESSED_EVENTS / 2)
-        .forEach((k) => this.processedEvents.delete(k));
+      const evictCount = entries.length - MAX_PROCESSED_EVENTS / 2;
+      for (let i = 0; i < evictCount; i++) {
+        this.processedEvents.delete(entries[i]);
+      }
     }
 
     let decoded: { eventName: string; args: unknown };

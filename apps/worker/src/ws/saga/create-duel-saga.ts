@@ -228,8 +228,9 @@ export async function createDuelSaga(
     }
 
     // Fail-fast if circuit breaker is open (too many recent failures)
+    let txHash: `0x${string}` | undefined;
     await duelCircuitBreaker.execute(async () => {
-      await withAbortTimeout(
+      txHash = await withAbortTimeout(
         deps.duelCreator.createDuel(player1, player2, gameType, tierId),
         SAGA_TIMEOUT_MS,
       );
@@ -241,7 +242,28 @@ export async function createDuelSaga(
       gameType,
       tierId,
       fenceToken: fenceTokenValue?.toString(),
+      txHash,
     });
+
+    // Fast-path: materialize the duel immediately on receipt success when the
+    // caller provided onReceiptSuccess (human + bot paths). In the success
+    // path createDuel resolved with the txHash up front; parsing the receipt
+    // now avoids the ~3.5 min EventProcessor lag. Optional + try/catched —
+    // failure never compensates (trust-chain; EventProcessor catches up and
+    // the idempotency guard prevents duplication).
+    if (txHash && deps.onReceiptSuccess) {
+      try {
+        await deps.onReceiptSuccess(txHash);
+      } catch (onErr) {
+        logger.error('saga:on_receipt_success:failed', {
+          player1,
+          player2,
+          txHash,
+          error: errorMsg(onErr),
+          note: 'EventProcessor fallback will catch up',
+        });
+      }
+    }
   } catch (err) {
     // Step 4: COMPENSATE — restore players to pre-match state
     // Remove eventKey from processed set so a retry with the same eventKey
