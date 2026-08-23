@@ -82,7 +82,7 @@ describe('DuelCreator — advanced', () => {
         return `0x${id.toString(16).padStart(64, '0')}` as `0x${string}`;
       });
 
-      const cfg = makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS });
+      const cfg = makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS, autoTestnetVrfFulfill: true });
       const nonceQueue = makeNonceQueue();
       const creator = new DuelCreator(
         walletClient,

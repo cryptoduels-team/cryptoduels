@@ -207,6 +207,12 @@ export const config = Object.freeze({
     return raw === '' ? ('' as const) : validateAddress(raw, 'TESTNET_VRF_ADDRESS');
   })(),
 
+  /**
+   * Require explicit opt-in to auto-fulfill VRF pending requests (testnet only).
+   * Default false -- fail-closed. Production uses on-chain async VRF fulfillment.
+   */
+  autoTestnetVrfFulfill: optional('VRF_AUTO_FULFILL', 'false') === 'true',
+
   // --- VRF timeout monitor ---
   /**
    * Block number where the Vault proxy was deployed. Used as the starting
