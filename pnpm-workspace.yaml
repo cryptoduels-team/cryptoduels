@@ -13,6 +13,12 @@ strictPeerDependencies: false
 publicHoistPattern:
   - "@biomejs/*"
   - "@swc/*"
+# Supply-chain hardening (enterprise-review R2, Semgrep MEDIUM findings):
+# blockExoticSubdeps prevents installing transitive deps from git/tar/file URLs;
+# trustPolicy no-downgrade prevents malicious versions from downgrading the
+# security settings config itself. Both are pnpm >=10.2x settings.
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
 
 # Overrides migrated from package.json#pnpm. pnpm 11 silently ignores them in the
 # legacy package.json location (pnpm/pnpm#11536) and drops them on install,
