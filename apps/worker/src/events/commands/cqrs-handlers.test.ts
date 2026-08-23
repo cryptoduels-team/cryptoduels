@@ -113,7 +113,8 @@ describe('Command: handleDuelCreated', () => {
 
     // Player1 sees player2 as opponent
     const p1Call = matchFoundCalls.find((c: unknown[]) => c[0] === PLAYER1.toLowerCase());
-    expect((p1Call?.[1] as { payload: Record<string, unknown> }).payload).toEqual(
+    expect(p1Call).toBeDefined();
+    expect(((p1Call as unknown[])[1] as { payload: Record<string, unknown> }).payload).toEqual(
       expect.objectContaining({
         duelId: '42',
         opponent: PLAYER2.toLowerCase(),

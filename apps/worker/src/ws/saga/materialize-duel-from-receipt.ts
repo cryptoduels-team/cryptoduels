@@ -29,7 +29,29 @@ export interface MaterializeDeps {
   readonly deliveryManager?: DuelCreatedDeps['deliveryManager'];
 }
 
-/** Materialize regexes a DuelCreated from receipt logs and feeds is to handleDuelCreated. */
+/**
+ * Optional deps in the saga materialization source — duelState may be absent in
+ * minimal bot setups, in which case no fast-path is built and the EventProcessor
+ * catch-up + idempotency guard covers the duel.
+ */
+export type OnReceiptSource = Omit<MaterializeDeps, 'duelState'> & {
+  readonly duelState?: DuelStateManager;
+};
+
+/**
+ * Build the saga's onReceiptSuccess callback when the caller has the state
+ * needed to materialize (duelState). Returns undefined otherwise — the saga
+ * then relies on EventProcessor catch-up. Shared by join-queue and both bot
+ * paths so the fast-path contract lives in one place.
+ */
+export function buildOnReceiptSuccess(
+  deps: OnReceiptSource,
+): ((txHash: string) => Promise<void>) | undefined {
+  if (!deps.duelState) return undefined;
+  return (txHash: string) => materializeDuelFromReceipt(deps as MaterializeDeps, txHash);
+}
+
+/** Materialize: parses a DuelCreated from receipt logs and feeds it to handleDuelCreated. */
 export async function materializeDuelFromReceipt(
   deps: MaterializeDeps,
   txHash: string,

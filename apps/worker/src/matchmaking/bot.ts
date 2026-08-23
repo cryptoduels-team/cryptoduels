@@ -18,7 +18,7 @@ import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
-import { materializeDuelFromReceipt } from '../ws/saga/materialize-duel-from-receipt.js';
+import { buildOnReceiptSuccess } from '../ws/saga/materialize-duel-from-receipt.js';
 import {
   type BotMatchDeps,
   handleBotAlreadyInQueue,
@@ -381,6 +381,7 @@ export async function executeBotMatch(
   });
 
   // Build SagaDeps from BotDeps and delegate to createDuelSaga
+  const onReceiptSuccess = buildOnReceiptSuccess(deps);
   const sagaDeps: SagaDeps = {
     duelCreator: deps.duelCreator,
     matchmaking: deps.matchmaking,
@@ -408,22 +409,7 @@ export async function executeBotMatch(
     // lag) when the bot has the needed state — same fast-path as humans.
     // Falls back to undefined (EventProcessor catch-up + idempotency) when
     // duelState isn't available.
-    ...(deps.duelState
-      ? {
-          onReceiptSuccess: (txHash: string) =>
-            materializeDuelFromReceipt(
-              {
-                publicClient: deps.publicClient,
-                duelState: deps.duelState as import('../duels/state.js').DuelStateManager,
-                vaultAddress: deps.vaultAddress,
-                sessions: deps.sessions,
-                bus: deps.bus,
-                deliveryManager: deps.deliveryManager,
-              },
-              txHash,
-            ),
-        }
-      : {}),
+    ...(onReceiptSuccess ? { onReceiptSuccess } : {}),
   };
 
   // Use match.gameType (concrete) for the saga — instant-mode pairs receive

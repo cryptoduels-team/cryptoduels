@@ -222,4 +222,36 @@ describe('createDuelSaga — onReceiptSuccess callback', () => {
     expect(clearDuelSpy).not.toHaveBeenCalled();
     expect(addPlayerSpy).not.toHaveBeenCalled();
   });
+
+  // ── R4: success path (createDuel resolves) → onReceiptSuccess called with resolved txHash ──
+
+  it('R4 — createDuel succeeds (resolves txHash) + onReceiptSuccess defined → onReceiptSuccess(txHash) called', async () => {
+    const onReceiptSuccessSpy = vi.fn(async () => {
+      // Success callback — do nothing
+    });
+
+    const { deps } = makeOnReceiptDeps(
+      async () => {
+        return { status: 'success' };
+      },
+      false, // createDuel does NOT throw — success path
+      onReceiptSuccessSpy,
+    );
+    const clearDuelSpy = vi.spyOn(deps.matchmaking, 'clearDuel');
+    const addPlayerSpy = vi.spyOn(deps.matchmaking, 'addPlayer');
+
+    await createDuelSaga(
+      { player1: PLAYER_1, player2: PLAYER_2, tierId: TIER_1, gameType: COIN_FLIP },
+      COIN_FLIP,
+      TIER_1,
+      deps as never,
+    );
+
+    // onReceiptSuccess MUST be called with the txHash resolved from createDuel
+    expect(onReceiptSuccessSpy).toHaveBeenCalledWith('0xtxhash');
+
+    // NO compensation — the success path must never compensate
+    expect(clearDuelSpy).not.toHaveBeenCalled();
+    expect(addPlayerSpy).not.toHaveBeenCalled();
+  });
 });

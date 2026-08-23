@@ -18,7 +18,10 @@ import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js'
 import { logger } from '../logger.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
-import { materializeDuelFromReceipt } from '../ws/saga/materialize-duel-from-receipt.js';
+import {
+  buildOnReceiptSuccess,
+  materializeDuelFromReceipt,
+} from '../ws/saga/materialize-duel-from-receipt.js';
 import { BOT_RETRY_DELAY_MS } from './bot.js';
 import { queueGameSuffix } from './instant-game-picker.js';
 
@@ -90,6 +93,7 @@ export async function handleBotAlreadyInQueue(
         tierId,
         gameType,
       });
+      const onReceiptSuccess = buildOnReceiptSuccess(botDeps);
       const sagaDeps: SagaDeps = {
         duelCreator: botDeps.duelCreator,
         matchmaking,
@@ -123,25 +127,8 @@ export async function handleBotAlreadyInQueue(
         // lag) when the bot has the needed state — same fast-path as humans.
         // Falls back to undefined (EventProcessor catch-up + idempotency) when
         // duelState isn't available.
-        // Materialize the duel immediately on receipt success (no EventProcessor
-        // lag) when the bot has the needed state — same fast-path as humans.
-        // Falls back to undefined (EventProcessor catch-up + idempotency) when
-        // duelState isn't available.
-        ...(botDeps.duelState
-          ? {
-              onReceiptSuccess: (txHash: string) =>
-                materializeDuelFromReceipt(
-                  {
-                    publicClient: botDeps.publicClient,
-                    duelState: botDeps.duelState as import('../duels/state.js').DuelStateManager,
-                    vaultAddress: botDeps.vaultAddress,
-                    sessions: botDeps.sessions,
-                    bus: botDeps.bus,
-                    deliveryManager: botDeps.deliveryManager,
-                  },
-                  txHash,
-                ),
-            }
+        ...(onReceiptSuccess
+          ? { onReceiptSuccess }
           : {}),
       };
       const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
