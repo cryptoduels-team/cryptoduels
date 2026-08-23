@@ -1,5 +1,11 @@
 # Commit Quality - PreToolUse Bash, if: Bash(git commit *)
-# Runs pnpm audit and biome lint before allowing commit
+# Runs pnpm audit and biome lint before allowing commit.
+#
+# NOTE: this is the Claude Code (PowerShell) twin of
+# .opencode/plugins/hooks-bridge/hooks/commit-quality.ts (OpenCode plugin).
+# They intentionally duplicate the audit+lint gates because each agent
+# runtime owns its own hook subsystem; keep behavior in sync when you touch
+# one (audit → deny on vulns, biome lint on staged code files only).
 
 try {
   $callInput = [Console]::In.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop

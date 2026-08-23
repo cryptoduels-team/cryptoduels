@@ -4,6 +4,11 @@
 # Chain: PATH bootstrap → F3-G7 file-size gate (fail-hard) → Semgrep security scan.
 #
 # First-party file. simple-git-hooks writes the wrapper; this is the gate body.
+#
+# ◾ THIRD-PARTY EXTENSION: do not append to .git/hooks/pre-push (regenerated
+#   on install). Point your tool at the RC file instead
+#   (`SIMPLE_GIT_HOOKS_RC=".git/hooks/pre-push.rc"`); the wrapper sources it
+#   when present.
 
 set -euo pipefail
 
