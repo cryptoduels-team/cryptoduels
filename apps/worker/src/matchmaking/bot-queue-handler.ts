@@ -14,8 +14,10 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
+import type { DuelStateManager } from '../duels/state.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
 import { buildOnReceiptSuccess } from '../ws/saga/materialize-duel-from-receipt.js';
@@ -34,9 +36,9 @@ export type BotMatchDeps = Readonly<{
   config: Config;
   bus?: { emit(event: string, payload: Record<string, unknown>): void };
   /** Optional — lets the bot materialize DuelCreated immediately on receipt success (no listener lag). */
-  duelState?: import('../duels/state.js').DuelStateManager;
+  duelState?: DuelStateManager;
   /** Optional — critical message delivery (match:found) via at-least-once. */
-  deliveryManager?: import('../ws/delivery-manager.js').DeliveryManager;
+  deliveryManager?: DeliveryManager;
   /** Optional — vault address for parsing the DuelCreated event from receipts. */
   vaultAddress?: `0x${string}`;
 }>;
