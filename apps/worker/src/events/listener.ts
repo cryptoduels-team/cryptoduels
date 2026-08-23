@@ -58,7 +58,8 @@ export function chooseRecoveryStrategy(
 
 /**
  * Get the chunk size for a given block range, splitting at HARDFORK_BLOCK.
- * Pre-L2 chunks are smaller (200), post-L2 can handle larger (500).
+ * Both pre- and post-L2 chunks use 200 — Ronin RPC providers cap eth_getLogs
+ * range at 200 blocks, and CHUNK_* are env-configurable via RONIN_MAX_BLOCK_RANGE_*.
  */
 function getChunkSize(block: bigint): number {
   const hf = resolveHardforkBlock();
