@@ -403,6 +403,11 @@ export async function executeBotMatch(
       retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
       scheduleBotMatch(tid, gt, deps);
     },
+    // NOTE: onReceiptSuccess is intentionally NOT set for bot matches.
+    // BotDeps/BotMatchDeps don't include duelState or deliveryManager, and
+    // the EventProcessor will process DuelCreated eventually. The idempotency
+    // guard in handleDuelCreated prevents duplication if both paths fire.
+    // Human matches (join-queue) get the fast path via onReceiptSuccess.
   };
 
   // Use match.gameType (concrete) for the saga — instant-mode pairs receive

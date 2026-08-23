@@ -112,6 +112,10 @@ export async function handleBotAlreadyInQueue(
           retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
           scheduleBotMatch(tid, gt, botDeps);
         },
+        // NOTE: onReceiptSuccess intentionally NOT set for bot matches.
+        // BotMatchDeps lacks duelState/deliveryManager. The EventProcessor
+        // fallback + idempotency guard in handleDuelCreated covers this path.
+        // Human matches (join-queue) get the fast path.
       };
       const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
       await createDuelSaga(match, match.gameType, tierId, sagaDeps, { eventKey });
