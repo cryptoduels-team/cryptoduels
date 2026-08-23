@@ -55,6 +55,11 @@ export class DuelStateManager {
     return this.duels.get(duelId);
   }
 
+  /** Check if a duel with the given bigint ID is tracked */
+  hasDuel(duelId: bigint): boolean {
+    return this.duels.has(duelId.toString());
+  }
+
   /** Mark a duel as resolved */
   resolveDuel(duelId: string, winner: `0x${string}`, seed: bigint): void {
     const duel = this.duels.get(duelId);

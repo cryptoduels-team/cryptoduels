@@ -42,6 +42,14 @@ export async function handleDuelCreated(
   const player2 = args.player2.toLowerCase() as `0x${string}`;
   const gameType = args.gameType as GameType;
 
+  // Idempotency: if this duel is already tracked (e.g., the saga's
+  // onReceiptSuccess materialized it before the slow EventProcessor),
+  // skip re-register and re-notify.
+  if (deps.duelState.hasDuel(args.duelId)) {
+    logger.debug('event:duel_created_skip', { duelId });
+    return;
+  }
+
   logger.info('event:duel_created', {
     action: 'duel_creation',
     duelId,

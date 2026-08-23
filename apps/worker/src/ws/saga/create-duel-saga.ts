@@ -80,6 +80,13 @@ export interface SagaDeps {
    *   null (throws)          → RPC unavailable → DO NOT compensate (trust-chain).
    */
   readonly receiptCheck?: (txHash: string) => Promise<{ status: 'success' | 'failure' } | null>;
+  /**
+   * Called after receiptCheck confirms success — lets the caller materialize
+   * the DuelCreated immediately (parse from receipt + handleDuelCreated) instead
+   * of waiting for the slow EventProcessor. Optional; try/catched — failure
+   * never compensates (trust-chain).
+   */
+  readonly onReceiptSuccess?: (txHash: string) => Promise<void>;
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
   readonly config?: { sagaTimeoutMs?: number };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
@@ -290,6 +297,20 @@ export async function createDuelSaga(
             txHash,
             note: 'Receipt confirmed on-chain — not compensating, EventProcessor will handle DuelCreated',
           });
+          // Fire the onReceiptSuccess callback so the caller can materialize
+          // the duel immediately instead of waiting for the slow EventProcessor.
+          if (deps.onReceiptSuccess) {
+            try {
+              await deps.onReceiptSuccess(txHash);
+            } catch (onErr) {
+              logger.error('saga:on_receipt_success:failed', {
+                player1,
+                player2,
+                txHash,
+                error: errorMsg(onErr),
+              });
+            }
+          }
           return; // NO compensation — trust the chain
         }
       } catch (receiptErr) {
