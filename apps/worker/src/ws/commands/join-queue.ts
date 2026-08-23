@@ -349,7 +349,7 @@ async function doJoinQueue(
     config: deps.config,
     duelState: deps.duelState,
     deliveryManager: deps.deliveryManager,
-    vaultAddress: deps.config.vaultAddress as `0x${string}`,
+    vaultAddress: deps.config.vaultAddress,
   };
   if (matched) {
     // Use the queue's gameType (may be undefined for instant) to cancel the
@@ -382,7 +382,7 @@ async function doJoinQueue(
       onReceiptSuccess: buildOnReceiptSuccess({
         publicClient: deps.publicClient,
         duelState: deps.duelState,
-        vaultAddress: deps.config.vaultAddress as `0x${string}`,
+        vaultAddress: deps.config.vaultAddress,
         sessions: deps.sessions,
         bus: deps.bus,
         deliveryManager: deps.deliveryManager,
