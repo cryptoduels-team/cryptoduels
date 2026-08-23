@@ -28,7 +28,7 @@ const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
 
 export async function handleJoinQueue(
   ws: AuthenticatedWebSocket,
-  payload: { tier: number; gameType?: number },
+  payload: { tier: number; gameType?: number; correlationId?: string },
   deps: HandlerDeps,
 ): Promise<void> {
   if (!ws.address) return;
@@ -78,12 +78,12 @@ export async function handleJoinQueue(
       return;
     }
     try {
-      await doJoinQueue(ws, tier.id, gameType, deps);
+      await doJoinQueue(ws, tier.id, gameType, payload.correlationId, deps);
     } finally {
       await release();
     }
   } else {
-    await doJoinQueue(ws, tier.id, gameType, deps);
+    await doJoinQueue(ws, tier.id, gameType, payload.correlationId, deps);
   }
 }
 
@@ -91,6 +91,7 @@ async function doJoinQueue(
   ws: AuthenticatedWebSocket,
   tierId: number,
   gameType: GameType | undefined,
+  correlationId: string | undefined,
   deps: HandlerDeps,
 ): Promise<void> {
   if (!ws.address) return;
@@ -153,6 +154,78 @@ async function doJoinQueue(
         deps.duelState.clearPlayerDuels(ws.address);
         await deps.matchmaking.clearDuel(ws.address);
         result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
+      } else if (!deps.duelState.hasActiveDuel(ws.address)) {
+        // Decision #2: Player is on-chain in a duel but worker has no record.
+        // Read lastActiveDuelId + duels(duelId) to reconstruct the duel state,
+        // add it to duelState, and notify the player (match:found pattern)
+        // instead of sending ALREADY_IN_DUEL error.
+        const lastDuelIdRaw = await deps.publicClient.readContract({
+          address: deps.config.vaultAddress as `0x${string}`,
+          abi: vaultAbi,
+          functionName: 'lastActiveDuelId',
+          args: [ws.address as `0x${string}`],
+        });
+        const lastDuelId = (lastDuelIdRaw as bigint) || 0n;
+
+        if (lastDuelId === 0n) {
+          // on-chain says inDuel=true but no active duel to reconstruct
+          // → leave error as-is
+        } else {
+          const duelData = await deps.publicClient.readContract({
+            address: deps.config.vaultAddress as `0x${string}`,
+            abi: vaultAbi,
+            functionName: 'duels',
+            args: [lastDuelId],
+          });
+
+          if (duelData && Array.isArray(duelData)) {
+            const dPlayer1 = duelData[0] as `0x${string}`;
+            const dPlayer2 = duelData[1] as `0x${string}`;
+            const dAmount = duelData[2] as bigint;
+            const dGameType = duelData[3] as GameType;
+            const dTierId = duelData[4] as number;
+            const dStatus = duelData[5] as number;
+
+            const statusMap: Record<number, string> = { 1: 'ACTIVE', 2: 'RESOLVED', 3: 'CANCELLED' };
+            const status = (statusMap[dStatus] ?? 'ACTIVE') as 'ACTIVE' | 'RESOLVED' | 'CANCELLED';
+
+            const workerDuel = {
+              duelId: lastDuelId,
+              player1: dPlayer1,
+              player2: dPlayer2,
+              gameType: dGameType,
+              tierId: dTierId,
+              entryAmount: dAmount,
+              status,
+              seed: null,
+              winner: null as `0x${string}` | null,
+              createdAt: Date.now(),
+              resolvedAt: null,
+            };
+
+            deps.duelState.addDuel(workerDuel);
+
+            sendMessage(ws, {
+              type: 'match:found',
+              correlationId: crypto.randomUUID(),
+              payload: {
+                duelId: lastDuelId.toString(),
+                opponent: dPlayer1 === ws.address ? dPlayer2 : dPlayer1,
+                gameType: dGameType,
+                entryAmount: dAmount.toString(),
+              },
+            });
+
+            logger.info('duel:reconstructed_from_onchain', {
+              address: ws.address,
+              duelId: lastDuelId.toString(),
+            });
+
+            // Player is now tracked — return early to avoid calling queueDepth etc.
+            // The reconstructed duel will be played out normally.
+            return;
+          }
+        }
       }
     } catch (err) {
       logger.error('duel:on_chain_check_failed', {
@@ -204,11 +277,14 @@ async function doJoinQueue(
     return;
   }
 
+  // Echo the client's correlationId if present; otherwise omit the field.
+  // The client uses this to match responses to requests.
   sendMessage(ws, {
     type: 'queue:joined',
-    correlationId: crypto.randomUUID(),
+    // biome-ignore lint/suspicious/noExplicitAny: correlationId is conditionally added per the echo protocol
+    ...(correlationId ? { correlationId } : {}),
     payload: { gameType, tier: tierId, position: result.position },
-  });
+  } as ServerMessage);
 
   // Push current position via ZRANK so the client sees real-time ordering.
   try {
@@ -241,10 +317,15 @@ async function doJoinQueue(
     cancelBotMatch(tierId, gameType);
     cancelQueueTimeout(matched.player1);
     cancelQueueTimeout(matched.player2);
-    const depsWithRequeue = {
+    const depsWithRequeue: typeof deps & { receiptCheck: (txHash: string) => Promise<{ status: 'success' | 'failure' } | null> } = {
       ...deps,
       onCompensationRequeue: (tid: number, gt: GameType | undefined) =>
         scheduleBotMatch(tid, gt, sharedDeps),
+      receiptCheck: async (txHash: string) => {
+        const receipt = await deps.publicClient.waitForTransactionReceipt({ hash: txHash as `0x${string}` });
+        if (receipt.status === 'success') return { status: 'success' };
+        return { status: 'failure' };
+      },
     };
     const eventKey = generateMatchEventKey(
       matched.player1,

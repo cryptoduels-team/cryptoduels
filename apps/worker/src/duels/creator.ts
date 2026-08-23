@@ -31,6 +31,11 @@ function isSkillGame(gameType: GameType): boolean {
 }
 
 export class DuelCreator {
+  /** Latest txHash from the most recent `createDuel` call.
+   *  Set immediately after `writeContract` so the saga can check
+   *  on-chain receipt before compensating (fund-integrity fix). */
+  txHash: `0x${string}` | undefined = undefined;
+
   // @security VRF fulfillment lock — serializes the entire createDuel + waitReceipt +
   // fulfillPendingVrf sequence on testnet. Without this, consecutive duels (~30s apart)
   // can interleave their VRF pending requests, causing fulfillPending() reverts.
@@ -82,6 +87,9 @@ export class DuelCreator {
     gameType: GameType,
     tierId: number,
   ): Promise<`0x${string}`> {
+    // Reset txHash for each new attempt so the saga reads a fresh value
+    this.txHash = undefined;
+
     // Skill games skip VRF entirely — no lock, no fee, no fulfillPending.
     // The contract sets vrfRequestHash = bytes32(0) for skill game types.
     if (isSkillGame(gameType)) {
@@ -138,6 +146,7 @@ export class DuelCreator {
       });
 
       const hash = await this.walletClient.writeContract(request);
+      this.txHash = hash;
 
       logger.info('duel:tx_sent', {
         action: 'duel_creation',
@@ -183,7 +192,7 @@ export class DuelCreator {
     const fulfillKey = `fulfillVrf:${createDuelTxHash}`;
 
     try {
-      const fulfillHash = await this.nonceQueue.enqueue(fulfillKey, async (nonce) => {
+const fulfillHash = await this.nonceQueue.enqueue(fulfillKey, async (nonce) => {
         // Simulate first to catch reverts before wasting gas/nonce
         const { request } = await this.publicClient.simulateContract({
           address: this.cfg.testnetVrfAddress as `0x${string}`,

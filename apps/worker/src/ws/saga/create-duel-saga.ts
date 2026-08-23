@@ -69,6 +69,17 @@ export interface SagaDeps {
   readonly sessions: {
     notifyPlayers(addresses: `0x${string}`[], msg: Record<string, unknown>): void;
   };
+  /**
+   * Check on-chain receipt for a txHash. Called after createDuel throws
+   * but BEFORE compensating. Optional — tests that don't exercise the
+   * receipt-check path may omit it.
+   *
+   * Returns:
+   *   { status: 'success' } → tx confirmed on-chain → DO NOT compensate.
+   *   { status: 'failure' }  → tx reverted → compensate as usual.
+   *   null (throws)          → RPC unavailable → DO NOT compensate (trust-chain).
+   */
+  readonly receiptCheck?: (txHash: string) => Promise<{ status: 'success' | 'failure' } | null>;
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
   readonly config?: { sagaTimeoutMs?: number };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
@@ -241,12 +252,71 @@ export async function createDuelSaga(
         });
       }
     }
-    logger.error('saga:duel:failed', {
+logger.error('saga:duel:failed', {
       player1,
       player2,
       error: errorMsg(err),
     });
 
+    // Receipt-check guard (Decision #1): verify on-chain tx status before
+    // compensating. When createDuel throws due to RPC timeout/circuit-breaker
+    // the tx may have already been confirmed on-chain. Compensating in that
+    // case loses player funds (ALREADY_IN_DUEL on retry).
+    // Decision #3: if receiptCheck itself fails (RPC down), DO NOT compensate
+    // — trust the chain. A later reconciliation process resolves the state.
+    // When receiptCheck is not provided (existing code path), fall back to
+    // always-compensating for backward compatibility.
+    const txHash = (deps.duelCreator as { txHash?: string }).txHash;
+    logger.info('saga:receipt-check', {
+      hasTxHash: !!txHash,
+      txHash,
+      hasReceiptCheck: !!deps.receiptCheck,
+    });
+    if (txHash && deps.receiptCheck) {
+      try {
+        const result = await deps.receiptCheck(txHash);
+        if (result?.status === 'success') {
+          logger.info('saga:duel:receipt_success', {
+            player1,
+            player2,
+            txHash,
+            note: 'Receipt confirmed on-chain — not compensating, EventProcessor will handle DuelCreated',
+          });
+          return; // NO compensation — trust the chain
+        }
+      } catch (receiptErr) {
+        // RPC unavailable — DO NOT compensate (trust-chain principle).
+        // A reconciliation process will resolve the on-chain state.
+        logger.error('saga:duel:receipt_unavailable', {
+          player1,
+          player2,
+          error: errorMsg(receiptErr),
+          note: 'RPC unreachable — NOT compensating (trust-chain). Reconciliation will resolve.',
+        });
+        // Emit escalation for monitoring
+        try {
+          deps.bus?.emit('CompensationEscalation', {
+            player: player1,
+            error: 'receipt_check_failed_trust_chain',
+            step: 'createDuel_receipt_unavailable',
+            txHash,
+          });
+          deps.bus?.emit('CompensationEscalation', {
+            player: player2,
+            error: 'receipt_check_failed_trust_chain',
+            step: 'createDuel_receipt_unavailable',
+            txHash,
+          });
+        } catch (busErr) {
+          logger.warn('saga:bus:escalation_failed', {
+            error: errorMsg(busErr),
+          });
+        }
+        return; // NOT compensating — trust-chain
+      }
+    }
+
+    // Receipt is failure (or no txHash) — compensate as usual
     try {
       await compensate(match, gameType, tierId, deps, err);
     } catch (compErr) {

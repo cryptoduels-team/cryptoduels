@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Shared HandlerDeps factory for worker tests.
  *
  * Creates a fully-mocked HandlerDeps with sensible defaults.
@@ -19,6 +19,10 @@ import { BOT, BOT_DELAY, CHAIN_ID, DEFAULT_BALANCE, RPC_URL, VAULT } from './con
  */
 export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
   const queue = overrides?.matchmaking ?? new MatchmakingQueue();
+  const duelStateInstance = overrides?.duelState ?? new DuelStateManager();
+  // Spy on addDuel so Vitest matchers like .toHaveBeenCalledWith work on it.
+  const addDuelSpy = vi.spyOn(duelStateInstance, 'addDuel');
+
   return {
     redis: {
       set: vi.fn().mockResolvedValue('OK'),
@@ -36,7 +40,10 @@ export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
       getWs: vi.fn(),
     } as unknown as HandlerDeps['sessions'],
     siweVerifier: {} as unknown as HandlerDeps['siweVerifier'],
-    duelState: overrides?.duelState ?? new DuelStateManager(),
+    duelState: {
+      ...duelStateInstance,
+      addDuel: addDuelSpy as never,
+    } as unknown as DuelStateManager,
     config: {
       botEnabled: true,
       botAddress: BOT,
