@@ -32,6 +32,7 @@ overrides:
   esbuild: '>=0.28.1'
   '@babel/core': '>=7.29.1'
   js-yaml: ^4.3.1
+  nanoid: '>=3.3.18'
 
 importers:
 
@@ -44,7 +45,7 @@ importers:
         specifier: ^13.2.1
         version: 13.2.1
       nanoid:
-        specifier: ^6.0.1
+        specifier: '>=3.3.18'
         version: 6.0.1
       simple-git-hooks:
         specifier: ^2.11.1
@@ -340,7 +341,7 @@ importers:
   packages/shared:
     dependencies:
       nanoid:
-        specifier: 6.0.1
+        specifier: '>=3.3.18'
         version: 6.0.1
       ulidx:
         specifier: ^2.4.1
@@ -6493,11 +6494,6 @@ packages:
 
   named-logs@0.4.1:
     resolution: {integrity: sha512-CHLNCYsSBTC+xVbdA2nTWWfW+c3hyQKCOfl7MzgKtO6/VoP4nXQ1o1Ji2ExY/P0v7QljOGH338fOF6rYJCoK0Q==}
-
-  nanoid@3.3.18:
-    resolution: {integrity: sha512-DTg4MJbGMWkfi6VZFdNt2/caMbQy4Ou+Op/hJQvGEWcnVfoA1QA+xzRKAzw9jD6+GVOOeYr/mIcuDSdug6F6+w==}
-    engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
-    hasBin: true
 
   nanoid@6.0.1:
     resolution: {integrity: sha512-3wVS3i51pE2pi1k5FFL/95BGfVS0kSsvDVuGXHOtxox/TywUmtgq+3qiTOTbs9J7KfHaXPiN171k/A6dBnaXFw==}
@@ -15323,8 +15319,6 @@ snapshots:
 
   named-logs@0.4.1: {}
 
-  nanoid@3.3.18: {}
-
   nanoid@6.0.1: {}
 
   napi-postinstall@0.3.4: {}
@@ -15724,7 +15718,7 @@ snapshots:
 
   postcss@8.5.26:
     dependencies:
-      nanoid: 3.3.18
+      nanoid: 6.0.1
       picocolors: 1.1.1
       source-map-js: 1.2.1
 

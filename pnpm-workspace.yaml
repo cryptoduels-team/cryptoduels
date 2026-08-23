@@ -50,6 +50,9 @@ overrides:
   "esbuild": ">=0.28.1"
   "@babel/core": ">=7.29.1"
   "js-yaml": "^4.3.1"
+  # GHSA-2v37-7h3g-55p8: nanoid < 3.3.18 loops forever when size=0. Only needed
+  # for legacy 3.x transitive copies (root dep is nanoid 6.x).
+  "nanoid": ">=3.3.18"
 
 # pnpm 11 default: reject package versions published within 24h (supply chain
 # cooldown against compromised packages). Made explicit so the policy is
@@ -65,7 +68,7 @@ minimumReleaseAge: 1440
 allowBuilds:
   '@parcel/watcher': true # native fs watcher (turbo/vite dev)
   '@reown/appkit': false
-  '@sentry/cli': set this to true or false
+  '@sentry/cli': false
   bufferutil: true # native ws frame buffer (worker is WS-heavy)
   esbuild: true # platform binary — build (vite/tsup) fails without it
   hardhat-deploy: false # node ./dist/postinstall.js — notice, non-native
