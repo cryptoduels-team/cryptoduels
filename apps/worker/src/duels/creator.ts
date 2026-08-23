@@ -193,7 +193,7 @@ export class DuelCreator {
     const fulfillKey = `fulfillVrf:${createDuelTxHash}`;
 
     try {
-const fulfillHash = await this.nonceQueue.enqueue(fulfillKey, async (nonce) => {
+      const fulfillHash = await this.nonceQueue.enqueue(fulfillKey, async (nonce) => {
         // Simulate first to catch reverts before wasting gas/nonce
         const { request } = await this.publicClient.simulateContract({
           address: this.cfg.testnetVrfAddress as `0x${string}`,

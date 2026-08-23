@@ -179,6 +179,7 @@ async function doJoinQueue(
           });
 
           if (duelData && Array.isArray(duelData)) {
+            // Validate on-chain data before casting to prevent runtime errors.
             const dPlayer1 = duelData[0] as `0x${string}`;
             const dPlayer2 = duelData[1] as `0x${string}`;
             const dAmount = duelData[2] as bigint;
@@ -186,9 +187,26 @@ async function doJoinQueue(
             const dTierId = duelData[4] as number;
             const dStatus = duelData[5] as number;
 
-            // Only reconstruct when the on-chain duel is still ACTIVE.
-            // (DuelStatus.ACTIVE === 1)
-            if (dStatus !== DuelStatus.ACTIVE) {
+            // Guard: ensure player addresses are valid 0x-prefixed hex strings
+            // and amount/status have expected types before trusting them.
+            const isPlayerAddr = (v: unknown) =>
+              typeof v === 'string' && v.startsWith('0x') && v.length >= 42;
+            if (
+              !isPlayerAddr(dPlayer1) ||
+              !isPlayerAddr(dPlayer2) ||
+              typeof dAmount !== 'bigint' ||
+              typeof dStatus !== 'number'
+            ) {
+              logger.warn('duel:reconstruct_invalid_onchain_data', {
+                address: ws.address,
+                duelId: lastDuelId.toString(),
+                dPlayer1,
+                dPlayer2,
+                dAmount,
+                dStatus,
+              });
+              // Do NOT reconstruct — fall through to sendError(ALREADY_IN_DUEL).
+            } else if (dStatus !== DuelStatus.ACTIVE) {
               logger.warn('duel:reconstruct_skip_not_active', {
                 address: ws.address,
                 duelId: lastDuelId.toString(),
@@ -214,7 +232,7 @@ async function doJoinQueue(
 
               sendMessage(ws, {
                 type: 'match:found',
-                correlationId: crypto.randomUUID(),
+                correlationId: correlationId ?? crypto.randomUUID(),
                 payload: {
                   duelId: lastDuelId.toString(),
                   opponent: dPlayer1 === ws.address ? dPlayer2 : dPlayer1,

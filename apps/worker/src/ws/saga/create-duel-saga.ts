@@ -252,11 +252,6 @@ export async function createDuelSaga(
         });
       }
     }
-logger.error('saga:duel:failed', {
-      player1,
-      player2,
-      error: errorMsg(err),
-    });
 
     // Receipt-check guard (Decision #1): verify on-chain tx status before
     // compensating. When createDuel throws due to RPC timeout/circuit-breaker
@@ -272,6 +267,19 @@ logger.error('saga:duel:failed', {
       txHash,
       hasReceiptCheck: !!deps.receiptCheck,
     });
+
+    // When there is a txHash and the saga failed, log a warning before
+    // attempting receipt-check — in case the RPC timeout means the tx
+    // already landed on-chain and the receipt-check will confirm it.
+    // This preserves diagnostic context that would otherwise be lost.
+    if (txHash) {
+      logger.warn('saga:duel:timeout_possible_success', {
+        player1,
+        player2,
+        txHash,
+        error: errorMsg(err),
+      });
+    }
     if (txHash && deps.receiptCheck) {
       try {
         const result = await deps.receiptCheck(txHash);
@@ -317,6 +325,11 @@ logger.error('saga:duel:failed', {
     }
 
     // Receipt is failure (or no txHash) — compensate as usual
+    logger.error('saga:duel:failed', {
+      player1,
+      player2,
+      error: errorMsg(err),
+    });
     try {
       await compensate(match, gameType, tierId, deps, err);
     } catch (compErr) {
