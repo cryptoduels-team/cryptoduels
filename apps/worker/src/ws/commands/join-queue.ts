@@ -230,8 +230,8 @@ async function doJoinQueue(
 
               deps.duelState.addDuel(workerDuel);
 
-              sendMessage(ws, {
-                type: 'match:found',
+              const matchFound = {
+                type: 'match:found' as const,
                 correlationId: correlationId ?? crypto.randomUUID(),
                 payload: {
                   duelId: lastDuelId.toString(),
@@ -239,7 +239,12 @@ async function doJoinQueue(
                   gameType: dGameType,
                   entryAmount: dAmount.toString(),
                 },
-              });
+              };
+              if (deps.deliveryManager) {
+                deps.deliveryManager.trackCritical(ws.address as `0x${string}`, matchFound);
+              } else {
+                deps.sessions.notifyPlayer(ws.address as `0x${string}`, matchFound);
+              }
 
               logger.info('duel:reconstructed_from_onchain', {
                 address: ws.address,

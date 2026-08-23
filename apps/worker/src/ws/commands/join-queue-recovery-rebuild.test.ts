@@ -28,6 +28,19 @@ import { DuelStateManager } from '../../duels/state.js';
 import type { HandlerDeps } from '../handlers.js';
 import { handleJoinQueue } from './join-queue.js';
 
+/** Check that sessions.notifyPlayer was called with a message of the given type. */
+function expectNotifyPlayerMessageType(
+  sessions: HandlerDeps['sessions'],
+  messageType: string,
+): void {
+  // biome-ignore lint/suspicious/noExplicitAny: test — sessions mock
+  const callArgs = (sessions.notifyPlayer as any).mock.calls;
+  const found = callArgs.find(
+    (c: unknown[]) => (c[1] as { type: string })?.type === messageType,
+  );
+  expect(found).toBeDefined();
+}
+
 // ── Local alias (preserves existing call-sites) ──────────────────────
 
 const makeDeps = makeHandlerDeps;
@@ -132,12 +145,15 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
       }),
     );
 
-    // ✅ Player notified with match:found (or similar recovery message)
+    // ✅ Player notified with match:found via sessions.notifyPlayer (deliveryManager not mocked → fallback path)
     const messages = sentMessages(ws);
-    const found = messages.find(
+    const foundInWs = messages.find(
       (m: unknown) => (m as { type?: string }).type === 'match:found',
     );
-    expect(found).toBeDefined();
+    // WS messages are no longer sent directly — they go through sessions.notifyPlayer
+    expect(foundInWs).toBeUndefined();
+    // Verify the notification was delivered via the critical path
+    expectNotifyPlayerMessageType(deps.sessions, 'match:found');
   });
 
   // ── B2: lastActiveDuelId = 0 → no duel to reconstruct → error ──────

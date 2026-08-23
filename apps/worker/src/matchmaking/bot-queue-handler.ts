@@ -89,6 +89,24 @@ export async function handleBotAlreadyInQueue(
         sessions: botDeps.sessions,
         bus: botDeps.bus,
         config: botDeps.config,
+        // Receipt-check guard: verify the on-chain tx before compensating.
+        // If createDuel throws but the tx actually mined (RPC timeout/circuit),
+        // compensating locally would strand player escrow on-chain. Bounded
+        // timeout so the saga can never hang; null return = trust-chain.
+        receiptCheck: async (txHash: string) => {
+          try {
+            const receipt = await botDeps.publicClient.waitForTransactionReceipt({
+              hash: txHash as `0x${string}`,
+              timeout: 15_000,
+            });
+            return receipt.status === 'success'
+              ? { status: 'success' as const }
+              : { status: 'failure' as const };
+          } catch {
+            logger.error('saga:receipt_check_rpc_error', { txHash });
+            return null;
+          }
+        },
         onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
           const rk = `${tid}:${queueGameSuffix(gt)}`;
           retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
