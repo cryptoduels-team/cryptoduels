@@ -23,14 +23,18 @@ describe('Item 15 — normalizeAddress in handlers (NA)', () => {
     const content = readFileSync(handlersPath, 'utf-8');
 
     const lines = content.split('\n');
-    let foundAddressAssignment = false;
+    // The auth block must normalize the verified address via normalizeAddress
+    // (never raw toLowerCase). The refactor hoists the normalized value into a
+    // local const (`const address = normalizeAddress(authResult.address)`), so
+    // the assertion looks for the normalization call against authResult rather
+    // than a specific assignment shape.
+    let foundNormalization = false;
     for (const line of lines) {
-      if (line.includes('ws.address =') && line.includes('authResult')) {
-        foundAddressAssignment = true;
-        expect(line).toMatch(/normalizeAddress/);
+      if (line.includes('normalizeAddress(authResult.address)')) {
+        foundNormalization = true;
         expect(line).not.toMatch(/\.toLowerCase\(\)/);
       }
     }
-    expect(foundAddressAssignment).toBe(true);
+    expect(foundNormalization).toBe(true);
   });
 });
