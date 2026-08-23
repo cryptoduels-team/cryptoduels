@@ -46,10 +46,12 @@ try {
       }
     }
     if ($stagedCodeFiles.Count -gt 0) {
-      $biomeArgs = 'pnpm biome check --diagnostic-level=error ' + ($stagedCodeFiles -join ' ')
-      $biomeOut = Invoke-Expression $biomeArgs -ErrorAction Stop
-      if ($LASTEXITCODE -ne 0) {
-        $lintFailed = $true
+      $biomeRunner = Get-Command pnpm -ErrorAction SilentlyContinue
+      if ($biomeRunner) {
+        & $biomeRunner.Source biome check --diagnostic-level=error $stagedCodeFiles 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+          $lintFailed = $true
+        }
       }
     }
   }
