@@ -205,6 +205,22 @@ export function useWebSocket({
 
       const serverMsg = parsed as ServerMessage;
 
+      // Correlation resolution: match response correlationId to pending request
+      // and mark it as resolved (clearing its timeout). Prevents spurious
+      // ws:request_timeout when the response already arrived (F2 bug fix).
+      if ('correlationId' in serverMsg && serverMsg.correlationId) {
+        const corrId = serverMsg.correlationId;
+        const pending = pendingRequestsRef.current.get(corrId);
+        if (pending) {
+          pending.resolved = true;
+          const timer = pendingTimersRef.current.get(corrId);
+          if (timer !== undefined) {
+            clearTimeout(timer);
+            pendingTimersRef.current.delete(corrId);
+          }
+        }
+      }
+
       // @security Validate ServerMessage shape before dispatching.
       // Without this, an object missing 'type' (or with non-string 'type')
       // would silently pass through to onMessageEvent, potentially causing
@@ -234,7 +250,6 @@ export function useWebSocket({
         setState('disconnected');
         return;
       }
-
       // useEffectEvent — stable across renders, not a hook
       onMessageEvent(serverMsg);
     };
@@ -283,7 +298,11 @@ export function useWebSocket({
         return;
       }
 
-      wsLog('ws:closed_reconnecting', {
+      // Lifecycle event — normal reconnect after a dropped transport (e.g. the
+      // Railway edge proxy severs idle connections with code 1006). Goes to
+      // console.info (clean in devtools) instead of console.error. The code,
+      // reason, wasClean, and attempt fields remain for diagnosis.
+      wsLog.info('ws:closed_reconnecting', {
         code: event.code,
         reason: event.reason,
         wasClean: event.wasClean,

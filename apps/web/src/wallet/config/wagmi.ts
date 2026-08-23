@@ -16,11 +16,11 @@ import { ronin, saigon } from 'viem/chains';
 import { createConfig, createStorage, noopStorage } from 'wagmi';
 import { injected } from 'wagmi/connectors';
 import { CHAIN_ID } from '@/contracts/addresses';
-import { IS_INTEGRATION } from '@/lib/is-integration';
+import { IS_INTEGRATION } from '@/wallet/config/is-integration';
 
-// Re-exported for back-compat: consumers import IS_INTEGRATION from '@/lib/wagmi'.
-// The discriminator itself lives in the lightweight ./is-integration module so
-// tests can re-import it without the heavy wagmi/viem graph (engram #1755).
+// IS_INTEGRATION is re-exported for consumer convenience. The discriminator
+// itself lives in the lightweight ../is-integration module so tests can
+// re-import it without the heavy wagmi/viem graph (engram #1755).
 export { IS_INTEGRATION };
 
 /**
@@ -160,16 +160,13 @@ function createWagmiConfig() {
   // @security Post-Skynet sunset: explicit transports are MANDATORY.
   // getDefaultConfig falls back to chain.rpcUrls.default which points to
   // Skynet (sunset) — omitting transports breaks all on-chain reads silently.
-  const roninRpc = process.env.NEXT_PUBLIC_RONIN_RPC_URL;
-  const saigonRpc = process.env.NEXT_PUBLIC_SAIGON_RPC_URL;
-
-  if (!roninRpc || !saigonRpc) {
-    console.error(
-      '[CryptoDuels] Missing RPC config: NEXT_PUBLIC_RONIN_RPC_URL and/or ' +
-        'NEXT_PUBLIC_SAIGON_RPC_URL not set. Using chain defaults (may hit ' +
-        'Skynet sunset endpoint). Set these in .env.local or Vercel dashboard.',
-    );
-  }
+  // Defaults are the current official public Ronin RPCs (docs/RONIN.md,
+  // deploy-ronin skill) so a missing env var NEVER falls back to the sunset
+  // Skynet endpoint. The env var overrides the default when present.
+  const roninRpc =
+    process.env.NEXT_PUBLIC_RONIN_RPC_URL ?? 'https://api.roninchain.com/rpc';
+  const saigonRpc =
+    process.env.NEXT_PUBLIC_SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
 
   return getDefaultConfig({
     appMetadata: {

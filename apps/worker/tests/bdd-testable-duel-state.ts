@@ -101,6 +101,15 @@ export class TestableDuelState {
     this.inner.cancelDuel(bigId.toString());
   }
 
+  /** Whether a duel is tracked (delegates to production DuelStateManager) */
+  hasDuel(duelId: string | bigint): boolean {
+    if (typeof duelId === 'bigint') {
+      return this.inner.hasDuel(duelId);
+    }
+    const bigId = this.stringToBigMap.get(duelId);
+    return this.inner.hasDuel(bigId ?? BigInt(duelId));
+  }
+
   /** Get a duel by string ID */
   getDuel(duelId: string): DuelRecord | undefined {
     const bigId = this.stringToBigMap.get(duelId);

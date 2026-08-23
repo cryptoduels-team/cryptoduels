@@ -38,7 +38,7 @@ function resolveHardforkBlock(): bigint {
 
 /** Chunk sizes for eth_getLogs — configurable via env, Ronin-specific limits. */
 const CHUNK_PRE_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_PRE_L2 ?? '200');
-const CHUNK_POST_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? '500');
+const CHUNK_POST_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? '200');
 
 /** Wall-clock gap threshold: < 1800s → incremental, >= 1800s → full replay. */
 export const INCREMENTAL_THRESHOLD_SECONDS = 1800;
@@ -58,7 +58,8 @@ export function chooseRecoveryStrategy(
 
 /**
  * Get the chunk size for a given block range, splitting at HARDFORK_BLOCK.
- * Pre-L2 chunks are smaller (200), post-L2 can handle larger (500).
+ * Both pre- and post-L2 chunks use 200 — Ronin RPC providers cap eth_getLogs
+ * range at 200 blocks, and CHUNK_* are env-configurable via RONIN_MAX_BLOCK_RANGE_*.
  */
 function getChunkSize(block: bigint): number {
   const hf = resolveHardforkBlock();

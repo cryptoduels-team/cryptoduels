@@ -28,6 +28,9 @@ import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js'
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator, EmergencyCancelResult } from './creator.js';
+
+/** Zeroed bytes32 value — indicates VRF was never requested. */
+const EMPTY_BYTES32 = `0x${'0'.repeat(64)}`;
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
 /** Set of skill game type IDs for fast lookup. */
@@ -218,66 +221,29 @@ export class DuelReaper {
     }
 
     if (onChainStatus === ON_CHAIN_STATUS.ACTIVE) {
-      // Check if enough blocks have elapsed for on-chain emergency cancel
+      // Read current block for soft_timeout_pending log and blocksElapsed calc
       const currentBlock = await this.publicClient.getBlockNumber();
       const blocksElapsed = currentBlock - createdBlock;
 
+      // Instant games with no VRF hash can never resolve — cancel immediately.
+      if (!isSkillGameType(duel.gameType)) {
+        const vrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH];
+        if (vrfHash === EMPTY_BYTES32) {
+          logger.warn('reaper:vrf_game_no_vrf_hash', {
+            action: 'duel:reaper_cancel',
+            duelId: duelIdStr,
+            gameType: duel.gameType,
+            player1: duel.player1,
+            player2: duel.player2,
+            ageMs,
+          });
+          return await this.attemptEmergencyCancel(duel, duelIdStr, now);
+        }
+      }
+
+      // Check if enough blocks have elapsed for on-chain emergency cancel
       if (blocksElapsed >= BigInt(this.config.reaperEmergencyTimeoutBlocks)) {
-        // Enough blocks — call emergencyCancel on-chain
-        logger.warn('reaper:emergency_cancel', {
-          action: 'duel:reaper_cancel',
-          duelId: duelIdStr,
-          player1: duel.player1,
-          player2: duel.player2,
-          ageMs,
-          blocksElapsed: blocksElapsed.toString(),
-          createdBlock: createdBlock.toString(),
-        });
-
-        const result: EmergencyCancelResult = await this.creator.emergencyCancel(duel.duelId);
-
-        if (result.status === 'too_early') {
-          // On-chain emergency timeout not yet reached — retry next tick
-          logger.debug('reaper:emergency_cancel_too_early', {
-            duelId: duelIdStr,
-          });
-          return false;
-        }
-
-        if (result.status === 'already_handled') {
-          // Duel already resolved/cancelled on-chain — self-heal in-memory
-          logger.info('reaper:emergency_cancel_already_resolved', {
-            action: 'duel:reaper_self_heal',
-            duelId: duelIdStr,
-          });
-          await this.reapDuel(duel, duelIdStr, 'emergency');
-          return true;
-        }
-
-        // status === 'sent' — wait for on-chain confirmation before updating in-memory state
-        logger.info('reaper:emergency_cancel_sent', {
-          action: 'duel:reaper_cancel',
-          duelId: duelIdStr,
-          txHash: result.txHash,
-        });
-        const receipt = await this.publicClient.waitForTransactionReceipt({
-          hash: result.txHash as `0x${string}`,
-          timeout: 30_000,
-        });
-
-        if (receipt.status !== 'success') {
-          logger.error('reaper:emergency_cancel_reverted', {
-            action: 'duel:reaper_reverted',
-            duelId: duelIdStr,
-            txHash: result.txHash,
-            blockNumber: receipt.blockNumber.toString(),
-          });
-          return false;
-        }
-
-        // NOW safe to update in-memory state
-        await this.reapDuel(duel, duelIdStr, 'emergency');
-        return true;
+        return await this.attemptEmergencyCancel(duel, duelIdStr, now);
       }
 
       // Soft timeout: not enough blocks yet, keep in active list for retry
@@ -302,6 +268,74 @@ export class DuelReaper {
       rawStatus: onChainStatus,
     });
     return false;
+  }
+
+  /**
+   * Attempt emergency cancel for a stale duel.
+   *
+   * Orchestrates the full cancel lifecycle: call on-chain, handle result
+   * status (too_early / already_handled / sent), wait for receipt, and reap.
+   * This is the shared path for both block-based timeout and VRF-empty detection.
+   */
+  private async attemptEmergencyCancel(
+    duel: WorkerDuel,
+    duelIdStr: string,
+    now: number,
+  ): Promise<boolean> {
+    const ageMs = now - duel.createdAt;
+
+    logger.warn('reaper:emergency_cancel', {
+      action: 'duel:reaper_cancel',
+      duelId: duelIdStr,
+      player1: duel.player1,
+      player2: duel.player2,
+      ageMs,
+    });
+
+    const result: EmergencyCancelResult = await this.creator.emergencyCancel(duel.duelId);
+
+    if (result.status === 'too_early') {
+      // On-chain emergency timeout not yet reached — retry next tick
+      logger.debug('reaper:emergency_cancel_too_early', {
+        duelId: duelIdStr,
+      });
+      return false;
+    }
+
+    if (result.status === 'already_handled') {
+      // Duel already resolved/cancelled on-chain — self-heal in-memory
+      logger.info('reaper:emergency_cancel_already_resolved', {
+        action: 'duel:reaper_self_heal',
+        duelId: duelIdStr,
+      });
+      await this.reapDuel(duel, duelIdStr, 'emergency');
+      return true;
+    }
+
+    // status === 'sent' — wait for on-chain confirmation before updating in-memory state
+    logger.info('reaper:emergency_cancel_sent', {
+      action: 'duel:reaper_cancel',
+      duelId: duelIdStr,
+      txHash: result.txHash,
+    });
+    const receipt = await this.publicClient.waitForTransactionReceipt({
+      hash: result.txHash as `0x${string}`,
+      timeout: 30_000,
+    });
+
+    if (receipt.status !== 'success') {
+      logger.error('reaper:emergency_cancel_reverted', {
+        action: 'duel:reaper_reverted',
+        duelId: duelIdStr,
+        txHash: result.txHash,
+        blockNumber: receipt.blockNumber.toString(),
+      });
+      return false;
+    }
+
+    // NOW safe to update in-memory state
+    await this.reapDuel(duel, duelIdStr, 'emergency');
+    return true;
   }
 
   /** Cancel in-memory state, clear VRF tracking, notify players, and clean matchmaking. */

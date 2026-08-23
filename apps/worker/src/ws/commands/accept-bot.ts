@@ -27,6 +27,9 @@ export async function handleAcceptBot(
     publicClient: deps.publicClient,
     config: deps.config,
     bus: deps.bus,
+    duelState: deps.duelState,
+    deliveryManager: deps.deliveryManager,
+    vaultAddress: deps.config.vaultAddress as `0x${string}`,
   };
   const consentDeps = buildConsentDeps(botDeps);
 

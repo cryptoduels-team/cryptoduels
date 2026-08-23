@@ -55,6 +55,11 @@ export class DuelStateManager {
     return this.duels.get(duelId);
   }
 
+  /** Check if a duel with the given bigint ID is tracked */
+  hasDuel(duelId: bigint): boolean {
+    return this.duels.has(duelId.toString());
+  }
+
   /** Mark a duel as resolved */
   resolveDuel(duelId: string, winner: `0x${string}`, seed: bigint): void {
     const duel = this.duels.get(duelId);
@@ -137,6 +142,22 @@ export class DuelStateManager {
   /** Number of pending VRF requests */
   get pendingVrfCount(): number {
     return this.pendingVrf.size;
+  }
+
+  /**
+   * Check if a player has an active duel in the worker state.
+   */
+  hasActiveDuel(address: `0x${string}`): boolean {
+    const normalized = address.toLowerCase();
+    for (const duel of this.duels.values()) {
+      if (
+        duel.status === WorkerDuelStatus.ACTIVE &&
+        (duel.player1.toLowerCase() === normalized || duel.player2.toLowerCase() === normalized)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

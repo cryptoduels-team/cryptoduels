@@ -132,7 +132,8 @@ export async function handleAuthMessage(
 
   // Auth successful — validate EIP-55 checksum before normalizing
   ws.authenticated = true;
-  ws.address = normalizeAddress(authResult.address);
+  const address = normalizeAddress(authResult.address);
+  ws.address = address;
   ws.lastAuthValidation = Date.now();
   if (ws.authTimeout) {
     clearTimeout(ws.authTimeout);
@@ -147,19 +148,19 @@ export async function handleAuthMessage(
   // Notify server that auth succeeded (e.g. to arm reauth timer)
   deps.onAuthenticated?.(ws);
 
-  deps.sessions.register(ws.address, ws);
+  deps.sessions.register(address, ws);
   // @security Funds path: cancel any pending Pong forfeit timer armed by the
   // close handler when the player dropped. Without this, a player who
   // reconnects within the 5s grace window still auto-forfeits and loses
   // their escrow to the opponent. handleReconnect is a no-op when there is
   // no active Pong game for this address.
-  deps.pongManager?.handleReconnect(ws.address, ws);
+  deps.pongManager?.handleReconnect(address, ws);
 
   const correlationId = crypto.randomUUID();
   sendMessage(ws, {
     type: 'auth:success',
     correlationId,
-    payload: { address: ws.address as `0x${string}` },
+    payload: { address },
   });
 }
 
@@ -272,7 +273,7 @@ async function _handleMessageBody(
   };
 
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  if (correlationId) {
+  if (correlationId && msg.type !== 'queue:join') {
     timeoutId = setTimeout(sendTimeoutError, CLIENT_REQUEST_TIMEOUT_MS);
     if (typeof timeoutId === 'object' && timeoutId !== null && 'unref' in timeoutId) {
       (timeoutId as { unref: () => void }).unref();
@@ -283,7 +284,15 @@ async function _handleMessageBody(
   switch (msg.type) {
     // --- Commands (mutate state) ---
     case 'queue:join':
-      await handleJoinQueue(ws, msg.payload as { tier: number; gameType?: GameType }, deps);
+      await handleJoinQueue(
+        ws,
+        {
+          tier: (msg.payload as { tier: number }).tier,
+          gameType: (msg.payload as { gameType?: GameType }).gameType,
+          correlationId: 'correlationId' in msg ? msg.correlationId : undefined,
+        } as { tier: number; gameType?: GameType; correlationId?: string },
+        deps,
+      );
       break;
     case 'queue:leave':
       await handleLeaveQueue(ws, deps);

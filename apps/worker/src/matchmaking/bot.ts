@@ -18,6 +18,7 @@ import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
+import { buildOnReceiptSuccess } from '../ws/saga/materialize-duel-from-receipt.js';
 import {
   type BotMatchDeps,
   handleBotAlreadyInQueue,
@@ -380,17 +381,35 @@ export async function executeBotMatch(
   });
 
   // Build SagaDeps from BotDeps and delegate to createDuelSaga
+  const onReceiptSuccess = buildOnReceiptSuccess(deps);
   const sagaDeps: SagaDeps = {
     duelCreator: deps.duelCreator,
     matchmaking: deps.matchmaking,
     sessions: deps.sessions,
     bus: deps.bus,
     config: deps.config,
+    receiptCheck: async (txHash: string) => {
+      try {
+        const receipt = await deps.publicClient.waitForTransactionReceipt({
+          hash: txHash as `0x${string}`,
+          timeout: 15_000,
+        });
+        return receipt.status === 'success' ? { status: 'success' as const } : { status: 'failure' as const };
+      } catch {
+        logger.error('saga:receipt_check_rpc_error', { txHash });
+        return null;
+      }
+    },
     onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
       const rk = queueKey(tid, gt);
       retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
       scheduleBotMatch(tid, gt, deps);
     },
+    // Materialize the duel immediately on receipt success (no EventProcessor
+    // lag) when the bot has the needed state — same fast-path as humans.
+    // Falls back to undefined (EventProcessor catch-up + idempotency) when
+    // duelState isn't available.
+    ...(onReceiptSuccess ? { onReceiptSuccess } : {}),
   };
 
   // Use match.gameType (concrete) for the saga — instant-mode pairs receive

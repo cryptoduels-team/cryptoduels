@@ -13,7 +13,9 @@
 
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHESS, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { CHESS, COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { DUEL_FIELD } from '../operator/abi.js';
+import { logger } from '../logger.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import { createReaper, type Mocks, makeDuel, makeMocks } from './duel-reaper-test-helpers.js';
 
@@ -143,7 +145,18 @@ describe('DuelReaper', () => {
     const staleDuel = makeDuel();
     mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
     // Created at block 950, current block 1000 → only 50 blocks, need 100
-    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 950n));
+    // Use a non-empty vrfHash so the instant game still waits for VRF callback
+    const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+    tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+    tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+    tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+    tuple[DUEL_FIELD.GAME_TYPE] = COIN_FLIP;
+    tuple[DUEL_FIELD.TIER] = 1;
+    tuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.ACTIVE);
+    tuple[DUEL_FIELD.CREATED_BLOCK] = 950n;
+    tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+      '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+    mocks.publicClient.readContract.mockResolvedValue(tuple);
     mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
 
     await reaper.tick();
@@ -255,6 +268,81 @@ describe('DuelReaper', () => {
 
     // getActiveDuels should never be called since we stopped before any tick
     expect(mocks.duelState.getActiveDuels).not.toHaveBeenCalled();
+  });
+
+  // ── VRF stalemate fix — instant games with no VRF hash → cancel immediately ──
+
+  /**
+   * R.VRF — instant game (CoinFlip) ACTIVE with EMPTY_BYTES32 vrfRequestHash:
+   * The contract has isSkillGameType[0]=true so it never requests VRF, but
+   * treats the duel as a skill game waiting for a move. No VRF callback will
+   * ever arrive. The reaper must detect empty vrfHash on ACTIVE instant games
+   * and call emergencyCancel IMMEDIATELY — without waiting for
+   * blocksElapsed >= reaperEmergencyTimeoutBlocks.
+   *
+   * @see Bug: coinflip active for eternity because contract never fires
+   *      DuelResolved (VRF callback never arrives, blocksElapsed < 300).
+   */
+  it('VRF — instant game ACTIVE with empty vrfHash calls emergencyCancel even when blocksElapsed < timeout', async () => {
+    // 100 blocks threshold, current block only 10 → blocksElapsed = 10 << 100
+    const reaper = createReaper(mocks, { reaperEmergencyTimeoutBlocks: 100 });
+    const staleDuel = makeDuel({ gameType: COIN_FLIP });
+    mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
+    // Duel created at block 990, current block 1000 → only 10 blocks elapsed
+    mocks.publicClient.readContract.mockResolvedValue(
+      makeOnChainTuple(DuelStatus.ACTIVE, 990n), // status=ACTIVE, vrfHash=zero by default
+    );
+    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+
+    await reaper.tick();
+
+    // Should call emergencyCancel IMMEDIATELY — NOT blocked by the 100-block threshold
+    expect(mocks.creator.emergencyCancel).toHaveBeenCalledWith(1n);
+    // blocksElapsed is only 10, far below the 100-block threshold
+    // If the fix is not present, emergencyCancel would NOT be called here
+    // because the code only enters the cancel path when blocksElapsed >= 100
+    expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled(); // sent status → waits for receipt
+    // Logger should emit the specific log for this condition
+    expect(logger.warn).toHaveBeenCalledWith(
+      'reaper:emergency_cancel',
+      expect.objectContaining({
+        duelId: '1',
+      }),
+    );
+  });
+
+  /**
+   * R.VRF.2 — instant game ACTIVE with NON-EMPTY vrfHash:
+   * Normal VRF flow. The reaper should wait for blocksElapsed >= timeout
+   * (existing behavior, no regression).
+   */
+  it('VRF — instant game ACTIVE with non-empty vrfHash respects blocksElapsed threshold', async () => {
+    const reaper = createReaper(mocks, { reaperEmergencyTimeoutBlocks: 100 });
+    const staleDuel = makeDuel({ gameType: COIN_FLIP });
+    mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
+    // Create tuple with a non-zero vrfRequestHash
+    const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+    tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+    tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+    tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+    tuple[DUEL_FIELD.GAME_TYPE] = COIN_FLIP;
+    tuple[DUEL_FIELD.TIER] = 1;
+    tuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.ACTIVE);
+    tuple[DUEL_FIELD.CREATED_BLOCK] = 990n;
+    tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+      '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+    mocks.publicClient.readContract.mockResolvedValue(tuple);
+    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+
+    await reaper.tick();
+
+    // Should NOT call emergencyCancel — real VRF hash means VRF callback may still come
+    expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+    // Should log soft_timeout_pending as before
+    expect(logger.warn).toHaveBeenCalledWith(
+      'reaper:soft_timeout_pending',
+      expect.objectContaining({ duelId: '1' }),
+    );
   });
 
   // Additional: skill game uses longer timeout

@@ -14,10 +14,13 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
+import type { DuelStateManager } from '../duels/state.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
+import { buildOnReceiptSuccess } from '../ws/saga/materialize-duel-from-receipt.js';
 import { BOT_RETRY_DELAY_MS } from './bot.js';
 import { queueGameSuffix } from './instant-game-picker.js';
 
@@ -32,6 +35,12 @@ export type BotMatchDeps = Readonly<{
   publicClient: PublicClient;
   config: Config;
   bus?: { emit(event: string, payload: Record<string, unknown>): void };
+  /** Optional — lets the bot materialize DuelCreated immediately on receipt success (no listener lag). */
+  duelState?: DuelStateManager;
+  /** Optional — critical message delivery (match:found) via at-least-once. */
+  deliveryManager?: DeliveryManager;
+  /** Optional — vault address for parsing the DuelCreated event from receipts. */
+  vaultAddress?: `0x${string}`;
 }>;
 
 /**
@@ -83,17 +92,43 @@ export async function handleBotAlreadyInQueue(
         tierId,
         gameType,
       });
+      const onReceiptSuccess = buildOnReceiptSuccess(botDeps);
       const sagaDeps: SagaDeps = {
         duelCreator: botDeps.duelCreator,
         matchmaking,
         sessions: botDeps.sessions,
         bus: botDeps.bus,
         config: botDeps.config,
+        // Receipt-check guard: verify the on-chain tx before compensating.
+        // If createDuel throws but the tx actually mined (RPC timeout/circuit),
+        // compensating locally would strand player escrow on-chain. Bounded
+        // timeout so the saga can never hang; null return = trust-chain.
+        receiptCheck: async (txHash: string) => {
+          try {
+            const receipt = await botDeps.publicClient.waitForTransactionReceipt({
+              hash: txHash as `0x${string}`,
+              timeout: 15_000,
+            });
+            return receipt.status === 'success'
+              ? { status: 'success' as const }
+              : { status: 'failure' as const };
+          } catch {
+            logger.error('saga:receipt_check_rpc_error', { txHash });
+            return null;
+          }
+        },
         onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
           const rk = `${tid}:${queueGameSuffix(gt)}`;
           retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
           scheduleBotMatch(tid, gt, botDeps);
         },
+        // Materialize the duel immediately on receipt success (no EventProcessor
+        // lag) when the bot has the needed state — same fast-path as humans.
+        // Falls back to undefined (EventProcessor catch-up + idempotency) when
+        // duelState isn't available.
+        ...(onReceiptSuccess
+          ? { onReceiptSuccess }
+          : {}),
       };
       const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
       await createDuelSaga(match, match.gameType, tierId, sagaDeps, { eventKey });

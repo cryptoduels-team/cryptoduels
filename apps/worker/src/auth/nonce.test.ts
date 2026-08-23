@@ -98,3 +98,99 @@ describe('NonceManager (Redis)', () => {
     });
   });
 });
+
+/**
+ * NonceManager fallback — in-memory store when Redis is null.
+ *
+ * When the worker starts without REDIS_URL (Railway production today),
+ * NonceManager must fall back to an in-memory Map so SIWE auth doesn't crash.
+ */
+describe('NonceManager (fallback in-memory)', () => {
+  let manager: NonceManager;
+
+  beforeEach(() => {
+    // Redis is optional — null selects the in-memory fallback path.
+    manager = new NonceManager(null);
+  });
+
+  describe('generate', () => {
+    it('returns a 32-char lowercase hex string without throwing', async () => {
+      const nonce = await manager.generate();
+      expect(nonce).toMatch(/^[0-9a-f]{32}$/);
+    });
+
+    it('generates distinct nonces on successive calls', async () => {
+      const nonceA = await manager.generate();
+      const nonceB = await manager.generate();
+      expect(nonceA).not.toBe(nonceB);
+    });
+  });
+
+  describe('consume', () => {
+    it('returns "1" and marks nonce as single-use', async () => {
+      const nonce = await manager.generate();
+      expect(await manager.consume(nonce)).toBe('1');
+    });
+
+    it('returns null on second consume (already used)', async () => {
+      const nonce = await manager.generate();
+      await manager.consume(nonce);
+      expect(await manager.consume(nonce)).toBeNull();
+    });
+
+    it('returns null for an unknown nonce', async () => {
+      expect(await manager.consume('desconocido')).toBeNull();
+    });
+  });
+
+  describe('has', () => {
+    it('returns true for a freshly generated nonce', async () => {
+      const nonce = await manager.generate();
+      expect(await manager.has(nonce)).toBe(true);
+    });
+
+    it('returns false after the nonce is consumed', async () => {
+      const nonce = await manager.generate();
+      await manager.consume(nonce);
+      expect(await manager.has(nonce)).toBe(false);
+    });
+
+    it('returns false for an unknown nonce', async () => {
+      expect(await manager.has('desconocido')).toBe(false);
+    });
+  });
+
+  describe('size', () => {
+    it('reflects the number of live nonces', async () => {
+      expect(manager.size).toBe(0);
+      const n1 = await manager.generate();
+      const n2 = await manager.generate();
+      expect(manager.size).toBe(2);
+      await manager.consume(n1);
+      expect(manager.size).toBe(1);
+      await manager.consume(n2);
+      expect(manager.size).toBe(0);
+    });
+  });
+
+  describe('expiry pruning (memory leak guard)', () => {
+    it('drops an expired nonce on the next generate so the Map stays bounded', async () => {
+      const NONCE_TTL_MS = 300_000;
+      vi.useFakeTimers();
+      try {
+        // Simulate a nonce that was never consumed (e.g. connection dropped).
+        const orphan = await manager.generate();
+        expect(manager.size).toBe(1);
+
+        // Advance past the 5-minute TTL, then generate: prune should drop it.
+        vi.setSystemTime(Date.now() + NONCE_TTL_MS + 1);
+        const next = await manager.generate();
+        expect(next).not.toBe(orphan);
+        expect(manager.size).toBe(1); // orphan pruned, only `next` remains
+        expect(await manager.consume(orphan)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+});

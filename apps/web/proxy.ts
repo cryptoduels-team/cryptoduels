@@ -19,7 +19,7 @@
  * Edge Runtime) and is the safe replacement.
  */
 import { type NextRequest, NextResponse } from 'next/server';
-import { buildCsp } from '@/lib/csp-config';
+import { buildCsp } from '@/security/csp/csp-config';
 import { STATIC_HEADERS } from '@/lib/security-headers';
 
 function applyStaticHeaders(res: Response, headers: Record<string, string>): void {
