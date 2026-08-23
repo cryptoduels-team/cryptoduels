@@ -336,12 +336,20 @@ async function doJoinQueue(
 
   // Try immediate match
   const matched = await deps.matchmaking.tryMatch(tierId, gameType);
+  // Bot deps = same handler deps minus the WS bits. duelState + deliveryManager
+  // + vaultAddress are REQUIRED so buildOnReceiptSuccess can materialize the
+  // duel on receipt success in the bot path (match:found <2s, no EventProcessor
+  // ~3.5 min lag). Omitting them compiles because BotDeps marks them optional,
+  // but silently kills the fast-path and strands the escrow until the reaper.
   const sharedDeps = {
     matchmaking: deps.matchmaking,
     duelCreator: deps.duelCreator,
     sessions: deps.sessions,
     publicClient: deps.publicClient,
     config: deps.config,
+    duelState: deps.duelState,
+    deliveryManager: deps.deliveryManager,
+    vaultAddress: deps.config.vaultAddress,
   };
   if (matched) {
     // Use the queue's gameType (may be undefined for instant) to cancel the
@@ -374,7 +382,7 @@ async function doJoinQueue(
       onReceiptSuccess: buildOnReceiptSuccess({
         publicClient: deps.publicClient,
         duelState: deps.duelState,
-        vaultAddress: deps.config.vaultAddress as `0x${string}`,
+        vaultAddress: deps.config.vaultAddress,
         sessions: deps.sessions,
         bus: deps.bus,
         deliveryManager: deps.deliveryManager,
