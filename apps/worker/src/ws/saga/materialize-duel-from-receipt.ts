@@ -30,25 +30,42 @@ export interface MaterializeDeps {
 }
 
 /**
- * Optional deps in the saga materialization source — duelState may be absent in
- * minimal bot setups, in which case no fast-path is built and the EventProcessor
- * catch-up + idempotency guard covers the duel.
+ * Source shape for building the fast-path callback. duelState/vaultAddress are
+ * optional at the source (BotDeps may lack them) — but the builder only emits
+ * a fast-path when BOTH are present. A fast-path without vaultAddress would
+ * register the duel and then block the EventProcessor via hasDuel, silently
+ * skipping VRF timeout tracking forever.
  */
-export type OnReceiptSource = Omit<MaterializeDeps, 'duelState'> & {
+export type OnReceiptSource = Omit<MaterializeDeps, 'duelState' | 'vaultAddress'> & {
   readonly duelState?: DuelStateManager;
+  readonly vaultAddress?: `0x${string}`;
 };
 
 /**
- * Build the saga's onReceiptSuccess callback when the caller has the state
- * needed to materialize (duelState). Returns undefined otherwise — the saga
- * then relies on EventProcessor catch-up. Shared by join-queue and both bot
+ * Build the saga's onReceiptSuccess callback. Returns the callback only when
+ * the caller can materialize fully (duelState + vaultAddress present — VRF
+ * tracking included) — otherwise undefined, and the saga relies on
+ * EventProcessor catch-up + idempotency. Shared by join-queue and both bot
  * paths so the fast-path contract lives in one place.
  */
 export function buildOnReceiptSuccess(
   deps: OnReceiptSource,
 ): ((txHash: string) => Promise<void>) | undefined {
-  if (!deps.duelState) return undefined;
-  return (txHash: string) => materializeDuelFromReceipt(deps as MaterializeDeps, txHash);
+  const { duelState, vaultAddress } = deps;
+  if (!duelState || !vaultAddress) return undefined;
+  return (txHash: string) =>
+    materializeDuelFromReceipt(
+      {
+        publicClient: deps.publicClient,
+        // Narrowed to DuelStateManager + `0x${string}` by the guard above.
+        duelState,
+        vaultAddress,
+        sessions: deps.sessions,
+        bus: deps.bus,
+        deliveryManager: deps.deliveryManager,
+      },
+      txHash,
+    );
 }
 
 /** Materialize: parses a DuelCreated from receipt logs and feeds it to handleDuelCreated. */

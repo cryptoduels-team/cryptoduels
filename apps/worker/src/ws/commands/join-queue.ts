@@ -371,7 +371,14 @@ async function doJoinQueue(
       // This avoids the ~3.5 min EventProcessor lag in Saigon dRPC.
       // If this fails, the slow EventProcessor will catch up later and the
       // idempotency guard in handleDuelCreated prevents duplication.
-      onReceiptSuccess: buildOnReceiptSuccess(deps),
+      onReceiptSuccess: buildOnReceiptSuccess({
+        publicClient: deps.publicClient,
+        duelState: deps.duelState,
+        vaultAddress: deps.config.vaultAddress as `0x${string}`,
+        sessions: deps.sessions,
+        bus: deps.bus,
+        deliveryManager: deps.deliveryManager,
+      }),
     };
     const eventKey = generateMatchEventKey(
       matched.player1,
