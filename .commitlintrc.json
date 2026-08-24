@@ -1,0 +1,16 @@
+{
+  "extends": ["@commitlint/config-conventional"],
+  "defaultIgnores": true,
+  "rules": {
+    "scope-enum": [2, "always", [
+      "contracts", "vault", "resolver", "worker", "ws",
+      "frontend", "lobby", "games", "wallet", "shared", "deploy"
+    ]],
+    "scope-empty": [2, "never"],
+    "type-enum": [2, "always", [
+      "feat", "fix", "chore", "docs", "style", "refactor", "perf",
+      "test", "build", "ci", "revert"
+    ]],
+    "header-max-length": [2, "always", 72]
+  }
+}

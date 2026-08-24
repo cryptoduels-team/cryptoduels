@@ -27,7 +27,7 @@ echo ""
 echo "Scanning repo for verified secrets..."
 echo ""
 
-"$TRUFFLEHOG" git "file://$(pwd)" \
+"$TRUFFLEHOG" git --no-update "file://$(pwd)" \
   --only-verified \
   --exclude-paths .trufflehogignore \
   --fail
