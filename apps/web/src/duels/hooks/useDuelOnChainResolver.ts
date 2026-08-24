@@ -22,7 +22,10 @@ import type {
   UseDuelOnChainResolverParams,
 } from './useDuelOnChainResolver.types';
 
-/** Maximum time for the polling fallback before timing out. */
+/**
+ * Maximum time for the polling fallback (measured from the first poll tick,
+ * which fires INITIAL_DELAY_MS after the effect mounts) before timing out.
+ */
 const RESOLVE_POLL_TIMEOUT_MS = 120_000;
 
 /**

@@ -143,6 +143,19 @@ vi.mock('@/duels/ui/ResultState', () => ({
   ),
 }));
 
+vi.mock('@/duels/ui/CancelledState', () => ({
+  CancelledState: ({
+    reason,
+  }: {
+    reason: string;
+    entryAmount: string;
+    onPlayAgain: () => void;
+    onBackToLobby: () => void;
+  }) => (
+    <div data-testid="cancelled-state-stub" data-reason={reason} />
+  ),
+}));
+
 vi.mock('@/duels/ui/SkillDuelContent', () => ({
   SkillDuelContent: ({ gameId, tierId }: { gameId: number; tierId: number }) => (
     <div data-testid="skill-duel-stub" data-game-id={gameId} data-tier-id={tierId} />
@@ -370,6 +383,19 @@ describe('LiveDuelContent — handlers wiring', () => {
     expect(dispatchSpy).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
     expect(sendSpy).toHaveBeenCalledWith({ type: 'queue:leave' });
     expect(pushMock).toHaveBeenCalledWith('/matchmaking?game=0&tier=1');
+  });
+
+  it('LDC.10b — onTimeout exits "Resolviendo…" → CancelledState (reason timeout)', () => {
+    render(<LiveDuelContent />);
+    // The on-chain resolver must receive an onTimeout callback (wired in LiveDuelContent).
+    expect(typeof resolverConfigRef.current?.onTimeout).toBe('function');
+    act(() => {
+      resolverConfigRef.current?.onTimeout?.();
+    });
+    // Leaves the ResolvingState screen — renders the cancelled screen with the
+    // dominant reason: "tiempo de espera agotado".
+    expect(screen.queryByTestId('resolving-state-stub')).not.toBeInTheDocument();
+    expect(screen.getByTestId('cancelled-state-stub')).toHaveAttribute('data-reason', 'timeout');
   });
 });
 
