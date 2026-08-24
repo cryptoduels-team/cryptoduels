@@ -241,3 +241,73 @@ describe('LiveMatchmaking — unmount cleanup', () => {
     expect(mockWs.dispatch).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Property #9: Bot consent removed — no 'offered' phase, no Bot label
+// ---------------------------------------------------------------------------
+
+describe('Property #9: No bot consent UI (consent removed)', () => {
+  it('BOT-LM.1 — isOpponentBot: true → no "Bot" text in matchmaking UI (auto-inject)', () => {
+    // After removing consent, the opponent is always anonymous. The UI must NOT
+    // show any "Bot", "Bot transparente", "Práctica", or similar labels.
+    // When isOpponentBot is true (auto-inject), the opponent address is set
+    // but no bot-specific text should appear.
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-123';
+    mockWs.matchedGameType = 0; // COIN_FLIP
+    mockWs.opponent = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+    mockWs.isOpponentBot = true;
+
+    render(<LiveMatchmaking />);
+
+    // After consent removal, 'offered' phase is gone — the UI should NOT
+    // render the BotOfferState. The player should see the found state (matching
+    // directly) without any bot label.
+    // 'Bot' text from PlayerVsPlayer (OpponentCircleFound) must not render.
+    expect(screen.queryAllByText('Bot')).toHaveLength(0);
+    expect(screen.queryByText('Bot transparente')).not.toBeInTheDocument();
+    expect(screen.queryByText('Aceptar oponente bot')).not.toBeInTheDocument();
+  });
+
+  it('BOT-LM.2 — isOpponentBot: true with no consent: no "Sin oponente humano disponible"', () => {
+    // The bot consent modal text must never appear. The flow is direct:
+    // match:found → countdown → /duel. No intermediate consent UI.
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-456';
+    mockWs.matchedGameType = 1; // DICE
+    mockWs.opponent = '0xCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
+    mockWs.isOpponentBot = true;
+
+    render(<LiveMatchmaking />);
+
+    expect(
+      screen.queryAllByText('Sin oponente humano disponible'),
+    ).toHaveLength(0);
+    expect(screen.queryByText('Aceptar oponente bot')).not.toBeInTheDocument();
+    expect(screen.queryByText('Cancelar búsqueda')).not.toBeInTheDocument();
+  });
+
+  it('BOT-LM.3 — phase "found" renders FoundState but NOT BotOfferState', () => {
+    // Found state should show the game countdown, not a bot offer.
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-789';
+    mockWs.matchedGameType = 2; // HIGHER_LOWER
+    mockWs.opponent = '0xDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD';
+    mockWs.isOpponentBot = false;
+
+    render(<LiveMatchmaking />);
+
+    // FoundState heading should appear
+    expect(
+      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+    ).toBeInTheDocument();
+
+    // BotOfferState must NOT be present
+    expect(
+      screen.queryAllByRole('timer', { name: /Decisión automática en/ }),
+    ).toHaveLength(0);
+  });
+});

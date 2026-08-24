@@ -118,8 +118,8 @@ const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
   fc
     .tuple(arbGameType, arbTier, fc.integer({ min: 1_000, max: 60_000 }))
     .map<ServerMessage>(([gt, tier, timeoutMs]) => ({
-      type: 'queue:bot_offered',
-      payload: { gameType: gt, tier, timeoutMs },
+      type: 'queue:heartbeat',
+      payload: { queueDepth: timeoutMs },
     })),
 );
 
@@ -143,11 +143,10 @@ const arbReachableState: fc.Arbitrary<GameState> = fc
 const PHASE_ORDER: Record<MatchPhase, number> = {
   idle: 0,
   searching: 1,
-  offered: 2,
-  pending: 3,
-  matched: 4,
-  resolving: 5,
-  resolved: 6,
+  pending: 2,
+  matched: 3,
+  resolving: 4,
+  resolved: 5,
 };
 
 /**
@@ -187,11 +186,9 @@ describe('gameReducer · property-based invariants', () => {
                 state.matchPhase !== 'searching'
               );
             case 'queue:left':
-              return state.matchPhase !== 'idle' && state.matchPhase !== 'offered';
-            case 'queue:bot_offered':
-              return state.matchPhase !== 'searching';
+              return state.matchPhase !== 'idle';
             case 'match:pending':
-              return state.matchPhase !== 'searching' && state.matchPhase !== 'offered';
+              return state.matchPhase !== 'searching';
             case 'match:found':
               // 'idle' is stale only when lastDuelId is null (disconnect case,
               // no prior resolved duel this session) or duelId matches the prior
@@ -361,7 +358,7 @@ describe('gameReducer · property-based invariants', () => {
     // Derive the key set from INITIAL_GAME_STATE (typed `GameState`, so TS
     // guarantees it carries every field) instead of a hand-maintained list.
     // A manual list silently drifts when GameState grows — it had already lost
-    // botOfferExpiresInMs, pendingPongGameStart and pongOpponentDisconnect.
+    // pendingPongGameStart and pongOpponentDisconnect.
     // Deriving here makes the oracle self-complete and drift-proof.
     const REQUIRED_KEYS = Object.keys(INITIAL_GAME_STATE) as ReadonlyArray<keyof GameState>;
     fc.assert(
@@ -428,11 +425,10 @@ describe('gameReducer · property-based invariants', () => {
           action.type === 'RESET' ||
           action.type === 'RESET_MATCH' ||
           (action.type === 'WS_MESSAGE' &&
-            (action.payload.type === 'duel:cancelled' ||
-              action.payload.type === 'duel:force_cancelled' ||
-              (action.payload.type === 'error' && state.matchPhase === 'searching') ||
-              (action.payload.type === 'queue:joined' && state.matchPhase === 'resolved') ||
-              (action.payload.type === 'queue:left' && state.matchPhase === 'offered')));
+(action.payload.type === 'duel:cancelled' ||
+               action.payload.type === 'duel:force_cancelled' ||
+               (action.payload.type === 'error' && state.matchPhase === 'searching') ||
+               (action.payload.type === 'queue:joined' && state.matchPhase === 'resolved')));
         expect(isLegitRegression).toBe(true);
       }),
       { numRuns: 100 },

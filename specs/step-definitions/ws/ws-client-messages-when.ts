@@ -17,7 +17,6 @@
 import { When } from '@cucumber/cucumber';
 import type { ZodDiscriminatedUnion } from 'zod';
 import { z } from 'zod';
-import { handleAcceptBot } from '../../../apps/worker/src/ws/commands/accept-bot.js';
 import { handleChoose } from '../../../apps/worker/src/ws/commands/choose.js';
 import { handleJoinQueue } from '../../../apps/worker/src/ws/commands/join-queue.js';
 import { handleLeaveQueue } from '../../../apps/worker/src/ws/commands/leave-queue.js';
@@ -184,13 +183,6 @@ When(/el jugador envia el mensaje ({.+})\s*$/, async function (this: BDDWorld, r
         console.error('[BDD] handleChoose threw unexpected error:', err);
         sendBddMessage(ctx, { type: 'error', payload: { code: 'CHOICE_INVALID' } });
       }
-      break;
-    }
-
-    // --- queue:bot_accepted — production does NOT send ---
-    case 'queue:bot_accepted': {
-      await handleAcceptBot(ws, deps);
-      sendBddMessage(ctx, { type: 'queue:bot_accepted' });
       break;
     }
 

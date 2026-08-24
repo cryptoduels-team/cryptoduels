@@ -58,11 +58,6 @@ export const QueueLeaveSchema = z.object({
   v: versionField,
 });
 
-export const QueueBotAcceptedSchema = z.object({
-  type: z.literal('queue:bot_accepted'),
-  v: versionField,
-});
-
 export const DuelChooseSchema = z.object({
   type: z.literal('duel:choose'),
   v: versionField,
@@ -95,7 +90,6 @@ export const InboundMessageSchema = z.discriminatedUnion('type', [
   AuthMessageSchema,
   QueueJoinSchema,
   QueueLeaveSchema,
-  QueueBotAcceptedSchema,
   DuelChooseSchema,
   DuelCancelSchema,
   PingSchema,

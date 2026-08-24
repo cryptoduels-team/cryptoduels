@@ -25,7 +25,6 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
-import { handleAcceptBot } from './commands/accept-bot.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
 import { handleChessResign } from './commands/chess-resign.js';
@@ -296,9 +295,6 @@ async function _handleMessageBody(
       break;
     case 'queue:leave':
       await handleLeaveQueue(ws, deps);
-      break;
-    case 'queue:bot_accepted':
-      await handleAcceptBot(ws, deps);
       break;
     case 'duel:choose':
       handleChoose(ws, {

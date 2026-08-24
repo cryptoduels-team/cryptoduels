@@ -9,8 +9,6 @@ interface PlayerVsPlayerProps {
   playerAddress: string;
   opponentAddress?: string;
   phase: 'searching' | 'found';
-  /** Whether the opponent is the transparent bot */
-  isBot?: boolean;
 }
 
 function CircleLabel({
@@ -90,13 +88,10 @@ function OpponentCircleSearching() {
 function OpponentCircleFound({
   address,
   displayName,
-  isBot,
 }: {
   address: string;
   displayName?: string;
-  isBot?: boolean;
 }) {
-  const label = isBot ? 'Bot' : 'Oponente';
   return (
     <div className="flex flex-col items-center gap-3">
       <div
@@ -109,31 +104,25 @@ function OpponentCircleFound({
           boxShadow: '0 0 24px var(--opponent-blue-glow), 0 1px 0 var(--inset-highlight) inset',
         }}
         role="img"
-        aria-label={`${label}: ${isBot ? 'Bot' : address}`}
+        aria-label={`Oponente: ${address}`}
       >
         <div className="flex flex-col items-center gap-1 px-3">
-          {isBot ? (
-            <span className="font-display text-[18px] font-bold text-foreground leading-tight">
-              Bot
-            </span>
-          ) : (
-            <>
-              <span className="font-mono text-[11px] font-medium text-foreground leading-tight">
-                {address.slice(0, 6)}
-              </span>
-              <span className="font-mono text-[11px] font-medium text-foreground leading-tight">
-                ...{address.slice(-4)}
-              </span>
-            </>
-          )}
+          <span className="font-mono text-[11px] font-medium text-foreground leading-tight">
+            {address.slice(0, 6)}
+          </span>
+          <span className="font-mono text-[11px] font-medium text-foreground leading-tight">
+            ...{address.slice(-4)}
+          </span>
           <div className="mt-1 flex items-center gap-1">
             <span className="size-1.5 rounded-full bg-opponent-blue" aria-hidden="true" />
-            <span className="font-display text-[11px] font-medium text-opponent-blue">{label}</span>
+            <span className="font-display text-[11px] font-medium text-opponent-blue">
+              Oponente
+            </span>
           </div>
         </div>
       </div>
       <CircleLabel title={address}>
-        {isBot ? 'Bot transparente' : displayName || truncateAddress(address)}
+        {displayName || truncateAddress(address)}
       </CircleLabel>
     </div>
   );
@@ -143,7 +132,6 @@ export function PlayerVsPlayer({
   playerAddress,
   opponentAddress,
   phase,
-  isBot,
 }: PlayerVsPlayerProps) {
   // rns-05: Batch resolve both addresses to .ron names in a single multicall
   const addresses = [playerAddress, ...(opponentAddress ? [opponentAddress] : [])];
@@ -168,7 +156,7 @@ export function PlayerVsPlayer({
       </div>
 
       {phase === 'found' && opponentAddress ? (
-        <OpponentCircleFound address={opponentAddress} displayName={opponentName} isBot={isBot} />
+        <OpponentCircleFound address={opponentAddress} displayName={opponentName} />
       ) : (
         <OpponentCircleSearching />
       )}

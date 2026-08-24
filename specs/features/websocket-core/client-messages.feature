@@ -36,12 +36,6 @@ Feature: Mensajes del cliente al servidor (WS)
     Then debe recibirse mensaje de confirmacion "pong"
 
   @bdd
-  Scenario: Confirmar listo para jugar
-    Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000006"
-    When el jugador envia el mensaje { type: "queue:bot_accepted" }
-    Then debe recibirse mensaje de confirmacion "queue:bot_accepted"
-
-  @bdd
   Scenario: Cancelar duelo
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000007"
     When el jugador envia el mensaje { type: "duel:cancel", payload: { duelId: "123" } }

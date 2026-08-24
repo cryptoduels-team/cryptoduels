@@ -10,13 +10,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
-import { useBotOfferHandler } from '@/matchmaking/hooks/useBotOfferHandler';
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { derivePhase } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
-import { BotOfferState } from '@/matchmaking/ui/BotOfferState';
 import { FoundState } from '@/matchmaking/ui/FoundState';
 import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
@@ -159,13 +157,6 @@ function LiveMatchmakingInner() {
   const elapsedTimerActive = phase === 'searching' && ws.matchPhase === 'searching';
   const elapsedMs = useElapsedTimer(elapsedTimerActive);
 
-  // Bot offer handler — Property #8 consent flow. Reset on every phase change
-  // OUT of 'offered' so the user can act on the next offer cleanly.
-  const botOfferHandler = useBotOfferHandler(ws.send);
-  useEffect(() => {
-    if (phase !== 'offered') botOfferHandler.reset();
-  }, [phase, botOfferHandler]);
-
   // Mount: redirect if no tier; cleanup sends queue:leave on unmount (unless
   // handleCancel / countdown navigation cleared joinedRef first).
   useMountEffect(() => {
@@ -241,19 +232,7 @@ function LiveMatchmakingInner() {
   const opponentAddress = ws.opponent ?? undefined;
   const isFound = phase === 'found';
   const isError = phase === 'error';
-  const isOffered = phase === 'offered';
   const isMatching = phase === 'matching';
-
-  function handleAcceptBot() {
-    botOfferHandler.acceptBotOffer();
-  }
-
-  function handleDeclineBot() {
-    joinedRef.current = false; // mirror handleCancel (no double-send)
-    botOfferHandler.declineBotOffer();
-    ws.dispatch({ type: 'RESET_MATCH' });
-    push('/lobby');
-  }
 
   // Show connection warning when WS is not connected
   const isWsReady = ws.state === 'connected';
@@ -276,7 +255,6 @@ function LiveMatchmakingInner() {
         tierId={tierId}
         playerAddress={playerAddress}
         opponentAddress={opponentAddress}
-        isBot={ws.isOpponentBot}
       />
 
       {/* State content */}
@@ -303,21 +281,11 @@ function LiveMatchmakingInner() {
               <FoundState
                 countdown={countdown}
                 gameName={assignedGameName}
-                isBot={ws.isOpponentBot}
               />
             </m.div>
           ) : isMatching ? (
             <m.div key="matching" {...FADE_PROPS}>
               <MatchingState onCancel={handleCancel} />
-            </m.div>
-          ) : isOffered ? (
-            <m.div key="offered" {...FADE_PROPS}>
-              <BotOfferState
-                expiresInMs={ws.botOfferExpiresInMs ?? 0}
-                elapsedSeconds={Math.floor(elapsedMs / 1000)}
-                onAccept={handleAcceptBot}
-                onDecline={handleDeclineBot}
-              />
             </m.div>
           ) : (
             <m.div key="searching" {...FADE_PROPS}>

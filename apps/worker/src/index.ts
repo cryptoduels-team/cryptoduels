@@ -42,7 +42,6 @@ import { PlayerMutex } from './infra/player-mutex.js';
 import { disconnectRedis, getRedisClient, redisHealthCheck } from './infra/redis.js';
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
-import { cancelAllOffers } from './matchmaking/bot-consent.js';
 import { MatchmakingPauseController } from './matchmaking/pause-controller.js';
 import { MatchmakingQueue } from './matchmaking/queue.js';
 import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
@@ -403,9 +402,8 @@ async function main(): Promise<void> {
     // 1. Set draining state
     healthServer.setState('draining');
 
-    // 2. Cancel pending bot timers and outstanding bot offers
+    // 2. Cancel pending bot timers
     cancelAllBotTimers();
-    cancelAllOffers();
 
     // 2b. Stop Duel Reaper
     duelReaper.stop();

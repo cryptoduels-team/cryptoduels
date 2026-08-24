@@ -1,6 +1,6 @@
 /**
  * PlayerVsPlayer tests — VS layout: player circle + opponent circle (searching
- * placeholder or found state, with bot variant).
+ * placeholder or found state).
  */
 
 import { render, screen } from '@testing-library/react';
@@ -48,7 +48,7 @@ describe('PlayerVsPlayer — opponent phase fork', () => {
     expect(screen.getByText('?')).toBeInTheDocument();
   });
 
-  it('PVP.4 — phase="found" + opponentAddress provided + isBot=false: shows opponent truncated address', () => {
+  it('PVP.4 — phase="found" + opponentAddress: shows opponent truncated address', () => {
     render(<PlayerVsPlayer playerAddress={PLAYER} opponentAddress={OPPONENT} phase="found" />);
     expect(screen.getByRole('img', { name: `Oponente: ${OPPONENT}` })).toBeInTheDocument();
     expect(screen.getByText('0xdef0')).toBeInTheDocument();
@@ -56,17 +56,7 @@ describe('PlayerVsPlayer — opponent phase fork', () => {
     expect(screen.getByText('Oponente')).toBeInTheDocument();
   });
 
-  it('PVP.5 — phase="found" + isBot=true: shows "Bot" label + "Bot transparente" caption', () => {
-    render(
-      <PlayerVsPlayer playerAddress={PLAYER} opponentAddress={OPPONENT} phase="found" isBot />,
-    );
-    expect(screen.getByRole('img', { name: 'Bot: Bot' })).toBeInTheDocument();
-    expect(screen.getByText('Bot transparente')).toBeInTheDocument();
-    // The bold "Bot" inside the circle is rendered as a separate span.
-    expect(screen.getAllByText('Bot').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('PVP.6 — phase="found" but NO opponentAddress: falls back to searching placeholder', () => {
+  it('PVP.5 — phase="found" but NO opponentAddress: falls back to searching placeholder', () => {
     // phase === 'found' && opponentAddress ? Found : Searching — falsy
     // opponentAddress short-circuits to the searching variant.
     render(<PlayerVsPlayer playerAddress={PLAYER} phase="found" />);

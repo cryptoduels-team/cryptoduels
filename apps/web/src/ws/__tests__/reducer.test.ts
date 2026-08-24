@@ -375,7 +375,40 @@ describe('WS Game Reducer', () => {
     });
   });
 
-  describe('passthrough', () => {
+  // ---------------------------------------------------------------------------
+// Property #9: Bot consent removed — no offered phase
+// ---------------------------------------------------------------------------
+
+describe('Property #9: No bot consent phase (queue:bot_offered removed)', () => {
+  it('BOT.1 — unknown message type is absorbed, matchPhase stays searching', () => {
+    // After consent removal, any unknown message should be absorbed by the
+    // reducer — the player state must never change unexpectedly.
+    const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
+    const next = gameReducer(prev, wsMsg({ type: 'queue:bot_offered' } as unknown as ServerMessage));
+
+    // Unknown messages fall through to default → return same state ref (absorbed).
+    expect(next).toBe(prev);
+    expect(next.matchPhase).toBe('searching');
+  });
+
+  it('BOT.2 — matchPhase is never "offered" after consent removal', () => {
+    // Verify that no valid ServerMessage can transition matchPhase to "offered"
+    // since the type no longer exists in the ServerMessage union.
+    const phases: Array<GameState['matchPhase']> = ['idle', 'searching', 'pending', 'matched', 'resolving', 'resolved'];
+    for (const phase of phases) {
+      const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: phase };
+      // A queue:joined in a non-searching phase is absorbed by the guard.
+      const next = gameReducer(prev, wsMsg({ type: 'queue:joined', correlationId: 'cid', payload: { position: 1, tier: 1 } } as unknown as ServerMessage));
+      if (phase === 'idle' || phase === 'resolved') {
+        expect(next.matchPhase).toBe('searching');
+      } else {
+        expect(next.matchPhase).toBe(phase);
+      }
+    }
+  });
+});
+
+describe('passthrough', () => {
     it('unhandled message types return same state', () => {
       const msg: ServerMessage = { type: 'pong' };
       const next = gameReducer(INITIAL_GAME_STATE, wsMsg(msg));

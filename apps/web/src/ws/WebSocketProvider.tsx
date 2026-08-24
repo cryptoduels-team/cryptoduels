@@ -68,13 +68,6 @@ interface WsContextValue {
   matchedTierId: number | null;
   /** Match phase: 'idle' | 'searching' | 'offered' | 'pending' | 'matched' | 'resolving' | 'resolved' */
   matchPhase: MatchPhase;
-  /**
-   * Bot-offer countdown in ms when matchPhase === 'offered'.
-   * null in every other phase. Driven by queue:bot_offered.timeoutMs.
-   * The context spreads the reducer state, so this MUST be declared here
-   * to keep the public type honest about what consumers can read.
-   */
-  botOfferExpiresInMs: number | null;
   /** Duel result data from duel:resolved */
   duelResult: DuelResolvedPayload | null;
   /** Last error code from server, null when cleared */

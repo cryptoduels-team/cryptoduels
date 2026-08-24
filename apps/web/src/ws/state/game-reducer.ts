@@ -44,7 +44,6 @@ export function gameReducer(state: GameState, action: Action): GameState {
       matchedTierId: null,
       forceCancelledDuel: null,
       pendingGameStart: null,
-      botOfferExpiresInMs: null,
       pendingPongGameStart: null,
       pongOpponentDisconnect: null,
       // Clear lastError: derivePhase() freezes UI on stale errors (RESET_MATCH = explicit start-over).
@@ -92,11 +91,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
     }
     case 'queue:left':
       // Guard: process queue:left only when the local state ALREADY expects
-      // to leave — 'idle' (post RESET_MATCH cancel flow) or 'offered'
-      // (Property #8: server emitted queue:left after bot offer decline /
-      // silence timeout). If the player re-joined (matchPhase='searching'
-      // or beyond), this is a stale queue:left from the previous search.
-      if (state.matchPhase !== 'idle' && state.matchPhase !== 'offered') return state;
+      // to leave — 'idle' (post RESET_MATCH cancel flow). If the player
+      // re-joined (matchPhase='searching' or beyond), this is a stale
+      // queue:left from the previous search.
+      if (state.matchPhase !== 'idle') return state;
       return {
         ...state,
         matchPhase: 'idle',
@@ -108,7 +106,6 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchedTierId: null,
         forceCancelledDuel: null,
         pendingGameStart: null,
-        botOfferExpiresInMs: null,
       };
     case 'queue:position_update':
       // Only meaningful during active queue search — stale position pings
@@ -120,29 +117,16 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // the queue. No state change needed — just silence unexpected messages.
       if (state.matchPhase !== 'searching') return state;
       return state;
-    case 'queue:bot_offered':
-      // Property #8: only valid from 'searching'. Server only dispatches the
-      // offer when the player is queued. Any other phase = stale.
-      if (state.matchPhase !== 'searching') return state;
-      return {
-        ...state,
-        matchPhase: 'offered',
-        botOfferExpiresInMs: msg.payload.timeoutMs,
-        matchedTierId: msg.payload.tier,
-        matchedGameType: msg.payload.gameType,
-      };
     case 'match:pending':
-      // guard: valid from 'searching' (human match arriving) or 'offered'
-      // (bot accept path — server confirms the pairing after queue:bot_accepted).
+      // guard: valid from 'searching' (human match arriving).
       // All phase transitions clear lastError (P4.4: stale errors freeze UI).
-      if (state.matchPhase !== 'searching' && state.matchPhase !== 'offered') return state;
+      if (state.matchPhase !== 'searching') return state;
       return {
         ...state,
         matchPhase: 'pending',
         matchedGameType: msg.payload.gameType,
         matchedTierId: msg.payload.tier,
         queuePosition: null,
-        botOfferExpiresInMs: null,
         lastError: null,
       };
     case 'match:found': {
@@ -221,10 +205,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // The createDuelSaga emits duel:cancelled (duelId "0") on a FAILED
       // createDuel and has ALREADY re-queued the player server-side
       // (compensate → addPlayer). Recover to 'searching' so the elapsed timer
-      // resumes AND the server's retry (match:pending / queue:bot_offered) is
-      // not dropped by their 'searching'-only phase guards.
+      // resumes AND the server's retry (match:pending) is not dropped by
+      // their 'searching'-only phase guards.
       //
-      // Recovery applies ONLY from a PRE-MATCH phase ('pending'/'offered').
+      // Recovery applies ONLY from a PRE-MATCH phase ('pending').
       // Checking activeDuelId alone is insufficient: a player who cancelled
       // (handleCancel → RESET_MATCH → 'idle', activeDuelId null, navigating to
       // /lobby) while the saga's createDuel was in flight would otherwise be
@@ -232,7 +216,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // their explicit cancel. From 'idle' we absorb. A real duel cancel
       // (activeDuelId set: matched/resolving) resets to 'idle' below.
       if (state.activeDuelId === null) {
-        if (state.matchPhase !== 'pending' && state.matchPhase !== 'offered') {
+        if (state.matchPhase !== 'pending') {
           return state; // absorb — user already cancelled (idle) or not in a match attempt
         }
         return {

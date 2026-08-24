@@ -30,10 +30,10 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import type { BDDWorld, ChessGameResult } from '../../support/bdd-world-model.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+import type { ChessGameResult } from '../../../apps/worker/src/chess/types.js';
 import { handleChoose } from '../../../apps/worker/src/ws/commands/choose.js';
 import { handleLeaveQueue } from '../../../apps/worker/src/ws/commands/leave-queue.js';
-import { handleAcceptBot } from '../../../apps/worker/src/ws/commands/accept-bot.js';
 import { handleChessMove } from '../../../apps/worker/src/ws/commands/chess-move.js';
 import { handleChessResign } from '../../../apps/worker/src/ws/commands/chess-resign.js';
 import { handleChessDrawOffer, handleChessDrawAccept } from '../../../apps/worker/src/ws/commands/chess-draw.js';
@@ -153,30 +153,6 @@ When(
       duelId: this.state.duelState?.id ?? 'DUEL-000001',
       choice,
     });
-  },
-);
-
-// ── Bot accept command (queue:bot_accepted) ─────────────────────────────
-
-/** When the player accepts the bot offer via WS. */
-When(
-  /acepta la oferta de bot$/,
-  async function (this: BDDWorld) {
-    const socket = getWorkerSocket.call(this);
-    const deps = getDeps.call(this);
-
-    // Track requestId dedup
-    const requestId = `bot-accept-${Date.now()}`;
-    if (this.state.wsUsedRequestIds instanceof Set) {
-      const used = this.state.wsUsedRequestIds as Set<string>;
-      if (used.has(requestId)) {
-        socket.send(JSON.stringify({ type: 'error', payload: { code: 'DUPLICATE_REQUEST_ID' } }));
-        return;
-      }
-      used.add(requestId);
-    }
-
-    await handleAcceptBot(socket as never, deps);
   },
 );
 

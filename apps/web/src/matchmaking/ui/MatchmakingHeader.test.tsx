@@ -40,7 +40,6 @@ describe('MatchmakingHeader — WS connection status accessibility (ws-06)', () 
         tierId={1}
         playerAddress={PLAYER}
         opponentAddress={undefined}
-        isBot={false}
       />,
     );
 
@@ -62,7 +61,6 @@ describe('MatchmakingHeader — WS connection status accessibility (ws-06)', () 
         tierId={1}
         playerAddress={PLAYER}
         opponentAddress={undefined}
-        isBot={false}
       />,
     );
 

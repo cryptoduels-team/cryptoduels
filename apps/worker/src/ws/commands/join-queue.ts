@@ -409,7 +409,7 @@ async function doJoinQueue(
     // Push position updates to all remaining players in the queue.
     pushPositionUpdatesToQueue(tierId, gameType, deps);
   } else {
-    scheduleBotMatch(tierId, gameType, sharedDeps, ws.address);
+    scheduleBotMatch(tierId, gameType, sharedDeps);
 
     // Start max-wait timeout — fires if no match found within maxQueueWaitMs.
     // Capture address into a local so the async closure preserves narrowing
