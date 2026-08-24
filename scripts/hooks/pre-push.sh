@@ -70,6 +70,6 @@ if command -v trufflehog &>/dev/null; then
   echo "TruffleHog: no verified secrets found."
 else
   echo "WARNING: trufflehog not installed. Install it to enable pre-push secret scanning." >&2
-  echo "Install: brew install trufflehog  |  go install github.com/trufflesecurity/trufflehog/v3@latest" >&2
+  echo "Install: brew install trufflehog | go install github.com/trufflesecurity/trufflehog/v3@latest" >&2
   exit 0
 fi
