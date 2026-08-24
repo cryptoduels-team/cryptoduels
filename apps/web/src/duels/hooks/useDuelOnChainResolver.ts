@@ -25,8 +25,11 @@ import type {
 /**
  * Maximum time for the polling fallback (measured from the first poll tick,
  * which fires INITIAL_DELAY_MS after the effect mounts) before timing out.
+ * 60s = emergency escape for a VRF callback that never arrives; a healthy
+ * callback resolves in 1-3 blocks (~10-30s) so this never fires on the
+ * happy path.
  */
-const RESOLVE_POLL_TIMEOUT_MS = 120_000;
+const RESOLVE_POLL_TIMEOUT_MS = 60_000;
 
 /**
  * Handles on-chain duel resolution via two paths:

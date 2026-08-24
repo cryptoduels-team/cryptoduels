@@ -671,8 +671,8 @@ describe('useDuelOnChainResolver', () => {
     // Should NOT have resolved
     expect(onResolved).not.toHaveBeenCalled();
 
-    // Advance past the poll timeout (default RESOLVE_POLL_TIMEOUT_MS = 120_000 / 2 min)
-    // Total: 10s delay + 2min = 130s → we've been polling past timeout
+    // Advance past the poll timeout (default RESOLVE_POLL_TIMEOUT_MS = 60s)
+    // Total: 10s delay + 60s = 70s → we've been polling past timeout
     await act(async () => {
       vi.advanceTimersByTime(120_000);
       await vi.advanceTimersByTimeAsync(0);
