@@ -67,6 +67,7 @@ export function useWebSocket({
         return;
       }
       ws.send(JSON.stringify(msg));
+      if (msg.type === 'ack') return;
       const corrId =
         'correlationId' in msg
           ? String((msg as { correlationId: unknown }).correlationId)
