@@ -97,14 +97,14 @@ All 14 scenarios across 8 spec requirements verified PASS:
 
 ## 6. Post-Archive Pending Items
 
-The following scope items from the original fix plan are **NOT included** in this SDD archive. They are a **separate post-archive delivery** that direct (non-SDD) work will handle:
+The following scope items from the original fix plan were listed as **NOT included** in this SDD archive (separate post-archive delivery by direct non-SDD work). **Both have since been completed** (2026-08-24):
 
 | # | Item | Status | Notes |
 |---|------|--------|-------|
-| A | Railway prod env var mutations: `TESTNET_VRF_ADDRESS=''` + `VRF_AUTO_FULFILL=false` + `BOT_ENABLED=false` | **PENDING** | Requires Railway environment access and operator credentials. Not a code change. |
-| B | `.env.example` prod/dev docs table update | **PENDING** | Documentation addition describing `VRF_AUTO_FULFILL` and other VRF-related env vars for prod vs dev environments. |
+| A | Railway prod env var mutations: `TESTNET_VRF_ADDRESS=''` + `VRF_AUTO_FULFILL=false` + `BOT_ENABLED=false` | **DONE** | Applied via Railway (production env, service worker@3bd14ea8). Verified via `railway_list_variables`. |
+| B | `.env.example` prod/dev docs table update | **DONE** | Documentation describing the fail-closed `VRF_AUTO_FULFILL_QA` flag and prod vs dev behavior. Note: the flag was later renamed `VRF_AUTO_FULFILL` → `VRF_AUTO_FULFILL_QA` (PR #1063) to clarify that it is QA/local-only, since canonical Saigon/mainnet coordinators have no `fulfillPending()`. |
 
-These items are listed here to ensure nothing is lost. They should be handled by direct (non-SDD) work after this archive is complete.
+These were handled by direct (non-SDD) work after this archive was written.
 
 ---
 
