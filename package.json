@@ -2,8 +2,10 @@
   "name": "cryptoduels",
   "private": true,
   "type": "module",
-  "devDependencies": {
-"@biomejs/biome": "^2.5.9",
+"devDependencies": {
+    "@biomejs/biome": "^2.5.9",
+    "@commitlint/cli": "^21.2.2",
+    "@commitlint/config-conventional": "^21.2.2",
     "@cucumber/cucumber": "^13.2.1",
     "nanoid": "^6.0.1",
     "simple-git-hooks": "^2.11.1",
@@ -32,7 +34,9 @@
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/hooks/pre-commit.sh",
-    "pre-push": "bash scripts/hooks/pre-push.sh"
+    "pre-push": "bash scripts/hooks/pre-push.sh",
+    "commit-msg": "bash scripts/hooks/commit-msg.sh",
+    "post-merge": "bash scripts/hooks/post-merge.sh"
   },
   "overrides": {
     "minimatch@3>brace-expansion": "^1.1.17",

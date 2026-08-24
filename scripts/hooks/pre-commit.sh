@@ -95,3 +95,24 @@ if ! gga run; then
   exit 1
 fi
 # ======== GGA END ========
+
+# === TruffleHog: staged secret scan ===
+if command -v trufflehog &>/dev/null; then
+  STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM)
+  if [ -n "$STAGED_FILES" ]; then
+    TMPDIR_TRUFFLE=$(mktemp -d)
+    echo "$STAGED_FILES" | while IFS= read -r f; do
+      if [ -f "$f" ]; then
+        cp -- "$f" "$TMPDIR_TRUFFLE/"
+      fi
+    done
+    if ! trufflehog filesystem --no-update --only-verified "$TMPDIR_TRUFFLE"; then
+      echo "ERROR: TruffleHog found a verified secret in staged files." >&2
+      rm -rf "$TMPDIR_TRUFFLE"
+      exit 1
+    fi
+    rm -rf "$TMPDIR_TRUFFLE"
+  fi
+else
+  echo "TruffleHog not installed — skipping staged secret scan." >&2
+fi

@@ -59,3 +59,14 @@ elif [ $EXIT_CODE -ne 0 ]; then
 fi
 
 echo "Semgrep: no security issues found."
+
+# === TruffleHog: repository-wide secret scan ===
+if command -v trufflehog &>/dev/null; then
+  if ! bash scripts/security-secret-scan.sh; then
+    exit 1
+  fi
+else
+  echo "WARNING: trufflehog not installed. Install it to enable pre-push secret scanning." >&2
+  echo "Install: brew install trufflehog  |  go install github.com/trufflesecurity/trufflehog/v3@latest" >&2
+  exit 0
+fi
