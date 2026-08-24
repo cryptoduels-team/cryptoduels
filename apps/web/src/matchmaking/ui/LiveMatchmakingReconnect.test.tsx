@@ -26,7 +26,6 @@ const { mockRouter, mockUseWallet, mockSearchParamGet, mockWs } = vi.hoisted(() 
     opponent: null as string | null,
     isOpponentBot: false,
     lastError: null as string | null,
-    botOfferExpiresInMs: null as number | null,
     send: vi.fn(),
     dispatch: vi.fn(),
   },
@@ -84,7 +83,6 @@ beforeEach(() => {
   mockWs.opponent = null;
   mockWs.isOpponentBot = false;
   mockWs.lastError = null;
-  mockWs.botOfferExpiresInMs = null;
   mockWs.send.mockReset();
   mockWs.dispatch.mockReset();
 });
