@@ -32,4 +32,8 @@ const child = spawnSync(process.execPath, [cliPath, ...process.argv.slice(1)], {
   cwd: projectRoot,
   stdio: 'inherit',
 });
+if (child.error) {
+  console.error(`[install-hooks] Failed to run ${cliPath}: ${child.error.message}`);
+  process.exit(1);
+}
 process.exit(child.status ?? 1);
