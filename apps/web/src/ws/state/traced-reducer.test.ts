@@ -61,7 +61,7 @@ describe('tracedGameReducer', () => {
   });
 
   it('uses wsLog.error (not info) when a phase guard discards the message', () => {
-    // match:pending is only valid from searching/offered — from 'matched' it is dropped.
+    // match:pending is only valid from searching — from 'matched' it is dropped.
     const matched: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'matched', activeDuelId: '7' };
     tracedGameReducer(
       matched,

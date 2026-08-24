@@ -27,15 +27,11 @@ export type PongOpponentDisconnect = Extract<
 >['payload'];
 
 /**
- * Match phase state machine. The `'offered'` phase lives between `'searching'`
- * and `'pending'` for the Property #8 (MATCHMAKING-CONSTITUTION) consent flow:
- * the server has dispatched `queue:bot_offered` and is waiting for the client
- * to send `queue:bot_accepted` (→ `'pending'`) or `queue:leave` (→ `'idle'`).
+ * Match phase state machine.
  */
 export type MatchPhase =
   | 'idle'
   | 'searching'
-  | 'offered'
   | 'pending'
   | 'matched'
   | 'resolving'
@@ -72,14 +68,6 @@ export interface GameState {
   /** Opponent disconnect grace window state; null when not disconnected */
   readonly pongOpponentDisconnect: PongOpponentDisconnect | null;
   /**
-   * Time window (ms) the player has to accept a bot offer before silent
-   * decline. Set when `queue:bot_offered` arrives (matchPhase → 'offered');
-   * cleared on every transition out of 'offered' (accept → 'pending',
-   * decline / silence → 'idle', RESET_MATCH).
-   */
-  readonly botOfferExpiresInMs: number | null;
-  /**
-   * The duelId of the most recently resolved duel. Set when `duel:resolved`
    * processes; preserved through `RESET_MATCH` (play-again); cleared by
    * `RESET` (full disconnect reset, returns `INITIAL_GAME_STATE`).
    *
@@ -110,7 +98,6 @@ export const INITIAL_GAME_STATE: GameState = Object.freeze({
   lastError: null,
   pendingGameStart: null,
   forceCancelledDuel: null,
-  botOfferExpiresInMs: null,
   pendingPongGameStart: null,
   pongOpponentDisconnect: null,
   lastDuelId: null,

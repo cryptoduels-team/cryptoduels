@@ -16,7 +16,6 @@ interface MatchmakingHeaderProps {
   tierId: number;
   playerAddress: `0x${string}`;
   opponentAddress: `0x${string}` | undefined;
-  isBot: boolean;
 }
 
 /**
@@ -36,7 +35,6 @@ export function MatchmakingHeader({
   tierId,
   playerAddress,
   opponentAddress,
-  isBot,
 }: MatchmakingHeaderProps) {
   return (
     <>
@@ -100,7 +98,6 @@ export function MatchmakingHeader({
           playerAddress={playerAddress}
           opponentAddress={opponentAddress}
           phase={phase === 'found' ? 'found' : 'searching'}
-          isBot={isBot}
         />
       </div>
     </>

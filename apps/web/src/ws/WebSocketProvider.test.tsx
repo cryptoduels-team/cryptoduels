@@ -347,7 +347,6 @@ describe('WebSocketProvider exports', () => {
       lastError: null,
       pendingGameStart: null,
       forceCancelledDuel: null,
-      botOfferExpiresInMs: null,
       pendingPongGameStart: null,
       pongOpponentDisconnect: null,
       lastDuelId: null,

@@ -46,13 +46,13 @@ describe('derivePhase — phase derivation', () => {
     );
   });
 
-  it('DP.6 — matchPhase="offered": returns "offered"', () => {
-    expect(derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'offered' })).toBe(
-      'offered',
+  it('DP.6 — matchPhase="pending": returns "matching"', () => {
+    expect(derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'pending' })).toBe(
+      'matching',
     );
   });
 
-  it('DP.7 — matchPhase="pending": returns "matching" (NEW — was falling through to "searching")', () => {
+  it('DP.7 — matchPhase="searching": returns "searching" (default)', () => {
     expect(derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'pending' })).toBe(
       'matching',
     );

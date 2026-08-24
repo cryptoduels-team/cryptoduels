@@ -29,7 +29,7 @@ import {
   isBotDisabledByRecovery,
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
-import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
+import { queueGameSuffix } from './instant-game-picker.js';
 import { cancelQueueTimeout } from './queue-timeout.js';
 
 /** Delay before retrying bot matchmaking after a successful recovery (ms) */
@@ -40,14 +40,6 @@ export const BOT_RETRY_DELAY_MS = 3_000;
 
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
-/**
- * Human address tracked per queue key when scheduling a bot match — needed
- * to dispatch the consent offer to the right player when the timer fires
- * (Property #8). Only set by join-queue path; retry/recovery paths leave
- * it unset and fall back to the legacy auto-inject flow.
- */
-const pendingHumans = new Map<string, `0x${string}`>();
 
 /** Retry counters per queue key — prevents infinite retry/reschedule loops */
 const retryCounters = new Map<string, number>();
@@ -100,7 +92,6 @@ export function scheduleBotMatch(
   tierId: number,
   gameType: GameType | undefined,
   deps: Readonly<BotDeps>,
-  humanAddress?: `0x${string}`,
 ): void {
   if (!deps.config.botEnabled || !deps.config.botAddress?.startsWith('0x')) return;
   if (isBotDisabledByRecovery()) return;
@@ -114,28 +105,9 @@ export function scheduleBotMatch(
   // Already scheduled for this queue — skip
   if (pendingTimers.has(key)) return;
 
-  if (humanAddress) pendingHumans.set(key, humanAddress);
-
   const timer = setTimeout(() => {
     pendingTimers.delete(key);
-    const human = pendingHumans.get(key);
-    pendingHumans.delete(key);
-
-    if (deps.config.botConsentEnabled && human) {
-      // Lazy import avoids circular dependency: bot-consent-wiring re-imports
-      // executeBotMatch from this module.
-      // For instant-mode (gameType undefined), resolve a concrete game at
-      // offer time — the bot consent UX surfaces a specific game to the human.
-      // The full instant-pool randomization at pair time still applies for
-      // human-human pairs (engram #1681).
-      const gameTypeForOffer: GameType = gameType ?? pickRandomInstantGame();
-      void (async () => {
-        const { dispatchBotOffer } = await import('./bot-consent-wiring.js');
-        await dispatchBotOffer(human, tierId, gameTypeForOffer, deps);
-      })();
-    } else {
-      void executeBotMatch(tierId, gameType, deps);
-    }
+    void executeBotMatch(tierId, gameType, deps);
   }, deps.config.botMatchDelayMs);
 
   // Do not keep the process alive just for the bot timer
@@ -146,7 +118,6 @@ export function scheduleBotMatch(
     tierId,
     gameType,
     delayMs: deps.config.botMatchDelayMs,
-    consentGated: deps.config.botConsentEnabled && Boolean(humanAddress),
   });
 }
 
@@ -157,7 +128,6 @@ export function cancelBotMatch(tierId: number, gameType: GameType | undefined): 
   if (timer) {
     clearTimeout(timer);
     pendingTimers.delete(key);
-    pendingHumans.delete(key);
     logger.debug('bot:cancelled', { tierId, gameType });
   }
 }
@@ -168,7 +138,6 @@ export function cancelAllBotTimers(): void {
     clearTimeout(timer);
   }
   pendingTimers.clear();
-  pendingHumans.clear();
   retryCounters.clear();
   desyncRecoveryCounters.clear();
 }
@@ -188,9 +157,8 @@ export function resetBotRecoveryState(): void {
 // bot not inDuel on-chain. Failure triggers compensation (clear inDuel + requeue human).
 /**
  * Execute a bot match attempt: pre-checks, join queue, tryMatch, run createDuelSaga.
- * Exported because the upcoming bot-consent module (Property #8) will invoke it
- * after explicit player consent. Idempotent per (tierId, gameType) via pendingTimers
- * and retryCounters.
+ * Exported for testability and by the bot-consent-wiring module. Idempotent per
+ * (tierId, gameType) via pendingTimers and retryCounters.
  */
 export async function executeBotMatch(
   tierId: number,

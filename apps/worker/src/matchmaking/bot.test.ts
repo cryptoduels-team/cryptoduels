@@ -6,6 +6,10 @@
  *   bot stays inDuel after game 1 → bot timer for game 2 skips with no retry)
  * Group 3: Cancel and rejoin
  *
+ * Property #9: Bot auto-inject (consent removed). The bot ALWAYS matches
+ * directly — no consent offer, no queue:bot_offered, no queue:bot_accepted.
+ * Red tests in Group 9 verify the desired post-consent state (now GREEN).
+ *
  * Compensation, retry limits, and edge cases live in sibling files:
  * - bot-compensation.test.ts (Group 5 + Gap 4)
  * - bot-retry-limits.test.ts (M5 + GAP-C)
@@ -230,6 +234,69 @@ describe('Bot Matchmaking', () => {
       await simulateDuelResolution(deps, PLAYER1, BOT_ADDRESS);
 
       expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  // ── Group 9: Bot auto-inject (consent removed) ─────────────────────
+  //
+  // Product decision: the matchmaking bot is testnet only and simulates a real
+  // player. The full consent flow (Property #8) is eliminated:
+  // - `scheduleBotMatch` ALWAYS calls `executeBotMatch` after the delay —
+  //   NEVER sends `queue:bot_offered`.
+  // - `queue:bot_accepted` / `queue:bot_offered` cease to exist in the protocol.
+  // - The frontend UI does NOT persist a 'offered' phase — the user sees
+  //   'match:found' normally against an anonymous opponent.
+
+  describe('Group 9: Bot auto-inject (consent removed)', () => {
+    it('9.1 — scheduleBotMatch auto-injects directly (no consent offer)', async () => {
+      // Post-consent removal: the bot ALWAYS matches directly without any
+      // consent offer, regardless of any previous config flag.
+      const notifyPlayer = vi.fn().mockReturnValue(true);
+      const deps = createMockDeps({
+        sessions: {
+          notifyPlayers: vi.fn(),
+          notifyPlayer,
+        } as unknown as BotDeps['sessions'],
+      });
+
+      await deps.matchmaking.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+      scheduleBotMatch(TIER_1, COIN_FLIP, deps);
+
+      // After delay: bot should auto-inject and match directly
+      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+
+      // ASSERTION: the bot matched directly (no consent offer sent)
+      expect(notifyPlayer).not.toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ type: 'queue:bot_offered' }),
+      );
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
+        PLAYER1,
+        BOT_ADDRESS,
+        COIN_FLIP,
+        TIER_1,
+      );
+    });
+
+    it('9.2 — scheduleBotMatch without humanAddress auto-injects (legacy path unchanged)', async () => {
+      // When no human address is provided (retry, recovery, compensation paths),
+      // the bot must still auto-inject directly.
+      const deps = createMockDeps();
+
+      await deps.matchmaking.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+      // No humanAddress passed — auto-inject path
+      scheduleBotMatch(TIER_1, COIN_FLIP, deps);
+
+      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
+        PLAYER1,
+        BOT_ADDRESS,
+        COIN_FLIP,
+        TIER_1,
+      );
     });
   });
 

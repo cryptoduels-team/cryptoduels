@@ -80,7 +80,7 @@ describe('shouldRejoinQueue', () => {
   });
 
   it('does NOT re-join once a duel is matched or idle', () => {
-    for (const matchPhase of ['matched', 'resolving', 'resolved', 'idle', 'offered'] as const) {
+    for (const matchPhase of ['matched', 'resolving', 'resolved', 'idle'] as const) {
       expect(
         shouldRejoinQueue({
           prevState: 'reconnecting',

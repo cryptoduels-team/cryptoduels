@@ -47,7 +47,6 @@ vi.mock('./commands/chess-draw.js', () => ({
   handleChessDrawOffer: vi.fn(),
   handleChessDrawAccept: vi.fn(),
 }));
-vi.mock('./commands/accept-bot.js', () => ({ handleAcceptBot: vi.fn() }));
 vi.mock('./commands/pong-input.js', () => ({ handlePongPaddleInput: vi.fn() }));
 vi.mock('./commands/pong-resign.js', () => ({ handlePongResign: vi.fn() }));
 

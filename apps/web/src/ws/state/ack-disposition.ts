@@ -33,7 +33,6 @@ import type { GameState, MatchPhase } from '@/ws/state/game-state';
 const PRE_MATCH_PHASES: ReadonlySet<MatchPhase> = new Set<MatchPhase>([
   'idle',
   'searching',
-  'offered',
   'pending',
 ]);
 

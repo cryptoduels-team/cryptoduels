@@ -33,7 +33,6 @@ import type { Action, GameState } from '@/ws/state/game-state';
 const TRACED_MESSAGE_TYPES: ReadonlySet<string> = new Set([
   'queue:joined',
   'queue:left',
-  'queue:bot_offered',
   'match:pending',
   'match:found',
   'duel:cancelled',

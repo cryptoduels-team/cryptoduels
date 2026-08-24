@@ -14,7 +14,6 @@ const KNOWN_TYPES = [
   'auth:siwe',
   'queue:join',
   'queue:leave',
-  'queue:bot_accepted',
   'duel:choose',
   'ack',
   'ping',
@@ -83,8 +82,6 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
       );
     case 'queue:leave':
       return fc.record({ type: fc.constant('queue:leave') });
-    case 'queue:bot_accepted':
-      return fc.record({ type: fc.constant('queue:bot_accepted') });
     case 'duel:choose':
       return fc.record({
         type: fc.constant('duel:choose'),

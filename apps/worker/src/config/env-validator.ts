@@ -189,18 +189,6 @@ export const config = Object.freeze({
   /** Delay in ms before bot joins the queue after a real player */
   botMatchDelayMs: optionalInt('BOT_MATCH_DELAY_MS', 5000),
 
-  /**
-   * Property #8 (MATCHMAKING-CONSTITUTION): require explicit player consent
-   * before pairing with a bot. When true, the worker sends queue:bot_offered
-   * and waits for queue:bot_accepted before executing the match. When false,
-   * legacy auto-inject path runs (the casino path the constitution rejects).
-   * Default false until the consent UI ships in production.
-   */
-  botConsentEnabled: optional('BOT_CONSENT_ENABLED', 'false') === 'true',
-
-  /** Time window in ms the player has to accept queue:bot_offered before silent decline */
-  botConsentTimeoutMs: optionalInt('BOT_CONSENT_TIMEOUT_MS', 10_000),
-
   /** Testnet VRF coordinator address -- worker calls fulfillPending() after createDuel */
   testnetVrfAddress: (() => {
     const raw = optional('TESTNET_VRF_ADDRESS', '');
