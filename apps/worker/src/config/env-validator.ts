@@ -207,6 +207,12 @@ export const config = Object.freeze({
     return raw === '' ? ('' as const) : validateAddress(raw, 'TESTNET_VRF_ADDRESS');
   })(),
 
+  /**
+   * Require explicit opt-in to auto-fulfill VRF pending requests (testnet only).
+   * Default false -- fail-closed. Production uses on-chain async VRF fulfillment.
+   */
+  autoTestnetVrfFulfill: optional('VRF_AUTO_FULFILL', 'false') === 'true',
+
   // --- VRF timeout monitor ---
   /**
    * Block number where the Vault proxy was deployed. Used as the starting
@@ -357,5 +363,26 @@ if (config.trustProxy && config.trustedProxyCidrs.length === 0) {
 if (config.nodeEnv === 'production' && config.siweVerboseAuthLog) {
   logger.warn('config:siwe_verbose_in_prod_ignored', {
     reason: 'flag_ignored_in_production',
+  });
+}
+
+/**
+ * Operational warning -- `TESTNET_VRF_ADDRESS` in production is a footgun: the
+ * canonical Saigon coordinator has no `fulfillPending()`, so any operator who
+ * copied a testnet `.env` into prod would previously leave every VRF duel stuck
+ * in `pending` (no winner, no prize). The fail-closed flag
+ * (`autoTestnetVrfFulfill`, default false) already prevents the broken call,
+ * but the worker should say so at startup instead of silently skipping it.
+ * Mirrors the `bot:disabled_by_network_gate` and `config:siwe_verbose_in_prod_ignored`
+ * audit pattern -- the WARN is the contract, no behavior change.
+ */
+if (config.testnetVrfAddress) {
+  logger.warn('config:testnet_vrf_address_set', {
+    action: 'config:testnet_vrf_address_set',
+    reason: 'testnetVrfAddress configured',
+    autoFulfill: config.autoTestnetVrfFulfill,
+    hint: config.autoTestnetVrfFulfill
+      ? 'VRF_AUTO_FULFILL=true -- fulfillPending() will run after createDuel.'
+      : 'VRF_AUTO_FULFILL=false (default) -- fulfillPending() is disabled. On-chain async VRF resolves duels.',
   });
 }

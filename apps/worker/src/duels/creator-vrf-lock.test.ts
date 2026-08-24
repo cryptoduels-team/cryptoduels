@@ -39,6 +39,7 @@ function createMockConfig(testnetVrf = true): Config {
     vaultAddress: VAULT_ADDRESS,
     vrfAddress: VRF_ADDRESS,
     testnetVrfAddress: testnetVrf ? TESTNET_VRF_ADDRESS : '',
+    autoTestnetVrfFulfill: testnetVrf,
     chainId: 202601,
     roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
   } as Config;
