@@ -291,7 +291,7 @@ export function bootBDDAuthHelper(): BDDAuthHelper {
 // ── Redis-backed matchmaking factory ──────────────────────────────────
 
 /**
- * Boot a RedisMatchmakingQueue backed by ioredis-mock.
+ * Boot a RedisMatchmakingQueue backed by BDD mock Redis.
  * Uses dynamic import to avoid import.meta.url issues with CommonJS tsconfig.
  */
 export async function bootBDDRedisWorker(): Promise<{
@@ -402,12 +402,12 @@ export function buildHandlerDeps(bddWorker: BDDWorker): HandlerDeps {
 
 let _globalVault: TestableVault | null = null;
 
-/** Obtén la referencia global al vault (para step defs que no tienen acceso al worker). */
+/** Get the global vault reference (for step defs without worker access). */
 export function _getGlobalVault(): TestableVault | null {
   return _globalVault;
 }
 
-/** Registra la referencia global del vault (llamado desde bootBDDWorker). */
+/** Register the global vault reference (called from bootBDDWorker). */
 function _setGlobalVault(v: TestableVault): void {
   _globalVault = v;
 }
@@ -419,10 +419,10 @@ export function bootBDDVaultHelper(): BDDVaultFactory {
 }
 
 /**
- * Sincroniza el auth state (redisBalance, usdcBalance, inDuel, minWithdraw)
- * en el TestableVault. Se llama en el Before hook de hooks.ts para cada
- * escenario que use auth-deposit/withdraw BDD specs.
- */
+  * Sync the auth state (redisBalance, usdcBalance, inDuel, minWithdraw)
+  * into TestableVault. Called in the Before hook of hooks.ts for each
+  * scenario that uses auth-deposit/withdraw BDD specs.
+  */
 export function syncAuthToVault(
   vault: TestableVault,
   usdcBalance?: number,

@@ -1,11 +1,13 @@
 /**
- * PubSub test helpers — create mock Redis pub/sub pairs using ioredis-mock.
+ * PubSub test helpers — create mock Redis pub/sub pairs using the BDD
+ * mock Redis hub-module-level pub/sub.
  *
- * ioredis-mock shares pub/sub state between instances created in the same process,
- * enabling broadcast and per-player channels to work between publisher and subscriber.
+ * The module-level hub shares state between instances created in the same
+ * process, enabling broadcast and per-player channels to work between
+ * publisher and subscriber.
  */
+import { createBDDMockRedis } from '../../apps/worker/tests/bdd-mock-redis.js';
 import type { Redis as RedisClient } from 'ioredis';
-import Redis from 'ioredis-mock';
 
 export interface PubSubSetup {
   pub: RedisClient;
@@ -14,18 +16,15 @@ export interface PubSubSetup {
 }
 
 /**
- * Create a publisher/subscriber pair backed by ioredis-mock.
+ * Create a publisher/subscriber pair backed by the BDD mock Redis
+ * hub-module-level pub/sub system.
  * Both clients share the same in-memory store, so pub/sub works between them.
  *
- * NOTE: ioredis-mock does NOT require/connect — it works immediately.
- * Calling .connect() will throw "Redis is already connecting/connected".
+ * NOTE: createBDDMockRedis does NOT require/connect — it works immediately.
  */
 export async function createMockPubSubSetup(): Promise<PubSubSetup> {
-  const pub = new Redis();
-  const sub = new Redis();
-
-  // ioredis-mock is immediately ready — no connect() needed.
-  // Connect would throw "Redis is already connecting/connected".
+  const pub = createBDDMockRedis() as unknown as RedisClient;
+  const sub = createBDDMockRedis() as unknown as RedisClient;
 
   return {
     pub,

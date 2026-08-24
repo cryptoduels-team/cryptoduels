@@ -33,7 +33,7 @@ export interface DuelRecord {
 // ── TestableDuelState ────────────────────────────────────────────────────────
 
 export class TestableDuelState {
-  private readonly inner = new DuelStateManager();
+  private inner = new DuelStateManager();
 
   /** Next sequential bigint assigned to duels */
   private nextId = 1n;
@@ -170,10 +170,9 @@ export class TestableDuelState {
 
   /** Reset all state */
   reset(): void {
-    // Clear production state via public methods on DuelStateManager
-    for (const duel of this.inner.getActiveDuels()) {
-      this.inner.cancelDuel(duel.duelId.toString());
-    }
+    // Recreate the production manager — clears every duel/VRF entry without
+    // reaching into private fields. BDD scenarios get a pristine state.
+    this.inner = new DuelStateManager();
     this.stringToBigMap.clear();
     this.bigToStringMap.clear();
     this.nextId = 1n;

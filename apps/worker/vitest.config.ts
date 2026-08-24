@@ -10,7 +10,7 @@ export default defineConfig({
     pool: 'forks',
     environment: 'node',
     globals: false,
-    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'tests/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**', '**/*.wire.test.ts'],
     coverage: {
       provider: 'v8',

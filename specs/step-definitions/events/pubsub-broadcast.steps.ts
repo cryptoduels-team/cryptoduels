@@ -1,7 +1,7 @@
 /**
  * Pub/Sub Broadcast step definitions — Redis Pub/Sub multi-worker coordination.
  *
- * Production-first: uses ioredis-mock Redis + PubSubCoordinator + TestableSessionManager.
+ * Production-first: uses bdd-mock-redis pubsub + PubSubCoordinator + TestableSessionManager.
  * NO BDD fallback — every step exercises real code.
  *
  * Pattern: regex step defs matching plain-text feature steps.
@@ -33,8 +33,8 @@ function resolveAddress(addr: string): `0x${string}` {
 }
 
 /**
- * Create a pub/sub setup using ioredis-mock.
- * Shared in-memory store enables pub/sub between publisher and subscriber.
+ * Create a pub/sub setup using bdd-mock-redis (module-level hub).
+ * Shared in-memory hub enables pub/sub between publisher and subscriber.
  */
 async function createPubSubSetup(): Promise<{
   pub: Redis;
@@ -255,7 +255,7 @@ When(
 // ── Then ────────────────────────────────────────────────────────────
 
 Then(/ambos workers deberian recibir el evento de Redis$/, function (this: BDDWorld) {
-  // In ioredis-mock, both publisher and subscriber share the same mock store.
+  // In bdd-mock-redis, the module-level hub lets the publisher and subscriber share pub/sub state.
   // When pubsubBroadcastSent is true, the pub message was published to the
   // shared mock store and is available to any subscriber.
 
