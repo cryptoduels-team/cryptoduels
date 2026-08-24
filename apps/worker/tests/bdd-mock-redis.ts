@@ -289,7 +289,10 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
       if (!channelSubs.has(channel)) {
         channelSubs.set(channel, []);
       }
-      channelSubs.get(channel)!.push({
+      const subs = channelSubs.get(channel)!;
+      // Idempotent: never register the same instance twice on a channel.
+      if (subs.some((s) => s.instanceId === instanceId)) continue;
+      subs.push({
         instanceId,
         handler: (ch: string, msg: string) => {
           emit('message', ch, msg);
@@ -387,7 +390,7 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
     handler: (channel: string, message: string) => void,
   ): BDDMockRedis;
   function on(event: string, handler: (...args: unknown[]) => void): BDDMockRedis;
-  function on(event: string, handler: (...args: unknown[]) => void): BDDMockRedis {
+  function on(event: string, handler: (...args: any[]) => void): BDDMockRedis {
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
     eventHandlers.get(event)!.push(handler);
     return mock;
@@ -398,7 +401,7 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
     handler: (channel: string, message: string) => void,
   ): BDDMockRedis;
   function once(event: string, handler: (...args: unknown[]) => void): BDDMockRedis;
-  function once(event: string, handler: (...args: unknown[]) => void): BDDMockRedis {
+  function once(event: string, handler: (...args: any[]) => void): BDDMockRedis {
     const wrapper = (...args: unknown[]) => {
       handler(...args);
       const h = eventHandlers.get(event);
@@ -417,7 +420,7 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
     handler?: (channel: string, message: string) => void,
   ): BDDMockRedis;
   function off(event: string, handler?: (...args: unknown[]) => void): BDDMockRedis;
-  function off(event: string, handler?: (...args: unknown[]) => void): BDDMockRedis {
+  function off(event: string, handler?: (...args: any[]) => void): BDDMockRedis {
     if (!handler) {
       eventHandlers.delete(event);
       return mock;

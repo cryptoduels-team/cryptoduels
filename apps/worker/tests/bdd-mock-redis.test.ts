@@ -113,6 +113,24 @@ describe('BDDMockRedis — pub/sub module-level hub', () => {
       expect(received).toHaveLength(0);
     });
 
+    it('double subscribe is idempotent — one handler per instance per channel', async () => {
+      const redisA = createBDDMockRedis();
+      const redisB = createBDDMockRedis();
+
+      const received: string[] = [];
+      redisB.on('message', (_channel: string, message: string) => {
+        received.push(message);
+      });
+
+      await redisB.subscribe('ch');
+      await redisB.subscribe('ch');
+
+      await redisA.publish('ch', 'once only');
+
+      expect(received).toHaveLength(1);
+      expect(received[0]).toBe('once only');
+    });
+
     it('unsubscribe without channel argument unsubscribes from all channels', async () => {
       const redisA = createBDDMockRedis();
       const redisB = createBDDMockRedis();
