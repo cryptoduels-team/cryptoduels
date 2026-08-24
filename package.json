@@ -28,7 +28,7 @@
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
     "mutation:web": "pnpm --filter web run test:mutation",
     "type-check": "turbo run type-check",
-    "postinstall": "simple-git-hooks"
+    "postinstall": "node scripts/hooks/install-hooks.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/hooks/pre-commit.sh",
