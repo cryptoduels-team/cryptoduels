@@ -208,10 +208,12 @@ export const config = Object.freeze({
   })(),
 
   /**
-   * Require explicit opt-in to auto-fulfill VRF pending requests (testnet only).
-   * Default false -- fail-closed. Production uses on-chain async VRF fulfillment.
+   * Require explicit opt-in to auto-fulfill VRF pending requests via a
+   * QA/local coordinator that has fulfillPending() (default false -- fail-closed).
+   * The canonical VRF coordinators (mainnet and Saigon) do NOT have
+   * fulfillPending(); they resolve duels through on-chain async VRF.
    */
-  autoTestnetVrfFulfill: optional('VRF_AUTO_FULFILL', 'false') === 'true',
+  vrfAutoFulfillQa: optional('VRF_AUTO_FULFILL_QA', 'false') === 'true',
 
   // --- VRF timeout monitor ---
   /**
@@ -370,8 +372,8 @@ if (config.nodeEnv === 'production' && config.siweVerboseAuthLog) {
  * Operational warning -- `TESTNET_VRF_ADDRESS` in production is a footgun: the
  * canonical Saigon coordinator has no `fulfillPending()`, so any operator who
  * copied a testnet `.env` into prod would previously leave every VRF duel stuck
- * in `pending` (no winner, no prize). The fail-closed flag
- * (`autoTestnetVrfFulfill`, default false) already prevents the broken call,
+ * in `pending` (no winner, no prize). The fail-closed QA flag
+ * (`vrfAutoFulfillQa`, default false) already prevents the broken call,
  * but the worker should say so at startup instead of silently skipping it.
  * Mirrors the `bot:disabled_by_network_gate` and `config:siwe_verbose_in_prod_ignored`
  * audit pattern -- the WARN is the contract, no behavior change.
@@ -380,9 +382,9 @@ if (config.testnetVrfAddress) {
   logger.warn('config:testnet_vrf_address_set', {
     action: 'config:testnet_vrf_address_set',
     reason: 'testnetVrfAddress configured',
-    autoFulfill: config.autoTestnetVrfFulfill,
-    hint: config.autoTestnetVrfFulfill
-      ? 'VRF_AUTO_FULFILL=true -- fulfillPending() will run after createDuel.'
-      : 'VRF_AUTO_FULFILL=false (default) -- fulfillPending() is disabled. On-chain async VRF resolves duels.',
+    autoFulfill: config.vrfAutoFulfillQa,
+    hint: config.vrfAutoFulfillQa
+      ? 'VRF_AUTO_FULFILL_QA=true -- fulfillPending() will run after createDuel.'
+      : 'VRF_AUTO_FULFILL_QA=false (default) -- fulfillPending() is disabled. On-chain async VRF resolves duels.',
   });
 }

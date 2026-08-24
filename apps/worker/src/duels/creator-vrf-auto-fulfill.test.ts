@@ -1,19 +1,19 @@
 /**
- * G8: VRF auto-fulfill must require explicit opt-in flag (VRF_AUTO_FULFILL).
+ * G8: VRF auto-fulfill must require explicit opt-in flag (VRF_AUTO_FULFILL_QA).
  *
  * Current bug: `createDuel` activates the VRF lock + fulfillPending path
  * whenever cfg.testnetVrfAddress is truthy — even in production where the
  * coordinator address is set but fulfillPending() does not exist.
  *
- * Fix: add `autoTestnetVrfFulfill: boolean` to Config (default false).
- * Only when BOTH testnetVrfAddress is set AND autoTestnetVrfFulfill is true
+ * Fix: add `vrfAutoFulfillQa: boolean` to Config (default false).
+ * Only when BOTH testnetVrfAddress is set AND vrfAutoFulfillQa is true
  * should the VRF lock and fulfillPending be used.
  *
  * These tests write the DESIRED contract. They must FAIL (RED) because
  * the production creator.ts line 98 only checks testnetVrfAddress —
- * it does NOT check autoTestnetVrfFulfill.
+ * it does NOT check vrfAutoFulfillQa.
  *
- * Pattern: use `as unknown as Config` with autoTestnetVrfFulfill override
+ * Pattern: use `as unknown as Config` with vrfAutoFulfillQa override
  * because the field does not yet exist in the Config type.
  *
  * Timing note: createDuelInternal has an internal setTimeout(3_000).
@@ -47,7 +47,7 @@ function makeCfg(flags: { testnetVrf: boolean; autoFulfill?: boolean }): Config 
     vaultAddress: VAULT_ADDRESS,
     vrfAddress: VRF_ADDRESS,
     testnetVrfAddress: flags.testnetVrf ? TESTNET_VRF_ADDRESS : '',
-    autoTestnetVrfFulfill: flags.autoFulfill ?? false, // NEW FIELD
+    vrfAutoFulfillQa: flags.autoFulfill ?? false, // NEW FIELD
     chainId: 202601,
     roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
   } as unknown as Config;
@@ -132,9 +132,9 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     vi.useRealTimers();
   });
 
-  // ── RED-1: testnetVrfAddress set BUT autoTestnetVrfFulfill=false ──
+  // ── RED-1: testnetVrfAddress set BUT vrfAutoFulfillQa=false ──
 
-  it('G8.1 — testnetVrfAddress set BUT autoTestnetVrfFulfill=false → no fulfillPending', async () => {
+  it('G8.1 — testnetVrfAddress set BUT vrfAutoFulfillQa=false → no fulfillPending', async () => {
     const publicClient = createMockPublicClient();
     const walletClient = createMockWalletClient();
     let writeContractCalls = 0;
@@ -176,9 +176,9 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     expect(simulateCalls).not.toContain('fulfillPending');
   });
 
-  // ── GREEN/RED-2: autoTestnetVrfFulfill=true activates the VRF path ──
+  // ── GREEN/RED-2: vrfAutoFulfillQa=true activates the VRF path ──
 
-  it('G8.2 — testnetVrfAddress set AND autoTestnetVrfFulfill=true → VRF lock + fulfillPending activate', async () => {
+  it('G8.2 — testnetVrfAddress set AND vrfAutoFulfillQa=true → VRF lock + fulfillPending activate', async () => {
     const publicClient = createMockPublicClient();
     const walletClient = createMockWalletClient();
     let writeContractCalls = 0;
@@ -214,7 +214,7 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
 
     expect(hash).toBeTruthy();
 
-    // When autoTestnetVrfFulfill=true: expect createDuel + fulfillPending.
+    // When vrfAutoFulfillQa=true: expect createDuel + fulfillPending.
     // fulfillPending simulateContract MUST target the TESTNET VRF address.
     const fulfillOnTestnet = simulateCalls.filter(
       ({ fn, addr }) => fn === 'fulfillPending' && addr === TESTNET_VRF_ADDRESS,
@@ -226,7 +226,7 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
 
   // ── RED-3: skill games NEVER activate VRF regardless of flag ──
 
-  it('G8.3 — skill game (CHESS) never activates VRF even with autoTestnetVrfFulfill=true', async () => {
+  it('G8.3 — skill game (CHESS) never activates VRF even with vrfAutoFulfillQa=true', async () => {
     const publicClient = createMockPublicClient();
     const walletClient = createMockWalletClient();
     let writeContractCalls = 0;
@@ -258,9 +258,9 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     expect(writeContractCalls).toBe(1);
   });
 
-  // ── RED-4: serializes duels when autoTestnetVrfFulfill=true ──
+  // ── RED-4: serializes duels when vrfAutoFulfillQa=true ──
 
-  it('G8.4 — two duels with autoTestnetVrfFulfill=true → VRF lock serializes them', async () => {
+  it('G8.4 — two duels with vrfAutoFulfillQa=true → VRF lock serializes them', async () => {
     const executionOrder: string[] = [];
 
     const publicClient = createMockPublicClient({
@@ -315,7 +315,7 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     expect(hash1).toBeTruthy();
     expect(hash2).toBeTruthy();
 
-    // With autoTestnetVrfFulfill=true, duels must be serialized.
+    // With vrfAutoFulfillQa=true, duels must be serialized.
     // Expected exact write order: write:1 (createDuel A), write:2 (fulfillPending A),
     //                             write:3 (createDuel B), write:4 (fulfillPending B)
     const writes = executionOrder.filter((e) => e.startsWith('write:'));
@@ -324,9 +324,9 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     expect(executionOrder.indexOf('write:2')).toBeLessThan(executionOrder.indexOf('write:3'));
   });
 
-  // ── RED-5: concurrent duels with autoTestnetVrfFulfill=false → no serialization ──
+  // ── RED-5: concurrent duels with vrfAutoFulfillQa=false → no serialization ──
 
-  it('G8.5 — sequential duels with autoTestnetVrfFulfill=false → only 2 createDuel calls total', async () => {
+  it('G8.5 — sequential duels with vrfAutoFulfillQa=false → only 2 createDuel calls total', async () => {
     const publicClient = createMockPublicClient();
     const walletClient = createMockWalletClient();
     let writeContractCalls = 0;
