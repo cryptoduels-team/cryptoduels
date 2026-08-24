@@ -206,7 +206,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // createDuel and has ALREADY re-queued the player server-side
       // (compensate → addPlayer). Recover to 'searching' so the elapsed timer
       // resumes AND the server's retry (match:pending) is not dropped by
-      // their 'searching'-only phase guards.
+      // the 'searching'-only phase guards.
       //
       // Recovery applies ONLY from a PRE-MATCH phase ('pending').
       // Checking activeDuelId alone is insufficient: a player who cancelled

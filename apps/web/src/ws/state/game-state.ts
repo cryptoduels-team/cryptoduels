@@ -97,8 +97,8 @@ export const INITIAL_GAME_STATE: GameState = Object.freeze({
   duelResult: null,
   lastError: null,
   pendingGameStart: null,
-forceCancelledDuel: null,
-    pendingPongGameStart: null,
+  forceCancelledDuel: null,
+  pendingPongGameStart: null,
   pongOpponentDisconnect: null,
   lastDuelId: null,
 });
