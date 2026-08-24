@@ -170,9 +170,10 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
 
     expect(hash).toBeTruthy();
 
-    // RED: production calls fulfillPending because testnetVrfAddress is truthy.
     // DESIRED: only 1 writeContract call (createDuel), NO fulfillPending.
     expect(writeContractCalls).toBe(1);
+    // fulfillPending must never be simulated when the flag is off.
+    expect(simulateCalls).not.toContain('fulfillPending');
   });
 
   // ── GREEN/RED-2: autoTestnetVrfFulfill=true activates the VRF path ──
@@ -315,12 +316,12 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     expect(hash2).toBeTruthy();
 
     // With autoTestnetVrfFulfill=true, duels must be serialized.
-    // Expected: write:1 (createDuel A), write:2 (fulfillPending A),
-    //           write:3 (createDuel B), write:4 (fulfillPending B)
-    expect(executionOrder.length).toBeGreaterThanOrEqual(4);
-    const firstCreateBIdx = executionOrder.indexOf('write:3');
-    const lastFulfillAIdx = executionOrder.indexOf('write:2');
-    expect(lastFulfillAIdx).toBeLessThan(firstCreateBIdx);
+    // Expected exact write order: write:1 (createDuel A), write:2 (fulfillPending A),
+    //                             write:3 (createDuel B), write:4 (fulfillPending B)
+    const writes = executionOrder.filter((e) => e.startsWith('write:'));
+    expect(writes).toEqual(['write:1', 'write:2', 'write:3', 'write:4']);
+    // fulfillPending-A (write:2) must complete before createDuel-B (write:3) starts.
+    expect(executionOrder.indexOf('write:2')).toBeLessThan(executionOrder.indexOf('write:3'));
   });
 
   // ── RED-5: concurrent duels with autoTestnetVrfFulfill=false → no serialization ──
@@ -329,11 +330,19 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     const publicClient = createMockPublicClient();
     const walletClient = createMockWalletClient();
     let writeContractCalls = 0;
+    const simulateCalls: string[] = [];
 
     (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(
       async () => {
         writeContractCalls++;
         return `0x${writeContractCalls.toString(16).padStart(64, '0')}` as `0x${string}`;
+      },
+    );
+
+    (publicClient.simulateContract as ReturnType<typeof vi.fn>).mockImplementation(
+      async ({ functionName }: { functionName?: string }) => {
+        if (functionName) simulateCalls.push(functionName);
+        return { request: { to: VAULT_ADDRESS, data: '0x' } };
       },
     );
 
@@ -366,5 +375,7 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     // RED: production makes 4 calls (2 createDuel + 2 fulfillPending).
     // DESIRED: only 2 calls (2 createDuel, no fulfillPending ever).
     expect(writeContractCalls).toBe(2);
+    // fulfillPending must never be simulated when the flag is off.
+    expect(simulateCalls).not.toContain('fulfillPending');
   });
 });
