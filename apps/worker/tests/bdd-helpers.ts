@@ -37,7 +37,7 @@ import { InMemoryCheckpointStore } from '../src/infra/interfaces.js';
 import { MockPublicClient } from '../src/testing/mock-public-client.js';
 // ── BDD client helpers (viem mocks, tiers, players, SIWE stub) ────────────
 
-import { makePlayerFactory, mockPublicClient, mockWalletClient, _mockSiweVerifier } from './bdd-helpers-clients.js';
+import { makePlayerFactory, mockPublicClient, mockWalletClient, mockSiweVerifier } from './bdd-helpers-clients.js';
 import type { BDDPlayer } from './bdd-helpers-clients.js';
 
 /** Vault contract address — used by EventProcessor for ABI decoding */
@@ -54,7 +54,7 @@ export {
   mockPublicClient,
   mockWalletClient,
   resolveTierId,
-  _mockSiweVerifier,
+  mockSiweVerifier,
 } from './bdd-helpers-clients.js';
 
 // ── Re-exports for BDD step definitions ─────────────────────────────────────
@@ -305,7 +305,7 @@ export function buildHandlerDeps(bddWorker: BDDWorker): HandlerDeps {
   const redis = createBDDMockRedis();
   return {
     sessions: bddWorker.sessionManager as unknown as HandlerDeps['sessions'],
-    siweVerifier: _mockSiweVerifier(),
+    siweVerifier: mockSiweVerifier(),
     matchmaking: bddWorker.matchmaking,
     duelCreator: bddWorker.duelCreator,
     duelState: bddWorker.duelState as unknown as HandlerDeps['duelState'],

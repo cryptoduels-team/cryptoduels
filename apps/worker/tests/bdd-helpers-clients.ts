@@ -93,7 +93,7 @@ export function makePlayerFactory(): (tierId?: number, gameType?: GameType) => B
 import type { SiweVerifier } from '../src/auth/siwe.js';
 
 /** Create a SIWE verifier stub — satisfy SiweVerifier for handler deps. */
-export function _mockSiweVerifier(): SiweVerifier {
+export function mockSiweVerifier(): SiweVerifier {
   return {
     async verify(_messageStr: string, _signature: string, _expectedNonce: string) {
       return { success: true, address: ('0x' + '00'.repeat(20)) as `0x${string}` };

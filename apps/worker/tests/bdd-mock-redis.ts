@@ -1,14 +1,11 @@
 /**
- * BDD Mock Redis — factory that assembles command implementations
- * from `bdd-mock-redis-commands.ts` into a full `BDDMockRedis` instance.
+ * BDD Mock Redis — factory assembling command implementations from
+ * `bdd-mock-redis-commands.ts` into a `BDDMockRedis` instance.
  *
- * The store interfaces live here so test files can type the mock without
- * pulling in command implementations.
- *
- * Pub/Sub: module-level hub shared between instances (simulates ioredis-mock
- * in-process pub/sub cross-instance behavior). Each instance registers its
- * own handler set keyed by instance identity; publish fires all handlers
- * registered for the target channel.
+ * Pub/Sub hub lives in bdd-mock-redis-pubsub.ts (module-level Map shared
+ * between instances).  EventEmitter helpers are defined inline below; their
+ * implementation params use `any` to satisfy TypeScript's contravariance
+ * rules for intersection-overload types (BDDMockRedis overload check).
  *
  * Pattern: factory function returning a plain object conforming to BDDMockRedis.
  */
@@ -46,6 +43,7 @@ import {
   cmdZrevrank,
   cmdZscore,
 } from './bdd-mock-redis-commands.js';
+import { createPubSubHub } from './bdd-mock-redis-pubsub.js';
 
 export interface BDDMockRedisStore {
   strings: Map<string, string>;
@@ -55,16 +53,11 @@ export interface BDDMockRedisStore {
   ttls: Map<string, number>;
 }
 
-/** Per-subscriber entry on the module-level pub/sub hub. */
-interface ChannelSub {
-  instanceId: number;
-  handler: (channel: string, message: string) => void;
+export interface BDDPipeline {
+  exec: () => Promise<Array<[null, unknown] | [Error, null]>>;
+  readonly length: number;
+  [method: string]: unknown;
 }
-
-/** Module-level pub/sub hub: channel → per-instance subscriber entries. */
-const channelSubs = new Map<string, ChannelSub[]>();
-
-let _instanceCounter = 0;
 
 export interface BDDMockRedis {
   readonly _store: BDDMockRedisStore;
@@ -131,17 +124,9 @@ export interface BDDMockRedis {
     duelKeyPrefix: string,
   ) => Promise<string[]>;
   atomicClearDuel: (induelKey: string, address: string, duelKeyPrefix: string) => Promise<number>;
-
-  // Pub/sub methods (module-level hub)
   subscribe: (...channels: string[]) => Promise<number>;
   unsubscribe: (channel?: string) => Promise<number>;
   publish: (channel: string, message: string) => Promise<number>;
-}
-
-export interface BDDPipeline {
-  exec: () => Promise<Array<[null, unknown] | [Error, null]>>;
-  readonly length: number;
-  [method: string]: unknown;
 }
 
 interface MockRedisOptions {
@@ -217,12 +202,17 @@ function createRealPipeline(methods: Record<string, unknown>): BDDPipeline {
   });
 }
 
+// ── Factory ─────────────────────────────────────────────────────────
+
+let _instanceCounter = 0;
+
 export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   const store = createStore(options);
   const eventHandlers = new Map<string, Array<(...args: unknown[]) => void>>();
-
-  // Unique instance identity for pub/sub subscriber isolation
   const instanceId = ++_instanceCounter;
+  const hub = createPubSubHub();
+
+  // ── Atomic commands ──────────────────────────────────────────────
 
   const get = async (key: string): Promise<string | null> => cmdGet(store, key);
   const set = async (key: string, value: string, ...args: unknown[]): Promise<string> => {
@@ -278,131 +268,46 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   const scan = async (cursor: string, ...args: unknown[]): Promise<[string, string[]]> =>
     cmdScan(store, cursor, ...args);
 
-  // ── Pub/Sub hub methods ────────────────────────────────────────────
+  // ── Pub/Sub hub (module-level via bdd-mock-redis-pubsub.ts) ──────
 
-  /**
-   * Subscribe to one or more channels on the module-level hub.
-   * Returns the number of channels subscribed.
-   */
-  const subscribe = async (...channels: string[]): Promise<number> => {
-    for (const channel of channels) {
-      if (!channelSubs.has(channel)) {
-        channelSubs.set(channel, []);
-      }
-      const subs = channelSubs.get(channel)!;
-      // Idempotent: never register the same instance twice on a channel.
-      if (subs.some((s) => s.instanceId === instanceId)) continue;
-      subs.push({
-        instanceId,
-        handler: (ch: string, msg: string) => {
-          emit('message', ch, msg);
-        },
-      });
-    }
-    return channels.length;
-  };
+  const subscribe = async (...channels: string[]): Promise<number> =>
+    hub.subscribe(instanceId, channels, (_event, channel, message) => emit('message', channel, message));
 
-  /**
-   * Unsubscribe from a channel, or all channels if no argument.
-   * Returns the number of subscriptions removed.
-   */
-  const unsubscribe = async (channel?: string): Promise<number> => {
-    if (channel) {
-      const subs = channelSubs.get(channel);
-      if (subs) {
-        const before = subs.length;
-        const filtered = subs.filter((s) => s.instanceId !== instanceId);
-        channelSubs.set(channel, filtered);
-        return before - filtered.length;
-      }
-    } else {
-      // Unsubscribe from all: remove this instance's entries everywhere
-      let removed = 0;
-      for (const [ch, subs] of channelSubs) {
-        const filtered = subs.filter((s) => s.instanceId !== instanceId);
-        removed += subs.length - filtered.length;
-        if (filtered.length === 0) {
-          channelSubs.delete(ch);
-        } else {
-          channelSubs.set(ch, filtered);
-        }
-      }
-      return removed;
-    }
-    return 0;
-  };
+  const unsubscribe = async (channel?: string): Promise<number> =>
+    hub.unsubscribe(instanceId, channel);
 
-  /**
-   * Publish a message to a channel on the module-level hub.
-   * Returns the number of subscribers that received the message.
-   */
-  const publish = async (channel: string, message: string): Promise<number> => {
-    const subs = channelSubs.get(channel);
-    if (!subs || subs.length === 0) return 0;
-    for (const sub of subs) {
-      sub.handler(channel, message);
-    }
-    return subs.length;
-  };
+  const publish = async (channel: string, message: string): Promise<number> =>
+    hub.publish(channel, message);
+
+  // ── Pipeline ─────────────────────────────────────────────────────
 
   let _pipelineNesting = 0;
   const pipeline = (): BDDPipeline => {
     _pipelineNesting++;
     try {
       return createRealPipeline({
-        get,
-        set,
-        getdel,
-        del,
-        exists,
-        incr,
-        expire,
-        ttl,
-        hget,
-        hset,
-        hgetall,
-        hdel,
-        hexists,
-        zadd,
-        zrem,
-        zcard,
-        zscore,
-        zincrby,
-        zpopmin,
-        zrevrange,
-        zrevrank,
-        zrangebyscore,
-        sadd,
-        srem,
-        sismember,
-        scard,
-        scan,
-        flushall,
-        flushdb,
+        get, set, getdel, del, exists, incr, expire, ttl, hget, hset,
+        hgetall, hdel, hexists, zadd, zrem, zcard, zscore, zincrby,
+        zpopmin, zrevrange, zrevrank, zrangebyscore, sadd, srem,
+        sismember, scard, scan, flushall, flushdb,
       } as unknown as Record<string, unknown>);
     } finally {
       _pipelineNesting--;
     }
   };
 
-  function on(
-    event: 'message',
-    handler: (channel: string, message: string) => void,
-  ): BDDMockRedis;
-  function on(event: string, handler: (...args: unknown[]) => void): BDDMockRedis;
+  // ── EventEmitter ─────────────────────────────────────────────────
+  // Implementation params use `any` to satisfy TypeScript's contravariance
+  // rules for intersection-overload types (BDDMockRedis interface).
+
   function on(event: string, handler: (...args: any[]) => void): BDDMockRedis {
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
     eventHandlers.get(event)!.push(handler);
-    return mock;
+    return mock as any;
   }
 
-  function once(
-    event: 'message',
-    handler: (channel: string, message: string) => void,
-  ): BDDMockRedis;
-  function once(event: string, handler: (...args: unknown[]) => void): BDDMockRedis;
   function once(event: string, handler: (...args: any[]) => void): BDDMockRedis {
-    const wrapper = (...args: unknown[]) => {
+    const wrapper = (...args: any[]) => {
       handler(...args);
       const h = eventHandlers.get(event);
       if (h) {
@@ -412,51 +317,33 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
     };
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
     eventHandlers.get(event)!.push(wrapper);
-    return mock;
+    return mock as any;
   }
 
-  function off(
-    event: 'message',
-    handler?: (channel: string, message: string) => void,
-  ): BDDMockRedis;
-  function off(event: string, handler?: (...args: unknown[]) => void): BDDMockRedis;
   function off(event: string, handler?: (...args: any[]) => void): BDDMockRedis {
-    if (!handler) {
-      eventHandlers.delete(event);
-      return mock;
-    }
+    if (!handler) { eventHandlers.delete(event); return mock as any; }
     const h = eventHandlers.get(event);
     if (h) {
       const i = h.indexOf(handler);
       if (i >= 0) h.splice(i, 1);
     }
-    return mock;
+    return mock as any;
   }
 
-  function emit(event: string, ...args: unknown[]): boolean {
+  function emit(event: string, ...args: unknown[]) {
     const handlers = eventHandlers.get(event);
-    if (handlers) {
-      for (const h of handlers) {
-        h(...args);
-      }
-    }
+    if (handlers) { for (const h of handlers) { h(...args); } }
     return true;
   }
+
+  // ── Misc commands ────────────────────────────────────────────────
 
   const ping = async (): Promise<string> => 'PONG';
   const quit = async (): Promise<string> => 'OK';
   const disconnect = async (): Promise<void> => undefined;
   const flushall = async (): Promise<string> => {
     cmdFlushall(store);
-    // Clear pub/sub hub subscribers for this instance (test isolation)
-    for (const [ch, subs] of channelSubs) {
-      const filtered = subs.filter((s) => s.instanceId !== instanceId);
-      if (filtered.length === 0) {
-        channelSubs.delete(ch);
-      } else {
-        channelSubs.set(ch, filtered);
-      }
-    }
+    hub.flushSubscribers(instanceId);
     return 'OK';
   };
   const flushdb = flushall;
@@ -467,91 +354,37 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   ): void => {};
 
   const atomicAddPlayer = async (
-    playerKey: string,
-    induelKey: string,
-    queueKey: string,
-    joinedAt: string,
-    tierId: string,
-    gameType: string,
-    address: string,
-    ttl: string,
+    playerKey: string, induelKey: string, queueKey: string,
+    joinedAt: string, tierId: string, gameType: string,
+    address: string, ttl: string,
   ): Promise<[number, number | string]> =>
-    cmdAtomicAddPlayer(
-      store,
-      playerKey,
-      induelKey,
-      queueKey,
-      joinedAt,
-      tierId,
-      gameType,
-      address,
-      ttl,
-    );
+    cmdAtomicAddPlayer(store, playerKey, induelKey, queueKey, joinedAt, tierId, gameType, address, ttl);
 
   const atomicPair = async (
-    queueKey: string,
-    induelKey: string,
-    _tierId: string,
-    _gameType: string,
-    playerKeyPrefix: string,
-    duelKeyPrefix: string,
+    queueKey: string, induelKey: string, _tierId: string, _gameType: string,
+    playerKeyPrefix: string, duelKeyPrefix: string,
   ): Promise<string[]> => {
     const result = cmdAtomicPair(store, queueKey, induelKey, playerKeyPrefix, duelKeyPrefix);
     return result ?? [];
   };
 
   const atomicClearDuel = async (
-    induelKey: string,
-    address: string,
-    duelKeyPrefix: string,
+    induelKey: string, address: string, duelKeyPrefix: string,
   ): Promise<number> => cmdAtomicClearDuel(store, induelKey, address, duelKeyPrefix);
+
+  // ── Assemble mock ────────────────────────────────────────────────
 
   const mock: BDDMockRedis = {
     _store: store,
-    get,
-    set,
-    getdel,
-    del,
-    exists,
-    incr,
-    expire,
-    ttl,
-    hget,
-    hset,
-    hgetall,
-    hdel,
-    hexists,
-    zadd,
-    zrem,
-    zcard,
-    zscore,
-    zincrby,
-    zpopmin,
-    zrevrange,
-    zrevrank,
-    zrangebyscore,
-    sadd,
-    srem,
-    sismember,
-    scard,
-    scan,
-    pipeline,
-    on,
-    once,
-    off,
-    emit,
-    ping,
-    quit,
-    disconnect,
-    flushall,
-    flushdb,
-    defineCommand,
-    atomicAddPlayer,
-    atomicPair,
-    atomicClearDuel,
-    subscribe,
-    unsubscribe,
-    publish,
+    get, set, getdel, del, exists, incr, expire, ttl,
+    hget, hset, hgetall, hdel, hexists,
+    zadd, zrem, zcard, zscore, zincrby, zpopmin,
+    zrevrange, zrevrank, zrangebyscore,
+    sadd, srem, sismember, scard, scan,
+    pipeline, on, once, off, emit,
+    ping, quit, disconnect, flushall, flushdb,
+    defineCommand, atomicAddPlayer, atomicPair, atomicClearDuel,
+    subscribe, unsubscribe, publish,
   };
 
   return mock;

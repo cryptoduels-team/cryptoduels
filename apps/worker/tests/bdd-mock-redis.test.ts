@@ -7,7 +7,7 @@ describe('BDDMockRedis — pub/sub module-level hub', () => {
   });
 
   describe('publish', () => {
-    it('returns 0 when no subscribers on the channel', () => {
+    it('returns 0 when no subscribers on the channel', async () => {
       const redis = createBDDMockRedis();
 
       expect(redis.publish).toBeDefined();
@@ -15,7 +15,7 @@ describe('BDDMockRedis — pub/sub module-level hub', () => {
 
       const result = redis.publish('channel:x', 'hello');
 
-      expect(result).resolves.toBe(0);
+      await expect(result).resolves.toBe(0);
     });
   });
 
