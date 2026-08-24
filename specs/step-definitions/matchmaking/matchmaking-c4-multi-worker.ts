@@ -90,7 +90,7 @@ When(
   async function (this: BDDWorld, eventType: string, channel: string) {
     // Exercises the pub/sub broadcast code path.
     // In production: pubsub.publish(channel, matchEvent).
-    // In BDD mock: ioredis-mock handles publish internally.
+    // In BDD mock: bdd-mock-redis handles publish via the module-level hub.
     await ensureRedisWorker(this);
     const mm = this.state.worker!.matchmaking as any;
     if (mm.redis && typeof mm.redis.publish === 'function') {
@@ -370,7 +370,7 @@ Then(
 
 Then('los workers secundarios reciben la notificacion pub/sub', function (this: BDDWorld) {
   // The pub/sub broadcast is recorded via wsMessages and state flags.
-  // With ioredis-mock, subscribe/publish works in-memory so we verify the event was captured.
+  // With bdd-mock-redis, subscribe/publish works in-memory so we verify the event was captured.
   if (this.state.lastErrorCode === 'PUBSUB_FAILED') {
     throw new Error('Pub/sub broadcast failed');
   }

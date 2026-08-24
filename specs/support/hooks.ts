@@ -3,7 +3,7 @@
  *
  * Before (tags @bdd, @c1..@c6): resets state, boots the BDD worker.
  * Before (tags @auth-siwe): boots the auth SIWE helper with real NonceManager.
- * Before (tags @redis): boots RedisMatchmakingQueue with ioredis-mock.
+ * Before (tags @redis): boots RedisMatchmakingQueue with BDD mock Redis.
  * Before (tags @fake-timers): installs vi.useFakeTimers() for timeout scenarios.
  * After  (same tags): best-effort cleanup with 30s timeout.
  */
@@ -268,7 +268,8 @@ Before({ tags: '@chess', timeout: 30_000 }, async function (this: BDDWorld) {
 });
 
 /**
- * Redis matchmaking hook — boots RedisMatchmakingQueue with ioredis-mock for @redis scenarios.
+ * Redis matchmaking hook — boots RedisMatchmakingQueue with BDD mock Redis
+ * for @redis scenarios.
  * Runs AFTER the main @bdd hook (which boots the in-memory worker).
  * Replaces worker.matchmaking with the Redis-backed implementation.
  */

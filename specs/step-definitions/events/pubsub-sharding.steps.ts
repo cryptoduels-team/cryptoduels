@@ -1,7 +1,7 @@
 /**
  * Pub/Sub Sharding step definitions — Redis Pub/Sub per-player channel targeting.
  *
- * Production-first: uses ioredis-mock Redis + PubSubCoordinator per-player channels.
+ * Production-first: uses imported bdd-mock-redis pub/sub + PubSubCoordinator per-player channels.
  * NO BDD fallback — every step exercises real code.
  *
  * Pattern: regex step defs matching plain-text feature steps.
@@ -31,8 +31,8 @@ function resolveAddress(addr: string): `0x${string}` {
 }
 
 /**
- * Create a pub/sub setup using ioredis-mock.
- * Shared in-memory store enables pub/sub between publisher and subscriber.
+ * Create a pub/sub setup using bdd-mock-redis (module-level hub).
+ * Shared in-memory hub enables pub/sub between publisher and subscriber.
  */
 async function createPubSubSetup(): Promise<{
   pub: Redis;
