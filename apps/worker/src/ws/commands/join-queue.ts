@@ -14,6 +14,7 @@ import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { DuelStatus, GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { logger } from '../../logger.js';
+import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { QUEUE_KEY } from '../../matchmaking/redis-queue-keys.js';
@@ -118,12 +119,15 @@ async function doJoinQueue(
   const tier = TIERS.find((t) => t.id === tierId);
   if (tier) {
     try {
-      const balance = await deps.publicClient.readContract({
-        address: deps.config.vaultAddress as `0x${string}`,
-        abi: vaultAbi,
-        functionName: 'balances',
-        args: [ws.address as `0x${string}`],
-      });
+      const balance = await withAbortTimeout(
+        deps.publicClient.readContract({
+          address: deps.config.vaultAddress as `0x${string}`,
+          abi: vaultAbi,
+          functionName: 'balances',
+          args: [ws.address as `0x${string}`],
+        }),
+        3_000,
+      );
       if ((balance as bigint) < tier.entryAmount) {
         sendError(ws, 'INSUFFICIENT_BALANCE');
         return;
