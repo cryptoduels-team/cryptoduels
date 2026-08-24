@@ -31,7 +31,7 @@ export function makeCfg(overrides?: Partial<Config>): Config {
     vaultAddress: VAULT_ADDRESS,
     vrfAddress: VRF_ADDRESS,
     testnetVrfAddress: '',
-    autoTestnetVrfFulfill: false,
+    vrfAutoFulfillQa: false,
     chainId: 2020,
     roninRpcUrl: 'https://rpc.example.com',
     ...overrides,

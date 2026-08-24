@@ -125,7 +125,7 @@ describe('DuelCreator', () => {
           .mockResolvedValue({ status: 'success', blockNumber: 100n }),
       });
       const walletClient = makeWalletClient();
-      const cfg = makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS, autoTestnetVrfFulfill: true });
+      const cfg = makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS, vrfAutoFulfillQa: true });
       const nonceQueue = makeNonceQueue();
 
       const creator = new DuelCreator(

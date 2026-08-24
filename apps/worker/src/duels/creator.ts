@@ -95,7 +95,7 @@ export class DuelCreator {
 
     // @security On testnet, serialize the entire create + receipt + fulfillPending
     // sequence to prevent VRF pending request interleaving between consecutive duels.
-    if (this.cfg.testnetVrfAddress && this.cfg.autoTestnetVrfFulfill) {
+    if (this.cfg.testnetVrfAddress && this.cfg.vrfAutoFulfillQa) {
       const release = await this.acquireVrfLock();
       try {
         logger.debug('vrf:lock_acquired', { action: 'vrf_lock', player1, player2 });
@@ -175,7 +175,7 @@ export class DuelCreator {
     // On testnet, the VRF coordinator stores pending requests instead of
     // fulfilling synchronously (to avoid reentrancy with nonReentrant on createDuel).
     // We must call fulfillPending() in a separate tx to trigger the VRF callback.
-    if (this.cfg.testnetVrfAddress && this.cfg.autoTestnetVrfFulfill && !isSkillGame(gameType)) {
+    if (this.cfg.testnetVrfAddress && this.cfg.vrfAutoFulfillQa && !isSkillGame(gameType)) {
       await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
       // Wait for block propagation — fulfillPending needs the pending request visible.
       await new Promise((r) => setTimeout(r, 3_000));
