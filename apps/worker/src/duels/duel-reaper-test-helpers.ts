@@ -16,6 +16,7 @@ export function defaultConfig() {
     reaperInstantTimeoutMs: 30_000,
     reaperSkillTimeoutMs: 120_000,
     reaperEmergencyTimeoutBlocks: 100,
+    reaperVrfTimeoutBlocks: 60,
     vaultAddress: VAULT,
   };
 }

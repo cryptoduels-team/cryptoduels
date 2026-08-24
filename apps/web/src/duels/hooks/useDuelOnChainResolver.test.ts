@@ -127,6 +127,7 @@ interface DefaultParamsOverrides {
   tierConfig?: TierConfig | undefined;
   tierAmount?: string;
   onResolved?: import('vitest').Mock<OnResolvedFn>;
+  onTimeout?: () => void;
 }
 
 function makeDefaultParams(overrides: DefaultParamsOverrides = {}) {
@@ -143,6 +144,7 @@ function makeDefaultParams(overrides: DefaultParamsOverrides = {}) {
     tierConfig: overrides.tierConfig ?? TIER_CFG,
     tierAmount: overrides.tierAmount ?? '5.00',
     onResolved: overrides.onResolved ?? vi.fn<OnResolvedFn>(),
+    onTimeout: overrides.onTimeout,
   };
 }
 
@@ -625,5 +627,164 @@ describe('useDuelOnChainResolver', () => {
     expect(payload.result.entryAmount).toBe('5.00');
     // Fee: formatUnits(400000n, 6) = "0.4"
     expect(payload.result.feeAmount).toBe('0.4');
+  });
+
+  // ── Poll timeout fix (NEW — should RED) ──
+
+  /**
+   * POLL-TIMEOUT.1 — polling fallback stops after RESOLVE_POLL_TIMEOUT_MS
+   * and calls `onTimeout` when the duel never resolves on-chain.
+   *
+   * This test MUST RED: the hook does not have:
+   *   - RESOLVE_POLL_TIMEOUT_MS constant
+   *   - onTimeout callback prop
+   *   - start timestamp tracking in the polling effect
+   *
+   * The current code polls indefinitely if `status === ACTIVE (pending)`.
+   */
+  it('poll timeout — stops polling after RESOLVE_POLL_TIMEOUT_MS and calls onTimeout', async () => {
+    vi.useFakeTimers();
+    const onResolved = vi.fn<OnResolvedFn>();
+    const onTimeout = vi.fn();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const client = makeMockClient();
+    // Always return ACTIVE (status=1, which classifyDuelStatus returns 'pending')
+    (client.readContract as ReturnType<typeof vi.fn>).mockReturnValue(makeDuelTuple(1));
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onResolved,
+      onTimeout,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Advance past initial delay + multiple poll ticks
+    await act(async () => {
+      vi.advanceTimersByTime(10_000); // initial delay
+      vi.advanceTimersByTime(15_000); // 5 poll intervals at 3s each = 15s
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Should NOT have resolved
+    expect(onResolved).not.toHaveBeenCalled();
+
+    // Advance past the poll timeout (default RESOLVE_POLL_TIMEOUT_MS = 120_000 / 2 min)
+    // Total: 10s delay + 2min = 130s → we've been polling past timeout
+    await act(async () => {
+      vi.advanceTimersByTime(120_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // onTimeout must be called — it exits the UI from "Resolviendo…" loop
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    // Polling must have stopped — no more readContract calls after timeout
+    // (the exact count depends on implementation; we verify at least
+    //  one read happened and onTimeout was called)
+    expect(client.readContract).toHaveBeenCalled();
+  });
+
+  /**
+   * POLL-TIMEOUT.2 — polling resolves normally before timeout.
+   * Regression guard: the existing polling behavior must continue to work.
+   */
+  it('poll — resolves normally before timeout, onTimeout is not called', async () => {
+    vi.useFakeTimers();
+    const onResolved = vi.fn<OnResolvedFn>();
+    const onTimeout = vi.fn();
+
+    const client = makeMockClient({
+      readContractSequence: [
+        makeDuelTuple(1), // first poll: ACTIVE
+        makeDuelTuple(2), // second poll: RESOLVED
+        makeDuelTuple(2), // extra for fetchAndResolveDuel
+      ],
+    });
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onResolved,
+      onTimeout,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Advance past initial delay + first poll
+    await act(async () => {
+      vi.advanceTimersByTime(13_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // No resolution yet
+    expect(onResolved).not.toHaveBeenCalled();
+
+    // Advance to second poll — status=2 (resolved)
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Resolved normally
+    expect(client.getContractEvents).toHaveBeenCalled();
+    expect(onResolved).toHaveBeenCalledTimes(1);
+    // Timeout must NOT be called
+    expect(onTimeout).not.toHaveBeenCalled();
+  });
+
+  /**
+   * POLL-TIMEOUT.3 — onTimeout stops the poll interval.
+   * After calling onTimeout, no more readContract or getContractEvents calls.
+   */
+it('poll timeout — onTimeout clears the poll interval, no more calls after', async () => {
+    vi.useFakeTimers();
+    const onResolved = vi.fn<OnResolvedFn>();
+    const onTimeout = vi.fn();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const client = makeMockClient();
+    // Mock readContract to always return ACTIVE — timeout fires before resolution
+    (client.readContract as ReturnType<typeof vi.fn>).mockReturnValue(makeDuelTuple(1));
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onResolved,
+      onTimeout,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Advance past initial delay + multiple poll ticks
+    await act(async () => {
+      vi.advanceTimersByTime(10_000); // initial delay
+      vi.advanceTimersByTime(15_000); // 5 poll intervals at 3s each = 15s
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Should NOT have resolved
+    expect(onResolved).not.toHaveBeenCalled();
+
+    // Advance past the poll timeout
+    await act(async () => {
+      vi.advanceTimersByTime(120_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+
+    const callsBeforeTimeout = client.readContract.mock.calls.length;
+
+    // Advance well beyond timeout — polling should be dead
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // No additional readContract calls after timeout
+    expect(client.readContract.mock.calls.length).toBe(callsBeforeTimeout);
+    expect(client.getContractEvents).not.toHaveBeenCalled();
   });
 });

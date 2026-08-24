@@ -57,6 +57,7 @@ export class DuelReaper {
       | 'reaperInstantTimeoutMs'
       | 'reaperSkillTimeoutMs'
       | 'reaperEmergencyTimeoutBlocks'
+      | 'reaperVrfTimeoutBlocks'
       | 'vaultAddress'
     >,
   ) {
@@ -70,12 +71,15 @@ export class DuelReaper {
       reaperInstantTimeoutMs,
       reaperSkillTimeoutMs,
       reaperEmergencyTimeoutBlocks,
+      reaperVrfTimeoutBlocks,
     } = this.config;
     if (reaperIntervalMs <= 0) throw new Error('reaperIntervalMs must be positive');
     if (reaperInstantTimeoutMs <= 0) throw new Error('reaperInstantTimeoutMs must be positive');
     if (reaperSkillTimeoutMs <= 0) throw new Error('reaperSkillTimeoutMs must be positive');
     if (reaperEmergencyTimeoutBlocks <= 0)
       throw new Error('reaperEmergencyTimeoutBlocks must be positive');
+    if (reaperVrfTimeoutBlocks <= 0)
+      throw new Error('reaperVrfTimeoutBlocks must be positive');
     if (reaperIntervalMs >= reaperInstantTimeoutMs) {
       logger.warn('reaper:config_warn', {
         action: 'duel:reaper_config_warn',
@@ -239,6 +243,23 @@ export class DuelReaper {
           });
           return await this.attemptEmergencyCancel(duel, duelIdStr, now);
         }
+      }
+
+      // VRF callback timeout — instant games with a filled VRF request hash
+      // that never got fulfilled. This is the fast path to break the
+      // "Resolviendo on-chain…" frontend loop (~2 min instead of 10).
+      if (blocksElapsed >= BigInt(this.config.reaperVrfTimeoutBlocks)) {
+        logger.warn('reaper:vrf_callback_timeout', {
+          action: 'duel:reaper_cancel',
+          duelId: duelIdStr,
+          gameType: duel.gameType,
+          player1: duel.player1,
+          player2: duel.player2,
+          ageMs,
+          blocksElapsed: blocksElapsed.toString(),
+          vrfTimeoutBlocks: this.config.reaperVrfTimeoutBlocks,
+        });
+        return await this.attemptEmergencyCancel(duel, duelIdStr, now);
       }
 
       // Check if enough blocks have elapsed for on-chain emergency cancel

@@ -64,6 +64,11 @@ export interface UseDuelOnChainResolverParams {
    */
   onCancelled?: () => void;
   /**
+   * Called when the polling fallback exceeds the maximum wait time without
+   * seeing a terminal on-chain state. Exits the "Resolviendo…" loop.
+   */
+  onTimeout?: () => void;
+  /**
    * `duelId` from the global WS `duel:force_cancelled` signal, or null. When it
    * matches the active duel, fires `onCancelled` immediately — the fast path
    * ahead of the on-chain poll. Routed through the hook (not a component
