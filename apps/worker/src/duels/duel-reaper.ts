@@ -243,23 +243,25 @@ export class DuelReaper {
           });
           return await this.attemptEmergencyCancel(duel, duelIdStr, now);
         }
-      }
 
-      // VRF callback timeout — instant games with a filled VRF request hash
-      // that never got fulfilled. This is the fast path to break the
-      // "Resolviendo on-chain…" frontend loop (~2 min instead of 10).
-      if (blocksElapsed >= BigInt(this.config.reaperVrfTimeoutBlocks)) {
-        logger.warn('reaper:vrf_callback_timeout', {
-          action: 'duel:reaper_cancel',
-          duelId: duelIdStr,
-          gameType: duel.gameType,
-          player1: duel.player1,
-          player2: duel.player2,
-          ageMs,
-          blocksElapsed: blocksElapsed.toString(),
-          vrfTimeoutBlocks: this.config.reaperVrfTimeoutBlocks,
-        });
-        return await this.attemptEmergencyCancel(duel, duelIdStr, now);
+        // VRF callback timeout — instant games with a filled VRF request hash
+        // that never got fulfilled. This is the fast path to break the
+        // "Resolviendo on-chain…" frontend loop (~2 min instead of 10).
+        // Skill games resolve via their own engine, not VRF — only instant
+        // games that depend on the VRF callback get this earlier cancel.
+        if (blocksElapsed >= BigInt(this.config.reaperVrfTimeoutBlocks)) {
+          logger.warn('reaper:vrf_callback_timeout', {
+            action: 'duel:reaper_cancel',
+            duelId: duelIdStr,
+            gameType: duel.gameType,
+            player1: duel.player1,
+            player2: duel.player2,
+            ageMs,
+            blocksElapsed: blocksElapsed.toString(),
+            vrfTimeoutBlocks: this.config.reaperVrfTimeoutBlocks,
+          });
+          return await this.attemptEmergencyCancel(duel, duelIdStr, now);
+        }
       }
 
       // Check if enough blocks have elapsed for on-chain emergency cancel
