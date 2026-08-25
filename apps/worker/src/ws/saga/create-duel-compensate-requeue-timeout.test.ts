@@ -1,16 +1,12 @@
 /**
- * Create Duel Saga — compensate() onRequeuedTimeout tests (RED).
+ * Create Duel Saga — compensate() onRequeuedTimeout tests.
  *
- * These tests VERIFY THAT `onRequeuedTimeout` IS CALLED after each successful
- * `addPlayer` in the compensation path. They must FAIL with the current codebase
- * because SagaDeps has no `onRequeuedTimeout` field yet.
+ * These tests verify that `onRequeuedTimeout` is called after each successful
+ * `addPlayer` in the compensation path. Since the fix, SagaDeps carries the
+ * optional `onRequeuedTimeout` callback.
  *
  * Bug H2: compensate() re-enqueues players but never rearracks the queue timeout,
  * violating the anti-starvation invariant (matchmaking-engine §15).
- *
- * Expected failures (RED):
- *   - TS2339 / TS2345: 'onRequeuedTimeout' does not exist on type 'SagaDeps'
- *   - Runtime: deps.onRequeuedTimeout is not a function (if type checked away)
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -20,7 +16,28 @@ import type { HandlerDeps } from '../handlers.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 import { compensate } from './create-duel-compensate.js';
 
-describe('compensate — onRequeuedTimeout after addPlayer (H2 / RED)', () => {
+/**
+ * Mock `addPlayer` on the in-memory queue so the first call delegates to the real
+ * implementation and every subsequent call fails. Used to simulate a partial
+ * requeue (p1 succeeds, p2 fails).
+ */
+function makePartialRequeueQueue() {
+  const queue = new MatchmakingQueue();
+  const realAddPlayer = queue.addPlayer.bind(queue);
+  let calls = 0;
+  queue.addPlayer = vi.fn(async (addr, tier, game) => {
+    calls++;
+    if (calls === 1) return realAddPlayer(addr, tier, game);
+    return {
+      success: false,
+      errorCode: 'ALREADY_IN_DUEL',
+      errorMessage: 'simulated fail',
+    } as const;
+  });
+  return queue;
+}
+
+describe('compensate — onRequeuedTimeout after addPlayer (H2)', () => {
   /**
    * REQ.1 — Both players requeued successfully: onRequeuedTimeout called for p1 AND p2.
    *
@@ -54,7 +71,7 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2 / RED)', () => {
    * Failure mode: callback not called at all → player stranded in queue with no timer.
    */
   it('REQ.2 — partial requeue (p1 success, p2 fail) → onRequeuedTimeout called ONLY for p1', async () => {
-    const queue = new MatchmakingQueue();
+    const queue = makePartialRequeueQueue();
     const onRequeuedTimeout = vi.fn();
     const deps = makeDeps({
       matchmaking: queue,
@@ -62,22 +79,6 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2 / RED)', () => {
     } as unknown as Partial<HandlerDeps>);
 
     vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
-
-    // Mock addPlayer: succeed for call #1 (p1), fail for call #2 (p2).
-    // Capture the real implementation before replacing addPlayer to avoid infinite recursion.
-    const realAddPlayer = queue.addPlayer.bind(queue);
-    let calls = 0;
-    queue.addPlayer = vi.fn(async (addr, tier, game) => {
-      calls++;
-      if (calls === 1) {
-        return realAddPlayer(addr, tier, game);
-      }
-      return {
-        success: false,
-        errorCode: 'ALREADY_IN_DUEL',
-        errorMessage: 'simulated fail',
-      } as const;
-    });
 
     await compensate(makeMatch(), COIN_FLIP, TIER_1, deps, new Error('boom'));
 
@@ -145,7 +146,7 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2 / RED)', () => {
    * Failure mode: uncaught exception aborts p2 requeue, leaving a player in inDuel.
    */
   it('REQ.5 — onRequeuedTimeout throws on second call → compensate still completes', async () => {
-    const queue = new MatchmakingQueue();
+    const queue = makePartialRequeueQueue();
     let callCount = 0;
     const onRequeuedTimeout = vi.fn(() => {
       callCount++;
@@ -157,20 +158,6 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2 / RED)', () => {
     } as unknown as Partial<HandlerDeps>);
 
     vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
-
-    // p2 addPlayer always fails → p2 never requeued → only p1's callback fires.
-    // Capture the real implementation before replacing addPlayer to avoid infinite recursion.
-    const realAddPlayer = queue.addPlayer.bind(queue);
-    let addCalls = 0;
-    queue.addPlayer = vi.fn(async (addr, tier, game) => {
-      addCalls++;
-      if (addCalls === 1) return realAddPlayer(addr, tier, game);
-      return {
-        success: false,
-        errorCode: 'ALREADY_IN_DUEL',
-        errorMessage: 'simulated fail',
-      } as const;
-    });
 
     // compensate must not propagate the callback error.
     await expect(
