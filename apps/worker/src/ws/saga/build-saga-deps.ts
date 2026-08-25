@@ -35,14 +35,17 @@ export interface BuildSagaDepsOptions {
  * Build SagaDeps with requeue callbacks wired up.
  * Called in the matched path of doJoinQueue.
  */
-export function buildSagaDeps(_opts: BuildSagaDepsOptions): SagaDeps {
-  const { deps, sharedDeps } = _opts;
+export function buildSagaDeps(opts: BuildSagaDepsOptions): SagaDeps {
+  const { deps, sharedDeps } = opts;
 
   return {
     ...deps,
     onCompensationRequeue: (tid: number, gt: GameType | undefined) =>
       scheduleBotMatch(tid, gt, sharedDeps),
-    onRequeuedTimeout: async (address, _tierId, _gameType) => {
+    onRequeuedTimeout: async (address) => {
+      // H2: restart the player's max-wait timeout after a successful requeue so
+      // the anti-starvation invariant holds (nobody waits in queue indefinitely).
+      // The timeout callback uses the queue's current tier/gameType at fire time.
       restartQueueTimeout(
         address,
         async () => {
