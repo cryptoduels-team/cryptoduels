@@ -71,7 +71,7 @@ Leer `AGENTS.md`. Para cada skill:
 | `apps/worker/**` | ws-protocol, resilience-patterns |
 | `packages/shared/**` | clean-architecture |
 
-- **C. Transversales**: `clean-code`, `ponytail`, `grill-with-docs` (domain-modeling: CONTEXT.md inline, ADRs solo si hard-to-reverse + surprising + real trade-off).
+- **C. Core obligatorio**: `clean-code`, `ponytail` → SIEMPRE cargadas y leídas completas en TODA tarea, incluida TRIVIAL. Pasar a sub-agentes. `grill-with-docs` → Transversal (domain-modeling: CONTEXT.md inline, ADRs solo si hard-to-reverse + surprising + real trade-off).
 - **D. Prioridad**: skills con librería version-pinned en `package.json` van primero.
 - **E. UI**: si `.tsx` con UI visible → `taste-skill`, `apple-experience`, `soft-skill` MUST en Core.
 
@@ -80,6 +80,7 @@ Leer `AGENTS.md`. Para cada skill:
 | Tier | Criterio | Acción |
 |------|----------|--------|
 | **Core** | Librería pinned + archivos principales | `Read(".opencode/skills/{id}/SKILL.md")` completo |
+| **Core obligatorio** | `clean-code`, `ponytail` | `Read()` completo SIEMPRE, sin excepción. Pasar a sub-agentes. |
 | **Soporte** | Archivo secundario, transversales | Registrar 1-2 reglas. Deep-read al tocar esa capa |
 
 Conflict check: si 2+ skills Core + existe `.opencode/conflict-precedents.md` → consultar.
@@ -99,6 +100,7 @@ Skills Soporte: {reglas P3} | Engram: {resultados P4} | Clasificación: {nivel}
 
 Lee skills Core. Incluye: tablas Core/Soporte, reglas obligatorias,
 anti-patrones, Engram, SDD Status, grill: needed si falta info.
+clean-code y ponytail SIEMPRE incluidas en el Brief como Core obligatorio, con al menos 1 regla de cada.
 
 Antes de presentar al director: aplicar filtro senior PLAN (preguntas 1, 3, 7 —
 references/brief-format.md). Si no pasa → replantear antes de mostrar.
@@ -214,7 +216,7 @@ Rutear solo desde `proceed|blocked|complete` de settle. En P11, verificar contra
 
 ### Deep-read antes de editar
 
-Una vez por archivo: cotear contra tabla Soporte P2 → si matchea → `Read .opencode/skills/{id}/SKILL.md` por cada skill Soporte no leída.
+Obligatoriedad clean-code + ponytail: `Read .opencode/skills/clean-code/SKILL.md` y `Read .opencode/skills/ponytail/SKILL.md` completas ANTES de editar cualquier archivo. Luego: cotear contra tabla Soporte P2 → si matchea → `Read .opencode/skills/{id}/SKILL.md` por cada skill Soporte no leída.
 
 ### LSP pre-edit (.ts/.tsx/.sol)
 
@@ -248,7 +250,7 @@ Blast radius > 5 → precaución. Flow crítico (depósito/duelo/retiro) → not
 
 ```
 Refactorizar P9 sin romper tests.
-Skills: clean-code, ponytail, clean-architecture (leer ANTES)
+Skills OBLIGATORIAS: clean-code (leer ANTES), ponytail (leer ANTES), clean-architecture (leer ANTES)
 Si code-review-graph MCP: refactor_tool(dead_code) + find_large_functions_tool(50)
 Solo módulos modificados. Tests después de CADA cambio — si falla, revertir.
 ```
@@ -373,7 +375,7 @@ Fail-forward (Engram, LSP, SDD), fail-stop (tests, rama git).
 
 1. Rama distinta de main (P0)
 2. Filtro senior es gate (P5 + P10)
-3. Skills SIEMPRE, TDD MODERADO+, SDD MODERADO+
+3. Skills SIEMPRE (clean-code + ponytail OBLIGATORIAS en TODA tarea, incluida TRIVIAL), TDD MODERADO+, SDD MODERADO+
 4. TDD antes de SDD
 5. RED obligatorio (≥1 test falla)
 6. Brief es contrato
