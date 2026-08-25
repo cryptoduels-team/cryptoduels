@@ -39,10 +39,12 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-08-18** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo. Hardhat 3.13.0 (`--tolerance` para snapshot-check, configVariable fallbacks, mining.interval fix). hardhat-verify 3.0.22 (`verifyContract()` API programática).
+> **Verificado: 2026-08-25** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo. Hardhat 3.14.0 (Holesky removed, EDR optionalDeps platform-specific). hardhat-verify 3.0.22 (`verifyContract()` API programática).
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
-> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.10 + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+> **hardhat-deploy v2 / rocketh monorepo**: el proyecto usa **v2.0.24** + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`.
+>
+> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. Patch-level desde 2.0.20 → 2.0.24 sin breaking changes — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy).
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
@@ -366,9 +368,9 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | No `selfdestruct` | Prohibido por Ronin guidelines |
 | No returnbomb | Do not return arbitrary data amounts to callers |
 | Public RPC rate limited | HTTP: 100/s, 140k/day. Use dedicated provider for production |
-| Skynet RPC **SUNSET** post-L2 | **Migrar a Conduit (core provider oficial de Ronin) + dRPC/Moralis/Tatum/Tenderly/Alchemy/Chainstack/Dwellir** — Skynet ya no disponible |
-| Saigon historical queries | `eth_getLogs` no puede abarcar pre/post block 45,528,550 en una sola llamada |
-| Mainnet historical queries | `eth_getLogs` no puede abarcar pre/post block 55,577,490 (hardfork L2) en una sola llamada |
+| Skynet RPC **SUNSET** post-L2 | **Migrar a provider externo** — Ankr (público, [ankr.com/rpc/ronin](https://www.ankr.com/rpc/ronin/)), QuickNode (pago, [quicknode.com/chains/ronin](https://www.quicknode.com/chains/ronin)), GetBlock ([getblock.io/chains/ronin](https://getblock.io/chains/ronin/)). Conduit es core provider oficial de Ronin. |
+| Saigon historical queries | `eth_getLogs` no puede abarcar pre/post block 45,528,550 en una sola llamada — split en dos rangos |
+| Mainnet historical queries | `eth_getLogs` no puede abarcar pre/post block 55,577,490 (hardfork L2) en una sola llamada — split en dos rangos |
 | Contract-creating contracts | May need manual review by Sky Mavis |
 | `deployments/` must be committed | Required for upgrades and Sourcify re-verification |
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
@@ -391,7 +393,7 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 |---------|------------------------|
 | Gas model | EIP-1559: `priority_fee` (mín 21 gwei) + `base_fee` dinámico (empieza 1 gwei) |
 | Block time | **100-200ms** — re-medir todos los polling intervals en worker y frontend |
-| Skynet RPC | **SUNSET** — usar Conduit (core provider de Ronin) + Alchemy/Chainstack/dRPC/Moralis/Tatum/Tenderly/Dwellir |
+| Skynet RPC | **SUNSET** — usar provider externo: Ankr ([ankr.com/rpc/ronin](https://www.ankr.com/rpc/ronin/)), QuickNode ([quicknode.com/chains/ronin](https://www.quicknode.com/chains/ronin)), GetBlock ([getblock.io/chains/ronin](https://getblock.io/chains/ronin/)). Conduit es core provider oficial de Ronin. |
 | VRF coordinator | Confirmar addresses en docs post-hardfork antes de próximo deploy |
 | Oracle infra | API3 feeds (Chainlink cesó soporte en Ronin) |
 | Tokenomics | RON inflation < 1% (era 20%). "Proof of Distribution" rewards para builders activos |
@@ -517,6 +519,22 @@ Stack traces de Solidity tests ahora se recogen solo a `-vvvvv`+ (antes `-vvv`+ 
 ### HHE27 — Native binding load failure
 
 Nuevo error code `HHE27` para detección de failed native binding loads en `@nomicfoundation/edr` o `@nomicfoundation/solidity-analyzer` — útil para debug de instalaciones corruptas — [PR #8490](https://github.com/NomicFoundation/hardhat/pull/8490).
+
+---
+
+## Hardhat 3.14.0 (Aug 20, 2026) — No-Breaking
+
+### Holesky removed
+
+Holesky testnet removed from Hardhat's built-in network list. No impact on Ronin deployments (Holesky nunca fue usado en CryptoDuels) — [release notes](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat@3.14.0).
+
+### EDR optionalDeps platform-specific
+
+`@nomicfoundation/edr` now ships platform-specific optional dependencies. On Windows, the correct EDR binary loads automatically — fixes `HHE27` native binding errors on CI runners — [PR](https://github.com/NomicFoundation/hardhat/compare/hardhat@3.13.0...hardhat@3.14.0).
+
+### rocketh 0.19.20 — UnknownSignerError with CI note
+
+`UnknownSignerError` now includes an explanatory note distinguishing CI environments (requires `--skip-prompts`) from interactive terminal sessions. Useful for debugging failed `rocketh-verify` or `rocketh deploy` in GitHub Actions — [PR dd3550e](https://github.com/wighawag/rocketh/commit/dd3550e).
 
 ---
 

@@ -269,7 +269,7 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 8. Pre-audit Pkg   → Documentacion para auditores externos
 ```
 
-**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.6** (Jul 2026, latest): new `msg-value-in-nonpayable` detector, `--timing` (phase-level perf breakdown), `--exclude-location` (hide file locations), `--warn-unused-ignores` (detect unnecessary slither-disable), C3 linearization printer, ERC7201 comptime support (Sol 0.8.35), Hardhat v3 compat, `uninitialized-state` fix, `divide-before-multiply` false positive fix, dead-code FP fix, perf improvements 17-27% (transitive closure worklist, O(1) membership). **Medusa** supera a Echidna en campaigns paralelas. **Aderyn v0.6.8** (latest): static analysis segunda pasada complementaria.
+**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.6** (Jul 2026, latest): new `msg-value-in-nonpayable` detector, `--timing` (phase-level perf breakdown), `--exclude-location` (hide file locations), `--warn-unused-ignores` (detect unnecessary slither-disable), C3 linearization printer, ERC7201 comptime support (Sol 0.8.35), Hardhat v3 compat, `uninitialized-state` fix, `divide-before-multiply` false positive fix, dead-code FP fix, `unprotected-upgrade` accepts `onlyDelegateCall` modifier (PR #3014 — reduce FPs en UUPS), perf improvements 17-27% (transitive closure worklist, O(1) membership). **Medusa** supera a Echidna en campaigns paralelas. **Aderyn v0.6.8** (latest): static analysis segunda pasada complementaria.
 
 > **Slither 0.11.6 key detectors** (fuente: [0.11.6 release](https://github.com/crytic/slither/releases/tag/0.11.6)):
 
@@ -283,6 +283,7 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 | `controlled-delegatecall` | High | delegatecall con input controlado por usuario |
 | `div-without-cast-before-mul` | Medium | Dividir antes de multiplicar (FP fix 0.11.6) |
 | `dead-code` | Info | Codigo inutilizable (FP fix 0.11.6 para library/virtual) |
+| `unprotected-upgrade` | High | `onlyDelegateCall` modifier ahora aceptado (PR #3014) — reduce FPs en UUPS cuando solo operator puede llamar upgrade |
 
 > **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md) — setup commands, CI integration, Foundry handler pattern
 

@@ -97,8 +97,8 @@ rules:
   - id: foundry-fuzz-testing/foundryup-pin
     type: pattern
     target: ".github/workflows/**/*.yml"
-    expect: 'foundryup.*--version.*v?1\\.7\\.1|foundryup.*--version.*foundry-v1\\.7\\.1'
-    description: "CI must pin foundryup --version foundry-v1.7.1 for immutable release determinism (v1.7.1+)"
+    expect: 'foundryup.*--version.*foundry-v?1\\.[78]'
+    description: "CI must pin foundryup --version foundry-v1.8.0 for immutable release determinism (v1.7.1+)"
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert
@@ -143,9 +143,23 @@ rules:
     description: "VRF mock tests should use expectEmit with revert assertions — v1.7.1+ preserve reverts under expectEmit, use full event+state verification"
     severity: suggest
 
+  - id: foundry-fuzz-testing/expect-delegate-call
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "expectDelegateCall"
+    description: "Foundry nightly 2026-08-14+: use expectDelegateCall for UUPS proxy tests (DELEGATECALL verification)"
+    severity: suggest
+
+  - id: foundry-fuzz-testing/storage-hooks-stable
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "registerSloadHook|registerSstoreHook|registerMappingSstoreHook"
+    description: "Foundry nightly 2026-08-20+: storage hooks stabilized — use for invariant storage testing"
+    severity: suggest
+
   - id: foundry-fuzz-testing/foundry-version
     type: config
     target: ".opencode/skills/foundry-fuzz-testing/SKILL.md"
-    expect: 'foundry_version: "1\.7\.1"'
-    description: "Skill metadata must reference Foundry v1.7.1 stable (not nightly)"
+    expect: 'foundry_version: "1\\.[78]\\.\\d+"'
+    description: "Skill metadata must reference Foundry v1.7+ or v1.8+ stable (not nightly)"
     severity: error
