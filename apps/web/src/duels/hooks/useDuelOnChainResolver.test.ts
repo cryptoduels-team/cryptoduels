@@ -738,7 +738,7 @@ describe('useDuelOnChainResolver', () => {
    * POLL-TIMEOUT.3 — onTimeout stops the poll interval.
    * After calling onTimeout, no more readContract or getContractEvents calls.
    */
-it('poll timeout — onTimeout clears the poll interval, no more calls after', async () => {
+  it('poll timeout — onTimeout clears the poll interval, no more calls after', async () => {
     vi.useFakeTimers();
     const onResolved = vi.fn<OnResolvedFn>();
     const onTimeout = vi.fn();
