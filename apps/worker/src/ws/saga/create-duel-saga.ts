@@ -17,7 +17,6 @@
  * a formal saga that guarantees players are restored to their pre-match state.
  */
 
-import crypto from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { Redis } from 'ioredis';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
@@ -25,7 +24,6 @@ import type { FencingToken } from '../../concurrency/fencing-token.js';
 import { CircuitBreaker } from '../../infra/circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
-import { wideLogger } from '../../infra/wide-logger.js';
 import { logger } from '../../logger.js';
 import {
   errorMsg,
@@ -90,6 +88,12 @@ export interface SagaDeps {
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
   readonly config?: { sagaTimeoutMs?: number };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
+  /** Called after each successful addPlayer in the compensation path to restart the player's max-wait timeout. */
+  readonly onRequeuedTimeout?: (
+    player: `0x${string}`,
+    tierId: number,
+    gameType: GameType,
+  ) => Promise<void>;
   readonly fencingToken?: FencingToken;
   readonly redis?: Redis;
 }
@@ -101,7 +105,7 @@ export interface SagaOptions {
 }
 
 export { generateMatchEventKey, resetProcessedEventKeys } from './create-duel-saga-idempotency.js';
-import { clearDuelWithRetry, compensate as sagaCompensate } from './create-duel-compensate.js';
+import { compensate as sagaCompensate } from './create-duel-compensate.js';
 export { clearDuelWithRetry, compensate } from './create-duel-compensate.js';
 // @security Orchestrates duel creation with escrow. Compensation on failure: clears inDuel
 // for both players, re-queues human, notifies via WS. Operator signs on-chain tx.
