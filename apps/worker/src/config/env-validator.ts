@@ -241,6 +241,8 @@ export const config = Object.freeze({
   reaperSkillTimeoutMs: optionalInt('REAPER_SKILL_TIMEOUT_MS', 150_000),
   /** Emergency timeout in blocks -- must match contract `emergencyTimeoutBlocks` storage (default: 300 = 10 min @ 2s/block Saigon, admin-tunable via setEmergencyTimeoutBlocks) */
   reaperEmergencyTimeoutBlocks: optionalInt('REAPER_EMERGENCY_TIMEOUT_BLOCKS', 300),
+  /** VRF callback timeout in blocks — instant games with a filled VRF hash that never got fulfilled (default: 20 ≈ 40s @ 2s/block). Saigon callbacks normally land in 1-3 blocks; this is an emergency escape, not the happy path. */
+  reaperVrfTimeoutBlocks: optionalInt('REAPER_VRF_TIMEOUT_BLOCKS', 20),
 
   // --- Chess game configuration ---
   /**
