@@ -94,6 +94,13 @@ rules:
     description: Retry policy MUST classify errors — never retry contract reverts, nonce errors, or auth failures
     severity: error
 
+  - id: worker-resilience/ws-dos-mitigation
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "maxFragments"
+    description: WebSocket server MUST configure maxFragments and maxBufferedChunks to prevent DoS (ws >= 8.21.3)
+    severity: error
+
   - id: worker-resilience/cockatiel-dep
     type: version
     target: "apps/worker/package.json"
