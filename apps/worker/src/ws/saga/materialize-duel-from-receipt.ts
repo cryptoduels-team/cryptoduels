@@ -2,14 +2,17 @@
  * Materialize a duel immediately after on-chain receipt success.
  *
  * Shared helper used by BOTH the human path (join-queue) and the bot path
- * (bot.ts / bot-queue-handler). Parsea el DuelCreated event from the tx
+ * (bot.ts / bot-queue-handler). Parses the DuelCreated event from the tx
  * receipt and reuses handleDuelCreated so the duel is registered and the
  * players notified (match:found) WITHOUT waiting for the slow EventProcessor
- * polling loop (which in Saigon dRPC can lag ~3.5 min, blowing the 10s
+ * polling loop (which in Saigon dRPC can lag ~3.5 min, blowing the 15s
  * frontend search timeout).
  *
- * Failure is graceful: warn + return — the EventProcessor will catch up later
- * and the idempotency guard in handleDuelCreated prevents duplication.
+ * The receipt fetch retries with backoff while the tx is still being mined/
+ * indexed (viem TransactionReceiptNotFoundError or transient RPC/network errors),
+ * so a normal post-submit delay no longer loses match:found. Final failure is
+ * graceful: warn + return — the EventProcessor will catch up later and the
+ * idempotency guard in handleDuelCreated prevents duplication.
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
@@ -17,6 +20,7 @@ import { parseEventLogs, type PublicClient } from 'viem';
 import type { DuelStateManager } from '../../duels/state.js';
 import { vaultAbi } from '../../operator/abi.js';
 import { logger } from '../../logger.js';
+import { withRetry, isTransientError } from '../../infra/retry.js';
 import { handleDuelCreated, type DuelCreatedDeps } from '../../events/commands/created.js';
 
 /** Minimal dependency shape — satisfies both HandlerDeps and BotMatchDeps callers. */
@@ -42,11 +46,29 @@ export type OnReceiptSource = Omit<MaterializeDeps, 'duelState' | 'vaultAddress'
 };
 
 /**
- * Build the saga's onReceiptSuccess callback. Returns the callback only when
- * the caller can materialize fully (duelState + vaultAddress present — VRF
- * tracking included) — otherwise undefined, and the saga relies on
- * EventProcessor catch-up + idempotency. Shared by join-queue and both bot
- * paths so the fast-path contract lives in one place.
+ * Check if an error indicates the transaction receipt has not been indexed yet.
+ * Matches the viem `TransactionReceiptNotFoundError` prod log message.
+ */
+export function isReceiptNotYetMined(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const msg = err.message.toLowerCase();
+  return msg.includes('could not be found') && msg.includes('may not be processed on a block yet');
+}
+
+/**
+ * Decide whether a failure from `getTransactionReceipt` is retryable.
+ * Retries on receipt-not-yet-indexed and transient network/RPC errors.
+ */
+export function receiptRetryShouldRetry(err: unknown, _attempt: number): boolean {
+  return isReceiptNotYetMined(err) || isTransientError(err);
+}
+
+/**
+ * Emits the fast-path callback only when the caller can materialize fully
+ * (duelState + vaultAddress present — VRF tracking included). Without both,
+ * returns undefined and the saga relies on EventProcessor catch-up +
+ * idempotency. Shared by join-queue and both bot paths so the fast-path
+ * contract lives in one place.
  */
 export function buildOnReceiptSuccess(
   deps: OnReceiptSource,
@@ -57,7 +79,6 @@ export function buildOnReceiptSuccess(
     materializeDuelFromReceipt(
       {
         publicClient: deps.publicClient,
-        // Narrowed to DuelStateManager + `0x${string}` by the guard above.
         duelState,
         vaultAddress,
         sessions: deps.sessions,
@@ -68,19 +89,31 @@ export function buildOnReceiptSuccess(
     );
 }
 
-/** Materialize: parses a DuelCreated from receipt logs and feeds it to handleDuelCreated. */
 export async function materializeDuelFromReceipt(
   deps: MaterializeDeps,
   txHash: string,
 ): Promise<void> {
   try {
-    const receipt = await deps.publicClient.getTransactionReceipt({
-      hash: txHash as `0x${string}`,
-    });
-    if (!receipt) {
-      logger.warn('saga:onReceiptSuccess_noReceipt', { txHash });
-      return;
-    }
+    const receipt = await withRetry(
+      async () => {
+        const r = await deps.publicClient.getTransactionReceipt({
+          hash: txHash as `0x${string}`,
+        });
+        if (!r) {
+          throw new Error(
+            `Transaction receipt with hash ${txHash} could not be found. The Transaction may not be processed on a block yet.`,
+          );
+        }
+        return r;
+      },
+      {
+        maxRetries: 3,
+        baseDelayMs: 200,
+        maxDelayMs: 1500,
+        shouldRetry: receiptRetryShouldRetry,
+        action: 'saga:onReceiptSuccess',
+      },
+    );
     const parsed = parseEventLogs({
       abi: vaultAbi,
       eventName: 'DuelCreated',
