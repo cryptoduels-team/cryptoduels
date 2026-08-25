@@ -67,6 +67,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Implementing circuit breaker for RPC calls | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, inicialización d... |
 | Implementing multi-step duel creation flow | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
 | Implementing SIWE authentication flow | `siwe-authentication` | cuando se implementa autenticación SIWE o sesiones de usuario |
+| Writing or debugging worker tests with Vitest | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
 | configurar servidor WebSocket | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backe... |
 
 ### Frontend (scope: frontend, lobby, games, wallet)
@@ -128,6 +129,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Defining SLIs and SLOs for the platform | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
 | configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, stress tests... |
 | Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
+| configurar Sentry | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o... |
 | implementar state machine | `state-machine-patterns` | cuando implementes state machines, transitions, guards, lifecycle management ... |
 | debuggear bugs | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de ... |
 | escribir tests unitarios/integracion | `testing-patterns` | cuando escribas tests unitarios, de integracion, o estrategias de mocking |

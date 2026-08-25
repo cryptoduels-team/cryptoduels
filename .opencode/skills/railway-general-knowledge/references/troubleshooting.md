@@ -57,6 +57,29 @@ export const redis = new Redis(process.env.REDIS_URL!, {
 | Build still using Nixpacks | Service was created before Railpack default | Set `"builder": "RAILPACK"` in `railway.json` or update service settings in dashboard |
 | App fails to bind on legacy env | Bound a `0.0.0.0` solo | Cambia a `::` (dual-stack) — IPv6-only legacy envs lo requieren |
 | Stale service name en logs (Locomotive) | Metadata cache 10–20 min | Esperar refresh o reiniciar Locomotive; aplica solo si renombraste el servicio |
+| Cloud Agent session no aparece | `railway ca` requiere auth; anon deploys no crean sessions persistentes | Verificar `railway login` y plan activo |
+| IaC SDK: `railway.toml` no reconocido en nuevo proyecto | New projects (post-Aug 28 2026) use IaC SDK, not Config as Code | Migrar a IaC SDK: https://docs.railway.com/infrastructure-as-code |
+
+---
+
+## Config as Code → IaC SDK Migration
+
+Railway sunsetting Config as Code (deprecated since 2022) in favor of IaC SDK.
+- **New projects** (after Aug 28 2026): services no longer use Config as Code
+- **Dec 1 2026**: old system fully removed
+- **Migration**: review https://docs.railway.com/infrastructure-as-code#migrating-from-config-as-code
+- **CryptoDuels**: both worker and web use `railway.toml`/`railway.json` — already in modern config format. Plan IaC migration before Dec 2026 deadline.
+
+---
+
+## Redis HA — Migration Considerations
+
+Converting a standalone Redis service to HA (Sentinel + HAProxy):
+- **Connection endpoints change** — variable references auto-updated, hardcoded URLs break
+- **Active connections dropped** during conversion (like any deploy)
+- **Setup**: Database → Config → High Availability → "Convert to HA"
+- **CryptoDuels**: si el worker usa `REDIS_URL` como env var (no hardcoded), la conversion es transparente tras redeploy
+- **Reference**: https://docs.railway.com/databases/redis-ha
 
 ---
 
@@ -77,3 +100,4 @@ export const redis = new Redis(process.env.REDIS_URL!, {
 | Bind a `0.0.0.0` (legado) | Bind a `::` para soportar dual-stack y legacy IPv6-only envs |
 | Confiar solo en `railway logs` para auditoria | Shipear a Axiom/Sentry/SigNoz via Locomotive — el dashboard no es queryable a largo plazo |
 | Asumir que Railway = uptime garantizado | Worker idempotente + on-chain state recovery; Railway tuvo incidente 20-nov-2025 que retraso deploys por queue |
+| Rely on Config as Code (deprecated) | Sunsetting Dec 1 2026. Migrar a IaC SDK antes de deadline |
