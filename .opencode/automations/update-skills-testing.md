@@ -375,19 +375,21 @@ Pre-responde las preguntas de alcance del skill update-skills:
 
 Objetivo: verificar que el contenido real de las skills actualizadas cumple lo documentado contra el codigo real del proyecto, y volcar el resultado en un reporte estatico local.
 
-#### 6.1 Despacha 1 sub-agente "Verify Skills" (obligatorio)
+#### 6.1 Despacha hasta 5 sub-agentes "Verify Skills" (obligatorio)
 
-Si el sub-agente falla (limite de sub-agentes, error interno, timeout): reintentalo 1 vez. Si sigue fallando, registra 'Verify-skills: fallo del sub-agente' en el reporte final y CONTINUA — el fallo del verificador NUNCA bloquea la automatizacion ni aborta.
+Dividir la verificacion en hasta 5 sub-agentes para repartir la carga. NO sumar todo a un solo sub-agente - mismo anti-patron prohibido en Fase 3 (NUNCA delegues todas las skills a un solo sub-agente). El orquestador decide la division segun cantidad de skills del grupo (leer groups.yaml): < 5 skills -> 1 sub-agente; 5-12 -> 2; 13-20 -> 3; 21-30 -> 4; > 30 -> 5. Lanzar como maximo 4 sub-agentes en paralelo (limite de suscripcion: 5 total = orquestador + 4 sub-agentes); si se necesita la division maxima, encolar los lotes. Cada sub-agente verifica un subconjunto de skills del grupo (divide la lista por porciones igualitarias) o ejecuta verify-skills inline con --no-agents sobre las porciones. Si un sub-agente falla (limite de sub-agentes, error interno, timeout): reintentalo 1 vez. Si sigue fallando, registra 'Verify-skills: fallo del sub-agente N' en el reporte final y CONTINUA — el fallo del verificador NUNCA bloquea la automatizacion ni aborta.
 
-Prompt minimo del sub-agente:
+Prompts de los sub-agentes (uno por porcion, adaptando testing y <lista-de-skills>):
 
-"Ejecuta verify-skills --group testing (skill: .opencode/skills/verify-skills/SKILL.md).
+"Verifica las siguientes skills del grupo testing con verify-skills (usa --no-agents para ejecucion inline si el anidamiento no permite lanzar sub-agentes):
+- <lista de skills de la porcion>
+
+Ejecuta verify-skills --no-agents --group testing (skill: .opencode/skills/verify-skills/SKILL.md).
 
 Devuelve SOLO el reporte estructurado con:
 - Tabla por skill: OK / Viol / NImpl / Drift / Unk / Coverage / Estado
 - Lista completa de NOT_IMPL con evidencia (archivo:linea o grep) — verifica cada uno contra codigo real y descarta falsos positivos
 - Lista completa de VIOLATION (si las hay) con evidencia exacta (archivo:linea) y severidad
-- Si verify-skills --group no puede lanzar sub-agentes (anidamiento no permitido), usa el flag --no-agents para ejecucion inline
 - No edites codigo ni skills — verify-skills es read-only"
 
 #### 6.2 Volcado del reporte (local, NUNCA se commitea)
