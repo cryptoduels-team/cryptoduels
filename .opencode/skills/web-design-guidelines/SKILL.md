@@ -12,11 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-last_refresh: 2026-08-11
+last_refresh: 2026-08-25
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-08-11 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 10 Aug 2026 — cambios de 29 Jul→10 Aug son editorial (sin breaking changes). Tailwind 4.3.3 stable verificado (pinned 4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG actualizado (scroll-margin-top, input attributes, anti-patterns `user-scalable=no`, deep-linking states). WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable. Next.js 16: `next lint` command ELIMINADO, `middleware` filename DEPRECATED → `proxy.ts`/`.js`.
+> Verificado: 2026-08-25 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 20 Aug 2026 (actualizado desde 10 Aug) — cambios editoriales sin breaking changes. Tailwind 4.2.4 pinned en package.json (exacto, no 4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG actualizado (scroll-margin-top, input attributes, anti-patterns `user-scalable=no`, deep-linking states). WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standard legal aplicable. Next.js 16.3: `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos de build output.
 
 ## Context Economy
 
@@ -38,11 +38,11 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **WCAG 2.2** | W3C Recommendation 5 October 2023 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline. 9 criterios nuevos (uno eliminado: 4.1.1 Parsing). |
 | **WCAG 3.0** | Working Draft 2026 (174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **WCAG 2.3** | Working Draft 2026 | Borrador temprano | Monitorear, no migrar |
-| **ARIA 1.3** | Editor's Draft (10 Aug 2026) | ED — no Recommendation | Watch-breaking + new features (ver seccion ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/) |
+| **ARIA 1.3** | Editor's Draft (20 Aug 2026) | ED — no Recommendation | Watch-breaking + new features (ver seccion ARIA 1.3 Delta). Actualizado desde 10 Aug: cambios editoriales sin breaking changes. (fuente: https://w3c.github.io/aria/) |
 | **Vercel WIG** | Living spec, agent skill (Jan 2026) | Activo | Aplicar todas las reglas |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
-| **Tailwind CSS** | 4.2.4 (exacto en package.json) | Stable | Behavioral changes, `m-0` generaba `calc(var(--spacing) * 0)`. Deprecated: start-/end-. Detalle abajo. (Utilities de 4.3+ documentadas para migration planning). |
+| **Tailwind CSS** | 4.2.4 (exacto en package.json) | Stable | Behavioral changes: `m-0` generaba `calc(var(--spacing) * 0)`. Deprecated: start-/end- → usar `inset-s-*` / `inset-e-*`. Utilities 4.3+ documentadas para migration planning. (fuente: https://github.com/tailwindlabs/tailwindcss) |
 | **Next.js** | 16.x (App Router, PPR) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. |
 
 ## Next.js 16 — cambios relevantes (2026-08)
@@ -64,6 +64,26 @@ La configuracion `eslint: { ... }` en `next.config` fue eliminada. Si se necesit
 El archivo `middleware.ts/js` esta deprecated. Next.js 16 migra hacia `proxy.ts/js` como nueva convencion. No soporta ni requiere el runtime `edge` explicitamente. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16)
 
 **Impacto en UI review**: si un PR toca `middleware.ts`, alertar sobre migration path hacia `proxy.ts`.
+
+### `data-scroll-behavior` attribute (Next.js 16.3)
+
+Next.js 16 ya NO override `scroll-behavior: smooth` global durante SPA navigation. Para mantener el comportamiento anterior (scroll instant durante navigation), agregar `data-scroll-behavior="smooth"` al `<html>`:
+
+```tsx
+<html lang="es" data-scroll-behavior="smooth">
+```
+
+(fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#scroll-behavior-override)
+
+### `size` y `First Load JS` metrics removidos de `next build` output
+
+Estas metricas fueron removidas por ser inexactas en SSR con RSC. Para medir rendimiento de ruta, usar Chrome Lighthouse o Vercel Analytics. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#size-and-first-load-js-metrics-removed-from-next-build)
+
+### Next.js 16.3 — APIs de caching relevantes para UI review
+
+- **`updateTag()`** — Server Actions API con **read-your-writes** semantics. Un usuario hace un cambio y la UI lo muestra inmediatamente (expira y refresca en la misma request). Usar para forms y settings donde el usuario espera ver cambios al instante. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#updatetag)
+- **`refresh()`** — refrescar el client router desde un Server Action. Usar para actualizar counts/badges tras una accion. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#refresh)
+- **`revalidateTag()` requiere `cacheLife` profile** — el single-argument form esta deprecated y produce TS error. Si se necesita expiracion inmediata, usar `updateTag()`. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#revalidatetag)
 
 ## 10 Reglas Core (priority checklist)
 
@@ -139,7 +159,7 @@ WCAG 2.2 (W3C Recommendation 5 October 2023) anadio 9 criterios sobre 2.1. Uno e
 | **2.4.12 Focus Not Obscured (Enhanced)** | AAA | El elemento focuseado NO puede quedar tapado enteramente por sticky headers/modals/banners |
 | **2.4.13 Focus Appearance** | AAA | El foco visible tiene al menos 2px de padding alrededor, y no se superpone a texto |
 
-## ARIA 1.3 Delta (Editor's Draft — 29 Jul 2026)
+## ARIA 1.3 Delta (Editor's Draft — 20 Aug 2026)
 
 ARIA 1.3 Editor's Draft trae cambios substantivos que afectan directamente la implementacion de atributos ARIA en CryptoDuels. **No es Recommendation** — pero si ya se usa `aria-errormessage`, `aria-haspopup`, o live regions, las reglas siguientes aplican. (fuente: https://w3c.github.io/aria/)
 
@@ -316,14 +336,15 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | shadcn vanilla | `border-neutral-200 rounded-lg bg-card` sin customizar | Customizar con tokens del proyecto |
 | Font genérica | Plus Jakarta Sans, Inter como titular | Usar `font-outfit` para headings o justificar alternativa |
 | Hex literals | `bg-[#131316]`, `text-[#a1a1aa]` | Token semántico (`bg-background-subtle`) |
-| `transition: all` | `className="transition-all duration-200"` | Especificar propiedad |
+| `next lint` | `next lint --fix` en pre-commit o CI | `eslint .` o `biome lint .` (eliminada en Next.js 16) |
+| `middleware.ts` | `apps/web/src/middleware.ts` (deprecated) | `apps/web/src/proxy.ts` (nuevo en Next.js 16) |
+| `transition: all` | `className="transition-all duration-200"` | Especificar propiedades |
 | `ring-1` focus | shadcn default `focus-visible:ring-1` | Cambiar a `ring-2` |
 | `h-screen` | Layout wrapper con `h-screen` | `min-h-[100dvh]` |
 | Lucide icons | `import { X } from 'lucide-react'` | `import { X } from '@phosphor-icons/react'` |
 | `aria-haspopup="false"` | Atributo con valor `false` — ARIA 1.3 UAs ignoran | Eliminar o reemplazar con `aria-expanded` |
 | `start-*` / `end-*` | `start-0`, `end-4` (deprecated Tailwind v4.2.0) | `inset-s-0`, `inset-e-4` (shorthand Tailwind v4.3) |
-| `next lint` | `next lint --fix` en pre-commit o CI | `eslint .` o `biome lint .` (eliminada en Next.js 16) |
-| `middleware.ts` | `apps/web/src/middleware.ts` (deprecated) | `apps/web/src/proxy.ts` (nuevo en Next.js 16) |
+| `data-scroll-behavior` missing | `smooth` scroll global sin `data-scroll-behavior="smooth"` → Next.js 16 ya no override (scroll instant en navigation perdido) | Agregar `data-scroll-behavior="smooth"` al `<html>` si se desea scroll instant SPA. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#scroll-behavior-override) |
 
 ## Tailwind 4.3.x — nuevas utilities y behavioral changes (migration planning)
 

@@ -46,7 +46,7 @@ MAL: Focus outline: none en CSS
 BIEN: :focus-visible + outline visible
 ```
 
-## Conversion Benchmarks (referencia 2026)
+## Conversion Benchmarks (referencia 2024)
 
 | Vertical | Median | Top quartile |
 |----------|--------|--------------|
@@ -56,6 +56,8 @@ BIEN: :focus-visible + outline visible
 | Crypto (paid traffic, signup) | 3-8% | 10%+ |
 | Crypto (lead gen / waitlist) | 8-15% | 18%+ |
 | Top quartile cross-industry | — | 11.45%+ |
+
+Fuente: [Unbounce Conversion Benchmark 2024](https://unbounce.com/conversion-benchmark-report/) — 41K+ landing pages, 57M+ conversions.
 
 ## Hero Video — Tooling Guide
 

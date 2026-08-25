@@ -117,43 +117,23 @@ Traditional rank tracking misses AI visibility. Use:
 
 For CryptoDuels (early-stage), manual sampling weekly is enough until volume justifies a paid tool.
 
-## llms.txt — the realistic 2026 take
+## llms.txt — Google's official position
 
-**Status**: Proposed standard by Jeremy Howard (Sept 2024). Adopted by Anthropic, Stripe, Zapier, Cloudflare, and a long list of dev-tool companies.
+> **CRITICAL UPDATE (2026-07-10)**: Google's [Optimizing for generative AI search guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#llms.txt) now explicitly states:
 
-**Reality (April 2026)**:
-- John Mueller (Google) explicitly stated: "None of the AI crawlers have claimed they extract information via llms.txt yet"
-- CDN log audits across 1,000 domains: **zero** requests from GPTBot, ClaudeBot, PerplexityBot for `/llms.txt`
+> **"'LLMs.txt files and other 'special' markup': You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search (including its generative AI capabilities), as Google Search itself doesn't use them. Note that Google may discover, crawl, and index many kinds of files in addition to HTML on a website: this doesn't mean that the file is treated in a special way.** It's completely fine if you decide to create and maintain LLMS.txt files (or other similar files) for other services or systems that use these files. Doing so will neither harm nor help your site's visibility or rankings in Google Search, as Google Search ignores them."
+
+**Practical reality**:
+- CDN log audits across 1,000+ domains: **zero** requests from GPTBot, ClaudeBot, PerplexityBot for `/llms.txt`
 - Real consumers: **AI coding assistants** (Cursor, Aider, Continue, Claude Code) and MCP servers — they fetch it when present
+- Google Search: **ignores it completely** — no SEO benefit, no penalty for missing it
 
 **Recommendation for CryptoDuels**:
-- Implement `llms.txt` if it costs <1 hour — it's forward-compatible, won't hurt anything
-- DO NOT prioritize it over schema.org or Core Web Vitals
-- DO NOT expect traffic from it in 2026
-- If implemented, treat it as documentation-for-AI for the project's public surface (landing, FAQ, game rules)
+- DO NOT implement `llms.txt` for SEO purposes — Google explicitly ignores it
+- If building an AI tool that needs it as a data source, treat it as product-specific, not platform-SEO
+- DO NOT mention it in any SEO documentation as an optimization tactic
 
-### Minimal llms.txt for CryptoDuels (if implemented)
-
-```markdown
-# CryptoDuels
-
-> P2P 1v1 dueling platform on Ronin blockchain with USDC entry fees.
-> Instant games (coin flip, dice, higher/lower). VRF-verified outcomes.
-> Not a casino — peer-to-peer facilitator with prize pool, not house odds.
-
-## Core docs
-
-- [Game catalog](https://cryptoduels.gg/games): All available duel formats
-- [How it works](https://cryptoduels.gg/how-it-works): Connect → deposit → duel → withdraw
-- [FAQ](https://cryptoduels.gg/faq): Common questions about deposits, fees, VRF, withdrawals
-
-## Optional
-
-- [Terms of service](https://cryptoduels.gg/terms)
-- [Privacy policy](https://cryptoduels.gg/privacy)
-```
-
-Serve at `/llms.txt`. No CMS plugin needed for Next.js — add a static `app/llms.txt/route.ts` returning plain text.
+**Deprecated**: The "minimal llms.txt for CryptoDuels" template is removed. Do not add this file unless required by a product feature (not SEO).
 
 ## AI crawler control via robots.txt
 
