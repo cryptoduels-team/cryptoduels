@@ -115,6 +115,9 @@ temp-ponytail-clone/
 # Local tracking documents (not for version control)
 pendiente-*.md
 
+# Orca automation verify-skills reports (local only, never committed)
+.opencode/automations/verify-reports/
+
 # Local AI runtime state
 .atl/
 # Added by code-review-graph

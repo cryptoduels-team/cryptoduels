@@ -367,6 +367,37 @@ Pre-responde las preguntas de alcance del skill update-skills:
 - Info concreta: ninguna (investigar desde cero)
 - Profundidad: profundo (--deep)
 
+---
+
+### Fase 6: Verificacion final — verify-skills (PASO FINAL OBLIGATORIO)
+
+> Este paso se ejecuta SIEMPRE, despues de la Fase 5 — tanto si se creo PR como si el grupo estaba al dia.
+
+Objetivo: verificar que el contenido real de las skills actualizadas cumple lo documentado contra el codigo real del proyecto, y volcar el resultado en un reporte estatico local.
+
+#### 6.1 Despacha 1 sub-agente "Verify Skills" (obligatorio)
+
+Prompt minimo del sub-agente:
+
+"Ejecuta verify-skills --group games (skill: .opencode/skills/verify-skills/SKILL.md).
+
+Devuelve SOLO el reporte estructurado con:
+- Tabla por skill: OK / Viol / NImpl / Drift / Unk / Coverage / Estado
+- Lista completa de NOT_IMPL con evidencia (archivo:linea o grep) — verifica cada uno contra codigo real y descarta falsos positivos
+- Lista completa de VIOLATION (si las hay) con evidencia exacta (archivo:linea) y severidad
+- No edites codigo ni skills — verify-skills es read-only"
+
+#### 6.2 Volcado del reporte (local, NUNCA se commitea)
+
+1. Escribe el reporte final en `.opencode/automations/verify-reports/verify-games.md` (ruta RELATIVA desde la raiz del repo — nunca rutas absolutas).
+2. Si la carpeta `verify-reports/` no existe, creala.
+3. Si el archivo ya existe → SOBRESCRIBELO COMPLETO (contenido nuevo, sin acumular, sin fichero monolítico).
+4. Formato del reporte: checkboxes por item — `- [ ]` pendiente, `- [x]` verificado/resuelto.
+5. NO anadas el archivo al staging. NO lo commitees. NO lo incluyas en el PR. Es solo local.
+6. Al terminar, anade al reporte final de la automatizacion: "Verify-skills: reporte volcado en verify-reports/verify-games.md (local, no commitado)".
+
+---
+
 ## Reporte final
 
 Tras completar (o abortar), genera un reporte consolidado con los resultados
