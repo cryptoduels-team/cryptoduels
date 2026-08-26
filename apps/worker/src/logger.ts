@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Structured JSON logger.
  *
  * Format: { action, timestamp, ...context }
@@ -23,6 +23,7 @@
 import { appendFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { getEnvContext } from '@cryptoduels/shared/src/lib/env-context.js';
 import { bigIntReplacer } from './lib/json.js';
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
@@ -129,6 +130,10 @@ function teeToFile(line: string): void {
   }
 }
 
+// ── Environment context (read-once, frozen) ──────────────────────────
+
+const envCtx = getEnvContext();
+
 /**
  * JSON.stringify cannot serialise `bigint` natively — it throws
  * "Do not know how to serialize a BigInt". CryptoDuels routinely logs
@@ -148,6 +153,7 @@ function emit(level: LogLevel, action: string, details?: Record<string, unknown>
     level,
     timestamp: new Date().toISOString(),
     ...details,
+    ...envCtx,
   };
 
   const line = JSON.stringify(entry, bigIntReplacer);
