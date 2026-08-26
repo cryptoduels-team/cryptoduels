@@ -16,5 +16,3 @@ export const FundAction = Object.freeze({
   fee_collect: 'fee_collect',
   operator_tx: 'operator_tx',
 } as const);
-
-export type FundActionValue = (typeof FundAction)[keyof typeof FundAction];

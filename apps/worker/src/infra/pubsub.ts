@@ -18,6 +18,8 @@ interface RedisPubSubOptions {
   readonly instanceId?: string;
 }
 
+const MAX_RAW_LOG = 100;
+
 /**
  * Typed Redis Pub/Sub wrapper.
  *
@@ -125,7 +127,7 @@ export class RedisPubSub {
     try {
       message = JSON.parse(raw);
     } catch {
-      console.warn(JSON.stringify({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, 100) }));
+      console.warn(JSON.stringify({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, MAX_RAW_LOG) }));
       return;
     }
 
