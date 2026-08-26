@@ -42,7 +42,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-08-18 (Wagmi v2.x, viem 2.55.x — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; viem 2.55.11-18 actualizado; tanto-widget 0.0.5→0.0.6 trivial)
+> Verificado: 2026-08-26 (Wagmi v2.x, viem 2.55.x — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; viem 2.55.11-19 actualizado; tanto-widget 0.0.6 actual)
 
 > **Breaking: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0 cambio critico: ERC-20 token actions ahora resuelven simbolo desde `Client.tokens[]` array, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
 
@@ -135,9 +135,10 @@ However, any direct `client.token.getBalance({ account, token: "usdc" })` call (
 | 2.55.15 | Various bugfixes (see release) | Patch — sin impacto en approval flows |
 | 2.55.16 | SIWE validation enforce RFC 3339 date-time strings ([PR #4990](https://github.com/wevm/viem/pull/4990)) | Impacto: SIWE nonce verificacion ahora exige formato RFC 3339 estricto. Si el worker envia dates no RFC 3339, `verifySiweMessage` fallará con error de formato. Verificar que backend SIWE use `new Date().toISOString()` para el `iat` claim del message. No afecta approval directamente, pero el workflow approve→deposit requiere SIWE autentico. |
 | 2.55.17 | Isthmus upgrade — `getOperatorFee` del Gas Price Oracle mejora gas estimation precision ([PR #4290](https://github.com/wevm/viem/pull/4290)) | Impacto: EIP-1559 gas estimation mas precisa en OP Stack Ronin. `maxPriorityFeePerGas` floor de 20 gwei ahora calculado via `getOperatorFee` del GPO en vez de hardcode. **No cambia la API de `estimateGas` ni de `writeContractAsync`** — viem usa el nuevo GPO internamente. Los flows de approve/deposit ya se benefician de estimation mas precisa automaticamente. |
-| 2.55.18 | Latest stable — bugfixes y mantenimiento | Patch — sin impacto en approval flows |
+| 2.55.18 | Various bugfixes | Patch — sin impacto en approval flows |
+| 2.55.19 | Morph Tachyon y YNX Testnet chain additions; multisig implementation update ([release](https://github.com/wevm/viem/releases/tag/viem%402.55.19)) | Patch — sin impacto en approval flows. Nuevas chains no relevantes para Ronin USDC workflow. |
 
-**viem 2.55.18 es la ultima version estable** (proyecto tiene `"viem": "^2.55.11"`). Upgrade a ≥2.55.14 es **seguro sin breaking changes** para approval flows: los cambios relevantes (withRetry, SIWE RFC 3339, Isthmus GPO) son mejoras internas que no cambian firmas de contract, no alteran `useSimulateContract`/`useWriteContract`/`useReadContract` apis, y solo refuerzan seguridad. Recomendacion: actualizar a `^2.55.18` en la siguiente ventana de mantenimiento (≤30 dias desdelastest CI).
+**viem 2.55.19 es la ultima version estable** (proyecto tiene `"viem": "^2.55.11"`). Upgrade a ≥2.55.14 es **seguro sin breaking changes** para approval flows: los cambios relevantes (withRetry, SIWE RFC 3339, Isthmus GPO) son mejoras internas que no cambian firmas de contract, no alteran `useSimulateContract`/`useWriteContract`/`useReadContract` apis, y solo refuerzan seguridad. Recomendacion: actualizar a `^2.55.19` en la proxima ventana de mantenimiento (≤30 dias del ultimo test CI).
 
 ---
 

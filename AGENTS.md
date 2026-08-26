@@ -124,11 +124,14 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | crear workflows GitHub Actions | `github-actions-templates` | cuando configures CI/CD con GitHub Actions, automatices workflows, o crees te... |
 | implementar idempotencia | `idempotency-patterns` | cuando implementes idempotencia, deduplicacion, retry-safe, o exactly-once se... |
 | implementar structured logging | `logging-best-practices` | cuando implementes logging, wide events, canonical log lines, o structured lo... |
+| Security audit of MCP server integration | `mcp-security` | cuando se integra, configura o audita servidores/clientes MCP |
 | Designing WebSocket message format | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
 | manejar USDC/precision decimal | `money-decimal-handling` | cuando manejes USDC, BigInt, fees, precision decimal, o formatUnits/parseUnits |
 | configurar error tracking | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produc... |
 | Defining SLIs and SLOs for the platform | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
 | configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, stress tests... |
+| auditar seguridad RAG | `rag-security` | cuando analices RAG, vector stores, embeddings, semantic search, prompt injec... |
+| Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
 | implementar state machine | `state-machine-patterns` | cuando implementes state machines, transitions, guards, lifecycle management ... |
 | debuggear bugs | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de ... |
 | escribir tests unitarios/integracion | `testing-patterns` | cuando escribas tests unitarios, de integracion, o estrategias de mocking |
@@ -136,16 +139,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | resolver issues complejos de TypeScript | `typescript-expert` | cuando trabajes con TypeScript avanzado, migracion TS, build performance, o t... |
 | verificar antes de commit | `verification-before-completion` | cuando vayas a afirmar que el trabajo esta completo, ANTES de commit o PR |
 | Trigger: When using Zod for validation - breaking changes from v3 | `zod-4` |  |
-
-### Other (security)
-
-| Accion | Skill | Trigger |
-|--------|-------|---------|
-| DeFi security patterns, attack vectors, audit tooling, and audit preparation | `defi-security` | cuando revises seguridad de contratos, analices vulnerabilidades, prepares auditorias, o endereces contratos |
-| Advanced vulnerability analysis principles. OWASP 2025/2026, Supply Chain, SCA tooling | `vulnerability-scanner` | cuando analices vulnerabilidades, OWASP, supply chain security, SBOM, SLSA, SCA tools, o mapees superficie de ataque |
-| Seguridad del Protocolo Model Context Protocol (MCP) | `mcp-security` | cuando se integra, configura o audita servidores/clientes MCP |
-| RAG security — Secure Retrieval-Augmented Generation | `rag-security` | cuando analices RAG, vector stores, embeddings, semantic search, prompt injection, data poisoning, MCP-RAG, OWASP GenAI |
-| Hardening de seguridad de la aplicación — CSP, CORS, rate limiting, input validation | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
 
 ### Other (web3)
 

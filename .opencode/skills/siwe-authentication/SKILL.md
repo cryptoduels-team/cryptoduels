@@ -35,7 +35,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-08-18 (viem 2.55.16, SIWE RFC 3339; tanto-widget 0.0.6 chainId fix; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWE v3.0.0 latest; Waypoint→Stash CRITICO; @safe-global/siwe eliminado; Privy global wallets)
+> Verificado: 2026-08-26 (viem 2.55.18, SIWE RFC 3339; tanto-widget 0.0.5 pin (npm latest); EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWE v3.0.0 latest; Waypoint→Stash CRITICO; @safe-global/siwe eliminado; Privy global wallets; Wagmi v3 breaking changes catalogados; viem 2.55.19 latest published)
 
 ## Context Economy
 
@@ -64,14 +64,14 @@ metadata:
 | `siwe` npm | Requires `ethers.js`. Heavier. Uses `SiweMessage` class. |
 | `viem/siwe` | Pure viem. Zero extra dependencies. **Use this.** |
 
-CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.55.16 (RFC 3339 date enforcement; nonce expiring fix from 2.55.13; withRetry hanging fix from 2.55.11).
+CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.55.18 (project version; RFC 3339 date enforcement; nonce expiring fix from 2.55.13; withRetry hanging fix from 2.55.11). Latest published: 2.55.19 (patch).
 
 > **siwe v3.0.0 (npm, SpruceID):** Versión estable actual. Pasa a depender de `@spruceid/siwe-parser` como pkg separado — tiene ethers como peer dep, NO soporta viem directamente. CryptoDuels ya usa `viem/siwe`'s `verifySiweMessage()`, no el npm `siwe` — sin breakage.
 > Reference: <https://www.npmjs.com/package/siwe/v/3.0.0>
 > **@safe-global/siwe (deprecated/404):** Eliminada del registry npm. No afecta a CryptoDuels (nunca fuimos dependientes).
 > Reference: npm registry (404)
 > **SIWX notice (Reown, 2026):** Reown recomienda migrar de SIWE a SIWX (multichain: EVM + Solana + Bitcoin). CryptoDuels es Ronin-only y no usa Reown AppKit — SIWE es correcto aquí. Re-evaluar si adoptamos auth cross-chain.
-> **wagmi v3 (3.7.x):** Connector management breaking — batteries-included removed, connectors as peer deps. Import path changes pero runtime API compatible. No urgente para CryptoDuels (no usamos connectors custom que requieran v3). Re-evaluar post-MVP o cuando necesitemos nuevos connectors (Safe, WalletConnect). Reference: <https://wagmi.sh/react/guides/migrate-from-v2-to-v3>
+> **wagmi v3 (3.7.x):** Breaking changes: (1) Connectors como peer dependencies separadas (batteries-included removed), (2) `Actions.wallet.send` → `Actions.wallet.transfer`, (3) Import path changes pero runtime API compatible. No urgente para CryptoDuels (tanto-widget 0.0.5 requiere wagmi v2; no usamos connectors custom). Re-evaluar post-MVP o cuando necesitemos nuevos connectors (Safe, WalletConnect). **NO actualizar a Wagmi v3 sin evaluar breaking changes.** tanto-widget sigue en Wagmi v2. Reference: <https://github.com/wevm/wagmi/pull/4857> (connectors peer deps), <https://github.com/wevm/wagmi/pull/5121> (Actions.wallet.transfer), <https://wagmi.sh/react/guides/migrate-from-v2-to-v3>
 
 ```typescript
 import {
@@ -416,9 +416,9 @@ const { signMessage } = useTantoWidget();
 const signature = await signMessage({ message: siweMessageString });
 ```
 
-> **tanto-widget 0.0.6 (latest):** Fix de saigon chainId (#72). La version del proj (v0.0.5) tiene el bug. Actualizar package.json: `@sky-mavis/tanto-widget` → `0.0.6`. Changelog: <https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget%2F0.0.6>
+> **tanto-widget 0.0.5 (npm latest — pinned):** Version actual del proyecto. npm registry no publica 0.0.6 (solo release en GitHub tags). Changelog: <https://github.com/skymavis/tanto-kit/releases>
 
-> **nuevos features en tanto-widget 0.0.6+ (ambos ya disponibles):**
+> **nuevos features en tanto-widget (pending en release npm):**
 > - `TantoEmbeddedWidget` — Embedder widget de wallet directamente en la pagina (no modal). Útil para landing pages / auth screens custom. <https://github.com/skymavis/tanto-kit/blob/main/packages/widget/README.md>
 > - `useTantoModal` hook — Control programatico del modal. Abre/cierra programaticamente.
 > - RNS hooks integrados: `useRnsName(address)` y `useRnsAddress(name)` bundled en tanto-widget.
