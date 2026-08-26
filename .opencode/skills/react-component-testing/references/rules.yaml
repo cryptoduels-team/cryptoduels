@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "vitest@^4.1.8"
-    description: "CryptoDuels usa Vitest 4.1.10 con pool: forks"
+    description: "CryptoDuels usa Vitest 4.1.11 con pool: forks"
     severity: error
 
   - id: react-component-testing/version-testing-library

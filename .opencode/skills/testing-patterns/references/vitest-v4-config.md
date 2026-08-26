@@ -1,7 +1,7 @@
-# Vitest V4 Config Reference (pin: `vitest@^4.1.10`)
+# Vitest V4 Config Reference (pin: `vitest@^4.1.11`)
 
 > Detalle completo: skill `vitest`. Aqui solo lo que afecta a la configuracion del runner para los patrones descritos en `SKILL.md`.
-> Version estable actual: **4.1.10** (2026-07-06).
+> Version estable actual: **4.1.11** (2026-08-18).
 
 ## V4 Breaking Changes
 
@@ -52,7 +52,7 @@
 ## Multi-Environment Setup (V4)
 
 ```typescript
-// vitest.config.ts — Vitest ^4.1.10
+// vitest.config.ts — Vitest ^4.1.11
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
@@ -127,12 +127,12 @@ test('creates DOM element', () => {
 | `update: "none"` snapshots | Mejor comportamiento de snapshots en CI |
 | Coverage ignore comments | Restaurado soporte `/* v8 ignore start/stop */` para v8 e istanbul |
 
-## V4.1.10 Bugfixes (4.1.10, 2026-07-06 — latest stable)
+## V4.1.11 Bugfixes (4.1.11, 2026-08-18 — latest stable)
 
 | Fix | Descripcion |
 |-----|-------------|
-| **browser**: Check fs access in builtin commands | Hardening de seguridad en Browser Mode |
-| **vm**: Fix external module resolve error with encoded URI | Fix de resolution de modulos encode-URI |
+| **global**: Fix concurrency limit setting | Fix de limite global de concurrency (PR #10992) |
+| **redirect**: Restrict redirect mocks to fs allowlist | Hardening de seguridad en redirect mocks (PR #10974) |
 
 ## Performance Highlights (V4/V5)
 

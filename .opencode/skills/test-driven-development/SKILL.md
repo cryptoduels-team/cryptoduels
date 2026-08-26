@@ -1,6 +1,6 @@
 ﻿---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.9 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
+description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.10 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-18 (refresh â€” Biome 2.5.9 test linting, Stryker 10.0.0 vitest runner fix, fast-check 4.9.0 latest, AI-assisted TDD 6-steps, mutation >80% gate, Pyramid 2026 con contract+mutation layers)
+> Verificado: 2026-08-26 (refresh — Biome 2.5.10 latest, test linting perf boost, fast-check 4.9.0 latest, Stryker 10.0.0 stable)
 
 # Test-Driven Development (TDD)
 
@@ -295,7 +295,7 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 
 | Layer | CuÃ¡ndo | Herramienta |
 |-------|--------|-------------|
-| **1 â€” Static** | Commit | Biome 2.5.9 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
+| **1 â€” Static** | Commit | Biome 2.5.10 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
 | **2 â€” Mutation** | Nightly CI | Stryker 10.0.0+ â†’ gate **>80%** en cÃ³digo financiero |
 | **3 â€” PBT** | Nightly CI | fast-check 4.9+ â†’ invariantes financieros |
 | **4 â€” Unit+Integration** | PR CI | Vitest 4.1+ â†’ comportamiento unitario |
@@ -304,9 +304,9 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 
 Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-### Test Linting con Biome 2.5.9
+### Test Linting con Biome 2.5.10
 
-Los tests son cÃ³digo. Deben pasar lint **antes** de pasar tests. Biome 2.5.9 (2026-08-17, latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
+Los tests son cÃ³digo. Deben pasar lint **antes** de pasar tests. Biome 2.5.10 (2026-08-21, latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
 
 ```bash
 # Lint de tests incluidos (no solo src/)
@@ -326,7 +326,7 @@ pnpm biome check apps/worker/src/**/*.test.ts apps/web/src/**/*.test.tsx apps/we
 | `noUnusedImports` | TypeScript | Limpia imports de mocks/fakers que ya no se usan |
 | `useConsistentArrayType` | TypeScript | Consistencia en tipo de array en test fixtures |
 
-**Performance**: Biome latest incluye ~7% improvement en formatter performance [PR#11045](https://github.com/biomejs/biome/pull/11045). Para suites grandes de tests (CryptoDuels worker ~200 tests), esta mejora se acumula en CI.
+**Performance**: Biome latest incluye ~7% improvement en formatter performance [PR#11045](https://github.com/biomejs/biome/pull/11045) + test linting rules performance boost (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI. Para suites grandes de tests (CryptoDuels worker ~200 tests), esta mejora se acumula en CI.
 
 **Pre-commit gate**: Biome lint DEBE pasar antes de `pnpm vitest run`. Si el linter falla con `--changed --staged`, el test no se ejecuta. Dos razones:
 1. Code review del test (los tests tambiÃ©n son producciÃ³n)
@@ -358,9 +358,9 @@ Fonte: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://f
 
 | Layer | Runner | Lint | Mocks | Pattern |
 |---|---|---|---|---|
-| Worker | Vitest 4.1+ `pool:forks` | Biome 2.5.9 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
-| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.9 | Solidity mock contracts | `loadFixture()` 3-tier |
-| Frontend | Vitest + jsdom | Biome 2.5.9 | Almost none (pure functions) | Message builder helpers |
+| Worker | Vitest 4.1+ `pool:forks` | Biome 2.5.10 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
+| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.10 | Solidity mock contracts | `loadFixture()` 3-tier |
+| Frontend | Vitest + jsdom | Biome 2.5.10 | Almost none (pure functions) | Message builder helpers |
 
 Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
 

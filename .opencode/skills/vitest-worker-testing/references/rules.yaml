@@ -97,8 +97,8 @@ rules:
   - id: vitest-worker-testing/vitest-dep-version
     type: version
     target: "apps/worker/package.json"
-    expect: "vitest@^4"
-    description: Vitest dependency MUST be v4.1+ for pool:forks, detectAsyncLeaks, and Chai-style assertions
+    expect: "vitest@^4.1.11"
+    description: Vitest dependency MUST be v4.1.11+ for pool:forks, detectAsyncLeaks, Chai-style assertions, and global concurrency limit fix
     severity: warn
 
   - id: vitest-worker-testing/biome-dep-version

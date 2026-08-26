@@ -101,6 +101,20 @@ rules:
     description: "expectEmit + revert patterns are now supported by Foundry v1.7.1+; tests should preserve emit under revert"
     severity: info
 
+  - id: contract-invariant-testing/expectrevert-evm-errors
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "expectRevert.*selector|expectRevert.*bytes4|expectRevert.*0x"
+    description: "Foundry v1.7.1+ expectRevert now matches EVM errors — tests should use proper selector or raw error bytes"
+    severity: info
+
+  - id: contract-invariant-testing/no-copystorage-unsafe
+    type: anti-pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "copyStorage|setArbitraryStorage"
+    description: "copyStorage and setArbitraryStorage are marked unsafe in Foundry v1.7.1+ — use explicit ghost variables instead"
+    severity: warn
+
   - id: contract-invariant-testing/slither-version
     type: config
     target: ".github/workflows/*.yml"

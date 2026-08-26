@@ -5,7 +5,7 @@ license: FSL-1.1-MIT
 metadata:
   author: millionco
   version: "2.4.0"
-  verified: "2026-08-18"
+  verified: "2026-08-26"
   upstream: "https://github.com/millionco/expect"
   upstream_version: "0.1.3"
   playwright: "1.62.1"
@@ -88,6 +88,8 @@ The following Playwright 1.5x-era APIs were removed in v1.60.0. Do NOT reference
 | `Reporter.preprocess()` | Mark individual tests as skipped/failing before they run — use in CI to skip adversarial tests on known-failing branches |
 | Isolated retries (`retryStrategy: 'isolated'`) | Run all retries sequentially at the end — prevents adversarial test interference between retries (e.g., stale wallet state from a previous retry attempt) |
 | Bundled Playwright MCP (`npx playwright mcp`) | Use for debugging adversarial sessions — attach MCP to a live browser to inspect DOM state mid-race-condition test |
+| **WebAuthn passkeys** (`browserContext.credentials`) | Simulate passkey-based authentication flows — test Ronin Stash/Privy keyless wallet edge cases (credential seeding, fallback to SIWE when passkey unavailable) |
+| **WebStorage API** (`page.localStorage` / `page.sessionStorage`) | Read/write browser storage without mutating page state — audit SIWE tokens, Waypoint JWT, tanto-widget state before/after logout, verify no sensitive data leaks in localStorage after wallet disconnect. Source: Playwright 1.62.0 release notes (https://playwright.dev/docs/release-notes#version-162) |
 
 These features are available in the Playwright context that expect-cli spins up. If you write custom Playwright helper scripts alongside expect-cli runs, use them.
 

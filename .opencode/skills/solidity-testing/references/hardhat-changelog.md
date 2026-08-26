@@ -1,0 +1,77 @@
+# Hardhat Changelog — Versiones Anteriores
+
+> **Lazy-load**: Solo leer si necesitas detalles históricos de HH ≥3.9. Para trabajo actual, HH 3.14+ es la versión de referencia.
+
+## HH 3.9.1 — Breaking: `--snapshot-check` READ-ONLY
+
+`--snapshot-check` ya NO actualiza snapshots; solo detecta drift.
+- Pipeline CI: primero `--snapshot --write` en push main, luego `--snapshot-check` en PR.
+- No existe `--snapshot-check --write` — es siempre read-only.
+> [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
+
+## HH 3.10.0 — Breaking + New
+
+- **EIP-712 stricter name resolution** — collectors con nombres ambiguos fallan. `TypedDataEncoder` throws.
+  Verificar `EIP712Domain` name match exacto entre contrato y test.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8417)
+- **`memoryLimit`** — gas limit per file compilation. Previene OOM con mocks/interfaces extensas.
+- **`fuzz.timeout`** — timeout explicito para fuzz/invariant tests (ms).
+  Config: `solidity.fuzz.defaultRunSettings.timeout` en hardhat.config.ts.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
+
+## HH 3.11.0 — New: Extended Amsterdam
+
+Soporte experimental para hardfork Amsterdam (Ethereum L1).
+- EIP-7778 (gas accounting sin refunds) + EIP-7928 (block-level access lists).
+- **NO relevante para Ronin** (OP Stack con fork `isthmus`).
+> [Source](https://github.com/NomicFoundation/hardhat/pull/8447)
+
+## HH 3.11.1 — New + Breaking
+
+- **`paths.sources` + `paths.tests.solidity` overlap fix** — directorios en ambos tratados como source, no test.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8452)
+- **Remove Hardhat 2 option from `--init`** — HH3-only init going forward.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8451)
+
+## HH 3.12.0 — New + Bugfixes
+
+- **`--grep-exclude`** — excluye tests por nombre (Solidity + Mocha). Complementa `--grep`.
+  ```bash
+  npx hardhat test --grep "Vault" --grep-exclude "integration"
+  ```
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8442)
+- **Stack traces vacíos en Solidity failures** — fix para `-vvv` (HH 3.12+) y invariant initial check.
+  Umbral `-vvvvv`+ en HH 3.13.0+ para evitar memory leak.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8472)
+- **EIP-7843 SLOTNUM experimental** — `SLOTNUM` opcode en hardfork Amsterdam. No aplica a Ronin.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8472)
+
+## HH 3.13.0 — Features y Fixes
+
+- **`--tolerance`** para `--snapshot-check` — permite drift porcentual entre gas snapshots.
+  `hardhat test --snapshot-check --tolerance 5` ([PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487))
+- **`configVariable` fallback** — valores por defecto para `configVariable` en `hardhat.config.ts`.
+  Mejora DX para configuración multi-entorno. ([PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453))
+- **HHE27 custom error** — detección de fallos en carga de bindings nativos `edr`/`solidity-analyzer`.
+  ([PR #8490](https://github.com/NomicFoundation/hardhat/pull/8490))
+- **Stack traces solo a `-vvvvv`+** — umbral subido para evitar memory leak en suites grandes.
+  Antes `-vvv` ahora `-vvvvv`+. ([PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454))
+- **`mining.interval: 0`** ya no rejected — `0` era válido (desactiva interval mining) y ahora permitido.
+  ([PR #8486](https://github.com/NomicFoundation/hardhat/pull/8486))
+
+## HH 3.14.0 — Latest (Aug 2026)
+
+> **Breaking**: Gas snapshots ahora usan **BigInt** — `--gas-stats` y `--snapshot` calculan diffs con BigInt, no más overflow en valores grandes.
+> [Source](https://github.com/NomicFoundation/hardhat/pull/8488)
+- **Hex counterexamples** — calldata, sender, address de fuzz counterexamples ahora hex strings (`0x3e2033b3...`).
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8500)
+- **setUp() stack traces fix** — fixed missing Solidity test stack traces when setUp() fails.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8540)
+- **EDR platform packages as optionalDependencies** — reduce install size de node_modules.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8540)
+- **Holesky removed** — Holesky testnet (chain id 17000) shutdown. Sin impacto para CryptoDuels.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8522)
+- **SolResolver containment** — fixed for paths sharing prefix with project root or node_modules.
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8514)
+- **solx compiler type migration** — hardhat-slang-solx migró a `slangSolx` type (EDR 0.16.0).
+  > [Source](https://github.com/NomicFoundation/hardhat/pull/8540)
