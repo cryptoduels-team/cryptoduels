@@ -112,7 +112,10 @@ test.describe('VRF duel flow', () => {
         });
 
         break;
-      } catch {}
+      } catch {
+        // Retry: chooser not available this attempt
+        console.log(`[duel-vrf] chooser not found, attempt ${i + 1}/5`);
+      }
     }
 
     // If after 5 tries we never got chooser, skip gracefully
