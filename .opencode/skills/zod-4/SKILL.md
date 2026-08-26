@@ -7,13 +7,13 @@ license: Apache-2.0
 metadata:
   author: gentleman-programming
   version: "1.3"
-  lastVerified: "2026-08-04"
+  lastVerified: "2026-08-26"
 scope: shared
 auto_invoke:
   - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
-> Verificado: 2026-08-04. **Zod 4.4.3 stable** (fuente: https://zod.dev/v4/changelog) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **4.4.x latest**: `catch()` handling para keys ausentes restaurado (#5937), `z.preprocess` defiere optionality a inner (#5929), `z.looseRecord()` como alternativa a `partialRecord`.
+> Verificado: 2026-08-26. **Zod 4.4.3 stable** (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.3) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **4.4.x latest**: `catch()` handling para keys ausentes restaurado (#5937), `z.preprocess` defiere optionality a inner (#5929), `z.looseRecord()` como alternativa a `partialRecord`, tuple defaults materialize output (#5661), empty unions seguras (#5869).
 
 ## Breaking Changes from Zod 3 (resumen)
 
@@ -128,6 +128,13 @@ const scoresSchema = z.record(z.string(), z.number());  // v4 requiere 2 args
 const configSchema = z.looseRecord(z.string(), z.number());  // { [k: string]?: number }
 
 const coordinatesSchema = z.tuple([z.number(), z.number()]);
+
+// Tuple defaults materialize output values (v4.4 — #5661)
+// Si una posición tiene default, se aplica al output:
+const tSchema = z.tuple([z.string(), z.string().default("fallback")]);
+tSchema.parse(["a"]);  // ["a", "fallback"]
+// Trailing optional elements ausentes NO se llenan con undefined
+z.tuple([z.string(), z.string().optional()]).parse(["a"]);  // ["a"]
 ```
 
 ## Unions, Discriminated Unions, XOR
@@ -158,6 +165,8 @@ const exclusivePayment = z.xor([
   z.object({ type: z.literal("crypto"), wallet: z.string() }),
 ]);
 ```
+
+> **v4.4**: `z.union([])`, `z.xor([])`, y `discriminatedUnion([])` no crash en construcción — construyen y fallan en parse-time (#5869). Útil para dynamic union arrays sin empty-check manual.
 
 > **Regla CryptoDuels**: usar `discriminatedUnion` en TODOS los schemas de mensajes WS (protocolo inbound). El campo `type` como discriminador garantiza O(1) + exhaustividad en compile-time. Ver `message-protocol-design` para el patrón EnvelopeBase con `cid`.
 
