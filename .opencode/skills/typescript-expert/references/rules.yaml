@@ -7,7 +7,7 @@ rules:
     type: version
     target: "**/package.json"
     expect: "typescript@~6.0.3"
-    description: "CryptoDuels uses TypeScript ~6.0.3 — staying on 6.x until Q4 2026 (waiting for @wagmi/cli + typescript-eslint TS 7 support). Latest stable: 6.0.3, TS 7.0 stable 2026-07-08 (not migrating)."
+    description: "CryptoDuels uses TypeScript ~6.0.3 — staying on 6.x until Q4 2026 (waiting for @wagmi/cli + typescript-eslint TS 7 support). Latest stable: 6.0.3, TS 7.0 stable 2026-07-08, latest 7.0.2 (not migrating). Source: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/"
     severity: warn
 
   - id: typescript-expert/strict-true

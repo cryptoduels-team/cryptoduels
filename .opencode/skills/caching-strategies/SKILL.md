@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-04. ioredis v5.11.1 estable (última v5 estable; v6.0.0 release 2026-07-31 con breaking — RESP3 default, Node.js20+ mínimo, no aplica). TanStack Query v5.101.4 (última estable). viem 2.55.10 (latest stable v2). Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis RESP3). Redis Streams como backplane multi-instancia confirmado en 2026.
+> Verificado: 2026-08-26. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.101.4 (última estable). viem 2.55.18 (latest stable v2). Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps.
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -47,19 +47,20 @@ CryptoDuels tiene **dos capas de cache independientes** que cooperan:
 
 ```
 Browser                          Worker (Node.js)
-──────────────────────────────   ────────────────────────────────────
-TanStack Query (in-memory)       ioredis → Redis 7.x (Railway)
+─────────────────────────────   ────────────────────────────────────
+TanStack Query (in-memory)       ioredis 6.x → Redis 7.x/8.x (Railway)
   ├─ balance (staleTime: 5s)       ├─ balance cache (TTL: 10s)
   ├─ inDuel (staleTime: 5s)        ├─ session (TTL: configurable)
   └─ RNS (staleTime: 24h)          ├─ idempotency keys (TTL: 7d)
-                                   └─ nonce in-flight
+                                    └─ nonce in-flight
+                                    └─ CSC via RESP3 (CLIENT TRACKING)
 ```
 
 On-chain events invalidan ambas capas: `viem watchContractEvent` en el worker borra Redis; `useWatchContractEvent` en el frontend invalida TanStack Query.
 
 > Redis es también el store de mutex/locks (`concurrency-patterns`) y nonces SIWE (`siwe-authentication`). Esta skill cubre solo la **capa de cache** sobre la misma conexión ioredis.
 
-> **ioredis vs node-redis (2026-08)**: ioredis v5.11.1 estable en Railway (latest v5; Cluster topology mejorado v5.10+, memoria optimizada v5.11.x, RESP2 stable). node-redis es el recomendado para proyectos nuevos (RESP3, CSC nativa). ioredis v6.0.0 (2026-07-31) añade RESP3 default pero requiere Node.js20+ y es breaking — no aplica a CryptoDuels. Usar ioredis as-is.
+> **ioredis vs node-redis (2026-08)**: CryptoDuels usa Node 20+, asi que ioredis v6.0.0 GA **sí aplica**. v6.0.0 cambia wire protocol a RESP3 default, añade soporte nativo CSC (`CLIENT TRACKING`), nuevos commands (himport, LMOVEM, SUNIONCARD, MAXCOUNT/MAXSIZE). Para mantener RESP2 legacy: `protocol: 2`. Recomendación: **usar RESP3 default** y aprovechar CSC nativo — elimina la necesidad de Pub/Sub manual para invalidación distribuida en escenarios de baja complejidad. node-redis ya no tiene ventaja exclusiva en CSC.
 
 > Ronin stack rule: invalidación on-chain usa **viem `watchContractEvent`** (NO `contract.on(...)` de ethers.js). Ver skill `on-chain-event-listener`.
 
@@ -73,7 +74,7 @@ Lee esto antes de tocar cualquier código de cache.
 |---|---|---|---|---|
 | Player balance (USDC in vault) | YES | Redis + TQ | 10s / 5s | `Deposited`, `Withdrawn`, `DuelResolved` events |
 | inDuel status | YES | TQ only | 5s | `DuelStarted`, `DuelResolved` events |
-| Game config (tiers, fee bps) | YES | Redis | 5 min | `TierSet`, `FeeBpsSet` events (viem 2.55+ event decoding mejorado para OP Stack events) |
+| Game config (tiers, fee bps) | YES | Redis | 5 min | `TierSet`, `FeeBpsSet` events |
 | RNS resolution (`0x → .ron`) | YES | TQ only | 24h | Manual (changes rarely) |
 | VRF fee estimate | YES | Redis | 60s | None — short TTL is enough |
 | Contract addresses | YES | Redis | Infinite | Manual restart only |
@@ -346,9 +347,34 @@ redisSub.on("message", (_channel, key) => {
 
 ### Redis CSC (`CLIENT TRACKING`) — Nota avanzada
 
-Redis 7+ (y 6.x+) soporta client-side caching con `CLIENT TRACKING ON`. ioredis no tiene soporte nativo (a diferencia de node-redis con RESP3). Se puede implementar manualmente con dos conexiones + `__redis__:invalidate` Pub/Sub, pero añade complejidad. **No recomendado para CryptoDuels en la fase actual** — TTL + Pub/Sub broadcast es suficiente para el caso de uso.
+**ioredis v6.0.0+ (RESP3 default)** soporta CSC nativamente sin necesidad de dos conexiones. Se activa con:
 
-> **ioredis Cluster (v5.10+)**: Topología de Cluster mejorada con auto-refresh de slots, mejor manejo de `MOVED`/`ASK` redirects. Útil si CryptoDuels escala a Redis Cluster multi-nodo en Railway.
+```typescript
+// Conectarse con RESP3 (default en ioredis v6) — CSC nativo
+const redis = new Redis({
+  host: process.env.REDIS_HOST,
+  port: Number(process.env.REDIS_PORT ?? 6379),
+  password: process.env.REDIS_PASSWORD,
+  protocol: 3, // RESP3 (default en v6) — habilita CSC, MAP, SET, bool, double
+});
+
+// Una vez conectado, emitir CLIENT TRACKING:
+await redis.sendCommand(new redis.Command('client', ['TRACKING', 'ON'], null, null));
+redis.on('cache-change', (keys: string[]) => {
+  // Invalidación push del servidor — no se necesita Pub/Sub manual
+  for (const key of keys) {
+    redis.del(key).catch(() => {}); // silent fail — TTL es safety net
+  }
+});
+```
+
+**Beneficio para CryptoDuels**: con CSC nativo, la invalidación de balance/cache es **push-based** — el servidor Redis notifica cuando una key expira o cambia. Esto elimina la necesidad del Pub/Sub manual (sección 8) en configuraciones de una sola instancia, y lo reduce a solo broadcast cross-worker en multi-instancia.
+
+**Desventaja**: requiere Redis 7+ (Railway soporta Redis 7.x y 8.x). Si se baja a Redis 6, volver a RESP2 + Pub/Sub broadcast.
+
+> Para mantener RESP2 (legacy compatibilidad): `protocol: 2`. Esto deshabilita CSC pero mantiene wire protocol RESP2 estable. Útil si Railway cambia a Redis 6 por alguna razón.
+
+> **ioredis Cluster (v6.0.0)**: Topología de Cluster mejorada con auto-refresh de slots, `MOVED` redirect fix (sin Array.prototype pollution, PR #2151), y recreación automática de conexiones estancadas por MOVED circular (PR #2135). Útil si CryptoDuels escala a Redis Cluster multi-nodo en Railway.
 
 ---
 
@@ -378,7 +404,41 @@ export const redis = new Redis({
 
 ---
 
-## 10. Key Naming Convention
+## 10. ioredis v6.0.0+ — Nuevos Commands
+
+ioredis v6.0.0 mapea nuevos commands de Redis 8.x. CryptoDuels puede usarlos directamente — ioredis los expone como métodos en el cliente.
+
+| Command | ioredis method | Uso en CryptoDuels | Fuente |
+|---|---|---|---|
+| `HIMPORT` | `redis.himport(key, map)` | Bulk insert de hash entries — ideal para batch de session data | [#2159](https://github.com/redis/ioredis/pull/2159) |
+| `LMOVEM/BLMOVEM` | `redis.lmove(src, dst, whereFrom, whereTo)` | Transferir items entre lists — útil en saga queue patterns | [#2143](https://github.com/redis/ioredis/pull/2143) |
+| `SUNIONCARD` | `redis.sunioncard(...keys)` | Cardinalidad de union de sets — leaderboard rank estimation | [#2143](https://github.com/redis/ioredis/pull/2144) |
+| `SDIFFCARD` | `redis.sdiffcard(...keys)` | Cardinalidad de diff — unique player set per tier | [#2143](https://github.com/redis/ioredis/pull/2144) |
+| `MAXCOUNT/MAXSIZE` | `xread({keys: [...], counts: [...]})` | Limit stream reads — usar en event replay para no over-fetch | [#2142](https://github.com/redis/ioredis/pull/2142) |
+| `INCREX` | `redis.increx(key, increment)` | Rate limiter con un solo comando — reemplaza Lua scripts para rate limiting simple | [#2115](https://github.com/redis/ioredis/pull/2115) |
+
+Ejemplo: rate limiting con INCREX (reemplaza Lua script de sliding window):
+
+```typescript
+// Rate limiting por IP para API endpoint — un solo comando
+const windowMs = 60_000; // 1 minuto
+const maxRequests = 100;
+const key = `cryptoduels:rate:api:${ip}`;
+
+// INCREX: incrementa y devuelve el nuevo valor. NO TTL built-in.
+// Combinar con TTL manual para sliding window:
+const current = await redis.increx(key, 1);
+if (current === 1) {
+  await redis.expire(key, Math.ceil(windowMs / 1000)); // primer request → set TTL
+}
+if (current > maxRequests) {
+  throw new Error("Rate limit exceeded");
+}
+```
+
+---
+
+## 11. Key Naming Convention
 
 Pattern: `cryptoduels:{scope}:{identifier}`
 
@@ -395,7 +455,7 @@ Pattern: `cryptoduels:{scope}:{identifier}`
 
 ---
 
-## 11. BigInt Serialization
+## 12. BigInt Serialization
 
 `JSON.stringify` lanza en `BigInt`. Usar replacer/reviver en toda serialización JSON.
 
@@ -412,7 +472,7 @@ export const bigIntReviver = (_k: string, v: unknown) =>
 
 ---
 
-## 12. Observability — Métricas de Cache
+## 13. Observability — Métricas de Cache
 
 ```typescript
 class Singleflight {
@@ -437,7 +497,7 @@ class Singleflight {
 
 ---
 
-## 13. Anti-Patterns
+## 14. Anti-Patterns
 
 | Anti-Pattern | Problema | Fix |
 |---|---|---|
@@ -455,7 +515,7 @@ class Singleflight {
 
 ---
 
-## 14. Reference Map
+## 15. Reference Map
 
 | Tema | Skill / File |
 |---|---|
