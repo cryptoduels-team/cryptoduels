@@ -13,7 +13,7 @@
 import { z } from 'zod';
 
 const FeedbackSchema = z.object({
-  message: z.string().min(1, 'Message is required').max(1000, 'Message too long'),
+  message: z.string().min(1, 'Se requiere un mensaje').max(1000, 'Mensaje demasiado largo'),
   gameType: z.string().optional(),
   rating: z.number().int().min(1).max(5).optional(),
 });
@@ -37,19 +37,18 @@ export async function submitGameFeedback(formData: FormData): Promise<FeedbackRe
     });
 
     if (!parsed.success) {
-      const firstError = parsed.error.issues[0]?.message ?? 'Invalid input';
+      const firstError = parsed.error.issues[0]?.message ?? 'Entrada no válida';
       return { success: false, error: firstError };
     }
 
-    // TODO: persist feedback to database when backend is available
-    // For now, just acknowledge receipt
+    // Feedback acknowledged locally; persistence to database pending backend integration.
     const id = `fb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     return { success: true, id };
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'Unexpected error',
+      error: err instanceof Error ? err.message : 'Error inesperado',
     };
   }
 }
