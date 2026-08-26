@@ -1,12 +1,12 @@
 ---
 name: seo
-description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, ARIA 1.3 impact on Core Vitals, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability"
+description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, ARIA 1.3 impact on Core Vitals, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability, Google AI Optimization Guide (llms.txt de-emphasized)"
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.5"
-  updated: "2026-08-11"
-  stack: "Next.js 16.2–16.3, App Router, Tailwind CSS 4, GSAP 3.14, ARIA 1.3"
+  version: "2.6"
+  updated: "2026-08-25"
+  stack: "Next.js 16.2–16.3, App Router, Tailwind CSS 4, GSAP 3.14, ARIA 1.3, Google AI Optimization Guide (2026-07-10)"
 scope: design
 auto_invoke:
   - "improve SEO"
@@ -21,7 +21,7 @@ auto_invoke:
 
 SEO for a Web3 P2P gaming platform on Ronin. Focus on **public pages** (landing, games info, FAQ, legal) — app screens behind wallet auth are NOT indexable.
 
-> **2026 reality check**: AI Overviews appear in ~48% of tracked queries (BrightEdge, Feb 2026) and reduce organic CTR 18-25% on informational queries (Pew Research, 2025-2026). Traditional SEO still matters, but **citation in AI Overviews is the new "rank #1"**. See [references/ai-search-2026.md](references/ai-search-2026.md).
+> **2026 reality check**: AI Overviews appear in ~48% of tracked queries (BrightEdge, Feb 2026) and reduce organic CTR 18-25% on informational queries (Pew Research, 2025-2026). Google's official stance (July 2026): optimizing for generative AI search IS optimizing for search — no special tactics needed. Traditional SEO fundamentals remain what matters. See [references/ai-search-2026.md](references/ai-search-2026.md).
 
 ## Scope: what to optimize vs what to skip
 
@@ -107,15 +107,16 @@ export default function robots(): MetadataRoute.Robots {
 
 ### AI crawler control (2026)
 
-Two complementary mechanisms to control AI training crawlers:
+Google's official AI Optimization Guide (2026-07-10) de-emphasizes special AI crawler handling. Standard robots.txt and meta robots remain the canonical mechanisms. The `htmlLimitedBots` config in Next.js remains relevant for HTML-level control of crawlers that don't parse robots.txt.
 
-1. **`robots.ts` rules** — for crawlers that respect robots.txt (GPTBot, ClaudeBot, CCBot, PerplexityBot). Set specific `userAgent` rules. See [references/ai-search-2026.md](references/ai-search-2026.md) for the full crawler policy decision.
+**Decision for CryptoDuels** (business/legal, not pure SEO):
+- Allow citation crawlers (PerplexityBot, OAI-SearchBot) — they surface your content in search results
+- Block pure training crawlers (GPTBot, ClaudeBot, CCBot, Google-Extended) — they use content for model training without surfacing your links
+- Use `htmlLimitedBots` in `next.config` for crawlers that don't support robots.txt
+- Use `robots.ts` rules for crawlers that respect robots.txt
+- Document the rationale in `robots.ts` as a comment
 
-2. **`htmlLimitedBots` in `next.config`** — for HTML-level control. Returns HTML with `<meta name="robots" content="noindex, nofollow">` to crawlers matching the list, regardless of whether they parse robots.txt. Covers crawlers that don't support robots.txt (GPT-5, next-gen AI models). Configure `GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended` via `htmlLimitedBots` config. See [Next.js htmlLimitedBots docs](https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots).
-
-3. **`robots.ts` "other" field** (Next.js 16.3+): List crawlers that should receive `robots.html` on every page. This is a fallback mechanism for crawlers that don't support robots.txt but can parse HTML.
-
-> **Decision for CryptoDuels**: Block pure training crawlers (GPTBot, ClaudeBot, CCBot) until a training-data licensing strategy exists. Allow citation crawlers (PerplexityBot, OAI-SearchBot). Document rationale in `robots.ts` as a comment.
+See [references/ai-search-2026.md](references/ai-search-2026.md) for full crawler policy details.
 
 ### Deprecated: `experimental.dynamicIO` (Next.js 16.3)
 
@@ -452,15 +453,42 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 ---
 
-## AI search era (2026) — quick orientation
+## AI search era (2026) — what Google officially says
 
-The detailed playbook lives in [references/ai-search-2026.md](references/ai-search-2026.md). Core rules for CryptoDuels:
+> **Google's official AI Optimization Guide** (last updated 2026-07-10): [developers.google.com/search/docs/fundamentals/ai-optimization-guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)
 
-1. **Schema markup is now a citation signal** — Google AI Mode and ChatGPT both confirmed using schema.org to verify entities and pick sources
-2. **AI Overviews ≠ death of SEO** — e-commerce queries trigger AI Overviews only ~4% of time (down from 29%); transactional intent still goes through traditional SERP
-3. **GEO/AEO complement SEO, don't replace it** — well-structured content with clear definitions wins citations
-4. **Direct, quotable sentences win**: "CryptoDuels es una plataforma de duelos P2P con USDC en Ronin" beats marketing fluff
-5. **llms.txt is forward-looking but not yet read by major LLMs** — implement if low cost, don't expect traffic
+Google's definitive stance: **optimizing for generative AI search IS optimizing for search**. There is no separate "AEO" or "GEO" discipline. The best practices for SEO continue to be relevant because generative AI features on Google Search are rooted in core Search ranking and quality systems ([Google Search Central](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)).
+
+### Core rules for CryptoDuels
+
+1. **Traditional SEO fundamentals**: Create valuable, non-commodity content that's helpful, reliable, and people-first. Build clear technical structure. This is what matters for generative AI features ([Google Search Central](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#create-valuable-content)).
+2. **Structured data is NOT required for generative AI**: Google explicitly states "Structured data isn't required for generative AI search" — but it remains part of overall SEO strategy for rich results eligibility ([Google Search Central](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#overfocusing-on-structured-data)).
+3. **Schema markup still valuable for rich results**: Google AI Mode and ChatGPT use schema.org for entity verification and source selection, but this is a secondary benefit, not a generative-AI requirement. Implement for rich snippets, not as a "citation hack".
+4. **AI Overviews ≠ death of SEO**: E-commerce queries trigger AI Overviews only ~4% of the time; transactional intent still goes through traditional SERP. CryptoDuels targets transactional/branded queries, so impact is low.
+5. **Don't write content just for AI**: "You don't need to write in a specific way just for generative AI search" — write for humans ([Google Search Central](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#rewrite-content-just-for-ai-systems)).
+6. **llms.txt is irrelevant for Google Search**: Google explicitly says "LLMs.txt files and other 'special' markup... Google Search itself doesn't use them" and "Google Search ignores them" ([Google Search Central](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#llms.txt)). You can create them for other services, but they neither help nor hurt rankings in Google Search.
+
+### Measuring AI search visibility
+
+Use the **Generative AI performance report** in Search Console — the official Google tool for tracking how content performs in generative AI features: [support.google.com/webmasters/answer/16984139](https://support.google.com/webmasters/answer/16984139).
+
+### Agentic experiences (emerging)
+
+AI agents (browser agents that interact with websites) are an emerging area. Google's guidance on agent-friendly website best practices: [web.dev/articles/ai-agent-site-ux](https://web.dev/articles/ai-agent-site-ux). Protocols like Universal Commerce Protocol (UCP) are emerging for Search agents. Not urgent, but worth monitoring.
+
+---
+
+## Clickbait myths to ignore (Google-verified)
+
+| Myth | Reality | Source |
+|------|---------|--------|
+| "llms.txt is critical for AI search" | **False.** Google explicitly ignores llms.txt and says you don't need it. It won't help or hurt rankings. | [Google AI Optimization Guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#llms.txt) |
+| "You need special AI markup or machine-readable files" | **False.** Google: "You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search." | [Google AI Optimization Guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#llms.txt) |
+| "You need to chunk content for AI" | **False.** No requirement to break content into tiny pieces. Google understands nuance across topics on a page. | [Google AI Optimization Guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#chunking-content) |
+| "Schema directly increases ranking" | **False.** Schema improves rich results eligibility and entity disambiguation, not ranking position. Not required for generative AI. | [Google AI Optimization Guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#overfocusing-on-structured-data) |
+| "AEO/GEO is a separate optimization discipline" | **False.** Google: "optimizing for generative AI search is optimizing for the search experience, and thus still SEO." | [Google AI Optimization Guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) |
+| "LCP threshold dropped to 2.0s in 2026" | **False.** Still 2.5s. Verify on web.dev/articles/vitals. | [web.dev Core Web Vitals](https://web.dev/articles/vitals) |
+| "Seeking inauthentic mentions helps" | **False.** Core ranking systems focus on quality; spam systems block fake mentions. | [Google AI Optimization Guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#seeking-inauthentic-mentions) |
 
 ---
 

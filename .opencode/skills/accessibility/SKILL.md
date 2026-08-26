@@ -4,12 +4,12 @@ description: Audit and improve web accessibility following WCAG 2.2 guidelines f
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.3"
-stack: Next.js 16.3, React 19.2.8, Tailwind v4.2.2, shadcn/ui, motion 12
-  updated: "2026-08-11"
+  version: "2.4"
+stack: Next.js 16.3, React 19.2.8, Tailwind v4.2.4, shadcn/ui, motion 12
+  updated: "2026-08-25"
   wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025); ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
-  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Aug 10 2026 — progressing to Rec commitment)"
+  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Aug 20 2026 — progressing to Rec commitment)"
 scope: frontend
 auto_invoke:
   - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
@@ -125,7 +125,7 @@ Usar siempre `min-h-[100dvh]` para layouts full-height.
 
 **`next lint` eliminado**: Next.js 16 ya no incluye `next lint` — usar Biome (`biome check --only=a11y`) u ESLint flat config directamente como primary lint tool para reglas a11y. Source: [Next.js 16 removals](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#next-lint-command).
 
-**`scrollBehavior` override removed**: Next.js 16 ya no overridea `scroll-behavior` durante SPA navigation — si se tiene `scroll-behavior: smooth` global, la navegación entre páginas usa smooth scroll por defecto. Para usuarios de screen reader que navegan con atajos de teclado, esto puede causar scroll lento entre páginas. Si se prioriza teclado/sr, usar `<html data-scroll-behavior="smooth">` para re-instaurar el comportamiento previo (auto scroll instantáneo en navigation). Source: [Next.js 16 scroll behavior](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#scroll-behavior-override).
+**`scrollBehavior` override removed**: Next.js 16 ya no overridea `scroll-behavior` durante SPA navigation — si se tiene `scroll-behavior: smooth` global, la navegación entre páginas usa smooth scroll por defecto. Para usuarios de screen reader que navegan con atajos de teclado, esto puede causar scroll lento entre páginas. Si se prioriza teclado/sr y se quiere el comportamiento previo (auto scroll instantáneo en navigation), usar `<html data-scroll-behavior="smooth">` para re-activar el override de Next.js que hace scroll instantáneo durante navegación. Source: [Next.js 16 scroll behavior](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#scroll-behavior-override).
 
 ### Tailwind v4 accessibility utilities
 
@@ -137,6 +137,7 @@ Usar siempre `min-h-[100dvh]` para layouts full-height.
 | `outline-hidden` | Oculta outline, preserva forced-colors (v4) | Estilos focus custom |
 | `motion-reduce:*` | Respeta `prefers-reduced-motion` | Animaciones de duelo |
 | `forced-colors:*` | Windows High Contrast | Tokens, bordes |
+| `forced-color-adjust` | Control forced-colors (v4.2+) | Auto-adjust de backgrounds en HC Mode |
 
 **Tailwind v4 breaking change**: `outline-none` ya NO preserva outline en forced-colors.
 Usar `outline-hidden` para ocultar el outline de forma accesible.
@@ -393,7 +394,7 @@ npx @axe-core/cli https://localhost:3000
 # NOTA: NO usar happy-dom (bug Node.prototype.isConnected) — usar jsdom o browser mode
 pnpm add -D vitest-axe
 
-# Biome 2.4 a11y lint
+# Biome 2.5 a11y lint
 pnpm exec biome check apps/web --only=a11y
 ```
 
@@ -466,6 +467,7 @@ Para Playwright integration ver `playwright-best-practices` skill.
 - [React 19.2 Activity](https://react.dev/reference/react/Activity)
 - [React useEffectEvent](https://react.dev/reference/react/useEffectEvent)
 - [React ViewTransition](https://react.dev/reference/react/ViewTransition)
+- [Next.js 16 scroll behavior override](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#scroll-behavior-override)
 - [vitest-axe](https://github.com/chaance/vitest-axe)
 - [Apple iOS 26 / macOS Tahoe Accessibility](https://www.apple.com/macos/feature-availability/)
 - [WCAG criteria reference](references/WCAG.md)

@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Teaches the AI to design like a high-end agency"
 ---
 
-> Verificado: 2026-08-04. Refresh: +Tailwind 4.3.3 stable released (Jul 16 2026) — @container-size, scrollbar-*, zoom-*, tab-*, stacked @variant, @apply + CSS mixins (v4.3.1), oklch achromatic no hue shift, --default() in @utility defs; project still at tailwindcss 4.2.4 so features NOT used yet; +motion 12.43.0 (project version); +animateView import from "motion" (core, not "motion/react" — root package); +Motion+ Carousel/Ticker confirmed paid early-access only (removed from core patterns); +Outfit font in use (not banned); +forced-colors media query in globals.css; +reduced-motion per-game exclusion pattern; +CSS performance features (content-visibility, contain, accent-color); +oklch reference tokens in base.css (migration pending); +shadcn radius tokens match actual tokens.css; +Motion AI Kit / MCP integration (Jul 2026).
+> Verificado: 2026-08-25. Refresh: +Motion 13.1.0 (latest, Aug 5 2026) — BREAKING: `@emotion/is-prop-valid` removed as optional dependency, now requires explicit `<MotionConfig isValidProp={isPropValid}>` in all projects using custom props on motion components; +Motion 13.1.1 AnimatePresence React 19 strict mode compatibility improved; +Motion 13.1.0 new features: multidimensional reorder, auto-axis-detection, RTL in Reorder; +project at motion ^13.1.0 (was 12.43.0); +Tailwind 4.2.4 (project version, pinned — no upgrade); +shadcn 4.19.0: private repository support + `npx shadcn migrate base-color`.
 
 # Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 
@@ -115,16 +115,18 @@ Never use default transitions. All motion must simulate real-world mass and spri
 High-end UIs in 2026 treat typography as motion. Applicable patterns:
 - **Stagger-reveal on load:** Each word/line fades + slides up with a `delay` increment (15–25ms per token). Never reveal all text at once.
 - **Scroll-reactive counters:** Numeric values (balance, score, prize, tournament entry fee, tier amount) animate from `0` to target as they enter the viewport. Use a custom easing curve, not `linear`.
-- **Morphing labels:** Short state-change labels (e.g., "Conectar" → "Conectado", "VS" → result icons) use `AnimatePresence` with a quick exit-up/enter-down crossfade instead of an instant swap.
+- **Morphing labels:** Short state-change labels (e.g., "Conectar" → "Conectado", "VS" → result icons) use `AnimatePresence` with a quick exit-up/enter-down crossfade instead of an instant swap. **Motion 13.1.1** improved AnimatePresence compatibility with React 19 strict mode — no extra work needed for double-mount edge cases. (fuente: [Motion 13.1.1 changelog](https://motion.dev/changelog))
 - **Caution:** Use kinetic typography for primary headings and state transitions ONLY. Body text, labels, and form fields must remain static for readability and WCAG compliance.
 
 ### E. Scroll-Triggered & Gesture Animations (motion/react 2026)
 - **Import from `motion/react` (React hooks) vs `motion` (standalone utilities):** The canonical import path for React hooks (`useAnimate`, `useScroll`, `useTransform`, `useMotionValue`, `useSpring`) in 2026 is `motion/react`. `framer-motion` still works but `motion/react` is the maintained entry point for React 19 projects. Note: `animateView` (VTA utility, Section E.1) lives on the root `motion` package, NOT `motion/react`. Import: `import { animateView } from "motion"`.
+
+- **BREAKING — `@emotion/is-prop-valid` removed (Motion 13.0):** Motion 13.0 removed `@emotion/is-prop-valid` as an optional dependency. Projects using custom props on `motion` components must now wrap the app with `<MotionConfig isValidProp={isPropValid}>` to restore custom prop validation. If you do not use custom props on motion components, you may ignore this. CryptoDuels: if you use motion components with custom props (e.g. `motion.div data-phase="..."`), add the provider. Source: [Motion 13.0 changelog](https://motion.dev/changelog).
 - **`useAnimate` + `useInView` combo:** For scroll-triggered animations scoped to a container, combine `useAnimate` with `useInView` to trigger animations only when the scoped element enters the viewport. No `window.addEventListener('scroll')`.
 - **`useScroll` + `useTransform`:** For parallax effects, scroll-linked opacity, and scroll-driven transforms. Chain multiple `useTransform` calls for compound scroll effects.
 - **Gesture animations:** Use `whileHover`, `whileTap`, `whileFocus` on motion components for haptic feedback. `whileTap={{ scale: 0.95, rotate: 2 }}` simulates physical pressing with a slight rotation for organic feel.
 - **Spring physics with `useSpring`:** Attach motion values via `useSpring(motionValue)` for elastic follow effects. Use `type: "spring", bounce: 0.2` for subtle bounce. Override defaults — never use the out-of-the-box `stiffness: 100, damping: 10`.
-- **`layout` prop for reordering:** When items reorder (e.g., tabs, filtered lists), use `layout` on `motion.div` with Radix components via `asChild` to animate layout changes smoothly.
+- **`layout` prop for reordering:** When items reorder (e.g., tabs, filtered lists), use `layout` on `motion.div` with Radix components via `asChild` to animate layout changes smoothly. **Motion 13.1+** adds multidimensional reorder, auto-axis-detection, and RTL support — no manual axis config needed for simple cases. (fuente: [Motion 13.1 changelog](https://motion.dev/changelog))
 
 ### E.1. View Transitions API — `animateView` (Core, Jun 30 2026)
 `animateView` moved from Motion+ early access to the core `motion` package root. No subscription required. Import: `import { animateView } from "motion"`. (fuente: https://motion.dev/docs/animate-view)
@@ -186,6 +188,7 @@ All color values live in `apps/web/app/tokens/base.css` (hex source of truth) an
   - **OpenType features:** `font-features-*` utilities (v4.2.0+) for advanced typography (ligatures, swashes, stylistic sets) without custom CSS. Source: [PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623).
   - **`forced-color-adjust` (v4.2):** Controls `forced-color-adjust` for Windows High Contrast Mode. Source: [docs](https://tailwindcss.com/docs/forced-color-adjust).
 - **shadcn radius tokens:** Use `radius-sm` (`0.375rem`), `radius-md` (`0.75rem`), `radius-lg` (`1rem`), `radius-xl` (`1.5rem`), `radius-2xl` (`2rem`) as defined in `base.css`. Never hardcode radius values.
+- **shadcn 4.19.0:** Added private repository support and `npx shadcn migrate base-color` for migrating from preset base colors. (fuente: [shadcn 4.19.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.19.0))
 - **Note on Tailwind v4.3.x (stable since v4.3.3, Jul 16 2026):** Tailwind v4.3.3 introduced `@container-size`, `scrollbar-*`, `zoom-*`, `tab-*`, stacked `@variant` compound stacking, `--default()` in `@utility` defs, and `@apply` + CSS mixins (v4.3.1). Behavioral: `m-0` generates `0` (not `calc`), achromatic colors no longer shift hue in `oklch`, CJK fonts use Noto Sans CJK. The project currently pins `tailwindcss` at `4.2.4` so these features should NOT be used yet. Do not upgrade until agreed. Source: [v4.3.3 changelog](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3), [v4.3.1 changelog](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.1).
 
 ```css
