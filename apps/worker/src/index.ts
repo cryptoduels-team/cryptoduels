@@ -457,8 +457,9 @@ async function main(): Promise<void> {
     // 12. Close WS server
     wsServer.close();
 
-    // 13. Close HTTP server
+    // 13. Close HTTP server + kill idle keep-alive sockets (Node 18.2+)
     await healthServer.close();
+    healthServer.httpServer.closeIdleConnections();
 
     logger.info('worker:shutdown_complete', { signal });
     process.exit(0);
