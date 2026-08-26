@@ -10,7 +10,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RedisPubSub } from '@cryptoduels/shared/src/lib/pubsub.js';
+import { RedisPubSub } from '../infra/pubsub.js';
 import { logger } from '../logger.js';
 
 // ── Shared fixtures ──────────────────────────────────────────────────────

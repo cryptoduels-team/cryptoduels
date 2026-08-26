@@ -8,8 +8,8 @@
  *
  * Uses vi.fn() mocks for Redis.
  *
- * Note: RedisPubSub is a pure library module with no logging — degraded
- * behavior is communicated via isDegraded(), not side effects.
+ * Note: RedisPubSub logs degraded/handler/parse errors via console.error/warn —
+ * these tests do not verify logging behavior (that's observable via console spies).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

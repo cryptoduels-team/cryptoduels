@@ -11,7 +11,7 @@
  */
 
 import type { Redis } from 'ioredis';
-import { withJitter } from '@cryptoduels/shared/src/lib/jitter.js';
+import { withJitter } from '../infra/jitter.js';
 import { logger } from '../logger.js';
 
 const COUNTER_KEY = 'cryptoduels:operator:createDuel:count';

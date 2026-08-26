@@ -6,7 +6,7 @@
  */
 
 import type { Redis } from 'ioredis';
-import { withJitter } from '@cryptoduels/shared/src/lib/jitter.js';
+import { withJitter } from '../../infra/jitter.js';
 import { logger } from '../../logger.js';
 
 /** Module-level set of processed event keys for idempotency.

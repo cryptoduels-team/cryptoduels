@@ -8,7 +8,7 @@
  */
 
 import type { Redis } from 'ioredis';
-import { withJitter } from '@cryptoduels/shared/src/lib/jitter.js';
+import { withJitter } from '../infra/jitter.js';
 
 const EVENT_SET_KEY = 'events:processed';
 const EVENT_TTL_SECONDS = 7 * 24 * 3600; // 7 days

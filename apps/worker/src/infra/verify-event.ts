@@ -39,6 +39,9 @@ export interface VerifyEventParams {
  * Receipt logs from viem omit some fields (blockHash, blockNumber, etc.)
  * that parseEventLogs expects. This shim fills them in so the type checker
  * accepts the array without using `as any`.
+ *
+ * blockHash/blockNumber are intentionally zeroed — this is a known workaround
+ * for receipt-based verification (see D3-01).
  */
 function toViemLogs(
   logs: ReadonlyArray<{ topics?: readonly Hex[]; data?: Hex; address: string }>,

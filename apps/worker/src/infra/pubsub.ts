@@ -3,8 +3,7 @@
  *
  * Uses ioredis pub/sub for typed message passing between worker instances.
  *
- * This is a pure library module — it does NOT log. Callers that need
- * observability should wrap publish/subscribe calls with their own logger.
+ * This module logs degraded/handler/parse errors for observability.
  */
 
 import type { Redis } from 'ioredis';
@@ -76,8 +75,8 @@ export class RedisPubSub {
 
     try {
       await this.pubClient.publish(channel, JSON.stringify(message));
-    } catch {
-      // Degrade silently — callers that need observability should wrap this.
+    } catch (err) {
+      console.error(JSON.stringify({ event: 'pubsub:publish_error', channel, error: String(err) }));
       this.degraded = true;
     }
   }
@@ -126,8 +125,7 @@ export class RedisPubSub {
     try {
       message = JSON.parse(raw);
     } catch {
-      // Invalid JSON — silently discard. Callers that need observability
-      // should wrap onMessage with their own error handling.
+      console.warn(JSON.stringify({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, 100) }));
       return;
     }
 
@@ -142,9 +140,8 @@ export class RedisPubSub {
     for (const handler of handlers) {
       try {
         handler(message);
-      } catch {
-        // Handler errors are silently swallowed — the handler is responsible
-        // for its own error handling. The handler contract is fire-and-forget.
+      } catch (err) {
+        console.error(JSON.stringify({ event: 'pubsub:handler_error', channel, error: String(err) }));
       }
     }
   }
