@@ -40,9 +40,9 @@ rules:
 
   - id: event-driven-architecture/command-query-separation
     type: pattern
-    target: "apps/worker/src/commands/**/*.ts"
+    target: "apps/worker/src/ws/commands/**/*.ts"
     expect: "command"
-    description: State-mutating functions MUST live in commands/ directory; read-only functions in queries/ — never mix
+    description: State-mutating functions MUST live in a commands/ directory (ws/commands, events/commands); read-only functions in queries/ — never mix
     severity: warn
 
   - id: event-driven-architecture/handler-error-boundary
