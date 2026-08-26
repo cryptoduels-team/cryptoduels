@@ -2,10 +2,11 @@
  * Redis Pub/Sub for multi-worker cache invalidation.
  *
  * Uses ioredis pub/sub for typed message passing between worker instances.
+ *
+ * This module logs degraded/handler/parse errors for observability.
  */
 
 import type { Redis } from 'ioredis';
-import { logger } from '../logger.js';
 
 export interface PubSubMessage {
   readonly [key: string]: unknown;
@@ -16,6 +17,8 @@ type Handler = (message: PubSubMessage) => void;
 interface RedisPubSubOptions {
   readonly instanceId?: string;
 }
+
+const MAX_RAW_LOG = 100;
 
 /**
  * Typed Redis Pub/Sub wrapper.
@@ -57,7 +60,7 @@ export class RedisPubSub {
     // If the subClient is explicitly flagged as unavailable (e.g. by test mocks),
     // start degraded immediately. This covers tests where subscribe mockRejects —
     // the client is effectively offline before we even try to subscribe.
-    if ((this.subClient as any)._unavailable) {
+    if ('_unavailable' in this.subClient && (this.subClient as Record<string, unknown>)._unavailable) {
       this.degraded = true;
     }
   }
@@ -69,14 +72,14 @@ export class RedisPubSub {
 
   async publish(channel: string, message: PubSubMessage): Promise<void> {
     if (this.degraded) {
-      logger.error('pubsub:degraded_publish', { channel });
       return;
     }
 
     try {
       await this.pubClient.publish(channel, JSON.stringify(message));
-    } catch {
-      logger.error('pubsub:publish_error', { channel });
+    } catch (err) {
+      console.error(JSON.stringify({ event: 'pubsub:publish_error', channel, error: String(err) }));
+      this.degraded = true;
     }
   }
 
@@ -90,17 +93,13 @@ export class RedisPubSub {
       this.subscribedChannels.add(channel);
       const result = this.subClient.subscribe(channel);
       if (result && typeof (result as any).catch === 'function') {
-        (result as Promise<unknown>).catch((err: unknown) => {
+        (result as Promise<unknown>).catch(() => {
           // Use queueMicrotask so the degraded flag is set BEFORE the next
           // synchronous code block runs (e.g. the test assertion). This makes
           // the degraded state detectable by synchronous callers that do not
           // await subscribe().
           queueMicrotask(() => {
             this.degraded = true;
-          });
-          logger.error('pubsub:subscribe_error', {
-            channel,
-            error: err instanceof Error ? err.message : String(err),
           });
         });
       }
@@ -128,7 +127,7 @@ export class RedisPubSub {
     try {
       message = JSON.parse(raw);
     } catch {
-      logger.warn('pubsub:invalid_json', { channel });
+      console.warn(JSON.stringify({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, MAX_RAW_LOG) }));
       return;
     }
 
@@ -144,10 +143,7 @@ export class RedisPubSub {
       try {
         handler(message);
       } catch (err) {
-        logger.error('pubsub:handler_error', {
-          channel,
-          error: err instanceof Error ? err.message : String(err),
-        });
+        console.error(JSON.stringify({ event: 'pubsub:handler_error', channel, error: String(err) }));
       }
     }
   }

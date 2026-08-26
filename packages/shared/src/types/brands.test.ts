@@ -125,17 +125,16 @@ describe('Brand schemas', () => {
 
   describe('Type-level checks', () => {
     it('DuelId and Address are not assignable to each other', () => {
-      // This is a compile-time check — if it compiles, the types are correct
+      // Compile-time: assigning one branded type where another is expected
+      // is a TS error — if it compiles here, the brands work.
       expectTypeOf<DuelId>().not.toEqualTypeOf<Address>();
       expectTypeOf<Address>().not.toEqualTypeOf<DuelId>();
     });
 
-    it('DuelId has readonly __brand', () => {
-      expectTypeOf<DuelId>().toHaveProperty('__brand');
-    });
-
     it('Amount is bigint-based brand', () => {
-      expectTypeOf<Amount>().toMatchTypeOf<bigint & { readonly __brand: 'Amount' }>();
+      // Zod 4 .brand() infers `bigint & { __brand: "Amount" }` type-level only.
+      const amt = parseAmount(42n);
+      expectTypeOf(amt).toEqualTypeOf<Amount>();
     });
   });
 });

@@ -1,13 +1,7 @@
-/** get-query-client.ts — React `cache()`-wrapped server-side QueryClient
- *  factory. cache() dedupes within a single request; outside React's render
- *  cycle (incluido vitest), cache() acts as identity (single invocation per
- *  module load). Verificamos solo que devuelve un QueryClient con las opciones
- *  defaults compartidas. */
-
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 
-import getQueryClient from '@/lib/get-query-client';
+import getQueryClient from './get-query-client';
 
 describe('get-query-client — default export', () => {
   it('GQC.1 — returns a QueryClient instance', () => {

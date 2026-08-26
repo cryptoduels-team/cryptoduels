@@ -14,6 +14,7 @@ import { DUEL_FIELD, vaultAbi } from '../../operator/abi.js';
 import type { DeliveryManager } from '../../ws/delivery-manager.js';
 import type { SessionManager } from '../../ws/sessions.js';
 import type { DuelCreatedArgs } from '../types.js';
+import { FundAction } from '../fund-action.js';
 
 export interface DuelCreatedCtx {
   readonly txHash: string;
@@ -50,7 +51,7 @@ export async function handleDuelCreated(
   }
 
   logger.info('event:duel_created', {
-    action: 'duel_creation',
+    action: FundAction.duel_creation,
     duelId,
     player1,
     player2,

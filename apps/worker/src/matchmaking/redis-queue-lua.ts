@@ -70,7 +70,9 @@ end
 -- Atomic: ZADD + HSET + EXPIRE (TTL safety net for crash recovery)
 redis.call('ZADD', queueKey, joinedAt, address)
 redis.call('HSET', playerKey, 'tierId', tierId, 'gameType', gameType, 'joinedAt', joinedAt)
-redis.call('EXPIRE', playerKey, ttl)
+-- Add jitter to prevent thundering herd on simultaneous expiry
+local jitteredTtl = ttl + math.random(0, 3)
+redis.call('EXPIRE', playerKey, jitteredTtl)
 
 -- Get position (0-based rank + 1)
 local rank = redis.call('ZRANK', queueKey, address)

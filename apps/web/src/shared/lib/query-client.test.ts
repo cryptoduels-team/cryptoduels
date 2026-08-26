@@ -19,7 +19,7 @@ afterEach(() => {
 
 describe('query-client — DEFAULT_QUERY_OPTIONS', () => {
   it('QC.1 — exposes staleTime 60s, gcTime 5min, retry 2, refetchOnWindowFocus false', async () => {
-    const { DEFAULT_QUERY_OPTIONS } = await import('@/lib/query-client');
+    const { DEFAULT_QUERY_OPTIONS } = await import('./query-client.js');
     expect(DEFAULT_QUERY_OPTIONS).toMatchObject({
       queries: {
         staleTime: 60_000,
@@ -37,7 +37,7 @@ describe('query-client — getQueryClient', () => {
     // biome-ignore lint/performance/noDelete: needed to switch to server path
     delete (global as { window?: unknown }).window;
 
-    const { getQueryClient } = await import('@/lib/query-client');
+    const { getQueryClient } = await import('./query-client.js');
     const a = getQueryClient();
     const b = getQueryClient();
     expect(a).not.toBe(b);
@@ -48,7 +48,7 @@ describe('query-client — getQueryClient', () => {
     if (typeof global.window === 'undefined' && originalWindow) {
       (global as { window: typeof originalWindow }).window = originalWindow;
     }
-    const { getQueryClient } = await import('@/lib/query-client');
+    const { getQueryClient } = await import('./query-client.js');
     const a = getQueryClient();
     const b = getQueryClient();
     expect(a).toBe(b);

@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { queryKeys } from '@/lib/query-keys';
+import { queryKeys } from './query-keys.js';
 
 describe('queryKeys — wallet', () => {
   it('QK.1 — wallet.all is the canonical ["wallet"] tuple', () => {
