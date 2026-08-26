@@ -42,7 +42,7 @@ rules:
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "SIGTERM"
-    description: Graceful shutdown MUST follow ordered sequence: stop accepting → notify clients → drain → flush nonce → unwatch → quit redis → exit
+    description: 'Graceful shutdown MUST follow ordered sequence: stop accepting → notify clients → drain → flush nonce → unwatch → quit redis → exit'
     severity: error
 
   - id: worker-resilience/health-checks-separate
@@ -76,8 +76,8 @@ rules:
   - id: worker-resilience/process-once-not-on
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "process.once"
-    description: Signal handlers MUST use process.once() not process.on() — .on() fires multiple times during shutdown
+    expect: "process\\.on\\('SIG(?:TERM|INT)'"
+    description: 'Signal handlers MUST use process.once() not process.on() — .on() fires multiple times during shutdown. Anti-pattern: process.on("SIGTERM") / process.on("SIGINT")'
     severity: error
 
   - id: worker-resilience/http-close-idle

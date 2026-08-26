@@ -35,7 +35,7 @@ rules:
     type: config
     target: "apps/worker/src/ws/**/*.ts"
     expect: "maxPayload"
-    description: WS server maxPayload MUST be 1024 (1KB) — oversized frames dropped at transport level with code 1009
+    description: WS server maxPayload MUST be 4096 (4KB) — game messages ~200 bytes, 4KB is the canonical limit per ws-protocol skill; oversized frames dropped at transport level with code 1009
     severity: error
 
   - id: message-protocol-design/zod-discriminated-union

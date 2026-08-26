@@ -48,9 +48,9 @@ rules:
   - id: dependency-injection-node/no-global-singletons
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "export const"
-    description: MUST NOT export global singleton instances (export const redis = new Redis()) — impossible to test, order-of-import races
-    severity: error
+    expect: "export (?:const|let) \\w+ = (?:create|new)"
+    description: MUST NOT export global singleton instances of stateful I/O services (export const redis = new Redis(), export const x = createClient()) — impossible to test, order-of-import races. Ambient infrastructure (logger, config, metrics, wideLogger) is process-global by design and exempt from this rule
+    severity: warn
 
   - id: dependency-injection-node/asynclocalstorage-injectable
     type: pattern
@@ -69,6 +69,6 @@ rules:
   - id: dependency-injection-node/no-service-locator
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "get("
-    description: Domain code MUST NOT use service locator pattern (Container.get(...)) — hidden dependencies, untestable
+    expect: "Container\\.get\\("
+    description: Domain code MUST NOT use service locator pattern (Container.get(...)) — hidden dependencies, untestable in isolation
     severity: error

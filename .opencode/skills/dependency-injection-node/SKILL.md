@@ -526,6 +526,7 @@ Manual wiring stays optimal up to ~15 services. Beyond that, consider [awilix](h
 | Service locator (`Container.get(...)` in domain code) | Hidden dependencies, untestable in isolation |
 | `new Redis()` inside a service method | Bypasses injection, creates new connection per call |
 | Global singletons (`export const redis = new Redis()`) | Impossible to swap in tests, order-of-import races |
+| Ambient infra as singleton (`export const logger = {...}`) | Accepted — logger/config/metrics are process-global by design (see §10 deps table); only stateful I/O services must be injected |
 | `jest.mock("ioredis")` instead of injecting | Fragile, runner-specific, breaks with ESM |
 | Passing `null` for unused deps in tests | Use minimal interface implementations instead |
 | Interface for every single utility | Only model things that have side effects or swap points |
