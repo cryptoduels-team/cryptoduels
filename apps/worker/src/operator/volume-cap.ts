@@ -11,6 +11,7 @@
  */
 
 import type { Redis } from 'ioredis';
+import { withJitter } from '@cryptoduels/shared/src/lib/jitter.js';
 import { logger } from '../logger.js';
 
 const COUNTER_KEY = 'cryptoduels:operator:createDuel:count';
@@ -48,7 +49,7 @@ export class VolumeCap {
 
     // Set TTL only on first increment (count === 1)
     if (count === 1) {
-      await this.redis.expire(COUNTER_KEY, TTL_SECONDS);
+      await this.redis.expire(COUNTER_KEY, withJitter(TTL_SECONDS));
     }
 
     if (count > this.maxPerHour) {

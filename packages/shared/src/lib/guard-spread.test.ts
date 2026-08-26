@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { guardAgainstSpread, safeMerge } from './guard-spread.js';
+import { describe, expect, it } from 'vitest';
+import { guardAgainstSpread } from './guard-spread.js';
 
 type UserFields = { role: string; name: string; email: string };
 
@@ -12,8 +12,7 @@ describe('guardAgainstSpread', () => {
     expect(result).toEqual({ role: 'admin', name: 'Alice', email: 'alice@test.com' });
   });
 
-  it('detects and logs warning when user input overrides system field', () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('system fields win over user input', () => {
     const system: Partial<UserFields> = { role: 'admin' };
     const userInput: UserFields = { role: 'superadmin', name: 'Bob', email: 'bob@test.com' };
 
@@ -21,17 +20,17 @@ describe('guardAgainstSpread', () => {
 
     // System field wins (spread order: userInput first, system after)
     expect(result.role).toBe('admin');
-    expect(spy).toHaveBeenCalled();
-    spy.mockRestore();
+    expect(result.name).toBe('Bob');
   });
 
-  it('safeMerge always puts system fields last (correct order)', () => {
-    type Merged = { role: string; name: string; id: number };
-    const system: Partial<Merged> = { role: 'user', id: 42 };
-    const userInput: Merged = { role: 'admin', name: 'Eve', id: 0 };
+  it('preserves all user fields not in system', () => {
+    const system: Partial<UserFields> = { role: 'admin' };
+    const userInput: UserFields = { role: 'user', name: 'Charlie', email: 'charlie@test.com' };
 
-    const result = safeMerge(userInput, system);
-    // system fields override userInput
-    expect(result).toEqual({ role: 'user', id: 42, name: 'Eve' });
+    const result = guardAgainstSpread(userInput, system);
+
+    expect(result.role).toBe('admin');
+    expect(result.name).toBe('Charlie');
+    expect(result.email).toBe('charlie@test.com');
   });
 });

@@ -1,5 +1,5 @@
-/**
- * logger.ts tests — structured JSON output + optional WORKER_LOG_FILE tee.
+﻿/**
+ * logger.ts tests â€” structured JSON output + optional WORKER_LOG_FILE tee.
  *
  * `WORKER_LOG_FILE` is a debug-only env that mirrors every log line to a file
  * in addition to stdout/stderr. Lives in worker because Playwright integration
@@ -7,7 +7,7 @@
  * (engram #1707 documented the brittleness). With a file mirror, integration
  * specs can read the file directly to inspect `auth:failed` verbose payloads.
  *
- * Tests must NOT rely on console output — vi.spyOn(console, '...') is used.
+ * Tests must NOT rely on console output â€” vi.spyOn(console, '...') is used.
  */
 
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -19,7 +19,7 @@ describe('logger', () => {
   let tmpDir: string;
   let logFilePath: string;
   let originalLogFile: string | undefined;
-  let consoleLog: ReturnType<typeof vi.spyOn>;
+  let consoleInfo: ReturnType<typeof vi.spyOn>;
   let consoleWarn: ReturnType<typeof vi.spyOn>;
   let consoleError: ReturnType<typeof vi.spyOn>;
 
@@ -27,14 +27,14 @@ describe('logger', () => {
     tmpDir = mkdtempSync(join(tmpdir(), 'cryptoduels-logger-'));
     logFilePath = join(tmpDir, 'worker-diag.log');
     originalLogFile = process.env.WORKER_LOG_FILE;
-    consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
+    consoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {});
     consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.resetModules();
   });
 
   afterEach(() => {
-    consoleLog.mockRestore();
+    consoleInfo.mockRestore();
     consoleWarn.mockRestore();
     consoleError.mockRestore();
     if (originalLogFile === undefined) {
@@ -52,8 +52,8 @@ describe('logger', () => {
 
       logger.info('test:action', { foo: 'bar' });
 
-      expect(consoleLog).toHaveBeenCalledTimes(1);
-      const line = consoleLog.mock.calls[0][0] as string;
+      expect(consoleInfo).toHaveBeenCalledTimes(1);
+      const line = consoleInfo.mock.calls[0][0] as string;
       const parsed = JSON.parse(line);
       expect(parsed.action).toBe('test:action');
       expect(parsed.level).toBe('info');
@@ -83,7 +83,7 @@ describe('logger', () => {
       expect(consoleError).toHaveBeenCalledTimes(1);
     });
 
-    // @security BigInt serialisation — pong-game-init was throwing "Do not know
+    // @security BigInt serialisation â€” pong-game-init was throwing "Do not know
     // how to serialize a BigInt" against live Saigon because `duelId` (chain
     // identifier, bigint) and `startedAtNs` (`process.hrtime.bigint()`) reach
     // logger.info. Pre-existing escape: unit tests mock the logger entirely,
@@ -98,7 +98,7 @@ describe('logger', () => {
         gas: 52_741n,
       });
 
-      const line = consoleLog.mock.calls[0][0] as string;
+      const line = consoleInfo.mock.calls[0][0] as string;
       const parsed = JSON.parse(line);
       expect(parsed.duelId).toBe('178');
       expect(parsed.startedAtNs).toBe('1700000000000000000');
@@ -110,7 +110,7 @@ describe('logger', () => {
       const { logger } = await import('./logger.js');
 
       logger.info('test:nested', { tx: { duelId: 5n, blockNumber: 42n }, ok: true });
-      const parsed = JSON.parse(consoleLog.mock.calls[0][0] as string);
+      const parsed = JSON.parse(consoleInfo.mock.calls[0][0] as string);
       expect(parsed.tx.duelId).toBe('5');
       expect(parsed.tx.blockNumber).toBe('42');
       expect(parsed.ok).toBe(true);
@@ -140,8 +140,8 @@ describe('logger', () => {
 
       logger.info('test:info');
 
-      // Console must not be silenced — operators still need stdout
-      expect(consoleLog).toHaveBeenCalledTimes(1);
+      // Console must not be silenced â€” operators still need stdout
+      expect(consoleInfo).toHaveBeenCalledTimes(1);
     });
 
     it('appends to existing file content (not overwrites)', async () => {
@@ -171,13 +171,13 @@ describe('logger', () => {
       // try/catch in teeToFile silently swallows. We trust the source.
       // The boot-probe test (below) exercises the OTHER catch.
       expect(() => logger.info('test:per_line_ok')).not.toThrow();
-      expect(consoleLog).toHaveBeenCalledTimes(1);
+      expect(consoleInfo).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('path containment + boot probe (engram #1707 adversarial review)', () => {
     it('rejects paths outside cwd and tmpdir with a one-time warn', async () => {
-      // C:\Windows\System32\evil.log on Windows or /etc/evil.log on POSIX —
+      // C:\Windows\System32\evil.log on Windows or /etc/evil.log on POSIX â€”
       // either way, outside both cwd and tmpdir.
       const unsafePath =
         process.platform === 'win32' ? 'C:\\Windows\\System32\\evil.log' : '/etc/evil.log';
@@ -198,7 +198,7 @@ describe('logger', () => {
     });
 
     it('warns once when the boot probe fails (e.g. path is a directory)', async () => {
-      // tmpDir itself is a directory — appendFileSync to it throws EISDIR on
+      // tmpDir itself is a directory â€” appendFileSync to it throws EISDIR on
       // POSIX or EPERM on Windows.
       process.env.WORKER_LOG_FILE = tmpDir;
 

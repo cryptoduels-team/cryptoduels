@@ -6,6 +6,7 @@
  */
 
 import type { Redis } from 'ioredis';
+import { withJitter } from '@cryptoduels/shared/src/lib/jitter.js';
 import { logger } from '../../logger.js';
 
 /** Module-level set of processed event keys for idempotency.
@@ -62,7 +63,7 @@ export async function markProcessed(eventKey: string, redis?: Redis): Promise<vo
     // Use pipeline for atomic SADD + EXPIRE — prevents unbounded set growth on crash between calls
     const pipeline = redis.pipeline();
     pipeline.sadd(PROCESSED_EVENTS_KEY, eventKey);
-    pipeline.expire(PROCESSED_EVENTS_KEY, PROCESSED_EVENTS_TTL_SECONDS);
+    pipeline.expire(PROCESSED_EVENTS_KEY, withJitter(PROCESSED_EVENTS_TTL_SECONDS));
     await pipeline.exec();
     return;
   }

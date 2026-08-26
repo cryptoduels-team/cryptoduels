@@ -2,10 +2,12 @@
  * Redis Pub/Sub for multi-worker cache invalidation.
  *
  * Uses ioredis pub/sub for typed message passing between worker instances.
+ *
+ * This is a pure library module — it does NOT log. Callers that need
+ * observability should wrap publish/subscribe calls with their own logger.
  */
 
 import type { Redis } from 'ioredis';
-import { logger } from '../logger.js';
 
 export interface PubSubMessage {
   readonly [key: string]: unknown;
@@ -57,7 +59,7 @@ export class RedisPubSub {
     // If the subClient is explicitly flagged as unavailable (e.g. by test mocks),
     // start degraded immediately. This covers tests where subscribe mockRejects —
     // the client is effectively offline before we even try to subscribe.
-    if ((this.subClient as any)._unavailable) {
+    if ('_unavailable' in this.subClient && (this.subClient as Record<string, unknown>)._unavailable) {
       this.degraded = true;
     }
   }
@@ -69,14 +71,14 @@ export class RedisPubSub {
 
   async publish(channel: string, message: PubSubMessage): Promise<void> {
     if (this.degraded) {
-      logger.error('pubsub:degraded_publish', { channel });
       return;
     }
 
     try {
       await this.pubClient.publish(channel, JSON.stringify(message));
     } catch {
-      logger.error('pubsub:publish_error', { channel });
+      // Degrade silently — callers that need observability should wrap this.
+      this.degraded = true;
     }
   }
 
@@ -90,17 +92,13 @@ export class RedisPubSub {
       this.subscribedChannels.add(channel);
       const result = this.subClient.subscribe(channel);
       if (result && typeof (result as any).catch === 'function') {
-        (result as Promise<unknown>).catch((err: unknown) => {
+        (result as Promise<unknown>).catch(() => {
           // Use queueMicrotask so the degraded flag is set BEFORE the next
           // synchronous code block runs (e.g. the test assertion). This makes
           // the degraded state detectable by synchronous callers that do not
           // await subscribe().
           queueMicrotask(() => {
             this.degraded = true;
-          });
-          logger.error('pubsub:subscribe_error', {
-            channel,
-            error: err instanceof Error ? err.message : String(err),
           });
         });
       }
@@ -128,7 +126,8 @@ export class RedisPubSub {
     try {
       message = JSON.parse(raw);
     } catch {
-      logger.warn('pubsub:invalid_json', { channel });
+      // Invalid JSON — silently discard. Callers that need observability
+      // should wrap onMessage with their own error handling.
       return;
     }
 
@@ -143,11 +142,9 @@ export class RedisPubSub {
     for (const handler of handlers) {
       try {
         handler(message);
-      } catch (err) {
-        logger.error('pubsub:handler_error', {
-          channel,
-          error: err instanceof Error ? err.message : String(err),
-        });
+      } catch {
+        // Handler errors are silently swallowed — the handler is responsible
+        // for its own error handling. The handler contract is fire-and-forget.
       }
     }
   }

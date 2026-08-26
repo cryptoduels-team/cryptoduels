@@ -1,12 +1,12 @@
 import { err, ok, type Result } from '@cryptoduels/shared/src/types/result.js';
-import { type Abi, type Hex, parseEventLogs as viemParseEventLogs } from 'viem';
+import { type Abi, type Hex, type Log, parseEventLogs as viemParseEventLogs } from 'viem';
 
 /**
  * Verify that a transaction receipt contains the expected event with correct args.
  *
- * Receipt OK ≠ event correct. A tx can succeed (status: 'success') but emit
- * unexpected events or wrong args. This helper parses and validates event args
- * after receipt confirmation.
+ * Receipt OK does not guarantee the event is correct. A tx can succeed
+ * (status: 'success') but emit unexpected events or wrong args. This helper
+ * parses and validates event args after receipt confirmation.
  *
  * @see .opencode/skills/error-handling-patterns/SKILL.md §On-chain verification
  */
@@ -34,6 +34,33 @@ export interface VerifyEventParams {
 }
 
 /**
+ * Normalize receipt logs to viem-compatible Log objects.
+ *
+ * Receipt logs from viem omit some fields (blockHash, blockNumber, etc.)
+ * that parseEventLogs expects. This shim fills them in so the type checker
+ * accepts the array without using `as any`.
+ */
+function toViemLogs(
+  logs: ReadonlyArray<{ topics?: readonly Hex[]; data?: Hex; address: string }>,
+): Log[] {
+  return logs.map(
+    (log, index) =>
+      ({
+        address: log.address as Hex,
+        topics: log.topics,
+        data: log.data ?? '0x',
+        blockHash: '0x0000000000000000000000000000000000000000000000000000000000000000' as Hex,
+        blockNumber: 0n,
+        blockTimestamp: undefined,
+        logIndex: index,
+        transactionHash: '0x0000000000000000000000000000000000000000000000000000000000000000' as Hex,
+        transactionIndex: 0,
+        removed: false,
+      } as Log),
+  );
+}
+
+/**
  * Parse and verify event args from a transaction receipt.
  *
  * Returns Result<T, string> — ok with parsed event or err with diagnostic message.
@@ -45,7 +72,7 @@ export function verifyEvent(params: VerifyEventParams): Result<VerifiedEvent> {
 
   const logs = viemParseEventLogs({
     abi,
-    logs: receipt.logs as any[],
+    logs: toViemLogs(receipt.logs),
     eventName,
   });
 
