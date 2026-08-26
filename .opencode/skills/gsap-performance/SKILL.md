@@ -16,7 +16,7 @@ auto_invoke:
   - "quickTo mouse"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "GSAP 3.15.0 / React 19.2 / Next.js 16.2"
+  version: "GSAP 3.15.0 / @gsap/react 2.1.2 / React 19.2.8 / Next.js 16.3.3"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -152,6 +152,25 @@ useEffect(() => { gsap.to(".box", { x: 100, duration: 2 }); }, []);
 // GOOD — useGSAP provides gsap.context() cleanup automatically
 useGSAP(() => { gsap.to(".box", { x: 100, duration: 2 }); }, { scope: containerRef });
 ```
+
+### `revertOnUpdate` — Prevent redundant RAF cycles (CRITICAL for performance)
+
+When a component re-renders with new props/dependencies, the React Compiler may re-execute `useGSAP`. Without `revertOnUpdate`, stale tweens can fire, creating overlapping animations that duplicate RAF work and cause jank.
+
+```tsx
+// BAD — stale tween runs alongside new one → double RAF overhead
+useGSAP(() => { gsap.to(".el", { x: position, duration: 0.5 }); }, { scope: ref });
+
+// GOOD — reverts stale tween, prevents race on RAF (default since @gsap/react 2.1+)
+useGSAP(
+  () => { gsap.to(".el", { x: position, duration: 0.5 }); },
+  { dependencies: [position], revertOnUpdate: true, scope: ref }
+);
+```
+
+- `revertOnUpdate: true` is the default in `@gsap/react` 2.1+ — but **always explicit** in CryptoDuels for code review clarity
+- On React Compiler, the hook re-runs on dependency changes; without revert, old tweens keep racing with new ones → wasted CPU + frame drops
+- The `dependencies` array tells React exactly what to watch (Compiler needs this — it cannot infer deps)
 
 ## React Unmount Leaks
 
@@ -293,6 +312,7 @@ Source: [GSAP 3.15 — Common Mistakes Guide](https://gsap.com/resources/st-mist
 - ✅ Use **stagger** instead of many separate tweens with manual delays
 - ✅ Use **gsap.quickTo()** for frequently updated properties
 - ✅ Always use `useGSAP({ scope: ref })` in React — even with React 19 Compiler active
+- ✅ Use `revertOnUpdate: true` when animations depend on changing props — prevents overlapping RAF cycles
 - ✅ Clean up ticker listeners with `gsap.ticker.remove(fn)`
 - ✅ Support `prefers-reduced-motion` via `gsap.matchMedia()`
 - ✅ Use `gsap.callAfterResize()` for expensive post-resize work
@@ -310,6 +330,7 @@ Source: [GSAP 3.15 — Common Mistakes Guide](https://gsap.com/resources/st-mist
 - ❌ Create hundreds of overlapping tweens or ScrollTriggers without testing on low-end devices
 - ❌ Ignore cleanup; stray tweens and ticker listeners keep running
 - ❌ Assume the React Compiler handles GSAP cleanup — it doesn't
+- ❌ Use `revertOnUpdate: false` with changing props — stale tweens race with new ones → jank
 - ❌ Use `gsap.ticker.lagSmoothing()` while using scroll-synced libraries without first calling `lagSmoothing(0)`
 - ❌ Use deprecated `yoyoEase` — use `easeReverse` (3.15+) instead
 - ❌ Use cached viewport values in ScrollTrigger `start` — use `clamp()` or function-based values

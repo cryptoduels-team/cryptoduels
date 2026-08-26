@@ -12,11 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-last_refresh: 2026-08-11
+last_refresh: 2026-08-26
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-08-11 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 10 Aug 2026 — cambios de 29 Jul→10 Aug son editorial (sin breaking changes). Tailwind 4.3.3 stable verificado (pinned 4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG actualizado (scroll-margin-top, input attributes, anti-patterns `user-scalable=no`, deep-linking states). WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable. Next.js 16: `next lint` command ELIMINADO, `middleware` filename DEPRECATED → `proxy.ts`/`.js`.
+> Verificado: 2026-08-26 — WCAG 2.2 Recommendation Oct 2023 vigente + ISO/IEC 40500:2025 certifica estandar internacional. 3.3.8 Accessible Authentication verificado (SIWE satisface). ARIA 1.3 ED 10 Aug 2026 — agregado nameFrom + ARIANotifyMixin con Permissions Policy. shadcn v4: Base UI default (reemplaza Radix UI). Tailwind 4.2.4 pinned (exacto, package.json). Vercel WIG actualizado. WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable. Next.js 16: `next lint` ELIMINADO, `middleware` DEPRECATED → `proxy.ts`.
 
 ## Context Economy
 
@@ -35,15 +35,16 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 
 | Estandar | Version vigente | Status | Que aplicar |
 |----------|----------------|--------|-------------|
-| **WCAG 2.2** | W3C Recommendation 5 October 2023 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline. 9 criterios nuevos (uno eliminado: 4.1.1 Parsing). |
+| **WCAG 2.2** | W3C Recommendation 5 October 2023 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline. 9 criterios nuevos (uno eliminado: 4.1.1 Parsing). Certificado como ISO/IEC 40500:2025 (estandar internacional). ISO 40500:2026 esperado late 2026. |
 | **WCAG 3.0** | Working Draft 2026 (174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **WCAG 2.3** | Working Draft 2026 | Borrador temprano | Monitorear, no migrar |
-| **ARIA 1.3** | Editor's Draft (10 Aug 2026) | ED — no Recommendation | Watch-breaking + new features (ver seccion ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/) |
+| **ARIA 1.3** | Editor's Draft (10 Aug 2026) | ED — no Recommendation | Watch-breaking + new features (nameFrom, ARIANotifyMixin, ver seccion ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/) |
 | **Vercel WIG** | Living spec, agent skill (Jan 2026) | Activo | Aplicar todas las reglas |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
 | **Tailwind CSS** | 4.2.4 (exacto en package.json) | Stable | Behavioral changes, `m-0` generaba `calc(var(--spacing) * 0)`. Deprecated: start-/end-. Detalle abajo. (Utilities de 4.3+ documentadas para migration planning). |
 | **Next.js** | 16.x (App Router, PPR) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. |
+| **shadcn/ui** | v4 (Base UI default) | Stable — Radix UI reemplazado por Base UI | Ver seccion "shadcn v4 — Base UI default" abajo. |
 
 ## Next.js 16 — cambios relevantes (2026-08)
 
@@ -64,6 +65,22 @@ La configuracion `eslint: { ... }` en `next.config` fue eliminada. Si se necesit
 El archivo `middleware.ts/js` esta deprecated. Next.js 16 migra hacia `proxy.ts/js` como nueva convencion. No soporta ni requiere el runtime `edge` explicitamente. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16)
 
 **Impacto en UI review**: si un PR toca `middleware.ts`, alertar sobre migration path hacia `proxy.ts`.
+
+## shadcn v4 — Base UI default (2026-08)
+
+shadcn/ui v4 cambio el default de **Radix UI** a **Base UI** para los componentes primitives (dialog, select, dropdown, etc.). Base UI es una alternativa sin licenciamiento de Radix, con API compatible pero implementation diferente.
+
+**Impacto en CryptoDuels**:
+- Los componentes shadcn existentes (`@/components/ui/*`) mantienen la misma API de props — NO se necesitan cambios en componentes consumers.
+- Pero los internals (`node_modules/@shadcn/ui`) cambian de Radix a Base UI.
+- **Comportamientos que varian**: 
+  - Focus management: Base UI usa `Tabster` vs Radix's internal focus ring. Verificar que `focus-visible` siga funcionando igual.
+  - Dialog/overlay: `backdrop` implementation puede variar (CSS vs portal).
+  - Select/combobox: filtering behavior puede tener diferencias sutiles.
+  - **`role` y `aria-*` attributes**: Base UI asigna estos automaticamente igual que Radix — verificar que los atributos ARIA que CryptoDuels usa no cambien.
+- **Recomendacion**: ejecutar `react-doctor` y `qa-visual` tras actualizar shadcn v4 para detectar regressions de focus/ARIA.
+
+(fuente: https://ui.shadcn.com/docs/migration/v4)
 
 ## 10 Reglas Core (priority checklist)
 
@@ -139,18 +156,46 @@ WCAG 2.2 (W3C Recommendation 5 October 2023) anadio 9 criterios sobre 2.1. Uno e
 | **2.4.12 Focus Not Obscured (Enhanced)** | AAA | El elemento focuseado NO puede quedar tapado enteramente por sticky headers/modals/banners |
 | **2.4.13 Focus Appearance** | AAA | El foco visible tiene al menos 2px de padding alrededor, y no se superpone a texto |
 
-## ARIA 1.3 Delta (Editor's Draft — 29 Jul 2026)
+## ARIA 1.3 Delta (Editor's Draft — 10 Aug 2026)
 
-ARIA 1.3 Editor's Draft trae cambios substantivos que afectan directamente la implementacion de atributos ARIA en CryptoDuels. **No es Recommendation** — pero si ya se usa `aria-errormessage`, `aria-haspopup`, o live regions, las reglas siguientes aplican. (fuente: https://w3c.github.io/aria/)
+ARIA 1.3 Editor's Draft (actualizado 10 Aug 2026) trae cambios substantivos que afectan directamente la implementacion de atributos ARIA en CryptoDuels. **No es Recommendation** — pero si ya se usa `aria-errormessage`, `aria-haspopup`, live regions, o nameFrom-dependent components, las reglas siguientes aplican. (fuente: https://w3c.github.io/aria/)
 
 ### Breaking changes — verificar y adaptar
 
-| Atributo | Cambio ARIA 1.3 | Impacto en CryptoDuels |
-|----------|-----------------|------------------------|
+| Atributo/Propiedad | Cambio ARIA 1.3 | Impacto en CryptoDuels |
+|--------------------|-----------------|------------------------|
 | `aria-haspopup` | `false` debe ser **ignorado** por UAs. UAs / AT SHOULD NOT expose the aria-haspopup property if it has value `false`. | Si something lee el valor expuesto, comportamiento asincronico puede cambiar. Reemplazar con `aria-expanded` donde aplique. (ARIA 1.3 ED [2030](https://github.com/w3c/aria/issues/2030) clarificaron que UAs no deben exponer `false` a AT APIs). |
 | `aria-atomic` | **Sin default**. Debe declararse explicitamente. | Live regions sin `aria-atomic` pueden anunciarse parcial en AT. Declarar `aria-atomic="true"` o `false` explicitamente. |
 | `aria-errormessage` | Pasa a **IDREF list** (multi-valued). Antes era IDREF simple. | Si hay codigo JS que lee el atributo expectando un solo target, adaptar para leer `aria-errormessage.split(/\s+/)`. |
 | `aria-level` | Restringido a valores **solo 1–6** (alineado con heading levels HTML). | Validar que cualquier `aria-level` manual este dentro del rango. |
+
+### nameFrom — reemplaza label/labelledby/labelas (ARIA 1.3 NEW)
+
+ARIA 1.3 unifica la computacion del accessible name en una sola propiedad `nameFrom` con valores: `author`, `contents`, `children`, `none`. Esto reemplaza la triangulacion compleja de `aria-label` → `aria-labelledby` → `aria-labelas` → text content.
+
+| `nameFrom` | Comportamiento | Cuando aplica |
+|------------|----------------|---------------|
+| `author` | Usa `aria-label` (o `title` fallback) como nombre. Equivale a `aria-label` en ARIA 1.2. | Cuando el nombre viene del autor (no del contenido). |
+| `contents` | Usa el contenido de texto del elemento como nombre. Equivale a "text label" de ARIA 1.2. | Button con text children, link con text content. |
+| `children` | Usa los nombres accesibles de los hijos como nombre compuesto. Nuevos en ARIA 1.3. | Composite widgets con múltiples hijos interactivos (ej. checkbox con children interactivos). |
+| `none` | Ninguno de los anteriores. Equivale a `aria-label=""` o `aria-labelledby=""` sin targets validos. | Elementos decorativos con rol de widget. |
+
+**Impacto en CryptoDuels**:
+- Si se usa `nameFrom` explcitamente, verificar que el valor coincida con la intencion semantica.
+- Los componentes shadcn v4 (Base UI) pueden usar `nameFrom` internamente — verificar que los botones de icono (x, menu, chevron) sigan teniendo `aria-label` adecuado.
+- **Prioridad de computacion de nombre** (ARIA 1.3): `aria-label`/`aria-labelledby` > `aria-description` > `alt`/`title` > text content > children names. (ARIA 1.3 ED [297](https://github.com/w3c/aria/issues/297))
+
+### ARIANotifyMixin (ARIA 1.3 NEW)
+
+`ARIANotifyMixin` es un mixin de role que combina las behaviors de live region + notification. Se activa via Permissions Policy para controlar cuando los AT pueden escuchar notificaciones automaticas del browser.
+
+| Aspecto | Detalle | Impacto CryptoDuels |
+|---------|---------|---------------------|
+| `role="status"` + `aria-live="polite"` | ARIANotifyMixin unifica estos patterns en una sola semantica | Toasts de resultado de duelo, balances actualizados, duel created pueden usar `role="status"` con ARIANotifyMixin en vez de `aria-live` manual. |
+| Permissions Policy | `notify-events` policy controla que scripts pueden enviar notificaciones AT. Por defecto: solo user-initiated events envian. | Si se usan updates auto-plays (ej. balance real-time), verificar que no se bloqueen por Permissions Policy. (fuente: https://github.com/w3c/notifications-permissions-policy) |
+| `politeness` attribute | Nuevo valor `assertive` + `polite` — controlado via `aria-live` pero con semantica de ARIANotifyMixin. | `polite` para updates de balance, `assertive` para duel resolved / error critico. |
+
+(fuente: [ARIA 1.3 ED](https://w3c.github.io/aria/#ARIANotifyMixin), [Permissions Policy integration](https://github.com/w3c/aria/issues/2973))
 
 ### Patrones nuevos recomendados
 
@@ -321,6 +366,7 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | `h-screen` | Layout wrapper con `h-screen` | `min-h-[100dvh]` |
 | Lucide icons | `import { X } from 'lucide-react'` | `import { X } from '@phosphor-icons/react'` |
 | `aria-haspopup="false"` | Atributo con valor `false` — ARIA 1.3 UAs ignoran | Eliminar o reemplazar con `aria-expanded` |
+| `nameFrom` invalido | `nameFrom="foo"` o valor no en {author,contents,children,none} | Usar solo valores normativos de ARIA 1.3 |
 | `start-*` / `end-*` | `start-0`, `end-4` (deprecated Tailwind v4.2.0) | `inset-s-0`, `inset-e-4` (shorthand Tailwind v4.3) |
 | `next lint` | `next lint --fix` en pre-commit o CI | `eslint .` o `biome lint .` (eliminada en Next.js 16) |
 | `middleware.ts` | `apps/web/src/middleware.ts` (deprecated) | `apps/web/src/proxy.ts` (nuevo en Next.js 16) |
@@ -399,6 +445,7 @@ Ejecutar antes de cada PR que toque UI. Si algún item falla → NO mergear sin 
 - [ ] INP estimado <200ms para las interacciones más frecuentes del flow
 - [ ] `aria-haspopup` sin valor `false` — usar `aria-expanded` donde aplique (ARIA 1.3 ED)
 - [ ] `aria-atomic` declarado explicitamente en live regions (ARIA 1.3 ED)
+- [ ] `aria-errormessage` compatible con IDREF multi-valued (ARIA 1.3 ED)
 - [ ] Inputs tienen `autocomplete` y `inputmode` donde aplique (emails, tel, etc.)
 - [ ] No hay `onPaste` con `preventDefault` — WIG anti-pattern
 - [ ] No hay `user-scalable=no` ni `maximum-scale=1` — WIG anti-pattern
@@ -411,6 +458,8 @@ Ejecutar antes de cada PR que toque UI. Si algún item falla → NO mergear sin 
 - [ ] Deep-linking de stateful UI en query params (filters, tabs, pagination)
 - [ ] No se usa `next lint` (comando eliminado en Next.js 16) — usar `eslint` o `biome lint` directamente
 - [ ] `middleware.ts` no se usa para logica nueva — preferir `proxy.ts` (Next.js 16 deprecated)
+- [ ] `nameFrom` usa solo valores {author,contents,children,none} si se usa (ARIA 1.3 ED)
+- [ ] Live regions con `role="status"` + `aria-live` no violan Permissions Policy (ARIA 1.3 ARIANotifyMixin)
 
 ## Guidelines Source (set completo, fresh)
 
@@ -476,7 +525,7 @@ Adicional a las reglas core, verificar en cada review:
 
 | Skill | Relacion | Cuando leer |
 |-------|----------|-------------|
-| `accessibility` | WCAG 2.2 deep-dive, `ring-2` fix, Radix Select bug #10074, screen-reader testing | Auditoria a11y completa |
+| `accessibility` | WCAG 2.2 deep-dive, `ring-2` fix, shadcn v4 Base UI changes, Radix Select bug #10074, screen-reader testing | Auditoria a11y completa |
 | `taste-skill` | 8pt/4pt grid, `transition: all` ban, 4-surface dark elevation, motion token system | Review de motion y spacing |
 | `soft-skill` | AI Slop traps tabla, Plus Jakarta Sans anti-pattern, shadcn vanilla detection | Review de code generado por AI |
 | `apple-experience` | `motion/react` v12 rebrand (antes Framer Motion), physics-based animations | Review de animaciones |

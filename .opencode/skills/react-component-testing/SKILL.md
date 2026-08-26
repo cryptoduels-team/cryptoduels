@@ -8,11 +8,11 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-08-17
+> Verificado: 2026-08-18
 
 ## Stack
 
-- Vitest **4.1.10** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.0.1**
+- Vitest **4.1.11** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.0.1**
 - Environment: `jsdom` **30.0.1**, globals enabled. Requires Vite >= 6.4 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
 - Tailwind **4.2.4** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
 - Next.js **16.3.0** App Router + RSC (FlightReply optimization in React 19.2.8)

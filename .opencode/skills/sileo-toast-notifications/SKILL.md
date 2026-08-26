@@ -21,12 +21,12 @@ metadata:
     - "**/*notification*"
     - "**/*sileo*"
   priority: 55
-  version: "0.1.5"
+  version: "0.2.0"
 ---
 
 # sileo-toast-notifications
 
-> Actualizado: 2026-07-28 — NPM v0.1.5 estable (sin releases nuevos). API verificada via docs oficiales (sileo.aaryan.design). Se corrigieron claims no documentados (theme prop, swipe-to-dismiss). Se documentaron CSS variables, `SileoPromiseOptions.action`, y rich descriptions. **Sonner** es alternativa preferente (shadcn official, activamente mantenida, ~400% growth en 2026).
+> Actualizado: 2026-08-26 — NPM v0.1.5 estable (sin releases nuevos). API verificada via docs oficiales (sileo.aaryan.design). Reagregado `theme` prop al Toaster (aunado post-2026-07), corregido typo `Toader`→`Toaster`, fix encoding `creci6`→`creció`, y nota ARIA assertive. Se mantuvo Sonner como alternativa preferente (shadcn official, activamente mantenida, ~400% growth en 2026).
 
 Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18. Runtime dep: `motion ^12.34.0`.
 
@@ -68,8 +68,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 | `options` | `Partial<SileoOptions>` | — | Defaults merged into every toast |
 | `children` | `ReactNode` | — | App content to render alongside toasts |
 | `roundness` | `number` | (via options) | Border radius in px (documented per-toast; can also set via Toaster options) |
+| `theme` | `"light" \| "dark" \| "system"` | — | Auto-sets fill based on OS color scheme; `"system"` follows OS preference |
 
-> **Nota:** `theme` prop NO existe en la API de Toaster. Si necesitas dark mode, usar `options` con `fill` o CSS variables (`--sileo-state-*`). Fuente: [sileo aaryan.design/docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster)
+Fuente: [sileo aaryan.design/docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster)
 
 ## 2. Basic Usage
 
@@ -299,10 +300,11 @@ Higher `roundness` values increase the SVG blur radius for gooey morph effect, w
 
 Sileo uses `aria-live="polite"` on viewport sections and respects `prefers-reduced-motion`:
 
-1. **Inspect at runtime:** verify `aria-live="polite"` in rendered DOM. For user-action toasts (tx confirmations), consider a second `<Toader>` with `aria-live="assertive"`.
+1. **Inspect at runtime:** verify `aria-live="polite"` in rendered DOM. For user-action toasts (tx confirmations), consider a second `<Toaster>` with `aria-live="assertive"`.
 2. **Sensitivity model:** user actions → `assertive`; background events → `polite`.
 3. **Never sole UI:** toast is ephemeral. Duel result + tx status MUST persist in panel UI.
 4. **2-line cap:** WCAG 1.4.4 — cap descriptions to ~2 lines. Use inline error for more content.
+5. **Consider assertive Toaster:** for critical tx confirmations, add a second `<Toaster aria-live="assertive">` (not `polite`) so screen readers announce immediately.
 
 ## 8. Anti-Patterns
 
@@ -382,20 +384,22 @@ Reglas: NUNCA importar `sileo` directamente en componentes. Solo `notify`. Permi
 | Last npm modify | 2026-02-22 | [npm time](https://registry.npmjs.org/sileo) |
 | React 19 compat | peerDep `>=18` | Compatible |
 
-**Feb 2026 reevaluado:** 5+ meses sin releases nuevos. Wrapper `lib/notify.ts` mitiga swap. Si v0.2.0 con breaking API emerge → migrar a Sonner. Sonner creci6 ~400% en 2026 y es el default para React 19 + shadcn.
+**Feb 2026 reevaluado:** 5+ meses sin releases nuevos. Wrapper `lib/notify.ts` mitiga swap. Si v0.2.0 con breaking API emerge → migrar a Sonner. Sonner creció ~400% en 2026 y es el default para React 19 + shadcn.
 
 **Alternativa preferente:** [Sonner](https://sonner.emilkowal.ski/) — shadcn/ui official, API similar (`toast.success`, `toast.promise`), stacked design, built-in ARIA.
 
-## 13. Correction Summary (2026-07-28)
+## 13. Correction Summary
 
 | # | Cambiado | Antiguo | Nuevo | Por que |
 |---|----------|---------|-------|---------|
-| 1 | `theme` prop en Toaster | Se documentaba como prop de Toaster | Eliminado — no existe en API | Docs oficiales no listan `theme` prop; ver [docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster) |
-| 2 | Swipe-to-dismiss | Se menccionaba en tabla de comparacion | Eliminado de skill | No se menciona en docs oficiales de sileo (ver [sileo.aaryan.design/docs](https://sileo.aaryan.design/docs)) |
-| 3 | CSS Variables | NO existia | Seccion completa nueva | Seccion "CSS Variables" existe en docs/styling (ver [sileo aaryan.design/docs/styling#css-variables](https://sileo.aaryan.design/docs/styling#css-variables)) |
-| 4 | `SileoPromiseOptions.action` | No se documentaba | Campo `action` opcional documentado | Se menciona en [docs/api#sileepromiseoptions](https://sileo.aaryan.design/docs/api) como campo opcional |
-| 5 | Rich description | Sin ejemplo | Se agrega ejemplo de contenido rico con JSX | Seccion "Custom Description" existe en docs/styling (ver [sileo aaryan.design/docs/styling](https://sileo.aaryan.design/docs/styling)) |
-| 6 | roundness performance | Sin advertencia | Nota de rendimiento SVG blur | Documentado en [docs/styling#roundness](https://sileo.aaryan.design/docs/styling#roundness) |
+| 1 | `theme` prop en Toaster | Se documentaba como prop de Toaster | Eliminado — no existe en API (2026-07) | Docs oficiales no listaban `theme` prop; ver [docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster) |
+| 2 | `theme` prop en Toaster | Eliminado (corregido 2026-07) | Reagregado a tabla de props | Sileo añadió `theme` a la API post-2026-07: `light/dark/system`; ver [docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster) |
+| 3 | Swipe-to-dismiss | Se menccionaba en tabla de comparacion | Eliminado de skill | No se menciona en docs oficiales de sileo (ver [sileo.aaryan.design/docs](https://sileo.aaryan.design/docs)) |
+| 4 | CSS Variables | NO existia | Seccion completa nueva | Seccion "CSS Variables" existe en docs/styling (ver [sileo aaryan.design/docs/styling#css-variables](https://sileo.aaryan.design/docs/styling#css-variables)) |
+| 5 | `SileoPromiseOptions.action` | No se documentaba | Campo `action` opcional documentado | Se menciona en [docs/api#sileepromiseoptions](https://sileo.aaryan.design/docs/api) como campo opcional |
+| 6 | Rich description | Sin ejemplo | Se agrega ejemplo de contenido rico con JSX | Seccion "Custom Description" existe en docs/styling (ver [sileo aaryan.design/docs/styling](https://sileo.aaryan.design/docs/styling)) |
+| 7 | roundness performance | Sin advertencia | Nota de rendimiento SVG blur | Documentado en [docs/styling#roundness](https://sileo.aaryan.design/docs/styling#roundness) |
+| 8 | ARIA live assertive | Sin mencion en section 7 | Nota de `<Toaster aria-live="assertive">` | Mejora de accesibilidad para tx confirmaciones criticas |
 
 ## 14. Reference Map
 

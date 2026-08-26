@@ -154,8 +154,18 @@ Tweens created **after** `useGSAP` executes (click handlers, timeouts, intervals
 ```tsx
 const { contextSafe } = useGSAP({ scope: containerRef });
 const handleClick = contextSafe(() => {
-  gsap.to('.button-inner', { scale: 0.95, duration: 0.1, yoyo: true, repeat: 1 });
+  gsap.to('.button-inner', { scale: 0.95, duration: 0.1, ease: 'power2.inOut', easeReverse: 'power2.inOut' });
 });
+```
+
+> **GSAP 3.15+ breaking:** `yoyo` + `repeat: 1` deprecated → use `easeReverse` for cleaner back-and-forth tweens. `easeReverse` plays the same ease in reverse on the return direction — no repeat needed (fuente: https://gsap.com/resources/3.15-Migration-Guide).
+
+```tsx
+// ❌ Deprecated (still works, will be removed in 4.0)
+gsap.to('.btn', { scale: 0.95, duration: 0.1, yoyo: true, repeat: 1 });
+
+// ✅ GSAP 3.15+ — explicit forward/reverse easing
+gsap.to('.btn', { scale: 0.95, duration: 0.1, ease: 'power2.inOut', easeReverse: 'power2.inOut' });
 ```
 
 ### Pattern B — second argument inside the hook (addEventListener)

@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-08-11 — Motion 13.1.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-08-26 — Motion 13.1.1, React 19, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -149,7 +149,7 @@ Use `layout="position"` for elements that change size during animation but don't
 />
 ```
 
-> Game animation tip: prefer `oklch()` over hex for animated colors — Motion 12.36+ animates `oklch`/`oklab`/`lch`/`color-mix` directly. Hardware acceleration means `backgroundColor` is now compositor-only in supported browsers. SVG elements also hardware-accelerated since 12.43.0 (`useEffect` correctly applies final style in 13.0.0). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+> Game animation tip: prefer `oklch()` over hex for animated colors — Motion 12.36+ animates `oklch`/`oklab`/`lch`/`color-mix`/`light-dark()` directly. Hardware acceleration means `backgroundColor` is now compositor-only in supported browsers. SVG elements also hardware-accelerated since 12.43.0 (`useEffect` correctly applies final style in 13.0.0). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 
 ## 3.6 Propagate Gestures — tap prevention on children
 
@@ -487,7 +487,7 @@ const loserVariants = { idle: { x: 0 }, shake: { x: [0,-8,8,-6,6,-4,4,0], backgr
 
 ## 13. Version Notes
 
-**Latest**: **v13.1.0** (Aug 2026). CryptoDuels: `motion@^13.1.0`.
+**Latest**: **v13.1.1** (Aug 2026). CryptoDuels: `motion@^13.1.0`.
 **No breaking changes for CSS-in-JS-free projects** — only one targeted breaking change (removes `@emotion/is-prop-valid` optional dep). CryptoDuels uses Tailwind v4 → unaffected.
 Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade Guide](https://motion.dev/docs/react-upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
 
@@ -530,7 +530,7 @@ Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade 
 - **`useAnimate` respects `skipAnimations`** (12.39.0)
 
 ### Motion 12.36–12.38
-- **Modern color animations**: `oklch`, `oklab`, `lch` animate directly
+- **Modern color animations**: `oklch`, `oklab`, `lch`, `color-mix`, `light-dark()` animate directly
 - **`skipInitialAnimation`** on `useSpring` — prevents spring firing on mount (12.36.0)
 - **`layout="x"` / `layout="y"`** — single-axis transitions (12.36.0)
 - **`ViewTimeline` support** in `scroll` / `useScroll` (12.35.0)

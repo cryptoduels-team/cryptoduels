@@ -1,14 +1,14 @@
 ---
 name: vercel-react-best-practices
-description: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.0 basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, ViewTransition (Canary, unverified). Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion, GSAP).
+description: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.3 basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, ViewTransition (Canary, unverified), React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion, GSAP).
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.8.0"
-  updated: "2026-08-17"
+  version: "2.9.0"
+  updated: "2026-08-26"
   stack:
     react: "19.2.8"
-    nextjs: "16.3.1"
+    nextjs: "16.3.3"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
     tailwind: "4.2.4"
     ui: "shadcn/ui"
@@ -25,7 +25,7 @@ Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por
 ## Stack de CryptoDuels
 
 - **React 19.2.8** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
-- **Next.js 16.3.1** App Router — Server Components por defecto, `'use client'` solo cuando necesario
+- **Next.js 16.3.3** App Router — Server Components por defecto, `'use client'` solo cuando necesario
 - **Tailwind CSS v4.2.4** (pinned, sin `^`) + **shadcn/ui** customizado
 - **Framer Motion 12** para game UI (coin flip, dice, reveals)
 - **GSAP 3.15** para landing page y scroll animations (useGSAP hook)
@@ -153,7 +153,7 @@ Referenciar estas guias al:
 - `advanced-init-once` - Inicializar app una sola vez por carga
 - `advanced-use-latest` - useEffectEvent para refs de callbacks estables (React 19.2)
 
-## Contexto CryptoDuels: React 19.2 y Next.js 16.2
+## Contexto CryptoDuels: React 19.2 y Next.js 16.3
 
 ### React Compiler (CRITICO para CryptoDuels)
 
@@ -264,7 +264,7 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 - "use no memo" como escape hatch para excluir un componente del compiler temporalmente
 - 7.1.x: validacion mejorada en `refs` y `set-state-in-effect` (detecta mas patrones problematicos), `component-hook-factories` re-agregada tras remocion accidental en 7.1.0
 
-### Next.js 16.3.1+
+### Next.js 16.3.3+
 
 - **Cached Navigations** (16.2): cachea estatico+dinamico por separado en navegaciones — require `cacheComponents`
 - **`experimental.prefetchInlining`** (16.2): bundlea segment data en una sola response (menos requests, costa duplicar layouts compartidos — evaluar trade-off)

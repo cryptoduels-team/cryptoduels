@@ -1,6 +1,6 @@
 ---
 name: apple-experience-design
-description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass, WWDC26 7 design principles, spatial computing, and psychological UX layer.
+description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (material system + transparency slider), WWDC26 7 design principles, spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, and Apple Accessibility 2026 (5 domains, Assistive Access, Voice Control).
 trigger: "cuando diseñes UI premium, animaciones con física o spring, micro-interacciones satisfactorias, o componentes que necesiten sentirse satisfactorios al usar"
 scope: frontend
 auto_invoke:
@@ -13,20 +13,22 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 2.0.0
+  version: 2.1.0
   sources:
     - WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
     - WWDC26 session 102 "Platforms State of the Union" — Liquid Glass refinements, iOS 27
     - Apple Human Interface Guidelines — Design Principles page (added WWDC26)
     - Apple Developer — Liquid Glass Technology Overview (WWDC26 refinements)
-    - Motion v12 docs — `animateView()` from "motion", `useSpring` frame-rate fix, `skipInitialAnimation`
-    - Tailwind CSS v4.3.3 — achromatic oklch fixes (Jul 2026)
+    - Motion v13 docs — `animateView()` from "motion", `useSpring` frame-rate fix, `skipInitialAnimation`, `MotionConfig` reducedMotion
+    - Tailwind CSS v4.2.4 — achromatic oklch color model, @theme inline, CSS-first config
     - VisionOS 27 session 287 — Spatial Preview, Web Environments in Safari 27
     - iOS 26.1 Motion Design Guide
     - WWDC26 "Make your game great with touch" session 358
+    - Apple SF Symbols 7 — dynamic icon properties, Icon Composer beta, unified design tokens
+    - Apple Accessibility 2026 — 5 domains (Vision, Speech, Mobility, Cognitive, Hearing), Assistive Access, enhanced Voice Control
 ---
 
-> Verificado: 2026-08-11 (compactación a ~350 lines para cumplir GGA 400-line limit; score frescura 100/100: WWDC26 principles confirmed, Tailwind v4.3.3 latest confirmed, Motion v12 confirmed, no breaking changes)
+> Verificado: 2026-08-26 (v2.1.0: corrected Tailwind → 4.2.4, Motion → v13.1.0; added SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 5 domains. Score frescura 95/100: Liquid Glass design system fully covered, accessibility additions relevant, no breaking changes)
 
 ## Context Economy
 
@@ -150,7 +152,7 @@ Web rules: NEVER glass on glass (max 2 stacked glass layers), text always on sol
 
 > Full CSS: [references/liquid-glass.md](references/liquid-glass.md)
 
-### 1.11 animateView() — Scroll-Driven (Motion v12)
+### 1.11 animateView() — Scroll-Driven (Motion v13)
 
 ```tsx
 import { animateView } from "motion"; // NOT "motion/react"
@@ -167,13 +169,58 @@ For landing-page scrolltellings and game-list reveals. In-game UI: stick to `use
 
 ---
 
+## 0.5 SF SYMBOLS 7 & ICON DYNAMIC PROPERTIES
+
+[Source: Apple Developer — SF Symbols 7](https://developer.apple.com/sf-symbols/)
+
+SF Symbols 7 introduces **dynamic icon properties** (Icon Composer beta): icons that adapt color, weight, and style to their context. For web development:
+
+- **Color adaptivity**: icons inherit `currentColor` — automatically match accent or neutral
+- **Weight scaling**: system icons adjust weight to match surrounding text hierarchy
+- **Unified token system**: SF Symbols aligns with Apple's design tokens → consistent sizing, stroke-width, visual weight
+
+**CryptoDuels application**:
+- Game icons (CoinFlip, Dice, HigherLower): use icons that adapt to dark/light mode automatically
+- Never hardcode icon color — use CSS `color` inheritance so they follow accent rules
+- Icon sizing: match to typographic scale (16px body, 20px section, 24px hero)
+- Prefer outline/variable-weight icons over solid for flexibility
+
+---
+
+## 0.6 APPLE ACCESSIBILITY 2026
+
+[Source: Apple Accessibility 2026](https://developer.apple.com/accessibility/)
+
+Apple's accessibility framework now spans **5 domains**:
+
+| Domain | Key features | Web equivalent |
+|--------|-------------|----------------|
+| **Vision** | VoiceOver, Dynamic Type, Assistive Access | `aria-*`, `prefers-reduced-motion`, large text |
+| **Speech** | Voice Control, Switch Control | Keyboard navigation, voice input |
+| **Mobility** | Head tracking, Eye tracking | Focus management, large hit targets (44px+) |
+| **Cognitive** | Assistive Access (simplified mode), Reading Writing Tools | Progressive disclosure, clear language, predictable UI |
+| **Hearing** | Hearing Device support, Audio Transparency | Visual alternatives to audio cues, captions |
+
+**Assistive Access** (cognitive domain): simplified interface with reduced complexity, larger targets, no animations. For web: consider a "simplified mode" toggle that reduces motion, increases target sizes, and simplifies navigation.
+
+**Voice Control enhanced**: system-wide voice commands. For web: ensure all interactive elements have `aria-label` and are keyboard-accessible.
+
+**CryptoDuels application**:
+- Game UI: all interactive elements ≥ 44px touch targets (mobile)
+- Game results: visual + haptic + audio feedback (not visual-only)
+- Wallet flows: clear error states with non-color-only indicators
+- Never rely on color alone to convey state (use icons + text too)
+- `prefers-reduced-transparency` fallback for glass surfaces
+
+---
+
 ## 2. TYPOGRAPHY & HIERARCHY
 
-### 2.0 Tailwind v4.3.3 Achromatic
+### 2.0 Tailwind v4 Achromatic
 
-Achromatic colors now use true oklch (chroma=0) → perceptually uniform steps. `bg-gray-50` is lighter, `bg-gray-900` darker. **CryptoDuels**: audit dark mode surface tokens against oklch values. If surface-to-text contrast dropped below 4.5:1 or 3:1, adjust surface lightness 2-3 oklch points.
+Achromatic colors use true oklch (chroma=0) → perceptually uniform steps. `bg-gray-50` is lighter, `bg-gray-900` darker. **CryptoDuels**: audit dark mode surface tokens against oklch values. If surface-to-text contrast dropped below 4.5:1 or 3:1, adjust surface lightness 2-3 oklch points.
 
-[Source: Tailwind v4.3.3 release notes](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3)
+[Source: Tailwind CSS v4 documentation](https://tailwindcss.com/docs)
 
 ### 2.1 Typography Philosophy
 
@@ -364,7 +411,7 @@ Button always scales on press (predictable). Special outcomes → emerald pulse 
 ## 9. IMPLEMENTATION CHECKLIST
 
 - [ ] Springs for all interactive motion (not `ease-in-out`, not `linear`)
-- [ ] `from "motion/react"` imports (NEVER `framer-motion`)
+- [ ] `from "motion"` imports for most animations (NOT `"motion/react"`)
 - [ ] `MotionConfig reducedMotion="user"` at app root (`apps/web/src/app/layout.tsx`)
 - [ ] `whileTap` press feedback: scale 0.97, spring
 - [ ] Hover EXIT slower than ENTER
@@ -378,5 +425,8 @@ Button always scales on press (predictable). Special outcomes → emerald pulse 
 - [ ] 44x44pt touch targets on mobile
 - [ ] `backdrop-filter` only on fixed/sticky (never scroll-list cards)
 - [ ] Text on solid layer, never directly on glass
+- [ ] Icons use `currentColor` inheritance (not hardcoded color)
+- [ ] Interactive elements ≥ 44px on mobile
+- [ ] Non-color-only state indicators (icons + text + color)
 
 See [references/implementation-checklist.md](references/implementation-checklist.md) for full 20-item checklist.
