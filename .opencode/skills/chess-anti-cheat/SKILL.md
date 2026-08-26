@@ -7,7 +7,7 @@ auto_invoke:
   - "Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management"
 ---
 
-> Verificado: 2026-08-18. chess.js ^1.4.0 vigente (chess.ts abandonado). Stockfish 18 (SFNNv10, +46 Elo). Deltas: SFNNv10 Threat Inputs impacto en thresholds recalibrados; detección de browser extensions con Stockfish WASM embebido (Chess.com Jun 2026); ML+engine híbrido como nuevo estándar académico (springer, 2025); stream-safe cheating. Status pre-MVP (Phase 1 implementada), anti-cheat-engine + engine-metrics concretos, multi-game score in-memory Map, keccak256 replay hash, config env vars, Lichess FP rate 1-2%, NEVER auto-ban, Chess.com 2026 stats.
+> Verificado: 2026-08-26. chess.js ^1.4.0 vigente (chess.ts abandonado). Stockfish 18 (SFNNv10, +46 Elo). Deltas: SFNNv10 Threat Inputs impacto en thresholds recalibrados; detección de browser extensions con Stockfish WASM embebido (Chess.com Jun 2026); ML+engine híbrido como nuevo estándar académico (springer, 2025); stream-safe cheating. Status pre-MVP (Phase 1 implementada), anti-cheat-engine + engine-metrics concretos, multi-game score in-memory Map, keccak256 replay hash, config env vars, Lichess FP rate 1-2%, NEVER auto-ban, Chess.com 2026 stats. **Refresh 2026-08-26**: breaking changes v1.0.0 documentados, 6 features nuevas anti-cheat añadidas (Zobrist hash, null moves, attackers/attacks, skipValidation, setTurn, PGN parser Peggy). react-chessboard 5.12.1 vigente.
 
 # Chess Anti-Cheat — CryptoDuels
 
@@ -22,6 +22,21 @@ auto_invoke:
 - Move generation, validation, FEN/PGN parsing, check/checkmate/stalemate detection.
 - Import: `import { Chess } from 'chess.js'`
 - **chess.ts (`@lubert/chess.ts`)**: ABANDONADO — última publicación hace 5 años, solo 2 dependentes. No usar.
+
+#### Breaking changes (v1.0.0, ya en uso)
+- **`.move()` lanza exception** en vez de retornar `null`. En v0.x se hacia `const move = game.move(...); if (move === null)`. Ahora se debe envolver en `try/catch` (`game.move(...)` throw `Error` si ilegal). **Relevante para anti-cheat**: detectar intentos de movimiento ilegal (posible bot de testing) vs error humano — los humanos raramente intentan movimientos ilegales.
+- **camelCase**: `.isGameOver()`, `.isCheck()`, `.isCheckmate()`, `.isDraw()`, `.isStalemate()`, `.isThreefoldRepetition()`, `.isInsufficientMaterial()`. snake_case ya no funciona (TypeScript strict).
+- **`.validateFen()` retorna `{ ok: boolean; error?: string }`** en vez de `boolean`. Validar con `const { ok, error } = game.validateFen(fen); if (!ok) { /* FEN inválido */ }`.
+- **`.flags` deprecated** en tipo `Move` — usar `.isCapture()`, `.isEnPassant()`, `.isPromotion()`, `.isKingsideCastle()`, `.isQueensideCastle()` (boolean methods). **Impacto en anti-cheat**: los flags se usaban para identificar captura/en passant/promoción — reemplazar con los métodos is-* individuales.
+- **`.header()` deprecated** → usar `.setHeader()` / `.getHeaders()`; **`.deleteComment()`** → **`.removeComment()`** ([chess.js v1.0.0 release](https://github.com/jhlywa/chess.js/releases/tag/v1.0.0)).
+
+#### Features nuevas relevantes para anti-cheat
+- **`attackers(square, color?)` / `isAttacked(square, color?)`** (v1.0.0) — listar/verificar casillas bajo ataque. Útil para analizar presión posicional y detectar patrones anti-humanos: un jugador que siempre defiende exactamente la casilla sub-atacada, o nunca defiende cuando debería. ([chess.js v1.0.0](https://github.com/jhlywa/chess.js/releases/tag/v1.0.0))
+- **`skipValidation` option** en constructor (v1.1.0) — batch-analyze partidas largas sin validación repetitiva. Para post-game review con 60+ movimientos contra Stockfish, setear `{ skipValidation: true }` en el constructor acelera parsing masivo. El replay log ya fue validado en tiempo real, así que la validación repetitiva es overhead innecesario para el análisis post-game. ([commit 1d2a910](https://github.com/jhlywa/chess.js/commit/1d2a91055c3a8611c532d79cb2ea67d26fe747a4))
+- **Null moves** (v1.4.0) — `game.move('0-0')` para enroque, pero también se puede hacer "move nulo" (pasa turno). Relevance: detectar que cheaters no hacen skip moves fraudulentos — un motor engine no haría un null move a menos que sea tácticamente óptimo. Si un jugador hace null moves en posiciones donde no tienen sentido táctico, es bandera de error (null move no es legal en chess.js excepto como parte de un engine pattern). El anti-cheat puede verificar que cada jugada del replay es legal (no null moves en posiciones donde no es válido). ([commit 3482911](https://github.com/jhlywa/chess.js/commit/3482911ac9351e0443a32e6feef3e1bbb1f5a1e8))
+- **Zobrist hashing** (v1.3.0) — `game.fen()` incluye un hash Zobrist de la posición. Útil para cache de evaluaciones engine: si la misma posición aparece 3+ veces, se puede reutilizar el resultado de Stockfish en vez de re-analizar. También detecta 3-fold repetition legítima vs forzada por el engine. ([commit 6564242](https://github.com/jhlywa/chess.js/commit/656424210844f468943d3d7e74436eea617e2bbe))
+- **`setTurn(color)`** (v1.4.0) — util para replay analysis: manipular el board para analizar "what-if" positions (qué hubiera pasado si el jugador había hecho otro movimiento). Posible feature future para engine analysis counterfactual. ([commit 33b19b3](https://github.com/jhlywa/chess.js/commit/33b19b3db0c1a3c20d6cfc91d72b9129f6a02e9a))
+- **Grammar-based PGN parser (Peggy)** (v1.3.0) — mejora parsing de PGN antiguo/no estandar, relevante para replays. Si un replay PGN viene con formato no estandar (ej. notación algebraica con símbolos especiales), el nuevo parser lo maneja sin crash. ([release notes v1.3.0](https://github.com/jhlywa/chess.js/releases/tag/v1.3.0))
 
 ### Stockfish 18 (SFNNv10, ene 2026) — engine de análisis post-game
 - +46 Elo vs SF17 en CCRL 40/15. **SFNNv10 con `Threat Inputs`** → NNUE improvements para evaluaciones tácticas más precisas ([ stockfishchess.org, ene 2026](https://stockfishchess.org/blog/2026/stockfish-18/)).
@@ -369,6 +384,13 @@ function hybridSuspicionScore(params: {
 ---
 
 ## Deltas acumulados (historial de refreshes)
+
+### 2026-08-26 (refresh — breaking changes + features nuevas anti-cheat)
+- **Breaking changes v1.0.0**: añadida subsección completa con los 3 breaking changes que NO estaban documentados: (1) `.move()` lanza exception en vez de retornar `null` — impacto: los humanos raramente intentan movimientos ilegales, los bots sí pueden intentar legalidad. Se debe usar `try/catch` en vez de `if (move === null)`. (2) camelCase para `isGameOver()`/`isCheck()`/`isCheckmate()`/`isDraw()`/`isStalemate()`/`isThreefoldRepetition()`/`isInsufficientMaterial()`. (3) `.validateFen()` retorna `{ ok, error? }` en vez de `boolean`. [source: chess.js v1.0.0 release](https://github.com/jhlywa/chess.js/releases/tag/v1.0.0).
+- **Deprecated**: `.flags` deprecated en tipo `Move` → usar `.isCapture()`/`.isEnPassant()`/`.isPromotion()`/`.isKingsideCastle()`/`.isQueensideCastle()`. `.header()`/`.deleteComment()` deprecated → `.setHeader()`/`.removeComment()`.
+- **Features nuevas**: añadidas 6 features de chess.js relevantes para anti-cheat con explicación de impacto: `attackers()`/`isAttacked()` (presión posicional), `skipValidation` (batch-análisis post-game), `null moves` (detección de skip moves fraudulentos), `Zobrist hashing` (cache de evaluaciones engine), `setTurn()` (counterfactual analysis), PGN parser Peggy (parsing robusto de replays no estándar).
+- react-chessboard 5.12.1 vigente (mismo que package.json). NINGUNA version nueva de chess.js detectada (1.4.0 == última).
+- **Sources nuevas**: chess.js commits específicos (8523db8, 3482911, 1d2a910, 6564242, 33b19b3), chess.js v1.0.0/v1.3.0/v1.4.0 release notes.
 
 ### 2026-08-18 (refresh — threat model evolution + SFNNv10 + ML hybrid)
 - **Threat Model**: re-escrito con detección de browser extensions con Stockfish WASM embebido como nueva amenaza MUY ALTA ([Chess.com, Jun 2026](https://www.chess.com/blog/Jordi641/undetectable-by-design-the-code-behind-the-cheaters)). Incluye subsección "Evolución de herramientas de cheat (2025-2026)" con: (a) browser + WASM auto-move, (b) stream-safe cheating (pausa auto con screen-sharing), (c) proctor obligatorio en prize events (50% reducción, [Chess.com Sep 2025](https://www.chess.com/blog/FairPlay/proctor-eliminates-most-cheating-in-prize-events)).

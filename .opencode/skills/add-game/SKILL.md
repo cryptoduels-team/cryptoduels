@@ -42,7 +42,7 @@ metadata:
 >
 > Cross-ref `commit-reveal-games` skill ONLY when player CHOICE must stay hidden until both reveal (post-MVP). For VRF-instant + pre-game choice (CoinFlip CARA/CRUZ) use the `choices` parameter in `interpretResult` — NOT commit-reveal.
 
-> Verificado: 2026-08-18 (Q3 refresh). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> Verificado: 2026-08-26 (update: skill game resolution flow, replayHash guard, resolveSkillDuelDraw, setSkillGameType admin). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
 > **Q3 2026 stack**: Next.js 16.3.0 + React 19.2.8 + Wagmi v2 + viem 2.55.x + Tailwind 4.2.4 (pinned) + `motion` (Framer Motion rebrand, imports from `motion/react` in React code) + ws 8.21 + jose 6.2.7 + Zod 4.4 + chess.js 1.4 + Solidity 0.8.28 (GameResolver.sol existente) / 0.8.36+ (nuevos contracts) + Hardhat 3.12 + OpenZeppelin v5.6/upgradeable v5.1 + rocketh 0.19 + xstate 5 + ioredis 6. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
 
 # Add Game — End-to-End Guide
@@ -66,7 +66,8 @@ metadata:
 **Rules:**
 - `gameType` is `uint8`, sequential, starting from 0. Max 255 types.
 - Same ID MUST be used in `GameType` enum, `GAME_META`, contract, and registry. NEVER reuse IDs.
-- VRF games: contract `resolve()` returns winner from seed. Skill games: backend worker is authoritative; contract resolver is bypassed and worker submits the winner via `setWinner()`-style flow.
+- VRF games: contract `resolve()` returns winner from seed. Skill games: backend worker is authoritative; contract resolver is bypassed and worker calls `vault.resolveSkillDuel(duelId, winner, replayHash)` (operator-only, `replayHash` mandatory for audit trail) or `vault.resolveSkillDuelDraw(duelId, replayHash)` for draws (full refund, no fee).
+- The VRF/skill split is controlled by `mapping(uint8 => bool) public isSkillGameType` (CryptoDuelsVault.sol:75) + admin `setSkillGameType(uint8 gameType, bool isSkill)` (CryptoDuelsVault.sol:387). When `isSkillGameType[gameType] == true`, `createDuel` skips VRF request (`reqHash = bytes32(0)`, CryptoDuelsVault.sol:273-274).
 - Instant VRF games are matchmade in a UNIFIED queue (worker picks random `gameType` from `INSTANT_GAME_TYPES`); skill games each get a DEDICATED queue.
 - ONLY P2P (1v1). NEVER casino/house-vs-player.
 - Fees per tier, NOT per game type.
@@ -210,6 +211,9 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 | 14 | **`import { motion } from 'framer-motion'`** post-Q2 | Bundler warning / eventual break | Usar `import { motion, AnimatePresence } from 'motion/react'` — rebrand definitivo Q2 2026 (cross-ref `apple-experience`) |
 | 15 | **`RandomSeedFulfilled`** en listener VRF | Event nunca dispara — duelo se queda bloqueado | Usar `RandomnessFulfilled` (PR #401). Verificar en ABI de VRF contract en Saigon antes de deploy |
 | 16 | **Solidity 0.8.36+ default EVM** — `osaka` (2026-04) por defecto, `amsterdam` experimental | `evmVersion` implicito puede no coincidir con Ronin | Hardhat 3.x solc no soporta preset `amsterdam`; no es necesario explicitar `evmVersion` para Ronin L2 (compatible con OP Stack post-hardfork). Ver [rules.yaml](references/rules.yaml) §evm-version-explicit. |
+| 17 | **`replayHash == bytes32(0)`** en `resolveSkillDuel` | Revert `InvalidReplayHash()` — operator-only guard de auditoría obligatorio | Siempre pasar hash no nulo del replay log; ver `CryptoDuelsVault.sol:325`. |
+| 18 | **Olvidar `resolveSkillDuelDraw`** para empates skill games | Duelo se queda bloqueado; se debe usar `vault.resolveSkillDuelDraw(duelId, replayHash)` que refund completo sin fee | Si el juego tiene empate (ej. ajedrez), llamar draw con `replayHash` obligatorio (`CryptoDuelsVault.sol:345`). |
+| 19 | **`resolveSkillDuel` en lugar de `setWinner`** | La función real es `resolveSkillDuel(uint256 duelId, uint8 winner, bytes32 replayHash)` — `setWinner` no existe | Usar los parámetros correctos: `winner` (1|2), `replayHash` (bytes32 no nulo). Ver `CryptoDuelsVault.sol:318`. |
 
 ---
 
