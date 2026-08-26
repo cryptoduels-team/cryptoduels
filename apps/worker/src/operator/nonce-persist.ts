@@ -69,10 +69,16 @@ export async function persistInflight(
  */
 export async function recoverInflight(redis: Redis): Promise<Map<number, InflightEntry>> {
   const entries = new Map<number, InflightEntry>();
-  let cursor = 0;
+  let cursor: number | string = 0; // ioredis v6 scan() returns [string, string[]] — always string after first call
 
   do {
-    const result = await redis.scan(cursor, 'MATCH', `${KEY_PREFIX}*`, 'COUNT', 100);
+    const result: [string, string[]] = await redis.scan(
+      typeof cursor === 'string' ? Number(cursor) : cursor,
+      'MATCH',
+      `${KEY_PREFIX}*`,
+      'COUNT',
+      100,
+    );
     const nextCursor = result[0];
     const keys = result[1];
 
@@ -85,7 +91,7 @@ export async function recoverInflight(redis: Redis): Promise<Map<number, Infligh
     }
 
     cursor = nextCursor;
-  } while (cursor !== 0);
+  } while (typeof cursor === 'string');
 
   return entries;
 }

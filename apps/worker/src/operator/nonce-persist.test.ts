@@ -91,7 +91,7 @@ describe('nonce-persist — persistInflight', () => {
     await persistInflight(redis, 42, entry);
 
     // Check that SET was called with EX 3600
-    const callArgs = redis.set.mock.calls[0];
+    const callArgs = (redis.set as any).mock.calls[0] as [string, string, ...unknown[]];
     expect(callArgs[2]).toBe('EX');
     expect(callArgs[3]).toBe(3_600);
   });
@@ -100,7 +100,7 @@ describe('nonce-persist — persistInflight', () => {
     const entry = makeEntry(42);
     await persistInflight(redis, 42, entry);
 
-    const jsonStr = redis.set.mock.calls[0][1] as string;
+    const jsonStr = (redis.set as any).mock.calls[0][1] as string;
     const parsed = JSON.parse(jsonStr);
 
     // BigInt must be string, not number
