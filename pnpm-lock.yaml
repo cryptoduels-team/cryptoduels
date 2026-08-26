@@ -292,6 +292,9 @@ importers:
 
   contracts:
     devDependencies:
+      '@cryptoduels/shared':
+        specifier: workspace:*
+        version: link:../packages/shared
       '@nomicfoundation/hardhat-node-test-runner':
         specifier: ^3.1.0
         version: 3.1.0(hardhat@3.13.0(bufferutil@4.1.0)(utf-8-validate@5.0.10))
