@@ -205,3 +205,38 @@ rules:
     expect: "z\\.cuid2"
     description: "Use z.cuid2() for CUID v2. CUID v1 (z.cuid()) deprecated — collision risk."
     severity: warn
+
+  - id: blockchain-game-security/anti-pattern/oz-at-deprecated
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "\\.at\\("
+    description: "OZ v5.7.0+: .at() deprecated in Checkpoints, DoubleEndedQueue, EnumerableMap, EnumerableSet. Use .pos() instead."
+    severity: warn
+
+  - id: blockchain-game-security/config/medusa-assert-cheatcodes
+    type: config
+    target: "contracts/test/**/*.t.sol|contracts/test/**/*.test.ts"
+    expect: "assertEq|assertLt|assertGt|assertNotEq|assertLtEq"
+    description: "Medusa 1.5.1+: use assert* cheatcodes in fuzz tests for branch coverage-guided testing."
+    severity: warn
+
+  - id: blockchain-game-security/config/foundry-expect-delegate-call
+    type: config
+    target: "contracts/test/**/*.t.sol"
+    expect: "expectDelegateCall"
+    description: "Foundry nightly: use expectDelegateCall cheatcode for testing UUPS proxy delegation."
+    severity: warn
+
+  - id: blockchain-game-security/config/oz-shortstring-eip712
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "bytes32.*name|bytes32.*version|ShortString"
+    description: "OZ v5.7.0+: EIP712 name/version MUST be ShortString (≤31 bytes). No storage fallback."
+    severity: warn
+
+  - id: blockchain-game-security/anti-pattern/mcp-initialize-handshake
+    type: anti-pattern
+    target: ".opencode/skills/**/SKILL.md|packages/shared/**/*.ts"
+    expect: "initialize.*mcp|std.*transport.*mcp|\\.ping\\(\\)"
+    description: "MCP schema 2026-07-28+: stateless MCP only. No initialize handshake, ping, logging/setLevel, resources/subscribe."
+    severity: error
