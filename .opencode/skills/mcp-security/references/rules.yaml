@@ -1,0 +1,252 @@
+# Reglas verificables — Skill: mcp-security
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+# Constraint: CryptoDuels usa clientes MCP (code-review-graph, context7, engram, railway),
+# no implementa servidores MCP. Todas las reglas son N/A para la implementacion actual.
+# Reglas CI-dependent: diferidas por decision de proyecto (no se crean GitHub Actions workflows).
+
+rules:
+  # Protocolo Stateless (SEP-2575)
+  - id: mcp-security/MCP-S1
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "initialize.*mcp"
+    description: "N/A: MCP stateless (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-S2
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "server/discover"
+    description: "N/A: server/discover obligatorio (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-S3
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "_meta.*protocolVersion"
+    description: "N/A: _meta en cada request (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-S4
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "MCP-Protocol-Version"
+    description: "N/A: Header MCP-Protocol-Version en HTTP (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-S5
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "clientCapabilities"
+    description: "N/A: Per-request client capabilities (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-S6
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "notifications/cancelled"
+    description: "N/A: Cancelacion via notifications/cancelled en stdio (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  # Transporte y Deprecaciones
+  - id: mcp-security/MCP-T1
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "Streamable.*HTTP"
+    description: "N/A: Streamable HTTP como transporte principal (SEP-2596). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-T2
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "HTTP.*SSE.*grace"
+    description: "N/A: HTTP+SSE grace period (SEP-2596). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-T3
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "logging/setLevel"
+    description: "N/A: logging/setLevel eliminado (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-T4
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "ping"
+    description: "N/A: ping eliminado (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-T5
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "roots/list"
+    description: "N/A: roots/list deprecated (SEP-2577). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-T6
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "sampling/createMessage"
+    description: "N/A: sampling/createMessage deprecated (SEP-2577). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-T7
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "notifications/roots/list_changed"
+    description: "N/A: notifications/roots/list_changed eliminado (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-T8
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "resources/subscribe.*resources/unsubscribe"
+    description: "N/A: resources/subscribe/unsubscribe eliminados (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  # Autenticacion y Autorizacion (OAuth)
+  - id: mcp-security/MCP-A1
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "token.*passthrough"
+    description: "N/A: Token passthrough prohibido (RFC9068). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A2
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "audience.*claim.*validation"
+    description: "N/A: Validar audience claim (RFC9068). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A3
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "OAuth.*URL.*validation"
+    description: "N/A: OAuth URL validation (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A4
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "confused.*deputy"
+    description: "N/A: Confused Deputy Problem (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A5
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "per-client.*consent"
+    description: "N/A: Per-client consent obligatorio (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A6
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "scope.*minimization"
+    description: "N/A: Scope minimization (WARNING). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A7
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "PKCE.*S256"
+    description: "N/A: PKCE obligatorio (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A8
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "mix-up.*attack"
+    description: "N/A: Mix-Up Attack mitigation (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  # State Handle Security
+  - id: mcp-security/MCP-H1
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "state.*handle.*hijacking"
+    description: "N/A: State Handle Hijacking prevention (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-H2
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "handle.*as.*auth"
+    description: "N/A: Nunca tratar posecion de handle como auth (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  # Input Validation y SSRF
+  - id: mcp-security/MCP-I1
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "SSRF.*prevention"
+    description: "N/A: SSRF Prevention (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-I2
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "OAuth.*endpoint.*validation"
+    description: "N/A: URL validation para OAuth endpoints (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-I3
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "CSP.*web.*client"
+    description: "N/A: CSP para web clients (WARNING). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  # Local Server Security (SEP-1024)
+  - id: mcp-security/MCP-L1
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "consentimiento.*explícito"
+    description: "N/A: Consentimiento explícito obligatorio (SEP-1024). CryptoDuels no instala MCP servers localmente."
+    severity: info
+
+  - id: mcp-security/MCP-L2
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "comandos.*peligrosos"
+    description: "N/A: Deteccion de comandos peligrosos (WARNING). CryptoDuels no instala MCP servers localmente."
+    severity: info
+
+  - id: mcp-security/MCP-L3
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "sandboxing.*local"
+    description: "N/A: Sandboxing para local servers (WARNING). CryptoDuels no instala MCP servers localmente."
+    severity: info
+
+  - id: mcp-security/MCP-L4
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "stdio.*transport.*proxy"
+    description: "N/A: stdio transport security in proxy (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-L5
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "transport.*restrictions.*local"
+    description: "N/A: Transport restrictions para local servers (WARNING). CryptoDuels no instala MCP servers localmente."
+    severity: info
+
+  # Crypto Integration
+  - id: mcp-security/MCP-F1
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "feature.*lifecycle"
+    description: "N/A: Feature lifecycle: Active → Deprecated → Removed (SEP-2596). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-F2
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "deprecaciones.*antes.*adoptar"
+    description: "N/A: Verificar deprecaciones antes de adoptar features (SEP-2596). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
