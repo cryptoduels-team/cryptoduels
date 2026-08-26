@@ -5,9 +5,9 @@
 rules:
   - id: security-hardening-app/config/csp-nonce-randombytes
     type: config
-    target: "apps/web/src/proxy.ts"
-    expect: "crypto.randomBytes\\(16\\)"
-    description: "CSP nonce en proxy.ts usa crypto.randomBytes(16) (128 bits OWASP). NUNCA crypto.randomUUID() (122 bits)."
+    target: "apps/web/src/security/csp/*.ts"
+    expect: "crypto\\.getRandomValues\\(16\\)|crypto\\.randomBytes\\(16\\)"
+    description: "CSP nonce en proxy.ts usa crypto.getRandomValues(16) (128 bits OWASP, Web Crypto API, Edge+Node compatible, csp-config.ts:31). NUNCA crypto.randomUUID() (122 bits, insuficiente)."
     severity: error
 
   - id: security-hardening-app/config/csp-strict-dynamic
@@ -68,9 +68,9 @@ rules:
 
   - id: security-hardening-app/config/ws-ip-cap
     type: config
-    target: "apps/worker/src/auth/origin-validator.ts"
-    expect: "connectionsByIp|3.*concurrent"
-    description: "Max 3 concurrent connections per IP tracked en connectionsByIp Map."
+    target: "apps/worker/src/ws/server.ts"
+    expect: "connectionsByIp|maxConnectionsPerIp"
+    description: "Max 3 concurrent connections per IP tracked en connectionsByIp Map (server.ts:30,104). release post-auth (line 124), decrement on close (line 137)."
     severity: warn
 
   - id: security-hardening-app/config/zod-strip
@@ -147,14 +147,14 @@ rules:
     type: config
     target: "apps/worker/src/**/*.ts"
     expect: "wss://"
-    description: "WS en production SIEMPRE wss:// (TLS 1.2+). NUNCA ws:// sin encriptar."
-    severity: error
+    description: "N/A: TLS terminado en Railway load balancer. El worker no gestiona TLS directamente — conecta via HTTP y Railway terminas TLS. Client-side (browser→Railway) SIEMPRE wss://."
+    severity: info
 
   - id: security-hardening-app/config/nextjs-version
     type: version
     target: package.json
-    expect: "next@>=16.3.0"
-    description: "Next.js >= 16.3.0 obligatorio — patchea CVE-2025-13465 (lodash), activate validateRSCRequestHeaders (previene RSC header injection). 16.2.12 patchea 4 HIGH + 5 MEDIUM CVEs (jul). 16.3.0 añade seguridad adicional."
+    expect: "next.*16\\.3\\.\\d+|next@>=16\\.3\\.\\d+"
+    description: "Next.js >= 16.3.0 obligatorio — patchea CVE-2025-13465 (lodash), activa validateRSCRequestHeaders (previene RSC header injection). 16.3.3 patchea 2 CRITICAL RCEs (Windows servers + Image Optimization AVIF)."
     severity: error
 
   - id: security-hardening-app/config/zod-cuid2

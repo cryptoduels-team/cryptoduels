@@ -19,6 +19,7 @@ export interface SecurityHeaders {
   'Cross-Origin-Opener-Policy': string;
   'Cross-Origin-Resource-Policy': string;
   'Cross-Origin-Embedder-Policy': string;
+  'X-XSS-Protection': string;
 }
 
 /** HSTS — 2 years, includeSubDomains + preload */
@@ -46,4 +47,5 @@ export const STATIC_HEADERS: Readonly<SecurityHeaders> = Object.freeze({
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': COEP,
+  'X-XSS-Protection': '0',
 });

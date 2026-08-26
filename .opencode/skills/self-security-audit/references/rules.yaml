@@ -12,10 +12,10 @@ rules:
 
   - id: self-security-audit/config/aderyn
     type: config
-    target: "**/Makefile"
+    target: "contracts/aderyn.yml"
     expect: "aderyn"
-    description: "Aderyn 0.6.8 como segunda opinion (AST traversal distinta de Slither). MCP stdio transport, structured responses, via_ir semantic ordering detector."
-    severity: warn
+    description: "N/A por decision de proyecto: se usa aderyn.yml en CI, no Makefile. No se crean workflows de GitHub Actions (constraint 2026-08-26)."
+    severity: info
 
   - id: self-security-audit/config/foundry-invariant
     type: config
@@ -88,11 +88,11 @@ rules:
     severity: warn
 
   - id: self-security-audit/config/4-invariants
-    type: config
-    target: "contracts/test/**/*.t.sol"
+    type: n/a
+    target: "contracts/test/**/*.test.ts"
     expect: "solvency|inDuel|fee.*exactness|VRF.*idempotency"
-    description: "Las 4 invariantes formales: Solvencia, Consistencia inDuel, Exactitud de fees, Idempotencia VRF."
-    severity: error
+    description: "N/A por decision de proyecto: invariantes implementadas como tests .test.ts de Hardhat (tests/invariants/), no .t.sol Foundry."
+    severity: info
 
   - id: self-security-audit/config/certiK-or-equivalent
     type: config

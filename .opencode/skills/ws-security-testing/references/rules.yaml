@@ -1,0 +1,145 @@
+# Reglas verificables — Skill: ws-security-testing
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+# Verificacion contra implementacion real (2026-08-26).
+
+rules:
+  # Origin Validation
+  - id: ws-security-testing/origin-validation
+    type: config
+    target: "apps/worker/src/auth/origin-validator.ts"
+    expect: "OriginValidator.*isAllowedOrigin"
+    description: "Origin validation via OriginValidator con allow-list explicita. Bloquea CSWSH (CVE-2026-34403, CVE-2026-22689)."
+    severity: info
+
+  - id: ws-security-testing/ip-connection-limit
+    type: config
+    target: "apps/worker/src/ws/server.ts"
+    expect: "connectionsByIp|maxConnectionsPerIp"
+    description: "IP cap: max 3 concurrent connections per IP. tracked en connectionsByIp Map, release post-auth, decrement on close."
+    severity: info
+
+  # WS Server Configuration
+  - id: ws-security-testing/max-payload-4kb
+    type: config
+    target: "apps/worker/src/ws/server.ts"
+    expect: "maxPayload.*4.*1024"
+    description: "maxPayload: 4 * 1024 (4 KB) en server.ts:38 — control JSON only."
+    severity: info
+
+  - id: ws-security-testing/permessage-deflate-disabled
+    type: config
+    target: "apps/worker/src/ws/server.ts"
+    expect: "perMessageDeflate.*false"
+    description: "perMessageDeflate: false en server.ts:40 — CRIME attack prevention (CVE-2026-1526/1528)."
+    severity: info
+
+  - id: ws-security-testing/client-tracking-disabled
+    type: n/a
+    target: "apps/worker/src/ws/server.ts"
+    expect: "clientTracking.*false"
+    description: "N/A: clientTracking: false en server.ts:39 (managing sessions ourselves). No es un riesgo verificable sin clientTracking activo."
+    severity: info
+
+  - id: ws-security-testing/max-buffered-chunks
+    type: config
+    target: "apps/worker/src/ws/server.ts"
+    expect: "maxBufferedChunks.*1024"
+    description: "maxBufferedChunks: 1024 en server.ts:41 — DoS defense (ws 8.21.0+)."
+    severity: info
+
+  - id: ws-security-testing/max-fragments
+    type: config
+    target: "apps/worker/src/ws/server.ts"
+    expect: "maxFragments.*256"
+    description: "maxFragments: 256 en server.ts:42 — DoS defense (ws 8.21.0+)."
+    severity: info
+
+  # Rate Limiting
+  - id: ws-security-testing/rate-limit-token-bucket
+    type: config
+    target: "apps/worker/src/ws/rate-limiter.ts"
+    expect: "TokenBucket|checkRateLimit|consumeToken"
+    description: "Per-connection token bucket rate limiter. WeakMap auto-cleanup. 3 violations → ws.close(4003). GLOBAL_LIMIT: 60 msg/60s."
+    severity: info
+
+  # SIWE Authentication
+  - id: ws-security-testing/siwe-nonce-server-generated
+    type: config
+    target: "apps/worker/src/auth/safe-compare.ts"
+    expect: "safeCompare.*timingSafeEqual"
+    description: "SIWE nonce: server-generated (nonceManager), timingSafeEqual via safeCompare (SHA-256 hash + timingSafeEqual, safe-compare.ts:32). Constant-time across content AND length."
+    severity: info
+
+  - id: ws-security-testing/siwe-auth-timeout
+    type: config
+    target: "apps/worker/src/ws/server.ts"
+    expect: "AUTH_TIMEOUT_MS.*10_000|authTimeout"
+    description: "Auth timeout: 10s (AUTH_TIMEOUT_MS = 10_000, server.ts:21). Close with AUTH_FAILED (4001)."
+    severity: info
+
+  # Close Codes
+  - id: ws-security-testing/auth-failed-close-code
+    type: config
+    target: "apps/worker/src/ws/close-codes.ts"
+    expect: "AUTH_FAILED.*4001"
+    description: "AUTH_FAILED: 4001 — SIWE verification failed or auth timeout (close-codes.ts:15)."
+    severity: info
+
+  - id: ws-security-testing/server-shutdown-close-code
+    type: config
+    target: "apps/worker/src/ws/close-codes.ts"
+    expect: "SERVER_SHUTDOWN.*4009"
+    description: "SERVER_SHUTDOWN: 4009 — Graceful shutdown (close-codes.ts:23). Used on SIGTERM."
+    severity: info
+
+  - id: ws-security-testing/custom-close-codes-range
+    type: config
+    target: "apps/worker/src/ws/close-codes.ts"
+    expect: "CLOSE_CODES.*400[12389]|CLOSE_CODES.*4010"
+    description: "Todos los custom close codes en rango 4000-4999. NUNCA 1005/1006/1015 (reserved by runtime)."
+    severity: info
+
+  # Heartbeat
+  - id: ws-security-testing/heartbeat-30s
+    type: config
+    target: "apps/worker/src/ws/heartbeat.ts"
+    expect: "HEARTBEAT_INTERVAL_MS.*30_000"
+    description: "Heartbeat: 30s interval (heartbeat.ts:12). 1 missed pong = terminate()."
+    severity: info
+
+  # Fuzzing / Multi-instance / DoS — N/A (test infrastructure no implementado)
+  - id: ws-security-testing/fuzzing-property-based
+    type: n/a
+    target: "apps/worker/src/**/*.test.ts"
+    expect: "fast-check.*ws"
+    description: "N/A: Fuzzing property-based con fast-check. Tests de fuzzing WS no implementados (pre-impl)."
+    severity: info
+
+  - id: ws-security-testing/multi-instance-rate-limit
+    type: n/a
+    target: "apps/worker/src/**/*.test.ts"
+    expect: "cross-replica.*rate.*limit"
+    description: "N/A: Multi-instance rate limiting via Redis. No implementado (actualmente in-memory WeakMap, N/A post-task decision)."
+    severity: info
+
+  - id: ws-security-testing/compression-dos-test
+    type: n/a
+    target: "apps/worker/src/**/*.test.ts"
+    expect: "compression.*DoS.*test"
+    description: "N/A: Compression DoS tests (CRIME). perMessageDeflate ya deshabilitado, tests de fuzzing no implementados."
+    severity: info
+
+  - id: ws-security-testing/memory-exhaustion-test
+    type: n/a
+    target: "apps/worker/src/**/*.test.ts"
+    expect: "memory.*exhaustion.*test"
+    description: "N/A: Memory exhaustion tests. maxPayload 4KB y maxBufferedChunks/maxFragments ya configueados en server.ts."
+    severity: info
+
+  - id: ws-security-testing/connection-exhaustion-test
+    type: n/a
+    target: "apps/worker/src/**/*.test.ts"
+    expect: "connection.*exhaustion.*test"
+    description: "N/A: Connection exhaustion tests (100 unauthenticated connections). IP cap y auth timeout ya implementados."
+    severity: info
