@@ -6,8 +6,8 @@
  * ensuring the SWR pattern is correctly configured.
  */
 import { describe, expect, it } from 'vitest';
-import { queryKeys } from '../lib/query-keys.js';
-import { staleTimes } from '../lib/query-options.js';
+import { queryKeys } from '../../shared/lib/query-keys.js';
+import { staleTimes } from '../../shared/lib/query-options.js';
 
 describe('useGameConfig — SWR configuration', () => {
   it('config query key exists in queryKeys', () => {
