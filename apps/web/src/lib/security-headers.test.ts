@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { STATIC_HEADERS, type SecurityHeaders } from './security-headers.js';
-
-type SecurityHeadersWithXssProtection = SecurityHeaders & { 'X-XSS-Protection'?: string };
+import { STATIC_HEADERS } from './security-headers.js';
 
 describe('SecurityHeaders — XSS protection header', () => {
   it('SH.1 — STATIC_HEADERS deshabilita el XSS auditor legacy con valor "0"', () => {
-    const headers = STATIC_HEADERS as SecurityHeadersWithXssProtection;
-    expect(headers['X-XSS-Protection']).toBe('0');
+    expect(STATIC_HEADERS['X-XSS-Protection']).toBe('0');
   });
 });
 

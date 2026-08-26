@@ -221,7 +221,7 @@ Set in `proxy.ts` (dynamic routes) and `next.config.ts` `headers()` (static asse
 | `X-Frame-Options` | `DENY` | Clickjacking fallback (CSP is primary) |
 | `X-XSS-Protection` | `0` | Disabled — deprecated, rely on CSP instead |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Limit referrer leakage |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), unload=()` | Disable unneeded APIs; `unload=()` enables bfcache |
+| `Permissions-Policy` | `camera=(), microphone=(), payment=(), geolocation=(), usb=()` | Disable unneeded APIs; keep in sync with `apps/web/src/lib/security-headers.ts` — omit `serial` (API not exposed) and `unload` (removed from Permissions-Policy spec, Chrome 121+, 2024) |
 | `Cross-Origin-Opener-Policy` | `same-origin` | Process isolation |
 | `Cross-Origin-Resource-Policy` | `same-origin` | Block cross-origin resource loads |
 

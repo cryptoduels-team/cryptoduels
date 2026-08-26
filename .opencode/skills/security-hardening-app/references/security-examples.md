@@ -84,7 +84,7 @@ export const SECURITY_HEADERS: Header['headers'] = [
   },
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), unload=()',
+    value: 'camera=(), microphone=(), payment=(), geolocation=(), usb=()',
   },
   {
     key: 'Cross-Origin-Opener-Policy',
