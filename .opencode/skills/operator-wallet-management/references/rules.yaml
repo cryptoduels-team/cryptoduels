@@ -56,7 +56,7 @@ rules:
     type: anti-pattern
     target: 'apps/worker/src/**/*.ts'
     expect: "(?:^|[^.]\\b)OPERATOR_PRIVATE_KEY\\s*[:=]\\s*['\"]"
-    description: 'Private key MUST NOT be hardcoded in source code -- use env var minimum, KMS recommended. Anti-pattern: literal assignment OPERATOR_PRIVATE_KEY = "0x..." in source'
+    description: 'Private key MUST NOT be hardcoded in source code — use env var minimum, KMS recommended. Anti-pattern: literal assignment OPERATOR_PRIVATE_KEY = "0x..." in source'
     severity: warn
 
   - id: operator-wallet-management/polling-interval-post-l2
