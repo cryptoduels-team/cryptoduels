@@ -57,8 +57,9 @@ local gameType  = ARGV[3]
 local address   = ARGV[4]
 local ttl       = tonumber(ARGV[5])
 
--- Check if player already in queue
-if redis.call('EXISTS', playerKey) == 1 then
+-- Check if player already in this specific queue (ZSCORE is more precise
+-- than EXISTS playerKey which would block cross-tier rejoin).
+if redis.call('ZSCORE', queueKey, address) ~= false then
   return {0, 'ALREADY_IN_QUEUE'}
 end
 
@@ -118,7 +119,26 @@ end
 return removed
 `;
 
+/**
+ * Atomic idempotency gate — SISMEMBER check + conditional SADD with EX.
+ *
+ * KEYS[1] = idempotency set (e.g., "mm:idempotency:0:1")
+ * ARGV[1] = idempotency key string
+ * ARGV[2] = ttlSeconds
+ *
+ * Returns: 1 if the key was absent and added (proceed), 0 if already present (skip).
+ */
+export const IDEMPOTENCY_CHECK_LUA = `
+if redis.call('SISMEMBER', KEYS[1], ARGV[1]) == 1 then
+  return 0
+end
+redis.call('SADD', KEYS[1], ARGV[1])
+redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
+return 1
+`;
+
 /** numberOfKeys for ioredis `defineCommand` registration. */
 export const ATOMIC_ADD_PLAYER_NUM_KEYS = 3;
 export const ATOMIC_PAIR_NUM_KEYS = 2;
 export const ATOMIC_CLEAR_DUEL_NUM_KEYS = 1;
+export const IDEMPOTENCY_CHECK_NUM_KEYS = 1;

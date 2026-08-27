@@ -13,22 +13,20 @@ export function createLuaCommands(store: MockRedisStore) {
       address: string,
       _ttl: string,
     ): Promise<[number, number | string]> => {
-      const playerExists =
-        store.strings.has(playerKey) ||
-        store.hashes.has(playerKey) ||
-        store.sortedSets.has(playerKey) ||
-        store.sets.has(playerKey);
-      if (playerExists) return [0, 'ALREADY_IN_QUEUE'];
-      if (store.sets.get(induelKey)?.has(address)) return [0, 'ALREADY_IN_DUEL'];
+      // Check if player already in THIS specific queue (ZSCORE equivalent).
+      // Unlike EXISTS(playerKey), ZSCORE(queueKey, address) allows cross-tier
+      // rejoin and rejoin after voluntary leave/match (PR7).
       if (!store.sortedSets.has(queueKey)) store.sortedSets.set(queueKey, new Map());
-      store.sortedSets.get(queueKey)!.set(address, Number(joinedAt));
+      const zset = store.sortedSets.get(queueKey)!;
+      if (zset.has(address)) return [0, 'ALREADY_IN_QUEUE'];
+      if (store.sets.get(induelKey)?.has(address)) return [0, 'ALREADY_IN_DUEL'];
+      zset.set(address, Number(joinedAt));
       if (!store.hashes.has(playerKey)) store.hashes.set(playerKey, new Map());
       const hash = store.hashes.get(playerKey)!;
       hash.set('tierId', tierId);
       hash.set('gameType', gameType);
       hash.set('joinedAt', joinedAt);
       store.ttls.set(playerKey, Number(_ttl));
-      const zset = store.sortedSets.get(queueKey)!;
       const sorted = [...zset.entries()].sort((a, b) => a[1] - b[1]);
       const idx = sorted.findIndex((s) => s[0] === address);
       return [1, idx >= 0 ? idx + 1 : 1];
@@ -84,5 +82,19 @@ export function createLuaCommands(store: MockRedisStore) {
     },
   );
 
-  return { atomicAddPlayer, atomicPair, atomicClearDuel };
+  /** Idempotency check — SISMEMBER + conditional SADD with EX. */
+  const idempotencyCheck = createMockFn(
+    async (idempotencyKey: string, entryKey: string, ttlSeconds: string): Promise<number> => {
+      if (!store.sets.has(idempotencyKey)) store.sets.set(idempotencyKey, new Set());
+      const setId = store.sets.get(idempotencyKey)!;
+      if (setId.has(entryKey)) {
+        return 0; // already processed
+      }
+      setId.add(entryKey);
+      store.ttls.set(idempotencyKey, Number(ttlSeconds));
+      return 1; // new — proceed with join
+    },
+  );
+
+  return { atomicAddPlayer, atomicPair, atomicClearDuel, idempotencyCheck };
 }

@@ -197,7 +197,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      */
     it('ALREADY_IN_QUEUE returns the in-queue message', async () => {
       await q.addPlayer(ADDR_A, 1, 0);
-      const r = await q.addPlayer(ADDR_A, 2, 0);
+      const r = await q.addPlayer(ADDR_A, 1, 0); // same tier → ZSCORE catches dup
       expect(r.success).toBe(false);
       if (!r.success) {
         expect(r.errorCode).toBe('ALREADY_IN_QUEUE');

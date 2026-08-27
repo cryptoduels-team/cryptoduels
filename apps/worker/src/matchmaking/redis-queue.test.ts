@@ -45,7 +45,8 @@ describe('RedisMatchmakingQueue', () => {
 
     it('rejects player already in queue', async () => {
       await queue.addPlayer('0xaaa', 1, 0);
-      const result = await queue.addPlayer('0xaaa', 2, 0);
+      // Same tier+gameType — ZSCORE catches duplicate in THIS queue
+      const result = await queue.addPlayer('0xaaa', 1, 0);
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.errorCode).toBe('ALREADY_IN_QUEUE');
@@ -465,9 +466,12 @@ describe('RedisMatchmakingQueue', () => {
       expect(await queue.isInQueue(mixed)).toBe(true);
       expect(await queue.isInQueue(lower)).toBe(true);
 
-      // Duplicate via the other case must be rejected
-      const dup = await queue.addPlayer(lower, 2, 0);
+      // Duplicate in same tier+gameType must be rejected (ZSCORE)
+      const dup = await queue.addPlayer(lower, 1, 0);
       expect(dup.success).toBe(false);
+      if (!dup.success) {
+        expect(dup.errorCode).toBe('ALREADY_IN_QUEUE');
+      }
     });
 
     it('PI.4: getTotalInDuel() is always even after clearDuel (no orphaned half-pairs)', async () => {
